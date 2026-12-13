@@ -765,7 +765,10 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
       const c = needCounts(get.needs);
       const order = needPositions(sportOf(sport.league), (g.spec.score as { points?: Record<string, number> }).points).map((x) => x.value);
       const stat = statGameOf(sportOf(sport.league), (g.spec.score as { points?: Record<string, number> }).points);
-      return `Everyone drafts ${get.each ?? 3}${only ? ` ${only}` : ""}${c ? `: ${positionWords(c, order)}` : only ? "" : " from both teams"}. ${stat ? stat.most : "Most points wins"}.`;
+      // BACKLOG 471 (13): a captain, said with its multiplier.
+      const cap = Number((g.spec.score as { captain?: { times?: number } }).captain?.times) || 0;
+      const capWords = cap ? ` Your first pick is captain: ${cap === 1.5 ? "1½" : cap}× points.` : "";
+      return `Everyone drafts ${get.each ?? 3}${only ? ` ${only}` : ""}${c ? `: ${positionWords(c, order)}` : only ? "" : " from both teams"}.${capWords} ${stat ? stat.most : "Most points wins"}.`;
     }
     const v = gm.check(g.spec, { ...pg, bots: g.bots?.n ?? 0 });
     const own = g.own.length ? ` Plus ${g.own.length === 1 ? "a moment" : `${g.own.length} moments`} of your own.` : "";

@@ -2772,7 +2772,8 @@ function specProblems(spec, ctx, opts) {
   if (lineup && score.captain !== undefined) {
     const c = score.captain;
     if (!(isObj(c) && isNum(c.times) && c.times > 1 && c.times <= MAX_TIMES)) add('score.captain', `A captain's points multiply by more than 1, up to ${MAX_TIMES}: { times: 2 }`);
-    else if (count !== 'start') add('score.captain', 'A captain is one of your starters, named each episode: a lineup ({ start: n })');
+    // BACKLOG 471 (13): or anyone on a sport's drafted team whose whole team counts (DraftKings' Showdown captain).
+    else if (count !== 'start' && !(count === 'all' && score.by === 'stats' && isObj(s.get) && s.get.by === 'draft')) add('score.captain', "A captain is one of your starters, named each episode: a lineup ({ start: n }), or anyone on a sport's drafted team that all counts ({ all: true })");
   }
   if (lineup && score.times !== undefined) timesProblems(score.times, s, league).forEach(([at, p]) => add(`score.times${at}`, p));
   // C5: only these moments count, and hits counted.

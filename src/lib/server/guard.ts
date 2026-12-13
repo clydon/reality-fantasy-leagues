@@ -84,12 +84,12 @@ async function paceMark(userId: string, seasonId: string, db: Queryable): Promis
 /**
  * Whether every game of a sport's season that has begun past `mark`, or is still being played within it (a mark moved on as it aired:
  * a game under way isn't seen yet), is one you've shown (sports_shown, held.ts remember: Show the score, a reveal), and there's at
- * least one. False when there's none (the mark says it all).
+ * least one. False when there's none (the mark says it all). By the game's id alone, as the phone keeps what you've shown (scores.tsx).
  */
 async function shownBegun(userId: string, seasonId: string, mark: number | null, db: Queryable): Promise<boolean> {
   const { rows } = await db.query(
     `SELECT count(*)::int AS begun,
-            count(*) FILTER (WHERE EXISTS (SELECT 1 FROM sports_shown s WHERE s.user_id = $1 AND s.league = e.league AND s.event_id = e.event_id
+            count(*) FILTER (WHERE EXISTS (SELECT 1 FROM sports_shown s WHERE s.user_id = $1 AND s.event_id = e.event_id
                                               AND s.shown_at > now() - interval '60 days'))::int AS shown
        FROM season_events e
        LEFT JOIN sports_events f ON f.provider = e.provider AND f.league = e.league AND f.event_id = e.event_id

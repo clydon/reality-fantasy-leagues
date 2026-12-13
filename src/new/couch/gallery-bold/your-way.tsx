@@ -175,6 +175,34 @@ export function WhatScores({ gm, spec, pg, league, onSpec, own, setOwn, first = 
       ) : (
         <StatPoints gm={gm} spec={spec} pg={pg} onSpec={onSpec} bare presets={false} />
       )}
+      <Captain gm={gm} spec={spec} pg={pg} onSpec={onSpec} />
     </section>
+  );
+}
+
+/**
+ * BACKLOG 471 (13, the user's "let's make it", 2026-12-13): a captain whose points count more (DraftKings' Showdown shape), off by
+ * default. A drafted team that all counts (or starts a lineup) can have one: 1½× or double. On, it's your first pick unless you name
+ * another before kickoff (the game page's Make captain).
+ */
+function Captain({ gm, spec, pg, onSpec }: { gm: GM; spec: Spec; pg: PG; onSpec: (s: Spec) => void }) {
+  const get = (isObj(spec.get) ? spec.get : {}) as Record<string, unknown>;
+  const count = (isObj(spec.count) ? spec.count : {}) as Record<string, unknown>;
+  if (get.by !== "draft" || !(count.all === true || typeof count.start === "number")) return null;
+  const score = (isObj(spec.score) ? spec.score : {}) as Record<string, unknown>;
+  const times = isObj(score.captain) ? Number((score.captain as Record<string, unknown>).times) : 0;
+  const value = times === 1.5 ? "1.5" : times === 2 ? "2" : "off";
+  const pick = (v: string) => {
+    const { captain: _drop, ...rest } = score;
+    void _drop;
+    guarded(gm, spec, pg, { ...spec, score: v === "off" ? rest : { ...rest, captain: { times: Number(v) } } } as Spec, onSpec);
+  };
+  return (
+    <>
+      <Group data="captain" className="mt-2.5">
+        <Row data="captain" label="A captain" control value={<Seg data="captain" label="A captain" value={value} onPick={pick} options={[["off", "Off"], ["1.5", "1½×"], ["2", "2×"]]} />} />
+      </Group>
+      {value !== "off" && <p className="mt-1.5 text-[13px] text-muted-foreground" data-captain-who>Everyone&rsquo;s first pick, unless they name another before kickoff.</p>}
+    </>
   );
 }

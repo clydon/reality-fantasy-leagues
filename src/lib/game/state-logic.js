@@ -4568,10 +4568,11 @@ class ActiveRosterLogic {
     const g = gameOf(state);
     return g.get.by === 'draft' && g.count && g.count.best ? g.count.best : 0;
   }
-  // A lineup's captain (the spec's score.captain): what their points multiply by, else 0 (no captain in this game).
+  // A lineup's captain (the spec's score.captain): what their points multiply by, else 0 (no captain in this game). BACKLOG 471 (13):
+  // a sport's draft whose whole team counts has one too, anyone on the team (StatsLogic.wholeTeam: DraftKings' Showdown captain).
   static captainTimes(state){
     const g = gameOf(state);
-    return lineupScores(g) && g.count && g.count.start && g.score.captain ? g.score.captain.times : 0;
+    return lineupScores(g) && g.score.captain && ((g.count && g.count.start) || StatsLogic.wholeTeam(state)) ? g.score.captain.times : 0;
   }
   // Whether the game's lineups score any way but plainly (a captain, best ball, points that multiply by when, group slots: A10
   // part 1): compute's own path. A plain lineup keeps the arithmetic it always had.
@@ -4670,7 +4671,8 @@ class ActiveRosterLogic {
     const each = !team && gameOf(state).get.by !== 'pick' && ep.statGames && typeof ep.statGames === 'object' ? ActiveRosterLogic.gameHeld(state, ep, playerId) : null;
     const held = gameOf(state).get.by === 'pick' ? PickEmLogic.picked(PickEmLogic.pickFor(state, ep.id, playerId)) : team ? ActiveRosterLogic.teamFor(state, ep, playerId) : each ? [...each.values()].flatMap(s => [...s]) : ActiveRosterLogic.lineupFor(state, ep.id, playerId);
     const ids = [...new Set(held)];
-    const captain = team ? null : ActiveRosterLogic.captainFor(state, ep.id, playerId);
+    // A whole team's captain (BACKLOG 471, 13) as a lineup's: best ball has none (captainTimes 0).
+    const captain = ActiveRosterLogic.captainFor(state, ep.id, playerId);
     const times = pre && pre.times !== undefined ? pre.times : ActiveRosterLogic.timesFor(state, ep.number);
     const scored = each ? StatsLogic.scoredByGame(state, ep).flatMap(([event, moments]) => moments.filter(m => each.get(event).has(m.castawayId)))
       : (pre && pre.scored) || ActiveRosterLogic.episodeScored(state, ep, pre && pre.events) || [];
@@ -4978,12 +4980,33 @@ class ActiveRosterLogic {
     const named = e => !!e.captains && Object.prototype.hasOwnProperty.call(e.captains, playerId);
     const from = named(ep) ? ep : state.episodes.filter(e => e.number < ep.number && named(e)).sort((a,b) => b.number - a.number)[0];
     const id = from ? from.captains[playerId] : null;
+    // BACKLOG 471 (13): a whole team that counts (a sport's draft) always has its captain: the one named while they're on the team
+    // that episode, else the first they drafted still on it (draftLog's order; then the cast's), so nobody misses it and a computer
+    // player needs no move.
+    if(StatsLogic.wholeTeam(state)){
+      const team = ActiveRosterLogic.teamFor(state, ep, playerId);
+      if(id && team.includes(id)) return id;
+      const drafted = (state.draftLog || []).filter(e => e.playerId === playerId).sort((a,b) => a.n - b.n).map(e => e.castawayId);
+      return drafted.find(c => team.includes(c)) || team[0] || null;
+    }
     return id && ActiveRosterLogic.lineupFor(state, epId, playerId).includes(id) ? id : null;
   }
   // Null when naming `castawayId` captain for the episode is fine (null: no captain), else why not -- as validateLineup says
   // it (the episode, its lock, the game's span, the player), against `lineup` (the one being set with it) or the one they have.
   static validateCaptain(state, epId, playerId, castawayId, lineup){
     if(!ActiveRosterLogic.captainTimes(state)) return 'This game has no captain';
+    // BACKLOG 471 (13): a whole team's captain, anyone on it, named until the episode locks (its game's start), as a lineup is.
+    if(StatsLogic.wholeTeam(state)){
+      const ep = state.episodes.find(e => e.id === epId);
+      if(!ep) return 'No such episode';
+      if(ActiveRosterLogic.isLineupLocked(state, epId)) return 'This game has started -- your captain is locked';
+      if(!inPlay(state, ep.number)) return 'This game doesn\'t play that episode';
+      if(!Core.getPlayer(state, playerId)) return 'No such player';
+      const over = KnockoutLogic.moveProblem(state, playerId, ep.number);
+      if(over) return over;
+      if(castawayId === null || castawayId === undefined) return null;
+      return ActiveRosterLogic.teamFor(state, ep, playerId).includes(castawayId) ? null : 'Your captain is one of your team';
+    }
     const ids = Array.isArray(lineup) ? lineup : ActiveRosterLogic.lineupFor(state, epId, playerId);
     const problem = ActiveRosterLogic.validateLineup(state, epId, playerId, ids);
     if(problem) return problem;

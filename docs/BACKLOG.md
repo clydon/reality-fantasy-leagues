@@ -961,8 +961,15 @@ sport's page and every face stack (people-look.tsx; a chosen colour kept by the 
 **Still open:** at your own pace no live points (its points come with the reveal after the game: a design question, the seat's copy is
 the engine's viewer copy); the draft list's "–" while the shield holds last week (the provider's earlier answer fills it in production);
 the joins' notices as one ("Fan, Drive-by and Forgetter joined": a notice's words differ by reader), a push before kickoff with your
-team, the halftime push; the held seat's hero still says "nothing counted yet" (its table says Held); positions as a lineup's slots; a
-captain. **Noticed (the test bank, left for E3's tools):** `explore` restores a checkpoint's rows but not the tape's clock (looks do:
+team, the halftime push; the held seat's hero still says "nothing counted yet" (its table says Held); positions as a lineup's slots.
+**Then a captain (the user, 2026-12-13: "Okay let's make it"; my suggestion from DraftKings' Showdown, optional, off by default;
+docs/design-round/e3x-captain.md):** Start a game's What scores has "A captain · Off, 1½×, 2×"; the engine's lineup captain widened to
+a sport's draft whose whole team counts (state-logic.js captainTimes, captainFor, validateCaptain: anyone on your team, named until
+the game starts, nobody named your first pick still on the team, so a computer player needs no move; schema.js lets count all have
+one); the game page's Your team marks it (C, its points as they count, "1½× as captain"), and before kickoff Make captain on anyone
+else, one tap with Undo (PUT …/episodes/:ep/captain/:player); How it plays and the sheet's sentence say it. tests/sports-captain.test.js;
+matchup-make.js's `captain` recipe; e2e-play.js `--captain=1.5` (the Tinkerer names another before kickoff, every look checks the
+page's captain against the engine's, the oracle applies it by the rule restated). **Noticed (the test bank, left for E3's tools):** `explore` restores a checkpoint's rows but not the tape's clock (looks do:
 the tape served the final at "mid"; set by hand here); a restore kept `sports_shown` rows written after the checkpoint. **Open (as first listed, for the record):** live points on the game page during the game (halftime looks like before
 kickoff); the live seat's final says "2nd of 4 · behind" and "Drive-by still plays G 1" while others haven't watched (own pace's settle
 on a sport's one game: the game is over, only the watching isn't); unrevealed seats see a bold 0 for everyone (reads as a tie: say

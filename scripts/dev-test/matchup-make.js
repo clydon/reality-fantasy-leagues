@@ -5,7 +5,7 @@
 //
 //   node scripts/dev-test/e2e-play.js explore --mark=made --base=matchup --name=matchup-couch-own --seats=5 --base-url=http://localhost:3131
 //   node scripts/dev-test/matchup-make.js --league=football/zt-e2e-matchup-couch-own --user=zt_e2e_s5_maker --couch=<id>
-//        [--recipes=td-two,yds-two,qb-wr-wr-def,qb-def,td-both] [--team=17] [--base-url=http://localhost:3131] [--out=.ui-atlas/e2e/matchup-make]
+//        [--recipes=td-two,yds-two,qb-wr-wr-def,qb-def,td-both,captain] [--team=17] [--base-url=http://localhost:3131] [--out=.ui-atlas/e2e/matchup-make]
 //   node scripts/dev-test/e2e-play.js explore --done …   (the made games go with the explored copy)
 //
 // Writes made.json (each recipe: what was tapped, the stored spec's parts, ok or why not). zt accounts and leagues only.
@@ -37,6 +37,8 @@ const RECIPES = {
   "qb-def": { said: "QB and DEF from both teams, fantasy points", scores: null, positions: { QB: 1, DEF: 1 }, from: null, want: { teams: null, needs: { QB: 1, DEF: 1 }, each: 2 } },
   "qb-flex": { said: "A QB and an RB/WR flex from both teams, fantasy points", scores: null, positions: { QB: 1, "W/R": 1 }, from: null, want: { teams: null, needs: { QB: 1, "W/R": 1 }, each: 2 } },
   "td-both": { said: "Both teams, any position, most touchdowns", scores: "touchdowns", positions: null, from: null, want: { teams: null, needs: null, each: 3, points: ["FRTD", "RECTD", "RETTD", "RTD"] } },
+  // BACKLOG 471 (13): a captain at 1½×, on the plain Game-night draft.
+  "captain": { said: "The Game-night draft with a captain worth 1½×", scores: null, positions: null, from: null, captain: "1.5", want: { teams: null, needs: null, each: 3, captain: 1.5 } },
 };
 
 async function main() {
@@ -79,6 +81,7 @@ async function main() {
           }
       }
       if (r.from) await seg("pick-from", r.from), row.taps.push(`Draft from › ${r.from}`);
+      if (r.captain) await seg("captain", r.captain), row.taps.push(`A captain › ${r.captain}×`);
       await p.waitForTimeout(500);
       await E2E.shot(p, path.join(OUT, `${id}-1-set.jpg`));
       await E2E.shot(p, path.join(OUT, `${id}-1-set-full.jpg`), { whole: true });
@@ -97,7 +100,7 @@ async function main() {
       const needs = Array.isArray(g.get && g.get.needs) ? Object.fromEntries(g.get.needs.map((n) => [n.value ?? n.label, n.n])) : null;
       if (Array.isArray(g.get && g.get.needs)) row.needsStored = g.get.needs;
       const points = Object.entries((g.score && g.score.points) || {}).filter(([, v]) => v).map(([k]) => k).sort();
-      row.made = { leagueId: lg.id, teams: where.teams || null, positions: where.positions || null, needs, each: g.get && g.get.each, points };
+      row.made = { leagueId: lg.id, teams: where.teams || null, positions: where.positions || null, needs, each: g.get && g.get.each, points, captain: (g.score && g.score.captain && g.score.captain.times) || null };
       const w = r.want;
       const why = [];
       if (JSON.stringify(w.teams) !== JSON.stringify(row.made.teams && row.made.teams.map(String))) why.push(`teams ${JSON.stringify(row.made.teams)}`);
@@ -105,6 +108,7 @@ async function main() {
       if (w.each !== row.made.each) why.push(`each ${row.made.each}`);
       if (w.points && JSON.stringify(w.points) !== JSON.stringify(points)) why.push(`points ${points.join(",")}`);
       if (!row.made.positions) why.push("no scoring positions on the pool");
+      if ((w.captain ?? null) !== row.made.captain) why.push(`captain ${row.made.captain}`);
       row.ok = !why.length;
       row.why = why;
       await p.waitForTimeout(1500);

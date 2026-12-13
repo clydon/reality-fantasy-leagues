@@ -10,8 +10,9 @@ import { scoredEpisodes } from "./team-episode-breakdown";
 // their own routes, read by the page. Each field null when the game doesn't have it. Pure, for the tests.
 
 export interface GameTwists {
-  /** Your captain going into the next episode and what they score at (a lineup's: score.captain). */
-  captain: { episode: number; castawayId: string | null; times: number } | null;
+  /** Your captain going into the next episode and what they score at (a lineup's: score.captain). BACKLOG 471 (13): a whole team's
+   *  (a sport's draft where everyone counts) for its episode, the last one once it's played; `open` while it can still change. */
+  captain: { episode: number; castawayId: string | null; times: number; open?: boolean; epId?: string } | null;
   /** A Survival Pool's lives or mulligans (score.lives, score.mulligans, score.buyback): what's left, out since when, and whether
    *  buying back in is open to you now. */
   pool: { lives: number | null; livesOf: number | null; mulligans: number | null; mulligansOf: number; out: number | null; buyBack: boolean; buybacks?: { left: number; of: number; cost: number; open?: boolean } | null } | null;
@@ -46,7 +47,13 @@ export function twistsOf(view: LeagueState, me: string, next: number, teams: Map
   const nextEp = episodes.find((e) => e.number === next) ?? null;
 
   const times = S.ActiveRosterLogic.captainTimes(view);
-  const captain = seat && times > 0 && nextEp ? { episode: next, castawayId: S.ActiveRosterLogic.captainFor(view, nextEp.id, me), times } : null;
+  // A whole team's captain: the episode to play, else the last there is (its game under way or played, its captain as it counted).
+  const whole = S.StatsLogic.wholeTeam(view);
+  const capEp = nextEp ?? (whole ? (episodes.filter((e) => e.number <= (last ?? next)).at(-1) ?? null) : null);
+  const captain =
+    seat && times > 0 && capEp
+      ? { episode: capEp.number, castawayId: S.ActiveRosterLogic.captainFor(view, capEp.id, me), times, ...(whole ? { open: !S.ActiveRosterLogic.isLineupLocked(view, capEp.id), epId: capEp.id } : {}) }
+      : null;
 
   const parts = S.PickEmLogic.parts(view);
   let pool: GameTwists["pool"] = null;

@@ -782,6 +782,8 @@ export const moves = {
   // `backups` with `blind`: the bench in the order they'd come in for a starter who's gone (the user, 2026-12-08).
   lineup: (leagueId: string, epId: string, playerId: string, castawayIds: string[], captainId?: string | null, blind?: boolean, backups?: string[]) =>
     send(`${episode(leagueId, epId)}/lineups/${encodeURIComponent(playerId)}`, "PUT", { castawayIds, ...(captainId === undefined ? {} : { captainId }), ...(blind ? { blind: true, backups: backups ?? [] } : {}) }),
+  // BACKLOG 471 (13): a whole team's captain (a sport's draft where everyone counts), named on its own until the game starts.
+  captain: (leagueId: string, epId: string, playerId: string, captainId: string | null) => send(`${episode(leagueId, epId)}/captain/${encodeURIComponent(playerId)}`, "PUT", { captainId }),
   // Round 5 (B2): a pool's second pick, beside a first already made (null takes it back).
   second: (leagueId: string, epId: string, playerId: string, castawayId: string | null) =>
     castawayId

@@ -423,7 +423,7 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
         <GameTitleCard
           kicker={sportTitle ? sportTitle.kicker : show.header ? kickerOf(show.header.show.name, show.header.seasonNumber) : ""}
           name={sportTitle ? sportTitle.title : g.name}
-          sentence={sportTitle?.label ? `${sportTitle.label}${firstVisit && g.sentence ? ` · ${g.sentence}` : ""}` : firstVisit && g.sentence && !introDone ? inShowWords(g.sentence, show.words) : null}
+          sentence={sportTitle?.label ? `${sportTitle.label}${firstVisit && g.sentence ? ` · ${g.sentence}` : ""}` : firstVisit && g.sentence && !introDone ? sportLine(inShowWords(g.sentence, show.words), sportLeague, sportOne) : null}
           onAway={setAway}
         />
         {m.hero.stages && <Stages stages={m.hero.stages} seasonId={seasonId} />}

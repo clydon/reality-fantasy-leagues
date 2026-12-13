@@ -621,6 +621,8 @@ declare const StateLogic: {
     reads(state: LeagueState): boolean;
     /** G3 part 3b: the game reads its games' finals (reads, without a pool's filter alone). */
     readsGames(state: LeagueState): boolean;
+    /** A sport's draft whose whole team counts (no lineups): its captain anyone on the team (BACKLOG 471, 13). */
+    wholeTeam(state: LeagueState): boolean;
     /** An episode's stat lines as its moments at the game's table, or null before its lines are in. */
     scored(state: LeagueState, ep: Episode | null | undefined): { castawayId: string; points: number }[] | null;
     /** One holding's line in an episode at the game's table (its points and the stats that made them), or null. */

@@ -542,7 +542,8 @@ function chipsOf(page: GamePage, line: string, twists?: GameView["twists"], word
 
 /** The game's page, as blocks. */
 /** A number at hero size: a fraction to one place (33.68 is 33.7; the couch keeps it whole). */
-const big = (n: string | null): string | null => (n !== null && /^-?\d+\.\d{2,}$/.test(n) ? String(Math.round(Number(n) * 10) / 10) : n);
+// (A quarter stays a quarter, as the grid's own cells keep it: 72.25 beside 72.25, never 72.3.)
+const big = (n: string | null): string | null => (n !== null && /^-?\d+\.\d{2,}$/.test(n) && !Number.isInteger(Number(n) * 4) ? String(Math.round(Number(n) * 10) / 10) : n);
 
 export function pageModel(g: GameView, page: GamePage, ctx: PageContext): PageModel {
   const next = nextOf(g, ctx);

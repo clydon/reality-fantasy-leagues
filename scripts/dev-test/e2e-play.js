@@ -131,6 +131,9 @@ const MATCHUP = BASE_ID === "matchup";
 const SPORT = BASE_ID === "nfl" || MATCHUP;
 // The game and the fans' team (--event=, --team=: another game on the tape).
 const EVENT = opt("event", "401772795");
+// BACKLOG 471 (13): --captain=1.5 (or 2) makes the one game with a captain (Start a game's "A captain"); the Tinkerer names another
+// before kickoff, every look checks the page's captain against the engine's, and the oracle applies it by the rule restated.
+const CAPTAIN = Number(opt("captain", "0")) || 0;
 const FAN_TEAM = opt("team", "17");
 if (SPORT ? !["own", "live"].includes(PACE) : !["own", "strict"].includes(PACE)) throw new Error(SPORT ? "--pace is own or live for a sport (it has no strict pace)" : "--pace is own or strict");
 // Midseason moves you can't miss (round e3m): auto-fill off, and the seats who never claim read each week.
@@ -233,6 +236,7 @@ async function restoreTo(r, name) {
     ST.register(LEAGUE);
     ST.setShift(LEAGUE, snap.tapeShiftMs + done.shiftedMs);
     await ST.forget(pool(), LEAGUE);
+    await isolateShown(snap.run || {});
     // Its people as their rosters stood then (a checkpoint taken before a roster fact was kept, a jersey number, gets it now).
     const { castFromEvents } = harness().tsApp("lib/server/sports/cast");
     const fill = await castFromEvents(snap.run.season.seasonId).catch((e) => ({ message: e.message }));
@@ -610,8 +614,17 @@ function matchupEvent() {
  * season made the way Start a game makes it for one of its games (start.ts teamSeasonFor: addGames, the whole regular season), its
  * show renamed into the run's zt slugs. Every seat has seen the team's games before this one (the season before this game is old news).
  */
+/** The run's seats' shown scores for its game kept by other runs (the seats are shared: couch-live and its captain twin), taken away:
+ *  the app keeps a game shown by its id alone (guard.ts shownBegun, as the phone does), so another run's Show the score would count
+ *  here. Only zt leagues' rows, only this game's, only these seats'. */
+async function isolateShown(r) {
+  const ids = (r.seats || []).map((s) => s.userId).filter(Boolean);
+  if (!MATCHUP || !ids.length) return;
+  await pool().query("DELETE FROM sports_shown WHERE event_id = $1 AND user_id = ANY($2) AND league <> $3 AND league LIKE '%/zt-%'", [EVENT, ids, LEAGUE]);
+}
 async function matchupSeasonFor(r, { slateId, slateShowId, url }) {
   const H = harness();
+  await isolateShown(r);
   const ev = matchupEvent();
   await sportClock(ev.at, 2 * 24 * HOUR);
   const { refreshSportsEvents } = H.tsApp("lib/server/sports/matchup");
@@ -730,7 +743,24 @@ async function matchupGame(r) {
       if (did.length) (r.game.reveals ||= {})[seat.label] = mark;
     }
   };
-  await step("first", ev.at, 20 * MIN);
+  await step("first", ev.at, 20 * MIN, CAPTAIN ? async () => {
+    // Before kickoff the friend who tinkers names their second pick captain (the game had their first: the default).
+    const seat = r.seats.find((s) => s.arch === "live" && s.username);
+    if (!seat) return;
+    await asSeat(seat, r.couchId, async (p) => {
+      await p.goto(`${BASE}/show/${r.season.seasonId}/game/${r.leagueId}`, { waitUntil: "domcontentloaded" });
+      const make = p.locator("button[data-make-captain]").first();
+      if (!(await make.waitFor({ timeout: 30000 }).then(() => true).catch(() => false))) return (r.problems.push(`${seat.label}: no Make captain on the game page before kickoff`), undefined);
+      const id = await make.getAttribute("data-make-captain");
+      await make.click();
+      await p.locator(`button[data-make-captain="${id}"]`).waitFor({ state: "detached", timeout: 20000 }).catch(() => {});
+      const st = await stateOf(r.leagueId);
+      const named = (st.episodes.find((e) => e.number === 1)?.captains || {})[r.pids[seat.username]];
+      r.captainNamed = { seat: seat.label, id, ok: named === id };
+      if (named !== id) r.problems.push(`${seat.label} made ${id} captain, the game has ${named}`);
+      log(`  ${seat.label} named a captain: ${named === id ? "kept" : "NOT kept"}`);
+    });
+  } : undefined);
   // BACKLOG 471, 10: at halftime the friend watching live shows the score on the game's own card (Show the score), as anyone
   // watching would; at the live pace their page then counts the points as it goes (matchupAtMark's "so far" check).
   await step("mid", ev.half, 0, async () => {
@@ -762,12 +792,19 @@ async function oracleGame(r, st) {
   const Oracle = require("../../tools/gameplay-bench/campaign/sports-oracle.cjs");
   const score = st.settings.statScoring || { points: {} };
   const espnOf = new Map((await pool().query("SELECT id, provider_ids->>'espn' AS espn FROM season_cast WHERE season_id = $1", [r.season.seasonId])).rows.map((x) => [x.id, x.espn]));
+  // The captain, restated apart from the engine (BACKLOG 471, 13): the one named for the game while on the team, else the first pick
+  // still on it; their points times score.captain.times.
+  const times = Number(st.settings?.captainTimes) || 0;
   const out = {};
   for (const p of st.players) {
     let pts = 0;
-    for (const c of teamOf(st, p.id)) {
+    const team = teamOf(st, p.id);
+    const named = ((st.episodes || []).find((e) => e.number === 1)?.captains || {})[p.id];
+    const first = (st.draftLog || []).filter((e) => e.playerId === p.id).sort((a, b) => a.n - b.n).map((e) => e.castawayId).find((c) => team.includes(c));
+    const cap = times ? (named && team.includes(named) ? named : first || team[0]) : null;
+    for (const c of team) {
       const id = espnOf.get(st.castaways.find((x) => x.id === c)?.seasonCastId);
-      if (id && row.lines[id]) pts += Oracle.linePoints(score, sport.full(row.lines[id]));
+      if (id && row.lines[id]) pts += Oracle.linePoints(score, sport.full(row.lines[id])) * (c === cap ? times : 1);
     }
     out[p.id] = Oracle.cents(pts);
   }
@@ -793,7 +830,10 @@ async function matchupAtMark(r, mark, k, { dirName = `mark-${mark}`, into = r.ma
     const pid = r.pids[seat.username];
     // A sport's results are held until each seat reveals them (the spoiler shield), at either pace: its view is the game's (live) or
     // its own copy (own pace) once it has, and nothing before.
-    const seen = await seenOf(r, seat, st);
+    // At the live pace a seat that has shown the game has seen it, whatever its season mark says (guard.ts shownBegun: every game begun
+    // shown is seen; a reveal after that has nothing left to move the mark by).
+    const shownGame = PACE !== "own" && !!(await one("SELECT 1 FROM sports_shown WHERE user_id = $1 AND event_id = $2", [seat.userId, EVENT]));
+    const seen = shownGame && (mark === "final" || mark === "end") ? Math.max(await seenOf(r, seat, st), k) : await seenOf(r, seat, st);
     const view = seen < k ? S().GhostLogic.viewFor(st, pid, k - 1) : PACE === "own" ? S().GhostLogic.viewFor(st, pid, seen) : st;
     const rows = S().computeScores(view).map((x) => ({ id: x.playerId, name: nameOf(x.playerId), total: x.total }));
     // BACKLOG 471, 10: at halftime a seat at the live pace that has shown the game's score sees its points so far (live lines), read
@@ -813,13 +853,15 @@ async function matchupAtMark(r, mark, k, { dirName = `mark-${mark}`, into = r.ma
       await fullShot(p, path.join(dir, `${tag}-1-game-full.jpg`));
       const text = (await p.locator("body").innerText()).replace(/\s+/g, " ");
       const grid = await sportGridOf(p);
+      // The captain Your team marks (BACKLOG 471, 13): the name beside its C.
+      const captain = CAPTAIN ? await p.locator("[data-team-captain]").first().evaluate((el) => el.closest("b")?.querySelector("span")?.textContent ?? null).catch(() => null) : null;
       for (const [key, url] of [["2-league-games", `${BASE}/league/${LEAGUE}/games`], ["3-home", `${BASE}/home`]]) {
         await p.goto(url, { waitUntil: "domcontentloaded" });
         await settle(p, null, { quiet: 500, max: 6000 });
         await E2E.shot(p, path.join(dir, `${tag}-${key}.jpg`), { pause: 0 });
         if (key !== "3-home") await fullShot(p, path.join(dir, `${tag}-${key}-full.jpg`));
       }
-      return { text, grid };
+      return { text, grid, captain };
     });
     const liveAfter = shownLive ? await liveRows() : null;
     const checks = [];
@@ -851,6 +893,12 @@ async function matchupAtMark(r, mark, k, { dirName = `mark-${mark}`, into = r.ma
         const win = rows[0];
         add("the winner said once it's over (as far as this seat has watched)", !over || new RegExp(`${win.id === pid ? "you won" : win.name.replace(/[-]/g, ".") + " won"}`, "i").test(look.text), look.text.match(/.{0,30}\bwon\b.{0,30}/i)?.[0] || "no winner said", over ? `${win.id === pid ? "You" : win.name} won` : "(not over at this seat's view)");
       } else add("nothing past this seat's mark (no points, no winner)", rows.every((x) => x.total === 0) && !/\bwon\b|\bwins\b|champion/i.test(look.text), look.text.match(/.{0,40}\b(won|wins|champion)\b.{0,40}/i)?.[0] || "none", "no result before it's seen");
+    }
+    if (CAPTAIN) {
+      const e1 = (view.episodes || []).find((e) => e.number === 1);
+      const id = e1 ? S().ActiveRosterLogic.captainFor(view, e1.id, pid) : null;
+      const want = id ? st.castaways.find((c) => c.id === id)?.name : null;
+      add("your captain on the page is the engine's", !!want && look.captain === want, look.captain || "no captain marked", want || "(none)");
     }
     if (seat === r.seats[0] && M.scoring) add("every seat's points: the engine against the oracle (from the kept lines)", M.scoring.every((x) => x.ok), M.scoring.map((x) => `${x.seat} ${x.engine}/${x.oracle}`).join(", "), "the same to the cent");
     M.seats[seat.label] = { seen: seen === Number.MAX_SAFE_INTEGER ? null : seen, checks, rows };
@@ -1017,6 +1065,13 @@ async function makeGame(r) {
       log(`n/a: Start a game holds ${BASE_ID} off for this couch: ${r.na}`);
       return;
     }
+  }
+  if (MATCHUP && CAPTAIN) {
+    const opt = p.locator(`[data-setup-seg="captain"] [data-option="${CAPTAIN}"]`).first();
+    if (!(await opt.waitFor({ timeout: 15000 }).then(() => true).catch(() => false))) throw new Error(`Start a game offers no captain at ${CAPTAIN}×`);
+    await opt.click();
+    await settle(p, null, { quiet: 400, max: 3000 });
+    r.steps.push(`Start a game › What scores › A captain › ${CAPTAIN}×`);
   }
   await E2E.shot(p, path.join(dir, "0-base.jpg"));
   await E2E.shot(p, path.join(dir, "0-base-full.jpg"), { whole: true });

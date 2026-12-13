@@ -322,7 +322,7 @@ function nameOf(s) {
 }
 
 /** A multiplier in words (A9 part 2): "double", "triple", "half", "1.5 times". */
-const timesWord = (x) => ({ 2: 'double', 3: 'triple', 4: 'quadruple', 0.5: 'half' })[x] || `${x} times`;
+const timesWord = (x) => ({ 2: 'double', 3: 'triple', 4: 'quadruple', 0.5: 'half', 1.5: '1½ times' })[x] || `${x} times`;
 /** When a draft's points multiply (A9 part 2: score.times), as a phrase: "in the finale", "in Episode 7", "in Episodes 1–3",
  *  "from Episode 10 on", "in Merged". */
 function whenPhrase(t, w) {
@@ -509,6 +509,8 @@ function sentenceParts(s, w) {
     if (count === 'start') put(` and starts ${s.count.start} each ${w.part}${slotsOf(s) ? ` (${slotsPhrase(s)})` : ''}`, 'count');
     // A9 part 2: a lineup's captain.
     if (count === 'start' && isObj(s.score.captain) && isNum(s.score.captain.times)) put(`, one of them a captain who scores ${timesWord(s.score.captain.times)}`, 'score');
+    // BACKLOG 471 (13): a whole team's captain (a sport's draft where everyone counts).
+    if (count === 'all' && isObj(s.score.captain) && isNum(s.score.captain.times)) put(`, one of them a captain who scores ${timesWord(s.score.captain.times)}`, 'score');
     // Best ball of the whole team: "all 3 count", never "best 3 of 3" (impeccable's clarify, 2026-11-08).
     if (count === 'best') put(wholeTeam(s) ? `, and all ${s.count.best} count each ${w.part}` : `, and their best ${s.count.best} count each ${w.part}${slotsOf(s) ? ` (${slotsPhrase(s)})` : ''}`, 'count');
     // A10 part 1: group slots.
@@ -1557,6 +1559,10 @@ function rulesOf(s, w) {
     // A9 part 2: best ball, a lineup's captain, when the points multiply, Outlast in reverse.
     if (count === 'best') rules.push(wholeTeam(s) ? `Each ${w.part}, all ${say(s.count.best)} count: no lineups to set.` : `Each ${w.part}, your best ${say(s.count.best)} count, whoever they are: no lineups to set.`);
     if (count === 'all' && s.score.by !== 'place') rules.push('Everyone you draft scores.');
+    // BACKLOG 471 (13): a whole team's captain, named until the game starts; nobody named, your first pick.
+    if (count === 'all' && isObj(s.score.captain) && isNum(s.score.captain.times)) {
+      rules.push(`One of your team is your captain: their points count ${timesWord(s.score.captain.times)}. It's your first pick unless you name another before the ${w.part}.`);
+    }
     if (s.score.by === 'moments') rules.push(w.groups.length ? `Points come from what happens: ${listOf(w.groups)}.` : `Points come from what happens in each ${w.part}.`);
     rules.push(...newMomentsRule(s, w));
     if (s.score.by === 'stats' && statScoreWords(s.score, w)) rules.push(`Points come from their stats: ${statScoreWords(s.score, w)}.`);
@@ -1991,7 +1997,7 @@ const SHORT_LINE = 60;
 const lowerFirst = (t) => (t && !/^[A-Z]{2}/.test(t) ? t.charAt(0).toLowerCase() + t.slice(1) : t || '');
 /** Text within `max`, cut with an ellipsis. */
 const capTo = (t, max) => (t.length > max ? `${t.slice(0, max - 1).trimEnd()}…` : t);
-const timesShort = (x) => ({ 2: 'double', 3: 'triple', 0.5: 'half' })[x] || `×${x}`;
+const timesShort = (x) => ({ 2: 'double', 3: 'triple', 0.5: 'half', 1.5: '×1½' })[x] || `×${x}`;
 
 /** When a game plays, as a chip: "Episode 7", "Episodes 7–9", "Episode 7 on", "All season", "From Merged", "Until Merged". */
 function spanShort(span, w) {
