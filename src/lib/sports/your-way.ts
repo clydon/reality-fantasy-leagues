@@ -64,6 +64,21 @@ export function scoringGroups(sport: Pick<Sport, "stat" | "groups"> | null, poin
   return sport.groups.map((g) => g.key).filter((k) => out.has(k));
 }
 
+/**
+ * The positions that can score `points` (round e3x: "Any that score" let in linemen, a long snapper and a punter, whose group is
+ * offense or kicking): those a lineup of the sport takes (its defaults' slots and flexes: Yahoo's QB, WR, RB, FB, TE, K, DEF), in a
+ * group the points can score. Null when the sport lists no lineup.
+ */
+export function scoringPositions(sport: Pick<Sport, "stat" | "groups" | "positions"> & { id?: string } | null, points: Points | null | undefined): string[] | null {
+  if (!sport?.id) return null;
+  const slots = defaultsFor(sport.id)?.slots;
+  if (!slots?.lineup?.length) return null;
+  const groups = scoringGroups(sport, points);
+  const takes = new Set([...slots.lineup.flatMap((s) => s.takes), ...(slots.flex?.list ?? []).flatMap((f) => f.takes)]);
+  const out = sport.positions.filter((p) => takes.has(p.key) && (!groups || groups.includes(p.group))).map((p) => p.key);
+  return out.length ? out : null;
+}
+
 /** A position a draft can ask for: one of the sport's (`value` its roster abbreviation), or a flex that takes several (`takes`: the
  *  sport's defaults' slots.flex, round e3x: "RB/WR flex", "RB/WR/TE flex"). */
 export interface NeedPosition {

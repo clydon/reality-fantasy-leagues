@@ -52,6 +52,17 @@ export async function keepSportPace(client: PoolClient, leagueId: string, state:
         WHERE EXCLUDED.seen_through > show_follows.seen_through`,
       [leagueId, seats]
     );
+    // Round e3x: the weeks the game now counts as watched are their games' scores shown too (the spoiler shield: sports/held.ts), so
+    // the league's Games tab never holds a score as "Hidden" beside the game's own points for it (a seat moved on by the honour window).
+    await client.query(
+      `INSERT INTO sports_shown (user_id, league, event_id)
+       SELECT DISTINCT m.user_id, e.league, e.event_id
+         FROM league_memberships m JOIN leagues l ON l.id = m.league_id ${LEAGUE_SEASON_JOIN}
+         JOIN season_events e ON e.season_id = ss.id AND e.episode <= m.results_seen_through
+        WHERE m.league_id = $1 AND m.player_id = ANY($2::text[]) AND m.results_seen_through IS NOT NULL
+       ON CONFLICT (user_id, league, event_id) DO NOTHING`,
+      [leagueId, seats]
+    );
     await client.query("RELEASE SAVEPOINT keep_pace_follows");
   } catch (e) {
     await client.query("ROLLBACK TO SAVEPOINT keep_pace_follows");

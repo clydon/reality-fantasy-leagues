@@ -937,7 +937,8 @@ export function castOf(view: LeagueState): CastFace[] {
       knocked: isKnockedOut(view, c),
       out: left && c.exitEpisodeId ? (episode.get(c.exitEpisodeId) ?? null) : null,
       place: left && c.placementOrder ? view.castaways.length - c.placementOrder + 1 : null,
-      points: outlast ? castawayPoints(view, c) : pieces.hasActiveRoster ? (stats ? (stats.get(c.id) ?? 0) : castawayEventStats(view, c.id).total) : null,
+      // Round e3x: a sport's stats first (a draft where everyone counts read a show's place points: "1" beside each player).
+      points: stats ? (stats.get(c.id) ?? 0) : outlast ? castawayPoints(view, c) : pieces.hasActiveRoster ? castawayEventStats(view, c.id).total : null,
     };
   });
 }
@@ -1015,6 +1016,10 @@ function toPlayOf(full: LeagueState, view: LeagueState, marks: Map<string, numbe
   const out = new Map<string, number[]>();
   // Only a game at its own pace: at live pace an episode locks for everyone once the next airs (lateWaiting has that window).
   if (!StateLogic.GhostLogic.ownPace(full)) return out;
+  // Round e3x: a sport's game with nothing to set after its draft (a Game-night draft: everyone counts, no lineup, no pick, no question)
+  // is the box score's once its games are final: watching it later changes nothing, so nobody "still plays" it and its winner is said.
+  const pieces = StateLogic.piecesOf(full);
+  if (StateLogic.StatsLogic.on(full) && !pieces.hasActiveRoster && !pieces.hasWeeklyPicks && !pieces.hasQuestions) return out;
   const outs = StateLogic.KnockoutLogic.on(view) ? StateLogic.KnockoutLogic.outs(view) : null;
   const end = StateLogic.lastEpisode(full);
   for (const p of view.players) {

@@ -52,3 +52,8 @@ test("needs and their words", () => {
   assert.equal(W.positionWords(counts, order), "a quarterback, two receivers and a defense");
   assert.equal(W.positionWords({ WR: 1, RB: 1 }, order), "a running back and a receiver");
 });
+
+test("the positions that can score: a lineup's, in a group the points score (no lineman, long snapper or punter)", () => {
+  assert.deepEqual(W.scoringPositions(nfl, halfPpr).sort(), ["DEF", "FB", "PK", "QB", "RB", "TE", "WR"]);
+  assert.deepEqual(W.scoringPositions(nfl, W.statGames(nfl)[0].points).sort(), ["FB", "QB", "RB", "TE", "WR"]);
+});

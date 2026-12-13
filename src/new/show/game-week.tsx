@@ -504,7 +504,7 @@ function PostBet({ g, episode, words, onSaved }: { g: GameView; episode: number;
 // ---------- your team ----------
 
 /** Your castaways (or players): each a face, how they stand, their points so far in this game; a face opens them. */
-export function YourTeam({ g, words, exclusive, onFace, onSheet }: { g: GameView; words: ShowData["words"]; exclusive: boolean; onFace: (id: string) => void; onSheet: () => void }) {
+export function YourTeam({ g, words, exclusive, onFace, onSheet, held = false }: { g: GameView; words: ShowData["words"]; exclusive: boolean; onFace: (id: string) => void; onSheet: () => void; held?: boolean }) {
   const r = g.you;
   if (!r || !r.team.length) return null;
   // A game with a lineup (Weekly Lineup, best ball: the table's weeks): only who started scores, so each number is what they scored
@@ -560,8 +560,8 @@ export function YourTeam({ g, words, exclusive, onFace, onSheet }: { g: GameView
                   <PriceEnd points={points} paid={paid} />
                 ) : (
                   <span className="flex flex-none flex-col items-end">
-                    <span className="type-num text-[22px] leading-none" data-team-points={points}>
-                      {fmt(points)}
+                    <span className={`type-num text-[22px] leading-none ${held ? "text-muted-foreground" : ""}`} data-team-points={held ? "held" : points}>
+                      {held ? "–" : fmt(points)}
                     </span>
                     {bench !== 0 && <small className="mt-1 text-[13px] leading-none text-muted-foreground">{`${fmt(bench)} on the bench`}</small>}
                   </span>

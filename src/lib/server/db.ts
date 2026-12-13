@@ -22,6 +22,7 @@ import { stampSeatHistory } from "./handicaps";
 import { seatStage, settleStageDraft, stagesToSeat } from "./stages";
 import { stampStats } from "./sports/score";
 import { stampCastProps } from "./cast-props";
+import { stampCastValues } from "./sports/cast-values";
 import { keepSportPace } from "./sport-pace";
 import { after } from "next/server";
 
@@ -91,6 +92,8 @@ export async function withLeagueLock(
     await stampStats(state);
     // Cast properties (a crew's department and job), read per request for the mutation's rules, never saved.
     await stampCastProps(state, client);
+    // Round e3x: a sport's players' season so far at this game's table, for the computer players' picks (sports/cast-values.ts).
+    await stampCastValues(state, client);
     // L3 part 2e: a squares game keeps what its first lock settled (a deal's seats) and each locked episode's digits as stamped, so a
     // seat joining later or the secret changing moves nothing already dealt or drawn.
     StateLogic.SquaresLogic.settle(state);

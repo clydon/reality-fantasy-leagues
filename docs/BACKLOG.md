@@ -941,7 +941,16 @@ sentence saying the game; a sport's stats draft picks only from the positions it
 computer player had drafted linebackers and scored 0 in every solo and bots run); the draft room lists only the game's pool (stamped);
 a couch of one's tile opens the draft with its computer players; one game's words (One game, Standings, no Game 2, Played not Starts,
 Under way); How it plays' stat points a tap away in the sport's words (the user's note, 2026-12-12: "impossible to read": rule-text.tsx). `scripts/dev-test/matchup-walk.js`, `matchup-make.js` (each game tapped, started, stored spec read back).
-**Open (the reviews' and the check's, for later rounds):** live points on the game page during the game (halftime looks like before
+**Fixed the same night (the user's pick, 1 to 9 of the open list; the six-way gate passing every check):** the live seat told who won
+at the final (a sport's game with nothing to set after its draft: nobody "still plays" it, game-view.ts toPlayOf); a dash, not a 0,
+before you show the result ("Hidden until you show G 1's results"); the Games tab's result row once you've shown it or the game counts it
+watched (the reveal and the pace clock mark the score shown: held.ts remember, sport-pace.ts); "You and a computer player"; each
+player's own points under Your team; How you win and Pace in the game's words; the computer player drafting by each player's season so
+far at the game's table (sports/cast-values.ts, stamped `castValues`, read by bot-logic.js ratings); "Any that score" held to the
+positions a lineup takes (your-way.ts scoringPositions, a `position` property filter); positions in the team picture, no Who scores on
+one game. **Still open:** live points during the game; the draft list's "–" while the shield holds last week (the provider's earlier
+answer fills it in production); Home; seat colours and initials; notifications after the draft; positions as a lineup's slots; a
+captain. **Open (as first listed, for the record):** live points on the game page during the game (halftime looks like before
 kickoff); the live seat's final says "2nd of 4 · behind" and "Drive-by still plays G 1" while others haven't watched (own pace's settle
 on a sport's one game: the game is over, only the watching isn't); unrevealed seats see a bold 0 for everyone (reads as a tie: say
 hidden); the Games tab's result row says "Hidden · Show" after you've revealed it, and miscounts computer players ("Just you" in a game of

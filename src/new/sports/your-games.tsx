@@ -266,7 +266,7 @@ function MatchupHead({ m, league, final }: { m: Matchup; league: string; final?:
 }
 
 /** A row of one of your games: its kind under a matchup's head (or its whole name, a longer game), faces or Just you, its state. */
-function GameRow({ r, name, meId, faces, couch, now, matchup = false, so = null }: { r: Row; name: string; meId: string; faces: { userId: string; name: string }[] | undefined; couch: boolean; now: number; matchup?: boolean; so?: string | null }) {
+function GameRow({ r, name, meId, faces, couch, now, matchup = false, so = null, bots = 0 }: { r: Row; name: string; meId: string; faces: { userId: string; name: string }[] | undefined; couch: boolean; now: number; matchup?: boolean; so?: string | null; bots?: number }) {
   const live = !!r.t?.live.length;
   // On a couch, a game nobody else plays says so where the faces go; solo (no couch) every game is yours alone, so nothing's said.
   const alone = couch && !!faces && faces.filter((f) => f.userId !== meId).length === 0;
@@ -285,7 +285,7 @@ function GameRow({ r, name, meId, faces, couch, now, matchup = false, so = null 
       second={
         <>
           {alone ? (
-            <small className="flex-none text-[13px] font-semibold text-muted-foreground">Just you ·</small>
+            <small className="flex-none text-[13px] font-semibold text-muted-foreground">{bots ? `You and ${bots === 1 ? "a computer player" : `${bots} computer players`} ·` : "Just you ·"}</small>
           ) : (
             faces && faces.length > 0 && <People faces={faces.map((f) => ({ id: f.userId, name: f.name }))} you={{ id: meId, in: true }} />
           )}
@@ -318,12 +318,14 @@ function useFaces() {
   const couch = useCurrentCouch(home);
   const games = useCouchGames(couch?.id ?? null, !!couch).data?.games;
   const facesOf = useMemo(() => new Map((games ?? []).map((g) => [g.leagueId, g.faces])), [games]);
-  return { couch: !!couch, meId: home?.user.id ?? "", facesOf };
+  // Round e3x: its computer players, the seats without an account (a game "Just you" had one).
+  const botsOf = useMemo(() => new Map((games ?? []).map((g) => [g.leagueId, Math.max(0, g.players - g.faces.length)])), [games]);
+  return { couch: !!couch, meId: home?.user.id ?? "", facesOf, botsOf };
 }
 
 /** Your longer games (over several matchups: a week's Pick'em, a team's season), a row each with its whole name. */
 export function LongerGames({ rows, label = "Longer games", league, lnow }: { rows: Row[]; label?: string; league?: string; lnow?: LeagueNow | null }) {
-  const { couch, meId, facesOf } = useFaces();
+  const { couch, meId, facesOf, botsOf } = useFaces();
   const now = useNow();
   const res = useResults(league ?? "", lnow ?? null);
   if (!rows.length) return null;
@@ -338,7 +340,7 @@ export function LongerGames({ rows, label = "Longer games", league, lnow }: { ro
       <SportsLabel>{label}</SportsLabel>
       <div className="flex flex-col">
         {rows.map((r) => (
-          <GameRow key={r.leagueId} r={r} name={r.name} meId={meId} faces={couch ? facesOf.get(r.leagueId) : undefined} couch={couch} now={now} so={soFar(r.leagueId)} />
+          <GameRow key={r.leagueId} r={r} name={r.name} meId={meId} faces={couch ? facesOf.get(r.leagueId) : undefined} bots={botsOf.get(r.leagueId) ?? 0} couch={couch} now={now} so={soFar(r.leagueId)} />
         ))}
       </div>
     </section>
@@ -352,7 +354,7 @@ export function LongerGames({ rows, label = "Longer games", league, lnow }: { ro
  */
 export function MatchupList({ league, lnow }: { league: string; lnow: LeagueNow | null }) {
   const { live, coming, finished, longer, ready, rows } = useMatchups(league, lnow);
-  const { couch, meId, facesOf } = useFaces();
+  const { couch, meId, facesOf, botsOf } = useFaces();
   const now = useNow();
   const res = useResults(league, lnow);
   const scores = useGameScores();
@@ -366,7 +368,7 @@ export function MatchupList({ league, lnow }: { league: string; lnow: LeagueNow 
         <div key={m.event} data-matchup={m.event} className="flex flex-col">
           <MatchupHead m={m} league={league} />
           {m.mine.map((r) => (
-            <GameRow key={r.leagueId} r={r} name={stakeWords(r, m.g)} meId={meId} faces={couch ? facesOf.get(r.leagueId) : undefined} couch={couch} now={now} matchup />
+            <GameRow key={r.leagueId} r={r} name={stakeWords(r, m.g)} meId={meId} faces={couch ? facesOf.get(r.leagueId) : undefined} bots={botsOf.get(r.leagueId) ?? 0} couch={couch} now={now} matchup />
           ))}
         </div>
       ));
@@ -396,7 +398,7 @@ export function MatchupList({ league, lnow }: { league: string; lnow: LeagueNow 
         {m.mine
           .filter((r) => !res.seen.some((x) => x.r.leagueId === r.leagueId))
           .map((r) => (
-            <GameRow key={r.leagueId} r={r} name={stakeWords(r, m.g)} meId={meId} faces={couch ? facesOf.get(r.leagueId) : undefined} couch={couch} now={now} matchup />
+            <GameRow key={r.leagueId} r={r} name={stakeWords(r, m.g)} meId={meId} faces={couch ? facesOf.get(r.leagueId) : undefined} bots={botsOf.get(r.leagueId) ?? 0} couch={couch} now={now} matchup />
           ))}
       </div>
     );

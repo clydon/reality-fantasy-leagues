@@ -15,6 +15,7 @@ import { archivedOf, gamesHere, viewWithCalls, type ArchivedGame, type GameHere 
 import type { MarkMemo } from "./own-pace-seats";
 import { seasonFactsFor } from "./season-stats";
 import { keepsAnswers, leagueAnswers, sheetNights, storedAnswers } from "./answer-points";
+import { remember } from "./sports/held";
 
 // A season's episodes and its one reveal, for the new design's show space (docs/PLAN-new-design.md step 2):
 //   GET  /api/seasons/[id]/episodes   every episode as far as you've seen (who went home, what happened, the top
@@ -372,6 +373,12 @@ export async function revealSeason(user: SessionUser, seasonId: string, couchId:
   if (soFar && table?.leagueId === soFar.leagueId) {
     const then = new Map(soFar.table.map((r) => [r.playerId, r]));
     table = { ...table, rows: table.rows.map((r) => ({ ...r, before: then.get(r.playerId) ?? r.before })) };
+  }
+  // Round e3x: a sport's episode revealed here is its games' scores shown too (the spoiler shield: sports/held.ts), so the league's
+  // Games tab and results stop holding a score you've just seen ("Hidden · Show" after the game's reveal).
+  if (!replay) {
+    const { rows: evs } = await pool.query("SELECT league, event_id FROM season_events WHERE season_id = $1 AND episode = $2", [seasonId, n]);
+    for (const e of evs) await remember(user.id, e.league as string, String(e.event_id)).catch(() => {});
   }
   const nextUp = latestIn(states) > n ? n + 1 : null;
   const finalAt = finalAtOf((await seasonSchedules([seasonId])).get(seasonId))(n);

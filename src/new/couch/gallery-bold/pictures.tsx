@@ -118,14 +118,17 @@ function Shield({ className = "" }: { className?: string }) {
 // ---------- a team ----------
 
 /** A team: its slots as faces, the ones who play lit, the bench dimmed behind a rule; everyone lit when everyone counts. */
-export function PicTeam({ each, plays, n }: { each: number; plays: string; n: number }) {
+export function PicTeam({ each, plays, n, labels = null }: { each: number; plays: string; n: number; labels?: string[] | null }) {
   const c = usePic();
   const pop = useFresh(each);
   const k = Math.min(n, each);
   const sz = each > 9 ? 24 : each > 6 ? 30 : 38;
   const lit = (i: number) => plays === "all" || i < k;
+  // Round e3x: positions set say themselves (QB, WR, WR, DEF), a badge a pick, never a row of blank faces.
   const cap =
-    plays === "all"
+    labels && labels.length === each
+      ? `${plural(each, c.person, c.people)} each: ${labels.join(", ")}${plays === "all" ? "; everyone counts" : ""}`
+      : plays === "all"
       ? `${plural(each, c.person, c.people)} each; everyone counts`
       : plays === "best"
         ? `${plural(each, c.person, c.people)} each; your best ${k} count`
@@ -134,8 +137,14 @@ export function PicTeam({ each, plays, n }: { each: number; plays: string; n: nu
     <Pic h={sz + 18} cap={cap} data="team">
       <div className="relative flex items-center">
         {Array.from({ length: each }, (_, i) => (
-          <span key={i} className={`${i ? "-ml-1.5" : ""} ${pop(i)}`}>
-            <CastFace f={faceAt(c, i)} size={sz} bench={!lit(i)} />
+          <span key={i} className={`${i ? (labels && labels.length === each ? "ml-1" : "-ml-1.5") : ""} ${pop(i)}`}>
+            {labels && labels.length === each ? (
+              <span data-team-position={labels[i]} className="type-caption grid place-items-center rounded-[8px] bg-background text-[13px] tracking-[0.02em]" style={{ width: sz + 6, height: sz }}>
+                {labels[i]}
+              </span>
+            ) : (
+              <CastFace f={faceAt(c, i)} size={sz} bench={!lit(i)} />
+            )}
           </span>
         ))}
         {plays !== "all" && each - k > 0 && <span data-benchmark className="absolute -bottom-1.5 -top-1.5 w-0.5 bg-edge" style={{ left: k * (sz - 6) + 3 }} />}

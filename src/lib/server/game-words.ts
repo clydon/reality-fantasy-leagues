@@ -241,7 +241,8 @@ export async function packFor(user: SessionUser, seasonId: string, couchId: stri
   const teamIdOf = new Map((sport?.teams ?? []).map((t) => [t.name.toLowerCase(), t.id]));
   // Only those a league on it has (a sport's league is made of its players with provider ids: make-game.ts).
   // None yet (a team's season made just now, its players still filling): not counted, as a pool with nobody listed isn't.
-  const poolOf = sportIs ? cast.filter((c) => c.linked).map((c) => ({ team: teamIdOf.get(String(c.tribe_name ?? "").toLowerCase()) ?? null, position: groupOf(sportIs, c.role as string | null) })) : null;
+  // (Round e3x: with each one's roster position as a property, so a pool held to the positions a lineup takes counts right.)
+  const poolOf = sportIs ? cast.filter((c) => c.linked).map((c) => ({ team: teamIdOf.get(String(c.tribe_name ?? "").toLowerCase()) ?? null, position: groupOf(sportIs, c.role as string | null), ...(typeof c.role === "string" && c.role.trim() ? { props: { position: [c.role.trim()] } } : {}) })) : null;
   const ctx: SpecContext = { ...rules, show: label, ...(people ? { couch: people } : {}), ...(pack.cast.length ? { pool: pack.stillIn } : {}), ...(poolOf?.length ? { poolOf } : {}), ...(sport?.teams.length ? { teamList: sport.teams } : {}) };
   return { pack, ctx, kind, show: h.show.name, games: sport?.games ?? [] };
 }

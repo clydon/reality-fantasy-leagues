@@ -1,7 +1,7 @@
 import { pool } from "../db";
 import { teamOfKey } from "./team-season";
 import { sportOf } from "@/lib/sports";
-import { scoringGroups } from "@/lib/sports/your-way";
+import { scoringGroups, scoringPositions } from "@/lib/sports/your-way";
 
 // Whose players a sports game picks from, by what it's played on (the user, 2026-11-21): a game on one team's season picks from that
 // team's players only (a fan's game: "a Bills game" is the Bills'); one game of it from the two teams playing it. A run of fixed games
@@ -83,9 +83,13 @@ export function scorePool(spec: Record<string, unknown>, league: string): string
   if (!score || score.by !== "stats" || !isObj(score.points)) return null;
   const where = isObj(spec.pool) && isObj(spec.pool.where) ? spec.pool.where : null;
   if (where && Array.isArray(where.positions)) return null;
-  const groups = scoringGroups(sportOf(league), score.points as Record<string, number>);
-  if (!groups) return null;
+  const sport = sportOf(league);
+  const groups = scoringGroups(sport, score.points as Record<string, number>);
+  // Finer than the groups: the positions a lineup takes in them (no lineman, long snapper or punter), as each player's roster
+  // position (a cast property: cast-props.ts stamps it on every read and write).
+  const positions = isObj(where?.props) ? null : scoringPositions(sport, score.points as Record<string, number>);
+  if (!groups && !positions) return null;
   const p = isObj(spec.pool) ? spec.pool : { of: "cast" };
-  spec.pool = { ...p, where: { ...(where ?? {}), positions: groups } };
+  spec.pool = { ...p, where: { ...(where ?? {}), ...(groups ? { positions: groups } : {}), ...(positions ? { props: { ...(isObj(where?.props) ? where.props : {}), position: positions } } : {}) } };
   return groups;
 }

@@ -292,6 +292,8 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
   const paced = !!wg.catchUp && wg.catchUp.latest >= wg.catchUp.week && wg.revealFirst === null;
   const revealEp = wg.revealFirst ?? (paced ? wg.catchUp!.week : (show.episodes?.reveal?.episode ?? null));
   const [revealing, setRevealing] = useState(false);
+  // Round e3x: nothing counted for you yet while a result waits for you to show it: the table and your team say so, never a 0 each.
+  const heldWords = revealEp !== null && wg.through < (wg.from ?? 1) && revealEp >= (wg.from ?? 1) ? `Hidden until you show ${epName(show.words, revealEp, "short")}'s results.` : null;
   // Round e3b, the reveal (docs/design-round/e3b-reveal-spec.md): at your own pace your move for the episode comes before its reveal.
   // While it's undone the move is the card's primary and the reveal asks first (PaceAsk: have you started it?); once it's in, the
   // reveal is primary again with the move's line beside it.
@@ -470,12 +472,12 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
       {wg.over && wg.to !== null && <AgainRow show={show} g={wg} />}
       {/* One game between two: the card above is the whole of it, so no grid of one column. Round 3: nor a one-episode game once it's
           over (its card says how it ended). */}
-      {!(oneGame(wg) && wg.plays.kind === "result" && wg.players <= 2) && !(oneGame(wg) && wg.over) && <SeasonGrid g={wg} m={wm} words={show.words} due={!!wmove?.due} drill={drill} />}
+      {!(oneGame(wg) && wg.plays.kind === "result" && wg.players <= 2) && !(oneGame(wg) && wg.over) && <SeasonGrid g={wg} m={wm} words={show.words} due={!!wmove?.due} drill={drill} held={heldWords} />}
       {wg.bot && <AgainstTheBot g={wg} />}
       {(m.hero.lives || m.hero.notes.length > 0) && <Notes hero={m.hero} />}
       {wg.you && wg.you.team.length > 0 ? (
         <>
-          <YourTeam g={wg} words={show.words} exclusive={exclusive} onFace={(id) => drill.open({ kind: "cast", id })} onSheet={() => drill.open({ kind: "person", playerId: wg.you!.playerId, episode: null })} />
+          <YourTeam held={!!heldWords} g={wg} words={show.words} exclusive={exclusive} onFace={(id) => drill.open({ kind: "cast", id })} onSheet={() => drill.open({ kind: "person", playerId: wg.you!.playerId, episode: null })} />
           {wg.castWeeks && (
             <div className="mx-4 mt-1" data-door-table>
               <Row title={`Everyone in this game · ${wg.cast.length}`} detail={`Their points each ${show.words.episode.toLowerCase()} at this game's scoring, and who has them`} onClick={() => drill.open({ kind: "table" })} />

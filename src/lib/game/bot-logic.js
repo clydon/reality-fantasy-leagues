@@ -154,6 +154,9 @@ function ratings(state, level) {
   const edges = tribeEdges(state);
   const merged = isMerged(state);
   const activeRoster = !!piecesOf(state).hasActiveRoster;
+  // Round e3x: a sport's players' points a game this season at the game's table (stamped: sports/cast-values.ts), what a sharp
+  // fantasy player drafts by before a game has a point of its own (it drafted in roster order: backups who scored 0).
+  const values = state.castValues && typeof state.castValues === "object" ? state.castValues : null;
   const out = {};
   state.castaways.forEach((c) => {
     if (c.status !== "active") return;
@@ -161,8 +164,9 @@ function ratings(state, level) {
     const signals = (edges[c.tribeId] || 0) + (p.idols > 0 ? 1.5 : 0) - 1.5 * p.danger + 0.3 * p.safe
       - (merged ? 0.4 * p.threat : 0) + roleSafety(state, c.id);
     const safety = 0.25 * p.form + read * signals;
-    const points = p.form + 0.2 * safety;
-    out[c.id] = { safety, points, value: activeRoster ? p.form + 0.5 * safety : safety };
+    const season = values ? (Number(values[c.id]) || 0) * read : 0;
+    const points = p.form + 0.2 * safety + season;
+    out[c.id] = { safety, points, value: (activeRoster ? p.form + 0.5 * safety : safety) + season };
   });
   return out;
 }

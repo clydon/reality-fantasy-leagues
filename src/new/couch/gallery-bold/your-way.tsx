@@ -4,7 +4,7 @@ import { useState } from "react";
 import type * as GalleryModule from "@/lib/game/start-gallery/index.js";
 import type { Spec } from "@/lib/game/start-gallery/index.js";
 import { sportOf } from "@/lib/sports";
-import { needCounts, needPositions, needsOf, scoringGroups, statGameOf, statGames } from "@/lib/sports/your-way";
+import { needCounts, needPositions, needsOf, scoringGroups, scoringPositions, statGameOf, statGames } from "@/lib/sports/your-way";
 import { toast } from "../../ui/toast";
 import { Group, Opened, PartLabel, Row, Seg, Stepper } from "./setup";
 import { StatPoints } from "./sport-parts";
@@ -43,12 +43,13 @@ function guarded(gm: GM, spec: Spec, pg: PG, next: Spec, onSpec: (s: Spec) => vo
  * draws from two teams (one game, a series); a team's season says its one team as a sentence. The count is who can be drafted: those
  * teams' players at positions that can score here.
  */
-export function PickFrom({ gm, spec, pg, whose, league, poolOf, verb, onSpec }: { gm: GM; spec: Spec; pg: PG; whose: Whose; league: string; poolOf: { team: string | null; position: string | null }[] | null; verb: "Draft" | "Pick"; onSpec: (s: Spec) => void }) {
+export function PickFrom({ gm, spec, pg, whose, league, poolOf, verb, onSpec }: { gm: GM; spec: Spec; pg: PG; whose: Whose; league: string; poolOf: { team: string | null; position: string | null; props?: Record<string, string[]> }[] | null; verb: "Draft" | "Pick"; onSpec: (s: Spec) => void }) {
   const own = whereOf(spec)?.teams;
   const chosen = Array.isArray(own) && own.length === 1 ? String(own[0]) : "both";
   const groups = (whereOf(spec)?.positions as string[] | undefined) ?? scoringGroups(sportOf(league), pointsOf(spec));
   const ids = chosen === "both" ? whose.teams.map((t) => t.id) : [chosen];
-  const count = whose.count === null || !poolOf ? null : poolOf.filter((p) => p.team && ids.includes(String(p.team)) && (!groups || (p.position && groups.includes(p.position)))).length;
+  const roles = scoringPositions(sportOf(league), pointsOf(spec));
+  const count = whose.count === null || !poolOf ? null : poolOf.filter((p) => p.team && ids.includes(String(p.team)) && (!groups || (p.position && groups.includes(p.position))) && (!roles || !p.props?.position || p.props.position.some((r) => roles.includes(r)))).length;
   const aside = count === null ? "getting them…" : `${count} players`;
   if (whose.teams.length !== 2) {
     return (

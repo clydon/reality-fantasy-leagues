@@ -759,7 +759,7 @@ export interface SpecContext {
   properties?: { key: string; name: string; values: string[] | null; flex?: Record<string, string[]>; plurals?: Record<string, string> }[];
   /** G3 part 3b: everyone still in where the game drafts, each as { team, position } (an ESPN team id and a position group key,
    *  null where unknown): a pool of some teams or positions is counted as those in it (poolCount). Left out: not counted. */
-  poolOf?: { team: string | null; position: string | null }[];
+  poolOf?: { team: string | null; position: string | null; props?: Record<string, string[]> }[];
   /** G3 part 3b: the page's teams (a sport's): a pool's teams are ids among them, named by them in its words. */
   teamList?: { id: string; name: string }[];
   /** A10 part 3: what the show calls one of its groups, lower case ("tribe"), for the words. */

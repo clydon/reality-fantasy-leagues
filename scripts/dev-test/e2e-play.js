@@ -802,7 +802,10 @@ async function matchupAtMark(r, mark, k, { dirName = `mark-${mark}`, into = r.ma
     const shown = (nm) => look.grid.find((g) => g.name === nm || (nm === nameOf(pid) && /^you$/i.test(g.name)));
     const totalOf = (g) => (g ? Number((/-?\d+(?:\.\d+)?\s*$/.exec(g.wl.replace(/[^\d.\s-]/g, " ").trim()) || [])[0]) : null);
     add("every seat in the table", rows.every((x) => shown(x.name)), look.grid.map((g) => g.name).join(", ") || "(no table)", rows.map((x) => x.name).join(", "));
-    add("each seat's points as the engine has them at this seat's mark", rows.every((x) => shown(x.name) && Math.abs(totalOf(shown(x.name)) - x.total) < 0.06), look.grid.map((g) => `${g.name} ${totalOf(g)}`).join(", "), rows.map((x) => `${x.name} ${pts1(x.total)}`).join(", "));
+    // A seat that hasn't shown the game's results sees no total yet (round e3x: "–", never a 0 each that reads as a tie).
+    const heldNow = seen < k && (mark === "final" || mark === "end");
+    if (heldNow) add("no totals before this seat shows the results (a dash, never a 0)", look.grid.length > 0 && look.grid.every((g) => /–/.test(g.wl) && !/\d/.test(g.wl)), look.grid.map((g) => `${g.name} ${g.wl}`).join(", "), "– for everyone");
+    else add("each seat's points as the engine has them at this seat's mark", rows.every((x) => shown(x.name) && Math.abs(totalOf(shown(x.name)) - x.total) < 0.06), look.grid.map((g) => `${g.name} ${totalOf(g)}`).join(", "), rows.map((x) => `${x.name} ${pts1(x.total)}`).join(", "));
     const over = S().gameOver(view);
     // One game: nothing promises a second (round e3x's finding: "Waiting for Game 2").
     add("no game after the one game is promised", !/\b(G|Game)\s?2\b/.test(look.text), look.text.match(/.{0,40}\b(G|Game)\s?2\b.{0,30}/)?.[0] || "none", "no Game 2");

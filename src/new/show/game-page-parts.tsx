@@ -570,7 +570,7 @@ function keyWords(g: GameView): string {
 
 /** The league's table as the season grid, framed in its panel (the user's pick, C): a row a person, a column an episode, a square by
  *  kind, the next episode only Set, Due or –; your row lit; every name, square and episode a door. */
-export function SeasonGrid({ g, m, words, due, drill, tiles = false, onPerson }: { g: GameView; m: PageModel; words: ShowData["words"]; due: boolean; drill: DrillState; tiles?: boolean; onPerson?: (playerId: string) => void }) {
+export function SeasonGrid({ g, m, words, due, drill, tiles = false, onPerson, held = null }: { g: GameView; m: PageModel; words: ShowData["words"]; due: boolean; drill: DrillState; tiles?: boolean; onPerson?: (playerId: string) => void; held?: string | null }) {
   // `tiles`: the league page's repaint (round 1's "the season grid's repaint", the mock's sgrid): a tile a square, the night's best in
   // bone, the latest five in view, your name in the chyron line rather than a lit row, in standings order (the caller's), a name opening
   // you and them (`onPerson`). Today's page keeps its own look.
@@ -697,7 +697,8 @@ export function SeasonGrid({ g, m, words, due, drill, tiles = false, onPerson }:
             <div key={s.playerId}>
               {cutAt(i) && <CutRow />}
               <div data-restack={s.playerId} className={`flex ${RH} flex-col items-end justify-center ${line} ${s.you && !tiles ? "-mr-2 w-[calc(100%+8px)] rounded-r-[3px] bg-secondary pr-2" : ""}`}>
-                <b className={`type-num ${tiles ? "text-[18px]" : "text-[20px]"} leading-none ${s.out && p.kind !== "result" ? "text-muted-foreground" : ""}`}>{s.value}</b>
+                {/* Round e3x: a result waiting for you to show it: no total yet, never a 0 that reads as a tie. */}
+                <b className={`type-num ${tiles ? "text-[18px]" : "text-[20px]"} leading-none ${held || (s.out && p.kind !== "result") ? "text-muted-foreground" : ""}`}>{held ? "–" : s.value}</b>
                 {p.kind === "result" ? (
                   rowOf.get(s.playerId)?.record?.champion ? (
                     <span className="type-caption mt-1 rounded-[2px] bg-good px-1 text-[11px] tracking-[0.04em] text-good-foreground">Champ</span>
@@ -724,7 +725,7 @@ export function SeasonGrid({ g, m, words, due, drill, tiles = false, onPerson }:
         </button>
       )}
       <p className="mt-2.5 text-[13px] leading-[1.4] text-muted-foreground">
-        {eps.length || p.kind === "staged" ? keyLine(g, words) : m.phase === "before" ? `It fills in from the first ${words.episode.toLowerCase()} with results, as far as you've watched.` : "Nothing counted yet, as far as you've watched."}
+        {held ? held : eps.length || p.kind === "staged" ? keyLine(g, words) : m.phase === "before" ? `It fills in from the first ${words.episode.toLowerCase()} with results, as far as you've watched.` : "Nothing counted yet, as far as you've watched."}
         {[m.couch.note, m.couch.players > all.length ? `${m.couch.players} playing` : null].filter(Boolean).map((x) => ` ${x}.`)}
         {provisionalKey(g, words) && (
           <span data-provisional-key className="mt-1 block">

@@ -369,6 +369,13 @@ export function ChangeLevel(p: LevelProps) {
 
 // ---------- a draft's team, on the setup ----------
 
+/** A draft's positions set (get.needs: round e3x), a label a pick in their order (a kicker "K", a flex its slot), or null. */
+function needLabels(spec: Spec): string[] | null {
+  const needs = (spec.get as { needs?: { value?: string; label?: string; n: number }[] } | undefined)?.needs;
+  if (!Array.isArray(needs) || !needs.length) return null;
+  return needs.flatMap((x) => Array.from({ length: Number(x.n) || 0 }, () => (x.value === "PK" ? "K" : (x.value ?? x.label ?? "?"))));
+}
+
 const PLAYS: [string, string][] = [
   ["start", "You choose who plays"],
   ["best", "Your best count"],
@@ -376,7 +383,7 @@ const PLAYS: [string, string][] = [
 ];
 
 /** A draft's team (d-fantasy): the team as faces, On a team with its limit, Who scores each week, how many of them. */
-export function TeamPart({ gm, spec, pg, onSpec }: { gm: GM; spec: Spec; pg: PG; onSpec: (s: Spec) => void }) {
+export function TeamPart({ gm, spec, pg, onSpec, oneGame = false }: { gm: GM; spec: Spec; pg: PG; onSpec: (s: Spec) => void; oneGame?: boolean }) {
   const size = gm.changeStates(spec, "play", pg).find((c) => c.id === "size");
   if (!size) return null;
   const k = (id: string) => size.controls.find((x) => x.id === id);
@@ -397,15 +404,18 @@ export function TeamPart({ gm, spec, pg, onSpec }: { gm: GM; spec: Spec; pg: PG;
   return (
     <section data-gallery-own-part data-setup-team className="overflow-hidden rounded-[14px] bg-secondary">
       <div className="px-3.5 pt-3">
-        <PicTeam each={each} plays={plays} n={n} />
+        <PicTeam each={each} plays={plays} n={n} labels={needLabels(spec)} />
       </div>
       {/* Positions set (round e3x: your-way.tsx) say the team's size as their sum: the number once. */}
       {eachK && !(Array.isArray((spec.get as { needs?: unknown } | undefined)?.needs) && ((spec.get as { needs: unknown[] }).needs.length > 0)) && <CtlRow k={eachK} label="On a team" onSet={(v) => set("each", v)} />}
-      <div className="px-3.5 pb-1 pt-2">
-        {/* "each week" left out (round e3x): on one game there's no week; the choices say the weekly part themselves. */}
-        <PartLabel>Who scores</PartLabel>
-        <Seg data="plays" label="Who scores" options={PLAYS} value={plays} onPick={(v) => set("plays", v)} />
-      </div>
+      {/* "each week" left out (round e3x): on one game there's no week; the choices say the weekly part themselves. On one game where
+          everyone counts it's left out whole (a lineup for one game is a bench nobody needs): the team is the draft. */}
+      {!(oneGame && plays === "all") && (
+        <div className="px-3.5 pb-1 pt-2">
+          <PartLabel>Who scores</PartLabel>
+          <Seg data="plays" label="Who scores" options={PLAYS} value={plays} onPick={(v) => set("plays", v)} />
+        </div>
+      )}
       {plays !== "all" && nK && <CtlRow k={{ ...nK, range: [nK.range?.[0] ?? 1, Math.min(nK.range?.[1] ?? each, each)], limit: undefined }} label="How many of them" onSet={(v) => set("n", v)} />}
     </section>
   );

@@ -1519,6 +1519,9 @@ function BaseBody(p: {
     if (r === "who" && withBots) return `${rowLine(r) || defaultLine(r)} · ${botsWords(withBots)}`;
     if (r === "play") return game.spec.get?.by === "draft" ? draftLine(game.spec, input.nouns.person).split(" · ")[0] : shortParts[0] ?? (rowLine(r) || defaultLine(r));
     if (r === "scoring") return rowLine(r).split(" · ").filter((x) => x && !/^(What scores|The show's points)$/.test(x)).join(" · ") || (input.sport ? "Standard points" : "The show's points");
+    // Round e3x: a sport's one-stat game wins by that stat ("Most touchdowns"), as its sentence says, never "Most points" beside it.
+    const stat = r === "compete" && p.sport ? statGameOf(sportOf(p.sport.league), (game.spec.score as { points?: Record<string, number> } | undefined)?.points) : null;
+    if (stat) return (rowLine(r) || defaultLine(r)).replace(/^Most points\b/, stat.most.replace(/ wins$/, ""));
     return rowLine(r) || defaultLine(r);
   };
   // Each row's value read once per game (rowLine checks every change of its row: not again on every render; the review, B1).
@@ -1592,6 +1595,8 @@ function BaseBody(p: {
   // How long and Pace, a row each opening in place: in view on a setup, under More rules on your own question (a-own).
   // Round e3x: a sport's season of one game (a game's own, made from its tile) has no length to choose: the game is the game.
   const oneGame = !!input.sport && input.total === 1;
+  // Round e3x: a sport's draft where everyone counts has nothing to lock after the draft: Pace says what it changes, the results.
+  const allCount = !!input.sport && gm.kindOf(game.spec) === "draft" && !!(game.spec.count as { all?: boolean } | undefined)?.all;
   const lengthPace = (
     <>
         {!oneGame && <Row data="length" label="How long" value={lengthWord} open={opened === "length"} onClick={() => toggle("length")} />}
@@ -1608,7 +1613,7 @@ function BaseBody(p: {
             </section>
           </Opened>
         )}
-        <Row data="pace" label="Pace" sub={lockWord === PLAIN_LOCK.own.title ? `Each of you plays as you watch` : `Moves lock as each ${input.ep} ${input.sport ? "starts" : "airs"}`} value={lockWord === PLAIN_LOCK.own.title ? "Your own pace" : "Together"} open={opened === "pace"} onClick={() => toggle("pace")} />
+        <Row data="pace" label="Pace" sub={lockWord === PLAIN_LOCK.own.title ? (allCount ? "Each of you sees the result when you've watched" : `Each of you plays as you watch`) : allCount ? "Results as each game ends" : `Moves lock as each ${input.ep} ${input.sport ? "starts" : "airs"}`} value={lockWord === PLAIN_LOCK.own.title ? "Your own pace" : "Together"} open={opened === "pace"} onClick={() => toggle("pace")} />
         {opened === "pace" && (
           <Opened data="pace">
             <section data-gallery-lock={lock.value}>
@@ -1726,7 +1731,7 @@ function BaseBody(p: {
               then what scores, then positions, which follow from it), the team after them. */}
           {kind === "draft" && statsPart && league && <WhatScores gm={gm} spec={game.spec} pg={pgB} league={league} onSpec={setScoring} own={ownPoints} setOwn={setOwnPoints} first={!!whose} />}
           {kind === "draft" && statsPart && league && <Positions gm={gm} spec={game.spec} pg={pgB} league={league} onSpec={setYourWay} />}
-          {kind === "draft" && <TeamPart gm={gm} spec={game.spec} pg={pgB} onSpec={(s) => setPlay(s)} />}
+          {kind === "draft" && <TeamPart gm={gm} spec={game.spec} pg={pgB} onSpec={(s) => setPlay(s)} oneGame={!!input.sport && input.total === 1} />}
           {statsPart && <StatColumns gm={gm} spec={game.spec} pg={pgB} onSpec={setScoring} />}
           {statsPart && !(kind === "draft" && league) && (league ? <WhatScores gm={gm} spec={game.spec} pg={pgB} league={league} onSpec={setScoring} own={ownPoints} setOwn={setOwnPoints} /> : <StatPoints gm={gm} spec={game.spec} pg={pgB} onSpec={setScoring} />)}
           {capPart && (
