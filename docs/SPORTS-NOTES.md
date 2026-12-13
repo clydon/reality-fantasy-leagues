@@ -1,0 +1,92 @@
+# Sports leagues: what to know before changing them
+
+What the code does underneath a sports league's games, and what has bitten sessions working on it. The plans (PLAN-sports-*.md) say
+what was decided and built, step by step; this page is the map. Written 2026-12-12 after BACKLOG 469 (the NFL lineup's design round
+and the user's six answers); add to it when something new bites.
+
+## A league's season: a slate
+
+- **What it is.** Adding a league (find.ts `addSlate` → slate.ts `makeSlate`) makes a show of kind `sport` (its `sports_league`
+  `espn:<sport>/<league>`), a `show_seasons` row, one `season_episodes` row per week (football) or day (a daily sport), and a
+  `sports_slates` row saying its stage and cadence. The show's `set_up_at` stays NULL: in show terms it is "not a game yet", and it
+  stays so. Code that asks for `set_up_at` (engine-lab.ts `seasonOf`) refuses a sport; game-words.ts takes a sport's rules from the
+  sport instead.
+- **Its games are linked as they near, not when it's made.** `syncSlate` links each day's games from 3 days back to 8 ahead
+  (slate.ts `BACK_DAYS`, `AHEAD_DAYS`), run by the hourly sports job (db/sports-refresh.js → matchup.ts `refreshSportsEvents`). Until
+  then `season_events` is empty. **Anything that reads a season's sport, league, teams or people from `season_events` needs a
+  fallback to `sports_slates`**, or it breaks for a season made more than 8 days before its first game (a preseason draft). Two did,
+  and were fixed: game-words.ts `sportPart` (the league, else Start a game said "That season isn't a game yet") and cast.ts
+  `castFromEvents` (`slateTeams`: the league's own team list, at most 64 teams, else the draft had nobody to pick).
+- **An episode's air time** is its first game's start once linked, else its first day's start in the East (slate.ts `airOf`), which
+  can be most of a day before the first kickoff.
+- **People** are `season_cast` rows filled from team rosters (cast.ts), each team's defense too. The jersey number is stored
+  (`season_cast.jersey`, migration 0476) and read onto a game's state per request (cast-props.ts `castNumbers`), never saved in it.
+  Show an athlete by last name and number everywhere (`castName`, `#17`); searches match a number exactly (stats/table.ts
+  `playerMatches`).
+
+## The calendar
+
+league-now.ts `nowOf` (pure; tests/sports-league-now.test.js): `on` from the regular season's first day through the playoffs; `pre`
+in the calendar's preseason stage, before the regular season starts; `back` the next stage's first day. The league's Games tab offers
+nothing off-season, only the season-long games in the preseason ("The season to come"), everything in season. A player with no couch
+still can't start a sports game.
+
+## Lineups, locks and own pace
+
+- **A season lineup locks player by player at his own game's kickoff** (the spec's `closes: 'game'`). Each read stamps the week's
+  games on the state (air-times.ts `stampSportLocks`: `ep.gameStarts`, `ep.holdingGames`); stamped keys are never saved
+  (`StatsLogic.stampedKeys`, stripped by db.ts's replacer). A lineup set mid-week counts from the next game to start
+  (`ep.lineupsAt`, `ActiveRosterLogic.lineupAt`).
+- **Own pace, a seat behind.** Its copy (`GhostLogic.viewFor` → `rewindTo`) drops the week's game stamps, so its week plays as one
+  lineup until it shows the results; the sheet still shows each player's game from the whole game (game-view.ts `shownGamesOf`).
+  A whole league catching up gets `ep.shownGames` instead (air-times.ts `stampShownGames`).
+- **The honour window is limited by time** (the user, 2026-12-12): each sport's `pace.hours` in src/lib/sports/defaults/*.json
+  (football and soccer 48, baseball, basketball and hockey 24). A week counts as watched that long after its last game's start
+  (sports/pace.ts `paceFloor`; it also counts as watched once the next week starts: `pace.by`), and a seat behind can't move a
+  player whose own game started longer ago (`rewindTo`'s `ep.honourShut`, `validateLineup`; `LineupMove.honour` for the sheet).
+- **The sheet's lock words come from the server**: `LineupMove.sportLock` is `kickoff` or `results`. Don't infer them from
+  `games` or `eachGame`: a week's games can be unlisted (the preseason), and then the sheet fell back to a show's tile sheet and
+  said "change it until you show its results".
+- **A seat out of the championship** still plays Week 17 (it counts in its points) and can change that lineup from the page. Its
+  place can't move by it: after the season places go by how far you went, then wins, then regular-season points, then the seed
+  (`rankKey` → sequence's `recordKey`; Week 17 is a playoff week, outside `for`).
+- **Optional add/drops** and "Change your lineup" both show on the game page (game-page.tsx `lineupOpen`); add/drops once took the
+  lineup line's place.
+
+## The draft and the first lineup
+
+- **Week 1 is filled from the draft** (bot-logic.js `draftFill`, run after the bots on every write in db.ts `withLeagueLock`, so
+  the draft's last pick fills it whoever makes it): a person's earliest pick at each slot, anyone out or on a bye last; marked
+  `ep.draftFilled` until they set one (`setLineup` clears it, and `applyAs` for a seat behind), refilled while untouched before
+  the week's first game. It applies to every game with a draft and a lineup, a show's first episode too.
+- **Computer players count as players**: in Start a game's check (start-gallery `pg.bots`) and in the start itself
+  (start-spec.ts counts `bots` in `ctx.couch`). A couch too small for a sports game sees it held off with its way in
+  ("Play it with 5 computer players": sports.js `galleryRow` state `small`; a base's `fill` says the seats a league wants, the
+  season league's 6). `node scripts/dev-test/sport-gallery-check.js --couch=1` lists what a couch of one gets.
+
+## Scoring
+
+- **Points allowed is Yahoo's rule** (football.ts `notAllowed`): a blocked punt's return touchdown counts against the kicking
+  team's defense, a blocked field goal's doesn't; interception and fumble returns against the offense don't (fumbles on kicks
+  do); safeties don't. When a fantasy rule is in question, do what Yahoo and ESPN do (the user, 2026-12-12); their help pages:
+  help.yahoo.com/kb/SLN6442.html, support.espn.com/hc/en-us/articles/115003847231.
+- After any change to a sport's reader, run `node scripts/dev-test/check-sports-tape.js` (every stat of 285 games against the box
+  scores). `tests/fixtures/espn/nfl-401873105.json` is one game's whole play log (Bills at Patriots, 2025).
+
+## Testing on the tape
+
+docs/E3-PLAYTHROUGH-GUIDE.md, "Sports: the tape and the NFL lineup", has the commands. What has bitten:
+
+- **A run's clock packs a week's games together.** Time passing moves every time in the run's rows, so a week's kickoffs land
+  within hours of each other and a window measured from a kickoff (the 48 hours) never runs out inside a run. Unit tests carry
+  those rules; to see one on screen, `explore --mark=` a moment and move it on with `sports-tape.js` `clockTo` (the story's frame
+  for BACKLOG 469 did: 14 hours on from the mid mark).
+- **The driver refuses a build older than the code.** Don't edit `src/` while runs are queued to start: the later ones refuse.
+  Rebuild (`e2e-serve.js start --port=3131 --tape=3139`) and start them after.
+- **Load makes pages draw late.** A full `npm test` beside three runs cost one a Week 2 tap; keep heavy suites apart from runs.
+- **Make and draft in the preseason** (11 days before Week 1, as the driver does now) to cover the slate before its games are linked.
+- **Story frames taken straight from a run's folders** are named `..__..__e2e__...`; a shell `*` skips them as hidden files. Copy
+  a story's images with `cp -r img/. <dest>/img/`.
+- **`tests/game-spec.test.js` "every league in the local database round-trips through its spec"** fails on any league made
+  through Start a game (settings `about`, `aboutOf`, `benchFill`, which game-spec/settings.js doesn't list): BACKLOG's known item,
+  not a regression.

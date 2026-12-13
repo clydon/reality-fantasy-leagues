@@ -941,7 +941,8 @@ sports apps' own (ESPN's game cast, Yahoo's) to compare. Size M.
 
 
 **469. The sports tape and the NFL lineup's playthrough design round, round e3n (2026-12-12, lane `rfl-sports-tape`, branch `e3-sports`
-off master; not pushed; story https://claude.ai/artifact/2hqaXTixtaV1N8DP3B5noq, waiting on the user's review).** PLAN-e2e-games.md's order step 4, the coverage map's row 25.
+off master; pushed to master 2026-12-12 on the user's OK; story https://claude.ai/artifact/2hqaXTixtaV1N8DP3B5noq; the field guide it left:
+docs/SPORTS-NOTES.md).** PLAN-e2e-games.md's order step 4, the coverage map's row 25.
 **The tape:** the 2025 NFL season recorded whole once (`espn-snapshot.js record --season=2025`, then `--summaries`: 600 calls in all,
 never again) into `~/rfl-tapes/sports/`, served as ESPN on each run's clock by `sports-tape.js` (each run its own zt league; games
 final, on or to play as of then; a live game's plays so far; playoff rounds listed once the round before is over; rosters as of then,
