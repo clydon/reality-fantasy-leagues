@@ -34,7 +34,11 @@ export function LineupStats({ g, seasonId, lead, roster, starters, onToggle, why
   const [sort, setSort] = useState<TableSort | null>(null);
   const total: TableCol = { id: "points", short: "Total", label: `Points in ${g.name}`, of: { points: 1 }, better: "higher", digits: 1 };
   const games: TableCol = { id: "GP", short: "Eps", label: "Episodes counted", of: { GP: 1 }, better: "higher", digits: 0 };
-  const chip: TableChip = { key: "game", label: g.name, cols: [lead, total, games] };
+  // BACKLOG 472 (the user, 2026-12-13: Yahoo's Proj beside each player): the next game's projected points at this game's scoring,
+  // first and sorted on, where the game has projections.
+  const anyProj = g.cast.some((c) => c.projected != null);
+  const proj: TableCol = { id: "proj", short: "Proj", label: "Projected points", of: { proj: 1 }, better: "higher", digits: 1 };
+  const chip: TableChip = { key: "game", label: g.name, cols: anyProj ? [proj, lead, total, games] : [lead, total, games] };
   const mine = new Set(roster);
   const rows: TableRow[] = g.cast.map((c) => {
     const n = episodesIn(g, c);
@@ -47,17 +51,17 @@ export function LineupStats({ g, seasonId, lead, roster, starters, onToggle, why
       sub: c.role ?? null,
       team: c.tribe?.name ?? null,
       games: n,
-      stats: { points: c.points ?? 0, GP: n },
+      stats: { points: c.points ?? 0, GP: n, ...(c.projected != null ? { proj: c.projected } : {}) },
       left: c.left ? (c.out ? `Out Ep ${c.out}` : "Out") : null,
     };
   });
-  const gameTable: StatsTable = { chips: [chip], rows, through: `Through Ep ${g.through}`, word: "castaway", held: null, source: null };
+  const gameTable: StatsTable = { chips: [chip], rows, through: `Through Ep ${g.through}`, word: league ? "player" : "castaway", held: null, source: null };
   const sportChips = league && nums.table?.rows.length ? nums.table.chips : [];
   const active = sportChips.find((c) => c.key === chipKey) ?? chip;
   const onGame = active === chip;
   const left = new Map(rows.map((r) => [r.id, (r as TableRow & { left?: string | null }).left ?? null]));
   const table: StatsTable = onGame ? gameTable : { ...nums.table!, chips: [chip, ...sportChips], rows: nums.rows.map((r) => ({ ...r, left: left.get(r.id) ?? null })) as TableRow[] };
-  const s = sort && active.cols.some((c) => c.id === sort.col) ? sort : firstSort(onGame ? lead : active.cols[0], false);
+  const s = sort && active.cols.some((c) => c.id === sort.col) ? sort : firstSort(onGame ? (anyProj ? proj : lead) : active.cols[0], false);
   return (
     <div data-lineup-stats className="mt-3">
       {/* The calm top (docs/PLAN-watch-along-split.md W7): this game's points and the sport's chips, then Who. */}

@@ -4,6 +4,8 @@ import { RATE_GAMES } from "@/lib/sports/leaders";
 import type { LeagueCalendar } from "@/lib/sports/slate";
 import type { StatsTable, TableChip, TableRow } from "@/lib/stats/table";
 import { HttpError, pool } from "../db";
+import { matchSleeper } from "@/lib/sports/projections";
+import { projects, sleeperWeek } from "./projections";
 import { leadersBefore } from "./cache";
 import { saveFinals, type EventRef } from "./finals";
 import { storeEvents } from "./matchup";
@@ -221,11 +223,15 @@ export async function leagueTable(
     throw e;
   }
   if (!got) return empty("");
-  const spans = spansOf(cal);
   const now = o.now ?? Date.now();
+  // BACKLOG 472 (the user, 2026-12-13: "scroll thru projected individual stats, then toggle actual"; Yahoo's): a league with projections
+  // (the NFL's, Sleeper's) offers this week's: "Projected · Wk 15" (p15), the week to play or being played.
+  const projWeek = projects(league) && regularWeeks(cal).length ? regularWeeks(cal).findIndex((w) => Date.parse(w.to) > now) + 1 : 0;
+  const spans = [...spansOf(cal), ...(projWeek > 0 ? [{ id: `p${projWeek}`, label: `Projected · Wk ${projWeek}`, n: 1, unit: "week" as const }] : [])];
   const end = o.hideFrom && Number.isFinite(Date.parse(o.hideFrom)) ? Math.min(now, Date.parse(o.hideFrom)) : now;
   const range = spans.length ? rangeOf(cal, end) : null;
   const span = o.span && /^[wd][\d-]{1,20}$/.test(o.span) ? o.span : null;
+  const proj = o.span ? /^p(\d{1,2})$/.exec(o.span) : null;
   let held: StatsTable["held"] = null;
   const hideFrom = o.hideFrom && Number.isFinite(Date.parse(o.hideFrom)) ? o.hideFrom : null;
   const colour = new Map(teams.map((t) => [t.id, t.color ? `#${t.color}` : null]));
@@ -233,6 +239,37 @@ export async function leagueTable(
   const abbr = new Map(teams.map((t) => [t.id, t.abbreviation]));
   const names = Object.fromEntries(sport.stats.map((s) => [s.key, { short: s.short, label: s.label }]));
   const base = { league, season: got.label, at: got.at, word: "player", source: p.name, names, spans: spans.map(({ id, label }) => ({ id, label })), range };
+  if (proj && projects(league)) {
+    // Projected: the league's people with the week's projected lines (Sleeper's, by name and team), each one game; nobody projected,
+    // left out. Never a spoiler: nothing held.
+    const week = Number(proj[1]);
+    const lines = await sleeperWeek(got.label, week);
+    const matched = lines ? matchSleeper(lines, got.people.map((x) => ({ id: x.id, name: x.name, team: x.abbr ?? null, dst: false }))) : new Map();
+    const numbers = await jerseysOf(p.id, league);
+    const rows: TableRow[] = got.people.filter((x) => matched.has(x.id)).map((x) => ({
+      id: x.id,
+      name: x.name,
+      short: x.short,
+      photo: x.headshot,
+      tag: x.abbr ? { label: x.abbr, colour: (x.team && colour.get(x.team)) ?? null, name: (x.team && named.get(x.team)) ?? null } : null,
+      sub: x.position,
+      number: numbers.get(x.id) ?? null,
+      team: x.team,
+      games: 1,
+      stats: { ...sport.full(matched.get(x.id)!), GP: 1 },
+    }));
+    // One game projected: each stat once (a number a game is the number), to a tenth (a projection is a fraction), nobody set apart for
+    // too little (a ranking rule counts real games), no games-played column; credited to whom it's from.
+    const same = (a: Record<string, number>, b: Record<string, number>) => JSON.stringify(Object.entries(a).sort()) === JSON.stringify(Object.entries(b).sort());
+    const projChips = chips.map((c) => ({
+      ...c,
+      qualify: undefined,
+      cols: c.cols
+        .filter((x) => !("GP" in x.of) && !(x.per === "game" && c.cols.some((y) => !y.per && same(y.of, x.of))))
+        .map((x) => ({ ...x, per: x.per === "game" ? undefined : x.per, short: x.short.replace(/\/G$/, ""), digits: Math.max(1, x.digits), min: undefined })),
+    }));
+    return { ...base, source: "Sleeper", chips: projChips, rows, through: lines ? `Projected for Week ${week}` : "No projections for that week yet", held: null, span: o.span! };
+  }
   if (span && spans.length) {
     // A stretch: the season's people (who they are) with the stretch's games' counts, from the league's kept finals.
     if (hideFrom && Date.parse(hideFrom) < now) held = { line: "You're hiding a game's score, so these stop before it.", show: true };

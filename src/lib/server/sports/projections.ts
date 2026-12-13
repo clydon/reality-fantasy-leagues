@@ -23,9 +23,10 @@ const KEEP_MS = 6 * 3_600_000;
 const TAPE_DIR = path.join(os.homedir(), "rfl-tapes", "sports", "projections");
 
 /** NFL leagues Sleeper projects: the NFL, and E3's tape's copies of it. */
-const projects = (league: string) => league === "football/nfl" || /^football\/zt-/.test(league);
+export const projects = (league: string) => league === "football/nfl" || /^football\/zt-/.test(league);
 
-async function sleeperWeek(season: string, week: number): Promise<SleeperRow[] | null> {
+/** Sleeper's projected rows for an NFL week (the tape's file under E3's tape), or null. */
+export async function sleeperWeek(season: string, week: number): Promise<SleeperRow[] | null> {
   if (sportsTape()) {
     const file = fs.existsSync(TAPE_DIR) ? fs.readdirSync(TAPE_DIR).find((f) => new RegExp(`^sleeper-nfl-\\d{4}-${week}\\.json$`).test(f)) : undefined;
     return file ? (JSON.parse(fs.readFileSync(path.join(TAPE_DIR, file), "utf8")) as SleeperRow[]) : null;

@@ -11,7 +11,7 @@ import { useHeldFrom } from "../sports/scores";
 import { PlayerSheet } from "./player-sheet";
 import { SpanFilling, SpanPanel, spanLabel } from "./span-range";
 import { CalmChoices, CalmTop } from "./stat-table";
-import { RowTag, StatsTableView, TableChips, firstSort, type TableSort } from "./stats-table";
+import { RowTag, StatsTableView, TableChips, TwoWay, firstSort, type TableSort } from "./stats-table";
 
 // The league's Players tab (docs/PLAN-player-stats.md Phase 3; the journey's path 9, Conor midweek: "Who are the best receivers this
 // year?"): find a player, a chip per category, the table sorted on its lead number, a player's page a tap away and Back to the list as
@@ -31,6 +31,13 @@ export function LeaguePlayers({ league }: { league: string }) {
   const [span, setSpan] = useState<string | null>(null);
   const q = useLeaguePlayers(league, hide, held.known, span);
   const table = q.data ?? null;
+  // BACKLOG 472 (the user, 2026-12-13: "scroll thru projected individual stats, then toggle actual", Yahoo's): where the league has
+  // projections, one switch at the top: Actual (the games counted, whichever span) or Projected (this week's, p<week>: leaders.ts).
+  const [projId, setProjId] = useState<string | null>(null);
+  const offered = table?.spans?.find((x) => /^p\d+$/.test(x.id)) ?? null;
+  if (offered && offered.id !== projId) setProjId(offered.id);
+  const projected = !!span && /^p\d+$/.test(span);
+  const [actualSpan, setActualSpan] = useState<string | null>(null);
   const router = useRouter();
   const team = useSearchParams().get("team");
   const setTeam = (id: string | null) => router.replace(`${paths.league(league, "players")}${id ? `?team=${encodeURIComponent(id)}` : ""}`, { scroll: false });
@@ -94,6 +101,26 @@ export function LeaguePlayers({ league }: { league: string }) {
           </button>
         )}
       </label>
+      {projId && (
+        <div className="pt-3">
+          <TwoWay
+            value={projected ? "proj" : "actual"}
+            label="Actual or projected"
+            data="proj-switch"
+            options={[
+              { id: "actual", label: "Actual" },
+              { id: "proj", label: (table?.spans?.find((x) => x.id === projId)?.label ?? "Projected") },
+            ]}
+            onPick={(v) => {
+              if (v === "proj") {
+                setActualSpan(projected ? actualSpan : span);
+                setSpan(projId);
+              } else setSpan(actualSpan);
+              setSort(null);
+            }}
+          />
+        </div>
+      )}
       {/* The calm top (docs/PLAN-watch-along-split.md W7): the categories, then Team and When as two buttons, each opening its panel. */}
       <div className="pt-3">
         <TableChips
