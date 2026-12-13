@@ -960,7 +960,16 @@ the results of the games you may see, by their ids (sports/week-scores.ts): one 
 hiding off all of them and the records of the games to come. A held game's score is never sent. Until its result lands a game that's
 begun says "Started" with a small spinner. `ui/loaded.tsx` no longer holds a page a second for a read a hook made and left (found
 here: Home showed 0.7 s late with everything in). **Open:** your sports results (the "3rd of 4 · 14.9 so far" row) still hold Home's
-first paint while a game of yours is on; a held game says only "Started", never "Final · not seen", until shown.
+first paint while a game of yours is on; a held game says only "Started", never "Final · not seen", until shown. **The timing lines
+(2026-12-13 23:23 UTC, the user's first open after the deploy, then a refresh):** every query was slow, not only many (one indexed
+row, `auth`, 76-186 ms; a `season_cast` read 29-595 ms): Neon's compute waking from scale-to-zero and warming, so the first open after
+an idle spell pays seconds whatever the code; a refresh was 2 to 3× faster. On top of that, three things of the code's: `mine` sent
+every league's whole state once per event row (`games`=1.4 s, `times`=3.1 s: now the state once, hashed); `results` read its seasons
+and games one after another (4.6 s: now side by side); `readHere` (every season's games: gamesHere, a sheet's moves) read each game
+in turn (now side by side). `home`'s `sheetMoves`=2 s (questionMoves → a read per sheet) and `headers+moves`=1.2 s remain to look
+at once the next real load shows the warm numbers. Your sports games' row (`results`) no longer holds the first paint. The warm
+test-data numbers: mine 4 queries, results 41, hub 51, each under 130 ms locally. **The user's call:** Neon always-on (no wake) was
+declined earlier for cost; the kept reads hide the wake on a return visit, not on the first open after idle.
 
 **474. The bar bet: a game on the game on the TV, in seconds (the user, 2026-12-13: "a casual sports bar conversation, a game is about
 to start on the tv and you tell your friend 'I bet you the giants aren't even going to score over 14 points' we need to make sure there's

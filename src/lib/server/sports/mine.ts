@@ -2,6 +2,7 @@ import StateLogic from "@/lib/game/state-logic.js";
 import type { LeagueState } from "@/lib/game/types";
 import { LEAGUE_SEASON_JOIN } from "../league-season";
 import { pool } from "../db";
+import { leagueStates } from "../league-states";
 import { pickOn } from "@/lib/sports/week-pick";
 
 // The games you play, by their provider's ids (docs/PLAN-sports-couch.md A1, the hub's scores strip): each linked game of a sports
@@ -31,7 +32,7 @@ const NOT_A_CALL = `COALESCE(COALESCE(l.state->'settings'->'game'->'ask', l.stat
 
 export async function myGames(userId: string): Promise<MyGame[]> {
   const { rows } = await pool.query(
-    `SELECT e.league, e.event_id, ss.id AS season_id, e.episode, l.id AS league_id, l.name, m.player_id, e.teams, l.state
+    `SELECT e.league, e.event_id, ss.id AS season_id, e.episode, l.id AS league_id, l.name, m.player_id, e.teams
        FROM league_memberships m
        JOIN leagues l ON l.id = m.league_id AND l.deleted_at IS NULL
        ${LEAGUE_SEASON_JOIN}
@@ -39,10 +40,13 @@ export async function myGames(userId: string): Promise<MyGame[]> {
       WHERE m.user_id = $1 AND e.starts_at > now() - interval '2 days' AND e.starts_at < now() + interval '15 days' AND ${NOT_A_CALL}`,
     [userId]
   );
+  // Each league's state once (hashed, kept in the function: league-states.ts), never a copy on every event row: a season of games is
+  // dozens of rows, and a state hundreds of KB (BACKLOG 475: production spent 1.5 s on this read, 3 s on the times).
+  const states = await leagueStates(rows.map((r) => r.league_id as string));
   // Inside each game's span, and never an archived one.
   const inSpan = rows.filter((r) => {
-    const state = r.state as LeagueState & { settings?: { archivedAt?: string | null } };
-    if (state.settings?.archivedAt) return false;
+    const state = states.get(r.league_id as string) as (LeagueState & { settings?: { archivedAt?: string | null } }) | undefined;
+    if (!state || state.settings?.archivedAt) return false;
     const from = StateLogic.startEpisode(state);
     const to = StateLogic.endEpisode(state);
     return (from == null || r.episode >= from) && (to == null || r.episode <= to);
@@ -100,7 +104,7 @@ const ON_FOR_MS = 4.5 * 3600_000;
 
 export async function myGameTimes(userId: string, now = new Date()): Promise<GameTimes[]> {
   const { rows } = await pool.query(
-    `SELECT l.id AS league_id, l.state, e.league, e.episode, e.event_id, e.starts_at, f.state AS ev_state, COALESCE(f.final, false) AS final
+    `SELECT l.id AS league_id, e.league, e.episode, e.event_id, e.starts_at, f.state AS ev_state, COALESCE(f.final, false) AS final
        FROM league_memberships m
        JOIN leagues l ON l.id = m.league_id AND l.deleted_at IS NULL
        ${LEAGUE_SEASON_JOIN}
@@ -109,11 +113,13 @@ export async function myGameTimes(userId: string, now = new Date()): Promise<Gam
       WHERE m.user_id = $1 AND s.kind = 'sport' AND l.state->'settings'->>'archivedAt' IS NULL AND ${NOT_A_CALL}`,
     [userId]
   );
+  const states = await leagueStates(rows.map((r) => r.league_id as string));
   const t = now.getTime();
   const out = new Map<string, GameTimes>();
   const eventsOf = new Map<string, Set<string>>();
   for (const r of rows) {
-    const state = r.state as LeagueState;
+    const state = states.get(r.league_id as string);
+    if (!state) continue;
     const from = StateLogic.startEpisode(state);
     const to = StateLogic.endEpisode(state);
     const g = out.get(r.league_id) ?? { leagueId: r.league_id as string, league: r.league as string, live: [], next: null, ended: true, event: null, games: 0 };

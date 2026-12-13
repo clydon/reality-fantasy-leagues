@@ -248,29 +248,32 @@ async function listHere(user: SessionUser, seasonId: string, couchId: string | n
 async function readHere(user: SessionUser, listed: Listed, keep: (state: LeagueState, mark: number | null, leagueId: string) => boolean): Promise<GameHere[]> {
   const { seen, list, states } = listed;
   const { mine, users, marks } = listed.seats;
-  const here: GameHere[] = [];
-  for (const g of list) {
-    const seat = mine.get(g.leagueId);
-    const state = states.get(g.leagueId);
-    if (!seat || !state || !keep(state, markFor(state, seat, seen), g.leagueId)) continue;
-    try {
-      const ready = await readyLeague(g.leagueId, state, { live: liveFor(state, seat, seen) });
-      const { state: walked, answers } = await standingHere(g.leagueId, ready, user.id);
-      here.push({
-        game: g,
-        ref: refOf(g),
-        state: walked,
-        playerId: seat.playerId,
-        mark: markFor(ready, seat, seen),
-        userOf: (p) => users.get(g.leagueId)?.get(p) ?? null,
-        marks: marks.get(g.leagueId),
-        ...(answers ? { answers } : {}),
-      });
-    } catch (e) {
-      console.error(`[season-games] league ${g.leagueId}:`, e);
-    }
-  }
-  return here;
+  // Each game read side by side, in the listing's order (BACKLOG 475: one after another, each a few hundred ms on production).
+  const read = await Promise.all(
+    list.map(async (g): Promise<GameHere | null> => {
+      const seat = mine.get(g.leagueId);
+      const state = states.get(g.leagueId);
+      if (!seat || !state || !keep(state, markFor(state, seat, seen), g.leagueId)) return null;
+      try {
+        const ready = await readyLeague(g.leagueId, state, { live: liveFor(state, seat, seen) });
+        const { state: walked, answers } = await standingHere(g.leagueId, ready, user.id);
+        return {
+          game: g,
+          ref: refOf(g),
+          state: walked,
+          playerId: seat.playerId,
+          mark: markFor(ready, seat, seen),
+          userOf: (p) => users.get(g.leagueId)?.get(p) ?? null,
+          marks: marks.get(g.leagueId),
+          ...(answers ? { answers } : {}),
+        };
+      } catch (e) {
+        console.error(`[season-games] league ${g.leagueId}:`, e);
+        return null;
+      }
+    })
+  );
+  return read.filter((h): h is GameHere => !!h);
 }
 
 /** The game open read-only (read-only.ts), at your own mark: no seat, so no late joiner's week of yours either. */

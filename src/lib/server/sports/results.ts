@@ -203,22 +203,28 @@ export async function sportsResults(user: SessionUser, league: string, providers
     console.error("[sports-results] teams:", (e as Error).message);
   }
   sw.mark("teams");
-  for (const seasonId of await seasonsIn(user.id, league)) {
-    const [{ here }, events] = await Promise.all([gamesHere(user, seasonId, null), eventsOf(seasonId)]);
-    sw.mark(`gamesHere(${here.length})`);
-    for (const h of here) {
-      if (h.readOnly || h.watcher || !h.playerId) continue;
-      if ((h.state.settings as { archivedAt?: string | null } | undefined)?.archivedAt) continue;
-      try {
-        const r = await resultOf(user, seasonId, h, events);
-        sw.mark("resultOf");
-        out.push(r);
-        for (const id of r.events) if (!games.has(id)) games.set(id, gameOf(id, events.at.get(id) ?? null, events.raw.get(id), listed));
-      } catch (e) {
-        console.error(`[sports-results] league ${h.game.leagueId}:`, e);
-      }
+  // Every season, and every game on it, side by side (BACKLOG 475: one after another, five seasons took 2 to 4.5 s on production).
+  const seasons = await seasonsIn(user.id, league);
+  const read = await Promise.all(
+    seasons.map(async (seasonId) => {
+      const [{ here }, events] = await Promise.all([sw.time(`gamesHere`, gamesHere(user, seasonId, null)), eventsOf(seasonId)]);
+      const played = here.filter((h) => !h.readOnly && !h.watcher && !!h.playerId && !(h.state.settings as { archivedAt?: string | null } | undefined)?.archivedAt);
+      const results = await Promise.all(
+        played.map((h) =>
+          sw.time("resultOf", resultOf(user, seasonId, h, events)).catch((e) => {
+            console.error(`[sports-results] league ${h.game.leagueId}:`, e);
+            return null;
+          })
+        )
+      );
+      return { events, results: results.filter((r): r is SportResult => !!r) };
+    })
+  );
+  for (const { events, results } of read)
+    for (const r of results) {
+      out.push(r);
+      for (const id of r.events) if (!games.has(id)) games.set(id, gameOf(id, events.at.get(id) ?? null, events.raw.get(id), listed));
     }
-  }
   sw.done();
   return { results: out.sort((a, b) => (b.at ?? "").localeCompare(a.at ?? "") || a.name.localeCompare(b.name)), games: [...games.values()] };
 }
