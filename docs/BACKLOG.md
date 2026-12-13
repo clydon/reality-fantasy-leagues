@@ -927,6 +927,23 @@ into view on open); a long moment label makes a clumsy say-it example (Below Dec
 this season: word it from the moment's short name, or pick a shorter counted moment). The user's two calls are settled (the plan's decisions 29 and
 30: ready-made under Saved; the ▾ kept on a square's values). Size S.
 
+**472. Projected points: each player's projected stats, scored by the game's own table (the user, 2026-12-13: "per game expected
+fantasy points ... translated to our scoring rubric ... a pretty important stat before a game starts, even during, we'd like to know
+if they reach their projected stats, it adds an unwritten trust level to your lineup"; lane `rfl-sports-tape`, branch `e3-matchup`,
+not pushed).** Built for the NFL: Sleeper's weekly projections (`api.sleeper.app/projections/nfl/<season>/<week>`: stat lines, kickers
+and team defenses too; Rotowire's numbers) in football.ts's keys (lib/sports/projections.ts: by name, by team where two share one, a
+defense by its team), stamped on every read as `castProjections` (server/sports/projections.ts, kept six hours; under E3's tape a file
+recorded once beside it, `~/rfl-tapes/sports/projections/sleeper-nfl-2025-15.json`, outside the public repo), scored by each game's
+table (StatsLogic.projectedPoints: most touchdowns counts its touchdowns). Shown: Your team (before the game the projection in the
+points' place; during "of 23.7 proj"; after "+0.8 vs proj", green when they beat it), Standings (PROJ before the game, each total's
+projection under it during), the lineup editor's cards and slot rows, the draft room ("Projected for this game · best first", never a
+spoiler where the season's numbers waited behind the shield); a one-game lineup's first lineup starts the best projected who fit.
+tests/sports-projections.test.js; the driver's check before kickoff restates each seat's projection. **Needs the user's call before
+production:** Sleeper's projection endpoint is undocumented and its terms are non-commercial (a licence for a paid app); ESPN's
+fantasy projections are the other free source (undocumented, numeric stat ids). **Open:** NBA (Sleeper has it, one row a game);
+MLB and NHL have no free source (our own season averages at the game's table, `castValues`, are the fallback to show, labelled as
+averages); the Games tab and Home don't show projections yet; a player's sheet could show his projected line.
+
 **471. One matchup, made your way: round e3x, the Game-night draft's playthrough design round (PLAN-e2e-games.md row 28; the user,
 2026-12-12: "lockdown the player pool to just two teams. Or even just one team so two patriots fans can essentially have a wr+rb draft
 for most touchdowns, or most yards"; lane `rfl-sports-tape`, branch `e3-matchup`; not pushed).** Played: `e2e-play.js --base=matchup`

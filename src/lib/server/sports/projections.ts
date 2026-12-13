@@ -1,0 +1,96 @@
+import fs from "fs";
+import os from "os";
+import path from "path";
+import StateLogic from "@/lib/game/state-logic.js";
+import type { LeagueState } from "@/lib/game/types";
+import { sportOf } from "@/lib/sports";
+import { matchSleeper, type CastFor, type SleeperRow } from "@/lib/sports/projections";
+import { pool } from "../db";
+import { cached } from "./cache";
+import { sportsProviders, sportsTape } from "./index";
+import { leagueNow } from "./league-now";
+
+// Projected stat lines for a game's people (the user, 2026-12-13: "a pretty important stat before a game starts, even during, we'd like
+// to know if they reach their projected stats"): for the season's next game, or the one being played, each player's projected line in
+// the sport's keys (lib/sports/projections.ts), stamped on the read as `castProjections` (castaway id to { episode, stats }), never saved
+// (StatsLogic.stampedKeys); the game's table scores it (StatsLogic.projectedPoints). NFL only so far: Sleeper's weekly projections
+// (Rotowire's numbers; undocumented; non-commercial terms: the user's call before production), kept six hours. Under E3's sports tape
+// (sportsTape()) the week's projections are a file recorded once beside the tape (~/rfl-tapes/sports/projections/sleeper-nfl-<season>-
+// <week>.json), never asked. Nobody projected (another sport, a week with none): nothing stamped, and the screens say nothing.
+
+type Db = { query: typeof pool.query };
+const KEEP_MS = 6 * 3_600_000;
+const TAPE_DIR = path.join(os.homedir(), "rfl-tapes", "sports", "projections");
+
+/** NFL leagues Sleeper projects: the NFL, and E3's tape's copies of it. */
+const projects = (league: string) => league === "football/nfl" || /^football\/zt-/.test(league);
+
+async function sleeperWeek(season: string, week: number): Promise<SleeperRow[] | null> {
+  if (sportsTape()) {
+    const file = fs.existsSync(TAPE_DIR) ? fs.readdirSync(TAPE_DIR).find((f) => new RegExp(`^sleeper-nfl-\\d{4}-${week}\\.json$`).test(f)) : undefined;
+    return file ? (JSON.parse(fs.readFileSync(path.join(TAPE_DIR, file), "utf8")) as SleeperRow[]) : null;
+  }
+  const pos = ["QB", "RB", "WR", "TE", "K", "DEF"].map((p) => `position[]=${p}`).join("&");
+  return cached(
+    `sleeper:proj:nfl:${season}:${week}`,
+    async () => {
+      const res = await fetch(`https://api.sleeper.app/projections/nfl/${season}/${week}?season_type=regular&${pos}`, { headers: { "user-agent": "gameyourshow" } });
+      if (!res.ok) throw new Error(`sleeper ${res.status}`);
+      return (await res.json()) as SleeperRow[];
+    },
+    () => KEEP_MS
+  ).catch(() => null);
+}
+
+/** The East's day of a time ("2026-12-14"). */
+const eastDay = (at: Date) => at.toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+
+export async function stampProjections<S extends LeagueState>(state: S, db: Db = pool): Promise<S> {
+  try {
+    if (!StateLogic.StatsLogic.on(state)) return state;
+    const links = (state.castaways ?? []).filter((c) => c.seasonCastId);
+    if (!links.length) return state;
+    const { rows: cast } = await db.query("SELECT id, season_id, name, role, tribe_name FROM season_cast WHERE id = ANY($1::uuid[])", [links.map((c) => c.seasonCastId)]);
+    if (!cast.length) return state;
+    const seasonId = cast[0].season_id as string;
+    // The season's next game, or the one being played: its episode's games, not final; with none left, its last (whether each player
+    // reached their projection stays to be seen after it).
+    const q = (final: boolean) =>
+      db.query(
+        `SELECT e.episode, e.league, e.event_id, COALESCE(f.starts_at, e.starts_at) AS at, COALESCE(f.teams, e.teams) AS teams
+           FROM season_events e LEFT JOIN sports_events f ON f.provider = e.provider AND f.league = e.league AND f.event_id = e.event_id
+          WHERE e.season_id = $1 AND ${final ? "TRUE" : "NOT COALESCE(f.final, false)"}
+          ORDER BY e.episode ${final ? "DESC" : ""}, at LIMIT 40`,
+        [seasonId]
+      );
+    let { rows: games } = await q(false);
+    if (!games.length) games = (await q(true)).rows;
+    if (!games.length) return state;
+    const n = Number(games[0].episode);
+    const these = games.filter((g) => Number(g.episode) === n);
+    const league = String(these[0].league);
+    if (!projects(league) || !sportOf(league)) return state;
+    const now = await leagueNow(league, { providers: sportsProviders() }).catch(() => null);
+    const day = these[0].at ? eastDay(new Date(these[0].at)) : null;
+    const wk = now && day ? now.weeks.find((w) => w.from <= day && day <= w.to) : null;
+    const week = wk ? Number(/(\d+)/.exec(wk.label)?.[1]) : NaN;
+    if (!Number.isInteger(week)) return state;
+    const rows = await sleeperWeek(now?.season ?? String(new Date().getUTCFullYear()), week);
+    if (!rows?.length) return state;
+    // Each person's team's abbreviation, from the games' own sides ("Buffalo Bills" is BUF).
+    const abbr = new Map<string, string>();
+    for (const g of these) for (const t of (Array.isArray(g.teams) ? g.teams : []) as { name?: string; abbreviation?: string }[]) if (t?.name && t.abbreviation) abbr.set(t.name, t.abbreviation);
+    const people: CastFor[] = cast.map((r) => ({ id: r.id as string, name: r.name as string, team: abbr.get(r.tribe_name as string) ?? null, dst: r.role === "DEF" || /D\/ST$/.test(String(r.name)) }));
+    const lines = matchSleeper(rows, people);
+    const sport = sportOf(league)!;
+    const out: Record<string, { episode: number; stats: Record<string, number> }> = {};
+    for (const c of links) {
+      const line = lines.get(c.seasonCastId!);
+      if (line) out[c.id] = { episode: n, stats: sport.full(line) as Record<string, number> };
+    }
+    if (Object.keys(out).length) (state as S & { castProjections?: typeof out }).castProjections = out;
+  } catch (e) {
+    console.error("[projections]", (e as Error).message);
+  }
+  return state;
+}

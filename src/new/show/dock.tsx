@@ -866,7 +866,7 @@ function LineupPanel({
                 {c.number ? <span className="ml-1 opacity-75">#{c.number}</span> : null}
               </b>
               <small className={`text-[11px] ${c.left ? "text-chyron-line" : "opacity-85"}`}>
-                {c.left ? (pickup ? "Tap to replace" : c.out ? `Out · Ep ${c.out}` : "Out") : stuck.has(c.id) ? "Locked · game on" : `${c.points ?? 0} pts`}
+                {c.left ? (pickup ? "Tap to replace" : c.out ? `Out · Ep ${c.out}` : "Out") : stuck.has(c.id) ? "Locked · game on" : c.projected != null && !c.points ? `${Math.round(c.projected * 10) / 10} proj` : `${c.points ?? 0} pts`}
               </small>
             </>
           );
@@ -974,7 +974,15 @@ function SportLineup({ g, roster, starters, onStarters, stuck, ls, games }: { g:
             )}
           </small>
         </span>
-        <span className="type-num text-[17px] text-foreground/90">{pts === null || !c ? "" : String(Math.round(pts * 10) / 10)}</span>
+        {/* BACKLOG 471: this game's projection where there is one (what a starter's chosen on), else the season's points. */}
+        {c && c.projected != null ? (
+          <span className="flex flex-col items-end leading-none" data-slot-proj={c.projected}>
+            <span className="type-num text-[17px] text-foreground/90">{String(Math.round(c.projected * 10) / 10)}</span>
+            <small className="mt-0.5 text-[11px] text-muted-foreground">proj</small>
+          </span>
+        ) : (
+          <span className="type-num text-[17px] text-foreground/90">{pts === null || !c ? "" : String(Math.round(pts * 10) / 10)}</span>
+        )}
       </button>
     );
   };
@@ -998,7 +1006,14 @@ function SportLineup({ g, roster, starters, onStarters, stuck, ls, games }: { g:
               {l && <small className="block truncate text-[12.5px] text-muted-foreground">{l.who}{l.game ? " · " : ""}{l.bye ? <span className="font-bold text-live">BYE</span> : l.game}</small>}
             </span>
             <span className="flex items-center gap-2.5">
-              {c && <span className="type-num text-[15px] text-foreground/90">{c.points === null ? "" : String(Math.round(c.points * 10) / 10)}</span>}
+              {c && (c.projected != null ? (
+                <span className="type-num text-[15px] text-foreground/90" data-swap-proj={c.projected}>
+                  {String(Math.round(c.projected * 10) / 10)}
+                  <small className="ml-0.5 text-[11px] font-normal text-muted-foreground">proj</small>
+                </span>
+              ) : (
+                <span className="type-num text-[15px] text-foreground/90">{c.points === null ? "" : String(Math.round(c.points * 10) / 10)}</span>
+              ))}
               <span className="inline-flex items-center gap-1 text-[13.5px] font-bold">
                 <ArrowLeftRight className="size-3.5" aria-hidden />
                 {x.verb}

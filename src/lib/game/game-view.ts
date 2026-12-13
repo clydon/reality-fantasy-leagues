@@ -48,6 +48,9 @@ export interface CastFace {
   /** BACKLOG 471, 10: a sport's player's newest counted game at this game's table, its stats that scored most first (up to three),
    *  a game being played's so far: "118 pass yds · 1 pass TD" beside their points. Absent for a show, or before their first line. */
   stats?: { key: string; value: number; points: number }[];
+  /** BACKLOG 471: their projected points for their next game (or the one being played) at this game's table, and its game's episode;
+   *  absent when nobody projects them (server/sports/projections.ts). */
+  projected?: number;
 }
 
 export interface TableRow {
@@ -64,6 +67,9 @@ export interface TableRow {
   week: number | null;
   /** Survival Pool: right picks' points, the tie-break. */
   points: number;
+  /** BACKLOG 471 (the user, 2026-12-13): a sport's seat's projected points for its next game or the one being played, at this game's
+   *  table: who counts for it (the whole team, a lineup's starters), a captain's times. Absent when nobody's projected. */
+  projected?: number | null;
   /** The team (castaway ids), still in first. */
   team: string[];
   /** Weekly Lineup: who started the latest scored episode. */
@@ -773,6 +779,25 @@ export function tableOf(view: LeagueState, me: string, userOf: UserOf, right: (p
       : pieces.hasBestBall || byMoments
         ? StateLogic.ActiveRosterLogic.episodeScore(view, lastEp, playerId).lines.filter((l) => l.counted).map((l) => l.castawayId)
         : StateLogic.activeRosterLineupFor(view, lastEp.id, playerId);
+  // BACKLOG 471: each seat's projected points for the game the projections are for (the whole team, a lineup's starters; a captain's
+  // times), from each holding's projected line at this game's table.
+  const proj = (view as { castProjections?: Record<string, { episode: number }> }).castProjections;
+  const projEp = proj ? view.episodes.find((e) => e.number === Object.values(proj)[0]?.episode) : undefined;
+  const projectedOf = (pid: string): number | null => {
+    if (!proj || !projEp) return null;
+    const A = StateLogic.ActiveRosterLogic;
+    const ids = StateLogic.StatsLogic.wholeTeam(view) ? A.teamFor(view, projEp, pid) : pieces.hasActiveRoster ? StateLogic.activeRosterLineupFor(view, projEp.id, pid) : [];
+    const cap = A.captainTimes(view) ? A.captainFor(view, projEp.id, pid) : null;
+    let sum = 0;
+    let any = false;
+    for (const id of ids) {
+      const p = StateLogic.StatsLogic.projectedPoints(view, id);
+      if (p === null) continue;
+      any = true;
+      sum += p * (id === cap ? A.captainTimes(view) : 1);
+    }
+    return any ? Math.round(sum * 10) / 10 : null;
+  };
   return rows.map((r, i) => {
     const first = keys.indexOf(keys[i]);
     const tied = keys.lastIndexOf(keys[i]) !== first;
@@ -787,6 +812,7 @@ export function tableOf(view: LeagueState, me: string, userOf: UserOf, right: (p
       total: callsGame ? right(r.playerId) : streak ? (r.longestStreak ?? 0) : worth ? (r.worth ?? 0) : r.total,
       week: streak ? (r.currentStreak ?? 0) : pool ? poolWeek(r.playerId) : placeCW ? placeWeek(r.playerId) : lastEp ? (byMoments ? StateLogic.ActiveRosterLogic.episodeScore(view, lastEp, r.playerId).total : teamEpisodeBreakdown(view, lastEp.id, r.playerId).total) : null,
       points: r.total,
+      ...(proj ? { projected: projectedOf(r.playerId) } : {}),
       team: pieces.hasRoster ? teamOrder(r.roster).map((c) => c.id) : [],
       last: lastOf(r.playerId),
       // Someone else's pick stays theirs until it's decided.
@@ -942,6 +968,7 @@ export function castOf(view: LeagueState): CastFace[] {
   // athlete read "0 pts" on the lineup sheet; found by the gameplay explorer, 2026-11-14, BACKLOG 74).
   const stats = StateLogic.StatsLogic.on(view) ? athletePoints(view) : null;
   const lines = stats ? athleteLines(view) : null;
+  const projected = (id: string) => (stats ? StateLogic.StatsLogic.projectedPoints(view, id) : null);
   const episode = new Map(view.episodes.map((e) => [e.id, e.number]));
   const tribes = new Map((view.tribes || []).map((t) => [t.id, t]));
   const outlast = pieces.hasRoster && !pieces.hasActiveRoster;
@@ -971,6 +998,7 @@ export function castOf(view: LeagueState): CastFace[] {
       // Round e3x: a sport's stats first (a draft where everyone counts read a show's place points: "1" beside each player).
       points: stats ? (stats.get(c.id) ?? 0) : outlast ? castawayPoints(view, c) : pieces.hasActiveRoster ? castawayEventStats(view, c.id).total : null,
       ...(lines?.get(c.id) ? { stats: lines.get(c.id) } : {}),
+      ...(projected(c.id) !== null ? { projected: projected(c.id)! } : {}),
     };
   });
 }

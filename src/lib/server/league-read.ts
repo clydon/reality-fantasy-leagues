@@ -5,6 +5,7 @@ import { pool, withLeagueLock } from "./db";
 import { stampAirTimes } from "./air-times";
 import { notifyDraftTurn } from "./push-events";
 import { stampStats } from "./sports/score";
+import { stampProjections } from "./sports/projections";
 import { stampCastProps } from "./cast-props";
 import { botsDue } from "./bots";
 
@@ -76,10 +77,10 @@ export async function readyLeague(leagueId: string, state: LeagueState, o: { liv
   const latest = state.episodes.reduce<LeagueState["episodes"][number] | null>((a, e) => (!a || e.number > a.number ? e : a), null);
   const nextDue = async () =>
     !!latest && !StateLogic.episodeHasResults(latest) && StateLogic.hasAired(latest) && StateLogic.ensureNextEpisode(await stampStats(structuredClone(state)));
-  if (!StateLogic.ensureNextEpisode(structuredClone(state)) && !Bots.hasWork(state) && !waiverStepDue && !drawDue && !auctionDue && !keepersDue && !squaresDue && !paceDue && !(await botsWaiting()) && !(await nextDue())) return stampCastProps(await stampStats(state, o));
+  if (!StateLogic.ensureNextEpisode(structuredClone(state)) && !Bots.hasWork(state) && !waiverStepDue && !drawDue && !auctionDue && !keepersDue && !squaresDue && !paceDue && !(await botsWaiting()) && !(await nextDue())) return stampProjections(await stampCastProps(await stampStats(state, o)));
   const before = draftTurn(state);
   const next = await withLeagueLock(leagueId, () => {});
   if (draftTurn(next) !== before) notifyDraftTurn(leagueId, next, null);
   await stampAirTimes(pool, next, leagueId);
-  return stampCastProps(await stampStats(next, o));
+  return stampProjections(await stampCastProps(await stampStats(next, o)));
 }

@@ -7,6 +7,7 @@ import { pool } from "./db";
 import { queuesFor } from "./draft";
 import { gamesHere, type GameHere } from "./season-games";
 import { stampStats } from "./sports/score";
+import { stampProjections } from "./sports/projections";
 
 // The drafts on a season for you (docs/PLAN-new-design.md step 7; GET /api/seasons/[id]/draft?couch=): each game of yours
 // with a draft, as draft-view.ts words it, from your copy at your mark. Your queue and your own blind picks are read for
@@ -50,6 +51,8 @@ export async function seasonDraft(user: SessionUser, seasonId: string, couchId: 
       // Round e3x: a game drafting from part of the cast (a team's players, the positions that score) lists only those: the pool's
       // test reads each player's team and position group from the stats stamp, as every other read of the game has it.
       if (StateLogic.PoolLogic.filter(h.state)) await stampStats(h.state);
+      // BACKLOG 471: each player's projection for the game (the list leads with it).
+      await stampProjections(h.state);
       const g = draftView(h.ref, h.state, h.playerId, h.mark, h.userOf, { queue: queues.get(h.game.leagueId) ?? [], mine }, seatName);
       if (g) games.push(g);
     } catch (e) {

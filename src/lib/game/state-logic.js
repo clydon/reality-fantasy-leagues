@@ -4261,7 +4261,15 @@ class StatsLogic {
   // season's properties, read from the season's cast on every read, never saved.
   // Step 1.5 (docs/PLAN-sports-ready.md): a sport's player's injury (state.castInjuries, cast-props.ts) and each week's teams on a
   // bye (ep.byeTeams, air-times.ts), stamped per read too.
-  static stampedKeys(){ return [...STAMPED.episode, ...STAMPED.state, 'gameStarts', 'holdingGames', 'gameTeams', 'shownGames', 'castProps', 'castPropDefs', 'castInjuries', 'castEligible', 'castNumbers', 'byeTeams', 'playingTeams', 'paceFloor', 'paceHours', 'honourShut', 'seasonLast', 'castValues']; }
+  static stampedKeys(){ return [...STAMPED.episode, ...STAMPED.state, 'gameStarts', 'holdingGames', 'gameTeams', 'shownGames', 'castProps', 'castPropDefs', 'castInjuries', 'castEligible', 'castNumbers', 'byeTeams', 'playingTeams', 'paceFloor', 'paceHours', 'honourShut', 'seasonLast', 'castValues', 'castProjections']; }
+  // A player's projected points for their next game at this game's table (BACKLOG 471, the user 2026-12-13: server/sports/projections.ts
+  // stamps `castProjections`, a projected stat line each), else null (nobody projected them). Scored as a real line is (statLine).
+  static projectedPoints(state, castawayId){
+    const pr = state.castProjections && state.castProjections[castawayId];
+    if(!pr || !pr.stats) return null;
+    const groups = state.statGroups || {};
+    return Stats.cents(Stats.statLine(playedGame(state).score, pr.stats, { group: groups[castawayId] || null }).points);
+  }
   // L3 part 2d: a game ranked by a sport's categories (Spec.categoryParts: head to head by each, by most, or roto), or null.
   static categories(state){
     const g = playedGame(state);
@@ -5058,13 +5066,16 @@ class ActiveRosterLogic {
     if(!ep || ActiveRosterLogic.isLineupLocked(state, ep.id)) return false;
     const props = state.castProps || {};
     const posOf = id => (props[id] && props[id].position) || null;
+    // The best projected first where the game has projections (server/sports/projections.ts, stamped for it), else draft order.
+    const projOf = id => StatsLogic.projectedPoints(state, id);
     const slots = [...g.count.slots].sort((a, b) => (a.values || []).length - (b.values || []).length);
     let wrote = false;
     for(const p of state.players || []){
       if(ep.lineups && Object.prototype.hasOwnProperty.call(ep.lineups, p.id)) continue;
       const drafted = (state.draftLog || []).filter(e => e.playerId === p.id).sort((a, b) => a.n - b.n).map(e => e.castawayId);
       const held = Core.ownedCastawayIds(state, p.id);
-      const order = [...drafted.filter(id => held.includes(id)), ...held.filter(id => !drafted.includes(id))];
+      const byDraft = [...drafted.filter(id => held.includes(id)), ...held.filter(id => !drafted.includes(id))];
+      const order = byDraft.some(id => projOf(id) !== null) ? [...byDraft].sort((a, b) => (projOf(b) ?? -1) - (projOf(a) ?? -1)) : byDraft;
       const picked = [];
       for(const sl of slots){
         for(let k = 0; k < (sl.n || 0); k++){

@@ -636,6 +636,8 @@ declare const StateLogic: {
     unstamp(state: LeagueState): LeagueState;
     /** The keys a stamp writes (a save leaves them out). */
     stampedKeys(): string[];
+    /** A player's projected points for their next game at this game's table, or null (BACKLOG 471). */
+    projectedPoints(state: LeagueState, castawayId: string): number | null;
     /** L3 part 2d: a game ranked by a sport's categories, its parts (head to head by each, by most, or roto), or null. */
     categories(state: LeagueState): import("./game-spec").CategoryParts | null;
     /** Who of a seat's counts in an episode: its starters then, or its whole team. */

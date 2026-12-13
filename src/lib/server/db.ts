@@ -23,6 +23,7 @@ import { seatStage, settleStageDraft, stagesToSeat } from "./stages";
 import { stampStats } from "./sports/score";
 import { stampCastProps } from "./cast-props";
 import { stampCastValues } from "./sports/cast-values";
+import { stampProjections } from "./sports/projections";
 import { keepSportPace } from "./sport-pace";
 import { after } from "next/server";
 
@@ -172,8 +173,13 @@ export async function withLeagueLock(
     // Every write leaves the league with an episode to play next (bets and picks always have
     // somewhere to go; nobody creates episodes by hand). See EpisodeLogic.ensureNextEpisode.
     StateLogic.ensureNextEpisode(state);
-    // BACKLOG 471: a sport's one-game draft that picks who plays: each seat's lineup for the game once the draft's done (firstLineups).
-    StateLogic.ActiveRosterLogic.firstLineups(state);
+    // BACKLOG 471: a sport's one-game draft that picks who plays: each seat's lineup for the game once the draft's done (firstLineups),
+    // the best projected first where there are projections (stamped only then: a write needs them nowhere else).
+    const lineupGame = StateLogic.gameOf(state) as { count?: { start?: number; slots?: unknown } };
+    if (StateLogic.StatsLogic.on(state) && lineupGame.count?.start && Array.isArray(lineupGame.count.slots) && StateLogic.ActiveRosterLogic.firstLineups(structuredClone(state))) {
+      await stampProjections(state, client);
+      StateLogic.ActiveRosterLogic.firstLineups(state);
+    }
     // And again after: results the mutation just applied open (or close) a waiver week.
     await syncWaivers(client, leagueId, state);
     // Then any computer player's move this opened up (a turn, a new episode's lineup). See bots.ts.

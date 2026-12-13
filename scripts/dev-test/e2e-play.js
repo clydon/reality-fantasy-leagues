@@ -891,7 +891,7 @@ async function matchupAtMark(r, mark, k, { dirName = `mark-${mark}`, into = r.ma
     // The table as the page draws it (its rows by name, your own as "You"), each row's total, against the engine at this seat's mark.
     const shown = (nm) => look.grid.find((g) => g.name === nm || (nm === nameOf(pid) && /^you$/i.test(g.name)));
     // (A negative total in the page's minus, "−2", read as -2.)
-    const totalOf = (g) => (g ? Number((/-?\d+(?:\.\d+)?\s*$/.exec(g.wl.replace(/\u2212/g, "-").replace(/[^\d.\s-]/g, " ").trim()) || [])[0]) : null);
+    const totalOf = (g) => (g ? Number((/-?\d+(?:\.\d+)?\s*$/.exec(g.wl.replace(/of\s*[\d.]+/g, " ").replace(/\u2212/g, "-").replace(/[^\d.\s-]/g, " ").trim()) || [])[0]) : null);
     add("every seat in the table", rows.every((x) => shown(x.name)), look.grid.map((g) => g.name).join(", ") || "(no table)", rows.map((x) => x.name).join(", "));
     // A seat that hasn't shown the game's results sees no total yet (round e3x: "–", never a 0 each that reads as a tie).
     const heldNow = (seen < k && (mark === "final" || mark === "end")) || (mark === "mid" && !shownLive);
@@ -905,7 +905,18 @@ async function matchupAtMark(r, mark, k, { dirName = `mark-${mark}`, into = r.ma
       add("each seat's points so far as the engine counts the game being played", rows.every((x) => shown(x.name) && within(x)), look.grid.map((g) => `${g.name} ${totalOf(g)}`).join(", "), liveBefore.map((x) => `${x.name} ${pts1(x.total)}`).join(", "));
       add("its points said to be so far", /so far/i.test(look.text), look.text.match(/.{0,30}so far.{0,30}/i)?.[0] || "none", "so far");
     } else if (heldNow) add("no totals before this seat shows the results (a dash, never a 0)", look.grid.length > 0 && look.grid.every((g) => /–/.test(g.wl) && !/\d/.test(g.wl)), look.grid.map((g) => `${g.name} ${g.wl}`).join(", "), "– for everyone");
-    else add("each seat's points as the engine has them at this seat's mark", rows.every((x) => shown(x.name) && Math.abs(totalOf(shown(x.name)) - x.total) < 0.06), look.grid.map((g) => `${g.name} ${totalOf(g)}`).join(", "), rows.map((x) => `${x.name} ${pts1(x.total)}`).join(", "));
+    else if (mark === "first" && st.castProjections) {
+      // Before kickoff the column is each seat's projection (BACKLOG 471): who counts (the whole team, a lineup's starters), each one's
+      // projected line at the game's table (StatsLogic.projectedPoints), a captain's times.
+      const A = S().ActiveRosterLogic;
+      const e1 = (st.episodes || []).find((e) => e.number === 1);
+      const projOf = (pid) => {
+        const ids = S().StatsLogic.wholeTeam(st) ? A.teamFor(st, e1, pid) : S().activeRosterLineupFor(st, e1.id, pid);
+        const cap = A.captainTimes(st) ? A.captainFor(st, e1.id, pid) : null;
+        return Math.round(ids.reduce((t, id) => t + (S().StatsLogic.projectedPoints(st, id) ?? 0) * (id === cap ? A.captainTimes(st) : 1), 0) * 10) / 10;
+      };
+      add("before kickoff, each seat's projected points as the engine projects them", rows.every((x) => shown(x.name) && Math.abs(totalOf(shown(x.name)) - projOf(x.id)) < 0.06), look.grid.map((g) => `${g.name} ${totalOf(g)}`).join(", "), rows.map((x) => `${x.name} ${projOf(x.id)}`).join(", "));
+    } else add("each seat's points as the engine has them at this seat's mark", rows.every((x) => shown(x.name) && Math.abs(totalOf(shown(x.name)) - x.total) < 0.06), look.grid.map((g) => `${g.name} ${totalOf(g)}`).join(", "), rows.map((x) => `${x.name} ${pts1(x.total)}`).join(", "));
     const over = S().gameOver(view);
     // One game: nothing promises a second (round e3x's finding: "Waiting for Game 2").
     add("no game after the one game is promised", !/\b(G|Game)\s?2\b/.test(look.text), look.text.match(/.{0,40}\b(G|Game)\s?2\b.{0,30}/)?.[0] || "none", "no Game 2");

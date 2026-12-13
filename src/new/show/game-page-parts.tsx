@@ -531,6 +531,9 @@ const num = (n: number) => (Number.isInteger(n) || Number.isInteger(n * 4) ? Str
 
 /** What a square holds, in a line under the grid. */
 /** Round e3f: whose squares are dashed and why: "Dashed: Fan still plays Ep 12 and 13, and can change those lineups until then." */
+/** A projected total as the column says it: to one place, a dash for nobody projected. */
+const fmtProj = (n: number | null | undefined) => (n == null ? "–" : String(Math.round(n * 10) / 10));
+
 function provisionalKey(g: GameView, words: ShowData["words"]): string | null {
   // A playoff round a seat isn't in is no week it still plays (round e3n: "Fan still plays Wk 17" for a seat out of the championship).
   const po = g.matchups?.playoffs ?? null;
@@ -617,7 +620,12 @@ export function SeasonGrid({ g, m, words, due, drill, tiles = false, onPerson, h
   // A sport's playoff cut, as its spec has it (round e3n): the line, not a heading over the seats under it.
   const cutLabel = m.couch.cutLabel ?? (po ? (g.lineup?.games || g.lineup?.eachGame ? "Playoff line" : "Playoffs") : null);
   const cutAt = (i: number) => cut !== null && cut === i && i > 0;
-  const unit = m.couch.unit === "Points" ? "Pts" : p.kind === "result" && g.table.some((r) => r.record?.ties) ? "W-L-T" : m.couch.unit;
+  // BACKLOG 471 (the user, 2026-12-13: projections "before a game starts, even during"): before it, the column is each seat's projected
+  // points (PROJ, quiet); while it's played, its points so far with the projection under; after, the points alone.
+  const projected = !held && g.table.some((r) => r.projected != null);
+  const projBefore = projected && m.phase === "before" && g.early == null;
+  const projDuring = projected && g.early != null;
+  const unit = projBefore ? "Proj" : m.couch.unit === "Points" ? "Pts" : p.kind === "result" && g.table.some((r) => r.record?.ties) ? "W-L-T" : m.couch.unit;
   const lives = p.lives;
   return (
     <section className={tiles ? "rounded-[14px] bg-card px-3.5 pb-3 pt-3" : "mx-2 mt-6 rounded-[14px] bg-card px-4 pb-3.5 pt-4"} data-game-couch={m.couch.unit} data-game-grid={p.kind} data-grid-look={tiles ? "tiles" : "page"}>
@@ -691,14 +699,15 @@ export function SeasonGrid({ g, m, words, due, drill, tiles = false, onPerson, h
           </div>
         </div>
         {/* The totals, pinned. */}
-        <div className={`${p.kind === "result" ? "w-[52px]" : "w-[40px]"} flex-none`}>
+        <div className={`${p.kind === "result" ? "w-[52px]" : projected ? "w-[48px]" : "w-[40px]"} flex-none`}>
           <div className="type-caption flex h-[26px] items-center justify-end text-[13px] text-muted-foreground">{unit}</div>
           {rows.map((s, i) => (
             <div key={s.playerId}>
               {cutAt(i) && <CutRow />}
               <div data-restack={s.playerId} className={`flex ${RH} flex-col items-end justify-center ${line} ${s.you && !tiles ? "-mr-2 w-[calc(100%+8px)] rounded-r-[3px] bg-secondary pr-2" : ""}`}>
                 {/* Round e3x: a result waiting for you to show it: no total yet, never a 0 that reads as a tie. */}
-                <b className={`type-num ${tiles ? "text-[18px]" : "text-[20px]"} leading-none ${held || (s.out && p.kind !== "result") ? "text-muted-foreground" : ""}`}>{held ? "–" : s.value}</b>
+                <b className={`type-num ${tiles ? "text-[18px]" : "text-[20px]"} leading-none ${held || projBefore || (s.out && p.kind !== "result") ? "text-muted-foreground" : ""}`}>{held ? "–" : projBefore ? fmtProj(rowOf.get(s.playerId)?.projected) : s.value}</b>
+                {projDuring && rowOf.get(s.playerId)?.projected != null && <span data-row-proj className="mt-1 text-[11px] leading-none text-muted-foreground">{`of ${fmtProj(rowOf.get(s.playerId)?.projected)}`}</span>}
                 {p.kind === "result" ? (
                   rowOf.get(s.playerId)?.record?.champion ? (
                     <span className="type-caption mt-1 rounded-[2px] bg-good px-1 text-[11px] tracking-[0.04em] text-good-foreground">Champ</span>
@@ -725,7 +734,7 @@ export function SeasonGrid({ g, m, words, due, drill, tiles = false, onPerson, h
         </button>
       )}
       <p className="mt-2.5 text-[13px] leading-[1.4] text-muted-foreground">
-        {held ? held : g.early != null && g.last != null && g.early === g.last ? "Points so far, as the plays come in: the final box score settles them." : eps.length || p.kind === "staged" ? keyLine(g, words) : m.phase === "before" ? `It fills in from the first ${words.episode.toLowerCase()} with results, as far as you've watched.` : "Nothing counted yet, as far as you've watched."}
+        {held ? held : projBefore ? "Projected points: each player's projected stats at this game's scoring." : g.early != null && g.last != null && g.early === g.last ? `Points so far, as the plays come in: the final box score settles them.${projDuring ? " Under each, what they were projected." : ""}` : eps.length || p.kind === "staged" ? keyLine(g, words) : m.phase === "before" ? `It fills in from the first ${words.episode.toLowerCase()} with results, as far as you've watched.` : "Nothing counted yet, as far as you've watched."}
         {[m.couch.note, m.couch.players > all.length ? `${m.couch.players} playing` : null].filter(Boolean).map((x) => ` ${x}.`)}
         {provisionalKey(g, words) && (
           <span data-provisional-key className="mt-1 block">

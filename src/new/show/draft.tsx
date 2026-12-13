@@ -405,8 +405,11 @@ function DraftList({
   const { lead, rows } = usePlayerNumbers(league ?? "", cast, points);
   const byId = useMemo(() => new Map(rows.map((r) => [r.id, r])), [rows]);
   // Each free player's number, and the best of those free (the bars are against it).
-  const values = useMemo(() => (lead ? new Map(sortRows(rows, null, lead).map((x) => [x.row.id, x.value])) : new Map<string, number | null>()), [rows, lead]);
-  const best = lead ? Math.max(0, ...[...values.values()].map((v) => v ?? 0)) : 0;
+  // BACKLOG 471 (the user, 2026-12-13): projected points for the game at this game's table, where the pool has them, lead (never a
+  // spoiler, and the season's numbers wait while the spoiler shield holds last week); else the season's.
+  const projected = useMemo(() => (list.some((c) => c.projected != null) ? new Map(list.map((c) => [c.id, c.projected ?? null])) : null), [list]);
+  const values = useMemo(() => projected ?? (lead ? new Map(sortRows(rows, null, lead).map((x) => [x.row.id, x.value])) : new Map<string, number | null>()), [rows, lead, projected]);
+  const best = projected || lead ? Math.max(0, ...[...values.values()].map((v) => v ?? 0)) : 0;
   const at = (r: string) => (POSITION_ORDER.indexOf(r) < 0 ? 99 : POSITION_ORDER.indexOf(r));
   const positions = [...new Set(list.map(posOf).filter(Boolean))].sort((a, b) => at(a) - at(b));
   const term = q.trim();
@@ -456,7 +459,7 @@ function DraftList({
       )}
       {/* What the number is and why the order's what it is, said once (the round's R4). */}
       <p data-draft-lead className="mb-1 mt-3 flex items-baseline justify-between gap-2 text-[12.5px] text-muted-foreground">
-        <span className="min-w-0">{lead ? <><b className="font-bold text-foreground">{lead.label}</b>{scoring ? " in this game" : ""} · best first</> : "By the draft's order"}</span>
+        <span className="min-w-0">{projected ? <><b className="font-bold text-foreground">Projected for this game</b> · best first</> : lead ? <><b className="font-bold text-foreground">{lead.label}</b>{scoring ? " in this game" : ""} · best first</> : "By the draft's order"}</span>
         <span className="flex-none">{found.length === list.length ? `${list.length} free` : `${found.length} of ${list.length} free`}</span>
       </p>
       {found.length === 0 && (

@@ -33,6 +33,8 @@ export interface DraftFace {
   points: number | null;
   /** Out of the game, as far as you've seen (only on a finished draft's teams). */
   left: boolean;
+  /** BACKLOG 471: their projected points for the game at this game's table (never a spoiler: the list leads with it), when projected. */
+  projected?: number;
   /** The pool's own order (the cast as the season lists it: a sport's best first), for a list that ranks rather than groups. */
   rank?: number;
   /** A sport's player's jersey number (CastFace.number), shown and searched by. */
@@ -182,7 +184,7 @@ function phaseOf(state: LeagueState, kind: DraftKind): DraftPhase {
 }
 
 function faceOf(c: CastFace, scored: boolean): DraftFace {
-  return { id: c.id, name: c.name, photo: c.photo, tribe: c.tribe, points: scored ? (c.points ?? 0) : null, left: c.left, ...(c.number ? { number: c.number } : {}) };
+  return { id: c.id, name: c.name, photo: c.photo, tribe: c.tribe, points: scored ? (c.points ?? 0) : null, left: c.left, ...(c.number ? { number: c.number } : {}), ...(c.projected != null ? { projected: c.projected } : {}) };
 }
 
 /**

@@ -581,6 +581,10 @@ export function YourTeam({ g, words, exclusive, onFace, onSheet, held = false, l
           const points = lineup ? (counted.get(id) ?? 0) : (c.points ?? 0) * (isCap && cap ? cap.times : 1);
           // Before kickoff, anyone else on your team can be made captain in one tap (nothing's scored yet: the tap takes the points' place).
           const offer = !!cap?.open && yours && !c.left && !isCap && !held;
+          // BACKLOG 471 (the user, 2026-12-13): their projection, as it counts (a captain's times): before the game in the points' place,
+          // while it's played under the points so far, after it how they did against it ("it adds an unwritten trust level").
+          const proj = yours && c.projected != null ? Math.round(c.projected * (isCap && cap ? cap.times : 1) * 10) / 10 : null;
+          const projWhen = proj === null ? null : g.over || (g.last != null && g.through >= g.last) ? "after" : g.early != null ? "during" : g.through < (g.from ?? 1) ? "before" : null;
           const bench = lineup ? (benched.get(id) ?? 0) : 0;
           return (
             <li key={id} className="flex items-center gap-2 border-t border-border">
@@ -595,7 +599,7 @@ export function YourTeam({ g, words, exclusive, onFace, onSheet, held = false, l
                       </span>
                     )}
                   </b>
-                  <small className="block text-[13px] text-muted-foreground">{line}</small>
+                  <small className="block text-[13px] text-muted-foreground">{offer && proj !== null ? `${line} · proj ${fmt(proj)}` : line}</small>
                   {/* BACKLOG 471, 10: a sport's player's newest game, what scored (a game being played: so far). */}
                   {!held && yours && league && c.stats?.length ? (
                     <small className="block truncate text-[13px] text-foreground/85" data-team-stats={id}>
@@ -607,11 +611,18 @@ export function YourTeam({ g, words, exclusive, onFace, onSheet, held = false, l
                   <PriceEnd points={points} paid={paid} />
                 ) : offer ? null : (
                   <span className="flex flex-none flex-col items-end">
-                    <span className={`type-num text-[22px] leading-none ${held ? "text-muted-foreground" : ""}`} data-team-points={held ? "held" : points}>
-                      {held ? "–" : fmt(points)}
+                    <span className={`type-num text-[22px] leading-none ${held || projWhen === "before" ? "text-muted-foreground" : ""}`} data-team-points={held ? "held" : points}>
+                      {held ? "–" : projWhen === "before" ? fmt(proj!) : fmt(points)}
                     </span>
+                    {projWhen === "before" && <small className="mt-1 text-[13px] leading-none text-muted-foreground" data-team-proj={proj}>proj</small>}
+                    {projWhen === "during" && <small className="mt-1 text-[13px] leading-none text-muted-foreground" data-team-proj={proj}>{`of ${fmt(proj!)} proj`}</small>}
+                    {projWhen === "after" && !held && (
+                      <small className={`mt-1 text-[13px] leading-none ${points >= proj! ? "font-semibold text-good" : "text-muted-foreground"}`} data-team-proj={proj}>
+                        {`${points >= proj! ? "+" : "−"}${fmt(Math.abs(Math.round((points - proj!) * 10) / 10))} vs proj`}
+                      </small>
+                    )}
                     {bench !== 0 && <small className="mt-1 text-[13px] leading-none text-muted-foreground">{`${fmt(bench)} on the bench`}</small>}
-                    {isCap && cap && !held && <small className="mt-1 text-[13px] leading-none text-muted-foreground">{`${timesSay(cap.times)}× as captain`}</small>}
+                    {isCap && cap && !held && projWhen === null && <small className="mt-1 text-[13px] leading-none text-muted-foreground">{`${timesSay(cap.times)}× as captain`}</small>}
                   </span>
                 )}
               </button>
