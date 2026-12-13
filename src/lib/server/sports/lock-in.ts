@@ -23,6 +23,9 @@ export interface LockGame {
   open: string | null;
 }
 
+/** A move's kinds that are answers to give (a question, a prediction), said as one. (A move's kind, not a game's type.) */
+const ANSWERS = new Set(["questions", "prediction"]);
+
 /** Your games at your own pace that showing `event` would count as watched (not yet watched there), each with what's open. */
 export async function locksFor(userId: string, event: string): Promise<{ title: string | null; games: LockGame[] }> {
   const { rows } = await pool.query(
@@ -45,7 +48,7 @@ export async function locksFor(userId: string, event: string): Promise<{ title: 
     if (lj && !lj.catchingUp && Number(lj.seenThrough) >= n) continue;
     const items = actionItems(st, pid, n - 1) as { kind: string; episode?: number }[];
     const open = items.find((it) => ["lineup", "pick", "questions", "prediction"].includes(it.kind) && (it.episode == null || it.episode === n));
-    games.push({ leagueId: r.league_id, seasonId: r.season_id, name: r.name, episode: n, open: open ? (open.kind === "questions" || open.kind === "prediction" ? "answers" : open.kind) : null });
+    games.push({ leagueId: r.league_id, seasonId: r.season_id, name: r.name, episode: n, open: open ? (ANSWERS.has(open.kind) ? "answers" : open.kind) : null });
   }
   return { title, games };
 }
