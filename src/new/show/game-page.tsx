@@ -1,5 +1,6 @@
 "use client";
 
+import { useNow } from "../sports/scores";
 import { goToMove, madeLabel, movedIn, moveLabel, moveWordOf, PaceAsk } from "./pace-plate";
 import { epName, inShowWords } from "@/lib/game/show-words";
 import { useGameArt } from "./game-art";
@@ -171,6 +172,8 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
   });
   const runs = g.yourRole === "commissioner" || g.yourRole === "admin";
   const afterCouch = useAfterCouch();
+  // The minute's clock (whether its one game has begun: begunOne, below).
+  const nowMs = useNow();
   // Every name, square, episode and face is a door (game-sheets.tsx): each a sheet over the last, the path back on top.
   const drill = useDrill();
   const [menu, setMenu] = useState(false);
@@ -240,7 +243,10 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
   // (held as the spoiler shield holds it) and its watch along, in the place of the card that said "Under way · Game 1".
   const sportOne = !!sportLeague && !sportQ && g.from !== null && g.last != null && g.last === g.from;
   // Its introduction only until the teams are drafted and its game has begun (the review: it took the first view the game needs).
-  const introDone = sportOne && !!g.you?.team.length && (g.early != null || (strip.kind === "start" && ["Under way", "Live", "Played"].includes(strip.tag)));
+  const introDone = sportOne && !!g.you?.team.length;
+  // Its one game begun (the schedule's next is past it, or its start has come), whatever the strip says (a lineup's game shows its
+  // lineup there).
+  const begunOne = sportOne && (!show.upNext || show.upNext.number > (g.from ?? 1) || (!!show.upNext.airAt && Date.parse(show.upNext.airAt) <= nowMs));
   // The move, in the card: the one yellow plate while it's due; a game's other moves (a claim in, answers saved) as a quiet plate;
   // a lineup that's set, one plain line to change it.
   const lineupMove = wmove?.kind === "lineup" || wmove?.kind === "pick";
@@ -303,7 +309,7 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
   // Round e3x: nothing counted for you yet while a result waits for you to show it: the table and your team say so, never a 0 each.
   // BACKLOG 471, 10: its one game under way and not counted for you (its score held: the spoiler shield), never a 0 each: at your
   // own pace its points come with its result, else from Show the score (the game's card, above) on.
-  const liveHeld = sportOne && wg.early == null && !wg.over && wg.through < (wg.from ?? 1) && ["Under way", "Played", "All set"].includes(strip.tag) ? (wg.ownPace ? "Points come in when you show the result after the game." : "Held: show the score to count the points as it goes.") : null;
+  const liveHeld = sportOne && begunOne && wg.early == null && !wg.over && wg.through < (wg.from ?? 1) ? (wg.ownPace ? "Points come in when you show the result after the game." : "Held: show the score to count the points as it goes.") : null;
   const heldWords = revealEp !== null && wg.through < (wg.from ?? 1) && revealEp >= (wg.from ?? 1) ? `Hidden until you show ${epName(show.words, revealEp, "short")}'s results.` : liveHeld;
   // Round e3b, the reveal (docs/design-round/e3b-reveal-spec.md): at your own pace your move for the episode comes before its reveal.
   // While it's undone the move is the card's primary and the reveal asks first (PaceAsk: have you started it?); once it's in, the
@@ -446,7 +452,16 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
           {week ? (
             <WeekBlock
               g={wg}
-              w={strip.due && week.tone === "due" ? { ...week, state: "" } : wg.over && week.kind === "standing" ? { ...week, state: finalLine(wg) } : week}
+              w={
+                strip.due && week.tone === "due"
+                  ? { ...week, state: "" }
+                  : wg.over && week.kind === "standing"
+                    ? { ...week, state: finalLine(wg) }
+                    : // BACKLOG 471: held for you (its score, or its result at your own pace), never "nothing counted yet".
+                      heldWords && week.kind === "standing" && /nothing counted yet/.test(week.state)
+                      ? { ...week, state: `${wg.players} playing · ${liveHeld ? "score held" : "result held"}` }
+                      : week
+              }
               colour={week.tone === "out" ? null : colour}
               note={waiverLine(waivers?.find((w) => w.leagueId === wg.leagueId), wg, when, show.words, wmove?.kind === "waivers" && strip.due)}
               news={news}

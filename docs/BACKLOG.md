@@ -969,8 +969,22 @@ the game starts, nobody named your first pick still on the team, so a computer p
 one); the game page's Your team marks it (C, its points as they count, "1½× as captain"), and before kickoff Make captain on anyone
 else, one tap with Undo (PUT …/episodes/:ep/captain/:player); How it plays and the sheet's sentence say it. tests/sports-captain.test.js;
 matchup-make.js's `captain` recipe; e2e-play.js `--captain=1.5` (the Tinkerer names another before kickoff, every look checks the
-page's captain against the engine's, the oracle applies it by the rule restated). **Noticed (the test bank, left for E3's tools):** `explore` restores a checkpoint's rows but not the tape's clock (looks do:
-the tape served the final at "mid"; set by hand here); a restore kept `sports_shown` rows written after the checkpoint. **Open (as first listed, for the record):** live points on the game page during the game (halftime looks like before
+page's captain against the engine's, the oracle applies it by the rule restated). **Then the rest (the user, 2026-12-13: "Continue with
+rest of 471"):** positions as a lineup's slots: Positions' "On the bench" (0 by default: everyone plays) drafts that many more, the
+positions then the lineup's slots (count { start, slots }), "Everyone drafts 6 and starts a quarterback, a running back and two receivers",
+each position capped at what the game can give everyone ("Defense: 2 in this game, not one each for 4 of you"),
+the team part's Who scores and Lineups lock left out on one game (the positions say it); each seat's lineup for the game written once
+its draft's done (state-logic.js firstLineups: who they drafted first that fits each slot, a write for a one-game draft only, so no
+game already played scores again; tests/sports-one-game-lineup.test.js; matchup-make's `lineup-bench`; e2e-play.js `--positions=…
+--bench=2`, the oracle counting the starters); a push before kickoff with your team and captain (db/reminders.js remindKickoff: "Bills
+at Patriots kicks off in about an hour · Your team: Allen, Henry and Shakir"); the joins' notices as one (push-core.js keep's `fold`:
+"Fan, Drive-by and Forgetter joined Game-night draft", one bell row, one notice on the phone); the draft's push says the pick; the held
+seat's line "4 playing · score held"; one look for Home's faces (the couch's people: Your shows' bands, the scores) and a page's look
+for every face stack, you first. **Left, with why:** live points at your own pace (showing the score mid-game would have to count as
+watching it: the user's call); a halftime push (it can only go to seats who've shown the score); the draft list's "–" while the shield
+holds last week (the provider's earlier answer fills it in production). **Noticed (the test bank):** `explore` without `--base=matchup` read the run as another base's (no tape clock, no sports rows):
+a run now refuses another base's flags (e2e-play.js load); seats shared between runs carried one run's Show the score into another
+(isolateShown, at a fresh start and after a restore). **Open (as first listed, for the record):** live points on the game page during the game (halftime looks like before
 kickoff); the live seat's final says "2nd of 4 · behind" and "Drive-by still plays G 1" while others haven't watched (own pace's settle
 on a sport's one game: the game is over, only the watching isn't); unrevealed seats see a bold 0 for everyone (reads as a tie: say
 hidden); the Games tab's result row says "Hidden · Show" after you've revealed it, and miscounts computer players ("Just you" in a game of

@@ -506,6 +506,38 @@ export function notifyMemberJoined(leagueId: string, joinerUserId: string, joine
     const userIds = await leagueMemberUserIds(leagueId, joinerUserId);
     if (!userIds.length) return null;
     const ls = await leagueSeason(leagueId);
+    // BACKLOG 471 (the e3x review: three "joined" notices to the maker in a minute): everyone who joined today, but the reader, in one
+    // notice that gathers (push-core.js keep's fold): "Fan, Drive-by and Forgetter joined Game-night draft."
+    if (!returning) {
+      // By their seats' names, as the game says them (the league's players).
+      const { rows } = await pool.query(
+        `SELECT m.user_id, (SELECT p->>'name' FROM jsonb_array_elements(l.state->'players') p WHERE p->>'id' = m.player_id) AS name
+           FROM league_memberships m JOIN leagues l ON l.id = m.league_id
+          WHERE m.league_id = $1 AND m.created_at > now() - interval '24 hours' AND m.role <> 'commissioner' ORDER BY m.created_at`,
+        [leagueId]
+      ).catch(() => ({ rows: [] as { user_id: string; name: string | null }[] }));
+      const seen = rows.filter((r) => !!r.name) as { user_id: string; name: string }[];
+      const joined = seen.some((r) => r.user_id === joinerUserId) ? seen : [...seen, { user_id: joinerUserId, name: joinerName }];
+      const day = new Date().toISOString().slice(0, 10);
+      return {
+        userIds,
+        seasonId: ls.seasonId,
+        message: async (reader: PushReader): Promise<PushMessage | null> => {
+          const names = joined.filter((r) => r.user_id !== reader.userId).map((r) => String(r.name).split(" ")[0]);
+          if (!names.length) return null;
+          return {
+            title: names.length === 1 ? "New league member" : "New league members",
+            body: `${andList(names)} joined ${ls.leagueName}.`,
+            url: link("/setup/players", leagueId),
+            next: ls.seasonId ? `/show/${ls.seasonId}/games` : "/home",
+            tag: `joined-${leagueId}`,
+            key: `joined:${leagueId}:${day}`,
+            fold: true,
+            seasonId: ls.seasonId,
+          };
+        },
+      };
+    }
     return {
       userIds,
       seasonId: ls.seasonId,

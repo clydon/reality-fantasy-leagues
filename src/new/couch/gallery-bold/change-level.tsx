@@ -401,6 +401,8 @@ export function TeamPart({ gm, spec, pg, onSpec, oneGame = false }: { gm: GM; sp
   };
   const eachK = k("each");
   const nK = k("n");
+  // BACKLOG 471: one game's positions with a bench say who starts and who sits (your-way.tsx Positions): the choice is said there.
+  const slotted = oneGame && Array.isArray((spec.count as { slots?: unknown } | undefined)?.slots);
   return (
     <section data-gallery-own-part data-setup-team className="overflow-hidden rounded-[14px] bg-secondary">
       <div className="px-3.5 pt-3">
@@ -410,13 +412,13 @@ export function TeamPart({ gm, spec, pg, onSpec, oneGame = false }: { gm: GM; sp
       {eachK && !(Array.isArray((spec.get as { needs?: unknown } | undefined)?.needs) && ((spec.get as { needs: unknown[] }).needs.length > 0)) && <CtlRow k={eachK} label="On a team" onSet={(v) => set("each", v)} />}
       {/* "each week" left out (round e3x): on one game there's no week; the choices say the weekly part themselves. On one game where
           everyone counts it's left out whole (a lineup for one game is a bench nobody needs): the team is the draft. */}
-      {!(oneGame && plays === "all") && (
+      {!(oneGame && plays === "all") && !slotted && (
         <div className="px-3.5 pb-1 pt-2">
           <PartLabel>Who scores</PartLabel>
           <Seg data="plays" label="Who scores" options={PLAYS} value={plays} onPick={(v) => set("plays", v)} />
         </div>
       )}
-      {plays !== "all" && nK && <CtlRow k={{ ...nK, range: [nK.range?.[0] ?? 1, Math.min(nK.range?.[1] ?? each, each)], limit: undefined }} label="How many of them" onSet={(v) => set("n", v)} />}
+      {plays !== "all" && nK && !slotted && <CtlRow k={{ ...nK, range: [nK.range?.[0] ?? 1, Math.min(nK.range?.[1] ?? each, each)], limit: undefined }} label="How many of them" onSet={(v) => set("n", v)} />}
     </section>
   );
 }

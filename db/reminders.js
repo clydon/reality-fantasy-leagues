@@ -76,20 +76,95 @@ function morningAfter(airAt, tz) {
   return at;
 }
 
+/** An athlete as the couch says them: their surname (a suffix kept off: "Cook", never "III"), a team defense its team's
+ *  ("Patriots D/ST"). */
+function surname(name) {
+  const w = String(name || "").trim().split(/\s+/);
+  if (/D\/ST$/.test(name)) return w.slice(-2).join(" ");
+  const last = w[w.length - 1] || "";
+  return /^(Jr\.?|Sr\.?|II|III|IV|V)$/i.test(last) && w.length > 1 ? w[w.length - 2] : last;
+}
+/** "in 20 minutes" under the hour (to the five), else as the reminders say it ("in about 2 hours"). */
+function soonText(at, now) {
+  const mins = (at.getTime() - now.getTime()) / 60000;
+  return mins < 55 ? `in ${Math.max(5, Math.round(mins / 5) * 5)} minutes` : whenText(at, now);
+}
+const andList = (xs) => (xs.length <= 1 ? xs[0] || "" : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
+
+/**
+ * BACKLOG 471 (the e3x review: "nothing before kickoff"): a sport's draft whose whole team counts (the Game-night draft: nothing to
+ * set after it) tells each seat, in the two hours before its game, who they've got: "Bills at Patriots kicks off in about an hour ·
+ * Your team: Allen, Henry and Shakir", with the captain where the game has one ("Allen is your captain: change it until kickoff").
+ * Once per person and game (the bell's key). Reminders before an episode, as the others are (the person's switch).
+ */
+async function remindKickoff(pool, leagues, now, opts) {
+  let sent = 0;
+  for (const league of leagues) {
+    try {
+      const st = league.state;
+      if (!StateLogic.StatsLogic.wholeTeam(st) || !(st.castaways || []).some((c) => (c.ownerIds || []).length)) continue;
+      const settings = st.settings || {};
+      const { rows } = await pool.query(
+        `SELECT ss.id AS season_id, e.number, e.air_at, e.title FROM show_seasons ss JOIN shows s ON s.id = ss.show_id
+           JOIN season_episodes e ON e.season_id = ss.id
+          WHERE s.slug = $1 AND ss.season_number::text = $2 AND e.air_at > $3 AND e.air_at <= $4 ORDER BY e.number LIMIT 1`,
+        [settings.showId, String(settings.wikiSeason), now, new Date(now.getTime() + 2 * HOUR)]
+      );
+      const game = rows[0];
+      if (!game) continue;
+      const ep = (st.episodes || []).find((e) => e.number === game.number);
+      if (ep && StateLogic.episodeHasResults(ep)) continue;
+      const { rows: seats } = await pool.query("SELECT user_id, player_id FROM league_memberships WHERE league_id = $1 AND user_id IS NOT NULL AND player_id IS NOT NULL", [league.id]);
+      const times = StateLogic.ActiveRosterLogic.captainTimes(st);
+      const what = game.title ? String(game.title).replace(/^(.*) at (.*)$/, (_, a, b) => `${surname(a)} at ${surname(b)}`) : league.name;
+      for (const seat of seats) {
+        // In the order they drafted them.
+        const n = new Map((st.draftLog || []).filter((e) => e.playerId === seat.player_id).map((e) => [e.castawayId, e.n]));
+        const team = (st.castaways || []).filter((c) => (c.ownerIds || []).includes(seat.player_id)).sort((a, b) => (n.get(a.id) ?? 99) - (n.get(b.id) ?? 99));
+        if (!team.length) continue;
+        const cap = times && ep ? StateLogic.ActiveRosterLogic.captainFor(st, ep.id, seat.player_id) : null;
+        const capName = cap ? surname(team.find((c) => c.id === cap)?.name) : null;
+        const words = {
+          title: `${what} kicks off ${soonText(new Date(game.air_at), now)}`,
+          body: `Your team: ${andList(team.map((c) => surname(c.name)))}${capName ? `. ${capName} is your captain: change it until kickoff` : ""}.`,
+          url: `/?league=${encodeURIComponent(league.id)}`,
+          next: `/show/${game.season_id}/game/${league.id}`,
+          tag: `kickoff-${league.id}-${game.number}`,
+          key: `kickoff:${league.id}:${game.number}`,
+          seasonId: game.season_id,
+        };
+        console.log(`[reminders] ${opts.dry ? "(dry) " : ""}kickoff: ${league.name}, ${seat.user_id}: ${words.title} · ${words.body}`);
+        if (!opts.dry) await sendPush(pool, [seat.user_id], "reminder", words, { seasonId: game.season_id });
+        sent++;
+      }
+    } catch (e) {
+      console.error(`[reminders] kickoff, league ${league.id}:`, e.message);
+    }
+  }
+  return sent;
+}
+
 async function runReminders(pool, opts = {}) {
   const now = opts.now || new Date();
+  // A sport's draft's kickoff push (BACKLOG 471) first: its season needn't be one the clock below calls airing.
+  const onlyK = Array.isArray(opts.leagueIds) && opts.leagueIds.length ? opts.leagueIds : null;
+  const { rows: sportLeagues } = await pool.query(
+    `SELECT id, name, state FROM leagues WHERE deleted_at IS NULL AND COALESCE(state->'settings'->>'archivedAt', '') = '' AND state->'settings' ? 'statScoring'${onlyK ? " AND id = ANY($1::uuid[])" : ""}`,
+    onlyK ? [onlyK] : []
+  );
+  const kicked = await remindKickoff(pool, sportLeagues, now, opts);
   const key = (s) => `${s.slug}|${s.season_number}`;
   // Every airing season, for both the players' reminders and the commissioners' results nudge (see the top of the file). The
   // players' went only to seasons with auto-research's switch on until that switch went with paid research; the user chose
   // every airing season (2026-10-29, BACKLOG 23). Each person's own switches still decide what reaches them (push-core.js).
   const airing = new Map((await loadSeasons(pool, "ss.status = 'airing'")).filter((s) => isSeasonLive(s, now)).map((s) => [key(s), s]));
-  if (!airing.size && !(await pool.query("SELECT 1 FROM show_seasons WHERE status = 'completed' AND finale_date >= current_date - 3 LIMIT 1")).rows.length) return { sent: 0 };
+  if (!airing.size && !(await pool.query("SELECT 1 FROM show_seasons WHERE status = 'completed' AND finale_date >= current_date - 3 LIMIT 1")).rows.length) return { sent: kicked };
 
   // A deleted or archived game (step 10 part 2b) hears nothing.
   // `leagueIds` (a test's own games only: E3's driver, scripts/dev-test/e2e-play.js) keeps the job off every other league.
   const only = Array.isArray(opts.leagueIds) && opts.leagueIds.length ? opts.leagueIds : null;
   const { rows: leagues } = await pool.query(`SELECT id, name, state FROM leagues WHERE deleted_at IS NULL AND COALESCE(state->'settings'->>'archivedAt', '') = ''${only ? " AND id = ANY($1::uuid[])" : ""}`, only ? [only] : []);
-  let sent = 0;
+  let sent = kicked;
   // The players' reminders are gathered across leagues first, then sent one per person, show and episode (the design round's
   // step 8: three linked games are one push, not three), worded by remind-moves.js like a commissioner's own.
   const queue = new Map();
@@ -310,7 +385,7 @@ async function sendQueued(pool, queue, now, opts) {
   return sent;
 }
 
-module.exports = { runReminders, windowFor, morningAfter, finalResults, remindLate };
+module.exports = { runReminders, windowFor, morningAfter, finalResults, remindLate, remindKickoff, surname };
 
 if (require.main === module) {
   const pool = new Pool({ connectionString: process.env.AUTH_DATABASE_URL });

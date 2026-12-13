@@ -5044,6 +5044,41 @@ class ActiveRosterLogic {
     ep.lineupsLocked = false;
     return true;
   }
+  // BACKLOG 471 (round e3x: positions as a lineup's slots): a sport's one-game draft that picks who plays (a lineup with slots,
+  // count { start, slots }, on a game of one episode) gives each seat its lineup for that game once the draft's done and before it
+  // starts, so a friend who never sets one still plays: who they drafted first that fits each slot, one-position slots before a
+  // flex. Written once (a seat that set one, or one written here, keeps it); a write, never a read rule, so no game already played
+  // scores again. Positions from the stamped roster (castProps). True when it wrote any.
+  static firstLineups(state){
+    const g = gameOf(state);
+    if(!g || !g.score || g.score.by !== 'stats' || !g.get || g.get.by !== 'draft' || !g.count || !g.count.start || !Array.isArray(g.count.slots)) return false;
+    const from = startEpisode(state);
+    if(from === null || lastEpisode(state) !== from || !GhostLogic.draftDone(state)) return false;
+    const ep = (state.episodes || []).find(e => e.number === from);
+    if(!ep || ActiveRosterLogic.isLineupLocked(state, ep.id)) return false;
+    const props = state.castProps || {};
+    const posOf = id => (props[id] && props[id].position) || null;
+    const slots = [...g.count.slots].sort((a, b) => (a.values || []).length - (b.values || []).length);
+    let wrote = false;
+    for(const p of state.players || []){
+      if(ep.lineups && Object.prototype.hasOwnProperty.call(ep.lineups, p.id)) continue;
+      const drafted = (state.draftLog || []).filter(e => e.playerId === p.id).sort((a, b) => a.n - b.n).map(e => e.castawayId);
+      const held = Core.ownedCastawayIds(state, p.id);
+      const order = [...drafted.filter(id => held.includes(id)), ...held.filter(id => !drafted.includes(id))];
+      const picked = [];
+      for(const sl of slots){
+        for(let k = 0; k < (sl.n || 0); k++){
+          const id = order.find(c => !picked.includes(c) && (sl.values || []).includes(posOf(c)));
+          if(id) picked.push(id);
+        }
+      }
+      if(!picked.length) continue;
+      if(!ep.lineups) ep.lineups = {};
+      ep.lineups[p.id] = picked.slice(0, g.count.start);
+      wrote = true;
+    }
+    return wrote;
+  }
   // Seeds an episode's lineups from the previous episode's so players adjust rather than retype the
   // same lineup every week. Only fills players with no lineup for this episode yet, and never touches
   // a locked episode. Carries forward only whom the player holds for it (carriesInto) -- a castaway lost to replenish

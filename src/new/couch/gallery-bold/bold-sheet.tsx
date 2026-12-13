@@ -768,6 +768,9 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
       // BACKLOG 471 (13): a captain, said with its multiplier.
       const cap = Number((g.spec.score as { captain?: { times?: number } }).captain?.times) || 0;
       const capWords = cap ? ` Your first pick is captain: ${cap === 1.5 ? "1½" : cap}× points.` : "";
+      // A bench (BACKLOG 471): the positions are who starts.
+      const start = (g.spec.count as { start?: number } | undefined)?.start;
+      if (c && typeof start === "number") return `Everyone drafts ${get.each ?? 3}${only ? ` ${only}` : ""} and starts ${positionWords(c, order)}.${capWords} ${stat ? stat.most : "Most points wins"}.`;
       return `Everyone drafts ${get.each ?? 3}${only ? ` ${only}` : ""}${c ? `: ${positionWords(c, order)}` : only ? "" : " from both teams"}.${capWords} ${stat ? stat.most : "Most points wins"}.`;
     }
     const v = gm.check(g.spec, { ...pg, bots: g.bots?.n ?? 0 });
@@ -1733,7 +1736,7 @@ function BaseBody(p: {
           {/* Round e3x (e3x-first-view.md R1): a sport's draft says its three choices first, in the order people say them (whose,
               then what scores, then positions, which follow from it), the team after them. */}
           {kind === "draft" && statsPart && league && <WhatScores gm={gm} spec={game.spec} pg={pgB} league={league} onSpec={setScoring} own={ownPoints} setOwn={setOwnPoints} first={!!whose} />}
-          {kind === "draft" && statsPart && league && <Positions gm={gm} spec={game.spec} pg={pgB} league={league} onSpec={setYourWay} />}
+          {kind === "draft" && statsPart && league && <Positions gm={gm} spec={game.spec} pg={pgB} league={league} onSpec={setYourWay} poolOf={poolOf} />}
           {kind === "draft" && <TeamPart gm={gm} spec={game.spec} pg={pgB} onSpec={(s) => setPlay(s)} oneGame={!!input.sport && input.total === 1} />}
           {statsPart && <StatColumns gm={gm} spec={game.spec} pg={pgB} onSpec={setScoring} />}
           {statsPart && !(kind === "draft" && league) && (league ? <WhatScores gm={gm} spec={game.spec} pg={pgB} league={league} onSpec={setScoring} own={ownPoints} setOwn={setOwnPoints} /> : <StatPoints gm={gm} spec={game.spec} pg={pgB} onSpec={setScoring} />)}
@@ -1777,7 +1780,7 @@ function BaseBody(p: {
           ALL_ROWS.filter((r) => inView.has(r)).sort((a, b) => ["play", "scoring", "bets", "compete"].indexOf(a) - ["play", "scoring", "bets", "compete"].indexOf(b)).map((r) => (
             <Row key={r} data={r} label={rowName(r)} value={<span className="line-clamp-2">{values[r]}</span>} go changed={r in game.before} onUndo={() => p.onUndo(r)} onClick={() => p.onRow(kind === "stages" && r === "play" ? "season" : r)} />
           ))}
-          {statsPart && kind === "draft" && !(game.spec.count as { all?: boolean } | undefined)?.all && <LockRow gm={gm} spec={game.spec} pg={pgB} onSpec={setDetails} label="Lineups lock" open={opened === "lock"} onToggle={() => toggle("lock")} ep={input.ep} />}
+          {statsPart && kind === "draft" && !(game.spec.count as { all?: boolean } | undefined)?.all && !(!!input.sport && input.total === 1 && Array.isArray((game.spec.count as { slots?: unknown } | undefined)?.slots)) && <LockRow gm={gm} spec={game.spec} pg={pgB} onSpec={setDetails} label="Lineups lock" open={opened === "lock"} onToggle={() => toggle("lock")} ep={input.ep} />}
           {lengthPace}
         </Group>
       )}

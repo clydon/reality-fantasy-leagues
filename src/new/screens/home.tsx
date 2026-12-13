@@ -10,6 +10,7 @@ import { ProfileSheet } from "../hub/profile";
 import { BothWatch, CouchWatching, Feed, Foot, GetGoing, GrowNote, nextShow, StatusLine, UpNext } from "../hub/sections";
 import { SoloHub } from "../hub/solo-hub";
 import { YourSportGames } from "../hub/your-sport-games";
+import { LookProvider, usePeopleLook } from "../show/people-look";
 import { ShowBands } from "../hub/bands";
 import { ScoresStrip } from "../hub/scores-strip";
 import { NotesBell } from "../hub/notes";
@@ -51,6 +52,9 @@ export function HomeScreen() {
   const [profile, setProfile] = useState(false);
   const shape = home && home.couches.length === 0 ? "solo" : asked === "grow" || asked === "focus" ? asked : asked === "new" || grows(couch, me.id) ? "grow" : "focus";
   const newCouch = asked === "new" || (asked !== "grow" && (!couch || couch.games.length === 0));
+  // BACKLOG 471 (12): one colour each for the couch's people on Home, and two letters where two share one (two blues, two F's on Your
+  // shows' bands and the scores): every face here reads the one look.
+  const look = usePeopleLook((couch?.members ?? []).map((m) => ({ id: m.userId, name: m.name })));
   return (
     <div className="pb-[110px]" data-hub={home ? shape : undefined}>
       <TopBar me={me} onProfile={() => setProfile(true)} bell={<NotesBell />} couch={couch ? { name: couch.name, onClick: () => openCouchSheet({ kind: "switch" }) } : null} />
@@ -59,6 +63,7 @@ export function HomeScreen() {
       ) : (
         // The hub's sections, all at once once they're in (ui/loaded.tsx): the couch's numbers come in a read of their own.
         <Loaded fallback={<HomeSkeleton />}>
+          <LookProvider look={look}>
           {!home ? null : shape === "solo" ? (
             <SoloHub home={home} />
           ) : shape === "grow" ? (
@@ -68,6 +73,7 @@ export function HomeScreen() {
           )}
           {/* The first-time tour (docs/PLAN-first-time-tour.md): once Home's shown, the first time, or asked for from Settings. */}
           <Tour home={home} hub={hub} solo={shape === "solo"} />
+          </LookProvider>
         </Loaded>
       )}
       <ProfileSheet open={profile} onOpenChange={setProfile} me={me} couch={couch} hub={hub} />

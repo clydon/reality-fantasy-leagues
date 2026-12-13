@@ -24,7 +24,7 @@ function pointsWord(p: number): string {
 export function sportLine(text: string, league: string | null, oneGame: boolean): string {
   if (!league) return text;
   const t = text.replace(/\bkicking\b/g, "kickers").replace(/\bteam only\b/g, "team defenses only").replace(/, team\b/g, ", team defenses");
-  return oneGame ? t.replace(/^All season\b/, "One game").replace(/,? all season(?=[.,])/g, "") : t;
+  return oneGame ? t.replace(/^All season\b/, "One game").replace(/,? all season(?=[.,])/g, "").replace(/ each game\b/g, "") : t;
 }
 
 /** A stat's noun for more than one: its head word made plural, the one before a qualifier ("interceptions thrown", "yds lost to a

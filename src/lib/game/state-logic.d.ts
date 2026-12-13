@@ -722,6 +722,8 @@ declare const StateLogic: {
     captainFor(state: LeagueState, epId: string, playerId: string): string | null;
     validateCaptain(state: LeagueState, epId: string, playerId: string, castawayId: string | null, lineup?: string[]): string | null;
     setCaptain(state: LeagueState, epId: string, playerId: string, castawayId: string | null): boolean;
+    /** A sport's one-game draft that picks who plays: each seat's first lineup from its picks once the draft's done (BACKLOG 471). */
+    firstLineups(state: LeagueState): boolean;
     /** Best ball: the team a player held for an episode (the mid-season log's moves from it on taken back). */
     /** Who a seat held for an episode (the mid-season log's moves from it on taken back): what a carried lineup and best ball read. */
     heldFor(state: LeagueState, playerId: string, number: number): Set<string>;

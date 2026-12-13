@@ -1,6 +1,6 @@
 "use client";
 
-import { LookProvider, usePeopleLook } from "./people-look";
+import { LookProvider, useLookOrNull, usePeopleLook } from "./people-look";
 import { useState, type ReactNode } from "react";
 import { ChevronDown, ChevronRight, Plus, RotateCcw } from "lucide-react";
 import { openStartGame } from "../couch/start-game";
@@ -501,10 +501,12 @@ export function People({ faces: given, you }: { faces: { id: string; name: strin
   const faces = you ? [...given.filter((f) => f.id === you.id), ...given.filter((f) => f.id !== you.id)] : given;
   const shown = faces.slice(0, 3);
   // One colour each and two letters where two share one, within the stack (BACKLOG 471, 12: two blues, two F's).
-  const look = usePeopleLook(faces);
+  const own = usePeopleLook(faces);
+  // A page's own look when it has one (Home's couch, a game's table): the same colours as its other faces; else the stack's.
+  const outer = useLookOrNull();
   if (!faces.length) return null;
   return (
-    <LookProvider look={look}>
+    <LookProvider look={outer ?? own}>
     <span className="flex flex-none items-center" aria-label={faces.map((f) => f.name).join(", ")}>
       {shown.map((f, i) => {
         const me = !!you && f.id === you.id;

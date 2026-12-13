@@ -56,6 +56,8 @@ export interface PushMessage {
   tag?: string;
   /** Once per person: a notice whose key someone already has isn't kept or pushed again. */
   key?: string;
+  /** A notice that gathers: its key's row takes these words and is pushed again (BACKLOG 471: one "joined" notice, never three). */
+  fold?: boolean;
   /** The season it's about (the bell's art; a show's own switches). */
   seasonId?: string | null;
   /** The episode whose results the words give away, and the words for someone not past it (the bell reads rows back through

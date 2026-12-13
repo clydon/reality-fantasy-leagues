@@ -134,6 +134,11 @@ const EVENT = opt("event", "401772795");
 // BACKLOG 471 (13): --captain=1.5 (or 2) makes the one game with a captain (Start a game's "A captain"); the Tinkerer names another
 // before kickoff, every look checks the page's captain against the engine's, and the oracle applies it by the rule restated.
 const CAPTAIN = Number(opt("captain", "0")) || 0;
+// BACKLOG 471 (positions as a lineup's slots): --positions=QB:1,WR:2,DEF:1 sets the one game's positions, --bench=2 drafts that many
+// more (the positions are then the lineup's slots: each seat's first lineup is written once the draft's done; the oracle counts its
+// starters).
+const POSITIONS = opt("positions", "") ? Object.fromEntries(opt("positions", "").split(",").map((x) => x.split(":")).map(([k, v]) => [k, Number(v)])) : null;
+const BENCH = Number(opt("bench", "0")) || 0;
 const FAN_TEAM = opt("team", "17");
 if (SPORT ? !["own", "live"].includes(PACE) : !["own", "strict"].includes(PACE)) throw new Error(SPORT ? "--pace is own or live for a sport (it has no strict pace)" : "--pace is own or strict");
 // Midseason moves you can't miss (round e3m): auto-fill off, and the seats who never claim read each week.
@@ -180,7 +185,11 @@ const log = (...a) => console.log(`[${RUN}]`, ...a);
 
 function load() {
   if (has("again") || !fs.existsSync(CHECKPOINT)) return null;
-  return JSON.parse(fs.readFileSync(CHECKPOINT, "utf8"));
+  const r = JSON.parse(fs.readFileSync(CHECKPOINT, "utf8"));
+  // A run read as another base's (BACKLOG 471, noticed: `explore` without --base=matchup restored the rows but not the tape's clock,
+  // nor its sports rows, the league's name being another): refused, with the flag to give.
+  if (r.base && r.base !== BASE_ID) throw new Error(`${RUN} is a --base=${r.base} run: give --base=${r.base} (read as ${BASE_ID}, its sports rows and tape clock would be another league's)`);
+  return r;
 }
 function save(r) {
   fs.mkdirSync(OUT, { recursive: true });
@@ -798,10 +807,13 @@ async function oracleGame(r, st) {
   const out = {};
   for (const p of st.players) {
     let pts = 0;
-    const team = teamOf(st, p.id);
-    const named = ((st.episodes || []).find((e) => e.number === 1)?.captains || {})[p.id];
+    // A lineup (a bench: BACKLOG 471): only its starters as kept for the game; a lineup's captain only when named and starting.
+    const e1 = (st.episodes || []).find((e) => e.number === 1);
+    const lineup = !st.settings?.countAll && !st.settings?.bestBall ? (e1?.lineups || {})[p.id] || [] : null;
+    const team = lineup ?? teamOf(st, p.id);
+    const named = (e1?.captains || {})[p.id];
     const first = (st.draftLog || []).filter((e) => e.playerId === p.id).sort((a, b) => a.n - b.n).map((e) => e.castawayId).find((c) => team.includes(c));
-    const cap = times ? (named && team.includes(named) ? named : first || team[0]) : null;
+    const cap = times ? (named && team.includes(named) ? named : lineup ? null : first || team[0]) : null;
     for (const c of team) {
       const id = espnOf.get(st.castaways.find((x) => x.id === c)?.seasonCastId);
       if (id && row.lines[id]) pts += Oracle.linePoints(score, sport.full(row.lines[id])) * (c === cap ? times : 1);
@@ -868,7 +880,8 @@ async function matchupAtMark(r, mark, k, { dirName = `mark-${mark}`, into = r.ma
     const add = (what, ok, saw, want) => checks.push({ what, ok, saw, want });
     // The table as the page draws it (its rows by name, your own as "You"), each row's total, against the engine at this seat's mark.
     const shown = (nm) => look.grid.find((g) => g.name === nm || (nm === nameOf(pid) && /^you$/i.test(g.name)));
-    const totalOf = (g) => (g ? Number((/-?\d+(?:\.\d+)?\s*$/.exec(g.wl.replace(/[^\d.\s-]/g, " ").trim()) || [])[0]) : null);
+    // (A negative total in the page's minus, "−2", read as -2.)
+    const totalOf = (g) => (g ? Number((/-?\d+(?:\.\d+)?\s*$/.exec(g.wl.replace(/\u2212/g, "-").replace(/[^\d.\s-]/g, " ").trim()) || [])[0]) : null);
     add("every seat in the table", rows.every((x) => shown(x.name)), look.grid.map((g) => g.name).join(", ") || "(no table)", rows.map((x) => x.name).join(", "));
     // A seat that hasn't shown the game's results sees no total yet (round e3x: "–", never a 0 each that reads as a tie).
     const heldNow = (seen < k && (mark === "final" || mark === "end")) || (mark === "mid" && !shownLive);
@@ -1065,6 +1078,22 @@ async function makeGame(r) {
       log(`n/a: Start a game holds ${BASE_ID} off for this couch: ${r.na}`);
       return;
     }
+  }
+  if (MATCHUP && POSITIONS) {
+    await p.locator('[data-setup-seg="positions"] [data-option="set"]').first().click();
+    await p.waitForTimeout(300);
+    for (let pass = 0; pass < 3; pass++)
+      for (const v of ["QB", "RB", "WR", "TE", "W/R", "W/R/T", "PK", "DEF"]) {
+        const box = p.locator(`[data-setup-stepper="position-${v}"]`).first();
+        if (!(await box.count())) continue;
+        const now = Number((await box.innerText()).replace(/\D/g, "")) || 0;
+        const want = POSITIONS[v] ?? 0;
+        if (now < want) await box.locator('button[aria-label^="Raise"]').click();
+        else if (now > want) await box.locator('button[aria-label^="Lower"]').click();
+        await p.waitForTimeout(150);
+      }
+    for (let i = 0; i < BENCH; i++) await p.locator('[data-setup-stepper="bench"] button[aria-label^="Raise"]').first().click(), await p.waitForTimeout(150);
+    r.steps.push(`Start a game › Positions › ${opt("positions", "")}${BENCH ? ` · ${BENCH} on the bench` : ""}`);
   }
   if (MATCHUP && CAPTAIN) {
     const opt = p.locator(`[data-setup-seg="captain"] [data-option="${CAPTAIN}"]`).first();
@@ -1560,7 +1589,14 @@ async function snakeDraft(r) {
       break;
     }
     if (SPORT) await sportValues(r);
-    const want = (MATCHUP ? matchupPrefer(seat, st, free(st)) : SPORT ? sportPrefer(seat, st, free(st), turn.playerId) : preferOf(seat, st, free(st)))[0];
+    // A team with needs (positions set: BACKLOG 471) takes only who keeps it able to meet them, as the room steers a person
+    // (CompositionLogic.allowed, on the read the server stamps: its roster's positions).
+    let pool = free(st);
+    if (S().CompositionLogic.config(st)) {
+      const sr = await readied(r);
+      pool = S().CompositionLogic.allowed(sr, S().Core.ownedCastawayIds(sr, turn.playerId), free(sr));
+    }
+    const want = (MATCHUP ? matchupPrefer(seat, st, pool) : SPORT ? sportPrefer(seat, st, pool, turn.playerId) : preferOf(seat, st, pool))[0];
     const by = seat === me ? "browser" : seat === away ? "browser, for them" : "route";
     D.turns.push({ n, seat: seat.label, by });
     if (seat === me || seat === away) {

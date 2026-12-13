@@ -71,44 +71,77 @@ export function PickFrom({ gm, spec, pg, whose, league, poolOf, verb, onSpec }: 
  * Positions (new, under the team): any that can score here, or set them, a position a row with − and + (Sleeper's roster settings),
  * the team's size their sum. Written as the draft's needs ({ of: "position", value, n }: CompositionLogic holds every pick to them).
  */
-export function Positions({ gm, spec, pg, league, onSpec }: { gm: GM; spec: Spec; pg: PG; league: string; onSpec: (s: Spec) => void }) {
+export function Positions({ gm, spec, pg, league, onSpec, poolOf = null }: { gm: GM; spec: Spec; pg: PG; league: string; onSpec: (s: Spec) => void; poolOf?: { team: string | null; position: string | null; props?: Record<string, string[]> }[] | null }) {
   const sport = sportOf(league);
   const offered = needPositions(sport, pointsOf(spec));
+  // BACKLOG 471: a position can be asked of everyone only as far as the game has them (two teams, two defenses: four of you can't
+  // each start one). How many of each are in the pool, by the teams it's drawn from; the seats with the computer players.
+  const teams = ((spec.pool as { where?: { teams?: unknown } } | undefined)?.where?.teams ?? null) as string[] | null;
+  const seats = Math.max(1, (Number(pg.couch) || 1) + (Number(pg.bots) || 0));
+  const supply = (values: string[]) => (poolOf ? poolOf.filter((p) => (!teams || (p.team && teams.map(String).includes(String(p.team)))) && (p.props?.position ?? []).some((r) => values.includes(r))).length : null);
+  const capOf = (p: { value: string; takes?: string[] }) => {
+    const n = supply(p.takes ?? [p.value]);
+    return n === null ? 6 : Math.min(6, Math.floor(n / seats));
+  };
   if (!offered.length) return null;
   const get = (isObj(spec.get) ? spec.get : {}) as Record<string, unknown>;
+  const count = (isObj(spec.count) ? spec.count : {}) as Record<string, unknown>;
   const counts = needCounts(get.needs);
   const order = offered.map((p) => p.value);
-  const write = (c: Record<string, number> | null) => {
+  // BACKLOG 471 (positions as a lineup's slots): a bench makes the positions the lineup's slots (QB, WR, WR, DEF), and you draft that
+  // many more and choose who starts before kickoff; none, everyone you draft counts, as before.
+  const bench = typeof count.start === "number" && Array.isArray(count.slots) ? Math.max(0, (Number(get.each) || 0) - count.start) : 0;
+  const write = (c: Record<string, number> | null, b = bench) => {
     const sum = c ? Object.values(c).reduce((t, n) => t + n, 0) : 0;
     const nextGet = { ...get } as Record<string, unknown>;
+    let nextCount: Record<string, unknown> = { all: true };
     if (c && sum > 0) {
-      nextGet.needs = needsOf(c, offered);
-      nextGet.each = sum;
+      const needs = needsOf(c, offered) as { n: number; value?: string; values?: string[]; label?: string }[];
+      nextGet.needs = needs;
+      nextGet.each = sum + (b > 0 ? b : 0);
+      if (b > 0) nextCount = { start: sum, slots: needs.map((n) => ({ label: n.label ?? n.value, of: "position", values: n.values ?? [n.value], n: n.n })) };
     } else delete nextGet.needs;
-    const next = { ...spec, get: nextGet } as Spec;
+    const next = { ...spec, get: nextGet, count: nextCount } as Spec;
     guarded(gm, spec, pg, gm.fitToLimits(next, pg).spec, onSpec);
   };
   // Set them starts from the team as it is: one each of the first positions, as many as the team holds.
   const start = () => {
     const each = Math.max(1, Math.min(Number(get.each) || 3, order.length));
-    write(Object.fromEntries(order.slice(0, each).map((v) => [v, 1])));
+    write(Object.fromEntries(order.slice(0, each).map((v) => [v, 1])), 0);
   };
+  const sum = counts ? Object.values(counts).reduce((t, n) => t + n, 0) : 0;
   return (
     <section data-setup-positions={counts ? "set" : "any"} className="mb-[18px] mt-[18px]">
-      <PartLabel aside={counts ? `${Object.values(counts).reduce((t, n) => t + n, 0)} on a team` : null}>Positions</PartLabel>
-      <Seg data="positions" label="Positions" value={counts ? "set" : "any"} onPick={(v) => (v === "set" ? (counts ? null : start()) : write(null))} options={[["any", "Any that score"], ["set", "Set them"]]} />
+      <PartLabel aside={counts ? (bench ? `${sum} start · ${sum + bench} on a team` : `${sum} on a team`) : null}>Positions</PartLabel>
+      <Seg data="positions" label="Positions" value={counts ? "set" : "any"} onPick={(v) => (v === "set" ? (counts ? null : start()) : write(null, 0))} options={[["any", "Any that score"], ["set", "Set them"]]} />
       {counts && (
-        <Group data="positions" className="mt-2.5">
-          {offered.map((p) => (
-            <Row
-              key={p.value}
-              data={`position-${p.value}`}
-              label={p.label}
-              control
-              value={<Stepper data={`position-${p.value}`} label={p.label} value={counts[p.value] ?? 0} step={1} min={0} max={6} onSet={(n) => write({ ...counts, [p.value]: n })} />}
-            />
-          ))}
-        </Group>
+        <>
+          <Group data="positions" className="mt-2.5">
+            {offered.map((p) => (
+              <Row
+                key={p.value}
+                data={`position-${p.value}`}
+                label={p.label}
+                control
+                value={<Stepper data={`position-${p.value}`} label={p.label} value={counts[p.value] ?? 0} step={1} min={0} max={Math.max(counts[p.value] ?? 0, capOf(p))} onSet={(n) => write({ ...counts, [p.value]: n })} />}
+              />
+            ))}
+          </Group>
+          {(() => {
+            const short = offered.filter((p) => capOf(p) < 1 || (counts[p.value] ?? 0) > capOf(p));
+            return short.length ? (
+              <p className="mt-1.5 text-[13px] text-muted-foreground" data-positions-short>
+                {short.map((p) => `${p.label}: ${supply(p.takes ?? [p.value])} in this game, not one each for ${seats} of you`).join(". ")}.
+              </p>
+            ) : null;
+          })()}
+          <Group data="bench" className="mt-2.5">
+            <Row data="bench" label="On the bench" control value={<Stepper data="bench" label="On the bench" value={bench} step={1} min={0} max={4} onSet={(n) => write(counts, n)} />} />
+          </Group>
+          <p className="mt-1.5 text-[13px] text-muted-foreground" data-bench-says>
+            {bench ? `Everyone drafts ${sum + bench}; you choose your ${sum} starters before kickoff.` : "Everyone you draft plays. Add a bench to choose who starts."}
+          </p>
+        </>
       )}
     </section>
   );
@@ -137,7 +170,12 @@ export function WhatScores({ gm, spec, pg, league, onSpec, own, setOwn, first = 
     const ok = new Set(now.map((p) => p.value));
     const kept = Object.fromEntries(Object.entries(c).filter(([v]) => ok.has(v)));
     const sum = Object.values(kept).reduce((t, n) => t + n, 0);
-    return { ...s, get: { ...get, ...(sum ? { needs: needsOf(kept, now), each: sum } : { needs: undefined }) } } as Spec;
+    // A lineup's slots kept in step with what it needs, its bench as it was (BACKLOG 471); none left, everyone counts again.
+    const cnt = (isObj(s.count) ? s.count : {}) as Record<string, unknown>;
+    const bench = typeof cnt.start === "number" && Array.isArray(cnt.slots) ? Math.max(0, (Number(get.each) || 0) - cnt.start) : 0;
+    const needs = sum ? (needsOf(kept, now) as { n: number; value?: string; values?: string[]; label?: string }[]) : null;
+    const count = needs && bench ? { start: sum, slots: needs.map((n) => ({ label: n.label ?? n.value, of: "position", values: n.values ?? [n.value], n: n.n })) } : bench ? { all: true } : s.count;
+    return { ...s, count, get: { ...get, ...(needs ? { needs, each: sum + bench } : { needs: undefined }) } } as Spec;
   };
   const withPoints = (p: Record<string, number>) => fitNeeds({ ...spec, score: { ...(spec.score as object), points: p } } as Spec);
   const pick = (v: string) => {

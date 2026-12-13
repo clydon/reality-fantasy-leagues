@@ -172,6 +172,8 @@ export async function withLeagueLock(
     // Every write leaves the league with an episode to play next (bets and picks always have
     // somewhere to go; nobody creates episodes by hand). See EpisodeLogic.ensureNextEpisode.
     StateLogic.ensureNextEpisode(state);
+    // BACKLOG 471: a sport's one-game draft that picks who plays: each seat's lineup for the game once the draft's done (firstLineups).
+    StateLogic.ActiveRosterLogic.firstLineups(state);
     // And again after: results the mutation just applied open (or close) a waiver week.
     await syncWaivers(client, leagueId, state);
     // Then any computer player's move this opened up (a turn, a new episode's lineup). See bots.ts.

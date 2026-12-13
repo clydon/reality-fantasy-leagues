@@ -38,6 +38,9 @@ const RECIPES = {
   "qb-flex": { said: "A QB and an RB/WR flex from both teams, fantasy points", scores: null, positions: { QB: 1, "W/R": 1 }, from: null, want: { teams: null, needs: { QB: 1, "W/R": 1 }, each: 2 } },
   "td-both": { said: "Both teams, any position, most touchdowns", scores: "touchdowns", positions: null, from: null, want: { teams: null, needs: null, each: 3, points: ["FRTD", "RECTD", "RETTD", "RTD"] } },
   // BACKLOG 471 (13): a captain at 1½×, on the plain Game-night draft.
+  // BACKLOG 471: positions as a lineup's slots: four to start, two on the bench (everyone drafts 6).
+  // (Four of you, two defenses in a game: a defense each can't be asked of four, so the sheet caps it; QB, WR, WR and RB instead.)
+  "lineup-bench": { said: "Draft 6, start QB, WR, WR, RB", scores: null, positions: { QB: 1, RB: 1, WR: 2 }, bench: 2, from: null, want: { teams: null, needs: { QB: 1, RB: 1, WR: 2 }, each: 6, start: 4 } },
   "captain": { said: "The Game-night draft with a captain worth 1½×", scores: null, positions: null, from: null, captain: "1.5", want: { teams: null, needs: null, each: 3, captain: 1.5 } },
 };
 
@@ -80,6 +83,11 @@ async function main() {
             await p.waitForTimeout(150);
           }
       }
+      if (r.bench) {
+        const box = p.locator('[data-setup-stepper="bench"]').first();
+        for (let i = 0; i < r.bench; i++) await box.locator('button[aria-label^="Raise"]').click(), await p.waitForTimeout(150);
+        row.taps.push(`On the bench › ${r.bench}`);
+      }
       if (r.from) await seg("pick-from", r.from), row.taps.push(`Draft from › ${r.from}`);
       if (r.captain) await seg("captain", r.captain), row.taps.push(`A captain › ${r.captain}×`);
       await p.waitForTimeout(500);
@@ -100,7 +108,7 @@ async function main() {
       const needs = Array.isArray(g.get && g.get.needs) ? Object.fromEntries(g.get.needs.map((n) => [n.value ?? n.label, n.n])) : null;
       if (Array.isArray(g.get && g.get.needs)) row.needsStored = g.get.needs;
       const points = Object.entries((g.score && g.score.points) || {}).filter(([, v]) => v).map(([k]) => k).sort();
-      row.made = { leagueId: lg.id, teams: where.teams || null, positions: where.positions || null, needs, each: g.get && g.get.each, points, captain: (g.score && g.score.captain && g.score.captain.times) || null };
+      row.made = { leagueId: lg.id, teams: where.teams || null, positions: where.positions || null, needs, each: g.get && g.get.each, points, captain: (g.score && g.score.captain && g.score.captain.times) || null, start: (g.count && g.count.start) || null };
       const w = r.want;
       const why = [];
       if (JSON.stringify(w.teams) !== JSON.stringify(row.made.teams && row.made.teams.map(String))) why.push(`teams ${JSON.stringify(row.made.teams)}`);
@@ -109,6 +117,7 @@ async function main() {
       if (w.points && JSON.stringify(w.points) !== JSON.stringify(points)) why.push(`points ${points.join(",")}`);
       if (!row.made.positions) why.push("no scoring positions on the pool");
       if ((w.captain ?? null) !== row.made.captain) why.push(`captain ${row.made.captain}`);
+      if ((w.start ?? null) !== row.made.start) why.push(`start ${row.made.start}`);
       row.ok = !why.length;
       row.why = why;
       await p.waitForTimeout(1500);

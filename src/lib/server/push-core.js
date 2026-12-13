@@ -131,14 +131,16 @@ async function readersOf(db, ids, seasonId, couchId) {
 
 /**
  * Keeps a notice in the reader's bell. False when its key is there already (it was told before: nothing more to do, the push
- * included). Rows older than 30 days go in the same statement, so the list never needs a job to tidy it.
+ * included). Rows older than 30 days go in the same statement, so the list never needs a job to tidy it. `words.fold` (BACKLOG
+ * 471): a notice that gathers (three friends joining one game): its key's row takes the new words and comes up as new, pushed
+ * again under the same tag, so the phone and the bell keep one notice, never three.
  */
 async function keep(db, userId, type, words, seasonId) {
   const { rows } = await db.query(
     `WITH gone AS (DELETE FROM notifications WHERE user_id = $1 AND created_at < now() - interval '30 days')
      INSERT INTO notifications (user_id, type, key, season_id, title, body, link, spoils, safe)
      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-     ON CONFLICT (user_id, key) WHERE key IS NOT NULL DO NOTHING RETURNING id`,
+     ON CONFLICT (user_id, key) WHERE key IS NOT NULL DO ${words.fold ? "UPDATE SET title = EXCLUDED.title, body = EXCLUDED.body, link = EXCLUDED.link, created_at = now()" : "NOTHING"} RETURNING id`,
     [
       userId,
       type,
