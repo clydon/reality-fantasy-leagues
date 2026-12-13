@@ -28,6 +28,12 @@ Newest first. The plan or archive section named holds the detail.
   (BACKLOG 474: a + at Home's top and the icon's shortcut, On now & soon, Every team). Stories: https://claude.ai/artifact/8z3ge1g7n3rW25q5QzF7Cr,
   https://claude.ai/artifact/7G4TdnMox2P92diWYKRdrR, https://claude.ai/artifact/7BMNrkpBZYtotyLMNQkkWK. Guests by QR are planned,
   every decision in, the build waiting on the user: [PLAN-guests.md](PLAN-guests.md).
+- **The hub's speed pass** (pushed 2026-12-13, last b3016fab; BACKLOG 475, docs/HOSTING.md Changelog): functions in `cle1`, the
+  embedding model only in routes that embed, Home's reads kept on the phone (`kept-reads.tsx`), the home's `sports` flag gating every
+  sports read, the week in two parts (schedule first, scores last, a held score never sent: `week-parts.ts`, `week-scores.ts`),
+  Sleeper's week cut to 108 KB, never a blank page (`loaded.tsx`). **Next:** read the `[timing]` lines in production's logs after
+  one real Home load (home 1.5 s, hub 3.7 s, sports results 6 s on the user's account, test data 50-250 ms: likely round trips per
+  game) and fix what they show. Standard: [hub-speed-standard] in memory (well under 2 s, never blank, cheap).
 - **Early access asks two questions before the list** (2026-12-07; the user: "a how did you find us, what show are you interested
   in creating a game out of question so i can guage interest and possibly prep the app for their arrival"; then both required,
   shows plural, the desk and an email; pushed on the user's word, "looks good, you can push this live"). A waiting account's
