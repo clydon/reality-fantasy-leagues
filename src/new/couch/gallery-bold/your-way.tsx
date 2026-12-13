@@ -30,6 +30,9 @@ function withWhere(spec: Spec, key: string, v: unknown[] | null): Spec {
   return { ...spec, pool: { ...pool, where: Object.keys(where).length ? where : null } } as Spec;
 }
 
+/** `spec` drafted from these teams alone (Draft from: the draft card's Patriots, round e3y). */
+export const withTeams = (spec: Spec, ids: string[]) => withWhere(spec, "teams", ids);
+
 /** A change, unless our check finds a problem the game didn't have: then it's said, and nothing changes (TeamPart's way). */
 function guarded(gm: GM, spec: Spec, pg: PG, next: Spec, onSpec: (s: Spec) => void) {
   const had = new Set(gm.check(spec, pg).problems);

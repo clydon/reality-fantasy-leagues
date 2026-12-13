@@ -19,7 +19,7 @@ import { useMakeModel, type Draft, type MakeModel, type SideLike, type SquareDat
 import { SportPick } from "../../stats/sport-pick";
 import type { Input } from "./model";
 import { MenuSquare, Slot as ValueSlot, type Drawn } from "./menu";
-import { FOCUS, StartBar } from "./parts";
+import { FOCUS, PICKED, StartBar } from "./parts";
 import { Group, LastFive, Opened, PartLabel, Pick, Row, Seg, SettleLine, Slot, Stepper } from "./setup";
 import { sportIcon, type Mark } from "./sport";
 
@@ -244,6 +244,50 @@ export function ThisGameSquares({ league, event, catalog, own, onMake, span = nu
       ))}
       {own}
     </>
+  );
+}
+
+// ---------- The draft, first on This game ----------
+
+/**
+ * Round e3y (docs/design-round/e3y-spec.md; the user, 2026-12-13: a matchup is "likely going to be the most prominent and used version
+ * of this", "I follow the patriots, I can make a game out of just the patriot games"): This game leads with the Game-night draft, wide,
+ * its Draft from up front: Both teams, or one team's players (the team you follow first after Both). The card opens it on both; a team
+ * opens it drafted from that team alone, Draft from already set (and changeable in its setup).
+ */
+export function DraftLead({ league, sides, marks, small, onOpen }: { league: string; sides: MatchGame["sides"]; marks: Map<string, Mark>; small: boolean; onOpen: (team: string | null) => void }) {
+  const { teams, meId } = useTableTeams(league);
+  const follows = (id: string) => teams.some((t) => t.id === id && t.followers.some((f) => f.id === meId));
+  const ordered = [...sides].sort((a, b) => Number(follows(b.id)) - Number(follows(a.id)) || Number(!!a.home) - Number(!!b.home));
+  const ms = ordered.map((s) => ({ id: s.id, m: markOf(marks, s) }));
+  const line = small ? "Everyone drafts 3 from this game; play it with computer players." : "Everyone drafts 3 from this game. Most fantasy points wins.";
+  return (
+    <div data-gallery-draft-lead className="col-span-2 rounded-[16px] bg-secondary p-3.5">
+      <button type="button" data-gallery-base="sp-game-draft" onClick={() => onOpen(null)} aria-label={`Game-night draft: ${line}`} className={`nd-press flex w-full min-w-0 items-center gap-3 text-left ${FOCUS}`}>
+        <span className="flex flex-none items-center" aria-hidden>
+          {ms.map(({ id, m }, i) => (m ? <span key={id} className={i ? "-ml-1.5" : ""}><TeamMark abbr={m.abbr} color={m.color} size="md" /></span> : null))}
+        </span>
+        <span className="min-w-0 flex-1">
+          <b className="block text-[19px] font-extrabold leading-[1.15]">Game-night draft</b>
+          <span className="mt-[3px] block text-[13.5px] leading-[1.3] text-muted-foreground">{line}</span>
+        </span>
+        <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
+      </button>
+      <div className="mt-3.5">
+        <PartLabel>Draft from</PartLabel>
+        <div role="group" aria-label="Draft from" className="grid grid-cols-3 gap-[3px] rounded-[11px] bg-background p-[3px]">
+          <button type="button" data-draft-from="both" onClick={() => onOpen(null)} className={`min-h-11 rounded-[9px] px-1.5 text-[14.5px] font-bold leading-tight ${FOCUS} ${PICKED}`}>
+            Both teams
+          </button>
+          {ms.map(({ id, m }) => (
+            <button key={id} type="button" data-draft-from={id} onClick={() => onOpen(id)} aria-label={`Draft from ${m?.short ?? "this team"} players only`} className={`flex min-h-11 min-w-0 items-center justify-center gap-1.5 rounded-[9px] px-1.5 text-[14.5px] font-bold leading-tight text-muted-foreground ${FOCUS}`}>
+              {m && <TeamMark abbr={m.abbr} color={m.color} size="xs" />}
+              <span className="truncate">{m?.short ?? "Team"}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
   );
 }
 

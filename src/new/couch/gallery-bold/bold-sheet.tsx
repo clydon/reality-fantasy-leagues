@@ -48,7 +48,7 @@ import { openSports, useLeagueWeek } from "../../sports/sheets";
 import { eastDay } from "@/lib/sports/hold";
 import { usualLen } from "./parts";
 import { picksPlayers, sayWhose, scoped, tooSmall, whoseOf, whosePossessive, whoseWords } from "./whose";
-import { PickFrom, Positions, WhatScores } from "./your-way";
+import { PickFrom, Positions, WhatScores, withTeams } from "./your-way";
 import { needCounts, needPositions, positionWords, statGameOf } from "@/lib/sports/your-way";
 import { sportOf } from "@/lib/sports";
 
@@ -279,6 +279,8 @@ export interface StartCtx {
   bots?: number | null;
   /** B5 (decision 16): the matchup a sport's sheet opens on (its This game chip), a game's ESPN id; none: the next one. */
   event?: string | null;
+  /** Round e3y: the base's game opens drafted from this team alone (the draft card's Patriots), its Draft from already set. */
+  pickFrom?: string | null;
 }
 
 export function BoldSheet({ open, onOpenChange, o, loading, error, couchId, start }: { open: boolean; onOpenChange: (o: boolean) => void; o: WizardOptions | undefined; loading: boolean; error: Error | null; couchId: string | null; start: StartCtx }) {
@@ -623,6 +625,13 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
     if (open) openBase(open, undefined, undefined, "base", undefined, bots ? { n: bots, level: "normal" } : null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [start.base, verdicts, game]);
+  // Round e3y: the draft card's team (Patriots): the game it opened drafts from that team alone, its Draft from set (and changeable).
+  const [pickedFrom, setPickedFrom] = useState(false);
+  if (!pickedFrom && start.pickFrom && game && game.base.id === start.base) {
+    setPickedFrom(true);
+    const next = withTeams(game.spec, [start.pickFrom]);
+    if (gm.check(next, pg).ok) setGame({ ...game, spec: next });
+  }
   // Include it, or a different start at your own pace: the options come again from the new start, and the game moves with them.
   const [fromWas, setFromWas] = useState(input.from);
   if (fromWas !== input.from) {
@@ -959,11 +968,11 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
                 onMake: (d, title) => push({ k: "make", d, title }),
                 // A one-game game of the catalog's that plays on a team's games, not the league's week (Squares, a game-night draft):
                 // opened on the matchup's home team's games, as the Games tab's tiles do (B5's page spec, call 2).
-                onTeamGame: (baseId) => {
+                onTeamGame: (baseId, pickFrom = null) => {
                   const h = matchup.sides.find((x) => x.home) ?? matchup.sides[1];
                   if (!h) return;
                   onOpenChange(false);
-                  openSports({ kind: "start", target: { kind: "team", league: sport.league, team: h.id, teamName: marks.get(h.id)?.short ?? h.name, when: { kind: "games", games: [matchup.id!] }, base: baseId } });
+                  openSports({ kind: "start", target: { kind: "team", league: sport.league, team: h.id, teamName: marks.get(h.id)?.short ?? h.name, when: { kind: "games", games: [matchup.id!] }, base: baseId, pickFrom } });
                 },
               }
             : null

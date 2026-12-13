@@ -293,7 +293,7 @@ function StartDoor({ onClick }: { onClick: () => void }) {
       <Gamepad2 className="size-6 flex-none" aria-hidden />
       <span className="min-w-0 flex-1">
         <span className="type-caption block text-[22px] leading-tight">Start a game on this one</span>
-        <span className="mt-0.5 block text-[13px] text-muted-foreground">Pick&rsquo;em, the total, a player&rsquo;s line, Squares, or your own</span>
+        <span className="mt-0.5 block text-[13px] text-muted-foreground">A draft, pick&rsquo;em, the total, a player&rsquo;s line, squares or your own</span>
       </span>
       <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
     </button>

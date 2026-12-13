@@ -167,6 +167,7 @@ function TeamPageBody({ league, team, s, against: firstAgainst, pane = false }: 
   const live = games.find((g) => g.state === "in" && !g.calledOff) ?? null;
   const next = games.find((g) => !g.calledOff && !begun(g, now)) ?? null;
   const nowGame = live ?? next;
+  const left = games.filter((g) => !g.calledOff && !begun(g, now)).length;
   const record = recordOf(games);
   const streak = streakOf(games);
   const byes = useMemo(() => (lnow?.weeks?.length ? byesOf(games, lnow.weeks) : []), [games, lnow]);
@@ -309,6 +310,22 @@ function TeamPageBody({ league, team, s, against: firstAgainst, pane = false }: 
         )}
       </div>
 
+      {/* Round e3y (docs/design-round/e3y-spec.md; the user, 2026-12-13: "I follow the patriots, I can make a game out of just the
+          patriot games"): a game on them, before the season, here and in the Schedule's pane: their next game's games (the draft first,
+          Draft from Both teams or just them), and every game of theirs left. */}
+      {next && (
+        <section data-team-play className={pane ? "mb-5" : "mt-4"}>
+          <SportsLabel>{`Play the ${s.team.short}`}</SportsLabel>
+          <OpenRow
+            data="team-next"
+            title={`Next game · ${versus(next)}${next.at ? ` · ${playWhen(next)}` : ""}`}
+            line="A draft, pick'em, squares or your own"
+            onClick={() => openSports({ kind: "start", target: { kind: "slate", league, leagueName: s.leagueName ?? league, event: next.id } })}
+          />
+          {left > 1 && <OpenRow data="team-left" title={`Every ${s.team.short} game left · ${left}`} line="Pick'em each game, or a draft each week" onClick={() => onStart({ kind: "season" })} />}
+        </section>
+      )}
+
       {/* Now: the game on now, else the next, as the shared scorebug; Play the next game under it (the one yellow). */}
       {!pane && <section data-team-now className="mt-4">
         {nowGame ? (
@@ -410,7 +427,6 @@ function TeamPageBody({ league, team, s, against: firstAgainst, pane = false }: 
             line="You and computer players · the rest of the season"
             onClick={() => openSports({ kind: "start", target: { kind: "team", league, team, teamName: s.team.short, when: { kind: "season" }, base: SOLO_DRAFT, bots: SOLO_BOTS } })}
           />
-          <OpenRow data="solo-season" title={`Every ${s.team.short} game`} line="Pick’em on each, or Best Ball" onClick={() => onStart({ kind: "season" })} />
           <CouchLine />
         </section>
       )}
@@ -482,6 +498,13 @@ function TeamCouchGames({ league, short, next, now, skip }: { league: string; sh
 }
 
 /** Play the next game: Pick'em on it, one tap, its line naming the game (so with a game on above it, there's no doubt which). */
+/** A game's day and time, short: "Tue 12:54 PM", "Today 8:15 PM", "Dec 22, time to be set". */
+function playWhen(g: Game): string {
+  const d = g.at ? dayOf(g.at) : null;
+  const day = !g.at ? "time to be set" : /,/.test(d!) ? shortDate(g.at) : d!;
+  return !g.at ? day : timeOf(g.at, g.tbd) === "TBD" ? `${day}, time to be set` : `${day} ${clockOf(g.at)}`;
+}
+
 function PlayNext({ g, busy, quiet, onPlay }: { g: Game; busy: boolean; quiet?: boolean; onPlay: (g: Game) => void }) {
   // The game first, then a short day (a weekday within the week, else the date), so the line holds one line at 390 (the check).
   const d = g.at ? dayOf(g.at) : null;

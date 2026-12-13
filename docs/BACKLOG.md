@@ -927,6 +927,20 @@ into view on open); a long moment label makes a clumsy say-it example (Below Dec
 this season: word it from the moment's short name, or pick a shorter counted moment). The user's two calls are settled (the plan's decisions 29 and
 30: ready-made under Saved; the ▾ kept on a square's values). Size S.
 
+**473. A game on your team's next game, from wherever you are: round e3y (the user, 2026-12-13: "make sure starting a game on a matchup
+(likely going to be the most prominent and used version of this ...) is extremely intuitive ... 'I follow the patriots, I can make a game
+out of just the patriot games' ... casual first"; lane `rfl-sports-tape`, branch `e3-matchup`, not pushed).** Walked at 390 as a
+Patriots fan (docs/design-round/e3y-start-walk.md), designed (e3y-spec.md, e3y-first-view.md), built: Start a game asks "What's it on?"
+with Your teams first (each followed team's next game, opening its matchup's games, and "Every Patriots game left"), then Your shows,
+then Leagues; a followed team's own seasons fold into its rows. A matchup's This game leads with the Game-night draft, wide, Draft from
+(Both teams · the team you follow · the other) on the card: a team opens the draft from that team alone (StartTarget `pickFrom`). The
+team's page and its Schedule pane get "Play the Patriots" (next game; every game left). The game sheet names the draft first. Story
+https://claude.ai/artifact/7G4TdnMox2P92diWYKRdrR. **Waiting on the user:** a Start a game in Home's first view (a "Start a game on
+it" line on Up next or Scores), left out. **Noticed, open:** (1) Home's Up next names the wrong matchup when two games share a kickoff
+(Browns at Bears for a draft on Bills at Patriots); (2) tapping a team's name on the Schedule's card calls the pick'em, nothing asked,
+no Undo (Human guards); (3) the league's Start a game subtitle says Week 16 on a Week 15 game; (4) Home's The couch is watching offers
+"Patriots, 2026 season · Add to my shows" to someone following the Patriots.
+
 **472. Projected points: each player's projected stats, scored by the game's own table (the user, 2026-12-13: "per game expected
 fantasy points ... translated to our scoring rubric ... a pretty important stat before a game starts, even during, we'd like to know
 if they reach their projected stats, it adds an unwritten trust level to your lineup"; lane `rfl-sports-tape`, branch `e3-matchup`,

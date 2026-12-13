@@ -16,7 +16,7 @@ import { epOf, lockWords, say, stretchLine, withSpan, type Community, type Input
 import type { HowItem } from "./how-it-plays";
 import { nextGame, sidesOf, sportIcon, type Mark, type SportView } from "./sport";
 import type { SavedRow } from "./saved";
-import { MatchupRow, TeamSeasonSquares, ThisGameSquares, type MatchGame } from "./matchup";
+import { DraftLead, MatchupRow, TeamSeasonSquares, ThisGameSquares, type MatchGame } from "./matchup";
 import type { Draft } from "../../sports/make-model";
 
 // Start a game's first screen, the sheet (docs/PLAN-create-a-game.md step B1; mock frames a-menu, a-menu-typed, b-menu, a-every,
@@ -456,7 +456,7 @@ export interface ThisGame {
   /** One of Make a game's squares: its setup. */
   onMake: (d: Draft, title: string) => void;
   /** A catalog game made for a team's games (Squares, a game-night draft), opened on the matchup's team. */
-  onTeamGame: (baseId: string) => void;
+  onTeamGame: (baseId: string, pickFrom?: string | null) => void;
   /** Your own, about this one game. */
   onOwn: () => void;
   /** The matchup team's Every game (pick'em on each), on its games. */
@@ -507,7 +507,8 @@ export function MenuBody(p: MenuProps) {
   const tg = sport ? (p.thisGame ?? null) : null;
   const chips0 = Menu.chipsFor(opts).map((c) => (c.id === "saved" ? { ...c, n: p.saved.length + p.community.length || null } : c));
   // A matchup always has This game, first: Make a game's squares play on any game (B5), whatever the catalog plays on this page.
-  const chips = tg && !chips0.some((c) => c.id === "game") ? [{ id: "game", name: "This game", n: null }, ...chips0] : chips0;
+  // Its count was the catalog's one-game games (10) over the squares it shows (round e3y): none, the squares say it.
+  const chips = tg ? [{ id: "game", name: "This game", n: null }, ...chips0.filter((c) => c.id !== "game")] : chips0;
   const chip = chips.some((c) => c.id === p.chip) ? p.chip : chips[0]?.id ?? "now";
   const list = chip === "saved" ? [] : Menu.chipBases(chip, opts);
   const people = usePeople(input, sport);
@@ -528,6 +529,12 @@ export function MenuBody(p: MenuProps) {
   const short = (name: string, id?: string) => (id && p.marks.get(id)?.short) || name.trim().split(/\s+/).pop() || name;
   const every = Menu.everyCount({ bases: p.bases, state });
   const ownLine = sport ? (chip === "game" ? "A fan runs on the field?" : "Your question, on any game") : "Your question, in your words";
+  // Round e3y: the Game-night draft first on This game, wide, its Draft from up front (DraftLead).
+  const draftV = tg && chip === "game" ? p.verdicts.get("sp-game-draft") : undefined;
+  const draftLead =
+    tg && draftV && ["plays", "needs", "small"].includes(draftV.state) && p.bases.some((b) => b.id === "sp-game-draft") ? (
+      <DraftLead key={`draft-${tg.chosen.id}`} league={tg.league} sides={tg.chosen.sides} marks={p.marks} small={draftV.state === "small"} onOpen={(team) => tg.onTeamGame("sp-game-draft", team)} />
+    ) : null;
 
   return (
     <div data-gallery-menu={chip} className="flex flex-col">
@@ -555,6 +562,8 @@ export function MenuBody(p: MenuProps) {
       )}
       <div role="tabpanel" className={`grid min-h-[540px] grid-cols-2 content-start gap-2.5 ${g || (tg && chip === "game") ? "mt-2" : "mt-3.5"}`}>
         {tg && chip === "game" ? (
+          <>
+          {draftLead}
           <ThisGameSquares
             key={tg.chosen.id}
             league={tg.league}
@@ -576,6 +585,7 @@ export function MenuBody(p: MenuProps) {
               return [{ id, name, d: id === "sp-squares" ? { ...d, art: <MiniSquares />, line: "A grid on the score" } : d, onOpen, how }];
             })}
           />
+          </>
         ) : chip === "saved" ? (
           <>
             {!p.saved.length && (

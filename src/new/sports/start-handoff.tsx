@@ -15,7 +15,7 @@ import type { StartWhen } from "./team";
 
 /** What a game starts on: a team's games (from its sheet), or a league's slate (its sheet). */
 export type SportTarget =
-  | { kind: "team"; league: string; team: string; teamName: string; when: StartWhen; base?: string; bots?: number; screen?: "own" }
+  | { kind: "team"; league: string; team: string; teamName: string; when: StartWhen; base?: string; bots?: number; screen?: "own"; pickFrom?: string | null }
   | { kind: "slate"; league: string; leagueName: string; base?: string; length?: "next"; event?: string };
 
 export function SportStartHandoff({ target, onOpenChange, onBack }: { target: SportTarget | null; onOpenChange: (o: boolean) => void; onBack?: () => void }) {
@@ -47,6 +47,7 @@ export function SportStartHandoff({ target, onOpenChange, onBack }: { target: Sp
           length: (target.kind === "team" && target.when.kind === "next") || (target.kind === "slate" && target.length === "next") ? "next" : target.kind === "team" && target.when.kind === "season" ? "season" : null,
           ...(target.kind === "team" && target.base ? { base: target.base, bots: target.bots ?? null } : target.kind === "slate" && target.base ? { base: target.base } : {}),
           ...(target.kind === "team" && target.screen ? { screen: target.screen } : {}),
+          ...(target.kind === "team" && target.pickFrom ? { pickFrom: target.pickFrom } : {}),
           // B5 (decision 16): a matchup's Start a game opens on This game with that game.
           ...(target.kind === "slate" && target.event ? { event: target.event } : {}),
           // Its first step goes back to the sheet it came from (a game's), as the phone's back does (docs/PLAN-sports-polish.md step 3).
