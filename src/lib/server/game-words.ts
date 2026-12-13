@@ -108,11 +108,13 @@ async function sportPart(seasonId: string, label: string, terms: { castaway?: st
         WHERE e.season_id = $1 ORDER BY e.episode, starts_at NULLS LAST`,
       [seasonId]
     ),
-    pool.query("SELECT stage, cadence FROM sports_slates WHERE season_id = $1", [seasonId]),
+    pool.query("SELECT stage, cadence, league FROM sports_slates WHERE season_id = $1", [seasonId]),
   ]);
   const counts = new Map<string, number>();
   for (const r of rows) if (sportOf(r.league)) counts.set(r.league, (counts.get(r.league) ?? 0) + 1);
-  const league = [...counts].sort((a, b) => b[1] - a[1])[0]?.[0];
+  // BACKLOG 469 (f): a slate made in the preseason has no game linked yet (they're linked as they near: slate.ts AHEAD_DAYS): its
+  // league is the slate's own.
+  const league = [...counts].sort((a, b) => b[1] - a[1])[0]?.[0] ?? ((slate[0]?.league as string | undefined) || undefined);
   const sport = league ? sportOf(league) : null;
   if (!league || !sport) return null;
   const playoffs = slate[0]?.stage === "post";

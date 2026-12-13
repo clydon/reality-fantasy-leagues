@@ -24,6 +24,9 @@ export function botIds(state: LeagueState): string[];
 export function ratings(state: LeagueState, level?: BotLevelWeights): Record<string, BotRating>;
 /** Applies every waiting bot move to `state` in place; returns how many were made. */
 export function run(state: LeagueState): number;
+/** BACKLOG 469 (h): each person's first lineup filled from their draft while they've set none (ep.draftFilled marks it, until
+ *  they set one; filled again until the episode's first game starts). Returns how many it set. */
+export function draftFill(state: LeagueState, now?: number): number;
 /** Whether any bot has a move waiting (including a blind-draft lock-in), without touching `state`. */
 export function hasWork(state: LeagueState): boolean;
 /** A game at your own pace: every catching-up bot plays each week up to episode `n` on its own copy, then its mark is `n`.

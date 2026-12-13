@@ -367,6 +367,48 @@ function lineupFor(state, ep, pid, slots) {
   return set ? 1 : 0;
 }
 
+// BACKLOG 469 (h), the user 2026-12-12 ("your rec"): the first lineup filled from the draft, as the fantasy apps fill it, so someone
+// who drafts and doesn't come back before the first week doesn't score nothing in it. A person's seat that has never set a lineup
+// gets the game's first episode's from its own team once the draft is over: the best at each slot by the order it drafted them (its
+// first pick first), anyone out injured or without a game that week last (sitsOut, as a computer player's). Marked (ep.draftFilled)
+// until the seat sets one itself (setLineup clears it); while it's marked and none of the episode's games has started it's filled
+// again, so an injury or a trade before the season moves it. A computer player sets its own (lineupFor). Called after the bots'
+// moves on every write (db.ts withLeagueLock), so the draft's last pick, a person's or a bot's, fills it. Returns how many it set.
+function draftFill(state, now) {
+  const t = now || Date.now();
+  if (!piecesOf(state).hasActiveRoster || !(state.draftLog || []).length) return 0;
+  const slots = ActiveRosterLogic.activeSlots(state);
+  const turn = DraftLogic.currentTurn(state);
+  if (!slots || !turn || !turn.isComplete) return 0;
+  const start = StateLogic.startEpisode(state);
+  const ep = (state.episodes || []).find((e) => e.number === (Number.isInteger(start) ? start : 1));
+  if (!ep || ActiveRosterLogic.isLineupLocked(state, ep.id, t)) return 0;
+  const begun = Object.values(ep.gameStarts || {}).some((g) => g && Date.parse(g.at) <= t);
+  const outs = KnockoutLogic.outs(state);
+  const order = new Map();
+  (state.draftLog || []).forEach((e, i) => { if (!order.has(e.castawayId)) order.set(e.castawayId, i); });
+  let made = 0;
+  state.players.forEach((p) => {
+    if (p.automated || p.disabled || p.active === false || p.ghost || outs.has(p.id)) return;
+    const marked = !!(ep.draftFilled && ep.draftFilled[p.id]);
+    const ever = state.episodes.some((e) => e.lineups && Object.prototype.hasOwnProperty.call(e.lineups, p.id));
+    if (ever && (!marked || begun)) return;
+    const ir = IrLogic.onFor(state, p.id, ep.number);
+    const mine = state.castaways
+      .filter((c) => c.status === "active" && (c.ownerIds || []).includes(p.id) && !ir.has(c.id))
+      .map((c) => c.id)
+      .sort((a, b) => (order.has(a) ? order.get(a) : Infinity) - (order.has(b) ? order.get(b) : Infinity));
+    if (!mine.length) return;
+    const sits = mine.filter((id) => sitsOut(state, ep, id));
+    const best = StateLogic.SlotLogic.best(state, sits.length ? [...mine.filter((id) => !sits.includes(id)), ...sits] : mine, slots);
+    if (ever && sameSet(best, ActiveRosterLogic.lineupFor(state, ep.id, p.id))) return;
+    if (!ActiveRosterLogic.setLineup(state, ep.id, p.id, best, t)) return;
+    ep.draftFilled = { ...(ep.draftFilled || {}), [p.id]: true };
+    made++;
+  });
+  return made;
+}
+
 // Group slots (docs/PLAN-start-a-game-gpt.md step A10 part 1; computer players fill them since A11 part 5c): a slot with nothing in
 // it for the episode (never picked, or its group has ended) takes the group on offer whose people it rates best (their likely
 // points, on average, as its lineup reads them, plus its own taste), before the episode locks. A slot riding with its group is
@@ -1128,4 +1170,4 @@ function catchUpWeeks(state, n) {
   return out;
 }
 
-module.exports = { LEVELS, DEFAULT_LEVEL, isBot, botIds, ratings, run, hasWork, catchUpTo, readyFor, paceTeams, blindSubmissions, auctionBids, waiverClaim, groupSlotPicks, ANSWERS, answersQuestion, answersAll, answeredQuestions, answers, catchUpAnswers, catchUpWeeks, stakesPoints, needsRoom, hostLines, needsFacts, factsDue };
+module.exports = { LEVELS, DEFAULT_LEVEL, isBot, botIds, ratings, run, hasWork, draftFill, catchUpTo, readyFor, paceTeams, blindSubmissions, auctionBids, waiverClaim, groupSlotPicks, ANSWERS, answersQuestion, answersAll, answeredQuestions, answers, catchUpAnswers, catchUpWeeks, stakesPoints, needsRoom, hostLines, needsFacts, factsDue };

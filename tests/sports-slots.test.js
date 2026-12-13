@@ -151,6 +151,35 @@ test("computer players draft a team that fills its slots, and sit anyone out or 
   assert.equal(S.SlotLogic.problem(b, set), null);
 });
 
+test("the first lineup filled from the draft: the best at each slot by draft order, out and bye last; marked until set (BACKLOG 469 h)", () => {
+  const nfl = "football/nfl";
+  // Drafted in this order; qb1 out and wr1 (Lakeside) on a bye.
+  const picks = ["qb1", "wr1", "rb1", "rb2", "wr2", "wr3", "te1", "rb3", "qb2", "wr4", "k1", "def1"];
+  const pos = { qb: "QB", rb: "RB", wr: "WR", te: "TE", k1: "PK", de: "DEF" };
+  const roster = picks.map((id) => [id, pos[id.slice(0, 2)], 0, id === "wr1" ? "t2" : "t1"]);
+  const s = game(nfl, roster, { injuries: { qb1: { code: "O", status: "Out", date: null } }, episode: { byeTeams: ["Lakeside"] } });
+  s.castaways.forEach((c) => { c.ownerIds = ["ann"]; });
+  s.draftLog = picks.slice(0, 11).map((castawayId, i) => ({ n: i + 1, playerId: "ann", castawayId }));
+  s.draftPicksMade = 11;
+  assert.equal(Bots.draftFill(s), 0, "nothing while the draft is still on");
+  s.draftLog.push({ n: 12, playerId: "ann", castawayId: "def1" });
+  s.draftPicksMade = 12;
+  assert.equal(Bots.draftFill(s), 1);
+  const set = () => [...S.ActiveRosterLogic.lineupFor(s, "ep1", "ann")].sort();
+  assert.deepEqual(set(), ["def1", "k1", "qb2", "rb1", "rb2", "rb3", "te1", "wr2", "wr3"], "the flex to the earlier pick, rb3 over wr4");
+  assert.equal(s.episodes[0].draftFilled.ann, true);
+  assert.equal(Bots.draftFill(s), 0, "nothing new: nothing set");
+  // Hurt before the week: filled again while it's untouched.
+  s.castInjuries.rb1 = { code: "IR", status: "Injured Reserve", date: null };
+  assert.equal(Bots.draftFill(s), 1);
+  assert.ok(!set().includes("rb1") && set().includes("wr4"));
+  // Set by its seat: no longer the draft's, and never filled again.
+  assert.ok(S.ActiveRosterLogic.setLineup(s, "ep1", "ann", ["qb2", "rb2", "rb3", "wr2", "wr3", "te1", "wr4", "k1", "def1"]));
+  assert.equal(s.episodes[0].draftFilled.ann, undefined);
+  s.castInjuries.rb2 = { code: "O", status: "Out", date: null };
+  assert.equal(Bots.draftFill(s), 0);
+});
+
 test("the cast fill: a roster's listed positions become what each fills, by its league's rule", async () => {
   const { rosterFromEvents } = jiti("../src/lib/server/sports/cast.ts");
   const raw = { athletes: [

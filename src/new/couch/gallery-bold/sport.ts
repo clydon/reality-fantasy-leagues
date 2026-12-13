@@ -20,7 +20,7 @@ export interface SportView {
   pack: Pack | null;
   cats: Cat[];
   bases: Base[];
-  verdicts: Map<string, { id: string; state: "plays" | "off" | "coming" | "needs"; why: string | null; fitted: { each: number; to: number | "shared"; pool: number; people: number } | null }>;
+  verdicts: Map<string, { id: string; state: "plays" | "off" | "coming" | "needs" | "small"; why: string | null; need?: number; bots?: number; fitted: { each: number; to: number | "shared"; pool: number; people: number } | null }>;
   /** Each game ready to open: its span set, fitted to who's left. */
   specs: Map<string, Spec>;
   /** B5b: a game made for another page (Squares, a game-night draft: a team's games), its spec on one game, only to explain it
@@ -88,8 +88,9 @@ export function sportView(sm: SM, page: { ctx: SpecContext; pack?: Pack }, leagu
     // A game type for another page is still on the shelf (a fan looking for it here finds where it plays), dashed with why.
     const elsewhere = v.state === "elsewhere";
     bases.push({ id: v.id, cat: v.cat, name: v.name, aka: (v as { aka?: string[] }).aka ?? [], plain: v.plain, about: v.about, effort: v.effort, len: v.len, ref: "", spec: v.spec ?? null, coming: v.state === "coming" ? v.gap ?? v.why ?? "Coming" : undefined, needs: elsewhere ? v.why ?? "Plays on the league's whole season" : v.needs ?? undefined } as unknown as Base);
-    const state: "plays" | "off" | "coming" | "needs" = v.state === "elsewhere" ? "needs" : v.state;
-    verdicts.set(v.id, { id: v.id, state, why: elsewhere ? v.why ?? "Plays on the league's whole season" : v.why, fitted: v.fitted });
+    const state: "plays" | "off" | "coming" | "needs" | "small" = v.state === "elsewhere" ? "needs" : v.state;
+    // BACKLOG 469 (g): too small a couch, with the computer players that make it play (menu.tsx's way in, as a show's).
+    verdicts.set(v.id, { id: v.id, state, why: elsewhere ? v.why ?? "Plays on the league's whole season" : v.why, ...(v.state === "small" ? { need: v.need, bots: v.bots } : {}), fitted: v.fitted });
     if (v.spec && !elsewhere) specs.set(v.id, v.spec);
     if (elsewhere) {
       const raw = sm.SPORT_BASES.find((b) => b.id === v.id);

@@ -1,5 +1,5 @@
 import { leagueName } from "./matchup";
-import { episodeFor, seasonWords, slateEpisodes, stageDays, type LeagueCalendar } from "./slate";
+import { episodeFor, preDays, seasonWords, slateEpisodes, stageDays, type LeagueCalendar } from "./slate";
 
 // Where a league's season is today, from its calendar (docs/PLAN-sports-couch.md A2: the league card in Your shows says the week,
 // or that it's the off-season and when it's back). Nothing about any game's result, so it's the same for everyone: a card says
@@ -14,6 +14,9 @@ export interface LeagueNow {
   season: string | null;
   /** Inside its season today (its regular season, its playoffs or the days between them); else the off-season. */
   on: boolean;
+  /** BACKLOG 469 (f), the user 2026-12-12: its preseason today (the calendar's, before its regular season's first day), when fantasy
+   *  drafts are held: a season-long game can be started for the season to come. */
+  pre: boolean;
   stage: "regular" | "post" | null;
   /** This week as its games are cut: football's own ("Week 12", "Wild Card"), a daily sport's Monday-to-Sunday week ("Week 5"),
    *  "Playoffs" for a daily sport's playoffs; null off-season, or for a league cut by rounds (a round needs every fixture). */
@@ -50,6 +53,8 @@ export function nowOf(league: string, calendar: LeagueCalendar, cadence: "day" |
   const from = regular?.from ?? post?.from ?? null;
   const to = post?.to ?? regular?.to ?? null;
   const on = !!from && !!to && today >= from && today <= to;
+  const pd = preDays(calendar);
+  const pre = !on && !!pd && !!regular && today >= pd.from && today < regular.from;
   const stage = !on ? null : post && today >= post.from ? "post" : "regular";
   let week: string | null = null;
   let span: { from: string; to: string } | null = null;
@@ -70,5 +75,5 @@ export function nowOf(league: string, calendar: LeagueCalendar, cadence: "day" |
   const weeks = calendar.weeks.length ? (["regular", "post"] as const).flatMap((st) => slateEpisodes(calendar, st, "week").map((e) => ({ label: e.label, from: e.from, to: e.to }))) : [];
   const days = calendar.weeks.length || !from || !to ? [] : [...new Set(calendar.days)].filter((d) => d >= from && d <= to).sort();
   const back = on ? null : ([regular?.from, post?.from].filter((d): d is string => !!d && d > today).sort()[0] ?? null);
-  return { league, leagueName: leagueName(league, calendar.leagueName ?? null), season: seasonWords(calendar), on, stage, week, from: span?.from ?? null, to: span?.to ?? null, back, weeks, days, regular: regular ? { from: regular.from, to: regular.to, weeks: cadence && cadence !== "round" ? slateEpisodes(calendar, "regular", "week").length || null : null } : null };
+  return { league, leagueName: leagueName(league, calendar.leagueName ?? null), season: seasonWords(calendar), on, pre, stage, week, from: span?.from ?? null, to: span?.to ?? null, back, weeks, days, regular: regular ? { from: regular.from, to: regular.to, weeks: cadence && cadence !== "round" ? slateEpisodes(calendar, "regular", "week").length || null : null } : null };
 }

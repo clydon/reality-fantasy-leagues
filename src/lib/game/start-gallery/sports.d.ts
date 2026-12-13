@@ -51,6 +51,8 @@ export interface SportBase {
   coming?: string;
   needs?: string;
   gap?: string;
+  /** BACKLOG 469 (g): the seats it wants, for a couch too small for it: its way in seats computer players up to it (at most MAX_BOTS). */
+  fill?: number;
   /** A family's ("soccer") or a league's ("football/college-football") words, spec or coming over the base's. */
   by?: Record<string, Partial<Omit<SportBase, "id" | "sports" | "by">>>;
 }
@@ -64,8 +66,11 @@ export interface SportVerdict {
   effort: string;
   len: string;
   on: SportPageKind[];
-  state: "plays" | "off" | "coming" | "needs" | "elsewhere";
+  state: "plays" | "off" | "coming" | "needs" | "elsewhere" | "small";
   why: string | null;
+  /** `small` (BACKLOG 469 g): how many it needs, and the computer players its way in seats (0: none make it play). */
+  need?: number;
+  bots?: number;
   gap: string | null;
   needs: string | null;
   short: Verdict["short"];

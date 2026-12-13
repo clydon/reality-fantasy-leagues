@@ -73,7 +73,7 @@ function usePlayersNew(current: LeagueTab): boolean {
 }
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-const shortDay = (d: string) => `${MONTHS[Number(d.slice(5, 7)) - 1]} ${Number(d.slice(8, 10))}`;
+export const shortDay = (d: string) => `${MONTHS[Number(d.slice(5, 7)) - 1]} ${Number(d.slice(8, 10))}`;
 
 /** The league's now (its name, week and season), shared by the frame and the tabs (one read, the card's). */
 function useLeague(league: string): { now: LeagueNow | null; name: string; loading: boolean } {
@@ -115,7 +115,9 @@ export function LeagueFrame({ league, children }: { league: string; children: Re
     ? null
     : now.on
       ? [now.week, now.season].filter(Boolean).join(" · ")
-      : `Off-season${now.back ? ` · back ${shortDay(now.back)}` : ""}`;
+      : now.pre
+        ? `Preseason${now.back ? ` · starts ${shortDay(now.back)}` : ""}`
+        : `Off-season${now.back ? ` · back ${shortDay(now.back)}` : ""}`;
   return (
     <>
       {/* The show bar's compact form, with the league's art behind it under the show bar's own fade (league-art.ts: the app's own

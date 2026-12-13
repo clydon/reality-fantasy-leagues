@@ -132,6 +132,8 @@ export interface LineupMove {
   set: boolean;
   /** Not chosen for this episode, and the last lineup you set stands in (false when there's none to: a first week). */
   carried: boolean;
+  /** BACKLOG 469 (h): filled from your draft (bot-logic.js draftFill), and you haven't changed it. */
+  fromDraft?: boolean;
   /**
    * Locked before its own game begins, by its day's or its week's first game (a sport's game that closes daily or weekly:
    * closedForPlay's ep.locksAt): which. Null for an open lineup, and for one its own start or its results locked.
@@ -155,6 +157,13 @@ export interface LineupMove {
    * for a game whose week isn't a sport's.
    */
   games?: Record<string, { vs: string | null; at: string | null; locked: boolean; bye: boolean }>;
+  /** BACKLOG 469 (d): a seat behind at its own pace, the honour window's hours (its sport's `pace.hours`): each player locks that long
+   *  after his game's start (`games`' `locked`), or when the seat shows the week's results. Absent otherwise. */
+  honour?: number;
+  /** A sport's week (BACKLOG 469 f): what locks it for this seat, said whether or not its games are listed yet (a preseason draft's
+   *  Week 1 has none until they're linked): `kickoff`, each player at his own game's; `results`, catching up, when the seat shows the
+   *  week's results. Absent for a show's episode. */
+  sportLock?: "kickoff" | "results";
 }
 
 export interface PickMove {
@@ -1106,11 +1115,19 @@ function lineupOf(view: LeagueState, me: string, now?: number, whole?: LeagueSta
     set: starters.length >= need,
     // Only when something stands in: a first week (or a lineup whose every starter has gone) carries nothing in.
     carried: AR.lineupIsCarried(view, ep.id, me) && starters.length > 0,
+    fromDraft: !!ep.draftFilled?.[me],
     // Every owned player's (round e3n: the matchup sheet labels the other side's nine by their slots too, in one order).
     lineupSlots: slotsOf(view, [...new Set([...mine.map((c) => c.id), ...view.castaways.filter((c) => (c.ownerIds ?? []).length > 0).map((c) => c.id)])]),
     ...((() => {
-      const games = gamesOf(view, ep, mine, now) ?? (whole ? shownGamesOf(whole, ep.number, mine, now) : null);
-      return games ? { games } : {};
+      const own = gamesOf(view, ep, mine, now);
+      const games = own ?? (whole ? shownGamesOf(whole, ep.number, mine, now) : null);
+      const hours = !own && whole && typeof whole.paceHours === "number" && whole.paceHours > 0 ? whole.paceHours : null;
+      // A sport's week whose games aren't listed yet is still a sport's (its rows, its words), each player's game to come.
+      const sport = StateLogic.StatsLogic.on(view) && StateLogic.gameOf(view).closes === "game";
+      if (!games && !sport) return {};
+      const e = ep as typeof ep & { shownGames?: unknown; gameStarts?: Record<string, unknown> };
+      const catching = !!whole || (!!e.shownGames && !(e.gameStarts && Object.keys(e.gameStarts).length));
+      return { games: games ?? {}, sportLock: catching ? ("results" as const) : ("kickoff" as const), ...(hours ? { honour: hours } : {}) };
     })()),
   };
 }
@@ -1153,11 +1170,14 @@ function gamesOf(view: LeagueState, ep: LeagueState["episodes"][number], mine: L
 }
 
 /** Round e3n: a week's games as a seat catching up sees them, from the whole game's same week: who each player faces and a bye,
- *  nothing locked (its week stays open until it shows the results). */
+ *  locked only once the honour window has passed (BACKLOG 469 d: its sport's hours after his game's start, `paceHours`; the
+ *  engine's GhostLogic.rewindTo shuts him then), else open until the seat shows the results. */
 function shownGamesOf(whole: LeagueState, n: number, mine: LeagueState["castaways"], now?: number): LineupMove["games"] | null {
   const ep = whole.episodes.find((e) => e.number === n);
   const games = ep ? gamesOf(whole, ep, mine, now) : null;
-  return games ? Object.fromEntries(Object.entries(games).map(([id, g]) => [id, { ...g, locked: false }])) : null;
+  const hours = typeof whole.paceHours === "number" && whole.paceHours > 0 ? whole.paceHours : null;
+  const cut = (now ?? Date.now()) - (hours ?? 0) * 3_600_000;
+  return games ? Object.fromEntries(Object.entries(games).map(([id, g]) => [id, { ...g, locked: hours !== null && !!g.at && Date.parse(g.at) <= cut }])) : null;
 }
 
 /** A lineup's slots as the sheet reads them (LineupMove.lineupSlots), or null. */

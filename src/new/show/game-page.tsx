@@ -234,6 +234,24 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
   // The move, in the card: the one yellow plate while it's due; a game's other moves (a claim in, answers saved) as a quiet plate;
   // a lineup that's set, one plain line to change it.
   const lineupMove = wmove?.kind === "lineup" || wmove?.kind === "pick";
+  // A set lineup still open, said as one plain line to change it (its words behind or early: not seen the results yet).
+  const changeWords = week?.tone === "behind" || week?.tone === "early" ? (sportLeague ? "Not seen the scores yet? Change your lineup" : "Not watched it yet? Change your lineup") : "Change your lineup";
+  // BACKLOG 469's listed item (found again by the preseason's runs, 2026-12-12): optional add/drops open took the line's place, so a
+  // set lineup opened only from the matchup. Both are said: the lineup's line first, the add/drops' under it.
+  // Out of the championship, a lineup still open is still yours to change: its week counts in your points (BACKLOG 469 i, the user
+  // 2026-12-12: Week 17 kept for the seats out of it). Only a season that's over has nothing to change.
+  const over = week?.tone === "over";
+  const lineupOpen = !!week && !over && !!wg.lineup && !wg.lineup.locked && !strip.due;
+  const changeButton = (
+    <button
+      type="button"
+      data-week-change
+      onClick={() => openMoves("lineup", wg.leagueId)}
+      className="mt-0.5 inline-flex min-h-11 items-center text-[15px] font-semibold underline decoration-border underline-offset-[4px]"
+    >
+      {changeWords}
+    </button>
+  );
   const plain = (child: ReactNode, more: ReactNode = null) => (
     <div data-game-strip={strip.kind} data-game-due="no">
       {child}
@@ -242,14 +260,14 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
   );
   const movePart =
     week && lineupMove && !strip.due ? (
-      ended || !wmove || !("tab" in wmove.go) || wg.lineup?.locked ? plain(null) : plain(
+      over || !wmove || !("tab" in wmove.go) || wg.lineup?.locked ? plain(null) : plain(
         <button
           type="button"
           data-week-change
           onClick={() => wmove && "tab" in wmove.go && openMoves(wmove.go.tab, wg.leagueId)}
           className="mt-0.5 inline-flex min-h-11 items-center text-[15px] font-semibold underline decoration-border underline-offset-[4px]"
         >
-          {week?.tone === "behind" || week?.tone === "early" ? (sportLeague ? "Not seen the scores yet? Change your lineup" : "Not watched it yet? Change your lineup") : "Change your lineup"}
+          {changeWords}
         </button>,
         wg.lineup && wg.twists?.captain ? (
           <p data-page-captain className="mt-0.5 text-[13px] text-muted-foreground">
@@ -258,9 +276,12 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
         ) : null
       )
     ) : ended && !strip.due ? (
-      plain(null)
+      plain(lineupOpen ? changeButton : null)
     ) : !strip.due && strip.go && !strip.inPlace && strip.tag !== "Draft" ? (
-      <OptionalLine strip={strip} g={wg} show={show} />
+      <>
+        {lineupOpen && changeButton}
+        <OptionalLine strip={strip} g={wg} show={show} />
+      </>
     ) : (
       <Strip strip={strip} g={wg} show={show} className="mt-3" />
     );

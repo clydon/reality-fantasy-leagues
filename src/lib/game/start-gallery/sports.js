@@ -194,6 +194,19 @@ function galleryRow(base, { g, pg, league, family, kind }, o) {
   const span = { from: pg.from, to: ONE.has(len) ? pg.from : null };
   spec = g.baseSpec({ spec }, span, pg);
   const v = g.check(spec, pg);
+  // BACKLOG 469 (g), the user 2026-12-12: a couch too small for it (a couch of one: head to head's playoffs take two) held off as a
+  // show's game is (galleryFor's `small`), its way in where computer players make it play: the fewest that do, or as many as fill
+  // the catalog's league (`fill`: seats it wants, a season league's six), at most MAX_BOTS.
+  const couch = g.couchOf(pg);
+  if (!v.ok && couch && !g.botsFit(spec)) {
+    for (let k = 1; k <= g.MAX_BOTS; k++) {
+      const w = g.check(spec, { ...pg, bots: k });
+      if (!w.ok) continue;
+      const bots = Math.max(k, Math.min(g.MAX_BOTS, (Number.isInteger(b.fill) ? b.fill : 0) - couch));
+      // Said as a show's held-off game says it ("Needs 2 of you"), never the check's own sentence ("...and there are 1 of you").
+      return { ...row, state: 'small', why: `Needs ${couch + k} of you`, need: couch + k, bots, short: w.short, sentence: w.sentence, rules: w.rules, ruleAt: w.ruleAt, type: w.type, spec, fitted: spec.__fitted || null };
+    }
+  }
   return { ...row, state: v.ok ? 'plays' : 'off', why: v.ok ? null : v.problems[0] || v.waits[0] || "Our check doesn't place it", short: v.short, sentence: v.sentence, rules: v.rules, ruleAt: v.ruleAt, type: v.type, spec, fitted: spec.__fitted || null };
 }
 

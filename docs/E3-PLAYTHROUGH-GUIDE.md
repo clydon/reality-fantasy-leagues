@@ -173,16 +173,20 @@ on the run's clock (scripts/dev-test/sports-tape.js; the coverage map's rows 25 
 **A sport's run.** `run --base=nfl --case=couch|solo|bots --pace=own|live` (a sport has no strict pace: its lineup locks at each player's
 game either way; live takes strict's people set). Each run plays its **own copy of the league** (`football/zt-e2e-<run>`, "ZT National
 Football League"), so its games, finals and lines are its own. The game is made by tapping the league's Games tab › Start a game ›
-Fantasy football (`sp-league`: 15 drafted, 9 starting, half PPR, Weeks 1 to 17 with the final between the top two), drafted in the
-draft room (a 15-round snake: the Tinkerer's picks found by name in the room's search), then played a week at a time:
+Fantasy football (`sp-league`: 15 drafted, 9 starting, half PPR, Weeks 1 to 17 with the final between the top two), in the preseason,
+11 days before Week 1 (BACKLOG 469 f: the league's Games tab checked then, offering "The season to come"), drafted in the draft room
+then (a 15-round snake: the Tinkerer's picks found by name in the room's search; whoever sets no Week 1 lineup gets the draft's:
+BACKLOG 469 h), then played a week at a time. Solo plays too: Start a game holds the league off for a couch of one and its way in,
+"Play it with 5 computer players", makes it a league of six (BACKLOG 469 g):
 
 - **the week's moves** 12 hours before its first game (the hourly sports job first: it links the week's games), the Tinkerer's lineup
   in the browser from the game page (Change your lineup), the others' through the lineup route;
 - **each game day** played: the clock half an hour past its last final, then the hourly job (finals and their lines in), as production
   runs it within the hour; the job reads a game only from three days back, so the days go one at a time;
 - **the results**: an hour after the week's last final, each seat watching as its habit has it at own pace (never more than one game
-  behind: the Fan one behind, setting the week it's on before revealing it; the Drive-by never watching, moved on by the clock; the
-  Forgetter missing Week 4). Live, nobody reveals anything.
+  behind, and never past the sport's honour window: a week counts as watched 48 hours after its last game, a player shut 48 hours
+  after his own: BACKLOG 469 d; the Fan one behind, setting the week it's on before revealing it; the Drive-by never watching, moved
+  on by the clock; the Forgetter missing Week 4). Live, nobody reveals anything.
 
 **Time passing.** Moving a sport's clock moves **every time in the run's rows** with it (run-checkpoint's capture and restore by the
 amount: a lineup set before a game started still was when the game is scored; the engine counts whoever was in at each kickoff), and
@@ -201,8 +205,8 @@ one lock and being a sport's (slot rows: `[data-sport-lineup]`, a seat behind's 
 the app kept them, scored at the game's table by `tools/gameplay-bench/campaign/sports-oracle.cjs`).
 
 **Things that bit (sports).**
-- A league's season game can't be started before its regular season's first day (league-now.ts `on`): the run makes and drafts on Week
-  1's first day, 14 hours before kickoff. A finding for the design round, not a driver choice.
+- A league's season game couldn't be started before its regular season's first day (round e3n's finding, BACKLOG 469 f): it can in the
+  preseason now (league-now.ts `pre`), so the run makes and drafts it 11 days before Week 1.
 - A season remade under the same slug kept its old id in a running server's cache, so its results never came in (score.ts stampStats:
   fixed, it looks a removed season up again).
 - The game page's strip (`data-game-due`) is a wrapper: tap its button, never the strip.

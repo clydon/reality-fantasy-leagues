@@ -250,15 +250,18 @@ export async function startFromSpec(
   const team = isObj(spec.get) && spec.get.by === "draft" && typeof spec.get.each === "number" ? spec.get.each : null;
   const wv = isObj(spec.extras) && isObj(spec.extras.waivers) ? (spec.extras.waivers as { windows?: { swaps?: number } }) : null;
   if (team !== null && wv?.windows && typeof wv.windows.swaps === "number" && wv.windows.swaps > team) spec.extras = { ...(spec.extras as object), waivers: { ...wv, windows: { ...wv.windows, swaps: team } } };
-  const problems = Spec.specProblems(spec, ctx);
+  const bots = typeof body.bots === "number" && Number.isInteger(body.bots) ? body.bots : 0;
+  if (bots < 0 || bots > MAX_BOTS) throw new HttpError(400, `Up to ${MAX_BOTS} computer players`);
+  // Computer players are players (round e2r; the gallery's check counts them: start-gallery check's pg.bots): a couch of one with five
+  // of them is six for head to head's playoffs (BACKLOG 469 g: "The playoffs take the top 2, and there are 1 of you" refused it).
+  const counted = bots && typeof ctx.couch === "number" ? { ...ctx, couch: ctx.couch + bots } : ctx;
+  const problems = Spec.specProblems(spec, counted);
   if (problems.length) throw new HttpError(409, problems[0].problem);
   const waits = Spec.specWaitsFor(spec as never);
   if (waits.length) throw new HttpError(409, waits[0].problem);
   const type = Spec.typeOf(spec as never);
   if (!type) throw new HttpError(409, "No game plays this way yet");
 
-  const bots = typeof body.bots === "number" && Number.isInteger(body.bots) ? body.bots : 0;
-  if (bots < 0 || bots > MAX_BOTS) throw new HttpError(400, `Up to ${MAX_BOTS} computer players`);
   const level: BotLevel = body.level === "easy" || body.level === "sharp" ? body.level : "normal";
   const describe = Spec.describeSpec(spec as never, ctx);
   // C4: your own game (a sport's, on no couch) has no couch's games beside it and tells nobody.

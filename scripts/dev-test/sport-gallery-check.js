@@ -153,7 +153,7 @@ function slateProblem(spec) {
 
 // ---------- the table ----------
 
-const STATE = { plays: "plays", off: "OFF", coming: "coming", needs: "needs", elsewhere: "-" };
+const STATE = { plays: "plays", off: "OFF", coming: "coming", needs: "needs", elsewhere: "-", small: "small" };
 const pad = (s, n) => (String(s).length > n ? `${String(s).slice(0, n - 1)}…` : String(s).padEnd(n));
 
 /** Every base of a league's family on each of its family's pages: the rows, and a failure for each one that claims to play and doesn't. */
@@ -172,7 +172,7 @@ function checkLeague(family, league) {
       // A keeper league waits for last season's game: checked with one (the stand-in, or --last).
       if (r.state === "needs") {
         const got = SP.sportGallery(ctx, { page: kind, extra: { show: league, lastSeason: last } }).find((x) => x.id === r.id);
-        if (got.state !== "plays") fail(`${league} ${kind} ${r.id} (${r.name}): with last season's game it doesn't play: ${got.why}`);
+        if (got.state !== "plays" && got.state !== "small") fail(`${league} ${kind} ${r.id} (${r.name}): with last season's game it doesn't play: ${got.why}`);
         row = { ...row, withLast: got.state, short: got.short };
       }
       if (r.state === "off") fail(`${league} ${kind} ${r.id} (${r.name}) claims to play: ${r.why}`);
@@ -185,9 +185,10 @@ function checkLeague(family, league) {
   }
   const count = (s) => rows.filter((r) => r.state === s).length;
   console.log(`\n${league} (${f.name}), a couch of ${COUCH}; pools: ${pools.join(", ")}`);
-  console.log(`  ${count("plays")} play, ${count("coming")} coming, ${count("needs")} need a page fact, ${count("off")} off`);
+  console.log(`  ${count("plays")} play, ${count("coming")} coming, ${count("needs")} need a page fact, ${count("small")} too few of you, ${count("off")} off`);
   for (const r of rows) {
-    const what = r.state === "plays" ? (r.short ? `${r.short.line}` : r.type) : r.state === "needs" ? `${r.why}; with it: ${r.withLast}` : r.why;
+    // BACKLOG 469 (g): held off by the couch's size, with the computer players its way in seats (none: no way in).
+    const what = r.state === "plays" ? (r.short ? `${r.short.line}` : r.type) : r.state === "needs" ? `${r.why}; with it: ${r.withLast}` : r.state === "small" ? `${r.why}; ${r.bots ? `with ${r.bots} computer player${r.bots === 1 ? "" : "s"}: ${r.short ? r.short.line : r.type}` : "no way in"}` : r.why;
     console.log(`  ${pad(STATE[r.state], 7)} ${pad(r.page, 9)} ${pad(r.name, 30)} ${pad(r.len, 13)} ${what}${r.fitted ? `  (fitted to the pool: ${r.fitted.people} × ${r.fitted.each} is more than ${r.fitted.pool}, so ${r.fitted.to === "shared" ? "shared" : `${r.fitted.to} each`})` : ""}`);
   }
   return rows;

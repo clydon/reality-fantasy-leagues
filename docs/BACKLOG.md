@@ -965,7 +965,7 @@ athletes by last name with their jersey number (the user, 2026-12-12; season_cas
 - (b) A season remade under the same show and number kept its old id in a running server (score.ts stampStats), so a sport's results
   never came in until a restart: it looks the season up again.
 - (c) Two leagues of one name added at once could both choose the same slug, and one failed (matchup.ts leagueShow): it takes the next.
-**Questions for the user:**
+**Questions for the user, answered 2026-12-12 (what each became: "The answers", below):**
 - (d) Own pace: a seat behind keeps a played week's lineup open on its honour until it shows the results (BACKLOG 218's one-game rule),
   so the champion can be shown while the other finalist can still change Week 17. Keep the honour window, or settle a sport's week at
   each kickoff for everyone?
@@ -978,8 +978,47 @@ athletes by last name with their jersey number (the user, 2026-12-12; season_cas
 - (h) The draft leaves the first lineup empty (`9 empty slots`). Fill Week 1's lineup from the draft (the best at each slot), as the
   apps do?
 - (i) A seat out of the championship still scores Week 17, and it counts in its season total. Leave Week 17 out of their totals?
-**Listed, not chased:** a seat behind whose add/drops are open sees that line in the lineup link's place, so its lineup opens only from
-the strip or the matchup; the bench's head below the sheet's first view; seeds said twice (`(1)` beside `Seed 1`); `Patriots D/...` cut on the
+**The answers (the user, 2026-12-12), built in the lane:**
+- (d) "Honor window. But it's limited. No one is legitimately behind a full week in football. In baseball no one is legitimately
+  behind over 24 hours, probably same for NBA and nhl." The window's hours are each sport's (defaults' `pace.hours`: football and
+  soccer 48, baseball, basketball and hockey 24; the numbers are mine, said as such). A week counts as watched that long after its
+  last game's start (sports/pace.ts paceFloor's `hours`, so the season's last week closes too: the champion's eve's open Week 17 is
+  two days at most), and a seat behind can't move a player whose own game started longer ago (GhostLogic.rewindTo's
+  `ep.honourShut`, validateLineup; the sheet shows him Locked, its words "each player locks 2 days after his game"). Tests in
+  tests/sports-pace.test.js.
+- (e) "Whatever fantasy sports typically handle this. Yahoo sports, ESPN." Already so: Yahoo's help (SLN6442) counts "blocked punts"
+  against points allowed and lists "TD returns from Interceptions, blocked field goals, or all fumble returns" (but on kickoffs and
+  punts) as not; ESPN's says special teams' points count (a punt return) and pick-sixes and fumble returns don't, and names no
+  blocked kick. football.ts already reads it Yahoo's way. Nothing changed.
+- (f) Yes. A league's preseason (its calendar's, before the regular season's first day: league-now.ts `pre`) offers its season's own
+  games on its Games tab ("The season to come · Starts Sep 4": the season league, the season call, every game of your team; nothing
+  of a week); the league's bar says "Preseason · starts Sep 4". A solo player with no couch still has nothing to start. The E3 base
+  now makes and drafts its game 11 days before Week 1, and checks the Games tab then.
+- (g) Yes. Start a game holds a sports game off for a couch too small for it, as a show's (sports.js galleryRow's `small`): its way in
+  seats the fewest computer players that make it play, or as many as fill the catalog's league (`fill`: the season league's 6, so 5
+  computer players alone), at most five. Every draft game a couch of one couldn't play now has the way in
+  (sport-gallery-check.js --couch=1: 10 of football's).
+- (h) Yes. Once the draft is over, a person who has set no lineup gets the first week's from the draft: the best at each slot in the
+  order they drafted, anyone out or on a bye last (bot-logic.js draftFill, after the bots on every write); marked
+  (`ep.draftFilled`) and filled again while untouched before the week's first game, so an injury moves it; the sheet says "Set from
+  your draft · tap to swap" until they change it. Every game with a draft and a lineup, a show's too (its first episode).
+  tests/sports-slots.test.js.
+- (i) Kept: Week 17 counts. It can't move anyone's place: after the season, places go by how far you went, then wins, then the
+  regular season's points, then the seed (rankKey's head to head, Seq.recordKey; Week 17 is a playoff week, out of `for`), so a
+  setting would change nothing.
+**Found by the runs of the answers, and fixed:** a slate made in the preseason had nobody to draft (its people came only from its
+linked games, linked 8 days ahead: cast.ts castFromEvents now takes the league's teams, at most 64, while none is linked;
+check-sports-tape.js makes its slate 11 days out); Start a game said "That season isn't a game yet" for it (game-words.ts
+sportPart read the sport from linked games only: the slate's league now); the start refused a couch of one with five computer
+players ("The playoffs take the top 2, and there are 1 of you": start-spec.ts counts them, as the gallery's check does); a sport's
+lineup before its games are listed fell back to the show's tile sheet and said "change it until you show its results" (LineupMove
+`sportLock`, kickoff or results, said by the server); optional add/drops open took "Change your lineup"'s place (the listed item
+below, now both lines: the lineup's first). The driver: the held-off tile's id (the gallery's `sp-league`, not the run's `nfl`), and
+a wait for a way into the lineup. **Listed:** a seat behind at its own pace is shown no last result on its first view (the runs'
+finding at mid and eve, from round e3n's behind hero); the guillotine alone gets 2 computer players (a league of 3 cut to one in two
+weeks: its `fill`, a later call); the run's clock packs a week's games closer than real time, so the 48 hours never pass inside a
+run (the unit tests and a staged look carry them).
+**Listed, not chased:** the bench's head below the sheet's first view; seeds said twice (`(1)` beside `Seed 1`); `Patriots D/...` cut on the
 matchup's narrow column; the league's Games tab's bare `Tue 12:50 PM`; the season grid's note naming dashed squares where none is dashed (a seat behind's Week 17 counted while its lineup is open on its honour: (d)); the swap choices' kickoff still cut beside their points (`Tue 11…`); the one-episode sports game page (sports/sport-game-page.tsx) not
 looked at this round. Size: the questions S each.
 **After the story (the user, 2026-12-12):** jersey numbers shown and searched wherever sports players are listed (the user: "sports

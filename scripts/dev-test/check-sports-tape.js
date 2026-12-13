@@ -4,8 +4,8 @@
 //   served     32 teams named "ZT …", the season's calendar shifted (its year the year it's replayed in), a team's roster with
 //              positions, a day of games: the week before final with box scores, the week to come still to play, no playoff game
 //              listed before the regular season is over; a player traded midway on his old team before and his new one after
-//   the slate  the app's addSlate on the run's league (its 18 weeks and the playoffs' four as 22 episodes), its people filled from
-//              the rosters (castFromEvents), the show given the run's slug
+//   the slate  the app's addSlate on the run's league (its 18 weeks and the playoffs' four as 22 episodes) in the preseason, its
+//              people filled from the league's teams' rosters before any game is linked (castFromEvents), the show given the run's slug
 //   the clock  clockTo puts a week's first game where it's asked: the hourly job links its games at their times and its episode
 //              airs at the first of them
 //   finals     the clock past each game day in turn, the hourly job's sports part (refreshSportsEvents) after each: those days' games
@@ -179,18 +179,23 @@ async function down(pool) {
       check(was === h.filter((x) => x.at < moved.at).at(-1).team && now === moved.team, `${tape.people.get(mover)?.name} on his old team before his move and his new one after (${was} then ${now})`);
     } else check(false, "a player who changed teams midway is on the tape");
 
-    // ---- The slate on the database, as the app makes one ----
-    await T.clockTo(pool, LEAGUE, w(1).first, 3 * 24 * HOUR);
+    // ---- The slate on the database, as the app makes one: in the preseason, 11 days before Week 1 (BACKLOG 469 f: past the 8 days a
+    // slate links its games ahead, so its people come from the league's teams) ----
+    await T.clockTo(pool, LEAGUE, w(1).first, 11 * 24 * HOUR);
     const providers = sportsProviders({ base: url, prefix: T.CACHE_PREFIX });
     const added = await addSlate(null, { league: LEAGUE, slate: {} }, { providers, cast: false });
     check(added.episodes === 22 && added.regularThrough === 18, `the slate: ${added.episodes} episodes, the regular season through ${added.regularThrough} (${added.name})`);
     await pool.query("UPDATE shows SET slug = $2 WHERE id = (SELECT show_id FROM show_seasons WHERE id = $1)", [added.seasonId, SLUG]);
+    const { rows: linked } = await pool.query("SELECT count(*)::int AS n FROM season_events WHERE season_id = $1", [added.seasonId]);
+    check(linked[0].n === 0, `in the preseason no game is linked yet (${linked[0].n})`);
     const cast = await castFromEvents(added.seasonId, { providers, held: true });
     const { rows: ppl } = await pool.query("SELECT count(*)::int AS n, count(*) FILTER (WHERE name ILIKE '%defense%' OR name ILIKE '%D/ST%')::int AS d FROM season_cast WHERE season_id = $1", [added.seasonId]);
     check(ppl[0].n > 1500, `its people filled from the rosters (${ppl[0].n}, ${ppl[0].d} team defenses; ${cast.filled} filled${cast.message ? `: ${cast.message}` : ""})`);
     const airOf = async (n) => (await pool.query("SELECT air_at FROM season_episodes WHERE season_id = $1 AND number = $2", [added.seasonId, n])).rows[0]?.air_at;
     const a1 = await airOf(1);
-    check(!!a1 && Math.abs(a1.getTime() - (Date.now() + 3 * 24 * HOUR)) < 6 * HOUR, `Week 1 airs in about 3 days (${a1?.toISOString()})`);
+    // No game linked yet: the episode airs at its first day's start in the East (slate.ts airOf), on or before its first game.
+    const kick1 = Date.now() + 11 * 24 * HOUR;
+    check(!!a1 && a1.getTime() <= kick1 + HOUR && kick1 - a1.getTime() < 3 * 24 * HOUR, `Week 1 airs at its first day, before its first game in 11 days (${a1?.toISOString()})`);
 
     // ---- The clock: Week 4's first game in 12 hours ----
     await T.clockTo(pool, LEAGUE, w(4).first, 12 * HOUR);

@@ -107,6 +107,12 @@ export function stageDays(calendar: LeagueCalendar, stage: SlateStage): { from: 
   return s ? { from: espnDay(s.from), to: espnDay(new Date(Date.parse(s.to) - 60_000).toISOString()), type: s.type } : null;
 }
 
+/** BACKLOG 469 (f): a league's preseason as its calendar bounds it (the East's days), when it lists one. */
+export function preDays(calendar: LeagueCalendar): { from: string; to: string } | null {
+  const s = calendar.stages.find((x) => x.stage === "pre");
+  return s ? { from: espnDay(s.from), to: espnDay(new Date(Date.parse(s.to) - 60_000).toISOString()) } : null;
+}
+
 /** Whether the calendar lists both of a league's stages, so a full slate can be made of it (a soccer league's one season can't). */
 export const hasFull = (calendar: LeagueCalendar) => !!stageDays(calendar, "regular") && !!stageDays(calendar, "post");
 

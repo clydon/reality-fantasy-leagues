@@ -315,6 +315,21 @@ async function intoGames(seasonId: string): Promise<void> {
  * headshot. Holds the season's fill unless the caller already does (`held`: the caller lets it go). `providers` and `now` are for
  * checks.
  */
+/** A league's most teams for its whole list to stand in for a slate's linked games (castFromEvents): a pro league's 32 and more. */
+const LEAGUE_TEAMS = 64;
+/** A slate's league's teams, each as a link with no game (rosterFromEvents reads its roster), for a slate with none linked yet; [] for
+ *  any other season, a league with more teams than LEAGUE_TEAMS, or a provider that doesn't list them. */
+async function slateTeams(seasonId: string, providers: SportsProvider[]): Promise<LinkedEvent[]> {
+  const { rows } = await pool.query("SELECT provider, league FROM sports_slates WHERE season_id = $1", [seasonId]);
+  const s = rows[0];
+  const p = s ? providers.find((x) => x.id === s.provider) : null;
+  if (!s || !p) return [];
+  const list = await p.teams(s.league).catch(() => null);
+  const teams = list?.teams ?? [];
+  if (!teams.length || teams.length > LEAGUE_TEAMS) return [];
+  return teams.map((t) => ({ episode: 0, provider: p.id, league: s.league as string, eventId: "", part: null, startsAt: null, teams: [{ id: t.id, name: t.name }] }));
+}
+
 export async function castFromEvents(seasonId: string, opts: { providers?: SportsProvider[]; now?: Date; held?: boolean } = {}): Promise<CastFill> {
   const now = (opts.now ?? new Date()).getTime();
   const can = await castable(seasonId);
@@ -324,6 +339,10 @@ export async function castFromEvents(seasonId: string, opts: { providers?: Sport
   try {
     const { rows } = await pool.query("SELECT episode, provider, league, event_id, part, starts_at, teams FROM season_events WHERE season_id = $1 ORDER BY episode", [seasonId]);
     const links: LinkedEvent[] = rows.map((r) => ({ episode: r.episode, provider: r.provider, league: r.league, eventId: r.event_id, part: r.part, startsAt: r.starts_at ? (r.starts_at as Date).toISOString() : null, teams: r.teams }));
+    // BACKLOG 469 (f): a slate's people are its league's teams', its games linked or not. A season game made in the preseason drafts
+    // before its first week's games are linked (a slate links them as they near: slate.ts AHEAD_DAYS), so with none linked yet its
+    // teams come from the league's own list (a pro league's: at most LEAGUE_TEAMS; a bigger one, college's, waits for its games).
+    if (!links.length) links.push(...(await slateTeams(seasonId, opts.providers ?? sportsProviders())));
     if (links.length) {
       const { groups, waiting } = await rosterFromEvents(links, opts.providers ?? sportsProviders(), now);
       const { added, moved, approved, pictured } = await saveCast(seasonId, groups);

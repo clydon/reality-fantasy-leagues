@@ -122,7 +122,7 @@ export interface SportDefaults {
   waivers?: { source: string; swaps: number | null; daily: boolean; hours: 12 | 24 | 48 };
   /** Step 2.6 (BACKLOG 218): how a seat at its own pace keeps up (pace.ts paceFloor): by each game, or by the day (baseball's). A
    *  sport without one (an individual sport's) stays plain own pace. */
-  pace?: { source: string; by: PaceBy };
+  pace?: { source: string; by: PaceBy; hours?: number; hoursSource?: string };
   /** `on`: the season a spec plays on, where it isn't any (L8 part 1's engine items, part 2: a bracket of the playoffs is a
    *  league's playoffs slate's: specContextOf's `playoffs`). */
   specs: Record<string, { about: string; on?: "playoffs"; spec: Record<string, unknown> }>;
@@ -196,6 +196,14 @@ export function paceBy(league: string): PaceBy | null {
   const sport = sportOf(league);
   const by = sport ? defaultsFor(sport.id, String(league).split("/")[1])?.pace?.by : undefined;
   return by === "game" || by === "day" ? by : null;
+}
+
+/** BACKLOG 469 (d), the user 2026-12-12: how long after a game's start a seat behind at its own pace can still change a player in it,
+ *  and after its week's last game's the week counts as watched (pace.ts paceFloor): its sport's `pace.hours`, else none. */
+export function paceHours(league: string): number | null {
+  const sport = sportOf(league);
+  const h = sport ? defaultsFor(sport.id, String(league).split("/")[1])?.pace?.hours : undefined;
+  return typeof h === "number" && h > 0 ? h : null;
 }
 
 /**

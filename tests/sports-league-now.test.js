@@ -73,6 +73,15 @@ test("off-season: not on, no week, and when it's back when the calendar lists it
   assert.deepEqual([after.on, after.back], [false, null]);
 });
 
+test("the preseason: off, and its own (fantasy drafts are held then: BACKLOG 469 f); before it and after the season, plain off", () => {
+  const withPre = { ...nfl, stages: [{ stage: "pre", type: 1, name: "Preseason", from: day("2026-08-06"), to: day("2026-09-09") }, ...nfl.stages] };
+  const aug = nowOf("football/nfl", withPre, "week", "2026-08-20");
+  assert.deepEqual([aug.on, aug.pre, aug.back, aug.week], [false, true, "2026-09-09", null]);
+  assert.equal(nowOf("football/nfl", withPre, "week", "2026-09-09").pre, false, "the regular season's first day is on");
+  assert.equal(nowOf("football/nfl", withPre, "week", "2026-07-20").pre, false, "before the preseason");
+  assert.equal(nowOf("football/nfl", nfl, "week", "2026-08-20").pre, false, "a calendar with no preseason listed");
+});
+
 test("a league cut by rounds has no week to say", () => {
   const epl = { ...nba, label: "2026-27 English Premier League", stages: [{ stage: null, type: 14308, name: "Season", from: day("2026-08-15"), to: day("2027-05-24") }], leagueName: { name: "English Premier League", short: "EPL" } };
   const n = nowOf("soccer/eng.1", epl, "round", "2026-11-22");

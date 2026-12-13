@@ -359,8 +359,8 @@ async function sportJob(r, why = "") {
 }
 /**
  * The run's own copy of the league on the tape (football/zt-e2e-<run>), made the way the app makes a league's season (find.ts
- * addSlate, as Add a show's league does, its people filled from the rosters) with the run's slug, its clock 14 hours before
- * Week 1's first game (the making and the draft then), followed by its seats.
+ * addSlate, as Add a show's league does, its people filled from the rosters) with the run's slug, its clock 11 days before
+ * Week 1's first game, in the preseason (the making and the draft then: BACKLOG 469 f), followed by its seats.
  */
 async function sportSeasonFor(r) {
   const H = harness();
@@ -371,12 +371,10 @@ async function sportSeasonFor(r) {
   for (const t of require("./run-checkpoint").SPORTS_TABLES) await pool().query(`DELETE FROM ${t} WHERE league = $1`, [LEAGUE]);
   ST.register(LEAGUE);
   await ST.forget(pool(), LEAGUE);
-  // The making and the draft on Week 1's first day, 14 hours before its first game: a league's season is "on" (league-now.ts) only from
-  // its regular season's first day, so its Games tab offers nothing before then ("Nothing to start until the season does": the
-  // preseason, when fantasy drafts are held, is off; a finding for the design round, kept on the run).
+  // The making and the draft in the preseason, 11 days before Week 1's first game, as fantasy drafts are held (BACKLOG 469 f, the user
+  // 2026-12-12: a season game can be started in the preseason; the league's Games tab offers the season's own then: makeGame checks it).
   const w1 = sportWeeks().get(1);
-  await sportClock(w1.first, 14 * 3_600_000);
-  (r.findings ||= []).push("Start a game: a league's season game can't be started before its regular season's first day (league-now.ts `on`; the Games tab says \"Nothing to start until the season does\" through the preseason, when fantasy drafts happen)");
+  await sportClock(w1.first, 11 * 24 * 3_600_000);
   const { addSlate } = H.tsApp("lib/server/sports/find");
   const { castFromEvents } = H.tsApp("lib/server/sports/cast");
   const added = await addSlate(r.seats[0].userId, { league: LEAGUE, slate: {} }, { cast: false });
@@ -676,6 +674,24 @@ async function makeGame(r) {
   fs.mkdirSync(dir, { recursive: true });
   await pool().query("DELETE FROM leagues WHERE state->'settings'->>'showId' = $1", [SLUG]);
   const t0 = new Date();
+  // A sport's game made in the preseason (BACKLOG 469 f): the league's Games tab offers the season to come, nothing of a week.
+  if (SPORT) {
+    await p.goto(`${BASE}/league/${LEAGUE}/games`, { waitUntil: "domcontentloaded" });
+    await p.locator("[data-league-games-tab]:not([data-loading])").waitFor({ timeout: 90000 });
+    await p.locator("[data-games-season], [data-games-off]").first().waitFor({ timeout: 30000 }).catch(() => {});
+    await E2E.shot(p, path.join(dir, "0-league-games.jpg"), { whole: true });
+    const seen = {
+      season: await p.locator("[data-games-season]").count(),
+      label: (await p.locator("[data-games-season]").first().innerText().catch(() => "")).split("\n")[0],
+      off: await p.locator("[data-games-off]").count(),
+      week: await p.locator("[data-games-week], [data-games-next]").count(),
+      bar: await p.locator("[data-league-bar]").first().innerText().catch(() => ""),
+    };
+    const ok = seen.season > 0 && !seen.off && !seen.week && /the season to come/i.test(seen.label) && /preseason/i.test(seen.bar);
+    r.preseason = { ok, ...seen, bar: seen.bar.replace(/\s+/g, " ").slice(0, 120) };
+    if (!ok) r.problems.push(`The league's Games tab in the preseason: ${JSON.stringify(r.preseason)}`);
+    r.steps.push(`The league's Games tab in the preseason: ${ok ? "the season to come offered" : "NOT as designed"}`);
+  }
   await E2E.openSheet(p, r.season.seasonId);
   // Start a game reviewed as a flow (the user, 2026-12-10): its sheet as it opens, the game chosen (first view and whole), the rows
   // the run opens, then the setup and the made game below.
@@ -697,7 +713,8 @@ async function makeGame(r) {
     // Alone, where computer players make up the count (round e3o: the user's call): the held-off tile's way in, "Play it with a
     // computer player", as a person takes it.
     let took = false;
-    const tile = p.locator(`[data-gallery-tile="${BASE_ID}"]`).first();
+    // The gallery's id (a sport's base is the gallery's sp-league, not the run's `nfl`).
+    const tile = p.locator(`[data-gallery-tile="${GALLERY_BASE}"]`).first();
     if (await tile.count()) {
       await tile.click();
       const way = p.getByRole("button", { name: /^Play it with (a|\d+) computer players?$/i }).first();
@@ -1446,6 +1463,9 @@ async function browserLineup(r, n, k, want) {
       await settle(p, null, { quiet: 400, max: 3000 });
       // A tap before the page is ready does nothing: again until the sheet is up (three times at most).
       for (let i = 0; i < 3; i++) {
+        // One of the ways in drawn first (the strip's plain wrapper can come before the week's link under load: a run lost Week 2 to
+        // that race, 2026-12-12), then the link if there is one.
+        await p.locator("[data-week-change]:visible, [data-matchup-change]:visible, [data-game-due] button:visible").first().waitFor({ timeout: 20000 }).catch(() => {});
         // Change your lineup (its button: the strip around it is a plain wrapper), else the strip's own button when it's the move.
         const change = p.locator("[data-week-change]:visible, [data-matchup-change]:visible").first();
         if (await change.count()) await change.click();

@@ -171,6 +171,8 @@ export function offBets(spec: Spec): Spec;
 export function searchKnown<B extends { id: string; name: string; plain: string; about: string; aka?: string[] }>(q: string, bases: B[]): { base: B; score: number; aka: string | null }[];
 /** Why computer players can't play this game yet, or null (E1a). */
 export function botsFit(spec: Spec): string | null;
+/** The couch's size on a page (pg.couch), or null. */
+export function couchOf(pg: PageFacts | null | undefined): number | null;
 /** The question kinds Add a question offers on this page (a sport's or a show's, each one the season can settle). */
 export function questionKindsFor(pg: PageFacts): QuestionKind[];
 /** Add a question: the spec with it added and the question, so the screen opens it; a question asking the same as one there isn't

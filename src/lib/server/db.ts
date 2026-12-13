@@ -9,6 +9,7 @@ import { stampSecretRoles } from "./secret-roles";
 import { stampTwists } from "./twists";
 import { stampHostCards } from "./host-cards";
 import { runBots } from "./bots";
+import Bots from "@/lib/game/bot-logic.js";
 import { syncWaivers } from "./waivers";
 import { justProcessed, sendProcessed, snapshot as waiverSnapshot } from "./waiver-pushes";
 import { recordChange, type ChangeOf } from "./change-log";
@@ -172,6 +173,9 @@ export async function withLeagueLock(
     await syncWaivers(client, leagueId, state);
     // Then any computer player's move this opened up (a turn, a new episode's lineup). See bots.ts.
     await runBots(client, leagueId, state);
+    // BACKLOG 469 (h): a person's first lineup filled from their draft once it's over, while they've set none (bot-logic.js
+    // draftFill), after the bots in case one of theirs was the draft's last pick.
+    Bots.draftFill(state, Date.now());
     await client.query("UPDATE leagues SET state=$1, updated_at=now() WHERE id=$2", [JSON.stringify(state, unstamped), leagueId]);
     if (spec) {
       // The next episode may be new since the mutation (ensureNextEpisode): stamped, so Undo stays open until it airs.

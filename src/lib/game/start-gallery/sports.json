@@ -27,7 +27,7 @@
   ],
   "bases": [
     {
-      "id": "sp-league", "sports": ["football", "basketball", "baseball", "hockey", "soccer"], "cat": "fantasy", "on": ["slate"],
+      "id": "sp-league", "sports": ["football", "basketball", "baseball", "hockey", "soccer"], "cat": "fantasy", "on": ["slate"], "fill": 6,
       "name": "Head-to-head points", "aka": ["season-long", "redraft", "head-to-head fantasy"], "plain": "Draft a team; face a friend each week",
       "about": "Draft a full roster and set your lineup. Each week your starters' points face one of the couch's teams, and the most wins takes the season.",
       "effort": "Set your lineup each day", "len": "Season",

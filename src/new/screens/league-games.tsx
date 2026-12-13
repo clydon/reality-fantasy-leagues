@@ -29,7 +29,7 @@ import { CouchLine } from "./team-page";
 import { SportsLabel, TeamMark } from "../sports/parts";
 import { begun, clockOf, dayOf, useHideSports, useNow } from "../sports/scores";
 import { openSports, startOn, useLeagueGames, useLeagueWeek } from "../sports/sheets";
-import { useTableTeams, type Team } from "./league-page";
+import { shortDay, useTableTeams, type Team } from "./league-page";
 import { rivalriesOf, type Fan, type Rivalry } from "@/lib/sports/couch-table";
 import type { LeagueNow } from "@/lib/sports/league-now";
 import { teamKeyOf } from "@/lib/sports/team-badge";
@@ -45,7 +45,9 @@ export function LeagueGames({ league, name, lnow }: { league: string; name: stri
   const { yours, ready } = useLeagueGames(league);
   const { teams, meId } = useTableTeams(league);
   const [joining, setJoining] = useState<JoinGame | null>(null);
-  const off = !!lnow && !lnow.on;
+  // The preseason (BACKLOG 469 f, the user 2026-12-12): off, but the season's own games can be started for the season to come.
+  const pre = !!lnow?.pre;
+  const off = !!lnow && !lnow.on && !pre;
   const rows = yours;
 
   // Until your couches and games are read, nothing is said about them: the no-couch view ("You don't play a game in NFL yet") showed
@@ -69,7 +71,7 @@ export function LeagueGames({ league, name, lnow }: { league: string; name: stri
         // Solo (C4): your own games are above; Your team starts one on no couch (computer players are offered there); the couch line
         // last and quiet.
         <>
-          {off ? (
+          {off || pre ? (
             <p data-games-off className="mt-6 text-[14px] text-muted-foreground">
               Nothing to start until the season does.
             </p>
@@ -88,8 +90,8 @@ export function LeagueGames({ league, name, lnow }: { league: string; name: stri
       ) : (
         <>
           <WithTheCouch league={league} lnow={lnow} couchId={couch.id} onJoin={setJoining} />
-          <StartTiles league={league} name={name} lnow={lnow} teams={teams} meId={meId} />
-          <Rivals league={league} teams={teams} meId={meId} />
+          <StartTiles league={league} name={name} lnow={lnow} teams={teams} meId={meId} pre={pre} />
+          {!pre && <Rivals league={league} teams={teams} meId={meId} />}
           {/* The sheet itself (B5, BACKLOG 436): its own Every kind of game is then the one, a tap in. */}
           <button type="button" data-games-every onClick={() => openSports({ kind: "start", target: { kind: "slate", league, leagueName: name } })} className="nd-press mt-3 flex h-11 items-center gap-1 text-[14px] font-semibold text-muted-foreground focus-visible:outline-2 focus-visible:outline-foreground">
             Start a game <ChevronRight className="size-4" aria-hidden />
@@ -164,7 +166,7 @@ function WithTheCouch({ league, lnow, couchId, onJoin }: { league: string; lnow:
  * your team's season, a season league, every game of your team's). A tile opens Start a game on that game and that span (this
  * week's Pick'em starts at once, as before, with Undo).
  */
-function StartTiles({ league, name, lnow, teams, meId }: { league: string; name: string; lnow: LeagueNow | null; teams: Team[]; meId: string }) {
+function StartTiles({ league, name, lnow, teams, meId, pre = false }: { league: string; name: string; lnow: LeagueNow | null; teams: Team[]; meId: string; pre?: boolean }) {
   const now = useNow();
   const mineNext = useNextGame(league, teams, meId, lnow);
   const upcoming = useUpcomingGames(league, lnow);
@@ -192,7 +194,8 @@ function StartTiles({ league, name, lnow, teams, meId }: { league: string; name:
   // This week's tiles open on one week (BACKLOG 383: "This week" on the tile, never the regular season in the sheet).
   const slate = (base: string, week = false) => openSports({ kind: "start", target: { kind: "slate", league, leagueName: name, base, ...(week ? { length: "next" as const } : {}) } });
   const onGame = (base: string) => next && openSports({ kind: "start", target: { kind: "team", league, team: next.mine.id, teamName: next.mine.short, when: { kind: "games", games: [next.g.id] }, base } });
-  const nextTiles = next
+  // The preseason: only the season's own (no game this week, none on now; its preseason games count for nothing).
+  const nextTiles = next && !pre
     ? [
         <GameTile key="pickem" data="next-pickem" icon="picks" colors={[next.g.sides[0].color, next.g.sides[1].color]} name="Pick'em" line="Call who wins" length="1 game" onClick={() => onGame("sp-pickem-team")} />,
         ...(sport === "football" || sport === "basketball" ? [<GameTile key="squares" data="next-squares" icon="s-squares" name="Squares" line="A grid on the score" length="1 game" onClick={() => onGame("sp-squares")} />] : []),
@@ -202,7 +205,7 @@ function StartTiles({ league, name, lnow, teams, meId }: { league: string; name:
       ]
     : [];
   const weekTiles =
-    left > 0
+    left > 0 && !pre
       ? [
           <GameTile key="pickem" data="week-pickem" icon="picks" name="Pick'em" line={left < games.length ? "The rest of this week" : "Every game this week"} length={`${left} ${left === 1 ? "game" : "games"}`} busy={busy} onClick={() => void start({ league, slate: {}, game: "pickem", only: true })} />,
           ...(sport === "football" ? [<GameTile key="confidence" data="week-confidence" icon="confidence" name="Confidence" line="Rank how sure you are" length="This week" onClick={() => slate("sp-confidence", true)} />] : []),
@@ -218,7 +221,7 @@ function StartTiles({ league, name, lnow, teams, meId }: { league: string; name:
   ];
   // On now (docs/PLAN-make-a-game.md step 4, the third door): the league's games being played, each one Make a game on the rest of it.
   // Headed as a start ("Make one on a live game"), so it never reads as Your games' Live now above it (BACKLOG 424 l).
-  const onNow = games.filter((g) => begun(g, now) && !g.final && g.state !== "post").slice(0, 4);
+  const onNow = pre ? [] : games.filter((g) => begun(g, now) && !g.final && g.state !== "post").slice(0, 4);
   return (
     <>
       {onNow.length > 0 && (
@@ -265,7 +268,7 @@ function StartTiles({ league, name, lnow, teams, meId }: { league: string; name:
         </section>
       )}
       <section data-games-season>
-        <SportsLabel>The season</SportsLabel>
+        <SportsLabel aside={pre && lnow?.back ? <span className="text-[13px] font-semibold text-muted-foreground">{`Starts ${shortDay(lnow.back)}`}</span> : undefined}>{pre ? "The season to come" : "The season"}</SportsLabel>
         <GameTiles count={seasonTiles.length}>{seasonTiles}</GameTiles>
       </section>
       {team && <SeasonCallSheet open={calling} onOpenChange={setCalling} league={league} team={{ id: team.id, short: team.short, abbreviation: team.abbreviation, color: team.color }} record={hide ? null : record} left={toGo} />}

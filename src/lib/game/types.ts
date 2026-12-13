@@ -194,6 +194,8 @@ export interface Episode {
   /** Each lineup a player set in the episode with its time, for a lineup locking at each game's start: each game counts the one in
    *  force when it started (ActiveRosterLogic.lineupAt). Stored. */
   lineupsAt?: Record<string, { at: string; ids: string[] }[]>;
+  /** BACKLOG 469 (h): the seats whose lineup here their draft filled (bot-logic.js draftFill), until they set one. Stored. */
+  draftFilled?: Record<string, boolean>;
   /** L3 part 2: a game scored by a sport's stats, its game's lines by castaway once it's final and kept (counts, derived stats
    *  worked out), and on a card each one's bouts: stamped by the server on the copy it reads (sports/score.ts stampStats,
    *  StateLogic.StatsLogic.stamp), never stored; the spoiler view drops them past a viewer's mark. */
@@ -1290,6 +1292,8 @@ export interface LeagueState {
   /** Step 2.6 (docs/PLAN-sports-ready.md): a team sport's game at its own pace, the last episode its seats have watched by now at the
    *  latest (sports/pace.ts paceFloor), stamped with the air times, never saved: GhostLogic.keepPace moves them to it. */
   paceFloor?: number;
+  /** BACKLOG 469 (d): the same game's honour window, in hours after a game's start (its sport's `pace.hours`), never saved. */
+  paceHours?: number;
   playoffsFrom?: number;
   /** A14 part 4: a game's secret roles once revealed (the reveal's episode has results), stamped by the server on every read and
    *  write from secret_role_deals (secret-roles.ts); absent before then, so nobody's copy says who holds one. The spoiler view takes

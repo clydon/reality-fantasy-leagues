@@ -4257,7 +4257,7 @@ class StatsLogic {
   // season's properties, read from the season's cast on every read, never saved.
   // Step 1.5 (docs/PLAN-sports-ready.md): a sport's player's injury (state.castInjuries, cast-props.ts) and each week's teams on a
   // bye (ep.byeTeams, air-times.ts), stamped per read too.
-  static stampedKeys(){ return [...STAMPED.episode, ...STAMPED.state, 'gameStarts', 'holdingGames', 'gameTeams', 'shownGames', 'castProps', 'castPropDefs', 'castInjuries', 'castEligible', 'castNumbers', 'byeTeams', 'playingTeams', 'paceFloor', 'seasonLast']; }
+  static stampedKeys(){ return [...STAMPED.episode, ...STAMPED.state, 'gameStarts', 'holdingGames', 'gameTeams', 'shownGames', 'castProps', 'castPropDefs', 'castInjuries', 'castEligible', 'castNumbers', 'byeTeams', 'playingTeams', 'paceFloor', 'paceHours', 'honourShut', 'seasonLast']; }
   // L3 part 2d: a game ranked by a sport's categories (Spec.categoryParts: head to head by each, by most, or roto), or null.
   static categories(state){
     const g = playedGame(state);
@@ -4933,6 +4933,13 @@ class ActiveRosterLogic {
     if(unslotted) return unslotted;
     // L8 part 1's engine items: a lineup locking at each game's start never moves anyone whose game has started today, in or out
     // (impeccable clarify: who, why, and when it frees up).
+    // BACKLOG 469 (d): a seat behind, a player whose game started longer ago than the honour window (rewindTo's ep.honourShut).
+    if(Array.isArray(ep.honourShut) && ep.honourShut.length){
+      const had = ActiveRosterLogic.lineupFor(state, epId, playerId);
+      const moved = [...had.filter(id => !ids.includes(id)), ...ids.filter(id => !had.includes(id))];
+      const shut = moved.find(id => ep.honourShut.includes(id));
+      if(shut) return Core.getCastaway(state, shut).name + "'s game was too long ago to change: he stays " + (had.includes(shut) ? 'in' : 'out of') + ' your lineup';
+    }
     if(ActiveRosterLogic.eachGame(state, ep)){
       const had = ActiveRosterLogic.lineupFor(state, epId, playerId);
       const moved = [...had.filter(id => !ids.includes(id)), ...ids.filter(id => !had.includes(id))];
@@ -4949,6 +4956,8 @@ class ActiveRosterLogic {
     // L8 part 1's engine items: a lineup locking at each game's start keeps each set with its time (eachGame, above).
     if(ActiveRosterLogic.eachGame(state, ep)) ActiveRosterLogic.logLineup(ep, playerId, castawayIds, now || Date.now());
     ep.lineups[playerId] = [...castawayIds];
+    // BACKLOG 469 (h): set by the seat now, no longer the one its draft filled (bot-logic.js draftFill marks that one after this).
+    if(ep.draftFilled && ep.draftFilled[playerId]) delete ep.draftFilled[playerId];
     // A captain named for this episode is one of its starters: benching them takes the armband off.
     if(ep.captains && ep.captains[playerId] && !castawayIds.includes(ep.captains[playerId])) ep.captains[playerId] = null;
     return true;
@@ -10953,6 +10962,14 @@ class GhostLogic {
     s.episodes.forEach(ep => {
       if(ep.number < now) return;
       delete ep.airsAt;
+      // BACKLOG 469 (d), the user 2026-12-12: the honour window is limited. A player whose own game started the sport's hours ago
+      // (s.paceHours: sports/pace.ts) is shut for them, in or out as he stands (validateLineup), the rest still open.
+      const hours = Number.isFinite(s.paceHours) && s.paceHours > 0 ? s.paceHours : null;
+      if(hours !== null && ep.gameStarts && ep.holdingGames){
+        const cut = Date.now() - hours * 3600000;
+        const shut = Object.keys(ep.holdingGames).filter(id => (ep.holdingGames[id] || []).some(e => { const g = ep.gameStarts[e]; return !!g && Date.parse(g.at) <= cut; }));
+        if(shut.length) ep.honourShut = shut;
+      }
       // A sport's stamped locks too (its week's or day's lock, each game's start: air-times.ts), or a week played long ago would lock
       // game by game in their copy (docs/PLAN-sports-ready.md step 2.6): they lock when their results are revealed, as one lineup.
       delete ep.locksAt;
@@ -11000,6 +11017,8 @@ class GhostLogic {
       // Their copy plays the week as one lineup (no game-by-game locks in it: rewindTo, lateCopy), so one set there is the week's: a
       // set the week's games had timed before it (ep.lineupsAt, read first by lineupAt) would otherwise outrank it (step 2.6).
       if(JSON.stringify(ep.lineups[playerId]) !== lineupBefore && ep.lineupsAt && ep.lineupsAt[playerId]) delete ep.lineupsAt[playerId];
+      // BACKLOG 469 (h): set on their copy, so no longer the one their draft filled.
+      if(ep.draftFilled && ep.draftFilled[playerId] && !(vEp.draftFilled && vEp.draftFilled[playerId])) delete ep.draftFilled[playerId];
     }
     // A lineup's captain (A9 part 2), as their lineup.
     if(vEp.captains && Object.prototype.hasOwnProperty.call(vEp.captains, playerId)){

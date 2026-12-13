@@ -341,14 +341,17 @@ Newest first. The plan or archive section named holds the detail.
   needless `run --again`).
   **The betting pool's playthrough design round (round e3b, 2026-12-11, lane `rfl-bank` on port 3120 / e2e-serve 3121, branch `e3-bank` off e3-outlast; not pushed; **the rules as of 2026-12-12: open by default** (a bank of 500 plus 100 use-or-lose bonus bets an episode, no limits unless the maker sets them, a right stake wins 2× / 1× / 3×, split bets "Cirie or Angelina" at 1½× a share: the wallet in `src/lib/game/wallet/`; six ways, every mark passing); **the own-pace reveal** (the move before Reveal, "Have you started Ep 6?"); stories https://claude.ai/artifact/5opvdaRQZx92gW6CEwbxv5 and https://claude.ai/artifact/C67BowTxjDt8c5vAfehpE6; pushed to master 2026-12-12 (6cc680cc, the user's OK); BACKLOG 466's open list next in the same lane):** `e2e-play.js --base=bank` six ways; one bank everywhere, the empty bank and never-bet said, nights and the end in the bank's terms, the false place arrows fixed for every game of questions, and the season graph in points wherever points decide (the user, 2026-12-11). Next (the user, 2026-12-12): **the sports tape and the NFL lineup**, below ("The sports tape and the NFL lineup: the next session"). BACKLOG numbers: the main checkout's uncommitted 465 (Score it, typed) and 466 (the Reddit badge) clash with master's 465 (Outlast) and 466 (the betting pool): renumber them 467 and 468 when they're committed.
   **The sports tape and the NFL lineup (round e3n, 2026-12-12, lane `rfl-sports-tape` on port 3130 / e2e-serve 3131 with the tape on
-  3139, branch `e3-sports` off master; not pushed; story https://claude.ai/artifact/2hqaXTixtaV1N8DP3B5noq, waiting on the user's review: BACKLOG 469).** The 2025 NFL
+  3139, branch `e3-sports` off master; not pushed; story https://claude.ai/artifact/2hqaXTixtaV1N8DP3B5noq; the user's six answers built 2026-12-12: BACKLOG 469).** The 2025 NFL
   season taped whole once from ESPN (`~/rfl-tapes/sports/`, `sports-tape.js`; `check-sports-tape.js` checks it, all 285 games' scoring
-  included); `e2e-play.js --base=nfl` four ways (couch and bots, own and live; solo is offered no season game: a question), every mark
+  included); `e2e-play.js --base=nfl` six ways (couch, solo with 5 computer players, and bots; own and live), every mark
   passing, every week's points against the oracle. Designed and built: the weekly lineup as nine slot rows with one-tap swaps, a sport's
   words (one lock sentence, Week and kickoff), one slot order everywhere, the hero by state through the championship and the season's
   end, a sport's own-pace reveal (BACKLOG 466's carried item), a seat behind's sheet, athletes by last name and jersey number (the user,
   2026-12-12; migration 0476). Found by the tape and fixed: four ways ESPN tells a score (football.ts), a remade season's stale id
-  (score.ts), a slug race (matchup.ts). **Next:** the user's review of the story and the six questions in BACKLOG 469; then rows 26
+  (score.ts), a slug race (matchup.ts). The user's answers (BACKLOG 469 "The answers"): own pace's honour window limited by each sport's
+  hours (football 48, the daily sports 24), Yahoo's points-allowed rule kept, a season game made and drafted in the preseason (a
+  slate's people from its league's teams before its games are linked), Start a game for a couch of one with computer players, Week 1
+  filled from the draft, Week 17 kept. **Next:** the user's look at the story's answers section and the OK to push; then rows 26
   (NFL pick'em) and 27 (a daily MLB or NBA game) on the same tape machinery (record a season with `espn-snapshot.js record
   --season=<year> --league=<league>`, then `--summaries`). docs/E3-PLAYTHROUGH-GUIDE.md "Sports: the tape and the NFL lineup".
   **Faster runs (BACKLOG 459, branch `e3-fast`, merged 2026-12-11; round e3f waits on the user's review, story
