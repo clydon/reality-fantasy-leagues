@@ -920,6 +920,11 @@ never handles it: the user does the reset and the pasting.
   routes leave them out; Home's functions 45 MB to 7.5-9.8 MB); the bot's schedule helpers moved to `db/bot-schedule.js` (the hub's
   trivia key no longer loads research); Home's reads are kept on the phone between visits (`src/new/kept-reads.tsx`, localStorage
   `gys.kept-reads`, about 55 kB, three days, per account, forgotten on signing out) and the couch's reads start with the home's.
+  **The hub's week, two parts (same day, `/api/sports/week?part=`):** `part=schedule` (your leagues' week, no results: `s-maxage=1800`,
+  30 minutes fresh on the phone and kept between visits; about 7 day-scoreboards a league from `sports_cache` when the edge misses,
+  where the whole week of every pro league was read every 1 to 5 minutes) and `part=scores&events=` (the results of the games a
+  person may see, for the days they're on: `s-maxage=60` with a game on, else 300; asked once the page is up, and not at all by
+  someone holding every score). Fewer `sports_cache` reads and less Neon transfer; no new table, job or service.
   **To do on the push (the user's OK):** the `tvleagues` project's Function Region set to `cle1` (Cleveland, AWS us-east-2, beside
   Neon) in its settings, not vercel.json (the preview service builds from the same repo and its database is in `iad1`). **No cost
   change.** Open, the user's call: Neon's scale to zero off (the compute never sleeps: no wake on the first read after 5 idle

@@ -5,7 +5,7 @@
 // the week once (BACKLOG 475: it read a second week of its own, from today, on every load, for the whole couch's leagues, whatever
 // the next thing was). Nothing is read unless the next thing is a game.
 
-import { useCouchTeams, useMySportsGames, useSportsWeek, useYourTeams, type Couch, type Home, type HomeShow, type WeekGame } from "../data";
+import { useCouchTeams, useMySportsGames, useSportsSchedule, useYourTeams, type Couch, type Home, type HomeShow, type WeekGame } from "../data";
 import { useNow } from "../sports/scores";
 
 const localDay = (at: string | number) => new Date(at).toLocaleDateString("en-CA");
@@ -30,8 +30,9 @@ export function useNextGame(home: Home, couch: Couch | null, s: HomeShow): WeekG
   const any = on && known && leagues.length > 0;
   // A game past the first week's days: the week after (the strip's own later read).
   const far = at != null && localDay(at) >= plusDays(now, 6);
-  const first = useSportsWeek(plusDays(now, -1), leagues, any && !far).data;
-  const later = useSportsWeek(plusDays(now, 6), leagues, any && far).data;
+  // The schedule alone (who plays and when): the plate says nothing of a result.
+  const first = useSportsSchedule(plusDays(now, -1), leagues, any && !far).data;
+  const later = useSportsSchedule(plusDays(now, 6), leagues, any && far).data;
   if (!on || at == null) return null;
   const sides = s.gameNames?.[s.upNext!.number]?.sides;
   // BACKLOG 471, 10: a season of chosen games (a one-game draft's) names no sides: its game by its title ("Buffalo Bills at New

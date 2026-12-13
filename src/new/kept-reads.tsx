@@ -26,6 +26,7 @@ const KEPT = new Set([
   "sports-recordings",
   "sports-results",
   "sports-week",
+  "sports-schedule",
   "league-now",
   "league-art",
   "listings-week",

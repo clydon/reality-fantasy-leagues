@@ -21,6 +21,10 @@ const STARTING_MS = 1000;
 // When each read was made, per client: one listener for the app's life, so a page made in the same render as its reads
 // (useShow's, in the tab's own render) still sees them.
 const made = new WeakMap<QueryClient, WeakMap<Query, number>>();
+// The reads something has subscribed to at some time. One made, subscribed to and then left (a hook whose key moved on before it
+// was ever asked: a week's leagues once they're known) isn't about to start: it held every page a second from its making, with
+// everything already in (the hub's speed pass, 2026-12-13).
+const watched = new WeakSet<Query>();
 function madeOf(qc: QueryClient) {
   let log = made.get(qc);
   if (!log) {
@@ -29,6 +33,7 @@ function madeOf(qc: QueryClient) {
     made.set(qc, at);
     qc.getQueryCache().subscribe((e) => {
       if (e.type === "added") at.set(e.query, performance.now());
+      else if (e.type === "observerAdded") watched.add(e.query);
     });
   }
   return log;
@@ -41,7 +46,7 @@ function reading(qc: QueryClient) {
   return qc
     .getQueryCache()
     .getAll()
-    .some((q) => q.state.status === "pending" && (q.getObserversCount() > 0 ? q.state.fetchStatus !== "idle" : now - (at.get(q) ?? -Infinity) < STARTING_MS));
+    .some((q) => q.state.status === "pending" && (q.getObserversCount() > 0 ? q.state.fetchStatus !== "idle" : !watched.has(q) && now - (at.get(q) ?? -Infinity) < STARTING_MS));
 }
 
 const Shown = createContext(true);

@@ -19,7 +19,6 @@ import {
   useCouchTeams,
   useMySportsGames,
   useSportsRecordings,
-  useSportsWeek,
   useYourTeams,
   type Couch,
   type Home,
@@ -28,6 +27,7 @@ import {
 import { Sheet } from "../ui/sheet";
 import { Scorebug, type Bug, type Fan } from "../sports/scorebug";
 import { seenBefore, useGameScores, useNow } from "../sports/scores";
+import { useWeekWithScores } from "../sports/week-scores";
 import { aroundGames, needsLaterWeek, stripGames } from "@/lib/sports/strip";
 import type { MyGame } from "@/lib/server/sports/mine";
 
@@ -54,20 +54,25 @@ export function useStripGames(home: Home, couch: Couch | null) {
   // Once your teams and your games are both in: the week is asked once, for all its leagues (BACKLOG 475: asked as each landed, a
   // game in a league none of your teams is in read the week twice).
   const any = (couch ? couchTeamsQ.isFetched : ownTeamsQ.isFetched) && mineQ.isFetched && (yours.size > 0 || (mine?.length ?? 0) > 0);
-  // From yesterday: a game that finished last night is still just finished.
-  const first = useSportsWeek(plusDays(now, -1), leagues, any).data;
-  const firstGames = useMemo(() => (first?.days ?? []).flatMap((d) => d.games), [first]);
+  // From yesterday: a game that finished last night is still just finished. Its schedule, then (once the page is up) the results of
+  // the games you may see (sports/week-scores.ts: a held score is never asked for).
+  const first = useWeekWithScores(plusDays(now, -1), leagues, any);
+  const firstGames = first.games;
   // A team of yours with nothing left this week (a bye): the week after, for its next game.
-  const later = useSportsWeek(plusDays(now, 6), leagues, any && !!first && needsLaterWeek(firstGames, yours, now)).data;
+  const later = useWeekWithScores(plusDays(now, 6), leagues, any && first.isFetched && firstGames.length > 0 && needsLaterWeek(firstGames, yours, now));
+  // Begun, yours to see, its result not in yet (or not to be had): only "started" till it is, as a held game is.
+  const waiting = (id: string) => first.waiting.has(id) || later.waiting.has(id);
+  const loading = first.loading || later.loading;
   const recordings = useSportsRecordings(any).data?.recordings;
   // Held as every sports screen holds it (scores.tsx useGameScores: the spoiler shield's window, your shown games, as if live, your own
   // clock), so the hub and a league's page always agree (BACKLOG 427).
   const score = useGameScores();
   const heldNow = (g: (typeof firstGames)[number]) => {
+    if (waiting(g.id)) return true;
     const s = score(g);
     return s.started && !s.open;
   };
-  const games = [...firstGames, ...(later?.days ?? []).flatMap((d) => d.games)];
+  const games = [...firstGames, ...later.games];
   const played = new Map((mine ?? []).map((m) => [m.event, m]));
   const recorded = new Set((recordings ?? []).map((r) => r.game));
   const listed = stripGames({
@@ -89,7 +94,7 @@ export function useStripGames(home: Home, couch: Couch | null) {
   // next), never a dot on each of them (the user, 2026-12-06: "it looks like each game has a call needed"). Its games show your pick.
   const bugs: Bug[] = listed.map(({ g, bucket }) => {
     const p = played.get(g.id) ?? null;
-    return { g, bucket, fans: [fansOf(g, 0), fansOf(g, 1)], played: p, due: moveOn(p) && (p?.games ?? 1) <= 1 };
+    return { g, bucket, fans: [fansOf(g, 0), fansOf(g, 1)], played: p, due: moveOn(p) && (p?.games ?? 1) <= 1, pending: loading && waiting(g.id) };
   });
   // The lead tile's count: moves, not games (a week's sheet is one).
   const moves = new Set(listed.map(({ g }) => played.get(g.id) ?? null).filter((p) => moveOn(p)).map((p) => `${p!.leagueId}|${p!.episode}`)).size;
@@ -100,6 +105,7 @@ export function useStripGames(home: Home, couch: Couch | null) {
     fans: [fansOf(g, 0), fansOf(g, 1)],
     played: null,
     due: false,
+    pending: loading && waiting(g.id),
   }));
   return { bugs, around, now, meId: me.id, moves };
 }

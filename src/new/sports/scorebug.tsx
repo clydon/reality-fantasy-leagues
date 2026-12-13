@@ -23,7 +23,8 @@ export type Fan = { id: string; name: string };
 export type Played = { seasonId: string; episode: number; leagueId: string; pick: string | null };
 /** A game's state for its bug: the strip's buckets (strip.ts), and "called" (postponed or canceled: a list shows those too). */
 export type BugState = StripBucket | "called";
-export type Bug = { g: WeekGame; bucket: BugState; fans: [Fan[], Fan[]]; played: Played | null; due: boolean };
+/** `pending`: begun and yours to see, its result on its way (the hub's scores come last: week-scores.ts): no ask, a quiet mark. */
+export type Bug = { g: WeekGame; bucket: BugState; fans: [Fan[], Fan[]]; played: Played | null; due: boolean; pending?: boolean };
 
 /** A game's state for a list that shows every game (a league's Scores): its bucket, never by anything hidden from you. */
 export function bugStateOf(g: WeekGame, hidden: boolean, now: number): BugState {
@@ -111,6 +112,7 @@ export function Scorebug({
   pollOnScreen?: boolean;
 }) {
   const { g, bucket, fans, played, due } = bug;
+  const pending = !!bug.pending;
   const s = useGameScore(g);
   const shownNow = useShownScores();
   const hide = useHideSports();
@@ -128,7 +130,7 @@ export function Scorebug({
   // A final shows its score once you've chosen (Show the score, or seen it live), or straight away on a sports page; a hidden game
   // never.
   const scored = (live || (final && (finalsOpen || shownNow.has(g.id)))) && s.open && !s.recording;
-  const ask = bucket === "started" || (final && !scored);
+  const ask = !pending && (bucket === "started" || (final && !scored));
   const scoreOf = (i: number) => (situation ? String(situation.scores[g.sides[i].id] ?? g.sides[i].score ?? 0) : (g.sides[i].score ?? "0"));
   const nums = scored ? [Number(scoreOf(0)), Number(scoreOf(1))] : null;
   const lead = nums ? (nums[0] > nums[1] ? 0 : nums[1] > nums[0] ? 1 : -1) : -1;
@@ -229,6 +231,7 @@ export function Scorebug({
     said,
     ball ? `${ball.short}' ball` : null,
     down ? downWords(down) : null,
+    pending ? "its score is on its way" : null,
     ask ? (s.recording ? "you're watching it as if live: choose before anything shows" : "its score is hidden: choose before it shows") : null,
   ]
     .filter(Boolean)
@@ -277,6 +280,11 @@ export function Scorebug({
       <span className="relative flex min-w-0 flex-col justify-center gap-0.5 pr-2">
         {rows}
         {/* Where the scores would be: an eye (Show) or a TV (watching as if live), clear of the faces; the status column says which. */}
+        {pending && (
+          <span data-bug-pending className="absolute right-2 top-1/2 grid size-8 -translate-y-1/2 place-items-center">
+            <i aria-hidden className="size-4 animate-spin rounded-full border-2 border-border border-t-foreground motion-reduce:animate-none" />
+          </span>
+        )}
         {ask && (
           <span
             data-bug-ask={s.recording ? "watching" : "show"}

@@ -18,10 +18,11 @@
 // Its order reads only the clock, never a game's state, so where a band sits gives nothing away to someone hiding scores.
 
 import { useMemo, type ReactNode } from "react";
-import { useCouchTeams, useLeagueArt, useLeaguesNow, useMySportsGames, useSportsWeek, useYourTeams, type Couch, type CouchHub, type CouchTeam, type Home, type WeekGame } from "../data";
+import { useCouchTeams, useLeagueArt, useLeaguesNow, useMySportsGames, useYourTeams, type Couch, type CouchHub, type CouchTeam, type Home, type WeekGame } from "../data";
 import { ordinal } from "../games";
 import { TeamMark } from "../sports/parts";
 import { begun, seenBefore, useHideSports, useNow, useShownScores } from "../sports/scores";
+import { useWeekWithScores } from "../sports/week-scores";
 import { FRESH_MS } from "@/lib/sports/strip";
 import { useNav } from "../nav";
 import { paths } from "../routes";
@@ -113,14 +114,15 @@ export function useLeagueCards(home: Home, couch: Couch | null, hub: CouchHub | 
   const also = [...new Set([...stripLeagues, ...leagues])];
   // Asked once your teams and your games are both in (as the strip's: one week read, not one as each lands).
   const any = on && leagues.length > 0 && (couch ? couchTeamsQ.isFetched : ownTeamsQ.isFetched) && mineQ.isFetched;
-  const firstQ = useSportsWeek(localDay(now - 24 * HR), also, any);
+  // Its schedule, then the results you may see (sports/week-scores.ts), as the strip reads it.
+  const firstQ = useWeekWithScores(localDay(now - 24 * HR), also, any);
   const nows = useLeaguesNow(leagues);
   // A league whose teams have no game left in the first week (a bye, the week's end): the week after (the strip's own later read).
-  const firstGames = useMemo(() => (firstQ.data?.days ?? []).flatMap((d) => d.games), [firstQ.data]);
+  const firstGames = firstQ.games;
   const onCard = (g: WeekGame) => g.sides.some((x) => (teams ?? []).some((t) => t.league === g.league && t.id === x.id));
   const upcoming = (g: WeekGame) => !!g.at && !(g.called && g.called !== "suspended") && Date.parse(g.at) > now - ON_FOR;
-  const needLater = any && !!firstQ.data && leagues.some((l) => !firstGames.some((g) => g.league === l && onCard(g) && upcoming(g)));
-  const laterQ = useSportsWeek(localDay(now + 6 * 24 * HR), also, needLater);
+  const needLater = any && firstQ.isFetched && firstGames.length > 0 && leagues.some((l) => !firstGames.some((g) => g.league === l && onCard(g) && upcoming(g)));
+  const laterQ = useWeekWithScores(localDay(now + 6 * 24 * HR), also, needLater);
 
   // The art's read too, so a band never lands in one art and swaps to yours.
   const ready =
@@ -130,7 +132,7 @@ export function useLeagueCards(home: Home, couch: Couch | null, hub: CouchHub | 
     (!any || (firstQ.isFetched && (!needLater || laterQ.isFetched) && nows.every((q) => q.isFetched)));
   if (!on) return NO_CARDS;
   if (!ready || !teams) return null;
-  const games = [...firstGames, ...(laterQ.data?.days ?? []).flatMap((d) => d.games)];
+  const games = [...firstGames, ...laterQ.games];
   const today = localDay(now);
 
   return leagues.map((league, i): LeagueCardData => {

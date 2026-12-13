@@ -952,7 +952,15 @@ guess); a fan's 13, from 15, both measured). Cut for everyone: the league's resu
 yours is on or just over (the slowest read); Up next's own second week (it reads the strip's); the couch's teams asked by the closed
 Add a show or team sheet on every signed-in page; the week asked once your teams and games are both in. **Open, the user's call:**
 Home's week read covers every pro league (about 35 day-scoreboards) though the strip shows only your teams' games: limited to your
-leagues it's about a fifth, and the Scores sheet's other games would then be your leagues' only.
+leagues it's about a fifth, and the Scores sheet's other games would then be your leagues' only. **Decided and built (the user: "yes
+it should only get your team"; a held score "could just be an ad hoc request rather than precatching it"; with hiding off "we load
+everything else and scores come last"):** the hub's week in two parts (src/lib/sports/week-parts.ts, /api/sports/week `part=`): its
+schedule for your leagues alone, nothing of a result in it (kept half an hour, and on the phone), then, once the page is on screen,
+the results of the games you may see, by their ids (sports/week-scores.ts): one you've shown, one past the shield's window, or with
+hiding off all of them and the records of the games to come. A held game's score is never sent. Until its result lands a game that's
+begun says "Started" with a small spinner. `ui/loaded.tsx` no longer holds a page a second for a read a hook made and left (found
+here: Home showed 0.7 s late with everything in). **Open:** your sports results (the "3rd of 4 · 14.9 so far" row) still hold Home's
+first paint while a game of yours is on; a held game says only "Started", never "Final · not seen", until shown.
 
 **474. The bar bet: a game on the game on the TV, in seconds (the user, 2026-12-13: "a casual sports bar conversation, a game is about
 to start on the tv and you tell your friend 'I bet you the giants aren't even going to score over 14 points' we need to make sure there's

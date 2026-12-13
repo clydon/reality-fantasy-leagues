@@ -230,8 +230,8 @@ export function useGameScore(g: GameMoment | null): GameScore {
 
 /** useGameScore for a list of games: one read of the rules, then each game's words by the same test (a list of your results holds
  *  each one exactly where its game's score is held: sports/results.tsx). */
-export function useGameScores(): (g: GameMoment | null) => GameScore {
-  const rules = useScoreRules();
+export function useGameScores(enabled = true): (g: GameMoment | null) => GameScore {
+  const rules = useScoreRules(enabled);
   return (g) => gameScoreOf(g, rules);
 }
 
@@ -247,11 +247,11 @@ type ScoreRules = {
 };
 
 /** What decides whether a game's score is held for you (useGameScore's), read once for a list of games. */
-function useScoreRules(): ScoreRules {
+function useScoreRules(enabled = true): ScoreRules {
   // A game you're watching as if live (the design round's step 7) says only when it started, everywhere, whatever else is on,
-  // until you've watched it.
-  const held = useSportsHeld();
-  return { hidden: useHideSports(), shownSet: useShownScores(), seen: useSeenEarlier(), places: useLeftPlaces(), recordings: useSportsRecordings().data?.recordings, windows: held.data?.windows ?? null };
+  // until you've watched it. `enabled` false (nothing of yours a sport: the hub's league cards): none of its reads asked.
+  const held = useSportsHeld(enabled);
+  return { hidden: useHideSports(enabled), shownSet: useShownScores(enabled), seen: useSeenEarlier(), places: useLeftPlaces(), recordings: useSportsRecordings(enabled).data?.recordings, windows: held.data?.windows ?? null };
 }
 
 /**

@@ -2464,6 +2464,42 @@ export function useLeagueSlates(league: string | null) {
 }
 
 /** A week of games from `from` (a day in the East), the pro leagues and `also`'s. */
+/**
+ * A week's schedule for these leagues alone (/api/sports/week?part=schedule; src/lib/sports/week-parts.ts): who plays and when,
+ * nothing of a result, so it keeps half an hour (and on this phone between visits: kept-reads.tsx). The hub's; its results come
+ * last (useSportsScores, through sports/week-scores.ts).
+ */
+export function useSportsSchedule(from: string | null, leagues: string[], enabled = true) {
+  const extra = [...new Set(leagues)].sort().join(",");
+  return useQuery({
+    queryKey: ["new-design", "sports-schedule", from, extra],
+    queryFn: () => get<SportsWeek>(`/api/sports/week?part=schedule&${from ? `from=${from}&` : ""}also=${encodeURIComponent(extra)}`),
+    enabled: enabled && !!extra,
+    staleTime: 30 * 60_000,
+    placeholderData: keepPreviousData,
+  });
+}
+
+/**
+ * These games' results (/api/sports/week?part=scores), asked by their ids for the days they're on: only the games you may see
+ * (shown, or with hiding off), and only once `enabled` (the page is up: scores come last). A change of the games keeps the results
+ * already in until the new ones land.
+ */
+export function useSportsScores(leagues: string[], from: string | null, to: string | null, events: string[], enabled = true) {
+  const extra = [...new Set(leagues)].sort().join(",");
+  const ids = [...new Set(events)].sort().join(",");
+  return useQuery({
+    queryKey: ["new-design", "sports-scores", extra, from, to, ids],
+    queryFn: () => get<{ games: GameResult[] }>(`/api/sports/week?part=scores&from=${from}&to=${to}&also=${encodeURIComponent(extra)}&events=${encodeURIComponent(ids)}`),
+    enabled: enabled && !!extra && !!ids && !!from && !!to,
+    staleTime: 60_000,
+    placeholderData: keepPreviousData,
+    retry: 1,
+  });
+}
+export type { GameResult } from "@/lib/sports/week-parts";
+import type { GameResult } from "@/lib/sports/week-parts";
+
 export function useSportsWeek(from: string | null, also: string[] = [], enabled = true, one: { only?: boolean; to?: string | null } = {}) {
   const extra = [...new Set(also)].sort().join(",");
   // `only`: just `also`'s leagues, to `to` (a league's page's week, docs/PLAN-sports-couch.md B1).
