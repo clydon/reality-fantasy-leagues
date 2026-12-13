@@ -1,0 +1,87 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
+import { Sheet } from "../ui/sheet";
+import { Btn } from "../ui/parts";
+import { paths } from "../routes";
+import { setShowAsker } from "./scores";
+
+// The user, 2026-12-13 (BACKLOG 471): at your own pace, showing a game's score "spoils it", so it locks you into the games you play
+// on it: "We should warn them however: have you started yet, do you need to edit your lineups or picks". Before any Show the score
+// (the game's card, Scores, the held sheet, the watch along: scores.tsx showScore), the server says which of your own-pace games it
+// would count as watched and what's still open in each (GET /api/sports/shown?event=: sports/lock-in.ts). None: the score shows at
+// once. Some: this sheet, the open move first ("Set my lineup first"), then Show the score (counted as watched there), or Not yet.
+
+type Lock = { leagueId: string; seasonId: string; name: string; episode: number; open: string | null };
+type Ask = { id: string; league: string; title: string | null; games: Lock[]; done: (v: "show" | "lock" | "no") => void };
+
+const MOVE: Record<string, { noun: string; set: string }> = {
+  lineup: { noun: "lineup", set: "Set my lineup first" },
+  pick: { noun: "pick", set: "Make my pick first" },
+  answers: { noun: "answers", set: "Answer first" },
+};
+
+const listOf = (xs: string[]) => (xs.length <= 1 ? (xs[0] ?? "") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
+
+export function ShowAsk() {
+  const [ask, setAsk] = useState<Ask | null>(null);
+  const router = useRouter();
+  const client = useQueryClient();
+  const open = useRef<Ask | null>(null);
+  useEffect(() => {
+    setShowAsker(async (id, league) => {
+      const res = await fetch(`/api/sports/shown?event=${encodeURIComponent(id)}`);
+      if (!res.ok) return "show";
+      const body = (await res.json()) as { title: string | null; games: Lock[] };
+      if (!body.games?.length) return "show";
+      return new Promise((done) => {
+        const a: Ask = { id, league, title: body.title, games: body.games, done: (v) => {
+          done(v);
+          open.current = null;
+          setAsk(null);
+          // A game counted as watched reads again: its points, its moves now closed.
+          if (v === "lock") void client.invalidateQueries({ queryKey: ["new-design"] });
+        } };
+        open.current = a;
+        setAsk(a);
+      });
+    });
+    return () => setShowAsker(null);
+  }, [client]);
+  if (!ask) return null;
+  const what = ask.title ? ask.title.replace(/^(.*?) at (.*)$/, (_, a: string, b: string) => `${a.split(" ").pop()} at ${b.split(" ").pop()}`) : "this game";
+  const first = ask.games.find((g) => g.open && MOVE[g.open]) ?? null;
+  const names = ask.games.map((g) => g.name);
+  return (
+    <Sheet open onOpenChange={(o) => !o && ask.done("no")} title="Watching it live?">
+      <div data-show-ask={ask.id} className="flex flex-col gap-2">
+        <p className="text-[15px] leading-normal text-muted-foreground">
+          Showing the score counts {what} as watched in {listOf(names)}: its points count for you as it plays.
+          {first ? ` Your ${MOVE[first.open!].noun}${ask.games.length > 1 ? ` in ${first.name}` : ""} locks when you do.` : ""}
+        </p>
+        {first && (
+          <Btn
+            tone="ink"
+            wide
+            className="mt-2"
+            data-show-ask-move
+            onClick={() => {
+              ask.done("no");
+              router.push(paths.gamePage(first.seasonId, first.leagueId));
+            }}
+          >
+            {MOVE[first.open!].set}
+          </Btn>
+        )}
+        <Btn tone={first ? "optional" : "ink"} wide className={first ? "" : "mt-2"} data-show-ask-show onClick={() => ask.done("lock")}>
+          Show the score
+        </Btn>
+        <Btn wide data-show-ask-not onClick={() => ask.done("no")}>
+          Not yet
+        </Btn>
+      </div>
+    </Sheet>
+  );
+}

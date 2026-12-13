@@ -124,7 +124,11 @@ function markFor(state: LeagueState, seat: Seat, seen: number): number | null {
  * seat isn't a late joiner's. Anyone else's copy is built from the finals alone, and cut at their mark besides.
  */
 function liveFor(state: LeagueState, seat: Seat, seen: number): boolean {
-  return markFor(state, seat, seen) === null && !StateLogic.GhostLogic.ownPace(state) && !StateLogic.GhostLogic.lateJoinOf(state, seat.playerId);
+  const lj = StateLogic.GhostLogic.lateJoinOf(state, seat.playerId) as { catchingUp?: boolean } | null;
+  // BACKLOG 471 (the user, 2026-12-13): at your own pace, a seat watching live (no mark of its own yet) or locked in by showing the
+  // score (caught up through it: GhostLogic.watchedLive) counts the game as it goes too; one catching up never does.
+  if (StateLogic.GhostLogic.ownPace(state)) return markFor(state, seat, seen) === null && (!lj || !lj.catchingUp);
+  return markFor(state, seat, seen) === null && !lj;
 }
 
 /**

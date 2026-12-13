@@ -129,7 +129,12 @@ export async function seenThrough(userId: string, seasonId: string, db: Queryabl
     [userId, seasonId]
   );
   const states = await leagueStates(seats.map((s) => s.id));
-  const held = seats.filter((s) => states.has(s.id)).map((s) => ({ lateJoiner: !!StateLogic.GhostLogic.lateJoinOf(states.get(s.id) as LeagueState, s.player_id) }));
+  // A seat at its own pace that you've caught up by showing every game begun (BACKLOG 471: locked in, GhostLogic.watchedLive) holds
+  // nothing back; one still catching up does.
+  const held = seats.filter((s) => states.has(s.id)).map((s) => {
+    const lj = StateLogic.GhostLogic.lateJoinOf(states.get(s.id) as LeagueState, s.player_id) as { catchingUp?: boolean } | null;
+    return { lateJoiner: !!lj && (!shownAll || !!lj.catchingUp) };
+  });
   if (sport && !held.some((s) => s.lateJoiner)) return EVERYTHING;
   return progressFrom(mark, true, held);
 }

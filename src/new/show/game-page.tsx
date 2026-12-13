@@ -309,7 +309,7 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
   // Round e3x: nothing counted for you yet while a result waits for you to show it: the table and your team say so, never a 0 each.
   // BACKLOG 471, 10: its one game under way and not counted for you (its score held: the spoiler shield), never a 0 each: at your
   // own pace its points come with its result, else from Show the score (the game's card, above) on.
-  const liveHeld = sportOne && begunOne && wg.early == null && !wg.over && wg.through < (wg.from ?? 1) ? (wg.ownPace ? "Points come in when you show the result after the game." : "Held: show the score to count the points as it goes.") : null;
+  const liveHeld = sportOne && begunOne && wg.early == null && !wg.over && wg.through < (wg.from ?? 1) ? "Held: show the score to count the points as it goes." : null;
   const heldWords = revealEp !== null && wg.through < (wg.from ?? 1) && revealEp >= (wg.from ?? 1) ? `Hidden until you show ${epName(show.words, revealEp, "short")}'s results.` : liveHeld;
   // Round e3b, the reveal (docs/design-round/e3b-reveal-spec.md): at your own pace your move for the episode comes before its reveal.
   // While it's undone the move is the card's primary and the reveal asks first (PaceAsk: have you started it?); once it's in, the

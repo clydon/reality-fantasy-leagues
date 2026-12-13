@@ -484,6 +484,8 @@ declare const StateLogic: {
     teamSize(state: LeagueState): number;
     /** A reason on refusal, else null. */
     begin(state: LeagueState, playerId: string, start: number, castawayIds: string[], opts?: { freeAgents?: boolean }): string | null;
+    /** Own pace: showing a game's score while it's played counts its episode watched for this seat (BACKLOG 471). */
+    watchedLive(state: LeagueState, playerId: string, n: number): boolean;
     markCaughtUp(state: LeagueState, playerId: string, seenThrough: number): void;
     /** A game at your own pace (docs/PLAN-own-pace-games.md): settings.ownPace, every seat a late joiner from the start. */
     ownPace(state: LeagueState): boolean;

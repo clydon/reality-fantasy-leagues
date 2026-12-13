@@ -27,9 +27,22 @@ function read(): Set<string> {
   return shown;
 }
 
+/** BACKLOG 471: who asks before a score is shown (sports/show-ask.tsx, mounted with the shell): your games at your own pace that
+ *  showing it would lock in. Null until it's mounted (a page without it shows at once). */
+let asker: ((id: string, league: string) => Promise<"show" | "lock" | "no">) | null = null;
+export function setShowAsker(f: typeof asker) {
+  asker = f;
+}
+
 /** Show this game's score for the visit (and tell the server, for the seasons you follow with it). Resolves once the server has it
- *  (a page counting the game from then on reads again after it: game-page.tsx). */
-export function showScore(id: string, league?: string): Promise<void> {
+ *  (a page counting the game from then on reads again after it: game-page.tsx). Asks first where it would lock in a game of yours at
+ *  your own pace (the asker): "no" shows nothing; "lock" shows it and counts it watched there. */
+export async function showScore(id: string, league?: string, o: { asked?: boolean; lockIn?: boolean } = {}): Promise<void> {
+  if (!o.asked && asker && league) {
+    const said = await asker(id, league).catch(() => "show" as const);
+    if (said === "no") return;
+    return showScore(id, league, { asked: true, lockIn: said === "lock" });
+  }
   dropped.delete(id);
   noteSeen(id);
   const s = new Set(read());
@@ -42,7 +55,7 @@ export function showScore(id: string, league?: string): Promise<void> {
   }
   listeners.forEach((l) => l());
   if (!league) return Promise.resolve();
-  return fetch("/api/sports/shown", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ league, event: id }) }).then(
+  return fetch("/api/sports/shown", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ league, event: id, ...(o.lockIn ? { lockIn: true } : {}) }) }).then(
     () => undefined,
     () => undefined
   );

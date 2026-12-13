@@ -6,6 +6,7 @@ import { NavMotion } from "./nav";
 import { TuneIn } from "./tune-in";
 import { ToastHost } from "./ui/toast";
 import { WatchReturn } from "./show/watch-return";
+import { ShowAsk } from "./sports/show-ask";
 
 // The new design's frame (docs/PLAN-new-design.md step 0c), around every one of its routes: the phone column
 // (new.css), the theme (Night, Studio or Match phone, step 15 part 4: appearance.tsx; drawn on <html> before the first paint by
@@ -30,6 +31,8 @@ export function NewShell({ children }: { children: ReactNode }) {
     <div className="nd">
       {children}
       <ToastHost />
+      {/* BACKLOG 471: Show the score asks first where it would lock in a game at your own pace (sports/show-ask.tsx). */}
+      <ShowAsk />
       <Suspense fallback={null}>
         <WatchReturn />
       </Suspense>

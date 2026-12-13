@@ -10672,6 +10672,19 @@ class GhostLogic {
     team.ids.forEach(id => Core.addOwner(state, id, p.id));
   }
   // Their mark reached the latest results (or they jumped there): from now on they play live.
+  // The user, 2026-12-13 (BACKLOG 471): at your own pace, showing a game's score while it's played locks you in, "since the score is
+  // now spoiled": episode `n` counts as watched for this seat (its mark there, caught up), so its moves for it close and its points
+  // count as the game goes; at the game's first results settlePace leaves it caught up. Never back. True when it moved.
+  static watchedLive(state, playerId, n){
+    const p = Core.getPlayer(state, playerId);
+    if(!p || !GhostLogic.ownPace(state) || !Number.isInteger(n)) return false;
+    const start = startEpisode(state);
+    const lj = p.lateJoin;
+    const seen = lj && Number.isInteger(lj.seenThrough) ? lj.seenThrough : (start === null ? 0 : start - 1);
+    if(lj && !lj.catchingUp && seen >= n) return false;
+    p.lateJoin = { ...(lj || {}), startEpisode: lj && Number.isInteger(lj.startEpisode) ? lj.startEpisode : (start === null ? 1 : start), catchingUp: false, seenThrough: Math.max(seen, n) };
+    return true;
+  }
   static markCaughtUp(state, playerId, seenThrough){
     const lj = GhostLogic.lateJoinOf(state, playerId);
     if(lj && lj.catchingUp && seenThrough >= SpoilerLogic.latestWithResults(state)) lj.catchingUp = false;

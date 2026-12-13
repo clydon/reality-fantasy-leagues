@@ -781,8 +781,15 @@ async function matchupGame(r) {
       await show.waitFor({ timeout: 30000 }).catch(() => {});
       if (!(await show.isVisible().catch(() => false))) return log(`  ${seat.label}: no Show the score on the game's card`);
       await show.click();
+      // At your own pace it asks first (BACKLOG 471: sports/show-ask.tsx): the sheet shot, then Show the score (locked in).
+      const ask = p.locator("[data-show-ask]").first();
+      if (await ask.waitFor({ timeout: 6000 }).then(() => true).catch(() => false)) {
+        await E2E.shot(p, path.join(OUT, "mark-mid", "live-0-show-ask.jpg")).catch(() => {});
+        r.showAsk = { said: (await ask.innerText()).replace(/\s+/g, " ").slice(0, 300) };
+        await p.locator("[data-show-ask-show]").first().click();
+      } else if (PACE === "own") r.problems.push(`${seat.label}: Show the score at your own pace asked nothing`);
       await p.waitForTimeout(3000);
-      log(`  ${seat.label} showed the score at halftime`);
+      log(`  ${seat.label} showed the score at halftime${r.showAsk ? " (asked first)" : ""}`);
     });
   });
   await step("final", ev.endMs + 30 * MIN, 0, () => reveals("final"));
@@ -844,13 +851,16 @@ async function matchupAtMark(r, mark, k, { dirName = `mark-${mark}`, into = r.ma
     // its own copy (own pace) once it has, and nothing before.
     // At the live pace a seat that has shown the game has seen it, whatever its season mark says (guard.ts shownBegun: every game begun
     // shown is seen; a reveal after that has nothing left to move the mark by).
-    const shownGame = PACE !== "own" && !!(await one("SELECT 1 FROM sports_shown WHERE user_id = $1 AND event_id = $2", [seat.userId, EVENT]));
+    const ljMid = S().GhostLogic.lateJoinOf(st, r.pids[seat.username]);
+    const lockedIn = PACE !== "own" || !!(ljMid && !ljMid.catchingUp && ljMid.seenThrough >= k);
+    const shownGame = lockedIn && !!(await one("SELECT 1 FROM sports_shown WHERE user_id = $1 AND event_id = $2", [seat.userId, EVENT]));
     const seen = shownGame && (mark === "final" || mark === "end") ? Math.max(await seenOf(r, seat, st), k) : await seenOf(r, seat, st);
     const view = seen < k ? S().GhostLogic.viewFor(st, pid, k - 1) : PACE === "own" ? S().GhostLogic.viewFor(st, pid, seen) : st;
     const rows = S().computeScores(view).map((x) => ({ id: x.playerId, name: nameOf(x.playerId), total: x.total }));
     // BACKLOG 471, 10: at halftime a seat at the live pace that has shown the game's score sees its points so far (live lines), read
     // the engine's way just before and just after its page (the tape's clock runs on: a play may land between); every other seat a dash.
-    const shownLive = mark === "mid" && PACE !== "own" && !!(await one("SELECT 1 FROM sports_shown WHERE user_id = $1 AND event_id = $2", [seat.userId, EVENT]));
+    // At your own pace only a seat locked in by showing it (caught up through the game: GhostLogic.watchedLive) counts it live.
+    const shownLive = mark === "mid" && lockedIn && !!(await one("SELECT 1 FROM sports_shown WHERE user_id = $1 AND event_id = $2", [seat.userId, EVENT]));
     const liveRows = async () => {
       const { readyLeague } = harness().tsApp("lib/server/league-read");
       return S().computeScores(await readyLeague(r.leagueId, await stateOf(r.leagueId), { live: true })).map((x) => ({ id: x.playerId, name: nameOf(x.playerId), total: x.total }));

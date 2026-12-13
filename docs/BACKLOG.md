@@ -980,8 +980,13 @@ game already played scores again; tests/sports-one-game-lineup.test.js; matchup-
 at Patriots kicks off in about an hour · Your team: Allen, Henry and Shakir"); the joins' notices as one (push-core.js keep's `fold`:
 "Fan, Drive-by and Forgetter joined Game-night draft", one bell row, one notice on the phone); the draft's push says the pick; the held
 seat's line "4 playing · score held"; one look for Home's faces (the couch's people: Your shows' bands, the scores) and a page's look
-for every face stack, you first. **Left, with why:** live points at your own pace (showing the score mid-game would have to count as
-watching it: the user's call); a halftime push (it can only go to seats who've shown the score); the draft list's "–" while the shield
+for every face stack, you first. **Then own pace (the user, 2026-12-13: "since the score is now spoiled they should be locked into any
+games they were in ... We should warn them however"):** any Show the score asks first where it would lock in a game of yours at your
+own pace (sports/show-ask.tsx, mounted with the shell; GET /api/sports/shown?event=, sports/lock-in.ts): "Watching it live? Showing the
+score counts Bills at Patriots as watched in Game-night draft: its points count for you as it plays", the open move first ("Your
+lineup locks when you do · Set my lineup first"), then Show the score or Not yet; showing it locks you in (GhostLogic.watchedLive: the
+seat caught up through it, its moves closed, the membership's mark as a reveal writes it) and its points count live (season-games.ts
+liveFor, guard.ts: a seat caught up that way holds nothing back). **Left, with why:** a halftime push (it can only go to seats who've shown the score); the draft list's "–" while the shield
 holds last week (the provider's earlier answer fills it in production). **Noticed (the test bank):** `explore` without `--base=matchup` read the run as another base's (no tape clock, no sports rows):
 a run now refuses another base's flags (e2e-play.js load); seats shared between runs carried one run's Show the score into another
 (isolateShown, at a fresh start and after a restore). **Open (as first listed, for the record):** live points on the game page during the game (halftime looks like before
