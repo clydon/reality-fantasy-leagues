@@ -947,7 +947,8 @@ is the engine, bingo, trivia and the reveal, in the sheets every signed-in page 
 projections read** (b1378d17, pushed): every football game's read took Sleeper's whole week from the cache (2-5 s a hub read on
 production); kept cut to what we read (108 KB) and in memory. **Only the calls it needs (the user: "make sure we only use calls we need
 and when we need it"):** the home says `sports` (anything of yours a sport); false, and the hub asks none of its sports reads (a
-shows-only member's fresh load: 3 calls, from about 12; a fan's 13, from 15). Cut for everyone: the league's results unless a game of
+shows-only member's fresh load: 3 calls, measured; 9 before by the code's count, not measured (the commit's "about 12" was a
+guess); a fan's 13, from 15, both measured). Cut for everyone: the league's results unless a game of
 yours is on or just over (the slowest read); Up next's own second week (it reads the strip's); the couch's teams asked by the closed
 Add a show or team sheet on every signed-in page; the week asked once your teams and games are both in. **Open, the user's call:**
 Home's week read covers every pro league (about 35 day-scoreboards) though the strip shows only your teams' games: limited to your
