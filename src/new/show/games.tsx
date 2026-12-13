@@ -173,7 +173,7 @@ function YourGamesHere({ show }: { show: ShowData }) {
   // The cards' people, one colour each across the couch (people-look.tsx): the couch's games you don't play too (a watcher's cards).
   const watchOn = show.header?.show.kind !== "sport" && !!show.couch && !show.solo && !show.readOnly;
   const others = useCouchOthers(show.header?.seasonId ?? "", watchOn ? (show.couch?.id ?? null) : null);
-  const look = usePeopleLook([...(show.play ?? []), ...(others.data?.games ?? [])].flatMap((g) => g.table.map((r) => r.userId ?? r.playerId)));
+  const look = usePeopleLook([...(show.play ?? []), ...(others.data?.games ?? [])].flatMap((g) => g.table.map((r) => ({ id: r.userId ?? r.playerId, name: r.name }))));
   return (
     <LookProvider look={look}>
       {launcher ? (

@@ -141,8 +141,9 @@ export function notifyDraftTurn(leagueId: string, state: LeagueState, actorUserI
       userIds,
       seasonId: ls.seasonId,
       message: {
-        title: "You're on the clock",
-        body: `It's your turn to draft in ${ls.leagueName}.`,
+        // BACKLOG 471, 11: which pick it is (a 3-round draft sent the same words three times: the review's "repeated").
+        title: turn.personalPickNumber ? `Your pick: round ${turn.personalPickNumber}` : "You're on the clock",
+        body: turn.overallPickNumber ? `Pick ${turn.overallPickNumber} in ${ls.leagueName}: it's your turn.` : `It's your turn to draft in ${ls.leagueName}.`,
         url: link("/draft", leagueId),
         next: ls.seasonId ? `/show/${ls.seasonId}/draft?game=${leagueId}` : "/home",
         tag: `draft-${leagueId}`,

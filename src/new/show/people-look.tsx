@@ -20,19 +20,32 @@ import { isBotSeat } from "../ui/bot-seats";
 export interface Look {
   colour: (id: string) => string;
   picture: (id: string) => string | null;
+  /** Their letter on a face: two where two here share the first ("Fa", "Fo": BACKLOG 471, 12), else the first. */
+  initial: (id: string, name: string) => string;
 }
 
+const firstLetter = (name: string) => name.trim().slice(0, 1).toUpperCase();
+
 /** One colour each for these people (user ids, else seat ids), distinct across them wherever the palette allows. */
-export function usePeopleLook(ids: string[]): Look {
+export function usePeopleLook(seats: (string | { id: string; name: string })[]): Look {
   const faces = useFaces();
+  const ids = seats.map((x) => (typeof x === "string" ? x : x.id));
   // Sorted, so a reveal that reorders the standings never repaints anyone.
   const key = [...new Set(ids)].sort().join(",");
+  // Each one's name, for the letters two share (a seat named once is enough).
+  const names = [...new Map(seats.filter((x): x is { id: string; name: string } => typeof x !== "string").map((x) => [x.id, x.name])).entries()].sort().map(([id, n]) => `${id}=${n}`).join("|");
   return useMemo(() => {
     const people = key ? key.split(",") : [];
     const colours = new Map<string, string>();
+    // A chosen colour is its chooser's, unless someone here chose it first (BACKLOG 471, 12: two test seats who both chose blue were
+    // one blue in one table): the second takes the next one nobody here has, as someone who didn't choose does.
+    const chosen = new Set<string>();
     for (const id of people) {
       const c = paletteColour(faces.get(id)?.colour);
-      if (c) colours.set(id, c);
+      if (c && !chosen.has(c)) {
+        colours.set(id, c);
+        chosen.add(c);
+      }
     }
     // Those who didn't choose keep their id's colour while it's theirs alone here, else take the first one nobody here has.
     const taken = new Set(colours.values());
@@ -43,14 +56,28 @@ export function usePeopleLook(ids: string[]): Look {
       colours.set(id, pick);
       taken.add(pick);
     }
+    // Two letters where two share the first, while those two letters tell them apart.
+    const nameOf = new Map(names ? names.split("|").map((x) => [x.slice(0, x.indexOf("=")), x.slice(x.indexOf("=") + 1)] as [string, string]) : []);
+    const byLetter = new Map<string, string[]>();
+    for (const [id, n] of nameOf) byLetter.set(firstLetter(n), [...(byLetter.get(firstLetter(n)) ?? []), id]);
+    const letters = new Map<string, string>();
+    for (const group of byLetter.values()) {
+      if (group.length < 2) continue;
+      const two = group.map((id) => {
+        const n = nameOf.get(id)!.trim();
+        return `${n.slice(0, 1).toUpperCase()}${n.slice(1, 2).toLowerCase()}`;
+      });
+      if (new Set(two).size === two.length) group.forEach((id, i) => letters.set(id, two[i]));
+    }
     return {
+      initial: (id: string, name: string) => letters.get(id) ?? firstLetter(name),
       colour: (id: string) => colours.get(id) ?? colourOf(id, faces.get(id)?.colour),
       picture: (id: string) => {
         const p = faces.get(id)?.picture;
         return p != null ? pictureUrl(id, p) : null;
       },
     };
-  }, [key, faces]);
+  }, [key, names, faces]);
 }
 
 const LookContext = createContext<Look | null>(null);
@@ -65,7 +92,7 @@ export function useLook(): Look {
 export function useLookOrNull(): Look | null {
   return useContext(LookContext);
 }
-const FALLBACK: Look = { colour: (id) => colourOf(id), picture: () => null };
+const FALLBACK: Look = { colour: (id) => colourOf(id), picture: () => null, initial: (_id, name) => firstLetter(name) };
 
 /** A person on the couch as the mock's square tile: their colour, their initial or picture; yours ringed in the chyron (the page's
  *  "you"); out, quiet. Always beside their name (a face never stands alone): the tile itself is hidden from screen readers. */
@@ -73,15 +100,16 @@ export function PersonTile({ id, name, size = 30, you = false, out = false, bot 
   const look = useLook();
   const robot = bot || isBotSeat(id);
   const pic = robot ? null : look.picture(id);
+  const letter = look.initial(id, name);
   return (
     <span
       aria-hidden
       data-person-tile={you ? "you" : ""}
       className={`type-num relative grid flex-none place-items-center overflow-hidden rounded-[7px] ${out ? "bg-secondary text-muted-foreground" : "text-[#121018]"} ${you ? "shadow-[0_0_0_2px_var(--background),0_0_0_4.5px_var(--chyron-line)]" : ""}`}
-      style={{ width: size, height: size, fontSize: Math.round(size * 0.55), background: out ? undefined : look.colour(id) }}
+      style={{ width: size, height: size, fontSize: Math.round(size * (letter.length > 1 ? 0.42 : 0.55)), background: out ? undefined : look.colour(id) }}
     >
       {/* A computer player (slice 5; the user: "a robot nameplate profile picture"): a robot face in its own colour, never an initial. */}
-      {robot ? <Bot data-bot-face style={{ width: Math.round(size * 0.62), height: Math.round(size * 0.62) }} strokeWidth={2.2} /> : name.slice(0, 1).toUpperCase()}
+      {robot ? <Bot data-bot-face style={{ width: Math.round(size * 0.62), height: Math.round(size * 0.62) }} strokeWidth={2.2} /> : letter}
       {pic && !out && (
         // eslint-disable-next-line @next/next/no-img-element -- a tiny private picture the browser keeps for good (?v=)
         <img src={pic} alt="" draggable={false} className="absolute inset-0 size-full object-cover" />

@@ -7,7 +7,7 @@ import { Avatar } from "../ui/bars";
 import { toast } from "../ui/toast";
 import { useLiveGame, useOpenSportLive, useSides } from "./live-view";
 import { PlayPlate, TeamMark } from "./parts";
-import { clockOf, dayOf, useGameScore } from "./scores";
+import { clockOf, dayOf, showScore, useGameScore } from "./scores";
 import type { Side } from "./live-strip";
 
 // A one-game sports game's page (decisions.md 2026-11-30, "A sports game's place"; the mock: .impeccable/mocks/season-page): the game
@@ -40,13 +40,15 @@ function scoreOf(game: NonNullable<ReturnType<typeof useLiveGame>>): Record<stri
   return game.situation?.status === "in" ? { ...st.score, ...game.situation.scores } : st.score;
 }
 
-export function SportGameCard({ seasonId, episode, league }: { seasonId: string; episode: number | null; league: string }) {
+/** `onShown`: after Show the score (a held game's), once the server has it: a page that counts the game from then on reads again. */
+export function SportGameCard({ seasonId, episode, league, onShown }: { seasonId: string; episode: number | null; league: string; onShown?: () => void }) {
   const ev = useEpisodeGames(seasonId, episode).data?.games.find((x) => x.league === league) ?? null;
   if (!ev) return <div aria-busy className="relative mx-4 mt-4 h-[200px] animate-pulse rounded-[10px] bg-card" />;
-  return <GameCardOf league={ev.league} event={ev.event} />;
+  return <GameCardOf league={ev.league} event={ev.event} onShown={onShown} />;
 }
 
-function GameCardOf({ league, event }: { league: string; event: string }) {
+function GameCardOf({ league, event, onShown }: { league: string; event: string; onShown?: () => void }) {
+  const [showing, setShowing] = useState(false);
   const game = useLiveGame(league, event);
   const sides = useSides(league, game);
   const at = game?.startsAt != null ? new Date(game.startsAt).toISOString() : null;
@@ -66,6 +68,22 @@ function GameCardOf({ league, event }: { league: string; event: string }) {
           {held && <Eye className="size-4" aria-hidden />}
           {top}
         </b>
+        {/* BACKLOG 471, 10: a held game's one way out here besides its watch along (every held game offers both: scores.tsx). */}
+        {held && onShown && (
+          <button
+            type="button"
+            data-show-score={event}
+            disabled={showing}
+            onClick={async () => {
+              setShowing(true);
+              await showScore(event, league);
+              onShown();
+            }}
+            className="nd-press -my-1 inline-flex h-11 items-center gap-1.5 rounded-[3px] px-3 text-[14px] font-semibold outline-1 -outline-offset-1 outline-edge disabled:opacity-60"
+          >
+            <Eye className="size-4" aria-hidden /> {showing ? "Showing…" : "Show the score"}
+          </button>
+        )}
       </div>
       {sides.map((s, i) => (
         <div key={s.id} className={`flex min-h-14 items-center gap-3 px-3.5 ${i ? "border-t border-border" : ""} ${over && !held && lead && lead !== s.id ? "text-muted-foreground" : ""}`}>

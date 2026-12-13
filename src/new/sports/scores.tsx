@@ -27,8 +27,9 @@ function read(): Set<string> {
   return shown;
 }
 
-/** Show this game's score for the visit (and tell the server, for the seasons you follow with it). */
-export function showScore(id: string, league?: string) {
+/** Show this game's score for the visit (and tell the server, for the seasons you follow with it). Resolves once the server has it
+ *  (a page counting the game from then on reads again after it: game-page.tsx). */
+export function showScore(id: string, league?: string): Promise<void> {
   dropped.delete(id);
   noteSeen(id);
   const s = new Set(read());
@@ -40,7 +41,11 @@ export function showScore(id: string, league?: string) {
     /* private mode: kept in memory for the visit */
   }
   listeners.forEach((l) => l());
-  if (league) void fetch("/api/sports/shown", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ league, event: id }) }).catch(() => {});
+  if (!league) return Promise.resolve();
+  return fetch("/api/sports/shown", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ league, event: id }) }).then(
+    () => undefined,
+    () => undefined
+  );
 }
 
 // The games you've shown, from your account (the spoiler shield, BACKLOG 427: GET /api/sports/held), into this visit's: a reveal on
@@ -278,7 +283,7 @@ export function ShowScore({ id, league, className = "" }: { id: string; league?:
       data-show-score={id}
       onClick={(e) => {
         e.stopPropagation();
-        showScore(id, league);
+        void showScore(id, league);
       }}
       className={`nd-press inline-flex h-11 items-center gap-1.5 rounded-[3px] px-3 text-detail font-semibold outline-1 -outline-offset-1 outline-edge ${className}`}
     >

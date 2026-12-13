@@ -42,10 +42,14 @@ export function useSportsDay(couchId: string | null) {
     if (s.show.kind !== "sport" || !s.upNext?.airAt || !s.sportsLeague || s.sportsSlate) return null;
     const at = Date.parse(s.upNext.airAt);
     const sides = s.gameNames?.[s.upNext.number]?.sides;
+    // BACKLOG 471, 10: a season of chosen games (a one-game draft's) names no sides: its game by its title ("Buffalo Bills at New
+    // England Patriots"), never the first of its league's at that minute (Home's hero said Browns at Bears).
+    const title = !sides ? (s.upNext.title ?? "").toLowerCase() : "";
+    const named = (g: WeekGame) => !title || g.sides.every((x) => title.includes(x.name.toLowerCase()));
     return (
       (week?.days ?? [])
         .flatMap((d) => d.games)
-        .find((g) => g.league === s.sportsLeague && g.at && Math.abs(Date.parse(g.at) - at) < 60_000 && (!sides || g.sides.every((x) => sides.includes(x.id)))) ?? null
+        .find((g) => g.league === s.sportsLeague && g.at && Math.abs(Date.parse(g.at) - at) < 60_000 && (sides ? g.sides.every((x) => sides.includes(x.id)) : named(g))) ?? null
     );
   };
   const fansOf = (g: WeekGame, side: number): Fan[] => ours.get(`${g.league}|${g.sides[side].id}`)?.followers ?? [];

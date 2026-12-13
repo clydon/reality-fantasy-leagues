@@ -1,6 +1,7 @@
 "use client";
 
 import { bySlots, slotsFor, slotWord } from "./slot-words";
+import { statWords } from "./rule-text";
 import { epName } from "@/lib/game/show-words";
 import { matchSlots } from "@/lib/lineup-slots";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
@@ -504,7 +505,7 @@ function PostBet({ g, episode, words, onSaved }: { g: GameView; episode: number;
 // ---------- your team ----------
 
 /** Your castaways (or players): each a face, how they stand, their points so far in this game; a face opens them. */
-export function YourTeam({ g, words, exclusive, onFace, onSheet, held = false }: { g: GameView; words: ShowData["words"]; exclusive: boolean; onFace: (id: string) => void; onSheet: () => void; held?: boolean }) {
+export function YourTeam({ g, words, exclusive, onFace, onSheet, held = false, league = null }: { g: GameView; words: ShowData["words"]; exclusive: boolean; onFace: (id: string) => void; onSheet: () => void; held?: boolean; league?: string | null }) {
   const r = g.you;
   if (!r || !r.team.length) return null;
   // A game with a lineup (Weekly Lineup, best ball: the table's weeks): only who started scores, so each number is what they scored
@@ -555,6 +556,12 @@ export function YourTeam({ g, words, exclusive, onFace, onSheet, held = false }:
                 <span className="min-w-0 flex-1">
                   <b className={`block truncate text-[16px] font-semibold ${c.knocked || !yours ? "text-muted-foreground" : ""}`}>{c.name}</b>
                   <small className="block text-[13px] text-muted-foreground">{line}</small>
+                  {/* BACKLOG 471, 10: a sport's player's newest game, what scored (a game being played: so far). */}
+                  {!held && yours && league && c.stats?.length ? (
+                    <small className="block truncate text-[13px] text-foreground/85" data-team-stats={id}>
+                      {statWords(c.stats, league)}
+                    </small>
+                  ) : null}
                 </span>
                 {paid ? (
                   <PriceEnd points={points} paid={paid} />

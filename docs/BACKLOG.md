@@ -948,9 +948,22 @@ watched (the reveal and the pace clock mark the score shown: held.ts remember, s
 player's own points under Your team; How you win and Pace in the game's words; the computer player drafting by each player's season so
 far at the game's table (sports/cast-values.ts, stamped `castValues`, read by bot-logic.js ratings); "Any that score" held to the
 positions a lineup takes (your-way.ts scoringPositions, a `position` property filter); positions in the team picture, no Who scores on
-one game. **Still open:** live points during the game; the draft list's "–" while the shield holds last week (the provider's earlier
-answer fills it in production); Home; seat colours and initials; notifications after the draft; positions as a lineup's slots; a
-captain. **Open (as first listed, for the record):** live points on the game page during the game (halftime looks like before
+one game. **Then 10 to 12 (the user's "Continue", 2026-12-13; docs/design-round/e3x-live.md):** points live while the game is played,
+for a seat that has shown its score (guard.ts `shownBegun`: every game begun past your mark, or under way inside it, shown is seen, as
+Show sports scores is; live-lines.ts then counts it as it goes, at the live pace); the one game's own card on its page (its score and
+clock, held as the shield holds it, Show the score on it, the watch along) where "Under way · Game 1" was; your place so far, Standings
+"so far", each player's stats ("2 pass TDs · 35 rush yds", game-view.ts `stats`, rule-text.tsx `statWords`); a held seat's dashes; a
+season of chosen games ends with its last game from the start (air-times.ts: "One game" while it's played, not "All season"); the Games
+tab's row ("3rd of 4 · 13.7 so far", Held); Home: its hero on your game (sports-day.ts matched the first game at that minute: Browns at
+Bears) and a row under the scores for each sports game of yours on or just over (hub/your-sport-games.tsx: so far, Held, who won); the
+draft's push says the pick ("Your pick: round 2", "Pick 6 in …"); one colour each and two letters where two share one ("Fa", "Fo") on a
+sport's page and every face stack (people-look.tsx; a chosen colour kept by the first to have it there), you first in a stack.
+**Still open:** at your own pace no live points (its points come with the reveal after the game: a design question, the seat's copy is
+the engine's viewer copy); the draft list's "–" while the shield holds last week (the provider's earlier answer fills it in production);
+the joins' notices as one ("Fan, Drive-by and Forgetter joined": a notice's words differ by reader), a push before kickoff with your
+team, the halftime push; the held seat's hero still says "nothing counted yet" (its table says Held); positions as a lineup's slots; a
+captain. **Noticed (the test bank, left for E3's tools):** `explore` restores a checkpoint's rows but not the tape's clock (looks do:
+the tape served the final at "mid"; set by hand here); a restore kept `sports_shown` rows written after the checkpoint. **Open (as first listed, for the record):** live points on the game page during the game (halftime looks like before
 kickoff); the live seat's final says "2nd of 4 · behind" and "Drive-by still plays G 1" while others haven't watched (own pace's settle
 on a sport's one game: the game is over, only the watching isn't); unrevealed seats see a bold 0 for everyone (reads as a tie: say
 hidden); the Games tab's result row says "Hidden · Show" after you've revealed it, and miscounts computer players ("Just you" in a game of

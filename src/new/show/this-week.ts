@@ -321,10 +321,11 @@ export function thisWeek(g: GameView, c: WeekContext): WeekCard | null {
     stand: null,
     // Before its first episode counts everyone's level: how many are playing, never a place (round 5's check). Knocked out
     // (Round 5, BACKLOG 47): the finish, never a chase; the strip says the cut and who plays on.
+    // BACKLOG 471, 10: a game being counted as it's played: your place so far.
     state:
-      g.from === null || g.through < g.from
+      g.from === null || (g.through < g.from && !(g.early != null && g.early >= g.from))
         ? `${g.players} playing · nothing counted yet`
-        : g.twists?.outAfter != null ? `${place} of ${g.players} · ${total} · out` : `${place} of ${g.players} · ${total}${gap && gap > 0 ? ` · ${gapWords(gap)} behind ${first(above!.name)}` : me.place === 1 && !me.rank.startsWith("T") ? " · in front" : ""}`,
+        : g.twists?.outAfter != null ? `${place} of ${g.players} · ${total} · out` : `${place} of ${g.players} · ${total}${g.early != null ? " so far" : ""}${gap && gap > 0 ? ` · ${gapWords(gap)} behind ${first(above!.name)}` : me.place === 1 && !me.rank.startsWith("T") ? " · in front" : ""}`,
     tone: g.over ? "over" : due ? "due" : behind ? "behind" : "plain",
     score: null,
     mine: g.lineup?.starters ?? null,

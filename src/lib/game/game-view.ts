@@ -45,6 +45,9 @@ export interface CastFace {
   place: number | null;
   /** Their points so far as this game counts them (Outlast: the boot order; Weekly Lineup: what they did). */
   points: number | null;
+  /** BACKLOG 471, 10: a sport's player's newest counted game at this game's table, its stats that scored most first (up to three),
+   *  a game being played's so far: "118 pass yds · 1 pass TD" beside their points. Absent for a show, or before their first line. */
+  stats?: { key: string; value: number; points: number }[];
 }
 
 export interface TableRow {
@@ -361,6 +364,9 @@ export interface GameView extends GameRefIn {
   /** Round e3x: the episode it plays through as the data has it (StateLogic.lastEpisode: its end, else a sport's season's last once
    *  that's known), so a page never promises a game after it ("Waiting for Game 2" on a one-game draft). */
   last?: number | null;
+  /** BACKLOG 471, 10: the episode counted so far while its game is being played (a sport's live lines, early: StatsLogic's
+   *  statEarly), for this viewer; null when none is. Its points are in the totals, provisional until its final. */
+  early?: number | null;
   /** Its draft before it starts (draft-soon.ts): when it starts by itself, why it can't yet, who starts it, whether that's due. */
   draftSoon: DraftSoon | null;
   /** Round e3n: a snake draft under way (its picks being made): nobody has a team yet, the draft is the move. */
@@ -603,6 +609,7 @@ export function gameView(game: GameRefIn, full: LeagueState, playerId: string | 
     phase: null,
     to: end,
     last,
+    early: earlyOf(view),
     over,
     waitingOn,
     // A draft that hasn't started (docs/design-round/draft-start-spec.md): the strip's "Waiting for Riley to start the draft".
@@ -905,12 +912,36 @@ function athletePoints(view: LeagueState): Map<string, number> {
   return out;
 }
 
+/** The episode a sport's game counts so far (its lines early, a game being played), as this copy has it, else null. */
+function earlyOf(view: LeagueState): number | null {
+  if (!StateLogic.StatsLogic.on(view)) return null;
+  const ep = view.episodes.filter((e) => e.statEarly === true && !!e.statLines && StateLogic.inPlay(view, e.number)).sort((a, b) => b.number - a.number)[0];
+  return ep ? ep.number : null;
+}
+
+/** Each player's newest counted line at the game's table (early or final), its parts that scored most first, up to three. */
+function athleteLines(view: LeagueState): Map<string, { key: string; value: number; points: number }[]> {
+  const out = new Map<string, { key: string; value: number; points: number }[]>();
+  const eps = view.episodes.filter((e) => !!e.statLines && StateLogic.inPlay(view, e.number)).sort((a, b) => b.number - a.number);
+  for (const c of view.castaways) {
+    for (const ep of eps) {
+      const line = StateLogic.StatsLogic.lineOf(view, ep, c.id) as { parts: { stat: string; value: number; points: number }[] } | null;
+      if (!line) continue;
+      const parts = line.parts.filter((x) => x.points && x.value).sort((a, b) => Math.abs(b.points) - Math.abs(a.points)).slice(0, 3);
+      if (parts.length) out.set(c.id, parts.map((x) => ({ key: x.stat, value: x.value, points: StateLogic.roundPoints(x.points) })));
+      break;
+    }
+  }
+  return out;
+}
+
 /** Every castaway as this copy of the league shows them (the waivers' faces too, waiver-view.ts). */
 export function castOf(view: LeagueState): CastFace[] {
   const pieces = StateLogic.piecesOf(view);
   // A game scored by a sport's stats: an athlete's points are their stat lines', not a show's moments (they have none: every
   // athlete read "0 pts" on the lineup sheet; found by the gameplay explorer, 2026-11-14, BACKLOG 74).
   const stats = StateLogic.StatsLogic.on(view) ? athletePoints(view) : null;
+  const lines = stats ? athleteLines(view) : null;
   const episode = new Map(view.episodes.map((e) => [e.id, e.number]));
   const tribes = new Map((view.tribes || []).map((t) => [t.id, t]));
   const outlast = pieces.hasRoster && !pieces.hasActiveRoster;
@@ -939,6 +970,7 @@ export function castOf(view: LeagueState): CastFace[] {
       place: left && c.placementOrder ? view.castaways.length - c.placementOrder + 1 : null,
       // Round e3x: a sport's stats first (a draft where everyone counts read a show's place points: "1" beside each player).
       points: stats ? (stats.get(c.id) ?? 0) : outlast ? castawayPoints(view, c) : pieces.hasActiveRoster ? castawayEventStats(view, c.id).total : null,
+      ...(lines?.get(c.id) ? { stats: lines.get(c.id) } : {}),
     };
   });
 }

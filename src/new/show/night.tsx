@@ -750,7 +750,7 @@ export function YourNight({ show, open, inChapter = false }: { show: ShowData; o
   const playing = show.games.some((g) => g.yourRole);
   const seasonId = show.header?.seasonId ?? "";
   // The board's people, one colour each across the couch (people-look.tsx), as on a game's page.
-  const look = usePeopleLook((show.play ?? []).flatMap((g) => g.table.map((r) => r.userId ?? r.playerId)));
+  const look = usePeopleLook((show.play ?? []).flatMap((g) => g.table.map((r) => ({ id: r.userId ?? r.playerId, name: r.name }))));
   const couchId = show.couch?.id ?? null;
   const archive = useSeasonArchive(seasonId, couchId, null, !!seasonId && playing);
   const [quickAll, setQuickAll] = useState(false);
@@ -850,7 +850,7 @@ export function CouchGames({ show, open }: { show: ShowData; open: (d: Door) => 
   const others = useCouchOthers(seasonId, on ? couchId : null);
   const joins = useCouchGames(couchId, on);
   const [opened, setOpened] = useState<string | null>(null);
-  const look = usePeopleLook((others.data?.games ?? []).flatMap((g) => g.table.map((r) => r.userId ?? r.playerId)));
+  const look = usePeopleLook((others.data?.games ?? []).flatMap((g) => g.table.map((r) => ({ id: r.userId ?? r.playerId, name: r.name }))));
   if (!on || !n) return null;
   const games = (others.data?.games ?? []).filter((g) => !g.stageOf && !oneGame(g));
   if (!games.length) return null;

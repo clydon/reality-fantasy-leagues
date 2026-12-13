@@ -725,7 +725,7 @@ export function SeasonGrid({ g, m, words, due, drill, tiles = false, onPerson, h
         </button>
       )}
       <p className="mt-2.5 text-[13px] leading-[1.4] text-muted-foreground">
-        {held ? held : eps.length || p.kind === "staged" ? keyLine(g, words) : m.phase === "before" ? `It fills in from the first ${words.episode.toLowerCase()} with results, as far as you've watched.` : "Nothing counted yet, as far as you've watched."}
+        {held ? held : g.early != null && g.last != null && g.early === g.last ? "Points so far, as the plays come in: the final box score settles them." : eps.length || p.kind === "staged" ? keyLine(g, words) : m.phase === "before" ? `It fills in from the first ${words.episode.toLowerCase()} with results, as far as you've watched.` : "Nothing counted yet, as far as you've watched."}
         {[m.couch.note, m.couch.players > all.length ? `${m.couch.players} playing` : null].filter(Boolean).map((x) => ` ${x}.`)}
         {provisionalKey(g, words) && (
           <span data-provisional-key className="mt-1 block">

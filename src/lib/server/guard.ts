@@ -81,6 +81,25 @@ async function paceMark(userId: string, seasonId: string, db: Queryable): Promis
   return marks.length ? Math.max(...marks) : null;
 }
 
+/**
+ * Whether every game of a sport's season that has begun past `mark`, or is still being played within it (a mark moved on as it aired:
+ * a game under way isn't seen yet), is one you've shown (sports_shown, held.ts remember: Show the score, a reveal), and there's at
+ * least one. False when there's none (the mark says it all).
+ */
+async function shownBegun(userId: string, seasonId: string, mark: number | null, db: Queryable): Promise<boolean> {
+  const { rows } = await db.query(
+    `SELECT count(*)::int AS begun,
+            count(*) FILTER (WHERE EXISTS (SELECT 1 FROM sports_shown s WHERE s.user_id = $1 AND s.league = e.league AND s.event_id = e.event_id
+                                              AND s.shown_at > now() - interval '60 days'))::int AS shown
+       FROM season_events e
+       LEFT JOIN sports_events f ON f.provider = e.provider AND f.league = e.league AND f.event_id = e.event_id
+      WHERE e.season_id = $2 AND e.starts_at IS NOT NULL AND e.starts_at <= now() AND (e.episode > $3 OR NOT COALESCE(f.final, false))`,
+    [userId, seasonId, Number.isInteger(mark) ? mark : 0]
+  );
+  const r = rows[0] as { begun: number; shown: number } | undefined;
+  return !!r && r.begun > 0 && r.shown === r.begun;
+}
+
 /** The last episode this person may be told about on this season. */
 export async function seenThrough(userId: string, seasonId: string, db: Queryable = pool): Promise<number> {
   const { rows } = await db.query(
@@ -97,9 +116,13 @@ export async function seenThrough(userId: string, seasonId: string, db: Queryabl
   // Challenge 42 read "up to Episode 13" with their game on Episode 4).
   const own = await paceMark(userId, seasonId, db);
   if (own !== null) mark = mark === null ? own : Math.min(mark, own);
-  if (!immediate) return progressFrom(mark, false, []);
-  // A sport's season, live: everything, unless a seat is a late joiner's (an own-pace game goes by its mark), even one only followed.
   const sport = !!rows[0]?.sport;
+  // BACKLOG 471, 10: a sport's games held (the spoiler shield) that you've shown, every one begun past your mark, are seen: the
+  // season reads as it does for someone showing sports scores (a game under way counted as it goes: live-lines.ts), as Show the
+  // score shows them on the phone (scores.tsx gameScoreOf). Never past a catching-up seat's own mark.
+  const shownAll = !immediate && sport && own === null && (await shownBegun(userId, seasonId, mark, db));
+  if (!immediate && !shownAll) return progressFrom(mark, false, []);
+  // A sport's season, live: everything, unless a seat is a late joiner's (an own-pace game goes by its mark), even one only followed.
   const { rows: seats } = await db.query(
     `SELECT l.id, m.player_id FROM league_memberships m JOIN leagues l ON l.id = m.league_id ${LEAGUE_SEASON_JOIN}
       WHERE m.user_id = $1 AND ss.id = $2`,
@@ -117,7 +140,8 @@ export async function seenThrough(userId: string, seasonId: string, db: Queryabl
  */
 export async function seenThroughAll(userId: string, db: Queryable = pool): Promise<Map<string, number>> {
   const { rows } = await db.query(
-    `SELECT f.season_id, f.seen_through, f.keep_up, ${IMMEDIATE_SQL("$1", "f.season_id")} AS immediate
+    `SELECT f.season_id, f.seen_through, f.keep_up, ${IMMEDIATE_SQL("$1", "f.season_id")} AS immediate,
+            (SELECT sh.kind = 'sport' FROM show_seasons x JOIN shows sh ON sh.id = x.show_id WHERE x.id = f.season_id) AS sport
        FROM show_follows f WHERE f.user_id = $1`,
     [userId]
   );
@@ -126,7 +150,7 @@ export async function seenThroughAll(userId: string, db: Queryable = pool): Prom
   const out = new Map<string, number>();
   for (const r of rows) {
     const mark = moved.get(`${userId}/${r.season_id}`) ?? r.seen_through;
-    out.set(r.season_id as string, r.immediate ? await seenThrough(userId, r.season_id, db) : progressFrom(mark, false, []));
+    out.set(r.season_id as string, r.immediate || r.sport ? await seenThrough(userId, r.season_id, db) : progressFrom(mark, false, []));
   }
   return out;
 }

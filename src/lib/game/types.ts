@@ -200,6 +200,8 @@ export interface Episode {
    *  worked out), and on a card each one's bouts: stamped by the server on the copy it reads (sports/score.ts stampStats,
    *  StateLogic.StatsLogic.stamp), never stored; the spoiler view drops them past a viewer's mark. */
   statLines?: Record<string, Record<string, number>>;
+  /** A game being played counted so far (StatsLogic.stamp's `early`): its lines provisional, never its results. Stamped, never stored. */
+  statEarly?: boolean;
   statBouts?: Record<string, import("./sequence/stats").StatBout[]>;
   /** L3 part 2c: a game reading a sport's games (scored by their stats, or asking a question one settles), once this episode's game
    *  is final and kept: its results are in. Stamped as statLines are (StateLogic.StatsLogic.stamp), never stored. */

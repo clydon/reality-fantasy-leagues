@@ -1,5 +1,6 @@
 "use client";
 
+import { LookProvider, usePeopleLook } from "./people-look";
 import { useState, type ReactNode } from "react";
 import { ChevronDown, ChevronRight, Plus, RotateCcw } from "lucide-react";
 import { openStartGame } from "../couch/start-game";
@@ -495,10 +496,15 @@ export function startWords(g: JoinGame, E: string, names?: Record<number, GameLa
 }
 
 /** Who's in, as small faces overlapping, the first three and "+n". */
-export function People({ faces, you }: { faces: { id: string; name: string; bot?: boolean }[]; you?: { id: string; in: boolean } | null }) {
+export function People({ faces: given, you }: { faces: { id: string; name: string; bot?: boolean }[]; you?: { id: string; in: boolean } | null }) {
+  // You first, always (round e3x's review: your own plate folded into "+1" in the Forgetter's stack).
+  const faces = you ? [...given.filter((f) => f.id === you.id), ...given.filter((f) => f.id !== you.id)] : given;
   const shown = faces.slice(0, 3);
+  // One colour each and two letters where two share one, within the stack (BACKLOG 471, 12: two blues, two F's).
+  const look = usePeopleLook(faces);
   if (!faces.length) return null;
   return (
+    <LookProvider look={look}>
     <span className="flex flex-none items-center" aria-label={faces.map((f) => f.name).join(", ")}>
       {shown.map((f, i) => {
         const me = !!you && f.id === you.id;
@@ -514,6 +520,7 @@ export function People({ faces, you }: { faces: { id: string; name: string; bot?
       })}
       {faces.length > 3 && <small className="type-num ml-1 text-[13px] text-muted-foreground">+{faces.length - 3}</small>}
     </span>
+    </LookProvider>
   );
 }
 

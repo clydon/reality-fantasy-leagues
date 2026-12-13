@@ -423,6 +423,13 @@ export async function stampSeasonLast(db: Pool | PoolClient, state: LeagueState)
   const r = rows[0];
   const n = r?.episode_count;
   if (!r || !Number.isInteger(n) || n < 1) return;
+  // BACKLOG 471, 10: a season of games someone chose (one game, a few: its key is its games', matchup.ts matchupKey) never grows, so
+  // it ends with its last game from the start: a one-game draft says One game while it's played (a team's season, ":season:",
+  // grows with its playoffs; a slate has a stage). Over only once that game's results are in (gameOver: a game in progress is early).
+  if (r.key && !r.stage && !/:season:/.test(r.key as string)) {
+    state.seasonLast = n;
+    return;
+  }
   let over = false;
   if (r.stage === "full" || r.stage === "post" || (r.key && Number.isInteger(r.team_through))) {
     const team = r.stage ? null : /:season:([^:]+):\d{4}$/.exec(r.key as string)?.[1] ?? null;

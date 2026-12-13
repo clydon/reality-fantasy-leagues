@@ -1267,7 +1267,7 @@ function TableBeat({ r, ending = null, toPlay = {}, endings = [] }: { r: SeasonR
   const order = by(moved ? "after" : "before");
   // Each seat in the colour it has on every page (usePeopleLook: two whose ids land on one colour get two; the e3-fast review found
   // the Fan and the Forgetter both orange here and apart everywhere else).
-  const look = usePeopleLook(t.rows.map((x) => x.userId ?? x.playerId));
+  const look = usePeopleLook(t.rows.map((x) => ({ id: x.userId ?? x.playerId, name: x.name })));
   const ROW = 54;
   const shown = t.rows.slice(0, 6);
   return (
@@ -1518,7 +1518,7 @@ export function MorningSheet({ show, seasonId }: { show: ShowData; seasonId: str
   const before = new Map((soFar?.starters ?? []).map((s) => [s.name, s.points]));
   const added = lineup ? lineup.starters.filter((s) => s.points !== (before.get(s.name) ?? s.points)) : [];
   const rows = [...(r?.table?.rows ?? [])].sort((a, b) => a.after.place - b.after.place || a.name.localeCompare(b.name));
-  const look = usePeopleLook(rows.map((x) => x.userId ?? x.playerId));
+  const look = usePeopleLook(rows.map((x) => ({ id: x.userId ?? x.playerId, name: x.name })));
   return (
     <Sheet
       open={n != null}

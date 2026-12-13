@@ -1,0 +1,72 @@
+"use client";
+
+import { ChevronRight } from "lucide-react";
+import type { Home } from "../data";
+import { NavLink } from "../nav";
+import { paths } from "../routes";
+import { placeWords, useResults } from "../sports/results";
+import { useNow } from "../sports/scores";
+import { ordinal } from "@/lib/sports/team-season";
+
+// BACKLOG 471, 10 and 11 (round e3x's review: "The Home first view never mentions your Game-night draft"; at the final, "Home says
+// nothing of the game's result"): under the scores, each sports game of yours whose game is on or just over, by place: your place so
+// far while it's played, who won once it's over, Held while its score is held for you (the same hold as its score: results.tsx). A
+// game of picks says its picks on the Games tab; a game alone has no place.
+
+/** How long after its last game's start a finished game stays here: the morning after an evening game. */
+const KEEP_MS = 36 * 3_600_000;
+
+export function YourSportGames({ home }: { home: Home }) {
+  const leagues = [...new Set(home.shows.filter((s) => s.show.kind === "sport" && s.games.length > 0 && !!s.sportsLeague).map((s) => s.sportsLeague!))];
+  if (!leagues.length) return null;
+  return (
+    <>
+      {leagues.map((l) => (
+        <LeagueRows key={l} league={l} />
+      ))}
+    </>
+  );
+}
+
+function LeagueRows({ league }: { league: string }) {
+  const res = useResults(league, null);
+  const now = useNow();
+  if (!res.ready) return null;
+  const rows = res.seen.filter((x) => {
+    if (x.r.asks || x.r.players < 2) return false;
+    const begun = x.games.some((g) => !!g.at && Date.parse(g.at) <= now);
+    return begun && (!x.r.over || (!!x.r.at && now - Date.parse(x.r.at) < KEEP_MS));
+  });
+  if (!rows.length) return null;
+  return (
+    <section data-your-sport-games={league} aria-label="Your games" className="mx-4 mt-2 overflow-hidden rounded-[4px] bg-card">
+      {rows.map((x) => {
+        const words = x.held
+          ? "Held · its score shows it"
+          : x.r.over
+            ? (placeWords(x.r) ?? "Over")
+            : x.r.you.place != null
+              ? `${ordinal(x.r.you.place)} of ${x.r.players} · ${Math.round(x.r.you.points * 10) / 10} so far`
+              : "On now · nothing scored yet";
+        const won = !x.held && x.r.over && x.r.winners.some((w) => w.you) && !x.r.level;
+        return (
+          <NavLink
+            key={x.r.leagueId}
+            href={paths.gamePage(x.r.seasonId, x.r.leagueId)}
+            data-your-sport-game={x.r.leagueId}
+            className="nd-press flex min-h-14 items-center gap-3 border-t border-border px-3.5 py-2 first:border-t-0"
+          >
+            <span className="min-w-0 flex-1">
+              <b className="block truncate text-[15px] font-semibold">{x.name}</b>
+              <small className={`block truncate text-[13px] ${won ? "font-semibold text-good" : x.held ? "text-muted-foreground" : "text-foreground"}`}>
+                {!x.r.over && !x.held && <i aria-hidden className="mr-1.5 inline-block size-[7px] rounded-full bg-live align-middle" />}
+                {words}
+              </small>
+            </span>
+            <ChevronRight className="size-4 flex-none text-muted-foreground" aria-hidden />
+          </NavLink>
+        );
+      })}
+    </section>
+  );
+}

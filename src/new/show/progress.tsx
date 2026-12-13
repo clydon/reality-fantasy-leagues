@@ -95,7 +95,7 @@ export function ProgressControl({ show, compact, startCard = null, upCard = fals
   const me = useMe();
   // Each face in the colour the games give that person (round e3r §2; E3: the ruler's Forgetter wore the Drive-by's orange): the
   // same look the game page and Tonight's board draw, from everyone playing here.
-  const look = usePeopleLook((show.play ?? []).flatMap((g) => g.table.map((r) => r.userId ?? r.playerId)));
+  const look = usePeopleLook((show.play ?? []).flatMap((g) => g.table.map((r) => ({ id: r.userId ?? r.playerId, name: r.name }))));
   // A move due before you reveal (a seat behind, its lineup still to set): the strip's move comes first, so Reveal steps back from the
   // white plate (round e3r check: Reveal above the move that revealing would lock).
   const moveFirst = stripState(show)?.tone === "due";

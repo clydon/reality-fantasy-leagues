@@ -9,6 +9,7 @@ import { GuidePage, OnTvRow } from "../hub/guide";
 import { ProfileSheet } from "../hub/profile";
 import { BothWatch, CouchWatching, Feed, Foot, GetGoing, GrowNote, nextShow, StatusLine, UpNext } from "../hub/sections";
 import { SoloHub } from "../hub/solo-hub";
+import { YourSportGames } from "../hub/your-sport-games";
 import { ShowBands } from "../hub/bands";
 import { ScoresStrip } from "../hub/scores-strip";
 import { NotesBell } from "../hub/notes";
@@ -103,6 +104,7 @@ function Middle({ home, couch, hub, after }: { home: Home; couch: Couch | null; 
     <>
       <OnTvRow home={home} couch={couch} />
       <ScoresStrip home={home} couch={couch} />
+      <YourSportGames home={home} />
       {after}
       <ShowBands home={home} couch={couch} hub={hub} />
     </>

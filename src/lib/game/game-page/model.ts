@@ -159,8 +159,10 @@ const IN_PLACE: MainBlock[] = ["ballot", "slate", "together"];
 
 /** Before the game counts (its first episode still ahead, or its phase not started), while it does, or over. `next`: the next
  *  episode you'd play (nextOf). A game nothing has moved yet whose first episode has aired is under way: a bingo nobody ticked. */
-export function phaseOf(g: Pick<GameView, "over" | "from" | "through">, next: number): Phase {
+export function phaseOf(g: Pick<GameView, "over" | "from" | "through" | "early">, next: number): Phase {
   if (g.over) return "over";
+  // BACKLOG 471, 10: its first game being played and counted as it goes (a sport's live lines) is under way, its points so far.
+  if (g.from !== null && g.early != null && g.early >= g.from) return "during";
   if (g.from === null || (g.through < g.from && g.from >= next)) return "before";
   return "during";
 }
@@ -198,6 +200,9 @@ function unitOf(g: GameView, page: GamePage): string {
 }
 
 /** "2nd · 7 behind Joanna", "Tied 1st with Joanna", "1st · 4 ahead of Sam". */
+/** A gap between two totals as a person says it: a sport's fractions to one place (29 − 17.16 is 11.8, never 11.840000000000002). */
+const gapOf = (a: number, b: number): string => String(Math.round((a - b) * 10) / 10);
+
 function standLine(g: GameView, page: GamePage, you: TableRow): string {
   const table = g.table;
   const leader = table.find((r) => r.place === 1 && !r.you);
@@ -206,9 +211,9 @@ function standLine(g: GameView, page: GamePage, you: TableRow): string {
   const counts = page.rank !== "matchups";
   if (you.place === 1) {
     const second = table.find((r) => !r.you && r.place === 2);
-    return second && counts ? `1st · ${second.total === you.total ? "level with" : `${you.total - second.total} ahead of`} ${first(second.name)}` : "1st";
+    return second && counts ? `1st · ${second.total === you.total ? "level with" : `${gapOf(you.total, second.total)} ahead of`} ${first(second.name)}` : "1st";
   }
-  return leader && counts ? `${ordinal(you.place)} · ${leader.total - you.total} behind ${first(leader.name)}` : ordinal(you.place);
+  return leader && counts ? `${ordinal(you.place)} · ${gapOf(leader.total, you.total)} behind ${first(leader.name)}` : ordinal(you.place);
 }
 
 const faceOf = (g: GameView, id: string): CastFace | null => g.cast.find((c) => c.id === id) ?? null;
@@ -256,7 +261,7 @@ function heroOf(g: GameView, page: GamePage, main: MainBlock, phase: Phase, ctx:
         const captain = g.twists?.captain?.castawayId === id;
         return castFace(c, id, { line: captain && !out ? `Captain ×${g.twists!.captain!.times}` : line, out, on: !!g.lineup && !g.lineup.locked && starters.has(id), badge: out ? { text: "Out", tone: "live" } : captain ? { text: "C", tone: "you" } : null });
       });
-      return { ...blank, n: String(you.total), label: main === "worth" ? "Worth" : "Points", sub, faces: team };
+      return { ...blank, n: String(you.total), label: main === "worth" ? "Worth" : g.early != null ? "So far" : "Points", sub, faces: team };
     }
     case "matchup": {
       const m = g.matchups;
@@ -398,10 +403,12 @@ function stripOf(g: GameView, page: GamePage, phase: Phase, ctx: PageContext): S
   const begun = g.from !== null && (!ctx.next || ctx.next.number > g.from || (ctx.next.number === g.from && !!ctx.next.airsAt && Date.parse(ctx.next.airsAt) <= Date.now()));
   const playing = begun && !!ctx.next && ctx.next.number === g.from;
   const sport = /^game$/i.test(E);
+  // BACKLOG 471, 10: its one game being played and counted as it goes: live, its points so far (the page shows the game itself).
+  if (sport && g.early != null && g.last != null && g.early === g.last) return { kind: "start", tag: "Live", tone: "quiet", title: epName(ctx.words, g.early), line: "Points so far · the final box score settles them", due: false, inPlace: false, go: null };
   if (phase === "before" && playing) return { kind: "start", tag: sport ? "Under way" : "On now", tone: "quiet", title: epName(ctx.words, g.from!), line: "Its results count once it's over", due: false, inPlace: false, go: null };
   if (phase === "before" && begun) return { kind: "start", tag: sport ? "Played" : "Aired", tone: "quiet", title: epName(ctx.words, g.from!), line: "Its results wait until you show them", due: false, inPlace: false, go: null };
   // Round e3x: nothing after its last (a one-game draft promised "Waiting for Game 2"): the game's played, its final once everyone's seen it.
-  if (g.last != null && ep > g.last) return { kind: "set", tag: "Played", tone: "quiet", title: g.from === g.last ? "That was the game" : `That was ${epName(ctx.words, g.last)}`, line: "Final once everyone's seen it", due: false, inPlace: false, go: null };
+  if (g.last != null && ep > g.last && g.through >= g.last) return { kind: "set", tag: "Played", tone: "quiet", title: g.from === g.last ? "That was the game" : `That was ${epName(ctx.words, g.last)}`, line: "Final once everyone's seen it", due: false, inPlace: false, go: null };
   if (phase === "before") return { kind: "start", tag: "Starts", tone: "quiet", title: g.from === null ? `When ${g.phase ?? "its phase"} starts` : `${epName(ctx.words, g.from)}`, line: airs && g.from === ep ? `Airs ${airs}` : "Nothing to do yet", due: false, inPlace: false, go: null };
   return { kind: "set", tag: "All set", tone: "quiet", title: `Nothing to do before ${epName(ctx.words, ep, "short")}`, line: airs ? `${epName(ctx.words, ep)} airs ${airs}` : `Waiting for ${epName(ctx.words, ep)}`, due: false, inPlace: false, go: null };
 }
@@ -421,7 +428,7 @@ function couchOf(g: GameView, page: GamePage, ctx: PageContext): CouchM {
       g.twists?.budget?.[r.playerId] != null ? `${g.twists.budget[r.playerId]} left to spend` : null,
     ].filter(Boolean);
     const knocked = !!g.twists?.out.includes(r.playerId);
-    return { playerId: r.playerId, userId: r.userId, rank: r.rank, name: r.name, you: r.you, bot: r.bot, value: valueOf(g, page, r), sub: [sub, ...extras].filter(Boolean).join(" · ") || null, out: knocked || (seeded && !!r.record && !r.record.alive), face: isPool(page) && last?.castawayId ? last.castawayId : null };
+    return { playerId: r.playerId, userId: r.userId, rank: r.rank, name: r.name, you: r.you, bot: r.bot, value: big(valueOf(g, page, r)) ?? "", sub: [sub, ...extras].filter(Boolean).join(" · ") || null, out: knocked || (seeded && !!r.record && !r.record.alive), face: isPool(page) && last?.castawayId ? last.castawayId : null };
   };
   const all = g.table.map(standing);
   const top = all.slice(0, 3);

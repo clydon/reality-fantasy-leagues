@@ -214,7 +214,8 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
   // The card's sentence, while the game hasn't scored anything for you yet (the spec's "until your first move", as near as the view
   // can tell for every kind of game: a first result follows a first move). For the couch's others it's the game's introduction.
   // Round e3b: no results seen yet, not a total of 0 (a bank at 0, or a team that scored nothing, has been playing all along).
-  const firstVisit = !ended && !week?.last && g.through < 1;
+  // BACKLOG 471, 10: never once its game is being counted (its introduction takes the first view the game's score needs).
+  const firstVisit = !ended && !week?.last && g.through < 1 && g.early == null;
   // A sport's game (decisions.md 2026-11-30): kicked by what it's about ("Cardinals at 49ers · NFL Week 12"), never the team season it's
   // filed under; titled by a name someone gave it, else its one question ("Who wins?") with its kind under it.
   const sportLeague = show.header?.sportsLeague ?? null;
@@ -235,6 +236,11 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
     : null;
   // A one-game sports game of one question (a side, over/under, yes/no, a choice): its page is the game (sports/sport-game-page.tsx).
   const sportQ = sportTitle && sportLeague && singleGame ? sportOneQuestion(asks) : null;
+  // BACKLOG 471, 10: a sport's draft on one game (the Game-night draft): the game itself under your place, its score and clock live
+  // (held as the spoiler shield holds it) and its watch along, in the place of the card that said "Under way · Game 1".
+  const sportOne = !!sportLeague && !sportQ && g.from !== null && g.last != null && g.last === g.from;
+  // Its introduction only until the teams are drafted and its game has begun (the review: it took the first view the game needs).
+  const introDone = sportOne && !!g.you?.team.length && (g.early != null || (strip.kind === "start" && ["Under way", "Live", "Played"].includes(strip.tag)));
   // The move, in the card: the one yellow plate while it's due; a game's other moves (a claim in, answers saved) as a quiet plate;
   // a lineup that's set, one plain line to change it.
   const lineupMove = wmove?.kind === "lineup" || wmove?.kind === "pick";
@@ -281,6 +287,8 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
       )
     ) : ended && !strip.due ? (
       plain(lineupOpen ? changeButton : null)
+    ) : sportOne && (strip.kind === "start" || (strip.kind === "set" && wg.through < (wg.from ?? 1))) && !strip.due ? (
+      plain(null)
     ) : !strip.due && strip.go && !strip.inPlace && strip.tag !== "Draft" ? (
       <>
         {lineupOpen && changeButton}
@@ -293,7 +301,10 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
   const revealEp = wg.revealFirst ?? (paced ? wg.catchUp!.week : (show.episodes?.reveal?.episode ?? null));
   const [revealing, setRevealing] = useState(false);
   // Round e3x: nothing counted for you yet while a result waits for you to show it: the table and your team say so, never a 0 each.
-  const heldWords = revealEp !== null && wg.through < (wg.from ?? 1) && revealEp >= (wg.from ?? 1) ? `Hidden until you show ${epName(show.words, revealEp, "short")}'s results.` : null;
+  // BACKLOG 471, 10: its one game under way and not counted for you (its score held: the spoiler shield), never a 0 each: at your
+  // own pace its points come with its result, else from Show the score (the game's card, above) on.
+  const liveHeld = sportOne && wg.early == null && !wg.over && wg.through < (wg.from ?? 1) && ["Under way", "Played", "All set"].includes(strip.tag) ? (wg.ownPace ? "Points come in when you show the result after the game." : "Held: show the score to count the points as it goes.") : null;
+  const heldWords = revealEp !== null && wg.through < (wg.from ?? 1) && revealEp >= (wg.from ?? 1) ? `Hidden until you show ${epName(show.words, revealEp, "short")}'s results.` : liveHeld;
   // Round e3b, the reveal (docs/design-round/e3b-reveal-spec.md): at your own pace your move for the episode comes before its reveal.
   // While it's undone the move is the card's primary and the reveal asks first (PaceAsk: have you started it?); once it's in, the
   // reveal is primary again with the move's line beside it.
@@ -332,7 +343,7 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
   // one-episode show game (Lane B designs it), keep today's page whole.
   // A show's game, one-episode games included (slice 5: no Standings, Final with Play again); a sport's keeps today's page.
   const league = show.header?.show.kind !== "sport" && !sportLeague;
-  const look = usePeopleLook(g.table.map((r) => r.userId ?? r.playerId));
+  const look = usePeopleLook(g.table.map((r) => ({ id: r.userId ?? r.playerId, name: r.name })));
   const leagueReveal =
     week && (week.tone === "behind" || week.tone === "early") && revealEp !== null
       ? {
@@ -347,8 +358,9 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
   const ask = paced ? <PaceAsk show={show} open={asking} onOpenChange={setAsking} ep={revealEp} missing={[wg]} busy={revealing} onReveal={() => void revealHere()} /> : null;
   // On the couch, playing none of it (show games slice 3; the games read's watcher view): the league page with Join first.
   const watching = !g.you && !g.yourRole && !show.readOnly && !!show.couch;
-  // The league page's one colour each (people-look.tsx), for it and its sheets; today's page keeps its own.
-  const withLook = (n: ReactNode) => (league ? <LookProvider look={look}>{n}</LookProvider> : n);
+  // The league page's one colour each (people-look.tsx), for it and its sheets; a sport's page too (BACKLOG 471, 12: Fan and Drive-by
+  // one blue, two F's, in a table of four).
+  const withLook = (n: ReactNode) => (league || sportLeague ? <LookProvider look={look}>{n}</LookProvider> : n);
   return withLook(
     <div data-game-page={g.leagueId} data-game-main={m.main} data-game-phase={m.phase} data-game-layout={league ? "league" : "page"} className="pb-16">
       {ask}
@@ -411,7 +423,7 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
         <GameTitleCard
           kicker={sportTitle ? sportTitle.kicker : show.header ? kickerOf(show.header.show.name, show.header.seasonNumber) : ""}
           name={sportTitle ? sportTitle.title : g.name}
-          sentence={sportTitle?.label ? `${sportTitle.label}${firstVisit && g.sentence ? ` · ${g.sentence}` : ""}` : firstVisit && g.sentence ? inShowWords(g.sentence, show.words) : null}
+          sentence={sportTitle?.label ? `${sportTitle.label}${firstVisit && g.sentence ? ` · ${g.sentence}` : ""}` : firstVisit && g.sentence && !introDone ? inShowWords(g.sentence, show.words) : null}
           onAway={setAway}
         />
         {m.hero.stages && <Stages stages={m.hero.stages} seasonId={seasonId} />}
@@ -447,6 +459,7 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
           ) : (
             <Strip strip={strip} g={wg} show={show} className="mx-4" />
           )}
+          {sportOne && sportLeague && <SportGameCard seasonId={seasonId} episode={g.from} league={sportLeague} onShown={() => void afterReveal()} />}
         </div>
         )}
       </header>
@@ -477,7 +490,7 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
       {(m.hero.lives || m.hero.notes.length > 0) && <Notes hero={m.hero} />}
       {wg.you && wg.you.team.length > 0 ? (
         <>
-          <YourTeam held={!!heldWords} g={wg} words={show.words} exclusive={exclusive} onFace={(id) => drill.open({ kind: "cast", id })} onSheet={() => drill.open({ kind: "person", playerId: wg.you!.playerId, episode: null })} />
+          <YourTeam held={!!heldWords} league={sportLeague} g={wg} words={show.words} exclusive={exclusive} onFace={(id) => drill.open({ kind: "cast", id })} onSheet={() => drill.open({ kind: "person", playerId: wg.you!.playerId, episode: null })} />
           {wg.castWeeks && (
             <div className="mx-4 mt-1" data-door-table>
               <Row title={`Everyone in this game · ${wg.cast.length}`} detail={`Their points each ${show.words.episode.toLowerCase()} at this game's scoring, and who has them`} onClick={() => drill.open({ kind: "table" })} />

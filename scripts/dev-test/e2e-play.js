@@ -723,12 +723,29 @@ async function matchupGame(r) {
   const reveals = async (mark) => {
     for (const seat of r.seats) {
       if (!matchupSeen(seat, mark)) continue;
-      const did = await watchTo(r, seat, k);
+      // At its own pace a seat's results wait for its own reveal: Show the score at halftime moved the season's mark (the shield's, for
+      // a season followed) but not the game's, so the reveal goes by the game's mark (league_memberships.results_seen_through).
+      const own = PACE === "own" ? await one("SELECT results_seen_through AS n FROM league_memberships WHERE league_id = $1 AND user_id = $2", [r.leagueId, seat.userId]) : null;
+      const did = await watchTo(r, seat, k, own ? { from: Math.min(await markOf(r, seat), Number(own.n) || 0) } : {});
       if (did.length) (r.game.reveals ||= {})[seat.label] = mark;
     }
   };
   await step("first", ev.at, 20 * MIN);
-  await step("mid", ev.half, 0);
+  // BACKLOG 471, 10: at halftime the friend watching live shows the score on the game's own card (Show the score), as anyone
+  // watching would; at the live pace their page then counts the points as it goes (matchupAtMark's "so far" check).
+  await step("mid", ev.half, 0, async () => {
+    const seat = r.seats.find((s) => s.arch === "live" && s.username);
+    if (!seat) return;
+    await asSeat(seat, r.couchId, async (p) => {
+      await p.goto(`${BASE}/show/${r.season.seasonId}/game/${r.leagueId}`, { waitUntil: "domcontentloaded" });
+      const show = p.locator("button[data-show-score]").first();
+      await show.waitFor({ timeout: 30000 }).catch(() => {});
+      if (!(await show.isVisible().catch(() => false))) return log(`  ${seat.label}: no Show the score on the game's card`);
+      await show.click();
+      await p.waitForTimeout(3000);
+      log(`  ${seat.label} showed the score at halftime`);
+    });
+  });
   await step("final", ev.endMs + 30 * MIN, 0, () => reveals("final"));
   await step("end", ev.endMs + 49 * HOUR, 0, () => reveals("end"));
   r.next = 2;
@@ -779,6 +796,14 @@ async function matchupAtMark(r, mark, k, { dirName = `mark-${mark}`, into = r.ma
     const seen = await seenOf(r, seat, st);
     const view = seen < k ? S().GhostLogic.viewFor(st, pid, k - 1) : PACE === "own" ? S().GhostLogic.viewFor(st, pid, seen) : st;
     const rows = S().computeScores(view).map((x) => ({ id: x.playerId, name: nameOf(x.playerId), total: x.total }));
+    // BACKLOG 471, 10: at halftime a seat at the live pace that has shown the game's score sees its points so far (live lines), read
+    // the engine's way just before and just after its page (the tape's clock runs on: a play may land between); every other seat a dash.
+    const shownLive = mark === "mid" && PACE !== "own" && !!(await one("SELECT 1 FROM sports_shown WHERE user_id = $1 AND event_id = $2", [seat.userId, EVENT]));
+    const liveRows = async () => {
+      const { readyLeague } = harness().tsApp("lib/server/league-read");
+      return S().computeScores(await readyLeague(r.leagueId, await stateOf(r.leagueId), { live: true })).map((x) => ({ id: x.playerId, name: nameOf(x.playerId), total: x.total }));
+    };
+    const liveBefore = shownLive ? await liveRows() : null;
     const look = await asSeat(seat, r.couchId, async (p) => {
       await p.goto(`${BASE}/show/${r.season.seasonId}/game/${r.leagueId}`, { waitUntil: "domcontentloaded" });
       await p.addStyleTag({ content: "nextjs-portal{display:none!important}" }).catch(() => {});
@@ -796,6 +821,7 @@ async function matchupAtMark(r, mark, k, { dirName = `mark-${mark}`, into = r.ma
       }
       return { text, grid };
     });
+    const liveAfter = shownLive ? await liveRows() : null;
     const checks = [];
     const add = (what, ok, saw, want) => checks.push({ what, ok, saw, want });
     // The table as the page draws it (its rows by name, your own as "You"), each row's total, against the engine at this seat's mark.
@@ -803,8 +829,17 @@ async function matchupAtMark(r, mark, k, { dirName = `mark-${mark}`, into = r.ma
     const totalOf = (g) => (g ? Number((/-?\d+(?:\.\d+)?\s*$/.exec(g.wl.replace(/[^\d.\s-]/g, " ").trim()) || [])[0]) : null);
     add("every seat in the table", rows.every((x) => shown(x.name)), look.grid.map((g) => g.name).join(", ") || "(no table)", rows.map((x) => x.name).join(", "));
     // A seat that hasn't shown the game's results sees no total yet (round e3x: "–", never a 0 each that reads as a tie).
-    const heldNow = seen < k && (mark === "final" || mark === "end");
-    if (heldNow) add("no totals before this seat shows the results (a dash, never a 0)", look.grid.length > 0 && look.grid.every((g) => /–/.test(g.wl) && !/\d/.test(g.wl)), look.grid.map((g) => `${g.name} ${g.wl}`).join(", "), "– for everyone");
+    const heldNow = (seen < k && (mark === "final" || mark === "end")) || (mark === "mid" && !shownLive);
+    if (shownLive) {
+      const within = (x) => {
+        const t = totalOf(shown(x.name));
+        const a = liveBefore.find((y) => y.id === x.id)?.total ?? 0;
+        const b = liveAfter.find((y) => y.id === x.id)?.total ?? 0;
+        return t != null && t >= Math.min(a, b) - 0.06 && t <= Math.max(a, b) + 0.06;
+      };
+      add("each seat's points so far as the engine counts the game being played", rows.every((x) => shown(x.name) && within(x)), look.grid.map((g) => `${g.name} ${totalOf(g)}`).join(", "), liveBefore.map((x) => `${x.name} ${pts1(x.total)}`).join(", "));
+      add("its points said to be so far", /so far/i.test(look.text), look.text.match(/.{0,30}so far.{0,30}/i)?.[0] || "none", "so far");
+    } else if (heldNow) add("no totals before this seat shows the results (a dash, never a 0)", look.grid.length > 0 && look.grid.every((g) => /–/.test(g.wl) && !/\d/.test(g.wl)), look.grid.map((g) => `${g.name} ${g.wl}`).join(", "), "– for everyone");
     else add("each seat's points as the engine has them at this seat's mark", rows.every((x) => shown(x.name) && Math.abs(totalOf(shown(x.name)) - x.total) < 0.06), look.grid.map((g) => `${g.name} ${totalOf(g)}`).join(", "), rows.map((x) => `${x.name} ${pts1(x.total)}`).join(", "));
     const over = S().gameOver(view);
     // One game: nothing promises a second (round e3x's finding: "Waiting for Game 2").
@@ -2846,8 +2881,8 @@ async function results(r, n) {
   if (!filed.full.ok) r.problems.push(`Ep ${n}: the full research didn't file: ${filed.full.message}`);
 }
 /** Each seat watches as its archetype does (the one reveal, through its route), up to `to`. */
-async function watchTo(r, seat, to) {
-  const from = await markOf(r, seat);
+async function watchTo(r, seat, to, o = {}) {
+  const from = o.from ?? (await markOf(r, seat));
   const a = await apiOf(seat);
   const done = [];
   for (let k = from + 1; k <= to; k++) {

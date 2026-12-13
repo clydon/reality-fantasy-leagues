@@ -18,6 +18,7 @@ import { LaunchRow, People } from "../show/whats-on";
 import { sportsListName } from "@/lib/sports/game-title";
 import { teamKeyOf } from "@/lib/sports/team-badge";
 import type { LeagueNow } from "@/lib/sports/league-now";
+import { ordinal } from "@/lib/sports/team-season";
 import { begun, clockOf, dayOf, useGameScores, useNow } from "./scores";
 import { FinalScore, FinishedRow, Mark, PICKS_KEYS, PicksLine, YourPicksPage, rowName, rowsOn, useResults } from "./results";
 import { usePushedPage } from "../ui/page";
@@ -361,18 +362,26 @@ export function MatchupList({ league, lnow }: { league: string; lnow: LeagueNow 
   const picks = usePushedPage("picks", PICKS_KEYS);
   if (!ready) return rows.length ? <div aria-busy data-your-games-loading className="mt-6 h-[150px] animate-pulse rounded-[4px] bg-card" /> : null;
   if (!rows.length) return null;
-  const block = (ms: typeof live) =>
+  // BACKLOG 471, 10: a game of places (a draft) being played: your place so far, or Held while its score is (the review: "Live now"
+  // alone, so you had to open the game to learn anything). A game of picks keeps its own words.
+  const soFar = (r: Row): string | null => {
+    const x = res.ready ? res.seen.find((y) => y.r.leagueId === r.leagueId) : null;
+    if (!x || x.r.asks || x.r.over) return null;
+    if (x.held) return "Held";
+    return x.r.you.place != null ? `${ordinal(x.r.you.place)} of ${x.r.players} · ${Math.round(x.r.you.points * 10) / 10} so far` : null;
+  };
+  const block = (ms: typeof live, on = false) =>
     ms
       .filter((m) => m.mine.length)
       .map((m) => (
         <div key={m.event} data-matchup={m.event} className="flex flex-col">
           <MatchupHead m={m} league={league} />
           {m.mine.map((r) => (
-            <GameRow key={r.leagueId} r={r} name={stakeWords(r, m.g)} meId={meId} faces={couch ? facesOf.get(r.leagueId) : undefined} bots={botsOf.get(r.leagueId) ?? 0} couch={couch} now={now} matchup />
+            <GameRow key={r.leagueId} r={r} name={stakeWords(r, m.g)} meId={meId} faces={couch ? facesOf.get(r.leagueId) : undefined} bots={botsOf.get(r.leagueId) ?? 0} couch={couch} now={now} matchup so={on ? soFar(r) : null} />
           ))}
         </div>
       ));
-  const liveB = block(live);
+  const liveB = block(live, true);
   const comingB = block(coming);
   // Results (docs/design-round/sports-results-first-view.md): the newest game day's finished matchups, open, each head its final and
   // each game its outcome; the days before are on Your picks (All results).

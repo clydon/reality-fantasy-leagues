@@ -214,7 +214,7 @@ export function Mark({ outcome, size = 18 }: { outcome: SportPick["outcome"] | "
 // ---------- a finished row ----------
 
 /** Who won it, when more than one plays, after your pick: "You won", "Tied with Riley", "Riley won", "Riley won · you 3rd". */
-function placeWords(r: SportResult): string | null {
+export function placeWords(r: SportResult): string | null {
   if (r.players < 2 || !r.winners.length) return null;
   if (r.level) return r.players === 2 ? `Tied with ${first(r.winners.find((w) => !w.you)?.name ?? "them")}` : `All ${r.players} tied`;
   const others = r.winners.filter((w) => !w.you);
