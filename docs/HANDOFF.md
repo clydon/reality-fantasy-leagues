@@ -359,8 +359,8 @@ Newest first. The plan or archive section named holds the detail.
   user: "we might want to start a one matchup game where we lockdown the player pool to just two teams. Or even just one team so two
   patriots fans can essentially have a wr+rb draft for most touchdowns, or most yards. We want this kind of customization possible
   and intuitive to create"; and before it, "a game where you can set the positions (qb, wr, wr, def. Or qb, def.)". **Where:** the
-  lane `rfl-sports-tape` (its own DB `rfl_sports_tape`, the tape on 3139, e2e-serve on 3131): `git checkout -B e3-matchup
-  origin/master` there (its branch `e3-sports` is master since 5559b054); never the main checkout's server or database. **Model and
+  lane `rfl-sports-tape` (its own DB `rfl_sports_tape`, the tape on 3139, e2e-serve on 3131): `git fetch` and `git checkout -B e3-matchup
+  origin/master` there (its branch `e3-sports` was pushed as master, this note included); never the main checkout's server or database. **Model and
   effort:** Opus 5.5 at **high**; **extra high** for any part that changes an engine rule (below: positions one of each).
   **What exists (checked 2026-12-12):** a game on one game is built. The league's Games tab's next-game row: Pick'em, Squares,
   Game-night draft (3 players each from the two teams, every one of them scores: `count: { all: true }`), More on it (a player's
@@ -378,7 +378,8 @@ Newest first. The plan or archive section named holds the detail.
   best ball (`best`) (game-spec/schema.js), never with a draft where everyone counts, so that is an engine change (extra high).
   **The step, in the guide's order** (docs/E3-PLAYTHROUGH-GUIDE.md, "A playthrough design round": play it through first, then the
   review, then the design): (1) a new E3 base for one game, the Game-night draft as it is today, on the 2025 tape's **Bills at
-  Patriots (event 401772795, Week 15, Bills 35-31; its summary's plays recorded)** or Patriots at Bills (401772922, Week 5), played
+  Patriots (event 401772795, Week 15, Bills 35-31, at New England, so the Patriots fans' game is home; its summary's plays
+  recorded)**, played
   couch, solo and bots, own and live; one game has no weekly marks, so define its own (made, drafted, kickoff, in play, final) and
   own pace on one game uses the behind-live clock (`moveMoment`, `at`); `tests/fixtures/espn/nfl-401873105.json` is a 2026 game
   recorded for the live poller's tests, not on the tape; (2) make each of the user's games by hand at 390 (two teams, most
