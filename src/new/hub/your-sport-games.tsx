@@ -16,8 +16,21 @@ import { ordinal } from "@/lib/sports/team-season";
 /** How long after its last game's start a finished game stays here: the morning after an evening game. */
 const KEEP_MS = 36 * 3_600_000;
 
+/**
+ * Whether a game of yours on this season can have a row here: one of its games has started, and the season isn't long over. Until
+ * then its league's results aren't asked for (BACKLOG 475: the hub's slowest read, asked on every load for a row shown only while a
+ * game of yours is on or just over). From the home's own times: the latest game that's started, and its games around this week (the
+ * home sends those from about a day back, so a finished season's row stays the morning after, a little under KEEP_MS).
+ */
+function mayShow(s: Home["shows"][number], now: number): boolean {
+  const started = s.week.some((e) => !!e.airAt && Date.parse(e.airAt) <= now);
+  if (!started && s.latestAired < 1) return false;
+  return s.status !== "completed" || started;
+}
+
 export function YourSportGames({ home }: { home: Home }) {
-  const leagues = [...new Set(home.shows.filter((s) => s.show.kind === "sport" && s.games.length > 0 && !!s.sportsLeague).map((s) => s.sportsLeague!))];
+  const now = useNow();
+  const leagues = [...new Set(home.shows.filter((s) => s.show.kind === "sport" && s.games.some((g) => !g.archived) && !!s.sportsLeague && mayShow(s, now)).map((s) => s.sportsLeague!))];
   if (!leagues.length) return null;
   return (
     <>

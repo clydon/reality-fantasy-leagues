@@ -1,58 +1,46 @@
 "use client";
 
-// The couch's sports day, shared by the hub's next thing (sections.tsx UpNext: a game's plate in its teams' colours) and Bands'
-// scoreboard (bands.tsx): the couch's teams, their games this week, and a sports season's own game (the design round's step 7).
+// The hub's next thing when it's a game (sections.tsx UpNext: a game's plate in its teams' colours): the game a sports season's next
+// episode is, found in the scores strip's own week (scores-strip.tsx useStripGames: from yesterday, your leagues), so the hub reads
+// the week once (BACKLOG 475: it read a second week of its own, from today, on every load, for the whole couch's leagues, whatever
+// the next thing was). Nothing is read unless the next thing is a game.
 
-import { useEffect, useState } from "react";
-import { useCouchTeams, useSportsWeek, type HomeShow, type WeekGame } from "../data";
+import { useCouchTeams, useMySportsGames, useSportsWeek, useYourTeams, type Couch, type Home, type HomeShow, type WeekGame } from "../data";
+import { useNow } from "../sports/scores";
 
-export type Fan = { id: string; name: string };
-
-/** The wall clock, moved on each minute. */
-function useMinuteClock(): number {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), 60_000);
-    return () => clearInterval(t);
-  }, []);
-  return now;
-}
+const localDay = (at: string | number) => new Date(at).toLocaleDateString("en-CA");
+const plusDays = (now: number, n: number) => localDay(now + n * 86_400_000);
 
 /**
- * The couch's teams' week, read only when the couch follows or plays a team (the guide's Sports reads the same): their games today
- * that aren't over (on now first), every game of theirs this week, a sports season's own game (matched by its start), and who on
- * the couch follows a side.
+ * A sports season's next game: one of its own league's starting then, its own two teams' when the season names them (a team's
+ * season). Never a slate's (a week of games is no one matchup), and never by the time alone: an NBA game at the minute an NFL week
+ * starts is another league's (the user, 2026-11-23: Clippers at Grizzlies on the NFL's Week 12).
  */
-export function useSportsDay(couchId: string | null) {
-  const now = useMinuteClock();
-  const teams = useCouchTeams(couchId).data?.teams ?? [];
-  const leagues = [...new Set(teams.map((t) => t.league))];
-  const week = useSportsWeek(null, leagues, teams.length > 0).data;
-  const ours = new Map(teams.map((t) => [`${t.league}|${t.id}`, t]));
-  const mine = (g: WeekGame) => g.sides.some((x) => ours.has(`${g.league}|${x.id}`));
-  const all = (week?.days ?? []).flatMap((d) => d.games).filter(mine);
-  const today = new Date(now).toLocaleDateString("en-CA");
-  const todays = (week?.days.find((d) => d.day === today)?.games ?? [])
-    .filter((g) => mine(g) && g.state !== "post" && !g.final)
-    .sort((a, b) => Number(b.state === "in") - Number(a.state === "in"));
-  // A sports season's next game: one of its own league's starting then, its own two teams' when the season names them (a team's
-  // season). Never a slate's (a week of games is no one matchup), and never by the time alone: an NBA game at the minute an NFL week
-  // starts is another league's (the user, 2026-11-23: Clippers at Grizzlies on the NFL's Week 12).
-  const gameOf = (s: HomeShow): WeekGame | null => {
-    if (s.show.kind !== "sport" || !s.upNext?.airAt || !s.sportsLeague || s.sportsSlate) return null;
-    const at = Date.parse(s.upNext.airAt);
-    const sides = s.gameNames?.[s.upNext.number]?.sides;
-    // BACKLOG 471, 10: a season of chosen games (a one-game draft's) names no sides: its game by its title ("Buffalo Bills at New
-    // England Patriots"), never the first of its league's at that minute (Home's hero said Browns at Bears).
-    const title = !sides ? (s.upNext.title ?? "").toLowerCase() : "";
-    const named = (g: WeekGame) => !title || g.sides.every((x) => title.includes(x.name.toLowerCase()));
-    return (
-      (week?.days ?? [])
-        .flatMap((d) => d.games)
-        .find((g) => g.league === s.sportsLeague && g.at && Math.abs(Date.parse(g.at) - at) < 60_000 && (sides ? g.sides.every((x) => sides.includes(x.id)) : named(g))) ?? null
-    );
-  };
-  const fansOf = (g: WeekGame, side: number): Fan[] => ours.get(`${g.league}|${g.sides[side].id}`)?.followers ?? [];
-  const teamOf = (userId: string) => teams.find((t) => t.followers.some((f) => f.id === userId)) ?? null;
-  return { todays, week: all, gameOf, fansOf, teamOf, teams, now };
+export function useNextGame(home: Home, couch: Couch | null, s: HomeShow): WeekGame | null {
+  const at = s.upNext?.airAt ? Date.parse(s.upNext.airAt) : null;
+  const on = home.sports !== false && s.show.kind === "sport" && at != null && !!s.sportsLeague && !s.sportsSlate;
+  const now = useNow();
+  // The strip's leagues (your teams', your games'), asked once both are known, so the week's key is the strip's.
+  const couchTeams = useCouchTeams(on ? (couch?.id ?? null) : null);
+  const ownTeams = useYourTeams(on && !couch);
+  const mine = useMySportsGames(on);
+  const yours = couch ? (couchTeams.data?.teams ?? []).filter((t) => t.you) : (ownTeams.data?.teams ?? []);
+  const leagues = [...new Set([...yours.map((t) => t.league), ...(mine.data?.games ?? []).map((g) => g.league)])];
+  const known = (couch ? couchTeams.isFetched : ownTeams.isFetched) && mine.isFetched;
+  const any = on && known && leagues.length > 0;
+  // A game past the first week's days: the week after (the strip's own later read).
+  const far = at != null && localDay(at) >= plusDays(now, 6);
+  const first = useSportsWeek(plusDays(now, -1), leagues, any && !far).data;
+  const later = useSportsWeek(plusDays(now, 6), leagues, any && far).data;
+  if (!on || at == null) return null;
+  const sides = s.gameNames?.[s.upNext!.number]?.sides;
+  // BACKLOG 471, 10: a season of chosen games (a one-game draft's) names no sides: its game by its title ("Buffalo Bills at New
+  // England Patriots"), never the first of its league's at that minute (Home's hero said Browns at Bears).
+  const title = !sides ? (s.upNext!.title ?? "").toLowerCase() : "";
+  const named = (g: WeekGame) => !title || g.sides.every((x) => title.includes(x.name.toLowerCase()));
+  return (
+    ((far ? later : first)?.days ?? [])
+      .flatMap((d) => d.games)
+      .find((g) => g.league === s.sportsLeague && g.at && Math.abs(Date.parse(g.at) - at) < 60_000 && (sides ? g.sides.every((x) => sides.includes(x.id)) : named(g))) ?? null
+  );
 }

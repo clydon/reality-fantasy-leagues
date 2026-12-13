@@ -276,8 +276,10 @@ function AddShowSheet({ open, practice, scope: firstScope, onOpenChange }: { ope
   const search = useShowSearch(q, catalog, mine, watchers);
   // Teams and leagues beside the shows (not in the tour's practice, which types a show).
   const teams = useTeamSearch(practice ? "" : q);
-  const ranked = useRankedSports(teams.data);
-  const couchFollows = useCouchFollows();
+  const ranked = useRankedSports(teams.data, asked);
+  // Once the sheet has been opened (as its catalog: it's mounted, closed, on every signed-in page, and asked for the couch's teams
+  // on each: BACKLOG 475).
+  const couchFollows = useCouchFollows(asked);
   // All · Shows · Sports (the spec's scopes): a filter that keeps the words; the tour's practice is shows alone, with no switch.
   const [scope, setScope] = useState<SearchScope>(practice ? "shows" : (firstScope ?? "all"));
   const [moreShows, setMoreShows] = useState(false);

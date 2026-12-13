@@ -34,7 +34,7 @@ export function SoloHub({ home }: { home: Home }) {
       {up && (due || up.upNext) ? <UpNext home={home} show={up} couch={null} /> : due && <StatusLine home={home} />}
       <OnTvRow home={home} couch={null} />
       {/* Your teams' games and the games you play, under the guide bar (docs/PLAN-sports-couch.md A1). */}
-      <ScoresStrip home={home} couch={null} />
+      {home.sports !== false && <ScoresStrip home={home} couch={null} />}
       <button
         type="button"
         onClick={() => openCouchSheet({ kind: "new" })}

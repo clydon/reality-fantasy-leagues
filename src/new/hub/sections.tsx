@@ -48,7 +48,7 @@ import { usePracticeShows } from "../tour/practice-shows";
 import { epName, showWords, type GameLabel } from "@/lib/game/show-words";
 import { moveCard } from "../show/moves";
 import { TeamMark } from "../sports/parts";
-import { useSportsDay } from "./sports-day";
+import { useNextGame } from "./sports-day";
 import { teamKeyOf } from "@/lib/sports/team-badge";
 
 // The hub's sections (the mock's index.html hub, refine.js wireHub, hubplus.js, watching.js, fresh.js), in the order
@@ -223,7 +223,7 @@ export function UpNext({ home, show, couch }: { home: Home; show: HomeShow; couc
   const href = paths.show(show.seasonId);
   // A sports game (the user, 2026-11-15: three lines for "Cowboys at Eagles, Nov 17 · Tue 10:07 PM · in 2 days"): the matchup with
   // its two marks on one line, the teams' colours behind it when there's no art, no repeated date or "Game 1".
-  const game = useSportsDay(couch?.id ?? null).gameOf(show);
+  const game = useNextGame(home, couch, show);
   const words = showWords(show.show.terms, show.gameNames);
   // A one-letter short form (a sport's "G") reads as the word in full here.
   const ep = words.ep.length > 1 ? words.ep : words.episode;

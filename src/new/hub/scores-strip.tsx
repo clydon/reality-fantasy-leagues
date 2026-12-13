@@ -37,18 +37,23 @@ const plusDays = (now: number, n: number) => localDay(now + n * 86_400_000);
 /** The strip's games: yours (your teams' and the games you play), from the couch's teams or, solo, your own follows. */
 export function useStripGames(home: Home, couch: Couch | null) {
   const now = useNow();
-  const couchTeams = useCouchTeams(couch?.id ?? null).data?.teams;
-  const ownTeams = useYourTeams(!couch).data?.teams;
+  const couchTeamsQ = useCouchTeams(couch?.id ?? null);
+  const ownTeamsQ = useYourTeams(!couch);
+  const couchTeams = couchTeamsQ.data?.teams;
+  const ownTeams = ownTeamsQ.data?.teams;
   const me = { id: home.user.id, name: home.user.name };
   const teams = useMemo(
     () => (couch ? (couchTeams ?? []) : (ownTeams ?? []).map((t) => ({ ...t, followers: [me], you: true, plays: false }))),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [couch, couchTeams, ownTeams, me.id]
   );
-  const mine = useMySportsGames(true).data?.games;
+  const mineQ = useMySportsGames(true);
+  const mine = mineQ.data?.games;
   const yours = useMemo(() => new Set(teams.filter((t) => t.you).map((t) => `${t.league}|${t.id}`)), [teams]);
   const leagues = [...new Set([...teams.filter((t) => t.you).map((t) => t.league), ...(mine ?? []).map((g) => g.league)])];
-  const any = yours.size > 0 || (mine?.length ?? 0) > 0;
+  // Once your teams and your games are both in: the week is asked once, for all its leagues (BACKLOG 475: asked as each landed, a
+  // game in a league none of your teams is in read the week twice).
+  const any = (couch ? couchTeamsQ.isFetched : ownTeamsQ.isFetched) && mineQ.isFetched && (yours.size > 0 || (mine?.length ?? 0) > 0);
   // From yesterday: a game that finished last night is still just finished.
   const first = useSportsWeek(plusDays(now, -1), leagues, any).data;
   const firstGames = useMemo(() => (first?.days ?? []).flatMap((d) => d.games), [first]);

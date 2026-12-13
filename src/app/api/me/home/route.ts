@@ -129,7 +129,7 @@ export const GET = apiRoute(async (req) => {
   // calls aren't in a league's state for actionItems to see.
   // A Prediction Sheet's questions (step A4 part 2 of docs/PLAN-start-a-game-gpt.md) aren't in its state either.
   // Who's set this week in your games with a weekly move (progressOf), read after the moves so each state costs a hash, beside them.
-  const [plans, callMoves, sheetMoves, progress, early, seats, keeping] = await Promise.all([
+  const [plans, callMoves, sheetMoves, progress, early, seats, keeping, fan] = await Promise.all([
     plansFor(user.id, couchIds, new Date(), { members, schedules, headers }),
     weeklyCallMoves(user.id, myGames, states),
     questionMoves(user, myGames, states),
@@ -140,6 +140,12 @@ export const GET = apiRoute(async (req) => {
     ),
     pool.query("SELECT league_id, player_id FROM league_memberships WHERE user_id = $1", [user.id]),
     pool.query("SELECT season_id, keep_up, not_yet FROM show_follows WHERE user_id = $1 AND keep_up <> 'off'", [user.id]),
+    // Whether you follow a team or a league (`sports`, below).
+    pool
+      .query("SELECT (EXISTS (SELECT 1 FROM team_follows WHERE user_id = $1) OR EXISTS (SELECT 1 FROM league_follows WHERE user_id = $1)) AS fan", [user.id])
+      .then((r) => r.rows[0]?.fan === true)
+      // Unknown: the hub asks its sports reads, as it always did.
+      .catch(() => true),
   ]);
   // Whoever runs a game's own move (docs/design-round/draft-start-spec.md): a draft with no time set that waits for them to start
   // it (action-items.js runnerItems). The classic bar's control room says it its own way, so it's added here, not in dueMoves.
@@ -260,6 +266,9 @@ export const GET = apiRoute(async (req) => {
     plans,
     // The bell (step 15 part 2): how many notices are new since you last looked.
     notes: { unread: notes },
+    // Whether anything of yours is a sport (a team or league you follow, a sport's season among your shows): false, and the hub asks
+    // none of its sports reads (the scores strip's, the league cards', the spoiler shield's: BACKLOG 475, "only use calls we need").
+    sports: fan || shows.some((s) => s.show.kind === "sport"),
   });
   // An admin viewing as someone keeps their own device's theme.
   return isImpersonating(session) ? res : withThemeCookie(res, theme, req);

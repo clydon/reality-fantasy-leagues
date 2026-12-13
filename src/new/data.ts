@@ -1,7 +1,7 @@
 "use client";
 
 import { keepPreviousData, useInfiniteQuery, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useCallback, useMemo, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
 import { api, phoneTimeZone } from "@/lib/api";
 import type { DraftSoon } from "@/lib/game/draft-soon";
 import type { LeagueArtState } from "@/lib/sports/league-art";
@@ -299,6 +299,9 @@ export interface Home {
   backstage: { leagueId: string; leagueName: string; text: string }[];
   /** What you've hidden from the guide (step 11); your own shows always show. */
   guideHidden: HiddenShow[];
+  /** Whether anything of yours is a sport (a team or league you follow, a sport's season among your shows). False: the hub asks none
+   *  of its sports reads. Absent (a home kept from before it was sent): asked, as before. */
+  sports?: boolean;
   /** Your couches' planned nights still to come (step 11 part 3): the guide, a show's Tonight. */
   plans: WatchPlan[];
   /** The bell (step 15 part 2): how many notices are new since you last looked. */
@@ -1222,7 +1225,31 @@ export function useEarlyCouchReads(home: Home | undefined) {
   const early = home ? null : stored;
   useCouchHub(early);
   useOnNow(early);
-  useCouchTeams(early);
+  // The sports reads the strip's week waits on (the couch's teams, your games), unless this phone knows nothing of yours is a sport
+  // (the last home's `sports`, kept as a hint: someone with no sports asks neither).
+  const maybeSports = sportsHint() !== false;
+  useCouchTeams(maybeSports ? early : null);
+  useMySportsGames(!!early && maybeSports);
+  const sports = home?.sports;
+  useEffect(() => {
+    if (sports === undefined) return;
+    try {
+      localStorage.setItem(SPORTS_HINT, sports ? "1" : "0");
+    } catch {
+      // storage off: no hint, the reads are asked
+    }
+  }, [sports]);
+}
+
+const SPORTS_HINT = "gys.sports";
+/** What the last home said of `sports` on this phone: false when nothing of yours is a sport, null when unknown. */
+export function sportsHint(): boolean | null {
+  try {
+    const v = typeof localStorage === "undefined" ? null : localStorage.getItem(SPORTS_HINT);
+    return v === "0" ? false : v === "1" ? true : null;
+  } catch {
+    return null;
+  }
 }
 
 /** The couch with the most going on: the most games, then the most people. */
@@ -1327,11 +1354,12 @@ export function useProfile(enabled = true) {
 const leagueArtKey = (couchId: string | null) => ["new-design", "league-art", couchId ?? "none"] as const;
 
 /** Your choices, your pictures and the couch's art (the couch you name: the hub's). Every band and the league's bar read it. */
-export function useLeagueArt(couchId: string | null) {
+export function useLeagueArt(couchId: string | null, enabled = true) {
   return useQuery({
     queryKey: leagueArtKey(couchId),
     queryFn: () => get<LeagueArtState>(`/api/me/league-art${couchId ? `?couch=${couchId}` : ""}`),
     staleTime: 5 * 60_000,
+    enabled,
   });
 }
 

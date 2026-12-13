@@ -590,7 +590,9 @@ export function useGuideWeek(read: Home, couch: Couch | null) {
   const shows = useMemo(() => guideShows(home, couch), [home, couch]);
   const plans = useMemo(() => guidePlans(home, couch), [home, couch]);
   const week = useMemo(() => guideWeek(shows, now, undefined, plans), [shows, now, plans]);
-  const hideSports = useHideSports();
+  // Asked only when a sport is among them (BACKLOG 475: the profile's read, on every hub with none).
+  const anySport = useMemo(() => [...home.shows, ...(home.couchShows ?? [])].some((s) => s.show.kind === "sport"), [home]);
+  const hideSports = useHideSports(anySport);
   const quietSports = useMemo(
     () => new Set(hideSports ? [...home.shows, ...(home.couchShows ?? [])].filter((s) => s.show.kind === "sport").map((s) => s.seasonId) : []),
     [hideSports, home]

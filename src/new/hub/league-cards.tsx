@@ -77,19 +77,23 @@ function winShare(record: string | null | undefined): number | null {
   return w + l + t ? (w + t / 2) / (w + l + t) : null;
 }
 
+const NO_CARDS: LeagueCardData[] = [];
+
 /**
  * Your leagues' bands: each league a team of yours is in, or a sports season of a game of yours is in; null until everything they
  * read has come (so they arrive at once, in their places and their art, rather than jumping as each read lands).
  */
 export function useLeagueCards(home: Home, couch: Couch | null, hub: CouchHub | undefined): LeagueCardData[] | null {
   const now = useNow();
-  const hide = useHideSports();
-  const shownNow = useShownScores();
+  // Nothing of yours is a sport (the home's `sports`): no league bands, and none of their reads asked (BACKLOG 475).
+  const on = home.sports !== false;
+  const hide = useHideSports(on);
+  const shownNow = useShownScores(on);
   // Each league's art: yours, else the couch's (its owner's, else its first member's to choose), else the league's own.
-  const artQ = useLeagueArt(couch?.id ?? null);
-  const couchTeamsQ = useCouchTeams(couch?.id ?? null);
-  const ownTeamsQ = useYourTeams(!couch);
-  const mineQ = useMySportsGames(true);
+  const artQ = useLeagueArt(couch?.id ?? null, on);
+  const couchTeamsQ = useCouchTeams(on ? (couch?.id ?? null) : null);
+  const ownTeamsQ = useYourTeams(on && !couch);
+  const mineQ = useMySportsGames(on);
   const me = home.user;
   const teams: CouchTeam[] | undefined = useMemo(
     () => (couch ? couchTeamsQ.data?.teams : ownTeamsQ.data?.teams.map((t) => ({ ...t, followers: [{ id: me.id, name: me.name }], you: true, plays: false }))),
@@ -107,7 +111,8 @@ export function useLeagueCards(home: Home, couch: Couch | null, hub: CouchHub | 
   // The same week the scores strip reads (from yesterday, its leagues), so it's one read between them.
   const stripLeagues = [...new Set([...(teams ?? []).filter((t) => t.you).map((t) => t.league), ...(mineQ.data?.games ?? []).map((g) => g.league)])];
   const also = [...new Set([...stripLeagues, ...leagues])];
-  const any = leagues.length > 0;
+  // Asked once your teams and your games are both in (as the strip's: one week read, not one as each lands).
+  const any = on && leagues.length > 0 && (couch ? couchTeamsQ.isFetched : ownTeamsQ.isFetched) && mineQ.isFetched;
   const firstQ = useSportsWeek(localDay(now - 24 * HR), also, any);
   const nows = useLeaguesNow(leagues);
   // A league whose teams have no game left in the first week (a bye, the week's end): the week after (the strip's own later read).
@@ -123,6 +128,7 @@ export function useLeagueCards(home: Home, couch: Couch | null, hub: CouchHub | 
     (couch ? couchTeamsQ.isFetched : ownTeamsQ.isFetched) &&
     mineQ.isFetched &&
     (!any || (firstQ.isFetched && (!needLater || laterQ.isFetched) && nows.every((q) => q.isFetched)));
+  if (!on) return NO_CARDS;
   if (!ready || !teams) return null;
   const games = [...firstGames, ...(laterQ.data?.days ?? []).flatMap((d) => d.games)];
   const today = localDay(now);

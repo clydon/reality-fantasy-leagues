@@ -58,6 +58,7 @@ async function phoneOff() {
 function forgetKept() {
   try {
     localStorage.removeItem("gys.kept-reads");
+    localStorage.removeItem("gys.sports");
   } catch {
     // storage off: nothing kept
   }

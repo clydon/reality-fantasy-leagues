@@ -71,6 +71,8 @@ export function useLeagueFollow(league: string, leagueName: string, opts: { play
     try {
       set(await sportsApi.followLeague(league, next));
       await qc.invalidateQueries({ queryKey: ["new-design", "couch-teams"] });
+      // The home says whether anything of yours is a sport (its `sports`): a first follow turns the hub's sports reads on.
+      void qc.invalidateQueries({ queryKey: ["new-design", "home"], exact: true });
       // One voice with the follow's toast: no closing full stop (the check).
       const stay = teamsHere.length === 1 ? `. The ${teamsHere[0].short} stay followed` : teamsHere.length > 1 ? `. Your ${teamsHere.length} teams there stay followed` : "";
       toast(next ? `Following ${the}: it's on your shows` : opts.playsHere ? `Unfollowed. Your game keeps ${the} on your shows` : `Unfollowed: ${the} leaves your shows${stay}`);
@@ -106,6 +108,8 @@ export function useTeamFollow(league: string, team: string, names: { short: stri
     try {
       qc.setQueryData(["new-design", "your-teams"], await sportsApi.follow(league, team, next));
       await qc.invalidateQueries({ queryKey: ["new-design", "couch-teams"] });
+      // As a league's follow: the home's `sports`.
+      void qc.invalidateQueries({ queryKey: ["new-design", "home"], exact: true });
       toast(next ? (newLeague ? `Following the ${names.short}: ${theLeague(short)} is on your shows` : `Following the ${names.short}: their games lead your guide`) : `Unfollowed: their games leave your guide`);
     } catch (e) {
       setOver(!next);

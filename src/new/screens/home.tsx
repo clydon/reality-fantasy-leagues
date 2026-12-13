@@ -123,7 +123,8 @@ function Middle({ home, couch, hub, after }: { home: Home; couch: Couch | null; 
   return (
     <>
       <OnTvRow home={home} couch={couch} />
-      <ScoresStrip home={home} couch={couch} />
+      {/* None of the strip's reads for someone with nothing of theirs a sport (the home's `sports`: BACKLOG 475). */}
+      {home.sports !== false && <ScoresStrip home={home} couch={couch} />}
       <YourSportGames home={home} />
       {after}
       <ShowBands home={home} couch={couch} hub={hub} />

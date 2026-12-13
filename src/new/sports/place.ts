@@ -115,6 +115,12 @@ export function usePlacesSync() {
   useEffect(() => {
     if (synced) return;
     synced = true;
+    // Nothing of yours is a sport (the last home's `sports`, kept on this phone: data.ts sportsHint): no places to bring in.
+    try {
+      if (localStorage.getItem("gys.sports") === "0") return;
+    } catch {
+      /* storage off: asked */
+    }
     void fetch("/api/sports/places")
       .then((r) => (r.ok ? r.json() : null))
       .then((d: { places?: { game: string; league: string; place: Left; clock: unknown }[] } | null) => {

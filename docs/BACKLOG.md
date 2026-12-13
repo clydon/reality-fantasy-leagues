@@ -943,7 +943,15 @@ fails before its trace checks ("fantasy should be previewable"), on master too. 
 with a screenshot of an empty hub after the deploy's cold start: "I much rather a loading indicator than ever see a blank screen"):
 Home keeps its loading look, now with "Loading your couch…", until its home is in, and `ui/loaded.tsx` never swaps its loading look for
 an empty page after its 4 s. Lazy loading Start a game's gallery was tried and dropped (about 50 KB of Home's 1.6 MB of code; the rest
-is the engine, bingo, trivia and the reveal, in the sheets every signed-in page mounts: a bigger split, later if wanted).
+is the engine, bingo, trivia and the reveal, in the sheets every signed-in page mounts: a bigger split, later if wanted). **The 2 MB
+projections read** (b1378d17, pushed): every football game's read took Sleeper's whole week from the cache (2-5 s a hub read on
+production); kept cut to what we read (108 KB) and in memory. **Only the calls it needs (the user: "make sure we only use calls we need
+and when we need it"):** the home says `sports` (anything of yours a sport); false, and the hub asks none of its sports reads (a
+shows-only member's fresh load: 3 calls, from about 12; a fan's 13, from 15). Cut for everyone: the league's results unless a game of
+yours is on or just over (the slowest read); Up next's own second week (it reads the strip's); the couch's teams asked by the closed
+Add a show or team sheet on every signed-in page; the week asked once your teams and games are both in. **Open, the user's call:**
+Home's week read covers every pro league (about 35 day-scoreboards) though the strip shows only your teams' games: limited to your
+leagues it's about a fifth, and the Scores sheet's other games would then be your leagues' only.
 
 **474. The bar bet: a game on the game on the TV, in seconds (the user, 2026-12-13: "a casual sports bar conversation, a game is about
 to start on the tv and you tell your friend 'I bet you the giants aren't even going to score over 14 points' we need to make sure there's

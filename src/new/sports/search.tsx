@@ -44,10 +44,10 @@ export function useTeamSearch(q: string) {
 }
 
 /** The search's sports, ranked: the card, then the rows (search-rank.ts). The couch's teams lead. */
-export function useRankedSports(data: FoundTeams | undefined): RankedSports {
+export function useRankedSports(data: FoundTeams | undefined, enabled = true): RankedSports {
   const home = useHome().data;
   const couch = useCurrentCouch(home);
-  const couchTeams = useCouchTeams(couch?.id ?? null).data?.teams;
+  const couchTeams = useCouchTeams(enabled ? (couch?.id ?? null) : null).data?.teams;
   const [now] = useState(() => Date.now());
   return useMemo(() => rankSports(data, new Set((couchTeams ?? []).filter((t) => t.followers.length).map((t) => `${t.league}/${t.id}`)), now), [data, couchTeams, now]);
 }
@@ -469,10 +469,10 @@ export function LeagueTiles({ onOpen }: { onOpen: (p: TeamPick) => void }) {
 }
 
 /** The couch's teams you don't follow. */
-export function useCouchFollows() {
+export function useCouchFollows(enabled = true) {
   const home = useHome().data;
   const couch = useCurrentCouch(home);
-  const teams = useCouchTeams(couch?.id ?? null).data?.teams;
+  const teams = useCouchTeams(enabled ? (couch?.id ?? null) : null).data?.teams;
   return useMemo(() => (teams ?? []).filter((t) => !t.you && t.followers.length), [teams]);
 }
 
