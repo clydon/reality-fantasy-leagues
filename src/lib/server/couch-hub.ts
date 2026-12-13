@@ -15,7 +15,8 @@ import { callRights, endedThrough } from "./calls";
 import { AUTHOR_SEEN, REVEAL_SHARED, withReactions } from "./chat";
 import { couchPointCounts } from "./couch-points";
 import { movesCounted, stateMoves } from "@/lib/game/couch-moves";
-import { couchMembers, requireCouch } from "./couches";
+import { couchMembers, requireCouch } from "./couches";
+import { stopwatch } from "./timing";
 import { pool } from "./db";
 import { EVERYTHING, seenThrough, sharesSql, switchOn } from "./guard";
 import { hiddenFromGroup } from "./late-join";
@@ -187,8 +188,10 @@ async function callsThrough(state: LeagueState, g: Game & { seasonId: string }, 
 }
 
 export async function couchHub(user: SessionUser, couchId: string, opts: { providers?: SportsProvider[] } = {}): Promise<CouchHub> {
+  const sw = stopwatch("hub");
   await requireCouch(user, couchId);
   const [members, everything] = await Promise.all([couchMembers([couchId]), games(user.id, { couchIds: [couchId] })]);
+  sw.mark("games");
   // A call (BACKLOG 308) is a moment of its game's watch along, not one of the couch's games.
   const all = everything.filter((g) => !g.liveCall);
   const people: Person[] = (members.get(couchId) ?? []).map((m) => ({ userId: m.userId, name: m.name }));
@@ -204,6 +207,7 @@ export async function couchHub(user: SessionUser, couchId: string, opts: { provi
     couchPointCounts(couchId, people.map((p) => p.userId)),
     ids.length ? pool.query("SELECT id, created_at FROM leagues WHERE id = ANY($1::uuid[])", [ids]) : { rows: [] },
   ]);
+  sw.mark("states");
   // Each seat's accounts, its first first (a team two people share: step A10 part 4b); a seat's face is its first's.
   const usersOf = new Map<string, Map<string, string[]>>(ids.map((id) => [id, new Map()]));
   const mine = new Map<string, string>();
@@ -280,6 +284,7 @@ export async function couchHub(user: SessionUser, couchId: string, opts: { provi
     }
   };
   const standings: GameStanding[] = (await Promise.all(list.map(standingOf1))).filter((x): x is GameStanding => !!x);
+  sw.mark(`standings(${list.length})`);
 
   // Couch points' moves kept in the games' states (couch-moves.ts), each credited to everyone on its seat: pool picks and lineups at
   // their episode's airtime, draft picks when the log says (else the season's first airtime), never before the game was made (a
@@ -325,15 +330,20 @@ export async function couchHub(user: SessionUser, couchId: string, opts: { provi
     });
 
   const finished = standings.filter((g) => g.ended && yours.some((y) => y.leagueId === g.leagueId));
+  sw.mark("rank");
   const [accolades, feed, again, watching] = await Promise.all([
-    accoladesFor(user, couchId, people, list, standings),
-    feedFor(user, couchId, people, list, marks, schedules),
-    runItBack(user, couchId, finished.map((g) => ({ leagueId: g.leagueId, seasonId: g.seasonId, gameType: g.gameType, span: g.span ?? null }))),
-    watchingNow(user, couchId, opts.providers).catch((e) => {
-      console.error("[couch-hub] watching now:", e);
-      return [] as WatchingNow[];
-    }),
+    sw.time("accolades", accoladesFor(user, couchId, people, list, standings)),
+    sw.time("feed", feedFor(user, couchId, people, list, marks, schedules)),
+    sw.time("again", runItBack(user, couchId, finished.map((g) => ({ leagueId: g.leagueId, seasonId: g.seasonId, gameType: g.gameType, span: g.span ?? null })))),
+    sw.time(
+      "watching",
+      watchingNow(user, couchId, opts.providers).catch((e) => {
+        console.error("[couch-hub] watching now:", e);
+        return [] as WatchingNow[];
+      })
+    ),
   ]);
+  sw.done();
   return {
     couchId,
     rankings,

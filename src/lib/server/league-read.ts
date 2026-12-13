@@ -8,6 +8,7 @@ import { stampStats } from "./sports/score";
 import { stampProjections } from "./sports/projections";
 import { stampCastProps } from "./cast-props";
 import { botsDue } from "./bots";
+import { stopwatch } from "./timing";
 
 // What a league read does before it answers: the classic league load (GET /api/leagues/[id]/state) and the new
 // design's show space (season-games.ts) both read through here, so a league moves on whichever design is open.
@@ -44,7 +45,28 @@ function draftTurn(state: LeagueState) {
  * season shows everything to (the caller knows: season-games.ts). Off unless asked, so every other read stays at the finals.
  */
 export async function readyLeague(leagueId: string, state: LeagueState, o: { live?: boolean } = {}): Promise<LeagueState> {
+  const sw = stopwatch(`readyLeague ${leagueId}`, 200);
+  try {
+    return await readyLeagueTimed(leagueId, state, o, sw);
+  } finally {
+    sw.done();
+  }
+}
+
+/** The stamps a read ends with, each timed. */
+async function stamped(state: LeagueState, o: { live?: boolean }, sw: ReturnType<typeof stopwatch>): Promise<LeagueState> {
+  const a = await stampStats(state, o);
+  sw.mark("stats");
+  const b = await stampCastProps(a);
+  sw.mark("props");
+  const c = await stampProjections(b);
+  sw.mark("proj");
+  return c;
+}
+
+async function readyLeagueTimed(leagueId: string, state: LeagueState, o: { live?: boolean }, sw: ReturnType<typeof stopwatch>): Promise<LeagueState> {
   await stampAirTimes(pool, state, leagueId);
+  sw.mark("air");
   const waiverStepDue = !!StateLogic.WaiverLogic.due(state, Date.now());
   // A draw whose scheduled time has come (step A10 part 3): withLeagueLock draws it.
   const drawDue = StateLogic.DrawLogic.due(state);
@@ -77,10 +99,14 @@ export async function readyLeague(leagueId: string, state: LeagueState, o: { liv
   const latest = state.episodes.reduce<LeagueState["episodes"][number] | null>((a, e) => (!a || e.number > a.number ? e : a), null);
   const nextDue = async () =>
     !!latest && !StateLogic.episodeHasResults(latest) && StateLogic.hasAired(latest) && StateLogic.ensureNextEpisode(await stampStats(structuredClone(state)));
-  if (!StateLogic.ensureNextEpisode(structuredClone(state)) && !Bots.hasWork(state) && !waiverStepDue && !drawDue && !auctionDue && !keepersDue && !squaresDue && !paceDue && !(await botsWaiting()) && !(await nextDue())) return stampProjections(await stampCastProps(await stampStats(state, o)));
+  sw.mark("pace");
+  const quiet = !StateLogic.ensureNextEpisode(structuredClone(state)) && !Bots.hasWork(state) && !waiverStepDue && !drawDue && !auctionDue && !keepersDue && !squaresDue && !paceDue && !(await botsWaiting()) && !(await nextDue());
+  sw.mark("due");
+  if (quiet) return stamped(state, o, sw);
   const before = draftTurn(state);
   const next = await withLeagueLock(leagueId, () => {});
   if (draftTurn(next) !== before) notifyDraftTurn(leagueId, next, null);
   await stampAirTimes(pool, next, leagueId);
-  return stampProjections(await stampCastProps(await stampStats(next, o)));
+  sw.mark("lock");
+  return stamped(next, o, sw);
 }

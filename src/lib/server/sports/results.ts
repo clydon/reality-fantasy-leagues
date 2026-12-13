@@ -8,6 +8,7 @@ import { keepsAnswers, walked } from "../answer-points";
 import { gamesHere, viewWithCalls, type GameHere } from "../season-games";
 import { shortOf } from "@/lib/sports/teams";
 import { sportsProviders } from "./index";
+import { stopwatch } from "../timing";
 import type { SportsProvider } from "./types";
 
 // A sports league's results for you (docs/design-round/sports-results-spec.md; the user, 2026-12-06, on production's Week 13 Games
@@ -191,6 +192,7 @@ async function resultOf(user: SessionUser, seasonId: string, h: GameHere, events
 
 /** Your games in a sports league, each graded as far as you've seen; one that can't be read costs only itself. */
 export async function sportsResults(user: SessionUser, league: string, providers: SportsProvider[] = sportsProviders()): Promise<{ results: SportResult[]; games: ResultGame[] }> {
+  const sw = stopwatch(`results ${league}`);
   const out: SportResult[] = [];
   const games = new Map<string, ResultGame>();
   // The league's teams by id, for a game's sides (cached by the provider's wrapper; none: the stored names).
@@ -200,13 +202,16 @@ export async function sportsResults(user: SessionUser, league: string, providers
   } catch (e) {
     console.error("[sports-results] teams:", (e as Error).message);
   }
+  sw.mark("teams");
   for (const seasonId of await seasonsIn(user.id, league)) {
     const [{ here }, events] = await Promise.all([gamesHere(user, seasonId, null), eventsOf(seasonId)]);
+    sw.mark(`gamesHere(${here.length})`);
     for (const h of here) {
       if (h.readOnly || h.watcher || !h.playerId) continue;
       if ((h.state.settings as { archivedAt?: string | null } | undefined)?.archivedAt) continue;
       try {
         const r = await resultOf(user, seasonId, h, events);
+        sw.mark("resultOf");
         out.push(r);
         for (const id of r.events) if (!games.has(id)) games.set(id, gameOf(id, events.at.get(id) ?? null, events.raw.get(id), listed));
       } catch (e) {
@@ -214,5 +219,6 @@ export async function sportsResults(user: SessionUser, league: string, providers
       }
     }
   }
+  sw.done();
   return { results: out.sort((a, b) => (b.at ?? "").localeCompare(a.at ?? "") || a.name.localeCompare(b.name)), games: [...games.values()] };
 }

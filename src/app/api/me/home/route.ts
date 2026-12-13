@@ -23,6 +23,7 @@ import { keepTimeZone, unreadNotes } from "@/lib/server/notify-prefs";
 import { isImpersonating, requireAuthSession } from "@/lib/server/auth-helpers";
 import { withThemeCookie } from "@/lib/server/appearance";
 import { DEFAULT_THEME, isTheme } from "@/lib/appearance";
+import { stopwatch } from "@/lib/server/timing";
 
 // The new design's home (docs/PLAN-new-design.md step 0b; the hub, step 8): your couches with their people and
 // games, the shows you follow or play with where you are in each and what's on next (and who's set for it, step 1),
@@ -44,7 +45,9 @@ import { DEFAULT_THEME, isTheme } from "@/lib/appearance";
 // Appearance (step 15 part 4): your theme rides on your own face (`user.theme`), and this device's cookie is written when it
 // differs (appearance.ts), so a second device catches up on its first visit.
 export const GET = apiRoute(async (req) => {
+  const sw = stopwatch("home");
   const session = await requireAuthSession(req);
+  sw.mark("auth");
   const user = session.user;
   // BACKLOG 343: each await below is a round trip to the database on production; what doesn't wait on another goes side by side.
   await Promise.all([isImpersonating(session) ? null : keepTimeZone(user.id, new URL(req.url).searchParams.get("tz")), healCouches(user.id)]);
@@ -54,6 +57,7 @@ export const GET = apiRoute(async (req) => {
     [user.id]
   );
   const couchIds = couchRows.map((c) => c.id as string);
+  sw.mark("couches");
   const [members, couchGamesAll, myGamesAll, face, notes] = await Promise.all([
     couchMembers(couchIds),
     games(user.id, { couchIds }),
@@ -76,6 +80,7 @@ export const GET = apiRoute(async (req) => {
   const myGames = myGamesAll.filter((g) => !g.liveCall);
   const people = [user.id, ...[...members.values()].flat().map((m) => m.userId)];
   const others = people.filter((id) => id !== user.id);
+  sw.mark("games");
   const [follows, lastSeen] = await Promise.all([
     followsOf(user.id, people),
     others.length
@@ -113,6 +118,7 @@ export const GET = apiRoute(async (req) => {
   const theirs = [...new Set(follows.filter((f) => f.userId !== user.id && f.following && !f.private).map((f) => f.seasonId))].filter(
     (id) => !seasonIds.includes(id)
   );
+  sw.mark("follows");
   const [headers, schedules, moves, guideHidden] = await Promise.all([
     seasonHeaders([...seasonIds, ...couchSeasonIds, ...theirs]),
     seasonSchedules([...seasonIds, ...theirs]),
@@ -124,16 +130,18 @@ export const GET = apiRoute(async (req) => {
   seenOnRead.catch(() => {}); // awaited below; a failure surfaces there
   // Your games' states, read after dueMoves read them so each costs a hash (league-states.ts): which games the moves below are
   // for is in each one's pieces (step R1 part 2 of docs/PLAN-start-a-game-gpt.md), and what its results ask of you further down.
+  sw.mark("headers+moves");
   const states = await leagueStates(myGames.filter((g) => g.seasonId).map((g) => g.leagueId));
+  sw.mark("states");
   // The couches' planned nights (step 11 part 3), with what's been read already; and Weekly Calls' moves (step 12 part 2), whose
   // calls aren't in a league's state for actionItems to see.
   // A Prediction Sheet's questions (step A4 part 2 of docs/PLAN-start-a-game-gpt.md) aren't in its state either.
   // Who's set this week in your games with a weekly move (progressOf), read after the moves so each state costs a hash, beside them.
   const [plans, callMoves, sheetMoves, progress, early, seats, keeping, fan] = await Promise.all([
-    plansFor(user.id, couchIds, new Date(), { members, schedules, headers }),
-    weeklyCallMoves(user.id, myGames, states),
-    questionMoves(user, myGames, states),
-    progressOf(user, myGames),
+    sw.time("plans", plansFor(user.id, couchIds, new Date(), { members, schedules, headers })),
+    sw.time("callMoves", weeklyCallMoves(user.id, myGames, states)),
+    sw.time("sheetMoves", questionMoves(user, myGames, states)),
+    sw.time("progress", progressOf(user, myGames)),
     pool.query(
       "SELECT season_id, early_seen, nudge_off_at IS NOT NULL AS nudge_off FROM show_follows WHERE user_id = $1 AND (early_seen IS NOT NULL OR nudge_off_at IS NOT NULL)",
       [user.id]
@@ -157,6 +165,7 @@ export const GET = apiRoute(async (req) => {
     await stampAirTimes(pool, st, g.leagueId).catch(() => {});
     runnerMoves.push(...runnerItems(st).map((it) => ({ ...it, leagueId: g.leagueId, leagueName: g.name })));
   }
+  sw.mark("moves+progress");
   const KEEP_OFF = { keepUp: "off" as KeepUp, notYet: null };
   const keepUp = new Map(keeping.rows.map((r) => [r.season_id as string, { keepUp: r.keep_up as KeepUp, notYet: r.not_yet as number | null }]));
   // A game you're catching up in (step 9) reveals from its own strip, not the hub's "Results are in".
@@ -207,6 +216,8 @@ export const GET = apiRoute(async (req) => {
   }
 
   const theme = isTheme(face.rows[0]?.theme) ? face.rows[0].theme : DEFAULT_THEME;
+  sw.mark("shows");
+  sw.done();
   const res = NextResponse.json({
     user: {
       id: user.id,
