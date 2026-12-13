@@ -933,8 +933,10 @@ a quick and polished way to open the app, start a game by swiping thru the NFL t
 "Swipe games plus the logo grid ... one-on-one").** To design and build: Start a game's sports first view swipes the games starting soon
 (big matchup cards, kickoff countdown), a 32-logo grid behind it (one tap to a team's next game); a team's points over/under (an engine
 piece: settled on one side's final score; the line preset from the game's total and spread); one-on-one, the other side the friend's;
-an app-icon shortcut and a Start at Home's top to get there. The friend joins as anyone joins a game today: guests (a name, no account)
-are their own plan, paused for the user's review ([PLAN-guests.md](PLAN-guests.md)).
+an app-icon shortcut and a Start at Home's top to get there. **The scenario, clarified (the user, same day):** "The 'bar bet' is more
+figurative, just a scenario where your at the bar with a friend (who's in the couch too) and you just randomly look up at the tv and want
+an easy way into a casual game": the job is the quick way in to any casual game on the game that's on, the friend already on the couch
+(so no guest is needed; guests stay their own paused plan, [PLAN-guests.md](PLAN-guests.md)), and the friend has to hear about it.
 
 **473. A game on your team's next game, from wherever you are: round e3y (the user, 2026-12-13: "make sure starting a game on a matchup
 (likely going to be the most prominent and used version of this ...) is extremely intuitive ... 'I follow the patriots, I can make a game
