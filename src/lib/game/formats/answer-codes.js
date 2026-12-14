@@ -137,8 +137,10 @@ function questionLine(q, book) {
  *   show, season, episode   what to search for ("Survivor", 51, 10); `episodeWords` is how the reply names it ("Episode 10")
  *   origin                  where the link comes back to (https://www.gameyourshow.com)
  *   sites                   the show's research sites (shows.research_domains), named as where to start
+ *   pages                   pages about this very episode to read first: [{ url, what }] (a show's own sources:
+ *                           src/lib/game/sources pagesFor)
  */
-function buildQuestion(book, { show, season, episode, episodeWords = `Episode ${episode}`, origin, sites = [] }) {
+function buildQuestion(book, { show, season, episode, episodeWords = `Episode ${episode}`, origin, sites = [], pages = [] }) {
   const address = (a) => `${origin}/?r=${book.run}-${a.code}`;
   const mine = book.questions.filter((q) => q.of === 'person');
   const theirs = book.questions.filter((q) => q.of === 'episode');
@@ -153,7 +155,8 @@ function buildQuestion(book, { show, season, episode, episodeWords = `Episode ${
     '1. SEARCH. Do not answer from memory. Every answer must come from a page you actually read in this conversation.',
     "2. Answer every yes-or-no question for every person: y, n, or the u form when you could not establish it either way. Never guess.",
     '3. EVERY PERSON GETS AN ENTRY, in the order given.',
-    ...(sites.length ? [`Start with these sites, which cover this show episode by episode: ${sites.join(', ')}. Then search anywhere else that covers this exact episode.`] : []),
+    ...pages.map((p) => `Read this page first, if it's there: ${p.url} (${p.what}).`),
+    ...(sites.length ? [`${pages.length ? 'Then these sites' : 'Start with these sites'}, which cover this show episode by episode: ${sites.join(', ')}. Then search anywhere else that covers this exact episode.`] : []),
     '',
     'The person asking has NOT watched the episode, so answer in codes only: no names and no words about what happened, in your reply or while you work. The codes themselves are safe to write: use every one that applies, the ones for leaving the game included.',
     '',
@@ -303,6 +306,8 @@ function toPayload(read, { checklist, episodeFields = [], confidence = 'medium' 
     nextEpisode: null,
     summary: '',
     ...Object.fromEntries(episodeFields.map((f) => [f.key, f.key in read.episode ? read.episode[f.key] : empty(f)])),
+    // What was answered about the episode beyond the format's own fields (whether the game has merged).
+    ...read.episode,
     rulesNote: null,
     castaways: read.people.map((p) =>
       Object.fromEntries(checklist.map((f) => [f.key, f.key === 'name' ? p.name : f.key === 'confidence' ? confidence : f.key in p ? p[f.key] : empty(f)]))

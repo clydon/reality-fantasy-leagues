@@ -432,6 +432,34 @@ The site's own `/data/seasons.json` (1.6 MB) and `/data/castaways.json` (8 MB), 
 episode and each challenge's winners but no votes. So the fresher copy is only for a program of ours to read (a fetch and a
 spreadsheet parse, no AI), which is why its maintainer's word matters.
 
+**The site's keeper said yes** (survivorstatsdb.com, to the user, 2026-12-14): "anything you can reach on the website is open
+to the public and you can use as you will". So its fresher copies may be read by a program of ours: the workbook
+(`/data/survivoR.xlsx`, the full tables about a day after an episode) and its two JSON files (`/data/castaways.json` has each
+person's `boot_episode` and `result`, so who went home a day after; `/data/seasons.json` has each challenge's winners). That
+covers its data; the cast photos it shows are the network's, so they aren't ours to take on its word.
+**Also looked at:** survivorelo.com (the user's seventh link) rates players (its own strategy and challenge scores); it holds
+no episode results, so it's nothing to score from.
+
+**Built 2026-12-14 (read-only, nothing filed):**
+- `src/lib/game/sources/`: the registry (`index.js`: `sourcesFor`, `pagesFor`, `feedsFor`; a source is a file and a line),
+  `survivor-r.js` (survivoR's GitHub tables read into the show's checklist for an episode: who left and how, tribal, votes
+  for and against with a second council's kept, immunity and reward, chosen for a reward, sit-outs, places where the data
+  gives one, advantages found and played by name, journeys, exile, jury votes, and the couch-added moments it can; US, AU,
+  SA, NZ and UK seasons) and `true-dork-times.js` (the boxscore page for ChatGPT to read first; nothing fetched).
+  `tests/show-sources.test.js` (8) on rows cut from the real data (`tests/fixtures/sources/survivoR-us51.json`).
+- `formats/answer-codes.js buildQuestion` takes a show's `pages` and names them ahead of its sites.
+- `node db/show-sources.js <season id> <episode>`: fetches, reads and compares with the research the season holds. On
+  Survivor 51: Episode 10, 22 of the checklist's 24 questions for all 9 people, 188 of 198 the same as held (the 10: both
+  councils' votes, where held has the second, and two challenge places held lacks); Episode 12, it has every vote where the
+  held answer has three people's as unknown, and a chosen-for-reward the held answer missed; Episode 13 (the finale, not
+  aired): "doesn't have it yet". It can't answer two: what someone privately learned, and anything else notable.
+
+**Left for this source:** (1) its answer filed as a voice of its own (a new `source` beside paste, bot and hand; under the
+trust rule one couch's answer plus this makes it everyone's; after final results it's the second look), by the hourly job
+that reads sports; (2) the fresher copies now that they're allowed: who went home from `castaways.json` a day after, and the
+workbook's full tables (a small spreadsheet reader; the app has no library for one); (3) a second vote kept in the checklist
+(build step 4); (4) its credit shown wherever its answer is named.
+
 **What this is worth, in order:**
 1. **survivoR is the answer key the measuring bank needs, today.** 51 seasons of results a person keeps, per person and per
    vote, under a licence that allows it. Any wording, layout or code scheme can be scored against it on dozens of episodes
