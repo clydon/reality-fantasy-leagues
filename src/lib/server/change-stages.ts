@@ -176,8 +176,8 @@ async function readGame(parentId: string, now: Date, reads?: SeasonReads): Promi
   const { rows } = await pool.query(
     `SELECT l.state, l.name, l.couch_id, l.rulebook_id, l.created_by, ss.id AS season_id, ss.season_number, s.slug, s.episode_term, s.kind
        FROM leagues l
-       JOIN shows s ON s.slug = l.state->'settings'->>'showId'
-       JOIN show_seasons ss ON ss.show_id = s.id AND ss.season_number::text = l.state->'settings'->>'wikiSeason'
+       JOIN shows s ON s.slug = l.settings->>'showId'
+       JOIN show_seasons ss ON ss.show_id = s.id AND ss.season_number::text = l.settings->>'wikiSeason'
       WHERE l.id = $1 AND l.deleted_at IS NULL AND l.stage_of IS NULL`,
     [parentId]
   );
@@ -509,10 +509,10 @@ export async function settleChanges(parentId: string, now = new Date(), reads?: 
 export async function settleSeasonChanges(seasonId: string, now = new Date()): Promise<number> {
   const { rows } = await pool.query(
     `SELECT l.id FROM leagues l
-       JOIN shows s ON s.slug = l.state->'settings'->>'showId'
-       JOIN show_seasons ss ON ss.show_id = s.id AND ss.season_number::text = l.state->'settings'->>'wikiSeason'
-      WHERE ss.id = $1 AND l.deleted_at IS NULL AND l.stage_of IS NULL AND COALESCE(l.state->'settings'->>'archivedAt', '') = ''
-        AND (l.state->'settings'->'stages' @> '[{"on": {}}]'::jsonb OR l.state->'settings'->'stages' @> '[{"side": {}}]'::jsonb)`,
+       JOIN shows s ON s.slug = l.settings->>'showId'
+       JOIN show_seasons ss ON ss.show_id = s.id AND ss.season_number::text = l.settings->>'wikiSeason'
+      WHERE ss.id = $1 AND l.deleted_at IS NULL AND l.stage_of IS NULL AND COALESCE(l.settings->>'archivedAt', '') = ''
+        AND (l.settings->'stages' @> '[{"on": {}}]'::jsonb OR l.settings->'stages' @> '[{"side": {}}]'::jsonb)`,
     [seasonId]
   );
   const reads: SeasonReads = new Map();

@@ -21,8 +21,8 @@ const HISTORY_SQL = `
   WITH me AS (
     SELECT l.id, l.couch_id, s.id AS show_id, COALESCE(ss.premiere_date, l.created_at::date) AS since
       FROM leagues l
-      LEFT JOIN shows s ON s.slug = l.state->'settings'->>'showId'
-      LEFT JOIN show_seasons ss ON ss.show_id = s.id AND ss.season_number::text = l.state->'settings'->>'wikiSeason'
+      LEFT JOIN shows s ON s.slug = l.settings->>'showId'
+      LEFT JOIN show_seasons ss ON ss.show_id = s.id AND ss.season_number::text = l.settings->>'wikiSeason'
      WHERE l.id = $1
   ),
   earlier AS (

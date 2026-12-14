@@ -161,9 +161,9 @@ async function status(pool, { log = console.log } = {}) {
   const on = await R.rulebooksOn(pool);
   const { rows } = await pool.query(
     `SELECT count(*)::int AS leagues,
-            count(*) FILTER (WHERE l.state->'settings' ? 'rulebook')::int AS carrying,
-            count(*) FILTER (WHERE (l.state->'settings'->'rulebook'->>'version')::int < r.version)::int AS behind
-       FROM leagues l LEFT JOIN rulebooks r ON r.id::text = l.state->'settings'->'rulebook'->>'id'`
+            count(*) FILTER (WHERE l.settings ? 'rulebook')::int AS carrying,
+            count(*) FILTER (WHERE (l.settings->'rulebook'->>'version')::int < r.version)::int AS behind
+       FROM leagues l LEFT JOIN rulebooks r ON r.id::text = l.settings->'rulebook'->>'id'`
   );
   const { rows: books } = await pool.query("SELECT owner_kind, count(*)::int AS n FROM rulebooks WHERE status <> 'archived' GROUP BY owner_kind ORDER BY owner_kind");
   log(`[rulebooks] flag ${on ? "ON" : "off"}; ${rows[0].carrying} of ${rows[0].leagues} leagues carry settings.rulebook, ${rows[0].behind} behind their rulebook`);

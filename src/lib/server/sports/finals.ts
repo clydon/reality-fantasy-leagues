@@ -66,8 +66,8 @@ async function partReads(db: Queryable, provider: string, league: string, event:
     `SELECT 1 FROM season_events e
        JOIN show_seasons ss ON ss.id = e.season_id
        JOIN shows sh ON sh.id = ss.show_id
-       JOIN leagues l ON l.state->'settings'->>'showId' = sh.slug AND l.state->'settings'->>'wikiSeason' = ss.season_number::text
-      WHERE e.provider = $1 AND e.league = $2 AND e.event_id = $3 AND l.state->'settings'->'game' ? 'part'
+       JOIN leagues l ON l.settings->>'showId' = sh.slug AND l.settings->>'wikiSeason' = ss.season_number::text
+      WHERE e.provider = $1 AND e.league = $2 AND e.event_id = $3 AND l.settings->'game' ? 'part'
       LIMIT 1`,
     [provider, league, event]
   );

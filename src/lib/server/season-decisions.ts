@@ -404,10 +404,10 @@ export interface GameApart {
 export async function gamesApart(seasonId: string, n: number): Promise<GameApart[]> {
   const { rows: leagues } = await pool.query(
     `SELECT l.id, l.name, c.name AS couch, l.state FROM leagues l
-       JOIN shows s ON s.slug = l.state->'settings'->>'showId'
-       JOIN show_seasons ss ON ss.show_id = s.id AND ss.season_number::text = l.state->'settings'->>'wikiSeason'
+       JOIN shows s ON s.slug = l.settings->>'showId'
+       JOIN show_seasons ss ON ss.show_id = s.id AND ss.season_number::text = l.settings->>'wikiSeason'
        LEFT JOIN couches c ON c.id = l.couch_id
-      WHERE ss.id = $1 AND l.deleted_at IS NULL AND COALESCE(l.state->'settings'->>'archivedAt', '') = ''
+      WHERE ss.id = $1 AND l.deleted_at IS NULL AND COALESCE(l.settings->>'archivedAt', '') = ''
       ORDER BY c.name NULLS LAST, l.name`,
     [seasonId]
   );
@@ -536,9 +536,9 @@ async function logSync(
 export async function syncSeasonLeagues(seasonId: string, actorUserId: string | null, opts: SyncOptions = {}): Promise<(LeagueDecisionSync & { couchId: string | null; episodes: number[] })[]> {
   const { rows: leagues } = await pool.query(
     `SELECT l.id, l.name, l.couch_id, s.episode_term FROM leagues l
-       JOIN shows s ON s.slug = l.state->'settings'->>'showId'
-       JOIN show_seasons ss ON ss.show_id = s.id AND ss.season_number::text = l.state->'settings'->>'wikiSeason'
-      WHERE ss.id = $1 AND l.deleted_at IS NULL AND COALESCE(l.state->'settings'->>'archivedAt', '') = ''
+       JOIN shows s ON s.slug = l.settings->>'showId'
+       JOIN show_seasons ss ON ss.show_id = s.id AND ss.season_number::text = l.settings->>'wikiSeason'
+      WHERE ss.id = $1 AND l.deleted_at IS NULL AND COALESCE(l.settings->>'archivedAt', '') = ''
       ORDER BY l.name`,
     [seasonId]
   );
@@ -644,8 +644,8 @@ export async function tellSettledFlags(seasonId: string): Promise<number> {
 export async function leagueCountForSeason(seasonId: string): Promise<number> {
   const { rows } = await pool.query(
     `SELECT count(*)::int AS n FROM leagues l
-       JOIN shows s ON s.slug = l.state->'settings'->>'showId'
-       JOIN show_seasons ss ON ss.show_id = s.id AND ss.season_number::text = l.state->'settings'->>'wikiSeason'
+       JOIN shows s ON s.slug = l.settings->>'showId'
+       JOIN show_seasons ss ON ss.show_id = s.id AND ss.season_number::text = l.settings->>'wikiSeason'
       WHERE ss.id = $1`,
     [seasonId]
   );

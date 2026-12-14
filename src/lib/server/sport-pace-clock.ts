@@ -11,9 +11,9 @@ import { readyLeague } from "./league-read";
 export async function keepAllSportPace(only?: string[]): Promise<number> {
   const { rows } = await pool.query(
     `SELECT l.id, l.state FROM leagues l
-       JOIN shows s ON s.slug = l.state->'settings'->>'showId' AND s.kind = 'sport'
-      WHERE l.deleted_at IS NULL AND COALESCE(l.state->'settings'->>'archivedAt', '') = ''
-        AND l.state->'settings'->>'ownPace' = 'true' AND ($1::uuid[] IS NULL OR l.id = ANY($1::uuid[]))`,
+       JOIN shows s ON s.slug = l.settings->>'showId' AND s.kind = 'sport'
+      WHERE l.deleted_at IS NULL AND COALESCE(l.settings->>'archivedAt', '') = ''
+        AND l.settings->>'ownPace' = 'true' AND ($1::uuid[] IS NULL OR l.id = ANY($1::uuid[]))`,
     [only ?? null]
   );
   let read = 0;

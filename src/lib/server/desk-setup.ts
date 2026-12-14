@@ -74,7 +74,7 @@ export interface SeasonGame {
   ended: boolean;
 }
 
-const ON_SEASON = `((l.state->'settings'->>'showId' = $2 AND l.state->'settings'->>'wikiSeason' = $3) OR l.solo_season_id = $1)`;
+const ON_SEASON = `((l.settings->>'showId' = $2 AND l.settings->>'wikiSeason' = $3) OR l.solo_season_id = $1)`;
 
 /**
  * The games that hold a season: people's own games on it (a couch's, or one from before couches), ended ones too, deleted
@@ -83,7 +83,7 @@ const ON_SEASON = `((l.state->'settings'->>'showId' = $2 AND l.state->'settings'
  */
 async function gamesOn(db: Pick<PoolClient, "query">, s: { id: string; slug: string; season_number: number }): Promise<SeasonGame[]> {
   const { rows } = await db.query(
-    `SELECT l.id, l.name, c.id AS couch_id, c.name AS couch, COALESCE(l.state->'settings'->>'archivedAt', '') <> '' AS ended
+    `SELECT l.id, l.name, c.id AS couch_id, c.name AS couch, COALESCE(l.settings->>'archivedAt', '') <> '' AS ended
        FROM leagues l LEFT JOIN couches c ON c.id = l.couch_id
       WHERE l.deleted_at IS NULL AND l.solo IS NULL AND ${ON_SEASON}
       ORDER BY ended, l.name`,

@@ -1,12 +1,13 @@
 import type { LeagueState } from "@/lib/game/types";
 import { pool } from "./db";
 
-// A league's state is 20-40 KB, and the polls read the same few every few seconds (the league poll, the
-// chat checks, the action bar). Neon meters every byte a query sends back, and on the Free plan a month's
-// allowance running out suspends the database, so reading those states in full on every poll is what used
-// up most of it (2026-10-24). Each server instance keeps the last copy it read along with its hash: a
-// read asks the database for the hash only (32 bytes) and fetches the state when the hash has moved. The
-// hash is of the stored row itself, so a cached copy is never stale, however the row was written.
+// A league's state is 20-40 KB (a MB on a long season), and the polls read the same few every few seconds (the league poll,
+// the chat checks, the action bar). Neon meters every byte a query sends back, and on the Free plan a month's allowance running
+// out suspends the database, so reading those states in full on every poll is what used up most of it (2026-10-24). Each server
+// instance keeps the last copy it read along with the row's version: a read asks the database for the version only and fetches
+// the state when it has moved. The version is `updated_at`, which a trigger moves on every write of the state (migration 0477),
+// so a cached copy is never stale, however the row was written; it was md5(state::text), which had Postgres read and hash every
+// state whole on every read (0.8 s for twelve leagues on production's quarter core: BACKLOG 475).
 //
 // Callers get their own copy: several stamp air times or tidy the state they read.
 const cache = new Map<string, { hash: string; state: LeagueState }>();
@@ -23,13 +24,13 @@ export async function leagueStates(ids: string[]): Promise<Map<string, LeagueSta
   const unique = [...new Set(ids)];
   const out = new Map<string, LeagueState>();
   if (!unique.length) return out;
-  const { rows } = await pool.query("SELECT id, md5(state::text) AS hash FROM leagues WHERE id = ANY($1::uuid[])", [unique]);
+  const { rows } = await pool.query("SELECT id, updated_at::text AS hash FROM leagues WHERE id = ANY($1::uuid[])", [unique]);
   const stale = rows.filter((r) => cache.get(r.id)?.hash !== r.hash).map((r) => r.id as string);
   const refreshed = new Set<string>();
   if (stale.length) {
     // The hash comes back with the state it was taken from, so a write landing between the two reads
     // just means the newer state is the one kept. A league deleted in between is forgotten.
-    const { rows: fresh } = await pool.query("SELECT id, md5(state::text) AS hash, state FROM leagues WHERE id = ANY($1::uuid[])", [stale]);
+    const { rows: fresh } = await pool.query("SELECT id, updated_at::text AS hash, state FROM leagues WHERE id = ANY($1::uuid[])", [stale]);
     for (const r of fresh) {
       remember(r.id, r.hash, r.state);
       refreshed.add(r.id);

@@ -213,8 +213,8 @@ export async function stageWalk(parentId: string, parent: LeagueState, viewer?: 
 async function stageSeasons(ids: string[]): Promise<{ seasonIds: Map<string, string>; airs: Map<string, Map<number, string>> }> {
   const { rows } = await pool.query(
     `SELECT l.id, ss.id AS season_id FROM leagues l
-       JOIN shows s ON s.slug = l.state->'settings'->>'showId'
-       JOIN show_seasons ss ON ss.show_id = s.id AND ss.season_number::text = l.state->'settings'->>'wikiSeason'
+       JOIN shows s ON s.slug = l.settings->>'showId'
+       JOIN show_seasons ss ON ss.show_id = s.id AND ss.season_number::text = l.settings->>'wikiSeason'
       WHERE l.id = ANY($1::uuid[])`,
     [ids]
   );

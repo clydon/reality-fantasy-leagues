@@ -41,7 +41,7 @@ export async function couchPicked(couchId: string, league: string, event: string
     `SELECT l.id AS league_id, l.state, ss.id AS season_id, e.event_id, e.episode, e.starts_at
        FROM leagues l ${LEAGUE_SEASON_JOIN}
        JOIN season_events e ON e.season_id = ss.id
-      WHERE l.couch_id = $1 AND l.deleted_at IS NULL AND l.state->'settings'->>'archivedAt' IS NULL AND e.league = $2
+      WHERE l.couch_id = $1 AND l.deleted_at IS NULL AND l.settings->>'archivedAt' IS NULL AND e.league = $2
         AND ($3::text IS NULL OR e.event_id = $3)
         AND e.starts_at > $4::timestamptz - interval '240 days' AND e.starts_at < $4::timestamptz + interval '15 days'
       ORDER BY l.created_at`,

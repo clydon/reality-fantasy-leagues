@@ -62,8 +62,8 @@ interface LeagueSeason {
 export async function leagueSeason(leagueId: string): Promise<LeagueSeason> {
   const { rows } = await pool.query(
     `SELECT l.name, l.couch_id, ss.id AS season_id, ss.season_number, ss.air_tz, s.name AS show_name, s.kind
-       FROM leagues l LEFT JOIN shows s ON s.slug = l.state->'settings'->>'showId'
-       LEFT JOIN show_seasons ss ON ss.show_id = s.id AND ss.season_number::text = l.state->'settings'->>'wikiSeason'
+       FROM leagues l LEFT JOIN shows s ON s.slug = l.settings->>'showId'
+       LEFT JOIN show_seasons ss ON ss.show_id = s.id AND ss.season_number::text = l.settings->>'wikiSeason'
       WHERE l.id = $1`,
     [leagueId]
   );

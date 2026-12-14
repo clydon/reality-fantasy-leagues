@@ -81,11 +81,11 @@ export function codeQuery(q: string | null | undefined): string | null {
 
 const SEASON = `COALESCE(ss.name, s.name || ' ' || ss.season_number)`;
 const FROM = `leagues l LEFT JOIN couches c ON c.id = l.couch_id
-  LEFT JOIN shows s ON s.slug = l.state->'settings'->>'showId'
-  LEFT JOIN show_seasons ss ON ss.show_id = s.id AND ss.season_number::text = l.state->'settings'->>'wikiSeason'`;
+  LEFT JOIN shows s ON s.slug = l.settings->>'showId'
+  LEFT JOIN show_seasons ss ON ss.show_id = s.id AND ss.season_number::text = l.settings->>'wikiSeason'`;
 /** Every game but one deleted more than 30 days ago (it goes for good the next time anyone deletes a game). */
 const ALIVE = `(l.deleted_at IS NULL OR l.deleted_at > now() - make_interval(days => ${RESTORE_DAYS}))`;
-const ARCHIVED = `COALESCE(l.state->'settings'->>'archivedAt', '') <> ''`;
+const ARCHIVED = `COALESCE(l.settings->>'archivedAt', '') <> ''`;
 /** Its state, deleted before archived before ended (its season's completed) before nobody runs it (a public pool has no
  *  Commissioner: the season runs it). */
 const STATE = `CASE WHEN l.deleted_at IS NOT NULL THEN 'deleted' WHEN ${ARCHIVED} THEN 'archived' WHEN ss.status = 'completed' THEN 'ended'
@@ -108,11 +108,11 @@ const ORDER: Record<GameSort, string> = {
 };
 
 const COLUMNS = `l.id, l.name, l.join_code, l.solo, l.created_at, l.deleted_at, c.id AS couch_id, c.name AS couch, ${SEASON} AS season,
-  l.state->'settings'->>'leagueTypeId' AS type, st.state, ${PLAYERS} AS players,
-  l.state->'settings'->>'archivedAt' AS archived_at, left(split_part(COALESCE(NULLIF(trim(ab.name), ''), ab.username), ' ', 1), 15) AS archived_by, left(split_part(COALESCE(NULLIF(trim(db.name), ''), db.username), ' ', 1), 15) AS deleted_by,
+  l.settings->>'leagueTypeId' AS type, st.state, ${PLAYERS} AS players,
+  l.settings->>'archivedAt' AS archived_at, left(split_part(COALESCE(NULLIF(trim(ab.name), ''), ab.username), ' ', 1), 15) AS archived_by, left(split_part(COALESCE(NULLIF(trim(db.name), ''), db.username), ' ', 1), 15) AS deleted_by,
   CASE WHEN c.deleted_at IS NULL THEN NULL WHEN c.deleted_at = l.deleted_at THEN 'with' ELSE 'gone' END AS couch_gone`;
 const JOINS = `CROSS JOIN LATERAL (SELECT ${STATE} AS state) st
-  LEFT JOIN "user" ab ON ab.id = l.state->'settings'->>'archivedBy' LEFT JOIN "user" db ON db.id = l.deleted_by`;
+  LEFT JOIN "user" ab ON ab.id = l.settings->>'archivedBy' LEFT JOIN "user" db ON db.id = l.deleted_by`;
 
 const rowOf = (r: Record<string, unknown>, code: string | null): GameRow => ({
   id: r.id as string,
@@ -149,7 +149,7 @@ function searchOf(term: string, params: unknown[]): string {
   const k = params.length;
   params.push(normalizeCode(term));
   return `(l.name ILIKE $${n} OR c.name ILIKE $${n} OR ${SEASON} ILIKE $${n} OR s.name ILIKE $${n}
-    OR COALESCE(l.state->'settings'->>'leagueTypeId', 'classic-draft') = ANY($${k}::text[]) OR l.join_code = $${params.length})`;
+    OR COALESCE(l.settings->>'leagueTypeId', 'classic-draft') = ANY($${k}::text[]) OR l.join_code = $${params.length})`;
 }
 
 /** Each filter's size, unsearched (the chips' counts). */

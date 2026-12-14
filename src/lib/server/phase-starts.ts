@@ -169,19 +169,19 @@ export async function settleSeasonStarts(seasonId: string, now = new Date()): Pr
   // whose points multiply in a phase (A9 part 2: settings.pointsTimes, their phase starts), pools whose buyback lasts until a
   // phase (A10 part 2: settings.poolBuyback, their phase starts), drafts that cut players before a phase (A11 part 1:
   // settings.draftCut, their phase starts), and drafts whose waivers start when a phase does (settings.waiverStartPhase).
-  const byPhase = `(l.state->'settings'->'questions' @> '[{"asked":"phase"}]'::jsonb OR l.state->'settings'->'questions' @> '[{"settle":{"by":"phase"}}]'::jsonb
-                    OR COALESCE(jsonb_path_exists(l.state->'settings'->'pointsTimes', '$[*].phase'), false)
-                    OR COALESCE(jsonb_path_exists(l.state->'settings'->'poolBuyback', '$.before.phase'), false)
-                    OR COALESCE(jsonb_path_exists(l.state->'settings'->'draftCut', '$[*].at.phase'), false)
-                    OR COALESCE(l.state->'settings'->>'waiverStartPhase', '') <> '')`;
+  const byPhase = `(l.settings->'questions' @> '[{"asked":"phase"}]'::jsonb OR l.settings->'questions' @> '[{"settle":{"by":"phase"}}]'::jsonb
+                    OR COALESCE(jsonb_path_exists(l.settings->'pointsTimes', '$[*].phase'), false)
+                    OR COALESCE(jsonb_path_exists(l.settings->'poolBuyback', '$.before.phase'), false)
+                    OR COALESCE(jsonb_path_exists(l.settings->'draftCut', '$[*].at.phase'), false)
+                    OR COALESCE(l.settings->>'waiverStartPhase', '') <> '')`;
   const { rows: leagues } = await pool.query(
-    `SELECT l.id, s.episode_term, l.state->'settings'->'startEpisode' AS start_episode, ${byPhase} AS by_phase,
-            l.state->'settings'->>'endPhase' AS end_phase, l.state->'settings'->'endEpisode' AS end_episode
+    `SELECT l.id, s.episode_term, l.settings->'startEpisode' AS start_episode, ${byPhase} AS by_phase,
+            l.settings->>'endPhase' AS end_phase, l.settings->'endEpisode' AS end_episode
        FROM leagues l
-       JOIN shows s ON s.slug = l.state->'settings'->>'showId'
-       JOIN show_seasons ss ON ss.show_id = s.id AND ss.season_number::text = l.state->'settings'->>'wikiSeason'
-      WHERE ss.id = $1 AND l.deleted_at IS NULL AND COALESCE(l.state->'settings'->>'archivedAt', '') = ''
-        AND (COALESCE(l.state->'settings'->>'startPhase', '') <> '' OR COALESCE(l.state->'settings'->>'endPhase', '') <> '' OR ${byPhase})`,
+       JOIN shows s ON s.slug = l.settings->>'showId'
+       JOIN show_seasons ss ON ss.show_id = s.id AND ss.season_number::text = l.settings->>'wikiSeason'
+      WHERE ss.id = $1 AND l.deleted_at IS NULL AND COALESCE(l.settings->>'archivedAt', '') = ''
+        AND (COALESCE(l.settings->>'startPhase', '') <> '' OR COALESCE(l.settings->>'endPhase', '') <> '' OR ${byPhase})`,
     [seasonId]
   );
   if (!leagues.length) return 0;

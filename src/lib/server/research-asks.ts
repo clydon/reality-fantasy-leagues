@@ -65,8 +65,8 @@ async function researchable(seasonId: string): Promise<Season | null> {
   const { rows } = await pool.query(
     `SELECT s.id AS show_id, ss.season_number, s.kind, s.set_up_at IS NOT NULL AS ready,
             EXISTS (SELECT 1 FROM season_cast sc WHERE sc.season_id = ss.id) AS has_cast,
-            EXISTS (SELECT 1 FROM leagues l WHERE l.deleted_at IS NULL AND l.state->'settings'->>'showId' = s.slug
-                       AND l.state->'settings'->>'wikiSeason' = ss.season_number::text) AS played
+            EXISTS (SELECT 1 FROM leagues l WHERE l.deleted_at IS NULL AND l.settings->>'showId' = s.slug
+                       AND l.settings->>'wikiSeason' = ss.season_number::text) AS played
        FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE ss.id = $1`,
     [seasonId]
   );

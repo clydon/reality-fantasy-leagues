@@ -200,15 +200,15 @@ function callNext({ lockAt, prevEnd = null, tries = [], nextTry }) {
 
 /** A league still played, with a question played against the bot somewhere in its spec (or its settings), by SQL; each confirmed by
  *  BotCalls.beatQuestions on its state. */
-const BEAT_SQL = `l.deleted_at IS NULL AND l.state->'settings'->>'archivedAt' IS NULL
-   AND jsonb_path_exists(l.state->'settings', 'strict $.**.beat.by ? (@ == "bot")')`;
+const BEAT_SQL = `l.deleted_at IS NULL AND l.settings->>'archivedAt' IS NULL
+   AND jsonb_path_exists(l.settings, 'strict $.**.beat.by ? (@ == "bot")')`;
 
 /** The games with a question played against the bot (or one season's: its show's slug and number), oldest first: [{ id, state }]. */
 async function callGames(pool, season = null) {
   const { rows } = await pool.query(
     `SELECT l.id, l.state FROM leagues l
       WHERE ${BEAT_SQL}
-        AND ($1::text IS NULL OR (l.state->'settings'->>'showId' = $1 AND l.state->'settings'->>'wikiSeason' = $2))
+        AND ($1::text IS NULL OR (l.settings->>'showId' = $1 AND l.settings->>'wikiSeason' = $2))
       ORDER BY l.created_at, l.id`,
     season ? [season.slug, String(season.season_number)] : [null, null]
   );

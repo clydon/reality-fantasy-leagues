@@ -90,7 +90,7 @@ const leaguesOn = async (s: SeasonRow) =>
 
 /** The season's games as the desk counts them (the Cast page's): not deleted, not archived. */
 export const gamesOn = async (id: string): Promise<number> =>
-  (await pool.query(`SELECT count(*)::int AS n FROM leagues l ${LEAGUE_SEASON_JOIN} WHERE ss.id = $1 AND l.deleted_at IS NULL AND COALESCE(l.state->'settings'->>'archivedAt', '') = ''`, [id])).rows[0].n;
+  (await pool.query(`SELECT count(*)::int AS n FROM leagues l ${LEAGUE_SEASON_JOIN} WHERE ss.id = $1 AND l.deleted_at IS NULL AND COALESCE(l.settings->>'archivedAt', '') = ''`, [id])).rows[0].n;
 
 /** Each group's colour, as its games draw it. */
 export async function groupColors(id: string): Promise<Map<string, string>> {

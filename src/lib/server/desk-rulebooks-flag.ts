@@ -69,11 +69,11 @@ async function listed(items: { id: string; why: string }[]): Promise<Listed[]> {
   if (!items.length) return [];
   const { rows } = await pool.query(
     `SELECT l.id, l.name, c.name AS couch,
-            COALESCE(ss.name, s.name || ' ' || (l.state->'settings'->>'wikiSeason'), s.name) AS season
+            COALESCE(ss.name, s.name || ' ' || (l.settings->>'wikiSeason'), s.name) AS season
        FROM leagues l
        LEFT JOIN couches c ON c.id = l.couch_id
-       LEFT JOIN shows s ON s.slug = l.state->'settings'->>'showId'
-       LEFT JOIN show_seasons ss ON ss.show_id = s.id AND ss.season_number::text = l.state->'settings'->>'wikiSeason'
+       LEFT JOIN shows s ON s.slug = l.settings->>'showId'
+       LEFT JOIN show_seasons ss ON ss.show_id = s.id AND ss.season_number::text = l.settings->>'wikiSeason'
       WHERE l.id = ANY($1::uuid[])`,
     [items.map((i) => i.id)]
   );

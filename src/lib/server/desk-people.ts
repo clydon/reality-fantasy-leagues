@@ -219,7 +219,7 @@ export async function deskPerson(user: SessionUser, id: string): Promise<DeskPer
       [id]
     ),
     pool.query(
-      `SELECT l.id, l.name, l.couch_id, c.name AS couch, m.role, l.solo, l.state->'settings'->>'leagueTypeId' AS type,
+      `SELECT l.id, l.name, l.couch_id, c.name AS couch, m.role, l.solo, l.settings->>'leagueTypeId' AS type,
               (SELECT count(*)::int FROM couch_members x WHERE x.couch_id = l.couch_id) AS people, ${LEAGUE_SEASON_NAME} AS season,
               COALESCE((l.state->>'draftPicksMade')::int, 0) > 0 AND NOT EXISTS (
                 SELECT 1 FROM jsonb_array_elements(COALESCE(l.state->'players', '[]'::jsonb)) p

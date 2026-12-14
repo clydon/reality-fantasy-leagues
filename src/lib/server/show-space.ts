@@ -180,19 +180,19 @@ export async function games(viewerId: string, filter: { mine?: boolean; couchIds
   if (filter.seasonId) where.push(`ss.id = $${params.push(filter.seasonId)}`);
   if (filter.leagueId) where.push(`l.id = $${params.push(filter.leagueId)}`);
   const { rows } = await pool.query(
-    `SELECT l.id, l.name, l.couch_id, l.group_id, l.solo, l.state->'settings'->>'leagueTypeId' AS type_id, ss.id AS season_id, me.role AS your_role,
-            COALESCE(l.state->'settings'->>'archivedAt', '') <> '' AS archived,
-            l.state->'settings'->'startEpisode' AS start_episode, l.state->'settings'->'endEpisode' AS end_episode,
-            l.state->'settings'->>'startPhase' AS start_phase, l.stage_of,
-            COALESCE((l.state->'settings'->>'ownPace')::boolean, false) AS own_pace, s.kind AS show_kind,
+    `SELECT l.id, l.name, l.couch_id, l.group_id, l.solo, l.settings->>'leagueTypeId' AS type_id, ss.id AS season_id, me.role AS your_role,
+            COALESCE(l.settings->>'archivedAt', '') <> '' AS archived,
+            l.settings->'startEpisode' AS start_episode, l.settings->'endEpisode' AS end_episode,
+            l.settings->>'startPhase' AS start_phase, l.stage_of,
+            COALESCE((l.settings->>'ownPace')::boolean, false) AS own_pace, s.kind AS show_kind,
             -- A call: its one question settled from the plays (a game of questions keeps them in settings.questions; a stored spec in
             -- settings.game.ask: game-spec/settings.js gameOf).
-            (COALESCE(COALESCE(l.state->'settings'->'game'->'ask', l.state->'settings'->'questions')->0->'settle'->>'take', '') = 'call'
-              AND COALESCE(l.state->'settings'->'game'->'ask', l.state->'settings'->'questions')->0->'settle'->>'by' = 'final') AS live_call,
+            (COALESCE(COALESCE(l.settings->'game'->'ask', l.settings->'questions')->0->'settle'->>'take', '') = 'call'
+              AND COALESCE(l.settings->'game'->'ask', l.settings->'questions')->0->'settle'->>'by' = 'final') AS live_call,
             ARRAY(SELECT rm.player_id FROM league_memberships rm WHERE rm.league_id = l.id AND rm.role = 'commissioner' AND rm.player_id IS NOT NULL ORDER BY rm.player_id) AS runner_ids
        FROM leagues l
-       LEFT JOIN shows s ON s.slug = l.state->'settings'->>'showId'
-       LEFT JOIN show_seasons ss ON ss.show_id = s.id AND ss.season_number::text = l.state->'settings'->>'wikiSeason'
+       LEFT JOIN shows s ON s.slug = l.settings->>'showId'
+       LEFT JOIN show_seasons ss ON ss.show_id = s.id AND ss.season_number::text = l.settings->>'wikiSeason'
        LEFT JOIN league_memberships me ON me.league_id = l.id AND me.user_id = $1
       WHERE ${where.join(" AND ")}
       ORDER BY l.solo NULLS FIRST, l.group_id NULLS LAST, l.group_position NULLS LAST, l.name, l.id`,

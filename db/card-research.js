@@ -158,17 +158,17 @@ function stampChoices(state, rows, airAtOf, now = Date.now()) {
 // ---------- the database ----------
 
 /** Whether a league's stored state plays a card the bot chooses (its game spec when it carries one, else its settings). */
-const BOT_CARD_SQL = `(l.state->'settings'->'game'->'card'->>'from' = 'bot'
-   OR (l.state->'settings'->'game' IS NULL AND l.state->'settings'->'gameCard'->>'from' = 'bot'))`;
+const BOT_CARD_SQL = `(l.settings->'game'->'card'->>'from' = 'bot'
+   OR (l.settings->'game' IS NULL AND l.settings->'gameCard'->>'from' = 'bot'))`;
 /** A league still played: not deleted, not archived. */
-const LIVE_SQL = `l.deleted_at IS NULL AND l.state->'settings'->>'archivedAt' IS NULL`;
+const LIVE_SQL = `l.deleted_at IS NULL AND l.settings->>'archivedAt' IS NULL`;
 
 /** The seasons with a game whose card the bot chooses: their ids. */
 async function cardSeasons(pool) {
   const { rows } = await pool.query(
     `SELECT DISTINCT ss.id FROM leagues l
-       JOIN shows s ON s.slug = l.state->'settings'->>'showId'
-       JOIN show_seasons ss ON ss.show_id = s.id AND ss.season_number::text = l.state->'settings'->>'wikiSeason'
+       JOIN shows s ON s.slug = l.settings->>'showId'
+       JOIN show_seasons ss ON ss.show_id = s.id AND ss.season_number::text = l.settings->>'wikiSeason'
       WHERE ${LIVE_SQL} AND ${BOT_CARD_SQL}`
   );
   return rows.map((r) => r.id);
@@ -182,8 +182,8 @@ async function cardSeasons(pool) {
 async function momentsAsked(pool, seasonId) {
   const { rows } = await pool.query(
     `SELECT l.state FROM leagues l
-       JOIN shows s ON s.slug = l.state->'settings'->>'showId'
-       JOIN show_seasons ss ON ss.show_id = s.id AND ss.season_number::text = l.state->'settings'->>'wikiSeason'
+       JOIN shows s ON s.slug = l.settings->>'showId'
+       JOIN show_seasons ss ON ss.show_id = s.id AND ss.season_number::text = l.settings->>'wikiSeason'
       WHERE ss.id = $1 AND ${LIVE_SQL} AND ${BOT_CARD_SQL}
       ORDER BY l.created_at, l.id`,
     [seasonId]

@@ -37,11 +37,11 @@ export const seasonWord = (kind: string | null, n: number) => (kind === "sport" 
 
 /** Every league with the show (`s`): by its slug (any season, one not in the catalog too), or a public pool or practice game on
  *  one of its seasons (Noticed u: classic counted settings.showId only). */
-const WITH_SHOW = `(l.state->'settings'->>'showId' = s.slug OR l.solo_season_id IN (SELECT x.id FROM show_seasons x WHERE x.show_id = s.id))`;
+const WITH_SHOW = `(l.settings->>'showId' = s.slug OR l.solo_season_id IN (SELECT x.id FROM show_seasons x WHERE x.show_id = s.id))`;
 /** A game people play on it (a couch's, or from before couches), ended, archived and deleted ones too, until a deleted one is
  *  gone for good (30 days); its public pool and practice games are the season's own, and go with it. */
 const IN_THE_WAY = `l.solo IS NULL AND (l.deleted_at IS NULL OR l.deleted_at > now() - make_interval(days => ${RESTORE_DAYS}))`;
-const ARCHIVED_GAME = `COALESCE(l.state->'settings'->>'archivedAt', '') <> ''`;
+const ARCHIVED_GAME = `COALESCE(l.settings->>'archivedAt', '') <> ''`;
 
 // ---------- Find › Shows ----------
 
@@ -78,7 +78,7 @@ export interface ShowsList {
 
 const BY_NAME = `s.created_by IS NOT NULL AND s.tvmaze_id IS NULL AND s.set_up_at IS NULL AND s.reviewed_at IS NULL`;
 const FACTS = `CROSS JOIN LATERAL (SELECT
-    (SELECT count(*)::int FROM leagues l WHERE l.deleted_at IS NULL AND l.solo IS NULL AND l.state->'settings'->>'showId' = s.slug) AS games,
+    (SELECT count(*)::int FROM leagues l WHERE l.deleted_at IS NULL AND l.solo IS NULL AND l.settings->>'showId' = s.slug) AS games,
     (SELECT count(DISTINCT f.user_id)::int FROM show_follows f JOIN show_seasons x ON x.id = f.season_id WHERE x.show_id = s.id AND f.following) AS watching,
     EXISTS (SELECT 1 FROM show_seasons x WHERE x.show_id = s.id AND x.status = 'airing') AS airing,
     (SELECT x.season_number FROM show_seasons x WHERE x.show_id = s.id ORDER BY x.status = 'airing' DESC, x.season_number DESC LIMIT 1) AS season,
@@ -300,9 +300,9 @@ const STATE = `CASE WHEN l.deleted_at IS NOT NULL THEN 'deleted' WHEN ${ARCHIVED
 async function deleteOf(s: ShowHead, seasons: number, db: Pick<PoolClient, "query"> = pool): Promise<ShowDelete> {
   const [{ rows: games }, { rows: solo }, { rows: follows }] = await Promise.all([
     db.query(
-      `SELECT l.id, l.name, c.name AS couch, ${STATE} AS state, (l.state->'settings'->>'wikiSeason') AS number, ss.id AS season_id, ${SEASON_NAME} AS season
+      `SELECT l.id, l.name, c.name AS couch, ${STATE} AS state, (l.settings->>'wikiSeason') AS number, ss.id AS season_id, ${SEASON_NAME} AS season
          FROM shows s JOIN leagues l ON ${WITH_SHOW} LEFT JOIN couches c ON c.id = l.couch_id
-         LEFT JOIN show_seasons ss ON ss.show_id = s.id AND ss.season_number::text = l.state->'settings'->>'wikiSeason'
+         LEFT JOIN show_seasons ss ON ss.show_id = s.id AND ss.season_number::text = l.settings->>'wikiSeason'
         WHERE s.id = $1 AND ${IN_THE_WAY} ORDER BY l.name`,
       [s.id]
     ),
@@ -347,8 +347,8 @@ export async function deskShow(id: string): Promise<DeskShow> {
   const { rows: seasons } = await pool.query(
     `SELECT ss.id, ss.name AS own_name, ${SEASON_NAME} AS name, ss.status, ss.season_number AS number,
             (SELECT r.id FROM rulebooks r WHERE r.owner_kind = 'season' AND r.season_id = ss.id AND r.status <> 'archived') AS rulebook_id,
-            (SELECT count(*)::int FROM leagues l WHERE l.deleted_at IS NULL AND l.solo IS NULL AND l.state->'settings'->>'showId' = s.slug
-                AND l.state->'settings'->>'wikiSeason' = ss.season_number::text) AS games,
+            (SELECT count(*)::int FROM leagues l WHERE l.deleted_at IS NULL AND l.solo IS NULL AND l.settings->>'showId' = s.slug
+                AND l.settings->>'wikiSeason' = ss.season_number::text) AS games,
             (SELECT count(*)::int FROM season_cast sc WHERE sc.season_id = ss.id) AS cast_n,
             (SELECT count(DISTINCT sc.tribe_name)::int FROM season_cast sc WHERE sc.season_id = ss.id AND sc.tribe_name IS NOT NULL) AS groups_n
        FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE ss.show_id = $1 ORDER BY ss.season_number DESC`,
@@ -494,7 +494,7 @@ export async function restoreShowSeason(u: Record<string, unknown>): Promise<voi
     if (!rows.length) throw new HttpError(409, "That season was deleted since");
     const ss = rows[0];
     const { rows: used } = await db.query(
-      `SELECT 1 FROM leagues l WHERE (l.state->'settings'->>'showId' = $2 AND l.state->'settings'->>'wikiSeason' = $3) OR l.solo_season_id = $1
+      `SELECT 1 FROM leagues l WHERE (l.settings->>'showId' = $2 AND l.settings->>'wikiSeason' = $3) OR l.solo_season_id = $1
        UNION ALL SELECT 1 FROM show_follows WHERE season_id = $1
        UNION ALL SELECT 1 FROM season_cast WHERE season_id = $1
        UNION ALL SELECT 1 FROM episode_research r JOIN show_seasons x ON x.show_id = r.show_id AND x.season_number = r.season_number WHERE x.id = $1 LIMIT 1`,

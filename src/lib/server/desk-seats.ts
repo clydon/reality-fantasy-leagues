@@ -158,7 +158,7 @@ export async function handOnFor(leagueIds: string[], from: string | null): Promi
   if (!ids.length) throw new HttpError(400, "Which games?");
   const [{ rows: games }, { rows: people }] = await Promise.all([
     pool.query(
-      `SELECT l.id, l.name, c.name AS couch, l.state->'settings'->>'leagueTypeId' AS type, ${LEAGUE_SEASON_NAME} AS season
+      `SELECT l.id, l.name, c.name AS couch, l.settings->>'leagueTypeId' AS type, ${LEAGUE_SEASON_NAME} AS season
          FROM leagues l LEFT JOIN couches c ON c.id = l.couch_id WHERE l.id = ANY($1::uuid[]) AND l.deleted_at IS NULL ORDER BY l.created_at`,
       [ids]
     ),

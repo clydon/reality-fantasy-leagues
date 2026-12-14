@@ -230,9 +230,9 @@ export async function healCouches(userId: string): Promise<void> {
     await tx(async (c) => {
       const { rows: lr } = await c.query(
         `SELECT l.id, l.name, l.couch_id, l.group_id, l.created_by, g.name AS group_name, s.name AS show_name,
-                l.state->'settings'->>'wikiSeason' AS season
+                l.settings->>'wikiSeason' AS season
            FROM leagues l LEFT JOIN league_groups g ON g.id = l.group_id
-           LEFT JOIN shows s ON s.slug = l.state->'settings'->>'showId'
+           LEFT JOIN shows s ON s.slug = l.settings->>'showId'
           WHERE l.id = $1 FOR UPDATE OF l`,
         [r.id]
       );

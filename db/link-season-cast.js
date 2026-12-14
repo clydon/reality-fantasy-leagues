@@ -108,11 +108,11 @@ async function leaguesOn(db, slug, seasonNumber, lock) {
 // Self-serve seasons: leagues on a catalogued show and a whole-number season that has no cast rows.
 async function selfServeSeasons(db) {
   const { rows } = await db.query(
-    `SELECT s.id AS show_id, s.slug, s.name AS show_name, (l.state->'settings'->>'wikiSeason')::int AS season_number
-       FROM leagues l JOIN shows s ON s.slug = l.state->'settings'->>'showId'
-      WHERE l.state->'settings'->>'wikiSeason' ~ '^[0-9]+$'
+    `SELECT s.id AS show_id, s.slug, s.name AS show_name, (l.settings->>'wikiSeason')::int AS season_number
+       FROM leagues l JOIN shows s ON s.slug = l.settings->>'showId'
+      WHERE l.settings->>'wikiSeason' ~ '^[0-9]+$'
         AND NOT EXISTS (SELECT 1 FROM show_seasons ss JOIN season_cast sc ON sc.season_id = ss.id
-                         WHERE ss.show_id = s.id AND ss.season_number = (l.state->'settings'->>'wikiSeason')::int)
+                         WHERE ss.show_id = s.id AND ss.season_number = (l.settings->>'wikiSeason')::int)
       GROUP BY 1, 2, 3, 4 ORDER BY 2, 4`
   );
   return rows;

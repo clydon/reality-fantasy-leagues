@@ -274,7 +274,7 @@ export async function inbox(now = new Date()): Promise<Inbox> {
        FROM sports_events f JOIN season_events e ON e.provider = f.provider AND e.league = f.league AND e.event_id = f.event_id
        JOIN show_seasons ss ON ss.id = e.season_id JOIN shows s ON s.id = ss.show_id
       WHERE f.read_error IS NOT NULL AND f.lines IS NOT NULL AND f.final_at > now() - interval '30 days'
-        AND EXISTS (SELECT 1 FROM leagues l WHERE l.deleted_at IS NULL AND l.state->'settings'->>'showId' = s.slug AND l.state->'settings'->>'wikiSeason' = ss.season_number::text)
+        AND EXISTS (SELECT 1 FROM leagues l WHERE l.deleted_at IS NULL AND l.settings->>'showId' = s.slug AND l.settings->>'wikiSeason' = ss.season_number::text)
       ORDER BY f.provider, f.league, f.event_id, e.season_id LIMIT 20`
   );
   for (const u of unread)

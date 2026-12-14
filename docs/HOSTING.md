@@ -925,6 +925,12 @@ never handles it: the user does the reset and the pasting.
   where the whole week of every pro league was read every 1 to 5 minutes) and `part=scores&events=` (the results of the games a
   person may see, for the days they're on: `s-maxage=60` with a game on, else 300; asked once the page is up, and not at all by
   someone holding every score). Fewer `sports_cache` reads and less Neon transfer; no new table, job or service.
+  **Migration 0477 (same day): `leagues.settings`**, a stored generated column (`state->'settings'`), and a trigger moving
+  `updated_at` on every write of the state. Why: production's timing lines showed one plain query at 500-1200 ms while the hub's
+  dozens ran together on Neon's 0.25 CU minimum, and the cost was CPU: every `l.state->'settings'->>'...'` detoasted and decompressed
+  the whole state (hundreds of KB to a MB a league) a dozen times a row, and leagueStates hashed every state as text each read. Now
+  the same 146 places read `l.settings` (a few KB) and leagueStates versions by `updated_at`. Adding the column rewrites the table
+  once (seconds). **Storage:** settings a few KB a league. **No new job, service or cost.**
   **To do on the push (the user's OK):** the `tvleagues` project's Function Region set to `cle1` (Cleveland, AWS us-east-2, beside
   Neon) in its settings, not vercel.json (the preview service builds from the same repo and its database is in `iad1`). **No cost
   change.** Open, the user's call: Neon's scale to zero off (the compute never sleeps: no wake on the first read after 5 idle

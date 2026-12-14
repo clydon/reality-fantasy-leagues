@@ -100,7 +100,7 @@ export async function deskFact(id: string): Promise<DeskFact> {
     [id]
   );
   const { rows: counts } = await pool.query(
-    `SELECT (SELECT count(*)::int FROM leagues l WHERE l.state->'settings'->>'showId' = $1 AND l.state->'settings'->>'wikiSeason' = $2::text) AS leagues,
+    `SELECT (SELECT count(*)::int FROM leagues l WHERE l.settings->>'showId' = $1 AND l.settings->>'wikiSeason' = $2::text) AS leagues,
             (SELECT count(*)::int FROM league_rulings r WHERE r.decision_id = $3) AS rulings`,
     [d.slug, String(d.season_number), id]
   );

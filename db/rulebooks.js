@@ -347,7 +347,7 @@ async function leaguesUsing(db, id) {
   if (row.owner_kind === "season") {
     ({ rows: following } = await db.query(
       `${pick} JOIN show_seasons ss ON ss.id=$1 JOIN shows s ON s.id = ss.show_id
-        WHERE l.state->'settings'->>'showId' = s.slug AND l.state->'settings'->>'wikiSeason' = ss.season_number::text
+        WHERE l.settings->>'showId' = s.slug AND l.settings->>'wikiSeason' = ss.season_number::text
           AND l.rulebook_id IS NULL ORDER BY l.name`,
       [row.season_id]
     ));

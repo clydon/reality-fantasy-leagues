@@ -391,7 +391,7 @@ export async function deskEpisode(user: SessionUser, id: string, nIn: unknown, n
     // The games the season sync reaches (season-decisions.ts syncSeasonLeagues): not deleted, not archived.
     pool.query(
       `SELECT count(*)::int AS n FROM leagues l ${LEAGUE_SEASON_JOIN}
-        WHERE ss.id = $1 AND l.deleted_at IS NULL AND COALESCE(l.state->'settings'->>'archivedAt', '') = ''`,
+        WHERE ss.id = $1 AND l.deleted_at IS NULL AND COALESCE(l.settings->>'archivedAt', '') = ''`,
       [id]
     ),
   ]);

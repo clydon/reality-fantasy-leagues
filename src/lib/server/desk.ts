@@ -121,8 +121,8 @@ export async function newCouchesAnyone(db: Db = pool): Promise<boolean> {
 export async function deskSettings(): Promise<DeskSettings> {
   const { rows: live } = await pool.query(
     `SELECT ss.id, COALESCE(ss.name, s.name || ' ' || ss.season_number) AS name,
-            (SELECT count(*)::int FROM leagues l WHERE l.deleted_at IS NULL AND l.state->'settings' ? 'rulebook'
-                AND l.state->'settings'->>'showId' = s.slug AND l.state->'settings'->>'wikiSeason' = ss.season_number::text) AS games
+            (SELECT count(*)::int FROM leagues l WHERE l.deleted_at IS NULL AND l.settings ? 'rulebook'
+                AND l.settings->>'showId' = s.slug AND l.settings->>'wikiSeason' = ss.season_number::text) AS games
        FROM show_seasons ss JOIN shows s ON s.id = ss.show_id
       WHERE ss.rulebook_live ORDER BY s.name, ss.season_number`
   );

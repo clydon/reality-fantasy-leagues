@@ -89,7 +89,7 @@ async function seasonsIn(userId: string, league: string): Promise<string[]> {
        JOIN leagues l ON l.id = m.league_id AND l.deleted_at IS NULL
        ${LEAGUE_SEASON_JOIN}
       WHERE m.user_id = $1 AND s.kind = 'sport' AND regexp_replace(s.sports_league, '^[a-z]+:', '') = $2
-        AND l.state->'settings'->>'archivedAt' IS NULL`,
+        AND l.settings->>'archivedAt' IS NULL`,
     [userId, league]
   );
   return rows.map((r) => r.season_id as string);

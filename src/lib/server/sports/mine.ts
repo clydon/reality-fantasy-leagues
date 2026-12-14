@@ -28,7 +28,7 @@ export interface MyGame {
 
 /** Not a call (Make a game step 5; BACKLOG 308): a moment of a game's watch along, never one of your games on it (show-space.ts
  *  games' liveCall says the same). */
-const NOT_A_CALL = `COALESCE(COALESCE(l.state->'settings'->'game'->'ask', l.state->'settings'->'questions')->0->'settle'->>'take', '') <> 'call'`;
+const NOT_A_CALL = `COALESCE(COALESCE(l.settings->'game'->'ask', l.settings->'questions')->0->'settle'->>'take', '') <> 'call'`;
 
 export async function myGames(userId: string): Promise<MyGame[]> {
   const { rows } = await pool.query(
@@ -110,7 +110,7 @@ export async function myGameTimes(userId: string, now = new Date()): Promise<Gam
        ${LEAGUE_SEASON_JOIN}
        JOIN season_events e ON e.season_id = ss.id
        LEFT JOIN sports_events f ON f.league = e.league AND f.event_id = e.event_id
-      WHERE m.user_id = $1 AND s.kind = 'sport' AND l.state->'settings'->>'archivedAt' IS NULL AND ${NOT_A_CALL}`,
+      WHERE m.user_id = $1 AND s.kind = 'sport' AND l.settings->>'archivedAt' IS NULL AND ${NOT_A_CALL}`,
     [userId]
   );
   const states = await leagueStates(rows.map((r) => r.league_id as string));
@@ -158,7 +158,7 @@ export async function mySportSeasons(userId: string): Promise<SportSeason[]> {
     `SELECT DISTINCT ss.id AS season_id, s.sports_league
        FROM leagues l
        ${LEAGUE_SEASON_JOIN}
-      WHERE l.deleted_at IS NULL AND l.state->'settings'->>'archivedAt' IS NULL AND s.kind = 'sport' AND s.sports_league IS NOT NULL AND ${NOT_A_CALL}
+      WHERE l.deleted_at IS NULL AND l.settings->>'archivedAt' IS NULL AND s.kind = 'sport' AND s.sports_league IS NOT NULL AND ${NOT_A_CALL}
         AND (l.id IN (SELECT league_id FROM league_memberships WHERE user_id = $1)
              OR l.couch_id IN (SELECT couch_id FROM couch_members WHERE user_id = $1))`,
     [userId]

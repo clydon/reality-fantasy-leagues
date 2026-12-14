@@ -163,7 +163,7 @@ export async function liveGames(userId: string, seasonId: string, n: number, cou
       `SELECT l.id, l.name, m.player_id
          FROM leagues l ${LEAGUE_SEASON_JOIN}
          JOIN league_memberships m ON m.league_id = l.id AND m.user_id = $3
-        WHERE ss.id = $1 AND l.couch_id = $2 AND l.deleted_at IS NULL AND COALESCE(l.state->'settings'->>'archivedAt', '') = ''
+        WHERE ss.id = $1 AND l.couch_id = $2 AND l.deleted_at IS NULL AND COALESCE(l.settings->>'archivedAt', '') = ''
         ORDER BY l.created_at`,
       [seasonId, couchId, userId]
     ),
@@ -232,7 +232,7 @@ export async function liveLocks(userId: string, seasonId: string, n: number, cou
     `SELECT l.id, l.name, m.player_id
        FROM leagues l ${LEAGUE_SEASON_JOIN}
        JOIN league_memberships m ON m.league_id = l.id AND m.user_id = $3
-      WHERE ss.id = $1 AND l.couch_id = $2 AND l.deleted_at IS NULL AND COALESCE(l.state->'settings'->>'archivedAt', '') = ''
+      WHERE ss.id = $1 AND l.couch_id = $2 AND l.deleted_at IS NULL AND COALESCE(l.settings->>'archivedAt', '') = ''
       ORDER BY l.created_at`,
     [seasonId, couchId, userId]
   );

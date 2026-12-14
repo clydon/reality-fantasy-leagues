@@ -213,7 +213,7 @@ export async function deskCouch(id: string): Promise<DeskCouch> {
         [id]
       );
   const { rows: leagues } = await pool.query(
-    `SELECT l.id, l.name, l.state->'settings'->>'leagueTypeId' AS type, l.state->'settings'->>'showId' AS show, l.state->'settings'->>'wikiSeason' AS season,
+    `SELECT l.id, l.name, l.settings->>'leagueTypeId' AS type, l.settings->>'showId' AS show, l.settings->>'wikiSeason' AS season,
             ${LEAGUE_SEASON_NAME} AS season_name
        FROM leagues l JOIN couches c ON c.id = l.couch_id
       WHERE l.couch_id = $1 AND (CASE WHEN c.deleted_at IS NULL THEN l.deleted_at IS NULL ELSE l.deleted_at = c.deleted_at END) ORDER BY l.name`,

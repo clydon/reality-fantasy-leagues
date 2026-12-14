@@ -271,8 +271,8 @@ export async function couchThisWeek(user: SessionUser, couchIdIn: string, now = 
     `SELECT DISTINCT season_id FROM (
        SELECT season_id FROM show_follows WHERE user_id = $1 AND following
        UNION SELECT ss.id FROM league_memberships m JOIN leagues l ON l.id = m.league_id AND l.deleted_at IS NULL
-         JOIN shows s ON s.slug = l.state->'settings'->>'showId'
-         JOIN show_seasons ss ON ss.show_id = s.id AND ss.season_number::text = l.state->'settings'->>'wikiSeason'
+         JOIN shows s ON s.slug = l.settings->>'showId'
+         JOIN show_seasons ss ON ss.show_id = s.id AND ss.season_number::text = l.settings->>'wikiSeason'
         WHERE m.user_id = $1) x`,
     [user.id]
   );

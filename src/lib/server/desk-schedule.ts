@@ -170,8 +170,8 @@ export interface WhenPlan {
 async function gamesPlaying(db: Db, r: Row): Promise<number> {
   const { rows } = await db.query(
     `SELECT count(*)::int AS n FROM leagues l JOIN shows s ON s.id = $3
-      WHERE l.deleted_at IS NULL AND COALESCE(l.state->'settings'->>'archivedAt', '') = ''
-        AND ((l.state->'settings'->>'showId' = s.slug AND l.state->'settings'->>'wikiSeason' = $2) OR l.solo_season_id = $1)`,
+      WHERE l.deleted_at IS NULL AND COALESCE(l.settings->>'archivedAt', '') = ''
+        AND ((l.settings->>'showId' = s.slug AND l.settings->>'wikiSeason' = $2) OR l.solo_season_id = $1)`,
     [r.id, String(r.season_number), r.show_id]
   );
   return rows[0].n;

@@ -266,7 +266,7 @@ export async function restoreGame(client: PoolClient, leagueId: string, undo: Ga
   if (StateLogic.StageLogic.on(state)) await restoreStages(client, leagueId, state);
   await syncLeagueDecisions(client, leagueId, state);
   StateLogic.ensureNextEpisode(state);
-  await client.query("UPDATE leagues SET state = $1 WHERE id = $2", [JSON.stringify(state), leagueId]);
+  await client.query("UPDATE leagues SET state = $1, updated_at = now() WHERE id = $2", [JSON.stringify(state), leagueId]);
 }
 
 /** The couch's deleted games on a season that can still come back (Recent changes lists their lines). */

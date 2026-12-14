@@ -60,7 +60,7 @@ async function syncLeagueRow(pool, leagueId, on) {
     }
     const state = rows[0].state;
     const saved = carryGame(state.settings, on);
-    if (saved) await client.query("UPDATE leagues SET state=$1 WHERE id=$2", [JSON.stringify(state), leagueId]);
+    if (saved) await client.query("UPDATE leagues SET state=$1, updated_at=now() WHERE id=$2", [JSON.stringify(state), leagueId]);
     await client.query("COMMIT");
     return { saved };
   } catch (e) {

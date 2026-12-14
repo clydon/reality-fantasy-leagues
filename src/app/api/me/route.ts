@@ -23,12 +23,12 @@ export const GET = apiRoute(async (req) => {
   // Each league's settings only (as `state.settings`), all that's read of it here (which game it is, its show and season): the
   // 20-40 KB states stay in the database.
   const { rows: all } = await pool.query(
-    `SELECT l.id, l.name, l.join_code, m.role, jsonb_build_object('settings', l.state->'settings') AS state, l.group_id, l.group_position, g.favorite_league_id,
+    `SELECT l.id, l.name, l.join_code, m.role, jsonb_build_object('settings', l.settings) AS state, l.group_id, l.group_position, g.favorite_league_id,
             g.name AS group_name, s.name AS show_name
        FROM league_memberships m
        JOIN leagues l ON l.id = m.league_id
        LEFT JOIN league_groups g ON g.id = l.group_id
-       LEFT JOIN shows s ON s.slug = l.state->'settings'->>'showId'
+       LEFT JOIN shows s ON s.slug = l.settings->>'showId'
       WHERE m.user_id=$1 AND l.solo IS DISTINCT FROM 'public'
       ORDER BY l.name`,
     [user.id]

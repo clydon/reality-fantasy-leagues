@@ -118,12 +118,12 @@ export async function makeOptions(user: SessionUser, league: string, teams: stri
 /** The couch's last made game on a league's sport (settings.make), if you're on the couch. */
 async function againOf(user: SessionUser, couchId: string, league: string): Promise<MakeAgain | null> {
   const { rows } = await pool.query(
-    `SELECT l.id, l.name, l.created_at, l.state->'settings'->'make' AS make, ss.id AS season_id
+    `SELECT l.id, l.name, l.created_at, l.settings->'make' AS make, ss.id AS season_id
        FROM leagues l
        JOIN couch_members m ON m.couch_id = l.couch_id AND m.user_id = $2
-       LEFT JOIN shows sh ON sh.slug = l.state->'settings'->>'showId'
-       LEFT JOIN show_seasons ss ON ss.show_id = sh.id AND ss.season_number::text = l.state->'settings'->>'wikiSeason'
-      WHERE l.couch_id = $1 AND l.deleted_at IS NULL AND l.state->'settings' ? 'make' AND sh.sports_league = $3
+       LEFT JOIN shows sh ON sh.slug = l.settings->>'showId'
+       LEFT JOIN show_seasons ss ON ss.show_id = sh.id AND ss.season_number::text = l.settings->>'wikiSeason'
+      WHERE l.couch_id = $1 AND l.deleted_at IS NULL AND l.settings ? 'make' AND sh.sports_league = $3
       ORDER BY l.created_at DESC LIMIT 1`,
     [couchId, user.id, league]
   );

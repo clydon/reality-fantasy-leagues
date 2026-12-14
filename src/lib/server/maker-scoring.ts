@@ -73,8 +73,8 @@ async function scope(user: SessionUser, seasonId: string): Promise<{ row: Row; e
   if (!row || row.status !== "in_force" || !row.blocks) throw new HttpError(404, "This show isn't a game yet");
   const { rows } = await pool.query(
     `SELECT r.locked_at IS NOT NULL AS locked,
-            EXISTS (SELECT 1 FROM leagues l WHERE l.deleted_at IS NULL AND l.state->'settings'->>'showId' = s.slug
-                       AND l.state->'settings'->>'wikiSeason' = ss.season_number::text) AS played
+            EXISTS (SELECT 1 FROM leagues l WHERE l.deleted_at IS NULL AND l.settings->>'showId' = s.slug
+                       AND l.settings->>'wikiSeason' = ss.season_number::text) AS played
        FROM rulebooks r JOIN show_seasons ss ON ss.id = r.season_id JOIN shows s ON s.id = ss.show_id WHERE r.id = $1`,
     [row.id]
   );

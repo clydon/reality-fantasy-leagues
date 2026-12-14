@@ -60,8 +60,8 @@ export async function immediateOn(userId: string, seasonId: string, db: Queryabl
  * word for word in db/reminders.js and waiver-pushes.js, which are CommonJS.
  */
 export const MEMBER_IMMEDIATE_SQL = `COALESCE((SELECT f.results = 'now' FROM show_follows f
-    JOIN shows rs ON rs.slug = l.state->'settings'->>'showId'
-    JOIN show_seasons rss ON rss.show_id = rs.id AND rss.season_number::text = l.state->'settings'->>'wikiSeason'
+    JOIN shows rs ON rs.slug = l.settings->>'showId'
+    JOIN show_seasons rss ON rss.show_id = rs.id AND rss.season_number::text = l.settings->>'wikiSeason'
    WHERE f.user_id = m.user_id AND f.season_id = rss.id AND f.results IS NOT NULL), us.show_results_immediately, false)`;
 
 /** The furthest episode this person has revealed in their games at their own pace on a season (seats catching up), else null. */

@@ -15,7 +15,7 @@ import { callRights, endedThrough } from "./calls";
 import { AUTHOR_SEEN, REVEAL_SHARED, withReactions } from "./chat";
 import { couchPointCounts } from "./couch-points";
 import { movesCounted, stateMoves } from "@/lib/game/couch-moves";
-import { couchMembers, requireCouch } from "./couches";
+import { couchMembers, requireCouch } from "./couches";
 import { stopwatch } from "./timing";
 import { pool } from "./db";
 import { EVERYTHING, seenThrough, sharesSql, switchOn } from "./guard";
@@ -530,14 +530,14 @@ async function feedFor(
           AND NOT EXISTS (SELECT 1 FROM sports_matchups sm WHERE sm.season_id = f.season_id)
           AND f.season_id NOT IN (${SPORT_SEASONS})
           AND NOT EXISTS (SELECT 1 FROM league_memberships m JOIN leagues l ON l.id = m.league_id
-                           JOIN shows s ON s.slug = l.state->'settings'->>'showId'
-                           JOIN show_seasons ss ON ss.show_id = s.id AND ss.season_number::text = l.state->'settings'->>'wikiSeason'
+                           JOIN shows s ON s.slug = l.settings->>'showId'
+                           JOIN show_seasons ss ON ss.show_id = s.id AND ss.season_number::text = l.settings->>'wikiSeason'
                           WHERE m.user_id = f.user_id AND ss.id = f.season_id)`,
       [people.map((p) => p.userId)]
     ),
     // Games started in the new design (step 10 part 2b): their first line in Recent changes.
     pool.query(
-      `SELECT c.league_id, c.user_id, c.created_at, l.name, l.state->'settings'->>'leagueTypeId' AS type FROM league_changes c JOIN leagues l ON l.id = c.league_id
+      `SELECT c.league_id, c.user_id, c.created_at, l.name, l.settings->>'leagueTypeId' AS type FROM league_changes c JOIN leagues l ON l.id = c.league_id
         WHERE c.league_id = ANY($1::uuid[]) AND c.kind = 'game.start' AND c.created_at > now() - interval '60 days'`,
       [ids]
     ),

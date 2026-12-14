@@ -33,7 +33,7 @@ export async function locksFor(userId: string, event: string): Promise<{ title: 
        FROM league_memberships m JOIN leagues l ON l.id = m.league_id AND l.deleted_at IS NULL
        ${LEAGUE_SEASON_JOIN}
        JOIN season_events e ON e.season_id = ss.id AND e.event_id = $2
-      WHERE m.user_id = $1 AND m.player_id IS NOT NULL AND (l.state->'settings'->>'ownPace')::boolean IS TRUE`,
+      WHERE m.user_id = $1 AND m.player_id IS NOT NULL AND (l.settings->>'ownPace')::boolean IS TRUE`,
     [userId, event]
   );
   const games: LockGame[] = [];

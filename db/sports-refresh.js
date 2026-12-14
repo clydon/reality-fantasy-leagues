@@ -21,8 +21,8 @@ const opt = (k) => process.argv.find((a) => a.startsWith(`--${k}=`))?.slice(k.le
 /** A check's seasons' leagues (`--only`), so its run never reads anyone else's game. */
 async function leaguesOn(pool, seasonIds) {
   const { rows } = await pool.query(
-    `SELECT l.id FROM leagues l JOIN shows s ON s.slug = l.state->'settings'->>'showId'
-       JOIN show_seasons ss ON ss.show_id = s.id AND ss.season_number::text = l.state->'settings'->>'wikiSeason'
+    `SELECT l.id FROM leagues l JOIN shows s ON s.slug = l.settings->>'showId'
+       JOIN show_seasons ss ON ss.show_id = s.id AND ss.season_number::text = l.settings->>'wikiSeason'
       WHERE ss.id = ANY($1::uuid[])`,
     [seasonIds]
   );

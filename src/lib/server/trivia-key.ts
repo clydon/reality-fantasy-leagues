@@ -134,11 +134,11 @@ export async function heldFromSheet(userId: string, seasonIds: string[], now: Da
   if (!seasonIds.length) return () => false;
   const { rows } = await pool.query(
     `SELECT ss.id AS season_id,
-            bool_or(COALESCE((l.state->'settings'->>'ownPace')::boolean, false)) AS own,
-            bool_or(NOT COALESCE((l.state->'settings'->>'ownPace')::boolean, false) AND NOT COALESCE((l.state->'settings'->>'lockAtAir')::boolean, false)) AS live
+            bool_or(COALESCE((l.settings->>'ownPace')::boolean, false)) AS own,
+            bool_or(NOT COALESCE((l.settings->>'ownPace')::boolean, false) AND NOT COALESCE((l.settings->>'lockAtAir')::boolean, false)) AS live
        FROM league_memberships m JOIN leagues l ON l.id = m.league_id ${LEAGUE_SEASON_JOIN}
       WHERE m.user_id = $1 AND l.deleted_at IS NULL AND ss.id = ANY($2::uuid[])
-        AND (l.state->'settings'->'questions' @> '[{"answer":"trivia"}]'::jsonb OR l.state->'settings'->'game'->'ask' @> '[{"answer":"trivia"}]'::jsonb)
+        AND (l.settings->'questions' @> '[{"answer":"trivia"}]'::jsonb OR l.settings->'game'->'ask' @> '[{"answer":"trivia"}]'::jsonb)
       GROUP BY ss.id`,
     [userId, seasonIds]
   );

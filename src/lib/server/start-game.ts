@@ -445,12 +445,12 @@ export async function startOptions(
   if (againId) {
     if (!isUuid(againId)) throw new HttpError(404, "That game isn't here");
     const { rows } = await pool.query(
-      `SELECT l.id, l.name, l.state->'settings'->>'leagueTypeId' AS type, s.name AS show, ss.season_number, ss.id AS season_id,
-              l.state->'settings'->'startEpisode' AS start_episode, l.state->'settings'->'endEpisode' AS end_episode,
-              l.state->'settings'->>'startPhase' AS start_phase, l.state->'settings'->'questions' AS questions
+      `SELECT l.id, l.name, l.settings->>'leagueTypeId' AS type, s.name AS show, ss.season_number, ss.id AS season_id,
+              l.settings->'startEpisode' AS start_episode, l.settings->'endEpisode' AS end_episode,
+              l.settings->>'startPhase' AS start_phase, l.settings->'questions' AS questions
          FROM leagues l JOIN league_memberships m ON m.league_id = l.id AND m.user_id = $2
-         JOIN shows s ON s.slug = l.state->'settings'->>'showId'
-         JOIN show_seasons ss ON ss.show_id = s.id AND ss.season_number::text = l.state->'settings'->>'wikiSeason'
+         JOIN shows s ON s.slug = l.settings->>'showId'
+         JOIN show_seasons ss ON ss.show_id = s.id AND ss.season_number::text = l.settings->>'wikiSeason'
         WHERE l.id = $1 AND l.deleted_at IS NULL AND s.id = $3`,
       [againId, user.id, h.show.id]
     );

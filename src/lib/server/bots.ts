@@ -87,8 +87,8 @@ const FACTS_EVERY = 10 * 60 * 1000;
 async function finaleFor(db: Client | Pool, leagueId: string, state: LeagueState, now = Date.now()): Promise<number | null> {
   if (!Bots.answeredQuestions(state).some((q) => q.opens)) return null;
   const { rows } = await db.query(
-    `SELECT ss.id AS season_id FROM leagues l JOIN shows s ON s.slug = l.state->'settings'->>'showId'
-       JOIN show_seasons ss ON ss.show_id = s.id AND ss.season_number::text = l.state->'settings'->>'wikiSeason'
+    `SELECT ss.id AS season_id FROM leagues l JOIN shows s ON s.slug = l.settings->>'showId'
+       JOIN show_seasons ss ON ss.show_id = s.id AND ss.season_number::text = l.settings->>'wikiSeason'
       WHERE l.id = $1`,
     [leagueId]
   );

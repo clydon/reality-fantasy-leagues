@@ -174,9 +174,9 @@ export async function tryResults(input: SubmitInput): Promise<Tried> {
     await client.query("BEGIN");
     const { rows: leagues } = await client.query(
       `SELECT l.id, l.name, l.state FROM leagues l
-         JOIN shows s ON s.slug = l.state->'settings'->>'showId'
-         JOIN show_seasons ss ON ss.show_id = s.id AND ss.season_number::text = l.state->'settings'->>'wikiSeason'
-        WHERE ss.id = $1 AND l.deleted_at IS NULL AND COALESCE(l.state->'settings'->>'archivedAt', '') = '' ORDER BY l.name`,
+         JOIN shows s ON s.slug = l.settings->>'showId'
+         JOIN show_seasons ss ON ss.show_id = s.id AND ss.season_number::text = l.settings->>'wikiSeason'
+        WHERE ss.id = $1 AND l.deleted_at IS NULL AND COALESCE(l.settings->>'archivedAt', '') = '' ORDER BY l.name`,
       [input.seasonId]
     );
     // The baseline: every game as it would be with everything revealed, before the answer.

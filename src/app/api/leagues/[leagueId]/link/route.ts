@@ -52,7 +52,7 @@ export const GET = apiRoute(async (req, { params }: { params: Promise<{ leagueId
   const { rows: named } = await pool.query(
     `SELECT g.name, s.name AS show_name FROM leagues l
        LEFT JOIN league_groups g ON g.id = l.group_id
-       LEFT JOIN shows s ON s.slug = l.state->'settings'->>'showId'
+       LEFT JOIN shows s ON s.slug = l.settings->>'showId'
       WHERE l.id = $1`,
     [leagueId]
   );
