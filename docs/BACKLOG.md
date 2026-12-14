@@ -929,7 +929,7 @@ this season: word it from the moment's short name, or pick a shorter counted mom
 
 **476. A game's rules, skimmable (the user, 2026-12-13, with a screenshot of Start a game's How you get them: "the game night draft
 section is unformatted and hard to skim thru, it's also very long and you can't view the main area. Make sure this is fixed and anything
-similar to this (the layout and the draft details)"; pushed with the user's OK).** The engine's sentence read out every stat of a
+similar to this (the layout and the draft details)"; branch `free-savings`).** The engine's sentence read out every stat of a
 table (30 for NFL fantasy points) and Start a game's footer opened it in place over the settings. Now (describe.js): past four stats the
 sentence says "Points for each of 31 stats." and the rules "Points come from 31 of their stats, each worth its own.", the table comes
 as rows (`table`: each stat, its points, a position's own) and `StatTable` lays it out on Every rule and How it plays (eight rows, then
