@@ -326,6 +326,7 @@ The user's, 2026-12-13 (an interview, each a named choice):
 | 10 | **Reword what can be read two ways, and don't ask what can't apply** (the user, 2026-12-14: "It feels more like an ambiguity issue"; their example: "won the reward challenge" and "did not win reward but was chosen to participate in reward"; "some need filtering or explicit 'pre merge only'"). The home is each rulebook's own questions, for every show; a question a phase rules out isn't asked in that phase. |
 | 11 | **A person can set a value by hand** (the user: "there's a cap to how accurate, consistent, and reliable we'll get so we may have to include a way a person can manually set a value"). The session's reading: it's Something wrong?'s second half: say what it should be, and that counts for the couch at once as an answer by hand, named, with Undo, offered to other couches like any answer. |
 | 12 | **Your own moment gets tidied before it's asked** (the user: "adding your own moment might need an 'AI refactoring' stage where we reword it to be something that's not ambiguous, no spelling errors"). One reading, when it can apply, yes/no or a count, spelled right; the person sees theirs beside the tidied one, the tidied one chosen. For round 2 (the one sheet everywhere) and PLAN-create-a-game's own moments. |
+| 13 | **A show may have sources of its own** (the user, 2026-12-14: "our end goal is always an abstracted way in which we can use gpt to get any kind of data from any show, BUT I'm certainly open to coding in exceptions for shows ... that use very niche data sources/apis/scrapers/whatever is best. we will always fall back to just a chatgpt ask"). A purpose-built source is one more voice for that show, never the only way in. |
 | 8 | **A standing OK, 2026-12-13 only:** further test questions for the phone test may be parked on production (`ai_briefs`, 7 days each). |
 
 Stated to the user as assumptions and not objected to:
@@ -395,7 +396,8 @@ Calls made by the session (open to pushback):
 11. **The push**, on the user's word, never a Wednesday: a migration for step 1's table, rehearsed on a copy of production.
 
 **Beside the build, not blocking it:**
-- **A bank to measure on** (as Describe has): several aired episodes of several shows with results a person has confirmed;
+- **A bank to measure on** (as Describe has; for Survivor the answers are survivoR's, "A show's own sources" below): several
+  aired episodes of several shows with results a person has confirmed;
   each wording asked 20 or more times through the PC's bot, one change at a time, only ChatGPT's answers counted, the model
   recorded where it can be. Then, measured on it: simpler codes for people (numbers in the list's order, shuffled each ask),
   each loose question reworded (decision 10), the show's sites.
@@ -409,6 +411,42 @@ Calls made by the session (open to pushback):
   fall back to just a chatgpt ask"): see "A show's own sources" below.
 - **Housekeeping:** test rows in production's `ai_briefs` expire by themselves by 2026-12-21; the PC's bot signs out of
   ChatGPT every so often and answers through Codex without saying so (memory: ask-ai-bot).
+
+## A show's own sources (decision 13): Survivor's, looked at 2026-12-14
+
+The user's six links, each opened (a research pass; the first one's data also read here: `vote_history.json` has US51
+episodes 1 to 12, and Episode 10's rows are Maggie and Carter out with every voter's vote at both councils).
+
+| Source | What it is | Fresh enough? | Use |
+|---|---|---|---|
+| **survivoR** (github.com/doehm/survivoR; MIT) | 23 tables as JSON at `raw.githubusercontent.com/doehm/survivoR/master/dev/json/<table>.json`: a row a castaway a vote (`vote_history`: `vote`, `voted_out`, `nullified`, `vote_event` like Shot in the dark, `vote_order`), a row a castaway a challenge (`challenge_results`: `won_individual_immunity`, `won_tribal_reward`, `chosen_for_reward`, `sit_out`, `order_of_finish`), `advantage_movement` (`played_for`, `votes_nullified`), `journeys` (`lost_vote`), `jury_votes`, `castaways.result`; every person a `castaway_id`. All 51 seasons. | No for episode night: this season its GitHub ran 1 to 11 days behind an episode (two weeks arrived a week late). | **The answer key, and a later voice.** See below. |
+| survivorstatsdb.com (the same maintainer) | The same tables as one workbook (`/data/survivoR.xlsx`). | Its newest upload was about 20 hours after Episode 12, three days before GitHub; earlier weeks not known. No terms stated. | A fresher copy of survivoR, if its maintainer is happy with it being read. Ask before leaning on an undocumented file. |
+| **True Dork Times, each episode's boxscore** (`truedorktimes.com/s51/boxscores/e<N>.htm`) | One hand-written page an episode: lines for the reward, immunity, journey, idols and tribal, a vote count naming every voter, and two tables (challenge wins and places, votes for and against, tribal councils attended). First names. HTML only, no terms stated. | **Yes: every Season 51 page was published the day after it aired.** | **The page to point ChatGPT at first.** Not to scrape ourselves without the author's word. |
+| TDT's Survivometer and its season totals page | Season-long totals; the totals page is stale all season. | n/a | Skip. |
+| survivor-reference.com | Derived stats built on survivoR; adds no raw data. | Never ahead of survivoR. | Skip. |
+
+**What this is worth, in order:**
+1. **survivoR is the answer key the measuring bank needs, today.** 51 seasons of results a person keeps, per person and per
+   vote, under a licence that allows it. Any wording, layout or code scheme can be scored against it on dozens of episodes
+   without anyone confirming results by hand. (It settled this round's open question already: on Episode 10 it lists both
+   councils' votes, so ChatGPT's two votes a person were right and our stored answer holds only the second.) Old episodes are
+   easier for ChatGPT than the night after, so the newest season's episodes stay the realistic test.
+2. **survivoR as a voice of its own for Survivor,** read by a plain scheduled fetch (no browser, no sign-in: the hourly job
+   that reads sports is the model), mapped onto the checklist and filed like any answer. Days late, so it isn't the night's
+   answer: it's what confirms or corrects a couch's answer afterwards, and with the trust rule one couch's answer plus
+   survivoR makes it everyone's. It also fills a past season whole, with no ChatGPT at all (playing an old season as if
+   it's airing). The mapping needs care in three places: no "at tribal" flag (a vote row that episode), challenge places
+   that tie most losers at 2, and names that differ between its own tables ("An Nguyen", "Thien An Nguyen": match on
+   `castaway_id` to the cast once).
+3. **The boxscore page as the first place ChatGPT looks,** as an address the show keeps with a blank for the season and
+   the episode (beside `shows.research_domains`), so it's data, not Survivor's code. It carries exactly what wobbled:
+   challenge places, who was at tribal, every vote. To measure on the bank before believing.
+4. **Other shows:** nothing like survivoR turned up for The Traitors (US), The Challenge, Big Brother, The Amazing Race or
+   Dancing with the Stars (a few one-off repositories, none kept up). ChatGPT stays the way for every show; a source like
+   this is a bonus where one exists.
+
+**Risks:** each is one person's work; survivoR's lag is uneven; TDT states no terms and has its own conventions (the jury
+count differs from survivoR's by one).
 
 ## The rounds after this one
 
