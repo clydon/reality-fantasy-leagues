@@ -22,7 +22,6 @@ export { briefLine } from "@/lib/ai-brief";
 
 export function AskAi({
   prompt,
-  task,
   onAnswer,
   answered = false,
   copyLabel,
@@ -31,7 +30,7 @@ export function AskAi({
   tour = false,
 }: {
   prompt: string | undefined;
-  /** What the user is doing, for the ChatGPT line: "researching what happened in episode 5". */
+  /** What the user is doing. No longer said to ChatGPT (ai-brief.ts briefLine: the line says only what to do); callers still pass it. */
   task?: string;
   /** Where the bot's answer goes: the page's paste box. */
   onAnswer: (answer: string) => void;
@@ -45,7 +44,7 @@ export function AskAi({
 }) {
   const status = useQuery({ queryKey: ["ask-ai-status"], queryFn: api.askAiStatus, staleTime: 30_000, retry: false, enabled: !tour });
   const botReady = !tour && !!status.data?.allowed && !!status.data?.available;
-  const chatgpt = useChatGptLink(tour || disabled ? undefined : prompt, task);
+  const chatgpt = useChatGptLink(tour || disabled ? undefined : prompt);
 
   return (
     <div className="flex flex-col gap-2">
@@ -65,7 +64,7 @@ export function AskAi({
 
 // Parks the prompt as a brief and builds the ChatGPT link to it. Settled first, so typing into a field
 // the prompt is built from (a season name) doesn't park a brief per keystroke.
-function useChatGptLink(prompt: string | undefined, task?: string): string | undefined {
+function useChatGptLink(prompt: string | undefined): string | undefined {
   const [settled, setSettled] = useState(prompt);
   useEffect(() => {
     const t = setTimeout(() => setSettled(prompt), 700);
@@ -80,7 +79,7 @@ function useChatGptLink(prompt: string | undefined, task?: string): string | und
   });
   const code = brief.data?.code;
   if (!code || settled !== prompt) return undefined;
-  return chatLink("chatgpt", `${window.location.origin}/b/${code}`, task);
+  return chatLink("chatgpt", `${window.location.origin}/b/${code}`);
 }
 
 /** Whole seconds since `since` (a mutation's submittedAt), ticking while `active`. */

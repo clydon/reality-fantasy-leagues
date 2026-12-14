@@ -278,7 +278,7 @@ function AskAiBodyOf({ what, spoiler, check, onUse, tag, question: ask, empty }:
     return () => document.removeEventListener("visibilitychange", back);
   }, [step]);
 
-  const hrefOf = (a: ChatApp) => (question?.link ? chatLink(a, question.link, question.task) : undefined);
+  const hrefOf = (a: ChatApp) => (question?.link ? chatLink(a, question.link) : undefined);
   const verdict = answer.trim() ? check(answer) : null;
   const P = APPS[app];
   /** Open the question in ChatGPT: the big bone link. */
