@@ -208,9 +208,13 @@ test("cards: MMA's results (Gaethje's decision), and tennis's matches each at th
 
 test("a stats score in words: each stat's points, a position's own, each place's and a format's", () => {
   const words = (sport, spec) => describeSpec(spec, specContextOf(sport)).rules.find((r) => r.startsWith("Points come from their stats"));
-  const soccer = words(sportById("soccer"), defaultsFor("soccer").specs.season.spec);
-  assert.match(soccer, /5 a goal \(10 for goalkeepers, 6 for defenders and 4 for forwards\)/);
-  assert.match(soccer, /1 a clean sheet \(4 for goalkeepers, 4 for defenders and 0 for forwards\)/);
+  // A long table (more than four stats) is counted in the rule and laid out in `table` (the user, 2026-12-13: "hard to skim thru"),
+  // a position's own points on its row.
+  const soccerDesc = describeSpec(defaultsFor("soccer").specs.season.spec, specContextOf(sportById("soccer")));
+  assert.match(soccerDesc.rules.find((r) => r.startsWith("Points come from")), /^Points come from \d+ of their stats, each worth its own\.$/);
+  const row = (label) => soccerDesc.table.find((r) => r.label === label);
+  assert.deepEqual([row("goal").points, row("goal").note], [5, "10 for goalkeepers, 6 for defenders and 4 for forwards"]);
+  assert.deepEqual([row("clean sheet").points, row("clean sheet").note], [1, "4 for goalkeepers, 4 for defenders and 0 for forwards"]);
   const golf = words(sportOf("golf/pga"), defaultsFor("golf").specs.season.spec);
   assert.match(golf, /; by place: 25 for 1st, 12 for 2nd, 10 for 3rd, 8 for 4th–10th and 3 for 11th–20th\.$/);
   const tennis = words(sportById("tennis"), defaultsFor("tennis").specs.season.spec);

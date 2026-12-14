@@ -927,6 +927,18 @@ into view on open); a long moment label makes a clumsy say-it example (Below Dec
 this season: word it from the moment's short name, or pick a shorter counted moment). The user's two calls are settled (the plan's decisions 29 and
 30: ready-made under Saved; the ▾ kept on a square's values). Size S.
 
+**476. A game's rules, skimmable (the user, 2026-12-13, with a screenshot of Start a game's How you get them: "the game night draft
+section is unformatted and hard to skim thru, it's also very long and you can't view the main area. Make sure this is fixed and anything
+similar to this (the layout and the draft details)"; pushed with the user's OK).** The engine's sentence read out every stat of a
+table (30 for NFL fantasy points) and Start a game's footer opened it in place over the settings. Now (describe.js): past four stats the
+sentence says "Points for each of 31 stats." and the rules "Points come from 31 of their stats, each worth its own.", the table comes
+as rows (`table`: each stat, its points, a position's own) and `StatTable` lays it out on Every rule and How it plays (eight rows, then
+All 31 stats); four or fewer are said as before. The footer's summary stays three lines and opens a sentence a line, never past a third
+of the screen. A one-game season's span is "just the one game" (`ctx.total`), never "all season", and a one-game sports draft's levels
+use its own sentence. "Prices and a cap" and "Buy and sell" on a stats game say "Prices come from points for what happens, not from
+stats", not the engine's problem words. **Open:** a slate's Game-night draft (from the league's season, not one game) still says "all
+season"; the game page's first-visit sentence and a league's sheet show the short sentence but no table.
+
 **475. The hub's speed pass (the user, 2026-12-13: "a focused session of significantly speeding up the hub landing page, there's a
 long loading time and unloaded sections"; lane `rfl-sports-tape`, branch `hub-speed`, not pushed).** Measured from production's own
 function logs (one visit: `/api/me/home` 5.1 s, the hub 3.3 s, `/api/sports/mine` 3.0 s, most of them cold) and locally (Home's reads

@@ -370,11 +370,65 @@ export function SaveHeart({ on, onToggle }: { on: boolean; onToggle: () => void 
 }
 
 /** The summary over Start: three lines, a tap opens the rest (and closes it). */
+/**
+ * A stat table as rows to skim (the user, 2026-12-13, on a draft's 30 stats read out in one sentence: "unformatted and hard to skim
+ * thru"): each stat and its points, in one connected panel, the points in a column of their own. A long one shows its first rows
+ * and the rest on a tap. From the engine's description (`table`: describe.js statTableOf).
+ */
+export function StatTable({ rows, title = "Points for each stat", first = 8 }: { rows: { stat: string; label: string; points: number | null; note: string | null }[]; title?: string | null; first?: number }) {
+  const [all, setAll] = useState(rows.length <= first + 2);
+  const shown = all ? rows : rows.slice(0, first);
+  const num = (p: number) => (p < 0 ? `\u2212${String(-p)}` : String(p));
+  return (
+    <section data-stat-table={rows.length}>
+      {title && <h3 className="mb-2 text-[12.5px] font-extrabold uppercase tracking-[0.1em] text-muted-foreground">{title}</h3>}
+      <div className="overflow-hidden rounded-[12px] bg-secondary">
+        {shown.map((r) => (
+          <div key={r.stat} className="flex min-h-11 items-center gap-3 border-t border-border px-3.5 py-2 first:border-t-0">
+            <span className="min-w-0 flex-1">
+              <span className="block text-[15px] leading-snug">{r.label.replace(/^./, (c) => c.toUpperCase())}</span>
+              {r.note && <small className="block text-[13px] leading-snug text-muted-foreground">{r.note}</small>}
+            </span>
+            {r.points !== null && <b className={`type-num flex-none text-[15px] font-bold tabular-nums ${r.points < 0 ? "text-live" : ""}`}>{num(r.points)}</b>}
+          </div>
+        ))}
+      </div>
+      {!all && (
+        <button type="button" data-stat-table-all onClick={() => setAll(true)} className={`nd-press mt-1 flex min-h-11 items-center gap-1 text-[14px] font-semibold text-muted-foreground ${FOCUS}`}>
+          All {rows.length} stats
+          <ChevronDown className="size-4" aria-hidden />
+        </button>
+      )}
+    </section>
+  );
+}
+
+/**
+ * The game as set over Start: its first clause the lead, the rest quiet, three lines at most. A tap opens it a sentence a line, never
+ * taller than a third of the screen (the user, 2026-12-13: opened, a draft's sentence covered the screen it sits over), scrolling
+ * inside itself.
+ */
 function Summary({ text, className }: { text: string; className: string }) {
   const [all, setAll] = useState(false);
   const parts = text.split(/(?<=[:.;])\s/);
+  if (all)
+    return (
+      <button type="button" data-gallery-summary aria-expanded onClick={() => setAll(false)} className={`block max-h-[33vh] w-full overflow-y-auto overscroll-contain text-left text-[14.5px] leading-[1.4] text-muted-foreground ${FOCUS} ${className}`}>
+        <b className="block font-bold text-foreground">{parts[0]}</b>
+        {text
+          .slice(parts[0].length)
+          .trim()
+          .split(/(?<=[.;])\s+/)
+          .filter(Boolean)
+          .map((s, i) => (
+            <span key={i} className="mt-1 block">
+              {s}
+            </span>
+          ))}
+      </button>
+    );
   return (
-    <button type="button" data-gallery-summary aria-expanded={all} onClick={() => setAll(!all)} className={`block w-full text-left text-[14.5px] leading-[1.4] text-muted-foreground ${all ? "" : "line-clamp-3"} ${FOCUS} ${className}`}>
+    <button type="button" data-gallery-summary aria-expanded={false} onClick={() => setAll(true)} className={`block w-full text-left text-[14.5px] leading-[1.4] text-muted-foreground line-clamp-3 ${FOCUS} ${className}`}>
       <b className="font-bold text-foreground">{parts[0]}</b> {parts.slice(1).join(" ")}
     </button>
   );

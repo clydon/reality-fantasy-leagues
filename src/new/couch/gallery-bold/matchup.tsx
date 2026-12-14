@@ -142,6 +142,7 @@ function makeHow(league: string, M: MakeModel, slot: string, d: Draft, name: str
     about: words.sentence,
     glance: spec ? Explain.glanceOf(spec, "game", { one: true }) : null,
     read: desc ? Explain.readOf(desc) : null,
+    table: desc?.table ?? null,
     span,
     setUp: { label: "Set it up", go: () => onMake(d, name) },
   };

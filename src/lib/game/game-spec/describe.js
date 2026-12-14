@@ -67,6 +67,8 @@ function wordsOf(ctx) {
     // A12 part 2, inside a game in stages: a stage a format change starts says where it starts in these words, and the stage
     // before it runs until then.
     fromChange: typeof c.fromChange === 'string' ? c.fromChange : null,
+    // How many parts the season has, when the context knows (a one-game season says "just the one game", never "all season").
+    total: Number.isInteger(c.total) && c.total > 0 ? c.total : null,
     // A12 part 2b: the words for where the stage ends ("until there are no more teams"), else true: until the format changes.
     untilChange: typeof c.untilChange === 'string' && c.untilChange ? c.untilChange : c.untilChange === true,
     // G3 part 3b (part 3a's Noticed): a stage of a game in stages, whose end is the stage's, not the finale.
@@ -159,7 +161,7 @@ function spanWords(span, w) {
     const end = span.to === null ? ' to the finale' : ` to ${w.Part} ${span.to}`;
     return at === null ? `from when ${name} starts${span.to === null ? '' : end}` : `${w.Part} ${at}${end}, starting with ${name}`;
   }
-  if (span.to === null) return span.from === 1 ? 'all season' : `${w.Part} ${span.from} to the finale`;
+  if (span.to === null) return span.from === 1 ? (w.total === 1 ? `just the one ${w.part}` : 'all season') : `${w.Part} ${span.from} to the finale`;
   return span.to === span.from ? `just ${w.Part} ${span.from}` : `${w.Parts} ${span.from}–${span.to}`;
 }
 
@@ -189,6 +191,28 @@ function lockRule(what, s, w) {
   const one = ['day', 'week', 'round', 'gameweek', 'matchday'].includes(w.part) ? 'game' : w.part;
   return `${what} lock when the ${span}'s first ${one} starts, for every ${one} that ${span}. ${tail}`;
 }
+/** How many stats a table scores past which the sentence names it rather than reading it out (the user, 2026-12-13, on a Game-night
+ *  draft's 30: "unformatted and hard to skim thru, it's also very long"): the table itself goes in `table`, for a screen to lay out. */
+const LONG_TABLE = 4;
+
+/** A stat table as rows (the stat's word, its points, and a position's own points when it has any), in the table's order. */
+function statTableOf(sc, w) {
+  const flat = isObj(sc.points) ? sc.points : {};
+  const pos = isObj(sc.byPosition) ? sc.byPosition : {};
+  const label = (k) => w.stats.get(k) || k;
+  const out = [];
+  for (const k of [...new Set([...Object.keys(flat), ...Object.keys(pos)])]) {
+    const own = isObj(pos[k]) ? Object.entries(pos[k]).filter(([, p]) => p !== flat[k]).map(([g, p]) => `${p} for ${(w.positions.get(g) || g).toLowerCase()}`) : [];
+    out.push({ stat: k, label: label(k), points: flat[k] !== undefined ? flat[k] : null, note: own.length ? listOf(own) : null });
+  }
+  return out;
+}
+
+/** A stat table too long to read out in a sentence (LONG_TABLE), with nothing in it a row can't say (by place, by format). */
+function longTable(sc, w) {
+  return statTableOf(sc, w).length > LONG_TABLE && !Object.keys(isObj(sc.byPlace) ? sc.byPlace : {}).length && !Object.keys(isObj(sc.byFormat) ? sc.byFormat : {}).length;
+}
+
 function statScoreWords(sc, w) {
   const flat = isObj(sc.points) ? sc.points : {};
   const pos = isObj(sc.byPosition) ? sc.byPosition : {};
@@ -620,6 +644,7 @@ function sentenceParts(s, w) {
   else if (sc.by === 'lines') put(isNum(sc.points) && sc.points !== 1 ? ` ${cap(pointsWord(sc.points))} a line; most points ${byEnd(s, w)} wins.` : ` Most lines ${byEnd(s, w)} wins.`, 'score');
   else if (sc.by === 'stats' && categoryParts(s)) put(` ${categoryPhrase(categoryParts(s), w)}`, 'score');
   else if (sc.by === 'squares' && squaresParts(s)) put(` ${squaresPayPhrase(squaresParts(s), w)} Most points wins.`, 'score');
+  else if (sc.by === 'stats' && longTable(sc, w)) put(` Points for each of ${statTableOf(sc, w).length} stats.`, 'score');
   else if (sc.by === 'stats' && statScoreWords(sc, w)) put(` Scored ${statScoreWords(sc, w)}.`, 'score');
   else if (sc.by === 'answers') answersPhrases(s.ask, parlaysOf(sc), put, bankOf(s), s, w);
   // C2 part 4c: a draft's own questions, their points beside the team's.
@@ -1565,7 +1590,8 @@ function rulesOf(s, w) {
     }
     if (s.score.by === 'moments') rules.push(w.groups.length ? `Points come from what happens: ${listOf(w.groups)}.` : `Points come from what happens in each ${w.part}.`);
     rules.push(...newMomentsRule(s, w));
-    if (s.score.by === 'stats' && statScoreWords(s.score, w)) rules.push(`Points come from their stats: ${statScoreWords(s.score, w)}.`);
+    if (s.score.by === 'stats' && longTable(s.score, w)) rules.push(`Points come from ${statTableOf(s.score, w).length} of their stats, each worth its own.`);
+    else if (s.score.by === 'stats' && statScoreWords(s.score, w)) rules.push(`Points come from their stats: ${statScoreWords(s.score, w)}.`);
     if (s.score.by === 'moments') {
       const times = timesRules(s.score, w);
       rules.push(...times);
@@ -2214,6 +2240,8 @@ function describeSpec(spec, ctx) {
     })(),
     details: detailsOf(s, w),
     short: shortOf(s, w, name),
+    // A stat table too long for the sentence, as rows for a screen to lay out (Every rule).
+    table: s.score.by === 'stats' && longTable(s.score, w) ? statTableOf(s.score, w) : null,
   };
 }
 

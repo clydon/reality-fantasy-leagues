@@ -80,6 +80,8 @@ export interface Verdict {
   rules: string[] | null;
   /** B5b: each rule's part, when it happens (start, each, win, odd), one per rule. */
   ruleAt: RulePart[] | null;
+  /** A stat table too long for the sentence (describe.js `table`), as rows to lay out. */
+  table?: { stat: string; label: string; points: number | null; note: string | null }[] | null;
 }
 
 export type RulePart = "start" | "each" | "win" | "odd";

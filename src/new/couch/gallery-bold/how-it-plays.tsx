@@ -15,7 +15,7 @@ import type { Beat, Glance, Read } from "@/lib/game/start-gallery/explain.js";
 import { Sheet } from "../../ui/sheet";
 import { Face } from "../../show/parts";
 import { SEAT_COLOURS } from "./pictures";
-import { FOCUS } from "./parts";
+import { FOCUS, StatTable } from "./parts";
 
 export interface HowItem {
   /** The game: a base's id, or a matchup square's. */
@@ -33,6 +33,8 @@ export interface HowItem {
   about: string;
   glance: Glance | null;
   read: Read | null;
+  /** A stat table too long for the rules' words (the engine's `table`), laid out after them. */
+  table?: { stat: string; label: string; points: number | null; note: string | null }[] | null;
   /** How long it runs ("Episode 12 to the finale", "Thu 8:15 PM · Vikings at Patriots"). */
   span: string | null;
   /** Set it up, saying where it goes when that isn't here ("Set it up on Patriots games"). */
@@ -150,6 +152,7 @@ export function HowItPlays({ items, index, onIndex, onClose, people, group }: { 
                     </section>
                   );
                 })}
+                {item.table && item.table.length > 0 && <StatTable rows={item.table} />}
               </div>
             )}
           </>

@@ -17,7 +17,7 @@ import { Btn } from "../../ui/parts";
 import { Sheet } from "../../ui/sheet";
 import { jobKey, runJob, setJob } from "./ai-jobs";
 import { EveryBody, MenuBody, type HowOpen } from "./menu";
-import { HowItPlays } from "./how-it-plays";
+import { HowItPlays, type HowItem } from "./how-it-plays";
 import { everyCount, type GameState } from "@/lib/game/start-gallery/menu.js";
 import { DescribeBody, type AnswerGame } from "./describe";
 import { openQuestions } from "./open-questions";
@@ -31,7 +31,7 @@ import { ASK_FIRST, OWN_MOMENTS, SUGGESTED_MOMENTS, TRY_IT } from "./flags";
 import { AddButton, AddQuestionBody, Group, NEW_OWN, Opened, OwnQuestionBody, ownOptions, PartLabel, QuestionList, QuestionSetup, Row, SettleLine, Stepper, kindOfQuestion, type OwnDraft } from "./setup";
 import type { CastStats } from "@/lib/game/cast-stats";
 import { Pictogram } from "./icons";
-import { ChipRow, ChoiceSquare, ControlView, FOCUS, Label, OptionCard, PICKED, QuestionHead, StartBar, Timeline } from "./parts";
+import { ChipRow, ChoiceSquare, ControlView, FOCUS, Label, OptionCard, PICKED, QuestionHead, StartBar, StatTable, Timeline } from "./parts";
 import { Avatar } from "../../ui/bars";
 import { colourOf } from "@/lib/people";
 import { locksByGame } from "@/lib/game/spans";
@@ -794,6 +794,8 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
   /** A part's level's summary (B3): the engine's sentences after its first (each part says itself: "Every two episodes the lowest
    *  scorer over them is out."), so a value set on the level is said as it changes; the team's and scoring's in the first. */
   const levelSummaryOf = (g: Game, row: string): string => {
+    // A sport's draft on one game: the same sentence as its own screen (summaryOf's round e3x one), never the engine's season words.
+    if (sport && input.total === 1 && gm.kindOf(g.spec) === "draft" && (g.spec.score as { by?: string } | undefined)?.by === "stats") return summaryOf(g);
     const v = gm.check(g.spec, { ...pg, bots: g.bots?.n ?? 0 });
     const all = (v.sentence ?? "").trim().replace(/^An? [^:]{2,60}? for [^:]+:\s*/i, "").split(/(?<=\.)\s+/).filter(Boolean);
     const first = (all[0] ?? "").replace(/^./, (c) => c.toUpperCase());
@@ -1325,6 +1327,15 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
             {r}
           </p>
         ))}
+        {/* A long stat table, laid out (the engine's sentence and rules only count it). */}
+        {(() => {
+          const table = (v as unknown as { table?: HowItem["table"] }).table;
+          return table && table.length ? (
+            <div className="border-t border-border pt-3">
+              <StatTable rows={table} />
+            </div>
+          ) : null;
+        })()}
       </div>
     );
   } else if (game && level.k === "done") {

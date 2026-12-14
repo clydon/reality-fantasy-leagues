@@ -119,7 +119,7 @@ function check(spec, pg) {
   } catch {
     words = null;
   }
-  return { ok: !!type, problems, waits, type, short: words ? words.short : null, sentence: words ? words.sentence : null, rules: words ? words.rules || null : null, ruleAt: words ? words.ruleAt || null : null };
+  return { ok: !!type, problems, waits, type, short: words ? words.short : null, sentence: words ? words.sentence : null, rules: words ? words.rules || null : null, ruleAt: words ? words.ruleAt || null : null, table: words ? words.table || null : null };
 }
 
 /**
@@ -977,7 +977,9 @@ const CHANGES = [
   },
   {
     id: 'cap', row: 'play', kinds: ['draft'], name: 'Prices and a cap', line: 'Each castaway has a price; stay under the cap', icon: 'tag',
-    fits: (s) => fitsOr(isDraft(s) && s.get.order !== 'auction', 'Prices go with a draft that isn’t bid for'),
+    // A price is someone's points so far by what happens (schema.js's rule): a game scored another way says so plainly, never the
+    // engine's own problem words (the user, 2026-12-13, on a sports draft: "a draft scored by moments (scored by place…").
+    fits: (s) => fitsOr(isDraft(s) && s.get.order !== 'auction', 'Prices go with a draft that isn’t bid for') || fitsOr(isObj(s.score) && s.score.by === 'moments', 'Prices come from points for what happens, not from stats'),
     on: (s) => isDraft(s) && isObj(s.get.budget) && s.get.order !== 'auction' && !isObj(s.get.budget.trade),
     apply: (s) => ({ ...s, get: { ...s.get, budget: { total: S.BUDGET.total } } }),
     off: (s) => ({ ...s, get: Object.fromEntries(Object.entries(s.get).filter(([k]) => k !== 'budget')) }),
@@ -988,7 +990,7 @@ const CHANGES = [
   },
   {
     id: 'market', row: 'play', kinds: ['draft'], name: 'Buy and sell', line: 'Trade castaways like shares each week', icon: 'chart',
-    fits: (s) => fitsOr(isDraft(s) && s.get.order !== 'auction', 'Trading goes with a priced draft'),
+    fits: (s) => fitsOr(isDraft(s) && s.get.order !== 'auction', 'Trading goes with a priced draft') || fitsOr(isObj(s.score) && s.score.by === 'moments', 'Prices come from points for what happens, not from stats'),
     on: (s) => isDraft(s) && isObj(s.get.budget) && isObj(s.get.budget.trade),
     apply: (s) => ({ ...s, get: { ...s.get, own: 'shared', order: 'blind', budget: { total: S.BUDGET.total, trade: {} } }, rank: { ...plainRank(s), by: 'worth' } }),
     off: (s) => ({ ...s, get: Object.fromEntries(Object.entries(s.get).filter(([k]) => k !== 'budget')), rank: { ...plainRank(s), by: 'total' } }),

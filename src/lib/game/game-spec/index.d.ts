@@ -698,6 +698,8 @@ export interface SpecContext {
   castaways?: string;
   /** What one part of the season is called. */
   part?: { singular: string; plural: string };
+  /** How many parts the season has, when known (a one-game season's span is "just the one game"). */
+  total?: number;
   /** The scoring groups' labels (a format's eventCategories). */
   groups?: string[];
   /** The show's moments (rulebook-moments.js momentsFor, or a format's events). */
@@ -796,6 +798,9 @@ export interface SpecDescription {
   /** G4: the game at a glance: a title (up to 28 characters) and one line of chips joined by " · " (up to 60: when it plays, what
    *  you do, how it's won when that isn't the game's own, then its twists, as many as fit), and how many chips didn't fit. */
   short: { title: string; line: string; more: number };
+  /** A stat table too long for the sentence (more than four stats): its rows, in the table's order; the sentence says "Points for
+   *  each of 30 stats." instead. Null otherwise. */
+  table?: { stat: string; label: string; points: number | null; note: string | null }[] | null;
 }
 
 /** A league's settings fields as a spec writes them; undefined: the field goes. */

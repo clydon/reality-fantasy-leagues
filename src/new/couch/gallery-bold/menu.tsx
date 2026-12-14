@@ -368,6 +368,7 @@ export function howOf(gm: GM, input: Input, b: Base, spec: Spec | null, v: { sta
     about: say(b.about, input.nouns, true),
     glance: verdict ? Explain.glanceOf(s, input.ep, { one }) : null,
     read: verdict ? Explain.readOf(verdict) : null,
+    table: (verdict as { table?: HowItem["table"] } | null | undefined)?.table ?? null,
     span: span ? stretchLine(span, input) : null,
     setUp: plays || small ? setUp : null,
   };
