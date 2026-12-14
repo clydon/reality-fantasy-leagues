@@ -205,6 +205,12 @@ async function real(pool, out) {
           : `${q.text} A line for each of these (the codes of everyone it's true for, or =0): ${Object.entries(q.codes).map(([c, o]) => `${c} = ${o}`).join("; ")}`;
   const explicit = (q) =>
     q.type === "yes" ? `${q.code} = ${q.text} (write ${q.code}y for yes, ${q.code}n for no, ${q.code}u if you couldn't establish it either way: one of the three for EVERY person)` : line(q);
+  // --material=<file>: what a show's own source says, handed over inside the question (the Survivor wiki's episode guide and
+  // voting history, fetched through its API: ChatGPT itself is refused by the wiki, a program isn't). A trial: does reading
+  // what we hand it steady the answers more than telling it where to search?
+  const material = arg("material")
+    ? `\n\nSOURCE MATERIAL. The tables below are from the show's fan wiki as it stands now (${arg("material-credit", "the show's wiki, CC BY-SA")}). Read them first: they are the wiki's own record of each episode's challenges and every vote. Search the web only for what they don't settle.\n\n${fs.readFileSync(arg("material"), "utf8")}`
+    : "";
   const text = [
     `Search the web for ${ctx.showName || row.name} season ${row.number}, episode ${episode}, and answer a fixed checklist about every person still in the game.`,
     "",
@@ -308,7 +314,7 @@ async function real(pool, out) {
           `You can't find a page about this exact episode: ${addressOf(anchors.find((a) => a.who === null))}`,
         ]
       : []),
-  ].join("\n");
+  ].join("\n") + material;
   fs.mkdirSync(out, { recursive: true });
   fs.writeFileSync(path.join(out, "real.txt"), text);
   fs.writeFileSync(

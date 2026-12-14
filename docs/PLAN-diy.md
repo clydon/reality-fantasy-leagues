@@ -327,6 +327,7 @@ The user's, 2026-12-13 (an interview, each a named choice):
 | 11 | **A person can set a value by hand** (the user: "there's a cap to how accurate, consistent, and reliable we'll get so we may have to include a way a person can manually set a value"). The session's reading: it's Something wrong?'s second half: say what it should be, and that counts for the couch at once as an answer by hand, named, with Undo, offered to other couches like any answer. |
 | 12 | **Your own moment gets tidied before it's asked** (the user: "adding your own moment might need an 'AI refactoring' stage where we reword it to be something that's not ambiguous, no spelling errors"). One reading, when it can apply, yes/no or a count, spelled right; the person sees theirs beside the tidied one, the tidied one chosen. For round 2 (the one sheet everywhere) and PLAN-create-a-game's own moments. |
 | 13 | **A show may have sources of its own** (the user, 2026-12-14: "our end goal is always an abstracted way in which we can use gpt to get any kind of data from any show, BUT I'm certainly open to coding in exceptions for shows ... that use very niche data sources/apis/scrapers/whatever is best. we will always fall back to just a chatgpt ask"). A purpose-built source is one more voice for that show, never the only way in. |
+| 14 | **Several sources, on purpose** (the user, 2026-12-14: "its important to have redundancy ... one site admin just has to be afk for our endpoint to be abandoned and our users to be questioning where is the data. we can ask the same questions on multiple sites, take whats agreed and what is an outlier (data points/moments mentioned that we didnt see in others) then maybe gpt the points that directly conflict with each other"). This is the voices rule the results already settle by (`fact-status.ts`): each source is a voice, agreement confirms, a lone mention is reported, a conflict is disputed and only the conflict is asked again. No source is ever the only way in. |
 | 8 | **A standing OK, 2026-12-13 only:** further test questions for the phone test may be parked on production (`ai_briefs`, 7 days each). |
 
 Stated to the user as assumptions and not objected to:
@@ -459,6 +460,42 @@ trust rule one couch's answer plus this makes it everyone's; after final results
 that reads sports; (2) the fresher copies now that they're allowed: who went home from `castaways.json` a day after, and the
 workbook's full tables (a small spreadsheet reader; the app has no library for one); (3) a second vote kept in the checklist
 (build step 4); (4) its credit shown wherever its answer is named.
+
+**The wikis (the user's links, 2026-12-14): the freshest of all, and readable by a program.**
+
+| Wiki | Read by a program? | Read by ChatGPT itself? | How soon after an episode |
+|---|---|---|---|
+| **Survivor Wiki** (survivor.fandom.com/wiki/Survivor_51; CC BY-SA) | Yes: its own API (`/api.php?action=parse&page=…&prop=wikitext`). The season page's tables are templates: `Template:S51votetable` (12,500 characters: a column a vote, a row a voter) and `Template:S51epguide` (8,100: each episode's reward, immunity, exile, journey, who went and the count). The page itself answers a plain fetch 403. | **No**: "the website returned an access error" (tried through the PC's bot). | **Minutes.** The vote table was edited at 02:33 to 02:43 UTC on each of the last four episode nights, as the episode ended on the east coast. |
+| **Wikipedia** (en.wikipedia.org/wiki/Survivor_51; CC BY-SA) | Yes: its API, open and documented. Sections: Season summary (5,300 characters), Episodes (38,500, each episode told in words), Voting history (8,200). | Yes, as far as is known (not tried this round). | **Minutes.** Episode 12's Season summary and Voting history edits are stamped 02:26 to 02:36 UTC that night. |
+
+So a night's answer doesn't have to wait for ChatGPT's search to find something: both wikis have the vote and the challenge
+winners within a quarter of an hour, under licences that allow reuse with credit, on two sites kept by different people. The
+same API runs every Fandom wiki and every Wikipedia page, so the other shows' wikis the user named (The Challenge, The
+Amazing Race, The Traitors) are read the same way; what differs a show is which page and which tables.
+What a wiki table is NOT is easy for code to read (spans, templates, footnotes): the app's own wiki reader was dropped for
+that in October (only who went home held up). Hence the trial below: we fetch the tables, ChatGPT reads them.
+
+**The trial: the wiki's tables handed to ChatGPT inside the question** (`diy-phone-test.js --real --layout=explicit
+--material=<file>`; Survivor 51 Episode 10, the Survivor Wiki's episode guide and voting history, 18,400 characters; five
+asks with and five without, taken turn about, all ChatGPT's, **scored against survivoR's own answers** for the first time):
+
+| The question | Right, of 162 | The same in every run | Seconds | Wrong, by question |
+|---|---|---|---|---|
+| As it is (every answer explicit, the two tribe questions dropped) | **158 to 162** | 148 | 29 to 36 | challenge place 9, then one each: an immunity win, a vote, a vote count |
+| With the wiki's tables in it | 153 to 159 | 146 | 30 to 114 | challenge place 17, vote count 3, chosen for a reward 2, an immunity win, a vote |
+
+- **Against a real answer key the plain question is 97.5 to 100% right.** It looked worse all along because it was being
+  scored against our own held research, which is the less complete of the two (one council's votes, no places).
+- **Nearly every miss is one question, the challenge place** ("their best place in this episode's individual challenges",
+  in an episode with two challenges, where the data itself ties everyone it has no order for). Take it out and the plain
+  question missed 3 answers in 765. It's the first to reword or drop (decision 10).
+- **The tables didn't help on an episode three weeks old,** and cost up to three times the wait: ChatGPT finds all of it by
+  searching, and told to read the tables first it searched less and missed what they don't hold (who was chosen for a reward).
+  Where they should matter is the first hour after an episode, when the wikis have the vote and nothing else does. **To try
+  on the finale (Wed 2026-12-16, ends about 02:30 UTC on the 17th): the same pair of asks at +20 minutes.**
+- So for Survivor the wikis' place is as feeds read by a program (who went home and the vote, minutes after, from two
+  sites), as redundancy when ChatGPT's search comes up empty, and as the question's material only when it's too soon for
+  recaps.
 
 **What this is worth, in order:**
 1. **survivoR is the answer key the measuring bank needs, today.** 51 seasons of results a person keeps, per person and per
