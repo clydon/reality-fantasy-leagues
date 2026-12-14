@@ -15,6 +15,7 @@ import { toast } from "../ui/toast";
 import { deskGet, deskSend, useAfterDesk, useDesk, type DeskEpisode, type DeskResearch, type EpisodeAnswer, type EpisodeFact, type MoveLine, type TriviaQuestion } from "./data";
 import { DeleteRow, DeskHeader, DeskRow, Facts, IconLead, LatestHistory, LowerThird, Section, useChangeToast } from "./parts";
 import { NowSheet } from "./research";
+import { ResultsCheck } from "./results-check";
 
 // An episode's page on the desk (docs/PLAN-desk-parity.md step 4, part 4b; the mock's desk-research.js rsEpPage), from the
 // season page's Episodes, Research's Not in the games yet and a run's sheet: its lower third (Early, Final or Waiting, and
@@ -130,6 +131,7 @@ export function EpisodePage({ id, n }: { id: string; n: number }) {
 
       {e.aired && (
         <Section title="Results">
+          <ResultsCheck path={path} e={e} hide={hide} onShowNames={() => setHide(false)} after={after} />
           {e.finalAt && (
             <p data-final-at className="pb-2 text-[13px] leading-snug text-muted-foreground">
               Players&apos; final results {e.finalAt.passed ? "were due" : "are due"} {e.finalAt.when}: their push, and &ldquo;Final results are in&rdquo;, with what&apos;s in by then.

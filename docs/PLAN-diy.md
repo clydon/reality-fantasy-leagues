@@ -413,6 +413,76 @@ Calls made by the session (open to pushback):
 - **Housekeeping:** test rows in production's `ai_briefs` expire by themselves by 2026-12-21; the PC's bot signs out of
   ChatGPT every so often and answers through Codex without saying so (memory: ask-ai-bot).
 
+## Check the results: correcting an episode with nothing pasted (2026-12-14)
+
+The user, on correcting Survivor 51 Episode 12 (a paste, then 8 decisions and 8 notices): "there needs to be an easier way to
+correct the results ... that doesnt involve pasting anything. Itll graphically show us cast faces and the moments. clearly
+tell us what is missed, what was incorrect, etc. then a toggle of whether or not we send 'results changed' updates." And:
+"the 'pasting' is something we want to eventually eliminate from the app ... we want the one click solution everywhere (and
+things that arent included in that can be elegantly manually added)." Then, the same day: the check must include **an AI's
+look as the last link of the chain** ("more nuanced moments that might not be caught in just the 3 mentioned sources ... show
+it as an AI derived result ... ask anything that hasnt been answered by the other sources"), with **a manual way beside our
+bot, for admins too** ("a parallel short link 3 button press option in case i dont want to use our bot").
+
+**Design:** docs/design-round/results-check-journey.md (Intent), -first-view.md (PFD), the review's findings fixed in one
+batch (results-check-shape.md). Story frames: `.ui-atlas/stories/results-check/` (`scripts/dev-test/story-results-check.js`;
+its page is built by `spec.py` there and `story-build.py`). The story, as shown to the user 2026-12-14:
+https://claude.ai/artifact/MsovyKwif3CRRbKe3GEYU4.
+
+**Built** (branch e3-midseason, not pushed):
+
+| Piece | Where |
+|---|---|
+| The rule: missed, wrong, ok, split, unchecked; what's picked; an AI's look (`soft`) | `src/lib/game/sources/check.js` (pure), `tests/results-check.test.js` (8) |
+| The check: reads the show's sources itself, compares with the games, by person | `src/lib/server/results-check.ts checkResults`, `GET /api/desk/seasons/[id]/episodes/[n]/check` |
+| A source says "didn't happen" by laying its answers over an answer that makes the result (no map of questions to results) | `check.js layOver` |
+| The fix in one go: adds filed as the person's answer by hand then decided, removals decided, ONE sync | `fixResults`, `POST` the same path |
+| Tell players: off sends no notice (`SyncOptions.quiet`); on, the notice waits for the toast's Undo (`hold`, 10 s) | `season-decisions.ts`, `push-events.ts notifyResultsChanged` |
+| Undo: the whole fix back, quiet if the fix was (or inside the hold) | `restoreFix`, `desk-undo.ts` type `fix` |
+| A stale fix is refused (the games moved since the check) | `version` |
+| The AI's look, by our bot: asked only the checklist questions no source answers (the whole standard question when no source had the episode), read dry, a `soft` source | `checkResults(..., { ai: true })`, `?ai=1` |
+| The AI's look by hand (**round 1's steps 1 and 2, built**): the same cut-down question in codes, parked as a brief, the ask kept with its book; ChatGPT's link lands on `/r`, the address read once and kept on the ask; a desk admin signed in there goes straight back to the episode (`?ask=<run>`), anyone else gets a plain page and the waiting sheet picks it up | migration `0476_ai_asks.sql`, `src/lib/server/ai-asks.ts`, `askYourself`, `src/app/r/route.ts`, `/welcome/answer` |
+| The row and the sheet | `src/new/desk/results-check.tsx`, on the desk's Episode page (`episode.tsx`) |
+| The toast's Undo takes no tap in its first half second (it rises where the button was) | `src/new/ui/toast.tsx` |
+
+Rehearsed on a copy of production: one tap finds Episode 12's 7 missed and 1 wrong; the fix moves the same scores as the
+paste and 8 decisions did (Weekly Lineup: Joanna +3, Conor +5); Undo puts every score back; Tell players on is one notice a
+person, off is none. The AI's look, tried for real through the PC's bot: Survivor 51 Episode 12's two uncovered questions in
+about 2 minutes (nothing more found); The Traitors 5 Episode 10, a show with no sources, the whole episode in about 2
+minutes (it agreed with nearly everything in the games and reported a few results of its own). By hand: the question was
+4,342 characters; ChatGPT answered in codes inside one link (`/r/?r=CM7M4F-6JNDP&a=EP_WRy.67M_DQn…`), the address came home,
+and the check read it. Not yet tried on a phone against production (a brief on localhost can't be read by ChatGPT).
+
+**Decided 2026-12-14** (the user handed three of the four choices back: "your rec for the best overall decision", "we are in
+the admin flow so longer wait times isnt a concern", "whats the best uiux decision here"):
+- **One source alone:** a missed moment it reports is ticked and its row says "1 source" (a lone mention is "reported" in
+  the voices rule and reaches the games; a moment is likelier missed than invented). Taking a result OUT still takes two
+  sources agreeing: one voice against the games' answer is a split.
+- **The AI is asked twice,** and what both looks report is ticked, in or out; what one look reports is listed as the AI's,
+  unticked, with Tick all. It's the rule the results already settle by (one late look alone never changes a game; in once a
+  second agrees), paid for with minutes the desk has. Each look is kept (`ai_asks`, kind `results-check-bot`) so an answer
+  carried home from ChatGPT counts as one of the two. On the real Traitors run one look alone would have added 17 results.
+- **See what moves** (each game's point changes before correcting): later, BACKLOG 113's note.
+- **Undo after players were told** asks first ("Take the correction back? ... they get one more notice") and then tells
+  them: their points move back, and a silent change is what costs trust. Inside the toast's ten seconds, and for a
+  correction made with Tell players off, Undo is immediate and silent. The row carries that Undo.
+
+**Calls made by the session** (open to pushback): Tell players starts on
+every time; Paste an answer stays on the desk under Answers until every show has another way.
+
+**Left:**
+1. **The push** (on the user's word, never a Wednesday): it carries migration 0476, so the deploy rehearsal on a copy of
+   production first; then the user's own Episode 12 correction through the sheet, checked against
+   `.ui-atlas/sources/ep12-merged.json`, and the by-hand link tried on a phone.
+2. What a link can't carry (an answer in words: an advantage's name, "anything else notable") is only our bot's; and the
+   season's own added moments ride the checklist only where they're in it (to confirm on a season that has some).
+3. A count set by hand (a stepper), a count the sources give differently (said on the person's level, not changed), a
+   different person going home (a way out by hand), "the episode itself" moments, points on the person's level, See what moves.
+4. The same sheet from a couch's results card (Something wrong?) and the hourly job: both wait on trust per couch (round 1
+   steps 5 and 6).
+5. A reusable browser check on a fixture of its own (the story script checks the real copy; a `zt-` fixture needs a show the
+   sources cover).
+
 ## A show's own sources (decision 13): Survivor's, looked at 2026-12-14
 
 The user's six links, each opened (a research pass; the first one's data also read here: `vote_history.json` has US51

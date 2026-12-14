@@ -2127,7 +2127,10 @@ Kept here so their numbers still lead somewhere.
   2026-11-16, in [PLAN-ai-access.md](PLAN-ai-access.md). Its do-it-yourself half is live work again since 2026-12-13:
   [PLAN-diy.md](PLAN-diy.md) (the user's ask: nothing depends on their automation or on one couch member). The baseline walk's
   17 findings are WALKTHROUGH.md round 25; the first round (episode results) is designed in design-round/diy-results-*.md,
-  waiting on the user's look before it's built. No number of its own yet: other branches' backlogs run past this one's (give it
+  waiting on the user's look before it's built. **Check the results** (2026-12-14: the desk corrects an episode with nothing
+  pasted) is built and pushed 2026-12-14; what it leaves is PLAN-diy.md's "Check the results", Left, and **See what moves** (each
+  game's point changes shown before a correction, as ESPN and Yahoo show stat corrections: the user, 2026-12-14, "future
+  backlog"; community-results.ts already has a dry sync that prices a change). No number of its own yet: other branches' backlogs run past this one's (give it
   one at the merge).
 - **114.** Sports data beyond ESPN (formerly 9 in the old design section): PLAN-sports-data.md step 5, when a gap shows.
 - **32.** Watch-along sync by microphone: an idea that waits on A15 (179).

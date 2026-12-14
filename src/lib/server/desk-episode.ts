@@ -6,6 +6,7 @@ import { holdingLabel, propLabel } from "@/lib/game/dated-fact-words";
 import type { FactStatus } from "@/lib/game/fact-status";
 import { buildPasteImportPrompt, researchFromPaste, researchItems } from "@db/episode-research.js";
 import { seasonFormat } from "@db/season-rule-changes.js";
+import { feedsFor } from "@/lib/game/sources/index.js";
 import { isUuid, type SessionUser } from "./auth-helpers";
 import { confirmAt, sendResults, settleNow, settleWhatIf, withNobodyOut, withdrawResults, type SubmittedFact } from "./community-results";
 import { pool, HttpError } from "./db";
@@ -169,6 +170,8 @@ export interface DeskEpisode {
   bingoBy: string | null;
   /** The games whose results for it aren't the season's (season-decisions.ts gamesApart): Make every game match. */
   apart: GameApart[];
+  /** The show's own sources a program can read, by name (src/lib/game/sources): Check the results reads them. None: []. */
+  sources: string[];
   history: DeskLine[];
 }
 
@@ -509,6 +512,7 @@ export async function deskEpisode(user: SessionUser, id: string, nIn: unknown, n
   const endsAt = airAt && !aired ? timeIn(new Date(airAt.getTime() + (ep?.runtimeMin ?? DEFAULT_RUNTIME_MIN) * 60_000), tz) : null;
   return {
     season: { id, name: s.name, show: { id: s.show_id, name: s.show_name } },
+    sources: (feedsFor({ name: s.show_name }) as { name: string }[]).map((x) => x.name),
     n,
     aired,
     tag: !aired ? (today ? "Tonight" : "Coming up") : !subs.length ? "Waiting" : subs.some((x) => x.source !== "quick") ? "Final" : "Early",
@@ -587,7 +591,7 @@ async function episodeHistory(s: SeasonRow, n: number, factIds: string[], meId: 
   return all.sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
 }
 
-const logEpisode = (user: SessionUser, seasonId: string, n: number, text: string, undo: Record<string, unknown> | null, before?: unknown) =>
+export const logEpisode = (user: SessionUser, seasonId: string, n: number, text: string, undo: Record<string, unknown> | null, before?: unknown) =>
   logDesk(pool, { entity: "season", entityId: seasonId, action: "episode", text, before, after: { episode: n }, undo, userId: user.id });
 
 /** The facts an episode's page would say are waiting now (Accept all, Clear only what's waiting). */
