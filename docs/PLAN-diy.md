@@ -497,6 +497,38 @@ asks with and five without, taken turn about, all ChatGPT's, **scored against su
   sites), as redundancy when ChatGPT's search comes up empty, and as the question's material only when it's too soon for
   recaps.
 
+**Built 2026-12-14, later the same day: both wikis read by a program, and the sources put side by side.** The process is
+written up for the next show: [SHOW-SOURCES.md](SHOW-SOURCES.md).
+- `sources/html-table.js` (a wiki's table as a grid, spans spread out) and `sources/wiki-survivor.js` (Wikipedia's and the
+  Survivor Wiki's season pages through their APIs: who left and how, tribal, every vote with a second council's kept,
+  individual immunity and reward, who was chosen to come along). Scored against survivoR: Survivor 51's twelve episodes, 3
+  differences each in about 1,300 answers and who left right every time; seasons 49, 47 and 45, 98 to 99.6% the same;
+  season 50, 95%.
+- `sources/agree.js`: what's agreed by two or more, what one alone says, what conflicts; the merged answer and the list of
+  conflicts to ask about (decision 14, as a function).
+- `db/show-sources.js` reads all three for an episode, live, and compares the merged answer with the held research.
+  **Episode 12, as production holds it against three sources that agree with each other:** the held answer has no votes for
+  five of the six people (so nobody's "voted with the majority" was scored), and has Eric chosen for the reward where all
+  three say Mike. Episode 13 (the finale): all three say "not yet".
+- `tests/show-sources.test.js`: 15.
+
+**The call for the finale (Wed 2026-12-16), the session's, on the user's "best decision judgement":**
+1. **Nothing new decides the three real games' scores that night.** The readers are right about 99% of the time on a
+   season's ordinary episodes and least proven on a finale (fire-making, three people leaving, a winner, jury votes); filing
+   them as voices needs a rule that isn't built (a source's answer alone never goes into a game) and a database change, on
+   the one night a mistake can't be rehearsed. The bot that has carried the season stays the way results arrive.
+2. **The sources are the net under it, from that night:** `node db/show-sources.js <season> 13 --json` gives who left, the
+   winner's row, every vote and the challenge winners as the research JSON, from two wikis within about a quarter of an
+   hour, to paste on the desk if the bot has nothing or to check what it filed. Episode 12's two differences above are the
+   same kind of check, waiting on the user (it moves points in the three games).
+3. **Counting sources as voices is the first thing built after the finale**, with the rule in 1, rehearsed on a copy of
+   production, in time for the next season any of the couch's shows starts.
+4. **Worth pushing before Wednesday, by itself:** the one line ChatGPT gets (ea7e1903). It changes no result.
+
+**What it costs to run:** nothing. The hourly job is GitHub's (free for this repository) and is already there for sports;
+three small fetches for a season that's airing, in the days after an episode, until each source has it. survivoR's files
+are 20 MB together, so they're fetched only when its newest commit is newer than what was read last. No key, no sign-in.
+
 **What this is worth, in order:**
 1. **survivoR is the answer key the measuring bank needs, today.** 51 seasons of results a person keeps, per person and per
    vote, under a licence that allows it. Any wording, layout or code scheme can be scored against it on dozens of episodes

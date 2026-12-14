@@ -15,7 +15,7 @@
 //   shows     which shows it covers: [{ name: /^survivor$/i, ...what the source calls that show }]
 //   pages     optional: ({ show, season, episode }) => [{ url, what }]   pages ChatGPT reads first; nothing is fetched by us
 //   feed      optional: data we read ourselves, with no AI:
-//               tables   the files it needs: [{ name, url }]
+//               tables   the files it needs: [{ name, url }], or (ask) => that list when the address depends on the season
 //               read     (tables, ask) => answer      pure: no network, no clock
 //
 //   ask       { show, season, episode, people, checklist, episodeFields, exitMethods, hasMerge }
@@ -30,7 +30,8 @@
 // Plain CommonJS, no dependencies.
 
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS on purpose, like the formats (db/ scripts and tests read it) */
-const SOURCES = [require('./survivor-r.js'), require('./true-dork-times.js')];
+const Wikis = require('./wiki-survivor.js');
+const SOURCES = [require('./survivor-r.js'), Wikis.wikipedia, Wikis.fandom, require('./true-dork-times.js')];
 
 /** What a source calls this show, or null when it doesn't cover it. `show` is { name } (the app's own). */
 function covers(source, show) {
@@ -53,4 +54,10 @@ function feedsFor(show) {
   return sourcesFor(show).filter((s) => s.feed);
 }
 
-module.exports = { SOURCES, covers, sourcesFor, pagesFor, feedsFor };
+/** The files a source's feed needs for an ask: [{ name, url }]. */
+function tablesOf(source, ask) {
+  const t = source.feed && source.feed.tables;
+  return typeof t === 'function' ? t(ask) : t || [];
+}
+
+module.exports = { SOURCES, covers, sourcesFor, pagesFor, feedsFor, tablesOf };

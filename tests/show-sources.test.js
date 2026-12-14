@@ -9,6 +9,11 @@ const Codes = require("../src/lib/game/formats/answer-codes.js");
 const Sources = require("../src/lib/game/sources/index.js");
 const SurvivoR = require("../src/lib/game/sources/survivor-r.js");
 const tables = require("./fixtures/sources/survivoR-us51.json");
+const Wikis = require("../src/lib/game/sources/wiki-survivor.js");
+const { agree } = require("../src/lib/game/sources/agree.js");
+const { gridOf, gridsIn, words } = require("../src/lib/game/sources/html-table.js");
+const wikipediaPage = require("./fixtures/sources/wikipedia-survivor-51.json");
+const fandomPage = require("./fixtures/sources/survivor-wiki-survivor-51.json");
 
 const format = Formats.formatFor("survivor");
 const { checklist, episodeFields } = format.data.research;
@@ -18,11 +23,16 @@ const ask = (episode, people = PEOPLE) => ({ show: { version: "US" }, season: 51
 const by = (answer, name) => answer.people.find((p) => p.name === name);
 
 test("which sources cover a show, and the page ChatGPT reads first", () => {
-  assert.deepEqual(Sources.sourcesFor({ name: "Survivor" }).map((s) => s.id), ["survivoR", "true-dork-times"]);
-  assert.deepEqual(Sources.feedsFor({ name: "Survivor" }).map((s) => s.id), ["survivoR"]);
+  assert.deepEqual(Sources.sourcesFor({ name: "Survivor" }).map((s) => s.id), ["survivoR", "wikipedia", "survivor-wiki", "true-dork-times"]);
+  assert.deepEqual(Sources.feedsFor({ name: "Survivor" }).map((s) => s.id), ["survivoR", "wikipedia", "survivor-wiki"]);
   assert.deepEqual(Sources.sourcesFor({ name: "Australian Survivor" }).map((s) => s.id), ["survivoR"]);
   assert.deepEqual(Sources.sourcesFor({ name: "Below Deck" }), []);
-  assert.deepEqual(Sources.pagesFor({ name: "Survivor" }, { season: 51, episode: 10 }).map((p) => p.url), ["https://www.truedorktimes.com/s51/boxscores/e10.htm"]);
+  assert.deepEqual(Sources.pagesFor({ name: "Survivor" }, { season: 51, episode: 10 }).map((p) => p.url), ["https://en.wikipedia.org/wiki/Survivor_51", "https://www.truedorktimes.com/s51/boxscores/e10.htm"]);
+  // a feed's files can depend on the season; a season its wiki titles another way has none
+  const wp = Sources.SOURCES.find((x) => x.id === "wikipedia");
+  assert.match(Sources.tablesOf(wp, { show: Sources.covers(wp, { name: "Survivor" }), season: 51 })[0].url, /en\.wikipedia\.org\/w\/api\.php\?action=parse&page=Survivor%2051/);
+  assert.deepEqual(Sources.tablesOf(wp, { show: Sources.covers(wp, { name: "Survivor" }), season: 12 }), []);
+  assert.equal(Sources.tablesOf(Sources.SOURCES[0], {}).length, 8);
   assert.deepEqual(Sources.pagesFor({ name: "The Traitors" }, { season: 5, episode: 2 }), []);
   for (const s of Sources.SOURCES) assert.ok(s.id && s.name && s.credit && s.shows.length, s.id);
 });
@@ -30,7 +40,8 @@ test("which sources cover a show, and the page ChatGPT reads first", () => {
 test("a show's page goes into the question ChatGPT reads, ahead of its sites", () => {
   const book = Codes.makeBook({ checklist, episodeFields, exitMethods: format.data.exitMethods, people: PEOPLE, rand: () => 0.42 * Math.random() + 0.1 });
   const text = Codes.buildQuestion(book, { show: "Survivor", season: 51, episode: 10, origin: "https://www.example.test", sites: ["insidesurvivor.com"], pages: Sources.pagesFor({ name: "Survivor" }, { season: 51, episode: 10 }) });
-  const page = text.indexOf("Read this page first, if it's there: https://www.truedorktimes.com/s51/boxscores/e10.htm");
+  const page = text.indexOf("Read this page first, if it's there: https://en.wikipedia.org/wiki/Survivor_51");
+  assert.ok(text.includes("Read this page first, if it's there: https://www.truedorktimes.com/s51/boxscores/e10.htm"));
   assert.ok(page > 0 && page < text.indexOf("Then these sites, which cover this show episode by episode: insidesurvivor.com"));
 });
 
@@ -101,4 +112,73 @@ test("a source's answer becomes the research JSON the show's own checklist accep
   assert.equal(payload.castaways[2].confidence, "high");
   assert.ok(payload.castaways[2].sources.length > 0);
   assert.equal(payload.castaways[2].learnedOfAdvantage, "unknown");
+});
+
+test("a wiki's table as a grid: spans spread out, a picture read as who it shows, footnotes dropped", () => {
+  const grid = gridOf(`<tr><th rowspan="2">Episode</th><th colspan="2">Winner</th></tr><tr><th>Reward</th><th>Immunity</th></tr>
+    <tr><td>1</td><td rowspan="2"><a href="/wiki/Ana" title="Ana Reyes"><img alt="" src="x.png"></a></td><td>Bo<sup>[a]</sup><br>Cal</td></tr><tr><td>2</td><td>None</td></tr>`);
+  assert.deepEqual(grid.map((r) => r.map((c) => c.text)), [["Episode", "Winner", "Winner"], ["Episode", "Reward", "Immunity"], ["1", "Ana Reyes", "Bo / Cal"], ["2", "Ana Reyes", "None"]]);
+  assert.equal(grid[2][1], grid[3][1]);
+  assert.equal(words("Kilby &amp; Kristin<span style=\"display:none\">x</span>"), "Kilby & Kristin");
+  assert.equal(gridsIn("<p>x</p><table><tr><td>a</td></tr></table><table><tr><td>b</td></tr></table>").length, 2);
+});
+
+for (const [id, page] of [["Wikipedia", wikipediaPage], ["the Survivor Wiki", fandomPage]]) {
+  test(`${id}, Survivor 51 Episode 10: the same who left, votes and winners as survivoR`, () => {
+    const a = Wikis.read({ page }, ask(10));
+    const truth = SurvivoR.feed.read(tables, ask(10));
+    assert.equal(a.found, true);
+    assert.deepEqual(a.unmatched, []);
+    assert.deepEqual(a.people.filter((p) => p.leftTheGame === "yes").map((p) => `${p.name}: ${p.exitMethod}`), ["Maggie Nestor: Voted Out", "Carter Krull: Voted Out"]);
+    for (const p of a.people) {
+      const t = by(truth, p.name);
+      for (const k of ["leftTheGame", "attendedTribal", "votesReceived", "votedFor", "wonIndividualImmunity", "wonIndividualReward", "chosenForReward"]) assert.equal(p[k], t[k], `${p.name} ${k}`);
+    }
+    // the second council's vote kept beside the first
+    assert.deepEqual(a.repeats.find((r) => r.name === "Devin Way"), { name: "Devin Way", key: "votedFor", value: "Carter Krull" });
+    assert.ok(a.unanswered.includes("foundAdvantage") && a.unanswered.includes("wentOnJourney"));
+  });
+
+  test(`${id}: the finale's row is there all season and isn't an answer; nor is an episode before its page says who went`, () => {
+    assert.deepEqual(Wikis.read({ page }, ask(13)), { found: false, through: 12 });
+    assert.deepEqual(Wikis.read({ page: { parse: { text: "<p>nothing here</p>" } } }, ask(10)), { found: false, through: 0 });
+  });
+}
+
+test("a wiki's names: a first name, a nickname or a surname, when only one person has it; a shared win isn't said either way", () => {
+  assert.deepEqual(Wikis.namesIn("Kilby & Kristin", ["Danny Kilby", "Kristin Flickinger", "Devin Way"]), ["Danny Kilby", "Kristin Flickinger"]);
+  assert.deepEqual(Wikis.namesIn("Mike / [Cristian, Maggie]", PEOPLE), ["Mike Pinsky", "Cristian Chavez", "Maggie Nestor"]);
+  assert.deepEqual(Wikis.namesIn("Sam", ["Sam Lee", "Sam Oyelaran"]), []);
+  assert.deepEqual(Wikis.namesIn("TBD / (TBD)", PEOPLE), []);
+  // Episode 8 was played in pairs: two names in the immunity cell
+  const a = Wikis.read({ page: wikipediaPage }, ask(8, ["Lewis Kelly", "Sharonda Cox", "Devin Way", "Jelly Loblack", "Danny Kilby", "Kristin Flickinger", "Carter Krull", "Cristian Chavez", "Eric Macksoud", "Maggie Nestor", "Mike Pinsky", "Thien An Nguyen"]));
+  assert.ok(!("wonIndividualImmunity" in by(a, "Lewis Kelly")));
+  assert.equal(by(a, "Devin Way").wonIndividualImmunity, "no");
+});
+
+test("several sources side by side: what's agreed, what one alone says, and what conflicts", () => {
+  const three = [
+    { id: "survivoR", answer: SurvivoR.feed.read(tables, ask(10)) },
+    { id: "wikipedia", answer: Wikis.read({ page: wikipediaPage }, ask(10)) },
+    { id: "survivor-wiki", answer: Wikis.read({ page: fandomPage }, ask(10)) },
+  ];
+  const all = agree(three);
+  assert.equal(all.tally.conflict, 0);
+  assert.ok(all.tally.agreed > 60);
+  const row = (name, key) => all.rows.find((r) => r.name === name && r.key === key);
+  assert.deepEqual(row("Maggie Nestor", "leftTheGame").by, ["survivoR", "wikipedia", "survivor-wiki"]);
+  // only survivoR knows who sat out or found an advantage: kept, as one voice's
+  assert.equal(row("Mike Pinsky", "satOutOfChallenge").status, "lone");
+  assert.equal(by(all.merged, "Maggie Nestor").votesReceived, 7);
+  assert.deepEqual(all.merged.sources, ["survivoR", "wikipedia", "survivor-wiki"]);
+
+  // one source disagrees: nothing is taken for that answer, and it's named for asking again
+  const bad = JSON.parse(JSON.stringify(three));
+  bad[1].answer.people.find((p) => p.name === "Carter Krull").leftTheGame = "no";
+  const split = agree(bad);
+  assert.deepEqual(split.conflicts.map((c) => `${c.name} ${c.key}`), ["Carter Krull leftTheGame"]);
+  assert.deepEqual(split.conflicts[0].said, { survivoR: "yes", wikipedia: "no", "survivor-wiki": "yes" });
+  assert.ok(!("leftTheGame" in by(split.merged, "Carter Krull")));
+  // a source that hasn't the episode yet is left out, not counted as silence against
+  assert.equal(agree([three[0], { id: "late", answer: { found: false, through: 9 } }]).tally.agreed, 0);
 });

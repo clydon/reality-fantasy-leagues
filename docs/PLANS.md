@@ -132,7 +132,8 @@ Current, and worth reading for their area:
 - **Tools:** [UI-ATLAS.md](UI-ATLAS.md), [GAMEPLAY-EXPLORER.md](GAMEPLAY-EXPLORER.md),
   [GAMEPLAY-COVERAGE.md](GAMEPLAY-COVERAGE.md), [GAME-PAGE-SITUATIONS.md](GAME-PAGE-SITUATIONS.md),
   [PARALLEL-SESSIONS.md](PARALLEL-SESSIONS.md), [VISUAL-ASSETS.md](VISUAL-ASSETS.md), [NANO-BANANA.md](NANO-BANANA.md).
-- **Research:** [PLAN-bot-research.md](PLAN-bot-research.md) (how the bot's research works),
+- **Research:** [SHOW-SOURCES.md](SHOW-SOURCES.md) (a show's own sources: how to find, judge, build and score them; Survivor's),
+  [PLAN-bot-research.md](PLAN-bot-research.md) (how the bot's research works),
   [PLAYTEST-REPORT.md](PLAYTEST-REPORT.md), [RESEARCH-show-art-and-cast-photos.md](RESEARCH-show-art-and-cast-photos.md),
   [RESEARCH-traitors-events.md](RESEARCH-traitors-events.md),
   [RESEARCH-traitors-scoring-values.md](RESEARCH-traitors-scoring-values.md),
