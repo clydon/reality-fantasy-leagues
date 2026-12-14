@@ -425,6 +425,13 @@ episodes 1 to 12, and Episode 10's rows are Maggie and Carter out with every vot
 | TDT's Survivometer and its season totals page | Season-long totals; the totals page is stale all season. | n/a | Skip. |
 | survivor-reference.com | Derived stats built on survivoR; adds no raw data. | Never ahead of survivoR. | Skip. |
 
+**Can ChatGPT read survivorstatsdb itself?** (the user's question, tried 2026-12-14 through the PC's bot.) No, both ways:
+asked to open the workbook it replied "CANNOT OPEN: the spreadsheet URL returned an access error"; asked to read the site it
+replied "CANNOT READ: the Seasons page displays 0 Seasons" (the pages are filled in by script, which its reader doesn't run).
+The site's own `/data/seasons.json` (1.6 MB) and `/data/castaways.json` (8 MB), refreshed with the workbook, hold each
+episode and each challenge's winners but no votes. So the fresher copy is only for a program of ours to read (a fetch and a
+spreadsheet parse, no AI), which is why its maintainer's word matters.
+
 **What this is worth, in order:**
 1. **survivoR is the answer key the measuring bank needs, today.** 51 seasons of results a person keeps, per person and per
    vote, under a licence that allows it. Any wording, layout or code scheme can be scored against it on dozens of episodes
