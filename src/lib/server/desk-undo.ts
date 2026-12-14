@@ -41,6 +41,9 @@ export async function undoDesk(user: SessionUser, changeId: string): Promise<{ t
     case "facts":
       await restoreFacts(u.list as Parameters<typeof restoreFacts>[0], user.id);
       break;
+    case "fix":
+      await (await import("./results-check")).restoreFix(u, user.id);
+      break;
     case "answer":
       await restoreAnswer(String(u.researchId), !!u.back, user.id);
       break;

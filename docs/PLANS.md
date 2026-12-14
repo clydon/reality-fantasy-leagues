@@ -45,6 +45,7 @@ The gameplay explorer's own steps run alongside, when a step above needs them (t
 
 | Plan | Status | What's next |
 |---|---|---|
+| [PLAN-diy.md](PLAN-diy.md) | Discovery done (2026-12-13, the user's ask), direction with the user; nothing built | Free and do-it-yourself: every AI use with one consistent free way, any couch member able to keep a season going, trust between couches, results shared across the app. Takes the do-it-yourself half of the parked PLAN-ai-access.md. Next: the direction interview, the baseline walk's findings, the phone tests. |
 | [PLAN-create-a-game.md](PLAN-create-a-game.md) | B0 to B5b built (2026-12-07/08, not pushed); B6 next, as PLAN-e2e-games.md's E2 to E4 | The build: the sheet, the setup, the pictures, the watch along, sports, How it plays. Replaces BACKLOG 316; closes 428. Icons: 429. |
 | [PLAN-e2e-games.md](PLAN-e2e-games.md) | E0 done (2026-12-08); E1 next | Every playable idea in ENGINE-CAPABILITIES.md made in the UI, played through a taped season, looked at mid-season and at the end. |
 | [PLAN-start-a-game-redo.md](PLAN-start-a-game-redo.md) | Active | Rounds 1–5, B1–B4, E1, E2 and E3's first slice live 2026-11-19. Next: C8, the rest of E3, then E5–E10. |
@@ -132,7 +133,8 @@ Current, and worth reading for their area:
 - **Tools:** [UI-ATLAS.md](UI-ATLAS.md), [GAMEPLAY-EXPLORER.md](GAMEPLAY-EXPLORER.md),
   [GAMEPLAY-COVERAGE.md](GAMEPLAY-COVERAGE.md), [GAME-PAGE-SITUATIONS.md](GAME-PAGE-SITUATIONS.md),
   [PARALLEL-SESSIONS.md](PARALLEL-SESSIONS.md), [VISUAL-ASSETS.md](VISUAL-ASSETS.md), [NANO-BANANA.md](NANO-BANANA.md).
-- **Research:** [PLAN-bot-research.md](PLAN-bot-research.md) (how the bot's research works),
+- **Research:** [SHOW-SOURCES.md](SHOW-SOURCES.md) (a show's own sources: how to find, judge, build and score them; Survivor's),
+  [PLAN-bot-research.md](PLAN-bot-research.md) (how the bot's research works),
   [PLAYTEST-REPORT.md](PLAYTEST-REPORT.md), [RESEARCH-show-art-and-cast-photos.md](RESEARCH-show-art-and-cast-photos.md),
   [RESEARCH-traitors-events.md](RESEARCH-traitors-events.md),
   [RESEARCH-traitors-scoring-values.md](RESEARCH-traitors-scoring-values.md),

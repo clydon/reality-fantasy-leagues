@@ -1237,3 +1237,39 @@ html[data-nav="right"] .nd-dock {
     animation: none;
   }
 }
+
+/* The results card (show/results-card.tsx; docs/design-round/diy-results-shape.md): a stage's fill wipes in from the left once,
+   when it lands while the card is up; a stage someone is getting carries a light that travels along it. Reduced motion: neither. */
+@keyframes rc-fill {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+.rc-fill {
+  transform-origin: left center;
+  animation: rc-fill 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+@keyframes rc-fetch {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(200%);
+  }
+}
+.rc-fetch {
+  animation: rc-fetch 1.4s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .rc-fill,
+  .rc-fetch {
+    animation: none;
+  }
+  .rc-fetch {
+    width: 100%;
+    opacity: 0.5;
+  }
+}

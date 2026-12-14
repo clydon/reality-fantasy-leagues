@@ -1067,8 +1067,13 @@ const signed = (d: number) => `${d > 0 ? "+" : "−"}${Math.abs(Math.round(d * 1
  * episode's final results a correction stays quiet: its early results say they can still change. Worded the same whoever made
  * the change (a sync can't tell a couch's answer from the desk's), "Ep 6" first: a phone cuts a title after a dozen letters.
  */
-export function notifyResultsChanged(o: { seasonId: string; batch: string; games: ChangedGame[]; actorUserId: string | null }) {
+export function notifyResultsChanged(o: { seasonId: string; batch: string; games: ChangedGame[]; actorUserId: string | null; hold?: { ms: number; still: () => Promise<boolean> } }) {
   notifyAfter("resultsChanged", async () => {
+    // Held while the change's Undo is on its toast (results-check.ts): taken back in that time, nobody hears.
+    if (o.hold) {
+      await new Promise((r) => setTimeout(r, o.hold!.ms));
+      if (!(await o.hold.still())) return null;
+    }
     const info = await seasonInfo(o.seasonId);
     if (!info) return null;
     const { rows } = await pool.query<{ league_id: string; user_id: string; player_id: string | null }>(

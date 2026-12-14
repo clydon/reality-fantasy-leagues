@@ -89,6 +89,11 @@ export interface SyncOptions {
   noCorrections?: boolean;
   /** Episodes every game makes match the season: each league's own results there are taken out (a correction line). */
   match?: number[];
+  /** No "results changed" notice for this sync (the desk's Tell players switched off, results-check.ts): each game's History
+   *  line is still written. */
+  quiet?: boolean;
+  /** The notice waits this long, and goes only if `still` says the change stands (its Undo wasn't used). */
+  hold?: { ms: number; still: () => Promise<boolean> };
 }
 
 type SyncResult = {
@@ -616,7 +621,7 @@ export async function syncSeasonLeagues(seasonId: string, actorUserId: string | 
   try {
     // Bingo is loaded only when a sync has an episode to look at (it reads the season's rulebook: a heavier module graph).
     for (const n of bingoAfter) notifyBingoLines({ seasonId, episode: n, lines: async () => (await import("./bingo")).bingoLinesOn(seasonId, n) });
-    if (changed.length) notifyResultsChanged({ seasonId, batch: sync.correctionBatch, games: changed, actorUserId });
+    if (changed.length && !opts.quiet) notifyResultsChanged({ seasonId, batch: sync.correctionBatch, games: changed, actorUserId, hold: opts.hold });
     await tellSettledFlags(seasonId);
   } catch (e) {
     console.error(`[sync] notices for ${seasonId} failed:`, e);

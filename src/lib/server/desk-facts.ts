@@ -238,7 +238,7 @@ export async function restoreFact(id: string, before: Before, userId: string): P
 }
 
 /** Puts several facts of one season back (Accept all's Undo, an episode's page), then every league follows once. */
-export async function restoreFacts(list: { id: string; before: Before }[], userId: string): Promise<void> {
+export async function restoreFacts(list: { id: string; before: Before }[], userId: string, opts: { quiet?: boolean } = {}): Promise<void> {
   const settled = new Map<string, { season_id: string; episode_number: number }>();
   let season: string | null = null;
   for (const { id, before } of list) {
@@ -248,7 +248,7 @@ export async function restoreFacts(list: { id: string; before: Before }[], userI
     if (!before.locked_at && before.fact_status) settled.set(`${at.season_id}:${at.episode_number}`, at);
   }
   for (const at of settled.values()) await settleNow(at.season_id, at.episode_number);
-  if (season) await syncSeasonLeagues(season, userId);
+  if (season) await syncSeasonLeagues(season, userId, { quiet: opts.quiet });
 }
 
 async function putBack(id: string, before: Before): Promise<{ season_id: string; episode_number: number }> {

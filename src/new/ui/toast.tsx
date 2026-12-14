@@ -25,6 +25,10 @@ interface Toast {
 
 const useToasts = create<{ current: Toast | null; shown: boolean; lift: number }>(() => ({ current: null, shown: false, lift: 0 }));
 let seq = 0;
+/** When the toast on screen rose: its Undo takes no tap for its first half second (it can rise right where the button just
+ *  tapped was, and a double tap would take the change straight back: Check the results' Correct, 2026-12-14). */
+let roseAt = 0;
+const UNDO_GUARD_MS = 500;
 let hideTimer: ReturnType<typeof setTimeout> | undefined;
 
 /** How long a quiet toast is up. */
@@ -34,6 +38,7 @@ export const QUIET_MS = 4000;
 export function toast(text: string, opts: { undo?: () => void; label?: string; quiet?: boolean; ms?: number } = {}) {
   clearTimeout(hideTimer);
   // Its floor, read as it rises: above whatever holds the bottom of the screen now (floorOf).
+  roseAt = Date.now();
   useToasts.setState({ current: { id: ++seq, text, undo: opts.undo, label: opts.label, quiet: opts.quiet }, shown: true, lift: floorOf() });
   hideTimer = setTimeout(dismiss, opts.ms ?? (opts.undo ? 5000 : opts.quiet ? QUIET_MS : 2600));
 }
@@ -101,6 +106,7 @@ export function ToastHost() {
               type="button"
               className="h-7 shrink-0 rounded-[3px] bg-chyron-foreground px-2.5 text-[13px] font-extrabold text-white"
               onClick={() => {
+                if (Date.now() - roseAt < UNDO_GUARD_MS) return;
                 current.undo?.();
                 dismiss();
               }}

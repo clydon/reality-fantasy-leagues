@@ -1,0 +1,230 @@
+// Survivor's two wikis, read by a program: Wikipedia's season page and the Survivor Wiki's (survivor.fandom.com). Both are
+// edited by fans within about a quarter of an hour of an episode ending (their own edit histories, looked at 2026-12-14),
+// both give their text under CC BY-SA, and both answer a program through the wiki's API even where the page itself turns a
+// plain fetch (or ChatGPT) away. Two sites kept by different people: the redundancy the user asked for (docs/PLAN-diy.md,
+// decision 14).
+//
+// Each season page has the same two tables, laid out a little differently:
+//   the episode guide   a row an episode: who won the reward (and who they took along), who won immunity, who went on a
+//                       journey (not read: the column mixes journeys with exile and visits), who went home
+//   the voting history  a column a vote, a row a voter: who each person voted for
+//
+// `read` answers what those two tables settle for one episode: who left and how, who was at Tribal, votes for and against
+// (a second vote kept beside the first), individual immunity and reward, and who was chosen to come along. Everything else on the checklist is named in `unanswered` and stays another source's. Names on a wiki are first
+// names: a person is matched only when one person on the list has that name, and anyone left over is said in `unmatched`.
+//
+// Pure: `tables.page` is the API's answer for the whole page ({ parse: { text } }). html-table.js turns its tables into grids.
+
+/* eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS on purpose, see index.js */
+const { gridsIn } = require('./html-table.js');
+
+const plain = (s) =>
+  String(s || '')
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+const uniq = (cells) => [...new Set(cells.filter(Boolean))];
+/** A cell that says nothing: empty, a dash, "None", "TBD", or only those between its slashes and brackets ("TBD / (TBD)"). */
+const blank = (t) => !String(t || '').split(/[\/()\[\],]/).some((part) => part.trim() && !/^(—|–|-|none|tbd|tba|n\/a|·|no vote)$/i.test(part.trim()));
+
+/** The people a cell names: the app's own names, by full name, else by a first (or only) name one person has. */
+function namesIn(text, people) {
+  const found = [];
+  const parts = String(text || '')
+    .replace(/\([^)]*\)/g, ' ')
+    .split(/\s*(?:\/|,|&|\band\b|\[|\])\s*/)
+    .map(plain)
+    .filter(Boolean);
+  for (const part of parts) {
+    // A wiki calls people by the name the show does: a first name, a nickname, sometimes a surname (Kilby). So: the whole
+    // name, or any one word of it, when only one person on the list has it.
+    const hits = people.filter((p) => plain(p) === part || plain(p).split(' ').includes(part) || plain(p).startsWith(`${part} `));
+    if (hits.length === 1 && !found.includes(hits[0])) found.push(hits[0]);
+  }
+  return found;
+}
+
+/** The grid whose head has every one of `marks` somewhere in its first rows. */
+const gridWith = (grids, marks) => grids.find((g) => marks.every((m) => g.slice(0, 8).some((row) => row.some((c) => c && m.test(c.text)))));
+
+/** The episode guide's rows for one episode: { reward, immunity, journey, out } as the cells' words. */
+function guideFor(grid, episode) {
+  if (!grid) return null;
+  // The head can be two rows deep: a column's name is every head cell above it.
+  const depth = grid.findIndex((row) => row[0] && !row[0].head && /^\d+$/.test(row[0].text));
+  const head = depth < 0 ? 2 : depth;
+  const width = Math.max(...grid.map((r) => r.length));
+  const name = (c) => uniq(grid.slice(0, head).map((r) => r[c] && r[c].text)).join(' ').toLowerCase();
+  const col = (re, not) => {
+    for (let c = 0; c < width; c++) if (re.test(name(c)) && !(not && not.test(name(c)))) return c;
+    return -1;
+  };
+  const cols = { reward: col(/reward/), immunity: col(/immunity/), journey: col(/journey/), out: col(/eliminated.*player|eliminated/, /tribe$/), finish: col(/finish/) };
+  // Wikipedia splits Eliminated into Tribe and Player: the player's is the last column under it.
+  for (let c = 0; c < width; c++) if (/eliminated/.test(name(c)) && /player/.test(name(c))) cols.out = c;
+  const rows = grid.slice(head).filter((r) => r[0] && r[0].text === String(episode));
+  if (!rows.length) return null;
+  const take = (c) => (c < 0 ? [] : uniq(rows.map((r) => r[c])).map((cell) => cell.text));
+  // Each person who went, with the words of their own row's Finish ("Quit / Day 6" is one person's, not the episode's).
+  const went = [];
+  for (const r of rows) {
+    const cell = cols.out < 0 ? null : r[cols.out];
+    if (cell && !went.some((w) => w.cell === cell)) went.push({ cell, text: cell.text, finish: cols.finish < 0 || !r[cols.finish] ? '' : r[cols.finish].text });
+  }
+  return { reward: take(cols.reward), immunity: take(cols.immunity), out: went.map((w) => w.text), went };
+}
+
+/** The voting history for one episode: its votes in order, each { out, count, cast: Map(voter name → [words]) }. */
+function votesFor(grid, episode, people) {
+  if (!grid) return [];
+  // A row's label is its first cell (Wikipedia: "Eliminated", then data; the Survivor Wiki spans its label over two).
+  const label = (row) => plain(row[0] ? row[0].text : '');
+  const rowOf = (re) => grid.find((row) => re.test(label(row)));
+  const eps = rowOf(/^episode/);
+  const outs = rowOf(/^(eliminated|voted out)/);
+  const counts = rowOf(/^votes?$/);
+  if (!eps || !outs) return [];
+  // A vote is one cell of the "who went" row, under this episode's number. A split column counts once.
+  let votes = [];
+  for (let c = 1; c < eps.length; c++) {
+    if (!eps[c] || eps[c].text !== String(episode) || !outs[c] || outs[c] === outs[0]) continue;
+    const seen = votes.find((v) => v.cell === outs[c]);
+    if (seen) seen.cols.push(c);
+    else votes.push({ cell: outs[c], cols: [c], out: outs[c].text, count: counts && counts[c] && counts[c] !== counts[0] ? counts[c].text : '', cast: new Map(), seen: new Set() });
+  }
+  for (const row of grid.slice(grid.indexOf(outs) + 1)) {
+    // The voter is the row's first cell, or its second where the first is only a marker.
+    const first = namesIn(row[0] ? row[0].text : '', people);
+    const who = first.length === 1 ? first : namesIn(row[1] && row[1] !== row[0] ? row[1].text : '', people);
+    if (who.length !== 1) continue;
+    for (const v of votes) {
+      // A cell that isn't theirs alone (a note across the row) or that names themselves isn't a vote. Someone who casts two
+      // votes in one episode has two rows all season, with every other cell spanning both: a cell counts once.
+      const said = uniq(v.cols.map((c) => row[c]))
+        .filter((cell) => cell !== row[0] && cell !== row[1] && !v.seen.has(cell) && v.seen.add(cell))
+        .map((cell) => cell.text)
+        .filter((t) => t && !/^(—|–|-|·)$/.test(t) && !namesIn(t, people).includes(who[0]));
+      if (said.length) v.cast.set(who[0], [...(v.cast.get(who[0]) || []), ...said]);
+    }
+  }
+  // One vote that sent two people home is drawn as two columns with the same votes: it's one vote.
+  const same = (a, b2) => a.count === b2.count && a.cast.size === b2.cast.size && [...a.cast].every(([k, v]) => JSON.stringify(v) === JSON.stringify(b2.cast.get(k)));
+  votes = votes.reduce((kept, v) => {
+    const twin = kept.find((k) => k.cast.size > 0 && same(k, v));
+    if (twin) twin.out = `${twin.out} / ${v.out}`;
+    else kept.push(v);
+    return kept;
+  }, []);
+  return votes;
+}
+
+/** How someone left, from the guide's and the vote's own words. Only what the words settle. */
+function exitOf(words, exitMethods) {
+  const w = String(words || '').toLowerCase();
+  const want = /quit/.test(w) ? 'Quit' : /medic|evacuat/.test(w) ? 'Medically Evacuated' : /fire/.test(w) ? 'Lost Fire-Making' : /sole survivor|winner/.test(w) ? 'Sole Survivor' : /runner.?up/.test(w) ? 'Lost Final Tribal (Jury Vote)' : /voted out|\d\s*[-–]\s*\d/.test(w) ? 'Voted Out' : null;
+  return want && exitMethods.includes(want) ? want : null;
+}
+
+function read(tables, { episode, people, checklist, episodeFields = [], exitMethods = [] }) {
+  const html = tables.page && tables.page.parse ? tables.page.parse.text : '';
+  const grids = gridsIn(typeof html === 'string' ? html : (html && html['*']) || '');
+  const guide = gridWith(grids, [/immunity/i, /reward/i, /eliminated/i]);
+  const history = grids.find((g) => g.some((row) => /^(eliminated|voted out)/.test(plain(uniq(row.slice(0, 2)).map((c) => c.text).join(' ')))) && g.some((row) => /^episode/.test(plain(uniq(row.slice(0, 2)).map((c) => c.text).join(' ')))));
+  // The last episode the page has a result for: the guide's last row that names who went (the finale's row is there all
+  // season, filled with TBD).
+  let through = 0;
+  if (guide)
+    for (const row of guide) {
+      const n = row[0] && /^\d+$/.test(row[0].text) ? Number(row[0].text) : 0;
+      if (n > through && guideFor(guide, n).out.some((t) => !blank(t))) through = n;
+    }
+  const g = guide ? guideFor(guide, episode) : null;
+  if (!g || !g.out.some((t) => !blank(t))) return { found: false, through };
+
+  const votes = votesFor(history, episode, people);
+  const has = new Set(checklist.map((f) => f.key));
+  const yes = (b) => (b ? 'yes' : 'no');
+  // A win is one person's when the cell names one person outside its brackets: two or more is a pair or a team, which the
+  // table can't tell apart from the checklist's "on the tribe that won". Who they took along is inside the brackets.
+  // Named among several, it isn't said either way (undefined): that's for a source that knows what kind of challenge it was.
+  const wonAlone = (cells, name) => {
+    const lists = cells.map((t) => namesIn(t.replace(/\[[^\]]*\]/g, ''), people));
+    if (lists.some((n) => n.length === 1 && n[0] === name)) return 'yes';
+    return lists.some((n) => n.length > 1 && n.includes(name)) ? undefined : 'no';
+  };
+  const cameAlong = (cells, name) => cells.some((t) => namesIn((/\[([^\]]*)\]/.exec(t) || [])[1] || '', people).includes(name));
+  const outNames = uniq(g.out.flatMap((t) => namesIn(t, people)));
+  const repeats = [];
+  const unmatched = [];
+  for (const t of g.out) if (!blank(t) && !namesIn(t, people).length) unmatched.push(t);
+  // Only a cell that names someone is a vote. An episode whose council had none ("None" all the way down) says nothing
+  // about who was there.
+  const anyVote = votes.some((v) => [...v.cast.values()].some((said) => said.some((t) => namesIn(t, people).length)));
+  const absent = /^(quit|evacuated|medevac|eliminated|removed|ejected|exiled)/i;
+
+  const peopleOut = people.map((name) => {
+    const cast = votes.flatMap((v) => (v.cast.get(name) || []).filter((said) => !absent.test(said)).map((said) => ({ said, v })));
+    const targets = cast.flatMap((x) => namesIn(x.said, people));
+    for (const other of targets.slice(1)) if (other !== targets[0]) repeats.push({ name, key: 'votedFor', value: other });
+    const against = votes.reduce((n, v) => n + [...v.cast.values()].reduce((m, said) => m + said.filter((t) => namesIn(t, people).includes(name)).length, 0), 0);
+    const left = outNames.includes(name);
+    const mine = g.went.find((w) => namesIn(w.text, people).includes(name));
+    const myVote = votes.find((v) => namesIn(v.out, people).includes(name));
+    const all = {
+      leftTheGame: yes(left),
+      exitMethod: left ? exitOf(`${mine ? `${mine.finish} ${mine.text}` : ''} ${myVote ? myVote.count : ''}`, exitMethods) : null,
+      attendedTribal: anyVote ? yes(cast.length > 0) : undefined,
+      votesReceived: anyVote ? (cast.length || against ? against : null) : undefined,
+      votedFor: anyVote ? targets[0] || null : undefined,
+      wonIndividualImmunity: wonAlone(g.immunity, name),
+      wonIndividualReward: wonAlone(g.reward, name),
+      chosenForReward: yes(cameAlong(g.reward, name)),
+    };
+    return { name, ...Object.fromEntries(Object.entries(all).filter(([k, v]) => has.has(k) && v !== undefined)) };
+  });
+  const answered = uniq(peopleOut.flatMap((p) => Object.keys(p).filter((k) => k !== 'name')));
+  const skip = ['name', 'sources', 'confidence'];
+  const episodeOut = episodeFields.some((f) => f.key === 'tribalCouncilHeld') ? { tribalCouncilHeld: yes(votes.length > 0) } : {};
+  return {
+    found: true,
+    through: Math.max(through, episode),
+    people: peopleOut,
+    episode: episodeOut,
+    repeats,
+    answered,
+    unanswered: checklist.map((f) => f.key).filter((k) => !answered.includes(k) && !skip.includes(k)),
+    unmatched,
+    sources: [],
+  };
+}
+
+const api = (host, path, title) => `https://${host}${path}?action=parse&page=${encodeURIComponent(title)}&prop=text&format=json&formatversion=2&redirects=1&disableeditsection=1&disablelimitreport=1`;
+
+const wikipedia = {
+  id: 'wikipedia',
+  name: 'Wikipedia',
+  credit: "Wikipedia (en.wikipedia.org), its text under CC BY-SA 4.0: read through its API",
+  // Seasons titled by their number: 41 on. An earlier season's page has a name of its own.
+  shows: [{ name: /^survivor$/i, title: (season) => (season >= 41 ? `Survivor ${season}` : null) }],
+  pages: ({ show, season }) => (show.title(season) ? [{ url: `https://en.wikipedia.org/wiki/${show.title(season).replace(/ /g, '_')}`, what: "the season's page: each episode's challenge winners, who went home, and the voting history" }] : []),
+  feed: {
+    tables: ({ show, season }) => (show.title(season) ? [{ name: 'page', url: api('en.wikipedia.org', '/w/api.php', show.title(season)) }] : []),
+    read,
+  },
+};
+
+const fandom = {
+  id: 'survivor-wiki',
+  name: 'Survivor Wiki',
+  credit: 'Survivor Wiki (survivor.fandom.com), its text under CC BY-SA: read through its API',
+  shows: [{ name: /^survivor$/i, title: (season) => (season >= 41 ? `Survivor ${season}` : null) }],
+  // No page for ChatGPT: the wiki turns its reader away (tried 2026-12-14).
+  feed: {
+    tables: ({ show, season }) => (show.title(season) ? [{ name: 'page', url: api('survivor.fandom.com', '/api.php', show.title(season)) }] : []),
+    read,
+  },
+};
+
+module.exports = { wikipedia, fandom, read, namesIn, guideFor, votesFor, exitOf };
