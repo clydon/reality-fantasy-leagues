@@ -87,6 +87,79 @@ What held up: "Watched some already?" is clear (Tap the last one you've seen, a 
 - A team's schedule still shows two Follow buttons (already in PLAN-sport-show.md's noticed list).
 - The fixture's people show as usernames (zt_nd_riley): the fixture has no display names, not a bug.
 
+## Round 25 (2026-12-13: the DIY baseline, doing it all yourself with nobody's automation there)
+
+Step 2 of a human walkthrough design session (today's app, before anything is designed), for the DIY round.
+`walkthrough.js --world=diy` against a dev server whose bot is away (`LLM_BROWSER_API_URL` blank): 81 steps at 390, 57 as
+expected, 17 not, none the walk couldn't do. Scenarios: diy-joanna-nothing, diy-sam-nothing, diy-riley-who, diy-joanna-seen,
+diy-writeups, diy-joanna-fill, diy-sam-after, diy-wrong, diy-describe, diy-new-show, diy-writeups-copy. The moment: Episode 6
+aired last night, whoever runs the games is away, our bot is away, nothing is in. Not ours to walk, so stood in for: ChatGPT
+itself (a blank page; its sign-in, whether it sends by itself, the wait and its Copy button), the phone's clipboard and the
+iPhone's Paste bubble, and coming back by the app switcher. The answers pasted were made by hand from each question's own
+skeleton; no AI wrote them.
+
+**The counts.**
+
+| Job | Taps in the app | App switches | Trips to ChatGPT |
+|---|---|---|---|
+| Joanna (a player), nothing in: get anything | none offered | 0 | 0 |
+| Riley (a Game admin): who went home, by hand | 4 on Results (Enter it yourself, a face, See what changes, Apply) after 3 taps that end at a page with no Results on it | 0 | 0 |
+| Joanna, who went home in: the full results | 1 (Seen it, show me) + 6 through the reveal (or Skip) + 4 (Fill it in, Open in ChatGPT, Paste the answer, Use this answer), plus Copy at least in ChatGPT | 2 | 1 |
+| A brand-new show until someone can start a game | 16 (4 a trip) | 8 | 4: how it works, who's in it, what scores, what happened |
+| Describe a game | 2 and the typing | 0 | 0 (none offered) |
+| Flag a wrong result | 5 | 0 | 0 |
+| A write-up, a show the couch only watches | 2 (Copy the question, Save) and a paste by hand | 2 | 1, found and opened by yourself |
+
+### What went wrong
+
+| Where | You'd expect | What happened |
+|---|---|---|
+| Tonight, a player, nothing in | How I did, or one thing to tap to get it | "Up next · Episode 6 · Start watching", and lower down "Waiting for results: who went home usually lands a little after the episode ends". Nothing lands: no bot, no schedule. Episodes says "Ep 6 aired · results soon"; the stage bar says "Final results by 12:00 PM tomorrow". No screen says it's waiting on a person, or on whom |
+| The same player, wanting to help | She watched it: she can say who went home | No screen offers it, and the server refuses all three ways (pasting who went home and entering it by hand: "Only whoever runs a game here can open this"; the full question: "Reveal Episode 6 first") |
+| Tonight, a Game admin, nothing in | Told Episode 6 needs who went home, one tap to do it | The same waiting card as a player's. ⋯ › Games you run here › Lineup League ends on Manage this game (the lock, waivers, join requests): no Results. The Results page is linked from two places only (a finished season's job about someone the results never sent home, and "Fix who went home" on the page of an episode the runner has already seen): the walk reached it by its address |
+| Results › Enter who went home › See what changes | What it does | The preview and the toast say "Apply to 1 game" (the one she runs). It went into all three of the couch's games and another couch's game on the season |
+| Fill it in, on Tonight | Near the top once I've seen the episode | 1,135 px down a page 844 px tall, under the next episode, the strip, two add/drop lines, a notification ask, Watch it together and the bingo card |
+| Fill it in › Open in ChatGPT, then the phone's Back | The sheet where I left it ("ChatGPT is answering") | The sheet closes; opened again it starts at step 1, "Open in ChatGPT", as if nothing was asked |
+| Paste the answer, the wrong thing | What's wrong with it | One line for all three wrong pastes (a sentence of ChatGPT's, half the answer, the answer to who went home): "That doesn't look like the whole answer. Copy all of it, from { to }." |
+| The paste box | Nothing given away | The pasted text sits in the box in plain letters: `"name":"Cristian Chavez","how":"Voted Out"`. On Results the sheet tells a runner who hasn't watched to "copy it without reading" |
+| "Nothing copied yet" | Out of the way | The toast lies over the answer box and half over Open it again and Use this answer (BACKLOG 384) |
+| A pasted answer nobody's AI wrote | Some check it came from the question | 15,305 characters of hand-made JSON: "Looks right: answers for 18 people", then in every game on the season, another couch's included, kept as "paste by jordan" |
+| After Use this answer | An Undo on the toast, Tonight or the episode | "Thanks! Every game on the couch is scored", no Undo. None on Tonight or Episode 6's page, and neither says who filled it in. It's under ⋯ › Recent changes (the couch sees the list; her line has Undo) |
+| Something wrong? › Send | Who looks at it, and when | "Sent. It's checked against the next answer." No next answer is coming (the bot away, the tie-break run off); the episode's page shows no sign of the flag; one row kept, nothing else happens |
+| Something wrong? › a person, then the phone's Back | Back to "Who is it about?" | The whole flag sheet closes |
+| Episode 6, no write-up (a game's season) | A way to get one | No card at all. The server lists all six episodes as missing a write-up; the card is drawn only for a watched episode with no results revealed |
+| Fill in what happened › copy and paste (a show the couch only watches) | The results sheet again: Open in ChatGPT, steps, a check | A different sheet: "Copy the question", a box, Save. Nothing opens ChatGPT, no steps, no check before Save |
+| Describe your game, the bot away | Told before I type, or offered ChatGPT myself | Typed and sent, then at once "Our AI is away right now. That one didn't count, and your words are kept", Try again and two games by tapping. No "ask ChatGPT yourself" |
+| A new show's Getting it ready | The steps in the order shown | The slates read How it's played, What scores, The contestants, Episodes; it asked for how it works, then who's in it, then what scores, then what happened. After the first paste the slates' names changed to the show's words (The teams, Legs) |
+| The new show after four trips | Ready | "What happened is in. We'll grab the rest one at a time, about 9 min for all 3 legs, and let you know." Three episodes' results are queued for the bot, which is away; the header stays "Getting ready · Legs 0/3"; there's no way to bring them in yourself |
+
+### What held up
+
+- Nothing of Episode 6 reaches Sam (three behind), before or after results; he's asked for nothing.
+- Enter who went home yourself: a second tap unpicks a face, the preview shows whose standings move before anything applies,
+  Undo on the card takes it back from every game, and it can be entered again.
+- A tap outside any of the sheets closes it and changes nothing.
+- The Fill it in sheet with the bot away goes straight to the three steps; "Paste the answer" with nothing copied says so; the
+  whole answer reads "Looks right: answers for 18 people" and one tap scores every game.
+- Her own paste is hers to undo (the route allowed it; Recent changes offers it).
+- Getting it ready says "Waiting for our bot to come back" at once and offers "Ask ChatGPT yourself, free" on the step it's
+  on; a paste that can't be read keeps the place ("That doesn't look like the whole answer yet: copy all of it, JSON and all");
+  after four trips the show's Games tab offers Start a game.
+- Describe kept the words typed and didn't count the ask.
+- A wrong write-up paste is refused in words ("That answer has no recaps in it"); the right one says "Filled in 3".
+
+### Noticed, not filed
+
+- Each question is long: the message typed into ChatGPT is about 296 characters and points at a page of 46,307 characters for
+  the full results (21,069 how it works, 13,789 what scores, 3,374 who's in it, 1,026 what happened).
+- Getting it ready's sheet has two yellow buttons at once (Ask ChatGPT yourself, Go to the show).
+- Episodes' row for Episode 6 cuts its line off: "You -3 so far in Weekly Lineup · full sco…".
+- Tonight's "Through Ep 5 · 1 behind" opens Episodes you've watched, which says a player's place moves only by revealing; with
+  nothing in there's nothing to reveal, so someone who watched on TV can't say so.
+- The dev server compiles each page on its first visit: the walk waits for a page to stop filling in (its `settled`).
+- The new world leaves no rows (the fixture's down takes the added show with it); who takes the findings is the DIY round's
+  design (the main session), not a fixing session.
+
 ## Round 24c (2026-12-07: every value drawn, on the mock)
 
 95 steps, 95 as expected: each picture played to its lowest and highest values (hearts for lives, a team's faces, a race's track,

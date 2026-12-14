@@ -1,0 +1,425 @@
+# Plan: free and do-it-yourself, so a couch never depends on one person or on our bot
+
+> **Status (2026-12-14): Discovery done and the direction settled with the user (12 decisions). Round 1, episode results, is
+> designed; its screens are built on made-up states and the link code is built and tested; none of it is wired to the
+> server. Committed on e3-midseason, not pushed. What's left is listed under "Round 1 ... what's built and what's left".** The inventory and the research below are
+> facts as of this date; "The shape" is a proposal; "Decisions" fills in as the user answers. Takes over the do-it-yourself half
+> of [PLAN-ai-access.md](PLAN-ai-access.md) (parked: its money, tiers and ads stay parked there).
+
+## Why (the user, 2026-12-13)
+
+"Right now we have a lot that relies on my own automation. Which without my upkeep, could break and force users to do research
+themselves. We have a nice temp url generator and open chatgpt, but we need a much more casual appropriate way for users to add
+new shows, research episode results, create a game gpt feature, anything and everything on their own. We want it to get as
+close to 'so easy grandma who can't open a PDF can do it'."
+
+- **Every AI use gets a consistent do-it-yourself way**, for the future free users.
+- **Anyone on the couch can bring results in**, not only the couch's or the game's owner: "If they abandon or are afk for an
+  extended period the couch becomes dead."
+- **Tamper precautions if they come cheap**, else a level of trust: "this is casual first."
+- **Then a layer on top: results crowd-sourced**, so not every couch and game needs someone to run the prompt.
+- "Design and simplicity is probably the most important here." Any screen goes through the three skills
+  ([DESIGN-PROCESS.md](DESIGN-PROCESS.md)) and a human walkthrough with mistakes, undo and mis-taps
+  ([HUMAN-WALKTHROUGH-DESIGN.md](HUMAN-WALKTHROUGH-DESIGN.md)).
+- "Tell me if and when you can think of an easier workflow than our current short url, chatgpt link, copy and paste."
+
+## What exists today (inventory, 2026-12-13; re-checkable by grep)
+
+### The plumbing every AI feature shares
+
+- **Our bot:** `src/lib/server/ask-bot.ts` calls the separate llm-browser-api service (ChatGPT in a real browser on a VM, with
+  Codex and Claude's CLI as other routes). Off unless `LLM_BROWSER_API_URL` and `LLM_BROWSER_API_KEY` are set. When it's down
+  each feature hides its bot button or answers 503.
+- **The clock:** `src/app/api/cron/bot-research/route.ts`, called by the bot VM's own timer (there is no Vercel cron). One call
+  runs one due job (scheduled research, Getting it ready, the catch-up, write-ups) **and also refreshes the TV listings and
+  moves keep-up shows along**. So if the VM stops, things that need no AI stop too.
+- **The do-it-yourself link:** the app builds the question, parks it at `/b/<code>` for 7 days (`src/lib/server/ai-briefs.ts`),
+  and opens `chatgpt.com/?hints=search&q=<one line pointing at the link>` (`src/lib/ai-brief.ts`). The person waits, copies
+  ChatGPT's whole answer, comes back and pastes. The sheet is `src/new/backstage/ask-ai.tsx` (Open · It answers · Paste it
+  back; "Another AI? Copy the question"). The paste is read as JSON for free; a bad one is refused.
+- **Paid keys:** nothing a person can reach spends one (the standing rule).
+
+### Each job: how it runs, the free way, and who may do it
+
+| Job | Runs by itself? | Do-it-yourself today | Who may do it | One answer serves |
+|---|---|---|---|---|
+| **Add a show** | No AI: TVmaze and TMDB | n/a | Anyone signed in (10 new shows a day) | Everyone |
+| **Make it a game** (how the show works, who's in it) | Our bot | Yes: two pastes, then "Looks right" | Anyone signed in (5 a day) | Everyone (the rulebook stays "unreviewed") |
+| **Getting it ready** (rules, what scores, cast, episodes) | Our bot, on the clock | Yes for each step, a paste each; its episodes paste fills write-ups only, results are queued for the bot | Whoever follows or plays the season | Everyone |
+| **Who went home** | Our bot, only on seasons the site admin switched on | Yes: the link and a paste, or picked by hand | **Only whoever runs a game** on that couch | Every couch on the season |
+| **Full results** | The same | Yes: the link and a paste | Anyone who plays on the couch and has revealed the episode (a couch can limit it to runners) | Every couch on the season |
+| **Write-ups and headlines** | The clock, 2 h after an episode | Copy-only (no link), only for episodes you've watched; never editable | Followers and players | Everyone |
+| **Describe a game, a typed change** | Our bot, while you wait | **None** (the gallery's taps and Randomize work) | Anyone on the couch (10 a day) | One person |
+| **Bingo squares, researched trivia, the bot's card and calls** | The bot's schedule, admin-switched seasons only | **None** (the desk can paste bingo) | Site admin | Everyone |
+| **A moment added to a game** | The scheduled full run | **None** | n/a | The season |
+| **A show's rules changed mid-season** | Runners vote, then the bot writes the edit | **None** | Runners, then the bot | The season |
+| **What scores, on a couch's own rulebook copy** | The bot | Yes: a paste | A runner | The couch |
+| **Sports** (scores, stats, standings) | ESPN, no AI | n/a | n/a | Everyone |
+| **Score it, community scoring** | No AI: the couch taps | n/a | The couch | The couch, and only as a draft: never a final score |
+| **Randomize a game** | No AI | n/a | Anyone on the couch | One person |
+
+### What only the site admin can do, that a show needs to keep going
+
+- Switch a season's scheduled research on (`show_seasons.bot_research_on`, false by default). Without it nothing arrives by
+  itself: no results, bingo or trivia.
+- Settle a disputed result the bot didn't (the tie-break run is a desk switch, off by default; what's left sits in the desk's
+  Inbox).
+- Change a cast after setup (someone who joins mid-season, a name, the groups).
+- Fix air dates, the episode count, or a wrong TV listing.
+- Fix a rulebook ("Suggest a fix" only reaches the desk's Inbox), mark a player-made rulebook reviewed.
+- Bingo banks, suggested moments, made-for games.
+- Keep the bot's VM ticking (see The clock).
+- Nobody at all can fix a wrong write-up (BACKLOG 259).
+
+### How results are trusted today
+
+- Results are **the season's**, not a couch's: one row an episode in `episode_research`, with who sent it, from which couch and
+  how (`paste | quick | hand | bot | autopilot | tiebreak | catchup`). Every league on the season reads them.
+- Each sender is one voice (`src/lib/game/fact-status.ts`): one voice nobody disputes is **reported** and already counts in
+  every game on every couch; two that agree are **confirmed**; a disagreement or a player's flag is **disputed** and nothing
+  moves until it's settled; an admin's call is locked.
+- A paste is only checked for shape (it's JSON, it's this episode). **Anyone allowed can paste any text, and one person's
+  paste is live on every couch that plays the season**, until someone flags it or takes it back. Undo withdraws it everywhere.
+- A couch can keep its own ruling for its own games (`rulings.ts`).
+
+### What the first look at the screens showed (2026-12-13, `scripts/dev-test/check-new-results-ways.js` at 390)
+
+- Results live inside **Games you run**, a place a plain player never opens. (Tonight has "Full scores need one paste" for
+  players.)
+- The page sells three ways with prices (Copy and paste, free; One tap, $1 a season; Autopilot, $5, coming soon).
+- The paste sheet has to say "If you haven't watched, copy it without reading": ChatGPT's answer names who went home, so the
+  person doing the favour is the one spoiled.
+- The human walk of today's flows (bot away, owner away) is `walkthrough.js --world=diy`; its round is in
+  [WALKTHROUGH.md](WALKTHROUGH.md).
+
+## Easier than link, copy and paste? (web research, 2026-12-13: read, not yet tried on a phone)
+
+| Idea | What the research found | Verdict |
+|---|---|---|
+| **Our own GPT that sends the answer back** (PLAN-ai-access's stage 2) | Custom GPTs were retired on every plan on 2026-12-11; their Actions don't carry over | Dead |
+| **A ChatGPT plugin** (the replacement: an MCP server ChatGPT calls with the answer) | Free accounts can use plugins, on phones too. Publishing needs identity and domain checks, a privacy policy and terms, test cases, a demo video and a review. No documented link that opens a plugin with the question typed. Whether it can search and then send in one go is unproven | Possible, heavy, unproven. A later bet |
+| **A link at the end of ChatGPT's answer that carries the answer back** | ChatGPT strips or warns on links it built itself ("Check this link is safe"). A link that appears word for word on the page it read should show | Only works where the answer is a choice from a list: **who went home** is one (a link per cast member, in codes). Needs a 30-minute phone test |
+| **Read the clipboard when they come back** | Android: the app can read it on return after one permission. iPhone: one tap, then the system's Paste bubble | Small, real: saves the paste step |
+| **Share to the app from ChatGPT** | Android only, installed app only | Not worth leading with |
+| **Another free AI by link** | Perplexity runs from a link signed out on Android; the rest need sign-in or drop the question | ChatGPT stays the one link |
+| **A free API with web search, called by the server** | Google's free search grounding survives only on its older 2.5 models (500 a day); most other free ones closed this year | A sturdier *bot* than a browser, still ours to keep up. Not do-it-yourself |
+
+### The phone test (kit: `scripts/dev-test/diy-phone-test.js`; two questions parked on production 2026-12-13, gone by 12-20)
+
+**Test 1, who went home as a link back: passed on Android** (the user, 2026-12-13, the ChatGPT app on a free account, Survivor 51
+Episode 10). ChatGPT read the parked page, named nobody, and replied with tappable "Send the result" links that opened the app
+with the right codes (Maggie Nestor and Carter Krull, the episode's double elimination, both right). What it taught:
+- **Two people out came back as two links with the same words.** A person wouldn't know to tap both, and two links give away
+  that two left. One link has to carry the whole answer: the page lists a link for each pair of people still in as well.
+- **ChatGPT adds `&utm_source=chatgpt.com`** to the link. The way back has to ignore anything extra.
+- Still to try: signed out in a private tab, an iPhone, whether the tap shows a warning, whether it lands in the installed app
+  or a browser where the person isn't signed in (so the code alone must be enough to take the answer).
+
+**Test 2, results as one line of codes: passed on Android** (the same phone and account). Five moments, 21 people: ChatGPT
+replied with one small code block (its own Copy button), named nobody, and every code matched the accepted results for Episode
+10 (two immunity wins, four on the reward, six who got votes, the two who left; nothing missing, nothing made up).
+
+**Signed out (an incognito tab, the same phone, 2026-12-13):** both questions sent by themselves, no sign-in asked. Test 1's
+link opened the website, not the installed app (incognito never opens it; a signed-out browser is what an iPhone will give too,
+so the answer must be taken from the code alone). **Test 2 came back worse: the code for leaving the game was missing from both
+people who left, and one person's votes.** Two possible causes, not yet told apart: signed-out ChatGPT is a weaker model that
+searches less, or the question's "never write ... how anyone left" read as a ban on that code. The kit's wording now says words
+are banned and codes are safe; the re-run decides. Either way: **a signed-out answer is the weakest voice**, which is what the
+offer-then-automatic rule and a second carrier are for.
+
+**On the web, signed in (a normal tab, and this PC's ChatGPT bot, which is the same situation; 2026-12-13):**
+- The question doesn't send by itself there: the person taps Send. (Signed out, and in the ChatGPT app, it sends.)
+- **ChatGPT sometimes refused the link question**: "I can't help submit elimination results to a fantasy or prediction app";
+  "...a fantasy prediction or gambling service". 2 of 7 asks through the PC's bot, and the user's own tab. The words that set it
+  off were ours: "a fantasy app", "Tap to send it to Game Your Show", "Send the result". **Neutral wording** (the user: "We
+  should avoid explicitly saying this is sending to an app. It's filler text anyways"): the one line says only "Please open
+  this page and follow it closely…", the reply is "Found it." and a link labelled "Continue". 5 of 5 answered, no refusal (the
+  question in the message, not yet from a parked page). `src/lib/ai-brief.ts briefLine` carries the old words today, on every ask.
+- **Codes, five moments, three asks:** two right in every code; one missed that the second person left and gave two people
+  votes they didn't get.
+- **The real checklist in codes, three asks (9 people, 21 questions each, about 25 s an ask against the JSON ask's two minutes):**
+  162 to 172 of 189 answers the same as the stored research. Who left and how, who was at tribal, the vote counts and individual
+  immunity were right in all three. What differed: "learned of an advantage" (no against the stored "unknown", 9 an ask), who
+  voted for whom (the episode had two votes and the checklist has one answer for it), the reward's fine print, and challenge
+  places the stored answer left empty. One reply put commas between people and a space inside one person's answers: the reader
+  has to find people by their codes, not by the spaces (the kit's does now).
+- `--bot=<code>` in the kit asks the PC's bot any parked question N times, so a wording is counted, not guessed.
+- **One link for the whole answer** (`--pairs`: a link for each person still in and for each pair, 9 people and 36 pairs, 4,070
+  characters; the neutral line; read from its parked page): 5 of 5 answered "Found it." with a single Continue, no refusal.
+  Which link it chose needs a phone (the right one ends `VVS5K`).
+
+**Today's long questions with the neutral line** (the user's question, 2026-12-13): the real 41,157-character full-results
+question for Survivor 51 Episode 10 (production's own, parked again), asked 3 times through the PC's bot: 3 of 3 came back as
+whole JSON for all 9 people in 40 to 50 s, with the right two exits and both immunity wins. So the neutral line carries the long
+questions too. Not tried with it: how it works (21,000), what scores (13,800), who's in it.
+
+**ChatGPT's words around the link, polished** (the user: "found results with high confidence ... click here to send results
+back"; `--pairs --say=polished-app`): the reply is `Found Episode 10's results with high confidence.` and one link as a
+heading, `Tap here to send the results back to Game Your Show`. 10 of 10 through the PC's bot (5 naming the app, 5 not), no
+refusal: it was "a fantasy app" in the one line that set the refusals off, not "send". How the heading looks on a phone, and
+which link it picks, need a phone.
+
+**Full scores by link: it works** (the user's phone, 2026-12-13, the web signed in; `--real --link`, and `--frag`). The
+question asks ChatGPT to spell the whole coded answer into an address it builds itself
+(`…/?r=<run>&a=EP_XR,SD.M6Q_XJ,TW1,BP-HMT.…`). OpenAI is said to block or warn on links ChatGPT writes; it did neither: the
+big link showed, the tap opened the app, and the address carried every person's answers, both after `&a=` (338 characters) and
+after `#a=` (341). 6 of 6 through the PC's bot wrote the two lines. Read back and compared with the stored research: 166 and
+165 of 189 answers the same. Both exits, their vote counts and (in one of the two) both immunity wins were right; the second
+missed one immunity win and left the episode's own two answers out. ChatGPT wrote **two** votes for each person (the episode
+had two councils), which the checklist's one answer can't hold: the real format takes a repeated answer. So:
+- **One way back for everything.** Who went home and the full scores both come back by one tap on a link. No copy, no paste.
+  Pasting is kept only as the way round when a link won't open (press and hold the link, Copy, paste: the reader takes an
+  address).
+- **Length:** about 340 characters for 9 people, so about 650 for a premiere's 18; the safe ceiling is about 2,000.
+- **`&a=` over `#a=`:** the server reads the first by itself; the second needs the page's script. ChatGPT adds
+  `&utm_source=chatgpt.com` after it either way.
+- **Not known yet:** an iPhone, signed out, the ChatGPT app with a built link, and a season with 18 people.
+- **Noticed on the phone:** ChatGPT shows source cards under its answer. A recap's headline there could name who went home;
+  the link sits above them and the sheet says only "tap its link".
+
+**Numbers and a couch's own moments** (the user's question, 2026-12-13): they already ride. A count is a code and its digits
+(`TW7`, seven votes; `ST3`, third place: both came back in the user's links). A season's added moments are checklist
+questions like any other, so they get codes with no code written for them: Survivor 51's nine (chosen for a reward, sat out,
+learned of an advantage…), Below Deck 13's fourteen (most counted "each time", so numbers; 16 questions a person, 10 people),
+The Traitors 5 (38 questions a person, 20 people, 8,800 characters). What a code can't carry: an answer in free words (what an
+idol was called, a job title, anything else notable) and a couch's own free-text question. The prototype missed one question
+that names another person (The Traitors' round-table vote): the real one reads the question's type, not its wording.
+
+**"Search more sites, start from trusted ones, only answer when sure" (the user's idea, measured 2026-12-13; `--thorough`,
+`--agree`):** the same Episode 10 checklist asked 5 times as it is and 5 times with the show's six stored research sites
+(`shows.research_domains`), a three-page floor and "write a code only when pages agree". **It didn't help.** Against the stored
+answer (the two-vote question left out): 170 to 174 of 180 as it is, 169 to 176 thorough. The same in all five runs: 172 of
+189 as it is, 156 thorough. About 8 s slower. And every one of the 16 replies that day said "with high confidence", the ones
+with mistakes included: the phrase reassures, it doesn't measure.
+- **Where the runs differ is a handful of questions, not the whole answer:** challenge places (21 of the 35 differences as it
+  is), chosen for a reward, votes for someone who got one or two, learned of an advantage (our own rating: patchy), and "on the
+  tribe that won reward" after the merge. Who left and how, who was at tribal, the big vote counts, immunity, journeys and
+  idols were the same in all ten (one immunity slip).
+- **So what raises confidence is ours to do, not ChatGPT's:** (1) fix the questions that can be read two ways (two votes in
+  an episode, a team reward after the merge, places only when a page lists them); (2) use each moment's reliability, which the
+  rulebook already keeps (reliable · usually · patchy): a reliable one counts from one answer, a patchy one waits for two that
+  agree; (3) two answers beat one better answer: any two runs agree on about 96%, so a second ask (three taps now) settles
+  what the first left unsure, and the card can say how many are unsure; (4) keep the show's sites in the question (they cost
+  nothing and help it find the episode), and learn them per show: the long JSON asks list the pages read, so sites whose
+  answers were later confirmed rank up, and a new show's are asked for once when it's set up.
+
+**Is it the question's wording, or the answer in codes?** (the user's question, 2026-12-13; all through the PC's bot on
+ChatGPT, Survivor 51 Episode 10, 9 people, the two-vote question left out, a couldn't-tell read as no):
+
+| Asked as | Runs | The same in every run (of 180) | Against the stored answer (of 180) | Seconds |
+|---|---|---|---|---|
+| Today's long JSON question (41,000 characters) | 5 | **171** | 173 to 178 | 38 to 50 |
+| Codes, every yes/no answered y, n or u for every person (`--layout=explicit`) | 5 | **167** | 169 to 174 | 29 to 35 |
+| Codes, each person's answers, left out = no | 5 | 166 | 170 to 174 | 24 to 29 |
+| + trusted sites, three pages, only when pages agree | 5 | 160 | 169 to 176 | 32 to 38 |
+| + trusted sites, "until near-certain confidence for each question, person and moment" (the user's phrase) | 5 | 164 | 166 to 175 | 27 to 39 |
+| + that, and the five loosest questions told what counts | 5 | 146 | 153 to 174 | 24 to 33 |
+| Codes, each question with who it's true of (`--layout=question`) | 5 | 132 | 164 to 173, one unreadable | 22 to 30 |
+
+- **The answer in codes costs little.** At five runs each the long JSON question is the same in 171 of 180 and the best coded
+  layout in 167. (After three runs the JSON stood at 178: more runs find more splits. Always compare at the same count.)
+- **Every layout wobbles on the same few questions:** learned of an advantage (the rulebook's own rating: patchy), challenge
+  places, a vote count of one or two, "on the tribe that won reward" after the merge, chosen for a reward. With every answer
+  explicit, nothing else split: who left and how, who was at tribal, every vote count and immunity were the same in all five.
+- **Wording about effort moved nothing.** Three pages, trusted sites, near-certain: the same within the noise, and ChatGPT
+  took only a few seconds longer. The free model decides how much it searches.
+- **More instructions in codes, or the answer turned round by question, made it worse** (a run with 11 couldn't-tells and a
+  wrong exit; a run that couldn't be read).
+- **The layout to build: every answer explicit.** About 770 characters for 9 people (measured: 718 to 785) against 290
+  left-out-is-no, so about 1,550 for a premiere's 18: inside a link's 2,000, with less room to spare. A long checklist with a big cast (The Traitors: 20 people, 38 questions)
+  goes past it and rides after `#a=`, which no server has to carry, or in two links.
+- **A trap in measuring:** the bot answers through Codex when its ChatGPT signs out, without saying so. `--agree` counts
+  ChatGPT's answers only; the first try at the two layouts was 7 of 10 Codex's and was thrown away. A JSON reply can also come
+  with a sentence before it, or two answers glued together: the reader takes the first whole one.
+
+**Missed, or wrongly counted?** (checking decision 9's assumption on the 25 ChatGPT runs of Episode 10, every layout: 135
+yes/no answers, a person and a question each.) 117 were the same in all 25 (12 always yes, 105 never). Of the 18 that weren't:
+5 were yes in most runs and missed in a few (chosen for a reward 96% and 88%, an individual reward win 96%, learned of an
+advantage 76%, at tribal 96%); 2 were a coin toss (56%, 60%); 11 were yes only now and then (learned of an advantage for three
+people in 12% of runs each, "on the tribe that won reward" for the four who went on the reward in 16 to 28%, an immunity win
+that never happened in 1 run of 25). So both happen: a real moment is sometimes missed, and a soft one is sometimes counted
+that most runs don't see, about 1 run in 8 for the patchy moment and 1 in 4 for the one that can be read two ways. The second
+kind is what a reworded question fixes (decision 9 stands: score at once, let a later answer correct it).
+
+**The reward questions reworded, the tribe questions dropped after the merge** (decision 10's first try, `--reword
+--drop=`, every answer explicit, 5 runs): not shown to help. That batch was the same in 142 of 162 against 153 of the same 162
+before, but for other reasons, which matter more:
+- **People mixed up.** In 2 of the 5 runs an immunity win and a vote went to the wrong one of two people (the codes were
+  `CFK` and `7J2`), and in another someone who stayed was marked as leaving. Across about 30 coded runs that night it happened
+  in 3 or 4; in the 5 long JSON runs, which write names, never. **This is what answering in codes really costs:** ChatGPT
+  works in names and turns them into codes at the end.
+- **Five runs can't show a small wording effect,** and one bad run swamps it.
+- **The free account may have changed model part-way.** About 80 asks went through one free ChatGPT account that evening; a
+  free account drops to a smaller model past its allowance, and the bot can't see which one answered. The later batches
+  (this one, `--sharp`, `--layout=question`) are the worse ones. Not proven either way, and a free user's own answers have
+  the same ceiling.
+- **So, before more wording is tried:** a bank to measure on, as Describe has (several aired episodes of several shows with
+  results a person has confirmed, each wording asked 20 or more times, one change at a time, the model recorded where it can
+  be). And two guards that don't wait for it:
+  1. **An anchor and a cross-check.** Who went home comes back as one of the listed links, picked by name (right in every one
+     of about 30 runs); the coded detail rides behind it in the same address (`?r=<run>-<who left>&a=<the rest>`). The two
+     must agree on who left, or the answer is refused whole and asked again. That catches the worst mix-up, and a run that
+     has one is a run not to trust.
+  2. **Simpler codes for people,** tried on the bank: numbers in the list's order, shuffled each ask, in place of three
+     random characters.
+
+**The build's shape on a phone** (the user, 2026-12-14; `--real --link --anchor --layout=explicit`, the two tribe questions
+dropped): one link, 707 characters, opened the app. Who left, picked by name: Maggie Nestor and Carter Krull, right. The
+coded answers said the same two left, so the cross-check passed. All 9 people, every yes-or-no answered; 153 of 171 the same
+as the stored answer, the differences the usual ones (challenge places the stored answer leaves empty, one reward win and one
+chosen-for-a-reward missed). Two things it taught, both fixed in `answer-codes.js`: ChatGPT marked both as leaving and said
+how for neither (the question now asks for how with every exit, and a missing one is said), and a copied address ends in a
+markdown backslash before `&utm_source` (the reader stops at it).
+
+**Test 3, the real checklist in codes** (`--real`): built, not parked or tried yet. The season's own research questions for
+everyone still in (Survivor 51 Episode 10: 9 people, 21 questions each, 2 about the episode; 6,600 characters against the JSON
+ask's 30,000). A token is `CC` (yes, or that choice), `CC?` (couldn't tell), `CC3` (a number), `CC>PPP` (another person);
+anything left out is no. `--decode` reads a line back and compares it with the stored research field by field. **What codes
+can't carry** (free text and structure): what was found or played in the show's words, anything else notable, a mid-episode
+tribe move, and the episode's summary, next air time, format section, facts and holdings. So the free way's full results are
+"everything that scores"; the rest stays with the bot's ask or an ask of its own.
+
+**The bigger answer:** the easiest round trip is the one nobody has to make. Three things cut how often anyone does it at all:
+1. **Once an episode for the whole app.** Results are already the season's; the first couch to bring them in has done it for
+   every couch. That is the crowd-sourcing layer, and it's half built. What it lacks is trust between couches (below).
+2. **A floor with no AI.** Who went home is one tap on a face. The couch already taps moments in Score it. If no research ever
+   comes, a couch should still be able to finish its night.
+3. **Answers in codes, not names** (an idea to test): the parked question gives each cast member a random code and asks ChatGPT
+   to answer in codes only. The person carrying it can't read it (no spoiler), can't easily change it (the codes are ours, a
+   new set each time), and it's short enough to fit a link. The risk: ChatGPT naming people anyway while it searches.
+
+## The shape (a proposal)
+
+**One ladder for every job.** Each job that needs outside facts tries the same rungs in the same order, and one sheet shows
+where it is:
+
+1. **Already known:** someone, anywhere, brought it in. Nothing to do.
+2. **Free data, no AI:** TV listings, ESPN.
+3. **Our bot, when it's up.** A bonus, never needed.
+4. **Ask ChatGPT yourself.** Anyone on the couch. One sheet, the same everywhere.
+5. **By hand.** Taps, anyone on the couch.
+
+And for the extras (bingo, trivia, write-ups, headlines): when no rung has them, they're simply not there. Nothing says
+"missing".
+
+**A couch never waits on one person.** The jobs that keep a season going (results, a late cast change, a wrong air date) are
+any member's. What ends or changes a game for everyone (rules, removing people, stopping it) stays with whoever runs it.
+
+**Trust without an admin.** Who brought a result in is always shown; anyone can take their own back; anyone can flag one. A
+flag is settled by a second person's answer, never by waiting for the desk.
+
+## Decisions
+
+The user's, 2026-12-13 (an interview, each a named choice):
+
+| # | Decision |
+|---|---|
+| 1 | **Trust between couches: offer, then automatic.** What your own couch brings in counts for your couch at once, with who brought it in and Undo. Another couch's results are offered with one tap ("Results are in from another couch · Use them", or get your own). Once two couches, or a couch and the bot, agree, they arrive everywhere by themselves. |
+| 2 | **The floor with no AI: yes, after a wait.** If no research is in by final results time (noon the next day), what the couch tapped stands, marked "scored by the couch". Research that arrives later replaces it, and the players are told what moved. (This changes community scoring's "a draft, never final".) |
+| 3 | **Phones: iPhone and Android both, and assume a new user has no ChatGPT account** and has never opened it. |
+| 4 | **The first design round is episode results:** who went home and the full results, by anyone, with the trust rule and the floor. One sheet that adding a show and creating a game reuse after. |
+
+| 5 | **The results card as shaped: build it** (the title, who brought it, the three stages as the picture, one button; design-round/diy-results-shape.md). |
+| 6 | **Anyone on the couch may get the results, watched or not** (the answer is a link or codes they can't read). Tapping who went home by hand stays with people who watched. |
+| 7 | **One reminder a couch an episode, the next morning** (9 AM, the season's zone), never on episode night, and only if nothing is in or on its way. |
+| 9 | **Soft moments score right away, like everything else** (the user, 2026-12-13: "I think we score right away, I'm assuming soft moments are more likely missed than wrongly counted"). No waiting for a second answer by a moment's reliability; a later answer that differs moves the points under the rules there already are (the newest counts until final results; after them a second look, and the players are told). |
+| 10 | **Reword what can be read two ways, and don't ask what can't apply** (the user, 2026-12-14: "It feels more like an ambiguity issue"; their example: "won the reward challenge" and "did not win reward but was chosen to participate in reward"; "some need filtering or explicit 'pre merge only'"). The home is each rulebook's own questions, for every show; a question a phase rules out isn't asked in that phase. |
+| 11 | **A person can set a value by hand** (the user: "there's a cap to how accurate, consistent, and reliable we'll get so we may have to include a way a person can manually set a value"). The session's reading: it's Something wrong?'s second half: say what it should be, and that counts for the couch at once as an answer by hand, named, with Undo, offered to other couches like any answer. |
+| 12 | **Your own moment gets tidied before it's asked** (the user: "adding your own moment might need an 'AI refactoring' stage where we reword it to be something that's not ambiguous, no spelling errors"). One reading, when it can apply, yes/no or a count, spelled right; the person sees theirs beside the tidied one, the tidied one chosen. For round 2 (the one sheet everywhere) and PLAN-create-a-game's own moments. |
+| 8 | **A standing OK, 2026-12-13 only:** further test questions for the phone test may be parked on production (`ai_briefs`, 7 days each). |
+
+Stated to the user as assumptions and not objected to:
+- The design works with our bot switched off; the bot is a bonus.
+- Money, tiers and ads stay parked; this round takes the "$1 a season" talk off the results screens.
+- Any couch member does the jobs that keep a season going; rules, removing people and stopping a game stay with whoever runs it.
+
+Calls made by the session (open to pushback):
+- **Taking another couch's results isn't a second voice.** "Use them" makes them count for your couch; it doesn't confirm them
+  for anyone else. Only an answer of your own (a paste, a tap, the bot) agrees or disagrees.
+- **"Two agree" means two different couches, or a couch and the bot.** Two people on one couch agreeing settles it for that
+  couch, not for strangers.
+- **A hand entry is a source like a paste:** yours at once, offered to other couches, automatic at two.
+- **The carrier has watched the episode,** while ChatGPT's answer shows names. If answers in codes hold up in the phone test,
+  anyone may carry.
+
+## Open questions for the user
+
+1. When whoever runs a couch or a game is gone for weeks: do members only get the keep-going jobs, or is the couch handed on
+   (to whom, after how long)? For the owner-away round.
+2. Whether ChatGPT's first line should keep saying "with high confidence": every reply said it, the ones with mistakes
+   included.
+
+## Round 1, episode results: what's built and what's left (2026-12-14)
+
+**Built** (branch e3-midseason, committed 2026-12-14, not pushed):
+
+| Piece | Where | State |
+|---|---|---|
+| The one line ChatGPT gets, saying only what to do | `src/lib/ai-brief.ts briefLine` | Done. A commit of its own, so it can go out alone: every ask on production still carries "a fantasy app". |
+| The answer in codes inside one link, with the cross-check | `src/lib/game/formats/answer-codes.js` (`makeBook`, `buildQuestion`, `readAnswer`, `toPayload`), `tests/answer-codes.test.js` (10) | Done and tested for every shipped format; proven on a phone in this shape (707 characters, the cross-check passed). **Not wired:** no route takes the link, no ask is kept on the server. |
+| The results card's words, every state | `src/lib/game/results-card.ts` | Done. No unit tests yet. |
+| The card, the Get the results sheet, the return page | `src/new/show/results-card.tsx`, `get-results.tsx` | Built as real parts on made-up states: dev-only `/welcome/diy-results` (`results-story.tsx`), shot by `scripts/dev-test/story-diy-results.js` (all 19 card states 304 px). **Not on Tonight, not wired.** |
+| The walk of today's flows | `walkthrough.js --world=diy`, WALKTHROUGH.md round 25 | Done (the baseline). |
+| The measuring kit | `scripts/dev-test/diy-phone-test.js` | Done: writes any test question, asks the PC's bot N times, reads answers back, counts agreement. A trial tool: it goes when the bank (below) replaces it. |
+
+**Left, in order** (backend first: the rule lives on the server):
+
+1. **An ask kept on the server.** A table for an ask: its run, its book (the codes), who asked, the couch, season and episode,
+   when, and what came back. `makeBook`'s `rand` from the server's own source. The question parked as a brief
+   (`ai_briefs`), built by `buildQuestion` from the season's rulebook checklist, the people still in
+   (`resolveSeasonResearchContext`), the show's research sites, and with what the phase rules out dropped (decision 10).
+2. **The way back:** `GET /r` (today the tests land on `/?r=…&a=…`: decide the path, keep the address's shape) reads the
+   address with `readAnswer`, from the code alone, once; files it as that person's answer through the path a paste takes
+   today (`toPayload` → `researchFromPaste…`), and shows the return page. A refusal (not-ours, part, mixed-up) says so and
+   offers the question again. A `.d.ts` for the module.
+3. **Who went home by anyone on the couch who watched**, and Get the results by anyone on the couch (decisions 6; today:
+   runners only for who went home, players who've revealed for full results). Sending who went home by hand marks the
+   episode watched for them.
+4. **A second vote kept:** the checklist's "who they voted for" takes more than one answer (the module already hands the
+   extras back as `repeats`).
+5. **Trust per couch** (decision 1): a couch's own answers count for it at once; another couch's are offered (`Use them`,
+   kept per couch, not a voice); two couches, or a couch and the bot, make it everyone's. `fact-status.ts` reads the same
+   voices per couch; the season sync applies a couch's view to its leagues.
+6. **Something wrong? settles without the desk** (decision 11): a flag asks for a second answer; **What should it be?** sets
+   one value by hand as an answer of its own. Its screens aren't drawn yet (a mini design session: the journey's
+   "Something wrong? can set it right").
+7. **The floor** (decision 2): at final results time with no research, the couch's Score it taps become its results (a source
+   of their own), replaced by research later with the players told.
+8. **The one reminder** (decision 7): the morning after, 9 AM, only when nothing is in or on its way.
+9. **The screens, wired:** the results card on Tonight (first in the aired episode's chapter while anything is missing; Start
+   watching an outline while the card's button is yellow), the sheet opening ChatGPT and waiting for the answer to land, the
+   return page, the picker's one-tap confirm, the paste way round. Games you run › Results loses its Ask an AI part and its
+   prices. `/welcome/diy-results` and `results-story.tsx` go.
+10. **The second walk** (`walkthrough.js --world=diy`, the journey's fifteen paths played as a person: mis-taps, Back, a
+    refusal, nothing found, two answers that disagree), one batch of fixes, then the story at 390 again and the user's look.
+11. **The push**, on the user's word, never a Wednesday: a migration for step 1's table, rehearsed on a copy of production.
+
+**Beside the build, not blocking it:**
+- **A bank to measure on** (as Describe has): several aired episodes of several shows with results a person has confirmed;
+  each wording asked 20 or more times through the PC's bot, one change at a time, only ChatGPT's answers counted, the model
+  recorded where it can be. Then, measured on it: simpler codes for people (numbers in the list's order, shuffled each ask),
+  each loose question reworded (decision 10), the show's sites.
+- **Reword the rulebooks' loose questions** (decision 10), for every show: one reading each, and a phase that rules a
+  question out. Survivor's known ones: an individual reward win against being chosen to come along; "on the tribe that won"
+  after the merge; challenge places only when a page lists them; votes when an episode has two councils.
+- **Phone tests not yet run:** an iPhone; signed out with the build's shape; the ChatGPT app with a link it builds; a
+  premiere's 18 people (about 1,550 characters); a show with a long checklist and a big cast (The Traitors: past 2,000
+  characters, so two links or `#a=`); reading the clipboard on return for the way round.
+- **Purpose-built sources for one show** (the user, 2026-12-14: "open to coding in exceptions for shows ... we will always
+  fall back to just a chatgpt ask"): see "A show's own sources" below.
+- **Housekeeping:** test rows in production's `ai_briefs` expire by themselves by 2026-12-21; the PC's bot signs out of
+  ChatGPT every so often and answers through Codex without saying so (memory: ask-ai-bot).
+
+## The rounds after this one
+
+2. **The one sheet everywhere:** write-ups, a new show's four trips (and whether codes or one trip can replace them),
+   Describe, and tidying a person's own moment before it's asked (decision 12).
+3. **The owner away:** who can do what, and a couch handed on.
+4. **What only the desk can do:** a cast change mid-season, a wrong air date, a rulebook fix, by the couch.
+5. **The clock without the bot's VM:** TV listings and keep-up shows moved off the bot's timer.
+
+## Next
+
+1. The build's step 1 (an ask kept on the server) and step 2 (the way back).
+2. The user's look at round 1's story (https://claude.ai/artifact/TKUMU7xVC7DBBX44kRduBy) whenever they like: nothing in the
+   build above changes its screens.

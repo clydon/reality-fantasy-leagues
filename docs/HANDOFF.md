@@ -281,6 +281,14 @@ Newest first. The plan or archive section named holds the detail.
 
 ## In flight
 
+- **Free and do-it-yourself** (the user, 2026-12-13: nothing may depend on their own automation or on one couch member):
+  [PLAN-diy.md](PLAN-diy.md), which has the 12 decisions, every measurement and **what's built and what's left** for round 1
+  (episode results, by anyone on the couch). In short: ChatGPT's answer comes back inside ONE link it builds (who left picked by
+  name, the rest in codes, a cross-check between them: `src/lib/game/formats/answer-codes.js`, tested, proven on a phone); the
+  results card, sheet and return page exist as real parts on made-up states (dev-only `/welcome/diy-results`; story
+  https://claude.ai/artifact/TKUMU7xVC7DBBX44kRduBy); the one line ChatGPT gets no longer names the app (a commit of its own,
+  worth pushing alone). **Nothing is wired to the server and nothing is pushed.** Next: an ask kept on the server and the route
+  the link lands on. Measuring tool: `scripts/dev-test/diy-phone-test.js` (the PC's bot; count only ChatGPT's answers).
 - **Every game idea, end to end in the UI** (the user, 2026-12-08: "see if that can be created in the ui rather than just being
   engine compatible ... Creation, gameplay, mid point, and end game"): [PLAN-e2e-games.md](PLAN-e2e-games.md). **E0 done:**
   `scripts/dev-test/creatable.js` finds a tap path in Start a game for 180 of the engine's 241 playable ideas (156 by taps, 24 with

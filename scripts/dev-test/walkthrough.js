@@ -31,6 +31,12 @@
 //   create  (2026-12-07, not in the default) the ways to make a game, as people try them: a show's Start a game (an over/under on
 //           votes, a yes/no of your own, Describe, a fantasy league's scoring), its watch along's Make a game (an over/under on a
 //           number nobody counts) and a sports league's Start a game and Make a game. new-fixture's couch, then sport-week-world's.
+//   diy     (the DIY round's baseline, 2026-12-13, not in the default) doing it all yourself, nobody's automation there: run it
+//           against a dev server whose bot is away (LLM_BROWSER_API_URL blank). Episode 6 aired last night with nothing in: Joanna
+//           (jordan, a plain player) wants her results, Sam (behind) looks in, Riley (a Game admin) enters who went home, Joanna
+//           fills in the full results by copy and paste (wrong, half and whole pastes), a wrong result flagged with nobody in
+//           charge, a write-up, Describe with the bot away, and a brand-new show (fake-listings.js) got ready by hand. ChatGPT is
+//           a stand-in page and the clipboard a stand-in in the page; the pasted answers are made from each question's skeleton.
 // Needs the dev server (BASE) running this checkout and the local database. Rows: new-fixture's couch and the sports world's,
 // brought up and taken down (--keep leaves them); alex's live results, comments and watch sessions on Episode 6 are removed.
 // Never run beside another check on new-fixture's couch. Add a scenario by adding an entry to SCENARIOS.
@@ -2468,6 +2474,420 @@ async function createWorld(pool, fx) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------
+// The diy world (2026-12-13, the DIY round's baseline: docs/WALKTHROUGH.md "The DIY baseline"). Everything a person has to do
+// for themselves when nobody's automation is there: our bot away (run it against a dev server started with LLM_BROWSER_API_URL
+// blank), whoever runs the games away, Episode 6 aired last night with nothing in. The chat itself isn't ours to walk: "Open in
+// ChatGPT" opens a stand-in page, the walk comes back by itself, and the clipboard is a stand-in in the page (the real one is the
+// machine's own). The answers pasted are made from each question's own skeleton, the way the checks' stand-in bot makes them.
+
+async function diyWorld(pool, fx) {
+  const sid = fx.seasonId;
+  const couch = fx.couchId;
+  const fakeListings = require("./fake-listings");
+  const { LIBRARY } = require("../../src/lib/game/formats/library/index.js");
+  const A = `couch=${couch}`;
+  await pool.query(`INSERT INTO user_settings (user_id, ui) SELECT unnest($1::text[]), 'new' ON CONFLICT (user_id) DO UPDATE SET ui = 'new'`, [Object.values(fx.users)]);
+  const { rows: was } = await pool.query("SELECT premiere_date, air_time FROM show_seasons WHERE id = $1", [sid]);
+  // Thursday morning: Episode 6 (weekly from the premiere) started 14 hours ago.
+  await pool.query(
+    `UPDATE show_seasons SET air_time = ((now() - interval '14 hours') AT TIME ZONE air_tz)::time,
+            premiere_date = ((now() - interval '14 hours') AT TIME ZONE air_tz)::date - 35 WHERE id = $1`,
+    [sid]
+  );
+  const tv = await fakeListings.start();
+  const headers = { "x-gys-listings": tv.url };
+
+  const OUT6 = "Cristian Chavez";
+  const clone = (v) => JSON.parse(JSON.stringify(v));
+  /** A full answer from the question's own skeleton (check-new-results-ways.js): Cristian voted out, Danny's immunity. */
+  const fullAnswer = (prompt) => {
+    const at = prompt.indexOf("Start from this skeleton");
+    const a = JSON.parse(prompt.slice(prompt.indexOf("{", at), prompt.lastIndexOf("}") + 1));
+    a.summary = "Episode six.";
+    a.tribalCouncilHeld = "yes";
+    for (const c of a.castaways) {
+      for (const k of Object.keys(c)) if (c[k] === "unknown") c[k] = "no";
+      Object.assign(c, { sources: ["https://example.com/recap"], confidence: "high" });
+    }
+    const who = (name) => a.castaways.find((c) => c.name === name);
+    Object.assign(who(OUT6), { leftTheGame: "yes", exitMethod: "Voted Out", attendedTribal: "yes", votesReceived: 5 });
+    Object.assign(who("Danny Kilby"), { wonIndividualImmunity: "yes" });
+    return "Here's what I found for Episode 6:\n```json\n" + JSON.stringify(a, null, 1) + "\n```\nLet me know if you'd like sources for any of these.";
+  };
+  const quickAnswer = () => "```json\n" + JSON.stringify({ found: true, episodeTitle: null, left: [{ name: OUT6, how: "Voted Out" }], headline: "A blindside.", sources: ["https://a.example/6", "https://b.example/6"] }) + "\n```";
+  const rulesAnswer = (id, show) => `Here's the rulebook:\n\`\`\`json\n${JSON.stringify({ ...clone(LIBRARY[id].blocks), show }, null, 1)}\n\`\`\``;
+  const scoresAnswer = (prompt) =>
+    JSON.stringify({
+      schema: 1,
+      scores: Object.fromEntries([...prompt.matchAll(/^- "([A-Za-z0-9]+)": /gm)].map((m) => [m[1], { rung: "edge", rarity: "mostEpisodes", why: "the stand-in says so" }])),
+      add: [],
+      leftOut: [],
+    });
+  const castAnswer = (people) => `\`\`\`json\n${JSON.stringify({ castaways: people.map((name) => ({ name, photoUrl: "", startingGroup: null })), sources: ["https://example.invalid/cast"] })}\n\`\`\``;
+  const recapAnswer = (prompt) => JSON.stringify({ episodes: [...prompt.matchAll(/^- \w+ (\d+)/gm)].map((m) => ({ number: Number(m[1]), summary: `In episode ${m[1]} things happened and someone left.` })) });
+
+  const ep6 = async () => {
+    const out = [];
+    for (const key of ["outlast", "lineup", "pool", "extra"]) {
+      const { rows } = await pool.query("SELECT state FROM leagues WHERE id = $1", [fx.leagues[key]]);
+      const ep = ((rows[0]?.state.episodes || []).find((e) => e.number === 6)) || { events: [], scoringEvents: [] };
+      out.push(`${key === "extra" ? "another couch's game" : key}: ${ep.events.length} out, ${(ep.scoringEvents || []).length} scored${ep.resultsStage ? ` (${ep.resultsStage})` : ""}`);
+    }
+    return out.join(" · ");
+  };
+  const sources = async () =>
+    (await pool.query(`SELECT er.source, u.username AS by, er.withdrawn_at IS NOT NULL AS withdrawn FROM episode_research er JOIN shows s ON s.id = er.show_id LEFT JOIN "user" u ON u.id = er.submitted_by WHERE s.slug = 'zt-nd-survivor' AND er.episode_number = 6 AND er.source <> 'combined' ORDER BY er.researched_at`)).rows
+      .map((r) => `${r.source} by ${(r.by || "nobody").replace("zt_nd_", "")}${r.withdrawn ? " (taken back)" : ""}`).join(", ") || "no answers kept";
+
+  /** A phone for someone: the overlay hidden, a stand-in clipboard, and chatgpt.com a stand-in page. */
+  const phone = async (who, extra) => {
+    const b = await open({ user: fixture.username(who), pass: fixture.PASSWORD, width: W, height: 844, headers: extra });
+    await b.page.context().addInitScript(() => {
+      document.addEventListener("DOMContentLoaded", () => {
+        const st = document.createElement("style");
+        st.textContent = "nextjs-portal{display:none!important}";
+        document.head.appendChild(st);
+      });
+      try {
+        Object.defineProperty(navigator, "clipboard", { configurable: true, value: { readText: async () => sessionStorage.getItem("zt-clip") || "", writeText: async (t) => sessionStorage.setItem("zt-clip", String(t)) } });
+      } catch {
+        /* the page's own clipboard stays */
+      }
+    });
+    await b.page.context().route(/chatgpt\.com|chat\.openai\.com/, (r) => r.fulfill({ status: 200, contentType: "text/html", body: "<title>ChatGPT (a stand-in)</title><p>ChatGPT would be answering here.</p>" }));
+    return b;
+  };
+  const copied = (p, text) => p.evaluate((t) => sessionStorage.setItem("zt-clip", t), text);
+  const clip = (p) => p.evaluate(() => sessionStorage.getItem("zt-clip") || "");
+  /** The words a person reads: the top sheet's, else the page's. */
+  const says = (p, n = 340) =>
+    p
+      .evaluate(() => {
+        const d = [...document.querySelectorAll("[role=dialog]")].filter((e) => e.getBoundingClientRect().height > 0 && (e.innerText || "").trim()).pop();
+        return ((d || document.body).innerText || "").replace(/\s+/g, " ").trim();
+      })
+      .then((t) => t.slice(0, n), () => "");
+  const pageSays = (p) => p.locator("body").innerText().then((t) => (t ?? "").replace(/\s+/g, " "), () => "");
+  /** The page has stopped filling in (a dev server compiles each page on its first visit). */
+  const settled = async (p, ms = 25000) => {
+    let last = -1;
+    let same = 0;
+    const t0 = Date.now();
+    while (Date.now() - t0 < ms) {
+      const n = await p.evaluate(() => document.body.innerText.length + document.querySelectorAll("[aria-busy]").length * 100000).catch(() => 0);
+      if (n > 150 && n < 100000 && n === last) {
+        if (++same >= 2) return;
+      } else same = 0;
+      last = n;
+      await p.waitForTimeout(500);
+    }
+  };
+  const go = (url) => async (p) => {
+    await p.goto(url, { waitUntil: "load" });
+    await settled(p);
+  };
+  const noted = (n = 340) => async (a, bf, p) => ({ ok: true, note: `reads: "${await says(p, n)}"` });
+  const fetchAs = (p, method, url, body) =>
+    p.evaluate(async ([m, u, b2]) => {
+      const r = await fetch(u, { method: m, headers: b2 ? { "content-type": "application/json" } : {}, body: b2 ? JSON.stringify(b2) : undefined });
+      const t = await r.text();
+      let j = null;
+      try { j = JSON.parse(t); } catch { /* text */ }
+      return { status: r.status, body: j, text: t.slice(0, 300) };
+    }, [method, url, body ?? null]);
+  /** Tap "Open in ChatGPT": the chat opens in another tab (a stand-in), then the person comes back to the app. */
+  const openChat = async (p) => {
+    const link = p.locator("[data-ai-open]").first();
+    await p.waitForFunction(() => !!document.querySelector("[data-ai-open]")?.getAttribute("href"), null, { timeout: 30000 });
+    const href = await link.getAttribute("href");
+    const [pop] = await Promise.all([p.context().waitForEvent("page", { timeout: 8000 }).catch(() => null), link.click({ timeout: 6000 })]);
+    await p.waitForTimeout(600);
+    if (pop) await pop.close().catch(() => {});
+    const line = decodeURIComponent((href.match(/[?&]q=([^&]*)/) || [])[1] || "").replace(/\+/g, " ");
+    const brief = (line.match(/https?:\/\/\S+\/b\/[\w-]+/) || [])[0];
+    const text = brief ? await fetch(brief, { headers: { "user-agent": "Mozilla/5.0; compatible; ChatGPT-User/1.0; +https://openai.com/bot" } }).then((r) => r.text(), () => "") : "";
+    return { note: `a new tab on ${href.split("?")[0]}; the message typed for her is ${line.length} characters ("${line.slice(0, 110)}…"); the question it points at is ${text.length.toLocaleString("en-US")} characters` };
+  };
+  const comeBack = (p) => p.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  const tapPaste = (p) => p.locator("[role=dialog] button", { hasText: /^\s*Paste the answer\s*$/ }).first().click({ timeout: 6000 });
+  const verdictOf = async (p) => ((await p.locator("[data-ai-check]").first().innerText().catch(() => "")) || "no verdict line").trim();
+  const useOn = async (p) => !(await p.locator("[data-ai-use]").first().isDisabled().catch(() => true));
+  const tonight = `${BASE}/show/${sid}/tonight`;
+  const results6 = `${BASE}/show/${sid}/backstage/results?ep=6`;
+
+  try {
+    // ---- 1a. Joanna, nothing in ----
+    const j = await phone("jordan");
+    try {
+      await scenario("diy-joanna-nothing", "Joanna, Thursday morning: \"I want to see how I did last night\"", "A plain player (not a runner). Episode 6 aired last night; whoever runs the games is away, our bot is away, nothing is in.", j, [
+        { you: "Open the app (Home)", expect: "Something about last night's Survivor: how I did, or what it's waiting on", do: go(`${BASE}/home`), wait: 1500, check: async (a, bf, p) => ({ ok: /results|last night|episode 6|ep 6/i.test(await pageSays(p)), note: `reads: "${await says(p, 520)}"` }) },
+        { you: "Tap the show", expect: "Tonight: my result from last night, or one clear thing to tap to get it", do: async (p) => { await p.locator(`a[href*="/show/${sid}"]`).first().click({ timeout: 8000 }); await p.waitForTimeout(1500); await settled(p); }, wait: 1500, check: async (a, bf, p) => ({ ok: /fill it in|ask an ai|get (the )?results|bring in/i.test(await pageSays(p)), note: `reads: "${await says(p, 420)}"` }) },
+        { you: "Tap \"Through Ep 5 · 1 behind\" (I watched it on TV last night: tell it so)", expect: "A way to say I've seen Episode 6, and then my result", do: (p) => p.locator('button[aria-label*="change where you are" i], a[aria-label*="change where you are" i]').first().click({ timeout: 6000 }), wait: 2500, optional: true, check: noted(520) },
+        { you: "Phone Back (not what I wanted)", expect: "Tonight again, nothing changed", do: phoneBack, wait: 1500, check: (a) => /\/tonight/.test(a.path) && !dialogOpen(a) },
+        { you: "Scroll down to Episode 6's block", expect: "Why nothing's in, and what I can do about it", do: async (p) => { await p.locator("[data-waiting]").first().scrollIntoViewIfNeeded({ timeout: 6000 }).catch(() => p.mouse.wheel(0, 900)); }, wait: 1000, check: async (a, bf, p) => ({ ok: (await p.locator("[data-fill-it]").count()) > 0 || /ask an ai|enter who went home|copy and paste|you can/i.test(await pageSays(p)), note: `the waiting card: "${((await p.locator("[data-waiting]").first().innerText().catch(() => "")) || "none").replace(/\s+/g, " ")}"; Fill it in: ${await p.locator("[data-fill-it]").count()}; any way to bring results in on Tonight: ${/ask an ai|enter who went home|copy and paste|fill it in/i.test(await pageSays(p))}` }) },
+        { you: "Open the Episodes tab", expect: "Episode 6, aired, with a way to get what happened", do: go(`${BASE}/show/${sid}/episodes`), wait: 1500, check: async (a, bf, p) => ({ ok: /fill it in|ask an ai|get (the )?results/i.test(await pageSays(p)), note: `reads: "${await says(p, 300)}"` }) },
+        { you: "Open the show's ⋯ (maybe it's in a menu)", expect: "Something about results", do: (p) => p.locator('button[aria-label="Show menu"]').first().click({ timeout: 6000 }), wait: 1800, optional: true, check: async (a, bf, p) => ({ ok: /results/i.test(await says(p, 900)), note: `reads: "${await says(p, 420)}"` }) },
+        { you: "Escape", expect: "The menu closes", do: (p) => p.keyboard.press("Escape"), wait: 1000 },
+        { you: "(What the server would say, if a screen had asked for her)", expect: "Who went home is hers to bring in too: she watched it", do: async (p) => {
+          const quick = await fetchAs(p, "POST", `/api/seasons/${sid}/backstage/results?${A}`, { episode: 6, kind: "quick", answer: quickAnswer() });
+          const prompt = await fetchAs(p, "GET", `/api/seasons/${sid}/backstage/prompt?${A}&episode=6&kind=full`);
+          const hand = await fetchAs(p, "POST", `/api/seasons/${sid}/backstage/apply?${A}`, { episode: 6, quick: true, items: [{ castawayName: OUT6, method: "Voted Out" }] });
+          return { note: `pasting who went home: ${quick.status} "${quick.body?.error ?? quick.text}"; the full question: ${prompt.status} "${prompt.body?.error ?? (prompt.body?.prompt ? "a question" : prompt.text)}"; entering who went home by hand: ${hand.status} "${hand.body?.error ?? hand.text}"; in the games: ${await ep6()}` };
+        }, wait: 300 },
+      ]);
+    } finally {
+      await j.close().catch(() => {});
+    }
+
+    // ---- 2a. Sam, behind, nothing in ----
+    const s = await phone("sam");
+    try {
+      await scenario("diy-sam-nothing", "Sam hasn't watched since Episode 3", "Behind by three: he opens the app the same morning.", s, [
+        { you: "Open Tonight", expect: "Where I am (Episode 4 next), nothing about Episode 6 given away", do: go(tonight), wait: 1500, check: async (a, bf, p) => ({ ok: !/cristian out|cristian chavez (was |is )?(out|voted)/i.test(await pageSays(p)), note: `reads: "${await says(p, 420)}"` }) },
+        { you: "Look for anything asking me to get results", expect: "Nothing: I haven't watched, so it isn't mine to do (and I'm told that if it's waiting on someone)", do: async () => {}, wait: 300, check: async (a, bf, p) => ({ ok: (await p.locator("[data-fill-it]").count()) === 0, note: `Fill it in: ${await p.locator("[data-fill-it]").count()}; "results" on the page: ${((await pageSays(p)).match(/[^.·]*results[^.·]*/gi) || []).slice(0, 3).join(" / ") || "nowhere"}` }) },
+      ]);
+    } finally {
+      await s.close().catch(() => {});
+    }
+
+    // ---- 3. Riley, a Game admin: who went home, the bot away ----
+    const r = await phone("riley");
+    try {
+      await scenario("diy-riley-who", "Riley runs one of the games: who went home, with our bot away", "A Game admin, watched it live. She knows who left; she'd rather not type.", r, [
+        { you: "Open Tonight", expect: "Since I run a game: told Episode 6 needs who went home, with one tap to do it", do: go(tonight), wait: 1500, check: async (a, bf, p) => ({ ok: (await p.locator(`a[href*="/backstage"]`).count()) > 0 || /needs you|enter who went home|ask an ai/i.test(await pageSays(p)), note: `links to Games you run on Tonight: ${await p.locator(`a[href*="/backstage"]`).count()}; the waiting card: "${((await p.locator("[data-waiting]").first().innerText().catch(() => "")) || "none").replace(/\s+/g, " ")}"` }) },
+        { you: "Tap the show's ⋯", expect: "Games you run, or Results", do: (p) => p.locator('button[aria-label="Show menu"]').first().click({ timeout: 6000 }), wait: 1800, optional: true, check: async (a, bf, p) => ({ ok: /games you run/i.test(await says(p, 900)), note: `reads: "${await says(p, 420)}"` }) },
+        { you: "Tap Games you run here", expect: "The games I run; Episode 6 needing who went home", do: async (p) => { await p.getByText(/Games you run/i).first().click({ timeout: 6000 }); await p.waitForTimeout(1500); await settled(p); }, wait: 1500, optional: true, check: async (a, bf, p) => ({ ok: /who went home|results/i.test(await pageSays(p)), note: `reads: "${await says(p, 620)}"` }) },
+        { you: "Tap the only row there (Lineup League)", expect: "That game's jobs: results first, since Episode 6 has aired", do: async (p) => { await p.locator("a, button").filter({ hasText: /lineups locked|Weekly Lineup ·/i }).last().click({ timeout: 6000 }); await p.waitForTimeout(1500); await settled(p); }, wait: 1500, optional: true, check: async (a, bf, p) => ({ ok: /results|who went home/i.test(await pageSays(p)), note: `reads: "${await says(p, 620)}"` }) },
+        { you: "Tap Results (wherever it is)", expect: "Who went home: ask an AI, or enter it", do: async (p) => { const row = p.locator('a[href*="backstage/results"]').first(); if (await row.count()) { const said = ((await row.innerText().catch(() => "")) || "").replace(/\s+/g, " ").slice(0, 80); await row.scrollIntoViewIfNeeded().catch(() => {}); await row.click({ timeout: 6000 }); await p.waitForTimeout(1500); await settled(p); return { note: `tapped "${said}"` }; } await go(results6)(p); return { note: "found no tap to Results from here: opened by its address" }; }, wait: 1500, check: async (a, bf, p) => ({ ok: (await p.locator('[data-quick="ask"]').count()) === 1, note: `reads: "${await says(p, 520)}"` }) },
+        { you: "Tap Ask an AI", expect: "Our bot's away, so: open ChatGPT and paste its answer", do: (p) => p.locator('[data-ask="quick"]').click({ timeout: 8000 }), wait: 3500, check: async (a, bf, p) => ({ ok: (await p.locator('[data-ask-ai="quick"]').count()) === 1, note: `reads: "${await says(p, 560)}"` }) },
+        { you: "Tap outside the sheet (a mis-tap)", expect: "It closes; nothing asked, nothing changed", do: tapOutside, wait: 1200, check: async (a) => ({ ok: !dialogOpen(a), note: `in the games: ${await ep6()}` }) },
+        { you: "Tap \"Watched it? Enter who went home yourself\"", expect: "The cast's faces: tap who left", do: (p) => p.locator("[data-by-hand]").click({ timeout: 8000 }), wait: 3000, check: async (a, bf, p) => ({ ok: (await p.locator("[data-by-hand-sheet] [data-out]").count()) > 0, note: `${await p.locator("[data-by-hand-sheet] [data-out]").count()} faces; reads: "${await says(p, 200)}"` }) },
+        { you: "Tap the wrong person (the first face)", expect: "They're picked, with how they left; nothing saved", do: (p) => p.locator("[data-by-hand-sheet] [data-out]").first().click({ timeout: 6000 }), wait: 600, check: async (a, bf, p) => ({ ok: (await p.locator('[data-by-hand-sheet] [data-out][aria-pressed="true"]').count()) === 1, note: `in the games: ${await ep6()}` }) },
+        { you: "Tap them again", expect: "Unpicked: the same tap takes it back", do: (p) => p.locator('[data-by-hand-sheet] [data-out][aria-pressed="true"]').first().click({ timeout: 6000 }), wait: 600, check: async (a, bf, p) => (await p.locator('[data-by-hand-sheet] [data-out][aria-pressed="true"]').count()) === 0 },
+        { you: "Tap Cristian, then See what changes", expect: "What this does to the games, before it does it", do: async (p) => { await p.locator(`[data-by-hand-sheet] [data-out="${OUT6}"]`).click({ timeout: 6000 }); await p.waitForTimeout(400); await p.locator("[role=dialog] button", { hasText: "See what changes" }).click({ timeout: 6000 }); }, wait: 2500, check: noted(520) },
+        { you: "Confirm", expect: "It's in, with an Undo", do: (p) => p.locator("[data-guard-confirm]:not([disabled])").click({ timeout: 8000 }), wait: 3500, check: async (a, bf, p) => ({ ok: (await p.locator('[data-quick="in"], [data-quick="own"]').count()) === 1 && (await p.locator("[data-quick] [data-undo]").count()) === 1, note: `in the games: ${await ep6()}; kept: ${await sources()}; the card: "${((await p.locator("[data-quick]").first().innerText().catch(() => "")) || "").replace(/\s+/g, " ").slice(0, 260)}"` }) },
+        { you: "Tap Undo (I tapped the wrong one after all)", expect: "Back to nothing in, said plainly", do: (p) => p.locator("[data-quick] [data-undo]").first().click({ timeout: 6000 }), wait: 3000, check: async (a, bf, p) => ({ ok: (await p.locator('[data-quick="ask"]').count()) === 1, note: `in the games: ${await ep6()}` }) },
+        { you: "Enter Cristian again and confirm", expect: "In, in every game", do: async (p) => { await p.locator("[data-by-hand]").click({ timeout: 8000 }); await p.locator(`[data-by-hand-sheet] [data-out="${OUT6}"]`).click({ timeout: 8000 }); await p.locator("[role=dialog] button", { hasText: "See what changes" }).click({ timeout: 6000 }); await p.locator("[data-guard-confirm]:not([disabled])").click({ timeout: 8000 }); }, wait: 3500, check: async () => ({ ok: /1 out/.test(await ep6()), note: `in the games (the last is another couch's): ${await ep6()}` }) },
+      ]);
+    } finally {
+      await r.close().catch(() => {});
+    }
+
+    // ---- 1b. Joanna again: the full results, by copy and paste ----
+    const j2 = await phone("jordan");
+    let fullPrompt = "";
+    try {
+      const seenThrough = async () => (await pool.query(`SELECT max(results_seen_through) AS n FROM league_memberships WHERE user_id = $1`, [fx.users.jordan])).rows[0].n;
+      await scenario("diy-joanna-seen", "Joanna, later: who went home is in", "Riley entered who left. Joanna opens the app again: taps counted from here to her points.", j2, [
+        { you: "Open Tonight", expect: "Episode 6 is ready for me to see", do: go(tonight), wait: 1500, check: async (a, bf, p) => ({ ok: /results are in/i.test(await pageSays(p)), note: `reads: "${await says(p, 420)}"; Fill it in: ${await p.locator("[data-fill-it]").count()}` }) },
+        { you: "Tap \"Seen it, show me\" (tap 1)", expect: "Last night plays: who left, how I did so far", do: (p) => p.locator("button", { hasText: /Seen it, show me/ }).first().click({ timeout: 8000 }), wait: 4500, optional: true, check: noted(360) },
+        { you: "Tap through the reveal to its end (taps 2 and up)", expect: "Back on Tonight, Episode 6 seen, my points so far", do: async (p) => {
+          let taps = 0;
+          for (let i = 0; i < 16 && /page=reveal/.test(p.url()) && (await p.locator("button", { hasText: /^\s*Skip\s*$/ }).count()); i++) {
+            await p.mouse.click(W / 2, 520);
+            taps++;
+            await p.waitForTimeout(1500);
+          }
+          let how = `${taps} taps through its beats ("Tap anywhere to go on"; Skip is one)`;
+          if (/page=reveal/.test(p.url())) {
+            // Its last beat is a card with buttons of its own.
+            const end = await says(p, 260);
+            await p.locator("[role=dialog] button").filter({ hasText: /done|tonight|close|continue|see/i }).last().click({ timeout: 4000 }).catch(() => p.keyboard.press("Escape"));
+            taps++;
+            await p.waitForTimeout(1500);
+            how = `${taps} taps: "Tap anywhere to go on" through its beats (Skip is one), then its last card ("${end}")`;
+          }
+          if ((await seenThrough()) < 6) { await fetchAs(p, "POST", `/api/seasons/${sid}/reveal`, { episode: 6, couch }); how = "the walk couldn't finish the reveal by taps: revealed through the route"; }
+          await go(tonight)(p);
+          return { note: how };
+        }, wait: 1500, check: async (a, bf, p) => ({ ok: (await p.locator('[data-fill-it="6"]').count()) === 1, note: `reads: "${await says(p, 420)}"` }) },
+      ]);
+
+      // ---- 7. Write-ups (before the full results: their answer carries a summary of its own) ----
+      await pool.query("UPDATE season_episodes SET summary = NULL, headline = NULL WHERE season_id = $1 AND number = 6", [sid]);
+      await scenario("diy-writeups", "Episode 6 has no write-up", "Joanna's seen it; \"What happened\" has no write-up. Our bot's away, and the clock that writes them isn't running.", j2, [
+        { you: "Open the Episodes tab", expect: "Episode 6's write-up, or a way to get one", do: go(`${BASE}/show/${sid}/episodes`), wait: 2000, check: async (a, bf, p) => ({ ok: (await p.locator("[data-recaps]").count()) > 0, note: `"Fill in what happened" card: ${await p.locator("[data-recaps]").count()} (it's drawn only for an episode that has aired, is marked watched and has no results revealed: a game's episode, once revealed, never gets one)` }) },
+        { you: "Tap Episode 6", expect: "What happened, in words, or a way to ask for it", do: async (p) => { await p.locator('[data-ep="6"]').first().click({ timeout: 8000 }); await p.waitForTimeout(1500); await settled(p); }, wait: 1500, optional: true, check: async (a, bf, p) => { const st = await fetchAs(p, "GET", `/api/seasons/${sid}/recaps`); return { ok: /ask|write-up|fill in what happened/i.test(await says(p, 3000)), note: `the server's own count of episodes with no write-up: ${JSON.stringify(st.body?.missing ?? st.text).slice(0, 80)}; our bot available: ${st.body?.available}; reads: "${await says(p, 300)}"` }; } },
+        { you: "Phone Back", expect: "Episodes", do: phoneBack, wait: 1500 },
+      ]);
+
+      await scenario("diy-joanna-fill", "Joanna: the scores aren't in", "She's seen who left. Her points need the full results. Counted: every tap and every switch of app.", j2, [
+        { you: "Open Tonight, find the card", expect: "What's missing and what I can do, near the top", do: async (p) => { await go(tonight)(p); await p.locator('[data-fill-it="6"]').scrollIntoViewIfNeeded().catch(() => {}); }, wait: 1000, check: async (a, bf, p) => ({ ok: (await p.locator('[data-fill-it="6"]').count()) === 1, note: `the card: "${((await p.locator('[data-fill-it="6"]').innerText().catch(() => "")) || "not there").replace(/\s+/g, " ")}"; it sits ${Math.round(((await p.locator('[data-fill-it="6"]').boundingBox().catch(() => null))?.y ?? -1) + a.scrollY)} px down a page 844 px tall` }) },
+        { you: "Tap Fill it in (tap 1)", expect: "One clear thing to do next", do: (p) => p.locator('[data-fill-it="6"]').click({ timeout: 8000 }), wait: 3500, check: async (a, bf, p) => ({ ok: (await p.locator('[data-ask-ai="full"]').count()) === 1, note: `reads: "${await says(p, 640)}"` }) },
+        { you: "Tap outside the sheet (a mis-tap)", expect: "It closes, nothing lost", do: tapOutside, wait: 1200, check: (a) => !dialogOpen(a) },
+        { you: "Tap Fill it in again", expect: "The same sheet, where I was", do: (p) => p.locator('[data-fill-it="6"]').click({ timeout: 8000 }), wait: 2500, check: async (a, bf, p) => (await p.locator('[data-ask-ai="full"]').count()) === 1 },
+        { you: "Tap Open in ChatGPT (tap 2; app switch 1)", expect: "ChatGPT opens with the question already asked", do: async (p) => { fullPrompt = (await fetchAs(p, "GET", `/api/seasons/${sid}/backstage/prompt?${A}&episode=6&kind=full`)).body?.prompt || ""; return openChat(p); }, wait: 800 },
+        { you: "(In ChatGPT, not ours to walk: maybe sign in, send if it didn't send itself, wait a minute or two, find Copy under a long answer: tap 3 at least)", expect: "The app told me what to do over there before I left", do: async () => {}, wait: 300, check: async (a, bf, p) => ({ ok: /copy/i.test(await says(p, 900)), note: `the sheet behind, as I left it: "${await says(p, 420)}"` }) },
+        { you: "Phone Back while ChatGPT answers (I came back and pressed Back)", expect: "Still on the sheet, or it comes back where I was", do: phoneBack, wait: 1500, check: async (a, bf, p) => ({ ok: dialogOpen(a), note: `Tonight ${/\/tonight/.test(a.path) ? "still" : "left"}; sheet ${dialogOpen(a) ? "open" : "closed"}` }) },
+        { you: "Open Fill it in again if it closed, and come back from ChatGPT (app switch 2)", expect: "\"Paste the answer\", waiting for me", do: async (p) => { if (!(await p.locator('[data-ask-ai="full"]').count())) { await p.locator('[data-fill-it="6"]').click({ timeout: 8000 }); await p.waitForTimeout(2000); const step = await says(p, 200); if (await p.locator("[data-ai-open]").count()) { await openChat(p); await comeBack(p); return { note: `the sheet had forgotten I'd asked (it read: "${step}"): Open in ChatGPT tapped again` }; } } await comeBack(p); }, wait: 1200, check: async (a, bf, p) => ({ ok: /Paste the answer/.test(await says(p, 900)), note: `reads: "${await says(p, 420)}"` }) },
+        { you: "Tap Paste the answer with nothing copied", expect: "It says nothing's copied yet, and what to copy", do: async (p) => { await copied(p, ""); await tapPaste(p); }, wait: 1500, check: (a) => a.toasts.some((t) => /nothing copied/i.test(t)) },
+        { you: "Paste the wrong thing (ChatGPT's first sentence, copied by a long-press on the text)", expect: "It says that isn't the answer and what to copy instead", do: async (p) => { await copied(p, "Here's what I found for Episode 6 of Survivor. Cristian was voted out at Tribal Council after a 5-2 vote."); await tapPaste(p); }, wait: 1200, check: async (a, bf, p) => ({ ok: !(await useOn(p)), note: `it says: "${await verdictOf(p)}"; Use this answer ${(await useOn(p)) ? "on" : "off"}; the box now shows the words she pasted (who went home, in plain sight)` }) },
+        { you: "Paste half the answer (copied before it finished)", expect: "It says it's cut off", do: async (p) => { const whole = fullAnswer(fullPrompt); await copied(p, whole.slice(0, Math.floor(whole.length / 2))); await tapPaste(p); }, wait: 1200, check: async (a, bf, p) => ({ ok: !(await useOn(p)), note: `it says: "${await verdictOf(p)}"` }) },
+        { you: "Paste last week's kind of answer (the who-went-home one)", expect: "It says it's the answer to a different question", do: async (p) => { await copied(p, quickAnswer()); await tapPaste(p); }, wait: 1200, check: async (a, bf, p) => ({ ok: !(await useOn(p)), note: `it says: "${await verdictOf(p)}"` }) },
+        { you: "Paste the whole answer (tap 4 in the app: Paste)", expect: "\"Looks right\", and Use this answer wakes up", do: async (p) => { const whole = fullAnswer(fullPrompt); await copied(p, whole); await tapPaste(p); return { note: `the answer is ${whole.length.toLocaleString("en-US")} characters of JSON, hand-made from the question's own skeleton (no AI wrote it)` }; }, wait: 1200, check: async (a, bf, p) => ({ ok: await useOn(p), note: `it says: "${await verdictOf(p)}"` }) },
+        { you: "Tap Use this answer (tap 5)", expect: "Thanks; the games are scored; I can see how I did", do: (p) => p.locator("[data-ai-use]").click({ timeout: 6000 }), wait: 5000, check: async (a, bf, p) => ({ ok: a.toasts.some((t) => /thanks/i.test(t)) || /scored/.test(await ep6()), note: `in the games (the last is another couch's): ${await ep6()}; kept: ${await sources()}` }) },
+        { you: "Look at Tonight now", expect: "How I did last night", do: go(tonight), wait: 1500, check: noted(460) },
+        { you: "Look for an Undo (say I'd pasted the wrong episode)", expect: "An Undo I can find: on the toast, on Tonight, or under the episode", do: async (p) => { await p.mouse.wheel(0, 2400); }, wait: 1000, check: async (a, bf, p) => ({ ok: (await p.getByText(/^\s*Undo\s*$/).count()) > 0, note: `"Undo" on Tonight: ${await p.getByText(/^\s*Undo\s*$/).count()}` }) },
+        { you: "Open Episode 6's page and look there", expect: "Who filled it in, and a way to take it back", do: async (p) => { await go(`${BASE}/show/${sid}/episodes`)(p); await p.locator('[data-ep="6"]').first().click({ timeout: 6000 }).catch(() => {}); await p.waitForTimeout(1500); await settled(p); }, wait: 1500, check: async (a, bf, p) => ({ ok: (await p.getByText(/^\s*Undo\s*$/).count()) > 0 || /jordan|you filled/i.test(await says(p, 3000)), note: `"Undo": ${await p.getByText(/^\s*Undo\s*$/).count()}; who filled it in named: ${/jordan|you filled/i.test(await says(p, 3000))}; reads: "${await says(p, 460)}"` }) },
+        { you: "Look in the show's ⋯, Recent changes (where the runner's preview said Undo lives)", expect: "My paste, with Undo", do: async (p) => { await p.keyboard.press("Escape").catch(() => {}); await p.waitForTimeout(600); await p.locator('button[aria-label="Show menu"]').first().click({ timeout: 6000 }); await p.waitForTimeout(1200); await p.getByText(/Recent changes/i).first().click({ timeout: 6000 }); await p.waitForTimeout(1500); await settled(p); }, wait: 1500, optional: true, check: async (a, bf, p) => ({ ok: (await p.getByText(/^\s*Undo\s*$/).count()) > 0, note: `"Undo": ${await p.getByText(/^\s*Undo\s*$/).count()}; reads: "${await says(p, 520)}"` }) },
+        { you: "(What the server allows: her own answer taken back, then put in again for the rest of the walk)", expect: "Her own paste is hers to undo", do: async (p) => {
+          const batch = (await pool.query("SELECT batch FROM league_changes WHERE league_id = $1 AND kind = 'results.full' AND undone_at IS NULL ORDER BY created_at DESC LIMIT 1", [fx.leagues.lineup])).rows[0]?.batch;
+          const u = batch ? await fetchAs(p, "POST", `/api/seasons/${sid}/changes/${encodeURIComponent(batch)}/undo?${A}`) : { status: 0, text: "no batch found" };
+          const after = await ep6();
+          const again = await fetchAs(p, "POST", `/api/seasons/${sid}/backstage/results?${A}`, { episode: 6, kind: "full", answer: fullAnswer(fullPrompt) });
+          return { note: `undo by the route: ${u.status} ${u.body?.error ?? ""}; then: ${after}; pasted again: ${again.status}` };
+        }, wait: 500 },
+      ]);
+    } finally {
+      await j2.close().catch(() => {});
+    }
+
+    // ---- 2b. Sam, behind, results in ----
+    const s2 = await phone("sam");
+    try {
+      await scenario("diy-sam-after", "Sam again, with Episode 6 in", "Still on Episode 3. Is he asked to do anything; is anything given away?", s2, [
+        { you: "Open Tonight", expect: "My own next episode; nothing of Episode 6", do: go(tonight), wait: 1500, check: async (a, bf, p) => ({ ok: !/cristian out|cristian chavez (was |is )?(out|voted)/i.test(await pageSays(p)) && (await p.locator("[data-fill-it]").count()) === 0, note: `who left Episode 6 named: ${/cristian out|cristian chavez (was |is )?(out|voted)/i.test(await pageSays(p))}; Fill it in: ${await p.locator("[data-fill-it]").count()}; reads: "${await says(p, 360)}"` }) },
+        { you: "(What the server says if he tried to bring in Episode 6)", expect: "Not yet, and why, in plain words", do: async (p) => { const x = await fetchAs(p, "GET", `/api/seasons/${sid}/backstage/prompt?${A}&episode=6&kind=full`); const y = await fetchAs(p, "POST", `/api/seasons/${sid}/backstage/results?${A}`, { episode: 6, kind: "full", answer: "{}" }); return { note: `the question: ${x.status} "${x.body?.error ?? "given"}"; a paste: ${y.status} "${y.body?.error ?? y.text}"` }; }, wait: 300 },
+      ]);
+    } finally {
+      await s2.close().catch(() => {});
+    }
+
+    // ---- 6. A wrong result, nobody in charge ----
+    const j3 = await phone("jordan");
+    try {
+      const disputes = async () => (await pool.query("SELECT count(*)::int AS n FROM fact_disputes d WHERE d.created_at > now() - interval '10 minutes'").catch(() => ({ rows: [{ n: "?" }] }))).rows[0].n;
+      await scenario("diy-wrong", "Joanna: \"That's wrong, Danny didn't win immunity\"", "Results are in. The runner's away, our bot's away, no site admin is looking.", j3, [
+        { you: "Open Episodes, tap Episode 6", expect: "What happened, and a way to say something's wrong", do: async (p) => { await go(`${BASE}/show/${sid}/episodes`)(p); await p.locator('[data-ep="6"]').first().click({ timeout: 8000 }); await p.waitForTimeout(1500); await settled(p); }, wait: 1500, check: async (a, bf, p) => ({ ok: (await p.locator("[data-something-wrong]").count()) > 0, note: `reads: "${await says(p, 520)}"` }) },
+        { you: "Tap Something wrong in this episode?", expect: "Who it's about", do: async (p) => { await p.locator("[data-something-wrong]").first().scrollIntoViewIfNeeded(); await p.locator("[data-something-wrong]").first().click({ timeout: 6000 }); }, wait: 2500, check: noted(420) },
+        { you: "Tap Danny", expect: "What's wrong about him", do: (p) => p.locator("[data-dispute-who]").filter({ hasText: /Danny/ }).first().click({ timeout: 6000 }).catch(() => p.locator("[data-dispute-who]").first().click({ timeout: 6000 })), wait: 1800, check: noted(520) },
+        { you: "Phone Back (I meant someone else)", expect: "Back to who, the sheet still open", do: phoneBack, wait: 1500, check: async (a, bf, p) => ({ ok: dialogOpen(a), note: `reads: "${await says(p, 160)}"` }) },
+        { you: "Tap Danny again, then his immunity win", expect: "Why it's wrong", do: async (p) => { if (!(await p.locator("[data-dispute-who]").count())) { await p.locator("[data-something-wrong]").first().click({ timeout: 6000 }); await p.waitForTimeout(1500); } await p.locator("[data-dispute-who]").filter({ hasText: /Danny/ }).first().click({ timeout: 6000 }).catch(() => p.locator("[data-dispute-who]").first().click({ timeout: 6000 })); await p.waitForTimeout(1200); await p.locator("[data-dispute-what]").first().click({ timeout: 6000 }); }, wait: 1800, optional: true, check: noted(520) },
+        { you: "Tap the first reason, then Send", expect: "It's sent, and I'm told who looks at it and when", do: async (p) => { await p.locator("[data-reason]").first().click({ timeout: 6000 }).catch(() => {}); await p.waitForTimeout(600); await p.locator("[data-dispute-send]").first().click({ timeout: 6000 }); }, wait: 3500, optional: true, check: async (a, bf, p) => ({ ok: a.toasts.length > 0 || /sent|flagged|thanks/i.test(await says(p, 600)), note: `reads: "${await says(p, 420)}"` }) },
+        { you: "Look at the episode again", expect: "My flag showing, and what happens next", do: async (p) => { if (!(await p.locator("[data-episode-page]").count())) { await p.locator('[data-ep="6"]').first().click({ timeout: 8000 }).catch(() => {}); await p.waitForTimeout(1500); } await settled(p); await p.locator("[data-something-wrong]").first().scrollIntoViewIfNeeded().catch(() => {}); }, wait: 1500, check: async (a, bf, p) => { const tb = (await pool.query("SELECT value FROM app_settings WHERE key = 'tiebreak'").catch(() => ({ rows: [] }))).rows[0]?.value; return { ok: /flag|wait|look/i.test(await says(p, 2500)), note: `flags kept in the last 10 minutes: ${await disputes()}; the tie-break run that would settle it: ${JSON.stringify(tb ?? "not set (off)")}; in the games: ${await ep6()}; the page: "${((await p.locator("[data-dispute], [data-dispute-note]").first().innerText().catch(() => "")) || "no line about a flag").replace(/\s+/g, " ").slice(0, 220)}"` }; } },
+      ]);
+    } finally {
+      await j3.close().catch(() => {});
+    }
+
+    // ---- 5. Describe a game, the bot away ----
+    const a5 = await phone("alex");
+    try {
+      await scenario("diy-describe", "Describe a game with our bot away", "Conor types the game he wants, as he would any night.", a5, [
+        { you: "Games tab, Start a game", expect: "Start a game, a place to say it at the top", do: async (p) => { await go(`${BASE}/show/${sid}/games`)(p); await p.locator('[data-start-row="start"], [data-start-row], [data-play-start]').first().click({ timeout: 10000 }); await p.locator("[data-gallery-say]").waitFor({ timeout: 30000 }).catch(() => {}); }, wait: 2000, check: async (a, bf, p) => ({ ok: (await p.locator("[data-gallery-say]").count()) === 1, note: `reads: "${await says(p, 220)}"` }) },
+        { you: "Type the game into \"Say the game you want\"", expect: "Typing works; a button to make it (or a word that the AI's away today)", do: (p) => p.locator("[data-gallery-say]").fill("everyone picks who they think goes home each week, 5 points if you're right"), wait: 800, check: async (a, bf, p) => ({ ok: (await p.locator("[data-gallery-say-go]").count()) === 1, note: `away said before I typed: ${/away|isn.t answering/i.test(await says(p, 1200))}` }) },
+        { you: "Tap Make it", expect: "It builds, or says plainly that it can't right now", do: async (p) => { const t0 = Date.now(); await p.locator("[data-gallery-say-go]").click({ timeout: 6000 }); await p.locator("[data-gallery-describe=away], [data-gallery-describe=other], [data-gallery-describe=result]").first().waitFor({ timeout: 60000 }).catch(() => {}); return { note: `an answer on screen after ${Math.round((Date.now() - t0) / 1000)} s` }; }, wait: 1500, check: async (a, bf, p) => ({ ok: /away|isn.t answering|can.t/i.test(await says(p, 1200)), note: `reads: "${await says(p, 620)}"` }) },
+        { you: "Look for what to do instead", expect: "My words kept, and a way on: the gallery, or ask ChatGPT myself", do: async () => {}, wait: 400, check: async (a, bf, p) => ({ ok: /chatgpt|yourself/i.test(await says(p, 1500)), note: `my words kept: ${((await p.locator("[data-gallery-describe-words], [data-gallery-say]").first().inputValue().catch(() => "")) || "").length > 0}; Ask ChatGPT yourself offered: ${/chatgpt|yourself/i.test(await says(p, 1500))}; buttons: ${(await p.locator("[role=dialog] [data-gallery-describe] button").allInnerTexts().catch(() => [])).map((t) => t.replace(/\s+/g, " ").trim()).filter(Boolean).slice(0, 6).join(" · ")}` }) },
+        { you: "Phone Back", expect: "The gallery of games", do: phoneBack, wait: 1800, check: dialogOpen },
+        { you: "Escape", expect: "Closes, nothing started", do: (p) => p.keyboard.press("Escape"), wait: 1200 },
+      ]);
+    } finally {
+      await a5.close().catch(() => {});
+    }
+
+    // ---- 4. A brand-new show, the bot away ----
+    const a4 = await phone("alex", headers);
+    let shack = null;
+    try {
+      const shackId = async () => (shack = shack || (await pool.query("SELECT ss.id FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE s.tvmaze_id = 990001 ORDER BY ss.season_number DESC LIMIT 1")).rows[0]?.id);
+      const fill = async (p) => (await fetchAs(p, "GET", `/api/seasons/${await shackId()}/fill`)).body || {};
+      /** The job once it has stopped moving (two reads the same, a second and a half apart). */
+      const steady = async (p) => {
+        let was = "";
+        let f = {};
+        for (let i = 0; i < 14; i++) {
+          f = await fill(p);
+          const now = JSON.stringify([f.status, f.step, f.away, (f.steps || []).map((x) => x.state)]);
+          if (now === was) return f;
+          was = now;
+          await p.waitForTimeout(1500);
+        }
+        return f;
+      };
+      const stepsOf = (f) => (f.steps || []).map((x) => `${x.key} ${x.state}`).join(", ") + (f.away ? " · our bot away" : "") + ` · ${f.status}`;
+      /** One round trip: the step's question, Open in ChatGPT, back, paste, Use. */
+      const trip = (answerOf) => async (p) => {
+        const q = (await fetchAs(p, "GET", `/api/seasons/${await shackId()}/fill?prompt=1`)).body || {};
+        if (!(await p.locator("[data-ask-ai]").count())) {
+          await p.locator("[data-fill-paste], [data-cast-coming-paste], [data-episodes-coming-paste]").first().click({ timeout: 10000 });
+          await p.waitForTimeout(2000);
+        }
+        const asks = await says(p, 300);
+        // Already back from the chat on this question (a paste that couldn't be read): the same trip, another copy.
+        const opened = (await p.locator("[data-ai-open]").count()) ? await openChat(p) : { note: "the same trip: copied again in ChatGPT, back here" };
+        await comeBack(p);
+        await p.waitForTimeout(600);
+        await copied(p, answerOf(q.prompt || ""));
+        await tapPaste(p);
+        await p.waitForTimeout(700);
+        const v = await verdictOf(p);
+        await p.locator("[data-ai-use]").click({ timeout: 6000 });
+        return { note: `the step: ${q.step}; the sheet: "${asks}"; ${opened.note}; the check said "${v}"` };
+      };
+      await scenario("diy-new-show", "Add a show nobody here has, our bot away", "Conor wants the couch on ZT Love Shack (3 of 8 episodes out). Counted: the trips to ChatGPT before anyone can play.", a4, [
+        { you: "Home, tap Add a show", expect: "A search", do: async (p) => { await go(`${BASE}/home`)(p); await p.locator("[data-add-show-poster]").first().click({ timeout: 10000 }); }, wait: 2000, check: dialogOpen },
+        { you: "Type ZT Love Shack, tap it", expect: "It's found, then asks where I am in it", do: async (p) => { await p.locator("[data-add-input]").fill("ZT Love Shack"); await p.locator('[data-hit="ZT Love Shack"]').first().click({ timeout: 20000 }); }, wait: 4000, check: noted(520) },
+        { you: "Tap Add", expect: "It starts getting ready, and says what it needs from me with our bot away", do: (p) => p.locator("[data-where-save]").click({ timeout: 8000 }), wait: 8000, check: async (a, bf, p) => ({ ok: /bot/i.test(await says(p, 900)) && /yourself/i.test(await says(p, 900)), note: `reads: "${await says(p, 620)}"; the job: ${stepsOf(await fill(p))}` }) },
+        { you: "Tap Ask ChatGPT yourself (trip 1), open it, come back, paste an answer that can't be read", expect: "It says what's wrong, and my place is kept", do: async (p) => {
+          await p.locator("[data-fill-paste]").first().click({ timeout: 10000 });
+          await p.waitForTimeout(2000);
+          const asks = await says(p, 420);
+          const opened = await openChat(p);
+          await comeBack(p);
+          await copied(p, "I couldn't find anything about ZT Love Shack. Could you tell me more about it?");
+          await tapPaste(p);
+          await p.waitForTimeout(700);
+          const v = await verdictOf(p);
+          const on = await useOn(p);
+          if (on) { await p.locator("[data-ai-use]").click({ timeout: 6000 }); await p.waitForTimeout(2500); }
+          return { note: `the sheet: "${asks}"; ${opened.note}; the check said "${v}" (Use this answer ${on ? "on: tapped" : "off"}); then: "${((await p.locator("[role=alert]").first().innerText().catch(() => "")) || "").replace(/\s+/g, " ").slice(0, 200)}"` };
+        }, wait: 1500, check: (a) => dialogOpen(a) },
+        ...[1, 2, 3, 4, 5].map((n) => ({
+          you: n === 1 ? "Paste the real answer (trip 1 done)" : `Whatever it asks next: Ask ChatGPT yourself, open, come back, paste (trip ${n})`,
+          expect: n === 1 ? "That step's done; the next thing is asked for, plainly" : "Asked for plainly; done on a paste; an end in sight",
+          optional: true,
+          do: async (p) => {
+            const f = await steady(p);
+            if (f.status !== "going") return { note: `nothing more asked: ${stepsOf(f)}` };
+            const answers = { rules: () => rulesAnswer("the-amazing-race", "ZT Love Shack"), scores: scoresAnswer, cast: () => castAnswer(["Gia Heart", "Hal Rose", "Ivy Kiss", "Jon Date", "Kay Vow", "Lou Ring", "Max Flirt"]), episodes: recapAnswer };
+            if (!answers[f.step]) return { note: `no answer for the step it's on: ${stepsOf(f)}` };
+            if (!(await p.locator("[data-ask-ai]").count()) && !(await p.locator("[data-fill-paste], [data-cast-coming-paste], [data-episodes-coming-paste]").count())) return { note: `no "Ask ChatGPT yourself" on the sheet any more, the job still going: ${stepsOf(f)}` };
+            const out = await trip(answers[f.step])(p);
+            await p.waitForTimeout(2500);
+            return { note: `${out.note}; then the job: ${stepsOf(await steady(p))}` };
+          },
+          wait: 1500,
+          check: async (a, bf, p) => ({ ok: true, note: `reads: "${await says(p, 300)}"` }),
+        })),
+        { you: "Look at what's left", expect: "Ready to play: I can start a game on it", do: async (p) => { await p.keyboard.press("Escape").catch(() => {}); await p.waitForTimeout(800); await go(`${BASE}/show/${await shackId()}/episodes`)(p); }, wait: 2000, check: async (a, bf, p) => { const f = await fill(p); const asks = (await pool.query("SELECT count(*)::int AS n FROM research_asks WHERE season_id = $1", [await shackId()]).catch(() => ({ rows: [{ n: "?" }] }))).rows[0].n; return { ok: f.status === "done", note: `the job: ${stepsOf(f)}; episodes' results queued for our bot (which is away): ${asks}; reads: "${await says(p, 420)}"` }; } },
+        { you: "Open its Games tab", expect: "Start a game", do: async (p) => go(`${BASE}/show/${await shackId()}/games`)(p), wait: 2000, check: async (a, bf, p) => ({ ok: /start a game/i.test(await pageSays(p)), note: `reads: "${await says(p, 360)}"` }) },
+      ]);
+
+      // The copy-only sheet (recaps.tsx PasteSheet): a followed show, watched through Leg 3, no write-ups, no job going. Set by
+      // hand, as it is weeks after a show was added and the clock never wrote them.
+      if (await shackId()) {
+        await pool.query("DELETE FROM research_asks WHERE season_id = $1", [shack]).catch(() => {});
+        await pool.query("DELETE FROM season_fills WHERE season_id = $1", [shack]).catch(() => {});
+        await pool.query("UPDATE season_episodes SET summary = NULL, headline = NULL WHERE season_id = $1", [shack]);
+        await pool.query("UPDATE show_follows SET seen_through = 3 WHERE season_id = $1 AND user_id = $2", [shack, fx.users.alex]);
+      }
+      await scenario("diy-writeups-copy", "A show the couch only watches: three legs seen, no write-ups", "Weeks on: nothing wrote them. The card offers copy and paste, and it's a different sheet from the results one.", a4, [
+        { you: "Open its Episodes tab", expect: "A way to get what happened", do: async (p) => go(`${BASE}/show/${await shackId()}/episodes`)(p), wait: 2000, check: async (a, bf, p) => ({ ok: (await p.locator("[data-recaps]").count()) > 0, note: `the card: "${((await p.locator("[data-recaps]").first().innerText().catch(() => "")) || "no card").replace(/\s+/g, " ").slice(0, 420)}"` }) },
+        { you: "Tap \"Our bot's away: copy and paste instead\"", expect: "The same sheet as results: Open in ChatGPT, then paste", do: async (p) => { await p.locator("[data-recaps-paste]").first().scrollIntoViewIfNeeded({ timeout: 6000 }); await p.locator("[data-recaps-paste]").first().click({ timeout: 6000 }); }, wait: 2500, optional: true, check: async (a, bf, p) => ({ ok: (await p.locator("[data-ai-open]").count()) > 0, note: `Open in ChatGPT: ${await p.locator("[data-ai-open]").count()}; reads: "${await says(p, 620)}"` }) },
+        { you: "Tap Copy the question", expect: "Copied, and told where to take it", do: (p) => p.locator("[data-paste-copy]").first().click({ timeout: 6000 }), wait: 1500, optional: true, check: async (a, bf, p) => ({ ok: a.toasts.length > 0, note: `the question copied is ${(await clip(p)).length.toLocaleString("en-US")} characters; nothing opens ChatGPT: she finds it herself, pastes the question, sends, copies the answer, comes back` }) },
+        { you: "Paste something that isn't the answer, Save", expect: "It says what's wrong with it", do: async (p) => { await p.locator("[data-paste-answer]").first().fill("Sure! Leg 1 was a wild one.", { timeout: 6000 }); await p.locator("[data-paste-save]").first().click({ timeout: 6000 }); }, wait: 2500, optional: true, check: async (a, bf, p) => ({ ok: dialogOpen(a), note: `reads: "${await says(p, 420)}"; says: ${a.toasts.join(" / ") || "nothing"}` }) },
+        { you: "Paste the real answer, Save", expect: "The write-ups are in", do: async (p) => { const q = await clip(p); await p.locator("[data-paste-answer]").first().fill(recapAnswer(q), { timeout: 6000 }); await p.locator("[data-paste-save]").first().click({ timeout: 6000 }); }, wait: 3500, optional: true, check: async (a, bf, p) => ({ ok: (await pool.query("SELECT count(*)::int AS n FROM season_episodes WHERE season_id = $1 AND summary IS NOT NULL", [shack])).rows[0].n > 0, note: `says: ${a.toasts.join(" / ") || "nothing"}` }) },
+      ]);
+    } finally {
+      await a4.close().catch(() => {});
+    }
+  } finally {
+    await tv.close().catch(() => {});
+    if (was[0]) await pool.query("UPDATE show_seasons SET premiere_date = $2, air_time = $3 WHERE id = $1", [sid, was[0].premiere_date, was[0].air_time]).catch(() => {});
+  }
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------
 
 function writeNotes() {
   const md = [`# Walkthrough at ${W} px (${new Date().toISOString().slice(0, 16).replace("T", " ")})`, ""];
@@ -2494,6 +2914,7 @@ function writeNotes() {
     if (WORLDS.includes("busy")) await busyWorld(pool);
     if (WORLDS.includes("spoil")) await spoilWorld(pool);
     if (WORLDS.includes("create")) await createWorld(pool, fx);
+    if (WORLDS.includes("diy")) await diyWorld(pool, fx);
   } finally {
     writeNotes();
     if (!args.includes("--keep")) await fixture.down(pool);
