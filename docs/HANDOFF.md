@@ -302,9 +302,9 @@ Newest first. The plan or archive section named holds the detail.
   results card, sheet and return page exist as real parts on made-up states (dev-only `/welcome/diy-results`; story
   https://claude.ai/artifact/TKUMU7xVC7DBBX44kRduBy); the one line ChatGPT gets no longer names the app (a commit of its own,
   pushed alone 2026-12-14, live). **Check the results** (2026-12-14, PLAN-diy's section of that name) is built on the desk's
-  Episode page and pushed 2026-12-14 (with migration 0476, no rehearsal, on the user's word): one tap reads the show's own sources and says what's missed and wrong by person, one button
+  Episode page and pushed 2026-12-14 (with migration 0478, no rehearsal, on the user's word): one tap reads the show's own sources and says what's missed and wrong by person, one button
   corrects it with a Tell players switch and Undo; an AI is the chain's last link, by our bot or by carrying the question to
-  ChatGPT yourself (the ask kept on the server, its link landing on `/r`: round 1's steps 1 and 2, migration 0476). The
+  ChatGPT yourself (the ask kept on the server, its link landing on `/r`: round 1's steps 1 and 2, migration 0478). The
   user's Episode 12 correction in production is theirs to make through it (checked against `.ui-atlas/sources/ep12-merged.json`). Its story: https://claude.ai/artifact/MsovyKwif3CRRbKe3GEYU4
   (the user's look and four choices pending). Next: the by-hand link tried on a phone against production, then round 1's
   step 3 on. Measuring tool: `scripts/dev-test/diy-phone-test.js` (the PC's bot; count only ChatGPT's answers).

@@ -429,7 +429,7 @@ batch (results-check-shape.md). Story frames: `.ui-atlas/stories/results-check/`
 its page is built by `spec.py` there and `story-build.py`). The story, as shown to the user 2026-12-14:
 https://claude.ai/artifact/MsovyKwif3CRRbKe3GEYU4.
 
-**Built** (branch e3-midseason, not pushed):
+**Built** (pushed 2026-12-14):
 
 | Piece | Where |
 |---|---|
@@ -441,7 +441,7 @@ https://claude.ai/artifact/MsovyKwif3CRRbKe3GEYU4.
 | Undo: the whole fix back, quiet if the fix was (or inside the hold) | `restoreFix`, `desk-undo.ts` type `fix` |
 | A stale fix is refused (the games moved since the check) | `version` |
 | The AI's look, by our bot: asked only the checklist questions no source answers (the whole standard question when no source had the episode), read dry, a `soft` source | `checkResults(..., { ai: true })`, `?ai=1` |
-| The AI's look by hand (**round 1's steps 1 and 2, built**): the same cut-down question in codes, parked as a brief, the ask kept with its book; ChatGPT's link lands on `/r`, the address read once and kept on the ask; a desk admin signed in there goes straight back to the episode (`?ask=<run>`), anyone else gets a plain page and the waiting sheet picks it up | migration `0476_ai_asks.sql`, `src/lib/server/ai-asks.ts`, `askYourself`, `src/app/r/route.ts`, `/welcome/answer` |
+| The AI's look by hand (**round 1's steps 1 and 2, built**): the same cut-down question in codes, parked as a brief, the ask kept with its book; ChatGPT's link lands on `/r`, the address read once and kept on the ask; a desk admin signed in there goes straight back to the episode (`?ask=<run>`), anyone else gets a plain page and the waiting sheet picks it up | migration `0478_ai_asks.sql`, `src/lib/server/ai-asks.ts`, `askYourself`, `src/app/r/route.ts`, `/welcome/answer` |
 | The row and the sheet | `src/new/desk/results-check.tsx`, on the desk's Episode page (`episode.tsx`) |
 | The toast's Undo takes no tap in its first half second (it rises where the button was) | `src/new/ui/toast.tsx` |
 
@@ -471,9 +471,9 @@ the admin flow so longer wait times isnt a concern", "whats the best uiux decisi
 every time; Paste an answer stays on the desk under Answers until every show has another way.
 
 **Left:**
-1. **The push** (on the user's word, never a Wednesday): it carries migration 0476, so the deploy rehearsal on a copy of
-   production first; then the user's own Episode 12 correction through the sheet, checked against
-   `.ui-atlas/sources/ep12-merged.json`, and the by-hand link tried on a phone.
+1. **Pushed 2026-12-14** (migration 0478, no rehearsal, on the user's word). Still to do on production: the user's own
+   Episode 12 correction through the sheet, checked against `.ui-atlas/sources/ep12-merged.json`, and the by-hand link
+   tried on a phone (a brief on localhost can't be read by ChatGPT, so it was only tried with the PC's bot standing in).
 2. What a link can't carry (an answer in words: an advantage's name, "anything else notable") is only our bot's; and the
    season's own added moments ride the checklist only where they're in it (to confirm on a season that has some).
 3. A count set by hand (a stepper), a count the sources give differently (said on the person's level, not changed), a

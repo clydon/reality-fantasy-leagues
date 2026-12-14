@@ -2,7 +2,7 @@ import { randomInt } from "crypto";
 import { readAnswer } from "@/lib/game/formats/answer-codes.js";
 import { pool } from "./db";
 
-// An ask someone carries to ChatGPT themselves (db/migrations/0476_ai_asks.sql; docs/PLAN-diy.md round 1, steps 1 and 2):
+// An ask someone carries to ChatGPT themselves (db/migrations/0478_ai_asks.sql; docs/PLAN-diy.md round 1, steps 1 and 2):
 // the question's codes are kept here with who asked and about what, and the address ChatGPT's link opens brings the answer
 // home (src/app/r/route.ts), read from the address alone, once.
 
