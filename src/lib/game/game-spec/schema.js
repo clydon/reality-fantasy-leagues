@@ -68,7 +68,9 @@
 //            points, lives?, buyback?, mulligans? } (Survival Pool. A10 part 2: lives n, a wrong pick (or none) costs one and at
 //            none you're out, no more picks; buyback { times, before: { phase } | { episode } | null, cost }, someone out in an
 //            episode before then is back in from the next with one life, `cost` points off their total, `times` in a game;
-//            mulligans n, your first n wrong picks forgiven: no life lost, the streak carries on) | { by: 'lines', points? }
+//            mulligans n, your first n wrong picks forgiven: no life lost, the streak carries on. ways ['Banished'], a pool that stays
+//            in counting only those exits (docs/PLAN-at-risk.md): someone who leaves any other way is still a right pick; left out,
+//            anyone who leaves. The finale's is the same either way: only the winner survives it) | { by: 'lines', points? }
 //            (bingo: each line `points`, 1 when it's left out: A9)
 //            | { by: 'answers', parlays?, lives?, livesOn? } (only the ask's questions: Weekly Calls, a game of questions. A9's
 //            parlays: [{ of: [question ids], times }], someone right on every one of them in the same window has their points
@@ -482,7 +484,9 @@ const VOCAB = {
 //   settle  shows:
 //             { by: 'results', take: winner | out | placed | top | stays, place? } out: who goes home in the episode (a
 //               group answer: the groups they were on); asked once, the first to go in the game; over a window (A7),
-//               anyone who went home in it; stays: who doesn't (an episode's: asked each); winner, placed and top are the
+//               anyone who went home in it; stays: who doesn't (an episode's: asked each); both can count only some ways out
+//               (`ways`: ['Banished'], the exits' own names, docs/PLAN-at-risk.md): an episode nobody leaves that way is void for
+//               who went home, and everyone stays; winner, placed and top are the
 //               season's: asked once, in a game that runs to the season's end; placed: who finished `place`th, top: in
 //               the top `place`
 //             { by: 'moment', moment: id, take: happened | count | who | most | first } in the episode (asked once, over
@@ -2567,6 +2571,8 @@ function sizesOf(s) {
  *   ctx.jury     false when no jury decides the finale: no jury vote split (A8)
  *   ctx.votes    (A14 part 3) false when nobody on the show is voted out by the others' votes (a cast's vote that sends someone
  *                home): no bounty
+ *   ctx.ways     the ways the show sends someone home, where it has two or more ([{ id, word, exits }]: ways-out.ts waysHome), for a
+ *                game that counts only some (score.ways, settle.ways). Left out: not checked
  *   ctx.games    (A10 part 4) the couch's games on the show's earlier seasons (ids, or { id }): keepers come from one of them
  *   ctx.pool     (A10 part 1) how many can be drafted where the game drafts (the cast still in then), and ctx.couch how many
  *                people are on its couch: an exclusive draft has to cover every pick (covers: the 9:10 PM decision), else it's
@@ -3061,6 +3067,11 @@ function questionProblems(q, at, s, ids, league) {
     if (each) add('each', 'A question about each person is about each of them: not one, nor the next one voted out');
     if (st.about === 'votedOut' && (q.asked !== 'each' || windowed(q))) add('asked', "The next one voted out is an episode's: ask it each episode");
   }
+  // docs/PLAN-at-risk.md: only some ways out, for who goes home or who stays.
+  if (st.ways !== undefined) {
+    if (how !== 'results:out' && how !== 'results:stays') add('settle.ways', 'Only who goes home, or who stays, counts some ways out');
+    else if (!waysList(st.ways)) add('settle.ways', WAYS_SHAPE);
+  }
   // B0: a question in your own words (own) settled by the couch's word: one answer for it, never asked of each one, against the bot
   // or as a leg of your own answers; a unit says what an over/under or a number counts in.
   if (q.own !== undefined && typeof q.own !== 'boolean') add('own', 'own is true or false');
@@ -3244,7 +3255,7 @@ const KEYS = {
   budget: ['total', 'floor', 'ceiling', 'gone', 'fallback', 'trade', 'left'],
   trade: ['fee'],
   second: ['fallback'],
-  score: { moments: ['by', 'points', 'captain', 'times', 'multiply', 'only', 'hits', 'bounty', 'roles', 'twist'], place: ['by', 'reverse', 'multiply', 'bounty', 'roles'], survive: ['by', 'means', 'points', 'lives', 'buyback', 'mulligans'], lines: ['by', 'points'], answers: ['by', 'parlays', 'lives', 'livesOn', 'saves', 'bank'], stages: ['by'], stats: ['by', 'points', 'byPosition', 'byPlace', 'byFormat', 'categories', 'captain', 'times'], squares: ['by', 'pays', 'empty', 'unread'] },
+  score: { moments: ['by', 'points', 'captain', 'times', 'multiply', 'only', 'hits', 'bounty', 'roles', 'twist'], place: ['by', 'reverse', 'multiply', 'bounty', 'roles'], survive: ['by', 'means', 'points', 'lives', 'buyback', 'mulligans', 'ways'], lines: ['by', 'points'], answers: ['by', 'parlays', 'lives', 'livesOn', 'saves', 'bank'], stages: ['by'], stats: ['by', 'points', 'byPosition', 'byPlace', 'byFormat', 'categories', 'captain', 'times'], squares: ['by', 'pays', 'empty', 'unread'] },
   pay: ['at', 'points'],
   buyback: ['times', 'before', 'cost'],
   before: ['phase', 'episode'],
@@ -3276,7 +3287,7 @@ const KEYS = {
   draft: ['at', 'timer', 'away', 'opens'],
   bets: ['points'],
   question: ['id', 'ask', 'answer', 'points', 'settle', 'asked', 'closes', 'pick', 'from', 'line', 'options', 'each', 'every', 'over', 'within', 'chips', 'pairs', 'wager', 'odds', 'split', 'share', 'rollover', 'shrink', 'opens', 'fallback', 'beat', 'legs', 'pays', 'card', 'draw', 'rounds', 'confidence', 'shown', 'own', 'unit'],
-  settle: ['by', 'take', 'moment', 'role', 'phase', 'stat', 'place', 'fact', 'of', 'tie', 'source', 'after', 'who', 'about'],
+  settle: ['by', 'take', 'moment', 'role', 'phase', 'stat', 'place', 'fact', 'of', 'tie', 'source', 'after', 'who', 'about', 'ways'],
   beat: ['by', 'none'],
 };
 /** The paths of keys a spec has that no game spec does. */
@@ -3677,6 +3688,19 @@ function keepProblems(k, s) {
   return out;
 }
 
+/** Which ways out a game counts (score.ways, settle.ways): the exits' own names, each once; the words when it isn't that. */
+const waysList = (v) => Array.isArray(v) && v.length > 0 && v.length <= 12 && v.every((x) => typeof x === 'string' && x.length > 0 && x.length <= 60) && new Set(v).size === v.length;
+const WAYS_SHAPE = "Which ways out count: the show's own names for them";
+/** Ways out this show can't settle a game by (ctx.ways, where the reader said them): each its own words. */
+function wayProblem(ways, ctx) {
+  if (!waysList(ways) || !Array.isArray(ctx.ways)) return [];
+  const known = new Set(ctx.ways.flatMap((w) => (isObj(w) && Array.isArray(w.exits) ? w.exits : [])));
+  const odd = ways.filter((x) => !known.has(x));
+  return odd.length ? [known.size ? `"${odd[0]}" isn't one of the ways this show sends someone home: ${[...known].join(', ')}` : 'This show sends people home one way, so there are no ways out to choose'] : [];
+}
+/** A pool's ways out (score.ways), or null: anyone who leaves. */
+const poolWays = (s) => (isObj(s) && isObj(s.score) && s.score.by === 'survive' && s.score.means !== 'scores' && waysList(s.score.ways) ? s.score.ways : null);
+
 /**
  * A pool's lives, buyback and mulligans (A10 part 2: score.lives, .buyback, .mulligans), as [[at, problem]]: lives 1 to
  * MAX_LIVES; mulligans 1 to MAX_MULLIGANS; a buyback { times: 1 to MAX_BUYBACKS, before: { phase: id } | { episode: n } | null
@@ -3686,6 +3710,11 @@ function keepProblems(k, s) {
  */
 function poolProblems(score, s, league) {
   const out = [];
+  // docs/PLAN-at-risk.md: only some ways out, a pool that stays in's.
+  if (score.ways !== undefined) {
+    if (score.means === 'scores') out.push(['.ways', 'A pick that survives by scoring counts no ways out']);
+    else if (!waysList(score.ways)) out.push(['.ways', WAYS_SHAPE]);
+  }
   if (score.lives !== undefined && !(isInt(score.lives, 1) && score.lives <= MAX_LIVES)) out.push(['.lives', `A pool has 1 to ${MAX_LIVES} lives`]);
   if (score.mulligans !== undefined && !(isInt(score.mulligans, 1) && score.mulligans <= MAX_MULLIGANS)) out.push(['.mulligans', `A pool forgives 1 to ${MAX_MULLIGANS} wrong picks`]);
   // C2 part 4b: ranked by its points (or head to head on them), a wrong pick costs nothing a mulligan could forgive (no streak
@@ -4624,6 +4653,7 @@ function settleProblems(s, ctx, opts) {
     if (at < 0) out.push(['score.buyback.before.phase', `"${score.buyback.before.phase}" isn't one of the season's phases`]);
     else if (at === 0) out.push(['score.buyback.before.phase', 'The first phase starts with Episode 1: nobody is out before it']);
   }
+  if (!opts.league && score.by === 'survive' && score.ways !== undefined) wayProblem(score.ways, ctx).forEach((p) => out.push(['score.ways', p]));
   if (get.by === 'pick' && get.second !== undefined && ctx.results === false) out.push(['get.second', "The show's results don't say who goes home, so nothing says a night sent two"]);
   // A14 part 3: a bounty needs a vote that sends someone home, with who voted for whom (research's, at Survivor's Tribal Council or
   // The Traitors' Round Table).
@@ -4734,6 +4764,7 @@ function settleProblems(s, ctx, opts) {
     if (st.by === 'results' && ctx.results === false) out.push([`ask[${i}].settle`, "The show's results don't say who goes home or wins"]);
     else if (st.by === 'results' && ['winner', 'placed', 'top', 'split'].includes(st.take) && ctx.winner === false) out.push([`ask[${i}].settle`, "Nobody wins this show: its results don't crown a winner"]);
     else if (st.by === 'results' && st.take === 'split' && ctx.jury === false) out.push([`ask[${i}].settle`, 'A jury vote split needs a finale a jury decides']);
+    if (!opts.league && st.ways !== undefined) wayProblem(st.ways, ctx).forEach((p) => out.push([`ask[${i}].settle.ways`, p]));
     // B0: the next one voted out needs a show that votes people out (ctx.votes).
     if (((st.by === 'results' && st.take === 'votes') || st.about === 'votedOut') && ctx.votes === false) out.push([`ask[${i}].settle`, "Nobody on this show is voted out by the others' votes"]);
     // Each person's points by the game's rules (A8): every moment that scores in them is one research answers.
@@ -5074,7 +5105,7 @@ function stagedWaits(s) {
 module.exports = {
   SPEC_VERSION, VOCAB, TAKES, SETTLES_FOR, SEASON_TAKES, EACH_SETTLES_FOR, NAMES, NUMBERS, MAX_WINDOW, LATE_HOURS, windowed,
   RANKS, MAX_ORDER, MAX_WITHIN, MAX_CHIPS, MAX_PAIRS, WAGERS, WAGER_TOTAL, ODDS, oddsTimes, MAX_SPLIT, SPLIT_LEAST, SPLIT_STEP, splitBet, MAX_BANK, BANK, MAX_BONUS, BONUS_LINE, bankOf, drawsOnBank, isTicket, ticketOf, MAX_TICKET_LEGS, MAX_PAYS, TICKET, SHARES, SHRINK_PER, LEGS, MAX_LEGS, MAX_TIMES, MAX_WHEN, WHEN, MAX_JOINED, JOINED, multipliersOf, MAX_BOUNTY, BOUNTY, bountyOf, MAX_ROLE_SEATS, MAX_ROLE_POINTS, MAX_ROLE_NAME, ROLES, rolesOf, MAX_TWISTS, MAX_TWIST_NAME, MAX_TWIST_HOURS, TWIST, twistOf, PRESETS, PRESET_TYPES, TYPE_PRESETS, PRESET_LABELS, NO_WAIVERS, DRAFT_ROOM,
-  MAX_GROUP_SLOTS, GROUP_SLOTS, covers, poolFilter, poolCount, inFilter, MAX_LIVES, MAX_BUYBACKS, MAX_MULLIGANS, MAX_BUYBACK_COST, BUYBACK, SECOND_PICK, NEVER, poolParts,
+  MAX_GROUP_SLOTS, GROUP_SLOTS, covers, poolFilter, poolCount, inFilter, MAX_LIVES, MAX_BUYBACKS, MAX_MULLIGANS, MAX_BUYBACK_COST, BUYBACK, SECOND_PICK, NEVER, poolParts, poolWays,
   DRAFT_ACROSS, DRAW_OWN, spreadBounds, needsProblems, slotsProblems, MAX_BUDGET, BUDGET, CAP, AUCTION, MAX_BIDS, ceilingFor, budgetParts, TRADE, MARKET_LEFT,
   marketWaivers, marketOf, waiverOwnOf, waiverMoves, KEEP, keepParts, SEATS, MAX_SEAT_PEOPLE, seatPeople, teamsOf,
   MAX_RACE, MAX_CUTS, MAX_CUT_OUT, CUT, CUT_AT, knockoutParts, DRAFT_END, POOL_END, ANSWERS_END, COOP, answerParts, livesQuestion, questionsGame, isPool, poolByPoints,

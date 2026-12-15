@@ -18,7 +18,7 @@
 //
 // Pure CommonJS, like ./schema.js.
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS on purpose, see ./schema.js */
-const { LINE_GAME, CARD_OUT_HOURS, PRESET_LABELS, NAMES, fullSpec, countKind, presetOf, sameValue, own, spanStart, spanEnd, spanEndPhase, playsAs, callsAsk, finaleIn, draftQuestions, betsFit, poolParts, budgetParts, keepParts, seatPeople, knockoutParts, answerParts, livesQuestion, matchupParts, categoryParts, squaresParts, ordinalWord, questionsGame, poolByPoints, teamParts, handicapParts, stageOn, ON_CHANGE, nextStageAts, fallsTo, stageSide, mainCount, stageAlongside, stageSeason, seasonKey, sameSeason, isPlayers, isBeat, waiverOwnOf, waiverMoves, weekParts, momentsPick, bankOf, oddsTimes, splitBet, isTicket, ticketOf, rolesOf, twistOf, poolFilter, cardOf, isCardQuestion, onlyCard, questionLines, lifeRides, askOf: linesOf, OUTSIDE } = require('./schema.js');
+const { LINE_GAME, CARD_OUT_HOURS, PRESET_LABELS, NAMES, fullSpec, countKind, presetOf, sameValue, own, spanStart, spanEnd, spanEndPhase, playsAs, callsAsk, finaleIn, draftQuestions, betsFit, poolParts, poolWays, budgetParts, keepParts, seatPeople, knockoutParts, answerParts, livesQuestion, matchupParts, categoryParts, squaresParts, ordinalWord, questionsGame, poolByPoints, teamParts, handicapParts, stageOn, ON_CHANGE, nextStageAts, fallsTo, stageSide, mainCount, stageAlongside, stageSeason, seasonKey, sameSeason, isPlayers, isBeat, waiverOwnOf, waiverMoves, weekParts, momentsPick, bankOf, oddsTimes, splitBet, isTicket, ticketOf, rolesOf, twistOf, poolFilter, cardOf, isCardQuestion, onlyCard, questionLines, lifeRides, askOf: linesOf, OUTSIDE } = require('./schema.js');
 const { PLAYOFFS } = require('../sequence/bracket.js');
 /* eslint-enable @typescript-eslint/no-require-imports */
 
@@ -64,6 +64,8 @@ function wordsOf(ctx) {
     period: isObj(c.periods) && c.periods.word ? { word: c.periods.word, plural: c.periods.plural || `${c.periods.word}s` } : { word: 'period', plural: 'periods' },
     draws: new Map((Array.isArray(c.draws) ? c.draws : []).map((x) => (isObj(x) ? [x.key, x.label || x.key] : [x, x]))),
     phases: new Map((Array.isArray(c.phases) ? c.phases : []).filter(isObj).map((p) => [p.id, p.name || p.id])),
+    // docs/PLAN-at-risk.md: the show's word for each way out ("banished"), by its exit's name; unsaid, the exit's own name.
+    ways: new Map((Array.isArray(c.ways) ? c.ways : []).filter(isObj).flatMap((x) => (Array.isArray(x.exits) ? x.exits : []).map((e) => [e, x.word]))),
     // A12 part 2, inside a game in stages: a stage a format change starts says where it starts in these words, and the stage
     // before it runs until then.
     fromChange: typeof c.fromChange === 'string' ? c.fromChange : null,
@@ -82,6 +84,8 @@ function wordsOf(ctx) {
     winner: c.winner === true,
   };
 }
+/** docs/PLAN-at-risk.md: some ways out in the show's words: "banished", "banished or murdered". */
+const waysWord = (ways, w) => [...new Set(ways.map((x) => w.ways.get(x) || String(x).toLowerCase()))].join(' or ');
 /** BACKLOG 115: a pool's finale rule, said where the engine plays it (PickEmLogic.winnerFinale): a pool that stays in, on a show that
  *  crowns a winner, whose span reaches the finale (not one that ends at an episode or a phase, nor a stage's). */
 function finaleRule(s, w) {
@@ -557,11 +561,12 @@ function sentenceParts(s, w) {
     if (s.get.repeat === 'never') put(', never the same one twice', 'get');
     if (s.get.repeat === 'cycle') put(", nobody again until they've used everyone still in", 'get');
   } else if (by === 'pick') {
-    put(`everyone picks one ${w.castaway} to ${s.score.means === 'scores' ? 'score' : 'stay in'} each ${w.part}`, 'get');
+    const ways = poolWays(s);
+    put(`everyone picks one ${w.castaway} ${ways ? `who won't be ${waysWord(ways, w)}` : s.score.means === 'scores' ? 'to score' : 'to stay in'} each ${w.part}`, 'get');
     if (poolFilter(s)) put(`, ${poolPhrase(s, w)}`, 'pool');
     // A10 part 2: a second pick.
     const second = secondPickOf(s);
-    if (second) put(second.fallback === 'counts' ? ', and a second' : ', and a second that counts when two go home', 'get');
+    if (second) put(second.fallback === 'counts' ? ', and a second' : `, and a second that counts when two ${ways ? `are ${waysWord(ways, w)}` : 'go home'}`, 'get');
     // A11 part 2: a pick that never repeats.
     if (poolOf(s).never) put(', never the same one twice', 'get');
   } else if (by === 'card') {
@@ -926,7 +931,8 @@ function questionRule(q, w, each, ask, bank, s) {
   const votes = st.by === 'results' && st.take === 'votes';
   const void_ = st.about === 'votedOut'
     ? ` On a night two are voted out, it's the first; a night nobody is${votes ? ", or votes research can't confirm," : ''} doesn't count either way.`
-    : votes ? " A night research can't confirm the votes doesn't count either way." : '';
+    : votes ? " A night research can't confirm the votes doesn't count either way."
+      : Array.isArray(st.ways) && st.take === 'out' && q.asked === 'each' && q.each === undefined ? ` ${cap(article(w.part))} ${w.part} nobody is ${waysWord(st.ways, w)} doesn't count either way.` : '';
   // B0: the couch's word (couch-word.js: the couch's own moments' rule, the user's of 2026-12-07).
   const couch = st.by === 'couch' ? " The couch says what happened: whoever runs the game settles it, or two of you agreeing." : '';
   return `${when}${askOf(q)}${lined}${line}${void_}${couch}${from}${earn}${wager}${combineWords(q, w)}${apart}`;
@@ -1697,15 +1703,17 @@ function rulesOf(s, w) {
     if (!teamParts(s) && !matchupParts(s) && !weekParts(s)) rules.push('Most points wins.');
   } else if (by === 'pick') {
     at('each');
+    const ways = poolWays(s);
     rules.push(s.score.means === 'scores'
       ? `No draft. Before each ${w.part}, pick one ${w.castaway} you think scores in it.`
-      : `No draft. Before each ${w.part}, pick one ${w.castaway} you think stays in.`);
+      : ways ? `No draft. Before each ${w.part}, pick one ${w.castaway} you think won't be ${waysWord(ways, w)}.` : `No draft. Before each ${w.part}, pick one ${w.castaway} you think stays in.`);
+    if (ways) rules.push(`Only being ${waysWord(ways, w)} counts against you: if your pick leaves any other way, you're still right.`);
     // A10 part 2: a second pick, lives, a buyback, mulligans, last one standing.
     const second = secondPickOf(s);
     if (second) {
       rules.push(second.fallback === 'counts'
         ? `Pick a second ${w.castaway} beside the first: it counts the same way.`
-        : `You can pick a second ${w.castaway} beside the first. It counts on ${article(w.part)} ${w.part} two or more go home; on one where only one goes, it doesn't count, either way.`);
+        : `You can pick a second ${w.castaway} beside the first. It counts on ${article(w.part)} ${w.part} two or more ${ways ? `are ${waysWord(ways, w)}` : 'go home'}; on one where only one ${ways ? 'is' : 'goes'}, it doesn't count, either way.`);
     }
     // C2 part 4b: a pool ranked by its points, or head to head on them, counts a right pick's points and no streak.
     const points = poolByPoints(s);
@@ -2048,6 +2056,7 @@ function holdShort(s, w) {
     if (isNum(c.best)) return wholeTeam(s) ? `${how}, all count` : `${how}, best ${c.best} count`;
     return how;
   }
+  if (g.by === 'pick' && poolWays(s)) return `Pick 1 who isn't ${waysWord(poolWays(s), w)}`;
   if (g.by === 'pick') return s.score && s.score.by === 'survive' ? 'Pick 1 to stay in' : `Pick ${each || 1} to score`;
   if (g.by === 'card') return `New card each ${w.part}`;
   if (g.by === 'squares') return 'Squares';

@@ -4,12 +4,15 @@ import { momentsFor } from "./formats/rulebook-moments.js";
 import { castProperties, kindOf, partWord, withGender } from "./formats/rulebook-schema.js";
 import * as Spec from "./game-spec/index.js";
 import type { Question, SpecContext } from "./game-spec/index.js";
+import { waysHome } from "./ways-out";
 
 // A Prediction Sheet's questions, from the show's moments (docs/PLAN-start-a-game-gpt.md step A4 part 2): what Start a game
 // offers with taps, and what Backstage › Game settings switches on or off before the game starts. Only questions data settles
 // (game-spec specProblems' rule, checked here against the show's ctx, answers.ts questionContext):
 //
-//   Who goes home?            each episode, a person, 2 points    where someone goes home every episode
+//   Who goes home?            each episode, a person, 2 points    where someone goes home every episode; a show with two or more
+//                                                                  ways to send someone home asks each apart ("Who's murdered?",
+//                                                                  "Who's banished?": docs/PLAN-at-risk.md, the user 2026-12-15)
 //   <a moment>?               each episode, yes or no, 1 point    up to three of the show's most callable moments, research's
 //                                                                  (calls.ts callMoments: Call it's, never the couch's word)
 //   Who goes home first?      once, a person, 2 points            where someone goes home every episode
@@ -55,6 +58,8 @@ export function contextOf(book: CallBook): SpecContext {
     jury: blocks.season?.finale?.decidedBy === "juryVote",
     // A14 part 3: whether research says who voted for whom at a vote that sends someone home, for a bounty.
     votes: votesSomeoneOut(blocks),
+    // The ways the show sends someone home, where it has two or more (docs/PLAN-at-risk.md): a game can count only some of them.
+    ways: waysHome(blocks, book.aliases),
     // Cast properties (chunk 4): what the season's cast is sorted by, for a spread, a need or a pool by one; Gender every season has.
     properties: withGender(castProperties(blocks)).map((p) => ({ key: p.key, name: p.name, values: Array.isArray(p.values) ? [...p.values] : null, ...(p.flex ? { flex: p.flex } : {}), ...(p.plurals ? { plurals: p.plurals } : {}) })),
   };
@@ -104,7 +109,10 @@ export function questionChoices(book: CallBook, ctx: SpecContext): QuestionChoic
   const part = partWord(blocks).singular;
   const out: { q: Question; on: boolean; season: boolean }[] = [];
   const home = ctx.results !== false && goingHomeEachEpisode(blocks);
-  if (home) out.push({ q: { id: "out", ask: "Who goes home?", answer: "person", points: 2, asked: "each", closes: "start", pick: 1, from: "cast", settle: { by: "results", take: "out" } }, on: true, season: false });
+  const ways = ctx.ways ?? [];
+  if (home && ways.length >= 2)
+    for (const w of ways) out.push({ q: { id: `out.${w.id}`.slice(0, 40), ask: `Who's ${w.word}?`, answer: "person", points: 2, asked: "each", closes: "start", pick: 1, from: "cast", settle: { by: "results", take: "out", ways: [...w.exits] } }, on: true, season: false });
+  else if (home) out.push({ q: { id: "out", ask: "Who goes home?", answer: "person", points: 2, asked: "each", closes: "start", pick: 1, from: "cast", settle: { by: "results", take: "out" } }, on: true, season: false });
   callMoments(book, MOMENTS)
     .slice(0, MOMENTS)
     .forEach((m, i) =>

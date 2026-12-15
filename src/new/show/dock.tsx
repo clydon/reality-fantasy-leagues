@@ -600,7 +600,7 @@ function PlaceSave({ play, picks, seconds, saving, onSave }: { play: GameView[];
   const names = chosen.map((id) => castName(faceIn(g, id), g));
   const words = names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0];
   const short = chosen.length < p.each;
-  const empty = g.page.main === "ladder" ? "Choose who stays" : p.each > 1 ? (chosen.length ? `Choose ${p.each - chosen.length} more` : `Choose ${p.each}`) : "Choose one";
+  const empty = g.page.main === "ladder" ? (g.page.facts.waysOut ? `Choose who won't be ${g.page.facts.waysOut}` : "Choose who stays") : p.each > 1 ? (chosen.length ? `Choose ${p.each - chosen.length} more` : `Choose ${p.each}`) : "Choose one";
   if (!changed && saved.length)
     return (
       <p data-pick-saved className="mt-3 text-center text-[13.5px] text-muted-foreground">
@@ -1517,7 +1517,7 @@ function PoolPanel({ g, chosen, onPick, pieces, seasonId, couchId, league = null
           </span>
         ) : (
           <>
-            Who survives Episode {p.episode}? {p.streak ? `Streak ${p.streak}. ` : ""}Not someone you&rsquo;ve used.
+            {g.page.facts.waysOut ? `Who won't be ${g.page.facts.waysOut} in Episode ${p.episode}?` : `Who survives Episode ${p.episode}?`} {p.streak ? `Streak ${p.streak}. ` : ""}Not someone you&rsquo;ve used.
           </>
         )}
       </p>}

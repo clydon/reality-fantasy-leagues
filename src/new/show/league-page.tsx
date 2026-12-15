@@ -963,7 +963,7 @@ function PickEntry(p: LeagueProps) {
   const used = P.blocked.length;
   // A game played on a card (objectives, weeks won): the card says what scores (docs/design-round/objectives-page.md).
   const card = wg.card?.next && wg.card.next.episode === P.episode ? wg.card.next : null;
-  const rule = gl.main === "ladder" ? `Pick someone who stays. You can't repeat until you've used everyone: ${P.available.length} left this time round.` : card ? `Pick ${P.each === 1 ? "one" : P.each} for ${epName(show.words, P.episode, "short")}'s card: each objective one of them ticks scores for you, once${gl.design.value === "weeks" ? ", and whoever scores most wins the episode" : ""}.` : `Pick ${P.each === 1 ? "one" : P.each}. They score what they do in ${epName(show.words, P.episode, "short")}.`;
+  const rule = gl.main === "ladder" ? `Pick someone who ${wg.page.facts.waysOut ? `won't be ${wg.page.facts.waysOut}` : "stays"}. You can't repeat until you've used everyone: ${P.available.length} left this time round.` : card ? `Pick ${P.each === 1 ? "one" : P.each} for ${epName(show.words, P.episode, "short")}'s card: each objective one of them ticks scores for you, once${gl.design.value === "weeks" ? ", and whoever scores most wins the episode" : ""}.` : `Pick ${P.each === 1 ? "one" : P.each}. They score what they do in ${epName(show.words, P.episode, "short")}.`;
   const you = gl.you;
   return (
     <Panel due={n.state === "due"} data="pick">

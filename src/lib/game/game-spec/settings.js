@@ -340,6 +340,8 @@ function readSpec(st, copy) {
     if (Number.isInteger(st.poolLives) && st.poolLives >= 1) score.lives = st.poolLives;
     if (isObj(st.poolBuyback)) score.buyback = copy ? clone(st.poolBuyback) : st.poolBuyback;
     if (Number.isInteger(st.poolMulligans) && st.poolMulligans >= 1) score.mulligans = st.poolMulligans;
+    // docs/PLAN-at-risk.md: which ways out a pool counts (poolWays), when it isn't all of them.
+    if (!moments && Array.isArray(st.poolWays) && st.poolWays.length) score.ways = copy ? clone(st.poolWays) : st.poolWays;
     // A11 part 2: a pick that never repeats (poolRepeat), its fallback (poolFallback, else the default), and last one standing's
     // end (rankOneLeft, rankAllOut).
     const never = st.poolRepeat === 'never';
@@ -564,6 +566,7 @@ function settingsOf(spec) {
   out.poolLives = pool && s.score.lives !== undefined ? s.score.lives : undefined;
   out.poolBuyback = pool && isObj(s.score.buyback) ? clone(s.score.buyback) : undefined;
   out.poolMulligans = pool && s.score.mulligans !== undefined ? s.score.mulligans : undefined;
+  out.poolWays = pool && Array.isArray(s.score.ways) ? clone(s.score.ways) : undefined;
   out.poolSecond = pool && isObj(s.get.second) ? clone(s.get.second) : undefined;
   // C2 part 4b: a pool ranked by its points, or head to head (a pool's streak, the default, is said by none).
   out.poolRank = pool && POOL_RANKS.includes(s.rank.by) ? s.rank.by : undefined;
@@ -712,7 +715,7 @@ const PARTS = [
   // A12 part 2: how a game a format change moves takes the change.
   { fields: ['formatChanges'], read: (s) => (Array.isArray(s.stages) && isObj(s.extras) ? s.extras.changes || null : null) },
   { fields: ['ownershipMode', 'teamSize', 'activeSlots', 'benchSlots', 'bestBall', 'countAll', 'groupSlots', 'poolSecond', 'poolRepeat', 'poolFallback', 'poolEach', 'draftDraw', 'draftAcross', 'draftNeeds', 'draftIr', 'lineupSlots', 'draftAuction', 'draftBudget', 'draftKeep', 'squaresGet'], read: (s) => [s.get, s.count] },
-  { fields: ['eventPoints', 'statScoring', 'pickemCorrectPoints', 'poolSurvive', 'parlays', 'linePoints', 'captainTimes', 'pointsTimes', 'joinedTimes', 'bounty', 'secretRoles', 'twist', 'reverseOrder', 'poolScore', 'scoreOnly', 'scoreHits', 'poolLives', 'poolBuyback', 'poolMulligans', 'questionsLives', 'questionsLivesOn', 'questionsSaves', 'questionsBank', 'squaresScore'], read: (s) => s.score },
+  { fields: ['eventPoints', 'statScoring', 'pickemCorrectPoints', 'poolSurvive', 'parlays', 'linePoints', 'captainTimes', 'pointsTimes', 'joinedTimes', 'bounty', 'secretRoles', 'twist', 'reverseOrder', 'poolScore', 'scoreOnly', 'scoreHits', 'poolLives', 'poolBuyback', 'poolMulligans', 'poolWays', 'questionsLives', 'questionsLivesOn', 'questionsSaves', 'questionsBank', 'squaresScore'], read: (s) => s.score },
   { fields: ['poolRank', 'draftRank', 'draftRace', 'draftCut', 'rankOneLeft', 'rankAllOut', 'questionsRank', 'questionsRace', 'questionsCut', 'rankMatchups', 'rankTies', 'rankTeams', 'rankHandicap'], read: (s) => s.rank },
   { fields: ['allowLateJoiners', 'joinMode'], read: (s) => s.extras.join },
   { fields: ['lockedDown'], read: (s) => s.extras.lockedDown },

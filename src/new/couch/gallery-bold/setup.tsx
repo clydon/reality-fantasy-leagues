@@ -465,6 +465,7 @@ export function QuestionSetup(p: QuestionSetupProps) {
   const moment = k("moment");
   const about = k("about");
   const lineK = k("line");
+  const ways = k("ways");
   const ou = q.answer === "overUnder" && typeof q.line === "number";
   const votes = moment?.value === "votes";
   const counts = countsOf(q, p.stats, pg.cast);
@@ -550,6 +551,13 @@ export function QuestionSetup(p: QuestionSetupProps) {
           <Opened data="lastfive">
             <LastFive counts={counts} line={Number(q.line)} input={input} label={`Last ${Math.min(5, counts.length)} you've seen`} />
           </Opened>
+        )}
+        {/* docs/PLAN-at-risk.md: a guess at who goes home, on a show with two or more ways to leave. */}
+        {ways && (
+          <div data-setup-row="ways" className="px-3.5 py-2.5">
+            <PartLabel>{ways.label}</PartLabel>
+            <Seg data="ways" label={ways.label} options={(ways.options ?? []).map((o) => [String(o[0]), o[1]] as [string, string])} value={String(ways.value ?? "all")} onPick={(v) => set("ways", v)} />
+          </div>
         )}
         {asked && (
           <Row control data="asked" label="Asked" value={<span className="block w-[228px]"><Seg data="asked" label="Asked" options={askedOpts} value={askedValue === "each" ? "each" : "once"} onPick={(v) => set("asked", v)} /></span>} />

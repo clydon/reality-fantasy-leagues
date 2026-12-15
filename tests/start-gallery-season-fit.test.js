@@ -104,14 +104,19 @@ test("The Prediction sheet and the Betting pool still ask three things each epis
   for (const [name, pg] of OTHERS) {
     const [first, second] = biggest(pg);
     const sheet = plays("sheet", pg);
-    assert.deepEqual(sheet.ask.map((q) => q.id), ["boot", "imm", "idol"], name);
-    assert.deepEqual(sheet.ask.slice(1).map((q) => [q.settle.moment, q.ask]), [[first.id, `Who does it: ${first.label}?`], [second.id, `Does it happen: ${second.label}?`]], name);
+    // A show with two ways to send someone home asks them apart (docs/PLAN-at-risk.md), and its last moment makes room.
+    if (pg.ways.length) {
+      assert.deepEqual(sheet.ask.map((q) => q.ask), ["Who's murdered?", "Who's banished?", `Who does it: ${first.label}?`], name);
+    } else {
+      assert.deepEqual(sheet.ask.map((q) => q.id), ["boot", "imm", "idol"], name);
+      assert.deepEqual(sheet.ask.slice(1).map((q) => [q.settle.moment, q.ask]), [[first.id, `Who does it: ${first.label}?`], [second.id, `Does it happen: ${second.label}?`]], name);
+    }
     const bank = plays("bank", pg);
     assert.deepEqual(bank.ask.map((q) => q.id), ["boot", "imm", "idol", "ticket"], name);
     assert.deepEqual(bank.ask.find((q) => q.id === "ticket").settle.of, ["boot", "imm", "idol"], `${name}: the ticket's three legs`);
   }
   // Tied on points, the rulebook's order: The Traitors' advantage at the Mission (4) before being saved by a shield (4).
-  assert.deepEqual(gameOf("sheet", TRAITORS).ask.slice(1).map((q) => q.settle.moment), ["wonPower", "shieldSavedThem"]);
+  assert.deepEqual(gameOf("bank", TRAITORS).ask.slice(1, 3).map((q) => q.settle.moment), ["wonPower", "shieldSavedThem"]);
 });
 
 test("Objectives, Prop bets and Rotating host draw their cards from the season's own moments, as many as the base names", () => {

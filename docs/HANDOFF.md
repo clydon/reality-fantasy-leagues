@@ -20,6 +20,12 @@ puts its build notes in its plan, not here.
 ## Live (production = origin/master: the clock's episode write-ups fixed, pushed 2026-12-06 night)
 
 Newest first. The plan or archive section named holds the detail.
+- **Which way out counts** (2026-12-15; pushed on the user's word, "commit push now"; no migration). On a show with two ways to send
+  someone home (The Traitors) a survival pool or a guess at who leaves can count murders, banishments or any way out, and a prediction
+  sheet asks "Who's murdered?" and "Who's banished?" apart. Other shows and running games are unchanged.
+  [PLAN-at-risk.md](PLAN-at-risk.md); story https://claude.ai/artifact/XHVbCFqzvH9ihZcseMxsvn; left: BACKLOG 478, 479. Planned and
+  parked the same day: starting a game at a later episode without spoilers (BACKLOG 477, [PLAN-later-start.md](PLAN-later-start.md)),
+  part of which is a spoiler live today on the Join sheet.
 - **One matchup, made your way, and the quick way in** (pushed 2026-12-13 on the user's "Push to master", 20464023, from lane
   `rfl-sports-tape` branch `e3-matchup`; no migrations). Round e3x (BACKLOG 471: a one-game draft from both teams or one, positions
   with flexes, what scores, a captain, a bench, own pace's Show the score locking you in), projections (BACKLOG 472: Sleeper's NFL

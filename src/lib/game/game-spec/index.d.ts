@@ -153,7 +153,7 @@ export type SpecScore =
   | { by: "place"; reverse?: true; multiply?: SpecJoined[]; bounty?: SpecBounty; roles?: SpecRoles }
   /** A10 part 2: lives (a wrong pick costs one, out at none), a buyback (someone out before `before` is back in from the next
    *  episode with one life, `cost` points off their total, `times` in a game), mulligans (the first n wrong picks forgiven). */
-  | { by: "survive"; means: "staysIn" | "scores"; points: number; lives?: number; buyback?: PoolBuyback; mulligans?: number }
+  | { by: "survive"; means: "staysIn" | "scores"; points: number; lives?: number; buyback?: PoolBuyback; mulligans?: number; ways?: string[] }
   /** A9: points per line (1 when it's left out). */
   | { by: "lines"; points?: number }
   /** Only the ask's questions (A4): Weekly Calls (the show's calls), a game of questions. A9's parlays: someone right on every
@@ -251,7 +251,7 @@ export interface PoolBuyback {
 export type SpecSettle =
   /** out: who goes home (asked once: the first in the game; a group answer: the groups they were on); stays: who doesn't (an
    *  episode's); winner, placed (`place`th) and top (in the top `place`): the season's. */
-  | { by: "results"; take: "winner" | "out" | "placed" | "top" | "stays" | "order" | "split" | "outlast"; place?: number }
+  | { by: "results"; take: "winner" | "out" | "placed" | "top" | "stays" | "order" | "split" | "outlast"; place?: number; ways?: string[] }
   /** In the episode (asked once, over the game; over a window, A7): whether it happened, how many times (a per-unit moment's
    *  units), who it happened to (a group answer: their groups), who most (A6), first (A7: who, or which episode). */
   | { by: "moment"; moment: string; take: "happened" | "count" | "who" | "most" | "first" | "order" }
@@ -736,6 +736,9 @@ export interface SpecContext {
   jury?: boolean;
   /** A14 part 3: false when nobody on the show is voted out by the others' votes: no bounty. */
   votes?: boolean;
+  /** docs/PLAN-at-risk.md: the ways the show sends someone home, where it has two or more (ways-out.ts waysHome), for a game that
+   *  counts only some (score.ways, settle.ways). Left out: not checked. */
+  ways?: { id: string; word: string; exits: string[] }[];
   /** A13: false when the season's research writes no trivia (its trivia run off): no trivia question. Left out: it's written. */
   trivia?: boolean;
   /** A14 part 7: whether the season is linked to its TVmaze listing (an outside number, an episode's rating, needs it). Left out:
@@ -1263,6 +1266,8 @@ export interface PoolParts {
   allOut: "points" | "share" | "back" | null;
 }
 export function poolParts(spec: GameSpec | SpecInput | null | undefined): PoolParts | null;
+/** docs/PLAN-at-risk.md: the ways out a pool that stays in counts (score.ways, the exits' own names), or null: anyone who leaves. */
+export function poolWays(spec: GameSpec | SpecInput | null | undefined): string[] | null;
 /** G3 part 3b: who a game picks from beyond everyone still in (teams: ESPN team ids, positions: position group keys), or null. */
 export function poolFilter(spec: GameSpec | SpecInput | null | undefined): { teams?: string[]; positions?: string[] } | null;
 /** G3 part 3b: how many can be drafted as the exclusive count counts them (ctx.pool, or those of ctx.poolOf in a filter), or null. */

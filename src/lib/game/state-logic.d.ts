@@ -90,6 +90,8 @@ export interface PickEmHistoryRow extends PickEmOutcome {
   castawayId: string | null;
   /** A pick made ahead with backups (E3's pool): the one chosen, when a backup stood in for it (or nobody did: castawayId null). */
   cameInFor?: string;
+  /** docs/PLAN-at-risk.md: how a right pick left all the same, a way out this pool doesn't count ("Murdered"). */
+  leftAnyway?: string;
   streak: number;
   second?: PickEmOutcome & { castawayId: string; void?: boolean };
   lives?: number;
@@ -247,6 +249,8 @@ declare const StateLogic: {
     /** R1 part 3: whether a pick went home in an episode, as a pool that stays in grades it (on the finale, anyone but the
      *  winner did; false before its results). */
     wentHome(state: LeagueState, ep: Episode, castawayId: string): boolean;
+    /** docs/PLAN-at-risk.md: how someone left an episode when it's a way this pool doesn't count (score.ways), else null. */
+    leftAnyway(state: LeagueState, ep: Episode, castawayId: string | null | undefined): string | null;
     /** BACKLOG 115: the finale is winner-only for this game (a pool that stays in, on a show that crowns a winner). */
     winnerFinale(state: LeagueState): boolean;
     /** BACKLOG 115: the finale's episode (state.seasonEpisodes) when this game is winner-only there and its span reaches it; else null. */

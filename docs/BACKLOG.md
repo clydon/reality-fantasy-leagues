@@ -843,6 +843,30 @@ before its draft, Your moves tabs for a waiting stage, and a later stage's team 
 
 ### Start a game
 
+**477. Start a game at a later episode, without spoiling anything** (the user, 2026-12-15; parked the same day: "park this idea in
+the backlog"). Start a game never offers "Episode 2 to the end of the season" to someone who's watched nothing. The decided rule: a
+game opens for you once you've watched the episode before it starts; until then its team, lineups, picks and predictions are closed,
+behind one card ("Opens after Episode 1"). Plan, order and what must never show: [PLAN-later-start.md](PLAN-later-start.md). **Part
+of it is a spoiler live today:** joining a game that starts past where you are lists only who's still in (14 of 18 in the check), so
+its step 1 (a seat's mark is the lower of where you are and the episode before the start) is worth taking by itself.
+scripts/dev-test/check-later-start.js fails on it now and is the test. [L; step 1 alone S-M]
+
+**478. Which way out counts: the rough spots** (2026-12-15; backlogged by the user the same day; [PLAN-at-risk.md](PLAN-at-risk.md)
+part 1). On The Traitors a survival pool or a guess can count murders, banishments or both. Left:
+- A pool that counts one way out still reads "Pick who stays" in short titles: the strip, Tonight, Your moves and notifications
+  (strip.tsx, your-move.ts, moves.ts, push-events.ts). The game page, the pick sheet and the rules already say "won't be banished".
+- Computer players name the person most in danger for both "Who's murdered?" and "Who's banished?", so always the same one
+  (bot-logic.js). The second should be someone else.
+- Describe (a game typed in words) can't ask for it: "a pool where only banishments count" plays as any way out.
+[S each; the Describe one S-M, measured on its bank]
+
+**479. The "at risk" label** (the user's idea, 2026-12-15; backlogged by the user the same day; [PLAN-at-risk.md](PLAN-at-risk.md)
+part 2). When an episode ends on a cliffhanger, the people the show has named as at risk get a label wherever you pick: names said in
+the turret, votes when a Round Table is cut off, whoever is up for The Challenge's elimination. A label only: no bonus points, nobody
+blocked from being picked. It needs one new research question an episode, filed with the episode that named them. **Measure first:** ask
+it on finished episodes and see how often it gives the names, and how often only the person who left (which would spoil it); if it can't
+be trusted, stop there. The prompt's words are the user's to approve. [measure S; build M]
+
 **429. A fresh icon set for making a game (2026-12-07, parked by the user: "i can always give you updated icons later").** The 62
 game pictograms and the other graphics, each by code name with what it stands for and looks like now:
 [design-round/create-a-game-art.md](design-round/create-a-game-art.md) (and its page, https://claude.ai/artifact/RvCmQem9xBhWxCipMrWir8).

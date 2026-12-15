@@ -12,6 +12,7 @@ import { momentsFor } from "./formats/rulebook-moments.js";
 import type { RulebookBlocks } from "./formats/rulebook-schema";
 import { confirmedOf, counting, momentOf, standing as stands, type LiveResult } from "./live-results";
 import { shortFlags } from "../stats/words";
+import { leaveWords, waysBy, type Way } from "./ways-out";
 
 /** How long a call stays open by default, and the choices: minutes of each person's own clock. */
 export const SPANS_MIN = [1, 2, 5] as const;
@@ -215,18 +216,6 @@ const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 
 const lowerFirst = (s: string) => (s ? s[0].toLowerCase() + s.slice(1) : s);
 
 type Seg = { id: string; name: string; often?: string; phase?: string; decidedBy?: string; decides?: string };
-type Way = { id: string; name: string; means?: string; cause?: unknown };
-
-/** The segment's ways out (someone leaves because of it), from the rulebook's own blocks. */
-function waysBy(blocks: Partial<RulebookBlocks>, segment: string): Way[] {
-  return list(blocks.waysOut as Way[] | undefined).filter((w) => isObj(w) && w.means === "out" && isObj(w.cause) && (w.cause as { segment?: unknown }).segment === segment);
-}
-
-/** "Voted out" → "voted out"; "Banished as a Faithful" and "Banished as a Traitor" → "banished". */
-function leaveWords(ways: Way[]): string | null {
-  const words = [...new Set(ways.map((w) => lowerFirst(String(w.name || "").replace(/\s+as\s+(a|an|the)?\s*\S.*$/i, "").trim())).filter(Boolean))];
-  return words.length === 1 ? words[0] : null;
-}
 
 /** Whether a segment runs this episode: one of a single phase only in it (the finale only on the last episode). */
 function inPhase(seg: Seg, ctx: OffersCtx, ranges: ReturnType<typeof phaseRanges>): boolean {

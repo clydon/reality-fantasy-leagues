@@ -197,6 +197,8 @@ export function nightIn(game: GameRefIn, view: LeagueState, me: string, ep: Epis
     const c = row?.castawayId ? StateLogic.getCastaway(view, row.castawayId) : null;
     if (!row || row.correct === null) return { ...base, big: "Waiting", line: c ? `You picked ${first(c.name)}` : "No pick yet" };
     if (!c) return { ...base, big: "No pick", line: "Streak reset", missed: true };
+    // Right, and gone all the same: a way out this pool doesn't count (docs/PLAN-at-risk.md).
+    if (row.correct && row.leftAnyway) return { ...base, big: "Safe", line: `${first(c.name)}: ${row.leftAnyway.toLowerCase()}, which doesn't count here · streak ${row.streak}` };
     return row.correct
       ? { ...base, big: "Survived", line: `You picked ${first(c.name)} · streak ${row.streak}` }
       : { ...base, big: "Went home", line: `You picked ${first(c.name)} · streak reset` };
@@ -300,6 +302,8 @@ export interface RevealGame {
   /** A pool with lives: who else went out tonight (first names), how many are still standing after it, and whether this seat won by
    *  going out last (everyone out, nobody after it). */
   pool?: { out: string[]; standing: number; won?: boolean };
+  /** docs/PLAN-at-risk.md: the pool's pick is right and gone all the same: how they left, a way out this pool doesn't count. */
+  safe?: string;
   /** Who it's about, as plates: the pool's pick (`in` survived, `out` went home); Outlast's team, still in, `out` in this episode
    *  or `gone` before it (`outEp`). */
   /** The finale's call, how it went for you (round e3o): "You called it: Aubry · +3", "Your call: Joe · finished 2nd · +0", "No call". */
@@ -428,11 +432,12 @@ export function revealIn(game: GameRefIn, full: LeagueState, me: string, n: numb
       const poolNews = lives ? { out: field.filter((x) => x.p.id !== me && x.h.rows.some((r: { episode: number; out?: boolean }) => r.episode === n && r.out)).map((x) => first(x.p.name)), standing, won: lastOut } : undefined;
       part = {
         ...base,
-        title: !c ? (chose ? "No pick stood" : "No pick") : row.correct ? `${first(c.name)} survived` : `${first(c.name)} went home`,
-        line: stood ? (c ? `${stood} · ${streakLine}` : `${first(chose!.name)} and your backups had all gone`) : streakLine,
+        title: !c ? (chose ? "No pick stood" : "No pick") : row.correct ? (row.leftAnyway ? "Your pick is safe" : `${first(c.name)} survived`) : `${first(c.name)} went home`,
+        line: row.leftAnyway && c ? `${row.leftAnyway}, which doesn't count here · ${streakLine}` : stood ? (c ? `${stood} · ${streakLine}` : `${first(chose!.name)} and your backups had all gone`) : streakLine,
         streak: { from: before, to: row.streak },
         ...(lives ? { lives, pool: poolNews } : {}),
         ...(c ? { faces: [{ ...faceIn(after, c, n), fate: row.correct ? ("in" as const) : ("out" as const) }] } : {}),
+        ...(row.leftAnyway ? { safe: row.leftAnyway } : {}),
       };
     }
   } else if (pieces.hasRoster && !pieces.hasActiveRoster) {

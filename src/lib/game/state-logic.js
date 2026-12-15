@@ -238,10 +238,15 @@ function crownCap(state, k, markAt){
 // finale): { gone, won }, Sets of castaway ids, the exits its results record as going home and as winning (each winner, on a
 // show with several). On a night with a winner everyone else in it went home, a losing finalist's exit or none; on any other
 // night (every night, on a show nobody wins) whoever isn't among its exits stayed (wentHome).
-function nightOf(state, ep){
+// `ways` (docs/PLAN-at-risk.md): a game that counts only some ways out (the exits' own names): anyone who left another way isn't in
+// `gone`. The winner's night is the same either way.
+function nightOf(state, ep, ways){
   const w = formatOf(state).winnerExitMethod;
   const gone = new Set(), won = new Set();
-  ((ep && ep.events) || []).forEach(ev => (w != null && ev.method === w ? won : gone).add(ev.castawayId));
+  ((ep && ep.events) || []).forEach(ev => {
+    if(w != null && ev.method === w) won.add(ev.castawayId);
+    else if(!ways || ways.includes(ev.method)) gone.add(ev.castawayId);
+  });
   return { gone, won };
 }
 function wentHome(night, castawayId){ return night.won.size ? !night.won.has(castawayId) : night.gone.has(castawayId); }
@@ -5715,12 +5720,20 @@ class PickEmLogic {
   // or null for a pool with none of them (today's: a streak nobody is knocked out of). lives null: nobody's out.
   // Read the one way the words read them (game-spec poolParts), a buyback's defaults filled even on settings written by hand.
   static parts(state){ return Spec.poolParts(gameOf(state)); }
+  // The night as this pool counts it: anyone who left, or (score.ways, docs/PLAN-at-risk.md) only those who left one of its ways.
+  static night(state, ep){ return nightOf(state, ep, Spec.poolWays(gameOf(state))); }
+  // How someone left an episode when it's a way this pool doesn't count (their pick is right, and they're gone all the same), or null.
+  static leftAnyway(state, ep, castawayId){
+    if(!castawayId || !Spec.poolWays(gameOf(state)) || PickEmLogic.wentHome(state, ep, castawayId) || nightOf(state, ep).won.size) return null;
+    const ev = ((ep && ep.events) || []).find(e => e.castawayId === castawayId);
+    return ev ? ev.method : null;
+  }
   // Whether two or more went home in an episode: a night a second pick counts. Known only from its results (nothing at a lock
   // says a night is a double: the schedule doesn't, nor does a rulebook); a winner's exit isn't one going home.
-  static double(state, ep){ return nightOf(state, ep).gone.size >= 2; }
+  static double(state, ep){ return PickEmLogic.night(state, ep).gone.size >= 2; }
   // Whether a pick went home in an episode, as the pool grades it (nightOf: on the finale, anyone but the winner did). False
   // before its results; a pool that survives by scoring grades by points instead (scored), so this is a staying-in pool's.
-  static wentHome(state, ep, castawayId){ return wentHome(nightOf(state, ep), castawayId); }
+  static wentHome(state, ep, castawayId){ return wentHome(PickEmLogic.night(state, ep), castawayId); }
   // BACKLOG 115: whether the finale is winner-only for this game (nightOf), for its words to say so: a pool that stays in, on a show
   // that crowns a winner. (A pool that survives by scoring, or a show nobody wins, keeps the rule of every night.)
   static winnerFinale(state){ return gameOf(state).score.by === 'survive' && !PickEmLogic.byScore(state) && formatOf(state).winnerExitMethod != null; }
@@ -5838,7 +5851,7 @@ class PickEmLogic {
       // Correct = the picked person isn't among this episode's eliminations (or, surviving by scoring, scored in it). Derived
       // live from the episode rather than stored, so logging or undoing a result can't leave it stale. R1 part 3: only the
       // winner survives the finale (nightOf); a show nobody wins keeps the rule of every night.
-      const night = byScore ? null : nightOf(state, ep);
+      const night = byScore ? null : PickEmLogic.night(state, ep);
       const survived = (id) => !!id && (byScore ? PickEmLogic.scored(state, ep, id) : !wentHome(night, id));
       const row = { episode: ep.number, postMerge: !!ep.postMerge, castawayId: pick ? pick.castawayId : null, correct: false, points: 0, streak: 0 };
       // Who a backup stood in for (the reveal's "In for Charlie, gone Ep 5"), or the pick that had gone with nobody left to stand.
@@ -5852,6 +5865,9 @@ class PickEmLogic {
       const outcome = Seq.poolNight(t, judged, perCorrect);
       Object.assign(row, outcome.first);
       if(second) row.second = counts ? { castawayId: second, ...outcome.second } : { castawayId: second, correct: null, points: 0, void: true };
+      // Right, and gone all the same: a way out this pool doesn't count (docs/PLAN-at-risk.md), for the words to say it.
+      const how = byScore || !row.correct ? null : PickEmLogic.leftAnyway(state, ep, row.castawayId);
+      if(how) row.leftAnyway = how;
       row.streak = t.current;
       // A night that emptied their lives: bought back from the next episode, or out for good.
       const fate = Seq.poolEmptied(t, ep.number, parts && parts.buyback, n => PickEmLogic.canBuyBack(state, parts.buyback, n));
@@ -9486,6 +9502,8 @@ class AnswerLogic {
       // anyone else still in whose exit isn't recorded.
       const night = nightOf(state, ep);
       const out = [...night.gone, ...(night.won.size ? stillIn.filter(id => !night.won.has(id) && !night.gone.has(id)) : [])];
+      // How each of them left, for a question that counts only some ways out (docs/PLAN-at-risk.md).
+      const ways = new Map((ep.events || []).filter(e => e && night.gone.has(e.castawayId)).map(e => [e.castawayId, e.method]));
       let events = null;
       let who = null;
       let roleOf = null;
@@ -9518,7 +9536,7 @@ class AnswerLogic {
         votesAgainst = agrees ? new Map() : null;
         if(agrees) rec.votes.forEach(v => { if(Array.isArray(v) && v[0] !== v[1]) votesAgainst.set(v[1], (votesAgainst.get(v[1]) || 0) + 1); });
       }
-      episodes.set(ep.number, { out, events, who, in: stillIn, groups: new Map(group), roles: roleOf, points, votedOut, ...(votesAgainst === undefined ? {} : { votesAgainst }) });
+      episodes.set(ep.number, { out, ways, events, who, in: stillIn, groups: new Map(group), roles: roleOf, points, votedOut, ...(votesAgainst === undefined ? {} : { votesAgainst }) });
     });
     const winner = seasonWinner(state);
     const ended = seasonEnded(state);

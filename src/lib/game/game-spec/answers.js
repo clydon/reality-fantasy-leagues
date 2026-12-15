@@ -8,6 +8,7 @@
 //     over          the game is over (its season is, or its span's last episode has results)
 //     episodes      Map: episode number -> { out, events, who, in, groups, roles } for the game's own episodes with results.
 //                   out: who went home (castaway ids; the winner leaving by winning isn't going home), [] when nobody did,
+//                   ways: Map castaway id -> how each of them left (the exit's own name), for a question that counts some ways,
 //                   null while it isn't in; once the full results are in (null before): events, Map moment id -> how many
 //                   times it happened, who, Map moment id -> Map castaway id -> how many times it happened to them (a per-unit
 //                   moment's units: a couple's judges' points), and roles, Map castaway id -> their secret role as of it (a
@@ -121,6 +122,11 @@ function aboutWhom(st, e) {
   }
   return null;
 }
+/** Who went home in an episode as a question counts it: everyone who did, or (settle.ways, docs/PLAN-at-risk.md) only those who left
+ *  one of its ways (e.ways: each one's exit; someone with none recorded left none of them). */
+const goneIn = (st, e) => (Array.isArray(st.ways) ? e.out.filter((id) => e.ways instanceof Map && st.ways.includes(e.ways.get(id))) : e.out);
+/** "Nobody went home", or "Nobody was banished" for a question that counts one way out. */
+const nobodyWent = (st) => (Array.isArray(st.ways) ? `Nobody was ${st.ways.map((x) => String(x).toLowerCase()).join(' or ')}` : 'Nobody went home');
 /** B0 (PLAN-create-a-game.md): a question the couch's word settles, by facts.couch (the server's, couch-words.ts: couch-word.js's
  *  rule worked out for the window): known once settled, waiting until then ({ void }, a window a later rule voids). A person's
  *  answer is their id, a yes or no 'yes'/'no', a choice its option, a number or an over/under's count a number. */
@@ -290,18 +296,20 @@ function overWindow(q, w, facts) {
       for (const n of eps) {
         const e = at(n);
         if (!e || e.out === null) return WAITING;
-        if (e.out.length) return known(e.out, undefined, groupsIn(e.out, e));
+        const left = goneIn(st, e);
+        if (left.length) return known(left, undefined, groupsIn(left, e));
       }
-      return facts.over ? off('Nobody went home') : WAITING;
+      return facts.over ? off(nobodyWent(st)) : WAITING;
     }
     if (!w.ended || !eps.every((n) => { const e = at(n); return !!e && e.out !== null; })) return WAITING;
     const gone = [];
     const groups = [];
     for (const n of eps) {
-      gone.push(...at(n).out);
-      for (const g of groupsIn(at(n).out, at(n))) if (!groups.includes(g)) groups.push(g);
+      const left = goneIn(st, at(n));
+      gone.push(...left);
+      for (const g of groupsIn(left, at(n))) if (!groups.includes(g)) groups.push(g);
     }
-    return gone.length ? known(gone, undefined, groups) : off('Nobody went home');
+    return gone.length ? known(gone, undefined, groups) : off(nobodyWent(st));
   }
   // Every one of the window's episodes with its full results, once its end is known: what's only known at the end.
   const whole = w.ended && eps.every((n) => { const e = at(n); return !!e && e.events !== null; });
@@ -906,8 +914,9 @@ function verdictFor(q, episode, facts) {
   const e = facts.episodes.get(episode);
   if (st.by === 'results') {
     if (!e || e.out === null) return WAITING;
-    if (st.take === 'stays') return known(inAt(e).filter((id) => !e.out.includes(id)));
-    return e.out.length ? known(e.out, undefined, groupsIn(e.out, e)) : off('Nobody went home');
+    const left = goneIn(st, e);
+    if (st.take === 'stays') return known(inAt(e).filter((id) => !left.includes(id)));
+    return left.length ? known(left, undefined, groupsIn(left, e)) : off(nobodyWent(st));
   }
   if (!e || e.events === null) return WAITING;
   if (st.by === 'role') {
@@ -950,7 +959,7 @@ function eachVerdict(q, episode, facts) {
       const c = list.reduce((n, e) => n + (tally(e, st.moment).get(id) || 0), 0);
       each[id] = st.take === 'count' ? known([], c) : known([c > 0 ? 'yes' : 'no']);
     } else {
-      const out = list.some((e) => e.out.includes(id));
+      const out = list.some((e) => goneIn(st, e).includes(id));
       each[id] = known([(how === 'results:out' ? out : !out) ? 'yes' : 'no']);
     }
   }

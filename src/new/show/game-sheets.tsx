@@ -704,6 +704,8 @@ function nightWord(pk: NonNullable<Square["pick"]>): { word: string; tone: "good
   const k = nightKind(pk);
   if (k === null) return { word: pk.id ? "Waiting" : "No pick", tone: "quiet" };
   if (k === "home" && pk.correct !== false) return { word: "Wrong", tone: "plain" };
+  // Right, and gone a way this pool doesn't count (docs/PLAN-at-risk.md).
+  if (k === "stayed" && pk.leftAnyway) return { word: "Safe", tone: "good" };
   return { stayed: { word: "Stayed", tone: "good" as const }, home: { word: "Went home", tone: "plain" as const }, missed: { word: "Missed", tone: "plain" as const }, forgiven: { word: "Forgiven", tone: "quiet" as const }, bought: { word: "Bought back", tone: "plain" as const }, skipped: { word: "Skipped", tone: "quiet" as const } }[k];
 }
 
@@ -801,7 +803,7 @@ function PickBlock({ g, r, n, s, go }: BlockProps) {
   return (
     <>
       <Caption>{two ? "The picks" : "The pick"}</Caption>
-      <CastRow g={g} id={pk.id!} go={go} at={{ episode: n, holder: r.playerId }} line={`${two ? "Your pick · " : ""}${pk.correct === null ? "Still to be decided" : pk.correct ? "Stayed in" : "Went home"}`} end={pk.correct !== null ? <Tick ok={pk.correct} className="size-5 flex-none" /> : undefined} dim={pk.correct === false} />
+      <CastRow g={g} id={pk.id!} go={go} at={{ episode: n, holder: r.playerId }} line={`${two ? "Your pick · " : ""}${pk.correct === null ? "Still to be decided" : pk.correct ? (pk.leftAnyway ? `${pk.leftAnyway}, which doesn't count here` : "Stayed in") : "Went home"}`} end={pk.correct !== null ? <Tick ok={pk.correct} className="size-5 flex-none" /> : undefined} dim={pk.correct === false} />
       {two && (
         <CastRow
           g={g}

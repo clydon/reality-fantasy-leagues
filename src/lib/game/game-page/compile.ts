@@ -80,6 +80,8 @@ export interface PageFacts {
   perPick: number | null;
   buyback: { times: number; cost: number; before: string | null } | null;
   mulligans: number | null;
+  /** docs/PLAN-at-risk.md: the ways out a pool counts, as its words say them ("banished"), or null: anyone who leaves. */
+  waysOut: string | null;
   /** How a game in stages ranks overall. */
   overallBy: string | null;
   /** When its moves lock (closes): at the start, daily, weekly, each game. */
@@ -285,6 +287,7 @@ export function compileGame(spec: Obj): GamePage {
           }
         : null,
       mulligans: num(sc.mulligans),
+      waysOut: sc.by === "survive" && Array.isArray(sc.ways) && sc.ways.length ? sc.ways.map((x) => String(x).toLowerCase()).join(" or ") : null,
       overallBy: isObj(spec.overall) && typeof spec.overall.by === "string" ? spec.overall.by : null,
       closes: typeof spec.closes === "string" ? spec.closes : "start",
       cut: cut0 ? { every: num(at.every), episode: num(at.episode), phase: typeof at.phase === "string" ? at.phase : null, out: cut0.out === "half" ? "half" : num(cut0.out) } : null,

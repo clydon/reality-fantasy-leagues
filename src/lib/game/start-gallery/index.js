@@ -89,7 +89,7 @@ function pageFacts(page, extra = {}) {
   // Who's still in as the starter has seen them (the page's pack), for a question about one of them (B0).
   const pack = isObj(page) && isObj(page.pack) ? page.pack : null;
   const cast = (pack && Array.isArray(pack.cast) ? pack.cast : []).filter((c) => isObj(c) && c.id && c.in !== false).map((c) => ({ id: c.id, name: c.name || c.id }));
-  return { ...pg, show: ctx.show || extra.show || 'the show', phases: (Array.isArray(ctx.phases) ? ctx.phases : []).filter(isObj), properties: Array.isArray(ctx.properties) ? ctx.properties : [], cast, ...extra };
+  return { ...pg, show: ctx.show || extra.show || 'the show', phases: (Array.isArray(ctx.phases) ? ctx.phases : []).filter(isObj), properties: Array.isArray(ctx.properties) ? ctx.properties : [], ways: Array.isArray(ctx.ways) ? ctx.ways : [], cast, ...extra };
 }
 
 /** The engine's verdict on a spec: our check (specProblems with the page's ctx), what it waits for, its type in the scoring sequence,
@@ -263,6 +263,45 @@ function fitMoments(s, pg, chosen = null) {
   }
   return s;
 }
+/** Who goes home, asked of one person each episode, counting every way out. */
+const asksWhoGoes = (q) => isObj(q) && !q.own && q.answer === 'person' && q.asked === 'each' && q.each === undefined && isObj(q.settle) && q.settle.by === 'results' && q.settle.take === 'out' && q.settle.ways === undefined;
+/** A sheet of several guesses on a show with two or more ways to send someone home (docs/PLAN-at-risk.md; the user, 2026-12-15: "i
+ *  wouldnt have just eliminated and instead have it split"): who goes home is asked once for each way ("Who's murdered?", "Who's
+ *  banished?"), in the order they come in an episode, and the sheet stays as long as it was (its last moment makes room). A game with
+ *  one guess, a bet, a parlay or a shared pot keeps its one question, with which ways count a tap away. */
+function fitWays(s, pg) {
+  const ways = (pg && pg.ways) || [];
+  if (ways.length < 2) return s;
+  if (Array.isArray(s.stages)) {
+    s.stages.forEach((x) => isObj(x.game) && fitWays(x.game, pg));
+    return s;
+  }
+  const list = asks(s);
+  const at = list.findIndex(asksWhoGoes);
+  const plain = list.every((q) => q.wager === undefined && q.share === undefined && !q.rollover && q.answer !== 'ticket' && q.card === undefined);
+  if (!isQuestions(s) || at < 0 || list.length < 3 || !plain || s.score.bank || (Array.isArray(s.score.parlays) && s.score.parlays.length)) return s;
+  const q = list[at];
+  const apart = ways.map((w) => ({ ...clone(q), id: `${q.id}-${w.id}`.slice(0, 40), ask: `Who's ${w.word}?`, settle: { ...q.settle, ways: [...w.exits] } }));
+  const out = [...list.slice(0, at), ...apart, ...list.slice(at + 1)];
+  for (let i = out.length - 1; i >= 0 && out.length > Math.max(list.length, ways.length); i--) if (isObj(out[i].settle) && out[i].settle.by === 'moment') out.splice(i, 1);
+  s.ask = out;
+  return s;
+}
+/** Which way out a list of exits is, by its id on this page ('all' for every one). */
+const wayOf = (exits, pg) => {
+  if (!Array.isArray(exits)) return 'all';
+  const w = ((pg && pg.ways) || []).find((x) => x.exits.length === exits.length && x.exits.every((e) => exits.includes(e)));
+  return w ? w.id : 'all';
+};
+/** The ways out to choose from on this page: any of them, or one ("Murdered", "Banished"). */
+const wayOptions = (pg) => [['all', 'Any'], ...((pg && pg.ways) || []).map((w) => [w.id, w.word.charAt(0).toUpperCase() + w.word.slice(1)])];
+/** A question about who goes home in the words of the ways it counts: "Who goes home?" is "Who's banished?", "likely to go home" is
+ *  "likely to be banished"; someone's own words stay. */
+function wayWords(ask, was, now) {
+  const from = was ? [[`who's ${was}`, 'who goes home'], [`to be ${was}`, 'to go home']] : [];
+  const to = now ? [['who goes home', `who's ${now}`], ['to go home', `to be ${now}`]] : [];
+  return [...from, ...to].reduce((t, [a, b]) => t.replace(new RegExp(a, 'i'), (m) => (m.charAt(0) === m.charAt(0).toUpperCase() ? b.charAt(0).toUpperCase() + b.slice(1) : b)), ask);
+}
 /** The moment a base that leaves it open starts on (the starter picks it first): the one asked for, else the season's first. */
 function openMoment(s, moment) {
   if (!moment) return s;
@@ -372,6 +411,7 @@ function baseSpec(base, span, pg, moment) {
   const open = base.moment ? moment || (pg && pg.moments[0] && pg.moments[0].id) || null : null;
   if (base.moment) s = openMoment(s, open);
   if (pg) fitMoments(s, pg, open);
+  if (pg) fitWays(s, pg);
   // How a draft was fitted to who's left: the screen's note (Your team's line), never part of the game.
   const fitted = pg ? fitCouch(s, pg) : null;
   if (fitted) Object.defineProperty(s, '__fitted', { value: fitted, enumerable: false });
@@ -1088,6 +1128,17 @@ const CHANGES = [
           : { ...s, score: { by: 'survive', means: v, points: 1 }, rank: { ...plainRank(s), by: isObj(s.rank) && s.rank.by !== 'total' ? s.rank.by : 'streak' } }),
       }),
       stepper('each', 'Picks an episode', [1, S.MAX_PICKS], 1, { ...field('get.each', 1), when: (s) => !(s.score && s.score.by === 'survive') }),
+      // docs/PLAN-at-risk.md: which ways out a pick that stays has to avoid, where the show has two or more.
+      { id: 'ways', label: 'Which way out counts', kind: 'segment', vocab: null, options: [], def: 'all', more: false,
+        when: (s, pg) => isPool(s) && s.score.means !== 'scores' && !!pg && Array.isArray(pg.ways) && pg.ways.length >= 2,
+        optionsFor: (pg) => wayOptions(pg),
+        read: (s, pg) => wayOf(s.score && s.score.ways, pg),
+        write: (s, v, pg) => {
+          const w = ((pg && pg.ways) || []).find((x) => x.id === v);
+          const { ways, ...score } = s.score;
+          void ways;
+          return { ...s, score: w ? { ...score, ways: [...w.exits] } : score };
+        } },
     ],
   },
   {
@@ -1555,6 +1606,19 @@ const QUESTION_CONTROLS = [
       if (typeof v === 'string' && v.startsWith('who:')) return { ...x, settle: { ...st, who: v.slice(4) } };
       return x;
     } },
+  // docs/PLAN-at-risk.md: which ways out count, for a guess at who goes home, where the show has two or more.
+  { id: 'ways', label: 'Which way out counts', kind: 'segment', vocab: null, options: [], def: 'all', more: false,
+    when: (q, pg) => isObj(q.settle) && q.settle.by === 'results' && q.settle.take === 'out' && !!pg && Array.isArray(pg.ways) && pg.ways.length >= 2,
+    optionsFor: (pg) => wayOptions(pg),
+    read: (q, pg) => wayOf(q.settle && q.settle.ways, pg),
+    write: (q, v, pg) => {
+      const list = (pg && pg.ways) || [];
+      const was = list.find((x) => x.id === wayOf(q.settle.ways, pg));
+      const now = list.find((x) => x.id === v);
+      const { ways, ...settle } = q.settle;
+      void ways;
+      return { ...q, ...(q.own ? {} : { ask: wayWords(q.ask, was && was.word, now && now.word) }), settle: now ? { ...settle, ways: [...now.exits] } : settle };
+    } },
   { id: 'line', label: 'The line', kind: 'stepper', vocab: null, range: [0.5, 9999.5], step: 1, def: 2.5, more: false,
     when: (q) => q.answer === 'overUnder' && typeof q.line === 'number',
     read: (q) => q.line,
@@ -1603,7 +1667,7 @@ function askWords(q, pg) {
 }
 /** A question's controls on this page, each with its value and (for the slots) the season's options, the ones that apply to it. */
 function questionControls(q, pg) {
-  return QUESTION_CONTROLS.filter((k) => !k.when || k.when(q)).map((k) => ({ ...k, ...(k.optionsFor ? { options: k.optionsFor(pg, q) } : {}), value: k.read(q) }));
+  return QUESTION_CONTROLS.filter((k) => !k.when || k.when(q, pg)).map((k) => ({ ...k, ...(k.optionsFor ? { options: k.optionsFor(pg, q) } : {}), value: k.read(q, pg) }));
 }
 /** One of a question's controls set, as a new spec: the question at `index` written and, unless it's in its own words, reworded. */
 function setQuestion(spec, index, controlId, value, pg) {

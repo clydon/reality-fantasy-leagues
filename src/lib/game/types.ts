@@ -451,6 +451,8 @@ export interface LeagueSettings {
   poolLives?: number;
   poolBuyback?: import("./game-spec/index.js").PoolBuyback;
   poolMulligans?: number;
+  /** docs/PLAN-at-risk.md: the ways out this pool counts (score.ways, the exits' own names); absent: anyone who leaves. */
+  poolWays?: string[];
   poolSecond?: { fallback: "void" | "counts" };
   poolRank?: "standing" | "total" | "matchups";
   /**

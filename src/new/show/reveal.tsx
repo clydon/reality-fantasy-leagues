@@ -1093,7 +1093,7 @@ function PoolBeat({ g, f }: { g: FacedGame; f: GameFace }) {
           <div className="relative overflow-hidden rounded-t-[4px] bg-secondary">
             <Face src={f.photo} name={f.name} className="aspect-[4/5] w-full text-[64px]" />
             <FateTag tone={ended ? "live" : "good"} big>
-              {ended ? "Went home" : "Survived"}
+              {ended ? "Went home" : g.safe ? "Safe" : "Survived"}
             </FateTag>
           </div>
           <div className="nd-strip relative flex h-[40px] items-center overflow-hidden rounded-b-[4px] bg-plate pl-3 pr-8 text-plate-foreground">
@@ -1128,6 +1128,12 @@ function PoolBeat({ g, f }: { g: FacedGame; f: GameFace }) {
           )}
         </div>
       </div>
+      {/* docs/PLAN-at-risk.md: right, and gone a way this pool doesn't count. */}
+      {g.safe && (
+        <p data-pool-safe className="mt-4 text-[17px] leading-snug text-muted-foreground">
+          <b className="font-semibold text-foreground">{g.safe}</b>, which doesn&rsquo;t count here
+        </p>
+      )}
       {/* Lives (round e3p, BACKLOG 455's tally): the night's real news, a heart breaking, how many are left, still in or out. */}
       {g.lives && (
         <div data-pool-lives={`${g.lives.from}-${g.lives.to}`} className="mt-5 flex flex-wrap items-center gap-x-3 gap-y-1">

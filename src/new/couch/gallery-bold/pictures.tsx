@@ -686,10 +686,10 @@ export function PicHandicap({ points, newTo }: { points: number; newTo: string }
 }
 
 /** A pick: silhouettes, ticked (stays) or starred (scores). */
-export function PicPicks({ each, means }: { each: number; means: string }) {
+export function PicPicks({ each, means, ways = null }: { each: number; means: string; ways?: string | null }) {
   const c = usePic();
   const pop = useFresh(each);
-  const mean = ({ staysIn: "someone who stays", scores: "someone who scores", points: "for their points" } as Record<string, string>)[means] ?? "";
+  const mean = ({ staysIn: ways ? `someone who isn't ${ways}` : "someone who stays", scores: "someone who scores", points: "for their points" } as Record<string, string>)[means] ?? "";
   return (
     <Pic h={62} cap={`${plural(each, "pick")} ${an(c.ep)}: ${mean}`} data="picks">
       <div className="flex gap-2">
@@ -792,6 +792,11 @@ export function StageStrip({ split, names }: { split: number[]; names: string[] 
 // ---------- a change's picture ----------
 
 /** The picture at the head of a change's part, from its controls' values; null for a change that draws nothing (its values are said). */
+/** The ways out a pool counts, lower-cased to read in a sentence ("banished"), or null: anyone who leaves. */
+const waysIn = (spec: Record<string, unknown>): string | null => {
+  const ways = (spec.score as { ways?: unknown } | undefined)?.ways;
+  return Array.isArray(ways) && ways.length ? ways.map((x) => String(x).toLowerCase()).join(" or ") : null;
+};
 export function ChangePicture({ id, v, spec }: { id: string; v: (k: string) => unknown; spec: Record<string, unknown> }) {
   const n = (k: string, d = 0) => (typeof v(k) === "number" ? (v(k) as number) : Number(v(k)) || d);
   const s = (k: string, d = "") => (v(k) == null ? d : String(v(k)));
@@ -842,7 +847,8 @@ export function ChangePicture({ id, v, spec }: { id: string; v: (k: string) => u
     case "handicap":
       return <PicHandicap points={n("points", 2)} newTo={s("newTo", "couch")} />;
     case "pickmeans":
-      return <PicPicks each={n("each", 1)} means={s("means", "staysIn")} />;
+      // docs/PLAN-at-risk.md: which ways out count, in the exits' own words.
+      return <PicPicks each={n("each", 1)} means={s("means", "staysIn")} ways={waysIn(spec)} />;
     case "host":
       return <PicHost each={n("each", 3)} closes={n("closes", 12)} />;
     case "card":

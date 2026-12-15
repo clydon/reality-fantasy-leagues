@@ -460,7 +460,7 @@ function YourSeason({ show, wg, gl }: { show: ShowData; wg: GameView; gl: Glance
           {picks.map((k) => {
             const c = castOf(wg, k.castawayId);
             return (
-              <span key={k.episode} role="img" aria-label={`${epName(show.words, k.episode, "long")}: ${c ? `${c.name}, ${k.correct ? "stayed" : "went home"}` : "no pick"}`} className="relative">
+              <span key={k.episode} role="img" aria-label={`${epName(show.words, k.episode, "long")}: ${c ? `${c.name}, ${k.correct ? (k.leftAnyway ? "safe" : "stayed") : "went home"}` : "no pick"}`} className="relative">
                 {c ? (
                   <Face src={c.photo ?? null} name={c.name} className="aspect-square w-full rounded-[6px]" />
                 ) : (
