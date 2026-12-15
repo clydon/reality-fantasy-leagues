@@ -54,9 +54,12 @@ function check(ok, label, detail) {
          VALUES ($1, $2, 'elimination', $3, $4, '', 'accepted', true, now(), false)`,
         [sid, ep, name, how]
       );
-    // A cast too big for one link.
-    for (const name of ["Ivy Stone", "Jude Marsh", "Kip Ward", "Lena Cole", "Milo Hart", "Nora Finch", "Otis Reed", "Pia Voss", "Quill Dunn", "Rosa Lind", "Seth Boyd", "Tess Vale", "Una Frost", "Vik Sharma"])
-      await pool.query("INSERT INTO season_cast (season_id, name) VALUES ($1, $2) ON CONFLICT DO NOTHING", [sid, name]);
+    // A cast too big for one link. --dress: a real season's people and their photos instead (the local database's The Traitors US 5; what
+    // they do is made up), for judging the faces.
+    const real = args.includes("--dress") ? (await pool.query("SELECT c.name, c.photo_url FROM season_cast c JOIN show_seasons ss ON ss.id = c.season_id JOIN shows s ON s.id = ss.show_id WHERE s.slug = 'the-traitors-us' AND c.photo_url IS NOT NULL ORDER BY c.sort_order LIMIT 14")).rows : [];
+    const added = real.length ? real.map((x) => x.name) : ["Ivy Stone", "Jude Marsh", "Kip Ward", "Lena Cole", "Milo Hart", "Nora Finch", "Otis Reed", "Pia Voss", "Quill Dunn", "Rosa Lind", "Seth Boyd", "Tess Vale", "Una Frost", "Vik Sharma"];
+    for (const name of added)
+      await pool.query("INSERT INTO season_cast (season_id, name, photo_url) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING", [sid, name, real.find((x) => x.name === name)?.photo_url ?? null]);
     for (const who of ["alex", "riley"]) {
       await pool.query("DELETE FROM show_follows WHERE user_id = $1 AND season_id = $2", [fx.users[who], sid]);
       await pool.query("INSERT INTO show_follows (user_id, season_id, seen_through) VALUES ($1, $2, 1)", [fx.users[who], sid]);
@@ -132,8 +135,11 @@ function check(ok, label, detail) {
     const CHECK = `/api/desk/seasons/${sid}/episodes/${HOLE}/check`;
 
     // ---- 1. the first lookup ----
-    const GONE = "Fay Quinn", A = "Ivy Stone", B = "Kip Ward", C = "Lena Cole", D = "Pia Voss";
-    const first = { out: { [GONE]: "Murdered" }, yes: { wonShield: [A, B] }, story: ["Fay was murdered", "Fay was murdered overnight. Ivy and Kip each left the mission with a shield."] };
+    const [A, , B, C, , , , D, GONE] = added;
+    const f = (name) => name.split(" ")[0].replace(/[^A-Za-z]/g, "");
+    const says2 = (x, y) => new RegExp(`${f(x)} and ${f(y)}`);
+    const key = (who, what) => `event|${who.toLowerCase()}|${what}`;
+    const first = { out: { [GONE]: "Murdered" }, yes: { wonShield: [A, B] }, story: [`${f(GONE)} was murdered`, `${f(GONE)} was murdered overnight. ${f(A)} and ${f(B)} each left the mission with a shield.`] };
     const one = await goAt(alex, false, first);
     const base = await decisions();
     console.log(`info  ${one.of} links; in: ${base.join(" | ")}`);
@@ -141,19 +147,19 @@ function check(ok, label, detail) {
     const seenIt = await alex.call("POST", `/api/seasons/${sid}/reveal`, { episode: HOLE, couch });
     check(seenIt.status === 200, "revealed", seenIt.body);
     const rec = await bookOf((await link(alex, HOLE)).body.run);
-    await follow(`/r/?r=${rec.run}-${rec.anchors.find((x) => x.who).code}&h=Fay_was_murdered&s=Fay_was_murdered_overnight._Ivy_and_Kip_each_left_the_mission_with_a_shield.`);
-    check(/Ivy and Kip/.test((await summary()) ?? ""), "its write-up too, once seen");
+    await follow(`/r/?r=${rec.run}-${rec.anchors.find((x) => x.who).code}&h=${f(GONE)}_was_murdered&s=${f(GONE)}_was_murdered_overnight._${f(A)}_and_${f(B)}_each_left_the_mission_with_a_shield.`);
+    check(says2(A, B).test((await summary()) ?? ""), "its write-up too, once seen");
     check((await read(alex, HOLE)).compares === false && (await alex.call("GET", `${CHECK}?again=bot`)).status === 403, "someone who isn't an admin can't compare");
 
     // ---- 2. looked up again ----
     await pool.query(`UPDATE "user" SET role = 'admin' WHERE id = $1`, [fx.users.alex]);
     alex = await api({ user: fixture.username("alex"), pass: fixture.PASSWORD });
     check((await read(alex, HOLE)).compares === true, "an admin compares first");
-    const second = (k, bk) => ({ out: { [GONE]: "Banished" }, yes: { wonShield: [A, C] }, mute: { wonShield: [A] }, clash: bk.ask.kind === "group" && bk.people.some((p) => p.name === D) ? D : null, story: ["Fay was banished", "Fay was banished at the Round Table. Ivy and Lena each took a shield."] });
+    const second = (k, bk) => ({ out: { [GONE]: "Banished" }, yes: { wonShield: [A, C] }, mute: { wonShield: [A] }, clash: bk.ask.kind === "group" && bk.people.some((p) => p.name === D) ? D : null, story: [`${f(GONE)} was banished`, `${f(GONE)} was banished at the Round Table. ${f(A)} and ${f(C)} each took a shield.`] });
     second.mute = null;
     const says = (k, bk) => { const s = second(k, bk); s.yes = { wonShield: [C] }; s.mute = { wonShield: [A] }; return s; };
     const two = await goAt(alex, true, says, 1);
-    check(JSON.stringify(await decisions()) === JSON.stringify(base) && /Ivy and Kip/.test(await summary()), "nothing changes as the links come in");
+    check(JSON.stringify(await decisions()) === JSON.stringify(base) && says2(A, B).test(await summary()), "nothing changes as the links come in");
     const mid = await read(alex, HOLE);
     check(mid.parts?.again === true && mid.parts.in === two.of - 1 && !mid.review, "one link to go", mid);
 
@@ -192,12 +198,12 @@ function check(ok, label, detail) {
     const at = (who, kind, like = /./) => all.find((m) => m.name === who && m.kind === kind && like.test(`${m.label}${m.eventType}`));
     const told = all.filter((m) => !["ok"].includes(m.mark)).map((m) => `${m.name} ${m.label} ${m.mark}${m.pick ? "+" : ""}`);
     check(at(GONE, "elimination")?.mark === "differs" && at(GONE, "elimination")?.theirMethod === "Banished" && at(GONE, "elimination").pick, "how Fay left differs, the new one ticked", told);
-    check(at(C, "event", /shield/i)?.mark === "missed" && at(C, "event", /shield/i).pick, "Lena's shield is missed, ticked", told);
-    check(at(B, "event", /shield/i)?.mark === "wrong" && !at(B, "event", /shield/i).pick, "Kip's is only in the old answer: never ticked by itself", told);
+    check(at(C, "event", /shield/i)?.mark === "missed" && at(C, "event", /shield/i).pick, "The new shield is missed, ticked", told);
+    check(at(B, "event", /shield/i)?.mark === "wrong" && !at(B, "event", /shield/i).pick, "What's only in the old answer: never ticked by itself", told);
     check(at(A, "event", /shield/i)?.mark === "unchecked", "Ivy's isn't spoken of, so it stays", told);
     const d = all.filter((m) => m.clash);
     check(d.length === 1 && d[0].name === D && d[0].mark === "split" && !d[0].pick, "Pia, said both ways, is never ticked by itself", { d, told });
-    check(/Kip/.test(cmp.recap?.was ?? "") && /Lena/.test(cmp.recap?.now ?? ""), "the new write-up beside the old", cmp.recap);
+    check(new RegExp(f(B)).test(cmp.recap?.was ?? "") && new RegExp(f(C)).test(cmp.recap?.now ?? ""), "the new write-up beside the old", cmp.recap);
 
     // ---- 4. in the browser: ChatGPT's link brings them back, straight to it ----
     if (args.includes("--debug")) { b.page.on("request", (r) => /desk|ask\?/.test(r.url()) && console.log("req", r.method(), r.url().slice(-90))); b.page.on("response", (r) => /desk/.test(r.url()) && console.log("res", r.status())); b.page.on("console", (m) => m.type() === "error" && console.log("console", m.text().slice(0, 300))); }
@@ -205,45 +211,49 @@ function check(ok, label, detail) {
     if (args.includes("--debug")) for (let i = 0; i < 8; i++) { await b.page.waitForTimeout(1500); console.log(i, await b.page.evaluate(() => [...document.querySelectorAll("[role=dialog]")].map((d) => d.innerText.slice(0, 120)))); }
     await found();
     await shot("02-different");
-    await b.page.locator("[data-check-recap]").scrollIntoViewIfNeeded();
+    const line1 = (k) => b.page.locator(`[data-check-state='found'] [data-line="${k}"]`);
+    const ticked = async (k) => (await line1(k).getAttribute("aria-checked")) === "true";
+    const crossed = async (k) => (await line1(k).locator("s").count()) === 1;
+    const out1 = `elimination|${GONE.toLowerCase()}|`, pia = `elimination|${D.toLowerCase()}|`;
+    const save = () => b.page.locator("[data-check-correct]").innerText();
+    // One rule: ticked counts, crossed out doesn't, whichever answer it came from.
+    const rule = async (label) => {
+      const bad = await b.page.evaluate(() => [...document.querySelectorAll("[data-compare] [data-line]")].filter((x) => !x.dataset.line.startsWith("recap") && (x.getAttribute("aria-checked") === "true") === !!x.querySelector("s")).map((x) => x.innerText));
+      check(!bad.length, `${label}: every ticked line stands and every other is crossed out`, bad);
+    };
+    await rule("as it opens");
+    check((await ticked(key(C, "shieldWon"))) && (await ticked(key(B, "shieldWon"))), "the new shield and the one only the old answer has both start ticked");
+    check((await ticked(`${out1}|new`)) && !(await ticked(`${out1}|old`)), "how they left is two lines, the new one picked");
+    check(!(await ticked(pia)) && /isn't sure/.test(await line1(pia).innerText()), "someone the new answer isn't sure about isn't ticked, and it says why");
+    check((await save()) === "Save 3 changes", "the button says how many changes", await save());
+    const text = await b.page.locator("[data-check-state='found']").innerText();
+    check(!/wrong|differs|old only|in the games|missed/i.test(text), "plain words only", text);
+    await b.page.locator("[data-compare-recap]").scrollIntoViewIfNeeded();
     await shot("03-recap");
-    check((await b.page.locator("[data-check-alone] [role='checkbox'][aria-checked='false']").count()) === 1, "and is listed for the person to decide, unticked");
     await b.page.locator("[data-check-unsaid] button").first().click();
     await b.page.locator("[data-check-keep]").scrollIntoViewIfNeeded();
     await shot("04-not-mentioned");
-    await b.page.locator(`[data-check-person='${GONE}'] button`).first().click();
+    await b.page.locator(`[data-check-person="${GONE}"] button`).first().click();
     await shot("05-person");
     await b.page.locator("[data-check-done]").click();
-    // Kip's shield, only in the old answer, stays: ticked to come out, then the same tap puts it back.
-    const kip = b.page.locator("[data-check-old] [role='checkbox']");
-    check((await kip.getAttribute("aria-checked")) === "false" && /Stays/.test(await kip.innerText()), "it says it stays", await kip.innerText());
-    await kip.click();
-    check(/Comes out/.test(await kip.innerText()), "ticked, it says it comes out");
-    check((await kip.locator("s").innerText()) === "Won a shield or immunity", "and is crossed out");
-    await shot("06-old-ticked");
-    await kip.click();
-    check((await kip.locator("s").count()) === 0, "staying, it isn't");
-    const fay = b.page.locator(`[data-check-person='${GONE}'] [role='checkbox']`);
-    check((await fay.locator("s").innerText()) === "Murdered", "ticked, the old way out is crossed out");
-    await fay.click();
-    check((await fay.locator("s").innerText()) === "Banished", "unticked, the new one is");
-    const recapBox = b.page.locator("[data-check-recap]");
-    await recapBox.click();
-    const lena = b.page.locator(`[data-check-person='${C}'] [role='checkbox']`);
-    await lena.click();
-    await lena.scrollIntoViewIfNeeded();
-    await shot("06b-all-old");
-    for (const x of [fay, recapBox, lena]) await x.click();
-    await lena.scrollIntoViewIfNeeded();
-    check(!/wrong/i.test(await b.page.locator("[role=dialog]:visible").last().innerText()), "nothing is called wrong");
+    // Everything turned the other way, then back by the same taps.
+    for (const k of [key(B, "shieldWon"), key(C, "shieldWon"), `${out1}|old`, "recap|old"]) await line1(k).click();
+    await rule("turned round");
+    check((await save()) === "Save 1 change", "only the one taken out is left to save", await save());
+    await line1(key(C, "shieldWon")).scrollIntoViewIfNeeded();
+    await shot("06-turned-round");
+    await line1(key(B, "shieldWon")).click();
+    check((await save()) === "Nothing to save" && !(await b.page.locator("[data-check-correct]").isEnabled()), "all as it was: nothing to save");
+    for (const k of [key(C, "shieldWon"), `${out1}|new`, "recap|new"]) await line1(k).click();
+    check((await save()) === "Save 3 changes", "and back again");
     await b.page.locator("[data-check-correct]").click();
     await b.page.locator("[data-check-state]").waitFor({ state: "detached", timeout: 60000 });
     await shot("07-corrected");
     const now = await decisions();
     const shields = now.filter((x) => /shield/i.test(x)).map((x) => x.split(":")[1]).sort();
     check(now.includes(`elimination:${GONE}:Banished:`) && !now.includes(`elimination:${GONE}:Murdered:`), "how Fay left is changed", now);
-    check(JSON.stringify(shields) === JSON.stringify([A, B, C].sort()), "Lena's shield in, Kip's and Ivy's kept", shields);
-    check(/Ivy and Lena/.test(await summary()), "the new write-up is in");
+    check(JSON.stringify(shields) === JSON.stringify([A, B, C].sort()), "The new shield in, Kip's and Ivy's kept", shields);
+    check(says2(A, C).test(await summary()), "the new write-up is in");
     const states = (await pool.query("SELECT state FROM leagues WHERE id = $1", [game])).rows[0].state;
     const out = states.castaways.find((c) => c.name === GONE);
     check(/Banished/.test(JSON.stringify(states.episodes.find((e) => e.number === HOLE)) + JSON.stringify(out)), "the couch's game follows", out);
@@ -251,7 +261,7 @@ function check(ok, label, detail) {
     const line = (await pool.query("SELECT id, text FROM admin_changes WHERE undo->>'type' = 'fix' ORDER BY created_at DESC LIMIT 1")).rows[0];
     check(/1 added, 1 changed, a new recap/.test(line.text), "one line in History says what was done", line.text);
     const undo = await alex.call("POST", `/api/desk/changes/${line.id}/undo`, {});
-    check(undo.status === 200 && JSON.stringify(await decisions()) === JSON.stringify(base) && /Ivy and Kip/.test(await summary()), "Undo puts every result and the write-up back", { s: undo.body, now: await decisions() });
+    check(undo.status === 200 && JSON.stringify(await decisions()) === JSON.stringify(base) && says2(A, B).test(await summary()), "Undo puts every result and the write-up back", { s: undo.body, now: await decisions() });
 
     // Again: kept as it was.
     await goAt(alex, true, says);
@@ -264,6 +274,17 @@ function check(ok, label, detail) {
     await b.page.locator("[data-check-keep]").click();
     await b.page.locator("[data-check-state]").waitFor({ state: "detached", timeout: 60000 });
     check(JSON.stringify(await decisions()) === JSON.stringify(base) && (await read(alex, HOLE)).review === null, "Keep it all as it was: nothing changed, nothing waits");
+
+    // The two answers name different people.
+    await goAt(alex, true, { ...first, out: { [B]: "Murdered" } });
+    await go(`/show/${sid}/episodes?get=${HOLE}`);
+    await found();
+    const who = b.page.locator("[data-compare-left] [data-line]");
+    check((await who.count()) === 2 && (await ticked(out1)) && !(await ticked(`elimination|${B.toLowerCase()}|`)), "Who left? is asked, what's there now ticked and the other not", await who.allInnerTexts());
+    await rule("who left");
+    await shot("11-who-left");
+    await b.page.locator("[data-check-keep]").click();
+    await b.page.locator("[data-check-state]").waitFor({ state: "detached", timeout: 60000 });
 
     // The same answer as what's in.
     await goAt(alex, true, first);
@@ -283,7 +304,7 @@ function check(ok, label, detail) {
     await go(`/show/${sid}/episodes?get=${HOLE}`);
     await found();
     const hidden = await b.page.locator("[data-check-state]").innerText();
-    check(!/Fay|Kip|Lena|Ivy|Pia/.test(hidden) && (await b.page.locator("[data-check-hidden]").count()) === 1, "someone who hasn't seen it is told how many, never who", hidden);
+    check(![GONE, A, B, C, D].some((x) => hidden.includes(f(x))) && (await b.page.locator("[data-check-hidden]").count()) === 1, "someone who hasn't seen it is told how many, never who", hidden);
     await shot("10-unseen");
     check(!errors.length, "no page errors", errors);
   } catch (e) {

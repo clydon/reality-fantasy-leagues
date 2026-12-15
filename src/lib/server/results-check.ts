@@ -1,4 +1,5 @@
 import * as EpisodeResearch from "@db/episode-research.js";
+import { publicMediaSrc } from "@/lib/game/selectors";
 import { askedAs } from "@/lib/game/show-asked.js";
 import { buildPasteImportPrompt, researchItems, resolveSeasonResearchContext } from "@db/episode-research.js";
 import { createHash } from "crypto";
@@ -376,6 +377,9 @@ export async function checkResults(user: SessionUser, seasonId: string, nIn: unk
   const photos = new Map<string, string | null>();
   for (const f of page.facts) if (f.name) photos.set(lower(f.name), f.photo);
   for (const c of page.choices.cast) photos.set(lower(c.name), c.photo);
+  // Someone who left is no longer one of the choices, and a result new to the games brings no face: the season's own cast has it.
+  const { rows: faces } = await pool.query<{ name: string; photo_url: string | null }>("SELECT name, photo_url FROM season_cast WHERE season_id = $1", [seasonId]);
+  for (const c of faces) if (!photos.get(lower(c.name))) photos.set(lower(c.name), publicMediaSrc(c.photo_url));
   const RANK: Record<CheckMark, number> = { wrong: 0, missed: 1, differs: 1, split: 2, ok: 3, unchecked: 4 };
   const moments: CheckMoment[] = marks.map((m) => ({
     ...m,

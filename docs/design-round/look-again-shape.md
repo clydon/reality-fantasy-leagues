@@ -8,23 +8,24 @@ It joins two designs that stand: [episode-ask-shape.md](episode-ask-shape.md) (g
 - **Before.** A second lookup counted as one more voice: what only it said went straight in, what it left out was disputed, and a
   different way out could be outvoted unseen. Its write-up replaced the old one.
 - **Now.** A second lookup changes nothing. Its links are kept; when the last is in, ChatGPT's link lands on the comparison.
-- **Rows say where a result comes from, never who's right** (the user, 2026-12-15: "the 'wrong' label can be misleading. It's possible
-  new research missed a small detail that was previously captured"). **New** (goes in) and **Differs** (both have it, told
-  differently: "Murdered → Banished"; "2 now, 3 in the new one") are ticked. **Only in the old answer** is a list of its own, unticked,
-  each row saying "Stays" until it's ticked to come out: one new answer never takes a result out by itself. **Yours to decide**,
-  never ticked: two answers that disagree on who left (one in without the other out is two people gone), what the new answer says both
-  ways, and anything an admin set by hand. **Not mentioned**, folded: the new answer doesn't say; they stay. The new recap beside the
-  one there, its own tick.
-- **A row shows how it will stand, ticked or not** (the user, the same day: "strikethru the result that's overwritten ... so it's clear
-  what the staying result is whether a box is checked or not"): what will be in the games is bright, what won't is crossed out.
-  Ticked, Murdered is crossed out before "→ Banished"; unticked, Banished is. A recap is too long to cross out and still read: the one
-  that goes is dimmed and its label says "replaced" or "left out".
-- **The desk's check keeps Missed and Wrong**: there a source of the show's own, or two that agree, says so.
-- **Signs** that read in greyscale: New a hollow tag with a plus, Differs half filled with two arrows, Old only quiet with a clock.
+- **The bar** (the user, 2026-12-15): "we want the user action to be so clear a grandma who can't figure out how to open a pdf would
+  understand what happens." So the desk's marks (Missed, Wrong) stay on the desk, and this has a list of its own (`desk/compare-list.tsx`):
+  - **A tick always means it counts,** whichever answer it came from. The first version ticked a new result to add it and an old one to
+    take it out: the same mark, opposite things.
+  - **What won't count is crossed out**, as it's tapped, so the list always reads as it will be once it's saved ("so it's clear to the
+    user what the staying result is whether a box is checked or not"). One line at the top says both rules by doing them.
+  - **Two answers to one thing are two lines to pick from** ("How did Kriste leave?" Murdered, what you have now; Banished, the new
+    answer). A recap is too long to cross out and still read: the one not picked dims.
+  - **Nobody's answer is called wrong** ("it's possible new research missed a small detail that was previously captured"). What only the
+    old answer has starts ticked, "You have this now. The new answer doesn't".
+  - **Who left?** is its own question, first, when the two name different people: what's there now ticked, the new one not (one in
+    without the other out is two people gone). Someone the new answer says both ways about isn't ticked, and it says why.
+  - **The button counts:** Save 3 changes, or Nothing to save. The faces lead each person (the user: "player photos could be used too").
+  - What the new answer doesn't mention is one folded line: "They stay."
 - **One answer against itself** no longer refuses the rest when looking again. A first lookup still refuses it: there's nothing to
   compare it with.
-- **Keep it all as it was** ends it with nothing changed. Closing the sheet ends nothing: Look it up again opens on it.
-- **Not seen the episode:** how many of each, never who, until Show names; its recap isn't offered.
+- **Leave everything as it was** ends it with nothing changed. Closing the sheet ends nothing: Look it up again opens on it.
+- **Not seen the episode:** how many things, never what or who, and what Save would do in words, until Show me anyway.
 - **Every kind of result** is compared (roles, groups, nobody went home), not only moments and ways out as the desk's check does.
 - **Who.** A site admin, for now: a correction is for every couch on the season. Anyone else's lookup counts as it did.
 
