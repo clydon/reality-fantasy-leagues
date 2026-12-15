@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Check, ExternalLink } from "lucide-react";
 import { chatLink } from "@/lib/ai-brief";
@@ -19,6 +20,11 @@ import { Beats, ChatGptPicture, Quiet } from "./get-results";
 //
 // A big cast takes a few links (the user, 2026-12-15): who went home counts as soon as the first is in, the full scores when the
 // last is. The links are the couch's: whoever opens this next carries on from where it got to.
+
+// Looked up again by someone who can choose (an admin, for now), nothing counts by itself: the new answer is compared with what's in,
+// and what goes in, comes out or changes is ticked (docs/design-round/look-again-shape.md). It's the desk's own check, opened here.
+
+const Compare = dynamic(() => import("./compare-results").then((m) => m.CompareResults), { ssr: false });
 
 // ---------- opening it, from anywhere on the show ----------
 
@@ -55,6 +61,8 @@ export const lacksResults = (e: unknown) => /results aren't in yet/.test((e as E
 export function EpisodeAskHost({ show, seasonId }: { show: ShowData; seasonId: string }) {
   const { asked, k } = useAsked();
   const [shown, setShown] = useState<Asked | null>(null);
+  /** The new answer being compared, once the sheet hands over to it. */
+  const [compare, setCompare] = useState<{ n: number; again: string } | null>(null);
   if (asked && asked !== shown) setShown(asked);
   useEffect(() => {
     const url = new URL(window.location.href);
@@ -62,10 +70,30 @@ export function EpisodeAskHost({ show, seasonId }: { show: ShowData; seasonId: s
     if (!Number.isInteger(n) || n < 1) return;
     url.searchParams.delete("get");
     window.history.replaceState(window.history.state, "", url);
-    const t = setTimeout(() => openEpisodeAsk(n, { arrived: true }), 0);
-    return () => clearTimeout(t);
+    // Never taken back on a cleanup: the address has been read by then, so a second run of this would find nothing to open.
+    setTimeout(() => openEpisodeAsk(n, { arrived: true }), 0);
   }, []);
-  return shown ? <EpisodeAskSheet key={k} show={show} seasonId={seasonId} a={shown} open={!!asked} onClose={() => set(null)} /> : null;
+  return (
+    <>
+      {shown && (
+        <EpisodeAskSheet
+          key={k}
+          show={show}
+          seasonId={seasonId}
+          a={shown}
+          open={!!asked}
+          onClose={() => set(null)}
+          onCompare={(again) => {
+            const n = shown.n;
+            set(null);
+            // Once this sheet has gone, its place in the history with it: two sheets never change over in one step.
+            setTimeout(() => setCompare({ n, again }), 400);
+          }}
+        />
+      )}
+      {compare && <Compare key={`${compare.n}:${compare.again}`} seasonId={seasonId} n={compare.n} again={compare.again} onClose={() => setTimeout(() => setCompare(null), 400)} />}
+    </>
+  );
 }
 
 const possessive = (s: string) => (/s$/i.test(s) ? `${s}'` : `${s}'s`);
@@ -113,7 +141,7 @@ const REFUSED: Record<string, (ep: string) => string> = {
   part: () => "Part of that answer was missing, so it wasn't used. A fresh question usually works.",
 };
 
-function EpisodeAskSheet({ show, seasonId, a, open, onClose }: { show: ShowData; seasonId: string; a: Asked; open: boolean; onClose: () => void }) {
+function EpisodeAskSheet({ show, seasonId, a, open, onClose, onCompare }: { show: ShowData; seasonId: string; a: Asked; open: boolean; onClose: () => void; onCompare: (again: string) => void }) {
   const couchId = show.couch?.id ?? null;
   const ep = epName(show.words, a.n, "long");
   const q = useEpisodeAsk(seasonId, couchId, a.n, open);
@@ -124,7 +152,10 @@ function EpisodeAskSheet({ show, seasonId, a, open, onClose }: { show: ShowData;
   const [had, setHad] = useState<string | null | undefined>(undefined);
   /** Our bot was asked here, for these. */
   const [bot, setBot] = useState(false);
-  const again = a.again;
+  // Carrying on a look someone began again is the same look, wherever it's opened from.
+  const again = a.again || !!ask?.parts?.again;
+  /** Nothing changes until it's been compared. */
+  const compares = !!ask?.compares && (again || !!ask.gets?.again);
   const [error, setError] = useState<string | null>(null);
   // Brought back by ChatGPT's link, the answer is in before this reads: then the last one is the news.
   if (ask && had === undefined) setHad(a.arrived && !ask.out ? null : (ask.mine?.run ?? null));
@@ -170,7 +201,15 @@ function EpisodeAskSheet({ show, seasonId, a, open, onClose }: { show: ShowData;
       }
     });
   };
+  // ChatGPT's last link brought them back here: straight to what's different.
+  const handed = useRef(false);
+  useEffect(() => {
+    if (!a.arrived || !ask?.review || handed.current) return;
+    handed.current = true;
+    onCompare(ask.review);
+  }, [a.arrived, ask?.review, onCompare]);
   const askBot = () =>
+    compares ? onCompare("bot") :
     doing("bot", async () => {
       await episodeAsks.bot(seasonId, couchId, a.n, again);
       setHad(ask?.mine?.run ?? null);
@@ -193,9 +232,11 @@ function EpisodeAskSheet({ show, seasonId, a, open, onClose }: { show: ShowData;
     </p>
   );
 
-  const title = landed
+  const title = ask?.review && !waiting
+    ? "The new answer is in"
+    : landed
     ? parts
-      ? parts.in === 1
+      ? parts.in === 1 && !compares
         ? "Who went home is in"
         : `${parts.in} of ${parts.of} in`
       : landed.results
@@ -215,7 +256,7 @@ function EpisodeAskSheet({ show, seasonId, a, open, onClose }: { show: ShowData;
               ? `Look ${ep} up again`
               : `Get ${possessive(ep)} ${only}`;
 
-  const beat = landed || botDone ? "landed" : botGoing ? "bot" : waiting ? "waiting" : "before";
+  const beat = ask?.review && !waiting ? "review" : landed || botDone ? "landed" : botGoing ? "bot" : waiting ? "waiting" : "before";
   return (
     <Sheet open={open} onOpenChange={(o) => !o && onClose()} title={title}>
       <div data-episode-ask={ask ? beat : "loading"} className="min-h-[300px] pb-2" aria-live="polite">
@@ -225,6 +266,13 @@ function EpisodeAskSheet({ show, seasonId, a, open, onClose }: { show: ShowData;
           ) : (
             <div aria-busy className="h-[200px] animate-pulse rounded-[4px] bg-secondary" />
           )
+        ) : beat === "review" ? (
+          <>
+            <p className="text-[16px] leading-snug">Nothing has changed yet. See what&rsquo;s different, and choose what goes in, comes out or changes.</p>
+            <Btn tone="must" wide data-ask="compare" onClick={() => onCompare(ask.review!)} className="mt-5">
+              See what&rsquo;s different
+            </Btn>
+          </>
         ) : beat === "landed" ? (
           <>
             {parts && <Parts of={parts.of} done={parts.in} />}
@@ -234,7 +282,9 @@ function EpisodeAskSheet({ show, seasonId, a, open, onClose }: { show: ShowData;
               </span>
               <span>
                 {parts
-                  ? parts.in === 1
+                  ? compares
+                    ? "Kept. Nothing changes until every link is in and you've seen what's different."
+                    : parts.in === 1
                     ? "That counts now. The full scores count when the last link is in."
                     : "Kept. The full scores count when the last link is in."
                   : landed
@@ -340,7 +390,9 @@ function EpisodeAskSheet({ show, seasonId, a, open, onClose }: { show: ShowData;
             {parts && <Parts of={parts.of} done={parts.in} />}
             <Has ask={ask} />
             <p className="mt-3 text-[14px] leading-snug text-muted-foreground">
-              {ask.gets.again || again
+              {compares
+                ? "Nothing changes by itself. You'll see what's different from what's in, and choose."
+                : ask.gets.again || again
                 ? "What comes back counts as a fresh answer. Anyone whose points move is told."
                 : ask.recap === null
                   ? "You won't see what happened: the answer comes back as a code."

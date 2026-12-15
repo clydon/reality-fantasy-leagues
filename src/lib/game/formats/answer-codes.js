@@ -394,7 +394,8 @@ function readAnswer(book, address) {
     const picked = [...anchor.who].sort();
     if (JSON.stringify(coded) !== JSON.stringify(picked)) {
       problems.push(`the address says ${picked.join(' and ') || 'nobody'} left; the answers say ${coded.join(' and ') || 'nobody'}`);
-      return { ...result, refused: 'mixed-up' };
+      // `clash`: who it says both about. Someone comparing it with what's in can decide; nobody else's answer is in doubt.
+      return { ...result, refused: 'mixed-up', clash: [...new Set([...coded, ...picked])].filter((name) => coded.includes(name) !== picked.includes(name)) };
     }
   }
   return { ...result, ok: true };

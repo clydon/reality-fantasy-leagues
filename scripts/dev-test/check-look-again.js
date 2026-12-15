@@ -1,0 +1,284 @@
+// Dev-only check of an episode looked up again (docs/design-round/look-again-shape.md; the user, 2026-12-15: "we build it so we can
+// properly include or exclude or changes things"): the new answer changes nothing by itself, its differences are shown from the show's
+// own page, and only what's chosen goes in, comes out or changes; Undo puts it all back.
+// On new-fixture.js's couch, its ZT Traitors season (a big cast, so five links a go). ChatGPT is never asked: the check writes the
+// address it would have written, from the ask's own book, and follows it.
+//
+//   1. A first lookup fills Episode 5: someone murdered, two shields, a seer.
+//   2. Looked up again by an admin: the same person banished instead, one shield on somebody else, the other not spoken of, and one link
+//      that contradicts itself about who left. Nothing changes as the links come in.
+//   3. The comparison: differs, missed, wrong, not mentioned, and the contradiction for the person to decide; the write-up beside the old.
+//   4. In the browser at --width: the last link opens it, a row unticked, Correct; what's in is what was chosen; Undo. Then again, with
+//      Keep it all as it was; and an answer with nothing new.
+//   5. Someone who isn't an admin can't compare, and their first lookup still counts at once.
+//
+//   BASE=http://localhost:3025 node scripts/dev-test/check-look-again.js [--out=<dir>] [--width=390] [--keep]
+//
+// Brings new-fixture.js up and takes it down (--keep leaves it); zt rows only; refuses a non-local database. Never two checks on
+// new-fixture's couch at once. Prints PASS/FAIL, then ALL PASS or how many failed.
+require("dotenv").config({ path: ".env.local", quiet: true });
+const fs = require("fs");
+const path = require("path");
+const { Pool } = require("pg");
+const { api, open, BASE } = require("./browser");
+const fixture = require("./new-fixture");
+
+const DB = process.env.AUTH_DATABASE_URL || "";
+if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(DB)) throw new Error("check-look-again runs against a local database only");
+const args = process.argv.slice(2);
+const opt = (n, d) => args.find((a) => a.startsWith(`--${n}=`))?.slice(n.length + 3) ?? d;
+const OUT = path.resolve(opt("out", ".ui-atlas/stories/look-again"));
+const width = Number(opt("width", "390"));
+fs.mkdirSync(OUT, { recursive: true });
+const LAST = 6;
+const HOLE = 5;
+
+let failures = 0;
+function check(ok, label, detail) {
+  if (!ok) failures++;
+  console.log(`${ok ? "PASS" : "FAIL"}  ${label}${!ok && detail !== undefined ? `\n      ${(typeof detail === "string" ? detail : JSON.stringify(detail)).slice(0, 700)}` : ""}`);
+}
+
+(async () => {
+  const pool = new Pool({ connectionString: DB });
+  let game = null;
+  let b = null;
+  try {
+    const fx = await fixture.up(pool);
+    const sid = fx.traitorsSeasonId;
+    const couch = fx.couchId;
+    await pool.query("UPDATE show_seasons SET status = 'completed', episode_count = $2, premiere_date = current_date - 90 WHERE id = $1", [sid, LAST]);
+    for (const [ep, name, how] of [[4, "Dev Rao", "Banished"], [6, "Eli Park", "Finalist"], [6, "Hana Kim", "Winner"]])
+      await pool.query(
+        `INSERT INTO season_decisions (season_id, episode_number, kind, castaway_name, method, event_type, status, from_research, decided_at, post_merge)
+         VALUES ($1, $2, 'elimination', $3, $4, '', 'accepted', true, now(), false)`,
+        [sid, ep, name, how]
+      );
+    // A cast too big for one link.
+    for (const name of ["Ivy Stone", "Jude Marsh", "Kip Ward", "Lena Cole", "Milo Hart", "Nora Finch", "Otis Reed", "Pia Voss", "Quill Dunn", "Rosa Lind", "Seth Boyd", "Tess Vale", "Una Frost", "Vik Sharma"])
+      await pool.query("INSERT INTO season_cast (season_id, name) VALUES ($1, $2) ON CONFLICT DO NOTHING", [sid, name]);
+    for (const who of ["alex", "riley"]) {
+      await pool.query("DELETE FROM show_follows WHERE user_id = $1 AND season_id = $2", [fx.users[who], sid]);
+      await pool.query("INSERT INTO show_follows (user_id, season_id, seen_through) VALUES ($1, $2, 1)", [fx.users[who], sid]);
+    }
+    let alex = await api({ user: fixture.username("alex"), pass: fixture.PASSWORD });
+    let riley = await api({ user: fixture.username("riley"), pass: fixture.PASSWORD });
+    const r = await alex.call("POST", `/api/seasons/${sid}/start?couch=${couch}`, { spec: { spec: 1, preset: "survival-pool", span: { from: 2, to: null } }, name: "ZT Ask", tell: false });
+    check(r.status === 200, "a game at your own pace from Episode 2", r.body);
+    game = r.body.leagueId;
+    const S = require("../../src/lib/game/state-logic.js");
+    const pickFor = async (n) => {
+      const st = (await pool.query("SELECT state FROM leagues WHERE id = $1", [game])).rows[0].state;
+      const ep = st.episodes.find((e) => e.number === n);
+      const me = st.players[0];
+      const view = S.GhostLogic.viewFor(st, me.id, n - 1);
+      const id = S.PickEmLogic.eligibility(view, me.id, view.episodes.find((e) => e.number === n).id).available[0];
+      return alex.call("PUT", `/api/leagues/${game}/episodes/${ep.id}/picks`, { playerId: me.id, castawayId: id });
+    };
+    for (let n = 2; n < HOLE; n++) {
+      await pickFor(n);
+      const x = await alex.call("POST", `/api/seasons/${sid}/reveal`, { episode: n, couch });
+      if (x.status !== 200) check(false, `Episode ${n} reveals`, x);
+    }
+    await pickFor(HOLE);
+
+    const URL_ = `/api/seasons/${sid}/ask?couch=${couch}`;
+    const read = async (who, n) => (await who.call("GET", `${URL_}&episode=${n}`)).body;
+    const link = (who, n, again = false) => who.call("POST", URL_, { episode: n, action: "link", again });
+    const bookOf = async (run) => (await pool.query("SELECT book FROM ai_asks WHERE run = $1", [run])).rows[0].book;
+    /** The address ChatGPT would write: `out` { name: how } left, `yes` { key: [names] } said yes, `mute` { key: [names] } couldn't tell,
+     *  everything else no; `clash`: a name its first half says left and its second half says didn't. */
+    const addressFor = (book, { out = {}, yes = {}, mute = {}, clash = null, story = null } = {}) => {
+      const here = [...Object.keys(out), ...(clash ? [clash] : [])].filter((x) => book.people.some((p) => p.name === x));
+      const anchor = book.anchors.find((a) => a.who && a.who.length === here.length && here.every((x) => a.who.includes(x)));
+      const of = (who) => book.questions.filter((q) => q.of === who);
+      const person = (p) => {
+        const bits = of("person").flatMap((q) =>
+          q.key === "leftTheGame" ? [`${q.code}${out[p.name] ? "y" : "n"}`]
+          : q.key === "exitMethod" ? (out[p.name] ? [q.options.find((o) => o.value === out[p.name]).code] : [])
+          : q.as === "answer" ? [`${q.code}${yes[q.key]?.includes(p.name) ? "y" : mute[q.key]?.includes(p.name) ? "u" : "n"}`] : []
+        );
+        return `${p.code}_${bits.join(",")}`;
+      };
+      const a = `&a=${[...(of("episode").length ? [`EP_${of("episode").filter((q) => q.as === "answer").map((q) => `${q.code}n`).join(",")}`] : []), ...book.people.map(person)].join(".")}`;
+      const words = (t) => t.replace(/'/g, "~").replace(/ /g, "_");
+      return `/r/?r=${book.run}-${anchor.code}${a}${story && book.story ? `&h=${words(story[0])}&s=${words(story[1])}` : ""}&utm_source=chatgpt.com`;
+    };
+    const follow = async (address) => {
+      // The site adds its trailing-slash redirect first, as it does for ChatGPT's link.
+      const first = await fetch(BASE + address, { redirect: "manual" });
+      const at = first.status === 308 ? new URL(first.headers.get("location"), BASE).href : BASE + address;
+      return (await fetch(at, { redirect: "manual" })).headers.get("location") ?? "";
+    };
+
+    /** One whole go at the episode by `who`, every link answered `say`. */
+    const goAt = async (who, again, say, stop = 0) => {
+      let k = 0, of = 1, to = "", books = [];
+      do {
+        const made = await link(who, HOLE, again && k === 0);
+        if (made.status !== 200) { check(false, `link ${k + 1}`, made.body); return { to, of, books }; }
+        const bk = await bookOf(made.body.run);
+        of = bk.ask.of;
+        books.push(bk);
+        to = await follow(addressFor(bk, typeof say === "function" ? say(k, bk) : say));
+        if (!/s=in/.test(to)) { check(false, `link ${k + 1} of ${of} comes in`, to); return { to, of, books }; }
+        k++;
+      } while (k < of - stop);
+      return { to, of, books };
+    };
+    const decisions = async () =>
+      (await pool.query("SELECT kind, castaway_name AS who, COALESCE(applied->>'method', method) AS how, event_type AS what FROM season_decisions WHERE season_id = $1 AND episode_number = $2 AND status = 'accepted' ORDER BY 1, 2, 3, 4", [sid, HOLE])).rows.map((d) => `${d.kind}:${d.who}:${d.how}:${d.what}`);
+    const summary = async () => (await pool.query("SELECT summary FROM season_episodes WHERE season_id = $1 AND number = $2", [sid, HOLE])).rows[0]?.summary ?? null;
+    const CHECK = `/api/desk/seasons/${sid}/episodes/${HOLE}/check`;
+
+    // ---- 1. the first lookup ----
+    const GONE = "Fay Quinn", A = "Ivy Stone", B = "Kip Ward", C = "Lena Cole", D = "Pia Voss";
+    const first = { out: { [GONE]: "Murdered" }, yes: { wonShield: [A, B] }, story: ["Fay was murdered", "Fay was murdered overnight. Ivy and Kip each left the mission with a shield."] };
+    const one = await goAt(alex, false, first);
+    const base = await decisions();
+    console.log(`info  ${one.of} links; in: ${base.join(" | ")}`);
+    check(base.includes(`elimination:${GONE}:Murdered:`) && base.filter((x) => /shield/i.test(x)).length === 2, "the first lookup counts at once, as before", base);
+    const seenIt = await alex.call("POST", `/api/seasons/${sid}/reveal`, { episode: HOLE, couch });
+    check(seenIt.status === 200, "revealed", seenIt.body);
+    const rec = await bookOf((await link(alex, HOLE)).body.run);
+    await follow(`/r/?r=${rec.run}-${rec.anchors.find((x) => x.who).code}&h=Fay_was_murdered&s=Fay_was_murdered_overnight._Ivy_and_Kip_each_left_the_mission_with_a_shield.`);
+    check(/Ivy and Kip/.test((await summary()) ?? ""), "its write-up too, once seen");
+    check((await read(alex, HOLE)).compares === false && (await alex.call("GET", `${CHECK}?again=bot`)).status === 403, "someone who isn't an admin can't compare");
+
+    // ---- 2. looked up again ----
+    await pool.query(`UPDATE "user" SET role = 'admin' WHERE id = $1`, [fx.users.alex]);
+    alex = await api({ user: fixture.username("alex"), pass: fixture.PASSWORD });
+    check((await read(alex, HOLE)).compares === true, "an admin compares first");
+    const second = (k, bk) => ({ out: { [GONE]: "Banished" }, yes: { wonShield: [A, C] }, mute: { wonShield: [A] }, clash: bk.ask.kind === "group" && bk.people.some((p) => p.name === D) ? D : null, story: ["Fay was banished", "Fay was banished at the Round Table. Ivy and Lena each took a shield."] });
+    second.mute = null;
+    const says = (k, bk) => { const s = second(k, bk); s.yes = { wonShield: [C] }; s.mute = { wonShield: [A] }; return s; };
+    const two = await goAt(alex, true, says, 1);
+    check(JSON.stringify(await decisions()) === JSON.stringify(base) && /Ivy and Kip/.test(await summary()), "nothing changes as the links come in");
+    const mid = await read(alex, HOLE);
+    check(mid.parts?.again === true && mid.parts.in === two.of - 1 && !mid.review, "one link to go", mid);
+
+    b = await open({ user: fixture.username("alex"), pass: fixture.PASSWORD, width, height: 844 });
+    const errors = [];
+    b.page.on("pageerror", (e) => errors.push(e.message));
+    const quiet = () => b.page.addStyleTag({ content: "nextjs-portal{display:none!important}" }).catch(() => {});
+    const shot = async (id) => {
+      await b.page.waitForTimeout(600);
+      await quiet();
+      await b.page.screenshot({ path: path.join(OUT, `${id}.png`) });
+      check(!(await b.page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)), `${id}: nothing wider than the screen`);
+    };
+    const go = async (url) => {
+      await b.page.goto(b.BASE + url, { waitUntil: "domcontentloaded", timeout: 90000 });
+      await quiet();
+      await b.page.evaluate(() => { window.open = () => ({ location: {}, close() {} }); });
+    };
+    const ask = (beat) => b.page.locator(`[data-episode-ask='${beat}']`).waitFor({ timeout: 90000 });
+    const found = (state = "found") => b.page.locator(`[data-check-state='${state}']`).waitFor({ timeout: 90000 });
+    await go(`/show/${sid}/episodes?page=ep${HOLE}`);
+    await b.page.locator("[data-ep-again]").click({ timeout: 90000 });
+    await ask("before");
+    await shot("01-one-to-go");
+    const lastMade = await link(alex, HOLE, false);
+    const lastBook = await bookOf(lastMade.body.run);
+    check(lastBook.ask.part === two.of - 1 && lastBook.ask.round === two.books[0].ask.round, "opened from anywhere, it carries on the same go", lastBook.ask);
+    await follow(addressFor(lastBook, says(0, lastBook)));
+    const whole = await read(alex, HOLE);
+    check(/^round:/.test(whole.review ?? ""), "the last link in: it waits to be compared", whole);
+    check(JSON.stringify(await decisions()) === JSON.stringify(base), "and still nothing has changed");
+
+    // ---- 3. the comparison ----
+    const cmp = (await alex.call("GET", `${CHECK}?again=${encodeURIComponent(whole.review)}`)).body;
+    const all = (cmp.people ?? []).flatMap((p) => p.moments);
+    const at = (who, kind, like = /./) => all.find((m) => m.name === who && m.kind === kind && like.test(`${m.label}${m.eventType}`));
+    const told = all.filter((m) => !["ok"].includes(m.mark)).map((m) => `${m.name} ${m.label} ${m.mark}${m.pick ? "+" : ""}`);
+    check(at(GONE, "elimination")?.mark === "differs" && at(GONE, "elimination")?.theirMethod === "Banished" && at(GONE, "elimination").pick, "how Fay left differs, the new one ticked", told);
+    check(at(C, "event", /shield/i)?.mark === "missed" && at(C, "event", /shield/i).pick, "Lena's shield is missed, ticked", told);
+    check(at(B, "event", /shield/i)?.mark === "wrong" && at(B, "event", /shield/i).pick, "Kip's is wrong, ticked", told);
+    check(at(A, "event", /shield/i)?.mark === "unchecked", "Ivy's isn't spoken of, so it stays", told);
+    const d = all.filter((m) => m.clash);
+    check(d.length === 1 && d[0].name === D && d[0].mark === "split" && !d[0].pick, "Pia, said both ways, is never ticked by itself", { d, told });
+    check(/Kip/.test(cmp.recap?.was ?? "") && /Lena/.test(cmp.recap?.now ?? ""), "the new write-up beside the old", cmp.recap);
+
+    // ---- 4. in the browser: ChatGPT's link brings them back, straight to it ----
+    if (args.includes("--debug")) { b.page.on("request", (r) => /desk|ask\?/.test(r.url()) && console.log("req", r.method(), r.url().slice(-90))); b.page.on("response", (r) => /desk/.test(r.url()) && console.log("res", r.status())); b.page.on("console", (m) => m.type() === "error" && console.log("console", m.text().slice(0, 300))); }
+    await go(`/show/${sid}/episodes?get=${HOLE}`);
+    if (args.includes("--debug")) for (let i = 0; i < 8; i++) { await b.page.waitForTimeout(1500); console.log(i, await b.page.evaluate(() => [...document.querySelectorAll("[role=dialog]")].map((d) => d.innerText.slice(0, 120)))); }
+    await found();
+    await shot("02-different");
+    await b.page.locator("[data-check-recap]").scrollIntoViewIfNeeded();
+    await shot("03-recap");
+    check((await b.page.locator("[data-check-alone] [role='checkbox'][aria-checked='false']").count()) === 1, "and is listed for the person to decide, unticked");
+    await b.page.locator("[data-check-unsaid] button").first().click();
+    await b.page.locator("[data-check-keep]").scrollIntoViewIfNeeded();
+    await shot("04-not-mentioned");
+    await b.page.locator(`[data-check-person='${GONE}'] button`).first().click();
+    await shot("05-person");
+    await b.page.locator("[data-check-done]").click();
+    // Kip keeps the shield: unticked.
+    await b.page.locator(`[data-check-person='${B}'] [role='checkbox']`).click();
+    await shot("06-unticked");
+    await b.page.locator("[data-check-correct]").click();
+    await b.page.locator("[data-check-state]").waitFor({ state: "detached", timeout: 60000 });
+    await shot("07-corrected");
+    const now = await decisions();
+    const shields = now.filter((x) => /shield/i.test(x)).map((x) => x.split(":")[1]).sort();
+    check(now.includes(`elimination:${GONE}:Banished:`) && !now.includes(`elimination:${GONE}:Murdered:`), "how Fay left is changed", now);
+    check(JSON.stringify(shields) === JSON.stringify([A, B, C].sort()), "Lena's shield in, Kip's and Ivy's kept", shields);
+    check(/Ivy and Lena/.test(await summary()), "the new write-up is in");
+    const states = (await pool.query("SELECT state FROM leagues WHERE id = $1", [game])).rows[0].state;
+    const out = states.castaways.find((c) => c.name === GONE);
+    check(/Banished/.test(JSON.stringify(states.episodes.find((e) => e.number === HOLE)) + JSON.stringify(out)), "the couch's game follows", out);
+    check((await read(alex, HOLE)).review === null, "nothing waits any more");
+    const line = (await pool.query("SELECT id, text FROM admin_changes WHERE undo->>'type' = 'fix' ORDER BY created_at DESC LIMIT 1")).rows[0];
+    check(/1 added, 1 changed, a new recap/.test(line.text), "one line in History says what was done", line.text);
+    const undo = await alex.call("POST", `/api/desk/changes/${line.id}/undo`, {});
+    check(undo.status === 200 && JSON.stringify(await decisions()) === JSON.stringify(base) && /Ivy and Kip/.test(await summary()), "Undo puts every result and the write-up back", { s: undo.body, now: await decisions() });
+
+    // Again: kept as it was.
+    await goAt(alex, true, says);
+    await go(`/show/${sid}/episodes?page=ep${HOLE}`);
+    await b.page.locator("[data-ep-again]").click({ timeout: 90000 });
+    await ask("review");
+    await shot("08-waiting-to-compare");
+    await b.page.locator("[data-ask='compare']").click();
+    await found();
+    await b.page.locator("[data-check-keep]").click();
+    await b.page.locator("[data-check-state]").waitFor({ state: "detached", timeout: 60000 });
+    check(JSON.stringify(await decisions()) === JSON.stringify(base) && (await read(alex, HOLE)).review === null, "Keep it all as it was: nothing changed, nothing waits");
+
+    // The same answer as what's in.
+    await goAt(alex, true, first);
+    await go(`/show/${sid}/episodes?get=${HOLE}`);
+    await found("nothing");
+    await shot("09-nothing-different");
+    await b.page.locator("[data-check-again]").click();
+    await b.page.waitForTimeout(1500);
+    check((await read(alex, HOLE)).review === null, "nothing different: done with");
+
+    // Unseen: counts, no names (riley, on the couch, an admin who has seen Episode 1).
+    await pool.query(`UPDATE "user" SET role = 'admin' WHERE id = $1`, [fx.users.riley]);
+    riley = await api({ user: fixture.username("riley"), pass: fixture.PASSWORD });
+    await goAt(riley, true, says);
+    await b.close();
+    b = await open({ user: fixture.username("riley"), pass: fixture.PASSWORD, width, height: 844 });
+    await go(`/show/${sid}/episodes?get=${HOLE}`);
+    await found();
+    const hidden = await b.page.locator("[data-check-state]").innerText();
+    check(!/Fay|Kip|Lena|Ivy|Pia/.test(hidden) && (await b.page.locator("[data-check-hidden]").count()) === 1, "someone who hasn't seen it is told how many, never who", hidden);
+    await shot("10-unseen");
+    check(!errors.length, "no page errors", errors);
+  } catch (e) {
+    failures++;
+    console.error("ERROR", e);
+    if (b) await b.page.screenshot({ path: path.join(OUT, "error.png") }).catch(() => {});
+  } finally {
+    if (b) await b.close();
+    if (!args.includes("--keep")) {
+      if (game) await pool.query("DELETE FROM leagues WHERE id = $1", [game]);
+      await fixture.down(pool);
+    }
+    await pool.end();
+  }
+  console.log(failures ? `\n${failures} FAILED` : "\nALL PASS");
+  process.exit(failures ? 1 : 0);
+})();

@@ -97,14 +97,16 @@ export async function bringHome(address: string): Promise<{ state: "in" | "alrea
   const row = rows[0];
   if (!row) return { state: "expired", ask: null };
   if (row.answered_at) return { state: "already", ask: askOf(row) };
-  const read = (readAnswer as unknown as (book: Book, address: string) => { ok: boolean; found: boolean; refused: string | null; people: Record<string, unknown>[]; episode: Record<string, unknown>; repeats: unknown[]; story: { headline: string | null; summary: string | null } | null })(row.book, address);
-  if (!read.ok) {
+  const read = (readAnswer as unknown as (book: Book, address: string) => { ok: boolean; found: boolean; refused: string | null; people: Record<string, unknown>[]; episode: Record<string, unknown>; repeats: unknown[]; story: { headline: string | null; summary: string | null } | null; clash?: string[] })(row.book, address);
+  // Looking an episode up again, whoever it contradicts itself on is theirs to decide (episode-ask.ts): the rest is good.
+  const clash = read.refused === "mixed-up" && (row.about as { again?: boolean } | null)?.again ? (read.clash ?? []) : [];
+  if (!read.ok && !clash.length) {
     // The address as it came is kept beside the question: the only way to see afterwards why it couldn't be used.
     const refused = !read.found && !read.refused ? "not-found" : (read.refused ?? "part");
     await pool.query("UPDATE ai_asks SET refused = $2, book = book || jsonb_build_object('sent', $3::text) WHERE id = $1", [row.id, refused, address.slice(0, 8000)]);
     return { state: refused === "not-found" ? "not-found" : refused === "not-ours" ? "expired" : "refused", ask: { ...askOf(row), refused } };
   }
-  const answer = { people: read.people, episode: read.episode, repeats: read.repeats, story: read.story };
+  const answer = { people: read.people, episode: read.episode, repeats: read.repeats, story: read.story, ...(clash.length ? { clash } : {}) };
   // Once: a second address for the same ask changes nothing.
   const kept = await pool.query<Row>(`UPDATE ai_asks SET answer = $2, answered_at = now(), refused = NULL WHERE id = $1 AND answered_at IS NULL RETURNING ${COLS}`, [row.id, JSON.stringify(answer)]);
   return kept.rows[0] ? { state: "in", ask: askOf(kept.rows[0]) } : { state: "already", ask: askOf(row) };

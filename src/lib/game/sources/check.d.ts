@@ -23,7 +23,7 @@ export interface CheckedFact {
   locked: boolean;
   yes: string[];
   no: string[];
-  mark: "missed" | "wrong" | "ok" | "split" | "unchecked";
+  mark: "missed" | "wrong" | "ok" | "split" | "unchecked" | "differs";
   pick: boolean;
   /** It rests on the AI's look alone. */
   soft: boolean;
@@ -34,6 +34,8 @@ export interface CheckedFact {
 export function checkFacts(input: {
   live?: (SourceFact & { id: string; locked?: boolean })[];
   held?: SourceFact[];
+  /** An episode looked up again: every kind of result, and `differs`. */
+  again?: boolean;
   sources?: { id: string; soft?: boolean; own: SourceFact[]; onHeld: SourceFact[]; onOthers: Record<string, SourceFact[]> }[];
 }): CheckedFact[];
 

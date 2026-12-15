@@ -35,7 +35,15 @@ import { latestEnded, seasonSchedules } from "./schedule";
 
 const KIND = "episode";
 
-type Answered = NonNullable<Ask["answer"]> & { filed?: Filed };
+type Answered = NonNullable<Ask["answer"]> & {
+  filed?: Filed;
+  /** Who it contradicts itself on (ai-asks.ts). */
+  clash?: string[];
+  /** Kept, not counted: the episode was looked up again, and what's different is chosen first (results-check.ts `again`). */
+  held?: true;
+  /** That's been done: what was chosen is in, or it was all left as it was. */
+  reviewed?: true;
+};
 /** What an ask was filed as, for its Undo. */
 interface Filed {
   researchIds: string[];
@@ -64,10 +72,14 @@ export interface EpisodeAsk {
   gets: { results: boolean; recap: boolean; again: boolean } | null;
   bot: { can: boolean; results: "waiting" | "asking" | null; recap: boolean; message: string | null };
   /** A cast too big for one link: how many it takes, and which are in. Null when one does it. */
-  parts: { of: number; in: number } | null;
+  parts: { of: number; in: number; again: boolean } | null;
   /** Your own question out with ChatGPT: which part it is, and why its last answer couldn't be used. */
   out: { run: string; code: string; refused: string | null } | null;
   /** The last one you brought in (its Undo). */
+  /** Looked up again: the new answer is whole and waits to be compared with what's in (the desk's check, `again=<this>`). */
+  review: string | null;
+  /** Looking it up again shows what's different before anything changes (an admin's, for now). */
+  compares: boolean;
   mine: { run: string; results: boolean; recap: boolean; undoable: boolean } | null;
 }
 
@@ -175,6 +187,21 @@ function roundOf(asks: Ask[], whose: string): { about: About; answered: Map<numb
   return { about, answered, whole: answered.size >= about.of };
 }
 
+const waitsForReview = (r: { whole: boolean; answered: Map<number, Ask> }) => {
+  const all = [...r.answered.values()].map((a) => a.answer as Answered);
+  return r.whole && all.some((a) => a.held) && !all.some((a) => a.reviewed);
+};
+
+/** Every answer of one go at an episode, its parts in order. */
+export async function roundAnswers(seasonId: string, n: number, round: string): Promise<Ask[]> {
+  const all = (await asksOn(KIND, seasonId, n)).filter((a) => a.answered && aboutOf(a)?.round === round && aboutOf(a)?.kind !== "recap");
+  const by = new Map(all.map((a) => [aboutOf(a)!.part, a]));
+  return [...by.entries()].sort((a, b) => a[0] - b[0]).map(([, a]) => a);
+}
+
+/** A compared answer is done with: nothing waits any more. */
+export const closeRound = async (asks: Ask[]) => void (await Promise.all(asks.map((a) => noteOnAsk(a.id, { reviewed: true }))));
+
 export async function episodeAsk(user: SessionUser, seasonId: string, couchId: string | null, n: unknown, bot?: string): Promise<EpisodeAsk> {
   const s = await scopeOf(user, seasonId, couchId, n);
   const [can, asked, recap, asks] = await Promise.all([botAvailable(bot), episodeAsked(seasonId, s.n), recapAsking(seasonId), asksOn(KIND, seasonId, s.n)]);
@@ -197,7 +224,9 @@ export async function episodeAsk(user: SessionUser, seasonId: string, couchId: s
       recap: recap.asking && s.seen && !s.hasRecap,
       message: recap.message,
     },
-    parts: round && !round.whole && round.about.of > 1 ? { of: round.about.of, in: round.answered.size } : null,
+    parts: round && !round.whole && round.about.of > 1 ? { of: round.about.of, in: round.answered.size, again: round.about.again } : null,
+    review: isSuperAdminUser(user) && round && waitsForReview(round) ? `round:${round.about.round}` : null,
+    compares: isSuperAdminUser(user) && s.results !== "none",
     out: waiting ? { run: waiting.run, code: waiting.briefCode, refused: waiting.refused } : null,
     mine: landed && filed ? { run: landed.run, results: filed.researchIds.length > 0, recap: !!filed.recap, undoable: true } : null,
   };
@@ -287,6 +316,8 @@ export async function askByBot(user: SessionUser, seasonId: string, couchId: str
   return episodeAsk(user, seasonId, couchId, s.n, bot);
 }
 
+const isAdmin = async (userId: string) => (await pool.query(`SELECT 1 FROM "user" WHERE id = $1 AND role = 'admin'`, [userId])).rows.length > 0;
+
 /** Who's in the season, by name. */
 const castOf = async (seasonId: string): Promise<string[]> => (await pool.query("SELECT name FROM season_cast WHERE season_id = $1 ORDER BY sort_order ASC, name ASC", [seasonId])).rows.map((r) => r.name as string);
 
@@ -304,6 +335,15 @@ export async function landEpisodeAsk(ask: Ask): Promise<"in" | "refused"> {
   const s = await seasonOf(ask.seasonId);
   const n = ask.episode;
   const filed: Filed = { researchIds: [], recap: null };
+  // Looked up again by someone who can choose: nothing counts yet. Once every part is in, what's different is shown and chosen.
+  if (about.again && about.kind !== "recap" && (await isAdmin(ask.userId))) {
+    await noteOnAsk(ask.id, { held: true, filed });
+    return "in";
+  }
+  if (answer.clash?.length) {
+    await refuseAsk(ask.id, "mixed-up");
+    return "refused";
+  }
   const round = about.kind === "recap" ? null : roundOf((await asksOn(KIND, ask.seasonId, n)).filter((a) => aboutOf(a)?.round === about.round), about.whose);
 
   const first = round?.answered.get(0);

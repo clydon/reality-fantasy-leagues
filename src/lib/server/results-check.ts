@@ -3,17 +3,22 @@ import { askedAs } from "@/lib/game/show-asked.js";
 import { buildPasteImportPrompt, researchItems, resolveSeasonResearchContext } from "@db/episode-research.js";
 import { createHash } from "crypto";
 import { buildQuestion, makeBook, toPayload } from "@/lib/game/formats/answer-codes.js";
-import { checkFacts, layOver, type CheckedFact } from "@/lib/game/sources/check.js";
+import { checkFacts, keyOf, layOver, type CheckedFact } from "@/lib/game/sources/check.js";
 import { covers, feedsFor, pagesFor, tablesOf } from "@/lib/game/sources/index.js";
-import { askByRun, createAsk, keepLook, serverRand, type Book } from "./ai-asks";
+import { askByRun, createAsk, keepLook, serverRand, type Ask, type Book } from "./ai-asks";
 import { saveBrief } from "./ai-briefs";
 import { askBot, askBotConfigured } from "./ask-bot";
 import type { SessionUser } from "./auth-helpers";
-import { submit, withdrawResults, type SubmittedFact } from "./community-results";
+import { submit, withdrawResults, withNobodyOut, type SubmittedFact } from "./community-results";
+import { holdingLabel, propLabel } from "@/lib/game/dated-fact-words";
+import { closeRound, roundAnswers } from "./episode-ask";
+import { seenThrough } from "./guard";
 import { pool, HttpError } from "./db";
 
 import { deskEpisode, logEpisode } from "./desk-episode";
 import { restoreFacts, type Before } from "./desk-facts";
+import { aboutOthers, saveRecaps } from "./episode-recaps";
+import { capRecap, plainHeadline, plainRecap } from "@/lib/game/recap-text";
 import { syncSeasonLeagues } from "./season-decisions";
 import { TELL_HOLD_MS } from "./start-spec";
 
@@ -53,7 +58,7 @@ type Answer = {
 type Source = { id: string; name: string; credit: string; feed: { read: (tables: Record<string, unknown>, ask: unknown) => Answer } };
 type Fact = { kind: string; name: string; eventType: string | null; method: string | null; units: number | null; juryVotes: number | null; postMerge: boolean };
 
-export type CheckMark = "missed" | "wrong" | "ok" | "split" | "unchecked";
+export type CheckMark = "missed" | "wrong" | "ok" | "split" | "unchecked" | "differs";
 
 export interface CheckMoment extends Fact {
   key: string;
@@ -75,6 +80,8 @@ export interface CheckMoment extends Fact {
   /** The sources' count or way out, where it isn't the games' (said, not changed here). */
   theirUnits: number | null;
   theirMethod: string | null;
+  /** The new answer contradicts itself on it (an episode looked up again). */
+  clash?: true;
 }
 
 export interface CheckSource {
@@ -114,7 +121,53 @@ export interface ResultsCheck {
   version: string;
   /** How long a fix's notice waits for its Undo. */
   holdMs: number;
+  /** An episode looked up again: which new answer this compares with what's in (a fix sends it back), else null. */
+  again: string | null;
+  /** Its write-up, beside the one there now; null when it has none, or the viewer hasn't seen the episode. */
+  recap: { was: string | null; now: string } | null;
 }
+
+/** A new answer to compare: the parts of one go by link (`round:<id>`), or a look our bot took (`run:<run>`). */
+interface NewAnswer {
+  people: Record<string, unknown>[];
+  episode: Record<string, unknown>;
+  /** Who it says both left and didn't. */
+  clash: { name: string; method: string | null }[];
+  story: { headline: string | null; summary: string | null } | null;
+  asks: Ask[];
+}
+const said = (v: unknown) => v != null && v !== "" && v !== "unknown" && !(Array.isArray(v) && !v.length);
+
+async function newAnswer(seasonId: string, n: number, again: string): Promise<NewAnswer> {
+  const [how, id] = again.split(":");
+  const one = how === "run" ? await askByRun(id ?? "") : null;
+  const asks = how === "round" ? await roundAnswers(seasonId, n, id ?? "") : one && one.seasonId === seasonId && one.episode === n && one.answer ? [one] : [];
+  if (!asks.length) throw new HttpError(404, "That answer has expired. Look the episode up again.");
+  const by = new Map<string, Record<string, unknown>>();
+  const episode: Record<string, unknown> = {};
+  const clash = new Set<string>();
+  // Part by part: the first says who went home, each group's part says everything about its people.
+  for (const a of asks) {
+    for (const name of (a.answer!.clash as string[] | undefined) ?? []) clash.add(name);
+    for (const [k, v] of Object.entries(a.answer!.episode ?? {})) if (said(v)) episode[k] = v;
+    for (const p of a.answer!.people) {
+      const name = String(p.name);
+      const was = by.get(name) ?? { name };
+      if (said(was.leftTheGame) && said(p.leftTheGame) && was.leftTheGame !== p.leftTheGame) clash.add(name);
+      by.set(name, { ...was, ...Object.fromEntries(Object.entries(p).filter(([k, v]) => said(v) || !(k in was))) });
+    }
+  }
+  // Said both ways: neither is taken. The person decides.
+  const both = [...clash].map((name) => ({ name, method: (by.get(name)?.exitMethod as string | null | undefined) ?? null }));
+  for (const { name } of both) if (by.has(name)) Object.assign(by.get(name)!, { leftTheGame: "unknown", exitMethod: null });
+  return { people: [...by.values()], episode, clash: both, story: asks.map((a) => a.answer!.story).find((x) => x?.summary) ?? null, asks };
+}
+
+/** What a result that isn't a moment or a way out reads as. */
+const wordsOf = (f: { kind: string; method: string | null; eventType: string | null }) =>
+  f.kind === "noexit" ? "Nobody went home" : f.kind === "exiled" ? "Exiled" : f.kind === "group" ? `Moved to ${f.method}` : f.kind === "prop" ? propLabel(f.eventType ?? "", f.method ?? "") : f.kind === "holding" ? holdingLabel(f.eventType ?? "", f.method ?? "") : (f.method ?? "Left the game");
+/** Whose a result about nobody is listed under. */
+const EVERYONE = "The episode";
 
 /** The results in the games, as one short word: the same results, the same word. */
 const versionOf = (ids: string[]) => createHash("sha256").update([...ids].sort().join(",")).digest("base64url").slice(0, 12);
@@ -147,7 +200,7 @@ async function readFeed(source: Source, ask: { season: number; episode: number }
 const lower = (s: string) => s.trim().toLowerCase();
 
 /** The episode's results beside what the show's own sources say. Reads; writes nothing. */
-export async function checkResults(user: SessionUser, seasonId: string, nIn: unknown, opts: { ai?: boolean; ask?: string | null; plan?: (p: AskPlan) => void } = {}): Promise<ResultsCheck> {
+export async function checkResults(user: SessionUser, seasonId: string, nIn: unknown, opts: { ai?: boolean; ask?: string | null; again?: string | null; plan?: (p: AskPlan) => void } = {}): Promise<ResultsCheck> {
   const page = await deskEpisode(user, seasonId, nIn);
   const n = page.n;
   if (!page.aired) throw new HttpError(400, `Episode ${n} hasn't aired yet`);
@@ -157,7 +210,7 @@ export async function checkResults(user: SessionUser, seasonId: string, nIn: unk
   );
   const season = seasons[0];
   const { rows: live } = await pool.query<{ id: string; kind: string; event_type: string | null; castaway_name: string; method: string | null; units: string | number | null; jury_votes: number | null; post_merge: boolean | null; locked: boolean }>(
-    `SELECT id, kind, event_type, castaway_name, method, units, jury_votes, post_merge, locked_at IS NOT NULL AS locked
+    `SELECT id, kind, event_type, castaway_name, COALESCE(applied->>'method', method) AS method, units, jury_votes, post_merge, locked_at IS NOT NULL AS locked
        FROM season_decisions WHERE season_id = $1 AND episode_number = $2 AND status = 'accepted' ORDER BY created_at`,
     [seasonId, n]
   );
@@ -174,7 +227,10 @@ export async function checkResults(user: SessionUser, seasonId: string, nIn: unk
   }));
 
   const show = { name: season.name };
-  const feeds = feedsFor(show) as unknown as Source[];
+  // Looked up again: the one thing to compare with is the new answer (our bot's, asked now, or the one that came home).
+  let again = opts.again && opts.again !== "bot" ? opts.again : null;
+  let fresh = again ? await newAnswer(seasonId, n, again) : null;
+  const feeds = (opts.again ? [] : feedsFor(show)) as unknown as Source[];
   const sources: CheckSource[] = [];
   const read: { id: string; answer: Answer; soft?: boolean }[] = [];
   let held: Fact[] = [];
@@ -213,8 +269,24 @@ export async function checkResults(user: SessionUser, seasonId: string, nIn: unk
       // What no source that had the episode answers: the AI's part (every question, for a show with no sources of its own).
       const answered = new Set(read.flatMap((r) => r.answer.answered ?? []));
       const rest = checklist.map((f) => f.key).filter((k) => !NOT_ASKED.has(k) && !answered.has(k));
-      uncovered = rest.length;
-      if (opts.ai && rest.length) {
+      uncovered = opts.again ? 0 : rest.length;
+      if (opts.again === "bot") {
+        if (!askBotConfigured) throw new HttpError(503, "Our bot can't be asked here. Ask ChatGPT yourself.");
+        const prompt = (await buildPasteImportPrompt(pool, season.slug, season.number, n, { structured: true })).prompt as string;
+        const { answer } = await askBot(prompt, { budgetMs: 240_000 }).catch((e) => {
+          console.error("[results-check] our bot couldn't look again:", e instanceof Error ? e.message : e);
+          throw new HttpError(503, "Our bot didn't answer. Nothing was changed. Try again, or ask ChatGPT yourself.");
+        });
+        const run = (await Research.researchFromPaste(pool, season.slug, season.number, n, answer, { structured: true, dry: true, merge: true, fill: true, checkEpisode: true })) as { submitted?: { castaways?: Record<string, unknown>[] } & Record<string, unknown> };
+        const { castaways = [], ...whole } = run.submitted ?? {};
+        const keys = new Set(episodeFields.map((f) => f.key).concat("merged"));
+        again = `run:${await keepLook({ kind: "results-check-bot", seasonId, episode: n, userId: user.id, keys: rest, answer: { people: castaways, episode: Object.fromEntries(Object.entries(whole).filter(([k]) => keys.has(k))) } })}`;
+        fresh = await newAnswer(seasonId, n, again);
+      }
+      if (fresh) {
+        read.push({ id: "again", answer: { found: true, people: fresh.people, episode: fresh.episode } });
+        sources.push({ id: "again", name: "the new answer", has: true, through: null, failed: false, ai: false });
+      } else if (opts.ai && rest.length) {
         ai = { can: askBotConfigured, state: "down", asked: rest.length, looks: [] };
         if (askBotConfigured) {
           try {
@@ -260,8 +332,10 @@ export async function checkResults(user: SessionUser, seasonId: string, nIn: unk
           [season.show_id, season.number, n]
         );
         const heldPayload = stored[0]?.payload?.castaways?.length ? stored[0].payload : null;
+        // Looked up again, an answer with nobody out says so, as it would when it's filed (never when it's unsure who).
+        const whole = (list: Fact[]) => (fresh && !fresh.clash.length ? (withNobodyOut(list.map((f) => ({ ...f, castawayName: f.name }) as unknown as SubmittedFact), { exitMethods: data?.exitMethods }) as unknown as Fact[]).map((f) => ({ ...f, name: f.name ?? "", eventType: f.eventType ?? null, method: f.method ?? null, units: f.units ?? null, juryVotes: f.juryVotes ?? null, postMerge: !!f.postMerge })) : list);
         const items = async (payload: unknown): Promise<Fact[]> =>
-          (await researchItems(pool, seasonId, ctx as never, payload)).map((i) => ({
+          whole((await researchItems(pool, seasonId, ctx as never, payload)).map((i) => ({
             kind: i.kind,
             name: i.name,
             eventType: i.eventType || null,
@@ -269,7 +343,7 @@ export async function checkResults(user: SessionUser, seasonId: string, nIn: unk
             units: i.units == null ? null : Number(i.units),
             juryVotes: i.juryVotes ?? null,
             postMerge: !!i.postMerge,
-          }));
+          })));
         const payloadOf = toPayload as unknown as (read: Answer, o: { checklist: unknown[]; episodeFields: unknown[]; confidence: string }) => unknown;
         const own = new Map<string, unknown>(read.map((r) => [r.id, payloadOf(r.answer, { checklist, episodeFields, confidence: "high" })]));
         held = heldPayload ? await items(heldPayload) : [];
@@ -279,9 +353,19 @@ export async function checkResults(user: SessionUser, seasonId: string, nIn: unk
           for (const o of read) if (o.id !== r.id) onOthers[o.id] = await items(layOver(own.get(o.id), r.answer));
           each.push({ id: r.id, soft: !!r.soft, own: await items(own.get(r.id)), onHeld: heldPayload ? await items(layOver(heldPayload, r.answer)) : [], onOthers });
         }
-        marks.push(...checkFacts({ live: inGames, held, sources: each }));
+        marks.push(...checkFacts({ live: inGames, held, sources: each, again: !!fresh }));
       }
     }
+  }
+  // Whoever the new answer says both about: shown, never ticked by itself.
+  const clashing = new Set<string>();
+  for (const c of fresh?.clash ?? []) {
+    const key = keyOf({ kind: "elimination", name: c.name });
+    clashing.add(key);
+    const there = marks.find((m) => m.key === key);
+    if (there) Object.assign(there, { mark: "split", pick: false });
+    // Not said how: it would go in as the show's Other.
+    else if (c.method || page.choices.methods.includes("Other")) marks.push({ key, kind: "elimination", name: c.name, eventType: null, method: c.method ?? "Other", units: null, juryVotes: null, postMerge: inGames.some((f) => f.postMerge), factId: null, inGames: false, locked: false, yes: ["again"], no: ["again"], mark: "split", pick: false, soft: false, theirUnits: null, theirMethod: null });
   }
   if (!marks.length) marks.push(...checkFacts({ live: inGames, held, sources: [] }));
 
@@ -290,11 +374,13 @@ export async function checkResults(user: SessionUser, seasonId: string, nIn: unk
   const photos = new Map<string, string | null>();
   for (const f of page.facts) if (f.name) photos.set(lower(f.name), f.photo);
   for (const c of page.choices.cast) photos.set(lower(c.name), c.photo);
-  const RANK: Record<CheckMark, number> = { wrong: 0, missed: 1, split: 2, ok: 3, unchecked: 4 };
+  const RANK: Record<CheckMark, number> = { wrong: 0, missed: 1, differs: 1, split: 2, ok: 3, unchecked: 4 };
   const moments: CheckMoment[] = marks.map((m) => ({
     ...m,
+    name: m.name || EVERYONE,
     mark: m.mark as CheckMark,
-    label: (m.factId && factLabel.get(m.factId)) || (m.kind === "event" ? (eventLabel.get(m.eventType ?? "") ?? m.eventType ?? "") : (m.method ?? "Left the game")),
+    ...(clashing.has(m.key) ? { clash: true as const } : {}),
+    label: (m.factId && factLabel.get(m.factId)) || (m.kind === "event" ? (eventLabel.get(m.eventType ?? "") ?? m.eventType ?? "") : clashing.has(m.key) && m.method === "Other" ? "Left the game" : wordsOf(m)),
   }));
   const names = [...new Set([...page.choices.cast.map((c) => c.name), ...moments.map((m) => m.name)])].filter(Boolean);
   const people = names.map((name) => ({
@@ -302,6 +388,13 @@ export async function checkResults(user: SessionUser, seasonId: string, nIn: unk
     photo: photos.get(lower(name)) ?? null,
     moments: moments.filter((m) => lower(m.name) === lower(name)).sort((a, b) => RANK[a.mark] - RANK[b.mark]),
   }));
+  // The new write-up beside the one there, for someone who has seen it.
+  let recap: ResultsCheck["recap"] = null;
+  const told = fresh?.story?.summary ? capRecap(plainRecap(fresh.story.summary), 1000) : null;
+  if (told && (await seenThrough(user.id, seasonId)) >= n && !aboutOthers([told], (await pool.query<{ name: string }>("SELECT name FROM season_cast WHERE season_id = $1", [seasonId])).rows.map((r) => r.name))) {
+    const { rows } = await pool.query<{ summary: string | null }>("SELECT summary FROM season_episodes WHERE season_id = $1 AND number = $2", [seasonId, n]);
+    if (rows[0]?.summary !== told) recap = { was: rows[0]?.summary ?? null, now: told };
+  }
   const count = (mark: CheckMark) => moments.filter((m) => m.mark === mark).length;
   return {
     state: read.length ? "ready" : !feeds.length ? "none" : sources.length && sources.every((s) => s.failed) ? "failed" : "not-yet",
@@ -317,6 +410,8 @@ export async function checkResults(user: SessionUser, seasonId: string, nIn: unk
     n,
     version: versionOf(live.map((f) => f.id)),
     holdMs: TELL_HOLD_MS,
+    again,
+    recap,
   };
 }
 
@@ -367,8 +462,8 @@ export async function fixResults(
   user: SessionUser,
   seasonId: string,
   nIn: unknown,
-  body: { add?: unknown; remove?: unknown; tell?: unknown; sources?: unknown; version?: unknown }
-): Promise<{ changeId: string; text: string; added: number; removed: number }> {
+  body: { add?: unknown; remove?: unknown; tell?: unknown; sources?: unknown; version?: unknown; again?: unknown; take?: unknown; recap?: unknown }
+): Promise<{ changeId: string; text: string; added: number; removed: number; changed: number }> {
   const page = await deskEpisode(user, seasonId, nIn);
   const n = page.n;
   if (!page.aired) throw new HttpError(400, `Episode ${n} hasn't aired yet`);
@@ -378,6 +473,13 @@ export async function fixResults(
     [seasonId, n]
   );
   if (typeof body.version === "string" && body.version !== versionOf(live.map((f) => f.id))) throw new HttpError(409, "The results changed while this was open. This is how they stand now.");
+  // An episode looked up again: what was chosen is named by key, and read again here from the answer itself.
+  const again = typeof body.again === "string" ? body.again : null;
+  const compared = again ? await checkResults(user, seasonId, n, { again }) : null;
+  const take = new Set(Array.isArray(body.take) ? (body.take as unknown[]).filter((x): x is string => typeof x === "string") : []);
+  const chosen = (compared?.people.flatMap((p) => p.moments) ?? []).filter((m) => take.has(m.key));
+  const changed = chosen.filter((m) => m.inGames && m.factId && m.mark === "differs");
+  const recap = body.recap === true ? (compared?.recap ?? null) : null;
   const liveKeys = new Set(live.map((f) => `${f.kind}|${lower(f.castaway_name)}|${f.event_type ?? ""}`));
   // Anyone on the season's cast (someone voted out this episode is no longer "still in").
   const { rows: castRows } = await pool.query<{ name: string }>("SELECT name FROM season_cast WHERE season_id = $1", [seasonId]);
@@ -404,11 +506,36 @@ export async function fixResults(
     seen.add(key);
     adds.push(fact);
   }
+  for (const m of chosen) {
+    if (m.inGames || seen.has(m.key)) continue;
+    seen.add(m.key);
+    adds.push({ kind: m.kind as SubmittedFact["kind"], castawayName: m.kind === "noexit" ? "" : m.name, eventType: m.eventType, method: m.method, units: m.units, juryVotes: m.juryVotes, postMerge: m.postMerge, confidence: "high" });
+  }
   const removeIds = [...new Set(Array.isArray(body.remove) ? (body.remove as unknown[]).filter((x): x is string => typeof x === "string") : [])].filter((id) => live.some((f) => f.id === id));
-  if (!adds.length && !removeIds.length) throw new HttpError(409, "Nothing to change: it's all as it is in the games already");
+  if (!adds.length && !removeIds.length && !changed.length && !recap) throw new HttpError(409, "Nothing to change: it's all as it is in the games already");
 
   const SNAP = "SELECT id, status, fact_status, locked_at, locked_by, applied, decided_at, decided_by FROM season_decisions WHERE id = ANY($1::uuid[])";
   const befores: (Before & { id: string })[] = removeIds.length ? (await pool.query<Before & { id: string }>(SNAP, [removeIds])).rows : [];
+  const counts: { id: string; units: number | null }[] = [];
+  if (changed.length) {
+    const ids = changed.map((m) => m.factId!);
+    befores.push(...(await pool.query<Before & { id: string }>(SNAP, [ids])).rows);
+    counts.push(...(await pool.query<{ id: string; units: string | null }>("SELECT id, units FROM season_decisions WHERE id = ANY($1::uuid[])", [ids])).rows.map((r) => ({ id: r.id, units: r.units == null ? null : Number(r.units) })));
+    for (const m of changed)
+      await pool.query(
+        `UPDATE season_decisions SET applied = CASE WHEN $3::text IS NULL THEN applied ELSE COALESCE(applied, '{}'::jsonb) || jsonb_build_object('method', $3::text) END, units = COALESCE($4, units),
+                status = 'accepted', fact_status = 'canonical', locked_at = now(), locked_by = $2, decided_at = clock_timestamp(), decided_by = $2 WHERE id = $1`,
+        [m.factId, user.id, m.theirMethod, m.theirUnits]
+      );
+    await pool.query("UPDATE fact_disputes SET status = 'upheld', settled_at = now() WHERE decision_id = ANY($1::uuid[]) AND status = 'open'", [ids]);
+  }
+  let told: { was: { summary: string | null; headline: string | null }; now: string } | null = null;
+  if (recap && again) {
+    const { rows } = await pool.query<{ summary: string | null; headline: string | null }>("SELECT summary, headline FROM season_episodes WHERE season_id = $1 AND number = $2", [seasonId, n]);
+    told = { was: { summary: rows[0]?.summary ?? null, headline: rows[0]?.headline ?? null }, now: recap.now };
+    const headline = plainHeadline((await newAnswer(seasonId, n, again)).story?.headline);
+    await saveRecaps(seasonId, new Map([[n, recap.now]]), headline ? new Map([[n, headline]]) : new Map(), pool, { over: true });
+  }
   let researchId: string | null = null;
   let addIds: string[] = [];
   if (adds.length) {
@@ -431,23 +558,37 @@ export async function fixResults(
     );
     await pool.query("UPDATE fact_disputes SET status = 'upheld', settled_at = now() WHERE decision_id = ANY($1::uuid[]) AND status = 'open'", [removeIds]);
   }
-  const what = [addIds.length && `${addIds.length} added`, removeIds.length && `${removeIds.length} taken out`].filter(Boolean).join(", ");
+  const what = [addIds.length && `${addIds.length} added`, removeIds.length && `${removeIds.length} taken out`, changed.length && `${changed.length} changed`, told && "a new recap"].filter(Boolean).join(", ");
   const changeId = await logEpisode(user, seasonId, n, `Episode ${n} corrected: ${what}, by you${tell ? "" : " · nobody told"}`, {
     type: "fix",
     researchId,
     quiet: !tell,
     at: Date.now(),
     list: befores.map(({ id, ...before }) => ({ id, before })),
+    counts,
+    recap: told && { seasonId, n, ...told },
   });
+  if (again) await closeRound((await newAnswer(seasonId, n, again)).asks);
   // Told once its Undo has left the toast, and only if it wasn't used.
   const still = async () => (await pool.query("SELECT 1 FROM admin_changes WHERE id = $1 AND undone_at IS NULL", [changeId])).rows.length > 0;
   await syncSeasonLeagues(seasonId, user.id, { quiet: !tell, hold: { ms: TELL_HOLD_MS, still } });
-  return { changeId, text: `Episode ${n} corrected · ${tell ? `players hear in ${TELL_HOLD_MS / 1000} seconds` : "nobody is told"}`, added: addIds.length, removed: removeIds.length };
+  return { changeId, text: `Episode ${n} corrected · ${tell ? `players hear in ${TELL_HOLD_MS / 1000} seconds` : "nobody is told"}`, added: addIds.length, removed: removeIds.length, changed: changed.length };
+}
+
+/** An episode looked up again and left as it was: the new answer is done with, nothing changes. */
+export async function keepAsIs(user: SessionUser, seasonId: string, nIn: unknown, again: string): Promise<{ kept: true }> {
+  const page = await deskEpisode(user, seasonId, nIn);
+  await closeRound((await newAnswer(seasonId, page.n, again)).asks);
+  return { kept: true };
 }
 
 /** A fix's Undo: its answer by hand stops counting, every result goes back as it was, and every league follows (told or not, as the fix was). */
 export async function restoreFix(u: Record<string, unknown>, userId: string): Promise<void> {
   if (typeof u.researchId === "string") await withdrawResults(u.researchId, null, userId);
+  for (const c of (u.counts as { id: string; units: number | null }[] | undefined) ?? []) await pool.query("UPDATE season_decisions SET units = $2 WHERE id = $1", [c.id, c.units]);
+  const r = u.recap as { seasonId: string; n: number; was: { summary: string | null; headline: string | null }; now: string } | null | undefined;
+  // Only while it's still the one this fix wrote.
+  if (r) await pool.query("UPDATE season_episodes SET summary = $3, headline = $4, summary_at = now() WHERE season_id = $1 AND number = $2 AND summary = $5", [r.seasonId, r.n, r.was.summary, r.was.headline, r.now]);
   // Taken back while its notice was still held: nobody was told, so nobody is told of the Undo either.
   const held = typeof u.at === "number" && Date.now() - u.at < TELL_HOLD_MS + 2000;
   await restoreFacts(u.list as Parameters<typeof restoreFacts>[0], userId, { quiet: !!u.quiet || held });

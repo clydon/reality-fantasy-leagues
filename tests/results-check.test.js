@@ -107,3 +107,28 @@ test("layOver: an answer's definite values replace the held ones, a yes with a n
   assert.deepEqual([laid.merged, laid.tribalCouncilHeld], ["yes", "yes"]);
   assert.equal(base.castaways[0].chosenForReward, "yes");
 });
+
+// An episode looked up again (docs/design-round/look-again-shape.md; the user, 2026-12-15): the new answer alone, every kind of
+// result, and one both have but tell differently.
+test("looked up again: missed, wrong, differs and not mentioned, each kind of result; nothing an admin decided is ticked", () => {
+  const f = (kind, name, o = {}) => ({ kind, name, eventType: null, method: null, units: null, juryVotes: null, postMerge: false, ...o });
+  const out = f("elimination", "Fay", { method: "Murdered" }), shield = (n) => f("event", n, { eventType: "shield" }), votes = (n) => f("event", "Ivy", { eventType: "votes", units: n });
+  const live = [out, shield("Kip"), shield("Ivy"), votes(2), f("role", "Ana", { method: "Traitor" })].map((x, i) => ({ ...x, id: `f${i}` }));
+  const own = [{ ...out, method: "Banished" }, shield("Lena"), votes(3), f("role", "Bo", { method: "Traitor" })];
+  const onHeld = [...own, shield("Ivy"), f("role", "Ana", { method: "Traitor" })];
+  const run = (l) => new Map(checkFacts({ live: l, held: live, sources: [{ id: "again", own, onHeld, onOthers: {} }], again: true }).map((m) => [`${m.name} ${m.kind} ${m.eventType ?? ""}`.trim(), m]));
+  const got = run(live);
+  const is = (k) => [got.get(k).mark, got.get(k).pick];
+  assert.deepEqual(is("Fay elimination"), ["differs", true]);
+  assert.equal(got.get("Fay elimination").theirMethod, "Banished");
+  assert.deepEqual([...is("Ivy event votes"), got.get("Ivy event votes").theirUnits], ["differs", true, 3]);
+  assert.deepEqual(is("Lena event shield"), ["missed", true]);
+  assert.deepEqual(is("Kip event shield"), ["wrong", true]);
+  assert.deepEqual(is("Ivy event shield"), ["unchecked", false]);
+  assert.deepEqual(is("Bo role"), ["missed", true], "a role is compared too");
+  assert.equal(run(live.map((x) => ({ ...x, locked: true }))).get("Fay elimination").pick, false);
+  // The desk's own check is as it was: a different way out is said, not changed.
+  const desk = checkFacts({ live, held: live, sources: [{ id: "a", own, onHeld, onOthers: {} }] });
+  assert.equal(desk.find((m) => m.name === "Fay").mark, "ok");
+  assert.equal(desk.some((m) => m.kind === "role"), false);
+});

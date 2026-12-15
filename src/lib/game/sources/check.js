@@ -28,14 +28,19 @@
 // Pure, no dependencies. Facts are { kind, name, eventType, method, units, juryVotes, postMerge }.
 
 const keyOf = (f) => `${f.kind}|${String(f.name || '').trim().toLowerCase()}|${f.eventType || ''}`;
-const KINDS = new Set(['elimination', 'event']);
+const CHECKED = new Set(['elimination', 'event']);
+// An episode looked up again is compared whole: every kind of result an answer can make.
+const AGAIN = new Set(['elimination', 'event', 'noexit', 'exiled', 'role', 'group', 'prop', 'holding']);
 
 /**
  * `live`: the results in the games now, each with `id` and `locked` (an admin decided it).
  * `held`: the results the research the season holds makes.
+ * `again`: an episode looked up again (the new answer is the one source): every kind of result is compared, and one both have but
+ * tell differently (how someone left, how many votes) is `differs`, the new one taken unless it's unticked.
  * `sources`: [{ id, own, onHeld, onOthers: { [another source's id]: facts } }], each source that had the episode.
  */
-function checkFacts({ live = [], held = [], sources = [] }) {
+function checkFacts({ live = [], held = [], sources = [], again = false }) {
+  const KINDS = again ? AGAIN : CHECKED;
   const keys = (list) => new Set((list || []).filter((f) => KINDS.has(f.kind)).map(keyOf));
   const heldKeys = keys(held);
   const S = sources.map((s) => ({
@@ -69,7 +74,10 @@ function checkFacts({ live = [], held = [], sources = [] }) {
     inGames.add(key);
     const { yes, no } = said(key, true);
     const theirs = yes.length ? S.find((s) => s.id === yes[0]).own.get(key) : null;
-    const mark = yes.length && no.length ? 'split' : no.length ? 'wrong' : yes.length ? 'ok' : 'unchecked';
+    const theirMethod = theirs && f.kind !== 'event' && theirs.method && f.method && theirs.method !== f.method && (again || f.kind === 'elimination') ? theirs.method : null;
+    const theirUnits = theirs && theirs.units != null && (again || f.units != null) && Number(theirs.units) !== Number(f.units ?? 1) ? Number(theirs.units) : null;
+    const differs = again && yes.length > 0 && !no.length && (theirMethod !== null || theirUnits !== null);
+    const mark = yes.length && no.length ? 'split' : no.length ? 'wrong' : differs ? 'differs' : yes.length ? 'ok' : 'unchecked';
     out.push({
       key,
       kind: f.kind,
@@ -85,11 +93,11 @@ function checkFacts({ live = [], held = [], sources = [] }) {
       yes,
       no,
       mark,
-      pick: mark === 'wrong' && !f.locked && ((need > 0 && hard(no) >= need) || soft(no) >= 2),
+      pick: !f.locked && (differs || (mark === 'wrong' && ((need > 0 && hard(no) >= need) || soft(no) >= 2))),
       soft: (yes.length > 0 || no.length > 0) && hard(yes) + hard(no) === 0,
       // Where the sources' count or way out isn't the games': said, not changed here.
-      theirUnits: theirs && theirs.units != null && f.units != null && Number(theirs.units) !== Number(f.units) ? Number(theirs.units) : null,
-      theirMethod: theirs && f.kind === 'elimination' && theirs.method && f.method && theirs.method !== f.method ? theirs.method : null,
+      theirUnits,
+      theirMethod,
     });
   }
   const seen = new Set();
