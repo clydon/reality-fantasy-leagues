@@ -54,6 +54,17 @@ const ok = (c, what, more = "") => { if (!c) bad++; console.log(`${c ? "PASS" : 
     await db.query("UPDATE shows SET set_up_at = NULL WHERE id = $1", [s.id]);
     await named("rules, Make it a game", async () => (await jiti("../../src/lib/server/make-game.ts").makePrompt({ id: "zt-show-asked", role: "admin" }, ss.id, "rules")).prompt);
 
+    // Your own ChatGPT, by link, for the write-up alone (episode-ask.ts): the way the American one got in.
+    const { askByLink, landEpisodeAsk } = jiti("../../src/lib/server/episode-ask.ts");
+    const { run, code } = await askByLink({ id: "zt-show-asked" }, ss.id, null, 1, false, "http://localhost");
+    const { rows: [brief] } = await db.query("SELECT to_jsonb(b)::text AS t FROM ai_briefs b WHERE b.code = $1", [code]);
+    ok(brief.t.includes(WANT) && brief.t.includes("Who's in this season: Cam Zt"), "the link's question", brief.t.slice(0, 300));
+    const { rows: [row] } = await db.query("SELECT id, book->'ask' AS about FROM ai_asks WHERE run = $1", [run]);
+    const land = (summary) => landEpisodeAsk({ id: row.id, run, kind: "episode", seasonId: ss.id, episode: 1, userId: "zt-show-asked", about: row.about, answer: { people: [], episode: {}, story: { headline: "Someone left", summary } } });
+    const saved = async () => (await db.query("SELECT summary FROM season_episodes WHERE season_id = $1 AND number = 1", [ss.id])).rows[0].summary;
+    ok((await land("Alan named Danielle Reyes and Carolyn Wiger as Traitors.")) === "refused" && (await saved()) === null, "the link: another country's write-up is refused, nothing saved");
+    ok((await land("Cam was sent home in an opening twist.")) === "in" && /^Cam/.test((await saved()) ?? ""), "the link: the right one is saved");
+
     if (process.argv.includes("--ask")) {
       const { askBot } = jiti("../../src/lib/server/ask-bot.ts");
       const { askedAs } = require("../../src/lib/game/show-asked.js");

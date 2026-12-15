@@ -9,7 +9,7 @@ import { saveBrief } from "./ai-briefs";
 import { isSuperAdminUser, isUuid, type SessionUser } from "./auth-helpers";
 import { couchFillsResults, sendResults, withdrawResults, withNobodyOut, type SubmittedFact } from "./community-results";
 import { pool, HttpError } from "./db";
-import { askRecapOf, botAvailable, mayFill, recapAsking, saveRecaps } from "./episode-recaps";
+import { aboutOthers, askRecapOf, botAvailable, mayFill, recapAsking, saveRecaps } from "./episode-recaps";
 import { seenThrough } from "./guard";
 import { couchGames } from "./league-changes";
 import { askEpisode, episodeAsked, openToWatchers } from "./research-asks";
@@ -264,6 +264,7 @@ export async function askByLink(user: SessionUser, seasonId: string, couchId: st
   const show = { name: s.season.name };
   const question = (buildQuestion as unknown as (book: Book, o: Record<string, unknown>) => string)(book, {
     show: s.season.askedAs,
+    cast: book.questions.length ? [] : (await castOf(seasonId)).slice(0, 40),
     season: s.season.number,
     episode: s.n,
     origin: `${origin}/r`,
@@ -285,6 +286,9 @@ export async function askByBot(user: SessionUser, seasonId: string, couchId: str
   if (gets.recap) await askRecapOf(user.id, seasonId, s.n, bot);
   return episodeAsk(user, seasonId, couchId, s.n, bot);
 }
+
+/** Who's in the season, by name. */
+const castOf = async (seasonId: string): Promise<string[]> => (await pool.query("SELECT name FROM season_cast WHERE season_id = $1 ORDER BY sort_order ASC, name ASC", [seasonId])).rows.map((r) => r.name as string);
 
 const factsOf = (items: Awaited<ReturnType<typeof researchItems>>): SubmittedFact[] =>
   items.map((i) => ({ kind: i.kind, castawayName: i.name, method: i.method, eventType: i.eventType, units: i.units, juryVotes: i.juryVotes, postMerge: i.postMerge, confidence: i.confidence, sources: i.sources }) as SubmittedFact);
@@ -312,7 +316,14 @@ export async function landEpisodeAsk(ask: Ask): Promise<"in" | "refused"> {
     }
   }
 
-  const summary = answer.story?.summary ? capRecap(plainRecap(answer.story.summary), 1000) : null;
+  const told = answer.story?.summary ? capRecap(plainRecap(answer.story.summary), 1000) : null;
+  // A write-up about another country's version is never kept (2026-12-15); results beside it were asked by name, so they stand.
+  const others = !!told && aboutOthers([told], await castOf(ask.seasonId));
+  if (others && about.kind === "recap") {
+    await refuseAsk(ask.id, "other-show");
+    return "refused";
+  }
+  const summary = others ? null : told;
   if (summary) {
     const { rows } = await pool.query("SELECT summary, headline FROM season_episodes WHERE season_id = $1 AND number = $2", [ask.seasonId, n]);
     const was = { summary: (rows[0]?.summary as string | null) ?? null, headline: (rows[0]?.headline as string | null) ?? null };

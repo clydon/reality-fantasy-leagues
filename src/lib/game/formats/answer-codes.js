@@ -178,10 +178,11 @@ function questionLine(q, book) {
  *   sites                   the show's research sites (shows.research_domains), named as where to start
  *   pages                   pages about this very episode to read first: [{ url, what }] (a show's own sources:
  *                           src/lib/game/sources pagesFor)
+ *   cast                    who's in the season, when only the write-up is asked: which country's version it is
  */
-function buildQuestion(book, { show, season, episode, episodeWords = `Episode ${episode}`, origin, sites = [], pages = [], about = '' }) {
+function buildQuestion(book, { show, season, episode, episodeWords = `Episode ${episode}`, origin, sites = [], pages = [], about = '', cast = [] }) {
   const address = (a) => `${origin}/?r=${book.run}-${a.code}`;
-  if (!book.questions.length) return storyQuestion(book, { show, season, episode, episodeWords, address, sites, pages, about });
+  if (!book.questions.length) return storyQuestion(book, { show, season, episode, episodeWords, address, sites, pages, about, cast });
   const mine = book.questions.filter((q) => q.of === 'person');
   const theirs = book.questions.filter((q) => q.of === 'episode');
   const by = (n) => book.anchors.filter((a) => a.who && a.who.length === n);
@@ -240,13 +241,14 @@ const STORY =
   'The headline is one line of 45 characters or fewer, in the past tense: who left and how, or the biggest moment if nobody did. The summary is two or three plain sentences in the past tense: the main things that happened in this episode, and who left or won anything, if anyone did; say how they left, but leave out vote counts. Write both in plain English letters and digits with an underscore for every space, ~ for an apostrophe, a full stop at the end of each sentence and commas where they belong, and no other characters at all. For example: &h=Sam_was_voted_out_in_a_blindside&s=Sam~s_plan_fell_apart_at_the_challenge,_and_the_others_turned_on_him._He_was_voted_out_that_night.';
 
 /** The question when only the write-up is wanted: two addresses, found or not, and the words after the first. */
-function storyQuestion(book, { show, season, episode, episodeWords, address, sites, pages, about }) {
+function storyQuestion(book, { show, season, episode, episodeWords, address, sites, pages, about, cast }) {
   const found = book.anchors.find((a) => a.who !== null);
   const none = book.anchors.find((a) => a.who === null);
   return [
     `Search the web for what happened in ${show} season ${season}, episode ${episode}${about ? ` (${about})` : ''}.`,
     '',
     'Do not answer from memory: everything must come from a page about this exact episode that you read in this conversation.',
+    ...(cast.length ? [`Who's in this season: ${cast.join(', ')}. Other countries' versions can share its name and number: a page about different people is about another one, so don't use it.`] : []),
     ...pages.map((p) => `Read this page first, if it's there: ${p.url} (${p.what}).`),
     ...(sites.length ? [`Start with these sites, which cover this show episode by episode: ${sites.join(', ')}. Then search anywhere else that covers it.`] : []),
     '',

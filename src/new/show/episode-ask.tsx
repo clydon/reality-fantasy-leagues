@@ -109,6 +109,7 @@ function Parts({ of, done }: { of: number; done: number }) {
 const REFUSED: Record<string, (ep: string) => string> = {
   "not-found": (ep) => `ChatGPT couldn't find ${ep} yet. Try again in an hour.`,
   "mixed-up": () => "That answer didn't agree with itself, so it wasn't used. A fresh question usually works.",
+  "other-show": () => "That answer was about another country's version of the show, so it wasn't used. A fresh question usually works.",
   part: () => "Part of that answer was missing, so it wasn't used. A fresh question usually works.",
 };
 
