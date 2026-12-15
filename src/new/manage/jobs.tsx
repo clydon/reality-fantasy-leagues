@@ -22,7 +22,7 @@ import { toast } from "../ui/toast";
 export const RUNNER_JOBS = new Set<Need["id"]>(["draft", "invite", "request", "waivers", "neverLeft"]);
 
 /** Where a job is done: someone never sent home, flagged as missing from the crowning episode (the shared check settles it, as any
- *  final result), or that episode's Results for a runner who hasn't seen it; the rest on the game's Manage this game. */
+ *  final result; asked only of a runner who's seen it); the rest on the game's Manage this game. */
 function jobHref(seasonId: string, need: Need): string {
   if (need.id !== "neverLeft") return manageHref(seasonId, need.leagueId!, need.id === "waivers" ? "waivers" : undefined);
   const who = need.neverLeft?.names?.[0];

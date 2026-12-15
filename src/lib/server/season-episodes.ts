@@ -304,6 +304,21 @@ function earlyNight(parts: RevealPart[]): EarlyNight | null {
 /** The game whose table moves: a lineup's (scored by moments) once its scores are final; else the pool's (who survives); else
  *  Outlast's (the boot order); else whatever. Step R1: by how each game scores, never a type compared by name. */
 /**
+ * An episode whose results never came while later ones are in (a finished season one answer is missing from): refused, nothing moved.
+ * A reveal of it moved every game's mark and then said there was nothing to reveal, so a pick for it never settled and whoever left in
+ * it still read as in (2026-12-15). Not a sport's game, whose results are its own final's: a game called off has none, ever.
+ */
+function refuseHole(here: GameHere[], n: number): void {
+  const states = here.map((h) => h.state).filter((s) => !StateLogic.StatsLogic.readsGames(s));
+  if (!states.length || n >= latestIn(states)) return;
+  const inFor = (s: (typeof states)[number]) => {
+    const ep = s.episodes.find((e) => e.number === n);
+    return !!ep && StateLogic.episodeHasResults(ep);
+  };
+  if (!states.some(inFor)) throw new HttpError(409, `Episode ${n}'s results aren't in yet`);
+}
+
+/**
  * Reveals episode `n` in every game you play on this season, then returns its beats from `couchId`'s games. An
  * episode you've already revealed comes back as it is now (again: true): its final scores, after an early reveal.
  * `replay` (the first-time tour's, docs/PLAN-first-time-tour.md version 2) only plays one you've revealed: nothing is
@@ -320,6 +335,7 @@ export async function revealSeason(user: SessionUser, seasonId: string, couchId:
   if (!Number.isInteger(n) || n < 1 || n > latest) throw new HttpError(400, "Nothing to reveal for that episode yet");
   const again = before.seen !== EVERYTHING && n <= before.seen;
   if (replay && !again && before.seen !== EVERYTHING) throw new HttpError(400, "Only an episode you've revealed plays again");
+  if (!again) refuseHole(before.here, n);
   // Each league once (reveal.ts moves its linked leagues too, and a second call for one of those is a no-op).
   for (const h of replay ? [] : before.here) {
     if (h.mark !== null && n > h.mark) {
@@ -454,6 +470,7 @@ export async function catchUpReveal(user: SessionUser, seasonId: string, couchId
   if (!late?.catchingUp) throw new HttpError(409, "You're caught up");
   const { rows } = await pool.query("SELECT results_seen_through FROM league_memberships WHERE league_id = $1 AND user_id = $2", [h.game.leagueId, user.id]);
   const n = ((rows[0]?.results_seen_through as number | null) ?? (late.startEpisode ?? 1) - 1) + 1;
+  refuseHole([h], n);
   await markRevealed(user, h.game.leagueId, h.playerId, n);
   const after = (await gamesHere(user, seasonId, couchId)).here.find((x) => x.game.leagueId === h.game.leagueId);
   if (!after) throw new HttpError(404, "You don't play that game here");

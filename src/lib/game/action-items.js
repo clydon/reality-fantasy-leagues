@@ -126,12 +126,25 @@ function resultsDueBy(state, ep, t) {
   return t >= end + BOT_TURN_MS;
 }
 
+// How far a game at its own pace has been played, for its runner's to-dos: the episode after the furthest person's mark (the next
+// anyone needs), or Infinity for a game the calendar runs (and one made at its own pace before its first results, which still is). A
+// computer player keeps pace with people, so it's nobody's reach.
+function paceReach(state) {
+  if (!StateLogic.GhostLogic.ownPace(state)) return Infinity;
+  const marks = (state.players || [])
+    .filter((p) => !p.automated && !p.disabled && !p.ghost && p.active !== false && p.lateJoin && Number.isInteger(p.lateJoin.startEpisode))
+    .map((p) => (Number.isInteger(p.lateJoin.seenThrough) ? p.lateJoin.seenThrough : p.lateJoin.startEpisode - 1));
+  return marks.length ? Math.max(...marks) + 1 : Infinity;
+}
+
 // The episode a commissioner should fill in now: the earliest one in play that has ended (resultsDueBy) and has
 // nothing recorded. Results come from the commissioner by default; when someone gets there first (an
 // admin on an admin-run season, one day paid automation) there's simply nothing due. Never in a
 // catching-up league, whose results come with each reveal, and never an episode with no air time,
 // since nothing says it has aired. Read from the full state: due is due whether or not the
-// commissioner has revealed what's in.
+// commissioner has revealed what's in. But in a game at its own pace, only once somebody has got there (paceReach): on a finished
+// season every episode has long ended, and one nobody's reached is no job yet, nor anything to say (the user, 2026-12-15: at Episode 1
+// of 12, "Fill in episode 9's results").
 function resultsDueEpisode(state, now) {
   // Weekly Calls and Weekly Bingo (step 12) have no results of their own: the couch's calls, its bingo cards and what it says
   // happened score them.
@@ -141,10 +154,11 @@ function resultsDueEpisode(state, now) {
   const type = StateLogic.getLeagueType(state);
   if (StateLogic.RevealLogic.isCatchingUp(state) || type.hasCalls || type.hasBingo || StateLogic.StatsLogic.readsGames(state)) return null;
   const t = now || Date.now();
+  const reach = paceReach(state);
   return (
     [...state.episodes]
       .sort((a, b) => a.number - b.number)
-      .find((ep) => StateLogic.inPlay(state, ep.number) && !StateLogic.episodeHasResults(ep) && resultsDueBy(state, ep, t)) || null
+      .find((ep) => ep.number <= reach && StateLogic.inPlay(state, ep.number) && !StateLogic.episodeHasResults(ep) && resultsDueBy(state, ep, t)) || null
   );
 }
 

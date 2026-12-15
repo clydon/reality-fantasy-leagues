@@ -92,3 +92,23 @@ test("nothing due while it's on, nor while our bot has its turn", () => {
   assert.equal(resultsDueEpisode(hand, at("2026-10-23T01:00:00Z"))?.number, 4, "ended");
   assert.ok(StateLogic.hasAired(ep4, at("2026-10-23T00:30:00Z")) && !StateLogic.hasEnded(ep4, at("2026-10-23T00:30:00Z")));
 });
+
+// 2026-12-15: at Episode 1 of a finished season of 12, the hub said "Fill in episode 9's results". In a game at its own pace every
+// episode has long ended, so one nobody has reached is no job yet, nor anything to say.
+test("at its own pace, an episode is due only once somebody has reached it", () => {
+  const G = StateLogic.GhostLogic;
+  const s = league();
+  s.players.push({ id: "p2", name: "B", color: "#0f0", active: true, disabled: false });
+  s.players.push({ id: "bot", name: "Bot", color: "#00f", active: true, disabled: false, automated: true });
+  s.episodes[1].events = [{ castawayId: "b", method: "Voted Out" }];
+  s.episodes[3].events = [{ castawayId: "c", method: "Voted Out" }];
+  const late = Date.parse("2026-12-15T18:00:00Z");
+  assert.equal(resultsDueEpisode(s, late)?.number, 3, "a game the calendar runs: the hole is due at once");
+  G.paceAll(s, 2);
+  const at = (id, n) => (s.players.find((p) => p.id === id).lateJoin.seenThrough = n);
+  assert.equal(resultsDueEpisode(s, late), null, "everyone's still before Episode 2");
+  at("bot", 3);
+  assert.equal(resultsDueEpisode(s, late), null, "a computer player is nobody's reach");
+  at("p2", 2);
+  assert.equal(resultsDueEpisode(s, late)?.number, 3, "someone's next episode is the hole: due, whoever runs it");
+});

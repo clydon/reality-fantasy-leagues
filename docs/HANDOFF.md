@@ -20,6 +20,11 @@ puts its build notes in its plan, not here.
 ## Live (production = origin/master: the clock's episode write-ups fixed, pushed 2026-12-06 night)
 
 Newest first. The plan or archive section named holds the detail.
+- **Nothing past your episode from a runner's to-dos** (2026-12-15; pushed on the user's word; no migration). On a finished season at
+  Episode 1 of 12, the hub said "Fill in episode 9's results" and Tonight "3 exits are missing from Episode 12". Now a game at its own
+  pace asks for an episode's results only once somebody has reached it (action-items.js paceReach), and the missing exits are asked
+  about only past the finale (backstage.ts neverLeft). A reveal of an episode whose results never came is refused, and moves nobody
+  (season-episodes.ts refuseHole). `scripts/dev-test/check-behind-todos.js`.
 - **Which way out counts** (2026-12-15; pushed on the user's word, "commit push now"; no migration). On a show with two ways to send
   someone home (The Traitors) a survival pool or a guess at who leaves can count murders, banishments or any way out, and a prediction
   sheet asks "Who's murdered?" and "Who's banished?" apart. Other shows and running games are unchanged.
