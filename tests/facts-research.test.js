@@ -89,7 +89,7 @@ function fakeDb({ facts = UNSURE, stored = true, title = "Lovable Losers", casta
       Object.assign(db.runs.find((r) => r.id === params[0]), { ok: params[1], message: params[2] });
       return { rows: [] };
     }
-    if (s.startsWith("SELECT s.name, s.castaway_term, s.castaway_plural, ss.show_id")) {
+    if (s.startsWith("SELECT s.name, s.listing, s.castaway_term, s.castaway_plural, ss.show_id")) {
       const r = db.research;
       return { rows: [{ name: "Survivor", castaway_term: "Castaway", show_id: "show-1", season_number: 49, research_id: r ? r.id : null, facts: r ? (r.payload.episodeFacts ?? null) : null, title: r ? r.payload.episodeTitle : null, listed: null, asked: r ? r.payload.castaways.map((c) => c.name) : null, cast_names: CAST }] };
     }

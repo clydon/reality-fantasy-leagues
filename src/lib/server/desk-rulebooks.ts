@@ -1,4 +1,5 @@
 import { howItWorks, blockSummaries, type HowItWorks } from "@/lib/game/formats/rulebook-describe";
+import { askedAs } from "@/lib/game/show-asked.js";
 import { gamesFor } from "@/lib/game/formats/rulebook-fits.js";
 import type { GameFit } from "@/lib/game/formats/rulebook-fits";
 import { shapeById, shapesOf } from "@/lib/game/formats/rulebook-shapes.js";
@@ -155,7 +156,7 @@ async function seasonOf(r: Rulebook) {
   const seasonId = r.seasonId ?? (r.leagueId ? (await leagueSeason(r.leagueId)).seasonId : null);
   if (!seasonId) return null;
   const { rows } = await pool.query(
-    `SELECT ss.id, COALESCE(ss.name, s.name || ' ' || ss.season_number) AS name, s.name AS show, ${cardArtSql()} AS art_url, ss.episode_count, ss.rulebook_live, ss.status, ss.season_number
+    `SELECT ss.id, COALESCE(ss.name, s.name || ' ' || ss.season_number) AS name, s.name AS show, s.listing, ${cardArtSql()} AS art_url, ss.episode_count, ss.rulebook_live, ss.status, ss.season_number
        FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE ss.id = $1`,
     [seasonId]
   );
@@ -167,6 +168,7 @@ async function seasonOf(r: Rulebook) {
     id: s.id as string,
     name: s.name as string,
     show: s.show as string,
+    askedAs: askedAs({ name: s.show as string, listing: s.listing }),
     art: (s.art_url as string | null) ?? null,
     aired: latestAired(schedule) ?? 0,
     episodeCount: (s.episode_count as number | null) ?? null,
@@ -581,7 +583,7 @@ export async function saveAsTemplate(user: SessionUser, id: string): Promise<{ i
 /** What a season's rulebook research knows of the season: the show, the season, whether it's airing and how far it's got. */
 async function askContext(r: Rulebook) {
   const season = await seasonOf(r);
-  return { show: season?.show ?? r.name, season: season ? `season ${season.number}` : undefined, airing: !!season?.airing, aired: season?.aired ?? 0, episodeCount: season?.episodeCount ?? null };
+  return { show: season?.askedAs ?? r.name, season: season ? `season ${season.number}` : undefined, airing: !!season?.airing, aired: season?.aired ?? 0, episodeCount: season?.episodeCount ?? null };
 }
 
 /**

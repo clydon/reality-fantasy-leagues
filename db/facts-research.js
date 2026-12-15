@@ -13,6 +13,7 @@
 //
 // The prompt and parse are pure (tests/facts-research.test.js); factsFor and storeFacts read and write the database.
 const Facts = require("../src/lib/game/formats/episode-facts.js");
+const { askedAs } = require("../src/lib/game/show-asked.js");
 const Research = require("./episode-research.js");
 
 const isObj = (v) => !!v && typeof v === "object" && !Array.isArray(v);
@@ -114,7 +115,7 @@ const termOf = ({ castaway_term: one, castaway_plural: many }) =>
  */
 async function factsFor(pool, seasonId, n) {
   const { rows } = await pool.query(
-    `SELECT s.name, s.castaway_term, s.castaway_plural, ss.show_id, ss.season_number, er.id AS research_id, er.payload->'episodeFacts' AS facts,
+    `SELECT s.name, s.listing, s.castaway_term, s.castaway_plural, ss.show_id, ss.season_number, er.id AS research_id, er.payload->'episodeFacts' AS facts,
             er.payload->>'episodeTitle' AS title, se.title AS listed,
             (SELECT array_agg(c->>'name') FROM jsonb_array_elements(CASE WHEN jsonb_typeof(er.payload->'castaways') = 'array' THEN er.payload->'castaways' ELSE '[]'::jsonb END) c
               WHERE c->>'name' IS NOT NULL) AS asked,
@@ -129,7 +130,7 @@ async function factsFor(pool, seasonId, n) {
   if (!r) throw new Error("Season not found");
   const section = Facts.looseEpisodeFacts(r.facts);
   return {
-    showName: r.name,
+    showName: askedAs(r),
     season: r.season_number,
     showId: r.show_id,
     episode: n,

@@ -1,4 +1,5 @@
 import { buildCastPrompt, parseCastImport } from "@/lib/game/formats/cast-prompt.js";
+import { askedAs } from "@/lib/game/show-asked.js";
 import type { CastFormat } from "@/lib/game/formats/cast-prompt";
 import { publicMediaSrc } from "@/lib/game/selectors";
 import StateLogic from "@/lib/game/state-logic.js";
@@ -45,6 +46,7 @@ interface SeasonRow {
   name: string;
   show_id: string;
   show_name: string;
+  listing?: unknown;
   slug: string;
   season_number: number;
   cast_approved_at: Date | null;
@@ -59,7 +61,7 @@ interface SeasonRow {
 async function seasonRow(id: string): Promise<SeasonRow> {
   if (!isUuid(id)) throw new HttpError(404, "Season not found");
   const { rows } = await pool.query<SeasonRow>(
-    `SELECT ss.id, ${SEASON_NAME} AS name, ss.show_id, s.name AS show_name, s.slug, ss.season_number, ss.cast_approved_at, ss.tribes_from_episode,
+    `SELECT ss.id, ${SEASON_NAME} AS name, ss.show_id, s.name AS show_name, s.listing, s.slug, ss.season_number, ss.cast_approved_at, ss.tribes_from_episode,
             s.castaway_term, s.castaway_plural, s.tribe_term, s.tribe_plural, ss.air_tz
        FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE ss.id = $1`,
     [id]
@@ -377,7 +379,7 @@ export async function castQuestion(id: string, listings?: string): Promise<{ pro
   // This season and no other (show-art.ts castAnchor): its number, the year it premiered, who the listings credit in it.
   const a = await castAnchor(id, listings);
   return {
-    prompt: buildCastPrompt(await castFormat(s), { seasonName: a.season ?? s.name, showName: s.show_name, year: a.year, known: a.credits.map((c) => c.names[0]) }),
+    prompt: buildCastPrompt(await castFormat(s), { seasonName: a.season ?? s.name, showName: askedAs({ name: s.show_name, listing: s.listing }), year: a.year, known: a.credits.map((c) => c.names[0]) }),
     task: `finding who's in ${s.name}`,
   };
 }

@@ -1,4 +1,5 @@
 import { after } from "next/server";
+import { askedAs } from "@/lib/game/show-asked.js";
 import { applyOps, blocksAt, diffBlocks, opLines, type RulebookOp } from "@/lib/game/formats/rulebook-patch";
 import { buildRulebookPrompt, parseRulebookAnswer, reviewRulebook } from "@/lib/game/formats/rulebook-research";
 import { blocksProblems } from "@/lib/game/formats/rulebook-schema";
@@ -248,8 +249,8 @@ async function checkAndAdd(noticeId: string, runId: string, seasonId: string, ep
     if (!book) throw new Error("The season has no rulebook");
     const r = book.row;
     const now = blocksAt(r.blocks, await inForceEdits(pool, r.id), Infinity);
-    const { rows: s } = await pool.query("SELECT s.name, ss.season_number, ss.status FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE ss.id = $1", [seasonId]);
-    const prompt = buildRulebookPrompt({ show: s[0]?.name ?? r.name, season: s[0] ? `season ${s[0].season_number}` : undefined, airing: s[0]?.status === "airing", template: now, change: { episode, note } });
+    const { rows: s } = await pool.query("SELECT s.name, s.listing, ss.season_number, ss.status FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE ss.id = $1", [seasonId]);
+    const prompt = buildRulebookPrompt({ show: s[0] ? askedAs({ name: s[0].name, listing: s[0].listing }) : r.name, season: s[0] ? `season ${s[0].season_number}` : undefined, airing: s[0]?.status === "airing", template: now, change: { episode, note } });
     const { answer } = await askBot(prompt, { bot });
     const { rows: cast } = await pool.query("SELECT name FROM season_cast WHERE season_id = $1", [seasonId]);
     const review = reviewRulebook(parseRulebookAnswer(answer), { castNames: cast.map((c) => c.name), keep: (now.customMoments ?? []).map((m) => m.label) });

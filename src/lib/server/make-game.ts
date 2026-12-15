@@ -1,4 +1,5 @@
 import { after } from "next/server";
+import { askedAs } from "@/lib/game/show-asked.js";
 import type { PoolClient } from "pg";
 import { buildCastPrompt, parseCastImport } from "@/lib/game/formats/cast-prompt.js";
 import { formatForRulebook, type FormatData } from "@/lib/game/formats/index.js";
@@ -152,14 +153,16 @@ interface Show {
   header: SeasonHeader;
   tvmazeId: number | null;
   type: string | null;
+  /** Its name as ChatGPT is asked about it: with its country (show-asked.js). */
+  askedAs: string;
 }
 
 async function showOf(seasonId: string): Promise<Show> {
   if (!isUuid(seasonId)) throw new HttpError(404, "Season not found");
   const header = (await seasonHeaders([seasonId])).get(seasonId);
   if (!header) throw new HttpError(404, "Season not found");
-  const { rows } = await pool.query("SELECT tvmaze_id, listing->>'type' AS type FROM shows WHERE id = $1", [header.show.id]);
-  return { header, tvmazeId: rows[0]?.tvmaze_id ?? null, type: rows[0]?.type ?? null };
+  const { rows } = await pool.query("SELECT tvmaze_id, listing, listing->>'type' AS type FROM shows WHERE id = $1", [header.show.id]);
+  return { header, tvmazeId: rows[0]?.tvmaze_id ?? null, type: rows[0]?.type ?? null, askedAs: askedAs({ name: header.show.name, listing: rows[0]?.listing }) };
 }
 
 /** "The Traitors (US)" as people say it, with its season: "The Traitors 5". */
@@ -183,7 +186,7 @@ async function templateOf(show: Show): Promise<{ ref: TemplateRef; blocks: Ruleb
 
 async function rulesPrompt(show: Show): Promise<string> {
   const h = show.header;
-  return buildRulebookPrompt({ show: h.show.name, season: seasonWords(h), airing: h.status === "airing", template: (await templateOf(show))?.blocks ?? null });
+  return buildRulebookPrompt({ show: show.askedAs, season: seasonWords(h), airing: h.status === "airing", template: (await templateOf(show))?.blocks ?? null });
 }
 
 /** What the research says one part of the season is called ("race": the rulebook's "parts", 0142's shows.episode_term), or null
@@ -439,7 +442,7 @@ export async function makePrompt(user: SessionUser, seasonId: string, part: stri
   if (!worked?.data) throw new HttpError(409, `First, how ${h.show.name} works`);
   const a = await castAnchor(seasonId);
   return {
-    prompt: buildCastPrompt(castFormatOf(worked.data, worked.blocks), { seasonName: a.season ?? cap(seasonWords(h)), showName: h.show.name, year: a.year, known: a.credits.map((c) => c.names[0]) }),
+    prompt: buildCastPrompt(castFormatOf(worked.data, worked.blocks), { seasonName: a.season ?? cap(seasonWords(h)), showName: show.askedAs, year: a.year, known: a.credits.map((c) => c.names[0]) }),
     task: `finding who's in ${labelOf(h)}`,
   };
 }
@@ -516,7 +519,7 @@ async function runAsk(id: string, seasonId: string, base: string, bot?: string):
         if (left() < CAST_NEEDS_MS) return void (await set("stage = 'cast', asking_at = NULL, seconds = $2", [Math.round((Date.now() - t0) / 1000)]));
         // This season and no other (show-art.ts castAnchor): a season named like an older one got the older one's cast.
         const a = await castAnchor(seasonId, base);
-        const prompt = buildCastPrompt(castFormatOf(worked.data, worked.blocks), { seasonName: a.season ?? cap(seasonWords(show.header)), showName: show.header.show.name, year: a.year, known: a.credits.map((c) => c.names[0]) });
+        const prompt = buildCastPrompt(castFormatOf(worked.data, worked.blocks), { seasonName: a.season ?? cap(seasonWords(show.header)), showName: show.askedAs, year: a.year, known: a.credits.map((c) => c.names[0]) });
         const { answer } = await askBot(prompt, { bot, budgetMs: left() - 5_000 });
         const cast = parseCastImport(answer, castFormatOf(worked.data, worked.blocks));
         if (!cast.castaways.some((c) => !c.problems.length)) throw new Error("ChatGPT didn't find who's in it. Ask again, or paste it.");

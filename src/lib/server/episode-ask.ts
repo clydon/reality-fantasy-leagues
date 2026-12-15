@@ -1,4 +1,5 @@
 import { randomBytes } from "crypto";
+import { askedAs } from "@/lib/game/show-asked.js";
 import { researchFromPaste, researchItems, resolveSeasonResearchContext } from "@db/episode-research.js";
 import { buildQuestion, makeBook, planParts, toPayload } from "@/lib/game/formats/answer-codes.js";
 import { capRecap, plainHeadline, plainRecap } from "@/lib/game/recap-text";
@@ -75,6 +76,8 @@ interface Season {
   showId: string;
   slug: string;
   name: string;
+  /** Its name as ChatGPT is asked about it: with its country (show-asked.js). */
+  askedAs: string;
   number: number;
   kind: string;
   ready: boolean;
@@ -83,12 +86,12 @@ interface Season {
 async function seasonOf(seasonId: string): Promise<Season> {
   if (!isUuid(seasonId)) throw new HttpError(404, "Season not found");
   const { rows } = await pool.query(
-    "SELECT ss.id, s.id AS show_id, s.slug, s.name, ss.season_number, s.kind, s.set_up_at IS NOT NULL AS ready FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE ss.id = $1",
+    "SELECT ss.id, s.id AS show_id, s.slug, s.name, s.listing, ss.season_number, s.kind, s.set_up_at IS NOT NULL AS ready FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE ss.id = $1",
     [seasonId]
   );
   const r = rows[0];
   if (!r) throw new HttpError(404, "Season not found");
-  return { id: r.id, showId: r.show_id, slug: r.slug, name: r.name, number: r.season_number, kind: r.kind, ready: r.ready };
+  return { id: r.id, showId: r.show_id, slug: r.slug, name: r.name, askedAs: askedAs(r as { name: string }), number: r.season_number, kind: r.kind, ready: r.ready };
 }
 
 /** How far an episode's results are, from what's been sent for it. */
@@ -260,7 +263,7 @@ export async function askByLink(user: SessionUser, seasonId: string, couchId: st
     : make({ story: true, rand: serverRand });
   const show = { name: s.season.name };
   const question = (buildQuestion as unknown as (book: Book, o: Record<string, unknown>) => string)(book, {
-    show: s.season.name,
+    show: s.season.askedAs,
     season: s.season.number,
     episode: s.n,
     origin: `${origin}/r`,

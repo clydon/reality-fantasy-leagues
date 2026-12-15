@@ -12,6 +12,7 @@
 //
 // The prompt and parse are pure (tests/added-moments.test.js); aboutEpisode and storeMoments read and write the database.
 const Added = require("../src/lib/game/formats/added-moments.js");
+const { askedAs } = require("../src/lib/game/show-asked.js");
 // The answer read as the GPT's is: the whole span, else the last object that parses (a chat that corrects itself writes two).
 const { objectIn } = require("../src/lib/game/game-words/read.js");
 const FactsRun = require("./facts-research.js");
@@ -116,7 +117,7 @@ function momentsLine(moments, labels = {}) {
  */
 async function aboutEpisode(pool, seasonId, n) {
   const { rows } = await pool.query(
-    `SELECT s.name, s.castaway_term, s.castaway_plural, ss.show_id, ss.season_number, r.blocks, er.id AS research_id,
+    `SELECT s.name, s.listing, s.castaway_term, s.castaway_plural, ss.show_id, ss.season_number, r.blocks, er.id AS research_id,
             er.payload->'castaways' AS castaways, er.payload->>'episodeTitle' AS title, se.title AS listed,
             (SELECT array_agg(sc.name ORDER BY sc.sort_order, sc.name) FROM season_cast sc WHERE sc.season_id = ss.id) AS cast_names
        FROM show_seasons ss JOIN shows s ON s.id = ss.show_id
@@ -132,7 +133,7 @@ async function aboutEpisode(pool, seasonId, n) {
   const castaways = Array.isArray(r.castaways) ? r.castaways : [];
   const asked = castaways.map((c) => c && c.name).filter((x) => typeof x === "string" && x);
   return {
-    showName: r.name,
+    showName: askedAs(r),
     season: r.season_number,
     showId: r.show_id,
     episode: n,

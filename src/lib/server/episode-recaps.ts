@@ -1,4 +1,5 @@
 import { after } from "next/server";
+import { askedAs } from "@/lib/game/show-asked.js";
 import { capRecap, HEADLINE_MAX, plainHeadline, plainRecap } from "@/lib/game/recap-text";
 import { epName, showWords } from "@/lib/game/show-words";
 import { askBot, askBotStatus } from "./ask-bot";
@@ -26,7 +27,10 @@ const RECAP_MAX = 1000;
 type Queryable = { query: typeof pool.query };
 
 interface Plan {
+  /** As ChatGPT is asked about it: with its country (show-asked.js). */
   show: string;
+  /** Who's in this season ([] when we don't have them, or a sport): which version of the show it is, and what an answer is checked by. */
+  cast?: string[];
   seasonLabel: string;
   kind: string;
   words: ReturnType<typeof showWords>;
@@ -85,15 +89,16 @@ async function marksOn(seasonIds: string[], db: Queryable = pool): Promise<Map<s
 
 /** What to ask about: the season's words and the aired episodes with no recap (`only`: just these, written up already or not). */
 async function planOf(seasonId: string, db: Queryable = pool, only: number[] | null = null): Promise<Plan> {
-  const [schedules, { rows }, { rows: have }, marks] = await Promise.all([
+  const [schedules, { rows }, { rows: have }, marks, { rows: cast }] = await Promise.all([
     seasonSchedules([seasonId]),
     db.query(
-      `SELECT s.name, s.kind, s.castaway_term, s.castaway_plural, s.episode_term, ss.season_number, ss.name AS season_name
+      `SELECT s.name, s.listing, s.kind, s.castaway_term, s.castaway_plural, s.episode_term, ss.season_number, ss.name AS season_name
          FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE ss.id = $1`,
       [seasonId]
     ),
     db.query("SELECT number FROM season_episodes WHERE season_id = $1 AND summary IS NOT NULL", [seasonId]),
     marksOn([seasonId], db),
+    db.query("SELECT name FROM season_cast WHERE season_id = $1 ORDER BY sort_order ASC, name ASC", [seasonId]),
   ]);
   const r = rows[0];
   const schedule = schedules.get(seasonId);
@@ -101,9 +106,9 @@ async function planOf(seasonId: string, db: Queryable = pool, only: number[] | n
   const ended = latestEnded(schedule);
   const done = new Set(have.map((h) => h.number as number));
   const wanted = only ?? recapsWanted({ ended, episodes: schedule.episodes.map((e) => e.number), have: done, marks: marks.get(seasonId) ?? [], sport: r.kind === "sport" }).slice(0, RECAP_WINDOW);
-  const show = (r.name as string).replace(/\s*\([^)]*\)\s*$/, "").trim() || r.name;
   return {
-    show,
+    show: askedAs({ name: r.name as string, listing: r.listing }),
+    cast: r.kind === "sport" ? [] : cast.map((c) => c.name as string),
     seasonLabel: r.season_name || (r.season_number ? `season ${r.season_number}` : "this season"),
     kind: r.kind,
     // A team's season names its games ("Chiefs at Bills, Week 12"): the prompt says which game each number is.
@@ -115,6 +120,28 @@ async function planOf(seasonId: string, db: Queryable = pool, only: number[] | n
   };
 }
 
+/** The most names a question carries. */
+const CAST_ASKED = 40;
+
+const lettersOf = (s: string) => ` ${s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/['\u2019]s\b/g, "").replace(/[^a-z0-9]+/g, " ").trim()} `;
+/** Honorifics a cast member's name can start with: never what tells one show from another. */
+const TITLES = new Set(["dr", "mr", "mrs", "ms", "miss", "sir", "lady", "lord", "the"]);
+
+/**
+ * Whether an answer is about other people: at least half its write-ups name nobody in this season's cast, by first or last name
+ * (another country's version of the show, 2026-12-15: The Traitors Australia 3 got the American season's). Half, not all: two
+ * casts often share a first name. A cast too small to tell by: never. Pure.
+ */
+export function aboutOthers(texts: string[], cast: string[]): boolean {
+  if (cast.length < 4 || !texts.length) return false;
+  const names = cast.flatMap((name) => {
+    const words = lettersOf(name).trim().split(" ").filter((w) => w.length > 1 && !TITLES.has(w));
+    return words.length ? [words[0], words[words.length - 1]] : [];
+  });
+  const strangers = texts.filter((t) => !names.some((w) => lettersOf(t).includes(` ${w} `)));
+  return strangers.length * 2 >= texts.length;
+}
+
 /** The question: what happened in each missing episode, as JSON. */
 export function recapPrompt(plan: Plan): string {
   const word = plan.words.episode.toLowerCase();
@@ -124,6 +151,9 @@ export function recapPrompt(plan: Plan): string {
   return [
     `Search the web for what happened in each of these ${plan.words.episodes.toLowerCase()} of ${plan.show} (${plan.seasonLabel}). Answer with JSON only, in this shape:`,
     `{"episodes": [{"number": 1, "headline": "...", "summary": "..."}]}`,
+    ...(plan.cast?.length
+      ? [`Who's in this season: ${plan.cast.slice(0, CAST_ASKED).join(", ")}. Other countries' versions and other seasons can share its name and number: a page about different people is about another one, so don't use it.`]
+      : []),
     sport
       ? `Each summary is two or three plain sentences in the past tense: the final score and who won first, then what decided it and who stood out.`
       : `Each summary is two or three plain sentences in the past tense: the main things that happened in that ${word}, and who left or won anything, if anyone did. Say who was voted out and how, but leave out vote counts and tallies (no "6–5").`,
@@ -292,6 +322,7 @@ async function runAsk(seasonId: string, bot?: string, budgetMs = BUDGET_MS, only
     const asked = plan.missing.map((e) => e.number);
     const recaps = readRecaps(answer, asked);
     if (!recaps.size) throw new Error("ChatGPT didn't find any recaps. Try again later, or paste an answer.");
+    if (aboutOthers([...recaps.values()], plan.cast ?? [])) throw new Error("ChatGPT wrote about another version of the show. Try again.");
     const filled = await saveRecaps(seasonId, recaps, readHeadlines(answer, asked), pool, { over: !!only });
     await done(null, filled);
     return filled;
@@ -353,6 +384,7 @@ export async function pasteRecaps(user: SessionUser, seasonId: string, answer: u
   const asked = plan.missing.map((e) => e.number);
   const recaps = readRecaps(text, asked);
   if (!recaps.size) throw new HttpError(400, "That answer has no recaps in it. Paste the AI's whole answer, JSON and all.");
+  if (aboutOthers([...recaps.values()], plan.cast ?? [])) throw new HttpError(400, "That answer names nobody in this season. It may be about another country's version of the show: ask again.");
   const filled = await saveRecaps(seasonId, recaps, readHeadlines(text, asked));
   return { ...(await recapState(user, seasonId)), filled };
 }

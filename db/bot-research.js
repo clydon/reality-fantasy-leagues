@@ -66,6 +66,7 @@
 // answers, and what's filed as the bot's answer is that merged whole, so nothing it said before counts as taken back.
 const Air = require("../src/lib/game/air-schedule.js");
 const StateLogic = require("../src/lib/game/state-logic.js");
+const { askedAs } = require("../src/lib/game/show-asked.js");
 const SeasonClock = require("./season-clock.js");
 const Research = require("./episode-research.js");
 const Trivia = require("./trivia-research.js");
@@ -412,10 +413,10 @@ async function cardJob(pool, job, { ask, dry, runId, finish }) {
   if (cut === null || Date.now() >= cut || (await CardResearch.hasChoice(pool, season.id, episode))) {
     return finish(true, `Episode ${episode}'s card is out already: nothing to ask`, { out: true });
   }
-  const { rows: show } = await pool.query("SELECT name, castaway_term FROM shows WHERE id = $1", [season.show_id]);
+  const { rows: show } = await pool.query("SELECT name, listing, castaway_term FROM shows WHERE id = $1", [season.show_id]);
   const term = show[0] && show[0].castaway_term ? `${show[0].castaway_term.toLowerCase()}s` : "cast members";
   const prompt = CardResearch.buildCardPrompt({
-    showName: show[0] ? show[0].name : season.slug,
+    showName: show[0] ? askedAs(show[0]) : season.slug,
     season: season.season_number,
     episode,
     airAt: airedAt ? Air.formatInTz(airedAt, season.air_tz) : null,
@@ -513,10 +514,10 @@ async function callJob(pool, job, { ask, dry, runId, finish }) {
   if (CallResearch.waitsForResults(league.state, episode) && (job.tries || 0) < 2) {
     return finish(false, `Episode ${episode}: waiting for Episode ${episode - 1}'s results before the bot calls`, { asked: [], waitingFor: episode - 1 });
   }
-  const { rows: show } = await pool.query("SELECT name, castaway_term FROM shows WHERE id = $1", [season.show_id]);
+  const { rows: show } = await pool.query("SELECT name, listing, castaway_term FROM shows WHERE id = $1", [season.show_id]);
   const term = show[0] && show[0].castaway_term ? `${show[0].castaway_term.toLowerCase()}s` : "cast members";
   const prompt = CallResearch.buildCallPrompt({
-    showName: show[0] ? show[0].name : season.slug,
+    showName: show[0] ? askedAs(show[0]) : season.slug,
     season: season.season_number,
     episode,
     airAt: airedAt ? Air.formatInTz(airedAt, season.air_tz) : null,
@@ -958,8 +959,8 @@ async function runJob(pool, job, { ask: askAny, send = null, dry = false } = {})
 
   try {
     if (kind === "schedule") {
-      const { rows: show } = await pool.query("SELECT name FROM shows WHERE id=$1", [season.show_id]);
-      const showName = show[0] ? show[0].name : season.slug;
+      const { rows: show } = await pool.query("SELECT name, listing FROM shows WHERE id=$1", [season.show_id]);
+      const showName = show[0] ? askedAs(show[0]) : season.slug;
       const airedAt = Air.episodeAirTime(season.schedule, episode, season.wikiAirDates);
       const { answer } = await ask(buildSchedulePrompt(showName, season.season_number, episode, airedAt, season.air_tz));
       const a = parseScheduleAnswer(answer);

@@ -50,6 +50,7 @@ const { zodOutputFormat } = require("@anthropic-ai/sdk/helpers/zod");
 const { z } = require("zod");
 const { termsFor } = require("./wiki-sync.js");
 const StateLogic = require("../src/lib/game/state-logic.js");
+const { askedAs } = require("../src/lib/game/show-asked.js");
 // The show's game rules (docs/PLAN-show-formats.md): what the checklist asks, which contradictions to
 // flag, and which answers become which results are the format's. The run, the providers, the
 // coverage rules and the cache are the same for every format.
@@ -1581,7 +1582,7 @@ function missedMoves(parsed, castNames, vote, groups, fromState) {
 
 async function catalogEntry(pool, showSlug, season, label) {
   const { rows } = await pool.query(
-    `SELECT s.id AS show_id, s.name AS show_name, s.castaway_term, s.tribe_term,
+    `SELECT s.id AS show_id, s.name AS show_name, s.listing, s.castaway_term, s.tribe_term,
             s.research_domains, s.wiki_api_url, s.format,
             ss.id AS season_id, ss.name AS season_name
        FROM shows s LEFT JOIN show_seasons ss ON ss.show_id = s.id AND ss.season_number = $2
@@ -1714,7 +1715,7 @@ function contextFrom(entry, showSlug, season, episodeNumber, castNames, castFrom
     skippedCast,
     showId: entry.show_id,
     showSlug,
-    showName: entry.show_name,
+    showName: askedAs({ name: entry.show_name, listing: entry.listing }),
     season: Number(season),
     seasonId: entry.season_id || null,
     seasonName: entry.season_name || null,

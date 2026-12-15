@@ -1,4 +1,5 @@
 import * as EpisodeResearch from "@db/episode-research.js";
+import { askedAs } from "@/lib/game/show-asked.js";
 import { buildPasteImportPrompt, researchItems, resolveSeasonResearchContext } from "@db/episode-research.js";
 import { createHash } from "crypto";
 import { buildQuestion, makeBook, toPayload } from "@/lib/game/formats/answer-codes.js";
@@ -150,8 +151,8 @@ export async function checkResults(user: SessionUser, seasonId: string, nIn: unk
   const page = await deskEpisode(user, seasonId, nIn);
   const n = page.n;
   if (!page.aired) throw new HttpError(400, `Episode ${n} hasn't aired yet`);
-  const { rows: seasons } = await pool.query<{ slug: string; name: string; number: number; show_id: string }>(
-    "SELECT s.slug, s.name, ss.season_number AS number, ss.show_id FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE ss.id = $1",
+  const { rows: seasons } = await pool.query<{ slug: string; name: string; listing: unknown; number: number; show_id: string }>(
+    "SELECT s.slug, s.name, s.listing, ss.season_number AS number, ss.show_id FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE ss.id = $1",
     [seasonId]
   );
   const season = seasons[0];
@@ -252,7 +253,7 @@ export async function checkResults(user: SessionUser, seasonId: string, nIn: unk
       }
       ai = { ...ai, looks };
       // What a question to carry would ask, for askYourself.
-      opts.plan?.({ ctx, checklist, episodeFields, exitMethods: data?.exitMethods ?? [], answered: [...answered], rest, showName: season.name, seasonNumber: season.number });
+      opts.plan?.({ ctx, checklist, episodeFields, exitMethods: data?.exitMethods ?? [], answered: [...answered], rest, showName: season.name, askedAs: askedAs(season), seasonNumber: season.number });
       if (read.length) {
         const { rows: stored } = await pool.query<{ payload: { castaways?: unknown[] } }>(
           "SELECT payload FROM episode_research WHERE show_id = $1 AND season_number = $2 AND episode_number = $3 AND source = 'combined'",
@@ -320,7 +321,7 @@ export async function checkResults(user: SessionUser, seasonId: string, nIn: unk
 }
 
 /** What a question someone carries to ChatGPT would ask (checkResults hands it to askYourself). */
-type AskPlan = { ctx: { castNames: string[] }; checklist: { key: string }[]; episodeFields: { key: string }[]; exitMethods: string[]; answered: string[]; rest: string[]; showName: string; seasonNumber: number };
+type AskPlan = { ctx: { castNames: string[] }; checklist: { key: string }[]; episodeFields: { key: string }[]; exitMethods: string[]; answered: string[]; rest: string[]; showName: string; askedAs: string; seasonNumber: number };
 
 /**
  * The AI's look by hand (the user, 2026-12-14: "a parallel short link 3 button press option in case i dont want to use our
@@ -338,7 +339,7 @@ export async function askYourself(user: SessionUser, seasonId: string, nIn: unkn
   if (!book.questions.length) throw new HttpError(409, "What's left to ask needs an answer in words, which a link can't carry. Ask our bot instead.");
   const whole = !p.answered.length;
   const question = (buildQuestion as unknown as (book: Book, o: Record<string, unknown>) => string)(book, {
-    show: p.showName,
+    show: p.askedAs,
     season: p.seasonNumber,
     episode: n,
     origin: `${origin}/r`,

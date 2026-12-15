@@ -11,6 +11,7 @@
 //
 // Plain CommonJS (bare-node connectors and the Next routes both use it). `db` is a pool or a client.
 const Formats = require("../src/lib/game/formats/index.js");
+const { askedAs } = require("../src/lib/game/show-asked.js");
 const Check = require("../src/lib/game/formats/season-check.js");
 const ShowFormats = require("./show-formats.js");
 const Rulebooks = require("./rulebooks.js");
@@ -52,7 +53,7 @@ async function seasonIdFor(db, showSlug, seasonNumber) {
 
 async function seasonInfo(db, seasonId) {
   const { rows } = await db.query(
-    `SELECT ss.id, ss.season_number, ss.name AS season_name, ss.wiki_url, s.slug, s.name AS show_name, s.format
+    `SELECT ss.id, ss.season_number, ss.name AS season_name, ss.wiki_url, s.slug, s.name AS show_name, s.listing, s.format
        FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE ss.id=$1`,
     [seasonId]
   );
@@ -117,7 +118,7 @@ async function checkPrompt(db, seasonId) {
   if (!info) return null;
   const format = await seasonFormat(db, seasonId);
   return Check.buildCheckPrompt({
-    showName: info.show_name,
+    showName: askedAs({ name: info.show_name, listing: info.listing }),
     seasonLabel: info.season_name || `season ${info.season_number}`,
     wikiUrl: info.wiki_url,
     data: format.data,

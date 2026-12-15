@@ -5,6 +5,8 @@
 //
 // TVmaze's data is CC BY-SA: wherever it's shown, it's credited with a link back (Add a show's foot).
 
+import { countryWord } from "./show-asked.js";
+
 export type ShowKind = "competition" | "series" | "talk" | "sport";
 
 /** The parts of a TVmaze show the app reads. */
@@ -256,12 +258,6 @@ export function nameKey(name: string): string {
     .replace(/^\s*the\s+/, "")
     .replace(/[^a-z0-9]+/g, "");
 }
-
-const COUNTRY_WORDS: [string, string][] = [
-  ["us", "US"], ["usa", "US"], ["america", "US"], ["american", "US"], ["uk", "GB"], ["britain", "GB"], ["british", "GB"],
-  ["australia", "AU"], ["australian", "AU"], ["canada", "CA"], ["nz", "NZ"],
-];
-const countryWord = (w: string) => COUNTRY_WORDS.find(([word]) => word === w)?.[1] ?? null;
 
 /**
  * A show's name split into what identifies it and the country it's from, if the name says ("Love Island USA", "The Traitors

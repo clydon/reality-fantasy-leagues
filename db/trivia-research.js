@@ -16,6 +16,7 @@
 // The prompts and parses are pure (tests/trivia-research.test.js); castFor and storeTrivia read and write the database, for
 // bot research's 'trivia' run (db/bot-research.js), due a day before the next episode airs.
 const StateLogic = require("../src/lib/game/state-logic.js");
+const { askedAs } = require("../src/lib/game/show-asked.js");
 const Research = require("./episode-research.js");
 
 /** How many questions the prompt asks for: half about the episode, half the season so far. */
@@ -197,7 +198,7 @@ function judged(parsed, checks) {
  */
 async function castFor(pool, seasonId, n) {
   const { rows: head } = await pool.query(
-    "SELECT s.name, s.castaway_term, ss.season_number FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE ss.id = $1",
+    "SELECT s.name, s.listing, s.castaway_term, ss.season_number FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE ss.id = $1",
     [seasonId]
   );
   if (!head[0]) throw new Error("Season not found");
@@ -218,7 +219,7 @@ async function castFor(pool, seasonId, n) {
     if (castaway && !out.has(castaway.name)) out.set(castaway.name, Number(e.out));
   }
   const term = head[0].castaway_term ? `${head[0].castaway_term.toLowerCase()}s` : "cast members";
-  return { showName: head[0].name, season: head[0].season_number, term, cast: names.map((name) => ({ name, out: out.get(name) ?? null })) };
+  return { showName: askedAs(head[0]), season: head[0].season_number, term, cast: names.map((name) => ({ name, out: out.get(name) ?? null })) };
 }
 
 /**

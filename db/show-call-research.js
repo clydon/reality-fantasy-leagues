@@ -13,6 +13,7 @@
 //
 // The prompt and parse are pure (tests/show-call-research.test.js); aboutCalls and storeCalls read and write the database.
 const { objectIn } = require("../src/lib/game/game-words/read.js");
+const { askedAs } = require("../src/lib/game/show-asked.js");
 const FactsRun = require("./facts-research.js");
 
 const isObj = (v) => !!v && typeof v === "object" && !Array.isArray(v);
@@ -181,7 +182,7 @@ const keyOf = (row) =>
  */
 async function aboutCalls(pool, seasonId, n) {
   const { rows } = await pool.query(
-    `SELECT s.name, s.castaway_term, s.castaway_plural, ss.show_id, ss.season_number, er.id AS research_id,
+    `SELECT s.name, s.listing, s.castaway_term, s.castaway_plural, ss.show_id, ss.season_number, er.id AS research_id,
             er.payload->'castaways' AS castaways, er.payload->>'episodeTitle' AS title, se.title AS listed,
             (SELECT array_agg(sc.name ORDER BY sc.sort_order, sc.name) FROM season_cast sc WHERE sc.season_id = ss.id) AS cast_names
        FROM show_seasons ss JOIN shows s ON s.id = ss.show_id
@@ -208,7 +209,7 @@ async function aboutCalls(pool, seasonId, n) {
   const castaways = Array.isArray(r.castaways) ? r.castaways : [];
   const asked = castaways.map((c) => c && c.name).filter((x) => typeof x === "string" && x);
   return {
-    showName: r.name,
+    showName: askedAs(r),
     season: r.season_number,
     showId: r.show_id,
     episode: n,
