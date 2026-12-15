@@ -20,6 +20,7 @@ import { ShowArt, tabLabel } from "../ui/show-bar";
 import { first } from "./moves";
 import { Face } from "./parts";
 import { useOpenReveal } from "./reveal";
+import { openEpisodeAsk } from "./episode-ask";
 import { CouchMomentsCard } from "./couch-moments";
 import { GAME_NAMES } from "@/lib/server/league-season";
 import { paceReveal, usePaceReveal } from "./pace-plate";
@@ -398,7 +399,7 @@ function AiredRow({ e, who, streaming, word = "Episode", names, looking, onGif, 
 
 function WaitingRow({ e, who, names }: { e: EpisodeRow; who?: Mark[]; names?: Record<number, GameLabel> | null }) {
   return (
-    <div data-ep-waiting={e.number} className={`flex min-h-[68px] items-center gap-3 border-t border-border py-2 ${mineIn(who) ? LIFT : ""}`}>
+    <button type="button" data-ep-waiting={e.number} onClick={() => openEpisodeAsk(e.number)} className={`nd-press flex min-h-[68px] items-center gap-3 border-t border-border py-2 text-left ${mineIn(who) ? LIFT : "w-full"}`}>
       <EpNum n={e.number} names={names} className="text-muted-foreground" />
       <span className="grid size-10 flex-none place-items-center rounded-[3px] bg-secondary text-muted-foreground">
         <Clock className="size-5" aria-hidden />
@@ -407,11 +408,12 @@ function WaitingRow({ e, who, names }: { e: EpisodeRow; who?: Mark[]; names?: Re
         <b className="block text-base font-semibold">{names?.[e.number] ? names[e.number].short : "Waiting for results"}</b>
         <small className="mt-0.5 block text-[13px] text-muted-foreground">
           {names?.[e.number] ? "Waiting for results · " : ""}
-          {e.airAt ? `Aired ${airedAt(Date.parse(e.airAt))} · ` : ""}nothing is spoiled meanwhile
+          {e.airAt ? `Aired ${airedAt(Date.parse(e.airAt))}` : "It's out"}
         </small>
         <WhoHere who={who} />
       </span>
-    </div>
+      <span className="flex-none text-[15px] font-bold underline decoration-input underline-offset-4">Get them</span>
+    </button>
   );
 }
 
@@ -498,6 +500,7 @@ export function EpisodeNight({ seasonId, show, e, open, flush = false }: { seaso
       open={open}
       flush={flush}
       runs={show.runs.length > 0 && !show.readOnly}
+      canAsk={!show.readOnly && show.header?.show.kind !== "sport"}
     />
   );
 }
@@ -520,6 +523,19 @@ function GameLine({ l, href }: { l: GameNight; href: string }) {
   );
 }
 
+/** No write-up yet, on an episode you've seen: the way to get one, in the place it will stand. */
+export function NoRecap({ n }: { n: number }) {
+  return (
+    <button type="button" data-no-recap={n} onClick={() => openEpisodeAsk(n)} className="nd-press mb-3 flex min-h-[60px] w-full items-center gap-3 rounded-[4px] bg-card px-3.5 text-left">
+      <span className="min-w-0 flex-1">
+        <b className="block text-[16px]">No recap yet</b>
+        <small className="block text-[13px] text-muted-foreground">Anyone here can get one. About a minute.</small>
+      </span>
+      <span className="flex-none text-[15px] font-bold underline decoration-input underline-offset-4">Get it</span>
+    </button>
+  );
+}
+
 function EpisodeBody({
   seasonId,
   couchId,
@@ -533,6 +549,7 @@ function EpisodeBody({
   open,
   flush,
   runs = false,
+  canAsk = false,
 }: {
   seasonId: string;
   couchId: string | null;
@@ -547,6 +564,8 @@ function EpisodeBody({
   flush: boolean;
   /** You run a game here: the runner's fix for who went home. */
   runs?: boolean;
+  /** Its recap can be looked up from here (not the desk's read-only view, nor a sport's game). */
+  canAsk?: boolean;
 }) {
   const out = e.out ?? [];
   const results = useEpisodeResults(seasonId, couchId, e.number);
@@ -583,10 +602,18 @@ function EpisodeBody({
           Something wrong? Fix who went home
         </NavLink>
       )}
-      {(!!e.summary || (e.happened?.length ?? 0) > 0) && (
+      {(!!e.summary || (e.happened?.length ?? 0) > 0 || canAsk) && (
         <section className="mt-[26px]" data-ep-happened>
-          <h2 className="type-caption mb-3 text-[24px]">What happened</h2>
-          {e.summary && <p className="mb-3 text-[15px] leading-relaxed text-foreground/90">{e.summary}</p>}
+          <div className="mb-1 flex min-h-11 items-center justify-between gap-3">
+            <h2 className="type-caption text-[24px]">What happened</h2>
+            {/* The whole episode researched over again, from its own page (the user, 2026-12-15): whoever runs a game here, for now. */}
+            {runs && canAsk && (
+              <button type="button" data-ep-again onClick={() => openEpisodeAsk(e.number, { again: true })} className="nd-press inline-flex min-h-11 items-center text-[14px] font-semibold text-muted-foreground underline decoration-border underline-offset-4">
+                Look it up again
+              </button>
+            )}
+          </div>
+          {e.summary ? <p className="mb-3 text-[15px] leading-relaxed text-foreground/90">{e.summary}</p> : canAsk && <NoRecap n={e.number} />}
           {(e.happened ?? []).map((h) => (
             <div key={h.label} className="flex min-h-12 flex-wrap items-center gap-2 border-t border-border py-2">
               <span className="type-caption w-[90px] text-sm text-muted-foreground">{h.label}</span>

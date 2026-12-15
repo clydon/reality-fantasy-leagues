@@ -15,11 +15,19 @@
 //       of a list, each choice its own code)  or  QQ-PPP  (another person). Only letters, digits and . _ , - so nothing
 //       needs encoding, and nothing after it (ChatGPT adds &utm_source=chatgpt.com) is read.
 //
+// A big cast is asked in PARTS (planParts; the user, 2026-12-15: "for big casts we should do partial results ... it keeps it
+// grandma friendly, keeps our structure mostly untamperable"). A Traitors premiere's 22 people by 39 questions is 3,150
+// characters, and ChatGPT printed that as text rather than put it in a link. So the first link says who went home (and the
+// write-up), and each one after it answers the whole checklist for a group of people, every answer still written out.
+//
 // The cross-check: the answers say who left too (leftTheGame). When they don't agree with the code picked by name, ChatGPT has
 // put an answer on the wrong person's code (seen in about 1 run in 8), and the whole answer is refused: ask again.
 //
-// What a code can't carry is an answer in free words (what an idol was called, anything else notable, a summary) and lists of
-// pages read. Those fields come back empty; the long JSON question still asks them.
+// What a code can't carry is an answer in free words (what an idol was called, anything else notable) and lists of pages read.
+// Those fields come back empty; the long JSON question still asks them. The one exception is the episode's write-up (`story`,
+// 2026-12-15): asked only for someone who has watched, it rides in the same address as words joined by underscores, with ~ for an
+// apostrophe, so it still needs no encoding:  &h=<headline>&s=<two or three sentences>.  A story alone (nothing to answer about
+// anyone, or a show with no cast) is a book with no questions: its two addresses say found and not found.
 //
 // Works from a checklist as data (./checklist.js: a list of fields), for any show. Plain CommonJS, no dependencies; `rand`
 // (0 to 1) is handed in so a server can use its own source and a test a fixed one.
@@ -74,9 +82,12 @@ function codes(alphabet, n, count, rand, taken = new Set()) {
  *   people         who's asked about: the names of everyone still in, in the list's order
  *   drop           field keys not to ask this episode (a tribe's win after the merge)
  *   maxOut         how many people a who-left code can name at once (2: a double elimination)
+ *   story          also ask for the episode's write-up and headline, in words (only for someone who has watched it)
+ *   others         a part's: everyone else still in, who are answered about in another part and named here only as who
+ *                  someone voted for
  */
-function makeBook({ checklist, episodeFields = [], exitMethods = [], people, drop = [], maxOut = 2, rand = Math.random }) {
-  if (!Array.isArray(people) || !people.length) throw new Error('answer-codes: nobody to ask about');
+function makeBook({ checklist = [], episodeFields = [], exitMethods = [], people = [], others = [], drop = [], maxOut = 2, story = false, rand = Math.random }) {
+  if (!Array.isArray(people) || (!people.length && !story)) throw new Error('answer-codes: nobody to ask about');
   const fields = [
     ...checklist.filter((f) => !drop.includes(f.key)).map((f) => ({ f, of: 'person' })),
     ...episodeFields.filter((f) => !drop.includes(f.key) && f.type === 'answer').map((f) => ({ f, of: 'episode' })),
@@ -84,7 +95,7 @@ function makeBook({ checklist, episodeFields = [], exitMethods = [], people, dro
   const taken = new Set(['EP']);
   const questions = [];
   const skipped = [];
-  for (const { f, of } of fields) {
+  for (const { f, of } of people.length ? fields : []) {
     const as = carriedAs(f);
     if (!as) {
       if (!NOT_ASKED.includes(f.key)) skipped.push(f.key);
@@ -99,7 +110,7 @@ function makeBook({ checklist, episodeFields = [], exitMethods = [], people, dro
     questions.push(q);
   }
   for (const f of episodeFields) if (!drop.includes(f.key) && f.type !== 'answer') skipped.push(f.key);
-  const personCodes = codes(MIXED, 3, people.length, rand);
+  const personCodes = codes(MIXED, 3, people.length + others.length, rand);
   // Who left: nobody, each person, each pair (up to maxOut), and "can't find it" (who: null).
   const sets = [[]];
   for (let i = 0; i < people.length; i++) {
@@ -114,7 +125,35 @@ function makeBook({ checklist, episodeFields = [], exitMethods = [], people, dro
     questions,
     anchors: [...sets.map((who, i) => ({ code: anchorCodes[i], who })), { code: anchorCodes[sets.length], who: null }],
     skipped,
+    others: others.map((name, i) => ({ code: personCodes[people.length + i], name })),
+    story: !!story,
   };
+}
+
+/** How long one link's answer may be. 6 people by 27 questions (707 characters) is proven on a phone; at 1,250 ChatGPT broke one
+ *  link in two with stray spaces, and 3,150 it wrote as text instead of a link (2026-12-15). */
+const PART_MAX = 800;
+
+/**
+ * An episode's questions in as many links as it takes: [{ kind, people }], in the order they're asked.
+ *   whole   everything at once, when it fits in one
+ *   who     who went home and how, about everyone still in (a big cast's first)
+ *   group   the whole checklist for these people, the rest named only for who someone voted for
+ * Pure, and the same for the same cast, so whoever on the couch asks for the next part gets the same one.
+ */
+function planParts({ checklist = [], people = [], max = PART_MAX }) {
+  const each = checklist.reduce((n, f) => n + ({ answer: 4, count: 2, person: 7, choice: 1 }[carriedAs(f)] || 0), 4);
+  if (people.length * each <= max) return [{ kind: 'whole', people }];
+  const size = Math.max(2, Math.floor(max / each));
+  const groups = Math.ceil(people.length / size);
+  // Even groups: 22 people by 5 at most is 5, 5, 4, 4, 4, never 5, 5, 5, 5, 2.
+  const out = [{ kind: 'who', people }];
+  for (let g = 0, at = 0; g < groups; g++) {
+    const n = Math.ceil((people.length - at) / (groups - g));
+    out.push({ kind: 'group', people: people.slice(at, at + n) });
+    at += n;
+  }
+  return out;
 }
 
 const example = (book) => book.people[0].code;
@@ -140,54 +179,101 @@ function questionLine(q, book) {
  *   pages                   pages about this very episode to read first: [{ url, what }] (a show's own sources:
  *                           src/lib/game/sources pagesFor)
  */
-function buildQuestion(book, { show, season, episode, episodeWords = `Episode ${episode}`, origin, sites = [], pages = [] }) {
+function buildQuestion(book, { show, season, episode, episodeWords = `Episode ${episode}`, origin, sites = [], pages = [], about = '' }) {
   const address = (a) => `${origin}/?r=${book.run}-${a.code}`;
+  if (!book.questions.length) return storyQuestion(book, { show, season, episode, episodeWords, address, sites, pages, about });
   const mine = book.questions.filter((q) => q.of === 'person');
   const theirs = book.questions.filter((q) => q.of === 'episode');
   const by = (n) => book.anchors.filter((a) => a.who && a.who.length === n);
   const nobody = book.anchors.find((a) => a.who && !a.who.length);
   const none = book.anchors.find((a) => a.who === null);
   const [p0, p1 = p0] = book.people.map((p) => p.code);
+  const part = book.others.length > 0;
   return [
-    `Search the web for ${show} season ${season}, episode ${episode}, and answer a fixed checklist about every person still in the game.`,
+    `Search the web for ${show} season ${season}, episode ${episode}, and answer a fixed checklist about ${part ? `these ${book.people.length} people: ${book.people.map((p) => p.name).join(', ')}` : 'every person still in the game'}.`,
     '',
     'RULES, in order of importance:',
     '1. SEARCH. Do not answer from memory. Every answer must come from a page you actually read in this conversation.',
-    "2. Answer every yes-or-no question for every person: y, n, or the u form when you could not establish it either way. Never guess.",
+    '2. Answer every yes-or-no question for every person: y, n, or the u form when you could not establish it either way. Never guess.',
     '3. EVERY PERSON GETS AN ENTRY, in the order given.',
     ...pages.map((p) => `Read this page first, if it's there: ${p.url} (${p.what}).`),
     ...(sites.length ? [`${pages.length ? 'Then these sites' : 'Start with these sites'}, which cover this show episode by episode: ${sites.join(', ')}. Then search anywhere else that covers this exact episode.`] : []),
     '',
-    'The person asking has NOT watched the episode, so answer in codes only: no names and no words about what happened, in your reply or while you work. The codes themselves are safe to write: use every one that applies, the ones for leaving the game included.',
+    book.story
+      ? 'Write nothing about what happened in your reply itself: no names and no words about the episode, only the two lines below. The codes are safe to write: use every one that applies, the ones for leaving the game included.'
+      : 'The person asking has NOT watched the episode, so answer in codes only: no names and no words about what happened, in your reply or while you work. The codes themselves are safe to write: use every one that applies, the ones for leaving the game included.',
     '',
-    "Write the whole answer as ONE piece of text with no spaces, in this form: each person's code, an underscore, their answers with commas between; people joined by full stops. Every person gets an answer to every yes-or-no question.",
+    `Write the whole answer as ONE piece of text with no spaces, in this form: each person's code, an underscore, their answers with commas between; people joined by full stops. Every person gets an answer to every yes-or-no question.`,
     `For example: ${theirs.length ? 'EP_CODEy,CODEn.' : ''}${p0}_CODEy,CODEn,CODE2.${p1}_CODEn,CODEn`,
     '',
     'Then reply with ONLY these two lines and nothing else:',
     `Found ${episodeWords}'s results with high confidence.`,
     '## [Tap here to send the results back to Game Your Show](THE ADDRESS)',
     '',
-    'THE ADDRESS is made in two steps:',
+    `THE ADDRESS is made in ${book.story ? 'three' : 'two'} steps:`,
     '1. From the list "Who left" at the very end, take the ONE address beside the answer that matches who left the game in this episode, copied exactly.',
     '2. Straight after it write &a= and then your answer text, with nothing else added.',
+    ...(book.story ? [`3. Straight after that write &h= and a headline, then &s= and a summary. ${STORY}`] : []),
     '',
     `Say "with high confidence" only when at least two pages you read agree; if just one does, the first line is: Found ${episodeWords}'s results.`,
     `If you can't find a page about this exact episode, the two lines are: "I couldn't find ${episodeWords}'s results yet." and "## [Tap here to go back](the last address in the list)".`,
     '',
     'People:',
     ...book.people.map((p) => `${p.code} = ${p.name}`),
+    ...(part ? ['', 'Others still in the game. They get NO entry of their own: use their code only to say who someone voted for.', ...book.others.map((p) => `${p.code} = ${p.name}`)] : []),
     '',
     'About each person:',
     ...mine.map((q) => questionLine(q, book)),
     ...(theirs.length ? ['', 'About the episode itself (after EP_):', ...theirs.map((q) => questionLine(q, book))] : []),
     '',
-    'Who left (step 1 of THE ADDRESS). One person left:',
+    part ? 'Who left, out of THESE people only (step 1 of THE ADDRESS). One of them left:' : 'Who left (step 1 of THE ADDRESS). One person left:',
     ...by(1).map((a) => `${a.who[0]}: ${address(a)}`),
-    ...(by(2).length ? ['', 'Two people left:', ...by(2).map((a) => `${a.who.join(' and ')}: ${address(a)}`)] : []),
+    ...(by(2).length ? ['', part ? 'Two of them left:' : 'Two people left:', ...by(2).map((a) => `${a.who.join(' and ')}: ${address(a)}`)] : []),
     '',
-    `Nobody left in this episode: ${address(nobody)}`,
+    `${part ? `None of these ${book.people.length} people left in this episode (whether or not anyone else did)` : 'Nobody left in this episode'}: ${address(nobody)}`,
     `You can't find a page about this exact episode: ${address(none)}`,
   ].join('\n');
+}
+
+/** How the write-up is written into an address: what it says, and the only characters it may use. */
+const STORY =
+  'The headline is one line of 45 characters or fewer, in the past tense: who left and how, or the biggest moment if nobody did. The summary is two or three plain sentences in the past tense: the main things that happened in this episode, and who left or won anything, if anyone did; say how they left, but leave out vote counts. Write both in plain English letters and digits with an underscore for every space, ~ for an apostrophe, a full stop at the end of each sentence and commas where they belong, and no other characters at all. For example: &h=Sam_was_voted_out_in_a_blindside&s=Sam~s_plan_fell_apart_at_the_challenge,_and_the_others_turned_on_him._He_was_voted_out_that_night.';
+
+/** The question when only the write-up is wanted: two addresses, found or not, and the words after the first. */
+function storyQuestion(book, { show, season, episode, episodeWords, address, sites, pages, about }) {
+  const found = book.anchors.find((a) => a.who !== null);
+  const none = book.anchors.find((a) => a.who === null);
+  return [
+    `Search the web for what happened in ${show} season ${season}, episode ${episode}${about ? ` (${about})` : ''}.`,
+    '',
+    'Do not answer from memory: everything must come from a page about this exact episode that you read in this conversation.',
+    ...pages.map((p) => `Read this page first, if it's there: ${p.url} (${p.what}).`),
+    ...(sites.length ? [`Start with these sites, which cover this show episode by episode: ${sites.join(', ')}. Then search anywhere else that covers it.`] : []),
+    '',
+    'Then reply with ONLY these two lines and nothing else (no names and no words about the episode outside the address):',
+    `Found ${episodeWords}'s recap.`,
+    '## [Tap here to send the recap back to Game Your Show](THE ADDRESS)',
+    '',
+    'THE ADDRESS is made in two steps:',
+    `1. Copy this exactly: ${address(found)}`,
+    `2. Straight after it write &h= and a headline, then &s= and a summary. ${STORY}`,
+    '',
+    `If you can't find a page about this exact episode, the two lines are: "I couldn't find ${episodeWords} yet." and "## [Tap here to go back](${address(none)})".`,
+  ].join('\n');
+}
+
+/** Words written into an address (&h=, &s=), as they read: null when there are none. */
+function storyWords(text, key) {
+  const m = new RegExp(`[?&]${key}=([^&#\\s)]+)`).exec(text);
+  if (!m) return null;
+  let t = m[1];
+  try {
+    t = decodeURIComponent(t);
+  } catch {
+    /* read as written */
+  }
+  t = t.replace(/[_+]+/g, ' ').replace(/~/g, '’').replace(/\s+/g, ' ').trim();
+  return t || null;
 }
 
 /**
@@ -200,18 +286,23 @@ function buildQuestion(book, { show, season, episode, episodeWords = `Episode ${
  *   people    each person's answers by field key (a yes-or-no nobody answered reads 'unknown')
  *   episode   the episode's own answers
  *   repeats   a person question answered more than once, beyond the first: [{ name, key, value }] (two votes in an episode)
+ *   story     the write-up, when it was asked: { headline, summary } (each null when it isn't there), else null. A whole
+ *             answer with no write-up is still `ok`: the codes are what score
  *   problems  what couldn't be read, for whoever looks
  */
 function readAnswer(book, address) {
   // A copied link can carry markdown's escapes (\&) and whatever followed it.
-  const text = String(address || '').replace(/\\([&_#?=.-])/g, '$1');
+  const text = String(address || '').replace(/\\([&_#?=.~-])/g, '$1');
   const problems = [];
-  const out = { ok: false, found: true, refused: null, people: [], episode: {}, repeats: [], problems };
+  const story = book.story ? { headline: storyWords(text, 'h'), summary: storyWords(text, 's') } : null;
+  const out = { ok: false, found: true, refused: null, people: [], episode: {}, repeats: [], story, problems };
   const r = new RegExp(`[?&]r=${book.run}-([A-Z0-9]+)`).exec(text);
   if (!r) return { ...out, found: false, refused: 'not-ours', problems: ['not an address from this question'] };
   const anchor = book.anchors.find((a) => a.code === r[1]);
   if (!anchor) return { ...out, found: false, refused: 'not-ours', problems: [`no such who-left code: ${r[1]}`] };
   if (anchor.who === null) return { ...out, found: false };
+  // The write-up alone: there is nothing else to read.
+  if (!book.questions.length) return story && story.summary ? { ...out, ok: true } : { ...out, refused: 'part', problems: ['the address has no write-up in it'] };
   const a = /[?&#]a=([A-Za-z0-9._,\-%]+)/.exec(text);
   if (!a) return { ...out, refused: 'part', problems: ['the address has no answers after it'] };
   let body = a[1];
@@ -227,7 +318,7 @@ function readAnswer(book, address) {
     if (q.options) for (const o of q.options) byCode.set(o.code, { q, value: o.value });
     else byCode.set(q.code, { q });
   }
-  const nameOf = new Map(book.people.map((p) => [p.code, p.name]));
+  const nameOf = new Map([...book.people, ...(book.others || [])].map((p) => [p.code, p.name]));
   const people = new Map(book.people.map((p) => [p.code, { name: p.name, ...blank('person') }]));
   const episode = blank('episode');
   const seen = new Set();
@@ -235,7 +326,7 @@ function readAnswer(book, address) {
 
   for (const part of body.split('.').filter(Boolean)) {
     const cut = part.indexOf('_');
-    const who = cut < 0 ? part : part.slice(0, cut);
+    const who = (cut < 0 ? part : part.slice(0, cut)).toUpperCase();
     const target = who === 'EP' ? episode : people.get(who);
     if (!target) {
       problems.push(`no such person: ${who}`);
@@ -245,7 +336,8 @@ function readAnswer(book, address) {
     const got = answered.get(who) || new Set();
     answered.set(who, got);
     for (const tok of (cut < 0 ? '' : part.slice(cut + 1)).split(',').filter((t) => t && t !== '0')) {
-      const hit = byCode.get(tok.slice(0, 2));
+      // A code in the wrong case ("Dxn" for "DXn", seen in long answers) is still that code.
+      const hit = byCode.get(tok.slice(0, 2).toUpperCase());
       const tail = tok.slice(2);
       if (!hit || (who === 'EP') !== (hit.q.of === 'episode')) {
         problems.push(`${who}: no such code ${tok}`);
@@ -315,4 +407,4 @@ function toPayload(read, { checklist, episodeFields = [], confidence = 'medium' 
   };
 }
 
-module.exports = { carriedAs, makeBook, buildQuestion, readAnswer, toPayload };
+module.exports = { carriedAs, planParts, makeBook, buildQuestion, readAnswer, toPayload };

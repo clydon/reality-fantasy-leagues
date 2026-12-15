@@ -37,6 +37,7 @@ import type { CatchUpReveal } from "@/lib/server/season-episodes";
 import type { ListingHit } from "@/lib/game/listing";
 import type { AddedShow } from "@/lib/server/add-show";
 import type { KeepUp } from "@/lib/server/keep-up";
+import type { EpisodeAsk } from "@/lib/server/episode-ask";
 import type { RecapState } from "@/lib/server/episode-recaps";
 import type { FillState } from "@/lib/server/season-fill";
 import type { ScoringPage } from "@/lib/server/maker-scoring";
@@ -1668,6 +1669,34 @@ export const recaps = {
   ask: (seasonId: string) => post<RecapState>(`/api/seasons/${seasonId}/recaps`, { action: "ask" }),
   paste: (seasonId: string, answer: string) => post<RecapState & { filled: number }>(`/api/seasons/${seasonId}/recaps`, { answer }),
   prompt: (seasonId: string) => get<{ prompt: string }>(`/api/seasons/${seasonId}/recaps?prompt=1`),
+};
+
+// ---- one episode looked up from its show's page (episode-ask.ts; docs/PLAN-diy.md round 1) ----
+
+export type { EpisodeAsk } from "@/lib/server/episode-ask";
+
+const askUrl = (seasonId: string, couchId: string | null, query: Record<string, string> = {}) =>
+  `/api/seasons/${seasonId}/ask?${new URLSearchParams({ ...(couchId ? { couch: couchId } : {}), ...query })}`;
+
+/** What an episode has, what an ask would get, and how one is going: read every 4 s while it's out with ChatGPT or our bot. */
+export function useEpisodeAsk(seasonId: string | null, couchId: string | null, episode: number, enabled = true) {
+  return useQuery({
+    queryKey: ["new-design", "episode-ask", seasonId, couchId, episode],
+    queryFn: () => get<EpisodeAsk>(askUrl(seasonId!, couchId, { episode: String(episode) })),
+    enabled: enabled && seasonId != null,
+    staleTime: 0,
+    retry: false,
+    refetchInterval: (q) => {
+      const d = q.state.data;
+      return d && ((d.out && !d.out.refused) || d.bot.results || d.bot.recap) ? 4000 : false;
+    },
+  });
+}
+
+export const episodeAsks = {
+  link: (seasonId: string, couchId: string | null, episode: number, again: boolean) => post<{ run: string; code: string }>(askUrl(seasonId, couchId), { episode, action: "link", again }),
+  bot: (seasonId: string, couchId: string | null, episode: number, again: boolean) => post<EpisodeAsk>(askUrl(seasonId, couchId), { episode, action: "bot", again }),
+  undo: (seasonId: string, couchId: string | null, episode: number, run: string) => post<EpisodeAsk>(askUrl(seasonId, couchId), { episode, action: "undo", run }),
 };
 
 // ---- Getting it ready (docs/PLAN-getting-it-ready.md, season-fill.ts): a season's rules, cast and episodes, got by itself ----

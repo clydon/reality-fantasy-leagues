@@ -48,9 +48,44 @@ export interface RecapState {
   results: ResultsResearch | null;
 }
 
-/** What to ask about: the season's words and the aired episodes with no recap. */
-async function planOf(seasonId: string, db: Queryable = pool): Promise<Plan> {
-  const [schedules, { rows }, { rows: have }] = await Promise.all([
+/**
+ * Which aired episodes a season's write-ups are asked for, the ones wanted soonest first: around where each person is (the two
+ * they saw last and the next few), then its newest, RECAP_WINDOW an ask. A season someone starts late (The Traitors Australia 3,
+ * all 12 out, its couch on Episode 1) had its first episodes asked for by nobody while only the newest counted (2026-12-15). A
+ * sport's long season stays its newest: never a whole year at once. `have`: the ones written up. Pure.
+ */
+export function recapsWanted(o: { ended: number; episodes: number[]; have: Set<number>; marks: number[]; sport: boolean }): number[] {
+  const aired = o.episodes.filter((n) => n <= o.ended && !o.have.has(n));
+  const out: number[] = [];
+  const add = (ns: number[]) => {
+    for (const n of ns) if (!out.includes(n)) out.push(n);
+  };
+  if (!o.sport)
+    for (const m of [...new Set(o.marks.filter((x) => Number.isFinite(x) && x < o.ended))].sort((a, b) => a - b)) {
+      // What they've just seen first (it shows now), then what they'll see next.
+      add(aired.filter((n) => n <= m && n > m - 2).reverse());
+      add(aired.filter((n) => n > m && n <= m + RECAP_WINDOW - 2));
+    }
+  add(aired.filter((n) => n > o.ended - RECAP_WINDOW));
+  return out;
+}
+
+/** How far each person following or playing these seasons has seen (a game at its own pace goes by its own mark). */
+async function marksOn(seasonIds: string[], db: Queryable = pool): Promise<Map<string, number[]>> {
+  const { rows } = await db.query(
+    `SELECT season_id::text AS season, seen_through AS mark FROM show_follows WHERE season_id = ANY($1::uuid[]) AND following AND seen_through IS NOT NULL
+     UNION SELECT ss.id::text, m.results_seen_through FROM league_memberships m JOIN leagues l ON l.id = m.league_id ${LEAGUE_SEASON_JOIN}
+            WHERE ss.id = ANY($1::uuid[]) AND l.deleted_at IS NULL AND m.user_id IS NOT NULL AND m.results_seen_through IS NOT NULL`,
+    [seasonIds]
+  );
+  const out = new Map<string, number[]>();
+  for (const r of rows) out.set(r.season, [...(out.get(r.season) ?? []), Number(r.mark)]);
+  return out;
+}
+
+/** What to ask about: the season's words and the aired episodes with no recap (`only`: just these, written up already or not). */
+async function planOf(seasonId: string, db: Queryable = pool, only: number[] | null = null): Promise<Plan> {
+  const [schedules, { rows }, { rows: have }, marks] = await Promise.all([
     seasonSchedules([seasonId]),
     db.query(
       `SELECT s.name, s.kind, s.castaway_term, s.castaway_plural, s.episode_term, ss.season_number, ss.name AS season_name
@@ -58,12 +93,14 @@ async function planOf(seasonId: string, db: Queryable = pool): Promise<Plan> {
       [seasonId]
     ),
     db.query("SELECT number FROM season_episodes WHERE season_id = $1 AND summary IS NOT NULL", [seasonId]),
+    marksOn([seasonId], db),
   ]);
   const r = rows[0];
   const schedule = schedules.get(seasonId);
   if (!r || !schedule) throw new HttpError(404, "Season not found");
   const ended = latestEnded(schedule);
   const done = new Set(have.map((h) => h.number as number));
+  const wanted = only ?? recapsWanted({ ended, episodes: schedule.episodes.map((e) => e.number), have: done, marks: marks.get(seasonId) ?? [], sport: r.kind === "sport" }).slice(0, RECAP_WINDOW);
   const show = (r.name as string).replace(/\s*\([^)]*\)\s*$/, "").trim() || r.name;
   return {
     show,
@@ -71,9 +108,9 @@ async function planOf(seasonId: string, db: Queryable = pool): Promise<Plan> {
     kind: r.kind,
     // A team's season names its games ("Chiefs at Bills, Week 12"): the prompt says which game each number is.
     words: { ...showWords({ castaway: r.castaway_term, people: r.castaway_plural, episode: r.episode_term }), names: r.kind === "sport" ? ((await sportsGameNames([seasonId])).get(seasonId) ?? null) : null },
-    // Only the newest RECAP_WINDOW aired episodes (a sport's long season never asks about a whole year at once).
+    // At most RECAP_WINDOW an ask, the ones wanted soonest (recapsWanted).
     missing: schedule.episodes
-      .filter((e) => e.number <= ended && e.number > ended - RECAP_WINDOW && !done.has(e.number))
+      .filter((e) => e.number <= ended && wanted.includes(e.number))
       .map((e) => ({ number: e.number, airAt: e.airAt, title: e.title })),
   };
 }
@@ -161,15 +198,16 @@ export function readHeadlines(answer: string, asked: number[]): Map<number, stri
   return out;
 }
 
-/** Write the recaps with their headlines (never over a recap that's there). Answers how many were new. */
-async function saveRecaps(seasonId: string, recaps: Map<number, string>, headlines: Map<number, string> = new Map(), db: Queryable = pool): Promise<number> {
+/** Write the recaps with their headlines, never over a recap that's there unless `over` (someone looked the episode up again:
+ *  episode-ask.ts). Answers how many were written. */
+export async function saveRecaps(seasonId: string, recaps: Map<number, string>, headlines: Map<number, string> = new Map(), db: Queryable = pool, { over = false }: { over?: boolean } = {}): Promise<number> {
   let n = 0;
   for (const [number, summary] of recaps) {
     const { rowCount } = await db.query(
       `INSERT INTO season_episodes (season_id, number, summary, headline, summary_at, source) VALUES ($1, $2, $3, $4, now(), 'listing')
        ON CONFLICT (season_id, number) DO UPDATE SET summary = EXCLUDED.summary, headline = EXCLUDED.headline, summary_at = now()
-        WHERE season_episodes.summary IS NULL`,
-      [seasonId, number, summary, headlines.get(number) ?? null]
+        WHERE season_episodes.summary IS NULL OR $5::boolean`,
+      [seasonId, number, summary, headlines.get(number) ?? null, over]
     );
     n += rowCount ?? 0;
   }
@@ -189,7 +227,7 @@ export async function mayFill(userId: string, seasonId: string): Promise<void> {
 
 // The bot's health, asked at most every 20 s (the card polls while results come in one at a time).
 let health: { at: number; available: boolean } | null = null;
-async function botAvailable(bot?: string): Promise<boolean> {
+export async function botAvailable(bot?: string): Promise<boolean> {
   // A check's stand-in (next dev only) is asked every time, so it going down is seen at once.
   if (bot) return (await askBotStatus({ bot })).available;
   if (health && Date.now() - health.at < 20_000) return health.available;
@@ -245,22 +283,43 @@ export async function askRecaps(user: SessionUser, seasonId: string, bot?: strin
 }
 
 /** Our bot's ask: the recaps still missing, saved. How many it filled in; a failed ask is recorded on the card, then thrown. */
-async function runAsk(seasonId: string, bot?: string, budgetMs = BUDGET_MS): Promise<number> {
+async function runAsk(seasonId: string, bot?: string, budgetMs = BUDGET_MS, only: number[] | null = null): Promise<number> {
   const done = (message: string | null, filled: number | null) =>
     pool.query("UPDATE episode_fills SET asking_at = NULL, message = $2, filled = $3, updated_at = now() WHERE season_id = $1", [seasonId, message, filled]);
   try {
-    const plan = await planOf(seasonId);
+    const plan = await planOf(seasonId, pool, only);
     const { answer } = await askBot(recapPrompt(plan), { bot, budgetMs });
     const asked = plan.missing.map((e) => e.number);
     const recaps = readRecaps(answer, asked);
     if (!recaps.size) throw new Error("ChatGPT didn't find any recaps. Try again later, or paste an answer.");
-    const filled = await saveRecaps(seasonId, recaps, readHeadlines(answer, asked));
+    const filled = await saveRecaps(seasonId, recaps, readHeadlines(answer, asked), pool, { over: !!only });
     await done(null, filled);
     return filled;
   } catch (e) {
     await done((e instanceof Error ? e.message : "ChatGPT didn't answer").slice(0, 300), null).catch((err) => console.error("[recaps] couldn't record", seasonId, err));
     throw e;
   }
+}
+
+/** One episode's write-up asked now, after this answers, there already or not (episode-ask.ts: Look it up). False when the
+ *  season's write-ups are being asked already: that ask is joined. */
+export async function askRecapOf(userId: string, seasonId: string, n: number, bot?: string): Promise<boolean> {
+  const { rowCount } = await pool.query(
+    `INSERT INTO episode_fills (season_id, asking_at, asked_by, message) VALUES ($1, now(), $2, NULL)
+     ON CONFLICT (season_id) DO UPDATE SET asking_at = now(), asked_by = $2, message = NULL, updated_at = now()
+      WHERE episode_fills.asking_at IS NULL OR episode_fills.asking_at < now() - make_interval(secs => $3)`,
+    [seasonId, userId, ASK_STALE_MS / 1000]
+  );
+  if (!rowCount) return false;
+  after(() => runAsk(seasonId, bot, BUDGET_MS, [n]).catch(() => undefined));
+  return true;
+}
+
+/** Whether the season's write-ups are being asked now, and why the last ask didn't work. */
+export async function recapAsking(seasonId: string): Promise<{ asking: boolean; message: string | null }> {
+  const { rows } = await pool.query("SELECT asking_at, message FROM episode_fills WHERE season_id = $1", [seasonId]);
+  const asking = !!rows[0]?.asking_at && Date.now() - new Date(rows[0].asking_at).getTime() < ASK_STALE_MS;
+  return { asking, message: asking ? null : ((rows[0]?.message as string | null) ?? null) };
 }
 
 /** The aired episodes still without a recap. */
@@ -311,7 +370,7 @@ const RECAP_DELAY_MS = 2 * 3600_000;
  *  one that found none or failed (an episode nobody's written up isn't asked about all day). */
 const RECAP_AGAIN_MS = 6 * 3600_000;
 const RECAP_AGAIN_EMPTY_MS = 24 * 3600_000;
-/** Only a season's newest aired episodes are asked about, so a sport's long season never backfills a whole year. */
+/** How many episodes one ask is about, and how many of a season's newest are always wanted (recapsWanted). */
 export const RECAP_WINDOW = 10;
 
 /**
@@ -337,12 +396,16 @@ async function recapPlans(now: Date): Promise<{ seasonId: string; at: number }[]
   );
   const ids = seasons.map((r) => r.id as string);
   if (!ids.length) return [];
-  const [schedules, { rows: have }, { rows: asks }] = await Promise.all([
+  const [schedules, { rows: have }, { rows: asks }, marks, { rows: sports }] = await Promise.all([
     seasonSchedules(ids, now),
     pool.query("SELECT season_id::text AS season, number FROM season_episodes WHERE season_id = ANY($1::uuid[]) AND summary IS NOT NULL", [ids]),
     pool.query("SELECT season_id::text AS season, asking_at, updated_at, filled, message FROM episode_fills WHERE season_id = ANY($1::uuid[])", [ids]),
+    marksOn(ids),
+    pool.query("SELECT ss.id::text AS id FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE ss.id = ANY($1::uuid[]) AND s.kind = 'sport'", [ids]),
   ]);
-  const done = new Set(have.map((h) => `${h.season}:${h.number}`));
+  const sport = new Set(sports.map((r) => r.id as string));
+  const done = new Map<string, Set<number>>();
+  for (const h of have) done.set(h.season, (done.get(h.season) ?? new Set<number>()).add(h.number as number));
   const askOf = new Map(asks.map((a) => [a.season as string, a]));
   const out: { seasonId: string; at: number }[] = [];
   for (const id of ids) {
@@ -350,8 +413,9 @@ async function recapPlans(now: Date): Promise<{ seasonId: string; at: number }[]
     if (!schedule) continue;
     const ended = latestEnded(schedule, now);
     const binge = schedule.release === "binge";
+    const wanted = recapsWanted({ ended, episodes: schedule.episodes.map((e) => e.number), have: done.get(id) ?? new Set(), marks: marks.get(id) ?? [], sport: sport.has(id) });
     const ends = schedule.episodes
-      .filter((e) => e.airAt && e.number <= ended && e.number > ended - RECAP_WINDOW && !done.has(`${id}:${e.number}`))
+      .filter((e) => e.airAt && wanted.includes(e.number))
       .map((e) => new Date(e.airAt!).getTime() + (binge ? 0 : (e.runtimeMin ?? DEFAULT_RUNTIME_MIN) * 60_000));
     const a = askOf.get(id);
     const asking = a?.asking_at ? new Date(a.asking_at).getTime() : null;

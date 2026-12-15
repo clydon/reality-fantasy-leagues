@@ -7,7 +7,7 @@ const assert = require("node:assert/strict");
 const path = require("path");
 // "@db": the module reaches db/ through research-asks.ts (results looked up alongside, 0152).
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src"), "@db": path.join(__dirname, "..", "db") } });
-const { askedBeforeRecaps, readHeadlines, readRecaps, recapPrompt } = jiti("../src/lib/server/episode-recaps.ts");
+const { askedBeforeRecaps, readHeadlines, readRecaps, recapPrompt, recapsWanted } = jiti("../src/lib/server/episode-recaps.ts");
 const { HEADLINE_MAX } = jiti("../src/lib/game/recap-text.ts");
 const { showWords } = jiti("../src/lib/game/show-words.ts");
 
@@ -99,4 +99,19 @@ test("the clock's write-ups: their turn when the call ran no research, Getting i
   assert.equal(askedBeforeRecaps({ job: null, fill: null, catchup: ["s51"] }), true);
   assert.equal(askedBeforeRecaps({ job: null, fill: "s51", catchup: null }), true);
   assert.equal(askedBeforeRecaps({ job: { seasonId: "s51", episode: 11 }, fill: null, catchup: null }), true);
+});
+
+test("which episodes are asked for: around where people are, then the newest; a finished season's first ones included", () => {
+  const eps = Array.from({ length: 12 }, (_, i) => i + 1);
+  const want = (o) => recapsWanted({ ended: 12, episodes: eps, have: new Set(), marks: [], sport: false, ...o });
+  // The Traitors Australia 3 (2026-12-15): all 12 out, the couch on Episode 1, 3 to 12 written up: 1 and 2 were never asked for.
+  assert.deepEqual(want({ marks: [1, 0], have: new Set([3, 4, 5, 6, 7, 8, 9, 10, 11, 12]) }), [1, 2]);
+  assert.deepEqual(want({ marks: [1] }).slice(0, 3), [1, 2, 3], "what they just saw comes first");
+  assert.deepEqual(want({ marks: [6] }).slice(0, 4), [6, 5, 7, 8]);
+  // Nobody behind: the newest ten, as before.
+  assert.deepEqual(want({ marks: [12] }), [3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+  // A weekly show caught up, its new episode out.
+  assert.deepEqual(recapsWanted({ ended: 12, episodes: [...eps, 13], have: new Set(eps.slice(0, 11)), marks: [11, 12], sport: false }), [12]);
+  // A sport stays its newest.
+  assert.deepEqual(want({ marks: [1], sport: true }), [3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
 });

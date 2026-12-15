@@ -59,7 +59,7 @@ export const PROBLEM: Record<GetProblem, (episode: string) => string> = {
 };
 
 /** The three beats as three dots: where you are, drawn. Not tappable, no numbers to read. */
-function Beats({ at }: { at: 0 | 1 | 2 }) {
+export function Beats({ at }: { at: 0 | 1 | 2 }) {
   const names = ["Open ChatGPT", "It answers", "Come back"];
   return (
     <ol className="mb-5 flex items-center gap-1.5" aria-label={`Step ${at + 1} of 3: ${names[at]}`}>
@@ -70,7 +70,7 @@ function Beats({ at }: { at: 0 | 1 | 2 }) {
   );
 }
 
-const Quiet = ({ children, ...props }: { children: ReactNode; onClick: () => void; "data-get"?: string }) => (
+export const Quiet = ({ children, ...props }: { children: ReactNode; onClick: () => void; "data-get"?: string }) => (
   <button type="button" {...props} className="nd-press mx-auto mt-1 block min-h-11 px-2 text-[14px] font-bold text-muted-foreground underline decoration-border underline-offset-4 hover:text-foreground">
     {children}
   </button>
@@ -78,16 +78,16 @@ const Quiet = ({ children, ...props }: { children: ReactNode; onClick: () => voi
 
 /** What to look for in ChatGPT, drawn small: its two lines as the question sets them (the phone test, 2026-12-13: the same
  *  words every time), the link ringed. `hold`: the way round, the phone's own menu on a held link. */
-function ChatGptPicture({ layer, episode, hold = false }: { layer: "who" | "full"; episode: string; hold?: boolean }) {
+export function ChatGptPicture({ layer, episode, hold = false, recap = false }: { layer: "who" | "full"; episode: string; hold?: boolean; recap?: boolean }) {
   return (
     <div aria-hidden className="mt-4 rounded-[4px] bg-secondary p-3.5">
       <span className="block text-[11px] font-bold tracking-[0.06em] text-muted-foreground uppercase">In ChatGPT</span>
       <div className="mt-2 text-[15px] leading-6">
         <span className="block text-muted-foreground">
-          Found {episode}&rsquo;s {layer === "who" ? "results" : "full results"} with high confidence.
+          {recap ? <>Found {episode}&rsquo;s recap.</> : <>Found {episode}&rsquo;s {layer === "who" ? "results" : "full results"} with high confidence.</>}
         </span>
         <span className="mt-3 mb-1 ml-1 inline-block rounded-[2px] text-[19px] leading-7 font-bold underline decoration-2 underline-offset-4 outline-2 outline-offset-[6px] outline-foreground">
-          Tap here to send the results back to Game Your Show
+          Tap here to send the {recap ? "recap" : "results"} back to Game Your Show
         </span>
         {hold ? (
           <span className="mt-3 ml-1 flex w-fit items-center gap-2 rounded-[3px] bg-background px-3 py-2 text-[14px] font-semibold">

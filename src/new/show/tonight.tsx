@@ -4,6 +4,8 @@ import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { useSearchParams } from "next/navigation";
 import { ChevronRight, EyeOff, MessageCircle, Plus, Tv, Users } from "lucide-react";
 import { airTime, calm, dayDiff, justAired, ticks } from "../clock";
+import { openEpisodeAsk } from "./episode-ask";
+import { NoRecap } from "./episodes";
 import { AskAiSheet, checkFull } from "../backstage/ask-ai";
 import { backstage, useAfterResults, useSeasonPolls, type GameView, type PasteResult } from "../data";
 import { ordinal } from "../games";
@@ -236,9 +238,12 @@ function AfterEpisode({ show }: { show: ShowData }) {
           </span>
           <span>
             <b className="type-caption block text-[24px] leading-none">Waiting for results</b>
-            <small className="mt-1.5 block text-sm leading-snug text-muted-foreground">Who went home usually lands a little after the episode ends. Nothing is spoiled in the meantime.</small>
+            <small className="mt-1.5 block text-sm leading-snug text-muted-foreground">They usually land by themselves a little after the episode. Anyone here can get them sooner.</small>
           </span>
         </div>
+        <Btn wide data-waiting-get={eps.waiting.episode} onClick={() => openEpisodeAsk(eps.waiting!.episode)} className="mt-2.5">
+          Get the results
+        </Btn>
         <StageBar episode={eps.waiting.episode} stage="waiting" airAt={eps.waiting.airAt} finalAt={eps.waiting.finalAt ?? null} words={show.words} />
       </Block>
     );
@@ -356,6 +361,8 @@ function LastTime({ seasonId, show, open }: { seasonId: string; show: ShowData; 
             word={show.words.episode.toLowerCase()}
           />
         )}
+        {/* No write-up: the way to get one, where it would stand. */}
+        {e && !e.summary && !show.readOnly && show.header.show.kind !== "sport" && <NoRecap n={n} />}
         {show.ready && show.header.show.kind !== "sport" && e && e.out?.length === 0 && <p className="text-[15px] text-muted-foreground">Nobody left in {epName(show.words, n, "short")}.</p>}
         {/* The stat of the week: picked from this episode, so it's part of what happened (stats.tsx; the rest of Stats stays below). */}
         <StatOfTheWeek seasonId={seasonId} show={show} />

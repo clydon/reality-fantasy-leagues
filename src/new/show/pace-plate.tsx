@@ -18,6 +18,7 @@ import { stripState, useStripGo } from "./strip";
 import { endingWords, waitingWords } from "./waiting-words";
 import { PaceRevealScreen } from "./reveal";
 import { bestLineup, finishLine, howTheyWon, slotsOf } from "./season-story";
+import { lacksResults, openEpisodeAsk } from "./episode-ask";
 import { Face } from "./parts";
 import { finishWords, howWonWords, lastedWords, poolSeatsOf, whoWords } from "@/lib/game/pool-words";
 
@@ -172,7 +173,11 @@ export function usePaceReveal(show: ShowData, r: PaceReveal | null) {
       await after();
       setDone({ games: r.games, reveals });
     } catch (e) {
-      toast.quiet((e as Error).message);
+      // Its results never came: the way to get them, then straight on to this reveal.
+      if (lacksResults(e)) {
+        setAsking(false);
+        openEpisodeAsk(r.n, { then: { label: `Reveal ${epName(show.words, r.n, "short")}`, go: () => void run() } });
+      } else toast.quiet((e as Error).message);
     } finally {
       setBusy(false);
     }

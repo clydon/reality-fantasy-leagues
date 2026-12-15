@@ -182,6 +182,42 @@ export async function askResults(userId: string, seasonId: string, now = new Dat
   return episodes.length;
 }
 
+/** Where our bot's look at one episode's results has got: waiting its turn, being looked up, in, not found; null: never asked. */
+export async function episodeAsked(seasonId: string, n: number, now = new Date()): Promise<AskStatus | null> {
+  const { rows } = await pool.query<AskRow>(
+    `SELECT a.episode_number, a.mode, a.asked_at, a.done_at, a.ok, a.found,
+            COALESCE(json_agg(json_build_object('started_at', r.started_at, 'ok', r.ok)) FILTER (WHERE r.id IS NOT NULL), '[]') AS tries
+       FROM research_asks a
+       LEFT JOIN bot_research_runs r ON r.season_id = a.season_id AND r.episode_number = a.episode_number AND r.slot = $3 AND r.started_at >= a.asked_at
+      WHERE a.season_id = $1 AND a.episode_number = $2
+      GROUP BY a.season_id, a.episode_number, a.mode, a.asked_at, a.done_at, a.ok, a.found`,
+    [seasonId, n, ASKED_SLOT]
+  );
+  return rows[0] ? statusOf(rows[0], now) : null;
+}
+
+/** Whether results can be looked up here by someone who only watches: a show made a game that nobody plays (researchable). */
+export const openToWatchers = async (seasonId: string) => !!(await researchable(seasonId));
+
+/**
+ * Our bot asked for one episode's results by someone on its page (episode-ask.ts says who may), whether or not a game is
+ * played on the season: in the same queue, answered and filed as any asked run is. `again`: everything asked over, for an
+ * episode that has results.
+ */
+export async function askEpisode(userId: string, seasonId: string, n: number, again: boolean, now = new Date()): Promise<void> {
+  const status = await episodeAsked(seasonId, n, now);
+  if (status === "waiting" || status === "asking") return;
+  const { rows } = await pool.query("SELECT count(*)::int AS n FROM research_asks WHERE asked_by = $1 AND asked_at > now() - interval '1 day'", [userId]);
+  if (rows[0].n + 1 > ASKS_A_DAY) throw new HttpError(429, `That's more than ${ASKS_A_DAY} episodes' results in a day. Try again tomorrow.`);
+  await pool.query(
+    `INSERT INTO research_asks (season_id, episode_number, asked_by, mode) VALUES ($1, $2, $3, $4)
+     ON CONFLICT (season_id, episode_number) DO UPDATE
+        SET asked_by = EXCLUDED.asked_by, asked_at = now(), done_at = NULL, ok = NULL, found = NULL, message = NULL, mode = EXCLUDED.mode, quiet = false`,
+    [seasonId, n, userId, again ? "full" : null]
+  );
+  await tellBotClock(now);
+}
+
 /** Each episode with stored answers (the season's combined research), with the questions they have an answer to. */
 export async function lookedUp(seasonId: string): Promise<{ episode: number; keys: string[] }[]> {
   const { rows } = await pool.query(

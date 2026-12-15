@@ -175,3 +175,65 @@ test("every shipped format: a book, a question and a round trip that its own che
     }
   }
 });
+
+// ---------- the write-up in the address (2026-12-15) ----------
+
+const STORY_FIELDS = [
+  { key: "name", type: "string", description: "Name" },
+  { key: "leftTheGame", type: "answer", description: "Left the game this episode." },
+];
+
+test("a write-up rides beside the codes, and an answer without one is still an answer", () => {
+  const book = Codes.makeBook({ checklist: STORY_FIELDS, people: ["Ana One", "Ben Two"], story: true, rand: seeded() });
+  const q = Codes.buildQuestion(book, { show: "Show", season: 3, episode: 1, origin: "https://x.test/r" });
+  assert.match(q, /made in three steps/);
+  assert.doesNotMatch(q, /has NOT watched/);
+  const [a, b] = book.people.map((p) => p.code);
+  const left = book.questions[0].code;
+  const anchor = book.anchors.find((x) => x.who && x.who.length === 1 && x.who[0] === "Ana One").code;
+  const base = `https://x.test/r/?r=${book.run}-${anchor}&a=${a}_${left}y.${b}_${left}n`;
+  const whole = Codes.readAnswer(book, `${base}&h=Ana_was_voted_out&s=Ana~s_plan_failed,_so_she_went_home._Ben_won.&utm_source=chatgpt.com`);
+  assert.equal(whole.ok, true);
+  assert.deepEqual(whole.story, { headline: "Ana was voted out", summary: "Ana’s plan failed, so she went home. Ben won." });
+  const bare = Codes.readAnswer(book, base);
+  assert.equal(bare.ok, true);
+  assert.deepEqual(bare.story, { headline: null, summary: null });
+});
+
+test("a write-up alone needs no cast: found, not found, or a part of it", () => {
+  const book = Codes.makeBook({ story: true, rand: seeded() });
+  const q = Codes.buildQuestion(book, { show: "Show", season: 3, episode: 1, origin: "https://x.test/r" });
+  assert.match(q, /send the recap back/);
+  const found = book.anchors.find((x) => x.who).code;
+  const none = book.anchors.find((x) => x.who === null).code;
+  const at = (c) => `https://x.test/r/?r=${book.run}-${c}`;
+  assert.equal(Codes.readAnswer(book, `${at(found)}&h=A_big_night&s=It_was%20big.`).story.summary, "It was big.");
+  assert.equal(Codes.readAnswer(book, at(found)).refused, "part");
+  assert.equal(Codes.readAnswer(book, at(none)).found, false);
+  assert.throws(() => Codes.makeBook({ checklist: STORY_FIELDS, rand: seeded() }));
+});
+
+test("a big cast is asked in parts: who went home first, then even groups with every answer written out", () => {
+  const people = Array.from({ length: 22 }, (_, i) => `Person ${"ABCDEFGHIJKLMNOPQRSTUV"[i]}`);
+  const checklist = [...STORY_FIELDS, ...Array.from({ length: 34 }, (_, i) => ({ key: `m${i}`, type: "answer", description: `Moment ${i}.` })), { key: "votedFor", type: "string", description: "Who, written exactly as the name appears in the list." }];
+  assert.deepEqual(Codes.planParts({ checklist: STORY_FIELDS, people }).map((p) => p.kind), ["whole"]);
+  const parts = Codes.planParts({ checklist, people });
+  assert.deepEqual(parts.map((p) => [p.kind, p.people.length]), [["who", 22], ["group", 5], ["group", 5], ["group", 4], ["group", 4], ["group", 4]]);
+  assert.deepEqual(parts.slice(1).flatMap((p) => p.people), people, "everyone is in exactly one group");
+
+  const mine = parts[1].people;
+  const book = Codes.makeBook({ checklist, people: mine, others: people.filter((p) => !mine.includes(p)), rand: seeded() });
+  const q = Codes.buildQuestion(book, { show: "Show", season: 3, episode: 1, origin: "https://x.test/r" });
+  assert.match(q, /about these 5 people: Person A/);
+  assert.match(q, /They get NO entry of their own/);
+  assert.match(q, /None of these 5 people left/);
+  // A vote for someone in another group reads as their name; nobody outside the group is missed.
+  const code = (k) => book.questions.find((x) => x.key === k).code;
+  const none = book.anchors.find((x) => x.who && !x.who.length).code;
+  const body = book.people.map((p) => `${p.code}_${book.questions.filter((x) => x.as === "answer").map((x) => `${x.code}n`).join(",")},${code("votedFor")}-${book.others[0].code}`).join(".");
+  const read = Codes.readAnswer(book, `https://x.test/r/?r=${book.run}-${none}&a=${body}`);
+  assert.equal(read.ok, true);
+  assert.equal(read.people.length, 5);
+  assert.equal(read.people[0].votedFor, "Person F");
+  assert.deepEqual(read.problems, []);
+});

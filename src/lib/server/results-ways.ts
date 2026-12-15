@@ -79,7 +79,7 @@ async function waysScope(user: SessionUser, seasonId: string, couchId: string | 
   return { here, runs, couchId };
 }
 
-async function tapPlan(couchId: string, seasonId: string): Promise<Ways["tap"]> {
+export async function tapPlan(couchId: string, seasonId: string): Promise<Ways["tap"]> {
   const { rows } = await pool.query(
     `SELECT p.unlocked_at, left(split_part(COALESCE(NULLIF(trim(u.name), ''), u.username), ' ', 1), 15) AS who FROM results_plans p LEFT JOIN "user" u ON u.id = p.unlocked_by
       WHERE p.couch_id = $1 AND p.season_id = $2 AND p.plan = 'tap'`,

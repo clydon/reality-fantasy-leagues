@@ -483,6 +483,44 @@ every time; Paste an answer stays on the desk under Answers until every show has
 5. A reusable browser check on a fixture of its own (the story script checks the real copy; a `zt-` fixture needs a show the
    sources cover).
 
+## Get an episode, from the show's own page (2026-12-15)
+
+The user: "i want the episode research to be available on the show's page ... We will probably need something for the episode
+summary text too", "i might want to re-research an episode straight from the page rather than the admin settings (and this will
+eventually be for all users too, so ... the results of a completely diy couch and show isnt waiting on the couch owner or game
+creator)", and for a big cast: "we should do partial results ... it keeps it grandma friendly, keeps our structure mostly
+untamperable, and it adds a slight reason for someone in the future to want a premium feature that does this for them" ("partial
+meaning we intentionally split the results up so we can get the full episode results").
+
+**Where:** where the gap is met, never Settings. Reveal on an episode with no results opens it and then plays the reveal; Tonight's
+Waiting for results; the Episodes tab's waiting row; No recap yet, on the episode's page and in Last time; Look it up again beside
+What happened. Design: docs/design-round/episode-ask-shape.md.
+
+**What it is:** one sheet (`src/new/show/episode-ask.tsx`) over one rule (`src/lib/server/episode-ask.ts`, `/api/seasons/[id]/ask`),
+round 1's steps 3 and 9 in their first form:
+- **It gets whatever is lacking:** results, the write-up, or both; asked again, everything.
+- **Who:** results, anyone on the couch, in the game or not, watched or not (codes). The write-up, anyone who has seen the episode.
+  Over what's already there: whoever runs a game here, for now ("eventually all users"). Our bot for results: site admins and couches
+  with One tap, or a show nobody plays; for a write-up, anyone.
+- **The write-up rides in the link in words** (`&h=`, `&s=`: underscores for spaces, ~ for an apostrophe). 3 of 3 right on The
+  Traitors Australia 3 Episode 1.
+- **A big cast comes in parts** (`answer-codes.js planParts`): who went home (and the write-up) first, counting at once as early
+  results; then groups, filed together when the last is in. Parts are the couch's: anyone carries on. A group that says someone else
+  left than the first link did is refused. Measured 2026-12-15 with ChatGPT: 3,150 characters came back as text, not a link; 1,250
+  broke one link of two with stray spaces; a group of 5 (about 800) was whole 3 times in 4, and the bad one was refused. A 22-person
+  Traitors premiere is 6 links; a merged cast is one.
+- **Undo** for whoever brought it; a fresh look puts back the old write-up.
+
+**Why the write-up was missing in the first place:** asks covered only a season's newest 10 aired episodes, so a finished season of
+12 never had its first two asked for. Now the episodes around where people are come first (`episode-recaps.ts recapsWanted`).
+
+**Left:** tried on a phone against production; the desk's Ask ChatGPT yourself (results-check.ts) still makes one link whatever the
+cast's size: give it planParts; looking up again for every member once trust is per couch (step 5); asking only what can apply to an
+episode (decision 10), which would also shorten the parts; Tonight still shows today's waiting card with a button, not the shaped
+results card (step 9).
+
+Check: `scripts/dev-test/check-episode-ask.js` (36 checks, its own fixture; ChatGPT's address is written by the check).
+
 ## A show's own sources (decision 13): Survivor's, looked at 2026-12-14
 
 The user's six links, each opened (a research pass; the first one's data also read here: `vote_history.json` has US51

@@ -7,7 +7,7 @@ import { pool } from "./db";
 // home (src/app/r/route.ts), read from the address alone, once.
 
 /** A book of codes (formats/answer-codes.js makeBook). */
-export type Book = { run: string; people: { code: string; name: string }[]; questions: { key: string }[]; anchors: unknown[]; skipped: string[] };
+export type Book = { run: string; people: { code: string; name: string }[]; questions: { key: string }[]; anchors: unknown[]; skipped: string[]; ask?: unknown };
 
 export interface Ask {
   id: string;
@@ -20,16 +20,20 @@ export interface Ask {
   answered: boolean;
   /** Why the last address that came back couldn't be used, or null. */
   refused: string | null;
-  answer: { people: Record<string, unknown>[]; episode: Record<string, unknown> } | null;
+  answer: { people: Record<string, unknown>[]; episode: Record<string, unknown>; story?: { headline: string | null; summary: string | null } | null; [more: string]: unknown } | null;
+  /** Its question's page (/b/<code>). */
+  briefCode: string;
+  /** What whoever made it keeps with it (episode-ask.ts: the couch, the round and which part of it), or null. */
+  about: unknown;
 }
 
 /** A number from 0 up to 1 from the server's own source: an ask's codes are never guessable from the last one's. */
 export const serverRand = () => randomInt(0, 2 ** 30) / 2 ** 30;
 
 const LIFETIME = "7 days";
-const COLS = "id, run, kind, season_id, episode_number, user_id, keys, answered_at, refused, answer";
-type Row = { id: string; run: string; kind: string; season_id: string; episode_number: number; user_id: string | null; keys: string[]; answered_at: Date | null; refused: string | null; answer: Ask["answer"] };
-const askOf = (r: Row): Ask => ({ id: r.id, run: r.run, kind: r.kind, seasonId: r.season_id, episode: r.episode_number, userId: r.user_id, keys: r.keys, answered: !!r.answered_at, refused: r.refused, answer: r.answer });
+const COLS = "id, run, kind, season_id, episode_number, user_id, keys, answered_at, refused, answer, brief_code, book->'ask' AS about";
+type Row = { id: string; run: string; kind: string; season_id: string; episode_number: number; user_id: string | null; keys: string[]; answered_at: Date | null; refused: string | null; answer: Ask["answer"]; brief_code: string; about: unknown };
+const askOf = (r: Row): Ask => ({ id: r.id, run: r.run, kind: r.kind, seasonId: r.season_id, episode: r.episode_number, userId: r.user_id, keys: r.keys, answered: !!r.answered_at, refused: r.refused, answer: r.answer, briefCode: r.brief_code, about: r.about ?? null });
 
 export async function createAsk(o: { kind: string; seasonId: string; episode: number; userId: string; book: Book; keys: string[]; briefCode: string }): Promise<Ask> {
   const { rows } = await pool.query<Row>(
@@ -57,6 +61,22 @@ export async function keepLook(o: { kind: string; seasonId: string; episode: num
   return run;
 }
 
+/** An answer that came home whole but can't be used after all: it's awaited again, and says why. */
+export async function refuseAsk(id: string, refused: string): Promise<void> {
+  await pool.query("UPDATE ai_asks SET answered_at = NULL, answer = NULL, refused = $2 WHERE id = $1", [id, refused]);
+}
+
+/** Something kept on an answered ask (what it was filed as, for its Undo). */
+export async function noteOnAsk(id: string, note: Record<string, unknown>): Promise<void> {
+  await pool.query("UPDATE ai_asks SET answer = COALESCE(answer, '{}'::jsonb) || $2::jsonb WHERE id = $1", [id, JSON.stringify(note)]);
+}
+
+/** Every ask of a kind on one episode still kept, oldest first (an episode's parts, whoever on the couch asked). */
+export async function asksOn(kind: string, seasonId: string, episode: number): Promise<Ask[]> {
+  const { rows } = await pool.query<Row>(`SELECT ${COLS} FROM ai_asks WHERE kind = $1 AND season_id = $2 AND episode_number = $3 AND expires_at > now() ORDER BY created_at`, [kind, seasonId, episode]);
+  return rows.map(askOf);
+}
+
 /** An ask by its run, while it lasts; null when there's none (or it's gone). */
 export async function askByRun(run: string): Promise<Ask | null> {
   if (!/^[A-Z0-9]{4,16}$/.test(run)) return null;
@@ -77,13 +97,13 @@ export async function bringHome(address: string): Promise<{ state: "in" | "alrea
   const row = rows[0];
   if (!row) return { state: "expired", ask: null };
   if (row.answered_at) return { state: "already", ask: askOf(row) };
-  const read = (readAnswer as unknown as (book: Book, address: string) => { ok: boolean; found: boolean; refused: string | null; people: Record<string, unknown>[]; episode: Record<string, unknown>; repeats: unknown[] })(row.book, address);
+  const read = (readAnswer as unknown as (book: Book, address: string) => { ok: boolean; found: boolean; refused: string | null; people: Record<string, unknown>[]; episode: Record<string, unknown>; repeats: unknown[]; story: { headline: string | null; summary: string | null } | null })(row.book, address);
   if (!read.ok) {
     const refused = !read.found && !read.refused ? "not-found" : (read.refused ?? "part");
     await pool.query("UPDATE ai_asks SET refused = $2 WHERE id = $1", [row.id, refused]);
     return { state: refused === "not-found" ? "not-found" : refused === "not-ours" ? "expired" : "refused", ask: { ...askOf(row), refused } };
   }
-  const answer = { people: read.people, episode: read.episode, repeats: read.repeats };
+  const answer = { people: read.people, episode: read.episode, repeats: read.repeats, story: read.story };
   // Once: a second address for the same ask changes nothing.
   const kept = await pool.query<Row>(`UPDATE ai_asks SET answer = $2, answered_at = now(), refused = NULL WHERE id = $1 AND answered_at IS NULL RETURNING ${COLS}`, [row.id, JSON.stringify(answer)]);
   return kept.rows[0] ? { state: "in", ask: askOf(kept.rows[0]) } : { state: "already", ask: askOf(row) };

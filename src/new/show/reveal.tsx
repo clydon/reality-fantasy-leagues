@@ -19,6 +19,8 @@ import { toast } from "../ui/toast";
 import { first } from "./moves";
 import { EpisodeGifStrip, GifsAction, GifsBeat, openGif, showLabel, type GifTarget } from "./react";
 import { Face } from "./parts";
+import { lacksResults, openEpisodeAsk } from "./episode-ask";
+import { epName } from "@/lib/game/show-words";
 import { FateTag, Wedge } from "../ui/plate-parts";
 import { useStepEnd, useWatcherNext } from "./step-through";
 import { resultWords, WinnerFaces } from "./whats-on";
@@ -164,6 +166,7 @@ function Broadcast({ show, seasonId, n, replay, onClose }: { show: ShowData; sea
   const [error, setError] = useState<string | null>(null);
   const [sharing, setSharing] = useState(false);
   const after = useAfterReveal();
+  const openReveal = useOpenReveal();
   const asked = useRef(false);
   const name = (show.header?.show.name ?? "The show").replace(/^The /, "");
   // The couch's GIFs for it (yours alone, solo): every reveal offers yours (the user, 2026-11-02). Read once the reveal has moved
@@ -212,12 +215,18 @@ function Broadcast({ show, seasonId, n, replay, onClose }: { show: ShowData; sea
         after();
       })
       .catch((e: Error) => {
+        // Its results never came: the way to get them, then this reveal again.
+        if (show.plays && lacksResults(e)) {
+          onClose();
+          openEpisodeAsk(n, { then: { label: `Reveal ${epName(show.words, n, "short")}`, go: () => openReveal(n) } });
+          return;
+        }
         // A show you only watch with nothing the reveal can read: at least your GIF.
         if (show.plays) return setError(e.message);
         onClose();
         openGif({ seasonId, couchId: show.couch?.id ?? null, episode: n, label, solo: show.solo, just: true });
       });
-  }, [seasonId, show.couch?.id, n, replay, after, show.plays, show.solo, label, onClose]);
+  }, [seasonId, show.couch?.id, n, replay, after, show.plays, show.solo, label, onClose, openReveal, show.words]);
 
   return (
     <>

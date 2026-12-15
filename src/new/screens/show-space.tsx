@@ -46,6 +46,7 @@ import { GettingReadySheet, ReadyChip, ReadyLine, useFillSync } from "../show/ge
 import { openWatching, type WhereTarget } from "../watching/sheets";
 import { openPlan, PlanIcon } from "../couch/watch-plans";
 import { WatchAlongPage } from "../show/watch-along";
+import { EpisodeAskHost } from "../show/episode-ask";
 import { ShowNotifySheet } from "../show/notify-sheet";
 import { ShowSettingsPage, useShowSettings } from "../settings/show-page";
 import { ownPace } from "@/lib/game/streaming";
@@ -341,6 +342,7 @@ export function SpaceFrame({ seasonId, children }: { seasonId: string; children:
           <RevealScreen show={show} seasonId={seasonId} />
           <MorningSheet show={show} seasonId={seasonId} />
           <GettingReadySheet seasonId={seasonId} />
+          <EpisodeAskHost show={show} seasonId={seasonId} />
           <ShowSettingsPage seasonId={seasonId} show={show} />
         </>
       )}

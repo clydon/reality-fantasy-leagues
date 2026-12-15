@@ -306,6 +306,9 @@ Newest first. The plan or archive section named holds the detail.
 
 ## In flight
 
+- **Get an episode, from the show's own page** (the user, 2026-12-15; branch `episode-ask`, NOT pushed; no migration): results and the
+  recap brought in by anyone on the couch, from the reveal, Tonight and Episodes, a big cast in parts; and recaps asked for around
+  where people are, not only a season's newest 10. PLAN-diy.md, the section of that name; `scripts/dev-test/check-episode-ask.js`.
 - **Free and do-it-yourself** (the user, 2026-12-13: nothing may depend on their own automation or on one couch member):
   [PLAN-diy.md](PLAN-diy.md), which has the 12 decisions, every measurement and **what's built and what's left** for round 1
   (episode results, by anyone on the couch). In short: ChatGPT's answer comes back inside ONE link it builds (who left picked by
