@@ -237,3 +237,21 @@ test("a big cast is asked in parts: who went home first, then even groups with e
   assert.equal(read.people[0].votedFor, "Person F");
   assert.deepEqual(read.problems, []);
 });
+
+// 2026-12-15, The Traitors Australia 3 Episode 1, part 2 of 5: ChatGPT had it right and wrote "JSySN" for "JSy,SN" (left: yes, how).
+// The one answer the cross-check needs was lost, and the whole reply was refused as disagreeing with itself.
+test("codes run together, their comma missing, are read as two; a real disagreement is still refused", () => {
+  const b = book();
+  const L = q(b, "leftTheGame").code, I = q(b, "wonImmunity").code, V = q(b, "votesReceived").code, F = q(b, "votedFor").code;
+  const ana = person(b, "Ana Reyes"), bo = person(b, "Bo Chen");
+  const rest = b.people.slice(2).map((p) => `${p.code}_${L}n,${I}n`);
+  const of = (left, first) => Codes.readAnswer(b, `https://www.example.test/?r=${b.run}-${anchor(b, left)}&a=${[`${ana}_${first}`, `${bo}_${L}n${I}y`, ...rest].join(".")}`);
+  const r = of(["Ana Reyes"], `${L}y${exit(b, "Voted Out")}${V}4${F}-${bo}${I}n`);
+  assert.equal(r.ok, true, r.problems.join("; "));
+  const { name, leftTheGame, exitMethod, votesReceived, votedFor, wonImmunity } = r.people[0];
+  assert.deepEqual([name, leftTheGame, exitMethod, votesReceived, votedFor, wonImmunity], ["Ana Reyes", "yes", "Voted Out", 4, "Bo Chen", "no"]);
+  assert.deepEqual([r.people[1].leftTheGame, r.people[1].wonImmunity], ["no", "yes"]);
+  assert.equal(of(["Bo Chen"], `${L}y${exit(b, "Voted Out")}`).refused, "mixed-up");
+  // What follows isn't one of the question's codes: said, never guessed at.
+  assert.equal(of([], `${L}yZZ,${I}n`).people[0].leftTheGame, "unknown");
+});

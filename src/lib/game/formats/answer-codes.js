@@ -337,15 +337,28 @@ function readAnswer(book, address) {
     seen.add(who);
     const got = answered.get(who) || new Set();
     answered.set(who, got);
-    for (const tok of (cut < 0 ? '' : part.slice(cut + 1)).split(',').filter((t) => t && t !== '0')) {
+    // A list, worked through from the front: codes run together ("JSySN" for "JSy,SN") are put back as two.
+    const toks = (cut < 0 ? '' : part.slice(cut + 1)).split(',').filter((t) => t && t !== '0');
+    while (toks.length) {
+      const tok = toks.shift();
       // A code in the wrong case ("Dxn" for "DXn", seen in long answers) is still that code.
       const hit = byCode.get(tok.slice(0, 2).toUpperCase());
-      const tail = tok.slice(2);
       if (!hit || (who === 'EP') !== (hit.q.of === 'episode')) {
         problems.push(`${who}: no such code ${tok}`);
         continue;
       }
       const { q } = hit;
+      let tail = tok.slice(2);
+      // A missing comma (seen 2026-12-15: the one answer that mattered, who left, was lost and the whole reply refused): what this
+      // code takes is read, and what's after it is a code of its own when it's one of ours.
+      const takes = q.as === 'choice' ? /^/ : q.as === 'answer' ? /^[ynu]/ : q.as === 'count' ? /^\d+(p\d+)?/ : /^-?[A-Z0-9]{3}/;
+      const own = takes.exec(tail);
+      const after = own ? tail.slice(own[0].length) : '';
+      const next = after.length >= 2 ? byCode.get(after.slice(0, 2)) : null;
+      if (next && (who === 'EP') === (next.q.of === 'episode')) {
+        toks.unshift(after);
+        tail = own[0];
+      }
       if (q.as === 'choice') target[q.key] = hit.value;
       else if (q.as === 'answer') {
         if (tail === 'y' || tail === 'n' || tail === 'u') {

@@ -99,8 +99,9 @@ export async function bringHome(address: string): Promise<{ state: "in" | "alrea
   if (row.answered_at) return { state: "already", ask: askOf(row) };
   const read = (readAnswer as unknown as (book: Book, address: string) => { ok: boolean; found: boolean; refused: string | null; people: Record<string, unknown>[]; episode: Record<string, unknown>; repeats: unknown[]; story: { headline: string | null; summary: string | null } | null })(row.book, address);
   if (!read.ok) {
+    // The address as it came is kept beside the question: the only way to see afterwards why it couldn't be used.
     const refused = !read.found && !read.refused ? "not-found" : (read.refused ?? "part");
-    await pool.query("UPDATE ai_asks SET refused = $2 WHERE id = $1", [row.id, refused]);
+    await pool.query("UPDATE ai_asks SET refused = $2, book = book || jsonb_build_object('sent', $3::text) WHERE id = $1", [row.id, refused, address.slice(0, 8000)]);
     return { state: refused === "not-found" ? "not-found" : refused === "not-ours" ? "expired" : "refused", ask: { ...askOf(row), refused } };
   }
   const answer = { people: read.people, episode: read.episode, repeats: read.repeats, story: read.story };
