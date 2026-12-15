@@ -82,6 +82,8 @@ export interface CheckMoment extends Fact {
   theirMethod: string | null;
   /** The new answer contradicts itself on it (an episode looked up again). */
   clash?: true;
+  /** The old answer and the new one don't agree on who left: never ticked by itself. */
+  exits?: true;
 }
 
 export interface CheckSource {

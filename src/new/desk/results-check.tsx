@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ArrowLeftRight, Check, ChevronDown, ChevronRight, Plus, X } from "lucide-react";
+import { ArrowLeftRight, Check, ChevronDown, ChevronRight, History, Plus, X } from "lucide-react";
 import { chatLink } from "@/lib/ai-brief";
 import type { CheckMoment, ResultsCheck as Checked } from "@/lib/server/results-check";
 import { Face } from "../show/parts";
@@ -47,7 +47,7 @@ const agoOf = (at: number, now: number) => {
 };
 
 /** The tally in words: "7 missed, 1 wrong", "7 missed", "1 wrong, 2 differ". */
-const tallyOf = (missed: number, wrong: number, differ = 0) => [missed && `${missed} missed`, wrong && `${wrong} wrong`, differ && `${differ} ${differ === 1 ? "differs" : "differ"}`].filter(Boolean).join(", ");
+const tallyOf = (missed: number, wrong: number, differ = 0, again = false) => [missed && `${missed} ${again ? "new" : "missed"}`, wrong && `${wrong} ${again ? "only in the old answer" : "wrong"}`, differ && `${differ} ${differ === 1 ? "differs" : "differ"}`].filter(Boolean).join(", ");
 
 export function ResultsCheck({
   path,
@@ -230,19 +230,24 @@ export function ResultsCheck({
   /** Offered by the check and ticked by itself. */
   const agreed = all.filter((m) => m.pick);
   /** Marked, never ticked by itself: one source alone, a split, or decided by hand. */
-  const alone = all.filter((m) => !m.pick && !m.byHand && !m.soft && (m.mark === "missed" || m.mark === "wrong" || m.mark === "split" || m.mark === "differs"));
+  /** Looked up again: in the games, and the new answer says it didn't happen. It may have missed it, so it stays unless it's ticked
+   *  (the user, 2026-12-15: "it's possible new research missed a small detail that was previously captured"). */
+  const oldOnly = again ? all.filter((m) => m.mark === "wrong" && !m.exits) : [];
+  const alone = all.filter((m) => !oldOnly.includes(m) && !m.pick && !m.byHand && !m.soft && (m.mark === "missed" || m.mark === "wrong" || m.mark === "split" || m.mark === "differs"));
   /** What rests on the AI's look alone and would go in: listed apart, where its answer lands, each the person's to tick. */
   const fromAi = all.filter((m) => m.soft && !m.byHand && (m.mark === "missed" || m.mark === "wrong" || m.mark === "split"));
-  const byHand = all.filter((m) => !m.pick && !alone.includes(m) && !fromAi.includes(m) && takes(m));
+  const byHand = all.filter((m) => !m.pick && !alone.includes(m) && !fromAi.includes(m) && !oldOnly.includes(m) && takes(m));
   /** In the games, and the new answer doesn't say either way: they stay. */
   const unsaid = again ? all.filter((m) => m.inGames && m.mark === "unchecked") : [];
-  const differ = agreed.filter((m) => m.mark === "differs").length;
-  const missed = agreed.filter((m) => m.mark === "missed").length;
-  const wrong = agreed.filter((m) => m.mark === "wrong").length;
+  // Looked up again, the title counts every difference, ticked or not.
+  const counted = again ? all.filter((m) => !m.clash) : agreed;
+  const differ = counted.filter((m) => m.mark === "differs").length;
+  const missed = counted.filter((m) => m.mark === "missed").length;
+  const wrong = counted.filter((m) => m.mark === "wrong").length;
   const found = data ? data.sources.filter((s) => s.has) : [];
   /** The show's own sources that had the episode (the AI isn't one of them). */
   const own = found.filter((s) => !s.ai);
-  const offered = agreed.filter((m) => !m.soft).length + byHand.length + alone.filter(takes).length + fromAi.filter((m) => m.pick || takes(m)).length;
+  const offered = agreed.filter((m) => !m.soft).length + byHand.length + alone.filter(takes).length + oldOnly.filter(takes).length + fromAi.filter((m) => m.pick || takes(m)).length;
   const unticked = agreed.some((m) => !takes(m));
 
   const flip = (m: Moment) => setWant((w) => new Map(w).set(m.key, m.mark === "differs" ? !takes(m) : !wantOf(m)));
@@ -336,7 +341,7 @@ export function ResultsCheck({
 
   const person = level.k === "person" ? (data?.people.find((p) => lower(p.name) === lower(level.name)) ?? null) : null;
   const state: "checking" | "problem" | "none" | "not-yet" | "nothing" | "alone" | "found" =
-    busy === "checking" || (!data && !problem) ? "checking" : problem && !data ? "problem" : data!.state === "none" ? "none" : data!.state === "not-yet" || data!.state === "failed" ? (data!.state === "failed" ? "problem" : "not-yet") : agreed.length || changes.length || recap ? "found" : alone.length || fromAi.length ? "alone" : "nothing";
+    busy === "checking" || (!data && !problem) ? "checking" : problem && !data ? "problem" : data!.state === "none" ? "none" : data!.state === "not-yet" || data!.state === "failed" ? (data!.state === "failed" ? "problem" : "not-yet") : agreed.length || changes.length || recap || (again && (alone.length || oldOnly.length)) ? "found" : alone.length || fromAi.length ? "alone" : "nothing";
 
   const title: ReactNode =
     level.k === "person"
@@ -358,8 +363,8 @@ export function ResultsCheck({
                     ? `${fromAi.length} from the AI`
                     : "Nothing the sources agree on"
                   : missed || wrong || differ
-                    ? <Tally missed={missed} wrong={wrong} differ={differ} />
-                    : changes.length ? "Changed by you" : "A new recap";
+                    ? <Tally missed={missed} wrong={wrong} differ={differ} again={!!again} />
+                    : changes.length ? "Changed by you" : recap ? "A new recap" : "Yours to decide";
   const subtitle = level.k === "person" ? `Episode ${n} · each switch is how it will stand` : level.k === "who" ? `Episode ${n}` : again ? (state === "nothing" ? `Episode ${n}` : `Episode ${n} · nothing has changed yet`) : `Episode ${n} · in every game on ${e.season.name}`;
 
   const back = level.k === "person" ? { label: "Back", onClick: () => (setAdding(false), setLevel(level.from === "who" ? { k: "who" } : { k: "list" })) } : level.k === "who" ? { label: "Back", onClick: () => setLevel({ k: "list" }) } : undefined;
@@ -446,7 +451,7 @@ export function ResultsCheck({
 
       <Sheet open={open} onOpenChange={setOpen} tall title={<span data-check-title>{title}</span>} subtitle={subtitle} back={back} foot={foot}>
         <p aria-live="polite" className="sr-only">
-          {state === "found" ? `Checked. ${tallyOf(missed, wrong, differ)}.` : state === "nothing" ? "Checked. Nothing to fix." : state === "not-yet" ? `The sources don't have Episode ${n} yet.` : ""}
+          {state === "found" ? `Checked. ${tallyOf(missed, wrong, differ, !!again)}.` : state === "nothing" ? "Checked. Nothing to fix." : state === "not-yet" ? `The sources don't have Episode ${n} yet.` : ""}
         </p>
         <div data-check-state={level.k === "list" ? state : level.k} className="pb-2">
           {level.k === "person" ? (
@@ -458,6 +463,7 @@ export function ResultsCheck({
               sources={found}
               wantOf={(m) => (m.mark === "differs" ? takes(m) : wantOf(m))}
               flip={flip}
+              again={!!again}
               adding={adding}
               setAdding={setAdding}
               add={(ev) => {
@@ -500,7 +506,7 @@ export function ResultsCheck({
                   <Hidden again={!!again} missed={missed} wrong={wrong} differ={differ} alone={alone.length} onShowNames={onShowNames} />
                 ) : (
                   <>
-                    {state === "found" && (missed > 0 || wrong > 0 || differ > 0) && <p className="pb-2.5 pt-3 text-[13px] leading-snug text-muted-foreground">{again ? `From the new answer. ${[missed && "Missed goes in.", wrong && "Wrong comes out.", differ && "Differs is changed to the new one."].filter(Boolean).join(" ")}` : "Missed goes in. Wrong comes out."}</p>}
+                    {state === "found" && (missed > 0 || wrong > 0 || differ > 0) && <p className="pb-2.5 pt-3 text-[13px] leading-snug text-muted-foreground">{again ? "Crossed out won\u2019t be in the games. Tap to switch." : "Missed goes in. Wrong comes out."}</p>}
                     <div className="flex flex-col gap-2.5">
                       {peopleListed.map((p) => {
                         const rows = [...agreed.filter((m) => !m.soft), ...byHand].filter((m) => lower(m.name) === lower(p.name)).sort((a, b) => Number(b.mark === "wrong") - Number(a.mark === "wrong"));
@@ -517,7 +523,7 @@ export function ResultsCheck({
                               <ChevronRight aria-hidden className="size-5 flex-none text-muted-foreground" />
                             </button>
                             {rows.map((m) => (
-                              <TickRow key={m.key} m={m} on={takes(m)} total={own.length} onClick={() => flip(m)} />
+                              <TickRow key={m.key} m={m} on={takes(m)} total={own.length} onClick={() => flip(m)} again={!!again} />
                             ))}
                           </section>
                         );
@@ -555,7 +561,18 @@ export function ResultsCheck({
                         <h3 className="type-caption pb-2 pt-6 text-[15px] tracking-[0.05em] text-muted-foreground">{again ? "Yours to decide" : "Left alone"}</h3>
                         <section data-check-alone className="overflow-hidden rounded-[4px] bg-secondary">
                           {alone.map((m) => (
-                            <TickRow key={m.key} m={m} on={takes(m)} total={own.length} onClick={() => flip(m)} withName why={whyAlone(m, own.length)} />
+                            <TickRow key={m.key} m={m} on={takes(m)} total={own.length} onClick={() => flip(m)} withName why={whyAlone(m, own.length)} again={!!again} />
+                          ))}
+                        </section>
+                      </>
+                    )}
+                    {oldOnly.length > 0 && (
+                      <>
+                        <h3 className="type-caption pt-6 text-[15px] tracking-[0.05em] text-muted-foreground">Only in the old answer</h3>
+                        <p className="pb-2 pt-1 text-[13px] leading-snug text-muted-foreground">The new one doesn&apos;t have {oldOnly.length === 1 ? "it" : "them"}. It may have missed {oldOnly.length === 1 ? "it" : "them"}. {oldOnly.length === 1 ? "It stays" : "They stay"} unless you tick.</p>
+                        <section data-check-old className="overflow-hidden rounded-[4px] bg-secondary">
+                          {oldOnly.map((m) => (
+                            <TickRow key={m.key} m={m} on={takes(m)} total={own.length} onClick={() => flip(m)} withName why={takes(m) ? "Comes out" : m.locked ? "Stays · set by hand" : "Stays"} again />
                           ))}
                         </section>
                       </>
@@ -623,10 +640,10 @@ const whyAi = (m: Moment, looks: number) => {
 };
 
 const whyAlone = (m: Moment, total: number) =>
-  m.clash ? `The new answer says both, that they left and that they didn't${m.inGames ? "" : `. Ticked, they go in as ${m.method}`}` : m.locked ? "Set by hand" : m.mark === "split" ? `Sources disagree: ${m.yes.length} ${m.yes.length === 1 ? "says" : "say"} it happened, ${m.no.length} ${m.no.length === 1 ? "says" : "say"} it didn't` : total > 1 ? "1 source only" : "";
+  m.exits ? `The answers disagree on who left: this is the ${m.inGames ? "old" : "new"} one. ${m.inGames ? "Tick to take it out" : "Tick to put it in"}` : m.clash ? `The new answer says both, that they left and that they didn't${m.inGames ? "" : `. Ticked, they go in as ${m.method}`}` : m.locked ? "Set by hand" : m.mark === "split" ? `Sources disagree: ${m.yes.length} ${m.yes.length === 1 ? "says" : "say"} it happened, ${m.no.length} ${m.no.length === 1 ? "says" : "say"} it didn't` : total > 1 ? "1 source only" : "";
 
 /** "7 missed, 1 wrong", each number beside the sign its rows carry: the title is the key to the list. */
-function Tally({ missed, wrong, differ = 0, small }: { missed: number; wrong: number; differ?: number; small?: boolean }) {
+function Tally({ missed, wrong, differ = 0, small, again }: { missed: number; wrong: number; differ?: number; small?: boolean; again?: boolean }) {
   const box = small ? "size-[18px]" : "size-[22px]";
   const sign = small ? "size-3" : "size-4";
   return (
@@ -636,10 +653,10 @@ function Tally({ missed, wrong, differ = 0, small }: { missed: number; wrong: nu
           <i aria-hidden className={`grid ${box} place-items-center rounded-[3px] outline-[1.5px] -outline-offset-[1.5px] outline-foreground/70`}>
             <Plus className={sign} strokeWidth={3} />
           </i>
-          {missed} missed
+          {missed} {again ? "new" : "missed"}
         </span>
       )}
-      {wrong > 0 && (
+      {!again && wrong > 0 && (
         <span className="inline-flex items-center gap-1.5">
           <i aria-hidden className={`grid ${box} place-items-center rounded-[3px] bg-foreground text-background`}>
             <X className={sign} strokeWidth={3} />
@@ -655,14 +672,31 @@ function Tally({ missed, wrong, differ = 0, small }: { missed: number; wrong: nu
           {differ} {differ === 1 ? "differs" : "differ"}
         </span>
       )}
+      {again && wrong > 0 && (
+        <span className="inline-flex items-center gap-1.5">
+          <i aria-hidden className={`grid ${box} place-items-center rounded-[3px] bg-background`}>
+            <History className={sign} strokeWidth={2.5} />
+          </i>
+          {wrong} old only
+        </span>
+      )}
     </span>
   );
 }
 
 /** MISSED: hollow, a plus (not in the games yet). WRONG: solid, a cross (in them now). BY YOU: quiet. One column down the list's left edge. */
-function Mark({ m, on }: { m: Moment; on: boolean }) {
+function Mark({ m, on, again }: { m: Moment; on: boolean; again?: boolean }) {
   const kind = m.mark === "differs" ? "differs" : m.byHand || (m.mark !== "missed" && m.mark !== "wrong" && m.mark !== "split") ? "you" : m.mark === "split" ? (m.inGames ? "wrong" : "missed") : m.mark;
   const adds = !m.inGames;
+  // Looked up again: where it comes from, never who's right.
+  if (again && (kind === "missed" || kind === "wrong"))
+    return (
+      <span data-mark={adds ? "new" : "old"} className={`type-caption inline-flex h-[22px] w-[84px] flex-none items-center justify-center gap-1 rounded-[3px] text-[13px] tracking-[0.05em] ${adds ? "outline-[1.5px] -outline-offset-[1.5px] outline-foreground/70" : "bg-background"}`}>
+        {adds ? <Plus aria-hidden className="size-3" strokeWidth={3.5} /> : <History aria-hidden className="size-3" strokeWidth={3} />}
+        {adds ? "New" : "Old only"}
+        <span className="sr-only">{on ? "" : " (not chosen)"}</span>
+      </span>
+    );
   return (
     <span
       data-mark={kind}
@@ -680,8 +714,27 @@ function Mark({ m, on }: { m: Moment; on: boolean }) {
 /** What a result both have was, and what the new answer says: "Other now, Left the Game in the new one". */
 const wasNow = (m: Moment) => [m.theirMethod ? `${m.method} now, ${m.theirMethod} in the new one` : null, m.theirUnits != null ? `${m.units ?? 1} now, ${m.theirUnits} in the new one` : null].filter(Boolean).join(" · ");
 
-/** A row's words: the moment, or, told differently, what it was and what it would be ("Murdered → Banished"). */
-const nowOf = (m: Moment) => (m.mark === "differs" && m.theirMethod ? `${short(m.label)} → ${short(m.theirMethod)}` : short(m.label));
+/** What won't be in the games, crossed out. */
+const Gone = ({ children }: { children: ReactNode }) => <s className="font-semibold text-muted-foreground decoration-foreground/70 decoration-2">{children}</s>;
+
+/**
+ * Looked up again, a row shows how it will stand, ticked or not (the user, 2026-12-15: "so it's clear to the user what the staying
+ * result is whether a box is checked or not"): what will be in the games is bright, what won't is crossed out. "Murdered" crossed out, then "→ Banished".
+ */
+function Stands({ m, on, withName }: { m: Moment; on: boolean; withName?: boolean }) {
+  const name = withName ? `${m.name} · ` : "";
+  if (m.mark !== "differs") return <>{name}{(m.inGames ? on : !on) ? <Gone>{short(m.label)}</Gone> : short(m.label)}</>;
+  const byMethod = m.theirMethod != null;
+  const was = byMethod ? short(m.label) : String(m.units ?? 1);
+  const next = byMethod ? short(m.theirMethod!) : String(m.theirUnits);
+  return (
+    <>
+      {name}
+      {!byMethod && `${short(m.label)} · `}
+      {on ? <Gone>{was}</Gone> : was} <span aria-label="to">→</span> {on ? next : <Gone>{next}</Gone>}
+    </>
+  );
+}
 
 /** The new write-up beside the one there: ticked, it goes in. */
 function RecapRow({ was, now, on, flip }: { was: string | null; now: string; on: boolean; flip: () => void }) {
@@ -691,15 +744,15 @@ function RecapRow({ was, now, on, flip }: { was: string | null; now: string; on:
       <section className="overflow-hidden rounded-[4px] bg-secondary">
         <button type="button" role="checkbox" aria-checked={on} data-check-recap onClick={flip} className="nd-press flex min-h-[56px] w-full items-start gap-3 px-3 py-3 text-left">
           <span className={`min-w-0 flex-1 motion-safe:transition-opacity ${on ? "" : "opacity-60"}`}>
-            <b className="block text-[13px] text-muted-foreground">The new recap</b>
+            <b className="block text-[13px] text-muted-foreground">{on ? "The new recap · goes in" : "The new recap · left out"}</b>
             <span className="mt-0.5 block text-[15px] leading-snug">{now}</span>
           </span>
           <span aria-hidden className={`grid size-6 flex-none place-items-center rounded-[3px] outline-[1.5px] -outline-offset-[1.5px] ${on ? "bg-foreground/10 outline-foreground/70" : "outline-foreground/50"}`}>
             {on && <Check className="size-4" strokeWidth={3.5} />}
           </span>
         </button>
-        <p className="border-t border-background/70 px-3 py-3 text-[14px] leading-snug text-muted-foreground">
-          <b className="block text-[13px]">Now</b>
+        <p className={`border-t border-background/70 px-3 py-3 text-[15px] leading-snug motion-safe:transition-opacity ${on ? "opacity-60" : ""}`}>
+          <b className="block text-[13px] text-muted-foreground">{!was ? "The one there now" : on ? "The one there now · replaced" : "The one there now · stays"}</b>
           {was ?? "There isn't one yet."}
         </p>
       </section>
@@ -708,9 +761,9 @@ function RecapRow({ was, now, on, flip }: { was: string | null; now: string; on:
 }
 
 /** One marked moment: the whole row is its tick. Unticked it dims and keeps its place and its height. */
-function TickRow({ m, on, total, onClick, withName, why }: { m: Moment; on: boolean; total: number; onClick: () => void; withName?: boolean; why?: string }) {
+function TickRow({ m, on, total, onClick, withName, why, again }: { m: Moment; on: boolean; total: number; onClick: () => void; withName?: boolean; why?: string; again?: boolean }) {
   const said = m.inGames ? m.no.length : m.yes.length;
-  const extras = m.mark === "differs" ? [m.theirUnits != null ? `${m.units ?? 1} now, ${m.theirUnits} in the new one` : null, why].filter(Boolean) : [
+  const extras = m.mark === "differs" ? [why].filter(Boolean) : [
     m.units != null && m.units > 1 ? `${m.units} votes` : null,
     why || (!m.byHand && m.pick && !m.soft && said < total ? (said === 1 ? "1 source" : `${said} of ${total} sources`) : null),
     m.byHand || (!m.pick && !why && m.mark !== "missed" && m.mark !== "wrong") ? (m.inGames ? "Comes out" : "Goes in") : null,
@@ -720,15 +773,15 @@ function TickRow({ m, on, total, onClick, withName, why }: { m: Moment; on: bool
       type="button"
       role="checkbox"
       aria-checked={on}
-      aria-label={m.mark === "differs" ? `Differs. ${m.name}, ${m.label}. ${wasNow(m)}.` : `${m.inGames ? "Wrong" : "Missed"}. ${m.name}, ${m.label}. ${m.inGames ? "Comes out" : "Goes in"}.`}
+      aria-label={m.mark === "differs" ? `Differs. ${m.name}, ${m.label}. ${wasNow(m)}. ${on ? "The new one" : "The old one"} will stand.` : `${again ? (m.inGames ? "Only in the old answer" : "New") : m.inGames ? "Wrong" : "Missed"}. ${m.name}, ${m.label}. ${again && m.inGames && !on ? "Stays" : m.inGames ? "Comes out" : "Goes in"}.`}
       data-check-row-key={m.key}
       onClick={onClick}
       className="nd-press flex min-h-[56px] w-full items-center gap-3 border-t border-background/70 px-3 py-2 text-left"
     >
-      <span className={`flex min-w-0 flex-1 items-center gap-3 motion-safe:transition-opacity ${on ? "" : "opacity-60"}`}>
-        <Mark m={m} on={on} />
+      <span className={`flex min-w-0 flex-1 items-center gap-3 motion-safe:transition-opacity ${on || again ? "" : "opacity-60"}`}>
+        <Mark m={m} on={on} again={again} />
         <span className="min-w-0 flex-1">
-          <b className="block text-[16px] leading-tight">{withName ? `${m.name} · ${nowOf(m)}` : nowOf(m)}</b>
+          <b className="block text-[16px] leading-tight">{again ? <Stands m={m} on={on} withName={withName} /> : withName ? `${m.name} · ${short(m.label)}` : short(m.label)}</b>
           {extras.length > 0 && <small className="mt-0.5 block text-[13px] leading-snug text-muted-foreground">{extras.join(" · ")}</small>}
         </span>
       </span>
@@ -875,20 +928,21 @@ function AiPanel({
 /** Names hidden: a count for each kind, wearing the list's own marks. */
 function Hidden({ missed, wrong, differ = 0, alone, again, onShowNames }: { again?: boolean; missed: number; wrong: number; differ?: number; alone: number; onShowNames: () => void }) {
   const rows: [string, number, ReactNode][] = [
-    ["Wrong", wrong, <X key="x" className="size-4" strokeWidth={3} />],
-    ["Missed", missed, <Plus key="p" className="size-4" strokeWidth={3} />],
+    ...(again ? [] : [["Wrong", wrong, <X key="x" className="size-4" strokeWidth={3} />] as [string, number, ReactNode]]),
+    [again ? "New" : "Missed", missed, <Plus key="p" className="size-4" strokeWidth={3} />],
     ["Differs", differ, <ArrowLeftRight key="d" className="size-4" strokeWidth={3} />],
+    ...(again ? [["Old only", wrong, <History key="o" className="size-4" strokeWidth={2.5} />] as [string, number, ReactNode]] : []),
     [again ? "Yours to decide" : "Left alone", alone, null],
   ];
   return (
     <>
-      <p className="pb-2.5 pt-3 text-[13px] text-muted-foreground">Missed goes in. Wrong comes out.{differ > 0 && " Differs is changed to the new one."}</p>
+      <p className="pb-2.5 pt-3 text-[13px] text-muted-foreground">{again ? "New goes in. Differs is changed to the new one. Old only stays." : "Missed goes in. Wrong comes out."}</p>
       <section data-check-hidden className="overflow-hidden rounded-[4px] bg-secondary">
         {rows
           .filter(([, c]) => c > 0)
           .map(([label, c, icon], i) => (
             <div key={label} className={`flex min-h-[60px] items-center gap-3 px-3 ${i ? "border-t border-background/70" : ""}`}>
-              <i aria-hidden className={`grid size-[26px] flex-none place-items-center rounded-[3px] ${label === "Wrong" ? "bg-foreground text-background" : label === "Missed" ? "outline-[1.5px] -outline-offset-[1.5px] outline-foreground/70" : label === "Differs" ? "bg-foreground/25" : "bg-background"}`}>
+              <i aria-hidden className={`grid size-[26px] flex-none place-items-center rounded-[3px] ${label === "Wrong" ? "bg-foreground text-background" : label === "Missed" || label === "New" ? "outline-[1.5px] -outline-offset-[1.5px] outline-foreground/70" : label === "Differs" ? "bg-foreground/25" : "bg-background"}`}>
                 {icon}
               </i>
               <b className="flex-1 text-[16px]">{label}</b>
@@ -913,10 +967,12 @@ function PersonLevel({
   sources,
   wantOf,
   flip,
+  again,
   adding,
   setAdding,
   add,
 }: {
+  again?: boolean;
   name: string;
   photo: string | null;
   moments: Moment[];
@@ -970,15 +1026,15 @@ function PersonLevel({
                 <span className="min-w-0 flex-1">
                   {(m.mark === "differs" ? on : on !== m.inGames) && (
                     <span className="mb-1.5 block">
-                      <Mark m={m} on />
+                      <Mark m={m} on again={again} />
                     </span>
                   )}
                   <b className="block text-[16px] leading-tight">
-                    {m.mark === "differs" ? nowOf(m) : m.label}
-                    {m.units != null && m.units > 1 ? ` · ${m.units} votes` : ""}
+                    {again ? <Stands m={m} on={m.mark === "differs" ? on : on !== m.inGames} /> : m.label}
+                    {!(again && m.theirUnits != null) && m.units != null && m.units > 1 ? ` · ${m.units} votes` : ""}
                   </b>
                   <small className="mt-0.5 block text-[13px] leading-snug text-muted-foreground">
-                    {m.mark === "differs" ? `${m.theirUnits != null ? `${m.units ?? 1} now, ${m.theirUnits} in the new one. ` : ""}On takes the new one.` : on !== m.inGames ? `${m.inGames ? "Comes out" : "Goes in"}. ` : ""}
+                    {m.mark === "differs" ? `On takes the new one.` : on !== m.inGames ? `${m.inGames ? "Comes out" : "Goes in"}. ` : ""}
                     {m.mark === "differs" ? "" : said(m)}
                     {m.mark !== "differs" && m.theirUnits != null ? ` The sources count ${m.theirUnits}; the games have ${m.units}.` : ""}
                     {m.mark !== "differs" && m.theirMethod ? ` The sources say ${m.theirMethod}.` : ""}

@@ -36,7 +36,9 @@ const AGAIN = new Set(['elimination', 'event', 'noexit', 'exiled', 'role', 'grou
  * `live`: the results in the games now, each with `id` and `locked` (an admin decided it).
  * `held`: the results the research the season holds makes.
  * `again`: an episode looked up again (the new answer is the one source): every kind of result is compared, and one both have but
- * tell differently (how someone left, how many votes) is `differs`, the new one taken unless it's unticked.
+ * tell differently (how someone left, how many votes) is `differs`, the new one taken unless it's unticked. What only the games have
+ * stays unless it's ticked. `exits`: the two don't agree on who left, so nothing about it is ticked: one in without the other out
+ * would be two people gone.
  * `sources`: [{ id, own, onHeld, onOthers: { [another source's id]: facts } }], each source that had the episode.
  */
 function checkFacts({ live = [], held = [], sources = [], again = false }) {
@@ -93,7 +95,8 @@ function checkFacts({ live = [], held = [], sources = [], again = false }) {
       yes,
       no,
       mark,
-      pick: !f.locked && (differs || (mark === 'wrong' && ((need > 0 && hard(no) >= need) || soft(no) >= 2))),
+      // Looked up again, one new answer never takes a result out by itself: it may have missed what the old one caught.
+      pick: !f.locked && (differs || (!again && mark === 'wrong' && ((need > 0 && hard(no) >= need) || soft(no) >= 2))),
       soft: (yes.length > 0 || no.length > 0) && hard(yes) + hard(no) === 0,
       // Where the sources' count or way out isn't the games': said, not changed here.
       theirUnits,
@@ -128,6 +131,10 @@ function checkFacts({ live = [], held = [], sources = [], again = false }) {
         theirMethod: null,
       });
     }
+  if (again) {
+    const exits = out.filter((m) => (m.kind === 'elimination' || m.kind === 'noexit') && (m.mark === 'missed' || m.mark === 'wrong'));
+    if (exits.some((m) => m.mark === 'missed') && exits.some((m) => m.mark === 'wrong')) for (const m of exits) Object.assign(m, { pick: false, exits: true });
+  }
   return out;
 }
 

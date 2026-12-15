@@ -193,7 +193,7 @@ function check(ok, label, detail) {
     const told = all.filter((m) => !["ok"].includes(m.mark)).map((m) => `${m.name} ${m.label} ${m.mark}${m.pick ? "+" : ""}`);
     check(at(GONE, "elimination")?.mark === "differs" && at(GONE, "elimination")?.theirMethod === "Banished" && at(GONE, "elimination").pick, "how Fay left differs, the new one ticked", told);
     check(at(C, "event", /shield/i)?.mark === "missed" && at(C, "event", /shield/i).pick, "Lena's shield is missed, ticked", told);
-    check(at(B, "event", /shield/i)?.mark === "wrong" && at(B, "event", /shield/i).pick, "Kip's is wrong, ticked", told);
+    check(at(B, "event", /shield/i)?.mark === "wrong" && !at(B, "event", /shield/i).pick, "Kip's is only in the old answer: never ticked by itself", told);
     check(at(A, "event", /shield/i)?.mark === "unchecked", "Ivy's isn't spoken of, so it stays", told);
     const d = all.filter((m) => m.clash);
     check(d.length === 1 && d[0].name === D && d[0].mark === "split" && !d[0].pick, "Pia, said both ways, is never ticked by itself", { d, told });
@@ -214,9 +214,28 @@ function check(ok, label, detail) {
     await b.page.locator(`[data-check-person='${GONE}'] button`).first().click();
     await shot("05-person");
     await b.page.locator("[data-check-done]").click();
-    // Kip keeps the shield: unticked.
-    await b.page.locator(`[data-check-person='${B}'] [role='checkbox']`).click();
-    await shot("06-unticked");
+    // Kip's shield, only in the old answer, stays: ticked to come out, then the same tap puts it back.
+    const kip = b.page.locator("[data-check-old] [role='checkbox']");
+    check((await kip.getAttribute("aria-checked")) === "false" && /Stays/.test(await kip.innerText()), "it says it stays", await kip.innerText());
+    await kip.click();
+    check(/Comes out/.test(await kip.innerText()), "ticked, it says it comes out");
+    check((await kip.locator("s").innerText()) === "Won a shield or immunity", "and is crossed out");
+    await shot("06-old-ticked");
+    await kip.click();
+    check((await kip.locator("s").count()) === 0, "staying, it isn't");
+    const fay = b.page.locator(`[data-check-person='${GONE}'] [role='checkbox']`);
+    check((await fay.locator("s").innerText()) === "Murdered", "ticked, the old way out is crossed out");
+    await fay.click();
+    check((await fay.locator("s").innerText()) === "Banished", "unticked, the new one is");
+    const recapBox = b.page.locator("[data-check-recap]");
+    await recapBox.click();
+    const lena = b.page.locator(`[data-check-person='${C}'] [role='checkbox']`);
+    await lena.click();
+    await lena.scrollIntoViewIfNeeded();
+    await shot("06b-all-old");
+    for (const x of [fay, recapBox, lena]) await x.click();
+    await lena.scrollIntoViewIfNeeded();
+    check(!/wrong/i.test(await b.page.locator("[role=dialog]:visible").last().innerText()), "nothing is called wrong");
     await b.page.locator("[data-check-correct]").click();
     await b.page.locator("[data-check-state]").waitFor({ state: "detached", timeout: 60000 });
     await shot("07-corrected");

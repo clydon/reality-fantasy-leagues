@@ -123,10 +123,14 @@ test("looked up again: missed, wrong, differs and not mentioned, each kind of re
   assert.equal(got.get("Fay elimination").theirMethod, "Banished");
   assert.deepEqual([...is("Ivy event votes"), got.get("Ivy event votes").theirUnits], ["differs", true, 3]);
   assert.deepEqual(is("Lena event shield"), ["missed", true]);
-  assert.deepEqual(is("Kip event shield"), ["wrong", true]);
+  assert.deepEqual(is("Kip event shield"), ["wrong", false], "only in the old answer: it may have been missed, so it stays");
   assert.deepEqual(is("Ivy event shield"), ["unchecked", false]);
   assert.deepEqual(is("Bo role"), ["missed", true], "a role is compared too");
   assert.equal(run(live.map((x) => ({ ...x, locked: true }))).get("Fay elimination").pick, false);
+  // The two name different people going home: neither is ticked (one in without the other out is two people gone).
+  const other = new Map(checkFacts({ live: live.slice(0, 1), held: live.slice(0, 1), sources: [{ id: "again", own: [f("elimination", "Bo", { method: "Banished" })], onHeld: [f("elimination", "Bo", { method: "Banished" })], onOthers: {} }], again: true }).map((m) => [m.name, m]));
+  assert.deepEqual([other.get("Fay").mark, other.get("Fay").pick, other.get("Fay").exits], ["wrong", false, true]);
+  assert.deepEqual([other.get("Bo").mark, other.get("Bo").pick, other.get("Bo").exits], ["missed", false, true]);
   // The desk's own check is as it was: a different way out is said, not changed.
   const desk = checkFacts({ live, held: live, sources: [{ id: "a", own, onHeld, onOthers: {} }] });
   assert.equal(desk.find((m) => m.name === "Fay").mark, "ok");
