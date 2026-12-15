@@ -13,19 +13,22 @@ It joins two designs that stand: [episode-ask-shape.md](episode-ask-shape.md) (g
   - **A tick always means it counts,** whichever answer it came from. The first version ticked a new result to add it and an old one to
     take it out: the same mark, opposite things.
   - **What won't count is crossed out**, as it's tapped, so the list always reads as it will be once it's saved ("so it's clear to the
-    user what the staying result is whether a box is checked or not"). One line at the top says both rules by doing them.
-  - **Two answers to one thing are two lines to pick from** ("How did Kriste leave?" Murdered, what you have now; Banished, the new
-    answer). A recap is too long to cross out and still read: the one not picked dims.
+    user what the staying result is whether a box is checked or not").
+  - **Two answers to one thing are two lines to pick from** (Murdered, Old; Banished, New). A recap is too long to cross out and still read: the one not picked dims.
   - **Nobody's answer is called wrong** ("it's possible new research missed a small detail that was previously captured"). What only the
-    old answer has starts ticked, "You have this now. The new answer doesn't".
+    old answer has starts ticked.
   - **Who left?** is its own question, first, when the two name different people: what's there now ticked, the new one not (one in
-    without the other out is two people gone). Someone the new answer says both ways about isn't ticked, and it says why.
-  - **The button counts:** Save 3 changes, or Nothing to save. The faces lead each person (the user: "player photos could be used too").
-  - What the new answer doesn't mention is one folded line: "They stay."
+    without the other out is two people gone). Someone the new answer says both ways about isn't ticked: Not sure.
+  - **One button:** Save, or Keep as it is when nothing would change. Closing the sheet leaves it for later. The faces lead each person (the user: "player photos could be used too").
+  - **Three sections** (the user: "maybe sections of conflicting results, new results, did not come up in new results"): **Conflicting
+    results** (two ways of telling one thing, who left, what the new answer isn't sure of, the two recaps), **New results**, **Not in the
+    new results** (what it said no to and what it didn't mention, all ticked; five, then Show N more). The heading says why a row is
+    here, so Old and New are said only where the two sit side by side. A row is a face, a name, what happened and a tick.
+  - **No explaining** ("It's very wordy. If the UI needs a lot of words to explain then it isn't a good UI"): a line is what happened and its
+    tick. Captions, a legend, a count and the "nothing changes until" lines were all cut. A row that would need a sentence is redesigned.
 - **One answer against itself** no longer refuses the rest when looking again. A first lookup still refuses it: there's nothing to
   compare it with.
-- **Leave everything as it was** ends it with nothing changed. Closing the sheet ends nothing: Look it up again opens on it.
-- **Not seen the episode:** how many things, never what or who, and what Save would do in words, until Show me anyway.
+- **Not seen the episode:** nothing but Show me anyway.
 - **Every kind of result** is compared (roles, groups, nobody went home), not only moments and ways out as the desk's check does.
 - **Who.** A site admin, for now: a correction is for every couch on the season. Anyone else's lookup counts as it did.
 

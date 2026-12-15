@@ -352,29 +352,28 @@ export function ResultsCheck({
             : state === "not-yet"
               ? "Not there yet"
               : state === "nothing"
-                ? again ? "Both answers are the same" : "Nothing to fix"
+                ? again ? "Nothing's different" : "Nothing to fix"
                 : state === "alone"
                   ? fromAi.length && !own.length
                     ? `${fromAi.length} from the AI`
                     : "Nothing the sources agree on"
                   : again
-                    ? apart
-                      ? `${apart} ${apart === 1 ? "thing is" : "things are"} different`
-                      : recap ? "There's a new write-up" : "Changed by you"
+                    ? apart || recap ? "What's different" : "Changed by you"
                     : missed || wrong
                       ? <Tally missed={missed} wrong={wrong} />
                       : "Changed by you";
-  const subtitle = level.k === "person" ? again ? `Episode ${n} · on means it counts` : `Episode ${n} · each switch is how it will stand` : level.k === "who" ? `Episode ${n}` : again ? (state === "nothing" ? `Episode ${n}` : `Episode ${n} · nothing changes until you save`) : `Episode ${n} · in every game on ${e.season.name}`;
+  const subtitle = level.k === "person" ? again ? `Episode ${n}` : `Episode ${n} · each switch is how it will stand` : level.k === "who" ? `Episode ${n}` : again ? `Episode ${n}` : `Episode ${n} · in every game on ${e.season.name}`;
 
   const back = level.k === "person" ? { label: "Back", onClick: () => (setAdding(false), setLevel(level.from === "who" ? { k: "who" } : { k: "list" })) } : level.k === "who" ? { label: "Back", onClick: () => setLevel({ k: "list" }) } : undefined;
 
-  const canSend = (changes.length > 0 || told) && busy === null;
+  // Looked up again with nothing chosen, the same button keeps it as it is.
+  const canSend = (changes.length > 0 || told || (!!again && !!data)) && busy === null;
   const foot =
     level.k === "person" ? (
       <Btn tone="ink" wide data-check-done onClick={() => (setAdding(false), setLevel({ k: "list" }))}>
         Done
       </Btn>
-    ) : state === "problem" || state === "not-yet" || state === "nothing" ? (
+    ) : again && hide && data && state !== "nothing" && state !== "problem" ? null : state === "problem" || state === "not-yet" || state === "nothing" ? (
       <div className="flex min-h-[150px] flex-col justify-end border-t border-border pt-2.5">
         <Btn wide data-check-again onClick={() => (state === "nothing" ? (again ? void keep() : setOpen(false)) : void read())}>
           {state === "nothing" ? "Done" : state === "not-yet" ? "Check again" : "Try again"}
@@ -391,21 +390,21 @@ export function ResultsCheck({
                 {note}
               </p>
             ) : data?.finalPassed ? (
-              <button type="button" role="switch" aria-checked={tell} data-tell={tell ? "on" : "off"} onClick={() => setTell(!tell)} className="nd-press block min-h-[60px] w-full pb-1 text-left">
+              <button type="button" role="switch" aria-checked={tell} data-tell={tell ? "on" : "off"} onClick={() => setTell(!tell)} className={`nd-press block min-h-[60px] w-full pb-1 text-left ${again && !saves ? "invisible" : ""}`}>
                 <span className="flex items-center justify-between gap-3">
                   <b className="text-[16px]">Tell players</b>
                   <Switch on={tell} />
                 </span>
-                <small className="block h-[18px] truncate text-[13px] leading-[18px] text-muted-foreground">{tell ? `Everyone who has seen Episode ${n} gets one notice.` : "Nobody is told. Each game's History still shows it."}</small>
+                {!again && <small className="block h-[18px] truncate text-[13px] leading-[18px] text-muted-foreground">{tell ? `Everyone who has seen Episode ${n} gets one notice.` : "Nobody is told. Each game's History still shows it."}</small>}
               </button>
-            ) : (
+            ) : again ? null : (
               <p className="pb-2.5 text-[13px] leading-snug text-muted-foreground">Final results aren&apos;t out yet. Players just see the right ones.</p>
             )}
             <p className="h-5 text-[13px] leading-5 text-muted-foreground">
               {!again && (!changes.length || unticked) && <span data-check-count>{changes.length ? `${changes.length} of ${offered} chosen` : "Nothing chosen."}</span>}
             </p>
-            <Btn tone="must" wide disabled={!canSend || !armed} data-check-correct onClick={() => void send()} className={armed ? "" : "disabled:bg-chyron disabled:text-chyron-foreground"}>
-              {again ? (busy === "sending" ? "Saving…" : saves ? `Save ${saves} ${saves === 1 ? "change" : "changes"}` : "Nothing to save") : busy === "sending" ? "Correcting…" : `Correct Episode ${n}`}
+            <Btn tone="must" wide disabled={!canSend || !armed} data-check-correct onClick={() => void (again && !saves ? keep() : send())} className={armed ? "" : "disabled:bg-chyron disabled:text-chyron-foreground"}>
+              {again ? (busy === "sending" ? "Saving…" : saves ? "Save" : "Keep as it is") : busy === "sending" ? "Correcting…" : `Correct Episode ${n}`}
             </Btn>
           </>
         )}
@@ -490,7 +489,7 @@ export function ResultsCheck({
             <>
               {state !== "nothing" && !again && <SourcesLine names={sources} data={data} lit={state !== "checking" && !!data} />}
               {state === "problem" && <p className="pt-4 text-[15px] leading-snug">{problem === "offline" ? "No connection. Nothing was changed." : again ? (note ?? "Couldn't compare it. Nothing was changed.") : "The sources didn't answer. Nothing was changed."}</p>}
-              {state === "checking" && again === "bot" && <p className="pt-1 text-[15px] leading-snug text-muted-foreground">It reads the web for the whole episode, about 3 minutes. Keep this open: what&apos;s different lands here.</p>}
+              {state === "checking" && again === "bot" && <p className="pt-1 text-[15px] leading-snug text-muted-foreground">About 3 minutes. Keep this open.</p>}
               {state === "not-yet" && <p className="pt-4 text-[15px] leading-snug">The sources don&apos;t have Episode {n}. They usually do a few hours after it airs.</p>}
               {state === "nothing" && (
                 <div className="flex flex-col items-center gap-3 pb-2 pt-10 text-center">
@@ -498,7 +497,7 @@ export function ResultsCheck({
                     <Check className="size-8" strokeWidth={2.5} />
                   </span>
                   <p className="max-w-[30ch] text-[15px] leading-snug">
-                    {again ? "There's nothing to change." : `Episode ${n} matches ${andList(found.map((s) => named(s.name)))}.`}
+                    {again ? null : `Episode ${n} matches ${andList(found.map((s) => named(s.name)))}.`}
                   </p>
                 </div>
               )}
@@ -514,8 +513,6 @@ export function ResultsCheck({
                   pickNew={(m, on) => setWant((w) => new Map(w).set(m.key, on))}
                   story={story}
                   setStory={setStory}
-                  onPerson={(name) => setLevel({ k: "person", name, from: "list" })}
-                  onLeave={() => void keep()}
                 />
               )}
               {!again && (state === "found" || state === "alone") &&
@@ -590,9 +587,9 @@ export function ResultsCheck({
               {state !== "checking" && !!data && (data.uncovered > 0 || data.ai.state !== "off") && (
                 <AiPanel ai={data.ai} asking={asking} look={look} carried={carried} uncovered={data.uncovered} whole={!own.length} found={fromAi.length} onAsk={() => void askAi()} onYourself={() => void askYourself()} />
               )}
-              {state !== "checking" && !hide && !!data && (
+              {state !== "checking" && !hide && !!data && !(again && state === "nothing") && (
                 <button type="button" data-check-yourself onClick={() => setLevel({ k: "who" })} className={`nd-press mt-2 flex min-h-[52px] w-full items-center justify-between gap-3 border-t border-border text-left text-[15px] ${state === "nothing" ? "font-medium text-muted-foreground" : "font-bold"}`}>
-                  Change something yourself
+                  {again ? "Change something else" : "Change something yourself"}
                   <ChevronRight aria-hidden className="size-5 flex-none text-muted-foreground" />
                 </button>
               )}
@@ -914,7 +911,7 @@ function PersonLevel({
     <>
       <div className="flex items-center gap-3 pb-3">
         <Face src={photo} name={name} className="size-14 flex-none rounded-[3px]" />
-        <p className="text-[13px] leading-snug text-muted-foreground">{again ? "Nothing changes until you save." : "Nothing changes until you correct the episode."}</p>
+        {!again && <p className="text-[13px] leading-snug text-muted-foreground">Nothing changes until you correct the episode.</p>}
       </div>
       {top.length > 0 ? (
         <section data-check-moments className="overflow-hidden rounded-[4px] bg-secondary">
@@ -945,7 +942,7 @@ function PersonLevel({
                   </b>
                   <small className="mt-0.5 block text-[13px] leading-snug text-muted-foreground">
                     {!again && on !== m.inGames ? `${m.inGames ? "Comes out" : "Goes in"}. ` : ""}
-                    {again ? (m.byHand ? "Added by you" : m.mark === "unchecked" ? "You have this now. The new answer doesn't mention it" : m.mark === "ok" ? "Both answers have this" : m.inGames ? "You have this now. The new answer doesn't" : "New. You don't have this now") : said(m)}
+                    {again ? (m.inGames ? "Old" : "New") : said(m)}
                     {m.theirUnits != null ? ` The sources count ${m.theirUnits}; the games have ${m.units}.` : ""}
                     {m.theirMethod ? ` The sources say ${m.theirMethod}.` : ""}
                   </small>

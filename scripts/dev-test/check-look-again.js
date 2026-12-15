@@ -224,28 +224,34 @@ function check(ok, label, detail) {
     await rule("as it opens");
     check((await ticked(key(C, "shieldWon"))) && (await ticked(key(B, "shieldWon"))), "the new shield and the one only the old answer has both start ticked");
     check((await ticked(`${out1}|new`)) && !(await ticked(`${out1}|old`)), "how they left is two lines, the new one picked");
-    check(!(await ticked(pia)) && /isn't sure/.test(await line1(pia).innerText()), "someone the new answer isn't sure about isn't ticked, and it says why");
-    check((await save()) === "Save 3 changes", "the button says how many changes", await save());
+    check(!(await ticked(pia)) && /not sure/i.test(await line1(pia).innerText()), "someone the new answer isn't sure about isn't ticked, and it says why");
+    check((await save()) === "Save", "one button: Save", await save());
     const text = await b.page.locator("[data-check-state='found']").innerText();
     check(!/wrong|differs|old only|in the games|missed/i.test(text), "plain words only", text);
+    // (A cast with no photos has an initial in place of each face: one word more.)
+    const longest = await b.page.evaluate(() => Math.max(...[...document.querySelectorAll("[data-compare] [data-line]")].filter((x) => !x.dataset.line.startsWith("recap")).map((x) => x.innerText.split(/\s+/).length)));
+    check(longest <= 8, "no line needs a sentence", longest);
     await b.page.locator("[data-compare-recap]").scrollIntoViewIfNeeded();
     await shot("03-recap");
-    await b.page.locator("[data-check-unsaid] button").first().click();
-    await b.page.locator("[data-check-keep]").scrollIntoViewIfNeeded();
-    await shot("04-not-mentioned");
-    await b.page.locator(`[data-check-person="${GONE}"] button`).first().click();
-    await shot("05-person");
-    await b.page.locator("[data-check-done]").click();
+    const under = async (id) => (await b.page.locator(`[data-compare-section="${id}"]`).innerText().catch(() => "")).toLowerCase();
+    const [conflict, isNew, notNew] = [await under("conflicting"), await under("new"), await under("old")];
+    const has = (t, who) => t.includes(who.toLowerCase());
+    check(has(conflict, GONE) && has(conflict, D) && !has(isNew, GONE), "Conflicting results: how they left, the one it isn't sure of, and the write-up", conflict);
+    check(has(isNew, C) && !has(isNew, B), "New results: only what the new answer adds", isNew);
+    check(has(notNew, B) && has(notNew, A) && !has(notNew, C), "Not in the new results: what it said no to and what it didn't mention", notNew);
+    await b.page.locator("[data-compare-section='old']").scrollIntoViewIfNeeded();
+    await shot("05-not-in-the-new");
     // Everything turned the other way, then back by the same taps.
     for (const k of [key(B, "shieldWon"), key(C, "shieldWon"), `${out1}|old`, "recap|old"]) await line1(k).click();
     await rule("turned round");
-    check((await save()) === "Save 1 change", "only the one taken out is left to save", await save());
+    check((await save()) === "Save", "one taken out is still something to save", await save());
     await line1(key(C, "shieldWon")).scrollIntoViewIfNeeded();
     await shot("06-turned-round");
     await line1(key(B, "shieldWon")).click();
-    check((await save()) === "Nothing to save" && !(await b.page.locator("[data-check-correct]").isEnabled()), "all as it was: nothing to save");
+    check((await save()) === "Keep as it is", "all as it was: the button keeps it");
+    await shot("06b-as-it-was");
     for (const k of [key(C, "shieldWon"), `${out1}|new`, "recap|new"]) await line1(k).click();
-    check((await save()) === "Save 3 changes", "and back again");
+    check((await save()) === "Save", "and back again");
     await b.page.locator("[data-check-correct]").click();
     await b.page.locator("[data-check-state]").waitFor({ state: "detached", timeout: 60000 });
     await shot("07-corrected");
@@ -271,9 +277,10 @@ function check(ok, label, detail) {
     await shot("08-waiting-to-compare");
     await b.page.locator("[data-ask='compare']").click();
     await found();
-    await b.page.locator("[data-check-keep]").click();
+    for (const k of [key(C, "shieldWon"), `${out1}|old`, "recap|old"]) await line1(k).click();
+    await b.page.locator("[data-check-correct]").click();
     await b.page.locator("[data-check-state]").waitFor({ state: "detached", timeout: 60000 });
-    check(JSON.stringify(await decisions()) === JSON.stringify(base) && (await read(alex, HOLE)).review === null, "Keep it all as it was: nothing changed, nothing waits");
+    check(JSON.stringify(await decisions()) === JSON.stringify(base) && (await read(alex, HOLE)).review === null, "Keep as it is: nothing changed, nothing waits");
 
     // The two answers name different people.
     await goAt(alex, true, { ...first, out: { [B]: "Murdered" } });
@@ -283,7 +290,8 @@ function check(ok, label, detail) {
     check((await who.count()) === 2 && (await ticked(out1)) && !(await ticked(`elimination|${B.toLowerCase()}|`)), "Who left? is asked, what's there now ticked and the other not", await who.allInnerTexts());
     await rule("who left");
     await shot("11-who-left");
-    await b.page.locator("[data-check-keep]").click();
+    for (const k of ["recap|old"]) if (await line1(k).count()) await line1(k).click();
+    await b.page.locator("[data-check-correct]").click();
     await b.page.locator("[data-check-state]").waitFor({ state: "detached", timeout: 60000 });
 
     // The same answer as what's in.
@@ -304,7 +312,7 @@ function check(ok, label, detail) {
     await go(`/show/${sid}/episodes?get=${HOLE}`);
     await found();
     const hidden = await b.page.locator("[data-check-state]").innerText();
-    check(![GONE, A, B, C, D].some((x) => hidden.includes(f(x))) && (await b.page.locator("[data-check-hidden]").count()) === 1, "someone who hasn't seen it is told how many, never who", hidden);
+    check(![GONE, A, B, C, D].some((x) => hidden.includes(f(x))) && (await b.page.locator("[data-check-hidden]").count()) === 1, "someone who hasn't seen it is told nothing about it", hidden);
     await shot("10-unseen");
     check(!errors.length, "no page errors", errors);
   } catch (e) {

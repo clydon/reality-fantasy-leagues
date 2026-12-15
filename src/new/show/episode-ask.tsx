@@ -268,8 +268,7 @@ function EpisodeAskSheet({ show, seasonId, a, open, onClose, onCompare }: { show
           )
         ) : beat === "review" ? (
           <>
-            <p className="text-[16px] leading-snug">Nothing has changed yet. See what&rsquo;s different, and choose what goes in, comes out or changes.</p>
-            <Btn tone="must" wide data-ask="compare" onClick={() => onCompare(ask.review!)} className="mt-5">
+            <Btn tone="must" wide data-ask="compare" onClick={() => onCompare(ask.review!)}>
               See what&rsquo;s different
             </Btn>
           </>
@@ -283,7 +282,7 @@ function EpisodeAskSheet({ show, seasonId, a, open, onClose, onCompare }: { show
               <span>
                 {parts
                   ? compares
-                    ? "Kept. Nothing changes until every link is in and you've seen what's different."
+                    ? "Got it."
                     : parts.in === 1
                     ? "That counts now. The full scores count when the last link is in."
                     : "Kept. The full scores count when the last link is in."
@@ -391,7 +390,7 @@ function EpisodeAskSheet({ show, seasonId, a, open, onClose, onCompare }: { show
             <Has ask={ask} />
             <p className="mt-3 text-[14px] leading-snug text-muted-foreground">
               {compares
-                ? "Nothing changes by itself. You'll see what's different from what's in, and choose."
+                ? "Nothing changes until you save."
                 : ask.gets.again || again
                 ? "What comes back counts as a fresh answer. Anyone whose points move is told."
                 : ask.recap === null
