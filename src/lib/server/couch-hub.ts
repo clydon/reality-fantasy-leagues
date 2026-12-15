@@ -2,7 +2,7 @@ import StateLogic from "@/lib/game/state-logic.js";
 import * as Seq from "@/lib/game/sequence/index.js";
 import type { AnswerLines, AnswerWalk } from "@/lib/game/state-logic.js";
 import { answerStanding, asItStands, draftLines, keepsAnswers, storedAnswers } from "./answer-points";
-import { foldFor, isFolded, revealedThrough } from "@/lib/game/chat-fold";
+import { foldFor, isFolded, repeatedReveals, revealedThrough } from "@/lib/game/chat-fold";
 import { accoladesOf, fieldOf, rankingsOf, trophiesOf, yourNumbers, type Accolade, type GameStanding, type Person, type Rankings, type StandingRow, type TrophyShelf, type YourNumbers } from "@/lib/game/couch-standings";
 import { tableOf } from "@/lib/game/game-view";
 import { showWords } from "@/lib/game/show-words";
@@ -494,13 +494,17 @@ async function feedFor(
     if (!seasonId || (m.league_id && out.has(seasonId))) return false;
     return !isFolded(m, foldOf(seasonId), user.id);
   });
+  // An episode someone revealed in two of the couch's games is one thing to say (a person and a show together, oldest first).
+  const again = repeatedReveals(
+    [...shown].reverse().map((m) => ({ id: m.id, userId: m.user_id && `${m.user_id}|${m.league_id ? seasonOf.get(m.league_id) : m.season_id}`, type: m.type, text: m.text }))
+  );
   const reacted = new Map((await withReactions(shown.filter((m) => m.type === "message"))).map((m) => [m.id, m.reactions]));
   for (const m of shown) {
     const seasonId = (m.league_id ? seasonOf.get(m.league_id) : m.season_id) as string;
     const base = { id: m.id, userId: m.user_id, name: m.author_name, at: new Date(m.created_at).toISOString(), seasonId, label: label(seasonId) };
     if (m.type === "reveal") {
       const n = revealedThrough(m.text ?? "");
-      if (n !== null && m.user_id !== user.id) items.push({ ...base, kind: "revealed", episode: n });
+      if (n !== null && m.user_id !== user.id && !again.has(m.id)) items.push({ ...base, kind: "revealed", episode: n });
     } else {
       const r = reacted.get(m.id) ?? {};
       items.push({

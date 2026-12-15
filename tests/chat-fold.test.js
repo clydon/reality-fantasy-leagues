@@ -6,7 +6,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
-const { foldFor, isFolded, marksAuthor, revealedBy, revealedThrough, SETTLED_MS } = jiti("../src/lib/game/chat-fold.ts");
+const { foldFor, isFolded, marksAuthor, repeatedReveals, revealedBy, revealedThrough, SETTLED_MS } = jiti("../src/lib/game/chat-fold.ts");
 
 const DAY = 24 * 3600 * 1000;
 const NOW = Date.parse("2026-10-24T12:00:00Z");
@@ -105,4 +105,20 @@ test("reveal lines say who has revealed what", () => {
     { ...msg("riley", NOW), author_name: "riley", text: "I revealed episode 5" },
   ];
   assert.deepEqual(revealedBy(lines, 5, "sam"), ["riley", "alex"]);
+});
+
+test("an episode someone revealed in two games is said once; anyone else's, and their next episode, still show", () => {
+  const line = (id, userId, text, type = "reveal") => ({ id, userId, type, text });
+  const again = repeatedReveals([
+    line("a", "andrew", "Andrew revealed episode 10"),
+    line("b", "andrew", "Andrew revealed episodes 11–12"),
+    line("c", "andrew", "Andrew revealed episode 12"),
+    line("d", "riley", "riley revealed episode 12"),
+    line("e", "andrew", "Andrew revealed episode 11"),
+    line("f", "andrew", "I revealed episode 12", "message"),
+    line("g", "andrew", "Andrew revealed episode 13"),
+    line("h", null, "someone revealed episode 1"),
+    line("i", null, "someone revealed episode 1"),
+  ]);
+  assert.deepEqual([...again], ["c", "e"]);
 });

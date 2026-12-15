@@ -16,6 +16,7 @@ import { useShown } from "../ui/loaded";
 import { Sheet } from "../ui/sheet";
 import { toast } from "../ui/toast";
 import { useOpenReveal } from "./reveal";
+import { repeatedReveals } from "@/lib/game/chat-fold";
 import { epName, type GameLabel } from "@/lib/game/show-words";
 import { useNight } from "../appearance";
 
@@ -76,8 +77,11 @@ const revealedEp = (m: ChatLine) => {
  * A landmark right after a day's divider stands in for it (it carries the day). Reveal lines in a row about the same episode are
  * one line, the names together. `airings`: the episodes that have aired, oldest first.
  */
-function itemsOf(messages: ChatLine[], airings: { n: number; at: string }[] = [], foldEp: number | null = null): Item[] {
+function itemsOf(all: ChatLine[], airings: { n: number; at: string }[] = [], foldEp: number | null = null): Item[] {
   const out: Item[] = [];
+  // Someone who reveals an episode in two of the couch's games has said it once.
+  const again = repeatedReveals(all);
+  const messages = all.filter((m) => !again.has(m.id));
   const folded = messages.filter((m) => m.folded);
   let day: string | null = null;
   // Only the airings inside the conversation's span: none before its first message.

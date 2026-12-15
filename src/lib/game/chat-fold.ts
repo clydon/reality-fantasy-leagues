@@ -107,6 +107,23 @@ export function revealedThrough(text: string): number | null {
   return m ? Number(m[2] ?? m[1]) : null;
 }
 
+/**
+ * The reveal lines that say nothing new, by id: the conversation is all the couch's games on the show, and each game someone
+ * reveals in writes its own line, so a person in two games read "Andrew and Andrew revealed Ep 12" (the user, 2026-12-15). Only
+ * the first line to take someone to an episode (or past it) is news. `lines`: oldest first, of one show.
+ */
+export function repeatedReveals(lines: { id: string; userId: string | null; type: string; text?: string | null }[]): Set<string> {
+  const through = new Map<string, number>();
+  const out = new Set<string>();
+  for (const m of lines) {
+    const n = m.type === "reveal" && m.userId ? revealedThrough(m.text ?? "") : null;
+    if (n === null) continue;
+    if (n <= (through.get(m.userId!) ?? -1)) out.add(m.id);
+    else through.set(m.userId!, n);
+  }
+  return out;
+}
+
 /** Who the conversation's own reveal lines say has revealed episode `episode` (or past it), other than `me`. */
 export function revealedBy(messages: (FoldableMessage & { author_name: string; text?: string })[], episode: number, me: string): string[] {
   const names = new Map<string, string>();

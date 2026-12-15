@@ -26,6 +26,7 @@ import type { Door, DrillState } from "./game-sheets";
 import { GameTitleCard } from "./game-title";
 import { EpisodeGames, SideBetsRow, waiverLine, WeekGames } from "./game-week";
 import { openMove } from "./moves";
+import { answerWords, verdictWords } from "./questions";
 import { Face } from "./parts";
 import { PersonTile, Spark } from "./people-look";
 import type { WeekCard } from "./this-week";
@@ -1091,9 +1092,10 @@ function Awards({ list }: { list: { tag: string; tone: string; text: string }[] 
   return (
     <div data-awards className="mb-2.5 grid gap-1.5">
       {list.map((a) => (
-        <p key={a.tag} className="flex items-baseline gap-2 text-[14.5px] leading-[1.35]">
-          <span className={`flex-none rounded-[4px] px-1.5 py-0.5 text-[10.5px] font-extrabold uppercase tracking-[0.05em] ${ATAG[a.tone] ?? "bg-secondary text-muted-foreground"}`}>{a.tag}</span>
-          <span>{a.text}</span>
+        // A long tag (a typed question) wraps inside the card, its words under it; a short one keeps them beside it.
+        <p key={a.tag} className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-[14.5px] leading-[1.35]">
+          <span className={`max-w-full rounded-[4px] px-1.5 py-0.5 text-[10.5px] font-extrabold uppercase tracking-[0.05em] ${ATAG[a.tone] ?? "bg-secondary text-muted-foreground"}`}>{a.tag}</span>
+          <span className="min-w-0 grow basis-40">{a.text}</span>
         </p>
       ))}
     </div>
@@ -1271,27 +1273,37 @@ function SaidBody({ show, wg, gl, drill, ep, compact = false }: PlaysProps) {
   // A parlay (slice 6): its questions as one, a row a person (both answers, what hit), before any other question.
   const parlay = (wg.page.facts.parlays ?? []).find((pl) => pl.of.length > 1 && pl.of.every((id) => closed.some((x) => x.id === id))) ?? null;
   const rest = parlay ? closed.filter((x) => !parlay.of.includes(x.id)) : closed;
+  // Whoever answered none of them (they joined after the lock) is said once at the foot, not under every question.
+  const plain = rest.filter((x) => !x.people.some((pp) => stakeOf(pp.answer) != null));
+  const silent = plain.length > 1 ? gl.field.filter((f) => !plain.some((x) => x.people.some((pp) => pp.playerId === f.playerId))) : [];
   return (
     <>
       {parlay && <ParlaySaid wg={wg} gl={gl} ep={ep} times={parlay.times} qs={parlay.of.map((id) => closed.find((x) => x.id === id)!)} faces={faces} />}
       {rest.map((x) => {
-        const groups = new Map<string, { key: string; right: boolean | null; people: typeof x.people }>();
+        const groups = new Map<string, { key: string; said: unknown; right: boolean | null; people: typeof x.people }>();
         for (const pp of x.people) {
           const a = answerOf(pp.answer);
-          const key = typeof a === "string" ? a : JSON.stringify(a);
-          const grp = groups.get(key) ?? { key, right: pp.right, people: [] };
+          // Several names in any order are one answer.
+          const key = typeof a === "string" ? a : JSON.stringify(Array.isArray(a) && (x.answer === "person" || x.answer === "group") ? [...a].sort() : a);
+          const grp = groups.get(key) ?? { key, said: a, right: pp.right, people: [] };
           grp.people.push(pp);
           groups.set(key, grp);
         }
         const list = [...groups.values()].sort((a, b) => Number(b.right === true) - Number(a.right === true) || b.people.length - a.people.length);
         const right = x.people.filter((pp) => pp.right);
         const nameOf = (key: string) => faces.get(key)?.name ?? key.replace(/^"|"$/g, "");
+        // An answer in words, whatever its kind ("Jelly", "Over 5.5", "Yes"): never as it's stored.
+        const said1 = (v: unknown) => answerWords({ ...x, wager: null }, v, faces);
+        const state = x.verdict?.state ?? "waiting";
+        // An answer of several parts (the final three, an order): what was right is said whole, never a row for each part.
+        const many = (x.pick ?? 1) > 1 || !!x.each || x.people.some((pp) => typeof answerOf(pp.answer) === "object");
+        const trio = many && !x.each && (x.answer === "person" || x.answer === "group");
         // The right answer, even when nobody said it ("nobody"), first.
         const answerIds = (() => {
           const r = (x.verdict as { right?: unknown } | null)?.right;
           return Array.isArray(r) ? r.filter((y): y is string => typeof y === "string") : typeof r === "string" ? [r] : [];
         })();
-        for (const id of answerIds) if (!groups.has(id)) list.unshift({ key: id, right: true, people: [] });
+        if (!many) for (const id of answerIds) if (!groups.has(id)) list.unshift({ key: id, said: id, right: true, people: [] });
         // Beat the Bot (slice 5): you and the bot, first; the bot's call at the foot.
         const bot = x.bot?.called && x.bot.answer != null ? x.bot : null;
         const me = x.people.find((pp) => pp.you);
@@ -1300,7 +1312,20 @@ function SaidBody({ show, wg, gl, drill, ep, compact = false }: PlaysProps) {
         // Who goes home: the answer is who went, the rest stayed (round 3's wording); and who didn't answer, said once at the foot.
         const home = /goes home|voted out|leaves/i.test(x.ask);
         const said = new Set(x.people.map((pp) => pp.playerId));
-        const none = gl.field.filter((f) => !said.has(f.playerId));
+        const none = gl.field.filter((f) => !said.has(f.playerId) && !silent.includes(f));
+        const callers = right.map((pp) => (pp.you ? "You" : firstName(pp.name))).join(" and ");
+        const went = answerIds.map((id) => firstName(nameOf(id))).join(" and ");
+        // Still to settle (as far as you've seen) or off: nobody has been right or wrong yet, so it says what it waits for.
+        const story =
+          state !== "known" || many
+            ? verdictWords(x, d, faces)
+            : right.length
+              ? `${callers} called it${home && answerIds.length ? `: ${went} went home` : ""}`
+              : !answerIds.length
+                ? "Nobody saw it coming"
+                : x.answer === "person" || x.answer === "group"
+                  ? `Nobody saw ${went} coming`
+                  : `${verdictWords(x, d, faces)}. Nobody called it`;
         // A bank with stakes (slice 5, the mock's state-dials-stakes~answers): a row a person, their answer, their stake and what it did.
         if (x.people.some((pp) => stakeOf(pp.answer) != null))
           return (
@@ -1321,8 +1346,8 @@ function SaidBody({ show, wg, gl, drill, ep, compact = false }: PlaysProps) {
                       <span className="min-w-0">
                         <b className="block truncate text-[16px]">{pp.you ? "You" : firstName(pp.name)}</b>
                         <small className="text-[13.5px] text-muted-foreground">
-                          {two ? two.map((id) => firstName(nameOf(id))).join(" or ") : f ? firstName(f.name) : typeof a === "string" ? a : "No answer"}
-                          {st ? ` · staked ${st}` : ""}
+                          {two ? two.map((id) => firstName(nameOf(id))).join(" or ") : f ? firstName(f.name) : said1(a) || "No answer"}
+                          {st && x.answer !== "ticket" ? ` · staked ${st}` : ""}
                         </small>
                       </span>
                       {f ? <Face src={f.photo} name={f.name} out={pp.right === true} className={`size-11 rounded-[8px] ${pp.right ? "grayscale" : ""}`} /> : <span />}
@@ -1354,29 +1379,55 @@ function SaidBody({ show, wg, gl, drill, ep, compact = false }: PlaysProps) {
                 {vsBot}
               </p>
             )}
-            <Awards list={[{ tag: x.ask, tone: right.length ? "good" : "bad", text: right.length ? `${right.map((pp) => (pp.you ? "You" : firstName(pp.name))).join(" and ")} called it${home && answerIds.length ? `: ${answerIds.map((id) => firstName(nameOf(id))).join(" and ")} went home` : ""}` : answerIds.length ? `Nobody saw ${answerIds.map((id) => firstName(nameOf(id))).join(" and ")} coming` : "Nobody saw it coming" }]} />
+            <Awards list={[{ tag: x.ask, tone: state !== "known" ? "" : right.length ? "good" : "bad", text: story }]} />
             {list.map((grp) => {
               const face = faces.get(grp.key);
+              const people = (
+                <span className="flex flex-wrap justify-end gap-1">
+                  {grp.people.length ? (
+                    grp.people.map((pp) => <PersonTile key={pp.playerId} id={pp.userId ?? pp.playerId} name={pp.name} size={28} you={pp.you} bot={isBotSeatId(wg, pp.playerId)} />)
+                  ) : (
+                    <small className="text-[13.5px] text-muted-foreground">nobody</small>
+                  )}
+                </span>
+              );
+              // Several people named (the final three): each a face with their name under it, ticked once it's known.
+              if (trio && Array.isArray(grp.said)) {
+                const ids = grp.said as string[];
+                return (
+                  <div key={grp.key} data-said-many={ids.length} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2.5 border-t border-border py-2">
+                    <span className="-ml-2 flex min-w-0 flex-wrap gap-x-2 gap-y-1.5">
+                      {ids.map((id) => {
+                        const f = faces.get(id);
+                        const hit = state === "known" && answerIds.includes(id);
+                        const name = said1([id]);
+                        return (
+                          <button key={id} type="button" aria-label={`${f?.name ?? name}${hit ? ", right" : ""}`} onClick={() => f && drill.open({ kind: "cast", name: f.name, lens: null })} className="grid w-[60px] justify-items-center gap-1">
+                            <Face src={f?.photo ?? null} name={f?.name} className={`size-11 rounded-[8px] text-[16px] ${state === "known" && !hit ? "opacity-50" : ""}`} />
+                            <small className={`max-w-full truncate text-[13px] font-bold ${hit ? "text-good" : state === "known" ? "text-muted-foreground" : ""}`}>
+                              {name}
+                              {hit && " ✓"}
+                            </small>
+                          </button>
+                        );
+                      })}
+                    </span>
+                    {people}
+                  </div>
+                );
+              }
               return (
-                <div key={grp.key} className="grid grid-cols-[44px_minmax(0,1fr)_auto] items-center gap-x-2.5 border-t border-border py-2">
-                  {face ? (
+                <div key={grp.key} className={`grid items-center gap-x-2.5 border-t border-border py-2 ${face ? "grid-cols-[44px_minmax(0,1fr)_auto]" : "min-h-11 grid-cols-[minmax(0,1fr)_auto]"}`}>
+                  {face && (
                     <button type="button" aria-label={face.name} onClick={() => drill.open({ kind: "cast", name: face.name, lens: null })}>
                       <Face src={face.photo} name={face.name} className="size-11 rounded-[8px] text-[16px]" />
                     </button>
-                  ) : (
-                    <span className="grid size-11 place-items-center rounded-[8px] bg-secondary text-[13px] font-bold">{nameOf(grp.key).slice(0, 3)}</span>
                   )}
                   <span className="min-w-0">
-                    <b className="block truncate text-[15.5px]">{firstName(nameOf(grp.key))}</b>
-                    <small className={`text-[13px] font-bold ${grp.right ? "text-good" : "text-muted-foreground"}`}>{grp.right ? "The answer ✓" : grp.right === false ? (home ? "Stayed" : "Not it") : "To settle"}</small>
+                    <b className={`block text-[15.5px] ${many ? "leading-snug" : "truncate"}`}>{said1(grp.said)}</b>
+                    {grp.right !== null && <small className={`text-[13px] font-bold ${grp.right ? "text-good" : "text-muted-foreground"}`}>{grp.right ? (many ? "Right ✓" : "The answer ✓") : home ? "Stayed" : "Not it"}</small>}
                   </span>
-                  <span className="flex flex-wrap justify-end gap-1">
-                    {grp.people.length ? (
-                      grp.people.map((pp) => <PersonTile key={pp.playerId} id={pp.userId ?? pp.playerId} name={pp.name} size={28} you={pp.you} bot={isBotSeatId(wg, pp.playerId)} />)
-                    ) : (
-                      <small className="text-[13.5px] text-muted-foreground">nobody</small>
-                    )}
-                  </span>
+                  {people}
                 </div>
               );
             })}
@@ -1392,7 +1443,7 @@ function SaidBody({ show, wg, gl, drill, ep, compact = false }: PlaysProps) {
                 </span>
                 <span className="min-w-0">
                   <b className="block text-[15.5px]">The bot</b>
-                  <small className="text-[13px] text-muted-foreground">said {firstName(nameOf(botKey))}</small>
+                  <small className="text-[13px] text-muted-foreground">said {said1(bot.answer)}</small>
                 </span>
                 {faces.get(botKey) ? <Face src={faces.get(botKey)!.photo} name={faces.get(botKey)!.name} className="size-9 rounded-[6px]" /> : <span />}
                 <b className={`type-num text-[17px] ${bot.right ? "text-good" : "text-muted-foreground"}`}>{bot.right ? "right" : bot.right === false ? "wrong" : "to settle"}</b>
@@ -1401,6 +1452,11 @@ function SaidBody({ show, wg, gl, drill, ep, compact = false }: PlaysProps) {
           </div>
         );
       })}
+      {silent.length > 0 && (
+        <p data-said-silent className="pb-2 pt-1 text-[14px] text-muted-foreground">
+          Answered none: {silent.map((f) => (f.you ? "you" : f.first)).join(", ")}
+        </p>
+      )}
       {/* Bonus bets (the user, 2026-12-11): each bet's line above is what it did by itself; what the night's bonus bets covered of its
           losing stakes is said once here, so the lines add up to the night. */}
       {d.covered && Object.keys(d.covered).length > 0 && (

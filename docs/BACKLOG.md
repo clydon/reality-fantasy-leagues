@@ -843,6 +843,11 @@ before its draft, Your moves tabs for a waiting stage, and a later stage's team 
 
 ### Start a game
 
+**480. Joining a game whose every question has locked** (noticed 2026-12-15, from the user's screenshot: Andrew joined Season predictions
+after it locked). Every question there is asked once and closes at the game's start, so someone joining later has nothing to answer and
+stays on 0 all season, and nothing says so before they join. Not decided: say it on the join sheet, don't offer it, or let a late joiner
+answer what hasn't settled for them. The row itself is fixed (answers in words, "Answered none: Andrew"; check-season-said.js).
+
 **477. Start a game at a later episode, without spoiling anything** (the user, 2026-12-15; parked the same day: "park this idea in
 the backlog"). Start a game never offers "Episode 2 to the end of the season" to someone who's watched nothing. The decided rule: a
 game opens for you once you've watched the episode before it starts; until then its team, lineups, picks and predictions are closed,

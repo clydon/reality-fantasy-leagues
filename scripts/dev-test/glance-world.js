@@ -124,6 +124,11 @@ const KINDS = {
   worth: { name: "Stock Market", spec: { preset: "weekly-lineup", get: { by: "draft", each: 5, order: "blind", own: "shared", budget: { total: 100, trade: {} } }, count: { start: 3 }, rank: { by: "worth" } } },
   together: { name: "Couch vs the Show", spec: { get: { by: "none" }, score: { by: "answers", lives: 5 }, rank: { by: "coop" }, ask: [{ id: "boot", ask: "Who goes home?", answer: "person", points: 1, asked: "each", settle: { by: "results", take: "out" } }] } },
   card: { name: "Bingo Lines", spec: { preset: "weekly-bingo" } },
+  // Season predictions (the user, 2026-12-15): asked once, locked at the first episode, settled at the end; Morgan joined after the lock.
+  season: { name: "Season predictions", quiet: ["morgan"], spec: { get: { by: "none" }, score: { by: "answers" }, rank: { by: "total" }, ask: [
+    { id: "winner", ask: "Who wins?", answer: "person", points: 5, asked: "once", closes: "start", settle: { by: "results", take: "winner" } },
+    { id: "top3", ask: "Who makes the final three?", answer: "person", pick: 3, points: 2, asked: "once", closes: "start", settle: { by: "results", take: "top", place: 3 } },
+  ] } },
   ballot: { name: "Who Goes Home", spec: { get: { by: "none" }, score: { by: "answers" }, rank: { by: "total" }, ask: [{ id: "out", ask: "Who goes home?", answer: "person", points: 2, asked: "each", settle: { by: "results", take: "out" } }] } },
 };
 // The coverage round's games (--state): a snake (draft-fixture's Couch Cup: each castaway on one team), an exclusive draft with waivers
@@ -169,7 +174,7 @@ Object.assign(KINDS, {
 });
 const BOTS = STATE === "bots" ? ["ada", "max"] : [];
 const STATE_GAMES = { draft: "snake,lineup", waivers: "exclusive", finale: "finale,matchup,pool", over: "finale,matchup,pool", stages: "stages", bots: "lineup,beat", oneep: "epDone,epNext", dials: "captain,stakes", more: "tricks,parlay,legs,captain2,beat2" };
-const ROUND_KINDS = ["snake", "exclusive", "finale", "stages", "beat", "epDone", "epNext", "captain", "stakes", "tricks", "parlay", "legs", "captain2", "beat2"];
+const ROUND_KINDS = ["season", "snake", "exclusive", "finale", "stages", "beat", "epDone", "epNext", "captain", "stakes", "tricks", "parlay", "legs", "captain2", "beat2"];
 const IDS = opt("games", STATE_GAMES[STATE] ?? Object.keys(KINDS).filter((k) => !ROUND_KINDS.includes(k)).join(",")).split(",");
 if (STATE === "draft" && LIVE) throw Error("--state=draft isn't --live: the real app's draft is draft-fixture.js up --live=6");
 
@@ -201,7 +206,7 @@ function movesFor(s, game, p, only = null) {
   }
   if (!only || only.has("answer"))
     for (const q of v.questions || []) {
-      if (q.closed || q.mine != null || skipsQuestion(p)) continue;
+      if (game.quiet?.includes(p.id) || q.closed || q.mine != null || skipsQuestion(p)) continue;
       const opts = (q.options || []).map((o) => o.id ?? o);
       if (!opts.length) continue;
       const said = (q.pick ?? 1) > 1 ? shuffled(opts).slice(0, q.pick) : pick(opts);

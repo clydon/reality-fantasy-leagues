@@ -287,6 +287,8 @@ export function answerWords(q: QuestionView, v: unknown, cast: Map<string, Quest
   if (q.answer === "overUnder") return `${v === "over" ? "Over" : "Under"} ${q.line ?? ""}`.trim();
   // A side: the team by name (its game's faces, or each game's sides), never its id (C1's public sides showed "9301").
   if (q.answer === "side") return [...(q.faces ?? []), ...(q.games ?? []).flatMap((g) => g.sides)].find((f) => f.id === v)?.name ?? "a team";
+  // A kind with no words of its own here (a trivia round, a bracket): that it's in, never how it's stored.
+  if (typeof v === "object") return "Answered";
   return String(v);
 }
 
