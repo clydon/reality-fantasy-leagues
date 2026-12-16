@@ -461,17 +461,27 @@ export interface CatchUpReveal {
 /**
  * Catching up (step 9, the mock's catchupStep): reveal the next episode of your own season in one game you joined late,
  * once you've made your move for it, and its beats in that game. One episode at a time (reveal.ts holds that line).
+ *
+ * `episode` is the one the person asked for. Linked games move together (late-join.ts revealAcrossGroup), so revealing an episode in
+ * several of them, one call each, finds the later ones already there: those only answer their beats. Without it each call was "the
+ * next one", and ten linked games carried someone from Episode 2 to Episode 8 on one tap (2026-12-16).
  */
-export async function catchUpReveal(user: SessionUser, seasonId: string, couchId: string | null, leagueId: unknown): Promise<CatchUpReveal> {
+export async function catchUpReveal(user: SessionUser, seasonId: string, couchId: string | null, leagueId: unknown, episode: number | null = null): Promise<CatchUpReveal> {
   const { here } = await gamesHere(user, seasonId, couchId);
   const h = here.find((x) => x.game.leagueId === leagueId);
   if (!h) throw new HttpError(404, "You don't play that game here");
   const late = StateLogic.GhostLogic.lateJoinOf(h.state, h.playerId);
-  if (!late?.catchingUp) throw new HttpError(409, "You're caught up");
+  if (!late) throw new HttpError(409, "You're caught up");
   const { rows } = await pool.query("SELECT results_seen_through FROM league_memberships WHERE league_id = $1 AND user_id = $2", [h.game.leagueId, user.id]);
-  const n = ((rows[0]?.results_seen_through as number | null) ?? (late.startEpisode ?? 1) - 1) + 1;
-  refuseHole([h], n);
-  await markRevealed(user, h.game.leagueId, h.playerId, n);
+  const mark = (rows[0]?.results_seen_through as number | null) ?? (late.startEpisode ?? 1) - 1;
+  const already = episode !== null && episode <= mark;
+  if (!already && !late.catchingUp) throw new HttpError(409, "You're caught up");
+  const n = episode ?? mark + 1;
+  if (!already) {
+    if (n > mark + 1) throw new HttpError(409, `You're on episode ${mark + 1}: reveal that one first`);
+    refuseHole([h], n);
+    await markRevealed(user, h.game.leagueId, h.playerId, n);
+  }
   const after = (await gamesHere(user, seasonId, couchId)).here.find((x) => x.game.leagueId === h.game.leagueId);
   if (!after) throw new HttpError(404, "You don't play that game here");
   const part = revealIn(after.ref, after.state, after.playerId, n, after.userOf, await revealSheet(after, n));

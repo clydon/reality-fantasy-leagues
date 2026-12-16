@@ -1,0 +1,94 @@
+// Dev-only check: one tap on Reveal Ep N moves you one episode, however many linked games you play at your own pace. (2026-12-16: the
+// button sends one POST /catchup a game; linked games move together, and each call meant "the next one", so ten games carried
+// someone from Episode 2 to Episode 8.) On new-fixture.js's couch and a REAL finished season in the local database (read only).
+//   - alex, up to Episode 3, starts --games=3 Survival Pools at their own pace (a couch's games on a season are linked).
+//   - Reveal Ep 4 as the button does, a call a game naming the episode: every answer is Episode 4's, every mark ends at 4.
+//   - The same calls again (a double tap) change nothing; an episode further on is refused.
+//
+//   npm run dev   (another terminal; BASE=http://localhost:<port> for another port)
+//   node scripts/dev-test/check-reveal-linked.js [--season=<showSeasonId>] [--games=3] [--old]
+//
+// --old leaves the episode out, as a tab opened before the fix does: it shows the jump (so it FAILS, on purpose).
+// Touches zt rows only and takes them down; refuses a non-local database. Shares the zt_nd couch: never run two at once.
+require("dotenv").config({ path: ".env.local", quiet: true });
+const { Pool } = require("pg");
+const { api } = require("./browser");
+const fixture = require("./new-fixture");
+const fakeBot = require("./fake-bot");
+const bingo = require("./bingo-fixture");
+
+const DB = process.env.AUTH_DATABASE_URL || "";
+if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(DB)) throw new Error("check-reveal-linked runs against a local database only");
+const flag = (name) => (process.argv.find((a) => a.startsWith(`--${name}=`)) || "").split("=")[1];
+const old = process.argv.includes("--old");
+const GAMES = Number(flag("games") || 3);
+
+let failures = 0;
+function check(ok, label, detail) {
+  if (!ok) failures++;
+  console.log(`${ok ? "ok  " : "FAIL"} ${label}${!ok && detail !== undefined ? ` — ${JSON.stringify(detail).slice(0, 300)}` : ""}`);
+}
+
+async function main() {
+  const pool = new Pool({ connectionString: DB });
+  // One with a bingo bank, so starting a game has nothing to ask the bot for.
+  const season =
+    flag("season") ||
+    (
+      await pool.query(
+        `SELECT ss.id FROM show_seasons ss WHERE ss.status = 'completed' AND EXISTS (SELECT 1 FROM season_decisions d WHERE d.season_id = ss.id AND d.status = 'accepted')
+          ORDER BY EXISTS (SELECT 1 FROM bingo_squares b WHERE b.season_id = ss.id AND b.episode IS NULL) DESC, ss.season_number DESC LIMIT 1`
+      )
+    ).rows[0]?.id;
+  if (!season) throw new Error("no finished season with accepted results in the local database: pass --season=<id>");
+  const hadBank = (await pool.query("SELECT EXISTS (SELECT 1 FROM bingo_squares WHERE season_id = $1 AND episode IS NULL) AS has", [season])).rows[0].has;
+  if (!hadBank) throw new Error("that season has no bingo bank: pass --season=<id> of one that has (check-own-pace.js covers one without)");
+  const fx = await fixture.up(pool);
+  const fb = await fakeBot.start({ answer: () => bingo.answer(bingo.squares({ likely: 10, maybe: 14, longshot: 6 })) });
+  const ids = [];
+  try {
+    const alex = await api({ user: fixture.username("alex"), pass: fixture.PASSWORD, headers: { "x-gys-bot": fb.url } });
+    let r = await alex.call("PUT", `/api/me/follows/${season}`, { following: true, seenThrough: 3 });
+    check(r.status === 200, "alex is up to Episode 3", r.body);
+    for (let i = 0; i < GAMES; i++) {
+      r = await alex.call("POST", `/api/seasons/${season}/start?couch=${fx.couchId}`, { game: "survivalPool", name: `zt linked ${i + 1}`, tell: false, bots: 1, level: "normal" });
+      check(r.status === 200 && r.body.leagueId, `started game ${i + 1}`, r.body);
+      if (r.body.leagueId) ids.push(r.body.leagueId);
+    }
+    const { rows: g } = await pool.query("SELECT count(DISTINCT group_id)::int AS n, count(group_id)::int AS linked FROM leagues WHERE id = ANY($1::uuid[])", [ids]);
+    check(ids.length === GAMES && g[0].n === 1 && g[0].linked === GAMES, "the games are linked", g[0]);
+    const marks = async () => (await pool.query("SELECT results_seen_through AS n FROM league_memberships WHERE league_id = ANY($1::uuid[]) AND user_id = $2", [ids, fx.users.alex])).rows.map((x) => x.n);
+    const follow = async () => (await pool.query("SELECT seen_through AS n FROM show_follows WHERE season_id = $1 AND user_id = $2", [season, fx.users.alex])).rows[0]?.n;
+    check((await marks()).every((n) => n === 3), "every game's mark is 3", await marks());
+
+    const tap = async (n) => {
+      const out = [];
+      for (const leagueId of ids) out.push(await alex.call("POST", `/api/seasons/${season}/catchup`, { leagueId, couch: fx.couchId, ...(old ? {} : { episode: n }) }));
+      return out;
+    };
+    for (const label of ["Reveal Ep 4", "a double tap"]) {
+      const out = await tap(4);
+      check(out.every((x) => x.status === 200 && x.body.episode === 4 && x.body.next === 5 && x.body.game), `${label}: every game answers Episode 4, next 5`, out.map((x) => [x.status, x.body.episode, x.body.next, x.body.error]));
+      check((await marks()).every((n) => n === 4), `${label}: every mark is 4`, await marks());
+      check((await follow()) === 4, `${label}: alex is at Episode 4 on the show`, await follow());
+      if (old) break;
+    }
+    if (!old) {
+      r = await alex.call("POST", `/api/seasons/${season}/catchup`, { leagueId: ids[0], couch: fx.couchId, episode: 6 });
+      check(r.status === 409 && (await marks()).every((n) => n === 4), "Episode 6 from 4 is refused, nothing moves", r.body);
+    }
+  } finally {
+    await fb.close();
+    await pool.query("DELETE FROM leagues WHERE id = ANY($1::uuid[])", [ids]);
+    await pool.query("DELETE FROM show_follows WHERE season_id = $1 AND user_id = ANY($2::text[])", [season, Object.values(fx.users)]);
+    await fixture.down(pool);
+    await pool.end();
+  }
+  console.log(failures ? `FAIL (${failures})` : "PASS");
+  process.exit(failures ? 1 : 0);
+}
+
+main().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});

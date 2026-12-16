@@ -1333,7 +1333,8 @@ export const couches = {
   withdraw: (couchId: string, leagueId: string) => post<{ asked: false }>(`/api/couches/${couchId}/games/${leagueId}`, { action: "withdraw" }),
   answer: (couchId: string, requestId: string, letIn: boolean) => post<{ ok: true }>(`/api/couches/${couchId}/requests/${requestId}`, { letIn }),
   /** Catching up: reveal the next episode of your own season in a game you joined late. */
-  catchUp: (seasonId: string, couchId: string | null, leagueId: string) => post<CatchUpReveal>(`/api/seasons/${seasonId}/catchup`, { leagueId, couch: couchId }),
+  /** `episode`: the one on the button, so linked games that move together never go past it. */
+  catchUp: (seasonId: string, couchId: string | null, leagueId: string, episode: number) => post<CatchUpReveal>(`/api/seasons/${seasonId}/catchup`, { leagueId, couch: couchId, episode }),
   /** Whoever started a couch renames it or hands it on (step 15 part 1). */
   rename: (couchId: string, name: string) => post<{ name: string }>(`/api/couches/${couchId}`, { action: "rename", name }),
   handOn: (couchId: string, to: string) => post<{ owner: string }>(`/api/couches/${couchId}`, { action: "handOn", to }),

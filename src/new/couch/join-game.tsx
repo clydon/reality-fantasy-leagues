@@ -520,7 +520,7 @@ export function CatchUpSheet({ show, game, onOpenChange }: { show: ShowData; gam
             onClick={async () => {
               setBusy(true);
               try {
-                const r = await couches.catchUp(show.header?.seasonId ?? "", show.couch?.id ?? null, g.leagueId);
+                const r = await couches.catchUp(show.header?.seasonId ?? "", show.couch?.id ?? null, g.leagueId, week);
                 await after();
                 setDone(r);
               } catch (e) {

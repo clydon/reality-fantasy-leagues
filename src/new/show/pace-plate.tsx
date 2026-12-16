@@ -168,7 +168,7 @@ export function usePaceReveal(show: ShowData, r: PaceReveal | null) {
     setBusy(true);
     try {
       const reveals: CatchUpReveal[] = [];
-      for (const g of r.games) reveals.push(await couches.catchUp(show.header?.seasonId ?? "", show.couch?.id ?? null, g.leagueId));
+      for (const g of r.games) reveals.push(await couches.catchUp(show.header?.seasonId ?? "", show.couch?.id ?? null, g.leagueId, r.n));
       setAsking(false);
       await after();
       setDone({ games: r.games, reveals });

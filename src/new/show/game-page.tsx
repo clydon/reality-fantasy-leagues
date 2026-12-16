@@ -323,7 +323,7 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
     setAsking(false);
     setRevealing(true);
     try {
-      await couches.catchUp(seasonId, couchId, wg.leagueId);
+      await couches.catchUp(seasonId, couchId, wg.leagueId, revealEp!);
       await afterCouch();
       toast(sportLeague ? `${epName(show.words, revealEp!, "long")}'s results are in` : `${epName(show.words, revealEp!, "long")} revealed`);
     } catch (e) {
