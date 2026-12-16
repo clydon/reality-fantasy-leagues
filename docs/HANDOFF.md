@@ -20,6 +20,15 @@ puts its build notes in its plan, not here.
 ## Live (production = origin/master: the clock's episode write-ups fixed, pushed 2026-12-06 night)
 
 Newest first. The plan or archive section named holds the detail.
+- **Episode results compared, and moments that can't be read two ways** (2026-12-15; each pushed on the user's word, last 792af9b5; no
+  migration). Looking an episode up again shows What's different (conflicting, new, not in the new results; a tick means it counts,
+  anything else is crossed out: `src/new/desk/compare-list.tsx`, docs/design-round/look-again-shape.md). A ChatGPT link that breaks
+  mid-way is mended from the copied reply (`mendAddress`). Every AI question names the show's country. The research prompts ask for
+  moment names that stand alone (BACKLOG 481). Season predictions on Tonight read in words; late joiners are BACKLOG 480.
+  The Traitors, changed on the desk: Australia 3 lost the Turret's moments and "Each point at the Mission"; US 5 and 6 lost "Won a
+  Shield", "Traitor banished" and "Faithful banished", and "Picked first/last" name the Mission team. An existing season takes a
+  renamed built moment only when its rulebook is next saved. Left for after the Australian season: "Shared the reward from the
+  Mission". `check-look-again.js`, `check-season-said.js`, `check-show-asked.js`, `answer-link-trial.js` in scripts/dev-test/.
 - **Nothing past your episode from a runner's to-dos** (2026-12-15; pushed on the user's word; no migration). On a finished season at
   Episode 1 of 12, the hub said "Fill in episode 9's results" and Tonight "3 exits are missing from Episode 12". Now a game at its own
   pace asks for an episode's results only once somebody has reached it (action-items.js paceReach), and the missing exits are asked
