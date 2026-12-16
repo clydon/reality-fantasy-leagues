@@ -155,6 +155,37 @@ export const BEAT_WRITE_MS = 15_000;
  */
 export const LIVE_SHOW_SHARE = 0.7;
 
+// ---------- a copy without the ads (2026-12-16) ----------
+// Reddit's comments are stamped with the broadcast's time, ads and all. Someone on a copy without the ads is that much further into
+// the broadcast than their own clock says, so their place in it is estimated: the ads spread evenly over the episode, less a hold.
+// The hold is what keeps it safe: just before a break none of that break's ads have been passed, so an even spread alone runs up to
+// 7 minutes ahead. Over 20,000 made-up break patterns (scripts/dev-test/ads-hold.js) 6 minutes for a slot of up to 90 minutes, and 8
+// past it, left a comment early in under 1 episode in 100. It's never less than your own clock.
+
+/** A guess at a slot's show without its ads: 47 minutes of each 60, the long end, so the guess errs to fewer ads (behind, never ahead). */
+export const guessCopyMs = (slotMs: number): number => Math.floor((slotMs / 60_000) * (47 / 60)) * 60_000;
+const holdMs = (slotMs: number) => (slotMs > 90 * 60_000 ? 8 : 6) * 60_000;
+/** The shortest a copy can be of its slot (40% ads): a length typed under this is a slip. */
+export const COPY_LEAST = 0.6;
+export const copyTooShort = (copyMs: number, slotMs: number): boolean => copyMs < slotMs * COPY_LEAST;
+/** A length that says something about the ads: under the slot, and not a slip. */
+const stretches = (slotMs: number, copyMs: number | null): copyMs is number => copyMs != null && copyMs < slotMs && !copyTooShort(copyMs, slotMs);
+
+/** How far into the broadcast (ads and all) someone `at` ms into their copy surely is; `copyMs` null: their copy has the ads. */
+export function broadcastAt(at: number, slotMs: number, copyMs: number | null): number {
+  return stretches(slotMs, copyMs) ? Math.max(at, Math.floor((at * slotMs) / copyMs - holdMs(slotMs))) : at;
+}
+
+/** The other way: where in their copy a broadcast moment falls (never past where broadcastAt let it in). */
+export function copyAt(aired: number, slotMs: number, copyMs: number | null): number {
+  return stretches(slotMs, copyMs) ? Math.min(aired, Math.floor(((aired + holdMs(slotMs)) * copyMs) / slotMs)) : aired;
+}
+
+/** Channels with no ads of their own, and streaming services: what's said there runs with the show, so there's nothing to spread. */
+const AD_FREE = /^(bbc|cbbc|cbeebies|pbs|hbo|showtime|starz|cinemax|max$|abc tv|abc iview|netflix|prime video|amazon|apple tv|disney\+|hulu|stan$|binge$|shudder|svt|nrk|dr ?\d|yle|npo)|\+$|iplayer|\.com$/i;
+/** Whether its airing had ads: true or false as its channel is known for, null when its channel isn't known (nothing's guessed then). */
+export const airedWithAds = (network: string | null | undefined): boolean | null => (network?.trim() ? !AD_FREE.test(network.trim()) : null);
+
 export type WatchMode = "stream" | "live";
 
 /** Someone else's open watch along, as the server read it: where their clock was (`at`, ms into the episode) and how it runs. */

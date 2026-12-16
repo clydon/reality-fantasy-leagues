@@ -245,16 +245,22 @@ const WINDOW_MOST = 400;
  * A thread's comments from `from` to `to` (ms) for someone behind live: what's kept, read in order up to just past `to` first
  * (readUpTo), WINDOW_MOST at most, oldest first. When there are more, it's the newest that stay: someone's moment is near the
  * window's end (data.ts redditWindow: five minutes before it, one after), and a cut from the oldest end left a busy thread's
- * comments at their moment out (the user, 2026-12-06: "comments don't seem to be coming in as frequent as I'd hope").
+ * comments at their moment out (the user, 2026-12-06: "comments don't seem to be coming in as frequent as I'd hope"). `before`: that
+ * many from just before the window too (half an hour back at most), so a quiet thread has some to open with (the user, 2026-12-16:
+ * "when we jump back in its empty until the next").
  */
-export async function windowComments(t: RedditThread, from: number, to: number, base?: string): Promise<RedditComment[]> {
+export async function windowComments(t: RedditThread, from: number, to: number, base?: string, before = 0): Promise<RedditComment[]> {
   await keep(t, []);
   await readUpTo(t, to, base);
   const { rows } = await pool.query(
     `SELECT * FROM (SELECT id, extract(epoch FROM at) * 1000 AS at, score, body, url FROM reddit_comments
         WHERE thread_id = $1 AND at BETWEEN to_timestamp($2 / 1000.0) AND to_timestamp($3 / 1000.0) ORDER BY at DESC LIMIT $4) newest
+      UNION ALL
+     SELECT * FROM (SELECT id, extract(epoch FROM at) * 1000 AS at, score, body, url FROM reddit_comments
+        WHERE thread_id = $1 AND at < to_timestamp($2 / 1000.0) AND at >= to_timestamp($2 / 1000.0) - interval '30 minutes' AND score > -3
+        ORDER BY at DESC LIMIT $5) earlier
       ORDER BY at`,
-    [t.id, from, to, WINDOW_MOST]
+    [t.id, from, to, WINDOW_MOST, before]
   );
   return rows.map((r) => ({ id: r.id as string, sub: t.sub, at: Math.round(Number(r.at)), score: r.score as number, body: r.body as string, url: r.url as string }));
 }

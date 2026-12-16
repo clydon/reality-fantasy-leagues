@@ -1079,7 +1079,11 @@ type RedditPace = {
   moment: (pool: RedditComment[], now: number) => number;
   scored: number;
   said: RedditComment[];
-  onSay: (c: RedditComment) => void;
+  /** Opened, or your moment jumped: the last `n` before it come at once, so the chat isn't empty until the next (the user,
+   *  2026-12-16; shows). `ready`: the pool is the one for where you are now. */
+  back?: { n: number; ready: boolean };
+  /** `back`: one of those, said before you got here. */
+  onSay: (c: RedditComment, back?: boolean) => void;
 };
 
 /** Every comment waits this long past its moment, live or behind, shows and games alike (the user, 2026-12-09: "Minute delay
@@ -1095,7 +1099,7 @@ const MINUTE = 60_000;
  * your moment ever comes (live, your moment is now: a comment's time is the airing's). Every comment (pace "all"): each in its order
  * as it comes due. The top N a minute: every 60/N s, the most upvoted of the minute just due (-3 and below never); a score reached
  * brings the next at once. The pool is gathered across reads (a read is the newest 100), its votes updated each read. Opening, a new
- * pace or a jump in your moment starts from there (no backlog in a rush).
+ * pace or a jump in your moment starts from there (no backlog in a rush), after the last few before it when asked for (`back`).
  */
 export function useRedditPacer(p: RedditPace) {
   const [pace] = useRedditPace();
@@ -1112,8 +1116,9 @@ export function useRedditPacer(p: RedditPace) {
     let cutWas = 0;
     let nextAt = 0;
     let paceWas: RedditPaceValue | null = null;
+    let backDue = false;
     const tick = (now = Date.now(), force = false) => {
-      const { pool, live, moment, said, onSay, pace } = ref.current;
+      const { pool, live, moment, said, onSay, pace, back } = ref.current;
       if (!pool.length) {
         // Reddit off, paused or nothing read: nothing comes, and what was gathered goes.
         kept.clear();
@@ -1127,11 +1132,27 @@ export function useRedditPacer(p: RedditPace) {
       for (const c of said) sent.add(c.id);
       // Opened, a new pace, or your moment jumped (a seek, a pause): from the last few seconds (every comment) or the last minute.
       if (from == null || paceWas !== pace || cut < cutWas - 5_000 || cut > cutWas + 30_000) {
+        if (paceWas === pace || from == null) backDue = !!back;
         from = cut - (pace === "all" ? 8_000 : MINUTE);
         paceWas = pace;
         nextAt = 0;
       }
       cutWas = cut;
+      if (backDue && back?.ready) {
+        // The last few: at a top pace, the most upvoted of the minutes they'd have come in; a quiet thread, simply the last.
+        const passed = pool.filter((c) => c.at <= cut && c.score > -3).sort((a, b) => b.at - a.at);
+        const near = pace === "all" ? [] : passed.filter((c) => c.at > cut - Math.ceil(back.n / pace) * MINUTE);
+        const few = near.length > back.n ? near.sort((a, b) => b.score - a.score).slice(0, back.n) : passed.slice(0, back.n);
+        for (const c of few.sort((a, b) => a.at - b.at)) {
+          if (sent.has(c.id)) continue;
+          sent.add(c.id);
+          onSay(c, true);
+        }
+        if (few.length) {
+          backDue = false;
+          if (pace !== "all") nextAt = now + MINUTE / pace;
+        }
+      }
       const due = [...kept.values()].filter((c) => c.at > from! && c.at <= cut && !sent.has(c.id) && subs.has(c.sub) && c.score > -3);
       const say = (c: RedditComment) => {
         sent.add(c.id);

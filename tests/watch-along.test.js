@@ -127,6 +127,36 @@ test("joining the live airing: someone's live clock, else airtime's, a little be
   assert.equal(W.liveClock(null, []), null, "not aired yet: nothing to join");
 });
 
+test("a copy without the ads: further into the airing than its clock, held back so it's never ahead", () => {
+  const MIN = 60_000;
+  const slot = 90 * MIN;
+  assert.equal(W.guessCopyMs(slot), 70 * MIN);
+  assert.equal(W.guessCopyMs(60 * MIN), 47 * MIN);
+  const at = (m, copy = 70 * MIN, s = slot) => Math.round(W.broadcastAt(m * MIN, s, copy) / MIN);
+  assert.deepEqual([0, 10, 20, 40, 55, 70].map((m) => at(m)), [0, 10, 20, 45, 65, 84]);
+  assert.equal(at(40, null), 40, "with the ads: your clock is the airing's");
+  assert.equal(at(40, 90 * MIN), 40, "as long as the slot: there were none");
+  assert.equal(at(40, 100 * MIN), 40, "longer than the slot: never behind your own clock");
+  assert.equal(at(40, 20 * MIN), 40, "a slip of a length says nothing");
+  assert.ok(W.copyTooShort(50 * MIN, slot) && !W.copyTooShort(60 * MIN, slot));
+  assert.equal(at(80, 94 * MIN, 120 * MIN), 94, "a longer slot holds 8 minutes back");
+  // There and back: a comment let in at a moment is placed at that moment or before it, and time only goes forward.
+  let was = -1;
+  for (let m = 0; m <= 75; m += 0.5) {
+    const b = W.broadcastAt(m * MIN, slot, 70 * MIN);
+    assert.ok(b >= was && b >= m * MIN, `never back at ${m}`);
+    const c = W.copyAt(b, slot, 70 * MIN);
+    assert.ok(c <= m * MIN + 2 && c >= m * MIN - 2, `back to ${m}: ${c / MIN}`);
+    was = b;
+  }
+});
+
+test("which channels had ads: known, known not to, and not known (nothing guessed)", () => {
+  for (const n of ["10", "Network 10", "CBS", "NBC", "ABC", "Peacock Channel", "Bravo", "ITV1", "Nine Network"]) assert.equal(W.airedWithAds(n), true, n);
+  for (const n of ["BBC One", "Netflix", "Paramount+", "Disney+", "HBO", "PBS", "ABC TV", "Prime Video", "BBC iPlayer"]) assert.equal(W.airedWithAds(n), false, n);
+  for (const n of [null, undefined, "", " "]) assert.equal(W.airedWithAds(n), null);
+});
+
 test("watching together: what the last change says, for everyone in it", () => {
   assert.equal(W.changeLine({ what: "pause", by: "riley", mine: false, at: 0 }), "riley paused for everyone");
   assert.equal(W.changeLine({ what: "pause", by: "riley", mine: true, at: 0 }), "You paused for everyone");

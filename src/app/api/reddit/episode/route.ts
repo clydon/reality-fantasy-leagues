@@ -40,7 +40,7 @@ export const GET = apiRoute(async (req) => {
   if (!threads.length) return NextResponse.json(none, { headers: { "Cache-Control": "public, s-maxage=60" } });
   // Behind live (`from`, `to`): the kept copy around their place in the episode (migration 0461), else the newest.
   const win = windowOf(q);
-  const lists = await Promise.all(threads.map((t) => (win ? windowComments(t, win.from, win.to, base) : newestComments(t, base))));
+  const lists = await Promise.all(threads.map((t) => (win ? windowComments(t, win.from, win.to, base, 10) : newestComments(t, base))));
   const comments = lists.flat().sort((a, b) => a.at - b.at);
   const subs = [...new Set([...threads.map((t) => t.sub), ...(sub ? [sub] : [])])];
   return NextResponse.json({ threads, comments, subs, airAt }, { headers: { "Cache-Control": "public, s-maxage=20, stale-while-revalidate=60" } });

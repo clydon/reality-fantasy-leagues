@@ -65,6 +65,11 @@ async function up(pool, start) {
     const near = got.filter((c) => c.at <= moment && c.at >= moment - 60_000).length;
     check(near >= PER_MINUTE - 1, `the minute up to the moment is all there (${near} of about ${PER_MINUTE})`);
     check(got[got.length - 1].at >= w.to - MIN, "the newest in the window is there");
+    // With `before` (a show's: the last few on opening the chat), that many more from just before the window, oldest first.
+    const more = await windowComments(THREAD, w.from, w.to, undefined, 10);
+    const earlier = more.filter((c) => c.at < w.from);
+    check(more.length === got.length + 10 && earlier.length === 10 && earlier.every((c) => c.at > w.from - MIN), `10 before the window when asked (${earlier.length})`);
+    check(more.every((c, i) => i === 0 || c.at >= more[i - 1].at), "still oldest first");
   } finally {
     if (!process.argv.includes("--keep")) await down(pool);
     await pool.end();

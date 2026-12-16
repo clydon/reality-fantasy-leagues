@@ -6,7 +6,7 @@
 // real one):
 //   desk      a pasted address sets r/zt_survivor; a name that isn't one is refused (400)
 //   chat      Join the live airing: the chat brings comments from the episode's thread, a minute behind where alex is (the votes
-//             in), each stamped with alex's episode clock when it reached him (never ahead of him), a buried one never, swearing
+//             in; the last few from before he came in at once: check-watch-ads.js), each stamped with alex's episode clock when it reached him (never ahead of him), a buried one never, swearing
 //             masked; the seam's chip names r/zt_survivor, and the filter's Reddit switch takes them out (the couch's stay)
 //   pace      the default, Top 5: only a minute's five most upvoted; All (the panel's pace row): every comment, still a minute behind
 // Puts back the season's air time and the show's subreddit after. Local database only; zt rows only.
@@ -88,7 +88,7 @@ const check = (ok, what, detail = "") => {
     const n = await lines.count();
     check(n >= 2, `chat: more come as the minutes pass (${n})`);
     const ats = (await lines.evaluateAll((els) => els.map((e) => Number(e.getAttribute("data-reddit-at"))))).map((t) => Date.now() - t);
-    check(ats.every((ago) => ago >= 59_000 && ago <= 150_000), `chat: a minute behind where alex is, live (${ats.map((a) => Math.round(a / 1000)).join(", ")} s ago)`);
+    check(ats.every((ago) => ago >= 59_000 && ago <= 200_000), `chat: a minute behind where alex is, live (${ats.map((a) => Math.round(a / 1000)).join(", ")} s ago)`);
     // Top 5 (the default): one about every 12 s, each among the most upvoted of the minute before it came (the top third of 12).
     const byId = new Map(comments.map((c) => [c.id, c]));
     const saidIds = await lines.evaluateAll((els) => els.map((e) => e.getAttribute("data-reddit-id")));
