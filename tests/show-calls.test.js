@@ -243,7 +243,7 @@ test("an over/under on a count: Over the moment it passes the line, Under at the
 });
 
 test("who does a moment at a segment: from the rulebook's own words, anchored, several can be right", () => {
-  assert.equal(ask(BB, "who:nominationCeremonyPicked").question, "Who's picked at the Nomination Ceremony?");
+  assert.equal(ask(BB, "who:nominationCeremonyPicked").question, "Who's at risk at the Nomination Ceremony?");
   assert.equal(ask(CHALLENGE, "who:elimination").question, "Who goes into Elimination?", "the rulebook says it bare: for elimination");
   assert.equal(ask(TRAITORS, "who:missionStandout").question, "Who's credited with carrying a mission?");
   assert.equal(ask(SURVIVOR, "who:chosenForReward").question, "Who's chosen to join a reward?");

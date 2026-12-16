@@ -150,7 +150,9 @@ function segmentMoments(s, blocks) {
       // A pick that puts whoever it picks on the line builds only the moment it names (the user, 2026-11-28): being picked,
       // in the pick's own words and scored as being put on the line; not picked first, not passed over, and not a second
       // moment for the same fact (Big Brother's nominations, The Amazing Race's Driver's Seat).
-      yes('Picked', `Picked at ${the(n)}`, -0.5, `was picked at ${the(n)}${many}`);
+      // Said as what it does to them ("picked" alone could be a prize).
+      // (Short: past 36 letters a label is never asked as a question, show-calls.ts LONG_LABEL.)
+      yes('Picked', `At risk at ${the(n)}`, -0.5, `was put at risk at ${the(n)}${many}`);
     } else {
       yes('Picked', `Picked at ${the(n)}`, 1, `was picked at ${the(n)}${many}`);
       yes('PickedFirst', `Picked first at ${the(n)}`, 2, `was picked first at ${the(n)}`);

@@ -97,7 +97,7 @@ test("a pick says how many it picks, and too many picked is checked (2.8a); one 
   // A pick that puts whoever it picks on the line builds only the moment it names (the user, 2026-11-28): picked, in the pick's
   // own words, scored as being put on the line; nothing for being picked first or passed over, and no second moment for it.
   const ev = data.events.find((e) => e.id === "nomsPicked");
-  assert.deepEqual([ev.label, ev.defaultPoints, ev.tags], ["Picked at the Nominations", -0.5, ["danger"]]);
+  assert.deepEqual([ev.label, ev.defaultPoints, ev.tags], ["At risk at the Nominations", -0.5, ["danger"]]);
   assert.ok(!data.events.some((e) => /^noms(PickedFirst|NotPicked|AtRisk)$/.test(e.id)));
   assert.match(data.research.checklist.find((f) => f.key === "nomsPicked").description, /Nominations picks 2\.$/);
   const check = data.research.checks.find((k) => k.id === "nomsTooManyPicked");

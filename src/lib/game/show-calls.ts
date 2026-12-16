@@ -239,7 +239,7 @@ function timesScored(scored: Scored[], segment: string, ways: string[]): number 
 /* ---- A moment in a call's words ---- */
 
 // A moment's label, said of tonight: "Played an idol or advantage" → "plays an idol or advantage" (who) and "play ..." (how many);
-// "Picked at the Nomination Ceremony" → "'s picked at ..." and "are picked at ...". The labels are the rulebook's own verb phrases
+// "At risk at the Nomination Ceremony" → "'s at risk at ..." and "are at risk at ...". The labels are the rulebook's own verb phrases
 // (past tense, as research records them), so a few common verbs are turned to tonight's; any other stays as it's written.
 const VERBS: Record<string, [string, string]> = {
   sat: ["sits", "sit"], got: ["gets", "get"], went: ["goes", "go"], won: ["wins", "win"], earned: ["earns", "earn"], played: ["plays", "play"],

@@ -848,8 +848,8 @@ or removed", then "we might need to sharpen that prompt to tell it to make sure 
 sends someone home now says what being picked means (`picked`): leaves builds no moment of its own (leaving already scores), stays reads
 "Picked to stay at the Rose Ceremony". Both research questions ask for labels that stand alone; the scoring review names a moment that reads
 two ways and never removes it (tried: it took good ones out too). Asked for real: The Traitors Australia answered leaves, The Bachelor
-stays. tests/clear-moments.test.js. The Traitors Australia 3's was switched off by hand. Left: rulebooks made before this keep "Picked at
-..." until edited (only The Amazing Race's, where it's put at risk). "In danger of being murdered" is 479's label: measure first.
+stays. tests/clear-moments.test.js. The Traitors Australia 3's was switched off by hand. A pick that puts
+someone on the line says "At risk at the Nominations" (found by researching The Challenge fresh). "In danger of being murdered" is 479's label: measure first.
 
 **480. Joining a game whose every question has locked** (noticed 2026-12-15, from the user's screenshot: Andrew joined Season predictions
 after it locked). Every question there is asked once and closes at the game's start, so someone joining later has nothing to answer and

@@ -314,7 +314,7 @@
       },
       {
         "id": "nominationCeremonyPicked",
-        "label": "Picked at the Nomination Ceremony",
+        "label": "At risk at the Nomination Ceremony",
         "defaultPoints": -0.5,
         "tags": [
           "danger"
@@ -698,8 +698,8 @@
         {
           "key": "nominationCeremonyPicked",
           "type": "answer",
-          "description": "Picked at the Nomination Ceremony, this episode: yes, no, or unknown. Nomination Ceremony picks 3.",
-          "note": "picked at the Nomination Ceremony"
+          "description": "At risk at the Nomination Ceremony, this episode: yes, no, or unknown. Nomination Ceremony picks 3.",
+          "note": "at risk at the Nomination Ceremony"
         },
         {
           "key": "powerOfVetoCompetitionWon",

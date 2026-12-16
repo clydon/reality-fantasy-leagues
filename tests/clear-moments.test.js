@@ -54,3 +54,9 @@ test("a segment that doesn't say who takes part is everyone's, never lost", () =
   assert.equal((r.blocks ?? r.data).segments.at(-1).takesPart, "everyone");
   assert.match(r.warnings.map((w) => w.message).join(" "), /didn't say who takes part, so everyone/);
 });
+
+test("a pick that puts someone on the line says so", () => {
+  const b = base();
+  Object.assign(b.segments.at(-1), { id: "nominations", name: "Nominations", onTheLine: "atRisk" });
+  assert.deepEqual(momentsFor(b).filter((m) => m.from.segment === "nominations").map((m) => m.label), ["At risk at the Nominations"]);
+});

@@ -337,7 +337,7 @@
       },
       {
         "id": "driversSeatPicked",
-        "label": "Picked at the Driver's Seat",
+        "label": "At risk at the Driver's Seat",
         "defaultPoints": -0.5,
         "tags": [
           "danger"
@@ -666,8 +666,8 @@
         {
           "key": "driversSeatPicked",
           "type": "answer",
-          "description": "Picked at the Driver's Seat, this leg: yes, no, or unknown.",
-          "note": "picked at the Driver's Seat"
+          "description": "At risk at the Driver's Seat, this leg: yes, no, or unknown.",
+          "note": "at risk at the Driver's Seat"
         },
         {
           "key": "pitStopFirst",
