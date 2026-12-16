@@ -12,7 +12,7 @@
 //               each person's values, season_cast.props)
 //     season:   { phases: [{ id, name, starts: { type, n? }, changes: [], summary? }], finale?: { decidedBy, finalists?, summary? } },
 //     segments: [{ id, name, summary?, decidedBy, voters?, pickers?, takesPart?, decides?, onTheLine?, often, phase?, momentsOff?,
-//                  groupWin?, places?, skippedBy?, picks?, replaced?, oneMember?, pickedBy? }],
+//                  groupWin?, places?, skippedBy?, picks?, picked?, replaced?, oneMember?, pickedBy? }],
 //     waysOut:  [{ id, name, means, cause?: { segment } | ownChoice | medical | removed | story, winnerToo? }],
 //     twists:   [{ id, type, name, summary?, ...that type's answers (an advantage's cancelled? and onWhom?, a side trip's away?) }],
 //     customMoments: [{ id, label, short?, question?, uses?, during?: { segment } | { twist }, counted, per?, answeredBy, reliability?, exceptWinners?,
@@ -135,6 +135,11 @@ const OPT = {
     ['jury', 'A jury', "People already out, like Survivor's jury."],
     ['judges', 'The judges', ''],
     ['secretGroup', 'A secret group', 'Only people with a secret role, like the Traitors.'],
+  ],
+  // What being picked means, where the pick sends someone home: the one thing "someone picks, someone goes home" can't say.
+  picked: [
+    ['leaves', 'They go home', 'Whoever is picked is out: a murder, a firing.'],
+    ['stays', 'They stay', 'Whoever is picked is safe, and the rest are at risk: a rose, a place on the team.'],
   ],
   pickers: [
     ['onePerson', 'One person', 'The lead, the Head of Household, a coach.'],
@@ -360,7 +365,7 @@ const QUESTIONS = {
     takesPart: 'Who takes part?', decides: 'What does it decide?', onTheLine: "What's on the line?", often: 'How often?', phase: 'Which phase?',
     moments: 'What it scores', addMoment: 'Add a moment to it',
     groupWin: 'When a group wins it', places: 'How are 2nd and 3rd known?', skippedBy: 'Does a winning group skip it?',
-    picks: 'How many does it pick?', replaced: "Is whoever's saved replaced?", oneMember: 'Does one member of each team do it?',
+    picks: 'How many does it pick?', picked: 'Being picked means', replaced: "Is whoever's saved replaced?", oneMember: 'Does one member of each team do it?',
     pickedBy: 'Whose winner picks?',
   },
   wayOut: { name: "What's it called?", means: 'What does it mean?', cause: 'What causes it?', points: 'Suggested points', winnerToo: 'Does the winner get it too?' },
@@ -707,6 +712,10 @@ function blocksProblems(blocks) {
       if (s.decidedBy !== 'pick') add(`${at}.picks`, `${name}: how many it picks only goes with someone picking`);
       else if (!(Number.isInteger(s.picks) && s.picks >= 1 && s.picks <= 20)) add(`${at}.picks`, `${name}: how many it picks should be a whole number from 1 to 20`);
     }
+    if (s.picked !== undefined) {
+      if (s.decidedBy !== 'pick' || s.onTheLine !== 'goingHome') add(`${at}.picked`, `${name}: what being picked means only goes with a pick that sends someone home`);
+      else oneOf(`${at}.picked`, name, 'picked', s.picked, 'what being picked means');
+    }
     if (s.replaced !== undefined) {
       if (typeof s.replaced !== 'boolean') add(`${at}.replaced`, `${name}: whether whoever's saved is replaced should be yes or no`);
       else if (s.replaced && !(s.decidedBy === 'pick' && s.takesPart === 'atRisk' && s.onTheLine === 'safety')) add(`${at}.replaced`, `${name}: a replacement only goes with picking one of those at risk to keep them safe`);
@@ -931,7 +940,7 @@ function blocksProblems(blocks) {
 }
 
 // The optional refinements an item can carry (the header), and where blocksProblems locates each one.
-const REFINEMENTS = ['groupWin', 'places', 'skippedBy', 'winnerToo', 'cancelled', 'away', 'exceptWinners', 'picks', 'replaced', 'oneMember', 'onWhom', 'who', 'pickedBy'];
+const REFINEMENTS = ['groupWin', 'places', 'skippedBy', 'winnerToo', 'cancelled', 'away', 'exceptWinners', 'picks', 'picked', 'replaced', 'oneMember', 'onWhom', 'who', 'pickedBy'];
 const REFINED_AT = new RegExp(`^(segments|waysOut|twists|customMoments)\\[([^\\]]+)\\]\\.(${REFINEMENTS.join('|')})$`);
 
 /**

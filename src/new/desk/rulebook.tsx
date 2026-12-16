@@ -1130,9 +1130,12 @@ function SegmentSheet({ draft, id, onDone, onClose }: { draft: RulebookBlocks; i
     set("decidedBy", decidedBy);
     set("voters", decidedBy === "vote" ? str(item.voters) || "cast" : undefined);
     set("pickers", decidedBy === "pick" ? str(item.pickers) || "onePerson" : undefined);
+    if (decidedBy !== "pick") set("picked", undefined);
     set("decides", ["result", "judges", "headToHead"].includes(decidedBy) ? str(item.decides) || "winner" : undefined);
     set("takesPart", decidedBy !== "nobody" ? str(item.takesPart) || "everyone" : undefined);
   };
+  // What being picked means only goes with a pick that sends someone home; picked to leave builds no moments, so none is off.
+  const asksPicked = d === "pick" && item.onTheLine === "goingHome";
   const built = id ? momentsFor(draft, { includeOff: true }).filter((m) => m.from.segment === id && !m.custom) : [];
   const off = lst<string>(item.momentsOff);
   return (
@@ -1145,7 +1148,8 @@ function SegmentSheet({ draft, id, onDone, onClose }: { draft: RulebookBlocks; i
         {d === "pick" && <Choice data="pickers" label={q.pickers} value={str(item.pickers)} options={opts("pickers")} onChange={(v) => set("pickers", v)} />}
         {d !== "nobody" && <Choice data="takesPart" label={q.takesPart} value={str(item.takesPart)} options={opts("takesPart")} onChange={(v) => set("takesPart", v)} />}
         {["result", "judges", "headToHead"].includes(d) && <Choice data="decides" label={q.decides} value={str(item.decides)} options={opts("decides")} onChange={(v) => set("decides", v)} />}
-        {d !== "nobody" && <Choice data="onTheLine" label={q.onTheLine} value={str(item.onTheLine)} options={opts("onTheLine")} onChange={(v) => set("onTheLine", v)} />}
+        {d !== "nobody" && <Choice data="onTheLine" label={q.onTheLine} value={str(item.onTheLine)} options={opts("onTheLine")} onChange={(v) => { set("onTheLine", v); if (v !== "goingHome") set("picked", undefined); }} />}
+        {asksPicked && <Choice data="picked" label={q.picked} value={str(item.picked)} options={opts("picked")} onChange={(v) => { set("picked", v); if (v === "leaves") set("momentsOff", undefined); }} />}
         <Choice data="often" label={q.often} value={str(item.often)} options={opts("often")} onChange={(v) => { set("often", v); set("phase", v === "onePhase" ? str(item.phase) || "finale" : undefined); }} />
         {item.often === "onePhase" && <Choice data="phase" label={q.phase} value={str(item.phase)} options={opts("phase", draft)} onChange={(v) => set("phase", v)} />}
         {built.length > 0 && (

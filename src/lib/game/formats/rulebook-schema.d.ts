@@ -39,6 +39,8 @@ export interface RulebookSegment {
    *  Replacement in place of Picked, Picked first and Not picked. */
   replaced?: boolean;
   /** For a cast of pairs: one member of each team does it (The Amazing Race's Roadblock); research says which, the team scores. */
+  /** What being picked means, where the pick sends someone home. */
+  picked?: "leaves" | "stays";
   oneMember?: boolean;
   /** For one person picking: the segment whose winner picks (the Head of Household nominates; the Veto's winner holds the Veto
    *  meeting), so a screen can say who ("Angela holds the Veto"). */

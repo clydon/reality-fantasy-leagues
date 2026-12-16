@@ -131,11 +131,12 @@ function buildScoresPrompt({ show, season, airing = false, aired = 0, episodeCou
   parts.push(
     `These are the moments of ${what} that score in a fantasy game people play along with at home: things one person can do in ${aPart(part)} to earn or lose points. Answer two things: what the show has that none of these moments cover, and which rung of the ladder below each moment stands on, with how often it comes up. Search the web first: the show's wiki (its earlier seasons too: what the show does, not only this season), its network's pages, and recaps${aired ? ` of this season's ${aired === 1 ? 'first episode' : `first ${aired} episodes`}` : ''}. Then answer with ONE JSON object in the shape at the end. Nothing after the JSON.`,
     '',
-    'Four rules:',
+    'Five rules:',
     "1. No names and no results, anywhere. People read this before they've watched: never name anyone in the cast, and never say what happened in a particular episode. Describe what can happen, not what happened.",
     "2. Score by the ladder, nothing else. Every moment stands on one rung, chosen by the rung's test; its points are the rung's, plus its rarity step on earned or above. Judge what the moment is and how often the show produces it, never how a season or a person is going: the same moment stands on the same rung with the same rarity today, tomorrow and next season. A twist the show offers once a season (a mutiny, a coin flip, a one-time offer) takes rarity oneOff and scores 0: it's shown, never scored. A moment that isn't something one person did or had done to them (the tip is revealed, a guest complains, the weather turns) stands on nothing, and its why says so: it says nothing about anyone. When a moment always brings another with it for the same person in the same episode (winning the season means reaching the final; winning immunity means no votes against you at that vote), list the other's id in \"implies\": we price the bigger one so the two together are worth its rung, so never lower a rung for that yourself.",
-    "3. A missing moment is something a recap reliably reports about one person as yes or no, a count or an amount, in the show's own words (\"Got in a fight\", \"Called out an opponent\", \"Eliminated in a purge\"). Never a judgement call (\"funniest moment\"), never something these moments already cover, never something that can't happen on this show. Up to 12, the most telling first. For each, say whether this kind of moment has happened in earlier seasons of the show (anyone who's watched before would expect it) or is new to this season, and the first episode of this season it could happen in under the show's rules.",
-    '4. Anything that doesn\'t fit goes in "leftOut", one sentence each, with no names or results either, each with the first episode it concerns.',
+    "3. A missing moment is something a recap reliably reports about one person as yes or no, a count or an amount, in the show's own words (\"Got in a fight\", \"Called out an opponent\", \"Eliminated in a purge\"). Never a judgement call (\"funniest moment\"), never something these moments already cover, never something that can't happen on this show. Its label is clear on its own: someone who reads only those words knows what happened to that person and whether it was good or bad for them (\"Picked at the meeting\" fails: picked for what? \"Picked to go home at the meeting\" passes). Up to 12, the most telling first. For each, say whether this kind of moment has happened in earlier seasons of the show (anyone who's watched before would expect it) or is new to this season, and the first episode of this season it could happen in under the show's rules.",
+    '4. Score a moment by what the rulebook below says it means, never by a guess from its words. If a fan who reads only its words could take them two opposite ways (picked to stay, or picked to go home), score it as the rulebook means it and add "unclear": the two ways, in one short line. Only for a real double meaning: most moments have none.',
+    '5. Anything that doesn\'t fit goes in "leftOut", one sentence each, with no names or results either, each with the first episode it concerns.',
     '',
     "The ladder. Why it is built this way, so you never need to adjust a value: the week's biggest win (4) beats any two small edges (1 + 1), so whoever won the week is the week's top earner; the worst anyone can lose in a week (-3, plus a slip) is under one biggest win, and whoever leaves earns nothing more, so one bad week is at most one good week undone; what most of the field gets each week is small, and what one or two people get is 2 or more, so weekly totals differ instead of bunching.",
     ...LADDER.map((r) => `  ${r.id}: ${r.points > 0 ? '+' : ''}${r.points}. ${r.test}`),
@@ -165,7 +166,7 @@ function buildScoresPrompt({ show, season, airing = false, aired = 0, episodeCou
     'The shape:',
     '{',
     `  "schema": ${SCHEMA_VERSION},`,
-    '  "scores": { for EVERY moment listed above, by its id: { "rung": "<a rung id>", "rarity": "<a rarity id>", "points": only for perUnit, "implies": optional, ["<ids of moments this one always brings with it>"], "why": "one short line: which part of the test it meets" } },',
+    '  "scores": { for EVERY moment listed above, by its id: { "rung": "<a rung id>", "rarity": "<a rarity id>", "points": only for perUnit, "implies": optional, ["<ids of moments this one always brings with it>"], "unclear": only as rule 4 says, "why": "one short line: which part of the test it meets" } },',
     '  "add": [ what\'s missing: {',
     '    "id", "label": "the way a recap would say it",',
     '    "rung": "<a rung id>", "rarity": "<a rarity id>", "points": only for perUnit, "why": "one short line",',
@@ -361,6 +362,8 @@ function reviewScores(answer, blocks, { castNames = [], mark = null, episodeCoun
       rows.push(same);
       continue;
     }
+    // Said, never acted on: asked to switch such moments off, it took good ones out too, and both of a pair it called the same (2026-12-16).
+    if (typeof entry.unclear === 'string' && entry.unclear.trim()) warnings.push({ at: `scores.${m.id}.unclear`, message: `${m.label}: could be read two ways (${entry.unclear.trim().slice(0, 200)}). Reword it, or switch it off` });
     if (got.note) warnings.push({ at: `scores.${m.id}.rarity`, message: `${m.label}: ${got.note}` });
     // Added by hand and worth nothing: dropped, so it isn't asked about every episode for nothing.
     if (m.custom && got.rung === 'nothing') {

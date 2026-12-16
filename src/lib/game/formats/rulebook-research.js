@@ -144,6 +144,7 @@ function buildRulebookPrompt({ show, season, airing = false, through = null, tem
     '    "places": only when decides is topThree, ' + choices('places'),
     '    "skippedBy": only for a vote by the cast that a group\'s win keeps them out of: the id of the segment that group wins (the tribe that wins immunity skips Tribal Council)',
     '    "picks": only when decidedBy is pick and it always picks the same number: how many, a whole number (Head of Household nominates 2)',
+    '    "picked": only when decidedBy is pick and onTheLine is goingHome, what it means to be the one picked: ' + choices('picked'),
     '    "replaced": true only for a pick among those at risk (takesPart atRisk) that keeps one safe (onTheLine safety), when someone else is then put in their place (the Veto meeting\'s replacement nominee)',
     '    "oneMember": true only for a cast of pairs, when one member of each team does it alone (a Roadblock)',
     '    "pickedBy": only when one person picks (pickers onePerson) and that person is whoever won an earlier segment: its id (the Head of Household nominates; the Veto\'s winner holds the Veto meeting)',
@@ -168,7 +169,7 @@ function buildRulebookPrompt({ show, season, airing = false, through = null, tem
     '    for sideTrip: "oneIsCalled": "a journey", "who": ' + choices('tripWho') + ', "canGet": ' + choices('canGet', { many: true }) + ',',
     '      "away": (one side trip at most) ' + choices('away'),
     '  } ],',
-    '  "customMoments": [ things that can happen and are worth scoring that the segments, ways out and twists don\'t already cover (never a number of points: what each is worth is settled afterwards, on a ladder). Each one is something ONE person did or had done to them, that a recap would pin on them by name: never a happening of the show as a whole. Written the way a recap would say it ("Got in a fight"). Only what recaps report as yes or no, a count or an amount, never a judgement call ("funniest moment"): {',
+    '  "customMoments": [ things that can happen and are worth scoring that the segments, ways out and twists don\'t already cover (never a number of points: what each is worth is settled afterwards, on a ladder). Each one is something ONE person did or had done to them, that a recap would pin on them by name: never a happening of the show as a whole. Written the way a recap would say it ("Got in a fight"), and clear on its own: someone who reads only those words knows what happened to that person and whether it was good or bad for them. "Picked at the meeting" fails (picked for what?); "Picked to go home at the meeting" passes. Only what recaps report as yes or no, a count or an amount, never a judgement call ("funniest moment"): {',
     '    "id", "label",',
     '    "short": the label in one to three plain words that still read alone, as the name of a stats column under the part of the show it happens in ("Got in a fight": "Got in a fight"; "Cried on camera": "Cried"): never an abbreviation ("TC", "Imm.") or a phrase cut off part-way ("Received votes" of "Received votes and survived")',
     '    "during": optional: { "segment": "<id>" } or { "twist": "<id>" } when it only happens there,',
@@ -375,6 +376,12 @@ function reviewRulebook(answer, { castNames = [], keep = [] } = {}) {
         delete s[field];
         warnings.push({ at: `segments[${s.id}].${field}`, message: `${s.name}: left out ${field}, which doesn't go with ${s.decidedBy}` });
       }
+    }
+    // Who takes part, left unsaid: everyone, as it nearly always is. Without it the whole segment was lost (The Bachelor's rose ceremony
+    // and The Traitors' murder both came back without it, 2026-12-16).
+    if (s.takesPart === undefined && FIELDS_FOR.takesPart.includes(s.decidedBy)) {
+      s.takesPart = 'everyone';
+      warnings.push({ at: `segments[${s.id}].takesPart`, message: `${s.name}: it didn't say who takes part, so everyone` });
     }
   }
   // The jury vote that crowns the winner is the finale; as a segment it would build bottom-and-saved moments.

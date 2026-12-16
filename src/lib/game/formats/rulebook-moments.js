@@ -138,7 +138,15 @@ function segmentMoments(s, blocks) {
   } else if (s.decidedBy === 'pick') {
     // How many it picks, when the rulebook says (Big Brother's 2 nominees: 2.8a), so research knows how many to name.
     const many = Number.isInteger(s.picks) ? ` (${s.picks} ${s.picks === 1 ? 'is' : 'are'} picked)` : '';
-    if (s.onTheLine === 'atRisk') {
+    if (s.onTheLine === 'goingHome' && s.picked === 'leaves') {
+      // Whoever is picked is out, and leaving is its own moment (the way out it causes): a second one for the same fact scored it
+      // twice, and "Picked at the Traitors' Turret" read as being made a Traitor (the user, 2026-12-15).
+    } else if (s.onTheLine === 'goingHome' && s.picked === 'stays') {
+      // Picked is safe, so it says so: "picked" alone could be either.
+      yes('Picked', `Picked to stay at ${the(n)}`, 1, `was picked to stay at ${the(n)}${many}`);
+      yes('PickedFirst', `Picked first to stay at ${the(n)}`, 2, `was the first picked to stay at ${the(n)}`);
+      yes('NotPicked', `Not picked to stay at ${the(n)}`, -1, `wasn't picked to stay at ${the(n)}`);
+    } else if (s.onTheLine === 'atRisk') {
       // A pick that puts whoever it picks on the line builds only the moment it names (the user, 2026-11-28): being picked,
       // in the pick's own words and scored as being put on the line; not picked first, not passed over, and not a second
       // moment for the same fact (Big Brother's nominations, The Amazing Race's Driver's Seat).

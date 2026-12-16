@@ -843,12 +843,13 @@ before its draft, Your moves tabs for a waiting stage, and a later stage's team 
 
 ### Start a game
 
-**481. A pick that sends someone home scores the same thing twice** (the user, 2026-12-15: "Picked at the traitors turret should 100% either
-be renamed or removed"). A segment decided by a pick builds Picked, Picked first and Not picked; where a way out is caused by that segment
-(The Traitors' Turret, Murdered), being picked is the murder again, and "picked" reads as being made a Traitor. Switched off by hand on The
-Traitors Australia 3 (its segment's momentsOff, from the desk; every other result unchanged). Still to do: a new season's rulebook will build
-them again. Not simply never built: at a rose ceremony being picked is staying. So the rulebook has to say which a pick means, or ask. The
-user's other thought, "in danger of being murdered", is 479's label, whose first step is measuring how often recaps say it.
+**481. Moments that can't be read two ways: built** (the user, 2026-12-15 and 16: "Picked at the traitors turret should 100% either be renamed
+or removed", then "we might need to sharpen that prompt to tell it to make sure the moment text can not be ambiguous"). A segment whose pick
+sends someone home now says what being picked means (`picked`): leaves builds no moment of its own (leaving already scores), stays reads
+"Picked to stay at the Rose Ceremony". Both research questions ask for labels that stand alone; the scoring review names a moment that reads
+two ways and never removes it (tried: it took good ones out too). Asked for real: The Traitors Australia answered leaves, The Bachelor
+stays. tests/clear-moments.test.js. The Traitors Australia 3's was switched off by hand. Left: rulebooks made before this keep "Picked at
+..." until edited (only The Amazing Race's, where it's put at risk). "In danger of being murdered" is 479's label: measure first.
 
 **480. Joining a game whose every question has locked** (noticed 2026-12-15, from the user's screenshot: Andrew joined Season predictions
 after it locked). Every question there is asked once and closes at the game's start, so someone joining later has nothing to answer and

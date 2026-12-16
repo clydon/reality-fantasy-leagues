@@ -317,7 +317,7 @@ function compileRulebook(blocks, { aliases = {}, id, reader, base, phaseStarts =
       const picked = !!seg && seg.decidedBy === 'pick' && seg.replaced !== true && Number.isInteger(seg.picks) && (m.id === `${seg.id}Picked` || m.id === `${seg.id}AtRisk`);
       // A pick someone can go home by: "picked at the Turret" alone reads either way (picked as a Traitor, or to be murdered: The Traitors
       // Australia 3's three Traitors each lost a point for it, 2026-12-15), so what the pick is goes with the question.
-      const whatPick = !!seg && seg.decidedBy === 'pick' && seg.onTheLine === 'goingHome' && typeof seg.summary === 'string' && !!seg.summary.trim() && /(Picked|PickedFirst|NotPicked)$/.test(m.id);
+      const whatPick = !!seg && seg.decidedBy === 'pick' && seg.onTheLine === 'goingHome' && !seg.picked && typeof seg.summary === 'string' && !!seg.summary.trim() && /(Picked|PickedFirst|NotPicked)$/.test(m.id);
       field({ key: m.ask.key, type: 'answer', description: `${m.label}${alone ? ` on their own, not as part of a ${groups.singular}` : ''}, this ${part}: yes, no, or unknown.${picked ? ` ${seg.name} picks ${seg.picks}.` : ''}${whatPick ? ` ${seg.name}: ${seg.summary}` : ''}`, note: lowerFirst(m.label) });
       own = Y(m.ask.key);
     } else if ((m.ask.type === 'integer' || m.ask.type === 'number') && m.ask.when) {
