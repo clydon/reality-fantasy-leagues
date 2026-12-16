@@ -843,6 +843,16 @@ before its draft, Your moves tabs for a waiting stage, and a later stage's team 
 
 ### Start a game
 
+**482. An auction and a hat draw on a season that's aired** (found 2026-12-15, starting a game of every kind against computer players on a
+finished season: `scripts/dev-test/games-with-bots.js rehearse --spoilers`). Start a game offers both at your own pace and neither works.
+Auction: the bidding closes the moment it opens (AuctionLogic.due reads the first episode as aired), so you're given a team unasked; and its
+checks read who's still in from the whole season (`status === 'active'` in ready, validateBids and bot-logic.js auctionBids), so a refused bid
+says "X is already out" of somebody who leaves later: **a spoiler**. Out of a hat: DrawLogic.ready and its deal read the same status, so a
+finished season deals nobody, and one part-way through deals only from those left at the latest results: a spoiler too. The fix is the snake
+draft's: the cast as it stood before the game's start (draftCopy, GhostLogic.draftPool). Until then, hold both off at your own pace. Also seen
+on the Games tab that day: "Pick a survivor for Episode 2" on The Traitors, and "All set" over games still waiting for your team or answers.
+[M · engine]
+
 **481. Moments that can't be read two ways: built** (the user, 2026-12-15 and 16: "Picked at the traitors turret should 100% either be renamed
 or removed", then "we might need to sharpen that prompt to tell it to make sure the moment text can not be ambiguous"). A segment whose pick
 sends someone home now says what being picked means (`picked`): leaves builds no moment of its own (leaving already scores), stays reads
