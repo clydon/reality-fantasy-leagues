@@ -184,7 +184,7 @@ function twistMoments(t, blocks) {
     }
     if (secret && t.canSwitch === 'recruited') {
       make('Recruited', `Recruited as a ${secret}`, 3);
-      yes('TurnedDown', 'Turned down the offer', 1, `turned down the offer to become a ${secret}`);
+      yes('TurnedDown', `Refused to become a ${secret}`, 1, `was offered the chance to become a ${secret} and refused`);
     }
     if (secret && t.revealed === 'atFinale') make('MadeFinale', `Reached the finale as a ${secret}`, 3);
   } else if (t.type === 'advantage') {
@@ -322,7 +322,7 @@ const SEGMENT_SHORT = {
 const TWIST_SHORT = {
   Got: 'Got one', Played: 'Played one', CancelledVotes: 'Cancelled votes', SavedBy: 'Saved by one', SavedSomeone: 'Saved someone',
   UsedAgainst: 'Used on them', ExtraVote: 'Extra vote', SkippedTask: 'Skipped a task', SavedByOther: 'Saved by another', PlayedOnSomeone: 'Played on someone',
-  WentHomeHolding: 'Went home with one', Recruited: 'Recruited', TurnedDown: 'Turned down', MadeFinale: 'Made the finale', CameBack: 'Came back',
+  WentHomeHolding: 'Went home with one', Recruited: 'Recruited', TurnedDown: 'Refused', MadeFinale: 'Made the finale', CameBack: 'Came back',
   SentHomeAgain: 'Sent home again', Arrived: 'Arrived', WonWayBack: 'Won way back', Went: 'Went', CameBackWithAdvantage: 'Came back with one',
   LostSomething: 'Lost something',
 };

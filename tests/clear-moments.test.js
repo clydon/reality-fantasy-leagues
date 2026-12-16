@@ -60,3 +60,11 @@ test("a pick that puts someone on the line says so", () => {
   Object.assign(b.segments.at(-1), { id: "nominations", name: "Nominations", onTheLine: "atRisk" });
   assert.deepEqual(momentsFor(b).filter((m) => m.from.segment === "nominations").map((m) => m.label), ["At risk at the Nominations"]);
 });
+
+test("refusing to become a Traitor says what was refused", () => {
+  const b = base();
+  b.twists = [{ id: "sides", name: "Traitors and Faithful", type: "secretRole", summary: "Some are secretly Traitors.", roles: ["Traitor", "Faithful"], canSwitch: "recruited", revealed: "whenTheyLeave" }];
+  const m = momentsFor(b).find((x) => x.id === "sidesTurnedDown");
+  assert.equal(m.label, "Refused to become a Traitor");
+  assert.match(m.ask.question, /who was offered the chance to become a Traitor and refused\?/);
+});
