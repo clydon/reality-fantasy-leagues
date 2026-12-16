@@ -9,6 +9,7 @@
 //             past the clock (a skipper who said No); 64:00: up to minute 49
 //   again     closed and opened: the choice kept, and the last few there again
 //   ads       With ads: nothing past minute 39 left; Live TV: no choice
+//   none      no thread and no subreddit: the question is on the Start and the clock's sheet all the same
 //   quiet     a channel with no ads of its own (--network="BBC One"): no choice at all
 // Puts back what it changes on the season and the show. Local database only; zt rows only.
 //
@@ -175,13 +176,26 @@ const check = (ok, what, detail = "") => {
     check((await p.locator('[role="dialog"] [data-watch-ads]').count()) === 0, "ads: Live TV has no choice");
     await p.locator('[data-mode="stream"]').click();
 
+    const fresh = async () => {
+      const clear = () => p.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith("gys-watch")).forEach((k) => localStorage.removeItem(k)));
+      await clear();
+      await p.goto(`${BASE}/`, { waitUntil: "load" });
+      await p.waitForTimeout(4000); // "/" goes on to the hub by itself
+      await clear();
+      await p.goto(url, { waitUntil: "load" });
+      await p.locator('[data-watch-start] [data-start="stream"]').waitFor({ timeout: 30000 });
+    };
+    await pool.query("UPDATE shows SET subreddit = NULL WHERE id = $1", [showId]);
+    await fresh();
+    await p.waitForTimeout(1500);
+    check((await p.locator("[data-watch-start] [data-watch-ads]").count()) === 1, "none: no thread, and the question's on the Start");
+    await shot("8-no-thread");
+    await p.locator('[data-start="set"]').click();
+    await p.waitForTimeout(700);
+    check((await p.locator('[role="dialog"] [data-watch-ads]').count()) === 1, "none: and on the clock's sheet");
+
     await network("BBC One");
-    await p.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith("gys-watch")).forEach((k) => localStorage.removeItem(k)));
-    await p.goto(`${BASE}/`, { waitUntil: "load" });
-    await p.waitForTimeout(4000); // "/" goes on to the hub by itself
-    await p.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith("gys-watch")).forEach((k) => localStorage.removeItem(k)));
-    await p.goto(url, { waitUntil: "load" });
-    await p.locator('[data-watch-start] [data-start="stream"]').waitFor({ timeout: 30000 });
+    await fresh();
     await p.waitForTimeout(5000);
     check((await p.locator("[data-watch-ads]").count()) === 0, "quiet: a channel with no ads of its own has no choice");
     const errs = b.errors.filter((e) => !e.includes("/score-it"));

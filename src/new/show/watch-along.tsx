@@ -397,7 +397,7 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
   const ownClock = mode !== "live" || together;
   const copyMs = ownClock && withAds !== false && ads.none ? (ads.lengths[n] ?? copyGuess) : null;
   const redditWin = redditAir != null && ownClock ? redditWindow(redditAir + broadcastAt(pos, runtimeMs, copyMs)) : null;
-  // Read from the Start on: whether there's a thread says whether the ads matter (the choice there).
+  // Read from the Start on, so the chat has its comments as it opens.
   const redditRead = useRedditEpisode(seasonId, n, phase !== "end", redditWin);
   const reddit = redditRead.data;
   const redditPick = useRedditPick({ season: seasonId ?? "", n });
@@ -1264,9 +1264,10 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
   });
   // The couch's lines still past your clock (they come as you reach them).
   const waitingPast = couchId ? Math.max(0, (info?.count ?? 0) - lines.filter((r) => !r.mine).length) : 0;
-  // Only where it changes something: a thread to place, a channel with ads, an episode that aired in a slot.
+  // On a channel with ads, for an episode that aired in a slot. Thread or not: one can be pasted once you're in (hidden until then,
+  // the user couldn't find it: 2026-12-16). Once its slot's length has read: the guess comes from it.
   const adsChoice =
-    reddit?.threads.length && withAds !== false && header.release !== "binge" ? (
+    runMin && withAds !== false && header.release !== "binge" ? (
       <AdsChoice
         ads={ads}
         typed={ads.lengths[n] ?? null}
