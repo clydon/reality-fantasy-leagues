@@ -100,6 +100,8 @@ const check = (ok, what, detail = "") => {
     const from = await p.locator("[data-watch-from]").waitFor({ timeout: 30000 }).then(() => true, () => false);
     check(from && (await p.locator("[data-sport-score]").allTextContents()).every((t) => !/\d/.test(t)), "first time in: Watch from, no score shown");
     if (from) await p.locator('[data-watch-other="live"]').click();
+    // Going live shows the score: it asks first (BACKLOG 471).
+    if (from) await p.getByRole("button", { name: "Show it" }).click();
     await p.locator("[data-sport-score]").first().waitFor({ timeout: 30000 });
     await p.waitForFunction(() => document.querySelectorAll("[data-sport-score]").length === 2 && !/–/.test(document.querySelector("[data-sport-score]").textContent), null, { timeout: 30000 }).catch(() => {});
     const at = world.replay.at();

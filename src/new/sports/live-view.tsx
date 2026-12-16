@@ -18,7 +18,7 @@ import { paths } from "../routes";
 import { Layer } from "../ui/live-layer";
 import { Avatar } from "../ui/bars";
 import { ChatFilterPanel, ChatPane, CouchPlate, FilterSwitch, MyBubble, RedditChatLine, RedditPaceRow, RedditThreads, Seam, useRedditPace, type RedditPaceValue, useChatScroll, useRedditOff, useSplit } from "../ui/live-chat";
-import { FoldButton, FoldCard, FoldMark, JustNow, gameMark, useFolds, type FoldChange, type FoldLineProps } from "../ui/fold";
+import { FoldButton, FoldCard, FoldGroup, FoldMark, JustNow, gameMark, useFolds, type FoldChange, type FoldLineProps } from "../ui/fold";
 import { usePushedPage } from "../ui/page";
 import { Sheet } from "../ui/sheet";
 import { toast } from "../ui/toast";
@@ -1279,74 +1279,82 @@ function YourGames({ league, event, sides, on, held, couchId, moment, beat, stam
   }, [folds]);
 
   const loading = mine.length > 0 && !games.length && !(reads.length && reads.every((r) => r.data));
+  const draw = (card: Card) => {
+    if (card.call) {
+      const c = card.call.call!;
+      return (
+        <CallCard key={card.key} strip fold={{ folds, id: card.key }} league={league} leagueId={card.call.leagueId} couchId={couchId} sides={sides} text={c.text} by={{ name: c.by, userId: c.byId, mine: !!me && c.byId === me }} when={stamp(c.at) ?? "Pre"} at={at} beat={beat} onState={report} />
+      );
+    }
+    const g = card.game!;
+    const pick = sides.find((s) => s.id === pickOf(g.leagueId)) ?? null;
+    const near = g.you ? g.table.filter((r) => Math.abs(r.place - g.you!.place) <= 1 || r.place === 1).slice(0, 4) : g.table.slice(0, 4);
+    const { letters, color } = gameMark(g.leagueId, g.name);
+    const line: FoldLineProps = {
+      mark: <FoldMark color={color}>{letters}</FoldMark>,
+      name: g.name,
+      fact: held ? `${pick ? `You picked ${pick.abbr ?? pick.short} · ` : ""}its table waits for your moment` : pick ? `You picked ${pick.abbr ?? pick.short}` : `${g.players} playing`,
+      place: g.you && !held ? { big: ordinalOf(g.you.place), small: `of ${g.players}` } : null,
+    };
+    return (
+      <FoldCard key={card.key} id={card.key} folds={folds} line={line} attrs={{ "data-sport-line": g.leagueId }}>
+        {(f) => (
+          <article data-sport-card={g.leagueId} className="relative rounded-[12px] bg-card p-4">
+            {seasonOf(g.leagueId) && (
+              <button type="button" data-sport-card-open aria-label={`Open ${g.name}`} onClick={() => nav.push(paths.gamePage(seasonOf(g.leagueId)!, g.leagueId))} className="absolute inset-0 rounded-[12px] focus-visible:outline-2 focus-visible:outline-foreground" />
+            )}
+            <div className="pointer-events-none relative flex items-center gap-2">
+              <b className="type-caption min-w-0 truncate text-[19px]">{g.name}</b>
+              {f.just && <JustNow />}
+              <span className="ml-auto flex flex-none items-center gap-1">
+                {on && <small className="text-[12px] font-bold uppercase tracking-[.08em] text-live">Live</small>}
+                {seasonOf(g.leagueId) && <ChevronRight className="size-4 self-center text-muted-foreground" aria-hidden />}
+              </span>
+              <span className="pointer-events-auto">
+                <FoldButton onFold={f.fold} label={g.name} />
+              </span>
+            </div>
+            {held ? (
+              <p data-sport-card-held className="mt-1 text-[14px] leading-snug text-muted-foreground">
+                {pick ? `Your call: ${pick.short}. ` : ""}Its table waits until the game&rsquo;s reached you.
+              </p>
+            ) : (
+              g.you && (
+                <p className="mt-1 text-[14px] text-muted-foreground">
+                  <b className="text-foreground">{ordinalOf(g.you.place)}</b> of {g.players}
+                  {pick ? ` · your call: ${pick.short}` : ""}
+                </p>
+              )
+            )}
+            <ol className={`mt-2.5 ${held ? "hidden" : ""}`}>
+              {near.map((r) => (
+                <li key={r.playerId} className={`flex items-center gap-2.5 py-1.5 text-[15px] ${r.you ? "font-bold" : ""}`}>
+                  <span className="type-num w-6 text-muted-foreground">{r.rank}</span>
+                  <Avatar id={r.userId ?? r.playerId} name={r.name} size={24} />
+                  <span className="min-w-0 flex-1 truncate">{r.you ? "You" : r.name}</span>
+                  <span className="type-num tabular-nums">{fmt(r.total)}</span>
+                </li>
+              ))}
+            </ol>
+          </article>
+        )}
+      </FoldCard>
+    );
+  };
+  // One keyed list, so a call that closes keeps its card as it moves under the games (four or more behind one line: FoldGroup).
+  const drawn = cards.filter((c) => c.call).map((c) => ({ key: c.key, el: draw(c), open: isOpen(c.call!) }));
+  const stack = [
+    ...drawn.filter((c) => c.open).map((c) => c.el),
+    <FoldGroup key="games" folds={folds} items={cards.filter((c) => c.game).map((c) => ({ id: c.key, name: c.game!.name, el: draw(c) }))} />,
+    ...drawn.filter((c) => !c.open).map((c) => c.el),
+  ];
   return (
     <section data-sport-cards aria-label="Players, and your games and calls on this game" className="mx-4 mt-3 flex flex-col gap-1.5">
       <FoldCard id={PLAYERS} folds={folds} line={playersLine(cast)} attrs={{ "data-players-fold": "" }}>
         {(f) => <PlayersCard league={league} game={players.game} sides={sides} now={cast} lines={players.lines} here={players.here} onFold={f.fold} just={f.just} />}
       </FoldCard>
       {loading && <div aria-busy className="h-14 animate-pulse rounded-[12px] bg-card" />}
-      {cards.map((card) => {
-        if (card.call) {
-          const c = card.call.call!;
-          return (
-            <CallCard key={card.key} strip fold={{ folds, id: card.key }} league={league} leagueId={card.call.leagueId} couchId={couchId} sides={sides} text={c.text} by={{ name: c.by, userId: c.byId, mine: !!me && c.byId === me }} when={stamp(c.at) ?? "Pre"} at={at} beat={beat} onState={report} />
-          );
-        }
-        const g = card.game!;
-        const pick = sides.find((s) => s.id === pickOf(g.leagueId)) ?? null;
-        const near = g.you ? g.table.filter((r) => Math.abs(r.place - g.you!.place) <= 1 || r.place === 1).slice(0, 4) : g.table.slice(0, 4);
-        const { letters, color } = gameMark(g.leagueId, g.name);
-        const line: FoldLineProps = {
-          mark: <FoldMark color={color}>{letters}</FoldMark>,
-          name: g.name,
-          fact: held ? `${pick ? `You picked ${pick.abbr ?? pick.short} · ` : ""}its table waits for your moment` : pick ? `You picked ${pick.abbr ?? pick.short}` : `${g.players} playing`,
-          place: g.you && !held ? { big: ordinalOf(g.you.place), small: `of ${g.players}` } : null,
-        };
-        return (
-          <FoldCard key={card.key} id={card.key} folds={folds} line={line} attrs={{ "data-sport-line": g.leagueId }}>
-            {(f) => (
-              <article data-sport-card={g.leagueId} className="relative rounded-[12px] bg-card p-4">
-                {seasonOf(g.leagueId) && (
-                  <button type="button" data-sport-card-open aria-label={`Open ${g.name}`} onClick={() => nav.push(paths.gamePage(seasonOf(g.leagueId)!, g.leagueId))} className="absolute inset-0 rounded-[12px] focus-visible:outline-2 focus-visible:outline-foreground" />
-                )}
-                <div className="pointer-events-none relative flex items-center gap-2">
-                  <b className="type-caption min-w-0 truncate text-[19px]">{g.name}</b>
-                  {f.just && <JustNow />}
-                  <span className="ml-auto flex flex-none items-center gap-1">
-                    {on && <small className="text-[12px] font-bold uppercase tracking-[.08em] text-live">Live</small>}
-                    {seasonOf(g.leagueId) && <ChevronRight className="size-4 self-center text-muted-foreground" aria-hidden />}
-                  </span>
-                  <span className="pointer-events-auto">
-                    <FoldButton onFold={f.fold} label={g.name} />
-                  </span>
-                </div>
-                {held ? (
-                  <p data-sport-card-held className="mt-1 text-[14px] leading-snug text-muted-foreground">
-                    {pick ? `Your call: ${pick.short}. ` : ""}Its table waits until the game&rsquo;s reached you.
-                  </p>
-                ) : (
-                  g.you && (
-                    <p className="mt-1 text-[14px] text-muted-foreground">
-                      <b className="text-foreground">{ordinalOf(g.you.place)}</b> of {g.players}
-                      {pick ? ` · your call: ${pick.short}` : ""}
-                    </p>
-                  )
-                )}
-                <ol className={`mt-2.5 ${held ? "hidden" : ""}`}>
-                  {near.map((r) => (
-                    <li key={r.playerId} className={`flex items-center gap-2.5 py-1.5 text-[15px] ${r.you ? "font-bold" : ""}`}>
-                      <span className="type-num w-6 text-muted-foreground">{r.rank}</span>
-                      <Avatar id={r.userId ?? r.playerId} name={r.name} size={24} />
-                      <span className="min-w-0 flex-1 truncate">{r.you ? "You" : r.name}</span>
-                      <span className="type-num tabular-nums">{fmt(r.total)}</span>
-                    </li>
-                  ))}
-                </ol>
-              </article>
-            )}
-          </FoldCard>
-        );
-      })}
+      {stack}
     </section>
   );
 }

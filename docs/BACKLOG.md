@@ -843,6 +843,11 @@ before its draft, Your moves tabs for a waiting stage, and a later stage's team 
 
 ### Start a game
 
+**484. The watch along's games behind one line: built, push waits** (the user, 2026-12-15: "the watch along should have a games expander so we
+don't have a ton of game cluttering the view"). Four games or more are one line ("10 games" over their names) that opens the list and
+stays as left for the night; folded, a game that moves says so on it and opens its card beneath for 8 s. One part for both live views
+(src/new/ui/fold.tsx FoldGroup). check-watch-games-fold.js. Seen on the sports view too (four games on one game). Noticed there: check-sport-live.js fails seven lines with or without this (a game is a fold line now, not an open card; no Reddit comments arrive in the fixture). [S]
+
 **483. A question about the episode needs a game moment, or a player moment with its subject** (the user, 2026-12-15, from Rotating host on
 The Traitors Australia 3: "The host's questions: Voted with the majority", Yes or No: "it asks predictions that have no subject, they are
 player moments rather than game moments ... game moments should be shown in places where player moments show (or that player moments need a

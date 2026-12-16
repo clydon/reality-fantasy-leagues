@@ -3,7 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Info } from "lucide-react";
 import type { LiveGames, LiveSeen, ScoreIt } from "../data";
-import { FoldButton, FoldCard, FoldMark, JustNow, gameMark, useFolds, type FoldChange, type FoldItem, type FoldLineProps } from "../ui/fold";
+import { FoldButton, FoldCard, FoldGroup, FoldMark, JustNow, gameMark, useFolds, type FoldChange, type FoldItem, type FoldLineProps } from "../ui/fold";
 import { CastFace, firstOf, segmentOfEvent } from "./live-view";
 import { CastCard, CastRail, tonightOf, type Going } from "./live-cast-card";
 
@@ -457,7 +457,7 @@ export type StackCall = { id: string; line: FoldLineProps; waiting: boolean; cha
 
 /**
  * The watch along's top (docs/PLAN-watch-along-split.md W2): the cast card pinned first, tonight's calls (newest first: they're the
- * moment's, and folded they're a line each), then your games, each a fold line that opens to its card. `night`: the season and episode, for what you open or fold yourself. `show`: the chat's call line asking for its card (a new
+ * moment's, and folded they're a line each), then your games, each a fold line that opens to its card (four or more behind one line: FoldGroup). `night`: the season and episode, for what you open or fold yourself. `show`: the chat's call line asking for its card (a new
  * `n` each time): it opens and comes into view.
  */
 export function LiveStack({ night, n, games, sc, cast = null, calls, after, show }: { night: string; n: number; games: LiveGames["games"]; sc: ScoreIt | null; cast?: { results: LiveSeen[]; onOpen: (name: string) => void; seasonId: string; couchId: string | null; at: string } | null; calls: StackCall[]; after?: React.ReactNode; show?: { id: string; n: number } | null }) {
@@ -486,11 +486,11 @@ export function LiveStack({ night, n, games, sc, cast = null, calls, after, show
       {(f) => c.card({ onFold: f.fold, just: f.just })}
     </FoldCard>
   ));
-  const gameEls = games.map((g) => (
+  const gameEls = games.map((g) => ({ id: `g:${g.leagueId}`, name: g.name, el: (
     <FoldCard key={g.leagueId} id={`g:${g.leagueId}`} folds={folds} line={gameLine(g, sc, n)} attrs={{ "data-game-line": g.leagueId }}>
       {(f) => <Card game={g} sc={sc} results={cast?.results ?? []} onFace={cast ? cast.onOpen : undefined} fold={{ onFold: f.fold, just: f.just }} />}
     </FoldCard>
-  ));
+  ) }));
   return (
     <div ref={box} data-live-stack className="mx-4 mt-3 flex flex-col gap-1.5">
       {castId && (
@@ -499,7 +499,7 @@ export function LiveStack({ night, n, games, sc, cast = null, calls, after, show
         </FoldCard>
       )}
       {callEls}
-      {gameEls}
+      <FoldGroup folds={folds} items={gameEls} />
       {after}
     </div>
   );

@@ -203,7 +203,7 @@ async function rehearse(args) {
   process.exitCode = bad ? 1 : 0;
 }
 
-module.exports = { plan };
+module.exports = { plan, draftAs };
 if (require.main === module) {
   const args = process.argv.slice(2);
   const opt = (k) => args.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3);

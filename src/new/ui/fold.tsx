@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ChevronDown, CircleHelp, Check } from "lucide-react";
+import { ChevronDown, CircleHelp, Check, Gamepad2 } from "lucide-react";
 import type { CallLineStatus } from "./live-chat";
 
 // The live views' folding (docs/PLAN-watch-along-split.md W2), one part for a show's watch along and a sport's live view: every card
@@ -9,7 +9,7 @@ import type { CallLineStatus } from "./live-chat";
 // The rules: a call waiting on you opens full, outlined; a card that just changed says so on its line (a light sweeps it, the
 // points count up, "+5" floats off, its chip pops), then opens itself for 8 s with the change marked and a line draining, and
 // folds; one card opens itself at a time, and nothing opens itself over a call waiting on you (the change says itself on its line).
-// Whatever you open or fold yourself stays so for the night. Folding moves only the top: the chat's pane never changes size.
+// Whatever you open or fold yourself stays so for the night. Four games or more are one line of their own (FoldGroup), opened by a tap. Folding moves only the top: the chat's pane never changes size.
 // Reduced motion: it all simply switches.
 
 /** How long a card that just changed stays open by itself, and how long its line says the change. */
@@ -49,6 +49,8 @@ function writeKept(night: string, open: Record<string, boolean>) {
 export interface Folds {
   isOpen: (id: string) => boolean;
   toggle: (id: string) => void;
+  /** A group's line (FoldGroup): folding it folds whatever you'd opened inside it too, each back to folding by the rules. */
+  toggleGroup: (id: string, inside: string[]) => void;
   /** Opened by your say (a call's line in the chat, a touch inside a card that opened itself): kept open, as a tap on its line would. */
   open: (id: string) => void;
   /** The change its line says now, with `n` new each time (it replays the line's motion). */
@@ -110,15 +112,17 @@ export function useFolds(night: string, items: FoldItem[]): Folds {
     return () => clearTimeout(t);
   }, [nextEnd]);
   const isOpen = (id: string) => kept[id] ?? (waitingIds.has(id) || firstIds.has(id) || (auto?.id === id && auto.phase === "open"));
-  const say = (id: string, to: boolean) => {
+  const say = (id: string, to: boolean, forget: string[] = []) => {
     const open = { ...kept, [id]: to };
+    for (const x of forget) delete open[x];
     setMine({ night, open });
     writeKept(night, open);
-    if (auto?.id === id) setAuto(null);
+    if (auto && (auto.id === id || forget.includes(auto.id))) setAuto(null);
   };
   return {
     isOpen,
     toggle: (id) => say(id, !isOpen(id)),
+    toggleGroup: (id, inside) => say(id, !isOpen(id), isOpen(id) ? inside : []),
     open: (id) => kept[id] !== true && say(id, true),
     said: (id) => said[id] ?? null,
     auto: (id) => auto?.id === id && auto.phase === "open" && kept[id] === undefined,
@@ -230,13 +234,59 @@ export function FoldCard({ id, folds, line, folded, outline = false, children, a
   );
 }
 
-function FoldLine({ mark, name, fact, place, right, said, onOpen }: FoldLineProps & { said: (FoldChange & { n: number }) | null; onOpen: () => void }) {
+/** Your games fold into one line from here up: fewer are a line each, as short as the line that would hold them. */
+const GROUP_FROM = 4;
+const GROUP = "games";
+
+/**
+ * Your games in a live view, as one line once there are several ("10 games" over their names; the user, 2026-12-15: "a games expander
+ * so we don't have a ton of game cluttering the view"). A tap opens the list under it and it stays so for the night. Folded, it
+ * speaks for them: a game that moves says so on this line (the sweep, "Outlast · Linnea +5", its new place), then that game's card
+ * opens itself beneath for its 8 s and goes; several at once say how many.
+ */
+export function FoldGroup({ folds, items }: { folds: Folds; items: { id: string; name: string; el: React.ReactNode }[] }) {
+  if (items.length < GROUP_FROM) return <>{items.map((i) => i.el)}</>;
+  const open = folds.isOpen(GROUP);
+  const moved = open ? [] : items.flatMap((i) => { const s = folds.said(i.id); return s ? [{ name: i.name, s }] : []; });
+  const last = moved.length ? moved.reduce((a, b) => (b.s.n > a.s.n ? b : a)) : null;
+  const what = last && (last.s.line ?? last.s.plus);
+  const said = !last ? null : moved.length > 1 ? { key: "", n: last.s.n, line: `${moved.length} games moved` } : { key: "", n: last.s.n, line: what ? `${last.name} · ${what}` : last.name, chip: last.s.chip, plus: last.s.plus };
+  return (
+    <div data-fold-games={open ? "1" : "0"} className="flex flex-col [&_[data-fold]]:!animate-none">
+      <FoldLine
+        mark={
+          <FoldMark color="var(--color-secondary)">
+            <Gamepad2 className="text-foreground" />
+          </FoldMark>
+        }
+        name={`${items.length} games`}
+        fact={open ? "" : items.map((i) => i.name).join(" · ")}
+        said={said}
+        open={open}
+        onOpen={() => folds.toggleGroup(GROUP, items.map((i) => i.id))}
+      />
+      {items.map((i) => {
+        const shown = open || folds.isOpen(i.id);
+        return (
+          <div key={i.id} data-fold-in={shown ? "1" : "0"} inert={!shown} aria-hidden={!shown || undefined} className={`grid transition-[grid-template-rows,opacity] duration-[340ms] ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:transition-none ${shown ? "opacity-100" : "opacity-0"}`} style={{ gridTemplateRows: shown ? "1fr" : "0fr" }}>
+            <div className="min-h-0 overflow-hidden">
+              <div className="pt-1.5">{i.el}</div>
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function FoldLine({ mark, name, fact, place, right, said, open = false, onOpen }: FoldLineProps & { said: (FoldChange & { n: number }) | null; open?: boolean; onOpen: () => void }) {
+  const text = said?.line || fact;
   const moving = said && !still();
   return (
     <button
       type="button"
       data-fold-line
-      aria-expanded={false}
+      aria-expanded={open}
       onClick={onOpen}
       className="nd-press relative flex min-h-[52px] w-full items-center gap-2.5 overflow-hidden rounded-[12px] bg-card py-1.5 pl-2.5 pr-1.5 text-left"
     >
@@ -245,7 +295,7 @@ function FoldLine({ mark, name, fact, place, right, said, onOpen }: FoldLineProp
       {mark}
       <span className="min-w-0 flex-1">
         <b className="block truncate text-[15px] font-bold leading-tight">{name}</b>
-        <small data-fold-fact className="block truncate text-[12.5px] text-muted-foreground">{said?.line || fact}</small>
+        {text && <small data-fold-fact className="block truncate text-[12.5px] text-muted-foreground">{text}</small>}
       </span>
       <span className="flex flex-none items-center gap-1 text-right">
         {said?.chip ? (
@@ -270,7 +320,7 @@ function FoldLine({ mark, name, fact, place, right, said, onOpen }: FoldLineProp
           {said.plus}
         </b>
       )}
-      <ChevronDown className="size-[18px] flex-none text-muted-foreground" aria-hidden />
+      <ChevronDown className={`size-[18px] flex-none text-muted-foreground transition-transform duration-[340ms] ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:transition-none ${open ? "rotate-180" : ""}`} aria-hidden />
     </button>
   );
 }
