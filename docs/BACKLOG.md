@@ -843,6 +843,13 @@ before its draft, Your moves tabs for a waiting stage, and a later stage's team 
 
 ### Start a game
 
+**481. A pick that sends someone home scores the same thing twice** (the user, 2026-12-15: "Picked at the traitors turret should 100% either
+be renamed or removed"). A segment decided by a pick builds Picked, Picked first and Not picked; where a way out is caused by that segment
+(The Traitors' Turret, Murdered), being picked is the murder again, and "picked" reads as being made a Traitor. Switched off by hand on The
+Traitors Australia 3 (its segment's momentsOff, from the desk; every other result unchanged). Still to do: a new season's rulebook will build
+them again. Not simply never built: at a rose ceremony being picked is staying. So the rulebook has to say which a pick means, or ask. The
+user's other thought, "in danger of being murdered", is 479's label, whose first step is measuring how often recaps say it.
+
 **480. Joining a game whose every question has locked** (noticed 2026-12-15, from the user's screenshot: Andrew joined Season predictions
 after it locked). Every question there is asked once and closes at the game's start, so someone joining later has nothing to answer and
 stays on 0 all season, and nothing says so before they join. Not decided: say it on the join sheet, don't offer it, or let a late joiner
