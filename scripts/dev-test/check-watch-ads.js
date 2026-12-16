@@ -2,7 +2,7 @@
 // comments on opening the chat, in a show's watch along, at --width. On new-fixture.js's ZT Survivor 51 with Episode --ep aired two
 // days ago in a 90-minute slot on a channel with ads, as alex, on their own clock, with a stand-in Reddit (fake-reddit.js: a comment
 // each minute of the airing, "ZT aired 44" at minute 44):
-//   start     "Ads in your copy?" on the Start, Yes (watched or skipped) as it stands; No brings the length, guessed at 1:10:00
+//   start     "Watching a live recording with ads?" on the Start, Yes (watched or skipped) as it stands; No brings the length, guessed at 1:10:00
 //   back      set to 40:00: at least 5 comments within seconds, not an empty chat
 //   place     they run up to minute 44 of the airing (45 less the minute's wait), never past it; each stamped at or before 40:00
 //   length    20:00 typed is said to be too short and changes nothing; 1:30:00, the slot's, that it has the ads, and nothing runs
@@ -106,7 +106,7 @@ const check = (ok, what, detail = "") => {
     const box = p.locator("[data-watch-start] [data-watch-ads]");
     await box.waitFor({ timeout: 40000 });
     await p.waitForTimeout(1500);
-    check((await box.getAttribute("data-watch-ads")) === "with", "start: Ads in your copy? Yes as it stands");
+    check((await box.getAttribute("data-watch-ads")) === "with", "start: Watching a live recording with ads? Yes as it stands");
     await shot("1-start-with-ads");
     await box.locator('[data-ads="none"]').click();
     const len = box.locator("[data-ads-length]");

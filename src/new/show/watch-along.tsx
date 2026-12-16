@@ -2277,13 +2277,13 @@ function AdsChoice({ ads, typed, guess, slotMs, onChange }: { ads: Ads; typed: n
   return (
     <div data-watch-ads={ads.none ? "none" : "with"} className={`rounded-[10px] bg-secondary px-3 ${ads.none ? "" : "pb-1 flow-root"}`}>
       <b id="watch-ads-ask" className="block pt-3 text-[16px] leading-tight">
-        Ads in your copy?
+        Watching a live recording with ads?
       </b>
       <div role="radiogroup" aria-labelledby="watch-ads-ask" className="mb-2 mt-2 grid grid-cols-2 rounded-[8px] bg-background p-0.5">
         {([false, true] as const).map((none) => (
           <button key={String(none)} type="button" role="radio" aria-checked={ads.none === none} data-ads={none ? "none" : "with"} onClick={() => onChange({ none })} className={`nd-press h-[52px] rounded-[6px] text-[15.5px] font-bold leading-tight transition-colors ${ads.none === none ? "bg-edge text-foreground" : "text-muted-foreground"}`}>
             {none ? "No" : "Yes"}
-            <small className="block text-[13px] font-medium leading-tight">{none ? "none at all" : "watched or skipped"}</small>
+            <small className="block text-[13px] font-medium leading-tight">{none ? "no ads at all" : "watched or skipped"}</small>
           </button>
         ))}
       </div>
