@@ -843,6 +843,21 @@ before its draft, Your moves tabs for a waiting stage, and a later stage's team 
 
 ### Start a game
 
+**483. A question about the episode needs a game moment, or a player moment with its subject** (the user, 2026-12-15, from Rotating host on
+The Traitors Australia 3: "The host's questions: Voted with the majority", Yes or No: "it asks predictions that have no subject, they are
+player moments rather than game moments ... game moments should be shown in places where player moments show (or that player moments need a
+subject)"). A season's moments are labelled for a person's row ("Voted against the majority"); asked as a yes or no they're about nobody,
+and most are a yes every week. Where it shows: Rotating host's card and Prop bets' sheet (bases.json's lists are Survivor's, so fitMoments
+fills them from the season's moments in the rulebook's order); the Prediction sheet's, Betting pool's and Parlay's second and third
+questions (askAbout: "Who does it: Voted to end the game?", "Does it happen: Voted to banish again?"); Does it happen? and the suggested
+questions in Start a game. Second fault, same code: the swap takes the biggest-scoring moment (biggestFirst), which on The Traitors is one
+that only happens at the finale, asked every episode. Wanted, for any show: (1) a question that stands alone, with a subject ("Does anyone win
+a shield?", "Does a Traitor get banished?", "Who wins a shield?"), from the same clear-label rule as 481, or the show research writing each
+moment's question beside its label; (2) only what a recap would say, isn't a near-certain yes, and can happen that episode; (3) the ways out
+offered as yes or no too (ownQuestion refuses one: pageFacts' moments leave them out, though the engine settles `banishedAsTraitor` from the
+exit). Stand-ins made by hand that day, as the pattern to aim for: the user's Prediction sheet and Betting pool on that season. [M · start a
+game, rulebooks]
+
 **482. An auction and a hat draw on a season that's aired** (found 2026-12-15, starting a game of every kind against computer players on a
 finished season: `scripts/dev-test/games-with-bots.js rehearse --spoilers`). Start a game offers both at your own pace and neither works.
 Auction: the bidding closes the moment it opens (AuctionLogic.due reads the first episode as aired), so you're given a team unasked; and its
