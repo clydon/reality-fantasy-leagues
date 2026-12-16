@@ -2,10 +2,11 @@
 // comments on opening the chat, in a show's watch along, at --width. On new-fixture.js's ZT Survivor 51 with Episode --ep aired two
 // days ago in a 90-minute slot on a channel with ads, as alex, on their own clock, with a stand-in Reddit (fake-reddit.js: a comment
 // each minute of the airing, "ZT aired 44" at minute 44):
-//   start     "Your copy" on the Start, With ads as it stands; No ads brings the length, guessed at 1:10:00
+//   start     "Ads in your copy?" on the Start, Yes (watched or skipped) as it stands; No brings the length, guessed at 1:10:00
 //   back      set to 40:00: at least 5 comments within seconds, not an empty chat
 //   place     they run up to minute 44 of the airing (45 less the minute's wait), never past it; each stamped at or before 40:00
-//   length    64:00 typed: up to minute 49; 20:00 typed is said to be too short and changes nothing
+//   length    20:00 typed is said to be too short and changes nothing; 1:30:00, the slot's, that it has the ads, and nothing runs
+//             past the clock (a skipper who said No); 64:00: up to minute 49
 //   again     closed and opened: the choice kept, and the last few there again
 //   ads       With ads: nothing past minute 39 left; Live TV: no choice
 //   quiet     a channel with no ads of its own (--network="BBC One"): no choice at all
@@ -105,7 +106,7 @@ const check = (ok, what, detail = "") => {
     const box = p.locator("[data-watch-start] [data-watch-ads]");
     await box.waitFor({ timeout: 40000 });
     await p.waitForTimeout(1500);
-    check((await box.getAttribute("data-watch-ads")) === "with", "start: Your copy, With ads as it stands");
+    check((await box.getAttribute("data-watch-ads")) === "with", "start: Ads in your copy? Yes as it stands");
     await shot("1-start-with-ads");
     await box.locator('[data-ads="none"]').click();
     const len = box.locator("[data-ads-length]");
@@ -139,6 +140,10 @@ const check = (ok, what, detail = "") => {
     await p.waitForTimeout(300);
     check(/Too short/.test((await sheet.locator("[data-ads-line]").textContent()) ?? ""), "length: 20:00 is said to be too short");
     await shot("5-too-short");
+    await sheet.locator("[data-ads-length]").fill("13000");
+    await sheet.locator("[data-ads-length]").press("Enter");
+    check(/it has the ads/.test((await sheet.locator("[data-ads-line]").textContent()) ?? ""), "length: 1:30:00, the slot's, is said to have the ads");
+    check(await until(async () => (await last()) <= 40), `length: then nothing past your clock (${await last()})`);
     await sheet.locator("[data-ads-length]").fill("10400");
     await sheet.locator("[data-ads-length]").press("Enter");
     await p.waitForTimeout(400);

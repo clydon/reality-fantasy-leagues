@@ -2255,7 +2255,9 @@ function EndPanel({ show, episode: n, info, games, onBack, onKeepWatching }: { s
 
 /**
  * Whether your copy has the ads (the user, 2026-12-16), on the Start and the clock's sheet: without them, Reddit's comments are
- * placed by the episode's length as your player has it, guessed until you type it. One connected panel; the length comes with No ads.
+ * placed by the episode's length as your player has it, guessed until you type it. Someone skipping a recording's ads says Yes: their
+ * player's time counts them, so their clock set from it is already the airing's (stretched too, comments would come early). So does
+ * someone whose stream plays ads: the clock here runs on through them. Only a copy with none at all says No, and its length comes.
  */
 function AdsChoice({ ads, typed, guess, slotMs, onChange }: { ads: Ads; typed: number | null; guess: number | null; slotMs: number; onChange: (a: { none?: boolean; length?: number | null }) => void }) {
   const shown = typed ?? guess;
@@ -2263,6 +2265,8 @@ function AdsChoice({ ads, typed, guess, slotMs, onChange }: { ads: Ads; typed: n
   const [draft, setDraft] = useState<string | null>(null);
   const ms = draft?.trim() ? parseRuntime(draft) : shown;
   const short = ms != null && copyTooShort(ms, slotMs);
+  const full = ms != null && ms >= slotMs * 0.95;
+  const tvMin = Math.round(slotMs / 60_000);
   const keep = () => {
     if (draft === null) return;
     const v = draft.trim() ? parseRuntime(draft) : null;
@@ -2271,16 +2275,17 @@ function AdsChoice({ ads, typed, guess, slotMs, onChange }: { ads: Ads; typed: n
     setDraft(null);
   };
   return (
-    <div data-watch-ads={ads.none ? "none" : "with"} className="rounded-[10px] bg-secondary pl-4 pr-2">
-      <div className="flex min-h-[60px] items-center gap-3">
-        <b className="flex-1 text-[16px]">Your copy</b>
-        <div role="radiogroup" aria-label="Your copy" className="grid w-[200px] flex-none grid-cols-2 rounded-[8px] bg-background p-0.5">
-          {([false, true] as const).map((none) => (
-            <button key={String(none)} type="button" role="radio" aria-checked={ads.none === none} data-ads={none ? "none" : "with"} onClick={() => onChange({ none })} className={`nd-press h-11 rounded-[6px] text-[14.5px] font-bold transition-colors ${ads.none === none ? "bg-edge text-foreground" : "text-muted-foreground"}`}>
-              {none ? "No ads" : "With ads"}
-            </button>
-          ))}
-        </div>
+    <div data-watch-ads={ads.none ? "none" : "with"} className={`rounded-[10px] bg-secondary px-3 ${ads.none ? "" : "pb-1 flow-root"}`}>
+      <b id="watch-ads-ask" className="block pt-3 text-[16px] leading-tight">
+        Ads in your copy?
+      </b>
+      <div role="radiogroup" aria-labelledby="watch-ads-ask" className="mb-2 mt-2 grid grid-cols-2 rounded-[8px] bg-background p-0.5">
+        {([false, true] as const).map((none) => (
+          <button key={String(none)} type="button" role="radio" aria-checked={ads.none === none} data-ads={none ? "none" : "with"} onClick={() => onChange({ none })} className={`nd-press h-[52px] rounded-[6px] text-[15.5px] font-bold leading-tight transition-colors ${ads.none === none ? "bg-edge text-foreground" : "text-muted-foreground"}`}>
+            {none ? "No" : "Yes"}
+            <small className="block text-[13px] font-medium leading-tight">{none ? "none at all" : "watched or skipped"}</small>
+          </button>
+        ))}
       </div>
       {ads.none && (
         <form
@@ -2291,9 +2296,9 @@ function AdsChoice({ ads, typed, guess, slotMs, onChange }: { ads: Ads; typed: n
           className="flex min-h-[64px] items-center gap-3 border-t border-border py-2"
         >
           <label htmlFor="watch-copy-length" className="min-w-0 flex-1">
-            <b className="block text-[16px] leading-tight">Full length</b>
+            <b className="block text-[16px] leading-tight">How long is it?</b>
             <small data-ads-line role={short ? "alert" : undefined} className={`block text-[13px] leading-snug ${short ? "text-foreground" : "text-muted-foreground"}`}>
-              {short ? `Too short: it was ${Math.round(slotMs / 60_000)} min on TV` : typed != null ? `${Math.round(slotMs / 60_000)} min on TV with ads` : guess != null ? "Our guess. Your player shows it" : "Your player shows it"}
+              {short ? `Too short: it was ${tvMin} min on TV` : full ? `As long as on TV (${tvMin} min): it has the ads` : typed != null ? `${tvMin} min on TV with ads` : guess != null ? "Our guess. Check your player" : "Your player shows it"}
             </small>
           </label>
           <input
