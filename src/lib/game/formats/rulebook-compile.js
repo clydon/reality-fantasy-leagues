@@ -315,7 +315,10 @@ function compileRulebook(blocks, { aliases = {}, id, reader, base, phaseStarts =
         (list(m.also).length > 0 || moments.some((x) => x.id === `${seg.id}GroupWon`));
       // How many a pick picks (2.8a), on whoever it picks: picked, or put at risk when that's what being picked does.
       const picked = !!seg && seg.decidedBy === 'pick' && seg.replaced !== true && Number.isInteger(seg.picks) && (m.id === `${seg.id}Picked` || m.id === `${seg.id}AtRisk`);
-      field({ key: m.ask.key, type: 'answer', description: `${m.label}${alone ? ` on their own, not as part of a ${groups.singular}` : ''}, this ${part}: yes, no, or unknown.${picked ? ` ${seg.name} picks ${seg.picks}.` : ''}`, note: lowerFirst(m.label) });
+      // A pick someone can go home by: "picked at the Turret" alone reads either way (picked as a Traitor, or to be murdered: The Traitors
+      // Australia 3's three Traitors each lost a point for it, 2026-12-15), so what the pick is goes with the question.
+      const whatPick = !!seg && seg.decidedBy === 'pick' && seg.onTheLine === 'goingHome' && typeof seg.summary === 'string' && !!seg.summary.trim() && /(Picked|PickedFirst|NotPicked)$/.test(m.id);
+      field({ key: m.ask.key, type: 'answer', description: `${m.label}${alone ? ` on their own, not as part of a ${groups.singular}` : ''}, this ${part}: yes, no, or unknown.${picked ? ` ${seg.name} picks ${seg.picks}.` : ''}${whatPick ? ` ${seg.name}: ${seg.summary}` : ''}`, note: lowerFirst(m.label) });
       own = Y(m.ask.key);
     } else if ((m.ask.type === 'integer' || m.ask.type === 'number') && m.ask.when) {
       field(askField(m.ask));

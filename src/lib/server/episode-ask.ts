@@ -1,10 +1,10 @@
 import { randomBytes } from "crypto";
 import { askedAs } from "@/lib/game/show-asked.js";
 import { researchFromPaste, researchItems, resolveSeasonResearchContext } from "@db/episode-research.js";
-import { buildQuestion, makeBook, planParts, toPayload } from "@/lib/game/formats/answer-codes.js";
+import { buildQuestion, makeBook, planParts, toPayload, mendAddress } from "@/lib/game/formats/answer-codes.js";
 import { capRecap, plainHeadline, plainRecap } from "@/lib/game/recap-text";
 import { pagesFor } from "@/lib/game/sources/index.js";
-import { asksOn, createAsk, noteOnAsk, refuseAsk, serverRand, type Ask, type Book } from "./ai-asks";
+import { asksOn, createAsk, noteOnAsk, refuseAsk, serverRand, type Ask, type Book, bringHome } from "./ai-asks";
 import { saveBrief } from "./ai-briefs";
 import { isSuperAdminUser, isUuid, type SessionUser } from "./auth-helpers";
 import { couchFillsResults, sendResults, withdrawResults, withNobodyOut, type SubmittedFact } from "./community-results";
@@ -403,6 +403,19 @@ export async function landEpisodeAsk(ask: Ask): Promise<"in" | "refused"> {
   }
   await noteOnAsk(ask.id, { filed });
   return "in";
+}
+
+/** ChatGPT's reply, copied, when the link in it came broken: the address is mended and lands as the tap would have. */
+export async function pasteReply(user: SessionUser, seasonId: string, couchId: string | null, n: unknown, text: unknown): Promise<EpisodeAsk> {
+  const s = await scopeOf(user, seasonId, couchId, n);
+  const address = typeof text === "string" && text.length < 50_000 ? mendAddress(text) : null;
+  if (!address) throw new HttpError(400, "That isn't ChatGPT's answer. Copy the whole reply, then try again.");
+  const run = /[?&]r=([A-Z0-9]+)-/.exec(address)?.[1] ?? "";
+  const asked = (await asksOn(KIND, seasonId, s.n)).find((a) => a.run === run && a.userId === user.id);
+  if (!asked) throw new HttpError(400, "That's the answer to another question. Copy the last reply, then try again.");
+  const out = await bringHome(address);
+  if (out.state === "in" && out.ask) await landEpisodeAsk(out.ask);
+  return episodeAsk(user, seasonId, couchId, s.n);
 }
 
 /** Undo what you last brought in: its results stop counting, and the write-up goes back to what it was. */

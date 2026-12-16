@@ -132,6 +132,15 @@ function checkFacts({ live = [], held = [], sources = [], again = false }) {
       });
     }
   if (again) {
+    // Two moments that can't both be so (picked, not picked): one thing told two ways, so one choice. `pair`: the other's key.
+    for (const m of out) {
+      if (m.mark !== 'missed' || m.kind !== 'event') continue;
+      const other = /NotPicked$/.test(m.eventType || '') ? m.eventType.replace(/NotPicked$/, 'Picked') : /Picked$/.test(m.eventType || '') ? m.eventType.replace(/Picked$/, 'NotPicked') : null;
+      const was = other && out.find((x) => x.inGames && x.kind === 'event' && x.eventType === other && keyOf(x).split('|')[1] === keyOf(m).split('|')[1]);
+      if (!was) continue;
+      Object.assign(m, { pair: was.key, pick: !was.locked });
+      Object.assign(was, { pair: m.key, mark: 'wrong', pick: !was.locked });
+    }
     const exits = out.filter((m) => (m.kind === 'elimination' || m.kind === 'noexit') && (m.mark === 'missed' || m.mark === 'wrong'));
     if (exits.some((m) => m.mark === 'missed') && exits.some((m) => m.mark === 'wrong')) for (const m of exits) Object.assign(m, { pick: false, exits: true });
   }

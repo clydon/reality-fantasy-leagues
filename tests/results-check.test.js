@@ -136,3 +136,15 @@ test("looked up again: missed, wrong, differs and not mentioned, each kind of re
   assert.equal(desk.find((m) => m.name === "Fay").mark, "ok");
   assert.equal(desk.some((m) => m.kind === "role"), false);
 });
+
+test("looked up again: picked and not picked are one choice, the new answer's taken unless an admin set the old", () => {
+  const f = (name, eventType) => ({ kind: "event", name, eventType, method: null, units: null, juryVotes: null, postMerge: false });
+  const go = (locked) => checkFacts({ live: [{ ...f("Alex", "turretPicked"), id: "f1", locked }], held: [f("Alex", "turretPicked")], sources: [{ id: "again", own: [f("Alex", "turretNotPicked"), f("Bo", "turretNotPicked")], onHeld: [f("Alex", "turretNotPicked")], onOthers: {} }], again: true });
+  const by = (l, n, e) => l.find((m) => m.name === n && m.eventType === e);
+  const free = go(false);
+  assert.equal(by(free, "Alex", "turretPicked").pair, by(free, "Alex", "turretNotPicked").key);
+  assert.deepEqual([by(free, "Alex", "turretPicked").pick, by(free, "Alex", "turretNotPicked").pick], [true, true]);
+  assert.equal(by(free, "Bo", "turretNotPicked").pair, undefined);
+  const set = go(true);
+  assert.deepEqual([by(set, "Alex", "turretPicked").pick, by(set, "Alex", "turretNotPicked").pick], [false, false]);
+});

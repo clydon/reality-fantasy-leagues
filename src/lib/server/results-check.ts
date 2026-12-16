@@ -85,6 +85,8 @@ export interface CheckMoment extends Fact {
   clash?: true;
   /** The old answer and the new one don't agree on who left: never ticked by itself. */
   exits?: true;
+  /** Its opposite in the other answer ("Picked", "Not picked"): one choice between the two. */
+  pair?: string;
 }
 
 export interface CheckSource {
@@ -239,6 +241,8 @@ export async function checkResults(user: SessionUser, seasonId: string, nIn: unk
   let held: Fact[] = [];
   const marks: CheckedFact[] = [];
   let uncovered = 0;
+  /** What each moment is worth on this show. */
+  const worth = new Map<string, unknown>();
   let ai: ResultsCheck["ai"] = { can: askBotConfigured, state: "off", asked: 0, looks: [] };
   /** The AI's looks counted in this read (their runs): ones taken before (`ask`), then one taken now (`ai`). */
   const looks: string[] = [];
@@ -248,6 +252,7 @@ export async function checkResults(user: SessionUser, seasonId: string, nIn: unk
       format: { data?: { research?: { checklist?: { key: string }[]; episodeFields?: { key: string }[] }; exitMethods?: string[] }; hasMerge?: boolean };
     };
     const data = ctx.format.data;
+    for (const e of (data as { events?: { id: string; defaultPoints?: unknown }[] } | undefined)?.events ?? []) worth.set(e.id, e.defaultPoints);
     const checklist = data?.research?.checklist;
     if (checklist) {
       const episodeFields = data?.research?.episodeFields ?? [];
@@ -359,6 +364,10 @@ export async function checkResults(user: SessionUser, seasonId: string, nIn: unk
         marks.push(...checkFacts({ live: inGames, held, sources: each, again: !!fresh }));
       }
     }
+  }
+  // A new moment worth nothing on this show changes nobody's score: not something to decide.
+  if (fresh) {
+    for (const m of marks) if (m.mark === "missed" && m.kind === "event" && !m.pair && worth.get(m.eventType ?? "") === 0) Object.assign(m, { mark: "unchecked", pick: false });
   }
   // Whoever the new answer says both about: shown, never ticked by itself.
   const clashing = new Set<string>();

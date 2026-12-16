@@ -1,0 +1,166 @@
+{
+ "exitMethods": [
+  "Banished as a Faithful",
+  "Banished as a Traitor",
+  "Murdered",
+  "Left the Game",
+  "Removed from the Game",
+  "Finalist",
+  "Winner",
+  "Other"
+ ],
+ "checklist": [
+  {
+   "key": "leftTheGame",
+   "type": "answer",
+   "description": "Did this person leave the game permanently in THIS episode?"
+  },
+  {
+   "key": "exitMethod",
+   "type": "exitMethod",
+   "description": "How they left, if they left. Null if they did not leave."
+  },
+  {
+   "key": "missionScore",
+   "type": "integer",
+   "nullable": true,
+   "description": "This episode, what did each person score at the Mission? This person's amount as a number, with a decimal for part of one (6⅔ is 6.67, never a shorthand like 6.2); 0 if none, null if unknown."
+  },
+  {
+   "key": "missionSharedReward",
+   "type": "answer",
+   "description": "Shared the reward from the Mission, this episode: yes, no, or unknown."
+  },
+  {
+   "key": "wonMissionMoney",
+   "type": "integer",
+   "nullable": true,
+   "description": "This episode, how much for each person: contributed to money earned in a mission at the Mission? This person's amount as a number, with a decimal for part of one (6⅔ is 6.67, never a shorthand like 6.2); 0 if none, null if unknown."
+  },
+  {
+   "key": "wonSeerPower",
+   "type": "answer",
+   "description": "Won the Seer power, this episode: yes, no, or unknown."
+  },
+  {
+   "key": "accusedAtRoundTable",
+   "type": "answer",
+   "description": "Accused at the Round Table, this episode: yes, no, or unknown."
+  },
+  {
+   "key": "receivedAccusations",
+   "type": "integer",
+   "nullable": true,
+   "description": "This episode, how many times did each person: received multiple accusations at the Round Table? This person's number; 0 if none, null if unknown."
+  },
+  {
+   "key": "publiclyDefendedSomeone",
+   "type": "integer",
+   "nullable": true,
+   "description": "This episode, how many times did each person: publicly defended another player at the Round Table? This person's number; 0 if none, null if unknown."
+  },
+  {
+   "key": "publiclyAccusedSomeone",
+   "type": "integer",
+   "nullable": true,
+   "description": "This episode, how many times did each person: publicly accused another player at the Round Table? This person's number; 0 if none, null if unknown."
+  },
+  {
+   "key": "revealedSuspicion",
+   "type": "answer",
+   "description": "Named a specific player as their main suspicion, this episode: yes, no, or unknown."
+  },
+  {
+   "key": "traitorsTurretPicked",
+   "type": "answer",
+   "description": "Picked at the Traitors' Turret, this episode: yes, no, or unknown."
+  },
+  {
+   "key": "traitorsTurretPickedFirst",
+   "type": "answer",
+   "description": "Picked first at the Traitors' Turret, this episode: yes, no, or unknown."
+  },
+  {
+   "key": "traitorsTurretNotPicked",
+   "type": "answer",
+   "description": "Not picked at the Traitors' Turret, this episode: yes, no, or unknown."
+  },
+  {
+   "key": "traitorsAndFaithfulTurnedDown",
+   "type": "answer",
+   "description": "Turned down the offer, this episode: yes, no, or unknown."
+  },
+  {
+   "key": "shieldsGot",
+   "type": "answer",
+   "description": "Got a shield, this episode: yes, no, or unknown."
+  },
+  {
+   "key": "shieldsPlayed",
+   "type": "answer",
+   "description": "Played a shield, this episode: yes, no, or unknown."
+  },
+  {
+   "key": "shieldsSavedBy",
+   "type": "answer",
+   "description": "Saved by a shield, this episode: yes, no, or unknown."
+  },
+  {
+   "key": "intrudersArrived",
+   "type": "answer",
+   "description": "Arrived partway through, this episode: yes, no, or unknown."
+  },
+  {
+   "key": "votedToEndGame",
+   "type": "answer",
+   "description": "Voted to end the game, this episode: yes, no, or unknown."
+  },
+  {
+   "key": "votedToBanishAgain",
+   "type": "answer",
+   "description": "Voted to banish again, this episode: yes, no, or unknown."
+  },
+  {
+   "key": "selectedAsInitialTraitor",
+   "type": "answer",
+   "description": "Selected as an original Traitor, this episode: yes, no, or unknown."
+  },
+  {
+   "key": "receivedSeerRevelation",
+   "type": "answer",
+   "description": "Learned another player's true identity, this episode: yes, no, or unknown."
+  },
+  {
+   "key": "roundTableAttended",
+   "type": "answer",
+   "description": "Was this person at Round Table this episode, able to be voted for?"
+  },
+  {
+   "key": "roundTableVotesReceived",
+   "type": "integer",
+   "nullable": true,
+   "description": "How many votes this person got at Round Table: 0 if they were there and got none, null if they weren't there."
+  },
+  {
+   "key": "roundTableVotedFor",
+   "type": "string",
+   "nullable": true,
+   "description": "Who this person voted for at Round Table, their full name as in the list; null if they didn't vote."
+  },
+  {
+   "key": "isTraitor",
+   "type": "answer",
+   "description": "Was this person a Traitor at this episode's vote (or, with no vote, by the end of it)? Recaps tell the audience who they are. 'no' for a Faithful."
+  },
+  {
+   "key": "becameTraitor",
+   "type": "answer",
+   "description": "Did they START playing as a Traitor in THIS episode, chosen by the show (not recruited by other Traitors)? 'no' if they already were one."
+  },
+  {
+   "key": "recruitedAsTraitor",
+   "type": "answer",
+   "description": "Were they recruited as a Traitor in THIS episode?"
+  }
+ ]
+}

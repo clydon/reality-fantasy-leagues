@@ -31,6 +31,8 @@ export interface CheckedFact {
   theirMethod: string | null;
   /** Looked up again, and the two answers don't agree on who left. */
   exits?: true;
+  /** Looked up again: the other answer's opposite of it ("Picked", "Not picked"), by key. */
+  pair?: string;
 }
 
 export function checkFacts(input: {

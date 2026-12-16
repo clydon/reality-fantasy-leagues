@@ -138,7 +138,7 @@ const REFUSED: Record<string, (ep: string) => string> = {
   "not-found": (ep) => `ChatGPT couldn't find ${ep} yet. Try again in an hour.`,
   "mixed-up": () => "That answer didn't agree with itself, so it wasn't used. A fresh question usually works.",
   "other-show": () => "That answer was about another country's version of the show, so it wasn't used. A fresh question usually works.",
-  part: () => "Part of that answer was missing, so it wasn't used. A fresh question usually works.",
+  part: () => "Copy ChatGPT's whole reply, then come back here.",
 };
 
 function EpisodeAskSheet({ show, seasonId, a, open, onClose, onCompare }: { show: ShowData; seasonId: string; a: Asked; open: boolean; onClose: () => void; onCompare: (again: string) => void }) {
@@ -147,7 +147,7 @@ function EpisodeAskSheet({ show, seasonId, a, open, onClose, onCompare }: { show
   const q = useEpisodeAsk(seasonId, couchId, a.n, open);
   const ask = q.data ?? null;
   const refresh = useAfterResults();
-  const [busy, setBusy] = useState<"link" | "bot" | "undo" | null>(null);
+  const [busy, setBusy] = useState<"link" | "bot" | "undo" | "paste" | null>(null);
   /** The answers already yours when this opened: one that lands after is news. */
   const [had, setHad] = useState<string | null | undefined>(undefined);
   /** Our bot was asked here, for these. */
@@ -187,6 +187,18 @@ function EpisodeAskSheet({ show, seasonId, a, open, onClose, onCompare }: { show
       setBusy(null);
     }
   };
+  // The reply is still whole, only its link is cut: what was copied is read and mended (nothing is typed or pasted by hand).
+  const pasteIt = () =>
+    doing("paste", async () => {
+      const text = await navigator.clipboard.readText().catch(() => "");
+      if (!text) throw new Error("Nothing's copied yet. In ChatGPT, tap Copy under its reply.");
+      const had = ask?.mine?.run ?? null;
+      const now = await episodeAsks.paste(seasonId, couchId, a.n, text);
+      setHad(had);
+      if (now.review) onCompare(now.review);
+    });
+  /** Its last link came back broken: what it said is still in its reply. */
+  const cut = !!ask?.out?.refused && (ask.out.refused === "part" || !REFUSED[ask.out.refused]);
   const openChat = () => {
     // Opened on the tap itself (one opened after the wait would be blocked), then pointed at ChatGPT.
     const tab = window.open("", "_blank");
@@ -248,7 +260,7 @@ function EpisodeAskSheet({ show, seasonId, a, open, onClose, onCompare }: { show
         ? `Our bot is looking up ${ep}`
         : waiting
           ? ask?.out?.refused
-            ? "That one can't be used"
+            ? cut ? "That link broke" : "That one can't be used"
             : "When ChatGPT answers, tap its link"
           : ask && !ask.gets && !a.again
             ? `${ep} has everything`
@@ -347,8 +359,13 @@ function EpisodeAskSheet({ show, seasonId, a, open, onClose, onCompare }: { show
                 <p role="alert" className="text-[16px] leading-snug">
                   {(REFUSED[ask.out!.refused] ?? REFUSED.part)(ep)}
                 </p>
-                <Btn tone="must" wide disabled={!!busy} data-ask="retry" onClick={openChat} className="mt-5">
-                  {busy === "link" ? "Getting it ready…" : "Open ChatGPT again"}
+                {cut && (
+                  <Btn tone="must" wide disabled={!!busy} data-ask="paste" onClick={() => void pasteIt()} className="mt-5">
+                    {busy === "paste" ? "Reading it…" : "I copied it"}
+                  </Btn>
+                )}
+                <Btn tone={cut ? "optional" : "must"} wide disabled={!!busy} data-ask="retry" onClick={openChat} className={cut ? "mt-2.5" : "mt-5"}>
+                  {busy === "link" ? "Getting it ready…" : cut ? "Start this one over" : "Open ChatGPT again"}
                   {busy !== "link" && <ExternalLink className="size-4" aria-hidden />}
                 </Btn>
               </>

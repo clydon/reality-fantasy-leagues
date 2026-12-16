@@ -158,7 +158,12 @@ function planParts({ checklist = [], people = [], max = PART_MAX }) {
 
 const example = (book) => book.people[0].code;
 
-/** One question's line in the question's text. */
+/**
+ * One question's line in the question's text. Every yes-or-no is answered, u when it can't be told. Tried against this and put back
+ * (2026-12-16, scripts/dev-test/answer-link-trial.js): leaving out what can't be told made the address half as long and ChatGPT look less
+ * (1 thing that happened where it found 6 to 11, 3 times in 7); and a line telling it to take out any space changed nothing (2 broken in
+ * 12, against 1 in 9). The space is its own slip, so it's mended on our side (mendAddress).
+ */
 function questionLine(q, book) {
   if (q.as === 'answer') return `${q.code} = ${q.text} (write ${q.code}y for yes, ${q.code}n for no, ${q.code}u if you couldn't establish it either way${q.of === 'person' ? ': one of the three for EVERY person' : ''})`;
   if (q.as === 'count') return `${q.code} = ${q.text} (write ${q.code} then the number, like ${q.code}2; leave it out if unknown or it doesn't apply)`;
@@ -262,6 +267,16 @@ function storyQuestion(book, { show, season, episode, episodeWords, address, sit
     '',
     `If you can't find a page about this exact episode, the two lines are: "I couldn't find ${episodeWords} yet." and "## [Tap here to go back](${address(none)})".`,
   ].join('\n');
+}
+
+/**
+ * ChatGPT's whole reply, copied, as the address it meant: a space or a line break in the middle of one cuts the link short there, and the
+ * rest is still in the words. Null when there's no address of ours in it.
+ */
+function mendAddress(text) {
+  const at = /\?r=[A-Z0-9]{4,16}\s*-/.exec(String(text || ''));
+  if (!at) return null;
+  return text.slice(at.index).replace(/\\(?=[&_])/g, '').replace(/\s+/g, '').replace(/[)\]`"'].*$/, '');
 }
 
 /** Words written into an address (&h=, &s=), as they read: null when there are none. */
@@ -390,8 +405,10 @@ function readAnswer(book, address) {
   // The cross-check: who the address says left, picked by name, against who the answers say left.
   const leftKey = book.questions.find((q) => q.key === 'leftTheGame');
   if (leftKey) {
-    const coded = result.people.filter((p) => p.leftTheGame === 'yes').map((p) => p.name).sort();
     const picked = [...anchor.who].sort();
+    // Picked by name, and the answers don't say either way: that's no contradiction, only one half left out.
+    for (const p of result.people) if (p.leftTheGame === 'unknown' && picked.includes(p.name)) p.leftTheGame = 'yes';
+    const coded = result.people.filter((p) => p.leftTheGame === 'yes').map((p) => p.name).sort();
     if (JSON.stringify(coded) !== JSON.stringify(picked)) {
       problems.push(`the address says ${picked.join(' and ') || 'nobody'} left; the answers say ${coded.join(' and ') || 'nobody'}`);
       // `clash`: who it says both about. Someone comparing it with what's in can decide; nobody else's answer is in doubt.
@@ -423,4 +440,4 @@ function toPayload(read, { checklist, episodeFields = [], confidence = 'medium' 
   };
 }
 
-module.exports = { carriedAs, planParts, makeBook, buildQuestion, readAnswer, toPayload };
+module.exports = { carriedAs, planParts, makeBook, buildQuestion, mendAddress, readAnswer, toPayload };

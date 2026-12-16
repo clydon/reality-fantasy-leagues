@@ -238,7 +238,7 @@ function check(ok, label, detail) {
     const has = (t, who) => t.includes(who.toLowerCase());
     check(has(conflict, GONE) && has(conflict, D) && !has(isNew, GONE), "Conflicting results: how they left, the one it isn't sure of, and the write-up", conflict);
     check(has(isNew, C) && !has(isNew, B), "New results: only what the new answer adds", isNew);
-    check(has(notNew, B) && has(notNew, A) && !has(notNew, C), "Not in the new results: what it said no to and what it didn't mention", notNew);
+    check(has(notNew, B) && !has(notNew, A) && !has(notNew, C), "Not in the new results: only what it says didn't happen, never what it couldn't tell", notNew);
     await b.page.locator("[data-compare-section='old']").scrollIntoViewIfNeeded();
     await shot("05-not-in-the-new");
     // Everything turned the other way, then back by the same taps.
@@ -294,8 +294,41 @@ function check(ok, label, detail) {
     await b.page.locator("[data-check-correct]").click();
     await b.page.locator("[data-check-state]").waitFor({ state: "detached", timeout: 60000 });
 
+    // The same thing for several people is one row, opened to see each.
+    const many = added.slice(9, 14);
+    await goAt(alex, true, { ...first, yes: { wonShield: [A, B], wonPower: many } });
+    await go(`/show/${sid}/episodes?get=${HOLE}`);
+    await found();
+    const bunch = b.page.locator("[data-bunch]");
+    check((await bunch.count()) === 1 && (await bunch.getAttribute("data-bunch")) === String(many.length), "the same moment for several people is one row", await bunch.count());
+    await shot("12-several");
+    await bunch.locator("[data-line]").click();
+    check((await save()) === "Keep as it is" || (await ticked("recap|new").catch(() => false)), "one tap takes all of them off");
+    await b.page.locator("[data-bunch-open]").click();
+    check((await b.page.locator("[data-compare-section='new'] [data-line]").count()) === many.length, "opened, each has a tick");
+    for (const k of ["recap|old"]) if (await line1(k).count()) await line1(k).click();
+    await b.page.locator("[data-check-correct]").click();
+    await b.page.locator("[data-check-state]").waitFor({ state: "detached", timeout: 60000 });
+
+    // A link with a space in it: cut short, and what to say to get the same one.
+    const cutMade = await link(alex, HOLE, true);
+    const cutBook = await bookOf(cutMade.body.run);
+    await follow(addressFor(cutBook, first).slice(0, 60));
+    await go(`/show/${sid}/episodes?get=${HOLE}`);
+    await b.page.locator("[data-ask='paste']").waitFor({ timeout: 60000 });
+    await shot("13-broken-link");
+    const copied = (t) => b.page.evaluate((x) => { navigator.clipboard.readText = async () => x; }, t);
+    await copied("something else");
+    await b.page.locator("[data-ask='paste']").click();
+    await b.page.getByText("That isn't ChatGPT's answer").waitFor({ timeout: 20000 });
+    const addr = `https://www.gameyourshow.com${addressFor(cutBook, first)}`;
+    await copied(`Found it.\n\n[Tap here to send the results back to Game Your Show](${addr.slice(0, 70)} ${addr.slice(70, 200)}\n${addr.slice(200)})`);
+    await b.page.locator("[data-ask='paste']").click();
+    await ask("landed");
+    check((await read(alex, HOLE)).parts?.in === 1, "the copied reply is mended and taken, nothing asked again");
+
     // The same answer as what's in.
-    await goAt(alex, true, first);
+    for (let k = 1; k < one.of; k++) await follow(addressFor(await bookOf((await link(alex, HOLE)).body.run), first));
     await go(`/show/${sid}/episodes?get=${HOLE}`);
     await found("nothing");
     await shot("09-nothing-different");

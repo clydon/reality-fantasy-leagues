@@ -1696,6 +1696,7 @@ export function useEpisodeAsk(seasonId: string | null, couchId: string | null, e
 export const episodeAsks = {
   link: (seasonId: string, couchId: string | null, episode: number, again: boolean) => post<{ run: string; code: string }>(askUrl(seasonId, couchId), { episode, action: "link", again }),
   bot: (seasonId: string, couchId: string | null, episode: number, again: boolean) => post<EpisodeAsk>(askUrl(seasonId, couchId), { episode, action: "bot", again }),
+  paste: (seasonId: string, couchId: string | null, episode: number, text: string) => post<EpisodeAsk>(askUrl(seasonId, couchId), { episode, action: "paste", text }),
   undo: (seasonId: string, couchId: string | null, episode: number, run: string) => post<EpisodeAsk>(askUrl(seasonId, couchId), { episode, action: "undo", run }),
 };
 

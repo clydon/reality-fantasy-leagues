@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { Check } from "lucide-react";
+import { Check, ChevronDown } from "lucide-react";
 import type { CheckMoment, ResultsCheck } from "@/lib/server/results-check";
 import { Face } from "../show/parts";
 
@@ -92,8 +92,8 @@ const About = ({ face, children }: { face?: string | null; children: string }) =
     <b className="type-caption text-[19px] tracking-[0.02em]">{children}</b>
   </p>
 );
-/** Rows shown of a long list before the rest are asked for. */
-const SHOWN = 5;
+/** The same thing for this many people is one row, opened to see each. */
+const BUNCH = 3;
 
 export function CompareList({
   data,
@@ -120,17 +120,17 @@ export function CompareList({
   story: boolean;
   setStory: (on: boolean) => void;
 }) {
-  const [more, setMore] = useState(false);
   const photo = (name: string) => data.people.find((p) => lower(p.name) === lower(name))?.photo ?? null;
   const own = all.filter((m) => !m.byHand);
   // Who left, when the two name different people: one question, everyone's name in it.
   const left = own.filter((m) => m.exits && isExit(m));
-  const torn = own.filter((m) => m.mark === "differs" || m.clash);
+  // Opposites (picked, not picked): the old one stands for the two, its other beside it.
+  const twin = (m: CompareMoment) => own.find((x) => x.key === m.pair);
+  const torn = own.filter((m) => m.mark === "differs" || m.clash || (!!m.pair && m.inGames));
   const unsure = (name: string) => !torn.some((m) => lower(m.name) === lower(name) && m.mark === "differs");
-  const fresh = [...own.filter((m) => m.mark === "missed" && !m.exits), ...all.filter((m) => m.byHand)];
-  // Only the old answer has it: the new one said no, or said nothing. Either way it stays unless it's unticked.
-  const gone = [...own.filter((m) => m.mark === "wrong" && !m.exits), ...own.filter((m) => m.inGames && m.mark === "unchecked" && !m.clash)];
-  const shown = more || gone.length <= SHOWN + 1 ? gone : gone.slice(0, SHOWN);
+  const fresh = [...own.filter((m) => m.mark === "missed" && !m.exits && !m.pair), ...all.filter((m) => m.byHand)];
+  // Only the old answer has it, and the new one says it didn't happen. What it couldn't tell, or was never asked, isn't a difference.
+  const gone = own.filter((m) => m.mark === "wrong" && !m.exits && !m.pair);
   const recap = data.recap;
   if (hide)
     return (
@@ -165,7 +165,25 @@ export function CompareList({
                 {torn
                   .filter((m) => lower(m.name) === lower(p.name))
                   .map((m) =>
-                    m.mark === "differs" ? (
+                    m.pair ? (
+                      <div key={m.key} role="radiogroup" aria-label={m.name} className="border-t border-background/70">
+                        {[m, twin(m)!].map((x) => (
+                          <Line
+                            key={x.key}
+                            round
+                            k={x.key}
+                            on={stands(x)}
+                            what={short(x.label)}
+                            tag={tagOf(x)}
+                            name={`${x.name}, ${x.label}, ${tagOf(x)}`}
+                            onClick={() => {
+                              setStands(x, true);
+                              setStands(x === m ? twin(m)! : m, false);
+                            }}
+                          />
+                        ))}
+                      </div>
+                    ) : m.mark === "differs" ? (
                       <Pick key={m.key} m={m} on={takesNew(m)} set={(on) => pickNew(m, on)} />
                     ) : (
                       <div key={m.key} className="border-t border-background/70">
@@ -189,9 +207,7 @@ export function CompareList({
       {(fresh.length > 0 || (recap && !recap.was)) && (
         <Section id="new" title="New results">
           <Panel>
-            {fresh.map((m) => (
-              <Row key={m.key} m={m} photo={photo(m.name)} on={stands(m)} onClick={() => setStands(m, !stands(m))} />
-            ))}
+            <Rows list={fresh} photo={photo} stands={stands} setStands={setStands} />
             {recap && !recap.was && <Line plain k="recap|new" on={story} what={recap.now} name="What happened" onClick={() => setStory(!story)} />}
           </Panel>
         </Section>
@@ -199,14 +215,7 @@ export function CompareList({
       {gone.length > 0 && (
         <Section id="old" title="Not in the new results">
           <Panel>
-            {shown.map((m) => (
-              <Row key={m.key} m={m} photo={photo(m.name)} on={stands(m)} onClick={() => setStands(m, !stands(m))} />
-            ))}
-            {shown.length < gone.length && (
-              <button type="button" data-compare-more onClick={() => setMore(true)} className="nd-press flex min-h-[52px] w-full items-center justify-center border-t border-background/70 text-[15px] font-bold">
-                Show {gone.length - shown.length} more
-              </button>
-            )}
+            <Rows list={gone} photo={photo} stands={stands} setStands={setStands} />
           </Panel>
         </Section>
       )}
@@ -214,8 +223,35 @@ export function CompareList({
   );
 }
 
-/** One result on its own: whose, what, and whether it counts. */
-function Row({ m, photo, on, onClick }: { m: CompareMoment; photo: string | null; on: boolean; onClick: () => void }) {
-  const what = `${short(m.label)}${m.units != null && m.units > 1 ? ` · ${m.units}` : ""}`;
-  return <Line k={m.key} on={on} face={{ src: photo, name: m.name }} what={what} name={`${m.name}, ${what}`} onClick={onClick} />;
+/** A moment and its count, as it's read. */
+const whatOf = (m: CompareMoment) => `${short(m.label)}${m.units != null && m.units > 1 ? ` · ${m.units.toLocaleString("en-US")}` : ""}`;
+
+/** Results, the same one for several people as one row. */
+function Rows({ list, photo, stands, setStands }: { list: CompareMoment[]; photo: (name: string) => string | null; stands: (m: CompareMoment) => boolean; setStands: (m: CompareMoment, on: boolean) => void }) {
+  const [open, setOpen] = useState<string[]>([]);
+  const by = new Map<string, CompareMoment[]>();
+  for (const m of list) by.set(whatOf(m), [...(by.get(whatOf(m)) ?? []), m]);
+  return (
+    <>
+      {[...by].map(([what, ms]) => {
+        const each = ms.map((m) => <Line key={m.key} k={m.key} on={stands(m)} face={{ src: photo(m.name), name: m.name }} what={what} name={`${m.name}, ${what}`} onClick={() => setStands(m, !stands(m))} />);
+        if (ms.length < BUNCH || open.includes(what)) return each;
+        const on = ms.every(stands);
+        return (
+          <div key={what} data-bunch={ms.length} className="border-t border-background/70 first:border-t-0">
+            <Line k={`bunch|${ms[0].kind}|${ms[0].eventType ?? ms[0].method}|${ms[0].units ?? ""}`} on={on} what={what} name={`${ms.map((m) => m.name).join(", ")}: ${what}`} onClick={() => ms.forEach((m) => setStands(m, !on))} />
+            <button type="button" data-bunch-open aria-label={`Show each of the ${ms.length}`} onClick={() => setOpen((o) => [...o, what])} className="nd-press flex min-h-[56px] w-full items-center gap-2 px-3 pb-3 text-left">
+              <span className={`flex gap-1.5 ${ms.some(stands) ? "" : "opacity-50 grayscale"}`}>
+                {ms.slice(0, 5).map((m) => (
+                  <Face key={m.key} src={photo(m.name)} name={m.name} className="size-10 rounded-[3px] text-[15px]" />
+                ))}
+              </span>
+              {ms.length > 5 && <b className="text-[15px]">+{ms.length - 5}</b>}
+              <ChevronDown aria-hidden className="ml-auto size-5 flex-none text-muted-foreground" />
+            </button>
+          </div>
+        );
+      })}
+    </>
+  );
 }

@@ -22,8 +22,11 @@ It joins two designs that stand: [episode-ask-shape.md](episode-ask-shape.md) (g
   - **One button:** Save, or Keep as it is when nothing would change. Closing the sheet leaves it for later. The faces lead each person (the user: "player photos could be used too").
   - **Three sections** (the user: "maybe sections of conflicting results, new results, did not come up in new results"): **Conflicting
     results** (two ways of telling one thing, who left, what the new answer isn't sure of, the two recaps), **New results**, **Not in the
-    new results** (what it said no to and what it didn't mention, all ticked; five, then Show N more). The heading says why a row is
+    new results** (what it says didn't happen, ticked; never what it couldn't tell or wasn't asked: that isn't a difference). The heading says why a row is
     here, so Old and New are said only where the two sit side by side. A row is a face, a name, what happened and a tick.
+  - **Opposites are one choice** (picked, not picked), under Conflicting. A new moment worth nothing on the show isn't listed. The same
+    thing for three or more people is one row with their faces, opened to see each (the user's first real one, The Traitors Australia 3
+    Episode 1, ran to over thirty rows and read as jumbled).
   - **No explaining** ("It's very wordy. If the UI needs a lot of words to explain then it isn't a good UI"): a line is what happened and its
     tick. Captions, a legend, a count and the "nothing changes until" lines were all cut. A row that would need a sentence is redesigned.
 - **One answer against itself** no longer refuses the rest when looking again. A first lookup still refuses it: there's nothing to
@@ -31,6 +34,9 @@ It joins two designs that stand: [episode-ask-shape.md](episode-ask-shape.md) (g
 - **Not seen the episode:** nothing but Show me anyway.
 - **Every kind of result** is compared (roles, groups, nobody went home), not only moments and ways out as the desk's check does.
 - **Who.** A site admin, for now: a correction is for every couch on the season. Anyone else's lookup counts as it did.
+
+**A link ChatGPT broke** (a space in the middle, about 1 in 8 whatever it's told: `scripts/dev-test/answer-link-trial.js`): its reply still
+holds the answer, so That link broke has one button, I copied it, and the address is mended (answer-codes.js `mendAddress`).
 
 Code: `results-check.ts` (`again`, `fixResults`, `keepAsIs`), `sources/check.js` (`again`, `differs`), `episode-ask.ts` (held parts,
 `review`), `desk/results-check.tsx` (`again`), `show/compare-results.tsx`. Check: `scripts/dev-test/check-look-again.js`, whose

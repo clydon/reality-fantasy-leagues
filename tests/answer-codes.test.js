@@ -255,3 +255,17 @@ test("codes run together, their comma missing, are read as two; a real disagreem
   // What follows isn't one of the question's codes: said, never guessed at.
   assert.equal(of([], `${L}yZZ,${I}n`).people[0].leftTheGame, "unknown");
 });
+
+test("a reply whose link has a space in it, copied whole, is mended to the address ChatGPT meant", () => {
+  const b = book();
+  const whole = address(b, { left: ["Bo Chen"] });
+  const L = q(b, "leftTheGame").code;
+  const cut = whole.indexOf(L) + 1;
+  const reply = `Found Episode 1's results with high confidence.\n\n### [Tap here to send the results back to Game Your Show](${whole.slice(0, cut)} ${whole.slice(cut, cut + 30)}\n${whole.slice(cut + 30)})\n\nSources`;
+  // What the tap sent: everything up to the space.
+  assert.equal(Codes.readAnswer(b, whole.slice(0, cut)).refused, "part");
+  const got = Codes.readAnswer(b, Codes.mendAddress(reply));
+  assert.equal(got.ok, true, got.problems.join("; "));
+  assert.deepEqual(got.people, Codes.readAnswer(b, whole).people);
+  assert.equal(Codes.mendAddress("no link here"), null);
+});
