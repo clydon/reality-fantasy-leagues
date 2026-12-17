@@ -17,9 +17,12 @@ import {
   guessCopyMs,
   LATE_MS,
   leftLine,
+  lagAt,
   liveClock,
   moveClock,
+  moveLag,
   namesLine,
+  NO_LAG,
   nowLine,
   offsetText,
   parseRuntime,
@@ -35,6 +38,7 @@ import {
   TOGETHER_STOP_AFTER_MS,
   watcherAt,
   type Clock,
+  type Lag,
   type TogetherChange,
   type Watcher,
 } from "@/lib/game/watch-along";
@@ -259,8 +263,8 @@ export function WatchAlongPage({ show }: { show: ShowData }) {
 }
 
 /** Where you'd got to. `clock` (since 2026-12-02): the clock itself, so coming back carries on as if you'd never left (running on
- *  through the time away, or paused where you paused it); `ad`, in an ad break; `runtimeMs`, for knowing it's over before it reads. */
-type Saved = { at: number; mode: Mode; clock?: Clock; ad?: boolean; runtimeMs?: number; savedAt?: number };
+ *  through the time away, or paused where you paused it); `ad`, in an ad break; `lagMs`, how far behind live (Live TV); `runtimeMs`, for knowing it's over before it reads. */
+type Saved = { at: number; mode: Mode; clock?: Clock; ad?: boolean; runtimeMs?: number; savedAt?: number; lagMs?: number };
 
 /** Carrying on as if it had never stopped: a running clock runs on; a paused one (or an ad break) runs from when you left. */
 function carryClock(s: Saved): Clock | null {
@@ -330,6 +334,8 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
   const [mode, setMode] = useState<Mode>(saved?.mode ?? "stream");
   const [clock, setClock] = useState<Clock>(back?.clock ?? { at: 0, since: null });
   const [ad, setAd] = useState(back?.ad ?? false);
+  // Live TV, paused: how far behind the airing you are, for Reddit's comments (they keep the airing's time).
+  const [lag, setLag] = useState<Lag>(back ? { ms: back.lagMs ?? 0, since: back.clock?.since === null && !back.ad ? (back.savedAt ?? null) : null } : NO_LAG);
   const [info, setInfo] = useState<WatchRead | null>(null);
   const [lines, setLines] = useState<Line[]>([]);
   // The moments comments were said at (the old bar's pins; the live view's bar shows results): kept for the reads that set them.
@@ -396,7 +402,7 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
   const copyGuess = withAds ? guessCopyMs(runtimeMs) : null;
   const ownClock = mode !== "live" || together;
   const copyMs = ownClock && withAds !== false && ads.none ? (ads.lengths[n] ?? copyGuess) : null;
-  const redditWin = redditAir != null && ownClock ? redditWindow(redditAir + broadcastAt(pos, runtimeMs, copyMs)) : null;
+  const redditWin = redditAir != null && ownClock ? redditWindow(redditAir + broadcastAt(pos, runtimeMs, copyMs)) : lagAt(lag, now) > 3 * 60_000 ? redditWindow(now - lagAt(lag, now)) : null;
   // Read from the Start on, so the chat has its comments as it opens.
   const redditRead = useRedditEpisode(seasonId, n, phase !== "end", redditWin);
   const reddit = redditRead.data;
@@ -418,11 +424,13 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
   const phaseRef = useRef(phase);
   const runtimeRef = useRef(runtimeMs);
   const adRef = useRef(ad);
+  const lagRef = useRef(lag);
   useEffect(() => {
     clockRef.current = clock;
     phaseRef.current = phase;
     runtimeRef.current = runtimeMs;
     adRef.current = ad;
+    lagRef.current = lag;
   });
 
   const [tg, setTg] = useState<Together | null>(null);
@@ -565,7 +573,7 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
       if (phaseRef.current !== "on") return;
       const c = clockRef.current;
       const t = Date.now();
-      writeSaved(seasonId, n, { at: clockAt(c, t), mode, clock: c, ad: adRef.current, runtimeMs: runtimeRef.current, savedAt: t });
+      writeSaved(seasonId, n, { at: clockAt(c, t), mode, clock: c, ad: adRef.current, runtimeMs: runtimeRef.current, savedAt: t, lagMs: lagAt(lagRef.current, t) });
       writeWatching({ seasonId, episode: n, planId, clock: c, ad: adRef.current, runtimeMs: runtimeRef.current, tag, show: { name: showName, artUrl }, savedAt: t });
     };
     keep();
@@ -574,7 +582,7 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
       clearInterval(t);
       keep();
     };
-  }, [phase, mode, seasonId, n, clock, ad, runtimeMs, planId, tag, showName, artUrl]);
+  }, [phase, mode, seasonId, n, clock, ad, lag, runtimeMs, planId, tag, showName, artUrl]);
 
   // Your clock, kept for the couch (who's on now): written whenever it starts, pauses, goes to an ad break or moves, a moment after
   // (so a few taps of +10s are one write). Alone, nothing's kept.
@@ -789,8 +797,9 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
     return () => clearInterval(t);
   }, [running, othersRun, finish]);
 
-  const start = (m: Mode, at: number, adOn = false, since: number | null = null) => {
+  const start = (m: Mode, at: number, adOn = false, since: number | null = null, lagMs = 0) => {
     setMode(m);
+    setLag({ ms: lagMs, since: null });
     setAd(adOn);
     const t = Date.now();
     // Starting is watching: your moves lock as the episode runs (the lock's effect below).
@@ -806,6 +815,7 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
   const carryOn = (c: Clock, m: Mode) => {
     const t = Date.now();
     setMode(m);
+    setLag({ ms: saved?.lagMs ?? 0, since: null });
     setAd(false);
     setNow(t);
     setClock(c);
@@ -843,6 +853,7 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
   const jump = (to: { byMs: number } | { toMs: number }) => {
     const t = Date.now();
     const c = moveClock(clock, t, to);
+    setLag(moveLag(lag, t, c.at - clockAt(clock, t)));
     setNow(t);
     setClock(c);
     void load(c.at, true);
@@ -853,6 +864,7 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
     const t = Date.now();
     setNow(t);
     const resuming = clock.since === null && !ad;
+    setLag({ ms: lagAt(lag, t), since: resuming ? null : t });
     if (resuming) setClock(runClock(clock, t));
     else {
       setAd(false);
@@ -864,6 +876,7 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
   const adBreak = () => {
     const t = Date.now();
     setNow(t);
+    setLag({ ms: lagAt(lag, t), since: null });
     if (ad) {
       setAd(false);
       setClock(runClock(clock, t));
@@ -1215,7 +1228,8 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
 
   // Before it airs (Round 2k): the clock waits for airtime, not a together "3, 2, 1".
   const preAir = counting && !together && clock.since! - now > COUNTDOWN_MS;
-  const stateWord = preAir ? "Starts soon" : counting ? "Starting" : ad ? "Ad break" : paused ? "Paused" : together ? "Together" : mode === "live" ? "Live" : "Your clock";
+  const behindMin = Math.floor(lagAt(lag, now) / 60_000);
+  const stateWord = preAir ? "Starts soon" : counting ? "Starting" : ad ? "Ad break" : paused ? "Paused" : together ? "Together" : mode === "live" ? (behindMin ? `${behindMin} min behind` : "Live") : "Your clock";
   const shown = results.filter((r) => r.at <= pos);
   // The episode's stages from its rulebook (W4): the pill opens them; its "next:" names the first you've seen nothing in.
   const stages = sc ? stagesOf(sc) : [];
@@ -1248,17 +1262,18 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
   // Reddit's episode thread a comment at a time, never past your moment (the sports view's pacer).
   useRedditPacer({
     pool: !reddit || reddit.airAt == null || redditOff || phase !== "on" ? [] : reddit.comments,
-    live: redditLive,
-    // Live, a comment's time is the airing's (ads and all), so your moment is now (never past the newest read); on your own clock,
+    live: redditLive && lagAt(lag, now) === 0 && !(paused && !ad),
+    held: paused && !(ad && redditLive),
+    // Live, a comment's time is the airing's (ads and all), so your moment is now, less what you've paused; on your own clock,
     // the airtime plus where you are in the episode.
-    moment: (pool, wall) => (redditLive ? Math.min(wall, Math.max(...pool.map((x) => x.at), reddit?.airAt ?? 0)) : (reddit?.airAt ?? 0) + broadcastAt(clockAt(clockRef.current, wall), runtimeMs, copyMs)),
+    moment: (_, wall) => (redditLive ? wall - lagAt(lagRef.current, wall) : (reddit?.airAt ?? 0) + broadcastAt(clockAt(clockRef.current, wall), runtimeMs, copyMs)),
     scored: shown.length,
     said: redditSaid,
     back: { n: REDDIT_BACK, ready: !redditRead.isPlaceholderData && (redditLive || redditWin != null) },
     onSay: (c, back) => {
       // Live, one from before you came in sits that far before your clock.
       const wall = wallClock();
-      const stamp = redditLive ? Math.max(0, clockAt(clockRef.current, wall) - (back ? Math.max(0, wall - REDDIT_DELAY - c.at) : 0)) : null;
+      const stamp = redditLive ? Math.max(0, clockAt(clockRef.current, wall) - (back ? Math.max(0, wall - lagAt(lagRef.current, wall) - REDDIT_DELAY - c.at) : 0)) : null;
       setRedditSaid((x) => [...x, { ...c, stamp, back }].slice(-200));
     },
   });
@@ -1334,7 +1349,7 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
   return (
     <Layer className={paused || ad ? "nd-wa-paused" : ""}>
       {/* The top (Round 2b): the episode and one word for the clock you're on, the clock as a chip you fix, and pause. */}
-      <header className="grid grid-cols-[44px_1fr_auto_44px] items-center gap-2.5 px-4 pt-2.5">
+      <header className={`grid items-center px-4 pt-2.5 ${mode === "live" && !together ? "grid-cols-[44px_1fr_auto_44px_44px] gap-2" : "grid-cols-[44px_1fr_auto_44px] gap-2.5"}`}>
         <button type="button" aria-label="Close" onClick={close} className="grid size-11 place-items-center rounded-full bg-card">
           <X className="size-5" aria-hidden />
         </button>
@@ -1364,15 +1379,14 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
         >
           {preAir ? hourOf(clock.since!) : counting ? Math.ceil((clock.since! - now) / 1000) : runtimeText(pos)}
         </button>
-        {mode === "live" && !together ? (
+        {mode === "live" && !together && (
           <button type="button" data-watch-ad aria-pressed={ad} onClick={adBreak} aria-label={ad ? "Back to the show" : "Ad break"} className={`grid size-11 place-items-center rounded-full ${ad ? "bg-chyron text-chyron-foreground" : "outline-1 -outline-offset-1 outline-border"}`}>
-            {ad ? <Play className="size-5" aria-hidden /> : <Tv className="size-5" aria-hidden />}
-          </button>
-        ) : (
-          <button type="button" data-watch-pause onClick={pause} disabled={counting} aria-label={paused || ad ? `Resume${together ? " for everyone" : ""}` : `Pause${together ? " for everyone" : ""}`} className="grid size-11 place-items-center rounded-full outline-1 -outline-offset-1 outline-border disabled:opacity-50">
-            {paused || ad ? <Play className="size-5" aria-hidden /> : <Pause className="size-5" aria-hidden />}
+            <Tv className="size-5" aria-hidden />
           </button>
         )}
+          <button type="button" data-watch-pause onClick={ad && redditLive ? adBreak : pause} disabled={counting} aria-label={paused || ad ? `Resume${together ? " for everyone" : ""}` : `Pause${together ? " for everyone" : ""}`} className="grid size-11 place-items-center rounded-full outline-1 -outline-offset-1 outline-border disabled:opacity-50">
+            {paused || ad ? <Play className="size-5" aria-hidden /> : <Pause className="size-5" aria-hidden />}
+          </button>
       </header>
 
       {/* The bar: how far in, and tonight's results where they happened (yours, the couch's, and covered ones). */}
@@ -1805,6 +1819,8 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
         onMode={(m) => {
           setMode(m);
           if (m === "stream" && ad) adBreak();
+          // Live TV tapped, again too: live as of now.
+          setLag({ ms: 0, since: paused && !ad ? Date.now() : null });
         }}
         onPause={pause}
         ads={ownClock ? adsChoice : null}
@@ -1848,7 +1864,7 @@ const hourOf = (ms: number) => new Date(ms).toLocaleTimeString([], { hour: "nume
 
 // ---------- the start ----------
 
-function StartPanel({ show, episode: n, saved, runtimeMs, onStart, onCarry, onSetWhere, onClose, ads }: { show: ShowData; episode: number; saved: Saved | null; runtimeMs: number; ads: React.ReactNode; onStart: (m: Mode, at: number, ad?: boolean, since?: number | null) => void; onCarry: (c: Clock, m: Mode) => void; onSetWhere: () => void; onClose: () => void }) {
+function StartPanel({ show, episode: n, saved, runtimeMs, onStart, onCarry, onSetWhere, onClose, ads }: { show: ShowData; episode: number; saved: Saved | null; runtimeMs: number; ads: React.ReactNode; onStart: (m: Mode, at: number, ad?: boolean, since?: number | null, lagMs?: number) => void; onCarry: (c: Clock, m: Mode) => void; onSetWhere: () => void; onClose: () => void }) {
   const header = show.header!;
   const card = useWatchCard(header.seasonId, show.couch?.id ?? null, true, true);
   const c = card.data?.episode === n ? card.data : null;
@@ -1963,7 +1979,7 @@ const timeDigits = (v: string) => {
  * button; Pick up at, where it thinks you left off, the time yours to change; and the live airing while it's on (else From the
  * start). Carry on isn't offered once its clock would be past the episode's end, or for a spot kept before it knew when you left.
  */
-function BackChoices({ n, saved, now, runtimeMs, live, onCarry, onStart }: { n: number; saved: Saved; now: number; runtimeMs: number; live: { at: number; ad: boolean; with?: string | null } | null; onCarry: (c: Clock, m: Mode) => void; onStart: (m: Mode, at: number, ad?: boolean) => void }) {
+function BackChoices({ n, saved, now, runtimeMs, live, onCarry, onStart }: { n: number; saved: Saved; now: number; runtimeMs: number; live: { at: number; ad: boolean; with?: string | null } | null; onCarry: (c: Clock, m: Mode) => void; onStart: (m: Mode, at: number, ad?: boolean, since?: number | null, lagMs?: number) => void }) {
   const carry = carryClock(saved);
   const carryAt = carry ? clockAt(carry, now) : null;
   const canCarry = carry != null && carryAt != null && carryAt < runtimeMs;
@@ -1987,7 +2003,8 @@ function BackChoices({ n, saved, now, runtimeMs, live, onCarry, onStart }: { n: 
         data-start="pick"
         onSubmit={(e) => {
           e.preventDefault();
-          if (ms !== null) onStart(saved.mode, ms);
+          // Live TV picked up where you left it: behind by the time away, less what you moved on.
+          if (ms !== null) onStart(saved.mode, ms, false, null, saved.mode === "live" && saved.savedAt ? Math.max(0, (saved.lagMs ?? 0) + (Date.now() - saved.savedAt) - (ms - saved.at)) : 0);
         }}
         className={`flex min-h-[68px] items-center gap-2.5 rounded-[10px] py-2 pl-4 pr-2 ${canCarry ? "outline-[1.5px] -outline-offset-[1.5px] outline-border" : "bg-secondary"}`}
       >

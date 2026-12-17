@@ -127,6 +127,16 @@ test("joining the live airing: someone's live clock, else airtime's, a little be
   assert.equal(W.liveClock(null, []), null, "not aired yet: nothing to join");
 });
 
+test("Live TV paused: behind by the pause, held while it lasts, caught up by moving on", () => {
+  const paused = { ms: 0, since: 1000 };
+  assert.equal(W.lagAt(W.NO_LAG, 5000), 0);
+  assert.equal(W.lagAt(paused, 61_000), 60_000);
+  assert.equal(61_000 - W.lagAt(paused, 61_000), 5_000 - W.lagAt(paused, 5_000), "your moment stands still");
+  assert.deepEqual(W.moveLag({ ms: 60_000, since: null }, 0, 20_000), { ms: 40_000, since: null });
+  assert.deepEqual(W.moveLag({ ms: 60_000, since: null }, 0, 90_000), { ms: 0, since: null }, "never past live");
+  assert.deepEqual(W.moveLag(W.NO_LAG, 0, -30_000), { ms: 30_000, since: null });
+});
+
 test("a copy without the ads: further into the airing than its clock, held back so it's never ahead", () => {
   const MIN = 60_000;
   const slot = 90 * MIN;

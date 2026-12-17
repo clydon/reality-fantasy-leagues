@@ -252,6 +252,8 @@ const WINDOW_MOST = 400;
 export async function windowComments(t: RedditThread, from: number, to: number, base?: string, before = 0): Promise<RedditComment[]> {
   await keep(t, []);
   await readUpTo(t, to, base);
+  // Read in order once, a thread still being written has more since: its newest are read and kept too, for when they get there.
+  if (to > Date.now() - 3 * 3_600_000) await newestComments(t, base);
   const { rows } = await pool.query(
     `SELECT * FROM (SELECT id, extract(epoch FROM at) * 1000 AS at, score, body, url FROM reddit_comments
         WHERE thread_id = $1 AND at BETWEEN to_timestamp($2 / 1000.0) AND to_timestamp($3 / 1000.0) ORDER BY at DESC LIMIT $4) newest

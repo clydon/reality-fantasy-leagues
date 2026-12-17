@@ -1082,6 +1082,8 @@ type RedditPace = {
   /** Opened, or your moment jumped: the last `n` before it come at once, so the chat isn't empty until the next (the user,
    *  2026-12-16; shows). `ready`: the pool is the one for where you are now. */
   back?: { n: number; ready: boolean };
+  /** Paused: your moment stands still, and nothing more comes until it moves. */
+  held?: boolean;
   /** `back`: one of those, said before you got here. */
   onSay: (c: RedditComment, back?: boolean) => void;
 };
@@ -1118,7 +1120,7 @@ export function useRedditPacer(p: RedditPace) {
     let paceWas: RedditPaceValue | null = null;
     let backDue = false;
     const tick = (now = Date.now(), force = false) => {
-      const { pool, live, moment, said, onSay, pace, back } = ref.current;
+      const { pool, live, moment, said, onSay, pace, back, held } = ref.current;
       if (!pool.length) {
         // Reddit off, paused or nothing read: nothing comes, and what was gathered goes.
         kept.clear();
@@ -1153,6 +1155,7 @@ export function useRedditPacer(p: RedditPace) {
           if (pace !== "all") nextAt = now + MINUTE / pace;
         }
       }
+      if (held) return;
       const due = [...kept.values()].filter((c) => c.at > from! && c.at <= cut && !sent.has(c.id) && subs.has(c.sub) && c.score > -3);
       const say = (c: RedditComment) => {
         sent.add(c.id);

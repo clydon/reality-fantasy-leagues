@@ -138,6 +138,19 @@ export const moveClock = (c: Clock, now: number, to: { byMs: number } | { toMs: 
   return { at, since: c.since === null ? null : now };
 };
 
+/**
+ * How far behind the live airing someone on Live TV has fallen (they paused it, the user, 2026-12-16): `ms` so far, and since when
+ * they've been paused (the wall clock; null while it plays). An ad break isn't behind: the airing goes on through it.
+ */
+export interface Lag {
+  ms: number;
+  since: number | null;
+}
+export const NO_LAG: Lag = { ms: 0, since: null };
+export const lagAt = (l: Lag, now: number): number => l.ms + (l.since === null ? 0 : Math.max(0, now - l.since));
+/** The clock moved by `byMs`: back is further behind, on catches up (never past live). */
+export const moveLag = (l: Lag, now: number, byMs: number): Lag => ({ ms: Math.max(0, lagAt(l, now) - byMs), since: l.since === null ? null : now });
+
 // ---------- who's on now (step 13 part 2) ----------
 
 /** Someone is watching now while their open watch along's heartbeat is this recent (it sends one at least every BEAT_MS). */

@@ -52,7 +52,7 @@ async function up(pool, start) {
     console.log(`${ok ? "PASS" : "FAIL"}  ${what}`);
     if (!ok) failed++;
   };
-  const start = Math.floor(Date.now() / MIN) * MIN - 60 * MIN;
+  const start = Math.floor(Date.now() / MIN) * MIN - 300 * MIN;
   try {
     await up(pool, start);
     // Someone at minute 7: their window is minutes 2 to 8.
