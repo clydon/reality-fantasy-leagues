@@ -12,7 +12,7 @@ import { inForceEdits, rulebookForLeague, seasonRulebook } from "@db/rulebooks.j
 import { resolveFormat } from "@db/show-formats.js";
 import type { SessionUser } from "./auth-helpers";
 import { unsettledFacts } from "./community-results";
-import { pool } from "./db";
+import { fillPeople, pool } from "./db";
 import { stampVoteRecords } from "./vote-records";
 import { EVERYTHING, seenThrough } from "./guard";
 import { leagueStates } from "./league-states";
@@ -124,6 +124,7 @@ export async function seasonFactsFor(user: SessionUser, seasonId: string, couchI
   const game = [...here].sort((a, b) => rank(a) - rank(b))[0] ?? null;
   const state = game ? states.get(game.leagueId) : undefined;
 
+  // A game stored without its people (a Pick'em: db.ts fillPeople) is given its season's, for the stats' people.
   const [{ rows: seasonRows }, { rows: cast }, all] = await Promise.all([
     pool.query(
       `SELECT s.format, ss.tribes_from_episode AS "tribesFrom", ss.cast_approved_at IS NOT NULL AS approved
@@ -132,6 +133,7 @@ export async function seasonFactsFor(user: SessionUser, seasonId: string, couchI
     ),
     pool.query(`SELECT id, name, tribe_name AS "tribeName", photo_url AS "photoUrl", role, props, bio FROM season_cast WHERE season_id = $1 ORDER BY sort_order, name`, [seasonId]),
     Number.isFinite(mark) && mark < 1 ? Promise.resolve([] as DecisionFact[]) : acceptedResults(seasonId),
+    state ? fillPeople(pool, state) : null,
   ]);
   const decisions = all.filter((d) => d.episode_number <= mark);
   const season = seasonRows[0] ?? { format: null, tribesFrom: null, approved: false };

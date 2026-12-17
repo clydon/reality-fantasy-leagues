@@ -81,7 +81,32 @@ const PALETTE = ['#45a89a','#d9704a','#a76bb0','#5089c4','#86a34c','#c99a3e','#b
 // A new group's colour: the one its name says ("Blue Team" is blue: group-colour.js), else the palette's next.
 // eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS on purpose, as fnv.js below
 const colourInName = require('./group-colour.js').colourInName;
+// A copy as JSON gives it back, a roster person by person (docs/PLAN-settle-once.md step 1c).
+// eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS on purpose, as group-colour.js above
+const { copyJson } = require('./copy-state.js');
 const groupColour = (state, name) => colourInName(name) || PALETTE[state.tribes.length % PALETTE.length];
+// A name as a cast import matches it: trimmed, any case (RosterLogic.applyCastImport's sameName).
+const nameKey = (name) => String(name||'').trim().toLowerCase();
+// The first of a list with each name (the one a search in order would find), to look up rather than search.
+const firstByName = (list) => {
+  const out = new Map();
+  for(const x of list) if(!out.has(nameKey(x.name))) out.set(nameKey(x.name), x);
+  return out;
+};
+// A league's people looked up rather than searched: by season_cast row (the first linked to it) and by name (everyone with it,
+// in the league's order), with add() for someone new.
+const castNameIndex = (castaways) => {
+  const rows = new Map();
+  const names = new Map();
+  const add = (x) => {
+    if(x.seasonCastId && !rows.has(x.seasonCastId)) rows.set(x.seasonCastId, x);
+    const k = nameKey(x.name);
+    const list = names.get(k);
+    if(list) list.push(x); else names.set(k, [x]);
+  };
+  castaways.forEach(add);
+  return { rows, named: (name) => names.get(nameKey(name)) || [], add };
+};
 // No longer seeded into new leagues (see Migrations.defaultState) -- a fresh league starts with an
 // empty cast so it isn't pre-filled with the wrong show's people. Kept as sample data.
 const SEED_CASTAWAYS = ['Aaliyah','Alexis','Ana','Brady','Carter','Cristian','Devin','Eric','Jelly','Jenna','Kilby','Kristin','Lewis','Linnea','Maggie','Mike','Ori','Patt','Rob','Sharonda','Thien An'];
@@ -6998,19 +7023,24 @@ class RosterLogic {
       const created = RosterLogic.addTribe(state, t.name, t.color || groupColour(state, t.name));
       added.tribes.push(created.name);
     });
+    // Who's here, by season_cast row and by name (castNameIndex), kept up to date as people are added: a look through the whole
+    // league for each row was 220 ms for an NFL season's 2,673 (2026-12-17). The tests hold it to the old one-by-one look.
+    const here = castNameIndex(state.castaways);
+    const tribeNamed = firstByName(state.tribes);
     (proposal.castaways || []).forEach(c=>{
       if(!c || !c.name) return;
-      if(c.id && state.castaways.some(x=>x.seasonCastId===c.id)){ added.skipped.push(c.name); return; }
+      if(c.id && here.rows.has(c.id)){ added.skipped.push(c.name); return; }
       // A namesake already linked to another season_cast row is someone else (a sport's people are unique by the provider's id, not
       // by name: docs/PLAN-sports-ready.md step 1.3), so only an unlinked one, or any one for a row with no id, is this person.
-      if(state.castaways.some(x=>sameName(x.name, c.name) && !(c.id && x.seasonCastId && x.seasonCastId !== c.id))){ added.skipped.push(c.name); return; }
+      if(here.named(c.name).some(x=>!(c.id && x.seasonCastId && x.seasonCastId !== c.id))){ added.skipped.push(c.name); return; }
       const created = RosterLogic.addCastaway(state, c.name);
       if(c.id) created.seasonCastId = c.id;
       if(c.photoUrl) created.photoUrl = c.photoUrl;
       if(c.tribeName){
-        const t = state.tribes.find(x=>sameName(x.name, c.tribeName));
+        const t = tribeNamed.get(nameKey(c.tribeName));
         if(t) created.tribeId = t.id;
       }
+      here.add(created);
       added.castaways.push(created.name);
     });
     return added;
@@ -7029,20 +7059,23 @@ class RosterLogic {
   // running it twice changes nothing the second time.
   static applyCastTribes(state, proposal){
     const result = { tribes: [], linked: [], unchanged: [] };
-    const sameName = (a, b) => String(a||'').trim().toLowerCase() === String(b||'').trim().toLowerCase();
+    // As applyCastImport: who's here and the groups by name, looked up rather than searched for each row.
+    const here = castNameIndex(state.castaways);
+    const tribeNamed = firstByName(state.tribes);
     (proposal.castaways || []).forEach(c=>{
       if(!c || !c.name || !c.tribeName) return;
       // A season_cast row (with an id) finds its castaway by the link first, so a rename can't lose it.
-      const castaway = (c.id && state.castaways.find(x=>x.seasonCastId===c.id)) ||
-        state.castaways.find(x=>sameName(x.name, c.name) && (!c.id || !x.seasonCastId));
+      const castaway = (c.id && here.rows.get(c.id)) ||
+        here.named(c.name).find(x=>!c.id || !x.seasonCastId);
       if(!castaway) return;                       // not in this league; nothing to link
       // Someone who has already moved (GroupLogic) with no starting group on record gets it filled in
       // underneath their moves; otherwise a group already set is left alone.
       const startMissing = castaway.startTribeId === null;
       if(castaway.tribeId && !startMissing){ result.unchanged.push(castaway.name); return; }
-      let tribe = state.tribes.find(t=>sameName(t.name, c.tribeName));
+      let tribe = tribeNamed.get(nameKey(c.tribeName));
       if(!tribe){
         tribe = RosterLogic.addTribe(state, c.tribeName, groupColour(state, c.tribeName));
+        tribeNamed.set(nameKey(tribe.name), tribe);
         result.tribes.push(tribe.name);
       }
       if(startMissing){ castaway.startTribeId = tribe.id; GroupLogic.recompute(state, castaway.id); }
@@ -7219,6 +7252,16 @@ class RosterLogic {
     if((c.ownerIds || []).length) return true;
     const rest = { ...state, castaways: state.castaways.filter(x => x.id !== castawayId) };
     return JSON.stringify(rest).includes(JSON.stringify(castawayId));
+  }
+  // castawayInUse for everyone at once: whether `json`, a league written without its people, still points at one of them (an owner,
+  // or an id anywhere in it, run into other letters or not: each start of a run of id letters is tried). One pass over the text. A game
+  // that names nobody is saved without its people only while nothing does (db.ts, docs/PLAN-settle-once.md step 1), and
+  // scripts/slim-rosters.js asks it before taking them out.
+  static peopleNamedIn(json, people){
+    if(people.some(c => (c.ownerIds || []).length)) return true;
+    const ids = new Set(people.map(c => c.id));
+    for(const m of String(json).matchAll(/c_[a-z0-9]+/g)) for(let n = m[0].length; n > 2; n--) if(ids.has(m[0].slice(0, n))) return true;
+    return false;
   }
   // Whether a league may see its season's starting tribes yet. src/lib/server/season-cast.ts's
   // tribesDue documents the rule and is what the app calls; it lives here so the bare-node linking
@@ -10472,7 +10515,7 @@ class SpoilerLogic {
     // A start or an end by a phase they haven't watched up to (spanAhead).
     const ahead = SpoilerLogic.spanAhead(state, seenThrough);
     if(!hidden.length && !hidesChanges && !ahead) return state;
-    const s = JSON.parse(JSON.stringify(state));
+    const s = copyJson(state);
     if(ahead) SpoilerLogic.unsettle(s, ahead);
     // A game of questions' walk (A11 part 2b), and a draft's own questions' lines (C2 part 4c), were worked out on more than this copy
     // holds: they're the copy's to work out again.
@@ -11017,7 +11060,7 @@ class GhostLogic {
     const others = new Set((state.players || []).filter(p => isGhost(p) && p.id !== viewerId).map(p => p.id));
     const catchingUp = GhostLogic.isCatchingUp(state, viewerId) && Number.isInteger(seenThrough);
     if(!others.size && !catchingUp) return full ? state : SpoilerLogic.viewThrough(state, seenThrough);
-    let s = JSON.parse(JSON.stringify(state));
+    let s = copyJson(state);
     // A game of questions' walk (A11 part 2b), and a draft's own questions' lines (C2 part 4c), were worked out on more than this copy
     // holds: they're the copy's to work out again.
     delete s.answerWalk;
@@ -11525,7 +11568,7 @@ return {
   addCastaway: RosterLogic.addCastaway, updateCastaway: RosterLogic.updateCastaway, removeCastaway: RosterLogic.removeCastaway,
   applyCastImport: RosterLogic.applyCastImport, applyCastTribes: RosterLogic.applyCastTribes, applyCastRoles: RosterLogic.applyCastRoles,
   planSeasonCastLinks: RosterLogic.planSeasonCastLinks, applySeasonCastLinks: RosterLogic.applySeasonCastLinks, syncSeasonCast: RosterLogic.syncSeasonCast,
-  castTribesDue: RosterLogic.castTribesDue, castawayInUse: RosterLogic.castawayInUse, applySeasonCast: RosterLogic.applySeasonCast,
+  castTribesDue: RosterLogic.castTribesDue, castawayInUse: RosterLogic.castawayInUse, peopleNamedIn: RosterLogic.peopleNamedIn, applySeasonCast: RosterLogic.applySeasonCast,
   applyEliminationsImport: EpisodeLogic.applyEliminationsImport,
   applyScoringEventsImport: EpisodeLogic.applyScoringEventsImport,
   updateSettings: RosterLogic.updateSettings, setGame: RosterLogic.setGame, syncGame: RosterLogic.syncGame, settleStart: RosterLogic.settleStart, settlePhases: RosterLogic.settlePhases,

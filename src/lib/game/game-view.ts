@@ -1,6 +1,8 @@
 import { draftSoonOf, type DraftSoon } from "./draft-soon";
 import type { Castaway, LeagueState, ScoreRow } from "./types";
 import StateLogic from "./state-logic.js";
+import * as Spec from "./game-spec/index.js";
+import { copyJson } from "./copy-state.js";
 import type { AnswerLines, AnswerWalk, CoopWalk, HandicapView, MatchupView, TeamView } from "./state-logic.js";
 import { castawayEventStats } from "./active-roster-rows";
 import { castawayPoints, teamOrder } from "./classic-view";
@@ -520,6 +522,8 @@ export function gameView(game: GameRefIn, full: LeagueState, playerId: string | 
   const seat = playerId !== null;
   // What a seat reads about the game, not about its own move: a watcher reads it too (OwnPace.watcher).
   const reads = seat || !!own?.watcher;
+  // Whether the game names people at all (Spec.needsPeople): a Pick'em or an over/under doesn't, and sends no roster.
+  const people = Spec.needsPeople(StateLogic.gameOf(full));
   const catchingUp = seat && StateLogic.GhostLogic.isCatchingUp(full, me) && Number.isInteger(seen);
   // Where the game ends as this viewer may know it (BACKLOG 61: an end a phase of the season set stays out of their copy until
   // they've seen its last episode, SpoilerLogic.spanAhead); what's left to reveal below still goes by the game as it stands.
@@ -629,7 +633,9 @@ export function gameView(game: GameRefIn, full: LeagueState, playerId: string | 
     refill: refillOf(view),
     ...gameWords(view),
     weeksWon: StateLogic.gameOf(view).rank.by === "weeks" ? Object.fromEntries(StateLogic.computeScores(view).map((r) => [r.playerId, r.weeks?.won ?? 0])) : null,
-    cast: castOf(view),
+    // A game that needs no people (a Pick'em, an over/under: Spec.needsPeople) sends none: an NFL game's was 834 of its 837 KB, every
+    // player of the league for a game that never names one (docs/PLAN-settle-once.md step 1).
+    cast: people ? castOf(view) : [],
     plays,
     twists: twistsOf(view, me, next, new Map(everyone.map((r) => [r.playerId, r.team])), end ?? Math.max(0, ...(full.episodes ?? []).map((e) => e.number))),
     // The season's last episode played by this seat: nothing left to set (e3f's check: "No one left to start · Fill it in Waivers" on
@@ -667,7 +673,7 @@ export function gameView(game: GameRefIn, full: LeagueState, playerId: string | 
     prices: pricesOf(view),
     bets: reads ? sideBetsOf(view, me, new Map(everyone.map((r) => [r.playerId, r.name])), through, now) : null,
     locked: seat && pieces.hasActiveRoster ? lockedMatchup(view, me, matchups?.next, now) : null,
-    castWeeks: reads ? castWeeks(view) : null,
+    castWeeks: reads && people ? castWeeks(view) : null,
     card: cardDays(view, pick?.episode ?? null),
     games: matchups && pieces.hasActiveRoster && !isPublic ? leagueWeek(view, everyone.map((r) => r.playerId), nextIn?.set ?? null, now) : null,
     was: reads && !isPublic && !pieces.hasCalls && !pieces.hasBingo && !calls?.walk && !calls?.lines ? (pieces.hasQuestions ? placesFromPlays(plays, through) : placesBefore(full, me, through, userOf)) : null,
@@ -716,7 +722,7 @@ function withoutResult<R extends { wins: number; losses: number; ties: number; f
 
 /** Your copy with episode `n` still open (it aired; you haven't watched it): its lineups and picks as they were at airtime. */
 function openLate(view: LeagueState, n: number): LeagueState {
-  const s = JSON.parse(JSON.stringify(view)) as LeagueState;
+  const s = copyJson(view);
   const ep = s.episodes.find((e) => e.number === n);
   if (ep) {
     ep.openPastAir = true;

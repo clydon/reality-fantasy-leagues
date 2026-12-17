@@ -25,4 +25,35 @@ function copyState(state) {
   return out;
 }
 
-module.exports = { copyState };
+/** One value as JSON.stringify then JSON.parse give it back (undefined, a function or a symbol: absent; a number that isn't finite: null). */
+function jsonValue(v) {
+  if (v === null || typeof v === "string" || typeof v === "boolean") return v;
+  if (typeof v === "number") return Number.isFinite(v) ? v : null;
+  return JSON.parse(JSON.stringify(v));
+}
+/** One person of a roster as JSON gives it back, without a round trip of the whole roster. */
+function jsonPerson(c) {
+  if (c === null || typeof c !== "object" || typeof c.toJSON === "function" || Array.isArray(c)) return c === undefined || typeof c === "function" || typeof c === "symbol" ? null : jsonValue(c);
+  const out = {};
+  for (const k of Object.keys(c)) {
+    const v = c[k];
+    if (v === undefined || typeof v === "function" || typeof v === "symbol") continue;
+    out[k] = Array.isArray(v) && v.every((x) => typeof x === "string") ? v.slice() : jsonValue(v);
+  }
+  return out;
+}
+/** As JSON.parse(JSON.stringify(state)), which the spoiler guard's copies used (state-logic.js viewThrough, viewAt; game-view.ts
+ *  openLate), the roster copied person by person. */
+function copyJson(state) {
+  if (!state || typeof state !== "object" || !Array.isArray(state.castaways) || typeof state.toJSON === "function") return JSON.parse(JSON.stringify(state));
+  const { castaways, ...rest } = state;
+  const copied = JSON.parse(JSON.stringify(rest));
+  const out = {};
+  for (const k of Object.keys(state)) {
+    if (k === "castaways") out[k] = castaways.map(jsonPerson);
+    else if (Object.prototype.hasOwnProperty.call(copied, k)) out[k] = copied[k];
+  }
+  return out;
+}
+
+module.exports = { copyState, copyJson };

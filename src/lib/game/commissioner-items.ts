@@ -1,5 +1,6 @@
 import type { LeagueState } from "./types";
 import StateLogic from "./state-logic.js";
+import * as Spec from "./game-spec/index.js";
 
 export interface CommissionerItem {
   id: string;
@@ -22,8 +23,9 @@ export function commissionerItems(state: LeagueState): CommissionerItem[] {
   // An archived game (step 10 part 2b) has nothing left to set up.
   if (state.settings.archivedAt) return items;
 
-  // Weekly Calls and Weekly Bingo (step 12) play without a cast: nothing to add.
-  if (state.castaways.length === 0 && !StateLogic.isDraftStarted(state) && !type.hasCalls && !type.hasBingo) {
+  // Weekly Calls and Weekly Bingo (step 12) play without a cast: nothing to add. Nor does a game that names nobody (a Pick'em, an
+  // over/under: Spec.needsPeople), stored without one (docs/PLAN-settle-once.md step 1).
+  if (state.castaways.length === 0 && !StateLogic.isDraftStarted(state) && !type.hasCalls && !type.hasBingo && Spec.needsPeople(StateLogic.gameOf(state))) {
     items.push({
       id: "cast",
       title: "Add the cast",

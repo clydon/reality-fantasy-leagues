@@ -1,5 +1,6 @@
 import type { Pool, PoolClient } from "pg";
 import StateLogic from "@/lib/game/state-logic.js";
+import * as Spec from "@/lib/game/game-spec/index.js";
 import type { LeagueState } from "@/lib/game/types";
 import { pool, withLeagueLock } from "./db";
 
@@ -168,7 +169,7 @@ export async function approveSportCast(db: Pool | PoolClient, seasonId: string):
  * the league settings route: picking a season is the other moment a league should receive it.
  */
 export async function approvedCastFor(
-  client: PoolClient,
+  client: Pool | PoolClient,
   showSlug: string | null | undefined,
   seasonNumber: number | null | undefined
 ): Promise<{ cast: SeasonCastRow[]; tribesFromEpisode: number | null } | null> {
@@ -192,7 +193,7 @@ export async function approvedCastFor(
  * come due. Resolves to null when the league's season has no approved cast.
  */
 export async function approvedCastForLeague(
-  client: PoolClient,
+  client: Pool | PoolClient,
   state: LeagueState
 ): Promise<{ cast: SeasonCastRow[]; tribesFromEpisode: number | null } | null> {
   return approvedCastFor(client, state.settings.showId, state.settings.wikiSeason);
@@ -216,9 +217,9 @@ export async function applyApprovedCastToLeagues(
   // Text comparison rather than ::int for the season: one league with a non-numeric value there
   // would otherwise make the cast error out for every league on the season.
   const { rows: leagues } = await pool.query(
-    `SELECT id, name FROM leagues
-      WHERE state->'settings'->>'showId' = $1
-        AND state->'settings'->>'wikiSeason' = $2
+    `SELECT id, name, settings, jsonb_array_length(COALESCE(state->'castaways', '[]'::jsonb)) AS people FROM leagues
+      WHERE settings->>'showId' = $1
+        AND settings->>'wikiSeason' = $2
       ORDER BY name`,
     [showSlug, String(seasonNumber)]
   );
@@ -226,6 +227,11 @@ export async function applyApprovedCastToLeagues(
   const results: CastApplyResult[] = [];
   for (const league of leagues) {
     if (league.id === opts.exceptLeagueId) continue;
+    // A game that names nobody, stored without its people (db.ts storedWithoutPeople, scripts/slim-rosters.js), has none to bring up to
+    // date: it's given the season's as they are whenever it needs them (fillPeople). Each signing or trade rewrote every Pick'em on the
+    // season, 2,673 people each (2026-12-17). One still stored with them (not slimmed yet, or kept for something that names them) is
+    // kept up to date, as always.
+    if (!league.people && !Spec.needsPeople(Spec.gameOf(league.settings))) continue;
     try {
       let added: ReturnType<typeof applyCastToState> | null = null;
       let removed: string[] = [];

@@ -5,7 +5,7 @@ import { asShown, plainHeadline, plainRecap } from "@/lib/game/recap-text";
 import { latestIn, resultsDue, stageAcross } from "@/lib/game/results-due";
 import type { SessionUser } from "./auth-helpers";
 import { couchFillsResults } from "./community-results";
-import { pool, HttpError } from "./db";
+import { fillPeople, pool, HttpError } from "./db";
 import { EVERYTHING, seenThrough } from "./guard";
 import { markRevealed } from "./reveal";
 import { seasonGifs, type EpisodeGifLine } from "./episode-gifs";
@@ -195,6 +195,8 @@ export async function seasonEpisodes(user: SessionUser, seasonId: string, couchI
   const due = resultsDue(states, mark, follow.rows[0]?.early_seen as number | null | undefined, finalAt);
   const count = schedule?.episodeCount ?? null;
   const highest = Math.max(0, ...rows.map((r) => r.number), last);
+  // Who's still in, from your first game: one stored without its people (a Pick'em: db.ts fillPeople) given its season's first.
+  if (here[0]) await fillPeople(pool, here[0].state);
   const view = here[0] ? StateLogic.GhostLogic.viewFor(here[0].state, here[0].playerId, here[0].mark) : null;
   // Whoever runs a game fills results in from Backstage; anyone else gets the quiet ask, once they've seen the episode.
   const runs = here.some((h) => h.game.yourRole === "commissioner" || h.game.yourRole === "admin");

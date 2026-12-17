@@ -56,3 +56,30 @@ test("changing a copy leaves the state alone", () => {
 test("a state with no roster, and no state, copy as structuredClone does", () => {
   for (const s of [{ settings: {}, players: [] }, { castaways: null }, {}, null, undefined]) assert.deepEqual(copyState(s), structuredClone(s));
 });
+
+// copyJson: the spoiler guard's copies (state-logic.js viewThrough, viewAt; game-view.ts openLate) were JSON.parse(JSON.stringify(state)).
+const { copyJson } = require("../src/lib/game/copy-state.js");
+
+test("copyJson gives back what JSON's round trip gives, undefined, functions, dates and numbers that aren't finite included", () => {
+  const odd = () => ({
+    settings: { a: undefined, f: () => 1, d: new Date(Date.UTC(2026, 11, 17)), n: NaN, i: Infinity, list: [1, undefined, () => 2, NaN] },
+    castaways: [
+      { id: "c1", name: "One", gone: undefined, f: () => 1, ownerIds: ["p1"], at: new Date(Date.UTC(2026, 0, 2)), score: NaN, nested: { x: undefined, y: [undefined] } },
+      null,
+      { id: "c2", toJSON: () => ({ id: "c2", as: "json" }) },
+    ],
+    episodes: [{ number: 1 }],
+    missing: undefined,
+  });
+  assert.deepEqual(copyJson(odd()), JSON.parse(JSON.stringify(odd())));
+  assert.equal(JSON.stringify(copyJson(odd())), JSON.stringify(odd()));
+  assert.deepEqual(copyJson(state()), JSON.parse(JSON.stringify(state())));
+});
+
+test("copyJson shares nothing with the state", () => {
+  const s = state();
+  const c = copyJson(s);
+  assert.equal(shared(s, c), 0);
+  c.castaways[0].ownerIds.push("p9");
+  assert.deepEqual(s.castaways[0].ownerIds, ["p1", "p2"]);
+});

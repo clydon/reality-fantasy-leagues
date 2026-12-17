@@ -872,6 +872,8 @@ declare const StateLogic: {
   };
   /** Whether anything in the league (an owner, a result, a pick, a lineup...) refers to this castaway. */
   castawayInUse(state: LeagueState, castawayId: string): boolean;
+  /** castawayInUse for everyone at once: whether `json`, a league written without its people, points at any of them (an owner, an id). */
+  peopleNamedIn(json: string, people: readonly { id: string; ownerIds?: string[] }[]): boolean;
   /** Whether a league may see its season's starting tribes yet (season-cast.ts's tribesDue). */
   castTribesDue(state: LeagueState, tribesFromEpisode: number | null | undefined): boolean;
   /** Writes a plan's new links onto unlinked castaways; returns the names linked. */

@@ -24,8 +24,10 @@ Newest first. The plan or archive section named holds the detail.
   d46ee7dc; no migration). 4.36 of 4 hours in 30 days with one couch on the app: every sports game carries its league's whole roster and
   each read copied and re-scored every game. A Home read 1,953 to 188 ms of CPU on a restored copy, 204 answers identical.
   docs/HOSTING.md (Alerts, Changelog) has the limit, what a pause means and the hosts compared; `scripts/dev-test/cpu-cost.js` measures a
-  read's CPU. Report: https://claude.ai/artifact/8BEk1RJoJLQRLstJprcpYe. **Next:** [PLAN-settle-once.md](PLAN-settle-once.md), its
-  decisions with the user.
+  read's CPU. Report: https://claude.ai/artifact/8BEk1RJoJLQRLstJprcpYe. Its plan, [PLAN-settle-once.md](PLAN-settle-once.md), and the
+  restore fix are pushed (15bd90fb). **Step 1 is built on branch `cpu-savings`, not pushed** (a game that names nobody, a Pick'em, carries
+  and sends no roster: an NFL season's games list 3.2 MB to 14 KB; the plan's Step 1 has the proof). **Next:** the user's word on pushing
+  it, then on running `scripts/slim-rosters.js` on production (fresh backup, dry run first); the plan's decisions.
 - **Episode results compared, and moments that can't be read two ways** (2026-12-15; each pushed on the user's word, last 792af9b5; no
   migration). Looking an episode up again shows What's different (conflicting, new, not in the new results; a tick means it counts,
   anything else is crossed out: `src/new/desk/compare-list.tsx`, docs/design-round/look-again-shape.md). A ChatGPT link that breaks

@@ -1,5 +1,5 @@
 import StateLogic from "@/lib/game/state-logic.js";
-import type { PoolClient } from "pg";
+import type { Pool, PoolClient } from "pg";
 import { pool } from "./pool";
 import type { LeagueState } from "@/lib/game/types";
 import { HttpError } from "./http-error";
@@ -25,6 +25,8 @@ import { stampCastProps } from "./cast-props";
 import { stampCastValues } from "./sports/cast-values";
 import { stampProjections } from "./sports/projections";
 import { keepSportPace } from "./sport-pace";
+import { approvedCastForLeague, applyCastToState } from "./season-cast";
+import * as Spec from "@/lib/game/game-spec/index.js";
 import { after } from "next/server";
 
 // Re-exported so route handlers can import { pool, withLeagueLock, HttpError } from one place,
@@ -76,6 +78,23 @@ export const likeOf = (term: string) => `%${term.replace(/[%_\\]/g, (c) => `\\${
 const STAMPED = new Set<string>(StateLogic.StatsLogic.stampedKeys());
 const unstamped = (key: string, value: unknown) => (STAMPED.has(key) ? undefined : value);
 
+/** A game that names nobody (Spec.needsPeople: a Pick'em, an over/under) on a season: stored without its people (docs/PLAN-settle-once.md
+ *  step 1). An NFL game kept the whole league's 2,673 players, 1.2 MB, read and written on every look. */
+export const storedWithoutPeople = (state: LeagueState): boolean =>
+  !!state.settings?.showId && state.settings.wikiSeason != null && !Spec.needsPeople(StateLogic.gameOf(state));
+
+/** Gives a game stored without its people (storedWithoutPeople) its season's, as they were given it when it was made: for the lock's
+ *  rules, and for a read that takes one of your games for its season's people (the season's stats, How it works, Episodes' "still in").
+ *  Changes `state`, so hand it your own copy (leagueStates' are). True when it filled them. */
+export async function fillPeople(db: Pool | PoolClient, state: LeagueState): Promise<boolean> {
+  if (state.castaways?.length || !storedWithoutPeople(state)) return false;
+  const approved = await approvedCastForLeague(db, state);
+  if (!approved) return false;
+  state.castaways ??= [];
+  applyCastToState(state, approved.cast, approved.tribesFromEpisode);
+  return true;
+}
+
 export async function withLeagueLock(
   leagueId: string,
   mutatorFn: (state: LeagueState, client: PoolClient) => void | Promise<void>,
@@ -87,6 +106,11 @@ export async function withLeagueLock(
     const { rows } = await client.query("SELECT state FROM leagues WHERE id=$1 FOR UPDATE", [leagueId]);
     if (!rows.length) throw new HttpError(404, "League not found");
     const state: LeagueState = rows[0].state;
+    // A game stored without its people (storedWithoutPeople) has them filled in from its season first, as it was made, so everything
+    // below reads what it always has; it's saved without them again while it still names nobody and nothing in it points at one of
+    // them (the UPDATE, below). One stored with its people keeps them.
+    const castless = !state.castaways?.length;
+    await fillPeople(client, state);
     // Air times first: whether a lineup or pick is still open depends on them (air-times.ts).
     await stampAirTimes(client, state, leagueId);
     // L3 part 2: a game scored by a sport's stats, its final games' lines (read for its moves: a free agent's points), never saved.
@@ -187,7 +211,10 @@ export async function withLeagueLock(
     // BACKLOG 469 (h): a person's first lineup filled from their draft once it's over, while they've set none (bot-logic.js
     // draftFill), after the bots in case one of theirs was the draft's last pick.
     Bots.draftFill(state, Date.now());
-    await client.query("UPDATE leagues SET state=$1, updated_at=now() WHERE id=$2", [JSON.stringify(state, unstamped), leagueId]);
+    // Without its people again (fillPeople, above) while it names nobody and nothing points at one of them: else with them, for good.
+    const lean = castless && storedWithoutPeople(state) ? JSON.stringify({ ...state, castaways: [] }, unstamped) : null;
+    const body = lean !== null && !StateLogic.peopleNamedIn(lean, state.castaways ?? []) ? lean : JSON.stringify(state, unstamped);
+    await client.query("UPDATE leagues SET state=$1, updated_at=now() WHERE id=$2", [body, leagueId]);
     if (spec) {
       // The next episode may be new since the mutation (ensureNextEpisode): stamped, so Undo stays open until it airs.
       await stampAirTimes(client, state, leagueId);

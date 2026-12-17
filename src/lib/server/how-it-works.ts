@@ -11,7 +11,7 @@ import { blocksAt } from "@/lib/game/formats/rulebook-patch.js";
 import { inForceEdits, knownPhaseStarts, lineage, rulebookForLeague, seasonRulebook, type Rulebook } from "@db/rulebooks.js";
 import { resolveFormat } from "@db/show-formats.js";
 import type { SessionUser } from "./auth-helpers";
-import { pool, HttpError } from "./db";
+import { fillPeople, pool, HttpError } from "./db";
 import { EVERYTHING, seenThrough } from "./guard";
 import { leagueStates } from "./league-states";
 import { checkState, type CheckState } from "./rulebook-checks";
@@ -58,7 +58,8 @@ export async function seasonHowItWorks(user: SessionUser, seasonId: string, couc
   let ownership: "exclusive" | "shared" | undefined;
   const updates: RulebookUpdate[] = [];
   if (game && state) {
-    const { rows } = await pool.query("SELECT player_id FROM league_memberships WHERE league_id = $1 AND user_id = $2", [game.leagueId, user.id]);
+    // A game stored without its people (a Pick'em: db.ts fillPeople) is given its season's, for the cast below.
+    const [{ rows }] = await Promise.all([pool.query("SELECT player_id FROM league_memberships WHERE league_id = $1 AND user_id = $2", [game.leagueId, user.id]), fillPeople(pool, state)]);
     const view = StateLogic.GhostLogic.viewFor(state, rows[0]?.player_id ?? null, mark);
     format = StateLogic.formatOf(view);
     row = await rulebookForLeague(pool, { leagueId: game.leagueId, settings: state.settings });

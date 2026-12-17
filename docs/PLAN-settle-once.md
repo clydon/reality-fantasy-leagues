@@ -1,9 +1,11 @@
 # Plan: settle once, read many
 
-> **Status (2026-12-17): a plan, not started.** Asked for by the user the day Vercel's free CPU ran out ("yes, push the fixes and write
-> up the redesign plan"; before it: "consider the user's intent (and the app's intent) because we could redesign how things are done. I'm
-> open to drastic changes as long as the app's overall vision remains"). The first fixes are live (d46ee7dc, [HOSTING.md](HOSTING.md)'s
-> Changelog 2026-12-17). Step 0.1 is built on branch `cpu-savings`. The decisions at the end wait on the user.
+> **Status (2026-12-17): step 1 built, waiting on the user.** Asked for by the user the day Vercel's free CPU ran out ("yes, push the
+> fixes and write up the redesign plan"; before it: "consider the user's intent (and the app's intent) because we could redesign how things
+> are done. I'm open to drastic changes as long as the app's overall vision remains"). The first fixes are live (d46ee7dc, [HOSTING.md](HOSTING.md)'s
+> Changelog 2026-12-17); so is step 0.1, the restore fix (a283be9d, pushed with this plan: "yes, push the restore fix and plan, then start
+> step 1"). **Step 1 is built and checked on branch `cpu-savings`, not pushed:** pushing it and then running its script on production
+> each wait on the user's word (Step 1's "Where it stands"). Step 0.2 and 0.3 and the decisions at the end wait too.
 
 **In one line:** a game is scored when something happens in it, and every look after that reads the answer.
 
@@ -74,23 +76,56 @@ Fetching and sending 24 stored cards took 0.22 ms of CPU here, so Home's target 
 
 ## Step 1. A game carries only what it uses (medium)
 
-**1a. To the phone.** A pure rule in the spec, `needsPeople(spec)`: false when the game holds nothing (or a card, or squares), has no pool
-filter, and asks nothing about a person: no `answer` of person, group, order, confidence, chips, split or pairs, or a choice of names; no
-`each: 'person'` or `from: 'team'`; no settle by results, role or points, or one naming someone. `gameView` sends an empty `cast` and no
-`castWeeks` for such a game. A Pick'em on who wins goes from 837 KB to about 3. Tested over every gallery base, shows' and sports'.
-Shows keep theirs: Weekly Calls and bingo need the winner's row to know the season ended.
+**1a. To the phone.** A pure rule in the spec, `needsPeople(spec)` (game-spec schema.js), the safe way round: false only when nothing is held,
+counted or filtered and every question is settled by a sport's game itself (who won it, a call in it, its total, its margin, its wins), its
+answers sides, numbers, over/unders, fixed choices and tickets of them; anything else, a new kind of question included, needs people. So only
+a sport's games can be lean: shows keep theirs (Weekly Calls and bingo need the winner's row to know the season ended). `gameView` sends
+no `cast` and no `castWeeks` for such a game, and a game's questions (answers.ts) no `cast` and no `groups`: its answers are named from its
+games. Tested over every gallery base, shows' and sports' (tests/needs-people.test.js).
 
-**1b. In the database.** `makeLeague` (`new-game.ts`) makes such a game with no cast; `setGame` fills it if a later change needs people;
-`applyApprovedCastToLeagues` skips it. Games already made are slimmed once by a script, on a fresh backup, after a run on the restored copy:
-it leaves alone any game whose castaway ids appear in `game_answers`, `bot_calls`, `couch_words`, `league_changes`,
-`league_applied_decisions`, `waiver_claims`, `blind_draft_picks` or `draft_queues`. About 25 of 26.5 MB goes.
+**1b. In the database.** As built (it differs from the first draft of this plan, which filled a game only when a later change named someone):
+- **Stored without its people** while it's lean and nothing in it points at one of them (`storedWithoutPeople`, db.ts): an owner, or a
+  castaway id anywhere in the state (ids are random tokens: `StateLogic.peopleNamedIn`, castawayInUse for everyone at once, in one pass).
+- **Every write fills them first** (`fillPeople`: the season's approved people, as a cast import gave them when it was made), so a rule
+  reads what it always has, and saves without them again on the same terms. A game that comes to name someone keeps them for good.
+- **The fill is cheap now:** a cast import's lookups (`applyCastImport`, `applyCastTribes`) searched the whole league for each row, 220 ms
+  for an NFL season's 2,673; they look people up now, 8 ms, held to the old searches on 3,000 random leagues each
+  (tests/cast-import-index.test.js). The desk's roster updates on games that keep people get the same speed.
+- **Reads that take a game for its season's people** fill it too: the season's stats, How it works and Episodes' "still in"
+  (season-stats.ts, how-it-works.ts, season-episodes.ts). Nothing asks the commissioner to add a cast a game never names
+  (commissioner-items.ts).
+- **A roster update** (`applyApprovedCastToLeagues`) passes by a lean game stored without people; one still holding them (not slimmed yet,
+  or kept for something that names them) is kept up to date as always.
+- **Games already made:** `scripts/slim-rosters.js` (a dry run unless `--apply`), on a fresh backup, after a run on the restored copy. It
+  leaves alone any game whose people anything names: its own state (`peopleNamedIn`) and every table with a `league_id`. On a copy of
+  production at its 24 games: 36 games, 31 MB of its 32 MB of game state (37 MB once reads had added the box scores' newer players).
 
-**1c. The last whole copies.** `viewThrough` and `viewAt` (state-logic.js) and `openLate` (game-view.ts) still copy a game, roster and all, for each
-viewer, with `JSON.parse(JSON.stringify(…))`: `copyState` there too.
+**1c. The last whole copies.** `viewThrough` and `viewAt` (state-logic.js) and `openLate` (game-view.ts) copied a game, roster and all,
+for each viewer with `JSON.parse(JSON.stringify(…))`: `copyJson` now, the same result with the roster copied person by person.
 
-**Proof:** `cpu-cost.js same` on every game's page and list, the only differences being the empty cast; an in-memory run of every sports base
-through setGame, facts, gameView and the ending. **Back out:** 1a is a flag; 1b's script has a twin that fills from the season.
-**You'd notice:** sports pages open much faster on a phone.
+**Proof, as run (2026-12-17):** on a copy of production restored from the finale backup and filled to its 24 games, every read the app makes
+for the three copied accounts (507: the home, the hub, every season's pages, each game's questions, the sports reads that stay in the
+database, each classic state), taken after a warm-up pass so reads that write had settled:
+- live code against live code again: 507 of 507 the same (the copy held still);
+- live code against step 1, same data: 507 of 507 the same with the rosters set aside, and those left out only for games that name nobody;
+- live code on the full copy against step 1 on the slimmed one: the same but for the 18 classic raw states (their empty roster) and the
+  order of `/api/sports/mine`'s list (BACKLOG 487);
+- the way back (`slim-rosters.js --fill`), live code: the same as the original with castaway ids set aside, but for 487's order.
+
+The game pages at 390 (a Pick'em, a Call it, an over/under) read word for word the same, without errors. Gates: tsc, eslint, `npm test`
+(3,133), check-finals (28), check-slate (70), check-lean-games (23: stored without people, a week played and graded 15 of 15, a write
+filling and saving, the season's reads, a game pointed at, a roster update, a game that comes to name someone).
+
+**What it saved, measured:** an NFL season's games list 3.2 MB to 14 KB; a Pick'em's questions 431 KB to 6 KB; a game page's calls 2.7 MB to
+1 MB (a Pick'em), 6.9 to 3.3 MB (an over/under: the rest is ESPN's summary, asked again and again, BACKLOG 488); a cold home read's states
+from the database 11.5 MB to 0.9 MB; every game stored 32 MB to 2 MB as JSON. Warm reads on a local server 15 to 20% faster (the home 222 to
+183 ms), the stats page 8 ms slower (it fills from the season). Step 1 is mostly bytes; the CPU is steps 2 and 3.
+
+**Back out:** `scripts/slim-rosters.js --fill --apply` gives every slimmed game its season's people again (new ids; nothing pointed at the
+old ones, or the game was never slimmed), then the commit reverts. **You'd notice:** sports pages open faster on a phone.
+
+**Where it stands:** built on `cpu-savings`, not pushed. Waiting on the user: (1) the push (a deploy); (2) after it, the script on
+production with `SLIM_DATABASE_URL` in the user's own terminal, after a fresh backup and a dry run.
 
 ## Step 2. One call per screen, pages as plain files (medium to large)
 
@@ -295,3 +330,12 @@ a league's room 5 s; the live view's games 30 s and calls 20 s; a live sport's s
   outside `withLeagueLock`, and would store whatever was filled in on the read.
 - Don't fill through `approvedCastFor`: a wiki re-pull that adds someone un-approves the season, and every game would lose its names.
 - Some games hold people their season doesn't list (hand-added, a switched season), and some are held back on purpose (`needsReview`).
+
+How step 1 met them, for a game that names nobody (the rest stay Step 5's): its ids are new at each fill, so it's stored without people only
+while nothing points at one (`peopleNamedIn`: the state and every `league_id` table; the 36 on the copy had none). An empty cast's
+`seasonOver` only closes waivers, which such a game hasn't; `seasonEnded` needs someone in the cast, so it's never over for lacking one.
+The paths that save outside the lock read it stored without people and save it the same; nothing fills on a read that saves. It fills
+through `approvedCastFor` all the same: only the wiki sync withdraws an approval, a show's, and a lean game is a sport's; were one
+withdrawn, a write runs without people (it names nobody) and the season's stats list none until it's approved again. A hand-added
+person in such a game goes at the slimming (nothing named them). And a commissioner's own cast import on one is dropped at the save:
+the to-do that led there is gone for such games, and the classic route is all that's left.

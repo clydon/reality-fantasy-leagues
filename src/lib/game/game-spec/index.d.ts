@@ -1270,6 +1270,9 @@ export function poolParts(spec: GameSpec | SpecInput | null | undefined): PoolPa
 export function poolWays(spec: GameSpec | SpecInput | null | undefined): string[] | null;
 /** G3 part 3b: who a game picks from beyond everyone still in (teams: ESPN team ids, positions: position group keys), or null. */
 export function poolFilter(spec: GameSpec | SpecInput | null | undefined): { teams?: string[]; positions?: string[] } | null;
+/** Whether a game needs its season's people (docs/PLAN-settle-once.md step 1): false only for one whose every question a sport's game
+ *  settles itself (a Pick'em, an over/under), nothing held, counted or filtered. */
+export function needsPeople(spec: GameSpec | SpecInput | null | undefined): boolean;
 /** G3 part 3b: how many can be drafted as the exclusive count counts them (ctx.pool, or those of ctx.poolOf in a filter), or null. */
 export function poolCount(spec: GameSpec | SpecInput, ctx: SpecContext): number | null;
 /** G3 part 3b: whether one person ({ team, position }) is in a filter's pool. */

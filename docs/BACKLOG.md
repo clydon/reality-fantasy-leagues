@@ -494,6 +494,17 @@ recording in .ui-atlas/fixtures/espn. [S · checks]
 spec") fails on a copy of production: `settings.about` and `settings.aboutOf` (a typed game's own sentence, game-rules.ts) are in neither
 OWNED nor OUTSIDE (game-spec/settings.js). It passes on the lanes' databases, which hold no such game. Say which list they belong to. [S · engine]
 
+**487. Two sports reads come back in whatever order Postgres keeps the rows** (found 2026-12-17, PLAN-settle-once step 1's comparisons;
+the same on production's code). `/api/sports/mine`'s `times` (sports/mine.ts myGameTimes) has no ORDER BY, so any write that moves a row
+reorders the list. `/api/sports/calls` shows one game per matchup: with two of a kind on one game (the copy had three copies of a Call it),
+which one shows, picks and all, is the first row, and a write to either can swap them. Give both an order (a game's own, then its id), and
+say which of two on one matchup the couch sees. [S · server]
+
+**488. A finished game's page asks ESPN for its summary again and again** (found 2026-12-17 at 390 on a local copy: Call it · Chiefs at Rams,
+long final, score held, watch along). It fetched the 484 KB summary through `/api/sports/live` seven times in thirty seconds, 3.4 of the
+page's 3.8 MB. Production's 30-minute sample had no such calls, so check there first (a final game's page open a minute); if it does it,
+stop at the game's end (sports/live.ts, done at `post`). Step 4 of PLAN-settle-once (live nights) counts these. [S · server]
+
 **356. Marks from every couch: a kept time per research result, when couches grow** (W6's harden pass, 2026-12-04). Today each
 version move reads every couch's results on the episode (`markResults`; the poll's version counts them too): nothing at a few
 couches, a scan at hundreds. Keep each research result's time (the middle of its marks) in a small table or a cache per season and

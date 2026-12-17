@@ -2416,6 +2416,34 @@ function poolFilter(spec) {
   if (w.props) out.props = Object.fromEntries(Object.entries(w.props).map(([k, v]) => [k, v.slice()]));
   return Object.keys(out).length ? out : null;
 }
+/**
+ * Whether a game needs its season's people at all (docs/PLAN-settle-once.md step 1): false only when nothing is held, counted or
+ * filtered and every question is settled by a sport's game itself (who won it, a call in it, its total, its margin, its wins), the
+ * answers being sides, numbers, over/unders, choices among the game's outcomes and tickets of them. Such a game, a Pick'em or an
+ * over/under, kept the whole league's roster all the same: 2,673 NFL players, 1.2 MB a game (2026-12-17). Anything else, a new kind
+ * of question included, needs them: the safe way round.
+ */
+const SETTLED_BY_THE_GAME = new Set(['final:winner', 'final:call', 'final:total', 'final:margin', 'final:wins']);
+const ANSWERS_WITHOUT_PEOPLE = new Set(['side', 'number', 'overUnder', 'choice', 'yesNo']);
+function needsPeople(spec) {
+  if (!isObj(spec)) return true;
+  const g = fullSpec(spec);
+  if (!isObj(g) || !isObj(g.get) || !['none', 'card', 'squares'].includes(g.get.by)) return true;
+  if (g.count !== undefined && g.count !== null) return true;
+  if (poolFilter(g) || cardOf(g) || g.stages || g.stage) return true;
+  const ask = askOf(g);
+  if (!ask.length && !(isObj(g.score) && g.score.by === 'squares')) return true;
+  return !ask.every((q) => {
+    if (!isObj(q)) return false;
+    if (isTicket(q)) return true;
+    if (!ANSWERS_WITHOUT_PEOPLE.has(q.answer)) return false;
+    if (q.each !== undefined && q.each !== 'game') return false;
+    if (q.from !== undefined || q.pick !== undefined && q.pick !== 1) return false;
+    const st = q.settle;
+    return isObj(st) && SETTLED_BY_THE_GAME.has(`${st.by}:${st.take}`) && st.who === undefined && st.of === undefined;
+  });
+}
+
 /** Whether one person ({ team, position, props }: an ESPN team id, a position group key, and each property's values they count as,
  *  their own and any its flex adds: { gender: ['Nonbinary', 'Man', 'Woman'] }) is in a filter's pool. */
 const inFilter = (f, p) =>
@@ -5105,7 +5133,7 @@ function stagedWaits(s) {
 module.exports = {
   SPEC_VERSION, VOCAB, TAKES, SETTLES_FOR, SEASON_TAKES, EACH_SETTLES_FOR, NAMES, NUMBERS, MAX_WINDOW, LATE_HOURS, windowed,
   RANKS, MAX_ORDER, MAX_WITHIN, MAX_CHIPS, MAX_PAIRS, WAGERS, WAGER_TOTAL, ODDS, oddsTimes, MAX_SPLIT, SPLIT_LEAST, SPLIT_STEP, splitBet, MAX_BANK, BANK, MAX_BONUS, BONUS_LINE, bankOf, drawsOnBank, isTicket, ticketOf, MAX_TICKET_LEGS, MAX_PAYS, TICKET, SHARES, SHRINK_PER, LEGS, MAX_LEGS, MAX_TIMES, MAX_WHEN, WHEN, MAX_JOINED, JOINED, multipliersOf, MAX_BOUNTY, BOUNTY, bountyOf, MAX_ROLE_SEATS, MAX_ROLE_POINTS, MAX_ROLE_NAME, ROLES, rolesOf, MAX_TWISTS, MAX_TWIST_NAME, MAX_TWIST_HOURS, TWIST, twistOf, PRESETS, PRESET_TYPES, TYPE_PRESETS, PRESET_LABELS, NO_WAIVERS, DRAFT_ROOM,
-  MAX_GROUP_SLOTS, GROUP_SLOTS, covers, poolFilter, poolCount, inFilter, MAX_LIVES, MAX_BUYBACKS, MAX_MULLIGANS, MAX_BUYBACK_COST, BUYBACK, SECOND_PICK, NEVER, poolParts, poolWays,
+  MAX_GROUP_SLOTS, GROUP_SLOTS, covers, poolFilter, needsPeople, poolCount, inFilter, MAX_LIVES, MAX_BUYBACKS, MAX_MULLIGANS, MAX_BUYBACK_COST, BUYBACK, SECOND_PICK, NEVER, poolParts, poolWays,
   DRAFT_ACROSS, DRAW_OWN, spreadBounds, needsProblems, slotsProblems, MAX_BUDGET, BUDGET, CAP, AUCTION, MAX_BIDS, ceilingFor, budgetParts, TRADE, MARKET_LEFT,
   marketWaivers, marketOf, waiverOwnOf, waiverMoves, KEEP, keepParts, SEATS, MAX_SEAT_PEOPLE, seatPeople, teamsOf,
   MAX_RACE, MAX_CUTS, MAX_CUT_OUT, CUT, CUT_AT, knockoutParts, DRAFT_END, POOL_END, ANSWERS_END, COOP, answerParts, livesQuestion, questionsGame, isPool, poolByPoints,

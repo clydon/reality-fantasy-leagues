@@ -849,13 +849,16 @@ async function readQuestions(r: Read, episodeIn?: unknown, sports?: string | nul
     }
     out.push(view1);
   }
-  const cast = view.castaways.map((c) => ({ id: c.id, name: c.name, photo: publicMediaSrc(c.photoUrl) }));
+  // A game that names nobody (a Pick'em, an over/under: Spec.needsPeople) sends no one and no groups: its answers are sides, numbers
+  // and choices, named from its games. An NFL Pick'em's were the league's 2,673 players and 32 teams (docs/PLAN-settle-once.md step 1).
+  const people = Spec.needsPeople(StateLogic.gameOf(view));
+  const cast = people ? view.castaways.map((c) => ({ id: c.id, name: c.name, photo: publicMediaSrc(c.photoUrl) })) : [];
   // Only the groups your copy has anyone on (where they started, or a swap you've seen): a tribe a later swap or the merge made is
   // in the league's list from the moment it's recorded, and its name would say it happened.
   const onAny = new Set(
     [...view.castaways.flatMap((c) => [c.tribeId, c.startTribeId]), ...view.episodes.flatMap((e) => (e.groups ?? []).map((g) => g.tribeId))].filter((t): t is string => !!t)
   );
-  const groups = (view.tribes ?? []).filter((t) => onAny.has(t.id)).map((t) => ({ id: t.id, name: t.name, photo: null }));
+  const groups = people ? (view.tribes ?? []).filter((t) => onAny.has(t.id)).map((t) => ({ id: t.id, name: t.name, photo: null })) : [];
   // ...and on a season played in pairs (F3 part 2), every pair offered at a lock you've reached: going into the episode after the
   // last one you've seen, at most.
   const seenUpTo = (h.mark ?? Number.POSITIVE_INFINITY) + 1;
