@@ -481,7 +481,18 @@ is short. (91's feel Undo failed in the same run.) [S · checks]
 check-backstage-remind.js (the Reminders card, the four-hour limit) came from cloud sessions and have no record of a run,
 though their features are live. Run each once on the dev server, fix what fails, and record it. [S · checks]
 
+**485. Four sports checks fail on production's own code** (found 2026-12-17, with the CPU fixes; the same on both, so not theirs).
+check-slate-pickem.js and check-slate-midweek.js read a week's points as someone whose scores the spoiler shield holds (on for everyone since
+2026-12-07): with `hide_sports_scores` false for ann the first grades 15 of 15. check-sports-own-pace.js sets Week 7's lineup after it was
+played ("was too long ago to change": the honour window), and check-sports-finals.js expects a line in the desk's Inbox that isn't there.
+Fix the first two's world, then say for the other two whether the check or the app is behind. PLAN-settle-once.md's Step 0. They need the
+recording in .ui-atlas/fixtures/espn. [S · checks]
+
 ### Small engine and server fixes
+
+**486. The spec doesn't know two settings real games have.** game-spec.test.js ("every league in the local database round-trips through its
+spec") fails on a copy of production: `settings.about` and `settings.aboutOf` (a typed game's own sentence, game-rules.ts) are in neither
+OWNED nor OUTSIDE (game-spec/settings.js). It passes on the lanes' databases, which hold no such game. Say which list they belong to. [S · engine]
 
 **356. Marks from every couch: a kept time per research result, when couches grow** (W6's harden pass, 2026-12-04). Today each
 version move reads every couch's results on the episode (`markResults`; the poll's version counts them too): nothing at a few

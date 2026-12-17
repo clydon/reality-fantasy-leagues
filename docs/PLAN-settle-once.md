@@ -1,0 +1,297 @@
+# Plan: settle once, read many
+
+> **Status (2026-12-17): a plan, not started.** Asked for by the user the day Vercel's free CPU ran out ("yes, push the fixes and write
+> up the redesign plan"; before it: "consider the user's intent (and the app's intent) because we could redesign how things are done. I'm
+> open to drastic changes as long as the app's overall vision remains"). The first fixes are live (d46ee7dc, [HOSTING.md](HOSTING.md)'s
+> Changelog 2026-12-17). Step 0.1 is built on branch `cpu-savings`. The decisions at the end wait on the user.
+
+**In one line:** a game is scored when something happens in it, and every look after that reads the answer.
+
+## Why
+
+Everything below is after the 2026-12-17 fixes, measured on production's logs or on a restored copy (24 games, a 2026 NFL season).
+
+| What | Now | Why |
+| --- | --- | --- |
+| Opening a show | 25 server calls | Each part of a page asks for itself. Tonight alone reads each of your games in full about three times, across four routes |
+| Servers started cold | 16 of 98 calls in one real visit, 9.4 of its 45.6 s of CPU | Many calls at once need many servers; a quiet app has none running |
+| One Pick'em's answer to the phone | 837 KB, 834 of it NFL players it never uses | `GameView.cast` and `castWeeks` go with every game. A list needs 0.6 KB of it |
+| Stored games | 26.5 MB, 25.3 of it the same rosters in 25 games that need no player | Every game is made with its season's whole cast |
+| A signing or a trade | Rewrites every game on that season, deleted ones too, about 0.3 s of CPU each | `applyApprovedCastToLeagues` |
+| Finale night, one couch, 7 pm to 1 am | 3,702 calls, 12.4 minutes of CPU (before the fixes) | Watching along asks about 1,350 times a person an hour |
+| A game that finished in October | Scored again each time the hub, or its show's Tonight or Games tab, opens | Nothing keeps its result |
+
+The free plan is 4 hours of CPU a month. After the fixes it holds roughly 700 visits like the measured one. Growth needs the cost of a look
+to stop depending on how many games there are and how many parts a page has.
+
+## It's the app's own idea
+
+[PRODUCT.md](../PRODUCT.md) already says it: one cast and one set of approved results **per season, shared by every league on it**; everyone at
+their own pace; nobody spoiled; one-night games that come and go beside season-long ones; the episode night first. Between episodes almost
+nothing changes. So: the season holds what the season knows, a game holds its picks, its answer is worked out when one of those changes, and
+a screen reads answers.
+
+**What doesn't change:** the engine and its rules, every screen's look and words, the reveal, `withLeagueLock` as the way a game is written,
+Postgres on Neon as the truth, the host. No paid service. No feature goes.
+
+## The shape
+
+- **Facts**: what happened and what people chose. The game's state, its side tables, the season's tables. As today.
+- **Cards**: what one game says to one seat at one mark (seen through Episode N). Made by today's engine (`gameView`), kept with a
+  fingerprint of the facts it was made from. Thrown away and made again at will, never edited.
+- **Screens**: one call gathers a screen's cards and its few small lists.
+
+**E2 said no to storing results (2026-11-18), and its reason still holds:** "a second copy to keep in step with results corrected later",
+when a finished game cost 10 ms to read. A card isn't kept in step. It carries what it was made from, and is served only while that still
+matches; a corrected result moves the fingerprint and the card is made again on the next look. The app already trusts this twice:
+`leagueStates` (by `updated_at`) and the kept sports results (`sports/score.ts`).
+
+**Spoilers get safer.** The card for Episode 7 is made from the copy cut at 7 and holds nothing later, so there's nothing in it to leak.
+
+## Targets
+
+| | Before 12-17 | Now | After this plan (targets) |
+| --- | --- | --- | --- |
+| Home, CPU of one read, warm | 1,953 ms | 188 ms | under 15 ms |
+| Opening a show, calls to the server | 28 | 25 | 2 |
+| One Pick'em to the phone | 837 KB | 837 KB | under 5 KB |
+| A visit like the measured one | 98 calls, 45.6 s | about 21 s | under 12 calls, under 2 s |
+| An episode night, one couch | 12.4 min | not measured yet | under 1 min |
+| Cost of a finished game on a list | full | full, but for Home | none |
+
+Fetching and sending 24 stored cards took 0.22 ms of CPU here, so Home's target is mostly its session check and its other small reads.
+
+## Step 0. Safe ground (small)
+
+1. **A backup can be restored again.** Since migration 0477 gave `leagues` a column Postgres works out (`settings`), restoring any backup taken
+   after it failed ("cannot insert a non-DEFAULT value"). Fixed in `scripts/backup-common.js` and `restore-leagues.js`; proven on a backup
+   from today and the one from 2026-12-11. Every step below that touches data leans on this.
+2. **The sports gate works again.** Four checks fail on production's code too, because the spoiler shield (2026-12-07) and the honour window
+   came after them: BACKLOG 485.
+3. **A budget that fails.** `cpu-cost.js` gains `visit`: the measured phone visit in a headless browser on a standard world (the short-games
+   fixture's couch plus an NFL slate), printing calls, CPU, bytes to the phone and bytes from Neon per screen, with a ceiling for each. Run
+   before every push of this plan, and its numbers kept in HOSTING.md.
+
+## Step 1. A game carries only what it uses (medium)
+
+**1a. To the phone.** A pure rule in the spec, `needsPeople(spec)`: false when the game holds nothing (or a card, or squares), has no pool
+filter, and asks nothing about a person: no `answer` of person, group, order, confidence, chips, split or pairs, or a choice of names; no
+`each: 'person'` or `from: 'team'`; no settle by results, role or points, or one naming someone. `gameView` sends an empty `cast` and no
+`castWeeks` for such a game. A Pick'em on who wins goes from 837 KB to about 3. Tested over every gallery base, shows' and sports'.
+Shows keep theirs: Weekly Calls and bingo need the winner's row to know the season ended.
+
+**1b. In the database.** `makeLeague` (`new-game.ts`) makes such a game with no cast; `setGame` fills it if a later change needs people;
+`applyApprovedCastToLeagues` skips it. Games already made are slimmed once by a script, on a fresh backup, after a run on the restored copy:
+it leaves alone any game whose castaway ids appear in `game_answers`, `bot_calls`, `couch_words`, `league_changes`,
+`league_applied_decisions`, `waiver_claims`, `blind_draft_picks` or `draft_queues`. About 25 of 26.5 MB goes.
+
+**1c. The last whole copies.** `viewThrough` and `viewAt` (state-logic.js) and `openLate` (game-view.ts) still copy a game, roster and all, for each
+viewer, with `JSON.parse(JSON.stringify(…))`: `copyState` there too.
+
+**Proof:** `cpu-cost.js same` on every game's page and list, the only differences being the empty cast; an in-memory run of every sports base
+through setGame, facts, gameView and the ending. **Back out:** 1a is a flag; 1b's script has a twin that fills from the season.
+**You'd notice:** sports pages open much faster on a phone.
+
+## Step 2. One call per screen, pages as plain files (medium to large)
+
+**2a. Pages are files.** Today `cookies()` in the root layout makes every page a server run: 24 of the 98 calls in the measured visit.
+- The root layout reads a hint cookie in the browser instead (`gys_in`, set and cleared with the session; it opens nothing by itself).
+- `(new)/layout.tsx`'s theme is painted by the boot script, as `paint()` does.
+- `(new)/(in)/layout.tsx`'s session check, redirects and `me` move to the screen's call: 401 goes to sign-in, 403 (not let in yet) to
+  `/start/4`. Signed-out visitors are sent on by `next.config.ts`'s redirects, on the CDN, as `/` already is.
+- A show's `[tab]/page.tsx` redirect for sports moves to the browser, which has the header. Pages with an id use
+  `generateStaticParams` returning `[]`.
+- **The door test:** the pages stop checking, so the routes must. A test walks every route file and fails unless it calls `requireAuth` (or
+  the desk's or cron's own check) or is on a short list of public ones, each with its reason.
+
+**2b. One call per screen.** `GET /api/screen/home` and `GET /api/screen/show/[seasonId]?tab=&couch=`.
+- The answer is `{ parts: [[queryKey, data], …] }`, put into the browser's cache under today's keys. No component changes; every existing
+  route stays for a single part read again.
+- First view in the first call. What's below the fold (the archive, stats, bingo, trivia, GIFs, calls, the couch's other games) in a second,
+  as it nears the screen.
+- On the server, each shared read is made once per request: `once(key, read)` on an AsyncLocalStorage store opened in `apiRoute` (as
+  `requestSports` already is), around `games`, `listHere`, `gamesHere`, `seenThrough`, `seasonSchedules`, `couchMembers` and `requireCouch`.
+- After a save or a reveal, the screen's call is asked again, not every mounted part (`invalidateQueries(["new-design"])` sends 15 or more).
+- Dropped outright, asked today for nothing: Tonight's `polls` (never drawn), its `archive?record=1` record, `waivers` in a game with none,
+  a show game's `league-art` and `team-pictures`, the second and third `sports/week`, and the home read with its retries on signed-out pages.
+
+**Proof:** each part equals its own route's answer (`cpu-cost.js same`, part by part); the door test; sign in, sign out, sign in as someone
+else, view-as and acting-as walked at 390; the installed app opened offline and after a deploy. **Back out:** a flag per screen.
+**You'd notice:** a tap opens the page at once, and a page fills in one go.
+
+## Step 3. Cards (large, the heart)
+
+```sql
+CREATE TABLE game_cards (
+  league_id UUID NOT NULL REFERENCES leagues(id) ON DELETE CASCADE,
+  seat      TEXT NOT NULL,             -- the player's id; '' for a watcher
+  mark      INT  NOT NULL,             -- seen through this episode; 9999: everything as it comes
+  engine    TEXT NOT NULL,             -- what made it (below)
+  state_at  TIMESTAMPTZ NOT NULL,      -- leagues.updated_at
+  league_v  BIGINT NOT NULL,           -- the two versions below
+  season_v  BIGINT NOT NULL,
+  next_at   TIMESTAMPTZ,               -- when the clock next changes it; null: never
+  final     BOOLEAN NOT NULL DEFAULT false,
+  list      JSONB NOT NULL,            -- what a list needs: about 1 KB
+  view      JSONB,                     -- the whole GameView: 12 to 35 KB; dropped from a finished game after 30 days, made again if opened
+  made_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (league_id, seat, mark)
+);
+CREATE TABLE league_versions (league_id UUID PRIMARY KEY REFERENCES leagues(id) ON DELETE CASCADE, v BIGINT NOT NULL DEFAULT 1);
+CREATE TABLE season_versions (season_id UUID PRIMARY KEY REFERENCES show_seasons(id) ON DELETE CASCADE, v BIGINT NOT NULL DEFAULT 1);
+```
+
+**3a. Versions, moved by triggers**, so whoever writes a row, in the app, a job or by hand, moves them (0477's lesson). Appendix A lists every
+table. A trigger compares values, since the hourly job rewrites games with nothing changed. Something a person does for a whole season (a
+call, a bingo mark) moves only the games they play on it, never every couch's.
+
+**3b. Your mark, kept the same way.** `seenThrough` loads all your games on a season to say how far you are, and a new game starting can move
+it. It becomes a row per person and season with the same versions and its own `next_at`. Without it, finding a card would cost what the card
+saves.
+
+**3c. The read** (`src/lib/server/cards.ts`). One query joins the cards asked for to their versions: those that match and whose `next_at` is
+still to come are served. A miss runs today's path, `readyLeague` (so a waiver week or a draw that's due is still settled by the next look,
+as now) then `gameView`, and is kept. `next_at` is the earliest of the moments the engine can name ahead (Appendix A), and never more than
+six hours off while a game runs, so a missed moment heals itself.
+
+**3d. Added on the read, never in a card:** your role, who the couch is waiting for, who has answered, unread counts.
+
+**3e. Live games aren't kept.** While a sport's game is on, a viewer who sees scores gets it worked out as now, once per live answer for
+everyone on that server.
+
+**3f. `engine`** is a hash of the files that make a view, written at build, so a deploy that only touches screens keeps every card. A final card
+ignores it; `CARDS_FORMAT` makes everything again when a fix changes old games, the way `compare-totals.js` is used today.
+
+**3g. Off Vercel where it can be.** When results land for a season, the hourly GitHub job makes that season's cards (its minutes are free while
+the repo is public); it already runs the engine for own-pace sports.
+
+**Who moves over, one at a time, each behind its own flag:** Home's moves, progress and results due; the hub's standings; sports results; the
+Games tab and the archive; a game's page; the reveal, which is simply the card at N - 1 beside the card at N.
+
+**Proof.** (1) Every seat of every game in a restored backup, at every mark, made twice and compared with today's answer: none may differ.
+(2) For each row of Appendix A, a check that writes it and sees the card change. (3) Two weeks of shadow on production: one read in twenty
+works the old way too and logs `[cards] differs` with the game, seat, mark and path, never a person's data. A route's flag flips after a
+week with none. (4) A nightly job compares 200 cards from then on. **Back out:** the flags; the old path stays until the step is a month old.
+**You'd notice:** Home and the couch page open at once, however many games you've played.
+
+## Step 4. Live nights (medium)
+
+**A correction to the first report:** it said phones could ask Vercel's network for a tiny number and leave the server alone. For a couch of
+three that saves little: each phone asks every five seconds, and the network's copy has expired by the next ask. What works at this size is
+making the ask almost free.
+
+**4a. One ask for the night**, `GET /api/night/[seasonId]/[n]`, in place of the watch along's, its calls' (asked every 8 s even while paused,
+rebuilt each time) and the chat badge's.
+- A ticket signed when the watch along opens (you, the couch, the episode, an hour), so an ask checks a signature, not the session table.
+- `room_versions (couch_id, season_id, v)`, moved by triggers on what's said, called, scored and who's on. Nothing moved: the answer is the
+  version and `nextAt`, your clock's time of the next thing already said ahead of you. Only its time, so nothing is spoiled.
+- Every 5 s while someone else is on; every 15 s alone; nothing while paused and alone. Who's on rides along every 30 s.
+
+About 1,350 asks an hour at some 20 ms become about 500 at 1 or 2.
+
+**4b. A doorbell, later if nights get busy.** One open connection a phone, which rings when the room's version moves; the phone then asks. It
+carries no content. Cloudflare's Durable Objects do this on their free plan (100,000 requests a day, incoming messages counted 20 to 1, idle
+connections not billed: their pricing page, 2026-12-17). If it's down, 4a carries on.
+
+**Proof:** the walk of a whole night on the tape with three phones, one of them twenty minutes behind, every line arriving at its moment;
+CPU for the night under its budget. **Back out:** a flag; the old polls stay.
+
+## Step 5. Big rosters in drafts (when a couch drafts one)
+
+Two of today's 27 NFL games hold or ask about players; they keep their roster until this step. The season's people come from one versioned
+address the CDN keeps (a sport's roster gives nothing away; a show's does, so shows are left alone), and a game stores an id and a link for
+each (138 KB, not 1,051) plus whoever someone has owned. Appendix C has the traps. Not before a real couch plays one.
+
+## Step 6. Portable, as insurance (small to medium)
+
+The app in a container, so a pause or a price change is a choice of host and not an emergency: Next at 16.5.2 or later (GHSA-88fg-wmqf-r2vf),
+standalone output behind a flag, migrations out of the build script, `VERCEL_ENV` read in one place, a cache rule for the 19 routes that lean
+on Vercel's edge, and time after the response for the 25 files that use `after()`. Proven by running the image on a restored copy and
+comparing answers. No move is planned; the hosts compared are in HOSTING.md, 2026-12-17.
+
+## Order
+
+0, 1, 2, 3, 4; 6 after 2; 5 when it's needed. Each step ships and pays by itself.
+
+1 first because it's the smallest, and it shrinks what every later step reads, stores and sends. 2 before 3 because server starts and repeated
+reads are now the biggest cost, and one call per screen is where cards get read. 3 is the largest and needs the others' ground.
+
+## How every step runs
+
+- The gate: `npx tsc --noEmit -p .`, `npx eslint src`, `npm test`, `cpu-cost.js visit` in budget, `cpu-cost.js same` on a fresh restored backup.
+- A migration is rehearsed on a Neon branch. No push on a Wednesday. The user's word before each push.
+- [UI-REVIEW-MAP.md](UI-REVIEW-MAP.md) for anything a screen shows differently; it should be nothing.
+- HOSTING.md gets the new numbers in the same commit, and production's own CPU a day by day read a week after (`vercel billing usage`).
+
+## What could go wrong
+
+| | So |
+| --- | --- |
+| A card is out of date | Fingerprints by trigger, `next_at` capped at six hours, shadow reads, a nightly comparison |
+| A card shows too much | It's made from the copy cut at its mark, and checked for every mark in the backup |
+| A page shows to someone signed out | The door test; pages hold no data of anyone's |
+| Two writers fight over a version row | One short update at the end of a transaction; answers to one game at once wait milliseconds |
+| Results land on a season a thousand couches play | Cards are made as people look, and by the hourly job |
+| A slimmed game needed its people | The script's checks, a fresh backup, the twin that fills it |
+
+## Decisions for the user
+
+| | I'd say | Needed by |
+| --- | --- | --- |
+| The order above | Yes | Step 1 |
+| Slim the games already stored (1b changes production's data) | Yes, on a fresh backup, asked again on the day | Step 1b |
+| Watching alone, new lines can take 15 s to show, not 5 | Yes | Step 4a |
+| The doorbell | Not until nights have about twenty couches at once | Step 4b |
+| The container | Yes, after Step 2 | Step 6 |
+
+## Appendix A. What moves a card
+
+**The game** (`leagues.updated_at` moves with the state already, whoever writes it). Read by a view, written outside the lock, and moving
+nothing today: `game_answers`, `twist_choices`, `host_cards`, `secret_role_deals`, `question_lines`, `card_choices`, `bot_calls`, `couch_words`,
+`league_memberships` (a seat, a role, `results_seen_through`), `leagues.couch_id`. By person and season: Weekly Calls, bingo and pool calls, and
+who shares (`couch_members`, `show_follows`). A game in stages: each stage too. Not read by a view, so not listened to: `waiver_claims`,
+`blind_draft_picks`, `draft_queues`, `league_rulings`, `couch_answers`, `stage_change_votes`, `seat_moves`.
+
+**The season:** `season_decisions`, `episode_research`, `season_cast`, `season_episodes`, `show_seasons`, `rulebooks`, `season_rule_changes`,
+`season_events`, `sports_events`, `sports_plays`. `sports/matchup.ts` moves `sports_events.updated_at` hourly with nothing changed: compare values.
+
+**The clock, known ahead** (`next_at`): an episode's air time and end (locks, late windows, the honour window); a game's own start, and midnight
+Eastern after it; a twist's, a host's and a bot's card closing hours before air; a draft, a draw, keepers; an auction's, a squares deal's and
+digits' lock; each step of an open waiver week; a pace floor; unsure facts going void at noon the next day.
+
+**Found out by looking, so they arrive as a write or a version:** a part of a game beginning or ending with its first play, a sport's finals, a
+show's full answer (which is what makes early results final), the next episode being made, most computer players' answers, projections (a
+six-hour cache).
+
+**The viewer:** the mark and whether they hide sports scores change numbers, so they choose the card. A late joiner's copy is their seat's own.
+Role, view-as and read-only change labels only. Others' marks are words, except head-to-head records and whether a game is over.
+
+## Appendix B. What each screen asks
+
+**Every signed-in page:** `me/home`, `sports/places`.
+**Home, first view:** `couches/[id]/now`, `sports/couch`, `mine`, `recordings`, `held`, `week` (twice or more), `me/profile`, `me/team-pictures`. Lower:
+`couches/[id]/hub`, `me/league-art`, `sports/league/now`, `sports/results`.
+**Every show tab:** `space`, `games?running=1`, `episodes`, `moment-votes`, `waivers`; badges `chat/unread`, `backstage`; a closed sheet's `fill`.
+**Tonight adds:** `watch`, `aired`; lower, `archive?record=1`, `stats`, `bingo/[n]` (twice), `trivia`, `gifs/[n]`, `watch/[n]/calls`,
+`couches/[id]/games`; for nothing, `polls`.
+**Episodes:** `recaps`. **Games:** `archive`, `couches/[id]/games`, `games?others=1`, `how-it-works`. **Cast:** `stats`, `recaps`, `scoring`. **Chat:** `chat`.
+**A game's page:** `answers`, and for some `draft`, `roles`, `twist`.
+
+**The same work on the server:** reading your games in full (`games`, `episodes`, `waivers`, `archive`, `draft`; one game in `answers`; a season's in
+`sports/results`); listing them (all of those, the home twice, the hub, space, stats, how it works, both chat routes); your mark (every show
+route; once a season in the home and the hub); schedules (ten routes); the session (a database read a call).
+
+**Polls** (all stop while the app is hidden): the chat 5 s, its badge 30 s; the watch along 5 s, together 3 s, its calls 8 s; the draft room 4 s;
+a league's room 5 s; the live view's games 30 s and calls 20 s; a live sport's score 5 to 15 s and Reddit 20 s, kept at the edge;
+`sports/held` 5 min. Only the chat, a league's room and watching together have a version today.
+
+## Appendix C. A stored roster's traps (Step 5, and 1b's script)
+
+- `season_cast` has no status or exit: a show's are in `season_decisions`, and each game reaches them at its own pace. Only names, photos and
+  groups can come from the season. A sport's people stay active.
+- Castaway ids are random per game, and eight tables hold them (1b's list). Draws and bots hash them. They must survive.
+- An empty cast makes `seasonOver` true, so a waiver week never opens: only for games with none.
+- `join-league.ts`, `end-game.ts`, `test-couch.ts`, `db/waivers.js`, `db/game-specs.js`, `db/rulebooks.js` and `db/link-season-cast.js` save a state
+  outside `withLeagueLock`, and would store whatever was filled in on the read.
+- Don't fill through `approvedCastFor`: a wiki re-pull that adds someone un-approves the season, and every game would lose its names.
+- Some games hold people their season doesn't list (hand-added, a switched season), and some are held back on purpose (`needsReview`).
