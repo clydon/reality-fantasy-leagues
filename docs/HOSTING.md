@@ -924,12 +924,12 @@ never handles it: the user does the reset and the pasting.
 
 ## Changelog
 
-- **2026-12-17, built on branch `cpu-savings`, not pushed: PLAN-settle-once step 1, a game that names nobody carries no roster.** A
+- **2026-12-17, pushed to master on the user's word (d389093c, no migration): PLAN-settle-once step 1, a game that names nobody carries no roster.** A
   sports Pick'em, over/under or Call it kept its league's whole roster (an NFL game's 2,673 players) in its stored state and sent it to the
   phone. Measured on a copy of production: a cold home read takes 0.9 MB of state from the database instead of 11.5 MB; every game's state
   32 MB to 2 MB (Neon storage); an NFL season's games list 3.2 MB to 14 KB to the phone. Warm CPU per read only 15 to 20% less (the first
-  fixes took most of it). Once pushed, `scripts/slim-rosters.js` slims the games already made (dry run first, a fresh backup, the URL in
-  your own terminal); `--fill --apply` undoes it. No migration.
+  fixes took most of it). The games already made keep their rosters until `scripts/slim-rosters.js` runs on production (a dry run first,
+  then the real run on the user's word after a fresh backup; the string only through a clipboard window); `--fill --apply` undoes it.
 - **2026-12-17, pushed to master on the user's word (no migration): why CPU ran out, and the first fixes.** One phone's 94 seconds on
   production: 98 calls, 45.6 s of CPU; `/api/me/home` was 22.1 s of it (10 calls, about 2.2 s each, warm). **Causes:** every sports game's
   state carries its league's whole roster (2,673 people, 1,191 of 1,218 KB), and each read deep-copied it several times a game; the

@@ -1,11 +1,11 @@
 # Plan: settle once, read many
 
-> **Status (2026-12-17): step 1 built, waiting on the user.** Asked for by the user the day Vercel's free CPU ran out ("yes, push the
+> **Status (2026-12-17): step 1 live; its script on production waits on the user.** Asked for by the user the day Vercel's free CPU ran out ("yes, push the
 > fixes and write up the redesign plan"; before it: "consider the user's intent (and the app's intent) because we could redesign how things
 > are done. I'm open to drastic changes as long as the app's overall vision remains"). The first fixes are live (d46ee7dc, [HOSTING.md](HOSTING.md)'s
 > Changelog 2026-12-17); so is step 0.1, the restore fix (a283be9d, pushed with this plan: "yes, push the restore fix and plan, then start
-> step 1"). **Step 1 is built and checked on branch `cpu-savings`, not pushed:** pushing it and then running its script on production
-> each wait on the user's word (Step 1's "Where it stands"). Step 0.2 and 0.3 and the decisions at the end wait too.
+> step 1"). **Step 1 is live** (d389093c, pushed on the user's "yes, push step 1, then run the dry run"); slimming the games already made
+> on production waits on the user's word after the dry run (Step 1's "Where it stands"). Step 0.2 and 0.3 and the decisions at the end wait too.
 
 **In one line:** a game is scored when something happens in it, and every look after that reads the answer.
 
@@ -124,8 +124,9 @@ from the database 11.5 MB to 0.9 MB; every game stored 32 MB to 2 MB as JSON. Wa
 **Back out:** `scripts/slim-rosters.js --fill --apply` gives every slimmed game its season's people again (new ids; nothing pointed at the
 old ones, or the game was never slimmed), then the commit reverts. **You'd notice:** sports pages open faster on a phone.
 
-**Where it stands:** built on `cpu-savings`, not pushed. Waiting on the user: (1) the push (a deploy); (2) after it, the script on
-production with `SLIM_DATABASE_URL` in the user's own terminal, after a fresh backup and a dry run.
+**Where it stands:** live since 2026-12-17 (d389093c, a fast-forward of master, no migration), on the user's word. Then the dry run on
+production (`.session-loop/slim-prod-dry.ps1`: the user copies production's string in Neon, the window runs the script with it and clears
+the clipboard). The real run waits on the user's word, after a fresh backup.
 
 ## Step 2. One call per screen, pages as plain files (medium to large)
 
