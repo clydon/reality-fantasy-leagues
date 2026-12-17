@@ -1,4 +1,5 @@
 import type { LeagueState } from "@/lib/game/types";
+import { copyState } from "@/lib/game/copy-state.js";
 import { pool } from "./db";
 
 // A league's state is 20-40 KB (a MB on a long season), and the polls read the same few every few seconds (the league poll,
@@ -39,7 +40,7 @@ export async function leagueStates(ids: string[]): Promise<Map<string, LeagueSta
   }
   for (const r of rows) {
     const hit = cache.get(r.id);
-    if (hit && (hit.hash === r.hash || refreshed.has(r.id))) out.set(r.id, structuredClone(hit.state));
+    if (hit && (hit.hash === r.hash || refreshed.has(r.id))) out.set(r.id, copyState(hit.state));
   }
   return out;
 }

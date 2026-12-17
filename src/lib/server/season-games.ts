@@ -108,7 +108,7 @@ function othersIn(state: LeagueState, me: string, marks: Map<string, number | nu
 }
 
 /** A league's mark for this viewer: the season's, or a catching-up late joiner's own week if earlier. */
-function markFor(state: LeagueState, seat: Seat, seen: number): number | null {
+export function markFor(state: LeagueState, seat: Seat, seen: number): number | null {
   const late = StateLogic.GhostLogic.lateJoinOf(state, seat.playerId);
   if (late?.catchingUp) {
     const own = seat.marked ?? (Number.isInteger(late.startEpisode) ? (late.startEpisode as number) - 1 : 0);

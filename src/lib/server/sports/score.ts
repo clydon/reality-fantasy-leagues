@@ -130,7 +130,8 @@ async function seasonRows(seasonId: string, o: { plays?: boolean } = {}): Promis
 export async function leagueGames(state: LeagueState, o: { mark?: number | null; now?: Date; live?: boolean } = {}): Promise<LeagueGames | undefined> {
   const seasonId = await seasonIdOf(state);
   if (!seasonId) return undefined;
-  const data = await seasonRows(seasonId, { plays: !!partOf(state) });
+  const plays = !!partOf(state);
+  const data = await keptRows(seasonId, plays, (await fingerprint(seasonId, plays)).rows);
   // `live`: the games being played as they stand too (docs/PLAN-make-a-game.md step 2: a part game's questions are decided the
   // moment its part ends, from the plays), each past `mark` still to play for its viewer as ever.
   const live = o.live ? await liveLines(data.rows).catch(() => null) : null;
@@ -422,6 +423,66 @@ function stampOf(g: LeagueGames): Stamp {
   return { lines, early, bouts: Object.fromEntries(g.bouts), groups: g.groups, teamIds: g.teamIds, finals: [...finals, ...g.done], defs: g.defs, games, periods: g.periods, byGame };
 }
 
+/** A season's fingerprint (its finals, links, cast and, for a part of a game, its kept plays), as it stands now. Games read side by
+ *  side ask for it once between them. */
+const fingerprints = new Map<string, Promise<{ key: string; rows: string; alive: boolean }>>();
+function fingerprint(seasonId: string, plays: boolean): Promise<{ key: string; rows: string; alive: boolean }> {
+  const k = `${seasonId}|${plays}`;
+  const going = fingerprints.get(k);
+  if (going) return going;
+  const ask = (async () => {
+    const { rows } = await pool.query(
+    `SELECT md5(concat_ws('|',
+       (SELECT string_agg(f.event_id || ':' || f.lines_at::text, ',' ORDER BY f.event_id)
+          FROM season_events e JOIN sports_events f ON f.provider = e.provider AND f.league = e.league AND f.event_id = e.event_id
+         WHERE e.season_id = $1 AND f.lines_at IS NOT NULL),
+       (SELECT string_agg(e.episode || ':' || e.event_id || ':' || coalesce(e.starts_at::text, ''), ',' ORDER BY e.episode, e.event_id) FROM season_events e WHERE e.season_id = $1),
+       (SELECT string_agg(f.event_id, ',' ORDER BY f.event_id)
+          FROM season_events e JOIN sports_events f ON f.provider = e.provider AND f.league = e.league AND f.event_id = e.event_id
+         WHERE e.season_id = $1 AND f.state = 'post' AND NOT f.final),
+       (SELECT string_agg(c.name || ':' || coalesce(c.role, '') || ':' || coalesce(c.provider_ids::text, ''), ',' ORDER BY c.name)
+          FROM season_cast c WHERE c.season_id = $1),
+       (SELECT string_agg(p.event_id || ':' || p.kept_at::text, ',' ORDER BY p.event_id)
+          FROM season_events e JOIN sports_plays p ON p.provider = e.provider AND p.league = e.league AND p.event_id = e.event_id
+         WHERE e.season_id = $1 AND $2))) AS key,
+       -- What else seasonRows reads that a stamp doesn't: a game being played, its line, how it's linked, who is who. updated_at moves on
+       -- every write of a game but its final's (lines_at, above).
+       md5(concat_ws('|',
+       (SELECT string_agg(concat_ws(':', e.event_id, f.state, f.final, f.updated_at, f.odds_at, e.name, e.teams, e.note, e.best_of), ',' ORDER BY e.episode, e.event_id)
+          FROM season_events e LEFT JOIN sports_events f ON f.provider = e.provider AND f.league = e.league AND f.event_id = e.event_id WHERE e.season_id = $1),
+       (SELECT string_agg(c.id::text, ',' ORDER BY c.id) FROM season_cast c WHERE c.season_id = $1 AND c.provider_ids IS NOT NULL),
+       (SELECT string_agg(stage, ',' ORDER BY stage) FROM sports_slates WHERE season_id = $1))) AS rows_key,
+       EXISTS (SELECT 1 FROM show_seasons WHERE id = $1) AS alive`,
+    [seasonId, plays]
+  );
+    return { key: String(rows[0]?.key), rows: `${rows[0]?.key}|${rows[0]?.rows_key}`, alive: !!rows[0]?.alive };
+  })().finally(() => fingerprints.delete(k));
+  fingerprints.set(k, ask);
+  return ask;
+}
+
+/** A season's rows, read again only when its fingerprint (`key`) moves: 272 NFL games' box scores were read and parsed whole for
+ *  every question game on every read (2026-12-17). Nobody changes them. */
+async function keptRows(seasonId: string, plays: boolean, key: string): Promise<SeasonRows> {
+  const dataKey = plays ? `${seasonId}|plays` : seasonId;
+  const hit = seasonData.get(dataKey);
+  if (hit && hit.key === key) return hit.data;
+  const askKey = `${dataKey}|${key}`;
+  const going = readingRows.get(askKey);
+  if (going) return going;
+  const ask = seasonRows(seasonId, { plays })
+    .then((data) => {
+      seasonData.delete(dataKey);
+      seasonData.set(dataKey, { key, data });
+      if (seasonData.size > MAX_SEASONS) seasonData.delete(seasonData.keys().next().value!);
+      return data;
+    })
+    .finally(() => readingRows.delete(askKey));
+  readingRows.set(askKey, ask);
+  return ask;
+}
+const readingRows = new Map<string, Promise<SeasonRows>>();
+
 /**
  * L3 part 2, the engine's hook: a game scored by a sport's stats, its games' lines stamped on `state` in place (StateLogic.StatsLogic
  * .stamp): each final, kept game's lines by castaway on its episode, a card's bouts, the cast's position groups, so the engine's
@@ -442,26 +503,10 @@ export async function stampStats(state: LeagueState, o: { live?: boolean } = {})
   const seasonId = seasons.get(which) ?? (await seasonIdOf(state));
   if (!seasonId) return state;
   seasons.set(which, seasonId);
-  const { rows } = await pool.query(
-    `SELECT md5(concat_ws('|',
-       (SELECT string_agg(f.event_id || ':' || f.lines_at::text, ',' ORDER BY f.event_id)
-          FROM season_events e JOIN sports_events f ON f.provider = e.provider AND f.league = e.league AND f.event_id = e.event_id
-         WHERE e.season_id = $1 AND f.lines_at IS NOT NULL),
-       (SELECT string_agg(e.episode || ':' || e.event_id || ':' || coalesce(e.starts_at::text, ''), ',' ORDER BY e.episode, e.event_id) FROM season_events e WHERE e.season_id = $1),
-       (SELECT string_agg(f.event_id, ',' ORDER BY f.event_id)
-          FROM season_events e JOIN sports_events f ON f.provider = e.provider AND f.league = e.league AND f.event_id = e.event_id
-         WHERE e.season_id = $1 AND f.state = 'post' AND NOT f.final),
-       (SELECT string_agg(c.name || ':' || coalesce(c.role, '') || ':' || coalesce(c.provider_ids::text, ''), ',' ORDER BY c.name)
-          FROM season_cast c WHERE c.season_id = $1),
-       (SELECT string_agg(p.event_id || ':' || p.kept_at::text, ',' ORDER BY p.event_id)
-          FROM season_events e JOIN sports_plays p ON p.provider = e.provider AND p.league = e.league AND p.event_id = e.event_id
-         WHERE e.season_id = $1 AND $2))) AS key,
-       EXISTS (SELECT 1 FROM show_seasons WHERE id = $1) AS alive`,
-    [seasonId, !!partOf(state)]
-  );
+  const print = await fingerprint(seasonId, !!partOf(state));
   // A season made again under the same show and number (one removed and added again; E3's sports tape remaking its run's copy) has
   // a new id: the one kept for it, gone, is looked up again (it stamped nothing, so a sport's results never came in until a restart).
-  if (!rows[0]?.alive) {
+  if (!print.alive) {
     seasons.delete(which);
     const again = await seasonIdOf(state);
     if (!again || again === seasonId) return state;
@@ -470,22 +515,10 @@ export async function stampStats(state: LeagueState, o: { live?: boolean } = {})
   }
   const cast = (state.castaways ?? []).map((c) => `${c.id}:${c.name}`).join(",");
   const partKey = partOf(state) ? `|part:${JSON.stringify(partOf(state))}` : "";
-  const key = `${seasonId}|${rows[0]?.key}|${cast}${partKey}`;
+  const key = `${seasonId}|${print.key}|${cast}${partKey}`;
   const id = `${seasonId}|${cast}${partKey}`;
   // The season's rows, read again only when its fingerprint moves (the cast's part of the key is the league's, not the rows').
-  const rowsKey = String(rows[0]?.key);
-  const withPlaysToo = !!partOf(state);
-  const dataKey = withPlaysToo ? `${seasonId}|plays` : seasonId;
-  const dataOf = async () => {
-    let d = seasonData.get(dataKey);
-    if (!d || d.key !== rowsKey) {
-      d = { key: rowsKey, data: await seasonRows(seasonId, { plays: withPlaysToo }) };
-      seasonData.delete(dataKey);
-      seasonData.set(dataKey, d);
-      if (seasonData.size > MAX_SEASONS) seasonData.delete(seasonData.keys().next().value!);
-    }
-    return d.data;
-  };
+  const dataOf = () => keptRows(seasonId, !!partOf(state), print.rows);
   let hit = stamps.get(id);
   if (!hit || hit.key !== key) {
     const g = gamesFrom(state, await dataOf());

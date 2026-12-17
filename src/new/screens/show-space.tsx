@@ -59,6 +59,9 @@ import { epName, showWords } from "@/lib/game/show-words";
 // tables, How it works), the cast and its stats since step 3, the couch's chat since step 4, the rest on fixtures behind
 // Preview.
 
+/** Each show's games read the home was last read again for (when it landed): useShow's, shared by every part of a page that holds it. */
+const homeAskedFor = new Map<string, number>();
+
 /** Everything a show's screens share: the couch it opens with, its header (from the home's cache until its own
  *  read comes back), its games, whether you run one of them, and your games as you play them (moves, tables). */
 export function useShow(seasonId: string) {
@@ -78,8 +81,12 @@ export function useShow(seasonId: string) {
   useEffect(() => {
     if (homeAgain.current || readOnly || !play.dataUpdatedAt || !home.dataUpdatedAt || play.dataUpdatedAt <= home.dataUpdatedAt) return;
     homeAgain.current = true;
+    // Several parts of a page hold this hook, and each asked: three full home reads at once, queued one behind the other by the browser
+    // (2026-12-17). They ask once between them for each games read that lands.
+    if (homeAskedFor.get(seasonId) === play.dataUpdatedAt) return;
+    homeAskedFor.set(seasonId, play.dataUpdatedAt);
     void qc.invalidateQueries({ queryKey: ["new-design", "home"], exact: true });
-  }, [play.dataUpdatedAt, home.dataUpdatedAt, readOnly, qc]);
+  }, [play.dataUpdatedAt, home.dataUpdatedAt, readOnly, qc, seasonId]);
   const episodes = useSeasonEpisodes(seasonId, couchId, canRead);
   const couch = readOnly ? readOnlyCouch(readOnly, space.data) : yourCouch;
   const cached = readOnly ? undefined : home.data?.shows.find((s) => s.seasonId === seasonId);

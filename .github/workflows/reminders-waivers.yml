@@ -72,4 +72,8 @@ jobs:
       # most once a minute; nothing here needs the service's database.
       - name: Sweep live previews
         if: ${{ !cancelled() && vars.PREVIEW_SERVICE_URL != '' }}
-        run: curl -fsS -X POST "${{ vars.PREVIEW_SERVICE_URL }}/api/preview-live/sweep"
+        # Once a day, not every hour: each call started the preview service cold for 1.8 s of CPU, 9% of Vercel's free month with nobody
+        # previewing (2026-12-17). Making a preview sweeps the expired ones itself, and a stale copy is one over 26 hours old anyway.
+        run: |
+          if [ "$(date -u +%H)" != "09" ]; then echo "swept once a day, at 09 UTC"; exit 0; fi
+          curl -fsS -X POST "${{ vars.PREVIEW_SERVICE_URL }}/api/preview-live/sweep"

@@ -22,6 +22,7 @@
 const StateLogic = require("./state-logic.js");
 const Formats = require("./formats/index.js");
 const Spec = require("./game-spec/index.js");
+const { copyState } = require("./copy-state.js");
 /* eslint-enable @typescript-eslint/no-require-imports */
 
 const {
@@ -691,7 +692,7 @@ function paceTeams(state) {
 // Whether any bot has a move waiting, without touching `state`.
 function hasWork(state) {
   if (!state.players.some(isBot)) return false;
-  return blindSubmissions(state).length > 0 || auctionBids(state).length > 0 || run(structuredClone(state)) > 0;
+  return blindSubmissions(state).length > 0 || auctionBids(state).length > 0 || run(copyState(state)) > 0;
 }
 
 // ---- answers to a game's own questions (docs/PLAN-start-a-game-redo.md E1b) ----

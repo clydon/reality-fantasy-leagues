@@ -5,6 +5,7 @@ import { pool } from "@/lib/server/db";
 import { couchMembers, healCouches } from "@/lib/server/couches";
 import { weeklyCallMoves } from "@/lib/server/calls";
 import { questionMoves } from "@/lib/server/answers";
+import { stillAsking } from "@/lib/server/still-asking";
 import { dueMoves } from "@/lib/server/due-moves";
 import { seenThrough } from "@/lib/server/guard";
 import { followsOf, games, seasonHeaders, type Game } from "@/lib/server/show-space";
@@ -140,7 +141,7 @@ export const GET = apiRoute(async (req) => {
   const [plans, callMoves, sheetMoves, progress, early, seats, keeping, fan] = await Promise.all([
     sw.time("plans", plansFor(user.id, couchIds, new Date(), { members, schedules, headers })),
     sw.time("callMoves", weeklyCallMoves(user.id, myGames, states)),
-    sw.time("sheetMoves", questionMoves(user, myGames, states)),
+    sw.time("sheetMoves", stillAsking(user.id, myGames, states, seenOnRead).then((asking) => questionMoves(user, asking, states))),
     sw.time("progress", progressOf(user, myGames)),
     pool.query(
       "SELECT season_id, early_seen, nudge_off_at IS NOT NULL AS nudge_off FROM show_follows WHERE user_id = $1 AND (early_seen IS NOT NULL OR nudge_off_at IS NOT NULL)",

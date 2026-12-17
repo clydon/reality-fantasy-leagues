@@ -35,6 +35,10 @@ games' polling from phones, L2 on the `sports` branch; a live soccer match measu
 
 ## Alerts (open problems)
 
+- **Vercel Hobby: over its 4 CPU hours** (2026-12-17: 4.36 h in the last 30 days, 108.9%; Vercel wrote that it pauses the site that
+  evening). The limit counts the last 30 days, so a fix lowers it only as old days drop off (back under between about 12-23 and 01-02).
+  Paused, every deployment answers 503 until the team upgrades or support lifts it: it doesn't resume by itself, and the free Pro
+  trial (14 days, 16 CPU hours, one per account) is no longer offered. Cause, fixes and the hosts compared: Changelog, 2026-12-17.
 - **Vercel Hobby: "Exceeded free resources"**, Functions Storage 14.52 GB of 10 GB (seen 2026-10-24). Cause not
   looked into; a likely suspect is every retained deployment keeping its function bundles (the embedding
   model under `.models/` is fetched at build). Check Vercel › Usage and deployment retention.
@@ -81,6 +85,10 @@ Snapshot **2026-10-24**. Neon's numbers are since its period start (Sep 30); Ver
 | Vercel Preview builds | | off | Ignored Build Step = "Only build production" since 2026-10-24: Preview shared production's database and every build runs migrations |
 | GitHub Actions | unlimited while public (2,000 min a month if private) | ~720 min a month | See The repo is public |
 | Oracle VM | 1 GB RAM, 1/8 OCPU burstable | | One question at a time: ~48 s with web search, ~114 s for a full research prompt |
+
+**Vercel, 2026-12-17** (its last 30 days): Active CPU **4.36 of 4 h** (the app 3.75, the preview service 0.60), invocations 53,660 of 1M,
+CDN requests 129K of 1M, memory 30.5 of 360 GB-h, data out 1.5 of 100 GB, Functions Storage 8.73 of 10 GB. At Pro's prices in `cle1`
+($0.128 a CPU-hour, $0.0106 a GB-hour, $0.60 a million calls) that month is $0.91, inside Pro's $20 of credit.
 
 ## What uses each limit (for estimating)
 
@@ -903,7 +911,10 @@ never handles it: the user does the reset and the pasting.
 
 - **Neon**: console › project › Overview (compute, storage, history, transfer since the period started);
   Monitoring › Query performance (top queries, but only since the compute last woke). A banner warns near a limit.
-- **Vercel**: dashboard › Usage; Settings › Build and Deployment for the Ignored Build Step.
+- **Vercel**: dashboard › Usage; Settings › Build and Deployment for the Ignored Build Step. From the terminal: `npx vercel billing usage
+  --breakdown daily --json` (or `--group-by project`, `--since`/`--until`), and `npx vercel logs function-invocations --all --since 29m
+  --json` for each call's `functionCpuTimeMs` (Hobby keeps 30 minutes; the dashboard's Observability shows 12 hours by route).
+- **A read's CPU, locally**: `scripts/dev-test/cpu-cost.js` (its CPU on a production build, a profile, and two builds' answers compared).
 - **GitHub**: `gh run list --workflow=reminders-waivers.yml --limit 5` (green hourly; `gh workflow list --all` shows if one
   was disabled); Settings › Billing and plans for minutes once private.
 - **The bot clock**: on the VM, `journalctl -u llm-browser-tick -n 20` (one line per call; nothing between).
@@ -912,6 +923,28 @@ never handles it: the user does the reset and the pasting.
   now. Vercel's function logs have one `[listings]` line per run.
 
 ## Changelog
+
+- **2026-12-17, pushed to master on the user's word (no migration): why CPU ran out, and the first fixes.** One phone's 94 seconds on
+  production: 98 calls, 45.6 s of CPU; `/api/me/home` was 22.1 s of it (10 calls, about 2.2 s each, warm). **Causes:** every sports game's
+  state carries its league's whole roster (2,673 people, 1,191 of 1,218 KB), and each read deep-copied it several times a game; the
+  home works out every game you've ever joined, finished ones too (24); a season's cast and box scores were read again per game (575
+  queries and 10.4 MB from Neon a warm home, 28.8 MB cold, for a 30 KB answer); opening a show asked for the home four times, three at
+  once (Chrome runs the same address one after another, so they queue); 16 of those 98 calls started a function cold (0.4-1 s each);
+  finale night's polls (7 pm-1 am ET: 3,702 calls, 12.4 min); the preview service's hourly sweep (1.8 s cold each, 21.6 min a month).
+  **Fixed:** `copyState` (src/lib/game/copy-state.js) copies a roster person by person; a season's people (`cast-props.ts`) and games
+  (`sports/score.ts` `keptRows`) are kept per instance until their fingerprint moves; the home asks no questions of a game that's over
+  for you (`still-asking.ts`, the engine's own rule); a show page asks for the home twice at most, not four times (once more after its
+  games land, as before, but once between its parts); the sweep runs once a day. **Measured** on a
+  restored copy scaled to production's 24 games: a home 1,953 to 188 ms of CPU, 10.4 to 0.28 MB from Neon; a five-tap visit 14.5 to
+  4.3 s; 204 answers for three accounts identical, and still identical after five kinds of change; nothing changes a kept copy in place
+  (a build with them frozen answered the same). The real visit works out at about 21 s.
+  **Left, for the redesign** ([PLAN-settle-once.md](PLAN-settle-once.md)): one call per screen and pages served as static files (each Home
+  open prefetches about ten server-rendered pages), each game's cards worked out when something changes rather than on reads, rosters
+  stored once per season, finished games filed, and live nights without every phone polling. **Hosts, if it ever
+  moves** (prices read 2026-12-17; the monthly sums are ours, at this month's use and ten times it): Cloud Run $0, $11; Railway $5, $9;
+  Oracle's free A1 $0 (now 2 OCPU and 12 GB; the account's region is Ashburn); Vercel Pro $20, $20-40. Cloudflare Workers can't hold
+  it (128 MB), Netlify and Amplify cut calls at 60 s. Self-hosting needs Next 16.5.2 first (GHSA-88fg-wmqf-r2vf).
+  Report: https://claude.ai/artifact/8BEk1RJoJLQRLstJprcpYe
 
 - **2026-12-13: the hub's speed pass.** Measured: Home's reads crossed regions (Vercel's functions in `iad1`, the database in Neon's
   `aws-us-east-2`, about 10 to 15 ms a round trip) about 230 times a load (`/api/couches/[id]/hub` 90, `/api/me/home` 58), and every

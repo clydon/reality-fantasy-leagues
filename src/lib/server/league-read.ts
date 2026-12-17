@@ -1,6 +1,7 @@
 import StateLogic from "@/lib/game/state-logic.js";
 import type { LeagueState } from "@/lib/game/types";
 import Bots from "@/lib/game/bot-logic.js";
+import { copyState } from "@/lib/game/copy-state.js";
 import { pool, withLeagueLock } from "./db";
 import { stampAirTimes } from "./air-times";
 import { notifyDraftTurn } from "./push-events";
@@ -16,7 +17,7 @@ import { stopwatch } from "./timing";
 // Who's on the clock in the draft, to tell whether a bot's picks passed the turn on to someone (read
 // on a copy: currentDraftTurn tidies draftOrder as it goes).
 function draftTurn(state: LeagueState) {
-  return StateLogic.currentDraftTurn(structuredClone(state))?.playerId;
+  return StateLogic.currentDraftTurn(copyState(state))?.playerId;
 }
 
 /**
@@ -85,7 +86,7 @@ async function readyLeagueTimed(leagueId: string, state: LeagueState, o: { live?
   // Worked out on the finals alone, and only for a game at its own pace that's scored by stats.
   const paceDue =
     StateLogic.GhostLogic.paceDue(state) ||
-    (StateLogic.GhostLogic.ownPace(state) && StateLogic.StatsLogic.on(state) && StateLogic.GhostLogic.settlePace(await stampStats(structuredClone(state))));
+    (StateLogic.GhostLogic.ownPace(state) && StateLogic.StatsLogic.on(state) && StateLogic.GhostLogic.settlePace(await stampStats(copyState(state))));
   // Computer players' answers or a turn to host that came due with no write (E1b: a card that came out, a window the clock opened).
   const botsWaiting = () =>
     botsDue(pool, leagueId, state).catch((e) => {
@@ -98,9 +99,9 @@ async function readyLeagueTimed(leagueId: string, state: LeagueState, o: { live?
   // latest has aired with no results of its own.
   const latest = state.episodes.reduce<LeagueState["episodes"][number] | null>((a, e) => (!a || e.number > a.number ? e : a), null);
   const nextDue = async () =>
-    !!latest && !StateLogic.episodeHasResults(latest) && StateLogic.hasAired(latest) && StateLogic.ensureNextEpisode(await stampStats(structuredClone(state)));
+    !!latest && !StateLogic.episodeHasResults(latest) && StateLogic.hasAired(latest) && StateLogic.ensureNextEpisode(await stampStats(copyState(state)));
   sw.mark("pace");
-  const quiet = !StateLogic.ensureNextEpisode(structuredClone(state)) && !Bots.hasWork(state) && !waiverStepDue && !drawDue && !auctionDue && !keepersDue && !squaresDue && !paceDue && !(await botsWaiting()) && !(await nextDue());
+  const quiet = !StateLogic.ensureNextEpisode(copyState(state)) && !Bots.hasWork(state) && !waiverStepDue && !drawDue && !auctionDue && !keepersDue && !squaresDue && !paceDue && !(await botsWaiting()) && !(await nextDue());
   sw.mark("due");
   if (quiet) return stamped(state, o, sw);
   const before = draftTurn(state);
