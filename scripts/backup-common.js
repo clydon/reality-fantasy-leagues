@@ -91,6 +91,13 @@ async function columnsOf(db, table) {
   return rows.map((r) => r.attname);
 }
 
+/** The columns Postgres works out itself (leagues.settings since migration 0477): a row is read with them, so a restore can be compared,
+ *  and never inserted with them. */
+async function generatedOf(db, table) {
+  const { rows } = await db.query(`SELECT attname FROM pg_attribute WHERE attrelid = $1::regclass AND attnum > 0 AND NOT attisdropped AND attgenerated <> ''`, [`public.${q(table)}`]);
+  return rows.map((r) => r.attname);
+}
+
 async function primaryKeyOf(db, table) {
   const { rows } = await db.query(
     `SELECT a.attname FROM pg_index i
@@ -137,4 +144,4 @@ async function rowLines(db, table, cols, pk, where = "TRUE", params = []) {
 
 const hashLines = (lines) => crypto.createHash("sha256").update(lines.join("\n")).digest("hex");
 
-module.exports = { LEAGUE_TABLES, SEASON_TABLES, PEOPLE_TABLES, TABLES, LATER_TABLES, q, hasTable, describeUrl, columnsOf, primaryKeyOf, foreignKeys, rowLines, hashLines };
+module.exports = { LEAGUE_TABLES, SEASON_TABLES, PEOPLE_TABLES, TABLES, LATER_TABLES, q, hasTable, describeUrl, columnsOf, generatedOf, primaryKeyOf, foreignKeys, rowLines, hashLines };

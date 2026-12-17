@@ -170,7 +170,9 @@ async function main() {
       await db.query(`TRUNCATE ${C.TABLES.map(C.q).join(", ")} CASCADE`); // the rows migrations seed
       for (const t of order) {
         const targetCols = await C.columnsOf(db, t);
-        const cols = manifest.tables[t].columns.filter((c) => targetCols.includes(c));
+        // Not one Postgres fills in itself: it refuses a value for it, and a backup taken since 0477 holds one (the compare below still reads it).
+        const generated = await C.generatedOf(db, t);
+        const cols = manifest.tables[t].columns.filter((c) => targetCols.includes(c) && !generated.includes(c));
         const later = deferred.filter((f) => f.table === t).map((f) => f.column);
         for (let i = 0; i < rows[t].length; i += CHUNK) {
           const chunk = rows[t].slice(i, i + CHUNK).map((r) => (later.length ? { ...r, ...Object.fromEntries(later.map((c) => [c, null])) } : r));
