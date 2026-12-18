@@ -1015,6 +1015,14 @@ CARDS_FORMAT 5 makes every kept card and mark again once (Home's production shad
   aired three hours ago, research not sure). On a throwaway copy (`restore_cards_clock`, dropped after), `--parts=home,games,episodes`
   before the fix: the fact's card final, its answer's line changed a day on (2 cards); after it, its next moment the final results (19
   hours), **111 cards, 1,059 later moments, none changed early**; with every part, 111 cards, 1,062, none.
+  On a second throwaway copy (`restore_cards_rev`, dropped after), three production builds of f61803a7 (cards off; every screen on,
+  twice), pushes, the AI keys and the outside APIs blank, ONCE_FREEZE=1, cards-proof.js, every screen byte for byte with today's read,
+  which never moved under it: **Home 147 of 147, the hub 306 of 306, sports results 102 of 102, the Games tab 906 of 906, the archive
+  906 of 906, `episodes` 906 of 906, a game's page 3,024 of 3,024** (all but Home's `--hidden=both`). What was kept: 522 cards; 425 with
+  the Games tab's and `episodes`' parts carded (47 with no seat, 50 at their own pace, read today's way); the hub's carded on all 522;
+  sports results' carded on 298 (205 no seat, 19 at their own pace). cards-others.js (now refusing servers off the copy): 6 flips, each
+  changing today's answer, none different through cards. Nothing logged by any server. cards-shadow.js not run (the shadow's code
+  didn't change). tsc clean, eslint the three known, `npm test` 3,153 of 3,154 (BACKLOG 486's).
 - **BACKLOG 510, decided: not carded.** A watcher's page (couchOthers' `only`), `others=1` and `ahead=blind` stay today's way. Each is
   asked by an act few people take and fewer repeat before the game changes: opening a castaway sheet's couch games, opening a couch game
   you don't play, setting a lineup ahead at your own pace. On the copy of production, every couch game someone on its couch plays no
