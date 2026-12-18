@@ -15,7 +15,9 @@
 // restore_cards_<name> (CREATE DATABASE restore_cards_<name> TEMPLATE rfl_nights, dropped after): never rfl_nights, restore_prod or
 // another lane's copy.
 //
-// Needs three servers of one build on that copy (cpu-cost.js's header says how to build one), CARDS_HOME off, on and on, ONCE_FREEZE=1:
+// Needs three servers of one build on that copy (cpu-cost.js's header says how to build one), CARDS_HOME off, on and on, ONCE_FREEZE=1,
+// each with VAPID_PRIVATE_KEY, the AI keys (ANTHROPIC_API_KEY, LLM_BROWSER_API_URL, LLM_BROWSER_API_KEY) and the outside APIs' blank: a
+// look can settle a game on the copy, and its pushes would go to real people's phones.
 //   node scripts/dev-test/cards-proof.js --db=restore_cards_proof --port=3021 --with=3022 --kept=3023 [--users=<id,id>] [--marks=0,3,9999]
 // Without --users, everyone with a seat. Exits 1 on any difference.
 require("dotenv").config({ path: require("path").join(__dirname, "..", "..", ".env.local"), quiet: true });

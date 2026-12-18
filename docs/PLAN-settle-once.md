@@ -14,8 +14,8 @@
 > numbers; 2a waits for a reason (it paid for Vercel's cold starts).
 > **Step 3 for Home is built** (branch `cards`, 2026-12-18; not released): migration 0480's versions, cards, your kept mark and Home read
 > through them behind `CARDS_HOME` (off until the release starts the shadow), with the code review's seven fixes (0480 changed in place:
-> it isn't on production). Step 3's "3, as built for Home" has what it does, the review, its proofs and its numbers; the other screens
-> are next, after the main session's rehearsal and release.
+> it isn't on production) and the second review's six. Step 3's "3, as built for Home" has what it does, both reviews, its proofs and
+> its numbers; the other screens are next, after the main session's rehearsal and release.
 
 **In one line:** a game is scored when something happens in it, and every look after that reads the answer.
 
@@ -276,13 +276,15 @@ archive, a game's page, the reveal) are the next steps, each behind its own sett
   keys its cards the same way; Home asks at dueMoves' mark (the seat's own reveal mark, a late joiner's start, or everything for
   someone who sees results straight away). Served while its versions match, its next moment is to come, it's of this format
   (`format`, cards.ts's `CARDS_FORMAT`) and its engine is running (or it's final: a final card outlives an engine, never a format). A miss settles the game first (league-read.ts `settleLeague`, readyLeague's waiting work split out, readyLeague
-  unchanged), then makes the card with the calls Home makes today on the state as Home reads it (actionItems both ways for whoever
+  unchanged; never a deleted game, whose card is made of it as it stands), then makes the card with the calls Home makes today on the state as Home reads it (actionItems both ways for whoever
   runs it, commissionerItems, the own-pace late window, the runner's draft, weekProgress, each episode's results stage (read through
   results-due.ts's own `stagedOf`), the facts
-  stillAsking and questionMoves read), and keeps it, unless a sports game on its season is being played. **Next moment:** the
+  stillAsking and questionMoves read), and keeps it, unless a sports game on its season is being played. What today's reads catch
+  it catches part by part the same way (dueMoves', progressOf's), so a game that fails shows on Home as it does today; a card that
+  caught anything isn't kept, and one that can't be made at all is left out, the others made and kept. **Next moment:** the
   earliest time still to come anywhere in the stamped state and the card (ISO strings and epoch milliseconds), never more than six
-  hours off while the game runs. Each server remembers the lists it's served by when they were made, so a warm read asks the
-  database for versions only. A seat's cards at marks it's moved past go a week after they were made, when it keeps a newer one.
+  hours off while the game runs. Each server remembers the lists it's served by when they were made (one a game and seat, its
+  latest mark's, 2000 at most), so a warm read asks the database for versions only. A seat's cards at marks it's moved past go a week after they were made, when it keeps a newer one.
 - **Your mark, kept** (3b, `season_marks`, src/lib/server/marks.ts): seenThrough's answer per person and season, kept against
   their own version, the season's, a hash of their games on it with each one's version, and the engine and format that worked it
   out (a release that changes how seenThrough works makes every mark again); its next moment is the season's next
@@ -291,14 +293,18 @@ archive, a game's page, the reveal) are the next steps, each behind its own sett
   (dueMoves, weeklyCallMoves, stillAsking and questionMoves, progressOf, the runner's moves, gameOut's draft, live, resultsDue).
   The viewer's own parts go on at the read: their role, their own id on a seat they share, a public pool's people left out.
   results-due.ts reads each game through a small interface (`Staged`), a state's or a card's.
-- **The engine** (3f): scripts/cards-engine.js hashes every source file cards.ts, home-cards.ts and marks.ts reach through their
-  imports (369 files today) and the lockfile; next.config.ts puts it in `CARDS_ENGINE` at the build (build.sh's container builds
-  from the commit). `CARDS_FORMAT` in cards.ts, kept in its own column, makes every card and kept mark again, final cards too.
+- **The engine** (3f): scripts/cards-engine.js hashes every file cards.ts, home-cards.ts and marks.ts reach through their imports,
+  wherever it lives in the repo (src/, db/ through `@db/`, the fixtures in tests/ a game's words read: 393 files today), and the
+  lockfile; next.config.ts puts it in `CARDS_ENGINE` at the build (build.sh's container builds from the commit). It resolves from its
+  own folder, and a root or the lockfile missing fails the build rather than hashing less. Under `next dev` it's taken when the
+  server starts: an edit to the engine keeps older cards until a restart. `CARDS_FORMAT` in cards.ts, kept in its own column, makes
+  every card and kept mark again, final cards too.
 - **The setting:** `CARDS_HOME` unset or `off` is today's read, untouched; `shadow` serves today's read and one read in twenty
   (`CARDS_SHADOW_EVERY`) also reads through cards first (a miss may settle a game, as a look does) and logs
-  `[cards] differs home path=… game=… seat=… mark=…` for each difference, never a value; `on` reads cards, and falls back to
-  today's read (logged) if they fail. Checked: a shadow server reading every time logged nothing for a clean read, and named the
-  path, game, seat and mark of a card tampered with by hand.
+  `[cards] differs home path=… game=… seat=… mark=…` for each difference, never a value (compared as served: a Date by its time);
+  `on` reads cards, and falls back to today's read (logged) if they fail. What a read writes (your time zone kept, a couch healed)
+  is written once, before either way reads. Checked: a shadow server reading every time logged nothing for a clean read, and named
+  the path, game, seat and mark of a card tampered with by hand.
 - **What differs from the design above:** `list` and `view` are `json`, not `jsonb` (kept as written, so a card serves byte for
   byte what it made); `format` is a column of its own beside `engine` (the hash alone), so a final card, which outlives its engine,
   still goes when the format moves; `state_at` is gone (the game's version covers its state, by value); a card keeps its `season_id`; a miss
@@ -323,6 +329,29 @@ passes after):
 7. The version checks wrote real games, seats and people (rolled back): they make their own zt- world in the transaction
    (version-world.js) and check that nothing outside it was written.
 
+**The second review** (the main session's, of the whole branch at 3613ee86, 2026-12-18: the cards path compared line by line with
+what it replaces, dueMoves, progressOf, stillAsking, questionMoves, weeklyCallMoves and the runner's draft, and the same apart from
+these; each fix has a check that fails before it and passes after, the first two and the sixth in cards-misses.js, its own zt- world
+made and removed by each run, which `npm test` runs):
+1. A look settled deleted games. readHome reads every seat as dueMoves does, a deleted game's too (so Home shows one as today), and a
+   miss settled every game it made a card for: a deleted game's bots, next episode, waivers and draft pushes would have moved for a
+   game nobody can see. makeCards settles only games that aren't deleted; a restore moves the game's version (0480: `deleted_at` is
+   one of its columns), so the look after one settles it. No delete leaves a seat today (end-game.ts and stages.ts take them; the
+   copy has none on its 23 deleted games), but nothing in the read stopped it, and the next screens' cards may ask for one.
+2. One failing game kept none of the person's cards (one `Promise.all`, kept only after all succeeded; with `on`, Home fell back to
+   today's read too, every visit). A card catches what today's reads catch, part by part, logged as they log it: dueMoves' (the air
+   times, the seat's moves and its late window, then whoever runs it's to-dos; their moves can fail alone, `runFailed`, and they get
+   nothing) and progressOf's. A card that caught anything isn't kept. One that can't be made at all is left out (`[cards] making`),
+   the others made and kept; movesOf catches per game as dueMoves does.
+3. The engine's hash could fail quietly (its roots taken from the folder the build ran in, a missing one skipped: the lockfile alone)
+   and followed only src/: it resolves from its own folder, throws on a missing root or lockfile, and follows `@db/` and imports
+   anywhere in the repo but packages (393 files: db/'s rulebooks, format timeline, show formats and game specs among the 24 more).
+4. cards-proof.js and cards-clock.js write real people's rows on the copy (put back after): they refuse any database but one made
+   for the run, `restore_cards_<name>`, a deliberate exception to CLAUDE.md's testing rule, said in their headers.
+5. A sampled shadow read ran all of Home twice, its writes too (keepTimeZone's upsert, healCouches): GET writes once, before either
+   way reads. And differences() read a Date as an object with no keys, so two Dates always matched: it compares as served (JSON).
+6. The server's card memory capped game-and-seat pairs but kept every mark a pair was served at: one list a pair now (its latest).
+
 **Proof.** (1) cards-proof.js on a throwaway copy of `rfl_nights` (production's games at the 2026-12-17 backup, slimmed, and the
 standard world): everyone with a seat (eight people) at every mark from 0 to one past their last episode and at everything as it
 comes, Home asked today's way twice and through cards three ways (made, served from the database by a server that never made it,
@@ -334,6 +363,12 @@ inside the transaction (version-world.js), which then checks nothing outside it 
 every game's Home card at three marks made again at ten moments before its next one, the engine's clock moved: **921 cards, 9,170
 moments, none changed early** (and 114 change a day or a week past it, so the check sees the clock). After the review's fixes, on
 a fresh copy with 0480 as it now stands: (1) again **492 of 492 byte for byte**, (3) again 921 cards, 9,170 moments, none early.
+After the second review's fixes (a build of 523082dd, fresh copies `restore_cards_proof` and `restore_cards_clock`, dropped after,
+their servers with pushes, the AI keys and the outside APIs blank): (1) again **492 of 492 byte for byte**, today's read never moving
+under it, nothing caught in any server's log; (2) 191 of 191; (3) again 921 cards, 9,170 moments, none early; cards-misses.js 10 of
+10. The shadow on that build reading every time (`CARDS_SHADOW_EVERY=1`): the eight people's Home twice each logged nothing; a card
+of the standard world's alex tampered by hand (a move's words and its deadline) logged `path=moves[0].text` and
+`path=moves[0].deadline`, each with its game, seat and mark, and no value.
 
 **Measured** (locally, a production build): Home's read (`/api/me/home`) as alex on the standard world, 64 games, **1,109 ms of CPU
 warm today, 47 to 62 through cards**; the first read with no cards kept (all 64 made) 500 to 730 ms. `cpu-cost.js visit`, the median
@@ -347,6 +382,15 @@ visit 3,907 and 3,829 ms (open Home 953 and 922, 266 KB from the database), toda
 machine ran half again slower than the day before for the same code (today's read 3,938 to 5,483), so the run reads over the CPU
 ceilings (the show 2,047 and 2,203 against 1,739, the visit against 3,712) with the same calls and database bytes: the ceilings stand
 as they were, and BACKLOG 503 is a control for the check itself.
+**The control** (BACKLOG 503's; the main session ran the visit on master's code, 53452f7a, and on this branch, the same hour on this
+machine): open Home **3,015 to 937 ms of CPU and 613 to 266 KB** from the database, the show 2,172 and 2,140 ms, the visit **6,094
+to 3,998 ms and 1,359 to 1,012 KB**. The show's excess over its ceiling is the machine (the same on both), not the branch, and cards
+cut Home's CPU by 69% and its database bytes by 57%, like for like (HOSTING.md's "The visit's budget" has the table). The ceilings
+and BACKLOG 503 stay as they are.
+**The shadow's cost** (the second review's 5): a sampled read is today's read, the cards read and the comparison. As the standard
+world's alex on the copy, Home's read was 1,031 ms warm with cards off and 954 with the shadow reading every time (inside the noise),
+and the cards read alone 62 ms: one sampled read in twenty adds about 3 ms to Home's average read (0.3%). A sampled read whose cards
+must all be made (the first after results land) costs about 700 ms more, once.
 
 **Storage:** a card's list is 551 bytes on average on production's own games (1.1 KB at most), a row 699 bytes; about one card a
 seat and game (old marks go a week on), so production's 30 seats take about 20 KB, and a thousand people in ten games each about

@@ -154,6 +154,18 @@ the screen's batch (156 ms, the hub's standings 126 of it, step 3's next screen)
 first look with no cards kept costs 500 to 730 ms (64 made). The ceilings in visit-budget.json are this run's, never raised by a
 rewrite.
 
+**The control** (BACKLOG 503; the main session, 2026-12-18): the visit on master's code (53452f7a) and on branch `cards`, the same hour
+on this machine, which ran about half again slower than the day before for the same code:
+
+| Step | master | `cards` |
+| --- | --- | --- |
+| Open Home | 3,015 ms, 613 KB from the database | 937 ms, 266 KB |
+| Open the show | 2,172 ms | 2,140 ms |
+| **The visit** | **6,094 ms, 1,359 KB** | **3,998 ms, 1,012 KB** |
+
+So the show reading over its ceiling is the machine, not the branch (the same on both), and cards cut Home's CPU by 69% and what it
+reads from the database by 57%, like for like. The ceilings stand as they are; BACKLOG 503 stays open for the check itself.
+
 Snapshot **2026-10-24**. Neon's numbers are since its period start (Sep 30); Vercel's are its current cycle.
 
 | Limit | Free allowance | Used | Notes |
