@@ -14,8 +14,10 @@
 > numbers; 2a waits for a reason (it paid for Vercel's cold starts).
 > **Step 3 for Home is built** (branch `cards`, 2026-12-18; not released): migration 0480's versions, cards, your kept mark and Home read
 > through them behind `CARDS_HOME` (off until the release starts the shadow), with the code review's seven fixes (0480 changed in place:
-> it isn't on production), the second review's six and the third's five (0480 unchanged by them). Step 3's "3, as built for Home" has
-> what it does, the three reviews, its proofs and its numbers; the other screens are next, after the main session's rehearsal and release.
+> it isn't on production), the second review's six and the third's five (0480 unchanged by them), the fourth's seven and the fifth's four,
+> and a way back for 0480 with no migration (`CARDS_VERSIONS=off`: 0480 gained only that, `cards_versions`). Step 3's "3, as built for
+> Home" has what it does, the five reviews, its proofs and its numbers; the other screens are next, after the main session's rehearsal and
+> release.
 
 **In one line:** a game is scored when something happens in it, and every look after that reads the answer.
 
@@ -255,6 +257,7 @@ Games tab and the archive; a game's page; the reveal, which is simply the card a
 (2) For each row of Appendix A, a check that writes it and sees the card change. (3) Two weeks of shadow on production: one read in twenty
 works the old way too and logs `[cards] differs` with the game, seat, mark and path, never a person's data. A route's flag flips after a
 week with none. (4) A nightly job compares 200 cards from then on. **Back out:** the flags; the old path stays until the step is a month old.
+0480's own triggers: `CARDS_VERSIONS=off` ("3, as built for Home", the way back).
 **You'd notice:** Home and the couch page open at once, however many games you've played.
 
 ### 3, as built for Home (branch `cards`, 2026-12-18; not released)
@@ -324,6 +327,28 @@ archive, a game's page, the reveal) are the next steps, each behind its own sett
   `on` reads cards, and falls back to today's read (logged) if they fail. What a read writes (your time zone kept, a couch healed)
   is written once, before either way reads. Checked: a shadow server reading every time logged nothing for a clean read, and named
   the path, game, seat and mark of a card tampered with by hand.
+- **The way back** (0480, with no migration and no release, which rollback.sh can't give): `CARDS_VERSIONS=off` in /etc/gys/app.env
+  and a restart (copy `off`, then `set-setting.ps1 CARDS_VERSIONS`). As the server starts (src/instrumentation.ts, card-switch.ts) it
+  runs 0480's `cards_versions(false)`, which disables 0480's 42 triggers on 36 tables: nothing fires, so a write costs what it did
+  before 0480, whoever writes it (the app, the hourly job on GitHub, which never reads app.env, a hand in the console). It's the
+  database's own state, not a setting of the app's connections, because production may reach Neon through its pooler (PgBouncer in
+  transaction mode: a `SET` doesn't outlive its transaction and startup `options` aren't passed; `ALTER ROLE ... SET` reaches only the
+  server sessions the pooler opens, whenever it opens them), and because the hourly job never reads app.env: a trigger disabled holds
+  for every connection, pooled or direct. It takes every table at once or none (`LOCK ... NOWAIT`), so it never queues behind a write
+  or holds one up; busy, it tries again for about half a minute, then logs `[cards] versions not turned off`. Not awaited at startup,
+  so a waking database never holds the server up. **While off, no card or kept mark is served**, whatever CARDS_HOME says
+  (cards.ts `cardsMode`: `on` and `shadow` both read today's way; shadow too, since it would keep cards that can't tell they're stale and
+  log differences that aren't), and that's read from the database at most once a minute, so the one statement by hand,
+  `SELECT cards_versions(false);` (as the tables' owner, the role migrations run as), stops them within a minute too. **Back on:** copy
+  `on`, then `set-setting.ps1 CARDS_VERSIONS` again (unset is on too). `cards_versions(true)` enables the triggers and, when any was off, deletes every row of
+  game_cards and season_marks in the same transaction: no version moved while they were off, so no card or mark kept before can be
+  trusted, and the database is the one place that's made sure of, for every server at once. A server forgets the lists it remembers
+  whenever whether the versions are on changes (`versionsGeneration`), and a restart does anyway. Each card and mark is made again at
+  its next look (a whole Home's 64 misses, 500 to 730 ms here, once a person). By hand: `SELECT cards_versions(true);`, then restart
+  (or wait the minute). Checked: card-switch.js (npm test, on the version checks' zt- world, rolled back: 30 checks, both ways, a busy
+  table given up at once), and a production build on a copy: `CARDS_VERSIONS=off` logged `[cards] versions turned off` with the 42
+  triggers disabled, and a shadow server reading every look read no card (a card tampered with went unseen, none made); unset again, it
+  logged `turned on`, its 281 cards and 19 marks were let go, and the shadow check passed again.
 - **What differs from the design above:** `list` and `view` are `json`, not `jsonb` (kept as written, so a card serves byte for
   byte what it made); `format` is a column of its own beside `engine` (the hash alone), so a final card, which outlives its engine,
   still goes when the format moves; `state_at` is gone (the game's version covers its state, by value); a card keeps its `season_id`; a miss
@@ -426,6 +451,25 @@ passes after):
    for the user.
 Noticed and left (BACKLOG 504): 0479's room versions take their rows at once, as 0480's did.
 
+**The fifth review** (the main session's, of the whole branch at 82703068, 2026-12-18; each fix has a check that fails before it and
+passes after). 0480 gained only its way back (above); nothing else in it changed.
+1. keepCards upserted a miss's cards in the order their settles finished, so two loads of one person's Home (two tabs, or Home and
+   Back to it) could take the same game_cards rows in opposite orders, and one waited a deadlock_timeout and kept nothing. The insert,
+   and the delete of a seat's week-old cards, take rows by game, seat and mark; marks.ts `keepMarks` (split out of seasonMarks) takes a
+   person's season_marks rows by season, the same risk for the same person. card-deadlocks.js's two new pairs: before, 19 and 20 rounds
+   of 20 deadlocked; now none of 50.
+2. With CARDS_HOME=on, seasonMarks began beside readHome, whose misses settle their games (keepSportPace moves a seat's mark and its
+   follow), so seenThrough could read the mark before the settle and guard.ts's once() keep it for the request: results due and the
+   sheets one mark behind the cards beside them, for one load. It waits for the cards read now (tests/cards.test.js reads the route).
+3. Pre-existing, and today's read does the same: an admin's look as someone isn't read only. It settles no game and keeps no card or
+   mark, but a card's making stamps air times (a secret role dealt, a host's card or a twist filed) and a mark worked out runs
+   seenThrough, whose advanceAuto moves a follow that keeps up. The comments in route.ts, cards.ts, marks.ts and home-cards.ts say so;
+   making it read only is BACKLOG 505.
+4. home-cards.ts `callMovesOf` and `sheetMovesOf` copy weeklyCallMoves and questionMoves line for line: left, BACKLOG 506, due before
+   CARDS_HOME is ever `on`, with a proof of its own against today's builders (seed-next.md names it first).
+5. The proofs' writes to a copy of production (cards-proof.js, cards-clock.js, and now cards-shadow.js, the shadow check by hand made a
+   script): unchanged, the main session's question for the user.
+
 **Proof.** (1) cards-proof.js on a throwaway copy of `rfl_nights` (production's games at the 2026-12-17 backup, slimmed, and the
 standard world): everyone with a seat (eight people) at every mark from 0 to one past their last episode and at everything as it
 comes, Home asked today's way twice and through cards three ways (made, served from the database by a server that never made it,
@@ -457,6 +501,14 @@ world's 12 among them, their next moments in 4 hours, 3 and 1), 9,286 moments, n
 deadlocked (and 8 a pair in `npm test`). The shadow reading every time: everyone's Home twice, twice over (32 reads), logged nothing;
 alex's card at their current mark tampered by hand logged `path=moves[0].text` and `path=moves[0].deadline` with its game, seat and
 mark, and no value.
+After the fifth review's fixes and the way back (a build of ee992b61, engine 78f3b93e…, fresh copies `restore_cards_proof` and
+`restore_cards_shadow`, dropped after, the servers as before): (1) again **492 of 492 byte for byte**, today's read never moving under
+it, nothing caught in any server's log; (2) 199 of 199 (the way back's off and on, rolled back, new: the rehearsal runs it as Neon's own
+role); cards-misses.js 29 of 29; card-deadlocks.js 100 rounds over its seven pairs (keepCards and keepMarks new), none deadlocked;
+card-switch.js 30 of 30. The shadow, now a script (cards-shadow.js), on a server reading every time: everyone's Home twice (16 reads)
+logged nothing, and a card tampered with by hand logged `path=moves[0].text` and `path=moves[0].deadline` with its game, seat and mark,
+and no value; the same server restarted with `CARDS_VERSIONS=off` read no card (the tampered one went unseen), and with it unset again
+let every card and mark go and passed again. cards-clock.js didn't run: nothing in the fixes moves a card's next moment.
 
 **Measured** (locally, a production build): Home's read (`/api/me/home`) as alex on the standard world, 64 games, **1,109 ms of CPU
 warm today, 47 to 62 through cards**; the first read with no cards kept (all 64 made) 500 to 730 ms. `cpu-cost.js visit`, the median
@@ -496,7 +548,9 @@ Home's warm read: BACKLOG 500); leagueStates' whole copies on the screens not mo
 (BACKLOG 502); seenThrough everywhere else (guard.ts, every show route) reading the kept marks.
 
 **Release** (the main session's, with the user): rehearse 0480 on a Neon branch (rehearse-migrations.js runs check-card-versions.js),
-release, then `CARDS_HOME=shadow` in /etc/gys/app.env; `on` after a week with no `[cards] differs`. Back out: `CARDS_HOME=off`.
+release, then `CARDS_HOME=shadow` in /etc/gys/app.env; `on` after a week with no `[cards] differs` and BACKLOG 506 done. Back out:
+`CARDS_HOME=off` (today's read, 0480's triggers still noting), or `CARDS_VERSIONS=off` too (0480's triggers off as well: the way back,
+above); `CARDS_VERSIONS=on` to come back, every kept card and mark made again.
 
 ## Step 4. Live nights (medium)
 

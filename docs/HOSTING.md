@@ -35,6 +35,12 @@ Vercel paused the team for its free CPU limit on 2026-12-17 (every page 402 `DEP
   `API_KEY` to the app server's `LLM_BROWSER_API_KEY`, machine to machine, never shown (backups `*.bak-2026-12-18`, root only).
   Checked: the bot's call to `/api/cron/bot-research` answers 200; the site's key gets 422 from the bot's `/ask` (accepted, nothing ran).
 - **Restarts:** Caddy holds a request up to 15 s while the app restarts (`lb_try_duration`), and exit 143 (SIGTERM) counts as clean.
+- **Cards' way back** (PLAN-settle-once step 3, migration 0480, once it's released; rollback.sh doesn't undo a migration): copy `off`,
+  then `set-setting.ps1 CARDS_VERSIONS`. As the app starts it turns 0480's triggers off in the database itself (`cards_versions`), so
+  every write costs what it did before 0480, the hourly job's on GitHub too, through Neon's pooler or not; the log says
+  `[cards] versions turned off`, and no card is served whatever `CARDS_HOME` says. Back on: copy `on`, then the same command (unset
+  is on too): the log says `turned on`, and every kept card and mark is let go and made again at its next look (each person's first Home after it reads every game once). By hand, as the tables' owner: `SELECT cards_versions(false);` (or
+  `true`, then a restart). The plan's "3, as built for Home" has why it's the database's state and not a connection setting.
 - **Slimmed, 2026-12-17:** 42 games that name nobody lost their stored roster (34.9 MB; PLAN-settle-once step 1), after a backup
   (`backups/prod-2026-12-17`). The small machine's cold Home reads had taken 17 to 35 s, parsing those rosters on 1/8 of a core.
 - **Open:** the preview service (`preview.gameyourshow.com`) is still Vercel's, paused; deploys are by hand until a GitHub Action
