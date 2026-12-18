@@ -4,6 +4,9 @@
 // the next airing's (7, its day under it) on ticks about 12 px apart at 390. --world=pace: pace-night-fixture.js, casey up to --seen
 // (8) with results through --through (9): your chip and the next airing's only (an own-pace Reveal has no card chip).
 //   - Tonight at --width: every [data-ruler-chip] stands clear of the others and inside the page; the day label too. Shot: ruler.png.
+//     Each visible chip tapped at its edges and centre lands on its own door (yours, the card's; the next airing's on the ruler), a
+//     door only for a chip with a number; a real tap on yours goes to You last watched. Left open overnight on a fake clock, the next
+//     airing's day reads its weekday, then Today on the morning it airs (the second review, 2026-12-18, findings 5 and 6).
 //   - The Episodes tab with the games read failing: the compact wait turns into Try again (data-wait-retry) in its own place, not an
 //     empty box; the read let through, Try again brings the line's button. Shots: wait-stuck.png, wait-after.png.
 // Brings the world up and takes it down. It IS new-fixture's zt_nd_ couch: never beside another check on it. Local database only.
@@ -70,6 +73,71 @@ async function main() {
       }
     check(!overlaps.length, "no chip or day label overlaps another", overlaps);
     check(marks.every((m) => m.l >= 0 && m.r <= WIDTH), `every chip and the day inside ${WIDTH} px`, marks);
+
+    // Every visible chip, tapped at its left edge, centre and right edge, lands on its own door (the second review, 2026-12-18,
+    // finding 5: the doors stood on the ticks while the chips moved apart, and the card's hidden chip kept one): yours on You last
+    // watched's, the card's on the card's, the next airing's on the ruler (Where everyone is). A door only for a chip with a number.
+    const hits = await b.page.evaluate(() => {
+      const doorAt = (x, y) => {
+        const hit = document.elementFromPoint(x, y);
+        return hit?.closest("[data-ruler-door]")?.getAttribute("data-ruler-door") ?? (hit?.closest("[data-ruler-open]") ? "open" : (hit?.tagName ?? null));
+      };
+      const taps = [...document.querySelectorAll("[data-ruler-chip]")].flatMap((el) => {
+        const r = el.getBoundingClientRect();
+        const y = r.top + r.height / 2;
+        return [["left", r.left + 2], ["centre", r.left + r.width / 2], ["right", r.right - 2]].map(([where, x]) => ({ chip: el.getAttribute("data-ruler-chip"), n: el.firstChild?.textContent, where, door: doorAt(x, y) }));
+      });
+      return { taps, doors: [...document.querySelectorAll("[data-ruler-door]")].map((d) => d.getAttribute("data-ruler-door")) };
+    });
+    const want = { you: ["you"], next: ["next"], airs: ["open"], live: ["next", "open"] };
+    const wrong = hits.taps.filter((t) => !(want[t.chip] ?? []).includes(t.door));
+    console.log(`info  doors ${hits.doors.join(", ") || "none"} · ${hits.taps.map((t) => `${t.chip} ${t.n} ${t.where}→${t.door}`).join(" · ")}`);
+    check(hits.taps.length && !wrong.length, "every visible chip, tapped at either edge or its centre, lands on its own door", wrong);
+    const doorChips = hits.taps.filter((t) => t.where === "centre" && (t.chip === "you" || t.chip === "next" || (t.chip === "live" && t.door === "next"))).map((t) => t.chip === "live" ? "next" : t.chip);
+    check(JSON.stringify([...hits.doors].sort()) === JSON.stringify([...doorChips].sort()), "a door for each chip with a number that opens a chapter, none for a chip without one", { doors: hits.doors, chips: doorChips });
+    // One real tap on yours: Tonight goes to You last watched (no sheet opens: the ruler's own door is Where everyone is).
+    const yours = b.page.locator('[data-ruler-chip="you"]').first();
+    if (await yours.count()) {
+      const sheets = () => b.page.evaluate(() => [...document.querySelectorAll('[role="dialog"]')].filter((d) => d.getBoundingClientRect().height > 0).map((d) => d.getAttribute("aria-label") ?? d.textContent.slice(0, 40)));
+      const open0 = await sheets();
+      const r = await yours.boundingBox();
+      await b.page.mouse.click(r.x + r.width / 2, r.y + r.height / 2);
+      await b.page.waitForTimeout(800);
+      const landed = await b.page.evaluate(() => {
+        const part = document.getElementById("tonight-past");
+        const navTop = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--nd-top")) || 0;
+        return { top: part ? Math.round(part.getBoundingClientRect().top - navTop) : null };
+      });
+      const open1 = await sheets();
+      check(landed.top !== null && Math.abs(landed.top) <= 24 && open1.length === open0.length, "tapping your chip goes to You last watched", { ...landed, sheets: [open0, open1] });
+      await b.page.evaluate(() => window.scrollTo(0, 0));
+    }
+
+    // Left open overnight (finding 6): the next airing's day moves on at midnight with nothing touched, far from an airing too (the
+    // clock ticks by the minute there). The page opened at 00:30 the day before the airing reads its weekday; the clock jumps to 00:01
+    // on the airing's day as a phone woken in the morning does (Playwright's fastForward: due timers fire once), and it reads Today.
+    const space = await b.page.request.get(b.BASE + `/api/seasons/${w.seasonId}/space${w.couchId ? `?couch=${w.couchId}` : ""}`);
+    const airAt = Date.parse((await space.json())?.schedule?.upNext?.airAt ?? "");
+    if (Number.isFinite(airAt)) {
+      const when = await b.page.evaluate((a) => {
+        const d = new Date(a);
+        const day = (k) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + k).getTime();
+        return { open: day(-1) + 30 * 60_000, morning: day(0) + 60_000, weekday: d.toLocaleString("en-US", { weekday: "short" }) };
+      }, airAt);
+      const b2 = await open({ user: fixture.username(w.viewer), pass: fixture.PASSWORD, width: WIDTH, motion: "off" });
+      try {
+        await b2.page.clock.install({ time: when.open });
+        await b2.page.goto(b2.BASE + `/show/${w.seasonId}/tonight`, { waitUntil: "load" });
+        await b2.page.locator("[data-ruler-day]").first().waitFor({ timeout: 60000 });
+        const before = (await b2.page.locator("[data-ruler-day]").first().textContent())?.trim();
+        await b2.page.clock.fastForward(when.morning - when.open);
+        await b2.page.waitForTimeout(1500);
+        const after = (await b2.page.locator("[data-ruler-day]").first().textContent())?.trim();
+        check(before === when.weekday && after === "Today", `left open overnight: "${when.weekday}" the day before, "Today" on the morning it airs`, { before, after, airAt: new Date(airAt).toISOString() });
+      } finally {
+        await b2.close();
+      }
+    } else check(false, "the next airing's time, for the overnight case", await space.text());
 
     // The Episodes tab, the games read failing: Try again in the compact wait's place.
     // Your games' read fails, alone or as its part of a screen's batched read (/api/screen?p=…: data.ts), the other parts as they are.

@@ -542,14 +542,20 @@ function Ruler({
   );
   // On Tonight the two marked chips are doors of their own (docs/PLAN-tonight-e.md, "A chip tapped"): yours to You last watched, the
   // card's to the card. Buttons can't nest, so the ruler is a wrapper: its door to where everyone is covers it, the chips' sit over
-  // that as siblings, each as wide as it can be without reaching the other's.
+  // that as siblings. Each stands over its chip where placeChips put it, never on its tick (the chips move apart on a long season), as
+  // wide as it can be up to 44 px without reaching another chip; a chip with no number has none (the second review, 2026-12-18: a
+  // door on the card's hidden 6 took the taps on yours and the next airing's either side of it).
+  const shown = [...chips.at].filter(([n]) => !chips.hidden.has(n)).map(([, x]) => x);
+  const doorOf = (n: number, to: "you" | "next") => {
+    const x = chips.at.get(n);
+    if (!(width > 0) || x === undefined || chips.hidden.has(n)) return null;
+    const room = (others: number[]) => Math.min(22, ...others.map((o) => Math.abs(o - x) / 2));
+    const left = room(shown.filter((o) => o < x));
+    return { n, to, left: x - left, width: left + room(shown.filter((o) => o > x)) };
+  };
   const doors = chapters
-    ? ([
-        yourEp != null && yourEp >= 1 && yourEp <= total ? { n: yourEp, to: "you" as const } : null,
-        upEp != null && upEp >= 1 && upEp <= total && upEp !== yourEp ? { n: upEp, to: "next" as const } : null,
-      ].filter(Boolean) as { n: number; to: "you" | "next" }[])
+    ? [yourEp != null ? doorOf(yourEp, "you") : null, upEp != null && upEp !== yourEp ? doorOf(upEp, "next") : null].filter((d) => d !== null)
     : [];
-  const apart = doors.length === 2 ? Math.abs(at(doors[0].n, total) - at(doors[1].n, total)) * 100 : 100;
   return (
     <div data-ruler data-arrive={arriving || undefined} className="relative -mx-1 mt-2 w-[calc(100%+8px)] px-[18px] pb-1">
       <button type="button" data-ruler-open onClick={onOpen} aria-label={`Where everyone is: ${label}`} className="absolute inset-0 rounded-[4px]" />
@@ -566,8 +572,8 @@ function Ruler({
               data-ruler-door={d.to}
               onClick={() => goToChapter(d.to, onOpen)}
               aria-label={`${epName(words, d.n, "tag")}, ${d.to === "you" ? "you last watched" : live === d.n ? "on now" : "up next"}: go to it`}
-              className="pointer-events-auto absolute -translate-x-1/2 rounded-[4px]"
-              style={{ left: `${at(d.n, total) * 100}%`, top: face + lift - 8, height: 40, width: `min(44px, ${apart}%)` }}
+              className="pointer-events-auto absolute rounded-[4px]"
+              style={{ left: d.left, top: face + lift - 8, height: 40, width: d.width }}
             />
           ))}
         </span>
