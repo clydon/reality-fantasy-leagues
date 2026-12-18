@@ -269,7 +269,7 @@ async function checkMisses(log = () => {}) {
     const state = (await leagueStates([w.games.live])).get(w.games.live);
     standIn.stamp = (db, s, id) => (id === w.games.live ? Promise.reject(new Error("zt: air times that can't be stamped")) : stampAirTimes(db, s, id));
     try {
-      const o = { runnerIds: [], holders: {}, now: Date.now() };
+      const o = { runnerIds: [], holders: {}, now: Date.now(), seasonId: null, couchId: null, since: 0 };
       const seated = await homeList(w.games.live, state, fine, () => ALL, o);
       const seatless = await homeList(w.games.live, state, "", () => ALL, o);
       check(!seated.kept && !seatless.kept, `a card whose air times couldn't be stamped isn't kept, with a seat (${seated.kept}) or without (${seatless.kept})`);

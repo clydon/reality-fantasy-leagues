@@ -1,5 +1,6 @@
-// Step 3's first proof (docs/PLAN-settle-once.md): Home read through cards answers exactly as today's read, for every seat of every game
-// on a copy of production, at every mark. Each person's marks (their follows' seen_through and every seat's results_seen_through) are
+// Step 3's first proof (docs/PLAN-settle-once.md): a screen read through cards answers exactly as today's read, for every seat of every
+// game on a copy of production, at every mark: Home (/api/me/home), or the screen --path names (the hub's standings:
+// --path=/api/couches/<couch>/hub, asked for each couch the person is on, everyone on a couch then asked too, a seat or none). Each person's marks (their follows' seen_through and every seat's results_seen_through) are
 // set to each episode from 0 to one past their last, then to "everything as it comes" (results straight away), and at each:
 //   today       the read with cards off (--port), twice: before and after the rest, which must agree (a read that writes, or the data
 //               moving under it, shows here and is said, not counted as the cards' difference)
@@ -21,7 +22,9 @@
 // each with VAPID_PRIVATE_KEY, the AI keys (ANTHROPIC_API_KEY, LLM_BROWSER_API_URL, LLM_BROWSER_API_KEY) and the outside APIs' blank: a
 // look can settle a game on the copy, and its pushes would go to real people's phones.
 //   node scripts/dev-test/cards-proof.js --db=restore_cards_proof --port=3021 --with=3022 --kept=3023 [--also=3024,...] [--users=<id,id>] [--marks=0,3,9999]
-// Without --users, everyone with a seat. Exits 1 on any difference.
+//     [--path=/api/couches/<couch>/hub]
+// Without --users, everyone with a seat (and with <couch> in the path, everyone on a couch). The servers' setting is the screen's
+// (CARDS_HOME, CARDS_HUB). Exits 1 on any difference.
 require("dotenv").config({ path: require("path").join(__dirname, "..", "..", ".env.local"), quiet: true });
 const crypto = require("crypto");
 const { Client } = require("pg");
@@ -35,7 +38,8 @@ if (!/^restore_cards_\w+$/.test(dbName)) throw new Error("--db must be a throwaw
 url.pathname = `/${dbName}`;
 const PORTS = { today: opt("port", "3021"), made: opt("with", "3022"), kept: opt("kept", "3023") };
 const ALSO = opt("also", "").split(",").filter(Boolean);
-const PATH = "/api/me/home?tz=America%2FNew_York";
+const PATH = opt("path", "/api/me/home?tz=America%2FNew_York");
+const PER_COUCH = PATH.includes("<couch>");
 
 /** Where two answers differ: paths, each with the game it's inside where there's one. Never a value. */
 function differences(a, b, path = "", game = "") {
@@ -55,7 +59,12 @@ function differences(a, b, path = "", game = "") {
   await db.connect();
   const users = opt("users")
     ? opt("users").split(",")
-    : (await db.query("SELECT DISTINCT user_id FROM league_memberships WHERE player_id IS NOT NULL ORDER BY user_id")).rows.map((r) => r.user_id);
+    : (
+        await db.query(
+          `SELECT DISTINCT user_id FROM league_memberships WHERE player_id IS NOT NULL
+           ${PER_COUCH ? "UNION SELECT m.user_id FROM couch_members m JOIN couches c ON c.id = m.couch_id WHERE c.deleted_at IS NULL" : ""} ORDER BY user_id`
+        )
+      ).rows.map((r) => r.user_id);
   // A session for each, as the browser's cookie (deleted at the end).
   const tokens = [];
   const cookie = new Map();
@@ -65,8 +74,13 @@ function differences(a, b, path = "", game = "") {
     tokens.push(token);
     cookie.set(id, `better-auth.session_token=${encodeURIComponent(`${token}.${crypto.createHmac("sha256", process.env.BETTER_AUTH_SECRET).update(token).digest("base64")}`)}`);
   }
-  const ask = async (port, user) => {
-    const r = await fetch(`http://localhost:${port}${PATH}`, { headers: { cookie: cookie.get(user) } });
+  // A person's paths: the one, or one a couch they're on.
+  const pathsOf = async (user) =>
+    PER_COUCH
+      ? (await db.query("SELECT m.couch_id FROM couch_members m JOIN couches c ON c.id = m.couch_id WHERE m.user_id = $1 AND c.deleted_at IS NULL ORDER BY m.couch_id", [user])).rows.map((r) => PATH.replace("<couch>", r.couch_id))
+      : [PATH];
+  const ask = async (port, user, path) => {
+    const r = await fetch(`http://localhost:${port}${path}`, { headers: { cookie: cookie.get(user) } });
     const text = await r.text();
     return { status: r.status, text, json: (() => { try { return JSON.parse(text); } catch { return text; } })() };
   };
@@ -83,14 +97,17 @@ function differences(a, b, path = "", game = "") {
       const settings = (await db.query("SELECT show_results_immediately, hide_sports_scores FROM user_settings WHERE user_id = $1", [user])).rows[0] ?? null;
       const last = Number(
         (await db.query(
-          `SELECT COALESCE(max((e->>'number')::int), 0) AS n FROM league_memberships m JOIN leagues l ON l.id = m.league_id, jsonb_array_elements(l.state->'episodes') e
-            WHERE m.user_id = $1`,
+          // Their games' episodes (and on a screen of couches, their couches' games').
+          `SELECT COALESCE(max((e->>'number')::int), 0) AS n FROM leagues l, jsonb_array_elements(l.state->'episodes') e
+            WHERE l.id IN (SELECT league_id FROM league_memberships WHERE user_id = $1
+                           ${PER_COUCH ? "UNION SELECT g.id FROM leagues g JOIN couch_members cm ON cm.couch_id = g.couch_id WHERE cm.user_id = $1" : ""})`,
           [user]
         )).rows[0].n
       );
       const marks = opt("marks") ? opt("marks").split(",").map(Number) : [...Array.from({ length: last + 2 }, (_, i) => i), ALL];
       const seatOf = new Map(seats.map((s) => [s.league_id, s.player_id ?? "-"]));
-      console.log(`[cards-proof] ${name}: ${seats.length} seats, ${follows.length} follows, marks 0 to ${last + 1} and all`);
+      const paths = await pathsOf(user);
+      console.log(`[cards-proof] ${name}: ${seats.length} seats, ${follows.length} follows, ${paths.length} ${PER_COUCH ? "couches" : "path"}, marks 0 to ${last + 1} and all`);
       try {
         for (const m of marks) {
           const now = m === ALL;
@@ -103,30 +120,33 @@ function differences(a, b, path = "", game = "") {
             [user, now, !now]
           );
           await db.query("COMMIT");
-          const today = await ask(PORTS.today, user);
-          const made = await ask(PORTS.made, user);
-          const kept = await ask(PORTS.kept, user);
-          const memory = await ask(PORTS.made, user);
-          const also = [];
-          for (const port of ALSO) also.push([`also ${port}`, await ask(port, user)]);
-          const again = await ask(PORTS.today, user);
-          const markWord = now ? "all" : m;
-          if (today.text !== again.text) {
-            moved++;
-            console.log(`[cards-proof] ${name} mark ${markWord}: today's read moved under the proof (${differences(today.json, again.json).slice(0, 3).join("; ")}): compared with the second`);
-          }
-          for (const [what, got] of [["made", made], ["kept", kept], ["memory", memory], ...also]) {
-            compared++;
-            if (got.text === again.text) {
-              identical++;
-              continue;
+          for (const [pi, path] of paths.entries()) {
+            const where = PER_COUCH ? ` couch ${pi + 1}` : "";
+            const today = await ask(PORTS.today, user, path);
+            const made = await ask(PORTS.made, user, path);
+            const kept = await ask(PORTS.kept, user, path);
+            const memory = await ask(PORTS.made, user, path);
+            const also = [];
+            for (const port of ALSO) also.push([`also ${port}`, await ask(port, user, path)]);
+            const again = await ask(PORTS.today, user, path);
+            const markWord = now ? "all" : m;
+            if (today.text !== again.text) {
+              moved++;
+              console.log(`[cards-proof] ${name}${where} mark ${markWord}: today's read moved under the proof (${differences(today.json, again.json).slice(0, 3).join("; ")}): compared with the second`);
             }
-            const where = got.status !== again.status ? [`status ${again.status} -> ${got.status}`] : differences(again.json, got.json);
-            if (!where.length) continue; // the same answer, its keys in another order
-            different++;
-            for (const w of where.slice(0, 8)) {
-              const game = / game=(\S+)/.exec(w)?.[1];
-              console.log(`[cards-proof] DIFFERS ${name} mark ${markWord} ${what}: ${w}${game ? ` seat=${seatOf.get(game) ?? "-"}` : ""}`);
+            for (const [what, got] of [["made", made], ["kept", kept], ["memory", memory], ...also]) {
+              compared++;
+              if (got.text === again.text) {
+                identical++;
+                continue;
+              }
+              const diff = got.status !== again.status ? [`status ${again.status} -> ${got.status}`] : differences(again.json, got.json);
+              if (!diff.length) continue; // the same answer, its keys in another order
+              different++;
+              for (const w of diff.slice(0, 8)) {
+                const game = / game=(\S+)/.exec(w)?.[1];
+                console.log(`[cards-proof] DIFFERS ${name}${where} mark ${markWord} ${what}: ${w}${game ? ` seat=${seatOf.get(game) ?? "-"}` : ""}`);
+              }
             }
           }
         }

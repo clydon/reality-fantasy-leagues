@@ -14,7 +14,10 @@ import { versionsGeneration, versionsOn } from "./card-switch";
 import { pool } from "./db";
 import { oneAtATime, settleLeague } from "./league-read";
 import { leagueStates } from "./league-states";
+import { EVERYTHING } from "./guard";
+import { movesOf, standingAt, type HubStanding } from "./hub-standing";
 import { frozenForChecks } from "./request-once";
+import { DEFAULT_RUNTIME_MIN, finalAtOf, LOOKAHEAD_MS, seasonSchedules, type SeasonSchedule } from "./schedule";
 import { askOfState } from "./still-asking";
 
 // Cards (docs/PLAN-settle-once.md step 3): what one game says to one seat at one mark, kept with the versions of what it was made from
@@ -31,7 +34,9 @@ import { askOfState } from "./still-asking";
 //   - the viewer's own parts (their role, who holds a shared seat with them, a public pool's people) are added on the read, never kept.
 //
 // A seat is the player's id ('' for someone with no seat); a mark is what it's seen through (ALL: everything as it comes). The first part
-// moved over is Home's (its moves, progress and results due: home-cards.ts); a card's `list` holds what a list of games needs of it.
+// moved over is Home's (its moves, progress and results due: home-cards.ts), the second the hub's (each game's standing and Couch
+// points' moves: couch-hub.ts, `hub`). A card's `list` holds what each screen needs of it, all made on any miss, whichever screen asked:
+// Home asks at its seat's own mark (dueMoves'), the hub at the season's (seenThrough's), usually the same card.
 
 /** The mark of someone who sees everything as it comes. */
 export const ALL = 9999;
@@ -40,7 +45,7 @@ export const ALL = 9999;
  * Bumped by hand when a fix changes what old cards say (as compare-totals.js is used): every card and kept mark (marks.ts) is made
  * again, final ones too. Kept and compared on its own: a final card is served whatever engine made it, never whatever format.
  */
-export const CARDS_FORMAT = 1;
+export const CARDS_FORMAT = 2;
 
 /** What made the cards and marks this server makes: the build's hash of the code (scripts/cards-engine.js, put in CARDS_ENGINE by
  *  next.config.ts at the build; under `next dev`, when the server started, so an edit to the engine keeps older cards until a restart).
@@ -80,6 +85,21 @@ export interface HomeList {
   progress: { weekly: boolean; of: WeekProgress | null; holders: Record<string, string[]> };
   /** Its results: the last episode with any, and each episode's stage. */
   results: { latest: number; stages: Record<string, "early" | "final"> };
+  /** The hub's (couch-hub.ts). */
+  hub: HubPart;
+}
+
+/** What the hub needs of a game for one seat at one season mark (hub-standing.ts makes it, for today's read too). */
+export interface HubPart {
+  /** Read today's way on the hub, never from the card: "stages", a game in stages (its standing reads its stages' games, a stage on
+   *  another season at the viewer's mark there: answer-points.ts asItStands); "calls", Weekly Calls or Weekly Bingo (a talk show's
+   *  calls, and a bank's bingo squares, are settled by what everyone on the couch says and shares, which moves only the games the one
+   *  who said it plays: BACKLOG 507). Its moves are the card's all the same. */
+  today: "stages" | "calls" | null;
+  /** Its standing at the card's mark (null: read today's way, or making it failed, logged as the hub logs it: the hub leaves it out). */
+  standing: HubStanding | null;
+  /** Couch points' moves its state keeps: each account on a seat, in the order they first moved, with the times of their moves. */
+  moves: [string, number[]][];
 }
 
 /** A card asked for: the game, the seat, and the mark that seat reads it at, given the seat's late join (it's in the game's state). */
@@ -97,9 +117,10 @@ export interface Got {
 }
 
 // Each server keeps the lists it has served by their card and when it was made, so a read asks the database for a card's list only when
-// it's not one this server has (as league-states.ts does for states): what Neon sends back is mostly versions. One list a game and seat,
-// its latest mark's (a seat moves on, so an older mark is rarely asked again; someone sharing the seat at another mark has theirs read
-// again), MEMORY of them at most (a few MB): the seat least recently kept goes first. Production is a 1 GB machine.
+// it's not one this server has (as league-states.ts does for states): what Neon sends back is mostly versions. One list a game and seat
+// for each screen, its latest mark's (a seat moves on, so an older mark is rarely asked again; someone sharing the seat at another mark
+// has theirs read again; Home and the hub can ask a seat at two marks, its own and the season's), MEMORY of them at most (a few MB):
+// the one least recently kept goes first. Production is a 1 GB machine.
 // Let go whenever whether the versions are on changes (card-switch.ts): a list remembered from before they went off would be served
 // against versions that didn't move while they were.
 const memory = new Map<string, { mark: number; stamp: string; list: HomeList }>();
@@ -114,10 +135,13 @@ const recall = (pair: string, mark: number) => {
   const had = memory.get(pair);
   return had && had.mark === mark ? had : undefined;
 };
-/** How many lists this server remembers for a game's seat, and in all (the checks'). */
-export const remembered = (leagueId: string, seat: string) => ({ seat: memory.has(pairKey(leagueId, seat)) ? 1 : 0, all: memory.size });
+/** How many lists this server remembers for a game's seat (Home's, unless another screen's is asked), and in all (the checks'). */
+export const remembered = (leagueId: string, seat: string, screen: Screen = "home") => ({ seat: memory.has(memoryKey(leagueId, seat, screen)) ? 1 : 0, all: memory.size });
 
 const pairKey = (leagueId: string, seat: string) => `${leagueId}|${seat}`;
+/** The screens reading cards, each remembering its own mark of a seat. */
+export type Screen = "home" | "hub";
+const memoryKey = (leagueId: string, seat: string, screen: Screen) => `${pairKey(leagueId, seat)}|${screen}`;
 
 type Queryable = { query: typeof pool.query };
 
@@ -156,11 +180,17 @@ export interface Reading {
   readOnly?: boolean;
 }
 
+/** Home's cards for these seats (cardsFor). */
+export const homeCards = (wants: Want[], o: Reading = {}) => cardsFor(wants, o, "home");
+
+/** The hub's cards for these seats (cardsFor), each at the season's mark. */
+export const hubCards = (wants: Want[], o: Reading = {}) => cardsFor(wants, o, "hub");
+
 /**
- * Home's cards for these seats: each served from a kept card that still holds, else made and kept. By league and seat. A game that
+ * A screen's cards for these seats: each served from a kept card that still holds, else made and kept. By league and seat. A game that
  * doesn't exist has none.
  */
-export async function homeCards(wants: Want[], o: Reading = {}): Promise<Map<string, Got>> {
+export async function cardsFor(wants: Want[], o: Reading, screen: Screen): Promise<Map<string, Got>> {
   const out = new Map<string, Got>();
   if (!wants.length) return out;
   if (memoryOf !== versionsGeneration()) {
@@ -177,7 +207,7 @@ export async function homeCards(wants: Want[], o: Reading = {}): Promise<Map<str
     if (hit) hits.set(w, { mark: hit.mark, stamp: hit.stamp });
   }
   // The lists of the hits this server doesn't have (after a restart, or a card made by another): asked for by card and when it was made.
-  const ask = [...hits].filter(([w, h]) => recall(pairKey(w.leagueId, w.seat), h.mark)?.stamp !== h.stamp);
+  const ask = [...hits].filter(([w, h]) => recall(memoryKey(w.leagueId, w.seat, screen), h.mark)?.stamp !== h.stamp);
   if (ask.length) {
     const { rows: lists } = await pool.query(
       `SELECT c.league_id, c.seat, c.mark, (extract(epoch FROM c.made_at) * 1000000)::bigint::text AS stamp, c.list
@@ -185,12 +215,12 @@ export async function homeCards(wants: Want[], o: Reading = {}): Promise<Map<str
          JOIN game_cards c ON c.league_id = k.league_id AND c.seat = k.seat AND c.mark = k.mark`,
       [ask.map(([w]) => w.leagueId), ask.map(([w]) => w.seat), ask.map(([, h]) => h.mark)]
     );
-    for (const r of lists) remember(pairKey(r.league_id, r.seat), r.mark, r.stamp, r.list as HomeList);
+    for (const r of lists) remember(memoryKey(r.league_id, r.seat, screen), r.mark, r.stamp, r.list as HomeList);
   }
   const missed: Want[] = [];
   for (const w of pairs) {
     const h = hits.get(w);
-    const had = h ? recall(pairKey(w.leagueId, w.seat), h.mark) : undefined;
+    const had = h ? recall(memoryKey(w.leagueId, w.seat, screen), h.mark) : undefined;
     // A card remade between the two reads is a miss this time: its list isn't the one whose versions held.
     if (!h || !had || had.stamp !== h.stamp) {
       missed.push(w);
@@ -198,7 +228,7 @@ export async function homeCards(wants: Want[], o: Reading = {}): Promise<Map<str
     }
     out.set(pairKey(w.leagueId, w.seat), { mark: h.mark, list: had.list, made: false });
   }
-  if (missed.length) for (const [k, got] of await makeCards(missed, o)) out.set(k, got);
+  if (missed.length) for (const [k, got] of await makeCards(missed, o, screen)) out.set(k, got);
   return out;
 }
 
@@ -207,7 +237,7 @@ export type Keep = { league_id: string; seat: string; mark: number; season_id: s
 
 /** The misses, made and kept: each league settled once, then each of its seats' cards made from the state it's left in (read only:
  *  neither, `Reading`). */
-async function makeCards(wants: Want[], o: Reading = {}): Promise<Map<string, Got>> {
+async function makeCards(wants: Want[], o: Reading, screen: Screen): Promise<Map<string, Got>> {
   const out = new Map<string, Got>();
   const byLeague = new Map<string, Want[]>();
   for (const w of wants) byLeague.set(w.leagueId, [...(byLeague.get(w.leagueId) ?? []), w]);
@@ -234,34 +264,18 @@ async function makeCards(wants: Want[], o: Reading = {}): Promise<Map<string, Go
     )
   );
   // Versions before the state: a write landing between them leaves a card with older versions than what it holds, made again next time.
-  const { rows: vs } = await pool.query(
-    `SELECT l.id, ss.id AS season_id, COALESCE((SELECT v FROM league_versions WHERE league_id = l.id), 0)::text AS league_v,
-            COALESCE((SELECT v FROM season_versions WHERE season_id = ss.id), 0)::text AS season_v,
-            EXISTS (SELECT 1 FROM season_events e LEFT JOIN sports_events f ON f.provider = e.provider AND f.league = e.league AND f.event_id = e.event_id
-                     WHERE e.season_id = ss.id AND e.starts_at <= now() AND e.starts_at > now() - interval '12 hours'
-                       AND NOT COALESCE(f.final, false) AND f.called IS NULL AND COALESCE(f.state, 'pre') <> 'post') AS live,
-            ARRAY(SELECT rm.player_id FROM league_memberships rm WHERE rm.league_id = l.id AND rm.role = 'commissioner' AND rm.player_id IS NOT NULL ORDER BY rm.player_id) AS runner_ids,
-            COALESCE((SELECT json_agg(json_build_array(m.player_id, m.user_id) ORDER BY m.seat_slot, m.created_at) FROM league_memberships m
-                       WHERE m.league_id = l.id AND m.player_id IS NOT NULL), '[]') AS holders
-       FROM leagues l LEFT JOIN shows s ON s.slug = l.settings->>'showId'
-       LEFT JOIN show_seasons ss ON ss.show_id = s.id AND ss.season_number::text = l.settings->>'wikiSeason'
-      WHERE l.id = ANY($1::uuid[])`,
-    [leagues]
-  );
+  const vs = await cardContexts(leagues);
   const states = await leagueStates(leagues);
-  const clocks = await seasonClocks([...new Set(vs.map((v) => v.season_id as string | null).filter((id): id is string => !!id))]);
   const keep: Keep[] = [];
   await Promise.all(
-    vs.map(async (v) => {
+    [...vs.values()].map(async (v) => {
       const state = states.get(v.id);
       if (!state) return;
-      const holders: Record<string, string[]> = {};
-      for (const [p, u] of v.holders as [string, string][]) (holders[p] ??= []).push(u);
       for (const w of byLeague.get(v.id) ?? []) {
         const now = Date.now();
         let made: Awaited<ReturnType<typeof homeList>>;
         try {
-          made = await homeList(v.id, state, w.seat, w.markOf, { runnerIds: v.runner_ids ?? [], holders, now, clock: clocks.get(v.season_id) });
+          made = await homeList(v.id, state, w.seat, w.markOf, { ...v.of, now });
         } catch (e) {
           // A card that can't be made is left out (logged), as dueMoves leaves out a game it can't read: the others are made and kept.
           // Home then shows nothing of that game's moves, progress or results, where today's read catches what it catches (homeList
@@ -275,8 +289,65 @@ async function makeCards(wants: Want[], o: Reading = {}): Promise<Map<string, Go
       }
     })
   );
-  if (keep.length && !o.readOnly) await keepCards(keep, out);
+  if (keep.length && !o.readOnly) await keepCards(keep, out, pool, screen);
   return out;
+}
+
+/** A game as a card's making reads it beside its state, with its versions then: whether a sports game on its season is being played,
+ *  and homeList's `o` but the moment. */
+export interface CardContext {
+  id: string;
+  season_id: string | null;
+  league_v: string;
+  season_v: string;
+  live: boolean;
+  of: Omit<CardOf, "now">;
+}
+
+/** What a card's making reads of each of these games beside its state (those that exist), in one read: the checks' too (cards-clock.js). */
+export async function cardContexts(leagueIds: string[]): Promise<Map<string, CardContext>> {
+  const { rows } = await pool.query(
+    `SELECT l.id, ss.id AS season_id, l.couch_id, l.created_at, COALESCE((SELECT v FROM league_versions WHERE league_id = l.id), 0)::text AS league_v,
+            COALESCE((SELECT v FROM season_versions WHERE season_id = ss.id), 0)::text AS season_v,
+            EXISTS (SELECT 1 FROM season_events e LEFT JOIN sports_events f ON f.provider = e.provider AND f.league = e.league AND f.event_id = e.event_id
+                     WHERE e.season_id = ss.id AND e.starts_at <= now() AND e.starts_at > now() - interval '12 hours'
+                       AND NOT COALESCE(f.final, false) AND f.called IS NULL AND COALESCE(f.state, 'pre') <> 'post') AS live,
+            ARRAY(SELECT rm.player_id FROM league_memberships rm WHERE rm.league_id = l.id AND rm.role = 'commissioner' AND rm.player_id IS NOT NULL ORDER BY rm.player_id) AS runner_ids,
+            COALESCE((SELECT json_agg(json_build_array(m.player_id, m.user_id) ORDER BY m.seat_slot, m.created_at) FROM league_memberships m
+                       WHERE m.league_id = l.id AND m.player_id IS NOT NULL), '[]') AS holders
+       FROM leagues l LEFT JOIN shows s ON s.slug = l.settings->>'showId'
+       LEFT JOIN show_seasons ss ON ss.show_id = s.id AND ss.season_number::text = l.settings->>'wikiSeason'
+      WHERE l.id = ANY($1::uuid[])`,
+    [leagueIds]
+  );
+  const clocks = await seasonClocks([...new Set(rows.map((v) => v.season_id as string | null).filter((id): id is string => !!id))]);
+  const out = new Map<string, CardContext>();
+  for (const v of rows) {
+    const holders: Record<string, string[]> = {};
+    for (const [p, u] of v.holders as [string, string][]) (holders[p] ??= []).push(u);
+    out.set(v.id, {
+      id: v.id,
+      season_id: v.season_id,
+      league_v: v.league_v,
+      season_v: v.season_v,
+      live: v.live,
+      of: { runnerIds: v.runner_ids ?? [], holders, clock: v.season_id ? clocks.get(v.season_id) : undefined, seasonId: v.season_id, couchId: v.couch_id, since: new Date(v.created_at).getTime() },
+    });
+  }
+  return out;
+}
+
+/** What homeList reads of a game beside its state: who runs it, who holds each seat (in order: seat_slot, then when they joined), the
+ *  moment it's made at and its season's clock; and for the hub's part, its season, its couch and when it was made (Couch points count
+ *  no move before it). */
+export interface CardOf {
+  runnerIds: string[];
+  holders: Record<string, string[]>;
+  now: number;
+  clock?: SeasonClock;
+  seasonId: string | null;
+  couchId: string | null;
+  since: number;
 }
 
 /** The cards made, kept (each of a game that still exists: one hard-deleted since its state was read has none) and remembered. A failure
@@ -284,7 +355,7 @@ async function makeCards(wants: Want[], o: Reading = {}): Promise<Map<string, Go
  *  game, seat and mark, the rows written and the old ones let go alike: two loads of one person's Home (two tabs, or Home and Back to it)
  *  that miss the same games make them in whatever order their settles finish, and taking the same rows in opposite orders would deadlock
  *  (one waits a second, deadlock_timeout, and keeps nothing). `db`: the checks' (card-deadlocks.js). */
-export async function keepCards(keep: Keep[], out: Map<string, Got>, db: Queryable = pool) {
+export async function keepCards(keep: Keep[], out: Map<string, Got>, db: Queryable = pool, screen: Screen = "home") {
   try {
     const { rows } = await db.query(
       `INSERT INTO game_cards AS c (league_id, seat, mark, engine, format, season_id, league_v, season_v, next_at, final, list, made_at)
@@ -300,7 +371,7 @@ export async function keepCards(keep: Keep[], out: Map<string, Got>, db: Queryab
     );
     for (const r of rows) {
       const got = out.get(pairKey(r.league_id, r.seat));
-      if (got) remember(pairKey(r.league_id, r.seat), r.mark, r.stamp, got.list);
+      if (got) remember(memoryKey(r.league_id, r.seat, screen), r.mark, r.stamp, got.list);
     }
     // A seat's cards at marks it's moved past, a week old: let go (storage: about one card a seat). A fresh one is left, for someone
     // sharing the seat at another mark. Taken in the same order first.
@@ -327,7 +398,7 @@ export async function homeList(
   state: LeagueState,
   seat: string,
   markOf: Want["markOf"],
-  o: { runnerIds: string[]; holders: Record<string, string[]>; now: number; clock?: SeasonClock }
+  o: CardOf
 ): Promise<{ list: HomeList; mark: number; nextAt: number | null; final: boolean; kept: boolean }> {
   const s0 = copyState(state);
   const s1 = copyState(state);
@@ -422,6 +493,30 @@ export async function homeList(
   }
   const results = resultsOf(s0);
   const asked = askOfState(s0);
+  // The hub's part (hub-standing.ts), on the state as the hub reads it (unstamped), after Home's parts: the same calls as the hub's own
+  // read, its catch the same (a standing that fails is logged as it logs it, and left out; the card caught it, so it isn't kept).
+  const schedule = o.seasonId ? (await seasonSchedules([o.seasonId])).get(o.seasonId) : undefined;
+  const onSeat = (p: string) => o.holders[p] ?? [];
+  const hub: HubPart = { today: null, standing: null, moves: [] };
+  if (o.seasonId) {
+    const pieces = StateLogic.piecesOf(s0);
+    hub.today = StateLogic.StageLogic.on(s0) ? "stages" : !pieces.hasQuestions && (pieces.hasCalls || pieces.hasBingo) ? "calls" : null;
+    if (!hub.today) {
+      try {
+        hub.standing = await standingAt(leagueId, s0, player, mark === ALL ? EVERYTHING : mark, {
+          who: (p) => onSeat(p)[0] ?? null,
+          onSeat,
+          seasonId: o.seasonId,
+          couchId: o.couchId,
+          schedule,
+        });
+      } catch (e) {
+        console.error(`[couch-hub] league ${leagueId}:`, e);
+        caught = true;
+      }
+    }
+    hub.moves = movesOf(s0, schedule, o.since, onSeat);
+  }
   const list: HomeList = {
     lj,
     moves,
@@ -439,13 +534,14 @@ export async function homeList(
     catchingUp: !!G.isCatchingUp(s0, player),
     progress: { weekly, of: progress, holders: Object.fromEntries(Object.entries(o.holders).filter(([, us]) => us.length > 1)) },
     results,
+    hub,
   };
   const running = !StateLogic.gameOver(s0);
   // The instants the engine works out from these by the clock, which neither holds (clockMoments). One it can't work out is caught: the
   // card isn't kept, rather than kept past a moment it missed.
   let worked: number[] = [];
   try {
-    worked = [...clockMoments(s1, o.clock), ...clockMoments(s0)];
+    worked = [...clockMoments(s1, o.clock), ...clockMoments(s0), ...scheduleMoments(schedule)];
   } catch (e) {
     console.error(`[cards] moments ${leagueId}:`, e);
     caught = true;
@@ -548,6 +644,28 @@ export function clockMoments(s: LeagueState, clock?: SeasonClock): number[] {
     out.push(Date.parse(processAt));
     if (closesAt) out.push(Date.parse(closesAt));
   }
+  return out.filter(Number.isFinite);
+}
+
+/**
+ * The moments a season's schedule (schedule.ts seasonSchedules) moves by the clock, which a card's parts read through it (the hub's):
+ * each episode's airing (latestAired: Weekly Calls and Bingo count through the latest aired; a round's lock), its end, and its final
+ * results' turn (noon the next day: a fact research isn't sure of reads pending until then, episode-facts.ts); and, for a season with no
+ * episode count still on the air, when its listing reaches one more episode (it lists a week ahead).
+ */
+export function scheduleMoments(schedule: SeasonSchedule | undefined): number[] {
+  if (!schedule) return [];
+  const out: number[] = [];
+  const finalAt = finalAtOf(schedule);
+  for (const e of schedule.episodes) {
+    if (!e.airAt) continue;
+    const at = Date.parse(e.airAt);
+    out.push(at, at + (e.runtimeMin ?? DEFAULT_RUNTIME_MIN) * 60_000);
+    const final = finalAt(e.number);
+    if (final) out.push(Date.parse(final));
+  }
+  const last = schedule.episodes[schedule.episodes.length - 1];
+  if (!schedule.episodeCount && schedule.release !== "binge" && last?.airAt) out.push(Date.parse(last.airAt) - LOOKAHEAD_MS);
   return out.filter(Number.isFinite);
 }
 

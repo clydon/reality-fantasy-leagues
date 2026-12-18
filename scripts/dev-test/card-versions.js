@@ -196,6 +196,16 @@ async function checkCards(c, check, note = () => {}) {
   await moves("a trivia question", () => c.query(`INSERT INTO trivia_questions (season_id, made_after, episode, kind, question, options, answer, source, status) VALUES ($1, 1, 1, 'text', 'zt', '[]', 'zt', 'zt', 'live')`, [at.season]), 1, [season]);
   await moves("a trivia question dropped", () => c.query("UPDATE trivia_questions SET status = 'dropped' WHERE season_id = $1", [at.season]), 1, [season]);
   await moves("a trivia question saved unchanged", () => c.query("UPDATE trivia_questions SET status = status WHERE season_id = $1", [at.season]), 0, [season]);
+  // 0481: a flag on a question (its key leaves out one an admin pulled), and whether its flagger is an admin.
+  if (await c.query("SELECT 1 FROM pg_trigger WHERE tgname = 'cards_bump' AND tgrelid = 'trivia_flags'::regclass").then((r) => r.rowCount)) {
+    const q = (await c.query("SELECT id FROM trivia_questions WHERE season_id = $1 LIMIT 1", [at.season])).rows[0].id;
+    await moves("a trivia question flagged", () => c.query("INSERT INTO trivia_flags (question_id, user_id) VALUES ($1, $2)", [q, at.user]), 1, [season]);
+    await moves("a flag's time rewritten", () => c.query("UPDATE trivia_flags SET flagged_at = now() + interval '1 minute' WHERE question_id = $1", [q]), 0, [season]);
+    await moves("its flagger made an admin", () => c.query(`UPDATE "user" SET role = 'admin' WHERE id = $1`, [at.user]), 1, [season]);
+    await moves("its flagger's role saved unchanged", () => c.query(`UPDATE "user" SET role = role WHERE id = $1`, [at.user]), 0, [season]);
+    await moves("its flagger no longer an admin", () => c.query(`UPDATE "user" SET role = NULL WHERE id = $1`, [at.user]), 1, [season]);
+    await moves("a flag taken back", () => c.query("DELETE FROM trivia_flags WHERE question_id = $1", [q]), 1, [season]);
+  } else note("migration 0481 not applied here: trivia flags not checked");
   await moves("an outside number", () => c.query("INSERT INTO outside_numbers (season_id, episode, source, what, after_days, value, read_at) VALUES ($1, 1, 'tvmaze', 'rating', 7, 8.1, now())", [at.season]), 1, [season]);
   await moves("an outside number read again", () => c.query("UPDATE outside_numbers SET read_at = now() + interval '1 minute' WHERE season_id = $1", [at.season]), 0, [season]);
 
@@ -285,6 +295,18 @@ async function checkCards(c, check, note = () => {}) {
     await c.query("UPDATE league_memberships SET results_seen_through = COALESCE(results_seen_through, 0) + 1 WHERE league_id = $1 AND user_id = $2", [w.third, runner]);
     await c.query("INSERT INTO episode_calls (user_id, season_id, episode, question, answer) VALUES ($1, $2, 997, 'zt', 'a')", [runner, at.season]);
   });
+  // 0481: someone who flagged questions on two seasons made an admin: both seasons, in order.
+  if (await c.query("SELECT 1 FROM pg_trigger WHERE tgname = 'cards_bump_role'").then((r) => r.rowCount)) {
+    const flagged = (
+      await c.query(
+        `INSERT INTO trivia_questions (season_id, made_after, episode, kind, question, options, answer, source, status)
+         SELECT s, 1, 1, 'text', 'zt order', '[]', 'zt', 'zt', 'live' FROM unnest($1::uuid[]) s RETURNING id`,
+        [[w.season2, at.season]]
+      )
+    ).rows.map((r) => r.id);
+    for (const q of flagged) await c.query("INSERT INTO trivia_flags (question_id, user_id) VALUES ($1, $2)", [q, runner]);
+    await inOrder("a flagger made an admin (the seasons of their flags)", () => c.query(`UPDATE "user" SET role = 'admin' WHERE id = $1`, [runner]));
+  }
   await inOrder("a seat moved to another game (both games, then the person)", () => c.query("UPDATE league_memberships SET league_id = $2 WHERE league_id = $1 AND user_id = $3", [at.league, other, at.user]));
 
   // A write rolled back to a savepoint takes its moves with it (a transaction's own setting is rolled back with it); one in a savepoint

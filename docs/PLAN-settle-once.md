@@ -722,6 +722,15 @@ and the game page's step repeats this for it). Each table and what moves when it
 | | `league_memberships`, `leagues` (their games on the season; an own-pace seat's mark) | the person (a seat); each game's version, in the mark's `games` |
 | | `shows` (kind), `show_seasons`, `season_events`, `sports_events` (games begun), the schedule (`advanceAuto`) | the season |
 | | `sports_shown` (games shown) | the person; the 60 days one counts, by the clock (six hours at most) |
+| The hub's part is made (hub-standing.ts `standingAt`, `movesOf`; the hub's audit, 2026-12-18) | `leagues` (`couch_id`, `created_at`: Couch points count no move before it), `league_memberships` (each seat's accounts) | the game |
+| | `game_answers` (answer-points.ts `storedAnswers`), and what grades them (`serverFacts`): `bot_calls`, `question_lines`, `couch_words`, `league_memberships` (its runners) | the game |
+| | the same: `episode_research`, `shows`, `show_seasons`, `rulebooks` (format groups, facts, moments research isn't sure of), `outside_numbers`, `trivia_questions` | the season |
+| | the same: `trivia_flags`, and whether a flagger is an admin (`"user".role`: the key leaves out what an admin pulled) | the question's season (**0481**; Home's settle reads the key too) |
+| | the same: a sports game's lines (sports/score.ts: `season_events`, `sports_events`, `season_cast`, `sports_plays`, `sports_slates`) | the season; while one's on, no card is kept |
+| | the schedule (`seasonSchedules`: Weekly Calls through the latest aired, moves' times, a round's lock, facts pending till final) | the season; its airings, ends, final results' turns and its listing's week ahead, by the clock (`scheduleMoments`) |
+| | Weekly Calls' and Weekly Bingo's calls (`callRights`, `bingoLines`: a talk show's and a bank card's are settled by the couch's says and follows) | not kept: the card says `today: "calls"` and the hub reads them as now (BACKLOG 507) |
+| | a game in stages (`asItStands`: its stages' games, another season's mark) | not kept: `today: "stages"` |
+| The hub's read through cards (couch-hub.ts) | your marks (marks.ts `seasonMarks`, as above), your seat in each game | kept marks; your seat read each time |
 
 Read on every Home read, never kept, so nothing needs to move: `episode_calls` (calls.ts `callsMade`), a sheet still asking read in full
 (`gameQuestions`: `trivia_plays` among others), each seat's watch mark (own-pace-seats.ts `watchMark`), the seats and their marks

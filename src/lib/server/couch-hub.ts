@@ -1,20 +1,12 @@
 import StateLogic from "@/lib/game/state-logic.js";
-import * as Seq from "@/lib/game/sequence/index.js";
-import type { AnswerLines, AnswerWalk } from "@/lib/game/state-logic.js";
-import { answerStanding, asItStands, draftLines, keepsAnswers, storedAnswers } from "./answer-points";
+import { asItStands } from "./answer-points";
 import { foldFor, isFolded, repeatedReveals, revealedThrough } from "@/lib/game/chat-fold";
-import { accoladesOf, fieldOf, rankingsOf, trophiesOf, yourNumbers, type Accolade, type GameStanding, type Person, type Rankings, type StandingRow, type TrophyShelf, type YourNumbers } from "@/lib/game/couch-standings";
-import { tableOf } from "@/lib/game/game-view";
-import { showWords } from "@/lib/game/show-words";
-import { spanName } from "@/lib/game/spans";
-import type { LeagueState } from "@/lib/game/types";
+import { accoladesOf, fieldOf, rankingsOf, trophiesOf, yourNumbers, type Accolade, type GameStanding, type Person, type Rankings, type TrophyShelf, type YourNumbers } from "@/lib/game/couch-standings";
 import type { SessionUser } from "./auth-helpers";
-import { bingoLines } from "./bingo";
-import { pointsPerLine } from "@/lib/game/bingo";
-import { callRights, endedThrough } from "./calls";
+import { ALL, hubCards } from "./cards";
 import { AUTHOR_SEEN, REVEAL_SHARED, withReactions } from "./chat";
 import { couchPointCounts } from "./couch-points";
-import { movesCounted, stateMoves } from "@/lib/game/couch-moves";
+import { movesCounted } from "@/lib/game/couch-moves";
 import { couchMembers, requireCouch } from "./couches";
 import { stopwatch } from "./timing";
 import { pool } from "./db";
@@ -22,7 +14,9 @@ import { EVERYTHING, seenThrough, sharesSql, switchOn } from "./guard";
 import { hiddenFromGroup } from "./late-join";
 import { gameName } from "./league-season";
 import { leagueStates } from "./league-states";
-import { latestAired, seasonSchedules } from "./schedule";
+import { gameStanding, movesOf, standingAt } from "./hub-standing";
+import { seasonMarks } from "./marks";
+import { seasonSchedules } from "./schedule";
 import { runItBack } from "./start-game";
 import { followsOf, games, seasonHeaders, type Game } from "./show-space";
 import { plansLately, type PlanHow } from "./watch-plans";
@@ -106,89 +100,39 @@ export interface CouchHub {
   again: { leagueId: string; seasonId: string; label: string }[];
 }
 
-/** What a game's table says, for one viewer at their mark: who placed where, the streaks, predictions called. `calls`: Weekly
- *  Calls' or Weekly Bingo's (step 12), each player's right calls or lines, the episode they're through and whether the season's
- *  over (neither is in the state). `usersOf`: every account on a seat; a team two people share (step A10 part 4b) is a row for
- *  each of them, each credited with its place, and one team in the field (couch-standings.ts fieldOf: the rows' `seat`). `lines`:
- *  a draft's own questions' (step C2 part 4c: answer-points.ts draftLines, on the same copy), which its table adds. */
-function standingOf(
-  state: LeagueState,
-  playerId: string | null,
-  mark: number | null,
-  userOf: (p: string) => string | null,
-  calls?: { right: (p: string) => number; through: number; ended: boolean; walk?: AnswerWalk | null },
-  usersOf: (p: string) => string[] = () => [],
-  lines: AnswerLines | null = null
-): { rows: StandingRow[]; through: number; ended: boolean; coop: GameStanding["coop"]; matchups: boolean; teams: boolean; pool: boolean } {
-  // Step A11 part 2b: a game of questions' walk on your copy (answer-points.ts answerStanding): who's out, ranked as it ranks.
-  const seenView = StateLogic.GhostLogic.viewFor(state, playerId, mark);
-  const view = calls?.walk ? StateLogic.AnswerLogic.withWalk(seenView, calls.walk) : lines ? StateLogic.AnswerLogic.withLines(seenView, lines) : seenView;
-  const pool = StateLogic.piecesOf(view).hasWeeklyPicks;
-  const called = new Map<string, number>();
-  // Side bets called right, where they count (beside a draft: a pool's or Weekly Calls' never scored).
-  if (StateLogic.betsOn(view)) for (const ep of view.episodes) for (const b of ep.bets || []) for (const p of b.predictions || []) if (p.correct === true) called.set(p.playerId, (called.get(p.playerId) ?? 0) + 1);
-  // Step A11 part 5: teams of players: each member's place is their team's (every one of them shares it), and a team is one in the
-  // field (couch-standings.ts fieldOf: the rows' `side`); someone on no team after every team, in the table's order.
-  const table = tableOf(view, playerId ?? "", userOf, calls?.right);
-  const teamsGame = StateLogic.TeamLogic.on(view);
-  const teamPlaces = teamsGame ? Math.max(0, ...table.map((r) => r.side?.place ?? 0)) : 0;
-  let lone = 0;
-  const rows = table.map((r) => ({ r, place: r.side ? r.side.place : teamsGame ? teamPlaces + ++lone : r.place })).map(({ r, place }) => ({
-    userId: r.userId,
-    name: r.name,
-    place,
-    rank: r.side ? r.side.rank : teamsGame ? String(place) : r.rank,
-    total: r.total,
-    ...(pool ? { best: r.total, streak: r.week ?? 0 } : {}),
-    called: called.get(r.playerId) ?? 0,
-    seat: r.playerId,
-    ...(r.side ? { side: r.side.id } : {}),
-  })).flatMap((row) => {
-    const on = usersOf(row.seat);
-    return on.length > 1 ? on.map((u) => ({ ...row, userId: u })) : [row];
-  });
-  // A game over a span stands at its last episode (StateLogic.spanView), and is over once that's in (gameOver); step A11 part 4, or
-  // where it ended early (a final played, a race won, one left: lastEpisode).
-  const end = StateLogic.lastEpisode(view);
-  const seen = StateLogic.SpoilerLogic.latestWithResults(view);
-  // Step A11 part 3: a co-op game's result and lives, as far as you've seen (its walk on your copy).
-  const coop = calls?.walk?.coop ? { result: calls.walk.coop.result, lives: calls.walk.coop.lives, of: calls.walk.coop.of } : null;
-  // Step A11 part 4: a head-to-head game ranks by its playoffs and record (its table's order), so no margin in points.
-  const matchups = StateLogic.MatchupLogic.on(view);
-  // Step A11 part 5: teams of players rank by their teams (its points, or its record), so no margin in anyone's own points.
-  const teams = StateLogic.TeamLogic.on(view);
-  return { rows, through: calls ? calls.through : end === null ? seen : Math.min(seen, end), ended: calls ? calls.ended : StateLogic.gameOver(view), coop, matchups, teams, pool };
+/** What today's read reads of these games to make their standings and moves itself: their states, their seats (each seat's accounts,
+ *  its first first: a team two people share, step A10 part 4b; a seat's face is its first's), when each was made, and your mark on
+ *  each of these seasons (seenThrough's). */
+async function today(ids: string[], userId: string, seasonIds: string[]) {
+  const [states, seats, marks, made] = await Promise.all([
+    leagueStates(ids),
+    ids.length ? pool.query("SELECT league_id, user_id, player_id FROM league_memberships WHERE league_id = ANY($1::uuid[]) ORDER BY seat_slot, created_at", [ids]) : { rows: [] },
+    Promise.all(seasonIds.map(async (id) => [id, await seenThrough(userId, id)] as const)).then((xs) => new Map(xs)),
+    ids.length ? pool.query("SELECT id, created_at FROM leagues WHERE id = ANY($1::uuid[])", [ids]) : { rows: [] },
+  ]);
+  const usersOf = new Map<string, Map<string, string[]>>(ids.map((id) => [id, new Map()]));
+  for (const r of seats.rows) {
+    if (!r.player_id) continue;
+    const on = usersOf.get(r.league_id);
+    on?.set(r.player_id, [...(on.get(r.player_id) ?? []), r.user_id]);
+  }
+  const userOf = new Map<string, Map<string, string>>(ids.map((id) => [id, new Map([...(usersOf.get(id) ?? new Map<string, string[]>())].map(([p, us]) => [p, us[0]]))]));
+  const madeAt = new Map(made.rows.map((r) => [r.id as string, new Date(r.created_at).getTime()]));
+  return { states, seats: seats.rows as { league_id: string; user_id: string; player_id: string | null }[], usersOf, userOf, madeAt, marks };
 }
 
-/** A game over a span (docs/PLAN-sports-data.md step 6), named in the show's own word ("Games 4–6"); null for a season game. */
-function spanOf(state: LeagueState, episodeTerm: string | null | undefined): GameStanding["span"] {
-  const to = StateLogic.endEpisode(state);
-  const from = StateLogic.startEpisode(state);
-  // A game still waiting for its phase (step A3) has no span to name yet.
-  if (to === null || from === null) return null;
-  const w = showWords({ episode: episodeTerm });
-  return { from, to, name: spanName(from, to, { singular: w.episode.toLowerCase(), plural: w.episodes.toLowerCase() }) };
+/** A season mark as a card is keyed: everything as it comes is ALL. */
+const cardMark = (seen: number) => (seen === EVERYTHING ? ALL : seen);
+
+/** The hub read through cards (docs/PLAN-settle-once.md step 3, the hub's standings; CARDS_HUB): `readOnly` for an admin looking as
+ *  someone (cards.ts Reading), and `where`, filled with each game's card as the shadow's log names it ("game=… seat=… mark=…"). */
+export interface HubVia {
+  readOnly?: boolean;
+  where?: Map<string, string>;
 }
 
-/** A Weekly Calls game's right calls, or a Weekly Bingo game's lines (at its points per line), through `through`, by player (on its
- *  couch); over once the season's last episode is within it. */
-async function callsThrough(state: LeagueState, g: Game & { seasonId: string }, who: (p: string) => string | null, through: number, schedule: Parameters<typeof endedThrough>[0]) {
-  const userIds = state.players.map((p) => who(p.id)).filter((id): id is string => !!id);
-  // A game over a span counts its own episodes only.
-  const end = StateLogic.endEpisode(state);
-  const upTo = end === null ? through : Math.min(through, end);
-  // Nothing counts while it waits for its phase (step A3).
-  const from = StateLogic.startEpisode(state);
-  const opts = { from: from ?? 0, through: upTo, couchId: g.couchId };
-  const bingo = StateLogic.piecesOf(state).hasBingo;
-  const rights = from === null ? new Map<string, number>() : bingo ? await bingoLines(g.seasonId, userIds, opts) : await callRights(g.seasonId, userIds, opts);
-  // A bingo line's points (step A9), as its table counts them (the scoring sequence's count at a line's points).
-  const each = bingo ? pointsPerLine(state) : 1;
-  return { right: (p: string) => Seq.counted(rights.get(who(p) ?? "") ?? 0, each), through: upTo, ended: endedThrough(schedule, through, end) };
-}
-
-export async function couchHub(user: SessionUser, couchId: string, opts: { providers?: SportsProvider[] } = {}): Promise<CouchHub> {
-  const sw = stopwatch("hub");
+export async function couchHub(user: SessionUser, couchId: string, opts: { providers?: SportsProvider[]; cards?: HubVia; quiet?: boolean } = {}): Promise<CouchHub> {
+  const sw = opts.quiet ? stopwatch("hub-shadow", Infinity) : stopwatch("hub");
   await requireCouch(user, couchId);
   const [members, everything] = await Promise.all([couchMembers([couchId]), games(user.id, { couchIds: [couchId] })]);
   sw.mark("games");
@@ -198,27 +142,36 @@ export async function couchHub(user: SessionUser, couchId: string, opts: { provi
   const list = all.filter((g): g is Game & { seasonId: string } => !!g.seasonId);
   const seasonIds = [...new Set(list.map((g) => g.seasonId))];
   const ids = list.map((g) => g.leagueId);
-  const [headers, states, seats, marks, schedules, points, made] = await Promise.all([
+  const via = opts.cards;
+  // Through cards (cards.ts), each game's standing and moves are its card's, served while nothing it was made from has moved: the
+  // games aren't read in full, nor their seats, answers or calls. Your marks are kept marks (marks.ts) in place of seenThrough's, and
+  // your seat in each game is the card's. Games in stages, Weekly Calls and Weekly Bingo are read today's way (a card's `hub.today`).
+  const [headers, cold, seated, schedules, points] = await Promise.all([
     seasonHeaders(seasonIds),
-    leagueStates(ids),
-    ids.length ? pool.query("SELECT league_id, user_id, player_id FROM league_memberships WHERE league_id = ANY($1::uuid[]) ORDER BY seat_slot, created_at", [ids]) : { rows: [] },
-    Promise.all(seasonIds.map(async (id) => [id, await seenThrough(user.id, id)] as const)).then((xs) => new Map(xs)),
+    via ? null : today(ids, user.id, seasonIds),
+    via && ids.length
+      ? pool.query("SELECT league_id, user_id, player_id FROM league_memberships WHERE league_id = ANY($1::uuid[]) AND user_id = $2 ORDER BY seat_slot, created_at", [ids, user.id])
+      : null,
     seasonSchedules(seasonIds),
     couchPointCounts(couchId, people.map((p) => p.userId)),
-    ids.length ? pool.query("SELECT id, created_at FROM leagues WHERE id = ANY($1::uuid[])", [ids]) : { rows: [] },
   ]);
-  sw.mark("states");
-  // Each seat's accounts, its first first (a team two people share: step A10 part 4b); a seat's face is its first's.
-  const usersOf = new Map<string, Map<string, string[]>>(ids.map((id) => [id, new Map()]));
   const mine = new Map<string, string>();
-  for (const r of seats.rows) {
-    if (r.player_id) {
-      const on = usersOf.get(r.league_id);
-      on?.set(r.player_id, [...(on.get(r.player_id) ?? []), r.user_id]);
-    }
-    if (r.user_id === user.id && r.player_id) mine.set(r.league_id, r.player_id);
+  for (const r of cold ? cold.seats : (seated?.rows ?? [])) if (r.user_id === user.id && r.player_id) mine.set(r.league_id, r.player_id);
+  const marks = cold ? cold.marks : await seasonMarks(user.id, seasonIds, schedules, { readOnly: via?.readOnly });
+  const cards = via
+    ? await hubCards(
+        list.filter((g) => !g.stageOf).map((g) => ({ leagueId: g.leagueId, seat: mine.get(g.leagueId) ?? "", markOf: () => cardMark(marks.get(g.seasonId) ?? 0) })),
+        { readOnly: via.readOnly }
+      )
+    : null;
+  const cardOf = (g: Game) => cards?.get(`${g.leagueId}|${mine.get(g.leagueId) ?? ""}`);
+  if (cards && via?.where) for (const g of list) {
+    const c = cardOf(g);
+    if (c) via.where.set(g.leagueId, `game=${g.leagueId} seat=${mine.get(g.leagueId) ?? "-"} mark=${c.mark === ALL ? "all" : c.mark}`);
   }
-  const userOf = new Map<string, Map<string, string>>(ids.map((id) => [id, new Map([...(usersOf.get(id) ?? new Map<string, string[]>())].map(([p, us]) => [p, us[0]]))]));
+  // The games read today's way through cards: those whose card says so.
+  const warm = cold ?? (await today(list.filter((g) => cardOf(g)?.list.hub.today).map((g) => g.leagueId), user.id, []));
+  sw.mark(cards ? `states(${cards.size} cards, ${[...cards.values()].filter((c) => c.made).length} made)` : "states");
 
   // Each game as you may see it: now, and one episode back (who moved). The games read side by side, in their order (the hub's speed
   // pass, 2026-12-13: one after another, each game's answers and calls were several database round trips in a row, a dozen games'
@@ -227,56 +180,28 @@ export async function couchHub(user: SessionUser, couchId: string, opts: { provi
     // Step A12 part 1: a stage counts inside its game in stages, whose table (the overall, its stages' tables read as they stand) is
     // the one the couch's standings read.
     if (g.stageOf) return null;
-    const stored = states.get(g.leagueId);
+    const card = cards ? cardOf(g) : undefined;
+    // Its card's standing (null where making it failed: logged then, as below), unless it's one read today's way.
+    if (card && !card.list.hub.today) {
+      const header = headers.get(g.seasonId);
+      if (!header || !card.list.hub.standing) return null;
+      return gameStanding(g, header, card.list.hub.standing);
+    }
+    if (cards && !card) return null;
+    const stored = warm.states.get(g.leagueId);
     // Step A12 part 4b: a stage on another season at your mark there.
     const state = stored && StateLogic.StageLogic.on(stored) ? (await asItStands(g.leagueId, stored, undefined, { userId: user.id })).state : stored;
     const header = headers.get(g.seasonId);
     if (!state || !header) return null;
-    const seen = marks.get(g.seasonId) ?? 0;
-    const mark = seen === EVERYTHING ? null : seen;
-    const who = (p: string) => userOf.get(g.leagueId)?.get(p) ?? null;
-    const onSeat = (p: string) => usersOf.get(g.leagueId)?.get(p) ?? [];
     try {
-      // Weekly Calls and Weekly Bingo are through the latest show that's aired and you've seen, scored from the couch's calls or cards.
-      const pieces = StateLogic.piecesOf(state);
-      const schedule = schedules.get(g.seasonId);
-      const me = mine.get(g.leagueId) ?? null;
-      // A game of questions (step A4) by its answers' points, graded at the mark, as its own table is; step C2 part 4c, a draft's
-      // own questions as its lines.
-      const rows = keepsAnswers(state) ? await storedAnswers(g.leagueId) : [];
-      const answers = (m: number | null) => answerStanding({ leagueId: g.leagueId, state, playerId: me, mark: m, rows });
-      const lined = (m: number | null) => draftLines({ leagueId: g.leagueId, state, playerId: me, mark: m, rows });
-      const calls = pieces.hasQuestions ? await answers(mark) : pieces.hasCalls || pieces.hasBingo ? await callsThrough(state, g, who, Math.min(seen, latestAired(schedule)), schedule) : undefined;
-      const now = standingOf(state, me, mark, who, calls, onSeat, await lined(mark));
-      const back = calls && now.through >= 2 ? (pieces.hasQuestions ? await answers(now.through - 1) : await callsThrough(state, g, who, now.through - 1, schedule)) : undefined;
-      const before = now.through >= 2 ? standingOf(state, mine.get(g.leagueId) ?? null, now.through - 1, who, back, onSeat, await lined(now.through - 1)).rows : null;
-      return {
-        leagueId: g.leagueId,
-        name: g.name,
-        gameName: g.gameName,
-        gameType: g.gameType,
+      const s = await standingAt(g.leagueId, state, mine.get(g.leagueId) ?? null, marks.get(g.seasonId) ?? 0, {
+        who: (p) => warm.userOf.get(g.leagueId)?.get(p) ?? null,
+        onSeat: (p) => warm.usersOf.get(g.leagueId)?.get(p) ?? [],
         seasonId: g.seasonId,
-        showId: header.show.id,
-        showName: header.show.name.replace(/^The /, ""),
-        // A sport's game by what it's on ("Cowboys at Eagles": BACKLOG 305), never the team season it's filed under.
-        label: g.on?.what ?? `${header.show.name.replace(/^The /, "")}${header.seasonNumber ? ` ${header.seasonNumber}` : ""}`,
-        when: g.on ? g.on.when : null,
-        span: spanOf(state, header.show.terms.episode),
-        artUrl: header.show.artUrl,
-        year: header.premiereDate ? Number(header.premiereDate.slice(0, 4)) : null,
-        through: now.through,
-        // The episode it starts counting with (null: waiting for its phase): no place before it (round 5's check).
-        from: StateLogic.startEpisode(state),
-        // An archived game (step 10 part 2b) is over where it stood: it keeps its place on the trophy shelf.
-        ended: now.ended || g.archived,
-        ownPace: StateLogic.GhostLogic.ownPace(state),
-        rows: now.rows,
-        before,
-        coop: now.coop,
-        ...(now.pool ? { pool: true } : {}),
-        ...(now.matchups ? { matchups: true } : {}),
-        ...(now.teams ? { teams: true } : {}),
-      };
+        couchId: g.couchId,
+        schedule: schedules.get(g.seasonId),
+      });
+      return gameStanding(g, header, s);
     } catch (e) {
       // One unreadable league costs its game, not the hub.
       console.error(`[couch-hub] league ${g.leagueId}:`, e);
@@ -286,22 +211,22 @@ export async function couchHub(user: SessionUser, couchId: string, opts: { provi
   const standings: GameStanding[] = (await Promise.all(list.map(standingOf1))).filter((x): x is GameStanding => !!x);
   sw.mark(`standings(${list.length})`);
 
-  // Couch points' moves kept in the games' states (couch-moves.ts), each credited to everyone on its seat: pool picks and lineups at
-  // their episode's airtime, draft picks when the log says (else the season's first airtime), never before the game was made (a
-  // catch-up game plays an old season's episodes now).
+  // Couch points' moves kept in the games' states (hub-standing.ts movesOf), each credited to everyone on its seat who's on the couch.
   const member = new Set(people.map((p) => p.userId));
-  const madeAt = new Map(made.rows.map((r) => [r.id as string, new Date(r.created_at).getTime()]));
   const moves = list
     .filter((g) => !g.stageOf)
     .flatMap((g) => {
-      const state = states.get(g.leagueId);
-      if (!state) return [];
-      const air = new Map((schedules.get(g.seasonId)?.episodes ?? []).map((e) => [e.number, e.airAt ? Date.parse(e.airAt) : null]));
-      const since = madeAt.get(g.leagueId) ?? points.yearStart;
-      const first = [...air.values()].find((x) => x !== null) ?? since;
-      return stateMoves(state, (n) => air.get(n) ?? null, first).flatMap((m) =>
-        (usersOf.get(g.leagueId)?.get(m.playerId) ?? []).filter((u) => member.has(u)).map((userId) => ({ userId, at: Math.max(m.at, since) }))
-      );
+      let by: [string, number[]][];
+      if (cards) {
+        const card = cardOf(g);
+        if (!card) return [];
+        by = card.list.hub.moves;
+      } else {
+        const state = warm.states.get(g.leagueId);
+        if (!state) return [];
+        by = movesOf(state, schedules.get(g.seasonId), warm.madeAt.get(g.leagueId) ?? points.yearStart, (p) => warm.usersOf.get(g.leagueId)?.get(p) ?? []);
+      }
+      return by.flatMap(([userId, ats]) => (member.has(userId) ? ats.map((at) => ({ userId, at })) : []));
     });
   const rankings = rankingsOf(standings, people, user.id, [...points.counts, ...movesCounted(moves, points.yearStart)], points.weekInYear);
   const trophies = trophiesOf(standings, people, user.id);

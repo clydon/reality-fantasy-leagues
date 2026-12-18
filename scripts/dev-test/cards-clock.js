@@ -1,7 +1,8 @@
 // Step 3's clock check (docs/PLAN-settle-once.md 3c): a card is served until its next moment (`next_at`), so nothing it says may change
 // before then with nothing written, nor may anything come due that a look would settle (a miss settles its game first: league-read.ts
 // settleLeague; a card served instead settles nothing). For every game on a database, every seat (and no seat) at a few marks (0, the
-// last with results, and everything as it comes), each Home card (cards.ts homeList, with its season's clock: seasonClocks) is made now
+// last with results, and everything as it comes), each card, Home's part and the hub's (cards.ts homeList, with what its making reads
+// beside the state: cardContexts) is made now
 // and again at moments before its next one: a minute, ten, an hour, halfway, a second before, and five more at random; and at each,
 // whether the game has anything to settle (settleDue), where it had nothing now. The engine's clock is moved by a stand-in Date
 // (Date.now and new Date()); what the database works out with its own now() isn't moved (a sports game's lock read in SQL), so this
@@ -39,7 +40,7 @@ class Held extends Real {
 globalThis.Date = Held;
 
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "..", "src"), "@db": path.join(__dirname, "..", "..", "db") } });
-const { homeList, seasonClocks, ALL } = jiti("../../src/lib/server/cards.ts");
+const { homeList, cardContexts, ALL } = jiti("../../src/lib/server/cards.ts");
 const { settleDue } = jiti("../../src/lib/server/league-read.ts");
 const { leagueStates } = jiti("../../src/lib/server/league-states.ts");
 const { pool } = jiti("../../src/lib/server/db.ts");
@@ -66,23 +67,15 @@ function firstDifference(a, b, at = "") {
   const fared = new Map([...ours.values()].map((k) => [k, { cards: 0, early: 0, nextIn: [] }]));
   const only = opt("games") ? [...opt("games").split(","), ...ours.keys()] : null;
   const { rows: games } = await pool.query(
-    `SELECT l.id, COALESCE(json_agg(m.player_id) FILTER (WHERE m.player_id IS NOT NULL), '[]') AS seats,
-            ARRAY(SELECT rm.player_id FROM league_memberships rm WHERE rm.league_id = l.id AND rm.role = 'commissioner' AND rm.player_id IS NOT NULL ORDER BY rm.player_id) AS runner_ids,
-            COALESCE((SELECT json_agg(json_build_array(x.player_id, x.user_id) ORDER BY x.seat_slot, x.created_at) FROM league_memberships x
-                       WHERE x.league_id = l.id AND x.player_id IS NOT NULL), '[]') AS holders
+    `SELECT l.id, COALESCE(json_agg(m.player_id) FILTER (WHERE m.player_id IS NOT NULL), '[]') AS seats
        FROM leagues l LEFT JOIN league_memberships m ON m.league_id = l.id WHERE l.deleted_at IS NULL ${only ? "AND l.id = ANY($1::uuid[])" : ""}
       GROUP BY l.id ORDER BY l.id`,
     only ? [only] : []
   );
   const states = await leagueStates(games.map((g) => g.id));
-  // Each game's season and its clock, as a card's making reads them (cards.ts makeCards).
-  const { rows: seasonOf } = await pool.query(
-    `SELECT l.id, ss.id AS season_id FROM leagues l LEFT JOIN shows s ON s.slug = l.settings->>'showId'
-       LEFT JOIN show_seasons ss ON ss.show_id = s.id AND ss.season_number::text = l.settings->>'wikiSeason' WHERE l.id = ANY($1::uuid[])`,
-    [games.map((g) => g.id)]
-  );
-  const seasons = new Map(seasonOf.map((r) => [r.id, r.season_id]));
-  const clocks = await seasonClocks([...new Set(seasonOf.map((r) => r.season_id).filter(Boolean))]);
+  // What a card's making reads of each game beside its state (cards.ts cardContexts: its runners, holders, season clock, couch, when it
+  // was made), as makeCards reads it.
+  const contexts = await cardContexts(games.map((g) => g.id));
   // Whether a look would settle anything in a game at a moment (by game and moment: a game's cards share most of their moments).
   const dues = new Map();
   const dueAt = async (id, state, at) => {
@@ -101,19 +94,17 @@ function firstDifference(a, b, at = "") {
   let past = 0;
   for (const g of games) {
     const state = states.get(g.id);
-    if (!state) continue;
-    const holders = {};
-    for (const [p, u] of g.holders) (holders[p] ??= []).push(u);
+    const ctx = contexts.get(g.id);
+    if (!state || !ctx) continue;
     const latest = StateLogic.SpoilerLogic.latestWithResults(state);
     for (const seat of ["", ...new Set(g.seats)]) {
       for (const mark of seat ? [...new Set([0, latest, ALL])] : [ALL]) {
         const now = Real.now();
-        const clock = clocks.get(seasons.get(g.id));
         // Something already due now (nobody's looked since it came due): a miss settles it first, so it's no moment of this card's.
         const dueNow = await dueAt(g.id, state, now);
         if (dueNow) settling++;
         held = now;
-        const first = await homeList(g.id, state, seat, () => mark, { runnerIds: g.runner_ids ?? [], holders, now, clock });
+        const first = await homeList(g.id, state, seat, () => mark, { ...ctx.of, now });
         cards++;
         const mine = fared.get(ours.get(g.id));
         if (mine) mine.cards++;
@@ -127,7 +118,7 @@ function firstDifference(a, b, at = "") {
         const at = [60_000, 600_000, 3_600_000, span / 2, span - 1000, ...Array.from({ length: 5 }, () => random() * span)].filter((d) => d > 0 && d < span).sort((a, b) => a - b);
         for (const d of at) {
           held = now + d;
-          const later = await homeList(g.id, state, seat, () => mark, { runnerIds: g.runner_ids ?? [], holders, now: now + d, clock });
+          const later = await homeList(g.id, state, seat, () => mark, { ...ctx.of, now: now + d });
           checks++;
           const changed = firstDifference(JSON.parse(JSON.stringify(first.list)), JSON.parse(JSON.stringify(later.list)));
           const where = changed ?? (!dueNow && (await dueAt(g.id, state, now + d)) ? "settle" : null);
@@ -142,7 +133,7 @@ function firstDifference(a, b, at = "") {
         if (process.argv.includes("--past")) {
           for (const d of [span + 86_400_000, span + 7 * 86_400_000]) {
             held = now + d;
-            const later = await homeList(g.id, state, seat, () => mark, { runnerIds: g.runner_ids ?? [], holders, now: now + d, clock });
+            const later = await homeList(g.id, state, seat, () => mark, { ...ctx.of, now: now + d });
             if (firstDifference(JSON.parse(JSON.stringify(first.list)), JSON.parse(JSON.stringify(later.list)))) {
               past++;
               break;

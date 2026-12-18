@@ -552,6 +552,16 @@ follow that keeps up, written nothing. Weighed by the cards lane (2026-12-18) an
 written the first time anyone looks, so a read only look either shows it not dealt yet (the person's own next look deals it) or deals one in
 memory that the person won't get; the host's cards and twists the same; that choice is the desk's, and it reaches four modules. [M · server]
 
+**507. The hub reads Weekly Calls and Weekly Bingo games today's way, not from cards** (found 2026-12-18 by the cards lane, PLAN-settle-once
+step 3's hub audit). A talk show's calls, and a bingo card whose squares come from the bank, are settled by what everyone on the couch
+says (calls.ts saysOn: episode_call_says and bingo marks, by couch_members, only from those who follow the show openly and have seen the
+episode) and by whether anyone else on the couch shares the show (othersSharing). 0480 moves only the games the one who said it, or
+followed, plays: someone on the couch who doesn't play a Weekly Calls game can change its standing without moving its card. So the
+hub's card says `today: "calls"` for such a game and the hub works it out as it does now (no game plays Weekly Calls on production;
+bingo games would pay today's cost on the hub). To move them: a trigger that also moves the couch's games on that season when a couch
+member's say, bingo mark or follow changes (a couch's games on a season by its members: one more `cards_bump_leagues`, in 0480's order),
+weighed against how often follows move (every reveal); then drop "calls" from hub-standing.ts's `today`. [S · server]
+
 **486. The spec doesn't know two settings real games have.** game-spec.test.js ("every league in the local database round-trips through its
 spec") fails on a copy of production: `settings.about` and `settings.aboutOf` (a typed game's own sentence, game-rules.ts) are in neither
 OWNED nor OUTSIDE (game-spec/settings.js). It passes on the lanes' databases, which hold no such game. Say which list they belong to. [S · engine]
