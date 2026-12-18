@@ -19,6 +19,7 @@ import { movesOf, standingAt, type HubStanding } from "./hub-standing";
 import { frozenForChecks } from "./request-once";
 import { DEFAULT_RUNTIME_MIN, finalAtOf, LOOKAHEAD_MS, seasonSchedules, type SeasonSchedule } from "./schedule";
 import { askOfState } from "./still-asking";
+import { sportCard, type SportCard } from "./sports/results";
 
 // Cards (docs/PLAN-settle-once.md step 3): what one game says to one seat at one mark, kept with the versions of what it was made from
 // (migration 0480: the game's, its season's), so a look reads the answer instead of reading the game in full and working it out again.
@@ -45,7 +46,7 @@ export const ALL = 9999;
  * Bumped by hand when a fix changes what old cards say (as compare-totals.js is used): every card and kept mark (marks.ts) is made
  * again, final ones too. Kept and compared on its own: a final card is served whatever engine made it, never whatever format.
  */
-export const CARDS_FORMAT = 2;
+export const CARDS_FORMAT = 3;
 
 /** What made the cards and marks this server makes: the build's hash of the code (scripts/cards-engine.js, put in CARDS_ENGINE by
  *  next.config.ts at the build; under `next dev`, when the server started, so an edit to the engine keeps older cards until a restart).
@@ -57,8 +58,9 @@ const MEMORY = 2000;
 
 /** What Home needs of a game for one seat at one mark (home-cards.ts reads it). */
 export interface HomeList {
-  /** The seat's late join, which decides its mark (due-moves.ts): its first episode, or null. */
-  lj: { start: number | null } | null;
+  /** The seat's late join, which decides its mark (due-moves.ts; season-games.ts markFor, the sports results'): its first episode and
+   *  whether it's catching up, or null. */
+  lj: { start: number | null; catchingUp: boolean } | null;
   /** Its moves (actionItems), and with the results item whoever runs it sees, where that differs. */
   moves: ActionItem[];
   movesRun?: ActionItem[];
@@ -87,6 +89,8 @@ export interface HomeList {
   results: { latest: number; stages: Record<string, "early" | "final"> };
   /** The hub's (couch-hub.ts). */
   hub: HubPart;
+  /** The sports results' (sports/results.ts), for a game on a sport's season; else null. */
+  sport: SportCard | null;
 }
 
 /** What the hub needs of a game for one seat at one season mark (hub-standing.ts makes it, for today's read too). */
@@ -140,7 +144,7 @@ export const remembered = (leagueId: string, seat: string, screen: Screen = "hom
 
 const pairKey = (leagueId: string, seat: string) => `${leagueId}|${seat}`;
 /** The screens reading cards, each remembering its own mark of a seat. */
-export type Screen = "home" | "hub";
+export type Screen = "home" | "hub" | "sports";
 const memoryKey = (leagueId: string, seat: string, screen: Screen) => `${pairKey(leagueId, seat)}|${screen}`;
 
 type Queryable = { query: typeof pool.query };
@@ -185,6 +189,9 @@ export const homeCards = (wants: Want[], o: Reading = {}) => cardsFor(wants, o, 
 
 /** The hub's cards for these seats (cardsFor), each at the season's mark. */
 export const hubCards = (wants: Want[], o: Reading = {}) => cardsFor(wants, o, "hub");
+
+/** The sports results' cards for these seats (cardsFor), each at the seat's mark (season-games.ts markFor). */
+export const sportsCards = (wants: Want[], o: Reading = {}) => cardsFor(wants, o, "sports");
 
 /**
  * A screen's cards for these seats: each served from a kept card that still holds, else made and kept. By league and seat. A game that
@@ -307,11 +314,15 @@ export interface CardContext {
 /** What a card's making reads of each of these games beside its state (those that exist), in one read: the checks' too (cards-clock.js). */
 export async function cardContexts(leagueIds: string[]): Promise<Map<string, CardContext>> {
   const { rows } = await pool.query(
-    `SELECT l.id, ss.id AS season_id, l.couch_id, l.created_at, COALESCE((SELECT v FROM league_versions WHERE league_id = l.id), 0)::text AS league_v,
+    `SELECT l.id, ss.id AS season_id, l.couch_id, l.created_at, l.solo, s.kind = 'sport' AS sport, COALESCE((SELECT v FROM league_versions WHERE league_id = l.id), 0)::text AS league_v,
             COALESCE((SELECT v FROM season_versions WHERE season_id = ss.id), 0)::text AS season_v,
+            -- A game being played as the sports read knows it (live-lines.ts beingPlayed, within its 8 hours) or nearly: begun in the last
+            -- 12 hours (or with no start, said to be on), and neither kept final with its lines nor over without a final.
             EXISTS (SELECT 1 FROM season_events e LEFT JOIN sports_events f ON f.provider = e.provider AND f.league = e.league AND f.event_id = e.event_id
-                     WHERE e.season_id = ss.id AND e.starts_at <= now() AND e.starts_at > now() - interval '12 hours'
-                       AND NOT COALESCE(f.final, false) AND f.called IS NULL AND COALESCE(f.state, 'pre') <> 'post') AS live,
+                     WHERE e.season_id = ss.id
+                       AND ((e.starts_at <= now() AND e.starts_at > now() - interval '12 hours') OR (f.starts_at <= now() AND f.starts_at > now() - interval '12 hours')
+                            OR (COALESCE(f.starts_at, e.starts_at) IS NULL AND f.state = 'in'))
+                       AND NOT (COALESCE(f.final, false) AND f.lines IS NOT NULL) AND NOT (f.state = 'post' AND NOT COALESCE(f.final, false))) AS live,
             ARRAY(SELECT rm.player_id FROM league_memberships rm WHERE rm.league_id = l.id AND rm.role = 'commissioner' AND rm.player_id IS NOT NULL ORDER BY rm.player_id) AS runner_ids,
             COALESCE((SELECT json_agg(json_build_array(m.player_id, m.user_id) ORDER BY m.seat_slot, m.created_at) FROM league_memberships m
                        WHERE m.league_id = l.id AND m.player_id IS NOT NULL), '[]') AS holders
@@ -331,7 +342,15 @@ export async function cardContexts(leagueIds: string[]): Promise<Map<string, Car
       league_v: v.league_v,
       season_v: v.season_v,
       live: v.live,
-      of: { runnerIds: v.runner_ids ?? [], holders, clock: v.season_id ? clocks.get(v.season_id) : undefined, seasonId: v.season_id, couchId: v.couch_id, since: new Date(v.created_at).getTime() },
+      of: {
+        runnerIds: v.runner_ids ?? [],
+        holders,
+        clock: v.season_id ? clocks.get(v.season_id) : undefined,
+        seasonId: v.season_id,
+        couchId: v.couch_id,
+        since: new Date(v.created_at).getTime(),
+        sport: v.sport ? { solo: v.solo ?? null } : null,
+      },
     });
   }
   return out;
@@ -348,6 +367,8 @@ export interface CardOf {
   seasonId: string | null;
   couchId: string | null;
   since: number;
+  /** A game on a sport's season: whether it's a season's public pool (its table, the top and you: game-view.ts poolTop). */
+  sport: { solo: "public" | "practice" | null } | null;
 }
 
 /** The cards made, kept (each of a game that still exists: one hard-deleted since its state was read has none) and remembered. A failure
@@ -409,8 +430,8 @@ export async function homeList(
     (e: unknown) => e ?? new Error("air times")
   );
   const player = seat || null;
-  const late = player ? (s1.players?.find((p: { id: string }) => p.id === player) as { lateJoin?: { startEpisode?: unknown } } | undefined)?.lateJoin : null;
-  const lj = late ? { start: Number.isInteger(late.startEpisode) ? (late.startEpisode as number) : null } : null;
+  const late = player ? (s1.players?.find((p: { id: string }) => p.id === player) as { lateJoin?: { startEpisode?: unknown; catchingUp?: unknown } } | undefined)?.lateJoin : null;
+  const lj = late ? { start: Number.isInteger(late.startEpisode) ? (late.startEpisode as number) : null, catchingUp: !!late.catchingUp } : null;
   const mark = markOf(lj);
   const seen = mark === ALL ? null : mark;
   const G = StateLogic.GhostLogic;
@@ -517,6 +538,14 @@ export async function homeList(
     }
     hub.moves = movesOf(s0, schedule, o.since, onSeat);
   }
+  // The sports results' part (sports/results.ts sportCard), made as their own read makes it: the game readied and walked (on a copy of
+  // the state as it was read, as a read reads it), its view at the mark, your answers graded.
+  let sport: SportCard | null = null;
+  if (o.sport) {
+    const made = await sportCard(leagueId, state, player, mark === ALL ? null : mark, { solo: o.sport.solo, holders: o.holders });
+    sport = made.card;
+    if (made.caught) caught = true;
+  }
   const list: HomeList = {
     lj,
     moves,
@@ -535,6 +564,7 @@ export async function homeList(
     progress: { weekly, of: progress, holders: Object.fromEntries(Object.entries(o.holders).filter(([, us]) => us.length > 1)) },
     results,
     hub,
+    sport,
   };
   const running = !StateLogic.gameOver(s0);
   // The instants the engine works out from these by the clock, which neither holds (clockMoments). One it can't work out is caught: the

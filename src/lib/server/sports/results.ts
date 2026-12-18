@@ -4,8 +4,16 @@ import type { Question, Verdict } from "@/lib/game/game-spec/index.js";
 import type { SessionUser } from "../auth-helpers";
 import { pool } from "../db";
 import { LEAGUE_SEASON_JOIN } from "../league-season";
-import { keepsAnswers, walked } from "../answer-points";
-import { gamesHere, viewWithCalls, type GameHere } from "../season-games";
+import { copyState } from "@/lib/game/copy-state.js";
+import { gameView, type GameRefIn, type GameView } from "@/lib/game/game-view";
+import type { LeagueState } from "@/lib/game/types";
+import { keepsAnswers, leagueAnswers, storedAnswers, walked, type AnswerRow } from "../answer-points";
+import { readyLeague } from "../league-read";
+import { ALL, sportsCards, type HomeList } from "../cards";
+import { seasonMarks } from "../marks";
+import { seasonSchedules } from "../schedule";
+import { gamesHere, liveAt, markOver, standingHere, viewWithCalls, type GameHere, type Seat } from "../season-games";
+import { games } from "../show-space";
 import { shortOf } from "@/lib/sports/teams";
 import { sportsProviders } from "./index";
 import { stopwatch } from "../timing";
@@ -130,18 +138,36 @@ function gameOf(id: string, at: string | null, raw: { final: boolean; teams: unk
   return { id, at, final: !!raw?.final, sides };
 }
 
-/** One game's result for you. */
-async function resultOf(user: SessionUser, seasonId: string, h: GameHere, events: Awaited<ReturnType<typeof eventsOf>>): Promise<SportResult> {
-  const g = await viewWithCalls(user, seasonId, h);
-  const from = StateLogic.startEpisode(h.state) ?? 1;
-  const to = StateLogic.endEpisode(h.state);
-  const eps = [...events.byEp.keys()].filter((n) => n >= from && (to == null || n <= to)).sort((a, b) => a - b);
-  const mine = [...new Set(eps.flatMap((n) => events.byEp.get(n) ?? []))];
-  const one = mine.length === 1 ? mine[0] : null;
-  const picks: SportPick[] = [];
+/** The season's games as a result reads them (eventsOf). */
+export type SeasonEvents = Awaited<ReturnType<typeof eventsOf>>;
+
+/**
+ * One game's result for one seat at one mark, before what the read adds from its season (its games, when the last starts) and its
+ * listing (its name). Made from the game read in full and its view, by today's read (resultOf) and a card's making (sportCard: cards.ts
+ * HomeList `sport`) alike, so neither can drift alone (as BACKLOG 506 shares Home's moves).
+ */
+export interface SportPart {
+  /** Its span: the season's games it's on are its episodes' (to null: to the season's end). */
+  from: number;
+  to: number | null;
+  over: boolean;
+  players: number;
+  you: SportResult["you"];
+  /** Who's first, each with their seat: the read puts its own account on a seat it shares (season-games.ts seatsIn's userOf). */
+  winners: (SportResult["winners"][number] & { seat: string })[];
+  level: boolean;
+  /** Your answers, each with the episode it's for, whose game the read names from its season; null for a question about each game,
+   *  which names its own. */
+  picks: (SportPick & { episode: number | null })[];
+  asks: boolean;
+}
+
+/** One game's result at the seat and mark `h` reads it at, from its view there (`g`). */
+export async function sportPart(h: { leagueId: string; state: LeagueState; playerId: string; mark: number | null; answers?: AnswerRow[] }, g: GameView): Promise<SportPart> {
+  const picks: SportPart["picks"] = [];
   const asks = keepsAnswers(h.state) && !!StateLogic.piecesOf(h.state).hasQuestions;
   if (asks && h.playerId) {
-    const w = await walked({ leagueId: h.game.leagueId, state: h.state, playerId: h.playerId, mark: h.mark, rows: h.answers });
+    const w = await walked({ leagueId: h.leagueId, state: h.state, playerId: h.playerId, mark: h.mark, rows: h.answers });
     const qs = new Map<string, Question>(StateLogic.AnswerLogic.questions(w.view).map((q: Question) => [q.id, q]));
     const { verdicts, earned } = StateLogic.AnswerLogic.grade(w.view, w.rows, w.facts);
     const cast = new Map((w.view.castaways ?? []).map((c) => [c.id, c.name]));
@@ -161,38 +187,222 @@ async function resultOf(user: SessionUser, seasonId: string, h: GameHere, events
           const own = isObj(each) ? (each[event] as Verdict | undefined) : undefined;
           const pv = own ?? (v && v.state !== "known" ? v : undefined);
           const outcome = outcomeOf(pv, () => Spec.isRight(q, { state: "known", right: [], each: { [event]: pv as Verdict } }, me, list, w.facts));
-          picks.push({ q: q.id, answer: q.answer, event, mine: named(pick), name: null, line: lineOf(pv), outcome, points: null });
+          picks.push({ q: q.id, answer: q.answer, event, mine: named(pick), name: null, line: lineOf(pv), outcome, points: null, episode: null });
         }
         continue;
       }
       const it = named(a.answer);
       const outcome = outcomeOf(v, () => Spec.isRight(q, v as Verdict, me, list, w.facts));
       const points = outcome === "right" || outcome === "wrong" ? (earned.get(`${q.id}|${a.episode}`)?.get(h.playerId) ?? 0) : null;
-      picks.push({ q: q.id, answer: q.answer, event: one ?? events.byEp.get(a.episode)?.[0] ?? null, mine: it, name: q.answer === "person" && it ? (cast.get(it) ?? null) : null, line: lineOf(v), outcome, points });
+      picks.push({ q: q.id, answer: q.answer, event: null, mine: it, name: q.answer === "person" && it ? (cast.get(it) ?? null) : null, line: lineOf(v), outcome, points, episode: a.episode });
     }
   }
   const top = g.table.filter((r) => r.place === 1);
   const scored = g.table.some((r) => r.total !== 0);
-  const last = mine.map((e) => events.at.get(e) ?? null).filter((x): x is string => !!x).sort().pop() ?? null;
   return {
-    leagueId: h.game.leagueId,
-    seasonId,
-    name: h.game.name,
-    events: mine,
-    at: last,
+    from: StateLogic.startEpisode(h.state) ?? 1,
+    to: StateLogic.endEpisode(h.state) ?? null,
     over: g.over,
     players: g.players,
     you: { points: g.you?.total ?? 0, place: g.players > 1 && scored ? (g.you?.place ?? null) : null, rank: g.players > 1 && scored ? (g.you?.rank ?? null) : null },
-    winners: g.players > 1 && scored ? top.map((r) => ({ id: r.userId ?? r.playerId, name: r.name, you: r.you, bot: !!r.bot })) : [],
+    winners: g.players > 1 && scored ? top.map((r) => ({ id: r.userId ?? r.playerId, name: r.name, you: r.you, bot: !!r.bot, seat: r.playerId })) : [],
     level: g.players > 1 && scored && top.length === g.table.length,
     picks,
     asks,
   };
 }
 
-/** Your games in a sports league, each graded as far as you've seen; one that can't be read costs only itself. */
-export async function sportsResults(user: SessionUser, league: string, providers: SportsProvider[] = sportsProviders()): Promise<{ results: SportResult[]; games: ResultGame[] }> {
-  const sw = stopwatch(`results ${league}`);
+/** A game's result from its part: its games on the season (those of its span), the last one's start, each answer's game. `idOf`: the
+ *  account a winner is shown as (the part's own, unless the read knows better: a seat shared with the viewer is theirs). */
+export function resultFrom(p: SportPart, game: { leagueId: string; name: string }, seasonId: string, events: SeasonEvents, idOf: (w: SportPart["winners"][number]) => string = (w) => w.id): SportResult {
+  const eps = [...events.byEp.keys()].filter((n) => n >= p.from && (p.to == null || n <= p.to)).sort((a, b) => a - b);
+  const mine = [...new Set(eps.flatMap((n) => events.byEp.get(n) ?? []))];
+  const one = mine.length === 1 ? mine[0] : null;
+  const last = mine.map((e) => events.at.get(e) ?? null).filter((x): x is string => !!x).sort().pop() ?? null;
+  return {
+    leagueId: game.leagueId,
+    seasonId,
+    name: game.name,
+    events: mine,
+    at: last,
+    over: p.over,
+    players: p.players,
+    you: p.you,
+    winners: p.winners.map((w) => ({ id: idOf(w), name: w.name, you: w.you, bot: w.bot })),
+    level: p.level,
+    picks: p.picks.map((x) => ({ q: x.q, answer: x.answer, event: x.episode === null ? x.event : (one ?? events.byEp.get(x.episode)?.[0] ?? null), mine: x.mine, name: x.name, line: x.line, outcome: x.outcome, points: x.points })),
+    asks: p.asks,
+  };
+}
+
+/** One game's result for you, read today's way. */
+async function resultOf(user: SessionUser, seasonId: string, h: GameHere, events: SeasonEvents): Promise<SportResult> {
+  const g = await viewWithCalls(user, seasonId, h);
+  return resultFrom(await sportPart({ leagueId: h.game.leagueId, state: h.state, playerId: h.playerId, mark: h.mark, answers: h.answers }, g), h.game, seasonId, events);
+}
+
+/** A card's sports part (cards.ts HomeList `sport`): `today`, why the game is read today's way where it is, else its part (null for
+ *  no seat, or where making it failed, logged as today's read logs it: the read leaves the game out, as today's does). */
+export interface SportCard {
+  /** "pace": at its own pace, its view waits on the others' marks (paceMarks: their spoiler settings and the games they've shown move
+   *  only them, BACKLOG 508), and its seats are readied before your mark is read (listHere). "stages": its stages' games, a stage on
+   *  another season at your mark there. "calls": Weekly Calls, Weekly Bingo or a pool settled by calls, settled by the couch's calls
+   *  (BACKLOG 507, as the hub's). */
+  today: "pace" | "stages" | "calls" | null;
+  part: SportPart | null;
+}
+
+/**
+ * A card's sports part for one seat at one mark (null: everything as it comes), made as today's read makes it (season-games.ts readHere,
+ * then resultOf): the game readied as a read readies it (the games being played counted for a seat that sees everything: liveAt),
+ * walked, its view at the mark (its table, whether it's over, how many play) and your answers graded. Two inputs differ, neither reaching
+ * a result: the others' marks (gameView's `marks`: only a game at its own pace reads them, and those are read today's way) and the show's
+ * default for a moment it adds (the rules' words). Who holds a seat is its first account (`holders`, in cardContexts' order, seatsIn's):
+ * the read puts the viewer on a seat they share. `caught`: something was caught (logged), so the card isn't kept.
+ */
+export async function sportCard(
+  leagueId: string,
+  state: LeagueState,
+  seat: string | null,
+  mark: number | null,
+  o: { solo: GameRefIn["solo"]; holders: Record<string, string[]> }
+): Promise<{ card: SportCard; caught: boolean }> {
+  const pieces = StateLogic.piecesOf(state);
+  const asks = keepsAnswers(state);
+  // viewWithCalls' calls: a game of questions' answers; else bingo's, or the show's calls (leagueCalls: Weekly Calls, or a pool settled by them).
+  const today = StateLogic.GhostLogic.ownPace(state) ? "pace" : StateLogic.StageLogic.on(state) ? "stages" : !asks && (pieces.hasBingo || pieces.hasCalls || StateLogic.pickEmCallsOn(state)) ? "calls" : null;
+  if (today || !seat) return { card: { today, part: null }, caught: false };
+  let walkedState: LeagueState;
+  let answers: AnswerRow[] | undefined;
+  try {
+    const ready = await readyLeague(leagueId, copyState(state), { live: liveAt(state, seat, mark) });
+    ({ state: walkedState, answers } = await standingHere(leagueId, ready, ""));
+  } catch (e) {
+    console.error(`[season-games] league ${leagueId}:`, e);
+    return { card: { today: null, part: null }, caught: true };
+  }
+  let caught = false;
+  try {
+    const rows = asks ? (answers ?? (await storedAnswers(leagueId).catch(() => undefined))) : undefined;
+    const calls = asks
+      ? await leagueAnswers({ leagueId, state: walkedState, playerId: seat, mark, rows }).catch((e) => {
+          console.error(`[season-games] calls ${leagueId}:`, e);
+          caught = true;
+          return null;
+        })
+      : null;
+    const ref: GameRefIn = { leagueId, name: "", gameType: "", gameName: "", yourRole: null, solo: o.solo };
+    const view = gameView(ref, walkedState, seat, mark, (p) => o.holders[p]?.[0] ?? null, calls ?? undefined, { marks: new Map(), watcher: false, aheadBlind: false });
+    return { card: { today: null, part: await sportPart({ leagueId, state: walkedState, playerId: seat, mark, answers }, view) }, caught };
+  } catch (e) {
+    console.error(`[sports-results] league ${leagueId}:`, e);
+    return { card: { today: null, part: null }, caught: true };
+  }
+}
+
+/** The sports results read through cards (docs/PLAN-settle-once.md step 3, sports results; CARDS_SPORTS): `readOnly` for an admin
+ *  looking as someone (cards.ts Reading), and `where`, filled with each game's card as the shadow's log names it ("game=… seat=… mark=…"). */
+export interface SportsVia {
+  readOnly?: boolean;
+  where?: Map<string, string>;
+}
+
+type Watch = ReturnType<typeof stopwatch>;
+
+/** Your games on a season read today's way (all of them, or `only` these), each graded: in the season's order, by league. One that can't
+ *  be read costs only itself. */
+async function readToday(user: SessionUser, seasonId: string, seasonEvents: SeasonEvents | Promise<SeasonEvents>, sw: Watch, only?: ReadonlySet<string>): Promise<Map<string, SportResult>> {
+  const [{ here }, events] = await Promise.all([sw.time(`gamesHere`, gamesHere(user, seasonId, null, null, only)), seasonEvents]);
+  const played = here.filter((h) => !h.readOnly && !h.watcher && !!h.playerId && !(h.state.settings as { archivedAt?: string | null } | undefined)?.archivedAt);
+  const results = await Promise.all(
+    played.map((h) =>
+      sw.time("resultOf", resultOf(user, seasonId, h, events)).catch((e) => {
+        console.error(`[sports-results] league ${h.game.leagueId}:`, e);
+        return null;
+      })
+    )
+  );
+  return new Map(results.filter((r): r is SportResult => !!r).map((r) => [r.leagueId, r]));
+}
+
+/**
+ * Your games on these seasons through cards: each game's result is its card's sports part (cards.ts HomeList `sport`), served while
+ * nothing it was made from has moved, with what the read adds (its name, the season's games, you on a seat you share). Your seats are
+ * one query, your marks kept marks (marks.ts, as the hub's). Read today's way, as the card says (SportCard `today`): a game at its own
+ * pace, read first, since today's read readies such a game before it reads your mark; a game in stages; Weekly Calls and Bingo.
+ */
+async function viaCards(user: SessionUser, seasons: string[], via: SportsVia, sw: Watch): Promise<{ events: SeasonEvents; results: SportResult[] }[]> {
+  const listed = await Promise.all(
+    seasons.map(async (seasonId) => {
+      const [list, events] = await Promise.all([games(user.id, { mine: true, seasonId }), eventsOf(seasonId)]);
+      // listHere's: your games on the season, a call (a moment of its game's watch along) left out.
+      return { seasonId, events, list: list.filter((g) => g.yourRole && !g.liveCall) };
+    })
+  );
+  const paced = await Promise.all(
+    listed.map(({ seasonId, events, list }) => {
+      const ids = new Set(list.filter((g) => g.ownPace).map((g) => g.leagueId));
+      return ids.size ? readToday(user, seasonId, events, sw, ids) : new Map<string, SportResult>();
+    })
+  );
+  const ids = listed.flatMap((s) => s.list.map((g) => g.leagueId));
+  const [seated, marks] = await Promise.all([
+    ids.length
+      ? pool.query("SELECT league_id, player_id, results_seen_through FROM league_memberships WHERE league_id = ANY($1::uuid[]) AND user_id = $2 ORDER BY seat_slot, created_at", [ids, user.id])
+      : { rows: [] },
+    seasonSchedules(seasons).then((schedules) => seasonMarks(user.id, seasons, schedules, { readOnly: via.readOnly })),
+  ]);
+  // Your seat in each (seatsIn's: the last of yours), with its mark of its own.
+  const seat = new Map<string, Seat>();
+  for (const r of seated.rows) if (r.player_id) seat.set(r.league_id, { playerId: r.player_id, marked: r.results_seen_through });
+  const wants = listed.flatMap(({ seasonId, list }) =>
+    list
+      .filter((g) => !g.ownPace && seat.has(g.leagueId))
+      .map((g) => {
+        const mine = seat.get(g.leagueId)!;
+        const seen = marks.get(seasonId) ?? 0;
+        return { leagueId: g.leagueId, seat: mine.playerId, markOf: (lj: HomeList["lj"]) => markOver(lj && { catchingUp: lj.catchingUp, startEpisode: lj.start }, mine, seen) ?? ALL };
+      })
+  );
+  const cards = await sportsCards(wants, { readOnly: via.readOnly });
+  sw.mark(`cards(${cards.size}, ${[...cards.values()].filter((c) => c.made).length} made)`);
+  const cardOf = (leagueId: string) => cards.get(`${leagueId}|${seat.get(leagueId)?.playerId ?? ""}`);
+  // The games their cards say are read today's way.
+  const today = await Promise.all(
+    listed.map(({ seasonId, events, list }) => {
+      const ids = new Set(list.filter((g) => !g.ownPace && cardOf(g.leagueId)?.list.sport?.today).map((g) => g.leagueId));
+      return ids.size ? readToday(user, seasonId, events, sw, ids) : new Map<string, SportResult>();
+    })
+  );
+  return listed.map(({ seasonId, events, list }, i) => {
+    const results: SportResult[] = [];
+    for (const g of list) {
+      if (g.ownPace || cardOf(g.leagueId)?.list.sport?.today) {
+        const r = (g.ownPace ? paced : today)[i].get(g.leagueId);
+        if (r) results.push(r);
+        continue;
+      }
+      const card = cardOf(g.leagueId);
+      const part = card?.list.sport?.part;
+      if (!card || !part || g.archived) continue;
+      if (via.where) via.where.set(g.leagueId, `game=${g.leagueId} seat=${seat.get(g.leagueId)!.playerId} mark=${card.mark === ALL ? "all" : card.mark}`);
+      // A seat you share with others is yours (seatsIn's userOf).
+      const shared = card.list.progress.holders;
+      results.push(resultFrom(part, g, seasonId, events, (w) => (shared[w.seat]?.includes(user.id) ? user.id : w.id)));
+    }
+    return { events, results };
+  });
+}
+
+/** Your games in a sports league, each graded as far as you've seen; one that can't be read costs only itself. Through cards with
+ *  `cards` (viaCards). */
+export async function sportsResults(
+  user: SessionUser,
+  league: string,
+  providers: SportsProvider[] = sportsProviders(),
+  o: { cards?: SportsVia; quiet?: boolean } = {}
+): Promise<{ results: SportResult[]; games: ResultGame[] }> {
+  const sw = o.quiet ? stopwatch(`results-shadow ${league}`, Infinity) : stopwatch(`results ${league}`);
   const out: SportResult[] = [];
   const games = new Map<string, ResultGame>();
   // The league's teams by id, for a game's sides (cached by the provider's wrapper; none: the stored names).
@@ -205,21 +415,15 @@ export async function sportsResults(user: SessionUser, league: string, providers
   sw.mark("teams");
   // Every season, and every game on it, side by side (BACKLOG 475: one after another, five seasons took 2 to 4.5 s on production).
   const seasons = await seasonsIn(user.id, league);
-  const read = await Promise.all(
-    seasons.map(async (seasonId) => {
-      const [{ here }, events] = await Promise.all([sw.time(`gamesHere`, gamesHere(user, seasonId, null)), eventsOf(seasonId)]);
-      const played = here.filter((h) => !h.readOnly && !h.watcher && !!h.playerId && !(h.state.settings as { archivedAt?: string | null } | undefined)?.archivedAt);
-      const results = await Promise.all(
-        played.map((h) =>
-          sw.time("resultOf", resultOf(user, seasonId, h, events)).catch((e) => {
-            console.error(`[sports-results] league ${h.game.leagueId}:`, e);
-            return null;
-          })
-        )
+  const read = o.cards
+    ? await viaCards(user, seasons, o.cards, sw)
+    : await Promise.all(
+        seasons.map(async (seasonId) => {
+          const events = eventsOf(seasonId);
+          const results = await readToday(user, seasonId, events, sw);
+          return { events: await events, results: [...results.values()] };
+        })
       );
-      return { events, results: results.filter((r): r is SportResult => !!r) };
-    })
-  );
   for (const { events, results } of read)
     for (const r of results) {
       out.push(r);

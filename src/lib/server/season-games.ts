@@ -29,7 +29,7 @@ import { moveLead } from "./pick-lead";
 // league, that league's own (their week), whichever is earlier. Not polled: read on opening the show and after a
 // save. Each league's state comes through league-states.ts, so a second read costs a hash.
 
-interface Seat {
+export interface Seat {
   playerId: string;
   marked: number | null;
 }
@@ -139,11 +139,16 @@ export function markOver(late: LateJoin | null, seat: Pick<Seat, "marked">, seen
  * seat isn't a late joiner's. Anyone else's copy is built from the finals alone, and cut at their mark besides.
  */
 function liveFor(state: LeagueState, seat: Seat, seen: number): boolean {
-  const lj = StateLogic.GhostLogic.lateJoinOf(state, seat.playerId) as { catchingUp?: boolean } | null;
+  return liveAt(state, seat.playerId, markFor(state, seat, seen));
+}
+
+/** liveFor at a seat's mark there (null: everything), worked out already: a card's making's too (sports/results.ts sportCard). */
+export function liveAt(state: LeagueState, playerId: string, mark: number | null): boolean {
+  const lj = StateLogic.GhostLogic.lateJoinOf(state, playerId) as { catchingUp?: boolean } | null;
   // BACKLOG 471 (the user, 2026-12-13): at your own pace, a seat watching live (no mark of its own yet) or locked in by showing the
   // score (caught up through it: GhostLogic.watchedLive) counts the game as it goes too; one catching up never does.
-  if (StateLogic.GhostLogic.ownPace(state)) return markFor(state, seat, seen) === null && (!lj || !lj.catchingUp);
-  return markFor(state, seat, seen) === null && !lj;
+  if (StateLogic.GhostLogic.ownPace(state)) return mark === null && (!lj || !lj.catchingUp);
+  return mark === null && !lj;
 }
 
 /**
@@ -196,7 +201,7 @@ export interface GameHere {
 /** A league ready to read: a game of questions that races or knocks players out walked as it stands (step A11 part 2b). One that
  *  can't be walked (its answers unreadable) reads as it would without its knockouts, as any other reader without them does. Step A12
  *  part 4b: a game in stages' stage on another season at `userId`'s mark there. */
-async function standingHere(leagueId: string, ready: LeagueState, userId: string): Promise<{ state: LeagueState; answers?: AnswerRow[] }> {
+export async function standingHere(leagueId: string, ready: LeagueState, userId: string): Promise<{ state: LeagueState; answers?: AnswerRow[] }> {
   try {
     const { state, rows } = await asItStands(leagueId, ready, undefined, { userId });
     return { state, answers: rows };
