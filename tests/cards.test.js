@@ -147,6 +147,27 @@ test("the shadow's differences: paths and the card they came from, never a value
   assert.ok(!differences(a, b, where).some((d) => /lineup|pick/i.test(d)));
 });
 
+test("the engine's hash covers what a card's code imports wherever it lives, from the script's own folder, and never fails quietly", () => {
+  const fs = require("fs");
+  const os = require("os");
+  const { engineFiles, engineHash } = require("../scripts/cards-engine.js");
+  const files = engineFiles();
+  // A rulebook's code (db/, through @db/) and the fixtures a game's words and capabilities read (tests/fixtures).
+  for (const f of ["db/rulebooks.js", "db/format-timeline.js", "tests/fixtures/engine-capabilities.json", "tests/fixtures/rulebook-samples.js"]) assert.ok(files.includes(f), `covers ${f}`);
+  assert.ok(!files.some((f) => f.includes("node_modules")), "packages are the lockfile's");
+  // A folder without the engine (a build run from somewhere else) fails rather than hashing the lockfile alone.
+  const empty = fs.mkdtempSync(path.join(os.tmpdir(), "zt-cards-engine-"));
+  try {
+    fs.writeFileSync(path.join(empty, "package-lock.json"), "{}");
+    assert.throws(() => engineHash(empty), /cards-engine: no src/);
+    fs.rmSync(path.join(empty, "package-lock.json"));
+    assert.throws(() => engineHash(empty), /cards-engine: no package-lock\.json/);
+  } finally {
+    fs.rmSync(empty, { recursive: true, force: true });
+  }
+  assert.doesNotMatch(fs.readFileSync(path.join(__dirname, "..", "next.config.ts"), "utf8"), /engineHash\(process\.cwd\(\)\)/, "the build takes it from the script's folder");
+});
+
 // Last: it commits its own zt- world (and removes it), through the server's own connection, which it then closes.
 test("a look never settles a deleted game, one game's failure keeps the others, and Home's moves through cards are today's (scripts/dev-test/cards-misses.js, its own zt- world)", { skip: !LOCAL && "needs the local database" }, async (t) => {
   const misses = require("../scripts/dev-test/cards-misses");

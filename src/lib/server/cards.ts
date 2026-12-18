@@ -39,7 +39,8 @@ export const ALL = 9999;
 export const CARDS_FORMAT = 1;
 
 /** What made the cards and marks this server makes: the build's hash of the code (scripts/cards-engine.js, put in CARDS_ENGINE by
- *  next.config.ts at the build). A script or test outside a build has none: its cards are "unbuilt". */
+ *  next.config.ts at the build; under `next dev`, when the server started, so an edit to the engine keeps older cards until a restart).
+ *  A script or test outside a build has none: its cards are "unbuilt". */
 export const ENGINE = process.env.CARDS_ENGINE || "unbuilt";
 
 const SIX_HOURS = 6 * 3600_000;
