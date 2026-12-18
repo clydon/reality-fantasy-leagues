@@ -20,6 +20,10 @@ puts its build notes in its plan, not here.
 ## Live (production = origin/master: the clock's episode write-ups fixed, pushed 2026-12-06 night)
 
 Newest first. The plan or archive section named holds the detail.
+- **Live nights: step 4a live** (2026-12-17 23:27 ET, d35de15a, the user's "yes, keep 15 s, rehearse it, then push and release"). A watch
+  along asks one cheap version instead of polling its reactions, calls and the badge; a phone watching along costs about a third of the
+  CPU and a fifth of the reads (docs/PLAN-settle-once.md, Step 4's "4a, as built"). Back out: `NIGHT_ASK=off`. **Next:** read production's
+  numbers after a real night; check-new-watch-along.js is behind the redesigns (BACKLOG 489).
 - **Production moved to Oracle's free machine; step 1 done** (2026-12-17 night, the user's word at each step). Vercel paused the
   team for its CPU limit; the user chose $0. `gys-app-micro` (x86, 1 GB) behind Caddy, DNS switched in Cloudflare, settings
   copied in by the user's windows, the bot's keys moved both ways, new push keys (people turn notifications on again; everyone

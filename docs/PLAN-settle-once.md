@@ -6,8 +6,9 @@
 > Changelog 2026-12-17); so is step 0.1, the restore fix (a283be9d, pushed with this plan: "yes, push the restore fix and plan, then start
 > step 1"). **Step 1 is live** (d389093c, pushed on the user's "yes, push step 1, then run the dry run"); slimming the games already made
 > on production waits on the user's word after the dry run (Step 1's "Where it stands"). Step 0.2 and 0.3 and the decisions at the end wait too.
-> **Step 4a is built** (branch `live-nights`, 2026-12-18, "start step 4"): not pushed. It waits on the user's word, migration 0479 rehearsed on
-> a Neon branch (15 s alone: the user's yes). Step 4's "4a, as built" has what it does and its numbers.
+> **Step 4a is live** (d35de15a, released 2026-12-17 23:27 ET on the user's "yes, keep 15 s, rehearse it, then push and release"):
+> migration 0479 rehearsed first on the Neon branch `rehearse-nights-2026-12-17` (applied; its 23 trigger checks passed, rolled back),
+> `pre-nights-2026-12-17` kept 7 days to go back to. Step 4's "4a, as built" has what it does and its numbers.
 
 **In one line:** a game is scored when something happens in it, and every look after that reads the answer.
 
@@ -273,8 +274,8 @@ CPU for the night under its budget. **Back out:** a flag; the old polls stay.
 - **Checks:** tests/night.test.js (the ticket, the helpers, every trigger, rolled back: scripts/dev-test/room-versions.js, which
   rehearse-migrations.js also runs on the Neon branch through check-room-versions.js) and scripts/dev-test/check-night-asks.js (solo and
   `--together`). check-new-watch-along.js's API half passes; its browser half is behind the watch along's redesigns (BACKLOG 489).
-- **Left:** migration 0479 rehearsed on a Neon branch, then the release; production's numbers a week on; the sports live view's own polls
-  (BACKLOG 488); 4b.
+- **Left:** production's numbers a week on (live since 2026-12-17: Neon's transfer and the server's CPU on a night with the couch); the
+  sports live view's own polls (BACKLOG 488); 4b.
 
 ## Step 5. Big rosters in drafts (when a couch drafts one)
 

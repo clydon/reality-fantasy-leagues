@@ -972,6 +972,14 @@ never handles it: the user does the reset and the pasting.
 
 ## Changelog
 
+- **2026-12-17 23:27 ET, released on the user's word (d35de15a, migration 0479): PLAN-settle-once step 4a, live nights.** A watch along
+  asks the night's version (`GET /api/night/[seasonId]/[n]`, a signed ticket, one row) every 5 s while someone else on the couch is on
+  (15 s alone, 3 s together), and reads the night again only when the version moves (triggers on what's said, called, scored, chatted and
+  who's on), at the moment a read said something is due, or a minute on; the chat badge's poll stands down meanwhile. Measured locally
+  (a production build): an ask 2.4 ms of CPU against 15 to 17 for a read; a phone watching along about 93 ms a minute, not 317, and
+  about a fifth of the full reads, so far less Neon transfer on a night. Lines said ahead of you arrive on their second. Rehearsed on
+  `rehearse-nights-2026-12-17` first; `pre-nights-2026-12-17` kept 7 days. Back out with `NIGHT_ASK=off` in /etc/gys/app.env
+  (set-setting.ps1, a restart): the phones poll again.
 - **2026-12-17, pushed to master on the user's word (d389093c, no migration): PLAN-settle-once step 1, a game that names nobody carries no roster.** A
   sports Pick'em, over/under or Call it kept its league's whole roster (an NFL game's 2,673 players) in its stored state and sent it to the
   phone. Measured on a copy of production: a cold home read takes 0.9 MB of state from the database instead of 11.5 MB; every game's state

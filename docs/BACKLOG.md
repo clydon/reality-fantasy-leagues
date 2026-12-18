@@ -488,6 +488,12 @@ played ("was too long ago to change": the honour window), and check-sports-final
 Fix the first two's world, then say for the other two whether the check or the app is behind. PLAN-settle-once.md's Step 0. They need the
 recording in .ui-atlas/fixtures/espn. [S · checks]
 
+**490. The rehearsal's rulebooks check has failed in every rehearsal since 2026-11-21** (seen again 2026-12-17 on rehearse-nights: 33 leagues
+"DIFFERS", 6 seasons whose rulebook isn't the format research reads; 8 and 5 on 2026-12-07). scripts/rehearse-migrations.js still runs
+step R3's `rulebooks-flag.js check` (would each league score the same with the rulebooks flag on) and its backfill; the releases went ahead
+each time, the flag being off. Say whether the flag's question is still open: if not, take both steps out of the rehearsal; if it is, the
+differing leagues are the list to work through. [S · engine]
+
 **489. check-new-watch-along.js is behind the watch along's redesigns** (found 2026-12-18 with PLAN-settle-once step 4a; the same on
 master's code). Its API half passes. Its browser half fails three checks on both: the end screen's "Reveal your scores first, no React with a
 GIF yet" (the end now offers Reveal Episode 4 and How was it?), "the screen let go" on Close (`window.__wake` has no "released"), and it stops
