@@ -522,7 +522,8 @@ they read (stampAirTimes, tidying), or a frozen shared one for those that don't 
 **502. Cards nobody reads any more are never let go** (PLAN-settle-once step 3, 2026-12-18). A seat's cards at marks it's moved past go a
 week on when it keeps a newer one, and a game's go with it, but a seat nobody opens again (someone who stopped coming, a game deleted
 softly) keeps its last for good: bounded by the seats (a card is about 700 bytes), so harmless now. Once `view` is kept (12 to 35 KB) a
-sweep of cards not made for 90 days belongs in the hourly job. [S · server]
+sweep of cards not made for 90 days belongs in the hourly job, with the version rows of games deleted outright (left on purpose, 16 bytes
+each: a check world's up and down left 192 on rfl_nights). [S · server]
 
 **486. The spec doesn't know two settings real games have.** game-spec.test.js ("every league in the local database round-trips through its
 spec") fails on a copy of production: `settings.about` and `settings.aboutOf` (a typed game's own sentence, game-rules.ts) are in neither
