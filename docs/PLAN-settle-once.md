@@ -7,7 +7,7 @@
 > step 1"). **Step 1 is live** (d389093c, pushed on the user's "yes, push step 1, then run the dry run"); slimming the games already made
 > on production waits on the user's word after the dry run (Step 1's "Where it stands"). Step 0.2 and 0.3 and the decisions at the end wait too.
 > **Step 4a is built** (branch `live-nights`, 2026-12-18, "start step 4"): not pushed. It waits on the user's word, migration 0479 rehearsed on
-> a Neon branch, and the 15 s decision below. Step 4's "4a, as built" has what it does and its numbers.
+> a Neon branch (15 s alone: the user's yes). Step 4's "4a, as built" has what it does and its numbers.
 
 **In one line:** a game is scored when something happens in it, and every look after that reads the answer.
 
@@ -267,9 +267,11 @@ CPU for the night under its budget. **Back out:** a flag; the old polls stay.
   along costs about 93 ms of CPU a minute, not 317: a couch of three for three hours, about 50 s, under the minute the targets ask.
 - **On time:** lines said ahead of you reach you on the second they're due (the polls ran 2 to 4 s late). Together, a line, a pause and a resume
   reach the others within 5 s. A line said behind you still never reaches you: it's for whoever watches next, as with the polls.
-- **Decisions:** 15 s alone is built as the plan recommends and waits on the user's word (`NIGHT_ALONE_MS`, one constant). Paused alone keeps
+- **Decisions:** 15 s alone, as the plan recommends: the user's yes (2026-12-17, "keep 15 s"; `NIGHT_ALONE_MS`). With the next moments, only
+  what someone not watching along writes waits for it (a chat line from the Chat tab, research's results). Paused alone keeps
   its heartbeat for ten minutes (who's on would otherwise drop a paused watcher after 45 s), where the plan said nothing at all.
-- **Checks:** tests/night.test.js (the ticket, the helpers, every trigger, rolled back) and scripts/dev-test/check-night-asks.js (solo and
+- **Checks:** tests/night.test.js (the ticket, the helpers, every trigger, rolled back: scripts/dev-test/room-versions.js, which
+  rehearse-migrations.js also runs on the Neon branch through check-room-versions.js) and scripts/dev-test/check-night-asks.js (solo and
   `--together`). check-new-watch-along.js's API half passes; its browser half is behind the watch along's redesigns (BACKLOG 489).
 - **Left:** migration 0479 rehearsed on a Neon branch, then the release; production's numbers a week on; the sports live view's own polls
   (BACKLOG 488); 4b.
@@ -318,7 +320,7 @@ reads are now the biggest cost, and one call per screen is where cards get read.
 | --- | --- | --- |
 | The order above | Yes | Step 1 |
 | Slim the games already stored (1b changes production's data) | Yes, on a fresh backup, asked again on the day | Step 1b |
-| Watching alone, new lines can take 15 s to show, not 5 | Yes | Step 4a |
+| Watching alone, new lines can take 15 s to show, not 5 | Yes: **the user's yes, 2026-12-17** ("keep 15 s") | Step 4a |
 | The doorbell | Not until nights have about twenty couches at once | Step 4b |
 | The container | Yes, after Step 2 | Step 6 |
 

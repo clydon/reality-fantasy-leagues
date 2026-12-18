@@ -50,6 +50,8 @@ if (!production.size && !process.argv.includes("--yes")) {
     [path.join(__dirname, "dev-test", "check-foundation-data.js")],
     [path.join(__dirname, "..", "db", "backfill-rulebooks.js")],
     [path.join(__dirname, "rulebooks-flag.js"), "check"],
+    // Migration 0479's triggers (PLAN-settle-once step 4a), each fired once in a transaction that's rolled back.
+    [path.join(__dirname, "dev-test", "check-room-versions.js")],
   ];
   for (const args of steps) {
     const step = spawnSync(process.execPath, args, {
