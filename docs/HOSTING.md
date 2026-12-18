@@ -8,6 +8,32 @@ Standings: one new ESPN read, under "A league's page, Standings"; the hub's scor
 live read, your games and the week after a bye, under "The hub's scores strip"), and before that **2026-11-15** (live games asked by the app, not the phone: Live games), and before that **2026-10-28** (Cost by size; live
 games' polling from phones, L2 on the `sports` branch; a live soccer match measured, L5 part 1).
 
+## Production on Oracle (since 2026-12-17)
+
+Vercel paused the team for its free CPU limit on 2026-12-17 (every page 402 `DEPLOYMENT_DISABLED`). The user chose $0 over Pro
+("$0 matters more while the app has no payments or donations"), so production runs on Oracle Cloud's Always Free tier:
+
+- **The machine:** `gys-app-micro`, VM.Standard.E2.1.Micro (x86, 1 GB, burstable), Ubuntu 24.04 Minimal, Ashburn AD-3, public IP
+  141.148.59.22, in the bot's network (`vcn-20261023-1955`) with the security group `gys-web` (80 and 443 in; SSH as before). It's
+  the stopgap: Ashburn had no Arm capacity, so `~/.oci/a1_retry.py` (a hidden process on the user's PC, log `~/.oci/a1-retry.log`,
+  PID in `~/.oci/a1-retry.pid`, done file `~/.oci/a1-retry.done`) asks for `gys-app` (VM.Standard.A1.Flex, 2 OCPU, 4 GB: 4 rather
+  than 12 so its memory use stays above Oracle's 20% idle line) until it gets one; the same scripts then set that up.
+- **Set up by** `scripts/server/setup.sh` (swap, the image's firewall, Node 24, Caddy, user `gys`, journald 30 days / 1 GB, automatic
+  security updates). **Built by** `scripts/server/build.sh <x64|arm64> <out> [build settings]` (Docker, Next's standalone output,
+  `NEXT_OUTPUT=standalone`). **Deployed by** `scripts/server/deploy.sh <release.tgz> ubuntu@141.148.59.22` (migrations first with
+  the server's settings, then the switch, a health check on /api/me, back to the last release if it fails; keeps three).
+  **A push to master deploys nothing now:** build and deploy from a machine with Docker until a GitHub Action does it.
+- **Settings:** `/etc/gys/app.env` (root:gys, 640). Vercel wouldn't give back its 14 sensitive values; the user's window
+  `.session-loop/server-settings.ps1` put them there (database from Neon; Resend, TMDB, KLIPY, Reddit copied; the sign-in, cron and
+  preview secrets new). `VERCEL_ENV=production` stays set: the bot clock's updates check it. Push keys: a new VAPID pair made on the
+  server 2026-12-17 (GitHub's three secrets updated too); anyone with notifications on turns them on again once.
+- **HTTPS and DNS:** Caddy (`scripts/server/Caddyfile`), Let's Encrypt. Cloudflare: `gameyourshow.com` and `www` are A records to
+  141.148.59.22, DNS only (the proxy cuts requests at 100 s; 20 routes may take 300). Before: CNAMEs to
+  `c2d78bb6ee535927.vercel-dns-017.com` (bare) and `cname.vercel-dns.com` (www), the way back to Vercel.
+- **Logs:** `journalctl -u gys-app` (the app) and `journalctl -u caddy` (every request, one JSON line), kept 30 days.
+- **Open:** the bot (`gys-bot`) needs the new `CRON_SECRET` to call the cron routes, and the site needs `LLM_BROWSER_API_KEY` to ask
+  the bot: until both, bot research and asks pause. The preview service (`preview.gameyourshow.com`) is still Vercel's, paused.
+
 ## The stack
 
 | Service | What it does for us | Plan | Cost now |
