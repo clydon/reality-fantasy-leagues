@@ -29,8 +29,8 @@ At production's 15 s a read, that is about 30 s from the tap to a whole page, ha
 | Tap to 1.5 s, any server | The bumper: the card's art blooms, the scanline, the lower third naming the show | Nothing (it's 1.5 s) | Always plays at least this long |
 | 1.5 s on, whole | The bumper folds into the page, whole: buttons, timeline with every chip, Tonight's sections | Everything | — |
 | 1.5 to 8 s, not whole yet | The bumper holds on its push-in; a bar in the show's colour runs along the plate | **A tap folds it now** (onto what's there: the page whole, or with its placeholder) | Folds the moment it's whole |
-| 8 s, still not whole (today's production) | The bumper folds onto the page with what's in: the header, your mark, the timeline from data alone, the placeholder bar in the buttons' place, already with its words ("Loading the show…": it started counting when the page mounted, about 1 s after the tap) | Back, the gear, the menu, the mark's sheet, the timeline's sheet | Buttons and sections arrive together in the bar's place: once, whole |
-| 20 s on from the mount, or a read failed | "Still loading the show · Try again" | Try again: the show's reads asked again, the clock restarts | Whole, or the same line |
+| 8 s, still not whole (today's production) | The bumper folds onto the page with what's in: the header, your mark, the timeline from data alone, the placeholder bar in the buttons' place, already with its words ("Loading what’s next…": it started counting when the page mounted, about 1 s after the tap) | Back, the gear, the menu, the mark's sheet, the timeline's sheet | Buttons and sections arrive together in the bar's place: once, whole |
+| 20 s on from the mount, or a read failed | "Still loading what’s next · Try again" | Try again: the show's reads asked again, the clock restarts | Whole, or the same line |
 | Known, sections still reading past their 4 s | The page shows what's in (ui/loaded.tsx MAX_MS, every tab's rule); a section still reading keeps its own loading look | As the page | Those sections fill in place |
 | A watcher (follows, no games) | The same frames; the words never mention games | The same | The same |
 | Reduced motion | The bumper fades up, holds on the same rule and cap, crossfades | A tap folds it, as above | The same |
@@ -45,9 +45,9 @@ At production's 15 s a read, that is about 30 s from the tap to a whole page, ha
   asks the show's reads again. Never a bumper that holds forever.
 - **User: a tap during the hold.** Before 1.5 s nothing (the page isn't there yet, and the art is still blooming). From 1.5 s, a tap
   folds at once; the page shows whole or with its placeholder: it never shows a guess either way.
-- **User: Back during the hold.** The browser's Back leaves the show while the bumper holds; the fold then finds no show header and
-  fades away (tune-in.tsx, unchanged).
-- **Content: a watcher with the couch's games on the show.** Tonight offers to join them once known; "Loading the show…" was true.
+- **User: Back during the hold.** Not checked this round: the browser's Back while the bumper holds should leave it to fade when its
+  fold finds no show header (tune-in.tsx's fold, unchanged); BACKLOG 534.
+- **Content: a watcher with the couch's games on the show.** Tonight offers to join them once known; "Loading what’s next…" was true.
 - **Order: your games back before the episodes, or the sections before either.** The page waits for all of them; order never shows.
 - **Keys guessed before known.** A section reads with what the header knows (your mark from Home's cache); if your games say
   otherwise, it reads again, and the page waits for that too. A wrong guess costs a read, never a frame.
@@ -64,8 +64,26 @@ At production's 15 s a read, that is about 30 s from the tap to a whole page, ha
 
 **Decided:** the bumper holds at least 1.5 s and at most **8 s** (R1's 10 s, less the fold); a tap from 1.5 s folds it; it folds only
 once the page is whole (your games, the episodes and Tonight's sections), else at the cap onto the header and the placeholder. The
-plate's bar decelerates over the 8 s and fades with the fold. Words: the sweep alone to about 5 s, then **"Loading the show…"**; about
-20 s or a failed read, **"Still loading the show · Try again"**. Rejected: "Tuning in…" (reads as starting a live watch along).
+plate's bar decelerates over the 8 s and fades with the fold. Words: the sweep alone to about 5 s, then **"Loading what’s next…"**; about
+20 s or a failed read, **"Still loading what’s next · Try again"**. Rejected: "Tuning in…" (reads as starting a live watch along); "Loading the show…", first built, changed after the cold read (below).
 **Why 8 s and not production's 15 to 20:** past about 10 s a full-screen animation with nothing to tap reads as stuck, and under it
 there's no Back; the page with its placeholder has Back, your mark and the timeline. On today's server the placeholder still shows 5 to
 12 s after the cap; the cards lane's work (well under 2 s) is what makes the bumper fold onto the whole page every time.
+
+### Built (Impeccable harden and clarify), and what the check found
+
+- **The load:** Tonight's sections mount at once, hidden (ui/loaded.tsx `hold`), so their reads go with the page's mount, about 1.3 s
+  after the tap, beside your games' (one call), never after them; the strip's one read (an open vote) goes with them. The show bar's
+  buttons, the strip and the couch's faces on the timeline wait for the page to be whole (tune-in.tsx `useWhole`), so it appears once.
+  A wrapper's 4 s escape counts from when its hold lifts. Measured with reads held 15 s: every read in by 16.4 s from the tap (it was
+  about 30 s); with reads held 3 s, the bumper folds straight onto the whole page at about 4.4 s.
+- **The hold:** 1.5 s to 8 s; a tap from 1.5 s folds it; the plate's foot a faint line of the show's colour with a light sweeping
+  along it (a timer that filled up claimed progress it couldn't know: Impeccable clarify, "never invent progress").
+- **The timeline (BACKLOG 529, side by side):** the place after your episode is kept beside your chip before Tonight's card is known
+  (ruler-chips.ts keptRoom), so at 30 episodes on 390 yours, the card's and the next airing's stand side by side, all numbered, and
+  nothing moves when the card's chip comes. An own-pace Reveal has no card chip, so its kept place is a plain number.
+- **The cold read** (a fresh agent, the after frames only): the bumper's hold read as a finished title card, "nothing telling me it's
+  loading" (the sweep was white on the white plate: now the show's colour, fixed in the batch); "Loading the show…" read oddly with the
+  show's name on screen, "what is still loading?" (now "Loading what’s next…", in the batch); the timeline dropping and the mark's line
+  moving when the page comes whole (older than this round: BACKLOG 532); Watch along twice, "6 behind", "Reveal" (the words round);
+  the outline meaning both "your next" and "next to air" (the side-by-side call: listed for the user).

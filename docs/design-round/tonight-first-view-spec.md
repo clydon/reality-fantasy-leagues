@@ -14,8 +14,8 @@ the episodes; until both are in, no action is shown at all.
 | State | What you see | What you can do | Recovery / progress |
 |---|---|---|---|
 | Unknown, 0-5 s | The show bar, your mark ("Through Ep 3 · 6 behind": Home's, it can't change), the timeline drawn from data alone (no card chip), and under it a wordless bar at the buttons' height with a light sweeping along it. Nothing below: no card, no strip, no yellow. | Back, the gear, the menu, the mark's sheet, the timeline's sheet | Waits |
-| Unknown, 5-20 s | The same, "Loading the show…" in the bar (it said "Getting your games…" until the user's review: a watcher has none) | The same | Waits |
-| Unknown, 20 s on, or a read failed | "Still loading the show · Try again" | Try again: the show's reads asked again; the 20 s clock restarts | Known, or the same line |
+| Unknown, 5-20 s | The same, "Loading what's next…" in the bar (it said "Getting your games…" until the user's review: a watcher has none) | The same | Waits |
+| Unknown, 20 s on, or a read failed | "Still loading what's next · Try again" | Try again: the show's reads asked again; the 20 s clock restarts | Known, or the same line |
 | Known, none | The page as a watcher's: the start or up-next card, its words and the timeline's next chip, all at once | As today | — |
 | Known, some | The page with your games, all at once; Tune in finishes now, not before | As today | — |
 | Reveal tapped (own pace, every move in) | "Watched all of Ep 4?" · "Its results play next in your 6 games." · Yes, show me / Not yet | Yes, or Not yet (closes, nothing written) | — |
@@ -68,7 +68,7 @@ The eye's order while waiting: show bar, your mark, the timeline, the quiet grey
 in the same place, and everything under it arrives at once. The ask: a sheet, the question its title, the consequence line, Yes, show
 me (ink), Not yet.
 
-### The app's other dashed uses (listed for the user, not restyled: decision 3)
+### The app's other dashed uses (listed for the user, not restyled: decision 3; the user, 2026-12-18: "leave the other dashes alone", so they stay exactly as they are)
 
 Dashed on Tonight's timeline now means "yours, still to do". Elsewhere it means one of five things today:
 

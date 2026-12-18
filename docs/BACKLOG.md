@@ -647,19 +647,35 @@ show, the games and what scores" while your games' read is held, then it goes an
 world) as the games arrive: hold the games' place as Tonight's wait bar does (show/wait-bar.tsx). Settings (load-settings) shows "…" for
 a frame, with a shift of 0.18. The chat (load-chat, night world) drops a "Today" line once its read lands. [S · UI]
 
+**532. Tonight's mark line and timeline move when the page comes whole** (the user's review round, 2026-12-18; older than it: the same
+on 27af046f and master): while the page loads, "Through Ep 3 · 6 behind" stands alone and the timeline holds your face only; once it's
+whole, a second line ("Ep 4 to 9 are out") comes under the mark, pushing it up 10 px, and the couch's faces grow the ruler, dropping
+the track about 44 px (layout shift 0.05). The cold read: "everything moving at once is jarring". Under Tune in on a fast server nobody
+sees it; at the 8 s cap and on a fresh load they do. Hold both places from the first frame, from what's known then (the out line is
+the episodes' words; the faces' height is the couch's), or draw the line and faces from Home's read. [S · UI]
+
+**533. Tonight's own reads start when the page mounts, about 1.3 s after the tap, not at it** (the same round): the bumper starts the
+show's, your games' and the episodes' at the tap (tune-in.tsx Warm), and the page mounts under it once the scanline has passed, its
+sections' reads going then, beside the first three (one call). At the tap they'd need their keys known without the page (a copy of
+each section's, which drifts) or the page mounted before the bloom (whose clip runs on the page's thread and would stall). A second
+against today's 15 s; worth it only once the server is fast. [S · UI, data]
+
+**534. Back during Tune in's hold isn't checked** (the same round): the browser's Back while the bumper holds should leave it to fade
+when its fold finds no show header; nothing tries it. Add the case to check-tune-in.js. [S · checks]
+
+**535. One outline on the timeline means two things** (the same round's cold read): the card's chip (your next) and the next airing's
+are both outlined, and the reader had to guess which was which ("one outline style is being used for two meanings"); an own-pace
+Reveal has no card chip, so the episode after yours is a plain number there and a chip for a watcher. The user kept them side by side
+(2026-12-18); their look is the words-and-craft round's. [S · UI]
+
 **521. A face on Tonight's timeline can change colour when your games arrive** (the Tonight first-view round, 2026-12-18): the ruler
 draws faces in the colours your games give people (show/people-look.tsx), which aren't known until the games read is in, so a face
 drawn while it waits can recolour. Nothing moves or goes, but it's a change between frames (the slow filmstrip's rule). Hold the faces'
 own colour until the games are in, or give the colours from Home's read. [S · UI]
 
-**522. Tonight's own sections read only once the page appears** (the same round): the page now waits for your games and the
-episodes, then mounts Tonight's sections, whose reads (the chapters, Before you watch's plate) start only then; on a slow server that is
-a second wait, wordless (Loaded's skeleton) under the buttons. Start those reads with the page's (prefetch in useShow), so the page
-really appears once. [S · UI, data]
 
 **523. The hub's show band draws the next airing as a dashed tick** (hub/bands.tsx 168), the mark Tonight's timeline gave up on
-2026-12-18 for an outlined chip with its day (dashed now means "yours, still to do"). Give the band the same chip. The app's other
-dashed uses are listed, for the user's call, in docs/design-round/tonight-first-view-spec.md. [S · UI]
+2026-12-18 for an outlined chip with its day (dashed now means "yours, still to do"). Give the band the same chip. The app's other dashed uses stay exactly as they are (the user, 2026-12-18: "leave the other dashes alone"). [S · UI]
 
 **527. The game page's own-pace Reveal says "this game only", but your linked games on the same episode move with it** (the code review's
 fixes, 2026-12-18): its note ("Results for this game, at your own pace." / leagueReveal's "this game only", show/game-page.tsx) predates
@@ -672,11 +688,6 @@ Up next row (show/episodes.tsx 325, 327) and lineup-sheet.tsx 187 say `Airs ${ai
 next week's episode reads as tonight's. clock.ts lockTime already has the rule (the date past six days); the timeline's day uses
 ruler-chips.ts dayWord. Swap them in and re-shoot the Episodes frames. [S · UI]
 
-**529. The card's chip on Tonight's timeline carries no number when it has no room** (the code review's fixes, 2026-12-18; waits on your
-call on the side-by-side chips): ruler-chips.ts placeChips keeps yours and the next airing's where they first stood (R2: nothing drawn
-moves) and gives the card's the nearest free place within a chip's width of its tick, else a plain tick. On a 30-episode season at 390,
-through Ep 5 with Ep 6 the card's and Ep 7 next, 6 has no number (the card names it). If the side-by-side call keeps all three, the early
-two need room reserved before the card arrives. [S · UI, waiting on you]
 
 **384. A toast covers a sheet's bottom button while it's up.** Ask an AI's Copy says "Question copied. Paste it into any AI chat…"
 over the sheet's own Use this answer (the toast's floor is read outside a sheet: toast.tsx floorOf), so pasting a ready answer at
@@ -3064,3 +3075,5 @@ One line each: the number, done or dropped, and the commit or the reason.
   check-slate-midweek.js (the start at either pace, a begun game refused, the 14 to come ranked); story-slate-midweek.js's
   "confidence" at 390. Left: 389.
 - 524: done, the code review's fixes (2026-12-18): the waivers moment and the solo pool's Reveal ask first (lane tonight), with the game page's own-pace Reveal and the Episodes tab's last way in.
+- 522: done (2026-12-18, lane tonight): Tonight's sections mount hidden as the page does, so their reads run beside your games', and the page appears once, whole, behind Tune in (up to 8 s). The tap itself: 533.
+- 529: done (2026-12-18, lane tonight), the user's call "side-by-side chips are fine": the place after yours is kept beside your chip before the card arrives (ruler-chips.ts keptRoom), so all three carry their numbers at 30 episodes on 390.

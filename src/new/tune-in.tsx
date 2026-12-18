@@ -341,7 +341,9 @@ export function TuneIn() {
     if (nameBox && nameBox.width > room) els.name.style.fontSize = `${Math.max(34, Math.floor((64 * room) / nameBox.width))}px`;
     colourOf(req.seasonId, bannerSrc).then((c) => {
       els.tag.style.background = c;
-      els.gleam.style.background = `linear-gradient(90deg, transparent, ${c}, transparent)`;
+      // The track a faint line of the show's colour along the plate's foot, the light a solid run of it: seen on the white plate.
+      els.bar.style.background = `color-mix(in srgb, ${c} 28%, transparent)`;
+      els.gleam.style.background = `linear-gradient(90deg, transparent, ${c} 25%, ${c} 75%, transparent)`;
     });
     // The banner, as the whole phone shows it. When it's the very picture the card showed (a show with no backdrop; Up next, which
     // shows the backdrop already), it takes the card's own crop, so the curtain changes nothing but the light.
@@ -576,8 +578,8 @@ export function TuneIn() {
                 </span>
               </span>
             </span>
-            <span ref={barRef} data-tune-bar className="absolute inset-x-0 bottom-0 h-[3px] overflow-hidden bg-white/25 opacity-0">
-              <i ref={gleamRef} className="absolute inset-y-0 left-0 block w-1/4 bg-[linear-gradient(90deg,transparent,#5089c9,transparent)]" />
+            <span ref={barRef} data-tune-bar className="absolute inset-x-0 bottom-0 h-1 overflow-hidden bg-[#5089c9]/30 opacity-0">
+              <i ref={gleamRef} className="absolute inset-y-0 left-0 block w-2/5 bg-[linear-gradient(90deg,transparent,#5089c9_25%,#5089c9_75%,transparent)]" />
             </span>
           </span>
         </div>

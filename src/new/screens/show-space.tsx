@@ -151,7 +151,7 @@ export function useShow(seasonId: string) {
     /** Your games and the episodes are both in (none or some games): what an action is chosen from. Until then no action shows, only
      *  a placeholder holding its place (the user, 2026-12-18: the first view guessed "no games" and swapped its button 15 s later). */
     known: !!readOnly || (play.data != null && episodes.data != null),
-    /** Your games or the episodes failed to come back (Tonight's "Still loading the show · Try again"). */
+    /** Your games or the episodes failed to come back (Tonight's "Still loading what's next · Try again"). */
     stuck: !readOnly && (play.isError || episodes.isError),
     /** Ask the show's reads again. */
     retry: () => {
