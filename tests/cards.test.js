@@ -164,6 +164,14 @@ test("Home's shadow writes once: GET keeps your time zone and heals your couches
   }
 });
 
+test("Home's fallback from cards times today's read on a stopwatch of its own, so its `home` line has each step once", () => {
+  const fs = require("fs");
+  const route = fs.readFileSync(path.join(__dirname, "..", "src", "app", "api", "me", "home", "route.ts"), "utf8");
+  const on = route.slice(route.indexOf('if (flag === "on")'), route.indexOf('} else if (flag === "shadow"'));
+  assert.match(on, /home\(req, session, sw, true\)/, "the cards read is timed on the request's stopwatch");
+  assert.match(on, /return \(await home\(req, session, stopwatch\("home"\), false\)\)\.res;/, "its fallback on a fresh one, and returned there");
+});
+
 test("the engine's hash covers what a card's code imports wherever it lives, from the script's own folder, and never fails quietly", () => {
   const fs = require("fs");
   const os = require("os");

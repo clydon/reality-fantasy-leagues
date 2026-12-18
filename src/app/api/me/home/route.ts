@@ -66,6 +66,8 @@ export const GET = apiRoute(async (req) => {
       return null;
     });
     if (got) return got.res;
+    // Today's read on a stopwatch of its own: the failed read's marks are on `sw`, so its `home` line would have every step twice.
+    return (await home(req, session, stopwatch("home"), false)).res;
   } else if (flag === "shadow" && shadowNow()) {
     // Cards first: a miss settles what's due in a game (as a look at a game does today, and as `on` will), and today's read then sees the
     // same games, so a settle never shows as a difference.
