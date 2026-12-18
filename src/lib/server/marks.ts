@@ -58,8 +58,14 @@ export async function keptMarks(userId: string, seasonIds: string[], db: Queryab
   return rows as Kept[];
 }
 
-/** How far this person is on each of these seasons (seenThrough's answer), from kept marks where they hold, else worked out and kept. */
-export async function seasonMarks(userId: string, seasonIds: string[], schedules: Map<string, SeasonSchedule | undefined>): Promise<Map<string, number>> {
+/** How far this person is on each of these seasons (seenThrough's answer), from kept marks where they hold, else worked out and kept
+ *  (`readOnly`, an admin looking as them: worked out, never kept). */
+export async function seasonMarks(
+  userId: string,
+  seasonIds: string[],
+  schedules: Map<string, SeasonSchedule | undefined>,
+  o: { readOnly?: boolean } = {}
+): Promise<Map<string, number>> {
   const ids = [...new Set(seasonIds)];
   const out = new Map<string, number>();
   if (!ids.length) return out;
@@ -74,6 +80,10 @@ export async function seasonMarks(userId: string, seasonIds: string[], schedules
   // Worked out as always (each a few reads), then kept with the versions read above: a write since then leaves the row behind, so it's
   // worked out again next time, never served stale.
   const made = await Promise.all(missed.map(async (r) => [r, await seenThrough(userId, r.season_id)] as const));
+  if (o.readOnly) {
+    for (const [r, mark] of made) out.set(r.season_id, mark);
+    return out;
+  }
   const starts = await nextStarts(missed.map((r) => r.season_id as string));
   const keep = made.map(([r, mark]) => {
     out.set(r.season_id, mark);

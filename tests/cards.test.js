@@ -176,7 +176,7 @@ test("the shadow's differences: paths and the card they came from, never a value
   assert.deepEqual(differences({ seen: new Date(1) }, { seen: new Date(1).toISOString() }, where), []);
 });
 
-test("Home's shadow writes once: GET keeps your time zone and heals your couches before either way reads, and home() writes nothing", () => {
+test("Home's shadow writes once: GET keeps your time zone and heals your couches before either way reads, and home() never writes them", () => {
   const fs = require("fs");
   const route = fs.readFileSync(path.join(__dirname, "..", "src", "app", "api", "me", "home", "route.ts"), "utf8");
   const get = route.slice(route.indexOf("export const GET"), route.indexOf("async function home("));
@@ -200,6 +200,14 @@ test("Home's fallback from cards, and the shadow's sampled read, time today's re
   assert.match(shadow, /home\(req, session, null, true\)/, "the shadow's cards read isn't timed");
   assert.match(shadow, /const today = await home\(req, session, stopwatch\("home"\), false\);/, "today's read after it on a fresh one");
   assert.doesNotMatch(shadow, /home\(req, session, sw, false\)/, "never on the request's");
+});
+
+test("an admin looking as someone reads Home's cards and marks read only, and is never one the shadow samples", () => {
+  const fs = require("fs");
+  const route = fs.readFileSync(path.join(__dirname, "..", "src", "app", "api", "me", "home", "route.ts"), "utf8");
+  assert.match(route, /Cards\.readHome\(user\.id, \{ readOnly: isImpersonating\(session\) \}\)/, "the cards read");
+  assert.match(route, /seasonMarks\(user\.id, shown, schedules, \{ readOnly: isImpersonating\(session\) \}\)/, "the kept marks");
+  assert.match(route, /flag === "shadow" && !isImpersonating\(session\) && shadowNow\(\)/, "the shadow's sample");
 });
 
 test("the engine's hash covers what a card's code imports wherever it lives, from the script's own folder, and never fails quietly", () => {

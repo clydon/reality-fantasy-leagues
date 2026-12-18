@@ -51,8 +51,9 @@ import { seasonMarks } from "@/lib/server/marks";
 //
 // Cards (docs/PLAN-settle-once.md step 3): with CARDS_HOME=on your games' moves, progress and results due are read from cards
 // (home-cards.ts) instead of from every game read in full; =shadow serves today's read and, one read in twenty (CARDS_SHADOW_EVERY), makes
-// it both ways and logs `[cards] differs` with each game, seat, mark and path that differ; unset or off, today's read alone. What a read
-// writes (your time zone, a couch healed) is written once, before either way reads.
+// it both ways and logs `[cards] differs` with each game, seat, mark and path that differ; unset or off, today's read alone. What GET
+// writes itself (your time zone, a couch healed) is written once, before either way reads. An admin looking as someone (Act as them)
+// reads cards read only: a miss settles nothing and nothing is kept (cards.ts Reading); their look is never one the shadow samples.
 export const GET = apiRoute(async (req) => {
   const sw = stopwatch("home");
   const session = await requireAuthSession(req);
@@ -68,7 +69,7 @@ export const GET = apiRoute(async (req) => {
     if (got) return got.res;
     // Today's read on a stopwatch of its own: the failed read's marks are on `sw`, so its `home` line would have every step twice.
     return (await home(req, session, stopwatch("home"), false)).res;
-  } else if (flag === "shadow" && shadowNow()) {
+  } else if (flag === "shadow" && !isImpersonating(session) && shadowNow()) {
     // Cards first: a miss settles what's due in a game (as a look at a game does today, and as `on` will), and today's read then sees the
     // same games, so a settle never shows as a difference.
     const viaCards = await home(req, session, null, true).catch((e) => {
@@ -83,8 +84,11 @@ export const GET = apiRoute(async (req) => {
   return (await home(req, session, sw, false)).res;
 });
 
-/** Home's answer, today's way or through cards (`viaCards`); `body` for the shadow to compare and `where` for its log. It writes nothing:
- *  GET has. */
+/** Home's answer, today's way or through cards (`viaCards`); `body` for the shadow to compare and `where` for its log. What GET writes
+ *  itself, it doesn't. But a read settles what's due in a game, as a look at the game does: today's way the sheets still asking and the
+ *  own-pace sports games (gamesHere readies them), through cards every game whose card it makes (bots, a next episode, waivers, a
+ *  draft's pushes), and it keeps the cards and marks it makes; both stamp air times, which can deal or file what's due (air-times.ts).
+ *  Through cards, an admin looking as someone settles and keeps nothing (Reading). */
 async function home(req: Request, session: Awaited<ReturnType<typeof requireAuthSession>>, timing: ReturnType<typeof stopwatch> | null, viaCards: boolean) {
   const sw = timing ?? stopwatch("home-shadow", Infinity);
   const user = session.user;
@@ -156,7 +160,7 @@ async function home(req: Request, session: Awaited<ReturnType<typeof requireAuth
   );
   sw.mark("follows");
   // Through cards: your games' cards in one read (home-cards.ts), in place of their states.
-  const viaRead = viaCards ? Cards.readHome(user.id) : null;
+  const viaRead = viaCards ? Cards.readHome(user.id, { readOnly: isImpersonating(session) }) : null;
   viaRead?.catch(() => {}); // awaited below; a failure surfaces there
   const [headers, schedules, moves, guideHidden] = await Promise.all([
     seasonHeaders([...seasonIds, ...couchSeasonIds, ...theirs]),
@@ -168,7 +172,7 @@ async function home(req: Request, session: Awaited<ReturnType<typeof requireAuth
   // cards, kept marks (marks.ts).
   const shown = seasonIds.filter((id) => headers.has(id));
   const seenOnRead = viaCards
-    ? seasonMarks(user.id, shown, schedules).then((m) => shown.map((id) => [id, m.get(id)!] as const))
+    ? seasonMarks(user.id, shown, schedules, { readOnly: isImpersonating(session) }).then((m) => shown.map((id) => [id, m.get(id)!] as const))
     : Promise.all(shown.map(async (id) => [id, await seenThrough(user.id, id)] as const));
   seenOnRead.catch(() => {}); // awaited below; a failure surfaces there
   // Your games' states, read after dueMoves read them so each costs a hash (league-states.ts): which games the moves below are

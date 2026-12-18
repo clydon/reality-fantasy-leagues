@@ -5,7 +5,7 @@ import type { ActionItem } from "@/lib/game/action-items.js";
 import { sheetMoveText, gameQuestions, summaryOf } from "./answers";
 import type { SessionUser } from "./auth-helpers";
 import { callsMade } from "./calls";
-import { ALL, homeCards, type HomeList } from "./cards";
+import { ALL, homeCards, type HomeList, type Reading } from "./cards";
 import { pool } from "./db";
 import type { LeagueJob, LeagueMove } from "./due-moves";
 import { EVERYTHING, MEMBER_IMMEDIATE_SQL } from "./guard";
@@ -42,8 +42,9 @@ export interface HomeRead {
   made: number;
 }
 
-/** Your seat in each of your games, and its card: one read of cards for everything Home asks of your games. */
-export async function readHome(userId: string): Promise<HomeRead> {
+/** Your seat in each of your games, and its card: one read of cards for everything Home asks of your games (read only for an admin
+ *  looking as you: cards.ts Reading). */
+export async function readHome(userId: string, o: Reading = {}): Promise<HomeRead> {
   // dueMoves' own read of your seats, as it is: each game's mark is worked out from it as dueMoves works it out.
   const { rows } = await pool.query(
     `SELECT l.id, l.name, m.player_id, m.role, m.results_seen_through, ${MEMBER_IMMEDIATE_SQL} AS immediate FROM league_memberships m
@@ -63,7 +64,8 @@ export async function readHome(userId: string): Promise<HomeRead> {
         const seen = lj ? (r.results_seen_through ?? (lj.start !== null ? lj.start - 1 : null)) : r.immediate ? null : (r.results_seen_through ?? 0);
         return seen ?? ALL;
       },
-    }))
+    })),
+    o
   );
   const lists = new Map<string, HomeList>();
   const where = new Map<string, string>();

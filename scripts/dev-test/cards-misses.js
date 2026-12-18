@@ -24,7 +24,9 @@
 // the same object: commissioner-items.ts's own export, set from here, never reached cards.ts). And a seat's late moves at its own pace (worked out for one mark, as dueMoves works them out for a seat whose
 // watch mark opens them) that fail cost nothing at any other mark: stood in through state-logic.js's GhostLogic for one game of its own
 // (marked ztLate), Home's moves through cards are today's for it. And a kept mark that can't be saved (marks.ts; a person who isn't
-// there, so its row's key fails) is logged, and the mark worked out is still answered.
+// there, so its row's key fails) is logged, and the mark worked out is still answered. And an admin's look as someone (Act as them:
+// cards.ts Reading's readOnly) settles nothing and keeps nothing: a game with a write due is left as it was, and neither its card nor
+// the person's mark is kept.
 //
 //   node scripts/dev-test/cards-misses.js          make the world, check, remove it; exits 1 on a failure (prints ids, never a value)
 //   node scripts/dev-test/cards-misses.js down     remove any world a run left behind (zt-cm-*)
@@ -394,6 +396,31 @@ async function checkMisses(log = () => {}) {
     }
     if (marks) check(marks.has(w.season), "a mark whose save fails is still answered");
     check(logged.some((l) => l.startsWith("[cards] keeping marks:")), `and its failure is logged (${logged.length} lines)`);
+
+    // A read-only look (an admin's, as someone): a game with a write due (its next episode) is answered, but neither settled nor kept;
+    // nor is the person's mark.
+    const ro = (
+      await pool.query("INSERT INTO leagues (name, slug, join_code, state, created_by) VALUES ('zt cm read only', $1, $2, $3, $4) RETURNING id", [
+        `${w.slug}-read-only`,
+        `ZTCM${w.tag}R`.toUpperCase(),
+        JSON.stringify(w.due),
+        w.user,
+      ])
+    ).rows[0].id;
+    await pool.query("INSERT INTO league_memberships (league_id, user_id, player_id, role) VALUES ($1, $2, $3, 'member')", [ro, w.user, w.seat]);
+    await pool.query("DELETE FROM season_marks WHERE user_id = $1", [w.user]);
+    const roBefore = await written(ro);
+    try {
+      const looked = await homeCards([{ leagueId: ro, seat: w.seat, markOf: () => 0 }], { readOnly: true });
+      check(looked.get(`${ro}|${w.seat}`)?.made === true, "a read-only look answers a game's card");
+      const looks = await seasonMarks(w.user, [w.season], new Map(), { readOnly: true });
+      check(looks.has(w.season), "and the person's mark");
+    } catch (e) {
+      check(false, `a read-only look answers (${e.message.split("\n")[0]})`);
+    }
+    check((await written(ro)) === roBefore, `a read-only look settles nothing (game ${ro}: its state, updated_at and version as they were)`);
+    check(!(await keptFor(ro, w.seat)), `a read-only look keeps no card (game ${ro})`);
+    check(!(await pool.query("SELECT 1 FROM season_marks WHERE user_id = $1", [w.user])).rowCount, "nor the person's mark");
   } finally {
     leagueRead.settleLeague = settleLeague;
     airTimes.stampAirTimes = stampAirTimes;

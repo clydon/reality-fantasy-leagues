@@ -142,11 +142,17 @@ export async function keptCards(pairs: { leagueId: string; seat: string }[], db:
   return rows as Kept[];
 }
 
+/** How a read may write. `readOnly`: an admin looking as someone (Act as them): a miss is made of the game as it stands, never settled
+ *  first nor kept, so the look moves nothing of theirs. */
+export interface Reading {
+  readOnly?: boolean;
+}
+
 /**
  * Home's cards for these seats: each served from a kept card that still holds, else made and kept. By league and seat. A game that
  * doesn't exist has none.
  */
-export async function homeCards(wants: Want[]): Promise<Map<string, Got>> {
+export async function homeCards(wants: Want[], o: Reading = {}): Promise<Map<string, Got>> {
   const out = new Map<string, Got>();
   if (!wants.length) return out;
   const pairs = [...new Map(wants.map((w) => [pairKey(w.leagueId, w.seat), w])).values()];
@@ -180,15 +186,16 @@ export async function homeCards(wants: Want[]): Promise<Map<string, Got>> {
     }
     out.set(pairKey(w.leagueId, w.seat), { mark: h.mark, list: had.list, made: false });
   }
-  if (missed.length) for (const [k, got] of await makeCards(missed)) out.set(k, got);
+  if (missed.length) for (const [k, got] of await makeCards(missed, o)) out.set(k, got);
   return out;
 }
 
 /** A card to keep, as the insert reads it. */
 type Keep = { league_id: string; seat: string; mark: number; season_id: string | null; league_v: string; season_v: string; next_at: string | null; final: boolean; list: string };
 
-/** The misses, made and kept: each league settled once, then each of its seats' cards made from the state it's left in. */
-async function makeCards(wants: Want[]): Promise<Map<string, Got>> {
+/** The misses, made and kept: each league settled once, then each of its seats' cards made from the state it's left in (read only:
+ *  neither, `Reading`). */
+async function makeCards(wants: Want[], o: Reading = {}): Promise<Map<string, Got>> {
   const out = new Map<string, Got>();
   const byLeague = new Map<string, Want[]>();
   for (const w of wants) byLeague.set(w.leagueId, [...(byLeague.get(w.leagueId) ?? []), w]);
@@ -196,7 +203,8 @@ async function makeCards(wants: Want[]): Promise<Map<string, Got>> {
   // Whatever is due, done first (a look today does it), so the card is of the game as the next look leaves it. Never in a deleted game:
   // nobody can see it, so its bots, its next episode, its waivers and its draft's pushes wait (today's reads only read it). Its card is
   // made of it as it stands, as they read it, and a restore moves its version (0480), so the next look after one settles it.
-  const { rows: open } = await pool.query("SELECT id FROM leagues WHERE id = ANY($1::uuid[]) AND deleted_at IS NULL", [leagues]);
+  // A read-only look (an admin's, as someone) settles nothing either.
+  const { rows: open } = o.readOnly ? { rows: [] } : await pool.query("SELECT id FROM leagues WHERE id = ANY($1::uuid[]) AND deleted_at IS NULL", [leagues]);
   const before = await leagueStates(open.map((r) => r.id as string));
   // A game whose settle failed: its cards are made of it as it stands (a look's read goes on after one: readHere's catch) but never kept,
   // so the next look settles it again, as the next look at the game does today, rather than a kept card holding till its next moment.
@@ -255,7 +263,7 @@ async function makeCards(wants: Want[]): Promise<Map<string, Got>> {
       }
     })
   );
-  if (keep.length) await keepCards(keep, out);
+  if (keep.length && !o.readOnly) await keepCards(keep, out);
   return out;
 }
 
