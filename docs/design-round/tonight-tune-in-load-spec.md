@@ -75,8 +75,14 @@ there's no Back; the page with its placeholder has Back, your mark and the timel
 - **The load:** Tonight's sections mount at once, hidden (ui/loaded.tsx `hold`), so their reads go with the page's mount, about 1.3 s
   after the tap, beside your games' (one call), never after them; the strip's one read (an open vote) goes with them. The show bar's
   buttons, the strip and the couch's faces on the timeline wait for the page to be whole (tune-in.tsx `useWhole`), so it appears once.
-  A wrapper's 4 s escape counts from when its hold lifts. Measured with reads held 15 s: every read in by 16.4 s from the tap (it was
-  about 30 s); with reads held 3 s, the bumper folds straight onto the whole page at about 4.4 s.
+  A wrapper's 4 s escape counts from when its hold lifts, and Tonight's wrapper shows nothing under the placeholder while it waits
+  (never grey blocks). The start card, Seen it?, the up-next card and the strip (the show's frame, outside Tonight's wrapper) mount
+  hidden from the first frame too, reading with what Home's cache says until your games say otherwise: a wrong guess costs a read
+  (the pace world reads the watch along's card and an episode's calls it then doesn't show), never a frame. What's aired and the chat's
+  badge (who's revealed the episode after your mark) start with Tonight's, from Home's read. Measured with reads held 6 s: every read
+  Tonight shows starts within 1.4 s of the tap on both worlds, and the page is whole at 7.8 s (the night world was 12.4 s, a second
+  wave once the card knew its episode); held 15 s, about 16.5 s from the tap (it was about 30 s); held 3 s, the bumper folds straight
+  onto the whole page.
 - **The hold:** 1.5 s to 8 s; a tap from 1.5 s folds it; the plate's foot a faint line of the show's colour with a light sweeping
   along it (a timer that filled up claimed progress it couldn't know: Impeccable clarify, "never invent progress").
 - **The timeline (BACKLOG 529, side by side):** the place after your episode is kept beside your chip before Tonight's card is known

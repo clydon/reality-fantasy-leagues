@@ -679,7 +679,8 @@ function ShowMenu({ seasonId, show }: { seasonId: string; show: ShowData }) {
 /** One tab's content. Everything past Tonight is spoiler-guarded, so it carries the one spoiler chip. */
 export function TabScreen({ seasonId, tab }: { seasonId: string; tab: ShowTab }) {
   const show = useShow(seasonId);
-  if (!show.header) return show.error ? <TabError /> : <TabSkeleton />;
+  // Tonight's wait is the show bar's own placeholder, nothing under it (no grey blocks that then go).
+  if (!show.header) return show.error ? <TabError /> : tab === "tonight" ? null : <TabSkeleton />;
   // Tonight appears once, whole: its sections mount at once, hidden, so their reads run beside your games' and the episodes', not after
   // them (BACKLOG 522), and it shows only once those are in too; until then the control's placeholder holds the page, nothing under it.
   // The show's own read too (the couch on the timeline, the schedule), unless it failed: the page never appears and then changes.
