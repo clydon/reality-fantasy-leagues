@@ -984,6 +984,14 @@ CARDS_FORMAT 5 makes every kept card and mark again once (Home's production shad
   a hit; the Games tab's misses and makes it again with its column (fails if the memory isn't let go too); a game's page and the episodes
   read after a drop are today's byte for byte, each making the card again; the archive with a game at its own pace (listed first), one
   with no card (listed second) and a carded one, each over, is today's byte for byte, the carded one served from its card.
+  On a throwaway copy of `rfl_nights` (dropped after), three production builds of b765cde3 (cards off; every screen on, twice), pushes,
+  the AI keys and the outside APIs blank, ONCE_FREEZE=1: cards-proof.js `--hidden=both`, the Games tab (`games?running=1`) and the
+  archive (`archive?record=1`) **906 of 906 each** byte for byte, a game's page (`games?only=<game>`) **3,024 of 3,024**, today's read
+  never moving under it; **368 of 368 cards carded** (their episodes, games and hub parts; sport 221, the other 147 with no seat).
+  cards-others.js (the waits check): 6 flips, each changing today's answer, none different through cards. Nothing logged by any server
+  (no column on the copy was old enough to let go: cards-misses.js proves that part). Not run: cards-clock.js (neither homeList nor a
+  card's clock changed) and cards-shadow.js (the shadow's code didn't change). tsc clean, eslint the three known, `npm test` 3,153 of
+  3,154 (BACKLOG 486's).
 ## Step 4. Live nights (medium)
 
 **A correction to the first report:** it said phones could ask Vercel's network for a tiny number and leave the server alone. For a couch of
