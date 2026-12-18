@@ -128,6 +128,11 @@ old ones, or the game was never slimmed), then the commit reverts. **You'd notic
 production (`.session-loop/slim-prod-dry.ps1`: the user copies production's string in Neon, the window runs the script with it and clears
 the clipboard). The real run waits on the user's word, after a fresh backup.
 
+**2026-12-17, evening:** the push (c303be2a) reached master but wasn't built: Vercel had paused the team for the CPU limit (every page
+402 `DEPLOYMENT_DISABLED`), so step 1 isn't live until the team can deploy again (Pro is the user's call) and that commit is built. The
+dry run on production ran (the user's Copy + Enter): **42 games to slim, 34.9 MB, none kept** (19 Call it, 19 Pick'em, 2 over/unders,
+a Next drive, a 4th quarter). Slim only once step 1's code is live: the code before it would show those games without their people.
+
 ## Step 2. One call per screen, pages as plain files (medium to large)
 
 **2a. Pages are files.** Today `cookies()` in the root layout makes every page a server run: 24 of the 98 calls in the measured visit.
