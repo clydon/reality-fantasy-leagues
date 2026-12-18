@@ -14,8 +14,8 @@
 > numbers; 2a waits for a reason (it paid for Vercel's cold starts).
 > **Step 3 for Home is built** (branch `cards`, 2026-12-18; not released): migration 0480's versions, cards, your kept mark and Home read
 > through them behind `CARDS_HOME` (off until the release starts the shadow), with the code review's seven fixes (0480 changed in place:
-> it isn't on production) and the second review's six. Step 3's "3, as built for Home" has what it does, both reviews, its proofs and
-> its numbers; the other screens are next, after the main session's rehearsal and release.
+> it isn't on production), the second review's six and the third's five (0480 unchanged by them). Step 3's "3, as built for Home" has
+> what it does, the three reviews, its proofs and its numbers; the other screens are next, after the main session's rehearsal and release.
 
 **In one line:** a game is scored when something happens in it, and every look after that reads the answer.
 
@@ -271,7 +271,8 @@ archive, a game's page, the reveal) are the next steps, each behind its own sett
   saves never deadlock. Appendix A's table has every read a card's making does against what moves it. The version tables have no
   foreign keys, so deleting a game never fails moving a version of a game that's going. **What it adds to a write** (check-card-versions.js `--cost`, locally, round twenty games):
   a game's state saved changed +0.4 ms, saved unchanged +0.2 ms (the comparison of a 26 to 96 KB state), an answer +0.04 ms, a
-  seat's mark +0.12 ms.
+  seat's mark +0.12 ms. Again after the third review (on twenty zt- games holding copies of those states, on a copy made for it, a
+  build running beside it): +0.11, +0.15, +0.11 and +0.19 ms.
 - **Cards** (`game_cards`, src/lib/server/cards.ts): a card is "the game as this seat sees it through mark M", so a later screen
   keys its cards the same way; Home asks at dueMoves' mark (the seat's own reveal mark, a late joiner's start, or everything for
   someone who sees results straight away). Served while its versions match, its next moment is to come, it's of this format
@@ -352,6 +353,28 @@ made and removed by each run, which `npm test` runs):
    way reads. And differences() read a Date as an object with no keys, so two Dates always matched: it compares as served (JSON).
 6. The server's card memory capped game-and-seat pairs but kept every mark a pair was served at: one list a pair now (its latest).
 
+**The third review** (the main session's, of the whole branch at 632ddf80, 2026-12-18: what a card does after a failure; each fix has
+a check that fails before it and passes after, the first three in cards-misses.js, whose stand-in failures go through the modules
+cards.ts calls, wrapped before anything calls them, since jiti's import proxies keep the first value read):
+1. A card made after its game's settle failed was kept, so looks were hits and nothing tried the settle again till its next moment
+   (six hours at most) or a version moved. Today's Home settles only the sheets still asking (questionMoves reads each through
+   gamesHere, which readies it, caught per game: a failure leaves that sheet's move out, logged) and the own-pace sports games on
+   their seasons; dueMoves, progressOf, Weekly Calls' moves and the runner's moves only read. So a failed settle today is logged, the
+   read goes on with the game as stored, and the next request (Home's, for a sheet, or any look at the game, which readies it every
+   time) tries again. A card made after one is now treated as caught: served, never kept, so the next look settles it again.
+2. A card with no seat whose air times couldn't be stamped was kept: only a seat's moves rethrew the failure, and the runner's moves
+   and draft (`runner`, `draftSoonStamped`) were worked out on the state half stamped. It's caught whoever the card is for; what it
+   serves is still today's (the route's own stamp catch is silent).
+3. Every missed card went into one insert with a foreign key to leagues, so a game hard-deleted between the state read and the insert
+   failed it, and the read, for every game. The insert keeps only rows whose game still exists, and a failure to keep is logged and
+   leaves the made cards served, unkept.
+4. When the cards read failed and fell back, today's read added its marks to the same stopwatch, so the `home` timing line had its
+   steps twice: the fallback is timed on a fresh `home` stopwatch (tests/cards.test.js reads the route for it).
+5. check-card-versions.js `--cost` rewrote the twenty biggest real games and disabled the triggers on leagues, game_answers and
+   league_memberships in its transaction, holding their strongest lock till the rollback on the shared local database. It refuses
+   anything but `--db=restore_cards_<name>` (and a rehearsal branch), and measures on twenty zt- games of its own holding copies of
+   the biggest played games' states. The check without it, the rehearsal's, is as it was (tests/cards.test.js runs the guard).
+
 **Proof.** (1) cards-proof.js on a throwaway copy of `rfl_nights` (production's games at the 2026-12-17 backup, slimmed, and the
 standard world): everyone with a seat (eight people) at every mark from 0 to one past their last episode and at everything as it
 comes, Home asked today's way twice and through cards three ways (made, served from the database by a server that never made it,
@@ -369,6 +392,12 @@ under it, nothing caught in any server's log; (2) 191 of 191; (3) again 921 card
 10. The shadow on that build reading every time (`CARDS_SHADOW_EVERY=1`): the eight people's Home twice each logged nothing; a card
 of the standard world's alex tampered by hand (a move's words and its deadline) logged `path=moves[0].text` and
 `path=moves[0].deadline`, each with its game, seat and mark, and no value.
+After the third review's fixes (a build of 58248c7e, engine 309c92ed…, fresh copies `restore_cards_proof`, `restore_cards_clock` and
+`restore_cards_cost`, dropped after, the servers as before): (1) again **492 of 492 byte for byte**, today's read never moving under
+it, nothing caught in any server's log; (2) 191 of 191 (the rehearsal's check, without `--cost`, as it was); (3) again 921 cards,
+9,170 moments, none early; cards-misses.js 16 of 16. The shadow reading every time: everyone's Home twice (16 reads) logged nothing;
+alex's card at their current mark tampered by hand logged `path=moves[0].text` and `path=moves[0].deadline` with its game, seat and
+mark, and no value. 0480 is unchanged by the third review.
 
 **Measured** (locally, a production build): Home's read (`/api/me/home`) as alex on the standard world, 64 games, **1,109 ms of CPU
 warm today, 47 to 62 through cards**; the first read with no cards kept (all 64 made) 500 to 730 ms. `cpu-cost.js visit`, the median
