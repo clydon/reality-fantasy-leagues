@@ -227,7 +227,7 @@ test("the versions check's cost runs only on a throwaway copy made for it, and t
 });
 
 // Last: it commits its own zt- world (and removes it), through the server's own connection, which it then closes.
-test("a look never settles a deleted game, one game's failure keeps the others, Home's moves through cards are today's, and a server remembers one list a seat (scripts/dev-test/cards-misses.js, its own zt- world)", { skip: !LOCAL && "needs the local database" }, async (t) => {
+test("a look never settles a deleted game, one game's failure keeps the others, Home's moves through cards are today's, a server remembers one list a seat, and a card made after a failed settle or air-times stamp, or beside a game hard-deleted, isn't kept but the others are (scripts/dev-test/cards-misses.js, its own zt- world)", { skip: !LOCAL && "needs the local database" }, async (t) => {
   const misses = require("../scripts/dev-test/cards-misses");
   try {
     const { Client } = require("pg");
