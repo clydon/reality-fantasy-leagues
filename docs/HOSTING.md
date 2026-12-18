@@ -108,8 +108,8 @@ Read at 9:56 PM ET on the project's page. Since then, the 40 active games' store
 step 1). The one long-lived server also keeps a season's people in memory (`cast-props.ts`, checked by a 32-byte fingerprint), where
 each of Vercel's cold starts read them again. The hourly GitHub job (`reminders-waivers.yml`) reads every active game's state each
 hour while any season airs, and NFL weeks count (to Jan 10). That was 16 MB an hour before the slimming, about 6 GB of December's 41.
-It's about 2 MB an hour after, about 1.5 GB a month: a third of Free's allowance by itself. **The rule:** read the counter again after
-the NFL weekend of Dec 20 and 21. Go Free if it grew less than about 120 MB and 2.5 CU-hours a day (3.7 GB and 78 CU-hours a month).
+It's about 2 MB an hour after, about 1.5 GB a month: a third of Free's allowance by itself. **The rule:** read the counter again on Tuesday
+Dec 22, after the NFL weekend (Saturday Dec 19 to Monday night). Go Free if it grew less than about 120 MB and 2.5 CU-hours a day (3.7 GB and 78 CU-hours a month).
 Downgrading resets Free's month (Neon's plans page), so December's 41 GB doesn't count against it. Free sends no warning before a
 limit. The hourly job fails when the database is suspended (`reminders.js` exits 1), and going back to Launch restores it at once:
 no minimum, and invoices under $0.50 aren't collected.
