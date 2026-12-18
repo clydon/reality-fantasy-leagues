@@ -37,7 +37,8 @@
 // ztEpisodesOnly) keeps its card with that part `failed`; the episodes read and a game's page through cards are today's, byte for byte,
 // made and kept; and the Games tab and the episodes read missing together in one request make each card once. A finished game's card a
 // month old lets go of its column (BACKLOG 511: cards.ts dropOldViews, on the world's games alone): Home still hits it, the Games tab, a
-// game's page and the episodes read miss and make it again, and are today's.
+// game's page and the episodes read miss and make it again, and are today's. And the archive with a game at its own pace (read today's
+// way, listed first), one with no card (listed second) and a carded one, each over, is today's, byte for byte.
 //
 //   node scripts/dev-test/cards-misses.js          make the world, check, remove it; exits 1 on a failure (prints ids, never a value)
 //   node scripts/dev-test/cards-misses.js down     remove any world a run left behind (zt-cm-*)
@@ -540,7 +541,7 @@ async function checkMisses(log = () => {}) {
       return fill(pg, s, ...a);
     };
     const { seasonEpisodes, seasonEpisodesViaCards } = jiti("../../src/lib/server/season-episodes.ts");
-    const { seasonGames, seasonGamesViaCards } = jiti("../../src/lib/server/season-games.ts");
+    const { seasonGames, seasonGamesViaCards, seasonArchive, seasonArchiveViaCards } = jiti("../../src/lib/server/season-games.ts");
     const { episodesCards, gamesCards, dropOldViews } = jiti("../../src/lib/server/cards.ts");
     const { inRequest } = jiti("../../src/lib/server/request-once.ts");
     logged.length = 0;
@@ -607,6 +608,21 @@ async function checkMisses(log = () => {}) {
       const episodesDropped = await seasonEpisodesViaCards(hubUser, w.season, w.couch, {});
       check(JSON.stringify(episodesDropped) === JSON.stringify(await seasonEpisodes(hubUser, w.season, w.couch)), "so is the episodes read");
       check((await cardOf(w.games.live)).every((c) => c.view && c.fresh), "each made the card again, column and all");
+
+      // The Games tab's review, finding 3: the archive with a game at its own pace (listed first, today's way) beside one with no card
+      // (its Home part fails: listed second) and a carded one, each over after episode 1 (no waiver open past it, as a read leaves it),
+      // reads the two listings as one, and is today's.
+      const spanned = [await copyOf("paced", "ztPaced"), await copyOf("uncarded", "ztHomeOnly"), await copyOf("carded", "ztSpan")];
+      const [paced, uncarded, carded] = spanned;
+      await pool.query("UPDATE leagues SET state = jsonb_set(jsonb_set(state, '{settings,endEpisode}', '1'), '{midSeason,waivers,periods}', '[]') WHERE id = ANY($1::uuid[])", [spanned]);
+      await pool.query("UPDATE leagues SET state = jsonb_set(state, '{settings,ownPace}', 'true') WHERE id = $1", [paced]);
+      const where = new Map();
+      const archived = await seasonArchiveViaCards(hubUser, w.season, w.couch, { record: true }, { where });
+      const archiveToday = await seasonArchive(hubUser, w.season, w.couch, { record: true });
+      const inArchive = spanned.filter((id) => archiveToday.games.some((g) => g.leagueId === id)).length;
+      check(inArchive === 3, `today's archive has the three games over after episode 1 (${inArchive}: the comparison has them in it)`);
+      check(where.has(carded) && !where.has(paced) && !where.has(uncarded), "one of them served from its card, the others read today's way");
+      check(JSON.stringify(archived) === JSON.stringify(archiveToday), "the archive with a game at its own pace through cards is today's, byte for byte");
 
       // One request, both screens missing: each game's card made once (one settle each), and both answered from it. The game whose
       // Home-only part fails has no card, so the second screen tries it again (its second settle).

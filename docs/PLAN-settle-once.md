@@ -982,7 +982,8 @@ CARDS_FORMAT 5 makes every kept card and mark again once (Home's production shad
   read-only Games tab miss its own alone (both fail without the fix); a final card aged 31 days is a hit for the Games tab while
   remembered, then lets go of its column (1 of 1; a card made today keeps its own; a second drop lets go of nothing); Home's look is still
   a hit; the Games tab's misses and makes it again with its column (fails if the memory isn't let go too); a game's page and the episodes
-  read after a drop are today's byte for byte, each making the card again.
+  read after a drop are today's byte for byte, each making the card again; the archive with a game at its own pace (listed first), one
+  with no card (listed second) and a carded one, each over, is today's byte for byte, the carded one served from its card.
 ## Step 4. Live nights (medium)
 
 **A correction to the first report:** it said phones could ask Vercel's network for a tiny number and leave the server alone. For a couch of
