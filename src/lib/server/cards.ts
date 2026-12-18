@@ -85,11 +85,13 @@ export interface Got {
 }
 
 // Each server keeps the lists it has served by their card and when it was made, so a read asks the database for a card's list only when
-// it's not one this server has (as league-states.ts does for states): what Neon sends back is mostly versions.
-const memory = new Map<string, { stamp: string; list: HomeList }>();
-function remember(key: string, stamp: string, list: HomeList) {
-  memory.delete(key);
-  memory.set(key, { stamp, list: frozenForChecks(list) });
+// it's not one this server has (as league-states.ts does for states): what Neon sends back is mostly versions. By game and seat, then
+// mark; the seat least recently kept goes first.
+const memory = new Map<string, Map<number, { stamp: string; list: HomeList }>>();
+function remember(pair: string, mark: number, stamp: string, list: HomeList) {
+  const marks = memory.get(pair) ?? new Map<number, { stamp: string; list: HomeList }>();
+  memory.delete(pair);
+  memory.set(pair, marks.set(mark, { stamp, list: frozenForChecks(list) }));
   if (memory.size > MEMORY) memory.delete(memory.keys().next().value!);
 }
 
@@ -103,30 +105,43 @@ export async function homeCards(wants: Want[]): Promise<Map<string, Got>> {
   const out = new Map<string, Got>();
   if (!wants.length) return out;
   const pairs = [...new Map(wants.map((w) => [pairKey(w.leagueId, w.seat), w])).values()];
-  const known = [...memory.entries()].filter(([k]) => pairs.some((w) => k.startsWith(`${pairKey(w.leagueId, w.seat)}|`))).map(([k, v]) => `${k}|${v.stamp}`);
+  // Which cards hold, without their lists: a seat's other marks (kept a week) and the lists this server has already cost nothing.
   const { rows } = await pool.query(
-    `SELECT c.league_id, c.seat, c.mark, (extract(epoch FROM c.made_at) * 1000000)::bigint::text AS stamp, c.list->'lj' AS lj,
-            c.next_at, (c.league_v = COALESCE(lv.v, 0) AND c.season_v = COALESCE(sv.v, 0) AND (c.final OR c.engine = $3)) AS current,
-            CASE WHEN c.league_id::text || '|' || c.seat || '|' || c.mark || '|' || (extract(epoch FROM c.made_at) * 1000000)::bigint = ANY($4::text[])
-                 THEN NULL ELSE c.list END AS list
+    `SELECT c.league_id, c.seat, c.mark, (extract(epoch FROM c.made_at) * 1000000)::bigint::text AS stamp, c.list->'lj' AS lj, c.next_at,
+            (c.league_v = COALESCE(lv.v, 0) AND c.season_v = COALESCE(sv.v, 0) AND (c.final OR c.engine = $3)) AS current
        FROM unnest($1::uuid[], $2::text[]) AS k(league_id, seat)
        JOIN game_cards c ON c.league_id = k.league_id AND c.seat = k.seat
        LEFT JOIN league_versions lv ON lv.league_id = c.league_id
        LEFT JOIN season_versions sv ON sv.season_id = c.season_id`,
-    [pairs.map((w) => w.leagueId), pairs.map((w) => w.seat), ENGINE, known]
+    [pairs.map((w) => w.leagueId), pairs.map((w) => w.seat), ENGINE]
   );
   const now = Date.now();
-  const missed: Want[] = [];
+  const hits = new Map<Want, { mark: number; stamp: string }>();
   for (const w of pairs) {
     const hit = rows.find((r) => r.league_id === w.leagueId && r.seat === w.seat && r.current && (r.next_at === null || new Date(r.next_at).getTime() > now) && w.markOf(r.lj) === r.mark);
-    const key = hit ? `${pairKey(w.leagueId, w.seat)}|${hit.mark}` : "";
-    const list = hit ? ((hit.list as HomeList | null) ?? (memory.get(key)?.stamp === hit.stamp ? memory.get(key)!.list : null)) : null;
-    if (!hit || !list) {
+    if (hit) hits.set(w, { mark: hit.mark, stamp: hit.stamp });
+  }
+  // The lists of the hits this server doesn't have (after a restart, or a card made by another): asked for by card and when it was made.
+  const ask = [...hits].filter(([w, h]) => memory.get(pairKey(w.leagueId, w.seat))?.get(h.mark)?.stamp !== h.stamp);
+  if (ask.length) {
+    const { rows: lists } = await pool.query(
+      `SELECT c.league_id, c.seat, c.mark, (extract(epoch FROM c.made_at) * 1000000)::bigint::text AS stamp, c.list
+         FROM unnest($1::uuid[], $2::text[], $3::int[]) AS k(league_id, seat, mark)
+         JOIN game_cards c ON c.league_id = k.league_id AND c.seat = k.seat AND c.mark = k.mark`,
+      [ask.map(([w]) => w.leagueId), ask.map(([w]) => w.seat), ask.map(([, h]) => h.mark)]
+    );
+    for (const r of lists) remember(pairKey(r.league_id, r.seat), r.mark, r.stamp, r.list as HomeList);
+  }
+  const missed: Want[] = [];
+  for (const w of pairs) {
+    const h = hits.get(w);
+    const had = h ? memory.get(pairKey(w.leagueId, w.seat))?.get(h.mark) : undefined;
+    // A card remade between the two reads is a miss this time: its list isn't the one whose versions held.
+    if (!h || !had || had.stamp !== h.stamp) {
       missed.push(w);
       continue;
     }
-    if (hit.list) remember(key, hit.stamp, list);
-    out.set(pairKey(w.leagueId, w.seat), { mark: hit.mark, list: frozenForChecks(list), made: false });
+    out.set(pairKey(w.leagueId, w.seat), { mark: h.mark, list: had.list, made: false });
   }
   if (missed.length) for (const [k, got] of await makeCards(missed)) out.set(k, got);
   return out;
@@ -192,7 +207,7 @@ async function makeCards(wants: Want[]): Promise<Map<string, Got>> {
     );
     for (const r of rows) {
       const got = out.get(pairKey(r.league_id, r.seat));
-      if (got) remember(`${pairKey(r.league_id, r.seat)}|${r.mark}`, r.stamp, got.list);
+      if (got) remember(pairKey(r.league_id, r.seat), r.mark, r.stamp, got.list);
     }
     // A seat's cards at marks it's moved past, a week old: let go (storage: about one card a seat). A fresh one is left, for someone
     // sharing the seat at another mark.

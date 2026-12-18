@@ -16,7 +16,8 @@
 //                                           [--keep] [--out=<file.json>] [--urls=<file.json>] [--budget=write]
 // It builds .next-prod first when the code changed since it was built (e2e-serve.js build, about 70 s), serves it itself (its own port,
 // the AI keys blank, the database through the proxy, sports through the stand-in) and stops it at the end. The world goes down after;
-// --keep leaves it. --budget=write sets each ceiling to this run's number and a quarter more (after a change meant to cost less: the
+// Its server reads cards (CARDS_HOME=on, PLAN-settle-once step 3) unless the environment says CARDS_HOME=off.
+// --keep leaves it. --budget=write sets each ceiling to this run's number and a quarter more, never above the one it had (after a change meant to cost less: the
 // plan's steps lower them). --urls writes each step's calls (method, path and query, the last pass's) for cpu-cost.js read and same
 // to ask one at a time; with --keep the world they ask about stays. Local database only. Never run beside another check on
 // new-fixture's couch (zt_nd_). VISIT_DEBUG=1 prints every request the phone makes, with its pass and step.
@@ -78,7 +79,9 @@ async function serve(port, inspect, env) {
   const log = fs.openSync(path.join(ROOT, DIST, `visit-${port}.log`), "w");
   const child = spawn(process.execPath, [`--inspect=127.0.0.1:${inspect}`, require.resolve("next/dist/bin/next", { paths: [ROOT] }), "start", "-p", String(port)], {
     cwd: ROOT,
-    env: { ...process.env, ...BLANK, NEXT_DIST_DIR: DIST, BETTER_AUTH_URL: `http://localhost:${port}`, ...env },
+    // Cards on (PLAN-settle-once step 3): the budget is the plan's, as each screen moves over. CARDS_HOME=off in the environment
+    // measures today's read instead.
+    env: { ...process.env, ...BLANK, CARDS_HOME: process.env.CARDS_HOME ?? "on", NEXT_DIST_DIR: DIST, BETTER_AUTH_URL: `http://localhost:${port}`, ...env },
     stdio: ["ignore", log, log],
   });
   for (const t = Date.now(); Date.now() - t < 90_000; await new Promise((r) => setTimeout(r, 500))) {
@@ -275,9 +278,10 @@ async function visit() {
     }
     for (const r of result) console.log(`  ${r.step}: ${r.by.map(([k, n]) => `${n}x ${k}`).join(", ")}`);
     if (opt("budget") === "write") {
-      const up = (v, k) => (k === "calls" ? Math.max(v + 2, Math.ceil(v * 1.25)) : Math.ceil(Math.max(v * 1.25, v + (k === "cpuMs" ? 200 : 5))));
-      const steps = Object.fromEntries([...result, total].map((r) => [r.step, Object.fromEntries(keys.map((k) => [k, up(r[k], k)]))]));
-      fs.writeFileSync(BUDGET, `${JSON.stringify({ note: "cpu-visit.js's ceilings: this world's visit as last measured (each step's median of its passes), a quarter more, and at least 200 ms of CPU more. Lower them as the plan's steps cost less (--budget=write).", written: REAL_NOW.toISOString().slice(0, 10), steps }, null, 2)}\n`);
+      // Never raised by a rewrite: each the lower of the old ceiling and this run's (a step this change didn't touch keeps its own).
+      const up = (v, k, step) => Math.min(budget.steps[step]?.[k] ?? Infinity, k === "calls" ? Math.max(v + 2, Math.ceil(v * 1.25)) : Math.ceil(Math.max(v * 1.25, v + (k === "cpuMs" ? 200 : 5))));
+      const steps = Object.fromEntries([...result, total].map((r) => [r.step, Object.fromEntries(keys.map((k) => [k, up(r[k], k, r.step)]))]));
+      fs.writeFileSync(BUDGET, `${JSON.stringify({ note: "cpu-visit.js's ceilings: this world's visit as last measured (each step's median of its passes), a quarter more, and at least 200 ms of CPU more; never raised by a rewrite (each the lower of the old and the new). Lower them as the plan's steps cost less (--budget=write).", written: REAL_NOW.toISOString().slice(0, 10), steps }, null, 2)}\n`);
       console.log(`\n[visit] ceilings written to ${path.relative(ROOT, BUDGET)}`);
     }
     if (opt("urls")) {

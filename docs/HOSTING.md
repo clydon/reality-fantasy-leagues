@@ -133,6 +133,27 @@ Local CPU (a desktop core); Oracle's micro runs it several times slower. Home is
 most of the calls left are Next's prefetches of linked pages (2a's). The first table this section had (2026-12-18, earlier) was taken
 with every page's timers held a month by the slate's clock, so it missed the prefetches and a batched read: this one replaces it.
 
+Then step 3's Home (PLAN-settle-once, cards: `CARDS_HOME=on`, which the visit's server now runs with unless told otherwise), measured
+the same day against today's code, the median of three passes:
+
+| Step | Calls | Server CPU | To the phone | From the database |
+| --- | --- | --- | --- | --- |
+| Open Home | 15 → 15 | 1,858 → 875 ms | 24 → 26 KB | 612 → 266 KB |
+| Open the show | 14 → 14 | 1,343 → 1,578 ms | 38 → 38 KB | 561 → 560 KB |
+| Its Games tab | 4 → 4 | 250 → 312 ms | 7 → 7 KB | 38 → 38 KB |
+| A game | 4 → 4 | 63 → 46 ms | 5 → 5 KB | 35 → 35 KB |
+| The NFL slate | 18 → 18 | 249 → 328 ms | 13 → 15 KB | 109 → 109 KB |
+| Back to Home | 12 → 12 | 78 → 109 ms | 5 → 5 KB | 3 → 3 KB |
+| **The visit** | **67 → 67** | **3,841 → 3,248 ms** | **92 → 96 KB** | **1,358 → 1,011 KB** |
+
+Home's own read (`/api/me/home`) is 62 ms of its step now, against about 1.1 s: its games' moves, progress and results due come from
+kept cards, and Neon sends versions, not states. The other steps don't read cards: their moves are the passes' noise (a step's CPU
+moves by a hundred milliseconds or more from pass to pass). With `CARDS_HOME=off` the same build costs what today's code does (3,938
+ms and 1,359 KB for the visit, open Home 1,906 ms), so the old read stays one setting away for nothing. What's left of Home's step:
+the screen's batch (156 ms, the hub's standings 126 of it, step 3's next screen) and Next's ten prefetches of linked pages (2a's). The
+first look with no cards kept costs 500 to 730 ms (64 made). The ceilings in visit-budget.json are this run's, never raised by a
+rewrite.
+
 Snapshot **2026-10-24**. Neon's numbers are since its period start (Sep 30); Vercel's are its current cycle.
 
 | Limit | Free allowance | Used | Notes |

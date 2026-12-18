@@ -508,6 +508,22 @@ the app should still do. Meanwhile check-night-asks.js covers the night's asks, 
 
 ### Small engine and server fixes
 
+**500. A season's schedule works out every episode's air time on every read** (found 2026-12-18 with PLAN-settle-once step 3's Home:
+about 7 of the 62 ms Home's warm read costs through cards, and more on a screen with more seasons). schedule.ts readSchedules calls
+air-schedule.js episodeAirTime for each episode of each season asked, each time; the answer moves only with the season's rows (its
+version, migration 0480) and the clock (a season with no count lists eight days ahead). Keep each server's copy by the season's
+version and the next moment it could change, as cards are kept. [S · server]
+
+**501. leagueStates copies every state it hands out, whole, every call** (found 2026-12-18 with PLAN-settle-once step 3: `structuredClone`
+was 60% of Home's CPU before cards, called four times a read over the same 64 games). Each screen that moves to cards stops paying it;
+until then Tonight, the Games tab, the archive and the stats read many games and copy each. A copy only for callers that change what
+they read (stampAirTimes, tidying), or a frozen shared one for those that don't (ONCE_FREEZE already finds a writer). [M · server]
+
+**502. Cards nobody reads any more are never let go** (PLAN-settle-once step 3, 2026-12-18). A seat's cards at marks it's moved past go a
+week on when it keeps a newer one, and a game's go with it, but a seat nobody opens again (someone who stopped coming, a game deleted
+softly) keeps its last for good: bounded by the seats (a card is about 700 bytes), so harmless now. Once `view` is kept (12 to 35 KB) a
+sweep of cards not made for 90 days belongs in the hourly job. [S · server]
+
 **486. The spec doesn't know two settings real games have.** game-spec.test.js ("every league in the local database round-trips through its
 spec") fails on a copy of production: `settings.about` and `settings.aboutOf` (a typed game's own sentence, game-rules.ts) are in neither
 OWNED nor OUTSIDE (game-spec/settings.js). It passes on the lanes' databases, which hold no such game. Say which list they belong to. [S · engine]
