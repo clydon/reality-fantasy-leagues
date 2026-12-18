@@ -106,6 +106,39 @@ async function costOn(c, some, made, tables) {
   }
 }
 
+/** 0480's way back (card-switch.ts, CARDS_VERSIONS): its triggers off and on again as the role this database is reached with (on the
+ *  rehearsal branch, Neon's own: the tables' owner, not a superuser), in a transaction that's rolled back. Each try a savepoint: a table
+ *  another write holds fails it at once (NOWAIT), as it would the app's, which tries again. */
+async function wayBack(c) {
+  const turn = async (on) => {
+    for (let i = 0; i < 20; i++) {
+      await c.query("SAVEPOINT zt_way_back");
+      try {
+        const did = (await c.query("SELECT cards_versions($1) AS did", [on])).rows[0].did;
+        await c.query("RELEASE SAVEPOINT zt_way_back");
+        return did;
+      } catch (e) {
+        await c.query("ROLLBACK TO SAVEPOINT zt_way_back");
+        if (e.code !== "55P03") throw e;
+        await new Promise((r) => setTimeout(r, 250));
+      }
+    }
+    return "busy";
+  };
+  const off = async () => Number((await c.query("SELECT count(*) AS n FROM pg_trigger WHERE NOT tgisinternal AND tgname LIKE 'cards\\_%' AND tgenabled = 'D'")).rows[0].n);
+  try {
+    await c.query("BEGIN");
+    const total = Number((await c.query("SELECT count(*) AS n FROM pg_trigger WHERE NOT tgisinternal AND tgname LIKE 'cards\\_%'")).rows[0].n);
+    check((await turn(false)) === "off" && (await off()) === total && !(await c.query("SELECT cards_versions_on() AS on")).rows[0].on, "the way back: cards_versions(false) turns every trigger of 0480 off", `${total}`);
+    check((await turn(true)) === "on" && (await off()) === 0 && (await c.query("SELECT cards_versions_on() AS on")).rows[0].on, "and cards_versions(true) on again");
+    await c.query("ROLLBACK");
+    check((await off()) === 0, "and after the rollback they stand on, as they were");
+  } catch (e) {
+    check(false, "the way back threw", e.message);
+    await c.query("ROLLBACK").catch(() => {});
+  }
+}
+
 (async () => {
   const pool = new Pool({ connectionString: url, max: 1 });
   const c = await pool.connect();
@@ -115,6 +148,7 @@ async function costOn(c, some, made, tables) {
     const ran = await checkCards(c, check, (line) => console.log(`[card versions] note  ${line}`));
     if (!ran) failures++;
     await c.query("ROLLBACK");
+    if (ran) await wayBack(c);
     c.release();
     if (ran && costing) await cost(pool);
   } catch (e) {
