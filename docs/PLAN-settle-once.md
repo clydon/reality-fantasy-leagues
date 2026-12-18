@@ -9,6 +9,8 @@
 > **Step 4a is live** (d35de15a, released 2026-12-17 23:27 ET on the user's "yes, keep 15 s, rehearse it, then push and release"):
 > migration 0479 rehearsed first on the Neon branch `rehearse-nights-2026-12-17` (applied; its 23 trigger checks passed, rolled back),
 > `pre-nights-2026-12-17` kept 7 days to go back to. Step 4's "4a, as built" has what it does and its numbers.
+> **Step 0.3 and 2b are built** (branch `live-nights`, 2026-12-18, the user's "start with 0.3 then 2b"): not pushed. Step 2's "2b, as
+> built" has what changed from the design below and its numbers; 2a waits for a reason (it paid for Vercel's cold starts).
 
 **In one line:** a game is scored when something happens in it, and every look after that reads the answer.
 
@@ -171,6 +173,27 @@ small machine (1/8 of a core guaranteed) cold Home reads had taken 17 to 35 s: t
 **Proof:** each part equals its own route's answer (`cpu-cost.js same`, part by part); the door test; sign in, sign out, sign in as someone
 else, view-as and acting-as walked at 390; the installed app opened offline and after a deploy. **Back out:** a flag per screen.
 **You'd notice:** a tap opens the page at once, and a page fills in one go.
+
+### 2b, as built (branch `live-nights`, 2026-12-18)
+
+- **A batcher, not a call per screen.** The data layer's `get` (src/new/data.ts) sends the reads started in the same turn as one
+  `GET /api/screen?p=...&p=...`, by each part's own route address (src/lib/screen-parts.ts lists the routes that may go together). The
+  server answers each part by that route's own handler inside one request (src/app/api/screen/route.ts). It does what the design asked
+  with less: no list of parts per screen to keep, the queries' keys untouched, no hold on the parts while a screen's call is out, every
+  screen at once (a save's broad refresh is one call too), and a part's answer its route's own by construction. A read alone goes alone.
+- **Each shared read once a request** (src/lib/server/request-once.ts, opened by apiRoute, shared by a part inside a screen's call): the
+  session, the couch, your mark, the season's schedule, the games list, each game read in full (ready and walked) and each game's view.
+  A kept answer is shared, so nobody may change one in place: `ONCE_FREEZE=1` freezes them deep for the checks.
+- **Dropped:** Tonight's `polls` read waits on its rows (switched off: `more`).
+- **Back out:** `SCREEN_CALLS=off` on the server: the call answers `{ off: true }` and the phone reads each part on its own for the page.
+- **Proof:** `cpu-cost.js same` (20 paths as four people, kept answers frozen: 0 of 80 different) and `cpu-cost.js screen` (Tonight's 18
+  parts of one call against their own routes: 0 of 72 different); `npm test`; check-night-asks.js passes; the off switch checked.
+- **Measured** (`cpu-cost.js visit`, a fresh phone a pass, the median of three): opening the show 30 to 14 calls, 2,267 to 1,391 ms of
+  CPU, 994 to 561 KB from the database; the whole visit 90 to 67 calls, 5,114 to 3,876 ms, 1,905 to 1,359 KB. Tonight's 18 parts in one
+  call cost 871 ms against about 1,700 one at a time (11 first-view parts: 624 against 1,279).
+- **Left:** Home is one heavy read (`/api/me/home`, about 1.9 s of a fresh phone's 2 s): step 3's. Most remaining calls are Next's
+  prefetches of linked pages (a Home prefetches ten): 2a's, if they come to matter. The sports league's routes aren't parts yet (its
+  page asks 11), nor is the below-the-fold split (Tonight's parts all mount at once, so they go in one call anyway).
 
 ## Step 3. Cards (large, the heart)
 

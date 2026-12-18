@@ -494,6 +494,11 @@ step R3's `rulebooks-flag.js check` (would each league score the same with the r
 each time, the flag being off. Say whether the flag's question is still open: if not, take both steps out of the rehearsal; if it is, the
 differing leagues are the list to work through. [S · engine]
 
+**491. Two more checks fail on master too** (found 2026-12-18 with PLAN-settle-once step 2b). check-new-hub.js: "On now is real: riley is
+watching ZT Survivor, Episode 4 (no Preview)", then a wait for a poster's `[data-best]` (line 454) that times out. check-waivers-ui.js
+stops at its first step, the classic wizard's "Competitive" radio, which today's Start a game doesn't have. Bring each up to today's
+screens, or retire the one the new design replaced. [S · checks]
+
 **489. check-new-watch-along.js is behind the watch along's redesigns** (found 2026-12-18 with PLAN-settle-once step 4a; the same on
 master's code). Its API half passes. Its browser half fails three checks on both: the end screen's "Reveal your scores first, no React with a
 GIF yet" (the end now offers Reveal Episode 4 and How was it?), "the screen let go" on Close (`window.__wake` has no "released"), and it stops

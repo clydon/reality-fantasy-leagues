@@ -117,20 +117,21 @@ no minimum, and invoices under $0.50 aren't collected.
 **The visit's budget** (PLAN-settle-once step 0.3, 2026-12-18): `node scripts/dev-test/cpu-cost.js visit` walks a phone through
 Home, a show, its Games tab, a game, an NFL slate and Home again, on a production build and a standard world (short-games-fixture.js's
 couch, about 60 games, and nfl-slate-fixture.js's slate), with each step against its ceiling (scripts/dev-test/visit-budget.json).
-Today, warm server, each pass on a fresh phone (the median of three):
+A warm server, each pass on a fresh phone (the median of three), before and after step 2b (one call per screen):
 
 | Step | Calls | Server CPU | To the phone | From the database |
 | --- | --- | --- | --- | --- |
-| Open Home | 5 | 1,625 ms | 16 KB | 521 KB |
-| Open the show | 23 | 1,969 ms | 43 KB | 994 KB |
-| Its Games tab | 3 | 219 ms | 6 KB | 65 KB |
-| A game | 5 | 812 ms | 22 KB | 304 KB |
-| The NFL slate | 14 | 234 ms | 6 KB | 19 KB |
-| Back to Home | 10 | 345 ms | 8 KB | 172 KB |
-| **The visit** | **60** | **5,204 ms** | **101 KB** | **2,075 KB** |
+| Open Home | 21 → 15 | 2,063 → 1,969 ms | 26 → 26 KB | 698 → 613 KB |
+| Open the show | 30 → 14 | 2,267 → 1,391 ms | 45 → 38 KB | 994 → 561 KB |
+| Its Games tab | 5 → 4 | 235 → 141 ms | 7 → 7 KB | 65 → 38 KB |
+| A game | 4 → 4 | 64 → 47 ms | 5 → 5 KB | 35 → 35 KB |
+| The NFL slate | 18 → 18 | 360 → 266 ms | 13 → 15 KB | 110 → 109 KB |
+| Back to Home | 12 → 12 | 125 → 62 ms | 4 → 4 KB | 3 → 3 KB |
+| **The visit** | **90 → 67** | **5,114 → 3,876 ms** | **100 → 95 KB** | **1,905 → 1,359 KB** |
 
-Local CPU (a desktop core); Oracle's micro runs it several times slower. Opening the show and Home are most of it, and the database
-sends twenty times what reaches the phone: what steps 2b and 3 are for.
+Local CPU (a desktop core); Oracle's micro runs it several times slower. Home is now mostly one read (`/api/me/home`, step 3's), and
+most of the calls left are Next's prefetches of linked pages (2a's). The first table this section had (2026-12-18, earlier) was taken
+with every page's timers held a month by the slate's clock, so it missed the prefetches and a batched read: this one replaces it.
 
 Snapshot **2026-10-24**. Neon's numbers are since its period start (Sep 30); Vercel's are its current cycle.
 
