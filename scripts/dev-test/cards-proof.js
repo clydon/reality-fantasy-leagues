@@ -203,7 +203,7 @@ function differences(a, b, path = "", game = "") {
     // What was carded: the cards kept on the copy, by each screen's part and how it says it's served (null: from the card; else the
     // reason it's read today's way; "none": the part wasn't made). Counts only.
     const { rows: parts } = await db.query(
-      `SELECT p.part, COALESCE(c.list->p.part->>'today', CASE WHEN c.list->p.part = 'null'::jsonb THEN 'no seat' WHEN c.list ? p.part THEN 'carded' ELSE 'none' END) AS how,
+      `SELECT p.part, COALESCE(c.list::jsonb->p.part->>'today', CASE WHEN c.list::jsonb->p.part = 'null'::jsonb THEN 'no seat' WHEN c.list::jsonb ? p.part THEN 'carded' ELSE 'none' END) AS how,
               count(*)::int AS n
          FROM game_cards c, unnest(ARRAY['hub', 'sport', 'games', 'episodes']) AS p(part) GROUP BY 1, 2 ORDER BY 1, 2`
     );
