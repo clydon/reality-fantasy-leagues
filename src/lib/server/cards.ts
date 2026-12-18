@@ -9,6 +9,7 @@ import type { LeagueState } from "@/lib/game/types";
 import { ownKindOf } from "@/lib/sports/own-calls";
 import { keepsAnswers } from "./answer-points";
 import { stampAirTimes } from "./air-times";
+import { versionsGeneration, versionsOn } from "./card-switch";
 import { pool } from "./db";
 import { oneAtATime, settleLeague } from "./league-read";
 import { leagueStates } from "./league-states";
@@ -97,7 +98,10 @@ export interface Got {
 // it's not one this server has (as league-states.ts does for states): what Neon sends back is mostly versions. One list a game and seat,
 // its latest mark's (a seat moves on, so an older mark is rarely asked again; someone sharing the seat at another mark has theirs read
 // again), MEMORY of them at most (a few MB): the seat least recently kept goes first. Production is a 1 GB machine.
+// Let go whenever whether the versions are on changes (card-switch.ts): a list remembered from before they went off would be served
+// against versions that didn't move while they were.
 const memory = new Map<string, { mark: number; stamp: string; list: HomeList }>();
+let memoryOf = versionsGeneration();
 function remember(pair: string, mark: number, stamp: string, list: HomeList) {
   memory.delete(pair);
   memory.set(pair, { mark, stamp, list: frozenForChecks(list) });
@@ -155,6 +159,10 @@ export interface Reading {
 export async function homeCards(wants: Want[], o: Reading = {}): Promise<Map<string, Got>> {
   const out = new Map<string, Got>();
   if (!wants.length) return out;
+  if (memoryOf !== versionsGeneration()) {
+    memory.clear();
+    memoryOf = versionsGeneration();
+  }
   const pairs = [...new Map(wants.map((w) => [pairKey(w.leagueId, w.seat), w])).values()];
   // Which cards hold, without their lists: a seat's other marks (kept a week) and the lists this server has already cost nothing.
   const rows = await keptCards(pairs);
@@ -566,6 +574,14 @@ export function nextMoment(things: unknown[], now: number): number | null {
 export function cardsFlag(name: string): "on" | "shadow" | "off" {
   const v = (process.env[name] ?? "").trim().toLowerCase();
   return v === "on" ? "on" : v === "shadow" ? "shadow" : "off";
+}
+
+/** A screen's setting as it may be served: cardsFlag's, but "off" while 0480's versions are off (card-switch.ts: CARDS_VERSIONS=off, or
+ *  its triggers turned off by hand), since a card can't tell then that it's stale. Shadow too: it would keep such cards and log
+ *  differences that aren't. Reads the database at most once a minute, and not at all for a screen that's off. */
+export async function cardsMode(name: string): Promise<"on" | "shadow" | "off"> {
+  const flag = cardsFlag(name);
+  return flag !== "off" && (await versionsOn()) ? flag : "off";
 }
 
 /** Whether this read is one the shadow checks: one in CARDS_SHADOW_EVERY (twenty). */

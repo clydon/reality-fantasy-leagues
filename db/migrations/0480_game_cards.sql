@@ -442,3 +442,47 @@ CREATE TRIGGER cards_bump_user AFTER INSERT OR DELETE ON league_memberships FOR 
 DROP TRIGGER IF EXISTS cards_bump_user_moved ON league_memberships;
 CREATE TRIGGER cards_bump_user_moved AFTER UPDATE ON league_memberships FOR EACH ROW
   WHEN (cards_changed(to_jsonb(OLD), to_jsonb(NEW), ARRAY['explainer_seen_at'])) EXECUTE FUNCTION cards_seat_user();
+
+-- The way back (docs/PLAN-settle-once.md step 3's Back out), with no migration and no release: cards_versions(false) disables every
+-- trigger above, so a write costs what it did before 0480 (none fires: nothing compared, noted or moved), whoever writes it (the app,
+-- the hourly job on GitHub, a hand in the console). cards_versions(true) enables them again and, when any was off, empties game_cards
+-- and season_marks in the same transaction: no version moved while they were off, so no card or kept mark made before can be trusted,
+-- and each is made again at its next look. It's the database's own state, not a session's setting, so it holds for every connection,
+-- a pooled one (Neon's pooler keeps no session setting between transactions and passes no startup options) or a direct one.
+-- Every table it changes is locked at once or not at all (NOWAIT: never queued behind a write, nor a write behind it; the caller tries
+-- again), and only when the triggers don't already stand as asked. Run alone, never inside a transaction with writes of its own
+-- (their noting would be pending at the commit). It needs the tables' owner (the role migrations run as). Says what it did: 'on' or
+-- 'off', or 'already on' / 'already off'. The app sets it as its server starts, from CARDS_VERSIONS (src/lib/server/card-switch.ts).
+CREATE OR REPLACE FUNCTION cards_versions(turn_on BOOLEAN) RETURNS TEXT AS $$
+DECLARE
+  t RECORD;
+  tables TEXT;
+BEGIN
+  SELECT string_agg(DISTINCT format('%I.%I', n.nspname, c.relname), ', ') INTO tables
+    FROM pg_trigger g JOIN pg_class c ON c.oid = g.tgrelid JOIN pg_namespace n ON n.oid = c.relnamespace JOIN pg_proc p ON p.oid = g.tgfoid
+   WHERE NOT g.tgisinternal AND g.tgname LIKE 'cards\_%' AND p.proname LIKE 'cards\_%' AND (g.tgenabled = 'D') = turn_on;
+  IF tables IS NULL THEN RETURN CASE WHEN turn_on THEN 'already on' ELSE 'already off' END; END IF;
+  EXECUTE 'LOCK TABLE ' || tables || ' IN SHARE ROW EXCLUSIVE MODE NOWAIT';
+  FOR t IN
+    SELECT n.nspname, c.relname, g.tgname
+      FROM pg_trigger g JOIN pg_class c ON c.oid = g.tgrelid JOIN pg_namespace n ON n.oid = c.relnamespace JOIN pg_proc p ON p.oid = g.tgfoid
+     WHERE NOT g.tgisinternal AND g.tgname LIKE 'cards\_%' AND p.proname LIKE 'cards\_%' AND (g.tgenabled = 'D') = turn_on
+     ORDER BY 1, 2, 3
+  LOOP
+    EXECUTE format('ALTER TABLE %I.%I %s TRIGGER %I', t.nspname, t.relname, CASE WHEN turn_on THEN 'ENABLE' ELSE 'DISABLE' END, t.tgname);
+  END LOOP;
+  IF turn_on THEN
+    DELETE FROM game_cards;
+    DELETE FROM season_marks;
+  END IF;
+  RETURN CASE WHEN turn_on THEN 'on' ELSE 'off' END;
+END
+$$ LANGUAGE plpgsql;
+
+-- Whether the versions are on: every trigger above enabled. The app serves no card or kept mark otherwise (card-switch.ts).
+CREATE OR REPLACE FUNCTION cards_versions_on() RETURNS BOOLEAN AS $$
+  SELECT NOT EXISTS (
+    SELECT 1 FROM pg_trigger g JOIN pg_proc p ON p.oid = g.tgfoid
+     WHERE NOT g.tgisinternal AND g.tgname LIKE 'cards\_%' AND p.proname LIKE 'cards\_%' AND g.tgenabled = 'D'
+  );
+$$ LANGUAGE sql STABLE;

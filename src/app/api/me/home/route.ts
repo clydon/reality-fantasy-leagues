@@ -25,7 +25,7 @@ import { isImpersonating, requireAuthSession } from "@/lib/server/auth-helpers";
 import { withThemeCookie } from "@/lib/server/appearance";
 import { DEFAULT_THEME, isTheme } from "@/lib/appearance";
 import { stopwatch } from "@/lib/server/timing";
-import { cardsFlag, differences, shadowNow } from "@/lib/server/cards";
+import { cardsMode, differences, shadowNow } from "@/lib/server/cards";
 import * as Cards from "@/lib/server/home-cards";
 import { seasonMarks } from "@/lib/server/marks";
 
@@ -60,7 +60,7 @@ export const GET = apiRoute(async (req) => {
   sw.mark("auth");
   // BACKLOG 343: each await below is a round trip to the database on production; what doesn't wait on another goes side by side.
   await Promise.all([isImpersonating(session) ? null : keepTimeZone(session.user.id, new URL(req.url).searchParams.get("tz")), healCouches(session.user.id)]);
-  const flag = cardsFlag("CARDS_HOME");
+  const flag = await cardsMode("CARDS_HOME");
   if (flag === "on") {
     const got = await home(req, session, sw, true).catch((e) => {
       console.error("[cards] home fell back to today's read:", e);

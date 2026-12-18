@@ -281,6 +281,21 @@ test("writes that move the same versions in opposite orders, side by side, never
   assert.deepEqual({ deadlocks: r.deadlocks, failures: r.failures }, { deadlocks: 0, failures: 0 });
 });
 
+// It turns 0480's triggers off and on again inside a transaction it rolls back, on the version checks' zt- world.
+test("0480's way back: CARDS_VERSIONS turns its triggers off (no version moves, no card served) and on again (every kept card and mark let go), and a busy table makes it give up at once (scripts/dev-test/card-switch.js, rolled back)", { skip: !LOCAL && "needs the local database" }, async (t) => {
+  const { checkSwitch } = require("../scripts/dev-test/card-switch");
+  const failed = [];
+  let ran;
+  try {
+    ran = await checkSwitch((ok, what, detail) => ok || failed.push(`${what} (${detail})`), (line) => t.diagnostic(line));
+  } catch (e) {
+    if (/ECONNREFUSED|ENOTFOUND/.test(e.code || e.message)) return t.skip(`local database not reachable: ${e.code || e.message}`);
+    throw e;
+  }
+  if (!ran) return t.skip("migration 0480 not applied here");
+  assert.deepEqual(failed, []);
+});
+
 // Last: it commits its own zt- world (and removes it), through the server's own connection, which it then closes.
 test("a look never settles a deleted game, one game's failure keeps the others, Home's moves through cards are today's, a server remembers one list a seat, and a card made after a failed settle or air-times stamp, or beside a game hard-deleted, isn't kept but the others are, and a person's games' settles write one at a time (scripts/dev-test/cards-misses.js, its own zt- world)", { skip: !LOCAL && "needs the local database" }, async (t) => {
   const misses = require("../scripts/dev-test/cards-misses");
