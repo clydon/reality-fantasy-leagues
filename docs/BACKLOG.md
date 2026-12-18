@@ -347,6 +347,16 @@ look-before-anything walks (night-tonight, night-games-tab, night-chat) fail as 
 
 ### Fix the stale and flaky checks
 
+**525. Tonight's "You last watched" chapter shows for about 120 ms on a fresh load, then goes** (check-flashes.js load-tonight and
+hub-upnext on new-fixture's world, 2026-12-18; master 99d8153a fails it the same way, so it predates the first-view round): "Out ·
+Carter Krull · Voted Out · No recap yet · Stat of the week · Add your GIF · Your games after" are on screen, then not in the settled
+frame. Likely the chapter folding once it arrives (show/chapters.tsx) or a re-key: find which, then either keep it open or never draw
+it open. The first-view round's change made the page's layout shift there 0.002 (master: 0.057), not the flash. [S · UI]
+
+**526. Two of check-flashes.js's hub journeys are stale** (2026-12-18): hub-show's link (`[data-flip] a`, `[data-poster]`) isn't on
+Home any more (a 30 s timeout), and load-hub flags "Loading your couch…" going (a wait's own words: mark it `data-wait`, as Tonight's
+bar is, or the check's list). For whoever owns Home after the cards lane's work. [S · checks]
+
 **520. check-reveal-linked.js's first per-game Reveal answers with no game beats** (noticed 2026-12-18 by the tonight lane, left alone):
 its first `POST /catchup { leagueId, episode: 4 }` per game comes back 200, Episode 4, next 5, but `game: null`; the double tap's answers
 carry it. The marks are right. Not the Reveal's one write (`leagueIds`, which answers with beats each time): the per-game path

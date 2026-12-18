@@ -344,6 +344,13 @@ Newest first. The plan or archive section named holds the detail.
 
 ## In flight
 
+- **Tonight's first view and the own-pace Reveal** (the user's choices from the Tonight critique, 2026-12-18; lane `tonight`, branch
+  `tonight`, not pushed, waiting on the user's review of the story: https://claude.ai/artifact/6r13YqnbPwXcD4z9kchkbD). Until your games and
+  the episodes are in, Tonight offers nothing (a wordless bar holds the buttons' place: show/wait-bar.tsx); every Reveal asks
+  (show/reveal-ask.tsx); the own-pace Reveal is one write (`POST /catchup { leagueIds, episode }`); the timeline's dots mean "out, not
+  watched" in every mode. Spec and the app's other dashed uses: docs/design-round/tonight-first-view-spec.md. DESIGN-PROCESS.md gained
+  the slow filmstrip (`check-flashes.js --slow --frames --world=pace|night`) and the cold read. Left: BACKLOG 520 to 526; the words round.
+
 - **Get an episode, from the show's own page** (the user, 2026-12-15; pushed 2026-12-15; no migration): results and the
   recap brought in by anyone on the couch, from the reveal, Tonight and Episodes, a big cast in parts; and recaps asked for around
   where people are, not only a season's newest 10. PLAN-diy.md, the section of that name; `scripts/dev-test/check-episode-ask.js`.

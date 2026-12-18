@@ -7,6 +7,7 @@
 //                       [data-progress-reveal], else the start card's or Seen it's): an ask, or the reveal itself
 //   yes.png             with --yes, after the ask's yes ([data-watched-yes], [data-reveal-yes]): the reveal playing
 //   calls.json          the reveal writes the tap made (POST /catchup and /reveal), each with its body and status
+//   episodes.png        with --episodes, the Episodes tab, then episodes-tap.png: its hidden episode's row tapped (the airing reveal's ask)
 // Writes through the real routes as the world's viewer when it taps (a reveal moves their mark: bring the world up again after).
 //
 //   node scripts/dev-test/story-tonight-first-view.js --world=pace --out=.ui-atlas/stories/tonight-first-view/after/pace [--yes] [--no-tap]
@@ -60,6 +61,15 @@ if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(DB)) throw new Error("runs aga
         await b.page.waitForTimeout(2500);
         await b.page.screenshot({ path: path.join(out, "yes.png") });
       }
+    }
+    if (args.includes("--episodes")) {
+      await b.page.goto(b.BASE + `${S}/episodes`, { waitUntil: "load" });
+      await b.page.waitForSelector("[data-ep-hidden]", { timeout: 60000 });
+      await b.page.waitForTimeout(2500);
+      await b.page.screenshot({ path: path.join(out, "episodes.png") });
+      await b.page.locator("[data-ep-hidden]").first().click();
+      await b.page.waitForTimeout(1500);
+      await b.page.screenshot({ path: path.join(out, "episodes-tap.png") });
     }
     fs.writeFileSync(path.join(out, "calls.json"), JSON.stringify(calls, null, 1));
     console.log(`${out}: ${calls.length} reveal write(s)`, calls.map((c) => `${c.url} ${c.status}`).join(", "));
