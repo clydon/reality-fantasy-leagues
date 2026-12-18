@@ -1,18 +1,18 @@
 "use client";
 
 import { MovesListSheet } from "../show/moves-list";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { usePathname, useSearchParams } from "next/navigation";
 import { BookOpen, ChevronRight, Ellipsis, KeyRound, Lock, RotateCcw, Settings, Tv, UserPlus, Users } from "lucide-react";
 import { airTime, calm, justAired, ticks } from "../clock";
-import { chatCouch, fill, useFill, useBackstage, useChatBadge, useCouchForSeason, useHome, useSeasonDraft, useSeasonEpisodes, useSeasonGames, useSpace, type Couch, type DraftGame, type GameRef, type GameView, type Need, type SeasonEpisodes, type SeasonHeader, type Space } from "../data";
+import { chatCouch, fill, useFill, useBackstage, useChatBadge, useCouchForSeason, useHome, useMomentVotes, useSeasonDraft, useSeasonEpisodes, useSeasonGames, useSpace, type Couch, type DraftGame, type GameRef, type GameView, type Need, type SeasonEpisodes, type SeasonHeader, type Space } from "../data";
 import { leaveToDesk, ReadOnlyPanel, useReadOnly, type ReadOnlyGame } from "../read-only";
 import { READ_ONLY_SAYS } from "@/lib/read-only";
 import { movesByDue } from "../hub/sections";
 import { useNav } from "../nav";
 import { isShowTab, paths, SHOW_TABS, type ShowTab } from "../routes";
-import { startTuneBack, tunedIn } from "../tune-in";
+import { startTuneBack, tunedIn, useWhole } from "../tune-in";
 import { Cast } from "../show/cast";
 import { Chat } from "../show/chat";
 import { MovesSheet } from "../show/dock";
@@ -31,7 +31,7 @@ import { ShowStatsPage } from "../show/stats";
 import { Tonight } from "../show/tonight";
 import { WaiverOverlays } from "../show/waivers";
 import { Avatar, useNow } from "../ui/bars";
-import { Loaded } from "../ui/loaded";
+import { Loaded, useShown } from "../ui/loaded";
 import { toast } from "../ui/toast";
 import { usePushedPage } from "../ui/page";
 import { EmptyState, GuardChip, Row } from "../ui/parts";
@@ -151,7 +151,7 @@ export function useShow(seasonId: string) {
     /** Your games and the episodes are both in (none or some games): what an action is chosen from. Until then no action shows, only
      *  a placeholder holding its place (the user, 2026-12-18: the first view guessed "no games" and swapped its button 15 s later). */
     known: !!readOnly || (play.data != null && episodes.data != null),
-    /** Your games or the episodes failed to come back (Tonight's "Still getting your games · Try again"). */
+    /** Your games or the episodes failed to come back (Tonight's "Still loading the show · Try again"). */
     stuck: !readOnly && (play.isError || episodes.isError),
     /** Ask the show's reads again. */
     retry: () => {
@@ -273,11 +273,13 @@ export function SpaceFrame({ seasonId, children }: { seasonId: string; children:
   // The Chat tab's badge, every 30 s (the open chat polls its own instead, and reading it clears this). Read-only: the
   // couch's chat is theirs, so not even its count.
   const badge = useChatBadge(seasonId, ro ? null : chatCouch(show), show.episodes?.reveal?.episode ?? null, tab !== "chat");
-  // The Tune in bumper holds until what Tonight shows is in (its own read, your games and the episodes), then folds into the header.
-  const settled = !!show.header && !!show.space && show.known;
+  // The Tune in bumper holds until the page is whole, then folds into the header. Tonight says so itself, once its own sections are in
+  // too (TabScreen's Whole); another tab once its own read, your games and the episodes are; a show that isn't there at once.
+  const settled = (!!show.header && !!show.space && show.known && tab !== "tonight") || show.notFound;
   useEffect(() => {
     if (settled) tunedIn(seasonId);
   }, [settled, seasonId]);
+  const whole = useWhole(seasonId);
   // Getting it ready (show/getting-ready.tsx): while its rules, cast or episodes are being got, the header's chip and line say
   // so; a season you follow of a show that's a game, with nobody in its cast and nothing getting it, is started here, once a visit.
   const filling = ro ? null : (show.header?.filling ?? null);
@@ -300,7 +302,8 @@ export function SpaceFrame({ seasonId, children }: { seasonId: string; children:
   // timeline) with Before you watch under it, in place of the control's buttons and the strip.
   const sitAny = useStartSituation(show);
   // Not before your games and the episodes are in: until then nothing is offered (the user, 2026-12-18), the control holds the place.
-  const known = show.known;
+  // On Tonight, not before its sections are in too, so the buttons and the page under them appear once (the user's review, 2026-12-18).
+  const known = show.known && (tab !== "tonight" || whole);
   const sit = tab === "tonight" && !ro && !fillOn && known ? sitAny : null;
 
   if (show.notFound) {
@@ -331,7 +334,7 @@ export function SpaceFrame({ seasonId, children }: { seasonId: string; children:
           status={fillOn ? <ReadyChip f={f} /> : tab === "tonight" || !ro ? undefined : status}
           progress={fillOn ? <ReadyLine f={f} /> : undefined}
           menu={ro ? <ReadOnlyMenu /> : <ShowMenu seasonId={seasonId} show={show} />}
-          below={ro ? <CouchLine show={show} /> : <ProgressControl show={show} startCard={sit} upCard={tab === "tonight" && !sit && !fillOn && known} />}
+          below={ro ? <CouchLine show={show} /> : <ProgressControl show={show} pageKnown={known} startCard={sit} upCard={tab === "tonight" && !sit && !fillOn && known} />}
         />
       ) : (
         <div className={`animate-pulse bg-card ${tab === "tonight" ? "h-[250px]" : "h-24"}`} aria-busy />
@@ -671,11 +674,13 @@ function ShowMenu({ seasonId, show }: { seasonId: string; show: ShowData }) {
 export function TabScreen({ seasonId, tab }: { seasonId: string; tab: ShowTab }) {
   const show = useShow(seasonId);
   if (!show.header) return show.error ? <TabError /> : <TabSkeleton />;
-  // Tonight appears once, with your games: the control's placeholder holds the page till then.
-  if (tab === "tonight" && !show.known) return null;
+  // Tonight appears once, whole: its sections mount at once, hidden, so their reads run beside your games' and the episodes', not after
+  // them (BACKLOG 522), and it shows only once those are in too; until then the control's placeholder holds the page, nothing under it.
+  const hold = tab === "tonight" && !show.known;
   return (
     // The tab's sections, all at once once they're in (ui/loaded.tsx); a tab of its own each time.
-    <Loaded key={tab} fallback={<TabSkeleton />}>
+    <Loaded key={tab} fallback={hold ? null : <TabSkeleton />} hold={hold}>
+      {tab === "tonight" && <Whole seasonId={seasonId} show={show} />}
       <div data-tab={tab}>
         {/* The one spoiler chip, where there's no progress control: the desk's read-only view (step 4 put the compact control on
             every other tab in its place). */}
@@ -693,6 +698,18 @@ export function TabScreen({ seasonId, tab }: { seasonId: string; tab: ShowTab })
       </div>
     </Loaded>
   );
+}
+
+/** Tonight is on screen, whole: the Tune in bumper may fold, and the show bar's buttons appear with it (before the paint, so never a
+ *  frame of the one without the other). The strip under the buttons mounts with them, so its one read (an open vote on a moment,
+ *  manage/moments.tsx) starts here, with Tonight's, and the page waits for it too. */
+function Whole({ seasonId, show }: { seasonId: string; show: ShowData }) {
+  useMomentVotes(seasonId, show.couch?.id ?? null, show.games.some((g) => g.yourRole) && !show.readOnly);
+  const shown = useShown();
+  useLayoutEffect(() => {
+    if (shown) tunedIn(seasonId);
+  }, [shown, seasonId]);
+  return null;
 }
 
 /** A show that didn't load says so, with Try again (BACKLOG 85: the skeleton used to stay up for good). */

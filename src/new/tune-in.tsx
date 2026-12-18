@@ -15,8 +15,12 @@ import { navigating } from "./ui/sheet-history";
 //      card already is the banner, so only the line passes).
 //   3. A lower third slams in: the show's colour on the angled tag (from its art; never yellow, which is for what you must do),
 //      its name on a white caption plate, the season and next episode on a dark plate.
-//   4. It holds on a slow push-in for at least 1.5 s, and for as long as the show is still loading (the page says when it's
-//      ready: tunedIn); past 1.5 s a bar in the show's colour runs along the plate. A tap once it's ready skips the rest.
+//   4. It holds on a slow push-in for at least 1.5 s, and for as long as the show's page is still loading, up to 8 s (the page says
+//      when it's whole: tunedIn, from Tonight's own sections as well as your games and the episodes; the user, 2026-12-18: "load
+//      behind that animation"). Past 1.5 s a light in the show's colour sweeps along the plate's foot, the page's own wait (never a
+//      bar filling up: it can't know how long). From 1.5 s a tap folds it at once, onto the page whole or with its placeholder.
+//      Why 8 s: past about 10 s a full-screen animation with nothing to tap reads as stuck, and there's no Back under it; the page
+//      with its placeholder has Back, your mark and the timeline (docs/design-round/tonight-tune-in-load-spec.md).
 //   5. It folds: the art crops into the show's header, the name flies to the header's title, Tonight rises under it, and the
 //      overlay hands over to the real page.
 // Back from the show is the quick reverse: the header's art drops into the show's card on the hub. The page under the bumper
@@ -31,7 +35,7 @@ type Back = { kind: "back"; id: number; seasonId: string; header: DOMRect; art: 
 type Request = Go | Back;
 
 const MIN = 1500;
-const CAP = 4000;
+const CAP = 8000;
 const FOLD = 460;
 const EXPO = "cubic-bezier(0.16, 1, 0.3, 1)";
 const FOLD_EASE = "cubic-bezier(0.7, 0, 0.18, 1)";
@@ -88,12 +92,18 @@ export function startTuneBack(seasonId: string): boolean {
   return true;
 }
 
-/** The show's page has what Tonight needs: the bumper may fold once it's held long enough. */
+/** The show's page is whole (Tonight's sections in too, ui/loaded.tsx): the bumper may fold once it's held long enough. */
 export function tunedIn(seasonId: string) {
   if (ready.has(seasonId)) return;
   ready.add(seasonId);
   readyAt.set(seasonId, performance.now());
-  if (request?.kind === "go" && request.seasonId === seasonId) emit();
+  emit();
+}
+
+/** Whether the show's page has said it's whole since the last tap into it (show-space.tsx: Tonight's buttons wait for it, so the
+ *  page appears once). */
+export function useWhole(seasonId: string): boolean {
+  return useSyncExternalStore(subscribe, () => ready.has(seasonId), () => false);
 }
 
 /** Where an image sits when it covers a box (object-fit: cover) at an object-position. */
@@ -201,6 +211,7 @@ export function TuneIn() {
   const plateRef = useRef<HTMLSpanElement>(null);
   const nameRef = useRef<HTMLSpanElement>(null);
   const barRef = useRef<HTMLSpanElement>(null);
+  const gleamRef = useRef<HTMLElement>(null);
   const seasonRef = useRef<HTMLSpanElement>(null);
   const scanRef = useRef<HTMLDivElement>(null);
   // Windows that open by sliding while what's inside them slides back, so it stands still: the fold's lift, the scanline's curtain,
@@ -238,7 +249,7 @@ export function TuneIn() {
   useLayoutEffect(() => {
     if (!req || (req.kind === "go" && !show)) return;
     if (run.current?.id === req.id) return;
-    const refs = { root: rootRef, dim: dimRef, art: artRef, card: cardRef, wrap: wrapRef, banner: bannerRef, shade: shadeRef, head: headRef, third: thirdRef, tag: tagRef, plate: plateRef, name: nameRef, bar: barRef, season: seasonRef, scan: scanRef, lift: liftRef, liftIn: liftInRef, curtain: curtainRef, curtainIn: curtainInRef, plateWin: plateWinRef, plateIn: plateInRef, seasonWin: seasonWinRef, seasonIn: seasonInRef };
+    const refs = { root: rootRef, dim: dimRef, art: artRef, card: cardRef, wrap: wrapRef, banner: bannerRef, shade: shadeRef, head: headRef, third: thirdRef, tag: tagRef, plate: plateRef, name: nameRef, bar: barRef, gleam: gleamRef, season: seasonRef, scan: scanRef, lift: liftRef, liftIn: liftInRef, curtain: curtainRef, curtainIn: curtainInRef, plateWin: plateWinRef, plateIn: plateInRef, seasonWin: seasonWinRef, seasonIn: seasonInRef };
     const els = Object.fromEntries(Object.entries(refs).map(([k, v]) => [k, v.current])) as { [K in keyof typeof refs]: NonNullable<(typeof refs)[K]["current"]> };
     if (Object.values(els).some((e) => !e)) return;
     const state: NonNullable<typeof run.current> = { id: req.id, anims: [], timers: [], start: performance.now() };
@@ -330,7 +341,7 @@ export function TuneIn() {
     if (nameBox && nameBox.width > room) els.name.style.fontSize = `${Math.max(34, Math.floor((64 * room) / nameBox.width))}px`;
     colourOf(req.seasonId, bannerSrc).then((c) => {
       els.tag.style.background = c;
-      els.bar.style.background = c;
+      els.gleam.style.background = `linear-gradient(90deg, transparent, ${c}, transparent)`;
     });
     // The banner, as the whole phone shows it. When it's the very picture the card showed (a show with no backdrop; Up next, which
     // shows the backdrop already), it takes the card's own crop, so the curtain changes nothing but the light.
@@ -418,11 +429,12 @@ export function TuneIn() {
       reveal(els.seasonWin, els.seasonIn, "translateX(-100%)", "translateX(100%)", { delay: 920, duration: 280, easing: EXPO });
     }
 
-    // Still loading past the 1.5 s: a bar in the show's colour runs along the plate.
+    // Still loading past the 1.5 s: a light in the show's colour sweeps along the plate's foot, as the page's own wait does
+    // (show/wait-bar.tsx), never a bar filling up. Under reduced motion the line alone.
     later(MIN, () => {
       if (state.folded || ready.has(req.seasonId)) return;
       add(els.bar, [{ opacity: 0 }, { opacity: 1 }], { duration: 160 });
-      add(els.bar, [{ transform: "scaleX(0)" }, { transform: "scaleX(1)" }], { duration: CAP - MIN });
+      if (!still) add(els.gleam, [{ transform: "translateX(-100%)" }, { transform: "translateX(400%)" }], { duration: 1400, easing: "cubic-bezier(0.65, 0, 0.35, 1)", fill: "none" })?.effect?.updateTiming({ iterations: Infinity });
     });
 
     // ---------- the fold ----------
@@ -517,9 +529,11 @@ export function TuneIn() {
   }, [req, show]);
 
   if (!req || (req.kind === "go" && !show)) return null;
-  // A tap once the show is ready skips the rest of the hold.
+  // From 1.5 s, a tap folds it at once: onto the page whole, or with its placeholder (never mid-sweep, nor before the page is there).
   const skip = () => {
-    if (req.kind === "go" && ready.has(req.seasonId) && run.current && !run.current.folded) run.current.fold?.();
+    const r = run.current;
+    if (req.kind !== "go" || !r || r.folded || performance.now() - r.start < MIN || (r.swept && performance.now() < r.swept)) return;
+    if (ready.has(req.seasonId) || document.querySelector(".nd-showbar")) r.fold?.();
   };
   return (
     <div ref={rootRef} data-tune-in={req.kind} onClick={skip} className="nd-fixed-x fixed inset-y-0 z-[95] overflow-hidden" aria-hidden>
@@ -562,7 +576,9 @@ export function TuneIn() {
                 </span>
               </span>
             </span>
-            <span ref={barRef} data-tune-bar className="absolute inset-x-0 bottom-0 h-[3px] origin-left bg-[#5089c9] opacity-0" />
+            <span ref={barRef} data-tune-bar className="absolute inset-x-0 bottom-0 h-[3px] overflow-hidden bg-white/25 opacity-0">
+              <i ref={gleamRef} className="absolute inset-y-0 left-0 block w-1/4 bg-[linear-gradient(90deg,transparent,#5089c9,transparent)]" />
+            </span>
           </span>
         </div>
         <span ref={seasonWinRef} className="ml-[30px] mt-1.5 inline-block overflow-hidden align-top" style={{ transform: "translateX(-100%)" }}>

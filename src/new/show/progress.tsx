@@ -24,7 +24,7 @@ import { useLockIn, windowEpisode } from "./strip-night";
 import { usePeopleLook } from "./people-look";
 import { StepGuard, StepLaterLine, StepLine } from "./step-through";
 import { WaitBar } from "./wait-bar";
-import { chipWidth, dayWord, placeChips } from "./ruler-chips";
+import { chipWidth, dayWord, keptRoom, placeChips } from "./ruler-chips";
 
 // The progress control (the design round's step 3: docs/design-round/step3-tonight-spec.md, "Two parts every show tab shares";
 // Phase 0's decision 3): the show's one statement of where you are. Your mark and what's next in one line, the couch on one
@@ -93,7 +93,20 @@ const at = (seen: number, of: number) => (of <= 0 ? 0 : Math.min(1, Math.max(0, 
 /** Tonight's control, at the foot of the tall show bar over the art; `compact`, every other tab's line under the bar (step 3's
  *  spec, "On the other tabs it is the compact bar's line"; built in step 4): your mark and the one watching action, no ruler, no
  *  question (Tonight asks it). It replaces the spoiler line ("Spoiler-safe · you're up to Ep 3 · Change") and the bar's chip. */
-export function ProgressControl({ show, compact, startCard = null, upCard = false }: { show: ShowData; compact?: boolean; startCard?: StartSit | null; upCard?: boolean }) {
+export function ProgressControl({
+  show,
+  compact,
+  startCard = null,
+  upCard = false,
+  pageKnown,
+}: {
+  show: ShowData;
+  compact?: boolean;
+  startCard?: StartSit | null;
+  upCard?: boolean;
+  /** The page's own "known" (show-space.tsx): on Tonight it waits for the page to be whole too, so the buttons come with it. */
+  pageKnown?: boolean;
+}) {
   const me = useMe();
   // Each face in the colour the games give that person (round e3r §2; E3: the ruler's Forgetter wore the Drive-by's orange): the
   // same look the game page and Tonight's board draw, from everyone playing here.
@@ -106,7 +119,7 @@ export function ProgressControl({ show, compact, startCard = null, upCard = fals
   const now = useNow((t != null && ticks(t)) || (show.dropAt != null && ticks(show.dropAt)));
   // Until your games and the episodes are in, nothing that's chosen from them: what's next (results in, or out) and the action wait,
   // the placeholder holding the action's place (the user, 2026-12-18). Your mark and the timeline are the show's own and stay.
-  const ready = show.known;
+  const ready = pageKnown ?? show.known;
   const wordsAll = progressWords(show, now);
   const words0 = ready ? wordsAll : { ...wordsAll, next: null, live: false };
   // Under it, Tonight's Start card (start-card.tsx) says what's on and holds the action: the control keeps your mark and the timeline
@@ -428,22 +441,28 @@ function Ruler({
   const gap = Math.max(1, Math.ceil(total / 9));
   const chosen: number[] = [];
   // Behind: the first out episode carries its number, before the rest are spaced around it.
-  for (const n of [upEp, yourEp, live, next, mine != null && mine < aired ? mine + 1 : null, 1, ...Array.from({ length: total }, (_, i) => i + 1).filter((k) => k % every === 0), total, aired]) {
+  // The place kept beside yours for the card's chip (ruler-chips.ts keptRoom): chosen first, before the card is known, so the numbers
+  // chosen around it are the same before and after it comes.
+  const kept = keptRoom(yourEp ?? null, next, total);
+  for (const n of [kept, yourEp, live, next, upEp, mine != null && mine < aired ? mine + 1 : null, 1, ...Array.from({ length: total }, (_, i) => i + 1).filter((k) => k % every === 0), total, aired]) {
     if (n == null || n < 1 || n > total || chosen.includes(n)) continue;
     // The marks (your episode, the card's, and the next airing with its day) always carry their numbers, side by side if need be: one
     // shown before Tonight's card arrives never goes when it does (the user, 2026-12-18).
-    const mark = (k: number) => k === upEp || k === yourEp || k === next;
+    const mark = (k: number) => k === upEp || k === yourEp || k === next || k === kept;
     if (chosen.some((c) => Math.abs(c - n) < gap && !(mark(n) && mark(c)))) continue;
     chosen.push(n);
   }
   const labelled = (n: number) => chosen.includes(n);
-  // The marked chips never overlap (a 30-episode season at 390 has its ticks 12 px apart): yours and the next airing's spread around
-  // their ticks; the card's, which comes later, takes a free place beside them or carries no number, never moving theirs.
-  const marked = [...new Set([yourEp, next, upEp])].filter((n): n is number => n != null && labelled(n));
+  // The marked chips never overlap (a 30-episode season at 390 has its ticks 12 px apart): yours, the next airing's and the place kept
+  // for the card's (the episode after yours) spread side by side around their ticks; the card's chip fills its kept place, or, on
+  // another episode, a free place beside them, else it carries no number, never moving theirs. A kept place's plain number stands
+  // there too, so it doesn't move when the card makes it a chip.
+  const marked = [...new Set([yourEp, next, kept, upEp])].filter((n): n is number => n != null && labelled(n));
   const chips = placeChips(
-    marked.map((n) => ({ n, x: at(n, total) * width, w: chipWidth(n), early: n === yourEp || n === next })),
+    marked.map((n) => ({ n, x: at(n, total) * width, w: chipWidth(n), early: n === yourEp || n === next || n === kept })),
     width
   );
+  const shift = (n: number) => (chips.at.get(n) ?? at(n, total) * width) - at(n, total) * width;
   const you = known.find((w) => w.you);
   const label = [
     you ? `You're through ${epName(words, you.seen, "short")}` : null,
@@ -488,7 +507,7 @@ function Ruler({
               (n === yourEp || n === upEp || isNext ? (
                 <small
                   data-ruler-chip={n === yourEp ? "you" : isLive ? "live" : isNext && n !== upEp ? "airs" : "next"}
-                  style={{ transform: `translateX(${(chips.at.get(n) ?? at(n, total) * width) - at(n, total) * width}px)` }}
+                  style={{ transform: `translateX(${shift(n)}px)` }}
                   className={`type-num relative mt-0.5 block min-w-[19px] rounded-[3px] px-[3px] py-[2px] text-center text-[11px] font-extrabold leading-none ${
                     n === yourEp ? "bg-white text-[#121018]" : `outline-[1.5px] -outline-offset-[1.5px] ${isLive ? "outline-live" : "outline-white"} text-white`
                   }`}
@@ -497,7 +516,7 @@ function Ruler({
                   {isNext && nextDay && <span data-ruler-day className="absolute left-1/2 top-[calc(100%+3px)] -translate-x-1/2 whitespace-nowrap text-[10px] font-bold uppercase tracking-[.04em] text-white/85">{nextDay}</span>}
                 </small>
               ) : (
-                <small className={`type-num mt-0.5 block text-center text-[11px] leading-none ${isLive ? "font-bold text-live" : isNext ? "font-bold text-white" : out(n) ? "font-bold text-white" : n <= aired ? "text-white/80" : "text-white/55"}`}>
+                <small style={{ transform: `translateX(${shift(n)}px)` }} className={`type-num mt-0.5 block text-center text-[11px] leading-none ${isLive ? "font-bold text-live" : isNext ? "font-bold text-white" : out(n) ? "font-bold text-white" : n <= aired ? "text-white/80" : "text-white/55"}`}>
                   {n}
                 </small>
               ))}

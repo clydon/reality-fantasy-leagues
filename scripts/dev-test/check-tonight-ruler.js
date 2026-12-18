@@ -63,8 +63,13 @@ async function main() {
     await b.page.locator("[data-progress]").first().screenshot({ path: path.join(OUT, "ruler.png") });
     const chips = marks.filter((m) => m.what !== "day");
     console.log(`info  ${marks.map((m) => `${m.what} ${m.text} ${Math.round(m.l)}-${Math.round(m.r)}`).join(" · ")}`);
-    // Yours and the next airing's always carry their numbers; the card's does where it has room beside them (ruler-chips.ts).
+    // Yours and the next airing's always carry their numbers; the card's too, side by side between them in the place kept for it
+    // (ruler-chips.ts keptRoom; the user's call, 2026-12-18: BACKLOG 529).
     check(chips.some((c) => c.what === "you") && chips.some((c) => c.what === "airs" || c.what === "live"), `your chip and the next airing's on the ruler at ${EPISODES} episodes`, chips);
+    if (WORLD === "night") {
+      const [you, card, airs] = ["you", "next", "airs"].map((k) => chips.find((c) => c.what === k));
+      check(!!card && !!you && !!airs && you.r <= card.l && card.r <= airs.l, "the card's chip keeps its number, side by side between yours and the next airing's", chips);
+    }
     const overlaps = [];
     for (let i = 0; i < marks.length; i++)
       for (let j = i + 1; j < marks.length; j++) {

@@ -18,6 +18,17 @@ export function dayWord(t: number, now: number): string {
   return days >= 1 && days <= 6 ? d.toLocaleString("en-US", { weekday: "short" }) : d.toLocaleString("en-US", { month: "short", day: "numeric" });
 }
 
+/**
+ * The episode whose place is kept beside yours before Tonight's card arrives: the one after yours, the card's in practice (the next to
+ * watch or reveal), unless it's the next airing's (already a chip). So the card's chip stands side by side with yours and the next
+ * airing's, its number kept, and nothing drawn moves when it comes (the user, 2026-12-18: "side-by-side chips are fine"; BACKLOG 529).
+ */
+export function keptRoom(yourEp: number | null, next: number | null, total: number): number | null {
+  if (yourEp == null) return null;
+  const n = yourEp + 1;
+  return n <= total && n !== next ? n : null;
+}
+
 /** A chip's width at 11 px: its digits, its padding, never under its 19 px minimum. */
 export const chipWidth = (n: number) => Math.max(19, String(n).length * 7 + 6);
 

@@ -53,13 +53,21 @@ const Shown = createContext(true);
 /** Whether the content is on screen yet (true outside a Loaded): for a section that measures or scrolls itself into place. */
 export const useShown = () => useContext(Shown);
 
-export function Loaded({ fallback, children }: { fallback: ReactNode; children: ReactNode }) {
+/**
+ * `hold`: the content mounts at once, hidden, so its reads start now, but never shows while it's set (Tonight, until your games and the
+ * episodes are in: what it shows is chosen from them, and the reads it needs run beside theirs, not after: BACKLOG 522).
+ */
+export function Loaded({ fallback, children, hold = false }: { fallback: ReactNode; children: ReactNode; hold?: boolean }) {
   const qc = useQueryClient();
   // Before the content renders, so the reads it makes are logged.
   madeOf(qc);
   const box = useRef<HTMLDivElement>(null);
   const [ready, setReady] = useState(false);
-  const loading = () => reading(qc) || !!box.current?.querySelector("[aria-busy]:not([aria-busy=false])");
+  const held = useRef(hold);
+  useLayoutEffect(() => {
+    held.current = hold;
+  }, [hold]);
+  const loading = () => held.current || reading(qc) || !!box.current?.querySelector("[aria-busy]:not([aria-busy=false])");
   /** Nothing to see in the content yet: no words, no picture. */
   const empty = () => {
     const b = box.current;
@@ -75,11 +83,13 @@ export function Loaded({ fallback, children }: { fallback: ReactNode; children: 
 
   useEffect(() => {
     if (ready) return;
-    const start = performance.now();
+    // MAX_MS counts from when a hold lifts: the reads it ran beside get their time after it too, not a part-loaded page at once.
+    let start = performance.now();
     let quietFrom: number | null = null;
     let frame = 0;
     const tick = () => {
       const now = performance.now();
+      if (held.current) start = now;
       if (loading()) quietFrom = null;
       else quietFrom ??= now;
       // Past MAX_MS the content shows as it is, but never an empty page in place of the loading look (the user, 2026-12-13: "I much

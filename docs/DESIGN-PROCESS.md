@@ -95,7 +95,7 @@ can review on their own, phone or desk:
   server). Stories are settled renders on a fast machine, so they never show time. Every story adds the page loaded with its reads
   held about 15 s: frames at 1, 4 and 10 s and the loaded page (`scripts/dev-test/check-flashes.js --slow --frames`). The rule:
   **nothing in an earlier frame may vanish or change meaning later.** Until what decides an action is in, its place holds a wordless
-  placeholder, never a guess; a wait's own words ("Getting your games…") are the one thing allowed to go.
+  placeholder, never a guess; a wait's own words ("Loading the show…") are the one thing allowed to go.
 - **A cold read, before the story** (the same day). Someone with no context (a fresh subagent shown only the screenshots, or a
   real non-technical person) says what each button does and what happens next. Each wrong guess is a finding, fixed or listed
   under what's open; the writer's own read of the grandma bar doesn't count.

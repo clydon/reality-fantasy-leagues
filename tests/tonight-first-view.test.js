@@ -7,7 +7,7 @@ const assert = require("node:assert/strict");
 const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
 const { rowReveal } = jiti("../src/new/show/reveal-route.ts");
-const { chipWidth, dayWord, placeChips } = jiti("../src/new/show/ruler-chips.ts");
+const { chipWidth, dayWord, keptRoom, placeChips } = jiti("../src/new/show/ruler-chips.ts");
 
 test("a hidden row's Reveal always asks: the episode due, an own-pace game's, or its own", () => {
   assert.deepEqual(rowReveal(4, null, 6), { ask: 4 }, "the episode waiting on you comes first");
@@ -47,14 +47,27 @@ test("the ruler's chips never overlap at 390 with 30 episodes, and the early one
     });
   };
   for (const [you, card, next] of [[4, 5, 6], [12, 13, 13], [28, 29, 30], [1, 2, 3], [9, 10, 12], [29, 30, 30]]) {
-    const early = [...new Set([you, next])].map((n) => chip(n, true));
+    const early = [...new Set([you, next, keptRoom(you, next, 30)].filter((n) => n != null))].map((n) => chip(n, true));
     const before = placeChips(early, W);
     clear(early, before);
-    const all = [...early, ...(card !== you && card !== next ? [chip(card, false)] : [])];
+    const all = [...early, ...(early.some((c) => c.n === card) ? [] : [chip(card, false)])];
     const after = placeChips(all, W);
     clear(all, after);
     for (const c of early) assert.equal(after.at.get(c.n), before.at.get(c.n), `Ep ${c.n} stays put when the card's chip comes (${you}/${card}/${next})`);
     assert.ok(!after.hidden.has(you) && !after.hidden.has(next), "yours and the next airing's always carry their numbers");
+  }
+  // BACKLOG 529, the user's call (2026-12-18: side by side): through Ep 5, the card on 6, 7 next, at 390: all three carry their numbers,
+  // in order, the card's in the place kept for it before it came.
+  {
+    const kept = keptRoom(5, 7, 30);
+    assert.equal(kept, 6);
+    const three = [5, 6, 7].map((n) => chip(n, true));
+    const p = placeChips(three, W);
+    clear(three, p);
+    assert.equal(p.hidden.size, 0);
+    assert.ok(p.at.get(5) < p.at.get(6) && p.at.get(6) < p.at.get(7), "in order");
+    assert.equal(keptRoom(9, 10, 30), null, "the next airing's is a chip already");
+    assert.equal(keptRoom(30, null, 30), null, "past the season's end");
   }
   // Room beside: the card's chip moves aside rather than losing its number.
   const r = placeChips([chip(4, true), chip(5, false), chip(20, true)], W);

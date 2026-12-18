@@ -23,9 +23,10 @@
 // and the journey waits past it before it settles; `--frames=1,4,10` (seconds, the default with --slow) saves the screen at each
 // time after the journey starts, and once it's loaded, to <--shots>/<journey>/at-<s>s.png and loaded.png. The rule is the same:
 // nothing on screen earlier may be gone at the end. A wait's own words are the one thing allowed to go: anything inside a
-// [data-wait] element (show/wait-bar.tsx: Tonight's "Getting your games…") is left out of the record.
+// [data-wait] element (show/wait-bar.tsx: Tonight's "Loading the show…") is left out of the record.
 // `--world=pace` runs it on pace-night-fixture.js's world (casey behind on an airing show, every game at their own pace, every
-// move in), `--world=night` on night-fixture.js's (jordan, Ep 6's results in, not revealed; `--phase=` passes another phase);
+// move in), `--world=watcher` on the same world with no games of casey's (a watcher: follows the show, up to Ep 3, plays nothing;
+// the couch's games are there to join), `--world=night` on night-fixture.js's (jordan, Ep 6's results in, not revealed; `--phase=` passes another phase);
 // both sign in as that world's viewer, and the hub-to-show journeys need new-fixture's alex (use --only=load-tonight).
 require("dotenv").config({ path: ".env.local", quiet: true });
 const fs = require("fs");
@@ -68,7 +69,7 @@ function recorder() {
       const t = n.textContent.replace(/\s+/g, " ").trim();
       if (!t) continue;
       const el = n.parentElement;
-      // A wait's own words ([data-wait]: "Getting your games…") are allowed to go.
+      // A wait's own words ([data-wait]: "Loading the show…") are allowed to go.
       if (!el || el.closest("script, style, noscript, [aria-hidden=true], [data-wait], nextjs-portal, [data-nextjs-toast]")) continue;
       if (!el.checkVisibility({ visibilityProperty: true, opacityProperty: true })) continue;
       // Anywhere on the page: pushed below the fold isn't gone (the layout shift says it moved).
@@ -119,8 +120,8 @@ function analyse(log, endPath) {
   let close = async () => {};
   try {
     const f =
-      world === "pace"
-        ? await require("./pace-night-fixture").up(pool)
+      world === "pace" || world === "watcher"
+        ? await require("./pace-night-fixture").up(pool, world === "watcher" ? { games: 0 } : {})
         : world === "night"
           ? await require("./night-fixture").up(pool, { phase: arg("phase") || "results" })
           : { ...(await fixture.up(pool)), viewer: "alex" };
