@@ -3,6 +3,7 @@
 import { keepPreviousData, useInfiniteQuery, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
 import { api, phoneTimeZone } from "@/lib/api";
+import { MAX_SCREEN_PARTS, screenPartOf } from "@/lib/screen-parts";
 import type { DraftSoon } from "@/lib/game/draft-soon";
 import type { LeagueArtState } from "@/lib/sports/league-art";
 import type { GameView, WeekProgress } from "@/lib/game/game-view";
@@ -318,13 +319,68 @@ export interface Space extends SeasonHeader {
   people: { userId: string; name: string; role: "owner" | "member"; watching: boolean; seen?: number | null; playing: string[] }[] | null;
 }
 
-async function get<T>(path: string): Promise<T> {
+/** One read on its own: its route's answer, or its error (with `status`). */
+async function getOne<T>(path: string): Promise<T> {
   const res = await fetch(path);
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
     throw Object.assign(new Error(body.error || `Request failed (${res.status})`), { status: res.status });
   }
   return res.json();
+}
+
+// ---- One call per screen (docs/PLAN-settle-once.md step 2b; src/lib/screen-parts.ts, src/app/api/screen) ----
+// The reads a screen starts together (its parts mounting in one go, or a save's refresh of everything on it) go to the server as one
+// call, where the reads they share are made once; each still gets its own route's answer, or its error. A read alone goes on its own,
+// as does any route that isn't a screen's part. Off for the rest of the page once the server says screen calls are off ({ off }, or
+// a 404 from a server without them); a call that fails sends its parts on their own.
+type Waiting = { path: string; resolve: (v: unknown) => void; reject: (e: unknown) => void };
+let waiting: Waiting[] = [];
+let flush: ReturnType<typeof setTimeout> | null = null;
+let screenCalls = true;
+
+function get<T>(path: string): Promise<T> {
+  if (!screenCalls || typeof window === "undefined" || !screenPartOf(new URL(path, window.location.origin).pathname)) return getOne<T>(path);
+  return new Promise<T>((resolve, reject) => {
+    waiting.push({ path, resolve: resolve as (v: unknown) => void, reject });
+    // The reads started in this turn go together (a screen's parts start in one commit's effects).
+    flush ??= setTimeout(sendTogether, 0);
+  });
+}
+
+function sendTogether() {
+  const these = waiting;
+  waiting = [];
+  flush = null;
+  const byPath = new Map<string, Waiting[]>();
+  for (const w of these) byPath.set(w.path, [...(byPath.get(w.path) ?? []), w]);
+  const settle = (path: string, ok: boolean, v: unknown) => byPath.get(path)?.forEach((w) => (ok ? w.resolve(v) : w.reject(v)));
+  const alone = (path: string) => getOne(path).then((v) => settle(path, true, v), (e) => settle(path, false, e));
+  const paths = [...byPath.keys()];
+  if (paths.length === 1) return void alone(paths[0]);
+  for (let i = 0; i < paths.length; i += MAX_SCREEN_PARTS) {
+    const chunk = paths.slice(i, i + MAX_SCREEN_PARTS);
+    fetch(`/api/screen?${chunk.map((p) => `p=${encodeURIComponent(p)}`).join("&")}`)
+      .then(async (res) => {
+        if (!res.ok) {
+          if (res.status === 404) screenCalls = false;
+          throw new Error(`screen call ${res.status}`);
+        }
+        const { parts, off } = (await res.json()) as { parts: [string, number, unknown][]; off?: boolean };
+        if (off) {
+          screenCalls = false;
+          throw new Error("screen calls are off");
+        }
+        const got = new Map(parts.map(([p, status, body]) => [p, { status, body }]));
+        for (const p of chunk) {
+          const g = got.get(p);
+          if (!g) void alone(p);
+          else if (g.status >= 200 && g.status < 300) settle(p, true, g.body);
+          else settle(p, false, Object.assign(new Error((g.body as { error?: string } | null)?.error || `Request failed (${g.status})`), { status: g.status }));
+        }
+      })
+      .catch(() => chunk.forEach((p) => void alone(p)));
+  }
 }
 
 const HOME_KEY = ["new-design", "home"] as const;

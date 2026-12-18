@@ -1,48 +1,48 @@
 {
-  "note": "cpu-visit.js's ceilings: this world's visit, the higher of two runs (each step's median of its passes), a quarter more, and at least 200 ms of CPU more. Lower them as the plan's steps cost less (--budget=write).",
+  "note": "cpu-visit.js's ceilings: this world's visit as last measured (each step's median of its passes), a quarter more, and at least 200 ms of CPU more. Lower them as the plan's steps cost less (--budget=write).",
   "written": "2026-12-18",
   "steps": {
     "open Home": {
-      "calls": 7,
-      "cpuMs": 2304,
-      "phoneKB": 21,
-      "dbKB": 652
+      "calls": 19,
+      "cpuMs": 2462,
+      "phoneKB": 33,
+      "dbKB": 767
     },
     "open the show": {
-      "calls": 29,
-      "cpuMs": 2462,
-      "phoneKB": 54,
-      "dbKB": 1243
+      "calls": 18,
+      "cpuMs": 1739,
+      "phoneKB": 48,
+      "dbKB": 702
     },
     "its Games tab": {
-      "calls": 5,
-      "cpuMs": 497,
-      "phoneKB": 11,
-      "dbKB": 82
+      "calls": 6,
+      "cpuMs": 341,
+      "phoneKB": 12,
+      "dbKB": 48
     },
     "a game": {
-      "calls": 7,
-      "cpuMs": 1190,
-      "phoneKB": 28,
-      "dbKB": 380
+      "calls": 6,
+      "cpuMs": 247,
+      "phoneKB": 10,
+      "dbKB": 44
     },
     "the NFL slate": {
-      "calls": 18,
-      "cpuMs": 434,
-      "phoneKB": 11,
-      "dbKB": 24
+      "calls": 23,
+      "cpuMs": 466,
+      "phoneKB": 20,
+      "dbKB": 137
     },
     "back to Home": {
-      "calls": 13,
-      "cpuMs": 560,
-      "phoneKB": 13,
-      "dbKB": 217
+      "calls": 15,
+      "cpuMs": 262,
+      "phoneKB": 9,
+      "dbKB": 8
     },
     "the visit": {
-      "calls": 75,
-      "cpuMs": 6877,
-      "phoneKB": 127,
-      "dbKB": 2594
+      "calls": 84,
+      "cpuMs": 4845,
+      "phoneKB": 119,
+      "dbKB": 1699
     }
   }
 }

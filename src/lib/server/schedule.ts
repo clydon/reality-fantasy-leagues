@@ -1,4 +1,5 @@
 import * as Air from "@/lib/game/air-schedule.js";
+import { once } from "./request-once";
 import { finalResultsAt } from "@/lib/game/final-results.js";
 import { pool } from "./db";
 
@@ -37,7 +38,13 @@ const MAX_EPISODES = 100;
 const keys = (o: Record<string, unknown> | null | undefined) => Object.keys(o || {}).map(Number).filter((n) => Number.isInteger(n) && n > 0);
 
 /** The schedules of these seasons, by season id (a season that doesn't exist is absent). */
-export async function seasonSchedules(seasonIds: string[], now = new Date()): Promise<Map<string, SeasonSchedule>> {
+export function seasonSchedules(seasonIds: string[], now?: Date): Promise<Map<string, SeasonSchedule>> {
+  // Once a request (request-once.ts) when it's for now; each caller gets its own Map (the schedules in it are shared: read only).
+  if (now) return readSchedules(seasonIds, now);
+  return once(`schedules:${[...new Set(seasonIds)].sort().join(",")}`, () => readSchedules(seasonIds, new Date())).then((m) => new Map(m));
+}
+
+async function readSchedules(seasonIds: string[], now: Date): Promise<Map<string, SeasonSchedule>> {
   const out = new Map<string, SeasonSchedule>();
   const ids = [...new Set(seasonIds)];
   if (!ids.length) return out;

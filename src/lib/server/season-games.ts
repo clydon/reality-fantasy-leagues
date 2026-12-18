@@ -1,4 +1,5 @@
 import StateLogic from "@/lib/game/state-logic.js";
+import { once } from "./request-once";
 import * as Spec from "@/lib/game/game-spec/index.js";
 import { asItStands, keepsAnswers, leagueAnswers, storedAnswers, type AnswerRow } from "./answer-points";
 import { sheetOf } from "./answers";
@@ -255,8 +256,12 @@ async function readHere(user: SessionUser, listed: Listed, keep: (state: LeagueS
       const state = states.get(g.leagueId);
       if (!seat || !state || !keep(state, markFor(state, seat, seen), g.leagueId)) return null;
       try {
-        const ready = await readyLeague(g.leagueId, state, { live: liveFor(state, seat, seen) });
-        const { state: walked, answers } = await standingHere(g.leagueId, ready, user.id);
+        // Once a request (request-once.ts): the screen's parts that read your games in full read each once.
+        const live = liveFor(state, seat, seen);
+        const { ready, walked, answers } = await once(`here:${user.id}:${g.leagueId}:${live ? 1 : 0}`, async () => {
+          const ready = await readyLeague(g.leagueId, state, { live });
+          return { ready, ...(await standingHere(g.leagueId, ready, user.id).then((r) => ({ walked: r.state, answers: r.answers }))) };
+        });
         return {
           game: g,
           ref: refOf(g),
@@ -521,7 +526,13 @@ function showNewMoments(seasonId: string): Promise<"start" | "next"> {
 
 /** One of your games as you may see it, with the calls or bingo cards it reads (step 12: a pool's Who goes home?, Weekly Calls,
  *  Weekly Bingo), or a game of questions' answers (step A4). */
-export async function viewWithCalls(user: SessionUser, seasonId: string, h: GameHere, memo?: MarkMemo): Promise<GameView> {
+export function viewWithCalls(user: SessionUser, seasonId: string, h: GameHere, memo?: MarkMemo): Promise<GameView> {
+  // Once a request (request-once.ts): Tonight's parts each ask for your games' views.
+  const key = `view:${user.id}:${seasonId}:${h.game.leagueId}:${h.playerId}:${h.mark ?? "all"}:${h.aheadBlind ? 1 : 0}:${h.readOnly ? 1 : 0}`;
+  return once(key, () => readViewWithCalls(user, seasonId, h, memo));
+}
+
+async function readViewWithCalls(user: SessionUser, seasonId: string, h: GameHere, memo?: MarkMemo): Promise<GameView> {
   // Read-only: the couch's calls and lines, and no card, call or sheet of yours (none is dealt).
   const o = { state: h.state, couchId: h.game.couchId, seasonId, playerId: h.readOnly ? null : h.playerId, userId: user.id, mark: h.mark, userOf: h.userOf };
   // Step R1 part 2: which it reads is in the game's pieces (how it scores: its answers, bingo lines or the show's calls).

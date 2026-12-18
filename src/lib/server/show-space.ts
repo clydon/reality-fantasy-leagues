@@ -1,4 +1,5 @@
 import { cardArtSql, framedCard, framedHeader } from "./art-sql";
+import { once } from "./request-once";
 import { pool } from "./db";
 import { gameName } from "./league-season";
 import { sharingOf, visibleFollows, type FollowShare } from "./guard";
@@ -168,7 +169,12 @@ export interface Game {
  * order (league-groups.ts), then by name. `withSolo`: with `couchIds`, the viewer's own solo games too (a public pool,
  * a practice couch: on no couch, but theirs wherever they look at the season), after the couch's.
  */
-export async function games(viewerId: string, filter: { mine?: boolean; couchIds?: string[]; seasonId?: string; withSolo?: boolean; leagueId?: string }): Promise<Game[]> {
+export function games(viewerId: string, filter: { mine?: boolean; couchIds?: string[]; seasonId?: string; withSolo?: boolean; leagueId?: string }): Promise<Game[]> {
+  // Once a request (request-once.ts); each caller gets its own array (the games in it are shared: read only).
+  return once(`games:${viewerId}:${JSON.stringify(filter)}`, () => readGames(viewerId, filter)).then((xs) => [...xs]);
+}
+
+async function readGames(viewerId: string, filter: { mine?: boolean; couchIds?: string[]; seasonId?: string; withSolo?: boolean; leagueId?: string }): Promise<Game[]> {
   // A deleted game (step 10 part 2b, db/migrations/0123) is nobody's until it's restored from Recent changes.
   const where: string[] = ["l.deleted_at IS NULL"];
   const params: unknown[] = [viewerId];

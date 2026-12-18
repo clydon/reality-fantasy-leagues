@@ -1,0 +1,45 @@
+import { AsyncLocalStorage } from "node:async_hooks";
+
+// One request, each shared read once (docs/PLAN-settle-once.md step 2b): a screen's parts read the same things (your games in full,
+// your mark, the season's schedule, the couch), and a screen's call (/api/screen) answers all its parts in one request. `once(key,
+// read)` keeps each read's promise for the rest of the request that asked it, so the second part to ask gets the first's answer.
+// apiRoute opens the store; a route called inside another's request (the screen's parts) shares the outer one. Outside a request (a
+// script, a test, a job) `once` just reads.
+//
+// What's kept is shared by everyone in the request who asks, so it must never be changed in place by them: under ONCE_FREEZE=1 (the
+// checks' servers) each kept answer is frozen deep, so a reader that writes to one fails loudly instead of changing another part's.
+
+type Store = Map<string, Promise<unknown>>;
+const store = new AsyncLocalStorage<Store>();
+
+/** Runs `fn` with a store for its request's reads, or in the request's own when one's open already (a part inside a screen's call). */
+export function inRequest<T>(fn: () => Promise<T>): Promise<T> {
+  return store.getStore() ? fn() : store.run(new Map(), fn);
+}
+
+/** `read()`'s answer, read once for the request: the same promise to everyone in it who asks with `key`. */
+export function once<T>(key: string, read: () => Promise<T>): Promise<T> {
+  const kept = store.getStore();
+  if (!kept) return read();
+  const had = kept.get(key);
+  if (had) return had as Promise<T>;
+  const p = read().then((v) => (process.env.ONCE_FREEZE === "1" ? deepFreeze(v) : v));
+  kept.set(key, p);
+  // A read that failed is read again by the next to ask (it may have been this one's own refusal).
+  p.catch(() => kept.delete(key));
+  return p;
+}
+
+function deepFreeze<T>(v: T, seen = new Set<unknown>()): T {
+  if (!v || typeof v !== "object" || seen.has(v) || Object.isFrozen(v)) return v;
+  seen.add(v);
+  if (v instanceof Map) {
+    for (const [k, x] of v) {
+      deepFreeze(k, seen);
+      deepFreeze(x, seen);
+    }
+  }
+  if (v instanceof Set) for (const x of v) deepFreeze(x, seen);
+  if (!(v instanceof Map) && !(v instanceof Set)) for (const x of Object.values(v as Record<string, unknown>)) deepFreeze(x, seen);
+  return Object.freeze(v);
+}

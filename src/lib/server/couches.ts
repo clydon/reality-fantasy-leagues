@@ -1,4 +1,5 @@
 import type { PoolClient } from "pg";
+import { once } from "./request-once";
 import { pool, HttpError } from "./db";
 import { isSuperAdminUser, isUuid, type SessionUser } from "./auth-helpers";
 import { groupDisplayName } from "./league-groups";
@@ -267,7 +268,12 @@ export type CouchRole = "owner" | "member";
 
 /** This person's role on a couch: owner or member, "viewer" for a site admin who isn't on it. 404 otherwise, and for
  *  everyone once it's deleted (the desk's Delete: docs/PLAN-desk-parity.md part 6d; its page on the desk reads it). */
-export async function requireCouch(user: SessionUser, couchId: string): Promise<CouchRole | "viewer"> {
+export function requireCouch(user: SessionUser, couchId: string): Promise<CouchRole | "viewer"> {
+  // Once a request (request-once.ts): every part of a screen asks it.
+  return once(`couch:${user.id}:${user.role ?? ""}:${couchId}`, () => readCouchRole(user, couchId));
+}
+
+async function readCouchRole(user: SessionUser, couchId: string): Promise<CouchRole | "viewer"> {
   if (!isUuid(couchId)) throw new HttpError(404, "Couch not found");
   const { rows } = await pool.query(
     "SELECT c.id, cm.role FROM couches c LEFT JOIN couch_members cm ON cm.couch_id = c.id AND cm.user_id = $2 WHERE c.id = $1 AND c.deleted_at IS NULL",

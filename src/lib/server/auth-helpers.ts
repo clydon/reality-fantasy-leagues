@@ -1,4 +1,5 @@
 import { auth } from "@/lib/auth";
+import { once } from "./request-once";
 import { pool } from "./db";
 import { HttpError } from "./http-error";
 import { roleAtLeast } from "./roles";
@@ -38,7 +39,8 @@ export function isApprovedUser(user: SessionUser): boolean {
 // api-route.ts and turned into the same { error: message } shape SurvivorDraft's error
 // middleware produces).
 export async function requireSession(req: Request): Promise<Session> {
-  const session = await auth.api.getSession({ headers: req.headers });
+  // Once a request (request-once.ts): a screen's parts all carry the same cookie.
+  const session = await once(`session:${req.headers.get("cookie") ?? ""}|${req.headers.get("authorization") ?? ""}`, () => auth.api.getSession({ headers: req.headers }));
   if (!session) throw new HttpError(401, "Not logged in");
   touchLastSeen(session);
   // A site admin viewing as a player or a commissioner (view-as.ts) is no site admin for this request.

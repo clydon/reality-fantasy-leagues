@@ -577,8 +577,9 @@ function NextEpisode({ seasonId, show, sit }: { seasonId: string; show: ShowData
   const predictions = show.moves.filter((m) => m.kind === "prediction");
   const finales = (show.play ?? []).filter((g) => g.sheet?.finale && !g.revealFirst);
   const sheets = seen && show.header ? show.games.filter((g) => g.yourRole && g.gameType === "questions" && !g.archived) : [];
-  const polls = useSeasonPolls(show.header?.seasonId ?? null, couchId, !show.solo && !!couchId);
   const more = false;
+  // Read only when its rows are drawn (`more`: off): a read for nothing on every Tonight (PLAN-settle-once step 2b).
+  const polls = useSeasonPolls(show.header?.seasonId ?? null, couchId, more && !show.solo && !!couchId);
   const bingo = show.games.some((g) => g.yourRole && g.gameType === "weekly-bingo" && asksFor(g, up?.number ?? show.latestAired)) ? null : toBingo(show);
   if (!show.header || show.readOnly || !up || up.live || (show.dropAt != null && show.dropAt > now)) return null;
   // Behind on a show you only watch: what's out comes first (the control's I watched it); planning the next airing waits.

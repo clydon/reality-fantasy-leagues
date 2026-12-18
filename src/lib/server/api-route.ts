@@ -3,6 +3,7 @@ import { HttpError } from "./http-error";
 import { READ_ONLY_HEADER, READ_ONLY_SAYS, writableWhileReadOnly } from "@/lib/read-only";
 import { sportsFor } from "./sports";
 import { requestSports } from "./sports/request-sports";
+import { inRequest } from "./request-once";
 
 const READS = new Set(["GET", "HEAD", "OPTIONS"]);
 
@@ -24,7 +25,8 @@ export function apiRoute<Args extends unknown[]>(
       // Under `next dev`, a check's request (its stand-in ESPN, or a stand-in world's that asks nobody) says so to what runs under
       // it without the request (a league read's live points: sports/live-lines.ts), so a check never reaches the real ESPN.
       const standIn = process.env.NODE_ENV === "development" ? sportsFor(req) : undefined;
-      return await (standIn === undefined ? handler(req, ...args) : requestSports.run(standIn, () => handler(req, ...args)));
+      // Each shared read once a request (request-once.ts); a route answering inside a screen's call shares that call's.
+      return await inRequest(() => (standIn === undefined ? handler(req, ...args) : requestSports.run(standIn, () => handler(req, ...args))));
     } catch (e) {
       if (e instanceof HttpError) {
         return NextResponse.json({ error: e.message }, { status: e.status });

@@ -1,4 +1,5 @@
 import StateLogic from "@/lib/game/state-logic.js";
+import { once } from "./request-once";
 import type { LeagueState } from "@/lib/game/types";
 import { SHARE_DEFAULT, type ShareSwitch, type Sharing } from "@/lib/sharing";
 import { pool } from "./db";
@@ -102,6 +103,11 @@ async function shownBegun(userId: string, seasonId: string, mark: number | null,
 
 /** The last episode this person may be told about on this season. */
 export async function seenThrough(userId: string, seasonId: string, db: Queryable = pool): Promise<number> {
+  // Once a request (request-once.ts), unless inside a write's transaction.
+  return db === pool ? once(`seen:${userId}:${seasonId}`, () => readSeenThrough(userId, seasonId, db)) : readSeenThrough(userId, seasonId, db);
+}
+
+async function readSeenThrough(userId: string, seasonId: string, db: Queryable): Promise<number> {
   const { rows } = await db.query(
     `SELECT (SELECT seen_through FROM show_follows WHERE user_id = $1 AND season_id = $2) AS mark,
             (SELECT keep_up FROM show_follows WHERE user_id = $1 AND season_id = $2) AS keep_up,
