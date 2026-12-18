@@ -249,7 +249,10 @@ export async function keptCards(pairs: { leagueId: string; seat: string }[], db:
 /** How a read may write. `readOnly`: an admin looking as someone (Act as them): a miss is made of the game as it stands, never settled
  *  first nor kept. Not read only for all that, as today's read isn't: making the card stamps air times (homeList), which deal a secret
  *  role and file a host's card or a twist that's come due (air-times.ts), and their marks are worked out by seenThrough (marks.ts), which
- *  moves a follow that keeps up by itself (keep-up.ts advanceAuto). Making the look truly read only: BACKLOG 505. */
+ *  moves a follow that keeps up by itself (keep-up.ts advanceAuto). Making the look truly read only: BACKLOG 505. A read-only miss makes
+ *  only the asking screen's part (and Home's, which every card has): another screen's would write what that screen's read writes (the
+ *  Games tab's view moves the others' follows through their marks and can file an odds line: sheetOf), which this screen's read never
+ *  wrote, and the card isn't kept for that screen to read anyway (the Games tab's review, finding 1). */
 export interface Reading {
   readOnly?: boolean;
 }
@@ -385,7 +388,7 @@ async function makeCards(wants: Want[], o: Reading, screen: Screen): Promise<Map
   const byLeague = new Map<string, Want[]>();
   for (const w of wants) byLeague.set(w.leagueId, [...(byLeague.get(w.leagueId) ?? []), w]);
   const leagues = [...byLeague.keys()];
-  const parts = partsFor(screen);
+  const parts = o.readOnly ? new Set<Screen>([screen]) : partsFor(screen);
   // Whatever is due, done first (a look today does it), so the card is of the game as the next look leaves it. Never in a deleted game:
   // nobody can see it, so its bots, its next episode, its waivers and its draft's pushes wait (today's reads only read it). Its card is
   // made of it as it stands, as they read it, and a restore moves its version (0480), so the next look after one settles it.

@@ -26,7 +26,7 @@
 // (marked ztLate), Home's moves through cards are today's for it. And a kept mark that can't be saved (marks.ts; a person who isn't
 // there, so its row's key fails) is logged, and the mark worked out is still answered. And an admin's look as someone (Act as them:
 // cards.ts Reading's readOnly) settles nothing and keeps nothing: a game with a write due is left as it was, and neither its card nor
-// the person's mark is kept.
+// the person's mark is kept; with every screen on, its miss makes only the asking screen's part (Home's look none of the others').
 // The hub's review (its findings 1 and 3: one card serves several screens, and neither may depend on the other's code), on a couch of
 // the world's own with three games: the live one, one whose Home-only part throws (GhostLogic.isCatchingUp asked by homeList itself,
 // marked ztHomeOnly) and one whose hub's part throws (hub-standing.ts movesOf asked from homeList, marked ztHubOnly). The hub through
@@ -443,15 +443,33 @@ async function checkMisses(log = () => {}) {
     await pool.query("INSERT INTO league_memberships (league_id, user_id, player_id, role) VALUES ($1, $2, $3, 'member')", [ro, w.user, w.seat]);
     await pool.query("DELETE FROM season_marks WHERE user_id = $1", [w.user]);
     const roBefore = await written(ro);
+    // Every screen's setting on: a read-only miss makes only the asking screen's part (and Home's), never another screen's, whose making
+    // writes what that screen's read writes (the Games tab's review, finding 1).
+    const roFlags = ["CARDS_HUB", "CARDS_SPORTS", "CARDS_GAMES", "CARDS_EPISODES"].map((k) => [k, process.env[k]]);
+    for (const [k] of roFlags) process.env[k] = "on";
+    const roParts = (got) => ["hub", "sport", "games", "episodes"].filter((p) => got?.list[p] !== undefined).join(",") || "none";
     try {
       const looked = await homeCards([{ leagueId: ro, seat: w.seat, markOf: () => 0 }], { readOnly: true });
       check(looked.get(`${ro}|${w.seat}`)?.made === true, "a read-only look answers a game's card");
+      check(roParts(looked.get(`${ro}|${w.seat}`)) === "none", `a read-only Home miss makes no other screen's part (${roParts(looked.get(`${ro}|${w.seat}`))})`);
       const looks = await seasonMarks(w.user, [w.season], new Map(), { readOnly: true });
       check(looks.has(w.season), "and the person's mark");
     } catch (e) {
       check(false, `a read-only look answers (${e.message.split("\n")[0]})`);
     }
     check((await written(ro)) === roBefore, `a read-only look settles nothing (game ${ro}: its state, updated_at and version as they were)`);
+    try {
+      const { gamesCards } = jiti("../../src/lib/server/cards.ts");
+      const looked = await gamesCards([{ leagueId: ro, seat: w.seat, markOf: () => 0 }], { readOnly: true });
+      check(roParts(looked.get(`${ro}|${w.seat}`)) === "games", `a read-only Games tab miss makes its own part alone (${roParts(looked.get(`${ro}|${w.seat}`))})`);
+    } catch (e) {
+      check(false, `a read-only Games tab look answers (${e.message.split("\n")[0]})`);
+    } finally {
+      for (const [k, v] of roFlags) {
+        if (v === undefined) delete process.env[k];
+        else process.env[k] = v;
+      }
+    }
     check(!(await keptFor(ro, w.seat)), `a read-only look keeps no card (game ${ro})`);
     check(!(await pool.query("SELECT 1 FROM season_marks WHERE user_id = $1", [w.user])).rowCount, "nor the person's mark");
 

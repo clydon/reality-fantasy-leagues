@@ -437,6 +437,21 @@ interface ArchiveSource {
   views(ids: ReadonlySet<string>): Promise<{ id: string; view: GameView; ended: number }[]>;
 }
 
+/** Two listings as one (listHere's: the second's season mark, read after the first's), in `order`'s order (the listing both came from). */
+function joined(a: Listed, b: Listed, order: Game[]): Listed {
+  const listed = new Map([...a.list, ...b.list].map((g) => [g.leagueId, g]));
+  return {
+    seen: b.seen,
+    list: order.flatMap((g) => listed.get(g.leagueId) ?? []),
+    seats: {
+      mine: new Map([...a.seats.mine, ...b.seats.mine]),
+      users: new Map([...a.seats.users, ...b.seats.users]),
+      marks: new Map([...a.seats.marks, ...b.seats.marks]),
+    },
+    states: new Map([...a.states, ...b.states]),
+  };
+}
+
 /** The archive's source read today's way, from your games listed (listHere). One marks memo across its views (the review, B3: each
  *  account's mark read once). */
 function todaySource(user: SessionUser, seasonId: string, listed: Listed): ArchiveSource {
@@ -845,13 +860,14 @@ async function cardsHere(user: SessionUser, seasonId: string, list: Game[], via:
         "SELECT m.league_id, m.player_id, m.user_id FROM league_memberships m JOIN unnest($1::uuid[], $2::text[]) AS k(league_id, player_id) ON k.league_id = m.league_id AND k.player_id = m.player_id",
         [pairs.map(([id]) => id), pairs.map(([, p]) => p)]
       );
-      const memo = new Map<string, Promise<number>>();
-      const markOf = (userId: string) => memo.get(userId) ?? memo.set(userId, seenThrough(userId, seasonId)).get(userId)!;
+      // Each account's mark read once, all of them side by side (the Games tab's review, finding 2).
+      const users = [...new Set(rows.map((r) => r.user_id as string))];
+      const markOf = new Map(await Promise.all(users.map(async (u) => [u, await seenThrough(u, seasonId)] as const)));
       for (const [id, c] of asked) {
         const now: string[] = [];
         for (const [p, ep] of c.part.waits!.could) {
-          const accounts = rows.filter((r) => r.league_id === id && r.player_id === p).map((r) => r.user_id as string);
-          const mark = accounts.length ? Math.min(...(await Promise.all(accounts.map(markOf)))) : EVERYTHING;
+          const accounts = rows.filter((r) => r.league_id === id && r.player_id === p).map((r) => markOf.get(r.user_id as string)!);
+          const mark = accounts.length ? Math.min(...accounts) : EVERYTHING;
           if (mark < ep) now.push(p);
         }
         if (JSON.stringify(now) !== JSON.stringify(c.part.waits!.were)) carded.delete(id);
@@ -908,8 +924,11 @@ export async function seasonArchiveViaCards(user: SessionUser, seasonId: string,
   const first = paced.size ? await listHere(user, seasonId, couchId, paced) : null;
   const { seat, seen, carded } = await cardsHere(user, seasonId, list.filter((g) => !paced.has(g.leagueId)), via, "archive");
   const todays = new Set(list.filter((g) => paced.has(g.leagueId) || (seat.has(g.leagueId) && !carded.has(g.leagueId))).map((g) => g.leagueId));
-  // Those at their own pace were readied by the first listing; the second reads them again with the rest.
-  const today = todays.size ? todaySource(user, seasonId, first && todays.size === paced.size ? first : await listHere(user, seasonId, couchId, todays)) : null;
+  // Those at their own pace were readied by the first listing; the second lists only the rest, and the two are read as one (the Games
+  // tab's review, finding 3: never readied twice).
+  const others = new Set([...todays].filter((id) => !paced.has(id)));
+  const second = others.size ? await listHere(user, seasonId, couchId, others) : null;
+  const today = todays.size ? todaySource(user, seasonId, first && second ? joined(first, second, list) : (first ?? second)!) : null;
   const byId = new Map(list.map((g) => [g.leagueId, g]));
   const viewOf = (g: Game, c: Carded): GameView =>
     ({
