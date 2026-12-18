@@ -20,6 +20,10 @@ puts its build notes in its plan, not here.
 ## Live (production = origin/master: the clock's episode write-ups fixed, pushed 2026-12-06 night)
 
 Newest first. The plan or archive section named holds the detail.
+- **Cards for every screen, live in shadow** (2026-12-18 6:53 PM ET, e7f4bc44, migrations 0481 and 0482, the user's "yes, release with
+  every load checked"). The hub's standings, sports results, the Games tab and archive, episodes and a game's page each `shadow`,
+  with Home's; `CARDS_SHADOW_EVERY=1` checks every load both ways (`[cards] differs` in the logs). **Next:** a week with no
+  differences, then the user's word to switch each screen on (where the speed and Neon savings arrive).
 - **Cards for Home: step 3 live in shadow** (2026-12-18 12:20 ET, b81f2bfc, migration 0480, the user's "yes, rehearse, push, release
   and turn on the shadow"). Home still serves today's read; one load in twenty is also made from stored cards and compared
   (`[cards] differs` in the logs). Built in the cards lane (rfl-cpu) through five code reviews (docs/PLAN-settle-once.md, "3, as built

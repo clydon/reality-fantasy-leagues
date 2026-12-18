@@ -1110,6 +1110,15 @@ never handles it: the user does the reset and the pasting.
 
 ## Changelog
 
+- **2026-12-18 6:53 PM ET, released on the user's word (e7f4bc44, migrations 0481 and 0482): PLAN-settle-once step 3's other
+  screens, cards in shadow, every load checked.** The hub's standings, sports results, the Games tab and the archive, `episodes` and a
+  game's page can each read stored cards (CARDS_HUB, CARDS_SPORTS, CARDS_GAMES, CARDS_EPISODES, CARDS_PAGE, all `shadow`), and
+  `CARDS_SHADOW_EVERY=1` makes every load of every carded screen, Home's included, read both ways and log `[cards] differs` on any
+  difference (game, seat, mark and path; never anyone's data). 0481 moves the right cards on trivia flags and admin changes, 0482 on
+  trivia plays, show formats, shared rulebooks and a show's seasons. Measured locally with every screen on: opening a show 2,078 to
+  1,077 ms of CPU, its Games tab 359 to 93 ms, the visit 3,766 to 2,138 ms and 944 to 738 KB from the database ("The visit's
+  budget"). Rehearsed on `rehearse-screens-2026-12-18` first; `pre-screens-2026-12-18` kept 7 days. Ways back: any screen's setting
+  `off`, `CARDS_SHADOW_EVERY` unset (one in twenty), or `CARDS_VERSIONS=off` (every trigger off), each a setting and a restart.
 - **2026-12-18 12:20 ET, released on the user's word (b81f2bfc, migration 0480): PLAN-settle-once step 3 for Home, cards, in shadow
   (`CARDS_HOME=shadow` set 12:21).** Every write to the tables a game's Home summary reads notes which game, season or person it
   touched, and the transaction's commit moves those versions once, in one order (about +0.2 ms a write). Home still serves today's

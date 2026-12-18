@@ -21,10 +21,14 @@
 > and a way back for 0480 with no migration (`CARDS_VERSIONS=off`: 0480 gained only that, `cards_versions`). Step 3's "3, as built for
 > Home" has what it does, the five reviews, its proofs and its numbers. Next: a week of shadow with no `[cards] differs` (BACKLOG 506,
 > due before `on`, is done on branch `cards`), then the user's word to switch it on. The other screens are under way in the cards lane (the user,
-> 2026-12-18: "yes, i want to do that next"): the hub's standings built (CARDS_HUB, migration 0481, not released), and sports results (CARDS_SPORTS, no
-> migration, not released), and the Games tab and the archive (CARDS_GAMES, migration 0482, not released: "3, as built for the Games
-> tab and the archive"), and `episodes` and a game's page (CARDS_EPISODES, CARDS_PAGE, no migration, not released: "3, as built for
-> a game's page and `episodes`"; the reveal stays today's way, by design).
+> 2026-12-18: "yes, i want to do that next"), and **every other screen is live in shadow** (e7f4bc44, released 2026-12-18 6:53 PM ET
+> on the user's "yes, release with every load checked"): the hub's standings (CARDS_HUB, migration 0481), sports results
+> (CARDS_SPORTS), the Games tab and the archive (CARDS_GAMES, migration 0482), `episodes` and a game's page (CARDS_EPISODES,
+> CARDS_PAGE; the reveal stays today's way, by design), each `shadow`, and `CARDS_SHADOW_EVERY=1`: every load is checked both ways,
+> since production sees about one visit a day. 0481 and 0482 rehearsed first on `rehearse-screens-2026-12-18` (applied; the room and
+> card version checks all passed; the same 40 rulebooks lines, BACKLOG 490), `pre-screens-2026-12-18` kept 7 days. Built in the cards
+> lane through a code review a screen and a release review (xhigh), all taken. CARDS_FORMAT 5 remade every kept card once. Next: a
+> week with no `[cards] differs`, then the user's word to switch each screen on.
 
 **In one line:** a game is scored when something happens in it, and every look after that reads the answer.
 
