@@ -58,7 +58,7 @@ async function inWorld(t, fn) {
   }
 }
 
-test("a kept card holds while its format is this one, final or not, and its engine is this one unless it's final (rolled back)", { skip: !LOCAL && "needs the local database" }, (t) =>
+test("a kept card holds while its format is this one, final or not, its engine is this one unless it's final, and it has the asking screen's part (rolled back)", { skip: !LOCAL && "needs the local database" }, (t) =>
   inWorld(t, async (c, w) => {
     const { keptCards, CARDS_FORMAT, ENGINE } = jiti("../src/lib/server/cards.ts");
     // Each kept as cards.ts keeps one, its versions as they stand: only the format, the engine and whether it's final differ.
@@ -66,7 +66,7 @@ test("a kept card holds while its format is this one, final or not, and its engi
       c.query(
         `INSERT INTO game_cards (league_id, seat, mark, engine, format, season_id, league_v, season_v, final, list)
          SELECT $1, $2, 0, $3, $4, $5, COALESCE((SELECT v FROM league_versions WHERE league_id = $1), 0),
-                COALESCE((SELECT v FROM season_versions WHERE season_id = $5), 0), $6, '{}'`,
+                COALESCE((SELECT v FROM season_versions WHERE season_id = $5), 0), $6, '{"moves": []}'`,
         [w.league, seat, engine, format, w.season, final]
       );
     const cards = {
@@ -79,6 +79,9 @@ test("a kept card holds while its format is this one, final or not, and its engi
     for (const [seat, [format, engine, final]] of Object.entries(cards)) await keep(seat, format, engine, final);
     const held = Object.fromEntries((await keptCards(Object.keys(cards).map((seat) => ({ leagueId: w.league, seat })), c)).map((r) => [r.seat, r.current]));
     assert.deepEqual(held, { "made now": true, "final, by another engine": true, "by another engine": false, "final, of the format before": false, "of the format before": false });
+    // None has the hub's part (made while CARDS_HUB was off): a miss for the hub, whatever else holds.
+    const hub = await keptCards(Object.keys(cards).map((seat) => ({ leagueId: w.league, seat })), c, "hub");
+    assert.deepEqual(hub.filter((r) => r.current).map((r) => r.seat), []);
   }));
 
 test("a kept mark holds only while the engine and format that worked it out are this one's (rolled back)", { skip: !LOCAL && "needs the local database" }, (t) =>

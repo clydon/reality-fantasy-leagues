@@ -636,6 +636,20 @@ A hub card costs more to make than Home's alone did: a couch's 63 made at once t
 person and mark. **Left:** Weekly Calls and Bingo on the hub (BACKLOG 507); sports results, the Games tab and the archive, a game's
 page (with the trivia plays trigger), the reveal.
 
+**The review** (the main session's, 2026-12-18 1:45 PM; three findings, all about one card serving two screens, taken on branch
+`cards` after sports results were built). (1) A part only Home reads that throws left the game without a card, and the hub dropped it
+(its standing, its trophies, its players' Couch points moves); the hub's own part had no catch, so its throw cost Home the game. Now a
+game with no card, or no hub's part, is read today's way on the hub, and the hub's part has its own catch: a failure is logged
+(`[cards] the hub's part of …`) and marked `hub.today = "failed"` (read today's way, moves too), never costing the card's keeping. The
+sports part the same (`sport.today = "failed"`; a game with no card or none of its part is read today's way). (2) The routes' fallback
+took a refusal (an `HttpError` under 500: not on the couch) as a failure, logging and reading again only to refuse again: cards.ts
+`fallBack` throws a refusal on, in all three routes, `on` and shadow alike. (3) Every Home miss built the hub's standing, even with
+`CARDS_HUB` off: a card now has only the parts of the screens whose setting isn't off and of the screen that asked (`partsFor`), and a
+kept card is a hit only for a screen whose part it has (keptCards: `list -> part`), so a screen turned on later remakes older cards
+once. Proved by cards-misses.js's new cases (a couch of its own: a game whose Home-only part throws, one whose hub's part throws; the
+hub through cards is today's byte for byte, the second's card kept with Home's parts a working game's; with `CARDS_HUB` off no hub's
+part is made, and the hub's look at such a card is a miss).
+
 **Release** (the main session's, with the user): rehearse 0481 on a Neon branch (check-card-versions.js runs card-versions.js, the
 0481 rows with it), release, then `CARDS_HUB=shadow`. CARDS_FORMAT 2 makes every kept card and mark again once (Home's shadow
 included: its first sampled reads after the release are misses). Back out: `CARDS_HUB=off`, or `CARDS_VERSIONS=off` (0480's and

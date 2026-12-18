@@ -13,7 +13,7 @@ import { ALL, sportsCards, type HomeList } from "../cards";
 import { seasonMarks } from "../marks";
 import { seasonSchedules } from "../schedule";
 import { gamesHere, liveAt, markOver, standingHere, viewWithCalls, type GameHere, type Seat } from "../season-games";
-import { games } from "../show-space";
+import { games, type Game } from "../show-space";
 import { shortOf } from "@/lib/sports/teams";
 import { sportsProviders } from "./index";
 import { stopwatch } from "../timing";
@@ -247,8 +247,8 @@ export interface SportCard {
   /** "pace": at its own pace, its view waits on the others' marks (paceMarks: their spoiler settings and the games they've shown move
    *  only them, BACKLOG 508), and its seats are readied before your mark is read (listHere). "stages": its stages' games, a stage on
    *  another season at your mark there. "calls": Weekly Calls, Weekly Bingo or a pool settled by calls, settled by the couch's calls
-   *  (BACKLOG 507, as the hub's). */
-  today: "pace" | "stages" | "calls" | null;
+   *  (BACKLOG 507, as the hub's). "failed": making it failed (logged, cards.ts homeList): read today's way, as if it had no card. */
+  today: "pace" | "stages" | "calls" | "failed" | null;
   part: SportPart | null;
 }
 
@@ -368,17 +368,23 @@ async function viaCards(user: SessionUser, seasons: string[], via: SportsVia, sw
   const cards = await sportsCards(wants, { readOnly: via.readOnly });
   sw.mark(`cards(${cards.size}, ${[...cards.values()].filter((c) => c.made).length} made)`);
   const cardOf = (leagueId: string) => cards.get(`${leagueId}|${seat.get(leagueId)?.playerId ?? ""}`);
-  // The games their cards say are read today's way.
+  // The games their cards say are read today's way, and a game you have a seat in with no card or no sports part (making it failed,
+  // logged: a part only another screen reads costs these results nothing, the hub's review).
+  const todays = (g: Game) => {
+    if (g.ownPace || !seat.has(g.leagueId)) return false;
+    const s = cardOf(g.leagueId)?.list.sport;
+    return !s || !!s.today;
+  };
   const today = await Promise.all(
     listed.map(({ seasonId, events, list }) => {
-      const ids = new Set(list.filter((g) => !g.ownPace && cardOf(g.leagueId)?.list.sport?.today).map((g) => g.leagueId));
+      const ids = new Set(list.filter(todays).map((g) => g.leagueId));
       return ids.size ? readToday(user, seasonId, events, sw, ids) : new Map<string, SportResult>();
     })
   );
   return listed.map(({ seasonId, events, list }, i) => {
     const results: SportResult[] = [];
     for (const g of list) {
-      if (g.ownPace || cardOf(g.leagueId)?.list.sport?.today) {
+      if (g.ownPace || todays(g)) {
         const r = (g.ownPace ? paced : today)[i].get(g.leagueId);
         if (r) results.push(r);
         continue;

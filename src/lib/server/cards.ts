@@ -15,6 +15,7 @@ import { pool } from "./db";
 import { oneAtATime, settleLeague } from "./league-read";
 import { leagueStates } from "./league-states";
 import { EVERYTHING } from "./guard";
+import { HttpError } from "./http-error";
 import { movesOf, standingAt, type HubStanding } from "./hub-standing";
 import { frozenForChecks } from "./request-once";
 import { DEFAULT_RUNTIME_MIN, finalAtOf, LOOKAHEAD_MS, seasonSchedules, type SeasonSchedule } from "./schedule";
@@ -87,10 +88,11 @@ export interface HomeList {
   progress: { weekly: boolean; of: WeekProgress | null; holders: Record<string, string[]> };
   /** Its results: the last episode with any, and each episode's stage. */
   results: { latest: number; stages: Record<string, "early" | "final"> };
-  /** The hub's (couch-hub.ts). */
-  hub: HubPart;
-  /** The sports results' (sports/results.ts), for a game on a sport's season; else null. */
-  sport: SportCard | null;
+  /** The hub's (couch-hub.ts). Made only while CARDS_HUB isn't off, or for the hub's own miss (parts): absent, the hub's look is a miss. */
+  hub?: HubPart;
+  /** The sports results' (sports/results.ts), for a game on a sport's season; else null. Made only while CARDS_SPORTS isn't off, or for
+   *  the sports results' own miss: absent, their look is a miss. */
+  sport?: SportCard | null;
 }
 
 /** What the hub needs of a game for one seat at one season mark (hub-standing.ts makes it, for today's read too). */
@@ -98,8 +100,9 @@ export interface HubPart {
   /** Read today's way on the hub, never from the card: "stages", a game in stages (its standing reads its stages' games, a stage on
    *  another season at the viewer's mark there: answer-points.ts asItStands); "calls", Weekly Calls or Weekly Bingo (a talk show's
    *  calls, and a bank's bingo squares, are settled by what everyone on the couch says and shares, which moves only the games the one
-   *  who said it plays: BACKLOG 507). Its moves are the card's all the same. */
-  today: "stages" | "calls" | null;
+   *  who said it plays: BACKLOG 507). Its moves are the card's all the same. "failed": making the part failed (logged): the game is
+   *  read today's way, moves too, as if it had no card, and the card is kept for the other screens all the same. */
+  today: "stages" | "calls" | "failed" | null;
   /** Its standing at the card's mark (null: read today's way, or making it failed, logged as the hub logs it: the hub leaves it out). */
   standing: HubStanding | null;
   /** Couch points' moves its state keeps: each account on a seat, in the order they first moved, with the times of their moves. */
@@ -147,6 +150,19 @@ const pairKey = (leagueId: string, seat: string) => `${leagueId}|${seat}`;
 export type Screen = "home" | "hub" | "sports";
 const memoryKey = (leagueId: string, seat: string, screen: Screen) => `${pairKey(leagueId, seat)}|${screen}`;
 
+/** Each screen's setting, and the key of its part in a card's list (Home's parts are every card's: its late join decides every mark). */
+const SCREENS: Record<Screen, { flag: string; part: keyof HomeList }> = {
+  home: { flag: "CARDS_HOME", part: "moves" },
+  hub: { flag: "CARDS_HUB", part: "hub" },
+  sports: { flag: "CARDS_SPORTS", part: "sport" },
+};
+
+/** The parts a card made for this screen's miss has: its own, and each other screen's whose setting isn't off (a screen that's off never
+ *  pays for a part nobody reads; the hub's review, finding 3). A screen turned on later finds its part missing from older cards: a miss. */
+export function partsFor(screen: Screen): Set<Screen> {
+  return new Set((Object.keys(SCREENS) as Screen[]).filter((s) => s === screen || cardsFlag(SCREENS[s].flag) !== "off"));
+}
+
 type Queryable = { query: typeof pool.query };
 
 /** A kept card as homeCards weighs it: never its list. */
@@ -158,20 +174,21 @@ interface Kept {
   stamp: string;
   lj: HomeList["lj"];
   next_at: Date | null;
-  /** Its versions still match, and it's of this format and this engine made it, or it's final. */
+  /** Its versions still match, it's of this format and this engine made it (or it's final), and it has the asking screen's part. */
   current: boolean;
 }
 
-/** These seats' kept cards, each with whether it still holds (the clock aside: `next_at`). A seat's other marks come too. */
-export async function keptCards(pairs: { leagueId: string; seat: string }[], db: Queryable = pool): Promise<Kept[]> {
+/** These seats' kept cards, each with whether it still holds for this screen (the clock aside: `next_at`). A seat's other marks come too. */
+export async function keptCards(pairs: { leagueId: string; seat: string }[], db: Queryable = pool, screen: Screen = "home"): Promise<Kept[]> {
   const { rows } = await db.query(
     `SELECT c.league_id, c.seat, c.mark, (extract(epoch FROM c.made_at) * 1000000)::bigint::text AS stamp, c.list->'lj' AS lj, c.next_at,
-            (c.league_v = COALESCE(lv.v, 0) AND c.season_v = COALESCE(sv.v, 0) AND c.format = $4 AND (c.final OR c.engine = $3)) AS current
+            (c.league_v = COALESCE(lv.v, 0) AND c.season_v = COALESCE(sv.v, 0) AND c.format = $4 AND (c.final OR c.engine = $3)
+             AND (c.list -> $5::text) IS NOT NULL) AS current
        FROM unnest($1::uuid[], $2::text[]) AS k(league_id, seat)
        JOIN game_cards c ON c.league_id = k.league_id AND c.seat = k.seat
        LEFT JOIN league_versions lv ON lv.league_id = c.league_id
        LEFT JOIN season_versions sv ON sv.season_id = c.season_id`,
-    [pairs.map((w) => w.leagueId), pairs.map((w) => w.seat), ENGINE, CARDS_FORMAT]
+    [pairs.map((w) => w.leagueId), pairs.map((w) => w.seat), ENGINE, CARDS_FORMAT, SCREENS[screen].part]
   );
   return rows as Kept[];
 }
@@ -206,7 +223,7 @@ export async function cardsFor(wants: Want[], o: Reading, screen: Screen): Promi
   }
   const pairs = [...new Map(wants.map((w) => [pairKey(w.leagueId, w.seat), w])).values()];
   // Which cards hold, without their lists: a seat's other marks (kept a week) and the lists this server has already cost nothing.
-  const rows = await keptCards(pairs);
+  const rows = await keptCards(pairs, pool, screen);
   const now = Date.now();
   const hits = new Map<Want, { mark: number; stamp: string }>();
   for (const w of pairs) {
@@ -249,6 +266,7 @@ async function makeCards(wants: Want[], o: Reading, screen: Screen): Promise<Map
   const byLeague = new Map<string, Want[]>();
   for (const w of wants) byLeague.set(w.leagueId, [...(byLeague.get(w.leagueId) ?? []), w]);
   const leagues = [...byLeague.keys()];
+  const parts = partsFor(screen);
   // Whatever is due, done first (a look today does it), so the card is of the game as the next look leaves it. Never in a deleted game:
   // nobody can see it, so its bots, its next episode, its waivers and its draft's pushes wait (today's reads only read it). Its card is
   // made of it as it stands, as they read it, and a restore moves its version (0480), so the next look after one settles it.
@@ -282,7 +300,7 @@ async function makeCards(wants: Want[], o: Reading, screen: Screen): Promise<Map
         const now = Date.now();
         let made: Awaited<ReturnType<typeof homeList>>;
         try {
-          made = await homeList(v.id, state, w.seat, w.markOf, { ...v.of, now });
+          made = await homeList(v.id, state, w.seat, w.markOf, { ...v.of, now, parts });
         } catch (e) {
           // A card that can't be made is left out (logged), as dueMoves leaves out a game it can't read: the others are made and kept.
           // Home then shows nothing of that game's moves, progress or results, where today's read catches what it catches (homeList
@@ -369,6 +387,8 @@ export interface CardOf {
   since: number;
   /** A game on a sport's season: whether it's a season's public pool (its table, the top and you: game-view.ts poolTop). */
   sport: { solo: "public" | "practice" | null } | null;
+  /** The screens whose parts to make (partsFor); every one when not said (the checks'). Home's are made whatever it says. */
+  parts?: ReadonlySet<Screen>;
 }
 
 /** The cards made, kept (each of a game that still exists: one hard-deleted since its state was read has none) and remembered. A failure
@@ -514,37 +534,52 @@ export async function homeList(
   }
   const results = resultsOf(s0);
   const asked = askOfState(s0);
+  const parts = o.parts ?? new Set<Screen>(Object.keys(SCREENS) as Screen[]);
+  // Each other screen's part is its own: what fails in one is logged, marked `failed` (that screen reads the game today's way, which
+  // logs it as it does today) and costs neither Home's parts nor the card's keeping; what fails in Home's costs the card, and each other
+  // screen then reads the game today's way (the hub's review, finding 1: neither screen may depend on the other's code).
   // The hub's part (hub-standing.ts), on the state as the hub reads it (unstamped), after Home's parts: the same calls as the hub's own
-  // read, its catch the same (a standing that fails is logged as it logs it, and left out; the card caught it, so it isn't kept).
-  const schedule = o.seasonId ? (await seasonSchedules([o.seasonId])).get(o.seasonId) : undefined;
-  const onSeat = (p: string) => o.holders[p] ?? [];
-  const hub: HubPart = { today: null, standing: null, moves: [] };
-  if (o.seasonId) {
-    const pieces = StateLogic.piecesOf(s0);
-    hub.today = StateLogic.StageLogic.on(s0) ? "stages" : !pieces.hasQuestions && (pieces.hasCalls || pieces.hasBingo) ? "calls" : null;
-    if (!hub.today) {
+  // read. Its season's schedule, which the card's next moment reads too (scheduleMoments), only for it.
+  let schedule: SeasonSchedule | undefined;
+  let hub: HubPart | undefined;
+  if (parts.has("hub")) {
+    hub = { today: null, standing: null, moves: [] };
+    if (o.seasonId) {
       try {
-        hub.standing = await standingAt(leagueId, s0, player, mark === ALL ? EVERYTHING : mark, {
-          who: (p) => onSeat(p)[0] ?? null,
-          onSeat,
-          seasonId: o.seasonId,
-          couchId: o.couchId,
-          schedule,
-        });
+        const onSeat = (p: string) => o.holders[p] ?? [];
+        schedule = (await seasonSchedules([o.seasonId])).get(o.seasonId);
+        const pieces = StateLogic.piecesOf(s0);
+        hub.today = StateLogic.StageLogic.on(s0) ? "stages" : !pieces.hasQuestions && (pieces.hasCalls || pieces.hasBingo) ? "calls" : null;
+        if (!hub.today) {
+          hub.standing = await standingAt(leagueId, s0, player, mark === ALL ? EVERYTHING : mark, {
+            who: (p) => onSeat(p)[0] ?? null,
+            onSeat,
+            seasonId: o.seasonId,
+            couchId: o.couchId,
+            schedule,
+          });
+        }
+        hub.moves = movesOf(s0, schedule, o.since, onSeat);
       } catch (e) {
-        console.error(`[couch-hub] league ${leagueId}:`, e);
-        caught = true;
+        console.error(`[cards] the hub's part of ${leagueId}:`, e);
+        hub = { today: "failed", standing: null, moves: [] };
       }
     }
-    hub.moves = movesOf(s0, schedule, o.since, onSeat);
   }
   // The sports results' part (sports/results.ts sportCard), made as their own read makes it: the game readied and walked (on a copy of
-  // the state as it was read, as a read reads it), its view at the mark, your answers graded.
-  let sport: SportCard | null = null;
-  if (o.sport) {
-    const made = await sportCard(leagueId, state, player, mark === ALL ? null : mark, { solo: o.sport.solo, holders: o.holders });
-    sport = made.card;
-    if (made.caught) caught = true;
+  // the state as it was read, as a read reads it), its view at the mark, your answers graded. What it catches makes it `failed`.
+  let sport: SportCard | null | undefined;
+  if (parts.has("sports")) {
+    sport = null;
+    if (o.sport) {
+      try {
+        const made = await sportCard(leagueId, state, player, mark === ALL ? null : mark, { solo: o.sport.solo, holders: o.holders });
+        sport = made.caught ? { today: "failed", part: null } : made.card;
+      } catch (e) {
+        console.error(`[cards] the sports results' part of ${leagueId}:`, e);
+        sport = { today: "failed", part: null };
+      }
+    }
   }
   const list: HomeList = {
     lj,
@@ -563,8 +598,8 @@ export async function homeList(
     catchingUp: !!G.isCatchingUp(s0, player),
     progress: { weekly, of: progress, holders: Object.fromEntries(Object.entries(o.holders).filter(([, us]) => us.length > 1)) },
     results,
-    hub,
-    sport,
+    ...(hub ? { hub } : {}),
+    ...(sport !== undefined ? { sport } : {}),
   };
   const running = !StateLogic.gameOver(s0);
   // The instants the engine works out from these by the clock, which neither holds (clockMoments). One it can't work out is caught: the
@@ -737,6 +772,17 @@ export function cardsFlag(name: string): "on" | "shadow" | "off" {
 export async function cardsMode(name: string): Promise<"on" | "shadow" | "off"> {
   const flag = cardsFlag(name);
   return flag !== "off" && (await versionsOn()) ? flag : "off";
+}
+
+/** A screen's cards read that failed, as its route takes it (the hub's review, finding 2): a refusal (an HttpError under 500: not on the
+ *  couch, no such game) is the answer whichever way the screen is read, so it's thrown on; anything else is logged as `what` and answers
+ *  null, for today's read to answer. */
+export function fallBack(what: string) {
+  return (e: unknown): null => {
+    if (e instanceof HttpError && e.status < 500) throw e;
+    console.error(what, e);
+    return null;
+  };
 }
 
 /** Whether this read is one the shadow checks: one in CARDS_SHADOW_EVERY (twenty). */

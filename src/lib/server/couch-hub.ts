@@ -165,12 +165,17 @@ export async function couchHub(user: SessionUser, couchId: string, opts: { provi
       )
     : null;
   const cardOf = (g: Game) => cards?.get(`${g.leagueId}|${mine.get(g.leagueId) ?? ""}`);
+  // Read today's way through cards: a game whose card says so (its `hub.today`), and one with no card or no hub's part (making it failed,
+  // logged: the hub's review, finding 1, a part only Home reads costs the hub nothing). Each other game's standing is its card's.
+  const todays = (g: Game) => {
+    const part = cardOf(g)?.list.hub;
+    return !part || !!part.today;
+  };
   if (cards && via?.where) for (const g of list) {
     const c = cardOf(g);
-    if (c) via.where.set(g.leagueId, `game=${g.leagueId} seat=${mine.get(g.leagueId) ?? "-"} mark=${c.mark === ALL ? "all" : c.mark}`);
+    if (c && !todays(g)) via.where.set(g.leagueId, `game=${g.leagueId} seat=${mine.get(g.leagueId) ?? "-"} mark=${c.mark === ALL ? "all" : c.mark}`);
   }
-  // The games read today's way through cards: those whose card says so.
-  const warm = cold ?? (await today(list.filter((g) => cardOf(g)?.list.hub.today).map((g) => g.leagueId), user.id, []));
+  const warm = cold ?? (await today(list.filter((g) => !g.stageOf && todays(g)).map((g) => g.leagueId), user.id, []));
   sw.mark(cards ? `states(${cards.size} cards, ${[...cards.values()].filter((c) => c.made).length} made)` : "states");
 
   // Each game as you may see it: now, and one episode back (who moved). The games read side by side, in their order (the hub's speed
@@ -180,14 +185,13 @@ export async function couchHub(user: SessionUser, couchId: string, opts: { provi
     // Step A12 part 1: a stage counts inside its game in stages, whose table (the overall, its stages' tables read as they stand) is
     // the one the couch's standings read.
     if (g.stageOf) return null;
-    const card = cards ? cardOf(g) : undefined;
-    // Its card's standing (null where making it failed: logged then, as below), unless it's one read today's way.
-    if (card && !card.list.hub.today) {
+    const part = cards ? cardOf(g)?.list.hub : undefined;
+    // Its card's standing, unless it's one read today's way.
+    if (part && !part.today) {
       const header = headers.get(g.seasonId);
-      if (!header || !card.list.hub.standing) return null;
-      return gameStanding(g, header, card.list.hub.standing);
+      if (!header || !part.standing) return null;
+      return gameStanding(g, header, part.standing);
     }
-    if (cards && !card) return null;
     const stored = warm.states.get(g.leagueId);
     // Step A12 part 4b: a stage on another season at your mark there.
     const state = stored && StateLogic.StageLogic.on(stored) ? (await asItStands(g.leagueId, stored, undefined, { userId: user.id })).state : stored;
@@ -217,11 +221,10 @@ export async function couchHub(user: SessionUser, couchId: string, opts: { provi
     .filter((g) => !g.stageOf)
     .flatMap((g) => {
       let by: [string, number[]][];
-      if (cards) {
-        const card = cardOf(g);
-        if (!card) return [];
-        by = card.list.hub.moves;
-      } else {
+      // A card's moves, a game in stages' and Weekly Calls' too; today's for a game with no card or whose hub's part failed.
+      const part = cards ? cardOf(g)?.list.hub : undefined;
+      if (part && part.today !== "failed") by = part.moves;
+      else {
         const state = warm.states.get(g.leagueId);
         if (!state) return [];
         by = movesOf(state, schedules.get(g.seasonId), warm.madeAt.get(g.leagueId) ?? points.yearStart, (p) => warm.usersOf.get(g.leagueId)?.get(p) ?? []);

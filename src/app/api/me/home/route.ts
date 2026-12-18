@@ -25,7 +25,7 @@ import { isImpersonating, requireAuthSession } from "@/lib/server/auth-helpers";
 import { withThemeCookie } from "@/lib/server/appearance";
 import { DEFAULT_THEME, isTheme } from "@/lib/appearance";
 import { stopwatch } from "@/lib/server/timing";
-import { cardsMode, differences, shadowNow } from "@/lib/server/cards";
+import { cardsMode, differences, fallBack, shadowNow } from "@/lib/server/cards";
 import * as Cards from "@/lib/server/home-cards";
 import { seasonMarks } from "@/lib/server/marks";
 
@@ -65,20 +65,14 @@ export const GET = apiRoute(async (req) => {
   await Promise.all([isImpersonating(session) ? null : keepTimeZone(session.user.id, new URL(req.url).searchParams.get("tz")), healCouches(session.user.id)]);
   const flag = await cardsMode("CARDS_HOME");
   if (flag === "on") {
-    const got = await home(req, session, sw, true).catch((e) => {
-      console.error("[cards] home fell back to today's read:", e);
-      return null;
-    });
+    const got = await home(req, session, sw, true).catch(fallBack("[cards] home fell back to today's read:"));
     if (got) return got.res;
     // Today's read on a stopwatch of its own: the failed read's marks are on `sw`, so its `home` line would have every step twice.
     return (await home(req, session, stopwatch("home"), false)).res;
   } else if (flag === "shadow" && !isImpersonating(session) && shadowNow()) {
     // Cards first: a miss settles what's due in a game (as a look at a game does today, and as `on` will), and today's read then sees the
     // same games, so a settle never shows as a difference.
-    const viaCards = await home(req, session, null, true).catch((e) => {
-      console.error("[cards] home's shadow failed:", e);
-      return null;
-    });
+    const viaCards = await home(req, session, null, true).catch(fallBack("[cards] home's shadow failed:"));
     // Today's read on a stopwatch of its own: on the request's, its first step would hold the whole cards read before it.
     const today = await home(req, session, stopwatch("home"), false);
     if (viaCards) for (const d of differences(today.body, viaCards.body, viaCards.where)) console.warn(`[cards] differs home ${d}`);

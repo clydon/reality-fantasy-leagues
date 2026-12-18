@@ -27,6 +27,12 @@
 // there, so its row's key fails) is logged, and the mark worked out is still answered. And an admin's look as someone (Act as them:
 // cards.ts Reading's readOnly) settles nothing and keeps nothing: a game with a write due is left as it was, and neither its card nor
 // the person's mark is kept.
+// The hub's review (its findings 1 and 3: one card serves several screens, and neither may depend on the other's code), on a couch of
+// the world's own with three games: the live one, one whose Home-only part throws (GhostLogic.isCatchingUp asked by homeList itself,
+// marked ztHomeOnly) and one whose hub's part throws (hub-standing.ts movesOf asked from homeList, marked ztHubOnly). The hub through
+// cards is today's hub, byte for byte: the first game has no card, the second a card whose hub's part is `failed`, and each is read
+// today's way. The second's card is kept all the same, and Home's parts are those of a card made with nothing failing. With CARDS_HUB
+// off, a Home miss makes no hub's part, and the hub's look at that kept card is a miss that makes one.
 //
 //   node scripts/dev-test/cards-misses.js          make the world, check, remove it; exits 1 on a failure (prints ids, never a value)
 //   node scripts/dev-test/cards-misses.js down     remove any world a run left behind (zt-cm-*)
@@ -111,7 +117,11 @@ async function up(pool) {
     games[key] = id;
   }
   await pool.query("UPDATE leagues SET deleted_at = now(), deleted_by = $2 WHERE id = $1", [games.deleted, user]);
-  return { tag, slug, user, show, season, seat, others: base.players.slice(1).map((p) => p.id), games, due: deleted };
+  // The hub's review's couch: you on it, and the live game on it (its two failing copies are made by the check).
+  const couch = (await pool.query("INSERT INTO couches (name, created_by) VALUES ('zt cm couch', $1) RETURNING id", [user])).rows[0].id;
+  await pool.query("INSERT INTO couch_members (couch_id, user_id, role) VALUES ($1, $2, 'owner')", [couch, user]);
+  await pool.query("UPDATE leagues SET couch_id = $1 WHERE id = $2", [couch, games.live]);
+  return { tag, slug, user, show, season, seat, others: base.players.slice(1).map((p) => p.id), games, due: deleted, couch };
 }
 
 /** Every zt-cm world: its games (their cards go with them), versions, show (its season goes with it) and person. */
@@ -123,6 +133,7 @@ async function down(pool) {
   await pool.query("DELETE FROM league_versions WHERE league_id = ANY($1::uuid[])", [leagues]);
   await pool.query("DELETE FROM season_versions WHERE season_id = ANY($1::uuid[])", [seasons.map((r) => r.id)]);
   await pool.query("DELETE FROM shows WHERE slug LIKE $1", [`${PREFIX}%`]);
+  await pool.query("DELETE FROM couches WHERE created_by LIKE $1", [`${PREFIX}%`]);
   await pool.query("DELETE FROM user_versions WHERE user_id LIKE $1", [`${PREFIX}%`]);
   await pool.query(`DELETE FROM "user" WHERE id LIKE $1`, [`${PREFIX}%`]);
 }
@@ -131,10 +142,13 @@ async function down(pool) {
 async function checkMisses(log = () => {}) {
   const { pool } = jiti("../../src/lib/server/db.ts");
   const { readHome, movesOf } = jiti("../../src/lib/server/home-cards.ts");
-  const { homeCards, homeList, remembered, ALL } = jiti("../../src/lib/server/cards.ts");
+  const { homeCards, hubCards, homeList, remembered, ALL } = jiti("../../src/lib/server/cards.ts");
   const { dueMoves } = jiti("../../src/lib/server/due-moves.ts");
   const { seasonMarks } = jiti("../../src/lib/server/marks.ts");
   const { leagueStates } = jiti("../../src/lib/server/league-states.ts");
+  const { couchHub } = jiti("../../src/lib/server/couch-hub.ts");
+  const hubStanding = jiti("../../src/lib/server/hub-standing.ts");
+  const movesOfHub = hubStanding.movesOf;
   // The stand-in failures: the modules cards.ts calls through, each export wrapped once, before anything calls it (jiti hands a module
   // its imports through a proxy that keeps the first value read), to call `standIn`'s while one's set; put back at the end.
   const leagueRead = jiti("../../src/lib/server/league-read.ts");
@@ -161,6 +175,21 @@ async function checkMisses(log = () => {}) {
     return ghost.copy.call(G, s, ...a);
   };
   const standIn = { settle: null, stamp: null, commish: null };
+  // The hub's review's failures: a Home-only part (isCatchingUp asked by homeList itself) in a game marked ztHomeOnly, and the hub's part
+  // (movesOf asked from homeList) in one marked ztHubOnly. Today's reads ask them too, and stand.
+  const fromCard = (own) => {
+    const frames = (new Error().stack ?? "").split("\n");
+    return own ? (frames[3] ?? "").includes("homeList") : frames.some((f) => f.includes("homeList"));
+  };
+  const caughtUp = G.isCatchingUp;
+  G.isCatchingUp = function (s, ...a) {
+    if (s?.ztHomeOnly && fromCard(true)) throw new Error("zt: a part only Home reads that fails");
+    return caughtUp.call(this, s, ...a);
+  };
+  hubStanding.movesOf = (s, ...a) => {
+    if (s?.ztHubOnly && fromCard(false)) throw new Error("zt: the hub's part that fails");
+    return movesOfHub(s, ...a);
+  };
   leagueRead.settleLeague = (...a) => (standIn.settle ?? settleLeague)(...a);
   airTimes.stampAirTimes = (...a) => (standIn.stamp ?? stampAirTimes)(...a);
   // Every game write, counted: how many run at once, at most (`hold`: each held that long first, so two side by side overlap).
@@ -421,7 +450,62 @@ async function checkMisses(log = () => {}) {
     check((await written(ro)) === roBefore, `a read-only look settles nothing (game ${ro}: its state, updated_at and version as they were)`);
     check(!(await keptFor(ro, w.seat)), `a read-only look keeps no card (game ${ro})`);
     check(!(await pool.query("SELECT 1 FROM season_marks WHERE user_id = $1", [w.user])).rowCount, "nor the person's mark");
+
+    // The hub's review: the live game's two failing copies on the couch, Home's and the hub's misses each failing alone.
+    const copyOf = async (key, flag) => {
+      const { rows } = await pool.query(
+        "INSERT INTO leagues (name, slug, join_code, state, created_by, couch_id) SELECT $2, $3, $4, jsonb_set(state, $5::text[], 'true'), created_by, $6 FROM leagues WHERE id = $1 RETURNING id",
+        [w.games.live, `zt cm ${key}`, `${w.slug}-${key}`, `ZTCM${w.tag}${key.slice(0, 3)}`.toUpperCase(), `{${flag}}`, w.couch]
+      );
+      await pool.query("INSERT INTO league_memberships (league_id, user_id, player_id, role) VALUES ($1, $2, $3, 'commissioner')", [rows[0].id, w.user, w.seat]);
+      return rows[0].id;
+    };
+    const homeOnly = await copyOf("homeonly", "ztHomeOnly");
+    const hubOnly = await copyOf("hubonly", "ztHubOnly");
+    const couchGames = [w.games.live, homeOnly, hubOnly];
+    const hubFlag = process.env.CARDS_HUB;
+    const hubUser = { id: w.user, name: "zt cm", email: `${w.user}@zt.invalid` };
+    logged.length = 0;
+    console.error = (...a) => logged.push(a.map(String).join(" "));
+    try {
+      // CARDS_HUB off: Home's misses make no hub's part, and the hub's look at such a kept card is a miss that makes one.
+      delete process.env.CARDS_HUB;
+      await pool.query("DELETE FROM game_cards WHERE league_id = ANY($1::uuid[])", [couchGames]);
+      const offHome = await homeCards([{ leagueId: w.games.live, seat: w.seat, markOf: () => ALL }]);
+      check(offHome.get(`${w.games.live}|${w.seat}`)?.list.hub === undefined, "with CARDS_HUB off, a Home miss makes no hub's part");
+      const offHub = await hubCards([{ leagueId: w.games.live, seat: w.seat, markOf: () => ALL }]);
+      const hubGot = offHub.get(`${w.games.live}|${w.seat}`);
+      check(hubGot?.made === true && !!hubGot.list.hub, "and the hub's look at that kept card is a miss that makes one");
+
+      // CARDS_HUB on: Home's misses make the hub's part. The game whose hub's part fails is kept, with Home's parts a working game's.
+      process.env.CARDS_HUB = "on";
+      await pool.query("DELETE FROM game_cards WHERE league_id = ANY($1::uuid[])", [couchGames]);
+      const made = await homeCards(couchGames.map((id) => ({ leagueId: id, seat: w.seat, markOf: () => ALL })));
+      const of = (id) => made.get(`${id}|${w.seat}`);
+      check(!of(homeOnly), `a game whose Home-only part fails has no card (game ${homeOnly})`);
+      check(of(hubOnly)?.list.hub?.today === "failed", `a game whose hub's part fails has its card, its hub's part failed (game ${hubOnly})`);
+      check(await keptFor(hubOnly, w.seat), `and it's kept (game ${hubOnly})`);
+      const homeParts = (l) => l && JSON.stringify({ ...l, hub: undefined, sport: undefined });
+      check(!!of(hubOnly) && homeParts(of(hubOnly).list) === homeParts(of(w.games.live).list), "its Home parts are a working game's");
+      check(logged.some((l) => l.startsWith(`[cards] the hub's part of ${hubOnly}`)), "and its failure is logged");
+
+      // The hub through cards is today's hub: each failing game read today's way.
+      await pool.query("DELETE FROM game_cards WHERE league_id = ANY($1::uuid[])", [couchGames]);
+      const viaCards = await couchHub(hubUser, w.couch, { cards: {}, quiet: true });
+      const today = await couchHub(hubUser, w.couch);
+      const ids = new Set(today.games.map((g) => g.leagueId));
+      check(couchGames.every((id) => ids.has(id)), `today's hub has all three games (${ids.size}: the comparison has the failures in it)`);
+      check(JSON.stringify(viaCards) === JSON.stringify(today), "the hub through cards is today's, byte for byte, the failing games read today's way");
+    } catch (e) {
+      check(false, `the hub's review's checks answer (${e.message.split("\n")[0]})`);
+    } finally {
+      console.error = logError;
+      if (hubFlag === undefined) delete process.env.CARDS_HUB;
+      else process.env.CARDS_HUB = hubFlag;
+    }
   } finally {
+    G.isCatchingUp = caughtUp;
+    hubStanding.movesOf = movesOfHub;
     leagueRead.settleLeague = settleLeague;
     airTimes.stampAirTimes = stampAirTimes;
     db.withLeagueLock = withLeagueLock;
