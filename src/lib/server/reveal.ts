@@ -5,8 +5,7 @@ import type { LeagueState } from "@/lib/game/types";
 import type { SessionUser } from "./auth-helpers";
 import { pool, HttpError, withLeagueLock } from "./db";
 import { switchOn } from "./guard";
-import { LEAGUE_SEASON_JOIN } from "./league-season";
-import { revealAcrossGroup } from "./late-join";
+import { lateMark, revealAcrossGroup } from "./late-join";
 import { markResultsSeen } from "./results-seen";
 import { seatMark } from "./shared-seats";
 
@@ -38,17 +37,6 @@ export function paceRefusal(state: LeagueState, playerId: string): string | null
   return null;
 }
 
-/** Where this person is on the league's season (their follow's mark), `unset` when they have none: read only for a seat with no
- *  mark of its own in a game at its own pace. */
-async function showMark(userId: string, leagueId: string, unset: number): Promise<number> {
-  const { rows } = await pool.query(
-    `SELECT f.seen_through FROM leagues l ${LEAGUE_SEASON_JOIN} JOIN show_follows f ON f.season_id = ss.id AND f.user_id = $2 WHERE l.id = $1`,
-    [leagueId, userId]
-  );
-  const mark = rows[0]?.seen_through;
-  return Number.isInteger(mark) ? (mark as number) : unset;
-}
-
 export async function markRevealed(user: SessionUser, leagueId: string, playerId: string | null, through: number, jump = false): Promise<void> {
   let n = through;
   const { rows } = await pool.query("SELECT results_seen_through FROM league_memberships WHERE league_id = $1 AND user_id = $2", [leagueId, user.id]);
@@ -61,10 +49,9 @@ export async function markRevealed(user: SessionUser, leagueId: string, playerId
     const why = paceRefusal(current, playerId);
     if (why || late.startEpisode === null) throw new HttpError(400, `${why ?? "Choose where to start"} first`);
     const latest = StateLogic.SpoilerLogic.latestWithResults(current);
-    // Their mark here, else the episode before their start. A game at its own pace made before it aired gives nobody a mark of
-    // their own (it's made as a live game; GhostLogic.settlePace makes its seats late joiners at its first results), so someone
-    // behind its start on the show is where the show has them: the episodes before the game's start are theirs to reveal first.
-    const seen = before ?? Math.min(late.startEpisode - 1, StateLogic.GhostLogic.ownPace(current) ? await showMark(user.id, leagueId, late.startEpisode - 1) : late.startEpisode - 1);
+    // Their mark here, else the episode before their start, or where the show has them (late-join.ts lateMark: the own-pace Reveal's
+    // checks read the same one).
+    const seen = await lateMark(user.id, leagueId, current, late.startEpisode, before);
     if (late.catchingUp) {
       if (jump) n = latest;
       // One at a time. An episode they've already passed here (a stale tab, a double tap) changes nothing, below.

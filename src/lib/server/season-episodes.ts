@@ -7,6 +7,7 @@ import type { SessionUser } from "./auth-helpers";
 import { couchFillsResults } from "./community-results";
 import { fillPeople, pool, HttpError } from "./db";
 import { EVERYTHING, seenThrough } from "./guard";
+import { lateMark } from "./late-join";
 import { markRevealed, paceRefusal } from "./reveal";
 import { seasonGifs, type EpisodeGifLine } from "./episode-gifs";
 import { DEFAULT_RUNTIME_MIN, finalAtOf, seasonSchedules } from "./schedule";
@@ -482,8 +483,11 @@ export async function catchUpReveal(user: SessionUser, seasonId: string, couchId
   if (!h) throw new HttpError(404, "You don't play that game here");
   const late = StateLogic.GhostLogic.lateJoinOf(h.state, h.playerId);
   if (!late) throw new HttpError(409, "You're caught up");
+  // What the seat must do first comes before where it is: a seat with no start chosen has no mark (the second review, 2026-12-18).
+  const why = paceRefusal(h.state, h.playerId);
+  if (why) throw new HttpError(400, `${why} first`);
   const { rows } = await pool.query("SELECT results_seen_through FROM league_memberships WHERE league_id = $1 AND user_id = $2", [h.game.leagueId, user.id]);
-  const mark = (rows[0]?.results_seen_through as number | null) ?? (late.startEpisode ?? 1) - 1;
+  const mark = await lateMark(user.id, h.game.leagueId, h.state, late.startEpisode as number, rows[0]?.results_seen_through);
   const already = episode !== null && episode <= mark;
   if (!already && !late.catchingUp) throw new HttpError(409, "You're caught up");
   const n = episode ?? mark + 1;
@@ -520,26 +524,27 @@ export async function catchUpRevealMany(user: SessionUser, seasonId: string, cou
   const { rows } = await pool.query("SELECT league_id, results_seen_through FROM league_memberships WHERE league_id = ANY($1::uuid[]) AND user_id = $2", [ids, user.id]);
   const marks = new Map(rows.map((r) => [r.league_id as string, r.results_seen_through as number | null]));
   const todo: GameHere[] = [];
+  // Each game alone, before any is written: markRevealed's own refusals (where to start, a team to pick, a draft together) would
+  // otherwise come only part way through the writes; they come before where the seat is, which a seat with no start doesn't have
+  // (the second review, 2026-12-18: it was refused "You're caught up"). Its mark is the one markRevealed reads (late-join.ts lateMark:
+  // a seat with no mark of its own, behind its start on the show, read as there already and was skipped with nothing written).
+  const where = (h: GameHere) => (ids.length > 1 ? ` in ${h.game.name}` : "");
   for (const id of ids) {
     const h = here.find((x) => x.game.leagueId === id);
     if (!h) throw new HttpError(404, "You don't play that game here");
     const late = StateLogic.GhostLogic.lateJoinOf(h.state, h.playerId);
     if (!late) throw new HttpError(409, "You're caught up");
-    const mark = marks.get(id) ?? (late.startEpisode ?? 1) - 1;
+    const why = paceRefusal(h.state, h.playerId);
+    if (why) throw new HttpError(400, `${why}${where(h)} first`);
+    const mark = await lateMark(user.id, id, h.state, late.startEpisode as number, marks.get(id));
     if (n <= mark) continue;
     if (!late.catchingUp) throw new HttpError(409, "You're caught up");
     if (n > mark + 1) throw new HttpError(409, `You're on episode ${mark + 1} in ${h.game.name}: reveal that one first`);
     todo.push(h);
   }
-  // Each game alone, before any is written: one with the episode's results missing would move past them (a pick that never settles,
-  // someone who left still reading as in: refuseHole, 2026-12-15), and markRevealed's own refusals (a team to pick, a draft together)
-  // would otherwise come only part way through the writes.
-  const where = (h: GameHere) => (ids.length > 1 ? ` in ${h.game.name}` : "");
-  for (const h of todo) {
-    if (lacksEpisode(h, n)) throw new HttpError(409, `Episode ${n}'s results aren't in yet${where(h)}`);
-    const why = paceRefusal(h.state, h.playerId);
-    if (why) throw new HttpError(400, `${why}${where(h)} first`);
-  }
+  // Then each game's results: one with the episode's missing would move past them (a pick that never settles, someone who left still
+  // reading as in: refuseHole, 2026-12-15).
+  for (const h of todo) if (lacksEpisode(h, n)) throw new HttpError(409, `Episode ${n}'s results aren't in yet${where(h)}`);
   const failed: CatchUpMany["failed"] = [];
   for (const h of todo) {
     try {

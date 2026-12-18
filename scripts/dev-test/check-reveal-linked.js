@@ -15,6 +15,9 @@
 // is refused ("Pick your team in … first"), and so is Episode 6 with its results taken out of one game's state ("results aren't in
 // yet"), nothing moving in any game either time; a write leaving that game out moves the others, never it (a linked game never moves
 // past its own hole); put back, Episode 6 moves it too.
+// The second review (2026-12-18), each case's states and marks put back after it: a seat with no start chosen is told to choose one
+// (both writes); seats with no mark of their own and the show behind their start (6, start 8) are where the write has them: Episode 8
+// is refused before any write, and one write for Episode 7 moves every game (the control offered Episode 7 again).
 // Touches zt rows only and takes them down; refuses a non-local database. Shares the zt_nd couch: never run two at once.
 require("dotenv").config({ path: ".env.local", quiet: true });
 const { Pool } = require("pg");
@@ -128,6 +131,55 @@ async function main() {
 
       r = await all(6);
       check(r.status === 200 && r.body.reveals.length === GAMES && !r.body.failed.length && (await marks()).every((n) => n === 6), "put back, one write for Episode 6 moves every game", { status: r.status, body: r.body, marks: await marks() });
+
+      // The second review (2026-12-18). Each case changes the games' states and marks by hand, and puts them back after.
+      const statesOf = async () => new Map((await pool.query("SELECT id, state FROM leagues WHERE id = ANY($1::uuid[])", [ids])).rows.map((x) => [x.id, x.state]));
+      const putBack = async (states) => {
+        for (const [id, state] of states) await pool.query("UPDATE leagues SET state = $2 WHERE id = $1", [id, state]);
+        await pool.query("UPDATE league_memberships SET results_seen_through = 6 WHERE league_id = ANY($1::uuid[]) AND user_id = $2", [ids, fx.users.alex]);
+        await pool.query("UPDATE show_follows SET seen_through = 6 WHERE season_id = $1 AND user_id = $2", [season, fx.users.alex]);
+      };
+      const seatOf = async (id) => (await pool.query("SELECT player_id FROM league_memberships WHERE league_id = $1 AND user_id = $2", [id, fx.users.alex])).rows[0].player_id;
+      const reseat = async (id, states, lateJoin) => {
+        const s = JSON.parse(JSON.stringify(states.get(id)));
+        const pid = await seatOf(id);
+        s.players.find((p) => p.id === pid).lateJoin = lateJoin;
+        await pool.query("UPDATE leagues SET state = $2 WHERE id = $1", [id, s]);
+      };
+      const weeks = async () => {
+        const g = await alex.call("GET", `/api/seasons/${season}/games?couch=${fx.couchId}`);
+        return ids.map((id) => (g.body.games ?? []).find((x) => x.leagueId === id)?.catchUp?.week ?? null);
+      };
+
+      // Finding 4: a seat with no start chosen (a joiner's, no mark either) is told to choose one, by both writes: never "You're on
+      // episode 1" or "You're caught up".
+      let kept6 = await statesOf();
+      try {
+        await reseat(ids[0], kept6, { startEpisode: null, catchingUp: true });
+        await pool.query("UPDATE league_memberships SET results_seen_through = NULL WHERE league_id = $1 AND user_id = $2", [ids[0], fx.users.alex]);
+        r = await all(7, [ids[0]]);
+        check(r.status === 400 && r.body?.error === "Choose where to start first", "a seat with no start chosen: the one write says to choose where to start", { status: r.status, body: r.body });
+        r = await alex.call("POST", `/api/seasons/${season}/catchup`, { leagueId: ids[0], couch: fx.couchId, episode: 7 });
+        check(r.status === 400 && r.body?.error === "Choose where to start first", "a seat with no start chosen: a game's own catch-up says to choose where to start", { status: r.status, body: r.body });
+      } finally {
+        await putBack(kept6);
+      }
+
+      // Finding 1: seats with no mark of their own (a game made at its own pace before it aired: settlePace gives each a start, no
+      // membership mark) and the show behind their start. Their mark is the show's (6, start 8), so the control offers Episode 7.
+      kept6 = await statesOf();
+      try {
+        for (const id of ids) await reseat(id, kept6, { startEpisode: 8, catchingUp: true, seenThrough: 7 });
+        await pool.query("UPDATE league_memberships SET results_seen_through = NULL WHERE league_id = ANY($1::uuid[]) AND user_id = $2", [ids, fx.users.alex]);
+        check((await weeks()).every((w) => w === 7), "no mark of their own, the show at 6, start 8: every game's week is Episode 7", await weeks());
+        r = await all(8);
+        check(r.status === 409 && /^You're on episode 7 in .+: reveal that one first$/.test(r.body?.error ?? "") && (await follow()) === 6, "Episode 8 from there is refused before anything is written", { status: r.status, body: r.body, follow: await follow() });
+        r = await all(7);
+        check(r.status === 200 && r.body.reveals.length === GAMES && !r.body.failed.length && r.body.reveals.every((x) => x.episode === 7 && x.next === 8), "one write for Episode 7 answers every game", { status: r.status, body: r.body });
+        check((await weeks()).every((w) => w === 8) && (await follow()) === 7, "and moves every one: the control offers Episode 8 next, never 7 again", { weeks: await weeks(), follow: await follow() });
+      } finally {
+        await putBack(kept6);
+      }
     }
   } finally {
     await fb.close();

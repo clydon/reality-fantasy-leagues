@@ -3,6 +3,7 @@ import { catchUpBots } from "./bots";
 import type { LeagueState } from "@/lib/game/types";
 import { pool, HttpError, withLeagueLock } from "./db";
 import { groupLeagueIds, groupOrder } from "./league-groups";
+import { LEAGUE_SEASON_JOIN } from "./league-season";
 import { leagueState, leagueStates } from "./league-states";
 import { markResultsSeen, resultsSeenThrough } from "./results-seen";
 import { leftOutOfBroadcasts } from "./push-targets";
@@ -24,6 +25,25 @@ export async function catchingUpMark(leagueId: string, state: LeagueState, playe
   // which this read, outside it, doesn't see yet.
   const floor = StateLogic.GhostLogic.paceTarget(state);
   return floor !== null && (late.seenThrough ?? -1) >= floor ? Math.max(mark, floor) : mark;
+}
+
+/**
+ * A late joiner's mark on a game as a reveal reads it: their own (`marked`, their membership's), else the episode before their start;
+ * in a game at its own pace, where the show has them when that's earlier (one made before it aired gives nobody a mark of their own:
+ * GhostLogic.settlePace makes its seats late joiners at its first results, so the episodes before its start are theirs to reveal
+ * first). markRevealed, the own-pace Reveal's checks before it (season-episodes.ts) and a linked game's reveal (revealAcrossGroup) all
+ * read this one, so a check never passes what the write then refuses, nor skips a game the write would move (the second review,
+ * 2026-12-18). A start must be chosen first (reveal.ts paceRefusal).
+ */
+export async function lateMark(userId: string, leagueId: string, state: LeagueState, startEpisode: number, marked: number | null | undefined): Promise<number> {
+  if (Number.isInteger(marked)) return marked as number;
+  if (!StateLogic.GhostLogic.ownPace(state)) return startEpisode - 1;
+  const { rows } = await pool.query(
+    `SELECT f.seen_through FROM leagues l ${LEAGUE_SEASON_JOIN} JOIN show_follows f ON f.season_id = ss.id AND f.user_id = $2 WHERE l.id = $1`,
+    [leagueId, userId]
+  );
+  const show = rows[0]?.seen_through;
+  return Number.isInteger(show) ? Math.min(startEpisode - 1, show as number) : startEpisode - 1;
 }
 
 /** For the moves a late joiner sits out until they've caught up (side bets, finale predictions). */
