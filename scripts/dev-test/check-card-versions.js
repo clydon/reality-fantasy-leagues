@@ -2,18 +2,34 @@
 // rewritten unchanged, in one transaction that's rolled back, so nothing it writes stays. scripts/rehearse-migrations.js runs it on the
 // rehearsal branch (CHECK_DATABASE_URL, the branch's string, never printed); alone it uses .env.local's database, which must be on this
 // machine.
-//   node scripts/dev-test/check-card-versions.js [--cost]
+//   node scripts/dev-test/check-card-versions.js
+//   node scripts/dev-test/check-card-versions.js --cost --db=restore_cards_<name>
 // Prints a line a check and the database's host; exits 1 on any failure. --cost also measures what the triggers add to an ordinary write
-// (a game's state saved changed and unchanged, an answer, a seat's mark), each 200 times with them and without, rolled back too.
+// (a game's state saved changed and unchanged, an answer, a seat's mark), each 200 times with them and without, rolled back too, on
+// twenty zt- games it makes in the transaction, each holding a copy of one of the twenty biggest games' states (so a write compares a
+// state the size production's are). Measuring "without" disables the triggers on leagues, game_answers and league_memberships, which
+// holds those tables' strongest lock till the rollback and stops every other reader of them: so --cost runs only on a throwaway copy
+// made for it, named restore_cards_<name> (CREATE DATABASE restore_cards_<name> TEMPLATE rfl_nights, dropped after), never the shared
+// local database or a rehearsal branch.
 require("dotenv").config({ path: require("path").join(__dirname, "..", "..", ".env.local"), quiet: true });
+const crypto = require("crypto");
 const { Pool } = require("pg");
 const { checkCards } = require("./card-versions");
 
 const fromRehearsal = !!process.env.CHECK_DATABASE_URL;
-const url = process.env.CHECK_DATABASE_URL || process.env.AUTH_DATABASE_URL || "";
+const costing = process.argv.includes("--cost");
+const dbName = process.argv.find((a) => a.startsWith("--db="))?.slice(5) ?? "";
+if (costing && (fromRehearsal || !/^restore_cards_\w+$/.test(dbName)))
+  throw new Error("--cost runs only on a throwaway copy made for it (--db=restore_cards_<name>): it locks the tables it measures till the rollback");
+let url = process.env.CHECK_DATABASE_URL || process.env.AUTH_DATABASE_URL || "";
 if (!url) throw new Error("no database: set CHECK_DATABASE_URL (a rehearsal branch's) or AUTH_DATABASE_URL in .env.local");
 const host = new URL(url).hostname;
 if (!fromRehearsal && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(host)) throw new Error("alone, check-card-versions runs on a local database only");
+if (costing) {
+  const u = new URL(url);
+  u.pathname = `/${dbName}`;
+  url = u.toString();
+}
 
 let failures = 0;
 const check = (ok, what, detail = "") => {
@@ -22,14 +38,24 @@ const check = (ok, what, detail = "") => {
 };
 
 /** Each write 200 times with 0480's triggers and without (DISABLE TRIGGER inside the transaction), in ms a write. The writes go round
- *  the twenty biggest games, so no one row is rewritten so often inside the one transaction that its versions slow it down. */
+ *  twenty zt- games made here (a zt- person's seat in each, and a copy of one of the twenty biggest states), so no one row is rewritten
+ *  so often inside the one transaction that its versions slow it down, and nobody's own game is written. */
 async function cost(c) {
-  const { rows: games } = await c.query(
-    `SELECT DISTINCT ON (l.id) l.id, m.user_id, m.player_id, octet_length(l.state::text) AS bytes, l.state FROM leagues l
-       JOIN league_memberships m ON m.league_id = l.id WHERE m.player_id IS NOT NULL ORDER BY l.id`
-  );
-  games.sort((a, b) => b.bytes - a.bytes);
-  const some = games.slice(0, 20);
+  const { rows: biggest } = await c.query("SELECT state, octet_length(state::text) AS bytes FROM leagues ORDER BY octet_length(state::text) DESC LIMIT 20");
+  const tag = crypto.randomBytes(4).toString("hex");
+  const user = `zt-cost-${tag}`;
+  await c.query(`INSERT INTO "user" (id, name, email, "emailVerified") VALUES ($1, 'zt cost', $2, false)`, [user, `${user}@zt.invalid`]);
+  const some = [];
+  for (const [i, g] of biggest.entries()) {
+    const { rows } = await c.query("INSERT INTO leagues (name, slug, join_code, state, created_by) VALUES ('zt cost', $1, $2, $3, $4) RETURNING id", [
+      `${user}-${i + 1}`,
+      `ZTC${tag}${i + 1}`.toUpperCase(),
+      g.state,
+      user,
+    ]);
+    await c.query("INSERT INTO league_memberships (league_id, user_id, player_id, role) VALUES ($1, $2, 'p-zt', 'member')", [rows[0].id, user]);
+    some.push({ id: rows[0].id, user_id: user, player_id: "p-zt", bytes: g.bytes, state: g.state });
+  }
   let n = 0;
   const at = () => some[n % some.length];
   const writes = [
@@ -64,7 +90,7 @@ async function cost(c) {
     await c.query("BEGIN");
     const ran = await checkCards(c, check, (line) => console.log(`[card versions] note  ${line}`));
     if (!ran) failures++;
-    if (ran && process.argv.includes("--cost")) await cost(c);
+    if (ran && costing) await cost(c);
   } catch (e) {
     check(false, "threw", e.message);
   } finally {

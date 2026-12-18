@@ -206,6 +206,26 @@ test("the proofs on production's games refuse any database but a throwaway copy 
   }
 });
 
+test("the versions check's cost runs only on a throwaway copy made for it, and the check without it (the rehearsal's) as it was", () => {
+  const { spawnSync } = require("child_process");
+  const script = path.join(__dirname, "..", "scripts", "dev-test", "check-card-versions.js");
+  // A database nothing listens on: a run that got past its guard couldn't write anything anyway.
+  const env = { ...process.env, AUTH_DATABASE_URL: "postgres://zt:zt@localhost:1/zt" };
+  delete env.CHECK_DATABASE_URL;
+  const refuses = /--cost runs only on a throwaway copy made for it \(--db=restore_cards_<name>\)/;
+  const run = (args, more = {}) => spawnSync(process.execPath, [script, ...args], { env: { ...env, ...more }, encoding: "utf8", timeout: 60_000 });
+  for (const args of [["--cost"], ["--cost", "--db=rfl_nights"], ["--cost", "--db=restore_prod"], ["--cost", "--db=restore_cards_"]]) {
+    const r = run(args);
+    assert.notEqual(r.status, 0, `${args.join(" ")} stops`);
+    assert.match(r.stderr, refuses, `${args.join(" ")} refuses before it connects`);
+  }
+  // A rehearsal branch (CHECK_DATABASE_URL) never measures: it's shared with the rehearsal's own checks.
+  const branch = run(["--cost", "--db=restore_cards_x"], { CHECK_DATABASE_URL: "postgres://zt:zt@localhost:1/zt" });
+  assert.match(branch.stderr, refuses, "a rehearsal branch refuses --cost");
+  // The check alone (what the rehearsal runs) and --cost on a copy pass the guard (and then find nothing listening).
+  for (const args of [[], ["--cost", "--db=restore_cards_x"]]) assert.doesNotMatch(run(args).stderr, refuses, `${args.join(" ") || "the check alone"} isn't refused`);
+});
+
 // Last: it commits its own zt- world (and removes it), through the server's own connection, which it then closes.
 test("a look never settles a deleted game, one game's failure keeps the others, Home's moves through cards are today's, and a server remembers one list a seat (scripts/dev-test/cards-misses.js, its own zt- world)", { skip: !LOCAL && "needs the local database" }, async (t) => {
   const misses = require("../scripts/dev-test/cards-misses");
