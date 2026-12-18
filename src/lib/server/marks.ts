@@ -59,7 +59,8 @@ export async function keptMarks(userId: string, seasonIds: string[], db: Queryab
 }
 
 /** How far this person is on each of these seasons (seenThrough's answer), from kept marks where they hold, else worked out and kept
- *  (`readOnly`, an admin looking as them: worked out, never kept). */
+ *  (`readOnly`, an admin looking as them: worked out, never kept; seenThrough still moves a follow that keeps up by itself, advanceAuto,
+ *  as today's read does: BACKLOG 505). */
 export async function seasonMarks(
   userId: string,
   seasonIds: string[],

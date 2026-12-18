@@ -540,6 +540,23 @@ room, then the old, and another moved the other way at once takes them the other
 setting and make the moves once at the commit, sorted (cards_note, cards_apply, a deferred trigger on a pending row), with
 card-deadlocks.js's pairs as the check. Left to the live-nights lane or the main session. [S · server]
 
+**505. An admin looking as someone (Act as them) still writes, on Home and every screen that stamps air times** (found 2026-12-18 by the
+fifth review of PLAN-settle-once step 3, pre-existing: today's read does the same). Through cards the look settles no game and keeps no
+card or mark (cards.ts `Reading`), but making a card stamps air times (air-times.ts stampAirTimes), which deals a secret role
+(stampSecretRoles), files a host's card or a twist whose time is up (stampHostCards, stampTwists), and a mark worked out runs guard.ts
+seenThrough, which moves a follow that keeps up by itself (keep-up.ts advanceAuto). What's written is what the person's own next look
+would write, so nothing wrong lands, but the admin's look isn't the read only look the desk promises. Give the stamps and seenThrough a
+read only way (worked out in memory, never written) and pass it from every route that reads as someone: Home first, then each screen
+that moves to cards. A check in cards-misses.js beside its read-only look: a game with a role to deal and a host's card due, and a
+follow that keeps up, written nothing. [S · server]
+
+**506. home-cards.ts copies two of today's move builders line for line** (found 2026-12-18 by the fifth review of PLAN-settle-once step
+3). `callMovesOf` and `sheetMovesOf` restate calls.ts `weeklyCallMoves` and answers.ts `questionMoves` over a card instead of a state,
+so a change to either today's builder that isn't made in its copy shows on Home only once CARDS_HOME is `on` (the shadow would log it
+as `[cards] differs`). **Due before CARDS_HOME is ever `on`:** split each builder into what it reads of a game (a state or a card) and
+what it makes of that, both reads sharing the making, and prove it against today's code on its own (cards-proof.js at every mark, and
+the shadow's), not with Home's proof (1). Left on purpose for the release of Home's shadow. [S · server]
+
 **486. The spec doesn't know two settings real games have.** game-spec.test.js ("every league in the local database round-trips through its
 spec") fails on a copy of production: `settings.about` and `settings.aboutOf` (a typed game's own sentence, game-rules.ts) are in neither
 OWNED nor OUTSIDE (game-spec/settings.js). It passes on the lanes' databases, which hold no such game. Say which list they belong to. [S · engine]

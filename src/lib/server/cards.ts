@@ -147,7 +147,9 @@ export async function keptCards(pairs: { leagueId: string; seat: string }[], db:
 }
 
 /** How a read may write. `readOnly`: an admin looking as someone (Act as them): a miss is made of the game as it stands, never settled
- *  first nor kept, so the look moves nothing of theirs. */
+ *  first nor kept. Not read only for all that, as today's read isn't: making the card stamps air times (homeList), which deal a secret
+ *  role and file a host's card or a twist that's come due (air-times.ts), and their marks are worked out by seenThrough (marks.ts), which
+ *  moves a follow that keeps up by itself (keep-up.ts advanceAuto). Making the look truly read only: BACKLOG 505. */
 export interface Reading {
   readOnly?: boolean;
 }

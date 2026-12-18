@@ -51,9 +51,12 @@ import { seasonMarks } from "@/lib/server/marks";
 //
 // Cards (docs/PLAN-settle-once.md step 3): with CARDS_HOME=on your games' moves, progress and results due are read from cards
 // (home-cards.ts) instead of from every game read in full; =shadow serves today's read and, one read in twenty (CARDS_SHADOW_EVERY), makes
-// it both ways and logs `[cards] differs` with each game, seat, mark and path that differ; unset or off, today's read alone. What GET
-// writes itself (your time zone, a couch healed) is written once, before either way reads. An admin looking as someone (Act as them)
-// reads cards read only: a miss settles nothing and nothing is kept (cards.ts Reading); their look is never one the shadow samples.
+// it both ways and logs `[cards] differs` with each game, seat, mark and path that differ; unset or off, today's read alone; and off
+// whatever it says while 0480's versions are off (cardsMode: CARDS_VERSIONS, card-switch.ts). What GET writes itself (your time zone, a
+// couch healed) is written once, before either way reads. An admin looking as someone (Act as them) reads cards without settling a game
+// or keeping a card or a mark (cards.ts Reading), and their look is never one the shadow samples; but it isn't read only, as today's read
+// isn't: a card's making stamps air times, which deal a secret role and file a host's card or a twist come due (air-times.ts), and a
+// mark worked out runs seenThrough, which moves a follow that keeps up by itself (keep-up.ts advanceAuto). BACKLOG 505.
 export const GET = apiRoute(async (req) => {
   const sw = stopwatch("home");
   const session = await requireAuthSession(req);
@@ -87,8 +90,10 @@ export const GET = apiRoute(async (req) => {
 /** Home's answer, today's way or through cards (`viaCards`); `body` for the shadow to compare and `where` for its log. What GET writes
  *  itself, it doesn't. But a read settles what's due in a game, as a look at the game does: today's way the sheets still asking and the
  *  own-pace sports games (gamesHere readies them), through cards every game whose card it makes (bots, a next episode, waivers, a
- *  draft's pushes), and it keeps the cards and marks it makes; both stamp air times, which can deal or file what's due (air-times.ts).
- *  Through cards, an admin looking as someone settles and keeps nothing (Reading). */
+ *  draft's pushes), and it keeps the cards and marks it makes; both stamp air times, which can deal a secret role or file a host's card
+ *  or a twist come due (air-times.ts), and both work out marks through seenThrough, which moves a follow that keeps up by itself
+ *  (advanceAuto). Through cards, an admin looking as someone settles no game and keeps no card or mark (Reading), but the stamps and
+ *  advanceAuto still write, as today's read does for them (BACKLOG 505). */
 async function home(req: Request, session: Awaited<ReturnType<typeof requireAuthSession>>, timing: ReturnType<typeof stopwatch> | null, viaCards: boolean) {
   const sw = timing ?? stopwatch("home-shadow", Infinity);
   const user = session.user;

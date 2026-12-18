@@ -42,8 +42,8 @@ export interface HomeRead {
   made: number;
 }
 
-/** Your seat in each of your games, and its card: one read of cards for everything Home asks of your games (read only for an admin
- *  looking as you: cards.ts Reading). */
+/** Your seat in each of your games, and its card: one read of cards for everything Home asks of your games (for an admin looking as you,
+ *  no game settled and no card kept: cards.ts Reading, which says what such a look still writes). */
 export async function readHome(userId: string, o: Reading = {}): Promise<HomeRead> {
   // dueMoves' own read of your seats, as it is: each game's mark is worked out from it as dueMoves works it out.
   const { rows } = await pool.query(
