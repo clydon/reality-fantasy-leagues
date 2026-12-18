@@ -9,8 +9,9 @@
 > **Step 4a is live** (d35de15a, released 2026-12-17 23:27 ET on the user's "yes, keep 15 s, rehearse it, then push and release"):
 > migration 0479 rehearsed first on the Neon branch `rehearse-nights-2026-12-17` (applied; its 23 trigger checks passed, rolled back),
 > `pre-nights-2026-12-17` kept 7 days to go back to. Step 4's "4a, as built" has what it does and its numbers.
-> **Step 0.3 and 2b are built** (branch `live-nights`, 2026-12-18, the user's "start with 0.3 then 2b"): not pushed. Step 2's "2b, as
-> built" has what changed from the design below and its numbers; 2a waits for a reason (it paid for Vercel's cold starts).
+> **Step 0.3 and 2b are live** (42092630, released 2026-12-18 06:14 ET on the user's "Yes" to pushing and releasing them; built on
+> the user's "start with 0.3 then 2b"; no migration). Step 2's "2b, as built" has what changed from the design below and its
+> numbers; 2a waits for a reason (it paid for Vercel's cold starts).
 
 **In one line:** a game is scored when something happens in it, and every look after that reads the answer.
 
@@ -174,7 +175,7 @@ small machine (1/8 of a core guaranteed) cold Home reads had taken 17 to 35 s: t
 else, view-as and acting-as walked at 390; the installed app opened offline and after a deploy. **Back out:** a flag per screen.
 **You'd notice:** a tap opens the page at once, and a page fills in one go.
 
-### 2b, as built (branch `live-nights`, 2026-12-18)
+### 2b, as built (2026-12-18; live, 42092630)
 
 - **A batcher, not a call per screen.** The data layer's `get` (src/new/data.ts) sends the reads started in the same turn as one
   `GET /api/screen?p=...&p=...`, by each part's own route address (src/lib/screen-parts.ts lists the routes that may go together). The

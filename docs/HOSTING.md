@@ -991,6 +991,13 @@ never handles it: the user does the reset and the pasting.
 
 ## Changelog
 
+- **2026-12-18 06:14 ET, released on the user's word (42092630, no migration): PLAN-settle-once step 2b, one call per screen (and
+  step 0.3, the visit's budget, a check).** The reads a screen starts together go as one `GET /api/screen?p=...` call, each answered
+  by its own route's handler inside that one request, and the reads they share (the session, the couch, your mark, the season's
+  schedule, your games read in full and their views) are made once. Measured locally on a production build ("The visit's budget",
+  under Limits and usage): opening a show 30 calls to 14, 2,267 to 1,391 ms of CPU, 994 to 561 KB from the database; the whole visit
+  90 to 67 calls, 5,114 to 3,876 ms, 1,905 to 1,359 KB. Every part matched its own route's answer (152 compared, as four people).
+  Back out with `SCREEN_CALLS=off` in /etc/gys/app.env (set-setting.ps1, a restart): the phones read each part on its own.
 - **2026-12-17 23:27 ET, released on the user's word (d35de15a, migration 0479): PLAN-settle-once step 4a, live nights.** A watch along
   asks the night's version (`GET /api/night/[seasonId]/[n]`, a signed ticket, one row) every 5 s while someone else on the couch is on
   (15 s alone, 3 s together), and reads the night again only when the version moves (triggers on what's said, called, scored, chatted and

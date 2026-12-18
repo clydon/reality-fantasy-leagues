@@ -20,6 +20,10 @@ puts its build notes in its plan, not here.
 ## Live (production = origin/master: the clock's episode write-ups fixed, pushed 2026-12-06 night)
 
 Newest first. The plan or archive section named holds the detail.
+- **One call per screen: step 2b live** (2026-12-18 06:14 ET, 42092630, the user's "Yes"). The reads a screen starts together go as
+  one call and share their reads on the server: opening a show is 14 calls, not 30, with about 40% less CPU and database reading
+  (docs/PLAN-settle-once.md, Step 2's "2b, as built"). Step 0.3 came with it, a check of a whole visit against its ceilings:
+  `node scripts/dev-test/cpu-cost.js visit`. Back out: `SCREEN_CALLS=off`. **Next:** step 3, Home's one heavy read (`/api/me/home`).
 - **Live nights: step 4a live** (2026-12-17 23:27 ET, d35de15a, the user's "yes, keep 15 s, rehearse it, then push and release"). A watch
   along asks one cheap version instead of polling its reactions, calls and the badge; a phone watching along costs about a third of the
   CPU and a fifth of the reads (docs/PLAN-settle-once.md, Step 4's "4a, as built"). Back out: `NIGHT_ASK=off`. **Next:** read production's
