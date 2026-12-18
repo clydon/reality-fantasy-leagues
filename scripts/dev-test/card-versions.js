@@ -1,0 +1,165 @@
+// Migration 0480's versions (docs/PLAN-settle-once.md step 3a; src/lib/server/cards.ts), checked on any database inside one transaction
+// its caller opens and rolls back: for each row of the plan's Appendix A, writing it moves the version a card is kept against (the game's,
+// the season's, the person's), and writing it again unchanged, or changing only its bookkeeping (updated_at and the like), moves nothing.
+// What a person does for a whole season moves the games they play on it and no other game. It picks a game on a season with a seat on
+// it (its person, its couch) from the database and writes only inside the transaction.
+//
+// Used by tests/cards.test.js (the local database) and check-card-versions.js (a Neon branch, from scripts/rehearse-migrations.js).
+//   await client.query("BEGIN"); await checkCards(client, check); await client.query("ROLLBACK");
+// `check(ok, what, detail)` records each; `note(line)` says what it couldn't check (nothing to try it on).
+
+const SEASON_JOIN = `JOIN shows s ON s.slug = l.settings->>'showId' JOIN show_seasons ss ON ss.show_id = s.id AND ss.season_number::text = l.settings->>'wikiSeason'`;
+
+async function checkCards(c, check, note = () => {}) {
+  if (!(await c.query("SELECT to_regclass('league_versions') AS t")).rows[0].t) {
+    note("migration 0480 not applied here");
+    return false;
+  }
+  // A seat on a game with a season, and another game on that season the same person doesn't play (to see it stays put), where there's one.
+  const { rows } = await c.query(
+    `SELECT l.id AS league, l.couch_id AS couch, m.user_id AS "user", m.player_id AS seat, ss.id AS season, s.id AS show, ss.season_number AS num
+       FROM league_memberships m JOIN leagues l ON l.id = m.league_id ${SEASON_JOIN}
+      WHERE m.player_id IS NOT NULL
+      ORDER BY NOT EXISTS (SELECT 1 FROM leagues o JOIN shows os ON os.slug = o.settings->>'showId'
+                             JOIN show_seasons oss ON oss.show_id = os.id AND oss.season_number::text = o.settings->>'wikiSeason'
+                            WHERE oss.id = ss.id AND NOT EXISTS (SELECT 1 FROM league_memberships om WHERE om.league_id = o.id AND om.user_id = m.user_id)),
+               (l.couch_id IS NULL), l.id LIMIT 1`
+  );
+  if (!rows.length) {
+    note("no seat on a game with a season here");
+    return false;
+  }
+  const at = rows[0];
+  const other = (
+    await c.query(
+      `SELECT l.id FROM leagues l ${SEASON_JOIN} WHERE ss.id = $1 AND NOT EXISTS (SELECT 1 FROM league_memberships m WHERE m.league_id = l.id AND m.user_id = $2) LIMIT 1`,
+      [at.season, at.user]
+    )
+  ).rows[0]?.id;
+  if (!other) note("no other game on that season: that a person's season-wide row leaves other games alone isn't checked");
+
+  const v = async (table, key, id) => Number((await c.query(`SELECT v FROM ${table} WHERE ${key} = $1`, [id])).rows[0]?.v ?? 0);
+  const game = (id = at.league) => v("league_versions", "league_id", id);
+  const season = (id = at.season) => v("season_versions", "season_id", id);
+  const person = (id = at.user) => v("user_versions", "user_id", id);
+  const names = new Map([[game, "the game"], [season, "the season"], [person, "the person"]]);
+  /** `fn` moves each of `of` by `by` (0: not at all). */
+  const moves = async (what, fn, by = 1, of = [game]) => {
+    const before = await Promise.all(of.map((f) => f()));
+    await fn();
+    const after = await Promise.all(of.map((f) => f()));
+    of.forEach((f, i) => {
+      const moved = after[i] - before[i];
+      const name = names.get(f) ?? "the other game";
+      check(by ? moved >= 1 : moved === 0, `${what}: ${by ? "moves" : "doesn't move"} ${name}`, `moved ${moved}`);
+    });
+  };
+  const otherGame = () => game(other);
+  names.set(otherGame, "a game they don't play");
+  const notOther = other ? [otherGame] : [];
+
+  // The game's own row: its state by value, its columns, never updated_at alone.
+  await moves("its state changed", () => c.query("UPDATE leagues SET state = jsonb_set(state, '{ztCards}', '1') WHERE id = $1", [at.league]));
+  await moves("its state saved unchanged", () => c.query("UPDATE leagues SET state = state WHERE id = $1", [at.league]), 0);
+  await moves("only its updated_at", () => c.query("UPDATE leagues SET updated_at = now() + interval '1 minute' WHERE id = $1", [at.league]), 0);
+  await moves("its name", () => c.query("UPDATE leagues SET name = name || ' zt' WHERE id = $1", [at.league]));
+  await moves("its couch", () => c.query("UPDATE leagues SET couch_id = NULL WHERE id = $1", [at.league]));
+  await c.query("UPDATE leagues SET couch_id = $2 WHERE id = $1", [at.league, at.couch]);
+
+  // Its seats: a seat's mark moves the game and the person (their marks); whether they've seen its explainer moves nothing.
+  await moves("a seat's reveal mark", () => c.query("UPDATE league_memberships SET results_seen_through = COALESCE(results_seen_through, 0) + 1 WHERE league_id = $1 AND user_id = $2", [at.league, at.user]), 1, [game, person]);
+  await moves("a seat saved unchanged", () => c.query("UPDATE league_memberships SET role = role WHERE league_id = $1 AND user_id = $2", [at.league, at.user]), 0, [game, person]);
+  await moves("only seeing its explainer", () => c.query("UPDATE league_memberships SET explainer_seen_at = now() WHERE league_id = $1 AND user_id = $2", [at.league, at.user]), 0, [game, person]);
+
+  // A game's own tables: in, unchanged, out.
+  const own = [
+    ["an answer", "game_answers", "INSERT INTO game_answers (league_id, player_id, question, episode, answer) VALUES ($1, $2, 'zt', 1, '\"a\"')", "UPDATE game_answers SET updated_at = now() + interval '1 minute' WHERE league_id = $1 AND question = 'zt'"],
+    ["a twist's choice", "twist_choices", "INSERT INTO twist_choices (league_id, episode, player_id, twist) VALUES ($1, 999, $2, 'zt')", "UPDATE twist_choices SET updated_at = now() + interval '1 minute' WHERE league_id = $1 AND episode = 999"],
+    ["a host's card", "host_cards", "INSERT INTO host_cards (league_id, episode, player_id, moments) VALUES ($1, 999, $2, ARRAY['zt'])", "UPDATE host_cards SET updated_at = now() + interval '1 minute' WHERE league_id = $1 AND episode = 999"],
+    ["a secret role's deal", "secret_role_deals", "INSERT INTO secret_role_deals (league_id, seed, seats, holders, role) VALUES ($1, 'zt', '[]', '[]', 'zt')", "UPDATE secret_role_deals SET seed = seed WHERE league_id = $1 AND role = 'zt'"],
+    ["a question's line", "question_lines", "INSERT INTO question_lines (league_id, question, episode, event_id, line) VALUES ($1, 'zt', 999, '', 1.5)", "UPDATE question_lines SET line = line WHERE league_id = $1 AND question = 'zt'"],
+    ["a computer player's call", "bot_calls", "INSERT INTO bot_calls (league_id, question, episode, answer, made_by) VALUES ($1, 'zt', 999, '\"a\"', 'bot')", "UPDATE bot_calls SET answer = answer WHERE league_id = $1 AND question = 'zt'"],
+    ["the couch's word", "couch_words", "INSERT INTO couch_words (league_id, question, episode, said_by, answer) VALUES ($1, 'zt', 999, $2, '\"a\"')", "UPDATE couch_words SET answer = answer WHERE league_id = $1 AND question = 'zt'"],
+  ];
+  for (const [what, table, insert, same] of own) {
+    const args = (sql) => [at.league, at.seat, at.user].slice(0, Math.max(1, ...[...sql.matchAll(/\$(\d)/g)].map((m) => Number(m[1]))));
+    await moves(`${what} in`, () => c.query(insert, args(insert)));
+    await moves(`${what} saved unchanged`, () => c.query(same, args(same)), 0);
+    const which = table === "secret_role_deals" ? "role = 'zt'" : ["twist_choices", "host_cards"].includes(table) ? "episode = 999" : "question = 'zt'";
+    await moves(`${what} out`, () => c.query(`DELETE FROM ${table} WHERE league_id = $1 AND ${which}`, [at.league]));
+  }
+
+  // A person's season-wide rows: the games they play on it, never another's; a follow moves their mark too.
+  const plays = [game, ...notOther];
+  const playsBy = (by) => [1, ...notOther.map(() => 0)].map((x) => (by ? x : 0));
+  const movesEach = async (what, fn, expect) => {
+    const before = await Promise.all(plays.map((f) => f()));
+    await fn();
+    const after = await Promise.all(plays.map((f) => f()));
+    plays.forEach((f, i) => check(expect[i] ? after[i] > before[i] : after[i] === before[i], `${what}: ${expect[i] ? "moves" : "doesn't move"} ${names.get(f) ?? "the other game"}`, `moved ${after[i] - before[i]}`));
+  };
+  await c.query("DELETE FROM episode_calls WHERE user_id = $1 AND season_id = $2 AND episode = 999", [at.user, at.season]);
+  await movesEach("a Weekly Call", () => c.query("INSERT INTO episode_calls (user_id, season_id, episode, question, answer) VALUES ($1, $2, 999, 'zt', 'a')", [at.user, at.season]), playsBy(1));
+  await movesEach("a Weekly Call touched", () => c.query("UPDATE episode_calls SET updated_at = now() + interval '1 minute' WHERE user_id = $1 AND season_id = $2 AND episode = 999", [at.user, at.season]), playsBy(0));
+  await movesEach("what they said happened", () => c.query("INSERT INTO episode_call_says (user_id, season_id, episode, question, happened) VALUES ($1, $2, 999, 'zt', true)", [at.user, at.season]), playsBy(1));
+  const card = (await c.query("INSERT INTO bingo_cards (user_id, season_id, episode, squares) VALUES ($1, $2, 999, '[]') RETURNING id", [at.user, at.season])).rows[0].id;
+  await movesEach("a bingo mark", () => c.query("INSERT INTO bingo_marks (card_id, square) VALUES ($1, 3)", [card]), playsBy(1));
+  await moves("a follow's mark", async () => {
+    await c.query("INSERT INTO show_follows (user_id, season_id, seen_through) VALUES ($1, $2, 0) ON CONFLICT (user_id, season_id) DO UPDATE SET seen_through = COALESCE(show_follows.seen_through, 0) + 1", [at.user, at.season]);
+  }, 1, [game, person]);
+  await moves("a follow touched", () => c.query("UPDATE show_follows SET updated_at = now() + interval '1 minute', nudge_off_at = now() WHERE user_id = $1 AND season_id = $2", [at.user, at.season]), 0, [game, person]);
+
+  // Who's on the couch: the couch's games.
+  if (at.couch) {
+    const member = (await c.query("SELECT user_id FROM couch_members WHERE couch_id = $1 LIMIT 1", [at.couch])).rows[0]?.user_id;
+    if (member) {
+      await moves("a couch member's role", () => c.query("UPDATE couch_members SET role = CASE WHEN role = 'owner' THEN 'member' ELSE 'owner' END WHERE couch_id = $1 AND user_id = $2", [at.couch, member]));
+      await moves("a couch member's chat setting", () => c.query("UPDATE couch_members SET chat_notify = CASE WHEN chat_notify = 'all' THEN 'quiet' ELSE 'all' END WHERE couch_id = $1 AND user_id = $2", [at.couch, member]), 0);
+    } else note("the couch has nobody on it: its members not checked");
+    await moves("the couch's name", () => c.query("UPDATE couches SET name = name || ' zt' WHERE id = $1", [at.couch]));
+  } else note("the game is on no couch: couch_members not checked");
+
+  // The season's tables.
+  const seasonRows = [
+    ["research's result", "INSERT INTO season_decisions (season_id, episode_number, kind, castaway_name, method, event_type) VALUES ($1, 999, 'event', 'zt', '', 'zt')", "UPDATE season_decisions SET kind = kind WHERE season_id = $1 AND episode_number = 999"],
+    ["someone in its cast", "INSERT INTO season_cast (season_id, name) VALUES ($1, 'zt')", "UPDATE season_cast SET name = name WHERE season_id = $1 AND name = 'zt'"],
+    ["an episode", "INSERT INTO season_episodes (season_id, number) VALUES ($1, 999)", "UPDATE season_episodes SET updated_at = now() + interval '1 minute' WHERE season_id = $1 AND number = 999"],
+    ["a rule change", "INSERT INTO season_rule_changes (season_id, proposal) VALUES ($1, '{}')", "UPDATE season_rule_changes SET updated_at = now() + interval '1 minute' WHERE season_id = $1 AND proposal = '{}'"],
+    ["a card's choices", "INSERT INTO card_choices (season_id, episode, asked, moments, status) VALUES ($1, 999, '[]', '[]', 'live')", "UPDATE card_choices SET status = status WHERE season_id = $1 AND episode = 999"],
+    ["a sports game on it", "INSERT INTO season_events (season_id, episode, provider, league, event_id) VALUES ($1, 999, 'zt', 'zt/zt', 'zt-1')", "UPDATE season_events SET name = name WHERE season_id = $1 AND episode = 999"],
+  ];
+  for (const [what, insert, same] of seasonRows) {
+    await moves(`${what} in`, () => c.query(insert, [at.season]), 1, [season]);
+    await moves(`${what} saved unchanged`, () => c.query(same, [at.season]), 0, [season]);
+  }
+  // Its rulebook (one a season): the one it has, else a new one.
+  const book = (await c.query("SELECT id FROM rulebooks WHERE season_id = $1", [at.season])).rows[0]?.id;
+  if (book) await moves("its rulebook", () => c.query("UPDATE rulebooks SET name = name || ' zt' WHERE id = $1", [book]), 1, [season]);
+  else await moves("its rulebook", () => c.query("INSERT INTO rulebooks (name, owner_kind, blocks, season_id) VALUES ('zt', 'season', '[]', $1)", [at.season]), 1, [season]);
+  await moves("its rulebook touched", () => c.query("UPDATE rulebooks SET updated_at = now() + interval '1 minute' WHERE season_id = $1", [at.season]), 0, [season]);
+  await moves("its own row", () => c.query("UPDATE show_seasons SET name = COALESCE(name, '') || ' zt' WHERE id = $1", [at.season]), 1, [season]);
+  await moves("its own row touched", () => c.query("UPDATE show_seasons SET updated_at = now() + interval '1 minute' WHERE id = $1", [at.season]), 0, [season]);
+  await moves("its show", () => c.query("UPDATE shows SET name = name || ' zt' WHERE id = $1", [at.show]), 1, [season]);
+  await moves("its show touched", () => c.query("UPDATE shows SET updated_at = now() + interval '1 minute' WHERE id = $1", [at.show]), 0, [season]);
+  await moves("research's report", () => c.query("INSERT INTO episode_research (show_id, season_number, episode_number, payload, provenance) VALUES ($1, $2, 999, '{}', '{}')", [at.show, at.num]), 1, [season]);
+  await moves("the wiki's episodes", () => c.query("INSERT INTO wiki_extractions (show_id, season_number, kind, payload, provenance) VALUES ($1, $2, 'episodes', '{}', '{}')", [at.show, at.num]), 1, [season]);
+
+  // A sports game: the seasons it's on; touched by sports/matchup.ts with nothing changed, or asked about again, it moves nothing.
+  await moves("a sports game's score", () => c.query("INSERT INTO sports_events (provider, league, event_id, state) VALUES ('zt', 'zt/zt', 'zt-1', 'pre')"), 1, [season]);
+  await moves("a sports game touched", () => c.query("UPDATE sports_events SET updated_at = now() + interval '1 minute', checked_at = now(), read_tries = COALESCE(read_tries, 0) + 1 WHERE provider = 'zt'"), 0, [season]);
+  await moves("a sports game's lines", () => c.query(`UPDATE sports_events SET state = 'in', lines = '{"zt": 1}' WHERE provider = 'zt'`), 1, [season]);
+  await moves("a sports game's plays", () => c.query("INSERT INTO sports_plays (provider, league, event_id, plays) VALUES ('zt', 'zt/zt', 'zt-1', '[]')"), 1, [season]);
+  await moves("a sports game's plays kept again", () => c.query("UPDATE sports_plays SET kept_at = now() + interval '1 minute' WHERE provider = 'zt'"), 0, [season]);
+  await moves("a sports slate", () => c.query("INSERT INTO sports_slates (season_id, provider, league, season, stage, cadence, windows, key) VALUES ($1, 'zt', 'zt/zt', 2099, 'regular', 'week', '[]', 'zt')", [at.season]), 1, [season]);
+
+  // How far someone is: the games they've shown, their spoiler settings; what they share moves the games they play.
+  await moves("a game shown", () => c.query("INSERT INTO sports_shown (user_id, league, event_id) VALUES ($1, 'zt/zt', 'zt-1')", [at.user]), 1, [person]);
+  await c.query("INSERT INTO user_settings (user_id) VALUES ($1) ON CONFLICT (user_id) DO NOTHING", [at.user]);
+  await moves("Hide scores", () => c.query("UPDATE user_settings SET show_results_immediately = NOT COALESCE(show_results_immediately, false) WHERE user_id = $1", [at.user]), 1, [person]);
+  await moves("Hide scores (the game)", () => c.query("UPDATE user_settings SET show_results_immediately = NOT COALESCE(show_results_immediately, false) WHERE user_id = $1", [at.user]), 0, [game]);
+  await moves("Where I am", () => c.query("UPDATE user_settings SET share_where = NOT COALESCE(share_where, true) WHERE user_id = $1", [at.user]), 1, [game, person]);
+  await moves("when they read their notes", () => c.query("UPDATE user_settings SET notes_read_at = now() + interval '1 minute', updated_at = now() WHERE user_id = $1", [at.user]), 0, [game, person]);
+  return true;
+}
+
+module.exports = { checkCards };

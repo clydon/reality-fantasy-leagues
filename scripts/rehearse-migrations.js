@@ -52,6 +52,8 @@ if (!production.size && !process.argv.includes("--yes")) {
     [path.join(__dirname, "rulebooks-flag.js"), "check"],
     // Migration 0479's triggers (PLAN-settle-once step 4a), each fired once in a transaction that's rolled back.
     [path.join(__dirname, "dev-test", "check-room-versions.js")],
+    // Migration 0480's versions (PLAN-settle-once step 3a): each row of Appendix A written, then rewritten unchanged, rolled back.
+    [path.join(__dirname, "dev-test", "check-card-versions.js")],
   ];
   for (const args of steps) {
     const step = spawnSync(process.execPath, args, {
