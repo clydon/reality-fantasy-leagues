@@ -77,6 +77,18 @@ async function checkSwitch(check, log = console.log) {
       );
       await c.query("INSERT INTO season_cast (season_id, name) VALUES ($1, $2)", [w.season, `zt switch ${n}`]);
     };
+    // The switch inside the check's transaction: a table another write holds (another check on this database) fails it at once and
+    // would abort the transaction, so each try is a savepoint, tried again shortly, as the app tries again outside one.
+    const turn = async (setting) => {
+      for (let i = 0; i < 40; i++) {
+        await c.query("SAVEPOINT zt_switch");
+        const did = await S.switchVersions({ db: c, setting, tries: 1 });
+        if (did !== null) return await c.query("RELEASE SAVEPOINT zt_switch"), did;
+        await c.query("ROLLBACK TO SAVEPOINT zt_switch");
+        await new Promise((r) => setTimeout(r, 250));
+      }
+      return null;
+    };
     await keepOne();
     const gen0 = S.versionsGeneration();
     check((await S.versionsOn({ db: c, fresh: true })) === true, "on to begin with: versionsOn", "");
@@ -86,9 +98,9 @@ async function checkSwitch(check, log = console.log) {
 
     // Off.
     const pending = Number((await c.query("SELECT count(*) AS n FROM cards_pending")).rows[0].n);
-    check((await S.switchVersions({ db: c, setting: "off" })) === "off", "off: turned off", "");
+    check((await turn("off")) === "off", "off: turned off", "");
     check(Number((await c.query(`SELECT count(*) AS n ${OURS} AND g.tgenabled = 'D'`)).rows[0].n) === total, "off: every trigger of 0480 disabled", `${total}`);
-    check((await S.switchVersions({ db: c, setting: "off" })) === "already off", "off again: already off", "");
+    check((await turn("off")) === "already off", "off again: already off", "");
     check((await S.versionsOn({ db: c, fresh: true })) === false, "off: versionsOn reads false", "");
     check(S.versionsGeneration() > gen0, "off: the generation moved (a server lets go what it remembers)", "");
     for (const mode of ["on", "shadow"]) {
@@ -114,7 +126,7 @@ async function checkSwitch(check, log = console.log) {
 
     // On.
     const gen1 = S.versionsGeneration();
-    check((await S.switchVersions({ db: c, setting: "on" })) === "on", "on: turned on", "");
+    check((await turn("on")) === "on", "on: turned on", "");
     check(Number((await c.query(`SELECT count(*) AS n ${OURS} AND g.tgenabled = 'D'`)).rows[0].n) === 0, "on: every trigger enabled", "");
     const onKept = await kept();
     check(onKept.all_cards === 0 && onKept.all_marks === 0, "on: every kept card and mark let go", JSON.stringify(onKept));
@@ -127,7 +139,7 @@ async function checkSwitch(check, log = console.log) {
     const moved = await versions();
     check(moved.split("/").every((v, i) => Number(v) > Number(after.split("/")[i] || 0)), "on: the same writes move the game's, the season's and the person's versions", `${after} -> ${moved}`);
     await keepOne();
-    check((await S.switchVersions({ db: c, setting: "on" })) === "already on", "on again: already on", "");
+    check((await turn("on")) === "already on", "on again: already on", "");
     const again = await kept();
     check(again.cards === 1 && again.marks === 1, "on again: lets nothing go", JSON.stringify(again));
     await c.query("ROLLBACK");
@@ -143,6 +155,7 @@ async function checkSwitch(check, log = console.log) {
       const ms = performance.now() - t;
       check(did === null && ms < 2000, "busy: gives up at once rather than wait for a write", `${did} in ${ms.toFixed(0)} ms`);
       check(said.some((l) => l.startsWith("[cards] versions not turned off")), "busy: logged", "");
+      said.length = 0;
       await c.query("ROLLBACK");
     } finally {
       await other.query("ROLLBACK").catch(() => {});
