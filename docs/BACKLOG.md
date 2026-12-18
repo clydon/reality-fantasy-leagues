@@ -585,7 +585,10 @@ Games tab design). `GET /api/seasons/[id]/games?others=1` (season-games.ts couch
 still on, each read only at your season mark) reads each game in full. A seat-less card at the season mark would serve it (Home's cards
 already make seat '' cards), but its view is the read-only one (no seat: no sheet, no lead, no pace), which the Games tab's part isn't,
 and the sheet asks it only when opened, for a couch's few games you don't play. Card it when a game's page (`only`, a watcher's read)
-is carded: the same read-only view. [S · server]
+is carded: the same read-only view. **2026-12-18:** a game's page for a seat of yours is carded (CARDS_PAGE); a watcher's page
+(couchOthers' `only`: the read-only view with `watcher`) and `others=1` still aren't, nor `ahead=blind` (a third view, `aheadBlind`).
+Each needs a view of its own made for its own miss only (a seat '' card would otherwise make it on every miss: BACKLOG 512's cost), for
+reads a couch member makes of a game they don't play, or a seat behind setting a lineup ahead. [S · server]
 
 **511. A finished game's whole view is kept in its card for good** (found 2026-12-18 by the cards lane, PLAN-settle-once step 3's
 Games tab design). The plan's `game_cards.view` was to be dropped from a finished game after 30 days and made again if opened; the Games
@@ -598,6 +601,15 @@ PLAN-settle-once step 3's Games tab). With `CARDS_GAMES` not off, a Home or hub 
 looks don't see it (the visit's Home: 704 and 531 ms off and on, the machine's swing), but the first look after results makes every
 seat's view. Measure Home's cold miss with every screen on (`cpu-cost.js visit --cold`) before switching CARDS_GAMES on; if it shows,
 make a screen's part only for its own miss and let the others' looks make theirs. [S · server]
+
+**513. The reveal's beats read each game as it was before the reveal wrote** (noticed 2026-12-18 by the cards lane, PLAN-settle-once step 3's
+reveal design; left alone: it changes no card, and it's today's answer). season-episodes.ts revealSeason reads your games in full
+(gamesHere), moves your mark in each (reveal.ts markRevealed), then reads them again for the beats; but both reads are in one request, and
+readHere keeps each game's read for the request (request-once, `here:<user>:<league>:<live>`), so the second gets the first's states.
+Your mark there is read again (seatsIn), so the beats are at the new mark; what's stale is anything markRevealed wrote into the state: a
+late joiner's `lateJoin.seenThrough` (and with it markFor's catchingUp and the beats' view of who's caught up), and whatever reveal.ts
+moves for its linked games. Whoever owns the reveal: say whether the second read should skip request-once (a key with the mark, or a
+read after the writes outside it), and prove it with a late joiner revealing the episode that catches them up. [S · server]
 
 **486. The spec doesn't know two settings real games have.** game-spec.test.js ("every league in the local database round-trips through its
 spec") fails on a copy of production: `settings.about` and `settings.aboutOf` (a typed game's own sentence, game-rules.ts) are in neither

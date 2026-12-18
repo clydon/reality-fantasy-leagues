@@ -142,9 +142,12 @@ function todayItem(h: GameHere, caught?: () => void): EpisodesGame {
       return episodesSeen(h.ref, h.state, h.readOnly ? null : h.playerId, h.mark, sheet);
     },
     stillIn: async () => {
-      // Who's still in: one stored without its people (a Pick'em: db.ts fillPeople) given its season's first.
-      await fillPeople(pool, h.state);
-      return StateLogic.GhostLogic.viewFor(h.state, h.playerId, h.mark).castaways.filter((c) => c.status !== "eliminated").length;
+      // Who's still in: one stored without its people (a Pick'em: db.ts fillPeople) given its season's first, on a copy: the state is the
+      // request's (request-once), and filling it in place gave the other parts of the request (the Games tab, in the show's screen call)
+      // the people too, or not, by which read first.
+      const state = h.state.castaways?.length ? h.state : copyState(h.state);
+      await fillPeople(pool, state);
+      return StateLogic.GhostLogic.viewFor(state, h.playerId, h.mark).castaways.filter((c) => c.status !== "eliminated").length;
     },
   };
 }
@@ -318,9 +321,7 @@ export async function episodesCard(
   const ref: GameRefIn = { leagueId, name: o.name, gameType: o.gameType, gameName: o.gameName, yourRole: null, solo: null };
   const h = todayItem({ game: { leagueId, yourRole: null } as Game, ref, state: walked.state, playerId: seat, mark, userOf: () => null, ...(walked.answers ? { answers: walked.answers } : {}) }, () => (caught = true));
   const seen = await h.seen();
-  // Who's still in, on a copy (fillPeople fills the one it's given).
-  const people = walked.state.castaways?.length ? walked.state : copyState(walked.state);
-  const stillIn = await todayItem({ game: { leagueId, yourRole: null } as Game, ref, state: people, playerId: seat, mark, userOf: () => null }).stillIn();
+  const stillIn = await h.stillIn();
   return { part: { ...part, catchingUp: h.catchingUp, results: resultsOf(walked.state), stillIn }, seen: JSON.stringify(seen), caught };
 }
 
