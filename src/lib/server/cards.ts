@@ -193,11 +193,14 @@ async function makeCards(wants: Want[]): Promise<Map<string, Got>> {
   // made of it as it stands, as they read it, and a restore moves its version (0480), so the next look after one settles it.
   const { rows: open } = await pool.query("SELECT id FROM leagues WHERE id = ANY($1::uuid[]) AND deleted_at IS NULL", [leagues]);
   const before = await leagueStates(open.map((r) => r.id as string));
+  // A game whose settle failed: its cards are made of it as it stands (a look's read goes on after one: readHere's catch) but never kept,
+  // so the next look settles it again, as the next look at the game does today, rather than a kept card holding till its next moment.
+  const unsettled = new Set<string>();
   await Promise.all(
     [...before].map(([id, state]) =>
       settleLeague(id, state).catch((e) => {
-        // Best effort, as a look's is: the card is made of the game as it stands.
         console.error(`[cards] settling ${id}:`, e);
+        unsettled.add(id);
       })
     )
   );
@@ -237,7 +240,7 @@ async function makeCards(wants: Want[]): Promise<Map<string, Got>> {
           continue;
         }
         out.set(pairKey(w.leagueId, w.seat), { mark: made.mark, list: frozenForChecks(made.list), made: true });
-        if (v.live || !made.kept) continue;
+        if (v.live || !made.kept || unsettled.has(v.id)) continue;
         keep.push({ league_id: v.id, seat: w.seat, mark: made.mark, season_id: v.season_id, league_v: v.league_v, season_v: v.season_v, next_at: made.nextAt === null ? null : new Date(made.nextAt).toISOString(), final: made.final, list: JSON.stringify(made.list) });
       }
     })

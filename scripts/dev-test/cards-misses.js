@@ -12,6 +12,8 @@
 // leaves that game's moves out and the others' stand, as does a card whose runner's moves failed alone (a stand-in list). Each failure is
 // logged as it's caught ([actions], [cards]): the run prints them. And a server remembers one list a seat, however many marks it's
 // served it at.
+// The third review's: a card made after its game's settle failed isn't kept, so the next look settles it again. Each failure stood in through the
+// module the card's code calls (league-read.ts settleLeague, air-times.ts stampAirTimes), put back after.
 //
 //   node scripts/dev-test/cards-misses.js          make the world, check, remove it; exits 1 on a failure (prints ids, never a value)
 //   node scripts/dev-test/cards-misses.js down     remove any world a run left behind (zt-cm-*)
@@ -118,6 +120,15 @@ async function checkMisses(log = () => {}) {
   const { readHome, movesOf } = jiti("../../src/lib/server/home-cards.ts");
   const { homeCards, remembered } = jiti("../../src/lib/server/cards.ts");
   const { dueMoves } = jiti("../../src/lib/server/due-moves.ts");
+  // The stand-in failures: the modules cards.ts calls through, each export wrapped once, before anything calls it (jiti hands a module
+  // its imports through a proxy that keeps the first value read), to call `standIn`'s while one's set; put back at the end.
+  const leagueRead = jiti("../../src/lib/server/league-read.ts");
+  const airTimes = jiti("../../src/lib/server/air-times.ts");
+  const settleLeague = leagueRead.settleLeague;
+  const stampAirTimes = airTimes.stampAirTimes;
+  const standIn = { settle: null, stamp: null };
+  leagueRead.settleLeague = (...a) => (standIn.settle ?? settleLeague)(...a);
+  airTimes.stampAirTimes = (...a) => (standIn.stamp ?? stampAirTimes)(...a);
   const failures = [];
   const check = (ok, what) => {
     log(`${ok ? "ok" : "FAILS"}  ${what}`);
@@ -189,7 +200,26 @@ async function checkMisses(log = () => {}) {
       }
       if (moves) check(JSON.stringify(moves) === JSON.stringify(viaCards), "a seat whose mark can't be read, or whose runner's moves failed, has no moves or to-dos, and the other games' are as they were");
     }
+
+    const keptFor = (id, seat) => pool.query("SELECT 1 FROM game_cards WHERE league_id = $1 AND seat = $2", [id, seat]).then((r) => r.rowCount > 0);
+    // A game whose settle fails: its card is made (and served) but not kept, so the next look tries the settle again; once it settles,
+    // the card is kept.
+    await pool.query("DELETE FROM game_cards WHERE league_id = $1", [w.games.live]);
+    standIn.settle = (id, state) => (id === w.games.live ? Promise.reject(new Error("zt: a settle that fails")) : settleLeague(id, state));
+    try {
+      got = await homeCards([{ leagueId: w.games.live, seat: fine, markOf: () => 0 }]);
+      check(got.get(`${w.games.live}|${fine}`)?.made === true, "a card whose game's settle failed is made and served");
+    } catch (e) {
+      check(false, `cards for a game whose settle fails answer (${e.message})`);
+    } finally {
+      standIn.settle = null;
+    }
+    check(!(await keptFor(w.games.live, fine)), `a card made after its game's settle failed isn't kept, so the next look settles it again (game ${w.games.live})`);
+    await homeCards([{ leagueId: w.games.live, seat: fine, markOf: () => 0 }]);
+    check(await keptFor(w.games.live, fine), `once the game settles, its card is kept (game ${w.games.live})`);
   } finally {
+    leagueRead.settleLeague = settleLeague;
+    airTimes.stampAirTimes = stampAirTimes;
     await down(pool);
   }
   return failures;
