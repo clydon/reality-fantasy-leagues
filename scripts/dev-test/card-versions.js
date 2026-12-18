@@ -1,6 +1,8 @@
 // Migration 0480's versions (docs/PLAN-settle-once.md step 3a; src/lib/server/cards.ts), checked on any database inside one transaction
 // its caller opens and rolls back: for each row of the plan's Appendix A, writing it moves the version a card is kept against (the game's,
 // the season's, the person's), and writing it again unchanged, or changing only its bookkeeping (updated_at and the like), moves nothing.
+// And the card itself: one kept before each write (a mark, for the person's) is made again exactly when its versions moved, by the
+// test cards.ts and marks.ts read with (repeated here: change one, change this).
 // What a person does for a whole season moves the games they play on it and no other game. It picks a game on a season with a seat on
 // it (its person, its couch) from the database and writes only inside the transaction.
 //
@@ -42,21 +44,57 @@ async function checkCards(c, check, note = () => {}) {
   const game = (id = at.league) => v("league_versions", "league_id", id);
   const season = (id = at.season) => v("season_versions", "season_id", id);
   const person = (id = at.user) => v("user_versions", "user_id", id);
-  const names = new Map([[game, "the game"], [season, "the season"], [person, "the person"]]);
-  /** `fn` moves each of `of` by `by` (0: not at all). */
+  const otherGame = () => game(other);
+  const notOther = other ? [otherGame] : [];
+  const names = new Map([[game, "the game"], [season, "the season"], [person, "the person"], [otherGame, "a game they don't play"]]);
+  // A card and a mark kept before each write, as cards.ts and marks.ts keep them (their versions as they stand), and whether each still
+  // holds after it, by the same test the reads make: the card moves (it's made again) exactly when its versions do.
+  const keepCard = (league) =>
+    c.query(
+      `INSERT INTO game_cards (league_id, seat, mark, engine, season_id, league_v, season_v, list)
+       SELECT $1, 'zt', 0, 'zt', $2, COALESCE((SELECT v FROM league_versions WHERE league_id = $1), 0), COALESCE((SELECT v FROM season_versions WHERE season_id = $2), 0), '{}'
+       ON CONFLICT (league_id, seat, mark) DO UPDATE SET league_v = EXCLUDED.league_v, season_v = EXCLUDED.season_v`,
+      [league, at.season]
+    );
+  const cardHolds = async (league) =>
+    (await c.query(
+      `SELECT c.league_v = COALESCE(lv.v, 0) AND c.season_v = COALESCE(sv.v, 0) AS holds FROM game_cards c
+         LEFT JOIN league_versions lv ON lv.league_id = c.league_id LEFT JOIN season_versions sv ON sv.season_id = c.season_id
+        WHERE c.league_id = $1 AND c.seat = 'zt' AND c.mark = 0`,
+      [league]
+    )).rows[0].holds;
+  const GAMES = `SELECT md5(string_agg(l.id::text || ':' || COALESCE(lv.v, 0), ',' ORDER BY l.id)) FROM league_memberships m JOIN leagues l ON l.id = m.league_id ${SEASON_JOIN}
+                  LEFT JOIN league_versions lv ON lv.league_id = l.id WHERE m.user_id = $1 AND ss.id = $2`;
+  const keepMark = () =>
+    c.query(
+      `INSERT INTO season_marks (user_id, season_id, mark, user_v, season_v, games)
+       SELECT $1, $2, 0, COALESCE((SELECT v FROM user_versions WHERE user_id = $1), 0), COALESCE((SELECT v FROM season_versions WHERE season_id = $2), 0), COALESCE((${GAMES}), '')
+       ON CONFLICT (user_id, season_id) DO UPDATE SET user_v = EXCLUDED.user_v, season_v = EXCLUDED.season_v, games = EXCLUDED.games`,
+      [at.user, at.season]
+    );
+  const markHolds = async () =>
+    (await c.query(
+      `SELECT k.user_v = COALESCE((SELECT v FROM user_versions WHERE user_id = $1), 0) AND k.season_v = COALESCE((SELECT v FROM season_versions WHERE season_id = $2), 0)
+              AND k.games = COALESCE((${GAMES}), '') AS holds FROM season_marks k WHERE k.user_id = $1 AND k.season_id = $2`,
+      [at.user, at.season]
+    )).rows[0].holds;
+  /** `fn` moves each of `of` by `by` (0: not at all), and a card kept before it (a mark, for the person) is made again exactly then. */
   const moves = async (what, fn, by = 1, of = [game]) => {
     const before = await Promise.all(of.map((f) => f()));
+    await keepCard(at.league);
+    if (other) await keepCard(other);
+    await keepMark();
     await fn();
     const after = await Promise.all(of.map((f) => f()));
-    of.forEach((f, i) => {
+    for (const [i, f] of of.entries()) {
       const moved = after[i] - before[i];
       const name = names.get(f) ?? "the other game";
       check(by ? moved >= 1 : moved === 0, `${what}: ${by ? "moves" : "doesn't move"} ${name}`, `moved ${moved}`);
-    });
+      const holds = f === person ? await markHolds() : await cardHolds(f === otherGame ? other : at.league);
+      const kept = f === person ? "their kept mark" : f === otherGame ? "its kept card" : "the game's kept card";
+      check(holds === !by, `${what}: ${by ? "makes" : "leaves"} ${kept}${by ? " again" : " as it is"}`, holds ? "still holds" : "made again");
+    }
   };
-  const otherGame = () => game(other);
-  names.set(otherGame, "a game they don't play");
-  const notOther = other ? [otherGame] : [];
 
   // The game's own row: its state by value, its columns, never updated_at alone.
   await moves("its state changed", () => c.query("UPDATE leagues SET state = jsonb_set(state, '{ztCards}', '1') WHERE id = $1", [at.league]));
@@ -94,9 +132,15 @@ async function checkCards(c, check, note = () => {}) {
   const playsBy = (by) => [1, ...notOther.map(() => 0)].map((x) => (by ? x : 0));
   const movesEach = async (what, fn, expect) => {
     const before = await Promise.all(plays.map((f) => f()));
+    await keepCard(at.league);
+    if (other) await keepCard(other);
     await fn();
     const after = await Promise.all(plays.map((f) => f()));
-    plays.forEach((f, i) => check(expect[i] ? after[i] > before[i] : after[i] === before[i], `${what}: ${expect[i] ? "moves" : "doesn't move"} ${names.get(f) ?? "the other game"}`, `moved ${after[i] - before[i]}`));
+    for (const [i, f] of plays.entries()) {
+      check(expect[i] ? after[i] > before[i] : after[i] === before[i], `${what}: ${expect[i] ? "moves" : "doesn't move"} ${names.get(f) ?? "the other game"}`, `moved ${after[i] - before[i]}`);
+      const holds = await cardHolds(f === otherGame ? other : at.league);
+      check(holds === !expect[i], `${what}: ${expect[i] ? "makes" : "leaves"} ${f === otherGame ? "its kept card" : "the game's kept card"}${expect[i] ? " again" : " as it is"}`, holds ? "still holds" : "made again");
+    }
   };
   await c.query("DELETE FROM episode_calls WHERE user_id = $1 AND season_id = $2 AND episode = 999", [at.user, at.season]);
   await movesEach("a Weekly Call", () => c.query("INSERT INTO episode_calls (user_id, season_id, episode, question, answer) VALUES ($1, $2, 999, 'zt', 'a')", [at.user, at.season]), playsBy(1));
