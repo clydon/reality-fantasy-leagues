@@ -676,7 +676,8 @@ export function TabScreen({ seasonId, tab }: { seasonId: string; tab: ShowTab })
   if (!show.header) return show.error ? <TabError /> : <TabSkeleton />;
   // Tonight appears once, whole: its sections mount at once, hidden, so their reads run beside your games' and the episodes', not after
   // them (BACKLOG 522), and it shows only once those are in too; until then the control's placeholder holds the page, nothing under it.
-  const hold = tab === "tonight" && !show.known;
+  // The show's own read too (the couch on the timeline, the schedule), unless it failed: the page never appears and then changes.
+  const hold = tab === "tonight" && (!show.known || (!show.space && !show.error));
   return (
     // The tab's sections, all at once once they're in (ui/loaded.tsx); a tab of its own each time.
     <Loaded key={tab} fallback={hold ? null : <TabSkeleton />} hold={hold}>

@@ -5,7 +5,8 @@
 //     under it while it holds, it holds at least 1.5 s, then folds into the show's header and leaves the real page;
 //   - a card under Your shows: the same, starting from the poster;
 //   - Home: the reverse, the header dropping into the show's card on the hub;
-//   - a slow show (its reads held back): the bumper waits for it, and a bar runs along the plate past 1.5 s;
+//   - a slow show (its reads held back): the bumper waits for it, and a light sweeps along the plate past 1.5 s; held longer than the
+//     page takes, a tap from 1.5 s folds it at once (the user's review, 2026-12-18: it holds up to 8 s, a tap ends it);
 //   - reduced motion: the bumper still covers the load (a fade, no flight); motion off (motion.js): no bumper at all;
 //   - no page errors.
 // Screenshots of the beats go to <outDir>.
@@ -126,25 +127,40 @@ function check(ok, what, detail = "") {
     await page.locator("[data-upnext]").waitFor();
     await page.screenshot({ path: path.join(out, "5-back-home.png") });
 
-    // ---- a card under Your shows, with a slow show ----
+    // ---- a card under Your shows (else Up next: Home's posters are gone, BACKLOG 526), with a slow show ----
     await hub(page, BASE);
-    let slow = true;
-    await page.route(`**/api/seasons/${sid}/space**`, async (route) => {
-      if (slow) await new Promise((r) => setTimeout(r, 2200));
+    let slow = 2200;
+    // Every read of the show's own, alone or in a screen call (as check-flashes.js --slow holds them).
+    const held = (u) => [u.pathname, ...(u.pathname === "/api/screen" ? u.searchParams.getAll("p") : [])].some((x) => x.startsWith(`/api/seasons/${sid}/`));
+    await page.route(held, async (route) => {
+      if (slow) await new Promise((r) => setTimeout(r, slow));
       await route.continue();
     });
-    await page.locator(`[data-poster="${sid}"] a[href="/show/${sid}/tonight"]:has([data-art])`).first().click();
+    const card = () => page.locator(`[data-poster="${sid}"] a[href="/show/${sid}/tonight"]:has([data-art]), [data-upnext] a[href^="/show/${sid}"]`).first();
+    await card().click();
     await bumper(page).waitFor({ timeout: 2000 });
     await page.waitForTimeout(1900);
     check((await bumper(page).count()) === 1, "a slow show: the bumper keeps holding past 1.5 s");
     const bar = await page.locator("[data-tune-bar]").evaluate((e) => Number(getComputedStyle(e).opacity));
-    check(bar > 0.5, "and a bar runs along the plate while it waits", String(bar));
+    check(bar > 0.5, "and a light sweeps along the plate while it waits", String(bar));
     await page.screenshot({ path: path.join(out, "6-slow-hold.png") });
     await bumper(page).waitFor({ state: "detached", timeout: 6000 });
     const slowFold = (await page.evaluate(() => window.__folds)).at(-1);
-    check(!!slowFold && slowFold.at > 2200 && slowFold.why === "ready", "it folded once the show was in, not at the 4 s cap", JSON.stringify(slowFold));
-    slow = false;
-    await page.unroute(`**/api/seasons/${sid}/space**`);
+    check(!!slowFold && slowFold.at > 2200 && slowFold.why === "ready", "it folded once the show was in, not at the 8 s cap", JSON.stringify(slowFold));
+    // Slower than the hold: a tap from 1.5 s folds it at once, onto the page with its placeholder.
+    await page.goto(BASE + "/home", { waitUntil: "load" });
+    await page.locator("[data-upnext]").waitFor();
+    slow = 12000;
+    await card().click();
+    await bumper(page).waitFor({ timeout: 2000 });
+    await page.waitForTimeout(2000);
+    const tapAt = Date.now();
+    await bumper(page).click({ position: { x: 195, y: 200 } });
+    await bumper(page).waitFor({ state: "detached", timeout: 3000 }).catch(() => {});
+    check((await bumper(page).count()) === 0 && Date.now() - tapAt < 2500, "a tap during a long hold folds it at once", `${Date.now() - tapAt} ms`);
+    check((await page.locator("[data-wait]").count()) > 0, "onto the page with its placeholder, nothing guessed");
+    slow = 0;
+    await page.unroute(held);
 
     // ---- reduced motion ----
     const still = await session("reduce");

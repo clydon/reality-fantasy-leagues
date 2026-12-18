@@ -356,8 +356,13 @@ Newest first. The plan or archive section named holds the detail.
   (late-join.ts lateMark) and ask where to start first; a linked game's reveal never jumps a hole and keeps a shared seat's lowest
   mark; the game page's ask counts exactly the games its reveal carries (late-join.ts carriedTo, the games read's pace.along); the
   ruler's tap doors stand over its chips (its finding 6, the day word overnight, wasn't real: useNow ticks by the minute). Checks:
-  check-reveal-linked.js, check-reveal-asks.js, check-tonight-ruler.js, tests/tonight-first-view.test.js. Left: BACKLOG 520 to 523,
-  525 to 531; the words round.
+  check-reveal-linked.js, check-reveal-asks.js, check-tonight-ruler.js, tests/tonight-first-view.test.js. **The user's review, built**
+  (2026-12-18 evening, the same story updated, waiting on their review again): the show loads behind Tune in and Tonight appears once,
+  whole (its sections mount hidden under Loaded's `hold`, so their reads run beside your games'; the buttons, strip and couch faces wait
+  for tune-in.tsx `useWhole`); the bumper holds 1.5 to 8 s and a tap from 1.5 s folds it; the wait says "Loading what’s next…" (true
+  for a watcher); the card's chip keeps its place beside yours (ruler-chips.ts keptRoom: 529 closed, 522 closed); the other dashes
+  stay. Spec: docs/design-round/tonight-tune-in-load-spec.md; `check-flashes.js --world=watcher`. Left: BACKLOG 520, 521, 523, 525 to
+  528, 530 to 535; the words round.
 
 - **Get an episode, from the show's own page** (the user, 2026-12-15; pushed 2026-12-15; no migration): results and the
   recap brought in by anyone on the couch, from the reveal, Tonight and Episodes, a big cast in parts; and recaps asked for around
