@@ -160,7 +160,9 @@ export function ProgressControl({
   const seasonId = show.header?.seasonId ?? "";
   const couchId = show.readOnly ? null : (show.couch?.id ?? null);
   const seen = knownMark(show);
-  const { known, quiet } = marksOf(show.people, { id: me.id, name: me.name, seen });
+  // The couch's faces come with the rest of the page, never before it: they'd grow the ruler and move the placeholder under it, a
+  // frame before the buttons take its place (the user's review, 2026-12-18: the page appears once). Yours stands from the start.
+  const { known, quiet } = marksOf(ready ? show.people : null, { id: me.id, name: me.name, seen });
   // Who's watching now (the user's pick: on the timeline): each face stands halfway into the episode they're watching, ringed live.
   const watchCard = useWatchCard(show.header?.seasonId ?? null, show.readOnly ? null : (show.couch?.id ?? null), !!startCard && startCard.kind !== "early" && !show.solo);
   const watching = new Map((startCard && startCard.kind !== "early" ? (watchCard.data?.now ?? []) : []).map((w) => [w.userId, w.episode] as const));
