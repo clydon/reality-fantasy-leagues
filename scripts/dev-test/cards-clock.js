@@ -1,7 +1,7 @@
 // Step 3's clock check (docs/PLAN-settle-once.md 3c): a card is served until its next moment (`next_at`), so nothing it says may change
 // before then with nothing written, nor may anything come due that a look would settle (a miss settles its game first: league-read.ts
 // settleLeague; a card served instead settles nothing). For every game on a database, every seat (and no seat) at a few marks (0, the
-// last with results, and everything as it comes), each card, Home's part and the hub's (cards.ts homeList, with what its making reads
+// last with results, and everything as it comes), each card, Home's part, the hub's and the sports results' (cards.ts homeList, with what its making reads
 // beside the state: cardContexts) is made now
 // and again at moments before its next one: a minute, ten, an hour, halfway, a second before, and five more at random; and at each,
 // whether the game has anything to settle (settleDue), where it had nothing now. The engine's clock is moved by a stand-in Date
