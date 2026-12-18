@@ -446,7 +446,8 @@ who shares (`couch_members`, `show_follows`). A game in stages: each stage too. 
 `blind_draft_picks`, `draft_queues`, `league_rulings`, `couch_answers`, `stage_change_votes`, `seat_moves`.
 
 **The season:** `season_decisions`, `episode_research`, `season_cast`, `season_episodes`, `show_seasons`, `rulebooks`, `season_rule_changes`,
-`season_events`, `sports_events`, `sports_plays`. `sports/matchup.ts` moves `sports_events.updated_at` hourly with nothing changed: compare values.
+`season_events`, `sports_events`, `sports_plays`, `sports_matchups` (a team's season, its end), `trivia_questions` and `outside_numbers` (what
+a computer player's answers wait on). `sports/matchup.ts` moves `sports_events.updated_at` hourly with nothing changed: compare values.
 
 **The clock, known ahead** (`next_at`): an episode's air time and end (locks, late windows, the honour window); a game's own start, and midnight
 Eastern after it; a twist's, a host's and a bot's card closing hours before air; a draft, a draw, keepers; an auction's, a squares deal's and
@@ -458,6 +459,37 @@ six-hour cache).
 
 **The viewer:** the mark and whether they hide sports scores change numbers, so they choose the card. A late joiner's copy is their seat's own.
 Role, view-as and read-only change labels only. Others' marks are words, except head-to-head records and whether a game is over.
+
+**What a card's making reads, table by table** (the review's audit of Home's cards, 2026-12-18: every read cards.ts, home-cards.ts and
+marks.ts make, through `settleLeague`, `homeList`, `stampAirTimes`, `seenThrough` and what they call; `gameView` isn't one of them yet,
+and the game page's step repeats this for it). Each table and what moves when it's written (0480's triggers, by value):
+
+| Read while | Tables | Moves |
+|---|---|---|
+| A card is made (cards.ts `makeCards`, `homeList`) | `leagues` (the state; `settings` is the state's), `league_memberships` (runners, shared seats) | the game |
+| | `shows`, `show_seasons` (the join; air time, zone, release, lengths, times held, episode count, status, kind) | the season (a show's: all its seasons) |
+| | `season_air_dates` (a view of `wiki_extractions`, `season_episodes`, `show_seasons`) | the season |
+| | `season_events`, `sports_events`, `sports_plays` (locks, byes, teams playing, a part's start, the pace floor, a season over, a game on) | the season (a game's: every season it's on) |
+| | `sports_slates`, `season_cast` (teams), `card_choices`, `episode_research` (vote records) | the season |
+| | `sports_matchups` (`stampSeasonLast`, `regularEnd`: a team's season, its end) | the season (**added by the audit**) |
+| | `secret_role_deals`, `host_cards`, `twist_choices` (their stamps) | the game |
+| | the live feed (`partOpens`, a part with no plays kept: live-lines.ts) | not a table: no card is kept while a game on its season is on |
+| What's due is settled first (league-read.ts `settleLeague`) | the above, `game_answers` (bots.ts `botsDue`) | the game |
+| | computer players' facts, at most every ten minutes a game (bots.ts `contextFor`): `bot_calls`, `couch_words`, `question_lines`, `rulebooks` | the game (a rulebook: its season too) |
+| | the same: `episode_research`, `season_cast`, the schedule (`show_seasons`, `season_episodes`, `wiki_extractions`) | the season |
+| | the same: `trivia_questions` (trivia-key.ts), `outside_numbers` | the season (**added by the audit**) |
+| | an odds line not kept yet (answers.ts `openLinesFor`) | not a table: kept into `question_lines` when it's read, which moves the game |
+| | what a due step writes (`withLeagueLock`) | the game's state, so the game |
+| A mark is kept (marks.ts; guard.ts `seenThrough`; keep-up.ts `advanceAuto`) | `show_follows` (mark, keep up, the season's own results choice), `user_settings` (results straight away, sports scores) | the person (a follow: the games they play on it too) |
+| | `league_memberships`, `leagues` (their games on the season; an own-pace seat's mark) | the person (a seat); each game's version, in the mark's `games` |
+| | `shows` (kind), `show_seasons`, `season_events`, `sports_events` (games begun), the schedule (`advanceAuto`) | the season |
+| | `sports_shown` (games shown) | the person; the 60 days one counts, by the clock (six hours at most) |
+
+Read on every Home read, never kept, so nothing needs to move: `episode_calls` (calls.ts `callsMade`), a sheet still asking read in full
+(`gameQuestions`: `trivia_plays` among others), each seat's watch mark (own-pace-seats.ts `watchMark`), the seats and their marks
+(home-cards.ts `readHome`: `league_memberships`, `user_settings`, `show_follows`). Read beside a card's making but not into it:
+`bot_research_episodes` (db/season-clock.js; a card's clock uses the schedule and the wiki's dates only). The other tables named in the
+files the engine hash covers (about seventy: the desk's, pushes', chat's) aren't read on these paths.
 
 ## Appendix B. What each screen asks
 

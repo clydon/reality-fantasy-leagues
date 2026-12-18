@@ -252,6 +252,13 @@ BEGIN
     ('season_events', 'season', ARRAY[]::text[]),
     ('card_choices', 'season', ARRAY[]::text[]),
     ('sports_slates', 'season', ARRAY['synced_at']),
+    -- A season of games someone chose, or a team's: its games, its regular season and its end (a team out: team-season.ts's
+    -- ended_at ends a game that follows it). air-times.ts stampSeasonLast and regularEnd read it while a card is made.
+    ('sports_matchups', 'season', ARRAY[]::text[]),
+    -- What a computer player's answers wait on, which a card's making settles first (league-read.ts settleLeague, bots.ts botsDue):
+    -- the season's trivia key and its outside numbers. When a number was read moves nothing.
+    ('trivia_questions', 'season', ARRAY[]::text[]),
+    ('outside_numbers', 'season', ARRAY['read_at']),
     ('episode_research', 'show', ARRAY[]::text[]),
     ('wiki_extractions', 'show', ARRAY[]::text[]),
     ('rulebooks', 'rulebook', ARRAY['updated_at']),

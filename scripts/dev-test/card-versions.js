@@ -176,6 +176,20 @@ async function checkCards(c, check, note = () => {}) {
   await moves("a sports game's plays", () => c.query("INSERT INTO sports_plays (provider, league, event_id, plays) VALUES ('zt', 'zt/zt', $1, '[]')", [ev]), 1, [season]);
   await moves("a sports game's plays kept again", () => c.query("UPDATE sports_plays SET kept_at = now() + interval '1 minute' WHERE provider = 'zt' AND event_id = $1", [ev]), 0, [season]);
   await moves("a sports slate", () => c.query("INSERT INTO sports_slates (season_id, provider, league, season, stage, cadence, windows, key) VALUES ($1, 'zt', 'zt/zt', 2099, 'regular', 'week', '[]', $2)", [at.season, ev]), 1, [season]);
+  // A season of games someone chose, or a team's (air-times.ts stampSeasonLast and regularEnd read its key, regular season and end):
+  // a team out (team-season.ts's ended_at) ends a game that follows it.
+  await moves("a matchup's games", () => c.query("INSERT INTO sports_matchups (season_id, provider, league, events, key, made_by, regular_through) VALUES ($1, 'zt', 'zt/zt', ARRAY[$2], $2, $3, 17)", [at.season, ev, at.user]), 1, [season]);
+  await moves("a team's season ended", () => c.query("UPDATE sports_matchups SET ended_at = now() WHERE season_id = $1", [at.season]), 1, [season]);
+  await moves("a matchup saved unchanged", () => c.query("UPDATE sports_matchups SET events = events WHERE season_id = $1", [at.season]), 0, [season]);
+  await moves("a matchup's games added to", () => c.query("UPDATE sports_matchups SET events = events || ARRAY['zt-more'] WHERE season_id = $1", [at.season]), 1, [season]);
+
+  // What a computer player's answers wait on (a look settles them: league-read.ts settleLeague, bots.ts botsDue): a season's trivia
+  // key (trivia-key.ts) and its outside numbers (outside-numbers.ts).
+  await moves("a trivia question", () => c.query(`INSERT INTO trivia_questions (season_id, made_after, episode, kind, question, options, answer, source, status) VALUES ($1, 1, 1, 'text', 'zt', '[]', 'zt', 'zt', 'live')`, [at.season]), 1, [season]);
+  await moves("a trivia question dropped", () => c.query("UPDATE trivia_questions SET status = 'dropped' WHERE season_id = $1", [at.season]), 1, [season]);
+  await moves("a trivia question saved unchanged", () => c.query("UPDATE trivia_questions SET status = status WHERE season_id = $1", [at.season]), 0, [season]);
+  await moves("an outside number", () => c.query("INSERT INTO outside_numbers (season_id, episode, source, what, after_days, value, read_at) VALUES ($1, 1, 'tvmaze', 'rating', 7, 8.1, now())", [at.season]), 1, [season]);
+  await moves("an outside number read again", () => c.query("UPDATE outside_numbers SET read_at = now() + interval '1 minute' WHERE season_id = $1", [at.season]), 0, [season]);
 
   // How far someone is: the games they've shown, their spoiler settings; what they share moves the games they play.
   await moves("a game shown", () => c.query("INSERT INTO sports_shown (user_id, league, event_id) VALUES ($1, 'zt/zt', $2)", [at.user, ev]), 1, [person]);
