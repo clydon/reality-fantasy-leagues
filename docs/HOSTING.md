@@ -1030,6 +1030,14 @@ never handles it: the user does the reset and the pasting.
 
 ## Changelog
 
+- **2026-12-18 12:20 ET, released on the user's word (b81f2bfc, migration 0480): PLAN-settle-once step 3 for Home, cards, in shadow
+  (`CARDS_HOME=shadow` set 12:21).** Every write to the tables a game's Home summary reads notes which game, season or person it
+  touched, and the transaction's commit moves those versions once, in one order (about +0.2 ms a write). Home still serves today's
+  read; one load in twenty is also made from stored cards and any difference is logged as `[cards] differs` (game, seat, mark and
+  path, never anyone's data). Measured like for like on this machine: Home 3,015 to 937 ms of CPU and 613 to 266 KB from the
+  database once cards are on. Rehearsed on `rehearse-cards-2026-12-18` first; `pre-cards-2026-12-18` kept 7 days. Ways back, each
+  a setting and a restart (set-setting.ps1): `CARDS_HOME=off` (no cards read), `CARDS_VERSIONS=off` (0480's triggers off in the
+  database, so a write costs what it did before; turning them on again lets every stored card go).
 - **2026-12-18 06:14 ET, released on the user's word (42092630, no migration): PLAN-settle-once step 2b, one call per screen (and
   step 0.3, the visit's budget, a check).** The reads a screen starts together go as one `GET /api/screen?p=...` call, each answered
   by its own route's handler inside that one request, and the reads they share (the session, the couch, your mark, the season's

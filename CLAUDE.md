@@ -35,6 +35,8 @@ Browser checks and fixtures live in `scripts/dev-test/` (see its scripts' header
 
 When you write a test, script or fixture for a check, design it to be reusable: parameterize it (width, league type, episode), key any DB rows on a `zt-` prefix with an `up`/`down` pair so it cleans up after itself, and put it in `scripts/dev-test/` with a header comment saying what it needs and how to run it. If a one-off really is one-off, say so rather than leaving it half-reusable. Never touch real accounts or leagues from a test.
 
+**The exception** (the user, 2026-12-18): a proof that has to read production's own games, such as PLAN-settle-once step 3's (`scripts/dev-test/cards-proof.js`, `cards-clock.js`), runs only on a throwaway local copy of a production backup (`restore_cards_<name>`: the scripts refuse any other database), with pushes, the AI keys and outside services blanked. It may write to that copy, which is dropped after, and never prints, logs or commits anyone's data: a difference is named by game id, seat, mark and path only.
+
 ## UI decisions: the impeccable skill
 
 Every UI decision (a screen, a layout, a component, the words on a screen, a mock) goes through the `impeccable` skill before it's built or recommended: shape for something new, critique to review, and polish, harden or clarify to finish. Design phone first, at 390px (the user, 2026-11-06).

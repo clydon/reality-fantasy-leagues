@@ -12,12 +12,16 @@
 > **Step 0.3 and 2b are live** (42092630, released 2026-12-18 06:14 ET on the user's "Yes" to pushing and releasing them; built on
 > the user's "start with 0.3 then 2b"; no migration). Step 2's "2b, as built" has what changed from the design below and its
 > numbers; 2a waits for a reason (it paid for Vercel's cold starts).
-> **Step 3 for Home is built** (branch `cards`, 2026-12-18; not released): migration 0480's versions, cards, your kept mark and Home read
-> through them behind `CARDS_HOME` (off until the release starts the shadow), with the code review's seven fixes (0480 changed in place:
+> **Step 3 for Home is live in shadow** (b81f2bfc, released 2026-12-18 12:20 ET, `CARDS_HOME=shadow` set 12:21, on the user's "yes,
+> rehearse, push, release and turn on the shadow"): 0480 rehearsed first on the Neon branch `rehearse-cards-2026-12-18` (applied; the
+> room and card version checks all passed, the switch off and on included; the rulebooks check's 40 lines the same as the night
+> before, BACKLOG 490), `pre-cards-2026-12-18` kept 7 days to go back to. Built on branch `cards`: migration 0480's versions, cards,
+> your kept mark and Home read through them behind `CARDS_HOME`, with the code review's seven fixes (0480 changed in place:
 > it isn't on production), the second review's six and the third's five (0480 unchanged by them), the fourth's seven and the fifth's four,
 > and a way back for 0480 with no migration (`CARDS_VERSIONS=off`: 0480 gained only that, `cards_versions`). Step 3's "3, as built for
-> Home" has what it does, the five reviews, its proofs and its numbers; the other screens are next, after the main session's rehearsal and
-> release.
+> Home" has what it does, the five reviews, its proofs and its numbers. Next: a week of shadow with no `[cards] differs`, BACKLOG 506
+> before `on`, then the user's word to switch it on. The other screens are under way in the cards lane, BACKLOG 506 first (the
+> user, 2026-12-18: "yes, i want to do that next").
 
 **In one line:** a game is scored when something happens in it, and every look after that reads the answer.
 
