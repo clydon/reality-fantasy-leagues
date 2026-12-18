@@ -23,7 +23,8 @@
 // is stood in through state-logic.js's RevealLogic, which commissionerItems asks (a class's method, which every module reads through
 // the same object: commissioner-items.ts's own export, set from here, never reached cards.ts). And a seat's late moves at its own pace (worked out for one mark, as dueMoves works them out for a seat whose
 // watch mark opens them) that fail cost nothing at any other mark: stood in through state-logic.js's GhostLogic for one game of its own
-// (marked ztLate), Home's moves through cards are today's for it.
+// (marked ztLate), Home's moves through cards are today's for it. And a kept mark that can't be saved (marks.ts; a person who isn't
+// there, so its row's key fails) is logged, and the mark worked out is still answered.
 //
 //   node scripts/dev-test/cards-misses.js          make the world, check, remove it; exits 1 on a failure (prints ids, never a value)
 //   node scripts/dev-test/cards-misses.js down     remove any world a run left behind (zt-cm-*)
@@ -130,6 +131,7 @@ async function checkMisses(log = () => {}) {
   const { readHome, movesOf } = jiti("../../src/lib/server/home-cards.ts");
   const { homeCards, homeList, remembered, ALL } = jiti("../../src/lib/server/cards.ts");
   const { dueMoves } = jiti("../../src/lib/server/due-moves.ts");
+  const { seasonMarks } = jiti("../../src/lib/server/marks.ts");
   const { leagueStates } = jiti("../../src/lib/server/league-states.ts");
   // The stand-in failures: the modules cards.ts calls through, each export wrapped once, before anything calls it (jiti hands a module
   // its imports through a proxy that keeps the first value read), to call `standIn`'s while one's set; put back at the end.
@@ -377,6 +379,21 @@ async function checkMisses(log = () => {}) {
       const of = (m) => JSON.stringify({ items: m.items.filter((it) => it.leagueId === late), commish: m.commish.filter((it) => it.leagueId === late) });
       check(of(lateCards) === of(lateToday), "late moves that fail at a mark they aren't for leave Home's moves and to-dos through cards as today's");
     }
+
+    // A kept mark whose save fails (a person who isn't there: its row's key to "user" fails) is logged, and the mark is answered.
+    const nobody = `${w.slug}-nobody`;
+    logged.length = 0;
+    console.error = (...a) => logged.push(a.map(String).join(" "));
+    let marks = null;
+    try {
+      marks = await seasonMarks(nobody, [w.season], new Map());
+    } catch (e) {
+      check(false, `a mark whose save fails is still answered (${e.message.split("\n")[0]})`);
+    } finally {
+      console.error = logError;
+    }
+    if (marks) check(marks.has(w.season), "a mark whose save fails is still answered");
+    check(logged.some((l) => l.startsWith("[cards] keeping marks:")), `and its failure is logged (${logged.length} lines)`);
   } finally {
     leagueRead.settleLeague = settleLeague;
     airTimes.stampAirTimes = stampAirTimes;

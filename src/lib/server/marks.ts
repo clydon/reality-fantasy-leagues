@@ -14,7 +14,8 @@ import { DEFAULT_RUNTIME_MIN, type SeasonSchedule } from "./schedule";
 //     it) and CARDS_FORMAT, as a card's (cards.ts), so a release that changes how a mark is worked out makes every mark again,
 //   - and its next moment: the season's next episode starting or ending, or its next sports game starting (a mark that keeps up by
 //     itself moves then, and a game begun can be one you've shown), never more than six hours off (a game shown counts for 60 days).
-// A miss works it out as seenThrough always has, and keeps it.
+// A miss works it out as seenThrough always has, and keeps it (a failure to keep it is logged: the marks worked out are served, and
+// the next read works them out again, as cards.ts keepCards does).
 
 const SIX_HOURS = 6 * 3600_000;
 /** A mark of everything as it comes, as kept (an INT). */
@@ -83,14 +84,18 @@ export async function seasonMarks(userId: string, seasonIds: string[], schedules
     const nextAt = Math.min(...times.filter((t) => t > now), starts.get(r.season_id) ?? Infinity, now + SIX_HOURS);
     return { user_id: userId, season_id: r.season_id, mark: Number.isFinite(mark) ? mark : ALL, user_v: r.user_v, season_v: r.season_v, games: r.games, next_at: Number.isFinite(nextAt) ? new Date(nextAt).toISOString() : null };
   });
-  await pool.query(
-    `INSERT INTO season_marks (user_id, season_id, mark, engine, format, user_v, season_v, games, next_at, made_at)
-     SELECT x.user_id, x.season_id, x.mark, $2, $3, x.user_v, x.season_v, x.games, x.next_at, now()
-       FROM json_to_recordset($1::json) AS x(user_id TEXT, season_id UUID, mark INT, user_v BIGINT, season_v BIGINT, games TEXT, next_at TIMESTAMPTZ)
-     ON CONFLICT (user_id, season_id) DO UPDATE SET mark = EXCLUDED.mark, engine = EXCLUDED.engine, format = EXCLUDED.format, user_v = EXCLUDED.user_v,
-       season_v = EXCLUDED.season_v, games = EXCLUDED.games, next_at = EXCLUDED.next_at, made_at = EXCLUDED.made_at`,
-    [JSON.stringify(keep), ENGINE, CARDS_FORMAT]
-  );
+  try {
+    await pool.query(
+      `INSERT INTO season_marks (user_id, season_id, mark, engine, format, user_v, season_v, games, next_at, made_at)
+       SELECT x.user_id, x.season_id, x.mark, $2, $3, x.user_v, x.season_v, x.games, x.next_at, now()
+         FROM json_to_recordset($1::json) AS x(user_id TEXT, season_id UUID, mark INT, user_v BIGINT, season_v BIGINT, games TEXT, next_at TIMESTAMPTZ)
+       ON CONFLICT (user_id, season_id) DO UPDATE SET mark = EXCLUDED.mark, engine = EXCLUDED.engine, format = EXCLUDED.format, user_v = EXCLUDED.user_v,
+         season_v = EXCLUDED.season_v, games = EXCLUDED.games, next_at = EXCLUDED.next_at, made_at = EXCLUDED.made_at`,
+      [JSON.stringify(keep), ENGINE, CARDS_FORMAT]
+    );
+  } catch (e) {
+    console.error("[cards] keeping marks:", e);
+  }
   return out;
 }
 
