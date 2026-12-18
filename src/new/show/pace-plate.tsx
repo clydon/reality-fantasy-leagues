@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Check } from "lucide-react";
 import { couches, draftAct, gamesApi, useAfterCouch, type CatchUpReveal, type GameView } from "../data";
 import { aheadWords } from "../couch/pace";
@@ -163,17 +163,19 @@ export function paceReveal(show: ShowData): PaceReveal | null {
  *  reveals the episode in every game at once, one write (couches.catchUpAll). A game that refuses (a team to pick, a draft together
  *  first) moves none: the note says what to do, with Show me when its plate is on the page. Should some games not move (a write
  *  failing part way), the reveal plays for the ones that did and a note names the rest and why, with Try again only where asking
- *  again can work; the control's Reveal still offers the episode for them, so nothing is left behind. `node` holds the asks and what
- *  the reveal did. */
+ *  again can work; the control's Reveal still offers the episode for them, so nothing is left behind. One write at a time, whatever
+ *  is tapped (a ref: a toast's Try again holds an older render's state). `node` holds the asks and what the reveal did. */
 export function usePaceReveal(show: ShowData, r: PaceReveal | null) {
   const after = useAfterCouch();
   const [busy, setBusy] = useState(false);
+  const inFlight = useRef(false);
   const [asking, setAsking] = useState<"move" | "watched" | null>(null);
   const [done, setDone] = useState<{ games: GameView[]; reveals: CatchUpReveal[] } | null>(null);
   const seasonId = show.header?.seasonId ?? "";
   const ep = r ? epName(show.words, r.n, "short") : "";
   const run = async (games: GameView[] | undefined = r?.games) => {
-    if (!r || busy || !games?.length) return;
+    if (!r || inFlight.current || !games?.length) return;
+    inFlight.current = true;
     setBusy(true);
     try {
       const { reveals, failed } = await couches.catchUpAll(seasonId, show.couch?.id ?? null, games.map((g) => g.leagueId), r.n);
@@ -204,6 +206,7 @@ export function usePaceReveal(show: ShowData, r: PaceReveal | null) {
         else toast.quiet(msg);
       }
     } finally {
+      inFlight.current = false;
       setBusy(false);
     }
   };
