@@ -3,7 +3,11 @@
 # Every request is logged as one JSON line to journald (journalctl -u caddy), kept 30 days: status, duration, size, path.
 www.gameyourshow.com {
 	encode zstd gzip
-	reverse_proxy 127.0.0.1:3000
+	# While the app restarts (a deploy: a few seconds), hold each request and try again rather than answer 502.
+	reverse_proxy 127.0.0.1:3000 {
+		lb_try_duration 15s
+		lb_try_interval 250ms
+	}
 	log {
 		output stdout
 		format json

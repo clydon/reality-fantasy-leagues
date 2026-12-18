@@ -31,8 +31,12 @@ Vercel paused the team for its free CPU limit on 2026-12-17 (every page 402 `DEP
   141.148.59.22, DNS only (the proxy cuts requests at 100 s; 20 routes may take 300). Before: CNAMEs to
   `c2d78bb6ee535927.vercel-dns-017.com` (bare) and `cname.vercel-dns.com` (www), the way back to Vercel.
 - **Logs:** `journalctl -u gys-app` (the app) and `journalctl -u caddy` (every request, one JSON line), kept 30 days.
-- **Open:** the bot (`gys-bot`) needs the new `CRON_SECRET` to call the cron routes, and the site needs `LLM_BROWSER_API_KEY` to ask
-  the bot: until both, bot research and asks pause. The preview service (`preview.gameyourshow.com`) is still Vercel's, paused.
+- **The bot, 2026-12-17:** the new `CRON_SECRET` went from the app server to the bot's `/opt/llm-browser-api/.env`, and its
+  `API_KEY` to the app server's `LLM_BROWSER_API_KEY`, machine to machine, never shown (backups `*.bak-2026-12-18`, root only).
+  Checked: the bot's call to `/api/cron/bot-research` answers 200; the site's key gets 422 from the bot's `/ask` (accepted, nothing ran).
+- **Restarts:** Caddy holds a request up to 15 s while the app restarts (`lb_try_duration`), and exit 143 (SIGTERM) counts as clean.
+- **Open:** the preview service (`preview.gameyourshow.com`) is still Vercel's, paused; deploys are by hand until a GitHub Action
+  does them; the Arm machine when Oracle has one.
 
 ## The stack
 

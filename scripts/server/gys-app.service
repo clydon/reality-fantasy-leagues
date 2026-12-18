@@ -16,6 +16,8 @@ Restart=always
 RestartSec=3
 # A server that stops answering is restarted by its health check (deploy.sh), not here.
 TimeoutStopSec=20
+# Node exits 143 when asked to stop (SIGTERM): a clean stop, not a failure.
+SuccessExitStatus=143
 NoNewPrivileges=true
 ProtectSystem=full
 PrivateTmp=true
