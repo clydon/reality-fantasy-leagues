@@ -169,10 +169,12 @@ async function home(req: Request, session: Awaited<ReturnType<typeof requireAuth
     hiddenFor(user.id),
   ]);
   // Where you are on each show (two round trips a show), started now beside what follows, awaited where the shows are made. Through
-  // cards, kept marks (marks.ts).
+  // cards, kept marks (marks.ts), once the cards are read: a miss settles its game (keepSportPace moves a seat's mark and its follow),
+  // and a mark worked out before that settle would be kept for the request (guard.ts once), leaving results due and the sheets one mark
+  // behind the cards beside them.
   const shown = seasonIds.filter((id) => headers.has(id));
-  const seenOnRead = viaCards
-    ? seasonMarks(user.id, shown, schedules, { readOnly: isImpersonating(session) }).then((m) => shown.map((id) => [id, m.get(id)!] as const))
+  const seenOnRead = viaRead
+    ? viaRead.then(() => seasonMarks(user.id, shown, schedules, { readOnly: isImpersonating(session) })).then((m) => shown.map((id) => [id, m.get(id)!] as const))
     : Promise.all(shown.map(async (id) => [id, await seenThrough(user.id, id)] as const));
   seenOnRead.catch(() => {}); // awaited below; a failure surfaces there
   // Your games' states, read after dueMoves read them so each costs a hash (league-states.ts): which games the moves below are

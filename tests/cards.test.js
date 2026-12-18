@@ -210,6 +210,14 @@ test("an admin looking as someone reads Home's cards and marks read only, and is
   assert.match(route, /flag === "shadow" && !isImpersonating\(session\) && shadowNow\(\)/, "the shadow's sample");
 });
 
+test("through cards, Home's kept marks are read once the cards are (a miss's settle moves a seat's mark and its follow), and its setting is cardsMode's", () => {
+  const fs = require("fs");
+  const route = fs.readFileSync(path.join(__dirname, "..", "src", "app", "api", "me", "home", "route.ts"), "utf8");
+  // The fifth review's: seasonMarks began beside readHome, so seenThrough could read a mark before the settle and keep it for the request.
+  assert.match(route, /viaRead\s*\?\s*viaRead\.then\(\(\) => seasonMarks\(user\.id, shown, schedules,/, "seasonMarks after the cards read");
+  assert.match(route, /const flag = await cardsMode\("CARDS_HOME"\);/, "no card while 0480's versions are off");
+});
+
 test("the engine's hash covers what a card's code imports wherever it lives, from the script's own folder, and never fails quietly", () => {
   const fs = require("fs");
   const os = require("os");
