@@ -1,7 +1,8 @@
 // Dev-only check: every Reveal asks first, and one tap writes once (the code review of 2026-12-18, findings 3 and 7). On
 // pace-night-fixture.js's world (casey, --games Survival Pools at their own pace, every pick in for the next episode), at --width:
 //   - a game's page: its "I've watched Ep 4 · Reveal" opens the ask ([data-reveal-ask]) and writes nothing; Not yet closes it, still
-//     nothing written (before the fix it revealed on the tap).
+//     nothing written (before the fix it revealed on the tap). Its line counts the games its reveal carries: "your 2 games" with
+//     both linked, the game's name alone once the first is unlinked (the second review, 2026-12-18: it counted both either way).
 //   - Tonight: the control's Reveal opens the ask; Yes tapped twice in one frame writes once (one POST /catchup, before the fix two),
 //     and every game ends on the episode.
 // Then on night-fixture.js's world (jordan behind, Ep 6's results in, Couch Cup's waivers waiting on it): a game page's waivers moment
@@ -56,6 +57,29 @@ async function main() {
       await b.page.waitForTimeout(1000);
       check(!(await ask.isVisible()) && !writes.length && JSON.stringify(await marks()) === JSON.stringify(start), "a game's page: Not yet closes it, nothing written", { writes: writes.length, marks: await marks() });
     }
+
+    // What the ask says moves is what its reveal carries (the second review, finding 2): every pool is linked to it and in step, so
+    // "your N games"; the first one unlinked (two own-pace games on one episode, not linked: a solo pool beside a couch game), its
+    // name alone, never a count of every game catching up on the episode.
+    const lineOf = async () => {
+      await b.page.goto(b.BASE + `/show/${w.seasonId}/game/${w.ids[0]}`, { waitUntil: "load" });
+      await reveal.waitFor({ timeout: 60000 });
+      await reveal.click();
+      const t = (await ask.waitFor({ timeout: 5000 }).then(() => ask.innerText(), () => null))?.trim() ?? null;
+      if (t !== null) await b.page.locator("[data-reveal-no]").first().click();
+      return t;
+    };
+    const { rows: named } = await pool.query("SELECT name, group_id FROM leagues WHERE id = $1", [w.ids[0]]);
+    let line = await lineOf();
+    check(line === `Its results play next in your ${GAMES} games.`, `a game's page: the ask counts the ${GAMES} linked games in step`, line);
+    await pool.query("UPDATE leagues SET group_id = NULL WHERE id = $1", [w.ids[0]]);
+    try {
+      line = await lineOf();
+      check(line === `Its results play next in ${named[0].name}.`, "a game's page, not linked to the other: the ask names this game alone", line);
+    } finally {
+      await pool.query("UPDATE leagues SET group_id = $2 WHERE id = $1", [w.ids[0], named[0].group_id]);
+    }
+    check(!writes.length && JSON.stringify(await marks()) === JSON.stringify(start), "a game's page: asking twice wrote nothing", { writes: writes.length, marks: await marks() });
 
     // Tonight: the control's Reveal asks; Yes twice in one frame is one write.
     writes.length = 0;

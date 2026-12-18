@@ -12,6 +12,7 @@ import { leaguePhases } from "./phase-starts";
 import { pool } from "./db";
 import { EVERYTHING, seenThrough } from "./guard";
 import { readyLeague } from "./league-read";
+import { carriedTo, lateMarkOf } from "./late-join";
 import { leagueStates } from "./league-states";
 import { paceMarks, type MarkMemo } from "./own-pace-seats";
 import type { ReadOnly } from "./read-only";
@@ -173,6 +174,8 @@ export interface GameHere {
   aheadBlind?: boolean;
   /** Every seat's mark, by player (seatsIn): a game at your own pace says where the others are. */
   marks?: Map<string, number | null>;
+  /** Your own membership's mark here (seatsIn's `marked`; null: none of your own): a reveal reads it (late-join.ts lateMark). */
+  marked?: number | null;
   /** Step A11 part 2b: a game of questions that races or knocks players out, its answers, read once for its walk (answer-points.ts
    *  asItStands: `state` carries the league's as it stands) and reused by what reads it next; step C2 part 4c, a draft's own
    *  questions', for their lines. */
@@ -270,6 +273,7 @@ async function readHere(user: SessionUser, listed: Listed, keep: (state: LeagueS
           mark: markFor(ready, seat, seen),
           userOf: (p) => users.get(g.leagueId)?.get(p) ?? null,
           marks: marks.get(g.leagueId),
+          marked: seat.marked,
           ...(answers ? { answers } : {}),
         };
       } catch (e) {
@@ -320,8 +324,44 @@ export async function seasonGames(
   // locked for you, on the team as you've seen it (set without spoilers: gameView's aheadBlind). Never past your mark, never read-only.
   const here = o.ahead && o.only && !ro ? got.here.map((h) => ({ ...h, aheadBlind: true })) : got.here;
   // B3: the running read leaves out a finished game with an end of its own (the state can't always say: then its view does).
-  const out = (await viewsOf(user, seasonId, here)).filter(({ h, view }) => !o.running || !view.over || view.to === null || !!h.game.stageOf).map(({ view }) => view);
-  return { seenThrough: Number.isFinite(seen) ? seen : null, games: out };
+  const out = (await viewsOf(user, seasonId, here)).filter(({ h, view }) => !o.running || !view.over || view.to === null || !!h.game.stageOf);
+  if (!ro) await revealAlong(user, seasonId, out);
+  return { seenThrough: Number.isFinite(seen) ? seen : null, games: out.map(({ view }) => view) };
+}
+
+/**
+ * A game at your own pace you're catching up in: your other games here that a reveal of its week carries with it (`pace.along`), by
+ * the rule revealAcrossGroup moves them by (late-join.ts carriedTo: linked to it, in step, a team picked, the episode's results in),
+ * from where the reveal has you (lateMark). Its own Reveal's ask counts them (the second review, 2026-12-18: it counted every game of
+ * yours catching up on the episode, linked or not). A finished game the running read leaves out has nothing left to play there.
+ */
+async function revealAlong(user: SessionUser, seasonId: string, views: { h: GameHere; view: GameView }[]): Promise<void> {
+  const G = StateLogic.GhostLogic;
+  if (!views.some(({ h, view }) => view.pace && view.catchUp && h.game.groupId)) return;
+  // Where the show has you, read once and only for a seat with no mark of its own in a game at its own pace (lateMarkOf).
+  let show: Promise<number | null> | null = null;
+  const showMark = () =>
+    (show ??= pool.query("SELECT seen_through FROM show_follows WHERE user_id = $1 AND season_id = $2", [user.id, seasonId]).then((r) => r.rows[0]?.seen_through ?? null));
+  const markOf = async (h: GameHere): Promise<number | null> => {
+    const late = G.lateJoinOf(h.state, h.playerId);
+    if (!late?.catchingUp || !Number.isInteger(late.startEpisode)) return null;
+    const own = Number.isInteger(h.marked) || !G.ownPace(h.state);
+    return lateMarkOf(h.state, late.startEpisode as number, h.marked, own ? null : await showMark());
+  };
+  for (const { h, view } of views) {
+    if (!view.pace || !view.catchUp || !h.game.groupId) continue;
+    const prev = await markOf(h);
+    const n = view.catchUp.week;
+    const along: string[] = [];
+    // Only a reveal the write takes: the episode after where it has you.
+    if (prev !== null && n === prev + 1) {
+      for (const o of views) {
+        if (o.h === h || o.h.readOnly || o.h.game.groupId !== h.game.groupId) continue;
+        if (carriedTo(o.h.state, o.h.playerId, o.h.marked, await markOf(o.h), prev, n, false) !== null) along.push(o.h.game.leagueId);
+      }
+    }
+    view.pace.along = along;
+  }
 }
 
 /** Each game's view, the people's marks read once for all of them (paceMarks, E2); one that can't be read costs only itself. */

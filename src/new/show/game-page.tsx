@@ -1,7 +1,7 @@
 "use client";
 
 import { useNow } from "../sports/scores";
-import { catchingUpIn, goToMove, madeLabel, movedIn, moveLabel, moveWordOf, PaceAsk } from "./pace-plate";
+import { goToMove, madeLabel, movedIn, moveLabel, moveWordOf, PaceAsk } from "./pace-plate";
 import { RevealAsk } from "./reveal-ask";
 import { epName, inShowWords } from "@/lib/game/show-words";
 import { useGameArt } from "./game-art";
@@ -340,8 +340,9 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
       setRevealing(false);
     }
   };
-  // How far it reaches: your other games at your own pace on the same episode are linked to this one and move with it (late-join.ts).
-  const along = paced ? (show.play ?? []).filter((x) => x.leagueId === wg.leagueId || (catchingUpIn(x) && x.catchUp!.week === revealEp)) : [];
+  // How far it reaches: this game and the games of yours its reveal carries (its linked games in step: the server's pace.along, by the
+  // rule that moves them, late-join.ts carriedTo). Never every game catching up on the episode: one not linked stays (the second review).
+  const along = paced ? [wg.leagueId, ...(wg.pace?.along ?? [])] : [];
   // A sport's week at your own pace (round e3n, carried in from e3b): its results are shown, not watched (a week is a dozen games),
   // and while the lineup is undone it comes first, the reveal plain under it.
   const reveal =
