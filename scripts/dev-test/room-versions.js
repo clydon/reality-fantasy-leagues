@@ -2,12 +2,14 @@
 // transaction its caller opens and rolls back: what's said, called (a call, its answers, what was said of it), scored (a result, its
 // taps and marks), said in the show's chat and who's on (a session, a person joining and leaving, the clock moving) move a couch's
 // room; a heartbeat, touching a session, a solo watcher's line or call and a league's chat don't; research's results move the
-// season's own room, and so does scoring once research is in. It picks any season (one with research's results first), couch and
-// person on the database and writes only inside the transaction.
+// season's own room, and so does scoring once research is in. Everything it writes is its own world of zt- rows (version-world.js:
+// a season with research's result on it, a couch, a person, a game), made inside the transaction, and it checks that it wrote nothing
+// else.
 //
 // Used by tests/night.test.js (the local database) and check-room-versions.js (a Neon branch, from scripts/rehearse-migrations.js).
 //   await client.query("BEGIN"); await checkRooms(client, check); await client.query("ROLLBACK");
-// `check(ok, what, detail)` records each; `note(line)` says what it couldn't check (nothing to try it on).
+// `check(ok, what, detail)` records each; `note(line)` says what it couldn't check.
+const { versionWorld, strayWrites } = require("./version-world");
 
 const SEASON_ROOM = "00000000-0000-0000-0000-000000000000";
 
@@ -16,14 +18,8 @@ async function checkRooms(c, check, note = () => {}) {
     note("migration 0479 not applied here");
     return false;
   }
-  const { rows } = await c.query(`SELECT COALESCE((SELECT season_id FROM season_decisions WHERE status = 'accepted' AND kind IN ('event', 'elimination', 'noexit') ORDER BY season_id LIMIT 1),
-                                                 (SELECT id FROM show_seasons ORDER BY id LIMIT 1)) AS s,
-                                         (SELECT id FROM couches ORDER BY id LIMIT 1) AS c, (SELECT id FROM "user" ORDER BY id LIMIT 1) AS u`);
-  const { s, c: couch, u } = rows[0];
-  if (!s || !couch || !u) {
-    note("no season, couch or person here");
-    return false;
-  }
+  const w = await versionWorld(c);
+  const { season: s, couch, user: u } = w;
   const room = async (cid = couch) => Number((await c.query("SELECT v FROM room_versions WHERE season_id = $1 AND couch_id = $2", [s, cid])).rows[0]?.v ?? 0);
   const season = () => room(SEASON_ROOM);
   const moves = async (what, fn, by = 1, of = room) => {
@@ -55,9 +51,7 @@ async function checkRooms(c, check, note = () => {}) {
   await moves("a solo call", () => c.query(`INSERT INTO show_calls (season_id, episode, couch_id, made_by, ask, anchor, made_at_ms, span_ms, mode) VALUES ($1, 1, NULL, $2, '{}', '{}', 60000, 60000, 'stream')`, [s, u]), 0);
 
   await moves("a show chat line", () => c.query("INSERT INTO chat_messages (league_id, user_id, author_name, type, text, couch_id, season_id) VALUES (NULL, $1, 'zt', 'message', 'zt', $2, $3)", [u, couch, s]));
-  const league = (await c.query("SELECT id FROM leagues ORDER BY id LIMIT 1")).rows[0]?.id;
-  if (league) await moves("a league's chat line", () => c.query("INSERT INTO chat_messages (league_id, user_id, author_name, type, text) VALUES ($1, $2, 'zt', 'message', 'zt')", [league, u]), 0);
-  else note("no league here: a league's chat not checked");
+  await moves("a league's chat line", () => c.query("INSERT INTO chat_messages (league_id, user_id, author_name, type, text) VALUES ($1, $2, 'zt', 'message', 'zt')", [w.league, u]), 0);
 
   // Scoring on an episode research hasn't reached: the couch's room only.
   const ep = 99;
@@ -74,6 +68,9 @@ async function checkRooms(c, check, note = () => {}) {
     const after = (await c.query(`INSERT INTO live_results (season_id, episode, couch_id, entry, kind, moment, people) VALUES ($1, $2, $3, 'zt', 'event', 'zt', '{"zt2"}') RETURNING id`, [s, decision.episode_number, couch])).rows[0].id;
     await moves("a tap once research is in", () => c.query("INSERT INTO live_result_taps (result_id, user_id, runtime_ms, mode) VALUES ($1, $2, 62000, 'stream')", [after, u]), 1, season);
   } else note("no research results on this season: the season's room not checked");
+
+  const stray = await strayWrites(c, w);
+  check(!stray.length, "touches nothing outside its own zt- rows", `${stray.length} rows outside: ${stray.slice(0, 5).join(", ")}`);
   return true;
 }
 

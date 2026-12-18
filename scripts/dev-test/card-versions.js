@@ -3,12 +3,13 @@
 // the season's, the person's), and writing it again unchanged, or changing only its bookkeeping (updated_at and the like), moves nothing.
 // And the card itself: one kept before each write (a mark, for the person's) is made again exactly when its versions moved, by the
 // test cards.ts and marks.ts read with (repeated here: change one, change this).
-// What a person does for a whole season moves the games they play on it and no other game. It picks a game on a season with a seat on
-// it (its person, its couch) from the database and writes only inside the transaction.
+// What a person does for a whole season moves the games they play on it and no other game. Everything it writes is its own world of
+// zt- rows (version-world.js), made inside the transaction: it reads and writes nobody's games, and checks that it didn't.
 //
 // Used by tests/cards.test.js (the local database) and check-card-versions.js (a Neon branch, from scripts/rehearse-migrations.js).
 //   await client.query("BEGIN"); await checkCards(client, check); await client.query("ROLLBACK");
-// `check(ok, what, detail)` records each; `note(line)` says what it couldn't check (nothing to try it on).
+// `check(ok, what, detail)` records each; `note(line)` says what it couldn't check.
+const { versionWorld, strayWrites } = require("./version-world");
 
 const SEASON_JOIN = `JOIN shows s ON s.slug = l.settings->>'showId' JOIN show_seasons ss ON ss.show_id = s.id AND ss.season_number::text = l.settings->>'wikiSeason'`;
 
@@ -17,28 +18,12 @@ async function checkCards(c, check, note = () => {}) {
     note("migration 0480 not applied here");
     return false;
   }
-  // A seat on a game with a season, and another game on that season the same person doesn't play (to see it stays put), where there's one.
-  const { rows } = await c.query(
-    `SELECT l.id AS league, l.couch_id AS couch, m.user_id AS "user", m.player_id AS seat, ss.id AS season, s.id AS show, ss.season_number AS num
-       FROM league_memberships m JOIN leagues l ON l.id = m.league_id ${SEASON_JOIN}
-      WHERE m.player_id IS NOT NULL
-      ORDER BY NOT EXISTS (SELECT 1 FROM leagues o JOIN shows os ON os.slug = o.settings->>'showId'
-                             JOIN show_seasons oss ON oss.show_id = os.id AND oss.season_number::text = o.settings->>'wikiSeason'
-                            WHERE oss.id = ss.id AND NOT EXISTS (SELECT 1 FROM league_memberships om WHERE om.league_id = o.id AND om.user_id = m.user_id)),
-               (l.couch_id IS NULL), l.id LIMIT 1`
-  );
-  if (!rows.length) {
-    note("no seat on a game with a season here");
-    return false;
-  }
-  const at = rows[0];
-  const other = (
-    await c.query(
-      `SELECT l.id FROM leagues l ${SEASON_JOIN} WHERE ss.id = $1 AND NOT EXISTS (SELECT 1 FROM league_memberships m WHERE m.league_id = l.id AND m.user_id = $2) LIMIT 1`,
-      [at.season, at.user]
-    )
-  ).rows[0]?.id;
-  if (!other) note("no other game on that season: that a person's season-wide row leaves other games alone isn't checked");
+  // A seat on a game on a season and couch (a's), and another game on that season they don't play (b's), all zt- rows.
+  const w = await versionWorld(c);
+  const at = { league: w.league, couch: w.couch, user: w.user, seat: w.seat, season: w.season, show: w.show, num: w.num };
+  const other = w.other;
+  // The world's sports game (sports_events is keyed by provider, league and event only).
+  const ev = `zt-${w.tag}`;
 
   const v = async (table, key, id) => Number((await c.query(`SELECT v FROM ${table} WHERE ${key} = $1`, [id])).rows[0]?.v ?? 0);
   const game = (id = at.league) => v("league_versions", "league_id", id);
@@ -154,14 +139,10 @@ async function checkCards(c, check, note = () => {}) {
   await moves("a follow touched", () => c.query("UPDATE show_follows SET updated_at = now() + interval '1 minute', nudge_off_at = now() WHERE user_id = $1 AND season_id = $2", [at.user, at.season]), 0, [game, person]);
 
   // Who's on the couch: the couch's games.
-  if (at.couch) {
-    const member = (await c.query("SELECT user_id FROM couch_members WHERE couch_id = $1 LIMIT 1", [at.couch])).rows[0]?.user_id;
-    if (member) {
-      await moves("a couch member's role", () => c.query("UPDATE couch_members SET role = CASE WHEN role = 'owner' THEN 'member' ELSE 'owner' END WHERE couch_id = $1 AND user_id = $2", [at.couch, member]));
-      await moves("a couch member's chat setting", () => c.query("UPDATE couch_members SET chat_notify = CASE WHEN chat_notify = 'all' THEN 'quiet' ELSE 'all' END WHERE couch_id = $1 AND user_id = $2", [at.couch, member]), 0);
-    } else note("the couch has nobody on it: its members not checked");
-    await moves("the couch's name", () => c.query("UPDATE couches SET name = name || ' zt' WHERE id = $1", [at.couch]));
-  } else note("the game is on no couch: couch_members not checked");
+  const member = w.runner;
+  await moves("a couch member's role", () => c.query("UPDATE couch_members SET role = CASE WHEN role = 'owner' THEN 'member' ELSE 'owner' END WHERE couch_id = $1 AND user_id = $2", [at.couch, member]));
+  await moves("a couch member's chat setting", () => c.query("UPDATE couch_members SET chat_notify = CASE WHEN chat_notify = 'all' THEN 'quiet' ELSE 'all' END WHERE couch_id = $1 AND user_id = $2", [at.couch, member]), 0);
+  await moves("the couch's name", () => c.query("UPDATE couches SET name = name || ' zt' WHERE id = $1", [at.couch]));
 
   // The season's tables.
   const seasonRows = [
@@ -170,7 +151,7 @@ async function checkCards(c, check, note = () => {}) {
     ["an episode", "INSERT INTO season_episodes (season_id, number) VALUES ($1, 999)", "UPDATE season_episodes SET updated_at = now() + interval '1 minute' WHERE season_id = $1 AND number = 999"],
     ["a rule change", "INSERT INTO season_rule_changes (season_id, proposal) VALUES ($1, '{}')", "UPDATE season_rule_changes SET updated_at = now() + interval '1 minute' WHERE season_id = $1 AND proposal = '{}'"],
     ["a card's choices", "INSERT INTO card_choices (season_id, episode, asked, moments, status) VALUES ($1, 999, '[]', '[]', 'live')", "UPDATE card_choices SET status = status WHERE season_id = $1 AND episode = 999"],
-    ["a sports game on it", "INSERT INTO season_events (season_id, episode, provider, league, event_id) VALUES ($1, 999, 'zt', 'zt/zt', 'zt-1')", "UPDATE season_events SET name = name WHERE season_id = $1 AND episode = 999"],
+    ["a sports game on it", `INSERT INTO season_events (season_id, episode, provider, league, event_id) VALUES ($1, 999, 'zt', 'zt/zt', '${ev}')`, "UPDATE season_events SET name = name WHERE season_id = $1 AND episode = 999"],
   ];
   for (const [what, insert, same] of seasonRows) {
     await moves(`${what} in`, () => c.query(insert, [at.season]), 1, [season]);
@@ -189,20 +170,23 @@ async function checkCards(c, check, note = () => {}) {
   await moves("the wiki's episodes", () => c.query("INSERT INTO wiki_extractions (show_id, season_number, kind, payload, provenance) VALUES ($1, $2, 'episodes', '{}', '{}')", [at.show, at.num]), 1, [season]);
 
   // A sports game: the seasons it's on; touched by sports/matchup.ts with nothing changed, or asked about again, it moves nothing.
-  await moves("a sports game's score", () => c.query("INSERT INTO sports_events (provider, league, event_id, state) VALUES ('zt', 'zt/zt', 'zt-1', 'pre')"), 1, [season]);
-  await moves("a sports game touched", () => c.query("UPDATE sports_events SET updated_at = now() + interval '1 minute', checked_at = now(), read_tries = COALESCE(read_tries, 0) + 1 WHERE provider = 'zt'"), 0, [season]);
-  await moves("a sports game's lines", () => c.query(`UPDATE sports_events SET state = 'in', lines = '{"zt": 1}' WHERE provider = 'zt'`), 1, [season]);
-  await moves("a sports game's plays", () => c.query("INSERT INTO sports_plays (provider, league, event_id, plays) VALUES ('zt', 'zt/zt', 'zt-1', '[]')"), 1, [season]);
-  await moves("a sports game's plays kept again", () => c.query("UPDATE sports_plays SET kept_at = now() + interval '1 minute' WHERE provider = 'zt'"), 0, [season]);
-  await moves("a sports slate", () => c.query("INSERT INTO sports_slates (season_id, provider, league, season, stage, cadence, windows, key) VALUES ($1, 'zt', 'zt/zt', 2099, 'regular', 'week', '[]', 'zt')", [at.season]), 1, [season]);
+  await moves("a sports game's score", () => c.query("INSERT INTO sports_events (provider, league, event_id, state) VALUES ('zt', 'zt/zt', $1, 'pre')", [ev]), 1, [season]);
+  await moves("a sports game touched", () => c.query("UPDATE sports_events SET updated_at = now() + interval '1 minute', checked_at = now(), read_tries = COALESCE(read_tries, 0) + 1 WHERE provider = 'zt' AND event_id = $1", [ev]), 0, [season]);
+  await moves("a sports game's lines", () => c.query(`UPDATE sports_events SET state = 'in', lines = '{"zt": 1}' WHERE provider = 'zt' AND event_id = $1`, [ev]), 1, [season]);
+  await moves("a sports game's plays", () => c.query("INSERT INTO sports_plays (provider, league, event_id, plays) VALUES ('zt', 'zt/zt', $1, '[]')", [ev]), 1, [season]);
+  await moves("a sports game's plays kept again", () => c.query("UPDATE sports_plays SET kept_at = now() + interval '1 minute' WHERE provider = 'zt' AND event_id = $1", [ev]), 0, [season]);
+  await moves("a sports slate", () => c.query("INSERT INTO sports_slates (season_id, provider, league, season, stage, cadence, windows, key) VALUES ($1, 'zt', 'zt/zt', 2099, 'regular', 'week', '[]', $2)", [at.season, ev]), 1, [season]);
 
   // How far someone is: the games they've shown, their spoiler settings; what they share moves the games they play.
-  await moves("a game shown", () => c.query("INSERT INTO sports_shown (user_id, league, event_id) VALUES ($1, 'zt/zt', 'zt-1')", [at.user]), 1, [person]);
+  await moves("a game shown", () => c.query("INSERT INTO sports_shown (user_id, league, event_id) VALUES ($1, 'zt/zt', $2)", [at.user, ev]), 1, [person]);
   await c.query("INSERT INTO user_settings (user_id) VALUES ($1) ON CONFLICT (user_id) DO NOTHING", [at.user]);
   await moves("Hide scores", () => c.query("UPDATE user_settings SET show_results_immediately = NOT COALESCE(show_results_immediately, false) WHERE user_id = $1", [at.user]), 1, [person]);
   await moves("Hide scores (the game)", () => c.query("UPDATE user_settings SET show_results_immediately = NOT COALESCE(show_results_immediately, false) WHERE user_id = $1", [at.user]), 0, [game]);
   await moves("Where I am", () => c.query("UPDATE user_settings SET share_where = NOT COALESCE(share_where, true) WHERE user_id = $1", [at.user]), 1, [game, person]);
   await moves("when they read their notes", () => c.query("UPDATE user_settings SET notes_read_at = now() + interval '1 minute', updated_at = now() WHERE user_id = $1", [at.user]), 0, [game, person]);
+
+  const stray = await strayWrites(c, w);
+  check(!stray.length, "touches nothing outside its own zt- rows", `${stray.length} rows outside: ${stray.slice(0, 5).join(", ")}`);
   return true;
 }
 
