@@ -1,10 +1,13 @@
 // Tonight's first view and its Reveal, the pure halves (the code review of 2026-12-18 of the Tonight first-view round): where an
-// Episodes tab hidden row's Reveal goes (always through an ask, never straight to the reveal). Run with `npm test`.
+// Episodes tab hidden row's Reveal goes (always through an ask, never straight to the reveal); the next airing's day under its chip;
+// the ruler's chips standing clear of each other on a 30-episode season at 390. Run with `npm test`.
+process.env.TZ = "America/New_York";
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
 const { rowReveal } = jiti("../src/new/show/reveal-route.ts");
+const { chipWidth, dayWord, placeChips } = jiti("../src/new/show/ruler-chips.ts");
 
 test("a hidden row's Reveal always asks: the episode due, an own-pace game's, or its own", () => {
   assert.deepEqual(rowReveal(4, null, 6), { ask: 4 }, "the episode waiting on you comes first");
@@ -14,4 +17,48 @@ test("a hidden row's Reveal always asks: the episode due, an own-pace game's, or
   // Before the fix: a row with nothing due and no own-pace game on it opened the reveal unasked (episodes.tsx openReveal(n)).
   assert.deepEqual(rowReveal(null, null, 6), { ask: 6 });
   assert.deepEqual(rowReveal(null, 5, 3), { ask: 3 });
+});
+
+test("the next airing's day: Today, a weekday in the coming six days, else its date", () => {
+  const wedNight = Date.parse("2026-12-16T23:30:00-05:00"); // a Wednesday, 11:30 pm
+  const at = (iso) => dayWord(Date.parse(iso), wedNight);
+  assert.equal(at("2026-12-16T20:00:00-05:00"), "Today");
+  assert.equal(at("2026-12-17T20:00:00-05:00"), "Thu");
+  assert.equal(at("2026-12-22T20:00:00-05:00"), "Tue");
+  // Before the fix: next week's Wednesday, under 7.5 days off, read "Wed" on a Wednesday night.
+  assert.equal(at("2026-12-23T20:00:00-05:00"), "Dec 23");
+  assert.equal(at("2027-01-06T20:00:00-05:00"), "Jan 6");
+  // Across the clocks going forward (2027-03-14): a 23-hour day is still a day, Saturday night to next Saturday is a date.
+  const satNight = Date.parse("2027-03-13T23:00:00-05:00");
+  assert.equal(dayWord(Date.parse("2027-03-14T20:00:00-04:00"), satNight), "Sun");
+  assert.equal(dayWord(Date.parse("2027-03-19T20:00:00-04:00"), satNight), "Fri");
+  assert.equal(dayWord(Date.parse("2027-03-20T20:00:00-04:00"), satNight), "Mar 20");
+});
+
+test("the ruler's chips never overlap at 390 with 30 episodes, and the early ones never move for the card's", () => {
+  const W = 358; // 390 less the 16 px gutters
+  const x = (n) => (n / 30) * W;
+  const chip = (n, early) => ({ n, x: x(n), w: chipWidth(n), early });
+  const clear = (chips, { at, hidden }) => {
+    const shown = chips.filter((c) => !hidden.has(c.n)).map((c) => ({ l: at.get(c.n) - c.w / 2, r: at.get(c.n) + c.w / 2 })).sort((a, b) => a.l - b.l);
+    shown.forEach((s, i) => {
+      assert.ok(s.l >= 0 && s.r <= W, `inside the ruler: ${JSON.stringify(s)}`);
+      if (i) assert.ok(s.l >= shown[i - 1].r, `apart: ${JSON.stringify([shown[i - 1], s])}`);
+    });
+  };
+  for (const [you, card, next] of [[4, 5, 6], [12, 13, 13], [28, 29, 30], [1, 2, 3], [9, 10, 12], [29, 30, 30]]) {
+    const early = [...new Set([you, next])].map((n) => chip(n, true));
+    const before = placeChips(early, W);
+    clear(early, before);
+    const all = [...early, ...(card !== you && card !== next ? [chip(card, false)] : [])];
+    const after = placeChips(all, W);
+    clear(all, after);
+    for (const c of early) assert.equal(after.at.get(c.n), before.at.get(c.n), `Ep ${c.n} stays put when the card's chip comes (${you}/${card}/${next})`);
+    assert.ok(!after.hidden.has(you) && !after.hidden.has(next), "yours and the next airing's always carry their numbers");
+  }
+  // Room beside: the card's chip moves aside rather than losing its number.
+  const r = placeChips([chip(4, true), chip(5, false), chip(20, true)], W);
+  assert.ok(!r.hidden.has(5) && Math.abs(r.at.get(5) - x(5)) <= chipWidth(5));
+  // Not measured yet: every chip on its tick.
+  assert.equal(placeChips([chip(4, true), chip(5, false)], 0).at.get(5), x(5));
 });

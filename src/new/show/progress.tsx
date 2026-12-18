@@ -1,7 +1,7 @@
 "use client";
 
 import { epName } from "@/lib/game/show-words";
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ChevronRight } from "lucide-react";
 import { airTime, calmWhen, justAired, ticks } from "../clock";
 import { openCouchSheet } from "../couch/couch-sheets";
@@ -24,6 +24,7 @@ import { useLockIn, windowEpisode } from "./strip-night";
 import { usePeopleLook } from "./people-look";
 import { StepGuard, StepLaterLine, StepLine } from "./step-through";
 import { WaitBar } from "./wait-bar";
+import { chipWidth, dayWord, placeChips } from "./ruler-chips";
 
 // The progress control (the design round's step 3: docs/design-round/step3-tonight-spec.md, "Two parts every show tab shares";
 // Phase 0's decision 3): the show's one statement of where you are. Your mark and what's next in one line, the couch on one
@@ -84,12 +85,6 @@ export function watchAction(show: ShowData): { kind: "reveal" | "watched" | "pac
   const seen = knownMark(show);
   if (show.upNext?.live && (show.following || show.plays) && !(seen != null && seen >= show.upNext.number)) return { kind: "live", n: show.upNext.number, primary: false };
   return null;
-}
-
-/** The next airing's day under its chip: "Mon", or "Jan 3" more than a week out. */
-function dayWord(t: number, now: number): string {
-  const d = new Date(t);
-  return t - now < 7.5 * 86_400_000 ? d.toLocaleString("en-US", { weekday: "short" }) : d.toLocaleString("en-US", { month: "short", day: "numeric" });
 }
 
 /** Where each mark sits on the ruler, as a share of its width: 0 is "not started", `of` the last episode. */
@@ -407,6 +402,17 @@ function Ruler({
     const id = requestAnimationFrame(() => setPlaced(true));
     return () => cancelAnimationFrame(id);
   }, []);
+  // The ruler's width, read before it's painted, so its chips stand clear of each other from the first frame (ruler-chips.ts).
+  const box = useRef<HTMLSpanElement>(null);
+  const [width, setWidth] = useState(0);
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    setWidth(el.offsetWidth);
+    const ro = new ResizeObserver(() => setWidth(el.offsetWidth));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   // Faces at one mark stand in a column: you at the foot, at most three, then "+n".
   const byMark = new Map<number, Where[]>();
   const on = (w: Where) => (!w.you && watching?.get(w.userId) === w.seen + 1 ? w.seen + 1 : null);
@@ -431,11 +437,18 @@ function Ruler({
     chosen.push(n);
   }
   const labelled = (n: number) => chosen.includes(n);
+  // The marked chips never overlap (a 30-episode season at 390 has its ticks 12 px apart): yours and the next airing's spread around
+  // their ticks; the card's, which comes later, takes a free place beside them or carries no number, never moving theirs.
+  const marked = [...new Set([yourEp, next, upEp])].filter((n): n is number => n != null && labelled(n));
+  const chips = placeChips(
+    marked.map((n) => ({ n, x: at(n, total) * width, w: chipWidth(n), early: n === yourEp || n === next })),
+    width
+  );
   const you = known.find((w) => w.you);
   const label = [
     you ? `You're through ${epName(words, you.seen, "short")}` : null,
     mine != null && mine < aired ? `${aired - mine} out to watch` : null,
-    next != null ? `${epName(words, next, "short")} airs ${nextDay ?? "next"}` : null,
+    next != null ? `${epName(words, next, "short")} airs ${nextDay === "Today" ? "today" : (nextDay ?? "next")}` : null,
     ...known.filter((w) => !w.you).map((w) => (on(w) != null ? `${w.name} watching ${epName(words, on(w)!, "short")} now` : `${w.name} ${w.seen}`)),
     quietCount ? `${quietCount} not sharing` : null,
   ]
@@ -449,7 +462,7 @@ function Ruler({
   const dayRoom = next != null && nextDay && labelled(next) ? 12 : 0;
   const out = (n: number) => mine != null && n > mine && n <= aired;
   const body = (
-    <span className="relative block" style={{ height: face + lift + 26 + dayRoom }} aria-hidden>
+    <span ref={box} className="relative block" style={{ height: face + lift + 26 + dayRoom }} aria-hidden>
       {/* The track: the aired run solid, the rest faint; the next airing dashed, or live red. Behind: solid only to your
           mark, the run out past it dashed bright: what's out and unseen, seen at a glance (the first-view requirements' R2). */}
       <span className="absolute inset-x-0 h-[3px] rounded-full bg-white/22" style={{ top }} />
@@ -471,9 +484,11 @@ function Ruler({
               className={`mx-auto block w-px ${isLive ? "h-[11px] w-[3px] bg-live" : n <= aired ? "h-[11px] bg-white/85" : isNext ? "h-[11px] bg-white/60" : "h-[7px] mt-[2px] bg-white/35"}`}
             />
             {labelled(n) &&
+              !chips.hidden.has(n) &&
               (n === yourEp || n === upEp || isNext ? (
                 <small
                   data-ruler-chip={n === yourEp ? "you" : isLive ? "live" : isNext && n !== upEp ? "airs" : "next"}
+                  style={{ transform: `translateX(${(chips.at.get(n) ?? at(n, total) * width) - at(n, total) * width}px)` }}
                   className={`type-num relative mt-0.5 block min-w-[19px] rounded-[3px] px-[3px] py-[2px] text-center text-[11px] font-extrabold leading-none ${
                     n === yourEp ? "bg-white text-[#121018]" : `outline-[1.5px] -outline-offset-[1.5px] ${isLive ? "outline-live" : "outline-white"} text-white`
                   }`}
