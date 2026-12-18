@@ -857,6 +857,56 @@ game in full (the reveal's step). A Home or hub miss now also makes the Games ta
 release, then `CARDS_GAMES=shadow`. CARDS_FORMAT 4 makes every kept card and mark again once (Home's production shadow included).
 0482 also closes the shared rulebook's gap for Home's production shadow. Back out: `CARDS_GAMES=off`, or `CARDS_VERSIONS=off`.
 
+### 3, a game's page, the reveal and `episodes`: the design (branch `cards`, 2026-12-18)
+
+Decided before building (the seed's "decide first"), from what the reads ask and what a card holds since the Games tab's build. Nothing
+on a screen changes. Two new settings through cards.ts `cardsMode`, as the other four: `CARDS_EPISODES` and `CARDS_PAGE`. No migration
+(0483 isn't needed): every table these reads reach is already moved by 0480 to 0482 (below).
+
+- **`episodes`** (`GET /api/seasons/[id]/episodes`, season-episodes.ts `seasonEpisodes`): every show tab asks it beside `games?running=1`,
+  and it reads every game of yours on the season in full (readied and walked, `gamesHere`), finished ones too, for: each game's episodes
+  seen at its mark (episode-view.ts `episodesSeen`: who went home, what happened, the top scorers, your line, a Prediction Sheet's
+  nights by `sheetNights`), its results' stages (`latestIn`, `stageAcross`, `resultsDue`), whether you're catching up in it, whether it
+  scores by moments (the order the episodes are told from) and, for the first, who's still in (`fillPeople`, `viewFor`). What it adds
+  of its own (your follow's `early_seen`, the season's schedule, its write-ups and headlines, the GIFs, whether the couch fills results,
+  your role) isn't a game's and stays on the read. **The card:** a new part, `list.episodes` (small: `today`, `skip` for Weekly Calls
+  and Weekly Bingo, which episodes leaves out, the listing's `gameType` and `gameName` it was made with, `moments`, `catchingUp`, the
+  walked state's `results` as resultsOf reads them, `stillIn`), and the episodes seen, which grow with the season (1 to 2 KB an
+  episode), in the card's own column beside the Games tab's view: `game_cards.view` becomes `{"games": …, "episodes": […]}`
+  (`CARDS_FORMAT` 5). Made at the seat's own mark (the Games tab's and the sports results', so the three share cards), from the game
+  readied and walked once for every part that reads it so (each its own copy where more than one is made). **The read**
+  (`seasonEpisodesViaCards`): the listing; those at their own pace read today's way first (as the Games tab: the listing readies a
+  sport's such game before it reads your mark); then the cards (cardsHere, the Games tab's, for "episodes"); then the games they say
+  today's way; then today's own merge over them all, split out of `seasonEpisodes` so both ways run the same code (each game's items, as
+  the archive's source). **Read today's way:** a game at its own pace, in stages (its stages' standing reads your account's mark on
+  another season: `standingHere`), a part that failed, no card, a listing that says otherwise; the desk's read-only look; and a show
+  you play nothing on (no game is read). **Not** a seat you share: nothing in `episodes` is an account's (no faces, no trivia plays;
+  `sheetNights` is the seat's), and **not** a live game's waits: `episodes` never reads the others' marks.
+- **One request, one making.** The show's screen batch asks `games?running=1` and `episodes` in one request (step 2b); today they share
+  each game's read (request-once). Through cards both would miss together after results land and each make every card: a card being
+  made in the request is waited for by the other screen (request-once, by game and seat), and a card made by either has both parts
+  (partsFor: both settings on).
+- **A game's page** (`games?only=<league>`): a running game's page reads the Games tab's running read; `only` is asked for a finished
+  game's page (from the archive, the night's finished games) and a couch game you don't play. **For a seat of yours:** the Games tab's
+  card (the same view at the same mark: `only` is `seasonGames` without the running filter), served by `seasonGamesViaCards` with
+  `only`, behind `CARDS_PAGE` (a screen of its own whose part is the Games tab's). A finished game's card is final, so it's made once.
+  Read today's way where the Games tab's read is (own pace, stages, calls, failed, a seat you share, a listing that differs, waits that
+  moved). **`ahead=blind`: today's way.** Its view is another (`aheadBlind`: the lineup open ahead of a locked week, on the team as
+  you've seen it), asked once by a seat behind setting a lineup ahead; a card would need a third view made on every miss. **The
+  watcher's read (couchOthers' `only`): today's way.** Its view has no seat (no sheet, no lead) and says `watcher`; a seat '' card
+  would make it on every miss of a game's seat '' card, for a couch member opening a game they don't play. BACKLOG 510 stays open for
+  it and `others=1` (the same read-only view at the season mark), and says so.
+- **The reveal (`POST /reveal`): today's way, and why.** Its first act is the write: `markRevealed` moves your mark in each game
+  (`league_memberships.results_seen_through`), which 0480 counts as the game's change, so every card of every game it reveals is stale
+  the moment it's revealed; the beats are made from each game read in full at the new mark (`revealIn` walks N - 1 and N from one
+  state), so "the card at N - 1 beside the card at N" has no kept card at N to read. Holding the next reveal in the card at N - 1 would
+  keep what's past a mark in a card, which no card does. Its first read (every game of yours, to check the hole and the latest results)
+  is the same request's reads its after read reuses (request-once's `here:`), so carding it would only move a full read after the write.
+  It runs once a person and episode; the reads after it (`episodes`, the Games tab) make their cards at the new mark, once.
+- **The audit** (every read `episodes`' part makes, followed through readyLeague, standingHere, episodesSeen, sheetNights and
+  fillPeople): the game's state (0480), its answers and the season's facts (`sheetNights`, as `leagueAnswers`: 0480), the season's
+  approved cast (`fillPeople`: `season_cast`, 0480), the season's decisions and episodes (0480), a sport's games (0481). Nothing new.
+
 ## Step 4. Live nights (medium)
 
 **A correction to the first report:** it said phones could ask Vercel's network for a tiny number and leave the server alone. For a couch of

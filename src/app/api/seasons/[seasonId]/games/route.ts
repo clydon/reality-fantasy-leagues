@@ -20,7 +20,7 @@ import { couchOthers, seasonGames, seasonGamesViaCards } from "@/lib/server/seas
 // (season-games.ts seasonGamesViaCards: each game's view kept in its card), your mark from kept marks (marks.ts); =shadow serves today's
 // read and, one read in twenty (CARDS_SHADOW_EVERY), reads it both ways and logs `[cards] differs games` with each game, seat, mark and
 // path that differ, never a value; unset or off, today's read alone; and off whatever it says while 0480's versions are off (cardsMode).
-// `only`, `ahead`, `others` and the desk's read-only look are read today's way. An admin looking as someone (Act as them) reads cards
+// `only` (a game's page) the same way behind CARDS_PAGE; `ahead`, `others`, a watcher's page and the desk's read-only look are read today's way. An admin looking as someone (Act as them) reads cards
 // without settling a game or keeping a card or a mark (cards.ts Reading), and their look is never one the shadow samples.
 export const GET = apiRoute(async (req, { params }: { params: Promise<{ seasonId: string }> }) => {
   const { seasonId } = await params;
@@ -39,6 +39,24 @@ export const GET = apiRoute(async (req, { params }: { params: Promise<{ seasonId
   // `&ahead=blind` with `only`: that game with its lineup the one open ahead of a week locked for you, on the team as you've seen it
   // (set without spoilers). Nothing past your mark is read.
   const ahead = !!only && new URL(req.url).searchParams.get("ahead") === "blind";
+  // A game's page (`only` without `ahead`, for a game of yours: a finished game's, from the archive) through the Games tab's card
+  // (CARDS_PAGE, as CARDS_GAMES is read below); a couch game you don't play is read as its watcher's, today's way, either way.
+  if (!readOnly && only && !ahead && !running) {
+    const acting = isImpersonating(session);
+    const flag = await cardsMode("CARDS_PAGE");
+    const page = async (got: { seenThrough: number | null; games: unknown[] }) =>
+      NextResponse.json(couchId && !got.games.length ? await couchOthers(user, seasonId, couchId, { only: one! }) : got);
+    if (flag === "on") {
+      const got = await seasonGamesViaCards(user, seasonId, couchId, { only }, { readOnly: acting }).catch(fallBack("[cards] a game's page fell back to today's read:"));
+      if (got) return page(got);
+    } else if (flag === "shadow" && !acting && shadowNow()) {
+      const where = new Map<string, string>();
+      const viaCards = await seasonGamesViaCards(user, seasonId, couchId, { only }, { where }).catch(fallBack("[cards] a game's page's shadow failed:"));
+      const today = await seasonGames(user, seasonId, couchId, null, { only });
+      if (viaCards) for (const d of differences(today, viaCards, where)) console.warn(`[cards] differs page ${d}`);
+      return page(today);
+    }
+  }
   if (!readOnly && !one) {
     const acting = isImpersonating(session);
     const flag = await cardsMode("CARDS_GAMES");

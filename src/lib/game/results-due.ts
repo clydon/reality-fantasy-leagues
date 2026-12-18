@@ -27,7 +27,7 @@ export function stageAcross(states: LeagueState[], n: number): "early" | "final"
   return stagedAcross(states.map(stagedOf), n);
 }
 
-function stagedAcross(games: Staged[], n: number): "early" | "final" | null {
+export function stagedAcross(games: Staged[], n: number): "early" | "final" | null {
   let stage: "early" | "final" | null = null;
   for (const g of games) {
     const st = g.stage(n);

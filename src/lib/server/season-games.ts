@@ -19,7 +19,7 @@ import { games, type Game } from "./show-space";
 import { kindOf } from "@/lib/game/spans";
 import { defaultNewMoments } from "@db/rulebooks.js";
 import { moveLead } from "./pick-lead";
-import { ALL, archiveCards, gamesCards, type HomeList } from "./cards";
+import { ALL, archiveCards, gamesCards, pageCards, type CardColumn, type HomeList, type Want } from "./cards";
 import { seasonMarks } from "./marks";
 import { seasonSchedules } from "./schedule";
 
@@ -779,22 +779,23 @@ export interface GamesVia {
   where?: Map<string, string>;
 }
 
-/** A game served from its card: its mark, its part, and its view (the Games tab's). */
+/** A game served from its card: its mark, its part, and its view (the Games tab's and a game's page's, from the card's column). */
 interface Carded {
   mark: number;
   part: GamesPart & { seen: SeenView };
-  view: string | null;
+  view: Record<string, unknown> | null;
 }
 
-/** Your games on a season as the Games tab and the archive list them (listHere's: a call left out), and those at their own pace. */
-async function listedOnly(user: SessionUser, seasonId: string, couchId: string | null): Promise<{ list: Game[]; paced: Set<string> }> {
-  const list = (await games(user.id, couchId ? { couchIds: [couchId], seasonId, withSolo: true } : { mine: true, seasonId })).filter((g) => g.yourRole && !g.liveCall);
+/** Your games on a season as the Games tab, the archive and the episodes read list them (listHere's: a call left out), and those at their
+ *  own pace. `only`: just those (a game's page). */
+export async function listedOnly(user: SessionUser, seasonId: string, couchId: string | null, only?: ReadonlySet<string>): Promise<{ list: Game[]; paced: Set<string> }> {
+  const list = (await games(user.id, couchId ? { couchIds: [couchId], seasonId, withSolo: true } : { mine: true, seasonId })).filter((g) => g.yourRole && !g.liveCall && (!only || only.has(g.leagueId)));
   return { list, paced: new Set(list.filter((g) => g.ownPace).map((g) => g.leagueId)) };
 }
 
-/** These games' cards for you (each seat yours: seatsIn's, the last of yours), at your marks (kept marks: marks.ts, as the hub's), and
- *  which of them is served from its card (the rest read today's way). */
-async function cardsHere(user: SessionUser, seasonId: string, list: Game[], via: GamesVia, screen: "games" | "archive") {
+/** Your seat in each of these games (seatsIn's: the last of yours), your season mark (kept marks: marks.ts, as the hub's), and the cards
+ *  to ask for, each at the seat's own mark (markFor's). */
+export async function wantsHere(user: SessionUser, seasonId: string, list: Game[], via: GamesVia): Promise<{ seat: Map<string, Seat>; seen: number; wants: Want[] }> {
   const ids = list.map((g) => g.leagueId);
   const [seated, marks] = await Promise.all([
     ids.length
@@ -811,7 +812,14 @@ async function cardsHere(user: SessionUser, seasonId: string, list: Game[], via:
       const mine = seat.get(g.leagueId)!;
       return { leagueId: g.leagueId, seat: mine.playerId, markOf: (lj: HomeList["lj"]) => markOver(lj && { catchingUp: lj.catchingUp, startEpisode: lj.start }, mine, seen) ?? ALL };
     });
-  const cards = await (screen === "games" ? gamesCards : archiveCards)(wants, { readOnly: via.readOnly });
+  return { seat, seen, wants };
+}
+
+/** These games' cards for you, at your marks (wantsHere), and which of them is served from its card (the rest read today's way). */
+async function cardsHere(user: SessionUser, seasonId: string, list: Game[], via: GamesVia, screen: "games" | "archive" | "page") {
+  const { seat, seen, wants } = await wantsHere(user, seasonId, list, via);
+  const cards = await (screen === "games" ? gamesCards : screen === "page" ? pageCards : archiveCards)(wants, { readOnly: via.readOnly });
+  const viewed = screen !== "archive";
   const carded = new Map<string, Carded>();
   for (const g of list) {
     const mine = seat.get(g.leagueId);
@@ -822,12 +830,14 @@ async function cardsHere(user: SessionUser, seasonId: string, list: Game[], via:
     const holders = c.list.progress.holders[mine.playerId];
     if (holders && holders[0] !== user.id) continue;
     if (p.made.name !== g.name || p.made.solo !== g.solo || JSON.stringify(p.made.runnerIds) !== JSON.stringify(g.runnerIds)) continue;
-    if (screen === "games" && !c.view) continue;
-    carded.set(g.leagueId, { mark: c.mark, part: p as Carded["part"], view: c.view ?? null });
+    const view = viewed && c.view ? ((JSON.parse(c.view) as CardColumn).games ?? null) : null;
+    if (viewed && !view) continue;
+    carded.set(g.leagueId, { mark: c.mark, part: p as Carded["part"], view });
   }
-  // The Games tab: a game its card says could be waiting on someone is served from it only while each such seat's mark (the lowest of
-  // its accounts', paceMarks', read as today's read reads it: seenThrough, each account once) says what it said; else today's way.
-  if (screen === "games") {
+  // The Games tab and a game's page: a game its card says could be waiting on someone is served from it only while each such seat's mark
+  // (the lowest of its accounts', paceMarks', read as today's read reads it: seenThrough, each account once) says what it said; else
+  // today's way.
+  if (viewed) {
     const asked = [...carded].filter(([, c]) => c.part.waits?.could.length);
     if (asked.length) {
       const pairs = asked.flatMap(([id, c]) => c.part.waits!.could.map(([p]) => [id, p] as const));
@@ -859,11 +869,17 @@ async function cardsHere(user: SessionUser, seasonId: string, list: Game[], via:
  * gamesHere's and seasonGames' are, from the card: a finished game with a span of its own left out by its stored state (a stage never),
  * then by its view (`over`, `to`).
  */
-export async function seasonGamesViaCards(user: SessionUser, seasonId: string, couchId: string | null, o: { running?: boolean }, via: GamesVia): Promise<{ seenThrough: number | null; games: GameView[] }> {
-  const { list, paced } = await listedOnly(user, seasonId, couchId);
+export async function seasonGamesViaCards(
+  user: SessionUser,
+  seasonId: string,
+  couchId: string | null,
+  o: { running?: boolean; only?: ReadonlySet<string> },
+  via: GamesVia
+): Promise<{ seenThrough: number | null; games: GameView[] }> {
+  const { list, paced } = await listedOnly(user, seasonId, couchId, o.only);
   const first = paced.size ? await seasonGames(user, seasonId, couchId, null, { running: o.running, only: paced }) : null;
   const rest = list.filter((g) => !paced.has(g.leagueId));
-  const { seat, seen, carded } = await cardsHere(user, seasonId, rest, via, "games");
+  const { seat, seen, carded } = await cardsHere(user, seasonId, rest, via, o.only ? "page" : "games");
   const todays = new Set(rest.filter((g) => seat.has(g.leagueId) && !carded.has(g.leagueId)).map((g) => g.leagueId));
   const then = todays.size ? await seasonGames(user, seasonId, couchId, null, { running: o.running, only: todays }) : null;
   const read = new Map([...(first?.games ?? []), ...(then?.games ?? [])].map((v) => [v.leagueId, v]));
@@ -878,7 +894,7 @@ export async function seasonGamesViaCards(user: SessionUser, seasonId: string, c
     if (!c || !c.view) continue;
     if (o.running && !g.stageOf && c.part.span && c.part.over === true) continue;
     if (o.running && c.part.seen.over && c.part.seen.to !== null && !g.stageOf) continue;
-    out.push({ ...refOf(g), ...JSON.parse(c.view) } as GameView);
+    out.push({ ...refOf(g), ...c.view } as GameView);
   }
   return { seenThrough: Number.isFinite(seen) ? seen : null, games: out };
 }

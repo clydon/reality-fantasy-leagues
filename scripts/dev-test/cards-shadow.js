@@ -8,7 +8,10 @@
 // CARDS_SPORTS=shadow, each sports league a person plays in asked): the tampered card's sports part says your points and place
 // differently, and the look at its league must name the game, seat and mark. The Games tab (--screen=games, CARDS_GAMES=shadow, each
 // season a person has a seat in a game on asked, its running games): the tampered card's view says how many play differently, and the
-// look at its season must name the game, seat and mark. Reads the server's log from the file its output goes to (--log). Prints counts and paths
+// look at its season must name the game, seat and mark. The episodes read (--screen=episodes, CARDS_EPISODES=shadow, each such season
+// asked): the tampered card's first episode's first line (its column's `episodes`) says its night differently, and the look must name
+// the game, seat and mark. A game's page (--screen=page, CARDS_PAGE=shadow, each game a person has a seat in asked by `only`): as the
+// Games tab's, its column's `games`. Reads the server's log from the file its output goes to (--log). Prints counts and paths
 // only: real people's games are on the copy.
 //
 // It writes a session for each person and one card (both let go in a finally), so it runs only on a throwaway copy made for it,
@@ -16,7 +19,7 @@
 //
 // Needs one server of a production build on that copy, its output to --log, with CARDS_HOME=shadow (or CARDS_HUB) CARDS_SHADOW_EVERY=1 ONCE_FREEZE=1
 // and VAPID_PRIVATE_KEY, the AI keys and the outside APIs blank (a look can settle a game on the copy):
-//   node scripts/dev-test/cards-shadow.js --db=restore_cards_shadow --port=3024 --log=<the server's output file> [--users=<id,id>] [--screen=hub|sports|games]
+//   node scripts/dev-test/cards-shadow.js --db=restore_cards_shadow --port=3024 --log=<the server's output file> [--users=<id,id>] [--screen=hub|sports|games|episodes|page]
 // Exits 1 when a clean look logs a difference, or the tampered card's doesn't.
 require("dotenv").config({ path: require("path").join(__dirname, "..", "..", ".env.local"), quiet: true });
 const crypto = require("crypto");
@@ -35,11 +38,16 @@ if (!LOG || !fs.existsSync(LOG)) throw new Error("--log must be the file the sha
 const HUB = opt("screen", "home") === "hub";
 const SPORTS = opt("screen", "home") === "sports";
 const GAMES = opt("screen", "home") === "games";
+// The episodes read (CARDS_EPISODES=shadow): each season a person has a seat on; a tampered card's line names its game, seat and mark.
+const EPISODES = opt("screen", "home") === "episodes";
+// A game's page (CARDS_PAGE=shadow): each game a person has a seat in; a tampered card's view (its column's `games`) as the Games tab's.
+const PAGE = opt("screen", "home") === "page";
+const SEASONAL = GAMES || EPISODES || PAGE;
 // A person's seats in games on a season the catalog has.
 const SEASON_SEATS = `FROM league_memberships m JOIN leagues l ON l.id = m.league_id AND l.deleted_at IS NULL
   JOIN shows s ON s.slug = l.settings->>'showId' JOIN show_seasons ss ON ss.show_id = s.id AND ss.season_number::text = l.settings->>'wikiSeason'
   WHERE m.player_id IS NOT NULL`;
-const gamesPath = (season) => `/api/seasons/${season}/games?running=1`;
+const gamesPath = (season, game) => (EPISODES ? `/api/seasons/${season}/episodes` : PAGE ? `/api/seasons/${season}/games?only=${game}` : `/api/seasons/${season}/games?running=1`);
 // A person's seats in a sport's games, and the league each is in ("football/nfl"), as sports/results.ts seasonsIn reads it.
 const SPORT_SEATS = `FROM league_memberships m JOIN leagues l ON l.id = m.league_id AND l.deleted_at IS NULL
   JOIN shows s ON s.slug = l.settings->>'showId' JOIN show_seasons ss ON ss.show_id = s.id AND ss.season_number::text = l.settings->>'wikiSeason'
@@ -76,7 +84,9 @@ function differsSince(from) {
         ? (await db.query("SELECT m.couch_id FROM couch_members m JOIN couches c ON c.id = m.couch_id WHERE m.user_id = $1 AND c.deleted_at IS NULL ORDER BY m.couch_id", [id])).rows.map((r) => `/api/couches/${r.couch_id}/hub`)
         : SPORTS
           ? (await db.query(`SELECT DISTINCT regexp_replace(s.sports_league, '^[a-z]+:', '') AS league ${SPORT_SEATS} AND m.user_id = $1 ORDER BY 1`, [id])).rows.map((r) => resultsPath(r.league))
-          : GAMES
+          : PAGE
+            ? (await db.query(`SELECT DISTINCT ss.id, l.id AS game ${SEASON_SEATS} AND m.user_id = $1 ORDER BY 1, 2`, [id])).rows.map((r) => gamesPath(r.id, r.game))
+            : SEASONAL
             ? (await db.query(`SELECT DISTINCT ss.id ${SEASON_SEATS} AND m.user_id = $1 ORDER BY 1`, [id])).rows.map((r) => gamesPath(r.id))
             : [PATH]
     );
@@ -106,7 +116,7 @@ function differsSince(from) {
           reads++;
           if (status !== 200) {
             failed++;
-            console.log(`[cards-shadow] FAIL a person's ${HUB ? "hub" : SPORTS ? "sports results" : GAMES ? "Games tab" : "Home"} answered ${status}`);
+            console.log(`[cards-shadow] FAIL a person's ${HUB ? "hub" : SPORTS ? "sports results" : GAMES ? "Games tab" : EPISODES ? "episodes" : PAGE ? "game's page" : "Home"} answered ${status}`);
           }
         }
     // The server logs as it answers; give its last lines a moment to land.
@@ -114,15 +124,23 @@ function differsSince(from) {
     const clean = differsSince(at);
     at = clean.end;
     if (clean.lines.length) failed++;
-    console.log(`[cards-shadow] ${clean.lines.length ? "FAIL" : "PASS"}  ${reads} clean reads (${users.length} people${HUB ? ", each of their couches" : SPORTS ? ", each of their sports leagues" : GAMES ? ", each of their seasons" : ""}, twice each): ${clean.lines.length} differences logged`);
+    console.log(`[cards-shadow] ${clean.lines.length ? "FAIL" : "PASS"}  ${reads} clean reads (${users.length} people${HUB ? ", each of their couches" : SPORTS ? ", each of their sports leagues" : PAGE ? ", each of their games" : SEASONAL ? ", each of their seasons" : ""}, twice each): ${clean.lines.length} differences logged`);
     for (const l of clean.lines.slice(0, 10)) console.log(`  ${l.slice(l.indexOf("[cards]"))}`);
 
     // Tampered: a kept card with a move, its first move's words and deadline changed; the hub's, a standing's through and first total.
-    const { rows } = GAMES
+    const { rows } = EPISODES
+      ? await db.query(
+          `SELECT c.league_id, c.seat, c.mark, m.user_id, ss.id AS season ${SEASON_SEATS.replace("WHERE", `JOIN game_cards c ON c.league_id = m.league_id AND c.seat = m.player_id WHERE`)}
+              AND m.user_id = ANY($1::text[]) AND c.list->'episodes'->>'today' IS NULL AND c.list->'episodes'->>'skip' = 'false'
+              AND json_array_length(c.view->'episodes'->0->'lines') > 0
+            ORDER BY c.made_at DESC LIMIT 1`,
+          [users]
+        )
+      : GAMES || PAGE
       ? await db.query(
           `SELECT c.league_id, c.seat, c.mark, m.user_id, ss.id AS season ${SEASON_SEATS.replace("WHERE", `JOIN game_cards c ON c.league_id = m.league_id AND c.seat = m.player_id WHERE`)}
               AND m.user_id = ANY($1::text[]) AND c.view IS NOT NULL
-              AND (c.list->'games'->'seen'->>'over' = 'false' OR c.list->'games'->'seen'->>'to' IS NULL)
+              AND c.view->'games' IS NOT NULL ${PAGE ? "" : "AND (c.list->'games'->'seen'->>'over' = 'false' OR c.list->'games'->'seen'->>'to' IS NULL)"}
             ORDER BY c.made_at DESC LIMIT 1`,
           [users]
         )
@@ -153,8 +171,11 @@ function differsSince(from) {
     } else {
       tampered = rows[0];
       await db.query(
-        GAMES
-          ? `UPDATE game_cards SET made_at = made_at + interval '1 microsecond', view = jsonb_set(view::jsonb, '{players}', '77')::json
+        EPISODES
+          ? `UPDATE game_cards SET made_at = made_at + interval '1 microsecond', view = jsonb_set(view::jsonb, '{episodes,0,lines,0,big}', '"zt tampered"')::json
+              WHERE league_id = $1 AND seat = $2 AND mark = $3`
+          : GAMES || PAGE
+          ? `UPDATE game_cards SET made_at = made_at + interval '1 microsecond', view = jsonb_set(view::jsonb, '{games,players}', '77')::json
               WHERE league_id = $1 AND seat = $2 AND mark = $3`
           : SPORTS
           ? `UPDATE game_cards SET made_at = made_at + interval '1 microsecond',
@@ -169,13 +190,13 @@ function differsSince(from) {
               WHERE league_id = $1 AND seat = $2 AND mark = $3`,
         [tampered.league_id, tampered.seat, tampered.mark]
       );
-      await ask(tampered.user_id, GAMES ? gamesPath(tampered.season) : SPORTS ? resultsPath(tampered.league) : HUB ? `/api/couches/${tampered.couch_id}/hub` : PATH);
+      await ask(tampered.user_id, SEASONAL ? gamesPath(tampered.season, tampered.league_id) : SPORTS ? resultsPath(tampered.league) : HUB ? `/api/couches/${tampered.couch_id}/hub` : PATH);
       await new Promise((r) => setTimeout(r, 500));
       const seen = differsSince(at).lines.map((l) => l.slice(l.indexOf("[cards]")));
       const named = seen.filter((l) => l.includes(`game=${tampered.league_id} seat=${tampered.seat || "-"} mark=${tampered.mark === 9999 ? "all" : tampered.mark}`));
       const paths = [...new Set(named.map((l) => /path=(\S+)/.exec(l)?.[1]))].sort();
       const valued = seen.some((l) => ["zt tampered", "2001-01-01", "12345", " 77"].some((x) => l.includes(x)));
-      const ok = (GAMES ? paths.some((x) => /\.players$/.test(x)) : SPORTS ? paths.some((x) => /\.you\.points$/.test(x)) : HUB ? named.length > 0 : paths.includes("moves[0].text") && paths.includes("moves[0].deadline")) && !valued;
+      const ok = (EPISODES ? paths.some((x) => /\.lines\[\d+\]\.big$/.test(x)) : GAMES || PAGE ? paths.some((x) => /\.players$/.test(x)) : SPORTS ? paths.some((x) => /\.you\.points$/.test(x)) : HUB ? named.length > 0 : paths.includes("moves[0].text") && paths.includes("moves[0].deadline")) && !valued;
       if (!ok) failed++;
       console.log(`[cards-shadow] ${ok ? "PASS" : "FAIL"}  a tampered card: ${seen.length} lines, ${named.length} naming its game, seat and mark, paths ${paths.slice(0, 12).join(", ") || "none"}; no value in any`);
     }

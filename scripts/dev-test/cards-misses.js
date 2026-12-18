@@ -33,6 +33,9 @@
 // cards is today's hub, byte for byte: the first game has no card, the second a card whose hub's part is `failed`, and each is read
 // today's way. The second's card is kept all the same, and Home's parts are those of a card made with nothing failing. With CARDS_HUB
 // off, a Home miss makes no hub's part, and the hub's look at that kept card is a miss that makes one.
+// A game's page and `episodes`: a fourth game whose episodes part throws (db.ts fillPeople asked from episodesCard, marked
+// ztEpisodesOnly) keeps its card with that part `failed`; the episodes read and a game's page through cards are today's, byte for byte,
+// made and kept; and the Games tab and the episodes read missing together in one request make each card once.
 //
 //   node scripts/dev-test/cards-misses.js          make the world, check, remove it; exits 1 on a failure (prints ids, never a value)
 //   node scripts/dev-test/cards-misses.js down     remove any world a run left behind (zt-cm-*)
@@ -503,6 +506,82 @@ async function checkMisses(log = () => {}) {
       console.error = logError;
       if (hubFlag === undefined) delete process.env.CARDS_HUB;
       else process.env.CARDS_HUB = hubFlag;
+    }
+
+    // A game's page and `episodes` (PLAN-settle-once step 3): a game whose episodes part fails (db.ts fillPeople asked by its making,
+    // marked ztEpisodesOnly) keeps its card, that part `failed`, and is read today's way; the episodes read and a game's page through
+    // cards are today's, byte for byte; and the show's two screens asked in one request (the Games tab and the episodes read, both
+    // missing) make each card once.
+    const episodesOnly = await copyOf("episodesonly", "ztEpisodesOnly");
+    const flags = { CARDS_EPISODES: process.env.CARDS_EPISODES, CARDS_GAMES: process.env.CARDS_GAMES, CARDS_HUB: process.env.CARDS_HUB };
+    const fill = db.fillPeople;
+    db.fillPeople = (pg, s, ...a) => {
+      if (s?.ztEpisodesOnly && /\bepisodesCard\b/.test(new Error().stack ?? "")) return Promise.reject(new Error("zt: the episodes' part that fails"));
+      return fill(pg, s, ...a);
+    };
+    const { seasonEpisodes, seasonEpisodesViaCards } = jiti("../../src/lib/server/season-episodes.ts");
+    const { seasonGames, seasonGamesViaCards } = jiti("../../src/lib/server/season-games.ts");
+    const { episodesCards, gamesCards } = jiti("../../src/lib/server/cards.ts");
+    const { inRequest } = jiti("../../src/lib/server/request-once.ts");
+    logged.length = 0;
+    console.error = (...a) => logged.push(a.map(String).join(" "));
+    try {
+      process.env.CARDS_EPISODES = "on";
+      process.env.CARDS_GAMES = "on";
+      delete process.env.CARDS_HUB;
+      const games = [...couchGames, episodesOnly];
+      await pool.query("DELETE FROM game_cards WHERE league_id = ANY($1::uuid[])", [games]);
+      const made = await homeCards([w.games.live, episodesOnly].map((id) => ({ leagueId: id, seat: w.seat, markOf: () => ALL })));
+      const of = (id) => made.get(`${id}|${w.seat}`);
+      check(of(episodesOnly)?.list.episodes?.today === "failed", `a game whose episodes part fails has its card, that part failed (game ${episodesOnly})`);
+      check(of(w.games.live)?.list.episodes?.today === null && !!of(w.games.live)?.view, "a working game's episodes part is carded, its episodes seen in its column");
+      check(await keptFor(episodesOnly, w.seat), `and it's kept (game ${episodesOnly})`);
+      const homeParts = (l) => l && JSON.stringify({ ...l, episodes: undefined, games: undefined, sport: undefined });
+      check(!!of(episodesOnly) && homeParts(of(episodesOnly).list) === homeParts(of(w.games.live).list), "its Home parts are a working game's");
+      check(logged.some((l) => l.startsWith(`[cards] the episodes' part of ${episodesOnly}`)), "and its failure is logged");
+
+      await pool.query("DELETE FROM game_cards WHERE league_id = ANY($1::uuid[])", [games]);
+      // Seen through the season, so the episodes have lines.
+      await pool.query("UPDATE league_memberships SET results_seen_through = 99 WHERE user_id = $1", [w.user]);
+      await pool.query(
+        "INSERT INTO show_follows (user_id, season_id, seen_through) VALUES ($1, $2, 99) ON CONFLICT (user_id, season_id) DO UPDATE SET seen_through = 99",
+        [w.user, w.season]
+      );
+      await pool.query("DELETE FROM season_marks WHERE user_id = $1", [w.user]);
+      const viaCards = await seasonEpisodesViaCards(hubUser, w.season, w.couch, {});
+      const today = await seasonEpisodes(hubUser, w.season, w.couch);
+      check(today.episodes.some((e) => e.status === "seen" && e.lines?.length), `today's episodes have lines (${today.episodes.length} episodes: the comparison has games in it)`);
+      check(JSON.stringify(viaCards) === JSON.stringify(today), "the episodes read through cards is today's, byte for byte, the failing game read today's way");
+      const kept = await seasonEpisodesViaCards(hubUser, w.season, w.couch, {});
+      check(JSON.stringify(kept) === JSON.stringify(today), "and again from the kept cards");
+      const only = new Set([w.games.live]);
+      const page = await seasonGamesViaCards(hubUser, w.season, w.couch, { only }, {});
+      const pageToday = await seasonGames(hubUser, w.season, w.couch, null, { only });
+      check(page.games.length === 1 && JSON.stringify(page) === JSON.stringify(pageToday), "a game's page through cards is today's, byte for byte");
+
+      // One request, both screens missing: each game's card made once (one settle each), and both answered from it. The game whose
+      // Home-only part fails has no card, so the second screen tries it again (its second settle).
+      await pool.query("DELETE FROM game_cards WHERE league_id = ANY($1::uuid[])", [games]);
+      let settles = 0;
+      standIn.settle = (...a) => {
+        settles++;
+        return settleLeague(...a);
+      };
+      const wants = () => games.map((id) => ({ leagueId: id, seat: w.seat, markOf: () => ALL }));
+      const [e, g] = await inRequest(() => Promise.all([episodesCards(wants()), gamesCards(wants())]));
+      standIn.settle = null;
+      check(settles === games.length + 1, `two screens in one request make each card once (${settles} settles for ${games.length} games, one with no card)`);
+      check(games.filter((id) => id !== homeOnly).every((id) => e.get(`${id}|${w.seat}`)?.list.episodes !== undefined && g.get(`${id}|${w.seat}`)?.list.games !== undefined), "and each screen's answer has its part");
+    } catch (e) {
+      check(false, `the episodes' and a game's page's checks answer (${e.message.split("\n")[0]})`);
+    } finally {
+      standIn.settle = null;
+      console.error = logError;
+      db.fillPeople = fill;
+      for (const [k, v] of Object.entries(flags)) {
+        if (v === undefined) delete process.env[k];
+        else process.env[k] = v;
+      }
     }
   } finally {
     G.isCatchingUp = caughtUp;
