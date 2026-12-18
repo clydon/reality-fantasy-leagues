@@ -235,6 +235,39 @@ async function checkCards(c, check, note = () => {}) {
   await c.query("UPDATE shows SET slug = $2 WHERE id = $1", [at.show, w.slug]);
   await remade("a season deleted", laterSeason, third, () => c.query("DELETE FROM show_seasons WHERE id = $1", [third]));
 
+  // A write that moves several versions moves them in one order: games, then seasons, then the person, each by id. Two writes that
+  // move the same ones then take them in the same order, so neither holds one the other waits for (a deadlock fails one of them: a
+  // person's save, a 500). Each version as it moves is logged by a trigger made inside the transaction, rolled back with it.
+  await c.query("CREATE TEMP TABLE zt_moved (n BIGSERIAL, kind TEXT, id TEXT)");
+  await c.query(`CREATE FUNCTION zt_moved_log() RETURNS trigger AS $$ BEGIN
+                   INSERT INTO zt_moved (kind, id) VALUES (TG_TABLE_NAME, COALESCE(to_jsonb(NEW)->>'league_id', to_jsonb(NEW)->>'season_id', to_jsonb(NEW)->>'user_id'));
+                   RETURN NULL; END $$ LANGUAGE plpgsql`);
+  for (const t of ["league_versions", "season_versions", "user_versions"]) await c.query(`CREATE TRIGGER zt_moved AFTER INSERT OR UPDATE ON ${t} FOR EACH ROW EXECUTE FUNCTION zt_moved_log()`);
+  const rank = { league_versions: 0, season_versions: 1, user_versions: 2 };
+  const inOrder = async (what, fn) => {
+    await c.query("DELETE FROM zt_moved");
+    await fn();
+    const { rows } = await c.query("SELECT kind, id FROM zt_moved ORDER BY n");
+    const sorted = [...rows].sort((x, y) => rank[x.kind] - rank[y.kind] || (x.id < y.id ? -1 : x.id > y.id ? 1 : 0));
+    const ok = rows.length >= 2 && rows.every((r, i) => r.kind === sorted[i].kind && r.id === sorted[i].id);
+    check(ok, `${what}: moves its ${rows.length} versions in order`, rows.map((r) => `${r.kind.split("_")[0]} ${r.id.slice(0, 8)}`).join(" > "));
+  };
+  const runner = w.runner;
+  await c.query("INSERT INTO user_settings (user_id) VALUES ($1) ON CONFLICT (user_id) DO NOTHING", [runner]);
+  await inOrder("a Weekly Call by someone in three games", () => c.query("INSERT INTO episode_calls (user_id, season_id, episode, question, answer) VALUES ($1, $2, 998, 'zt', 'a')", [runner, at.season]));
+  await inOrder("their follow's mark", () => c.query("INSERT INTO show_follows (user_id, season_id, seen_through) VALUES ($1, $2, 1) ON CONFLICT (user_id, season_id) DO UPDATE SET seen_through = COALESCE(show_follows.seen_through, 0) + 1", [runner, at.season]));
+  await inOrder("their Where I am", () => c.query("UPDATE user_settings SET share_where = NOT COALESCE(share_where, true) WHERE user_id = $1", [runner]));
+  await inOrder("a couch's name (its games)", () => c.query("UPDATE couches SET name = name || ' zt' WHERE id = $1", [at.couch]));
+  await inOrder("a show's name (its seasons)", () => c.query("UPDATE shows SET name = name || ' zt' WHERE id = $1", [at.show]));
+  // The first season has the sports game already (its episode 999, above); the second gets it too.
+  await c.query("INSERT INTO season_episodes (season_id, number) VALUES ($1, 999)", [w.season2]);
+  await c.query("INSERT INTO season_events (season_id, episode, provider, league, event_id) VALUES ($1, 999, 'zt', 'zt/zt', $2)", [w.season2, ev]);
+  await inOrder("a sports game on two seasons", () => c.query("UPDATE sports_events SET state = 'post' WHERE provider = 'zt' AND event_id = $1", [ev]));
+  await inOrder("a show renamed to the slug a game names (the game, its seasons)", () => c.query("UPDATE shows SET slug = $2 WHERE id = $1", [at.show, `${w.slug}-renamed`]));
+  await c.query("UPDATE shows SET slug = $2 WHERE id = $1", [at.show, w.slug]);
+  await inOrder("a game's own rulebook on its season", () => c.query("INSERT INTO rulebooks (name, owner_kind, blocks, season_id, league_id) VALUES ('zt', 'league', '[]', $1, $2)", [at.season, at.league]));
+  await inOrder("a seat moved to another game (both games, then the person)", () => c.query("UPDATE league_memberships SET league_id = $2 WHERE league_id = $1 AND user_id = $3", [at.league, other, at.user]));
+
   const stray = await strayWrites(c, w);
   check(!stray.length, "touches nothing outside its own zt- rows", `${stray.length} rows outside: ${stray.slice(0, 5).join(", ")}`);
   return true;

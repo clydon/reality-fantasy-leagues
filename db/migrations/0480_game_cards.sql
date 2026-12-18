@@ -13,6 +13,9 @@
 --     their marks (season_marks) are kept against it.
 -- Every comparison is of values: a write that changes nothing (the hourly job saving every game, sports/matchup.ts touching
 -- sports_events.updated_at) moves nothing. A version row is made by its first move; none yet reads as 0.
+-- A write that moves several takes them in one order: games, then seasons, then the person, each by id (cards_bump_leagues and
+-- cards_bump_seasons). Two writes that move the same ones then wait for each other in turn, never each holding one the other waits for
+-- (a deadlock fails one of them: someone's save, a 500).
 -- The version tables have no foreign keys on purpose: a game's rows deleted with it would otherwise fail moving a version of a game
 -- that's going. A row left behind by a deleted game is 16 bytes, and harmless.
 CREATE TABLE IF NOT EXISTS league_versions (league_id UUID PRIMARY KEY, v BIGINT NOT NULL DEFAULT 1);
@@ -84,16 +87,30 @@ BEGIN
 END
 $$ LANGUAGE plpgsql;
 
--- The games a person plays on a season (as league-season.ts LEAGUE_SEASON_JOIN finds a game's season), each moved once.
+-- Several games' versions, or several seasons', each moved once, in order of their ids (the lock order above).
+CREATE OR REPLACE FUNCTION cards_bump_leagues(ids UUID[]) RETURNS void AS $$
+BEGIN
+  INSERT INTO league_versions (league_id, v) SELECT DISTINCT x, 1 FROM unnest(ids) AS x WHERE x IS NOT NULL ORDER BY 1
+  ON CONFLICT (league_id) DO UPDATE SET v = league_versions.v + 1;
+END
+$$ LANGUAGE plpgsql;
+
+CREATE OR REPLACE FUNCTION cards_bump_seasons(ids UUID[]) RETURNS void AS $$
+BEGIN
+  INSERT INTO season_versions (season_id, v) SELECT DISTINCT x, 1 FROM unnest(ids) AS x WHERE x IS NOT NULL ORDER BY 1
+  ON CONFLICT (season_id) DO UPDATE SET v = season_versions.v + 1;
+END
+$$ LANGUAGE plpgsql;
+
+-- The games a person plays on a season (as league-season.ts LEAGUE_SEASON_JOIN finds a game's season).
 CREATE OR REPLACE FUNCTION cards_bump_plays(uid TEXT, sid UUID) RETURNS void AS $$
 BEGIN
   IF uid IS NULL OR sid IS NULL THEN RETURN; END IF;
-  INSERT INTO league_versions (league_id, v)
-  SELECT DISTINCT l.id, 1 FROM league_memberships m JOIN leagues l ON l.id = m.league_id
-    JOIN shows s ON s.slug = l.settings->>'showId'
-    JOIN show_seasons ss ON ss.show_id = s.id AND ss.season_number::text = l.settings->>'wikiSeason'
-   WHERE m.user_id = uid AND ss.id = sid
-  ON CONFLICT (league_id) DO UPDATE SET v = league_versions.v + 1;
+  PERFORM cards_bump_leagues(ARRAY(
+    SELECT l.id FROM league_memberships m JOIN leagues l ON l.id = m.league_id
+      JOIN shows s ON s.slug = l.settings->>'showId'
+      JOIN show_seasons ss ON ss.show_id = s.id AND ss.season_number::text = l.settings->>'wikiSeason'
+     WHERE m.user_id = uid AND ss.id = sid));
 END
 $$ LANGUAGE plpgsql;
 
@@ -101,23 +118,21 @@ $$ LANGUAGE plpgsql;
 CREATE OR REPLACE FUNCTION cards_bump_couch(cid UUID) RETURNS void AS $$
 BEGIN
   IF cid IS NULL THEN RETURN; END IF;
-  INSERT INTO league_versions (league_id, v) SELECT l.id, 1 FROM leagues l WHERE l.couch_id = cid
-  ON CONFLICT (league_id) DO UPDATE SET v = league_versions.v + 1;
+  PERFORM cards_bump_leagues(ARRAY(SELECT l.id FROM leagues l WHERE l.couch_id = cid));
 END
 $$ LANGUAGE plpgsql;
 
 -- A show's seasons, by its id or by its show and number (episode_research, wiki_extractions).
 CREATE OR REPLACE FUNCTION cards_bump_show_season(show UUID, num INT) RETURNS void AS $$
 BEGIN
-  PERFORM cards_bump_season(ss.id) FROM show_seasons ss WHERE ss.show_id = show AND (num IS NULL OR ss.season_number = num);
+  PERFORM cards_bump_seasons(ARRAY(SELECT ss.id FROM show_seasons ss WHERE ss.show_id = show AND (num IS NULL OR ss.season_number = num)));
 END
 $$ LANGUAGE plpgsql;
 
 -- A sports game's seasons: every season that has it as one of its events.
 CREATE OR REPLACE FUNCTION cards_bump_event(prov TEXT, lg TEXT, ev TEXT) RETURNS void AS $$
 BEGIN
-  PERFORM cards_bump_season(x.season_id) FROM (SELECT DISTINCT e.season_id FROM season_events e
-                                              WHERE e.provider = prov AND e.league = lg AND e.event_id = ev) x;
+  PERFORM cards_bump_seasons(ARRAY(SELECT e.season_id FROM season_events e WHERE e.provider = prov AND e.league = lg AND e.event_id = ev));
 END
 $$ LANGUAGE plpgsql;
 
@@ -167,8 +182,8 @@ BEGIN
   ELSIF how = 'event' THEN
     PERFORM cards_bump_event(r->>'provider', r->>'league', r->>'event_id');
   ELSIF how = 'rulebook' THEN
-    PERFORM cards_bump_season((r->>'season_id')::uuid);
     PERFORM cards_bump_league((r->>'league_id')::uuid);
+    PERFORM cards_bump_season((r->>'season_id')::uuid);
   ELSIF how = 'bingo' THEN
     PERFORM cards_bump_plays(b.user_id, b.season_id) FROM bingo_cards b WHERE b.id = (r->>'card_id')::uuid;
   END IF;
@@ -176,7 +191,8 @@ END
 $$ LANGUAGE plpgsql;
 
 -- One trigger function for the tables keyed by something a version follows: TG_ARGV[0] is its `how`, the rest name the columns
--- whose change moves nothing. An update that moves a row (a seat to another game, a follow to another season) moves both.
+-- whose change moves nothing. An update that moves a row (a seat to another game, a follow to another season) moves both: two games
+-- or two seasons in the lock order; anything else (a season-wide row moved to another season: nothing does that) one after the other.
 CREATE OR REPLACE FUNCTION cards_bump_row() RETURNS trigger AS $$
 DECLARE
   how TEXT := TG_ARGV[0];
@@ -192,7 +208,16 @@ BEGIN
   IF TG_OP = 'UPDATE' THEN
     o := to_jsonb(OLD);
     IF NOT cards_changed(o, n, ignore) THEN RETURN NULL; END IF;
-    IF cards_key(how, o) IS DISTINCT FROM cards_key(how, n) THEN PERFORM cards_bump_for(how, o); END IF;
+    IF cards_key(how, o) IS DISTINCT FROM cards_key(how, n) THEN
+      IF how = 'league' THEN
+        PERFORM cards_bump_leagues(ARRAY[(o->>'league_id')::uuid, (n->>'league_id')::uuid]);
+        RETURN NULL;
+      ELSIF how = 'season' THEN
+        PERFORM cards_bump_seasons(ARRAY[(o->>'season_id')::uuid, (n->>'season_id')::uuid]);
+        RETURN NULL;
+      END IF;
+      PERFORM cards_bump_for(how, o);
+    END IF;
   END IF;
   PERFORM cards_bump_for(how, n);
   RETURN NULL;
@@ -284,17 +309,15 @@ CREATE TRIGGER cards_bump AFTER INSERT OR UPDATE OR DELETE ON bingo_marks FOR EA
 -- The games whose settings name a show's season (its slug and number, as league-season.ts's join finds it; any number: null).
 CREATE OR REPLACE FUNCTION cards_bump_named(show UUID, num INT) RETURNS void AS $$
 BEGIN
-  INSERT INTO league_versions (league_id, v)
-  SELECT l.id, 1 FROM leagues l JOIN shows s ON s.slug = l.settings->>'showId'
-   WHERE s.id = show AND (num IS NULL OR l.settings->>'wikiSeason' = num::text)
-  ON CONFLICT (league_id) DO UPDATE SET v = league_versions.v + 1;
+  PERFORM cards_bump_leagues(ARRAY(SELECT l.id FROM leagues l JOIN shows s ON s.slug = l.settings->>'showId'
+                                    WHERE s.id = show AND (num IS NULL OR l.settings->>'wikiSeason' = num::text)));
 END
 $$ LANGUAGE plpgsql;
 
 -- A season's own row: changed, its version. Added to the catalog (or moved to another show or number), the games whose settings name
 -- it, whose cards were made with no season (a card keeps no season version then, so nothing else would move them); deleted, its
 -- version, so the cards of the games on it are made again. A show's row (its kind, its words, its seasons' art): every season of the
--- show, and on a new slug the games that name it.
+-- show, and on a new slug, first (the lock order), the games that name it.
 CREATE OR REPLACE FUNCTION cards_season_row() RETURNS trigger AS $$
 BEGIN
   IF TG_TABLE_NAME = 'show_seasons' THEN
@@ -327,19 +350,17 @@ CREATE TRIGGER cards_bump AFTER UPDATE ON shows FOR EACH ROW
   WHEN (cards_changed(to_jsonb(OLD), to_jsonb(NEW), ARRAY['updated_at'])) EXECUTE FUNCTION cards_season_row();
 
 -- How results show for someone (their spoiler settings) and what they share: their own version; and what they share is read with
--- every game they play (others' marks are words on its screens), so those games move too.
+-- every game they play (others' marks are words on its screens), so those games move too, first (the lock order).
 CREATE OR REPLACE FUNCTION cards_user_settings() RETURNS trigger AS $$
 DECLARE
   r RECORD;
 BEGIN
   IF TG_OP = 'DELETE' THEN r := OLD; ELSE r := NEW; END IF;
-  PERFORM cards_bump_user(r.user_id);
-  IF TG_OP = 'UPDATE' AND (OLD.share_where, OLD.share_now, OLD.share_ratings, OLD.share_reactions, OLD.share_gifs)
-                          IS NOT DISTINCT FROM (NEW.share_where, NEW.share_now, NEW.share_ratings, NEW.share_reactions, NEW.share_gifs) THEN
-    RETURN NULL;
+  IF TG_OP <> 'UPDATE' OR (OLD.share_where, OLD.share_now, OLD.share_ratings, OLD.share_reactions, OLD.share_gifs)
+                          IS DISTINCT FROM (NEW.share_where, NEW.share_now, NEW.share_ratings, NEW.share_reactions, NEW.share_gifs) THEN
+    PERFORM cards_bump_leagues(ARRAY(SELECT m.league_id FROM league_memberships m WHERE m.user_id = r.user_id));
   END IF;
-  INSERT INTO league_versions (league_id, v) SELECT DISTINCT m.league_id, 1 FROM league_memberships m WHERE m.user_id = r.user_id
-  ON CONFLICT (league_id) DO UPDATE SET v = league_versions.v + 1;
+  PERFORM cards_bump_user(r.user_id);
   RETURN NULL;
 END
 $$ LANGUAGE plpgsql;
