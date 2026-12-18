@@ -207,6 +207,27 @@ games over 5 seasons), the same build in the same hour, two rounds of eight read
 The first read, making the cards, costs about 1 s either way (a sports card's making stamps the game's finals, about 0.4 s a season's
 games here). The answer is 12.4 KB either way.
 
+Then step 3's Games tab and archive (`CARDS_GAMES=on`, which the visit's server now runs with too; the cards lane, 2026-12-18,
+branch `cards`, ba0ef274, migration 0482), against `CARDS_GAMES=off` on the same build run straight after, every other screen's cards
+on in both, the median of three passes (another lane's dev server idle beside it):
+
+| Step | Calls | Server CPU | To the phone | From the database |
+| --- | --- | --- | --- | --- |
+| Open Home | 15 → 15 | 704 → 531 ms | 26 → 26 KB | 199 → 199 KB |
+| Open the show | 14 → 14 | 2,078 → 1,359 ms | 36 → 38 KB | 560 → 413 KB |
+| Its Games tab | 4 → 4 | 329 → 47 ms | 7 → 7 KB | 38 → 38 KB |
+| A game | 4 → 4 | 140 → 78 ms | 5 → 5 KB | 35 → 35 KB |
+| The NFL slate | 18 → 18 | 422 → 234 ms | 13 → 18 KB | 109 → 109 KB |
+| Back to Home | 12 → 12 | 93 → 93 ms | 5 → 5 KB | 3 → 3 KB |
+| **The visit** | **67 → 67** | **3,766 → 2,342 ms** | **92 → 99 KB** | **944 → 797 KB** |
+
+Opening the show (its screen batch asks the Games tab's running games) reads the season's games from their cards: a third less CPU and
+a quarter less from the database; the Games tab's own step is 86% less CPU. Home, a game's page and the slate don't read it (their moves
+are the machine's, BACKLOG 503; the phone's bytes move with the slate's stand-in clock, as in the runs above). A third run
+(`--budget=write`, on) lowered the show's ceilings to 1,564 ms and 517 KB, its Games tab's to 279 ms and the visit's to 2,952 ms and 997
+KB; the slate's, which this doesn't touch, was put back. What it can't save yet: every show tab also asks `episodes`, which reads every
+game in full (the reveal's step).
+
 Snapshot **2026-10-24**. Neon's numbers are since its period start (Sep 30); Vercel's are its current cycle.
 
 | Limit | Free allowance | Used | Notes |

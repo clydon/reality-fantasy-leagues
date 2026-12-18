@@ -26,8 +26,12 @@ Newest first. The plan or archive section named holds the detail.
   for Home"). Ways back: `CARDS_HOME=off`, `CARDS_VERSIONS=off`. **Next:** a week of clean shadow, then the user's word to switch Home on
   (BACKLOG 506, due before `on`, is done on branch `cards`, not released). The hub's standings are done on branch `cards` too (not
   released: `CARDS_HUB`, migration 0481 to rehearse; PLAN-settle-once, "3, as built for the hub's standings"), and so are sports
-  results (not released: `CARDS_SPORTS`, no migration of its own; "3, as built for sports results"); the other screens (Games tab and
-  archive, a game's page, the reveal) are under way in the cards lane (the user's go, 2026-12-18). The hub review's three findings are fixed (d14ab167). **For the main session:** the Games tab's audit found that an edit to a couch's shared rulebook ("Make it ours") moves only its first game's version, so Home's cards on production (shadow) can keep old moments for the couch's other games until their next moment; migration 0482 (designed: PLAN-settle-once, "3, the Games tab and the archive: the design") closes it with the Games tab's build.
+  results (not released: `CARDS_SPORTS`, no migration of its own; "3, as built for sports results"), and so are the Games tab and
+  the archive (not released: `CARDS_GAMES`, migration 0482 to rehearse; "3, as built for the Games tab and the archive", with the
+  sports review's findings 1 and 5 to 8); next in the cards lane a game's page, the reveal and `episodes` (the user's go, 2026-12-18).
+  The hub review's three findings are fixed (d14ab167). **For the main session:** 0482 also closes a gap in Home's production shadow
+  (an edit to a couch's shared rulebook, "Make it ours", moved only its first game's cards), and `CARDS_FORMAT` 4 makes every kept card
+  again once.
 - **One call per screen: step 2b live** (2026-12-18 06:14 ET, 42092630, the user's "Yes"). The reads a screen starts together go as
   one call and share their reads on the server: opening a show is 14 calls, not 30, with about 40% less CPU and database reading
   (docs/PLAN-settle-once.md, Step 2's "2b, as built"). Step 0.3 came with it, a check of a whole visit against its ceilings:

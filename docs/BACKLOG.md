@@ -592,6 +592,13 @@ Games tab design). The plan's `game_cards.view` was to be dropped from a finishe
 tab's cards keep it (12 to 35 KB a game, seat and mark). A few MB on production's games now; a nightly delete of `view` from final
 cards made more than 30 days ago (the Games tab's hit then misses and makes it again) when storage matters. [S · server]
 
+**512. A card's making now makes every screen's part that's on, the Games tab's view the heaviest** (noticed 2026-12-18 by the cards lane,
+PLAN-settle-once step 3's Games tab). With `CARDS_GAMES` not off, a Home or hub miss also makes the game's whole view for its seat
+(readViewWithCalls: its calls or answers, the sheet, the lead), as partsFor says (a screen that's on gets its part on any miss). Warm
+looks don't see it (the visit's Home: 704 and 531 ms off and on, the machine's swing), but the first look after results makes every
+seat's view. Measure Home's cold miss with every screen on (`cpu-cost.js visit --cold`) before switching CARDS_GAMES on; if it shows,
+make a screen's part only for its own miss and let the others' looks make theirs. [S · server]
+
 **486. The spec doesn't know two settings real games have.** game-spec.test.js ("every league in the local database round-trips through its
 spec") fails on a copy of production: `settings.about` and `settings.aboutOf` (a typed game's own sentence, game-rules.ts) are in neither
 OWNED nor OUTSIDE (game-spec/settings.js). It passes on the lanes' databases, which hold no such game. Say which list they belong to. [S · engine]

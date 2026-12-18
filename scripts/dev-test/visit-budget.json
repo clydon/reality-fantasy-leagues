@@ -5,18 +5,18 @@
     "open Home": {
       "calls": 19,
       "cpuMs": 763,
-      "phoneKB": 33,
+      "phoneKB": 30,
       "dbKB": 249
     },
     "open the show": {
       "calls": 18,
-      "cpuMs": 1739,
+      "cpuMs": 1564,
       "phoneKB": 45,
-      "dbKB": 700
+      "dbKB": 517
     },
     "its Games tab": {
       "calls": 6,
-      "cpuMs": 341,
+      "cpuMs": 279,
       "phoneKB": 12,
       "dbKB": 48
     },
@@ -40,9 +40,9 @@
     },
     "the visit": {
       "calls": 84,
-      "cpuMs": 3712,
+      "cpuMs": 2952,
       "phoneKB": 115,
-      "dbKB": 1182
+      "dbKB": 997
     }
   }
 }
