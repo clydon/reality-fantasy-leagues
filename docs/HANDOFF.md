@@ -33,7 +33,8 @@ Newest first. The plan or archive section named holds the detail.
   moves every game it reveals). That step also changed today's `episodes` read (who's still in fills a copy, not the request's shared
   state: BACKLOG 513 is a second thing noticed there, left for the main session).
   The hub review's three findings are fixed (d14ab167), the Games tab review's three (fedd386f), and the review of `episodes` and a
-  game's page's five (da277970); BACKLOG 511 is done (a finished game's card lets go of its column after 30 days, once a day after a
+  game's page's five (da277970), and the release review's five (PLAN-settle-once's "The release review": the branch is ready for the
+  release); BACKLOG 511 is done (a finished game's card lets go of its column after 30 days, once a day after a
   keep), and 510 is closed, not built (a watcher's page, `others=1` and `ahead=blind` stay today's way: too rare to pay for). All in
   PLAN-settle-once's "Since" under the page and `episodes`.
   **For the main session:** 0482 also closes a gap in Home's production shadow

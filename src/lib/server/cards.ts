@@ -32,7 +32,7 @@ import { kindOf } from "@/lib/game/spans";
 // Cards (docs/PLAN-settle-once.md step 3): what one game says to one seat at one mark, kept with the versions of what it was made from
 // (migration 0480: the game's, its season's), so a look reads the answer instead of reading the game in full and working it out again.
 // A card is served while its versions still match, its next moment (`next_at`, the clock) is still to come and what made it (the engine
-// hash) is still what's running, or it's final. Anything else is a miss, made the way today's reads make it and kept:
+// hash) is still what's running, or, to Home alone, it's final. Anything else is a miss, made the way today's reads make it and kept:
 //   - the game settled first (league-read.ts settleLeague: a waiver week's step, a draw, the bots, the next episode: whatever readyLeague
 //     does on a look), so whatever is due is still done at the next look once looks read cards;
 //   - its parts made by the same engine calls today's routes make, on the state as they read it (with air times stamped, or not);
@@ -52,7 +52,7 @@ export const ALL = 9999;
 
 /**
  * Bumped by hand when a fix changes what old cards say (as compare-totals.js is used): every card and kept mark (marks.ts) is made
- * again, final ones too. Kept and compared on its own: a final card is served whatever engine made it, never whatever format.
+ * again, final ones too. Kept and compared on its own: a final card is served to Home whatever engine made it, never whatever format.
  */
 export const CARDS_FORMAT = 5;
 
@@ -62,6 +62,9 @@ export const CARDS_FORMAT = 5;
 export const ENGINE = process.env.CARDS_ENGINE || "unbuilt";
 
 const SIX_HOURS = 6 * 3600_000;
+/** How soon a card one of whose parts threw is made again (homeList): a database blip heals, and a part that throws every time costs a
+ *  making every ten minutes, not one a look. */
+const PART_RETRY_MS = 10 * 60_000;
 const MEMORY = 2000;
 /** The Games tab's views remembered (12 to 35 KB of JSON each: a few MB at most on a 1 GB machine). */
 const VIEWS = 200;
@@ -229,21 +232,26 @@ interface Kept {
   stamp: string;
   lj: HomeList["lj"];
   next_at: Date | null;
-  /** Its versions still match, it's of this format and this engine made it (or it's final), and it has the asking screen's part. */
+  /** Its versions still match, it's of this format and this engine made it (or it's final and the asking screen is Home), and it has the
+   *  asking screen's part. */
   current: boolean;
 }
 
-/** These seats' kept cards, each with whether it still holds for this screen (the clock aside: `next_at`). A seat's other marks come too. */
+/** These seats' kept cards, each with whether it still holds for this screen (the clock aside: `next_at`). A seat's other marks come too.
+ *  A final card outlives the engine that made it for Home alone, whose list is small and read on every visit; every other screen's part
+ *  (the Games tab's whole view, the episodes seen, the hub's and the sports results' standings) is made again after a deploy that changes
+ *  the engine, as a running game's is, rather than served from an older engine for as long as the game is kept (the release review's
+ *  finding 5). The card made again is kept with this engine: one making a finished game's seat and mark, a deploy. */
 export async function keptCards(pairs: { leagueId: string; seat: string }[], db: Queryable = pool, screen: Screen = "home"): Promise<Kept[]> {
   const { rows } = await db.query(
     `SELECT c.league_id, c.seat, c.mark, (extract(epoch FROM c.made_at) * 1000000)::bigint::text AS stamp, c.list->'lj' AS lj, c.next_at,
-            (c.league_v = COALESCE(lv.v, 0) AND c.season_v = COALESCE(sv.v, 0) AND c.format = $4 AND (c.final OR c.engine = $3)
+            (c.league_v = COALESCE(lv.v, 0) AND c.season_v = COALESCE(sv.v, 0) AND c.format = $4 AND ((c.final AND $6) OR c.engine = $3)
              AND (c.list -> $5::text) IS NOT NULL) AS current
        FROM unnest($1::uuid[], $2::text[]) AS k(league_id, seat)
        JOIN game_cards c ON c.league_id = k.league_id AND c.seat = k.seat
        LEFT JOIN league_versions lv ON lv.league_id = c.league_id
        LEFT JOIN season_versions sv ON sv.season_id = c.season_id`,
-    [pairs.map((w) => w.leagueId), pairs.map((w) => w.seat), ENGINE, CARDS_FORMAT, SCREENS[screen].part]
+    [pairs.map((w) => w.leagueId), pairs.map((w) => w.seat), ENGINE, CARDS_FORMAT, SCREENS[screen].part, screen === "home"]
   );
   return rows as Kept[];
 }
@@ -722,15 +730,19 @@ export async function homeList(
   const results = resultsOf(s0);
   const asked = askOfState(s0);
   const parts = o.parts ?? new Set<Screen>(Object.keys(SCREENS) as Screen[]);
-  // Each other screen's part is its own: what fails in one is logged, marked `failed` (that screen reads the game today's way, which
-  // logs it as it does today) and costs neither Home's parts nor the card's keeping; what fails in Home's costs the card, and each other
-  // screen then reads the game today's way (the hub's review, finding 1: neither screen may depend on the other's code). What a part
+  // Each other screen's part is its own: what throws in one is logged, marked `failed` (that screen reads the game today's way, which
+  // logs it as it does today) and costs neither Home's parts nor the card; what fails in Home's costs the card, and each other screen
+  // then reads the game today's way (the hub's review, finding 1: neither screen may depend on the other's code). A card with a part that
+  // threw (`partFailed`) is kept, but never final, and made again within PART_RETRY_MS (the release review's finding 3): kept final, a
+  // one-off database error left that screen on today's read for good; not kept at all, a part that throws every time would make the card
+  // again on every look of every screen (the hub's review, finding 3). What a part
   // catches as today's read catches it (a sheet's nights, a box score, the state a settle changed under it: `made.caught`) is marked
   // `failed` the same way, but the card isn't kept, as Home's own catches aren't: the next look makes it again, as today's read reads
   // again, rather than a finished game's card kept failed for good (the review of `episodes` and a game's page, finding 2).
   // The season's schedule, read once for whatever needs it: the hub's part, and the card's next moment (scheduleMoments) wherever a part
   // reads the season's airings or grades answers by them (the hub's, the sports results', the Games tab's and the episodes read's: an
   // episode fact research isn't sure of is pending until the episode's final results, episode-facts.ts). Home's parts alone read neither.
+  let partFailed = false;
   let scheduled: Promise<SeasonSchedule | undefined> | undefined;
   const scheduleOf = () => (scheduled ??= o.seasonId ? seasonSchedules([o.seasonId]).then((m) => m.get(o.seasonId!)) : Promise.resolve(undefined));
   // The hub's part (hub-standing.ts), on the state as the hub reads it (unstamped), after Home's parts: the same calls as the hub's own
@@ -757,6 +769,7 @@ export async function homeList(
       } catch (e) {
         console.error(`[cards] the hub's part of ${leagueId}:`, e);
         hub = { today: "failed", standing: null, moves: [] };
+        partFailed = true;
       }
     }
   }
@@ -764,19 +777,20 @@ export async function homeList(
   // and the Games tab's), on a copy of the state as it was read: stamped, not settled again (league-read.ts stampedLeague: the making
   // settled it first). The games being played count for a seat that sees everything (liveAt), worked out as today's read works it out,
   // from the state it finds before it readies it: where this making's settle changed that, the state before it, and the card isn't kept
-  // (the next look's read finds the settled state).
+  // (the next look's read finds the settled state). Only where a part that reads it readied is made (`readers`): a card of Home's parts
+  // and the hub's alone readies nothing, so the change costs it nothing (the release review's finding 4).
+  const gamesOn = parts.has("games") || parts.has("archive") || parts.has("page");
+  const readers = [parts.has("sports") && !!o.sport, gamesOn, parts.has("episodes")].filter(Boolean).length;
   const liveOf = (s: LeagueState) => {
     const l = lateOf(s, player ?? "");
     const m = markOf(l && { start: l.startEpisode, catchingUp: l.catchingUp });
     return liveAt(s, player ?? "", m === ALL ? null : m);
   };
   const live = player ? liveOf(o.was ?? state) : false;
-  if (player && o.was && live !== liveOf(state)) caught = true;
+  if (player && o.was && readers && live !== liveOf(state)) caught = true;
   let readied: Promise<{ state: LeagueState; answers?: AnswerRow[] }> | undefined;
   const ready0 = () => (readied ??= stampedLeague(leagueId, copyState(state), { live }).then((r) => standingHere(leagueId, r, "")));
   // Each part reads its own copy where more than one is made (none may depend on what another's reading does to it).
-  const gamesOn = parts.has("games") || parts.has("archive") || parts.has("page");
-  const readers = [parts.has("sports") && !!o.sport, gamesOn, parts.has("episodes")].filter(Boolean).length;
   const ready = readers > 1 && !!player ? () => ready0().then((r) => ({ ...r, state: copyState(r.state) })) : ready0;
   // The sports results' part (sports/results.ts sportCard), made as their own read makes it: the game readied and walked, its view at the
   // mark, your answers graded. What it catches makes it `failed`.
@@ -791,6 +805,7 @@ export async function homeList(
       } catch (e) {
         console.error(`[cards] the sports results' part of ${leagueId}:`, e);
         sport = { today: "failed", part: null };
+        partFailed = true;
       }
     }
   }
@@ -810,6 +825,7 @@ export async function homeList(
       } catch (e) {
         console.error(`[cards] the Games tab's part of ${leagueId}:`, e);
         games = { today: "failed", made: null, over: null, span: false, ended: 0, seen: null, waits: null };
+        partFailed = true;
       }
     }
   }
@@ -828,6 +844,7 @@ export async function homeList(
       } catch (e) {
         console.error(`[cards] the episodes' part of ${leagueId}:`, e);
         episodes = { today: "failed", skip: false, made: null, moments: false, catchingUp: false, results: { latest: 0, stages: {} }, stillIn: null };
+        partFailed = true;
       }
     }
   }
@@ -872,8 +889,10 @@ export async function homeList(
   }
   // The view's own instants too (each question's lock, each game's start: the sheet and the lineup read them).
   const moment = nextMoment([s1, s0, list, worked, column ? JSON.parse(column) : null], o.now);
-  const nextAt = running ? Math.min(moment ?? Infinity, o.now + SIX_HOURS) : moment;
-  const final = !running && moment === null && !list.ask.ownPace && !Object.values(results.stages).includes("early");
+  // Never more than six hours off while the game runs, nor ten minutes where a part threw, and never final then.
+  const cap = partFailed ? PART_RETRY_MS : running ? SIX_HOURS : null;
+  const nextAt = cap === null ? moment : Math.min(moment ?? Infinity, o.now + cap);
+  const final = cap === null && moment === null && !list.ask.ownPace && !Object.values(results.stages).includes("early");
   return { list, view: column, mark, nextAt, final, kept: !caught };
 }
 

@@ -43,6 +43,11 @@
 // game under it) isn't kept, and the next look keeps it carded (finding 2); a seat's final card at another mark, a week old, that still
 // holds stays when the seat's card at another mark is kept, and one that doesn't hold goes (finding 3); and in one request, a game the
 // first screen's making left out isn't made again by the second (finding 4).
+// The release review: a card made after a season was added to the show reads the show's default for a moment it adds mid-season then,
+// not the ten minutes' answer today's reads remember (finding 1, a game with a rulebook); the archive looked at read only reads today's
+// way, making no game's card (finding 2); a finished game whose hub's part throws keeps its card, never final, made again within ten
+// minutes (finding 3); a settle under the making that changes whether the seat counts games live costs a Home-only card nothing, and a
+// card with the Games tab's part its keeping (finding 4).
 //
 //   node scripts/dev-test/cards-misses.js          make the world, check, remove it; exits 1 on a failure (prints ids, never a value)
 //   node scripts/dev-test/cards-misses.js down     remove any world a run left behind (zt-cm-*)
@@ -469,6 +474,12 @@ async function checkMisses(log = () => {}) {
       const { gamesCards } = jiti("../../src/lib/server/cards.ts");
       const looked = await gamesCards([{ leagueId: ro, seat: w.seat, markOf: () => 0 }], { readOnly: true });
       check(roParts(looked.get(`${ro}|${w.seat}`)) === "games", `a read-only Games tab miss makes its own part alone (${roParts(looked.get(`${ro}|${w.seat}`))})`);
+      // The release review's finding 2: the archive looked at read only reads today's way, never making the Games tab's view of every game
+      // on the season (the live one is running: today's archive never reads it in full).
+      const { seasonArchiveViaCards } = jiti("../../src/lib/server/season-games.ts");
+      const where = new Map();
+      await seasonArchiveViaCards({ id: w.user, name: "zt cm", email: `${w.user}@zt.invalid` }, w.season, w.couch, { record: true }, { readOnly: true, where });
+      check(where.size === 0, `a read-only archive look reads today's way, making no game's card (${where.size} served from cards)`);
     } catch (e) {
       check(false, `a read-only Games tab look answers (${e.message.split("\n")[0]})`);
     } finally {
@@ -690,6 +701,75 @@ async function checkMisses(log = () => {}) {
       console.error = logError;
       db.fillPeople = fill;
       for (const [k, v] of Object.entries(flags)) {
+        if (v === undefined) delete process.env[k];
+        else process.env[k] = v;
+      }
+    }
+
+    // The release review (the main session's, of the branch through 9734d0e1), on copies of the live game on the couch.
+    const { seasonGames: seasonGamesToday, seasonGamesViaCards: seasonGamesCards } = jiti("../../src/lib/server/season-games.ts");
+    const release = Object.fromEntries(["CARDS_HUB", "CARDS_SPORTS", "CARDS_GAMES", "CARDS_EPISODES", "CARDS_PAGE"].map((k) => [k, process.env[k]]));
+    logged.length = 0;
+    console.error = (...a) => logged.push(a.map(String).join(" "));
+    try {
+      for (const k of Object.keys(release)) delete process.env[k];
+      // Finding 4: a settle under the making that changes whether the seat counts games live (a late join written by a stand-in settle)
+      // costs a card of Home's parts alone nothing (it reads no game readied): kept. With the Games tab's part made (which does), not.
+      const liveChange = await copyOf("livechange", "ztLiveChange");
+      const lcWant = [{ leagueId: liveChange, seat: w.seat, markOf: () => ALL }];
+      const joinLate = (id) =>
+        pool.query(`UPDATE leagues SET state = jsonb_set(state, '{players,0,lateJoin}', '{"startEpisode": 1, "catchingUp": false}'), updated_at = now() WHERE id = $1`, [id]).then(() => true);
+      standIn.settle = (id, ...a) => (id === liveChange ? joinLate(id) : settleLeague(id, ...a));
+      await homeCards(lcWant);
+      check(await keptFor(liveChange, w.seat), `a Home-only card whose settle changed whether the seat counts games live is kept (game ${liveChange})`);
+      await pool.query("UPDATE leagues SET state = state #- '{players,0,lateJoin}', updated_at = now() WHERE id = $1", [liveChange]);
+      await pool.query("DELETE FROM game_cards WHERE league_id = $1", [liveChange]);
+      process.env.CARDS_GAMES = "on";
+      await homeCards(lcWant);
+      standIn.settle = null;
+      delete process.env.CARDS_GAMES;
+      check(!(await keptFor(liveChange, w.seat)), `with the Games tab's part made, it isn't (game ${liveChange})`);
+
+      // Finding 3: a finished game whose hub's part throws keeps its card, but never final, made again within ten minutes; the same game
+      // with nothing throwing is final (the comparison has a final card in it).
+      process.env.CARDS_HUB = "on";
+      const fineFinal = await copyOf("finefinal", "ztFine");
+      const hubFinal = await copyOf("overhub", "ztHubOnly");
+      await pool.query("UPDATE leagues SET state = jsonb_set(jsonb_set(state, '{settings,endEpisode}', '1'), '{midSeason,waivers,periods}', '[]') WHERE id = ANY($1::uuid[])", [[fineFinal, hubFinal]]);
+      const made = await homeCards([fineFinal, hubFinal].map((id) => ({ leagueId: id, seat: w.seat, markOf: () => ALL })));
+      check(made.get(`${hubFinal}|${w.seat}`)?.list.hub?.today === "failed", `a finished game whose hub's part throws has it failed (game ${hubFinal})`);
+      const cardRow = async (id) =>
+        (await pool.query("SELECT final, extract(epoch FROM next_at - now()) AS secs FROM game_cards WHERE league_id = $1 AND seat = $2", [id, w.seat])).rows[0];
+      const fine = await cardRow(fineFinal);
+      check(fine?.final === true, `the same game with nothing throwing is kept final (game ${fineFinal}: ${fine ? `final ${fine.final}` : "no card"})`);
+      const failed = await cardRow(hubFinal);
+      check(!!failed && failed.final === false && failed.secs !== null && Number(failed.secs) <= 600, `its card is kept, not final, made again within ten minutes (game ${hubFinal}: ${failed ? `final ${failed.final}, next in ${failed.secs === null ? "never" : Math.round(Number(failed.secs))} s` : "no card"})`);
+      delete process.env.CARDS_HUB;
+
+      // Finding 1: a season added to the show after a look (0482 moves the cards) changes the default for a moment the show adds
+      // mid-season (a show's first season counts it from the start, a later one from the next episode). The card made again says so at
+      // once, never the ten minutes' default today's reads remember, and today's read then agrees.
+      process.env.CARDS_GAMES = "on";
+      const ruled = await copyOf("rulebook", "ztRulebook");
+      await pool.query(`UPDATE leagues SET state = jsonb_set(state, '{settings,rulebook}', '{"reader": "zt"}') WHERE id = $1`, [ruled]);
+      // A made format (a show's format default is Survivor's, which counts from the next episode on whatever its seasons).
+      await pool.query("UPDATE shows SET format = 'zt-made' WHERE id = $1", [w.show]);
+      const only = new Set([ruled]);
+      const rulesOf = (r) => JSON.stringify(r.games[0]?.rules ?? null);
+      const pageToday = await seasonGamesToday(hubUser, w.season, w.couch, null, { only });
+      const first = await seasonGamesCards(hubUser, w.season, w.couch, { only }, {});
+      check(rulesOf(first) === rulesOf(pageToday) && /from the start/.test(rulesOf(first)), `a game with a rulebook counts a moment the show adds from the start on the show's first season (${rulesOf(first).match(/mid-season[^"]*/)?.[0] ?? "no rule"}; today ${rulesOf(pageToday) === rulesOf(first) ? "the same" : "differs"})`);
+      await pool.query("INSERT INTO show_seasons (show_id, season_number) VALUES ($1, 2)", [w.show]);
+      const where = new Map();
+      const after = await seasonGamesCards(hubUser, w.season, w.couch, { only }, { where });
+      check(where.has(ruled) && /from the next/.test(rulesOf(after)), `with a second season added, its card made again counts it from the next episode (game ${ruled}: carded ${where.has(ruled)})`);
+      check(JSON.stringify(after) === JSON.stringify(await seasonGamesToday(hubUser, w.season, w.couch, null, { only })), "and today's read agrees, byte for byte");
+    } catch (e) {
+      check(false, `the release review's checks answer (${e.message.split("\n")[0]})`);
+    } finally {
+      standIn.settle = null;
+      console.error = logError;
+      for (const [k, v] of Object.entries(release)) {
         if (v === undefined) delete process.env[k];
         else process.env[k] = v;
       }

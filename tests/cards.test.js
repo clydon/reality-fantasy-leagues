@@ -58,7 +58,7 @@ async function inWorld(t, fn) {
   }
 }
 
-test("a kept card holds while its format is this one, final or not, its engine is this one unless it's final, and it has the asking screen's part (rolled back)", { skip: !LOCAL && "needs the local database" }, (t) =>
+test("a kept card holds while its format is this one, final or not, its engine is this one unless it's final and read by Home, and it has the asking screen's part (rolled back)", { skip: !LOCAL && "needs the local database" }, (t) =>
   inWorld(t, async (c, w) => {
     const { keptCards, CARDS_FORMAT, ENGINE } = jiti("../src/lib/server/cards.ts");
     // Each kept as cards.ts keeps one, its versions as they stand: only the format, the engine and whether it's final differ.
@@ -82,6 +82,13 @@ test("a kept card holds while its format is this one, final or not, its engine i
     // None has the hub's part (made while CARDS_HUB was off): a miss for the hub, whatever else holds.
     const hub = await keptCards(Object.keys(cards).map((seat) => ({ leagueId: w.league, seat })), c, "hub");
     assert.deepEqual(hub.filter((r) => r.current).map((r) => r.seat), []);
+    // With every screen's part: a final card outlives the engine that made it for Home alone (the release review's finding 5: the other
+    // screens' parts, the Games tab's whole view among them, are made again after a deploy that changes the engine).
+    await c.query(`UPDATE game_cards SET list = '{"moves": [], "hub": null, "sport": null, "games": null, "episodes": null}' WHERE league_id = $1`, [w.league]);
+    for (const screen of ["home", "hub", "sports", "games", "archive", "page", "episodes"]) {
+      const rows = await keptCards(Object.keys(cards).map((seat) => ({ leagueId: w.league, seat })), c, screen);
+      assert.deepEqual(rows.filter((r) => r.current).map((r) => r.seat).sort(), screen === "home" ? ["final, by another engine", "made now"] : ["made now"], screen);
+    }
   }));
 
 test("a kept mark holds only while the engine and format that worked it out are this one's (rolled back)", { skip: !LOCAL && "needs the local database" }, (t) =>

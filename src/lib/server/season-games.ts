@@ -586,6 +586,22 @@ function showNewMoments(seasonId: string): Promise<"start" | "next"> {
   return rule;
 }
 
+/** The same read now, for a card's making (gamesCard, which passes readViewWithCalls its `caught`): a card is kept on versions that move
+ *  when this default does (0482's cards_show_seasons on a season added or taken, 0480's on a show's format), and ten minutes of an older
+ *  answer would outlive them, up to six hours on a running game's card and for good on a finished one's (the release review's finding
+ *  1). What it reads is remembered for today's reads too, so the two say the same; one it can't read is caught (the card isn't kept). */
+async function freshNewMoments(seasonId: string, caught: () => void): Promise<"start" | "next"> {
+  try {
+    const rule = (await defaultNewMoments(pool, seasonId)) as "start" | "next";
+    NEW_MOMENTS.set(seasonId, { at: Date.now(), rule: Promise.resolve(rule) });
+    return rule;
+  } catch (e) {
+    console.error(`[season-games] new moments ${seasonId}:`, e);
+    caught();
+    return "next";
+  }
+}
+
 /** One of your games as you may see it, with the calls or bingo cards it reads (step 12: a pool's Who goes home?, Weekly Calls,
  *  Weekly Bingo), or a game of questions' answers (step A4). */
 export function viewWithCalls(user: SessionUser, seasonId: string, h: GameHere, memo?: MarkMemo): Promise<GameView> {
@@ -614,8 +630,8 @@ async function readViewWithCalls(user: SessionUser, seasonId: string, h: GameHer
     caught?.();
     return new Map<string, number>();
   });
-  // How it plays says when a moment the show adds counts (BACKLOG 243): the game's choice, else the show's default.
-  const ref = h.state.settings.rulebook && !h.state.settings.newMoments ? { ...h.ref, newMoments: await showNewMoments(seasonId) } : h.ref;
+  // How it plays says when a moment the show adds counts (BACKLOG 243): the game's choice, else the show's default (read now for a card).
+  const ref = h.state.settings.rulebook && !h.state.settings.newMoments ? { ...h.ref, newMoments: await (caught ? freshNewMoments(seasonId, caught) : showNewMoments(seasonId)) } : h.ref;
   const view = gameView(ref, h.state, h.readOnly ? null : h.playerId, h.mark, h.userOf, calls ?? undefined, { marks, watcher: !!h.watcher, aheadBlind: !!h.aheadBlind });
   // A game at your own pace: where the others are, for its plate and its reveal button, and the season's last episode
   // (docs/PLAN-own-pace-games.md).
@@ -920,6 +936,11 @@ export async function seasonGamesViaCards(
  * its card, or read today's way (listHere with `only` set to them): those at their own pace first, then the others the cards say.
  */
 export async function seasonArchiveViaCards(user: SessionUser, seasonId: string, couchId: string | null, o: ArchiveAsk, via: GamesVia): Promise<Archive> {
+  // An admin's look as someone (Act as them) reads the archive today's way (the release review's finding 2): a read-only miss makes the
+  // asking screen's part, and the archive's is the Games tab's view, made for every game on the season, running ones too, whose making
+  // moves the others' follows through their marks (paceMarks) and can file an odds line (sheetOf): today's archive reads only the games
+  // over, and the card isn't kept for anyone to read anyway.
+  if (via.readOnly) return seasonArchive(user, seasonId, couchId, o);
   const { list, paced } = await listedOnly(user, seasonId, couchId);
   const first = paced.size ? await listHere(user, seasonId, couchId, paced) : null;
   const { seat, seen, carded } = await cardsHere(user, seasonId, list.filter((g) => !paced.has(g.leagueId)), via, "archive");

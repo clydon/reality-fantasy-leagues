@@ -1033,6 +1033,37 @@ CARDS_FORMAT 5 makes every kept card and mark again once (Home's production shad
   (couchOthers' standingHere with the account), so a seat '' card would have to leave those out and add them on the read, and
   `ahead=blind` is a third view of a seat's game. Not worth the code or the proofs while the screens opened every night are carded.
   Reopen if the shadow or the request log shows them asked often.
+- **The release review** (the main session's, xhigh, of the whole branch through 9734d0e1; all five real, each with a check that fails
+  before the fix and passes after; `CARDS_FORMAT` stays 5, since no card is made differently on production's games, and the release
+  makes every card again anyway). (1) The Games tab's view took the season's default for a moment its show adds mid-season (a show's
+  first season counts it from the start, a later one from the next episode; Survivor's and the Traitors' always the next) from a
+  ten-minute memory (season-games.ts `showNewMoments`), so a card made again within ten minutes of a season added to the show (0482
+  moves its cards) was kept with the old default, up to six hours on a running game and for good on a finished one. A card's making
+  now reads it then (`freshNewMoments`, when readViewWithCalls is given gamesCard's `caught`) and leaves it for today's reads too, so
+  both say the same; one it can't read is caught. (2) An admin's Act as them on the archive made the Games tab's view of every game on
+  the season, running ones too (the read-only miss makes the asking screen's part, and the archive's is the Games tab's), moving
+  others' follows (paceMarks) and maybe filing an odds line (sheetOf), where today's archive reads only the games over:
+  `seasonArchiveViaCards` reads today's way when read only. The Games tab and a game's page as someone still make their part, which
+  writes what today's Games tab read as someone writes. (3) A part that threw was marked `failed` and the card kept as made, so a
+  finished game's card stayed final with that screen on today's read for good after a one-off database error. Setting `caught`
+  instead would make a part that throws every time cost a whole making on every look of every screen (the hub's review, finding 3);
+  so the card is kept, never final, its next moment at most ten minutes on (cards.ts `PART_RETRY_MS`). (4) A settle under the making
+  that changed whether the seat counts games live left any card unkept, Home-only and hub-only ones too, which ready no game: only
+  when a part that readies it was made (`readers`). (5) A final card was served whatever engine made it, and now carries the Games
+  tab's whole view and the episodes seen: a deploy changing gameView or episodesSeen without a hand bump of `CARDS_FORMAT` would have
+  shown finished games' old output for up to 30 days. Home alone still takes a final card from another engine (`keptCards`' `$6`);
+  every other screen makes it again once, kept with this engine.
+  **Proof:** cards-misses.js's new cases (the archive read only, served from no card; a Home-only card whose settle wrote a late join
+  kept, the same with the Games tab's part not; a finished game whose hub's part throws kept not final, next moment within ten minutes,
+  beside the same game kept final; a game with a rulebook on a made format reading "from the start", then "from the next" on its card
+  made again after a second season, today's read then agreeing byte for byte): 4 fail on 9734d0e1, all pass after; tests/cards.test.js's
+  kept-card test asks each screen of cards with every part (a final card by another engine holds for Home alone): fails before, passes
+  after. On a throwaway copy of `rfl_nights` (`restore_cards_rel`, dropped after), three servers of one production build of this code
+  (cards off; every screen on, twice), pushes, the AI keys and the outside APIs blank, ONCE_FREEZE=1, cards-proof.js `--hidden=both`,
+  today's read never moving under it: **the Games tab 906 of 906, the archive 906 of 906, a game's page 3,024 of 3,024** byte for byte; 368 of
+  368 cards carded (episodes, games and hub; sport 221, 147 with no seat). Not run: cards-clock.js (a next moment moved only for a card
+  whose part threw, and only earlier, which cards-misses.js proves; none throws on the copy), cards-shadow.js (the shadow's code didn't
+  change), cards-others.js (the waits check didn't change). tsc clean, eslint the three known, `npm test` 3,153 of 3,154 (BACKLOG 486's).
 ## Step 4. Live nights (medium)
 
 **A correction to the first report:** it said phones could ask Vercel's network for a tiny number and leave the server alone. For a couch of
