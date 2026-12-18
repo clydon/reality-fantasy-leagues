@@ -10,9 +10,9 @@
     },
     "open the show": {
       "calls": 18,
-      "cpuMs": 1564,
+      "cpuMs": 1563,
       "phoneKB": 45,
-      "dbKB": 517
+      "dbKB": 443
     },
     "its Games tab": {
       "calls": 6,
@@ -40,9 +40,9 @@
     },
     "the visit": {
       "calls": 84,
-      "cpuMs": 2952,
+      "cpuMs": 2872,
       "phoneKB": 115,
-      "dbKB": 997
+      "dbKB": 923
     }
   }
 }

@@ -228,6 +228,29 @@ are the machine's, BACKLOG 503; the phone's bytes move with the slate's stand-in
 KB; the slate's, which this doesn't touch, was put back. What it can't save yet: every show tab also asks `episodes`, which reads every
 game in full (the reveal's step).
 
+Then step 3's `episodes` and a game's page (`CARDS_EPISODES=on`, `CARDS_PAGE=on`, which the visit's server now runs with too; the cards
+lane, 2026-12-18, branch `cards`, 8d7cf0aa, no migration), against both off on the same build run straight after, every other screen's
+cards on in both, the median of three passes (two other lanes' dev servers idle beside it):
+
+| Step | Calls | Server CPU | To the phone | From the database |
+| --- | --- | --- | --- | --- |
+| Open Home | 15 → 15 | 562 → 563 ms | 25 → 26 KB | 199 → 199 KB |
+| Open the show | 14 → 14 | 1,485 → 1,077 ms | 38 → 36 KB | 412 → 354 KB |
+| Its Games tab | 4 → 4 | 359 → 93 ms | 7 → 8 KB | 38 → 38 KB |
+| A game | 4 → 4 | 63 → 79 ms | 5 → 5 KB | 35 → 35 KB |
+| The NFL slate | 18 → 18 | 298 → 233 ms | 15 → 18 KB | 109 → 109 KB |
+| Back to Home | 12 → 12 | 109 → 93 ms | 5 → 4 KB | 3 → 3 KB |
+| **The visit** | **67 → 67** | **2,876 → 2,138 ms** | **95 → 97 KB** | **796 → 738 KB** |
+
+Opening the show and its Games tab each ask the show's screen call, which asks `episodes` beside the Games tab: with it from cards, the
+show's step is 27% less CPU and 14% less from the database, its Games tab 74% less CPU (with `episodes` read today's way that step was
+over its ceiling, 359 against 279). A game's page in the visit is a running game's, read from the Games tab's running read (`only` is a
+finished game's page); Home, the slate and Back to Home don't read either (the machine, BACKLOG 503). A third run (`--budget=write`, on)
+lowered the show's ceilings to 1,563 ms and 443 KB and the visit's to 2,872 ms and 923 KB; Home's and the slate's, which this doesn't
+touch, were put back. **BACKLOG 512** (a card's making makes every screen's part that's on): the first visit (`--cold`) with every
+screen's cards on opened Home in 609 ms and 199 KB (563 ms warm); with every screen's cards off, 3,094 ms and 613 KB, and the cold visit
+2,578 ms against 6,329. On this world the extra parts don't show on a miss.
+
 Snapshot **2026-10-24**. Neon's numbers are since its period start (Sep 30); Vercel's are its current cycle.
 
 | Limit | Free allowance | Used | Notes |

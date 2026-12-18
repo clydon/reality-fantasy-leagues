@@ -600,7 +600,10 @@ PLAN-settle-once step 3's Games tab). With `CARDS_GAMES` not off, a Home or hub 
 (readViewWithCalls: its calls or answers, the sheet, the lead), as partsFor says (a screen that's on gets its part on any miss). Warm
 looks don't see it (the visit's Home: 704 and 531 ms off and on, the machine's swing), but the first look after results makes every
 seat's view. Measure Home's cold miss with every screen on (`cpu-cost.js visit --cold`) before switching CARDS_GAMES on; if it shows,
-make a screen's part only for its own miss and let the others' looks make theirs. [S · server]
+make a screen's part only for its own miss and let the others' looks make theirs. **Measured 2026-12-18** (the cards lane, with
+`episodes` and a game's page on too: HOSTING.md): the cold visit with every screen's cards on opens Home in 609 ms and 199 KB (563 ms
+warm), against 3,094 ms and 613 KB with every screen's cards off. It doesn't show on the visit's world (about 60 short games, most of them
+over); production's busier seasons are the shadow's to watch, so this stays open until a week of `CARDS_GAMES=shadow` says the same. [S · server]
 
 **513. The reveal's beats read each game as it was before the reveal wrote** (noticed 2026-12-18 by the cards lane, PLAN-settle-once step 3's
 reveal design; left alone: it changes no card, and it's today's answer). season-episodes.ts revealSeason reads your games in full

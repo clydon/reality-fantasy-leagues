@@ -28,7 +28,10 @@ Newest first. The plan or archive section named holds the detail.
   released: `CARDS_HUB`, migration 0481 to rehearse; PLAN-settle-once, "3, as built for the hub's standings"), and so are sports
   results (not released: `CARDS_SPORTS`, no migration of its own; "3, as built for sports results"), and so are the Games tab and
   the archive (not released: `CARDS_GAMES`, migration 0482 to rehearse; "3, as built for the Games tab and the archive", with the
-  sports review's findings 1 and 5 to 8); next in the cards lane a game's page, the reveal and `episodes` (the user's go, 2026-12-18).
+  sports review's findings 1 and 5 to 8), and so are `episodes` and a game's page (not released: `CARDS_EPISODES`, `CARDS_PAGE`, no
+  migration, `CARDS_FORMAT` 5; "3, as built for a game's page and `episodes`"; the reveal stays today's way by design: its own write
+  moves every game it reveals). That step also changed today's `episodes` read (who's still in fills a copy, not the request's shared
+  state: BACKLOG 513 is a second thing noticed there, left for the main session).
   The hub review's three findings are fixed (d14ab167). **For the main session:** 0482 also closes a gap in Home's production shadow
   (an edit to a couch's shared rulebook, "Make it ours", moved only its first game's cards), and `CARDS_FORMAT` 4 makes every kept card
   again once.
