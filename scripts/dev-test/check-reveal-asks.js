@@ -4,6 +4,8 @@
 //     nothing written (before the fix it revealed on the tap).
 //   - Tonight: the control's Reveal opens the ask; Yes tapped twice in one frame writes once (one POST /catchup, before the fix two),
 //     and every game ends on the episode.
+// Then on night-fixture.js's world (jordan behind, Ep 6's results in, Couch Cup's waivers waiting on it): a game page's waivers moment
+// "Seen Ep 6" ([data-waiver-reveal], BACKLOG 524) opens the airing reveal's ask, writing and opening nothing.
 // Brings the world up and takes it down. It IS new-fixture's zt_nd_ couch: never run it beside another check on it. Local database only.
 //
 //   npx next dev -p 3026   (BASE from .env.local)
@@ -13,6 +15,7 @@ const { Pool } = require("pg");
 const { open } = require("./browser");
 const fixture = require("./new-fixture");
 const paceNight = require("./pace-night-fixture");
+const night = require("./night-fixture");
 
 const DB = process.env.AUTH_DATABASE_URL || "";
 if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(DB)) throw new Error("check-reveal-asks runs against a local database only");
@@ -73,6 +76,34 @@ async function main() {
   } finally {
     if (b) await b.close();
     await paceNight.down(pool);
+  }
+  b = null;
+  try {
+    const w = await night.up(pool, { phase: "results" });
+    b = await open({ user: fixture.username(w.viewer), pass: fixture.PASSWORD, width: WIDTH, motion: "off" });
+    const writes = [];
+    b.page.on("request", (r) => {
+      if (r.method() === "POST" && /\/(reveal|catchup)$/.test(new URL(r.url()).pathname)) writes.push(r.url());
+    });
+    let found = null;
+    for (const id of Object.values(w.leagues ?? {})) {
+      await b.page.goto(b.BASE + `/show/${w.seasonId}/game/${id}`, { waitUntil: "load" });
+      const btn = b.page.locator("[data-waiver-reveal]").first();
+      if (await btn.waitFor({ timeout: 20000 }).then(() => true, () => false)) {
+        found = id;
+        await btn.click();
+        break;
+      }
+    }
+    check(!!found, "a game page shows the waivers moment's Seen Ep 6", Object.keys(w.leagues ?? {}));
+    if (found) {
+      const asked = await b.page.locator("[data-watched-no]").first().waitFor({ timeout: 5000 }).then(() => true, () => false);
+      await b.page.waitForTimeout(1000);
+      check(asked && !writes.length && !/[?&]page=reveal/.test(b.page.url()), "the waivers moment's Seen Ep 6 asks first, nothing written or opened", { asked, writes, url: b.page.url() });
+    }
+  } finally {
+    if (b) await b.close();
+    await night.down(pool);
     await pool.end();
   }
   console.log(failures ? `FAIL (${failures})` : "PASS");

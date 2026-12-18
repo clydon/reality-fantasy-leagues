@@ -14,6 +14,7 @@ import { toast } from "../ui/toast";
 import { faceIn, first } from "./moves";
 import { Block, Face } from "./parts";
 import { useOpenReveal } from "./reveal";
+import { RevealAsk } from "./reveal-ask";
 
 // Playing solo (docs/PLAN-new-design.md step 9 part 3; the mock's solo.js): a season's public pool ("Survivor 51 ·
 // Everyone": Survival Pool and a weekly Who goes home? against everyone on the app, usernames only, no chat), on the solo hub's
@@ -211,6 +212,8 @@ function PoolIn({ info, game: g }: { info: PoolInfo; game: GameView }) {
   const openReveal = useOpenReveal();
   const [busy, setBusy] = useState<string | null>(null);
   const [leaving, setLeaving] = useState(false);
+  // Every Reveal asks first (the user, 2026-12-18), as Tonight's does (show/reveal-ask.tsx).
+  const [asking, setAsking] = useState(false);
   const pick = g.pick;
   const call = g.call;
   const you = g.you;
@@ -252,7 +255,7 @@ function PoolIn({ info, game: g }: { info: PoolInfo; game: GameView }) {
 
       {g.revealFirst ? (
         <section className="px-4 pt-5">
-          <button type="button" onClick={() => openReveal(g.revealFirst!)} data-pool-reveal className="nd-press flex min-h-[60px] w-full items-center gap-3 rounded-[4px] bg-card px-3 text-left">
+          <button type="button" onClick={() => setAsking(true)} data-pool-reveal className="nd-press flex min-h-[60px] w-full items-center gap-3 rounded-[4px] bg-card px-3 text-left">
             <span className="min-w-0 flex-1">
               <b className="block text-[15px] font-semibold">Episode {g.revealFirst} is in</b>
               <small className="block text-[13px] text-muted-foreground">Reveal it to make this week&apos;s pick and call.</small>
@@ -311,6 +314,20 @@ function PoolIn({ info, game: g }: { info: PoolInfo; game: GameView }) {
         </button>
       </section>
       <LeaveSheet open={leaving} onOpenChange={setLeaving} label={info.label} seasonId={info.seasonId} />
+      {g.revealFirst ? (
+        <RevealAsk
+          open={asking}
+          onOpenChange={setAsking}
+          title={`Watched all of Episode ${g.revealFirst}?`}
+          subtitle={info.label}
+          data={{ "data-reveal-ask": g.revealFirst }}
+          line="Who went home plays next, then your pool."
+          onYes={() => {
+            setAsking(false);
+            openReveal(g.revealFirst!);
+          }}
+        />
+      ) : null}
     </>
   );
 }

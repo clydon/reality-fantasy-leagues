@@ -306,6 +306,10 @@ const until = async (fn, ms = 12000) => {
     await s.page.locator("[data-play-solo] [data-pool]").click();
     check(await s.page.locator("[data-pool-reveal]").waitFor({ timeout: 20000 }).then(() => true, () => false), "his pool page: Episode 4 is in, reveal it first");
     await shot(s.page, "09-sam-reveal-first");
+    // Every Reveal asks first (the user, 2026-12-18; BACKLOG 524): the pool's Reveal opens the ask, and Not yet closes it.
+    await s.page.locator("[data-pool-reveal]").click();
+    check(await s.page.locator("[data-reveal-ask]").waitFor({ timeout: 5000 }).then(() => true, () => false), "his pool's Reveal asks first: Watched all of Episode 4?");
+    await s.page.locator("[data-reveal-no]").first().click().catch(() => {});
     // Chrome's own /favicon.ico fetch now and then logs a bare "Failed to load resource" (the app's icon is icon1.png).
     const errs = [...a.errors, ...j.errors, ...s.errors].filter((e) => !/^Failed to load resource: the server responded with a status of 404/.test(e));
     check(errs.length === 0, "no page errors", errs.join(" | "));

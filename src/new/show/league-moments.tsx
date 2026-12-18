@@ -22,6 +22,7 @@ import type { DrillState } from "./game-sheets";
 import { InPlaceQuestions, TwistChooser } from "./game-page-parts";
 import { Face } from "./parts";
 import { useOpenReveal } from "./reveal";
+import { WatchedSheet } from "./up-next";
 import { howWonWords, lastedWords, poolSeat, standingWords } from "@/lib/game/pool-words";
 import { PersonTile, useLook } from "./people-look";
 import { bestLineup, howTheyWon, ledSince, slotsOf } from "./season-story";
@@ -704,9 +705,23 @@ const ordW = (n: number) => ["1st", "2nd", "3rd"][n - 1] ?? `${n}th`;
 /** The waiver block (the lifecycle's section 1, "A waiver window"): above the lineup while a window is open, one of three states, one
  *  line and one action each. Owed: who went home, "Replace <name>" (the chyron) and the safety line; claimed: "Your claim's in" and
  *  Change; run: "You got Maggie" and everyone's moves. Null when the window has nothing of yours to say. */
-export function WaiverBlock({ show, wg, wk, onClaim, onRun }: { show: ShowData; wg: GameView; wk: WaiverWeek; onClaim: () => void; onRun: () => void }) {
-  const seasonId = show.header?.seasonId ?? "";
+export function WaiverBlock(props: { show: ShowData; wg: GameView; wk: WaiverWeek; onClaim: () => void; onRun: () => void }) {
+  // Every Reveal asks first (the user, 2026-12-18): its Seen Ep N asks as the airing reveal's does (up-next.tsx WatchedSheet).
   const openReveal = useOpenReveal();
+  const [asking, setAsking] = useState<number | null>(null);
+  const { show } = props;
+  return (
+    <>
+      <WaiverBlockIn {...props} reveal={setAsking} />
+      {asking != null && show.header && (
+        <WatchedSheet open onOpenChange={(o) => !o && setAsking(null)} show={show} seasonId={show.header.seasonId} n={asking} play onReveal={() => openReveal(asking)} />
+      )}
+    </>
+  );
+}
+
+function WaiverBlockIn({ show, wg, wk, onClaim, onRun, reveal }: { show: ShowData; wg: GameView; wk: WaiverWeek; onClaim: () => void; onRun: () => void; reveal: (n: number) => void }) {
+  const seasonId = show.header?.seasonId ?? "";
   const ep = (n: number) => epName(show.words, n, "short");
   const when = (iso: string | null | undefined) => (iso ? lockTime(Date.parse(iso)) : null);
   const faceOf = (id: string) => wk.team.find((f) => f.id === id) ?? wk.free.find((f) => f.id === id) ?? null;
@@ -762,7 +777,7 @@ export function WaiverBlock({ show, wg, wk, onClaim, onRun }: { show: ShowData; 
                 : `Optional: up to ${swapWord(wk.window.swaps)}, one of yours dropped for anyone free · ${wk.window.left === wk.window.swaps ? "you've used none" : `${wk.window.left} left`}`}
             </small>
             {behind ? (
-              <button type="button" data-waiver-reveal={behind} onClick={() => openReveal(behind)} className="nd-press mt-3 flex h-[46px] w-full items-center justify-center rounded-[10px] bg-secondary text-[16px] font-extrabold">
+              <button type="button" data-waiver-reveal={behind} onClick={() => reveal(behind)} className="nd-press mt-3 flex h-[46px] w-full items-center justify-center rounded-[10px] bg-secondary text-[16px] font-extrabold">
                 Seen {ep(behind)}
               </button>
             ) : (
@@ -792,7 +807,7 @@ export function WaiverBlock({ show, wg, wk, onClaim, onRun }: { show: ShowData; 
           Waivers run <b className="font-bold text-foreground">{when(wk.closes)}</b> · {wk.revealFirst > next ? `catch up to ${ep(wk.revealFirst)}` : `watch ${ep(wk.revealFirst)}`} first: who went home decides who&apos;s free
           {wk.window ? ` · an add/drop window too: up to ${swapWord(wk.window.swaps)}` : ""}
         </small>
-        <button type="button" data-waiver-reveal={next} onClick={() => openReveal(next)} className="nd-press mt-3 flex h-[46px] w-full items-center justify-center rounded-[10px] bg-secondary text-[16px] font-extrabold">
+        <button type="button" data-waiver-reveal={next} onClick={() => reveal(next)} className="nd-press mt-3 flex h-[46px] w-full items-center justify-center rounded-[10px] bg-secondary text-[16px] font-extrabold">
           Seen {ep(next)}
         </button>
         <p className="mt-2 text-[13px] leading-snug text-muted-foreground">{wk.fallback ? "No claim by then? You get the free castaway with the most points." : wk.soFar > 1 ? "No claim by then? The spots stay empty." : "No claim by then? The spot stays empty."}</p>
