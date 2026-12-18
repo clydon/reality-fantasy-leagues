@@ -347,6 +347,13 @@ look-before-anything walks (night-tonight, night-games-tab, night-chat) fail as 
 
 ### Fix the stale and flaky checks
 
+**503. The visit's budget is in milliseconds of this machine's CPU, which moves by half from day to day.** Found 2026-12-18 by the review
+of PLAN-settle-once step 3: the same code's own read (`CARDS_HOME=off`) cost 5,483 ms for the visit against 3,938 the day before (open
+Home 1,858 to 2,859, the show 1,343 to 1,953), so cards' run (3,829 and 3,907) was over the ceilings (3,712; the show 2,047 and 2,203
+against 1,739) with nothing changed on those steps. Other lanes' servers were up. cpu-visit.js should carry its own control (the same
+visit on the build before, or today's read beside it, as the review did by hand) and judge the ratio, or run its passes interleaved
+with the control's. Who: the next cards step, before it rewrites the ceilings. [S · checks]
+
 **414. check-start-a-game.js is stale since 2026-11-18.** Found 2026-12-06 running it for D3 live (the route's own checks all
 pass).
 - Its "Try it ... held back until they play" fails: Try it went on with the preview's release (step 15).

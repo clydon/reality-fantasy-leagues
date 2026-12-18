@@ -13,8 +13,9 @@
 > the user's "start with 0.3 then 2b"; no migration). Step 2's "2b, as built" has what changed from the design below and its
 > numbers; 2a waits for a reason (it paid for Vercel's cold starts).
 > **Step 3 for Home is built** (branch `cards`, 2026-12-18; not released): migration 0480's versions, cards, your kept mark and Home read
-> through them behind `CARDS_HOME` (off until the release starts the shadow). Step 3's "3, as built for Home" has what it does, its
-> proofs and its numbers; the other screens are next.
+> through them behind `CARDS_HOME` (off until the release starts the shadow), with the code review's seven fixes (0480 changed in place:
+> it isn't on production). Step 3's "3, as built for Home" has what it does, the review, its proofs and its numbers; the other screens
+> are next, after the main session's rehearsal and release.
 
 **In one line:** a game is scored when something happens in it, and every look after that reads the answer.
 
@@ -264,22 +265,27 @@ archive, a game's page, the reveal) are the next steps, each behind its own sett
   row's updated_at or bookkeeping alone move nothing). A person's season-wide rows (Weekly Calls and what they said happened, bingo
   cards and marks, follows) move only the games they play on that season; a couch's members, its games; Where I am and the other
   sharing switches, the person's games. `user_versions` is new: what says how far someone is (their follows, spoiler settings, the
-  games they've shown, their seats), for the kept marks. The version tables have no foreign keys, so deleting a game never fails
-  moving a version of a game that's going. **What it adds to a write** (check-card-versions.js `--cost`, locally, round twenty games):
+  games they've shown, their seats), for the kept marks. A season added to the catalog, or a show's new slug, moves the games
+  whose settings name it (made with no season till then); a season deleted, its own. A write that moves several versions takes them
+  in one order, games, then seasons, then the person, each by id (`cards_bump_leagues`, `cards_bump_seasons`), so two overlapping
+  saves never deadlock. Appendix A's table has every read a card's making does against what moves it. The version tables have no
+  foreign keys, so deleting a game never fails moving a version of a game that's going. **What it adds to a write** (check-card-versions.js `--cost`, locally, round twenty games):
   a game's state saved changed +0.4 ms, saved unchanged +0.2 ms (the comparison of a 26 to 96 KB state), an answer +0.04 ms, a
   seat's mark +0.12 ms.
 - **Cards** (`game_cards`, src/lib/server/cards.ts): a card is "the game as this seat sees it through mark M", so a later screen
   keys its cards the same way; Home asks at dueMoves' mark (the seat's own reveal mark, a late joiner's start, or everything for
-  someone who sees results straight away). Served while its versions match, its next moment is to come and its engine is running
-  (or it's final). A miss settles the game first (league-read.ts `settleLeague`, readyLeague's waiting work split out, readyLeague
+  someone who sees results straight away). Served while its versions match, its next moment is to come, it's of this format
+  (`format`, cards.ts's `CARDS_FORMAT`) and its engine is running (or it's final: a final card outlives an engine, never a format). A miss settles the game first (league-read.ts `settleLeague`, readyLeague's waiting work split out, readyLeague
   unchanged), then makes the card with the calls Home makes today on the state as Home reads it (actionItems both ways for whoever
-  runs it, commissionerItems, the own-pace late window, the runner's draft, weekProgress, each episode's results stage, the facts
+  runs it, commissionerItems, the own-pace late window, the runner's draft, weekProgress, each episode's results stage (read through
+  results-due.ts's own `stagedOf`), the facts
   stillAsking and questionMoves read), and keeps it, unless a sports game on its season is being played. **Next moment:** the
   earliest time still to come anywhere in the stamped state and the card (ISO strings and epoch milliseconds), never more than six
   hours off while the game runs. Each server remembers the lists it's served by when they were made, so a warm read asks the
   database for versions only. A seat's cards at marks it's moved past go a week after they were made, when it keeps a newer one.
 - **Your mark, kept** (3b, `season_marks`, src/lib/server/marks.ts): seenThrough's answer per person and season, kept against
-  their own version, the season's and a hash of their games on it with each one's version; its next moment is the season's next
+  their own version, the season's, a hash of their games on it with each one's version, and the engine and format that worked it
+  out (a release that changes how seenThrough works makes every mark again); its next moment is the season's next
   episode starting or ending or its next sports game starting, six hours at most.
 - **Home** (src/lib/server/home-cards.ts; the route's `CARDS_HOME`): each part stands in for the step of today's read it names
   (dueMoves, weeklyCallMoves, stillAsking and questionMoves, progressOf, the runner's moves, gameOut's draft, live, resultsDue).
@@ -287,27 +293,47 @@ archive, a game's page, the reveal) are the next steps, each behind its own sett
   results-due.ts reads each game through a small interface (`Staged`), a state's or a card's.
 - **The engine** (3f): scripts/cards-engine.js hashes every source file cards.ts, home-cards.ts and marks.ts reach through their
   imports (369 files today) and the lockfile; next.config.ts puts it in `CARDS_ENGINE` at the build (build.sh's container builds
-  from the commit). `CARDS_FORMAT` in cards.ts makes every card again, final ones too.
+  from the commit). `CARDS_FORMAT` in cards.ts, kept in its own column, makes every card and kept mark again, final cards too.
 - **The setting:** `CARDS_HOME` unset or `off` is today's read, untouched; `shadow` serves today's read and one read in twenty
   (`CARDS_SHADOW_EVERY`) also reads through cards first (a miss may settle a game, as a look does) and logs
   `[cards] differs home path=… game=… seat=… mark=…` for each difference, never a value; `on` reads cards, and falls back to
   today's read (logged) if they fail. Checked: a shadow server reading every time logged nothing for a clean read, and named the
   path, game, seat and mark of a card tampered with by hand.
 - **What differs from the design above:** `list` and `view` are `json`, not `jsonb` (kept as written, so a card serves byte for
-  byte what it made); `state_at` is gone (the game's version covers its state, by value); a card keeps its `season_id`; a miss
+  byte what it made); `format` is a column of its own beside `engine` (the hash alone), so a final card, which outlives its engine,
+  still goes when the format moves; `state_at` is gone (the game's version covers its state, by value); a card keeps its `season_id`; a miss
   doesn't make `gameView` (Home doesn't read it, and the view a game's page serves needs that screen's own reads beside it: its
   calls, marks, sheet, lead and phase): `view` stays null until that step. Sheets still asking (stillAsking's games) are read in
   full as today: their summary also reads each person's trivia plays, which nothing listens to yet.
+
+**The review** (the main session's code review of origin/master..cards, 2026-12-18; each fix has a check that failed before it and
+passes after):
+1. `CARDS_FORMAT` was part of the engine string and a final card ignored the engine, so a format bump never reached a finished game:
+   `format` is its own column, compared for every card (tests/cards.test.js).
+2. `sports_matchups` (a team's season, its end: `stampSeasonLast`, `regularEnd`) is read while a card is made and moved nothing: it
+   moves its season now. The audit of every read a card's making does is Appendix A's table; it added `trivia_questions` and
+   `outside_numbers` (what computer players' answers wait on, read by the settle).
+3. A kept mark had no engine or format: it has both now, tested as a card's.
+4. A game naming a season not in the catalog kept a card with no season, and adding the season moved nothing: a season added (or
+   a show's new slug) moves the games naming it, and one deleted moves its own version.
+5. Bumps over several games upserted in no fixed order, so two overlapping saves could deadlock (a 500): one lock order now.
+   0479's room bumps don't have the pattern (one row each, or a couch's room then the season's, always in that order): unchanged.
+6. A card's results stages took the first episode of a number with a stage, results-due the first of the number: the card reads
+   them through `stagedOf` itself.
+7. The version checks wrote real games, seats and people (rolled back): they make their own zt- world in the transaction
+   (version-world.js) and check that nothing outside it was written.
 
 **Proof.** (1) cards-proof.js on a throwaway copy of `rfl_nights` (production's games at the 2026-12-17 backup, slimmed, and the
 standard world): everyone with a seat (eight people) at every mark from 0 to one past their last episode and at everything as it
 comes, Home asked today's way twice and through cards three ways (made, served from the database by a server that never made it,
 served from memory): **492 answers, every one byte for byte today's**, today's read never moving under it; and again on the final code (how a
 server remembers lists changed after: one query in the steady state), marks 0, 5, 19 and all, 96 of 96. (2) card-versions.js:
-each Appendix A row written, then rewritten unchanged, with a card (and a kept mark) kept before each: **160 checks**, run by
-`npm test` and by rehearse-migrations.js on the Neon branch (check-card-versions.js). (3) cards-clock.js: every game's Home card at
-three marks made again at ten moments before its next one, the engine's clock moved: **921 cards, 9,170 moments, none changed
-early** (and 114 change a day or a week past it, so the check sees the clock).
+each Appendix A row written, then rewritten unchanged, with a card (and a kept mark) kept before each, on its own zt- world made
+inside the transaction (version-world.js), which then checks nothing outside it was written; and the order of each write's moves:
+**191 checks**, run by `npm test` and by rehearse-migrations.js on the Neon branch (check-card-versions.js). (3) cards-clock.js:
+every game's Home card at three marks made again at ten moments before its next one, the engine's clock moved: **921 cards, 9,170
+moments, none changed early** (and 114 change a day or a week past it, so the check sees the clock). After the review's fixes, on
+a fresh copy with 0480 as it now stands: (1) again **492 of 492 byte for byte**, (3) again 921 cards, 9,170 moments, none early.
 
 **Measured** (locally, a production build): Home's read (`/api/me/home`) as alex on the standard world, 64 games, **1,109 ms of CPU
 warm today, 47 to 62 through cards**; the first read with no cards kept (all 64 made) 500 to 730 ms. `cpu-cost.js visit`, the median
@@ -316,6 +342,11 @@ of three passes, today's code against `CARDS_HOME=on` (HOSTING.md's table has ev
 the same build costs what today's code does (the visit 3,938 ms, 1,359 KB: the passes' noise). What's left of Home's step: the
 screen's batch, 156 ms (the hub's standings 126 of it), and Next's ten prefetches of linked pages (2a's). visit-budget.json's ceilings
 are this run's now, and a rewrite never raises one (cpu-visit.js); the visit's server reads cards unless `CARDS_HOME=off`.
+After the review's fixes (the same visit twice, and once with `CARDS_HOME=off` on the same build in the same hour): through cards the
+visit 3,907 and 3,829 ms (open Home 953 and 922, 266 KB from the database), today's read 5,483 ms (open Home 2,859, 613 KB). This
+machine ran half again slower than the day before for the same code (today's read 3,938 to 5,483), so the run reads over the CPU
+ceilings (the show 2,047 and 2,203 against 1,739, the visit against 3,712) with the same calls and database bytes: the ceilings stand
+as they were, and BACKLOG 503 is a control for the check itself.
 
 **Storage:** a card's list is 551 bytes on average on production's own games (1.1 KB at most), a row 699 bytes; about one card a
 seat and game (old marks go a week on), so production's 30 seats take about 20 KB, and a thousand people in ten games each about
