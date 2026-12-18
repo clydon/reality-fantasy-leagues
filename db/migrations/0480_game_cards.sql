@@ -20,9 +20,10 @@ CREATE TABLE IF NOT EXISTS season_versions (season_id UUID PRIMARY KEY, v BIGINT
 CREATE TABLE IF NOT EXISTS user_versions (user_id TEXT PRIMARY KEY, v BIGINT NOT NULL DEFAULT 1);
 
 -- A card (src/lib/server/cards.ts). `seat`: the player's id, '' for someone with no seat (a watcher, a commissioner who doesn't play);
--- `mark`: what it's seen through (9999: everything as it comes). `engine`: what made it (cards-engine.ts, a hash of the code taken at
--- the build); a final card (a game over, nothing left to come) is served whatever made it. `next_at`: when the clock next changes it
--- (null: never). `season_id`: the season it was made on, whose version it's kept against (a game moved to another season moves its own
+-- `mark`: what it's seen through (9999: everything as it comes). `engine`: what made it (scripts/cards-engine.js, a hash of the code
+-- taken at the build); a final card (a game over, nothing left to come) is served whatever engine made it. `format`: cards.ts's
+-- CARDS_FORMAT, bumped by hand when a fix changes what old cards say: a card of another format is never served, final or not.
+-- `next_at`: when the clock next changes it (null: never). `season_id`: the season it was made on, whose version it's kept against (a game moved to another season moves its own
 -- version too). `list`: what a list of games needs of it (Home's moves, progress and results due); `view`: the whole GameView, for the
 -- screens that move over later (null until one does). Both `json`, not `jsonb`: kept as written, so a card served reads byte for byte
 -- as it did when it was made.
@@ -31,6 +32,7 @@ CREATE TABLE IF NOT EXISTS game_cards (
   seat TEXT NOT NULL,
   mark INT NOT NULL,
   engine TEXT NOT NULL,
+  format INT NOT NULL,
   season_id UUID,
   league_v BIGINT NOT NULL,
   season_v BIGINT NOT NULL,
@@ -43,12 +45,15 @@ CREATE TABLE IF NOT EXISTS game_cards (
 );
 
 -- Your mark, kept (step 3b): how far someone is on a season (guard.ts seenThrough), which today reads every game of theirs on it.
--- Served while their own version, the season's and their games' on it (`games`: each game and its version, hashed) still match and
--- `next_at` is still to come. `mark` 9999: everything as it comes.
+-- Served while their own version, the season's and their games' on it (`games`: each game and its version, hashed) still match,
+-- `next_at` is still to come, and the engine and format that worked it out are the ones running (as a card's: a release that changes
+-- how seenThrough works makes every mark again). `mark` 9999: everything as it comes.
 CREATE TABLE IF NOT EXISTS season_marks (
   user_id TEXT NOT NULL REFERENCES "user"(id) ON DELETE CASCADE,
   season_id UUID NOT NULL REFERENCES show_seasons(id) ON DELETE CASCADE,
   mark INT NOT NULL,
+  engine TEXT NOT NULL,
+  format INT NOT NULL,
   user_v BIGINT NOT NULL,
   season_v BIGINT NOT NULL,
   games TEXT NOT NULL,

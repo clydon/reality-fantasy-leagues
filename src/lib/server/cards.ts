@@ -31,12 +31,15 @@ import { frozenForChecks } from "./request-once";
 /** The mark of someone who sees everything as it comes. */
 export const ALL = 9999;
 
-/** Bumped by hand when a fix changes what old cards say (as compare-totals.js is used): every card is made again, final ones too. */
+/**
+ * Bumped by hand when a fix changes what old cards say (as compare-totals.js is used): every card and kept mark (marks.ts) is made
+ * again, final ones too. Kept and compared on its own: a final card is served whatever engine made it, never whatever format.
+ */
 export const CARDS_FORMAT = 1;
 
-// What made the cards this server makes: CARDS_FORMAT and the build's hash of the code (scripts/cards-engine.js, put in CARDS_ENGINE
-// by next.config.ts at the build). A script or test outside a build has none: its cards are "unbuilt".
-const ENGINE = `${CARDS_FORMAT}.${process.env.CARDS_ENGINE || "unbuilt"}`;
+/** What made the cards and marks this server makes: the build's hash of the code (scripts/cards-engine.js, put in CARDS_ENGINE by
+ *  next.config.ts at the build). A script or test outside a build has none: its cards are "unbuilt". */
+export const ENGINE = process.env.CARDS_ENGINE || "unbuilt";
 
 const SIX_HOURS = 6 * 3600_000;
 const MEMORY = 2000;
@@ -97,6 +100,35 @@ function remember(pair: string, mark: number, stamp: string, list: HomeList) {
 
 const pairKey = (leagueId: string, seat: string) => `${leagueId}|${seat}`;
 
+type Queryable = { query: typeof pool.query };
+
+/** A kept card as homeCards weighs it: never its list. */
+interface Kept {
+  league_id: string;
+  seat: string;
+  mark: number;
+  /** When it was made (microseconds), which names the list a server remembers. */
+  stamp: string;
+  lj: HomeList["lj"];
+  next_at: Date | null;
+  /** Its versions still match, and it's of this format and this engine made it, or it's final. */
+  current: boolean;
+}
+
+/** These seats' kept cards, each with whether it still holds (the clock aside: `next_at`). A seat's other marks come too. */
+export async function keptCards(pairs: { leagueId: string; seat: string }[], db: Queryable = pool): Promise<Kept[]> {
+  const { rows } = await db.query(
+    `SELECT c.league_id, c.seat, c.mark, (extract(epoch FROM c.made_at) * 1000000)::bigint::text AS stamp, c.list->'lj' AS lj, c.next_at,
+            (c.league_v = COALESCE(lv.v, 0) AND c.season_v = COALESCE(sv.v, 0) AND c.format = $4 AND (c.final OR c.engine = $3)) AS current
+       FROM unnest($1::uuid[], $2::text[]) AS k(league_id, seat)
+       JOIN game_cards c ON c.league_id = k.league_id AND c.seat = k.seat
+       LEFT JOIN league_versions lv ON lv.league_id = c.league_id
+       LEFT JOIN season_versions sv ON sv.season_id = c.season_id`,
+    [pairs.map((w) => w.leagueId), pairs.map((w) => w.seat), ENGINE, CARDS_FORMAT]
+  );
+  return rows as Kept[];
+}
+
 /**
  * Home's cards for these seats: each served from a kept card that still holds, else made and kept. By league and seat. A game that
  * doesn't exist has none.
@@ -106,15 +138,7 @@ export async function homeCards(wants: Want[]): Promise<Map<string, Got>> {
   if (!wants.length) return out;
   const pairs = [...new Map(wants.map((w) => [pairKey(w.leagueId, w.seat), w])).values()];
   // Which cards hold, without their lists: a seat's other marks (kept a week) and the lists this server has already cost nothing.
-  const { rows } = await pool.query(
-    `SELECT c.league_id, c.seat, c.mark, (extract(epoch FROM c.made_at) * 1000000)::bigint::text AS stamp, c.list->'lj' AS lj, c.next_at,
-            (c.league_v = COALESCE(lv.v, 0) AND c.season_v = COALESCE(sv.v, 0) AND (c.final OR c.engine = $3)) AS current
-       FROM unnest($1::uuid[], $2::text[]) AS k(league_id, seat)
-       JOIN game_cards c ON c.league_id = k.league_id AND c.seat = k.seat
-       LEFT JOIN league_versions lv ON lv.league_id = c.league_id
-       LEFT JOIN season_versions sv ON sv.season_id = c.season_id`,
-    [pairs.map((w) => w.leagueId), pairs.map((w) => w.seat), ENGINE]
-  );
+  const rows = await keptCards(pairs);
   const now = Date.now();
   const hits = new Map<Want, { mark: number; stamp: string }>();
   for (const w of pairs) {
@@ -197,13 +221,14 @@ async function makeCards(wants: Want[]): Promise<Map<string, Got>> {
   );
   if (keep.length) {
     const { rows } = await pool.query(
-      `INSERT INTO game_cards AS c (league_id, seat, mark, engine, season_id, league_v, season_v, next_at, final, list, made_at)
-       SELECT x.league_id, x.seat, x.mark, $2, x.season_id, x.league_v, x.season_v, x.next_at, x.final, x.list::json, clock_timestamp()
+      `INSERT INTO game_cards AS c (league_id, seat, mark, engine, format, season_id, league_v, season_v, next_at, final, list, made_at)
+       SELECT x.league_id, x.seat, x.mark, $2, $3, x.season_id, x.league_v, x.season_v, x.next_at, x.final, x.list::json, clock_timestamp()
          FROM json_to_recordset($1::json) AS x(league_id UUID, seat TEXT, mark INT, season_id UUID, league_v BIGINT, season_v BIGINT, next_at TIMESTAMPTZ, final BOOLEAN, list TEXT)
-       ON CONFLICT (league_id, seat, mark) DO UPDATE SET engine = EXCLUDED.engine, season_id = EXCLUDED.season_id, league_v = EXCLUDED.league_v,
-         season_v = EXCLUDED.season_v, next_at = EXCLUDED.next_at, final = EXCLUDED.final, list = EXCLUDED.list, view = NULL, made_at = EXCLUDED.made_at
+       ON CONFLICT (league_id, seat, mark) DO UPDATE SET engine = EXCLUDED.engine, format = EXCLUDED.format, season_id = EXCLUDED.season_id,
+         league_v = EXCLUDED.league_v, season_v = EXCLUDED.season_v, next_at = EXCLUDED.next_at, final = EXCLUDED.final, list = EXCLUDED.list, view = NULL,
+         made_at = EXCLUDED.made_at
        RETURNING league_id, seat, mark, (extract(epoch FROM made_at) * 1000000)::bigint::text AS stamp`,
-      [JSON.stringify(keep), ENGINE]
+      [JSON.stringify(keep), ENGINE, CARDS_FORMAT]
     );
     for (const r of rows) {
       const got = out.get(pairKey(r.league_id, r.seat));

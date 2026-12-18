@@ -1,3 +1,4 @@
+import { CARDS_FORMAT, ENGINE } from "./cards";
 import { pool } from "./db";
 import { EVERYTHING, seenThrough } from "./guard";
 import { LEAGUE_SEASON_JOIN } from "./league-season";
@@ -9,6 +10,8 @@ import { DEFAULT_RUNTIME_MIN, type SeasonSchedule } from "./schedule";
 //   - their own version (user_versions: their follows, spoiler settings, the games they've shown, their seats),
 //   - the season's (season_versions: its episodes and times, its events and their games),
 //   - their games on the season and each one's version (league_versions), hashed (`games`),
+//   - what worked it out: the engine (the build's hash of the code a card reaches, guard.ts's seenThrough and own-pace-seats.ts among
+//     it) and CARDS_FORMAT, as a card's (cards.ts), so a release that changes how a mark is worked out makes every mark again,
 //   - and its next moment: the season's next episode starting or ending, or its next sports game starting (a mark that keeps up by
 //     itself moves then, and a game begun can be one you've shown), never more than six hours off (a game shown counts for 60 days).
 // A miss works it out as seenThrough always has, and keeps it.
@@ -17,12 +20,24 @@ const SIX_HOURS = 6 * 3600_000;
 /** A mark of everything as it comes, as kept (an INT). */
 const ALL = 9999;
 
-/** How far this person is on each of these seasons (seenThrough's answer), from kept marks where they hold, else worked out and kept. */
-export async function seasonMarks(userId: string, seasonIds: string[], schedules: Map<string, SeasonSchedule | undefined>): Promise<Map<string, number>> {
-  const ids = [...new Set(seasonIds)];
-  const out = new Map<string, number>();
-  if (!ids.length) return out;
-  const { rows } = await pool.query(
+type Queryable = { query: typeof pool.query };
+
+/** A season's kept mark as seasonMarks weighs it, with the versions it would be kept against now. */
+interface Kept {
+  season_id: string;
+  games: string;
+  user_v: string;
+  season_v: string;
+  /** Null when none is kept. */
+  mark: number | null;
+  next_at: Date | null;
+  /** Kept, its versions still match, and this engine and format worked it out (the clock aside: `next_at`). */
+  current: boolean;
+}
+
+/** This person's kept marks on these seasons (one row a season, kept or not), each with whether it still holds. */
+export async function keptMarks(userId: string, seasonIds: string[], db: Queryable = pool): Promise<Kept[]> {
+  const { rows } = await db.query(
     `WITH games AS (
        SELECT ss.id AS season_id, md5(string_agg(l.id::text || ':' || COALESCE(lv.v, 0), ',' ORDER BY l.id)) AS games
          FROM league_memberships m JOIN leagues l ON l.id = m.league_id ${LEAGUE_SEASON_JOIN}
@@ -32,17 +47,26 @@ export async function seasonMarks(userId: string, seasonIds: string[], schedules
      SELECT x.id AS season_id, COALESCE(g.games, '') AS games, COALESCE((SELECT v FROM user_versions WHERE user_id = $1), 0)::text AS user_v,
             COALESCE(sv.v, 0)::text AS season_v, k.mark, k.next_at,
             (k.user_id IS NOT NULL AND k.user_v = COALESCE((SELECT v FROM user_versions WHERE user_id = $1), 0) AND k.season_v = COALESCE(sv.v, 0)
-              AND k.games = COALESCE(g.games, '')) AS current
+              AND k.games = COALESCE(g.games, '') AND k.engine = $3 AND k.format = $4) AS current
        FROM unnest($2::uuid[]) AS x(id)
        LEFT JOIN games g ON g.season_id = x.id
        LEFT JOIN season_versions sv ON sv.season_id = x.id
        LEFT JOIN season_marks k ON k.user_id = $1 AND k.season_id = x.id`,
-    [userId, ids]
+    [userId, seasonIds, ENGINE, CARDS_FORMAT]
   );
+  return rows as Kept[];
+}
+
+/** How far this person is on each of these seasons (seenThrough's answer), from kept marks where they hold, else worked out and kept. */
+export async function seasonMarks(userId: string, seasonIds: string[], schedules: Map<string, SeasonSchedule | undefined>): Promise<Map<string, number>> {
+  const ids = [...new Set(seasonIds)];
+  const out = new Map<string, number>();
+  if (!ids.length) return out;
+  const rows = await keptMarks(userId, ids);
   const now = Date.now();
-  const missed: (typeof rows)[number][] = [];
+  const missed: Kept[] = [];
   for (const r of rows) {
-    if (r.current && (r.next_at === null || new Date(r.next_at).getTime() > now)) out.set(r.season_id, r.mark === ALL ? EVERYTHING : r.mark);
+    if (r.current && r.mark !== null && (r.next_at === null || new Date(r.next_at).getTime() > now)) out.set(r.season_id, r.mark === ALL ? EVERYTHING : r.mark);
     else missed.push(r);
   }
   if (!missed.length) return out;
@@ -60,12 +84,12 @@ export async function seasonMarks(userId: string, seasonIds: string[], schedules
     return { user_id: userId, season_id: r.season_id, mark: Number.isFinite(mark) ? mark : ALL, user_v: r.user_v, season_v: r.season_v, games: r.games, next_at: Number.isFinite(nextAt) ? new Date(nextAt).toISOString() : null };
   });
   await pool.query(
-    `INSERT INTO season_marks (user_id, season_id, mark, user_v, season_v, games, next_at, made_at)
-     SELECT x.user_id, x.season_id, x.mark, x.user_v, x.season_v, x.games, x.next_at, now()
+    `INSERT INTO season_marks (user_id, season_id, mark, engine, format, user_v, season_v, games, next_at, made_at)
+     SELECT x.user_id, x.season_id, x.mark, $2, $3, x.user_v, x.season_v, x.games, x.next_at, now()
        FROM json_to_recordset($1::json) AS x(user_id TEXT, season_id UUID, mark INT, user_v BIGINT, season_v BIGINT, games TEXT, next_at TIMESTAMPTZ)
-     ON CONFLICT (user_id, season_id) DO UPDATE SET mark = EXCLUDED.mark, user_v = EXCLUDED.user_v, season_v = EXCLUDED.season_v, games = EXCLUDED.games,
-       next_at = EXCLUDED.next_at, made_at = EXCLUDED.made_at`,
-    [JSON.stringify(keep)]
+     ON CONFLICT (user_id, season_id) DO UPDATE SET mark = EXCLUDED.mark, engine = EXCLUDED.engine, format = EXCLUDED.format, user_v = EXCLUDED.user_v,
+       season_v = EXCLUDED.season_v, games = EXCLUDED.games, next_at = EXCLUDED.next_at, made_at = EXCLUDED.made_at`,
+    [JSON.stringify(keep), ENGINE, CARDS_FORMAT]
   );
   return out;
 }

@@ -35,6 +35,72 @@ test("card versions: what moves a game's, a season's and a person's, and what do
 
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src"), "@db": path.join(__dirname, "..", "db") } });
 
+/** `fn(client, world)` inside a transaction on the local database that's rolled back, on the version checks' own zt- world. */
+async function inWorld(t, fn) {
+  const { Pool } = require("pg");
+  const { versionWorld } = require("../scripts/dev-test/version-world");
+  const pool = new Pool({ connectionString: DB, max: 1 });
+  let c;
+  try {
+    c = await pool.connect();
+  } catch (e) {
+    await pool.end();
+    return t.skip(`local database not reachable: ${e.code || e.message}`);
+  }
+  try {
+    await c.query("BEGIN");
+    if (!(await c.query("SELECT to_regclass('game_cards') AS t")).rows[0].t) return t.skip("migration 0480 not applied here");
+    await fn(c, await versionWorld(c));
+  } finally {
+    await c.query("ROLLBACK").catch(() => {});
+    c.release();
+    await pool.end();
+  }
+}
+
+test("a kept card holds while its format is this one, final or not, and its engine is this one unless it's final (rolled back)", { skip: !LOCAL && "needs the local database" }, (t) =>
+  inWorld(t, async (c, w) => {
+    const { keptCards, CARDS_FORMAT, ENGINE } = jiti("../src/lib/server/cards.ts");
+    // Each kept as cards.ts keeps one, its versions as they stand: only the format, the engine and whether it's final differ.
+    const keep = (seat, format, engine, final) =>
+      c.query(
+        `INSERT INTO game_cards (league_id, seat, mark, engine, format, season_id, league_v, season_v, final, list)
+         SELECT $1, $2, 0, $3, $4, $5, COALESCE((SELECT v FROM league_versions WHERE league_id = $1), 0),
+                COALESCE((SELECT v FROM season_versions WHERE season_id = $5), 0), $6, '{}'`,
+        [w.league, seat, engine, format, w.season, final]
+      );
+    const cards = {
+      "made now": [CARDS_FORMAT, ENGINE, false],
+      "final, by another engine": [CARDS_FORMAT, "another", true],
+      "by another engine": [CARDS_FORMAT, "another", false],
+      "final, of the format before": [CARDS_FORMAT - 1, ENGINE, true],
+      "of the format before": [CARDS_FORMAT - 1, ENGINE, false],
+    };
+    for (const [seat, [format, engine, final]] of Object.entries(cards)) await keep(seat, format, engine, final);
+    const held = Object.fromEntries((await keptCards(Object.keys(cards).map((seat) => ({ leagueId: w.league, seat })), c)).map((r) => [r.seat, r.current]));
+    assert.deepEqual(held, { "made now": true, "final, by another engine": true, "by another engine": false, "final, of the format before": false, "of the format before": false });
+  }));
+
+test("a kept mark holds only while the engine and format that worked it out are this one's (rolled back)", { skip: !LOCAL && "needs the local database" }, (t) =>
+  inWorld(t, async (c, w) => {
+    const { keptMarks } = jiti("../src/lib/server/marks.ts");
+    const { CARDS_FORMAT, ENGINE } = jiti("../src/lib/server/cards.ts");
+    // Kept against the versions it would be kept against now (keptMarks says them when none is kept), by each engine and format.
+    const [now] = await keptMarks(w.user, [w.season], c);
+    assert.equal(now.current, false);
+    const holds = async (engine, format) => {
+      await c.query(
+        `INSERT INTO season_marks (user_id, season_id, mark, engine, format, user_v, season_v, games) VALUES ($1, $2, 3, $3, $4, $5, $6, $7)
+         ON CONFLICT (user_id, season_id) DO UPDATE SET engine = EXCLUDED.engine, format = EXCLUDED.format`,
+        [w.user, w.season, engine, format, now.user_v, now.season_v, now.games]
+      );
+      return (await keptMarks(w.user, [w.season], c))[0].current;
+    };
+    assert.equal(await holds(ENGINE, CARDS_FORMAT), true, "worked out by this engine and format");
+    assert.equal(await holds("another", CARDS_FORMAT), false, "worked out by another engine");
+    assert.equal(await holds(ENGINE, CARDS_FORMAT - 1), false, "of the format before");
+  }));
+
 test("a card's next moment: the earliest time still to come anywhere in what it was made from", () => {
   const { nextMoment } = jiti("../src/lib/server/cards.ts");
   const now = Date.parse("2026-12-18T12:00:00Z");

@@ -36,8 +36,8 @@ async function checkCards(c, check, note = () => {}) {
   // holds after it, by the same test the reads make: the card moves (it's made again) exactly when its versions do.
   const keepCard = (league) =>
     c.query(
-      `INSERT INTO game_cards (league_id, seat, mark, engine, season_id, league_v, season_v, list)
-       SELECT $1, 'zt', 0, 'zt', $2, COALESCE((SELECT v FROM league_versions WHERE league_id = $1), 0), COALESCE((SELECT v FROM season_versions WHERE season_id = $2), 0), '{}'
+      `INSERT INTO game_cards (league_id, seat, mark, engine, format, season_id, league_v, season_v, list)
+       SELECT $1, 'zt', 0, 'zt', 0, $2, COALESCE((SELECT v FROM league_versions WHERE league_id = $1), 0), COALESCE((SELECT v FROM season_versions WHERE season_id = $2), 0), '{}'
        ON CONFLICT (league_id, seat, mark) DO UPDATE SET league_v = EXCLUDED.league_v, season_v = EXCLUDED.season_v`,
       [league, at.season]
     );
@@ -52,8 +52,8 @@ async function checkCards(c, check, note = () => {}) {
                   LEFT JOIN league_versions lv ON lv.league_id = l.id WHERE m.user_id = $1 AND ss.id = $2`;
   const keepMark = () =>
     c.query(
-      `INSERT INTO season_marks (user_id, season_id, mark, user_v, season_v, games)
-       SELECT $1, $2, 0, COALESCE((SELECT v FROM user_versions WHERE user_id = $1), 0), COALESCE((SELECT v FROM season_versions WHERE season_id = $2), 0), COALESCE((${GAMES}), '')
+      `INSERT INTO season_marks (user_id, season_id, mark, engine, format, user_v, season_v, games)
+       SELECT $1, $2, 0, 'zt', 0, COALESCE((SELECT v FROM user_versions WHERE user_id = $1), 0), COALESCE((SELECT v FROM season_versions WHERE season_id = $2), 0), COALESCE((${GAMES}), '')
        ON CONFLICT (user_id, season_id) DO UPDATE SET user_v = EXCLUDED.user_v, season_v = EXCLUDED.season_v, games = EXCLUDED.games`,
       [at.user, at.season]
     );
