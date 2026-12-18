@@ -25,6 +25,7 @@ import { CouchMomentsCard } from "./couch-moments";
 import { GAME_NAMES } from "@/lib/server/league-season";
 import { paceReveal, usePaceReveal } from "./pace-plate";
 import { WatchedSheet } from "./up-next";
+import { rowReveal } from "./reveal-route";
 import { GifRow, GifStack, openGif, showLabel, type GifTarget } from "./react";
 import { CallResults } from "./calls";
 import { useGameDrill, type Door } from "./game-sheets";
@@ -132,9 +133,14 @@ export function Episodes({ seasonId, show }: { seasonId: string; show: ShowData 
   const listed = eps ? (show.streaming && !show.plays ? [...eps.episodes].reverse() : eps.episodes) : [];
   const list = paceRows.length ? [...paceRows, ...listed].sort((a, b) => b.number - a.number) : listed;
   const revealAt = eps?.reveal?.episode ?? pace?.n ?? null;
-  // Every Reveal asks first (the user, 2026-12-18): the episode waiting on you asks as the control's does (WatchedSheet).
+  // Every Reveal asks first (the user, 2026-12-18): the episode waiting on you asks as the control's does (WatchedSheet), and so does
+  // any other hidden row; one your own-pace games are on asks as theirs (rowReveal).
   const [asking, setAsking] = useState<number | null>(null);
-  const revealFrom = (n: number) => (eps?.reveal ? setAsking(eps.reveal.episode) : pace && n >= pace.n ? paced.start() : openReveal(n));
+  const revealFrom = (n: number) => {
+    const to = rowReveal(eps?.reveal?.episode ?? null, pace?.n ?? null, n);
+    if ("pace" in to) paced.start();
+    else setAsking(to.ask);
+  };
   const aside = show.streaming
     ? drop
       ? `${n ? `All ${n} drop` : "Drops"} ${dayOf(t!)}`

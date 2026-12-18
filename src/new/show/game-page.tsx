@@ -1,7 +1,8 @@
 "use client";
 
 import { useNow } from "../sports/scores";
-import { goToMove, madeLabel, movedIn, moveLabel, moveWordOf, PaceAsk } from "./pace-plate";
+import { catchingUpIn, goToMove, madeLabel, movedIn, moveLabel, moveWordOf, PaceAsk } from "./pace-plate";
+import { RevealAsk } from "./reveal-ask";
 import { epName, inShowWords } from "@/lib/game/show-words";
 import { useGameArt } from "./game-art";
 import { RuleText, sportLine } from "./rule-text";
@@ -9,7 +10,7 @@ import { useWithRoles } from "../sports/faces";
 import { CallPage } from "../sports/call-page";
 import { sportsTitle } from "@/lib/sports/game-title";
 import { SportGameCard, SportHowItPlays, SportPicks, sportOneQuestion } from "../sports/sport-game-page";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
 import { lockTime } from "../clock";
 import { setCouch, useHome, couches, gameAdmin, useAfterCouch, useAfterReveal, type OutPreview, useGameQuestions, useLeagueRoles, useLeagueTwist, useSeasonDraft, useSeasonGame, useSeasonWaivers, useCouchGames, useLeaguesNow, type GameView } from "../data";
@@ -316,28 +317,37 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
   // reveal is primary again with the move's line beside it.
   const moveWord = paced ? moveWordOf(wg) : null;
   const moveDue = !!moveWord && !movedIn(wg);
-  const [asking, setAsking] = useState(false);
+  // Every Reveal asks first (the user, 2026-12-18): with your move undone, have you started it (PaceAsk); with it in, watched all of
+  // it (RevealAsk, as Tonight's control asks).
+  const [asking, setAsking] = useState<"move" | "watched" | null>(null);
   const epShort = revealEp !== null ? epName(show.words, revealEp, "short") : "";
   const toMove = () => goToMove(wg, seasonId, nav.push);
+  const inFlight = useRef(false);
   const revealHere = async () => {
-    setAsking(false);
+    if (inFlight.current) return;
+    inFlight.current = true;
     setRevealing(true);
     try {
       await couches.catchUp(seasonId, couchId, wg.leagueId, revealEp!);
       await afterCouch();
+      setAsking(null);
       toast(sportLeague ? `${epName(show.words, revealEp!, "long")}'s results are in` : `${epName(show.words, revealEp!, "long")} revealed`);
     } catch (e) {
+      setAsking(null);
       toast.quiet((e as Error).message);
     } finally {
+      inFlight.current = false;
       setRevealing(false);
     }
   };
+  // How far it reaches: your other games at your own pace on the same episode are linked to this one and move with it (late-join.ts).
+  const along = paced ? (show.play ?? []).filter((x) => x.leagueId === wg.leagueId || (catchingUpIn(x) && x.catchUp!.week === revealEp)) : [];
   // A sport's week at your own pace (round e3n, carried in from e3b): its results are shown, not watched (a week is a dozen games),
   // and while the lineup is undone it comes first, the reveal plain under it.
   const reveal =
     week && (week.tone === "behind" || week.tone === "early") && revealEp !== null ? (
       <div className="mt-3" data-week-reveal>
-        <Btn tone={moveDue ? "optional" : "ink"} wide disabled={revealing} onClick={() => (paced ? (moveDue ? setAsking(true) : revealHere()) : nav.push(paths.reveal(seasonId, revealEp)))}>
+        <Btn tone={moveDue ? "optional" : "ink"} wide disabled={revealing} onClick={() => (paced ? setAsking(moveDue ? "move" : "watched") : nav.push(paths.reveal(seasonId, revealEp)))}>
           {revealing ? (sportLeague ? "Showing…" : "Revealing…") : paced ? (sportLeague ? `Show ${epShort}'s results` : `I've watched ${epShort} · Reveal`) : week.tone === "early" ? `Reveal ${epShort}'s early results` : `Reveal ${epShort}`}
         </Btn>
         <p className="mt-1.5 text-[13px] text-muted-foreground">{paced ? "Results for this game, at your own pace." : `One reveal for every game you play on ${show.header?.show.name ?? "this show"}.`}</p>
@@ -356,12 +366,29 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
           label: paced ? `I've watched ${epName(show.words, revealEp, "short")} · Reveal` : week.tone === "early" ? `Reveal ${epName(show.words, revealEp, "short")}'s early results` : `Reveal ${epName(show.words, revealEp, "short")}`,
           note: paced ? "this game only" : `one reveal for every game you play on ${show.header?.show.name ?? "this show"}`,
           busy: revealing,
-          go: () => (paced ? (moveDue ? setAsking(true) : void revealHere()) : nav.push(paths.reveal(seasonId, revealEp))),
+          go: () => (paced ? setAsking(moveDue ? "move" : "watched") : nav.push(paths.reveal(seasonId, revealEp))),
           move: moveDue && moveWord ? { label: moveLabel(moveWord, epShort), go: toMove } : null,
           made: !moveDue && moveWord ? { label: madeLabel(moveWord, epShort), go: toMove } : null,
         }
       : null;
-  const ask = paced ? <PaceAsk show={show} open={asking} onOpenChange={setAsking} ep={revealEp} missing={[wg]} busy={revealing} onReveal={() => void revealHere()} /> : null;
+  const ask = paced ? (
+    <>
+      <PaceAsk show={show} open={asking === "move"} onOpenChange={(o) => setAsking(o ? "move" : null)} ep={revealEp} missing={[wg]} busy={revealing} onReveal={() => void revealHere()} />
+      {revealEp !== null && (
+        <RevealAsk
+          open={asking === "watched"}
+          onOpenChange={(o) => setAsking(o ? "watched" : null)}
+          title={sportLeague ? `Ready for ${epName(show.words, revealEp, "long")}'s results?` : `Watched all of ${epName(show.words, revealEp, "long")}?`}
+          subtitle={wg.name}
+          data={{ "data-reveal-ask": revealEp }}
+          line={`${sportLeague ? "They show" : "Its results play"} next in ${along.length > 1 ? `your ${along.length} games` : wg.name}.`}
+          busy={revealing}
+          busyLabel={sportLeague ? "Showing…" : "Revealing…"}
+          onYes={() => void revealHere()}
+        />
+      )}
+    </>
+  ) : null;
   // On the couch, playing none of it (show games slice 3; the games read's watcher view): the league page with Join first.
   const watching = !g.you && !g.yourRole && !show.readOnly && !!show.couch;
   // The league page's one colour each (people-look.tsx), for it and its sheets; a sport's page too (BACKLOG 471, 12: Fan and Drive-by
