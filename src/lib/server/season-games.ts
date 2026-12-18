@@ -19,6 +19,9 @@ import { games, type Game } from "./show-space";
 import { kindOf } from "@/lib/game/spans";
 import { defaultNewMoments } from "@db/rulebooks.js";
 import { moveLead } from "./pick-lead";
+import { ALL, archiveCards, gamesCards, type HomeList } from "./cards";
+import { seasonMarks } from "./marks";
+import { seasonSchedules } from "./schedule";
 
 // Your games on a season, for the new design's show space (docs/PLAN-new-design.md step 1; GET
 // /api/seasons/[id]/games): each one's moves, table, rules and cast as you may see them (game-view.ts), from your
@@ -416,33 +419,59 @@ export interface SeasonRecord {
  * isn't in it yet (it's on the Games tab, running for you). Each read in full and kept small here: a finished game costs about 10 ms
  * (no sheet, no marks), so nothing is stored for it (the plan's E2 notes why).
  */
-export async function seasonArchive(
-  user: SessionUser,
-  seasonId: string,
-  couchId: string | null,
-  o: { before?: number | null; limit?: number; kind?: string | null; record?: boolean } = {}
-): Promise<{ seenThrough: number | null; games: ArchivedGame[]; more: boolean; next: number | null; kinds?: { kind: string; n: number }[]; record?: SeasonRecord }> {
-  const limit = Math.max(1, Math.min(50, Number.isInteger(o.limit) ? (o.limit as number) : 20));
-  const listed = await listHere(user, seasonId, couchId);
-  const { seen, states } = listed;
-  // Round 3: one kind of game (its name: "Prediction Sheet"), for the archive's chips.
-  const list = o.kind ? listed.list.filter((g) => kindOf(g.name) === o.kind) : listed.list;
-  // One marks memo across the read's views (the review, B3: each account's mark read once).
+export type Archive = { seenThrough: number | null; games: ArchivedGame[]; more: boolean; next: number | null; kinds?: { kind: string; n: number }[]; record?: SeasonRecord };
+export type ArchiveAsk = { before?: number | null; limit?: number; kind?: string | null; record?: boolean };
+
+export async function seasonArchive(user: SessionUser, seasonId: string, couchId: string | null, o: ArchiveAsk = {}): Promise<Archive> {
+  return archiveFrom(todaySource(user, seasonId, await listHere(user, seasonId, couchId)), o);
+}
+
+/** What the archive reads of your games on a season: the listing, your season mark, each game's word on whether it's over as far as
+ *  you've seen (from its state as stored: overByMark, endedOf) and, for those it asks, each one read in full (in the listing's order). */
+interface ArchiveSource {
+  seen: number;
+  list: Game[];
+  /** Whether a game is over at your mark from its stored state, and where it ended; undefined for one you've no seat in or no state of. */
+  said(leagueId: string): { over: boolean | null; ended: number } | undefined;
+  /** These games read in full, in the listing's order: each one's view and where its walked state ended. One that can't be read isn't. */
+  views(ids: ReadonlySet<string>): Promise<{ id: string; view: GameView; ended: number }[]>;
+}
+
+/** The archive's source read today's way, from your games listed (listHere). One marks memo across its views (the review, B3: each
+ *  account's mark read once). */
+function todaySource(user: SessionUser, seasonId: string, listed: Listed): ArchiveSource {
   const memo: MarkMemo = new Map();
+  return {
+    seen: listed.seen,
+    list: listed.list,
+    said: (id) => {
+      const seat = listed.seats.mine.get(id);
+      const state = listed.states.get(id);
+      return seat && state ? { over: overByMark(state, markFor(state, seat, listed.seen)), ended: endedOf(state) } : undefined;
+    },
+    views: async (ids) =>
+      (await viewsOf(user, seasonId, await readHere(user, listed, (_s, _m, id) => ids.has(id)), memo)).map(({ h, view }) => ({ id: h.game.leagueId, view, ended: endedOf(h.state) })),
+  };
+}
+
+async function archiveFrom(src: ArchiveSource, o: ArchiveAsk): Promise<Archive> {
+  const limit = Math.max(1, Math.min(50, Number.isInteger(o.limit) ? (o.limit as number) : 20));
+  const { seen } = src;
+  // Round 3: one kind of game (its name: "Prediction Sheet"), for the archive's chips.
+  const list = o.kind ? src.list.filter((g) => kindOf(g.name) === o.kind) : src.list;
+  const nameOf = new Map(src.list.map((g) => [g.leagueId, g.name]));
   // Which games are over for you, and where each ended, from their states (overByMark); those the state can't settle read in full.
   const over: { id: string; name: string; ended: number; view?: GameView }[] = [];
   const unsure = new Set<string>();
   for (const g of list) {
-    const seat = listed.seats.mine.get(g.leagueId);
-    const state = states.get(g.leagueId);
-    if (!seat || !state) continue;
-    const said = overByMark(state, markFor(state, seat, seen));
-    if (said === true) over.push({ id: g.leagueId, name: g.name, ended: endedOf(state) });
-    else if (said === null) unsure.add(g.leagueId);
+    const said = src.said(g.leagueId);
+    if (!said) continue;
+    if (said.over === true) over.push({ id: g.leagueId, name: g.name, ended: said.ended });
+    else if (said.over === null) unsure.add(g.leagueId);
   }
   if (unsure.size) {
-    for (const { h, view } of await viewsOf(user, seasonId, await readHere(user, listed, (_s, _m, id) => unsure.has(id)), memo)) {
-      if (view.over) over.push({ id: h.game.leagueId, name: h.game.name, ended: endedOf(h.state), view });
+    for (const { id, view, ended } of await src.views(unsure)) {
+      if (view.over) over.push({ id, name: nameOf.get(id) ?? "", ended, view });
     }
   }
   const page0 = over.filter((x) => o.before == null || x.ended < o.before).sort((a, b) => b.ended - a.ended || a.name.localeCompare(b.name));
@@ -451,15 +480,15 @@ export async function seasonArchive(
   while (n < page0.length && page0[n].ended === page0[n - 1].ended) n++;
   const page = page0.slice(0, n);
   const toRead = new Set(page.filter((x) => !x.view).map((x) => x.id));
-  const read = toRead.size ? await viewsOf(user, seasonId, await readHere(user, listed, (_s, _m, id) => toRead.has(id)), memo) : [];
-  const viewOf = new Map<string, GameView>([...page.filter((x) => x.view).map((x) => [x.id, x.view as GameView] as const), ...read.map(({ h, view }) => [h.game.leagueId, view] as const)]);
+  const read = toRead.size ? await src.views(toRead) : [];
+  const viewOf = new Map<string, GameView>([...page.filter((x) => x.view).map((x) => [x.id, x.view as GameView] as const), ...read.map(({ id, view }) => [id, view] as const)]);
   const games: ArchivedGame[] = [];
   for (const x of page) {
     const g = viewOf.get(x.id);
     if (!g || !g.over) continue;
     games.push(archivedOf(g, x.ended));
   }
-  const out: { seenThrough: number | null; games: ArchivedGame[]; more: boolean; next: number | null; kinds?: { kind: string; n: number }[]; record?: SeasonRecord } = {
+  const out: Archive = {
     seenThrough: Number.isFinite(seen) ? seen : null,
     games,
     more: page0.length > n,
@@ -470,8 +499,8 @@ export async function seasonArchive(
   // person; and every kind over for you, for the chips.
   if (o.record) {
     const rest = new Set(over.filter((x) => !viewOf.has(x.id) && !x.view).map((x) => x.id));
-    const more = rest.size ? await viewsOf(user, seasonId, await readHere(user, listed, (_s, _m, id) => rest.has(id)), memo) : [];
-    const all = new Map<string, GameView>([...viewOf, ...over.filter((x) => x.view).map((x) => [x.id, x.view as GameView] as const), ...more.map(({ h, view }) => [h.game.leagueId, view] as const)]);
+    const more = rest.size ? await src.views(rest) : [];
+    const all = new Map<string, GameView>([...viewOf, ...over.filter((x) => x.view).map((x) => [x.id, x.view as GameView] as const), ...more.map(({ id, view }) => [id, view] as const)]);
     const people = new Map<string, SeasonRecord["people"][number]>();
     const rows: SeasonRecord["games"] = [];
     for (const x of over) {
@@ -489,11 +518,10 @@ export async function seasonArchive(
     }
     out.record = { people: [...people.values()], games: rows };
     const kinds = new Map<string, number>();
-    for (const g of listed.list) {
-      const seat = listed.seats.mine.get(g.leagueId);
-      const state = states.get(g.leagueId);
-      if (!seat || !state) continue;
-      const said = all.get(g.leagueId)?.over ?? overByMark(state, markFor(state, seat, seen));
+    for (const g of src.list) {
+      const stored = src.said(g.leagueId);
+      if (!stored) continue;
+      const said = all.get(g.leagueId)?.over ?? stored.over;
       if (said === true) kinds.set(kindOf(g.name), (kinds.get(kindOf(g.name)) ?? 0) + 1);
     }
     out.kinds = [...kinds].map(([kind, n]) => ({ kind, n })).sort((a, b) => b.n - a.n || a.kind.localeCompare(b.kind));
@@ -551,7 +579,7 @@ export function viewWithCalls(user: SessionUser, seasonId: string, h: GameHere, 
   return once(key, () => readViewWithCalls(user, seasonId, h, memo));
 }
 
-async function readViewWithCalls(user: SessionUser, seasonId: string, h: GameHere, memo?: MarkMemo): Promise<GameView> {
+async function readViewWithCalls(user: SessionUser, seasonId: string, h: GameHere, memo?: MarkMemo, caught?: () => void): Promise<GameView> {
   // Read-only: the couch's calls and lines, and no card, call or sheet of yours (none is dealt).
   const o = { state: h.state, couchId: h.game.couchId, seasonId, playerId: h.readOnly ? null : h.playerId, userId: user.id, mark: h.mark, userOf: h.userOf };
   // Step R1 part 2: which it reads is in the game's pieces (how it scores: its answers, bingo lines or the show's calls).
@@ -562,11 +590,15 @@ async function readViewWithCalls(user: SessionUser, seasonId: string, h: GameHer
   const rows = asks ? (h.answers ?? (await storedAnswers(h.game.leagueId).catch(() => undefined))) : undefined;
   const calls = await (asks ? leagueAnswers({ ...o, leagueId: h.game.leagueId, rows }) : pieces.hasBingo ? leagueBingo(o) : leagueCalls(o)).catch((e) => {
     console.error(`[season-games] calls ${h.game.leagueId}:`, e);
+    caught?.();
     return null;
   });
   // Anyone playing it at their own pace (docs/PLAN-own-pace-games.md): their marks, for whoever the couch is waiting on; a game over
   // for you too (someone else's late move can still change it: lateWaiting). Each account's read once across a read (memo, E2).
-  const marks = await paceMarks(h.game.leagueId, h.state, undefined, memo).catch(() => new Map<string, number>());
+  const marks = await paceMarks(h.game.leagueId, h.state, undefined, memo).catch(() => {
+    caught?.();
+    return new Map<string, number>();
+  });
   // How it plays says when a moment the show adds counts (BACKLOG 243): the game's choice, else the show's default.
   const ref = h.state.settings.rulebook && !h.state.settings.newMoments ? { ...h.ref, newMoments: await showNewMoments(seasonId) } : h.ref;
   const view = gameView(ref, h.state, h.readOnly ? null : h.playerId, h.mark, h.userOf, calls ?? undefined, { marks, watcher: !!h.watcher, aheadBlind: !!h.aheadBlind });
@@ -588,12 +620,17 @@ async function readViewWithCalls(user: SessionUser, seasonId: string, h: GameHer
   const phase = StateLogic.startPhase(h.state);
   if (phase) view.phase = (await leaguePhases(pool, h.game.leagueId, seasonId)).find((p) => p.id === phase)?.name ?? phase;
   // The number that leads a pick or a lineup (docs/PLAN-player-stats.md 1.3): from the spec and the game's rulebook, the server's choice.
-  if (!h.readOnly && ((view.pick && view.pick.open) || view.lineup)) view.lead = await moveLead(h.game.leagueId, h.state, view.name).catch(() => null);
+  if (!h.readOnly && ((view.pick && view.pick.open) || view.lineup))
+    view.lead = await moveLead(h.game.leagueId, h.state, view.name).catch(() => {
+      caught?.();
+      return null;
+    });
   // A sheet of questions to answer now (step A4 part 2): a game of questions', or a draft's finale predictions (answers.ts), or
   // (step C2 part 4c) its own questions. None once it's over as far as you've seen (nothing's open: sheetOf says null; E2).
   if (!h.readOnly && !view.over && (asks || StateLogic.finaleOfGame(h.state))) {
     view.sheet = await sheetOf(user, seasonId, h, undefined, rows).catch((e) => {
       console.error(`[season-games] sheet ${h.game.leagueId}:`, e);
+      caught?.();
       return null;
     });
     // Round 3's night row: who has answered this episode's questions (a seat with any answer for it), never what they answered.
@@ -605,6 +642,262 @@ async function readViewWithCalls(user: SessionUser, seasonId: string, h: GameHer
 
 function refOf(g: Game): GameRefIn {
   return { leagueId: g.leagueId, name: g.name, gameType: g.gameType, gameName: g.gameName, yourRole: g.yourRole, solo: g.solo, archived: g.archived, ownPace: g.ownPace, stageOf: g.stageOf, runnerIds: g.runnerIds };
+}
+
+// The Games tab and the archive through cards (docs/PLAN-settle-once.md step 3, "the Games tab and the archive"; CARDS_GAMES): a card's
+// `games` part (cards.ts HomeList) keeps what their reads take of a game at a seat and mark, and its whole view goes in the card's own
+// column (game_cards.view), without the listing's fields: the read puts them back in front, in refOf's order, so the answer is today's
+// byte for byte. A game read today's way, the card saying so or the read: anyone at their own pace, in stages, Weekly Calls, Weekly
+// Bingo or a pool settled by calls, a part that failed; a seat you share whose first account isn't you (the view's sheet, trivia plays
+// and faces are its first account's); a game with no card. Today's way is today's code (gamesHere with `only` set to those games).
+
+/** What the Games tab and the archive take of a game at one seat and mark, besides its view (cards.ts HomeList `games`). */
+export interface GamesPart {
+  /** Read today's way, never from the card: "pace", someone plays it at their own pace (its view waits on the others' marks, which move
+   *  only their own person: BACKLOG 508; and the listing readies a sport's such game before it reads your mark); "stages", a game in
+   *  stages (its stages' games); "calls", Weekly Calls, Weekly Bingo or a pool settled by calls (settled by what the couch says: BACKLOG
+   *  507); "failed", making it failed (logged): read today's way, as if it had no card. */
+  today: "pace" | "stages" | "calls" | "failed" | null;
+  /** The listing's fields the view was made with (the name leads a move, a public pool's table is its top, who runs it names the draft's
+   *  wait): the read reads the game today's way where its listing says otherwise. */
+  made: { name: string; solo: GameRefIn["solo"]; runnerIds: string[] } | null;
+  /** From the state as stored, at the card's mark: whether it's over (overByMark), whether it has a span, where it ended (endedOf). */
+  over: boolean | null;
+  span: boolean;
+  ended: number;
+  /** What the running filter and the archive read of the view, kept small. */
+  seen: SeenView | null;
+}
+
+/** A game's view as the running filter, the archive's rows and its record read it (archivedOf, seasonArchive's record), and where its
+ *  walked state ended. */
+export interface SeenView {
+  over: boolean;
+  from: number | null;
+  to: number | null;
+  players: number;
+  ended: number;
+  table: { place: number; rank: string; total: number; you: boolean; name: string; userId: string | null; playerId: string; bot: boolean; wins: number }[];
+  you: { rank: string; place: number; total: number } | null;
+}
+
+/** Why a game is read today's way on the Games tab and the archive, from its state (GamesPart `today`); null: it's carded. */
+function gamesToday(state: LeagueState): GamesPart["today"] {
+  const G = StateLogic.GhostLogic;
+  const pieces = StateLogic.piecesOf(state);
+  if (G.ownPace(state) || (state.players ?? []).some((p) => G.playsOwnPace(state, p.id))) return "pace";
+  if (StateLogic.StageLogic.on(state)) return "stages";
+  // viewWithCalls' calls: a game of questions' answers; else bingo's, or the show's calls (Weekly Calls, or a pool settled by them).
+  if (!keepsAnswers(state) && (pieces.hasBingo || pieces.hasCalls || StateLogic.pickEmCallsOn(state))) return "calls";
+  return null;
+}
+
+/** The listing's fields (refOf's), which a card's view leaves out and the read puts back in front. */
+const REF_KEYS = new Set(Object.keys(refOf({} as Game)));
+
+/**
+ * A card's part for the Games tab and the archive (cards.ts homeList), for one seat at one mark (null: everything): from the state as
+ * stored (`state`; where the card's making settled it, `was`, the state today's read finds, and then `caught`), and the view their read
+ * makes (readViewWithCalls) of the game readied and walked (`ready`, shared with the sports results' part), with the listing's fields
+ * placeholders but those it reads (its name, solo and who runs it, as the listing has them), for the seat's first account (`holders`, in
+ * seatsIn's order: its sheet, its trivia plays, its face on the table). The view goes back as its JSON without the listing's fields.
+ */
+export async function gamesCard(
+  leagueId: string,
+  state: LeagueState,
+  seat: string,
+  mark: number | null,
+  o: {
+    seasonId: string | null;
+    couchId: string | null;
+    name: string;
+    solo: GameRefIn["solo"];
+    runnerIds: string[];
+    holders: Record<string, string[]>;
+    ready: () => Promise<{ state: LeagueState; answers?: AnswerRow[] }>;
+    was?: { state: LeagueState; mark: number | null };
+  }
+): Promise<{ part: GamesPart; view: string | null; caught: boolean }> {
+  let caught = false;
+  const storedOf = (s: LeagueState, m: number | null) => ({ over: overByMark(s, m), span: StateLogic.endEpisode(s) !== null, ended: endedOf(s) });
+  let stored = storedOf(state, mark);
+  if (o.was) {
+    const w = storedOf(o.was.state, o.was.mark);
+    if (w.over !== stored.over || w.span !== stored.span || w.ended !== stored.ended) {
+      stored = w;
+      caught = true;
+    }
+  }
+  const holder = o.holders[seat]?.[0];
+  const today = gamesToday(state) ?? (o.seasonId && holder ? null : "failed");
+  if (today) return { part: { today, made: null, ...stored, seen: null }, view: null, caught };
+  let walked: { state: LeagueState; answers?: AnswerRow[] };
+  try {
+    walked = await o.ready();
+  } catch (e) {
+    console.error(`[season-games] league ${leagueId}:`, e);
+    return { part: { today: "failed", made: null, ...stored, seen: null }, view: null, caught: true };
+  }
+  const made = { name: o.name, solo: o.solo, runnerIds: o.runnerIds };
+  const ref: GameRefIn = { leagueId, name: o.name, gameType: "", gameName: "", yourRole: null, solo: o.solo, runnerIds: o.runnerIds };
+  const h: GameHere = {
+    game: { leagueId, couchId: o.couchId, name: o.name } as Game,
+    ref,
+    state: walked.state,
+    playerId: seat,
+    mark,
+    userOf: (p) => o.holders[p]?.[0] ?? null,
+    ...(walked.answers ? { answers: walked.answers } : {}),
+  };
+  const view = await readViewWithCalls({ id: holder } as SessionUser, o.seasonId as string, h, undefined, () => (caught = true));
+  const seen: SeenView = {
+    over: view.over,
+    from: view.from,
+    to: view.to,
+    players: view.players,
+    ended: endedOf(walked.state),
+    table: view.table.map((r) => ({ place: r.place, rank: r.rank, total: r.total, you: r.you, name: r.name, userId: r.userId ?? null, playerId: r.playerId, bot: !!r.bot, wins: r.record?.wins ?? 0 })),
+    you: view.you ? { rank: view.you.rank, place: view.you.place, total: view.you.total } : null,
+  };
+  const rest = Object.fromEntries(Object.entries(view).filter(([k]) => !REF_KEYS.has(k)));
+  return { part: { today: null, made, ...stored, seen }, view: JSON.stringify(rest), caught };
+}
+
+/** How the Games tab or the archive reads cards: `readOnly` for an admin looking as someone (cards.ts Reading), and `where`, filled with
+ *  each game's card as the shadow's log names it ("game=… seat=… mark=…"). */
+export interface GamesVia {
+  readOnly?: boolean;
+  where?: Map<string, string>;
+}
+
+/** A game served from its card: its mark, its part, and its view (the Games tab's). */
+interface Carded {
+  mark: number;
+  part: GamesPart & { seen: SeenView };
+  view: string | null;
+}
+
+/** Your games on a season as the Games tab and the archive list them (listHere's: a call left out), and those at their own pace. */
+async function listedOnly(user: SessionUser, seasonId: string, couchId: string | null): Promise<{ list: Game[]; paced: Set<string> }> {
+  const list = (await games(user.id, couchId ? { couchIds: [couchId], seasonId, withSolo: true } : { mine: true, seasonId })).filter((g) => g.yourRole && !g.liveCall);
+  return { list, paced: new Set(list.filter((g) => g.ownPace).map((g) => g.leagueId)) };
+}
+
+/** These games' cards for you (each seat yours: seatsIn's, the last of yours), at your marks (kept marks: marks.ts, as the hub's), and
+ *  which of them is served from its card (the rest read today's way). */
+async function cardsHere(user: SessionUser, seasonId: string, list: Game[], via: GamesVia, screen: "games" | "archive") {
+  const ids = list.map((g) => g.leagueId);
+  const [seated, marks] = await Promise.all([
+    ids.length
+      ? pool.query("SELECT league_id, player_id, results_seen_through FROM league_memberships WHERE league_id = ANY($1::uuid[]) AND user_id = $2 ORDER BY seat_slot, created_at", [ids, user.id])
+      : { rows: [] },
+    seasonSchedules([seasonId]).then((schedules) => seasonMarks(user.id, [seasonId], schedules, { readOnly: via.readOnly })),
+  ]);
+  const seat = new Map<string, Seat>();
+  for (const r of seated.rows) if (r.player_id) seat.set(r.league_id, { playerId: r.player_id, marked: r.results_seen_through });
+  const seen = marks.get(seasonId) ?? 0;
+  const wants = list
+    .filter((g) => seat.has(g.leagueId))
+    .map((g) => {
+      const mine = seat.get(g.leagueId)!;
+      return { leagueId: g.leagueId, seat: mine.playerId, markOf: (lj: HomeList["lj"]) => markOver(lj && { catchingUp: lj.catchingUp, startEpisode: lj.start }, mine, seen) ?? ALL };
+    });
+  const cards = await (screen === "games" ? gamesCards : archiveCards)(wants, { readOnly: via.readOnly });
+  const carded = new Map<string, Carded>();
+  for (const g of list) {
+    const mine = seat.get(g.leagueId);
+    const c = mine ? cards.get(`${g.leagueId}|${mine.playerId}`) : undefined;
+    const p = c?.list.games;
+    if (!mine || !c || !p || p.today || !p.made || !p.seen) continue;
+    // A seat you share whose first account isn't you: its view is theirs.
+    const holders = c.list.progress.holders[mine.playerId];
+    if (holders && holders[0] !== user.id) continue;
+    if (p.made.name !== g.name || p.made.solo !== g.solo || JSON.stringify(p.made.runnerIds) !== JSON.stringify(g.runnerIds)) continue;
+    if (screen === "games" && !c.view) continue;
+    via.where?.set(g.leagueId, `game=${g.leagueId} seat=${mine.playerId} mark=${c.mark === ALL ? "all" : c.mark}`);
+    carded.set(g.leagueId, { mark: c.mark, part: p as Carded["part"], view: c.view ?? null });
+  }
+  return { seat, seen, carded };
+}
+
+/**
+ * The Games tab through cards (seasonGames' answer, `running` as it asks): your games on the season, each served from its card's view
+ * with the listing's fields put back, or read today's way (seasonGames with `only` set to them): those at their own pace first (the
+ * listing readies a sport's such game before it reads your mark), then the others the cards say. The running read's choice made as
+ * gamesHere's and seasonGames' are, from the card: a finished game with a span of its own left out by its stored state (a stage never),
+ * then by its view (`over`, `to`).
+ */
+export async function seasonGamesViaCards(user: SessionUser, seasonId: string, couchId: string | null, o: { running?: boolean }, via: GamesVia): Promise<{ seenThrough: number | null; games: GameView[] }> {
+  const { list, paced } = await listedOnly(user, seasonId, couchId);
+  const first = paced.size ? await seasonGames(user, seasonId, couchId, null, { running: o.running, only: paced }) : null;
+  const rest = list.filter((g) => !paced.has(g.leagueId));
+  const { seat, seen, carded } = await cardsHere(user, seasonId, rest, via, "games");
+  const todays = new Set(rest.filter((g) => seat.has(g.leagueId) && !carded.has(g.leagueId)).map((g) => g.leagueId));
+  const then = todays.size ? await seasonGames(user, seasonId, couchId, null, { running: o.running, only: todays }) : null;
+  const read = new Map([...(first?.games ?? []), ...(then?.games ?? [])].map((v) => [v.leagueId, v]));
+  const out: GameView[] = [];
+  for (const g of list) {
+    const had = read.get(g.leagueId);
+    if (had) {
+      out.push(had);
+      continue;
+    }
+    const c = carded.get(g.leagueId);
+    if (!c || !c.view) continue;
+    if (o.running && !g.stageOf && c.part.span && c.part.over === true) continue;
+    if (o.running && c.part.seen.over && c.part.seen.to !== null && !g.stageOf) continue;
+    out.push({ ...refOf(g), ...JSON.parse(c.view) } as GameView);
+  }
+  return { seenThrough: Number.isFinite(seen) ? seen : null, games: out };
+}
+
+/**
+ * The archive through cards (seasonArchive's answer): each game's word on whether it's over, where it ended and its view kept small from
+ * its card, or read today's way (listHere with `only` set to them): those at their own pace first, then the others the cards say.
+ */
+export async function seasonArchiveViaCards(user: SessionUser, seasonId: string, couchId: string | null, o: ArchiveAsk, via: GamesVia): Promise<Archive> {
+  const { list, paced } = await listedOnly(user, seasonId, couchId);
+  const first = paced.size ? await listHere(user, seasonId, couchId, paced) : null;
+  const { seat, seen, carded } = await cardsHere(user, seasonId, list.filter((g) => !paced.has(g.leagueId)), via, "archive");
+  const todays = new Set(list.filter((g) => paced.has(g.leagueId) || (seat.has(g.leagueId) && !carded.has(g.leagueId))).map((g) => g.leagueId));
+  // Those at their own pace were readied by the first listing; the second reads them again with the rest.
+  const today = todays.size ? todaySource(user, seasonId, first && todays.size === paced.size ? first : await listHere(user, seasonId, couchId, todays)) : null;
+  const byId = new Map(list.map((g) => [g.leagueId, g]));
+  const viewOf = (g: Game, c: Carded): GameView =>
+    ({
+      leagueId: g.leagueId,
+      name: g.name,
+      gameName: g.gameName,
+      from: c.part.seen.from,
+      to: c.part.seen.to,
+      players: c.part.seen.players,
+      over: c.part.seen.over,
+      table: c.part.seen.table.map(({ wins, ...r }) => ({ ...r, record: { wins } })),
+      you: c.part.seen.you,
+    }) as unknown as GameView;
+  return archiveFrom(
+    {
+      seen,
+      list,
+      said: (id) => {
+        const c = carded.get(id);
+        return c ? { over: c.part.over, ended: c.part.ended } : today?.said(id);
+      },
+      views: async (ids) => {
+        const rest = new Set([...ids].filter((id) => !carded.has(id)));
+        const read = new Map(rest.size && today ? (await today.views(rest)).map((r) => [r.id, r]) : []);
+        const out: { id: string; view: GameView; ended: number }[] = [];
+        for (const g of list) {
+          if (!ids.has(g.leagueId)) continue;
+          const c = carded.get(g.leagueId);
+          if (c) out.push({ id: g.leagueId, view: viewOf(byId.get(g.leagueId)!, c), ended: c.part.seen.ended });
+          else if (read.has(g.leagueId)) out.push(read.get(g.leagueId)!);
+        }
+        return out;
+      },
+    },
+    o
+  );
 }
 
 /**

@@ -1,8 +1,8 @@
 // Step 3's clock check (docs/PLAN-settle-once.md 3c): a card is served until its next moment (`next_at`), so nothing it says may change
 // before then with nothing written, nor may anything come due that a look would settle (a miss settles its game first: league-read.ts
 // settleLeague; a card served instead settles nothing). For every game on a database, every seat (and no seat) at a few marks (0, the
-// last with results, and everything as it comes), each card, Home's part, the hub's and the sports results' (cards.ts homeList, with what its making reads
-// beside the state: cardContexts) is made now
+// last with results, and everything as it comes), each card, Home's part, the hub's, the sports results' and the Games tab's with its view (cards.ts homeList, with what its making
+// reads beside the state: cardContexts) is made now
 // and again at moments before its next one: a minute, ten, an hour, halfway, a second before, and five more at random; and at each,
 // whether the game has anything to settle (settleDue), where it had nothing now. The engine's clock is moved by a stand-in Date
 // (Date.now and new Date()); what the database works out with its own now() isn't moved (a sports game's lock read in SQL), so this
@@ -87,6 +87,8 @@ function firstDifference(a, b, at = "") {
     return dues.get(k);
   };
   let cards = 0;
+  // What a card says: its list, and the Games tab's view (its own column).
+  const said = (made) => JSON.parse(JSON.stringify({ list: made.list, view: made.view ? JSON.parse(made.view) : null }));
   let checks = 0;
   let bad = 0;
   let settling = 0;
@@ -120,7 +122,7 @@ function firstDifference(a, b, at = "") {
           held = now + d;
           const later = await homeList(g.id, state, seat, () => mark, { ...ctx.of, now: now + d });
           checks++;
-          const changed = firstDifference(JSON.parse(JSON.stringify(first.list)), JSON.parse(JSON.stringify(later.list)));
+          const changed = firstDifference(said(first), said(later));
           const where = changed ?? (!dueNow && (await dueAt(g.id, state, now + d)) ? "settle" : null);
           if (where) {
             bad++;
@@ -134,7 +136,7 @@ function firstDifference(a, b, at = "") {
           for (const d of [span + 86_400_000, span + 7 * 86_400_000]) {
             held = now + d;
             const later = await homeList(g.id, state, seat, () => mark, { ...ctx.of, now: now + d });
-            if (firstDifference(JSON.parse(JSON.stringify(first.list)), JSON.parse(JSON.stringify(later.list)))) {
+            if (firstDifference(said(first), said(later))) {
               past++;
               break;
             }

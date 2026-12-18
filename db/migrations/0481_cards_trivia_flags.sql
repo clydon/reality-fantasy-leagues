@@ -26,6 +26,9 @@ CREATE TRIGGER cards_bump_moved AFTER UPDATE ON trivia_flags FOR EACH ROW
   WHEN ((OLD.question_id, OLD.user_id) IS DISTINCT FROM (NEW.question_id, NEW.user_id)) EXECUTE FUNCTION cards_trivia_flag();
 
 -- Someone made an admin, or no longer one: the seasons of the questions they've flagged (their flags pull a question, or stop pulling it).
+-- This puts "user" in 0480's way back (cards_versions takes every table with a cards_* trigger at once, NOWAIT). The app writes an
+-- account's row only on an admin's act or an approval (desk-person-actions.ts, couch-joins.ts; sign-ins write sessions), so a write
+-- seldom holds it, and card-switch.ts switchVersions tries again for about half a minute when one does (the sports review's finding 7).
 CREATE OR REPLACE FUNCTION cards_flagger_role() RETURNS trigger AS $$
 BEGIN
   PERFORM cards_bump_seasons(ARRAY(SELECT DISTINCT q.season_id FROM trivia_flags f JOIN trivia_questions q ON q.id = f.question_id WHERE f.user_id = NEW.id));

@@ -1,6 +1,8 @@
 // Step 3's first proof (docs/PLAN-settle-once.md): a screen read through cards answers exactly as today's read, for every seat of every
 // game on a copy of production, at every mark: Home (/api/me/home), or the screen --path names (the hub's standings:
-// --path=/api/couches/<couch>/hub, asked for each couch the person is on, everyone on a couch then asked too, a seat or none). Each person's marks (their follows' seen_through and every seat's results_seen_through) are
+// --path=/api/couches/<couch>/hub, asked for each couch the person is on, everyone on a couch then asked too, a seat or none; the Games tab
+// and the archive: --path=/api/seasons/<season>/games?running=1 or /api/seasons/<season>/archive?record=1, asked for each season the
+// person has a seat in a game on). Each person's marks (their follows' seen_through and every seat's results_seen_through) are
 // set to each episode from 0 to one past their last, then to "everything as it comes" (results straight away), and at each:
 //   today       the read with cards off (--port), twice: before and after the rest, which must agree (a read that writes, or the data
 //               moving under it, shows here and is said, not counted as the cards' difference)
@@ -25,11 +27,11 @@
 // build of the code before the change (cards off), with --also the new build with cards off: a change proved against its own build
 // proves nothing.
 //   node scripts/dev-test/cards-proof.js --db=restore_cards_proof --port=3021 --with=3022 --kept=3023 [--also=3024,...] [--users=<id,id>] [--marks=0,3,9999]
-//     [--path=/api/couches/<couch>/hub | --path=/api/sports/results?league=<league>] [--hidden=both]
+//     [--path=/api/couches/<couch>/hub | --path=/api/sports/results?league=<league> | --path=/api/seasons/<season>/games?running=1] [--hidden=both]
 // Without --users, everyone with a seat (with <couch> in the path, everyone on a couch; with <league>, everyone with a seat in a sport's
 // game, asked of each sports league they play in). --hidden=both asks at each mark with sports scores hidden and shown (by default
 // they're hidden at a mark and shown for everything as it comes). The servers' setting is the screen's (CARDS_HOME, CARDS_HUB,
-// CARDS_SPORTS). In Git Bash, MSYS_NO_PATHCONV=1 keeps --path as it's written. Exits 1 on any difference.
+// CARDS_SPORTS, CARDS_GAMES). In Git Bash, MSYS_NO_PATHCONV=1 keeps --path as it's written. Exits 1 on any difference.
 require("dotenv").config({ path: require("path").join(__dirname, "..", "..", ".env.local"), quiet: true });
 const crypto = require("crypto");
 const { Client } = require("pg");
@@ -47,6 +49,7 @@ if (ALSO.some((p) => !/^\d+$/.test(p))) throw new Error("--also is a list of por
 const PATH = opt("path", "/api/me/home?tz=America%2FNew_York");
 const PER_COUCH = PATH.includes("<couch>");
 const PER_LEAGUE = PATH.includes("<league>");
+const PER_SEASON = PATH.includes("<season>");
 const HIDDEN = opt("hidden", "") === "both" ? [true, false] : [null];
 // A person's sports leagues ("football/nfl"), as sports/results.ts seasonsIn reads a league.
 const SPORTS = `FROM league_memberships m JOIN leagues l ON l.id = m.league_id AND l.deleted_at IS NULL
@@ -94,7 +97,16 @@ function differences(a, b, path = "", game = "") {
       ? (await db.query("SELECT m.couch_id FROM couch_members m JOIN couches c ON c.id = m.couch_id WHERE m.user_id = $1 AND c.deleted_at IS NULL ORDER BY m.couch_id", [user])).rows.map((r) => PATH.replace("<couch>", r.couch_id))
       : PER_LEAGUE
         ? (await db.query(`SELECT DISTINCT regexp_replace(s.sports_league, '^[a-z]+:', '') AS league ${SPORTS} AND m.user_id = $1 ORDER BY 1`, [user])).rows.map((r) => PATH.replace("<league>", encodeURIComponent(r.league)))
-        : [PATH];
+        : PER_SEASON
+          ? (
+              await db.query(
+                `SELECT DISTINCT ss.id FROM league_memberships m JOIN leagues l ON l.id = m.league_id AND l.deleted_at IS NULL
+                   JOIN shows s ON s.slug = l.settings->>'showId' JOIN show_seasons ss ON ss.show_id = s.id AND ss.season_number::text = l.settings->>'wikiSeason'
+                  WHERE m.user_id = $1 AND m.player_id IS NOT NULL ORDER BY ss.id`,
+                [user]
+              )
+            ).rows.map((r) => PATH.replace("<season>", r.id))
+          : [PATH];
   const ask = async (port, user, path) => {
     const r = await fetch(`http://localhost:${port}${path}`, { headers: { cookie: cookie.get(user) } });
     const text = await r.text();
@@ -123,7 +135,7 @@ function differences(a, b, path = "", game = "") {
       const marks = opt("marks") ? opt("marks").split(",").map(Number) : [...Array.from({ length: last + 2 }, (_, i) => i), ALL];
       const seatOf = new Map(seats.map((s) => [s.league_id, s.player_id ?? "-"]));
       const paths = await pathsOf(user);
-      console.log(`[cards-proof] ${name}: ${seats.length} seats, ${follows.length} follows, ${paths.length} ${PER_COUCH ? "couches" : PER_LEAGUE ? "leagues" : "path"}, marks 0 to ${last + 1} and all`);
+      console.log(`[cards-proof] ${name}: ${seats.length} seats, ${follows.length} follows, ${paths.length} ${PER_COUCH ? "couches" : PER_LEAGUE ? "leagues" : PER_SEASON ? "seasons" : "path"}, marks 0 to ${last + 1} and all`);
       try {
         for (const m of marks)
         for (const hide of HIDDEN) {
@@ -138,7 +150,7 @@ function differences(a, b, path = "", game = "") {
           );
           await db.query("COMMIT");
           for (const [pi, path] of paths.entries()) {
-            const where = PER_COUCH ? ` couch ${pi + 1}` : PER_LEAGUE ? ` league ${pi + 1}` : "";
+            const where = PER_COUCH ? ` couch ${pi + 1}` : PER_LEAGUE ? ` league ${pi + 1}` : PER_SEASON ? ` season ${pi + 1}` : "";
             const today = await ask(PORTS.today, user, path);
             const made = await ask(PORTS.made, user, path);
             const kept = await ask(PORTS.kept, user, path);

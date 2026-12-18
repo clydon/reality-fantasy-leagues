@@ -308,7 +308,7 @@ test("0480's way back: CARDS_VERSIONS turns its triggers off (no version moves, 
 });
 
 // Last: it commits its own zt- world (and removes it), through the server's own connection, which it then closes.
-test("a look never settles a deleted game, one game's failure keeps the others, Home's moves through cards are today's, a server remembers one list a seat, and a card made after a failed settle or air-times stamp, or beside a game hard-deleted, isn't kept but the others are, and a person's games' settles write one at a time (scripts/dev-test/cards-misses.js, its own zt- world)", { skip: !LOCAL && "needs the local database" }, async (t) => {
+test("a look never settles a deleted game, one game's failure keeps the others, Home's moves through cards are today's, a server remembers a seat's lists at its two latest marks, and a card made after a failed settle or air-times stamp, or beside a game hard-deleted, isn't kept but the others are, and a person's games' settles write one at a time (scripts/dev-test/cards-misses.js, its own zt- world)", { skip: !LOCAL && "needs the local database" }, async (t) => {
   const misses = require("../scripts/dev-test/cards-misses");
   try {
     const { Client } = require("pg");

@@ -10,8 +10,8 @@
 // failure keeps the others: a card that can't be made at all (a seat whose mark throws, a stand-in for any failure today's Home
 // doesn't catch) is left out and the rest made and kept; a seat whose watch mark can't be read (a stand-in id the database refuses)
 // leaves that game's moves out and the others' stand, as does a card whose runner's moves failed alone (a stand-in list). Each failure is
-// logged as it's caught ([actions], [cards]): the run prints them. And a server remembers one list a seat, however many marks it's
-// served it at.
+// logged as it's caught ([actions], [cards]): the run prints them. And a server remembers a seat's lists at its two latest marks,
+// however many marks it's served it at.
 // The third review's: a card made after its game's settle failed isn't kept, so the next look settles it again; nor one whose air
 // times couldn't be stamped, a card with no seat too (its runner's moves and draft are worked out on the stamped state); and a game
 // hard-deleted between the state read and the keeping costs only its own card, the others kept. Each failure stood in through the
@@ -251,10 +251,11 @@ async function checkMisses(log = () => {}) {
     const seats = new Set((await pool.query("SELECT seat FROM game_cards WHERE league_id = $1", [w.games.live])).rows.map((r) => r.seat));
     check(seats.has(fine) && !seats.has(failing), `the other seat's card is kept, the failing one's isn't (game ${w.games.live})`);
 
-    // A server remembers one list a seat, however many marks it's served it at (production is a 1 GB machine).
+    // A server remembers a seat's lists at its two latest marks, whichever screen asked, however many marks it's served it at
+    // (production is a 1 GB machine; Home and the hub can ask a seat at two).
     for (let mark = 1; mark <= MARKS; mark++) await homeCards([{ leagueId: w.games.live, seat: fine, markOf: () => mark }]);
     const held = remembered(w.games.live, fine);
-    check(held.seat === 1, `a seat served at ${MARKS + 1} marks has one list remembered (${held.seat})`);
+    check(held.seat === 2, `a seat served at ${MARKS + 1} marks has two lists remembered (${held.seat})`);
 
     // A seat whose watch mark can't be read leaves that game's moves out (dueMoves' catch), and the others' stand.
     if (home && viaCards) {

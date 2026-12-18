@@ -4,15 +4,13 @@ import type { Question, Verdict } from "@/lib/game/game-spec/index.js";
 import type { SessionUser } from "../auth-helpers";
 import { pool } from "../db";
 import { LEAGUE_SEASON_JOIN } from "../league-season";
-import { copyState } from "@/lib/game/copy-state.js";
 import { gameView, type GameRefIn, type GameView } from "@/lib/game/game-view";
 import type { LeagueState } from "@/lib/game/types";
 import { keepsAnswers, leagueAnswers, storedAnswers, walked, type AnswerRow } from "../answer-points";
-import { stampedLeague } from "../league-read";
 import { ALL, sportsCards, type HomeList } from "../cards";
 import { seasonMarks } from "../marks";
 import { seasonSchedules } from "../schedule";
-import { gamesHere, liveAt, markOver, standingHere, viewWithCalls, type GameHere, type Seat } from "../season-games";
+import { gamesHere, markOver, viewWithCalls, type GameHere, type Seat } from "../season-games";
 import { games, type Game } from "../show-space";
 import { shortOf } from "@/lib/sports/teams";
 import { sportsProviders } from "./index";
@@ -255,8 +253,9 @@ export interface SportCard {
 /**
  * A card's sports part for one seat at one mark (null: everything as it comes), made as today's read makes it (season-games.ts readHere,
  * then resultOf): the game readied as a read readies it, its due work done first by the card's making (cards.ts makeCards: settleLeague)
- * and its stamps here (league-read.ts stampedLeague: the games being played counted for a seat that sees everything, liveAt),
- * walked, its view at the mark (its table, whether it's over, how many play) and your answers graded. Two inputs differ, neither reaching
+ * and its stamps by `ready` (cards.ts homeList's, shared with the Games tab's part: league-read.ts stampedLeague, the games being played
+ * counted for a seat that sees everything, liveAt, then walked), its view at the mark (its table, whether it's over, how many play) and
+ * your answers graded. Two inputs differ, neither reaching
  * a result: the others' marks (gameView's `marks`: only a game at its own pace reads them, and those are read today's way) and the show's
  * default for a moment it adds (the rules' words). Who holds a seat is its first account (`holders`, in cardContexts' order, seatsIn's):
  * the read puts the viewer on a seat they share. `caught`: something was caught (logged), so the card isn't kept.
@@ -266,7 +265,7 @@ export async function sportCard(
   state: LeagueState,
   seat: string | null,
   mark: number | null,
-  o: { solo: GameRefIn["solo"]; holders: Record<string, string[]> }
+  o: { solo: GameRefIn["solo"]; holders: Record<string, string[]>; ready: () => Promise<{ state: LeagueState; answers?: AnswerRow[] }> }
 ): Promise<{ card: SportCard; caught: boolean }> {
   const pieces = StateLogic.piecesOf(state);
   const asks = keepsAnswers(state);
@@ -276,8 +275,7 @@ export async function sportCard(
   let walkedState: LeagueState;
   let answers: AnswerRow[] | undefined;
   try {
-    const ready = await stampedLeague(leagueId, copyState(state), { live: liveAt(state, seat, mark) });
-    ({ state: walkedState, answers } = await standingHere(leagueId, ready, ""));
+    ({ state: walkedState, answers } = await o.ready());
   } catch (e) {
     console.error(`[season-games] league ${leagueId}:`, e);
     return { card: { today: null, part: null }, caught: true };

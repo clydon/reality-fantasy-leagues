@@ -16,7 +16,7 @@
 //                                           [--keep] [--out=<file.json>] [--urls=<file.json>] [--budget=write]
 // It builds .next-prod first when the code changed since it was built (e2e-serve.js build, about 70 s), serves it itself (its own port,
 // the AI keys blank, the database through the proxy, sports through the stand-in) and stops it at the end. The world goes down after;
-// Its server reads cards (CARDS_HOME=on, CARDS_HUB=on and CARDS_SPORTS=on, PLAN-settle-once step 3) unless the environment says one is off.
+// Its server reads cards (CARDS_HOME=on, CARDS_HUB=on, CARDS_SPORTS=on and CARDS_GAMES=on, PLAN-settle-once step 3) unless the environment says one is off.
 // --keep leaves it. --budget=write sets each ceiling to this run's number and a quarter more, never above the one it had (after a change meant to cost less: the
 // plan's steps lower them). --urls writes each step's calls (method, path and query, the last pass's) for cpu-cost.js read and same
 // to ask one at a time; with --keep the world they ask about stays. Local database only. Never run beside another check on
@@ -80,8 +80,8 @@ async function serve(port, inspect, env) {
   const child = spawn(process.execPath, [`--inspect=127.0.0.1:${inspect}`, require.resolve("next/dist/bin/next", { paths: [ROOT] }), "start", "-p", String(port)], {
     cwd: ROOT,
     // Cards on (PLAN-settle-once step 3): the budget is the plan's, as each screen moves over. CARDS_HOME=off (or CARDS_HUB=off,
-    // CARDS_SPORTS=off) in the environment measures today's read of that screen instead.
-    env: { ...process.env, ...BLANK, CARDS_HOME: process.env.CARDS_HOME ?? "on", CARDS_HUB: process.env.CARDS_HUB ?? "on", CARDS_SPORTS: process.env.CARDS_SPORTS ?? "on", NEXT_DIST_DIR: DIST, BETTER_AUTH_URL: `http://localhost:${port}`, ...env },
+    // CARDS_SPORTS=off, CARDS_GAMES=off) in the environment measures today's read of that screen instead.
+    env: { ...process.env, ...BLANK, CARDS_HOME: process.env.CARDS_HOME ?? "on", CARDS_HUB: process.env.CARDS_HUB ?? "on", CARDS_SPORTS: process.env.CARDS_SPORTS ?? "on", CARDS_GAMES: process.env.CARDS_GAMES ?? "on", NEXT_DIST_DIR: DIST, BETTER_AUTH_URL: `http://localhost:${port}`, ...env },
     stdio: ["ignore", log, log],
   });
   for (const t = Date.now(); Date.now() - t < 90_000; await new Promise((r) => setTimeout(r, 500))) {
