@@ -896,7 +896,7 @@ on a screen changes. Two new settings through cards.ts `cardsMode`, as the other
   moved). **`ahead=blind`: today's way.** Its view is another (`aheadBlind`: the lineup open ahead of a locked week, on the team as
   you've seen it), asked once by a seat behind setting a lineup ahead; a card would need a third view made on every miss. **The
   watcher's read (couchOthers' `only`): today's way.** Its view has no seat (no sheet, no lead) and says `watcher`; a seat '' card
-  would make it on every miss of a game's seat '' card, for a couch member opening a game they don't play. BACKLOG 510 stays open for
+  would make it on every miss of a game's seat '' card, for a couch member opening a game they don't play. BACKLOG 510 stayed open for
   it and `others=1` (the same read-only view at the season mark), and says so.
 - **The reveal (`POST /reveal`): today's way, and why.** Its first act is the write: `markRevealed` moves your mark in each game
   (`league_memberships.results_seen_through`), which 0480 counts as the game's change, so every card of every game it reveals is stale
@@ -926,7 +926,8 @@ on a screen changes. Two new settings through cards.ts `cardsMode`, as the other
   own mark), shared by the Games tab, the archive, the page and `episodes`.
 - **One making a request** (cards.ts `madeOnce`): a miss's making is kept for the request by game and seat (request-once); a second
   screen in the same request (the show's screen call asks the Games tab and `episodes` together) waits for it and takes it when it has
-  its part, at its mark, with its column, else makes its own. A game whose card can't be made is tried again by the second screen.
+  its part, at its mark, with its column, else makes its own. A game whose card can't be made is tried again by the second screen
+  (since the review's finding 4, only when the first making failed whole: Since).
 - **Today's read, changed:** `episodes`' who's still in fills a game stored without its people on a copy (todayItem's `stillIn`), not
   on the request's shared state. Filled in place, the other parts of the show's screen call (the Games tab) got the people too, or not,
   by which read first; under `ONCE_FREEZE` (the proof's servers) it failed: the first proof's cards-off server answered 500 for four
@@ -992,6 +993,38 @@ CARDS_FORMAT 5 makes every kept card and mark again once (Home's production shad
   (no column on the copy was old enough to let go: cards-misses.js proves that part). Not run: cards-clock.js (neither homeList nor a
   card's clock changed) and cards-shadow.js (the shadow's code didn't change). tsc clean, eslint the three known, `npm test` 3,153 of
   3,154 (BACKLOG 486's).
+- **The review of `episodes` and a game's page** (the main session's, of 8e48792d..ecd25e31; each with a check that fails before the fix
+  and passes after): (1) the season's schedule was read only for the hub's part, so with `CARDS_HUB` off a card's next moment never had
+  an episode's final results (noon after it airs), though the Games tab's, the sports results' and the episodes read's parts grade
+  answers through episode-facts.ts, where a fact research isn't sure of is pending until then: a finished game's card was kept final
+  with the answer pending for good. The schedule is now read once (homeList `scheduleOf`) for the hub's part and for the card's moments
+  wherever any part but Home's was made. (2) What a part catches as today's read catches it (the Games tab's `was` check: a settle that
+  ended the game under the making; a sheet's nights; a box score) marks that part `failed` and now keeps the card from being kept, as
+  Home's own catches do, so the next look makes it again; a throw out of a part is still `failed` with the card kept (the hub's review).
+  (3) keepCards let go of a seat's cards at other marks made over 7 days ago, though a seat is read at two marks and a card that holds
+  is never made again: it now lets go only of those that no longer hold (versions, format, engine as keptCards weighs them, next moment
+  passed). A mark's move moves the game's version, so what stays is a finished game's cards at marks still read. (4) madeOnce made again
+  a game the first screen's making left out (no such game, or its making threw): a finished making's missing entry is now the answer;
+  only a making that failed whole is tried again. (5) cards-others.js cites CLAUDE.md's exception, says what its servers need, refuses
+  to start unless both answer a session made on the copy, and counts any answer but a 200 as a failure.
+  **Proof:** cards-misses.js's new cases (a game ended by the settle under its making: part failed, not kept, carded and kept on the next
+  look; a seat's final card at another mark a week old that holds stays, one past its next moment goes; one request's two screens settle
+  each game once, the game with no card included): 4 fail on the code before, all pass after. cards-clock.js gained `--parts=` (a card
+  made with some screens' parts alone, as a server with the others off makes it) and looks at a card with no next moment a day and a week
+  on; clock-world.js gained an unsure fact (a game of one question who says the title quote settles, over at its show's sixth episode,
+  aired three hours ago, research not sure). On a throwaway copy (`restore_cards_clock`, dropped after), `--parts=home,games,episodes`
+  before the fix: the fact's card final, its answer's line changed a day on (2 cards); after it, its next moment the final results (19
+  hours), **111 cards, 1,059 later moments, none changed early**; with every part, 111 cards, 1,062, none.
+- **BACKLOG 510, decided: not carded.** A watcher's page (couchOthers' `only`), `others=1` and `ahead=blind` stay today's way. Each is
+  asked by an act few people take and fewer repeat before the game changes: opening a castaway sheet's couch games, opening a couch game
+  you don't play, setting a lineup ahead at your own pace. On the copy of production, every couch game someone on its couch plays no
+  seat in belongs to 2 people (42 such pairs, 21 games), and 3 games are at their own pace; production's request log (a day on the new
+  machine) shows 12 screen calls in all, none of them. A card made on such a read's miss costs what today's read costs, and is served
+  only to a second open before the game's next change. And each needs a card of its own, not the Games tab's: the read-only view has no
+  seat but reads the viewer's own calls and, for a game in stages, its stages' standing at the viewer's mark on another season
+  (couchOthers' standingHere with the account), so a seat '' card would have to leave those out and add them on the read, and
+  `ahead=blind` is a third view of a seat's game. Not worth the code or the proofs while the screens opened every night are carded.
+  Reopen if the shadow or the request log shows them asked often.
 ## Step 4. Live nights (medium)
 
 **A correction to the first report:** it said phones could ask Vercel's network for a tiny number and leave the server alone. For a couch of

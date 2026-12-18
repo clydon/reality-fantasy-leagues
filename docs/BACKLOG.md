@@ -580,16 +580,6 @@ games) and the slate step reads only a league's pages: `CARDS_SPORTS` can't move
 change that makes the screen dearer. Give one of the visit's people a game on nfl-slate-fixture.js's slate (a Pick'em of a week
 with its finals, say) and its results page in the slate step, then rewrite the ceilings once, against today's code. [S · check]
 
-**510. The castaway sheet's couch games read today's way, not from cards** (found 2026-12-18 by the cards lane, PLAN-settle-once step 3's
-Games tab design). `GET /api/seasons/[id]/games?others=1` (season-games.ts couchOthers: the couch's games on a show you don't play,
-still on, each read only at your season mark) reads each game in full. A seat-less card at the season mark would serve it (Home's cards
-already make seat '' cards), but its view is the read-only one (no seat: no sheet, no lead, no pace), which the Games tab's part isn't,
-and the sheet asks it only when opened, for a couch's few games you don't play. Card it when a game's page (`only`, a watcher's read)
-is carded: the same read-only view. **2026-12-18:** a game's page for a seat of yours is carded (CARDS_PAGE); a watcher's page
-(couchOthers' `only`: the read-only view with `watcher`) and `others=1` still aren't, nor `ahead=blind` (a third view, `aheadBlind`).
-Each needs a view of its own made for its own miss only (a seat '' card would otherwise make it on every miss: BACKLOG 512's cost), for
-reads a couch member makes of a game they don't play, or a seat behind setting a lineup ahead. [S · server]
-
 **512. A card's making now makes every screen's part that's on, the Games tab's view the heaviest** (noticed 2026-12-18 by the cards lane,
 PLAN-settle-once step 3's Games tab). With `CARDS_GAMES` not off, a Home or hub miss also makes the game's whole view for its seat
 (readViewWithCalls: its calls or answers, the sheet, the lead), as partsFor says (a screen that's on gets its part on any miss). Warm
@@ -2884,6 +2874,12 @@ longer depends on the wiki.)
 
 ## Closed since the cleanup
 
+- **510** closed, not built (2026-12-18, the cards lane): a watcher's page (couchOthers' `only`), `others=1` (the castaway sheet's couch
+  games) and `ahead=blind` stay today's way. Each is asked by an act few take and fewer repeat before the game changes (on the copy of
+  production, 2 people hold every seatless couch-game pair, and 3 games are at their own pace), so a card would cost what today's read
+  costs and serve only a second open; and each needs a card of its own (the read-only view reads the viewer's own calls and, in stages,
+  the viewer's mark on another season; `ahead=blind` is a third view). Reopen if the shadow or production's request log shows them asked
+  often (PLAN-settle-once, "3, as built for a game's page and `episodes`", Since).
 - **511** done (2026-12-18, the cards lane): cards.ts `dropOldViews` lets go of the column (the Games tab's view and the episodes seen)
   of final cards made more than 30 days ago, once a day on a production server after a making's keep; the Games tab, a game's page and
   `episodes` then miss and make the card again (needsColumn), Home and the others still hit its list. cards-misses.js proves the drop,
