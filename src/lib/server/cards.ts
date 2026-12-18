@@ -92,15 +92,22 @@ export interface Got {
 }
 
 // Each server keeps the lists it has served by their card and when it was made, so a read asks the database for a card's list only when
-// it's not one this server has (as league-states.ts does for states): what Neon sends back is mostly versions. By game and seat, then
-// mark; the seat least recently kept goes first.
-const memory = new Map<string, Map<number, { stamp: string; list: HomeList }>>();
+// it's not one this server has (as league-states.ts does for states): what Neon sends back is mostly versions. One list a game and seat,
+// its latest mark's (a seat moves on, so an older mark is rarely asked again; someone sharing the seat at another mark has theirs read
+// again), MEMORY of them at most (a few MB): the seat least recently kept goes first. Production is a 1 GB machine.
+const memory = new Map<string, { mark: number; stamp: string; list: HomeList }>();
 function remember(pair: string, mark: number, stamp: string, list: HomeList) {
-  const marks = memory.get(pair) ?? new Map<number, { stamp: string; list: HomeList }>();
   memory.delete(pair);
-  memory.set(pair, marks.set(mark, { stamp, list: frozenForChecks(list) }));
+  memory.set(pair, { mark, stamp, list: frozenForChecks(list) });
   if (memory.size > MEMORY) memory.delete(memory.keys().next().value!);
 }
+/** The list this server remembers for a seat at this mark, if it has it. */
+const recall = (pair: string, mark: number) => {
+  const had = memory.get(pair);
+  return had && had.mark === mark ? had : undefined;
+};
+/** How many lists this server remembers for a game's seat, and in all (the checks'). */
+export const remembered = (leagueId: string, seat: string) => ({ seat: memory.has(pairKey(leagueId, seat)) ? 1 : 0, all: memory.size });
 
 const pairKey = (leagueId: string, seat: string) => `${leagueId}|${seat}`;
 
@@ -150,7 +157,7 @@ export async function homeCards(wants: Want[]): Promise<Map<string, Got>> {
     if (hit) hits.set(w, { mark: hit.mark, stamp: hit.stamp });
   }
   // The lists of the hits this server doesn't have (after a restart, or a card made by another): asked for by card and when it was made.
-  const ask = [...hits].filter(([w, h]) => memory.get(pairKey(w.leagueId, w.seat))?.get(h.mark)?.stamp !== h.stamp);
+  const ask = [...hits].filter(([w, h]) => recall(pairKey(w.leagueId, w.seat), h.mark)?.stamp !== h.stamp);
   if (ask.length) {
     const { rows: lists } = await pool.query(
       `SELECT c.league_id, c.seat, c.mark, (extract(epoch FROM c.made_at) * 1000000)::bigint::text AS stamp, c.list
@@ -163,7 +170,7 @@ export async function homeCards(wants: Want[]): Promise<Map<string, Got>> {
   const missed: Want[] = [];
   for (const w of pairs) {
     const h = hits.get(w);
-    const had = h ? memory.get(pairKey(w.leagueId, w.seat))?.get(h.mark) : undefined;
+    const had = h ? recall(pairKey(w.leagueId, w.seat), h.mark) : undefined;
     // A card remade between the two reads is a miss this time: its list isn't the one whose versions held.
     if (!h || !had || had.stamp !== h.stamp) {
       missed.push(w);

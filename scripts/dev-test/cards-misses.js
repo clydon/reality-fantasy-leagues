@@ -10,7 +10,8 @@
 // failure keeps the others: a card that can't be made at all (a seat whose mark throws, a stand-in for any failure today's Home
 // doesn't catch) is left out and the rest made and kept; a seat whose watch mark can't be read (a stand-in id the database refuses)
 // leaves that game's moves out and the others' stand, as does a card whose runner's moves failed alone (a stand-in list). Each failure is
-// logged as it's caught ([actions], [cards]): the run prints them.
+// logged as it's caught ([actions], [cards]): the run prints them. And a server remembers one list a seat, however many marks it's
+// served it at.
 //
 //   node scripts/dev-test/cards-misses.js          make the world, check, remove it; exits 1 on a failure (prints ids, never a value)
 //   node scripts/dev-test/cards-misses.js down     remove any world a run left behind (zt-cm-*)
@@ -26,6 +27,8 @@ const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, ".
 const S = require("../../src/lib/game/state-logic.js");
 
 const PREFIX = "zt-cm-";
+// The marks one seat is served at, for the server's memory.
+const MARKS = 12;
 
 // A small Weekly Lineup season (demo-season-builder.ts), its people and cast made up here.
 const DATA = {
@@ -113,7 +116,7 @@ async function down(pool) {
 async function checkMisses(log = () => {}) {
   const { pool } = jiti("../../src/lib/server/db.ts");
   const { readHome, movesOf } = jiti("../../src/lib/server/home-cards.ts");
-  const { homeCards } = jiti("../../src/lib/server/cards.ts");
+  const { homeCards, remembered } = jiti("../../src/lib/server/cards.ts");
   const { dueMoves } = jiti("../../src/lib/server/due-moves.ts");
   const failures = [];
   const check = (ok, what) => {
@@ -160,6 +163,11 @@ async function checkMisses(log = () => {}) {
     if (got) check(got.has(`${w.games.live}|${fine}`) && !got.has(`${w.games.live}|${failing}`), "a card that can't be made is left out, the other seat's made");
     const seats = new Set((await pool.query("SELECT seat FROM game_cards WHERE league_id = $1", [w.games.live])).rows.map((r) => r.seat));
     check(seats.has(fine) && !seats.has(failing), `the other seat's card is kept, the failing one's isn't (game ${w.games.live})`);
+
+    // A server remembers one list a seat, however many marks it's served it at (production is a 1 GB machine).
+    for (let mark = 1; mark <= MARKS; mark++) await homeCards([{ leagueId: w.games.live, seat: fine, markOf: () => mark }]);
+    const held = remembered(w.games.live, fine);
+    check(held.seat === 1, `a seat served at ${MARKS + 1} marks has one list remembered (${held.seat})`);
 
     // A seat whose watch mark can't be read leaves that game's moves out (dueMoves' catch), and the others' stand.
     if (home && viaCards) {
