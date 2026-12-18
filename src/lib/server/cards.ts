@@ -65,6 +65,8 @@ const SIX_HOURS = 6 * 3600_000;
 const MEMORY = 2000;
 /** The Games tab's views remembered (12 to 35 KB of JSON each: a few MB at most on a 1 GB machine). */
 const VIEWS = 200;
+/** How long a finished game's card keeps its column (dropOldViews), in days. */
+const VIEW_DAYS = 30;
 
 /** What Home needs of a game for one seat at one mark (home-cards.ts reads it). */
 export interface HomeList {
@@ -437,6 +439,7 @@ async function makeCards(wants: Want[], o: Reading, screen: Screen): Promise<Map
     })
   );
   if (keep.length && !o.readOnly) await keepCards(keep, out, pool);
+  if (!o.readOnly) dropDaily();
   return out;
 }
 
@@ -565,6 +568,40 @@ export async function keepCards(keep: Keep[], out: Map<string, Got>, db: Queryab
   } catch (e) {
     console.error("[cards] keeping:", e);
   }
+}
+
+/**
+ * The columns of finished games' cards made more than VIEW_DAYS ago, let go (BACKLOG 511): a final card is never made again while its
+ * versions hold, so its view and episodes seen (12 to 35 KB a game, seat and mark) would be kept for good. Its list stays, for the
+ * screens that read only that; a screen that needs the column (needsColumn) finds none, misses, and makes the card again, kept with a
+ * column and made_at now. This server's memory of those columns goes too, so it misses the same way. Rows taken in the order keepCards
+ * takes them, a row being kept right now skipped (it's being made again anyway), so it never waits on a keep. `leagues`: the checks'
+ * own games, never anyone else's. Answers how many it let go.
+ */
+export async function dropOldViews(o: { db?: Queryable; days?: number; leagues?: string[] } = {}): Promise<number> {
+  const { rows } = await (o.db ?? pool).query(
+    `UPDATE game_cards c SET view = NULL
+       FROM (SELECT league_id, seat, mark FROM game_cards
+              WHERE final AND view IS NOT NULL AND made_at < now() - make_interval(days => $1) AND ($2::uuid[] IS NULL OR league_id = ANY($2::uuid[]))
+              ORDER BY league_id, seat COLLATE "C", mark FOR UPDATE SKIP LOCKED) d
+      WHERE c.league_id = d.league_id AND c.seat = d.seat AND c.mark = d.mark
+      RETURNING c.league_id, c.seat, c.mark`,
+    [o.days ?? VIEW_DAYS, o.leagues ?? null]
+  );
+  for (const r of rows) views.delete(`${pairKey(r.league_id, r.seat)}|${r.mark}`);
+  return rows.length;
+}
+
+/** dropOldViews once a day on a production server, after a making's keep (the database is awake then: it wakes nothing), and once after
+ *  each start. Never awaited: a look never waits on it. A check calls dropOldViews itself, on its own games. */
+let droppedAt = 0;
+function dropDaily() {
+  if (process.env.NODE_ENV !== "production" || Date.now() - droppedAt < 24 * 3600_000) return;
+  droppedAt = Date.now();
+  dropOldViews().then(
+    (n) => n && console.log(`[cards] let go of ${n} finished games' columns`),
+    (e) => console.error("[cards] letting go of finished games' columns:", e)
+  );
 }
 
 /**

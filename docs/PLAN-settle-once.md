@@ -721,7 +721,8 @@ Nothing on a screen changes; `CARDS_GAMES` (off, shadow or on) through cards.ts 
   show reads every game in full either way; what this saves is the Games tab's own step, the archive (all of a season's finished games
   in full for `record`), and every show tab once `episodes` is carded.
 - **The 30-day drop of a finished game's view** (the plan's table): not built with this screen; every card made for the Games tab keeps
-  its view, a finished one's too (production's 42 games: a few MB). BACKLOG 511.
+  its view, a finished one's too (production's 42 games: a few MB). BACKLOG 511, since built: "3, as built for a game's page and
+  `episodes`", its last part.
 
 ### 3, as built for sports results (branch `cards`, 2026-12-18; no migration; not released)
 
@@ -964,6 +965,24 @@ show on a miss here.
 CARDS_FORMAT 5 makes every kept card and mark again once (Home's production shadow included). Back out: either setting `off`, or
 `CARDS_VERSIONS=off`.
 
+**Since** (fedd386f and after; no migration, no new setting, CARDS_FORMAT unchanged):
+- **The Games tab's review** (the main session's, of c5eaf2e2): (1) a read-only miss (an admin's Act as them) makes only the asking
+  screen's part, never another's: a Home look made the Games tab's view, whose making moves the others' follows through their marks
+  (seenThrough's advanceAuto) and can file an odds line (sheetOf), which Home's read never wrote; such a card isn't kept for that screen
+  anyway. (2) The waits check reads each waited-on account's mark once, all side by side. (3) The archive lists only the games not at
+  their own pace the second time and reads the two listings as one, so an own-pace sports game is readied once.
+- **A finished game's column let go after 30 days (BACKLOG 511).** cards.ts `dropOldViews` sets `view` to null on final cards made more
+  than 30 days ago (the plan's table), the rows taken in keepCards' order with `SKIP LOCKED` (it never waits on a keep), and this
+  server's memory of those columns with them. Run once a day on a production server, after a making's keep and once after each start
+  (`dropDaily`, never awaited: the database is awake then, so it wakes nothing and needs no clock of its own). The card's list stays:
+  Home, the hub, sports results and the archive still hit it. The Games tab, a game's page and `episodes` need the column (needsColumn),
+  so the hit is a miss, and the card is made again and kept with a column and made_at now (another 30 days). A finished game opened every
+  day is made again once a month a seat.
+- **Proof:** cards-misses.js's new cases on its zt- world: with every screen on, a read-only Home miss makes no other screen's part and a
+  read-only Games tab miss its own alone (both fail without the fix); a final card aged 31 days is a hit for the Games tab while
+  remembered, then lets go of its column (1 of 1; a card made today keeps its own; a second drop lets go of nothing); Home's look is still
+  a hit; the Games tab's misses and makes it again with its column (fails if the memory isn't let go too); a game's page and the episodes
+  read after a drop are today's byte for byte, each making the card again.
 ## Step 4. Live nights (medium)
 
 **A correction to the first report:** it said phones could ask Vercel's network for a tiny number and leave the server alone. For a couch of

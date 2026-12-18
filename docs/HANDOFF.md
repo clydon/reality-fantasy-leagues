@@ -32,7 +32,9 @@ Newest first. The plan or archive section named holds the detail.
   migration, `CARDS_FORMAT` 5; "3, as built for a game's page and `episodes`"; the reveal stays today's way by design: its own write
   moves every game it reveals). That step also changed today's `episodes` read (who's still in fills a copy, not the request's shared
   state: BACKLOG 513 is a second thing noticed there, left for the main session).
-  The hub review's three findings are fixed (d14ab167). **For the main session:** 0482 also closes a gap in Home's production shadow
+  The hub review's three findings are fixed (d14ab167), and the Games tab review's three (fedd386f); BACKLOG 511 is done (a finished
+  game's card lets go of its column after 30 days, once a day after a keep: PLAN-settle-once's "Since" under the page and `episodes`).
+  **For the main session:** 0482 also closes a gap in Home's production shadow
   (an edit to a couch's shared rulebook, "Make it ours", moved only its first game's cards), and `CARDS_FORMAT` 4 makes every kept card
   again once.
 - **One call per screen: step 2b live** (2026-12-18 06:14 ET, 42092630, the user's "Yes"). The reads a screen starts together go as

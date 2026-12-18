@@ -35,7 +35,9 @@
 // off, a Home miss makes no hub's part, and the hub's look at that kept card is a miss that makes one.
 // A game's page and `episodes`: a fourth game whose episodes part throws (db.ts fillPeople asked from episodesCard, marked
 // ztEpisodesOnly) keeps its card with that part `failed`; the episodes read and a game's page through cards are today's, byte for byte,
-// made and kept; and the Games tab and the episodes read missing together in one request make each card once.
+// made and kept; and the Games tab and the episodes read missing together in one request make each card once. A finished game's card a
+// month old lets go of its column (BACKLOG 511: cards.ts dropOldViews, on the world's games alone): Home still hits it, the Games tab, a
+// game's page and the episodes read miss and make it again, and are today's.
 //
 //   node scripts/dev-test/cards-misses.js          make the world, check, remove it; exits 1 on a failure (prints ids, never a value)
 //   node scripts/dev-test/cards-misses.js down     remove any world a run left behind (zt-cm-*)
@@ -539,7 +541,7 @@ async function checkMisses(log = () => {}) {
     };
     const { seasonEpisodes, seasonEpisodesViaCards } = jiti("../../src/lib/server/season-episodes.ts");
     const { seasonGames, seasonGamesViaCards } = jiti("../../src/lib/server/season-games.ts");
-    const { episodesCards, gamesCards } = jiti("../../src/lib/server/cards.ts");
+    const { episodesCards, gamesCards, dropOldViews } = jiti("../../src/lib/server/cards.ts");
     const { inRequest } = jiti("../../src/lib/server/request-once.ts");
     logged.length = 0;
     console.error = (...a) => logged.push(a.map(String).join(" "));
@@ -576,6 +578,35 @@ async function checkMisses(log = () => {}) {
       const page = await seasonGamesViaCards(hubUser, w.season, w.couch, { only }, {});
       const pageToday = await seasonGames(hubUser, w.season, w.couch, null, { only });
       check(page.games.length === 1 && JSON.stringify(page) === JSON.stringify(pageToday), "a game's page through cards is today's, byte for byte");
+
+      // BACKLOG 511: a finished game's card made more than 30 days ago lets go of its column (dropOldViews), this server's memory of it
+      // too; Home's look at it is still a hit (its list stays), and the screens that need the column miss and make it again.
+      const cardOf = async (id) =>
+        (await pool.query("SELECT mark, view IS NOT NULL AS view, made_at > now() - interval '1 hour' AS fresh FROM game_cards WHERE league_id = $1 AND seat = $2", [id, w.seat])).rows;
+      const [was] = await cardOf(w.games.live);
+      const want = [{ leagueId: w.games.live, seat: w.seat, markOf: () => was.mark }];
+      const pair = `${w.games.live}|${w.seat}`;
+      const age = () => pool.query("UPDATE game_cards SET final = true, next_at = NULL, made_at = now() - interval '31 days' WHERE league_id = $1 AND seat = $2", [w.games.live, w.seat]);
+      await age();
+      check((await gamesCards(want)).get(pair)?.made === false, "a finished game's card a month old is a hit for the Games tab, column and all (remembered here)");
+      const dropped = await dropOldViews({ leagues: games });
+      const aged = await cardOf(w.games.live);
+      check(dropped === aged.length && dropped > 0 && aged.every((c) => !c.view), `it lets go of its column (${dropped} of ${aged.length} cards)`);
+      check((await cardOf(hubOnly)).some((c) => c.view), `a card made today keeps its column (game ${hubOnly})`);
+      check((await dropOldViews({ leagues: games })) === 0, "and a card is let go of once");
+      check((await homeCards(want)).get(pair)?.made === false, "Home's look at it is still a hit");
+      const remade = (await gamesCards(want)).get(pair);
+      check(remade?.made === true && !!remade.view, "the Games tab's look misses and makes it again, column and all (this server's memory let go too)");
+      check((await cardOf(w.games.live)).every((c) => c.view && c.fresh), "and keeps it with its column");
+      await age();
+      await dropOldViews({ leagues: games });
+      const pageDropped = await seasonGamesViaCards(hubUser, w.season, w.couch, { only }, {});
+      check(JSON.stringify(pageDropped) === JSON.stringify(await seasonGames(hubUser, w.season, w.couch, null, { only })), "a game's page with its card's column let go is today's, byte for byte");
+      await age();
+      await dropOldViews({ leagues: games });
+      const episodesDropped = await seasonEpisodesViaCards(hubUser, w.season, w.couch, {});
+      check(JSON.stringify(episodesDropped) === JSON.stringify(await seasonEpisodes(hubUser, w.season, w.couch)), "so is the episodes read");
+      check((await cardOf(w.games.live)).every((c) => c.view && c.fresh), "each made the card again, column and all");
 
       // One request, both screens missing: each game's card made once (one settle each), and both answered from it. The game whose
       // Home-only part fails has no card, so the second screen tries it again (its second settle).
