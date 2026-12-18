@@ -110,9 +110,23 @@ function othersIn(state: LeagueState, me: string, marks: Map<string, number | nu
 
 /** A league's mark for this viewer: the season's, or a catching-up late joiner's own week if earlier. */
 export function markFor(state: LeagueState, seat: Seat, seen: number): number | null {
-  const late = StateLogic.GhostLogic.lateJoinOf(state, seat.playerId);
+  return markOver(lateOf(state, seat.playerId), seat, seen);
+}
+
+/** A seat's late join as a mark reads it (a card keeps it: cards.ts HomeList `ask.lj`). */
+export interface LateJoin {
+  catchingUp: boolean;
+  startEpisode: number | null;
+}
+export function lateOf(state: LeagueState, playerId: string): LateJoin | null {
+  const late = StateLogic.GhostLogic.lateJoinOf(state, playerId) as { catchingUp?: boolean; startEpisode?: unknown } | null;
+  return late ? { catchingUp: !!late.catchingUp, startEpisode: Number.isInteger(late.startEpisode) ? (late.startEpisode as number) : null } : null;
+}
+
+/** markFor over a seat's late join, read from its state or its card. */
+export function markOver(late: LateJoin | null, seat: Pick<Seat, "marked">, seen: number): number | null {
   if (late?.catchingUp) {
-    const own = seat.marked ?? (Number.isInteger(late.startEpisode) ? (late.startEpisode as number) - 1 : 0);
+    const own = seat.marked ?? (late.startEpisode !== null ? late.startEpisode - 1 : 0);
     return Math.min(own, seen);
   }
   return seen === EVERYTHING ? null : seen;

@@ -548,14 +548,9 @@ seenThrough, which moves a follow that keeps up by itself (keep-up.ts advanceAut
 would write, so nothing wrong lands, but the admin's look isn't the read only look the desk promises. Give the stamps and seenThrough a
 read only way (worked out in memory, never written) and pass it from every route that reads as someone: Home first, then each screen
 that moves to cards. A check in cards-misses.js beside its read-only look: a game with a role to deal and a host's card due, and a
-follow that keeps up, written nothing. [S · server]
-
-**506. home-cards.ts copies two of today's move builders line for line** (found 2026-12-18 by the fifth review of PLAN-settle-once step
-3). `callMovesOf` and `sheetMovesOf` restate calls.ts `weeklyCallMoves` and answers.ts `questionMoves` over a card instead of a state,
-so a change to either today's builder that isn't made in its copy shows on Home only once CARDS_HOME is `on` (the shadow would log it
-as `[cards] differs`). **Due before CARDS_HOME is ever `on`:** split each builder into what it reads of a game (a state or a card) and
-what it makes of that, both reads sharing the making, and prove it against today's code on its own (cards-proof.js at every mark, and
-the shadow's), not with Home's proof (1). Left on purpose for the release of Home's shadow. [S · server]
+follow that keeps up, written nothing. Weighed by the cards lane (2026-12-18) and left: not small. A secret role's deal is random and
+written the first time anyone looks, so a read only look either shows it not dealt yet (the person's own next look deals it) or deals one in
+memory that the person won't get; the host's cards and twists the same; that choice is the desk's, and it reaches four modules. [M · server]
 
 **486. The spec doesn't know two settings real games have.** game-spec.test.js ("every league in the local database round-trips through its
 spec") fails on a copy of production: `settings.about` and `settings.aboutOf` (a typed game's own sentence, game-rules.ts) are in neither
@@ -2832,6 +2827,10 @@ longer depends on the wiki.)
 
 ## Closed since the cleanup
 
+- **506** done (2026-12-18, the cards lane): home-cards.ts no longer copies today's move builders. calls.ts `callMoves`,
+  answers.ts `sheetMoves` and still-asking.ts `stillAskingOf` make the moves from what a game says of itself (a state's readers or a card's),
+  shared by today's read and the cards read, and a card's list is made by the same readers (`hasCalls`, `finaleOn`, `askedAsCalls`,
+  `askOfState`). Proven against the code before it: PLAN-settle-once step 3, "BACKLOG 506".
 - 448 done (2026-12-08): E3's bugs. Own pace's lock words say "Until you start watching" (game page, sheet and its footer, Save toast, strip); a seat behind in a game played together sees the lineup open ahead of its locked week, with a door that asks before showing who's still in (the user's pick: GameView.ahead, `games?only=&ahead=1`, dock.tsx AheadRow, the Start card's plate); the blind draft keeps your unlocked picks across Back; the Draft room's address sends you to the blind draft open. "autoFill never fills" was the driver's own clock (fixed there). Confirmed: six seasons replayed, every check passes (.ui-atlas/e2e/play-confirmed/).
 - 446 done (2026-12-08): Just me is a way of playing (nobody new joins, Start tells nobody); a lock weeks away keeps its date on the strip and dock (lockTime); an Other stepper lands on its step's multiples (a race to 60).
 - **400** done (2026-12-05): ChatGPT walled off the bot's automated browser from 01:08 UTC; a session copied in from the PC didn't take, a

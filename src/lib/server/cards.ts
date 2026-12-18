@@ -6,14 +6,16 @@ import { draftSoonOf, type DraftSoon } from "@/lib/game/draft-soon";
 import { weekProgress, type WeekProgress } from "@/lib/game/game-view";
 import { stagedOf } from "@/lib/game/results-due";
 import type { LeagueState } from "@/lib/game/types";
-import { ownKindOf } from "@/lib/sports/own-calls";
 import { keepsAnswers } from "./answer-points";
+import { askedAsCalls, finaleOn } from "./answers";
 import { stampAirTimes } from "./air-times";
+import { hasCalls } from "./calls";
 import { versionsGeneration, versionsOn } from "./card-switch";
 import { pool } from "./db";
 import { oneAtATime, settleLeague } from "./league-read";
 import { leagueStates } from "./league-states";
 import { frozenForChecks } from "./request-once";
+import { askOfState } from "./still-asking";
 
 // Cards (docs/PLAN-settle-once.md step 3): what one game says to one seat at one mark, kept with the versions of what it was made from
 // (migration 0480: the game's, its season's), so a look reads the answer instead of reading the game in full and working it out again.
@@ -419,7 +421,7 @@ export async function homeList(
     }
   }
   const results = resultsOf(s0);
-  const lateJoin = player ? (G.lateJoinOf(s0, player) as { catchingUp?: boolean; startEpisode?: unknown } | null) : null;
+  const asked = askOfState(s0);
   const list: HomeList = {
     lj,
     moves,
@@ -430,14 +432,10 @@ export async function homeList(
     draftSoon: draftSoonOf(s0, o.runnerIds),
     draftSoonStamped: draftSoonOf(s1, o.runnerIds),
     runner: runnerItems(s1),
-    calls: !!StateLogic.piecesOf(s0).hasCalls,
-    sheet: { keeps: keepsAnswers(s0), finale: !!StateLogic.finaleOfGame(s0), call: ownKindOf({ ask: StateLogic.AnswerLogic.questions(s0) }) === "calls" },
-    ask: {
-      over: !!StateLogic.gameOver(s0),
-      ownPace: !!G.ownPace(s0),
-      replay: !!StateLogic.RevealLogic.isCatchingUp(s0),
-      lj: lateJoin ? { catchingUp: !!lateJoin.catchingUp, startEpisode: Number.isInteger(lateJoin.startEpisode) ? (lateJoin.startEpisode as number) : null } : null,
-    },
+    // What today's Weekly Calls, sheet and still-asking reads take of a state, by their own readers (BACKLOG 506).
+    calls: hasCalls(s0),
+    sheet: { keeps: keepsAnswers(s0), finale: finaleOn(s0), call: askedAsCalls(s0) },
+    ask: { over: asked.over(), ownPace: asked.ownPace(), replay: asked.replay(), lj: player ? asked.late(player) : null },
     catchingUp: !!G.isCatchingUp(s0, player),
     progress: { weekly, of: progress, holders: Object.fromEntries(Object.entries(o.holders).filter(([, us]) => us.length > 1)) },
     results,

@@ -663,16 +663,25 @@ export async function seasonCastIdOf(seasonId: string, castaway: { name: string;
  * Weekly Calls games, the next show's calls while you haven't made them all. Step R1 part 2: a game is Weekly Calls by its pieces
  * (`states`: each game's, as the home read them, a hash each), never by its stored type; a game whose state wasn't read has none.
  */
-export async function weeklyCallMoves(
-  userId: string,
-  games: { leagueId: string; name: string; seasonId: string | null; archived?: boolean; span?: { from: number; to: number } | null }[],
-  states: Map<string, LeagueState>,
-  now = new Date()
-): Promise<{ kind: "calls"; text: string; href: string; leagueId: string; leagueName: string; episode: number; deadline: string; who: "you" }[]> {
+export function weeklyCallMoves(userId: string, games: CallGame[], states: Map<string, LeagueState>, now = new Date()): Promise<CallMove[]> {
+  return callMoves(userId, games, (g) => {
+    const state = states.get(g.leagueId);
+    return !!state && hasCalls(state);
+  }, now);
+}
+
+/** What the home's Weekly Calls moves read of a game's state: whether it's Weekly Calls (a card keeps this: cards.ts HomeList `calls`). */
+export const hasCalls = (state: LeagueState): boolean => !!StateLogic.piecesOf(state).hasCalls;
+
+type CallGame = { leagueId: string; name: string; seasonId: string | null; archived?: boolean; span?: { from: number; to: number } | null };
+type CallMove = { kind: "calls"; text: string; href: string; leagueId: string; leagueName: string; episode: number; deadline: string; who: "you" };
+
+/** The home's Weekly Calls moves, given whether each game is Weekly Calls (`calls`: read from its state above, or from its card:
+ *  home-cards.ts), so both reads make them one way (BACKLOG 506). */
+export async function callMoves<G extends CallGame>(userId: string, games: G[], calls: (g: G) => boolean, now = new Date()): Promise<CallMove[]> {
   const out = [];
   for (const g of games) {
-    const state = states.get(g.leagueId);
-    if (!state || !StateLogic.piecesOf(state).hasCalls || !g.seasonId || g.archived) continue;
+    if (!calls(g) || !g.seasonId || g.archived) continue;
     const made = await callsMade(userId, g.seasonId, now).catch(() => null);
     if (!made || !made.of || made.made >= made.of) continue;
     // A game over a span asks for no calls past its last show.

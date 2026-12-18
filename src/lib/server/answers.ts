@@ -1203,7 +1203,8 @@ export async function sheetOf(user: SessionUser, seasonId: string, h: GameHere, 
 }
 
 /** A draft's finale predictions' ids while they're on (step C2 part 4c: what a draft's sheet of its own questions doesn't count). */
-const finaleIds = (state: LeagueState): Set<string> => new Set(StateLogic.finaleOfGame(state) ? ["top3", "winner"] : []);
+const finaleIds = (state: LeagueState): Set<string> => finaleSkip(finaleOn(state));
+const finaleSkip = (on: boolean): Set<string> => new Set(on ? ["top3", "winner"] : []);
 
 /** A read's questions as a move: none once you're out (step A11 part 2b: you answer nothing more). `skip`: the questions it doesn't
  *  count (step C2 part 4c: a draft's finale predictions beside its own questions). */
@@ -1298,21 +1299,36 @@ export function sheetMoveText(m: SheetMove): string {
  * questions (step C2 part 4c) are a sheet, as a game of questions' are.
  * Step R1 part 2: a game of questions by its pieces (`states`: each game's, as the home read them), never by its stored type.
  */
-export async function questionMoves(
-  user: SessionUser,
-  games: { leagueId: string; name: string; seasonId: string | null; archived?: boolean }[],
-  states: Map<string, LeagueState>,
-  now = new Date()
-): Promise<{ kind: "questions"; text: string; href: string; leagueId: string; leagueName: string; episode?: number; deadline: string | null; nextLock?: boolean; who: "you" }[]> {
-  const sheets = games.filter((g) => {
-    const state = states.get(g.leagueId);
-    return !!state && keepsAnswers(state) && !!g.seasonId && !g.archived;
-  });
+export function questionMoves(user: SessionUser, games: SheetGame[], states: Map<string, LeagueState>, now = new Date()): Promise<SheetMoveItem[]> {
+  const of = (g: SheetGame) => states.get(g.leagueId) as LeagueState;
+  return sheetMoves(user, games, { keeps: (g) => !!of(g) && keepsAnswers(of(g)), finale: (g) => finaleOn(of(g)), call: (g) => askedAsCalls(of(g)) }, now);
+}
+
+/** Whether a draft's finale predictions are on (what a draft's sheet of its own questions doesn't count). */
+export const finaleOn = (state: LeagueState): boolean => !!StateLogic.finaleOfGame(state);
+/** Whether a game's questions are a fan's own calls (C4, solo): its move says the call, never a sheet. */
+export const askedAsCalls = (state: LeagueState): boolean => ownKindOf({ ask: StateLogic.AnswerLogic.questions(state) }) === "calls";
+
+type SheetGame = { leagueId: string; name: string; seasonId: string | null; archived?: boolean };
+type SheetMoveItem = { kind: "questions"; text: string; href: string; leagueId: string; leagueName: string; episode?: number; deadline: string | null; nextLock?: boolean; who: "you" };
+
+/** What the home's sheet moves read of a game, each asked only where today's read asked it: whether it keeps answers, then (a sheet's)
+ *  whether its finale predictions are on and whether its questions are a fan's own calls. From its state (questionMoves) or its card
+ *  (home-cards.ts sheetMovesOf), so both reads make the moves one way (BACKLOG 506). */
+export interface SheetRead<G> {
+  keeps: (g: G) => boolean;
+  finale: (g: G) => boolean;
+  call: (g: G) => boolean;
+}
+
+/** The home's sheet moves, over what each game says of itself (SheetRead). */
+export async function sheetMoves<G extends SheetGame>(user: SessionUser, games: G[], read: SheetRead<G>, now = new Date()): Promise<SheetMoveItem[]> {
+  const sheets = games.filter((g) => read.keeps(g) && !!g.seasonId && !g.archived);
   // Each read at once: a Prediction Sheet is rare, and these are the home's only per-game reads of answers.
   const reads = await Promise.all(
     sheets.map((g) =>
       gameQuestions(user, g.seasonId!, g.leagueId, undefined, now)
-        .then((q) => summaryOf(q, false, finaleIds(states.get(g.leagueId) as LeagueState)))
+        .then((q) => summaryOf(q, false, finaleSkip(read.finale(g))))
         .catch((e) => {
           console.error(`[answers] home move ${g.leagueId}:`, e);
           return null;
@@ -1320,8 +1336,8 @@ export async function questionMoves(
     )
   );
   // C4 (solo): a fan's own calls say the call, by the team ("Call the Lions game", its name being "<team> calls"), never a sheet.
-  const callOf = (g: (typeof sheets)[number]) => {
-    if (ownKindOf({ ask: StateLogic.AnswerLogic.questions(states.get(g.leagueId) as LeagueState) }) !== "calls") return null;
+  const callOf = (g: G) => {
+    if (!read.call(g)) return null;
     const team = /^(.+) calls$/.exec(g.name)?.[1];
     return team ? `Call the ${team} game` : "Make your call";
   };

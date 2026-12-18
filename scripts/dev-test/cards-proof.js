@@ -6,7 +6,9 @@
 //   made        the cards server (--with): a miss, each card made and kept
 //   kept        a second cards server (--kept), which never made them: each card served from the database
 //   memory      the first cards server again: each card served from what it remembers
-// Each of the three must equal today's. Only paths, game ids, seats and marks are printed, never a value (real people's games are in
+//   also        (--also, optional) more servers whose read must equal today's: a build of other code with cards off, say, to prove a
+//               change to today's read against the code before it (BACKLOG 506: --port that code's build, --also and --with this one's)
+// Each must equal today's. Only paths, game ids, seats and marks are printed, never a value (real people's games are in
 // the copy).
 //
 // A deliberate exception to CLAUDE.md's testing rule (a check writes only zt- rows of its own): the plan's proof is Home on production's
@@ -18,7 +20,7 @@
 // Needs three servers of one build on that copy (cpu-cost.js's header says how to build one), CARDS_HOME off, on and on, ONCE_FREEZE=1,
 // each with VAPID_PRIVATE_KEY, the AI keys (ANTHROPIC_API_KEY, LLM_BROWSER_API_URL, LLM_BROWSER_API_KEY) and the outside APIs' blank: a
 // look can settle a game on the copy, and its pushes would go to real people's phones.
-//   node scripts/dev-test/cards-proof.js --db=restore_cards_proof --port=3021 --with=3022 --kept=3023 [--users=<id,id>] [--marks=0,3,9999]
+//   node scripts/dev-test/cards-proof.js --db=restore_cards_proof --port=3021 --with=3022 --kept=3023 [--also=3024,...] [--users=<id,id>] [--marks=0,3,9999]
 // Without --users, everyone with a seat. Exits 1 on any difference.
 require("dotenv").config({ path: require("path").join(__dirname, "..", "..", ".env.local"), quiet: true });
 const crypto = require("crypto");
@@ -32,6 +34,7 @@ const dbName = opt("db", "");
 if (!/^restore_cards_\w+$/.test(dbName)) throw new Error("--db must be a throwaway copy made for this run (restore_cards_<name>): the proof writes real people's marks there");
 url.pathname = `/${dbName}`;
 const PORTS = { today: opt("port", "3021"), made: opt("with", "3022"), kept: opt("kept", "3023") };
+const ALSO = opt("also", "").split(",").filter(Boolean);
 const PATH = "/api/me/home?tz=America%2FNew_York";
 
 /** Where two answers differ: paths, each with the game it's inside where there's one. Never a value. */
@@ -104,13 +107,15 @@ function differences(a, b, path = "", game = "") {
           const made = await ask(PORTS.made, user);
           const kept = await ask(PORTS.kept, user);
           const memory = await ask(PORTS.made, user);
+          const also = [];
+          for (const port of ALSO) also.push([`also ${port}`, await ask(port, user)]);
           const again = await ask(PORTS.today, user);
           const markWord = now ? "all" : m;
           if (today.text !== again.text) {
             moved++;
             console.log(`[cards-proof] ${name} mark ${markWord}: today's read moved under the proof (${differences(today.json, again.json).slice(0, 3).join("; ")}): compared with the second`);
           }
-          for (const [what, got] of [["made", made], ["kept", kept], ["memory", memory]]) {
+          for (const [what, got] of [["made", made], ["kept", kept], ["memory", memory], ...also]) {
             compared++;
             if (got.text === again.text) {
               identical++;

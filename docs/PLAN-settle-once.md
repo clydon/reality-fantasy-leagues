@@ -19,8 +19,8 @@
 > your kept mark and Home read through them behind `CARDS_HOME`, with the code review's seven fixes (0480 changed in place:
 > it isn't on production), the second review's six and the third's five (0480 unchanged by them), the fourth's seven and the fifth's four,
 > and a way back for 0480 with no migration (`CARDS_VERSIONS=off`: 0480 gained only that, `cards_versions`). Step 3's "3, as built for
-> Home" has what it does, the five reviews, its proofs and its numbers. Next: a week of shadow with no `[cards] differs`, BACKLOG 506
-> before `on`, then the user's word to switch it on. The other screens are under way in the cards lane, BACKLOG 506 first (the
+> Home" has what it does, the five reviews, its proofs and its numbers. Next: a week of shadow with no `[cards] differs` (BACKLOG 506,
+> due before `on`, is done on branch `cards`), then the user's word to switch it on. The other screens are under way in the cards lane, BACKLOG 506 first (the
 > user, 2026-12-18: "yes, i want to do that next").
 
 **In one line:** a game is scored when something happens in it, and every look after that reads the answer.
@@ -551,8 +551,23 @@ can carry the summary once trivia plays move a version); the season schedules' a
 Home's warm read: BACKLOG 500); leagueStates' whole copies on the screens not moved yet (BACKLOG 501); cards nobody reads any more
 (BACKLOG 502); seenThrough everywhere else (guard.ts, every show route) reading the kept marks.
 
+**BACKLOG 506** (the cards lane, 2026-12-18, after the release of Home's shadow; no migration, nothing on a screen changes): the fifth
+review's 4, done. home-cards.ts copied calls.ts weeklyCallMoves, answers.ts questionMoves and still-asking.ts stillAsking line for line
+over a card. Each is split now into what it reads of a game and what it makes of that, the making shared by both reads: `callMoves`
+(given whether a game is Weekly Calls), `sheetMoves` (given a `SheetRead`: whether it keeps answers, then, a sheet's, its finale
+predictions and whether its questions are a fan's own calls, each asked only where today's read asked it) and `stillAskingOf` (given an
+`AskRead`: over, at its own pace, going back over a season, the seat's late join; the mark through season-games.ts `markOver`, which
+markFor now uses too). Today's builders keep their signatures and read a state; home-cards.ts reads a card; and the card's list is made
+by the same readers (`hasCalls`, `finaleOn`, `askedAsCalls`, `askOfState`), so neither side can drift alone. **Proof**, against the code
+before it (a build of b81f2bfc, engine 78f3b93e, cards off) on a fresh copy, `restore_cards_proof`, dropped after, the servers as before:
+cards-proof.js (new: `--also`, more servers whose read must equal today's) with the new build three ways (cards on, made, kept and from
+memory) and once with cards off: **656 answers of 656 byte for byte** over everyone with a seat (eight people, 164 marks), today's read
+never moving under it, nothing caught in any server's log. cards-shadow.js on the new build: 16 clean reads logged nothing, a card
+tampered with logged its two paths with its game, seat and mark and no value. No game on the copy plays Weekly Calls (nor on
+production): `callMoves` is today's loop moved unchanged with its one test passed in, and the card reads that same `hasCalls`.
+
 **Release** (the main session's, with the user): rehearse 0480 on a Neon branch (rehearse-migrations.js runs check-card-versions.js),
-release, then `CARDS_HOME=shadow` in /etc/gys/app.env; `on` after a week with no `[cards] differs` and BACKLOG 506 done. Back out:
+release, then `CARDS_HOME=shadow` in /etc/gys/app.env; `on` after a week with no `[cards] differs` and BACKLOG 506 released (done on `cards`, below). Back out:
 `CARDS_HOME=off` (today's read, 0480's triggers still noting), or `CARDS_VERSIONS=off` too (0480's triggers off as well: the way back,
 above); `CARDS_VERSIONS=on` to come back, every kept card and mark made again.
 
