@@ -4,6 +4,7 @@ import { commissionerItems, type CommissionerItem } from "@/lib/game/commissione
 import { copyState } from "@/lib/game/copy-state.js";
 import { draftSoonOf, type DraftSoon } from "@/lib/game/draft-soon";
 import { weekProgress, type WeekProgress } from "@/lib/game/game-view";
+import { stagedOf } from "@/lib/game/results-due";
 import type { LeagueState } from "@/lib/game/types";
 import { ownKindOf } from "@/lib/sports/own-calls";
 import { keepsAnswers } from "./answer-points";
@@ -298,11 +299,7 @@ export async function homeList(
       console.error(`[cards] progress ${leagueId}:`, e);
     }
   }
-  const stages: Record<string, "early" | "final"> = {};
-  for (const ep of s0.episodes) {
-    const st = StateLogic.resultsStage(ep);
-    if (st && !(String(ep.number) in stages)) stages[ep.number] = st;
-  }
+  const results = resultsOf(s0);
   const lateJoin = player ? (G.lateJoinOf(s0, player) as { catchingUp?: boolean; startEpisode?: unknown } | null) : null;
   const list: HomeList = {
     lj,
@@ -323,13 +320,25 @@ export async function homeList(
     },
     catchingUp: !!G.isCatchingUp(s0, player),
     progress: { weekly, of: progress, holders: Object.fromEntries(Object.entries(o.holders).filter(([, us]) => us.length > 1)) },
-    results: { latest: StateLogic.SpoilerLogic.latestWithResults(s0), stages },
+    results,
   };
   const running = !StateLogic.gameOver(s0);
   const moment = nextMoment([s1, s0, list], o.now);
   const nextAt = running ? Math.min(moment ?? Infinity, o.now + SIX_HOURS) : moment;
-  const final = !running && moment === null && !list.ask.ownPace && !Object.values(stages).includes("early");
+  const final = !running && moment === null && !list.ask.ownPace && !Object.values(results.stages).includes("early");
   return { list, mark, nextAt, final };
+}
+
+/** A game's results as a card keeps them: read as results-due.ts reads a state (stagedOf), so the two say the same: the last episode
+ *  with any, and each episode number's stage (its first episode's, stage or not). */
+export function resultsOf(state: LeagueState): HomeList["results"] {
+  const staged = stagedOf(state);
+  const stages: Record<string, "early" | "final"> = {};
+  for (const n of new Set(state.episodes.map((ep) => ep.number))) {
+    const st = staged.stage(n);
+    if (st) stages[n] = st;
+  }
+  return { latest: staged.latest, stages };
 }
 
 const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;

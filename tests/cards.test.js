@@ -120,6 +120,18 @@ test("a card's next moment: the earliest time still to come anywhere in what it 
   assert.equal(nextMoment([], now), null);
 });
 
+test("a card's results stages are results-due's: an episode number's stage is its first episode's, stage or not", () => {
+  const { resultsOf } = jiti("../src/lib/server/cards.ts");
+  const { stagedOf } = jiti("../src/lib/game/results-due.ts");
+  // Two episodes numbered 3, the first with nothing in and the second a week in progress (early); and one of each the other way round.
+  const inProgress = (number) => ({ number, statEarly: true, statLines: {} });
+  const state = { episodes: [{ number: 2 }, { number: 3 }, inProgress(3), inProgress(4), { number: 4 }], settings: {}, players: [] };
+  const staged = stagedOf(state);
+  const card = resultsOf(state);
+  for (const n of [2, 3, 4]) assert.equal(card.stages[n] ?? null, staged.stage(n), `episode ${n}`);
+  assert.equal(card.latest, staged.latest);
+});
+
 test("the shadow's differences: paths and the card they came from, never a value", () => {
   const { differences } = jiti("../src/lib/server/cards.ts");
   const where = new Map([["g1", "game=g1 seat=p1 mark=4"]]);
