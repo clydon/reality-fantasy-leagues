@@ -178,8 +178,11 @@ async function makeCards(wants: Want[]): Promise<Map<string, Got>> {
   const byLeague = new Map<string, Want[]>();
   for (const w of wants) byLeague.set(w.leagueId, [...(byLeague.get(w.leagueId) ?? []), w]);
   const leagues = [...byLeague.keys()];
-  // Whatever is due, done first (a look today does it), so the card is of the game as the next look leaves it.
-  const before = await leagueStates(leagues);
+  // Whatever is due, done first (a look today does it), so the card is of the game as the next look leaves it. Never in a deleted game:
+  // nobody can see it, so its bots, its next episode, its waivers and its draft's pushes wait (today's reads only read it). Its card is
+  // made of it as it stands, as they read it, and a restore moves its version (0480), so the next look after one settles it.
+  const { rows: open } = await pool.query("SELECT id FROM leagues WHERE id = ANY($1::uuid[]) AND deleted_at IS NULL", [leagues]);
+  const before = await leagueStates(open.map((r) => r.id as string));
   await Promise.all(
     [...before].map(([id, state]) =>
       settleLeague(id, state).catch((e) => {

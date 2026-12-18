@@ -146,3 +146,23 @@ test("the shadow's differences: paths and the card they came from, never a value
   assert.deepEqual(differences({ a: undefined, b: 1 }, { b: 1 }, where), []);
   assert.ok(!differences(a, b, where).some((d) => /lineup|pick/i.test(d)));
 });
+
+// Last: it commits its own zt- world (and removes it), through the server's own connection, which it then closes.
+test("a look never settles a deleted game, and Home's moves through cards are today's (scripts/dev-test/cards-misses.js, its own zt- world)", { skip: !LOCAL && "needs the local database" }, async (t) => {
+  const misses = require("../scripts/dev-test/cards-misses");
+  try {
+    const { Client } = require("pg");
+    const c = new Client({ connectionString: DB });
+    try {
+      await c.connect();
+      if (!(await c.query("SELECT to_regclass('game_cards') AS t")).rows[0].t) return t.skip("migration 0480 not applied here");
+    } catch (e) {
+      return t.skip(`local database not reachable: ${e.code || e.message}`);
+    } finally {
+      await c.end().catch(() => {});
+    }
+    assert.deepEqual(await misses.checkMisses((line) => t.diagnostic(line)), []);
+  } finally {
+    await misses.close();
+  }
+});

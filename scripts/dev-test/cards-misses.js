@@ -1,0 +1,160 @@
+// Step 3's misses (docs/PLAN-settle-once.md, the second review): what a card's making does with a game it must not settle, on its own
+// zt- world on the local database (made, checked and removed by each run). One person, a show with one season, and games on it:
+//   zt cm 1, a game you play and run      its lineup open: Home's moves have one, made into a card and kept
+//   zt cm 2, a deleted game               your seat still in it (no delete leaves one today: end-game.ts takes the seats) and its next
+//                                         episode due (league-read.ts settleLeague would write it): a look must never settle it
+// Home through cards (home-cards.ts readHome, then movesOf) must give exactly today's moves (due-moves.ts dueMoves, which only reads
+// each game), and nothing may be written to the deleted game: its state, its updated_at and its version as they were.
+//
+//   node scripts/dev-test/cards-misses.js          make the world, check, remove it; exits 1 on a failure (prints ids, never a value)
+//   node scripts/dev-test/cards-misses.js down     remove any world a run left behind (zt-cm-*)
+// Also a module: `await checkMisses(log)` resolves the failures (tests/cards.test.js runs it), `down(pool)` the clean-up, `close()` the
+// connection it used. Needs migration 0480.
+const path = require("path");
+const crypto = require("crypto");
+require("dotenv").config({ path: path.join(__dirname, "..", "..", ".env.local"), quiet: true });
+
+if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(process.env.AUTH_DATABASE_URL || "")) throw new Error("cards-misses.js runs on a local database only");
+
+const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "..", "src"), "@db": path.join(__dirname, "..", "..", "db") } });
+const S = require("../../src/lib/game/state-logic.js");
+
+const PREFIX = "zt-cm-";
+
+// A small Weekly Lineup season (demo-season-builder.ts), its people and cast made up here.
+const DATA = {
+  id: "zt-cm",
+  showId: "zt-cm",
+  showName: "ZT cards misses",
+  seasonName: "ZT cards misses 1",
+  episodeCount: 13,
+  players: ["alex", "riley", "jordan"].map((key) => ({ key, name: key, color: "#888" })),
+  groups: [
+    { key: "a", name: "A", color: "#e0b23a" },
+    { key: "b", name: "B", color: "#9b6bd0" },
+  ],
+  castaways: Array.from({ length: 12 }, (_, i) => ({ key: `k${i}`, name: `Zt ${i}`, placement: i + 1, groupKey: i % 2 ? "a" : "b", exitEpisode: Math.min(i + 1, 13), exitMethod: "Voted Out" })),
+};
+
+/** The season's game as the demo builds it (five episodes in, the sixth to come), named for the world's show. */
+function demoState(slug) {
+  const { buildDemoState } = jiti("../../src/lib/game/demo-season-builder.ts");
+  const state = JSON.parse(JSON.stringify(buildDemoState(DATA, "active-roster", 5)));
+  S.migrateLeagueState(state);
+  state.settings.showId = slug;
+  state.settings.wikiSeason = 1;
+  return state;
+}
+
+async function up(pool) {
+  const tag = crypto.randomBytes(4).toString("hex");
+  const slug = `${PREFIX}${tag}`;
+  const user = `${slug}-a`;
+  await pool.query(`INSERT INTO "user" (id, name, email, "emailVerified") VALUES ($1, 'zt cm', $2, false)`, [user, `${user}@zt.invalid`]);
+  const show = (await pool.query("INSERT INTO shows (slug, name) VALUES ($1, 'zt cards misses') RETURNING id", [slug])).rows[0].id;
+  const season = (await pool.query("INSERT INTO show_seasons (show_id, season_number) VALUES ($1, 1) RETURNING id", [show])).rows[0].id;
+  const base = demoState(slug);
+  const seat = base.players[0].id;
+  const last = (s) => s.episodes[s.episodes.length - 1];
+
+  // 1: your lineup for the episode to come is empty (a move), and you run it.
+  const live = JSON.parse(JSON.stringify(base));
+  last(live).lineups[seat] = [];
+  // 2: deleted, with its next episode due: every episode has its results and none comes next (settleLeague's ensureNextEpisode).
+  const deleted = JSON.parse(JSON.stringify(base));
+  deleted.episodes = deleted.episodes.filter((e) => S.episodeHasResults(e));
+  if (!S.ensureNextEpisode(JSON.parse(JSON.stringify(deleted)))) throw new Error("the deleted game has nothing due: the check would prove nothing");
+
+  const games = {};
+  for (const [i, [key, state, role]] of [
+    ["live", live, "commissioner"],
+    ["deleted", deleted, "member"],
+  ].entries()) {
+    const id = (
+      await pool.query("INSERT INTO leagues (name, slug, join_code, state, created_by) VALUES ($1, $2, $3, $4, $5) RETURNING id", [
+        `zt cm ${i + 1}`,
+        `${slug}-${i + 1}`,
+        `ZTCM${tag}${i + 1}`.toUpperCase(),
+        JSON.stringify(state),
+        user,
+      ])
+    ).rows[0].id;
+    await pool.query("INSERT INTO league_memberships (league_id, user_id, player_id, role) VALUES ($1, $2, $3, $4)", [id, user, seat, role]);
+    games[key] = id;
+  }
+  await pool.query("UPDATE leagues SET deleted_at = now(), deleted_by = $2 WHERE id = $1", [games.deleted, user]);
+  return { tag, slug, user, show, season, seat, games };
+}
+
+/** Every zt-cm world: its games (their cards go with them), versions, show (its season goes with it) and person. */
+async function down(pool) {
+  const { rows } = await pool.query("SELECT id FROM leagues WHERE slug LIKE $1", [`${PREFIX}%`]);
+  const leagues = rows.map((r) => r.id);
+  const { rows: seasons } = await pool.query("SELECT ss.id FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE s.slug LIKE $1", [`${PREFIX}%`]);
+  await pool.query("DELETE FROM leagues WHERE id = ANY($1::uuid[])", [leagues]);
+  await pool.query("DELETE FROM league_versions WHERE league_id = ANY($1::uuid[])", [leagues]);
+  await pool.query("DELETE FROM season_versions WHERE season_id = ANY($1::uuid[])", [seasons.map((r) => r.id)]);
+  await pool.query("DELETE FROM shows WHERE slug LIKE $1", [`${PREFIX}%`]);
+  await pool.query("DELETE FROM user_versions WHERE user_id LIKE $1", [`${PREFIX}%`]);
+  await pool.query(`DELETE FROM "user" WHERE id LIKE $1`, [`${PREFIX}%`]);
+}
+
+/** The checks on a fresh world, removed after: each failure's words (ids and paths, never a value). */
+async function checkMisses(log = () => {}) {
+  const { pool } = jiti("../../src/lib/server/db.ts");
+  const { readHome, movesOf } = jiti("../../src/lib/server/home-cards.ts");
+  const { dueMoves } = jiti("../../src/lib/server/due-moves.ts");
+  const failures = [];
+  const check = (ok, what) => {
+    log(`${ok ? "ok" : "FAILS"}  ${what}`);
+    if (!ok) failures.push(what);
+  };
+  await down(pool);
+  const w = await up(pool);
+  try {
+    const written = (id) =>
+      pool
+        .query("SELECT md5(l.state::text) AS state, l.updated_at::text AS at, COALESCE(v.v, 0)::text AS v FROM leagues l LEFT JOIN league_versions v ON v.league_id = l.id WHERE l.id = $1", [id])
+        .then((r) => JSON.stringify(r.rows[0]));
+    const before = await written(w.games.deleted);
+    // Cards first, as the shadow reads: a miss settles what's due in a game it may settle, and today's read then sees the same games.
+    let viaCards = null;
+    try {
+      viaCards = await movesOf(await readHome(w.user));
+    } catch (e) {
+      check(false, `Home's moves through cards answer (${e.message})`);
+    }
+    check((await written(w.games.deleted)) === before, `a deleted game isn't settled by a look (game ${w.games.deleted}: its state, updated_at and version as they were)`);
+    const today = await dueMoves(w.user);
+    check(today.items.some((it) => it.leagueId === w.games.live), "today's moves have the live game's lineup (the comparison has something in it)");
+    if (viaCards) check(JSON.stringify(viaCards) === JSON.stringify(today), "Home's moves through cards are today's, byte for byte (the deleted game's included, as dueMoves reads it)");
+    const kept = new Set((await pool.query("SELECT league_id FROM game_cards WHERE league_id = ANY($1::uuid[])", [Object.values(w.games)])).rows.map((r) => r.league_id));
+    check(kept.has(w.games.live), `the live game's card is kept (game ${w.games.live})`);
+  } finally {
+    await down(pool);
+  }
+  return failures;
+}
+
+/** The connection the checks used, closed (a test's process ends only then). */
+const close = () => jiti("../../src/lib/server/db.ts").pool.end();
+
+module.exports = { up, down, checkMisses, close };
+
+if (require.main === module) {
+  (async () => {
+    const { pool } = jiti("../../src/lib/server/db.ts");
+    if (process.argv[2] === "down") {
+      await down(pool);
+      console.log("[cards-misses] removed");
+    } else {
+      const failures = await checkMisses((line) => console.log(`[cards-misses] ${line}`));
+      console.log(`[cards-misses] ${failures.length ? `${failures.length} failed` : "all passed"}`);
+      process.exitCode = failures.length ? 1 : 0;
+    }
+    await close();
+  })().catch((e) => {
+    console.error(e);
+    process.exit(1);
+  });
+}
