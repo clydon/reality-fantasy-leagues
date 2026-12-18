@@ -653,8 +653,8 @@ function refOf(g: Game): GameRefIn {
 
 /** What the Games tab and the archive take of a game at one seat and mark, besides its view (cards.ts HomeList `games`). */
 export interface GamesPart {
-  /** Read today's way, never from the card: "pace", someone plays it at their own pace (its view waits on the others' marks, which move
-   *  only their own person: BACKLOG 508; and the listing readies a sport's such game before it reads your mark); "stages", a game in
+  /** Read today's way, never from the card: "pace", a game at its own pace (its view waits on the others' marks, which move only their
+   *  own person: BACKLOG 508; and the listing readies a sport's such game before it reads your mark); "stages", a game in
    *  stages (its stages' games); "calls", Weekly Calls, Weekly Bingo or a pool settled by calls (settled by what the couch says: BACKLOG
    *  507); "failed", making it failed (logged): read today's way, as if it had no card. */
   today: "pace" | "stages" | "calls" | "failed" | null;
@@ -667,6 +667,11 @@ export interface GamesPart {
   ended: number;
   /** What the running filter and the archive read of the view, kept small. */
   seen: SeenView | null;
+  /** Who a live game's view says it's waiting on (gameView's `waiting`: a seat behind the latest aired episode with no move for it), the
+   *  one place the others' marks reach it (their spoiler settings and the games they've shown move only their own person): each seat
+   *  that could be, with that episode (`could`: as if everyone were behind), and those that were (`were`). The Games tab's read checks
+   *  each one's mark says the same (cardsHere), else reads the game today's way. */
+  waits: { could: [string, number][]; were: string[] } | null;
 }
 
 /** A game's view as the running filter, the archive's rows and its record read it (archivedOf, seasonArchive's record), and where its
@@ -685,7 +690,7 @@ export interface SeenView {
 function gamesToday(state: LeagueState): GamesPart["today"] {
   const G = StateLogic.GhostLogic;
   const pieces = StateLogic.piecesOf(state);
-  if (G.ownPace(state) || (state.players ?? []).some((p) => G.playsOwnPace(state, p.id))) return "pace";
+  if (G.ownPace(state)) return "pace";
   if (StateLogic.StageLogic.on(state)) return "stages";
   // viewWithCalls' calls: a game of questions' answers; else bingo's, or the show's calls (Weekly Calls, or a pool settled by them).
   if (!keepsAnswers(state) && (pieces.hasBingo || pieces.hasCalls || StateLogic.pickEmCallsOn(state))) return "calls";
@@ -730,13 +735,13 @@ export async function gamesCard(
   }
   const holder = o.holders[seat]?.[0];
   const today = gamesToday(state) ?? (o.seasonId && holder ? null : "failed");
-  if (today) return { part: { today, made: null, ...stored, seen: null }, view: null, caught };
+  if (today) return { part: { today, made: null, ...stored, seen: null, waits: null }, view: null, caught };
   let walked: { state: LeagueState; answers?: AnswerRow[] };
   try {
     walked = await o.ready();
   } catch (e) {
     console.error(`[season-games] league ${leagueId}:`, e);
-    return { part: { today: "failed", made: null, ...stored, seen: null }, view: null, caught: true };
+    return { part: { today: "failed", made: null, ...stored, seen: null, waits: null }, view: null, caught: true };
   }
   const made = { name: o.name, solo: o.solo, runnerIds: o.runnerIds };
   const ref: GameRefIn = { leagueId, name: o.name, gameType: "", gameName: "", yourRole: null, solo: o.solo, runnerIds: o.runnerIds };
@@ -750,6 +755,10 @@ export async function gamesCard(
     ...(walked.answers ? { answers: walked.answers } : {}),
   };
   const view = await readViewWithCalls({ id: holder } as SessionUser, o.seasonId as string, h, undefined, () => (caught = true));
+  // Who it could be waiting on: lateWaiting as gameView asks it, with every seat behind (a later mark only closes a seat's window).
+  const behind = new Map((walked.state.players ?? []).map((p) => [p.id, -1]));
+  const could = StateLogic.GhostLogic.lateWaiting(walked.state, behind, Date.now()).map((w: { playerId: string; episode: number }) => [w.playerId, w.episode] as [string, number]);
+  const waits = { could, were: (view.waiting ?? []).map((w) => w.playerId) };
   const seen: SeenView = {
     over: view.over,
     from: view.from,
@@ -760,7 +769,7 @@ export async function gamesCard(
     you: view.you ? { rank: view.you.rank, place: view.you.place, total: view.you.total } : null,
   };
   const rest = Object.fromEntries(Object.entries(view).filter(([k]) => !REF_KEYS.has(k)));
-  return { part: { today: null, made, ...stored, seen }, view: JSON.stringify(rest), caught };
+  return { part: { today: null, made, ...stored, seen, waits }, view: JSON.stringify(rest), caught };
 }
 
 /** How the Games tab or the archive reads cards: `readOnly` for an admin looking as someone (cards.ts Reading), and `where`, filled with
@@ -814,9 +823,32 @@ async function cardsHere(user: SessionUser, seasonId: string, list: Game[], via:
     if (holders && holders[0] !== user.id) continue;
     if (p.made.name !== g.name || p.made.solo !== g.solo || JSON.stringify(p.made.runnerIds) !== JSON.stringify(g.runnerIds)) continue;
     if (screen === "games" && !c.view) continue;
-    via.where?.set(g.leagueId, `game=${g.leagueId} seat=${mine.playerId} mark=${c.mark === ALL ? "all" : c.mark}`);
     carded.set(g.leagueId, { mark: c.mark, part: p as Carded["part"], view: c.view ?? null });
   }
+  // The Games tab: a game its card says could be waiting on someone is served from it only while each such seat's mark (the lowest of
+  // its accounts', paceMarks', read as today's read reads it: seenThrough, each account once) says what it said; else today's way.
+  if (screen === "games") {
+    const asked = [...carded].filter(([, c]) => c.part.waits?.could.length);
+    if (asked.length) {
+      const pairs = asked.flatMap(([id, c]) => c.part.waits!.could.map(([p]) => [id, p] as const));
+      const { rows } = await pool.query(
+        "SELECT m.league_id, m.player_id, m.user_id FROM league_memberships m JOIN unnest($1::uuid[], $2::text[]) AS k(league_id, player_id) ON k.league_id = m.league_id AND k.player_id = m.player_id",
+        [pairs.map(([id]) => id), pairs.map(([, p]) => p)]
+      );
+      const memo = new Map<string, Promise<number>>();
+      const markOf = (userId: string) => memo.get(userId) ?? memo.set(userId, seenThrough(userId, seasonId)).get(userId)!;
+      for (const [id, c] of asked) {
+        const now: string[] = [];
+        for (const [p, ep] of c.part.waits!.could) {
+          const accounts = rows.filter((r) => r.league_id === id && r.player_id === p).map((r) => r.user_id as string);
+          const mark = accounts.length ? Math.min(...(await Promise.all(accounts.map(markOf)))) : EVERYTHING;
+          if (mark < ep) now.push(p);
+        }
+        if (JSON.stringify(now) !== JSON.stringify(c.part.waits!.were)) carded.delete(id);
+      }
+    }
+  }
+  if (via.where) for (const [id, c] of carded) via.where.set(id, `game=${id} seat=${seat.get(id)!.playerId} mark=${c.mark === ALL ? "all" : c.mark}`);
   return { seat, seen, carded };
 }
 

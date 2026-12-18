@@ -663,7 +663,7 @@ export async function homeList(
         view = made.caught ? null : made.view;
       } catch (e) {
         console.error(`[cards] the Games tab's part of ${leagueId}:`, e);
-        games = { today: "failed", made: null, over: null, span: false, ended: 0, seen: null };
+        games = { today: "failed", made: null, over: null, span: false, ended: 0, seen: null, waits: null };
       }
     }
   }
