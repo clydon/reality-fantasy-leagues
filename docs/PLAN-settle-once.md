@@ -21,7 +21,8 @@
 > and a way back for 0480 with no migration (`CARDS_VERSIONS=off`: 0480 gained only that, `cards_versions`). Step 3's "3, as built for
 > Home" has what it does, the five reviews, its proofs and its numbers. Next: a week of shadow with no `[cards] differs` (BACKLOG 506,
 > due before `on`, is done on branch `cards`), then the user's word to switch it on. The other screens are under way in the cards lane (the user,
-> 2026-12-18: "yes, i want to do that next"): the hub's standings built (CARDS_HUB, migration 0481, not released), sports results next.
+> 2026-12-18: "yes, i want to do that next"): the hub's standings built (CARDS_HUB, migration 0481, not released), and sports results (CARDS_SPORTS, no
+> migration, not released); the Games tab and the archive next.
 
 **In one line:** a game is scored when something happens in it, and every look after that reads the answer.
 
@@ -254,7 +255,7 @@ ignores it; `CARDS_FORMAT` makes everything again when a fix changes old games, 
 **3g. Off Vercel where it can be.** When results land for a season, the hourly GitHub job makes that season's cards (its minutes are free while
 the repo is public); it already runs the engine for own-pace sports.
 
-**Who moves over, one at a time, each behind its own flag:** Home's moves, progress and results due; the hub's standings (built); sports results; the
+**Who moves over, one at a time, each behind its own flag:** Home's moves, progress and results due; the hub's standings (built); sports results (built); the
 Games tab and the archive; a game's page; the reveal, which is simply the card at N - 1 beside the card at N.
 
 **Proof.** (1) Every seat of every game in a restored backup, at every mark, made twice and compared with today's answer: none may differ.
@@ -641,6 +642,73 @@ included: its first sampled reads after the release are misses). Back out: `CARD
 0481's triggers off together).
 
 
+### 3, as built for sports results (branch `cards`, 2026-12-18; no migration; not released)
+
+Sports results (`GET /api/sports/results?league=…`, sports/results.ts) read each game's result from its card, behind `CARDS_SPORTS`
+(off, shadow or on, read through cards.ts `cardsMode` as `CARDS_HOME` and `CARDS_HUB` are). Nothing on a screen changes.
+
+- **What today's read reads per game, and where each went.** Each season of yours in the league, side by side: your games on it
+  (show-space.ts games), your mark (seenThrough), your seats, each game's state readied (league-read.ts readyLeague: what's due settled,
+  air times, a sport's finals stamped, the games being played counted for a seat that sees everything: liveFor) and walked
+  (asItStands), its view at your mark (viewWithCalls: its answers, the others' marks, gameView) and your answers graded (walked, the
+  verdicts); then the season's games (eventsOf) and the league's teams for each game's sides. The making of one game's result moved into
+  `sportPart` (from the game read in full and its view) and `resultFrom` (what the read adds from the season and the listing: its games,
+  the last one's start, each answer's game, its name), shared by both reads. A card's `list.sport` keeps the part, made on any miss
+  whichever screen asked (`sportCard`: the game stamped as readyLeague stamps it, its due work settled first by the card's making, so
+  making a card never writes: league-read.ts `stampedLeague`; then walked, viewed and graded the same way). The viewer's own parts stay
+  on the read: the listing (names, archived, a call left out), your seat and its own mark (one query), your kept marks (marks.ts, as the
+  hub's), the season's games and teams, and a seat you share with others shown as you (seatsIn's userOf; a card has its first account).
+  A sport's results show straight away unless the person hides sports scores, so the mark is the card's: everything as it comes, or the
+  episode they're at (`markOver` over the card's late join, which now says whether it's catching up: `lj.catchingUp`).
+- **Read today's way, the card saying so** (`sport.today`): a game at its own pace (`"pace"`: its view waits on the others' marks,
+  which move only their person, BACKLOG 508; and today's read readies such a game before it reads your mark, so through cards it's read
+  today's way first), a game in stages (`"stages"`), and Weekly Calls, Weekly Bingo or a pool settled by calls (`"calls"`, as the
+  hub's, BACKLOG 507). One game on the copy is at its own pace; none of the others.
+- **Live games.** No card is kept while a game on its season is being played. The sports read's own word for that (live-lines.ts
+  `beingPlayed`: begun within 8 hours and not kept final with its lines) caught two cases cards.ts's `live` didn't (ESPN final with its
+  box score not kept yet; a game said to be on with no start time), so `live` now takes them in, for every screen's card: begun in the
+  last 12 hours (by either start), or on with no start, and neither final with its lines nor over without a final.
+- **The audit** (every read the sports part's making makes, followed into league-read.ts, sports/score.ts, cast-props.ts,
+  projections.ts, answer-points.ts, game-view.ts; Appendix A's table has the rows): every table is moved by 0480 or 0481. Projections
+  (`sports_cache`, Sleeper's, a six-hour cache) reach only a row's `projected`, which a result never reads. The others' marks
+  (paceMarks: other people's `user_settings` and `sports_shown`) reach a result only at its own pace, read today's way. The sheet
+  (`sheetOf`, which today's view makes and the result throws away) isn't made: its one write, an odds line kept as a question opens
+  (`question_lines`), moves the game, and a pick is graded only once answered, by which time its line is kept. No migration.
+- **The read** (sports/results.ts `viaCards`): your games on each season (listing and season games side by side), the ones at their own
+  pace read today's way, then your seats and kept marks, then the cards (`sportsCards`, cards.ts `cardsFor` for "sports"), then the
+  games their cards say are read today's way. Shadow (one read in twenty, never an admin's look as someone) reads cards first, then
+  today's way, and logs `[cards] differs sports path=… game=… seat=… mark=…`. `on` falls back to today's read (logged) if the cards
+  read fails. An admin looking as someone reads cards read only (`Reading`). `CARDS_FORMAT` 3: every kept card and mark is made again
+  once (old cards have no sports part).
+
+**Proof** (a build of this code, afed71ef's, on throwaway copies of `rfl_nights`, each dropped after; its servers with pushes, the AI
+keys and the outside APIs blank, ONCE_FREEZE=1). `rfl_nights` is a smaller restore than the hub's proof had: 3 people with seats, 24
+games, one person with sports games (19 NFL games over 5 seasons: 13 carded at each mark; 2 on a season with games being played, made
+on every read and never kept; 3 calls, never in the listing; 1 at its own pace, read today's way).
+(1) cards-proof.js `--path=/api/sports/results?league=<league>` (new: each sports league a person plays in) `--hidden=both` (new:
+each mark with sports scores hidden and shown): **102 answers of 102 byte for byte** (marks 0 to 15 and everything as it comes, each
+both ways; made, kept and from memory), today's read never moving under it, nothing caught in any server's log. Home again on the
+same servers, every screen's cards on (their cards now carry the sports part): **36 of 36** (3 people, marks 0, 5, 19 and all); the
+hub at the same marks: **36 of 36**.
+(2) card-versions.js: no table is newly listened to and there's no migration; its run in tests/cards.test.js passes (17 of 17).
+(3) cards-clock.js with the sports part: **107 cards, 1,026 later moments, none changed early**, nothing come due to settle early; its
+own three worlds as before.
+(4) cards-shadow.js `--screen=sports` (new) on a server reading every look both ways: 2 clean reads logged nothing; a card tampered
+with by hand (its part's points and place) logged `path=results[13].you.points` and `.you.place` with its game, seat and mark, and no
+value. `npm test`: 3,153 of 3,154 (BACKLOG 486's known one); tsc clean; eslint the three known (BACKLOG 26).
+
+**Measured** (HOSTING.md has the table). The visit never asks for sports results (its people play no sports game of their own),
+so `cpu-cost.js visit` with `CARDS_SPORTS=off` and `on` asked the same 67 calls and 945 KB; its CPU moved with the machine (BACKLOG
+503) and its ceilings stand, unrewritten (BACKLOG 509). The screen itself, `cpu-cost.js read` on a copy for its one sports player,
+the same build in the same hour: **warm 578 and 609 ms of CPU to 16 ms** in a quiet hour (the copy's games being played moved a day
+on); 547 and 579 to 485 and 500 ms in this hour, while one season had games on (its two cards made on every read, by design). The
+first read, making the cards, about 1 s either way. **Left:** a game at its own pace (BACKLOG 508), Weekly Calls and Bingo (507); the
+Games tab and the archive, a game's page (with the trivia plays trigger), the reveal.
+
+**Release** (the main session's, with the user): no migration of its own (0481 goes with the hub's), release, then
+`CARDS_SPORTS=shadow`. CARDS_FORMAT 3 makes every kept card and mark again once (Home's and the hub's shadows included). Back out:
+`CARDS_SPORTS=off`, or `CARDS_VERSIONS=off`.
+
 ## Step 4. Live nights (medium)
 
 **A correction to the first report:** it said phones could ask Vercel's network for a tiny number and leave the server alone. For a couch of
@@ -801,6 +869,13 @@ and the game page's step repeats this for it). Each table and what moves when it
 | | Weekly Calls' and Weekly Bingo's calls (`callRights`, `bingoLines`: a talk show's and a bank card's are settled by the couch's says and follows) | not kept: the card says `today: "calls"` and the hub reads them as now (BACKLOG 507) |
 | | a game in stages (`asItStands`: its stages' games, another season's mark) | not kept: `today: "stages"` |
 | The hub's read through cards (couch-hub.ts) | your marks (marks.ts `seasonMarks`, as above), your seat in each game | kept marks; your seat read each time |
+| The sports results' part is made (sports/results.ts `sportCard`; the sports audit, 2026-12-18) | `leagues`, `league_memberships` (who holds each seat), `game_answers` and what grades them, as the hub's | the game |
+| | the stamps (league-read.ts `stampedLeague`): air times as above; a sport's finals (sports/score.ts: `show_seasons`, `season_events`, `sports_events`, `season_cast`, `sports_plays`, `sports_slates`); cast properties (`rulebooks`, `season_cast`) | the season (a rulebook: its games too) |
+| | projections (`sports_cache`, Sleeper's, a six-hour cache) | not kept apart: they reach only a row's `projected`, which a result never reads |
+| | a game being played, its lines so far (live-lines.ts, ESPN, for a seat that sees everything) | not a table: no card is kept while one may be (cards.ts `live`, now live-lines.ts `beingPlayed`'s cases too) |
+| | the others' marks (own-pace-seats.ts `paceMarks`: their follows, `user_settings`, `sports_shown`, the clock) | not kept: they reach a result only at its own pace, read today's way (`today: "pace"`, BACKLOG 508) |
+| | a game in stages; Weekly Calls, Weekly Bingo, a pool settled by calls | not kept: `today: "stages"`, `today: "calls"` (as the hub's) |
+| The sports results' read through cards | your games on each season (the listing), the season's games (`season_events`, `sports_events`), the league's teams (ESPN, cached), your seats and kept marks | read each time; kept marks |
 
 Read on every Home read, never kept, so nothing needs to move: `episode_calls` (calls.ts `callsMade`), a sheet still asking read in full
 (`gameQuestions`: `trivia_plays` among others), each seat's watch mark (own-pace-seats.ts `watchMark`), the seats and their marks

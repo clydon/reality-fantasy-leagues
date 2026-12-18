@@ -574,6 +574,12 @@ person plays when their results settings change (all their games) or they show a
 weighed against how often people show a score (each tap of Show, on a game night); a moment in the card for the 60 days; then the
 read order (pace games readied before marks). One such game on the copy of production, none at strict pace. [S · server]
 
+**509. The measured visit never reads sports results** (found 2026-12-18 by the cards lane, PLAN-settle-once step 3's sports results).
+`cpu-cost.js visit`'s people play no sports game of their own, so Home never asks `/api/sports/results` (its lower part, Your sports
+games) and the slate step reads only a league's pages: `CARDS_SPORTS` can't move the visit's numbers, and its ceilings can't catch a
+change that makes the screen dearer. Give one of the visit's people a game on nfl-slate-fixture.js's slate (a Pick'em of a week
+with its finals, say) and its results page in the slate step, then rewrite the ceilings once, against today's code. [S · check]
+
 **486. The spec doesn't know two settings real games have.** game-spec.test.js ("every league in the local database round-trips through its
 spec") fails on a copy of production: `settings.about` and `settings.aboutOf` (a typed game's own sentence, game-rules.ts) are in neither
 OWNED nor OUTSIDE (game-spec/settings.js). It passes on the lanes' databases, which hold no such game. Say which list they belong to. [S · engine]

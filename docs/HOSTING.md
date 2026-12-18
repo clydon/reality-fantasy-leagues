@@ -192,6 +192,21 @@ the show and its Games tab 1% over theirs (1,750 and 344 ms), which the hub does
 one. A hub card's making costs more than Home's alone (each card now carries the standing twice and the moves): a full couch's 63
 cards made at once took about 1.5 s here (beside another check), once a person and mark, the first look after results.
 
+Then step 3's sports results (`CARDS_SPORTS=on`, which the visit's server now runs with too; the cards lane, 2026-12-18, branch
+`cards`, afed71ef). The visit never asks for them: its people play no sports game of their own (the slate step reads a league's
+pages), so `CARDS_SPORTS=off` and `on` asked the same 67 calls and read the same 945 KB from the database; the whole visit's CPU
+moved from 3,532 to 2,249 ms between the two runs, the machine's swing (BACKLOG 503), and its ceilings stand (BACKLOG 509: a sports
+game in the visit). Measured instead with `cpu-cost.js read` on a copy of production for its one person with sports games (19 NFL
+games over 5 seasons), the same build in the same hour, two rounds of eight reads each, warm medians:
+
+| `/api/sports/results` | Cards off | Cards on |
+| --- | --- | --- |
+| With games being played on one of the seasons (its two cards made on every read: none is kept while a game is on) | 547, 579 ms | 485, 500 ms |
+| A quiet hour (those games moved a day on, on the copy) | 578, 609 ms | 16, 16 ms |
+
+The first read, making the cards, costs about 1 s either way (a sports card's making stamps the game's finals, about 0.4 s a season's
+games here). The answer is 12.4 KB either way.
+
 Snapshot **2026-10-24**. Neon's numbers are since its period start (Sep 30); Vercel's are its current cycle.
 
 | Limit | Free allowance | Used | Notes |
