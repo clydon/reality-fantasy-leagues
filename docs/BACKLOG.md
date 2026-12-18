@@ -575,7 +575,8 @@ the shadow's), not with Home's proof (1). Left on purpose for the release of Hom
 
 **486. The spec doesn't know two settings real games have.** game-spec.test.js ("every league in the local database round-trips through its
 spec") fails on a copy of production: `settings.about` and `settings.aboutOf` (a typed game's own sentence, game-rules.ts) are in neither
-OWNED nor OUTSIDE (game-spec/settings.js). It passes on the lanes' databases, which hold no such game. Say which list they belong to. [S · engine]
+OWNED nor OUTSIDE (game-spec/settings.js). It passes on the lanes' databases, which hold no such game. Say which list they belong to. The
+tonight lane's copy holds one now (a "Fantasy league" made 2026-12-11), with `benchFill` and `recommended` unknown too (2026-12-18). [S · engine]
 
 **487. Two sports reads come back in whatever order Postgres keeps the rows** (found 2026-12-17, PLAN-settle-once step 1's comparisons;
 the same on production's code). `/api/sports/mine`'s `times` (sports/mine.ts myGameTimes) has no ORDER BY, so any write that moves a row
@@ -629,7 +630,22 @@ end any acting hour and sign out, but never take this phone off `push_subscripti
 says signing out does. On a shared phone the next person gets the last one's pushes. Unsubscribe this phone's endpoint before
 the session goes (best effort), with a case in check-new-notify.js. Found by the settings audit (2026-11-20). [S · notifications]
 
+**530. A late joiner's mark is still worked out three ways** (noticed 2026-12-18 by the tonight lane fixing the second review, left
+alone; found by reading, no failing case built): the reveal reads late-join.ts lateMark (their own, else the episode before their start,
+or the show's when earlier at your own pace), and the own-pace Reveal's checks and the game page's ask now read it too; the games read's
+week is season-games.ts markFor (their own or start - 1, then the lower of that and guard.ts's season mark, which takes in paceMark,
+the furthest own-pace seat's state mark); a move's week is late-join.ts catchingUpMark (the lowest mark of the seat's accounts, else
+start - 1, raised to a sport's pace floor). Where two disagree the control offers an episode the write refuses or skips (the second
+review's finding 1 was one such case, fixed in the reveal). Make them one rule, with the cases where they differ written down first.
+[S · server]
+
 ### Small UI fixes (one Impeccable polish pass)
+
+**531. Three more flashes under the slow filmstrip, outside Tonight** (noticed 2026-12-18 by the tonight lane, left alone: the same on
+9531a39e, before the second review's fixes): `check-flashes.js --slow`, both worlds. The Games tab (tab-games, load-games) shows "The
+show, the games and what scores" while your games' read is held, then it goes and the page shifts 0.40 (pace world) to 0.74 (night
+world) as the games arrive: hold the games' place as Tonight's wait bar does (show/wait-bar.tsx). Settings (load-settings) shows "…" for
+a frame, with a shift of 0.18. The chat (load-chat, night world) drops a "Today" line once its read lands. [S · UI]
 
 **521. A face on Tonight's timeline can change colour when your games arrive** (the Tonight first-view round, 2026-12-18): the ruler
 draws faces in the colours your games give people (show/people-look.tsx), which aren't known until the games read is in, so a face
@@ -648,7 +664,8 @@ dashed uses are listed, for the user's call, in docs/design-round/tonight-first-
 **527. The game page's own-pace Reveal says "this game only", but your linked games on the same episode move with it** (the code review's
 fixes, 2026-12-18): its note ("Results for this game, at your own pace." / leagueReveal's "this game only", show/game-page.tsx) predates
 linking; reveal.ts markRevealed moves every linked game you're in step in (late-join.ts revealAcrossGroup), which the ask now counts ("Its
-results play next in your 2 games"). Say it the same way in the note, or reveal only this game (a choice for the words round). [S · words]
+results play next in your 2 games": exactly the games it carries since the second review, the games read's pace.along). Say it the same
+way in the note, or reveal only this game (a choice for the words round). [S · words]
 
 **528. "Airs Fri" for next Friday on the Episodes tab and the lineup sheet** (noticed 2026-12-18 by the tonight lane, left alone): the
 Up next row (show/episodes.tsx 325, 327) and lineup-sheet.tsx 187 say `Airs ${airTime(t)}`, a weekday at any distance, so on a Friday

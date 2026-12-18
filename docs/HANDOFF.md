@@ -352,8 +352,12 @@ Newest first. The plan or archive section named holds the detail.
   the slow filmstrip (`check-flashes.js --slow --frames --world=pace|night`) and the cold read. The main session's code review, fixed
   2026-12-18 (bc70be47 to the BACKLOG 524 commit): each game checked alone before the one write, a linked game never moved past its own
   hole, refusals named, one write per tap, every Reveal asks (524 closed), the timeline's chips clear at 30 episodes, the other tabs'
-  Try again. Checks: check-reveal-linked.js, check-reveal-asks.js, check-tonight-ruler.js, tests/tonight-first-view.test.js. Left:
-  BACKLOG 520 to 523, 525 to 529; the words round.
+  Try again. The second review, fixed 2026-12-18 (8b5d6e2c to 9b53ccd3): the checks before the one write read the write's own mark
+  (late-join.ts lateMark) and ask where to start first; a linked game's reveal never jumps a hole and keeps a shared seat's lowest
+  mark; the game page's ask counts exactly the games its reveal carries (late-join.ts carriedTo, the games read's pace.along); the
+  ruler's tap doors stand over its chips (its finding 6, the day word overnight, wasn't real: useNow ticks by the minute). Checks:
+  check-reveal-linked.js, check-reveal-asks.js, check-tonight-ruler.js, tests/tonight-first-view.test.js. Left: BACKLOG 520 to 523,
+  525 to 531; the words round.
 
 - **Get an episode, from the show's own page** (the user, 2026-12-15; pushed 2026-12-15; no migration): results and the
   recap brought in by anyone on the couch, from the reveal, Tonight and Episodes, a big cast in parts; and recaps asked for around

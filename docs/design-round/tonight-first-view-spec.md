@@ -30,9 +30,16 @@ the episodes; until both are in, no action is shown at all.
 
 - **Double tap on Yes:** one write however it's tapped (an in-flight ref: two taps in one frame, or a toast's Try again from an older
   render, used to start a second); the server leaves a game already at the episode where it is (today's rule).
-- **A linked game left out of the write:** never carried past an episode whose results it lacks (late-join.ts revealAcrossGroup).
+- **A linked game left out of the write:** never carried past an episode whose results it lacks (late-join.ts revealAcrossGroup), a
+  jump to the latest included: it stops before the first one missing; a seat two people share keeps the lower of their marks.
+- **Where a seat is:** the write and every check before it read one mark (late-join.ts lateMark): a seat with no mark of its own, behind
+  its start on the show, is where the show has it; a seat with no start is told to choose one before anything else.
+- **The game page's ask** ("in your 2 games") counts this game and the games its reveal carries (the games read's pace.along, by the
+  rule that moves them: late-join.ts carriedTo), never every game catching up on the episode; with none, the game's name.
 - **The timeline at 30 episodes:** chips never overlap (ruler-chips.ts): yours and the next airing's stand where they first stood, the
-  card's beside them or as a plain tick (BACKLOG 529); the next airing's day is "Today", a weekday within six days, else the date.
+  card's beside them or as a plain tick (BACKLOG 529); the next airing's day is "Today", a weekday within six days, else the date, and
+  moves on within a minute of midnight on a page left open. The chips' tap doors stand over the chips where they're placed, 22 to 44 px
+  wide without reaching another chip; a chip with no number has none.
 - **Other tabs, a failed read:** the compact wait turns into a quiet Try again in its own place.
 - **A games read that comes back after an episode read (or the reverse):** "known" waits for both, so the order doesn't show.
 - **Other tabs' compact line:** the same rule, small: no button until known, a short wordless bar in its place.
