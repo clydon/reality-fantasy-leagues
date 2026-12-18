@@ -13,8 +13,9 @@
 // logged as it's caught ([actions], [cards]): the run prints them. And a server remembers one list a seat, however many marks it's
 // served it at.
 // The third review's: a card made after its game's settle failed isn't kept, so the next look settles it again; nor one whose air
-// times couldn't be stamped, a card with no seat too (its runner's moves and draft are worked out on the stamped state). Each failure stood in through the module the card's
-// code calls (league-read.ts settleLeague, air-times.ts stampAirTimes), put back after.
+// times couldn't be stamped, a card with no seat too (its runner's moves and draft are worked out on the stamped state); and a game
+// hard-deleted between the state read and the keeping costs only its own card, the others kept. Each failure stood in through the
+// module the card's code calls (league-read.ts settleLeague, air-times.ts stampAirTimes), put back after.
 //
 //   node scripts/dev-test/cards-misses.js          make the world, check, remove it; exits 1 on a failure (prints ids, never a value)
 //   node scripts/dev-test/cards-misses.js down     remove any world a run left behind (zt-cm-*)
@@ -233,6 +234,37 @@ async function checkMisses(log = () => {}) {
     } finally {
       standIn.stamp = null;
     }
+
+    // A game hard-deleted between its state's read and the keeping (stood in by deleting it as its card is made): only its card is
+    // lost, the others' are kept, and everything made is answered.
+    const gone = (
+      await pool.query("INSERT INTO leagues (name, slug, join_code, state, created_by) SELECT 'zt cm gone', $2, $3, state, created_by FROM leagues WHERE id = $1 RETURNING id", [
+        w.games.live,
+        `${w.slug}-gone`,
+        `ZTCM${w.tag}G`.toUpperCase(),
+      ])
+    ).rows[0].id;
+    await pool.query("INSERT INTO league_memberships (league_id, user_id, player_id, role) VALUES ($1, $2, $3, 'member')", [gone, w.user, w.seat]);
+    await pool.query("DELETE FROM game_cards WHERE league_id = $1", [w.games.live]);
+    standIn.settle = async () => false;
+    standIn.stamp = async (db, s, id) => {
+      if (id === gone) await pool.query("DELETE FROM leagues WHERE id = $1", [gone]);
+      return stampAirTimes(db, s, id);
+    };
+    try {
+      got = await homeCards([
+        { leagueId: w.games.live, seat: fine, markOf: () => 0 },
+        { leagueId: gone, seat: w.seat, markOf: () => 0 },
+      ]);
+      check(got.has(`${w.games.live}|${fine}`) && got.has(`${gone}|${w.seat}`), "cards made beside a game hard-deleted while they were made are answered, its own too");
+    } catch (e) {
+      check(false, `cards beside a game hard-deleted while they're made answer (${e.message})`);
+    } finally {
+      standIn.settle = standIn.stamp = null;
+      await pool.query("DELETE FROM leagues WHERE id = $1", [gone]);
+      await pool.query("DELETE FROM league_versions WHERE league_id = $1", [gone]);
+    }
+    check(await keptFor(w.games.live, fine), `the other game's card is kept (game ${w.games.live})`);
   } finally {
     leagueRead.settleLeague = settleLeague;
     airTimes.stampAirTimes = stampAirTimes;

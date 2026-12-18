@@ -182,6 +182,9 @@ export async function homeCards(wants: Want[]): Promise<Map<string, Got>> {
   return out;
 }
 
+/** A card to keep, as the insert reads it. */
+type Keep = { league_id: string; seat: string; mark: number; season_id: string | null; league_v: string; season_v: string; next_at: string | null; final: boolean; list: string };
+
 /** The misses, made and kept: each league settled once, then each of its seats' cards made from the state it's left in. */
 async function makeCards(wants: Want[]): Promise<Map<string, Got>> {
   const out = new Map<string, Got>();
@@ -220,7 +223,7 @@ async function makeCards(wants: Want[]): Promise<Map<string, Got>> {
     [leagues]
   );
   const states = await leagueStates(leagues);
-  const keep: { league_id: string; seat: string; mark: number; season_id: string | null; league_v: string; season_v: string; next_at: string | null; final: boolean; list: string }[] = [];
+  const keep: Keep[] = [];
   await Promise.all(
     vs.map(async (v) => {
       const state = states.get(v.id);
@@ -245,11 +248,19 @@ async function makeCards(wants: Want[]): Promise<Map<string, Got>> {
       }
     })
   );
-  if (keep.length) {
+  if (keep.length) await keepCards(keep, out);
+  return out;
+}
+
+/** The cards made, kept (each of a game that still exists: one hard-deleted since its state was read has none) and remembered. A failure
+ *  to keep them is logged and leaves them unkept: they were made and are served, and the next look makes them again. */
+async function keepCards(keep: Keep[], out: Map<string, Got>) {
+  try {
     const { rows } = await pool.query(
       `INSERT INTO game_cards AS c (league_id, seat, mark, engine, format, season_id, league_v, season_v, next_at, final, list, made_at)
        SELECT x.league_id, x.seat, x.mark, $2, $3, x.season_id, x.league_v, x.season_v, x.next_at, x.final, x.list::json, clock_timestamp()
          FROM json_to_recordset($1::json) AS x(league_id UUID, seat TEXT, mark INT, season_id UUID, league_v BIGINT, season_v BIGINT, next_at TIMESTAMPTZ, final BOOLEAN, list TEXT)
+         JOIN leagues l ON l.id = x.league_id
        ON CONFLICT (league_id, seat, mark) DO UPDATE SET engine = EXCLUDED.engine, format = EXCLUDED.format, season_id = EXCLUDED.season_id,
          league_v = EXCLUDED.league_v, season_v = EXCLUDED.season_v, next_at = EXCLUDED.next_at, final = EXCLUDED.final, list = EXCLUDED.list, view = NULL,
          made_at = EXCLUDED.made_at
@@ -267,8 +278,9 @@ async function makeCards(wants: Want[]): Promise<Map<string, Got>> {
         WHERE c.league_id = x.league_id AND c.seat = x.seat AND c.mark <> x.mark AND c.made_at < now() - interval '7 days'`,
       [JSON.stringify(keep.map(({ league_id, seat, mark }) => ({ league_id, seat, mark })))]
     );
+  } catch (e) {
+    console.error("[cards] keeping:", e);
   }
-  return out;
 }
 
 /**
