@@ -254,7 +254,7 @@ ignores it; `CARDS_FORMAT` makes everything again when a fix changes old games, 
 **3g. Off Vercel where it can be.** When results land for a season, the hourly GitHub job makes that season's cards (its minutes are free while
 the repo is public); it already runs the engine for own-pace sports.
 
-**Who moves over, one at a time, each behind its own flag:** Home's moves, progress and results due; the hub's standings; sports results; the
+**Who moves over, one at a time, each behind its own flag:** Home's moves, progress and results due; the hub's standings (built); sports results; the
 Games tab and the archive; a game's page; the reveal, which is simply the card at N - 1 beside the card at N.
 
 **Proof.** (1) Every seat of every game in a restored backup, at every mark, made twice and compared with today's answer: none may differ.
@@ -536,9 +536,10 @@ world's alex on the copy, Home's read was 1,031 ms warm with cards off and 954 w
 and the cards read alone 62 ms: one sampled read in twenty adds about 3 ms to Home's average read (0.3%). A sampled read whose cards
 must all be made (the first after results land) costs about 700 ms more, once.
 
-**Storage:** a card's list is 551 bytes on average on production's own games (1.1 KB at most), a row 699 bytes; about one card a
-seat and game (old marks go a week on), so production's 30 seats take about 20 KB, and a thousand people in ten games each about
-10 MB. Marks and versions are a few bytes a row. `view`, when a game's page moves over, is the big one (12 to 35 KB): the design's
+**Storage:** a card's list is 551 bytes on average on production's own games (1.1 KB at most), a row 699 bytes (with the hub's part,
+2.4 KB on average and 3.6 KB at most: "3, as built for the hub's standings"); about one card a
+seat and game (old marks go a week on; with the hub's, sometimes two: its own mark and the season's), so production's 30 seats take
+about 80 KB, and a thousand people in ten games each about 25 MB. Marks and versions are a few bytes a row. `view`, when a game's page moves over, is the big one (12 to 35 KB): the design's
 30-day drop for finished games stands.
 
 **3g waits.** The hourly job making a season's cards when its results land would save the micro the first look's misses after
@@ -570,6 +571,75 @@ production): `callMoves` is today's loop moved unchanged with its one test passe
 release, then `CARDS_HOME=shadow` in /etc/gys/app.env; `on` after a week with no `[cards] differs` and BACKLOG 506 released (done on `cards`, below). Back out:
 `CARDS_HOME=off` (today's read, 0480's triggers still noting), or `CARDS_VERSIONS=off` too (0480's triggers off as well: the way back,
 above); `CARDS_VERSIONS=on` to come back, every kept card and mark made again.
+
+### 3, as built for the hub's standings (branch `cards`, 2026-12-18; migration 0481; not released)
+
+The hub (`GET /api/couches/[couchId]/hub`, couch-hub.ts) reads each game's standing and Couch points' moves from its card, behind
+`CARDS_HUB` (off, shadow or on, read through cards.ts `cardsMode` as `CARDS_HOME` is). Nothing on a screen changes.
+
+- **What today's hub read per game, and where each went.** (1) The standing (standingOf1): the state (leagueStates), at your season
+  mark (seenThrough), now and at through - 1 for who moved; a game of questions' answers (game_answers) graded at the mark; Weekly
+  Calls' and Bingo's calls (by the couch, through min(mark, latest aired)); the seats' accounts; the span. (2) Couch points' moves
+  (stateMoves on the state, the schedule's air times, `max(at, made)`), independent of who's asking. The making moved into
+  hub-standing.ts (`standingAt`, `gameStanding`, `movesOf`), shared by both reads, so neither can drift alone (as BACKLOG 506 did for
+  Home). A card's `list.hub` keeps `standing` (the standing before what the read adds of the game and its season: the name, the
+  label, the art, the year, the span's words, archived) and `moves` (each account on a seat with the times of its moves, in the order
+  each first moved, so movesCounted counts them as before). The viewer's own parts stay on the read: which seat is theirs (one small
+  query), who on the couch counts (members), the week and year windows (movesCounted's clock), and everything else the hub serves
+  (rankings, the trophy shelf, accolades, the feed, who's watching, Run it back), all of which read the standings, never a state.
+- **The shape: one card, every screen's part.** A card is still the game as one seat sees it through one mark; the hub's part is made
+  with Home's on any miss, whichever screen asked (a Home miss pays the hub's part too). Home asks at the seat's own mark (dueMoves'),
+  the hub at the season's (seenThrough's, through marks.ts's kept marks: `seasonMarks`, as Home's sheets read them); on the copy they're
+  mostly the same card. Each server remembers one list a game, seat and screen (`memoryKey`), so the two screens asking a seat at two
+  marks don't push each other's lists out. `CARDS_FORMAT` 2: every card and kept mark is made again once (old cards have no `hub`).
+  A card's list is 2.4 KB on average on production's games now (3.6 KB at most), from 551 bytes: the standing's rows twice (now and
+  one episode back) and the moves.
+- **Read today's way, the card saying so** (`hub.today`): a game in stages (`"stages"`: its standing reads its stages' games, a stage on
+  another season at the viewer's mark there), and Weekly Calls and Weekly Bingo (`"calls"`: a talk show's calls and a bank card's
+  squares are settled by what anyone on the couch says and shares, which moves only the games the sayer plays: BACKLOG 507). Their
+  moves are still the card's. None of either is on the copy (nor on production).
+- **The audit** (every read the hub's part makes, followed into answer-points.ts serverFacts, trivia-key.ts, episode-facts.ts,
+  calls.ts, bingo.ts, schedule.ts; Appendix A's table has the rows): all moved by 0480 but `trivia_flags` and whether a flagger is an
+  admin (the trivia key leaves out a question an admin pulled). **Migration 0481** adds them: a flag (added, taken back, moved) moves
+  its question's season, and a role change moves the seasons of the questions that person flagged, through `cards_bump_seasons` (0480's
+  one order); a flag's time rewritten moves nothing. Home's cards read the same key while a game is settled first, so it closes the
+  same gap for them. Its triggers are `cards_*`, so 0480's way back turns them off and on with the rest (now on `"user"` too: a role
+  change is rare, and the switch takes every table at once or none). By the clock (`scheduleMoments`, beside clockMoments): each
+  episode's airing (Weekly Calls count through the latest aired; a round's lock), its end, its final results' turn (a fact research
+  isn't sure of reads pending until noon the next day), and for a season with no episode count still on the air, when its listing
+  reaches one more episode (it lists a week ahead). A sports game's lines are read live only while one's on, when no card is kept.
+- **The read** (couch-hub.ts): `couchHub(user, couch, { cards })`. Through cards: headers, the schedules and Couch points' counts as
+  before; your seats in the couch's games (one query); your kept marks; the cards (`hubCards`: cards.ts `cardsFor` for the hub). The
+  games aren't read in full, nor their seats, answers or calls. Shadow (one read in twenty, never an admin's look as someone) reads
+  cards first (a miss settles its game, as Home's does), then today's way, and logs `[cards] differs hub path=… game=… seat=… mark=…`.
+  `on` falls back to today's read (logged) if the cards read fails. An admin looking as someone reads cards read only (`Reading`).
+
+**Proof** (a build of this code, e1a28158's, a fresh copy of `rfl_nights` each, `restore_cards_hub`, dropped after; its servers
+with pushes, the AI keys and the outside APIs blank, ONCE_FREEZE=1):
+(1) cards-proof.js `--path=/api/couches/<couch>/hub` (new: a person's every couch, everyone on a couch asked too): **603 answers of 603
+byte for byte** over 12 people (eight with seats, four watchers) and every mark, made, kept and from memory, today's read never moving
+under it, nothing caught in any server's log. Home again on the new maker (its cards now carry the hub's part and the schedule's
+moments): **96 of 96** (eight people, marks 0, 5, 19 and all). Then the hub at marks 0, 5, 19 and all on servers reading both screens through cards: **156 of 156**.
+(2) card-versions.js: **209 checks**, 13 of them 0481's (a flag added, its time rewritten, taken back; its flagger made an admin, saved
+unchanged, no longer one, each with the card it keeps; a flagger of two seasons' questions made an admin, both seasons in order). (3) cards-clock.js on the maker
+with the hub's part (its contexts now cards.ts `cardContexts`, the maker's own read): **933 cards, 9,274 moments, none changed early**,
+nothing come due to settle early, 117 changing a day or a week past their next moment; its own world's three as before.
+(4) cards-shadow.js `--screen=hub` (new) on a server reading every hub both ways: 26 clean reads (12 people, each of their couches,
+twice) logged nothing; a card tampered with by hand (its standing's through and first total) logged `path=games[26].through` with its
+game, seat and mark, and no value. `npm test`: 3,153 of 3,154 (BACKLOG 486's known one); tsc clean; eslint the three known (BACKLOG 26).
+
+**Measured** (`cpu-cost.js visit`, `CARDS_HUB=off` then `on` on the same build in the same hour, Home's cards on in both; HOSTING.md
+has the table): **open Home 891 to 562 ms of CPU and 266 to 199 KB from the database; the whole visit 3,407 to 3,031 ms and 1,012 to
+945 KB**, the same 67 calls. A third run (`--budget=write`) lowered Home's ceilings to 763 ms and 249 KB and the visit's to 1,182 KB.
+A hub card costs more to make than Home's alone did: a couch's 63 made at once took about 1.5 s here (beside another check), once a
+person and mark. **Left:** Weekly Calls and Bingo on the hub (BACKLOG 507); sports results, the Games tab and the archive, a game's
+page (with the trivia plays trigger), the reveal.
+
+**Release** (the main session's, with the user): rehearse 0481 on a Neon branch (check-card-versions.js runs card-versions.js, the
+0481 rows with it), release, then `CARDS_HUB=shadow`. CARDS_FORMAT 2 makes every kept card and mark again once (Home's shadow
+included: its first sampled reads after the release are misses). Back out: `CARDS_HUB=off`, or `CARDS_VERSIONS=off` (0480's and
+0481's triggers off together).
+
 
 ## Step 4. Live nights (medium)
 

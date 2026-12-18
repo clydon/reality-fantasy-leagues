@@ -172,6 +172,26 @@ on this machine, which ran about half again slower than the day before for the s
 So the show reading over its ceiling is the machine, not the branch (the same on both), and cards cut Home's CPU by 69% and what it
 reads from the database by 57%, like for like. The ceilings stand as they are; BACKLOG 503 stays open for the check itself.
 
+Then step 3's hub standings (`CARDS_HUB=on`, which the visit's server now runs with too; the cards lane, 2026-12-18, branch `cards`,
+e1a28158), against `CARDS_HUB=off` on the same build in the same hour, Home's cards on in both, the median of three passes:
+
+| Step | Calls | Server CPU | To the phone | From the database |
+| --- | --- | --- | --- | --- |
+| Open Home | 15 → 15 | 891 → 562 ms | 24 → 24 KB | 266 → 199 KB |
+| Open the show | 14 → 14 | 1,718 → 1,656 ms | 38 → 38 KB | 561 → 561 KB |
+| Its Games tab | 4 → 4 | 266 → 329 ms | 7 → 6 KB | 38 → 38 KB |
+| A game | 4 → 4 | 62 → 93 ms | 5 → 2 KB | 35 → 35 KB |
+| The NFL slate | 18 → 18 | 391 → 297 ms | 14 → 15 KB | 109 → 109 KB |
+| Back to Home | 12 → 12 | 79 → 94 ms | 5 → 5 KB | 3 → 3 KB |
+| **The visit** | **67 → 67** | **3,407 → 3,031 ms** | **93 → 90 KB** | **1,012 → 945 KB** |
+
+The hub (`/api/couches/[id]/hub`, in Home's screen batch) no longer reads the couch's games in full, their seats, answers or calls:
+Home's step is 37% less CPU and a quarter less from the database. The other steps don't read the hub: their moves are the passes'
+noise. A third run (`--budget=write`, the hub on) lowered Home's ceilings to 763 ms and 249 KB and the visit's to 1,182 KB; it read
+the show and its Games tab 1% over theirs (1,750 and 344 ms), which the hub doesn't touch (BACKLOG 503), and a rewrite never raises
+one. A hub card's making costs more than Home's alone (each card now carries the standing twice and the moves): a full couch's 63
+cards made at once took about 1.5 s here (beside another check), once a person and mark, the first look after results.
+
 Snapshot **2026-10-24**. Neon's numbers are since its period start (Sep 30); Vercel's are its current cycle.
 
 | Limit | Free allowance | Used | Notes |

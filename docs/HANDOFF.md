@@ -24,8 +24,9 @@ Newest first. The plan or archive section named holds the detail.
   and turn on the shadow"). Home still serves today's read; one load in twenty is also made from stored cards and compared
   (`[cards] differs` in the logs). Built in the cards lane (rfl-cpu) through five code reviews (docs/PLAN-settle-once.md, "3, as built
   for Home"). Ways back: `CARDS_HOME=off`, `CARDS_VERSIONS=off`. **Next:** a week of clean shadow, then the user's word to switch Home on
-  (BACKLOG 506, due before `on`, is done on branch `cards`, not released). The other screens (hub standings, sports results, Games tab
-  and archive, a game's page, the reveal) are under way in the cards lane (the user's go, 2026-12-18).
+  (BACKLOG 506, due before `on`, is done on branch `cards`, not released). The hub's standings are done on branch `cards` too (not
+  released: `CARDS_HUB`, migration 0481 to rehearse; PLAN-settle-once, "3, as built for the hub's standings"); the other screens
+  (sports results, Games tab and archive, a game's page, the reveal) are under way in the cards lane (the user's go, 2026-12-18).
 - **One call per screen: step 2b live** (2026-12-18 06:14 ET, 42092630, the user's "Yes"). The reads a screen starts together go as
   one call and share their reads on the server: opening a show is 14 calls, not 30, with about 40% less CPU and database reading
   (docs/PLAN-settle-once.md, Step 2's "2b, as built"). Step 0.3 came with it, a check of a whole visit against its ceilings:

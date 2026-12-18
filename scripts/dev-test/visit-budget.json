@@ -4,14 +4,14 @@
   "steps": {
     "open Home": {
       "calls": 19,
-      "cpuMs": 1094,
+      "cpuMs": 763,
       "phoneKB": 33,
-      "dbKB": 333
+      "dbKB": 249
     },
     "open the show": {
       "calls": 18,
       "cpuMs": 1739,
-      "phoneKB": 48,
+      "phoneKB": 45,
       "dbKB": 700
     },
     "its Games tab": {
@@ -29,7 +29,7 @@
     "the NFL slate": {
       "calls": 23,
       "cpuMs": 466,
-      "phoneKB": 20,
+      "phoneKB": 18,
       "dbKB": 137
     },
     "back to Home": {
@@ -41,8 +41,8 @@
     "the visit": {
       "calls": 84,
       "cpuMs": 3712,
-      "phoneKB": 117,
-      "dbKB": 1264
+      "phoneKB": 115,
+      "dbKB": 1182
     }
   }
 }
