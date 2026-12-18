@@ -86,10 +86,17 @@ export async function movesOf(h: HomeRead): Promise<{ items: LeagueMove[]; commi
       const commish: LeagueJob[] = [];
       const list = h.lists.get(r.id);
       if (!list || !r.player_id) return { items, commish };
-      let own: ActionItem[] = r.role === "commissioner" && list.movesRun ? list.movesRun : list.moves;
-      if (list.late && (await watchMark(r.id, r.player_id)) === list.late.at) own = [...list.late.items, ...own.filter((it) => !weekly(it))];
-      items.push(...own.map((it) => ({ ...it, leagueId: r.id, leagueName: r.name })));
-      if (r.role === "commissioner") commish.push(...list.commish.map((it) => ({ ...it, leagueId: r.id, leagueName: r.name })));
+      // dueMoves' catch: a game whose moves fail (here, a seat whose watch mark can't be read) is left out, logged as it logs it.
+      try {
+        const run = r.role === "commissioner";
+        if (run && list.runFailed) return { items, commish };
+        let own: ActionItem[] = run && list.movesRun ? list.movesRun : list.moves;
+        if (list.late && (await watchMark(r.id, r.player_id)) === list.late.at) own = [...list.late.items, ...own.filter((it) => !weekly(it))];
+        items.push(...own.map((it) => ({ ...it, leagueId: r.id, leagueName: r.name })));
+        if (run) commish.push(...list.commish.map((it) => ({ ...it, leagueId: r.id, leagueName: r.name })));
+      } catch (e) {
+        console.error(`[actions] league ${r.id}:`, e);
+      }
       return { items, commish };
     })
   );

@@ -3,8 +3,14 @@
 //   zt cm 1, a game you play and run      its lineup open: Home's moves have one, made into a card and kept
 //   zt cm 2, a deleted game               your seat still in it (no delete leaves one today: end-game.ts takes the seats) and its next
 //                                         episode due (league-read.ts settleLeague would write it): a look must never settle it
+//   zt cm 3, a game whose moves fail      you run it, its lineup is open and one of its castaways has no owners list: actionItems throws
+//                                         (and weekProgress), which dueMoves catches, logs and leaves out, so must a card, and not keep it
 // Home through cards (home-cards.ts readHome, then movesOf) must give exactly today's moves (due-moves.ts dueMoves, which only reads
-// each game), and nothing may be written to the deleted game: its state, its updated_at and its version as they were.
+// each game), and nothing may be written to the deleted game: its state, its updated_at and its version as they were. And one game's
+// failure keeps the others: a card that can't be made at all (a seat whose mark throws, a stand-in for any failure today's Home
+// doesn't catch) is left out and the rest made and kept; a seat whose watch mark can't be read (a stand-in id the database refuses)
+// leaves that game's moves out and the others' stand, as does a card whose runner's moves failed alone (a stand-in list). Each failure is
+// logged as it's caught ([actions], [cards]): the run prints them.
 //
 //   node scripts/dev-test/cards-misses.js          make the world, check, remove it; exits 1 on a failure (prints ids, never a value)
 //   node scripts/dev-test/cards-misses.js down     remove any world a run left behind (zt-cm-*)
@@ -64,11 +70,15 @@ async function up(pool) {
   const deleted = JSON.parse(JSON.stringify(base));
   deleted.episodes = deleted.episodes.filter((e) => S.episodeHasResults(e));
   if (!S.ensureNextEpisode(JSON.parse(JSON.stringify(deleted)))) throw new Error("the deleted game has nothing due: the check would prove nothing");
+  // 3: your lineup open and a castaway you don't hold with no owners list: the moves (and who's set) throw, nothing else does.
+  const broken = JSON.parse(JSON.stringify(live));
+  broken.castaways.find((c) => !c.ownerIds.includes(seat)).ownerIds = null;
 
   const games = {};
   for (const [i, [key, state, role]] of [
     ["live", live, "commissioner"],
     ["deleted", deleted, "member"],
+    ["broken", broken, "commissioner"],
   ].entries()) {
     const id = (
       await pool.query("INSERT INTO leagues (name, slug, join_code, state, created_by) VALUES ($1, $2, $3, $4, $5) RETURNING id", [
@@ -83,7 +93,7 @@ async function up(pool) {
     games[key] = id;
   }
   await pool.query("UPDATE leagues SET deleted_at = now(), deleted_by = $2 WHERE id = $1", [games.deleted, user]);
-  return { tag, slug, user, show, season, seat, games };
+  return { tag, slug, user, show, season, seat, others: base.players.slice(1).map((p) => p.id), games };
 }
 
 /** Every zt-cm world: its games (their cards go with them), versions, show (its season goes with it) and person. */
@@ -103,6 +113,7 @@ async function down(pool) {
 async function checkMisses(log = () => {}) {
   const { pool } = jiti("../../src/lib/server/db.ts");
   const { readHome, movesOf } = jiti("../../src/lib/server/home-cards.ts");
+  const { homeCards } = jiti("../../src/lib/server/cards.ts");
   const { dueMoves } = jiti("../../src/lib/server/due-moves.ts");
   const failures = [];
   const check = (ok, what) => {
@@ -119,8 +130,10 @@ async function checkMisses(log = () => {}) {
     const before = await written(w.games.deleted);
     // Cards first, as the shadow reads: a miss settles what's due in a game it may settle, and today's read then sees the same games.
     let viaCards = null;
+    let home = null;
     try {
-      viaCards = await movesOf(await readHome(w.user));
+      home = await readHome(w.user);
+      viaCards = await movesOf(home);
     } catch (e) {
       check(false, `Home's moves through cards answer (${e.message})`);
     }
@@ -128,8 +141,46 @@ async function checkMisses(log = () => {}) {
     const today = await dueMoves(w.user);
     check(today.items.some((it) => it.leagueId === w.games.live), "today's moves have the live game's lineup (the comparison has something in it)");
     if (viaCards) check(JSON.stringify(viaCards) === JSON.stringify(today), "Home's moves through cards are today's, byte for byte (the deleted game's included, as dueMoves reads it)");
+    check(!today.items.some((it) => it.leagueId === w.games.broken) && !today.commish.some((it) => it.leagueId === w.games.broken), "today's moves leave out the game whose moves fail (the comparison has the failure in it)");
     const kept = new Set((await pool.query("SELECT league_id FROM game_cards WHERE league_id = ANY($1::uuid[])", [Object.values(w.games)])).rows.map((r) => r.league_id));
     check(kept.has(w.games.live), `the live game's card is kept (game ${w.games.live})`);
+    check(!kept.has(w.games.broken), `the card of the game whose moves fail isn't kept, so the next look makes it again (game ${w.games.broken})`);
+
+    // A card that can't be made at all is left out, and the others are made and kept.
+    const [fine, failing] = w.others;
+    let got = null;
+    try {
+      got = await homeCards([
+        { leagueId: w.games.live, seat: fine, markOf: () => 0 },
+        { leagueId: w.games.live, seat: failing, markOf: () => { throw new Error("zt: a seat whose mark can't be worked out"); } },
+      ]);
+    } catch (e) {
+      check(false, `cards for two seats, one failing, answer (${e.message})`);
+    }
+    if (got) check(got.has(`${w.games.live}|${fine}`) && !got.has(`${w.games.live}|${failing}`), "a card that can't be made is left out, the other seat's made");
+    const seats = new Set((await pool.query("SELECT seat FROM game_cards WHERE league_id = $1", [w.games.live])).rows.map((r) => r.seat));
+    check(seats.has(fine) && !seats.has(failing), `the other seat's card is kept, the failing one's isn't (game ${w.games.live})`);
+
+    // A seat whose watch mark can't be read leaves that game's moves out (dueMoves' catch), and the others' stand.
+    if (home && viaCards) {
+      // And a card whose runner's moves failed alone (its results item: no state here reaches it) gives whoever runs it nothing.
+      const bad = "zt-cm-not-a-game";
+      const runFailed = "zt-cm-run-failed";
+      const stand = (id) => ({ ...home.memberships[0], id, name: "zt cm stand-in", role: "commissioner" });
+      const live = home.lists.get(w.games.live);
+      const marked = {
+        ...home,
+        memberships: [stand(bad), stand(runFailed), ...home.memberships],
+        lists: new Map([...home.lists, [bad, { ...live, late: { at: 0, items: [] } }], [runFailed, { ...live, runFailed: true }]]),
+      };
+      let moves = null;
+      try {
+        moves = await movesOf(marked);
+      } catch (e) {
+        check(false, `Home's moves with a seat whose mark can't be read answer (${e.message})`);
+      }
+      if (moves) check(JSON.stringify(moves) === JSON.stringify(viaCards), "a seat whose mark can't be read, or whose runner's moves failed, has no moves or to-dos, and the other games' are as they were");
+    }
   } finally {
     await down(pool);
   }

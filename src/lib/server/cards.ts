@@ -52,6 +52,8 @@ export interface HomeList {
   /** Its moves (actionItems), and with the results item whoever runs it sees, where that differs. */
   moves: ActionItem[];
   movesRun?: ActionItem[];
+  /** Whoever runs it's moves failed alone (dueMoves' catch): they get no moves and no to-dos. Only in a card that isn't kept. */
+  runFailed?: true;
   /** At its own pace: the moves open late for the episode that aired, for a seat whose watch mark is `at` (only then: lateWindow). */
   late: { at: number; items: ActionItem[] } | null;
   /** The to-dos of whoever runs it. */
@@ -216,9 +218,18 @@ async function makeCards(wants: Want[]): Promise<Map<string, Got>> {
       for (const [p, u] of v.holders as [string, string][]) (holders[p] ??= []).push(u);
       for (const w of byLeague.get(v.id) ?? []) {
         const now = Date.now();
-        const made = await homeList(v.id, state, w.seat, w.markOf, { runnerIds: v.runner_ids ?? [], holders, now });
+        let made: Awaited<ReturnType<typeof homeList>>;
+        try {
+          made = await homeList(v.id, state, w.seat, w.markOf, { runnerIds: v.runner_ids ?? [], holders, now });
+        } catch (e) {
+          // A card that can't be made is left out (logged), as dueMoves leaves out a game it can't read: the others are made and kept.
+          // Home then shows nothing of that game's moves, progress or results, where today's read catches what it catches (homeList
+          // does the same) and fails whole for the rest.
+          console.error(`[cards] making ${v.id} seat ${w.seat || "-"}:`, e);
+          continue;
+        }
         out.set(pairKey(w.leagueId, w.seat), { mark: made.mark, list: frozenForChecks(made.list), made: true });
-        if (v.live) continue;
+        if (v.live || !made.kept) continue;
         keep.push({ league_id: v.id, seat: w.seat, mark: made.mark, season_id: v.season_id, league_v: v.league_v, season_v: v.season_v, next_at: made.nextAt === null ? null : new Date(made.nextAt).toISOString(), final: made.final, list: JSON.stringify(made.list) });
       }
     })
@@ -252,7 +263,7 @@ async function makeCards(wants: Want[]): Promise<Map<string, Got>> {
 /**
  * One seat's Home list, made from the game's state as the routes read it: unstamped where they read it so (the home's own list of
  * states, progressOf), and with air times stamped where they stamp first (dueMoves, the runner's moves). Its mark, its next moment
- * and whether it's final come with it.
+ * and whether it's final come with it, and whether it may be kept (not when it caught a failure).
  */
 export async function homeList(
   leagueId: string,
@@ -260,10 +271,15 @@ export async function homeList(
   seat: string,
   markOf: Want["markOf"],
   o: { runnerIds: string[]; holders: Record<string, string[]>; now: number }
-): Promise<{ list: HomeList; mark: number; nextAt: number | null; final: boolean }> {
+): Promise<{ list: HomeList; mark: number; nextAt: number | null; final: boolean; kept: boolean }> {
   const s0 = copyState(state);
   const s1 = copyState(state);
-  await stampAirTimes(pool, s1, leagueId);
+  // Air times that can't be stamped: dueMoves leaves the moves out (its catch, below), the runner's moves go on without them (the home's
+  // own `.catch(() => {})`).
+  const unstamped = await stampAirTimes(pool, s1, leagueId).then(
+    () => null,
+    (e: unknown) => e ?? new Error("air times")
+  );
   const player = seat || null;
   const late = player ? (s1.players?.find((p: { id: string }) => p.id === player) as { lateJoin?: { startEpisode?: unknown } } | undefined)?.lateJoin : null;
   const lj = late ? { start: Number.isInteger(late.startEpisode) ? (late.startEpisode as number) : null } : null;
@@ -271,35 +287,68 @@ export async function homeList(
   const seen = mark === ALL ? null : mark;
   const G = StateLogic.GhostLogic;
 
+  // What today's reads catch, caught here part by part the same way and logged as they log it, so a game that fails in one of them
+  // shows on Home as it does today. A card that caught anything isn't kept: the next look makes it again, as today's read reads again.
+  let caught = false;
   let moves: ActionItem[] = [];
   let movesRun: ActionItem[] | undefined;
+  let runFailed = false;
   let lateMoves: HomeList["late"] = null;
   let commish: CommissionerItem[] = [];
   if (player) {
-    moves = actionItems(s1, player, seen, { commissioner: false });
-    const run = actionItems(s1, player, seen, { commissioner: true });
-    if (JSON.stringify(run) !== JSON.stringify(moves)) movesRun = run;
-    // At your own pace (due-moves.ts): the episode that aired is open late only to a seat whose watch mark is the one before it.
-    if (G.playsOwnPace(s1, player)) {
-      const w = G.lateWindow(s1, player, -1, o.now);
-      if (w) {
-        const at = w.episode - 1;
-        const weekly = (it: { kind: string }) => it.kind === "lineup" || it.kind === "pick";
-        const items = actionItems(G.lateCopy(s1, w.episode), player, at).filter((it) => weekly(it) && it.episode === w.episode);
-        lateMoves = { at, items: items.map((it) => ({ ...it, deadline: w.until, late: true }) as ActionItem) };
+    // dueMoves' catch: its air times, the seat's moves and its late window, then whoever runs it's to-dos. Moves that fail leave the
+    // seat none, and its runner none of the to-dos either (read after them there). Whoever runs it's moves can fail alone (the results
+    // item is theirs only): they get nothing, the player's stand. To-dos that fail leave the moves.
+    const failed = (e: unknown) => {
+      console.error(`[actions] league ${leagueId}:`, e);
+      caught = true;
+    };
+    try {
+      if (unstamped) throw unstamped;
+      moves = actionItems(s1, player, seen, { commissioner: false });
+      try {
+        const run = actionItems(s1, player, seen, { commissioner: true });
+        if (JSON.stringify(run) !== JSON.stringify(moves)) movesRun = run;
+      } catch (e) {
+        failed(e);
+        runFailed = true;
       }
+      // At your own pace (due-moves.ts): the episode that aired is open late only to a seat whose watch mark is the one before it.
+      if (G.playsOwnPace(s1, player)) {
+        const w = G.lateWindow(s1, player, -1, o.now);
+        if (w) {
+          const at = w.episode - 1;
+          const weekly = (it: { kind: string }) => it.kind === "lineup" || it.kind === "pick";
+          const items = actionItems(G.lateCopy(s1, w.episode), player, at).filter((it) => weekly(it) && it.episode === w.episode);
+          lateMoves = { at, items: items.map((it) => ({ ...it, deadline: w.until, late: true }) as ActionItem) };
+        }
+      }
+      if (!runFailed) {
+        try {
+          commish = commissionerItems(s1);
+        } catch (e) {
+          failed(e);
+        }
+      }
+    } catch (e) {
+      failed(e);
+      moves = [];
+      movesRun = undefined;
+      runFailed = false;
+      lateMoves = null;
     }
-    commish = commissionerItems(s1);
   }
 
   const scores = StateLogic.piecesOf(s0).scores;
   const weekly = scores === "moments" || scores === "survive";
   let progress: WeekProgress | null = null;
   if (weekly) {
+    // progressOf's catch (season-games.ts).
     try {
       progress = weekProgress(s0, player, (id) => o.holders[id]?.[0] ?? null, { counts: false });
     } catch (e) {
       console.error(`[cards] progress ${leagueId}:`, e);
+      caught = true;
     }
   }
   const results = resultsOf(s0);
@@ -308,6 +357,7 @@ export async function homeList(
     lj,
     moves,
     ...(movesRun ? { movesRun } : {}),
+    ...(runFailed ? { runFailed: true as const } : {}),
     late: lateMoves,
     commish,
     draftSoon: draftSoonOf(s0, o.runnerIds),
@@ -329,7 +379,7 @@ export async function homeList(
   const moment = nextMoment([s1, s0, list], o.now);
   const nextAt = running ? Math.min(moment ?? Infinity, o.now + SIX_HOURS) : moment;
   const final = !running && moment === null && !list.ask.ownPace && !Object.values(results.stages).includes("early");
-  return { list, mark, nextAt, final };
+  return { list, mark, nextAt, final, kept: !caught };
 }
 
 /** A game's results as a card keeps them: read as results-due.ts reads a state (stagedOf), so the two say the same: the last episode

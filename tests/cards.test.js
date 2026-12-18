@@ -148,7 +148,7 @@ test("the shadow's differences: paths and the card they came from, never a value
 });
 
 // Last: it commits its own zt- world (and removes it), through the server's own connection, which it then closes.
-test("a look never settles a deleted game, and Home's moves through cards are today's (scripts/dev-test/cards-misses.js, its own zt- world)", { skip: !LOCAL && "needs the local database" }, async (t) => {
+test("a look never settles a deleted game, one game's failure keeps the others, and Home's moves through cards are today's (scripts/dev-test/cards-misses.js, its own zt- world)", { skip: !LOCAL && "needs the local database" }, async (t) => {
   const misses = require("../scripts/dev-test/cards-misses");
   try {
     const { Client } = require("pg");
