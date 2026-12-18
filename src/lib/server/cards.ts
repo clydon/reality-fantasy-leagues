@@ -56,8 +56,9 @@ export interface HomeList {
   movesRun?: ActionItem[];
   /** Whoever runs it's moves failed alone (dueMoves' catch): they get no moves and no to-dos. Only in a card that isn't kept. */
   runFailed?: true;
-  /** At its own pace: the moves open late for the episode that aired, for a seat whose watch mark is `at` (only then: lateWindow). */
-  late: { at: number; items: ActionItem[] } | null;
+  /** At its own pace: the moves open late for the episode that aired, for a seat whose watch mark is `at` (only then: lateWindow).
+   *  `failed`: working them out failed, which costs that seat (at that mark alone, as dueMoves reads it) its moves and to-dos. */
+  late: { at: number; items: ActionItem[]; failed?: true } | null;
   /** The to-dos of whoever runs it. */
   commish: CommissionerItem[];
   /** Its draft before it starts, read as the list reads it and with air times stamped (the runner's plate), and the runner's moves. */
@@ -327,33 +328,44 @@ export async function homeList(
   let commish: CommissionerItem[] = [];
   if (player) {
     // dueMoves' catch: its air times, the seat's moves and its late window, then whoever runs it's to-dos. Moves that fail leave the
-    // seat none, and its runner none of the to-dos either (read after them there). Whoever runs it's moves can fail alone (the results
-    // item is theirs only): they get nothing, the player's stand. To-dos that fail leave the moves.
+    // seat none, and its runner none of the to-dos either (read after them there; and its runner's own moves read the seat's, so they'd
+    // fail with them). Whoever runs it's moves can fail alone (the results item is theirs only): they get nothing, the player's stand.
+    // To-dos that fail leave the moves. Whoever runs it's parts are worked out only for a seat someone running it holds, as dueMoves
+    // works them out for a commissioner alone: a seat nobody runs never fails or logs on them.
     const failed = (e: unknown) => {
       console.error(`[actions] league ${leagueId}:`, e);
       caught = true;
     };
+    const runs = o.runnerIds.includes(player);
     try {
       if (unstamped) throw unstamped;
       moves = actionItems(s1, player, seen, { commissioner: false });
-      try {
-        const run = actionItems(s1, player, seen, { commissioner: true });
-        if (JSON.stringify(run) !== JSON.stringify(moves)) movesRun = run;
-      } catch (e) {
-        failed(e);
-        runFailed = true;
+      if (runs) {
+        try {
+          const run = actionItems(s1, player, seen, { commissioner: true });
+          if (JSON.stringify(run) !== JSON.stringify(moves)) movesRun = run;
+        } catch (e) {
+          failed(e);
+          runFailed = true;
+        }
       }
       // At your own pace (due-moves.ts): the episode that aired is open late only to a seat whose watch mark is the one before it.
+      // dueMoves works its moves out only for that mark, so a failure working them out costs the seat its moves and to-dos there alone.
       if (G.playsOwnPace(s1, player)) {
         const w = G.lateWindow(s1, player, -1, o.now);
         if (w) {
           const at = w.episode - 1;
           const weekly = (it: { kind: string }) => it.kind === "lineup" || it.kind === "pick";
-          const items = actionItems(G.lateCopy(s1, w.episode), player, at).filter((it) => weekly(it) && it.episode === w.episode);
-          lateMoves = { at, items: items.map((it) => ({ ...it, deadline: w.until, late: true }) as ActionItem) };
+          try {
+            const items = actionItems(G.lateCopy(s1, w.episode), player, at).filter((it) => weekly(it) && it.episode === w.episode);
+            lateMoves = { at, items: items.map((it) => ({ ...it, deadline: w.until, late: true }) as ActionItem) };
+          } catch (e) {
+            failed(e);
+            lateMoves = { at, items: [], failed: true };
+          }
         }
       }
-      if (!runFailed) {
+      if (runs && !runFailed) {
         try {
           commish = commissionerItems(s1);
         } catch (e) {

@@ -91,7 +91,11 @@ export async function movesOf(h: HomeRead): Promise<{ items: LeagueMove[]; commi
         const run = r.role === "commissioner";
         if (run && list.runFailed) return { items, commish };
         let own: ActionItem[] = run && list.movesRun ? list.movesRun : list.moves;
-        if (list.late && (await watchMark(r.id, r.player_id)) === list.late.at) own = [...list.late.items, ...own.filter((it) => !weekly(it))];
+        if (list.late && (await watchMark(r.id, r.player_id)) === list.late.at) {
+          // Its late moves failed for the mark they're for: dueMoves' catch there leaves this game nothing (logged as the card was made).
+          if (list.late.failed) return { items, commish };
+          own = [...list.late.items, ...own.filter((it) => !weekly(it))];
+        }
         items.push(...own.map((it) => ({ ...it, leagueId: r.id, leagueName: r.name })));
         if (run) commish.push(...list.commish.map((it) => ({ ...it, leagueId: r.id, leagueName: r.name })));
       } catch (e) {

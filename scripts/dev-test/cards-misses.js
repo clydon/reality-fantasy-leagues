@@ -18,7 +18,12 @@
 // module the card's code calls (league-read.ts settleLeague, air-times.ts stampAirTimes), put back after.
 // The fourth review's: a person's games' settles write one at a time (two at once could each hold a row the other waits for, and
 // Postgres fails one of them): two games with a write due, their cards made together, each write (db.ts withLeagueLock, stood in the
-// same way) held a moment so two side by side would overlap.
+// same way) held a moment so two side by side would overlap. A seat nobody running the game holds never works out its runner's parts
+// (dueMoves works them out for a commissioner alone): with the runner's to-dos failing, its card is kept and logs nothing. That failure
+// is stood in through state-logic.js's RevealLogic, which commissionerItems asks (a class's method, which every module reads through
+// the same object: commissioner-items.ts's own export, set from here, never reached cards.ts). And a seat's late moves at its own pace (worked out for one mark, as dueMoves works them out for a seat whose
+// watch mark opens them) that fail cost nothing at any other mark: stood in through state-logic.js's GhostLogic for one game of its own
+// (marked ztLate), Home's moves through cards are today's for it.
 //
 //   node scripts/dev-test/cards-misses.js          make the world, check, remove it; exits 1 on a failure (prints ids, never a value)
 //   node scripts/dev-test/cards-misses.js down     remove any world a run left behind (zt-cm-*)
@@ -134,7 +139,24 @@ async function checkMisses(log = () => {}) {
   const settleLeague = leagueRead.settleLeague;
   const stampAirTimes = airTimes.stampAirTimes;
   const withLeagueLock = db.withLeagueLock;
-  const standIn = { settle: null, stamp: null };
+  // The engine as cards.ts and due-moves.ts read it (their jiti's): a late window only in a game marked ztLate, and the runner's to-dos
+  // failing (`standIn.commish`) when commissionerItems asks RevealLogic.
+  const engine = jiti("../../src/lib/game/state-logic.js");
+  const G = engine.GhostLogic;
+  const R = engine.RevealLogic;
+  const catchingUp = R.isCatchingUp;
+  R.isCatchingUp = function (...a) {
+    if (standIn.commish && /\bcommissionerItems\b/.test(new Error().stack ?? "")) standIn.commish();
+    return catchingUp.apply(this, a);
+  };
+  const ghost = { plays: G.playsOwnPace, window: G.lateWindow, copy: G.lateCopy };
+  G.playsOwnPace = (s, ...a) => (s.ztLate ? true : ghost.plays.call(G, s, ...a));
+  G.lateWindow = (s, ...a) => (s.ztLate ? { episode: 999, epId: null, until: null } : ghost.window.call(G, s, ...a));
+  G.lateCopy = (s, ...a) => {
+    if (s.ztLate) throw new Error("zt: late moves that can't be worked out");
+    return ghost.copy.call(G, s, ...a);
+  };
+  const standIn = { settle: null, stamp: null, commish: null };
   leagueRead.settleLeague = (...a) => (standIn.settle ?? settleLeague)(...a);
   airTimes.stampAirTimes = (...a) => (standIn.stamp ?? stampAirTimes)(...a);
   // Every game write, counted: how many run at once, at most (`hold`: each held that long first, so two side by side overlap).
@@ -309,10 +331,58 @@ async function checkMisses(log = () => {}) {
     const after2 = await Promise.all(due.map(written));
     check(writing.done === 2 && due.every((_, i) => after2[i] !== before2[i]), `both games with a write due are settled (${writing.done} writes)`);
     check(writing.most === 1, `a person's games' settles write one at a time (${writing.most} at once)`);
+
+    // Whoever runs it's to-dos failing: a seat nobody running it holds (`fine`: the live game's runner is the world's seat) never works
+    // them out, so its card is kept and nothing's logged of them.
+    const logged = [];
+    const logError = console.error;
+    await pool.query("DELETE FROM game_cards WHERE league_id = $1", [w.games.live]);
+    standIn.commish = () => {
+      throw new Error("zt: to-dos that can't be worked out");
+    };
+    console.error = (...a) => logged.push(a.map(String).join(" "));
+    try {
+      await homeCards([{ leagueId: w.games.live, seat: fine, markOf: () => 0 }]);
+    } catch (e) {
+      check(false, `a card for a seat nobody runs, its runner's to-dos failing, answers (${e.message})`);
+    } finally {
+      console.error = logError;
+      standIn.commish = null;
+    }
+    check(await keptFor(w.games.live, fine), `a card for a seat nobody running the game holds is kept when its runner's to-dos fail (game ${w.games.live})`);
+    check(!logged.some((l) => l.includes(`[actions] league ${w.games.live}`)), `and nothing's logged of them for that seat (${logged.length} lines)`);
+
+    // Late moves that can't be worked out, at a mark they aren't for (the world's seat's watch mark isn't 998): today's moves and the
+    // to-dos of the game it runs stand, and so do the card's.
+    const late = (
+      await pool.query("INSERT INTO leagues (name, slug, join_code, state, created_by) SELECT 'zt cm late', $2, $3, jsonb_set(state, '{ztLate}', 'true'), created_by FROM leagues WHERE id = $1 RETURNING id", [
+        w.games.live,
+        `${w.slug}-late`,
+        `ZTCM${w.tag}L`.toUpperCase(),
+      ])
+    ).rows[0].id;
+    await pool.query("INSERT INTO league_memberships (league_id, user_id, player_id, role) VALUES ($1, $2, $3, 'commissioner')", [late, w.user, w.seat]);
+    const lateToday = await dueMoves(w.user, { leagueId: late });
+    check(lateToday.items.some((it) => it.leagueId === late), "today's moves have the game whose late moves fail at another mark (the comparison has something in it)");
+    console.error = (...a) => logged.push(a.map(String).join(" "));
+    let lateCards = null;
+    try {
+      lateCards = await movesOf(await readHome(w.user));
+    } catch (e) {
+      check(false, `Home's moves through cards with late moves that fail answer (${e.message})`);
+    } finally {
+      console.error = logError;
+    }
+    if (lateCards) {
+      const of = (m) => JSON.stringify({ items: m.items.filter((it) => it.leagueId === late), commish: m.commish.filter((it) => it.leagueId === late) });
+      check(of(lateCards) === of(lateToday), "late moves that fail at a mark they aren't for leave Home's moves and to-dos through cards as today's");
+    }
   } finally {
     leagueRead.settleLeague = settleLeague;
     airTimes.stampAirTimes = stampAirTimes;
     db.withLeagueLock = withLeagueLock;
+    R.isCatchingUp = catchingUp;
+    Object.assign(G, { playsOwnPace: ghost.plays, lateWindow: ghost.window, lateCopy: ghost.copy });
     await down(pool);
   }
   return failures;
