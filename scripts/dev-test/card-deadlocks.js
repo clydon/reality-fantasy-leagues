@@ -11,13 +11,18 @@
 //                        season whose seats hold the same two people in opposite orders: one statement moving several seats, then
 //                        their follows and the games they've shown (the review's case: two of a couch's own-pace sports games settled
 //                        at once)
+//   keepCards            cards.ts itself: one person's Home loaded twice at once (two tabs), each keeping the same missed cards, made in
+//                        opposite orders (the fifth review's: a miss's cards come in whatever order their settles finish)
+//   keepMarks            marks.ts itself: the same, for the person's kept marks on many seasons
 // Every write of a round that commits has moved the versions it names by then (the deferred trigger's work, which the rolled-back
 // version checks, card-versions.js, make by hand). Prints each pair's rounds, deadlocks and other failures; exits 1 on any. With 0480's
 // triggers as first written (each bump made at once), most rounds of the first four deadlock: Postgres takes a second (deadlock_timeout)
 // to find each.
 //
-// Its own world of zt-dl- rows on the local database (two people, a show with two seasons, two games on the first with both people
-// seated, forty sports games on it), made and removed by each run; nothing of anyone else's is read or written.
+// Its own world of zt-dl- rows on the local database (two people, a show with two seasons and forty more for the kept marks, two games
+// on the first with both people seated, forty sports games on it), made and removed by each run; nothing of anyone else's is read or
+// written. A card or a mark is kept outside the version triggers (game_cards and season_marks move nothing), so those two pairs name no
+// versions.
 //   node scripts/dev-test/card-deadlocks.js [--rounds=30]
 //   node scripts/dev-test/card-deadlocks.js down          remove any world a run left behind
 // Also a module: `await checkDeadlocks({ rounds, log })` resolves { deadlocks, failures, rounds } (tests/cards.test.js runs a few).
@@ -30,6 +35,10 @@ if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(process.env.AUTH_DATABASE_URL 
 
 const PREFIX = "zt-dl-";
 const EVENTS = 40;
+/** Seasons beyond the two, for keepMarks's pair: enough rows that two statements taking them overlap. */
+const MARK_SEASONS = 40;
+/** Marks a seat for keepCards's pair, the same. */
+const CARD_MARKS = 30;
 
 /** The world: two people (a, b), a show with two seasons, two own-pace games on the first, each seating a and b (in opposite seats). */
 async function up(pool) {
@@ -44,6 +53,7 @@ async function up(pool) {
     const seasons = (await c.query("INSERT INTO show_seasons (show_id, season_number) VALUES ($1, 1), ($1, 2) RETURNING id, season_number", [show])).rows;
     const s1 = seasons.find((r) => r.season_number === 1).id;
     const s2 = seasons.find((r) => r.season_number === 2).id;
+    const more = (await c.query(`INSERT INTO show_seasons (show_id, season_number) SELECT $1, n FROM generate_series(3, ${MARK_SEASONS + 2}) AS n RETURNING id`, [show])).rows.map((r) => r.id);
     await c.query(`INSERT INTO season_episodes (season_id, number) SELECT $1, n FROM generate_series(1, ${EVENTS}) AS n`, [s1]);
     await c.query(
       `INSERT INTO season_events (season_id, episode, provider, league, event_id) SELECT $1, n, 'zt', 'zt/zt', $2 || '-' || n FROM generate_series(1, ${EVENTS}) AS n`,
@@ -60,7 +70,7 @@ async function up(pool) {
     }
     await c.query("INSERT INTO show_follows (user_id, season_id, seen_through) VALUES ($1, $3, 0), ($2, $3, 0)", [a, b, s1]);
     await c.query("COMMIT");
-    return { tag, slug, a, b, s1, s2, l1: leagues[0], l2: leagues[1] };
+    return { tag, slug, a, b, s1, s2, more, l1: leagues[0], l2: leagues[1] };
   } catch (e) {
     await c.query("ROLLBACK").catch(() => {});
     throw e;
@@ -87,6 +97,7 @@ async function down(pool) {
   await pool.query("DELETE FROM season_episodes WHERE season_id = ANY($1::uuid[])", [seasonIds]);
   await pool.query("DELETE FROM show_seasons WHERE id = ANY($1::uuid[])", [seasonIds]);
   await pool.query("DELETE FROM shows WHERE id = ANY($1::uuid[])", [showIds]);
+  await pool.query("DELETE FROM season_marks WHERE user_id LIKE $1", [like]);
   await pool.query('DELETE FROM "user" WHERE id LIKE $1', [like]);
   await pool.query("DELETE FROM league_versions WHERE league_id = ANY($1::uuid[])", [leagueIds]);
   await pool.query("DELETE FROM season_versions WHERE season_id = ANY($1::uuid[])", [seasonIds]);
@@ -99,6 +110,8 @@ async function checkDeadlocks({ rounds = 30, log = console.log } = {}) {
   // sport-pace.ts as the app runs it (through jiti, as the other checks load the server's code).
   const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "..", "src"), "@db": path.join(__dirname, "..", "..", "db") } });
   const { keepSportPace } = jiti("../../src/lib/server/sport-pace.ts");
+  const { keepCards } = jiti("../../src/lib/server/cards.ts");
+  const { keepMarks } = jiti("../../src/lib/server/marks.ts");
   let w;
   const out = { rounds: 0, deadlocks: 0, failures: 0 };
   try {
@@ -121,12 +134,22 @@ async function checkDeadlocks({ rounds = 30, log = console.log } = {}) {
       for (const p of s.players) p.lateJoin.seenThrough = floor;
       await keepSportPace(c, league, s);
     };
+    // Home's keeping, as two loads of one person's Home at once: the same cards (both games, both seats, CARD_MARKS marks each) and the
+    // same marks (every season), one load's in one order and the other's reversed. Each keeps what it made, as the app does.
+    const cards = [w.l1, w.l2].flatMap((league) =>
+      ["p-a", "p-b"].flatMap((seat) => Array.from({ length: CARD_MARKS }, (_, m) => ({ league_id: league, seat, mark: m, season_id: w.s1, league_v: "1", season_v: "1", next_at: null, final: false, list: "{}" })))
+    );
+    const keepCardsAs = (rows) => (c) => keepCards(rows, new Map(), c);
+    const marks = [w.s1, w.s2, ...w.more].map((season) => ({ user_id: w.a, season_id: season, mark: 1, user_v: "1", season_v: "1", games: "", next_at: null }));
+    const keepMarksAs = (rows) => (c) => keepMarks(rows, c);
     const pairs = [
       { name: "seats one by one", a: [seat(w.l1, w.a), seat(w.l1, w.b)], b: [seat(w.l2, w.b), seat(w.l2, w.a)], moves: { league: [w.l1, w.l2], user: [w.a, w.b] } },
       { name: "seat then follow", a: [seat(w.l1, w.a), follow(w.b)], b: [seat(w.l2, w.b), follow(w.a)], moves: { league: [w.l1, w.l2], user: [w.a, w.b] } },
       { name: "state then call", a: [state(w.l1), call(w.a)], b: [state(w.l2), call(w.b)], moves: { league: [w.l1, w.l2] } },
       { name: "two seasons", a: [cast(w.s1), cast(w.s2)], b: [cast(w.s2), cast(w.s1)], moves: { season: [w.s1, w.s2] } },
       { name: "keepSportPace", a: [pace(w.l1)], b: [pace(w.l2)], moves: { league: [w.l1, w.l2], user: [w.a, w.b] } },
+      { name: "keepCards", a: [keepCardsAs(cards)], b: [keepCardsAs([...cards].reverse())], moves: {} },
+      { name: "keepMarks", a: [keepMarksAs(marks)], b: [keepMarksAs([...marks].reverse())], moves: {} },
     ];
     const versions = async () => {
       const { rows } = await pool.query(
@@ -142,7 +165,8 @@ async function checkDeadlocks({ rounds = 30, log = console.log } = {}) {
     const logError = console.error;
     console.error = (...a) => {
       const e = a.find((x) => x instanceof Error);
-      if (typeof a[0] === "string" && a[0].startsWith("[sport-pace]") && e) swallowed.push(e);
+      // keepCards and keepMarks log a failure to keep and go on, as keepSportPace does: counted the same way.
+      if (typeof a[0] === "string" && /^\[(sport-pace|cards)\]/.test(a[0]) && e) swallowed.push(e);
       else logError(...a);
     };
     try {
@@ -175,6 +199,8 @@ async function checkDeadlocks({ rounds = 30, log = console.log } = {}) {
           // keepSportPace keeps a failure to move the follows to itself (its savepoint) and logs it: counted here as the failure it is.
           for (const e of swallowed.splice(0)) errs.push(e);
           for (const e of errs.filter(Boolean)) {
+            // What a keeper tried after its deadlock, in the transaction that failed: the deadlock is counted already.
+            if (e.code === "25P02") continue;
             if (e.code === "40P01") deadlocks++;
             else {
               failures++;

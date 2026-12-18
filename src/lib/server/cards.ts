@@ -199,7 +199,7 @@ export async function homeCards(wants: Want[], o: Reading = {}): Promise<Map<str
 }
 
 /** A card to keep, as the insert reads it. */
-type Keep = { league_id: string; seat: string; mark: number; season_id: string | null; league_v: string; season_v: string; next_at: string | null; final: boolean; list: string };
+export type Keep = { league_id: string; seat: string; mark: number; season_id: string | null; league_v: string; season_v: string; next_at: string | null; final: boolean; list: string };
 
 /** The misses, made and kept: each league settled once, then each of its seats' cards made from the state it's left in (read only:
  *  neither, `Reading`). */
@@ -276,14 +276,18 @@ async function makeCards(wants: Want[], o: Reading = {}): Promise<Map<string, Go
 }
 
 /** The cards made, kept (each of a game that still exists: one hard-deleted since its state was read has none) and remembered. A failure
- *  to keep them is logged and leaves them unkept: they were made and are served, and the next look makes them again. */
-async function keepCards(keep: Keep[], out: Map<string, Got>) {
+ *  to keep them is logged and leaves them unkept: they were made and are served, and the next look makes them again. In one order, by
+ *  game, seat and mark, the rows written and the old ones let go alike: two loads of one person's Home (two tabs, or Home and Back to it)
+ *  that miss the same games make them in whatever order their settles finish, and taking the same rows in opposite orders would deadlock
+ *  (one waits a second, deadlock_timeout, and keeps nothing). `db`: the checks' (card-deadlocks.js). */
+export async function keepCards(keep: Keep[], out: Map<string, Got>, db: Queryable = pool) {
   try {
-    const { rows } = await pool.query(
+    const { rows } = await db.query(
       `INSERT INTO game_cards AS c (league_id, seat, mark, engine, format, season_id, league_v, season_v, next_at, final, list, made_at)
        SELECT x.league_id, x.seat, x.mark, $2, $3, x.season_id, x.league_v, x.season_v, x.next_at, x.final, x.list::json, clock_timestamp()
          FROM json_to_recordset($1::json) AS x(league_id UUID, seat TEXT, mark INT, season_id UUID, league_v BIGINT, season_v BIGINT, next_at TIMESTAMPTZ, final BOOLEAN, list TEXT)
          JOIN leagues l ON l.id = x.league_id
+        ORDER BY x.league_id, x.seat COLLATE "C", x.mark
        ON CONFLICT (league_id, seat, mark) DO UPDATE SET engine = EXCLUDED.engine, format = EXCLUDED.format, season_id = EXCLUDED.season_id,
          league_v = EXCLUDED.league_v, season_v = EXCLUDED.season_v, next_at = EXCLUDED.next_at, final = EXCLUDED.final, list = EXCLUDED.list, view = NULL,
          made_at = EXCLUDED.made_at
@@ -295,10 +299,13 @@ async function keepCards(keep: Keep[], out: Map<string, Got>) {
       if (got) remember(pairKey(r.league_id, r.seat), r.mark, r.stamp, got.list);
     }
     // A seat's cards at marks it's moved past, a week old: let go (storage: about one card a seat). A fresh one is left, for someone
-    // sharing the seat at another mark.
-    await pool.query(
-      `DELETE FROM game_cards c USING json_to_recordset($1::json) AS x(league_id UUID, seat TEXT, mark INT)
-        WHERE c.league_id = x.league_id AND c.seat = x.seat AND c.mark <> x.mark AND c.made_at < now() - interval '7 days'`,
+    // sharing the seat at another mark. Taken in the same order first.
+    await db.query(
+      `DELETE FROM game_cards d WHERE (d.league_id, d.seat, d.mark) IN (
+         SELECT c.league_id, c.seat, c.mark FROM game_cards c JOIN json_to_recordset($1::json) AS x(league_id UUID, seat TEXT, mark INT)
+             ON c.league_id = x.league_id AND c.seat = x.seat AND c.mark <> x.mark
+          WHERE c.made_at < now() - interval '7 days'
+          ORDER BY c.league_id, c.seat COLLATE "C", c.mark FOR UPDATE OF c)`,
       [JSON.stringify(keep.map(({ league_id, seat, mark }) => ({ league_id, seat, mark })))]
     );
   } catch (e) {

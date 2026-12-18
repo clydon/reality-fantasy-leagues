@@ -85,7 +85,7 @@ export async function seasonMarks(
     return out;
   }
   const starts = await nextStarts(missed.map((r) => r.season_id as string));
-  const keep = made.map(([r, mark]) => {
+  const keep = made.map(([r, mark]): KeepMark => {
     out.set(r.season_id, mark);
     const times = (schedules.get(r.season_id)?.episodes ?? []).flatMap((e) => {
       const at = e.airAt ? Date.parse(e.airAt) : NaN;
@@ -94,11 +94,23 @@ export async function seasonMarks(
     const nextAt = Math.min(...times.filter((t) => t > now), starts.get(r.season_id) ?? Infinity, now + SIX_HOURS);
     return { user_id: userId, season_id: r.season_id, mark: Number.isFinite(mark) ? mark : ALL, user_v: r.user_v, season_v: r.season_v, games: r.games, next_at: Number.isFinite(nextAt) ? new Date(nextAt).toISOString() : null };
   });
+  await keepMarks(keep);
+  return out;
+}
+
+/** A mark to keep, as the insert reads it. */
+export type KeepMark = { user_id: string; season_id: string; mark: number; user_v: string; season_v: string; games: string; next_at: string | null };
+
+/** Marks worked out, kept (a failure logged: they're served, and worked out again next time). In one order, by season, as cards.ts
+ *  keepCards keeps cards: two loads of one person's Home that miss the same seasons would otherwise take their rows in whatever order
+ *  the misses came, and could deadlock. `db`: the checks' (card-deadlocks.js). */
+export async function keepMarks(keep: KeepMark[], db: Queryable = pool) {
   try {
-    await pool.query(
+    await db.query(
       `INSERT INTO season_marks (user_id, season_id, mark, engine, format, user_v, season_v, games, next_at, made_at)
        SELECT x.user_id, x.season_id, x.mark, $2, $3, x.user_v, x.season_v, x.games, x.next_at, now()
          FROM json_to_recordset($1::json) AS x(user_id TEXT, season_id UUID, mark INT, user_v BIGINT, season_v BIGINT, games TEXT, next_at TIMESTAMPTZ)
+        ORDER BY x.user_id COLLATE "C", x.season_id
        ON CONFLICT (user_id, season_id) DO UPDATE SET mark = EXCLUDED.mark, engine = EXCLUDED.engine, format = EXCLUDED.format, user_v = EXCLUDED.user_v,
          season_v = EXCLUDED.season_v, games = EXCLUDED.games, next_at = EXCLUDED.next_at, made_at = EXCLUDED.made_at`,
       [JSON.stringify(keep), ENGINE, CARDS_FORMAT]
@@ -106,7 +118,6 @@ export async function seasonMarks(
   } catch (e) {
     console.error("[cards] keeping marks:", e);
   }
-  return out;
 }
 
 /** Each season's next sports game to start (a game begun can be one you've shown: guard.ts shownBegun), by season. */
