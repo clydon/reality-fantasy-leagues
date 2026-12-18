@@ -39,6 +39,10 @@
 // month old lets go of its column (BACKLOG 511: cards.ts dropOldViews, on the world's games alone): Home still hits it, the Games tab, a
 // game's page and the episodes read miss and make it again, and are today's. And the archive with a game at its own pace (read today's
 // way, listed first), one with no card (listed second) and a carded one, each over, is today's, byte for byte.
+// The review of `episodes` and a game's page: a card whose Games tab part caught what today's read catches (a settle that ended the
+// game under it) isn't kept, and the next look keeps it carded (finding 2); a seat's final card at another mark, a week old, that still
+// holds stays when the seat's card at another mark is kept, and one that doesn't hold goes (finding 3); and in one request, a game the
+// first screen's making left out isn't made again by the second (finding 4).
 //
 //   node scripts/dev-test/cards-misses.js          make the world, check, remove it; exits 1 on a failure (prints ids, never a value)
 //   node scripts/dev-test/cards-misses.js down     remove any world a run left behind (zt-cm-*)
@@ -476,6 +480,30 @@ async function checkMisses(log = () => {}) {
     check(!(await keptFor(ro, w.seat)), `a read-only look keeps no card (game ${ro})`);
     check(!(await pool.query("SELECT 1 FROM season_marks WHERE user_id = $1", [w.user])).rowCount, "nor the person's mark");
 
+    // The review of `episodes` and a game's page, finding 3: keeping a seat's card lets go of its cards at other marks a week old only
+    // where they no longer hold. A final one that holds (a seat is read at its own mark and the season's, and a final card is never made
+    // again) stays; one whose next moment has passed goes.
+    {
+      const held = { leagueId: w.games.live, seat: w.seat };
+      const marksOf = async () => (await pool.query("SELECT mark FROM game_cards WHERE league_id = $1 AND seat = $2 ORDER BY mark", [w.games.live, w.seat])).rows.map((r) => r.mark);
+      await pool.query("DELETE FROM game_cards WHERE league_id = $1 AND seat = $2", [w.games.live, w.seat]);
+      await homeCards([{ ...held, markOf: () => ALL }]);
+      const holds = () =>
+        pool.query(
+          `UPDATE game_cards c SET final = true, next_at = NULL, made_at = now() - interval '8 days',
+                  league_v = COALESCE((SELECT v FROM league_versions WHERE league_id = c.league_id), 0), season_v = COALESCE((SELECT v FROM season_versions WHERE season_id = c.season_id), 0)
+            WHERE league_id = $1 AND seat = $2 AND mark = $3`,
+          [w.games.live, w.seat, ALL]
+        );
+      await holds();
+      await homeCards([{ ...held, markOf: () => 0 }]);
+      check(JSON.stringify(await marksOf()) === JSON.stringify([0, ALL]), `a seat's final card at another mark, a week old and still holding, stays when another mark's is kept (game ${w.games.live}: marks ${(await marksOf()).join(",")})`);
+      await pool.query("UPDATE game_cards SET final = false, next_at = now() - interval '1 hour' WHERE league_id = $1 AND seat = $2 AND mark = $3", [w.games.live, w.seat, ALL]);
+      await pool.query("DELETE FROM game_cards WHERE league_id = $1 AND seat = $2 AND mark = 0", [w.games.live, w.seat]);
+      await homeCards([{ ...held, markOf: () => 0 }]);
+      check(JSON.stringify(await marksOf()) === JSON.stringify([0]), `one whose next moment has passed goes (game ${w.games.live}: marks ${(await marksOf()).join(",")})`);
+    }
+
     // The hub's review: the live game's two failing copies on the couch, Home's and the hub's misses each failing alone.
     const copyOf = async (key, flag) => {
       const { rows } = await pool.query(
@@ -625,7 +653,7 @@ async function checkMisses(log = () => {}) {
       check(JSON.stringify(archived) === JSON.stringify(archiveToday), "the archive with a game at its own pace through cards is today's, byte for byte");
 
       // One request, both screens missing: each game's card made once (one settle each), and both answered from it. The game whose
-      // Home-only part fails has no card, so the second screen tries it again (its second settle).
+      // Home-only part fails has no card, and the second screen takes that as the answer (the review's finding 4: no second settle).
       await pool.query("DELETE FROM game_cards WHERE league_id = ANY($1::uuid[])", [games]);
       let settles = 0;
       standIn.settle = (...a) => {
@@ -635,8 +663,26 @@ async function checkMisses(log = () => {}) {
       const wants = () => games.map((id) => ({ leagueId: id, seat: w.seat, markOf: () => ALL }));
       const [e, g] = await inRequest(() => Promise.all([episodesCards(wants()), gamesCards(wants())]));
       standIn.settle = null;
-      check(settles === games.length + 1, `two screens in one request make each card once (${settles} settles for ${games.length} games, one with no card)`);
+      check(settles === games.length, `two screens in one request make each card once (${settles} settles for ${games.length} games, one with no card)`);
       check(games.filter((id) => id !== homeOnly).every((id) => e.get(`${id}|${w.seat}`)?.list.episodes !== undefined && g.get(`${id}|${w.seat}`)?.list.games !== undefined), "and each screen's answer has its part");
+
+      // The review's finding 2: a game whose settle ends it under the making (a stand-in settle writing its end, over after episode 1):
+      // the Games tab's part catches it (the state today's read finds isn't the one it reads) and is `failed`, and the card isn't kept;
+      // the next look, with nothing left to settle, makes it carded and keeps it.
+      const ended = await copyOf("ended", "ztEnded");
+      standIn.settle = (id, ...a) =>
+        id === ended
+          ? pool
+              .query("UPDATE leagues SET state = jsonb_set(jsonb_set(state, '{settings,endEpisode}', '1'), '{midSeason,waivers,periods}', '[]'), updated_at = now() WHERE id = $1", [id])
+              .then(() => true)
+          : settleLeague(id, ...a);
+      const endedWant = [{ leagueId: ended, seat: w.seat, markOf: () => ALL }];
+      const caughtCard = (await gamesCards(endedWant)).get(`${ended}|${w.seat}`);
+      standIn.settle = null;
+      check(caughtCard?.list.games?.today === "failed", `a game ended by the settle under its making has its Games tab part failed (game ${ended})`);
+      check(!(await keptFor(ended, w.seat)), `and its card isn't kept, so the next look makes it again (game ${ended})`);
+      const settled = (await gamesCards(endedWant)).get(`${ended}|${w.seat}`);
+      check(settled?.list.games?.today === null && (await keptFor(ended, w.seat)), `the next look makes it carded and keeps it (game ${ended})`);
     } catch (e) {
       check(false, `the episodes' and a game's page's checks answer (${e.message.split("\n")[0]})`);
     } finally {

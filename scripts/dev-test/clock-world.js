@@ -7,10 +7,14 @@
 //   floor at a first start  the same on another season, whose next slate starts in 3 hours (its last slate's window shuts later)
 //   a results' turn         a researched show's game you play and run, whose latest episode ended an hour ago with no results: they're
 //                           yours to fill in at our bot's turn, an hour from now (action-items.js resultsDueAt)
-// None of these moments is in the game's state: neither season gives its games' starts to a show lineup's state, and the bot's turn
-// is worked out. Made relative to now, so a check runs straight after (cards-clock.js makes and removes them itself).
+//   an unsure fact          a game of one question an episode fact settles (who says the title quote), over at the show's sixth
+//                           episode: research isn't sure who said it, so your answer is pending until the episode's final results, noon
+//                           after it airs (episode-facts.ts), a moment only the season's schedule names (the review of `episodes` and a
+//                           game's page, finding 1: with the hub's part not made, the card was final with the answer pending for good)
+// None of these moments is in the game's state: neither season gives its games' starts to a show lineup's state, the bot's turn is
+// worked out, and so is a fact's final results. Made relative to now, so a check runs straight after (cards-clock.js makes and removes them itself).
 //   const { up, down } = require("./clock-world");
-//   const w = await up(pool);   // { games: { floorLast, floorFirst, resultsTurn }, user, ... }
+//   const w = await up(pool);   // { games: { floorLast, floorFirst, resultsTurn, unsureFact }, user, ... }
 //   await down(pool);           // every zt-ck- world: games, seasons, shows, the person, their versions
 const path = require("path");
 const crypto = require("crypto");
@@ -48,6 +52,29 @@ function demoState(slug, season) {
   state.settings.waiverWindows = { schedule: "manual", every: 3, swaps: 0 };
   if (state.midSeason?.waivers) state.midSeason.waivers.periods = [];
   return state;
+}
+
+/** A game of one question who says the title quote settles (the facts test's), on the show's season, over at its sixth episode. */
+function factState(slug) {
+  const G = require("../../src/lib/game/game-spec/index.js");
+  const quote = { id: "quote", ask: "Who says the title quote?", answer: "person", points: 1, asked: "each", settle: { by: "fact", fact: "titleQuote", take: "who" } };
+  const spec = { spec: 1, span: { from: 1, to: 6 }, get: { by: "none" }, score: { by: "answers" }, rank: { by: "total" }, ask: [quote] };
+  const s = S.defaultState();
+  S.updateSettings(s, "showId", slug);
+  S.updateSettings(s, "wikiSeason", 1);
+  S.updateSettings(s, "leagueTypeId", G.madeAs(G.typeOf(spec)));
+  for (let i = 0; i < 8; i++) S.addCastaway(s, `Zt ${i}`);
+  s.players = ["alex", "riley"].map((id) => ({ id, name: id, color: "#888" }));
+  S.updateSettings(s, "setupComplete", true);
+  const ctx = { moments: [], results: true, winner: true, roles: [], grouped: false };
+  const problems = S.setGame(s, spec, { ctx });
+  if (problems.length) throw new Error(`the unsure fact's game: ${JSON.stringify(problems)}`);
+  for (let k = 1; k <= 6; k++) {
+    S.ensureEpisodeNumber(s, k, false);
+    S.addElimination(s, s.episodes.find((e) => e.number === k).id, s.castaways[8 - k].id, "Voted Out");
+  }
+  if (!S.gameOver(s)) throw new Error("the unsure fact's game isn't over: the check would prove nothing");
+  return s;
 }
 
 async function up(pool) {
@@ -108,6 +135,12 @@ async function up(pool) {
   await make("floorFirst", paced(2, 4), "member");
   // The sixth episode to come in the demo has no results: aired and ended now, it's the runner's to fill in once the bot's turn is up.
   await make("resultsTurn", demoState(tv, 1), "commissioner");
+  // The fact research isn't sure of, on the sixth episode, and your answer to it.
+  const fact = factState(tv);
+  await make("unsureFact", fact, "member");
+  const said = { episodeFacts: { titleQuote: { isQuote: "yes", line: "a line", by: fact.castaways[0].name, sure: "low" } } };
+  await pool.query("INSERT INTO episode_research (show_id, season_number, episode_number, source, payload, provenance) VALUES ($1, 1, 6, 'combined', $2, '{}')", [show, JSON.stringify(said)]);
+  await pool.query("INSERT INTO game_answers (league_id, player_id, question, episode, answer, answered_by) VALUES ($1, $2, 'quote', 6, $3, $4)", [games.unsureFact, fact.players[0].id, JSON.stringify(fact.castaways[0].id), user]);
   return { tag, slug, user, seasons: [s1, s2, s3], games, at: now };
 }
 

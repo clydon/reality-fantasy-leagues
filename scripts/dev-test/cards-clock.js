@@ -6,16 +6,20 @@
 // and again at moments before its next one: a minute, ten, an hour, halfway, a second before, and five more at random; and at each,
 // whether the game has anything to settle (settleDue), where it had nothing now. The engine's clock is moved by a stand-in Date
 // (Date.now and new Date()); what the database works out with its own now() isn't moved (a sports game's lock read in SQL), so this
-// checks the engine's clock. Prints the game, seat, mark, how far ahead and the first path that changed (or "settle"); never a value.
-// Exits 1 on any. It adds games of its own first (clock-world.js: the fourth review's, a moment no state holds a few hours off, as an
+// checks the engine's clock. A card with no next moment (final, or nothing to come) is looked at a day and a week on the same way: it's
+// kept until something's written, so nothing it says may change by the clock alone. Prints the game, seat, mark, how far ahead and the
+// first path that changed (or "settle"); never a value. Exits 1 on any. It adds games of its own first (clock-world.js: the fourth review's, a moment no state holds a few hours off, as an
 // own-pace sports floor's and a results' turn), says how they fared, and removes them after.
 //
 // A deliberate exception to CLAUDE.md's testing rule (a check writes only zt- rows of its own): it checks every real game on a copy of
 // production, and making a card's parts reads as a read does, which can write (air times' stamps deal secret roles, say). So it refuses
 // any database but a throwaway copy made for the run, named restore_cards_<name> (CREATE DATABASE restore_cards_<name> TEMPLATE
 // rfl_nights, dropped after): never rfl_nights, restore_prod or another lane's copy.
-//   node scripts/dev-test/cards-clock.js --db=restore_cards_clock [--games=<id,id>] [--seed=1] [--past]
+//   node scripts/dev-test/cards-clock.js --db=restore_cards_clock [--games=<id,id>] [--seed=1] [--past] [--parts=home,games,episodes]
 // --past also looks a day and a week past each next moment, to show the check sees the clock at all (some cards change there).
+// --parts makes each card with those screens' parts alone (cards.ts partsFor: a screen whose setting is off has none), as a server
+// with the others off makes it (Home's are every card's); by default every screen's. A card's next moment mustn't hang on another
+// screen's part being made (the review of `episodes` and a game's page, finding 1: --parts=home,games,episodes).
 const path = require("path");
 require("dotenv").config({ path: path.join(__dirname, "..", "..", ".env.local"), quiet: true });
 const opt = (k, d) => process.argv.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3) ?? d;
@@ -47,6 +51,7 @@ const { pool } = jiti("../../src/lib/server/db.ts");
 const world = require("./clock-world");
 const StateLogic = require("../../src/lib/game/state-logic.js");
 
+const parts = opt("parts") ? new Set(opt("parts").split(",")) : undefined;
 let seed = Number(opt("seed", "1"));
 const random = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
 
@@ -106,12 +111,26 @@ function firstDifference(a, b, at = "") {
         const dueNow = await dueAt(g.id, state, now);
         if (dueNow) settling++;
         held = now;
-        const first = await homeList(g.id, state, seat, () => mark, { ...ctx.of, now });
+        const first = await homeList(g.id, state, seat, () => mark, { ...ctx.of, now, parts });
         cards++;
         const mine = fared.get(ours.get(g.id));
         if (mine) mine.cards++;
         if (first.nextAt === null) {
           capped.no++;
+          // Kept until something's written: a day and a week on, it says the same and nothing's come due.
+          for (const d of [86_400_000, 7 * 86_400_000]) {
+            held = now + d;
+            const later = await homeList(g.id, state, seat, () => mark, { ...ctx.of, now: now + d, parts });
+            checks++;
+            const where = firstDifference(said(first), said(later)) ?? (!dueNow && (await dueAt(g.id, state, now + d)) ? "settle" : null);
+            if (where) {
+              bad++;
+              if (mine) mine.early++;
+              console.log(`[cards-clock] CHANGED game=${g.id}${mine ? ` (${ours.get(g.id)})` : ""} seat=${seat || "-"} mark=${mark === ALL ? "all" : mark} at +${Math.round(d / 86_400_000)} days with no next moment: ${where}`);
+              break;
+            }
+          }
+          held = null;
           continue;
         }
         capped.yes++;
@@ -120,7 +139,7 @@ function firstDifference(a, b, at = "") {
         const at = [60_000, 600_000, 3_600_000, span / 2, span - 1000, ...Array.from({ length: 5 }, () => random() * span)].filter((d) => d > 0 && d < span).sort((a, b) => a - b);
         for (const d of at) {
           held = now + d;
-          const later = await homeList(g.id, state, seat, () => mark, { ...ctx.of, now: now + d });
+          const later = await homeList(g.id, state, seat, () => mark, { ...ctx.of, now: now + d, parts });
           checks++;
           const changed = firstDifference(said(first), said(later));
           const where = changed ?? (!dueNow && (await dueAt(g.id, state, now + d)) ? "settle" : null);
@@ -135,7 +154,7 @@ function firstDifference(a, b, at = "") {
         if (process.argv.includes("--past")) {
           for (const d of [span + 86_400_000, span + 7 * 86_400_000]) {
             held = now + d;
-            const later = await homeList(g.id, state, seat, () => mark, { ...ctx.of, now: now + d });
+            const later = await homeList(g.id, state, seat, () => mark, { ...ctx.of, now: now + d, parts });
             if (firstDifference(said(first), said(later))) {
               past++;
               break;

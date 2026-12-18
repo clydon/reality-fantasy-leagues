@@ -6,8 +6,14 @@
 // today's way, and checks the two still answer the same, byte for byte, and that the flip changed today's answer somewhere (else the
 // check saw nothing). Puts each setting back. Prints game ids and counts only, never a value (real people's games are on the copy).
 //
-// It writes real people's settings and sessions on the copy, so it runs only on a throwaway copy, restore_cards_<name>, as
-// cards-proof.js does, with its two servers (cards off on --port, CARDS_GAMES=on on --with; cards-proof.js's header says how):
+// CLAUDE.md's one exception to its testing rule ("Testing: build for reuse", "The exception": a proof that has to read production's own
+// games): it writes real people's settings and a session each on the copy (put back and deleted after), so it refuses any database but
+// a throwaway copy made for the run, restore_cards_<name> (CREATE DATABASE restore_cards_<name> TEMPLATE rfl_nights, dropped after):
+// never rfl_nights, restore_prod or another lane's copy. Its two servers are cards-proof.js's (its header says how): production builds
+// on that copy (AUTH_DATABASE_URL), ONCE_FREEZE=1, with VAPID_PRIVATE_KEY, the AI keys and the outside APIs blank (a look can settle a
+// game, and its pushes would reach real people's phones); cards off on --port, CARDS_GAMES=on on --with. It refuses to start unless
+// both answer the viewers' sessions it made on the copy (a server on another database knows none of them), and counts any answer but
+// a 200 as a failure, never as two answers the same.
 //   node scripts/dev-test/cards-others.js --db=restore_cards_proof --port=3021 --with=3022
 // Exits 1 on any difference.
 require("dotenv").config({ path: require("path").join(__dirname, "..", "..", ".env.local"), quiet: true });
@@ -45,7 +51,22 @@ const CARDS = opt("with", "3022");
     tokens.push(token);
     cookie.set(id, `better-auth.session_token=${encodeURIComponent(`${token}.${crypto.createHmac("sha256", process.env.BETTER_AUTH_SECRET).update(token).digest("base64")}`)}`);
   }
-  const ask = async (port, user, season) => (await fetch(`http://localhost:${port}/api/seasons/${season}/games?running=1`, { headers: { cookie: cookie.get(user) } })).text();
+  const ask = async (port, user, season) => {
+    const res = await fetch(`http://localhost:${port}/api/seasons/${season}/games?running=1`, { headers: { cookie: cookie.get(user) } });
+    if (res.status !== 200) throw new Error(`[cards-others] the server on ${port} answered ${res.status} for season ${season}`);
+    return res.text();
+  };
+  // Both servers on the copy: each knows a session made there (before anything of anyone's is written).
+  if (rows.length) {
+    for (const port of [TODAY, CARDS]) {
+      const res = await fetch(`http://localhost:${port}/api/seasons/${rows[0].season}/games?running=1`, { headers: { cookie: cookie.get(rows[0].viewer) } });
+      if (res.status !== 200) {
+        await db.query("DELETE FROM session WHERE token = ANY($1::text[])", [tokens]);
+        await db.end();
+        throw new Error(`[cards-others] the server on ${port} doesn't know a session made on ${dbName} (${res.status}): it must run on that copy`);
+      }
+    }
+  }
   let cases = 0;
   let differ = 0;
   let moved = 0;

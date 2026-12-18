@@ -340,12 +340,14 @@ export async function cardsFor(wants: Want[], o: Reading, screen: Screen): Promi
  * The misses made (makeCards), once a request for each game's seat: the show's screen batch asks the Games tab and the episodes read in
  * one request, and after results land both miss the same cards; the second to ask waits for the first's making (request-once, by game
  * and seat), which has its part too (partsFor: both settings on). One made without it (its setting was off then) or at another mark is
- * made again here.
+ * made again here. One the first making left out (no such game, or its making threw: logged) is left out here too: making it again
+ * would only fail again, twice the work (the review of `episodes` and a game's page, finding 4); a first making that failed whole is
+ * tried again.
  */
 async function madeOnce(wants: Want[], o: Reading, screen: Screen): Promise<Map<string, Got>> {
   const out = new Map<string, Got>();
   const mine: Want[] = [];
-  const theirs: [Want, Promise<Got | undefined>][] = [];
+  const theirs: [Want, Promise<Got | undefined | "failed">][] = [];
   let settle!: (made: Map<string, Got>) => void;
   let fail!: (e: unknown) => void;
   const making = new Promise<Map<string, Got>>((res, rej) => {
@@ -372,8 +374,9 @@ async function madeOnce(wants: Want[], o: Reading, screen: Screen): Promise<Map<
   for (const [k, got] of await making) out.set(k, got);
   const again: Want[] = [];
   for (const [w, p] of theirs) {
-    const got = await p.catch(() => undefined);
-    if (got && got.list[SCREENS[screen].part] !== undefined && w.markOf(got.list.lj) === got.mark && (!needsColumn(screen, got.list) || got.view)) out.set(pairKey(w.leagueId, w.seat), got);
+    const got = await p.catch(() => "failed" as const);
+    if (got === undefined) continue;
+    if (got !== "failed" && got.list[SCREENS[screen].part] !== undefined && w.markOf(got.list.lj) === got.mark && (!needsColumn(screen, got.list) || got.view)) out.set(pairKey(w.leagueId, w.seat), got);
     else again.push(w);
   }
   if (again.length) for (const [k, got] of await makeCards(again, o, screen)) out.set(k, got);
@@ -556,14 +559,23 @@ export async function keepCards(keep: Keep[], out: Map<string, Got>, db: Queryab
       if (got) remember(pairKey(r.league_id, r.seat), r.mark, r.stamp, got.list, viewOf.get(`${r.league_id}|${r.seat}|${r.mark}`));
     }
     // A seat's cards at marks it's moved past, a week old: let go (storage: about one card a seat). A fresh one is left, for someone
-    // sharing the seat at another mark. Taken in the same order first.
+    // sharing the seat at another mark, and so is one that still holds (its versions, format and engine as keptCards weighs them, its
+    // next moment still to come or none): a seat is read at two marks (Home at its own, the hub and the Games tab at the season's), and a
+    // card that holds is never made again (a final one, or one at your own pace with nothing to come), so its made_at says nothing of
+    // whether it's still read (the review of `episodes` and a game's page, finding 3). A mark moving moves the game's version (0480), so
+    // only cards of a finished game at marks still read hold: a few a seat, their columns let go after VIEW_DAYS (dropOldViews). Taken
+    // in the same order first.
     await db.query(
       `DELETE FROM game_cards d WHERE (d.league_id, d.seat, d.mark) IN (
          SELECT c.league_id, c.seat, c.mark FROM game_cards c JOIN json_to_recordset($1::json) AS x(league_id UUID, seat TEXT, mark INT)
              ON c.league_id = x.league_id AND c.seat = x.seat AND c.mark <> x.mark
+           LEFT JOIN league_versions lv ON lv.league_id = c.league_id
+           LEFT JOIN season_versions sv ON sv.season_id = c.season_id
           WHERE c.made_at < now() - interval '7 days'
+            AND NOT (c.league_v = COALESCE(lv.v, 0) AND c.season_v = COALESCE(sv.v, 0) AND c.format = $2 AND (c.final OR c.engine = $3)
+                     AND (c.next_at IS NULL OR c.next_at > now()))
           ORDER BY c.league_id, c.seat COLLATE "C", c.mark FOR UPDATE OF c)`,
-      [JSON.stringify(keep.map(({ league_id, seat, mark }) => ({ league_id, seat, mark })))]
+      [JSON.stringify(keep.map(({ league_id, seat, mark }) => ({ league_id, seat, mark }))), CARDS_FORMAT, ENGINE]
     );
   } catch (e) {
     console.error("[cards] keeping:", e);
@@ -712,17 +724,24 @@ export async function homeList(
   const parts = o.parts ?? new Set<Screen>(Object.keys(SCREENS) as Screen[]);
   // Each other screen's part is its own: what fails in one is logged, marked `failed` (that screen reads the game today's way, which
   // logs it as it does today) and costs neither Home's parts nor the card's keeping; what fails in Home's costs the card, and each other
-  // screen then reads the game today's way (the hub's review, finding 1: neither screen may depend on the other's code).
+  // screen then reads the game today's way (the hub's review, finding 1: neither screen may depend on the other's code). What a part
+  // catches as today's read catches it (a sheet's nights, a box score, the state a settle changed under it: `made.caught`) is marked
+  // `failed` the same way, but the card isn't kept, as Home's own catches aren't: the next look makes it again, as today's read reads
+  // again, rather than a finished game's card kept failed for good (the review of `episodes` and a game's page, finding 2).
+  // The season's schedule, read once for whatever needs it: the hub's part, and the card's next moment (scheduleMoments) wherever a part
+  // reads the season's airings or grades answers by them (the hub's, the sports results', the Games tab's and the episodes read's: an
+  // episode fact research isn't sure of is pending until the episode's final results, episode-facts.ts). Home's parts alone read neither.
+  let scheduled: Promise<SeasonSchedule | undefined> | undefined;
+  const scheduleOf = () => (scheduled ??= o.seasonId ? seasonSchedules([o.seasonId]).then((m) => m.get(o.seasonId!)) : Promise.resolve(undefined));
   // The hub's part (hub-standing.ts), on the state as the hub reads it (unstamped), after Home's parts: the same calls as the hub's own
-  // read. Its season's schedule, which the card's next moment reads too (scheduleMoments), only for it.
-  let schedule: SeasonSchedule | undefined;
+  // read.
   let hub: HubPart | undefined;
   if (parts.has("hub")) {
     hub = { today: null, standing: null, moves: [] };
     if (o.seasonId) {
       try {
         const onSeat = (p: string) => o.holders[p] ?? [];
-        schedule = (await seasonSchedules([o.seasonId])).get(o.seasonId);
+        const schedule = await scheduleOf();
         const pieces = StateLogic.piecesOf(s0);
         hub.today = StateLogic.StageLogic.on(s0) ? "stages" : !pieces.hasQuestions && (pieces.hasCalls || pieces.hasBingo) ? "calls" : null;
         if (!hub.today) {
@@ -768,6 +787,7 @@ export async function homeList(
       try {
         const made = await sportCard(leagueId, state, player, mark === ALL ? null : mark, { solo: o.sport.solo, holders: o.holders, ready });
         sport = made.caught ? { today: "failed", part: null } : made.card;
+        if (made.caught) caught = true;
       } catch (e) {
         console.error(`[cards] the sports results' part of ${leagueId}:`, e);
         sport = { today: "failed", part: null };
@@ -786,6 +806,7 @@ export async function homeList(
         const made = await gamesCard(leagueId, s0, player, seen, { seasonId: o.seasonId, couchId: o.couchId, name: o.name, solo: o.solo, runnerIds: o.runnerIds, holders: o.holders, ready, was });
         games = made.caught ? { ...made.part, today: "failed" } : made.part;
         view = made.caught ? null : made.view;
+        if (made.caught) caught = true;
       } catch (e) {
         console.error(`[cards] the Games tab's part of ${leagueId}:`, e);
         games = { today: "failed", made: null, over: null, span: false, ended: 0, seen: null, waits: null };
@@ -803,6 +824,7 @@ export async function homeList(
         const made = await episodesCard(leagueId, s0, player, seen, { gameType: o.gameType, gameName: o.gameName, name: o.name, ready });
         episodes = made.caught ? { ...made.part, today: "failed" } : made.part;
         seenJson = made.caught ? null : made.seen;
+        if (made.caught) caught = true;
       } catch (e) {
         console.error(`[cards] the episodes' part of ${leagueId}:`, e);
         episodes = { today: "failed", skip: false, made: null, moments: false, catchingUp: false, results: { latest: 0, stages: {} }, stillIn: null };
@@ -837,8 +859,12 @@ export async function homeList(
   // The instants the engine works out from these by the clock, which neither holds (clockMoments). One it can't work out is caught: the
   // card isn't kept, rather than kept past a moment it missed. The schedule's only up to the game's end (the sports review's finding 6:
   // a span that ended isn't made again at every airing after it).
+  // The schedule's, wherever a part read the season's airings (the review of `episodes` and a game's page, finding 1: with CARDS_HUB off,
+  // a finished game's card was kept final with an answer pending for good). A schedule that can't be read is caught the same way.
+  const airings = hub !== undefined || sport !== undefined || games !== undefined || episodes !== undefined;
   let worked: number[] = [];
   try {
+    const schedule = airings ? await scheduleOf() : undefined;
     worked = [...clockMoments(s1, o.clock), ...clockMoments(s0), ...scheduleMoments(schedule, StateLogic.endEpisode(s0) ?? (running ? null : StateLogic.lastEpisode(s0)))];
   } catch (e) {
     console.error(`[cards] moments ${leagueId}:`, e);
@@ -947,7 +973,7 @@ export function clockMoments(s: LeagueState, clock?: SeasonClock): number[] {
 }
 
 /**
- * The moments a season's schedule (schedule.ts seasonSchedules) moves by the clock, which a card's parts read through it (the hub's):
+ * The moments a season's schedule (schedule.ts seasonSchedules) moves by the clock, which a card's parts read through it (all but Home's):
  * each episode's airing (latestAired: Weekly Calls and Bingo count through the latest aired; a round's lock), its end, and its final
  * results' turn (noon the next day: a fact research isn't sure of reads pending until then, episode-facts.ts); and, for a season with no
  * episode count still on the air, when its listing reaches one more episode (it lists a week ahead).
