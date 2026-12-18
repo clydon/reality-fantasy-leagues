@@ -20,8 +20,8 @@
 > it isn't on production), the second review's six and the third's five (0480 unchanged by them), the fourth's seven and the fifth's four,
 > and a way back for 0480 with no migration (`CARDS_VERSIONS=off`: 0480 gained only that, `cards_versions`). Step 3's "3, as built for
 > Home" has what it does, the five reviews, its proofs and its numbers. Next: a week of shadow with no `[cards] differs` (BACKLOG 506,
-> due before `on`, is done on branch `cards`), then the user's word to switch it on. The other screens are under way in the cards lane, BACKLOG 506 first (the
-> user, 2026-12-18: "yes, i want to do that next").
+> due before `on`, is done on branch `cards`), then the user's word to switch it on. The other screens are under way in the cards lane (the user,
+> 2026-12-18: "yes, i want to do that next"): the hub's standings built (CARDS_HUB, migration 0481, not released), sports results next.
 
 **In one line:** a game is scored when something happens in it, and every look after that reads the answer.
 

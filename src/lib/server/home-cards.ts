@@ -123,10 +123,12 @@ export function callMovesOf(h: HomeRead, userId: string, games: Game[], now = ne
  *  sheetMoves) over what each card says of its game. A sheet still asking is read in full, as it was. */
 export async function sheetMovesOf(h: HomeRead, user: SessionUser, games: Game[], seen: Promise<(readonly [string, number])[]>, now = new Date()) {
   const of = (g: Game) => onSeason(h, g)!;
+  // A card says its own seat's late join: asked of another seat (it moved between the two reads), it can't say, so the game is kept in.
+  const seatOf = new Map(h.memberships.map((m) => [m.id, m.player_id ?? ""]));
   const asking = await stillAskingOf(
     user.id,
     games,
-    { has: (g) => !!onSeason(h, g), replay: (g) => of(g).ask.replay, late: (g) => of(g).ask.lj, over: (g) => of(g).ask.over, ownPace: (g) => of(g).ask.ownPace },
+    { has: (g) => !!onSeason(h, g), replay: (g) => of(g).ask.replay, late: (g, id) => (seatOf.get(g.leagueId) === id ? of(g).ask.lj : undefined), over: (g) => of(g).ask.over, ownPace: (g) => of(g).ask.ownPace },
     seen
   );
   return sheetMoves(user, asking, { keeps: (g) => !!onSeason(h, g)?.sheet.keeps, finale: (g) => of(g).sheet.finale, call: (g) => of(g).sheet.call }, now);

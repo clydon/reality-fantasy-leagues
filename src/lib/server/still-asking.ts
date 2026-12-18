@@ -38,7 +38,8 @@ export interface AskRead<G> {
   has: (g: G) => boolean;
   /** Going back over a season (RevealLogic.isCatchingUp): its own clock, so a sport's end isn't looked up. */
   replay: (g: G) => boolean;
-  late: (g: G, playerId: string) => LateJoin | null;
+  /** The late join of the seat asked about (undefined: it can't say for that seat, so the game is kept in). */
+  late: (g: G, playerId: string) => LateJoin | null | undefined;
   over: (g: G) => boolean;
   ownPace: (g: G) => boolean;
 }
@@ -91,7 +92,9 @@ export async function stillAskingOf<G extends Asked>(userId: string, games: G[],
       const seat = seats.get(g.leagueId);
       const through = g.seasonId ? seenOn.get(g.seasonId) : undefined;
       if (!read.has(g) || !seat || through === undefined) return true;
-      const mark = markOver(read.late(g, seat.playerId), seat, through);
+      const late = read.late(g, seat.playerId);
+      if (late === undefined) return true;
+      const mark = markOver(late, seat, through);
       return !nothingLeftOf({ over: () => read.over(g), ownPace: () => read.ownPace(g) }, { mark, to: g.span?.to ?? null, resultsIn: over.has(g.leagueId) });
     });
   } catch (e) {

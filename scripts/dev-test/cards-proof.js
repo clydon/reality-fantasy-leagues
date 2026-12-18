@@ -18,9 +18,12 @@
 // restore_cards_<name> (CREATE DATABASE restore_cards_<name> TEMPLATE rfl_nights, dropped after): never rfl_nights, restore_prod or
 // another lane's copy.
 //
-// Needs three servers of one build on that copy (cpu-cost.js's header says how to build one), CARDS_HOME off, on and on, ONCE_FREEZE=1,
+// Needs three servers on that copy (cpu-cost.js's header says how to build one), the screen's setting off, on and on, ONCE_FREEZE=1,
 // each with VAPID_PRIVATE_KEY, the AI keys (ANTHROPIC_API_KEY, LLM_BROWSER_API_URL, LLM_BROWSER_API_KEY) and the outside APIs' blank: a
-// look can settle a game on the copy, and its pushes would go to real people's phones.
+// look can settle a game on the copy, and its pushes would go to real people's phones. --with and --kept are always a build of the code
+// being proved. --port is the same build, to prove its cards against today's read; or, to prove a change to today's read itself, a
+// build of the code before the change (cards off), with --also the new build with cards off: a change proved against its own build
+// proves nothing.
 //   node scripts/dev-test/cards-proof.js --db=restore_cards_proof --port=3021 --with=3022 --kept=3023 [--also=3024,...] [--users=<id,id>] [--marks=0,3,9999]
 //     [--path=/api/couches/<couch>/hub]
 // Without --users, everyone with a seat (and with <couch> in the path, everyone on a couch). The servers' setting is the screen's
@@ -37,7 +40,8 @@ const dbName = opt("db", "");
 if (!/^restore_cards_\w+$/.test(dbName)) throw new Error("--db must be a throwaway copy made for this run (restore_cards_<name>): the proof writes real people's marks there");
 url.pathname = `/${dbName}`;
 const PORTS = { today: opt("port", "3021"), made: opt("with", "3022"), kept: opt("kept", "3023") };
-const ALSO = opt("also", "").split(",").filter(Boolean);
+const ALSO = opt("also", "").split(",").map((p) => p.trim()).filter(Boolean);
+if (ALSO.some((p) => !/^\d+$/.test(p))) throw new Error("--also is a list of ports (--also=3024,3025)");
 const PATH = opt("path", "/api/me/home?tz=America%2FNew_York");
 const PER_COUCH = PATH.includes("<couch>");
 
