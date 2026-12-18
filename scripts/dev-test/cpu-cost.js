@@ -8,6 +8,8 @@
 //   node scripts/dev-test/cpu-cost.js read <path> --user=<id> [--port=3021 --inspect=9329 --times=8 --profile=<file>]
 //       the CPU of each call and the warm median; --profile saves a CPU profile (open it in Chrome's DevTools, Performance)
 //   node scripts/dev-test/cpu-cost.js same <path,path,...> --users=<id,id> --port=3021 --with=3022
+//   node scripts/dev-test/cpu-cost.js screen <path,path,...> --users=<id,id> --port=3021 --with=3022
+//       one screen's call (/api/screen, step 2b) on --with, each of its parts against its own route's answer on --port
 //   node scripts/dev-test/cpu-cost.js visit [...]
 //       the measured phone visit (docs/PLAN-settle-once.md step 0.3) on its own standard world and server, each step against its
 //       ceiling: cpu-visit.js says how
@@ -118,13 +120,50 @@ async function same() {
   if (bad) process.exitCode = 1;
 }
 
+/**
+ * A screen's call (/api/screen, PLAN-settle-once step 2b) against its parts' own routes: every part of one call on --with equals what
+ * its route answers on --port, for every user. A part that's its route's error must be that error.
+ */
+async function screen() {
+  const users = opt("users", "").split(",").filter(Boolean);
+  const { cookies, done } = await signIn(users);
+  let bad = 0;
+  let n = 0;
+  try {
+    const paths = what.split(",");
+    const ask = async (port, path, user) => { const r = await fetch(`http://localhost:${port}${path}`, { headers: { cookie: cookies.get(user) } }); return { status: r.status, text: await r.text() }; };
+    const json = (t) => { try { return JSON.parse(t); } catch { return t; } };
+    // Once round first, as same's: a first visit writes.
+    for (const user of users) for (const path of paths) await ask(opt("port", "3021"), path, user);
+    for (const user of users) {
+      const call = await ask(opt("with", "3022"), `/api/screen?${paths.map((p) => `p=${encodeURIComponent(p)}`).join("&")}`, user);
+      if (call.status !== 200) { console.log(`the screen's call: ${call.status} ${call.text.slice(0, 200)}`); bad++; continue; }
+      const parts = new Map(json(call.text).parts.map(([p, status, body]) => [p, { status, body }]));
+      for (const path of paths) {
+        n++;
+        const own = await ask(opt("port", "3021"), path, user);
+        const got = parts.get(path);
+        const where = !got ? ["missing from the call"] : got.status !== own.status ? [`status ${own.status} -> ${got.status}`] : differences(json(own.text), got.body);
+        if (!where.length) continue;
+        bad++;
+        console.log(`differs: ${path} (${user.slice(0, 6)})`);
+        where.forEach((w) => console.log(`    ${w}`));
+      }
+    }
+  } finally {
+    await done();
+  }
+  console.log(`${n} parts compared, ${bad} different`);
+  if (bad) process.exitCode = 1;
+}
+
 module.exports = { inspector, signIn };
 
 // `visit` (step 0.3: the measured phone visit against its budget) lives in cpu-visit.js; it brings its own world and server.
 if (require.main === module) {
-  const run = { read, same, visit: () => require("./cpu-visit").visit() }[cmd];
+  const run = { read, same, screen, visit: () => require("./cpu-visit").visit() }[cmd];
   if (!run || (cmd !== "visit" && !what)) {
-    console.log("node scripts/dev-test/cpu-cost.js read <path> --user=<id> | same <path,path> --users=<id,id> | visit [see cpu-visit.js]");
+    console.log("node scripts/dev-test/cpu-cost.js read <path> --user=<id> | same <path,path> --users=<id,id> | screen <path,path> --users=<id,id> | visit [see cpu-visit.js]");
     process.exit(1);
   }
   run().catch((e) => { console.error(e); process.exit(1); });

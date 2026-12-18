@@ -13,11 +13,13 @@
 // 15.6 ms steps, and the server's own background work lands where it lands).
 //
 //   node scripts/dev-test/cpu-cost.js visit [--port=3024] [--inspect=9331] [--db-port=5439] [--no-sports] [--cold] [--passes=3]
-//                                           [--keep] [--out=<file.json>] [--budget=write]
+//                                           [--keep] [--out=<file.json>] [--urls=<file.json>] [--budget=write]
 // It builds .next-prod first when the code changed since it was built (e2e-serve.js build, about 70 s), serves it itself (its own port,
 // the AI keys blank, the database through the proxy, sports through the stand-in) and stops it at the end. The world goes down after;
 // --keep leaves it. --budget=write sets each ceiling to this run's number and a quarter more (after a change meant to cost less: the
-// plan's steps lower them). Local database only. Never run beside another check on new-fixture's couch (zt_nd_).
+// plan's steps lower them). --urls writes each step's calls (method, path and query, the last pass's) for cpu-cost.js read and same
+// to ask one at a time; with --keep the world they ask about stays. Local database only. Never run beside another check on
+// new-fixture's couch (zt_nd_). VISIT_DEBUG=1 prints every request the phone makes, with its pass and step.
 require("dotenv").config({ path: require("path").join(__dirname, "..", "..", ".env.local"), quiet: true });
 const fs = require("fs");
 const net = require("net");
@@ -112,6 +114,9 @@ async function visit() {
     if (!has("no-sports")) {
       const nfl = require("./nfl-slate-fixture");
       const world = await nfl.up({});
+      // Back to the real time here: the stand-in answers as of the moment it was set up at (serveAsOf), and the phones' page clocks
+      // are set from this process's (Playwright reads it), so a month back here held every page timer a month (a batched read never went).
+      nfl.clock.reset();
       stops.push(() => nfl.finish(world, { keep: has("keep") }));
       await pool.query("INSERT INTO show_follows (user_id, season_id, seen_through) VALUES ($1, $2, 0) ON CONFLICT DO NOTHING", [fx.users.alex, world.seasonId]);
       slate = { url: world.espn.url, path: `/league/${nfl.LEAGUE}` };
@@ -155,11 +160,13 @@ async function visit() {
       const pg = b.page;
       if (pg.clock?.setFixedTime) await pg.clock.setFixedTime(realNow());
       pg.on("request", (req) => {
+        if (process.env.VISIT_DEBUG) console.log(`[visit debug] ${step} ${req.method()} ${req.resourceType()} ${req.url().slice(0, 140)}`);
         const kind = kindOf(req);
         if (!kind) return;
         inflight++;
         last = Date.now();
-        calls.push({ req, step, kind, path: new URL(req.url()).pathname, bytes: 0 });
+        const u = new URL(req.url());
+        calls.push({ req, step, kind, path: u.pathname, url: u.pathname + u.search, method: req.method(), bytes: 0 });
       });
       const finished = async (req) => {
         const c = calls.find((x) => x.req === req);
@@ -272,6 +279,10 @@ async function visit() {
       const steps = Object.fromEntries([...result, total].map((r) => [r.step, Object.fromEntries(keys.map((k) => [k, up(r[k], k)]))]));
       fs.writeFileSync(BUDGET, `${JSON.stringify({ note: "cpu-visit.js's ceilings: this world's visit as last measured (each step's median of its passes), a quarter more, and at least 200 ms of CPU more. Lower them as the plan's steps cost less (--budget=write).", written: REAL_NOW.toISOString().slice(0, 10), steps }, null, 2)}\n`);
       console.log(`\n[visit] ceilings written to ${path.relative(ROOT, BUDGET)}`);
+    }
+    if (opt("urls")) {
+      const lastPass = (name) => calls.filter((c) => c.step === `${pass}|${name}`).map((c) => ({ kind: c.kind, method: c.method, url: c.url }));
+      fs.writeFileSync(opt("urls"), JSON.stringify({ users: { alex: fx.users.alex }, seasonId: sid, couchId: fx.couchId, steps: Object.fromEntries(steps.map(([name]) => [name, lastPass(name)])) }, null, 2));
     }
     if (opt("out")) fs.writeFileSync(opt("out"), JSON.stringify({ at: REAL_NOW.toISOString(), warm: !has("cold"), sports: !!slate, passes: passes.length, steps: result, total }, null, 2));
     const errs = errors.filter((x) => !/favicon|409 \(Conflict\).*\/score-it/.test(x));
