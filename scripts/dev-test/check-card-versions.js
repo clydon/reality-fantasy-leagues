@@ -6,7 +6,7 @@
 //   node scripts/dev-test/check-card-versions.js --cost --db=restore_cards_<name>
 // Prints a line a check and the database's host; exits 1 on any failure. --cost also measures what the triggers add to an ordinary write
 // (a game's state saved changed and unchanged, an answer, a seat's mark), each 200 times with them and without, rolled back too, on
-// twenty zt- games it makes in the transaction, each holding a copy of one of the twenty biggest games' states (so a write compares a
+// twenty zt- games it makes in the transaction, each holding a copy of one of the twenty biggest played games' states (so a write compares a
 // state the size production's are). Measuring "without" disables the triggers on leagues, game_answers and league_memberships, which
 // holds those tables' strongest lock till the rollback and stops every other reader of them: so --cost runs only on a throwaway copy
 // made for it, named restore_cards_<name> (CREATE DATABASE restore_cards_<name> TEMPLATE rfl_nights, dropped after), never the shared
@@ -38,10 +38,13 @@ const check = (ok, what, detail = "") => {
 };
 
 /** Each write 200 times with 0480's triggers and without (DISABLE TRIGGER inside the transaction), in ms a write. The writes go round
- *  twenty zt- games made here (a zt- person's seat in each, and a copy of one of the twenty biggest states), so no one row is rewritten
+ *  twenty zt- games made here (a zt- person's seat in each, and a copy of one of the twenty biggest states of games with a seat), so no one row is rewritten
  *  so often inside the one transaction that its versions slow it down, and nobody's own game is written. */
 async function cost(c) {
-  const { rows: biggest } = await c.query("SELECT state, octet_length(state::text) AS bytes FROM leagues ORDER BY octet_length(state::text) DESC LIMIT 20");
+  const { rows: biggest } = await c.query(
+    `SELECT l.state, octet_length(l.state::text) AS bytes FROM leagues l
+      WHERE EXISTS (SELECT 1 FROM league_memberships m WHERE m.league_id = l.id AND m.player_id IS NOT NULL) ORDER BY 2 DESC LIMIT 20`
+  );
   const tag = crypto.randomBytes(4).toString("hex");
   const user = `zt-cost-${tag}`;
   await c.query(`INSERT INTO "user" (id, name, email, "emailVerified") VALUES ($1, 'zt cost', $2, false)`, [user, `${user}@zt.invalid`]);
