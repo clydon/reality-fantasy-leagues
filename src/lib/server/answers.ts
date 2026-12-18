@@ -1207,7 +1207,7 @@ const finaleIds = (state: LeagueState): Set<string> => new Set(StateLogic.finale
 
 /** A read's questions as a move: none once you're out (step A11 part 2b: you answer nothing more). `skip`: the questions it doesn't
  *  count (step C2 part 4c: a draft's finale predictions beside its own questions). */
-function summaryOf(g: GameQuestions, finale: boolean, skip: Set<string> = new Set()): SheetMove | null {
+export function summaryOf(g: GameQuestions, finale: boolean, skip: Set<string> = new Set()): SheetMove | null {
   if (g.out !== null) return null;
   // Round e3b: a bank's bets are one move, every bet optional (the ticket a way to bet, never owed): due until a stake is placed, set
   // once one is; a bank at zero with nothing on the line has nothing to stake, so nothing is asked. Round e3b: unless a bet can still

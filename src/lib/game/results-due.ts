@@ -10,11 +10,27 @@ export type FinalAtOf = (n: number) => string | null;
 // and Up next (/api/me/home) both work it out here, so they always agree. Pure, for the tests. It says only that
 // results are in and at which stage, never what they are: that's not a spoiler.
 
+/** What results-due reads of a game: the last episode with results, and each episode's stage (a game's state, or a card's: cards.ts). */
+export interface Staged {
+  latest: number;
+  stage: (n: number) => "early" | "final" | null;
+}
+
+/** A game's state as results-due reads it. */
+export const stagedOf = (s: LeagueState): Staged => ({
+  latest: StateLogic.SpoilerLogic.latestWithResults(s),
+  stage: (n) => StateLogic.resultsStage(s.episodes.find((e) => e.number === n)),
+});
+
 /** An episode's stage across these games: early if any of them only has its early results; null when none has any. */
 export function stageAcross(states: LeagueState[], n: number): "early" | "final" | null {
+  return stagedAcross(states.map(stagedOf), n);
+}
+
+function stagedAcross(games: Staged[], n: number): "early" | "final" | null {
   let stage: "early" | "final" | null = null;
-  for (const s of states) {
-    const st = StateLogic.resultsStage(s.episodes.find((e) => e.number === n));
+  for (const g of games) {
+    const st = g.stage(n);
     if (st === "early") return "early";
     if (st) stage = "final";
   }
@@ -36,14 +52,19 @@ export interface ResultsDue {
  * early_seen, the episode you revealed while only its early results were in.
  */
 export function resultsDue(states: LeagueState[], mark: number, earlySeen: number | null | undefined, finalAtOf: FinalAtOf = () => null): ResultsDue {
+  return resultsDueOf(states.map(stagedOf), mark, earlySeen, finalAtOf);
+}
+
+/** resultsDue over what it reads of each game (a state's, or a card's). */
+export function resultsDueOf(games: Staged[], mark: number, earlySeen: number | null | undefined, finalAtOf: FinalAtOf = () => null): ResultsDue {
   let reveal: ResultsDue["reveal"] = null;
   if (Number.isFinite(mark)) {
-    const latest = latestIn(states);
+    const latest = Math.max(0, ...games.map((g) => g.latest));
     for (let n = mark + 1; n <= latest && !reveal; n++) {
-      const stage = stageAcross(states, n);
+      const stage = stagedAcross(games, n);
       if (stage) reveal = { episode: n, stage, finalAt: finalAtOf(n) };
     }
   }
-  const final = earlySeen && earlySeen <= mark && stageAcross(states, earlySeen) === "final" ? { episode: earlySeen, finalAt: finalAtOf(earlySeen) } : null;
+  const final = earlySeen && earlySeen <= mark && stagedAcross(games, earlySeen) === "final" ? { episode: earlySeen, finalAt: finalAtOf(earlySeen) } : null;
   return { reveal, final };
 }

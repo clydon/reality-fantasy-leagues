@@ -1,0 +1,353 @@
+import StateLogic from "@/lib/game/state-logic.js";
+import { actionItems, runnerItems, type ActionItem } from "@/lib/game/action-items.js";
+import { commissionerItems, type CommissionerItem } from "@/lib/game/commissioner-items";
+import { copyState } from "@/lib/game/copy-state.js";
+import { draftSoonOf, type DraftSoon } from "@/lib/game/draft-soon";
+import { weekProgress, type WeekProgress } from "@/lib/game/game-view";
+import type { LeagueState } from "@/lib/game/types";
+import { ownKindOf } from "@/lib/sports/own-calls";
+import { keepsAnswers } from "./answer-points";
+import { stampAirTimes } from "./air-times";
+import { pool } from "./db";
+import { settleLeague } from "./league-read";
+import { leagueStates } from "./league-states";
+import { frozenForChecks } from "./request-once";
+
+// Cards (docs/PLAN-settle-once.md step 3): what one game says to one seat at one mark, kept with the versions of what it was made from
+// (migration 0480: the game's, its season's), so a look reads the answer instead of reading the game in full and working it out again.
+// A card is served while its versions still match, its next moment (`next_at`, the clock) is still to come and what made it (the engine
+// hash) is still what's running, or it's final. Anything else is a miss, made the way today's reads make it and kept:
+//   - the game settled first (league-read.ts settleLeague: a waiver week's step, a draw, the bots, the next episode: whatever readyLeague
+//     does on a look), so whatever is due is still done at the next look once looks read cards;
+//   - its parts made by the same engine calls today's routes make, on the state as they read it (with air times stamped, or not);
+//   - its next moment the earliest instant still to come anywhere in what it was made from, and never more than six hours off while the
+//     game runs, so a moment nobody named heals itself;
+//   - never kept while a sports game on its season is being played (a viewer who sees scores has it worked out as now);
+//   - the viewer's own parts (their role, who holds a shared seat with them, a public pool's people) are added on the read, never kept.
+//
+// A seat is the player's id ('' for someone with no seat); a mark is what it's seen through (ALL: everything as it comes). The first part
+// moved over is Home's (its moves, progress and results due: home-cards.ts); a card's `list` holds what a list of games needs of it.
+
+/** The mark of someone who sees everything as it comes. */
+export const ALL = 9999;
+
+/** Bumped by hand when a fix changes what old cards say (as compare-totals.js is used): every card is made again, final ones too. */
+export const CARDS_FORMAT = 1;
+
+// What made the cards this server makes: CARDS_FORMAT and the build's hash of the code (scripts/cards-engine.js, put in CARDS_ENGINE
+// by next.config.ts at the build). A script or test outside a build has none: its cards are "unbuilt".
+const ENGINE = `${CARDS_FORMAT}.${process.env.CARDS_ENGINE || "unbuilt"}`;
+
+const SIX_HOURS = 6 * 3600_000;
+const MEMORY = 2000;
+
+/** What Home needs of a game for one seat at one mark (home-cards.ts reads it). */
+export interface HomeList {
+  /** The seat's late join, which decides its mark (due-moves.ts): its first episode, or null. */
+  lj: { start: number | null } | null;
+  /** Its moves (actionItems), and with the results item whoever runs it sees, where that differs. */
+  moves: ActionItem[];
+  movesRun?: ActionItem[];
+  /** At its own pace: the moves open late for the episode that aired, for a seat whose watch mark is `at` (only then: lateWindow). */
+  late: { at: number; items: ActionItem[] } | null;
+  /** The to-dos of whoever runs it. */
+  commish: CommissionerItem[];
+  /** Its draft before it starts, read as the list reads it and with air times stamped (the runner's plate), and the runner's moves. */
+  draftSoon: DraftSoon | null;
+  draftSoonStamped: DraftSoon | null;
+  runner: ActionItem[];
+  /** Whether it plays Weekly Calls. */
+  calls: boolean;
+  /** A sheet of questions: whether it keeps answers, a draft's finale predictions, and whether its questions are a fan's own calls. */
+  sheet: { keeps: boolean; finale: boolean; call: boolean };
+  /** Whether anything's left to ask (still-asking.ts): over, at its own pace, going back over a season, and the seat's late join. */
+  ask: { over: boolean; ownPace: boolean; replay: boolean; lj: { catchingUp: boolean; startEpisode: number | null } | null };
+  /** The seat is catching up (a game you're catching up in reveals from its own strip). */
+  catchingUp: boolean;
+  /** Who's set for the next episode (a lineup's or a pool's), with each seat's holders in order (the viewer's own id goes on the read). */
+  progress: { weekly: boolean; of: WeekProgress | null; holders: Record<string, string[]> };
+  /** Its results: the last episode with any, and each episode's stage. */
+  results: { latest: number; stages: Record<string, "early" | "final"> };
+}
+
+/** A card asked for: the game, the seat, and the mark that seat reads it at, given the seat's late join (it's in the game's state). */
+export interface Want {
+  leagueId: string;
+  seat: string;
+  markOf: (lj: HomeList["lj"]) => number;
+}
+
+export interface Got {
+  mark: number;
+  list: HomeList;
+  /** Made on this read (a miss), not served from a kept card. */
+  made: boolean;
+}
+
+// Each server keeps the lists it has served by their card and when it was made, so a read asks the database for a card's list only when
+// it's not one this server has (as league-states.ts does for states): what Neon sends back is mostly versions.
+const memory = new Map<string, { stamp: string; list: HomeList }>();
+function remember(key: string, stamp: string, list: HomeList) {
+  memory.delete(key);
+  memory.set(key, { stamp, list: frozenForChecks(list) });
+  if (memory.size > MEMORY) memory.delete(memory.keys().next().value!);
+}
+
+const pairKey = (leagueId: string, seat: string) => `${leagueId}|${seat}`;
+
+/**
+ * Home's cards for these seats: each served from a kept card that still holds, else made and kept. By league and seat. A game that
+ * doesn't exist has none.
+ */
+export async function homeCards(wants: Want[]): Promise<Map<string, Got>> {
+  const out = new Map<string, Got>();
+  if (!wants.length) return out;
+  const pairs = [...new Map(wants.map((w) => [pairKey(w.leagueId, w.seat), w])).values()];
+  const known = [...memory.entries()].filter(([k]) => pairs.some((w) => k.startsWith(`${pairKey(w.leagueId, w.seat)}|`))).map(([k, v]) => `${k}|${v.stamp}`);
+  const { rows } = await pool.query(
+    `SELECT c.league_id, c.seat, c.mark, (extract(epoch FROM c.made_at) * 1000000)::bigint::text AS stamp, c.list->'lj' AS lj,
+            c.next_at, (c.league_v = COALESCE(lv.v, 0) AND c.season_v = COALESCE(sv.v, 0) AND (c.final OR c.engine = $3)) AS current,
+            CASE WHEN c.league_id::text || '|' || c.seat || '|' || c.mark || '|' || (extract(epoch FROM c.made_at) * 1000000)::bigint = ANY($4::text[])
+                 THEN NULL ELSE c.list END AS list
+       FROM unnest($1::uuid[], $2::text[]) AS k(league_id, seat)
+       JOIN game_cards c ON c.league_id = k.league_id AND c.seat = k.seat
+       LEFT JOIN league_versions lv ON lv.league_id = c.league_id
+       LEFT JOIN season_versions sv ON sv.season_id = c.season_id`,
+    [pairs.map((w) => w.leagueId), pairs.map((w) => w.seat), ENGINE, known]
+  );
+  const now = Date.now();
+  const missed: Want[] = [];
+  for (const w of pairs) {
+    const hit = rows.find((r) => r.league_id === w.leagueId && r.seat === w.seat && r.current && (r.next_at === null || new Date(r.next_at).getTime() > now) && w.markOf(r.lj) === r.mark);
+    const key = hit ? `${pairKey(w.leagueId, w.seat)}|${hit.mark}` : "";
+    const list = hit ? ((hit.list as HomeList | null) ?? (memory.get(key)?.stamp === hit.stamp ? memory.get(key)!.list : null)) : null;
+    if (!hit || !list) {
+      missed.push(w);
+      continue;
+    }
+    if (hit.list) remember(key, hit.stamp, list);
+    out.set(pairKey(w.leagueId, w.seat), { mark: hit.mark, list: frozenForChecks(list), made: false });
+  }
+  if (missed.length) for (const [k, got] of await makeCards(missed)) out.set(k, got);
+  return out;
+}
+
+/** The misses, made and kept: each league settled once, then each of its seats' cards made from the state it's left in. */
+async function makeCards(wants: Want[]): Promise<Map<string, Got>> {
+  const out = new Map<string, Got>();
+  const byLeague = new Map<string, Want[]>();
+  for (const w of wants) byLeague.set(w.leagueId, [...(byLeague.get(w.leagueId) ?? []), w]);
+  const leagues = [...byLeague.keys()];
+  // Whatever is due, done first (a look today does it), so the card is of the game as the next look leaves it.
+  const before = await leagueStates(leagues);
+  await Promise.all(
+    [...before].map(([id, state]) =>
+      settleLeague(id, state).catch((e) => {
+        // Best effort, as a look's is: the card is made of the game as it stands.
+        console.error(`[cards] settling ${id}:`, e);
+      })
+    )
+  );
+  // Versions before the state: a write landing between them leaves a card with older versions than what it holds, made again next time.
+  const { rows: vs } = await pool.query(
+    `SELECT l.id, ss.id AS season_id, COALESCE((SELECT v FROM league_versions WHERE league_id = l.id), 0)::text AS league_v,
+            COALESCE((SELECT v FROM season_versions WHERE season_id = ss.id), 0)::text AS season_v,
+            EXISTS (SELECT 1 FROM season_events e LEFT JOIN sports_events f ON f.provider = e.provider AND f.league = e.league AND f.event_id = e.event_id
+                     WHERE e.season_id = ss.id AND e.starts_at <= now() AND e.starts_at > now() - interval '12 hours'
+                       AND NOT COALESCE(f.final, false) AND f.called IS NULL AND COALESCE(f.state, 'pre') <> 'post') AS live,
+            ARRAY(SELECT rm.player_id FROM league_memberships rm WHERE rm.league_id = l.id AND rm.role = 'commissioner' AND rm.player_id IS NOT NULL ORDER BY rm.player_id) AS runner_ids,
+            COALESCE((SELECT json_agg(json_build_array(m.player_id, m.user_id) ORDER BY m.seat_slot, m.created_at) FROM league_memberships m
+                       WHERE m.league_id = l.id AND m.player_id IS NOT NULL), '[]') AS holders
+       FROM leagues l LEFT JOIN shows s ON s.slug = l.settings->>'showId'
+       LEFT JOIN show_seasons ss ON ss.show_id = s.id AND ss.season_number::text = l.settings->>'wikiSeason'
+      WHERE l.id = ANY($1::uuid[])`,
+    [leagues]
+  );
+  const states = await leagueStates(leagues);
+  const keep: { league_id: string; seat: string; mark: number; season_id: string | null; league_v: string; season_v: string; next_at: string | null; final: boolean; list: string }[] = [];
+  await Promise.all(
+    vs.map(async (v) => {
+      const state = states.get(v.id);
+      if (!state) return;
+      const holders: Record<string, string[]> = {};
+      for (const [p, u] of v.holders as [string, string][]) (holders[p] ??= []).push(u);
+      for (const w of byLeague.get(v.id) ?? []) {
+        const now = Date.now();
+        const made = await homeList(v.id, state, w.seat, w.markOf, { runnerIds: v.runner_ids ?? [], holders, now });
+        out.set(pairKey(w.leagueId, w.seat), { mark: made.mark, list: frozenForChecks(made.list), made: true });
+        if (v.live) continue;
+        keep.push({ league_id: v.id, seat: w.seat, mark: made.mark, season_id: v.season_id, league_v: v.league_v, season_v: v.season_v, next_at: made.nextAt === null ? null : new Date(made.nextAt).toISOString(), final: made.final, list: JSON.stringify(made.list) });
+      }
+    })
+  );
+  if (keep.length) {
+    const { rows } = await pool.query(
+      `INSERT INTO game_cards AS c (league_id, seat, mark, engine, season_id, league_v, season_v, next_at, final, list, made_at)
+       SELECT x.league_id, x.seat, x.mark, $2, x.season_id, x.league_v, x.season_v, x.next_at, x.final, x.list::json, clock_timestamp()
+         FROM json_to_recordset($1::json) AS x(league_id UUID, seat TEXT, mark INT, season_id UUID, league_v BIGINT, season_v BIGINT, next_at TIMESTAMPTZ, final BOOLEAN, list TEXT)
+       ON CONFLICT (league_id, seat, mark) DO UPDATE SET engine = EXCLUDED.engine, season_id = EXCLUDED.season_id, league_v = EXCLUDED.league_v,
+         season_v = EXCLUDED.season_v, next_at = EXCLUDED.next_at, final = EXCLUDED.final, list = EXCLUDED.list, view = NULL, made_at = EXCLUDED.made_at
+       RETURNING league_id, seat, mark, (extract(epoch FROM made_at) * 1000000)::bigint::text AS stamp`,
+      [JSON.stringify(keep), ENGINE]
+    );
+    for (const r of rows) {
+      const got = out.get(pairKey(r.league_id, r.seat));
+      if (got) remember(`${pairKey(r.league_id, r.seat)}|${r.mark}`, r.stamp, got.list);
+    }
+    // A seat's cards at marks it's moved past, a week old: let go (storage: about one card a seat). A fresh one is left, for someone
+    // sharing the seat at another mark.
+    await pool.query(
+      `DELETE FROM game_cards c USING json_to_recordset($1::json) AS x(league_id UUID, seat TEXT, mark INT)
+        WHERE c.league_id = x.league_id AND c.seat = x.seat AND c.mark <> x.mark AND c.made_at < now() - interval '7 days'`,
+      [JSON.stringify(keep.map(({ league_id, seat, mark }) => ({ league_id, seat, mark })))]
+    );
+  }
+  return out;
+}
+
+/**
+ * One seat's Home list, made from the game's state as the routes read it: unstamped where they read it so (the home's own list of
+ * states, progressOf), and with air times stamped where they stamp first (dueMoves, the runner's moves). Its mark, its next moment
+ * and whether it's final come with it.
+ */
+export async function homeList(
+  leagueId: string,
+  state: LeagueState,
+  seat: string,
+  markOf: Want["markOf"],
+  o: { runnerIds: string[]; holders: Record<string, string[]>; now: number }
+): Promise<{ list: HomeList; mark: number; nextAt: number | null; final: boolean }> {
+  const s0 = copyState(state);
+  const s1 = copyState(state);
+  await stampAirTimes(pool, s1, leagueId);
+  const player = seat || null;
+  const late = player ? (s1.players?.find((p: { id: string }) => p.id === player) as { lateJoin?: { startEpisode?: unknown } } | undefined)?.lateJoin : null;
+  const lj = late ? { start: Number.isInteger(late.startEpisode) ? (late.startEpisode as number) : null } : null;
+  const mark = markOf(lj);
+  const seen = mark === ALL ? null : mark;
+  const G = StateLogic.GhostLogic;
+
+  let moves: ActionItem[] = [];
+  let movesRun: ActionItem[] | undefined;
+  let lateMoves: HomeList["late"] = null;
+  let commish: CommissionerItem[] = [];
+  if (player) {
+    moves = actionItems(s1, player, seen, { commissioner: false });
+    const run = actionItems(s1, player, seen, { commissioner: true });
+    if (JSON.stringify(run) !== JSON.stringify(moves)) movesRun = run;
+    // At your own pace (due-moves.ts): the episode that aired is open late only to a seat whose watch mark is the one before it.
+    if (G.playsOwnPace(s1, player)) {
+      const w = G.lateWindow(s1, player, -1, o.now);
+      if (w) {
+        const at = w.episode - 1;
+        const weekly = (it: { kind: string }) => it.kind === "lineup" || it.kind === "pick";
+        const items = actionItems(G.lateCopy(s1, w.episode), player, at).filter((it) => weekly(it) && it.episode === w.episode);
+        lateMoves = { at, items: items.map((it) => ({ ...it, deadline: w.until, late: true }) as ActionItem) };
+      }
+    }
+    commish = commissionerItems(s1);
+  }
+
+  const scores = StateLogic.piecesOf(s0).scores;
+  const weekly = scores === "moments" || scores === "survive";
+  let progress: WeekProgress | null = null;
+  if (weekly) {
+    try {
+      progress = weekProgress(s0, player, (id) => o.holders[id]?.[0] ?? null, { counts: false });
+    } catch (e) {
+      console.error(`[cards] progress ${leagueId}:`, e);
+    }
+  }
+  const stages: Record<string, "early" | "final"> = {};
+  for (const ep of s0.episodes) {
+    const st = StateLogic.resultsStage(ep);
+    if (st && !(String(ep.number) in stages)) stages[ep.number] = st;
+  }
+  const lateJoin = player ? (G.lateJoinOf(s0, player) as { catchingUp?: boolean; startEpisode?: unknown } | null) : null;
+  const list: HomeList = {
+    lj,
+    moves,
+    ...(movesRun ? { movesRun } : {}),
+    late: lateMoves,
+    commish,
+    draftSoon: draftSoonOf(s0, o.runnerIds),
+    draftSoonStamped: draftSoonOf(s1, o.runnerIds),
+    runner: runnerItems(s1),
+    calls: !!StateLogic.piecesOf(s0).hasCalls,
+    sheet: { keeps: keepsAnswers(s0), finale: !!StateLogic.finaleOfGame(s0), call: ownKindOf({ ask: StateLogic.AnswerLogic.questions(s0) }) === "calls" },
+    ask: {
+      over: !!StateLogic.gameOver(s0),
+      ownPace: !!G.ownPace(s0),
+      replay: !!StateLogic.RevealLogic.isCatchingUp(s0),
+      lj: lateJoin ? { catchingUp: !!lateJoin.catchingUp, startEpisode: Number.isInteger(lateJoin.startEpisode) ? (lateJoin.startEpisode as number) : null } : null,
+    },
+    catchingUp: !!G.isCatchingUp(s0, player),
+    progress: { weekly, of: progress, holders: Object.fromEntries(Object.entries(o.holders).filter(([, us]) => us.length > 1)) },
+    results: { latest: StateLogic.SpoilerLogic.latestWithResults(s0), stages },
+  };
+  const running = !StateLogic.gameOver(s0);
+  const moment = nextMoment([s1, s0, list], o.now);
+  const nextAt = running ? Math.min(moment ?? Infinity, o.now + SIX_HOURS) : moment;
+  const final = !running && moment === null && !list.ask.ownPace && !Object.values(stages).includes("early");
+  return { list, mark, nextAt, final };
+}
+
+const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
+// Epoch milliseconds from 2017 to 2100: a number in that range in a game's state is a time.
+const MS_FROM = 1.5e12;
+const MS_TO = 4.1e12;
+
+/** The earliest instant after `now` anywhere in these (an ISO time, or epoch milliseconds), or null when there's none. */
+export function nextMoment(things: unknown[], now: number): number | null {
+  let best = Infinity;
+  const walk = (x: unknown) => {
+    if (typeof x === "string") {
+      if (x.length >= 16 && x.length <= 40 && ISO.test(x)) {
+        const t = Date.parse(x);
+        if (t > now && t < best) best = t;
+      }
+    } else if (typeof x === "number") {
+      if (x > MS_FROM && x < MS_TO && x > now && x < best) best = x;
+    } else if (Array.isArray(x)) {
+      for (const y of x) walk(y);
+    } else if (x && typeof x === "object") {
+      for (const y of Object.values(x)) walk(y);
+    }
+  };
+  for (const t of things) walk(t);
+  return Number.isFinite(best) ? best : null;
+}
+
+/** A screen's setting (CARDS_HOME and the ones after it): "on" reads cards, "shadow" reads today's way and checks cards beside it. */
+export function cardsFlag(name: string): "on" | "shadow" | "off" {
+  const v = (process.env[name] ?? "").trim().toLowerCase();
+  return v === "on" ? "on" : v === "shadow" ? "shadow" : "off";
+}
+
+/** Whether this read is one the shadow checks: one in CARDS_SHADOW_EVERY (twenty). */
+export function shadowNow(): boolean {
+  const every = Number(process.env.CARDS_SHADOW_EVERY) || 20;
+  return Math.random() * every < 1;
+}
+
+/**
+ * Where two answers differ, as paths ("shows[1].results.reveal"), each with the game, seat and mark of the card it came from where the
+ * path is inside one game's part (`where`: a game's id to its "game=… seat=… mark=…"). Paths and ids only, never a value: the log never
+ * carries a person's data.
+ */
+export function differences(a: unknown, b: unknown, where: Map<string, string>, path = "", game = ""): string[] {
+  const at = (p: string, g: string) => `path=${p || "(top)"}${g ? ` ${where.get(g) ?? `game=${g}`}` : ""}`;
+  if (a === b) return [];
+  if (typeof a !== typeof b || a === null || b === null || typeof a !== "object") return [at(path, game)];
+  if (Array.isArray(a) !== Array.isArray(b)) return [at(path, game)];
+  const ga = (x: unknown) => (x && typeof x === "object" && typeof (x as { leagueId?: unknown }).leagueId === "string" ? (x as { leagueId: string }).leagueId : "");
+  if (Array.isArray(a)) {
+    const bs = b as unknown[];
+    if (a.length !== bs.length) return [at(`${path}.length`, game)];
+    return a.flatMap((x, i) => differences(x, bs[i], where, `${path}[${i}]`, ga(x) || ga(bs[i]) || game));
+  }
+  const ao = a as Record<string, unknown>;
+  const bo = b as Record<string, unknown>;
+  const keys = [...new Set([...Object.keys(ao), ...Object.keys(bo)])];
+  return keys.flatMap((k) => (ao[k] === undefined && bo[k] === undefined ? [] : differences(ao[k], bo[k], where, path ? `${path}.${k}` : k, game)));
+}

@@ -30,6 +30,12 @@ export function once<T>(key: string, read: () => Promise<T>): Promise<T> {
   return p;
 }
 
+/** Under ONCE_FREEZE=1 (the checks' servers), `v` frozen deep: something kept and shared across reads (a card's list) fails loudly if a
+ *  reader changes it. Otherwise `v` as it is. */
+export function frozenForChecks<T>(v: T): T {
+  return process.env.ONCE_FREEZE === "1" ? deepFreeze(v) : v;
+}
+
 function deepFreeze<T>(v: T, seen = new Set<unknown>()): T {
   if (!v || typeof v !== "object" || seen.has(v) || Object.isFrozen(v)) return v;
   seen.add(v);

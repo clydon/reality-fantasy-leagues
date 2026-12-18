@@ -22,19 +22,22 @@ CREATE TABLE IF NOT EXISTS user_versions (user_id TEXT PRIMARY KEY, v BIGINT NOT
 -- A card (src/lib/server/cards.ts). `seat`: the player's id, '' for someone with no seat (a watcher, a commissioner who doesn't play);
 -- `mark`: what it's seen through (9999: everything as it comes). `engine`: what made it (cards-engine.ts, a hash of the code taken at
 -- the build); a final card (a game over, nothing left to come) is served whatever made it. `next_at`: when the clock next changes it
--- (null: never). `list`: what a list of games needs of it (Home's moves, progress and results due); `view`: the whole GameView, for the
--- screens that move over later (null until one does).
+-- (null: never). `season_id`: the season it was made on, whose version it's kept against (a game moved to another season moves its own
+-- version too). `list`: what a list of games needs of it (Home's moves, progress and results due); `view`: the whole GameView, for the
+-- screens that move over later (null until one does). Both `json`, not `jsonb`: kept as written, so a card served reads byte for byte
+-- as it did when it was made.
 CREATE TABLE IF NOT EXISTS game_cards (
   league_id UUID NOT NULL REFERENCES leagues(id) ON DELETE CASCADE,
   seat TEXT NOT NULL,
   mark INT NOT NULL,
   engine TEXT NOT NULL,
+  season_id UUID,
   league_v BIGINT NOT NULL,
   season_v BIGINT NOT NULL,
   next_at TIMESTAMPTZ,
   final BOOLEAN NOT NULL DEFAULT false,
-  list JSONB NOT NULL,
-  view JSONB,
+  list JSON NOT NULL,
+  view JSON,
   made_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   PRIMARY KEY (league_id, seat, mark)
 );

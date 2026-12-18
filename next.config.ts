@@ -55,7 +55,14 @@ const PREVIEW_FILES = [
 const ARCH = process.env.NEXT_TARGET_ARCH === "arm64" ? "arm64" : "x64";
 const OTHER_ARCH = ARCH === "arm64" ? "x64" : "arm64";
 
+// What makes a card (docs/PLAN-settle-once.md step 3f; src/lib/server/cards.ts): a hash of the code cards are made with, taken here so
+// the build itself decides it (a release builds from the commit in scripts/server/build.sh's container). A deploy that only touches
+// screens keeps every card.
+// eslint-disable-next-line @typescript-eslint/no-require-imports -- a plain CommonJS script, also run alone (node scripts/cards-engine.js)
+const { engineHash } = require("./scripts/cards-engine.js");
+
 const nextConfig: NextConfig = {
+  env: { CARDS_ENGINE: engineHash(process.cwd()) },
   // A server build (NEXT_OUTPUT=standalone, scripts/server/build.sh) is one folder with its own server.js and only the node_modules
   // its routes use, copied to the Oracle machine as it is (docs/HOSTING.md, "Oracle"). Vercel's builds leave it unset.
   ...(process.env.NEXT_OUTPUT === "standalone" ? { output: "standalone" as const } : {}),

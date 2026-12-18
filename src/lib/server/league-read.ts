@@ -68,6 +68,25 @@ async function stamped(state: LeagueState, o: { live?: boolean }, sw: ReturnType
 async function readyLeagueTimed(leagueId: string, state: LeagueState, o: { live?: boolean }, sw: ReturnType<typeof stopwatch>): Promise<LeagueState> {
   await stampAirTimes(pool, state, leagueId);
   sw.mark("air");
+  const next = await settleStamped(leagueId, state, sw);
+  if (!next) return stamped(state, o, sw);
+  await stampAirTimes(pool, next, leagueId);
+  sw.mark("lock");
+  return stamped(next, o, sw);
+}
+
+/**
+ * Whatever was waiting for a read (readyLeague's list), done: a card made on a miss settles its game this way first (cards.ts), so
+ * whatever is due is still settled at the next look once looks read cards. Answers whether it wrote; `state` isn't changed.
+ */
+export async function settleLeague(leagueId: string, state: LeagueState): Promise<boolean> {
+  const s = copyState(state);
+  await stampAirTimes(pool, s, leagueId);
+  return !!(await settleStamped(leagueId, s));
+}
+
+/** readyLeague's waiting work on a state with its air times stamped: the state after the write that did it, or null when none was due. */
+async function settleStamped(leagueId: string, state: LeagueState, sw?: ReturnType<typeof stopwatch>): Promise<LeagueState | null> {
   const waiverStepDue = !!StateLogic.WaiverLogic.due(state, Date.now());
   // A draw whose scheduled time has come (step A10 part 3): withLeagueLock draws it.
   const drawDue = StateLogic.DrawLogic.due(state);
@@ -100,14 +119,12 @@ async function readyLeagueTimed(leagueId: string, state: LeagueState, o: { live?
   const latest = state.episodes.reduce<LeagueState["episodes"][number] | null>((a, e) => (!a || e.number > a.number ? e : a), null);
   const nextDue = async () =>
     !!latest && !StateLogic.episodeHasResults(latest) && StateLogic.hasAired(latest) && StateLogic.ensureNextEpisode(await stampStats(copyState(state)));
-  sw.mark("pace");
+  sw?.mark("pace");
   const quiet = !StateLogic.ensureNextEpisode(copyState(state)) && !Bots.hasWork(state) && !waiverStepDue && !drawDue && !auctionDue && !keepersDue && !squaresDue && !paceDue && !(await botsWaiting()) && !(await nextDue());
-  sw.mark("due");
-  if (quiet) return stamped(state, o, sw);
+  sw?.mark("due");
+  if (quiet) return null;
   const before = draftTurn(state);
   const next = await withLeagueLock(leagueId, () => {});
   if (draftTurn(next) !== before) notifyDraftTurn(leagueId, next, null);
-  await stampAirTimes(pool, next, leagueId);
-  sw.mark("lock");
-  return stamped(next, o, sw);
+  return next;
 }

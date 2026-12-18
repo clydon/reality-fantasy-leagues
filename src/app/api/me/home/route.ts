@@ -25,6 +25,9 @@ import { isImpersonating, requireAuthSession } from "@/lib/server/auth-helpers";
 import { withThemeCookie } from "@/lib/server/appearance";
 import { DEFAULT_THEME, isTheme } from "@/lib/appearance";
 import { stopwatch } from "@/lib/server/timing";
+import { cardsFlag, differences, shadowNow } from "@/lib/server/cards";
+import * as Cards from "@/lib/server/home-cards";
+import { seasonMarks } from "@/lib/server/marks";
 
 // The new design's home (docs/PLAN-new-design.md step 0b; the hub, step 8): your couches with their people and
 // games, the shows you follow or play with where you are in each and what's on next (and who's set for it, step 1),
@@ -45,10 +48,37 @@ import { stopwatch } from "@/lib/server/timing";
 //
 // Appearance (step 15 part 4): your theme rides on your own face (`user.theme`), and this device's cookie is written when it
 // differs (appearance.ts), so a second device catches up on its first visit.
+//
+// Cards (docs/PLAN-settle-once.md step 3): with CARDS_HOME=on your games' moves, progress and results due are read from cards
+// (home-cards.ts) instead of from every game read in full; =shadow serves today's read and, one read in twenty (CARDS_SHADOW_EVERY), makes
+// it both ways and logs `[cards] differs` with each game, seat, mark and path that differ; unset or off, today's read alone.
 export const GET = apiRoute(async (req) => {
   const sw = stopwatch("home");
   const session = await requireAuthSession(req);
   sw.mark("auth");
+  const flag = cardsFlag("CARDS_HOME");
+  if (flag === "on") {
+    const got = await home(req, session, sw, true).catch((e) => {
+      console.error("[cards] home fell back to today's read:", e);
+      return null;
+    });
+    if (got) return got.res;
+  } else if (flag === "shadow" && shadowNow()) {
+    // Cards first: a miss settles what's due in a game (as a look today does), and today's read then sees the same game.
+    const viaCards = await home(req, session, null, true).catch((e) => {
+      console.error("[cards] home's shadow failed:", e);
+      return null;
+    });
+    const today = await home(req, session, sw, false);
+    if (viaCards) for (const d of differences(today.body, viaCards.body, viaCards.where)) console.warn(`[cards] differs home ${d}`);
+    return today.res;
+  }
+  return (await home(req, session, sw, false)).res;
+});
+
+/** Home's answer, today's way or through cards (`viaCards`); `body` for the shadow to compare and `where` for its log. */
+async function home(req: Request, session: Awaited<ReturnType<typeof requireAuthSession>>, timing: ReturnType<typeof stopwatch> | null, viaCards: boolean) {
+  const sw = timing ?? stopwatch("home-shadow", Infinity);
   const user = session.user;
   // BACKLOG 343: each await below is a round trip to the database on production; what doesn't wait on another goes side by side.
   await Promise.all([isImpersonating(session) ? null : keepTimeZone(user.id, new URL(req.url).searchParams.get("tz")), healCouches(user.id)]);
@@ -120,19 +150,27 @@ export const GET = apiRoute(async (req) => {
     (id) => !seasonIds.includes(id)
   );
   sw.mark("follows");
+  // Through cards: your games' cards in one read (home-cards.ts), in place of their states.
+  const viaRead = viaCards ? Cards.readHome(user.id) : null;
+  viaRead?.catch(() => {}); // awaited below; a failure surfaces there
   const [headers, schedules, moves, guideHidden] = await Promise.all([
     seasonHeaders([...seasonIds, ...couchSeasonIds, ...theirs]),
     seasonSchedules([...seasonIds, ...theirs]),
-    dueMoves(user.id),
+    viaRead ? viaRead.then(Cards.movesOf) : dueMoves(user.id),
     hiddenFor(user.id),
   ]);
-  // Where you are on each show (two round trips a show), started now beside what follows, awaited where the shows are made.
-  const seenOnRead = Promise.all(seasonIds.filter((id) => headers.has(id)).map(async (id) => [id, await seenThrough(user.id, id)] as const));
+  // Where you are on each show (two round trips a show), started now beside what follows, awaited where the shows are made. Through
+  // cards, kept marks (marks.ts).
+  const shown = seasonIds.filter((id) => headers.has(id));
+  const seenOnRead = viaCards
+    ? seasonMarks(user.id, shown, schedules).then((m) => shown.map((id) => [id, m.get(id)!] as const))
+    : Promise.all(shown.map(async (id) => [id, await seenThrough(user.id, id)] as const));
   seenOnRead.catch(() => {}); // awaited below; a failure surfaces there
   // Your games' states, read after dueMoves read them so each costs a hash (league-states.ts): which games the moves below are
   // for is in each one's pieces (step R1 part 2 of docs/PLAN-start-a-game-gpt.md), and what its results ask of you further down.
   sw.mark("headers+moves");
-  const states = await leagueStates(myGames.filter((g) => g.seasonId).map((g) => g.leagueId));
+  const via = viaRead ? await viaRead : null;
+  const states = via ? new Map<string, LeagueState>() : await leagueStates(myGames.filter((g) => g.seasonId).map((g) => g.leagueId));
   sw.mark("states");
   // The couches' planned nights (step 11 part 3), with what's been read already; and Weekly Calls' moves (step 12 part 2), whose
   // calls aren't in a league's state for actionItems to see.
@@ -140,9 +178,12 @@ export const GET = apiRoute(async (req) => {
   // Who's set this week in your games with a weekly move (progressOf), read after the moves so each state costs a hash, beside them.
   const [plans, callMoves, sheetMoves, progress, early, seats, keeping, fan] = await Promise.all([
     sw.time("plans", plansFor(user.id, couchIds, new Date(), { members, schedules, headers })),
-    sw.time("callMoves", weeklyCallMoves(user.id, myGames, states)),
-    sw.time("sheetMoves", stillAsking(user.id, myGames, states, seenOnRead).then((asking) => questionMoves(user, asking, states))),
-    sw.time("progress", progressOf(user, myGames)),
+    sw.time("callMoves", via ? Cards.callMovesOf(via, user.id, myGames) : weeklyCallMoves(user.id, myGames, states)),
+    sw.time(
+      "sheetMoves",
+      via ? Cards.sheetMovesOf(via, user, myGames, seenOnRead) : stillAsking(user.id, myGames, states, seenOnRead).then((asking) => questionMoves(user, asking, states))
+    ),
+    sw.time("progress", via ? Promise.resolve(Cards.progressOf(via, user.id, myGames)) : progressOf(user, myGames)),
     pool.query(
       "SELECT season_id, early_seen, nudge_off_at IS NOT NULL AS nudge_off FROM show_follows WHERE user_id = $1 AND (early_seen IS NOT NULL OR nudge_off_at IS NOT NULL)",
       [user.id]
@@ -158,8 +199,8 @@ export const GET = apiRoute(async (req) => {
   ]);
   // Whoever runs a game's own move (docs/design-round/draft-start-spec.md): a draft with no time set that waits for them to start
   // it (action-items.js runnerItems). The classic bar's control room says it its own way, so it's added here, not in dueMoves.
-  const runnerMoves: (ReturnType<typeof runnerItems>[number] & { leagueId: string; leagueName: string })[] = [];
-  for (const g of myGames) {
+  const runnerMoves: (ReturnType<typeof runnerItems>[number] & { leagueId: string; leagueName: string })[] = via ? Cards.runnerMovesOf(via, myGames) : [];
+  for (const g of via ? [] : myGames) {
     const st = g.yourRole === "commissioner" ? states.get(g.leagueId) : undefined;
     if (!st || !draftSoonOf(st, g.runnerIds)) continue;
     // A draft set after the game's first episode airs is late: the air times first (due-moves.ts does the same for its moves).
@@ -172,6 +213,7 @@ export const GET = apiRoute(async (req) => {
   // A game you're catching up in (step 9) reveals from its own strip, not the hub's "Results are in".
   const seatIn = new Map(seats.rows.map((r) => [r.league_id as string, r.player_id as string | null]));
   const live = (g: Game) => {
+    if (via) return Cards.liveOf(via, g);
     const st = states.get(g.leagueId);
     return !!st && !StateLogic.GhostLogic.isCatchingUp(st, seatIn.get(g.leagueId) ?? null);
   };
@@ -203,23 +245,25 @@ export const GET = apiRoute(async (req) => {
       latestAired: latestAired(schedule, now),
       // The guide's episodes (step 11): when each airs around this week, no titles.
       week: weekOf(schedule, now),
-      games: myGames.filter((g) => g.seasonId === id).map((g) => gameOut(g, states.get(g.leagueId))),
+      games: myGames.filter((g) => g.seasonId === id).map((g) => (via ? { ...gameOut(g), ...Cards.draftSoonOf(via, g) } : gameOut(g, states.get(g.leagueId)))),
       // Who's set for the next episode, per game with a weekly move (Up next shows the current couch's).
       progress: myGames.filter((g) => g.seasonId === id && progress.has(g.leagueId)).map((g) => ({ leagueId: g.leagueId, ...progress.get(g.leagueId)! })),
       // Results in past where you are (the hub leads with them), or the final scores of one you revealed early.
-      results: resultsDue(
-        myGames.filter((g) => g.seasonId === id && live(g)).map((g) => states.get(g.leagueId)).filter((st) => !!st),
-        seen,
-        earlySeen.get(id),
-        finalAtOf(schedule)
-      ),
+      results: via
+        ? Cards.resultsOf(via, myGames.filter((g) => g.seasonId === id && live(g)), seen, earlySeen.get(id), finalAtOf(schedule))
+        : resultsDue(
+            myGames.filter((g) => g.seasonId === id && live(g)).map((g) => states.get(g.leagueId)).filter((st) => !!st),
+            seen,
+            earlySeen.get(id),
+            finalAtOf(schedule)
+          ),
     });
   }
 
   const theme = isTheme(face.rows[0]?.theme) ? face.rows[0].theme : DEFAULT_THEME;
-  sw.mark("shows");
+  sw.mark(via ? `shows cards=${via.lists.size} made=${via.made}` : "shows");
   sw.done();
-  const res = NextResponse.json({
+  const body = {
     user: {
       id: user.id,
       // By first name, as the couch sees you (round e3r §8), the username only where there's none.
@@ -281,10 +325,11 @@ export const GET = apiRoute(async (req) => {
     // Whether anything of yours is a sport (a team or league you follow, a sport's season among your shows): false, and the hub asks
     // none of its sports reads (the scores strip's, the league cards', the spoiler shield's: BACKLOG 475, "only use calls we need").
     sports: fan || shows.some((s) => s.show.kind === "sport"),
-  });
+  };
+  const res = NextResponse.json(body);
   // An admin viewing as someone keeps their own device's theme.
-  return isImpersonating(session) ? res : withThemeCookie(res, theme, req);
-});
+  return { body, where: via?.where ?? new Map<string, string>(), res: isImpersonating(session) ? res : withThemeCookie(res, theme, req) };
+}
 
 /** A game as the home lists it. `state` (your own games'): its draft before it starts (draft-soon.ts), for the hub's plate. */
 function gameOut(g: Game, state?: LeagueState) {
