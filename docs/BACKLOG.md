@@ -641,14 +641,25 @@ episodes, then mounts Tonight's sections, whose reads (the chapters, Before you 
 a second wait, wordless (Loaded's skeleton) under the buttons. Start those reads with the page's (prefetch in useShow), so the page
 really appears once. [S · UI, data]
 
-**524. Two more Reveal buttons that don't ask first** (the Tonight first-view round, 2026-12-18: every Reveal asks, the user's choice):
-the waivers moment's "Reveal Ep N" (show/league-moments.tsx 765, 795) and the solo pool's row (show/solo.tsx 255) open the reveal at
-once. Route them through RevealAsk (show/reveal-ask.tsx) as Tonight's and the Episodes tab's now are. The watch along's end panel
-(watch-along.tsx 2424) is left as it is: you reach it by watching. [S · UI]
-
 **523. The hub's show band draws the next airing as a dashed tick** (hub/bands.tsx 168), the mark Tonight's timeline gave up on
 2026-12-18 for an outlined chip with its day (dashed now means "yours, still to do"). Give the band the same chip. The app's other
 dashed uses are listed, for the user's call, in docs/design-round/tonight-first-view-spec.md. [S · UI]
+
+**527. The game page's own-pace Reveal says "this game only", but your linked games on the same episode move with it** (the code review's
+fixes, 2026-12-18): its note ("Results for this game, at your own pace." / leagueReveal's "this game only", show/game-page.tsx) predates
+linking; reveal.ts markRevealed moves every linked game you're in step in (late-join.ts revealAcrossGroup), which the ask now counts ("Its
+results play next in your 2 games"). Say it the same way in the note, or reveal only this game (a choice for the words round). [S · words]
+
+**528. "Airs Fri" for next Friday on the Episodes tab and the lineup sheet** (noticed 2026-12-18 by the tonight lane, left alone): the
+Up next row (show/episodes.tsx 325, 327) and lineup-sheet.tsx 187 say `Airs ${airTime(t)}`, a weekday at any distance, so on a Friday
+next week's episode reads as tonight's. clock.ts lockTime already has the rule (the date past six days); the timeline's day uses
+ruler-chips.ts dayWord. Swap them in and re-shoot the Episodes frames. [S · UI]
+
+**529. The card's chip on Tonight's timeline carries no number when it has no room** (the code review's fixes, 2026-12-18; waits on your
+call on the side-by-side chips): ruler-chips.ts placeChips keeps yours and the next airing's where they first stood (R2: nothing drawn
+moves) and gives the card's the nearest free place within a chip's width of its tick, else a plain tick. On a 30-episode season at 390,
+through Ep 5 with Ep 6 the card's and Ep 7 next, 6 has no number (the card names it). If the side-by-side call keeps all three, the early
+two need room reserved before the card arrives. [S · UI, waiting on you]
 
 **384. A toast covers a sheet's bottom button while it's up.** Ask an AI's Copy says "Question copied. Paste it into any AI chat…"
 over the sheet's own Use this answer (the toast's floor is read outside a sheet: toast.tsx floorOf), so pasting a ready answer at
@@ -3035,3 +3046,4 @@ One line each: the number, done or dropped, and the commit or the reason.
   a show's Include it "on now") and a sport's last cell in its own word ("Week 22", was "Game 22"). tests/gallery-strip.test.js;
   check-slate-midweek.js (the start at either pace, a begun game refused, the 14 to come ranked); story-slate-midweek.js's
   "confidence" at 390. Left: 389.
+- 524: done, the code review's fixes (2026-12-18): the waivers moment and the solo pool's Reveal ask first (lane tonight), with the game page's own-pace Reveal and the Episodes tab's last way in.

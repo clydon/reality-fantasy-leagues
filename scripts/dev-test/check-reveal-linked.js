@@ -92,7 +92,7 @@ async function main() {
       }
       r = await all(7);
       check(r.status === 409 && (await marks()).every((n) => n === 5), "one write for Episode 7 from 5 is refused, nothing moves", r.body);
-      r = await all(6, [...ids, fx.leagueIds ? Object.values(fx.leagueIds)[0] : "00000000-0000-4000-8000-000000000000"]);
+      r = await all(6, [...ids, "00000000-0000-4000-8000-000000000000"]); // no game of alex's (fx's own leagues are alex's)
       check(r.status === 404 && (await marks()).every((n) => n === 5), "a write naming a game that isn't yours is refused, nothing moves", r.body);
 
       // A Weekly Lineup at alex's own pace, its team not picked yet, in the same write: refused with the reason, nothing moves.

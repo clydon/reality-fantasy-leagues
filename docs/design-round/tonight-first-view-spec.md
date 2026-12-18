@@ -23,12 +23,17 @@ the episodes; until both are in, no action is shown at all.
 | Reveal tapped (airing show) | The same ask component, its own body ("who went home, the couch's GIFs, then your games") | The same | — |
 | Revealing | The ask's Yes reads "Revealing…", disabled; one write for every game | Wait | — |
 | Revealed in every game | The reveal plays, as today | As today | — |
-| Revealed in some, not others | The reveal plays for the games that moved; a quiet note: "Ep 4 didn't reveal in Pool 6" with Try again | Try again (the same write for the rest); or later, the control's Reveal still offers Ep 4 for those games | Every game ends on the same mark once retried |
-| Refused before anything moved (results not in, a pick owed, out of turn) | Nothing moves in any game: the write checks every game first. Results not in: today's "get the results" ask; else the reason as a quiet note | As the note says | — |
+| Revealed in some, not others | The reveal plays for the games that moved; a quiet note with the reason: "Ep 4 didn't reveal in Pool 6 · Couldn't reveal it", Try again only where asking again can work (a write that broke, `failed[].retry`) | Try again (the same write for the rest); or later, the control's Reveal still offers Ep 4 for those games | Every game ends on the same mark once retried |
+| Refused before anything moved (results not in in any one game, a team to pick, a draft together, out of turn) | Nothing moves in any game: the write checks each game alone first (code review, 2026-12-18). Results not in: today's "get the results" ask; else the reason, naming the game ("Pick your team in Pool 6 first"), with Show me for its plate where there is one | As the note says | — |
 
 ### Edge cases
 
-- **Double tap on Yes:** the button disables on the first; the server leaves a game already at the episode where it is (today's rule).
+- **Double tap on Yes:** one write however it's tapped (an in-flight ref: two taps in one frame, or a toast's Try again from an older
+  render, used to start a second); the server leaves a game already at the episode where it is (today's rule).
+- **A linked game left out of the write:** never carried past an episode whose results it lacks (late-join.ts revealAcrossGroup).
+- **The timeline at 30 episodes:** chips never overlap (ruler-chips.ts): yours and the next airing's stand where they first stood, the
+  card's beside them or as a plain tick (BACKLOG 529); the next airing's day is "Today", a weekday within six days, else the date.
+- **Other tabs, a failed read:** the compact wait turns into a quiet Try again in its own place.
 - **A games read that comes back after an episode read (or the reverse):** "known" waits for both, so the order doesn't show.
 - **Other tabs' compact line:** the same rule, small: no button until known, a short wordless bar in its place.
 - **The faces' colours** come from the games (people-look.tsx): a face can change colour when they arrive. Listed as open, not fixed

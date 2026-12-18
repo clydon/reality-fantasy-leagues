@@ -349,7 +349,11 @@ Newest first. The plan or archive section named holds the detail.
   the episodes are in, Tonight offers nothing (a wordless bar holds the buttons' place: show/wait-bar.tsx); every Reveal asks
   (show/reveal-ask.tsx); the own-pace Reveal is one write (`POST /catchup { leagueIds, episode }`); the timeline's dots mean "out, not
   watched" in every mode. Spec and the app's other dashed uses: docs/design-round/tonight-first-view-spec.md. DESIGN-PROCESS.md gained
-  the slow filmstrip (`check-flashes.js --slow --frames --world=pace|night`) and the cold read. Left: BACKLOG 520 to 526; the words round.
+  the slow filmstrip (`check-flashes.js --slow --frames --world=pace|night`) and the cold read. The main session's code review, fixed
+  2026-12-18 (bc70be47 to the BACKLOG 524 commit): each game checked alone before the one write, a linked game never moved past its own
+  hole, refusals named, one write per tap, every Reveal asks (524 closed), the timeline's chips clear at 30 episodes, the other tabs'
+  Try again. Checks: check-reveal-linked.js, check-reveal-asks.js, check-tonight-ruler.js, tests/tonight-first-view.test.js. Left:
+  BACKLOG 520 to 523, 525 to 529; the words round.
 
 - **Get an episode, from the show's own page** (the user, 2026-12-15; pushed 2026-12-15; no migration): results and the
   recap brought in by anyone on the couch, from the reveal, Tonight and Episodes, a big cast in parts; and recaps asked for around
