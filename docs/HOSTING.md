@@ -42,7 +42,8 @@ Vercel paused the team for its free CPU limit on 2026-12-17 (every page 402 `DEP
 
 | Service | What it does for us | Plan | Cost now |
 |---|---|---|---|
-| **Vercel** (team `reality-fantasy-leagues`, project `tvleagues`) | The Next.js app, its API routes, `/mock` | Hobby | $0 |
+| **Oracle Cloud** (`gys-app-micro`, VM.Standard.E2.1.Micro: x86, 1 GB; 2026-12-17) | Production: the Next.js app behind Caddy (docs/DEPLOY.md) | Always Free | $0 |
+| **Vercel** (team `reality-fantasy-leagues`, project `tvleagues`) | Production until 2026-12-17; paused for the free CPU limit since | Hobby, paused | $0 |
 | **Vercel** project `gys-preview` (2026-11-20, on the `preview` branch) | The live preview service (docs/PLAN-preview-release.md): the same app deployed a second time with `PREVIEW_SERVICE=1`, at `preview.gameyourshow.com` (a CNAME on Cloudflare, added 2026-11-20 through Vercel's Domain Connect; `gys-preview.vercel.app` also reaches it, but its sign-in link answers on the custom address only). Builds from `master`, production only (its Ignore Command skips every other build). Shares the account's Hobby limits; its own monthly budget stops new previews at an hour of CPU (`PREVIEW_MONTH_CPU_MS`), measured at 8.4 s a preview (about 430 a month), at most 10 being made at once, and each person a weekly share of the month (3 to 20, counted in the app's database: `src/lib/preview-share.ts`) | Hobby | $0 |
 | **Neon** `gys-preview-db` (2026-11-20, from Vercel's Marketplace, `iad1`) | The preview service's own database: previews' temporary copies, their made-up people and sessions, the registry and the month's ledger. Marked as a preview database (`scripts/preview-database.js`); never the app's. Running out of its free limits stops previews only | Free (`free_v3`: no card) | $0 |
 | **Neon** (project `reality-fanatsy-leagues`, AWS us-east-2, Postgres 18) | Every table, auth included | **Launch since 2026-10-28** (the user upgraded it at 98.3% of the free 5 GB transfer, three days before the reset): usage-based, $0.106 a CU-hour, $0.35 a GB-month, 500 GB of transfer, no minimum | ~$5 a month at today's use |
@@ -941,7 +942,9 @@ never handles it: the user does the reset and the pasting.
 
 - **Neon**: console › project › Overview (compute, storage, history, transfer since the period started);
   Monitoring › Query performance (top queries, but only since the compute last woke). A banner warns near a limit.
-- **Vercel**: dashboard › Usage; Settings › Build and Deployment for the Ignored Build Step. From the terminal: `npx vercel billing usage
+- **The server**: `bash scripts/server/status.sh` (health, requests, errors, the certificate) and `bash scripts/server/logs.sh [minutes]`
+  (docs/DEPLOY.md). Oracle's console › Compute › Instances for the machine itself.
+- **Vercel** (production until 2026-12-17, now paused): dashboard › Usage; Settings › Build and Deployment for the Ignored Build Step. From the terminal: `npx vercel billing usage
   --breakdown daily --json` (or `--group-by project`, `--since`/`--until`), and `npx vercel logs function-invocations --all --since 29m
   --json` for each call's `functionCpuTimeMs` (Hobby keeps 30 minutes; the dashboard's Observability shows 12 hours by route).
 - **A read's CPU, locally**: `scripts/dev-test/cpu-cost.js` (its CPU on a production build, a profile, and two builds' answers compared).

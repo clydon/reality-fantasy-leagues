@@ -1,0 +1,66 @@
+# Deploying
+
+Production runs on Oracle Cloud's free tier, on one machine, since 2026-12-17 (docs/HOSTING.md, "Production on Oracle"). **A push to
+master deploys nothing.** A deploy is one command, run from a checkout of what should go live:
+
+```
+bash scripts/server/release.sh
+```
+
+It needs Docker running, the server's SSH key (`~/.ssh/oracle-gys-app`) and the build settings (`~/.gys/build.env`). It prints about
+five lines and takes about 8 minutes; the full output is in `~/.gys/releases/<commit>.log`.
+
+## Before a release
+
+- **Ask the user.** A release changes the live site. Not on an episode night (Wednesdays, 8 PM ET, while a couch plays).
+- **Checks:** `npx tsc --noEmit`, `npx eslint` on the changed source files, `npm test` with a lane's database. The release builds the
+  commit checked out, committed changes only.
+- **A migration that changes data:** rehearse it first on a Neon branch of production (`scripts/rehearse-migrations.js`, the
+  clipboard window in `.session-loop/`). A migration that only adds is run by the release itself.
+
+## What the release does
+
+1. **Builds** the commit in a Linux container (`build.sh`): Next's standalone server (`NEXT_OUTPUT=standalone`), the embedding model,
+   `public/`, and `db/` for the migrations. Nothing on the server changes if this fails.
+2. **Deploys** (`deploy.sh`): copies the release to `/opt/gys/releases/`, runs `db/migrate.js` with the server's settings, points
+   `/opt/gys/current` at it, restarts `gys-app` and waits for `/api/me` to answer. If it doesn't, the server goes back to the release
+   before by itself. The server keeps three releases. Caddy holds requests during the few seconds of the restart.
+3. **Checks** the public site: `/welcome` (200) and `/api/me` (401 signed out).
+
+## When something's wrong
+
+| | |
+|---|---|
+| `bash scripts/server/status.sh` | The app, the release live, memory, disk, the last hour's requests and errors, the certificate, the Arm machine's retry |
+| `bash scripts/server/logs.sh [minutes]` | The app's errors grouped, failed (5xx) requests, the slowest requests (60 minutes by default) |
+| `bash scripts/server/rollback.sh` | Back to the release before. It doesn't undo a migration |
+
+Everything in full: `ssh -i ~/.ssh/oracle-gys-app ubuntu@<server>`, then `journalctl -u gys-app` (the app) or `journalctl -u caddy`
+(every request, one JSON line). Kept 30 days, at most 1 GB.
+
+## Settings
+
+- **The site's settings** are on the server only: `/etc/gys/app.env` (root:gys, 640), never in the repo and never printed. To change
+  one: copy the value, then `powershell -ExecutionPolicy Bypass -File scripts\server\set-setting.ps1 SETTING_NAME`. It goes straight
+  to the server, the clipboard is cleared, and the app restarts to read it.
+- **The build's settings** are `~/.gys/build.env`: the `NEXT_PUBLIC_*` values only, built into the pages (today the push key's public
+  half). Change one, then release.
+- **Moving a value between machines** (the bot's key, a new cron secret) goes through a pipe into `scripts/server/set_env.py` on the
+  other machine, never through a screen: docs/HOSTING.md has the night it was done.
+
+## The machine
+
+- **Now:** `gys-app-micro` (x86, 1 GB), its address in `scripts/server/target.sh`, the one place every script reads it from.
+- **A new machine:** `scp -r scripts/server ubuntu@<ip>:/tmp/gys-server && ssh ubuntu@<ip> 'sudo bash /tmp/gys-server/setup.sh'`
+  (swap, the firewall, Node 24, Caddy, the app's user, logs, security updates). Oracle's network: the `gys-web` security group
+  (80 and 443).
+- **When the Arm machine arrives** (the retry writes `~/.oci/a1-retry.done`): set it up as above; copy `/etc/gys/app.env` from the
+  small machine to it through a pipe; put its address and `arm64` in `target.sh`; release (an arm64 build here runs emulated and is
+  slow: build on the Arm machine itself if that's quicker); install the Caddyfile; point the two DNS records at it; stop the small
+  machine once the new one has served a day.
+- **DNS:** Cloudflare, `gameyourshow.com` and `www` as A records, **DNS only** (the proxy would cut requests at 100 s; some routes take
+  300). HTTPS is Caddy's (`scripts/server/Caddyfile`), renewed by itself.
+
+## The old way
+
+Vercel built and migrated on every push to master, with Neon branch rehearsals before migrations: docs/archive/DEPLOY-VERCEL.md.

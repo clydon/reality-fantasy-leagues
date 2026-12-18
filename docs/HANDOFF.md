@@ -731,7 +731,8 @@ are 155 (previews' switch), 156 (writer), 52, 158–159 and 94.
 - **Hosting:** read [HOSTING.md](HOSTING.md) before adding anything that polls, runs on a schedule or stores data, and keep it
   current (the user's standing request). It's behind for 2026-11-16 to 11-19 (BACKLOG 154).
 - **The repo is public** (since 2026-10-24): never commit secrets, real usernames or emails, or screenshots of real data.
-- **A push to master deploys and migrates production.** Ask before pushing. Never push on a Wednesday (Survivor 51's night).
+- **A release is `bash scripts/server/release.sh`** (docs/DEPLOY.md: production is on Oracle's free machine since 2026-12-17; a push
+  to master deploys nothing). Ask before releasing. Never release on a Wednesday (Survivor 51's night).
   Migrations are rehearsed on a Neon branch first (the deploy rehearsal routine).
 - **Open production items:** the look-ups in BACKLOG 124 (bingo squares on Survivor 51's schedule, the bot VM's queue, Vercel
   storage, Neon's numbers, Below Deck 13's cast, The Traitors 5's groups); the Neon password (183); the image server's key

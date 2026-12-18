@@ -22,6 +22,9 @@ in-flight feature work before assuming something is undesigned — one may alrea
 concrete plan, routes, and schema ready to execute against. `docs/archive/` is history: never act on it.
 
 
+**Deploying:** production is on Oracle's free machine; a release is `bash scripts/server/release.sh` and a push to master deploys
+nothing. Read [docs/DEPLOY.md](docs/DEPLOY.md) (one page) first; `scripts/server/status.sh` and `logs.sh` answer most questions.
+
 ## Testing: build for reuse
 
 Browser checks and fixtures live in `scripts/dev-test/` (see its scripts' header comments: headless browser helper, linked-league fixture, reveal check). Look there before writing a new test setup, and reuse or extend what exists.
