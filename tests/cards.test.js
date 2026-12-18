@@ -226,8 +226,25 @@ test("the versions check's cost runs only on a throwaway copy made for it, and t
   for (const args of [[], ["--cost", "--db=restore_cards_x"]]) assert.doesNotMatch(run(args).stderr, refuses, `${args.join(" ") || "the check alone"} isn't refused`);
 });
 
+// It commits its own zt- world (and removes it), on connections of its own.
+test("writes that move the same versions in opposite orders, side by side, never deadlock, and each moves its versions by its commit (scripts/dev-test/card-deadlocks.js, its own zt- world)", { skip: !LOCAL && "needs the local database" }, async (t) => {
+  const { Client } = require("pg");
+  const c = new Client({ connectionString: DB });
+  try {
+    await c.connect();
+    if (!(await c.query("SELECT to_regclass('cards_pending') AS t")).rows[0].t) return t.skip("migration 0480 (as the fourth review left it) not applied here");
+  } catch (e) {
+    return t.skip(`local database not reachable: ${e.code || e.message}`);
+  } finally {
+    await c.end().catch(() => {});
+  }
+  const { checkDeadlocks } = require("../scripts/dev-test/card-deadlocks");
+  const r = await checkDeadlocks({ rounds: 8, log: (line) => t.diagnostic(line) });
+  assert.deepEqual({ deadlocks: r.deadlocks, failures: r.failures }, { deadlocks: 0, failures: 0 });
+});
+
 // Last: it commits its own zt- world (and removes it), through the server's own connection, which it then closes.
-test("a look never settles a deleted game, one game's failure keeps the others, Home's moves through cards are today's, a server remembers one list a seat, and a card made after a failed settle or air-times stamp, or beside a game hard-deleted, isn't kept but the others are (scripts/dev-test/cards-misses.js, its own zt- world)", { skip: !LOCAL && "needs the local database" }, async (t) => {
+test("a look never settles a deleted game, one game's failure keeps the others, Home's moves through cards are today's, a server remembers one list a seat, and a card made after a failed settle or air-times stamp, or beside a game hard-deleted, isn't kept but the others are, and a person's games' settles write one at a time (scripts/dev-test/cards-misses.js, its own zt- world)", { skip: !LOCAL && "needs the local database" }, async (t) => {
   const misses = require("../scripts/dev-test/cards-misses");
   try {
     const { Client } = require("pg");

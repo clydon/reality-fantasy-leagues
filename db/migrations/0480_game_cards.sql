@@ -13,9 +13,13 @@
 --     their marks (season_marks) are kept against it.
 -- Every comparison is of values: a write that changes nothing (the hourly job saving every game, sports/matchup.ts touching
 -- sports_events.updated_at) moves nothing. A version row is made by its first move; none yet reads as 0.
--- A write that moves several takes them in one order: games, then seasons, then the person, each by id (cards_bump_leagues and
--- cards_bump_seasons). Two writes that move the same ones then wait for each other in turn, never each holding one the other waits for
--- (a deadlock fails one of them: someone's save, a 500).
+-- A write's moves are noted as it goes (cards_note, in the transaction's own setting `cards.pending`) and made once, as it commits
+-- (cards_apply, by a deferred trigger on cards_pending), in one order for every writer: games, then seasons, then people, each by id.
+-- However a write's statements come, and in whatever order a statement's rows fire their triggers, two writes never each hold a
+-- version the other waits for (a deadlock fails one of them: someone's save or a reveal, a 500), and a version is held only while its
+-- write commits. Inside the writing transaction the versions haven't moved yet: SELECT cards_apply() moves them there (the checks do).
+-- Two things would break the one order, and nothing does either: SET CONSTRAINTS ... IMMEDIATE (each note then made on its own, at
+-- once), and another deferred trigger that could wait on a lock after this one.
 -- The version tables have no foreign keys on purpose: a game's rows deleted with it would otherwise fail moving a version of a game
 -- that's going. A row left behind by a deleted game is 16 bytes, and harmless.
 CREATE TABLE IF NOT EXISTS league_versions (league_id UUID PRIMARY KEY, v BIGINT NOT NULL DEFAULT 1);
@@ -65,40 +69,90 @@ CREATE TABLE IF NOT EXISTS season_marks (
   PRIMARY KEY (user_id, season_id)
 );
 
--- The moves.
+-- The moves: noted while the write goes on, made as it commits (above). `cards.pending` holds the transaction's notes, a line each
+-- ('l' and a game's id, 's' a season's, 'u' a person's), each once. Its first note adds a row to cards_pending, whose deferred trigger
+-- makes them all at the commit. A savepoint rolled back takes its notes and its row with it (a transaction's own setting goes back
+-- with it), so the two always agree.
+CREATE TABLE IF NOT EXISTS cards_pending (id BIGSERIAL PRIMARY KEY);
+
+CREATE OR REPLACE FUNCTION cards_note(kind TEXT, ids TEXT[]) RETURNS void AS $$
+DECLARE
+  p TEXT := COALESCE(current_setting('cards.pending', true), '');
+  was TEXT := p;
+  x TEXT;
+BEGIN
+  FOREACH x IN ARRAY COALESCE(ids, '{}'::text[]) LOOP
+    CONTINUE WHEN x IS NULL;
+    IF p = '' THEN
+      p := E'\n' || kind || x || E'\n';
+      INSERT INTO cards_pending DEFAULT VALUES;
+    ELSIF strpos(p, E'\n' || kind || x || E'\n') = 0 THEN
+      p := p || kind || x || E'\n';
+    END IF;
+  END LOOP;
+  IF p <> was THEN PERFORM set_config('cards.pending', p, true); END IF;
+END
+$$ LANGUAGE plpgsql;
+
+-- The notes made, in the one order: games, then seasons, then people, each by id (a person's by its bytes). At the commit (below), or
+-- where a check reads the versions inside its own transaction.
+CREATE OR REPLACE FUNCTION cards_apply() RETURNS void AS $$
+DECLARE
+  p TEXT := COALESCE(current_setting('cards.pending', true), '');
+BEGIN
+  IF p = '' THEN RETURN; END IF;
+  PERFORM set_config('cards.pending', '', true);
+  INSERT INTO league_versions (league_id, v)
+  SELECT DISTINCT substr(k, 2)::uuid, 1 FROM unnest(string_to_array(p, E'\n')) AS k WHERE left(k, 1) = 'l' ORDER BY 1
+  ON CONFLICT (league_id) DO UPDATE SET v = league_versions.v + 1;
+  INSERT INTO season_versions (season_id, v)
+  SELECT DISTINCT substr(k, 2)::uuid, 1 FROM unnest(string_to_array(p, E'\n')) AS k WHERE left(k, 1) = 's' ORDER BY 1
+  ON CONFLICT (season_id) DO UPDATE SET v = season_versions.v + 1;
+  INSERT INTO user_versions (user_id, v)
+  SELECT DISTINCT substr(k, 2) COLLATE "C", 1 FROM unnest(string_to_array(p, E'\n')) AS k WHERE left(k, 1) = 'u' ORDER BY 1
+  ON CONFLICT (user_id) DO UPDATE SET v = user_versions.v + 1;
+END
+$$ LANGUAGE plpgsql;
+
+CREATE OR REPLACE FUNCTION cards_apply_at_commit() RETURNS trigger AS $$
+BEGIN
+  DELETE FROM cards_pending WHERE id = NEW.id;
+  PERFORM cards_apply();
+  RETURN NULL;
+END
+$$ LANGUAGE plpgsql;
+DROP TRIGGER IF EXISTS cards_apply ON cards_pending;
+CREATE CONSTRAINT TRIGGER cards_apply AFTER INSERT ON cards_pending DEFERRABLE INITIALLY DEFERRED FOR EACH ROW
+  EXECUTE FUNCTION cards_apply_at_commit();
+
 CREATE OR REPLACE FUNCTION cards_bump_league(lid UUID) RETURNS void AS $$
 BEGIN
-  IF lid IS NULL THEN RETURN; END IF;
-  INSERT INTO league_versions (league_id, v) VALUES (lid, 1) ON CONFLICT (league_id) DO UPDATE SET v = league_versions.v + 1;
+  PERFORM cards_note('l', ARRAY[lid::text]);
 END
 $$ LANGUAGE plpgsql;
 
 CREATE OR REPLACE FUNCTION cards_bump_season(sid UUID) RETURNS void AS $$
 BEGIN
-  IF sid IS NULL THEN RETURN; END IF;
-  INSERT INTO season_versions (season_id, v) VALUES (sid, 1) ON CONFLICT (season_id) DO UPDATE SET v = season_versions.v + 1;
+  PERFORM cards_note('s', ARRAY[sid::text]);
 END
 $$ LANGUAGE plpgsql;
 
 CREATE OR REPLACE FUNCTION cards_bump_user(uid TEXT) RETURNS void AS $$
 BEGIN
-  IF uid IS NULL THEN RETURN; END IF;
-  INSERT INTO user_versions (user_id, v) VALUES (uid, 1) ON CONFLICT (user_id) DO UPDATE SET v = user_versions.v + 1;
+  PERFORM cards_note('u', ARRAY[uid]);
 END
 $$ LANGUAGE plpgsql;
 
--- Several games' versions, or several seasons', each moved once, in order of their ids (the lock order above).
+-- Several games' versions, or several seasons'.
 CREATE OR REPLACE FUNCTION cards_bump_leagues(ids UUID[]) RETURNS void AS $$
 BEGIN
-  INSERT INTO league_versions (league_id, v) SELECT DISTINCT x, 1 FROM unnest(ids) AS x WHERE x IS NOT NULL ORDER BY 1
-  ON CONFLICT (league_id) DO UPDATE SET v = league_versions.v + 1;
+  PERFORM cards_note('l', ids::text[]);
 END
 $$ LANGUAGE plpgsql;
 
 CREATE OR REPLACE FUNCTION cards_bump_seasons(ids UUID[]) RETURNS void AS $$
 BEGIN
-  INSERT INTO season_versions (season_id, v) SELECT DISTINCT x, 1 FROM unnest(ids) AS x WHERE x IS NOT NULL ORDER BY 1
-  ON CONFLICT (season_id) DO UPDATE SET v = season_versions.v + 1;
+  PERFORM cards_note('s', ids::text[]);
 END
 $$ LANGUAGE plpgsql;
 
@@ -191,8 +245,7 @@ END
 $$ LANGUAGE plpgsql;
 
 -- One trigger function for the tables keyed by something a version follows: TG_ARGV[0] is its `how`, the rest name the columns
--- whose change moves nothing. An update that moves a row (a seat to another game, a follow to another season) moves both: two games
--- or two seasons in the lock order; anything else (a season-wide row moved to another season: nothing does that) one after the other.
+-- whose change moves nothing. An update that moves a row (a seat to another game, a follow to another season) moves both.
 CREATE OR REPLACE FUNCTION cards_bump_row() RETURNS trigger AS $$
 DECLARE
   how TEXT := TG_ARGV[0];
@@ -208,16 +261,7 @@ BEGIN
   IF TG_OP = 'UPDATE' THEN
     o := to_jsonb(OLD);
     IF NOT cards_changed(o, n, ignore) THEN RETURN NULL; END IF;
-    IF cards_key(how, o) IS DISTINCT FROM cards_key(how, n) THEN
-      IF how = 'league' THEN
-        PERFORM cards_bump_leagues(ARRAY[(o->>'league_id')::uuid, (n->>'league_id')::uuid]);
-        RETURN NULL;
-      ELSIF how = 'season' THEN
-        PERFORM cards_bump_seasons(ARRAY[(o->>'season_id')::uuid, (n->>'season_id')::uuid]);
-        RETURN NULL;
-      END IF;
-      PERFORM cards_bump_for(how, o);
-    END IF;
+    IF cards_key(how, o) IS DISTINCT FROM cards_key(how, n) THEN PERFORM cards_bump_for(how, o); END IF;
   END IF;
   PERFORM cards_bump_for(how, n);
   RETURN NULL;
@@ -317,7 +361,7 @@ $$ LANGUAGE plpgsql;
 -- A season's own row: changed, its version. Added to the catalog (or moved to another show or number), the games whose settings name
 -- it, whose cards were made with no season (a card keeps no season version then, so nothing else would move them); deleted, its
 -- version, so the cards of the games on it are made again. A show's row (its kind, its words, its seasons' art): every season of the
--- show, and on a new slug, first (the lock order), the games that name it.
+-- show, and on a new slug the games that name it.
 CREATE OR REPLACE FUNCTION cards_season_row() RETURNS trigger AS $$
 BEGIN
   IF TG_TABLE_NAME = 'show_seasons' THEN
@@ -350,7 +394,7 @@ CREATE TRIGGER cards_bump AFTER UPDATE ON shows FOR EACH ROW
   WHEN (cards_changed(to_jsonb(OLD), to_jsonb(NEW), ARRAY['updated_at'])) EXECUTE FUNCTION cards_season_row();
 
 -- How results show for someone (their spoiler settings) and what they share: their own version; and what they share is read with
--- every game they play (others' marks are words on its screens), so those games move too, first (the lock order).
+-- every game they play (others' marks are words on its screens), so those games move too.
 CREATE OR REPLACE FUNCTION cards_user_settings() RETURNS trigger AS $$
 DECLARE
   r RECORD;

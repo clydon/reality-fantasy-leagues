@@ -38,7 +38,8 @@ export async function keepSportPace(client: PoolClient, leagueId: string, state:
   );
   if (!rowCount) return moved;
   // The show's mark, forward only (follows.ts followLeagueProgress's rule, in this transaction): best effort, so a savepoint keeps a
-  // failure from undoing the move.
+  // failure from undoing the move. Each person's rows in one order (by person), whatever order the game's seats are in: two games on a
+  // season with the same people, moved at once, would otherwise each hold one person's row the other waits for (a deadlock).
   await client.query("SAVEPOINT keep_pace_follows");
   try {
     await client.query(
@@ -47,6 +48,7 @@ export async function keepSportPace(client: PoolClient, leagueId: string, state:
               CASE WHEN ss.episode_count > 0 AND m.results_seen_through >= ss.episode_count THEN now() END
          FROM league_memberships m JOIN leagues l ON l.id = m.league_id ${LEAGUE_SEASON_JOIN}
         WHERE m.league_id = $1 AND m.player_id = ANY($2::text[]) AND m.results_seen_through IS NOT NULL
+        ORDER BY m.user_id
        ON CONFLICT (user_id, season_id) DO UPDATE
           SET seen_through = EXCLUDED.seen_through, updated_at = now(), finished_at = COALESCE(show_follows.finished_at, EXCLUDED.finished_at)
         WHERE EXCLUDED.seen_through > show_follows.seen_through`,
@@ -60,6 +62,7 @@ export async function keepSportPace(client: PoolClient, leagueId: string, state:
          FROM league_memberships m JOIN leagues l ON l.id = m.league_id ${LEAGUE_SEASON_JOIN}
          JOIN season_events e ON e.season_id = ss.id AND e.episode <= m.results_seen_through
         WHERE m.league_id = $1 AND m.player_id = ANY($2::text[]) AND m.results_seen_through IS NOT NULL
+        ORDER BY 1, 2, 3
        ON CONFLICT (user_id, league, event_id) DO NOTHING`,
       [leagueId, seats]
     );

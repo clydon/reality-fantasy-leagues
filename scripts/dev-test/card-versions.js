@@ -5,6 +5,8 @@
 // test cards.ts and marks.ts read with (repeated here: change one, change this).
 // What a person does for a whole season moves the games they play on it and no other game. Everything it writes is its own world of
 // zt- rows (version-world.js), made inside the transaction: it reads and writes nobody's games, and checks that it didn't.
+// A write's moves are made as it commits (0480's cards_apply, by a deferred trigger), and this transaction never commits: each write
+// here is followed by SELECT cards_apply(), which makes them then, as the commit would (card-deadlocks.js checks the commit's own).
 //
 // Used by tests/cards.test.js (the local database) and check-card-versions.js (a Neon branch, from scripts/rehearse-migrations.js).
 //   await client.query("BEGIN"); await checkCards(client, check); await client.query("ROLLBACK");
@@ -26,6 +28,8 @@ async function checkCards(c, check, note = () => {}) {
   const ev = `zt-${w.tag}`;
 
   const v = async (table, key, id) => Number((await c.query(`SELECT v FROM ${table} WHERE ${key} = $1`, [id])).rows[0]?.v ?? 0);
+  // What's been written so far moved, as its commit would move it (above).
+  const apply = () => c.query("SELECT cards_apply()");
   const game = (id = at.league) => v("league_versions", "league_id", id);
   const season = (id = at.season) => v("season_versions", "season_id", id);
   const person = (id = at.user) => v("user_versions", "user_id", id);
@@ -65,11 +69,13 @@ async function checkCards(c, check, note = () => {}) {
     )).rows[0].holds;
   /** `fn` moves each of `of` by `by` (0: not at all), and a card kept before it (a mark, for the person) is made again exactly then. */
   const moves = async (what, fn, by = 1, of = [game]) => {
+    await apply();
     const before = await Promise.all(of.map((f) => f()));
     await keepCard(at.league);
     if (other) await keepCard(other);
     await keepMark();
     await fn();
+    await apply();
     const after = await Promise.all(of.map((f) => f()));
     for (const [i, f] of of.entries()) {
       const moved = after[i] - before[i];
@@ -116,10 +122,12 @@ async function checkCards(c, check, note = () => {}) {
   const plays = [game, ...notOther];
   const playsBy = (by) => [1, ...notOther.map(() => 0)].map((x) => (by ? x : 0));
   const movesEach = async (what, fn, expect) => {
+    await apply();
     const before = await Promise.all(plays.map((f) => f()));
     await keepCard(at.league);
     if (other) await keepCard(other);
     await fn();
+    await apply();
     const after = await Promise.all(plays.map((f) => f()));
     for (const [i, f] of plays.entries()) {
       check(expect[i] ? after[i] > before[i] : after[i] === before[i], `${what}: ${expect[i] ? "moves" : "doesn't move"} ${names.get(f) ?? "the other game"}`, `moved ${after[i] - before[i]}`);
@@ -220,9 +228,11 @@ async function checkCards(c, check, note = () => {}) {
       [league, seasonId]
     );
   const remade = async (what, league, seasonId, fn) => {
+    await apply();
     await keepFor(league, seasonId);
     const before = await cardHolds(league);
     await fn();
+    await apply();
     const after = await cardHolds(league);
     check(before && !after, `${what}: makes the card of a game on it again`, !before ? "didn't hold before" : "still holds");
   };
@@ -235,9 +245,10 @@ async function checkCards(c, check, note = () => {}) {
   await c.query("UPDATE shows SET slug = $2 WHERE id = $1", [at.show, w.slug]);
   await remade("a season deleted", laterSeason, third, () => c.query("DELETE FROM show_seasons WHERE id = $1", [third]));
 
-  // A write that moves several versions moves them in one order: games, then seasons, then the person, each by id. Two writes that
-  // move the same ones then take them in the same order, so neither holds one the other waits for (a deadlock fails one of them: a
-  // person's save, a 500). Each version as it moves is logged by a trigger made inside the transaction, rolled back with it.
+  // A write that moves several versions moves them in one order, as it commits: games, then seasons, then the person, each by id,
+  // whatever order its statements and their rows came in. Two writes that move the same ones then take them in the same order, so
+  // neither holds one the other waits for (a deadlock fails one of them: a person's save, a 500; card-deadlocks.js runs them side by
+  // side). Each version as it moves is logged by a trigger made inside the transaction, rolled back with it.
   await c.query("CREATE TEMP TABLE zt_moved (n BIGSERIAL, kind TEXT, id TEXT)");
   await c.query(`CREATE FUNCTION zt_moved_log() RETURNS trigger AS $$ BEGIN
                    INSERT INTO zt_moved (kind, id) VALUES (TG_TABLE_NAME, COALESCE(to_jsonb(NEW)->>'league_id', to_jsonb(NEW)->>'season_id', to_jsonb(NEW)->>'user_id'));
@@ -245,8 +256,10 @@ async function checkCards(c, check, note = () => {}) {
   for (const t of ["league_versions", "season_versions", "user_versions"]) await c.query(`CREATE TRIGGER zt_moved AFTER INSERT OR UPDATE ON ${t} FOR EACH ROW EXECUTE FUNCTION zt_moved_log()`);
   const rank = { league_versions: 0, season_versions: 1, user_versions: 2 };
   const inOrder = async (what, fn) => {
+    await apply();
     await c.query("DELETE FROM zt_moved");
     await fn();
+    await apply();
     const { rows } = await c.query("SELECT kind, id FROM zt_moved ORDER BY n");
     const sorted = [...rows].sort((x, y) => rank[x.kind] - rank[y.kind] || (x.id < y.id ? -1 : x.id > y.id ? 1 : 0));
     const ok = rows.length >= 2 && rows.every((r, i) => r.kind === sorted[i].kind && r.id === sorted[i].id);
@@ -266,7 +279,26 @@ async function checkCards(c, check, note = () => {}) {
   await inOrder("a show renamed to the slug a game names (the game, its seasons)", () => c.query("UPDATE shows SET slug = $2 WHERE id = $1", [at.show, `${w.slug}-renamed`]));
   await c.query("UPDATE shows SET slug = $2 WHERE id = $1", [at.show, w.slug]);
   await inOrder("a game's own rulebook on its season", () => c.query("INSERT INTO rulebooks (name, owner_kind, blocks, season_id, league_id) VALUES ('zt', 'league', '[]', $1, $2)", [at.season, at.league]));
+  // Several statements, the person's first: still the games, then the person, at the commit.
+  await inOrder("the person's spoiler setting, then a seat's mark, then their Weekly Call (three statements)", async () => {
+    await c.query("UPDATE user_settings SET show_results_immediately = NOT COALESCE(show_results_immediately, false) WHERE user_id = $1", [runner]);
+    await c.query("UPDATE league_memberships SET results_seen_through = COALESCE(results_seen_through, 0) + 1 WHERE league_id = $1 AND user_id = $2", [w.third, runner]);
+    await c.query("INSERT INTO episode_calls (user_id, season_id, episode, question, answer) VALUES ($1, $2, 997, 'zt', 'a')", [runner, at.season]);
+  });
   await inOrder("a seat moved to another game (both games, then the person)", () => c.query("UPDATE league_memberships SET league_id = $2 WHERE league_id = $1 AND user_id = $3", [at.league, other, at.user]));
+
+  // A write rolled back to a savepoint takes its moves with it (a transaction's own setting is rolled back with it); one in a savepoint
+  // kept keeps them.
+  await moves("a write rolled back to a savepoint", async () => {
+    await c.query("SAVEPOINT zt_moves");
+    await c.query("UPDATE leagues SET name = name || ' zt' WHERE id = $1", [other]);
+    await c.query("ROLLBACK TO SAVEPOINT zt_moves");
+  }, 0, [otherGame]);
+  await moves("a write in a savepoint kept", async () => {
+    await c.query("SAVEPOINT zt_moves");
+    await c.query("UPDATE leagues SET name = name || ' zt' WHERE id = $1", [other]);
+    await c.query("RELEASE SAVEPOINT zt_moves");
+  }, 1, [otherGame]);
 
   const stray = await strayWrites(c, w);
   check(!stray.length, "touches nothing outside its own zt- rows", `${stray.length} rows outside: ${stray.slice(0, 5).join(", ")}`);

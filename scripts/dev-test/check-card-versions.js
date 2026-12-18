@@ -5,12 +5,13 @@
 //   node scripts/dev-test/check-card-versions.js
 //   node scripts/dev-test/check-card-versions.js --cost --db=restore_cards_<name>
 // Prints a line a check and the database's host; exits 1 on any failure. --cost also measures what the triggers add to an ordinary write
-// (a game's state saved changed and unchanged, an answer, a seat's mark), each 200 times with them and without, rolled back too, on
-// twenty zt- games it makes in the transaction, each holding a copy of one of the twenty biggest played games' states (so a write compares a
-// state the size production's are). Measuring "without" disables the triggers on leagues, game_answers and league_memberships, which
-// holds those tables' strongest lock till the rollback and stops every other reader of them: so --cost runs only on a throwaway copy
-// made for it, named restore_cards_<name> (CREATE DATABASE restore_cards_<name> TEMPLATE rfl_nights, dropped after), never the shared
-// local database or a rehearsal branch.
+// (a game's state saved changed and unchanged, an answer, a seat's mark), each 200 times with them and without, each write its own
+// transaction (0480 makes a write's versions as it commits, so its cost is the commit's too), on twenty zt- games it makes after the
+// checks, each holding a copy of one of the twenty biggest played games' states (so a write compares a state the size production's
+// are), removed after with their versions. Measuring "without" disables the triggers on leagues, game_answers and league_memberships
+// (put back after), which stops every other writer's versions meanwhile: so --cost runs only on a throwaway copy made for it, named
+// restore_cards_<name> (CREATE DATABASE restore_cards_<name> TEMPLATE rfl_nights, dropped after), never the shared local database or a
+// rehearsal branch.
 require("dotenv").config({ path: require("path").join(__dirname, "..", "..", ".env.local"), quiet: true });
 const crypto = require("crypto");
 const { Pool } = require("pg");
@@ -37,10 +38,31 @@ const check = (ok, what, detail = "") => {
   if (!ok) failures++;
 };
 
-/** Each write 200 times with 0480's triggers and without (DISABLE TRIGGER inside the transaction), in ms a write. The writes go round
- *  twenty zt- games made here (a zt- person's seat in each, and a copy of one of the twenty biggest states of games with a seat), so no one row is rewritten
- *  so often inside the one transaction that its versions slow it down, and nobody's own game is written. */
-async function cost(c) {
+/** Each write 200 times with 0480's triggers and without (DISABLE TRIGGER, put back after), in ms a write, each its own transaction (its
+ *  commit included: where 0480 makes its versions). The writes go round twenty zt- games made here (a zt- person's seat in each, and a
+ *  copy of one of the twenty biggest states of games with a seat), so nobody's own game is written; they go after, with their versions.
+ *  Commits don't wait for the disk here (synchronous_commit off, this connection only), so a disk's flush doesn't drown the difference. */
+async function cost(pool) {
+  const c = await pool.connect();
+  const tables = ["leagues", "game_answers", "league_memberships"];
+  const some = [];
+  let user = null;
+  try {
+    await c.query("SET synchronous_commit = off");
+    await costOn(c, some, (u) => (user = u), tables);
+  } finally {
+    for (const t of tables) await c.query(`ALTER TABLE ${t} ENABLE TRIGGER USER`).catch(() => {});
+    // The games (their seats and answers go with them), the person, then the versions those deletes moved.
+    const ids = some.map((g) => g.id);
+    await c.query("DELETE FROM leagues WHERE id = ANY($1::uuid[])", [ids]);
+    if (user) await c.query('DELETE FROM "user" WHERE id = $1', [user]);
+    await c.query("DELETE FROM league_versions WHERE league_id = ANY($1::uuid[])", [ids]);
+    if (user) await c.query("DELETE FROM user_versions WHERE user_id = $1", [user]);
+    c.release();
+  }
+}
+
+async function costOn(c, some, made, tables) {
   const { rows: biggest } = await c.query(
     `SELECT l.state, octet_length(l.state::text) AS bytes FROM leagues l
       WHERE EXISTS (SELECT 1 FROM league_memberships m WHERE m.league_id = l.id AND m.player_id IS NOT NULL) ORDER BY 2 DESC LIMIT 20`
@@ -48,7 +70,7 @@ async function cost(c) {
   const tag = crypto.randomBytes(4).toString("hex");
   const user = `zt-cost-${tag}`;
   await c.query(`INSERT INTO "user" (id, name, email, "emailVerified") VALUES ($1, 'zt cost', $2, false)`, [user, `${user}@zt.invalid`]);
-  const some = [];
+  made(user);
   for (const [i, g] of biggest.entries()) {
     const { rows } = await c.query("INSERT INTO leagues (name, slug, join_code, state, created_by) VALUES ('zt cost', $1, $2, $3, $4) RETURNING id", [
       `${user}-${i + 1}`,
@@ -67,14 +89,13 @@ async function cost(c) {
     ["an answer saved", () => (n++, c.query("INSERT INTO game_answers (league_id, player_id, question, episode, answer) VALUES ($1, $2, 'ztcost', 1, $3) ON CONFLICT (league_id, player_id, question, episode) DO UPDATE SET answer = EXCLUDED.answer, updated_at = now()", [at().id, at().player_id, JSON.stringify(n)]))],
     ["a seat's mark", () => (n++, c.query("UPDATE league_memberships SET results_seen_through = $3 WHERE league_id = $1 AND user_id = $2", [at().id, at().user_id, n % 30]))],
   ];
-  const tables = ["leagues", "game_answers", "league_memberships"];
   const time = async (fn) => {
     const t = performance.now();
     for (let i = 0; i < 200; i++) await fn();
     return (performance.now() - t) / 200;
   };
   const kb = some.map((g) => g.bytes / 1024);
-  console.log(`[card versions] cost, round ${some.length} games (${Math.round(Math.min(...kb))} to ${Math.round(Math.max(...kb))} KB of state), ms a write:`);
+  console.log(`[card versions] cost, round ${some.length} games (${Math.round(Math.min(...kb))} to ${Math.round(Math.max(...kb))} KB of state), ms a write and its commit:`);
   for (const [what, fn] of writes) {
     await fn();
     const on = await time(fn);
@@ -93,12 +114,14 @@ async function cost(c) {
     await c.query("BEGIN");
     const ran = await checkCards(c, check, (line) => console.log(`[card versions] note  ${line}`));
     if (!ran) failures++;
-    if (ran && costing) await cost(c);
+    await c.query("ROLLBACK");
+    c.release();
+    if (ran && costing) await cost(pool);
   } catch (e) {
     check(false, "threw", e.message);
-  } finally {
     await c.query("ROLLBACK").catch(() => {});
     c.release();
+  } finally {
     await pool.end();
   }
   console.log(failures ? `[card versions] ${failures} FAILED` : "[card versions] all passed");

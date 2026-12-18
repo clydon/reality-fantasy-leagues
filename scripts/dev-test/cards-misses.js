@@ -16,6 +16,9 @@
 // times couldn't be stamped, a card with no seat too (its runner's moves and draft are worked out on the stamped state); and a game
 // hard-deleted between the state read and the keeping costs only its own card, the others kept. Each failure stood in through the
 // module the card's code calls (league-read.ts settleLeague, air-times.ts stampAirTimes), put back after.
+// The fourth review's: a person's games' settles write one at a time (two at once could each hold a row the other waits for, and
+// Postgres fails one of them): two games with a write due, their cards made together, each write (db.ts withLeagueLock, stood in the
+// same way) held a moment so two side by side would overlap.
 //
 //   node scripts/dev-test/cards-misses.js          make the world, check, remove it; exits 1 on a failure (prints ids, never a value)
 //   node scripts/dev-test/cards-misses.js down     remove any world a run left behind (zt-cm-*)
@@ -100,7 +103,7 @@ async function up(pool) {
     games[key] = id;
   }
   await pool.query("UPDATE leagues SET deleted_at = now(), deleted_by = $2 WHERE id = $1", [games.deleted, user]);
-  return { tag, slug, user, show, season, seat, others: base.players.slice(1).map((p) => p.id), games };
+  return { tag, slug, user, show, season, seat, others: base.players.slice(1).map((p) => p.id), games, due: deleted };
 }
 
 /** Every zt-cm world: its games (their cards go with them), versions, show (its season goes with it) and person. */
@@ -127,11 +130,26 @@ async function checkMisses(log = () => {}) {
   // its imports through a proxy that keeps the first value read), to call `standIn`'s while one's set; put back at the end.
   const leagueRead = jiti("../../src/lib/server/league-read.ts");
   const airTimes = jiti("../../src/lib/server/air-times.ts");
+  const db = jiti("../../src/lib/server/db.ts");
   const settleLeague = leagueRead.settleLeague;
   const stampAirTimes = airTimes.stampAirTimes;
+  const withLeagueLock = db.withLeagueLock;
   const standIn = { settle: null, stamp: null };
   leagueRead.settleLeague = (...a) => (standIn.settle ?? settleLeague)(...a);
   airTimes.stampAirTimes = (...a) => (standIn.stamp ?? stampAirTimes)(...a);
+  // Every game write, counted: how many run at once, at most (`hold`: each held that long first, so two side by side overlap).
+  const writing = { now: 0, most: 0, done: 0, hold: 0 };
+  db.withLeagueLock = async (...a) => {
+    writing.now++;
+    writing.most = Math.max(writing.most, writing.now);
+    try {
+      if (writing.hold) await new Promise((r) => setTimeout(r, writing.hold));
+      return await withLeagueLock(...a);
+    } finally {
+      writing.now--;
+      writing.done++;
+    }
+  };
   const failures = [];
   const check = (ok, what) => {
     log(`${ok ? "ok" : "FAILS"}  ${what}`);
@@ -265,9 +283,36 @@ async function checkMisses(log = () => {}) {
       await pool.query("DELETE FROM league_versions WHERE league_id = $1", [gone]);
     }
     check(await keptFor(w.games.live, fine), `the other game's card is kept (game ${w.games.live})`);
+
+    // Two games with a write due (their next episode: every episode has its results), their cards made together: the writes go one at a
+    // time, and both are done.
+    const due = [];
+    for (const k of [1, 2]) {
+      const { rows } = await pool.query("INSERT INTO leagues (name, slug, join_code, state, created_by) VALUES ('zt cm due', $1, $2, $3, $4) RETURNING id", [
+        `${w.slug}-due-${k}`,
+        `ZTCM${w.tag}D${k}`.toUpperCase(),
+        JSON.stringify(w.due),
+        w.user,
+      ]);
+      await pool.query("INSERT INTO league_memberships (league_id, user_id, player_id, role) VALUES ($1, $2, $3, 'member')", [rows[0].id, w.user, w.seat]);
+      due.push(rows[0].id);
+    }
+    const before2 = await Promise.all(due.map(written));
+    Object.assign(writing, { most: 0, done: 0, hold: 100 });
+    try {
+      await homeCards(due.map((id) => ({ leagueId: id, seat: w.seat, markOf: () => 0 })));
+    } catch (e) {
+      check(false, `cards for two games with a write due answer (${e.message})`);
+    } finally {
+      writing.hold = 0;
+    }
+    const after2 = await Promise.all(due.map(written));
+    check(writing.done === 2 && due.every((_, i) => after2[i] !== before2[i]), `both games with a write due are settled (${writing.done} writes)`);
+    check(writing.most === 1, `a person's games' settles write one at a time (${writing.most} at once)`);
   } finally {
     leagueRead.settleLeague = settleLeague;
     airTimes.stampAirTimes = stampAirTimes;
+    db.withLeagueLock = withLeagueLock;
     await down(pool);
   }
   return failures;

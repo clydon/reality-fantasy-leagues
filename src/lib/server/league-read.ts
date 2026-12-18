@@ -75,18 +75,33 @@ async function readyLeagueTimed(leagueId: string, state: LeagueState, o: { live?
   return stamped(next, o, sw);
 }
 
+/** How a settle's write runs: at once, or after the writes queued before it (cards.ts settles a person's games' writes one at a time). */
+export type Writes = <T>(write: () => Promise<T>) => Promise<T>;
+const atOnce: Writes = (write) => write();
+
+/** Writes that run one after another, whoever queues them: each starts once the one before has finished, failed or not. */
+export function oneAtATime(): Writes {
+  let last: Promise<unknown> = Promise.resolve();
+  return (write) => {
+    const next = last.then(write);
+    last = next.catch(() => {});
+    return next;
+  };
+}
+
 /**
  * Whatever was waiting for a read (readyLeague's list), done: a card made on a miss settles its game this way first (cards.ts), so
- * whatever is due is still settled at the next look once looks read cards. Answers whether it wrote; `state` isn't changed.
+ * whatever is due is still settled at the next look once looks read cards. Answers whether it wrote; `state` isn't changed. `writes`:
+ * how the write runs, if one is due (whether one is, read first, never waits on it).
  */
-export async function settleLeague(leagueId: string, state: LeagueState): Promise<boolean> {
+export async function settleLeague(leagueId: string, state: LeagueState, writes: Writes = atOnce): Promise<boolean> {
   const s = copyState(state);
   await stampAirTimes(pool, s, leagueId);
-  return !!(await settleStamped(leagueId, s));
+  return !!(await settleStamped(leagueId, s, undefined, writes));
 }
 
 /** readyLeague's waiting work on a state with its air times stamped: the state after the write that did it, or null when none was due. */
-async function settleStamped(leagueId: string, state: LeagueState, sw?: ReturnType<typeof stopwatch>): Promise<LeagueState | null> {
+async function settleStamped(leagueId: string, state: LeagueState, sw?: ReturnType<typeof stopwatch>, writes: Writes = atOnce): Promise<LeagueState | null> {
   const waiverStepDue = !!StateLogic.WaiverLogic.due(state, Date.now());
   // A draw whose scheduled time has come (step A10 part 3): withLeagueLock draws it.
   const drawDue = StateLogic.DrawLogic.due(state);
@@ -123,8 +138,10 @@ async function settleStamped(leagueId: string, state: LeagueState, sw?: ReturnTy
   const quiet = !StateLogic.ensureNextEpisode(copyState(state)) && !Bots.hasWork(state) && !waiverStepDue && !drawDue && !auctionDue && !keepersDue && !squaresDue && !paceDue && !(await botsWaiting()) && !(await nextDue());
   sw?.mark("due");
   if (quiet) return null;
-  const before = draftTurn(state);
-  const next = await withLeagueLock(leagueId, () => {});
-  if (draftTurn(next) !== before) notifyDraftTurn(leagueId, next, null);
-  return next;
+  return writes(async () => {
+    const before = draftTurn(state);
+    const next = await withLeagueLock(leagueId, () => {});
+    if (draftTurn(next) !== before) notifyDraftTurn(leagueId, next, null);
+    return next;
+  });
 }

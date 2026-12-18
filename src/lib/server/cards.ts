@@ -10,7 +10,7 @@ import { ownKindOf } from "@/lib/sports/own-calls";
 import { keepsAnswers } from "./answer-points";
 import { stampAirTimes } from "./air-times";
 import { pool } from "./db";
-import { settleLeague } from "./league-read";
+import { oneAtATime, settleLeague } from "./league-read";
 import { leagueStates } from "./league-states";
 import { frozenForChecks } from "./request-once";
 
@@ -198,10 +198,14 @@ async function makeCards(wants: Want[]): Promise<Map<string, Got>> {
   const before = await leagueStates(open.map((r) => r.id as string));
   // A game whose settle failed: its cards are made of it as it stands (a look's read goes on after one: readHere's catch) but never kept,
   // so the next look settles it again, as the next look at the game does today, rather than a kept card holding till its next moment.
+  // Whether each has anything due is read side by side; the writes that do it go one at a time: two of them at once could each hold a
+  // row the other waits for (two own-pace sports games on a season moving the same people's seats: sport-pace.ts), and Postgres would
+  // fail one, someone's look with it.
   const unsettled = new Set<string>();
+  const writes = oneAtATime();
   await Promise.all(
     [...before].map(([id, state]) =>
-      settleLeague(id, state).catch((e) => {
+      settleLeague(id, state, writes).catch((e) => {
         console.error(`[cards] settling ${id}:`, e);
         unsettled.add(id);
       })
