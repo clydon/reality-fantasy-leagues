@@ -1,0 +1,24 @@
+# The app on an Oracle server (scripts/server/setup.sh installs this): Next's standalone server, on 127.0.0.1:3000 behind Caddy.
+# Its settings are /etc/gys/app.env (never in the repo). Logs: journalctl -u gys-app.
+[Unit]
+Description=Game Your Show (Next.js standalone server)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=gys
+Group=gys
+WorkingDirectory=/opt/gys/current
+EnvironmentFile=/etc/gys/app.env
+Environment=NODE_ENV=production PORT=3000 HOSTNAME=127.0.0.1
+ExecStart=/usr/bin/node server.js
+Restart=always
+RestartSec=3
+# A server that stops answering is restarted by its health check (deploy.sh), not here.
+TimeoutStopSec=20
+NoNewPrivileges=true
+ProtectSystem=full
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

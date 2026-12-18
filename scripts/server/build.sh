@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+# Builds a release of the app for an Oracle server in a Linux container (Docker), as one .tgz: Next's standalone server
+# (NEXT_OUTPUT=standalone, next.config.ts), its static files, public/, and db/ for the migrations deploy.sh runs first.
+#
+#   bash scripts/server/build.sh <x64|arm64> <out dir> [build-time settings file]
+#
+# Builds the commit checked out (git archive HEAD: commit first). The settings file, when given, is read by Next at build time
+# (NEXT_PUBLIC_* are built into the pages) and left out of the release; the server reads its own (/etc/gys/app.env). An arm64 build
+# on an x64 machine runs emulated (slow): build arm64 on the Arm machine itself, or on GitHub's arm runners.
+set -euo pipefail
+arch="${1:?x64 or arm64}"; out="${2:?an output folder}"; settings="${3:-}"
+platform=linux/amd64; [ "$arch" = arm64 ] && platform=linux/arm64
+rev="$(git rev-parse --short HEAD)"
+mkdir -p "$out"
+work="$(cd "$out" && pwd)/work-$rev"
+rm -rf "$work" && mkdir -p "$work"
+git archive --format=tar.gz -o "$work/src.tgz" HEAD
+[ -n "$settings" ] && cp "$settings" "$work/build.env"
+# Docker on Windows wants a Windows path for the folder it shares.
+host_work="$work"; command -v cygpath >/dev/null && host_work="$(cygpath -w "$work")"
+MSYS_NO_PATHCONV=1 docker run --rm --platform "$platform" -v "$host_work:/work" \
+  -e NEXT_OUTPUT=standalone -e NEXT_TARGET_ARCH="$arch" -e NEXT_TELEMETRY_DISABLED=1 node:24-bookworm bash -ec '
+  mkdir -p /app && tar -xzf /work/src.tgz -C /app && cd /app
+  [ -f /work/build.env ] && cp /work/build.env .env.production.local
+  npm ci --no-audit --no-fund --loglevel=error
+  node db/fetch-embedding-model.js
+  npx next build
+  rm -f .env.production.local
+  s=.next/standalone
+  find "$s" -maxdepth 1 -name ".env*" -delete
+  cp -r .next/static "$s/.next/static"
+  cp -r public "$s/public"
+  mkdir -p "$s/db" && cp -r db/migrate.js db/migrations "$s/db/"
+  tar -czf /work/release.tgz -C "$s" .
+  du -sh "$s" | cut -f1 > /work/size
+'
+rm -f "$work/build.env" "$work/src.tgz"
+mv "$work/release.tgz" "$out/gys-$rev-$arch.tgz"
+echo "release $out/gys-$rev-$arch.tgz ($(cat "$work/size") unpacked)"
+rm -rf "$work"

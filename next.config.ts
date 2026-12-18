@@ -50,7 +50,15 @@ const PREVIEW_FILES = [
   "./node_modules/jose/**/*",
 ];
 
+// The processor a server build is for (scripts/server/build.sh: x64 for the small Oracle machine, arm64 for the Arm one): which of
+// the ONNX runtime's Linux binaries ships with the embedding routes.
+const ARCH = process.env.NEXT_TARGET_ARCH === "arm64" ? "arm64" : "x64";
+const OTHER_ARCH = ARCH === "arm64" ? "x64" : "arm64";
+
 const nextConfig: NextConfig = {
+  // A server build (NEXT_OUTPUT=standalone, scripts/server/build.sh) is one folder with its own server.js and only the node_modules
+  // its routes use, copied to the Oracle machine as it is (docs/HOSTING.md, "Oracle"). Vercel's builds leave it unset.
+  ...(process.env.NEXT_OUTPUT === "standalone" ? { output: "standalone" as const } : {}),
   // A second dev server from this folder (another port, another local database: a real-data story's shoot, beside the dev server
   // already on :3000) needs its own build folder, since next dev locks its folder: NEXT_DIST_DIR=.next-real. Unset, it's .next.
   distDir: process.env.NEXT_DIST_DIR || ".next",
@@ -64,7 +72,7 @@ const nextConfig: NextConfig = {
   outputFileTracingIncludes: Object.fromEntries([
     ...EMBEDDING_ROUTES.map((route) => [
       route.replace(/[[\]]/g, "\\$&"),
-      ["./.models/**/*", "./node_modules/onnxruntime-node/bin/napi-v3/linux/x64/**/*"],
+      ["./.models/**/*", `./node_modules/onnxruntime-node/bin/napi-v3/linux/${ARCH}/**/*`],
     ]),
     ...PREVIEW_ROUTES.map((route) => [route.replace(/[[\]]/g, "\\$&"), PREVIEW_FILES]),
   ]),
@@ -74,7 +82,7 @@ const nextConfig: NextConfig = {
     "/*": [
       "./node_modules/onnxruntime-node/bin/napi-v3/darwin/**/*",
       "./node_modules/onnxruntime-node/bin/napi-v3/win32/**/*",
-      "./node_modules/onnxruntime-node/bin/napi-v3/linux/arm64/**/*",
+      `./node_modules/onnxruntime-node/bin/napi-v3/linux/${OTHER_ARCH}/**/*`,
       "./node_modules/onnxruntime-web/**/*",
     ],
     // Every API route that never embeds leaves the model out (NO_MODEL_ROUTES, above).

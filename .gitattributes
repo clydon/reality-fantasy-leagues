@@ -1,0 +1,3 @@
+
+# The Oracle server's scripts run on Linux: LF always.
+scripts/server/* text eol=lf

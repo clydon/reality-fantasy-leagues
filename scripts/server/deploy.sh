@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# Puts a release (build.sh's .tgz) live on an Oracle server: unpacks it beside the others, runs the database migrations with the
+# server's own settings (as Vercel's build did before), points /opt/gys/current at it, restarts the app and checks it answers.
+# If the check fails it goes back to the release before. Keeps the last three.
+#
+#   bash scripts/server/deploy.sh <release.tgz> <ssh target, e.g. ubuntu@141.148.59.22> [ssh key]
+set -euo pipefail
+release="${1:?a release .tgz}"; target="${2:?ubuntu@<ip>}"; key="${3:-$HOME/.ssh/oracle-gys-app}"
+name="$(basename "$release" .tgz)"
+scp -q -i "$key" "$release" "$target:/tmp/$name.tgz"
+ssh -i "$key" "$target" "sudo bash -s" "$name" <<'REMOTE'
+set -euo pipefail
+name="$1"; dir="/opt/gys/releases/$name"
+before="$(readlink -f /opt/gys/current 2>/dev/null || true)"
+rm -rf "$dir" && mkdir -p "$dir" && tar -xzf "/tmp/$name.tgz" -C "$dir" && rm -f "/tmp/$name.tgz"
+chown -R gys:gys "$dir"
+# Migrations first, with the app's own settings, as the app's user.
+systemd-run --quiet --wait --pipe --collect -p User=gys -p EnvironmentFile=/etc/gys/app.env -p WorkingDirectory="$dir" \
+  /usr/bin/node db/migrate.js
+ln -sfn "$dir" /opt/gys/current
+systemctl restart gys-app
+# Up when /api/me answers (401 signed out): up to a minute on the small machine.
+ok=""
+for i in $(seq 1 60); do
+  code="$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3000/api/me || true)"
+  if [ "$code" = 401 ] || [ "$code" = 200 ]; then ok=1; break; fi
+  sleep 1
+done
+if [ -z "$ok" ]; then
+  echo "the new release didn't answer; back to $(basename "${before:-none}")" >&2
+  journalctl -u gys-app -n 30 --no-pager >&2 || true
+  if [ -n "$before" ]; then ln -sfn "$before" /opt/gys/current && systemctl restart gys-app; fi
+  exit 1
+fi
+ls -1dt /opt/gys/releases/* | tail -n +4 | xargs -r rm -rf
+echo "live: $name (answered after ${i}s)"
+REMOTE
