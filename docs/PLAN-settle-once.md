@@ -447,7 +447,9 @@ who shares (`couch_members`, `show_follows`). A game in stages: each stage too. 
 
 **The season:** `season_decisions`, `episode_research`, `season_cast`, `season_episodes`, `show_seasons`, `rulebooks`, `season_rule_changes`,
 `season_events`, `sports_events`, `sports_plays`, `sports_matchups` (a team's season, its end), `trivia_questions` and `outside_numbers` (what
-a computer player's answers wait on). `sports/matchup.ts` moves `sports_events.updated_at` hourly with nothing changed: compare values.
+a computer player's answers wait on). `sports/matchup.ts` moves `sports_events.updated_at` hourly with nothing changed: compare values. A
+season added to the catalog, or a show's slug changed, moves the games whose settings name it (their cards were made with no season); a
+season deleted, its own.
 
 **The clock, known ahead** (`next_at`): an episode's air time and end (locks, late windows, the honour window); a game's own start, and midnight
 Eastern after it; a twist's, a host's and a bot's card closing hours before air; a draft, a draw, keepers; an auction's, a squares deal's and
@@ -467,7 +469,7 @@ and the game page's step repeats this for it). Each table and what moves when it
 | Read while | Tables | Moves |
 |---|---|---|
 | A card is made (cards.ts `makeCards`, `homeList`) | `leagues` (the state; `settings` is the state's), `league_memberships` (runners, shared seats) | the game |
-| | `shows`, `show_seasons` (the join; air time, zone, release, lengths, times held, episode count, status, kind) | the season (a show's: all its seasons) |
+| | `shows`, `show_seasons` (the join; air time, zone, release, lengths, times held, episode count, status, kind) | the season (a show's: all its seasons); a season added or a slug changed: the games naming it |
 | | `season_air_dates` (a view of `wiki_extractions`, `season_episodes`, `show_seasons`) | the season |
 | | `season_events`, `sports_events`, `sports_plays` (locks, byes, teams playing, a part's start, the pace floor, a season over, a game on) | the season (a game's: every season it's on) |
 | | `sports_slates`, `season_cast` (teams), `card_choices`, `episode_research` (vote records) | the season |

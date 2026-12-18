@@ -199,6 +199,42 @@ async function checkCards(c, check, note = () => {}) {
   await moves("Where I am", () => c.query("UPDATE user_settings SET share_where = NOT COALESCE(share_where, true) WHERE user_id = $1", [at.user]), 1, [game, person]);
   await moves("when they read their notes", () => c.query("UPDATE user_settings SET notes_read_at = now() + interval '1 minute', updated_at = now() WHERE user_id = $1", [at.user]), 0, [game, person]);
 
+  // A game whose settings name a season the catalog doesn't have keeps a card with no season (cards.ts: its season_v 0). Adding that
+  // season, or a show renamed to the slug it names, makes it again; and a season deleted makes the cards of the games on it again.
+  const named = async (settings, n) =>
+    (await c.query("INSERT INTO leagues (name, slug, join_code, state, created_by) VALUES ('zt versions', $1, $2, $3, $4) RETURNING id", [
+      `${w.slug}-named-${n}`,
+      `ZT${w.tag}N${n}`,
+      JSON.stringify({ settings }),
+      w.runner,
+    ])).rows[0].id;
+  const laterSeason = await named({ showId: w.slug, wikiSeason: 3 }, 1);
+  const newSlug = await named({ showId: `${w.slug}-renamed`, wikiSeason: 1 }, 2);
+  w.extraLeagues = [laterSeason, newSlug];
+  const keepFor = (league, seasonId) =>
+    c.query(
+      `INSERT INTO game_cards (league_id, seat, mark, engine, format, season_id, league_v, season_v, list)
+       SELECT $1, 'zt', 0, 'zt', 0, $2::uuid, COALESCE((SELECT v FROM league_versions WHERE league_id = $1), 0),
+              COALESCE((SELECT v FROM season_versions WHERE season_id = $2::uuid), 0), '{}'
+       ON CONFLICT (league_id, seat, mark) DO UPDATE SET season_id = EXCLUDED.season_id, league_v = EXCLUDED.league_v, season_v = EXCLUDED.season_v`,
+      [league, seasonId]
+    );
+  const remade = async (what, league, seasonId, fn) => {
+    await keepFor(league, seasonId);
+    const before = await cardHolds(league);
+    await fn();
+    const after = await cardHolds(league);
+    check(before && !after, `${what}: makes the card of a game on it again`, !before ? "didn't hold before" : "still holds");
+  };
+  let third;
+  await remade("a season added that a game names", laterSeason, null, async () => {
+    third = (await c.query("INSERT INTO show_seasons (show_id, season_number) VALUES ($1, 3) RETURNING id", [at.show])).rows[0].id;
+    w.extraSeasons = [third];
+  });
+  await remade("a show renamed to the slug a game names", newSlug, null, () => c.query("UPDATE shows SET slug = $2 WHERE id = $1", [at.show, `${w.slug}-renamed`]));
+  await c.query("UPDATE shows SET slug = $2 WHERE id = $1", [at.show, w.slug]);
+  await remade("a season deleted", laterSeason, third, () => c.query("DELETE FROM show_seasons WHERE id = $1", [third]));
+
   const stray = await strayWrites(c, w);
   check(!stray.length, "touches nothing outside its own zt- rows", `${stray.length} rows outside: ${stray.slice(0, 5).join(", ")}`);
   return true;

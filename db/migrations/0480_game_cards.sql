@@ -281,19 +281,46 @@ $$;
 DROP TRIGGER IF EXISTS cards_bump ON bingo_marks;
 CREATE TRIGGER cards_bump AFTER INSERT OR UPDATE OR DELETE ON bingo_marks FOR EACH ROW EXECUTE FUNCTION cards_bump_row('bingo');
 
--- A season's own row, and a show's (its kind, its words, its seasons' art): every season of the show.
+-- The games whose settings name a show's season (its slug and number, as league-season.ts's join finds it; any number: null).
+CREATE OR REPLACE FUNCTION cards_bump_named(show UUID, num INT) RETURNS void AS $$
+BEGIN
+  INSERT INTO league_versions (league_id, v)
+  SELECT l.id, 1 FROM leagues l JOIN shows s ON s.slug = l.settings->>'showId'
+   WHERE s.id = show AND (num IS NULL OR l.settings->>'wikiSeason' = num::text)
+  ON CONFLICT (league_id) DO UPDATE SET v = league_versions.v + 1;
+END
+$$ LANGUAGE plpgsql;
+
+-- A season's own row: changed, its version. Added to the catalog (or moved to another show or number), the games whose settings name
+-- it, whose cards were made with no season (a card keeps no season version then, so nothing else would move them); deleted, its
+-- version, so the cards of the games on it are made again. A show's row (its kind, its words, its seasons' art): every season of the
+-- show, and on a new slug the games that name it.
 CREATE OR REPLACE FUNCTION cards_season_row() RETURNS trigger AS $$
 BEGIN
   IF TG_TABLE_NAME = 'show_seasons' THEN
-    PERFORM cards_bump_season(CASE WHEN TG_OP = 'DELETE' THEN OLD.id ELSE NEW.id END);
+    IF TG_OP = 'DELETE' THEN
+      PERFORM cards_bump_season(OLD.id);
+      RETURN NULL;
+    END IF;
+    IF TG_OP = 'INSERT' OR (OLD.show_id, OLD.season_number) IS DISTINCT FROM (NEW.show_id, NEW.season_number) THEN
+      PERFORM cards_bump_named(NEW.show_id, NEW.season_number);
+    END IF;
+    IF TG_OP = 'UPDATE' THEN
+      PERFORM cards_bump_season(NEW.id);
+    END IF;
   ELSE
-    PERFORM cards_bump_show_season(CASE WHEN TG_OP = 'DELETE' THEN OLD.id ELSE NEW.id END, NULL);
+    IF OLD.slug IS DISTINCT FROM NEW.slug THEN
+      PERFORM cards_bump_named(NEW.id, NULL);
+    END IF;
+    PERFORM cards_bump_show_season(NEW.id, NULL);
   END IF;
   RETURN NULL;
 END
 $$ LANGUAGE plpgsql;
 DROP TRIGGER IF EXISTS cards_bump ON show_seasons;
-CREATE TRIGGER cards_bump AFTER UPDATE ON show_seasons FOR EACH ROW
+CREATE TRIGGER cards_bump AFTER INSERT OR DELETE ON show_seasons FOR EACH ROW EXECUTE FUNCTION cards_season_row();
+DROP TRIGGER IF EXISTS cards_bump_moved ON show_seasons;
+CREATE TRIGGER cards_bump_moved AFTER UPDATE ON show_seasons FOR EACH ROW
   WHEN (cards_changed(to_jsonb(OLD), to_jsonb(NEW), ARRAY['updated_at'])) EXECUTE FUNCTION cards_season_row();
 DROP TRIGGER IF EXISTS cards_bump ON shows;
 CREATE TRIGGER cards_bump AFTER UPDATE ON shows FOR EACH ROW
