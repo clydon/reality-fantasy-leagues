@@ -145,6 +145,23 @@ test("the shadow's differences: paths and the card they came from, never a value
   // A key missing on one side and undefined on the other is no difference (JSON drops both).
   assert.deepEqual(differences({ a: undefined, b: 1 }, { b: 1 }, where), []);
   assert.ok(!differences(a, b, where).some((d) => /lineup|pick/i.test(d)));
+  // A Date compared as it's served (its JSON): two different times differ, one time and its own ISO string don't.
+  const at = (ms) => ({ moves: [{ leagueId: "g1", deadline: new Date(ms) }], seen: new Date(ms) });
+  assert.deepEqual(differences(at(1), at(2), where), ["path=moves[0].deadline game=g1 seat=p1 mark=4", "path=seen"]);
+  assert.deepEqual(differences(at(1), at(1), where), []);
+  assert.deepEqual(differences({ seen: new Date(1) }, { seen: new Date(1).toISOString() }, where), []);
+});
+
+test("Home's shadow writes once: GET keeps your time zone and heals your couches before either way reads, and home() writes nothing", () => {
+  const fs = require("fs");
+  const route = fs.readFileSync(path.join(__dirname, "..", "src", "app", "api", "me", "home", "route.ts"), "utf8");
+  const get = route.slice(route.indexOf("export const GET"), route.indexOf("async function home("));
+  const home = route.slice(route.indexOf("async function home("), route.indexOf("function gameOut("));
+  for (const write of ["keepTimeZone(", "healCouches("]) {
+    assert.equal(get.split(write).length - 1, 1, `GET calls ${write} once`);
+    assert.ok(get.indexOf(write) < get.indexOf("home("), `GET calls ${write} before it reads`);
+    assert.ok(!home.includes(write), `home() doesn't call ${write}`);
+  }
 });
 
 test("the engine's hash covers what a card's code imports wherever it lives, from the script's own folder, and never fails quietly", () => {

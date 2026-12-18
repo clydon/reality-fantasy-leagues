@@ -436,10 +436,13 @@ export function shadowNow(): boolean {
 /**
  * Where two answers differ, as paths ("shows[1].results.reveal"), each with the game, seat and mark of the card it came from where the
  * path is inside one game's part (`where`: a game's id to its "game=… seat=… mark=…"). Paths and ids only, never a value: the log never
- * carries a person's data.
+ * carries a person's data. Compared as they're served: a value with its own JSON (a Date) by that, so two Dates differ by their time.
  */
 export function differences(a: unknown, b: unknown, where: Map<string, string>, path = "", game = ""): string[] {
   const at = (p: string, g: string) => `path=${p || "(top)"}${g ? ` ${where.get(g) ?? `game=${g}`}` : ""}`;
+  const served = (x: unknown) => (x && typeof x === "object" && typeof (x as { toJSON?: unknown }).toJSON === "function" ? (x as { toJSON: () => unknown }).toJSON() : x);
+  a = served(a);
+  b = served(b);
   if (a === b) return [];
   if (typeof a !== typeof b || a === null || b === null || typeof a !== "object") return [at(path, game)];
   if (Array.isArray(a) !== Array.isArray(b)) return [at(path, game)];

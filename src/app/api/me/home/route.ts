@@ -51,11 +51,14 @@ import { seasonMarks } from "@/lib/server/marks";
 //
 // Cards (docs/PLAN-settle-once.md step 3): with CARDS_HOME=on your games' moves, progress and results due are read from cards
 // (home-cards.ts) instead of from every game read in full; =shadow serves today's read and, one read in twenty (CARDS_SHADOW_EVERY), makes
-// it both ways and logs `[cards] differs` with each game, seat, mark and path that differ; unset or off, today's read alone.
+// it both ways and logs `[cards] differs` with each game, seat, mark and path that differ; unset or off, today's read alone. What a read
+// writes (your time zone, a couch healed) is written once, before either way reads.
 export const GET = apiRoute(async (req) => {
   const sw = stopwatch("home");
   const session = await requireAuthSession(req);
   sw.mark("auth");
+  // BACKLOG 343: each await below is a round trip to the database on production; what doesn't wait on another goes side by side.
+  await Promise.all([isImpersonating(session) ? null : keepTimeZone(session.user.id, new URL(req.url).searchParams.get("tz")), healCouches(session.user.id)]);
   const flag = cardsFlag("CARDS_HOME");
   if (flag === "on") {
     const got = await home(req, session, sw, true).catch((e) => {
@@ -64,7 +67,8 @@ export const GET = apiRoute(async (req) => {
     });
     if (got) return got.res;
   } else if (flag === "shadow" && shadowNow()) {
-    // Cards first: a miss settles what's due in a game (as a look today does), and today's read then sees the same game.
+    // Cards first: a miss settles what's due in a game (as a look at a game does today, and as `on` will), and today's read then sees the
+    // same games, so a settle never shows as a difference.
     const viaCards = await home(req, session, null, true).catch((e) => {
       console.error("[cards] home's shadow failed:", e);
       return null;
@@ -76,13 +80,11 @@ export const GET = apiRoute(async (req) => {
   return (await home(req, session, sw, false)).res;
 });
 
-/** Home's answer, today's way or through cards (`viaCards`); `body` for the shadow to compare and `where` for its log. */
+/** Home's answer, today's way or through cards (`viaCards`); `body` for the shadow to compare and `where` for its log. It writes nothing:
+ *  GET has. */
 async function home(req: Request, session: Awaited<ReturnType<typeof requireAuthSession>>, timing: ReturnType<typeof stopwatch> | null, viaCards: boolean) {
   const sw = timing ?? stopwatch("home-shadow", Infinity);
   const user = session.user;
-  // BACKLOG 343: each await below is a round trip to the database on production; what doesn't wait on another goes side by side.
-  await Promise.all([isImpersonating(session) ? null : keepTimeZone(user.id, new URL(req.url).searchParams.get("tz")), healCouches(user.id)]);
-
   const { rows: couchRows } = await pool.query(
     "SELECT c.id, c.name, cm.role FROM couch_members cm JOIN couches c ON c.id = cm.couch_id WHERE cm.user_id = $1 AND c.deleted_at IS NULL ORDER BY c.name, c.id",
     [user.id]
