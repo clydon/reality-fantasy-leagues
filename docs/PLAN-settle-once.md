@@ -22,7 +22,7 @@
 > Home" has what it does, the five reviews, its proofs and its numbers. Next: a week of shadow with no `[cards] differs` (BACKLOG 506,
 > due before `on`, is done on branch `cards`), then the user's word to switch it on. The other screens are under way in the cards lane (the user,
 > 2026-12-18: "yes, i want to do that next"): the hub's standings built (CARDS_HUB, migration 0481, not released), and sports results (CARDS_SPORTS, no
-> migration, not released); the Games tab and the archive next.
+> migration, not released); the Games tab and the archive designed (its section below; migration 0482 for `trivia_plays`, `show_formats` and a couch's shared rulebook), built next.
 
 **In one line:** a game is scored when something happens in it, and every look after that reads the answer.
 
@@ -656,6 +656,71 @@ included: its first sampled reads after the release are misses). Back out: `CARD
 0481's triggers off together).
 
 
+### 3, the Games tab and the archive: the design (branch `cards`, 2026-12-18; decided, not built)
+
+Decided before building (the seed's "decide first"), from what the two routes read and an audit of every read their making makes.
+Nothing on a screen changes; `CARDS_GAMES` (off, shadow or on) through cards.ts `cardsMode`, as the other three.
+
+- **What the routes serve.** `GET /api/seasons/[id]/games?running=1` (every show tab asks it, beside `episodes`): each of your games
+  on the season not over as far as you've seen, as its whole `GameView` (12 to 35 KB), in the listing's order. `&others=1` (the
+  castaway sheet): the couch's games here you don't play, still on, each at your season mark with no seat (`couchOthers`).
+  `GET /api/seasons/[id]/archive?record=1`: your games over as far as you've seen, a page of them kept small (`archivedOf`), and with
+  `record` every one of them's places by person and the kinds. `&only=` (a finished game's page) and `&ahead=blind` stay today's way:
+  one game, and the next step's (a game's page).
+- **One card, the view in its own column.** A card for a game, a seat and a mark, as before; the Games tab's mark is the seat's own
+  (`markFor`: the season's, or a catching-up seat's week), the sports results' mark, so the two share cards. The whole view goes in
+  `game_cards.view` (0480 made the column: `json`, never parsed by keptCards' `list -> …`), never in `list`. `list.games` (small) holds
+  what the archive and the running filter read: whether the stored state says it's over at the mark (`overByMark`), where it ended
+  (`endedOf`), whether it has a span (`endEpisode`), the view's `over`, `to` and the slim table the archive keeps (`archivedOf` and the
+  record read only names, ids, places, totals, ranks, wins and `you`), and `today`. A hit for the Games tab needs `list.games` and a
+  view; the archive needs `list.games` alone (it never fetches a view).
+- **In the card (the game's, at the seat and mark):** everything `readViewWithCalls` makes for a seat that isn't at its own pace: the
+  game readied (`stampedLeague`, as sports results' cards: the making settles first, so the card never writes), walked
+  (`standingHere`), its answers (`leagueAnswers`; `leagueCalls` as today's read calls it, which for a game not read today's way adds nothing), `gameView` with the season's
+  default for a new moment (`showNewMoments`), its phase's name (`leaguePhases`: the rulebook's), the move's lead (`moveLead`: the
+  rulebook, the game's name, which 0480 moves on), and the sheet (`sheetOf`, `sheetIn`). The sheet is the seat's: made for the seat's
+  first account (the one `holders` names), so it's served only to that account (below). Its clock: each question's lock and each
+  game's start are in it (`nextMoment` walks the view too), with the schedule's moments; cards-clock.js proves none changes early.
+- **Added on the read, never in a card:** the listing's fields (`name`, `gameName`, `gameType`, `yourRole`, `solo`, `archived`,
+  `ownPace`, `stageOf`, `runnerIds`, in `refOf`'s order, then the card's `newMoments`, then the rest of its view in its own order, so
+  the answer is today's byte for byte); whether it's on the running tab (`!over || to === null || stageOf`, and the stored state's
+  skip first); the archive's paging, kinds and record, from each card's `list.games`.
+- **Read today's way, the card saying so (`games.today`):** a game anyone plays at their own pace (`"pace"`: the view waits on the
+  others' marks, `paceMarks`, whose inputs, their follows, `user_settings` and `sports_shown`, move only their own person: BACKLOG 508,
+  and the plate's `pace` reads every seat's `results_seen_through`); a game in stages (`"stages"`); Weekly Calls, Weekly Bingo or a
+  pool settled by calls without questions (`"calls"`, BACKLOG 507); a part that failed (`"failed"`). **And by the read:** a viewer on a
+  seat they share who isn't its first account (their sheet, their trivia plays and their face on the table are theirs: `seatsIn`'s
+  userOf), a game with no card, the desk's read-only look, `only` and `ahead`. Today's way for these is today's code (`gamesHere` with
+  `only` set to them), so they're today's answer.
+- **The audit** (an Explore agent's, 2026-12-18: every read the two routes make, followed through readyLeague, standingHere,
+  serverFacts, the calls, bingo, phases, the lead, the sheet and gameView; Appendix A's table has the rows). Not moved by 0480 or 0481
+  and reaching a carded view: `trivia_plays` (the sheet asks nothing of a round you've played, by your account), and `show_formats`
+  (a season with no rulebook reads its format's blocks: `phase`). Moved, but not the right games: **a couch's shared rulebook** ("Make
+  it ours", ours.ts: one rulebook row owned by the first game, every couch game on the season pointing at it by `leagues.rulebook_id`)
+  moves only that first game when it's edited, so the others' cards keep the old moments, phases, lead and rules' words. That gap is
+  0480's too, for Home's and the hub's cards (moment scoring), and Home's cards are in shadow on production: 0482 closes it for every
+  screen. And `newMoments` counts the show's seasons, while a season added moves only the games naming it. Moved only per person, and
+  read today's way: the others' marks (`"pace"`), the couch's says (`"calls"`), a stage's parent (`"stages"`). `bingo_squares`,
+  `bingo_square_flags` reach only bingo games (`"calls"`). The reads also write (an odds line, a card choice's fallback, a secret
+  role, a host's card, a twist; `withLeagueLock` when something is due), each moving its game: a card made in the same look is stale
+  the next and made again once.
+- **Migration 0482** (free on every branch, checked 2026-12-18): `trivia_plays` (insert, delete, an update of its answers or round)
+  moves every game the player holds a seat in (`cards_bump_leagues`, as 0480's `cards_user_settings` does for sharing); `show_formats`
+  moves the seasons of the shows on that format (`cards_bump_seasons`); a rulebook written moves every game pointing at it by
+  `rulebook_id` besides its own row's league and season; a season added to or taken from a show moves the show's other seasons
+  (`newMoments`). Triggers `cards_*`, functions `cards_*`, so 0480's way back takes them; rows in card-versions.js for each, and an
+  order-check row for each trigger moving several games or seasons.
+- **Not carded, and why.** The others' marks (BACKLOG 508): moving every own-pace game a person plays whenever they show a score or
+  change a spoiler setting is a trigger per look on a game night, for one game on the copy; read today's way until 508 decides.
+  `couchOthers` (`others=1`): a seat-less card at the season mark would serve it, but the sheet asks it only when opened, it reads at
+  most a couch's few games you don't play, and its view is a read-only one (no seat, no sheet): left today's way, BACKLOG 510.
+- **What it won't save yet.** Every show tab asks `episodes` beside `games?running=1`, and `episodes` (season-episodes.ts) reads every
+  game in full and its view (request-once shares them with the Games route today). Until the reveal's step cards `episodes`, opening a
+  show reads every game in full either way; what this saves is the Games tab's own step, the archive (all of a season's finished games
+  in full for `record`), and every show tab once `episodes` is carded.
+- **The 30-day drop of a finished game's view** (the plan's table): not built with this screen; every card made for the Games tab keeps
+  its view, a finished one's too (production's 42 games: a few MB). BACKLOG 511.
+
 ### 3, as built for sports results (branch `cards`, 2026-12-18; no migration; not released)
 
 Sports results (`GET /api/sports/results?league=…`, sports/results.ts) read each game's result from its card, behind `CARDS_SPORTS`
@@ -890,6 +955,14 @@ and the game page's step repeats this for it). Each table and what moves when it
 | | the others' marks (own-pace-seats.ts `paceMarks`: their follows, `user_settings`, `sports_shown`, the clock) | not kept: they reach a result only at its own pace, read today's way (`today: "pace"`, BACKLOG 508) |
 | | a game in stages; Weekly Calls, Weekly Bingo, a pool settled by calls | not kept: `today: "stages"`, `today: "calls"` (as the hub's) |
 | The sports results' read through cards | your games on each season (the listing), the season's games (`season_events`, `sports_events`), the league's teams (ESPN, cached), your seats and kept marks | read each time; kept marks |
+| The Games tab's part is made (season-games.ts `readViewWithCalls` for a seat; the Games tab's audit, 2026-12-18; designed, not built) | everything the sports results' part reads (the game readied and walked, its answers graded), and `gameView` | as above |
+| | the sheet (answers.ts `sheetOf`): the schedule, `game_answers`, an odds line kept as a question opens (`question_lines`) | the season; the game |
+| | the sheet: `trivia_plays` (a round played in the trivia sheet, by account) | **0482**: the games the player holds a seat in |
+| | the phase (`leaguePhases`) and the lead (`moveLead`): `rulebooks` (by `leagues.rulebook_id`, or the season's), `show_formats`, `leagues.name` | the rulebook's game and season, **0482** every game pointing at it; `show_formats` **0482**: its shows' seasons; a name: the game |
+| | the season's default for a new moment (`showNewMoments`: `shows.format`, how many seasons the show has) | the season; **0482**: a season added or taken moves the show's others |
+| | the others' marks (`paceMarks`), the plate's every seat's `results_seen_through` | not kept: `today: "pace"` (BACKLOG 508) |
+| | Weekly Calls, Weekly Bingo, a pool settled by calls (the viewer's own `episode_calls`, `bingo_cards`; `bingo_squares`, `bingo_square_flags`) | not kept: `today: "calls"` (BACKLOG 507) |
+| The Games tab's and the archive's read through cards | your games on the season (the listing), your seats (one query: a shared seat's other account reads today's way) and kept marks | read each time; kept marks |
 
 Read on every Home read, never kept, so nothing needs to move: `episode_calls` (calls.ts `callsMade`), a sheet still asking read in full
 (`gameQuestions`: `trivia_plays` among others), each seat's watch mark (own-pace-seats.ts `watchMark`), the seats and their marks

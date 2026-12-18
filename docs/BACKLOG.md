@@ -580,6 +580,18 @@ games) and the slate step reads only a league's pages: `CARDS_SPORTS` can't move
 change that makes the screen dearer. Give one of the visit's people a game on nfl-slate-fixture.js's slate (a Pick'em of a week
 with its finals, say) and its results page in the slate step, then rewrite the ceilings once, against today's code. [S · check]
 
+**510. The castaway sheet's couch games read today's way, not from cards** (found 2026-12-18 by the cards lane, PLAN-settle-once step 3's
+Games tab design). `GET /api/seasons/[id]/games?others=1` (season-games.ts couchOthers: the couch's games on a show you don't play,
+still on, each read only at your season mark) reads each game in full. A seat-less card at the season mark would serve it (Home's cards
+already make seat '' cards), but its view is the read-only one (no seat: no sheet, no lead, no pace), which the Games tab's part isn't,
+and the sheet asks it only when opened, for a couch's few games you don't play. Card it when a game's page (`only`, a watcher's read)
+is carded: the same read-only view. [S · server]
+
+**511. A finished game's whole view is kept in its card for good** (found 2026-12-18 by the cards lane, PLAN-settle-once step 3's
+Games tab design). The plan's `game_cards.view` was to be dropped from a finished game after 30 days and made again if opened; the Games
+tab's cards keep it (12 to 35 KB a game, seat and mark). A few MB on production's games now; a nightly delete of `view` from final
+cards made more than 30 days ago (the Games tab's hit then misses and makes it again) when storage matters. [S · server]
+
 **486. The spec doesn't know two settings real games have.** game-spec.test.js ("every league in the local database round-trips through its
 spec") fails on a copy of production: `settings.about` and `settings.aboutOf` (a typed game's own sentence, game-rules.ts) are in neither
 OWNED nor OUTSIDE (game-spec/settings.js). It passes on the lanes' databases, which hold no such game. Say which list they belong to. [S · engine]
