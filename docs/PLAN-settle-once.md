@@ -76,6 +76,10 @@ Fetching and sending 24 stored cards took 0.22 ms of CPU here, so Home's target 
 3. **A budget that fails.** `cpu-cost.js` gains `visit`: the measured phone visit in a headless browser on a standard world (the short-games
    fixture's couch plus an NFL slate), printing calls, CPU, bytes to the phone and bytes from Neon per screen, with a ceiling for each. Run
    before every push of this plan, and its numbers kept in HOSTING.md.
+   **Built 2026-12-18** (the user's "start with 0.3 then 2b"): `node scripts/dev-test/cpu-cost.js visit` (scripts/dev-test/cpu-visit.js),
+   ceilings in scripts/dev-test/visit-budget.json, today's numbers in HOSTING.md ("The visit's budget"). Its own production build and
+   server (the inspector open, the database through a counting proxy, sports from the stand-in ESPN through SPORTS_TAPE_URL); a fresh
+   phone each pass with its clock held, so nothing goes stale part way; the median of three passes after a warm-up.
 
 ## Step 1. A game carries only what it uses (medium)
 

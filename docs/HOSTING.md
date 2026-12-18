@@ -114,6 +114,24 @@ Downgrading resets Free's month (Neon's plans page), so December's 41 GB doesn't
 limit. The hourly job fails when the database is suspended (`reminders.js` exits 1), and going back to Launch restores it at once:
 no minimum, and invoices under $0.50 aren't collected.
 
+**The visit's budget** (PLAN-settle-once step 0.3, 2026-12-18): `node scripts/dev-test/cpu-cost.js visit` walks a phone through
+Home, a show, its Games tab, a game, an NFL slate and Home again, on a production build and a standard world (short-games-fixture.js's
+couch, about 60 games, and nfl-slate-fixture.js's slate), with each step against its ceiling (scripts/dev-test/visit-budget.json).
+Today, warm server, each pass on a fresh phone (the median of three):
+
+| Step | Calls | Server CPU | To the phone | From the database |
+| --- | --- | --- | --- | --- |
+| Open Home | 5 | 1,625 ms | 16 KB | 521 KB |
+| Open the show | 23 | 1,969 ms | 43 KB | 994 KB |
+| Its Games tab | 3 | 219 ms | 6 KB | 65 KB |
+| A game | 5 | 812 ms | 22 KB | 304 KB |
+| The NFL slate | 14 | 234 ms | 6 KB | 19 KB |
+| Back to Home | 10 | 345 ms | 8 KB | 172 KB |
+| **The visit** | **60** | **5,204 ms** | **101 KB** | **2,075 KB** |
+
+Local CPU (a desktop core); Oracle's micro runs it several times slower. Opening the show and Home are most of it, and the database
+sends twenty times what reaches the phone: what steps 2b and 3 are for.
+
 Snapshot **2026-10-24**. Neon's numbers are since its period start (Sep 30); Vercel's are its current cycle.
 
 | Limit | Free allowance | Used | Notes |

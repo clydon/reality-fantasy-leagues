@@ -8,6 +8,9 @@
 //   node scripts/dev-test/cpu-cost.js read <path> --user=<id> [--port=3021 --inspect=9329 --times=8 --profile=<file>]
 //       the CPU of each call and the warm median; --profile saves a CPU profile (open it in Chrome's DevTools, Performance)
 //   node scripts/dev-test/cpu-cost.js same <path,path,...> --users=<id,id> --port=3021 --with=3022
+//   node scripts/dev-test/cpu-cost.js visit [...]
+//       the measured phone visit (docs/PLAN-settle-once.md step 0.3) on its own standard world and server, each step against its
+//       ceiling: cpu-visit.js says how
 //       asks both builds for every path as every user; prints each answer that differs, exits 1 if any does
 //
 // On Windows Git Bash, set MSYS_NO_PATHCONV=1 or a leading / in <path> is rewritten. The sessions it signs in with are made in the
@@ -115,6 +118,14 @@ async function same() {
   if (bad) process.exitCode = 1;
 }
 
-const run = { read, same }[cmd];
-if (!run || !what) { console.log("node scripts/dev-test/cpu-cost.js read <path> --user=<id> | same <path,path> --users=<id,id>"); process.exit(1); }
-run().catch((e) => { console.error(e); process.exit(1); });
+module.exports = { inspector, signIn };
+
+// `visit` (step 0.3: the measured phone visit against its budget) lives in cpu-visit.js; it brings its own world and server.
+if (require.main === module) {
+  const run = { read, same, visit: () => require("./cpu-visit").visit() }[cmd];
+  if (!run || (cmd !== "visit" && !what)) {
+    console.log("node scripts/dev-test/cpu-cost.js read <path> --user=<id> | same <path,path> --users=<id,id> | visit [see cpu-visit.js]");
+    process.exit(1);
+  }
+  run().catch((e) => { console.error(e); process.exit(1); });
+}
