@@ -12,8 +12,9 @@
 // leaves that game's moves out and the others' stand, as does a card whose runner's moves failed alone (a stand-in list). Each failure is
 // logged as it's caught ([actions], [cards]): the run prints them. And a server remembers one list a seat, however many marks it's
 // served it at.
-// The third review's: a card made after its game's settle failed isn't kept, so the next look settles it again. Each failure stood in through the
-// module the card's code calls (league-read.ts settleLeague, air-times.ts stampAirTimes), put back after.
+// The third review's: a card made after its game's settle failed isn't kept, so the next look settles it again; nor one whose air
+// times couldn't be stamped, a card with no seat too (its runner's moves and draft are worked out on the stamped state). Each failure stood in through the module the card's
+// code calls (league-read.ts settleLeague, air-times.ts stampAirTimes), put back after.
 //
 //   node scripts/dev-test/cards-misses.js          make the world, check, remove it; exits 1 on a failure (prints ids, never a value)
 //   node scripts/dev-test/cards-misses.js down     remove any world a run left behind (zt-cm-*)
@@ -118,8 +119,9 @@ async function down(pool) {
 async function checkMisses(log = () => {}) {
   const { pool } = jiti("../../src/lib/server/db.ts");
   const { readHome, movesOf } = jiti("../../src/lib/server/home-cards.ts");
-  const { homeCards, remembered } = jiti("../../src/lib/server/cards.ts");
+  const { homeCards, homeList, remembered, ALL } = jiti("../../src/lib/server/cards.ts");
   const { dueMoves } = jiti("../../src/lib/server/due-moves.ts");
+  const { leagueStates } = jiti("../../src/lib/server/league-states.ts");
   // The stand-in failures: the modules cards.ts calls through, each export wrapped once, before anything calls it (jiti hands a module
   // its imports through a proxy that keeps the first value read), to call `standIn`'s while one's set; put back at the end.
   const leagueRead = jiti("../../src/lib/server/league-read.ts");
@@ -217,6 +219,20 @@ async function checkMisses(log = () => {}) {
     check(!(await keptFor(w.games.live, fine)), `a card made after its game's settle failed isn't kept, so the next look settles it again (game ${w.games.live})`);
     await homeCards([{ leagueId: w.games.live, seat: fine, markOf: () => 0 }]);
     check(await keptFor(w.games.live, fine), `once the game settles, its card is kept (game ${w.games.live})`);
+
+    // Air times that can't be stamped: no card is kept, with a seat or without one.
+    const state = (await leagueStates([w.games.live])).get(w.games.live);
+    standIn.stamp = (db, s, id) => (id === w.games.live ? Promise.reject(new Error("zt: air times that can't be stamped")) : stampAirTimes(db, s, id));
+    try {
+      const o = { runnerIds: [], holders: {}, now: Date.now() };
+      const seated = await homeList(w.games.live, state, fine, () => ALL, o);
+      const seatless = await homeList(w.games.live, state, "", () => ALL, o);
+      check(!seated.kept && !seatless.kept, `a card whose air times couldn't be stamped isn't kept, with a seat (${seated.kept}) or without (${seatless.kept})`);
+    } catch (e) {
+      check(false, `a card whose air times can't be stamped is made (${e.message})`);
+    } finally {
+      standIn.stamp = null;
+    }
   } finally {
     leagueRead.settleLeague = settleLeague;
     airTimes.stampAirTimes = stampAirTimes;

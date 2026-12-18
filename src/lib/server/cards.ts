@@ -300,7 +300,8 @@ export async function homeList(
 
   // What today's reads catch, caught here part by part the same way and logged as they log it, so a game that fails in one of them
   // shows on Home as it does today. A card that caught anything isn't kept: the next look makes it again, as today's read reads again.
-  let caught = false;
+  // Air times that can't be stamped are caught whoever it's for: the runner's moves and draft are worked out on the state half stamped.
+  let caught = !!unstamped;
   let moves: ActionItem[] = [];
   let movesRun: ActionItem[] | undefined;
   let runFailed = false;
