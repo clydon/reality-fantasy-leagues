@@ -75,7 +75,8 @@ export const GET = apiRoute(async (req) => {
       console.error("[cards] home's shadow failed:", e);
       return null;
     });
-    const today = await home(req, session, sw, false);
+    // Today's read on a stopwatch of its own: on the request's, its first step would hold the whole cards read before it.
+    const today = await home(req, session, stopwatch("home"), false);
     if (viaCards) for (const d of differences(today.body, viaCards.body, viaCards.where)) console.warn(`[cards] differs home ${d}`);
     return today.res;
   }

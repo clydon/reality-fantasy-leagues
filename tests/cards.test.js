@@ -188,12 +188,18 @@ test("Home's shadow writes once: GET keeps your time zone and heals your couches
   }
 });
 
-test("Home's fallback from cards times today's read on a stopwatch of its own, so its `home` line has each step once", () => {
+test("Home's fallback from cards, and the shadow's sampled read, time today's read on a stopwatch of its own, so its `home` line has each step once", () => {
   const fs = require("fs");
   const route = fs.readFileSync(path.join(__dirname, "..", "src", "app", "api", "me", "home", "route.ts"), "utf8");
   const on = route.slice(route.indexOf('if (flag === "on")'), route.indexOf('} else if (flag === "shadow"'));
   assert.match(on, /home\(req, session, sw, true\)/, "the cards read is timed on the request's stopwatch");
   assert.match(on, /return \(await home\(req, session, stopwatch\("home"\), false\)\)\.res;/, "its fallback on a fresh one, and returned there");
+  // The shadow (the fourth review's): its cards read isn't timed, and today's read after it is on a fresh stopwatch, so its first step
+  // doesn't hold the cards read.
+  const shadow = route.slice(route.indexOf('} else if (flag === "shadow"'), route.indexOf("return (await home(req, session, sw, false)).res;"));
+  assert.match(shadow, /home\(req, session, null, true\)/, "the shadow's cards read isn't timed");
+  assert.match(shadow, /const today = await home\(req, session, stopwatch\("home"\), false\);/, "today's read after it on a fresh one");
+  assert.doesNotMatch(shadow, /home\(req, session, sw, false\)/, "never on the request's");
 });
 
 test("the engine's hash covers what a card's code imports wherever it lives, from the script's own folder, and never fails quietly", () => {
