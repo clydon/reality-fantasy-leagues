@@ -59,8 +59,9 @@ export function refuseWhileCatchingUp(state: LeagueState, playerId: string | nul
  * the season, not about a league. After this person's reveal in `fromLeagueId` moved their mark from
  * `prev` to `n`, the same reveal in every other linked league they're in:
  *   - where they're catching up: only if that league was at the same mark (in step) -- one episode at
- *     a time, or to its latest on a jump. A league they're catching up in at a different mark keeps
- *     its own, so a reveal elsewhere can never carry them past the week they've watched.
+ *     a time, or to its latest on a jump, never past an episode whose results it lacks. A league they're
+ *     catching up in at a different mark keeps its own, so a reveal elsewhere can never carry them past
+ *     the week they've watched.
  *   - where they haven't chosen a start yet: nothing (the late-join step asks them).
  *   - anywhere else: forward to n, as linked leagues always have.
  */
@@ -84,20 +85,30 @@ export async function revealAcrossGroup(userId: string, fromLeagueId: string, pr
     // elsewhere never carries them past either.
     const G = StateLogic.GhostLogic;
     if (G.needsTeam(r.state, playerId) || (G.draftsTogether(r.state) && !G.draftDone(r.state))) continue;
-    const seen: number = r.results_seen_through ?? (late.startEpisode as number) - 1;
+    const seen = await lateMark(userId, id, r.state, late.startEpisode as number, r.results_seen_through);
     if (prev === null || seen !== prev) continue;
     const latest = StateLogic.SpoilerLogic.latestWithResults(r.state);
-    const to = jump ? latest : Math.min(n, latest);
+    let to = jump ? latest : Math.min(n, latest);
+    // Never past an episode whose results this game lacks (a hole below its latest: season-episodes.ts refuseHole, 2026-12-15),
+    // each one it would pass (the second review, 2026-12-18: a jump to the latest carried it over a hole below): it stops before the
+    // first, and its own Reveal says the results aren't in. A game reading a sport's stats has them as its games finish.
+    if (!StateLogic.StatsLogic.readsGames(r.state)) {
+      for (let k = seen + 1; k <= to; k++) {
+        const ep = (r.state as LeagueState).episodes.find((e) => e.number === k);
+        if (!ep || !StateLogic.episodeHasResults(ep)) {
+          to = k - 1;
+          break;
+        }
+      }
+    }
     if (to <= seen) continue;
-    // Never past an episode whose results this game lacks (a hole below its latest: season-episodes.ts refuseHole, 2026-12-15): it
-    // keeps its mark, and its own Reveal says the results aren't in. A game reading a sport's stats has them as its games finish.
-    const ep = (r.state as LeagueState).episodes.find((e) => e.number === to);
-    if (!StateLogic.StatsLogic.readsGames(r.state) && (!ep || !StateLogic.episodeHasResults(ep))) continue;
     await markResultsSeen(userId, id, to);
+    // As markRevealed: the seat follows the lowest mark on it (a team two people share), forward only.
+    const seat = (await seatMark(pool, id, playerId, (late.startEpisode as number) - 1)) ?? to;
     await withLeagueLock(id, async (s, client) => {
-      StateLogic.GhostLogic.markCaughtUp(s, playerId, to);
+      StateLogic.GhostLogic.markCaughtUp(s, playerId, seat);
       const lj = StateLogic.GhostLogic.lateJoinOf(s, playerId);
-      if (lj) lj.seenThrough = to;
+      if (lj && !((lj.seenThrough ?? -1) >= seat)) lj.seenThrough = seat;
       // Its computer players keep pace with whoever reveals first, here as in its own reveal (found 2026-11-13: a game at its
       // own pace linked to the couch's others was only ever reached this way, so its computer players never moved).
       if (StateLogic.GhostLogic.ownPace(s)) await catchUpBots(client, id, s, to);

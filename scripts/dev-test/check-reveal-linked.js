@@ -18,6 +18,8 @@
 // The second review (2026-12-18), each case's states and marks put back after it: a seat with no start chosen is told to choose one
 // (both writes); seats with no mark of their own and the show behind their start (6, start 8) are where the write has them: Episode 8
 // is refused before any write, and one write for Episode 7 moves every game (the control offered Episode 7 again).
+// Then a jump to the latest in one game (the league's results-seen, jump): a linked game without Episode 8's results stops at 7, and
+// one whose seat riley shares at 9 keeps its seat at 9, still catching up.
 // Touches zt rows only and takes them down; refuses a non-local database. Shares the zt_nd couch: never run two at once.
 require("dotenv").config({ path: ".env.local", quiet: true });
 const { Pool } = require("pg");
@@ -178,6 +180,31 @@ async function main() {
         check(r.status === 200 && r.body.reveals.length === GAMES && !r.body.failed.length && r.body.reveals.every((x) => x.episode === 7 && x.next === 8), "one write for Episode 7 answers every game", { status: r.status, body: r.body });
         check((await weeks()).every((w) => w === 8) && (await follow()) === 7, "and moves every one: the control offers Episode 8 next, never 7 again", { weeks: await weeks(), follow: await follow() });
       } finally {
+        await putBack(kept6);
+      }
+
+      // Finding 3: a jump to the latest (classic's "jump to the latest episode", the league's results-seen with jump) in one game. A
+      // linked game without Episode 8's results stops at 7, never past its hole; a linked game whose seat is shared with someone at 9
+      // has alex's own mark at the latest, its seat's at 9 (the lowest on it), still catching up.
+      kept6 = await statesOf();
+      try {
+        const latest = S.SpoilerLogic.latestWithResults(kept6.get(ids[0]));
+        const holed8 = JSON.parse(JSON.stringify(kept6.get(ids[1])));
+        const ep8 = holed8.episodes.find((e) => e.number === 8);
+        for (const k of ["events", "scoringEvents", "exiled", "roles", "groups", "props"]) if (Array.isArray(ep8[k])) ep8[k] = [];
+        ep8.noExit = false;
+        await pool.query("UPDATE leagues SET state = $2 WHERE id = $1", [ids[1], holed8]);
+        const pid2 = await seatOf(ids[2]);
+        await pool.query("INSERT INTO league_memberships (league_id, user_id, player_id, role, seat_slot, results_seen_through) VALUES ($1, $2, $3, 'member', 1, 9)", [ids[2], fx.users.riley, pid2]);
+        check(latest > 9, "the season's latest is past Episode 9, to jump to", latest);
+        r = await alex.call("POST", `/api/leagues/${ids[0]}/results-seen`, { through: latest, jump: true });
+        const at = await Promise.all(ids.map(markOf));
+        const s2 = (await pool.query("SELECT state FROM leagues WHERE id = $1", [ids[2]])).rows[0].state;
+        const lj2 = s2.players.find((p) => p.id === pid2).lateJoin;
+        check(r.status === 200 && at[0] === latest && at[1] === 7, "a jump in one game: a linked game without Episode 8's results stops at 7", { status: r.status, body: r.body, marks: at, latest });
+        check(at[2] === latest && lj2.seenThrough === 9 && lj2.catchingUp === true, "a linked game's shared seat follows its lowest mark (9), still catching up", { mark: at[2], lateJoin: lj2, latest });
+      } finally {
+        await pool.query("DELETE FROM league_memberships WHERE league_id = $1 AND user_id = $2", [ids[2], fx.users.riley]);
         await putBack(kept6);
       }
     }
