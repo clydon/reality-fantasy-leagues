@@ -35,6 +35,8 @@ Vercel paused the team for its free CPU limit on 2026-12-17 (every page 402 `DEP
   `API_KEY` to the app server's `LLM_BROWSER_API_KEY`, machine to machine, never shown (backups `*.bak-2026-12-18`, root only).
   Checked: the bot's call to `/api/cron/bot-research` answers 200; the site's key gets 422 from the bot's `/ask` (accepted, nothing ran).
 - **Restarts:** Caddy holds a request up to 15 s while the app restarts (`lb_try_duration`), and exit 143 (SIGTERM) counts as clean.
+- **Slimmed, 2026-12-17:** 42 games that name nobody lost their stored roster (34.9 MB; PLAN-settle-once step 1), after a backup
+  (`backups/prod-2026-12-17`). The small machine's cold Home reads had taken 17 to 35 s, parsing those rosters on 1/8 of a core.
 - **Open:** the preview service (`preview.gameyourshow.com`) is still Vercel's, paused; deploys are by hand until a GitHub Action
   does them; the Arm machine when Oracle has one.
 

@@ -1,6 +1,6 @@
 # Plan: settle once, read many
 
-> **Status (2026-12-17): step 1 live; its script on production waits on the user.** Asked for by the user the day Vercel's free CPU ran out ("yes, push the
+> **Status (2026-12-17): step 1 done: live, and production's 42 games slimmed (34.9 MB) on the user's word.** Asked for by the user the day Vercel's free CPU ran out ("yes, push the
 > fixes and write up the redesign plan"; before it: "consider the user's intent (and the app's intent) because we could redesign how things
 > are done. I'm open to drastic changes as long as the app's overall vision remains"). The first fixes are live (d46ee7dc, [HOSTING.md](HOSTING.md)'s
 > Changelog 2026-12-17); so is step 0.1, the restore fix (a283be9d, pushed with this plan: "yes, push the restore fix and plan, then start
@@ -132,6 +132,11 @@ the clipboard). The real run waits on the user's word, after a fresh backup.
 402 `DEPLOYMENT_DISABLED`), so step 1 isn't live until the team can deploy again (Pro is the user's call) and that commit is built. The
 dry run on production ran (the user's Copy + Enter): **42 games to slim, 34.9 MB, none kept** (19 Call it, 19 Pick'em, 2 over/unders,
 a Next drive, a 4th quarter). Slim only once step 1's code is live: the code before it would show those games without their people.
+
+**Done, 2026-12-17 night** (the user: "then lets continue with the slimming"): production by then ran on Oracle's free machine with
+step 1's code (docs/DEPLOY.md). `.session-loop/backup-and-slim.ps1`, one Copy + Enter: a read-only backup (`backups/prod-2026-12-17`:
+78 leagues, 29 seasons), then `slim-rosters.js --apply`: **42 games slimmed, 34.9 MB, none kept.** No errors or 5xx after it. On the
+small machine (1/8 of a core guaranteed) cold Home reads had taken 17 to 35 s: the slimmed states are what it parses now.
 
 ## Step 2. One call per screen, pages as plain files (medium to large)
 
