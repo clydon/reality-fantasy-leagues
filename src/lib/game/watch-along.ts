@@ -161,6 +161,17 @@ export const BEAT_MS = 20_000;
 export const PAUSED_BEAT_FOR_MS = 10 * 60_000;
 /** The running poll writes its heartbeat only when the last is older than this (a read otherwise). */
 export const BEAT_WRITE_MS = 15_000;
+
+// ---------- live nights (docs/PLAN-settle-once.md step 4a; src/lib/server/night.ts) ----------
+
+/** The night's ask: how often while someone else on the couch is watching the episode along (or a together session's 3 s)... */
+export const NIGHT_OTHERS_MS = 5000;
+/** ...and running alone: what's new then is only what someone not watching along writes (a chat line, research's results). */
+export const NIGHT_ALONE_MS = 15_000;
+/** Read the night again at least this often while the clock runs, whatever the version says (a moment the reads didn't name). */
+export const NIGHT_READ_MS = 60_000;
+/** Who's on rides along with the ask this often (someone's heartbeat running out moves no version). */
+export const NIGHT_ON_MS = 30_000;
 /**
  * About how much of a live airing is the show itself (US TV runs 13 to 18 minutes of ads an hour): joining the live airing with
  * nobody on the couch to follow starts the clock this share of the way from airtime, a little behind the show rather than ahead of

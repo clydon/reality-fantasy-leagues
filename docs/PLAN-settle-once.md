@@ -6,6 +6,8 @@
 > Changelog 2026-12-17); so is step 0.1, the restore fix (a283be9d, pushed with this plan: "yes, push the restore fix and plan, then start
 > step 1"). **Step 1 is live** (d389093c, pushed on the user's "yes, push step 1, then run the dry run"); slimming the games already made
 > on production waits on the user's word after the dry run (Step 1's "Where it stands"). Step 0.2 and 0.3 and the decisions at the end wait too.
+> **Step 4a is built** (branch `live-nights`, 2026-12-18, "start step 4"): not pushed. It waits on the user's word, migration 0479 rehearsed on
+> a Neon branch, and the 15 s decision below. Step 4's "4a, as built" has what it does and its numbers.
 
 **In one line:** a game is scored when something happens in it, and every look after that reads the answer.
 
@@ -241,6 +243,36 @@ connections not billed: their pricing page, 2026-12-17). If it's down, 4a carrie
 
 **Proof:** the walk of a whole night on the tape with three phones, one of them twenty minutes behind, every line arriving at its moment;
 CPU for the night under its budget. **Back out:** a flag; the old polls stay.
+
+### 4a, as built (branch `live-nights`, 2026-12-18)
+
+- **Versions:** migration 0479's `room_versions (season_id, couch_id, v)`, moved by triggers on what's said (`watch_reactions`), called
+  (`show_calls`, its answers and what was said of it), scored (`live_results`, its taps and marks), the show's chat (the badge) and who's on (a
+  session starting, pausing, moving, joining or leaving). A heartbeat (`seen_at`), a solo watcher's row and a league's chat move nothing. A
+  season's own row (couch all zeros) moves for research's results, and for scoring once research is in for the episode (W6's marks).
+- **The ask:** `GET /api/night/[seasonId]/[n]?t=` (night.ts). The ticket is HMAC-signed with a key made from BETTER_AUTH_SECRET: who, the
+  couch, the season and episode, an hour. It reads one row; `beat=1` carries the heartbeat every 20 s, `on=1` who's on every 30 s.
+- **Next moments:** watchRead and callsRead hand out the ticket and the version (read before their data). They also hand out `next`, the
+  next moment their answer changes with nothing written. On your clock: a line said ahead of you (the couch's 30 s after it), scoring's moments,
+  a call opening, closing or decided. On the wall's: a call's Undo passing, research turning final. Generous: an extra moment costs one read.
+- **The phone:** asks every 5 s while someone else on the couch is on the episode, every 15 s running alone. Paused alone, it asks every 20 s
+  for ten minutes, the heartbeat that keeps you in who's on, then stops. It reads again when the version moves (the reactions, the calls and
+  the badge), at a read's next moment (a timer set for it, so a line lands on its second), or a minute on while it runs. Together's 3 s loop
+  asks first and reads only then. The badge's 30 s poll stands down while a watch along asks.
+- **Back out:** `NIGHT_ASK=off` on the server. The reads hand out no ticket, so phones poll as before; one asking already gets 404 and goes back.
+- **Measured** (local, a production build, 58 warm calls each): a read is 15.3 ms of CPU, calls 16.7, the badge 7.0, an ask 2.4 (3.0 with the
+  heartbeat and who's on). check-night-asks.js, three phones for three minutes, one twenty minutes behind, per phone a minute: the polls made 12
+  reads, 7.3 calls reads and 1.7 badge reads; the asks make 12 asks, 1.3 to 2.3 reads, 1.3 to 1.7 calls reads and 1 to 1.3 badge reads.
+  Together (`--together`), 20 asks, about 2.5 reads, 2 to 4 calls reads, against the polls' 20 reads and 7.5 calls reads. So a phone watching
+  along costs about 93 ms of CPU a minute, not 317: a couch of three for three hours, about 50 s, under the minute the targets ask.
+- **On time:** lines said ahead of you reach you on the second they're due (the polls ran 2 to 4 s late). Together, a line, a pause and a resume
+  reach the others within 5 s. A line said behind you still never reaches you: it's for whoever watches next, as with the polls.
+- **Decisions:** 15 s alone is built as the plan recommends and waits on the user's word (`NIGHT_ALONE_MS`, one constant). Paused alone keeps
+  its heartbeat for ten minutes (who's on would otherwise drop a paused watcher after 45 s), where the plan said nothing at all.
+- **Checks:** tests/night.test.js (the ticket, the helpers, every trigger, rolled back) and scripts/dev-test/check-night-asks.js (solo and
+  `--together`). check-new-watch-along.js's API half passes; its browser half is behind the watch along's redesigns (BACKLOG 489).
+- **Left:** migration 0479 rehearsed on a Neon branch, then the release; production's numbers a week on; the sports live view's own polls
+  (BACKLOG 488); 4b.
 
 ## Step 5. Big rosters in drafts (when a couch drafts one)
 

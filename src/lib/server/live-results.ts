@@ -193,8 +193,14 @@ export async function markResults(seasonId: string, n: number, couchId: string |
  * airing to go on, it's taken as final.
  */
 export async function researchEarly(seasonId: string, n: number, now = Date.now()): Promise<boolean> {
+  const finalAt = await researchFinalAt(seasonId, n);
+  return finalAt !== null && now < finalAt;
+}
+
+/** When research's word on episode n turns final (ms since 1970: noon the day after it aired, final-results.js), or null with no airing. */
+export async function researchFinalAt(seasonId: string, n: number): Promise<number | null> {
   const finalAt = finalAtOf((await seasonSchedules([seasonId])).get(seasonId))(n);
-  return !!finalAt && now < Date.parse(finalAt);
+  return finalAt ? Date.parse(finalAt) : null;
 }
 
 /**

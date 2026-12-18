@@ -29,7 +29,9 @@ import { isUuid, type SessionUser } from "./auth-helpers";
 import { requireCouch } from "./couches";
 import { HttpError, pool } from "./db";
 import { seenThrough } from "./guard";
-import { couchResults, groupsAt, researchEarly, scoreBook } from "./live-results";
+import { LATE_MS } from "@/lib/game/watch-along";
+import { couchResults, groupsAt, researchEarly, researchFinalAt, scoreBook } from "./live-results";
+import { firstAfter, type NightNext } from "./night";
 import { notifyShowCall } from "./push-events";
 import { DEFAULT_RUNTIME_MIN, seasonSchedules } from "./schedule";
 import { watchAccess } from "./watch-along";
@@ -251,6 +253,8 @@ export interface CallsRead {
   calls: CallView[];
   /** Calls tonight: each person's right calls among the decided ones you may see. */
   tally: { who: string; name: string; you: boolean; points: number }[];
+  /** When this answer next changes with nothing written (night.ts, PLAN-settle-once step 4a): read again then. */
+  next?: NightNext;
 }
 
 /**
@@ -261,7 +265,22 @@ export async function callsRead(user: SessionUser, seasonId: string, couchId: st
   if (!isUuid(seasonId)) throw new HttpError(404, "Season not found");
   const { n, couch, aired, before } = await callAccess(user, seasonId, couchId, nIn, now);
   const at = before || q.at === undefined || q.at === null || q.at === "" ? null : Math.min(msParam(q.at, "at"), aired);
-  const [results, where, early, endMs] = await Promise.all([before ? Promise.resolve([]) : resultsFor(seasonId, n, couch, user.id), progress(user.id, seasonId, n), researchEarly(seasonId, n), endOf(seasonId, n)]);
+  const [results, where, finalAt, endMs, soon] = await Promise.all([
+    before ? Promise.resolve([]) : resultsFor(seasonId, n, couch, user.id),
+    progress(user.id, seasonId, n),
+    researchFinalAt(seasonId, n),
+    endOf(seasonId, n),
+    // A call someone on the couch made in the last few seconds reaches you once its Undo has passed (below): when that is.
+    at !== null && couch
+      ? pool.query<{ t: string | null }>(
+          `SELECT (extract(epoch FROM min(created_at)) * 1000)::text AS t FROM show_calls
+            WHERE season_id = $1 AND episode = $2 AND couch_id = $3 AND made_by <> $4 AND created_at > now() - interval '10 seconds'`,
+          [seasonId, n, couch, user.id]
+        )
+      : Promise.resolve(null),
+  ]);
+  // researchEarly's rule, on the final time read once.
+  const early = finalAt !== null && Date.now() < finalAt;
   const opts = decideAt(endMs, at, where.seen);
   const point = { atMs: at, started: where.started };
   // Before it airs: no offers (nothing's on yet), the cast as the episode before ended.
@@ -287,11 +306,15 @@ export async function callsRead(user: SessionUser, seasonId: string, couchId: st
   const nameOf = (who: string, name: string | null) => (who.startsWith("bot:") ? `Computer ${who.slice(4)}` : name ?? "Someone");
   const views: CallView[] = [];
   const decided: { id: string; decision: Decision }[] = [];
+  // The moments on your clock the answer changes at (night.ts): each call's opening, closing and decision.
+  const moments: number[] = [];
   for (const r of rows) {
     const call = asCall(r);
     const mine = r.made_by === user.id;
     const all = answers.rows.filter((a) => a.call_id === r.id && !a.taken_back_at);
     const d = decisionOf(call, results, r.research, said.rows.filter((s) => s.call_id === r.id).map((s) => ({ userId: s.user_id, answer: s.answer, confirmedAt: msOf(s.confirmed_at), atMs: s.at_ms })), early, opts);
+    moments.push(r.made_at_ms, closesAtMs(call));
+    if (d.atMs != null) moments.push(d.atMs);
     // It reaches you once you've seen the episode (research's word only then), or once your clock passes the moment it was scored;
     // decided at your point, it's closed for answers (nobody calls what they've seen).
     const reached = d.answer != null && (where.seen || (d.atMs != null && at != null && at >= d.atMs));
@@ -332,7 +355,14 @@ export async function callsRead(user: SessionUser, seasonId: string, couchId: st
   }
   const names = new Map(answers.rows.map((a) => [a.who, { name: nameOf(a.who, a.name), you: a.user_id === user.id }]));
   const t = tally(decided, answers.rows.map((a) => ({ callId: a.call_id, userId: a.who, answer: a.answer, takenBack: !!a.taken_back_at })));
-  return { offers, people, out: [...goneAt(results, where.seen ? Infinity : at ?? 0)], calls: views, tally: t.map((x) => ({ who: x.userId, name: names.get(x.userId)?.name ?? "Someone", you: !!names.get(x.userId)?.you, points: x.points })) };
+  // Next (night.ts): on your clock, a call's moments and scoring's (each tap's, and the couch's LATE_MS after), the episode's end;
+  // on the wall's, a call just made reaching you after its Undo, research's word turning final.
+  const taps = results.flatMap((r) => r.taps.filter((tap) => !tap.takenBack).flatMap((tap) => [tap.at, tap.at + LATE_MS]));
+  const next: NightNext = {
+    ms: at === null ? null : firstAfter([...moments, ...taps, endMs], at),
+    wall: firstAfter([soon?.rows[0]?.t ? Number(soon.rows[0].t) + 10_000 + 250 : null, early ? finalAt : null], now.getTime()),
+  };
+  return { offers, people, out: [...goneAt(results, where.seen ? Infinity : at ?? 0)], calls: views, tally: t.map((x) => ({ who: x.userId, name: names.get(x.userId)?.name ?? "Someone", you: !!names.get(x.userId)?.you, points: x.points })), next };
 }
 
 export interface MakeBody {

@@ -24,6 +24,7 @@ import { gifFrom, type GifSource } from "./gifs";
 import { EVERYTHING, seenThrough, sharesSql } from "./guard";
 import { liveGames, type LiveGames } from "./live-games";
 import { liveResultsRead, liveResultsVersion, type LiveSeen, type LiveView } from "./live-results";
+import { firstAfter, roomVersion, signTicket, type NightNext, type NightStart } from "./night";
 import { DEFAULT_RUNTIME_MIN, latestAired, seasonSchedules, upNext, type SeasonSchedule } from "./schedule";
 import { seasonHeaders, type SeasonHeader } from "./show-space";
 import { planById, inPlan, type PlanHow, type WatchPlan } from "./watch-plans";
@@ -144,6 +145,10 @@ export interface WatchRead {
   rv?: string;
   /** With the results: your games on the couch as a draft of tonight from them (live-games.ts), and your points from each. */
   games?: LiveGames | null;
+  /** The night's ask (night.ts, PLAN-settle-once step 4a): a ticket and the room's version as this read saw it; none while it's off. */
+  night?: NightStart;
+  /** When this read's answer next changes with nothing written (night.ts): what's already said reaching you, scoring's moments. */
+  next?: NightNext;
 }
 
 /** Someone on the couch watching along right now, for the hub's On now (any of the couch's shows). */
@@ -370,6 +375,8 @@ export async function watchRead(
   const at = q.at === undefined || q.at === null || q.at === "" ? 0 : msParam(q.at, "at");
   // Exclusive: what's after `since` (-1, or nothing: from the start).
   const since = q.since === undefined || q.since === null || q.since === "" ? -1 : Number(q.since) === -1 ? -1 : msParam(q.since, "since");
+  // The night's version, read before anything it covers (night.ts): whatever's written after it moves it past what the phone has.
+  const version = isUuid(seasonId) ? roomVersion(seasonId, couchId && isUuid(couchId) ? couchId : null) : null;
   const ctx = await context(user, seasonId, couchId, now, !!q.open);
   const may = mayWatch(n, { mark: ctx.mark, latestAired: ctx.latest, next: ctx.next, live: ctx.live });
   if (!may.ok) throw new HttpError(may.status, may.error);
@@ -385,6 +392,8 @@ export async function watchRead(
   const mineThrough = aired === null ? -1 : Math.min(at, aired);
   const { rows: follow } = await pool.query("SELECT following, private FROM show_follows WHERE user_id = $1 AND season_id = $2", [user.id, seasonId]);
   const you = { following: !!follow[0]?.following, private: !!follow[0]?.private, seen: n <= ctx.mark };
+  const ticket = signTicket({ u: user.id, c: ctx.couch, s: seasonId, n, w: !!ctx.couch && ctx.others && ctx.member });
+  const night = ticket && version ? { ticket, v: await version } : undefined;
   const base = {
     seasonId,
     episode: n,
@@ -397,9 +406,10 @@ export async function watchRead(
     gifs,
     now: await others,
     ...(together ? { together: await together } : {}),
+    ...(night ? { night } : {}),
   };
   const scoring = typeof q.rv === "string";
-  if (mineThrough < 0) return { ...base, through: -1, reactions: [], pins: q.open ? [] : null, count: q.open ? 0 : null, people: q.open ? [] : null, ...(scoring ? { results: [], rv: "", games: null } : {}) };
+  if (mineThrough < 0) return { ...base, through: -1, reactions: [], pins: q.open ? [] : null, count: q.open ? 0 : null, people: q.open ? [] : null, ...(scoring ? { results: [], rv: "", games: null } : {}), ...(night ? { next: { ms: null, wall: null } } : {}) };
 
   // Yours on this couch (or on none, alone), and the couch's people's; each through its own moment. Watching together, what the
   // session's people said in it (since it began, while they're in it) comes through your clock, as yours does: the same clock.
@@ -409,7 +419,7 @@ export async function watchRead(
       (r.user_id = $3 AND r.couch_id IS NOT DISTINCT FROM $4::uuid AND r.runtime_ms <= $6)
       OR (${COUCH_MATE("$4::uuid", "$3")} AND ((${sharesSql("reactions", "r.user_id", "r.season_id")} AND r.runtime_ms <= $7)
         OR (${sharesSql("play", "r.user_id", "r.season_id")} AND r.runtime_ms <= $6 AND ${SAID_TOGETHER("$8::uuid")})))) AND r.runtime_ms > $5`;
-  const [{ rows }, pins, left, results] = await Promise.all([
+  const [{ rows }, pins, left, results, saidAhead, scoredAhead] = await Promise.all([
     pool.query(
       `SELECT * FROM (
          SELECT r.id, r.runtime_ms, r.user_id, left(split_part(COALESCE(NULLIF(trim(u.name), ''), u.username), ' ', 1), 15) AS name, r.kind, r.text, r.gif, r.created_at
@@ -437,7 +447,11 @@ export async function watchRead(
     // Community scoring, when the poll asks: what's been scored through your clock (the couch's 30 s behind it; your together
     // session's at once), or nothing new while the version it has holds.
     scoring ? scoredFor(user.id, seasonId, n, ctx.couch, { at: mineThrough, session: mate?.id ?? null, end: runtimeOf(ctx.schedule, n) * 60_000 }, q.rv as string) : Promise.resolve(null),
+    // The night's next moments (night.ts): only for a phone that asks the night, so only with a ticket.
+    night ? saidNext(seasonId, n, user.id, ctx.couch, mineThrough, through, mate?.id ?? null) : Promise.resolve([]),
+    night && scoring ? scoredNext(seasonId, n) : Promise.resolve([]),
   ]);
+  const end = runtimeOf(ctx.schedule, n) * 60_000;
   return {
     ...base,
     through,
@@ -446,7 +460,40 @@ export async function watchRead(
     count: left?.count ?? null,
     people: left?.people ?? null,
     ...(results ?? {}),
+    ...(night ? { next: { ms: firstAfter([...saidAhead, ...scoredAhead, ...(scoring ? [end] : [])], mineThrough), wall: null } } : {}),
   };
+}
+
+/**
+ * The moments on your clock (ms into the episode) at which something already said on the episode reaches you, the nearest of each
+ * kind: the couch's LATE_MS after its moment, yours and your together session's at theirs (watchRead's scope). Only times, so the
+ * phone knows when to read and nothing is spoiled.
+ */
+async function saidNext(seasonId: string, n: number, me: string, couch: string | null, mineThrough: number, through: number, session: string | null): Promise<number[]> {
+  const { rows } = await pool.query<{ couch: number | null; near: number | null }>(
+    `SELECT min(r.runtime_ms) FILTER (WHERE ${COUCH_MATE("$4::uuid", "$3")} AND ${sharesSql("reactions", "r.user_id", "r.season_id")} AND r.runtime_ms > $6) AS couch,
+            min(r.runtime_ms) FILTER (WHERE r.runtime_ms > $5 AND ((r.user_id = $3 AND r.couch_id IS NOT DISTINCT FROM $4::uuid)
+              OR (${COUCH_MATE("$4::uuid", "$3")} AND ${sharesSql("play", "r.user_id", "r.season_id")} AND ${SAID_TOGETHER("$7::uuid")}))) AS near
+       FROM watch_reactions r
+      WHERE r.season_id = $1 AND r.episode = $2 AND r.kind IN ('text', 'gif')`,
+    [seasonId, n, me, couch, mineThrough, through, session]
+  );
+  const r = rows[0];
+  return [r?.couch != null ? Number(r.couch) + LATE_MS : null, r?.near != null ? Number(r.near) : null].filter((x): x is number => x !== null);
+}
+
+/**
+ * The moments on any clock at which community scoring's answer could change for someone on the episode: each tap's moment, and
+ * LATE_MS after it (the couch's taps reach you then; once research is in, any couch's marks time its results: W6). Generous: an
+ * extra moment costs the phone one read.
+ */
+async function scoredNext(seasonId: string, n: number): Promise<number[]> {
+  const { rows } = await pool.query<{ m: number }>(
+    `SELECT DISTINCT t.runtime_ms AS m FROM live_results r JOIN live_result_taps t ON t.result_id = r.id
+      WHERE r.season_id = $1 AND r.episode = $2 AND t.taken_back_at IS NULL`,
+    [seasonId, n]
+  );
+  return rows.flatMap((r) => [Number(r.m), Number(r.m) + LATE_MS]);
 }
 
 /** Community scoring's part of the read: their version now, and the results only when it isn't the one the poll has. */

@@ -22,6 +22,10 @@ import {
   moveClock,
   moveLag,
   namesLine,
+  NIGHT_ALONE_MS,
+  NIGHT_ON_MS,
+  NIGHT_OTHERS_MS,
+  NIGHT_READ_MS,
   NO_LAG,
   nowLine,
   offsetText,
@@ -44,6 +48,8 @@ import {
 } from "@/lib/game/watch-along";
 import { airTime } from "../clock";
 import {
+  nightApi,
+  nightWatching,
   togetherApi,
   useAfterSave,
   useAfterWatching,
@@ -51,6 +57,7 @@ import {
   useRedditEpisode,
   useRedditPick,
   useRefreshBingo,
+  useRefreshChatBadge,
   useWatchCard,
   watchApi,
   watching,
@@ -81,6 +88,7 @@ import { Layer } from "../ui/live-layer";
 import { SportLiveForEpisode, REDDIT_DELAY, useRedditPacer, useRedditText } from "../sports/live-view";
 import { ChatCallLine, ChatDivider, ChatFilterPanel, ChatPane, CouchPlate, FilterSwitch, MyBubble, RedditChatLine, RedditPaceRow, RedditThreads, Seam, useChatScroll, useRedditOff, useSplit, type CallLineStatus } from "../ui/live-chat";
 import type { RedditComment } from "@/lib/server/reddit";
+import type { NightNext, NightStart } from "@/lib/server/night";
 import { Btn } from "../ui/parts";
 import { GifSheet } from "../ui/gif-sheet";
 import { Sheet } from "../ui/sheet";
@@ -450,6 +458,45 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
   });
   const joinedId = tg?.you ? tg.id : null;
 
+  // Live nights (docs/PLAN-settle-once.md step 4a; night.ts): one cheap ask in place of the polls, once the reads hand out a ticket.
+  // The ticket and the room's version as the last read had them; the version the reads (reactions, calls, the badge) were last
+  // all brought up to; when each read's answer next changes on its own; when each was last read, and the heartbeat and who's on
+  // last sent and asked. Off for good once the server says the ask is (NIGHT_ASK=off): back to the polls.
+  const nightRef = useRef<NightStart | null>(null);
+  const knownV = useRef<string | null>(null);
+  const watchNext = useRef<NightNext | null>(null);
+  const callsNext = useRef<NightNext | null>(null);
+  const lastRead = useRef(0);
+  const lastCalls = useRef(0);
+  const lastBeat = useRef(0);
+  const lastOn = useRef(0);
+  const [nightOn, setNightOn] = useState(false);
+  const [nightOff, setNightOff] = useState(false);
+  const nightMode = nightOn && !nightOff;
+  const nightModeRef = useRef(nightMode);
+  const watchersRef = useRef(watchers);
+  useEffect(() => {
+    nightModeRef.current = nightMode;
+    watchersRef.current = watchers;
+  });
+  const nightTickRef = useRef<(session: string | null, runs: boolean, readWatch: () => Promise<void>) => Promise<void>>(async () => {});
+  /** How long until a read's next moment comes (your clock reaching it while it runs, or the wall's), or null for none. */
+  const nightSoon = (runs: boolean): number | null => {
+    const wall = Date.now();
+    const at = clockAt(clockRef.current, wall);
+    const waits = [watchNext.current, callsNext.current].flatMap((x) => (x ? [runs && x.ms !== null ? x.ms - at : null, x.wall !== null ? x.wall - wall : null] : []));
+    const ok = waits.filter((d): d is number => d !== null);
+    // A little past it, so the clock has reached it when the tick reads.
+    return ok.length ? Math.max(50, Math.min(...ok) + 25) : null;
+  };
+  const nightSoonRef = useRef(nightSoon);
+  /** The own watch along's loop, rescheduled when a read outside it brings a sooner next moment (a jump, a write, the open). */
+  const nightRearm = useRef<() => void>(() => {});
+  useEffect(() => {
+    nightSoonRef.current = nightSoon;
+  });
+  const refreshBadge = useRefreshChatBadge();
+
   const seeWatchers = useCallback(
     (list: Watcher[] | undefined) => {
       if (list) setWatchers({ list: list.filter((w) => w.episode === n), at: Date.now() });
@@ -506,6 +553,15 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
         const r = await watchApi.read(seasonId, couchId, n, at, from, open, !open && !!couchId, s ? { id: s.id, version: open ? null : s.version } : null, open ? "" : rvRef.current);
         if (id !== loads.current) return;
         if (open) quietUntil.current = Date.now() + 4000;
+        // The night's ask (step 4a): a fresh ticket each read, the version the first read saw, when this one next changes.
+        if (r.night) {
+          nightRef.current = r.night;
+          if (knownV.current === null) knownV.current = r.night.v;
+          setNightOn(true);
+        }
+        watchNext.current = r.next ?? null;
+        lastRead.current = Date.now();
+        nightRearm.current();
         if (r.results !== undefined) {
           if (r.results !== null) setResults(r.results);
           if (r.games) setGames(r.games);
@@ -552,14 +608,15 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
     if (b.clock.since !== null && !b.ad) toast(`Carried on at ${runtimeText(at)}, as if you'd kept watching`, { undo: () => setSheet("time"), label: "Change" });
   }, []);
 
-  // While the clock runs (and the tab's in front): what's new, every few seconds. (Together, the session's own loop asks.)
+  // While the clock runs (and the tab's in front): what's new, every few seconds. (Together, the session's own loop asks; with the
+  // night's ask, its loop below.)
   useEffect(() => {
-    if (!running || together) return;
+    if (!running || together || nightMode) return;
     const t = setInterval(() => {
       if (document.visibilityState === "visible") void load(clockAt(clockRef.current, Date.now()), false);
     }, POLL_MS);
     return () => clearInterval(t);
-  }, [running, load, together]);
+  }, [running, load, together, nightMode]);
 
   // Remember where you are, so closing and coming back carries on there: the clock itself (running, it runs on while you're away),
   // and, for the app's return bar (watch-return.tsx), that this one's going.
@@ -603,7 +660,7 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
   // Paused (or in an ad break), it says it's still open every 20 s for ten minutes, then drops out of who's on now until it runs.
   // Coming back to the tab (or the page back from the browser's cache, after closing it sent you off) says so at once.
   useEffect(() => {
-    if (!couchId || phase !== "on" || together) return;
+    if (!couchId || phase !== "on" || together || nightMode) return;
     const beat = () => watchApi.session(seasonId, couchId, n, { beat: true }).then((r) => seeWatchers(r.now), () => {});
     const onVisible = () => {
       if (document.visibilityState === "visible") void beat();
@@ -623,7 +680,7 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
       clearInterval(t);
       listen(false);
     };
-  }, [couchId, phase, clock.since, seasonId, n, seeWatchers, together]);
+  }, [couchId, phase, clock.since, seasonId, n, seeWatchers, together, nightMode]);
 
   // Closing it, or the page going away, takes you out of who's on now (else you'd drop out by your last heartbeat); together, out
   // of the session (its clock carries on for the rest).
@@ -713,8 +770,14 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
       if (stop) return;
       const quiet = Date.now() - active.current;
       const runs = phaseRef.current === "on" && clockRef.current.since !== null;
-      if (document.visibilityState === "visible" && (runs || quiet < TOGETHER_STOP_AFTER_MS)) await ask();
-      if (!stop) t = setTimeout(tick, runs || quiet < TOGETHER_SLOW_AFTER_MS ? TOGETHER_POLL_MS : TOGETHER_SLOW_MS);
+      if (document.visibilityState === "visible" && (runs || quiet < TOGETHER_STOP_AFTER_MS)) {
+        if (nightModeRef.current && nightRef.current) await nightTickRef.current(joinedId, runs, ask).catch(() => {});
+        else await ask();
+      }
+      const every = runs || quiet < TOGETHER_SLOW_AFTER_MS ? TOGETHER_POLL_MS : TOGETHER_SLOW_MS;
+      // With the night's ask, no later than the moment a read said something's due (a line, a call's moment).
+      const soon = nightModeRef.current ? nightSoonRef.current(runs) : null;
+      if (!stop) t = setTimeout(tick, soon === null ? every : Math.min(every, soon));
     };
     t = setTimeout(tick, TOGETHER_POLL_MS);
     // Back in front (or the page back from the browser's cache): still here, at once.
@@ -1018,10 +1081,14 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
 
   const loadCalls = useCallback(async () => {
     try {
-      setCalls(await showCallsApi.read(seasonId, couchId, n, clockAt(clockRef.current, wallClock())));
+      const r = await showCallsApi.read(seasonId, couchId, n, clockAt(clockRef.current, wallClock()));
+      setCalls(r);
+      callsNext.current = r.next ?? null;
+      nightRearm.current();
     } catch {
       // A show with no rulebook yet, or a moment out of reach: no calls this time.
     }
+    lastCalls.current = Date.now();
   }, [seasonId, couchId, n]);
   useEffect(() => {
     if (!makeAsked || makeDone.current || phase !== "on" || !sc) return;
@@ -1029,11 +1096,115 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
     setMakeOpen(true);
   }, [makeAsked, phase, sc]);
   useEffect(() => {
-    if (phase !== "on") return;
-    void loadCalls();
+    if (phase === "on") void loadCalls();
+  }, [phase, loadCalls]);
+  useEffect(() => {
+    if (phase !== "on" || nightMode) return;
     const t = setInterval(() => document.visibilityState === "visible" && void loadCalls(), 8000);
     return () => clearInterval(t);
-  }, [phase, loadCalls]);
+  }, [phase, loadCalls, nightMode]);
+
+  // Live nights (step 4a): one tick of the night's ask. The room's version (with the heartbeat every 20 s and who's on every 30 s);
+  // moved, everything read again (the reactions and results, the calls, the badge); else a read whose next moment has come (your
+  // clock reaching something already said, a call's moments, a call's Undo passing) or that's a minute old while the clock runs.
+  // A ticket to renew (401) or an ask that didn't get through: the night read again. Off (404): back to the polls.
+  const nightTick = async (session: string | null, runs: boolean, readWatch: () => Promise<void>) => {
+    const nt = nightRef.current;
+    if (!nt) return;
+    const wall = Date.now();
+    const at = clockAt(clockRef.current, wall);
+    const due = (x: NightNext | null) => !!x && ((x.ms !== null && at >= x.ms) || (x.wall !== null && wall >= x.wall));
+    let watchDue = due(watchNext.current) || (runs && wall - lastRead.current >= NIGHT_READ_MS);
+    const callsDue = due(callsNext.current) || (runs && wall - lastCalls.current >= NIGHT_READ_MS);
+    const beat = !!couchId && wall - lastBeat.current >= BEAT_MS;
+    const on = !!couchId && wall - lastOn.current >= NIGHT_ON_MS;
+    let moved = false;
+    try {
+      const a = await nightApi.ask(seasonId, n, { t: nt.ticket, beat, on, together: session });
+      if (beat) lastBeat.current = wall;
+      if (on) lastOn.current = wall;
+      if (a.now) seeWatchers(a.now);
+      moved = a.v !== knownV.current;
+    } catch (e) {
+      if ((e as { status?: number }).status === 404) {
+        setNightOff(true);
+        return;
+      }
+      watchDue = true;
+    }
+    if (moved || watchDue) await readWatch();
+    if (moved || callsDue) await loadCalls();
+    if (moved) {
+      refreshBadge(seasonId, couchId);
+      knownV.current = nightRef.current?.v ?? null;
+    }
+  };
+  useEffect(() => {
+    nightTickRef.current = nightTick;
+  });
+
+  // Your own watch along (together, the session's loop above asks): the room's version every 5 s while someone else on the couch
+  // is watching this episode along, every 15 s running alone, every 20 s paused alone for ten minutes (its heartbeat) and then
+  // not at all until the clock runs; back in front, at once.
+  useEffect(() => {
+    if (!nightMode || phase !== "on" || together) return;
+    let stop = false;
+    let busy = false;
+    let t: ReturnType<typeof setTimeout> | undefined;
+    const stoppedAt = clock.since === null ? Date.now() : null;
+    // The next tick: the ask's own pace, and no later than the moment a read said something's due (a line said ahead of you
+    // reaches you then, not at the next ask). `first`: a beat after opening (or the clock's start, stop or move), for the ask.
+    const schedule = (first = false) => {
+      if (stop) return;
+      const runs = clockRef.current.since !== null;
+      const others = watchersRef.current.list.some((w) => w.userId !== me);
+      const every = first ? NIGHT_OTHERS_MS : others ? NIGHT_OTHERS_MS : runs ? NIGHT_ALONE_MS : stoppedAt !== null && Date.now() - stoppedAt < PAUSED_BEAT_FOR_MS ? BEAT_MS : null;
+      const soon = nightSoonRef.current(runs);
+      const wait = every === null ? soon : soon === null ? every : Math.min(every, soon);
+      if (t) clearTimeout(t);
+      t = wait === null ? undefined : setTimeout(tick, wait);
+    };
+    const tick = async () => {
+      if (stop || busy) return;
+      busy = true;
+      const runs = clockRef.current.since !== null;
+      try {
+        if (document.visibilityState === "visible") await nightTickRef.current(null, runs, () => loadRef.current(clockAt(clockRef.current, Date.now()), false));
+      } catch {
+        // The next tick tries again.
+      } finally {
+        busy = false;
+      }
+      schedule();
+    };
+    schedule(true);
+    // A read outside the loop with a sooner next moment: the tick moves up (never while one's reading: it schedules after).
+    nightRearm.current = () => {
+      if (!stop && !busy) schedule();
+    };
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void tick();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("pageshow", onVisible);
+    return () => {
+      stop = true;
+      nightRearm.current = () => {};
+      if (t) clearTimeout(t);
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("pageshow", onVisible);
+    };
+  }, [nightMode, phase, together, clock.since, me]);
+
+  // The chat's badge stands down while the night's ask brings it (a chat line moves the version); closing reads it again.
+  useEffect(() => {
+    if (!nightMode || phase !== "on") return;
+    nightWatching.add(seasonId);
+    return () => {
+      nightWatching.delete(seasonId);
+      refreshBadge(seasonId, couchId);
+    };
+  }, [nightMode, phase, seasonId, couchId, refreshBadge]);
   /** A call write, then a fresh read; a refusal said quietly. */
   const callWrite = async (f: () => Promise<unknown>) => {
     if (callBusy) return false;

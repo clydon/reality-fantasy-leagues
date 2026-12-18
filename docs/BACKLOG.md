@@ -488,6 +488,13 @@ played ("was too long ago to change": the honour window), and check-sports-final
 Fix the first two's world, then say for the other two whether the check or the app is behind. PLAN-settle-once.md's Step 0. They need the
 recording in .ui-atlas/fixtures/espn. [S · checks]
 
+**489. check-new-watch-along.js is behind the watch along's redesigns** (found 2026-12-18 with PLAN-settle-once step 4a; the same on
+master's code). Its API half passes. Its browser half fails three checks on both: the end screen's "Reveal your scores first, no React with a
+GIF yet" (the end now offers Reveal Episode 4 and How was it?), "the screen let go" on Close (`window.__wake` has no "released"), and it stops
+at part 2's `[data-watch-left]`, gone since ad883994 (Rounds 2n and 2k), so watching together, the live airing and solo never run. Tonight's
+Watch along card (gone since d91c6807) now falls back to the watch along's address. Bring it up to today's screens, or say which of the three
+the app should still do. Meanwhile check-night-asks.js covers the night's asks, a line's timing and watching together. [S · checks]
+
 ### Small engine and server fixes
 
 **486. The spec doesn't know two settings real games have.** game-spec.test.js ("every league in the local database round-trips through its

@@ -63,7 +63,7 @@ import type { OnNow, Reaction, SessionWrite, TogetherAnswer, WatchCard, WatchRea
 import type { ScoreIt } from "@/lib/server/score-it";
 import type { CoveredRead, StageRead } from "@/lib/server/score-stage";
 import type { GifHit } from "@/lib/server/gifs";
-import type { Gif, TogetherChange, WatchMode } from "@/lib/game/watch-along";
+import type { Gif, TogetherChange, Watcher, WatchMode } from "@/lib/game/watch-along";
 import type { Profile } from "@/lib/server/profile";
 import type { SharePreset, Sharing } from "@/lib/sharing";
 import type { Note, ShowNotify } from "@/lib/server/notify-prefs";
@@ -642,10 +642,27 @@ export function useChatBadge(seasonId: string, couchId: string | null, reveal: n
     queryFn: () => get<{ unread: number; revealed?: string[] }>(chatUrl(seasonId, couchId as string, "/unread", query)),
     enabled: !!couchId,
     staleTime: 20_000,
-    refetchInterval: poll ? 30_000 : false,
+    // While a watch along on the season asks the night (step 4a), its version brings the badge (a chat line moves it): no poll.
+    refetchInterval: poll ? () => (nightWatching.has(seasonId) ? false : 30_000) : false,
     refetchIntervalInBackground: false,
   });
 }
+
+/**
+ * Live nights (docs/PLAN-settle-once.md step 4a; night.ts): the seasons whose watch along asks the night now. The chat badge's poll
+ * stands down for them (the night's version moves with a chat line, and the watch along reads the badge again then); closing the
+ * watch along reads the badge again, which starts its poll.
+ */
+export const nightWatching = new Set<string>();
+
+/** The night's ask: the room's version, who's on with `on`, the heartbeat with `beat`. Throws with `status`: 401 for a ticket to
+ *  renew (read the night again), 404 while the ask is off (back to the polls). */
+export const nightApi = {
+  ask: (seasonId: string, n: number, q: { t: string; beat: boolean; on: boolean; together: string | null }) =>
+    get<{ v: string; now?: Watcher[] }>(
+      `/api/night/${seasonId}/${n}?${new URLSearchParams({ t: q.t, ...(q.beat ? { beat: "1" } : {}), ...(q.on ? { on: "1" } : {}), ...(q.together ? { together: q.together } : {}) })}`
+    ),
+};
 
 /** The couch whose chat a show has: none when you're on your own there (no Chat tab). */
 export const chatCouch = (show: { solo: boolean; couch: { id: string } | null }) => (show.solo ? null : (show.couch?.id ?? null));
@@ -2213,6 +2230,12 @@ export const bingoApi = {
 };
 
 /** Someone watching together with you ticked a square (step 13 part 3): your card for that episode, read again. */
+/** The chat badge read again: the night's version moved (a chat line), or the watch along closed (its poll starts again). */
+export function useRefreshChatBadge() {
+  const client = useQueryClient();
+  return useCallback((seasonId: string, couchId: string | null) => void client.invalidateQueries({ queryKey: ["new-design", "chat-badge", seasonId, couchId] }), [client]);
+}
+
 export function useRefreshBingo() {
   const client = useQueryClient();
   return useCallback(
