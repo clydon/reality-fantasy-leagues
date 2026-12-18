@@ -532,6 +532,14 @@ softly) keeps its last for good: bounded by the seats (a card is about 700 bytes
 sweep of cards not made for 90 days belongs in the hourly job, with the version rows of games deleted outright (left on purpose, 16 bytes
 each: a check world's up and down left 192 on rfl_nights). [S · server]
 
+**504. 0479's room versions take their rows at once, as 0480's did before the fourth review** (noticed 2026-12-18 by the cards lane, PLAN-settle-once
+step 3's fourth review; live since step 4a). room_bump upserts a room's version row the moment a row changes, so the order holds within
+one trigger but not across a statement's rows or a transaction's statements: a watch along moved from one room to another bumps the new
+room, then the old, and another moved the other way at once takes them the other way round; two such writes can deadlock (one fails: a
+500). Rare while rooms are few and a move is one person's. If it's worth it, 0480's pattern fits: note the room in the transaction's own
+setting and make the moves once at the commit, sorted (cards_note, cards_apply, a deferred trigger on a pending row), with
+card-deadlocks.js's pairs as the check. Left to the live-nights lane or the main session. [S · server]
+
 **486. The spec doesn't know two settings real games have.** game-spec.test.js ("every league in the local database round-trips through its
 spec") fails on a copy of production: `settings.about` and `settings.aboutOf` (a typed game's own sentence, game-rules.ts) are in neither
 OWNED nor OUTSIDE (game-spec/settings.js). It passes on the lanes' databases, which hold no such game. Say which list they belong to. [S · engine]

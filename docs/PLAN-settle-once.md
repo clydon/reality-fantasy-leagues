@@ -224,7 +224,9 @@ CREATE TABLE season_versions (season_id UUID PRIMARY KEY REFERENCES show_seasons
 
 **3a. Versions, moved by triggers**, so whoever writes a row, in the app, a job or by hand, moves them (0477's lesson). Appendix A lists every
 table. A trigger compares values, since the hourly job rewrites games with nothing changed. Something a person does for a whole season (a
-call, a bingo mark) moves only the games they play on it, never every couch's.
+call, a bingo mark) moves only the games they play on it, never every couch's. A trigger only notes what moves: the versions move once,
+as the write commits, in one order for every writer (games, then seasons, then people, each by id), so two writes can never each hold a
+version the other waits for, whatever order their statements come in.
 
 **3b. Your mark, kept the same way.** `seenThrough` loads all your games on a season to say how far you are, and a new game starting can move
 it. It becomes a row per person and season with the same versions and its own `next_at`. Without it, finding a card would cost what the card
@@ -266,33 +268,48 @@ archive, a game's page, the reveal) are the next steps, each behind its own sett
   cards and marks, follows) move only the games they play on that season; a couch's members, its games; Where I am and the other
   sharing switches, the person's games. `user_versions` is new: what says how far someone is (their follows, spoiler settings, the
   games they've shown, their seats), for the kept marks. A season added to the catalog, or a show's new slug, moves the games
-  whose settings name it (made with no season till then); a season deleted, its own. A write that moves several versions takes them
-  in one order, games, then seasons, then the person, each by id (`cards_bump_leagues`, `cards_bump_seasons`), so two overlapping
-  saves never deadlock. Appendix A's table has every read a card's making does against what moves it. The version tables have no
+  whose settings name it (made with no season till then); a season deleted, its own. A trigger notes what moves (`cards_note`,
+  in the transaction's own setting `cards.pending`; its first note adds a row to `cards_pending`, whose deferred trigger runs as the
+  transaction commits), and `cards_apply` moves them all then, once each, in one order for every writer: games, then seasons, then
+  people, each by id. Whatever order a write's statements and their rows come in, two writes never each hold a version the other
+  waits for (a deadlock fails one: a save or a reveal, a 500), and a version is held only while its write commits (the fourth review's
+  1). Inside the writing transaction the versions haven't moved yet: `SELECT cards_apply()` moves them there (the checks do). Two things
+  would break the one order, and nothing does either: `SET CONSTRAINTS ... IMMEDIATE`, and another deferred trigger that could wait on a
+  lock after this one. Appendix A's table has every read a card's making does against what moves it. The version tables have no
   foreign keys, so deleting a game never fails moving a version of a game that's going. **What it adds to a write** (check-card-versions.js `--cost`, locally, round twenty games):
   a game's state saved changed +0.4 ms, saved unchanged +0.2 ms (the comparison of a 26 to 96 KB state), an answer +0.04 ms, a
   seat's mark +0.12 ms. Again after the third review (on twenty zt- games holding copies of those states, on a copy made for it, a
-  build running beside it): +0.11, +0.15, +0.11 and +0.19 ms.
+  build running beside it): +0.11, +0.15, +0.11 and +0.19 ms. After the fourth review, each write its own transaction (its commit
+  included, where the versions now move): a state saved unchanged +0.19 ms, an answer +0.16, a seat's mark +0.20; a state saved
+  changed is lost in its own committed write's noise (42 ms here with the triggers or without, its 26 to 96 KB state's).
 - **Cards** (`game_cards`, src/lib/server/cards.ts): a card is "the game as this seat sees it through mark M", so a later screen
   keys its cards the same way; Home asks at dueMoves' mark (the seat's own reveal mark, a late joiner's start, or everything for
   someone who sees results straight away). Served while its versions match, its next moment is to come, it's of this format
   (`format`, cards.ts's `CARDS_FORMAT`) and its engine is running (or it's final: a final card outlives an engine, never a format). A miss settles the game first (league-read.ts `settleLeague`, readyLeague's waiting work split out, readyLeague
-  unchanged; never a deleted game, whose card is made of it as it stands), then makes the card with the calls Home makes today on the state as Home reads it (actionItems both ways for whoever
+  unchanged; never a deleted game, whose card is made of it as it stands; whether each of a person's games has anything due is read
+  side by side, and the writes that do it go one at a time, `oneAtATime`), then makes the card with the calls Home makes today on the state as Home reads it (actionItems both ways for whoever
   runs it, commissionerItems, the own-pace late window, the runner's draft, weekProgress, each episode's results stage (read through
   results-due.ts's own `stagedOf`), the facts
   stillAsking and questionMoves read), and keeps it, unless a sports game on its season is being played. What today's reads catch
   it catches part by part the same way (dueMoves', progressOf's), so a game that fails shows on Home as it does today; a card that
   caught anything isn't kept, and one that can't be made at all is left out, the others made and kept. **Next moment:** the
-  earliest time still to come anywhere in the stamped state and the card (ISO strings and epoch milliseconds), never more than six
-  hours off while the game runs. Each server remembers the lists it's served by when they were made (one a game and seat, its
+  earliest time still to come anywhere in the stamped state and the card (ISO strings and epoch milliseconds), or
+  among the moments the engine works out from them by the clock, which no state holds (`clockMoments`, the fourth review's 2: the
+  season's next game, and at your own pace each slate's first start and its last plus the honour window, from `seasonClocks`; a player's
+  own game's start plus that window; an episode's end where it has none of its own; a commissioner's results turn, action-items.js
+  `resultsDueAt`; a twist's and a host's close; a waiver week's times worked out fresh), never more than six hours off while the game
+  runs. Each server remembers the lists it's served by when they were made (one a game and seat, its
   latest mark's, 2000 at most), so a warm read asks the database for versions only. A seat's cards at marks it's moved past go a week after they were made, when it keeps a newer one.
 - **Your mark, kept** (3b, `season_marks`, src/lib/server/marks.ts): seenThrough's answer per person and season, kept against
   their own version, the season's, a hash of their games on it with each one's version, and the engine and format that worked it
   out (a release that changes how seenThrough works makes every mark again); its next moment is the season's next
-  episode starting or ending or its next sports game starting, six hours at most.
+  episode starting or ending or its next sports game starting, six hours at most. A mark that can't be kept is logged, and the marks
+  worked out are served (the fourth review's 5).
 - **Home** (src/lib/server/home-cards.ts; the route's `CARDS_HOME`): each part stands in for the step of today's read it names
   (dueMoves, weeklyCallMoves, stillAsking and questionMoves, progressOf, the runner's moves, gameOut's draft, live, resultsDue).
-  The viewer's own parts go on at the read: their role, their own id on a seat they share, a public pool's people left out.
+  The viewer's own parts go on at the read: their role, their own id on a seat they share, a public pool's people left out. An
+  admin looking as someone (Act as them) reads cards read only: a miss is made of each game as it stands, never settled or kept, and
+  no mark is kept (cards.ts `Reading`, the fourth review's 7).
   results-due.ts reads each game through a small interface (`Staged`), a state's or a card's.
 - **The engine** (3f): scripts/cards-engine.js hashes every file cards.ts, home-cards.ts and marks.ts reach through their imports,
   wherever it lives in the repo (src/, db/ through `@db/`, the fixtures in tests/ a game's words read: 393 files today), and the
@@ -301,7 +318,8 @@ archive, a game's page, the reveal) are the next steps, each behind its own sett
   server starts: an edit to the engine keeps older cards until a restart. `CARDS_FORMAT` in cards.ts, kept in its own column, makes
   every card and kept mark again, final cards too.
 - **The setting:** `CARDS_HOME` unset or `off` is today's read, untouched; `shadow` serves today's read and one read in twenty
-  (`CARDS_SHADOW_EVERY`) also reads through cards first (a miss may settle a game, as a look does) and logs
+  (`CARDS_SHADOW_EVERY`; never an admin's look as someone) also reads through cards first (a miss may settle a game, as a look does),
+  then times today's read on a stopwatch of its own, and logs
   `[cards] differs home path=… game=… seat=… mark=…` for each difference, never a value (compared as served: a Date by its time);
   `on` reads cards, and falls back to today's read (logged) if they fail. What a read writes (your time zone kept, a couch healed)
   is written once, before either way reads. Checked: a shadow server reading every time logged nothing for a clean read, and named
@@ -375,6 +393,39 @@ cards.ts calls, wrapped before anything calls them, since jiti's import proxies 
    anything but `--db=restore_cards_<name>` (and a rehearsal branch), and measures on twenty zt- games of its own holding copies of
    the biggest played games' states. The check without it, the rehearsal's, is as it was (tests/cards.test.js runs the guard).
 
+**The fourth review** (the main session's, of the whole branch at 6c17665b, 2026-12-18; each fix has a check that fails before it and
+passes after):
+1. The triggers could still deadlock: a bump took its version's row at once, so the one order held inside one bump but not across a
+   statement's rows or a transaction's statements, and two writes moving the same versions in opposite orders deadlocked (two own-pace
+   sports games on a season settled at once, moving the same people's seats; a seat, then a follow; two seasons' casts). Weighed: an
+   append-only log of changes, read by sum per key (no locks at all, but every read of a version adds up rows, every reader changes,
+   and the hourly job must fold the log); statement-level triggers with transition tables (one order within a statement, never across a
+   transaction's statements, so not the bar); and the moves gathered and made once at the commit in one order. Chosen: the last
+   (readers unchanged, a version held only for its commit, a version a write moves several times moved once). A person's games'
+   settles, in makeCards, write one at a time (whether each has anything due is read side by side, so a cold Home's misses don't wait on
+   each other's reads), and keepSportPace upserts follows and shown games in order of person, so two games moved at once can't each
+   hold a person's row the other waits for. card-deadlocks.js runs pairs of writers in opposite orders side by side, keepSportPace
+   itself among them: on 0480 as it was, 50 of 50 rounds deadlocked; now none. card-versions.js checks a three-statement write's order
+   (the person's version came first before) and savepoints; cards-misses.js checks the writes go one at a time (two at once before).
+2. `next_at` took only instants written down: it takes the moments the engine works out now (`clockMoments`, above). cards-clock.js also
+   checks that nothing comes due to settle before a card's next moment (league-read.ts `settleDue`, the settle's check alone), and adds
+   games of its own (clock-world.js), each with such a moment a few hours off: an own-pace NBA game whose honour window shuts in 4
+   hours, one whose next slate starts in 3, and a researched show's game whose results turn is in an hour. Without the moments, 11 of
+   their 12 cards went stale under the six-hour cap.
+3. Not a divergence: the runner's `actionItems` reads the same `playerItems` as the player's, so when the player's fails, the runner's
+   fails too, and dueMoves gives a commissioner neither moves nor to-dos, as a card does (cards-misses.js's game whose moves fail, run
+   by its person, checks it byte for byte). Working the runner's parts apart would give a commissioner to-dos today's read doesn't. What
+   it found beside it: a card worked out a seat's own-pace late moves for any mark, where dueMoves works them out only for the seat
+   whose watch mark opens them, so their failure cost the seat its moves and to-dos at every mark; it costs them only at that mark now.
+4. A card works out the runner's parts (their results item, their to-dos) only for a seat a runner holds, as dueMoves does: a failure
+   there no longer logs `[actions]` for a player or costs a player's card its keeping.
+5. A kept mark that can't be saved is logged, and the marks worked out are served (the read failed whole before).
+6. The shadow's sampled read times today's read on a stopwatch of its own (its first step held the whole cards read before).
+7. `home()`'s comment said it writes nothing; it says what a read writes now. An admin's look as someone reads cards read only.
+8. cards-proof.js and cards-clock.js write real people's rows on a copy (the plan's proof (1)): unchanged, the main session's question
+   for the user.
+Noticed and left (BACKLOG 504): 0479's room versions take their rows at once, as 0480's did.
+
 **Proof.** (1) cards-proof.js on a throwaway copy of `rfl_nights` (production's games at the 2026-12-17 backup, slimmed, and the
 standard world): everyone with a seat (eight people) at every mark from 0 to one past their last episode and at everything as it
 comes, Home asked today's way twice and through cards three ways (made, served from the database by a server that never made it,
@@ -398,6 +449,14 @@ it, nothing caught in any server's log; (2) 191 of 191 (the rehearsal's check, w
 9,170 moments, none early; cards-misses.js 16 of 16. The shadow reading every time: everyone's Home twice (16 reads) logged nothing;
 alex's card at their current mark tampered by hand logged `path=moves[0].text` and `path=moves[0].deadline` with its game, seat and
 mark, and no value. 0480 is unchanged by the third review.
+After the fourth review's fixes (a build of ef80eea0, engine 4fed13b1…, fresh copies `restore_cards_proof`, `restore_cards_clock` and
+`restore_cards_shadow`, dropped after, the servers as before): (1) again **492 of 492 byte for byte**, today's read never moving under
+it, nothing caught in any server's log; (2) 196 of 196 (a three-statement write's order and two savepoints new); (3) 933 cards (its own
+world's 12 among them, their next moments in 4 hours, 3 and 1), 9,286 moments, none changed early and nothing come due to settle early,
+117 changing a day or a week past their next moment; cards-misses.js 29 of 29; card-deadlocks.js 500 rounds over its five pairs, none
+deadlocked (and 8 a pair in `npm test`). The shadow reading every time: everyone's Home twice, twice over (32 reads), logged nothing;
+alex's card at their current mark tampered by hand logged `path=moves[0].text` and `path=moves[0].deadline` with its game, seat and
+mark, and no value.
 
 **Measured** (locally, a production build): Home's read (`/api/me/home`) as alex on the standard world, 64 games, **1,109 ms of CPU
 warm today, 47 to 62 through cards**; the first read with no cards kept (all 64 made) 500 to 730 ms. `cpu-cost.js visit`, the median
