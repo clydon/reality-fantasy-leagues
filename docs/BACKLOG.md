@@ -347,6 +347,12 @@ look-before-anything walks (night-tonight, night-games-tab, night-chat) fail as 
 
 ### Fix the stale and flaky checks
 
+**520. check-reveal-linked.js's first per-game Reveal answers with no game beats** (noticed 2026-12-18 by the tonight lane, left alone):
+its first `POST /catchup { leagueId, episode: 4 }` per game comes back 200, Episode 4, next 5, but `game: null`; the double tap's answers
+carry it. The marks are right. Not the Reveal's one write (`leagueIds`, which answers with beats each time): the per-game path
+(season-episodes.ts catchUpReveal), used now only by join-game.tsx and game-page.tsx. Find whether the first reveal's beats are read
+before the computer players' picks land, or the check is stale. [S · checks]
+
 **503. The visit's budget is in milliseconds of this machine's CPU, which moves by half from day to day.** Found 2026-12-18 by the review
 of PLAN-settle-once step 3: the same code's own read (`CARDS_HOME=off`) cost 5,483 ms for the visit against 3,938 the day before (open
 Home 1,858 to 2,859, the show 1,343 to 1,953), so cards' run (3,829 and 3,907) was over the ceilings (3,712; the show 2,047 and 2,203
@@ -614,6 +620,25 @@ says signing out does. On a shared phone the next person gets the last one's pus
 the session goes (best effort), with a case in check-new-notify.js. Found by the settings audit (2026-11-20). [S · notifications]
 
 ### Small UI fixes (one Impeccable polish pass)
+
+**521. A face on Tonight's timeline can change colour when your games arrive** (the Tonight first-view round, 2026-12-18): the ruler
+draws faces in the colours your games give people (show/people-look.tsx), which aren't known until the games read is in, so a face
+drawn while it waits can recolour. Nothing moves or goes, but it's a change between frames (the slow filmstrip's rule). Hold the faces'
+own colour until the games are in, or give the colours from Home's read. [S · UI]
+
+**522. Tonight's own sections read only once the page appears** (the same round): the page now waits for your games and the
+episodes, then mounts Tonight's sections, whose reads (the chapters, Before you watch's plate) start only then; on a slow server that is
+a second wait, wordless (Loaded's skeleton) under the buttons. Start those reads with the page's (prefetch in useShow), so the page
+really appears once. [S · UI, data]
+
+**524. Two more Reveal buttons that don't ask first** (the Tonight first-view round, 2026-12-18: every Reveal asks, the user's choice):
+the waivers moment's "Reveal Ep N" (show/league-moments.tsx 765, 795) and the solo pool's row (show/solo.tsx 255) open the reveal at
+once. Route them through RevealAsk (show/reveal-ask.tsx) as Tonight's and the Episodes tab's now are. The watch along's end panel
+(watch-along.tsx 2424) is left as it is: you reach it by watching. [S · UI]
+
+**523. The hub's show band draws the next airing as a dashed tick** (hub/bands.tsx 168), the mark Tonight's timeline gave up on
+2026-12-18 for an outlined chip with its day (dashed now means "yours, still to do"). Give the band the same chip. The app's other
+dashed uses are listed, for the user's call, in docs/design-round/tonight-first-view-spec.md. [S · UI]
 
 **384. A toast covers a sheet's bottom button while it's up.** Ask an AI's Copy says "Question copied. Paste it into any AI chat…"
 over the sheet's own Use this answer (the toast's floor is read outside a sheet: toast.tsx floorOf), so pasting a ready answer at

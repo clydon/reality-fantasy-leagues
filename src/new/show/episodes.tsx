@@ -24,6 +24,7 @@ import { openEpisodeAsk } from "./episode-ask";
 import { CouchMomentsCard } from "./couch-moments";
 import { GAME_NAMES } from "@/lib/server/league-season";
 import { paceReveal, usePaceReveal } from "./pace-plate";
+import { WatchedSheet } from "./up-next";
 import { GifRow, GifStack, openGif, showLabel, type GifTarget } from "./react";
 import { CallResults } from "./calls";
 import { useGameDrill, type Door } from "./game-sheets";
@@ -131,7 +132,9 @@ export function Episodes({ seasonId, show }: { seasonId: string; show: ShowData 
   const listed = eps ? (show.streaming && !show.plays ? [...eps.episodes].reverse() : eps.episodes) : [];
   const list = paceRows.length ? [...paceRows, ...listed].sort((a, b) => b.number - a.number) : listed;
   const revealAt = eps?.reveal?.episode ?? pace?.n ?? null;
-  const revealFrom = (n: number) => (eps?.reveal ? openReveal(eps.reveal.episode) : pace && n >= pace.n ? paced.start() : openReveal(n));
+  // Every Reveal asks first (the user, 2026-12-18): the episode waiting on you asks as the control's does (WatchedSheet).
+  const [asking, setAsking] = useState<number | null>(null);
+  const revealFrom = (n: number) => (eps?.reveal ? setAsking(eps.reveal.episode) : pace && n >= pace.n ? paced.start() : openReveal(n));
   const aside = show.streaming
     ? drop
       ? `${n ? `All ${n} drop` : "Drops"} ${dayOf(t!)}`
@@ -242,6 +245,9 @@ export function Episodes({ seasonId, show }: { seasonId: string; show: ShowData 
       </section>
       <EpisodePage seasonId={seasonId} show={show} />
       {paced.node}
+      {asking != null && show.header && (
+        <WatchedSheet open onOpenChange={(o) => !o && setAsking(null)} show={show} seasonId={show.header.seasonId} n={asking} play onReveal={() => openReveal(asking)} />
+      )}
     </>
   );
 }

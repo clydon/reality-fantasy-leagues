@@ -17,6 +17,16 @@
 // server compiles a page the first time it's asked for, which is a dev-only wait). Brings new-fixture.js up and takes it
 // down (--keep leaves it: sign in as zt_nd_alex / zt-pass-12345); touches zt-nd rows only; refuses a non-local database.
 // Prints PASS/FAIL per journey with what flashed, exits non-zero on a FAIL.
+//
+// The slow filmstrip (docs/DESIGN-PROCESS.md, "A slow filmstrip"; the user, 2026-12-18): `--slow[=ms]` holds every read of the
+// show's own (/api/seasons/<id>/..., not the home's, which a visit has from the hub) about 15 s, as production's slow server did,
+// and the journey waits past it before it settles; `--frames=1,4,10` (seconds, the default with --slow) saves the screen at each
+// time after the journey starts, and once it's loaded, to <--shots>/<journey>/at-<s>s.png and loaded.png. The rule is the same:
+// nothing on screen earlier may be gone at the end. A wait's own words are the one thing allowed to go: anything inside a
+// [data-wait] element (show/wait-bar.tsx: Tonight's "Getting your games…") is left out of the record.
+// `--world=pace` runs it on pace-night-fixture.js's world (casey behind on an airing show, every game at their own pace, every
+// move in), `--world=night` on night-fixture.js's (jordan, Ep 6's results in, not revealed; `--phase=` passes another phase);
+// both sign in as that world's viewer, and the hub-to-show journeys need new-fixture's alex (use --only=load-tonight).
 require("dotenv").config({ path: ".env.local", quiet: true });
 const fs = require("fs");
 const path_ = require("path");
@@ -34,6 +44,10 @@ const only = arg("only");
 const shots = arg("shots");
 const keep = args.includes("--keep");
 const warm = args.includes("--warm");
+const world = arg("world") || "new";
+const slowArg = args.find((a) => a === "--slow" || a.startsWith("--slow="));
+const slow = slowArg ? Number(slowArg.split("=")[1] || 15000) : 0;
+const frameTimes = (arg("frames") || (slow ? "1,4,10" : "")).split(",").filter(Boolean).map(Number);
 
 let failures = 0;
 function check(ok, what, detail = "") {
@@ -54,7 +68,8 @@ function recorder() {
       const t = n.textContent.replace(/\s+/g, " ").trim();
       if (!t) continue;
       const el = n.parentElement;
-      if (!el || el.closest("script, style, noscript, [aria-hidden=true], nextjs-portal, [data-nextjs-toast]")) continue;
+      // A wait's own words ([data-wait]: "Getting your games…") are allowed to go.
+      if (!el || el.closest("script, style, noscript, [aria-hidden=true], [data-wait], nextjs-portal, [data-nextjs-toast]")) continue;
       if (!el.checkVisibility({ visibilityProperty: true, opacityProperty: true })) continue;
       // Anywhere on the page: pushed below the fold isn't gone (the layout shift says it moved).
       out.push(t);
@@ -103,8 +118,13 @@ function analyse(log, endPath) {
   const pool = new Pool({ connectionString: DB });
   let close = async () => {};
   try {
-    const f = await fixture.up(pool);
-    const b = await open({ user: fixture.username("alex"), pass: fixture.PASSWORD, width, motion: "on" });
+    const f =
+      world === "pace"
+        ? await require("./pace-night-fixture").up(pool)
+        : world === "night"
+          ? await require("./night-fixture").up(pool, { phase: arg("phase") || "results" })
+          : { ...(await fixture.up(pool)), viewer: "alex" };
+    const b = await open({ user: fixture.username(f.viewer), pass: fixture.PASSWORD, width, motion: "on" });
     close = b.close;
     const { BASE } = b;
     const context = b.page.context();
@@ -123,6 +143,20 @@ function analyse(log, endPath) {
         n = m;
       }
     };
+
+    if (slow) {
+      // A visit comes from the hub: Home's reads kept on the phone (kept-reads.tsx), as production's user had them.
+      const hub = await context.newPage();
+      await hub.goto(BASE + "/home", { waitUntil: "load" });
+      await settle(hub);
+      await hub.close();
+      // The show's own reads held, alone or in a batch (/api/screen?p=...: a batch holding one waits for it).
+      const held = (u) => [u.pathname, ...(u.pathname === "/api/screen" ? u.searchParams.getAll("p") : [])].some((x) => x.startsWith(`/api/seasons/${f.seasonId}/`));
+      await context.route(held, async (route) => {
+        await new Promise((r) => setTimeout(r, slow));
+        await route.continue().catch(() => {});
+      });
+    }
 
     // One journey failing (a link not there, a page that never loads) is its FAIL; the rest still run.
     async function journey(name, steps) {
@@ -152,8 +186,23 @@ function analyse(log, endPath) {
       }
       // From here on is the journey: what was logged before it (the page it started on) is left out.
       const startAt = from ? await page.evaluate(() => performance.now()) : 0;
+      const began = Date.now();
+      // The filmstrip: the screen at each time after the journey starts, taken beside it as it loads.
+      const strip =
+        dir && frameTimes.length
+          ? Promise.all(
+              frameTimes.map(async (sec) => {
+                await new Promise((r) => setTimeout(r, Math.max(0, began + sec * 1000 - Date.now())));
+                await page.screenshot({ path: path_.join(dir, `at-${String(sec).padStart(2, "0")}s.png`) }).catch(() => {});
+              })
+            )
+          : null;
       await go(page);
+      // Held reads: nothing settles before they land.
+      if (slow) await page.waitForTimeout(Math.max(0, began + slow + 2500 - Date.now()));
+      await strip;
       await settle(page);
+      if (dir && frameTimes.length) await page.screenshot({ path: path_.join(dir, "loaded.png") });
       if (cdp) await cdp.send("Page.stopScreencast").catch(() => {});
       const { log, shifts } = await page.evaluate(() => window.__flash);
       const path = new URL(page.url()).pathname;

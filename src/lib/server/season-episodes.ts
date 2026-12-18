@@ -490,3 +490,60 @@ export async function catchUpReveal(user: SessionUser, seasonId: string, couchId
   const still = StateLogic.GhostLogic.isCatchingUp(after.state, after.playerId);
   return { episode: n, leagueId: h.game.leagueId, out: part?.out ?? [], game: part?.game ?? null, lineup: part?.lineup ?? null, next: still ? n + 1 : null };
 }
+
+export interface CatchUpMany {
+  /** Each game that reached the episode, with its beats, in the order asked. */
+  reveals: CatchUpReveal[];
+  /** Each game that didn't, and why (Tonight's Tonight critique, 2026-12-18: "a clear account of what happens when one fails"). */
+  failed: { leagueId: string; error: string }[];
+}
+
+/**
+ * The own-pace Reveal's one write (the Tonight critique, 2026-12-18: ten games were ten calls in a row, each reading every game twice):
+ * episode `n` in every game asked for, at once. Every game is checked first, and one that refuses (not yours, caught up, out of turn,
+ * no results) moves none of them. Each is then written in turn (reveal.ts markRevealed; linked games move together, so the later ones
+ * are often there already). A write that fails part way leaves the others revealed: they come back in `reveals` and the rest in
+ * `failed`, so asking again for the same episode finishes them (one already there only answers its beats).
+ */
+export async function catchUpRevealMany(user: SessionUser, seasonId: string, couchId: string | null, leagueIds: string[], n: number): Promise<CatchUpMany> {
+  const ids = [...new Set(leagueIds)];
+  const { here } = await gamesHere(user, seasonId, couchId);
+  const { rows } = await pool.query("SELECT league_id, results_seen_through FROM league_memberships WHERE league_id = ANY($1::uuid[]) AND user_id = $2", [ids, user.id]);
+  const marks = new Map(rows.map((r) => [r.league_id as string, r.results_seen_through as number | null]));
+  const todo: GameHere[] = [];
+  for (const id of ids) {
+    const h = here.find((x) => x.game.leagueId === id);
+    if (!h) throw new HttpError(404, "You don't play that game here");
+    const late = StateLogic.GhostLogic.lateJoinOf(h.state, h.playerId);
+    if (!late) throw new HttpError(409, "You're caught up");
+    const mark = marks.get(id) ?? (late.startEpisode ?? 1) - 1;
+    if (n <= mark) continue;
+    if (!late.catchingUp) throw new HttpError(409, "You're caught up");
+    if (n > mark + 1) throw new HttpError(409, `You're on episode ${mark + 1} in ${h.game.name}: reveal that one first`);
+    todo.push(h);
+  }
+  if (todo.length) refuseHole(todo, n);
+  const failed: CatchUpMany["failed"] = [];
+  for (const h of todo) {
+    try {
+      await markRevealed(user, h.game.leagueId, h.playerId, n);
+    } catch (e) {
+      if (!(e instanceof HttpError)) console.error(`[catchup] ${h.game.leagueId}:`, e);
+      failed.push({ leagueId: h.game.leagueId, error: e instanceof HttpError ? e.message : "Couldn't reveal it" });
+    }
+  }
+  const after = (await gamesHere(user, seasonId, couchId)).here;
+  const reveals: CatchUpReveal[] = [];
+  for (const id of ids) {
+    if (failed.some((f) => f.leagueId === id)) continue;
+    const a = after.find((x) => x.game.leagueId === id);
+    if (!a) {
+      failed.push({ leagueId: id, error: "You don't play that game here" });
+      continue;
+    }
+    const part = revealIn(a.ref, a.state, a.playerId, n, a.userOf, await revealSheet(a, n));
+    const still = StateLogic.GhostLogic.isCatchingUp(a.state, a.playerId);
+    reveals.push({ episode: n, leagueId: id, out: part?.out ?? [], game: part?.game ?? null, lineup: part?.lineup ?? null, next: still ? n + 1 : null });
+  }
+  return { reveals, failed };
+}

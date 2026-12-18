@@ -17,6 +17,8 @@ import { faceIn, first, openMoves } from "./moves";
 import { stripState, useStripGo } from "./strip";
 import { endingWords, waitingWords } from "./waiting-words";
 import { PaceRevealScreen } from "./reveal";
+import { RevealAsk } from "./reveal-ask";
+import { showLabel } from "./react";
 import { bestLineup, finishLine, howTheyWon, slotsOf } from "./season-story";
 import { lacksResults, openEpisodeAsk } from "./episode-ask";
 import { Face } from "./parts";
@@ -156,37 +158,61 @@ export function paceReveal(show: ShowData): PaceReveal | null {
   return { n, games, moved: games.every(movedIn), waits: games.some((g) => !!g.pace!.gather && !g.pace!.gather.open), ahead: ahead?.replace(/^you'll be /, "") ?? null };
 }
 
-/** The control's reveal for games at your own pace: `start()` reveals each game on the episode (couches.catchUp, one each), or
- *  first asks once when a move for it isn't in; `node` holds that ask and what the reveal did. */
+/** The control's reveal for games at your own pace. `start()` always asks first (the user, 2026-12-18): with a move for it missing,
+ *  "Have you started Ep 4?" (PaceAsk); with every move in, "Watched all of Episode 4?" (RevealAsk, the airing reveal's ask). Yes
+ *  reveals the episode in every game at once, one write (couches.catchUpAll). Should some games not move (a write failing part way),
+ *  the reveal plays for the ones that did and a note names the rest, with Try again; the control's Reveal still offers the episode for
+ *  them, so nothing is left behind. `node` holds the asks and what the reveal did. */
 export function usePaceReveal(show: ShowData, r: PaceReveal | null) {
   const after = useAfterCouch();
   const [busy, setBusy] = useState(false);
-  const [asking, setAsking] = useState(false);
+  const [asking, setAsking] = useState<"move" | "watched" | null>(null);
   const [done, setDone] = useState<{ games: GameView[]; reveals: CatchUpReveal[] } | null>(null);
-  const run = async () => {
-    if (!r || busy) return;
+  const seasonId = show.header?.seasonId ?? "";
+  const ep = r ? epName(show.words, r.n, "short") : "";
+  const run = async (games: GameView[] | undefined = r?.games) => {
+    if (!r || busy || !games?.length) return;
     setBusy(true);
     try {
-      const reveals: CatchUpReveal[] = [];
-      for (const g of r.games) reveals.push(await couches.catchUp(show.header?.seasonId ?? "", show.couch?.id ?? null, g.leagueId, r.n));
-      setAsking(false);
+      const { reveals, failed } = await couches.catchUpAll(seasonId, show.couch?.id ?? null, games.map((g) => g.leagueId), r.n);
+      setAsking(null);
       await after();
-      setDone({ games: r.games, reveals });
+      const moved = games.filter((g) => reveals.some((x) => x.leagueId === g.leagueId));
+      const left = games.filter((g) => failed.some((x) => x.leagueId === g.leagueId));
+      if (!moved.length) throw new Error(failed[0]?.error ?? `${ep} didn't reveal. Try again.`);
+      setDone({ games: moved, reveals });
+      if (left.length) toast(`${ep} didn't reveal in ${left.length === 1 ? left[0].name : `${left.length} games`}`, { quiet: true, label: "Try again", undo: () => void run(left), ms: 8000 });
     } catch (e) {
       // Its results never came: the way to get them, then straight on to this reveal.
       if (lacksResults(e)) {
-        setAsking(false);
-        openEpisodeAsk(r.n, { then: { label: `Reveal ${epName(show.words, r.n, "short")}`, go: () => void run() } });
+        setAsking(null);
+        openEpisodeAsk(r.n, { then: { label: `Reveal ${ep}`, go: () => void run() } });
       } else toast.quiet((e as Error).message);
     } finally {
       setBusy(false);
     }
   };
-  const start = () => (r && !r.moved ? setAsking(true) : run());
+  const start = () => r && setAsking(r.moved ? "watched" : "move");
   const missing = r?.games.filter((g) => !movedIn(g)) ?? [];
+  // A sport's week (round e3n): its scores are seen, not watched.
+  const sport = show.header?.show.kind === "sport" || !!show.header?.sportsLeague;
+  const where = r ? (r.games.length === 1 ? r.games[0].name : `your ${r.games.length} games`) : "";
   const node = (
     <>
-      <PaceAsk show={show} open={asking} onOpenChange={setAsking} ep={r?.n ?? null} missing={missing} busy={busy} onReveal={run} />
+      <PaceAsk show={show} open={asking === "move"} onOpenChange={(o) => setAsking(o ? "move" : null)} ep={r?.n ?? null} missing={missing} busy={busy} onReveal={() => void run()} />
+      {r && (
+        <RevealAsk
+          open={asking === "watched"}
+          onOpenChange={(o) => setAsking(o ? "watched" : null)}
+          title={sport ? `Ready for ${epName(show.words, r.n, "long")}'s results?` : `Watched all of ${epName(show.words, r.n, "long")}?`}
+          subtitle={showLabel(show)}
+          data={{ "data-reveal-ask": r.n }}
+          line={`${sport ? "They show" : "Its results play"} next in ${where}.`}
+          busy={busy}
+          busyLabel={sport ? "Showing…" : "Revealing…"}
+          onYes={() => void run()}
+        />
+      )}
       <RevealedSheet show={show} done={done} onClose={() => setDone(null)} />
     </>
   );

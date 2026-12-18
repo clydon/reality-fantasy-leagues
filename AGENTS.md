@@ -1,6 +1,6 @@
 <!-- BEGIN:nextjs-agent-rules -->
 
-# This is NOT the Next.js you know
+## This is NOT the Next.js you know
 
 This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
 
@@ -57,3 +57,11 @@ Codex and Claude Code can use the `nano-banana` MCP server for generating and ed
 - Server launch: `npx -y @seungmanchoi/nano-banana-mcp@1.2.1`, with `GEMINI_MODEL=gemini-3.1-flash-image`. The unscoped `nano-banana-mcp@1.0.3` hardcodes a retired preview model and fails generation with HTTP 404; do not switch back to it. Authentication uses `GEMINI_API_KEY`; the shared Claude configuration references that environment variable. This machine supplies it through the ignored `.claude/settings.local.json` environment settings. Keep actual credentials in private local configuration or environment variables.
 - Configuration does not prove a live connection. Discover the tools exposed in the current session before claiming access or successful generation. If unavailable, report that accurately; do not claim the server produced an asset it did not generate.
 - Cache every generated project image for reuse. Candidate implementation assets live under `public/art/generated/` with versioned filenames and a provenance manifest; see `docs/VISUAL-ASSETS.md`. Reuse saved bytes when implementing an approved study instead of regenerating. Keep previous versions when a deliberate visual change is requested. Never put credentials or private user data in asset metadata.
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->

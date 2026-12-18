@@ -16,6 +16,7 @@ import { openPlan } from "../couch/watch-plans";
 import { isRequired } from "./moves";
 import { closeGif, showLabel } from "./react";
 import { useOpenReveal } from "./reveal";
+import { RevealAsk } from "./reveal-ask";
 import { useOpenTogether, useOpenWatch } from "./watch-along";
 
 // Up next for you (docs/PLAN-up-next.md; the user's pick A of the 2026-11-01 mocks, https://claude.ai/artifact/BcE68eG6VHXPQGy2PomGHv):
@@ -250,19 +251,22 @@ export function WatchedSheet({
     }
   };
   return (
-    <Sheet open={open} onOpenChange={onOpenChange} title={`Watched all of ${epName(w, n, "long")}?`} subtitle={showLabel(show)}>
-      <p data-watched-sheet={n} className="text-[15px] leading-normal text-muted-foreground">
-        {play
+    <RevealAsk
+      open={open}
+      onOpenChange={onOpenChange}
+      title={`Watched all of ${epName(w, n, "long")}?`}
+      subtitle={showLabel(show)}
+      data={{ "data-watched-sheet": n }}
+      line={
+        play
           ? "Its results play next: who went home, the couch's GIFs, then your games. Nothing shows until you say yes."
-          : "What happened in it, the couch's chat and their GIFs for it will show. Picked the wrong one? Move back any time in Where you are."}
-      </p>
-      <Btn tone="ink" wide className="mt-4" data-watched-yes disabled={busy} onClick={yes}>
-        {play ? "Yes, show me" : "Yes, I watched it"}
-      </Btn>
-      <Btn wide className="mt-2" data-watched-no onClick={() => onOpenChange(false)}>
-        Not yet
-      </Btn>
-    </Sheet>
+          : "What happened in it, the couch's chat and their GIFs for it will show. Picked the wrong one? Move back any time in Where you are."
+      }
+      yes={play ? "Yes, show me" : "Yes, I watched it"}
+      busy={busy}
+      busyLabel="Saving…"
+      onYes={yes}
+    />
   );
 }
 

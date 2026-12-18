@@ -148,6 +148,19 @@ export function useShow(seasonId: string) {
     play: (play.data?.games ?? null) as GameView[] | null,
     /** The episodes as far as you've seen, the next to reveal, the one waiting (season-episodes.ts); null until back. */
     episodes: (episodes.data ?? null) as SeasonEpisodes | null,
+    /** Your games and the episodes are both in (none or some games): what an action is chosen from. Until then no action shows, only
+     *  a placeholder holding its place (the user, 2026-12-18: the first view guessed "no games" and swapped its button 15 s later). */
+    known: !!readOnly || (play.data != null && episodes.data != null),
+    /** Your games or the episodes failed to come back (Tonight's "Still getting your games · Try again"). */
+    stuck: !readOnly && (play.isError || episodes.isError),
+    /** Ask the show's reads again. */
+    retry: () => {
+      void play.refetch();
+      void episodes.refetch();
+      void space.refetch();
+    },
+    /** How many episodes are out is known (the space's schedule or Home's): the timeline draws "out, not watched" only then. */
+    airedKnown: space.data?.schedule != null || cached?.latestAired != null,
     notFound: (space.error as { status?: number } | null)?.status === 404,
     error: home.error ?? space.error,
   };
@@ -260,8 +273,8 @@ export function SpaceFrame({ seasonId, children }: { seasonId: string; children:
   // The Chat tab's badge, every 30 s (the open chat polls its own instead, and reading it clears this). Read-only: the
   // couch's chat is theirs, so not even its count.
   const badge = useChatBadge(seasonId, ro ? null : chatCouch(show), show.episodes?.reveal?.episode ?? null, tab !== "chat");
-  // The Tune in bumper holds until what Tonight shows is in (its own read and the episodes), then folds into the header.
-  const settled = !!show.header && !!show.space && !!show.episodes;
+  // The Tune in bumper holds until what Tonight shows is in (its own read, your games and the episodes), then folds into the header.
+  const settled = !!show.header && !!show.space && show.known;
   useEffect(() => {
     if (settled) tunedIn(seasonId);
   }, [settled, seasonId]);
@@ -286,7 +299,9 @@ export function SpaceFrame({ seasonId, children }: { seasonId: string; children:
   // Round 2k: on a night with an episode for you, Tonight's Start card (show/start-card.tsx) sits under the header (your mark and the
   // timeline) with Before you watch under it, in place of the control's buttons and the strip.
   const sitAny = useStartSituation(show);
-  const sit = tab === "tonight" && !ro && !fillOn ? sitAny : null;
+  // Not before your games and the episodes are in: until then nothing is offered (the user, 2026-12-18), the control holds the place.
+  const known = show.known;
+  const sit = tab === "tonight" && !ro && !fillOn && known ? sitAny : null;
 
   if (show.notFound) {
     return <EmptyState icon={Tv} title="Show not found" line="It may have been removed." />;
@@ -316,7 +331,7 @@ export function SpaceFrame({ seasonId, children }: { seasonId: string; children:
           status={fillOn ? <ReadyChip f={f} /> : tab === "tonight" || !ro ? undefined : status}
           progress={fillOn ? <ReadyLine f={f} /> : undefined}
           menu={ro ? <ReadOnlyMenu /> : <ShowMenu seasonId={seasonId} show={show} />}
-          below={ro ? <CouchLine show={show} /> : <ProgressControl show={show} startCard={sit} upCard={tab === "tonight" && !sit && !fillOn} />}
+          below={ro ? <CouchLine show={show} /> : <ProgressControl show={show} startCard={sit} upCard={tab === "tonight" && !sit && !fillOn && known} />}
         />
       ) : (
         <div className={`animate-pulse bg-card ${tab === "tonight" ? "h-[250px]" : "h-24"}`} aria-busy />
@@ -324,13 +339,13 @@ export function SpaceFrame({ seasonId, children }: { seasonId: string; children:
       <main style={{ paddingBottom: `calc(${foot}px + env(safe-area-inset-bottom, 0px))` }}>
         {!ro && tab !== "tonight" && show.header && <ProgressControl show={show} compact />}
         {/* A reveal you left early comes before the episode up next: it's the one before (BACKLOG 291). */}
-        {tab === "tonight" && !ro && <LeftRevealRow show={show} />}
+        {tab === "tonight" && !ro && known && <LeftRevealRow show={show} />}
         {/* Playing together, an episode ended with its results in: "Seen it?" first (BACKLOG 451), the Start card under it. */}
-        {tab === "tonight" && !ro && <SeenItCard show={show} play />}
+        {tab === "tonight" && !ro && known && <SeenItCard show={show} play />}
         {sit && <StartCard show={show} sit={sit} />}
         {/* Caught up with nothing on yet: the next episode as a short card in the same place (docs/PLAN-tonight-e.md). */}
-        {!sit && tab === "tonight" && !ro && !fillOn && <UpNextCard show={show} />}
-        {!ro && tab !== "chat" && show.header && <MovesStrip show={show} tab={tab} night={!sit} />}
+        {!sit && tab === "tonight" && !ro && !fillOn && known && <UpNextCard show={show} />}
+        {!ro && tab !== "chat" && show.header && (tab !== "tonight" || known) && <MovesStrip show={show} tab={tab} night={!sit} />}
         {children}
       </main>
       <TabBar
@@ -656,6 +671,8 @@ function ShowMenu({ seasonId, show }: { seasonId: string; show: ShowData }) {
 export function TabScreen({ seasonId, tab }: { seasonId: string; tab: ShowTab }) {
   const show = useShow(seasonId);
   if (!show.header) return show.error ? <TabError /> : <TabSkeleton />;
+  // Tonight appears once, with your games: the control's placeholder holds the page till then.
+  if (tab === "tonight" && !show.known) return null;
   return (
     // The tab's sections, all at once once they're in (ui/loaded.tsx); a tab of its own each time.
     <Loaded key={tab} fallback={<TabSkeleton />}>

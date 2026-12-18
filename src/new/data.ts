@@ -34,7 +34,7 @@ import type { CouchHub } from "@/lib/server/couch-hub";
 import type { ResultsDue } from "@/lib/game/results-due";
 import type { CouchInvite, CouchSeason, JoinGame, JoinOptions, LeaveCouch } from "@/lib/server/couch-joins";
 import type { SportsOn } from "@/lib/sports/game-title";
-import type { CatchUpReveal } from "@/lib/server/season-episodes";
+import type { CatchUpMany, CatchUpReveal } from "@/lib/server/season-episodes";
 import type { ListingHit } from "@/lib/game/listing";
 import type { AddedShow } from "@/lib/server/add-show";
 import type { KeepUp } from "@/lib/server/keep-up";
@@ -100,7 +100,7 @@ export type { WatchingNow } from "@/lib/server/watching-now";
 export type { Accolade, CouchRecord, HeadToHead, Plaque, RankRow, Rankings, TrophyShelf, YourNumbers } from "@/lib/game/couch-standings";
 export type { EarlyNight } from "@/lib/server/season-episodes";
 export type { CouchInvite, CouchSeason, JoinGame, JoinOptions, LeaveCouch } from "@/lib/server/couch-joins";
-export type { CatchUpReveal } from "@/lib/server/season-episodes";
+export type { CatchUpMany, CatchUpReveal } from "@/lib/server/season-episodes";
 export type { CallMove } from "@/lib/game/game-view";
 export type { BotLevel, PoolInfo, SoloSeason } from "@/lib/server/solo";
 export type { MakeReview, MakeState } from "@/lib/server/make-game";
@@ -1408,6 +1408,8 @@ export const couches = {
   /** Catching up: reveal the next episode of your own season in a game you joined late. */
   /** `episode`: the one on the button, so linked games that move together never go past it. */
   catchUp: (seasonId: string, couchId: string | null, leagueId: string, episode: number) => post<CatchUpReveal>(`/api/seasons/${seasonId}/catchup`, { leagueId, couch: couchId, episode }),
+  /** The own-pace Reveal's one write: `episode` in every game at once (season-episodes.ts catchUpRevealMany). */
+  catchUpAll: (seasonId: string, couchId: string | null, leagueIds: string[], episode: number) => post<CatchUpMany>(`/api/seasons/${seasonId}/catchup`, { leagueIds, couch: couchId, episode }),
   /** Whoever started a couch renames it or hands it on (step 15 part 1). */
   rename: (couchId: string, name: string) => post<{ name: string }>(`/api/couches/${couchId}`, { action: "rename", name }),
   handOn: (couchId: string, to: string) => post<{ owner: string }>(`/api/couches/${couchId}`, { action: "handOn", to }),

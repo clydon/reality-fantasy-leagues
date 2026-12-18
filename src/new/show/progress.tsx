@@ -23,6 +23,7 @@ import { openMoves } from "./moves";
 import { useLockIn, windowEpisode } from "./strip-night";
 import { usePeopleLook } from "./people-look";
 import { StepGuard, StepLaterLine, StepLine } from "./step-through";
+import { WaitBar } from "./wait-bar";
 
 // The progress control (the design round's step 3: docs/design-round/step3-tonight-spec.md, "Two parts every show tab shares";
 // Phase 0's decision 3): the show's one statement of where you are. Your mark and what's next in one line, the couch on one
@@ -85,6 +86,12 @@ export function watchAction(show: ShowData): { kind: "reveal" | "watched" | "pac
   return null;
 }
 
+/** The next airing's day under its chip: "Mon", or "Jan 3" more than a week out. */
+function dayWord(t: number, now: number): string {
+  const d = new Date(t);
+  return t - now < 7.5 * 86_400_000 ? d.toLocaleString("en-US", { weekday: "short" }) : d.toLocaleString("en-US", { month: "short", day: "numeric" });
+}
+
 /** Where each mark sits on the ruler, as a share of its width: 0 is "not started", `of` the last episode. */
 const at = (seen: number, of: number) => (of <= 0 ? 0 : Math.min(1, Math.max(0, seen / of)));
 
@@ -102,7 +109,11 @@ export function ProgressControl({ show, compact, startCard = null, upCard = fals
   const up = show.upNext;
   const t = up?.airAt ? Date.parse(up.airAt) : null;
   const now = useNow((t != null && ticks(t)) || (show.dropAt != null && ticks(show.dropAt)));
-  const words0 = progressWords(show, now);
+  // Until your games and the episodes are in, nothing that's chosen from them: what's next (results in, or out) and the action wait,
+  // the placeholder holding the action's place (the user, 2026-12-18). Your mark and the timeline are the show's own and stay.
+  const ready = show.known;
+  const wordsAll = progressWords(show, now);
+  const words0 = ready ? wordsAll : { ...wordsAll, next: null, live: false };
   // Under it, Tonight's Start card (start-card.tsx) says what's on and holds the action: the control keeps your mark and the timeline
   // (the user's pick, 2026-11-28: "Header, card under it"), and what's next is the card's (each fact once). The same with the
   // caught-up card (`upCard`: Tonight may show it; docs/PLAN-tonight-e.md).
@@ -110,7 +121,7 @@ export function ProgressControl({ show, compact, startCard = null, upCard = fals
   const words = covered ? { ...words0, next: null, live: false } : words0;
   // Arriving on Tonight with a card (chapters.tsx): the run draws and the marks settle and rise, once.
   const arriving = useArrival(show.header?.seasonId ?? null, !compact && covered);
-  const action = startCard ? null : watchAction(show);
+  const action = startCard || !ready ? null : watchAction(show);
   const openReveal = useOpenReveal();
   const openWatch = useOpenWatch();
   // Episode night (strip-night.ts): Watch along is watching, so while your moves for the episode on air are open it says first that
@@ -147,7 +158,8 @@ export function ProgressControl({ show, compact, startCard = null, upCard = fals
   const watching = new Map((startCard && startCard.kind !== "early" ? (watchCard.data?.now ?? []) : []).map((w) => [w.userId, w.episode] as const));
   // The ruler: every episode the season has (or what's aired, and the next one), the aired run solid.
   const total = Math.max(episodesOf(show), show.latestAired + (up ? 1 : 0), seen ?? 0, 1);
-  const aired = Math.min(show.latestAired, total);
+  // What's out isn't known (neither Home's nor the show's read in): the line stops at your face, no dots from a guess.
+  const aired = show.airedKnown ? Math.min(show.latestAired, total) : Math.min(seen ?? 0, total);
   const others = known.filter((w) => !w.you).length;
   const onRuler = !show.solo && (others > 0 || quiet.length > 0);
   const ruler = known.length > 0 && show.latestAired + (up ? 1 : 0) > 0;
@@ -156,8 +168,9 @@ export function ProgressControl({ show, compact, startCard = null, upCard = fals
   const latest = show.latestAired;
   // At your own pace being behind is the point: nothing to ask.
   const behind = !!action && action.kind !== "live" && action.kind !== "pace" && seen != null && seen < latest;
-  // With the card, the run you haven't seen is still drawn on the timeline.
-  const mineOut = startCard ? (seen != null && seen < latest ? seen : null) : behind ? seen : null;
+  // The run that's out and not watched is drawn dotted in every mode (the user, 2026-12-18: it showed only with the start card, and a
+  // loaded own-pace show drew unwatched episodes solid), from the data alone.
+  const mineOut = show.airedKnown && seen != null && seen < latest ? seen : null;
   const pace = paceReveal(show);
   const paced = usePaceReveal(show, pace);
   const [later, setLater] = useCatchingUp(seasonId, latest, show.notYet);
@@ -166,8 +179,9 @@ export function ProgressControl({ show, compact, startCard = null, upCard = fals
   const [guard, setGuard] = useState(false);
   if (compact) {
     // One action, the same one the tall control has (the behind question's Yes is the reveal's own ask here).
-    const act =
-      action?.kind === "pace" && pace ? (
+    const act = !ready ? (
+      <WaitBar compact stuck={show.stuck} onRetry={show.retry} />
+    ) : action?.kind === "pace" && pace ? (
         <SmallButton primary={action.primary} data-progress-pace={action.n} disabled={paced.busy} onClick={paced.start}>
           {paced.busy ? "Revealing…" : `Reveal ${epName(show.words, action.n, "short")}`}
         </SmallButton>
@@ -250,7 +264,8 @@ export function ProgressControl({ show, compact, startCard = null, upCard = fals
           quietCount={quiet.length}
           total={total}
           aired={aired}
-          next={up && !up.live && up.number <= total ? up.number : null}
+          next={show.airedKnown && up && !up.live && up.number <= total ? up.number : null}
+          nextDay={up && !up.live && up.airAt ? dayWord(Date.parse(up.airAt), now) : null}
           live={up?.live ? up.number : null}
           words={show.words}
           couch={onRuler}
@@ -264,6 +279,7 @@ export function ProgressControl({ show, compact, startCard = null, upCard = fals
           colour={look.colour}
         />
       )}
+      {!ready && !show.readOnly && <WaitBar stuck={show.stuck} onRetry={show.retry} />}
       {action && !behind && (
         <div className="mt-3 flex gap-2">
           {action.kind === "reveal" ? (
@@ -335,8 +351,9 @@ function PlateButton({ primary, fill, className = "", children, ...props }: Reac
 }
 
 /**
- * The season as a ruler: an episode a tick, the aired run solid, the next airing dashed (or live, red), each person's face standing
- * on the last episode they've seen, you ringed. Who plays here without sharing their place is a count at the end. The whole ruler
+ * The season as a ruler, its marks one meaning each in every mode (the user, 2026-12-18), from the data alone: solid up to your face
+ * (watched), dotted bright from it to the latest aired (out, yours to watch), faint and thin past that (not out yet); the next airing an
+ * outlined chip with its day under it, live red. Each person's face stands on the last episode they've seen, you ringed. Who plays here without sharing their place is a count at the end. The whole ruler
  * opens where everyone is (each person's row opens their own sheet there). On entry the faces walk from the start to their marks.
  */
 function Ruler({
@@ -345,6 +362,7 @@ function Ruler({
   total,
   aired,
   next,
+  nextDay = null,
   live,
   words,
   couch,
@@ -362,6 +380,8 @@ function Ruler({
   total: number;
   aired: number;
   next: number | null;
+  /** The next airing's day ("Mon"), under its chip. */
+  nextDay?: string | null;
   live: number | null;
   words: ShowData["words"];
   couch: boolean;
@@ -404,15 +424,18 @@ function Ruler({
   // Behind: the first out episode carries its number, before the rest are spaced around it.
   for (const n of [upEp, yourEp, live, next, mine != null && mine < aired ? mine + 1 : null, 1, ...Array.from({ length: total }, (_, i) => i + 1).filter((k) => k % every === 0), total, aired]) {
     if (n == null || n < 1 || n > total || chosen.includes(n)) continue;
-    // The two marks (your episode, and the card's) always carry their numbers, side by side if need be.
-    const marked = n === upEp || n === yourEp;
-    if (chosen.some((c) => Math.abs(c - n) < gap && !(marked && (c === upEp || c === yourEp)))) continue;
+    // The marks (your episode, the card's, and the next airing with its day) always carry their numbers, side by side if need be: one
+    // shown before Tonight's card arrives never goes when it does (the user, 2026-12-18).
+    const mark = (k: number) => k === upEp || k === yourEp || k === next;
+    if (chosen.some((c) => Math.abs(c - n) < gap && !(mark(n) && mark(c)))) continue;
     chosen.push(n);
   }
   const labelled = (n: number) => chosen.includes(n);
   const you = known.find((w) => w.you);
   const label = [
     you ? `You're through ${epName(words, you.seen, "short")}` : null,
+    mine != null && mine < aired ? `${aired - mine} out to watch` : null,
+    next != null ? `${epName(words, next, "short")} airs ${nextDay ?? "next"}` : null,
     ...known.filter((w) => !w.you).map((w) => (on(w) != null ? `${w.name} watching ${epName(words, on(w)!, "short")} now` : `${w.name} ${w.seen}`)),
     quietCount ? `${quietCount} not sharing` : null,
   ]
@@ -422,9 +445,11 @@ function Ruler({
   // Faces at one mark overlap by 6 px, so each still reads as a person.
   const lift = (tall - 1) * 22;
   const top = face + lift + 4;
+  // Room for the next airing's day under its chip.
+  const dayRoom = next != null && nextDay && labelled(next) ? 12 : 0;
   const out = (n: number) => mine != null && n > mine && n <= aired;
   const body = (
-    <span className="relative block" style={{ height: face + lift + 26 }} aria-hidden>
+    <span className="relative block" style={{ height: face + lift + 26 + dayRoom }} aria-hidden>
       {/* The track: the aired run solid, the rest faint; the next airing dashed, or live red. Behind: solid only to your
           mark, the run out past it dashed bright: what's out and unseen, seen at a glance (the first-view requirements' R2). */}
       <span className="absolute inset-x-0 h-[3px] rounded-full bg-white/22" style={{ top }} />
@@ -443,17 +468,18 @@ function Ruler({
         return (
           <span key={n} className="absolute -translate-x-1/2" style={{ left: `${x}%`, top: face + lift }}>
             <i
-              className={`mx-auto block w-px ${isLive ? "h-[11px] w-[3px] bg-live" : isNext ? "h-[11px] border-l-2 border-dashed border-white" : n <= aired ? "h-[11px] bg-white/85" : "h-[7px] mt-[2px] bg-white/35"}`}
+              className={`mx-auto block w-px ${isLive ? "h-[11px] w-[3px] bg-live" : n <= aired ? "h-[11px] bg-white/85" : isNext ? "h-[11px] bg-white/60" : "h-[7px] mt-[2px] bg-white/35"}`}
             />
             {labelled(n) &&
-              (n === yourEp || n === upEp ? (
+              (n === yourEp || n === upEp || isNext ? (
                 <small
-                  data-ruler-chip={n === yourEp ? "you" : isLive ? "live" : "next"}
-                  className={`type-num mt-0.5 block min-w-[19px] rounded-[3px] px-[3px] py-[2px] text-center text-[11px] font-extrabold leading-none ${
+                  data-ruler-chip={n === yourEp ? "you" : isLive ? "live" : isNext && n !== upEp ? "airs" : "next"}
+                  className={`type-num relative mt-0.5 block min-w-[19px] rounded-[3px] px-[3px] py-[2px] text-center text-[11px] font-extrabold leading-none ${
                     n === yourEp ? "bg-white text-[#121018]" : `outline-[1.5px] -outline-offset-[1.5px] ${isLive ? "outline-live" : "outline-white"} text-white`
                   }`}
                 >
                   {n}
+                  {isNext && nextDay && <span data-ruler-day className="absolute left-1/2 top-[calc(100%+3px)] -translate-x-1/2 whitespace-nowrap text-[10px] font-bold uppercase tracking-[.04em] text-white/85">{nextDay}</span>}
                 </small>
               ) : (
                 <small className={`type-num mt-0.5 block text-center text-[11px] leading-none ${isLive ? "font-bold text-live" : isNext ? "font-bold text-white" : out(n) ? "font-bold text-white" : n <= aired ? "text-white/80" : "text-white/55"}`}>

@@ -9,6 +9,8 @@
 //   node scripts/dev-test/check-reveal-linked.js [--season=<showSeasonId>] [--games=3] [--old]
 //
 // --old leaves the episode out, as a tab opened before the fix does: it shows the jump (so it FAILS, on purpose).
+// Then the Reveal's one write (2026-12-18: { leagueIds, episode }, every game at once): Episode 5 in one call moves every game to 5,
+// again changes nothing, Episode 7 from 5 is refused and a list with a game that isn't yours is refused, nothing moving in either.
 // Touches zt rows only and takes them down; refuses a non-local database. Shares the zt_nd couch: never run two at once.
 require("dotenv").config({ path: ".env.local", quiet: true });
 const { Pool } = require("pg");
@@ -76,6 +78,16 @@ async function main() {
     if (!old) {
       r = await alex.call("POST", `/api/seasons/${season}/catchup`, { leagueId: ids[0], couch: fx.couchId, episode: 6 });
       check(r.status === 409 && (await marks()).every((n) => n === 4), "Episode 6 from 4 is refused, nothing moves", r.body);
+      const all = (episode, leagueIds = ids) => alex.call("POST", `/api/seasons/${season}/catchup`, { leagueIds, couch: fx.couchId, episode });
+      for (const label of ["one write for Episode 5", "the same write again"]) {
+        r = await all(5);
+        check(r.status === 200 && r.body.reveals.length === GAMES && !r.body.failed.length && r.body.reveals.every((x) => x.episode === 5 && x.next === 6), `${label}: every game answers Episode 5`, r.body);
+        check((await marks()).every((n) => n === 5) && (await follow()) === 5, `${label}: every mark is 5`, await marks());
+      }
+      r = await all(7);
+      check(r.status === 409 && (await marks()).every((n) => n === 5), "one write for Episode 7 from 5 is refused, nothing moves", r.body);
+      r = await all(6, [...ids, fx.leagueIds ? Object.values(fx.leagueIds)[0] : "00000000-0000-4000-8000-000000000000"]);
+      check(r.status === 404 && (await marks()).every((n) => n === 5), "a write naming a game that isn't yours is refused, nothing moves", r.body);
     }
   } finally {
     await fb.close();
