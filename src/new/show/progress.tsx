@@ -125,7 +125,8 @@ export function ProgressControl({
   // Under it, Tonight's Start card (start-card.tsx) says what's on and holds the action: the control keeps your mark and the timeline
   // (the user's pick, 2026-11-28: "Header, card under it"), and what's next is the card's (each fact once). The same with the
   // caught-up card (`upCard`: Tonight may show it; docs/PLAN-tonight-e.md).
-  const covered = !!startCard || (upCard && !!upNextCardFor(show, null, now));
+  // Not before the page is whole (show-space.tsx: the card mounts hidden as your games come in, so its reads go with the page's).
+  const covered = ready && (!!startCard || (upCard && !!upNextCardFor(show, null, now)));
   const words = covered ? { ...words0, next: null, live: false } : words0;
   // Arriving on Tonight with a card (chapters.tsx): the run draws and the marks settle and rise, once.
   const arriving = useArrival(show.header?.seasonId ?? null, !compact && covered);
@@ -282,7 +283,7 @@ export function ProgressControl({
           onOpen={openWhereAll}
           mine={mineOut}
           yourEp={seen != null && seen >= 1 ? seen : null}
-          upEp={startCard?.n ?? (covered && up ? up.number : null)}
+          upEp={ready ? (startCard?.n ?? (covered && up ? up.number : null)) : null}
           arriving={arriving}
           chapters={!compact}
           watching={watching}

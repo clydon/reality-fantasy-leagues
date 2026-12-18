@@ -6,7 +6,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { usePathname, useSearchParams } from "next/navigation";
 import { BookOpen, ChevronRight, Ellipsis, KeyRound, Lock, RotateCcw, Settings, Tv, UserPlus, Users } from "lucide-react";
 import { airTime, calm, justAired, ticks } from "../clock";
-import { chatCouch, fill, useFill, useBackstage, useChatBadge, useCouchForSeason, useHome, useMomentVotes, useSeasonDraft, useSeasonEpisodes, useSeasonGames, useSpace, type Couch, type DraftGame, type GameRef, type GameView, type Need, type SeasonEpisodes, type SeasonHeader, type Space } from "../data";
+import { chatCouch, fill, useFill, useBackstage, useChatBadge, useCouchForSeason, useAiredEpisodes, useHome, useMomentVotes, useSeasonDraft, useSeasonEpisodes, useSeasonGames, useSpace, type Couch, type DraftGame, type GameRef, type GameView, type Need, type SeasonEpisodes, type SeasonHeader, type Space } from "../data";
 import { leaveToDesk, ReadOnlyPanel, useReadOnly, type ReadOnlyGame } from "../read-only";
 import { READ_ONLY_SAYS } from "@/lib/read-only";
 import { movesByDue } from "../hub/sections";
@@ -303,8 +303,12 @@ export function SpaceFrame({ seasonId, children }: { seasonId: string; children:
   const sitAny = useStartSituation(show);
   // Not before your games and the episodes are in: until then nothing is offered (the user, 2026-12-18), the control holds the place.
   // On Tonight, not before its sections are in too, so the buttons and the page under them appear once (the user's review, 2026-12-18).
-  const known = show.known && (tab !== "tonight" || whole);
-  const sit = tab === "tonight" && !ro && !fillOn && known ? sitAny : null;
+  // What's under the control mounts from the first frame, hidden on Tonight until the page is whole, so its own reads (the watch
+  // along's card, what's aired, the episode's calls) go with the page's, never a second wave: before your games are in it reads with
+  // what Home's cache says (`sitAny`, a guess that only ever costs a read, never a frame), then with what they say.
+  const dataKnown = show.known;
+  const known = dataKnown && (tab !== "tonight" || whole);
+  const sit = tab === "tonight" && !ro && !fillOn ? sitAny : null;
 
   if (show.notFound) {
     return <EmptyState icon={Tv} title="Show not found" line="It may have been removed." />;
@@ -334,21 +338,23 @@ export function SpaceFrame({ seasonId, children }: { seasonId: string; children:
           status={fillOn ? <ReadyChip f={f} /> : tab === "tonight" || !ro ? undefined : status}
           progress={fillOn ? <ReadyLine f={f} /> : undefined}
           menu={ro ? <ReadOnlyMenu /> : <ShowMenu seasonId={seasonId} show={show} />}
-          below={ro ? <CouchLine show={show} /> : <ProgressControl show={show} pageKnown={known} startCard={sit} upCard={tab === "tonight" && !sit && !fillOn && known} />}
+          below={ro ? <CouchLine show={show} /> : <ProgressControl show={show} pageKnown={known} startCard={sit} upCard={tab === "tonight" && !sit && !fillOn && dataKnown} />}
         />
       ) : (
         <div className={`animate-pulse bg-card ${tab === "tonight" ? "h-[250px]" : "h-24"}`} aria-busy />
       )}
       <main style={{ paddingBottom: `calc(${foot}px + env(safe-area-inset-bottom, 0px))` }}>
         {!ro && tab !== "tonight" && show.header && <ProgressControl show={show} compact />}
-        {/* A reveal you left early comes before the episode up next: it's the one before (BACKLOG 291). */}
-        {tab === "tonight" && !ro && known && <LeftRevealRow show={show} />}
-        {/* Playing together, an episode ended with its results in: "Seen it?" first (BACKLOG 451), the Start card under it. */}
-        {tab === "tonight" && !ro && known && <SeenItCard show={show} play />}
-        {sit && <StartCard show={show} sit={sit} />}
-        {/* Caught up with nothing on yet: the next episode as a short card in the same place (docs/PLAN-tonight-e.md). */}
-        {!sit && tab === "tonight" && !ro && !fillOn && known && <UpNextCard show={show} />}
-        {!ro && tab !== "chat" && show.header && (tab !== "tonight" || known) && <MovesStrip show={show} tab={tab} night={!sit} />}
+        <div hidden={tab === "tonight" && !known}>
+          {/* A reveal you left early comes before the episode up next: it's the one before (BACKLOG 291). */}
+          {tab === "tonight" && !ro && <LeftRevealRow show={show} />}
+          {/* Playing together, an episode ended with its results in: "Seen it?" first (BACKLOG 451), the Start card under it. */}
+          {tab === "tonight" && !ro && <SeenItCard show={show} play />}
+          {sit && <StartCard show={show} sit={sit} />}
+          {/* Caught up with nothing on yet: the next episode as a short card in the same place (docs/PLAN-tonight-e.md). */}
+          {!sit && tab === "tonight" && !ro && !fillOn && <UpNextCard show={show} />}
+          {!ro && tab !== "chat" && show.header && <MovesStrip show={show} tab={tab} night={!sit} />}
+        </div>
         {children}
       </main>
       <TabBar
@@ -680,7 +686,8 @@ export function TabScreen({ seasonId, tab }: { seasonId: string; tab: ShowTab })
   const hold = tab === "tonight" && (!show.known || (!show.space && !show.error));
   return (
     // The tab's sections, all at once once they're in (ui/loaded.tsx); a tab of its own each time.
-    <Loaded key={tab} fallback={hold ? null : <TabSkeleton />} hold={hold}>
+    // Tonight shows nothing under the control's placeholder while it loads, never grey blocks: the placeholder is the page's one wait.
+    <Loaded key={tab} fallback={tab === "tonight" ? null : <TabSkeleton />} hold={hold}>
       {tab === "tonight" && <Whole seasonId={seasonId} show={show} />}
       <div data-tab={tab}>
         {/* The one spoiler chip, where there's no progress control: the desk's read-only view (step 4 put the compact control on
@@ -702,10 +709,16 @@ export function TabScreen({ seasonId, tab }: { seasonId: string; tab: ShowTab })
 }
 
 /** Tonight is on screen, whole: the Tune in bumper may fold, and the show bar's buttons appear with it (before the paint, so never a
- *  frame of the one without the other). The strip under the buttons mounts with them, so its one read (an open vote on a moment,
- *  manage/moments.tsx) starts here, with Tonight's, and the page waits for it too. */
+ *  frame of the one without the other). Reads whose askers wait on your games start here, with Tonight's, so the page waits for
+ *  them too: the strip's open vote on a moment (manage/moments.tsx) what's aired (Seen it?, the step-through) and the chat's badge. */
 function Whole({ seasonId, show }: { seasonId: string; show: ShowData }) {
   useMomentVotes(seasonId, show.couch?.id ?? null, show.games.some((g) => g.yourRole) && !show.readOnly);
+  // Seen it? and the step-through ask what's aired once an episode out is past your mark: Home's read already says whether one is.
+  useAiredEpisodes(show.latestAired > (show.seenThrough ?? 0) && (show.following || show.plays) && !show.readOnly ? seasonId : null);
+  // The chat's badge, with who's revealed the episode after your mark (the frame's and the up-next card's read, keyed on the episode
+  // whose results wait): the one after yours, as Home's read has it, while you're behind.
+  const behind = show.latestAired > (show.seenThrough ?? 0);
+  useChatBadge(seasonId, show.readOnly ? null : chatCouch(show), behind ? (show.seenThrough ?? 0) + 1 : null);
   const shown = useShown();
   useLayoutEffect(() => {
     if (shown) tunedIn(seasonId);
