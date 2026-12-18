@@ -7,7 +7,13 @@
 //   kept        a second cards server (--kept), which never made them: each card served from the database
 //   memory      the first cards server again: each card served from what it remembers
 // Each of the three must equal today's. Only paths, game ids, seats and marks are printed, never a value (real people's games are in
-// the copy). It writes marks, so it runs only on a throwaway copy (a database named restore_*) and puts every mark back at the end.
+// the copy).
+//
+// A deliberate exception to CLAUDE.md's testing rule (a check writes only zt- rows of its own): the plan's proof is Home on production's
+// own games, so it writes real people's rows on the copy (their follows' marks, their seats' results_seen_through, their settings, and
+// a session each), and puts them back in a finally. So it refuses any database but a throwaway copy made for the run, named
+// restore_cards_<name> (CREATE DATABASE restore_cards_<name> TEMPLATE rfl_nights, dropped after): never rfl_nights, restore_prod or
+// another lane's copy.
 //
 // Needs three servers of one build on that copy (cpu-cost.js's header says how to build one), CARDS_HOME off, on and on, ONCE_FREEZE=1:
 //   node scripts/dev-test/cards-proof.js --db=restore_cards_proof --port=3021 --with=3022 --kept=3023 [--users=<id,id>] [--marks=0,3,9999]
@@ -21,7 +27,7 @@ const ALL = 9999;
 const url = new URL(process.env.AUTH_DATABASE_URL);
 if (!/^(localhost|127\.0\.0\.1)$/.test(url.hostname)) throw new Error("cards-proof.js runs on a database on this machine only");
 const dbName = opt("db", "");
-if (!/^restore_/.test(dbName)) throw new Error("--db must be a throwaway copy (restore_*): the proof writes marks");
+if (!/^restore_cards_\w+$/.test(dbName)) throw new Error("--db must be a throwaway copy made for this run (restore_cards_<name>): the proof writes real people's marks there");
 url.pathname = `/${dbName}`;
 const PORTS = { today: opt("port", "3021"), made: opt("with", "3022"), kept: opt("kept", "3023") };
 const PATH = "/api/me/home?tz=America%2FNew_York";

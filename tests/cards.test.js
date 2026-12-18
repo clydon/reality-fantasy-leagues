@@ -168,6 +168,19 @@ test("the engine's hash covers what a card's code imports wherever it lives, fro
   assert.doesNotMatch(fs.readFileSync(path.join(__dirname, "..", "next.config.ts"), "utf8"), /engineHash\(process\.cwd\(\)\)/, "the build takes it from the script's folder");
 });
 
+test("the proofs on production's games refuse any database but a throwaway copy made for them (restore_cards_*)", () => {
+  const { spawnSync } = require("child_process");
+  // A database nothing listens on: a script that got past its guard couldn't write anything anyway.
+  const env = { ...process.env, AUTH_DATABASE_URL: "postgres://zt:zt@localhost:1/zt" };
+  for (const script of ["cards-proof.js", "cards-clock.js"]) {
+    for (const db of ["restore_prod", "rfl_nights", "restore_cards_"]) {
+      const run = spawnSync(process.execPath, [path.join(__dirname, "..", "scripts", "dev-test", script), `--db=${db}`], { env, encoding: "utf8", timeout: 60_000 });
+      assert.notEqual(run.status, 0, `${script} --db=${db} stops`);
+      assert.match(run.stderr, /throwaway copy made for this run \(restore_cards_<name>\)/, `${script} --db=${db} refuses before it connects`);
+    }
+  }
+});
+
 // Last: it commits its own zt- world (and removes it), through the server's own connection, which it then closes.
 test("a look never settles a deleted game, one game's failure keeps the others, and Home's moves through cards are today's (scripts/dev-test/cards-misses.js, its own zt- world)", { skip: !LOCAL && "needs the local database" }, async (t) => {
   const misses = require("../scripts/dev-test/cards-misses");

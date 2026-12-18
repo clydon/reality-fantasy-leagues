@@ -5,7 +5,10 @@
 // what the database works out with its own now() isn't moved (a sports game's lock read in SQL), so this checks the engine's clock.
 // Prints the game, seat, mark, how far ahead and the first path that changed; never a value. Exits 1 on any.
 //
-// It makes cards' parts as a read does, and a read can write (air times' stamps deal secret roles, say), so run it on a throwaway copy:
+// A deliberate exception to CLAUDE.md's testing rule (a check writes only zt- rows of its own): it checks every real game on a copy of
+// production, and making a card's parts reads as a read does, which can write (air times' stamps deal secret roles, say). So it refuses
+// any database but a throwaway copy made for the run, named restore_cards_<name> (CREATE DATABASE restore_cards_<name> TEMPLATE
+// rfl_nights, dropped after): never rfl_nights, restore_prod or another lane's copy.
 //   node scripts/dev-test/cards-clock.js --db=restore_cards_clock [--games=<id,id>] [--seed=1] [--past]
 // --past also looks a day and a week past each next moment, to show the check sees the clock at all (some cards change there).
 const path = require("path");
@@ -13,7 +16,7 @@ require("dotenv").config({ path: path.join(__dirname, "..", "..", ".env.local"),
 const opt = (k, d) => process.argv.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3) ?? d;
 const url = new URL(process.env.AUTH_DATABASE_URL);
 if (!/^(localhost|127\.0\.0\.1)$/.test(url.hostname)) throw new Error("cards-clock.js runs on a database on this machine only");
-if (!/^restore_/.test(opt("db", ""))) throw new Error("--db must be a throwaway copy (restore_*): making a card can write");
+if (!/^restore_cards_\w+$/.test(opt("db", ""))) throw new Error("--db must be a throwaway copy made for this run (restore_cards_<name>): making a card can write");
 url.pathname = `/${opt("db")}`;
 process.env.AUTH_DATABASE_URL = url.toString();
 
