@@ -7,7 +7,7 @@ import type { SessionUser } from "./auth-helpers";
 import { couchFillsResults } from "./community-results";
 import { fillPeople, pool, HttpError } from "./db";
 import { EVERYTHING, seenThrough } from "./guard";
-import { markRevealed } from "./reveal";
+import { markRevealed, paceRefusal } from "./reveal";
 import { seasonGifs, type EpisodeGifLine } from "./episode-gifs";
 import { DEFAULT_RUNTIME_MIN, finalAtOf, seasonSchedules } from "./schedule";
 import type { ReadOnly } from "./read-only";
@@ -320,6 +320,14 @@ function refuseHole(here: GameHere[], n: number): void {
   if (!states.some(inFor)) throw new HttpError(409, `Episode ${n}'s results aren't in yet`);
 }
 
+/** A game whose own state lacks episode `n`'s results (one reading a sport's stats has them as its games finish): revealing it there
+ *  would move past them. The own-pace Reveal's check, each game alone (refuseHole passes when any one of the games has them). */
+function lacksEpisode(h: GameHere, n: number): boolean {
+  if (StateLogic.StatsLogic.readsGames(h.state)) return false;
+  const ep = h.state.episodes.find((e) => e.number === n);
+  return !ep || !StateLogic.episodeHasResults(ep);
+}
+
 /**
  * Reveals episode `n` in every game you play on this season, then returns its beats from `couchId`'s games. An
  * episode you've already revealed comes back as it is now (again: true): its final scores, after an early reveal.
@@ -495,13 +503,14 @@ export interface CatchUpMany {
   /** Each game that reached the episode, with its beats, in the order asked. */
   reveals: CatchUpReveal[];
   /** Each game that didn't, and why (Tonight's Tonight critique, 2026-12-18: "a clear account of what happens when one fails"). */
-  failed: { leagueId: string; error: string }[];
+  /** `retry`: asking again may work (a write that broke); otherwise `error` says what to do first. */
+  failed: { leagueId: string; error: string; retry: boolean }[];
 }
 
 /**
  * The own-pace Reveal's one write (the Tonight critique, 2026-12-18: ten games were ten calls in a row, each reading every game twice):
- * episode `n` in every game asked for, at once. Every game is checked first, and one that refuses (not yours, caught up, out of turn,
- * no results) moves none of them. Each is then written in turn (reveal.ts markRevealed; linked games move together, so the later ones
+ * episode `n` in every game asked for, at once. Every game is checked first, each alone, and one that refuses (not yours, caught up,
+ * out of turn, its results not in, a team to pick or a draft together first) moves none of them. Each is then written in turn (reveal.ts markRevealed; linked games move together, so the later ones
  * are often there already). A write that fails part way leaves the others revealed: they come back in `reveals` and the rest in
  * `failed`, so asking again for the same episode finishes them (one already there only answers its beats).
  */
@@ -522,14 +531,23 @@ export async function catchUpRevealMany(user: SessionUser, seasonId: string, cou
     if (n > mark + 1) throw new HttpError(409, `You're on episode ${mark + 1} in ${h.game.name}: reveal that one first`);
     todo.push(h);
   }
-  if (todo.length) refuseHole(todo, n);
+  // Each game alone, before any is written: one with the episode's results missing would move past them (a pick that never settles,
+  // someone who left still reading as in: refuseHole, 2026-12-15), and markRevealed's own refusals (a team to pick, a draft together)
+  // would otherwise come only part way through the writes.
+  const where = (h: GameHere) => (ids.length > 1 ? ` in ${h.game.name}` : "");
+  for (const h of todo) {
+    if (lacksEpisode(h, n)) throw new HttpError(409, `Episode ${n}'s results aren't in yet${where(h)}`);
+    const why = paceRefusal(h.state, h.playerId);
+    if (why) throw new HttpError(400, `${why}${where(h)} first`);
+  }
   const failed: CatchUpMany["failed"] = [];
   for (const h of todo) {
     try {
       await markRevealed(user, h.game.leagueId, h.playerId, n);
     } catch (e) {
+      // A refusal here (the game changed since the check) says why, and asking again won't help; anything else may.
       if (!(e instanceof HttpError)) console.error(`[catchup] ${h.game.leagueId}:`, e);
-      failed.push({ leagueId: h.game.leagueId, error: e instanceof HttpError ? e.message : "Couldn't reveal it" });
+      failed.push({ leagueId: h.game.leagueId, error: e instanceof HttpError ? e.message : "Couldn't reveal it", retry: !(e instanceof HttpError) });
     }
   }
   const after = (await gamesHere(user, seasonId, couchId)).here;
@@ -538,7 +556,7 @@ export async function catchUpRevealMany(user: SessionUser, seasonId: string, cou
     if (failed.some((f) => f.leagueId === id)) continue;
     const a = after.find((x) => x.game.leagueId === id);
     if (!a) {
-      failed.push({ leagueId: id, error: "You don't play that game here" });
+      failed.push({ leagueId: id, error: "You don't play that game here", retry: false });
       continue;
     }
     const part = revealIn(a.ref, a.state, a.playerId, n, a.userOf, await revealSheet(a, n));

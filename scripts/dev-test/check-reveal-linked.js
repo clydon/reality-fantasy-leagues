@@ -11,6 +11,9 @@
 // --old leaves the episode out, as a tab opened before the fix does: it shows the jump (so it FAILS, on purpose).
 // Then the Reveal's one write (2026-12-18: { leagueIds, episode }, every game at once): Episode 5 in one call moves every game to 5,
 // again changes nothing, Episode 7 from 5 is refused and a list with a game that isn't yours is refused, nothing moving in either.
+// Each game is checked alone before any is written (the code review, 2026-12-18): Episode 6 with its results taken out of one game's
+// state is refused ("results aren't in yet"), and so is a list with a Weekly Lineup whose team isn't picked ("Pick your team in …
+// first"), nothing moving in any game either time; put back, Episode 6 moves every game.
 // Touches zt rows only and takes them down; refuses a non-local database. Shares the zt_nd couch: never run two at once.
 require("dotenv").config({ path: ".env.local", quiet: true });
 const { Pool } = require("pg");
@@ -48,6 +51,7 @@ async function main() {
   const fx = await fixture.up(pool);
   const fb = await fakeBot.start({ answer: () => bingo.answer(bingo.squares({ likely: 10, maybe: 14, longshot: 6 })) });
   const ids = [];
+  const extra = [];
   try {
     const alex = await api({ user: fixture.username("alex"), pass: fixture.PASSWORD, headers: { "x-gys-bot": fb.url } });
     let r = await alex.call("PUT", `/api/me/follows/${season}`, { following: true, seenThrough: 3 });
@@ -88,10 +92,41 @@ async function main() {
       check(r.status === 409 && (await marks()).every((n) => n === 5), "one write for Episode 7 from 5 is refused, nothing moves", r.body);
       r = await all(6, [...ids, fx.leagueIds ? Object.values(fx.leagueIds)[0] : "00000000-0000-4000-8000-000000000000"]);
       check(r.status === 404 && (await marks()).every((n) => n === 5), "a write naming a game that isn't yours is refused, nothing moves", r.body);
+
+      // One game without Episode 6's results (its state's episode emptied), the others with: nothing moves in any of them.
+      const S = require("../../src/lib/game/state-logic.js");
+      const { rows: st } = await pool.query("SELECT state FROM leagues WHERE id = $1", [ids[1]]);
+      const kept = st[0].state;
+      const holed = JSON.parse(JSON.stringify(kept));
+      const ep6 = holed.episodes.find((e) => e.number === 6);
+      check(S.episodeHasResults(ep6), "Episode 6 has its results in the game, to take out", ep6 && Object.keys(ep6));
+      for (const k of ["events", "scoringEvents", "exiled", "roles", "groups", "props"]) if (Array.isArray(ep6[k])) ep6[k] = [];
+      ep6.noExit = false;
+      await pool.query("UPDATE leagues SET state = $2 WHERE id = $1", [ids[1], holed]);
+      try {
+        r = await all(6);
+        check(r.status === 409 && /aren't in yet/.test(r.body?.error ?? "") && (await marks()).every((n) => n === 5), "Episode 6 with its results missing in one game is refused, nothing moves in any", { status: r.status, body: r.body, marks: await marks() });
+      } finally {
+        await pool.query("UPDATE leagues SET state = $2 WHERE id = $1", [ids[1], kept]);
+      }
+
+      // A Weekly Lineup at alex's own pace, its team not picked yet, in the same write: refused with the reason, nothing moves.
+      r = await alex.call("POST", `/api/seasons/${season}/start?couch=${fx.couchId}`, { game: "weeklyLineup", name: "zt linked team", tell: false, bots: 1, level: "normal" });
+      check(r.status === 200 && r.body.leagueId, "started a Weekly Lineup, no team picked", r.body);
+      if (r.body.leagueId) {
+        extra.push(r.body.leagueId);
+        const teamMark = async () => (await pool.query("SELECT results_seen_through AS n FROM league_memberships WHERE league_id = $1 AND user_id = $2", [extra[0], fx.users.alex])).rows[0]?.n;
+        const before = await teamMark();
+        r = await all(6, [...ids, extra[0]]);
+        check(r.status === 400 && /^Pick your team in .+ first$/.test(r.body?.error ?? "") && (await marks()).every((n) => n === 5) && (await teamMark()) === before, "a write with a team still to pick is refused with the reason, nothing moves in any", { status: r.status, body: r.body, marks: await marks(), team: [before, await teamMark()] });
+      }
+
+      r = await all(6);
+      check(r.status === 200 && r.body.reveals.length === GAMES && !r.body.failed.length && (await marks()).every((n) => n === 6), "put back, one write for Episode 6 moves every game", { status: r.status, body: r.body, marks: await marks() });
     }
   } finally {
     await fb.close();
-    await pool.query("DELETE FROM leagues WHERE id = ANY($1::uuid[])", [ids]);
+    await pool.query("DELETE FROM leagues WHERE id = ANY($1::uuid[])", [[...ids, ...extra]]);
     await pool.query("DELETE FROM show_follows WHERE season_id = $1 AND user_id = ANY($2::text[])", [season, Object.values(fx.users)]);
     await fixture.down(pool);
     await pool.end();

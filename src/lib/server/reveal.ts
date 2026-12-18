@@ -24,6 +24,20 @@ import { seatMark } from "./shared-seats";
 // exception: their deliberate "jump to the latest episode". Their reveal says nothing in chat (the league can't see
 // them). It does move their other linked leagues at the same mark: one catch-up per group (revealAcrossGroup,
 // docs/PLAN-linked-late-join.md).
+/**
+ * What a seat at your own pace must do before it reveals anything, or null: choose where to start, pick its team (part 3a: or its
+ * first episode would score nobody), or draft together with everyone (sync point 1). Said as "Pick your team" (markRevealed adds
+ * "first"); the own-pace Reveal's one write (season-episodes.ts catchUpRevealMany) asks it of every game before writing any.
+ */
+export function paceRefusal(state: LeagueState, playerId: string): string | null {
+  const late = StateLogic.GhostLogic.lateJoinOf(state, playerId);
+  if (!late) return null;
+  if (late.startEpisode === null) return "Choose where to start";
+  if (StateLogic.GhostLogic.needsTeam(state, playerId)) return "Pick your team";
+  if (StateLogic.GhostLogic.draftsTogether(state) && !StateLogic.GhostLogic.draftDone(state)) return "Draft together";
+  return null;
+}
+
 /** Where this person is on the league's season (their follow's mark), `unset` when they have none: read only for a seat with no
  *  mark of its own in a game at its own pace. */
 async function showMark(userId: string, leagueId: string, unset: number): Promise<number> {
@@ -44,10 +58,8 @@ export async function markRevealed(user: SessionUser, leagueId: string, playerId
   const current = leagueRows[0]?.state as LeagueState | undefined;
   const late = current && playerId ? StateLogic.GhostLogic.lateJoinOf(current, playerId) : null;
   if (late && current && playerId) {
-    if (late.startEpisode === null) throw new HttpError(400, "Choose where to start first");
-    // A game at your own pace with teams: your team first (part 3a), or your first episode would score nobody.
-    if (StateLogic.GhostLogic.needsTeam(current, playerId)) throw new HttpError(400, "Pick your team first");
-    if (StateLogic.GhostLogic.draftsTogether(current) && !StateLogic.GhostLogic.draftDone(current)) throw new HttpError(400, "Draft together first");
+    const why = paceRefusal(current, playerId);
+    if (why || late.startEpisode === null) throw new HttpError(400, `${why ?? "Choose where to start"} first`);
     const latest = StateLogic.SpoilerLogic.latestWithResults(current);
     // Their mark here, else the episode before their start. A game at its own pace made before it aired gives nobody a mark of
     // their own (it's made as a live game; GhostLogic.settlePace makes its seats late joiners at its first results), so someone

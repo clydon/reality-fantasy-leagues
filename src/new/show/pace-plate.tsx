@@ -160,9 +160,11 @@ export function paceReveal(show: ShowData): PaceReveal | null {
 
 /** The control's reveal for games at your own pace. `start()` always asks first (the user, 2026-12-18): with a move for it missing,
  *  "Have you started Ep 4?" (PaceAsk); with every move in, "Watched all of Episode 4?" (RevealAsk, the airing reveal's ask). Yes
- *  reveals the episode in every game at once, one write (couches.catchUpAll). Should some games not move (a write failing part way),
- *  the reveal plays for the ones that did and a note names the rest, with Try again; the control's Reveal still offers the episode for
- *  them, so nothing is left behind. `node` holds the asks and what the reveal did. */
+ *  reveals the episode in every game at once, one write (couches.catchUpAll). A game that refuses (a team to pick, a draft together
+ *  first) moves none: the note says what to do, with Show me when its plate is on the page. Should some games not move (a write
+ *  failing part way), the reveal plays for the ones that did and a note names the rest and why, with Try again only where asking
+ *  again can work; the control's Reveal still offers the episode for them, so nothing is left behind. `node` holds the asks and what
+ *  the reveal did. */
 export function usePaceReveal(show: ShowData, r: PaceReveal | null) {
   const after = useAfterCouch();
   const [busy, setBusy] = useState(false);
@@ -179,15 +181,28 @@ export function usePaceReveal(show: ShowData, r: PaceReveal | null) {
       await after();
       const moved = games.filter((g) => reveals.some((x) => x.leagueId === g.leagueId));
       const left = games.filter((g) => failed.some((x) => x.leagueId === g.leagueId));
-      if (!moved.length) throw new Error(failed[0]?.error ?? `${ep} didn't reveal. Try again.`);
-      setDone({ games: moved, reveals });
-      if (left.length) toast(`${ep} didn't reveal in ${left.length === 1 ? left[0].name : `${left.length} games`}`, { quiet: true, label: "Try again", undo: () => void run(left), ms: 8000 });
+      if (moved.length) setDone({ games: moved, reveals });
+      if (left.length) {
+        // "Ep 4 didn't reveal in Pool 6 · Couldn't reveal it", Try again for what asking again can fix; a reason alone otherwise.
+        const why = failed.find((x) => x.leagueId === left[0].leagueId)!;
+        const again = left.filter((g) => failed.some((x) => x.leagueId === g.leagueId && x.retry));
+        const text = `${ep} didn't reveal in ${left.length === 1 ? left[0].name : `${left.length} games`} · ${why.error}`;
+        if (again.length) toast(text, { quiet: true, label: "Try again", undo: () => void run(again), ms: 8000 });
+        else toast.quiet(text);
+      }
     } catch (e) {
+      setAsking(null);
       // Its results never came: the way to get them, then straight on to this reveal.
-      if (lacksResults(e)) {
-        setAsking(null);
-        openEpisodeAsk(r.n, { then: { label: `Reveal ${ep}`, go: () => void run() } });
-      } else toast.quiet((e as Error).message);
+      if (lacksResults(e)) openEpisodeAsk(r.n, { then: { label: `Reveal ${ep}`, go: () => void run() } });
+      else {
+        // Refused before anything moved ("Pick your team in Pool 6 first"): what to do, and Show me for the plate that does it, on
+        // the page once the read below is in (Tonight's own-pace plates).
+        const msg = (e as Error).message;
+        await after().catch(() => {});
+        const plate = () => document.querySelector("[data-pace-team-plate], [data-pace-draft-plate]");
+        if (/^(Pick your team|Draft together)/.test(msg)) toast(msg, { quiet: true, label: "Show me", undo: () => plate()?.scrollIntoView({ block: "center", behavior: "smooth" }), ms: 8000 });
+        else toast.quiet(msg);
+      }
     } finally {
       setBusy(false);
     }
