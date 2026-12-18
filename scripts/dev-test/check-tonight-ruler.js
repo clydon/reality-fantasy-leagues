@@ -1,0 +1,112 @@
+// Dev-only check: Tonight's timeline chips never overlap on a long season, and the other tabs' wait has a way out (the code review of
+// 2026-12-18, findings 5 and 6), the season stretched to --episodes (30: the user's "fit 30 at 390"). --world=night (default):
+// night-fixture.js --phase=results, jordan through Ep 5 with Ep 6's results in and Ep 7 next week: your chip (5), the card's (6) and
+// the next airing's (7, its day under it) on ticks about 12 px apart at 390. --world=pace: pace-night-fixture.js, casey up to --seen
+// (8) with results through --through (9): your chip and the next airing's only (an own-pace Reveal has no card chip).
+//   - Tonight at --width: every [data-ruler-chip] stands clear of the others and inside the page; the day label too. Shot: ruler.png.
+//   - The Episodes tab with the games read failing: the compact wait turns into Try again (data-wait-retry) in its own place, not an
+//     empty box; the read let through, Try again brings the line's button. Shots: wait-stuck.png, wait-after.png.
+// Brings the world up and takes it down. It IS new-fixture's zt_nd_ couch: never beside another check on it. Local database only.
+//
+//   npx next dev -p 3026   (BASE from .env.local)
+//   node scripts/dev-test/check-tonight-ruler.js [--world=night|pace] [--episodes=30] [--seen=8] [--through=9] [--width=390] [--out=.ui-atlas/checks/tonight-ruler]
+require("dotenv").config({ path: ".env.local", quiet: true });
+const fs = require("fs");
+const path = require("path");
+const { Pool } = require("pg");
+const { open } = require("./browser");
+const fixture = require("./new-fixture");
+const paceNight = require("./pace-night-fixture");
+const night = require("./night-fixture");
+
+const DB = process.env.AUTH_DATABASE_URL || "";
+if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(DB)) throw new Error("check-tonight-ruler runs against a local database only");
+const flag = (name, d) => (process.argv.find((a) => a.startsWith(`--${name}=`)) || "").split("=")[1] || d;
+const EPISODES = Number(flag("episodes", 30));
+const SEEN = Number(flag("seen", 8));
+const THROUGH = Number(flag("through", 9));
+const WIDTH = Number(flag("width", 390));
+const OUT = flag("out", ".ui-atlas/checks/tonight-ruler");
+const WORLD = flag("world", "night");
+
+let failures = 0;
+function check(ok, label, detail) {
+  if (!ok) failures++;
+  console.log(`${ok ? "ok  " : "FAIL"} ${label}${!ok && detail !== undefined ? ` — ${JSON.stringify(detail).slice(0, 400)}` : ""}`);
+}
+
+async function main() {
+  fs.mkdirSync(OUT, { recursive: true });
+  const pool = new Pool({ connectionString: DB });
+  let b = null;
+  try {
+    const w = WORLD === "pace" ? await paceNight.up(pool, { games: 2, seen: SEEN, through: THROUGH }) : await night.up(pool, { phase: "results" });
+    await pool.query("UPDATE show_seasons SET episode_count = $2 WHERE id = $1", [w.seasonId, EPISODES]);
+    b = await open({ user: fixture.username(w.viewer), pass: fixture.PASSWORD, width: WIDTH, motion: "off" });
+    const ready = async () => {
+      await b.page.locator("[data-progress]").first().waitFor({ timeout: 60000 });
+      await b.page.waitForFunction(() => !document.querySelector("[data-wait]"), null, { timeout: 60000 });
+      await b.page.waitForTimeout(2000);
+    };
+
+    await b.page.goto(b.BASE + `/show/${w.seasonId}/tonight`, { waitUntil: "load" });
+    await ready();
+    const marks = await b.page.evaluate(() =>
+      [...document.querySelectorAll("[data-ruler-chip], [data-ruler-day]")].map((el) => {
+        const r = el.getBoundingClientRect();
+        return { what: el.getAttribute("data-ruler-chip") ?? "day", text: el.firstChild?.textContent ?? el.textContent, l: r.left, r: r.right, t: r.top, b: r.bottom };
+      })
+    );
+    await b.page.locator("[data-progress]").first().screenshot({ path: path.join(OUT, "ruler.png") });
+    const chips = marks.filter((m) => m.what !== "day");
+    console.log(`info  ${marks.map((m) => `${m.what} ${m.text} ${Math.round(m.l)}-${Math.round(m.r)}`).join(" · ")}`);
+    // Yours and the next airing's always carry their numbers; the card's does where it has room beside them (ruler-chips.ts).
+    check(chips.some((c) => c.what === "you") && chips.some((c) => c.what === "airs" || c.what === "live"), `your chip and the next airing's on the ruler at ${EPISODES} episodes`, chips);
+    const overlaps = [];
+    for (let i = 0; i < marks.length; i++)
+      for (let j = i + 1; j < marks.length; j++) {
+        const [a, c] = [marks[i], marks[j]];
+        if (a.l < c.r - 0.5 && c.l < a.r - 0.5 && a.t < c.b - 0.5 && c.t < a.b - 0.5) overlaps.push([a, c]);
+      }
+    check(!overlaps.length, "no chip or day label overlaps another", overlaps);
+    check(marks.every((m) => m.l >= 0 && m.r <= WIDTH), `every chip and the day inside ${WIDTH} px`, marks);
+
+    // The Episodes tab, the games read failing: Try again in the compact wait's place.
+    // Your games' read fails, alone or as its part of a screen's batched read (/api/screen?p=…: data.ts), the other parts as they are.
+    const games = /\/api\/seasons\/[^/]+\/games\?running=1/;
+    const screen = /\/api\/screen\?/;
+    await b.page.route(games, (route) => route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ error: "zt: the games read failed" }) }));
+    await b.page.route(screen, async (route) => {
+      const res = await route.fetch();
+      const body = await res.json();
+      for (const part of body.parts ?? []) if (games.test(part[0])) [part[1], part[2]] = [500, { error: "zt: the games read failed" }];
+      await route.fulfill({ response: res, json: body });
+    });
+    await b.page.goto(b.BASE + `/show/${w.seasonId}/episodes`, { waitUntil: "load" });
+    const retry = b.page.locator("[data-wait-retry]").first();
+    const shown = await retry.waitFor({ timeout: 45000 }).then(() => true, () => false);
+    const box = shown ? await retry.boundingBox() : null;
+    await b.page.screenshot({ path: path.join(OUT, "wait-stuck.png") });
+    check(shown && box && box.width > 90 && box.height >= 40, "a failed read: the compact wait says Try again, in its place", { shown, box });
+    if (shown) {
+      await b.page.unroute(games);
+      await b.page.unroute(screen);
+      await retry.click();
+      const back = await b.page.waitForFunction(() => !document.querySelector("[data-wait]"), null, { timeout: 30000 }).then(() => true, () => false);
+      await b.page.waitForTimeout(1000);
+      await b.page.screenshot({ path: path.join(OUT, "wait-after.png") });
+      check(back, "Try again, the read let through: the wait goes, the line's button in its place", { back });
+    }
+  } finally {
+    if (b) await b.close();
+    await (WORLD === "pace" ? paceNight.down(pool) : night.down(pool));
+    await pool.end();
+  }
+  console.log(failures ? `FAIL (${failures})` : "PASS");
+  process.exit(failures ? 1 : 0);
+}
+
+main().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});

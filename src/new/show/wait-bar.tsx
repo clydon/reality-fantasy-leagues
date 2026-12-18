@@ -24,8 +24,26 @@ export function WaitBar({ stuck, onRetry, compact = false }: { stuck: boolean; o
   }, [round]);
   const shown = stuck && !retried ? 2 : stage;
   const sweep = shown < 2 && <i aria-hidden className="roll-sweep absolute inset-y-0 left-0 w-1/4 bg-gradient-to-r from-transparent via-white/20 to-transparent" />;
+  const retry = () => {
+    setStage(0);
+    setRetried(true);
+    setRound((r) => r + 1);
+    onRetry();
+  };
+  // The other tabs' line has no room for words: wordless while it waits, then the same Try again in the same grey place.
   if (compact)
-    return (
+    return shown === 2 ? (
+      <button
+        type="button"
+        data-wait={shown}
+        data-wait-retry
+        aria-label="Still getting your games. Try again"
+        onClick={retry}
+        className="nd-press h-10 w-[104px] flex-none rounded-[3px] bg-foreground/10 text-[13px] font-bold text-foreground underline underline-offset-4"
+      >
+        Try again
+      </button>
+    ) : (
       <span data-wait={shown} role="status" aria-label="Getting your games" className="relative h-10 w-[104px] flex-none overflow-hidden rounded-[3px] bg-foreground/10">
         {sweep}
       </span>
@@ -41,12 +59,7 @@ export function WaitBar({ stuck, onRetry, compact = false }: { stuck: boolean; o
           <button
             type="button"
             data-wait-retry
-            onClick={() => {
-              setStage(0);
-              setRetried(true);
-              setRound((r) => r + 1);
-              onRetry();
-            }}
+            onClick={retry}
             className="nd-press -my-2 min-h-11 px-1 font-bold text-white underline underline-offset-4"
           >
             Try again
