@@ -120,6 +120,30 @@ test("a card's next moment: the earliest time still to come anywhere in what it 
   assert.equal(nextMoment([], now), null);
 });
 
+test("a card's next moment takes the moments the engine works out by the clock that no state holds (the fourth review's)", () => {
+  const { clockMoments } = jiti("../src/lib/server/cards.ts");
+  const H = 3600_000;
+  const at = (iso) => Date.parse(iso);
+  const clock = { next: at("2026-12-19T00:00:00Z"), firsts: [at("2026-12-17T00:00:00Z"), at("2026-12-19T00:00:00Z")], lasts: [at("2026-12-17T02:30:00Z")] };
+  // A game at its own pace on a sport with a 24-hour honour window: the season's next game, each slate's first start, its last plus the
+  // window, and a player's own game's start plus the window.
+  const paced = {
+    settings: { ownPace: true },
+    paceHours: 24,
+    episodes: [{ number: 1, gameStarts: { e1: { at: "2026-12-17T01:00:00Z", until: "2026-12-17T05:00:00Z" } } }],
+    players: [],
+  };
+  const got = clockMoments(paced, clock);
+  for (const t of [clock.next, ...clock.firsts, clock.lasts[0] + 24 * H, at("2026-12-17T01:00:00Z") + 24 * H]) assert.ok(got.includes(t), `has ${new Date(t).toISOString()}`);
+  // Not at its own pace: only the season's next game.
+  assert.deepEqual(clockMoments({ settings: {}, episodes: [], players: [] }, clock), [clock.next]);
+  // A researched show's episode with no end of its own: an hour after it airs, and its results its runner's two hours after that.
+  const show = { settings: { showId: "zt", wikiSeason: 1 }, episodes: [{ number: 1, airsAt: "2026-12-18T01:00:00Z" }], players: [] };
+  const shown = clockMoments(show);
+  assert.ok(shown.includes(at("2026-12-18T02:00:00Z")), "the end it's read as having");
+  assert.ok(shown.includes(at("2026-12-18T04:00:00Z")), "the runner's turn at its results");
+});
+
 test("a card's results stages are results-due's: an episode number's stage is its first episode's, stage or not", () => {
   const { resultsOf } = jiti("../src/lib/server/cards.ts");
   const { stagedOf } = jiti("../src/lib/game/results-due.ts");

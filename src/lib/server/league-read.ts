@@ -100,8 +100,27 @@ export async function settleLeague(leagueId: string, state: LeagueState, writes:
   return !!(await settleStamped(leagueId, s, undefined, writes));
 }
 
+/** Whether a look would settle anything in this game now (settleLeague's check alone: reads only). The clock check's (cards-clock.js):
+ *  nothing may come due before a card's next moment. */
+export async function settleDue(leagueId: string, state: LeagueState): Promise<boolean> {
+  const s = copyState(state);
+  await stampAirTimes(pool, s, leagueId);
+  return dueStamped(leagueId, s);
+}
+
 /** readyLeague's waiting work on a state with its air times stamped: the state after the write that did it, or null when none was due. */
 async function settleStamped(leagueId: string, state: LeagueState, sw?: ReturnType<typeof stopwatch>, writes: Writes = atOnce): Promise<LeagueState | null> {
+  if (!(await dueStamped(leagueId, state, sw))) return null;
+  return writes(async () => {
+    const before = draftTurn(state);
+    const next = await withLeagueLock(leagueId, () => {});
+    if (draftTurn(next) !== before) notifyDraftTurn(leagueId, next, null);
+    return next;
+  });
+}
+
+/** Whether readyLeague's waiting work has anything due, on a state with its air times stamped (reads only). */
+async function dueStamped(leagueId: string, state: LeagueState, sw?: ReturnType<typeof stopwatch>): Promise<boolean> {
   const waiverStepDue = !!StateLogic.WaiverLogic.due(state, Date.now());
   // A draw whose scheduled time has come (step A10 part 3): withLeagueLock draws it.
   const drawDue = StateLogic.DrawLogic.due(state);
@@ -137,11 +156,5 @@ async function settleStamped(leagueId: string, state: LeagueState, sw?: ReturnTy
   sw?.mark("pace");
   const quiet = !StateLogic.ensureNextEpisode(copyState(state)) && !Bots.hasWork(state) && !waiverStepDue && !drawDue && !auctionDue && !keepersDue && !squaresDue && !paceDue && !(await botsWaiting()) && !(await nextDue());
   sw?.mark("due");
-  if (quiet) return null;
-  return writes(async () => {
-    const before = draftTurn(state);
-    const next = await withLeagueLock(leagueId, () => {});
-    if (draftTurn(next) !== before) notifyDraftTurn(leagueId, next, null);
-    return next;
-  });
+  return !quiet;
 }

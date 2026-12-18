@@ -62,6 +62,9 @@ export function resultsDueEpisode(state: LeagueState, now?: number): Episode | n
 /** Whether an episode's results are a commissioner's to fill in at `now`: it has ended, and in a researched game our bot has had its turn. */
 export function resultsDueBy(state: LeagueState, ep: Episode, now: number): boolean;
 
+/** When an episode's results become its commissioner's (resultsDueBy's moment, ms), or null with no air time. */
+export function resultsDueAt(state: LeagueState, ep: Episode): number | null;
+
 /** Where a commissioner fills in an episode's results: research when the league has a season, else by hand. */
 export function resultsHref(state: LeagueState, ep: Episode): string;
 

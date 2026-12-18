@@ -119,11 +119,17 @@ const BOT_TURN_MS = 2 * 3600 * 1000;
 // Ep 11 said "Fill in episode 11's results" while it aired), and in a game research answers (a show and season, resultsHref's
 // research page) our bot has had its turn. Nothing says an episode with no air time has aired.
 function resultsDueBy(state, ep, t) {
-  if (!StateLogic.hasEnded(ep, t)) return false;
-  const { showId, wikiSeason } = state.settings || {};
-  if (!showId || wikiSeason == null) return true;
+  const at = resultsDueAt(state, ep);
+  return at !== null && StateLogic.hasEnded(ep, t) && t >= at;
+}
+
+// When that is (ms): its end (an hour after it starts without one of its own, as hasEnded reads it), and in a game research answers
+// our bot's turn after; null with no air time. A card's next moment takes it (cards.ts), since no state holds it.
+function resultsDueAt(state, ep) {
+  if (!ep || !ep.airsAt) return null;
   const end = ep.endsAt ? Date.parse(ep.endsAt) : Date.parse(ep.airsAt) + 3600 * 1000;
-  return t >= end + BOT_TURN_MS;
+  const { showId, wikiSeason } = state.settings || {};
+  return !showId || wikiSeason == null ? end : end + BOT_TURN_MS;
 }
 
 // How far a game at its own pace has been played, for its runner's to-dos: the episode after the furthest person's mark (the next
@@ -311,4 +317,4 @@ function liveItems(state, playerId) {
   return items;
 }
 
-module.exports = { actionItems, runnerItems, draftStartDue, draftNeeds, draftLate, draftKindOf, resultsDueEpisode, resultsDueBy, resultsHref, waiversHref, dueAt, byDue };
+module.exports = { actionItems, runnerItems, draftStartDue, draftNeeds, draftLate, draftKindOf, resultsDueEpisode, resultsDueBy, resultsDueAt, resultsHref, waiversHref, dueAt, byDue };

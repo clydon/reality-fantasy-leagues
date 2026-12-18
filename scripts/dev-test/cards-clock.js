@@ -1,9 +1,13 @@
 // Step 3's clock check (docs/PLAN-settle-once.md 3c): a card is served until its next moment (`next_at`), so nothing it says may change
-// before then with nothing written. For every game on a database, every seat (and no seat) at a few marks (0, the last with results, and
-// everything as it comes), each Home card (cards.ts homeList) is made now and again at moments before its next one: a minute, ten,
-// an hour, halfway, a second before, and five more at random. The engine's clock is moved by a stand-in Date (Date.now and new Date());
-// what the database works out with its own now() isn't moved (a sports game's lock read in SQL), so this checks the engine's clock.
-// Prints the game, seat, mark, how far ahead and the first path that changed; never a value. Exits 1 on any.
+// before then with nothing written, nor may anything come due that a look would settle (a miss settles its game first: league-read.ts
+// settleLeague; a card served instead settles nothing). For every game on a database, every seat (and no seat) at a few marks (0, the
+// last with results, and everything as it comes), each Home card (cards.ts homeList, with its season's clock: seasonClocks) is made now
+// and again at moments before its next one: a minute, ten, an hour, halfway, a second before, and five more at random; and at each,
+// whether the game has anything to settle (settleDue), where it had nothing now. The engine's clock is moved by a stand-in Date
+// (Date.now and new Date()); what the database works out with its own now() isn't moved (a sports game's lock read in SQL), so this
+// checks the engine's clock. Prints the game, seat, mark, how far ahead and the first path that changed (or "settle"); never a value.
+// Exits 1 on any. It adds games of its own first (clock-world.js: the fourth review's, a moment no state holds a few hours off, as an
+// own-pace sports floor's and a results' turn), says how they fared, and removes them after.
 //
 // A deliberate exception to CLAUDE.md's testing rule (a check writes only zt- rows of its own): it checks every real game on a copy of
 // production, and making a card's parts reads as a read does, which can write (air times' stamps deal secret roles, say). So it refuses
@@ -35,9 +39,11 @@ class Held extends Real {
 globalThis.Date = Held;
 
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "..", "src"), "@db": path.join(__dirname, "..", "..", "db") } });
-const { homeList, ALL } = jiti("../../src/lib/server/cards.ts");
+const { homeList, seasonClocks, ALL } = jiti("../../src/lib/server/cards.ts");
+const { settleDue } = jiti("../../src/lib/server/league-read.ts");
 const { leagueStates } = jiti("../../src/lib/server/league-states.ts");
 const { pool } = jiti("../../src/lib/server/db.ts");
+const world = require("./clock-world");
 const StateLogic = require("../../src/lib/game/state-logic.js");
 
 let seed = Number(opt("seed", "1"));
@@ -54,7 +60,11 @@ function firstDifference(a, b, at = "") {
 }
 
 (async () => {
-  const only = opt("games") ? opt("games").split(",") : null;
+  await world.down(pool);
+  const w = await world.up(pool);
+  const ours = new Map(Object.entries(w.games).map(([k, id]) => [id, k]));
+  const fared = new Map([...ours.values()].map((k) => [k, { cards: 0, early: 0, nextIn: [] }]));
+  const only = opt("games") ? [...opt("games").split(","), ...ours.keys()] : null;
   const { rows: games } = await pool.query(
     `SELECT l.id, COALESCE(json_agg(m.player_id) FILTER (WHERE m.player_id IS NOT NULL), '[]') AS seats,
             ARRAY(SELECT rm.player_id FROM league_memberships rm WHERE rm.league_id = l.id AND rm.role = 'commissioner' AND rm.player_id IS NOT NULL ORDER BY rm.player_id) AS runner_ids,
@@ -65,9 +75,28 @@ function firstDifference(a, b, at = "") {
     only ? [only] : []
   );
   const states = await leagueStates(games.map((g) => g.id));
+  // Each game's season and its clock, as a card's making reads them (cards.ts makeCards).
+  const { rows: seasonOf } = await pool.query(
+    `SELECT l.id, ss.id AS season_id FROM leagues l LEFT JOIN shows s ON s.slug = l.settings->>'showId'
+       LEFT JOIN show_seasons ss ON ss.show_id = s.id AND ss.season_number::text = l.settings->>'wikiSeason' WHERE l.id = ANY($1::uuid[])`,
+    [games.map((g) => g.id)]
+  );
+  const seasons = new Map(seasonOf.map((r) => [r.id, r.season_id]));
+  const clocks = await seasonClocks([...new Set(seasonOf.map((r) => r.season_id).filter(Boolean))]);
+  // Whether a look would settle anything in a game at a moment (by game and moment: a game's cards share most of their moments).
+  const dues = new Map();
+  const dueAt = async (id, state, at) => {
+    const k = `${id}|${at}`;
+    if (!dues.has(k)) {
+      held = at;
+      dues.set(k, await settleDue(id, state));
+    }
+    return dues.get(k);
+  };
   let cards = 0;
   let checks = 0;
   let bad = 0;
+  let settling = 0;
   const capped = { yes: 0, no: 0 };
   let past = 0;
   for (const g of games) {
@@ -79,24 +108,33 @@ function firstDifference(a, b, at = "") {
     for (const seat of ["", ...new Set(g.seats)]) {
       for (const mark of seat ? [...new Set([0, latest, ALL])] : [ALL]) {
         const now = Real.now();
+        const clock = clocks.get(seasons.get(g.id));
+        // Something already due now (nobody's looked since it came due): a miss settles it first, so it's no moment of this card's.
+        const dueNow = await dueAt(g.id, state, now);
+        if (dueNow) settling++;
         held = now;
-        const first = await homeList(g.id, state, seat, () => mark, { runnerIds: g.runner_ids ?? [], holders, now });
+        const first = await homeList(g.id, state, seat, () => mark, { runnerIds: g.runner_ids ?? [], holders, now, clock });
         cards++;
+        const mine = fared.get(ours.get(g.id));
+        if (mine) mine.cards++;
         if (first.nextAt === null) {
           capped.no++;
           continue;
         }
         capped.yes++;
         const span = first.nextAt - now;
+        if (mine) mine.nextIn.push(Math.round(span / 60000));
         const at = [60_000, 600_000, 3_600_000, span / 2, span - 1000, ...Array.from({ length: 5 }, () => random() * span)].filter((d) => d > 0 && d < span).sort((a, b) => a - b);
         for (const d of at) {
           held = now + d;
-          const later = await homeList(g.id, state, seat, () => mark, { runnerIds: g.runner_ids ?? [], holders, now: now + d });
+          const later = await homeList(g.id, state, seat, () => mark, { runnerIds: g.runner_ids ?? [], holders, now: now + d, clock });
           checks++;
-          const where = firstDifference(JSON.parse(JSON.stringify(first.list)), JSON.parse(JSON.stringify(later.list)));
+          const changed = firstDifference(JSON.parse(JSON.stringify(first.list)), JSON.parse(JSON.stringify(later.list)));
+          const where = changed ?? (!dueNow && (await dueAt(g.id, state, now + d)) ? "settle" : null);
           if (where) {
             bad++;
-            console.log(`[cards-clock] CHANGED game=${g.id} seat=${seat || "-"} mark=${mark === ALL ? "all" : mark} at +${Math.round(d / 60000)} min of ${Math.round(span / 60000)}: ${where}`);
+            if (mine) mine.early++;
+            console.log(`[cards-clock] CHANGED game=${g.id}${mine ? ` (${ours.get(g.id)})` : ""} seat=${seat || "-"} mark=${mark === ALL ? "all" : mark} at +${Math.round(d / 60000)} min of ${Math.round(span / 60000)}: ${where}`);
             break;
           }
         }
@@ -104,7 +142,7 @@ function firstDifference(a, b, at = "") {
         if (process.argv.includes("--past")) {
           for (const d of [span + 86_400_000, span + 7 * 86_400_000]) {
             held = now + d;
-            const later = await homeList(g.id, state, seat, () => mark, { runnerIds: g.runner_ids ?? [], holders, now: now + d });
+            const later = await homeList(g.id, state, seat, () => mark, { runnerIds: g.runner_ids ?? [], holders, now: now + d, clock });
             if (firstDifference(JSON.parse(JSON.stringify(first.list)), JSON.parse(JSON.stringify(later.list)))) {
               past++;
               break;
@@ -116,7 +154,11 @@ function firstDifference(a, b, at = "") {
     }
   }
   if (process.argv.includes("--past")) console.log(`[cards-clock] past their next moment (a day or a week on), ${past} of ${capped.yes} cards say something else`);
-  console.log(`[cards-clock] ${cards} cards, ${capped.yes} with a next moment (${capped.no} without: nothing to come), ${checks} later moments checked, ${bad} changed early`);
+  for (const [k, f] of fared) console.log(`[cards-clock] its own ${k}: ${f.cards} cards, next moments in ${[...new Set(f.nextIn)].join(", ")} min, ${f.early} changed early`);
+  console.log(`[cards-clock] ${cards} cards (${settling} of games with something already due to settle), ${capped.yes} with a next moment (${capped.no} without: nothing to come), ${checks} later moments checked, ${bad} changed early`);
+  held = null;
+  const gone = await world.down(pool);
+  if (gone.leagues !== Object.keys(w.games).length) console.log(`[cards-clock] removed ${gone.leagues} of its own games, not ${Object.keys(w.games).length}`);
   await pool.end();
   process.exitCode = bad ? 1 : 0;
 })().catch((e) => {

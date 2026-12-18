@@ -1,5 +1,5 @@
 import StateLogic from "@/lib/game/state-logic.js";
-import { actionItems, runnerItems, type ActionItem } from "@/lib/game/action-items.js";
+import { actionItems, resultsDueAt, runnerItems, type ActionItem } from "@/lib/game/action-items.js";
 import { commissionerItems, type CommissionerItem } from "@/lib/game/commissioner-items";
 import { copyState } from "@/lib/game/copy-state.js";
 import { draftSoonOf, type DraftSoon } from "@/lib/game/draft-soon";
@@ -21,8 +21,9 @@ import { frozenForChecks } from "./request-once";
 //   - the game settled first (league-read.ts settleLeague: a waiver week's step, a draw, the bots, the next episode: whatever readyLeague
 //     does on a look), so whatever is due is still done at the next look once looks read cards;
 //   - its parts made by the same engine calls today's routes make, on the state as they read it (with air times stamped, or not);
-//   - its next moment the earliest instant still to come anywhere in what it was made from, and never more than six hours off while the
-//     game runs, so a moment nobody named heals itself;
+//   - its next moment the earliest instant still to come anywhere in what it was made from, or worked out from it as the engine works it
+//     out by the clock (clockMoments: a results' turn, a waiver week's times, at your own pace the floor and the honour window, the
+//     season's next game), and never more than six hours off while the game runs, so a moment nobody named heals itself;
 //   - never kept while a sports game on its season is being played (a viewer who sees scores has it worked out as now);
 //   - the viewer's own parts (their role, who holds a shared seat with them, a public pool's people) are added on the read, never kept.
 //
@@ -227,6 +228,7 @@ async function makeCards(wants: Want[]): Promise<Map<string, Got>> {
     [leagues]
   );
   const states = await leagueStates(leagues);
+  const clocks = await seasonClocks([...new Set(vs.map((v) => v.season_id as string | null).filter((id): id is string => !!id))]);
   const keep: Keep[] = [];
   await Promise.all(
     vs.map(async (v) => {
@@ -238,7 +240,7 @@ async function makeCards(wants: Want[]): Promise<Map<string, Got>> {
         const now = Date.now();
         let made: Awaited<ReturnType<typeof homeList>>;
         try {
-          made = await homeList(v.id, state, w.seat, w.markOf, { runnerIds: v.runner_ids ?? [], holders, now });
+          made = await homeList(v.id, state, w.seat, w.markOf, { runnerIds: v.runner_ids ?? [], holders, now, clock: clocks.get(v.season_id) });
         } catch (e) {
           // A card that can't be made is left out (logged), as dueMoves leaves out a game it can't read: the others are made and kept.
           // Home then shows nothing of that game's moves, progress or results, where today's read catches what it catches (homeList
@@ -297,7 +299,7 @@ export async function homeList(
   state: LeagueState,
   seat: string,
   markOf: Want["markOf"],
-  o: { runnerIds: string[]; holders: Record<string, string[]>; now: number }
+  o: { runnerIds: string[]; holders: Record<string, string[]>; now: number; clock?: SeasonClock }
 ): Promise<{ list: HomeList; mark: number; nextAt: number | null; final: boolean; kept: boolean }> {
   const s0 = copyState(state);
   const s1 = copyState(state);
@@ -404,7 +406,16 @@ export async function homeList(
     results,
   };
   const running = !StateLogic.gameOver(s0);
-  const moment = nextMoment([s1, s0, list], o.now);
+  // The instants the engine works out from these by the clock, which neither holds (clockMoments). One it can't work out is caught: the
+  // card isn't kept, rather than kept past a moment it missed.
+  let worked: number[] = [];
+  try {
+    worked = [...clockMoments(s1, o.clock), ...clockMoments(s0)];
+  } catch (e) {
+    console.error(`[cards] moments ${leagueId}:`, e);
+    caught = true;
+  }
+  const moment = nextMoment([s1, s0, list, worked], o.now);
   const nextAt = running ? Math.min(moment ?? Infinity, o.now + SIX_HOURS) : moment;
   const final = !running && moment === null && !list.ask.ownPace && !Object.values(results.stages).includes("early");
   return { list, mark, nextAt, final, kept: !caught };
@@ -420,6 +431,89 @@ export function resultsOf(state: LeagueState): HomeList["results"] {
     if (st) stages[n] = st;
   }
   return { latest: staged.latest, stages };
+}
+
+/** A season's sports games' starts, for the moments a card's next moment works out from them: each episode's first and last start (of
+ *  every game, and of those played: a game called off is no start to sports/pace.ts), and the season's next game. */
+export interface SeasonClock {
+  next: number | null;
+  firsts: number[];
+  lasts: number[];
+}
+
+/** The clocks of these seasons (a season with no sports games has none), in one read. */
+export async function seasonClocks(seasonIds: string[], db: Queryable = pool): Promise<Map<string, SeasonClock>> {
+  const out = new Map<string, SeasonClock>();
+  if (!seasonIds.length) return out;
+  const { rows } = await db.query(
+    `WITH g AS (
+       SELECT e.season_id, e.episode, e.starts_at, NOT COALESCE(f.state = 'post' AND NOT f.final, false) AS played
+         FROM season_events e LEFT JOIN sports_events f ON f.provider = e.provider AND f.league = e.league AND f.event_id = e.event_id
+        WHERE e.season_id = ANY($1::uuid[]) AND e.starts_at IS NOT NULL
+     )
+     SELECT season_id, extract(epoch FROM min(starts_at)) * 1000 AS first, extract(epoch FROM max(starts_at)) * 1000 AS last,
+            extract(epoch FROM min(starts_at) FILTER (WHERE played)) * 1000 AS played_first,
+            extract(epoch FROM max(starts_at) FILTER (WHERE played)) * 1000 AS played_last,
+            extract(epoch FROM min(starts_at) FILTER (WHERE starts_at > now())) * 1000 AS next
+       FROM g GROUP BY season_id, episode`,
+    [seasonIds]
+  );
+  const ms = (x: unknown) => (x === null || x === undefined ? null : Number(x));
+  for (const r of rows) {
+    const c = out.get(r.season_id) ?? { next: null, firsts: [], lasts: [] };
+    for (const f of [ms(r.first), ms(r.played_first)]) if (f !== null) c.firsts.push(f);
+    for (const l of [ms(r.last), ms(r.played_last)]) if (l !== null) c.lasts.push(l);
+    const next = ms(r.next);
+    if (next !== null && (c.next === null || next < c.next)) c.next = next;
+    out.set(r.season_id, c);
+  }
+  return out;
+}
+
+/**
+ * The moments the engine reads by the clock that no state holds, worked out from one (stamped, with its season's clock, or as stored)
+ * as the engine works them out, so a card's next moment never passes one (the fourth review's):
+ *   - the season's next game's start (a card isn't kept while a sports game is on);
+ *   - at your own pace (sports/pace.ts paceFloor, stamped by air-times.ts stampPaceFloor; league-read.ts settles a seat behind it):
+ *     each episode's first start, and its last plus the sport's honour window (state.paceHours); and a player's own game's start plus
+ *     that window, when it shuts for a seat behind (GhostLogic.rewindTo's honourShut);
+ *   - an episode with no end of its own ends an hour after it airs (hasEnded), and its results are its runner's at their turn
+ *     (action-items.js resultsDueAt: the end, or our bot's turn after it where research answers);
+ *   - a twist's choice and a host's card close hours before an episode airs (TwistLogic, HostLogic closesAt);
+ *   - a waiver week's times, worked out from the air times as WaiverLogic.due works them out (what's stored can be behind them).
+ */
+export function clockMoments(s: LeagueState, clock?: SeasonClock): number[] {
+  const out: number[] = [];
+  const pace = s as LeagueState & { paceHours?: number };
+  const hours = typeof pace.paceHours === "number" && pace.paceHours > 0 ? pace.paceHours * 3600_000 : null;
+  if (clock) {
+    if (clock.next !== null) out.push(clock.next);
+    if (StateLogic.GhostLogic.ownPace(s)) {
+      out.push(...clock.firsts);
+      if (hours !== null) out.push(...clock.lasts.map((t) => t + hours));
+    }
+  }
+  // Whether it has twists or a host at all, asked once (each asks the game's spec).
+  const twists = !!StateLogic.TwistLogic.of(s);
+  const hosts = !!StateLogic.HostLogic.of(s);
+  for (const ep of s.episodes ?? []) {
+    if (ep.airsAt && !ep.endsAt) out.push(Date.parse(ep.airsAt) + 3600_000);
+    const due = resultsDueAt(s, ep);
+    if (due !== null) out.push(due);
+    const twist = twists ? StateLogic.TwistLogic.closesAt(s, ep.number) : null;
+    if (twist !== null) out.push(twist);
+    const host = hosts ? StateLogic.HostLogic.closesAt(s, ep.number) : null;
+    if (host !== null) out.push(host);
+    if (hours !== null && ep.gameStarts) for (const g of Object.values(ep.gameStarts) as { at?: string }[]) if (g?.at) out.push(Date.parse(g.at) + hours);
+  }
+  const W = StateLogic.WaiverLogic;
+  const week = W.enabled(s) ? W.current(s) : null;
+  if (week) {
+    const { processAt, closesAt } = W.schedule(s, week);
+    out.push(Date.parse(processAt));
+    if (closesAt) out.push(Date.parse(closesAt));
+  }
+  return out.filter(Number.isFinite);
 }
 
 const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
