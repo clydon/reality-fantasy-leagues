@@ -25,9 +25,11 @@
 // build of the code before the change (cards off), with --also the new build with cards off: a change proved against its own build
 // proves nothing.
 //   node scripts/dev-test/cards-proof.js --db=restore_cards_proof --port=3021 --with=3022 --kept=3023 [--also=3024,...] [--users=<id,id>] [--marks=0,3,9999]
-//     [--path=/api/couches/<couch>/hub]
-// Without --users, everyone with a seat (and with <couch> in the path, everyone on a couch). The servers' setting is the screen's
-// (CARDS_HOME, CARDS_HUB). Exits 1 on any difference.
+//     [--path=/api/couches/<couch>/hub | --path=/api/sports/results?league=<league>] [--hidden=both]
+// Without --users, everyone with a seat (with <couch> in the path, everyone on a couch; with <league>, everyone with a seat in a sport's
+// game, asked of each sports league they play in). --hidden=both asks at each mark with sports scores hidden and shown (by default
+// they're hidden at a mark and shown for everything as it comes). The servers' setting is the screen's (CARDS_HOME, CARDS_HUB,
+// CARDS_SPORTS). In Git Bash, MSYS_NO_PATHCONV=1 keeps --path as it's written. Exits 1 on any difference.
 require("dotenv").config({ path: require("path").join(__dirname, "..", "..", ".env.local"), quiet: true });
 const crypto = require("crypto");
 const { Client } = require("pg");
@@ -44,6 +46,12 @@ const ALSO = opt("also", "").split(",").map((p) => p.trim()).filter(Boolean);
 if (ALSO.some((p) => !/^\d+$/.test(p))) throw new Error("--also is a list of ports (--also=3024,3025)");
 const PATH = opt("path", "/api/me/home?tz=America%2FNew_York");
 const PER_COUCH = PATH.includes("<couch>");
+const PER_LEAGUE = PATH.includes("<league>");
+const HIDDEN = opt("hidden", "") === "both" ? [true, false] : [null];
+// A person's sports leagues ("football/nfl"), as sports/results.ts seasonsIn reads a league.
+const SPORTS = `FROM league_memberships m JOIN leagues l ON l.id = m.league_id AND l.deleted_at IS NULL
+  JOIN shows s ON s.slug = l.settings->>'showId' JOIN show_seasons ss ON ss.show_id = s.id AND ss.season_number::text = l.settings->>'wikiSeason'
+  WHERE s.kind = 'sport' AND m.player_id IS NOT NULL`;
 
 /** Where two answers differ: paths, each with the game it's inside where there's one. Never a value. */
 function differences(a, b, path = "", game = "") {
@@ -65,7 +73,9 @@ function differences(a, b, path = "", game = "") {
     ? opt("users").split(",")
     : (
         await db.query(
-          `SELECT DISTINCT user_id FROM league_memberships WHERE player_id IS NOT NULL
+          PER_LEAGUE
+            ? `SELECT DISTINCT m.user_id ${SPORTS} ORDER BY m.user_id`
+            : `SELECT DISTINCT user_id FROM league_memberships WHERE player_id IS NOT NULL
            ${PER_COUCH ? "UNION SELECT m.user_id FROM couch_members m JOIN couches c ON c.id = m.couch_id WHERE c.deleted_at IS NULL" : ""} ORDER BY user_id`
         )
       ).rows.map((r) => r.user_id);
@@ -82,7 +92,9 @@ function differences(a, b, path = "", game = "") {
   const pathsOf = async (user) =>
     PER_COUCH
       ? (await db.query("SELECT m.couch_id FROM couch_members m JOIN couches c ON c.id = m.couch_id WHERE m.user_id = $1 AND c.deleted_at IS NULL ORDER BY m.couch_id", [user])).rows.map((r) => PATH.replace("<couch>", r.couch_id))
-      : [PATH];
+      : PER_LEAGUE
+        ? (await db.query(`SELECT DISTINCT regexp_replace(s.sports_league, '^[a-z]+:', '') AS league ${SPORTS} AND m.user_id = $1 ORDER BY 1`, [user])).rows.map((r) => PATH.replace("<league>", encodeURIComponent(r.league)))
+        : [PATH];
   const ask = async (port, user, path) => {
     const r = await fetch(`http://localhost:${port}${path}`, { headers: { cookie: cookie.get(user) } });
     const text = await r.text();
@@ -111,9 +123,10 @@ function differences(a, b, path = "", game = "") {
       const marks = opt("marks") ? opt("marks").split(",").map(Number) : [...Array.from({ length: last + 2 }, (_, i) => i), ALL];
       const seatOf = new Map(seats.map((s) => [s.league_id, s.player_id ?? "-"]));
       const paths = await pathsOf(user);
-      console.log(`[cards-proof] ${name}: ${seats.length} seats, ${follows.length} follows, ${paths.length} ${PER_COUCH ? "couches" : "path"}, marks 0 to ${last + 1} and all`);
+      console.log(`[cards-proof] ${name}: ${seats.length} seats, ${follows.length} follows, ${paths.length} ${PER_COUCH ? "couches" : PER_LEAGUE ? "leagues" : "path"}, marks 0 to ${last + 1} and all`);
       try {
-        for (const m of marks) {
+        for (const m of marks)
+        for (const hide of HIDDEN) {
           const now = m === ALL;
           await db.query("BEGIN");
           await db.query("UPDATE show_follows SET seen_through = $2, keep_up = 'off', results = $3 WHERE user_id = $1", [user, now ? 0 : m, now ? "now" : null]);
@@ -121,11 +134,11 @@ function differences(a, b, path = "", game = "") {
           await db.query(
             `INSERT INTO user_settings (user_id, show_results_immediately, hide_sports_scores) VALUES ($1, $2, $3)
              ON CONFLICT (user_id) DO UPDATE SET show_results_immediately = $2, hide_sports_scores = $3`,
-            [user, now, !now]
+            [user, now, hide ?? !now]
           );
           await db.query("COMMIT");
           for (const [pi, path] of paths.entries()) {
-            const where = PER_COUCH ? ` couch ${pi + 1}` : "";
+            const where = PER_COUCH ? ` couch ${pi + 1}` : PER_LEAGUE ? ` league ${pi + 1}` : "";
             const today = await ask(PORTS.today, user, path);
             const made = await ask(PORTS.made, user, path);
             const kept = await ask(PORTS.kept, user, path);
@@ -133,7 +146,7 @@ function differences(a, b, path = "", game = "") {
             const also = [];
             for (const port of ALSO) also.push([`also ${port}`, await ask(port, user, path)]);
             const again = await ask(PORTS.today, user, path);
-            const markWord = now ? "all" : m;
+            const markWord = `${now ? "all" : m}${hide === null ? "" : hide ? " hidden" : " shown"}`;
             if (today.text !== again.text) {
               moved++;
               console.log(`[cards-proof] ${name}${where} mark ${markWord}: today's read moved under the proof (${differences(today.json, again.json).slice(0, 3).join("; ")}): compared with the second`);

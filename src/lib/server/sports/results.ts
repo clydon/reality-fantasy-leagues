@@ -8,7 +8,7 @@ import { copyState } from "@/lib/game/copy-state.js";
 import { gameView, type GameRefIn, type GameView } from "@/lib/game/game-view";
 import type { LeagueState } from "@/lib/game/types";
 import { keepsAnswers, leagueAnswers, storedAnswers, walked, type AnswerRow } from "../answer-points";
-import { readyLeague } from "../league-read";
+import { stampedLeague } from "../league-read";
 import { ALL, sportsCards, type HomeList } from "../cards";
 import { seasonMarks } from "../marks";
 import { seasonSchedules } from "../schedule";
@@ -254,7 +254,8 @@ export interface SportCard {
 
 /**
  * A card's sports part for one seat at one mark (null: everything as it comes), made as today's read makes it (season-games.ts readHere,
- * then resultOf): the game readied as a read readies it (the games being played counted for a seat that sees everything: liveAt),
+ * then resultOf): the game readied as a read readies it, its due work done first by the card's making (cards.ts makeCards: settleLeague)
+ * and its stamps here (league-read.ts stampedLeague: the games being played counted for a seat that sees everything, liveAt),
  * walked, its view at the mark (its table, whether it's over, how many play) and your answers graded. Two inputs differ, neither reaching
  * a result: the others' marks (gameView's `marks`: only a game at its own pace reads them, and those are read today's way) and the show's
  * default for a moment it adds (the rules' words). Who holds a seat is its first account (`holders`, in cardContexts' order, seatsIn's):
@@ -275,7 +276,7 @@ export async function sportCard(
   let walkedState: LeagueState;
   let answers: AnswerRow[] | undefined;
   try {
-    const ready = await readyLeague(leagueId, copyState(state), { live: liveAt(state, seat, mark) });
+    const ready = await stampedLeague(leagueId, copyState(state), { live: liveAt(state, seat, mark) });
     ({ state: walkedState, answers } = await standingHere(leagueId, ready, ""));
   } catch (e) {
     console.error(`[season-games] league ${leagueId}:`, e);

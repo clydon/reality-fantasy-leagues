@@ -562,6 +562,18 @@ bingo games would pay today's cost on the hub). To move them: a trigger that als
 member's say, bingo mark or follow changes (a couch's games on a season by its members: one more `cards_bump_leagues`, in 0480's order),
 weighed against how often follows move (every reveal); then drop "calls" from hub-standing.ts's `today`. [S · server]
 
+**508. Sports results read a game at its own pace today's way, not from cards** (found 2026-12-18 by the cards lane, PLAN-settle-once
+step 3's sports results audit). A game at its own pace isn't over, and its table's squares are provisional, until every seat still
+in it has played to the end: gameView reads each seat's mark (own-pace-seats.ts paceMarks, each holder's seenThrough), which reads
+their spoiler settings (user_settings' results straight away and hidden sports scores) and the sports games they've shown
+(sports_shown), and the clock (a game begun that they haven't shown; a shown game counts for 60 days). 0480 moves only that person
+for those, never the games they play, so someone else revealing could leave your card saying the game's still on. And today's read
+readies such a game (sport-pace.ts: its seats moved on as the next game starts) before it reads your mark. So its card says
+`today: "pace"` (sports/results.ts SportCard) and the read reads it today's way, first. To move them: 0482 triggers moving the games a
+person plays when their results settings change (all their games) or they show a sports game (their games on the seasons it's on),
+weighed against how often people show a score (each tap of Show, on a game night); a moment in the card for the 60 days; then the
+read order (pace games readied before marks). One such game on the copy of production, none at strict pace. [S · server]
+
 **486. The spec doesn't know two settings real games have.** game-spec.test.js ("every league in the local database round-trips through its
 spec") fails on a copy of production: `settings.about` and `settings.aboutOf` (a typed game's own sentence, game-rules.ts) are in neither
 OWNED nor OUTSIDE (game-spec/settings.js). It passes on the lanes' databases, which hold no such game. Say which list they belong to. [S · engine]

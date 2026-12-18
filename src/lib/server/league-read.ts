@@ -54,6 +54,19 @@ export async function readyLeague(leagueId: string, state: LeagueState, o: { liv
   }
 }
 
+/** readyLeague on a game whose waiting work is already done (cards.ts makeCards settles it first: settleLeague): its stamps alone, so
+ *  the state is the one readyLeague would hand back, and making a card never writes (cards-clock.js makes them at a moved clock). */
+export async function stampedLeague(leagueId: string, state: LeagueState, o: { live?: boolean } = {}): Promise<LeagueState> {
+  const sw = stopwatch(`stampedLeague ${leagueId}`, 200);
+  try {
+    await stampAirTimes(pool, state, leagueId);
+    sw.mark("air");
+    return await stamped(state, o, sw);
+  } finally {
+    sw.done();
+  }
+}
+
 /** The stamps a read ends with, each timed. */
 async function stamped(state: LeagueState, o: { live?: boolean }, sw: ReturnType<typeof stopwatch>): Promise<LeagueState> {
   const a = await stampStats(state, o);
