@@ -11,9 +11,10 @@
 // --old leaves the episode out, as a tab opened before the fix does: it shows the jump (so it FAILS, on purpose).
 // Then the Reveal's one write (2026-12-18: { leagueIds, episode }, every game at once): Episode 5 in one call moves every game to 5,
 // again changes nothing, Episode 7 from 5 is refused and a list with a game that isn't yours is refused, nothing moving in either.
-// Each game is checked alone before any is written (the code review, 2026-12-18): Episode 6 with its results taken out of one game's
-// state is refused ("results aren't in yet"), and so is a list with a Weekly Lineup whose team isn't picked ("Pick your team in …
-// first"), nothing moving in any game either time; put back, Episode 6 moves every game.
+// Each game is checked alone before any is written (the code review, 2026-12-18): a list with a Weekly Lineup whose team isn't picked
+// is refused ("Pick your team in … first"), and so is Episode 6 with its results taken out of one game's state ("results aren't in
+// yet"), nothing moving in any game either time; a write leaving that game out moves the others, never it (a linked game never moves
+// past its own hole); put back, Episode 6 moves it too.
 // Touches zt rows only and takes them down; refuses a non-local database. Shares the zt_nd couch: never run two at once.
 require("dotenv").config({ path: ".env.local", quiet: true });
 const { Pool } = require("pg");
@@ -64,6 +65,7 @@ async function main() {
     const { rows: g } = await pool.query("SELECT count(DISTINCT group_id)::int AS n, count(group_id)::int AS linked FROM leagues WHERE id = ANY($1::uuid[])", [ids]);
     check(ids.length === GAMES && g[0].n === 1 && g[0].linked === GAMES, "the games are linked", g[0]);
     const marks = async () => (await pool.query("SELECT results_seen_through AS n FROM league_memberships WHERE league_id = ANY($1::uuid[]) AND user_id = $2", [ids, fx.users.alex])).rows.map((x) => x.n);
+    const markOf = async (id) => (await pool.query("SELECT results_seen_through AS n FROM league_memberships WHERE league_id = $1 AND user_id = $2", [id, fx.users.alex])).rows[0]?.n;
     const follow = async () => (await pool.query("SELECT seen_through AS n FROM show_follows WHERE season_id = $1 AND user_id = $2", [season, fx.users.alex])).rows[0]?.n;
     check((await marks()).every((n) => n === 3), "every game's mark is 3", await marks());
 
@@ -93,6 +95,16 @@ async function main() {
       r = await all(6, [...ids, fx.leagueIds ? Object.values(fx.leagueIds)[0] : "00000000-0000-4000-8000-000000000000"]);
       check(r.status === 404 && (await marks()).every((n) => n === 5), "a write naming a game that isn't yours is refused, nothing moves", r.body);
 
+      // A Weekly Lineup at alex's own pace, its team not picked yet, in the same write: refused with the reason, nothing moves.
+      r = await alex.call("POST", `/api/seasons/${season}/start?couch=${fx.couchId}`, { game: "weeklyLineup", name: "zt linked team", tell: false, bots: 1, level: "normal" });
+      check(r.status === 200 && r.body.leagueId, "started a Weekly Lineup, no team picked", r.body);
+      if (r.body.leagueId) {
+        extra.push(r.body.leagueId);
+        const before = await markOf(extra[0]);
+        r = await all(6, [...ids, extra[0]]);
+        check(r.status === 400 && /^Pick your team in .+ first$/.test(r.body?.error ?? "") && (await marks()).every((n) => n === 5) && (await markOf(extra[0])) === before, "a write with a team still to pick is refused with the reason, nothing moves in any", { status: r.status, body: r.body, marks: await marks(), team: [before, await markOf(extra[0])] });
+      }
+
       // One game without Episode 6's results (its state's episode emptied), the others with: nothing moves in any of them.
       const S = require("../../src/lib/game/state-logic.js");
       const { rows: st } = await pool.query("SELECT state FROM leagues WHERE id = $1", [ids[1]]);
@@ -106,19 +118,12 @@ async function main() {
       try {
         r = await all(6);
         check(r.status === 409 && /aren't in yet/.test(r.body?.error ?? "") && (await marks()).every((n) => n === 5), "Episode 6 with its results missing in one game is refused, nothing moves in any", { status: r.status, body: r.body, marks: await marks() });
+        // Left out of the list, it's still linked to the others: their reveal never carries it past its hole.
+        r = await all(6, [ids[0], ids[2]]);
+        const at = await Promise.all(ids.map(markOf));
+        check(r.status === 200 && at[0] === 6 && at[2] === 6 && at[1] === 5, "the others reveal Episode 6, the linked game without its results stays at 5", { status: r.status, error: r.body?.error, marks: at });
       } finally {
         await pool.query("UPDATE leagues SET state = $2 WHERE id = $1", [ids[1], kept]);
-      }
-
-      // A Weekly Lineup at alex's own pace, its team not picked yet, in the same write: refused with the reason, nothing moves.
-      r = await alex.call("POST", `/api/seasons/${season}/start?couch=${fx.couchId}`, { game: "weeklyLineup", name: "zt linked team", tell: false, bots: 1, level: "normal" });
-      check(r.status === 200 && r.body.leagueId, "started a Weekly Lineup, no team picked", r.body);
-      if (r.body.leagueId) {
-        extra.push(r.body.leagueId);
-        const teamMark = async () => (await pool.query("SELECT results_seen_through AS n FROM league_memberships WHERE league_id = $1 AND user_id = $2", [extra[0], fx.users.alex])).rows[0]?.n;
-        const before = await teamMark();
-        r = await all(6, [...ids, extra[0]]);
-        check(r.status === 400 && /^Pick your team in .+ first$/.test(r.body?.error ?? "") && (await marks()).every((n) => n === 5) && (await teamMark()) === before, "a write with a team still to pick is refused with the reason, nothing moves in any", { status: r.status, body: r.body, marks: await marks(), team: [before, await teamMark()] });
       }
 
       r = await all(6);

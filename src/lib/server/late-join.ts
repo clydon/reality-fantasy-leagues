@@ -69,6 +69,10 @@ export async function revealAcrossGroup(userId: string, fromLeagueId: string, pr
     const latest = StateLogic.SpoilerLogic.latestWithResults(r.state);
     const to = jump ? latest : Math.min(n, latest);
     if (to <= seen) continue;
+    // Never past an episode whose results this game lacks (a hole below its latest: season-episodes.ts refuseHole, 2026-12-15): it
+    // keeps its mark, and its own Reveal says the results aren't in. A game reading a sport's stats has them as its games finish.
+    const ep = (r.state as LeagueState).episodes.find((e) => e.number === to);
+    if (!StateLogic.StatsLogic.readsGames(r.state) && (!ep || !StateLogic.episodeHasResults(ep))) continue;
     await markResultsSeen(userId, id, to);
     await withLeagueLock(id, async (s, client) => {
       StateLogic.GhostLogic.markCaughtUp(s, playerId, to);
