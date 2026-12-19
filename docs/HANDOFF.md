@@ -373,14 +373,19 @@ Newest first. The plan or archive section named holds the detail.
   (each route walked at 390, the three questions and a verdict a screen, the plainly wrong sports bits with file and line, the data
   gaps, the shared parts, the order of the pieces); the story: https://claude.ai/artifact/QQRzvSxmsDZP7U17yoWTSk. Tools:
   `scripts/dev-test/redesign-map-world.js` and `redesign-map-walk.js`. **Session 2, piece 1 (the matchup screen), built 2026-12-19 and
-  waiting on the user's review:** every sports game you tap lands on one page (`/league/<league>/game/<event>`, src/new/sports/matchup/),
-  the one-game Call it page folded in; the round's docs and what's open: redesign-map.md, "Piece 1"; the story:
-  https://claude.ai/artifact/Y41KSmiEgVoBLAf6EWVVry. No long checks ran (no scoring, rulebook or scored read touched). **Waits on the
-  user:** the look (Lower Third, assumed), folding the Call it page (built), the couch's picks before the lock (kept at the lock); the
-  checks' three (names under faces: built; the couch's bar after kickoff: dropped; Show the score asks first on sports: built).
-  **Next, after the review:** piece 2, a game over many matchups (the week's Pick'em as a slate of matchup heads; the schedule card that
-  never picks by accident). Noticed and left alone: the unit suite's one failure is a league in this lane's local database with
-  settings fields the spec doesn't list (game-spec.test.js, not this round's change).
+  reviewed by the user 2026-12-19:** every sports game you tap lands on one page (`/league/<league>/game/<event>`,
+  src/new/sports/matchup/), the one-game Call it page folded in (stands); the story: https://claude.ai/artifact/Y41KSmiEgVoBLAf6EWVVry.
+  **Session 3, round 2, built 2026-12-19** (the user's review: "Don't hide picks until kickoff ... more ways to predict/pick/play"):
+  every sports pick game shows its picks as they're made (the spec's `shown: 'picked'` on the sports defaults and Make a game); a
+  take-back you can see (Your pick, "Saved in ...", Take back, Undo after a change); More picks on the screen (the total and the 1st
+  half, each one quiet couch game: src/lib/sports/game-asks.ts, src/lib/server/sports/asks.ts). redesign-map.md, "Piece 1, round 2"
+  says what's built and open. No long checks ran: nothing scores differently (the answer read's visibility and a sports person
+  question's catch-up gate changed; golden.js would print the sports tapes' open questions showing people, as intended).
+  **Waits on the user:** production's running sports games switched to shown-as-made at a release (BACKLOG 544: a data change);
+  brackets and closest numbers kept sealed (decisions.md). **Next: session 4, the look round** (three looks on the matchup screen and
+  one show screen behind a dev-only switch, the story with round 2's before and after), then piece 2 (a game over many matchups).
+  Noticed and left alone: the unit suite's game-spec round trip fails on a league in this lane's local database with settings fields
+  the spec doesn't list (there at HEAD too); the dev scripts' `require` lint errors (outside the app's lint).
 
 - **Tonight's first view and the own-pace Reveal** (the user's choices from the Tonight critique, 2026-12-18; lane `tonight`, branch
   `tonight`, **released 2026-12-19 2:18 AM ET (99b526dc)** on the user's word; the story: https://claude.ai/artifact/6r13YqnbPwXcD4z9kchkbD). Until your games and

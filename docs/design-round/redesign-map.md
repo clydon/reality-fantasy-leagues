@@ -218,3 +218,38 @@ batch of fixes, the cold read (four word fixes), the slow filmstrip (PASS on fiv
 - **Open:** see the story's last section (the user's three questions and the checks' three; first views over PFD's budgets; no place
   on the Pick'em row; the athlete and team links; the cold read's leftovers: two games on one match, a held final that never says
   it's over, jargon in the box for a non-fan).
+
+## Piece 1, round 2 (session 3, 2026-12-19): picks shown as made, a take-back you can see, More picks
+
+The user's review of piece 1 (2026-12-19): "Don't hide picks until kickoff, one tap is fine if the undo or deselect is intuitive. The
+look however, if you think it can be improved I'm very open. For one; I think more ways to predict/pick/play should be available on the
+screen..even if some is hidden under a collapsible section." Folding the Call it page stands; the look is session 4's round. No story
+this session: session 4's story carries this round's before (`.ui-atlas/stories/matchup/`, round 1) and after
+(`.ui-atlas/stories/matchup-r2-wip/`, re-shoot it on the look round's world).
+
+The round, once each: Intent's spec delta ([matchup-r2-spec.md](matchup-r2-spec.md): the inventory of what one game can be asked, each
+question's loop and ledger), PFD's first view ([matchup-r2-first-view.md](matchup-r2-first-view.md): R6-R10), Impeccable's shape
+([matchup-r2-shape.md](matchup-r2-shape.md)), the build, the check ([matchup-r2-pfd-eval.md](matchup-r2-pfd-eval.md) 65, up from 59;
+[matchup-r2-critique.md](matchup-r2-critique.md) 28/40, up from 25), the cold read, one batch of fixes, one confirming look, the slow
+filmstrip (PASS on four games) and walkthrough.js's matchup world (14 of 14 as expected).
+
+- **Picks shown as made:** every sports pick game, through the spec's own `shown: 'picked'` (opened to short-list answers in schema.js
+  SHOWN_ANSWERS; never a closest number or a bracket); the sports defaults and Make a game carry it; a Call it is one game, one winner
+  question and no part (fan-call.ts pickedKindOf), never just public picks. The week's sheet, the question sheet, a person's sheet and
+  Settings › Sharing say so. Production's running games keep their sealed specs (BACKLOG 544, the user's OK).
+- **One tap, and the take-back:** "Your pick" on your side (locked while it's on); "✓ Saved in Call it and Pick'em" with Take back;
+  no toast after a first pick, a quiet toast with Undo after a change or a take-back, and a new move puts away the last toast. A tap that
+  started or joined a Call it (or a question) is undone whole, never asked first (the game is quiet; asking doubles everyone's move).
+- **More picks** (src/new/sports/matchup/asks.tsx): "More than 44 points in all?" and "Who scores more in the 1st half?", each one quiet
+  couch game a question (src/lib/sports/game-asks.ts, src/lib/server/sports/asks.ts, POST /api/sports/ask), the couch's faces and names
+  on each answer as made, "+1 each if right" once; live, Locked at kickoff and "10 points so far"; final, the right answer lit with why
+  ("51 in all", "13–10") and "+1 pt" / "0 pts". The fold, More ways to play, holds Start a game on this one. Live calls stay in the
+  watch along. Most of a stat is designed and its offer built, held off for its engine step (BACKLOG 543).
+- **The engine:** a team sport's person questions no longer wait on the last game seen (answers.ts needsSeen: a show's who's-still-in rule).
+- **Tools:** the redesign world answers questions on the final, live and to-come games; the walker's routes m and n take this round's
+  steps; walkthrough.js `--world=matchup` (on the world as it stands).
+- **Open:** first views still over PFD's restated budgets (Casey before kickoff about 59 against 58; Alex's final 74 against 62; live
+  74 against 50: the hero and Watch along carry most of it, the look round's density); a question game's row on the league's Schedule
+  doesn't say your answer ("More than 44 points?" is its name now; "· No" after it is piece 2's schedule card); the fold holds one row
+  until BACKLOG 543; the cold read's leftovers for the look round: the possession ▶ reads as a play button, the yellow Watch along's
+  reach, "Chance to win" read as hers, records read as scores, the names under a team read as its owners.

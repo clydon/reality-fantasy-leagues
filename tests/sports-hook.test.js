@@ -650,7 +650,7 @@ const facesOf = (slate, n) => new Map([...slate.get(n)].map(([id, g]) => [id, ne
 test("a question about each game: it plays (who wins, a total's range, the closest, over or under its own line), confidence on who wins; the rest refused", () => {
   const pickem = defaultsFor("football").specs.pickem.spec;
   const withAsk = (ask) => ({ ...pickem, ask: [{ ...pickem.ask[0], each: "game", ...ask }] });
-  for (const ask of [{}, { confidence: true }, { answer: "choice", settle: { by: "final", take: "total" }, options: ["0-40", "41-50", "51+"] }, { answer: "number", settle: { by: "final", take: "margin" } }, { answer: "overUnder", settle: { by: "final", take: "total" }, line: "game" }]) {
+  for (const ask of [{}, { confidence: true }, { answer: "choice", settle: { by: "final", take: "total" }, options: ["0-40", "41-50", "51+"] }, { answer: "number", settle: { by: "final", take: "margin" }, shown: undefined }, { answer: "overUnder", settle: { by: "final", take: "total" }, line: "game" }]) {
     assert.deepEqual(G.specProblems(withAsk(ask)), [], JSON.stringify(ask));
     assert.deepEqual(G.specWaitsFor(withAsk(ask)), []);
     assert.equal(G.typeOf(withAsk(ask)), "questions");
@@ -660,6 +660,8 @@ test("a question about each game: it plays (who wins, a total's range, the close
   refused({ answer: "overUnder", settle: { by: "final", take: "total" }, line: 44 }, "line");
   refused({ answer: "overUnder", settle: { by: "final", take: "margin" }, line: "game" }, "settle");
   refused({ asked: "once" }, "asked");
+  // A closest number is never shown as it's made (the last to answer would edge past someone): 2026-12-19.
+  refused({ answer: "number", settle: { by: "final", take: "margin" } }, "shown");
   refused({ answer: "choice", settle: { by: "final", take: "total" }, options: ["0-40", "41+"], confidence: true }, "confidence");
   refused({ share: "split" }, "share");
   refused({ confidence: "yes" }, "confidence");
