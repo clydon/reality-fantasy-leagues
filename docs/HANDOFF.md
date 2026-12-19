@@ -451,7 +451,9 @@ Newest first. The plan or archive section named holds the detail.
   redesign-map.md "Piece 3d"; docs/design-round/score-it-add-fix.md and -check.md (Impeccable 27/40, PFD 69/100 against 49, a cold
   read). The story: https://claude.ai/artifact/D7wCUPaAXAimgehia3WC2m. Long checks (the engine changed what a result scores):
   golden.js against be68b918, 118 games and 14,140 reads every one the same (Below Deck 11 and 12 couldn't start a game in this lane's
-  database, "Make Below Deck a game first": no read differed); blind.js run --bots (see its line below); season-forward's rehearsal
+  database, "Make Below Deck a game first": no read differed); blind.js run --bots on The Challenge 41 (125 games, 124 played through)
+  and Survivor 49 (166 games, 165 played through), each's one problem tracker game 35's computer player not answering trivia (BACKLOG
+  571, not this step's; the full run stops at The Challenge 40, not loaded here); season-forward's rehearsal
   not run (it needs a production backup, and the only one is in the main folder, which this lane doesn't touch: the main session's to
   run). check-two-of-a-stage.js on the tapes' three finales: 27 pass. BACKLOG 570 (what's left); the user's choice: See first against
   saving at once when yours matches.

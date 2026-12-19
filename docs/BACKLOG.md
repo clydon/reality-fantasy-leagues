@@ -2342,6 +2342,12 @@ words say "2nd tonight" for what was one challenge). (5) The finale's lead reads
 double-boot episode mid-season (two immunities) gets equal choices. (6) The check's "Left for later" (score-it-add-fix-check.md).
 [S-M · redesign, engine]
 
+**571. blind.js --bots: tracker game 35's computer player doesn't answer trivia** (the redesign lane, session 12, 2026-12-19, noticed
+in BACKLOG 569's long checks and left alone: nothing in that step touches answers or bots). On The Challenge 41 (18 unanswered: trivia
+2-5) and Survivor 49 (12: trivia 2-5), the person answers each episode's trivia and the computer player in the same game doesn't
+(blind.js's E1d check: a kind it answers, Spec.botAnswers). Whether trivia is a kind bots answer (bots.ts runBots), or the check
+expects what bots don't do. Who takes it: the bots/E1 work. [S · bots]
+
 **545. A team's own total on the matchup screen ("Giants score more than 23?")** (the redesign lane, 2026-12-19, session 4: More
 ways to play left it out). The engine settles a game's total and its margin, never one side's score (answers.js standingIn's `final`
 takes `total`, `margin`, `winner`); a team defense's points allowed (football.ts `PA`) isn't it either (Yahoo's rule leaves some
