@@ -3,6 +3,7 @@ import { bringHome, refuseAsk } from "@/lib/server/ai-asks";
 import { requireAuth } from "@/lib/server/auth-helpers";
 import { landEpisodeAsk } from "@/lib/server/episode-ask";
 import { requireDesk } from "@/lib/server/desk";
+import { counted } from "@/lib/server/looks";
 
 // Where the link ChatGPT writes lands (docs/PLAN-diy.md round 1, step 2; src/lib/server/ai-asks.ts): the address itself is
 // the answer (`?r=<the ask>-<who left>&a=<everything else, in codes>`), read with the ask's own book and kept on the ask,
@@ -10,7 +11,7 @@ import { requireDesk } from "@/lib/server/desk";
 // a person can read. Then: a desk admin signed in here goes straight back to the episode's check, which shows the answer;
 // anyone else gets a plain page saying it's in, and the screen they asked from picks it up by itself. An episode asked for on
 // its show's page (episode-ask.ts) is filed here, as whoever asked; they go back to that episode, its sheet open on how it went.
-export async function GET(req: Request) {
+export const GET = counted(async (req: Request) => {
   const url = new URL(req.url);
   const out = await bringHome(url.search);
   if (out.ask?.kind === "episode") {
@@ -45,4 +46,4 @@ export async function GET(req: Request) {
   to.searchParams.set("s", out.state);
   if (out.ask) to.searchParams.set("to", back);
   return NextResponse.redirect(to, 303);
-}
+});

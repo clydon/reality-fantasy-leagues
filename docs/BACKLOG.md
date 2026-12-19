@@ -529,12 +529,6 @@ the app should still do. Meanwhile check-night-asks.js covers the night's asks, 
 
 ### Small engine and server fixes
 
-**500. A season's schedule works out every episode's air time on every read** (found 2026-12-18 with PLAN-settle-once step 3's Home:
-about 7 of the 62 ms Home's warm read costs through cards, and more on a screen with more seasons). schedule.ts readSchedules calls
-air-schedule.js episodeAirTime for each episode of each season asked, each time; the answer moves only with the season's rows (its
-version, migration 0480) and the clock (a season with no count lists eight days ahead). Keep each server's copy by the season's
-version and the next moment it could change, as cards are kept. [S · server]
-
 **501. leagueStates copies every state it hands out, whole, every call** (found 2026-12-18 with PLAN-settle-once step 3: `structuredClone`
 was 60% of Home's CPU before cards, called four times a read over the same 64 games). Each screen that moves to cards stops paying it;
 until then Tonight, the Games tab, the archive and the stats read many games and copy each. A copy only for callers that change what
@@ -593,16 +587,6 @@ read order (pace games readied before marks). One such game on the copy of produ
 games) and the slate step reads only a league's pages: `CARDS_SPORTS` can't move the visit's numbers, and its ceilings can't catch a
 change that makes the screen dearer. Give one of the visit's people a game on nfl-slate-fixture.js's slate (a Pick'em of a week
 with its finals, say) and its results page in the slate step, then rewrite the ceilings once, against today's code. [S · check]
-
-**512. A card's making now makes every screen's part that's on, the Games tab's view the heaviest** (noticed 2026-12-18 by the cards lane,
-PLAN-settle-once step 3's Games tab). With `CARDS_GAMES` not off, a Home or hub miss also makes the game's whole view for its seat
-(readViewWithCalls: its calls or answers, the sheet, the lead), as partsFor says (a screen that's on gets its part on any miss). Warm
-looks don't see it (the visit's Home: 704 and 531 ms off and on, the machine's swing), but the first look after results makes every
-seat's view. Measure Home's cold miss with every screen on (`cpu-cost.js visit --cold`) before switching CARDS_GAMES on; if it shows,
-make a screen's part only for its own miss and let the others' looks make theirs. **Measured 2026-12-18** (the cards lane, with
-`episodes` and a game's page on too: HOSTING.md): the cold visit with every screen's cards on opens Home in 609 ms and 199 KB (563 ms
-warm), against 3,094 ms and 613 KB with every screen's cards off. It doesn't show on the visit's world (about 60 short games, most of them
-over); production's busier seasons are the shadow's to watch, so this stays open until a week of `CARDS_GAMES=shadow` says the same. [S · server]
 
 **513. The reveal's beats read each game as it was before the reveal wrote** (noticed 2026-12-18 by the cards lane, PLAN-settle-once step 3's
 reveal design; left alone: it changes no card, and it's today's answer). season-episodes.ts revealSeason reads your games in full
@@ -678,6 +662,66 @@ the furthest own-pace seat's state mark); a move's week is late-join.ts catching
 start - 1, raised to a sport's pace floor). Where two disagree the control offers an episode the write refuses or skips (the second
 review's finding 1 was one such case, fixed in the reveal). Make them one rule, with the cases where they differ written down first.
 [S · server]
+
+**514. `sports/watching` keeps asking while the app is hidden** (noticed 2026-12-18 by the cards lane, PLAN-settle-once Step 7's poll
+list). data.ts useWatching (league scores, a team's page, a fan's call) asks `GET /api/sports/watching` every 120 s with no
+`refetchIntervalInBackground: false`, so a phone left on one of those screens in a pocket asks all night; every other poll pauses while
+hidden. Add the flag (and check the three screens still update on coming back). Step 7 would later give it a version. [S · client]
+
+**516. A game's air times stamp asks the database eight times, one after another** (noticed 2026-12-18 by the cards lane with BACKLOG
+500). air-times.ts stampAirTimes awaits each of its steps in turn (the season's length, its last episode, card choices, vote records,
+the air dates, secret roles, host cards, twists), each a round trip to Neon on every game's settle and every read that stamps. 500 took
+the CPU out of it; if production's `[timing] readyLeague air=` stays well above the round trips after its release, the steps that
+read nothing another writes go side by side (or one read of the season's rows for all of them). [S · server]
+
+**517. A slow first load makes the phone ask again** (noticed 2026-12-18 by the cards lane, from production's 10:09 PM `499`s at 6.7 s and
+18.8 s). The app never cancels a read itself: data.ts's fetches take no signal, and ui/loaded.tsx's 4 s cap only puts the page up. So a
+`499` is the browser dropping the request: a reload, the app put away long enough for the phone to drop its connections, a change of
+network. React Query then asks again by itself: a read that failed is retried up to three times (1, 2, 4 s, paused while the app is
+hidden or offline), and coming back to the app re-asks each stale read (one already in flight isn't asked twice). `invalidateQueries`
+and `refetch()` cancel a read in flight, which doesn't stop the server (no signal) and asks it a second time. Since cards.ts madeShared a
+second ask waits for the first's making instead of making it again, so the server wastes nothing. What's left is what the person sees:
+Home's kept reads, then nothing saying a newer answer is coming for most of a minute, which invites a reload. A design question for the
+tonight lane (it owns Tonight's and Home's loading): a quiet "updating" while a read is slow. Measure first: production's caddy lines
+for a `499` followed by the same path within a second or two say how often it happens. [S · design, tonight lane]
+
+**518. A second server would make the same card twice, and the warm-up shares the server's one core** (noticed 2026-12-18 by the cards lane). cards.ts's makings in flight
+(madeShared) are one process's memory, and so is looks.ts's count of the requests in flight that the warm-up yields to (cards-warm.ts).
+Production is one process (docs/DEPLOY.md). Before a second process or machine serves the same database: a lock the database holds by
+game and seat (`pg_advisory_xact_lock` on their hash, around the making, the kept card read again once it's held) or a row of makings in
+flight the others wait on, and the warm-up run by one server alone (an advisory lock for its run). The same move would let the warm-up
+stop slowing an unlucky look: it yields between steps, but a look that comes as a step begins waits for it (on one core of this machine,
+about one look in five while it runs, 0.1 to 0.8 s; on the micro, seconds). Run in a process of its own at the lowest priority (`nice`
+19), the kernel would stop it for a look mid-step. [S · server, when it scales out or if the warm-up's line shows looks waiting]
+
+**519. Most releases make every running game's card again** (noticed 2026-12-18 by the cards lane). The engine hash
+(scripts/cards-engine.js) covers every file cards.ts, home-cards.ts and marks.ts reach through their imports, 408 files, so five of the
+six releases on 2026-12-17 and 18 moved it: each made every running game's card stale, every finished game's other screens' parts and
+every kept mark. The warm-up makes them before anyone looks now (cards-warm.ts; its line after a release says what it cost). If that
+line shows releases costing much, narrow what the hash covers to what a card's content can depend on (the engine and the parts'
+builders, not logs, timing or request plumbing), with a check that holds the rule. [M · server]
+
+**520. A look before the warm-up reads its list loses a card's other parts to the foreground** (noticed 2026-12-19 by the cards lane, in
+the second review of the rebuild fix's cold start). A release makes every kept card stale; the warm-up reads its list of them 5 s after
+the start, once it's quiet. A person whose first look comes before that (Caddy hands the server the requests it held through the
+restart) has Home's making keep each of their running cards with Home's part alone and this engine: keptParts never merges a part of
+another engine's card, and the warm-up's list asks only for another engine's or format's cards, so it never sees them. Their hub then
+makes those cards' hub part in the foreground (on a copy, one core: the hub's `21 cards, 5 made`, about 1 s; a look after the list is
+read, the case the review found, is made again by the warm-up: `0 made`). Nothing shows wrong, it costs the first hub look a making.
+Fixes to weigh: read the warm-up's list of stale cards at once as the server starts (one query, before the bundle loads the engine;
+cards.ts's ENGINE from a light module), or have a keep over another engine's card note the parts it dropped for the warm-up to make.
+[S · server, if the warm-up's line or the first `[timing] hub` after a release shows it]
+
+**542. A card a read only joined is recorded made in `asked`** (the third review of the rebuild fix, 2026-12-19, a nit; the cards lane
+left it for later). home-cards.ts:78 records a card in `asked` as made even when this read only joined another request's making, so
+sheetsKept skips asking again at a moved mark. Record only what this read's own making made (a joined card: not `asked`), with a
+cards-misses.js case of a joined card at a moved mark. [S · server]
+
+**522. The warm-up drops games and episodes from seatless cards while a season's game is live** (the third review of the rebuild fix,
+2026-12-19, a nit; the cards lane left it for later). cards-warm.ts:135 removes the sports, games and episodes parts from every card on
+a season with a sports game being played, but a seatless card's games and episodes parts don't read the feed there, so the warm-up
+leaves them for the first look to make. Leave out only the parts that read the game live for that card (homeList's `partsLive`), with a
+cards-misses.js case of a seatless card on a live season. [S · server]
 
 ### Small UI fixes (one Impeccable polish pass)
 
@@ -2974,6 +3018,18 @@ longer depends on the wiki.)
 
 ## Closed since the cleanup
 
+- **515** done (2026-12-18, the cards lane, bfcce712): a card on a season with a sports game being played is kept when no part it made
+  reads the live feed (cards.ts homeList's `readsLive`): Home's own parts, and the hub's standing, read the game as stored. On the NFL
+  slate fixture with 18 games and 7 being played (cards-live-slate.js): Home's warm look 876 to 937 ms of this process's CPU before, 15 to
+  31 ms after, no card made a look, byte for byte against today's read during the games (PLAN-settle-once, "3, the review of the CPU
+  pass, BACKLOG 515 and 500").
+- **500** done (2026-12-18, the cards lane, efecf367): air-schedule.js makes a zone's formatters once and keeps each answer by zone and
+  instant, so a season's air times cost their work once a server: five 30-episode seasons 108 ms cold and 89 ms warm before, 24 and 1.2
+  after, the same air times (tests/dst.test.js).
+- **512** done (2026-12-18, the cards lane, 047dad5a): a card's making makes only the asking screen's part (and what's read with it: the
+  Games tab's and the episodes read's together), and keeps the parts other screens made of the same card while they hold (cards.ts
+  `keptParts`). Measured on a copy of production: Home's first look after a release about 3,500 to 580 ms of CPU before its sheets, the
+  hub's about 2,500 to 900 (PLAN-settle-once, "3, the CPU pass after the release").
 - **510** closed, not built (2026-12-18, the cards lane): a watcher's page (couchOthers' `only`), `others=1` (the castaway sheet's couch
   games) and `ahead=blind` stay today's way. Each is asked by an act few take and fewer repeat before the game changes (on the copy of
   production, 2 people hold every seatless couch-game pair, and 3 games are at their own pace), so a card would cost what today's read

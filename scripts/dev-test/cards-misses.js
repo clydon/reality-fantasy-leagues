@@ -31,8 +31,10 @@
 // the world's own with three games: the live one, one whose Home-only part throws (GhostLogic.isCatchingUp asked by homeList itself,
 // marked ztHomeOnly) and one whose hub's part throws (hub-standing.ts movesOf asked from homeList, marked ztHubOnly). The hub through
 // cards is today's hub, byte for byte: the first game has no card, the second a card whose hub's part is `failed`, and each is read
-// today's way. The second's card is kept all the same, and Home's parts are those of a card made with nothing failing. With CARDS_HUB
-// off, a Home miss makes no hub's part, and the hub's look at that kept card is a miss that makes one.
+// today's way. The second's card is kept all the same, and Home's parts are those of a card made with nothing failing. A Home miss
+// makes no hub's part, CARDS_HUB off or on (each screen makes its own part on its own miss: the cards lane's CPU pass, 2026-12-18), and
+// the hub's look at that kept card is a miss that makes one; the Games tab's miss after it keeps the hub's part (cards.ts keptParts), so
+// the hub's, the Games tab's and Home's next looks are all hits.
 // A game's page and `episodes`: a fourth game whose episodes part throws (db.ts fillPeople asked from episodesCard, marked
 // ztEpisodesOnly) keeps its card with that part `failed`; the episodes read and a game's page through cards are today's, byte for byte,
 // made and kept; and the Games tab and the episodes read missing together in one request make each card once. A finished game's card a
@@ -48,6 +50,26 @@
 // way, making no game's card (finding 2); a finished game whose hub's part throws keeps its card, never final, made again within ten
 // minutes (finding 3); a settle under the making that changes whether the seat counts games live costs a Home-only card nothing, and a
 // card with the Games tab's part its keeping (finding 4).
+// The first looks after a release (2026-12-18: production's 10:09 PM looks made each card up to four times side by side): a card is made
+// by one making at a time across requests (cards.ts madeShared): a second request joins the first's making; a write landing under that
+// making makes the joiner make it again; requests for other screens' parts wait, then each screen's part is made once, however many
+// makings they wait on; a making that fails whole fails its own request and is let go, the one that waited making it itself. The
+// warm-up (cards-warm.ts) waits while a request is in flight, then makes the stale card and marks again, and a look that asks for a card
+// it's making joins that making and promotes it (it would wait forever otherwise). Each making counted where homeList stamps its air
+// times. And the review of the speed fixes' findings 1 and 2, on homeList with a sheet stood in (ztSheet): Home's card leaves out a
+// sheet that reads a game being played and is kept; another screen's making says the sheet only at Home's mark. And the review of the
+// first look after a release: a release that bumps CARDS_FORMAT has the warm-up make the cards of the format before, a finished game's
+// with Home's part alone too (finding 1); the warm-up's making leaves out the hub's part that reads a game being played (2, on homeList,
+// the game's spec stood in: ztFed); a request that joined a making whose versions can't be read makes the card again (3, the read
+// failed once through the pool); the session's read is counted as a request (4); the warm-up's making remembers nothing (5); and a look
+// making a seat at one mark doesn't make the warm-up skip it at another (6).
+// The second review of the rebuild fix: a card a look kept with Home's part alone, or made and didn't keep, is still made again by the
+// warm-up with the parts it had (finding 1); a merged card's next moment is the one a joiner checks (2); Home's own making isn't caught
+// for a sheet it leaves out (3); a request whose own making failed makes nothing it waited for (4); and a season whose marks throw (its
+// schedule stood in through schedule.ts) costs the warm-up the person's others nothing (5).
+// The third review of the rebuild fix: a draft whose computer player is on the clock, made in the warm-up's making (outside any request,
+// where Next's after() throws): its pick is made, the next drafter told and the card kept (finding 1); and the warm-up counts the cards it
+// kept apart from those it made and didn't (a settle that fails, stood in: finding 3).
 //
 //   node scripts/dev-test/cards-misses.js          make the world, check, remove it; exits 1 on a failure (prints ids, never a value)
 //   node scripts/dev-test/cards-misses.js down     remove any world a run left behind (zt-cm-*)
@@ -157,7 +179,7 @@ async function down(pool) {
 async function checkMisses(log = () => {}) {
   const { pool } = jiti("../../src/lib/server/db.ts");
   const { readHome, movesOf } = jiti("../../src/lib/server/home-cards.ts");
-  const { homeCards, hubCards, homeList, remembered, ALL } = jiti("../../src/lib/server/cards.ts");
+  const { homeCards, hubCards, homeList, remembered, ALL, makingNow, warmCard, keptParts, ENGINE } = jiti("../../src/lib/server/cards.ts");
   const { dueMoves } = jiti("../../src/lib/server/due-moves.ts");
   const { seasonMarks } = jiti("../../src/lib/server/marks.ts");
   const { leagueStates } = jiti("../../src/lib/server/league-states.ts");
@@ -171,6 +193,8 @@ async function checkMisses(log = () => {}) {
   const db = jiti("../../src/lib/server/db.ts");
   const settleLeague = leagueRead.settleLeague;
   const stampAirTimes = airTimes.stampAirTimes;
+  const statesModule = jiti("../../src/lib/server/league-states.ts");
+  const readStates = statesModule.leagueStates;
   const withLeagueLock = db.withLeagueLock;
   // The engine as cards.ts and due-moves.ts read it (their jiti's): a late window only in a game marked ztLate, and the runner's to-dos
   // failing (`standIn.commish`) when commissionerItems asks RevealLogic.
@@ -189,7 +213,23 @@ async function checkMisses(log = () => {}) {
     if (s.ztLate) throw new Error("zt: late moves that can't be worked out");
     return ghost.copy.call(G, s, ...a);
   };
-  const standIn = { settle: null, stamp: null, commish: null };
+  const standIn = { settle: null, stamp: null, commish: null, states: null, schedule: null, sheets: 0 };
+  // The review of the speed fixes' sheet: a game marked ztSheet keeps answers, is scored by a sport's stats, counts games being played
+  // for its seat, and has its sheet's move counted (cards.ts reads each through its module).
+  const answerPoints = jiti("../../src/lib/server/answer-points.ts");
+  const seasonGamesModule = jiti("../../src/lib/server/season-games.ts");
+  const answersModule = jiti("../../src/lib/server/answers.ts");
+  const sheetReal = { keeps: answerPoints.keepsAnswers, liveAt: seasonGamesModule.liveAt, said: answersModule.homeSheetOf, stats: engine.StatsLogic.on };
+  answerPoints.keepsAnswers = (s, ...a) => (s?.ztSheet ? true : sheetReal.keeps(s, ...a));
+  seasonGamesModule.liveAt = (s, ...a) => (s?.ztSheet ? true : sheetReal.liveAt(s, ...a));
+  answersModule.homeSheetOf = (...a) => {
+    if (!a[2]?.state?.ztSheet) return sheetReal.said(...a);
+    standIn.sheets++;
+    return Promise.resolve(null);
+  };
+  engine.StatsLogic.on = function (s, ...a) {
+    return s?.ztSheet ? true : sheetReal.stats.call(this, s, ...a);
+  };
   // The hub's review's failures: a Home-only part (isCatchingUp asked by homeList itself) in a game marked ztHomeOnly, and the hub's part
   // (movesOf asked from homeList) in one marked ztHubOnly. Today's reads ask them too, and stand.
   const fromCard = (own) => {
@@ -207,6 +247,11 @@ async function checkMisses(log = () => {}) {
   };
   leagueRead.settleLeague = (...a) => (standIn.settle ?? settleLeague)(...a);
   airTimes.stampAirTimes = (...a) => (standIn.stamp ?? stampAirTimes)(...a);
+  statesModule.leagueStates = (...a) => (standIn.states ?? readStates)(...a);
+  // A season's schedule that can't be read (the second review of the rebuild fix, finding 5: the warm-up's marks), through schedule.ts.
+  const scheduleModule = jiti("../../src/lib/server/schedule.ts");
+  const readSchedules = scheduleModule.seasonSchedules;
+  scheduleModule.seasonSchedules = (...a) => (standIn.schedule ?? readSchedules)(...a);
   // Every game write, counted: how many run at once, at most (`hold`: each held that long first, so two side by side overlap).
   const writing = { now: 0, most: 0, done: 0, hold: 0 };
   db.withLeagueLock = async (...a) => {
@@ -535,23 +580,47 @@ async function checkMisses(log = () => {}) {
       // CARDS_HUB off: Home's misses make no hub's part, and the hub's look at such a kept card is a miss that makes one.
       delete process.env.CARDS_HUB;
       await pool.query("DELETE FROM game_cards WHERE league_id = ANY($1::uuid[])", [couchGames]);
-      const offHome = await homeCards([{ leagueId: w.games.live, seat: w.seat, markOf: () => ALL }]);
-      check(offHome.get(`${w.games.live}|${w.seat}`)?.list.hub === undefined, "with CARDS_HUB off, a Home miss makes no hub's part");
+      const offHome = (await homeCards([{ leagueId: w.games.live, seat: w.seat, markOf: () => ALL }])).get(`${w.games.live}|${w.seat}`);
+      // (A card first: no card at all has no hub's part either, and would pass for nothing.)
+      check(!!offHome?.made && offHome.list.hub === undefined, `with CARDS_HUB off, a Home miss makes a card with no hub's part (${offHome ? "made" : "no card"})`);
       const offHub = await hubCards([{ leagueId: w.games.live, seat: w.seat, markOf: () => ALL }]);
       const hubGot = offHub.get(`${w.games.live}|${w.seat}`);
       check(hubGot?.made === true && !!hubGot.list.hub, "and the hub's look at that kept card is a miss that makes one");
 
-      // CARDS_HUB on: Home's misses make the hub's part. The game whose hub's part fails is kept, with Home's parts a working game's.
+      // CARDS_HUB on: Home's misses make Home's parts alone (each screen makes its own part on its own miss), and the hub's miss at
+      // those kept cards makes the hub's. The game whose hub's part fails is kept, with Home's parts a working game's.
       process.env.CARDS_HUB = "on";
       await pool.query("DELETE FROM game_cards WHERE league_id = ANY($1::uuid[])", [couchGames]);
-      const made = await homeCards(couchGames.map((id) => ({ leagueId: id, seat: w.seat, markOf: () => ALL })));
+      const homeMade = await homeCards(couchGames.map((id) => ({ leagueId: id, seat: w.seat, markOf: () => ALL })));
+      check(!homeMade.get(`${homeOnly}|${w.seat}`), `a game whose Home-only part fails has no card (game ${homeOnly})`);
+      const onHome = homeMade.get(`${w.games.live}|${w.seat}`);
+      check(!!onHome?.made && onHome.list.hub === undefined, `with CARDS_HUB on, a Home miss makes a card with no hub's part either (${onHome ? "made" : "no card"})`);
+      const made = await hubCards(couchGames.map((id) => ({ leagueId: id, seat: w.seat, markOf: () => ALL })));
       const of = (id) => made.get(`${id}|${w.seat}`);
-      check(!of(homeOnly), `a game whose Home-only part fails has no card (game ${homeOnly})`);
       check(of(hubOnly)?.list.hub?.today === "failed", `a game whose hub's part fails has its card, its hub's part failed (game ${hubOnly})`);
       check(await keptFor(hubOnly, w.seat), `and it's kept (game ${hubOnly})`);
       const homeParts = (l) => l && JSON.stringify({ ...l, hub: undefined, sport: undefined });
       check(!!of(hubOnly) && homeParts(of(hubOnly).list) === homeParts(of(w.games.live).list), "its Home parts are a working game's");
       check(logged.some((l) => l.startsWith(`[cards] the hub's part of ${hubOnly}`)), "and its failure is logged");
+
+      // Each screen's miss keeps what the others made of the card (cards.ts keptParts): the Games tab's miss at the card the hub's made
+      // makes the Games tab's part and keeps the hub's, so the hub's next look and the Games tab's are hits, and Home's too.
+      const gamesFlag = process.env.CARDS_GAMES;
+      process.env.CARDS_GAMES = "on";
+      try {
+        const { gamesCards: gamesOf } = jiti("../../src/lib/server/cards.ts");
+        const liveWant = () => [{ leagueId: w.games.live, seat: w.seat, markOf: () => ALL }];
+        const pair = `${w.games.live}|${w.seat}`;
+        const g1 = (await gamesOf(liveWant())).get(pair);
+        check(g1?.made === true && !!g1.list.games && !!g1.list.hub && !!g1.view, "the Games tab's miss at a card the hub made makes its own part and keeps the hub's");
+        const kept = (await pool.query("SELECT list->'hub' IS NOT NULL AS hub, list->'games' IS NOT NULL AS games FROM game_cards WHERE league_id = $1 AND seat = $2 AND mark = $3", [w.games.live, w.seat, ALL])).rows[0];
+        check(kept?.hub === true && kept?.games === true, "and the card kept has both");
+        const [h2, g2, m2] = [(await hubCards(liveWant())).get(pair), (await gamesOf(liveWant())).get(pair), (await homeCards(liveWant())).get(pair)];
+        check(h2?.made === false && g2?.made === false && m2?.made === false, `so the hub's, the Games tab's and Home's next looks are hits (${[h2, g2, m2].map((x) => x?.made).join(", ")})`);
+      } finally {
+        if (gamesFlag === undefined) delete process.env.CARDS_GAMES;
+        else process.env.CARDS_GAMES = gamesFlag;
+      }
 
       // The hub through cards is today's hub: each failing game read today's way.
       await pool.query("DELETE FROM game_cards WHERE league_id = ANY($1::uuid[])", [couchGames]);
@@ -591,7 +660,7 @@ async function checkMisses(log = () => {}) {
       delete process.env.CARDS_HUB;
       const games = [...couchGames, episodesOnly];
       await pool.query("DELETE FROM game_cards WHERE league_id = ANY($1::uuid[])", [games]);
-      const made = await homeCards([w.games.live, episodesOnly].map((id) => ({ leagueId: id, seat: w.seat, markOf: () => ALL })));
+      const made = await episodesCards([w.games.live, episodesOnly].map((id) => ({ leagueId: id, seat: w.seat, markOf: () => ALL })));
       const of = (id) => made.get(`${id}|${w.seat}`);
       check(of(episodesOnly)?.list.episodes?.today === "failed", `a game whose episodes part fails has its card, that part failed (game ${episodesOnly})`);
       check(of(w.games.live)?.list.episodes?.today === null && !!of(w.games.live)?.view, "a working game's episodes part is carded, its episodes seen in its column");
@@ -720,12 +789,15 @@ async function checkMisses(log = () => {}) {
       const joinLate = (id) =>
         pool.query(`UPDATE leagues SET state = jsonb_set(state, '{players,0,lateJoin}', '{"startEpisode": 1, "catchingUp": false}'), updated_at = now() WHERE id = $1`, [id]).then(() => true);
       standIn.settle = (id, ...a) => (id === liveChange ? joinLate(id) : settleLeague(id, ...a));
-      await homeCards(lcWant);
+      const lcCard = (await homeCards(lcWant)).get(`${liveChange}|${w.seat}`);
+      // Home's parts read nothing readied only where the game has no sheet the card says (homeList's sheetHolder readies it): this one is
+      // a Weekly Lineup's, so the premise is checked, not assumed (the review of the CPU pass, finding 6).
+      check(!!lcCard && !lcCard.list.sheet.keeps && lcCard.list.sheetMove === undefined, `the live-change game has no sheet, so Home's parts ready nothing (game ${liveChange})`);
       check(await keptFor(liveChange, w.seat), `a Home-only card whose settle changed whether the seat counts games live is kept (game ${liveChange})`);
       await pool.query("UPDATE leagues SET state = state #- '{players,0,lateJoin}', updated_at = now() WHERE id = $1", [liveChange]);
       await pool.query("DELETE FROM game_cards WHERE league_id = $1", [liveChange]);
       process.env.CARDS_GAMES = "on";
-      await homeCards(lcWant);
+      await gamesCards(lcWant);
       standIn.settle = null;
       delete process.env.CARDS_GAMES;
       check(!(await keptFor(liveChange, w.seat)), `with the Games tab's part made, it isn't (game ${liveChange})`);
@@ -736,14 +808,15 @@ async function checkMisses(log = () => {}) {
       const fineFinal = await copyOf("finefinal", "ztFine");
       const hubFinal = await copyOf("overhub", "ztHubOnly");
       await pool.query("UPDATE leagues SET state = jsonb_set(jsonb_set(state, '{settings,endEpisode}', '1'), '{midSeason,waivers,periods}', '[]') WHERE id = ANY($1::uuid[])", [[fineFinal, hubFinal]]);
-      const made = await homeCards([fineFinal, hubFinal].map((id) => ({ leagueId: id, seat: w.seat, markOf: () => ALL })));
+      const made = await hubCards([fineFinal, hubFinal].map((id) => ({ leagueId: id, seat: w.seat, markOf: () => ALL })));
       check(made.get(`${hubFinal}|${w.seat}`)?.list.hub?.today === "failed", `a finished game whose hub's part throws has it failed (game ${hubFinal})`);
       const cardRow = async (id) =>
         (await pool.query("SELECT final, extract(epoch FROM next_at - now()) AS secs FROM game_cards WHERE league_id = $1 AND seat = $2", [id, w.seat])).rows[0];
       const fine = await cardRow(fineFinal);
       check(fine?.final === true, `the same game with nothing throwing is kept final (game ${fineFinal}: ${fine ? `final ${fine.final}` : "no card"})`);
       const failed = await cardRow(hubFinal);
-      check(!!failed && failed.final === false && failed.secs !== null && Number(failed.secs) <= 600, `its card is kept, not final, made again within ten minutes (game ${hubFinal}: ${failed ? `final ${failed.final}, next in ${failed.secs === null ? "never" : Math.round(Number(failed.secs))} s` : "no card"})`);
+      // Within ten minutes and a second: the database's clock can be a moment behind this process's.
+      check(!!failed && failed.final === false && failed.secs !== null && Number(failed.secs) <= 601, `its card is kept, not final, made again within ten minutes (game ${hubFinal}: ${failed ? `final ${failed.final}, next in ${failed.secs === null ? "never" : Math.round(Number(failed.secs))} s` : "no card"})`);
       delete process.env.CARDS_HUB;
 
       // Finding 1: a season added to the show after a look (0482 moves the cards) changes the default for a moment the show adds
@@ -774,11 +847,423 @@ async function checkMisses(log = () => {}) {
         else process.env[k] = v;
       }
     }
+
+    // The first looks after a release (production, 2026-12-18 10:09 PM: four requests made the same 29 Home cards side by side, and the
+    // phone asked again for some): a card is made by one making at a time, whichever request asks (cards.ts madeShared), and the cards a
+    // release made stale are made again in the background before anyone looks (cards-warm.ts). On a copy of the live game; each making
+    // counted where homeList stamps its air times (the stand-in, held a moment so a second request comes while the first is making).
+    const { lookStarted, inBackground, QUIET_MS } = jiti("../../src/lib/server/looks.ts");
+    const { warmCards } = jiti("../../src/lib/server/cards-warm.ts");
+    try {
+      const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+      const until = async (ok) => {
+        for (let i = 0; i < 400 && !ok(); i++) await sleep(5);
+      };
+      const shared = await copyOf("shared", "ztShared");
+      const sWant = () => [{ leagueId: shared, seat: w.seat, markOf: () => ALL }];
+      const pairS = `${shared}|${w.seat}`;
+      let stamps = 0;
+      const counting = (hold) => {
+        standIn.stamp = async (...a) => {
+          // homeList's own stamp, called from it (a settle stamps too, and so does a part that readies the game: homeList is further
+          // down their stacks).
+          if (/\bhomeList\b/.test((new Error().stack ?? "").split("\n")[3] ?? "")) {
+            stamps++;
+            if (hold) await sleep(hold);
+          }
+          return stampAirTimes(...a);
+        };
+      };
+      // Two requests missing the same card at once (a second tab, or the phone asking again after it gave up): one making, the second
+      // waits for it.
+      counting(300);
+      const a = inRequest(() => homeCards(sWant()));
+      await until(() => makingNow() > 0);
+      const b = await inRequest(() => homeCards(sWant()));
+      const first = (await a).get(pairS);
+      check(stamps === 1, `two requests missing one card at once make it once (${stamps} makings)`);
+      check(first?.made === true && !first.joined && b.get(pairS)?.joined === true, "the first made it, the second waited for its making and took its card");
+      check(!!first && JSON.stringify(first.list) === JSON.stringify(b.get(pairS)?.list), "the same card, byte for byte");
+      check(makingNow() === 0, "nothing is left as being made");
+      check((await homeCards(sWant())).get(pairS)?.made === false, "and the next look is a hit");
+
+      // Requests for other screens' parts of a card being made for Home wait for that making, then each screen's part is made once, one
+      // making after another, however many there are: the cold-start proof's first run had both hub requests after a release make 15
+      // of their cards each, after waiting on Home's making, then the Games tab's, then sports results' (each wait counted as a round,
+      // and past three a request made its card without looking).
+      const { gamesCards: gamesOfShared, sportsCards: sportsOfShared } = jiti("../../src/lib/server/cards.ts");
+      await pool.query("DELETE FROM game_cards WHERE league_id = $1", [shared]);
+      stamps = 0;
+      counting(250);
+      const homeFirst = inRequest(() => homeCards(sWant()));
+      await until(() => makingNow() > 0);
+      const others = [inRequest(() => gamesOfShared(sWant())), inRequest(() => sportsOfShared(sWant()))];
+      await sleep(20);
+      const [h1, h2] = await Promise.all([inRequest(() => hubCards(sWant())), inRequest(() => hubCards(sWant()))]);
+      await Promise.all([homeFirst, ...others]);
+      check(stamps === 4, `Home's making, then the Games tab's, sports results' and the hub's, each once (${stamps} makings; two requests wanted the hub's)`);
+      check(h1.get(pairS)?.list.hub !== undefined && JSON.stringify(h1.get(pairS)?.list.hub) === JSON.stringify(h2.get(pairS)?.list.hub), "both hub requests have its part, the same");
+
+      // The review of the speed fixes, findings 1 and 2, on homeList itself, a copy of the live game whose sheet is stood in (marked
+      // ztSheet: it keeps answers, it's scored by a sport's stats, its seat counts games being played, and its sheet's move is counted).
+      // While a sports game on its season is being played, Home's card leaves out a sheet that reads it and is kept (said, the card wasn't
+      // kept and every look made it again whole); another screen's making says the sheet only at the mark Home reads the seat at.
+      const sheetGame = await copyOf("sheet", "ztSheet");
+      const sState = (await leagueStates([sheetGame])).get(sheetGame);
+      const sheetOf = { runnerIds: [], holders: { [w.seat]: [w.user] }, marked: { [w.seat]: null }, immediate: { [w.seat]: true }, now: Date.now(), seasonId: w.season, couchId: w.couch, since: 0, name: "zt cm sheet", solo: null, gameType: "classic-draft", gameName: "zt", parts: new Set(["home"]), seasonMark: async () => ALL };
+      standIn.sheets = 0;
+      const played = await homeList(sheetGame, sState, w.seat, () => ALL, { ...sheetOf, sheet: "home", live: true });
+      check(played.list.sheetMove === undefined && !played.readsLive && played.kept && standIn.sheets === 0, `Home's card leaves out a sheet that reads a game being played, and is kept (said ${played.list.sheetMove !== undefined}, reads live ${played.readsLive}, kept ${played.kept})`);
+      const between = await homeList(sheetGame, sState, w.seat, () => ALL, { ...sheetOf, sheet: "home", live: false });
+      check(between.list.sheetMove !== undefined && standIn.sheets === 1, `with none being played it says the sheet (said ${between.list.sheetMove !== undefined})`);
+      standIn.sheets = 0;
+      const atSeason = await homeList(sheetGame, sState, w.seat, () => 4, { ...sheetOf, sheet: "kept", live: false });
+      check(atSeason.list.sheetMove === undefined && standIn.sheets === 0, `another screen's making at a mark Home doesn't read the seat at says no sheet (said ${atSeason.list.sheetMove !== undefined})`);
+      const atHome = await homeList(sheetGame, sState, w.seat, () => ALL, { ...sheetOf, sheet: "kept", live: false });
+      check(atHome.list.sheetMove !== undefined && standIn.sheets === 1, `at Home's mark it says it (said ${atHome.list.sheetMove !== undefined})`);
+
+      // A write landing after the making read the game (a move made while the card was being made): the request that waited on that
+      // making finds the game's version moved and makes the card again, so a look after your own move never shows the game before it.
+      await pool.query("DELETE FROM game_cards WHERE league_id = $1", [shared]);
+      stamps = 0;
+      counting(300);
+      const before = inRequest(() => homeCards(sWant()));
+      await until(() => stamps > 0);
+      await pool.query("UPDATE leagues SET name = name || ' moved' WHERE id = $1", [shared]);
+      const after = (await inRequest(() => homeCards(sWant()))).get(pairS);
+      await before;
+      check(stamps === 2 && after?.made === true && !after.joined, `a request that waited on a making the game moved under makes the card again (${stamps} makings; joined ${!!after?.joined})`);
+
+      // A making that fails whole (its games' states can't be read): its own request fails (that screen reads today's way), it's let go,
+      // and the request that waited on it makes the card itself; the next look is a hit.
+      await pool.query("DELETE FROM game_cards WHERE league_id = $1", [shared]);
+      stamps = 0;
+      counting(0);
+      standIn.states = async () => {
+        standIn.states = null;
+        await sleep(300);
+        throw new Error("zt: a making that fails whole");
+      };
+      const failing = inRequest(() => homeCards(sWant())).then(
+        () => "answered",
+        (e) => e.message
+      );
+      await until(() => makingNow() > 0);
+      const retried = (await inRequest(() => homeCards(sWant()))).get(pairS);
+      check(/fails whole/.test(await failing), "a making that fails whole fails the request that made it");
+      check(retried?.made === true && !retried.joined && stamps === 1, `the request that waited on it makes the card itself (${stamps} makings; joined ${!!retried?.joined})`);
+      check(makingNow() === 0, "the failed making isn't left as one in flight");
+      check((await homeCards(sWant())).get(pairS)?.made === false, "and the next look is a hit");
+
+      // The warm-up: a release made the card and the person's marks stale (another engine made them). It waits while a request is in
+      // flight, then makes them again, and a look after it is a hit.
+      await pool.query("INSERT INTO user_last_seen (user_id, last_seen_at) VALUES ($1, now()) ON CONFLICT (user_id) DO UPDATE SET last_seen_at = now()", [w.user]);
+      await pool.query("UPDATE game_cards SET engine = 'zt-before' WHERE league_id = $1", [shared]);
+      const staleMarks = (await pool.query("UPDATE season_marks SET engine = 'zt-before' WHERE user_id = $1", [w.user])).rowCount;
+      stamps = 0;
+      counting(0);
+      const look = lookStarted();
+      const warming = warmCards({ leagues: [shared] });
+      await sleep(400);
+      check(stamps === 0, "the warm-up waits while a request is in flight");
+      look();
+      const warmed = await warming;
+      check(warmed.made === 1 && warmed.kept === 1 && stamps === 1 && warmed.failed === 0, `then it makes the stale card again and keeps it (${warmed.made} made, ${warmed.kept} kept, ${stamps} makings, ${warmed.failed} failed)`);
+      check(warmed.marks === (staleMarks ? 1 : 0), `and the person's stale marks (${warmed.marks} people, ${staleMarks} marks stale)`);
+      check(warmed.pausedMs >= QUIET_MS, `it waited ${warmed.pausedMs} ms for the look (at least ${QUIET_MS} after it)`);
+      check((await homeCards(sWant())).get(pairS)?.made === false, "Home's look after it is a hit");
+      check((await warmCards({ leagues: [shared] })).made === 0, "and a second warm-up finds nothing stale");
+
+      // A look that asks for a card the warm-up is making waits for that making, which then runs at once rather than pausing for the
+      // look that waits on it (it would wait forever): made once.
+      await pool.query("UPDATE game_cards SET engine = 'zt-before' WHERE league_id = $1", [shared]);
+      stamps = 0;
+      const look2 = lookStarted();
+      const bg = { promoted: false, pausedMs: 0 };
+      const warmingOne = inBackground(bg, () => warmCard(shared, w.seat, ALL, new Set()));
+      await until(() => makingNow() > 0);
+      await sleep(300);
+      check(stamps === 0, "the warm-up's making pauses while a request is in flight");
+      const asked = await Promise.race([inRequest(() => homeCards(sWant())), sleep(10_000).then(() => null)]);
+      check(asked?.get(pairS)?.joined === true && bg.promoted && stamps === 1, `a look asking for it waits for that making, which runs at once (joined ${!!asked?.get(pairS)?.joined}, ${stamps} makings)`);
+      look2();
+      check((await warmingOne) === "kept" && makingNow() === 0, "and the warm-up's making ends made and kept");
+
+      // The review of the first look after a release. Finding 1: a release that bumps CARDS_FORMAT leaves every card of the format before,
+      // which the warm-up asked for none of ("0 cards made"); a finished game's card with Home's part alone is made again too (Home serves
+      // it whatever engine made it, never another format's), but not one of this format another engine made.
+      await pool.query("UPDATE game_cards SET format = format - 1 WHERE league_id = $1", [shared]);
+      stamps = 0;
+      const bumped = await warmCards({ leagues: [shared] });
+      check(bumped.made === 1 && stamps === 1, `a release that bumps the format: the warm-up makes the card of the format before (${bumped.made} made, ${stamps} makings)`);
+      const homeAlone = "list = (list::jsonb - 'hub' - 'sport' - 'games' - 'episodes')::json, final = true, next_at = NULL";
+      await pool.query(`UPDATE game_cards SET format = format - 1, ${homeAlone} WHERE league_id = $1`, [shared]);
+      check((await warmCards({ leagues: [shared] })).made === 1, "and a finished game's card with Home's part alone, of the format before");
+      await pool.query(`UPDATE game_cards SET engine = 'zt-before', ${homeAlone} WHERE league_id = $1`, [shared]);
+      check((await warmCards({ leagues: [shared] })).made === 0, "but not one of this format another engine made (Home serves it)");
+
+      // Finding 2: while a sports game on its season is being played, the warm-up's making leaves out the hub's part of a game whose
+      // questions are graded on the live feed (the part reads it: made, the card wasn't kept). On homeList, the game's spec stood in with
+      // a part of a game (state-logic.js gameOf, for a state marked ztFed).
+      const realGameOf = engine.gameOf;
+      try {
+        engine.gameOf = (st, ...a) => (st?.ztFed ? { ...realGameOf(st, ...a), part: { from: { kind: "start" }, to: { kind: "end" } } } : realGameOf(st, ...a));
+        const fed = { ...JSON.parse(JSON.stringify(sState)), ztFed: true };
+        const hubOf = { ...sheetOf, parts: new Set(["hub"]), sheet: false, live: true };
+        const asLook = await homeList(sheetGame, fed, w.seat, () => ALL, hubOf);
+        check(asLook.list.hub !== undefined && asLook.readsLive, `a look's making makes that hub's part, which reads the live feed (made ${asLook.list.hub !== undefined}, reads live ${asLook.readsLive})`);
+        const asWarm = await homeList(sheetGame, fed, w.seat, () => ALL, { ...hubOf, leaveLive: true });
+        check(asWarm.list.hub === undefined && !asWarm.readsLive && asWarm.kept, `the warm-up's leaves it out, and the card is kept (made ${asWarm.list.hub !== undefined}, reads live ${asWarm.readsLive})`);
+        const between = await homeList(sheetGame, fed, w.seat, () => ALL, { ...hubOf, live: false, leaveLive: true });
+        check(between.list.hub !== undefined, "with none being played, the warm-up's makes it");
+      } finally {
+        engine.gameOf = realGameOf;
+      }
+
+      // Finding 3: a request that joined a making whose card it can't check (the versions' read fails) makes the card again, rather than
+      // failing the screen: here it finds the card the making kept.
+      await pool.query("DELETE FROM game_cards WHERE league_id = $1", [shared]);
+      const realQuery = pool.query;
+      let failVersions = false;
+      pool.query = function (text, ...a) {
+        if (failVersions && typeof text === "string" && text.includes("WITH ORDINALITY AS k(league_id, season_id, i)")) {
+          failVersions = false;
+          return Promise.reject(new Error("zt: the versions can't be read"));
+        }
+        return realQuery.call(this, text, ...a);
+      };
+      try {
+        stamps = 0;
+        counting(300);
+        const making = inRequest(() => homeCards(sWant()));
+        await until(() => makingNow() > 0);
+        failVersions = true;
+        const joiner = await inRequest(() => homeCards(sWant())).then(
+          (m) => m.get(pairS),
+          (e) => e
+        );
+        await making;
+        check(!!joiner && !(joiner instanceof Error) && !failVersions && stamps === 1, `a joined card whose versions can't be read is looked for again, not a failed screen (${joiner instanceof Error ? "failed" : joiner ? "served" : "none"}, ${stamps} makings)`);
+      } finally {
+        pool.query = realQuery;
+        failVersions = false;
+      }
+
+      // Finding 4: the routes outside apiRoute are counted as requests too (the session's read on every page load, sign-in's), so the
+      // warm-up waits for them.
+      try {
+        const { GET } = jiti("../../src/app/api/auth/[...all]/route.ts");
+        const looks = globalThis.__gysLooks;
+        const was = looks.inFlight;
+        const answering = GET(new Request("http://localhost:3000/api/auth/get-session"));
+        const during = looks.inFlight;
+        await answering;
+        check(during === was + 1 && looks.inFlight === was, `the session's read is counted while it's answered (${during - was} in flight, ${looks.inFlight - was} after)`);
+      } catch (e) {
+        check(false, `the session's read answers (${e.message.split("\n")[0]})`);
+      }
+
+      // Finding 5: the warm-up's making remembers nothing (its bundle's copy of the memory, which no look reads), and keeps the card.
+      const warmMem = await copyOf("warmmem", "ztWarmMem");
+      const memMade = await inBackground({ promoted: false, pausedMs: 0 }, () => warmCard(warmMem, w.seat, ALL, new Set()));
+      const keptMem = (await pool.query("SELECT 1 FROM game_cards WHERE league_id = $1 AND seat = $2", [warmMem, w.seat])).rowCount;
+      check(memMade === "kept" && keptMem === 1 && remembered(warmMem, w.seat).seat === 0, `the warm-up's making keeps the card and remembers nothing (${memMade}, ${keptMem} kept, ${remembered(warmMem, w.seat).seat} remembered)`);
+
+      // Finding 6: a look making a seat's card at one mark (Home's, its own) doesn't make the warm-up skip that seat's card at another (the
+      // season's): it waits for the look's making, then makes its own; at the same mark, the look's is the one.
+      await pool.query("DELETE FROM game_cards WHERE league_id = $1", [shared]);
+      stamps = 0;
+      counting(300);
+      const lookAll = inRequest(() => homeCards(sWant()));
+      await until(() => makingNow() > 0);
+      const otherMark = await inBackground({ promoted: false, pausedMs: 0 }, () => warmCard(shared, w.seat, 4, new Set(), Date.now()));
+      await lookAll;
+      check(otherMark === "kept" && stamps === 2, `a look making the seat at another mark: the warm-up makes its own after it (${otherMark}, ${stamps} makings)`);
+      await pool.query("DELETE FROM game_cards WHERE league_id = $1", [shared]);
+      stamps = 0;
+      const lookSame = inRequest(() => homeCards(sWant()));
+      await until(() => makingNow() > 0);
+      const sameMark = await inBackground({ promoted: false, pausedMs: 0 }, () => warmCard(shared, w.seat, ALL, new Set(), Date.now()));
+      await lookSame;
+      check(sameMark === "busy" && stamps === 1, `at the same mark it takes the look's (${sameMark}, ${stamps} makings)`);
+
+      // The second review of the rebuild fix. Finding 1: a look that kept the card since the warm-up read its list, with Home's part
+      // alone (a person's first look after a release: Home's miss makes its own part), doesn't make the warm-up skip it: it's made again
+      // with the parts it had (here the hub's). And a look's making that wasn't kept (its settle failed) doesn't either.
+      const rowOf = async () =>
+        (await pool.query("SELECT engine = $3 AS now, (list -> 'hub') IS NOT NULL AS hub FROM game_cards WHERE league_id = $1 AND seat = $2 AND mark = $4", [shared, w.seat, ENGINE, ALL])).rows[0];
+      await pool.query("DELETE FROM game_cards WHERE league_id = $1", [shared]);
+      await inRequest(() => hubCards(sWant()));
+      check(!!(await rowOf())?.hub, "the hub's look keeps a card with its part");
+      await pool.query("UPDATE game_cards SET engine = 'zt-before' WHERE league_id = $1", [shared]);
+      stamps = 0;
+      counting(0);
+      const look3 = lookStarted();
+      const warming3 = warmCards({ leagues: [shared] });
+      await sleep(300);
+      await inRequest(() => homeCards(sWant()));
+      const homeOnlyRow = await rowOf();
+      look3();
+      const warmed3 = await warming3;
+      const afterWarm = await rowOf();
+      check(!!homeOnlyRow?.now && !homeOnlyRow.hub, `Home's look kept the card with its part alone (this engine ${!!homeOnlyRow?.now}, the hub's ${!!homeOnlyRow?.hub})`);
+      check(
+        warmed3.made === 1 && warmed3.fresh === 0 && !!afterWarm?.hub && stamps === 2,
+        `the warm-up makes it again with the hub's part (${warmed3.made} made, ${warmed3.fresh} fresh, the hub's ${!!afterWarm?.hub}, ${stamps} makings)`
+      );
+      await pool.query("UPDATE game_cards SET engine = 'zt-before' WHERE league_id = $1", [shared]);
+      const since3 = Date.now();
+      standIn.settle = (id, ...a) => (id === shared ? Promise.reject(new Error("zt: a settle that fails (the warm-up's check)")) : settleLeague(id, ...a));
+      try {
+        await inRequest(() => homeCards(sWant()));
+      } finally {
+        standIn.settle = null;
+      }
+      const unkept = await inBackground({ promoted: false, pausedMs: 0 }, () => warmCard(shared, w.seat, ALL, new Set(["hub"]), since3));
+      check(unkept === "kept" && !!(await rowOf())?.now, `a look's making that wasn't kept doesn't make the warm-up skip the card (${unkept})`);
+
+      // Finding 2: a card merged with a kept part (keptParts) is checked by a request that joined its making at the merged card's next
+      // moment, the earlier of the two, not the made part's alone. A card kept with the hub's part, its next moment an hour off.
+      await pool.query("DELETE FROM game_cards WHERE league_id = $1", [shared]);
+      await inRequest(() => hubCards(sWant()));
+      await pool.query("UPDATE game_cards SET next_at = now() + interval '1 hour' WHERE league_id = $1", [shared]);
+      const {
+        rows: [kr],
+      } = await pool.query(
+        "SELECT mark, season_id, league_v::text AS league_v, season_v::text AS season_v, next_at, (list::jsonb - 'hub')::json AS list FROM game_cards WHERE league_id = $1 AND seat = $2 AND mark = $3",
+        [shared, w.seat, ALL]
+      );
+      const farOff = Date.now() + 86_400_000;
+      const madeOne = new Map([[pairS, { mark: kr.mark, list: kr.list, made: true, of: { league_v: kr.league_v, season_v: kr.season_v, season_id: kr.season_id, nextAt: farOff } }]]);
+      await keptParts(
+        [{ league_id: shared, seat: w.seat, mark: kr.mark, season_id: kr.season_id, league_v: kr.league_v, season_v: kr.season_v, next_at: new Date(farOff).toISOString(), final: false, list: JSON.stringify(kr.list), view: null }],
+        madeOne
+      );
+      const merged = madeOne.get(pairS);
+      const nextSaid = merged?.of?.nextAt === farOff ? "the made part's" : merged?.of?.nextAt === kr.next_at.getTime() ? "the merged one" : "another";
+      check(merged?.list.hub !== undefined && nextSaid === "the merged one", `the merged card's next moment is what a joiner checks (the hub's merged ${merged?.list.hub !== undefined}, ${nextSaid})`);
+
+      // Finding 3: Home's own making, of a game whose sheet reads a game being played while one is (the sheet left out), isn't caught
+      // when this making's settle changed whether the seat counts games being played: no part that reads the game was made. On homeList,
+      // the sheet game (ztSheet: its seat counts them) graded on the live feed (ztFed), the state before the settle a copy whose seat
+      // doesn't count them (ztWasNot, through the stand-in's own liveAt).
+      const gameOfReal = engine.gameOf;
+      const liveAtReal = sheetReal.liveAt;
+      try {
+        sheetReal.liveAt = (st, ...a) => (st?.ztWasNot ? false : liveAtReal(st, ...a));
+        engine.gameOf = (st, ...a) => (st?.ztFed ? { ...gameOfReal(st, ...a), part: { from: { kind: "start" }, to: { kind: "end" } } } : gameOfReal(st, ...a));
+        const fedSheet = { ...JSON.parse(JSON.stringify(sState)), ztFed: true };
+        const wasNot = { ...JSON.parse(JSON.stringify(sState)), ztWasNot: true };
+        delete wasNot.ztSheet;
+        // As cards.ts's liveAt answers (the stand-in above; this module's export reads back the first value it gave).
+        const counts = (st) => (st?.ztSheet ? true : sheetReal.liveAt(st, w.seat, null));
+        const flips = counts(wasNot) !== counts(fedSheet);
+        standIn.sheets = 0;
+        const flipped = await homeList(sheetGame, fedSheet, w.seat, () => ALL, { ...sheetOf, sheet: "home", live: true, was: wasNot });
+        check(
+          flips && flipped.list.sheetMove === undefined && standIn.sheets === 0 && flipped.kept,
+          `Home's card whose sheet is left out is kept though the settle changed what counts (changed ${flips}, said ${flipped.list.sheetMove !== undefined}, kept ${flipped.kept})`
+        );
+      } finally {
+        engine.gameOf = gameOfReal;
+        sheetReal.liveAt = liveAtReal;
+      }
+
+      // Finding 4: a request whose own making fails whole makes nothing more after it: what it waited on another's making for (the hub's
+      // part of a card Home's look is making) isn't made for a response that already failed.
+      await pool.query("DELETE FROM game_cards WHERE league_id = ANY($1::uuid[])", [[shared, warmMem]]);
+      stamps = 0;
+      counting(300);
+      const homeMaking = inRequest(() => homeCards(sWant()));
+      await until(() => makingNow() > 0);
+      standIn.states = (ids, ...a) => (ids.includes(warmMem) ? Promise.reject(new Error("zt: a making that fails whole (finding 4)")) : readStates(ids, ...a));
+      const hubFails = await inRequest(() => hubCards([...sWant(), { leagueId: warmMem, seat: w.seat, markOf: () => ALL }])).then(
+        () => "answered",
+        (e) => e.message
+      );
+      standIn.states = null;
+      await homeMaking;
+      await sleep(600);
+      await until(() => makingNow() === 0);
+      check(/finding 4/.test(hubFails) && stamps === 1, `a request whose own making failed makes nothing it waited for after it (${/finding 4/.test(hubFails) ? "failed" : hubFails}, ${stamps} makings)`);
+
+      // Finding 5: a season whose marks throw costs the warm-up that one alone: the person's others are made.
+      const extra = `00000000-0000-4000-8000-${crypto.randomBytes(6).toString("hex")}`;
+      await pool.query("INSERT INTO show_seasons (id, show_id, season_number) VALUES ($1, $2, 99)", [extra, w.show]);
+      await pool.query("INSERT INTO season_marks (user_id, season_id, mark, engine, format, user_v, season_v, games) VALUES ($1, $2, 0, 'zt-before', 0, 0, 0, '')", [w.user, extra]);
+      await pool.query("UPDATE season_marks SET engine = 'zt-before' WHERE user_id = $1", [w.user]);
+      standIn.schedule = (ids, ...a) => (ids.includes(extra) ? Promise.reject(new Error("zt: a season whose schedule can't be read")) : readSchedules(ids, ...a));
+      let marksWarmed;
+      try {
+        marksWarmed = await warmCards({ leagues: [shared] });
+      } finally {
+        standIn.schedule = null;
+      }
+      const theirs = (await pool.query("SELECT engine = $3 AS now FROM season_marks WHERE user_id = $1 AND season_id = $2", [w.user, w.season, ENGINE])).rows[0];
+      check(marksWarmed.failed === 1 && !!theirs?.now, `a season whose marks throw costs the person's others nothing (${marksWarmed.failed} failed, the other season's made ${!!theirs?.now})`);
+
+      // The third review of the rebuild fix, finding 1: the warm-up's making runs outside any request, where Next's after() throws. A draft
+      // whose computer player is on the clock: its settle picks (committed), the turn passes to you, and you're told (push-targets.ts
+      // notifyAfter sends at once there: the bell's row is the sender's own record), the game settled and its card kept.
+      const draftState = S.defaultState();
+      Object.assign(draftState.settings, { leagueTypeId: "classic-draft", teamSize: 2, activeSlots: 2, benchSlots: 1, setupComplete: true, showId: w.slug, wikiSeason: 1 });
+      draftState.tribes = [{ id: "A", name: "A", color: "#f00" }];
+      draftState.castaways = ["a1", "a2", "a3", "a4"].map((id) => ({ id, name: id, tribeId: "A", ownerIds: [], status: "active", exitEpisodeId: null }));
+      draftState.players = [
+        { id: w.seat, name: "zt cm", color: "#f00", active: true, disabled: false },
+        { id: "ztbot", name: "zt bot", color: "#00f", active: true, disabled: false, automated: true },
+      ];
+      draftState.draftOrder = ["ztbot", w.seat];
+      draftState.episodes = [];
+      S.ensureNextEpisode(draftState);
+      draftState.draftForceStarted = true;
+      const draftGame = (
+        await pool.query("INSERT INTO leagues (name, slug, join_code, state, created_by) VALUES ('zt cm draft', $1, $2, $3, $4) RETURNING id", [
+          `${w.slug}-draft`,
+          `ZTCM${w.tag}DR`.toUpperCase(),
+          JSON.stringify(draftState),
+          w.user,
+        ])
+      ).rows[0].id;
+      await pool.query("INSERT INTO league_memberships (league_id, user_id, player_id, role) VALUES ($1, $2, $3, 'commissioner')", [draftGame, w.user, w.seat]);
+      const told = async () => (await pool.query("SELECT 1 FROM notifications WHERE user_id = $1 AND type = 'draftTurn'", [w.user])).rowCount;
+      const drafted = await inBackground({ promoted: false, pausedMs: 0 }, () => warmCard(draftGame, w.seat, ALL, new Set()));
+      for (let i = 0; i < 100 && !(await told()); i++) await sleep(20);
+      const picked = (await pool.query("SELECT (state->>'draftPicksMade')::int AS n FROM leagues WHERE id = $1", [draftGame])).rows[0]?.n ?? 0;
+      const keptDraft = (await pool.query("SELECT 1 FROM game_cards WHERE league_id = $1 AND seat = $2", [draftGame, w.seat])).rowCount;
+      check(picked >= 1 && (await told()) === 1 && keptDraft === 1 && drafted === "kept", `a draft whose turn moves in the warm-up's making tells the next drafter and keeps the card (game ${draftGame}: ${picked} picked, ${await told()} told, ${keptDraft} kept, ${drafted})`);
+
+      // Finding 3: the warm-up's line counts the cards it kept apart from those it made: one whose settle failed is made, not kept.
+      const stale = () => pool.query("UPDATE game_cards SET engine = 'zt-before' WHERE league_id = $1", [draftGame]);
+      await stale();
+      standIn.settle = (id, state) => (id === draftGame ? Promise.reject(new Error("zt: a settle that fails")) : settleLeague(id, state));
+      let unsettledWarm;
+      try {
+        unsettledWarm = await warmCards({ leagues: [draftGame] });
+      } finally {
+        standIn.settle = null;
+      }
+      check(unsettledWarm.made === 1 && unsettledWarm.kept === 0, `the warm-up counts a card it made and didn't keep apart (${unsettledWarm.made} made, ${unsettledWarm.kept} kept)`);
+      await stale();
+      const settledWarm = await warmCards({ leagues: [draftGame] });
+      check(settledWarm.made === 1 && settledWarm.kept === 1, `and one it kept as kept (${settledWarm.made} made, ${settledWarm.kept} kept)`);
+    } catch (e) {
+      check(false, `the shared makings' and the warm-up's checks answer (${e.message.split("\n")[0]})`);
+    } finally {
+      standIn.stamp = null;
+      standIn.states = null;
+    }
   } finally {
     G.isCatchingUp = caughtUp;
     hubStanding.movesOf = movesOfHub;
     leagueRead.settleLeague = settleLeague;
     airTimes.stampAirTimes = stampAirTimes;
+    statesModule.leagueStates = readStates;
+    scheduleModule.seasonSchedules = readSchedules;
+    answerPoints.keepsAnswers = sheetReal.keeps;
+    seasonGamesModule.liveAt = sheetReal.liveAt;
+    answersModule.homeSheetOf = sheetReal.said;
+    engine.StatsLogic.on = sheetReal.stats;
     db.withLeagueLock = withLeagueLock;
     R.isCatchingUp = catchingUp;
     Object.assign(G, { playsOwnPace: ghost.plays, lateWindow: ghost.window, lateCopy: ghost.copy });

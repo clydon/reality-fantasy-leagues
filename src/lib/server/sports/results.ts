@@ -7,7 +7,7 @@ import { LEAGUE_SEASON_JOIN } from "../league-season";
 import { gameView, type GameRefIn, type GameView } from "@/lib/game/game-view";
 import type { LeagueState } from "@/lib/game/types";
 import { keepsAnswers, leagueAnswers, storedAnswers, walked, type AnswerRow } from "../answer-points";
-import { ALL, sportsCards, type HomeList } from "../cards";
+import { ALL, madeOf, sportsCards, type HomeList } from "../cards";
 import { seasonMarks } from "../marks";
 import { seasonSchedules } from "../schedule";
 import { gamesHere, markOver, viewWithCalls, type GameHere, type Seat } from "../season-games";
@@ -364,7 +364,7 @@ async function viaCards(user: SessionUser, seasons: string[], via: SportsVia, sw
       })
   );
   const cards = await sportsCards(wants, { readOnly: via.readOnly });
-  sw.mark(`cards(${cards.size}, ${[...cards.values()].filter((c) => c.made).length} made)`);
+  sw.mark(`cards(${cards.size}, ${madeOf(cards)})`);
   const cardOf = (leagueId: string) => cards.get(`${leagueId}|${seat.get(leagueId)?.playerId ?? ""}`);
   // The games their cards say are read today's way, and a game you have a seat in with no card or no sports part (making it failed,
   // logged: a part only another screen reads costs these results nothing, the hub's review).

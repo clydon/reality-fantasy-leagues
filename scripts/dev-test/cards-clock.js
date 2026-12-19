@@ -52,6 +52,9 @@ const world = require("./clock-world");
 const StateLogic = require("../../src/lib/game/state-logic.js");
 
 const parts = opt("parts") ? new Set(opt("parts").split(",")) : undefined;
+// Home's sheet move (cards.ts HomeList sheetMove) said too, at the card's own mark (its account's season mark taken as the card's): it's
+// Home's part, so every card with a sheet still asking says it, and it mustn't change before the card's next moment either.
+const sheetAt = (mark) => ({ sheet: "home", seasonMark: () => Promise.resolve(mark === ALL ? Number.POSITIVE_INFINITY : mark) });
 let seed = Number(opt("seed", "1"));
 const random = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
 
@@ -111,7 +114,7 @@ function firstDifference(a, b, at = "") {
         const dueNow = await dueAt(g.id, state, now);
         if (dueNow) settling++;
         held = now;
-        const first = await homeList(g.id, state, seat, () => mark, { ...ctx.of, now, parts });
+        const first = await homeList(g.id, state, seat, () => mark, { ...ctx.of, now, parts, ...sheetAt(mark) });
         cards++;
         const mine = fared.get(ours.get(g.id));
         if (mine) mine.cards++;
@@ -120,7 +123,7 @@ function firstDifference(a, b, at = "") {
           // Kept until something's written: a day and a week on, it says the same and nothing's come due.
           for (const d of [86_400_000, 7 * 86_400_000]) {
             held = now + d;
-            const later = await homeList(g.id, state, seat, () => mark, { ...ctx.of, now: now + d, parts });
+            const later = await homeList(g.id, state, seat, () => mark, { ...ctx.of, now: now + d, parts, ...sheetAt(mark) });
             checks++;
             const where = firstDifference(said(first), said(later)) ?? (!dueNow && (await dueAt(g.id, state, now + d)) ? "settle" : null);
             if (where) {
@@ -139,7 +142,7 @@ function firstDifference(a, b, at = "") {
         const at = [60_000, 600_000, 3_600_000, span / 2, span - 1000, ...Array.from({ length: 5 }, () => random() * span)].filter((d) => d > 0 && d < span).sort((a, b) => a - b);
         for (const d of at) {
           held = now + d;
-          const later = await homeList(g.id, state, seat, () => mark, { ...ctx.of, now: now + d, parts });
+          const later = await homeList(g.id, state, seat, () => mark, { ...ctx.of, now: now + d, parts, ...sheetAt(mark) });
           checks++;
           const changed = firstDifference(said(first), said(later));
           const where = changed ?? (!dueNow && (await dueAt(g.id, state, now + d)) ? "settle" : null);
@@ -154,7 +157,7 @@ function firstDifference(a, b, at = "") {
         if (process.argv.includes("--past")) {
           for (const d of [span + 86_400_000, span + 7 * 86_400_000]) {
             held = now + d;
-            const later = await homeList(g.id, state, seat, () => mark, { ...ctx.of, now: now + d, parts });
+            const later = await homeList(g.id, state, seat, () => mark, { ...ctx.of, now: now + d, parts, ...sheetAt(mark) });
             if (firstDifference(said(first), said(later))) {
               past++;
               break;

@@ -4,6 +4,8 @@
 // Needs a production build running locally with its inspector open, against a LOCAL database (a restored copy or a zt- world):
 //   NEXT_DIST_DIR=.next-a npx next build
 //   NEXT_DIST_DIR=.next-a node --inspect=9329 node_modules/next/dist/bin/next start -p 3021
+// with the warm-up off (as it is on a local database: cards-warm-start.ts warmsHere) unless it's what's measured, then CARDS_WARM=on (it
+// makes the stale cards of people seen in the last 14 days in the background as the server starts: cards-warm.ts).
 //
 //   node scripts/dev-test/cpu-cost.js read <path> --user=<id> [--port=3021 --inspect=9329 --times=8 --profile=<file>]
 //       the CPU of each call and the warm median; --profile saves a CPU profile (open it in Chrome's DevTools, Performance)

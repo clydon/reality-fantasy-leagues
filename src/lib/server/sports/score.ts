@@ -8,6 +8,7 @@ import type { LeagueState } from "@/lib/game/types";
 import type { CategoryDefs } from "@/lib/game/sequence/categories";
 import { BoutSport, PLAYOFFS, TeamSport, boutsOf, groupOf, partGame, playoffsFacts, playoffsStart, renamed, sportOf, storedFacts, type PlayWindow, type PlayoffGame, type StatBout, type StoredFinal, type StoredGame, type StoredPeople, type StoredShape, type Stats } from "@/lib/sports";
 import { pool } from "../db";
+import { frozen } from "../request-once";
 import { sportsProviders } from "./index";
 import { keyOf, liveLines, type LiveRow } from "./live-lines";
 import type { SportsProvider } from "./types";
@@ -152,6 +153,9 @@ function gamesFrom(state: LeagueState, data: SeasonRows, o: { mark?: number | nu
   const now = (o.now ?? new Date()).getTime();
   const mark = o.mark ?? null;
   const who = peopleOf(state, cast);
+  // Who's who as renaming reads it (each provider id's castaway), for the kept work of each game (keptGame).
+  let whoKey: string | undefined;
+  const whoIs = () => (whoKey ??= [...who].map(([k, v]) => `${k}=${v.id}`).join(","));
   const out: LeagueGames = { lines: new Map(), byGame: new Map(), slate: new Map(), groups: {}, teamIds: {}, bouts: new Map(), games: new Map(), sides: new Map(), defs: {}, periods: null, done: new Set(), eachGame: new Map(), playoffs: null, live: new Set() };
   // L3 part 2f: a slate's episodes with a game not over yet (still to play, being played, or final without its counts kept).
   const open = new Set<number>();
@@ -247,7 +251,10 @@ function gamesFrom(state: LeagueState, data: SeasonRows, o: { mark?: number | nu
       const group = c ? groupOf(sport, c.role, p.position) : null;
       if (c && group && !out.groups[c.id]) out.groups[c.id] = group;
     }
-    const whole = live ? renamed(live, idOf) : renamed(withPlays(storedOf(sport, r.lines as Record<string, Stats>, people, known, r.shape as StoredShape | null), r.plays), idOf);
+    // A kept final's own working out (its people renamed, its derived stats) is the same for every league whose people are named alike,
+    // and every card made on a season works it out for every game: kept with the season's rows (keptGame).
+    const kept = live ? null : keptGame(r, whoIs(), () => renamed(withPlays(storedOf(sport, r.lines as Record<string, Stats>, people, known, r.shape as StoredShape | null), r.plays), idOf));
+    const whole = live ? renamed(live, idOf) : kept!.whole;
     let g: StoredFinal = whole;
     if (part && !whole.kind) {
       // Its part's lines and score; without its plays it can't be scored as a part (still being played for the server).
@@ -267,9 +274,12 @@ function gamesFrom(state: LeagueState, data: SeasonRows, o: { mark?: number | nu
         continue;
       }
     }
-    if (!live) setGame(n, event, aliased(storedFacts(sport, g, "final")));
+    // The whole game's facts kept with it (keptGame), a part's worked out each time.
+    if (!live) setGame(n, event, aliased(kept && g === kept.whole ? (kept.facts ??= frozen(storedFacts(sport, g, "final"))) : storedFacts(sport, g, "final")));
     // A team game's derived stats worked out (total bases); a field's and a card's lines as the phone scores them (statePoints).
-    const full = (lines: Record<string, Stats>) => (sport instanceof TeamSport ? Object.fromEntries(Object.entries(lines).map(([id, l]) => [id, sport.full(l)])) : lines);
+    const fullOf = (lines: Record<string, Stats>) => (sport instanceof TeamSport ? Object.fromEntries(Object.entries(lines).map(([id, l]) => [id, sport.full(l)])) : lines);
+    // The whole game's (not a part's) kept with it.
+    const full = (lines: Record<string, Stats>) => (kept && lines === kept.whole.lines ? (kept.full ??= frozen(fullOf(lines))) : fullOf(lines));
     if (slate) {
       if (!out.byGame.has(n)) out.byGame.set(n, new Map());
       const each = full(g.lines);
@@ -354,6 +364,32 @@ export async function drawNow(state: LeagueState, episode: number, cls: string, 
   const f = storedFacts(sport, renamed(g, (athlete) => who.get(`${r.provider}:${athlete}`)?.id ?? `${r.provider}:${athlete}`), g.final ? "final" : "in");
   const out = field(f);
   return out && out.first !== null ? out : null;
+}
+
+/** Each kept row's game as gamesFrom works it out (renamed into a league's people, and its lines with their derived stats), by who's who
+ *  (the provider ids' castaways): the same for every league named alike, so the cards made on a season (every one on a night a game on
+ *  it is being played, since none is kept then: cards.ts `live`) work each game out once. Kept on the row, which lives as long as the
+ *  season's rows are kept (keptRows: until a write moves their fingerprint); a few people mappings a row, the oldest let go. Shared by
+ *  every league named alike and every later read, and handed out as they are (leagueGames' games, each game's, the lines: the grader's
+ *  facts), so frozen for real, never only for the checks: a reader that changed one (a game's sides sorted in place, a line's count)
+ *  changed every other league's results and later requests' (the review of the CPU pass, finding 1). A reader that tries now fails.
+ *  The freeze reaches the row's own parts too (renamed shares its stat objects, its plays without deltas and its shape's): the rows are
+ *  read only, by gamesFrom and live-lines.ts liveLines, neither of which writes one (a sport's `full` copies a line), so a row frozen is
+ *  as it was. It costs about 15 ms for all 256 of a copy of production's finals and 0.5 ms for an NFL game's 198 plays (144 ms for a
+ *  272-game season), once a kept row: a second league named otherwise walks only its own new objects (the review of the speed fixes,
+ *  finding 4). */
+const keptGames = new WeakMap<object, Map<string, KeptGame>>();
+type KeptGame = { whole: StoredFinal; full?: Record<string, Stats>; facts?: SportsGameFacts };
+const KEPT_WHO = 8;
+function keptGame(row: object, who: string, make: () => StoredFinal): KeptGame {
+  let byWho = keptGames.get(row);
+  if (!byWho) keptGames.set(row, (byWho = new Map()));
+  const had = byWho.get(who);
+  if (had) return had;
+  const made: KeptGame = { whole: frozen(make()) };
+  byWho.set(who, made);
+  if (byWho.size > KEPT_WHO) byWho.delete(byWho.keys().next().value!);
+  return made;
 }
 
 /** A kept team game with its plays (sports_plays: a part of the game's), when the row read them. */

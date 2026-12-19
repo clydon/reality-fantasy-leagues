@@ -18,6 +18,11 @@ Vercel paused the team for its free CPU limit on 2026-12-17 (every page 402 `DEP
   the stopgap: Ashburn had no Arm capacity, so `~/.oci/a1_retry.py` (a hidden process on the user's PC, log `~/.oci/a1-retry.log`,
   PID in `~/.oci/a1-retry.pid`, done file `~/.oci/a1-retry.done`) asks for `gys-app` (VM.Standard.A1.Flex, 2 OCPU, 4 GB: 4 rather
   than 12 so its memory use stays above Oracle's 20% idle line) until it gets one; the same scripts then set that up.
+  **Pay As You Go isn't the way round it (checked 2026-12-18, the user asked):** forum reports are mixed (upgraded accounts still
+  read "out of capacity"), Oracle documents no way back from a paid account to the free tier, and Oracle halved the free A1
+  allowance on 2026-06-15 without notice (InfoQ, 2026-07): a free account's machine over a new limit is stopped, a paid account's
+  is billed. Staying free; the retry asks for 2 OCPU / 4 GB, inside today's limit. On 2026-12-18 it was at try 1,776, mostly
+  "too many requests" (it asks about every 20 s), the rest "out of host capacity" in all three Ashburn zones.
 - **Set up by** `scripts/server/setup.sh` (swap, the image's firewall, Node 24, Caddy, user `gys`, journald 30 days / 1 GB, automatic
   security updates). **Built by** `scripts/server/build.sh <x64|arm64> <out> [build settings]` (Docker, Next's standalone output,
   `NEXT_OUTPUT=standalone`). **Deployed by** `scripts/server/deploy.sh <release.tgz> ubuntu@141.148.59.22` (migrations first with
@@ -41,6 +46,15 @@ Vercel paused the team for its free CPU limit on 2026-12-17 (every page 402 `DEP
   `[cards] versions turned off`, and no card is served whatever `CARDS_HOME` says. Back on: copy `on`, then the same command (unset
   is on too): the log says `turned on`, and every kept card and mark is let go and made again at its next look (each person's first Home after it reads every game once). By hand, as the tables' owner: `SELECT cards_versions(false);` (or
   `true`, then a restart). The plan's "3, as built for Home" has why it's the database's state and not a connection setting.
+- **Cards after a release** (PLAN-settle-once step 3, "The first look after a release"; branch `cards`, not released yet): a release
+  whose engine hash moves (most do) makes every running game's card stale, and every part but Home's of a finished one. As the app
+  starts it makes the stale cards and marks of people seen in the last 14 days again, one at a time, pausing whenever a request is in
+  flight (and for 2 s after), and says so once: `[cards] warmed after the start: N cards made (K kept), M people's marks, in S s (W s
+  of it waiting for looks; ...)` (a card made and not kept, its settle failed or it reads a game being played, is made again by the next
+  look). A request that asks for a card being made waits for that making (any request's or the warm-up's) rather
+  than making it again. `CARDS_WARM=off` (a setting and a restart) turns the warm-up off; nothing else to set. The warm-up knows it's
+  production because the database isn't on the server; if the database ever moves onto the server itself (localhost or a Unix socket),
+  set `CARDS_WARM=on`.
 - **Slimmed, 2026-12-17:** 42 games that name nobody lost their stored roster (34.9 MB; PLAN-settle-once step 1), after a backup
   (`backups/prod-2026-12-17`). The small machine's cold Home reads had taken 17 to 35 s, parsing those rosters on 1/8 of a core.
 - **Open:** the preview service (`preview.gameyourshow.com`) is still Vercel's, paused; deploys are by hand until a GitHub Action
@@ -250,6 +264,16 @@ lowered the show's ceilings to 1,563 ms and 443 KB and the visit's to 2,872 ms a
 touch, were put back. **BACKLOG 512** (a card's making makes every screen's part that's on): the first visit (`--cold`) with every
 screen's cards on opened Home in 609 ms and 199 KB (563 ms warm); with every screen's cards off, 3,094 ms and 613 KB, and the cold visit
 2,578 ms against 6,329. On this world the extra parts don't show on a miss.
+
+Then **the CPU pass after the release** (the cards lane, 2026-12-18, branch `cards`, 047dad5a, no migration; PLAN-settle-once has the
+detail), measured with `cpu-cost.js read` on a copy of production as the person with 24 seats (two on a season with a game being
+played), production's settings, the code before against after, the first read after emptying the kept cards and marks, then warm:
+
+| Read | Before: first, warm | After: first, warm |
+| --- | --- | --- |
+| Home | 3,360 to 4,891 ms, 1,155 to 1,547 ms | 1,250 to 1,812 ms, 110 to 250 ms |
+| The hub | 2,391 to 3,375 ms, 1,125 to 1,640 ms | 500 to 1,156 ms, 94 to 219 ms |
+| Sports results (shadow: both ways) | 2,250 to 3,829 ms, 1,515 to 2,625 ms | 468 to 1,140 ms, 281 to 641 ms |
 
 Snapshot **2026-10-24**. Neon's numbers are since its period start (Sep 30); Vercel's are its current cycle.
 
@@ -1036,7 +1060,7 @@ hotlinked from TMDB's, TVmaze's or Wikimedia's CDN: no Vercel image optimisation
 1. **Poll less** (free): one combined poll instead of three; stop polling when the window isn't focused (today
    only a hidden tab stops); slow down when nothing has changed for a while; push for the rare events.
 2. **Free capacity elsewhere**: the bot clock already runs on the VM; the hourly job could too. Oracle's Always
-   Free also offers Arm A1 machines (up to 4 OCPU / 24 GB) when the region has capacity: a bigger or second bot.
+   Free also offers Arm A1 machines (up to 2 OCPU / 12 GB since 2026-06-15; 4 / 24 before) when the region has capacity: a bigger or second bot.
 3. **Neon Launch** (prices from the Neon billing page, 2026-10-24): usage-based, $0.106 per CU-hour and $0.35 per
    GB-month, 500 GB of transfer per project, longer point-in-time restore, and compute can stay awake. At
    today's ~50 CU-hours that's about $5 a month; kept always awake at 0.25 CU, about $19.
@@ -1110,6 +1134,20 @@ never handles it: the user does the reset and the pasting.
 
 ## Changelog
 
+- **2026-12-18 10:07 PM ET, released on the user's word (4c44aec9, no migration): the CPU pass on cards and its review's fixes.**
+  Each screen makes only its own part of a card (and the parts read with it); a season's finished games are worked out once (frozen,
+  shared by every league); Home's open question sheets come from Home's own card; a card on a season with a game being played is
+  kept when nothing in it reads the live scores (BACKLOG 515); air-time formatters made once a time zone (BACKLOG 500). Measured on
+  a copy: Home warm about 1.3 s to 0.1 s of CPU, first look 3.4-4.9 s to 1.3-1.8 s; the hub warm 1.1-1.6 s to 0.1-0.2 s; an NFL
+  slate with 7 games live, Home 0.9 s to 31 ms (0 of 18 cards made). Every screen byte for byte against the code before it.
+  Production's `[timing] home ... shows(N cards, M made)` lines on Sunday are the check.
+- **2026-12-18 8:43 PM ET, released on the user's word (79107748, gys-79107748-x64, no migration): a write's answer is read after its
+  write.** apiRoute opens request-once (one read a request, step 2b) for reads only (GET, HEAD, OPTIONS): the airing reveal read your
+  mark, moved it, and read it again from the kept answer, answering 400 "Nothing to reveal for that episode yet" with every mark moved
+  (live since 2b, 2026-12-18 06:14). check-write-reads-fresh.js fails before and passes after. The tonight lane's fix (b4a5f396).
+- **2026-12-18 7:48 PM ET, the user's word: cards on for sports results, `episodes` and a game's page** (`CARDS_SPORTS`,
+  `CARDS_EPISODES`, `CARDS_PAGE` = `on`, "yes, switch those three on"), so every carded screen reads cards; `CARDS_SHADOW_EVERY=1` stays
+  set, but no screen is in shadow now. The way back is each one's setting `off`, or `CARDS_VERSIONS=off`.
 - **2026-12-18 7:04 PM ET, the user's word: cards on for Home, the hub's standings and the Games tab and archive** (`CARDS_HOME`,
   `CARDS_HUB`, `CARDS_GAMES` = `on`; sports results, `episodes` and a game's page stay `shadow` with every load checked until Monday).
   Measured locally like for like: Home's CPU about two thirds less and its database bytes over half less, a show's opening about

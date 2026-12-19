@@ -160,3 +160,28 @@ test("the spoiler shield's hold window starts at the East's midnight on both sid
   assert.equal(new Date(eastMidnight("2027-03-14")).toISOString(), "2027-03-14T05:00:00.000Z", "the spring change's own day: midnight EST");
   assert.equal(new Date(eastMidnight("2027-03-15")).toISOString(), "2027-03-15T04:00:00.000Z", "midnight EDT after it");
 });
+
+// BACKLOG 500: a season's air times are worked out on every read and every game's settle. Each one made new Intl formatters (two an
+// episode, one more for every dated episode before an undated one: hundreds a season, 200 to 1,073 ms of a settle on production), so a
+// zone's formatters are made once and each answer kept by zone and instant. Kept answers are the same answers, a clock change's too.
+test("a season's air times, worked out again, make no new formatter and say the same, across a clock change", () => {
+  // A weekly season over 2026's fall back (Nov 1), its dates from a wiki that has some (a week off) and research's exact starts.
+  const season = { premiereDate: "2026-09-23", airTime: "20:00", airTz: NY };
+  const dates = { 3: "October 7, 2026", 5: "2026-10-21T20:00:00-04:00", 9: "November 25, 2026", 10: "2026-12-02T20:00:00-05:00" };
+  const all = () => Array.from({ length: 14 }, (_, i) => iso(Air.episodeAirTime(season, i + 1, dates)));
+  const first = all();
+  const Real = Intl.DateTimeFormat;
+  let made = 0;
+  Intl.DateTimeFormat = function (...a) {
+    made++;
+    return new Real(...a);
+  };
+  try {
+    assert.deepEqual(all(), first, "the same air times");
+  } finally {
+    Intl.DateTimeFormat = Real;
+  }
+  assert.equal(made, 0, "no formatter made the second time");
+  assert.equal(first[5], "2026-10-29T00:00:00.000Z", "Episode 6, before the clocks go back: 8 PM EDT");
+  assert.equal(first[6], "2026-11-05T01:00:00.000Z", "Episode 7, after: 8 PM EST");
+});

@@ -36,6 +36,13 @@ export function frozenForChecks<T>(v: T): T {
   return process.env.ONCE_FREEZE === "1" ? deepFreeze(v) : v;
 }
 
+/** `v` frozen deep, always: something kept and shared beyond a request (sports/score.ts keptGame: a season's final games, by every league
+ *  named alike and every later read), which a reader must never change. A reader that tries fails (TypeError in strict code) rather than
+ *  changing everyone's answer. */
+export function frozen<T>(v: T): T {
+  return deepFreeze(v);
+}
+
 function deepFreeze<T>(v: T, seen = new Set<unknown>()): T {
   if (!v || typeof v !== "object" || seen.has(v) || Object.isFrozen(v)) return v;
   seen.add(v);

@@ -191,7 +191,7 @@ async function home(req: Request, session: Awaited<ReturnType<typeof requireAuth
     sw.time("callMoves", via ? Cards.callMovesOf(via, user.id, myGames) : weeklyCallMoves(user.id, myGames, states)),
     sw.time(
       "sheetMoves",
-      via ? Cards.sheetMovesOf(via, user, myGames, seenOnRead) : stillAsking(user.id, myGames, states, seenOnRead).then((asking) => questionMoves(user, asking, states))
+      via ? Cards.sheetMovesOf(via, user, myGames, seenOnRead, undefined, { readOnly: isImpersonating(session) }) : stillAsking(user.id, myGames, states, seenOnRead).then((asking) => questionMoves(user, asking, states))
     ),
     sw.time("progress", via ? Promise.resolve(Cards.progressOf(via, user.id, myGames)) : progressOf(user, myGames)),
     pool.query(
@@ -271,7 +271,7 @@ async function home(req: Request, session: Awaited<ReturnType<typeof requireAuth
   }
 
   const theme = isTheme(face.rows[0]?.theme) ? face.rows[0].theme : DEFAULT_THEME;
-  sw.mark(via ? `shows(${via.lists.size} cards, ${via.made} made)` : "shows");
+  sw.mark(via ? `shows(${via.lists.size} cards, ${via.made} made${via.joined ? `, ${via.joined} joined` : ""})` : "shows");
   sw.done();
   const body = {
     user: {
