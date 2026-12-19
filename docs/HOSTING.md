@@ -1125,6 +1125,13 @@ never handles it: the user does the reset and the pasting.
 
 ## Changelog
 
+- **2026-12-18 10:07 PM ET, released on the user's word (4c44aec9, no migration): the CPU pass on cards and its review's fixes.**
+  Each screen makes only its own part of a card (and the parts read with it); a season's finished games are worked out once (frozen,
+  shared by every league); Home's open question sheets come from Home's own card; a card on a season with a game being played is
+  kept when nothing in it reads the live scores (BACKLOG 515); air-time formatters made once a time zone (BACKLOG 500). Measured on
+  a copy: Home warm about 1.3 s to 0.1 s of CPU, first look 3.4-4.9 s to 1.3-1.8 s; the hub warm 1.1-1.6 s to 0.1-0.2 s; an NFL
+  slate with 7 games live, Home 0.9 s to 31 ms (0 of 18 cards made). Every screen byte for byte against the code before it.
+  Production's `[timing] home ... shows(N cards, M made)` lines on Sunday are the check.
 - **2026-12-18 8:43 PM ET, released on the user's word (79107748, gys-79107748-x64, no migration): a write's answer is read after its
   write.** apiRoute opens request-once (one read a request, step 2b) for reads only (GET, HEAD, OPTIONS): the airing reveal read your
   mark, moved it, and read it again from the kept answer, answering 400 "Nothing to reveal for that episode yet" with every mark moved

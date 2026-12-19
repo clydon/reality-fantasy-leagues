@@ -20,6 +20,9 @@ puts its build notes in its plan, not here.
 ## Live (production = origin/master: the clock's episode write-ups fixed, pushed 2026-12-06 night)
 
 Newest first. The plan or archive section named holds the detail.
+- **Cards' CPU pass live** (2026-12-18 10:07 PM ET, 4c44aec9, the user's "push and release the speed work"): Home about 0.1 s of
+  server work warm, live NFL seasons no longer rebuild cards every look. **Next:** read Sunday's `[timing] home` lines; the five
+  small review notes in the cards lane's notes; Step 7 (one ask for what changed) waits on the user's two decisions.
 - **Cards for every screen, live in shadow** (2026-12-18 6:53 PM ET, e7f4bc44, migrations 0481 and 0482, the user's "yes, release with
   every load checked"). The hub's standings, sports results, the Games tab and archive, episodes and a game's page each `shadow`,
   with Home's; `CARDS_SHADOW_EVERY=1` checks every load both ways (`[cards] differs` in the logs). **Every screen on:** Home, the hub
