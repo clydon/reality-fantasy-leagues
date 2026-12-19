@@ -372,7 +372,12 @@ export async function drawNow(state: LeagueState, episode: number, cls: string, 
  *  season's rows are kept (keptRows: until a write moves their fingerprint); a few people mappings a row, the oldest let go. Shared by
  *  every league named alike and every later read, and handed out as they are (leagueGames' games, each game's, the lines: the grader's
  *  facts), so frozen for real, never only for the checks: a reader that changed one (a game's sides sorted in place, a line's count)
- *  changed every other league's results and later requests' (the review of the CPU pass, finding 1). A reader that tries now fails. */
+ *  changed every other league's results and later requests' (the review of the CPU pass, finding 1). A reader that tries now fails.
+ *  The freeze reaches the row's own parts too (renamed shares its stat objects, its plays without deltas and its shape's): the rows are
+ *  read only, by gamesFrom and live-lines.ts liveLines, neither of which writes one (a sport's `full` copies a line), so a row frozen is
+ *  as it was. It costs about 15 ms for all 256 of a copy of production's finals and 0.5 ms for an NFL game's 198 plays (144 ms for a
+ *  272-game season), once a kept row: a second league named otherwise walks only its own new objects (the review of the speed fixes,
+ *  finding 4). */
 const keptGames = new WeakMap<object, Map<string, KeptGame>>();
 type KeptGame = { whole: StoredFinal; full?: Record<string, Stats>; facts?: SportsGameFacts };
 const KEPT_WHO = 8;

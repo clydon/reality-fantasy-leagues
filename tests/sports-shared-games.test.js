@@ -34,9 +34,12 @@ const row = {
   teams: kept.sides, lines: kept.lines, people: kept.people, shape: null, called: null, line: null, line_at: null, plays: null,
 };
 
-// What score.ts asks of the database, answered here.
+// What score.ts asks of the database, answered here. And production's way, nothing frozen for the checks (ONCE_FREEZE cleared here, put
+// back after: a run with it set, as a check server's shell might have, still tests what production does).
 const query = pool.query;
+const freeze = process.env.ONCE_FREEZE;
 test.before(() => {
+  delete process.env.ONCE_FREEZE;
   pool.query = async (sql) => {
     const s = String(sql?.text ?? sql);
     if (/FROM show_seasons ss JOIN shows sh/.test(s)) return { rows: [{ id: "zt-season" }] };
@@ -49,13 +52,14 @@ test.before(() => {
 });
 test.after(() => {
   pool.query = query;
+  if (freeze === undefined) delete process.env.ONCE_FREEZE;
+  else process.env.ONCE_FREEZE = freeze;
 });
 
 /** A league's games as JSON (its maps as entries), to compare one read with another. */
 const said = (g) => JSON.stringify({ games: [...g.games], lines: [...g.lines], sides: [...g.sides] });
 
 test("a reader that changes its league's games changes nobody else's (the season's kept games are frozen)", async () => {
-  assert.equal(process.env.ONCE_FREEZE, undefined, "production's way: nothing frozen for the checks");
   const before = said(await leagueGames(league()));
   const mine = await leagueGames(league());
   const game = mine.games.get(1);

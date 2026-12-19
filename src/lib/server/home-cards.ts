@@ -6,7 +6,7 @@ import type { ActionItem } from "@/lib/game/action-items.js";
 import { sheetMoves } from "./answers";
 import type { SessionUser } from "./auth-helpers";
 import { callMoves } from "./calls";
-import { ALL, homeCards, type HomeList, type Reading, type Want } from "./cards";
+import { ALL, homeCards, homeMark, type HomeList, type Reading, type Want } from "./cards";
 import { pool } from "./db";
 import type { LeagueJob, LeagueMove } from "./due-moves";
 import { MEMBER_IMMEDIATE_SQL } from "./guard";
@@ -64,13 +64,8 @@ export async function readHome(userId: string, o: Reading = {}): Promise<HomeRea
   const wants = memberships.map((r): Want => ({
     leagueId: r.id,
     seat: r.player_id ?? "",
-    // dueMoves' mark: a late joiner who hasn't revealed anything is at the episode before their start; anyone else at theirs, or
-    // everything if they see results straight away.
-    markOf: (lj) => {
-      if (!r.player_id) return ALL;
-      const seen = lj ? (r.results_seen_through ?? (lj.start !== null ? lj.start - 1 : null)) : r.immediate ? null : (r.results_seen_through ?? 0);
-      return seen ?? ALL;
-    },
+    // dueMoves' mark (cards.ts homeMark: another screen's making says a sheet only at it).
+    markOf: (lj) => homeMark({ playerId: r.player_id, marked: r.results_seen_through, immediate: r.immediate }, lj),
   }));
   const cards = await homeCards(wants, o);
   const lists = new Map<string, HomeList>();

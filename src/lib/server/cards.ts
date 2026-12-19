@@ -16,7 +16,7 @@ import { versionsGeneration, versionsOn } from "./card-switch";
 import { pool } from "./db";
 import { oneAtATime, settleLeague } from "./league-read";
 import { leagueStates } from "./league-states";
-import { EVERYTHING } from "./guard";
+import { EVERYTHING, MEMBER_IMMEDIATE_SQL } from "./guard";
 import { HttpError } from "./http-error";
 import { movesOf, standingAt, type HubStanding } from "./hub-standing";
 import { frozenForChecks } from "./request-once";
@@ -58,6 +58,15 @@ import { kindOf } from "@/lib/game/spans";
 
 /** The mark of someone who sees everything as it comes. */
 export const ALL = 9999;
+
+/** The mark Home reads a seat's card at for one account (due-moves.ts dueMoves' mark; home-cards.ts readHome): no seat, everything; a
+ *  late joiner at their reveal mark, or before they've revealed anything the episode before their start; anyone else at their reveal
+ *  mark, or everything where they see results straight away. */
+export function homeMark(seat: { playerId: string | null; marked: number | null; immediate: boolean }, lj: HomeList["lj"]): number {
+  if (!seat.playerId) return ALL;
+  const seen = lj ? (seat.marked ?? (lj.start !== null ? lj.start - 1 : null)) : seat.immediate ? null : (seat.marked ?? 0);
+  return seen ?? ALL;
+}
 
 /**
  * Bumped by hand when a fix changes what old cards say (as compare-totals.js is used): every card and kept mark (marks.ts) is made
@@ -468,7 +477,9 @@ export function madeOf(cards: Map<string, Got>): string {
   return `${got.filter((c) => c.made && !c.joined).length} made${joined ? `, ${joined} joined` : ""}`;
 }
 
-/** How many times madeShared may go round (a making it waited on, then another): past it, it makes what's left itself. */
+/** How many times madeShared may make a card again that a making it joined didn't serve (failed, moved, another mark): past it, it makes
+ *  the card itself without looking for a making in flight. Waiting on a making of another part (a card each screen makes its own part of,
+ *  one after the other: Home's, then the Games tab's, then sports results') isn't a round: each wait ends with a making done. */
 const ROUNDS = 3;
 
 /**
@@ -478,11 +489,12 @@ const ROUNDS = 3;
  *     now, its next moment still to come: a write landing after that making read the game moves them, and this read makes it again, so a
  *     look after your own move never shows the game before it);
  *   - one being made without this screen's part is waited for, then made with it (keptParts carries the other's into it), never made
- *     beside it;
- *   - one whose making finished after this read looked at the kept cards is looked for again (`raced`);
- *   - the rest are made here (makeCards), and registered before this read waits on anything, so a request after it (a second tab, the
- *     phone asking again after it gave up) joins them. A making that fails is let go, so the next look tries again; whoever waited on it
- *     makes theirs. One a making left out (no such game, or making it threw: logged) is left out of the reads that joined it too.
+ *     beside it: as soon as that making ends, while this read waits on the rest;
+ *   - the rest are made here (makeCards), and registered before this read waits on anything (nothing between its look at the makings and
+ *     its own making's start waits), so a request after it (a second tab, the phone asking again after it gave up, another waiting on the
+ *     same making) joins them. One whose making finished after this read looked at the kept cards (`raced`) is looked for there again first,
+ *     inside that making, and made only if it isn't kept. A making that fails is let go, so the next look tries again; whoever waited on
+ *     it makes theirs. One a making left out (no such game, or making it threw: logged) is left out of the reads that joined it too.
  * Background work (cards-warm.ts) joined or waited on is promoted: it pauses for looks no more.
  */
 async function madeShared(wants: Want[], o: Reading, screen: Screen, readAt: number, round = 0): Promise<Map<string, Got>> {
@@ -491,22 +503,18 @@ async function madeShared(wants: Want[], o: Reading, screen: Screen, readAt: num
   const keyOf = (w: Want) => `${kind}|${pairKey(w.leagueId, w.seat)}`;
   const part = SCREENS[screen].part;
   const makes = (m: Making) => part === "moves" || [...m.parts].some((s) => SCREENS[s].part === part);
-  let rest = wants;
-  const raced = round < ROUNDS ? wants.filter((w) => !makings.has(keyOf(w)) && (finished.get(keyOf(w)) ?? -Infinity) >= readAt) : [];
-  if (raced.length) {
-    const again = await fromKept(raced, screen);
-    for (const [k, got] of again.out) out.set(k, got);
-    rest = wants.filter((w) => !again.out.has(pairKey(w.leagueId, w.seat)));
-  }
   // From here to the making's start nothing waits, so no other request can come between a look at the makings and this one's own.
   const joined: [Want, Making][] = [];
   const blocked: Want[] = [];
   const blockers: Promise<unknown>[] = [];
   const mine: Want[] = [];
-  for (const w of rest) {
+  const raced: Want[] = [];
+  for (const w of wants) {
     const m = round < ROUNDS ? makings.get(keyOf(w)) : undefined;
-    if (!m) mine.push(w);
-    else {
+    if (!m) {
+      mine.push(w);
+      if ((finished.get(keyOf(w)) ?? -Infinity) >= readAt) raced.push(w);
+    } else {
       promote(m.bg);
       if (makes(m)) joined.push([w, m]);
       else {
@@ -516,7 +524,23 @@ async function madeShared(wants: Want[], o: Reading, screen: Screen, readAt: num
     }
   }
   const parts = o.readOnly ? new Set<Screen>([screen]) : partsFor(screen);
-  const made = mine.length ? startMaking(mine, keyOf, () => makeCards(mine, o, parts, screen === "home" ? "home" : "kept"), parts) : null;
+  const made = mine.length
+    ? startMaking(
+        mine,
+        keyOf,
+        async () => {
+          const kept = raced.length ? (await fromKept(raced, screen)).out : new Map<string, Got>();
+          const rest = mine.filter((w) => !kept.has(pairKey(w.leagueId, w.seat)));
+          const got = rest.length ? await makeCards(rest, o, parts, screen === "home" ? "home" : "kept") : new Map<string, Got>();
+          for (const [k, g] of kept) got.set(k, g);
+          return got;
+        },
+        parts
+      )
+    : null;
+  // What was waited for, made (or joined) as soon as what it waited on ends.
+  const later = blocked.length ? Promise.all(blockers).then(() => madeShared(blocked, o, screen, readAt, round)) : null;
+  later?.catch(() => {}); // awaited below; a failure surfaces there
   const again: Want[] = [];
   if (made) for (const [k, got] of await made) out.set(k, got);
   const check: [Want, Got][] = [];
@@ -533,11 +557,8 @@ async function madeShared(wants: Want[], o: Reading, screen: Screen, readAt: num
     if (got) out.set(pairKey(w.leagueId, w.seat), { ...got, joined: true });
     else again.push(w);
   }
-  if (blocked.length) {
-    await Promise.all(blockers);
-    again.push(...blocked);
-  }
-  // Round again: what didn't fit, failed or moved is made (or joined, if another request started it meanwhile); what was waited for too.
+  if (later) for (const [k, got] of await later) out.set(k, got);
+  // Round again: what didn't fit, failed or moved is made (or joined, if another request started it meanwhile).
   if (again.length) for (const [k, got] of await madeShared(again, o, screen, readAt, round + 1)) out.set(k, got);
   return out;
 }
@@ -575,19 +596,22 @@ function startMaking(wants: Want[], keyOf: (w: Want) => string, make: () => Prom
 }
 
 /** Each card another making made, or null where its game's or season's version has moved since that making read them, or its next moment
- *  has passed: a write after it, or the clock. */
+ *  has passed: a write after it, or the clock. One that making served from a kept card (`raced`) held when it was read: as it is. */
 async function stillHolds(made: [Want, Got][]): Promise<[Want, Got | null][]> {
-  if (!made.length) return [];
+  const ask = made.filter(([, g]) => g.made);
+  if (!ask.length) return made;
   const { rows } = await pool.query(
     `SELECT k.league_id, COALESCE(lv.v, 0)::text AS league_v, COALESCE(sv.v, 0)::text AS season_v
        FROM unnest($1::uuid[], $2::uuid[]) WITH ORDINALITY AS k(league_id, season_id, i)
        LEFT JOIN league_versions lv ON lv.league_id = k.league_id LEFT JOIN season_versions sv ON sv.season_id = k.season_id
       ORDER BY k.i`,
-    [made.map(([w]) => w.leagueId), made.map(([, g]) => g.of?.season_id ?? null)]
+    [ask.map(([w]) => w.leagueId), ask.map(([, g]) => g.of?.season_id ?? null)]
   );
   const now = Date.now();
-  return made.map(([w, got], i) => {
-    const v = rows[i] as { league_id: string; league_v: string; season_v: string } | undefined;
+  const read = new Map(ask.map(([w], i) => [w, rows[i] as { league_id: string; league_v: string; season_v: string } | undefined]));
+  return made.map(([w, got]) => {
+    if (!got.made) return [w, got];
+    const v = read.get(w);
     const of = got.of;
     const holds = !!of && !!v && v.league_id === w.leagueId && v.league_v === of.league_v && v.season_v === of.season_v && (of.nextAt === null || of.nextAt > now);
     return [w, holds ? got : null];
@@ -758,7 +782,8 @@ export async function cardContexts(leagueIds: string[], now = new Date()): Promi
                             OR (COALESCE(f.starts_at, e.starts_at) IS NULL AND f.state = 'in'))
                        AND NOT (COALESCE(f.final, false) AND f.lines IS NOT NULL) AND NOT COALESCE(f.state = 'post' AND NOT COALESCE(f.final, false), false)) AS live,
             ARRAY(SELECT rm.player_id FROM league_memberships rm WHERE rm.league_id = l.id AND rm.role = 'commissioner' AND rm.player_id IS NOT NULL ORDER BY rm.player_id) AS runner_ids,
-            COALESCE((SELECT json_agg(json_build_array(m.player_id, m.user_id, m.results_seen_through) ORDER BY m.seat_slot, m.created_at) FROM league_memberships m
+            COALESCE((SELECT json_agg(json_build_array(m.player_id, m.user_id, m.results_seen_through, ${MEMBER_IMMEDIATE_SQL}) ORDER BY m.seat_slot, m.created_at)
+                        FROM league_memberships m LEFT JOIN user_settings us ON us.user_id = m.user_id
                        WHERE m.league_id = l.id AND m.player_id IS NOT NULL), '[]') AS holders
        FROM leagues l LEFT JOIN shows s ON s.slug = l.settings->>'showId'
        LEFT JOIN show_seasons ss ON ss.show_id = s.id AND ss.season_number::text = l.settings->>'wikiSeason'
@@ -770,8 +795,12 @@ export async function cardContexts(leagueIds: string[], now = new Date()): Promi
   for (const v of rows) {
     const holders: Record<string, string[]> = {};
     const marked: Record<string, number | null> = {};
-    for (const [p, u, m] of v.holders as [string, string, number | null][]) {
-      if (!holders[p]) marked[p] = m;
+    const immediate: Record<string, boolean> = {};
+    for (const [p, u, m, now] of v.holders as [string, string, number | null, boolean][]) {
+      if (!holders[p]) {
+        marked[p] = m;
+        immediate[p] = now === true;
+      }
       (holders[p] ??= []).push(u);
     }
     out.set(v.id, {
@@ -784,6 +813,7 @@ export async function cardContexts(leagueIds: string[], now = new Date()): Promi
         runnerIds: v.runner_ids ?? [],
         holders,
         marked,
+        immediate,
         clock: v.season_id ? clocks.get(v.season_id) : undefined,
         seasonId: v.season_id,
         couchId: v.couch_id,
@@ -808,6 +838,8 @@ export interface CardOf {
   holders: Record<string, string[]>;
   /** Each seat's own reveal mark (its first account's results_seen_through), for the mark a sheet is read at (markOver). */
   marked?: Record<string, number | null>;
+  /** And whether that account sees results straight away (guard.ts MEMBER_IMMEDIATE_SQL), for the mark Home reads the seat at (homeMark). */
+  immediate?: Record<string, boolean>;
   /** How far an account is on a season (marks.ts seasonMarks: seenThrough's, kept), for a sheet's mark; the making's, once each. */
   seasonMark?: (userId: string, seasonId: string) => Promise<number>;
   now: number;
@@ -1094,15 +1126,18 @@ export async function homeList(
   // is its finals alone, the same live or not). Home's own parts read the game as stored: kept, each game's start among their moments
   // (the season's next game's, clockMoments) and anything stored of a game (its state, its final) moving the season's version.
   const fedLive = !!partOf(s0);
-  // The sheet's, worked out where it's said (its own mark can count games being played where the card's doesn't); before then, as it
-  // could be (a stats game's lines so far are stamped only for a mark that counts them).
-  let sheetReadsLive = fedLive || StateLogic.StatsLogic.on(s0);
+  // The sheet's, worked out where it's said (its own mark can count games being played where the card's doesn't: a stats game's lines
+  // so far are stamped only for a mark that counts them).
+  let sheetReadsLive = false;
   const partsLive = (parts.has("sports") && !!o.sport) || (!!player && (gamesOn || parts.has("episodes"))) || (parts.has("hub") && !!o.seasonId && fedLive);
   // Home's sheet move reads it too, for a game with a sheet still to say (sheetPart), for the seat's first account: where Home asked, or
   // where the card will be kept (another screen's miss: never on a card that reads the live feed while a game is played, nor one that
-  // caught a failure already).
+  // caught a failure already) at the mark Home reads the seat at (the hub's and the Games tab's cards are at the season's mark, which
+  // Home, at its own, never reads where they differ: the review of the speed fixes, finding 2). Never one that reads the live feed while
+  // a game is played, below.
   // A seat one account holds: the account a look at it is from (a seat two share is read in full, as each one's sheet is their own).
-  const sayIt = o.sheet === "home" || (o.sheet === "kept" && !caught && !(o.live && (partsLive || sheetReadsLive)));
+  const atHome = player && o.immediate ? homeMark({ playerId: player, marked: o.marked?.[player] ?? null, immediate: o.immediate[player] ?? false }, lj) : mark;
+  const sayIt = o.sheet === "home" || (o.sheet === "kept" && !caught && !(o.live && partsLive) && atHome === mark);
   const sheetHolder = sayIt && o.seasonMark && player && o.seasonId && o.holders[player]?.length === 1 && sheetPart(s0) ? o.holders[player][0] : null;
   const readers = [parts.has("sports") && !!o.sport, gamesOn, parts.has("episodes"), !!sheetHolder].filter(Boolean).length;
   if (player && o.was && readers && live !== liveOf(state)) caught = true;
@@ -1185,10 +1220,14 @@ export async function homeList(
       // sheet was read in full on every look: the review of the CPU pass, finding 5). Where this making's settle changed it, the card
       // isn't kept, as for the card's own.
       const sheetLive = liveAt(o.was ?? state, player!, at);
-      if (o.was && liveAt(state, player!, at) !== sheetLive) caught = true;
-      {
+      const reads = fedLive || (sheetLive && StateLogic.StatsLogic.on(s0));
+      // While a sports game on its season is being played, a sheet that reads it isn't said: the card is kept without it, Home reads that
+      // sheet in full, and the rest of Home's card is served (said, the card wasn't kept, and every look made it again whole: the review
+      // of the speed fixes, finding 1).
+      if (!(o.live && reads)) {
+        sheetReadsLive = reads;
+        if (o.was && liveAt(state, player!, at) !== sheetLive) caught = true;
         const walked = sheetLive === live ? await ready() : await stampedLeague(leagueId, copyState(state), { live: sheetLive }).then((r) => standingHere(leagueId, r, ""));
-        sheetReadsLive = fedLive || (sheetLive && StateLogic.StatsLogic.on(s0));
         const h: GameHere = {
           game: { leagueId, couchId: o.couchId, name: o.name } as Game,
           ref: { leagueId, name: o.name, gameType: o.gameType, gameName: o.gameName, yourRole: null, solo: o.solo, runnerIds: o.runnerIds },
