@@ -18,6 +18,11 @@ Vercel paused the team for its free CPU limit on 2026-12-17 (every page 402 `DEP
   the stopgap: Ashburn had no Arm capacity, so `~/.oci/a1_retry.py` (a hidden process on the user's PC, log `~/.oci/a1-retry.log`,
   PID in `~/.oci/a1-retry.pid`, done file `~/.oci/a1-retry.done`) asks for `gys-app` (VM.Standard.A1.Flex, 2 OCPU, 4 GB: 4 rather
   than 12 so its memory use stays above Oracle's 20% idle line) until it gets one; the same scripts then set that up.
+  **Pay As You Go isn't the way round it (checked 2026-12-18, the user asked):** forum reports are mixed (upgraded accounts still
+  read "out of capacity"), Oracle documents no way back from a paid account to the free tier, and Oracle halved the free A1
+  allowance on 2026-06-15 without notice (InfoQ, 2026-07): a free account's machine over a new limit is stopped, a paid account's
+  is billed. Staying free; the retry asks for 2 OCPU / 4 GB, inside today's limit. On 2026-12-18 it was at try 1,776, mostly
+  "too many requests" (it asks about every 20 s), the rest "out of host capacity" in all three Ashburn zones.
 - **Set up by** `scripts/server/setup.sh` (swap, the image's firewall, Node 24, Caddy, user `gys`, journald 30 days / 1 GB, automatic
   security updates). **Built by** `scripts/server/build.sh <x64|arm64> <out> [build settings]` (Docker, Next's standalone output,
   `NEXT_OUTPUT=standalone`). **Deployed by** `scripts/server/deploy.sh <release.tgz> ubuntu@141.148.59.22` (migrations first with
@@ -1036,7 +1041,7 @@ hotlinked from TMDB's, TVmaze's or Wikimedia's CDN: no Vercel image optimisation
 1. **Poll less** (free): one combined poll instead of three; stop polling when the window isn't focused (today
    only a hidden tab stops); slow down when nothing has changed for a while; push for the rare events.
 2. **Free capacity elsewhere**: the bot clock already runs on the VM; the hourly job could too. Oracle's Always
-   Free also offers Arm A1 machines (up to 4 OCPU / 24 GB) when the region has capacity: a bigger or second bot.
+   Free also offers Arm A1 machines (up to 2 OCPU / 12 GB since 2026-06-15; 4 / 24 before) when the region has capacity: a bigger or second bot.
 3. **Neon Launch** (prices from the Neon billing page, 2026-10-24): usage-based, $0.106 per CU-hour and $0.35 per
    GB-month, 500 GB of transfer per project, longer point-in-time restore, and compute can stay awake. At
    today's ~50 CU-hours that's about $5 a month; kept always awake at 0.25 CU, about $19.
