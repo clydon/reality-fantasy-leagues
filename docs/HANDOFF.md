@@ -398,7 +398,7 @@ Newest first. The plan or archive section named holds the detail.
   asked for (half logo fading into team colour, a blended middle, the loser faded: src/new/sports/team-half.tsx) on the matchup, the
   schedule cards and the slate; the week's Pick'em as a slate page (src/new/sports/slate.tsx: your line, standings counted from the
   finals you've seen with what must happen for you to win, a row a game, each team's chance before kickoff); the schedule card never
-  picks; a live game's stats lead. redesign-map.md, "Piece 2" says what's built and open. No long checks ran: nothing scores
+  picks; a live game's stats lead. The story: https://claude.ai/artifact/3LCKBKq6DjKyrS7GQ1UmuE. redesign-map.md, "Piece 2" says what's built and open. No long checks ran: nothing scores
   differently (describe.js's rule words changed for shown-as-made games; the slate's count is a display).
   **Next:** BACKLOG 551 first (projections where a pick is made, one source for a game's chances), then 552 (someone not playing),
   then piece 3 (finding a game to join).

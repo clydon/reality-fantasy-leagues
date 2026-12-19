@@ -2737,4 +2737,4 @@
 - Left: BACKLOG 551 (projections, first), 552 (someone not playing: the answers read 404s, plainly wrong 5 stands for them), 553 (a
   team's season and Pick a few), 554 (the deeper levels and unshot moments), 555.
 - Rests on: docs/design-round/piece2-brief.md, -intent.md, -pfd.md, -critique.md, -pfd-eval.md, -cold-read.md; redesign-map.md,
-  "Piece 2".
+  "Piece 2"; the story https://claude.ai/artifact/3LCKBKq6DjKyrS7GQ1UmuE.

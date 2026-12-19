@@ -334,7 +334,7 @@ The story: https://claude.ai/artifact/18u6W2x8R1R9Y1EWRoGpry (frames in `.ui-atl
 
 ## Piece 2, a game over many matchups (session 6, 2026-12-19): the slate, the new head, the schedule card
 
-The story: (published at the end of session 6; frames in `.ui-atlas/stories/piece2/`, local). The round, once each: Intent
+The story: https://claude.ai/artifact/3LCKBKq6DjKyrS7GQ1UmuE (frames in `.ui-atlas/stories/piece2/`, local); the Prime Time story's version 2 (real pictures, the show colour): https://claude.ai/artifact/18u6W2x8R1R9Y1EWRoGpry. The round, once each: Intent
 ([piece2-intent.md](piece2-intent.md)), PFD ([piece2-pfd.md](piece2-pfd.md)), Impeccable (shape and build), then the checks
 ([piece2-critique.md](piece2-critique.md), [piece2-pfd-eval.md](piece2-pfd-eval.md), [piece2-cold-read.md](piece2-cold-read.md), the
 slow filmstrip) and one batch of fixes. The brief: [piece2-brief.md](piece2-brief.md).
