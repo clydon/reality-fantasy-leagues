@@ -321,7 +321,7 @@ function PoolIn({ info, game: g }: { info: PoolInfo; game: GameView }) {
           title={`Watched all of Episode ${g.revealFirst}?`}
           subtitle={info.label}
           data={{ "data-reveal-ask": g.revealFirst }}
-          line="Who went home plays next, then your pool."
+          line={`Who went home plays next, then all your games on ${info.label}.`}
           onYes={() => {
             setAsking(false);
             openReveal(g.revealFirst!);

@@ -15,7 +15,7 @@
 //     every real league's state unchanged.
 //   In a real browser at --width (390 by default): alex's solo hub (Welcome, Watching solo opening Start a couch, Play on
 //   your own, Better with friends' sheet), the pool card to its page (a pick and a call saved), the Games tab (On your own,
-//   the pool as "Everyone"), jordan joining the pool again from its page, sam's reveal-first.
+//   the pool as "Everyone"), jordan joining the pool again from its page, sam's reveal-first (its ask's line: all his games on the season).
 //   Nothing wider than the screen; no page errors. Screenshots go to <outDir>.
 //
 //   npm run dev                                                  (in another terminal)
@@ -309,6 +309,10 @@ const until = async (fn, ms = 12000) => {
     // Every Reveal asks first (the user, 2026-12-18; BACKLOG 524): the pool's Reveal opens the ask, and Not yet closes it.
     await s.page.locator("[data-pool-reveal]").click();
     check(await s.page.locator("[data-reveal-ask]").waitFor({ timeout: 5000 }).then(() => true, () => false), "his pool's Reveal asks first: Watched all of Episode 4?");
+    // Its line says how far its Yes reaches (the review of the final fixes, 2026-12-19): the show's reveal, which reveals the episode in
+    // every game he plays on the season, never the pool alone ("then your pool").
+    const said = (await s.page.locator("[data-reveal-ask]").first().innerText().catch(() => "")).trim();
+    check(/^Who went home plays next, then all your games on .+\.$/.test(said), "and its line says how far it reaches: all your games on the season", said);
     await s.page.locator("[data-reveal-no]").first().click().catch(() => {});
     // Chrome's own /favicon.ico fetch now and then logs a bare "Failed to load resource" (the app's icon is icon1.png).
     const errs = [...a.errors, ...j.errors, ...s.errors].filter((e) => !/^Failed to load resource: the server responded with a status of 404/.test(e));
