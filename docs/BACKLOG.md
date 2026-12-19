@@ -677,6 +677,17 @@ every kept mark. The warm-up makes them before anyone looks now (cards-warm.ts; 
 line shows releases costing much, narrow what the hash covers to what a card's content can depend on (the engine and the parts'
 builders, not logs, timing or request plumbing), with a check that holds the rule. [M · server]
 
+**520. A look before the warm-up reads its list loses a card's other parts to the foreground** (noticed 2026-12-19 by the cards lane, in
+the second review of the rebuild fix's cold start). A release makes every kept card stale; the warm-up reads its list of them 5 s after
+the start, once it's quiet. A person whose first look comes before that (Caddy hands the server the requests it held through the
+restart) has Home's making keep each of their running cards with Home's part alone and this engine: keptParts never merges a part of
+another engine's card, and the warm-up's list asks only for another engine's or format's cards, so it never sees them. Their hub then
+makes those cards' hub part in the foreground (on a copy, one core: the hub's `21 cards, 5 made`, about 1 s; a look after the list is
+read, the case the review found, is made again by the warm-up: `0 made`). Nothing shows wrong, it costs the first hub look a making.
+Fixes to weigh: read the warm-up's list of stale cards at once as the server starts (one query, before the bundle loads the engine;
+cards.ts's ENGINE from a light module), or have a keep over another engine's card note the parts it dropped for the warm-up to make.
+[S · server, if the warm-up's line or the first `[timing] hub` after a release shows it]
+
 ### Small UI fixes (one Impeccable polish pass)
 
 **384. A toast covers a sheet's bottom button while it's up.** Ask an AI's Copy says "Question copied. Paste it into any AI chat…"

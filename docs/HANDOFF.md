@@ -376,8 +376,11 @@ Newest first. The plan or archive section named holds the detail.
   to 8.7 s of CPU before, every card made by both requests; with the warm-up done first, 3.4 to 4.5 s and 3.0 to 3.6 s, 4 makings of
   2 cards. Most releases remake every running card (the engine hash covers 408 files: BACKLOG 519). With the five review notes of the
   speed fixes, and the review of it (baef8b91: a `CARDS_FORMAT` bump is warmed too, 65 cards where it made 0; the warm-up leaves out
-  every part that reads a live game; the auth handler and the signed-in layout count as requests; four smaller). PLAN-settle-once, "3,
-  the first look after a release". Waits on: the main session's release (no migration, no setting).
+  every part that reads a live game; the auth handler and the signed-in layout count as requests; four smaller), and the second
+  review (5a22da2e: the warm-up remakes a card a look kept with fewer parts or didn't keep; a joiner checks the merged next moment;
+  three smaller; the warm-up runs on production alone, by its database not being local; Home 147 and the hub 147 byte for byte; one
+  gap left, BACKLOG 520). PLAN-settle-once, "3, the first look after a release". Waits on: the main session's release (no migration,
+  no setting).
 - **Get an episode, from the show's own page** (the user, 2026-12-15; pushed 2026-12-15; no migration): results and the
   recap brought in by anyone on the couch, from the reveal, Tonight and Episodes, a big cast in parts; and recaps asked for around
   where people are, not only a season's newest 10. PLAN-diy.md, the section of that name; `scripts/dev-test/check-episode-ask.js`.

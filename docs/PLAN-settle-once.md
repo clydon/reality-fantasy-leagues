@@ -1271,7 +1271,7 @@ all 24 again on a release-like start. Every release that moves the hash will do 
    state, each part) while a request is in flight; a request that asks for a card it's making waits for that making and promotes it (it
    would otherwise wait for itself). A card a look has made since it was listed is skipped. It logs one line, `[cards] warmed after the
    start: N cards made, M people's marks, in S s (W s of it waiting for looks; ...)`, and stops. `CARDS_WARM=off` turns it off; it runs
-   only under `next start` unless `CARDS_WARM=on`, and only where a screen reads cards. The count of requests in flight, the background
+   only on production unless `CARDS_WARM=on` (under `next start` until the second review of it: see below), and only where a screen reads cards. The count of requests in flight, the background
    context and the makings in flight are kept on the process (globalThis), not a module: with them in modules, the warm-up in its own
    bundle never saw a request or a look's making ("0.0 s of it waiting for looks"), which cards-misses.js, one module graph, can't show.
    A person's marks are warmed a season at a time. A second server would need the makings and the count of requests across processes,
@@ -1337,7 +1337,7 @@ three known errors. Not run: golden.js, blind.js and season-forward.js (nothing 
 and which sheet a card says), card-versions.js (no trigger changed), cards-clock.js (no next moment is worked out otherwise: a sheet
 left out takes its moments with it, and Home reads that sheet in full).
 
-**For the release:** no migration and no setting (`CARDS_WARM` is on by itself under `next start`; `off` is the way back). After it,
+**For the release:** no migration and no setting (`CARDS_WARM` is on by itself on production; `off` is the way back). After it,
 production's log has the warm-up's line (`journalctl -u gys-app | grep "cards\] warmed"`), and the first `[timing] home` after it
 should say `0 made` or `N joined`, never the same cards made by two requests.
 
@@ -1368,6 +1368,45 @@ people's marks, in 8.5 s`; the format bump (0 before), `65 cards made ... in 7.2
 each: 4 makings of 2 cards (the sports part with ESPN unreachable, never kept, as before), no card made twice with the same parts, Home
 `24 cards, 0 made` and the hub `21 cards, 0 made`. `npm test` 3,155 of 3,156 (BACKLOG 486's), `npx tsc --noEmit -p .` clean, `npx eslint
 src` the three known errors. Not run: golden.js, blind.js and season-forward.js (nothing changes what a game scores).
+
+**The second review of it** (the main session's, origin/master...0662cb0e; 5a22da2e, no migration, no setting), each real but the last,
+each with a check that fails on 0662cb0e:
+1. The warm-up's "made by a look first" asked only whether the card at that game, seat and mark was of this engine and format, and
+   `finishedAt` was stamped by any making at that mark, kept or not. So a card a look kept with Home's part alone (a person's first
+   Home after a release) or made and didn't keep (its settle failed, or it read a live game) was skipped, and the other screens made
+   it in the foreground. The check asks for every part the warm-up would make, and warmCard skips only a card keepCards kept since its
+   look (`keptAt`, by seat and mark, with the parts kept) covering those parts.
+2. keptParts gave a merged card the made part's `of`, so a request that joined the making checked the made part's next moment, not the
+   merged one (the earlier of the two): `of.nextAt` is the merged card's now.
+3. Home's own making counted the sheet among the parts that read the readied game, so a settle that changed whether the seat counts
+   games being played caught the card even where the sheet was then left out (it reads a game being played while one is). The sheet
+   checks its own already: it's counted for the state's copies only.
+4. What a read waited on another making for (`later`) was made even after the read's own making had failed. It starts once the read's
+   own making has made its cards (never after it fails); on one core the makings take turns anyway.
+5. One season whose marks threw dropped the warm-up's other seasons of that person: caught a season at a time.
+6. The warm-up ran under any `next start`, so a local check's production build on a restored copy settled and rewrote its real leagues
+   unless it said `CARDS_WARM=off`. It runs on production alone, known by its database not being on this machine (Neon's; every copy a
+   check uses is local: cards-warm-start.ts `warmsHere`), unless `CARDS_WARM=on`; `off` still turns it off on production. Nothing to
+   set there.
+7. Not real: cards-cold-start.js already refused any database but `restore_cards_<name>` before it connects. tests/cards.test.js checks
+   it now with the other two proofs, and its header says it's a one-off for such copies, with no up/down (the copy is dropped after).
+
+**Proofs** (a build of 5a22da2e on a fresh copy `restore_cards_rev2`, dropped after; pushes, the AI keys and the outside services
+blank, every outside call through a dead loopback): cards-misses.js all passed, its six new checks (1 twice, 2 to 5) failing on
+0662cb0e's code; tests/cards.test.js's new one for 6. cards-cold-start.js on one core, the three people's cards and marks made first (65
+and 23): with `CARDS_WARM` unset, no warm-up 40 s after the start and every card still stale (6); the engine bump, `65 cards made, 3
+people's marks, in 5.2 s`; the format bump, `65 cards made ... in 5.3 s`; after each the 24-seat person's first view twice: Home `24
+cards, 0 made` and the hub `21 cards, 0 made`. Home opened while the warm-up was making (1, the review's case): Home `24 cards, 21
+made, 1 joined` (Home's part alone), then `46 cards made ... 19 made by a look first` (the cards with no other part) and the hub `21
+cards, 0 made`. Home opened before the warm-up had read its list is BACKLOG 520 (the hub `21 cards, 5 made`: a look's keep over another
+engine's card drops its other parts, and the warm-up's list never sees it). Each run made two sports-season cards' Games tab and
+episodes parts once a wave: they read a game being played on the copy's clock and are never kept, as before. cards-proof.js, all three
+servers this build (today's reads didn't change), cards off, on and on, the warm-up off: Home 147 and the hub 147, **every one byte for
+byte**, no server logged an error. `npm test` 3,156 of 3,157 (BACKLOG 486's), `npx tsc --noEmit -p .` clean, `npx eslint src` the three
+known errors. Not run: golden.js, blind.js and season-forward.js (nothing changes what a game scores).
+
+**For the release, after it:** nothing changed. No migration and no setting; production's database is Neon's, so the warm-up runs there
+as it would have.
 
 ## Step 4. Live nights (medium)
 
