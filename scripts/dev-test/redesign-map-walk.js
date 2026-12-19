@@ -266,6 +266,23 @@ const ROUTES = {
       { id: "matchup-final", say: "A final (Bills at Chiefs): the loser faded", do: (c) => c.goto(`/league/football/zt-scf/game/${E.BK}`) },
     ],
   },
+  // Piece 3 (docs/design-round/piece3-intent.md): finding a game to join. As casey (in no game): Home's door (Play), Join in, a matchup
+  // from it and a first pick (then Take back, which takes the seat too), the week's slate with Pick the likely winners (then Undo), the
+  // live matchup from the feed's door. As alex (in everything): Play opens on Start a new game. Leaves the world as it found it.
+  f: {
+    title: "piece 3, finding a game to join: Home's door, Play's Join in, a first pick, the slate's likely winners, the live door",
+    steps: [
+      { id: "home", say: "Open the app", do: (c) => c.home() },
+      { id: "play", say: "Tap Play (Home's door)", do: (c) => c.tap(c.p.locator("[data-top-start]").first()) },
+      { id: "matchup", say: "Tap Cowboys at Giants in Join in", do: (c) => c.tap(c.p.locator("[data-find-matchup] [data-slate-row]").first()) },
+      { id: "pick", say: "Tap the Giants (a first pick: joins the couch's Who wins)", do: (c) => c.tap(c.p.locator("[data-matchup-pick]").nth(1)) },
+      { id: "takeback", say: "Tap Take back (the pick and the seat go)", do: (c) => c.tap(c.p.locator("[data-matchup-takeback]").first()) },
+      { id: "slate", say: "Open the week's picks (not playing): Join, and Pick the likely winners under it", do: (c) => c.goto(`/show/${WORLD.games.week.seasonId}/game/${WORLD.games.week.leagueId}`) },
+      { id: "fill", say: "Tap Pick the likely winners (joins with them)", do: async (c) => { await c.tap(c.p.locator("[data-slate-fill]").first()); await c.p.waitForTimeout(1500); } },
+      { id: "fill-undo", say: "Tap Undo (the picks and the seat go)", do: async (c) => { await c.p.waitForTimeout(400); await c.tap(c.p.getByRole("button", { name: /^Undo$/ }).first()); await c.p.waitForTimeout(2500); } },
+      { id: "live", say: "The feed's door: the live Eagles at Jets, in no game", do: (c) => c.goto(`/league/football/zt-scf/game/${E.EJ}`) },
+    ],
+  },
   s: {
     title: "The sweep: every main screen's first view (a show's Tonight, game page, Episodes, a reveal, Chat; Home, the guide, Start a game, settings, couches; a sports league, the matchup)",
     steps: [

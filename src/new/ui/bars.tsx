@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
-import { Bot, ChevronDown, ChevronLeft, Gamepad2, Settings } from "lucide-react";
+import { Bot, ChevronDown, ChevronLeft, Settings } from "lucide-react";
 import { isBotSeat } from "./bot-seats";
 import { colourOf, pictureUrl } from "@/lib/people";
 import { usePerson } from "../data";
@@ -112,7 +112,10 @@ export function TopBar({ me, onProfile, bell, couch, onStart }: { me: { id: stri
     <header className="flex items-center justify-between px-4 pb-1 pt-[calc(14px+env(safe-area-inset-top,0px))]">
       {couch ? (
         <div className="min-w-0">
-          <Wordmark />
+          {/* Under 380 px the wordmark steps down so the bar's Play never meets it (piece 3). */}
+          <div className="origin-left max-[379px]:scale-[0.84]">
+            <Wordmark />
+          </div>
           {/* A place, not a headline: muted, small, its tap target the full 44 px (the hub's Up next stays the first thing seen). */}
           <button
             type="button"
@@ -128,16 +131,13 @@ export function TopBar({ me, onProfile, bell, couch, onStart }: { me: { id: stri
       ) : (
         <Wordmark />
       )}
-      <div className="flex items-center gap-1">
+      <div className="flex flex-none items-center">
         {/* Round e3y (BACKLOG 474: "you just randomly look up at the tv and want an easy way into a casual game"): one tap from opening
             the app, beside the bell. Piece 3 (docs/design-round/piece3-pfd.md R6): the word Play, the sheet's own title, never a bare +
             (Home's "+ Add a show or team" teaches + as add); quiet, never yellow, no dot or count (joining is never due). */}
         {onStart && (
-          <button type="button" data-top-start onClick={onStart} className="nd-press flex h-11 items-center rounded-[3px] px-0.5">
-            <span className="flex h-9 items-center gap-1.5 rounded-[3px] pl-2 pr-2.5 text-[15px] font-bold outline-1 -outline-offset-1 outline-edge">
-              <Gamepad2 className="size-[18px]" strokeWidth={2.2} aria-hidden />
-              Play
-            </span>
+          <button type="button" data-top-start onClick={onStart} className="nd-press flex h-11 items-center rounded-[3px] pr-1">
+            <span className="flex h-9 items-center rounded-[3px] px-3 text-[15px] font-bold outline-1 -outline-offset-1 outline-edge">Play</span>
           </button>
         )}
         {bell}

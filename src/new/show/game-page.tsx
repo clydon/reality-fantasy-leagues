@@ -485,7 +485,8 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
         <GameTitleCard
           kicker={slateQ || slatePending ? (leagueNow?.leagueName ?? sportLeague?.split("/").pop()?.toUpperCase() ?? "") : sportTitle ? sportTitle.kicker : show.header ? kickerOf(show.header.show.name, show.header.seasonNumber) : ""}
           // A week's Pick'em: its own name, the week said once, by the slate's heading (PFD: one week label a first view).
-          name={slateQ || slatePending ? g.name.replace(/\s*·\s*(Week|Wk)\s*\d+$/i, "") : sportTitle ? sportTitle.title : g.name}
+          // Named by what you do (piece 3, lib/sports/play-name.ts): This week's picks while a game's still open, else its week's.
+          name={slateQ || slatePending ? (slateQ?.games?.some((x) => !x.started) ? "This week's picks" : `${g.name.match(/(Week|Wk)\s*\d+/i)?.[0] ?? "The week"}'s picks`.replace(/^(Week|Wk) (\d+)'s/i, "Week $2")) : sportTitle ? sportTitle.title : g.name}
           sentence={slateQ || slatePending ? null : sportTitle?.label ? `${sportTitle.label}${firstVisit && g.sentence ? ` · ${g.sentence}` : ""}` : firstVisit && g.sentence && !introDone ? sportLine(inShowWords(g.sentence, show.words), sportLeague, sportOne) : null}
           onAway={setAway}
         />

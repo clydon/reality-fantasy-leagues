@@ -387,7 +387,7 @@ function JoinIn({ couchId, onListed }: { couchId: string; onListed: (events: Set
   );
   return (
     <section data-play-join className="pb-1">
-      <SectionHead>Join in</SectionHead>
+      <PartHead>Join in</PartHead>
       <div className="mt-1.5 flex flex-col gap-3">
         {seasons.map((x) => (
           <div key={x.seasonId} data-play-show={x.seasonId}>
@@ -428,6 +428,9 @@ function JoinIn({ couchId, onListed }: { couchId: string; onListed: (events: Set
     </section>
   );
 }
+
+/** Play's two parts, a step above their sections' labels (the check: "Start a new game" over "Your shows" read as one stack). */
+const PartHead = ({ children }: { children: string }) => <h3 className="type-caption mb-1 mt-6 text-[21px] leading-none first:mt-1">{children}</h3>;
 
 const SectionHead = ({ children }: { children: string }) => <h3 className="mb-0.5 mt-4 text-[12.5px] font-extrabold uppercase tracking-[0.1em] text-muted-foreground first:mt-1">{children}</h3>;
 
@@ -509,7 +512,7 @@ function PickShowSheet({ open, couchId, practice, onOpenChange }: { open: boolea
       ) : (
       <div data-start-pick className="flex flex-col pb-2">
         {!practice && couchId && <JoinIn couchId={couchId} onListed={setListed} />}
-        {!practice && <SectionHead>Start a new game</SectionHead>}
+        {!practice && <PartHead>Start a new game</PartHead>}
         {!practice && home && <OnNowSoon home={home} couch={couch} listed={listed} onTeams={gridLeagues.length ? () => setView("teams") : null} />}
         {practice && <PracticeStrip />}
         {practiceShow && (
