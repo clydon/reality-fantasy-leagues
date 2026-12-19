@@ -375,7 +375,7 @@ function JoinIn({ couchId, onListed, onReady }: { couchId: string; onListed: (ev
     <span className="mt-0.5 flex items-center gap-1.5 text-[13.5px] text-muted-foreground">
       {g.faces.length > 0 && <Faces marks={g.faces.map((f) => ({ userId: f.userId, name: f.name }))} size={20} max={3} />}
       <span className="truncate">
-        {g.players} playing{g.you?.asked ? " · asked" : g.mode === "ask" ? " · ask first" : ""}
+        {g.players} playing{g.you?.asked ? " · asked" : g.mode === "ask" ? " · ask to join" : ""}
       </span>
     </span>
   );
@@ -404,6 +404,8 @@ function JoinIn({ couchId, onListed, onReady }: { couchId: string; onListed: (ev
             <div>{x.games.filter((g) => !g.sport && takes(g)).map((g) => row(g, () => setJoining(g)))}</div>
           </div>
         ))}
+        {/* What a row is for, said once over them (the cold read: a matchup alone read as a TV listing, or a bet between two people). */}
+        {matchups.length > 0 && <h4 className="type-caption -mb-1.5 text-[15px] tracking-[0.04em] text-muted-foreground">Pick who wins</h4>}
         {matchups.length > 0 && (
           <MatchupRows
             items={matchups}
@@ -509,7 +511,7 @@ function PickShowSheet({ open, couchId, practice, onOpenChange }: { open: boolea
     <Sheet
       open={open}
       onOpenChange={(o) => (o ? null : setView("pick"), onOpenChange(o))}
-      title={view === "teams" ? "Every team" : practice ? "Start a game" : "Play"}
+      title={view === "teams" ? "Every team" : practice ? "Start a game" : "Games"}
       subtitle={view === "teams" ? "Tap one for its next game" : practice ? "Pick the show" : undefined}
       back={view === "teams" ? { label: "Back", onClick: () => setView("pick") } : undefined}
     >

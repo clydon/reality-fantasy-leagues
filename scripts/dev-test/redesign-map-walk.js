@@ -273,7 +273,7 @@ const ROUTES = {
     title: "piece 3, finding a game to join: Home's door, Play's Join in, a first pick, the slate's likely winners, the live door",
     steps: [
       { id: "home", say: "Open the app", do: (c) => c.home() },
-      { id: "play", say: "Tap Play (Home's door)", do: (c) => c.tap(c.p.locator("[data-top-start]").first()) },
+      { id: "play", say: "Tap Games (Home's door)", do: (c) => c.tap(c.p.locator("[data-top-start]").first()) },
       { id: "matchup", say: "Tap Cowboys at Giants in Join in", do: (c) => c.tap(c.p.locator("[data-find-matchup] [data-slate-row]").first()) },
       { id: "pick", say: "Tap the Giants (a first pick: joins the couch's Who wins)", do: (c) => c.tap(c.p.locator("[data-matchup-pick]").nth(1)) },
       { id: "takeback", say: "Tap Take back (the pick and the seat go)", do: (c) => c.tap(c.p.locator("[data-matchup-takeback]").first()) },
@@ -281,7 +281,7 @@ const ROUTES = {
       { id: "fill", say: "Tap Pick the likely winners (joins with them)", do: async (c) => { await c.tap(c.p.locator("[data-slate-fill]").first()); await c.p.waitForTimeout(1500); } },
       { id: "fill-undo", say: "Tap Undo (the picks and the seat go)", do: async (c) => { await c.p.waitForTimeout(400); await c.tap(c.p.getByRole("button", { name: /^Undo$/ }).first()); await c.p.waitForTimeout(2500); } },
       { id: "live", say: "The feed's door: the live Eagles at Jets, in no game", do: (c) => c.goto(`/league/football/zt-scf/game/${E.EJ}`) },
-      { id: "show-join", say: "Home, Play, then a show's game in Join in (its join sheet)", do: async (c) => { await c.home(); await c.tap(c.p.locator("[data-top-start]").first()); await c.tap(c.p.locator("[data-play-game]").nth(1)); } },
+      { id: "show-join", say: "Home, Games, then a show's game in Join in (its join sheet)", do: async (c) => { await c.home(); await c.tap(c.p.locator("[data-top-start]").first()); await c.tap(c.p.locator("[data-play-game]").nth(1)); } },
     ],
   },
   s: {

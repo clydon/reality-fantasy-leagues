@@ -228,12 +228,12 @@ export function SlatePage({ seasonId, leagueId, episode, q, inGame, weekLabel, c
       data-slate-fill={filled ? "done" : leaning.length}
       onClick={() => void fill()}
       disabled={!!filled}
-      className="nd-press mt-2.5 flex min-h-[60px] w-full items-center gap-3 rounded-[4px] px-3.5 py-2 text-left outline-1 -outline-offset-1 outline-edge disabled:opacity-70"
+      className="nd-press mt-2.5 flex min-h-[60px] w-full items-center gap-3 rounded-[4px] px-3.5 py-2 text-left outline-1 -outline-offset-1 outline-edge"
     >
       <span className="min-w-0 flex-1">
         <span className="flex items-center gap-1.5">
           {filled ? <Check className="size-4 flex-none stroke-[3]" aria-hidden /> : <TrendingUp className="size-4 flex-none" aria-hidden />}
-          <span className="type-caption text-[18px] leading-tight">{filled ? "Likely winners picked" : "Pick the likely winners"}</span>
+          <span className="type-caption text-[18px] leading-tight">{filled ? "Likely winners picked" : inGame ? "Pick the likely winners" : "Join with the likely winners"}</span>
         </span>
         {/* What it picks, before the tap: each likely winner's mark in start order, five then "+N". */}
         <span className="mt-1.5 flex items-center gap-1" aria-label={(filled ?? leaning).map((x) => x.team.short).join(", ")}>

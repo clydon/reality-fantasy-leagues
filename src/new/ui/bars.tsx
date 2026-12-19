@@ -133,11 +133,11 @@ export function TopBar({ me, onProfile, bell, couch, onStart }: { me: { id: stri
       )}
       <div className="flex flex-none items-center">
         {/* Round e3y (BACKLOG 474: "you just randomly look up at the tv and want an easy way into a casual game"): one tap from opening
-            the app, beside the bell. Piece 3 (docs/design-round/piece3-pfd.md R6): the word Play, the sheet's own title, never a bare +
+            the app, beside the bell. Piece 3 (docs/design-round/piece3-pfd.md R6): the word Games (the cold read: "Play" read as playing the episode), the sheet's own title, never a bare +
             (Home's "+ Add a show or team" teaches + as add); quiet, never yellow, no dot or count (joining is never due). */}
         {onStart && (
           <button type="button" data-top-start onClick={onStart} className="nd-press flex h-11 items-center rounded-[3px] pr-1">
-            <span className="flex h-9 items-center rounded-[3px] px-3 text-[15px] font-bold outline-1 -outline-offset-1 outline-edge">Play</span>
+            <span className="flex h-9 items-center rounded-[3px] px-3 text-[15px] font-bold outline-1 -outline-offset-1 outline-edge">Games</span>
           </button>
         )}
         {bell}

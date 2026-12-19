@@ -202,6 +202,8 @@ export function Where({ names, saving, onTakeBack }: { names: string[]; saving: 
   // The week is in the top bar: here a week's Pick'em is "this week's Pick'em" (the cold read: "Pick'em" alone wasn't a game).
   const short = names.map((n, i) => (i > 0 ? n.replace(/^This week's/, "this week's") : n));
   const said = short.length > 2 ? `${short.length} games` : short.join(" and ");
+  // The couch's Who wins alone: you're in it (the cold read: "Saved in Who wins" read as the question, not a game joined).
+  const alone = short.length === 1 && short[0] === "Who wins";
   return (
     <div data-matchup-where={saving ? "saving" : "saved"} className="mt-2 flex min-h-11 items-center justify-center gap-x-3 text-body-small">
       <span data-matchup-where-games={short.join("|")} className="inline-flex min-w-0 items-center gap-1 truncate font-semibold">
@@ -210,7 +212,7 @@ export function Where({ names, saving, onTakeBack }: { names: string[]; saving: 
         ) : (
           <>
             <Check aria-hidden className="chip-land size-4 flex-none stroke-[3]" />
-            <span className="truncate">Saved in {said}</span>
+            <span className="truncate">{alone ? "You're in" : `Saved in ${said}`}</span>
           </>
         )}
       </span>

@@ -92,7 +92,7 @@ export function PlayingLine({ g }: { g: JoinGame }) {
     <span className="mt-0.5 flex items-center gap-1.5 text-[13.5px] text-muted-foreground">
       {g.faces.length > 0 && <Faces marks={g.faces.map((f) => ({ userId: f.userId, name: f.name }))} size={20} max={3} />}
       <span className="truncate">
-        {g.players} playing{g.you?.asked ? " · asked" : g.mode === "ask" ? " · ask first" : ""}
+        {g.players} playing{g.you?.asked ? " · asked" : g.mode === "ask" ? " · ask to join" : ""}
       </span>
     </span>
   );

@@ -2,7 +2,7 @@
 
 import { draftRoomPage, draftSoonWords, draftWhen } from "../show/draft-words";
 import { useState } from "react";
-import { ChartColumn, Check, ChevronDown, ChevronRight, Crown, Hourglass, Link2, Plus, RotateCcw, Tv, Trophy } from "lucide-react";
+import { ChartColumn, Check, ChevronDown, ChevronRight, Crown, Gamepad2, Hourglass, Link2, Plus, RotateCcw, Tv, Trophy } from "lucide-react";
 import { airTime, calmWhen, ticks } from "../clock";
 import { START_EARLY_MS } from "@/lib/game/watch-along";
 import { UNFRAMED } from "@/lib/art-frame";
@@ -1134,9 +1134,10 @@ export function Feed({ hub, sports = false }: { hub: CouchHub | undefined; sport
 export function Foot({ couchId = null }: { couchId?: string | null }) {
   return (
     <div className="mx-4 mt-8 grid grid-cols-2 gap-2.5">
+      {/* The same sheet as the bar's door, by its name (piece 3: the games to join, then starting one). */}
       <Btn wide data-foot-start onClick={() => openStartGame({ couchId })}>
-        <Plus className="size-5" aria-hidden />
-        Start a game
+        <Gamepad2 className="size-5" aria-hidden />
+        Games
       </Btn>
       <Btn data-foot-join onClick={() => openCouchSheet({ kind: "join" })}>
         <Link2 className="size-5" aria-hidden />

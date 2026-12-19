@@ -11,7 +11,7 @@
 // Every result here (the record and place, the bug's score, the bars, a row's result) goes through Hide sports scores: with it on,
 // none shows, and one Show the season shows them for the visit (a key of its own in showScore's set: it moves no season's mark).
 
-import { useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { ChevronDown, ChevronLeft, ChevronRight, Gamepad2, House, MessageCircle, Plane } from "lucide-react";
 import { sportsApi, useCouchGames, useCouchTeams, useCurrentCouch, useHome, useLeaguesNow, useLeagueStandings, useMySportsGames, useRoomCounts, useSportsRecordings, useTeamSchedule, useWatching, useOwnCalls, type TeamSchedule } from "../data";
@@ -165,6 +165,9 @@ function TeamPageBody({ league, team, s, against: firstAgainst, pane = false }: 
   const told = known && (!hide || shown.has(seasonKey(league, team)));
   const standings = useLeagueStandings(league, told).data?.standings ?? null;
   const [against, setAgainst] = useState<string | null>(firstAgainst);
+  // What's below the play part waits for it (the slow filmstrip: drawn first, the season and schedule were pushed out of view as it came).
+  const [playReady, setPlayReady] = useState(false);
+  const playDone = useCallback(() => setPlayReady(true), []);
 
   const games = useMemo(() => s.games.filter((g) => g.stage !== "pre"), [s.games]);
   const live = games.find((g) => g.state === "in" && !g.calledOff) ?? null;
@@ -367,7 +370,7 @@ function TeamPageBody({ league, team, s, against: firstAgainst, pane = false }: 
 
       {/* Play (the redesign's piece 3): On now, Next game, the couch's longer games on it, Start a new game; or the season's over. */}
       {live || next ? (
-        <TeamPlay league={league} s={s} live={live} next={next} left={left} onStart={onStart} />
+        <TeamPlay league={league} s={s} live={live} next={next} left={left} onStart={onStart} onReady={playDone} />
       ) : (
         <p data-team-over className="mt-5 text-[14px] text-muted-foreground">
           {lastGame?.at ? `Season over · their last game ${weekday(lastGame.at)}, ${shortDate(lastGame.at)}` : "No games listed for them yet."}
@@ -395,7 +398,7 @@ function TeamPageBody({ league, team, s, against: firstAgainst, pane = false }: 
         </section>
       )}
 
-      {games.length > 0 && (
+      {games.length > 0 && (playReady || !(live || next)) && (
         <>
       {/* C4, solo: more on the team, your own games (a draft against computer players, or any game on their season); the couch last. */}
       {!pane && solo && next && (
@@ -451,7 +454,7 @@ const PlayHead = ({ children, first = false }: { children: string; first?: boole
  * opening their pages; then Start a new game on their next game or their games left. Nothing here picks or joins, nothing is yellow,
  * and until the couch's reads are in the rows' places hold wordless plates (never "No picks yet" as a guess).
  */
-function TeamPlay({ league, s, live, next, left, onStart }: { league: string; s: TeamSchedule; live: Game | null; next: Game | null; left: number; onStart: (w: StartWhen) => void }) {
+function TeamPlay({ league, s, live, next, left, onStart, onReady }: { league: string; s: TeamSchedule; live: Game | null; next: Game | null; left: number; onStart: (w: StartWhen) => void; onReady: () => void }) {
   const nav = useNav();
   const now = useNow();
   const couch = useCurrentCouch(useHome().data);
@@ -462,7 +465,11 @@ function TeamPlay({ league, s, live, next, left, onStart }: { league: string; s:
   const cg = useCouchGames(couch?.id ?? null, !!couch && !!next);
   const team = { id: s.team.id, short: s.team.short };
   const open = (m: FindMatchup) => nav.push(paths.matchup(m.league, m.event));
-  if (!nextWho.ready || !liveWho.ready || (!!couch && !!next && cg.isLoading))
+  const loading = !nextWho.ready || !liveWho.ready || (!!couch && !!next && cg.isLoading);
+  useEffect(() => {
+    if (!loading) onReady();
+  }, [loading, onReady]);
+  if (loading)
     return (
       <section aria-busy data-team-play="loading" className="flex flex-col">
         <span aria-hidden className="mt-4 block h-[18px] w-24 rounded-[2px] bg-secondary" />
