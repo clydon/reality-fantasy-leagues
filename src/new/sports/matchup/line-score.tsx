@@ -15,7 +15,7 @@ export function LineScore({ league, sides, periods = 4, final }: { league: strin
   const lead = final ? sides.find((s) => s.winner)?.id ?? null : null;
   return (
     <table data-line-score className="w-full table-fixed border-collapse text-center">
-      <caption className="sr-only">Points by quarter</caption>
+      <caption className="sr-only">Points by period</caption>
       <thead>
         <tr className="text-detail text-muted-foreground">
           <th scope="col" className="w-[52px] pb-1 text-left font-normal">

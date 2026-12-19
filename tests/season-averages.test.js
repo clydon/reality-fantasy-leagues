@@ -55,7 +55,7 @@ test("two seasons as the panel's rows: the three that lead, then Offense, Defens
   // What the defence allows and the turnovers given are fewer-is-better; sacks a game are the defence's own.
   assert.equal(by.pointsAllowed.lower, true);
   assert.deepEqual(by.pointsAllowed.shown, ["26.2", "19.2"]);
-  assert.equal(by.turnovers.lower, true);
+  assert.equal(by.giveaways.lower, true);
   assert.deepEqual(by.sacks.shown, ["1.5", "2.1"]);
   assert.deepEqual(by.totalPenaltiesYards.shown, ["6.2", "7.2"]);
 });

@@ -265,6 +265,8 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
   const [all, setAll] = useState(true);
   // Plays · Stats (stats-panel-intent.md, section 6): Plays first every time the view opens; the one you pick kept for the visit.
   const [tab, setTab] = useState<"plays" | "stats">("plays");
+  // View team stats, kept open across Plays and Stats for the visit (Intent section 5).
+  const statsFold = useState(false);
   const [sync, setSync] = useState(false);
   // What the football field tells the score bar: who has the ball, a side flagged, the score until the ball lands (live-strip.tsx).
   const [field, setField] = useState<FieldState | null>(null);
@@ -659,7 +661,7 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
           <>
             <LiveTabs on={tab} onTab={setTab} />
             {tab === "stats" ? (
-              <WatchStats league={league} event={event} sides={sides} game={game} st={st} seen={seenPlays} live={clock.mode === "live"} atEnd={atEnd} />
+              <WatchStats league={league} event={event} sides={sides} game={game} st={st} seen={seenPlays} live={clock.mode === "live"} atEnd={atEnd} fold={statsFold} />
             ) : (
             <>
             {atEnd && (

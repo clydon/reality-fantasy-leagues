@@ -58,6 +58,9 @@ export function MatchupStats({ g, m, p, league, moment, held, recordsHeld, onSho
         </div>
       )
     ) : null;
+  // Before kickoff the chance, the projection and the season all come with the matchup read: until it's in, a wordless place the panel's
+  // size (the slow filmstrip's rule: ESPN's predictor shown first would change to the line's chance when it lands).
+  if (!begun && !m && !recordsHeld) return <div aria-busy data-stats-wait className="mx-4 mt-5 h-[300px] animate-pulse rounded-[4px] bg-secondary motion-reduce:animate-none" />;
   return (
     <>
       <div className={begun ? "mt-8" : "mt-5"}>

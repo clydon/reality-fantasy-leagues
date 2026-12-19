@@ -162,7 +162,9 @@ function statsOf(box: Raw, sides: [MatchupTeam, MatchupTeam]): StatRow[] {
     const sa = a.get(d.key);
     const sh = h.get(d.key);
     if (sa == null || sh == null) return [];
-    return [{ key: d.key, label: d.label, group: d.group, shown: [sa, sh] as [string, string], value: [valueOf(sa, d.as), valueOf(sh, d.as)] as [number | null, number | null], lower: !!d.lower }];
+    // Said as people read them (the cold read took "9-15" and "3-29" for scores or dates): a rate "9 of 15", a count-and-yards its count.
+    const say = (s: string) => (d.as === "rate" ? s.replace(/^(\d+)-(\d+)$/, "$1 of $2") : d.as === "first" ? s.split("-")[0] : s);
+    return [{ key: d.key, label: d.label, group: d.group, shown: [say(sa), say(sh)] as [string, string], value: [valueOf(sa, d.as), valueOf(sh, d.as)] as [number | null, number | null], lower: !!d.lower }];
   });
 }
 

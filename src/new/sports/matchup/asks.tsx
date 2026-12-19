@@ -149,20 +149,21 @@ function AskRow({ a, g, league, event, moment, held, couchId, meId, proj, player
   const played = moment === "live" && !held ? playedFromDetail(league, g.detail) : null;
   const subOf = (value: string): string | null => {
     const want = projOf(value);
-    // Both plates or neither (the check: one plate on pace beside one without read as one player ahead of nothing).
+    // Both plates or neither (the check: one plate projected beside one without read as one player ahead of nothing).
     if (a.shape !== "person" || !projBoth || want === null || held) return null;
     if (moment === "final") return `Projected ${want.toLocaleString("en-US")}`;
     const now = gameLeader(value);
-    return moment === "live" && played !== null && now ? `On pace for ${onPace(want, now.value, played).toLocaleString("en-US")}` : null;
+    return moment === "live" && played !== null && now ? `Projected ${onPace(want, now.value, played).toLocaleString("en-US")}` : null;
   };
   // The question's projection, under it, in plain numbers (BACKLOG 551): the total's (the line's, whole), the first part's (its share
   // of each team's projected score, each team named: the cold read couldn't tell which was which); while it's on and shown, where it's
-  // heading. A forecast, never a result: it shows held too, the "on pace" never does. A later part says none (its share is the first's
+  // heading ("Projected", the stats panel's one forecast word). A forecast, never a result: it shows held too, where it's heading never does. A later part says none (its share is the first's
   // again: the cold read took the same numbers twice for a slip) until it's under way.
   const projLine = ((): string | null => {
     if (a.id === "total" && proj?.total != null) {
       const sofar = g.sides.every((s) => s.score != null) ? (g.sides[0].score ?? 0) + (g.sides[1].score ?? 0) : null;
-      return `Projected ${totalWords(proj.total, a.line)}${played !== null && sofar !== null ? ` · on pace for ${onPace(proj.total, sofar, played)}` : ""}`;
+      // Live, one forecast word as the stats panel says it (stats-panel-pfd.md A2, the check's P0): where it's heading, then kickoff's.
+      return played !== null && sofar !== null ? `Projected ${onPace(proj.total, sofar, played)} · ${totalWords(proj.total, a.line)} at kickoff` : `Projected ${totalWords(proj.total, a.line)}`;
     }
     if (a.shape === "side" && a.periods && proj?.score) {
       const part = partShare(league, a.periods, a.toEnd, played);
@@ -170,7 +171,7 @@ function AskRow({ a, g, league, event, moment, held, couchId, meId, proj, player
       const want = proj.score.map((x) => x * part.share);
       const pts = partPoints(a, g.sides);
       const names = g.sides.map((s) => s.name);
-      if (part.played !== null && part.played > 0 && part.played < 1 && pts) return `On pace for ${names[0]} ${onPace(want[0], pts[0], part.played)}, ${names[1]} ${onPace(want[1], pts[1], part.played)}`;
+      if (part.played !== null && part.played > 0 && part.played < 1 && pts) return `Projected ${names[0]} ${onPace(want[0], pts[0], part.played)}, ${names[1]} ${onPace(want[1], pts[1], part.played)}`;
       return a.periods[0] === 1 ? `Projected ${names[0]} ${Math.round(want[0])}, ${names[1]} ${Math.round(want[1])}` : null;
     }
     return null;

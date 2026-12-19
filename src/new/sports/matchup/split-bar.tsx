@@ -41,6 +41,8 @@ export function SplitBar({
   even = false,
   size = "row",
   sub,
+  quiet = false,
+  names,
 }: {
   label: string;
   /** Each end's words, away then home ("7-11", "25:08", "60%"). */
@@ -57,13 +59,26 @@ export function SplitBar({
   /** A quieter line under each end, away's then home's (the stats panel: the season's "avg 24.5" under a game's figure; "projected
    *  24" under the final's score). */
   sub?: [string, string] | null;
+  /** A forecast (a projection): both figures a step down from the ink, so it never reads as the score (the cold read). */
+  quiet?: boolean;
+  /** Each side's team, said to a screen reader before its figure. */
+  names?: [string, string];
 }) {
   const [a, b] = value;
   const sum = (a ?? 0) + (b ?? 0);
-  const known = a != null && b != null && sum > 0;
-  const share = known ? a! / sum : 0.5;
+  const both = a != null && b != null;
+  const known = both && sum > 0;
+  // Fewer is better: the longer bar is the better side, as it is everywhere else (the check: a longer bar read as winning); the figures
+  // stay as they are.
+  const share = known ? (lower ? b! : a!) / sum : 0.5;
+  // 0-0 is known: even, in the teams' resting fields (never the unknown grey).
+  const nil = both && sum === 0;
   const better = !known || even || a === b ? null : (a! > b!) !== lower ? 0 : 1;
-  const ink = (i: 0 | 1) => (better === null || better === i ? "text-foreground" : "text-muted-foreground");
+  const ink = (i: 0 | 1) => (quiet ? "text-muted-foreground" : better === null || better === i ? "text-foreground" : "text-muted-foreground");
+  const close = teamsClose(colours[0], colours[1]);
+  // Two close colours (two navies): the away half lifts toward the ink as well as its lighter step, so the split still reads.
+  const awayLit = close ? `color-mix(in oklab, ${teamField(colours[0], "lit", true)} 68%, var(--foreground))` : teamField(colours[0], "lit");
+  const fill = (i: 0 | 1): React.CSSProperties => ({ background: known ? (i ? teamField(colours[1], "lit") : awayLit) : nil ? teamField(colours[i], "rest") : "var(--secondary)" });
   const ref = useRef<HTMLDivElement>(null);
   // Drawn once it's on screen; without an observer (an old browser), drawn from the start.
   const [drawn, setDrawn] = useState(() => typeof IntersectionObserver === "undefined");
@@ -82,9 +97,15 @@ export function SplitBar({
   return (
     <div ref={ref} data-split-bar={label} className={size === "lead" ? "py-1" : "py-2"}>
       <div className="grid grid-cols-[minmax(52px,auto)_1fr_minmax(52px,auto)] items-baseline gap-2">
-        <span className={`${num} ${ink(0)}`}>{shown[0]}</span>
+        <span className={`${num} ${ink(0)}`}>
+          {names && <span className="sr-only">{names[0]} </span>}
+          {shown[0]}
+        </span>
         <span className="truncate text-center text-detail text-muted-foreground">{label}</span>
-        <span className={`${num} text-right ${ink(1)}`}>{shown[1]}</span>
+        <span className={`${num} text-right ${ink(1)}`}>
+          {names && <span className="sr-only">{names[1]} </span>}
+          {shown[1]}
+        </span>
       </div>
       {sub && (
         <div className="-mt-0.5 flex justify-between text-[12px] leading-tight tabular-nums text-muted-foreground">
@@ -96,13 +117,13 @@ export function SplitBar({
         <span className="relative h-full overflow-hidden" style={{ width: `${share * 100}%`, ...half(0) }}>
           <span
             className={`absolute inset-0 origin-right transition-transform duration-[600ms] ease-[cubic-bezier(.16,1,.3,1)] motion-reduce:transition-none ${drawn ? "scale-x-100" : "scale-x-0"}`}
-            style={known ? { background: teamField(colours[0], "lit", teamsClose(colours[0], colours[1])) } : { background: "var(--secondary)" }}
+            style={fill(0)}
           />
         </span>
         <span className="relative h-full flex-1 overflow-hidden" style={half(1)}>
           <span
             className={`absolute inset-0 origin-left transition-transform duration-[600ms] ease-[cubic-bezier(.16,1,.3,1)] motion-reduce:transition-none ${drawn ? "scale-x-100" : "scale-x-0"}`}
-            style={known ? { background: teamField(colours[1], "lit") } : { background: "var(--secondary)" }}
+            style={fill(1)}
           />
         </span>
       </div>

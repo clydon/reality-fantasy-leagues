@@ -53,7 +53,7 @@ const FOOTBALL: Def[] = [
   { key: "yardsAllowed", label: "Yards allowed a game", group: "defense", of: given("opp.yardsPerGame"), as: "one", lower: true },
   { key: "sacks", label: "Sacks a game", group: "defense", of: per("sacks.defensive"), as: "one" },
   { key: "takeaways", label: "Takeaways a game", group: "lead", of: per("totalTakeaways"), as: "one" },
-  { key: "turnovers", label: "Turnovers a game", group: "defense", of: per("totalGiveaways"), as: "one", lower: true },
+  { key: "giveaways", label: "Turnovers a game", group: "offense", of: per("totalGiveaways"), as: "one", lower: true },
   { key: "totalPenaltiesYards", label: "Penalties a game", group: "discipline", of: per("totalPenalties"), as: "one", lower: true },
   { key: "penaltyYards", label: "Penalty yards a game", group: "discipline", of: per("totalPenaltyYards"), as: "one", lower: true },
 ];
