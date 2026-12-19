@@ -130,3 +130,53 @@ export function matchSleeper(rows: SleeperRow[], cast: CastFor[]): Map<string, S
   }
   return out;
 }
+
+/** A player's projected yards in one game, for the matchup's most questions (BACKLOG 551: "each leader's projected yards"): their name
+ *  as Sleeper has it, their team (a side's id), position, and the yards each way, rounded. */
+export interface ProjectedPlayer {
+  name: string;
+  side: string;
+  position: string | null;
+  PYDS: number;
+  RYDS: number;
+  RECYDS: number;
+}
+
+/** ESPN's abbreviations Sleeper writes another way. */
+const SLEEPER_TEAM: Record<string, string> = { WSH: "WAS" };
+
+/** The two teams' players with projected yards (passing, rushing or receiving), each side's most first, a dozen a side at most. */
+export function playersOf(rows: SleeperRow[], sides: { id: string; abbreviation: string | null }[]): ProjectedPlayer[] {
+  const out: ProjectedPlayer[] = [];
+  for (const side of sides) {
+    const team = side.abbreviation ? (SLEEPER_TEAM[side.abbreviation.toUpperCase()] ?? side.abbreviation.toUpperCase()) : null;
+    if (!team) continue;
+    const mine = rows
+      .filter((r) => r.player?.position !== "DEF" && !/^[A-Z]{2,3}$/.test(r.player_id) && String(r.team ?? r.player?.team ?? "").toUpperCase() === team)
+      .map((r) => ({
+        name: `${r.player?.first_name ?? ""} ${r.player?.last_name ?? ""}`.trim(),
+        side: side.id,
+        position: r.player?.position ?? null,
+        PYDS: Math.round(r.stats?.pass_yd ?? 0),
+        RYDS: Math.round(r.stats?.rush_yd ?? 0),
+        RECYDS: Math.round(r.stats?.rec_yd ?? 0),
+      }))
+      .filter((p) => p.name && p.PYDS + p.RYDS + p.RECYDS >= 1)
+      .sort((a, b) => b.PYDS + b.RYDS + b.RECYDS - (a.PYDS + a.RYDS + a.RECYDS))
+      .slice(0, 12);
+    out.push(...mine);
+  }
+  return out;
+}
+
+/** A person's projected number of a stat (PYDS, RYDS, RECYDS) from the two teams' players: by their side and surname (a suffix either
+ *  way: "Walker" is "Walker III"), the most of that stat where two share one; null when nobody matches or they're projected none. */
+export function projectedYards(players: ProjectedPlayer[] | null | undefined, side: string, surname: string, stat: string): number | null {
+  if (!players?.length || !["PYDS", "RYDS", "RECYDS"].includes(stat)) return null;
+  const want = norm(surname);
+  if (!want) return null;
+  const last = (n: string) => norm(n.split(" ").slice(1).join(" ") || n);
+  const hits = players.filter((p) => p.side === side && ((l) => l === want || l.startsWith(want) || want.startsWith(l))(last(p.name)));
+  const best = Math.max(0, ...hits.map((p) => p[stat as "PYDS" | "RYDS" | "RECYDS"]));
+  return best > 0 ? best : null;
+}

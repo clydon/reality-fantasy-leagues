@@ -10,6 +10,8 @@ import { LEADER_STATS, askResult, partPoints } from "@/lib/sports/game-asks";
 import { StartRow } from "./games";
 import { useAnswerAsk, type MatchupAsk, type Moment } from "./model";
 import { teamField } from "../team-field";
+import { onPace, partShare, playedFromDetail, totalWords, type GameProjection } from "@/lib/sports/game-line";
+import { projectedYards, type ProjectedPlayer } from "@/lib/sports/projections";
 
 // More picks (docs/design-round/matchup-r2-spec.md; first view: matchup-r2-first-view.md; the user, 2026-12-19: "more ways to
 // predict/pick/play should be available on the screen..even if some is hidden under a collapsible section"). Beside who wins, the
@@ -51,7 +53,7 @@ function Faces({ people, meId, ticked, part }: { people: { userId: string; name:
   );
 }
 
-function AnswerLabel({ a, value, label, sides, number, team }: { a: MatchupAsk; value: string; label: string; sides: [MatchupTeam, MatchupTeam]; number: string | null; team: MatchupTeam | null }) {
+function AnswerLabel({ a, value, label, sides, number, sub, team }: { a: MatchupAsk; value: string; label: string; sides: [MatchupTeam, MatchupTeam]; number: string | null; sub?: string | null; team: MatchupTeam | null }) {
   // A leader (a most's answer): their headshot in a round crop (never a couch member's square face), surname and number (an athlete
   // is never a first name), and the number that matters now under it (the season's going in, the game's once it's on), muted.
   if (a.shape === "person") {
@@ -76,6 +78,8 @@ function AnswerLabel({ a, value, label, sides, number, team }: { a: MatchupAsk; 
           </span>
           {/* Their team (its letters; the ring is its colour) and the number that matters now (the cold read: which team?). */}
           {(number || team) && <span data-ask-number className="mt-0.5 block truncate text-detail leading-none text-muted-foreground tabular-nums">{[team?.abbreviation, number].filter(Boolean).join(" · ")}</span>}
+          {/* Against their projection (BACKLOG 551): on pace while it's on, the projection once it's over. */}
+          {sub && <span data-ask-pace className="mt-1 block truncate text-detail leading-none text-muted-foreground tabular-nums">{sub}</span>}
         </span>
       </span>
     );
@@ -99,7 +103,7 @@ function cellStyle(i: number, s: { yours: boolean; right: boolean; edge: string 
   };
 }
 
-function AskRow({ a, g, league, event, moment, held, couchId, meId, onChanged }: { a: MatchupAsk; g: MatchupGame; league: string; event: string; moment: Moment; held: boolean; couchId: string; meId: string; onChanged: () => void }) {
+function AskRow({ a, g, league, event, moment, held, couchId, meId, proj, players, onChanged }: { a: MatchupAsk; g: MatchupGame; league: string; event: string; moment: Moment; held: boolean; couchId: string; meId: string; proj: GameProjection | null; players: ProjectedPlayer[]; onChanged: () => void }) {
   const write = useAnswerAsk(couchId, league);
   const [pending, setPending] = useState<Pending | null>(null);
   const [saving, setSaving] = useState(false);
@@ -124,13 +128,49 @@ function AskRow({ a, g, league, event, moment, held, couchId, meId, onChanged }:
   // A leader's number: the season's going in; once it's on and shown, the game's so far (the read's leaders: each side's top), the
   // game's at the final; held, none.
   const leaderKey = a.shape === "person" ? LEADER_STATS.find((c) => `most.${c.stat}` === a.id)?.key : undefined;
+  const gameLeader = (value: string) => (held || g.leadersOf !== "game" ? null : (g.leaders.find((r) => r.key === leaderKey)?.sides.find((l) => l && `espn:${l.id}` === value) ?? null));
+  // Each leader's projected yards in this game (Sleeper's lines, by their side and surname): said going in when both have one.
+  const projOf = (value: string): number | null => {
+    const i = a.answers.findIndex((x) => x.value === value);
+    const side = g.sides[i]?.id;
+    return a.shape === "person" && side ? projectedYards(players, side, a.answers[i].label, a.make.stat) : null;
+  };
+  const projBoth = a.shape === "person" && a.answers.every((x) => projOf(x.value) !== null);
   const numberOf = (value: string): string | null => {
     if (a.shape !== "person") return null;
-    // Going in, the season's (the cold read: "3,200 yds" read as this game's).
-    if (moment === "pre") return a.answers.find((x) => x.value === value)?.stat ?? null;
-    if (held || g.leadersOf !== "game") return null;
-    return g.leaders.find((r) => r.key === leaderKey)?.sides.find((l) => l && `espn:${l.id}` === value)?.stat ?? null;
+    // Going in, this game's projection (the question is this game's); without one for both, the season's, said so (the cold read:
+    // "3,200 yds" read as this game's).
+    if (moment === "pre") return projBoth ? `${projOf(value)!.toLocaleString("en-US")} yds` : (a.answers.find((x) => x.value === value)?.stat ?? null);
+    return gameLeader(value)?.stat ?? null;
   };
+  // A leader's plate under their number: while it's on, where they're heading (so far plus the projection for the time left); once
+  // it's over, their projection. Held, nothing.
+  const played = moment === "live" && !held ? playedFromDetail(league, g.detail) : null;
+  const subOf = (value: string): string | null => {
+    const want = projOf(value);
+    if (a.shape !== "person" || want === null || held) return null;
+    if (moment === "final") return `Projected ${want.toLocaleString("en-US")}`;
+    const now = gameLeader(value);
+    return moment === "live" && played !== null && now ? `On pace for ${onPace(want, now.value, played).toLocaleString("en-US")}` : null;
+  };
+  // The question's projection, under it, in plain numbers (BACKLOG 551): the total's (the line's), a part's (its share of each team's
+  // projected score, away's then home's, as its answers sit); while it's on and shown, where it's heading. A forecast, never a result:
+  // it shows held too, the "on pace" never does.
+  const projLine = ((): string | null => {
+    if (a.id === "total" && proj?.total != null) {
+      const sofar = g.sides.every((s) => s.score != null) ? (g.sides[0].score ?? 0) + (g.sides[1].score ?? 0) : null;
+      return `Projected ${totalWords(proj.total)}${played !== null && sofar !== null ? ` · on pace for ${onPace(proj.total, sofar, played)}` : ""}`;
+    }
+    if (a.shape === "side" && a.periods && proj?.score) {
+      const part = partShare(league, a.periods, a.toEnd, played);
+      if (!part) return null;
+      const want = proj.score.map((x) => x * part.share);
+      const pts = partPoints(a, g.sides);
+      const going = part.played !== null && part.played > 0 && part.played < 1 && pts ? ` · on pace for ${onPace(want[0], pts[0], part.played)}–${onPace(want[1], pts[1], part.played)}` : "";
+      return `Projected ${Math.round(want[0])}–${Math.round(want[1])}${going}`;
+    }
+    return null;
+  })();
 
   const answer = async (value: string | null) => {
     if (going.current || !open) return;
@@ -198,7 +238,10 @@ function AskRow({ a, g, league, event, moment, held, couchId, meId, onChanged }:
   return (
     <div data-ask-row={a.id} data-ask-mine={mine ?? undefined} className="pb-7 pt-6">
       <div className="flex min-h-9 items-center gap-2">
-        <b data-ask-question className="min-w-0 flex-1 text-[16px] font-semibold leading-tight">{a.ask}</b>
+        <span className="min-w-0 flex-1">
+          <b data-ask-question className="block text-[16px] font-semibold leading-tight">{a.ask}</b>
+          {projLine && <span data-ask-projected className="mt-1 block text-body-small text-muted-foreground tabular-nums">{projLine}</span>}
+        </span>
         {open && mine ? (
           <button type="button" data-ask-takeback onClick={() => void answer(null)} disabled={saving} className="nd-press relative inline-flex h-8 flex-none items-center rounded-[2px] px-2.5 text-[12.5px] font-bold uppercase italic tracking-[0.03em] outline-1 -outline-offset-1 outline-edge after:absolute after:-inset-1.5 disabled:opacity-50">
             Take back
@@ -208,7 +251,7 @@ function AskRow({ a, g, league, event, moment, held, couchId, meId, onChanged }:
         ) : open && a.shape === "person" ? (
           // A leader's number going in is the season's, said once on the row as the figures' label (the cold reads: "3,200 yds" read
           // as this game's; "This season" read as the question's).
-          <span data-ask-season className="flex-none text-body-small text-muted-foreground">Season yds so far</span>
+          <span data-ask-season className="flex-none text-body-small text-muted-foreground">{projBoth ? "Projected this game" : "Season yds so far"}</span>
         ) : nobody ? (
           <span data-ask-result="nobody" className="flex-none text-body-small text-muted-foreground">{nobody}</span>
         ) : total ? (
@@ -231,7 +274,7 @@ function AskRow({ a, g, league, event, moment, held, couchId, meId, onChanged }:
           const body = (
             <>
               <span className="relative flex min-w-0 max-w-full items-center justify-center gap-1.5">
-                <AnswerLabel a={a} value={x.value} label={x.label} sides={g.sides} number={numberOf(x.value)} team={a.shape === "person" ? (team ?? null) : null} />
+                <AnswerLabel a={a} value={x.value} label={x.label} sides={g.sides} number={numberOf(x.value)} sub={subOf(x.value)} team={a.shape === "person" ? (team ?? null) : null} />
                 {right && <Check className="size-4 flex-none stroke-[3] text-good" aria-label="Right" />}
                 {a.shape !== "person" && <Faces people={people(x.value)} meId={meId} ticked={right} part="faces" />}
               </span>
@@ -275,7 +318,7 @@ function AskRow({ a, g, league, event, moment, held, couchId, meId, onChanged }:
  * once it's begun, only the questions someone answered (an unanswered offer is nothing to look at), folded or not, and no fold. Solo
  * or with nothing offered, nothing.
  */
-export function MorePicks({ g, league, leagueName, event, moment, held, asks, couchId, meId, onChanged }: { g: MatchupGame; league: string; leagueName: string; event: string; moment: Moment; held: boolean; asks: MatchupAsk[]; couchId: string | null; meId: string; onChanged: () => void }) {
+export function MorePicks({ g, league, leagueName, event, moment, held, asks, couchId, meId, proj, players, onChanged }: { g: MatchupGame; league: string; leagueName: string; event: string; moment: Moment; held: boolean; asks: MatchupAsk[]; couchId: string | null; meId: string; proj: GameProjection | null; players: ProjectedPlayer[]; onChanged: () => void }) {
   const [folded, setFolded] = useState(true);
   const fold = useRef<HTMLDivElement>(null);
   // Opened at the view's bottom edge, its first row would land out of sight: brought into view (PFD's round 2, finding 8).
@@ -297,7 +340,7 @@ export function MorePicks({ g, league, leagueName, event, moment, held, asks, co
       </div>
       <div className="divide-y divide-border">
         {rows.map((a) => (
-          <AskRow key={a.id} a={a} g={g} league={league} event={event} moment={moment} held={held} couchId={couchId} meId={meId} onChanged={onChanged} />
+          <AskRow key={a.id} a={a} g={g} league={league} event={event} moment={moment} held={held} couchId={couchId} meId={meId} proj={proj} players={players} onChanged={onChanged} />
         ))}
       </div>
       {before && (
@@ -314,7 +357,7 @@ export function MorePicks({ g, league, leagueName, event, moment, held, asks, co
               {inFold.length > 0 && (
                 <div className="divide-y divide-border">
                   {inFold.map((a) => (
-                    <AskRow key={a.id} a={a} g={g} league={league} event={event} moment={moment} held={held} couchId={couchId} meId={meId} onChanged={onChanged} />
+                    <AskRow key={a.id} a={a} g={g} league={league} event={event} moment={moment} held={held} couchId={couchId} meId={meId} proj={proj} players={players} onChanged={onChanged} />
                   ))}
                 </div>
               )}

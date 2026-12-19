@@ -9,6 +9,7 @@ import { dayOf } from "../scores";
 import { Leaders } from "./leaders";
 import { SplitBar } from "./split-bar";
 import type { Moment } from "./model";
+import { onPace, playedFromDetail, type GameProjection } from "@/lib/sports/game-line";
 
 // The insight panel (docs/design-round/matchup-spec.md, a shared part): the numbers that inform a pick before, and tell the game during
 // and after, read across in the two teams' colours (the two-sided bar). Three rows first and More grouped, opening in place (the stat
@@ -98,13 +99,26 @@ function Hurt({ m, g, league }: { m: PickMatchup; g: MatchupGame; league: string
   );
 }
 
-/** Who's favoured: the predictor's chances as one split; else the line in words; else nothing. A forecast, never a result. */
-export function Favoured({ g, m }: { g: MatchupGame; m: PickMatchup | null }) {
+/** A projected score as a split's row ("Projected score 21 · 24"), each team's share in its colour. */
+function ProjectedRow({ score, colours, label = "Projected score" }: { score: [number, number]; colours: [string | null, string | null]; label?: string }) {
+  return <SplitBar label={label} shown={[String(score[0]), String(score[1])]} value={score} colours={colours} />;
+}
+
+/** Who's favoured, from the game's line (lib/sports/game-line.ts, the slate's one source): each team's chance as one split, then its
+ *  projected score a step down; the predictor's chances only where there's no line; else the line in words; else nothing. A forecast,
+ *  never a result. */
+export function Favoured({ g, m, p }: { g: MatchupGame; m: PickMatchup | null; p: GameProjection | null }) {
   const [a, h] = g.sides;
-  if (g.predictor)
+  const chance = p?.chance ?? g.predictor;
+  if (chance || p?.score)
     return (
       <div data-matchup-favoured className="px-4">
-        <SplitBar label="Each team's chance to win" shown={[`${g.predictor[0]}%`, `${g.predictor[1]}%`]} value={g.predictor} colours={[a.color, h.color]} even size="lead" />
+        {chance && <SplitBar label="Each team's chance to win" shown={[`${chance[0]}%`, `${chance[1]}%`]} value={chance} colours={[a.color, h.color]} even size="lead" />}
+        {p?.score && (
+          <div data-matchup-projected className="mt-2">
+            <ProjectedRow score={p.score} colours={[a.color, h.color]} />
+          </div>
+        )}
       </div>
     );
   const line = m?.line;
@@ -121,7 +135,7 @@ function statRows(rows: StatRow[], colours: [string | null, string | null]) {
   return rows.map((r) => <SplitBar key={r.key} label={r.label} shown={r.shown} value={r.value} colours={colours} lower={r.lower} />);
 }
 
-export function MatchupInsight({ g, m, league, moment, held, recordsHeld, onShow, onShowRecords, showing }: { g: MatchupGame; m: PickMatchup | null; league: string; moment: Moment; held: boolean; recordsHeld: boolean; onShow: () => void; onShowRecords: () => void; showing: boolean }) {
+export function MatchupInsight({ g, m, p, league, moment, held, recordsHeld, onShow, onShowRecords, showing }: { g: MatchupGame; m: PickMatchup | null; p: GameProjection | null; league: string; moment: Moment; held: boolean; recordsHeld: boolean; onShow: () => void; onShowRecords: () => void; showing: boolean }) {
   const colours: [string | null, string | null] = [g.sides[0].color, g.sides[1].color];
   if (moment === "pre") {
     const [a, b] = m ? m.sides : [null, null];
@@ -169,6 +183,16 @@ export function MatchupInsight({ g, m, league, moment, held, recordsHeld, onShow
       </section>
     );
   const lead = g.stats.filter((r) => r.group === "lead");
+  // How the score is tracking against the line's projection (BACKLOG 551): while it's on, where each team is heading (so far plus the
+  // projection for the time left); at the final, the projection beside the score it's measured against (the head's).
+  const played = moment === "live" ? playedFromDetail(league, g.detail) : null;
+  const pace: [number, number] | null = p?.score && played !== null && g.sides.every((s) => s.score != null) ? [onPace(p.score[0], g.sides[0].score ?? 0, played), onPace(p.score[1], g.sides[1].score ?? 0, played)] : null;
+  const projected = p?.score ? (
+    <div data-matchup-projected={moment}>
+      {pace && <ProjectedRow score={pace} colours={colours} label="On pace for" />}
+      <ProjectedRow score={p.score} colours={colours} />
+    </div>
+  ) : null;
   const group = (k: StatRow["group"]) => g.stats.filter((r) => r.group === k);
   // Once it's over the leaders fold to one row (PFD's round 2: they rode into the final's first view), as Going in's extras do.
   const leaders =
@@ -189,13 +213,14 @@ export function MatchupInsight({ g, m, league, moment, held, recordsHeld, onShow
   return (
     <section data-matchup-insight={moment} aria-labelledby="matchup-insight" className="mt-8 px-4">
       {moment === "final" && leaders}
-      {lead.length > 0 && (
+      {(lead.length > 0 || projected) && (
         <>
           <h2 id="matchup-insight" className="type-caption text-[19px]">
             Team stats
           </h2>
+          {projected}
           {statRows(lead, colours)}
-          <More label="All team stats">
+          {lead.length > 0 && <More label="All team stats">
             {(["offense", "defense", "discipline"] as const).map((k) =>
               group(k).length ? (
                 <div key={k} className="mt-3">
@@ -204,7 +229,7 @@ export function MatchupInsight({ g, m, league, moment, held, recordsHeld, onShow
                 </div>
               ) : null
             )}
-          </More>
+          </More>}
         </>
       )}
       {moment !== "final" && leaders}

@@ -2,6 +2,8 @@ import { sportOf } from "@/lib/sports";
 import { lineOf, pickMatchup, type MatchupRosterPlayer, type PickMatchup } from "@/lib/sports/pick-matchup";
 import { pool } from "../db";
 import { teamSchedule } from "./find";
+import { gameWeekRows } from "./projections";
+import { playersOf } from "@/lib/sports/projections";
 import { sportsProviders } from "./index";
 import type { SportsProvider } from "./types";
 
@@ -35,5 +37,9 @@ export async function readPickMatchup(league: string, event: string, away: strin
   });
   const line = lineOf(odds, [sa.team, sh.team]);
   const positions = (sportOf(league)?.positions ?? []).map((x) => x.key);
-  return pickMatchup(event, sideIn(sa, ra), sideIn(sh, rh), line, positions);
+  // Each side's players' projected yards for this game (BACKLOG 551: the most questions' projections), where the league has them.
+  const at = sa.games.find((g) => g.id === event)?.at ?? sh.games.find((g) => g.id === event)?.at ?? null;
+  const rows = await gameWeekRows(league, at ? new Date(at) : null, providers).catch(() => null);
+  const players = rows ? playersOf(rows, [sa.team, sh.team]) : [];
+  return { ...pickMatchup(event, sideIn(sa, ra), sideIn(sh, rh), line, positions), players };
 }

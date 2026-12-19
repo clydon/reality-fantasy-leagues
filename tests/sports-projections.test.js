@@ -44,3 +44,26 @@ test("a projection scores at any game's table: most touchdowns counts only its t
   const yards = { by: "stats", points: { RYDS: 1, RECYDS: 1 } };
   assert.equal(statLine(yards, nfl.full(fromSleeper(WR))).points, 80);
 });
+
+test("each side's players' projected yards, and a leader's by side and surname (BACKLOG 551)", () => {
+  const { playersOf, projectedYards } = jiti("../src/lib/sports/projections.ts");
+  const row = (id, first, last, team, pos, stats) => ({ player_id: id, team, stats, player: { first_name: first, last_name: last, position: pos, team } });
+  const rows = [
+    row("1", "Dak", "Prescott", "DAL", "QB", { pass_yd: 264.6, rush_yd: 12.2 }),
+    row("2", "Jaxson", "Dart", "NYG", "QB", { pass_yd: 221.4, rush_yd: 30.1 }),
+    row("3", "Marvin", "Harrison Jr.", "ARI", "WR", { rec_yd: 70 }),
+    row("4", "Terry", "McLaurin", "WAS", "WR", { rec_yd: 61.5 }),
+    row("DAL", null, null, "DAL", "DEF", { sack: 2 }),
+  ];
+  const players = playersOf(rows, [
+    { id: "6", abbreviation: "DAL" },
+    { id: "28", abbreviation: "WSH" },
+  ]);
+  // A defense never; another team's player never; ESPN's WSH is Sleeper's WAS.
+  assert.deepEqual(players.map((p) => p.name), ["Dak Prescott", "Terry McLaurin"]);
+  assert.equal(projectedYards(players, "6", "Prescott", "PYDS"), 265);
+  assert.equal(projectedYards(players, "28", "McLaurin", "RECYDS"), 62);
+  assert.equal(projectedYards(players, "6", "Prescott", "RECYDS"), null);
+  assert.equal(projectedYards(players, "28", "Prescott", "PYDS"), null);
+  assert.equal(projectedYards(players, "6", "Prescott", "TD"), null);
+});

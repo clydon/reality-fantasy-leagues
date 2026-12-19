@@ -6,6 +6,8 @@ import { LEADER_STATS, gameAsks, mostOf, type GameAsk } from "@/lib/sports/game-
 import { useGameScore, useNow } from "../scores";
 import { useWeekPicks } from "../week-picks";
 import { eastDay } from "@/lib/sports/team-season";
+import { lineFromMatchup, projectionOf, type GameProjection } from "@/lib/sports/game-line";
+import type { ProjectedPlayer } from "@/lib/sports/projections";
 
 // The matchup screen's model (docs/design-round/matchup-spec.md): one game's reads gathered once, in the order the screen asks for them,
 // with what the spoiler shield holds already decided (`held`: nothing that is a result may show while it's true). The screen draws;
@@ -36,6 +38,11 @@ export interface MatchupModel {
   /** More ways to play (docs/design-round/matchup-r2-spec.md): the questions on this game, each as the couch has it (its own words and
    *  line once someone's answered) or as the game offers it, with everyone's answers (public as made). */
   asks: MatchupAsk[];
+  /** The game's line as plain numbers (lib/sports/game-line.ts: each team's chance, projected score, the total), the slate's one
+   *  source too; null without a line. */
+  projection: GameProjection | null;
+  /** Each side's players' projected yards (the most questions'), where the league has projections. */
+  players: ProjectedPlayer[];
 }
 
 /** A question on this game: the offer (its words, answers, how it comes out) and the couch's game on it, if anyone's answered. */
@@ -91,6 +98,8 @@ export function useMatchupModel(league: string, event: string): MatchupModel {
     watching: (wq.data?.watching ?? []).filter((w) => w.game === event).map((w) => ({ userId: w.userId, name: w.name })),
     matchup: mq.data ?? null,
     asks: asksOf(league, game, mq.data ?? null, cq.data?.asks ?? []),
+    projection: game ? projectionOf(league, lineFromMatchup(mq.data?.line, game.sides[0].id, game.sides[1].id)) : null,
+    players: mq.data?.players ?? [],
   };
 }
 

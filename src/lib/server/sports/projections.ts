@@ -8,6 +8,7 @@ import { matchSleeper, slimSleeper, type CastFor, type SleeperRow } from "@/lib/
 import { pool } from "../db";
 import { cached } from "./cache";
 import { sportsProviders, sportsTape } from "./index";
+import type { SportsProvider } from "./types";
 import { leagueNow } from "./league-now";
 
 // Projected stat lines for a game's people (the user, 2026-12-13: "a pretty important stat before a game starts, even during, we'd like
@@ -25,10 +26,14 @@ const TAPE_DIR = path.join(os.homedir(), "rfl-tapes", "sports", "projections");
 /** NFL leagues Sleeper projects: the NFL, and E3's tape's copies of it. */
 export const projects = (league: string) => league === "football/nfl" || /^football\/zt-/.test(league);
 
-/** Sleeper's projected rows for an NFL week (the tape's file under E3's tape), or null. */
-export async function sleeperWeek(season: string, week: number): Promise<SleeperRow[] | null> {
-  if (sportsTape()) {
-    const file = fs.existsSync(TAPE_DIR) ? fs.readdirSync(TAPE_DIR).find((f) => new RegExp(`^sleeper-nfl-\\d{4}-${week}\\.json$`).test(f)) : undefined;
+/** Sleeper's projected rows for an NFL week (the tape's file under E3's tape), or null. A check's stand-in league (`football/zt-`:
+ *  the real teams and players under other ids, its weeks not the NFL's) reads the recorded week of its number, else the latest
+ *  recorded, and never asks Sleeper. */
+export async function sleeperWeek(season: string, week: number, league = "football/nfl"): Promise<SleeperRow[] | null> {
+  const standIn = /^football\/zt-/.test(league);
+  if (sportsTape() || standIn) {
+    const files = fs.existsSync(TAPE_DIR) ? fs.readdirSync(TAPE_DIR).filter((f) => /^sleeper-nfl-\d{4}-\d+\.json$/.test(f)).sort() : [];
+    const file = files.find((f) => new RegExp(`^sleeper-nfl-\\d{4}-${week}\\.json$`).test(f)) ?? (standIn ? files[files.length - 1] : undefined);
     return file ? (JSON.parse(fs.readFileSync(path.join(TAPE_DIR, file), "utf8")) as SleeperRow[]) : null;
   }
   // Kept in this function's memory too: a hub's read readies several football games, each asking for the same week.
@@ -51,6 +56,17 @@ export async function sleeperWeek(season: string, week: number): Promise<Sleeper
 }
 const MEMORY = new Map<string, { at: number; rows: SleeperRow[] }>();
 const MEMORY_MS = 10 * 60_000;
+
+/** Sleeper's rows for the NFL week a game at `at` is in (the league's own weeks: leagueNow), or null. */
+export async function gameWeekRows(league: string, at: Date | null, providers: SportsProvider[] = sportsProviders()): Promise<SleeperRow[] | null> {
+  if (!projects(league) || !at) return null;
+  const now = await leagueNow(league, { providers }).catch(() => null);
+  const day = eastDay(at);
+  const wk = now ? now.weeks.find((w) => w.from <= day && day <= w.to) : null;
+  const week = wk ? Number(/(\d+)/.exec(wk.label)?.[1]) : NaN;
+  if (!Number.isInteger(week)) return null;
+  return sleeperWeek(now?.season ?? String(new Date().getUTCFullYear()), week, league);
+}
 
 /** The East's day of a time ("2026-12-14"). */
 const eastDay = (at: Date) => at.toLocaleDateString("en-CA", { timeZone: "America/New_York" });
@@ -80,12 +96,7 @@ export async function stampProjections<S extends LeagueState>(state: S, db: Db =
     const these = games.filter((g) => Number(g.episode) === n);
     const league = String(these[0].league);
     if (!projects(league) || !sportOf(league)) return state;
-    const now = await leagueNow(league, { providers: sportsProviders() }).catch(() => null);
-    const day = these[0].at ? eastDay(new Date(these[0].at)) : null;
-    const wk = now && day ? now.weeks.find((w) => w.from <= day && day <= w.to) : null;
-    const week = wk ? Number(/(\d+)/.exec(wk.label)?.[1]) : NaN;
-    if (!Number.isInteger(week)) return state;
-    const rows = await sleeperWeek(now?.season ?? String(new Date().getUTCFullYear()), week);
+    const rows = await gameWeekRows(league, these[0].at ? new Date(these[0].at) : null);
     if (!rows?.length) return state;
     // Each person's team's abbreviation, from the games' own sides ("Buffalo Bills" is BUF).
     const abbr = new Map<string, string>();

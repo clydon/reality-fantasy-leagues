@@ -111,20 +111,5 @@ export function outlook(people: SlatePerson[], games: SlateGame[]): Outlook {
   return teams.length ? { kind: "need", teams } : { kind: "can", left: open.length };
 }
 
-/** How far a game's final margin usually lands from its line, by sport: a favourite by `by` wins about Φ(by / σ) of the time. */
-const MARGIN_SD: Record<string, number> = { football: 13.5, basketball: 12 };
-
-/** Each team's chance to win from the line (away's, home's, whole percent, adding to 100), for a sport the line can say it for
- *  (football, basketball); null for any other, or no line. The slate's insight a row (the user, 2026-12-19: every game display gives
- *  "informative insight into the game"); the matchup screen has ESPN's own predictor, read one game at a time. */
-export function chanceFromLine(league: string, favourite: "away" | "home" | "even", by: number): [number, number] | null {
-  const sd = MARGIN_SD[league.split("/")[0]];
-  if (!sd) return null;
-  if (favourite === "even" || !(by > 0)) return [50, 50];
-  const z = by / sd / Math.SQRT2;
-  // erf, Abramowitz and Stegun 7.1.26 (to 1.5e-7).
-  const t = 1 / (1 + 0.3275911 * z);
-  const erf = 1 - t * (0.254829592 + t * (-0.284496736 + t * (1.421413741 + t * (-1.453152027 + t * 1.061405429)))) * Math.exp(-z * z);
-  const fav = Math.min(99, Math.round(50 * (1 + erf)));
-  return favourite === "away" ? [fav, 100 - fav] : [100 - fav, fav];
-}
+/** Each team's chance to win from the line: lib/sports/game-line.ts, the one source the slate and the matchup screen share. */
+export { chanceFromLine } from "./game-line";

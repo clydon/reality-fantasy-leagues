@@ -1,3 +1,4 @@
+import type { ProjectedPlayer } from "./projections";
 // A game's matchup for someone picking a winner (docs/design-round/week-pickem-journey.md; the user, 2026-12-06: "matchups have some
 // expandable stats; their record, past games, anyone hurt"): the line and total, each side's record, home or away record, last five
 // results, points a game and who's hurt, and their meetings this season. Pure: the server's read (src/lib/server/sports/pick-matchup.ts)
@@ -78,6 +79,8 @@ export interface PickMatchup {
   event: string;
   /** The line: the favorite's side and points, "even", or null with none out; the total (over/under) when there is one. */
   line: { favorite: string | null; by: number | null; even: boolean; total: number | null } | null;
+  /** Each side's players' projected yards for this game, where the league has projections (lib/sports/projections.ts playersOf). */
+  players?: ProjectedPlayer[];
   /** Away first, home second. */
   sides: [MatchupSide, MatchupSide];
   /** Their finals against each other this season, the newest first: the winner's id (null for a tie) and the score, winner first. */

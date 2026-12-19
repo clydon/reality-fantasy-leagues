@@ -243,7 +243,7 @@ export async function leagueTable(
     // Projected: the league's people with the week's projected lines (Sleeper's, by name and team), each one game; nobody projected,
     // left out. Never a spoiler: nothing held.
     const week = Number(proj[1]);
-    const lines = await sleeperWeek(got.label, week);
+    const lines = await sleeperWeek(got.label, week, league);
     const matched = lines ? matchSleeper(lines, got.people.map((x) => ({ id: x.id, name: x.name, team: x.abbr ?? null, dst: false }))) : new Map();
     const numbers = await jerseysOf(p.id, league);
     const rows: TableRow[] = got.people.filter((x) => matched.has(x.id)).map((x) => ({

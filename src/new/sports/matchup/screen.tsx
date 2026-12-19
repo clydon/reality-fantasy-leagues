@@ -115,7 +115,7 @@ export function MatchupScreen({ league, event }: { league: string; event: string
   // Records and form are results: before kickoff they're held as the shield holds them, in the head as in Going in, and one Show
   // brings both back (the check's P0: the head showed them while the row said they were held).
   const recordsHeld = m.moment === "pre" && hide && !records;
-  const more = <MorePicks g={g} league={league} leagueName={m.leagueName} event={event} moment={m.moment} held={m.held} asks={m.asks} couchId={m.couchId} meId={m.meId} onChanged={refresh} />;
+  const more = <MorePicks g={g} league={league} leagueName={m.leagueName} event={event} moment={m.moment} held={m.held} asks={m.asks} couchId={m.couchId} meId={m.meId} proj={m.projection} players={m.players} onChanged={refresh} />;
   const games = <MatchupGames g={g} league={league} event={event} moment={m.moment} held={m.held} games={m.games} couchId={m.couchId} week={m.week} onChanged={refresh} />;
   return (
     <div data-matchup-screen={event} data-matchup-moment={m.moment} data-matchup-held={m.held ? "1" : undefined} className="pb-16">
@@ -165,13 +165,13 @@ export function MatchupScreen({ league, event }: { league: string; event: string
           )}
           {m.moment === "pre" && (
             <div className="mt-6">
-              <Favoured g={g} m={m.matchup} />
+              <Favoured g={g} m={m.matchup} p={m.projection} />
             </div>
           )}
           {m.moment === "pre" && more}
           {m.moment === "pre" && games}
           {m.held ? null : (
-            <MatchupInsight g={g} m={m.matchup} league={league} moment={m.moment} held={m.held} recordsHeld={recordsHeld} onShow={() => setAsking(true)} onShowRecords={() => setRecords(true)} showing={showing} />
+            <MatchupInsight g={g} m={m.matchup} p={m.projection} league={league} moment={m.moment} held={m.held} recordsHeld={recordsHeld} onShow={() => setAsking(true)} onShowRecords={() => setRecords(true)} showing={showing} />
           )}
           {m.moment === "live" && more}
           {m.moment !== "pre" && games}
