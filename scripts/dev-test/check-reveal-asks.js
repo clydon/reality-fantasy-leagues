@@ -10,6 +10,8 @@
 // you started watching Episode 6? · Yes, see the results" (the started gate: having started isn't having watched all of it). That
 // ask's Not yet ("Not yet, lock in my moves", BACKLOG 537, the user's option a) locks the moves in and reveals nothing: one POST
 // /lock-in, no /reveal or /catchup, no reveal opened, the viewer's mark where it was, and Your moves says "Locked in for Episode 6".
+// Then the waivers moment's Yes, on the game's own page, plays Ep 6's reveal on Tonight and writes it (the final review, finding 2: it
+// only put ?page=reveal on the game page's address, where no reveal is mounted).
 // Then on new-fixture.js's world (sam behind: seen 3, results through 5), every other way to the reveal asks first and writes nothing
 // before Yes (the third review, 2026-12-18): a link straight to the reveal (?page=reveal&ep=4: a push, anything that didn't ask); Home's
 // plate; a game page's airing Reveal (it opened the reveal at once); Your moves' "Reveal Episode 4 first" on a game's page, whose Yes
@@ -24,7 +26,7 @@
 // Brings each world up and takes it down. It IS new-fixture's zt_nd_ couch: never run it beside another check on it. Local database only.
 //
 //   npx next dev -p 3026   (BASE from .env.local)
-//   node scripts/dev-test/check-reveal-asks.js [--games=2] [--width=390]
+//   node scripts/dev-test/check-reveal-asks.js [--games=2] [--width=390] [--only=pace|night|others]
 require("dotenv").config({ path: ".env.local", quiet: true });
 const crypto = require("crypto");
 const { Pool } = require("pg");
@@ -38,6 +40,9 @@ if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(DB)) throw new Error("check-re
 const flag = (name) => (process.argv.find((a) => a.startsWith(`--${name}=`)) || "").split("=")[1];
 const GAMES = Number(flag("games") || 2);
 const WIDTH = Number(flag("width") || 390);
+// One part alone (pace, night or others), to look at a fix without the rest.
+const ONLY = flag("only") || null;
+const part = (name) => !ONLY || ONLY === name;
 
 // Someone new, on no couch (as check-new-couches.js's): a zt_nd_ account, so new-fixture's down removes it.
 async function newcomer(pool, who) {
@@ -65,7 +70,7 @@ function check(ok, label, detail) {
 async function main() {
   const pool = new Pool({ connectionString: DB });
   let b = null;
-  try {
+  if (part("pace")) try {
     const w = await paceNight.up(pool, { games: GAMES });
     const marks = async () => (await pool.query("SELECT results_seen_through AS n FROM league_memberships WHERE league_id = ANY($1::uuid[]) AND user_id = $2", [w.ids, w.users.casey])).rows.map((x) => x.n);
     const start = await marks();
@@ -160,7 +165,7 @@ async function main() {
     await paceNight.down(pool);
   }
   b = null;
-  try {
+  if (part("night")) try {
     const w = await night.up(pool, { phase: "results" });
     b = await open({ user: fixture.username(w.viewer), pass: fixture.PASSWORD, width: WIDTH, motion: "off" });
     const writes = [];
@@ -220,13 +225,29 @@ async function main() {
       const gateGone = !(await b.page.locator("[data-started-gate]").count());
       check(said && gateGone, "Your moves then says Locked in for Episode 6, no gate", { said, gateGone });
     }
+    // The final review (finding 2): the waivers moment's Yes, on the game's own page (no reveal mounted there), plays Ep 6's reveal and
+    // writes it: before, it only put ?page=reveal on the game page's address, and nothing played or was written.
+    if (found) {
+      writes.length = 0;
+      await b.page.goto(b.BASE + `/show/${w.seasonId}/game/${found}`, { waitUntil: "load" });
+      await b.page.locator("[data-waiver-reveal]").first().click();
+      const yes = b.page.locator("[data-reveal-yes]").first();
+      if (await yes.waitFor({ timeout: 10000 }).then(() => true, () => false)) {
+        await b.page.waitForTimeout(600);
+        await yes.click();
+        const plays = await b.page.locator('[aria-label="The reveal"] [data-beat]').first().waitFor({ timeout: 45000 }).then(() => true, () => false);
+        await b.page.waitForTimeout(2500);
+        const url = new URL(b.page.url());
+        check(plays && writes.length >= 1 && url.pathname === `/show/${w.seasonId}/tonight` && url.searchParams.get("ep") === String(w.episode), `the waivers moment's Yes, from the game's page, plays Ep ${w.episode}'s reveal and writes it`, { plays, writes, url: b.page.url() });
+      } else check(false, "the waivers moment's Seen Ep 6 asks, again");
+    }
   } finally {
     if (b) await b.close();
     await night.down(pool);
   }
   b = null;
   try {
-    await everyOtherWay(pool);
+    if (part("others")) await everyOtherWay(pool);
   } finally {
     await fixture.down(pool);
     await pool.end();

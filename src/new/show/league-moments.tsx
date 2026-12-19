@@ -21,8 +21,7 @@ import { episodesOf } from "../screens/show-space";
 import type { DrillState } from "./game-sheets";
 import { InPlaceQuestions, TwistChooser } from "./game-page-parts";
 import { Face } from "./parts";
-import { useOpenReveal } from "./reveal";
-import { WatchedSheet } from "./reveal-ask";
+import { useRevealAsk } from "./reveal";
 import { howWonWords, lastedWords, poolSeat, standingWords } from "@/lib/game/pool-words";
 import { PersonTile, useLook } from "./people-look";
 import { bestLineup, howTheyWon, ledSince, slotsOf } from "./season-story";
@@ -706,16 +705,13 @@ const ordW = (n: number) => ["1st", "2nd", "3rd"][n - 1] ?? `${n}th`;
  *  line and one action each. Owed: who went home, "Replace <name>" (the chyron) and the safety line; claimed: "Your claim's in" and
  *  Change; run: "You got Maggie" and everyone's moves. Null when the window has nothing of yours to say. */
 export function WaiverBlock(props: { show: ShowData; wg: GameView; wk: WaiverWeek; onClaim: () => void; onRun: () => void }) {
-  // Every Reveal asks first (the user, 2026-12-18): its Seen Ep N asks as the airing reveal's does (up-next.tsx WatchedSheet).
-  const openReveal = useOpenReveal();
-  const [asking, setAsking] = useState<number | null>(null);
-  const { show } = props;
+  // Every Reveal asks first (the user, 2026-12-18): its Seen Ep N asks as the airing reveal's does, and its Yes plays the reveal on
+  // Tonight: the game's own page has no reveal of its own to open (the final review, finding 2: it only put ?page=reveal on its address).
+  const revealAsk = useRevealAsk(props.show);
   return (
     <>
-      <WaiverBlockIn {...props} reveal={setAsking} />
-      {asking != null && show.header && (
-        <WatchedSheet open onOpenChange={(o) => !o && setAsking(null)} show={show} seasonId={show.header.seasonId} n={asking} play onReveal={() => openReveal(asking)} />
-      )}
+      <WaiverBlockIn {...props} reveal={(n) => revealAsk.ask(n)} />
+      {revealAsk.node}
     </>
   );
 }
