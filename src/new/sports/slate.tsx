@@ -107,7 +107,7 @@ export function SlatePage({ seasonId, leagueId, episode, q, inGame, weekLabel, c
     return m;
   };
 
-  const save = async (next: Record<string, unknown>, said: string | null, undo: Record<string, unknown> | null) => {
+  const save = async (next: Record<string, unknown>, said: string | null, undo: Record<string, unknown> | null, ms?: number) => {
     // One save at a time a sheet: a double tap does one thing.
     if (saving.has(q.id)) return;
     saving.add(q.id);
@@ -125,7 +125,7 @@ export function SlatePage({ seasonId, leagueId, episode, q, inGame, weekLabel, c
       const r: GameQuestions = await answersApi.answer(seasonId, leagueId, episode, { [q.id]: Object.keys(next).length ? next : null });
       after(r, seasonId, episode);
       // A pick that joined is undone whole: the pick, then the seat (human guards: a mis-tap must not leave someone in a week-long game).
-      if (said) toast(said, joins ? { undo: () => void unjoin(true), quiet: true, ms: 10_000 } : undo ? { undo: () => void save(undo, null, null), quiet: true } : { quiet: true });
+      if (said) toast(said, joins ? { undo: () => void unjoin(true), quiet: true, ms: 10_000 } : undo ? { undo: () => void (setFilled(null), save(undo, null, null)), quiet: true, ms } : { quiet: true });
     } catch (e) {
       const why = (e as Error).message || "";
       toast(/start|kickoff|closed|lock/i.test(why) ? "That game has started: picks closed at its kickoff." : /taking players|locked|full/i.test(why) ? why : "Your pick didn't go through. Try again.", { quiet: true });
@@ -168,6 +168,7 @@ export function SlatePage({ seasonId, leagueId, episode, q, inGame, weekLabel, c
     try {
       if (picked) await answersApi.answer(seasonId, leagueId, episode, { [q.id]: null });
       await gameAdmin.leave(seasonId, couchId, false, leagueId);
+      setFilled(null);
       toast("Undone · you're not playing", { quiet: true });
     } catch (e) {
       const why = (e as Error).message || "";
@@ -192,15 +193,59 @@ export function SlatePage({ seasonId, leagueId, episode, q, inGame, weekLabel, c
 
   // Your line's numbers.
   const openGames = games.filter(open);
-  const pickedOpen = openGames.filter((g) => sideOf(value[g.id])).length;
   const nextLock = openGames.map((g) => g.startsAt).filter((x): x is string => !!x).sort()[0] ?? null;
-  const leaning = openGames.filter((g) => !sideOf(value[g.id])).map((g) => ({ g, fav: favoriteOf(listed.get(g.id)) })).filter((x) => typeof x.fav === "object" && x.fav !== null);
-  const fill = () => {
-    const next = { ...value };
-    for (const { g, fav } of leaning) next[g.id] = (fav as { side: string }).side;
-    const rest = openGames.length - pickedOpen - leaning.length;
-    void save(next, `Picked the favorite in ${leaning.length} ${leaning.length === 1 ? "game" : "games"}${rest ? ` · ${rest} toss-up${rest === 1 ? "" : "s"} left to you` : ""}`, { ...value });
+  // Pick the likely winners (piece 3, docs/design-round/piece3-intent.md §6; ESPN's autofill made visible): each open game you haven't
+  // picked whose line favours a side, that side, shown as its mark before the tap. A toss-up (even, or no line) gets none and stays yours.
+  const leaning = openGames
+    .filter((g) => !sideOf(value[g.id]))
+    .map((g) => {
+      const w = listed.get(g.id);
+      const fav = favoriteOf(w);
+      const side = typeof fav === "object" && fav ? fav.side : null;
+      return { g, side, team: side ? (w?.sides.find((x) => x.id === side) ?? null) : null };
+    })
+    .filter((x): x is { g: QGame; side: string; team: NonNullable<typeof x.team> } => !!x.side && !!x.team);
+  // After the tap the row holds its place (PFD R4: nothing moves under the reader), its marks now picked, until Undo or the next visit.
+  const [filled, setFilled] = useState<typeof leaning | null>(null);
+  const fill = async () => {
+    if (filled || saving.has(q.id) || !leaning.length) return;
+    const list = leaning;
+    setFilled(list);
+    toast.dismiss();
+    // The rows light in start order, one after another (PFD R10: in view within 600 ms), then the save and its toast.
+    let next = { ...value };
+    for (const { g, side } of list) {
+      next = { ...next, [g.id]: side };
+      setLocal(next);
+      await new Promise((ok) => setTimeout(ok, 70));
+    }
+    const n = list.length;
+    await save(next, !inGame ? `You're in · ${n} likely ${n === 1 ? "winner" : "winners"}` : `Picked ${n} likely ${n === 1 ? "winner" : "winners"}`, { ...value }, 10_000);
   };
+  const fillRow = (leaning.length > 0 || filled) && (inGame || canJoin) && (
+    <button
+      type="button"
+      data-slate-fill={filled ? "done" : leaning.length}
+      onClick={() => void fill()}
+      disabled={!!filled}
+      className="nd-press mt-2.5 flex min-h-[60px] w-full items-center gap-3 rounded-[4px] px-3.5 py-2 text-left outline-1 -outline-offset-1 outline-edge disabled:opacity-70"
+    >
+      <span className="min-w-0 flex-1">
+        <span className="flex items-center gap-1.5">
+          {filled ? <Check className="size-4 flex-none stroke-[3]" aria-hidden /> : <TrendingUp className="size-4 flex-none" aria-hidden />}
+          <span className="type-caption text-[18px] leading-tight">{filled ? "Likely winners picked" : "Pick the likely winners"}</span>
+        </span>
+        {/* What it picks, before the tap: each likely winner's mark in start order, five then "+N". */}
+        <span className="mt-1.5 flex items-center gap-1" aria-label={(filled ?? leaning).map((x) => x.team.short).join(", ")}>
+          {(filled ?? leaning).slice(0, 5).map((x) => (
+            <TeamMark key={x.g.id} abbr={x.team.abbreviation} color={x.team.color} size="xs" team={`team:${x.g.league ?? ""}:${x.side}`} />
+          ))}
+          {(filled ?? leaning).length > 5 && <span className="ml-0.5 text-[13px] font-semibold text-muted-foreground">+{(filled ?? leaning).length - 5}</span>}
+        </span>
+      </span>
+      <span className="flex-none text-[13px] font-semibold text-muted-foreground">{gamesWord((filled ?? leaning).length)}</span>
+    </button>
+  );
   const mine = table.find((r) => r.you) ?? null;
   const right = mine?.points ?? 0;
   const toCome = slateGames.filter((g) => !g.result).length;
@@ -287,13 +332,7 @@ export function SlatePage({ seasonId, leagueId, episode, q, inGame, weekLabel, c
             )}
           </div>
         )}
-        {inGame && leaning.length > 0 && (
-          <button type="button" data-slate-fill onClick={fill} className="nd-press mt-2.5 flex min-h-12 w-full items-center gap-3 rounded-[4px] px-3.5 text-left outline-1 -outline-offset-1 outline-edge">
-            <TrendingUp className="size-5 flex-none" aria-hidden />
-            <span className="type-caption text-[19px]">Fill the rest with favorites</span>
-            <span className="ml-auto text-[13px] font-semibold text-muted-foreground">{leaning.length} {leaning.length === 1 ? "game" : "games"}</span>
-          </button>
-        )}
+        {fillRow}
       </section>
       {/* Mid-week and after, the standings come before the slate (where you stand is the question); before the first lock, after. */}
       {anyStarted && standings}
@@ -445,7 +484,7 @@ function OutlookLine({ look, listed, games, people }: { look: Outlook; listed: M
  * the colours blending under the bug), then the couch band: who picked which side, you first and ringed. Before its lock (and only
  * then) a field is your pick; the bug and the band open the game. From its lock, or for someone not playing, the whole row opens it.
  */
-export function SlateRow({ g, w, pick, pickers, canPick, started, held, result, chance, onPick, onOpen }: { g: QGame; w: WeekGame | null; pick: string | null; pickers: Map<string, Picker[]>; canPick: boolean; started: boolean; held: boolean; result: SlateGame["result"]; chance: [number, number] | null; onPick: (side: string) => void; onOpen: () => void }) {
+export function SlateRow({ g, w, pick, pickers, canPick, started, held, result, chance, onPick, onOpen, bare = false }: { g: QGame; w: WeekGame | null; pick: string | null; pickers: Map<string, Picker[]>; canPick: boolean; started: boolean; held: boolean; result: SlateGame["result"]; chance: [number, number] | null; onPick: (side: string) => void; onOpen: () => void; bare?: boolean }) {
   const [awayQ, homeQ] = g.sides;
   const sideOfW = (id: string) => w?.sides.find((s) => s.id === id) ?? null;
   const league = g.league ?? w?.league ?? "";
@@ -475,7 +514,7 @@ export function SlateRow({ g, w, pick, pickers, canPick, started, held, result, 
             {won && away && <Check className="size-4 stroke-[3.5]" aria-label="Won" />}
           </span>
           {/* Its insight before kickoff: the record and each team's chance to win, from the line (the user, 2026-12-19). */}
-          {(s?.record || pct != null) && !held && (
+          {(s?.record || pct != null) && !held && !bare && (
             <span className="type-num mt-0.5 whitespace-nowrap text-[12.5px] text-white [text-shadow:0_1px_2px_rgba(0,0,0,.55)]">
               {s?.record ? recordWords(s.record, league) : ""}
               {s?.record && pct != null ? " · " : ""}
@@ -516,8 +555,10 @@ export function SlateRow({ g, w, pick, pickers, canPick, started, held, result, 
         </>
       ) : (
         <>
+          {/* A row to find a game by (Play, search, the team pane: `bare`): its day over its time, no network. */}
+          {bare && g.startsAt && <b className="text-[11px] font-bold uppercase tracking-[0.06em] text-muted-foreground">{bugDay(g.startsAt)}</b>}
           <b className="type-num text-[15px]">{g.startsAt ? clockOf(g.startsAt) : "TBD"}</b>
-          {w?.network && <span className="text-[11px] font-semibold text-muted-foreground">{w.network}</span>}
+          {!bare && w?.network && <span className="text-[11px] font-semibold text-muted-foreground">{w.network}</span>}
         </>
       )}
     </Bug>
@@ -572,6 +613,9 @@ export function SlateRow({ g, w, pick, pickers, canPick, started, held, result, 
     </div>
   );
 }
+
+/** The bug's day: Today, else the weekday ("Tomorrow" overruns a 64 px bug). */
+const bugDay = (at: string) => (dayOf(at) === "Today" ? "Today" : new Date(at).toLocaleDateString(undefined, { weekday: "short" }));
 
 /** "1 game", "7 games" (the cold read: "7 to come" was cryptic). */
 const gamesWord = (n: number) => `${n} ${n === 1 ? "game" : "games"}`;

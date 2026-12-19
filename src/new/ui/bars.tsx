@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
-import { Bot, ChevronDown, ChevronLeft, Plus, Settings } from "lucide-react";
+import { Bot, ChevronDown, ChevronLeft, Gamepad2, Settings } from "lucide-react";
 import { isBotSeat } from "./bot-seats";
 import { colourOf, pictureUrl } from "@/lib/people";
 import { usePerson } from "../data";
@@ -129,11 +129,15 @@ export function TopBar({ me, onProfile, bell, couch, onStart }: { me: { id: stri
         <Wordmark />
       )}
       <div className="flex items-center gap-1">
-        {/* Round e3y (BACKLOG 474: "you just randomly look up at the tv and want an easy way into a casual game"): Start a game, one tap
-            from opening the app, beside the bell. */}
+        {/* Round e3y (BACKLOG 474: "you just randomly look up at the tv and want an easy way into a casual game"): one tap from opening
+            the app, beside the bell. Piece 3 (docs/design-round/piece3-pfd.md R6): the word Play, the sheet's own title, never a bare +
+            (Home's "+ Add a show or team" teaches + as add); quiet, never yellow, no dot or count (joining is never due). */}
         {onStart && (
-          <button type="button" data-top-start onClick={onStart} aria-label="Start a game" className="nd-press grid size-11 place-items-center rounded-[3px] hover:bg-card">
-            <Plus className="size-[22px]" strokeWidth={2.4} aria-hidden />
+          <button type="button" data-top-start onClick={onStart} className="nd-press flex h-11 items-center rounded-[3px] px-0.5">
+            <span className="flex h-9 items-center gap-1.5 rounded-[3px] pl-2 pr-2.5 text-[15px] font-bold outline-1 -outline-offset-1 outline-edge">
+              <Gamepad2 className="size-[18px]" strokeWidth={2.2} aria-hidden />
+              Play
+            </span>
           </button>
         )}
         {bell}

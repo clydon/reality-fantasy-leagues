@@ -2582,6 +2582,19 @@ import type { MatchupGame } from "@/lib/sports/matchup-game";
 
 /** The couch on one game (GET /api/sports/matchup/couch: src/lib/server/sports/matchup-couch.ts): every couch game it counts in, your
  *  pick in each, and the picks you may see. */
+/** Play's Join in, its matchups (src/lib/server/sports/join-in.ts): the couch's one-game sports games that take you, a matchup each with
+ *  its teams and who picked which side. Read when Play opens. */
+export function useJoinIn(couchId: string | null, enabled = true) {
+  return useQuery({
+    queryKey: couchKey(couchId, "join-in"),
+    queryFn: () => get<{ matchups: JoinInMatchup[] }>(`/api/couches/${couchId}/join-in`),
+    enabled: !!couchId && enabled,
+    staleTime: 30_000,
+  });
+}
+export type { JoinInMatchup } from "@/lib/server/sports/join-in";
+import type { JoinInMatchup } from "@/lib/server/sports/join-in";
+
 export function useMatchupCouch(couchId: string | null, league: string | null, event: string | null) {
   return useQuery({
     queryKey: ["new-design", "matchup-couch", couchId, league, event],

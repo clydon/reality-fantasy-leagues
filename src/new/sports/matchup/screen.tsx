@@ -12,6 +12,7 @@ import { showScore, useHideSports } from "../scores";
 import { openCouchSheet } from "../../couch/couch-sheets";
 import { MorePicks } from "./asks";
 import { MatchupGames, StartRow } from "./games";
+import { joinable } from "../../couch/join-game";
 import { MatchupHero } from "./hero";
 import { Favoured, LastPlay, MatchupInsight } from "./insight";
 import { LineScore } from "./line-score";
@@ -83,6 +84,7 @@ export function MatchupScreen({ league, event }: { league: string; event: string
   const [records, setRecords] = useState(false);
   const [showing, setShowing] = useState(false);
   const [asking, setAsking] = useState(false);
+  const [upFront, setUpFront] = useState<boolean | null>(null);
   const back = () => nav.back(paths.league(league, "games"));
   const refresh = () => void qc.invalidateQueries({ queryKey: ["new-design", "matchup-couch", m.couchId, league, event] });
   const g = m.game;
@@ -117,6 +119,10 @@ export function MatchupScreen({ league, event }: { league: string; event: string
   const recordsHeld = m.moment === "pre" && hide && !records;
   const more = <MorePicks g={g} league={league} leagueName={m.leagueName} event={event} moment={m.moment} held={m.held} asks={m.asks} couchId={m.couchId} meId={m.meId} proj={m.projection} players={m.players} onChanged={refresh} />;
   const games = <MatchupGames g={g} league={league} event={event} moment={m.moment} held={m.held} games={m.games} couchId={m.couchId} week={m.week} onChanged={refresh} />;
+  // Live or over and in no game on it, with a longer game still taking you: On this game comes up, under Watch along and above the locked
+  // picks (piece 3, PFD R9: the feed's "is watching" lands where there's something to do). Decided once, as the page arrives (nothing
+  // moves under the reader).
+  if (m.ready && upFront === null) setUpFront(m.moment !== "pre" && !!m.couchId && !m.games.some((x) => x.you.playing) && m.games.some((x) => !x.you.playing && joinable(x.join) && x.games > 1));
   return (
     <div data-matchup-screen={event} data-matchup-moment={m.moment} data-matchup-held={m.held ? "1" : undefined} className="pb-16">
       <TopBar league={m.leagueName} week={m.week} onBack={back} />
@@ -156,6 +162,7 @@ export function MatchupScreen({ league, event }: { league: string; event: string
           {/* At the final, how the picks went leads (the result, then each one's outcome), the box after. While it's on, the game's own
               stats lead (the user, 2026-12-19: "Don't forget ... current game stats"; the picks are locked then, and the stats are what
               changes): the last play, the line score, team stats and leaders, then the locked picks and how each is going. */}
+          {upFront && games}
           {m.moment === "final" && more}
           {m.moment === "live" && !m.held && <LastPlay g={g} />}
           {begun && !m.held && g.sides.some((s) => s.lines.length > 0) && (
@@ -174,7 +181,7 @@ export function MatchupScreen({ league, event }: { league: string; event: string
             <MatchupInsight g={g} m={m.matchup} p={m.projection} league={league} moment={m.moment} held={m.held} recordsHeld={recordsHeld} onShow={() => setAsking(true)} onShowRecords={() => setRecords(true)} showing={showing} />
           )}
           {m.moment === "live" && more}
-          {m.moment !== "pre" && games}
+          {m.moment !== "pre" && !upFront && games}
           <div className="mt-8 border-t border-border">
             {/* Before kickoff it's in More picks' fold (More ways to play), when that draws. */}
             {!(m.moment === "pre" && m.couchId && m.asks.length) && <StartRow league={league} leagueName={m.leagueName} event={event} moment={m.moment} />}

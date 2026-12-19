@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
-import { useCurrentCouch, useHome, useLeagueTeamList, useTeamSchedule, useWizardOptions, useYourTeams, type Couch, type FollowedTeam, type Home, type HomeShow } from "../data";
+import { useCouchGames, useCurrentCouch, useHome, useJoinIn, useLeagueTeamList, useTeamSchedule, useWizardOptions, useYourTeams, type Couch, type FollowedTeam, type Home, type HomeShow, type JoinGame } from "../data";
 import { useNav } from "../nav";
 import { paths } from "../routes";
 import { PracticeStrip, shake } from "../tour/practice";
@@ -18,6 +18,10 @@ import { useStripGames } from "../hub/scores-strip";
 import type { Bug } from "../sports/scorebug";
 import { teamKeyOf } from "@/lib/sports/team-badge";
 import { useNow } from "../sports/scores";
+import { MatchupRows } from "../sports/matchup-row";
+import { Faces } from "../ui/bars";
+import { JoinGameSheet, joinable } from "./join-game";
+import { playName } from "@/lib/sports/play-name";
 
 // Start a game (docs/PLAN-start-a-game-redo.md B1: the bold gallery, gallery-bold/, for every start), opened from anywhere signed in
 // with openStartGame:
@@ -162,7 +166,6 @@ function TeamRows({ t, couchGames }: { t: FollowedTeam; couchGames: { seasonId: 
   if (!next) return null;
   const opp = next.opponent?.short ?? "TBD";
   const words = next.home === false ? `${t.short} at ${opp}` : `${opp} at ${t.short}`;
-  const have = next.seasonId ? couchGames.filter((g) => g.seasonId === next.seasonId && !g.archived).length : 0;
   const when = next.at ? (next.tbd ? new Date(next.at).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" }) : lockWords(next.at)) : null;
   return (
     <div data-start-team={t.id} className="border-t border-border first:border-t-0">
@@ -177,7 +180,7 @@ function TeamRows({ t, couchGames }: { t: FollowedTeam; couchGames: { seasonId: 
         </span>
         <span className="min-w-0 flex-1">
           <b className="block truncate text-[16px] font-semibold">{words}</b>
-          <small className="block text-[13px] text-muted-foreground">{[begun ? "On now · a game on the rest of it" : when ? `Next game · ${when}` : "Next game", have ? `${have} ${have === 1 ? "game" : "games"} already` : null].filter(Boolean).join(" · ")}</small>
+          <small className="block text-[13px] text-muted-foreground">{begun ? "On now" : when ? `Next game · ${when}` : "Next game"}</small>
         </span>
         <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
       </button>
@@ -225,9 +228,10 @@ function kickWords(at: string | null, now: number): string {
  * game"): the games of your leagues on now or later today (the Scores strip's own list, held as it holds them), a card each to swipe,
  * yours first; a tap opens a game on it. "Every team" behind it, a grid of the league's teams.
  */
-function OnNowSoon({ home, couch, onTeams }: { home: Home; couch: Couch | null; onTeams: (() => void) | null }) {
+function OnNowSoon({ home, couch, onTeams, listed }: { home: Home; couch: Couch | null; onTeams: (() => void) | null; listed: Set<string> }) {
   const { bugs, around, now } = useStripGames(home, couch);
-  const seen = new Set<string>();
+  // A matchup appears once in Play: in Join in when a couch game on it takes you (piece 3).
+  const seen = new Set<string>(listed);
   const all = [...bugs, ...around].filter((b) => (seen.has(b.g.id) ? false : (seen.add(b.g.id), true)));
   // A game that's over has nothing left to start on (one held is still over: "Final · not seen").
   const soon = all.filter((b) => !b.g.final && (b.bucket === "live" || b.bucket === "started" || b.bucket === "today"));
@@ -333,6 +337,98 @@ function ToNextGame({ league, team, onNone }: { league: string; team: { id: stri
   return <p className="mt-3 text-center text-[14px] text-muted-foreground">Finding their next game…</p>;
 }
 
+/**
+ * Join in (the redesign's piece 3, docs/design-round/piece3-intent.md 3a and 4; PFD R7): what the couch is playing that takes you,
+ * above starting a new one. Shows first, each under its own art; then the matchups with a couch game on them (one form: piece 2's row,
+ * the couch's faces on the side each took), three and the rest a tap away; then longer games. Every row opens: a show game its join
+ * sheet, a matchup its screen (a team there is the pick), a longer game its page. Nothing here picks, and nothing is yellow.
+ */
+function JoinIn({ couchId, onListed }: { couchId: string; onListed: (events: Set<string>) => void }) {
+  const nav = useNav();
+  const cg = useCouchGames(couchId, true, { calls: true });
+  const ji = useJoinIn(couchId);
+  const now = useNow();
+  const [joining, setJoining] = useState<JoinGame | null>(null);
+  const matchups = ji.data?.matchups ?? [];
+  const key = matchups.map((m) => m.event).join(",");
+  useEffect(() => onListed(new Set(key ? key.split(",") : [])), [key, onListed]);
+  // A first view never guesses: until both reads are in, the rows' places hold wordless plates.
+  if (cg.isLoading || ji.isLoading)
+    return (
+      <section aria-busy data-play-join="loading" className="flex flex-col gap-1.5 pb-1">
+        <span aria-hidden className="mb-1 mt-1 block h-4 w-20 rounded-[2px] bg-secondary" />
+        <span aria-hidden className="block h-[100px] animate-pulse rounded-[2px] bg-secondary" />
+        <span aria-hidden className="block h-[100px] animate-pulse rounded-[2px] bg-secondary" />
+      </section>
+    );
+  const games = cg.data?.games ?? [];
+  const takes = (g: JoinGame) => joinable(g) && !g.lockedDown;
+  const seasons = (cg.data?.seasons ?? []).filter((x) => x.games.some((g) => !g.sport && takes(g)));
+  const longer = games.filter((g) => g.sport && !g.event && takes(g) && (!g.kickoff || Date.parse(g.kickoff) > now - 4 * 86_400_000));
+  if (!seasons.length && !matchups.length && !longer.length) return null;
+  const art = new Map((cg.data?.seasons ?? []).map((x) => [x.seasonId, x]));
+  const who = (g: JoinGame) => (
+    <span className="mt-0.5 flex items-center gap-1.5 text-[13.5px] text-muted-foreground">
+      {g.faces.length > 0 && <Faces marks={g.faces.map((f) => ({ userId: f.userId, name: f.name }))} size={20} max={3} />}
+      <span className="truncate">
+        {g.players} playing{g.you?.asked ? " · asked" : g.mode === "ask" ? " · ask first" : ""}
+      </span>
+    </span>
+  );
+  const row = (g: JoinGame, onClick: () => void, start?: ReactNode) => (
+    <button key={g.leagueId} type="button" data-play-game={g.leagueId} onClick={onClick} className="nd-press flex min-h-[60px] w-full items-center gap-3 border-t border-border py-2 text-left first:border-t-0">
+      {start}
+      <span className="min-w-0 flex-1">
+        <b className="block truncate text-[16px] font-semibold">{playName(g, now)}</b>
+        {who(g)}
+      </span>
+      <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
+    </button>
+  );
+  return (
+    <section data-play-join className="pb-1">
+      <SectionHead>Join in</SectionHead>
+      <div className="mt-1.5 flex flex-col gap-3">
+        {seasons.map((x) => (
+          <div key={x.seasonId} data-play-show={x.seasonId}>
+            {/* The show leads by its own art, at a matchup's mass (PFD R2: shows first to the eye too). */}
+            <div className="relative h-[100px] overflow-hidden rounded-[2px]">
+              <ShowArt seasonId={`play-${x.seasonId}`} artUrl={x.artUrl} name={x.name} bare className="absolute inset-0 size-full" />
+              <span aria-hidden className="absolute inset-0 bg-[linear-gradient(90deg,rgba(6,8,12,.82),rgba(6,8,12,.2)_75%)]" />
+              <b className="type-caption absolute bottom-2.5 left-3.5 right-3.5 truncate text-[24px] leading-none text-white">{x.name.replace(/\s*\([^)]*\)\s*$/, "")}</b>
+            </div>
+            <div>{x.games.filter((g) => !g.sport && takes(g)).map((g) => row(g, () => setJoining(g)))}</div>
+          </div>
+        ))}
+        {matchups.length > 0 && (
+          <MatchupRows
+            items={matchups}
+            onOpen={(m) => {
+              close();
+              nav.push(paths.matchup(m.league, m.event));
+            }}
+          />
+        )}
+        {longer.length > 0 && (
+          <div data-play-longer>
+            {longer.map((g) =>
+              row(
+                g,
+                () => {
+                  close();
+                  if (g.seasonId) nav.push(paths.gamePage(g.seasonId, g.leagueId));
+                },
+                <ShowArt seasonId={`play-l-${g.leagueId}`} artUrl={(g.seasonId && art.get(g.seasonId)?.artUrl) || null} name={g.on?.what ?? g.name} bare className="size-11 flex-none rounded-[3px]" />
+              )
+            )}
+          </div>
+        )}
+      </div>
+      <JoinGameSheet couchId={couchId} game={joining} onOpenChange={(o) => (!o ? setJoining(null) : undefined)} />
+    </section>
+  );
+}
+
 const SectionHead = ({ children }: { children: string }) => <h3 className="mb-0.5 mt-4 text-[12.5px] font-extrabold uppercase tracking-[0.1em] text-muted-foreground first:mt-1">{children}</h3>;
 
 /** Pick the show (the mock's startGamePicker): your shows still to finish, soonest first; how many games the couch has on each. In
@@ -354,6 +450,7 @@ function PickShowSheet({ open, couchId, practice, onOpenChange }: { open: boolea
   const leagues = practice ? [] : all.filter((s) => s.sportsSlate);
   // Every team (round e3y): the leagues of your teams and your sports seasons, by their names where a season says one.
   const [view, setView] = useState<"pick" | "teams">("pick");
+  const [listed, setListed] = useState<Set<string>>(() => new Set());
   const named = new Map((home?.shows ?? []).filter((s) => s.sportsLeague && s.sportsSlate).map((s) => [s.sportsLeague!, s.show.name.replace(/\s+\d{4}$/, "")]));
   const gridLeagues = [...new Set([...teams.map((t) => t.league), ...(home?.shows ?? []).filter((s) => s.sportsSlate && s.sportsLeague).map((s) => s.sportsLeague!)])].map((l) => ({ league: l, name: named.get(l) ?? l.split("/").pop()!.toUpperCase() }));
   const practiceShow = practice?.seasonId && !shows.some((s) => s.seasonId === practice.seasonId) ? practice : null;
@@ -365,7 +462,6 @@ function PickShowSheet({ open, couchId, practice, onOpenChange }: { open: boolea
     toast.quiet(`For practice, pick ${practiceShow?.label ?? "the one you just added"}`);
   };
   const showRow = (s: HomeShow) => {
-    const have = (couch?.games ?? []).filter((g) => g.seasonId === s.seasonId && !g.archived).length;
     const ready = s.ready !== false;
     return (
       <button
@@ -390,7 +486,7 @@ function PickShowSheet({ open, couchId, practice, onOpenChange }: { open: boolea
           <small className="block text-[13px] text-muted-foreground">
             {[
               s.seasonNumber ? `Season ${s.seasonNumber}` : null,
-              !ready ? "Not a game yet · Make it a game" : have ? `${have} ${have === 1 ? "game" : "games"} already` : null,
+              !ready ? "Make it a game" : null,
             ]
               .filter(Boolean)
               .join(" · ")}
@@ -404,15 +500,17 @@ function PickShowSheet({ open, couchId, practice, onOpenChange }: { open: boolea
     <Sheet
       open={open}
       onOpenChange={(o) => (o ? null : setView("pick"), onOpenChange(o))}
-      title={view === "teams" ? "Every team" : "Start a game"}
-      subtitle={view === "teams" ? "Tap one for its next game" : practice ? "Pick the show" : "What's it on?"}
+      title={view === "teams" ? "Every team" : practice ? "Start a game" : "Play"}
+      subtitle={view === "teams" ? "Tap one for its next game" : practice ? "Pick the show" : undefined}
       back={view === "teams" ? { label: "Back", onClick: () => setView("pick") } : undefined}
     >
       {view === "teams" ? (
         <EveryTeam leagues={gridLeagues} />
       ) : (
       <div data-start-pick className="flex flex-col pb-2">
-        {!practice && home && <OnNowSoon home={home} couch={couch} onTeams={gridLeagues.length ? () => setView("teams") : null} />}
+        {!practice && couchId && <JoinIn couchId={couchId} onListed={setListed} />}
+        {!practice && <SectionHead>Start a new game</SectionHead>}
+        {!practice && home && <OnNowSoon home={home} couch={couch} listed={listed} onTeams={gridLeagues.length ? () => setView("teams") : null} />}
         {practice && <PracticeStrip />}
         {practiceShow && (
           <button
@@ -451,7 +549,7 @@ function PickShowSheet({ open, couchId, practice, onOpenChange }: { open: boolea
         ) : null}
         {leagues.length > 0 && (
           <section data-start-leagues>
-            <SectionHead>Leagues</SectionHead>
+            <SectionHead>Sports</SectionHead>
             <div>{leagues.map(showRow)}</div>
           </section>
         )}

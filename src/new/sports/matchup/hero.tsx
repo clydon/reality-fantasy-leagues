@@ -1,5 +1,6 @@
 "use client";
 
+import { playName } from "@/lib/sports/play-name";
 import { useEffect, useRef, useState } from "react";
 import { Check, Lock } from "lucide-react";
 import { answersApi, type MatchupCouchGame, type MatchupGame, type MatchupTeam } from "../../data";
@@ -52,10 +53,9 @@ export function pickPlan(games: MatchupCouchGame[], couchId: string | null) {
 
 /** "Call it", "Week 12 Pick'em", "Riley's Pick'em": a game here by what people call it. */
 export function gameName(g: MatchupCouchGame, week: string | null): string {
-  if (g.kind === "call") return "Call it";
-  if (g.kind === "week") return week ? `${week} Pick'em` : "the week's Pick'em";
-  const kind = (g.join.gameName || g.join.name).replace(/\s*·.*$/, "");
-  return g.join.runners[0] ? `${g.join.runners[0]}'s ${kind}` : kind;
+  // Named by what you do in it (piece 3: lib/sports/play-name.ts): Who wins, This week's picks, Build a team; a week's sheet by its lock.
+  if (g.kind === "week" && !g.join.on && week) return playName({ ...g.join, on: { what: week }, kickoff: g.locksAt });
+  return playName(g.kind === "week" ? { ...g.join, kickoff: g.locksAt ?? g.join.kickoff } : g.join);
 }
 
 /** First names, yours as You first, three then "+N" (the user's rule: a face never says who someone is on its own). */
@@ -200,7 +200,7 @@ function liveClock(g: MatchupGame, league: string): string {
  *  back, the same small part on every pick (the shape: 32 px, a 44 px tap). */
 export function Where({ names, saving, onTakeBack }: { names: string[]; saving: boolean; onTakeBack: () => void }) {
   // The week is in the top bar: here a week's Pick'em is "this week's Pick'em" (the cold read: "Pick'em" alone wasn't a game).
-  const short = names.map((n) => n.replace(/^Week \d+ /, "this week's "));
+  const short = names.map((n, i) => (i > 0 ? n.replace(/^This week's/, "this week's") : n));
   const said = short.length > 2 ? `${short.length} games` : short.join(" and ");
   return (
     <div data-matchup-where={saving ? "saving" : "saved"} className="mt-2 flex min-h-11 items-center justify-center gap-x-3 text-body-small">

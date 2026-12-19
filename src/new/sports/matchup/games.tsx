@@ -49,6 +49,10 @@ export function MatchupGames({ g, league, event, moment, held, games, couchId, w
   const side = (id: string | null) => g.sides.find((s) => s.id === id) ?? null;
   const yourPick = games.find((x) => x.you.playing && x.you.pick)?.you.pick ?? null;
   if (!couchId || !games.length) return null;
+  // What takes you first (piece 3, docs/design-round/piece3-intent.md 3c: the Who wins this screen is, then longer games by their next
+  // lock), then yours, then what's closed to you, muted.
+  const takes = (x: MatchupCouchGame) => !x.you.playing && joinable(x.join) && (before || x.games > 1);
+  const ordered = [...games.filter(takes).sort((a, b) => Number(b.kind === "call") - Number(a.kind === "call") || (a.join.kickoff ?? "").localeCompare(b.join.kickoff ?? "")), ...games.filter((x) => x.you.playing), ...games.filter((x) => !x.you.playing && !takes(x))];
   const joinCall = async () => {
     if (busy || !yourPick) return;
     setBusy(true);
@@ -68,7 +72,7 @@ export function MatchupGames({ g, league, event, moment, held, games, couchId, w
         On this game
       </h2>
       <div className="mt-1 divide-y divide-border border-y border-border">
-        {games.map((x) => {
+        {ordered.map((x) => {
           const name = gameName(x, week);
           const pick = side(x.you.pick);
           const many = x.games > 1 ? `${x.games} games` : null;
@@ -90,7 +94,7 @@ export function MatchupGames({ g, league, event, moment, held, games, couchId, w
             <span className="inline-flex items-center gap-1.5">
               <Faces marks={x.join.faces.map((f) => ({ userId: f.userId, name: f.name }))} size={18} max={3} />
               <span>
-                {x.join.players} in{many ? ` · ${many}` : ""}
+                {x.join.players} playing{many ? ` · ${many}` : ""}
               </span>
             </span>
           );
@@ -107,13 +111,17 @@ export function MatchupGames({ g, league, event, moment, held, games, couchId, w
               Join with the {side(yourPick)?.name}
               <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
             </button>
-          ) : before && !here && joinable(x.join) ? (
+          ) : before && !here && joinable(x.join) && x.games === 1 ? (
+            // A game on this one alone that needs a choice to join (a team to build): its join sheet over the matchup.
             <button type="button" data-matchup-join={x.leagueId} onClick={() => setJoining(x.join)} className="nd-press -mr-1 inline-flex h-11 items-center gap-0.5 px-1 text-body-small font-bold">
               Join
               <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
             </button>
           ) : null;
-          const open = x.you.playing && !here ? () => nav.push(`${paths.gamePage(x.seasonId, x.leagueId)}${x.kind === "week" && before ? "?to=move" : ""}`) : null;
+          // Yours opens its page; a longer game you're not in opens its page too (the slate: Join, or a team that joins with it), never a
+          // sheet of words first. A row that only opens never says Join (PFD R5).
+          const open = !here && (x.you.playing || (takes(x) && x.games > 1)) ? () => nav.push(`${paths.gamePage(x.seasonId, x.leagueId)}${x.kind === "week" && before && x.you.playing ? "?to=move" : ""}`) : null;
+          const closed = !x.you.playing && !takes(x);
           const body = (
             <>
               <span className="min-w-0 flex-1">
@@ -129,7 +137,7 @@ export function MatchupGames({ g, league, event, moment, held, games, couchId, w
               {body}
             </button>
           ) : (
-            <div key={x.leagueId} data-matchup-game={x.leagueId} className="flex min-h-[60px] items-center gap-3 py-2">
+            <div key={x.leagueId} data-matchup-game={x.leagueId} data-matchup-game-closed={closed || undefined} className={`flex min-h-[60px] items-center gap-3 py-2 ${closed ? "opacity-60" : ""}`}>
               {body}
             </div>
           );
