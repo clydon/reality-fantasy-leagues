@@ -16,9 +16,9 @@ test("The only pick game: the strip's words as they were", () => {
   assert.equal(pickWords({ games: [pool, lineup] }, pick("pool")), null);
 });
 
-test("A one-episode pick game on for the same episode (yours or not): the season pool is named", () => {
+test("A one-episode pick game on for the same episode (yours or not): the season pool is named, by its own name (one name a game)", () => {
   const quick = game("q7", "pickem", "Who survives? Ep 7", "Survival Pool", { from: 7, to: 7 }, { yourRole: null });
-  assert.equal(pickWords({ games: [pool, lineup, quick] }, pick("pool")), "Survival Pool: pick who survives");
+  assert.equal(pickWords({ games: [pool, lineup, quick] }, pick("pool")), `${pool.name}: pick who survives`);
 });
 
 test("A one-episode pick game for another episode, or archived: not counted", () => {
@@ -34,7 +34,7 @@ test("The one-episode game's own pick: by its own name", () => {
 
 test("A second pool on the couch you don't play: your pool keeps the game's name (the Games tab's rows count your games)", () => {
   const theirs = game("pool3", "pickem", "Second Chance Pool", "Survival Pool", null, { yourRole: null });
-  assert.equal(pickWords({ games: [pool, theirs] }, pick("pool")), "Survival Pool: pick who survives");
+  assert.equal(pickWords({ games: [pool, theirs] }, pick("pool")), `${pool.name}: pick who survives`);
 });
 
 test("Two season pools: each by its own name, as the Games tab's rows", () => {
