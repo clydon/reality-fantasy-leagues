@@ -24,6 +24,10 @@
 // time after the journey starts, and once it's loaded, to <--shots>/<journey>/at-<s>s.png and loaded.png. The rule is the same:
 // nothing on screen earlier may be gone at the end. A wait's own words are the one thing allowed to go: anything inside a
 // [data-wait] element (show/wait-bar.tsx: Tonight's "Loading what's next…") is left out of the record.
+// Tonight appears once, whole (the user's review, 2026-12-18): a frame on Tonight with what sits under its control (the start card, the
+// up-next card, the strip: [data-under-control]) on screen while Tonight's own sections are still held is two waves, and fails the
+// journey too. games-tonight (the tab bar from Games) and again-tonight (back to Home from Games, then the show again with no bumper, as
+// with motion off or a link) are the ways an earlier "whole" could have shown them early (the third review, 2026-12-18, finding 2).
 // `--world=pace` runs it on pace-night-fixture.js's world (casey behind on an airing show, every game at their own pace, every
 // move in), `--world=watcher` on the same world with no games of casey's (a watcher: follows the show, up to Ep 3, plays nothing;
 // the couch's games are there to join), `--world=night` on night-fixture.js's (jordan, Ep 6's results in, not revealed; `--phase=` passes another phase);
@@ -83,7 +87,12 @@ function recorder() {
       const key = lines.join("\n");
       if (key !== last) {
         last = key;
-        log.push({ t: Math.round(performance.now()), path: location.pathname, lines });
+        // Two waves: what's under Tonight's control on screen before Tonight's own sections are.
+        const under = document.querySelector("[data-under-control]");
+        const tab = document.querySelector('[data-tab="tonight"]');
+        const wave =
+          location.pathname.endsWith("/tonight") && !!under && !under.hidden && !!under.textContent.trim() && under.checkVisibility({ visibilityProperty: true }) && (!tab || !tab.closest("[data-loaded]"));
+        log.push({ t: Math.round(performance.now()), path: location.pathname, lines, wave });
       }
     }
     requestAnimationFrame(frame);
@@ -172,6 +181,8 @@ function analyse(log, endPath) {
       const dir = shots && path_.join(shots, name);
       if (from) {
         await page.goto(BASE + from, { waitUntil: "load" });
+        // Held reads: the page it starts from is loaded once they've landed (a skeleton that doesn't change for 1.5 s isn't loaded).
+        if (slow) await page.waitForTimeout(slow + 2500);
         await settle(page);
       }
       if (dir) {
@@ -210,12 +221,14 @@ function analyse(log, endPath) {
       const within = log.filter((x) => x.t >= startAt);
       const { flashes, frames } = analyse(within, endPath?.(path) ?? path);
       const cls = shifts.filter((s) => s.t >= startAt).reduce((a, s) => a + s.value, 0);
+      const waves = within.filter((x) => x.wave);
       const detail = [
         ...flashes.map((x) => `shown ${Math.round(x.from - startAt)}-${Math.round(x.to - startAt)} ms, then gone: "${x.line.slice(0, 90)}"`),
+        waves.length ? `two waves: what's under the control on screen before Tonight's own sections, ${waves.length} frames from ${Math.round(waves[0].t - startAt)} ms` : "",
         cls >= 0.1 ? `layout shift ${cls.toFixed(3)}` : "",
         ...errors,
       ].filter(Boolean);
-      check(!flashes.length && cls < 0.1 && !errors.length, `${name}: ${frames} frames to ${path}, layout shift ${cls.toFixed(3)}`, detail.join("\n"));
+      check(!flashes.length && !waves.length && cls < 0.1 && !errors.length, `${name}: ${frames} frames to ${path}, layout shift ${cls.toFixed(3)}`, detail.join("\n"));
       // The chat opens at its newest message (it scrolls once it's on screen).
       if (/\/chat$/.test(path)) {
         const gap = await page.evaluate(() => document.documentElement.scrollHeight - window.scrollY - window.innerHeight);
@@ -241,10 +254,25 @@ function analyse(log, endPath) {
     await journey("hub-upnext", { from: "/home", go: tap(`[data-upnext] a[href^="${S}"]`) });
     // A tab of the show by its tab bar, from Tonight.
     const tabTo = (name) => async (page) => {
+      // Next's dev badge sits over the first tab (Tonight); production has none.
+      await page.addStyleTag({ content: "nextjs-portal{display:none!important}" });
       await page.locator("nav[aria-label=Show] a", { hasText: new RegExp(`^${name}`, "i") }).click();
       await page.waitForURL((u) => u.pathname === `${S}/${name.toLowerCase()}`, { timeout: 20000 });
     };
     for (const t of ["Episodes", "Games", "Cast", "Chat"]) await journey(`tab-${t.toLowerCase()}`, { from: `${S}/tonight`, go: tabTo(t) });
+    // Tonight after another tab of the show has said the page is whole (the third review, finding 2): its own sections, once.
+    await journey("games-tonight", { from: `${S}/games`, go: tabTo("Tonight") });
+    // The show again with no bumper (motion off, or a link): back to Home from Games, then Up next's link into the show.
+    await journey("again-tonight", {
+      from: `${S}/games`,
+      go: async (page) => {
+        await page.locator("button", { hasText: /^\s*Home\s*$/ }).first().click();
+        await page.waitForURL((u) => u.pathname === "/home", { timeout: 20000 });
+        await page.evaluate(() => (window.__ndMotion = "off"));
+        await page.locator(`[data-upnext] a[href^="${S}"]`).first().click({ timeout: 30000 });
+        await page.waitForURL((u) => u.pathname === `${S}/tonight`, { timeout: 20000 });
+      },
+    });
     await journey("hub-show", { from: "/home", go: tap(`[data-flip] a[href^="${S}"], a[data-poster][href^="${S}"], [data-poster] a[href^="${S}"]`) });
     for (const [name, p] of [
       ["load-hub", "/home"],

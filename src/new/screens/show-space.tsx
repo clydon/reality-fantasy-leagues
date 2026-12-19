@@ -1,7 +1,7 @@
 "use client";
 
 import { MovesListSheet } from "../show/moves-list";
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { usePathname, useSearchParams } from "next/navigation";
 import { BookOpen, ChevronRight, Ellipsis, KeyRound, Lock, RotateCcw, Settings, Tv, UserPlus, Users } from "lucide-react";
@@ -12,7 +12,7 @@ import { READ_ONLY_SAYS } from "@/lib/read-only";
 import { movesByDue } from "../hub/sections";
 import { useNav } from "../nav";
 import { isShowTab, paths, SHOW_TABS, type ShowTab } from "../routes";
-import { startTuneBack, tunedIn, useWhole } from "../tune-in";
+import { startTuneBack, tunedIn } from "../tune-in";
 import { Cast } from "../show/cast";
 import { Chat } from "../show/chat";
 import { MovesSheet } from "../show/dock";
@@ -279,7 +279,10 @@ export function SpaceFrame({ seasonId, children }: { seasonId: string; children:
   useEffect(() => {
     if (settled) tunedIn(seasonId);
   }, [settled, seasonId]);
-  const whole = useWhole(seasonId);
+  // Tonight on screen, whole, in this visit to it (its TabScreen's Whole says so as it shows, and takes it back as it goes): never the
+  // bumper's word, which another tab or an earlier visit gives (the third review, finding 2: Games then Tonight showed the buttons, the
+  // start card and the strip a wave before Tonight's own sections).
+  const [whole, setWhole] = useState(false);
   // Getting it ready (show/getting-ready.tsx): while its rules, cast or episodes are being got, the header's chip and line say
   // so; a season you follow of a show that's a game, with nobody in its cast and nothing getting it, is started here, once a visit.
   const filling = ro ? null : (show.header?.filling ?? null);
@@ -345,7 +348,7 @@ export function SpaceFrame({ seasonId, children }: { seasonId: string; children:
       )}
       <main style={{ paddingBottom: `calc(${foot}px + env(safe-area-inset-bottom, 0px))` }}>
         {!ro && tab !== "tonight" && show.header && <ProgressControl show={show} compact />}
-        <div hidden={tab === "tonight" && !known}>
+        <div data-under-control hidden={tab === "tonight" && !known}>
           {/* A reveal you left early comes before the episode up next: it's the one before (BACKLOG 291). */}
           {tab === "tonight" && !ro && <LeftRevealRow show={show} />}
           {/* Playing together, an episode ended with its results in: "Seen it?" first (BACKLOG 451), the Start card under it. */}
@@ -355,7 +358,7 @@ export function SpaceFrame({ seasonId, children }: { seasonId: string; children:
           {!sit && tab === "tonight" && !ro && !fillOn && <UpNextCard show={show} />}
           {!ro && tab !== "chat" && show.header && <MovesStrip show={show} tab={tab} night={!sit} />}
         </div>
-        {children}
+        <TonightShown.Provider value={setWhole}>{children}</TonightShown.Provider>
       </main>
       <TabBar
         seasonId={seasonId}
@@ -709,21 +712,26 @@ export function TabScreen({ seasonId, tab }: { seasonId: string; tab: ShowTab })
   );
 }
 
+/** Tonight's own sections are on screen in this visit to it (SpaceFrame's `whole`): Whole sets it as they show, and clears it as they go. */
+const TonightShown = createContext<(whole: boolean) => void>(() => {});
+
 /** Tonight is on screen, whole: the Tune in bumper may fold, and the show bar's buttons appear with it (before the paint, so never a
  *  frame of the one without the other). Reads whose askers wait on your games start here, with Tonight's, so the page waits for
- *  them too: the strip's open vote on a moment (manage/moments.tsx) what's aired (Seen it?, the step-through) and the chat's badge. */
+ *  them too: the strip's open vote on a moment (manage/moments.tsx) and what's aired (Seen it?, the step-through). The chat's badge is
+ *  the frame's own read (keyed on the episode whose results wait), which the page waits for already: a second, keyed on Home's guess,
+ *  was a read nothing used whenever the two differed (the third review, finding 5). */
 function Whole({ seasonId, show }: { seasonId: string; show: ShowData }) {
   useMomentVotes(seasonId, show.couch?.id ?? null, show.games.some((g) => g.yourRole) && !show.readOnly);
   // Seen it? and the step-through ask what's aired once an episode out is past your mark: Home's read already says whether one is.
   useAiredEpisodes(show.latestAired > (show.seenThrough ?? 0) && (show.following || show.plays) && !show.readOnly ? seasonId : null);
-  // The chat's badge, with who's revealed the episode after your mark (the frame's and the up-next card's read, keyed on the episode
-  // whose results wait): the one after yours, as Home's read has it, while you're behind.
-  const behind = show.latestAired > (show.seenThrough ?? 0);
-  useChatBadge(seasonId, show.readOnly ? null : chatCouch(show), behind ? (show.seenThrough ?? 0) + 1 : null);
   const shown = useShown();
+  const setWhole = useContext(TonightShown);
   useLayoutEffect(() => {
-    if (shown) tunedIn(seasonId);
-  }, [shown, seasonId]);
+    if (!shown) return;
+    tunedIn(seasonId);
+    setWhole(true);
+    return () => setWhole(false);
+  }, [shown, seasonId, setWhole]);
   return null;
 }
 

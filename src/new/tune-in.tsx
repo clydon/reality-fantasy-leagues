@@ -100,12 +100,6 @@ export function tunedIn(seasonId: string) {
   emit();
 }
 
-/** Whether the show's page has said it's whole since the last tap into it (show-space.tsx: Tonight's buttons wait for it, so the
- *  page appears once). */
-export function useWhole(seasonId: string): boolean {
-  return useSyncExternalStore(subscribe, () => ready.has(seasonId), () => false);
-}
-
 /** Where an image sits when it covers a box (object-fit: cover) at an object-position. */
 function cover(w: number, h: number, box: { x: number; y: number; w: number; h: number }, position: string) {
   const k = Math.max(box.w / w, box.h / h);
