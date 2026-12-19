@@ -7,6 +7,8 @@
 //   - Home: the reverse, the header dropping into the show's card on the hub;
 //   - a slow show (its reads held back): the bumper waits for it, and a light sweeps along the plate past 1.5 s; held longer than the
 //     page takes, a tap from 1.5 s folds it at once (the user's review, 2026-12-18: it holds up to 8 s, a tap ends it);
+//   - your games' read failing (the final review, 2026-12-18, finding 5): it folds once the read has given up, onto Try again, not
+//     at the 8 s cap;
 //   - reduced motion: the bumper still covers the load (a fade, no flight); motion off (motion.js): no bumper at all;
 //   - no page errors.
 // Screenshots of the beats go to <outDir>.
@@ -134,7 +136,8 @@ function check(ok, what, detail = "") {
     const held = (u) => [u.pathname, ...(u.pathname === "/api/screen" ? u.searchParams.getAll("p") : [])].some((x) => x.startsWith(`/api/seasons/${sid}/`));
     await page.route(held, async (route) => {
       if (slow) await new Promise((r) => setTimeout(r, slow));
-      await route.continue();
+      // A read still held when the page has moved on (the long hold's) is gone by then.
+      await route.continue().catch(() => {});
     });
     const card = () => page.locator(`[data-poster="${sid}"] a[href="/show/${sid}/tonight"]:has([data-art]), [data-upnext] a[href^="/show/${sid}"]`).first();
     await card().click();
@@ -162,6 +165,45 @@ function check(ok, what, detail = "") {
     slow = 0;
     await page.unroute(held);
 
+    // ---- your games' read failing (the final review, finding 5): it folds once the read has given up, not at the 8 s cap ----
+    // The read alone or as its part of a screen's batched read (/api/screen?p=…), as check-tonight-ruler.js fails it.
+    const gamesRead = /\/api\/seasons\/[^/]+\/games\?running=1/;
+    const screenRead = /\/api\/screen\?/;
+    // When the read last failed: it gives up after its retries (data.ts), so the fold is timed from there.
+    let failedAt = 0;
+    const failIt = async (route) => {
+      await route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ error: "zt: the games read failed" }) });
+      failedAt = Date.now();
+    };
+    const failPart = async (route) => {
+      const res = await route.fetch();
+      const body = await res.json();
+      let hit = false;
+      for (const p of body.parts ?? []) if (gamesRead.test(p[0])) [p[1], p[2], hit] = [500, { error: "zt: the games read failed" }, true];
+      await route.fulfill({ response: res, json: body });
+      if (hit) failedAt = Date.now();
+    };
+    await page.goto(BASE + "/home", { waitUntil: "load" });
+    await page.locator("[data-upnext]").waitFor();
+    await page.waitForTimeout(600);
+    await page.route(gamesRead, failIt);
+    await page.route(screenRead, failPart);
+    const tapped = Date.now();
+    await page.locator("[data-upnext] [data-upnext-open]").click();
+    await bumper(page).waitFor({ timeout: 2000 });
+    await bumper(page).waitFor({ state: "detached", timeout: 12000 }).catch(() => {});
+    const failFold = (await page.evaluate(() => window.__folds)).at(-1);
+    const gaveUp = failedAt ? failedAt - tapped : null;
+    const tryAgain = await page.locator("[data-wait-retry]").first().waitFor({ timeout: 5000 }).then(() => true, () => false);
+    await page.screenshot({ path: path.join(out, "7-read-failed.png") });
+    check(
+      !!failFold && failFold.why === "ready" && gaveUp !== null && failFold.at - gaveUp < 1500 && tryAgain,
+      "your games' read failing: it folds once the read gives up, onto Try again, not at the 8 s cap",
+      JSON.stringify({ failFold, gaveUp, tryAgain })
+    );
+    await page.unroute(gamesRead, failIt);
+    await page.unroute(screenRead, failPart);
+
     // ---- reduced motion ----
     const still = await session("reduce");
     await hub(still.page, still.BASE);
@@ -181,7 +223,8 @@ function check(ok, what, detail = "") {
     await off.page.waitForURL(`**/show/${sid}/tonight`, { timeout: 4000 });
     check((await bumper(off.page).count()) === 0, "motion off (checks): straight into the show, no bumper");
 
-    const real = [...errors, ...still.errors, ...off.errors].filter((e) => !/Download the React DevTools|\[HMR\]|\[Fast Refresh\]|favicon\.ico/.test(e));
+    // Not the games read this check fails on purpose.
+    const real = [...errors, ...still.errors, ...off.errors].filter((e) => !/Download the React DevTools|\[HMR\]|\[Fast Refresh\]|favicon\.ico|status of 500 .*\/games\?running=1/.test(e));
     check(real.length === 0, "no page errors", [...real.slice(0, 3), ...missing.slice(0, 5)].join(" | "));
   } catch (e) {
     console.error(e);

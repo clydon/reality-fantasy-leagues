@@ -274,8 +274,11 @@ export function SpaceFrame({ seasonId, children }: { seasonId: string; children:
   // couch's chat is theirs, so not even its count.
   const badge = useChatBadge(seasonId, ro ? null : chatCouch(show), show.episodes?.reveal?.episode ?? null, tab !== "chat");
   // The Tune in bumper holds until the page is whole, then folds into the header. Tonight says so itself, once its own sections are in
-  // too (TabScreen's Whole); another tab once its own read, your games and the episodes are; a show that isn't there at once.
-  const settled = (!!show.header && !!show.space && show.known && tab !== "tonight") || show.notFound;
+  // too (TabScreen's Whole); another tab once its own read, your games and the episodes are; a show that isn't there at once. A read
+  // that failed is settled too (the final review, finding 5: it held to the 8 s cap): the page says so with its Try again (show.stuck;
+  // the show's own read failing, show.error, as TabScreen's hold counts it), never more of a wait for something that isn't coming.
+  const readsDone = !!show.header && (!!show.space || !!show.error);
+  const settled = (readsDone && (show.stuck || (show.known && tab !== "tonight"))) || show.notFound;
   useEffect(() => {
     if (settled) tunedIn(seasonId);
   }, [settled, seasonId]);
