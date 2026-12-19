@@ -472,6 +472,7 @@ export function CatchUpSheet({ show, game, onOpenChange }: { show: ShowData; gam
   const g = game ? ((show.play ?? []).find((x) => x.leagueId === game.leagueId) ?? game) : null;
   const week = done ? done.episode : (g?.catchUp?.week ?? 0);
   const set = !g ? false : g.pick ? !!g.pick.pick : g.lineup ? g.lineup.set : true;
+  const sport = show.header?.show.kind === "sport" || !!show.header?.sportsLeague;
   const moveWord = !g ? "" : g.pick ? (g.pick.pick ? `Your pick: ${first(faceIn(g, g.pick.pick)?.name ?? "someone")}` : "No pick yet") : g.lineup ? (g.lineup.set ? "Your lineup's set" : "Your lineup isn't set") : "";
   return (
     <Sheet
@@ -529,11 +530,13 @@ export function CatchUpSheet({ show, game, onOpenChange }: { show: ShowData; gam
           <RevealAsk
             open={asking}
             onOpenChange={setAsking}
-            title={`Watched all of ${epName(show.words, week, "long")}?`}
+            // A sport's week (round e3n): its results are shown, not watched (as game-page.tsx's ask; the review of the three asks, 5).
+            title={sport ? `Ready for ${epName(show.words, week, "long")}'s results?` : `Watched all of ${epName(show.words, week, "long")}?`}
             subtitle={g.gameName}
             data={{ "data-reveal-ask": week }}
-            line={playsNextLine({ leagueId: g.leagueId, name: g.gameName, catchUp: g.catchUp }, epName(show.words, week, "long"))}
+            line={playsNextLine({ leagueId: g.leagueId, name: g.gameName, catchUp: g.catchUp }, epName(show.words, week, "long"), sport)}
             busy={busy}
+            busyLabel={sport ? "Showing…" : "Revealing…"}
             onYes={async () => {
               if (inFlight.current) return;
               inFlight.current = true;
