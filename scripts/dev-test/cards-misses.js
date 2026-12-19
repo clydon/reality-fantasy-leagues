@@ -67,6 +67,9 @@
 // warm-up with the parts it had (finding 1); a merged card's next moment is the one a joiner checks (2); Home's own making isn't caught
 // for a sheet it leaves out (3); a request whose own making failed makes nothing it waited for (4); and a season whose marks throw (its
 // schedule stood in through schedule.ts) costs the warm-up the person's others nothing (5).
+// The third review of the rebuild fix: a draft whose computer player is on the clock, made in the warm-up's making (outside any request,
+// where Next's after() throws): its pick is made, the next drafter told and the card kept (finding 1); and the warm-up counts the cards it
+// kept apart from those it made and didn't (a settle that fails, stood in: finding 3).
 //
 //   node scripts/dev-test/cards-misses.js          make the world, check, remove it; exits 1 on a failure (prints ids, never a value)
 //   node scripts/dev-test/cards-misses.js down     remove any world a run left behind (zt-cm-*)
@@ -965,7 +968,7 @@ async function checkMisses(log = () => {}) {
       check(stamps === 0, "the warm-up waits while a request is in flight");
       look();
       const warmed = await warming;
-      check(warmed.made === 1 && stamps === 1 && warmed.failed === 0, `then it makes the stale card again (${warmed.made} made, ${stamps} makings, ${warmed.failed} failed)`);
+      check(warmed.made === 1 && warmed.kept === 1 && stamps === 1 && warmed.failed === 0, `then it makes the stale card again and keeps it (${warmed.made} made, ${warmed.kept} kept, ${stamps} makings, ${warmed.failed} failed)`);
       check(warmed.marks === (staleMarks ? 1 : 0), `and the person's stale marks (${warmed.marks} people, ${staleMarks} marks stale)`);
       check(warmed.pausedMs >= QUIET_MS, `it waited ${warmed.pausedMs} ms for the look (at least ${QUIET_MS} after it)`);
       check((await homeCards(sWant())).get(pairS)?.made === false, "Home's look after it is a hit");
@@ -984,7 +987,7 @@ async function checkMisses(log = () => {}) {
       const asked = await Promise.race([inRequest(() => homeCards(sWant())), sleep(10_000).then(() => null)]);
       check(asked?.get(pairS)?.joined === true && bg.promoted && stamps === 1, `a look asking for it waits for that making, which runs at once (joined ${!!asked?.get(pairS)?.joined}, ${stamps} makings)`);
       look2();
-      check((await warmingOne) === "made" && makingNow() === 0, "and the warm-up's making ends made");
+      check((await warmingOne) === "kept" && makingNow() === 0, "and the warm-up's making ends made and kept");
 
       // The review of the first look after a release. Finding 1: a release that bumps CARDS_FORMAT leaves every card of the format before,
       // which the warm-up asked for none of ("0 cards made"); a finished game's card with Home's part alone is made again too (Home serves
@@ -1064,7 +1067,7 @@ async function checkMisses(log = () => {}) {
       const warmMem = await copyOf("warmmem", "ztWarmMem");
       const memMade = await inBackground({ promoted: false, pausedMs: 0 }, () => warmCard(warmMem, w.seat, ALL, new Set()));
       const keptMem = (await pool.query("SELECT 1 FROM game_cards WHERE league_id = $1 AND seat = $2", [warmMem, w.seat])).rowCount;
-      check(memMade === "made" && keptMem === 1 && remembered(warmMem, w.seat).seat === 0, `the warm-up's making keeps the card and remembers nothing (${memMade}, ${keptMem} kept, ${remembered(warmMem, w.seat).seat} remembered)`);
+      check(memMade === "kept" && keptMem === 1 && remembered(warmMem, w.seat).seat === 0, `the warm-up's making keeps the card and remembers nothing (${memMade}, ${keptMem} kept, ${remembered(warmMem, w.seat).seat} remembered)`);
 
       // Finding 6: a look making a seat's card at one mark (Home's, its own) doesn't make the warm-up skip that seat's card at another (the
       // season's): it waits for the look's making, then makes its own; at the same mark, the look's is the one.
@@ -1075,7 +1078,7 @@ async function checkMisses(log = () => {}) {
       await until(() => makingNow() > 0);
       const otherMark = await inBackground({ promoted: false, pausedMs: 0 }, () => warmCard(shared, w.seat, 4, new Set(), Date.now()));
       await lookAll;
-      check(otherMark === "made" && stamps === 2, `a look making the seat at another mark: the warm-up makes its own after it (${otherMark}, ${stamps} makings)`);
+      check(otherMark === "kept" && stamps === 2, `a look making the seat at another mark: the warm-up makes its own after it (${otherMark}, ${stamps} makings)`);
       await pool.query("DELETE FROM game_cards WHERE league_id = $1", [shared]);
       stamps = 0;
       const lookSame = inRequest(() => homeCards(sWant()));
@@ -1117,7 +1120,7 @@ async function checkMisses(log = () => {}) {
         standIn.settle = null;
       }
       const unkept = await inBackground({ promoted: false, pausedMs: 0 }, () => warmCard(shared, w.seat, ALL, new Set(["hub"]), since3));
-      check(unkept === "made" && !!(await rowOf())?.now, `a look's making that wasn't kept doesn't make the warm-up skip the card (${unkept})`);
+      check(unkept === "kept" && !!(await rowOf())?.now, `a look's making that wasn't kept doesn't make the warm-up skip the card (${unkept})`);
 
       // Finding 2: a card merged with a kept part (keptParts) is checked by a request that joined its making at the merged card's next
       // moment, the earlier of the two, not the made part's alone. A card kept with the hub's part, its next moment an hour off.
@@ -1198,6 +1201,52 @@ async function checkMisses(log = () => {}) {
       }
       const theirs = (await pool.query("SELECT engine = $3 AS now FROM season_marks WHERE user_id = $1 AND season_id = $2", [w.user, w.season, ENGINE])).rows[0];
       check(marksWarmed.failed === 1 && !!theirs?.now, `a season whose marks throw costs the person's others nothing (${marksWarmed.failed} failed, the other season's made ${!!theirs?.now})`);
+
+      // The third review of the rebuild fix, finding 1: the warm-up's making runs outside any request, where Next's after() throws. A draft
+      // whose computer player is on the clock: its settle picks (committed), the turn passes to you, and you're told (push-targets.ts
+      // notifyAfter sends at once there: the bell's row is the sender's own record), the game settled and its card kept.
+      const draftState = S.defaultState();
+      Object.assign(draftState.settings, { leagueTypeId: "classic-draft", teamSize: 2, activeSlots: 2, benchSlots: 1, setupComplete: true, showId: w.slug, wikiSeason: 1 });
+      draftState.tribes = [{ id: "A", name: "A", color: "#f00" }];
+      draftState.castaways = ["a1", "a2", "a3", "a4"].map((id) => ({ id, name: id, tribeId: "A", ownerIds: [], status: "active", exitEpisodeId: null }));
+      draftState.players = [
+        { id: w.seat, name: "zt cm", color: "#f00", active: true, disabled: false },
+        { id: "ztbot", name: "zt bot", color: "#00f", active: true, disabled: false, automated: true },
+      ];
+      draftState.draftOrder = ["ztbot", w.seat];
+      draftState.episodes = [];
+      S.ensureNextEpisode(draftState);
+      draftState.draftForceStarted = true;
+      const draftGame = (
+        await pool.query("INSERT INTO leagues (name, slug, join_code, state, created_by) VALUES ('zt cm draft', $1, $2, $3, $4) RETURNING id", [
+          `${w.slug}-draft`,
+          `ZTCM${w.tag}DR`.toUpperCase(),
+          JSON.stringify(draftState),
+          w.user,
+        ])
+      ).rows[0].id;
+      await pool.query("INSERT INTO league_memberships (league_id, user_id, player_id, role) VALUES ($1, $2, $3, 'commissioner')", [draftGame, w.user, w.seat]);
+      const told = async () => (await pool.query("SELECT 1 FROM notifications WHERE user_id = $1 AND type = 'draftTurn'", [w.user])).rowCount;
+      const drafted = await inBackground({ promoted: false, pausedMs: 0 }, () => warmCard(draftGame, w.seat, ALL, new Set()));
+      for (let i = 0; i < 100 && !(await told()); i++) await sleep(20);
+      const picked = (await pool.query("SELECT (state->>'draftPicksMade')::int AS n FROM leagues WHERE id = $1", [draftGame])).rows[0]?.n ?? 0;
+      const keptDraft = (await pool.query("SELECT 1 FROM game_cards WHERE league_id = $1 AND seat = $2", [draftGame, w.seat])).rowCount;
+      check(picked >= 1 && (await told()) === 1 && keptDraft === 1 && drafted === "kept", `a draft whose turn moves in the warm-up's making tells the next drafter and keeps the card (game ${draftGame}: ${picked} picked, ${await told()} told, ${keptDraft} kept, ${drafted})`);
+
+      // Finding 3: the warm-up's line counts the cards it kept apart from those it made: one whose settle failed is made, not kept.
+      const stale = () => pool.query("UPDATE game_cards SET engine = 'zt-before' WHERE league_id = $1", [draftGame]);
+      await stale();
+      standIn.settle = (id, state) => (id === draftGame ? Promise.reject(new Error("zt: a settle that fails")) : settleLeague(id, state));
+      let unsettledWarm;
+      try {
+        unsettledWarm = await warmCards({ leagues: [draftGame] });
+      } finally {
+        standIn.settle = null;
+      }
+      check(unsettledWarm.made === 1 && unsettledWarm.kept === 0, `the warm-up counts a card it made and didn't keep apart (${unsettledWarm.made} made, ${unsettledWarm.kept} kept)`);
+      await stale();
+      const settledWarm = await warmCards({ leagues: [draftGame] });
+      check(settledWarm.made === 1 && settledWarm.kept === 1, `and one it kept as kept (${settledWarm.made} made, ${settledWarm.kept} kept)`);
     } catch (e) {
       check(false, `the shared makings' and the warm-up's checks answer (${e.message.split("\n")[0]})`);
     } finally {

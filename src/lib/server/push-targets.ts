@@ -58,12 +58,19 @@ export function notifyAfter(
   // `type`: the moment it turned out to be, when that's only known once resolved (final results before their time are early).
   resolve: () => Promise<{ userIds: string[]; message: PushWords; seasonId?: string | null; couchId?: string | null; bell?: boolean; push?: boolean; type?: NotificationType } | null>
 ): void {
-  after(async () => {
+  const send = async () => {
     try {
       const target = await resolve();
       if (target && target.userIds.length) await sendPush(pool, target.userIds, target.type ?? type, target.message, { seasonId: target.seasonId ?? null, couchId: target.couchId ?? null, bell: target.bell, push: target.push });
     } catch (e) {
       console.error(`[push] ${type} notification failed:`, e);
     }
-  });
+  };
+  try {
+    after(send);
+  } catch {
+    // Outside a request, where after() throws (the cards warm-up's settle, from instrumentation.ts: a bot's draft pick): sent now, it never
+    // throws (the third review of the rebuild fix, finding 1).
+    void send();
+  }
 }

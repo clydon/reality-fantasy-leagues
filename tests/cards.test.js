@@ -269,6 +269,7 @@ test("the warm-up after a start runs on production (`next start` on a database t
   assert.equal(warmsHere(prod), true, "production, no setting");
   assert.equal(warmsHere({ ...prod, CARDS_WARM: "off" }), false, "production, off");
   for (const host of ["localhost:5432", "127.0.0.1:5432", "[::1]:5432"]) assert.equal(warmsHere({ ...copy, AUTH_DATABASE_URL: `postgres://u:p@${host}/rfl_nights` }), false, `a production build on ${host}`);
+  for (const url of ["postgres:///rfl_nights?host=/var/run/postgresql", "postgresql://u:p@%2Fvar%2Frun%2Fpostgresql/rfl_nights"]) assert.equal(warmsHere({ ...copy, AUTH_DATABASE_URL: url }), false, `a production build on a Unix socket (${url})`);
   assert.equal(warmsHere({ ...copy, CARDS_WARM: "on" }), true, "a check that asks for it");
   assert.equal(warmsHere({ ...prod, NODE_ENV: "development" }), false, "next dev");
   assert.equal(warmsHere({ NODE_ENV: "production" }), false, "no database");

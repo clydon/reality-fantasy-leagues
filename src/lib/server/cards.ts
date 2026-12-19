@@ -578,9 +578,11 @@ async function madeShared(wants: Want[], o: Reading, screen: Screen, readAt: num
  * at its own mark, settled first, its sheet said where it's kept, and kept. Registered as any making is, so a look that asks for it while
  * it's made waits for it (and promotes it, cards-warm.ts runs it as background work) rather than making it beside it; "busy" where a look
  * was making the seat's card and kept it at this mark with these parts (waited for), "fresh" where one was kept so at or after `since`
- * (the warm-up's look at whether it's still stale), "left out" where it couldn't be made (logged, as a look's making logs it).
+ * (the warm-up's look at whether it's still stale), "left out" where it couldn't be made (logged, as a look's making logs it); "kept" where
+ * it was made and kept, "made" where it was made and not kept (its settle failed, a part caught, or a part reads a game being played: the
+ * next look makes it again; the third review of the rebuild fix, finding 3).
  */
-export async function warmCard(leagueId: string, seat: string, mark: number, parts: ReadonlySet<Screen>, since = Infinity): Promise<"made" | "busy" | "fresh" | "left out"> {
+export async function warmCard(leagueId: string, seat: string, mark: number, parts: ReadonlySet<Screen>, since = Infinity): Promise<"kept" | "made" | "busy" | "fresh" | "left out"> {
   const key = `rw|${pairKey(leagueId, seat)}`;
   // A look making this seat's card now may be making it at another mark (Home's own, the season's: the review of the first look after a
   // release, finding 6): waited for, then this mark's looked for.
@@ -592,8 +594,10 @@ export async function warmCard(leagueId: string, seat: string, mark: number, par
   const kept = keptAt.get(`${key}|${mark}`);
   if (kept && kept.at >= since && [...parts].every((s) => kept.parts.includes(SCREENS[s].part))) return waited ? "busy" : "fresh";
   const w: Want = { leagueId, seat, markOf: () => mark };
+  const started = Date.now();
   const made = await startMaking([w], () => key, () => makeCards([w], {}, parts, "kept", true), parts);
-  return made.has(pairKey(leagueId, seat)) ? "made" : "left out";
+  if (!made.has(pairKey(leagueId, seat))) return "left out";
+  return (keptAt.get(`${key}|${mark}`)?.at ?? -1) >= started ? "kept" : "made";
 }
 
 /** `make()` started as the making of these cards, registered in `makings` till it settles (and its end said in `finished`). */

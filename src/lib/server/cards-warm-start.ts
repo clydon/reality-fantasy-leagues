@@ -16,7 +16,8 @@ const START_MS = 5000;
 export function onProduction(env: NodeJS.ProcessEnv = process.env): boolean {
   if (env.NODE_ENV !== "production") return false;
   try {
-    return !/^(localhost|127\.0\.0\.1|\[::1\]|::1)$/.test(new URL(env.AUTH_DATABASE_URL ?? "").hostname);
+    // No hostname, or a socket's path as one (a Unix socket's URL), is this machine's too (the third review of the rebuild fix, finding 2).
+    return !/^(|localhost|127\.0\.0\.1|\[::1\]|::1|%2f.*)$/i.test(new URL(env.AUTH_DATABASE_URL ?? "").hostname);
   } catch {
     return false;
   }

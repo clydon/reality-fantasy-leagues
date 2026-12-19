@@ -24,9 +24,9 @@ import { seasonSchedules } from "./schedule";
 //     in flight for looks.ts QUIET_MS, and each making pauses between its steps while one is; a look that asks for a card being made waits
 //     for that making instead of making it again (and it runs at once). A card a look has kept since, with every part it would make, is
 //     skipped. Then it stops.
-// One line logged at the end: how many made and how long, and how much of it waited for looks. CARDS_WARM=off turns it off; it runs only
-// on production (`next start` on a database that isn't on this machine) unless CARDS_WARM=on, and only where a screen reads cards; it
-// loads only once the start has been quiet a moment (cards-warm-start.ts).
+// One line logged at the end: how many made (and of those, kept) and how long, and how much of it waited for looks. CARDS_WARM=off turns
+// it off; it runs only on production (`next start` on a database that isn't on this machine) unless CARDS_WARM=on, and only where a
+// screen reads cards; it loads only once the start has been quiet a moment (cards-warm-start.ts).
 
 /** How far back someone's last look counts. */
 const WARM_DAYS = 14;
@@ -34,7 +34,9 @@ const WARM_DAYS = 14;
 /** What a warm-up did. */
 export interface Warmed {
   marks: number;
+  /** Cards made, kept or not; `kept`, those kept (one that isn't is made again by the next look: its settle failed, a part caught). */
   made: number;
+  kept: number;
   busy: number;
   fresh: number;
   leftOut: number;
@@ -65,7 +67,7 @@ export async function warmCards(o: { db?: Queryable; days?: number; leagues?: st
   const days = o.days ?? WARM_DAYS;
   const leagues = o.leagues ?? null;
   const t0 = Date.now();
-  const did: Warmed = { marks: 0, made: 0, busy: 0, fresh: 0, leftOut: 0, failed: 0, ms: 0, pausedMs: 0 };
+  const did: Warmed = { marks: 0, made: 0, kept: 0, busy: 0, fresh: 0, leftOut: 0, failed: 0, ms: 0, pausedMs: 0 };
   // Each piece of work as background work of its own (a look that waits on one promotes that one alone), with a request's store, so
   // what it reads twice it reads once (request-once.ts).
   const background = async <T>(fn: () => Promise<T>): Promise<T> => {
@@ -148,7 +150,8 @@ export async function warmCards(o: { db?: Queryable; days?: number; leagues?: st
         );
         return now.length ? ("fresh" as const) : warmCard(c.league_id, c.seat, c.mark, parts, since);
       });
-      if (got === "made") did.made++;
+      if (got === "kept") did.kept++;
+      if (got === "made" || got === "kept") did.made++;
       else if (got === "busy") did.busy++;
       else if (got === "fresh") did.fresh++;
       else did.leftOut++;
@@ -176,7 +179,7 @@ export async function warmAfterStart(): Promise<void> {
     const w = await warmCards();
     const s = (ms: number) => (ms / 1000).toFixed(1);
     console.log(
-      `[cards] warmed after the start: ${w.made} cards made, ${w.marks} people's marks, in ${s(w.ms)} s (${s(w.pausedMs)} s of it waiting for looks;` +
+      `[cards] warmed after the start: ${w.made} cards made (${w.kept} kept), ${w.marks} people's marks, in ${s(w.ms)} s (${s(w.pausedMs)} s of it waiting for looks;` +
         ` ${w.fresh} made by a look first, ${w.busy} being made by one, ${w.leftOut} left out, ${w.failed} failed)`
     );
   } catch (e) {
