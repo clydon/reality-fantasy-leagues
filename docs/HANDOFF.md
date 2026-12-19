@@ -363,6 +363,12 @@ Newest first. The plan or archive section named holds the detail.
 
 ## In flight
 
+- **Cards: the CPU pass after the release** (the cards lane, branch `cards`, 047dad5a and the docs after it; no migration; not released):
+  production's `[timing]` lines made cheap. A card never kept (a game being played on its season) makes only the asked part; each screen
+  makes its own part and keeps the others'; a season's final games are worked out once (sports/score.ts); Home's sheet moves come from its
+  cards. On a copy, warm Home 1.2 to 1.5 s to 0.1 to 0.25 s of CPU, the hub 1.1 to 1.6 s to 0.1 to 0.2 s, first looks a third to a
+  quarter; every screen byte for byte. PLAN-settle-once, "3, the CPU pass after the release"; **Step 7** ("One ask for what changed")
+  designed there for review. Waits on: the main session's review and release.
 - **Get an episode, from the show's own page** (the user, 2026-12-15; pushed 2026-12-15; no migration): results and the
   recap brought in by anyone on the couch, from the reveal, Tonight and Episodes, a big cast in parts; and recaps asked for around
   where people are, not only a season's newest 10. PLAN-diy.md, the section of that name; `scripts/dev-test/check-episode-ask.js`.

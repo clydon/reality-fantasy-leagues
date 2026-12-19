@@ -580,16 +580,6 @@ games) and the slate step reads only a league's pages: `CARDS_SPORTS` can't move
 change that makes the screen dearer. Give one of the visit's people a game on nfl-slate-fixture.js's slate (a Pick'em of a week
 with its finals, say) and its results page in the slate step, then rewrite the ceilings once, against today's code. [S · check]
 
-**512. A card's making now makes every screen's part that's on, the Games tab's view the heaviest** (noticed 2026-12-18 by the cards lane,
-PLAN-settle-once step 3's Games tab). With `CARDS_GAMES` not off, a Home or hub miss also makes the game's whole view for its seat
-(readViewWithCalls: its calls or answers, the sheet, the lead), as partsFor says (a screen that's on gets its part on any miss). Warm
-looks don't see it (the visit's Home: 704 and 531 ms off and on, the machine's swing), but the first look after results makes every
-seat's view. Measure Home's cold miss with every screen on (`cpu-cost.js visit --cold`) before switching CARDS_GAMES on; if it shows,
-make a screen's part only for its own miss and let the others' looks make theirs. **Measured 2026-12-18** (the cards lane, with
-`episodes` and a game's page on too: HOSTING.md): the cold visit with every screen's cards on opens Home in 609 ms and 199 KB (563 ms
-warm), against 3,094 ms and 613 KB with every screen's cards off. It doesn't show on the visit's world (about 60 short games, most of them
-over); production's busier seasons are the shadow's to watch, so this stays open until a week of `CARDS_GAMES=shadow` says the same. [S · server]
-
 **513. The reveal's beats read each game as it was before the reveal wrote** (noticed 2026-12-18 by the cards lane, PLAN-settle-once step 3's
 reveal design; left alone: it changes no card, and it's today's answer). season-episodes.ts revealSeason reads your games in full
 (gamesHere), moves your mark in each (reveal.ts markRevealed), then reads them again for the beats; but both reads are in one request, and
@@ -654,6 +644,20 @@ and `AskSheet` if they're used), with check-tonight-up-next.js retired or repoin
 end any acting hour and sign out, but never take this phone off `push_subscriptions`, though DELETE /api/me/push-subscriptions
 says signing out does. On a shared phone the next person gets the last one's pushes. Unsubscribe this phone's endpoint before
 the session goes (best effort), with a case in check-new-notify.js. Found by the settings audit (2026-11-20). [S · notifications]
+
+**514. `sports/watching` keeps asking while the app is hidden** (noticed 2026-12-18 by the cards lane, PLAN-settle-once Step 7's poll
+list). data.ts useWatching (league scores, a team's page, a fan's call) asks `GET /api/sports/watching` every 120 s with no
+`refetchIntervalInBackground: false`, so a phone left on one of those screens in a pocket asks all night; every other poll pauses while
+hidden. Add the flag (and check the three screens still update on coming back). Step 7 would later give it a version. [S · client]
+
+**515. A season with a sports game being played: every card on it is made on every look** (found 2026-12-18 by the cards lane's CPU pass,
+PLAN-settle-once "3, the CPU pass after the release"). No card is kept while a game on its season is being played (cards.ts `live`: its
+lines are read live from ESPN), so each look makes them again: since the CPU pass only the asked screen's part (and Home's), but with
+Home's sheet move, its settle and its air times. On the copy that's about 35 to 50 ms of a Home read a live game (two live games: about
+70 of Home's 110 ms warm), so an NFL Sunday with twenty of someone's games on one season costs Home most of a second here, several on the
+micro. Worth looking at once production's `[timing] home` lines on a Sunday say so: Home's moves, progress and results due read nothing
+live and could be kept while a game is played (its sheet reads which games have started, which comes from the live feed); or the live
+window narrowed to the games a card's game is on. [M · server]
 
 ### Small UI fixes (one Impeccable polish pass)
 
@@ -2874,6 +2878,10 @@ longer depends on the wiki.)
 
 ## Closed since the cleanup
 
+- **512** done (2026-12-18, the cards lane, 047dad5a): a card's making makes only the asking screen's part (and what's read with it: the
+  Games tab's and the episodes read's together), and keeps the parts other screens made of the same card while they hold (cards.ts
+  `keptParts`). Measured on a copy of production: Home's first look after a release about 3,500 to 580 ms of CPU before its sheets, the
+  hub's about 2,500 to 900 (PLAN-settle-once, "3, the CPU pass after the release").
 - **510** closed, not built (2026-12-18, the cards lane): a watcher's page (couchOthers' `only`), `others=1` (the castaway sheet's couch
   games) and `ahead=blind` stay today's way. Each is asked by an act few take and fewer repeat before the game changes (on the copy of
   production, 2 people hold every seatless couch-game pair, and 3 games are at their own pace), so a card would cost what today's read

@@ -256,6 +256,16 @@ touch, were put back. **BACKLOG 512** (a card's making makes every screen's part
 screen's cards on opened Home in 609 ms and 199 KB (563 ms warm); with every screen's cards off, 3,094 ms and 613 KB, and the cold visit
 2,578 ms against 6,329. On this world the extra parts don't show on a miss.
 
+Then **the CPU pass after the release** (the cards lane, 2026-12-18, branch `cards`, 047dad5a, no migration; PLAN-settle-once has the
+detail), measured with `cpu-cost.js read` on a copy of production as the person with 24 seats (two on a season with a game being
+played), production's settings, the code before against after, the first read after emptying the kept cards and marks, then warm:
+
+| Read | Before: first, warm | After: first, warm |
+| --- | --- | --- |
+| Home | 3,360 to 4,891 ms, 1,155 to 1,547 ms | 1,250 to 1,812 ms, 110 to 250 ms |
+| The hub | 2,391 to 3,375 ms, 1,125 to 1,640 ms | 500 to 1,156 ms, 94 to 219 ms |
+| Sports results (shadow: both ways) | 2,250 to 3,829 ms, 1,515 to 2,625 ms | 468 to 1,140 ms, 281 to 641 ms |
+
 Snapshot **2026-10-24**. Neon's numbers are since its period start (Sep 30); Vercel's are its current cycle.
 
 | Limit | Free allowance | Used | Notes |

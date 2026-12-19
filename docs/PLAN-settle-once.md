@@ -31,6 +31,9 @@
 > **Home, the hub's standings and the Games tab and archive are on** (2026-12-18 7:04 PM ET, the user's "yes, switch those three on
 > now", after asking why wait a week: with about one visit a day a week of shadow adds little to the copy's proofs); sports results,
 > `episodes` and a game's page stay in shadow, every load checked, through the NFL weekend, to switch on Monday if the logs stay clean.
+> **The CPU pass after it** (branch `cards`, 047dad5a, no migration, not released): what production's `[timing]` lines said Home and the hub
+> still spent, made cheap and proved on a copy (every screen byte for byte): "3, the CPU pass after the release". **Step 7** ("One ask for
+> what changed") is designed below, for the main session and the user to review; nothing of it is built.
 
 **In one line:** a game is scored when something happens in it, and every look after that reads the answer.
 
@@ -1070,6 +1073,86 @@ CARDS_FORMAT 5 makes every kept card and mark again once (Home's production shad
   368 cards carded (episodes, games and hub; sport 221, 147 with no seat). Not run: cards-clock.js (a next moment moved only for a card
   whose part threw, and only earlier, which cards-misses.js proves; none throws on the copy), cards-shadow.js (the shadow's code didn't
   change), cards-others.js (the waits check didn't change). tsc clean, eslint the three known, `npm test` 3,153 of 3,154 (BACKLOG 486's).
+### 3, the CPU pass after the release (branch `cards`, 2026-12-18, 047dad5a; no migration; not released)
+
+Asked for by the main session from production's own `[timing]` lines the evening every screen went on: Home with all 32 cards kept still
+1.3 s warm (4 to 8 s beside other requests), almost all of it `sheetMoves`; the hub's `states(39 cards, 3 made)=16412`, three cards made
+taking 16 s; sports results reading `gamesHere` once a season in one request.
+
+**What was found** (on a copy of production, the person with 24 seats, profiled):
+- **A card that's never kept was made whole on every look.** No card is kept while a sports game on its season is being played (cards.ts
+  `live`), and every miss made every screen's part (partsFor: each screen whose setting isn't off): Home's look made the Games tab's whole
+  view, the episodes seen, the hub's standing and sports results' part of those cards each time, and threw them away. On the copy, two
+  such cards were 1.1 s of Home's 1.3 s warm and of the hub's 1.4 s; production's "3 made, 16 s" is the same thing on the micro.
+- **The first look after a release made every part of every card.** Every release changes the engine's hash, so every running game's card
+  is made again on its first look, and each making made every screen's part: Home's first look made 24 cards' Games tab views and
+  episodes. That's the hub's `25 made=22807` after CARDS_FORMAT 5. (BACKLOG 512 had asked for this to be measured.)
+- **A season's games were worked out again for every card on it.** sports/score.ts `gamesFrom` renames every final game's people into the
+  league's, works out each line's derived stats and its facts, for the whole season, on every call; every card on a sports season calls it
+  (the hub's standing, the sports results' part, the sheet), so a game night's cards on one season did the season's work once each.
+- **Home's sheets were read in full on every look**, as designed until 0482 moved a seat's cards on a trivia play: each still asking read
+  through `gameQuestions` (the game listed, readied, walked, every question read, each person's trivia plays), 70 to 117 ms here a look.
+
+**What changed:**
+1. **A card that won't be kept makes only the asked part** (and Home's, every card's): cards.ts `makeCards` (`asked`), for a game on a season
+   with a game being played and one whose settle failed.
+2. **Each screen makes its own part, and keeps what others made.** `partsFor` is the asking screen's part and what's read with it (the
+   Games tab's and the episodes read's together: every show tab asks both); `keptParts` reads the kept card at the same game, seat and
+   mark before a making keeps its own, and where that card holds (the same versions as this making, this format and engine, its next
+   moment still to come) carries its other parts into the new one (each with its column: the Games tab's view, the episodes seen), the
+   earlier next moment and final only if both were. Two makings at once may each keep only theirs; the other screen's next look makes its
+   part again. BACKLOG 512, closed.
+3. **A season's final games worked out once** (sports/score.ts `keptGame`): each kept row's game renamed, its lines' derived stats and its
+   facts, kept on the row (alive while the season's rows are kept: keptRows, until a write moves their fingerprint) by who's who (the
+   league's provider ids' castaways), a few mappings a row; read only, frozen for the checks (ONCE_FREEZE). Today's reads share it too.
+4. **Home's sheet move from Home's own card** (cards.ts HomeList `sheetMove`, answers.ts `homeSheetOf`, home-cards.ts `sheetsKept`): a
+   card whose game keeps answers, isn't over and isn't at its own pace says its sheet's move as today's read makes it (gameQuestions'
+   read, then sheetMoves' summary), for a seat one account holds, at the mark gameQuestions reads it at (`markOver`: the seat's late
+   join, its own reveal mark and its account's season mark, which isn't always the card's: Home's cards are at dueMoves' mark), and says
+   that mark. Home serves it only where the mark it would read at now is the one said; anything else is read in full as before (a seat
+   two share, two seats in one game, another mark, an admin's look as someone, a sheet whose saying threw: the card is made again within
+   ten minutes). The game is readied once for every part; where the sheet's mark would count games being played otherwise than the
+   card's, it isn't said. Its moments are the card's (each open question's lock and each game's start are in what it says, and the
+   season's schedule is read for it as for any part that reads airings).
+
+**Measured** (locally, production builds, the copy `restore_cards_cpu`: the person with 24 seats, two of them on a season with a game being
+played; production's settings: Home, the hub and the Games tab on, the others shadow with every load checked; `cpu-cost.js read`, CPU of
+the server process, the first read after emptying the kept cards and marks, then the warm median of seven; two passes each way, in both
+orders, on a busy machine, so ranges):
+
+| | Before (fe9cf938): first, warm | After (047dad5a): first, warm |
+| --- | --- | --- |
+| Home (`/api/me/home`) | 3,360 to 4,891 ms, 1,155 to 1,547 ms | 1,250 to 1,812 ms, 110 to 250 ms |
+| The hub (`/api/couches/<couch>/hub`) | 2,391 to 3,375 ms, 1,125 to 1,640 ms | 500 to 1,156 ms, 94 to 219 ms |
+| Sports results, shadow (both ways each look) | 2,250 to 3,829 ms, 1,515 to 2,625 ms | 468 to 1,140 ms, 281 to 641 ms |
+| Sports results through cards alone (Monday's `on`) | | 1,985 ms, 219 ms |
+
+What each saved, from the builds between (the same copy and person): the unkept cards' asked part alone took Home's warm read from about
+1,340 to 125 ms and the hub's from 1,550 to 360; a season's games worked out once took the hub's warm to 250 and sports results' (both
+ways) from 1,700 to 810, and with the facts kept too to 520; each screen's own part took Home's first look from about 3,500 to 580 (with
+the sheets said, 1,250 to 1,800: the sheet games' questions are read once, there, instead of on every look) and the hub's first from about
+2,500 to 900; the sheets from Home's card took Home's warm from about 250 to 110 (its `sheetMoves` 90 to 100 ms down to what the cards on
+the season being played still read in full). What's left of Home's warm read is those two cards, made on every look by design (no card is
+kept while a game on its season is played): BACKLOG 515. On production (about ten to fifteen times this machine for this work) Home's
+1.3 s warm should be about 0.1 to 0.2 s on a quiet night, the hub's "3 made" a second or two rather than 16, and the first look after a
+release a few seconds rather than twenty-odd; production's own lines are the measure (`[timing] home`, `[timing] hub`).
+
+**Sports results' `gamesHere`:** through cards it's read once a request, for the one season whose games are read today's way; the line
+production logs (`gamesHere=50, 223, 223, ...`) is the shadow's today's read, which reads every season's games, and goes when sports
+results are switched on.
+
+**Proofs** (a fresh copy, `restore_cards_proof`, dropped after; pushes, the AI keys and the outside APIs blank, ONCE_FREEZE=1): cards-proof.js
+on every screen, `--port` the code before with cards off, `--also` this code with cards off (the season's games worked out once changes
+today's reads too), `--with` and `--kept` this code with every screen on: Home 196, the hub 204, sports results 136 (`--hidden=both`),
+the Games tab 1,208 (`--hidden=both`), the archive 604, episodes 604, a game's page 2,016, **every one byte for byte**, today's read
+never moving under it. The kept cards after them say what each screen made: Home's own look kept cards with no other part, the hub's
+added its own beside them. cards-misses.js 82 of 82 (its checks that asked a Home miss for the hub's and the episodes read's parts ask
+each screen's own miss now; new: the Games tab's miss keeps the hub's part, and the hub's, the Games tab's and Home's next looks are hits).
+cards-clock.js on a copy (`restore_cards_clock`, dropped after), every part and `--parts=home`, each with Home's sheet move said: 111 cards,
+0 changed early. card-versions.js didn't run: no trigger changed.
+
+**Left:** BACKLOG 515 (a season with a game being played: its cards made on every look); production's `[timing]` lines after the release.
+
 ## Step 4. Live nights (medium)
 
 **A correction to the first report:** it said phones could ask Vercel's network for a tiny number and leave the server alone. For a couch of
@@ -1137,9 +1220,109 @@ standalone output behind a flag, migrations out of the build script, `VERCEL_ENV
 on Vercel's edge, and time after the response for the 25 files that use `after()`. Proven by running the image on a restored copy and
 comparing answers. No move is planned; the hosts compared are in HOSTING.md, 2026-12-17.
 
+## Step 7. One ask for what changed (medium; the design, 2026-12-18, for the main session and the user to review)
+
+**In one line:** the phone keeps the versions it last read and asks one small question on a timer, "anything newer than these?", and
+re-reads only what moved. It replaces each screen's own poll, lets an unchanged answer be "not modified", and is what Step 4b's doorbell
+would carry later.
+
+**Why:** cards (Step 3) made a look cheap when nothing moved, but the phone still can't tell that nothing moved without a look. Each screen
+polls its own read on its own timer: the chat every 5 s hashes every message to say `unchanged`, the draft room builds the whole draft every
+4 s to say the same, and every query on screen is read again whenever the app comes back to the front (TanStack's refetch on focus, left on
+everywhere: query-provider.tsx makes a bare `QueryClient`). The versions that would answer "nothing moved" already exist: 0480's
+`league_versions`, `season_versions` and `user_versions` (a person's settings, seats, follows, shown games) and 0479's `room_versions` (a
+couch's night on a season, and the season's own row). 4a uses one of them for the night; this step uses all of them for everything.
+
+### The ask
+
+- **What the phone keeps.** Each read the server answers hands out, beside its answer, a ticket for what it was made from: the keys
+  (`u` you, `l:<game>`, `s:<season>`, `r:<season>.<couch>`), each key's version as read **before** the read's data (as cards read them, so a
+  write landing during the read moves a version above the one handed out), and the read's next moment (`next`: the earliest instant its
+  answer changes with nothing written, which cards already keep as `next_at` and 4a's reads as `next`). The ticket is HMAC-signed as 4a's is
+  (night.ts), so the ask checks a signature, never the session table, and nobody can ask about a game they don't play.
+- **The question.** `GET /api/changed?t=<ticket>&t=<ticket>...` with `If-None-Match: <the last answer's tag>`. The server reads every key's
+  version in one query (primary-key lookups across the four tables, `UNION ALL`, a missing row reading 0), and answers:
+  - **304 Not Modified**, no body, when nothing moved (the tag is a hash of the versions);
+  - else `{ moved: [keys], tag, next, live: [seasons] }`: the keys whose versions moved, the new tag, the earliest `next` still to come, and
+    the seasons with a sports game being played (cards.ts `live`: their lines are ESPN's, not versioned, so screens on them keep a timer).
+- **What the phone does.** One hook in the query provider gathers the tickets of the queries mounted. It asks: every 5 s while someone else
+  is in a room you're in (a chat open, a watch along or a draft with others on), every 15 s alone in one, every 60 s on any other screen,
+  never while hidden, once on coming back to the front (in place of refetch on focus), and at each `next`. It re-reads only the queries whose
+  keys moved (TanStack `invalidateQueries` by key). Each re-read hands out a fresh ticket.
+- **The server's cost of one ask.** A signature check (microseconds), one query of up to about forty rows by primary key (about 40 bytes a row
+  from Neon), and a hash. 4a's ask, the same work over one row, measured 2.4 ms of CPU locally (3.0 with the heartbeat and who's on), against
+  15 to 17 ms for the reads it stands in for; an ask over Home's thirty-odd keys should be 3 ms or so locally, roughly 30 to 45 ms on the
+  micro (production runs Home's parts 10 to 15 times slower than this machine). A 304 sends nothing back.
+
+### Every poll in the app (checked against the code, 2026-12-18) and what it becomes
+
+| Poll (where) | Every | Becomes |
+| --- | --- | --- |
+| Refetch on focus, every query (query-provider.tsx: TanStack's default) | each return to the app | **One ask on focus**; only moved queries re-read. The biggest saving: Home's own read (`me/home`) and every show tab's run again on each return today |
+| The show's chat (`GET /api/seasons/[id]/chat?…&v=`; data.ts useCouchChat) | 5 s | The ask on `r:<season>.<couch>` (0479 moves it on the show's chat); the chat read only when it moves |
+| Its badge (`/chat/unread`; useChatBadge) | 30 s (paused during a night) | The same key; the count read only when it moves (your own reads are your own writes: the phone re-reads after them, as now) |
+| The watch along (`/watch/[n]`), its calls (`/watch/[n]/calls`), together (`/together`), the night ask (`/api/night/[seasonId]/[n]`) | 5 s, 8 s, 3 s, 5/15/20 s | **Already 4a's ask**, on the same room key and the season's row: folded into this ask (the night route kept as an alias), its heartbeat (`beat=1`) and who's on (`on=1`) riding along as now |
+| The paused heartbeat (`POST /watch/[n]/session`) | 20 s for 10 min | Stays: it's a write (who's on). Rides on the ask as `beat=1` where the ask runs |
+| The draft room (`GET /api/seasons/[id]/draft?couch=&v=`; useSeasonDraft) | 4 s live, 15 s otherwise | The ask on the couch's draft games' `l:` keys and the season's `s:`; `next` the pick clock's deadline (an auto-pick is a write by whoever looks: the draft's own settle). A queue is your own write |
+| A sports league's room (`GET /api/sports/league/chat`; useLeagueRoom) and its badge (`/league/chat/unread`) | 5 s, 30 s | **Needs a version first**: 0479 leaves a league's chat out. A migration (0483 or the next free) gives each league room its own version row; then the ask |
+| The classic chat (`/api/leagues/[id]/chat?v=`), its unread (`/chat/unread?since=`), a game's state (`/api/leagues/[id]/state`), your actions (`/api/me/actions`) | 5 s, 15 s, 15 s, 30 s | Retired with the classic screens if they go first; else the ask (`l:`, `u`, and the league room's version above) |
+| The live view's games (`games?running=1`; useSeasonsGames) and calls (`/answers?league=`; useGamesQuestions, call-card.tsx) | 30 s, 20 s, 15 s | The ask on `l:` and `s:`; while the ask says the season is `live`, the timers stay as they are (a game being played is read from ESPN, unversioned), and the play-driven refetches stay |
+| A live score (`/api/sports/live/...summary`), `sports/now`, Reddit (`/api/reddit/game`, `/api/reddit/episode`) | 5 to 30 s, 15 s, 20 to 60 s | **Stay.** Outside data, shared at the edge: they cost the server little and no version of ours can say when ESPN or Reddit moves |
+| `sports/held` (useSportsHeld) | 5 min | The ask on `u` (`sports_shown` moves `user_versions`) |
+| `sports/watching` (useWatching) | 120 s, **not paused while hidden** | Needs a version (a person's place: `sports/places`), so until then it stays, paused while hidden (a fix of its own: BACKLOG 514) |
+| `sports/places` (`POST`), score-it's retry | 15 s, 60 s | Stay: a write, and a retry after a failure |
+| Jobs being waited on: the backstage's ways and asks, our scores, show changes, recaps, a roster, an episode's ask, a closed sheet's fill, `make?poll=1`, Start a game, a league's players, game words (ai-jobs.ts), the desk's polls, the preview's live story | 1 to 6 s, while the job runs | Stay: each stops by itself when its job ends, reads one small row, and waits on a job, not on what others write |
+
+Appendix B said only the chat, a league's room and watching together have a version: the draft (`?v=`), `make?poll=1`, the classic chat and
+the watch along (`since`, `rv`) have one too. Each of those is a hash the server works out by reading everything first, so it saves bytes,
+not work; this step's versions are counters the writes move.
+
+### What could go stale, and why it won't
+
+- **A write the screen reads.** Every key is moved by triggers at the write's commit (0480's one order: games, seasons, people), and a read
+  hands out versions read before its data, so a write after the read always moves a version above the ticket's. A screen's ticket names
+  only keys whose tables cover everything that read reads (Appendix A's audit, table by table, as each screen's cards were audited); a
+  read that reads something no key covers keeps its own poll until one does.
+- **The clock.** An answer that changes with nothing written (a lock, an airing, results turning final at noon, a draft's pick clock) is the
+  read's `next`, which the ask hands back and the phone keeps a timer for.
+- **Outside data.** ESPN's live lines and Reddit are never versioned: their own polls stay, and the ask's `live` keeps a screen's timer on a
+  season while a game on it is being played (cards.ts `live`'s own rule).
+- **Not versioned on purpose.** The others' marks (BACKLOG 508: a version per look on a game night would cost more than it saves), who's on
+  (`seen_at`: 4a's `on=1` every 30 s), and Appendix A's tables no screen reads from someone else (a waiver claim, a draft queue: your own
+  writes, which the phone follows with its own re-read).
+- **Not versioned yet.** A league's chat room, a person's notes (the bell), a person's place for `sports/watching`: each keeps its poll until
+  its migration (one, 0483 or the next free) gives it a key.
+- **A miss nobody foresaw.** Every screen re-reads at least every five minutes while it's in front (as cards cap a running game's at six
+  hours), so a key left out heals by itself; and `CHANGED_ASK=off` (as `NIGHT_ASK=off`) hands out no tickets, so phones poll as before.
+- **The versions switched off** (`CARDS_VERSIONS=off`, cards_versions): they stop moving, so the ask answers `off` and the phone goes back to
+  its polls until they're on again.
+
+### The doorbell later (Step 4b)
+
+The ticket's keys are what a push connection subscribes to: the doorbell rings with the keys that moved (never their content), and the phone
+does exactly what the ask's answer tells it today. With the doorbell down, the ask carries on, so 4b adds no second way to be right.
+
+### The order to build it in
+
+1. **7a, the server** (no screen changes): night.ts's ticket made general (keys, versions, `next`), `GET /api/changed` with its 304, each read
+   that moves over handing out its ticket, `CHANGED_ASK` to turn it off. Checks: for each screen moved over, a version-coverage check (each
+   key moves when any table its read reads is written: card-versions.js and room-versions.js already hold the trigger halves).
+2. **7b, the phone's one hook**: the query provider gathers tickets, asks on the cadence above, re-reads by key; refetch on focus turned off
+   only for queries holding a ticket.
+3. **7c, Home and every show tab on focus** (the biggest saving, nothing new to version), then **the show's chat and its badge**, then
+   **the draft room**, then **4a's night ask folded in** (the same answer, its route kept as an alias). Each behind the flag, each measured
+   with `cpu-cost.js visit` and a three-phone run in check-night-asks.js's way.
+4. **7d, the migration** (0483 or the next free; rehearsed on a Neon branch): a league room's version, notes into `user_versions`, a person's
+   place for `sports/watching`; then those polls move over.
+5. **7e, the live sports screens**: the ask's `live` keeps their timers for a game being played, versions the rest of the time.
+6. **7f, the classic screens' four polls**: retired with the classic screens, or moved over if those stay.
+
+**Decisions for the user:** the 60 s ask on screens with nobody else in a room (it could be focus-only, as Home is today), and the five-minute
+re-read cap. Nothing here changes what a screen shows.
+
 ## Order
 
-0, 1, 2, 3, 4; 6 after 2; 5 when it's needed. Each step ships and pays by itself.
+0, 1, 2, 3, 4; 6 after 2; 5 when it's needed; 7 after 3 and 4a (its versions are theirs). Each step ships and pays by itself.
 
 1 first because it's the smallest, and it shrinks what every later step reads, stores and sends. 2 before 3 because server starts and repeated
 reads are now the biggest cost, and one call per screen is where cards get read. 3 is the largest and needs the others' ground.
@@ -1270,7 +1453,7 @@ route; once a season in the home and the hub); schedules (ten routes); the sessi
 
 **Polls** (all stop while the app is hidden): the chat 5 s, its badge 30 s; the watch along 5 s, together 3 s, its calls 8 s; the draft room 4 s;
 a league's room 5 s; the live view's games 30 s and calls 20 s; a live sport's score 5 to 15 s and Reddit 20 s, kept at the edge;
-`sports/held` 5 min. Only the chat, a league's room and watching together have a version today.
+`sports/held` 5 min. Step 7's table has every poll in the code (2026-12-18), with what each would become.
 
 ## Appendix C. A stored roster's traps (Step 5, and 1b's script)
 
