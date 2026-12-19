@@ -520,7 +520,7 @@ watching ZT Survivor, Episode 4 (no Preview)", then a wait for a poster's `[data
 stops at its first step, the classic wizard's "Competitive" radio, which today's Start a game doesn't have. Bring each up to today's
 screens, or retire the one the new design replaced. [S · checks]
 
-**489. check-new-watch-along.js is behind the watch along's redesigns** (still open after the stats panel's session 10, which added Plays · Stats tabs to the sports view: the show watch along's piece takes it) (found 2026-12-18 with PLAN-settle-once step 4a; the same on
+**489. check-new-watch-along.js is behind the watch along's redesigns** (brought up to today's screens in the redesign's session 11, 2026-12-19: the Prime Time start's words and [data-start-who], Close letting go of the watch along's own hold, the end's Reveal first kept as the app's (How was it? waits for the reveal's GIF slide); check-watch-return.js reads the start's tag. Its run's result is in HANDOFF's session 11 entry) (found 2026-12-18 with PLAN-settle-once step 4a; the same on
 master's code). Its API half passes. Its browser half fails three checks on both: the end screen's "Reveal your scores first, no React with a
 GIF yet" (the end now offers Reveal Episode 4 and How was it?), "the screen let go" on Close (`window.__wake` has no "released"), and it stops
 at part 2's `[data-watch-left]`, gone since ad883994 (Rounds 2n and 2k), so watching together, the live airing and solo never run. Tonight's
@@ -2261,13 +2261,63 @@ foot. Not walked: Manage this game and game settings, a draft while it runs and 
 desk. [M · redesign]
 
 **566. The stats panel's leftovers** (the redesign lane, session 10: docs/design-round/stats-panel-critique.md, -pfd-eval.md,
--cold-read.md; redesign-map.md "Piece 3b"). A call waiting on you puts no due dot on Plays while you're on Stats (watch-stats.tsx
-LiveTabs); the watch along's team doors don't carry your pick's white rule (WatchStats passes no `yours`); a player in the team sheet
+-cold-read.md; redesign-map.md "Piece 3b"). Built in session 11: the due dot on Plays while you're on Stats, and your pick's white rule
+on the watch along's team doors. Still open: a player in the team sheet
 doesn't open their sheet (PlayerSheet wants a stats-table row); behind on your own clock the season figures are the current season's,
 not the season going in (a kept copy before kickoff); a redesign world with a replayed game, so the watch along's Stats can be shot
 mid-game on your own clock (the stand-in's live game has no plays); other sports' box maps (basketball first: matchup-game.ts maps
 football only); the 1-0 row's whole bar. The user's to overturn: Takeaways over Turnovers as row 3, View/Hide team stats over
 More/Fewer, the team key before kickoff, the last five and the last meeting off the matchup. [S-M · redesign]
+
+**567. Score it, typed: what the first build left** (the redesign lane, session 11: docs/design-round/watch-show-intent.md section 5,
+-critique.md, -pfd-eval.md, -cold-read.md; the round of 2026-12-11 in .session-loop/inputs/score-it/). Built: way in B, the reader
+(src/lib/game/score-read.ts), read-back cards (sure, a choice, a note, who?), notes as a chat kind (migration 0483). Open: tap a part of a
+read-back to swap a face or the moment in place (today you edit the words); the save's time slider (score-stages.tsx SaveTime) on the
+typed panel; **Track it?** after a note (the added-moments path: the feasibility ask, research from the next episode, the game maker's
+yes; never one person's say-so); the night's pattern after the episode ("your couch noted cried 4 times: track it?"); a typed bank of
+real lines with wrong-and-sure measured (the describe-bank pattern); notes as pins on the bar; the entry kinds the reader leaves to the
+chips (a tally's count, an amount, a vote's count, a face-off, places past first); a nickname the rulebook's aliases carry. From the critique's late design review (after the batch, listed not chased): the
+read-back steadier while typing (cards keyed by place, not words, so they update in place; aria-live once a read settles; the word being
+typed matched as a prefix, so "won immun" never shows Note it a keystroke before Score it); a save taking its read's own span (score-read
+offsets) rather than the first match of its words, read after the await; a couch note's own take-back once its toast is gone; Set it on
+the start opening the game's quick pick over it rather than leaving the start; the lock faces' names written (DESIGN: a face's name
+beside it); the saved time labelled beside a different head clock; the start's ways in anchored at the thumb on short starts; the end
+holding the night itself (what you scored, who watched with you, a couch line) rather than standings Tonight has. [M · redesign]
+
+**568. The watch along's shared parts, still in Lower Third's shapes** (the redesign lane, session 11: docs/design-round/watch-show-
+critique.md, 26/40). Shared by the show and the sports watch along, so a repaint of their own with both views shot: the Score it pill's
+12 px radius and no forward cut (show/live-view.tsx ScorePill), its waiting count as a Live Red badge (red is for live and leaving);
+the stack's fold rows, the cast rail and the landed plate at 12 px (ui/fold.tsx, live-cast-card.tsx, watch-along.tsx's landed plate with
+its hard-coded shadow, #121018 and white Undo: the toast's own Undo surface instead); fold.tsx's "mine" as a white block and its bounce
+and grid-template-rows motion; the stage chips' next one in a yellow outline (the chosen lift, the four on one connected panel); the
+back-in choices as three looks (one connected group; "Carry on" says where it'll land); from the late review: the chat box fully round,
+the stage chips on a panel of their own colour (they read as loose words on the typed panel), focus rings white where Prime Time's are the
+chyron line with its halo, the start and end layers not inert over the head (a screen reader reaches it), control edges under 3:1 (the
+pause and Ad break, Tonight's slots), tags in tracked normal-width caps where the Three Voices Rule gives them condensed caps, the cast
+rail's tribe bar under the name against the photo's foot edge elsewhere, the game marks' red and gold. [S-M · redesign]
+
+**569. Score it: adding a second one, or fixing a mistake, said before the tap; a stage that happens twice in an episode** (the user,
+2026-12-19 ~3:10 PM, relayed by the main session, verbatim: "For score it it's sometimes used to indicate if it's additive or replacing
+a score (fixing a mistake). Usecase: the finale of survivor had two separate immunity challenges, the app before did not let me state
+the two separate winners of two separate immunity challenges"). **Today** (the redesign lane, session 11): a one-answer kind (`order`,
+`group`, `one`, `save`, `faceOff`, `exactly`: src/lib/game/live-results.ts ONE_ANSWER) has one slot an episode, `${entry}:${moment}`, so a
+second Immunity winner is a split whose latest confirmed answer counts (`counting`): the first winner silently stops counting. Only the
+vote-out has instances (outSlot(entry, vote): Vote 1, Vote 2; score-stages.ts votesSeen). **Wanted:** (1) when a moment already has an
+entry tonight, the read-back (score-typed.tsx) and the stage sheet give the two outcomes as plain choices before the tap: "Another
+immunity · 2nd tonight" (adds) and "Replace Cristian" (fixes), equal when it can't tell, the likely one leading only when the episode's
+structure says so (a finale with two immunity stages), Undo after either; (2) the engine holds two of the same moment in one episode: the
+vote's instance generalised to every one-answer stage (`${entry}:${moment}:${k}`, Immunity 1 and Immunity 2 as the vote's are), the
+stages row and Tonight's slots repeating a stage once its first is seen, research's settled results checked for two winners of one
+moment in an episode (the finale) and the scoring counting each; (3) fixing someone else's entry follows community scoring's rules
+(the draft's most recent confirmed answer, the settle's final, people told of a change after final), the card saying whose it was
+("Replace Riley's Cristian"). Open engine limits, don't shrink the design. The story shows the finale: two immunity winners scored, and a
+mistaken winner replaced. **With it** (the user, ~3:25 PM, relayed, verbatim: "Also if someone wrote just "idol" they could mean: found
+immunity idol, gave it away, etc. they don't necessarily have to state the person, but when they pick the moment like "found immunity
+idol" we would then be prompted to select who. Otherwise did we wrote "kilby idol" we could assume the user meant kilby found an immunity
+idol, or kilby found an immunity idol, etc"): a moment typed with no one ("idol") offers the moments the word can mean (score-read.ts's
+`who` read carries its close choices, not only the best), and picking one asks who with the cast still in as faces, one tap, then Score it;
+a person never required in the typed line. Already built: "kilby idol" gives that person's likely moments as equal choices (the `pick`
+read), and a precise line is sure. A frame for "idol, then who" in 569's story. [M · redesign, engine]
 
 **545. A team's own total on the matchup screen ("Giants score more than 23?")** (the redesign lane, 2026-12-19, session 4: More
 ways to play left it out). The engine settles a game's total and its margin, never one side's score (answers.js standingIn's `final`

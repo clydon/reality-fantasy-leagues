@@ -432,9 +432,25 @@ Newest first. The plan or archive section named holds the detail.
   **The user settled the census's three (1:55 PM, "go with your recommendations on all three"):** one name per game (the game's own
   name, its kind only where a kind is chosen: a sweep in Home's piece); the couch's All games folds into Home's Games (Home's piece; its
   address redirects); Start a game's gallery is redesigned fresh in Prime Time, its own piece after Home (decisions.md).
-  **Next:** the show watch along in Prime Time (its start sheet in its show's colour and art: the census's restructure) with
-  check-new-watch-along.js brought up to today's screens (BACKLOG 489) and 566's quick ones; then Home (piece 4, with the name sweep and
-  All games folded in); then Start a game's gallery; then 5a-5e, shows first.
+  **Session 11, 2026-12-19: the show watch along in Prime Time, with Score it, typed, built.** The user, 2:45 PM (relayed): "Yes watch
+  along needs a look ... we have a 'score it' feature in progress that allows us to quickly live add player and game moments during show
+  watch alongs via free text". Every start is the show's own title card (its key art in full colour, EPISODE N, the state as one slanted
+  tag), each way in saying its outcome (Start with your TV, Join live · 7 min in), what locks first as each game's faces; the end without
+  yellow places, Reveal first. Score it, typed, way in B (the 2026-12-11 round's recommendation, chosen for the user; theirs to overturn):
+  the pill opens a box over the bar, read on the phone from the rulebook (src/lib/game/score-read.ts, no AI), one card a moment, yellow
+  only when sure, a choice when not, Note it for a moment no game tracks (a couch note: migration 0483, a 'note' chat kind, never points).
+  The round: redesign-map.md "Piece 3c"; docs/design-round/watch-show-*.md. The story: STORY_URL. check-new-watch-along.js brought up to
+  today's screens (BACKLOG 489: CHECK_RESULT). 566's two quick ones built. BACKLOG 567 (Score it typed's leftovers: Track it?, a part
+  tapped to swap, the time slider), 568 (the watch along's shared parts still in Lower Third shapes). No long checks ran: display, a chat
+  kind that never scores, and the start's words; nothing scores differently.
+  **First, next session: BACKLOG 569** (the user, ~3:10 PM, relayed): Score it says before the tap whether it adds a second one or fixes
+  a mistake, and an episode holds two of one stage (Survivor's finale had two immunity challenges): engine work (live-results.ts's
+  one-answer slot gains the vote's instance), then Score it typed's card and the stage sheet, and the finale in a story.
+  **The order from here** (the user, 2:45 PM, relayed; redesign-map.md "The order of the pieces"): Home (piece 4: shows keep the hero, the
+  strip's scope, the guide's sports rows, one name per game swept everywhere, the couch's All games folded into Home's Games with its
+  address redirecting); then Settings restructured against the grandma bar (the census's verdicts overruled); then game pages by game
+  type, most popular first (5a folds in); then 5b-5e; then a small homogeneity pass on Start a game (its structure kept); then the
+  sports season lineup.
   Noticed and left alone: the unit suite's game-spec round trip fails on a league in this lane's local database with settings fields
   the spec doesn't list (there at HEAD too); the dev scripts' `require` lint errors (outside the app's lint).
 

@@ -177,15 +177,26 @@ one matchup screen and a one-game mini-game lives inside it.
    who'd care see sports).
 3b. **The stats panel and the watch along** (the main session's order of 2026-12-19): one stats panel for a game's numbers in
    every state and the sports watch along's Stats tab, **built in session 10** ("Piece 3b" below); the show watch along in Prime Time next.
+3c. **The show watch along in Prime Time, with Score it, typed**: built in session 11 ("Piece 3c" below).
+
+**The order from here** (the user, 2026-12-19 2:45 PM, relayed by the main session: "Yes watch along needs a look, user settings also
+isn't very intuitive nor passes the grandma who can't open a pdf benchmark, ... also we need to make sure all game (or at the bare
+minimum the most popular game types) are well respected in the UI (meaning each tab and visual card in the game's view is intuitive and
+contain the proper game details a player would desire). We recently did a lot of refactoring to the create a game process so we'd just
+need a small pass on that to make sure the look is homogeneous."):
+
 4. **Home**: shows keep the hero (a sports to-do never takes it), the strip's scope (games you're in, tomorrow's too), the guide's
-   sports rows in sports words. Fixes 8.
-5. **The show screens against the same bar**, as the census set them ([census.md](census.md), session 9): 5a a show game's page (the
-   move and its words: Pool, Draft, the draft board), 5b a person's sheet, 5c Tonight's second screen, 5d the couch's All games, 5e
-   getting a show ready; then the repaints batch (white chosen toggles, kind names, legends). Start a game's gallery waits on the user's
-   pick of round 24.
-6. **The sports season lineup** (Season league, Best Ball): last, as casual-first ranks it ("the season-long lineup league last and
-   never pushed"). Walk it first with E3's NFL run (`node scripts/dev-test/e2e-play.js run --base=nfl --case=couch --pace=own` on the
-   2025 tape, then `look --mark=mid`); the stand-in league can't hold one.
+   sports rows in sports words (fixes 8); **one name per game** swept across every screen that names one (Games, Tonight, the strip,
+   the bell, cards and rows); **the couch's All games folded into Home's Games**, its address redirecting (the census's three answers).
+5. **Settings, restructured against the grandma bar**: the user says it fails it; the census's keep and repaint verdicts are overruled.
+6. **Game pages by game type, the most popular first**: each tab and card intuitive and holding the details a player wants. The
+   census's 5a (a show game's page: Pool, Draft/Outlast, the draft board; the Lineup page the benchmark) folds into this.
+7. **The census's 5b to 5e**: a person's sheet, Tonight's second screen, the couch's All games (folded into Home by then: what's left
+   of it), getting a show ready; then the repaints batch (white chosen toggles, kind names, legends).
+8. **Start a game: a small homogeneity pass**, so its look matches Prime Time; the create-a-game process was just refactored, so its
+   structure stays (this replaces "redesigned fresh").
+9. **The sports season lineup** (Season league, Best Ball): last, as casual-first ranks it. Walk it first with E3's NFL run
+   (`node scripts/dev-test/e2e-play.js run --base=nfl --case=couch --pace=own` on the 2025 tape, then `look --mark=mid`).
 
 ## What's open for the user
 
@@ -467,3 +478,39 @@ The story: https://claude.ai/artifact/QZe12ADvvLUbHuD1vfFWXj (frames in `.ui-atl
   over Turnovers, View/Hide team stats over More/Fewer, the team key, what left the matchup.
 - **Not reached this session**: the show watch along in Prime Time (its start sheet, the census's restructure) and check-new-watch-along.js
   (BACKLOG 489): the next session's, before Home.
+
+## Piece 3c, the show watch along in Prime Time, with Score it, typed (session 11, 2026-12-19)
+
+The story: STORY_URL (frames in `.ui-atlas/stories/watch-show/`, local; its spec `.ui-atlas/stories/watch-show-story.json`). The round,
+once each: Intent ([watch-show-intent.md](watch-show-intent.md)), PFD ([watch-show-pfd.md](watch-show-pfd.md)), Impeccable
+([watch-show-shape.md](watch-show-shape.md)), the build, the check (PFD [73/100, today 50](watch-show-pfd-eval.md); Impeccable [26/40](watch-show-critique.md); the
+[cold read](watch-show-cold-read.md); the slow filmstrip), one batch of fixes, one confirming look. Score it, typed's own round is the
+2026-12-11 one (`.session-loop/inputs/score-it/`), placed here as way in B.
+
+- **The start** (watch-along.tsx `StartFrame`, `StartPanel`, `TogetherStart`): the show's key art in full colour (the game page's
+  `Backdrop`), the show and season, EPISODE N, the state as one slanted tag; who's on it as faces; what locks first (each game by its
+  own name, your picks as cast photos on their tribe's edge, an unset one with the needs-you dot, Change as a small action:
+  live-games.ts `liveLocks` gains `faces`); one yellow way in saying its outcome (Start with your TV, Start with your TV at 8:00 PM, Join
+  live · 7 min in, Join Riley · 12 min in); until the episode's read is in, a wordless place (the slow filmstrip's finding). Back in
+  and together in the same frame.
+- **Watching**: the split and the chat as approved; the show's colour from the head's leading edge; your place on the bar white; the
+  head's buttons squared, Ad break's pressed state the chosen lift; the chat's couch lines on the panel with the name in the person's
+  colour, yours the chosen lift (live-chat.tsx, shared with sports); Tonight with nothing scored shows the night's stages as quiet
+  slots, each a door to scoring it.
+- **Score it, typed** (score-typed.tsx, src/lib/game/score-read.ts, tests/score-read.test.js): the pill opens a panel over the bar,
+  the box focused, tonight's stages as chips until something's typed; read on the phone from the rulebook's own words and a bank of
+  everyday ones; one card a moment; yellow Score it only on the first sure read, two or three equal choices when unsure, Note it for a
+  moment no game tracks ("No game scores this"), Who? when nobody's named; a save takes only its own words, the panel closing when
+  nothing's left; saves timed at the moment it opened. A couch note is a chat kind of its own (migration 0483), "NOTE Jelly cried · you".
+- **The end**: the art behind its head, YOUR NIGHT, each game a row with your place in the ink, "Not final yet · noon tomorrow", one
+  yellow, Reveal first where results wait.
+- **No Stats tab for shows**: the cast card's Faces · Stats already is the show's numbers at your moment.
+- **Tools**: the walker's route `w` (the start soon, aired, on air, back in, together; watching; Score it typed sure, a choice, two in
+  one line, noted; picked up at 12:00 with the couch's lines; a rewatch; the end), which moves the season's schedule, makes the night
+  (the rulebook, the couch's lines, a scored Immunity) and undoes its own lock-in, all put back after; check-new-watch-along.js and
+  check-watch-return.js on today's screens (BACKLOG 489).
+- **Next, first**: BACKLOG 569 (the user, ~3:10 PM: adding a second one or fixing a mistake said before the tap; an episode holding
+  two of one stage, the finale's two immunity challenges): engine work, the next session's first job.
+- **Open**: BACKLOG 567 (Score it typed: Track it?, a part tapped to swap, the time slider, the night's pattern, a typed bank), 568 (the
+  watch along's shared parts in Lower Third shapes), 566's rest. The cold read's words left for the user: the ads question ("a live
+  recording with ads", approved 2026-12-16), "Carry on · As if you never paused" (approved 2026-12-02), "Score it" itself.

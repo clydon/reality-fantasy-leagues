@@ -102,6 +102,7 @@ export function ScoreTyped({
     <div
       ref={box}
       data-score-typed
+      data-toast-floor
       role="dialog"
       aria-label="Score it"
       className="chat-in absolute inset-x-0 bottom-0 z-30 rounded-t-[14px] bg-card px-3 pt-3 shadow-sheet [--rise:10px]"

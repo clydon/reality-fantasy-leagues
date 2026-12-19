@@ -2201,6 +2201,7 @@ function StartPanel({ show, episode: n, saved, runtimeMs, onStart, onCarry, onSe
     };
   }, [locking, header.seasonId, show.couch?.id, n]);
   const shownLocks = locking ? (locks ?? []) : [];
+  const unsetLock = shownLocks.some((l) => !l.set.length);
   const ahead = onIt.filter((w) => w.at > 5000).sort((a, b) => b.at - a.at)[0] ?? null;
   const go = () => (soon && airAt != null ? onStart("live", 0, false, airAt) : live ? onStart("live", live.at, live.ad) : onStart("stream", 0));
   // Until the episode's own read is in, which way in fits isn't known (still to air, on now, aired): a wordless place, never a guess
@@ -2218,11 +2219,8 @@ function StartPanel({ show, episode: n, saved, runtimeMs, onStart, onCarry, onSe
             ? `Aired ${now - airAt < 3600_000 ? awayText(now - airAt) : `${Math.floor((now - airAt) / 3600_000)} h`} ago`
             : `Aired ${new Date(airAt).toLocaleDateString([], { month: "short", day: "numeric" })}`
           : null;
-  return (
-    <StartFrame data-watch-start={resume ? "back" : "start"} show={show} n={n} tag={tag} live={!!live && !resume} onClose={onClose}>
-      <OnItLine people={onIt} live={!!live} />
-      {!!shownLocks.length && (
-        <section data-start-locks className="mb-4">
+  const locksPanel = (above: boolean) => (
+        <section data-start-locks={above ? "above" : "below"} className={above ? "mb-4" : "mt-5"}>
           <p className="flex items-center gap-1.5 text-[12px] font-bold uppercase tracking-[0.08em] text-muted-foreground">
             <Lock className="size-3.5" aria-hidden />
             Locks when you start
@@ -2259,7 +2257,13 @@ function StartPanel({ show, episode: n, saved, runtimeMs, onStart, onCarry, onSe
             ))}
           </ul>
         </section>
-      )}
+  );
+  return (
+    <StartFrame data-watch-start={resume ? "back" : "start"} show={show} n={n} tag={tag} live={!!live && !resume} onClose={onClose}>
+      <OnItLine people={onIt} live={!!live} />
+      {/* What locks: above the start when a pick isn't set (PFD's fix: the commitment where the action is), else after it, so a
+          long list never pushes the start out of the first view. */}
+      {!!shownLocks.length && unsetLock && locksPanel(true)}
       {!known && !resume ? (
         <div aria-busy data-start-wait className="h-[52px] animate-pulse rounded-[3px] bg-card motion-reduce:animate-none" />
       ) : resume ? (
@@ -2278,6 +2282,7 @@ function StartPanel({ show, episode: n, saved, runtimeMs, onStart, onCarry, onSe
           )}
         </>
       )}
+      {!!shownLocks.length && !unsetLock && locksPanel(false)}
       {/* Your own clock only: the live airing has its ads. */}
       {known && !soon && (resume ? resume.mode !== "live" : !live) && ads && <div className="mt-5">{ads}</div>}
       {known && !soon && !resume && (

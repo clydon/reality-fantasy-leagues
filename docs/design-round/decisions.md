@@ -2810,3 +2810,27 @@ The user, 2026-12-19 1:55 PM, verbatim (relayed by the redesign lane's main sess
   the Stats tab hides the field strip so the panel fits above the seam.
 - **Season averages ride the provider's cache, not the live proxy** (it re-asks every 4 s): the seed's "live proxy's keep-list" item
   became espn.ts `teamSeason` + cache.ts (12 h), on the matchup read.
+
+## 2026-12-19 · Piece 3c: the show watch along in Prime Time, with Score it, typed
+
+- **Every start is the show's own title card** (watch-show-intent.md, -pfd.md R1-R5): the key art in full colour as the field, the show
+  and season, EPISODE N, the state as one slanted tag (Airs, Aired, On air, You left at, Together) in the same place every time.
+- **Each way in says its outcome**: Start at 8:00 PM (still to air), Start from 0:00, Join live · 7:26 in, Join Riley at 12:30, Carry on;
+  never one "Start Episode 6" for three different things. Until the episode's own read is in, a wordless place (the slow filmstrip).
+- **What locks shows your picks as faces** (cast photos on their tribe's edge, each game by its own name, Change as a small action); a
+  secret role's show (the Traitors) never colours a face (live-games.ts facesOf).
+- **Score it, typed is way in B** (chosen for the user as the 2026-12-11 round recommended; the user's to overturn): the pill opens a
+  panel over the bar with the box focused; tonight's stages as chips until something's typed; one read-back card a moment, read on the
+  phone from the rulebook's own words (score-read.ts, no AI, nothing sent). Yellow only when sure; two or three equal choices when not;
+  Note it for a moment no game tracks; "Who?" when nobody's named; chat when no one's named. The box covers the chat box while it's open,
+  so there's one text box on screen (the round's assumption, kept).
+- **A couch note is its own chat kind** (migration 0483, 'note'): its words, at its moment, reaching the couch as a comment does,
+  never a result and never points. Track it? (a note becoming a tracked moment through the added-moments path with the maker's yes) is
+  handed on.
+- **No Stats tab for shows**: the cast card's Faces · Stats is the show's numbers at your moment (W3/W7); a tab would copy it.
+- **The end asks for Reveal first** where results wait (BACKLOG 489): the reveal has its own GIF slide, so How was it? shows only where
+  there's nothing to reveal. Your place there is in the ink, never yellow; "Couch draft · final by noon" is a tag, not a sentence.
+- **Tonight with nothing scored shows the night's stages as quiet slots** (REWARD –:––), each a door to scoring it; no sentence (the
+  main session's catch).
+- **The chat's couch lines** (shared with the sports view): the panel, the name in the person's colour; yours the chosen lift. Never the
+  chyron's tint (yellow is only the move).
