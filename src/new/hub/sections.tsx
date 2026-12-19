@@ -304,7 +304,7 @@ export function UpNext({ home, show, couch }: { home: Home; show: HomeShow; couc
     plate = { tag: tagOf(up.number), tone: "set", title: `All set for ${tagOf(up.number, "short")}`, line: own ? "Change anything until you start" : setLine, to: href };
   } else if (!playing && joinHere) {
     // In no game on the show and one of the couch's takes you (Home's round): the join, on its page (piece 3's JoinStart).
-    plate = { tag: up ? tagOf(up.number) : "Join", tone: "set", title: `Join ${ownName(joinHere)}`, line: null, to: paths.gamePage(show.seasonId, joinHere.leagueId) };
+    plate = { tag: up ? tagOf(up.number) : "Join", tone: "due", title: `Join ${ownName(joinHere)}`, line: null, to: paths.gamePage(show.seasonId, joinHere.leagueId) };
   }
   const head = game ? null : reveal ? tagOf(reveal.episode) : up ? tagOf(up.number) : null;
   // The season line, unless it only repeats the name (a sport's game: "Cowboys at Eagles, Nov 17").
@@ -318,9 +318,9 @@ export function UpNext({ home, show, couch }: { home: Home; show: HomeShow; couc
       : otherShow
         ? paths.show(otherShow.seasonId)
         : href;
-  // "+1 · Pool Party": how many more, and the next one's game by its own name (Home's round).
+  // "Also Pool Party": the next move's game by its own name (Home's round); never "+N", which means points (PFD R14).
   const nextMove = due.find((m) => m !== move && (here(m) || elsewhere.includes(m)));
-  const moreWords = `+${more}${nextMove ? ` · ${nextMove.leagueName}` : ""}`;
+  const moreWords = nextMove ? `Also ${nextMove.leagueName}${more > 1 ? ` and ${more - 1} more` : ""}` : `${more} more ${more === 1 ? "move" : "moves"}`;
   // A long name (past 14 letters) at 34 px, DESIGN.md's title card rule.
   const long = name.length > 14;
   return (
@@ -364,7 +364,8 @@ export function UpNext({ home, show, couch }: { home: Home; show: HomeShow; couc
             {live && <i className="size-1.5 animate-pulse rounded-full bg-current motion-reduce:animate-none" aria-hidden />}
             {reveal ? "Results are in" : live ? "On now" : "Up next"}
           </span>
-          <span className="text-[13px] font-semibold text-white [text-shadow:0_1px_6px_rgba(0,0,0,.6)]">{[season, head].filter(Boolean).join(" · ")}</span>
+          {/* One episode in the hero (PFD R1): the plate's own when it names one. */}
+          <span className="text-[13px] font-semibold text-white [text-shadow:0_1px_6px_rgba(0,0,0,.6)]">{[season, plate && plate.tag !== head ? null : head].filter(Boolean).join(" · ")}</span>
         </div>
         {game ? (
           <h2 className="type-caption mt-auto text-[26px] [text-shadow:0_2px_20px_rgba(0,0,0,.5)]">
@@ -387,7 +388,8 @@ export function UpNext({ home, show, couch }: { home: Home; show: HomeShow; couc
         )}
         {!reveal && t != null && !live && (
           <div className="type-caption -mt-1.5 text-[20px] tracking-[0.02em]" data-upnext-when>
-            {calmWhen(t, now)}
+            {/* The day and time, no countdown beside it (PFD R1: each time once, in one form). */}
+            {airTime(t)}
           </div>
         )}
         {plate && (

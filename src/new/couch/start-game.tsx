@@ -349,6 +349,8 @@ function JoinIn({ couchId, onListed, onReady }: { couchId: string; onListed: (ev
   const cg = useCouchGames(couchId, true, { calls: true });
   const ji = useJoinIn(couchId);
   const now = useNow();
+  const noSports = useHome().data?.sports === false;
+  const [sportsOpen, setSportsOpen] = useState(false);
   const matchups = ji.data?.matchups ?? [];
   const key = matchups.map((m) => m.event).join(",");
   useEffect(() => onListed(new Set(key ? key.split(",") : [])), [key, onListed]);
@@ -370,6 +372,9 @@ function JoinIn({ couchId, onListed, onReady }: { couchId: string; onListed: (ev
   const seasons = (cg.data?.seasons ?? []).filter((x) => x.games.some((g) => !g.sport && takes(g)));
   const longer = games.filter((g) => g.sport && !g.event && takes(g) && (!g.kickoff || Date.parse(g.kickoff) > now - 4 * 86_400_000));
   const yours = <YourGames couchId={couchId} games={games} seasons={cg.data?.seasons ?? []} now={now} />;
+  // Someone with no team and no sports game (the home's `sports`): the couch's sports fold into one closed row (Home's round: the couch
+  // shielded from sports, a way in kept).
+  const shielded = noSports && (matchups.length > 0 || longer.length > 0);
   if (!seasons.length && !matchups.length && !longer.length) return yours;
   const art = new Map((cg.data?.seasons ?? []).map((x) => [x.seasonId, x]));
   const who = (g: JoinGame) => (
@@ -417,6 +422,15 @@ function JoinIn({ couchId, onListed, onReady }: { couchId: string; onListed: (ev
             </div>
           </div>
         ))}
+        {shielded && !sportsOpen && (
+          <button type="button" data-play-sports onClick={() => setSportsOpen(true)} className="nd-press flex min-h-[52px] w-full items-center gap-3 border-y border-border text-left">
+            <b className="flex-1 text-[16px] font-semibold">Sports</b>
+            <span className="text-[13.5px] text-muted-foreground">{matchups.length + longer.length}</span>
+            <ChevronRight className="size-5 flex-none rotate-90 text-muted-foreground" aria-hidden />
+          </button>
+        )}
+        {(!shielded || sportsOpen) && (
+        <>
         {/* What a row is for, said once over them (the cold read: a matchup alone read as a TV listing, or a bet between two people). */}
         {matchups.length > 0 && <h4 className="type-caption -mb-1.5 text-[15px] tracking-[0.04em] text-muted-foreground">Pick who wins</h4>}
         {matchups.length > 0 && (
@@ -441,6 +455,8 @@ function JoinIn({ couchId, onListed, onReady }: { couchId: string; onListed: (ev
               )
             )}
           </div>
+        )}
+        </>
         )}
       </div>
     </section>

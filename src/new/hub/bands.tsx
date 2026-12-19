@@ -23,7 +23,7 @@ import { ShowArt } from "../ui/show-bar";
 import { openWatching } from "../watching/sheets";
 import { epName, showWords } from "@/lib/game/show-words";
 import { usePracticeShows } from "../tour/practice-shows";
-import { FinishedFold, finishedFor, GamesMark, nudgeShow, shelfOrder, showOfMove } from "./sections";
+import { FinishedFold, finishedFor, GamesMark, nextShow, nudgeShow, shelfOrder, showOfMove } from "./sections";
 import { openStartGame } from "../couch/start-game";
 import { LeagueCard, useLeagueCards } from "./league-cards";
 
@@ -57,7 +57,9 @@ export function ShowBands({ home, couch, hub }: { home: Home; couch: Couch | nul
   const shows = shelfOrder(mine.filter((s) => !finishedFor(home, couch, hub, s)));
   const finished = shelfOrder(mine.filter((s) => finishedFor(home, couch, hub, s)));
   const [open, setOpen] = useState(false);
-  const due = new Set(home.moves.map((m) => showOfMove(home, m)?.seasonId).filter(Boolean));
+  // A show's band dots its due move, except the hero's (Home's round, PFD R17: the hero names it, once a view).
+  const hero = nextShow(home)?.seasonId;
+  const due = new Set(home.moves.map((m) => showOfMove(home, m)?.seasonId).filter((id) => id && id !== hero));
   // TV shows first, by their next episode (a stable sort: ties keep the shelf's order); then sports, a card a league
   // (docs/PLAN-sports-couch.md A2: hub/league-cards.tsx), by the league's name, its teams by name inside (the user, 2026-11-22:
   // "sports last, then sorted by league, then alphabetical on team name"). The bands wait for the
