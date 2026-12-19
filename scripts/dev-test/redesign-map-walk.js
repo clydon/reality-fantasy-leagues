@@ -20,6 +20,7 @@
 //      people can't hold a season league; its NFL twin is E3's `--base=nfl` run on the 2025 tape)
 //   e  at a glance: a show from Home (its Tonight, a game's page), Start a game for a sport and a show, the guide, the bell,
 //      settings and the couch switcher
+//   p  piece 2, the slate: the week's Pick'em page (top, down, further), the league's schedule, a game before, on and final
 //   s  the sweep: every main screen's first view (a show's Tonight, game page, Episodes, a reveal, Chat; Home, the guide, Start a
 //      game, settings, couches; a sports league, the matchup pre, live and final): a look's before and after on the same frames
 require("dotenv").config({ path: ".env.local", quiet: true });
@@ -253,6 +254,18 @@ const ROUTES = {
   },
   // The app-wide sweep (session 5, Prime Time in: the look's tokens change every screen at once): each main screen's first view, shows
   // first, then the hub, then a sports league and the matchup, for a before and after on the same frames.
+  p: {
+    title: "piece 2, the slate: the week's Pick'em page (your line, the standings, a row a game) and the league's schedule cards",
+    steps: [
+      { id: "slate", say: "Open the week's Pick'em", do: (c) => c.goto(`/show/${WORLD.games.week.seasonId}/game/${WORLD.games.week.leagueId}`) },
+      { id: "slate-down", say: "Look down the slate", do: (c) => c.scroll(700) },
+      { id: "slate-more", say: "Keep looking", do: (c) => c.scroll(700) },
+      { id: "schedule", say: "The league's schedule (its cards open the game, never pick)", do: (c) => c.goto("/league/football/zt-scf/schedule") },
+      { id: "matchup-pre", say: "A game before kickoff (Cowboys at Giants)", do: (c) => c.goto(`/league/football/zt-scf/game/${E.CG}`) },
+      { id: "matchup-live", say: "A game on (Eagles at Jets): its stats before the locked picks", do: (c) => c.goto(`/league/football/zt-scf/game/${E.EJ}`) },
+      { id: "matchup-final", say: "A final (Bills at Chiefs): the loser faded", do: (c) => c.goto(`/league/football/zt-scf/game/${E.BK}`) },
+    ],
+  },
   s: {
     title: "The sweep: every main screen's first view (a show's Tonight, game page, Episodes, a reveal, Chat; Home, the guide, Start a game, settings, couches; a sports league, the matchup)",
     steps: [

@@ -6,6 +6,9 @@
 //
 //   node scripts/dev-test/matchup-filmstrip.js [--who=alex] [--events=96281,96250,96251] [--league=football/zt-scf] [--slow=15000]
 //        [--scores=shown|held] [--width=390] [--world=.ui-atlas/redesign-map/world.json] [--out=.ui-atlas/stories/matchup-film]
+//        [--page=/show/<season>/game/<league>,...] [--hold=<a regex of the reads to hold>]
+//   --page films any page instead (piece 2's slate: --page=<the week's Pick'em> --hold="/api/seasons/[^/]+/answers|/api/sports/week"),
+//   holding the reads --hold names (default: the matchup's).
 //
 // Needs redesign-map-world.js up (its stand-in ESPN's header and its people) and the app at BASE. zt_nd people only; writes nothing
 // but its frames (and, with --scores, that person's own Sports scores setting, as the walker sets it).
@@ -22,6 +25,8 @@ const W = Number(arg("width", "390"));
 const LEAGUE = arg("league", "football/zt-scf");
 const OUT = arg("out", path.join(".ui-atlas", "stories", "matchup-film"));
 const WORLD = JSON.parse(fs.readFileSync(arg("world", path.join(".ui-atlas", "redesign-map", "world.json")), "utf8"));
+const PAGES = arg("page", "") ? arg("page", "").split(",") : null;
+const HOLD = new RegExp(arg("hold", "/api/sports/matchup(/game|/couch)?\\?"));
 const EVENTS = arg("events", [WORLD.events.BK, WORLD.events.EJ, WORLD.events.CG].join(",")).split(",");
 const SCORES = arg("scores", "");
 const FRAMES = [1, 4, 10];
@@ -52,17 +57,17 @@ const visibleText = (p) =>
   });
   if (SCORES) await p.request.put(`${BASE}/api/me/profile`, { data: { hideSportsScores: SCORES === "held" }, headers: WORLD.headers });
   // The screen's own reads, held: each answer waits SLOW ms before it's let through.
-  await p.route(/\/api\/sports\/matchup(\/game|\/couch)?\?/, async (route) => {
+  await p.route(HOLD, async (route) => {
     await new Promise((r) => setTimeout(r, SLOW));
     await route.continue().catch(() => {});
   });
   let failed = 0;
-  for (const event of EVENTS) {
-    const dir = path.join(OUT, `${WHO}-${event}`);
+  for (const [i, event] of (PAGES ?? EVENTS).entries()) {
+    const dir = path.join(OUT, PAGES ? `${WHO}-page${i + 1}` : `${WHO}-${event}`);
     fs.rmSync(dir, { recursive: true, force: true });
     fs.mkdirSync(dir, { recursive: true });
     const t0 = Date.now();
-    await p.goto(`${BASE}/league/${LEAGUE}/game/${event}`, { waitUntil: "commit" });
+    await p.goto(PAGES ? `${BASE}${event}` : `${BASE}/league/${LEAGUE}/game/${event}`, { waitUntil: "commit" });
     const seen = [];
     for (const s of FRAMES) {
       await p.waitForTimeout(Math.max(0, s * 1000 - (Date.now() - t0)));
