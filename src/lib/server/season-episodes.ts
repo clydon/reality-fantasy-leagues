@@ -719,7 +719,7 @@ export interface CatchUpMany {
  * episode `n` in every game asked for, at once. Every game is checked first, each alone: one there already needs nothing and is asked
  * nothing (where you are on the show moves on to it if its view is behind: catchUpMarks); one that refuses (not yours, caught up, out of
  * turn, its results not in, a team to pick or a draft together first) moves none of them. Each is then written in turn (reveal.ts
- * markRevealed; linked games move together, so the later ones are often there already). A write that fails part way leaves the others
+ * markRevealed; linked games outside the write move with them, never one inside it: each is its own). A write that fails part way leaves the others
  * revealed: they come back in `reveals` and the rest in `failed`, so asking again for the same episode finishes them (one already there
  * only answers its beats). A game whose view still falls short of the episode after because a seat you share is behind (teamBehind) is
  * in `failed`, with why.
@@ -765,9 +765,13 @@ export async function catchUpRevealMany(user: SessionUser, seasonId: string, cou
   // reading as in: refuseHole, 2026-12-15).
   for (const h of todo) if (lacksEpisode(h, n)) throw new HttpError(409, `Episode ${n}'s results aren't in yet${where(h)}`);
   if (behind) await showCatchesUp(user, seasonId, n);
+  // Each game asked for is written by its own markRevealed, so none carries into another (revealAcrossGroup's skip, with the games that
+  // couldn't be read): a carry into one whose write breaks failed the game carrying it, its own write done, and named the broken one
+  // revealed (the review of the three asks, finding 2). The others linked to them still move with them.
+  const asked = todo.map((h) => h.game.leagueId);
   for (const h of todo) {
     try {
-      await markRevealed(user, h.game.leagueId, h.playerId, n, false, unread);
+      await markRevealed(user, h.game.leagueId, h.playerId, n, false, [...unread, ...asked.filter((id) => id !== h.game.leagueId)]);
     } catch (e) {
       // A refusal here (the game changed since the check) says why, and asking again won't help; anything else may.
       if (!(e instanceof HttpError)) console.error(`[catchup] ${h.game.leagueId}:`, e);

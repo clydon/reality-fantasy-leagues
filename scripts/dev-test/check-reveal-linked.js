@@ -24,6 +24,8 @@
 // catching up in a game at live pace, with their own-pace games behind holding where they are on the show, gets the beats, never that.
 // The final review (2026-12-18, finding 4): a game whose read fails (its stored cast broken) is in the write's failed, to try again,
 // and the others reveal (the whole write was a 404, "You don't play that game here"); the others' reveal never carries into it.
+// The review of the three asks (2026-12-19, finding 2): a game whose state write breaks (a zt trigger refusing its UPDATE, dropped
+// after), last in the write, is the one in failed; the first game's carry into it failed the first, its write done.
 // The review of the final fixes (2026-12-19): with the first game at live pace, alex catching up there in step with the others, the
 // games read says which games its catch-up carries (catchUp.along: it said nothing at live pace, so the ask named that game alone) and
 // its write moves exactly those (finding 2); the Games tab through cards (CARDS_GAMES=on, in this process) says every catch-up's along
@@ -191,6 +193,28 @@ async function main() {
           { status: r.status, error: r.body?.error, revealed: others, failed: r.body?.failed, ids, marks: at }
         );
       } finally {
+        await putBack(kept6);
+      }
+
+      // The review of the three asks (2026-12-19), finding 2: a game whose state write breaks (a trigger refusing its UPDATE, last in the
+      // list) is the one in failed, to try again; the games before it reveal. The first game's reveal carried into it and broke there,
+      // so the first was "Couldn't reveal it" though its write was done, and the broken one came back revealed.
+      kept6 = await statesOf();
+      const BREAK = "zt_break_state_write";
+      try {
+        await pool.query(`CREATE OR REPLACE FUNCTION ${BREAK}() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'zt: this game''s state write breaks'; END $$`);
+        await pool.query(`CREATE TRIGGER ${BREAK} BEFORE UPDATE OF state ON leagues FOR EACH ROW WHEN (OLD.id = '${ids[2]}'::uuid) EXECUTE FUNCTION ${BREAK}()`);
+        r = await all(7);
+        const at = await Promise.all(ids.map(markOf));
+        const revealed = r.body?.reveals?.map((x) => x.leagueId).sort();
+        check(
+          r.status === 200 && JSON.stringify(revealed) === JSON.stringify([ids[0], ids[1]].sort()) && r.body.failed?.length === 1 && r.body.failed[0].leagueId === ids[2] && r.body.failed[0].retry === true && at[0] === 7 && at[1] === 7,
+          "a game whose state write breaks, last in the write: it alone in failed, to try again; the games before it reveal Episode 7",
+          { status: r.status, error: r.body?.error, revealed, failed: r.body?.failed, ids, marks: at }
+        );
+      } finally {
+        await pool.query(`DROP TRIGGER IF EXISTS ${BREAK} ON leagues`);
+        await pool.query(`DROP FUNCTION IF EXISTS ${BREAK}()`);
         await putBack(kept6);
       }
 
