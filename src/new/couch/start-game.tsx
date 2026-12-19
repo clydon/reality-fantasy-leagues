@@ -155,7 +155,7 @@ const labelOf = (s: HomeShow) => `${s.show.name.replace(/\s*\([^)]*\)\s*$/, "").
  * (This game, the draft first), and under it, quieter, every game of theirs left (a game over their games). Nothing when it has no
  * game to come.
  */
-function TeamRows({ t, couchGames }: { t: FollowedTeam; couchGames: { seasonId: string | null; archived?: boolean }[] }) {
+function TeamRows({ t }: { t: FollowedTeam }) {
   const sched = useTeamSchedule(t.league, t.id);
   const s = sched.data;
   const now = useNow();
@@ -546,7 +546,7 @@ function PickShowSheet({ open, couchId, practice, onOpenChange }: { open: boolea
             <SectionHead>Your teams</SectionHead>
             <div>
               {teams.map((t) => (
-                <TeamRows key={`${t.league}:${t.id}`} t={t} couchGames={couch?.games ?? []} />
+                <TeamRows key={`${t.league}:${t.id}`} t={t} />
               ))}
             </div>
           </section>
