@@ -5,12 +5,12 @@ import { Check, Lock } from "lucide-react";
 import { answersApi, type MatchupCouchGame, type MatchupGame, type MatchupTeam } from "../../data";
 import { Avatar } from "../../ui/bars";
 import { toast } from "../../ui/toast";
-import { TeamMark } from "../parts";
 import { periodOf } from "../scorebug";
 import { clockOf, dayOf } from "../scores";
 import { usePickWriters, type Moment } from "./model";
 import { teamsClose } from "./split-bar";
 import { recordWords, teamField } from "../team-field";
+import { HalfLogo } from "../team-half";
 
 // The matchup's hero (docs/design-round/matchup-spec.md: the matchup head, a pick row and the couch's picks, which before kickoff are one
 // thing: the two teams ARE the pick, so each team is said once). Two sides facing, each its mark, name and record (a result: held, none),
@@ -83,27 +83,28 @@ function Side({ t, side, league, faces, recordShown, state, mine, ball, busy, ta
   const away = side === "away";
   const dim = state === "lost";
   const rule = mine ? (state === "won" ? "bg-good" : "bg-white") : null;
-  const field = state === "picked" || (state === "won" && mine) ? "lit" : state === "lost" && !mine ? "lost" : "rest";
+  // The loser of a final fades, yours too (the user, 2026-12-19: "if someone wins, their team is faded"): yours keeps its rule and tab.
+  const field = state === "picked" || (state === "won" && mine) ? "lit" : state === "lost" ? "lost" : "rest";
+  // The two fields blend where they meet (the user: "split by a gradient (the colliding middle being the team colors)"): the away
+  // field runs 36px past the middle under the home one, which fades in over 72px.
+  const blend = "linear-gradient(90deg, transparent 0, #000 72px)";
   const body = (
     <>
       <span
         aria-hidden
         className="absolute inset-y-0 transition-[background-color] duration-200 ease-out motion-reduce:transition-none"
-        style={{
-          background: teamField(t.color, field, step),
-          [away ? "left" : "right"]: 0,
-          width: "calc(100% + 8px)",
-          clipPath: away ? "polygon(0 0, 100% 0, calc(100% - 16px) 100%, 0 100%)" : "polygon(19px 0, 100% 0, 100% 100%, 3px 100%)",
-        }}
+        style={{ background: teamField(t.color, field, step), [away ? "left" : "right"]: 0, width: "calc(100% + 36px)", ...(away ? {} : { maskImage: blend, WebkitMaskImage: blend }) }}
       />
-      {rule && <span aria-hidden data-matchup-rule className={`absolute inset-x-0 top-0 z-[1] h-[3px] ${rule}`} style={away ? { right: -8, clipPath: "polygon(0 0,100% 0,calc(100% - 1px) 100%,0 100%)" } : { left: -5 }} />}
+      {/* The team's logo, half of it, at the outer edge, fading into its colour (team-half.tsx). */}
+      <span aria-hidden className="absolute inset-x-0 top-0 bottom-[52px] overflow-hidden">
+        <HalfLogo league={league} id={t.id} abbr={t.abbreviation} edge={away ? "left" : "right"} size={188} faded={dim} />
+      </span>
+      {rule && <span aria-hidden data-matchup-rule className={`absolute inset-x-0 top-0 z-[1] h-[3px] ${rule}`} />}
       {tab && <YourTab tab={tab} away={away} />}
-      <span className={`relative flex h-full flex-col ${away ? "items-start pl-4 pr-12 text-left" : "items-end pl-12 pr-4 text-right"} pt-5`}>
-        <span className={`flex items-center gap-2 ${away ? "" : "flex-row-reverse"} ${dim ? "opacity-60" : ""}`}>
-          <TeamMark abbr={t.abbreviation} color={t.color} size="sm" team={`team:${league}:${t.id}`} />
-          {ball && <span aria-label="Has the ball" className="size-2 rounded-full bg-white" />}
-        </span>
-        <span className={`type-caption mt-2.5 text-[30px] leading-[0.92] text-white [text-shadow:0_1px_2px_rgba(0,0,0,.35)] ${dim ? "opacity-60" : ""}`}>
+      {/* The name toward the middle, on the colour; the logo holds the outer edge. */}
+      <span className={`relative flex h-full flex-col ${away ? "items-end pl-14 pr-3.5 text-right" : "items-start pl-3.5 pr-14 text-left"} pt-9`}>
+        <span className={`type-caption text-[30px] leading-[0.92] text-white [text-shadow:0_1px_3px_rgba(0,0,0,.5)] ${dim ? "opacity-60" : ""}`}>
+          {ball && <span aria-label="Has the ball" className={`inline-block size-2 -translate-y-1.5 rounded-full bg-white ${away ? "mr-1.5" : "order-last ml-1.5"}`} />}
           {t.name}
           {state === "won" && <Check className="ml-1 inline size-6 -translate-y-0.5 stroke-[3.5] text-white" aria-label="Won" />}
         </span>
@@ -113,7 +114,8 @@ function Side({ t, side, league, faces, recordShown, state, mine, ball, busy, ta
       </span>
       {/* The couch on this side, on a dark band at the field's foot so small names hold on any team's colour. */}
       <span data-matchup-faces={t.id} className={`absolute inset-x-0 bottom-0 flex min-h-[52px] flex-col justify-center gap-1 bg-black/35 py-1.5 ${away ? "items-start pl-4 pr-10" : "items-end pl-10 pr-4"}`}>
-        <span className={`flex gap-1 ${away ? "" : "flex-row-reverse"} ${dim ? "opacity-60" : ""}`}>
+        {/* Faces in the names' order on both sides (PFD: the home side's ringed face sat outermost while its names read "You" first). */}
+        <span className={`flex gap-1 ${dim ? "opacity-60" : ""}`}>
           {faces.slice(0, 4).map((f) => (
             <span key={f.userId} className={`roll-in relative rounded-[3px] ${f.you ? "outline-2 outline-offset-1 outline-white" : ""}`}>
               <Avatar id={f.userId} name={f.name} size={22} />

@@ -153,9 +153,10 @@ export function MatchupScreen({ league, event }: { league: string; event: string
               )}
             </div>
           )}
-          {/* Once it's begun, the couch's other picks right under the moment's control (PFD's round 2: they take the line score's place
-              in the first view): locked, how the total's going, then each one's result. */}
-          {m.moment !== "pre" && more}
+          {/* At the final, how the picks went leads (the result, then each one's outcome), the box after. While it's on, the game's own
+              stats lead (the user, 2026-12-19: "Don't forget ... current game stats"; the picks are locked then, and the stats are what
+              changes): the last play, the line score, team stats and leaders, then the locked picks and how each is going. */}
+          {m.moment === "final" && more}
           {m.moment === "live" && !m.held && <LastPlay g={g} />}
           {begun && !m.held && g.sides.some((s) => s.lines.length > 0) && (
             <div className="mt-6 px-4">
@@ -172,6 +173,7 @@ export function MatchupScreen({ league, event }: { league: string; event: string
           {m.held ? null : (
             <MatchupInsight g={g} m={m.matchup} league={league} moment={m.moment} held={m.held} recordsHeld={recordsHeld} onShow={() => setAsking(true)} onShowRecords={() => setRecords(true)} showing={showing} />
           )}
+          {m.moment === "live" && more}
           {m.moment !== "pre" && games}
           <div className="mt-8 border-t border-border">
             {/* Before kickoff it's in More picks' fold (More ways to play), when that draws. */}

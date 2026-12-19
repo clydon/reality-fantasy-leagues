@@ -11,6 +11,7 @@ import { useWithRoles } from "../sports/faces";
 import { CallPage } from "../sports/call-page";
 import { sportsTitle } from "@/lib/sports/game-title";
 import { SportGameCard, SportHowItPlays, SportPicks, sportOneQuestion } from "../sports/sport-game-page";
+import { SlatePage, slateQuestion } from "../sports/slate";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { ChevronRight } from "lucide-react";
@@ -254,7 +255,9 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
   const sportQ = sportTitle && sportLeague && singleGame ? sportOneQuestion(asks) : null;
   // BACKLOG 471, 10: a sport's draft on one game (the Game-night draft): the game itself under your place, its score and clock live
   // (held as the spoiler shield holds it) and its watch along, in the place of the card that said "Under way · Game 1".
-  const sportOne = !!sportLeague && !sportQ && g.from !== null && g.last != null && g.last === g.from;
+  // A week's Pick'em: one question about each game of the week (piece 2's slate page), never a one-game card.
+  const slateQ = sportLeague && singleGame ? slateQuestion(asks) : null;
+  const sportOne = !!sportLeague && !sportQ && !slateQ && !(singleGame && !asks) && g.from !== null && g.last != null && g.last === g.from;
   // Its introduction only until the teams are drafted and its game has begun (the review: it took the first view the game needs).
   const introDone = sportOne && !!g.you?.team.length;
   // Its one game begun (the schedule's next is past it, or its start has come), whatever the strip says (a lineup's game shows its
@@ -477,9 +480,10 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
         </div>
         {gameArt?.kind === "logos" && <Logos srcs={gameArt.srcs} />}
         <GameTitleCard
-          kicker={sportTitle ? sportTitle.kicker : show.header ? kickerOf(show.header.show.name, show.header.seasonNumber) : ""}
-          name={sportTitle ? sportTitle.title : g.name}
-          sentence={sportTitle?.label ? `${sportTitle.label}${firstVisit && g.sentence ? ` · ${g.sentence}` : ""}` : firstVisit && g.sentence && !introDone ? sportLine(inShowWords(g.sentence, show.words), sportLeague, sportOne) : null}
+          kicker={slateQ ? (leagueNow?.leagueName ?? sportLeague?.split("/").pop()?.toUpperCase() ?? "") : sportTitle ? sportTitle.kicker : show.header ? kickerOf(show.header.show.name, show.header.seasonNumber) : ""}
+          // A week's Pick'em: its own name, the week said once, by the slate's heading (PFD: one week label a first view).
+          name={slateQ ? g.name.replace(/\s*·\s*(Week|Wk)\s*\d+$/i, "") : sportTitle ? sportTitle.title : g.name}
+          sentence={slateQ ? null : sportTitle?.label ? `${sportTitle.label}${firstVisit && g.sentence ? ` · ${g.sentence}` : ""}` : firstVisit && g.sentence && !introDone ? sportLine(inShowWords(g.sentence, show.words), sportLeague, sportOne) : null}
           onAway={setAway}
         />
         {m.hero.stages && <Stages stages={m.hero.stages} seasonId={seasonId} />}
@@ -497,7 +501,7 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
             )}
             <SportGameCard seasonId={seasonId} episode={g.from} league={sportLeague} />
           </>
-        ) : (
+        ) : slateQ ? null : (
         <div className="relative mt-2">
           {week ? (
             <WeekBlock
@@ -536,6 +540,12 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
       )}
       {!sportQ && (
       <>
+      {slateQ && sportLeague ? (
+        // A week's Pick'em (one question about each game of the week): the slate page (sports/slate.tsx), your line, the standings
+        // counted as the finals come in and a row a game, in place of the one-game card and the show game's parts.
+        <SlatePage seasonId={seasonId} leagueId={g.leagueId} episode={g.from} q={slateQ} inGame={!!g.you} weekLabel={g.from != null ? epName(show.words, g.from) : "This week"} />
+      ) : (
+      <>
       <SideBetsRow g={wg} words={show.words} runs={runs} onOpen={() => drill.open({ kind: "bets" })} />
       {week?.tone !== "out" && <WeekGames g={wg} words={show.words} behind={week?.tone === "behind" || week?.tone === "early"} onOpen={(pid, n) => drill.open({ kind: "matchup", playerId: pid, episode: n })} />}
       {m.inPlace === "questions" && <InPlaceQuestions seasonId={seasonId} g={g} onPlayer={(_, name) => drill.open({ kind: "cast", name, lens: null })} />}
@@ -566,6 +576,8 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
         // A game in stages: you in the stage being played (a pool's picks, a sheet's answers), as any game of its kind shows you.
         wg.you && wg.plays.kind !== "staged" && <YouSection g={wg} m={wm} show={show} seasonId={seasonId} drill={drill} />
       )}
+      </>
+      )}
       <Label>How it plays</Label>
       {/* The game in a line ("All season · Draft 3, start 2 · Only 2 moments count"): what the title card said, the rules' gist. */}
       {m.title.line && (
@@ -573,8 +585,15 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
           {sportLine(m.title.line, show.header?.sportsLeague ?? null, wg.last != null && wg.from === wg.last)}
         </p>
       )}
+      {/* A rule that ends with a colon ("No draft, no team. Answer one question:") leads the rules after it in: a line of its own above
+          the list, never a numbered item broken mid-sentence (the redesign map's plainly wrong 9). */}
+      {ruleLead(m.rules) && (
+        <p className="mx-4 mb-1.5 text-[15px] leading-[1.45] text-foreground/90" data-game-rules-lead>
+          <RuleText text={ruleLead(m.rules)!} league={show.header?.sportsLeague ?? null} />
+        </p>
+      )}
       <ol className="mx-4 list-decimal pl-[18px] text-[15px] leading-[1.45] text-foreground/90" data-game-rules>
-        {m.rules.slice(0, 3).map((r) => (
+        {m.rules.slice(ruleLead(m.rules) ? 1 : 0, ruleLead(m.rules) ? 4 : 3).map((r) => (
           <li key={r} className="mb-1.5 pl-1">
             <RuleText text={r} league={show.header?.sportsLeague ?? null} />
           </li>
@@ -649,4 +668,9 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
       {show.couch && <GameSettingsPage seasonId={seasonId} show={show} />}
     </div>
   );
+}
+
+/** The rules' first line when it introduces the rest ("... Answer one question:"), else null. */
+function ruleLead(rules: string[]): string | null {
+  return rules.length > 1 && /:\s*$/.test(rules[0]) ? rules[0] : null;
 }

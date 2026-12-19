@@ -1,48 +1,38 @@
 "use client";
 
 import { recordWords, teamWash } from "./team-field";
-import { useEffect, useRef, useState } from "react";
-import { Check, ChevronRight, Eye, Pause, Play, X as Cross } from "lucide-react";
+import { HalfLogo } from "./team-half";
+import { useEffect } from "react";
+import { Check, ChevronRight, Eye, Pause, Play } from "lucide-react";
 import type { CallPick } from "@/lib/sports/fan-call";
 import { useLiveNow, type WeekGame } from "../data";
 import { Avatar } from "../ui/bars";
-import { toast } from "../ui/toast";
-import { TeamMark } from "./parts";
 import { periodOf } from "./scorebug";
 import { clockOf, dayOf, noteSeen, useGameScore, useHideSportsKnown } from "./scores";
-import { Plates } from "../show/people-look";
 import type { Picker } from "./week-picks";
 import { lineByName } from "@/lib/sports/week-pick";
 import { HeldCover } from "./shield";
 
-// The game card (docs/design-round/casual-r1-spec.md "The game card"; docs/PLAN-sport-show.md slice 1), redesigned in
-// docs/PLAN-sports-polish.md step 1 (docs/design-round/sports-polish-card-journey.md): the row is the button. Two rows, a side
-// each (its mark, name and record, the couch's fans under the name) and one slot on the right that holds the side's number: before
-// kickoff the couch's calls on it (faces and a count) and a ring, after kickoff its score. Before kickoff a tap on a row is your
-// call (the couch's one-game Pick'em: POST /api/sports/call; solo, your own); the same tap takes it back, the other row switches.
-// Your row sits on a lighter plate with its ring filled; live and final keep a dot by your side's score, ✓ or ✗ once it's final.
-// What a tap did is said in the top line for a moment, in place of the time; nothing on the page moves. A game held from you (scores
-// hidden, watching it as if live, behind on your own clock, or a final you haven't seen: scores.tsx useGameScore) says only that, with
-// an eye in its top line: the card and the eye open the same sheet (Watch along, or Show the score; BACKLOG 306). Calls stay, since
-// they aren't results.
+// The game card (docs/design-round/casual-r1-spec.md "The game card"; docs/PLAN-sports-polish.md step 1), redrawn in the general
+// redesign's piece 2 (docs/design-round/piece2-intent.md, section 5): the whole card opens the game's own screen and nothing on it
+// picks (a tap meant to open picked, and a follower's face beside a filled radio read as a pick). Two rows, a side each: the team's
+// colour from the row's leading edge with its logo half there (team-half.tsx), its name and record, and the faces and first names of
+// who picked it (calls as they're made; a week's Pick'em as made since 2026-12-19), you first and ringed; once it's on, its score.
+// Your side is lit with the white rule (green once it came true); a loser of a final fades. A game held from you (scores hidden,
+// watching it as if live, behind on your own clock, or a final you haven't seen: scores.tsx useGameScore) says only that, with an eye in
+// its top line, under its held cover; picks stay, since they aren't results. Watch along and the cover sit beside the open button.
 
 export type Fan = { id: string; name: string };
 
 /** A call's state on a card: every pick on the couch (or yours alone, solo) and, once final, the winner. */
 export type CardCall = { picks: CallPick[]; winner: string | null };
 
-/** How long the top line says what a tap did before it shows the time again. */
-const SAY_MS = { first: 4000, other: 2200 } as const;
-
 export function GameCard({
   g,
   now,
   meId,
   call,
-  fans,
-  onCall,
   onOpen,
-  solo = false,
   sheet = null,
   pickers = null,
   shield = null,
@@ -51,8 +41,8 @@ export function GameCard({
   now: number;
   meId: string;
   call: CardCall | null;
-  /** Who on the couch follows each side (away, home); none solo. */
-  fans: [Fan[], Fan[]];
+  /** Who on the couch follows each side: no longer drawn (a face on a card means a pick: piece 2, choice A); kept for callers. */
+  fans?: [Fan[], Fan[]];
   /** Make, change or take back your call (null: take it back); none where no call can be made. What it resolves to, when it's words,
    *  is what the top line says after. */
   onCall: ((side: string | null) => Promise<unknown>) | null;
@@ -83,55 +73,17 @@ export function GameCard({
     if (known && live && open) noteSeen(g.id);
   }, [known, live, open, g.id]);
   const situation = on && on.status === "in" ? on : null;
-  // A tap shows at once; the read catches up (and a refusal puts it back).
-  const [pending, setPending] = useState<{ side: string | null } | null>(null);
-  // What the last tap did, said in the top line for a moment (docs/design-round/sports-polish-card-journey.md, Copy).
-  const [said, setSaid] = useState<string | null>(null);
-  const sayTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  useEffect(() => () => clearTimeout(sayTimer.current), []);
-  const say = (text: string, ms: number) => {
-    clearTimeout(sayTimer.current);
-    setSaid(text);
-    sayTimer.current = setTimeout(() => setSaid(null), ms);
-  };
+  // Picks are read, never made here (piece 2: the card opens the game; its screen and the week's sheet pick).
   const picks = call?.picks ?? [];
-  const mine = pending ? pending.side : (picks.find((p) => p.userId === meId)?.side ?? null);
-  const shownPicks = pending ? [...picks.filter((p) => p.userId !== meId), ...(pending.side ? [{ userId: meId, name: "You", side: pending.side }] : [])] : picks;
-  const canCall = !!onCall && !begun;
-  const tap = async (side: string) => {
-    if (!onCall || !canCall || pending) return;
-    const was = mine;
-    const next = was === side ? null : side;
-    const team = g.sides.find((x) => x.id === side);
-    setPending({ side: next });
-    try {
-      const done = await onCall(next);
-      if (typeof done === "string") say(done, SAY_MS.first);
-      else if (next === null) say("Call taken back", SAY_MS.other);
-      else if (was) say(`Switched to the ${team?.short ?? "other side"}`, SAY_MS.other);
-      else say(solo ? "Your call · saved" : "Your call · the couch sees it", SAY_MS.first);
-    } catch (e) {
-      const why = (e as Error).message || "";
-      if (why === "busy") return;
-      if (/start|kickoff|closed|lock/i.test(why)) say(sheet ? "Picks closed at kickoff" : "Calls closed at kickoff", SAY_MS.first);
-      else toast(sheet ? "Your pick didn't go through. Try again." : "Your call didn't go through. Try again.", { quiet: true });
-    } finally {
-      setPending(null);
-    }
-  };
+  const mine = picks.find((p) => p.userId === meId)?.side ?? null;
+  const shownPicks = picks;
   const scoreOf = (i: number) => (situation ? (situation.scores[g.sides[i].id] ?? g.sides[i].score ?? 0) : (g.sides[i].score ?? 0));
   const clock = situation ? { period: situation.period, display: situation.clock, detail: situation.detail, half: situation.half } : g.clock;
   const period = periodOf(g.league, clock?.period ?? null, !!clock?.half, clock?.detail ?? null);
   const winner = call?.winner ?? (final ? (g.sides.find((x) => x.winner)?.id ?? null) : null);
 
   let top: React.ReactNode;
-  if (said)
-    top = (
-      <span data-card-said className="font-semibold text-foreground">
-        {said}
-      </span>
-    );
-  else if (hidden && shield)
+  if (hidden && shield)
     top = live ? (
       <span data-card-held="on" className="inline-flex items-center gap-1.5 font-semibold text-foreground">
         <i className="size-2 flex-none rounded-full bg-live" aria-hidden />
@@ -197,14 +149,6 @@ export function GameCard({
 
   const counts = g.sides.map((x) => shownPicks.filter((p) => p.side === x.id));
   const total = counts[0].length + counts[1].length;
-  const label = (i: number) => {
-    const x = g.sides[i];
-    if (sheet) return mine === x.id ? `Your pick in ${sheet}: the ${x.short}. Tap to take it back.` : `Pick the ${x.short} in ${sheet}.`;
-    const n = counts[i].length - (mine === x.id ? 1 : 0);
-    const others = solo || !n ? "" : ` ${n} on the couch ${n === 1 ? "has" : "have"} too.`;
-    return mine === x.id ? `Your call: the ${x.short}.${others} Tap to take it back.` : `Call the ${x.short}.${solo || !counts[i].length ? "" : ` ${counts[i].length} on the couch called them.`}`;
-  };
-
   return (
     <article
       data-game-card={g.id}
@@ -241,121 +185,70 @@ export function GameCard({
           {top}
         </div>
       )}
+      {/* The card's body is one button that opens the game (the user's cold read, piece 2: a tap meant to open picked). Nothing on
+          it picks: picks are made on the game's own screen, or all at once on the week's Pick'em. Watch along and the held cover sit
+          beside it, never inside. */}
       <div className="relative">
-      {hidden && shield && <HeldCover name={`${g.sides[0].short} at ${g.sides[1].short}`} onShow={shield.onShow} className="absolute bottom-1.5 right-0 top-1.5 z-[2] w-[58px]" />}
-      {g.sides.map((x, i) => {
-        const lost = final && !hidden && x.winner === false;
-        const yours = mine === x.id;
-        const fansHere = fans[i] ?? [];
-        const body = (
-          <>
-            <TeamMark abbr={x.abbreviation} color={x.color} size="md" team={`team:${g.league}:${x.id}`} />
-            <div className="min-w-0 py-1">
-              <div className="flex items-baseline gap-[7px]">
-                <span className={`type-caption truncate text-[20px] leading-tight ${lost ? "text-muted-foreground" : ""} ${final && !hidden && x.winner ? "font-extrabold" : ""}`}>{x.short}</span>
-                {!hidden && !s.hidden && x.record && <span data-card-record className="type-num text-detail text-muted-foreground">{recordWords(x.record, g.league)}</span>}
-              </div>
-              {fansHere.length > 0 && (
-                <div data-card-fans className="mt-[3px] flex flex-wrap gap-x-2 gap-y-1">
-                  {fansHere.slice(0, 3).map((f) => (
-                    <span key={f.id} className="inline-flex items-center gap-1 text-[12.5px] text-muted-foreground">
-                      <Avatar id={f.id} name={f.name} size={18} />
-                      {f.id === meId ? "You" : f.name}
-                    </span>
-                  ))}
+        {hidden && shield && <HeldCover name={`${g.sides[0].short} at ${g.sides[1].short}`} onShow={shield.onShow} className="absolute bottom-1.5 right-0 top-1.5 z-[2] w-[58px]" />}
+        <Wrap onOpen={onOpen} label={`${g.sides[0].short} at ${g.sides[1].short}: the game${hidden ? ", its score held" : ""}`}>
+          {g.sides.map((x, i) => {
+            const lost = final && !hidden && x.winner === false;
+            const yours = mine === x.id;
+            // Who picked this side: everyone's as they're made (calls are public; a sheet's show as made since 2026-12-19), you first.
+            const faces: Picker[] = sheet ? (pickers?.get(x.id) ?? []) : counts[i].map((c) => ({ id: c.userId, name: c.userId === meId ? "You" : c.name, you: c.userId === meId }));
+            const others = faces.filter((f) => !f.you);
+            const shown = [...faces.filter((f) => f.you), ...others];
+            return (
+              <div key={x.id} data-card-side={x.id} data-card-mine={yours || undefined} className={`relative isolate grid min-h-[58px] grid-cols-[34px_1fr_auto] items-center gap-x-2.5 overflow-hidden ${i ? "mt-px" : ""} -mx-3 px-3`}>
+                {/* The team's colour from the row's leading edge, its logo half there and fading into it (team-half.tsx); yours lit with
+                    the white rule along its top, a loser of a final faded (the user, 2026-12-19). */}
+                <span aria-hidden className="pointer-events-none absolute inset-0 -z-10" style={{ background: teamWash(x.color, yours && !lost ? "lit" : lost ? "lost" : "rest", yours ? 92 : 70) }} />
+                {yours && <span aria-hidden data-card-rule className={`pointer-events-none absolute inset-x-0 top-0 h-[2px] ${final && !hidden && winner === x.id ? "bg-good" : "bg-white"}`} />}
+                <HalfLogo league={g.league} id={x.id} abbr={x.abbreviation} edge="left" size={72} faded={lost} className="-z-[5]" />
+                <span aria-hidden />
+                <div className="min-w-0 py-1.5">
+                  <div className="flex items-baseline gap-[7px]">
+                    <span className={`type-caption truncate text-[20px] leading-tight text-white [text-shadow:0_1px_2px_rgba(0,0,0,.45)] ${lost ? "opacity-60" : ""}`}>{x.short}</span>
+                    {final && !hidden && winner === x.id && <Check className="size-4 flex-none stroke-[3.5] text-white" aria-label="Won" />}
+                    {!hidden && !s.hidden && x.record && <span data-card-record className="type-num text-detail text-white/70">{recordWords(x.record, g.league)}</span>}
+                  </div>
+                  {shown.length > 0 && (
+                    <div data-card-pickers={x.id} className="mt-[3px] flex min-w-0 items-center gap-1.5 text-[12.5px] text-white/80">
+                      <span className="flex flex-none gap-0.5">
+                        {shown.slice(0, 3).map((f) => (
+                          <span key={f.id} className={`rounded-[3px] ${f.you ? "outline-[1.5px] outline-offset-1 outline-white" : ""}`}>
+                            <Avatar id={f.id} name={f.name} size={18} />
+                          </span>
+                        ))}
+                      </span>
+                      <span className="min-w-0 truncate">
+                        {shown.slice(0, 2).map((f) => (f.you ? "You" : f.name.split(" ")[0])).join(" · ")}
+                        {shown.length > 2 ? ` +${shown.length - 2}` : ""}
+                      </span>
+                    </div>
+                  )}
                 </div>
-              )}
-            </div>
-            {!begun && onCall ? (
-              <CallSlot callers={counts[i]} yours={yours} solo={solo || !!sheet} quiet={!!sheet} meId={meId} />
-            ) : begun && !hidden ? (
-              <span data-card-score={x.id} className="flex items-center justify-end gap-2">
-                {(pickers?.get(x.id)?.length ?? 0) > 0 ? (
-                  <span data-card-pickers={x.id} className="flex max-w-[112px]">
-                    <Plates owners={pickers!.get(x.id)!} room={112} max={2} />
-                  </span>
+                {begun && !hidden ? (
+                  <span data-card-score={x.id} className={`type-num min-w-[34px] text-right text-[28px] leading-none tabular-nums ${lost ? "text-white/45" : "text-white"}`}>{scoreOf(i)}</span>
                 ) : (
-                  mine === x.id && !final && <i data-card-mine className="size-1.5 rounded-full bg-foreground" aria-label="Your call" />
+                  <span />
                 )}
-                {mine === x.id && final && winner && (winner === x.id ? <Check data-card-result="right" className="size-4 stroke-[3] text-good" aria-label="Your call: right" /> : <Cross data-card-result="wrong" className="size-4 stroke-[3] text-muted-foreground" aria-label="Your call: wrong" />)}
-                <span className={`type-num min-w-[34px] text-right text-[28px] leading-none tabular-nums ${lost ? "text-muted-foreground" : ""}`}>{scoreOf(i)}</span>
-              </span>
-            ) : (
-              // Held: no score, but picks aren't results, so who picked it still shows.
-              <span className="flex justify-end">
-                {(pickers?.get(x.id)?.length ?? 0) > 0 ? (
-                  <span data-card-pickers={x.id} className="flex max-w-[112px]">
-                    <Plates owners={pickers!.get(x.id)!} room={112} max={2} />
-                  </span>
-                ) : (
-                  mine === x.id && <i data-card-mine className="size-1.5 rounded-full bg-foreground" aria-label="Your call" />
-                )}
-              </span>
-            )}
-          </>
-        );
-        const grid = "relative grid min-h-[54px] grid-cols-[40px_1fr_auto] items-center gap-x-2.5";
-        return (
-          <div key={x.id} className={i ? "border-t border-border" : ""}>
-            {!begun && onCall ? (
-              <button
-                type="button"
-                data-card-side={x.id}
-                data-card-pill={x.short}
-                aria-pressed={yours}
-                aria-label={label(i)}
-                disabled={!!pending && pending.side !== null && !yours}
-                onClick={() => void tap(x.id)}
-                className={`nd-press ${grid} isolate -mx-1.5 w-[calc(100%+12px)] rounded-[3px] px-1.5 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground`}
-              >
-                {/* Your side: its team's colour comes up under the row with yours' white rule on top (Prime Time), fading in (opacity only),
-                    under the row's content (the row is its own stacking context). At rest, the team's deep wash. */}
-                <span aria-hidden className="pointer-events-none absolute inset-0 -z-10 rounded-[2px]" style={{ background: teamWash(x.color, "rest") }} />
-                <span aria-hidden className={`pointer-events-none absolute inset-0 -z-10 rounded-[2px] shadow-[inset_0_2px_0_var(--foreground)] transition-opacity duration-200 ease-out motion-reduce:transition-none ${yours ? "opacity-100" : "opacity-0"}`} style={{ background: teamWash(x.color, "lit", 92) }} />
-                {body}
-              </button>
-            ) : (
-              <div className={`${grid} isolate -mx-1.5 w-[calc(100%+12px)] px-1.5`}>
-                <span aria-hidden className="pointer-events-none absolute inset-0 -z-10 rounded-[2px]" style={{ background: teamWash(x.color, lost ? "lost" : "rest") }} />
-                {body}
               </div>
-            )}
-          </div>
-        );
-      })}
+            );
+          })}
+        </Wrap>
       </div>
     </article>
   );
 }
 
-/**
- * A side's slot before kickoff: the couch's calls on it (up to three faces, yours first, and the count) and a ring, filled when
- * it's your call. Nobody's called it: "Call" beside the empty ring. Fixed width, so a call never moves the card or the page.
- */
-function CallSlot({ callers, yours, solo, quiet = false, meId }: { callers: CallPick[]; yours: boolean; solo: boolean; quiet?: boolean; meId: string }) {
-  const shown = [...callers.filter((p) => p.userId === meId), ...callers.filter((p) => p.userId !== meId)].slice(0, 3);
+/** The card's rows: one button that opens the game, or a plain block where the card doesn't open. */
+function Wrap({ onOpen, label, children }: { onOpen?: () => void; label: string; children: React.ReactNode }) {
+  if (!onOpen) return <div>{children}</div>;
   return (
-    <span data-card-slot={callers.length} className="relative z-[1] flex w-[96px] items-center justify-end gap-2">
-      {!solo && callers.length > 0 ? (
-        <>
-          <span className="flex">
-            {shown.map((p) => (
-              <span key={p.userId} className="roll-in -ml-1.5 rounded-full ring-2 ring-card first:ml-0">
-                <Avatar id={p.userId} name={p.name} size={20} />
-              </span>
-            ))}
-          </span>
-          <span key={callers.length} className="count-roll type-num min-w-[14px] text-right text-[17px] leading-none tabular-nums">
-            {callers.length}
-          </span>
-        </>
-      ) : (
-        // In your week's Pick'em, the ring alone: "Call" on every card read as a call due on each game (the user, 2026-12-06).
-        !yours && !quiet && <span className="text-detail font-semibold text-muted-foreground">Call</span>
-      )}
-      <span aria-hidden className={`grid size-[22px] flex-none place-items-center rounded-full border-2 transition-colors duration-200 motion-reduce:transition-none ${yours ? "border-foreground" : "border-edge"}`}>
-        <span className={`size-[10px] rounded-full bg-foreground transition-[transform,opacity] duration-200 ease-[cubic-bezier(.16,1,.3,1)] motion-reduce:transition-none ${yours ? "scale-100 opacity-100" : "scale-0 opacity-0"}`} />
-      </span>
-    </span>
+    <button type="button" data-card-body onClick={onOpen} aria-label={label} className="nd-press block w-full text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground">
+      {children}
+    </button>
   );
 }
+
