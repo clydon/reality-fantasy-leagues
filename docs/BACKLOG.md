@@ -688,6 +688,17 @@ Fixes to weigh: read the warm-up's list of stale cards at once as the server sta
 cards.ts's ENGINE from a light module), or have a keep over another engine's card note the parts it dropped for the warm-up to make.
 [S · server, if the warm-up's line or the first `[timing] hub` after a release shows it]
 
+**521. A card a read only joined is recorded made in `asked`** (the third review of the rebuild fix, 2026-12-19, a nit; the cards lane
+left it for later). home-cards.ts:78 records a card in `asked` as made even when this read only joined another request's making, so
+sheetsKept skips asking again at a moved mark. Record only what this read's own making made (a joined card: not `asked`), with a
+cards-misses.js case of a joined card at a moved mark. [S · server]
+
+**522. The warm-up drops games and episodes from seatless cards while a season's game is live** (the third review of the rebuild fix,
+2026-12-19, a nit; the cards lane left it for later). cards-warm.ts:135 removes the sports, games and episodes parts from every card on
+a season with a sports game being played, but a seatless card's games and episodes parts don't read the feed there, so the warm-up
+leaves them for the first look to make. Leave out only the parts that read the game live for that card (homeList's `partsLive`), with a
+cards-misses.js case of a seatless card on a live season. [S · server]
+
 ### Small UI fixes (one Impeccable polish pass)
 
 **384. A toast covers a sheet's bottom button while it's up.** Ask an AI's Copy says "Question copied. Paste it into any AI chat…"

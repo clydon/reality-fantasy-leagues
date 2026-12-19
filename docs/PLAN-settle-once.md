@@ -1270,7 +1270,7 @@ all 24 again on a release-like start. Every release that moves the hash will do 
    been in flight for 2 s (looks.ts: apiRoute counts the requests in flight), and a making pauses between its steps (a game's settle, its
    state, each part) while a request is in flight; a request that asks for a card it's making waits for that making and promotes it (it
    would otherwise wait for itself). A card a look has made since it was listed is skipped. It logs one line, `[cards] warmed after the
-   start: N cards made, M people's marks, in S s (W s of it waiting for looks; ...)`, and stops. `CARDS_WARM=off` turns it off; it runs
+   start: N cards made (K kept), M people's marks, in S s (W s of it waiting for looks; ...)`, and stops. `CARDS_WARM=off` turns it off; it runs
    only on production unless `CARDS_WARM=on` (under `next start` until the second review of it: see below), and only where a screen reads cards. The count of requests in flight, the background
    context and the makings in flight are kept on the process (globalThis), not a module: with them in modules, the warm-up in its own
    bundle never saw a request or a look's making ("0.0 s of it waiting for looks"), which cards-misses.js, one module graph, can't show.
@@ -1407,6 +1407,18 @@ known errors. Not run: golden.js, blind.js and season-forward.js (nothing change
 
 **For the release, after it:** nothing changed. No migration and no setting; production's database is Neon's, so the warm-up runs there
 as it would have.
+
+**The third review of it** (the main session's, origin/master...fda7c6cb; no migration, no setting), all three real, each with a check
+that fails before: (1) the warm-up's settle runs outside any request, where Next's after() throws, so a draft whose computer player was
+on the clock got its pick (committed) but the draft-turn push threw, the game went unsettled and the card unkept, and the next drafter was
+never told: push-targets.ts notifyAfter now sends at once where after() throws, as db.ts already did (cards-misses.js: a zt draft made in
+a background making, `1 picked, 1 told, 1 kept`, where before `0 told, 0 kept`); (2) an empty hostname, or a socket's path as one, counts
+as a local database (tests/cards.test.js; HOSTING's CARDS_WARM note says to set `on` if the database ever moves onto the server); (3) the
+warm-up's line says `N cards made (K kept)`, warmCard telling a kept card (`kept`) from one made and not kept (`made`). Left for later:
+BACKLOG 521 and 522. cards-misses.js all 130 passed; cards-cold-start.js's engine bump on one core (a fresh `restore_cards_cold`, the
+three people's 65 cards and 23 marks made first, dropped after): `65 cards made (65 kept), 3 people's marks, in 4.8 s`, nothing failed
+or logged. `npm test` 3,156 of 3,157 (BACKLOG 486's), `npx tsc --noEmit -p .` clean, `npx eslint src` the three known errors. Not
+run: golden.js, blind.js and season-forward.js (nothing changes what a game scores), cards-proof.js (no read changed).
 
 ## Step 4. Live nights (medium)
 

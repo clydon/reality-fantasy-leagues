@@ -379,8 +379,9 @@ Newest first. The plan or archive section named holds the detail.
   every part that reads a live game; the auth handler and the signed-in layout count as requests; four smaller), and the second
   review (5a22da2e: the warm-up remakes a card a look kept with fewer parts or didn't keep; a joiner checks the merged next moment;
   three smaller; the warm-up runs on production alone, by its database not being local; Home 147 and the hub 147 byte for byte; one
-  gap left, BACKLOG 520). PLAN-settle-once, "3, the first look after a release". Waits on: the main session's release (no migration,
-  no setting).
+  gap left, BACKLOG 520), and the third (the warm-up's settle tells a draft's next drafter outside a request; a Unix-socket database
+  counts as local; the warm-up's line counts kept cards apart; BACKLOG 521 and 522 left). PLAN-settle-once, "3, the first look after a
+  release". Waits on: the main session's release (no migration, no setting).
 - **Get an episode, from the show's own page** (the user, 2026-12-15; pushed 2026-12-15; no migration): results and the
   recap brought in by anyone on the couch, from the reveal, Tonight and Episodes, a big cast in parts; and recaps asked for around
   where people are, not only a season's newest 10. PLAN-diy.md, the section of that name; `scripts/dev-test/check-episode-ask.js`.
