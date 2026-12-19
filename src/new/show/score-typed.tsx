@@ -1,12 +1,13 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { X } from "lucide-react";
+import { ChevronLeft, X } from "lucide-react";
 import type { Entry } from "@/lib/game/formats/rulebook-entry.js";
 import { bodiesFor, readTyped, type Read, type ReadBody, type ReadChoice } from "@/lib/game/score-read";
 import { addOrFix, votesSeen, type Landing, type Stage } from "@/lib/game/score-stages";
 import { runtimeText } from "@/lib/game/watch-along";
-import type { LiveSeen, ScoreIt } from "../data";
+import type { LiveSeen, ScoreIt, StageRead } from "../data";
+import { HoldToSee } from "../ui/hold";
 import { useSheetHistory } from "../ui/sheet-history";
 import { CastFace, firstOf, GroupChip, whoCan } from "./live-view";
 import { StageChips } from "./score-stages";
@@ -34,6 +35,8 @@ export function ScoreTyped({
   onScore,
   onNote,
   onConfirm,
+  onRead,
+  onReveal,
   onChat,
 }: {
   sc: ScoreIt;
@@ -51,8 +54,12 @@ export function ScoreTyped({
   onClose: () => void;
   onScore: (bodies: ReadBody[], landing?: Landing) => Promise<boolean>;
   onNote: (words: string) => Promise<boolean>;
-  /** That's it on the same answer someone else gave (agree: it's yours too). */
+  /** Same one: the same answer someone else gave (agree: it's yours too). */
   onConfirm: (id: string) => Promise<boolean>;
+  /** What's known of a stage at the moment you opened it (the stage sheet's read): an answer there still covered for you. */
+  onRead: (entry: string) => Promise<StageRead | null>;
+  /** Open a covered answer (held to see). */
+  onReveal: (id: string) => Promise<boolean>;
   onChat: (words: string) => void;
 }) {
   const box = useRef<HTMLDivElement>(null);
@@ -133,6 +140,8 @@ export function ScoreTyped({
               onScore={(k, b, landing) => run(k, () => onScore(b, landing), r.words)}
               onNote={(k, w) => run(k, () => onNote(w), r.words)}
               onConfirm={(k, id) => run(k, () => onConfirm(id), r.words)}
+              onRead={onRead}
+              onReveal={onReveal}
             />
           ))}
         </ul>
@@ -195,7 +204,7 @@ export function ScoreTyped({
  * you've seen tonight, the card says what a save would do before the tap: Another (the 2nd tonight) or Replace (a fix), equal unless
  * the finale's shape says Another; the same answer someone else gave is That's it.
  */
-function ReadCard({ r, sc, at, saving, index, lead, vote, stages, results, onScore, onNote, onConfirm }: {
+function ReadCard({ r, sc, at, saving, index, lead, vote, stages, results, onScore, onNote, onConfirm, onRead, onReveal }: {
   r: Read;
   sc: ScoreIt;
   at: number;
@@ -208,6 +217,8 @@ function ReadCard({ r, sc, at, saving, index, lead, vote, stages, results, onSco
   onScore: (key: string, b: ReadBody[], landing?: Landing) => void;
   onNote: (key: string, words: string) => void;
   onConfirm: (key: string, id: string) => void;
+  onRead: (entry: string) => Promise<StageRead | null>;
+  onReveal: (id: string) => Promise<boolean>;
 }) {
   const [chosen, setChosen] = useState<number | null>(r.kind === "who" && r.choices.length === 1 ? 0 : null);
   const [who, setWho] = useState<string | null>(null);
@@ -220,12 +231,29 @@ function ReadCard({ r, sc, at, saving, index, lead, vote, stages, results, onSco
   const stage = choice ? (stages.find((s) => s.outcome?.key === choice.entry) ?? null) : null;
   const af = stage && ready ? addOrFix(stage, results, sc.twice ?? []) : null;
   const latest = af?.latest.result ?? null;
+  const [hidden, setHidden] = useState<{ entry: string; id: string; by: string } | null>(null);
+  const [lifting, setLifting] = useState(false);
+  const asks = !!stage && ready && !af ? stage.outcome!.key : null;
+  useEffect(() => {
+    if (!asks) return;
+    let live = true;
+    void onRead(asks).then((got) => {
+      const n = got?.next;
+      if (live) setHidden(n?.covered ? { entry: asks, id: n.id, by: n.research ? "In the results" : `${n.names[0] || "Someone"} scored it` } : null);
+    });
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [asks]);
+  const covered = hidden && hidden.entry === asks ? hidden : null;
   const same = !!latest && (latest.group ? latest.group === group : !group && [...latest.people].sort().join() === [...people].sort().join());
   const out = choice?.how.as === "vote";
   const at_ = (b: ReadBody, nth: number): ReadBody => (out ? { ...b, vote: nth } : { ...b, nth });
   const names = group ?? people.map((p) => firstOf(sc, p)).join(" · ");
   const was = latest ? (latest.group ?? (latest.people.length ? latest.people.map((p) => firstOf(sc, p)).join(" · ") : "Nobody")) : "";
-  const whose = af ? (af.latest.mine ? "Yours" : af.whose ? `${af.whose}'s` : "The results'") : "";
+  const whose = af ? (af.latest.mine ? "Yours" : af.whose ? `${af.whose}'s` : "In the results") : "";
+  const research = !!af && !af.latest.mine && !af.whose;
   const what = choice ? choice.label : r.kind === "pick" || r.kind === "who" ? "Which was it?" : r.kind === "note" ? capital(r.words) : "";
   const line = r.kind === "note" ? "No game scores this" : r.kind === "who" && !who ? (choice ? "Who? Tap their face" : "Then who") : names;
   const key = (k: string) => `${index}:${k}`;
@@ -233,7 +261,8 @@ function ReadCard({ r, sc, at, saving, index, lead, vote, stages, results, onSco
   const two = "nd-press flex min-h-[52px] flex-col justify-center rounded-[3px] px-2.5 py-1.5 text-left leading-tight disabled:opacity-50";
   const quiet = "bg-card outline-1 -outline-offset-1 outline-edge";
   const yellow = "bg-chyron text-chyron-foreground";
-  const faces = choice && r.kind === "who" && !who ? (entryOf(sc, choice.entry) ? whoCan(sc, entryOf(sc, choice.entry)!.who, results).names : sc.cast.map((c) => c.name)) : [];
+  // A Who?'s faces stay once one's picked (tap another to change), with Back to the moments when there were several.
+  const faces = choice && r.kind === "who" ? (entryOf(sc, choice.entry) ? whoCan(sc, entryOf(sc, choice.entry)!.who, results).names : sc.cast.map((c) => c.name)) : [];
   return (
     <li data-read={r.kind} data-read-chosen={choice ? choice.entry : undefined} className="chat-in rounded-[4px] bg-secondary [--rise:8px]">
       <div className="flex min-h-[64px] items-center gap-2.5 py-2 pl-2 pr-2">
@@ -258,7 +287,7 @@ function ReadCard({ r, sc, at, saving, index, lead, vote, stages, results, onSco
             <span className="type-num">{runtimeText(at)}</span>
           </small>
         </span>
-        {ready && !af ? (
+        {ready && !af && !covered ? (
           <button type="button" data-read-score disabled={saving != null} onClick={() => onScore(key("sure"), bodies)} className={`${btn} ${lead || r.kind !== "sure" ? yellow : "text-foreground outline-1 -outline-offset-1 outline-edge"}`}>
             {saving === key("sure") ? "Saving…" : "Score it"}
           </button>
@@ -291,22 +320,49 @@ function ReadCard({ r, sc, at, saving, index, lead, vote, stages, results, onSco
       )}
       {faces.length > 0 && (
         <div data-read-faces className="-mt-1 flex snap-x gap-2 overflow-x-auto px-2 pb-2 [scrollbar-width:none]">
+          {r.kind === "who" && r.choices.length > 1 && (
+            <button type="button" data-read-back onClick={() => { setChosen(null); setWho(null); }} className="nd-press flex w-[58px] flex-none snap-start flex-col items-center justify-center gap-1 rounded-[3px] bg-card text-[12.5px] font-bold text-muted-foreground">
+              <ChevronLeft className="size-5" aria-hidden />
+              Back
+            </button>
+          )}
           {faces.map((n) => (
-            <button key={n} type="button" data-face={n} onClick={() => setWho(n)} className="nd-press flex w-[58px] flex-none snap-start flex-col items-center gap-1">
-              <CastFace name={n} sc={sc} size={52} />
+            <button key={n} type="button" data-face={n} aria-pressed={who === n} onClick={() => setWho(who === n ? null : n)} className="nd-press flex w-[58px] flex-none snap-start flex-col items-center gap-1">
+              <span className={`rounded-[4px] ${who === n ? "outline-2 outline-offset-1 outline-foreground" : ""}`}>
+                <CastFace name={n} sc={sc} size={52} />
+              </span>
               <span className="w-full truncate text-center text-[12.5px] font-semibold">{firstOf(sc, n)}</span>
             </button>
           ))}
         </div>
       )}
+      {covered && (
+        <div data-read-covered className="grid grid-cols-[1fr_auto] items-center gap-3 px-2 pb-2">
+          <p className="text-[13px] text-muted-foreground">
+            <b className="text-foreground">{covered.by}.</b> See it before yours goes in.
+          </p>
+          <HoldToSee
+            label={`Hold to see who won ${stage?.name ?? "it"}`}
+            disabled={lifting}
+            onDone={async () => {
+              setLifting(true);
+              try {
+                return await onReveal(covered.id);
+              } finally {
+                setLifting(false);
+              }
+            }}
+          />
+        </div>
+      )}
       {af && latest && (
         <div data-add-fix={af.lead ?? "equal"} className="grid grid-cols-2 gap-1.5 px-2 pb-2">
-          {same && !af.latest.mine ? (
-            <button type="button" data-read-same disabled={saving != null} onClick={() => af.latest.id && onConfirm(key("same"), af.latest.id)} className={`${two} ${af.lead ? quiet : yellow}`}>
-              <b className="text-[15px] font-extrabold">{saving === key("same") ? "Saving…" : "That's it"}</b>
-              <small className={`text-[12px] font-semibold ${af.lead ? "text-muted-foreground" : ""}`}>{whose} · {runtimeText(af.latest.at)}</small>
+          {same && !af.latest.mine && !research ? (
+            <button type="button" data-read-same disabled={saving != null} onClick={() => af.latest.id && onConfirm(key("same"), af.latest.id)} className={`${two} ${quiet}`}>
+              <b className="text-[15px] font-extrabold">{saving === key("same") ? "Saving…" : "Same one"}</b>
+              <small className="text-[12px] font-semibold text-muted-foreground">{whose} · {runtimeText(af.latest.at)}</small>
             </button>
-          ) : !same ? (
+          ) : !same && !research ? (
             <button
               type="button"
               data-read-fix
@@ -318,7 +374,9 @@ function ReadCard({ r, sc, at, saving, index, lead, vote, stages, results, onSco
               <small className="truncate text-[12px] font-semibold text-muted-foreground">{whose} · {runtimeText(af.latest.at)}</small>
             </button>
           ) : (
-            <p data-read-yours className="flex min-h-[52px] items-center px-1 text-[13px] text-muted-foreground">Yours at {runtimeText(af.latest.at)}</p>
+            <p data-read-yours className="flex min-h-[52px] items-center px-1 text-[13px] text-muted-foreground">
+              {whose} · {runtimeText(af.latest.at)}
+            </p>
           )}
           <button
             type="button"

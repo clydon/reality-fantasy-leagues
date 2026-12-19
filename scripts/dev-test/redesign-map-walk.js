@@ -27,7 +27,7 @@
 //      lineup game's team from who's still in and from the start, joined and undone, an ask-first game, the same pool while behind
 //      (casey's Survivor mark at 2 for that step), Tonight's door. `--join=off` stops short of every join (today's code has no
 //      Undo, so a before shot never joins); the route's last step leaves whatever it joined and puts casey's mark back
-//   f  Score it, add or fix (BACKLOG 569; as alex, on the couch's Survivor, put back in its last step): riley's Immunity winner
+//   i  Score it, add or fix (BACKLOG 569; as alex, on the couch's Survivor, put back in its last step): riley's Immunity winner
 //      replaced from Score it, typed; the same night as a finale (two immunity challenges: Another leads, the 2nd's tile); "idol"
 //      then who. Makes the episode merged for it (the season rulebook's phase_starts), and for the finale a zt season 50 whose
 //      research had two immunity winners
@@ -317,7 +317,7 @@ async function twoNight(c, { finale = false, undo = false } = {}) {
       const s = (await pool.query("SELECT show_id, episode_count FROM show_seasons WHERE id = $1", [sid])).rows[0];
       TWO.count = s.episode_count;
       await pool.query("UPDATE show_seasons SET episode_count = $2 WHERE id = $1", [sid, n]);
-      TWO.earlier = (await pool.query("INSERT INTO show_seasons (show_id, season_number, name, status, premiere_date, air_time) VALUES ($1, 50, 'ZT Survivor 50', 'ended', current_date - 400, '20:00') RETURNING id", [s.show_id])).rows[0].id;
+      TWO.earlier = (await pool.query("INSERT INTO show_seasons (show_id, season_number, name, status, premiere_date, air_time) VALUES ($1, 50, 'ZT Survivor 50', 'completed', current_date - 400, '20:00') RETURNING id", [s.show_id])).rows[0].id;
       for (const name of ["ZT Fifty One", "ZT Fifty Two"])
         await pool.query("INSERT INTO season_decisions (season_id, episode_number, kind, castaway_name, event_type, status, post_merge) VALUES ($1, 13, 'event', $2, 'individualImmunity', 'accepted', true)", [TWO.earlier, name]);
       return;
@@ -341,8 +341,6 @@ async function twoNight(c, { finale = false, undo = false } = {}) {
     }
     if (!r.body?.id) throw new Error(`riley's Immunity didn't take: ${r.status} ${JSON.stringify(r.body).slice(0, 120)}`);
     TWO.riley = r.body.id;
-    // Alex has opened it (held to see): a result you've seen is the one Score it offers to replace.
-    await as.alex.call("POST", `/api/seasons/${sid}/watch/${n}/results/${encodeURIComponent(TWO.riley)}${q()}`, { action: "reveal" });
   } finally {
     await pool.end();
   }
@@ -350,6 +348,8 @@ async function twoNight(c, { finale = false, undo = false } = {}) {
 /** Back in at a moment (mm:ss), as one you'd started there: the watch along's own Carry on. */
 async function backInAt(c, min) {
   await c.p.keyboard.press("Escape").catch(() => {});
+  // On the app's own page first: what's kept on this phone lives there.
+  if (!c.p.url().startsWith(BASE)) await c.goto(`/show/${SHOW_GAMES.seasonId}/tonight`);
   await c.p.evaluate(({ k, at }) => localStorage.setItem(k, JSON.stringify({ at, mode: "stream", savedAt: Date.now() - 60_000 })), { k: `gys-watch:${SHOW_GAMES.seasonId}:${WATCH.ep}`, at: min * 60_000 });
   await openWatch(c, WATCH.ep, { keep: true });
   await c.tap(c.p.locator("[data-start=pick] button[type=submit], [data-start=carry]").first());
@@ -386,12 +386,13 @@ const ROUTES = {
       { id: "put-back", say: "(Put the schedule back as the world had it)", do: async (c) => { await nightIn(true); await airedAgo(null); for (const n of [WATCH.ep - 1, WATCH.ep]) await c.p.evaluate((k) => localStorage.removeItem(k), `gys-watch:${SHOW_GAMES.seasonId}:${n}`).catch(() => {}); await c.p.request.post(`${BASE}/api/seasons/${SHOW_GAMES.seasonId}/watch/${WATCH.ep}/session${q(c)}`, { data: { at: 0, leave: true }, headers: WORLD.headers }).catch(() => {}); await c.home(); } },
     ],
   },
-  f: {
+  i: {
     title: "Score it, add or fix (BACKLOG 569): an ordinary night where riley's Immunity winner gets replaced; the finale's two immunity challenges; \"idol\" then who",
     steps: [
       { id: "night", say: "The couch's Survivor episode, merged, aired an hour and a half ago; riley scored Immunity at 8:30 (alex has seen it); back in at 12:00", do: async (c) => { await showGames(c); const r = await c.p.request.get(`${BASE}/api/seasons/${SHOW_GAMES.seasonId}/watch${q(c)}`, { headers: WORLD.headers }); WATCH.ep ||= (await r.json().catch(() => ({}))).episode || 6; await airedAgo(90); await twoNight(c); await backInAt(c, 12); } },
       { id: "score", say: "Tap Score it", do: (c) => c.tap(c.p.locator("[data-score-it]").first()) },
-      { id: "typed-other", say: "Type \"<someone else> won immunity\" (riley said someone else)", do: async (c) => typeIt(c, `${first(TWO.cast[1])} won immunity`) },
+      { id: "typed-covered", say: "Type \"<someone else> won immunity\" (riley's answer still covered for alex: see it first)", do: async (c) => typeIt(c, `${first(TWO.cast[1])} won immunity`) },
+      { id: "typed-other", say: "Hold to see riley's (opened here through the route; a walker's tap can't hold)", do: async (c) => { await WATCH.as.alex.call("POST", `/api/seasons/${SHOW_GAMES.seasonId}/watch/${WATCH.ep}/results/${encodeURIComponent(TWO.riley)}${q()}`, { action: "reveal" }); await c.p.waitForTimeout(7000); } },
       { id: "replaced", say: "Tap Replace (riley's was a mistake)", do: async (c) => { await c.tap(c.p.locator("[data-read-fix]").first()); await c.p.waitForTimeout(1500); } },
       { id: "sheet", say: "Tap Score it, then the Immunity chip (yours now: Replace or Another)", do: async (c) => { await c.p.waitForTimeout(3500); await c.tap(c.p.locator("[data-score-it]").first()); await c.tap(c.p.locator('[data-score-chips] [data-stage="immunityChallenge"]').first()); await c.p.waitForTimeout(2000); } },
       { id: "finale", say: "The same night as the season's finale (this show's last finale had two immunity challenges), alex's fix taken back, back in at 40:00", do: async (c) => { await c.p.keyboard.press("Escape").catch(() => {}); const as = WATCH.as; const r = await as.alex.call("GET", `/api/seasons/${SHOW_GAMES.seasonId}/watch/${WATCH.ep}${q()}&at=${6 * 3600_000}&since=-1&open=1&rv=`); for (const x of r.body?.results || []) if (x.mine) await as.alex.call("DELETE", `/api/seasons/${SHOW_GAMES.seasonId}/watch/${WATCH.ep}/results/${encodeURIComponent(x.id)}${q()}`); await as.alex.call("POST", `/api/seasons/${SHOW_GAMES.seasonId}/watch/${WATCH.ep}/results/${encodeURIComponent(TWO.riley)}${q()}`, { action: "reveal" }); await twoNight(c, { finale: true }); await backInAt(c, 40); } },

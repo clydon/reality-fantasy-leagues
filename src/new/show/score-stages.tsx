@@ -94,9 +94,11 @@ export function StageChips({ stages, results, next, waiting, twice = [], onPick,
   return (
     <>
       <div className="mt-2 grid grid-cols-4 gap-1.5 px-0.5">
-        {stages.flatMap((s) => [
-          ...[s].map((s) => {
-          const mark = stageMark(s, results);
+        {[...stages.map((s) => ({ s, t: null as ReturnType<typeof later>[number] | null })), ...stages.flatMap((s) => later(s).map((t) => ({ s, t })))].map(({ s, t }) =>
+          !t ? (() => {
+          // With a later time tonight drawn, this tile is the 1st's.
+          const firsts = later(s).length ? timesSeen(s, results).filter((r) => nthOf(r) === 1) : [];
+          const mark = firsts.length ? { at: firsts[firsts.length - 1].at } : stageMark(s, results);
           const isNext = !mark && next?.id === s.id;
           return (
             <button
@@ -123,8 +125,7 @@ export function StageChips({ stages, results, next, waiting, twice = [], onPick,
               </small>
             </button>
           );
-          }),
-          ...later(s).map((t) => (
+          })() : (
             <button
               key={`${s.id}:${t.k}`}
               type="button"
@@ -134,22 +135,21 @@ export function StageChips({ stages, results, next, waiting, twice = [], onPick,
               onClick={() => onPick(s, !t.seen)}
               className={`${tile} ${t.seen ? "" : "outline-[1.5px] -outline-offset-[1.5px] outline-chyron-line"}`}
             >
-              <b className="text-[13.5px] font-extrabold leading-[1.15]">
-                {s.name} {ordinal(t.k)}
-              </b>
+              <b className="text-[13.5px] font-extrabold leading-[1.15]">{s.name}</b>
               <small className={`text-[11px] font-bold leading-[1.2] ${t.seen ? "text-good" : "text-chyron-line"}`}>
                 {t.seen ? (
                   <span className="inline-flex items-center gap-0.5 tabular-nums">
-                    <Check className="size-3" strokeWidth={3} aria-label="Seen" />
+                    {ordinal(t.k)}
+                    <Check className="ml-0.5 size-3" strokeWidth={3} aria-label="Seen" />
                     {runtimeText(t.seen.at)}
                   </span>
                 ) : (
-                  "next"
+                  ordinal(t.k)
                 )}
               </small>
             </button>
-          )),
-        ])}
+          ),
+        )}
         <button type="button" data-stage="other" onClick={onOther} className={tile}>
           <b className="text-[13.5px] font-extrabold leading-[1.15]">Other</b>
           <small className="text-[11px] font-bold leading-[1.2] text-muted-foreground">moments</small>
@@ -351,7 +351,7 @@ function OneStage({ on, sc, stage, add, startedAt, results, act, onClose }: { on
   const lead = af?.lead === "add" || (!!sc.twice?.includes(e.key) && seenTimes.length === 1);
   const noun = anotherOf(stage).replace(/^Another /, "");
   // The times before the one you're on, as you saw them ("✓ Kristin at 41:12"); never the one being shown.
-  const before = (seenTimes as LiveSeen[]).filter((r) => nthOf(r) < (mode === "add" ? target : vote) && !(fixing && r.id === fixing.id));
+  const before = (seenTimes as LiveSeen[]).filter((r) => nthOf(r) < (mode === "add" ? target : (fixing?.nth ?? vote)));
   const nameOf = (r: Result) => r.group ?? (r.people.length ? namesLine(r.people.map((n) => firstOf(sc, n))) : "nobody");
   const seenLine = before.length ? ` · ${before.map((r) => `✓ ${nameOf(r.result!)} at ${runtimeText(r.at)}`).join(" · ")}` : "";
   const sub = `${stage.segName} · at your ${runtimeText(startedAt)}${read && read !== "failed" && !read.next && !read.done && !mineIn.length && !before.length ? " · nobody's scored it yet" : ""}${seenLine}`;
@@ -457,7 +457,9 @@ function OneStage({ on, sc, stage, add, startedAt, results, act, onClose }: { on
       <small className={`truncate text-[12.5px] font-semibold ${yellow ? "" : "text-muted-foreground"}`}>{small}</small>
     </button>
   );
-  const addOrFixRow = fixing
+  const addOrFixRow = fixing && item?.research && !fixing.mine
+    ? choice("add", anotherOf(stage), `${ordinal(nextTime)} tonight`, lead)
+    : fixing
     ? two(choice("fix", `Replace ${wasName}`, `${fixing.whose}${fixing.at != null ? ` · ${runtimeText(fixing.at)}` : ""}`, false), choice("add", anotherOf(stage), `${ordinal(nextTime)} tonight`, lead))
     : null;
   const tagsOf = (r: Result) => {
@@ -542,7 +544,8 @@ function OneStage({ on, sc, stage, add, startedAt, results, act, onClose }: { on
         )}
       </div>
     );
-    const saveLabel = mode === "fix" ? `Replace ${wasName}` : "Score it";
+    const picked = picks.length ? (e.type === "group" && sc.groups.some((g) => g.name === picks[0]) ? picks[0] : namesLine(picks.map((n) => firstOf(sc, n)))) : "";
+    const saveLabel = mode === "fix" ? `Replace ${wasName}${picked ? ` with ${picked}` : ""}` : "Score it";
     foot = (
       <div>
         {isVote ? two(noBtn("Nobody went home", () => void save([], true), "nobody"), goBtn(saveLabel, () => void save(picks), !enough)) : goBtn(saveLabel, () => void save(picks), !enough)}
@@ -586,8 +589,17 @@ function OneStage({ on, sc, stage, add, startedAt, results, act, onClose }: { on
     );
     foot = (
       <div className="flex flex-col gap-2">
-        {goBtn("That's it", () => void thatsIt(), false, "thats-it")}
-        {addOrFixRow}
+        {lead && fixing ? (
+          <>
+            {choice("add", anotherOf(stage), `${ordinal(nextTime)} tonight`, true)}
+            {two(noBtn("That's it", () => void thatsIt(), "thats-it"), choice("fix", `Replace ${wasName}`, `${fixing.whose}${fixing.at != null ? ` · ${runtimeText(fixing.at)}` : ""}`, false))}
+          </>
+        ) : (
+          <>
+            {goBtn("That's it", () => void thatsIt(), false, "thats-it")}
+            {addOrFixRow}
+          </>
+        )}
         {r.kind === "elimination" && !r.people.length && hint(`${item!.research ? "The results say" : `${item!.names[0] || "The couch"} says`} no one went home.`)}
       </div>
     );

@@ -1890,7 +1890,7 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
             className="flex h-11 flex-none items-center gap-1.5 rounded-full bg-[#121018] px-3.5 text-[14.5px] font-bold text-white"
           >
             <Undo2 className="size-4" aria-hidden />
-            Undo
+            {landing?.restore ? "Put it back" : "Undo"}
           </button>
         </div>
       )}
@@ -1995,6 +1995,8 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
           onClose={() => setStagesOpen(false)}
           onScore={scoreTyped}
           onConfirm={(id) => stageAct.confirm(id, startedAt)}
+          onRead={(entry) => scoreApi.stage(seasonId, couchId, n, entry, startedAt).catch(() => null)}
+          onReveal={(id) => stageAct.reveal(id)}
           onNote={(words) => say("note", { text: words, at: startedAt })}
           onChat={(words) => setText(words)}
         />
