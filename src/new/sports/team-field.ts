@@ -1,7 +1,7 @@
 // A team's colour as a field (Prime Time, DESIGN.md: each team owns its half of a matchup in its own colour, meeting the other on a
 // slanted seam): deep at rest, at full colour when it's yours (or the winner at a final), greyed down when it lost. White type holds on
 // every step, for any team (a yellow, a white or a navy). The matchup's hero draws its halves with it, Home's scoreboard strip and a
-// league's schedule cards their rows' washes.
+// league's schedule cards their rows' washes. And a team's record in words, as the hero says it beside the team.
 
 export type FieldState = "rest" | "lit" | "lost";
 
@@ -19,4 +19,11 @@ export function teamField(color: string | null | undefined, state: FieldState, s
 /** A row's wash: the field from the row's leading edge, fading into the card by `reach` (a share of the row). */
 export function teamWash(color: string | null | undefined, state: FieldState, reach = 70): string {
   return `linear-gradient(90deg, ${teamField(color, state)} 0%, color-mix(in oklab, ${teamField(color, state)} 45%, transparent) ${Math.round(reach * 0.55)}%, transparent ${reach}%)`;
+}
+
+/** "6-4-1" said as wins, losses and ties (the cold read: a record alone wasn't read); hockey's third is overtime losses. */
+export function recordWords(record: string, league: string): string {
+  const m = /^(\d+)-(\d+)(?:-(\d+))?$/.exec(record.trim());
+  if (!m) return record;
+  return `${m[1]}W ${m[2]}L${m[3] && m[3] !== "0" ? ` ${m[3]}${league.startsWith("hockey") ? "OTL" : "T"}` : ""}`;
 }

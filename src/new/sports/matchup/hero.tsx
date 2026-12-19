@@ -10,7 +10,7 @@ import { periodOf } from "../scorebug";
 import { clockOf, dayOf } from "../scores";
 import { usePickWriters, type Moment } from "./model";
 import { teamsClose } from "./split-bar";
-import { teamField } from "../team-field";
+import { recordWords, teamField } from "../team-field";
 
 // The matchup's hero (docs/design-round/matchup-spec.md: the matchup head, a pick row and the couch's picks, which before kickoff are one
 // thing: the two teams ARE the pick, so each team is said once). Two sides facing, each its mark, name and record (a result: held, none),
@@ -58,13 +58,6 @@ export function gameName(g: MatchupCouchGame, week: string | null): string {
 const namesOf = (faces: Picker[]) => (faces.length ? `${faces.slice(0, 3).map((f) => f.name).join(" · ")}${faces.length > 3 ? ` +${faces.length - 3}` : ""}` : "");
 
 type SideState = "open" | "picked" | "plain" | "won" | "lost";
-
-/** "6-4-1" said as wins, losses and ties (the cold read: a record alone wasn't read); hockey's third is overtime losses. */
-export function recordWords(record: string, league: string): string {
-  const m = /^(\d+)-(\d+)(?:-(\d+))?$/.exec(record.trim());
-  if (!m) return record;
-  return `${m[1]}W ${m[2]}L${m[3] && m[3] !== "0" ? ` ${m[3]}${league.startsWith("hockey") ? "OTL" : "T"}` : ""}`;
-}
 
 /** "Your pick", a white tab out of the seam (a lock beside it once it's on). */
 function YourTab({ tab, away }: { tab: "open" | "locked"; away: boolean }) {
