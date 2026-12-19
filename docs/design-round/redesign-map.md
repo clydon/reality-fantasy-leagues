@@ -267,7 +267,7 @@ held, the faces only. A team's own total ("Giants score more than 23?") is left 
 (BACKLOG 545). The world answers the fold's questions on all three games (redesign-map-world.js header); the walker's route m opens the
 fold before kickoff, shoots it whole (`m-<who>/fold.png`), and picks and takes back a leader. Open: the look round restyles the rows.
 
-## Piece 1, the look round (session 4, 2026-12-19): three looks built, the pick waits on the user
+## Piece 1, the look round (session 4, 2026-12-19): three looks built; the user chose Prime Time
 
 The story: https://claude.ai/artifact/RaDk3n5SkCL6SmPpcFwMhW (frames in `.ui-atlas/stories/look-round/`, local).
 
@@ -299,5 +299,6 @@ like the matchup and today's best, and Tonight is mid-build in the tonight lane.
 - **Open (whichever look):** the cold read's shared words (the record, the live clock, "Chance to win" as the couch's split, what
   Pick'em is, "3,200 yds" this season and which team, "Sam +1" hiding a name, Take back with Undo, what Watch along and Start a game
   do): BACKLOG 546. Per look: A's two navy teams alike; B's wide type cutting longer names and its kitsch risk; C's lighter pair.
-- **Next:** the user's pick (or a named mix). The chosen look becomes DESIGN.md (Impeccable's documenter) and globals.css's tokens; the
+- **The pick** (the user, 2026-12-19): "I like Prime Time best, especially when we incorporate colors, show art, team logos, wherever
+  we can. Keep going." **Next:** Prime Time becomes DESIGN.md (Impeccable's documenter) and globals.css's tokens; the
   other two, looks.css's blocks, the variants and the switch are taken out; then piece 2 in that look.

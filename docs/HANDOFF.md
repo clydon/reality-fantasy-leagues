@@ -382,12 +382,12 @@ Newest first. The plan or archive section named holds the detail.
   says what's built and open. No long checks ran: nothing scores differently (the answer read's visibility and a sports person
   question's catch-up gate changed; golden.js would print the sports tapes' open questions showing people, as intended).
   **Waits on the user:** production's running sports games switched to shown-as-made at a release (BACKLOG 544: a data change);
-  brackets and closest numbers kept sealed (decisions.md). **Session 4, the look round, built 2026-12-19, waiting on the user's
-  pick:** the story: https://claude.ai/artifact/RaDk3n5SkCL6SmPpcFwMhW (today, A · Prime Time, B · The Big Board and C · The Pool Sheet
+  brackets and closest numbers kept sealed (decisions.md). **Session 4, the look round, built 2026-12-19; the user chose Prime
+  Time** ("I like Prime Time best, especially when we incorporate colors, show art, team logos, wherever we can. Keep going."): the story: https://claude.ai/artifact/RaDk3n5SkCL6SmPpcFwMhW (today, A · Prime Time, B · The Big Board and C · The Pool Sheet
   on the same frames, each look's motion as filmstrips, the checks, round 2's before and after, the choice). More ways to play filled
   first (most passing, rushing and receiving yards, the 2nd half, Start a game last; BACKLOG 543 built, 545 a team's own total).
   redesign-map.md, "Piece 1, the look round" says how the dev-only switch works (`gys_look`, `GYS_LOOK=` for checks) and what's open.
-  **Next, after the pick:** the chosen look into DESIGN.md (Impeccable's documenter) and globals.css's tokens, the other two and the
+  **Next:** Prime Time into DESIGN.md (Impeccable's documenter) and globals.css's tokens, the other two and the
   switch taken out (no interim builds), BACKLOG 546's words, then piece 2 (a game over many matchups).
   Noticed and left alone: the unit suite's game-spec round trip fails on a league in this lane's local database with settings fields
   the spec doesn't list (there at HEAD too); the dev scripts' `require` lint errors (outside the app's lint).
