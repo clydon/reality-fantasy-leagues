@@ -159,7 +159,7 @@ async function down(pool) {
 async function checkMisses(log = () => {}) {
   const { pool } = jiti("../../src/lib/server/db.ts");
   const { readHome, movesOf } = jiti("../../src/lib/server/home-cards.ts");
-  const { homeCards, hubCards, homeList, remembered, ALL } = jiti("../../src/lib/server/cards.ts");
+  const { homeCards, hubCards, homeList, remembered, ALL, makingNow, warmCard } = jiti("../../src/lib/server/cards.ts");
   const { dueMoves } = jiti("../../src/lib/server/due-moves.ts");
   const { seasonMarks } = jiti("../../src/lib/server/marks.ts");
   const { leagueStates } = jiti("../../src/lib/server/league-states.ts");
@@ -173,6 +173,8 @@ async function checkMisses(log = () => {}) {
   const db = jiti("../../src/lib/server/db.ts");
   const settleLeague = leagueRead.settleLeague;
   const stampAirTimes = airTimes.stampAirTimes;
+  const statesModule = jiti("../../src/lib/server/league-states.ts");
+  const readStates = statesModule.leagueStates;
   const withLeagueLock = db.withLeagueLock;
   // The engine as cards.ts and due-moves.ts read it (their jiti's): a late window only in a game marked ztLate, and the runner's to-dos
   // failing (`standIn.commish`) when commissionerItems asks RevealLogic.
@@ -191,7 +193,7 @@ async function checkMisses(log = () => {}) {
     if (s.ztLate) throw new Error("zt: late moves that can't be worked out");
     return ghost.copy.call(G, s, ...a);
   };
-  const standIn = { settle: null, stamp: null, commish: null };
+  const standIn = { settle: null, stamp: null, commish: null, states: null };
   // The hub's review's failures: a Home-only part (isCatchingUp asked by homeList itself) in a game marked ztHomeOnly, and the hub's part
   // (movesOf asked from homeList) in one marked ztHubOnly. Today's reads ask them too, and stand.
   const fromCard = (own) => {
@@ -209,6 +211,7 @@ async function checkMisses(log = () => {}) {
   };
   leagueRead.settleLeague = (...a) => (standIn.settle ?? settleLeague)(...a);
   airTimes.stampAirTimes = (...a) => (standIn.stamp ?? stampAirTimes)(...a);
+  statesModule.leagueStates = (...a) => (standIn.states ?? readStates)(...a);
   // Every game write, counted: how many run at once, at most (`hold`: each held that long first, so two side by side overlap).
   const writing = { now: 0, most: 0, done: 0, hold: 0 };
   db.withLeagueLock = async (...a) => {
@@ -803,11 +806,123 @@ async function checkMisses(log = () => {}) {
         else process.env[k] = v;
       }
     }
+
+    // The first looks after a release (production, 2026-12-18 10:09 PM: four requests made the same 29 Home cards side by side, and the
+    // phone asked again for some): a card is made by one making at a time, whichever request asks (cards.ts madeShared), and the cards a
+    // release made stale are made again in the background before anyone looks (cards-warm.ts). On a copy of the live game; each making
+    // counted where homeList stamps its air times (the stand-in, held a moment so a second request comes while the first is making).
+    const { lookStarted, inBackground, QUIET_MS } = jiti("../../src/lib/server/looks.ts");
+    const { warmCards } = jiti("../../src/lib/server/cards-warm.ts");
+    try {
+      const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+      const until = async (ok) => {
+        for (let i = 0; i < 400 && !ok(); i++) await sleep(5);
+      };
+      const shared = await copyOf("shared", "ztShared");
+      const sWant = () => [{ leagueId: shared, seat: w.seat, markOf: () => ALL }];
+      const pairS = `${shared}|${w.seat}`;
+      let stamps = 0;
+      const counting = (hold) => {
+        standIn.stamp = async (...a) => {
+          // homeList's own stamp (a settle stamps too).
+          if (/\bhomeList\b/.test(new Error().stack ?? "")) {
+            stamps++;
+            if (hold) await sleep(hold);
+          }
+          return stampAirTimes(...a);
+        };
+      };
+      // Two requests missing the same card at once (a second tab, or the phone asking again after it gave up): one making, the second
+      // waits for it.
+      counting(300);
+      const a = inRequest(() => homeCards(sWant()));
+      await until(() => makingNow() > 0);
+      const b = await inRequest(() => homeCards(sWant()));
+      const first = (await a).get(pairS);
+      check(stamps === 1, `two requests missing one card at once make it once (${stamps} makings)`);
+      check(first?.made === true && !first.joined && b.get(pairS)?.joined === true, "the first made it, the second waited for its making and took its card");
+      check(!!first && JSON.stringify(first.list) === JSON.stringify(b.get(pairS)?.list), "the same card, byte for byte");
+      check(makingNow() === 0, "nothing is left as being made");
+      check((await homeCards(sWant())).get(pairS)?.made === false, "and the next look is a hit");
+
+      // A write landing after the making read the game (a move made while the card was being made): the request that waited on that
+      // making finds the game's version moved and makes the card again, so a look after your own move never shows the game before it.
+      await pool.query("DELETE FROM game_cards WHERE league_id = $1", [shared]);
+      stamps = 0;
+      counting(300);
+      const before = inRequest(() => homeCards(sWant()));
+      await until(() => stamps > 0);
+      await pool.query("UPDATE leagues SET name = name || ' moved' WHERE id = $1", [shared]);
+      const after = (await inRequest(() => homeCards(sWant()))).get(pairS);
+      await before;
+      check(stamps === 2 && after?.made === true && !after.joined, `a request that waited on a making the game moved under makes the card again (${stamps} makings; joined ${!!after?.joined})`);
+
+      // A making that fails whole (its games' states can't be read): its own request fails (that screen reads today's way), it's let go,
+      // and the request that waited on it makes the card itself; the next look is a hit.
+      await pool.query("DELETE FROM game_cards WHERE league_id = $1", [shared]);
+      stamps = 0;
+      counting(0);
+      standIn.states = async () => {
+        standIn.states = null;
+        await sleep(300);
+        throw new Error("zt: a making that fails whole");
+      };
+      const failing = inRequest(() => homeCards(sWant())).then(
+        () => "answered",
+        (e) => e.message
+      );
+      await until(() => makingNow() > 0);
+      const retried = (await inRequest(() => homeCards(sWant()))).get(pairS);
+      check(/fails whole/.test(await failing), "a making that fails whole fails the request that made it");
+      check(retried?.made === true && !retried.joined && stamps === 1, `the request that waited on it makes the card itself (${stamps} makings; joined ${!!retried?.joined})`);
+      check(makingNow() === 0, "the failed making isn't left as one in flight");
+      check((await homeCards(sWant())).get(pairS)?.made === false, "and the next look is a hit");
+
+      // The warm-up: a release made the card and the person's marks stale (another engine made them). It waits while a request is in
+      // flight, then makes them again, and a look after it is a hit.
+      await pool.query("INSERT INTO user_last_seen (user_id, last_seen_at) VALUES ($1, now()) ON CONFLICT (user_id) DO UPDATE SET last_seen_at = now()", [w.user]);
+      await pool.query("UPDATE game_cards SET engine = 'zt-before' WHERE league_id = $1", [shared]);
+      const staleMarks = (await pool.query("UPDATE season_marks SET engine = 'zt-before' WHERE user_id = $1", [w.user])).rowCount;
+      stamps = 0;
+      counting(0);
+      const look = lookStarted();
+      const warming = warmCards({ leagues: [shared] });
+      await sleep(400);
+      check(stamps === 0, "the warm-up waits while a request is in flight");
+      look();
+      const warmed = await warming;
+      check(warmed.made === 1 && stamps === 1 && warmed.failed === 0, `then it makes the stale card again (${warmed.made} made, ${stamps} makings, ${warmed.failed} failed)`);
+      check(warmed.marks === (staleMarks ? 1 : 0), `and the person's stale marks (${warmed.marks} people, ${staleMarks} marks stale)`);
+      check(warmed.pausedMs >= QUIET_MS, `it waited ${warmed.pausedMs} ms for the look (at least ${QUIET_MS} after it)`);
+      check((await homeCards(sWant())).get(pairS)?.made === false, "Home's look after it is a hit");
+      check((await warmCards({ leagues: [shared] })).made === 0, "and a second warm-up finds nothing stale");
+
+      // A look that asks for a card the warm-up is making waits for that making, which then runs at once rather than pausing for the
+      // look that waits on it (it would wait forever): made once.
+      await pool.query("UPDATE game_cards SET engine = 'zt-before' WHERE league_id = $1", [shared]);
+      stamps = 0;
+      const look2 = lookStarted();
+      const bg = { promoted: false, pausedMs: 0 };
+      const warmingOne = inBackground(bg, () => warmCard(shared, w.seat, ALL, new Set()));
+      await until(() => makingNow() > 0);
+      await sleep(300);
+      check(stamps === 0, "the warm-up's making pauses while a request is in flight");
+      const asked = await Promise.race([inRequest(() => homeCards(sWant())), sleep(10_000).then(() => null)]);
+      check(asked?.get(pairS)?.joined === true && bg.promoted && stamps === 1, `a look asking for it waits for that making, which runs at once (joined ${!!asked?.get(pairS)?.joined}, ${stamps} makings)`);
+      look2();
+      check((await warmingOne) === "made" && makingNow() === 0, "and the warm-up's making ends made");
+    } catch (e) {
+      check(false, `the shared makings' and the warm-up's checks answer (${e.message.split("\n")[0]})`);
+    } finally {
+      standIn.stamp = null;
+      standIn.states = null;
+    }
   } finally {
     G.isCatchingUp = caughtUp;
     hubStanding.movesOf = movesOfHub;
     leagueRead.settleLeague = settleLeague;
     airTimes.stampAirTimes = stampAirTimes;
+    statesModule.leagueStates = readStates;
     db.withLeagueLock = withLeagueLock;
     R.isCatchingUp = catchingUp;
     Object.assign(G, { playsOwnPace: ghost.plays, lateWindow: ghost.window, lateCopy: ghost.copy });

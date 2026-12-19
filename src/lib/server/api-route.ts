@@ -4,6 +4,7 @@ import { READ_ONLY_HEADER, READ_ONLY_SAYS, writableWhileReadOnly } from "@/lib/r
 import { sportsFor } from "./sports";
 import { requestSports } from "./sports/request-sports";
 import { inRequest } from "./request-once";
+import { lookStarted } from "./looks";
 
 const READS = new Set(["GET", "HEAD", "OPTIONS"]);
 
@@ -21,6 +22,8 @@ export function apiRoute<Args extends unknown[]>(
     if (!READS.has(req.method) && req.headers.has(READ_ONLY_HEADER) && !writableWhileReadOnly(new URL(req.url).pathname)) {
       return NextResponse.json({ error: READ_ONLY_SAYS }, { status: 403 });
     }
+    // Counted while it's answered (looks.ts): background work (cards-warm.ts) waits for none to be in flight.
+    const ended = lookStarted();
     try {
       // Under `next dev`, a check's request (its stand-in ESPN, or a stand-in world's that asks nobody) says so to what runs under
       // it without the request (a league read's live points: sports/live-lines.ts), so a check never reaches the real ESPN.
@@ -36,6 +39,8 @@ export function apiRoute<Args extends unknown[]>(
       }
       console.error(e);
       return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+    } finally {
+      ended();
     }
   };
 }

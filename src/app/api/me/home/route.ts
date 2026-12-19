@@ -271,7 +271,7 @@ async function home(req: Request, session: Awaited<ReturnType<typeof requireAuth
   }
 
   const theme = isTheme(face.rows[0]?.theme) ? face.rows[0].theme : DEFAULT_THEME;
-  sw.mark(via ? `shows(${via.lists.size} cards, ${via.made} made)` : "shows");
+  sw.mark(via ? `shows(${via.lists.size} cards, ${via.made} made${via.joined ? `, ${via.joined} joined` : ""})` : "shows");
   sw.done();
   const body = {
     user: {

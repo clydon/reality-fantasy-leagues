@@ -1,0 +1,170 @@
+import { CARDS_FORMAT, ENGINE, cardContexts, cardsFlag, warmCard, type Screen } from "./cards";
+import { versionsOn } from "./card-switch";
+import { pool } from "./db";
+import { inBackground, untilQuiet, type Background } from "./looks";
+import { seasonMarks } from "./marks";
+import { inRequest } from "./request-once";
+import { seasonSchedules } from "./schedule";
+
+// The cards a release made stale, made again before anyone looks (the cards lane, 2026-12-18). Every release whose engine hash moves (any
+// change to the 400-odd files a card is made with: scripts/cards-engine.js; five of the six releases on 2026-12-17 and 18 moved it) makes
+// every running game's card stale, and every part but Home's of a finished one, and so every kept mark (marks.ts). Production's first
+// looks after the 10:07 PM release paid for all of it at once: Home's 29 cards, the hub's 39 and sports results' 16, a minute on the micro.
+// So as the server starts (instrumentation.ts, once the versions' switch has landed), it makes them itself, in the background:
+//   - whose: the people seen in the last WARM_DAYS days (user_last_seen, which every signed-in request stamps), and for each, only what a
+//     look of theirs read before: their kept marks (season_marks) and the kept cards of their seats (a card with no seat, '', of anyone on
+//     its game's couch), never anything else of theirs;
+//   - which: a card or mark whose versions still hold but which this engine or format didn't make, or (a card) whose next moment has
+//     passed: a look would make it again. A finished game's card with Home's part alone is left: Home serves it whatever engine made it.
+//     Its mark is the one it was kept at (a mark moving moves the game's version, so one that holds is still the mark a look reads it at),
+//     its parts the ones it had (Home's, and each other screen's it had), less what reads a sports game being played (such a part isn't
+//     kept while one is: cards.ts `live`);
+//   - how: one at a time, newest first, each made as a look makes it (settled first, kept: cards.ts warmCard), after no request has been
+//     in flight for looks.ts QUIET_MS, and each making pauses between its steps while one is; a look that asks for a card being made waits
+//     for that making instead of making it again (and it runs at once). A card a look has made since is skipped. Then it stops.
+// One line logged at the end: how many made and how long, and how much of it waited for looks. CARDS_WARM=off turns it off; it runs only
+// under `next start` (production, and a production build on this machine) unless CARDS_WARM=on, and only where a screen reads cards.
+
+/** How far back someone's last look counts. */
+const WARM_DAYS = 14;
+
+/** What a warm-up did. */
+export interface Warmed {
+  marks: number;
+  made: number;
+  busy: number;
+  fresh: number;
+  leftOut: number;
+  failed: number;
+  ms: number;
+  pausedMs: number;
+}
+
+type Queryable = { query: typeof pool.query };
+
+/** The parts a kept card had, as its making's parts (Home's are every card's). */
+const PARTS: [string, Screen][] = [
+  ["hub", "hub"],
+  ["sport", "sports"],
+  ["games", "games"],
+  ["episodes", "episodes"],
+];
+/** The parts that read a sports game being played (cards.ts homeList's `partsLive`). */
+const LIVE: ReadonlySet<Screen> = new Set(["sports", "games", "episodes"]);
+
+/**
+ * The stale kept cards and marks of the people seen in the last `days`, made again one at a time (see above). `leagues`: the checks' own
+ * games (their people's marks too), never anyone else's.
+ */
+export async function warmCards(o: { db?: Queryable; days?: number; leagues?: string[] } = {}): Promise<Warmed> {
+  const db = o.db ?? pool;
+  const days = o.days ?? WARM_DAYS;
+  const leagues = o.leagues ?? null;
+  const t0 = Date.now();
+  const did: Warmed = { marks: 0, made: 0, busy: 0, fresh: 0, leftOut: 0, failed: 0, ms: 0, pausedMs: 0 };
+  // Each piece of work as background work of its own (a look that waits on one promotes that one alone), with a request's store, so
+  // what it reads twice it reads once (request-once.ts).
+  const background = async <T>(fn: () => Promise<T>): Promise<T> => {
+    const from = Date.now();
+    await untilQuiet();
+    did.pausedMs += Date.now() - from;
+    const b: Background = { promoted: false, pausedMs: 0 };
+    try {
+      return await inBackground(b, () => inRequest(fn));
+    } finally {
+      did.pausedMs += b.pausedMs;
+    }
+  };
+
+  // The marks first: a look reads its marks before its cards (the hub's, the Games tab's), and a sheet's mark is one of them.
+  const { rows: people } = await db.query<{ user_id: string; seasons: string[] }>(
+    `SELECT k.user_id, array_agg(k.season_id ORDER BY k.season_id) AS seasons
+       FROM season_marks k JOIN user_last_seen s ON s.user_id = k.user_id AND s.last_seen_at > now() - make_interval(days => $3)
+      WHERE (k.engine <> $1 OR k.format <> $2)
+        AND ($4::uuid[] IS NULL OR k.user_id IN (SELECT m.user_id FROM league_memberships m WHERE m.league_id = ANY($4::uuid[])))
+      GROUP BY k.user_id ORDER BY max(s.last_seen_at) DESC`,
+    [ENGINE, CARDS_FORMAT, days, leagues]
+  );
+  for (const p of people) {
+    try {
+      await background(() => seasonSchedules(p.seasons).then((s) => seasonMarks(p.user_id, p.seasons, s)));
+      did.marks++;
+    } catch (e) {
+      console.error("[cards] warming a person's marks:", e);
+      did.failed++;
+    }
+  }
+
+  const { rows: cards } = await db.query<{ league_id: string; seat: string; mark: number; hub: boolean; sport: boolean; games: boolean; episodes: boolean; final: boolean }>(
+    `SELECT c.league_id, c.seat, c.mark, c.final, (c.list -> 'hub') IS NOT NULL AS hub, (c.list -> 'sport') IS NOT NULL AS sport,
+            (c.list -> 'games') IS NOT NULL AS games, (c.list -> 'episodes') IS NOT NULL AS episodes
+       FROM game_cards c
+       JOIN leagues l ON l.id = c.league_id AND l.deleted_at IS NULL
+       LEFT JOIN league_versions lv ON lv.league_id = c.league_id
+       LEFT JOIN season_versions sv ON sv.season_id = c.season_id
+      WHERE c.format = $2 AND c.league_v = COALESCE(lv.v, 0) AND c.season_v = COALESCE(sv.v, 0)
+        AND (c.engine <> $1 OR (c.next_at IS NOT NULL AND c.next_at <= now()))
+        AND NOT (c.final AND c.engine <> $1 AND (c.list -> 'hub') IS NULL AND (c.list -> 'sport') IS NULL AND (c.list -> 'games') IS NULL
+                 AND (c.list -> 'episodes') IS NULL)
+        AND EXISTS (SELECT 1 FROM user_last_seen s
+                     WHERE s.last_seen_at > now() - make_interval(days => $3)
+                       AND s.user_id IN (SELECT m.user_id FROM league_memberships m WHERE m.league_id = c.league_id AND COALESCE(m.player_id, '') = c.seat
+                                         UNION ALL SELECT cm.user_id FROM couch_members cm WHERE c.seat = '' AND cm.couch_id = l.couch_id))
+        AND ($4::uuid[] IS NULL OR c.league_id = ANY($4::uuid[]))
+      ORDER BY c.made_at DESC, c.league_id, c.seat, c.mark`,
+    [ENGINE, CARDS_FORMAT, days, leagues]
+  );
+  // Whether a sports game on each one's season is being played now, as a making reads it.
+  const live = new Map([...(await cardContexts([...new Set(cards.map((c) => c.league_id))])).values()].map((v) => [v.id, v.live]));
+  for (const c of cards) {
+    const parts = new Set<Screen>(PARTS.filter(([k]) => c[k as "hub" | "sport" | "games" | "episodes"]).map(([, s]) => s));
+    if (live.get(c.league_id)) for (const s of LIVE) parts.delete(s);
+    // Home's part alone of a finished game: served whatever engine made it.
+    if (c.final && !parts.size) continue;
+    try {
+      // A look may have made it since this list was read.
+      const { rows: now } = await db.query(
+        "SELECT 1 FROM game_cards WHERE league_id = $1 AND seat = $2 AND mark = $3 AND engine = $4 AND format = $5 AND (next_at IS NULL OR next_at > now())",
+        [c.league_id, c.seat, c.mark, ENGINE, CARDS_FORMAT]
+      );
+      if (now.length) {
+        did.fresh++;
+        continue;
+      }
+      const got = await background(() => warmCard(c.league_id, c.seat, c.mark, parts));
+      if (got === "made") did.made++;
+      else if (got === "busy") did.busy++;
+      else did.leftOut++;
+    } catch (e) {
+      console.error(`[cards] warming ${c.league_id} seat ${c.seat || "-"}:`, e);
+      did.failed++;
+    }
+  }
+  did.ms = Date.now() - t0;
+  return did;
+}
+
+let started = false;
+
+/**
+ * The warm-up as the server starts (instrumentation.ts, after the versions' switch): once a process, under `next start` unless
+ * CARDS_WARM=off (or anywhere with CARDS_WARM=on), and only where the versions are on and a screen reads cards (on or shadow). Never
+ * thrown: logged.
+ */
+export async function warmAfterStart(): Promise<void> {
+  const setting = (process.env.CARDS_WARM ?? "").trim().toLowerCase();
+  if (started || setting === "off" || (process.env.NODE_ENV !== "production" && setting !== "on")) return;
+  started = true;
+  try {
+    const screens = ["CARDS_HOME", "CARDS_HUB", "CARDS_SPORTS", "CARDS_GAMES", "CARDS_EPISODES", "CARDS_PAGE"];
+    if (!screens.some((s) => cardsFlag(s) !== "off") || !(await versionsOn({ fresh: true }))) return;
+    const w = await warmCards();
+    const s = (ms: number) => (ms / 1000).toFixed(1);
+    console.log(
+      `[cards] warmed after the start: ${w.made} cards made, ${w.marks} people's marks, in ${s(w.ms)} s (${s(w.pausedMs)} s of it waiting for looks;` +
+        ` ${w.fresh} made by a look first, ${w.busy} being made by one, ${w.leftOut} left out, ${w.failed} failed)`
+    );
+  } catch (e) {
+    console.error("[cards] warming after the start:", e);
+  }
+}

@@ -42,8 +42,9 @@ export interface HomeRead {
   lists: Map<string, HomeList>;
   /** Each game's card as the shadow's log names it: "game=… seat=… mark=…" (ids and numbers only). */
   where: Map<string, string>;
-  /** How many of the cards were made on this read (misses). */
+  /** How many of the cards were made on this read (misses), and how many another request's making made while this one waited. */
   made: number;
+  joined: number;
   /** Each game's card as it was asked for, and whether it was made on this read: a card whose sheet was said at a mark you've moved
    *  from since is asked for again (sheetsKept). */
   asked: Map<string, { want: Want; made: boolean }>;
@@ -82,7 +83,7 @@ export async function readHome(userId: string, o: Reading = {}): Promise<HomeRea
     asked.set(r.id, { want: wants[i], made: got.made });
     where.set(r.id, `game=${r.id} seat=${r.player_id ?? "-"} mark=${got.mark === ALL ? "all" : got.mark}`);
   }
-  return { memberships, lists, where, asked, made: [...cards.values()].filter((g) => g.made).length };
+  return { memberships, lists, where, asked, made: [...cards.values()].filter((g) => g.made && !g.joined).length, joined: [...cards.values()].filter((g) => g.joined).length };
 }
 
 const weekly = (it: { kind: string }) => it.kind === "lineup" || it.kind === "pick";

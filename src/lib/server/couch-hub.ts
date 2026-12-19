@@ -3,7 +3,7 @@ import { asItStands } from "./answer-points";
 import { foldFor, isFolded, repeatedReveals, revealedThrough } from "@/lib/game/chat-fold";
 import { accoladesOf, fieldOf, rankingsOf, trophiesOf, yourNumbers, type Accolade, type GameStanding, type Person, type Rankings, type TrophyShelf, type YourNumbers } from "@/lib/game/couch-standings";
 import type { SessionUser } from "./auth-helpers";
-import { ALL, hubCards } from "./cards";
+import { ALL, hubCards, madeOf } from "./cards";
 import { AUTHOR_SEEN, REVEAL_SHARED, withReactions } from "./chat";
 import { couchPointCounts } from "./couch-points";
 import { movesCounted } from "@/lib/game/couch-moves";
@@ -176,7 +176,7 @@ export async function couchHub(user: SessionUser, couchId: string, opts: { provi
     if (c && !todays(g)) via.where.set(g.leagueId, `game=${g.leagueId} seat=${mine.get(g.leagueId) ?? "-"} mark=${c.mark === ALL ? "all" : c.mark}`);
   }
   const warm = cold ?? (await today(list.filter((g) => !g.stageOf && todays(g)).map((g) => g.leagueId), user.id, []));
-  sw.mark(cards ? `states(${cards.size} cards, ${[...cards.values()].filter((c) => c.made).length} made)` : "states");
+  sw.mark(cards ? `states(${cards.size} cards, ${madeOf(cards)})` : "states");
 
   // Each game as you may see it: now, and one episode back (who moved). The games read side by side, in their order (the hub's speed
   // pass, 2026-12-13: one after another, each game's answers and calls were several database round trips in a row, a dozen games'
