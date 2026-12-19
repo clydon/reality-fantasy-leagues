@@ -500,7 +500,16 @@ function MovesBody({
         <StartedGate
           episode={lateEp}
           resultsIn={resultsIn}
-          onResults={() => revealAsk.ask(lateEp)}
+          // Not yet there locks them in, never reveals: they said they've started (the user, 2026-12-18, BACKLOG 537).
+          onResults={() =>
+            revealAsk.ask(lateEp, {
+              label: "Not yet, lock in my moves",
+              run: () => {
+                closeMoves();
+                void lock(lateEp, `Locked in for Episode ${lateEp}. Enjoy the rest of it.`);
+              },
+            })
+          }
           onNotYet={() => setNotYet(true)}
           onWatching={() => {
             closeMoves();
@@ -628,8 +637,8 @@ function PlaceSave({ play, picks, seconds, saving, onSave }: { play: GameView[];
 /**
  * Episode night (docs/design-round/strip-night-spec.md, "Watching live isn't 'before you watch'"): in the window the sheet asks before
  * it opens the moves, two answers of equal weight. Not yet: the moves open. Yes: they lock in, in every game (the server's lock).
- * Once results are in, Yes asks the reveal's question (every Reveal asks first, BACKLOG 524: started isn't watched all of it), and its
- * Yes opens the reveal, which locks them.
+ * Once results are in, Yes asks the reveal's question (every Reveal asks first, BACKLOG 524: started isn't watched all of it): its
+ * Yes opens the reveal, which locks them; its Not yet locks them without revealing (BACKLOG 537).
  */
 function StartedGate({ episode, resultsIn, onResults, onNotYet, onWatching }: { episode: number; resultsIn: boolean; onResults: () => void; onNotYet: () => void; onWatching: () => void }) {
   return (

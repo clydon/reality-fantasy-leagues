@@ -26,6 +26,8 @@ export function RevealAsk({
   busy = false,
   busyLabel = "Revealing…",
   onYes,
+  no = "Not yet",
+  onNo,
   data,
 }: {
   open: boolean;
@@ -37,6 +39,9 @@ export function RevealAsk({
   busy?: boolean;
   busyLabel?: string;
   onYes: () => void;
+  /** Not yet's words and what it does besides closing (the started gate's: it locks you in, BACKLOG 537); by default it writes nothing. */
+  no?: string;
+  onNo?: () => void;
   /** The ask's own mark for checks (data-watched-sheet's episode, or data-reveal-ask's). */
   data?: Record<`data-${string}`, string | number>;
 }) {
@@ -48,8 +53,11 @@ export function RevealAsk({
       <Btn tone="ink" wide className="mt-4" data-watched-yes data-reveal-yes disabled={busy} onClick={onYes}>
         {busy ? busyLabel : yes}
       </Btn>
-      <Btn wide className="mt-2" data-watched-no data-reveal-no disabled={busy} onClick={() => onOpenChange(false)}>
-        Not yet
+      <Btn wide className="mt-2" data-watched-no data-reveal-no disabled={busy} onClick={() => {
+          onOpenChange(false);
+          onNo?.();
+        }}>
+        {no}
       </Btn>
     </Sheet>
   );
@@ -65,6 +73,7 @@ export function WatchedSheet({
   n,
   play,
   onReveal,
+  notYet,
 }: {
   open: boolean;
   onOpenChange: (o: boolean) => void;
@@ -73,6 +82,8 @@ export function WatchedSheet({
   n: number;
   play: boolean;
   onReveal: () => void;
+  /** A Not yet that does something (its words say what): the started gate's locks you in (BACKLOG 537). */
+  notYet?: { label: string; run: () => void };
 }) {
   const after = useAfterWatching();
   const revealPage = usePushedPage("reveal", ["ep", "watched"]);
@@ -125,6 +136,8 @@ export function WatchedSheet({
       busy={busy}
       busyLabel="Saving…"
       onYes={yes}
+      no={notYet?.label}
+      onNo={notYet?.run}
     />
   );
 }

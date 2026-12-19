@@ -114,11 +114,12 @@ export function useOpenReveal() {
 /**
  * Every Reveal asks first (the user, 2026-12-18; BACKLOG 524): a Reveal anywhere opens the airing reveal's ask (reveal-ask.tsx
  * WatchedSheet), and only its Yes plays the reveal (which writes as it opens): `go` where the show's reveal is mounted (openReveal), else
- * Tonight's by its link, answered; `before` runs first (the moves sheet closing). `node` holds the ask; `ask(n)` opens it.
+ * Tonight's by its link, answered; `before` runs first (the moves sheet closing). `node` holds the ask; `ask(n)` opens it, `ask(n,
+ * notYet)` with a Not yet that does something (the started gate's locks you in, BACKLOG 537).
  */
 export function useRevealAsk(show: ShowData, { go, before }: { go?: (n: number) => void; before?: () => void } = {}) {
   const nav = useNav();
-  const [asking, setAsking] = useState<number | null>(null);
+  const [asking, setAsking] = useState<{ n: number; notYet?: { label: string; run: () => void } } | null>(null);
   const seasonId = show.header?.seasonId ?? "";
   const yes = (n: number) => {
     before?.();
@@ -126,8 +127,10 @@ export function useRevealAsk(show: ShowData, { go, before }: { go?: (n: number) 
     nav.push(paths.reveal(seasonId, n, true));
   };
   const node =
-    asking != null && seasonId ? <WatchedSheet open onOpenChange={(o) => !o && setAsking(null)} show={show} seasonId={seasonId} n={asking} play onReveal={() => yes(asking)} /> : null;
-  return { ask: setAsking, node };
+    asking != null && seasonId ? (
+      <WatchedSheet open onOpenChange={(o) => !o && setAsking(null)} show={show} seasonId={seasonId} n={asking.n} play onReveal={() => yes(asking.n)} notYet={asking.notYet} />
+    ) : null;
+  return { ask: (n: number, notYet?: { label: string; run: () => void }) => setAsking({ n, notYet }), node };
 }
 
 function useAsked() {

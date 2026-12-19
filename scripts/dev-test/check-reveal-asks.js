@@ -7,7 +7,9 @@
 //     and every game ends on the episode.
 // Then on night-fixture.js's world (jordan behind, Ep 6's results in, Couch Cup's waivers waiting on it): a game page's waivers moment
 // "Seen Ep 6" ([data-waiver-reveal], BACKLOG 524) opens the airing reveal's ask, writing and opening nothing; so does Your moves' "Have
-// you started watching Episode 6? · Yes, see the results" (the started gate: having started isn't having watched all of it).
+// you started watching Episode 6? · Yes, see the results" (the started gate: having started isn't having watched all of it). That
+// ask's Not yet ("Not yet, lock in my moves", BACKLOG 537, the user's option a) locks the moves in and reveals nothing: one POST
+// /lock-in, no /reveal or /catchup, no reveal opened, the viewer's mark where it was, and Your moves says "Locked in for Episode 6".
 // Then on new-fixture.js's world (sam behind: seen 3, results through 5), every other way to the reveal asks first and writes nothing
 // before Yes (the third review, 2026-12-18): a link straight to the reveal (?page=reveal&ep=4: a push, anything that didn't ask); Home's
 // plate; a game page's airing Reveal (it opened the reveal at once); Your moves' "Reveal Episode 4 first" on a game's page, whose Yes
@@ -145,21 +147,40 @@ async function main() {
     }
     // Your moves in the window, Ep 6's results in: the started gate's "Yes, see the results" asks the reveal's question (it was a link
     // straight to the reveal).
-    let gate = false;
+    let gate = null;
     for (const id of Object.values(w.leagues ?? {})) {
       await b.page.goto(b.BASE + `/show/${w.seasonId}/tonight?moves=lineup&game=${id}`, { waitUntil: "load" });
       if (await b.page.locator("[data-gate-watched]").first().waitFor({ timeout: 20000 }).then(() => true, () => false)) {
-        gate = true;
+        gate = id;
         break;
       }
     }
-    check(gate, "Your moves in the window: the started gate, with results in");
+    check(!!gate, "Your moves in the window: the started gate, with results in");
     if (gate) {
       writes.length = 0;
       await b.page.locator("[data-gate-watched]").first().click();
       const asked = await b.page.locator(`[data-watched-sheet="${w.episode}"]`).first().waitFor({ timeout: 5000 }).then(() => true, () => false);
       await b.page.waitForTimeout(1000);
       check(asked && !writes.length && !/[?&]page=reveal/.test(b.page.url()), "the started gate's Yes, see the results asks first, nothing written or opened", { asked, writes, url: b.page.url() });
+      // BACKLOG 537: Not yet there locks them in (they said they've started), never reveals.
+      const mark = async () => (await pool.query("SELECT results_seen_through AS n FROM league_memberships WHERE league_id = ANY($1::uuid[]) AND user_id = $2 ORDER BY league_id", [Object.values(w.leagues ?? {}), w.users[w.viewer]])).rows.map((x) => x.n);
+      const before = await mark();
+      const locks = [];
+      b.page.on("response", (r) => {
+        if (r.request().method() === "POST" && /\/lock-in$/.test(new URL(r.url()).pathname)) locks.push(r.status());
+      });
+      const no = b.page.locator("[data-watched-no]").first();
+      const words = ((await no.textContent().catch(() => "")) || "").trim();
+      check(words === "Not yet, lock in my moves", "the ask's Not yet says it locks your moves", words);
+      await no.click();
+      await b.page.waitForTimeout(2500);
+      const after = await mark();
+      check(locks.length === 1 && locks[0] === 200, "its Not yet locks in once", locks);
+      check(!writes.length && !/[?&]page=reveal/.test(b.page.url()) && JSON.stringify(after) === JSON.stringify(before), "its Not yet reveals nothing: no reveal written or opened, the mark where it was", { writes, url: b.page.url(), before, after });
+      await b.page.goto(b.BASE + `/show/${w.seasonId}/tonight?moves=lineup&game=${gate}`, { waitUntil: "load" });
+      const said = await b.page.getByText(`Locked in for Episode ${w.episode}.`).first().waitFor({ timeout: 20000 }).then(() => true, () => false);
+      const gateGone = !(await b.page.locator("[data-started-gate]").count());
+      check(said && gateGone, "Your moves then says Locked in for Episode 6, no gate", { said, gateGone });
     }
   } finally {
     if (b) await b.close();
