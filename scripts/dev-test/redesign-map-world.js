@@ -12,6 +12,9 @@
 //                Bengals at Ravens, final 3.5 hours ago, 20-23: in the week's Pick'em only
 //   live         Eagles at Jets, begun 40 minutes ago (the stand-in's 3-7, 1st quarter): a Call it (alex the Eagles; riley, sam the
 //                Jets), riley watching it (I'm watching)
+//   questions    the couch's More picks (round 2): Bills at Chiefs' total (riley, jordan over; alex under) and 1st half (sam, riley
+//                the Bills; alex the Chiefs); Eagles at Jets' total (alex over; riley, sam under) and 1st half (riley the Jets; alex
+//                the Eagles); Cowboys at Giants' total (sam under, jordan over)
 //   to come      Cowboys at Giants (tomorrow): a Call it (sam the Cowboys, jordan the Giants; alex not yet: his move); 49ers at Rams,
 //                Packers at Steelers, Bears at Lions and next week's Giants at Eagles with no couch game (games to find and join)
 //   the week     alex's Pick'em: riley, jordan and sam join; everyone picks every game before kickoff (each their own way)
@@ -77,6 +80,23 @@ async function up(pool, o = {}) {
     for (const [who, side] of picks) g = await call(who, event, side);
     games[key] = { leagueId: g.leagueId, seasonId: g.seasonId, name: "Call it", event };
   }
+
+  // The couch's questions on a game (the matchup screen's round 2: docs/design-round/matchup-r2-spec.md), answered before kickoff as
+  // the calls are: the first answer starts each question's game, later ones join. The total's line is the one the screen shows.
+  const ask = async (who, event, home, id, answer, line) => {
+    const me = await w.call(who);
+    const r = await me.call("POST", `/api/sports/ask?couch=${w.couch}`, { league: FB, event, team: home, id, answer, line });
+    if (r.status !== 200 || !r.body?.ask) throw new Error(`${who}'s answer to ${id} on ${event} didn't take: ${r.status} ${JSON.stringify(r.body).slice(0, 300)}`);
+    return r.body.ask;
+  };
+  const asks = [
+    [BK, KC, "total", [["riley", "over"], ["alex", "under"], ["jordan", "over"]], 44.5],
+    [BK, KC, "part.h1", [["sam", BUF], ["alex", KC], ["riley", BUF]]],
+    [EJ, J, "total", [["alex", "over"], ["riley", "under"], ["sam", "under"]], 41.5],
+    [EJ, J, "part.h1", [["riley", J], ["alex", E]]],
+    [CG, G, "total", [["sam", "under"], ["jordan", "over"]], 44.5],
+  ];
+  for (const [event, home, id, answers, line] of asks) for (const [who, answer] of answers) await ask(who, event, home, id, answer, line);
 
   // The week's Pick'em: everyone on it picks every game still to come, each their own way.
   for (const who of ["riley", "jordan", "sam"]) await w.join(who);

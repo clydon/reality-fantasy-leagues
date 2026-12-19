@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Check } from "lucide-react";
 import { answersApi, type MatchupCouchGame, type MatchupGame, type MatchupTeam } from "../../data";
 import { Avatar } from "../../ui/bars";
@@ -57,7 +57,7 @@ const namesOf = (faces: Picker[]) => (faces.length ? `${faces.slice(0, 3).map((f
 
 type SideState = "open" | "picked" | "plain" | "won" | "lost";
 
-function Side({ t, league, faces, recordShown, state, mine, ball, busy, onPick }: { t: MatchupTeam; league: string; faces: Picker[]; recordShown: boolean; state: SideState; mine: boolean; ball: boolean; busy: boolean; onPick: (() => void) | null }) {
+function Side({ t, league, faces, recordShown, state, mine, ball, busy, tab, onPick }: { t: MatchupTeam; league: string; faces: Picker[]; recordShown: boolean; state: SideState; mine: boolean; ball: boolean; busy: boolean; tab: boolean; onPick: (() => void) | null }) {
   const dim = state === "lost";
   const body = (
     <>
@@ -77,6 +77,13 @@ function Side({ t, league, faces, recordShown, state, mine, ball, busy, onPick }
                   : ""
         }`}
       />
+      {/* Yours, in a word on the plate's edge (the brief: a lift alone read as a form field); never a tick, which means counted or
+          right (PFD's R8). Before kickoff only. */}
+      {tab && (
+        <span data-matchup-yours className="roll-in absolute -top-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-[3px] bg-background px-1.5 text-[11px] font-bold uppercase leading-4 tracking-[0.06em] outline-1 -outline-offset-1 outline-foreground">
+          Your pick
+        </span>
+      )}
       <span className={`relative transition-opacity duration-300 ${dim ? "opacity-50" : ""}`}>
         <TeamMark abbr={t.abbreviation} color={t.color} size="lg" team={`team:${league}:${t.id}`} />
       </span>
@@ -160,16 +167,43 @@ function liveClock(g: MatchupGame, league: string): string {
   return g.detail ?? "Live";
 }
 
+/** Where a pick went: each game's name with a tick as its save lands ("✓ 3 games" past two, so it never wraps), and Take back. */
+export function Where({ names, saving, onTakeBack }: { names: string[]; saving: boolean; onTakeBack: () => void }) {
+  const said = names.length > 2 ? [`${names.length} games`] : names;
+  return (
+    <div data-matchup-where={saving ? "saving" : "saved"} className="mt-2 flex min-h-11 items-center justify-center gap-x-3 text-body-small">
+      <span className="flex min-w-0 items-center gap-x-3 truncate">
+        {said.map((n) => (
+          <span key={n} data-matchup-where-game={n} className="inline-flex flex-none items-center gap-1 font-semibold">
+            <Check aria-hidden className={`size-4 flex-none stroke-[3] transition-[color,opacity] duration-300 ${saving ? "text-muted-foreground opacity-40" : "roll-in text-good"}`} />
+            {n}
+          </span>
+        ))}
+      </span>
+      <button type="button" data-matchup-takeback onClick={onTakeBack} disabled={saving} className="nd-press inline-flex h-9 flex-none items-center rounded-[4px] px-2.5 font-bold outline-1 -outline-offset-1 outline-edge disabled:opacity-50">
+        Take back
+      </button>
+    </div>
+  );
+}
+
 export function MatchupHero({ g, league, event, moment, held, recordsHeld, games, meId, couchId, week, onChanged }: { g: MatchupGame; league: string; event: string; moment: Moment; held: boolean; recordsHeld: boolean; games: MatchupCouchGame[]; meId: string; couchId: string | null; week: string | null; onChanged: () => void }) {
   const [away, home] = g.sides;
   const plan = pickPlan(games, couchId);
   const write = usePickWriters(league, couchId);
-  // The tap shows at once (human guards: every tap answers at once); the reads catch up, and a refusal puts it back.
+  // The tap shows at once (human guards: every tap answers at once); it holds until the read says the same (never a flicker back to the
+  // old side between the save and the read), and a refusal puts it back.
   const [pending, setPending] = useState<{ side: string | null } | null>(null);
+  const [saving, setSaving] = useState(false);
   const going = useRef(false);
   const before = moment === "pre";
   const canPick = before && !!couchId && (plan.targets.length > 0 || plan.viaCall);
   const mine = pending ? pending.side : plan.mine;
+  useEffect(() => {
+    if (!pending || saving) return;
+    const t = setTimeout(() => setPending(null), plan.mine === pending.side ? 0 : 8000);
+    return () => clearTimeout(t);
+  }, [pending, saving, plan.mine]);
   const all = pickersOf(games, meId);
   const shown = pending ? [...all.filter((p) => !p.you), ...(pending.side ? [{ userId: meId, name: "You", side: pending.side, you: true }] : [])] : all;
   const facesOf = (side: string) => [...shown.filter((p) => p.side === side && p.you), ...shown.filter((p) => p.side === side && !p.you)];
@@ -177,12 +211,13 @@ export function MatchupHero({ g, league, event, moment, held, recordsHeld, games
   const where = plan.targets.length ? plan.targets.map((x) => gameName(x, week)) : [];
   const stateOf = (id: string): SideState => (canPick ? (mine === id ? "picked" : "open") : winner ? (winner === id ? "won" : "lost") : mine === id && !held ? "picked" : "plain");
 
-  const pick = async (side: string) => {
+  const pick = async (side: string | null) => {
     if (going.current || !canPick) return;
     going.current = true;
     const was = mine;
-    const next = was === side ? null : side;
+    const next = side === null || was === side ? null : side;
     setPending({ side: next });
+    setSaving(true);
     const run = async (s: string | null) => {
       const jobs = plan.targets.length
         ? plan.targets.map((t) =>
@@ -194,13 +229,20 @@ export function MatchupHero({ g, league, event, moment, held, recordsHeld, games
     };
     try {
       await run(next);
-      const team = g.sides.find((x) => x.id === side)!;
-      toast(next ? `Picked the ${team.name}` : "Pick taken back", { undo: () => void run(was).catch(() => toast("That didn't go through. Try again.", { quiet: true })) });
+      const team = g.sides.find((x) => x.id === next);
+      // One undo a state (PFD's R10): a first pick's is Take back, on screen; a change's and a take-back's is the toast's, since Take
+      // back can't put the side you had back.
+      const undo = () => {
+        setPending({ side: was });
+        void run(was).catch(() => toast("That didn't go through. Try again.", { quiet: true }));
+      };
+      if (was !== null) toast(next && team ? `Changed to the ${team.name}` : "Pick taken back", { undo });
     } catch (e) {
+      setPending(null);
       const why = (e as Error).message || "";
       toast(/start|kickoff|closed|lock/i.test(why) ? "Locked at kickoff" : "Your pick didn't go through. Try again.", { quiet: true });
     } finally {
-      setPending(null);
+      setSaving(false);
       going.current = false;
     }
   };
@@ -212,15 +254,18 @@ export function MatchupHero({ g, league, event, moment, held, recordsHeld, games
   return (
     <section data-matchup-hero aria-label={`${away.name} at ${home.name}`} className="px-4">
       <div className="grid grid-cols-[1fr_minmax(96px,auto)_1fr] items-start gap-1.5">
-        <Side t={away} league={league} faces={facesOf(away.id)} recordShown={recordShown} state={stateOf(away.id)} mine={mine === away.id} ball={ball === away.id} busy={!!pending} onPick={canPick ? () => void pick(away.id) : null} />
+        <Side t={away} league={league} faces={facesOf(away.id)} recordShown={recordShown} state={stateOf(away.id)} mine={mine === away.id} ball={ball === away.id} busy={saving} tab={canPick && mine === away.id} onPick={canPick ? () => void pick(away.id) : null} />
         <div className="flex min-h-[150px] items-center justify-center pt-1">
           <Middle g={g} league={league} moment={moment} held={held} />
         </div>
-        <Side t={home} league={league} faces={facesOf(home.id)} recordShown={recordShown} state={stateOf(home.id)} mine={mine === home.id} ball={ball === home.id} busy={!!pending} onPick={canPick ? () => void pick(home.id) : null} />
+        <Side t={home} league={league} faces={facesOf(home.id)} recordShown={recordShown} state={stateOf(home.id)} mine={mine === home.id} ball={ball === home.id} busy={saving} tab={canPick && mine === home.id} onPick={canPick ? () => void pick(home.id) : null} />
       </div>
-      {/* What a tap does, said before it: the reach and the payoff, in one line. */}
-      {canPick && (
-        <p data-matchup-payoff className="mt-3 text-center text-body-small text-muted-foreground">
+      {/* What a tap does, said before it: the reach and the payoff, in one line. Once picked, where it went (a tick a game as its save
+          lands: counted, never "chosen") and Take back (PFD's R9, R10): changing is the other side, at rest as it was. */}
+      {canPick && mine ? (
+        <Where names={where.length ? where : ["Call it"]} saving={saving} onTakeBack={() => void pick(null)} />
+      ) : canPick ? (
+        <p data-matchup-payoff className="mt-2 flex min-h-11 flex-wrap items-center justify-center gap-x-1 text-center text-body-small text-muted-foreground">
           {plan.viaCall ? (
             <>
               {/* Until you've picked, the line says the tap itself (the cold read: nothing said a team box picks). */}
@@ -228,15 +273,15 @@ export function MatchupHero({ g, league, event, moment, held, recordsHeld, games
             </>
           ) : where.length > 1 ? (
             <>
-              <b className="font-semibold text-foreground">{mine ? `Counts in ${where.length} games` : "Tap who wins"}</b> · {mine ? "" : `counts in ${where.length} games · `}+{plan.targets[0]?.points ?? 1} each
+              <b className="font-semibold text-foreground">Tap who wins</b> · counts in {where.length} games · +{plan.targets[0]?.points ?? 1} each
             </>
           ) : (
             <>
-              <b className="font-semibold text-foreground">{mine ? `Counts in ${where[0]}` : "Tap who wins"}</b> · {mine ? "" : `counts in ${where[0]} · `}+{plan.targets[0]?.points ?? 1} if right
+              <b className="font-semibold text-foreground">Tap who wins</b> · counts in {where[0]} · +{plan.targets[0]?.points ?? 1} if right
             </>
           )}
         </p>
-      )}
+      ) : null}
       {before && plan.differ && <p className="mt-1 text-center text-detail text-muted-foreground">Your picks differ between games: a tap sets them all</p>}
       {yourResult && (
         <p data-matchup-result={yourResult} className="mt-3 text-center text-body-small">

@@ -1,7 +1,8 @@
 "use client";
 
 import { useMemo } from "react";
-import { useCurrentCouch, useGameCall, useHome, useLeaguesNow, useMatchup, useMatchupCouch, useMatchupGame, useWatching, type MatchupCouchGame, type MatchupGame, type PickMatchup } from "../../data";
+import { useAnswerAsk, useCurrentCouch, useGameCall, useHome, useLeaguesNow, useMatchup, useMatchupCouch, useMatchupGame, useWatching, type CouchAsk, type MatchupCouchGame, type MatchupGame, type PickMatchup } from "../../data";
+import { gameAsks, type GameAsk } from "@/lib/sports/game-asks";
 import { useGameScore, useNow } from "../scores";
 import { useWeekPicks } from "../week-picks";
 import { eastDay } from "@/lib/sports/team-season";
@@ -32,6 +33,35 @@ export interface MatchupModel {
   watching: { userId: string; name: string }[];
   /** The pick-matchup read (records going in, home and away records, the last five, points a game, who's hurt, the line). */
   matchup: PickMatchup | null;
+  /** More ways to play (docs/design-round/matchup-r2-spec.md): the questions on this game, each as the couch has it (its own words and
+   *  line once someone's answered) or as the game offers it, with everyone's answers (public as made). */
+  asks: MatchupAsk[];
+}
+
+/** A question on this game: the offer (its words, answers, how it comes out) and the couch's game on it, if anyone's answered. */
+export type MatchupAsk = GameAsk & { game: CouchAsk | null };
+
+const MOST_READY = false;
+
+/** The leaders' category a "most" question asks about, as the sport's stat key (football's read names three). */
+const LEADER_STAT: Record<string, { stat: string; words: string }> = { passing: { stat: "PYDS", words: "passing yards" }, rushing: { stat: "RYDS", words: "rushing yards" }, receiving: { stat: "RECYDS", words: "receiving yards" } };
+
+/** The questions on a game: its offers (from its line, parts and leaders going in), each with the couch's game on it; a question the
+ *  couch has that today's offers don't (a line that moved) keeps its own words. */
+export function asksOf(league: string, game: MatchupGame | null, matchup: PickMatchup | null, couch: CouchAsk[]): MatchupAsk[] {
+  if (!game) return [];
+  const [a, h] = game.sides;
+  const row = game.leadersOf === "season" ? game.leaders.find((r) => r.sides[0] && r.sides[1] && LEADER_STAT[r.key]) : undefined;
+  // Most of a stat waits on its engine step (BACKLOG: a leader named before the game exists, as its castaway once it does); its
+  // offer is built and tested (game-asks.ts), not drawn.
+  const most = row && MOST_READY ? { ...LEADER_STAT[row.key], people: row.sides.map((l) => ({ id: `espn:${l!.id}`, name: l!.name })) } : null;
+  const offers = gameAsks(league, { sides: [{ id: a.id, name: a.name }, { id: h.id, name: h.name }], total: matchup?.line?.total ?? null, most });
+  return offers.map((o) => {
+    const g = couch.find((c) => c.id === o.id) ?? null;
+    if (!g || o.id !== "total" || g.line === null || g.line === o.line) return { ...o, game: g };
+    // The couch's game asked its own line: its words and its line stand.
+    return { ...o, ask: g.ask, line: g.line, make: { ...o.make, line: g.line }, game: g };
+  });
 }
 
 export function useMatchupModel(league: string, event: string): MatchupModel {
@@ -63,6 +93,7 @@ export function useMatchupModel(league: string, event: string): MatchupModel {
     games: cq.data?.games ?? [],
     watching: (wq.data?.watching ?? []).filter((w) => w.game === event).map((w) => ({ userId: w.userId, name: w.name })),
     matchup: mq.data ?? null,
+    asks: asksOf(league, game, mq.data ?? null, cq.data?.asks ?? []),
   };
 }
 
@@ -80,5 +111,7 @@ export function usePickWriters(league: string, couchId: string | null) {
     weekSheet: (event: string) => week.sheetOf(event),
   };
 }
+
+export { useAnswerAsk };
 
 export { useNow };

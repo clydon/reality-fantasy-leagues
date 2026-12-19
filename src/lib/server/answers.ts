@@ -637,6 +637,9 @@ function needsSeen(r: Read, q: Question, episode: number): number | null {
   // A13: a trivia round is about the episode before it (and the season so far).
   if (q.answer === "trivia") return episode > 1 ? episode - 1 : null;
   if (!namesSomeone(q) || q.closes === "finale") return null;
+  // A team sport's games: nobody goes home, so naming a player never waits on the game before (the matchup screen's "Most passing
+  // yards?", 2026-12-19: a show's rule, "it says who's still in", had held a sport's person questions to a seat's last game seen).
+  if ([...(r.facts.games?.values() ?? [])].some((g) => (g.listing?.sides ?? g.sides ?? []).length === 2)) return null;
   const at = q.asked !== "once" ? episode : StateLogic.startEpisode(r.h.state);
   return at === null || at <= 1 ? null : at - 1;
 }

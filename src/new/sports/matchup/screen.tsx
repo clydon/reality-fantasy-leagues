@@ -10,6 +10,7 @@ import { Faces } from "../../ui/bars";
 import { useOpenSportLive } from "../live-view";
 import { showScore, useHideSports } from "../scores";
 import { openCouchSheet } from "../../couch/couch-sheets";
+import { MorePicks } from "./asks";
 import { MatchupGames, StartRow } from "./games";
 import { MatchupHero } from "./hero";
 import { Favoured, MatchupInsight } from "./insight";
@@ -113,6 +114,7 @@ export function MatchupScreen({ league, event }: { league: string; event: string
   // Records and form are results: before kickoff they're held as the shield holds them, in the head as in Going in, and one Show
   // brings both back (the check's P0: the head showed them while the row said they were held).
   const recordsHeld = m.moment === "pre" && hide && !records;
+  const more = <MorePicks g={g} league={league} leagueName={m.leagueName} event={event} moment={m.moment} held={m.held} asks={m.asks} couchId={m.couchId} meId={m.meId} onChanged={refresh} />;
   const games = <MatchupGames g={g} league={league} event={event} moment={m.moment} held={m.held} games={m.games} couchId={m.couchId} week={m.week} onChanged={refresh} />;
   return (
     <div data-matchup-screen={event} data-matchup-moment={m.moment} data-matchup-held={m.held ? "1" : undefined} className="pb-16">
@@ -150,6 +152,9 @@ export function MatchupScreen({ league, event }: { league: string; event: string
               )}
             </div>
           )}
+          {/* Once it's begun, the couch's other picks right under the moment's control (PFD's round 2: they take the line score's place
+              in the first view): locked, how the total's going, then each one's result. */}
+          {m.moment !== "pre" && more}
           {begun && !m.held && g.sides.some((s) => s.lines.length > 0) && (
             <div className="mt-6 px-4">
               <LineScore league={league} sides={g.sides} final={m.moment === "final"} />
@@ -160,13 +165,15 @@ export function MatchupScreen({ league, event }: { league: string; event: string
               <Favoured g={g} m={m.matchup} />
             </div>
           )}
+          {m.moment === "pre" && more}
           {m.moment === "pre" && games}
           {m.held ? null : (
             <MatchupInsight g={g} m={m.matchup} league={league} moment={m.moment} held={m.held} recordsHeld={recordsHeld} onShow={() => setAsking(true)} onShowRecords={() => setRecords(true)} showing={showing} />
           )}
           {m.moment !== "pre" && games}
           <div className="mt-8 border-t border-border">
-            <StartRow league={league} leagueName={m.leagueName} event={event} moment={m.moment} />
+            {/* Before kickoff it's in More picks' fold (More ways to play), when that draws. */}
+            {!(m.moment === "pre" && m.couchId && m.asks.length) && <StartRow league={league} leagueName={m.leagueName} event={event} moment={m.moment} />}
             {m.moment === "pre" && <QuietRow data="watch-pre" title="Watch along" line="The plays and the couch's chat, from kickoff" onClick={watch} />}
             {m.moment === "final" && !m.held && <QuietRow data="watch-final" title="Every play" line="The plays and the couch's chat" onClick={watch} />}
           </div>

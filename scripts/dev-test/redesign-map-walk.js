@@ -205,6 +205,12 @@ const ROUTES = {
       { id: "league", say: "Tap the football card in Your shows", do: (c) => c.tap(c.p.locator("[data-league-card]").first()) },
       { id: "pre", say: "Tap Cowboys at Giants (to come)", do: (c) => c.tap(c.p.locator(`[data-game-card="${E.CG}"] [data-card-open]`).first()) },
       { id: "pre-pick", say: "Tap the Cowboys (his pick was the Giants)", do: (c) => c.tap(c.p.locator("[data-matchup-pick]").nth(0)) },
+      // Round 2 (docs/design-round/matchup-r2-spec.md): More picks, the fold, a change and a take-back with the toast's Undo.
+      { id: "pre-ask", say: "Tap Yes on \"More than … in all?\"", do: (c) => c.tap(c.p.locator('[data-ask-row="total"] [data-ask-answer="over"]').first()) },
+      { id: "pre-ask-change", say: "Tap No on it (a change: the toast's Undo)", do: (c) => c.tap(c.p.locator('[data-ask-row="total"] [data-ask-answer="under"]').first()) },
+      { id: "pre-fold", say: "Tap More ways to play", do: (c) => c.tap(c.p.locator("[data-more-ways]").first()) },
+      { id: "pre-takeback", say: "Tap Take back under the teams", do: (c) => c.tap(c.p.locator("[data-matchup-takeback]").first()) },
+      { id: "pre-undo", say: "Tap Undo on the toast", do: (c) => c.tap(c.p.getByRole("button", { name: "Undo" }).first()) },
       { id: "pre-down", say: "Look down it", do: (c) => c.scroll(700) },
       { id: "pre-down-2", say: "Keep looking", do: (c) => c.scroll(700) },
       { id: "pre-more", say: "Tap Who's hurt and their last meeting", do: (c) => c.tap(c.p.locator("[data-matchup-more]").first()) },
@@ -222,6 +228,10 @@ const ROUTES = {
       { id: "back-home", say: "Back", do: (c) => c.back() },
       { id: "to-come", say: "Open Cowboys at Giants (to come)", do: (c) => c.goto(`/league/${WORLD.league ?? "football/zt-scf"}/game/${E.CG}`) },
       { id: "pick", say: "Tap the Cowboys", do: (c) => c.tap(c.p.locator("[data-matchup-pick]").nth(0)) },
+      // Round 2: a question answered, her mis-tap taken back whole, the first pick taken back (no toast: Take back is its undo).
+      { id: "ask", say: "Tap the Giants on \"Who scores more in the 1st half?\"", do: (c) => c.tap(c.p.locator('[data-ask-row^="part."] [data-ask-answer]').nth(1)) },
+      { id: "ask-takeback", say: "Tap Take back on that row", do: (c) => c.tap(c.p.locator('[data-ask-row^="part."] [data-ask-takeback]').first()) },
+      { id: "takeback", say: "Tap Take back under the teams", do: (c) => c.tap(c.p.locator("[data-matchup-takeback]").first()) },
       { id: "pick-down", say: "Look down it", do: (c) => c.scroll(700) },
     ],
   },
