@@ -85,7 +85,7 @@ export function goToMove(g: GameView, seasonId: string, push: (href: string) => 
  * whether you've started the episode, so it asks that, with two right answers. Not yet: your move (open until you start watching).
  * Yes: the reveal, the move left unmade (never a move after you've seen it). A betting pool says what's lost, once.
  */
-export function PaceAsk({ show, open, onOpenChange, ep, missing, busy, onReveal }: { show: ShowData; open: boolean; onOpenChange: (o: boolean) => void; ep: number | null; missing: GameView[]; busy: boolean; onReveal: () => void }) {
+export function PaceAsk({ show, open, onOpenChange, ep, missing, reach, busy, onReveal }: { show: ShowData; open: boolean; onOpenChange: (o: boolean) => void; ep: number | null; missing: GameView[]; reach: string; busy: boolean; onReveal: () => void }) {
   const nav = useNav();
   const name = ep != null ? epName(show.words, ep, "short") : show.words.ep;
   const words = missing.map(moveWordOf).filter((w): w is MoveWord => !!w);
@@ -107,6 +107,11 @@ export function PaceAsk({ show, open, onOpenChange, ep, missing, busy, onReveal 
                 Your {noun} for {name} {one ? "is" : "are"} open until you do.
                 {bonus > 0 ? ` Reveal without them and ${name}'s ${bonus} bonus bets are lost.` : ` Reveal without ${one ? "one" : "them"} and ${name} counts for nothing for you${many ? " in those games" : ""}.`}
               </>}
+        </p>
+        {/* How far its Yes reaches, as the Watched-all-of-it ask says it (playsNextLine: every game the write reveals, the review of the
+            three asks: this ask named none, while its Yes revealed a linked game at live pace too). */}
+        <p data-pace-reach className="text-[15px] leading-normal text-muted-foreground">
+          {reach}
         </p>
         <Btn
           tone="ink"
@@ -219,7 +224,7 @@ export function usePaceReveal(show: ShowData, r: PaceReveal | null) {
   const sport = show.header?.show.kind === "sport" || !!show.header?.sportsLeague;
   const node = (
     <>
-      <PaceAsk show={show} open={asking === "move"} onOpenChange={(o) => setAsking(o ? "move" : null)} ep={r?.n ?? null} missing={missing} busy={busy} onReveal={() => void run()} />
+      <PaceAsk show={show} open={asking === "move"} onOpenChange={(o) => setAsking(o ? "move" : null)} ep={r?.n ?? null} missing={missing} reach={r ? playsNextLine(r.games, epName(show.words, r.n, "long"), sport) : ""} busy={busy} onReveal={() => void run()} />
       {r && (
         <RevealAsk
           open={asking === "watched"}

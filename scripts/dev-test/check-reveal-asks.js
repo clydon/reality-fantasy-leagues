@@ -213,6 +213,29 @@ async function main() {
         await b.page.unroute("**/api/screen**", readsAlone);
       }
     }
+    // And "Have you started Ep N?" (a move not made: the picks served as open), whose Yes is the same write: it names the same games
+    // (it named none).
+    {
+      const open = alongServed((g) => {
+        if (g.pick) g.pick.pick = null;
+        return [...w.ids.filter((id) => id !== g.leagueId), LIVE];
+      });
+      await b.page.route("**/api/screen**", readsAlone);
+      await b.page.route("**/api/seasons/*/games**", open);
+      try {
+        await b.page.goto(b.BASE + `/show/${w.seasonId}/tonight`, { waitUntil: "load" });
+        const go = b.page.locator("[data-progress-pace]").first();
+        await go.waitFor({ timeout: 60000 });
+        await go.click();
+        const reach = b.page.locator("[data-pace-ask] [data-pace-reach]").first();
+        const said = (await reach.waitFor({ timeout: 5000 }).then(() => reach.innerText(), () => null))?.trim() ?? null;
+        check(said === `Its results play next in your ${GAMES + 1} games.`, `Tonight's "Have you started" ask, a move not made: "Its results play next in your ${GAMES + 1} games."`, said);
+        await b.page.keyboard.press("Escape");
+      } finally {
+        await b.page.unroute("**/api/seasons/*/games**", open);
+        await b.page.unroute("**/api/screen**", readsAlone);
+      }
+    }
     check(!writes.length && JSON.stringify(await marks()) === JSON.stringify(start), "Tonight: asking twice wrote nothing", { writes: writes.length, marks: await marks() });
 
     // Finding 3: the write refused (a 400, "Pick your team in … first"), the reads after it slow (6 s each): the reason shows at once,

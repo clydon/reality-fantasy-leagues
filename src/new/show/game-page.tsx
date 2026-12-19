@@ -379,7 +379,7 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
     airAsk.node
   ) : (
     <>
-      <PaceAsk show={show} open={asking === "move"} onOpenChange={(o) => setAsking(o ? "move" : null)} ep={revealEp} missing={[wg]} busy={revealing} onReveal={() => void revealHere()} />
+      <PaceAsk show={show} open={asking === "move"} onOpenChange={(o) => setAsking(o ? "move" : null)} ep={revealEp} missing={[wg]} reach={revealEp !== null ? playsNextLine(wg, epName(show.words, revealEp, "long"), !!sportLeague) : ""} busy={revealing} onReveal={() => void revealHere()} />
       {revealEp !== null && (
         <RevealAsk
           open={asking === "watched"}
