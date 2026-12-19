@@ -325,7 +325,8 @@ export async function seasonGames(
   const here = o.ahead && o.only && !ro ? got.here.map((h) => ({ ...h, aheadBlind: true })) : got.here;
   // B3: the running read leaves out a finished game with an end of its own (the state can't always say: then its view does).
   const out = (await viewsOf(user, seasonId, here)).filter(({ h, view }) => !o.running || !view.over || view.to === null || !!h.game.stageOf);
-  if (!ro) await revealAlong(user, seasonId, out);
+  // One game read alone can't say which others its reveal carries (the third review, finding 6: it said none): left out, as unknown.
+  if (!ro && !o.only) await revealAlong(user, seasonId, out);
   return { seenThrough: Number.isFinite(seen) ? seen : null, games: out.map(({ view }) => view) };
 }
 
