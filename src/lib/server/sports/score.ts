@@ -8,7 +8,7 @@ import type { LeagueState } from "@/lib/game/types";
 import type { CategoryDefs } from "@/lib/game/sequence/categories";
 import { BoutSport, PLAYOFFS, TeamSport, boutsOf, groupOf, partGame, playoffsFacts, playoffsStart, renamed, sportOf, storedFacts, type PlayWindow, type PlayoffGame, type StatBout, type StoredFinal, type StoredGame, type StoredPeople, type StoredShape, type Stats } from "@/lib/sports";
 import { pool } from "../db";
-import { frozenForChecks } from "../request-once";
+import { frozen } from "../request-once";
 import { sportsProviders } from "./index";
 import { keyOf, liveLines, type LiveRow } from "./live-lines";
 import type { SportsProvider } from "./types";
@@ -275,11 +275,11 @@ function gamesFrom(state: LeagueState, data: SeasonRows, o: { mark?: number | nu
       }
     }
     // The whole game's facts kept with it (keptGame), a part's worked out each time.
-    if (!live) setGame(n, event, aliased(kept && g === kept.whole ? (kept.facts ??= frozenForChecks(storedFacts(sport, g, "final"))) : storedFacts(sport, g, "final")));
+    if (!live) setGame(n, event, aliased(kept && g === kept.whole ? (kept.facts ??= frozen(storedFacts(sport, g, "final"))) : storedFacts(sport, g, "final")));
     // A team game's derived stats worked out (total bases); a field's and a card's lines as the phone scores them (statePoints).
     const fullOf = (lines: Record<string, Stats>) => (sport instanceof TeamSport ? Object.fromEntries(Object.entries(lines).map(([id, l]) => [id, sport.full(l)])) : lines);
     // The whole game's (not a part's) kept with it.
-    const full = (lines: Record<string, Stats>) => (kept && lines === kept.whole.lines ? (kept.full ??= frozenForChecks(fullOf(lines))) : fullOf(lines));
+    const full = (lines: Record<string, Stats>) => (kept && lines === kept.whole.lines ? (kept.full ??= frozen(fullOf(lines))) : fullOf(lines));
     if (slate) {
       if (!out.byGame.has(n)) out.byGame.set(n, new Map());
       const each = full(g.lines);
@@ -369,8 +369,10 @@ export async function drawNow(state: LeagueState, episode: number, cls: string, 
 /** Each kept row's game as gamesFrom works it out (renamed into a league's people, and its lines with their derived stats), by who's who
  *  (the provider ids' castaways): the same for every league named alike, so the cards made on a season (every one on a night a game on
  *  it is being played, since none is kept then: cards.ts `live`) work each game out once. Kept on the row, which lives as long as the
- *  season's rows are kept (keptRows: until a write moves their fingerprint); a few people mappings a row, the oldest let go. Shared, so
- *  read only (frozen for the checks: ONCE_FREEZE). */
+ *  season's rows are kept (keptRows: until a write moves their fingerprint); a few people mappings a row, the oldest let go. Shared by
+ *  every league named alike and every later read, and handed out as they are (leagueGames' games, each game's, the lines: the grader's
+ *  facts), so frozen for real, never only for the checks: a reader that changed one (a game's sides sorted in place, a line's count)
+ *  changed every other league's results and later requests' (the review of the CPU pass, finding 1). A reader that tries now fails. */
 const keptGames = new WeakMap<object, Map<string, KeptGame>>();
 type KeptGame = { whole: StoredFinal; full?: Record<string, Stats>; facts?: SportsGameFacts };
 const KEPT_WHO = 8;
@@ -379,7 +381,7 @@ function keptGame(row: object, who: string, make: () => StoredFinal): KeptGame {
   if (!byWho) keptGames.set(row, (byWho = new Map()));
   const had = byWho.get(who);
   if (had) return had;
-  const made: KeptGame = { whole: frozenForChecks(make()) };
+  const made: KeptGame = { whole: frozen(make()) };
   byWho.set(who, made);
   if (byWho.size > KEPT_WHO) byWho.delete(byWho.keys().next().value!);
   return made;

@@ -6,7 +6,7 @@ import type { ActionItem } from "@/lib/game/action-items.js";
 import { sheetMoves } from "./answers";
 import type { SessionUser } from "./auth-helpers";
 import { callMoves } from "./calls";
-import { ALL, homeCards, type HomeList, type Reading } from "./cards";
+import { ALL, homeCards, type HomeList, type Reading, type Want } from "./cards";
 import { pool } from "./db";
 import type { LeagueJob, LeagueMove } from "./due-moves";
 import { MEMBER_IMMEDIATE_SQL } from "./guard";
@@ -44,8 +44,9 @@ export interface HomeRead {
   where: Map<string, string>;
   /** How many of the cards were made on this read (misses). */
   made: number;
-  /** Each game's card's mark (ALL: everything as it comes). */
-  marks: Map<string, number>;
+  /** Each game's card as it was asked for, and whether it was made on this read: a card whose sheet was said at a mark you've moved
+   *  from since is asked for again (sheetsKept). */
+  asked: Map<string, { want: Want; made: boolean }>;
 }
 
 /** Your seat in each of your games, and its card: one read of cards for everything Home asks of your games (for an admin looking as you,
@@ -59,31 +60,29 @@ export async function readHome(userId: string, o: Reading = {}): Promise<HomeRea
     [userId]
   );
   const memberships = rows as Membership[];
-  const cards = await homeCards(
-    memberships.map((r) => ({
-      leagueId: r.id,
-      seat: r.player_id ?? "",
-      // dueMoves' mark: a late joiner who hasn't revealed anything is at the episode before their start; anyone else at theirs, or
-      // everything if they see results straight away.
-      markOf: (lj) => {
-        if (!r.player_id) return ALL;
-        const seen = lj ? (r.results_seen_through ?? (lj.start !== null ? lj.start - 1 : null)) : r.immediate ? null : (r.results_seen_through ?? 0);
-        return seen ?? ALL;
-      },
-    })),
-    o
-  );
+  const wants = memberships.map((r): Want => ({
+    leagueId: r.id,
+    seat: r.player_id ?? "",
+    // dueMoves' mark: a late joiner who hasn't revealed anything is at the episode before their start; anyone else at theirs, or
+    // everything if they see results straight away.
+    markOf: (lj) => {
+      if (!r.player_id) return ALL;
+      const seen = lj ? (r.results_seen_through ?? (lj.start !== null ? lj.start - 1 : null)) : r.immediate ? null : (r.results_seen_through ?? 0);
+      return seen ?? ALL;
+    },
+  }));
+  const cards = await homeCards(wants, o);
   const lists = new Map<string, HomeList>();
   const where = new Map<string, string>();
-  const marks = new Map<string, number>();
-  for (const r of memberships) {
+  const asked = new Map<string, { want: Want; made: boolean }>();
+  for (const [i, r] of memberships.entries()) {
     const got = cards.get(`${r.id}|${r.player_id ?? ""}`);
     if (!got) continue;
     lists.set(r.id, got.list);
-    marks.set(r.id, got.mark);
+    asked.set(r.id, { want: wants[i], made: got.made });
     where.set(r.id, `game=${r.id} seat=${r.player_id ?? "-"} mark=${got.mark === ALL ? "all" : got.mark}`);
   }
-  return { memberships, lists, where, marks, made: [...cards.values()].filter((g) => g.made).length };
+  return { memberships, lists, where, asked, made: [...cards.values()].filter((g) => g.made).length };
 }
 
 const weekly = (it: { kind: string }) => it.kind === "lineup" || it.kind === "pick";
@@ -145,12 +144,17 @@ export async function sheetMovesOf(h: HomeRead, user: SessionUser, games: Game[]
 /**
  * The sheet moves your games' cards say (cards.ts HomeList `sheetMove`: answers.ts homeSheetOf, the summary sheetMoves makes of
  * gameQuestions' read), by league: each where the mark it was said at is the one the full read would read it at now (gameQuestions'
- * gamesHere: markOver, from your seat, its own reveal mark and your season mark). Left out, so read in full as before: a game whose card
- * says none (at its own pace, over, a seat two share, or saying it threw), one said at another mark, and one where you hold two seats.
- * An admin's look as you never reads these (sheetMovesOf).
+ * gamesHere: markOver, from your seat, its own reveal mark and your season mark). One said at a mark you've moved from since (your
+ * season mark moves on writes of your own that move no game's version: a held sports game you've shown, a spoiler setting) asks for its
+ * card again, which says it at this one and is kept (the review of the CPU pass, finding 5: every look read that sheet in full until the
+ * card's next moment, up to six hours); not a card made on this read (made at this mark, something else differs), nor one asked again for
+ * this mark in the last ten minutes. Left out, so read in full as before: a game whose card says none (at its own pace, over, a seat two
+ * share, or saying it threw), one still said at another mark, and one where you hold two seats. An admin's look as you never reads these
+ * (sheetMovesOf).
  */
 async function sheetsKept(h: HomeRead, user: SessionUser, games: Game[], seen: Promise<(readonly [string, number])[]>): Promise<Map<string, SheetMove | null>> {
   const out = new Map<string, SheetMove | null>();
+  const again: { g: Game; at: number; want: Want }[] = [];
   const sheets = games.filter((g) => onSeason(h, g)?.sheetMove !== undefined && !g.archived);
   if (!sheets.length) return out;
   const seenOn = new Map(await seen);
@@ -163,12 +167,37 @@ async function sheetsKept(h: HomeRead, user: SessionUser, games: Game[], seen: P
     if (mine?.length !== 1 || through === undefined) continue;
     const seat = { playerId: mine[0].player_id!, marked: mine[0].results_seen_through };
     const at = markOver(list.lj && { catchingUp: list.lj.catchingUp, startEpisode: list.lj.start }, seat, through) ?? ALL;
-    if (at !== list.sheetMove!.at) continue;
     const holders = list.progress.holders[seat.playerId];
     if (holders && holders[0] !== user.id) continue;
-    out.set(g.leagueId, list.sheetMove!.move);
+    const asked = h.asked.get(g.leagueId);
+    if (at === list.sheetMove!.at) out.set(g.leagueId, list.sheetMove!.move);
+    else if (asked && !asked.made && askAgain(g.leagueId, seat.playerId, at)) again.push({ g, at, want: asked.want });
+  }
+  if (!again.length) return out;
+  try {
+    const remade = await homeCards(again.map(({ want }) => ({ ...want, remake: true })));
+    for (const { g, at, want } of again) {
+      const said = remade.get(`${g.leagueId}|${want.seat}`)?.list.sheetMove;
+      if (said && said.at === at) out.set(g.leagueId, said.move);
+    }
+  } catch (e) {
+    // Read in full, as before.
+    console.error("[cards] saying sheets again:", e);
   }
   return out;
+}
+
+/** When a card was asked for again for its sheet at a mark (sheetsKept), by game, seat and mark: once in ten minutes at most, so a sheet
+ *  whose card can't say it at the mark it's read at is read in full, never made again on every look. */
+const askedAgain = new Map<string, number>();
+function askAgain(leagueId: string, seat: string, at: number): boolean {
+  const k = `${leagueId}|${seat}|${at}`;
+  const t = askedAgain.get(k);
+  if (t !== undefined && Date.now() - t < 10 * 60_000) return false;
+  askedAgain.delete(k);
+  askedAgain.set(k, Date.now());
+  if (askedAgain.size > 2000) askedAgain.delete(askedAgain.keys().next().value!);
+  return true;
 }
 
 /** season-games.ts progressOf, from cards: who's set for the next episode, with your own name on a seat you share. */

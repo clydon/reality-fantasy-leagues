@@ -537,8 +537,9 @@ async function checkMisses(log = () => {}) {
       // CARDS_HUB off: Home's misses make no hub's part, and the hub's look at such a kept card is a miss that makes one.
       delete process.env.CARDS_HUB;
       await pool.query("DELETE FROM game_cards WHERE league_id = ANY($1::uuid[])", [couchGames]);
-      const offHome = await homeCards([{ leagueId: w.games.live, seat: w.seat, markOf: () => ALL }]);
-      check(offHome.get(`${w.games.live}|${w.seat}`)?.list.hub === undefined, "with CARDS_HUB off, a Home miss makes no hub's part");
+      const offHome = (await homeCards([{ leagueId: w.games.live, seat: w.seat, markOf: () => ALL }])).get(`${w.games.live}|${w.seat}`);
+      // (A card first: no card at all has no hub's part either, and would pass for nothing.)
+      check(!!offHome?.made && offHome.list.hub === undefined, `with CARDS_HUB off, a Home miss makes a card with no hub's part (${offHome ? "made" : "no card"})`);
       const offHub = await hubCards([{ leagueId: w.games.live, seat: w.seat, markOf: () => ALL }]);
       const hubGot = offHub.get(`${w.games.live}|${w.seat}`);
       check(hubGot?.made === true && !!hubGot.list.hub, "and the hub's look at that kept card is a miss that makes one");
@@ -549,7 +550,8 @@ async function checkMisses(log = () => {}) {
       await pool.query("DELETE FROM game_cards WHERE league_id = ANY($1::uuid[])", [couchGames]);
       const homeMade = await homeCards(couchGames.map((id) => ({ leagueId: id, seat: w.seat, markOf: () => ALL })));
       check(!homeMade.get(`${homeOnly}|${w.seat}`), `a game whose Home-only part fails has no card (game ${homeOnly})`);
-      check(homeMade.get(`${w.games.live}|${w.seat}`)?.list.hub === undefined, "with CARDS_HUB on, a Home miss makes no hub's part either");
+      const onHome = homeMade.get(`${w.games.live}|${w.seat}`);
+      check(!!onHome?.made && onHome.list.hub === undefined, `with CARDS_HUB on, a Home miss makes a card with no hub's part either (${onHome ? "made" : "no card"})`);
       const made = await hubCards(couchGames.map((id) => ({ leagueId: id, seat: w.seat, markOf: () => ALL })));
       const of = (id) => made.get(`${id}|${w.seat}`);
       check(of(hubOnly)?.list.hub?.today === "failed", `a game whose hub's part fails has its card, its hub's part failed (game ${hubOnly})`);
@@ -744,7 +746,10 @@ async function checkMisses(log = () => {}) {
       const joinLate = (id) =>
         pool.query(`UPDATE leagues SET state = jsonb_set(state, '{players,0,lateJoin}', '{"startEpisode": 1, "catchingUp": false}'), updated_at = now() WHERE id = $1`, [id]).then(() => true);
       standIn.settle = (id, ...a) => (id === liveChange ? joinLate(id) : settleLeague(id, ...a));
-      await homeCards(lcWant);
+      const lcCard = (await homeCards(lcWant)).get(`${liveChange}|${w.seat}`);
+      // Home's parts read nothing readied only where the game has no sheet the card says (homeList's sheetHolder readies it): this one is
+      // a Weekly Lineup's, so the premise is checked, not assumed (the review of the CPU pass, finding 6).
+      check(!!lcCard && !lcCard.list.sheet.keeps && lcCard.list.sheetMove === undefined, `the live-change game has no sheet, so Home's parts ready nothing (game ${liveChange})`);
       check(await keptFor(liveChange, w.seat), `a Home-only card whose settle changed whether the seat counts games live is kept (game ${liveChange})`);
       await pool.query("UPDATE leagues SET state = state #- '{players,0,lateJoin}', updated_at = now() WHERE id = $1", [liveChange]);
       await pool.query("DELETE FROM game_cards WHERE league_id = $1", [liveChange]);

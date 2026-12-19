@@ -54,7 +54,7 @@ const StateLogic = require("../../src/lib/game/state-logic.js");
 const parts = opt("parts") ? new Set(opt("parts").split(",")) : undefined;
 // Home's sheet move (cards.ts HomeList sheetMove) said too, at the card's own mark (its account's season mark taken as the card's): it's
 // Home's part, so every card with a sheet still asking says it, and it mustn't change before the card's next moment either.
-const sheetAt = (mark) => ({ sheet: true, seasonMark: () => Promise.resolve(mark === ALL ? Number.POSITIVE_INFINITY : mark) });
+const sheetAt = (mark) => ({ sheet: "home", seasonMark: () => Promise.resolve(mark === ALL ? Number.POSITIVE_INFINITY : mark) });
 let seed = Number(opt("seed", "1"));
 const random = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
 
