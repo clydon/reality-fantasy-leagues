@@ -2834,3 +2834,22 @@ The user, 2026-12-19 1:55 PM, verbatim (relayed by the redesign lane's main sess
   main session's catch).
 - **The chat's couch lines** (shared with the sports view): the panel, the name in the person's colour; yours the chosen lift. Never the
   chyron's tint (yellow is only the move).
+
+## 2026-12-19 · Piece 3d: Score it, add or fix, and two of one stage an episode (BACKLOG 569)
+
+- **An episode holds a stage as many times as it happens**: every one-answer moment has the vote's instance (Immunity 1 and Immunity 2
+  as Vote 1 and Vote 2: live-results.ts momentSlot). Two winners are two answers, never a split; one person winning both counts twice
+  in the draft (research's checklist can't say so yet: BACKLOG 570).
+- **The words before the tap**: once a stage has an answer you've seen tonight, a save is Replace Cristian (Riley's · 8:30) or Another
+  immunity (2nd tonight), equal, Another always on the right (score-it-add-fix.md, PFD). Never a guess which.
+- **Another leads only on the episode's own shape**: the season's finale, where this show's earlier finales had two winners of that
+  moment (score-it.ts `twice`, from research's results). Then Another is yellow and the stages row shows the 2nd tile once the 1st is
+  seen, after every stage (the vote between them comes first).
+- **See first** (Intent over the first draft): an answer to the stage that's still covered for you is opened before yours goes in, so
+  yours never silently replaces one you haven't seen. The cost (a hold when two people score the same immunity) is the spoiler rule's;
+  the user's to overturn for "save at once when they match".
+- **Same one**, not That's it, on the typed card; never yellow. **No Replace against research's** answer (one it contradicts stops
+  counting anyway). **Replace Cristian with Danny** on the sheet's save. A fix's toast Undo reads **Put it back**.
+- **"idol" with nobody named** offers the moments the word can mean (got one, played one, had one used against them), then the cast's
+  faces in a row that stays (tap another to change; Back to the moments), then Score it. The person is never required in the line.
+- Not quite and Done leave the stage sheet: its two outcomes say what they do.

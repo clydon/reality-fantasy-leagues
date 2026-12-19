@@ -10,7 +10,7 @@ import type { LiveSeen, ScoreIt, StageRead } from "../data";
 import { HoldToSee } from "../ui/hold";
 import { useSheetHistory } from "../ui/sheet-history";
 import { CastFace, firstOf, GroupChip, whoCan } from "./live-view";
-import { StageChips } from "./score-stages";
+import { Option, StageChips } from "./score-stages";
 
 // Score it, typed (way in B: docs/design-round/watch-show-intent.md section 5, watch-show-shape.md; the round of 2026-12-11): the
 // yellow Score it opens this panel over the bar, the box focused and the keyboard up. Before anything's typed, tonight's stages as chips
@@ -239,7 +239,7 @@ function ReadCard({ r, sc, at, saving, index, lead, vote, stages, results, onSco
     let live = true;
     void onRead(asks).then((got) => {
       const n = got?.next;
-      if (live) setHidden(n?.covered ? { entry: asks, id: n.id, by: n.research ? "In the results" : `${n.names[0] || "Someone"} scored it` } : null);
+      if (live) setHidden(n?.covered ? { entry: asks, id: n.id, by: n.research ? "The results" : `${n.names[0] || "Someone"}'s answer` } : null);
     });
     return () => {
       live = false;
@@ -254,12 +254,11 @@ function ReadCard({ r, sc, at, saving, index, lead, vote, stages, results, onSco
   const was = latest ? (latest.group ?? (latest.people.length ? latest.people.map((p) => firstOf(sc, p)).join(" · ") : "Nobody")) : "";
   const whose = af ? (af.latest.mine ? "Yours" : af.whose ? `${af.whose}'s` : "In the results") : "";
   const research = !!af && !af.latest.mine && !af.whose;
-  const what = choice ? choice.label : r.kind === "pick" || r.kind === "who" ? "Which was it?" : r.kind === "note" ? capital(r.words) : "";
-  const line = r.kind === "note" ? "No game scores this" : r.kind === "who" && !who ? (choice ? "Who? Tap their face" : "Then who") : names;
+  const shared = (r.kind === "pick" || r.kind === "who") && !choice ? sharedWords(r.choices.map((c) => c.label)) : null;
+  const what = choice ? choice.label : r.kind === "pick" || r.kind === "who" ? (shared ? `${capital(shared.head)}: which?` : "Which was it?") : r.kind === "note" ? capital(r.words) : "";
+  const line = r.kind === "note" ? "No game scores this" : r.kind === "who" && !who ? (choice ? "Who? Tap their face" : "") : names;
   const key = (k: string) => `${index}:${k}`;
   const btn = "nd-press relative h-11 flex-none rounded-[3px] px-3.5 text-[15px] font-extrabold after:absolute after:-inset-1 disabled:opacity-50";
-  const two = "nd-press flex min-h-[52px] flex-col justify-center rounded-[3px] px-2.5 py-1.5 text-left leading-tight disabled:opacity-50";
-  const quiet = "bg-card outline-1 -outline-offset-1 outline-edge";
   const yellow = "bg-chyron text-chyron-foreground";
   // A Who?'s faces stay once one's picked (tap another to change), with Back to the moments when there were several.
   const faces = choice && r.kind === "who" ? (entryOf(sc, choice.entry) ? whoCan(sc, entryOf(sc, choice.entry)!.who, results).names : sc.cast.map((c) => c.name)) : [];
@@ -312,7 +311,7 @@ function ReadCard({ r, sc, at, saving, index, lead, vote, stages, results, onSco
                 onClick={() => (ask ? setChosen(i) : onScore(key(`c${i}`), c.bodies))}
                 className="nd-press min-h-12 rounded-[3px] bg-card px-2.5 py-1.5 text-left text-[14.5px] font-bold leading-tight outline-1 -outline-offset-1 outline-edge disabled:opacity-50"
               >
-                {saving === key(`c${i}`) ? "Saving…" : c.label}
+                {saving === key(`c${i}`) ? "Saving…" : shared ? shared.tile(c.label) : c.label}
               </button>
             );
           })}
@@ -321,7 +320,7 @@ function ReadCard({ r, sc, at, saving, index, lead, vote, stages, results, onSco
       {faces.length > 0 && (
         <div data-read-faces className="-mt-1 flex snap-x gap-2 overflow-x-auto px-2 pb-2 [scrollbar-width:none]">
           {r.kind === "who" && r.choices.length > 1 && (
-            <button type="button" data-read-back onClick={() => { setChosen(null); setWho(null); }} className="nd-press flex w-[58px] flex-none snap-start flex-col items-center justify-center gap-1 rounded-[3px] bg-card text-[12.5px] font-bold text-muted-foreground">
+            <button type="button" data-read-back onClick={() => { setChosen(null); setWho(null); }} className="nd-press sticky left-0 z-10 flex w-[58px] flex-none flex-col items-center justify-center gap-1 rounded-[3px] bg-secondary text-[12.5px] font-bold text-muted-foreground shadow-[6px_0_8px_var(--secondary)]">
               <ChevronLeft className="size-5" aria-hidden />
               Back
             </button>
@@ -337,10 +336,8 @@ function ReadCard({ r, sc, at, saving, index, lead, vote, stages, results, onSco
         </div>
       )}
       {covered && (
-        <div data-read-covered className="grid grid-cols-[1fr_auto] items-center gap-3 px-2 pb-2">
-          <p className="text-[13px] text-muted-foreground">
-            <b className="text-foreground">{covered.by}.</b> See it before yours goes in.
-          </p>
+        <div data-read-covered className="held-hatch mx-2 mb-2 flex min-h-[56px] items-center gap-3 rounded-[3px] pl-3 pr-1.5">
+          <b className="min-w-0 flex-1 truncate text-[15px] font-extrabold">{covered.by}</b>
           <HoldToSee
             label={`Hold to see who won ${stage?.name ?? "it"}`}
             disabled={lifting}
@@ -356,42 +353,59 @@ function ReadCard({ r, sc, at, saving, index, lead, vote, stages, results, onSco
         </div>
       )}
       {af && latest && (
-        <div data-add-fix={af.lead ?? "equal"} className="grid grid-cols-2 gap-1.5 px-2 pb-2">
+        <div data-add-fix={af.lead ?? "equal"} className="grid grid-cols-2 gap-[3px] px-2 pb-2">
           {same && !af.latest.mine && !research ? (
-            <button type="button" data-read-same disabled={saving != null} onClick={() => af.latest.id && onConfirm(key("same"), af.latest.id)} className={`${two} ${quiet}`}>
-              <b className="text-[15px] font-extrabold">{saving === key("same") ? "Saving…" : "Same one"}</b>
-              <small className="text-[12px] font-semibold text-muted-foreground">{whose} · {runtimeText(af.latest.at)}</small>
-            </button>
+            <Option side="left" on="card" big={saving === key("same") ? "Saving…" : "Same one"} small={`${whose} · ${runtimeText(af.latest.at)}`} disabled={saving != null} onClick={() => af.latest.id && onConfirm(key("same"), af.latest.id)} attr={{ "data-read-same": "" }} />
           ) : !same && !research ? (
-            <button
-              type="button"
-              data-read-fix
+            <Option
+              side="left"
+              on="card"
+              big={saving === key("fix") ? "Saving…" : `Replace ${was}`}
+              small={`${whose} · ${runtimeText(af.latest.at)}`}
               disabled={saving != null}
               onClick={() => onScore(key("fix"), bodies.map((b) => ({ ...at_(b, af.nth), ...(af.latest.mine && af.latest.id ? { replaces: af.latest.id } : {}) })), { note: `Replaced ${was}`, ...(af.latest.mine && af.latest.id ? { restore: af.latest.id } : {}) })}
-              className={`${two} ${quiet}`}
-            >
-              <b className="truncate text-[15px] font-extrabold">{saving === key("fix") ? "Saving…" : `Replace ${was}`}</b>
-              <small className="truncate text-[12px] font-semibold text-muted-foreground">{whose} · {runtimeText(af.latest.at)}</small>
-            </button>
+              attr={{ "data-read-fix": "" }}
+            />
           ) : (
             <p data-read-yours className="flex min-h-[52px] items-center px-1 text-[13px] text-muted-foreground">
               {whose} · {runtimeText(af.latest.at)}
             </p>
           )}
-          <button
-            type="button"
-            data-read-add
+          <Option
+            side="right"
+            on="card"
+            big={saving === key("add") ? "Saving…" : af.another}
+            small={af.tonight}
+            lead={af.lead === "add"}
             disabled={saving != null}
             onClick={() => onScore(key("add"), bodies.map((b, i) => at_(b, af.next + i)), { note: `${af.tonight.replace(" tonight", "")} ${af.another.replace(/^Another /, "")} tonight` })}
-            className={`${two} ${af.lead === "add" ? yellow : quiet}`}
-          >
-            <b className="truncate text-[15px] font-extrabold">{saving === key("add") ? "Saving…" : af.another}</b>
-            <small className={`text-[12px] font-semibold ${af.lead === "add" ? "" : "text-muted-foreground"}`}>{af.tonight}</small>
-          </button>
+            attr={{ "data-read-add": "" }}
+          />
         </div>
       )}
     </li>
   );
+}
+
+/**
+ * The words several moments' labels share ("Got an idol or advantage", "Played an idol or advantage": "idol or advantage"), so a
+ * choice's head says them once and each tile keeps what differs ("Got one", "Played one"). From the labels alone, never a list kept
+ * for one show; null when they share fewer than two words in a row.
+ */
+function sharedWords(labels: string[]): { head: string; tile: (label: string) => string } | null {
+  if (labels.length < 2) return null;
+  const words = labels.map((l) => l.split(/\s+/));
+  let best: string[] = [];
+  for (let i = 0; i < words[0].length; i++)
+    for (let j = i + 2; j <= words[0].length; j++) {
+      const run = words[0].slice(i, j);
+      const said = run.join(" ").toLowerCase();
+      if (run.length > best.length && labels.every((l) => ` ${l.toLowerCase()} `.includes(` ${said} `))) best = run;
+    }
+  const run = best[0] && /^(a|an|the)$/i.test(best[0]) ? best.slice(1) : best;
+  if (run.length < 2) return null;
+  const whole = new RegExp(`\\b(?:an?\\s+|the\\s+)?${best.map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("\\s+")}\\b`, "i");
+  return { head: run.join(" "), tile: (label) => capital(label.replace(whole, "one")) };
 }
 
 /** One of Score it's entries by its key: a stage's or any time's. */

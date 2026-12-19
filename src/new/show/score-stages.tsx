@@ -167,6 +167,32 @@ export function StageChips({ stages, results, next, waiting, twice = [], onPick,
   );
 }
 
+// ---- an outcome said before the tap (BACKLOG 569) ----
+
+/**
+ * One of two outcomes a save can be (Replace Cristian / Another immunity): the outcome big, whose and when small. Two side by side
+ * are one connected pair (3 px apart, the inner edges slanting forward); `lead` is the one yellow, only where the episode's shape
+ * says so. `on` is the surface it sits on (a card's panel, or the sheet).
+ */
+export function Option({ side, big, small, lead = false, on = "sheet", disabled, onClick, attr }: {
+  side?: "left" | "right";
+  big: string;
+  small?: string;
+  lead?: boolean;
+  on?: "card" | "sheet";
+  disabled?: boolean;
+  onClick: () => void;
+  attr: Record<string, string>;
+}) {
+  const cut = side === "left" ? "pr-4 [clip-path:polygon(0_0,100%_0,calc(100%-8px)_100%,0_100%)]" : side === "right" ? "pl-4 [clip-path:polygon(8px_0,100%_0,100%_100%,0_100%)]" : "";
+  return (
+    <button type="button" {...attr} disabled={disabled} onClick={onClick} className={`nd-press flex min-h-[56px] min-w-0 flex-col justify-center rounded-[3px] px-3 py-1.5 text-left leading-tight disabled:opacity-50 ${cut} ${lead ? "bg-chyron text-chyron-foreground" : on === "card" ? "bg-card" : "bg-secondary"}`}>
+      <b className="truncate text-[15px] font-extrabold">{big}</b>
+      {small ? <small className={`truncate text-[13px] font-semibold ${lead ? "" : "text-muted-foreground"}`}>{small}</small> : null}
+    </button>
+  );
+}
+
 // ---- the save's time ----
 
 /**
@@ -354,7 +380,7 @@ function OneStage({ on, sc, stage, add, startedAt, results, act, onClose }: { on
   const before = (seenTimes as LiveSeen[]).filter((r) => nthOf(r) < (mode === "add" ? target : (fixing?.nth ?? vote)));
   const nameOf = (r: Result) => r.group ?? (r.people.length ? namesLine(r.people.map((n) => firstOf(sc, n))) : "nobody");
   const seenLine = before.length ? ` · ${before.map((r) => `✓ ${nameOf(r.result!)} at ${runtimeText(r.at)}`).join(" · ")}` : "";
-  const sub = `${stage.segName} · at your ${runtimeText(startedAt)}${read && read !== "failed" && !read.next && !read.done && !mineIn.length && !before.length ? " · nobody's scored it yet" : ""}${seenLine}`;
+  const sub = `${stage.segName} · saves at ${runtimeText(startedAt)}${read && read !== "failed" && !read.next && !read.done && !mineIn.length && !before.length ? " · nobody's scored it yet" : ""}${seenLine}`;
   const seenWhat = isVote ? "who went home" : e.type === "exactly" ? "who it was" : "who won it";
   const outLine = `${e.wayOut?.length ? (sc.labels[e.wayOut[0]] ?? "Voted out") : "Out"} · ${stage.segName}`;
   // What a tag says under the name: who went home and how, or what they won (a pick of N: the moment's own words).
@@ -440,27 +466,25 @@ function OneStage({ on, sc, stage, add, startedAt, results, act, onClose }: { on
   const saveTime = <SaveTime at={saveAt} max={startedAt} marks={marks} onSet={setSaveAt} />;
   const hint = (t: string) => <p className="mt-2 text-[12.5px] text-muted-foreground">{t}</p>;
   const two = (go: React.ReactNode, no: React.ReactNode) => <div className="grid grid-cols-2 gap-2">{go}{no}</div>;
+  const pair = (l: React.ReactNode, r: React.ReactNode) => <div className="grid grid-cols-2 gap-[3px]">{l}{r}</div>;
   const goBtn = (label: string, onClick: () => void, disabled = false, data = "go") => (
-    <button type="button" data-stage-action={data} onClick={onClick} disabled={busy || disabled} className="nd-press h-12 w-full rounded-[6px] bg-chyron text-[15px] font-extrabold text-chyron-foreground disabled:bg-secondary disabled:text-muted-foreground">
+    <button type="button" data-stage-action={data} onClick={onClick} disabled={busy || disabled} className="nd-press h-12 w-full rounded-[3px] bg-chyron text-[15px] font-extrabold text-chyron-foreground disabled:bg-secondary disabled:text-muted-foreground">
       {label}
     </button>
   );
   const noBtn = (label: string, onClick: () => void, data = "no") => (
-    <button type="button" data-stage-action={data} onClick={onClick} disabled={busy} className="nd-press h-12 rounded-[6px] bg-secondary text-[15px] font-extrabold disabled:opacity-50">
+    <button type="button" data-stage-action={data} onClick={onClick} disabled={busy} className="nd-press h-12 rounded-[3px] bg-secondary text-[15px] font-extrabold disabled:opacity-50">
       {label}
     </button>
   );
   // Add or fix, said before the tap (BACKLOG 569): the outcome big, whose and when small; equal unless the finale's shape leads.
-  const choice = (data: "fix" | "add", big: string, small: string, yellow: boolean) => (
-    <button type="button" data-stage-action={data} onClick={() => start(data)} disabled={busy} className={`nd-press flex min-h-[56px] flex-col justify-center rounded-[6px] px-3 text-left leading-tight disabled:opacity-50 ${yellow ? "bg-chyron text-chyron-foreground" : "bg-secondary"}`}>
-      <b className="truncate text-[15px] font-extrabold">{big}</b>
-      <small className={`truncate text-[12.5px] font-semibold ${yellow ? "" : "text-muted-foreground"}`}>{small}</small>
-    </button>
+  const choice = (data: "fix" | "add", big: string, small: string, yellow: boolean, side?: "left" | "right") => (
+    <Option side={side} big={big} small={small} lead={yellow} disabled={busy} onClick={() => start(data)} attr={{ "data-stage-action": data }} />
   );
   const addOrFixRow = fixing && item?.research && !fixing.mine
     ? choice("add", anotherOf(stage), `${ordinal(nextTime)} tonight`, lead)
     : fixing
-    ? two(choice("fix", `Replace ${wasName}`, `${fixing.whose}${fixing.at != null ? ` · ${runtimeText(fixing.at)}` : ""}`, false), choice("add", anotherOf(stage), `${ordinal(nextTime)} tonight`, lead))
+    ? pair(choice("fix", `Replace ${wasName}`, `${fixing.whose}${fixing.at != null ? ` · ${runtimeText(fixing.at)}` : ""}`, false, "left"), choice("add", anotherOf(stage), `${ordinal(nextTime)} tonight`, lead, "right"))
     : null;
   const tagsOf = (r: Result) => {
     const g = e.type === "group" ? groupOf(sc, r) : null;
@@ -558,21 +582,18 @@ function OneStage({ on, sc, stage, add, startedAt, results, act, onClose }: { on
     body = (
       <div className="flex flex-col gap-3">
         {r?.result ? tagsOf(r.result) : null}
-        {r && <p className="text-[13px] text-muted-foreground">Yours, at {runtimeText(r.at)}.</p>}
       </div>
     );
     foot = addOrFixRow;
   } else if (item!.covered) {
     // Results in: covered, and who marked it (someone outside your couch is "someone": W6); hold to see.
-    const who = item!.marked ? "Marked by someone." : item!.research ? "In the results." : `Marked by ${item!.names.length > 1 ? `${item!.names[0]} and ${item!.names.length - 1} more` : item!.names[0] || "someone"}.`;
+    const who = item!.marked ? "Someone's answer" : item!.research ? "The results" : `${item!.names[0] || "Someone"}'s answer${item!.names.length > 1 ? ` and ${item!.names.length - 1} more` : ""}`;
     body = (
       <div className="flex flex-col gap-3">
         {saveTime}
         <CoveredTag out={isVote} lifting={lifting} />
         <div className="grid grid-cols-[1fr_auto] items-center gap-3">
-          <p data-scored-by className="text-[13.5px] text-muted-foreground">
-            <b className="text-foreground">{who}</b> Seen {seenWhat}? Hold to see, here at {runtimeText(saveAt)}.
-          </p>
+          <p data-scored-by className="text-[15px] font-extrabold">{who}</p>
           <HoldToSee label={`Hold to see ${seenWhat}`} onDone={held} disabled={lifting} />
         </div>
         {hint("Haven't seen it yet? Close this: nothing's shown.")}

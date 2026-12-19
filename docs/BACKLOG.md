@@ -2322,7 +2322,25 @@ idol" we would then be prompted to select who. Otherwise did we wrote "kilby ido
 idol, or kilby found an immunity idol, etc"): a moment typed with no one ("idol") offers the moments the word can mean (score-read.ts's
 `who` read carries its close choices, not only the best), and picking one asks who with the cast still in as faces, one tap, then Score it;
 a person never required in the typed line. Already built: "kilby idol" gives that person's likely moments as equal choices (the `pick`
-read), and a precise line is sure. A frame for "idol, then who" in 569's story. [M · redesign, engine]
+read), and a precise line is sure. A frame for "idol, then who" in 569's story. [M · redesign, engine] **Built** (the redesign lane,
+session 12, 2026-12-19; docs/design-round/score-it-add-fix.md and -check.md; redesign-map.md "Piece 3d"): a one-answer moment holds
+one answer each time it happens tonight (live-results.ts momentSlot, `nth`), the stage read asks by the time tonight, research's
+answers one a time, the draft counting each (one person's two wins twice); the typed card and the stage sheet say Replace or Another
+before the tap (See first for an answer still covered for you; Same one; no Replace against research's; Another yellow only on a finale
+this show's finales had two of: score-it.ts `twice`); the stages row's 2nd tile; "idol" then who. Checks: tests (score-stages,
+score-read, live-results), check-two-of-a-stage.js on the tapes' three finales, the walker's route i. Left: 570.
+
+**570. Score it's two of a stage: what the first build left** (the redesign lane, session 12, 2026-12-19). (1) Research's checklist has
+one immunity a person an episode (survivor.js wonIndividualImmunity yes/no), so one person winning both of a finale's immunities counts
+twice in the couch's draft but once at research's final: the checklist needs a count on a night with two (the format's research
+prompt, the staging's units, the tapes re-read), the engine step to plan, never the draft shrunk to match. (2) A fix replaces the latest
+time you've seen; fixing the 1st when a 2nd is in goes through the sheet's yours view of the 2nd (an earlier time's own Replace is
+left). (3) Research's untimed answers for a stage are offered in research's order (the vote's way), so a viewer at the 1st immunity can
+be offered the 2nd's winner first; a mark times them, and nothing tells which was which until one does. (4) "Another" is offered on
+every one-answer stage once one is seen, a group's win included (a three-tribe challenge's two winners save as the 1st and 2nd; the
+words say "2nd tonight" for what was one challenge). (5) The finale's lead reads only earlier seasons' finales of the same show; a
+double-boot episode mid-season (two immunities) gets equal choices. (6) The check's "Left for later" (score-it-add-fix-check.md).
+[S-M · redesign, engine]
 
 **545. A team's own total on the matchup screen ("Giants score more than 23?")** (the redesign lane, 2026-12-19, session 4: More
 ways to play left it out). The engine settles a game's total and its margin, never one side's score (answers.js standingIn's `final`

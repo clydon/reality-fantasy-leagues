@@ -172,21 +172,34 @@ function SplitLine({ sides, sc, onSide }: { sides: LiveSeen[]; sc: ScoreIt; onSi
   const first = sides[0];
   const found = first.result ? entriesOf(sc).get(first.result.entry) : null;
   const q = found ? (first.result?.kind === "elimination" ? "Who's out?" : first.result?.group ? `Which ${sc.words.group ?? "group"} won ${found.seg ? shortSeg(found.seg.name) : ""}?` : `${found.entry.label}?`) : "Which is right?";
+  // The newest confirmed counts (community scoring): it goes first with a tick, the rest read as replaced (BACKLOG 569's check).
+  const ordered = [...sides].sort((a, b) => Number(b.counts) - Number(a.counts));
   return (
     <li data-result-split={sides.length} className="grid min-h-14 grid-cols-[46px_1fr] items-start gap-x-2.5 border-t border-border py-2 first:border-t-0">
       <span className="pt-0.5 text-[13px] tabular-nums text-muted-foreground">{runtimeText(Math.max(...sides.map((s) => s.at)))}</span>
       <div className="min-w-0">
         <p className="flex items-baseline justify-between gap-2 text-[14px]">
           <span className="truncate">{q}</span>
-          <b className="flex-none text-chyron">{sides.length} answers</b>
+          <b className="flex-none font-semibold text-muted-foreground">{sides.length} answers</b>
         </p>
         <div className="mt-1.5 flex gap-2">
-          {sides.map((s) => (
-            <button key={s.id} type="button" data-side={s.id} data-counts={s.counts ? "1" : "0"} onClick={() => onSide(s)} className={`flex min-w-0 flex-1 items-center gap-2 rounded-[6px] bg-secondary p-2 text-left ${s.mine ? "outline-2 -outline-offset-2 outline-chyron" : ""}`}>
+          {ordered.map((s) => (
+            <button key={s.id} type="button" data-side={s.id} data-counts={s.counts ? "1" : "0"} onClick={() => onSide(s)} className={`flex min-w-0 flex-1 items-center gap-2 rounded-[3px] bg-secondary p-2 text-left ${s.mine ? "outline-2 -outline-offset-2 outline-foreground" : ""} ${s.counts ? "" : "opacity-60"}`}>
               {s.result?.group ? <GroupChip name={s.result.group} sc={sc} /> : s.result?.people[0] ? <CastFace name={s.result.people[0]} sc={sc} size={30} /> : null}
               <span className="min-w-0">
                 <b className="block truncate text-[15px]">{s.result ? (s.result.group ?? s.result.people.map((n) => firstOf(sc, n)).join(", ")) : ""}</b>
-                <small className="block truncate text-[12.5px] text-muted-foreground">{byText(s)}</small>
+                <small className="block truncate text-[12.5px] text-muted-foreground">
+                  {s.counts ? (
+                    <span className="inline-flex items-center gap-0.5 font-bold text-good">
+                      <Check className="size-3" strokeWidth={3} aria-hidden />
+                      Counts
+                    </span>
+                  ) : (
+                    "Replaced"
+                  )}
+                  {" · "}
+                  {byText(s)}
+                </small>
               </span>
             </button>
           ))}
