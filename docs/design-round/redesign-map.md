@@ -175,8 +175,8 @@ one matchup screen and a one-game mini-game lives inside it.
 3. **Finding a game to join** (a first prediction from Home for someone in none): Start a game's join-before-start, the team page's
    offers in plain words, the couch's open games on a matchup, ESPN's autofill made visible. Keeps the couch shielded (only the people
    who'd care see sports).
-3b. **The stats panel and the watch along** (next, the main session's order of 2026-12-19): one stats panel for a game's numbers in
-   every state, then the sports watch along's Stats tab, then the show watch along in Prime Time (see Piece 3's section).
+3b. **The stats panel and the watch along** (the main session's order of 2026-12-19): one stats panel for a game's numbers in
+   every state and the sports watch along's Stats tab, **built in session 10** ("Piece 3b" below); the show watch along in Prime Time next.
 4. **Home**: shows keep the hero (a sports to-do never takes it), the strip's scope (games you're in, tomorrow's too), the guide's
    sports rows in sports words. Fixes 8.
 5. **The show screens against the same bar**, as the census set them ([census.md](census.md), session 9): 5a a show game's page (the
@@ -432,3 +432,38 @@ The user's direction mid-round (relayed): every screen on the route gets a real 
 - **The census** ([census.md](census.md)): every remaining screen at 390 with the three questions, words, taps and a verdict; the
   restructures became 5a–5e above. Tools: the walker's routes `j` (the join, `--join=off` for a before) and `c` (the census's screens).
 - **Open**: what census.md lists as not walked; the toast over the page's foot; one name per game (the user's).
+
+## Piece 3b, the stats panel and the watch along's Stats tab (session 10, 2026-12-19)
+
+The story: https://claude.ai/artifact/QZe12ADvvLUbHuD1vfFWXj (frames in `.ui-atlas/stories/stats-panel/`, local; its spec
+`.ui-atlas/stories/stats-panel-story.json`). The round, once each: [stats-panel-brief.md](stats-panel-brief.md), Intent
+([stats-panel-intent.md](stats-panel-intent.md)), PFD ([stats-panel-pfd.md](stats-panel-pfd.md)), Impeccable
+([stats-panel-shape.md](stats-panel-shape.md)), the build, the check (PFD [73/100, today 52](stats-panel-pfd-eval.md); Impeccable
+[26/40](stats-panel-critique.md); the [cold read](stats-panel-cold-read.md)), one batch of fixes, one confirming look, the slow filmstrip
+(PASS before, live, final), no overlapping words.
+
+- **One part, `StatsPanel`** (src/new/sports/stats-panel.tsx): before kickoff a team key, each team's chance, Projected score, then
+  Total yards and Takeaways a game; live the quiet line score (the sport's own periods), Projected final, Total yards, Takeaways; final
+  Final score with each side's projection under it. View team stats / Hide team stats opens the rest in place by Offense, Defense and
+  Discipline (live and final: the season's figure under a rate while on, under every row at the final). The two team doors open
+  `TeamSheet` (hurt first, then by position). Held: before kickoff one held row with the records' Show; begun, a covered row ("hidden
+  with the score"), no control. Giveaways read from the defence's side (Takeaways, Interceptions, Fumbles recovered, Sacks); fewer-is-
+  better rows give the longer bar to the better side; two close colours split further (split-bar.tsx).
+- **Its reads**: a team's season a game from ESPN's team statistics (src/lib/sports/season-averages.ts; espn.ts `teamSeason`, cache.ts
+  12 h; on the matchup read with the whole roster); the game's box (matchup-game.ts, its pairs said "9 of 15"); at your own moment the
+  players' lines added by team and the line score from the plays (src/lib/sports/moment-stats.ts). The live proxy's keep-list is
+  unchanged: season averages aren't a live answer (it re-asks every 4 s); they ride the provider's cache like a roster.
+- **The matchup** (insight.tsx `MatchupStats`): the panel replaces Favoured, Going in, the line score and Team stats. The last five,
+  the last meeting and the season's leaders leave the screen; leaders stay a section once it's begun. Order by Intent: pre, the panel
+  then More picks; live, Watch along, the last play, the panel, leaders, More picks; final or held, More picks, then the panel.
+- **The watch along** (live-view.tsx, watch-stats.tsx): Plays · Stats tabs at the top of the top pane, Plays first every time; Stats is
+  the panel at your moment (the box only live or at the end; before your first play the game going in), View team stats kept open across
+  tabs, the field strip out of sight on Stats. More picks says Projected live (asks.tsx), never "on pace".
+- **Tools**: the walker's route `t` (pre, opened, a roster; live; final; the watch along live and on your own clock); the redesign world
+  gives each football team a season (fake-espn.js serves teams/:id/statistics).
+- **Open** (BACKLOG 566): a due call's dot on Plays while on Stats; the watch along's doors without your white rule; a player in the team
+  sheet doesn't open; behind on your own clock the season figures are the current season's (Intent: the season going in); a world with a
+  replayed game for a mid-game moment (the stand-in's live game has no plays); other sports' box maps. The user's to overturn: Takeaways
+  over Turnovers, View/Hide team stats over More/Fewer, the team key, what left the matchup.
+- **Not reached this session**: the show watch along in Prime Time (its start sheet, the census's restructure) and check-new-watch-along.js
+  (BACKLOG 489): the next session's, before Home.

@@ -520,7 +520,7 @@ watching ZT Survivor, Episode 4 (no Preview)", then a wait for a poster's `[data
 stops at its first step, the classic wizard's "Competitive" radio, which today's Start a game doesn't have. Bring each up to today's
 screens, or retire the one the new design replaced. [S · checks]
 
-**489. check-new-watch-along.js is behind the watch along's redesigns** (found 2026-12-18 with PLAN-settle-once step 4a; the same on
+**489. check-new-watch-along.js is behind the watch along's redesigns** (still open after the stats panel's session 10, which added Plays · Stats tabs to the sports view: the show watch along's piece takes it) (found 2026-12-18 with PLAN-settle-once step 4a; the same on
 master's code). Its API half passes. Its browser half fails three checks on both: the end screen's "Reveal your scores first, no React with a
 GIF yet" (the end now offers Reveal Episode 4 and How was it?), "the screen let go" on Close (`window.__wake` has no "released"), and it stops
 at part 2's `[data-watch-left]`, gone since ad883994 (Rounds 2n and 2k), so watching together, the live airing and solo never run. Tonight's
@@ -2259,6 +2259,15 @@ Games, Episodes and Where everyone is, name on the page: the user's); legends an
 system lines; search's broken posters and Survivor 50 twice; welcome's two yellows; settings' username in caps; the toast over the page's
 foot. Not walked: Manage this game and game settings, a draft while it runs and the blind draft, the watch along mid-episode, Studio, the
 desk. [M · redesign]
+
+**566. The stats panel's leftovers** (the redesign lane, session 10: docs/design-round/stats-panel-critique.md, -pfd-eval.md,
+-cold-read.md; redesign-map.md "Piece 3b"). A call waiting on you puts no due dot on Plays while you're on Stats (watch-stats.tsx
+LiveTabs); the watch along's team doors don't carry your pick's white rule (WatchStats passes no `yours`); a player in the team sheet
+doesn't open their sheet (PlayerSheet wants a stats-table row); behind on your own clock the season figures are the current season's,
+not the season going in (a kept copy before kickoff); a redesign world with a replayed game, so the watch along's Stats can be shot
+mid-game on your own clock (the stand-in's live game has no plays); other sports' box maps (basketball first: matchup-game.ts maps
+football only); the 1-0 row's whole bar. The user's to overturn: Takeaways over Turnovers as row 3, View/Hide team stats over
+More/Fewer, the team key before kickoff, the last five and the last meeting off the matchup. [S-M · redesign]
 
 **545. A team's own total on the matchup screen ("Giants score more than 23?")** (the redesign lane, 2026-12-19, session 4: More
 ways to play left it out). The engine settles a game's total and its margin, never one side's score (answers.js standingIn's `final`

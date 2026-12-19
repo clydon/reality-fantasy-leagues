@@ -2792,3 +2792,21 @@ The user, 2026-12-19 1:55 PM, verbatim (relayed by the redesign lane's main sess
 - **The couch's All games folds into Home's Games sheet**, so games live in one place (in Home's piece; its address redirects).
 - **Start a game's gallery is redesigned fresh in Prime Time**: round 24's mocks aren't picked; their content rules stand (your own
   options everywhere, settable questions, the AI first, airy). Its own piece in redesign-map.md's order, after Home.
+
+## 2026-12-19 · Piece 3b: one stats panel, and the watch along's Stats tab
+
+- **One part for a game's numbers** (stats-panel-intent.md): a head, three bars, View team stats in place, each team's players a tap
+  away; the same part on the matchup and in the watch along. Row 1 is the forecast against the score; rows 2 and 3 the sport's two that
+  lead, the same slot before (a season a game) and after (this game).
+- **Takeaways, not Turnovers** (PFD A1, over Intent's Turnovers: the bar's longer half must be the better side); giveaways are read from
+  the defence's side throughout (Interceptions, Fumbles recovered, Sacks). The user's to overturn.
+- **One forecast word, "Projected"** (PFD A2): Projected score, Projected final live, "projected 24" under the final's score; More picks
+  says it too, never "on pace". Forecasts sit a step down from the ink (the cold read took them for scores).
+- **View team stats / Hide team stats**: the prompt's word for the user's reference, mirrored (PFD's More/Fewer was the alternative).
+- **A team key before kickoff** (the cold read: two blue teams, no name on a row; the critique left it open).
+- **Off the matchup**: the last five, the last meeting and the season's leaders going in (each has a home: the hero's record, the team
+  page, More ways to play's answers); injuries move to the team's players sheet.
+- **The watch along counts your moment, never the live box behind live**; box-only rows wait for the end. Plays opens first every time;
+  the Stats tab hides the field strip so the panel fits above the seam.
+- **Season averages ride the provider's cache, not the live proxy** (it re-asks every 4 s): the seed's "live proxy's keep-list" item
+  became espn.ts `teamSeason` + cache.ts (12 h), on the matchup read.

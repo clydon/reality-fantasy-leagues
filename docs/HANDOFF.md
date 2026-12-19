@@ -421,9 +421,20 @@ Newest first. The plan or archive section named holds the detail.
   census ([design-round/census.md](design-round/census.md)): every remaining screen at 390 with a verdict; the restructures became
   pieces 5a-5e (BACKLOG 560-565). The story: https://claude.ai/artifact/E8H7B2LzqxcZ8aefFqVLjp. No long checks ran: who leaves whole
   and when a notice goes changed, not what anything scores (tests/join-yet-to-play.test.js).
-  **Next:** the stats panel and the watch along (the sports watch along's Stats tab, then the show watch along in Prime Time); then
-  Home (piece 4); then 5a-5e, shows first. **The user's:** one name per game (kind or name), whether the couch's All games folds into
-  Home's Games, Start a game's gallery (round 24's mocks).
+  **Session 10, 2026-12-19: the stats panel and the sports watch along's Stats tab, built.** One part (src/new/sports/stats-panel.tsx)
+  for a game's numbers in every state: a head (each team's chance; the line score once begun), three bars (the forecast against the
+  score, then Total yards and Takeaways: a season a game before kickoff), View team stats in place by Offense, Defense and Discipline,
+  each team's players a tap away; on the matchup in place of its own numbers, and as the watch along's Stats tab beside Plays (at your own
+  moment: the players' lines added by team, the box only live or at the end). A team's season from ESPN's team statistics (season-
+  averages.ts, the provider's 12 h cache, on the matchup read with the whole roster). The round: redesign-map.md "Piece 3b"; PFD 73/100
+  (today 52), Impeccable 26/40, a cold read, one batch. The story: https://claude.ai/artifact/QZe12ADvvLUbHuD1vfFWXj. No long checks
+  ran: display only (the box's words and grouping changed, not what anything scores). BACKLOG 566 (its leftovers).
+  **The user settled the census's three (1:55 PM, "go with your recommendations on all three"):** one name per game (the game's own
+  name, its kind only where a kind is chosen: a sweep in Home's piece); the couch's All games folds into Home's Games (Home's piece; its
+  address redirects); Start a game's gallery is redesigned fresh in Prime Time, its own piece after Home (decisions.md).
+  **Next:** the show watch along in Prime Time (its start sheet in its show's colour and art: the census's restructure) with
+  check-new-watch-along.js brought up to today's screens (BACKLOG 489) and 566's quick ones; then Home (piece 4, with the name sweep and
+  All games folded in); then Start a game's gallery; then 5a-5e, shows first.
   Noticed and left alone: the unit suite's game-spec round trip fails on a league in this lane's local database with settings fields
   the spec doesn't list (there at HEAD too); the dev scripts' `require` lint errors (outside the app's lint).
 
