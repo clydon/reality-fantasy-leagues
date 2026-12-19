@@ -1,0 +1,22 @@
+// A team's colour as a field (Prime Time, DESIGN.md: each team owns its half of a matchup in its own colour, meeting the other on a
+// slanted seam): deep at rest, at full colour when it's yours (or the winner at a final), greyed down when it lost. White type holds on
+// every step, for any team (a yellow, a white or a navy). The matchup's hero draws its halves with it, Home's scoreboard strip and a
+// league's schedule cards their rows' washes.
+
+export type FieldState = "rest" | "lit" | "lost";
+
+const hexOk = (c: string | null | undefined): c is string => !!c && /^[0-9a-f]{6}$/i.test(c);
+
+/** The field's colour. `step` lifts it a step (the away side, when the two teams' colours are close: two navies). */
+export function teamField(color: string | null | undefined, state: FieldState, step = false): string {
+  if (!hexOk(color)) return state === "lost" ? "#151a25" : state === "lit" ? "#323c52" : "#1e2534";
+  const up = step ? 0.07 : 0;
+  if (state === "lost") return `oklch(from #${color} calc(clamp(0.17, calc(l * 0.42), 0.21) + ${up}) calc(c * 0.28) h)`;
+  if (state === "lit") return `oklch(from #${color} calc(clamp(0.46, l, 0.6) + ${up}) max(c, 0.1) h)`;
+  return `oklch(from #${color} calc(clamp(0.22, calc(l * 0.62), 0.32) + ${up}) calc(c * 0.8) h)`;
+}
+
+/** A row's wash: the field from the row's leading edge, fading into the card by `reach` (a share of the row). */
+export function teamWash(color: string | null | undefined, state: FieldState, reach = 70): string {
+  return `linear-gradient(90deg, ${teamField(color, state)} 0%, color-mix(in oklab, ${teamField(color, state)} 45%, transparent) ${Math.round(reach * 0.55)}%, transparent ${reach}%)`;
+}

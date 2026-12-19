@@ -87,7 +87,7 @@ export function Backdrop({ art, colour, position = null }: { art: string | null;
     <span aria-hidden className="absolute inset-0">
       {/* eslint-disable-next-line @next/next/no-img-element -- art_url can be an arbitrary external URL */}
       <img src={src} alt="" className="size-full object-cover" style={frame ? frameStyle(frame) : { objectPosition: position ?? "center 25%" }} />
-      <span className="absolute inset-0 bg-[linear-gradient(180deg,rgba(22,20,29,.55),rgba(22,20,29,.78)_38%,rgba(22,20,29,.93)_72%,var(--background))]" />
+      <span className="absolute inset-0 bg-[linear-gradient(180deg,rgba(11,14,21,.28),rgba(11,14,21,.58)_40%,rgba(11,14,21,.88)_76%,var(--background))]" />
     </span>
   );
 }

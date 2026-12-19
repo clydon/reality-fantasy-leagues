@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { cookies } from "next/headers";
-import { Anybody, Archivo, IBM_Plex_Mono, Public_Sans } from "next/font/google";
+import { Archivo, IBM_Plex_Mono } from "next/font/google";
 import "./globals.css";
 import { AuthGate } from "@/components/auth-gate";
 import { MotionProvider } from "@/components/motion";
@@ -10,23 +10,16 @@ import { QueryProvider } from "@/components/query-provider";
 import { ServiceWorkerRegistrar } from "@/components/service-worker-registrar";
 import { THEME_BOOT_SCRIPT } from "@/lib/theme-script";
 import { RESUME_BOOT_SCRIPT } from "@/lib/resume-page";
-import { LOOK_COOKIE, lookOf } from "@/lib/look-round";
 
-// Archivo is the one UI family (docs/PLAN-ux-redesign.md, direction A "Lower Third"). It's variable on
-// both weight and width: normal width for everything you read, the condensed end (font-stretch 62%,
-// the `display` utility in globals.css) for names, numbers and headings, like a broadcast caption.
+// Archivo is the one UI family (Prime Time, DESIGN.md). It's variable on both weight and width: normal
+// width for everything you read, the condensed end (font-stretch 62%, `type-caption`) for names and
+// headings, its italic for numbers (`type-num`) and the wide italic black for the score bug (`type-score`).
 const archivo = Archivo({
   variable: "--font-archivo",
   subsets: ["latin"],
   axes: ["wdth"],
-  // The look round's Prime Time sets its numbers in the wide italic (src/lib/look-round.ts); the italic file loads only where it's used.
   style: ["normal", "italic"],
 });
-
-// The look round's faces (docs/design-round/look-round-shape.md), development only until one look is chosen: The Big Board's extended
-// game-show caps, The Pool Sheet's form grotesk. The two not chosen go with their looks.
-const anybody = Anybody({ variable: "--font-anybody", subsets: ["latin"], axes: ["wdth"] });
-const publicSans = Public_Sans({ variable: "--font-public", subsets: ["latin"] });
 
 const plexMono = IBM_Plex_Mono({
   variable: "--font-plex-mono",
@@ -88,7 +81,7 @@ export const viewport: Viewport = {
   viewportFit: "cover",
   themeColor: [
     { media: "(prefers-color-scheme: light)", color: "#ecebf1" },
-    { media: "(prefers-color-scheme: dark)", color: "#16141d" },
+    { media: "(prefers-color-scheme: dark)", color: "#0b0e15" },
   ],
 };
 
@@ -97,13 +90,10 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
   // uses it to serve the landing page to signed-out visitors in the server render.
   const jar = await cookies();
   const hasSession = jar.getAll().some((c) => c.name.endsWith("better-auth.session_token"));
-  // The look round's switch (dev only: today's look in production).
-  const look = lookOf(jar.get(LOOK_COOKIE)?.value);
   return (
     <html
       lang="en"
-      className={`${archivo.variable} ${plexMono.variable} ${look !== "today" ? `${anybody.variable} ${publicSans.variable}` : ""} h-full antialiased`}
-      data-look={look !== "today" ? look : undefined}
+      className={`${archivo.variable} ${plexMono.variable} h-full antialiased`}
       // The inline script below adds `dark` before React hydrates; the DOM's class list wins.
       suppressHydrationWarning
     >

@@ -2211,7 +2211,7 @@ async function matchupWorld() {
   ]);
   await scenario("mu-mistap", "A mis-tap on the wrong team, then the right one", "One tap changes sides; a first pick has no toast (Take back is its undo); a change has Undo", b, [
     { you: "Tap the Giants (meant the Cowboys)", expect: "Giants picked, no toast", do: () => tap(team(1)), wait: 3000, check: async () => ({ ok: (await team(1).getAttribute("aria-pressed")) === "true" && !(await toastText()), note: `toast: ${(await toastText()) ?? "none"}` }) },
-    { you: "Tap the Cowboys", expect: "Changed to the Cowboys · Undo", do: () => tap(team(0)), wait: 3000, check: async () => ({ ok: (await team(0).getAttribute("aria-pressed")) === "true" && /Cowboys/.test((await toastText()) || ""), note: `toast: ${(await toastText()) ?? "none"}` }) },
+    { you: "Tap the Cowboys", expect: "Now the Cowboys, not the Giants · Undo", do: () => tap(team(0)), wait: 3000, check: async () => ({ ok: (await team(0).getAttribute("aria-pressed")) === "true" && /Cowboys/.test((await toastText()) || ""), note: `toast: ${(await toastText()) ?? "none"}` }) },
     { you: "Take back", expect: "Pick taken back · Undo; Tap who wins again", do: () => tap(p.locator("[data-matchup-takeback]").first()), wait: 3500, check: async () => (await p.locator("[data-matchup-payoff]").count()) === 1 },
   ]);
   await scenario("mu-back", "An answer kept across Back", "A saved answer is still there when she comes back", b, [

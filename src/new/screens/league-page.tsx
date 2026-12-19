@@ -126,7 +126,7 @@ export function LeagueFrame({ league, children }: { league: string; children: Re
         ref={bar}
         data-league-bar={league}
         data-art={art?.id}
-        className="dark sticky top-[var(--nd-top,0px)] isolate z-20 overflow-hidden bg-[linear-gradient(135deg,#2a2633,#100e15)] px-2 pb-3 pt-[calc(8px+env(safe-area-inset-top,0px))] text-foreground"
+        className="dark sticky top-[var(--nd-top,0px)] isolate z-20 overflow-hidden bg-[linear-gradient(135deg,#1a2030,#080a10)] px-2 pb-3 pt-[calc(8px+env(safe-area-inset-top,0px))] text-foreground"
       >
         {art && (
           <>

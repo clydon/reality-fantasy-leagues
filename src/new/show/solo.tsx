@@ -160,7 +160,7 @@ function PoolOut({ show, info }: { show: ShowData; info: PoolInfo }) {
           // eslint-disable-next-line @next/next/no-img-element -- the show's key art, any host
           <img src={art} alt="" className="absolute inset-0 size-full object-cover" />
         )}
-        <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(22,20,29,.1),rgba(22,20,29,.95))]" />
+        <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(11,14,21,.1),rgba(11,14,21,.95))]" />
         <div className="absolute inset-x-4 bottom-4">
           <b className="type-caption block text-[44px] leading-none">Everyone</b>
           <span className="type-caption mt-1 block text-[15px] text-muted-foreground">{info.label} public pool</span>

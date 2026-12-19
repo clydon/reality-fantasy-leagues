@@ -233,7 +233,7 @@ function GuideArt({ id, c, className = "", bare = false }: { id: string; c: Pick
   return c.artUrl ? (
     <ShowArt seasonId={id} artUrl={c.artUrl} name={c.name} position={c.drop ? "center 25%" : "center"} className={`absolute inset-0 -z-[2] size-full ${className}`} />
   ) : (
-    <span data-art={id} aria-hidden className="type-caption absolute inset-0 -z-[2] grid place-items-center bg-[linear-gradient(150deg,#3a3548,#16141d)] text-[34px] text-white/20">
+    <span data-art={id} aria-hidden className="type-caption absolute inset-0 -z-[2] grid place-items-center bg-[linear-gradient(150deg,#3a3548,#0b0e15)] text-[34px] text-white/20">
       {bare ? null : c.name.replace(/^the\s+/i, "")[0]?.toUpperCase()}
     </span>
   );
@@ -360,7 +360,7 @@ function ListingArt({ l, className = "" }: { l: AlsoOnItem; className?: string }
     // eslint-disable-next-line @next/next/no-img-element -- TVmaze's image CDN (hotlinking is allowed)
     <img src={l.art} alt="" className={`object-cover ${className}`} />
   ) : (
-    <span aria-hidden className={`type-caption grid place-items-center bg-[linear-gradient(150deg,#3a3548,#16141d)] text-[30px] text-white/20 ${className}`}>
+    <span aria-hidden className={`type-caption grid place-items-center bg-[linear-gradient(150deg,#3a3548,#0b0e15)] text-[30px] text-white/20 ${className}`}>
       {l.name.replace(/^the\s+/i, "")[0]?.toUpperCase()}
     </span>
   );

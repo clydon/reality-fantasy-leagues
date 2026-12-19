@@ -8,6 +8,7 @@
 // Nothing here tells a game to someone it's hidden from (Sports scores too, or watching it as if live: hide.ts's rule, the user's
 // 2026-11-09 call): a hidden game that has begun says "Started" and its time, never live or final, a clock, a score or a record.
 
+import { teamWash } from "./team-field";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Eye, Gamepad2, Tv } from "lucide-react";
 import { useLiveNow, type WeekGame } from "../data";
@@ -71,7 +72,8 @@ const downWords = (d: string) => d.replace("&", "and");
 /**
  * A game as a broadcast scorebug (72 px tall): two team rows (the team's colour as a slab, its abbreviation or, `wide`, its name, up
  * to two couch faces of who follows it, the score or, before it, the record) and a status column behind a hairline that speaks the
- * game's state. Live wears the one live-red rule; your pick is the chyron underline; a move due, the chyron dot. A held game
+ * game's state. Live wears the one live-red rule; each team row its colour's wash (Prime Time); your pick a white underline (yours,
+ * as everywhere); a move due, the chyron dot. A held game
  * shows no numbers, only its eye (or Watching), and a tap opens the game's sheet, held: Watch along, or Show the score (BACKLOG 306;
  * it asked in a sheet of its own before).
  *
@@ -242,11 +244,11 @@ export function Scorebug({
   const rows = g.sides.map((x, i) => {
     const down_ = nums && lead !== -1 && lead !== i;
     return (
-      <span key={x.id} className="flex h-7 min-w-0 items-center gap-[7px]">
+      <span key={x.id} className="-ml-1.5 flex h-7 min-w-0 items-center gap-[7px] pl-1.5" style={{ background: teamWash(x.color, down_ && final ? "lost" : "rest", 78) }}>
         <TeamSlab team={teamKeyOf(g.league, x.id)} color={x.color} />
         <b
           data-bug-pick={pick === x.id || undefined}
-          className={`type-caption min-w-0 truncate pb-0.5 text-[18px] leading-none tracking-[0.03em] ${pick === x.id ? "shadow-[inset_0_-2px_0_var(--chyron-line)]" : ""} ${down_ ? "text-muted-foreground" : ""}`}
+          className={`type-caption min-w-0 truncate pb-0.5 text-[18px] leading-none tracking-[0.03em] ${pick === x.id ? "shadow-[inset_0_-2px_0_var(--foreground)]" : ""} ${down_ ? "text-muted-foreground" : ""}`}
         >
           {wide ? x.short : (x.abbreviation ?? x.short).slice(0, 4)}
         </b>

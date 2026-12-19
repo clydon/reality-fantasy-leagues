@@ -30,7 +30,11 @@ export function StartRow({ league, leagueName, event, moment }: { league: string
       className="nd-press flex min-h-[56px] w-full items-center gap-3 border-b border-border px-4 py-2 text-left"
     >
       <Gamepad2 className="size-5 flex-none text-muted-foreground" aria-hidden />
-      <span className="min-w-0 flex-1 text-[16px] font-semibold">Start a game on this one</span>
+      {/* What it starts, said (the cold read: "start what?"): a longer game for the couch on this one. */}
+      <span className="min-w-0 flex-1">
+        <b className="block text-[16px] font-semibold">Start a game on this one</b>
+        <span className="block truncate text-detail text-muted-foreground">Your own for the couch: pick a few, a draft, squares</span>
+      </span>
       <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
     </button>
   );

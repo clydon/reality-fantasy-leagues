@@ -29,7 +29,7 @@ export function GameTitleCard({ kicker, name, sentence, onAway, line, steps }: {
       <p data-game-kicker className="type-caption truncate text-[11px] tracking-[0.08em] text-foreground">
         {kicker}
       </p>
-      <h1 ref={ref} data-game-card-name className="type-caption mt-1 break-words leading-[0.86]" style={{ fontSize: size }}>
+      <h1 ref={ref} data-game-card-name className="type-caption mt-1 break-words font-black italic leading-[0.86] [word-spacing:0.14em]" style={{ fontSize: size }}>
         {name}
       </h1>
       {/* The league page's kind in two words ("Lineup · points": glance.ts kindOf), under the name. */}

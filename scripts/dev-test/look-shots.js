@@ -1,15 +1,15 @@
-// Dev-only: the look round's frames (docs/design-round/look-round-shape.md; src/lib/look-round.ts). Each look draws the same frames on
-// the same world, at phone size: the matchup screen before kickoff, with a pick, with More ways to play open, live and final, and a
-// show game's page (the couch's Survivor Lineup League: My team and Standings), so the story can set them side by side. A look is
-// drawn through its cookie (browser.js GYS_LOOK); a step that taps (a pick, the fold) puts what it changed back after.
+// Dev-only: the matchup and show game frames for a look's before and after (the look round, docs/design-round/look-round-shape.md;
+// Prime Time since 2026-12-19). The same frames on the same world, at phone size: the matchup screen before kickoff, with a pick, with More ways to play open, live and final, and a
+// show game's page (the couch's Survivor Lineup League: My team and Standings), so the story can set them side by side. A run
+// shoots the app as it draws now, into <out>/<label>; a step that taps (a pick, the fold) puts what it changed back after.
 //
-//   node scripts/dev-test/look-shots.js [--looks=today,a,b,c] [--frames=pre,pick,fold,live,final,show,standings] [--who=alex]
+//   node scripts/dev-test/look-shots.js [--label=now] [--frames=pre,pick,fold,live,final,show,standings] [--who=alex]
 //        [--width=390] [--names] [--out=.ui-atlas/stories/look-round/frames] [--world=.ui-atlas/redesign-map/world.json]
 //        [--show=/show/<season>/game/<league>]
 //
 // Needs redesign-map-world.js up (its stand-in ESPN's header, its people) and the app at BASE. --names gives the zt_nd people their
 // first names as display names for the shots ("Sam", not "zt_nd_sam": user.name only, never the username, which the profile route
-// would rename) and puts the usernames back at the end; local database only. Writes <out>/<look>/<frame>.png (the first view) and
+// would rename) and puts the usernames back at the end; local database only. Writes <out>/<label>/<frame>.png (the first view) and
 // <frame>-whole.png (the page), and <out>/shots.json (each frame's words in the first view). zt_nd people only.
 require("dotenv").config({ path: ".env.local", quiet: true });
 const fs = require("fs");
@@ -20,7 +20,9 @@ const { overlapsIn } = require("./overlaps");
 const args = process.argv.slice(2);
 const arg = (k, d) => (args.find((a) => a.startsWith(`--${k}=`)) || "").slice(k.length + 3) || d;
 const flag = (k) => args.includes(`--${k}`);
-const LOOKS = arg("looks", "today,a,b,c").split(",");
+// The app has one look (Prime Time since 2026-12-19): a run shoots what the app draws now, under --label (run it on an older
+// commit, a Lower Third build, for a before).
+const LOOKS = [arg("label", "now")];
 const FRAMES = arg("frames", "pre,pick,fold,live,final,show,standings").split(",");
 const WHO = arg("who", "alex");
 const W = Number(arg("width", "390"));
@@ -121,7 +123,6 @@ async function names(on) {
   const record = [];
   try {
     for (const look of LOOKS) {
-      process.env.GYS_LOOK = look;
       const b = await open({ user: `zt_nd_${WHO}`, pass: WORLD.password, width: W, height: H, headers: WORLD.headers });
       const p = b.page;
       await p.context().addInitScript(() =>

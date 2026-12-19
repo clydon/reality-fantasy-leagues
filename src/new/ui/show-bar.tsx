@@ -46,7 +46,7 @@ export function ShowArt({
   ) : (
     <span
       data-art={seasonId}
-      className={`dark type-caption grid place-items-center overflow-hidden bg-[linear-gradient(135deg,#2a2633,#100e15)] p-3 text-center text-[30px] leading-[.9] text-foreground/25 ${className}`}
+      className={`dark type-caption grid place-items-center overflow-hidden bg-[linear-gradient(135deg,#1a2030,#080a10)] p-3 text-center text-[30px] leading-[.9] text-foreground/25 ${className}`}
     >
       {bare ? null : name}
     </span>
@@ -108,7 +108,7 @@ export function ShowBar({
         className={`absolute inset-0 -z-[1] ${
           tall
             ? // Tonight's foot carries the progress control's ruler (step 3): the art darkens under it so the ticks and faces read.
-              "bg-[linear-gradient(90deg,var(--background)_0%,rgba(22,20,29,.85)_30%,rgba(22,20,29,.1)_65%),linear-gradient(180deg,transparent_30%,rgba(22,20,29,.72)_62%,var(--background)_100%)]"
+              "bg-[linear-gradient(90deg,var(--background)_0%,rgba(11,14,21,.85)_30%,rgba(11,14,21,.1)_65%),linear-gradient(180deg,transparent_30%,rgba(11,14,21,.72)_62%,var(--background)_100%)]"
             : "bg-[linear-gradient(180deg,rgba(16,14,21,.55),rgba(16,14,21,.92))]"
         }`}
       />

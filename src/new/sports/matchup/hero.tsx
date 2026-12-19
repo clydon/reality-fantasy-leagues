@@ -9,8 +9,8 @@ import { TeamMark } from "../parts";
 import { periodOf } from "../scorebug";
 import { clockOf, dayOf } from "../scores";
 import { usePickWriters, type Moment } from "./model";
-import { useLookRound } from "../../look-round";
-import { LookMiddle, LookSide } from "./hero-looks";
+import { teamsClose } from "./split-bar";
+import { teamField } from "../team-field";
 
 // The matchup's hero (docs/design-round/matchup-spec.md: the matchup head, a pick row and the couch's picks, which before kickoff are one
 // thing: the two teams ARE the pick, so each team is said once). Two sides facing, each its mark, name and record (a result: held, none),
@@ -59,63 +59,77 @@ const namesOf = (faces: Picker[]) => (faces.length ? `${faces.slice(0, 3).map((f
 
 type SideState = "open" | "picked" | "plain" | "won" | "lost";
 
-function Side({ t, league, faces, recordShown, state, mine, ball, busy, tab, onPick }: { t: MatchupTeam; league: string; faces: Picker[]; recordShown: boolean; state: SideState; mine: boolean; ball: boolean; busy: boolean; tab: false | "open" | "locked"; onPick: (() => void) | null }) {
+/** "6-4-1" said as wins, losses and ties (the cold read: a record alone wasn't read); hockey's third is overtime losses. */
+export function recordWords(record: string, league: string): string {
+  const m = /^(\d+)-(\d+)(?:-(\d+))?$/.exec(record.trim());
+  if (!m) return record;
+  return `${m[1]}W ${m[2]}L${m[3] && m[3] !== "0" ? ` ${m[3]}${league.startsWith("hockey") ? "OTL" : "T"}` : ""}`;
+}
+
+/** "Your pick", a white tab out of the seam (a lock beside it once it's on). */
+function YourTab({ tab, away }: { tab: "open" | "locked"; away: boolean }) {
+  return (
+    <span data-matchup-yours className={`pt-tab-out pointer-events-none absolute top-[3px] z-[2] whitespace-nowrap bg-white px-2 text-[11px] font-bold uppercase leading-[18px] tracking-[0.08em] text-[#0b0e15] ${away ? "right-1" : "left-3"}`}>
+      {tab === "locked" && <Lock aria-hidden className="-mt-px mr-1 inline size-2.5 stroke-[3]" />}
+      Your pick
+    </span>
+  );
+}
+
+/** A side of the head: the team's half of the screen in its colour, meeting the other on a slanted seam (Prime Time). Yours carries a
+ *  white rule along its top through to the final (green once it came true), so "mine" never moves; the winner's field is lit and its
+ *  faces ticked, the loser's greys down; the couch's faces on a dark band at its foot, first names under them. */
+function Side({ t, side, league, faces, recordShown, state, mine, ball, busy, tab, step, onPick }: { t: MatchupTeam; side: "away" | "home"; league: string; faces: Picker[]; recordShown: boolean; state: SideState; mine: boolean; ball: boolean; busy: boolean; tab: false | "open" | "locked"; step: boolean; onPick: (() => void) | null }) {
+  const away = side === "away";
   const dim = state === "lost";
+  const rule = mine ? (state === "won" ? "bg-good" : "bg-white") : null;
   const body = (
     <>
-      {/* Before kickoff both sides rest on a quiet plate; yours takes the lighter grey lift with a bone edge (the No White Blocks Rule),
-          fading in under the finger. After a final the winner's side keeps the lift; your pick, if it lost, a hairline. */}
       <span
         aria-hidden
-        className={`pointer-events-none absolute inset-0 rounded-[4px] transition-[background-color,outline-color] duration-200 ease-out motion-reduce:transition-none ${
-          state === "picked"
-            ? "bg-foreground/[0.1] outline-2 -outline-offset-2 outline-foreground"
-            : state === "open"
-              ? "bg-foreground/[0.04] outline-1 -outline-offset-1 outline-edge"
-              : state === "won"
-                ? "bg-foreground/[0.08]"
-                : mine && state === "lost"
-                  ? "outline-1 -outline-offset-1 outline-edge"
-                  : ""
-        }`}
+        className="absolute inset-y-0 transition-[background-color] duration-200 ease-out motion-reduce:transition-none"
+        style={{
+          background: teamField(t.color, state === "picked" || state === "won" ? "lit" : state === "lost" ? "lost" : "rest", step),
+          [away ? "left" : "right"]: 0,
+          width: "calc(100% + 8px)",
+          clipPath: away ? "polygon(0 0, 100% 0, calc(100% - 16px) 100%, 0 100%)" : "polygon(19px 0, 100% 0, 100% 100%, 3px 100%)",
+        }}
       />
-      {/* Yours, in a word on the plate's edge (the brief: a lift alone read as a form field); never a tick, which means counted or
-          right (PFD's R8). Before kickoff only. */}
-      {tab && (
-        <span data-matchup-yours className="roll-in absolute -top-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-[3px] bg-background px-1.5 text-[11px] font-bold uppercase leading-4 tracking-[0.06em] outline-1 -outline-offset-1 outline-foreground">
-          {tab === "locked" && <Lock aria-hidden className="-mt-px mr-1 inline size-2.5 stroke-[3]" />}
-          Your pick
+      {rule && <span aria-hidden data-matchup-rule className={`absolute inset-x-0 top-0 z-[1] h-[3px] ${rule}`} style={away ? { right: -8, clipPath: "polygon(0 0,100% 0,calc(100% - 1px) 100%,0 100%)" } : { left: -5 }} />}
+      {tab && <YourTab tab={tab} away={away} />}
+      <span className={`relative flex h-full flex-col ${away ? "items-start pl-4 pr-12 text-left" : "items-end pl-12 pr-4 text-right"} pt-5`}>
+        <span className={`flex items-center gap-2 ${away ? "" : "flex-row-reverse"} ${dim ? "opacity-60" : ""}`}>
+          <TeamMark abbr={t.abbreviation} color={t.color} size="sm" team={`team:${league}:${t.id}`} />
+          {ball && <span aria-label="Has the ball" className="size-2 rounded-full bg-white" />}
         </span>
-      )}
-      <span className={`relative transition-opacity duration-300 ${dim ? "opacity-50" : ""}`}>
-        <TeamMark abbr={t.abbreviation} color={t.color} size="lg" team={`team:${league}:${t.id}`} />
+        <span className={`type-caption mt-2.5 text-[30px] leading-[0.92] text-white [text-shadow:0_1px_2px_rgba(0,0,0,.35)] ${dim ? "opacity-60" : ""}`}>
+          {t.name}
+          {state === "won" && <Check className="ml-1 inline size-6 -translate-y-0.5 stroke-[3.5] text-white" aria-label="Won" />}
+        </span>
+        <span className="mt-1.5 h-4 text-[13px] font-semibold tabular-nums text-white/75">
+          {recordShown && t.record ? <span className="motion-safe:animate-[nd-fade-in_300ms_ease-out_both]">{recordWords(t.record, league)}</span> : null}
+        </span>
       </span>
-      <span className={`type-caption relative mt-2 flex items-center gap-1.5 text-[24px] leading-none ${dim ? "text-muted-foreground" : ""}`}>
-        {ball && <span aria-label="Has the ball" className="inline-block size-0 border-y-[5px] border-l-[7px] border-y-transparent border-l-foreground" />}
-        {t.name}
-        {state === "won" && <Check className="size-5 stroke-[3] text-good" aria-label="Won" />}
-      </span>
-      <span className="relative mt-1 h-4 text-detail tabular-nums text-muted-foreground">
-        {recordShown && t.record ? <span className="motion-safe:animate-[nd-fade-in_300ms_ease-out_both]">{t.record}</span> : null}
-      </span>
-      <span data-matchup-faces={t.id} className={`relative mt-2 flex min-h-[26px] flex-wrap justify-center gap-1 transition-opacity duration-300 ${dim ? "opacity-50" : ""}`}>
-        {faces.map((f) => (
-          <span key={f.userId} className={`roll-in relative rounded-[3px] ${f.you ? "outline-2 outline-offset-1 outline-foreground" : ""}`}>
-            <Avatar id={f.userId} name={f.name} size={24} />
-            {state === "won" && (
-              <span aria-hidden className="absolute -bottom-1 -right-1 grid size-3.5 place-items-center rounded-full bg-good text-good-foreground">
-                <Check className="size-2.5 stroke-[4]" />
-              </span>
-            )}
-          </span>
-        ))}
-      </span>
-      <span data-matchup-names={t.id} className={`relative mt-1 min-h-4 max-w-full truncate text-detail ${dim ? "text-muted-foreground/70" : "text-muted-foreground"}`}>
-        {namesOf(faces)}
+      {/* The couch on this side, on a dark band at the field's foot so small names hold on any team's colour. */}
+      <span data-matchup-faces={t.id} className={`absolute inset-x-0 bottom-0 flex min-h-[52px] flex-col justify-center gap-1 bg-black/35 py-1.5 ${away ? "items-start pl-4 pr-10" : "items-end pl-10 pr-4"}`}>
+        <span className={`flex gap-1 ${away ? "" : "flex-row-reverse"} ${dim ? "opacity-60" : ""}`}>
+          {faces.slice(0, 4).map((f) => (
+            <span key={f.userId} className={`roll-in relative rounded-[3px] ${f.you ? "outline-2 outline-offset-1 outline-white" : ""}`}>
+              <Avatar id={f.userId} name={f.name} size={22} />
+              {state === "won" && (
+                <span aria-hidden className="absolute -bottom-1 -right-1 grid size-3.5 place-items-center rounded-full bg-good text-good-foreground">
+                  <Check className="size-2.5 stroke-[4]" />
+                </span>
+              )}
+            </span>
+          ))}
+          {!faces.length && <span className="h-[22px]" />}
+        </span>
+        <span data-matchup-names={t.id} className="max-w-full truncate text-[12px] font-semibold text-white/85">{namesOf(faces) || " "}</span>
       </span>
     </>
   );
-  const cls = "relative flex min-w-0 flex-col items-center rounded-[4px] px-1 pb-2.5 pt-3 text-center";
+  const cls = "relative block h-[214px] min-w-0 overflow-visible text-left";
   if (!onPick) return <div data-matchup-side={t.id} className={cls}>{body}</div>;
   return (
     <button
@@ -132,29 +146,33 @@ function Side({ t, league, faces, recordShown, state, mine, ball, busy, tab, onP
   );
 }
 
-/** The middle of the head: what the moment says. Held: "Started" and its time in the kickoff's own shape (one footprint, nothing
- *  that reads as a score), never the clock or a count (decisions.md 2026-11-22). */
+/** The moment, in the score bug on the seam: before kickoff its day and time (a step down, condensed: the check, the time outshouted
+ *  the picks), once it's on the score in the wide italic black and the clock in words, at the final "Final". Held: "Started" and its
+ *  time in the kickoff's own shape (one footprint, nothing that reads as a score), never the clock or a count (decisions.md
+ *  2026-11-22). */
 function Middle({ g, league, moment, held }: { g: MatchupGame; league: string; moment: Moment; held: boolean }) {
+  const frame = "bg-background px-5 py-2 shadow-[0_8px_20px_rgba(0,0,0,.45)] [clip-path:polygon(10px_0,100%_0,calc(100%-10px)_100%,0_100%)]";
   if (moment === "pre" || held)
     return (
-      <span data-matchup-when={held ? "held" : "pre"} className="flex flex-col items-center gap-0.5 text-center">
-        <b className="type-caption text-[17px] text-muted-foreground">{held ? "Started" : g.at ? dayOf(g.at) : "Time to be set"}</b>
-        {g.at && <b className="type-num text-[26px] leading-none tabular-nums">{clockOf(g.at)}</b>}
-        {!held && g.network && <span className="text-detail text-muted-foreground">{g.network}</span>}
+      <span data-matchup-when={held ? "held" : "pre"} className={`flex flex-col items-center gap-0.5 text-center ${frame}`}>
+        <b className="text-[11px] font-bold uppercase tracking-[0.12em] text-muted-foreground">{held ? "Started" : g.at ? dayOf(g.at) : "Time to be set"}</b>
+        {g.at && <b className="type-num text-[26px]">{clockOf(g.at)}</b>}
+        {!held && g.network && <span className="text-[11px] font-semibold text-muted-foreground">{g.network}</span>}
       </span>
     );
   const [a, h] = g.sides;
+  const lose = (s: MatchupTeam) => moment === "final" && s.winner === false;
   return (
-    <span data-matchup-score className="flex flex-col items-center gap-1.5 text-center">
-      <span className="flex items-center gap-2">
-        <b key={`a${a.score}`} className={`count-roll type-num text-[52px] leading-none tabular-nums ${moment === "final" && a.winner === false ? "text-muted-foreground" : ""}`}>{a.score ?? 0}</b>
-        <span aria-hidden className="h-[3px] w-3 rounded-full bg-muted-foreground" />
-        <b key={`h${h.score}`} className={`count-roll type-num text-[52px] leading-none tabular-nums ${moment === "final" && h.winner === false ? "text-muted-foreground" : ""}`}>{h.score ?? 0}</b>
+    <span data-matchup-score className={`flex flex-col items-center gap-1 text-center ${frame}`}>
+      <span className="flex items-center gap-2.5">
+        <b key={`a${a.score}`} className={`count-roll type-score text-[42px] ${lose(a) ? "opacity-45" : ""}`}>{a.score ?? 0}</b>
+        <span aria-hidden className="h-[3px] w-2.5 rounded-full bg-muted-foreground" />
+        <b key={`h${h.score}`} className={`count-roll type-score text-[42px] ${lose(h) ? "opacity-45" : ""}`}>{h.score ?? 0}</b>
       </span>
       {moment === "final" ? (
-        <b className="type-caption text-[15px]">{g.detail && /OT/i.test(g.detail) ? "Final · OT" : "Final"}</b>
+        <b className="text-[12px] font-black uppercase tracking-[0.14em]">{g.detail && /OT/i.test(g.detail) ? "Final · OT" : "Final"}</b>
       ) : (
-        <span className="inline-flex items-center gap-1.5 text-detail font-bold">
+        <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-[11.5px] font-bold">
           <i className="size-2 flex-none animate-pulse rounded-full bg-live motion-reduce:animate-none" aria-hidden />
           {liveClock(g, league)}
         </span>
@@ -163,10 +181,10 @@ function Middle({ g, league, moment, held }: { g: MatchupGame; league: string; m
   );
 }
 
+/** The clock in words (the cold read: "Q1 4:12" wasn't read): "4:12 left · 1st quarter"; halftime as the feed says it. */
 function liveClock(g: MatchupGame, league: string): string {
-  // "4:12 - 1st" → "Q1 4:12"; "Halftime" as is.
   const m = /^(\d{1,2}:\d{2})\s*-\s*(\d)(?:st|nd|rd|th)/.exec(g.detail ?? "");
-  if (m) return `${periodOf(league, Number(m[2]), false, null).short} ${m[1]}`;
+  if (m) return `${m[1]} left · ${periodOf(league, Number(m[2]), false, null).words}`;
   return g.detail ?? "Live";
 }
 
@@ -174,11 +192,8 @@ function liveClock(g: MatchupGame, league: string): string {
  *  said it saved): "✓ Saved in Call it and Pick'em", "Saved in 3 games" past two so it never wraps; "Saving…" until it lands. Then Take
  *  back, the same small part on every pick (the shape: 32 px, a 44 px tap). */
 export function Where({ names, saving, onTakeBack }: { names: string[]; saving: boolean; onTakeBack: () => void }) {
-  const look = useLookRound();
-  // The look round (dev only): Take back in each look's own small form (asks.tsx's row Take back matches).
-  const tb = look === "a" ? "rounded-[2px] italic uppercase text-[12.5px] tracking-[0.03em] outline-1 -outline-offset-1 outline-edge" : look === "b" ? "rounded-full text-(--lk-lit) outline-[1.5px] -outline-offset-[1.5px] outline-(--lk-lit)/60" : look === "c" ? "underline decoration-2 underline-offset-4" : "rounded-[4px] outline-1 -outline-offset-1 outline-edge";
-  // The week is in the top bar: here a week's Pick'em is "Pick'em".
-  const short = names.map((n) => n.replace(/^Week \d+ /, ""));
+  // The week is in the top bar: here a week's Pick'em is "this week's Pick'em" (the cold read: "Pick'em" alone wasn't a game).
+  const short = names.map((n) => n.replace(/^Week \d+ /, "this week's "));
   const said = short.length > 2 ? `${short.length} games` : short.join(" and ");
   return (
     <div data-matchup-where={saving ? "saving" : "saved"} className="mt-2 flex min-h-11 items-center justify-center gap-x-3 text-body-small">
@@ -192,7 +207,7 @@ export function Where({ names, saving, onTakeBack }: { names: string[]; saving: 
           </>
         )}
       </span>
-      <button type="button" data-matchup-takeback onClick={onTakeBack} disabled={saving} className={`nd-press relative inline-flex h-8 flex-none items-center px-2.5 font-bold after:absolute after:-inset-1.5 disabled:opacity-50 ${tb}`}>
+      <button type="button" data-matchup-takeback onClick={onTakeBack} disabled={saving} className="nd-press relative inline-flex h-8 flex-none items-center rounded-[2px] px-2.5 text-[12.5px] font-bold uppercase italic tracking-[0.03em] outline-1 -outline-offset-1 outline-edge after:absolute after:-inset-1.5 disabled:opacity-50">
         Take back
       </button>
     </div>
@@ -250,7 +265,8 @@ export function MatchupHero({ g, league, event, moment, held, recordsHeld, games
         setPending({ side: was });
         void run(was).catch(() => toast("That didn't go through. Try again.", { quiet: true }));
       };
-      if (was !== null) toast(next && team ? `Changed to the ${team.name}` : "Pick taken back", { undo, quiet: true });
+      const old = g.sides.find((x) => x.id === was);
+      if (was !== null) toast(next && team ? `Now the ${team.name}${old ? `, not the ${old.name}` : ""}` : "Pick taken back", { undo, quiet: true });
     } catch (e) {
       setPending(null);
       const why = (e as Error).message || "";
@@ -269,46 +285,19 @@ export function MatchupHero({ g, league, event, moment, held, recordsHeld, games
   const yourResult = winner && plan.mine ? (plan.mine === winner ? "right" : "wrong") : null;
   const recordShown = !held && !recordsHeld;
   const ball = moment === "live" && !held ? (g.live?.ball ?? null) : null;
-  const look = useLookRound();
-  const sideProps = (t: MatchupTeam, side: "away" | "home") => ({ t, side, league, faces: facesOf(t.id), recordShown, state: stateOf(t.id), mine: mine === t.id, ball: ball === t.id, busy: saving, tab: yoursTab(t.id), meId });
-  // The look round (dev only): the same sides and moment in another look's frame.
-  const heads =
-    look === "a" ? (
-      <div className="relative -mx-4 grid grid-cols-2">
-        <LookSide look="a" {...sideProps(away, "away")} onPick={canPick ? () => void pick(away.id) : null} />
-        <LookSide look="a" {...sideProps(home, "home")} onPick={canPick ? () => void pick(home.id) : null} />
-        <div className="pointer-events-none absolute left-1/2 top-[104px] z-[3] -translate-x-1/2">
-          <LookMiddle look="a" g={g} moment={moment} held={held} liveClock={liveClock(g, league)} />
-        </div>
-      </div>
-    ) : look === "b" ? (
-      <div className="grid grid-cols-[1fr_minmax(92px,auto)_1fr] items-center gap-2 pt-2">
-        <LookSide look="b" {...sideProps(away, "away")} onPick={canPick ? () => void pick(away.id) : null} />
-        <LookMiddle look="b" g={g} moment={moment} held={held} liveClock={liveClock(g, league)} />
-        <LookSide look="b" {...sideProps(home, "home")} onPick={canPick ? () => void pick(home.id) : null} />
-      </div>
-    ) : look === "c" ? (
-      <div className="grid grid-cols-[1fr_auto_1fr] items-stretch border-y border-border">
-        <LookSide look="c" {...sideProps(away, "away")} onPick={canPick ? () => void pick(away.id) : null} />
-        <div className="flex flex-col items-center">
-          <span aria-hidden className="h-5 w-px bg-border" />
-          <LookMiddle look="c" g={g} moment={moment} held={held} liveClock={liveClock(g, league)} />
-          <span aria-hidden className="w-px flex-1 bg-border" />
-        </div>
-        <LookSide look="c" {...sideProps(home, "home")} onPick={canPick ? () => void pick(home.id) : null} />
-      </div>
-    ) : null;
+  // Two close colours (two navies, two greens): the away field takes a lighter step of its own (split-bar's rule for its halves).
+  const step = teamsClose(away.color, home.color);
+  const sideProps = (t: MatchupTeam, side: "away" | "home") => ({ t, side, league, faces: facesOf(t.id), recordShown, state: stateOf(t.id), mine: mine === t.id, ball: ball === t.id, busy: saving, tab: yoursTab(t.id), step: step && side === "away" });
   return (
     <section data-matchup-hero aria-label={`${away.name} at ${home.name}`} className="px-4">
-      {heads ?? (
-      <div className="grid grid-cols-[1fr_minmax(96px,auto)_1fr] items-start gap-1.5">
-        <Side t={away} league={league} faces={facesOf(away.id)} recordShown={recordShown} state={stateOf(away.id)} mine={mine === away.id} ball={ball === away.id} busy={saving} tab={yoursTab(away.id)} onPick={canPick ? () => void pick(away.id) : null} />
-        <div className="flex min-h-[150px] items-center justify-center pt-1">
+      {/* The two teams' halves edge to edge across the screen, the score bug on their seam. */}
+      <div className="relative -mx-4 grid grid-cols-2">
+        <Side {...sideProps(away, "away")} onPick={canPick ? () => void pick(away.id) : null} />
+        <Side {...sideProps(home, "home")} onPick={canPick ? () => void pick(home.id) : null} />
+        <div className="pointer-events-none absolute left-1/2 top-[100px] z-[3] -translate-x-1/2">
           <Middle g={g} league={league} moment={moment} held={held} />
         </div>
-        <Side t={home} league={league} faces={facesOf(home.id)} recordShown={recordShown} state={stateOf(home.id)} mine={mine === home.id} ball={ball === home.id} busy={saving} tab={yoursTab(home.id)} onPick={canPick ? () => void pick(home.id) : null} />
       </div>
-      )}
       {/* What a tap does, said before it: the reach and the payoff, in one line. Once picked, where it went (a tick a game as its save
           lands: counted, never "chosen") and Take back (PFD's R9, R10): changing is the other side, at rest as it was. */}
       {canPick && mine ? (

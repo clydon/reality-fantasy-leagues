@@ -27,9 +27,9 @@
   --font-sans: var(--font-archivo);
   --font-mono: var(--font-plex-mono);
   --font-heading: var(--font-archivo);
-  /* Direction A ("Lower Third", docs/PLAN-ux-redesign.md): the caption-plate vocabulary. Chyron is
-     the "this is happening now" accent (alerts, your turn, the current tab); plate is the white
-     caption bar names and moments sit on; live is the elimination red. chyron-line is the chyron as
+  /* The caption-plate vocabulary (Lower Third's, kept by Prime Time). Chyron is the "this is happening
+     now" accent (alerts, your turn, the current tab); plate is the caption bar names and moments sit on
+     (white on Studio, a lifted surface on Night); live is the elimination red. chyron-line is the chyron as
      text, an outline or a dot (see the comment above :root). */
   --color-chyron: var(--chyron);
   --color-chyron-foreground: var(--chyron-foreground);
@@ -94,11 +94,12 @@
   --radius-4xl: calc(var(--radius) * 2.6);
 }
 
-/* Direction A, "Lower Third" (docs/PLAN-ux-redesign.md, DESIGN.md): the app speaks in the on-screen
-   graphics reality TV runs -- white caption plates, chyron yellow for "now", live red only for
-   eliminations, tribe colours as tags. Two grounds for the same graphics: light (:root) is "Studio",
-   a pale cool grey set the plates sit on; dark (.dark, src/lib/theme.ts) is "Night", for the evening
-   couch. Every component is the same in both; only these values change.
+/* Prime Time (the look round, 2026-12-19, DESIGN.md; it replaced "Lower Third"): the app speaks as a broadcast package. Each team's
+   or show's own colour is a field, meeting its opponent on a slanted seam; numbers are Archivo's italic (the score bug's wide black for
+   the one big number); names stay the condensed caps; chyron yellow is the one action colour; live red only for live and eliminations.
+   Two grounds for the same graphics: dark (.dark, src/lib/theme.ts) is "Night", the studio black, the look's home; light (:root) is
+   "Studio", a pale set (its own step, not yet redrawn: these values are Lower Third's, kept coherent). Every component is the same in
+   both; only these values change.
 
    Yellow can fill a button behind ink in either mode, but as text, a line or a dot it disappears on
    a light ground. So it has two tokens: --chyron is the fill (always the broadcast yellow, with
@@ -185,67 +186,72 @@
 
 .dark {
   color-scheme: dark;
-  --panel: #221f2c;
-  --panel-2: #2a2633;
-  --panel-menu: #100e15;
+  /* Night is Prime Time (the look round, 2026-12-19: docs/design-round/look-round-shape.md, A): a studio black with a blue cast, so a
+     team's colour field and a show's art are the brightest things on it; the chrome steps up from it in one cool ramp. */
+  --panel: #131824;
+  --panel-2: #1a2030;
+  --panel-menu: #080a10;
   --accent-2: #e0b23a;
-  --good: #35b5a5;
-  --good-foreground: #0e2b27;
+  --good: #3fd69b;
+  --good-foreground: #04281a;
 
   --chyron: #ffc531;
   --chyron-foreground: #121018;
   --chyron-line: #ffc531;
-  --plate: #ffffff;
-  --plate-foreground: #121018;
-  --plate-muted: #4a4558;
-  --plate-line: #845800;
-  --live: #f2545b;
-  --live-foreground: #2a0a0c;
-  --quiet-tag: #2a2633;
-  --quiet-tag-foreground: #f4f2f8;
-  --art-opacity: 0.4;
-  --art-filter: contrast(1.15) brightness(0.9);
-  --art-side: linear-gradient(90deg, rgba(22, 20, 29, 0.92) 0%, rgba(22, 20, 29, 0.88) 38%, rgba(22, 20, 29, 0.3) 68%, rgba(22, 20, 29, 0) 100%);
-  --art-middle: linear-gradient(90deg, rgba(22, 20, 29, 0.85) 0%, rgba(22, 20, 29, 0.9) 22%, rgba(22, 20, 29, 0.9) 78%, rgba(22, 20, 29, 0.35) 100%);
+  /* A plate on Night is a lifted studio surface, never a white slab (the look round's check: at night a white block is the brightest
+     thing after the hero and reads as chosen); its yellow tag still says "now". */
+  --plate: #1e2534;
+  --plate-foreground: #f3f6fb;
+  --plate-muted: #aab3c6;
+  --plate-line: #ffc531;
+  --live: #ff4d5e;
+  --live-foreground: #2a060b;
+  --quiet-tag: #222a3b;
+  --quiet-tag-foreground: #f3f6fb;
+  /* A show's art comes through stronger on Night: it's the field behind a show's title (Prime Time: colour, show art, logos). */
+  --art-opacity: 0.55;
+  --art-filter: contrast(1.1) saturate(1.1) brightness(0.92);
+  --art-side: linear-gradient(90deg, rgba(11, 14, 21, 0.9) 0%, rgba(11, 14, 21, 0.8) 38%, rgba(11, 14, 21, 0.2) 68%, rgba(11, 14, 21, 0) 100%);
+  --art-middle: linear-gradient(90deg, rgba(11, 14, 21, 0.8) 0%, rgba(11, 14, 21, 0.86) 22%, rgba(11, 14, 21, 0.86) 78%, rgba(11, 14, 21, 0.3) 100%);
 
-  --plate-shadow: 0 6px 18px rgba(0, 0, 0, 0.3);
-  --sheet-shadow: 0 -12px 30px rgba(0, 0, 0, 0.45);
-  --bar-shadow: 0 -10px 24px rgba(0, 0, 0, 0.35);
-  --scrim: rgba(8, 6, 12, 0.6);
+  --plate-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+  --sheet-shadow: 0 -12px 30px rgba(0, 0, 0, 0.5);
+  --bar-shadow: 0 -10px 24px rgba(0, 0, 0, 0.4);
+  --scrim: rgba(4, 6, 10, 0.62);
   --focus-halo: rgba(255, 197, 49, 0.18);
 
-  --background: #16141d;
-  --foreground: #f4f2f8;
-  --card: #221f2c;
-  --card-foreground: #f4f2f8;
-  --popover: #221f2c;
-  --popover-foreground: #f4f2f8;
+  --background: #0b0e15;
+  --foreground: #f3f6fb;
+  --card: #131824;
+  --card-foreground: #f3f6fb;
+  --popover: #131824;
+  --popover-foreground: #f3f6fb;
   --primary: #ffc531;
   --primary-foreground: #121018;
-  --secondary: #2a2633;
-  --secondary-foreground: #f4f2f8;
-  --muted: #2a2633;
-  --muted-foreground: #a9a4b8;
-  --accent: #2e2a3a;
+  --secondary: #1a2030;
+  --secondary-foreground: #f3f6fb;
+  --muted: #1a2030;
+  --muted-foreground: #9aa4b8;
+  --accent: #222a3b;
   --accent-foreground: #ffc531;
-  --destructive: #f2545b;
-  --border: #2e2a3a;
-  --input: #3a3548;
-  --edge: #75708a;
+  --destructive: #ff4d5e;
+  --border: #212839;
+  --input: #2c3448;
+  --edge: #6b778f;
   --ring: #ffc531;
   --chart-1: #f2804b;
-  --chart-2: #35b5a5;
+  --chart-2: #3fd69b;
   --chart-3: #a76bb0;
   --chart-4: #5089c9;
   --chart-5: #ffc531;
   --radius: 4px;
-  --sidebar: #100e15;
-  --sidebar-foreground: #f4f2f8;
+  --sidebar: #080a10;
+  --sidebar-foreground: #f3f6fb;
   --sidebar-primary: #ffc531;
   --sidebar-primary-foreground: #121018;
-  --sidebar-accent: #221f2c;
-  --sidebar-accent-foreground: #f4f2f8;
-  --sidebar-border: #2e2a3a;
+  --sidebar-accent: #131824;
+  --sidebar-accent-foreground: #f3f6fb;
+  --sidebar-border: #212839;
   --sidebar-ring: #ffc531;
 }
 ::selection {
@@ -322,11 +328,22 @@
 @utility tag-tuck {
   margin-left: calc(-1 * var(--tag-slant, 14px));
 }
-/* Scores and ranks: condensed, tabular, so columns of numbers line up. */
+/* Scores and ranks: condensed, tabular, so columns of numbers line up; italic, as a broadcast package sets its figures (Prime Time). */
 @utility type-num {
   font-stretch: 62%;
   font-weight: 800;
+  font-style: italic;
   font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+/* The score bug's numerals (Prime Time): Archivo's wide italic black, for the one big number a screen leads with (a score, a kickoff, a
+   total). Never in a column or a grid's square: type-num is for those. */
+@utility type-score {
+  font-stretch: 125%;
+  font-weight: 900;
+  font-style: italic;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
   line-height: 1;
 }
 

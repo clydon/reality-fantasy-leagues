@@ -1,5 +1,6 @@
 "use client";
 
+import { teamWash } from "./team-field";
 import { useEffect, useRef, useState } from "react";
 import { Check, ChevronRight, Eye, Pause, Play, X as Cross } from "lucide-react";
 import type { CallPick } from "@/lib/sports/fan-call";
@@ -307,12 +308,17 @@ export function GameCard({
                 onClick={() => void tap(x.id)}
                 className={`nd-press ${grid} isolate -mx-1.5 w-[calc(100%+12px)] rounded-[3px] px-1.5 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground`}
               >
-                {/* Your side's plate: it fades in (opacity only), under the row's content (the row is its own stacking context). */}
-                <span aria-hidden className={`pointer-events-none absolute inset-0 -z-10 rounded-[3px] bg-secondary transition-opacity duration-200 ease-out motion-reduce:transition-none ${yours ? "opacity-100" : "opacity-0"}`} />
+                {/* Your side: its team's colour comes up under the row with yours' white rule on top (Prime Time), fading in (opacity only),
+                    under the row's content (the row is its own stacking context). At rest, the team's deep wash. */}
+                <span aria-hidden className="pointer-events-none absolute inset-0 -z-10 rounded-[2px]" style={{ background: teamWash(x.color, "rest") }} />
+                <span aria-hidden className={`pointer-events-none absolute inset-0 -z-10 rounded-[2px] shadow-[inset_0_2px_0_var(--foreground)] transition-opacity duration-200 ease-out motion-reduce:transition-none ${yours ? "opacity-100" : "opacity-0"}`} style={{ background: teamWash(x.color, "lit", 92) }} />
                 {body}
               </button>
             ) : (
-              <div className={grid}>{body}</div>
+              <div className={`${grid} isolate -mx-1.5 w-[calc(100%+12px)] px-1.5`}>
+                <span aria-hidden className="pointer-events-none absolute inset-0 -z-10 rounded-[2px]" style={{ background: teamWash(x.color, lost ? "lost" : "rest") }} />
+                {body}
+              </div>
             )}
           </div>
         );

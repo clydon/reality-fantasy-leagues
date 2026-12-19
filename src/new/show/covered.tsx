@@ -79,7 +79,7 @@ export function CoveredLine({ r, sc, pos, open, onOpen, ask, reveal }: {
     return (
       <li data-result={r.id} data-covered className="grid min-h-14 grid-cols-[46px_1fr] items-center gap-x-2.5 border-t border-border first:border-t-0">
         {time}
-        <button type="button" data-result-cover onClick={() => onOpen(true)} aria-label="A result, covered. Tap to reveal." aria-expanded={false} className="relative flex h-10 w-full items-center overflow-hidden rounded-[4px] bg-[#2a2633] px-3">
+        <button type="button" data-result-cover onClick={() => onOpen(true)} aria-label="A result, covered. Tap to reveal." aria-expanded={false} className="relative flex h-10 w-full items-center overflow-hidden rounded-[4px] bg-[#1a2030] px-3">
           <span className="absolute inset-0 flex items-center gap-2.5 px-3 opacity-90 blur-[4px]" aria-hidden>
             <i className="h-[22px] w-[30px] rounded-[3px] bg-[#5d5870]" />
             <i className="h-[11px] w-[92px] rounded-[3px] bg-[#4b4659]" />

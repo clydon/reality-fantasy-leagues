@@ -1506,7 +1506,7 @@ async function cardImage(show: ShowData, w: { tag: string; head: string; line: s
   canvas.width = W;
   canvas.height = H;
   const ctx = canvas.getContext("2d")!;
-  ctx.fillStyle = "#16141d";
+  ctx.fillStyle = "#0b0e15";
   ctx.fillRect(0, 0, W, H);
   const art = show.header?.show.artUrl;
   if (art) {

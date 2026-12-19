@@ -20,6 +20,8 @@
 //      people can't hold a season league; its NFL twin is E3's `--base=nfl` run on the 2025 tape)
 //   e  at a glance: a show from Home (its Tonight, a game's page), Start a game for a sport and a show, the guide, the bell,
 //      settings and the couch switcher
+//   s  the sweep: every main screen's first view (a show's Tonight, game page, Episodes, a reveal, Chat; Home, the guide, Start a
+//      game, settings, couches; a sports league, the matchup pre, live and final): a look's before and after on the same frames
 require("dotenv").config({ path: ".env.local", quiet: true });
 const fs = require("fs");
 const path = require("path");
@@ -247,6 +249,32 @@ const ROUTES = {
       { id: "ask-takeback", say: "Tap Take back on that row", do: (c) => c.tap(c.p.locator('[data-ask-row^="part."] [data-ask-takeback]').first()) },
       { id: "takeback", say: "Tap Take back under the teams", do: (c) => c.tap(c.p.locator("[data-matchup-takeback]").first()) },
       { id: "pick-down", say: "Look down it", do: (c) => c.scroll(700) },
+    ],
+  },
+  // The app-wide sweep (session 5, Prime Time in: the look's tokens change every screen at once): each main screen's first view, shows
+  // first, then the hub, then a sports league and the matchup, for a before and after on the same frames.
+  s: {
+    title: "The sweep: every main screen's first view (a show's Tonight, game page, Episodes, a reveal, Chat; Home, the guide, Start a game, settings, couches; a sports league, the matchup)",
+    steps: [
+      { id: "show", say: "Tap ZT Survivor 51 in Your shows (Tonight, with the strip)", do: async (c) => { await c.home(); await c.tap(c.p.locator("[data-band]").filter({ hasText: /Survivor/ }).first()); await c.p.waitForTimeout(6000); } },
+      { id: "show-down", say: "Look down Tonight", do: (c) => c.scroll(700) },
+      { id: "games-tab", say: "Tap Games", do: (c) => c.tap(c.p.locator("nav a, nav button, [role=tab]").filter({ hasText: /^Games$/ }).first()) },
+      { id: "game", say: "Tap the Lineup League", do: (c) => c.tap(c.p.locator("a,button").filter({ hasText: /Lineup League/ }).first()) },
+      { id: "standings", say: "Tap Standings", do: (c) => c.tap(c.p.getByRole("tab", { name: /Standings/ }).first()) },
+      { id: "episodes", say: "Back, then Episodes", do: async (c) => { await c.back(); await c.tap(c.p.locator("nav a, nav button, [role=tab]").filter({ hasText: /^Episodes$/ }).first()); } },
+      { id: "reveal", say: "Open the last episode seen, then Replay its reveal", do: async (c) => { c.showUrl = c.p.url().replace(/\/episodes.*$/, ""); await c.tap(c.p.locator("[data-ep-replay]:visible, button[data-ep]:visible").first()); const again = c.p.locator("[data-replay-reveal]:visible"); if (await again.count()) await c.tap(again.first()); await c.p.waitForTimeout(3000); } },
+      { id: "chat", say: "Chat", do: (c) => c.goto(`${c.showUrl.replace(BASE, "")}/chat`) },
+      { id: "home", say: "Home", do: (c) => c.home() },
+      { id: "home-down", say: "Look down Home", do: (c) => c.scroll(700) },
+      { id: "guide", say: "Tap On TV (the guide)", do: async (c) => { await c.home(); await c.tap(c.p.locator("[data-on-tv-open]").first()); } },
+      { id: "start", say: "Tap + (Start a game)", do: async (c) => { await c.home(); await c.tap(c.p.locator("[data-top-start]").first()); } },
+      { id: "settings", say: "Tap the gear", do: async (c) => { await c.home(); await c.tap(c.p.locator("[data-gear]").first()); } },
+      { id: "couches", say: "Tap the couch's name (switch couches)", do: async (c) => { await c.home(); await c.tap(c.p.locator("[data-hub-couch]").first()); } },
+      { id: "league", say: "Tap the football card in Your shows", do: async (c) => { await c.home(); await c.tap(c.p.locator("[data-league-card]").first()); } },
+      { id: "league-down", say: "Look down the league", do: (c) => c.scroll(700) },
+      { id: "matchup-pre", say: "Open Cowboys at Giants (to come)", do: (c) => c.goto(`/league/football/zt-scf/game/${E.CG}`) },
+      { id: "matchup-live", say: "Open Eagles at Jets (on now)", do: (c) => c.goto(`/league/football/zt-scf/game/${E.EJ}`) },
+      { id: "matchup-final", say: "Open Bills at Chiefs (final)", do: (c) => c.goto(`/league/football/zt-scf/game/${E.BK}`) },
     ],
   },
 };

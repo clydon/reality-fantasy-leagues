@@ -53,7 +53,7 @@ export function JoinScreen({ code, way, welcome }: { code: string; way: WayIn; w
         {lead && (
           <>
             <ShowArt seasonId={lead.seasonId} artUrl={lead.artUrl} name={lead.name} className="absolute inset-0 -z-[2] size-full" />
-            <span aria-hidden className="absolute inset-0 -z-[1] bg-[linear-gradient(180deg,rgba(22,20,29,.35),rgba(22,20,29,.82)_55%,var(--background))]" />
+            <span aria-hidden className="absolute inset-0 -z-[1] bg-[linear-gradient(180deg,rgba(11,14,21,.35),rgba(11,14,21,.82)_55%,var(--background))]" />
           </>
         )}
         <NavLink href={way.me ? paths.home : paths.welcome} aria-label="Home" className="inline-block">

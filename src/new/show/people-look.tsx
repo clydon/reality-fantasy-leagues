@@ -175,7 +175,7 @@ export function Spark({ points }: { points: (number | null)[] }) {
   return (
     <span aria-hidden data-spark className="flex h-[22px] items-end gap-0.5">
       {points.map((p, i) => (
-        <i key={i} className={`w-[5px] rounded-[1px] ${p != null && p > 0 ? "bg-good" : p != null && p < 0 ? "bg-muted-foreground" : "bg-edge"}`} style={{ height: Math.max(3, Math.min(22, Math.abs(p ?? 0) * 4 + 3)) }} />
+        <i key={i} className={`w-[6px] -skew-x-[14deg] ${p != null && p > 0 ? "bg-good" : p != null && p < 0 ? "bg-muted-foreground" : "bg-edge"}`} style={{ height: Math.max(3, Math.min(22, Math.abs(p ?? 0) * 4 + 3)) }} />
       ))}
     </span>
   );

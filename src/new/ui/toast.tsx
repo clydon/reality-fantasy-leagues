@@ -5,7 +5,7 @@ import { create } from "zustand";
 import { Check, Info } from "lucide-react";
 import { useWakeLock } from "./keep-awake";
 
-// The toast (the mock's .toast): a white caption plate that rises in from the bottom, a lower third, with a teal check tag,
+// The toast (the mock's .toast): a caption plate (white on Studio, the lifted studio surface on Night) that rises in from the bottom, a lower third, with a teal check tag,
 // says what just happened, and goes after a few seconds. It sits just above whatever holds the bottom of the screen (a tab bar,
 // the live view's controls, a page's save bar: its floor), so it never covers the top bar's back, X or clock (the user's pick,
 // 2026-11-29, BACKLOG 284: at the top it hid the live view's X for the ten seconds someone who mis-tapped wanted out). An action can carry Undo (guards by blast radius, tier 1: instant,
@@ -107,7 +107,7 @@ export function ToastHost() {
           {current?.undo && (
             <button
               type="button"
-              className="h-7 shrink-0 rounded-[3px] bg-chyron-foreground px-2.5 text-[13px] font-extrabold text-white"
+              className="h-7 shrink-0 rounded-[3px] bg-plate-foreground px-2.5 text-[13px] font-extrabold text-plate"
               onClick={() => {
                 if (Date.now() - roseAt < UNDO_GUARD_MS) return;
                 current.undo?.();

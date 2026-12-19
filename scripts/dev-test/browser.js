@@ -70,9 +70,6 @@ async function open({ user, pass, width = 390, height = 844, motion = process.en
   await motionTools.install(context, { mode: motion, watch });
   if (headers) await context.setExtraHTTPHeaders(headers);
   if (!tour) await context.addCookies([{ name: "gys_tour", value: "off", url: BASE }]);
-  // The look round (src/lib/look-round.ts, dev only): GYS_LOOK=a|b|c draws every page in that look, its switch hidden from the shots.
-  if (process.env.GYS_LOOK) await context.addCookies([{ name: "gys_look", value: process.env.GYS_LOOK, url: BASE }, { name: "gys_look_shot", value: "1", url: BASE }]);
-  else await context.addCookies([{ name: "gys_look_shot", value: "1", url: BASE }]);
   if (user && keep) {
     const cookie = await sessionOf(user, pass);
     await context.addCookies(cookie.split("; ").map((c) => ({ name: c.slice(0, c.indexOf("=")), value: c.slice(c.indexOf("=") + 1), url: BASE })));

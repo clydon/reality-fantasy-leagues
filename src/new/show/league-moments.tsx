@@ -70,7 +70,7 @@ export function FinalePanel({ show, wg, gl, picks, onPlayer }: { show: ShowData;
   const standing = !you || !lead ? "" : lead.you ? `you lead by ${num(you.value - (second?.value ?? 0))}` : `${lead.first} leads by ${num(lead.value - you.value)}`;
   const due = picks.due.length > 0;
   return (
-    <section data-mine-panel="finale" data-due={due ? "yes" : "no"} className={`rounded-[14px] bg-card p-3.5 ${due ? "shadow-[inset_0_0_0_2px_var(--chyron-line)]" : "shadow-[inset_0_0_0_1.5px_var(--edge)]"}`}>
+    <section data-mine-panel="finale" data-due={due ? "yes" : "no"} className={`rounded-[4px] bg-card p-3.5 ${due ? "shadow-[inset_0_0_0_2px_var(--chyron-line)]" : "shadow-[inset_0_0_0_1.5px_var(--edge)]"}`}>
       <div className="flex items-baseline justify-between gap-2.5">
         <b className="min-w-0 text-[17px]">
           {epName(show.words, ep, "short")} · the finale <X2 />
@@ -169,7 +169,7 @@ const placeWords = (p: GPerson) => (p.tied ? `tied ${ord(p.place)}` : ord(p.plac
 export function OneEpLine({ show, wg }: { show: ShowData; wg: GameView }) {
   const ep = epName(show.words, wg.from ?? wg.through + 1, "short");
   return (
-    <div data-your-line data-oneep-line className="relative mx-4 mt-2 flex min-h-[52px] items-center rounded-[12px] bg-card px-3.5 py-2.5 text-[14.5px] leading-[1.3] text-muted-foreground">
+    <div data-your-line data-oneep-line className="relative mx-4 mt-2 flex min-h-[52px] items-center rounded-none bg-card pr-5 shadow-[inset_0_3px_0_var(--foreground)] [clip-path:polygon(0_0,100%_0,calc(100%-14px)_100%,0_100%)] px-3.5 py-2.5 text-[14.5px] leading-[1.3] text-muted-foreground">
       <span className="min-w-0">
         <b className="text-[15.5px] text-foreground">One episode · {ep}</b> · it&apos;s over when {ep} is
       </span>
@@ -184,7 +184,7 @@ export function FinalLine({ gl, champs, oneEp = null, solo = null, soloLine = nu
   // Alone in a pool (round e3p; BACKLOG 451): the pool's yardstick whole, "Final · Lasted 9 of 13 · right on 7 of 9 picks".
   if (soloLine && you)
     return (
-      <div data-your-line data-final-line="solo" className="relative mx-4 mt-2 flex min-h-[52px] items-center gap-2.5 rounded-[12px] bg-card px-3 py-2.5">
+      <div data-your-line data-final-line="solo" className="relative mx-4 mt-2 flex min-h-[52px] items-center gap-2.5 rounded-none bg-card pr-5 shadow-[inset_0_3px_0_var(--foreground)] [clip-path:polygon(0_0,100%_0,calc(100%-14px)_100%,0_100%)] px-3 py-2.5">
         <PersonTile id={you.userId ?? you.playerId} name={you.name} size={30} you />
         <span className="min-w-0 text-[14.5px] leading-[1.3] text-muted-foreground">
           <b className="text-[15.5px] text-foreground">Final · {soloLine}</b>
@@ -194,7 +194,7 @@ export function FinalLine({ gl, champs, oneEp = null, solo = null, soloLine = nu
   // Alone (round e3r §5): your total against your best lineup, never "You won" against nobody.
   if (solo && you)
     return (
-      <div data-your-line data-final-line="solo" className="relative mx-4 mt-2 flex min-h-[52px] items-center gap-2.5 rounded-[12px] bg-card px-3 py-2.5">
+      <div data-your-line data-final-line="solo" className="relative mx-4 mt-2 flex min-h-[52px] items-center gap-2.5 rounded-none bg-card pr-5 shadow-[inset_0_3px_0_var(--foreground)] [clip-path:polygon(0_0,100%_0,calc(100%-14px)_100%,0_100%)] px-3 py-2.5">
         <PersonTile id={you.userId ?? you.playerId} name={you.name} size={30} you />
         <span className="min-w-0 text-[14.5px] leading-[1.3] text-muted-foreground">
           <b className="text-[15.5px] text-foreground">Final · {num(you.value)} pts</b> · {solo}
@@ -202,7 +202,7 @@ export function FinalLine({ gl, champs, oneEp = null, solo = null, soloLine = nu
       </div>
     );
   return (
-    <div data-your-line data-final-line className="relative mx-4 mt-2 flex min-h-[52px] items-center gap-2.5 rounded-[12px] bg-card px-3 py-2.5">
+    <div data-your-line data-final-line className="relative mx-4 mt-2 flex min-h-[52px] items-center gap-2.5 rounded-none bg-card pr-5 shadow-[inset_0_3px_0_var(--foreground)] [clip-path:polygon(0_0,100%_0,calc(100%-14px)_100%,0_100%)] px-3 py-2.5">
       {champs.list.slice(0, 2).map((p) => (
         <PersonTile key={p.playerId} id={p.userId ?? p.playerId} name={p.name} size={30} you={p.you} bot={p.bot} />
       ))}
@@ -1081,7 +1081,7 @@ export function DraftLine({ d }: { d: DraftGame }) {
   const bold = d.phase === "waiting" ? "The draft hasn't started" : d.kind === "blind" ? "Drafting" : `Drafting · round ${d.clock?.round ?? 1} of ${d.size}`;
   const rest = d.phase === "waiting" ? (d.runBy ? `${firstName(d.runBy)} starts it` : d.waits ?? "") : d.kind === "blind" ? "nobody's team shows until everyone's in" : d.clock ? `pick ${d.clock.n} of ${total}` : "";
   return (
-    <div data-your-line data-draft-line className="relative mx-4 mt-2 flex min-h-[52px] items-center rounded-[12px] bg-card px-3.5 py-2.5 text-[14.5px] leading-[1.3] text-muted-foreground">
+    <div data-your-line data-draft-line className="relative mx-4 mt-2 flex min-h-[52px] items-center rounded-none bg-card pr-5 shadow-[inset_0_3px_0_var(--foreground)] [clip-path:polygon(0_0,100%_0,calc(100%-14px)_100%,0_100%)] px-3.5 py-2.5 text-[14.5px] leading-[1.3] text-muted-foreground">
       <span className="min-w-0">
         <b className="text-[15.5px] text-foreground">{bold}</b>
         {rest ? ` · ${rest}` : ""}
@@ -1157,7 +1157,7 @@ export function SnakeDraftTab({ show, wg, d }: { show: ShowData; wg: GameView; d
   const ownerName = (id: string) => (d.owners[id] ?? []).map((pid) => (pid === me ? "You" : firstName(seat(pid)?.name))).join(", ");
   return (
     <div data-draft-tab="snake">
-      <section data-mine-panel="draft" data-due={up ? "yes" : "no"} className={`rounded-[14px] bg-card p-3.5 ${up ? "shadow-[inset_0_0_0_2px_var(--chyron-line)]" : "shadow-[inset_0_0_0_1.5px_var(--edge)]"}`}>
+      <section data-mine-panel="draft" data-due={up ? "yes" : "no"} className={`rounded-[4px] bg-card p-3.5 ${up ? "shadow-[inset_0_0_0_2px_var(--chyron-line)]" : "shadow-[inset_0_0_0_1.5px_var(--edge)]"}`}>
         <div className="flex items-baseline justify-between gap-2.5">
           <b className="min-w-0 text-[19px]">{up ? `You're up · pick ${clock!.n} of ${total}` : clock ? `${firstName(seat(clock.playerId)?.name)} is picking` : "Drafting"}</b>
           <span className="flex-none text-[13px] font-bold text-muted-foreground">{d.timer ? `${Math.round(d.timer / 60)} min a pick` : "No timer"}</span>
@@ -1248,7 +1248,7 @@ function DraftWaiting({ show, d }: { show: ShowData; d: DraftGame }) {
   const needsPlayer = d.runs && d.startNeeds === "players";
   return (
     <div data-draft-tab="waiting">
-      <section data-mine-panel="draft-waiting" data-due={d.startDue ? "yes" : "no"} className={`rounded-[14px] bg-card p-3.5 ${d.startDue ? "shadow-[inset_0_0_0_2px_var(--chyron-line)]" : "shadow-[inset_0_0_0_1.5px_var(--edge)]"}`}>
+      <section data-mine-panel="draft-waiting" data-due={d.startDue ? "yes" : "no"} className={`rounded-[4px] bg-card p-3.5 ${d.startDue ? "shadow-[inset_0_0_0_2px_var(--chyron-line)]" : "shadow-[inset_0_0_0_1.5px_var(--edge)]"}`}>
         <b className="block text-[19px]">{d.runs ? "The draft is yours to start" : `Waiting for ${d.runBy ? firstName(d.runBy) : "whoever runs it"} to start the draft`}</b>
         <p className="mt-1 text-[14px] text-muted-foreground">{needsPlayer ? "It needs a second player: someone on the couch joins it, or add a computer player." : d.waits ?? (d.kind === "blind" ? `Everyone picks ${d.size} in private once it starts.` : `${d.seats.length === 1 ? "1 person" : `${d.seats.length} people`}, ${d.size} ${d.size === 1 ? "round" : "rounds"}, in turn.`)}</p>
         <div className="mt-3 flex gap-2">
@@ -1393,7 +1393,7 @@ export function BlindDraftTab({ show, wg, d, prev = null }: { show: ShowData; wg
   if (d.phase === "waiting") return <DraftWaiting show={show} d={d} />;
   return (
     <div data-draft-tab="blind">
-      <section data-mine-panel="blind" data-due={locked ? "no" : "yes"} className={`rounded-[14px] bg-card p-3.5 ${locked ? "shadow-[inset_0_0_0_1.5px_var(--edge)]" : "shadow-[inset_0_0_0_2px_var(--chyron-line)]"}`}>
+      <section data-mine-panel="blind" data-due={locked ? "no" : "yes"} className={`rounded-[4px] bg-card p-3.5 ${locked ? "shadow-[inset_0_0_0_1.5px_var(--edge)]" : "shadow-[inset_0_0_0_2px_var(--chyron-line)]"}`}>
         <b className="block text-[19px]">
           {here ? `${here}: pick ${d.size}` : `Pick ${d.size}`}
           {start ? ` · start ${start}${here ? "" : " each episode"}` : ""}
@@ -1495,7 +1495,7 @@ export function StageLine({ show, g, drafting = null }: { show: ShowData; g: Gam
   const you = all.you;
   const end = episodesOf(show);
   return (
-    <div data-your-line data-stage-line className="relative mx-4 mt-2 rounded-[12px] bg-card px-3 py-2.5">
+    <div data-your-line data-stage-line className="relative mx-4 mt-2 rounded-none bg-card pr-5 shadow-[inset_0_3px_0_var(--foreground)] [clip-path:polygon(0_0,100%_0,calc(100%-14px)_100%,0_100%)] px-3 py-2.5">
       <div className="flex items-center gap-2.5">
         {you && <PersonTile id={you.userId ?? you.playerId} name={you.name} size={30} you />}
         <span className="min-w-0 text-[14.5px] leading-[1.3] text-muted-foreground">
@@ -1696,7 +1696,7 @@ export function PairSlotPanel({ show, wg }: { show: ShowData; wg: GameView }) {
     }
   };
   return (
-    <section data-mine-panel="pair-slot" data-due="yes" className="mb-3 rounded-[14px] bg-card p-3.5 shadow-[inset_0_0_0_2px_var(--chyron-line)]">
+    <section data-mine-panel="pair-slot" data-due="yes" className="mb-3 rounded-[4px] bg-card p-3.5 shadow-[inset_0_0_0_2px_var(--chyron-line)]">
       <div className="flex items-baseline justify-between gap-2.5">
         <b className="min-w-0 text-[17px]">
           {epName(show.words, ep, "short")} · your {word} slot

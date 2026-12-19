@@ -140,7 +140,7 @@ export function LeaguePage(p: LeagueProps) {
       <LeagueHeader {...p} gl={gl} final={final} drafting={drafting} oneEp={oneEp} />
       {behind && <BehindAlert {...p} gl={gl} />}
       <div className="mx-4 mt-4">
-        <div role="tablist" aria-label="This game" className="flex w-full justify-between gap-1 rounded-[22px] bg-card p-[3px]">
+        <div role="tablist" aria-label="This game" className="flex w-full justify-between gap-1 rounded-[3px] bg-card p-[3px]">
           {tabs.map((t) => (
             <button
               key={t.key}
@@ -149,10 +149,10 @@ export function LeaguePage(p: LeagueProps) {
               aria-selected={t.key === on}
               data-league-tab-button={t.key}
               onClick={() => setTab(t.key)}
-              className={`nd-press relative h-9 flex-auto whitespace-nowrap rounded-[18px] px-2.5 text-[14px] font-bold ${t.key === on ? "bg-foreground text-background" : "text-muted-foreground"}`}
+              className={`nd-press type-caption relative h-9 flex-auto whitespace-nowrap rounded-[2px] px-2.5 text-[16px] font-black italic ${t.key === on ? "bg-foreground/[0.14] text-foreground shadow-[inset_0_2px_0_var(--foreground)]" : "text-muted-foreground"}`}
             >
               {t.label}
-              {t.key === "mine" && due && <i aria-label="something due" data-tab-due className={`absolute right-2 top-1.5 size-2 rounded-full bg-chyron-line ${t.key === on ? "shadow-[0_0_0_2px_var(--foreground)]" : "shadow-[0_0_0_2px_var(--card)]"}`} />}
+              {t.key === "mine" && due && <i aria-label="something due" data-tab-due className={`absolute right-2 top-1.5 size-2 rounded-full bg-chyron-line ${t.key === on ? "shadow-[0_0_0_2px_var(--card)]" : "shadow-[0_0_0_2px_var(--card)]"}`} />}
             </button>
           ))}
         </div>
@@ -181,7 +181,7 @@ export function LeaguePage(p: LeagueProps) {
 // ---------- the header ----------
 
 /** A header button over the art: a dark plate the art shows through (the mock's .back), 44 px tall. */
-const BAR_BTN = "nd-press inline-flex h-10 items-center rounded-[10px] bg-[rgba(22,20,29,.72)] text-[16px] font-bold text-white";
+const BAR_BTN = "nd-press inline-flex h-10 items-center rounded-[10px] bg-[rgba(11,14,21,.72)] text-[16px] font-bold text-white";
 
 function LeagueHeader(p: LeagueProps & { gl: GlanceM; final: boolean; drafting: DraftGame | null; oneEp: boolean }) {
   const { show, g, wg, m, gl } = p;
@@ -355,7 +355,7 @@ function YourLine({ show, wg, gl, week }: LeagueProps & { gl: GlanceM }) {
   rest = rest.replace(/-/g, "‑");
   const stateLine = state ? state.split(" · ").filter((x) => !said.has(x)).join(" · ").replace(/-/g, "‑") : state;
   return (
-    <div data-your-line className="relative mx-4 mt-2 flex min-h-[52px] items-center gap-2.5 rounded-[12px] bg-card px-3 py-2.5">
+    <div data-your-line className="relative mx-4 mt-2 flex min-h-[52px] items-center gap-2.5 rounded-none bg-card pr-5 shadow-[inset_0_3px_0_var(--foreground)] [clip-path:polygon(0_0,100%_0,calc(100%-14px)_100%,0_100%)] px-3 py-2.5">
       {you && gl.design.measure !== "hearts" && <PersonTile id={you.userId ?? you.playerId} name={you.name} size={30} you />}
       {gl.design.measure === "hearts" && wg.coop && <Hearts left={wg.coop.lives} of={wg.coop.of} size={18} />}
       <span className="min-w-0 text-[14.5px] leading-[1.3] text-muted-foreground">
@@ -372,7 +372,7 @@ function YourLine({ show, wg, gl, week }: LeagueProps & { gl: GlanceM }) {
 function WaitingLine({ show, wg }: { show: ShowData; wg: GameView }) {
   const { lead, rest } = waitingWords(show.words, wg)!;
   return (
-    <div data-your-line data-waiting-on className="relative mx-4 mt-2 flex min-h-[52px] items-center gap-2.5 rounded-[12px] bg-card px-3 py-2.5">
+    <div data-your-line data-waiting-on className="relative mx-4 mt-2 flex min-h-[52px] items-center gap-2.5 rounded-none bg-card pr-5 shadow-[inset_0_3px_0_var(--foreground)] [clip-path:polygon(0_0,100%_0,calc(100%-14px)_100%,0_100%)] px-3 py-2.5">
       <span className="min-w-0 text-[14.5px] leading-[1.3] text-muted-foreground">
         <b className="text-[15.5px] text-foreground">{lead}</b>
         {rest ? ` · ${rest}` : null}
@@ -626,7 +626,7 @@ function MineTab(p: LeagueProps & { gl: GlanceM; second: TabKey; onTab: (t: TabK
       {m.inPlace === "slots" && <PairSlotPanel show={show} wg={wg} />}
       {/* The top scorer's twist, for its chooser (slice 5): a due move, first. */}
       {m.inPlace === "twist" && p.twist?.next?.youChoose && !(p.twist.next.choice && wg.lineup) && (
-        <section data-mine-panel="twist" data-due={p.twist.next.choice ? "no" : "yes"} className={`mb-3 rounded-[14px] bg-card p-3.5 ${p.twist.next.choice ? "shadow-[inset_0_0_0_1.5px_var(--edge)]" : "shadow-[inset_0_0_0_2px_var(--chyron-line)]"}`}>
+        <section data-mine-panel="twist" data-due={p.twist.next.choice ? "no" : "yes"} className={`mb-3 rounded-[4px] bg-card p-3.5 ${p.twist.next.choice ? "shadow-[inset_0_0_0_1.5px_var(--edge)]" : "shadow-[inset_0_0_0_2px_var(--chyron-line)]"}`}>
           <MineHead title={`You scored most in ${epName(show.words, p.twist.next.episode - 1, "short")}`} lock={p.twist.next.closesAt ? `Locks ${when(p.twist.next.closesAt)}` : ""} due={!p.twist.next.choice} />
           <p className="mt-1 text-[14px] text-muted-foreground">So you choose {epName(show.words, p.twist.next.episode, "short")}&apos;s twist. It applies to everyone, you too.</p>
           <TwistChooser leagueId={g.leagueId} t={p.twist} words={show.words} inPanel times={episodeTimes(show, wg)} />
@@ -673,7 +673,7 @@ function Panel({ children, due = false, data }: { children: ReactNode; due?: boo
   return (
     // One yellow on the page (round e3r check: six at once when a move was due): the due card keeps the grey edge; its button holds the
     // yellow.
-    <section data-mine-panel={data ?? ""} data-due={due ? "yes" : "no"} className="rounded-[14px] bg-card p-3.5 shadow-[inset_0_0_0_1.5px_var(--edge)]">
+    <section data-mine-panel={data ?? ""} data-due={due ? "yes" : "no"} className="rounded-[4px] bg-card p-3.5 shadow-[inset_0_0_0_1.5px_var(--edge)]">
       {children}
     </section>
   );
@@ -742,8 +742,9 @@ function LineupEntry(p: LeagueProps) {
       <div key={c.id} data-lineup-row={c.id} className={`grid grid-cols-[44px_minmax(0,1fr)_auto_auto] items-center gap-x-2.5 border-t border-border py-2 ${c.left ? "opacity-45" : ""}`}>
         <button type="button" aria-label={c.name} onClick={() => drill.open({ kind: "cast", id: c.id })} className="nd-press">
           <span className="relative block">
-            <Face src={c.photo} name={c.name} className={`size-11 rounded-[8px] text-[16px] ${c.left ? "grayscale" : ""}`} />
-            {wg.twists?.captain?.castawayId === c.id && <b data-capt className="type-caption absolute inset-x-0 bottom-0 rounded-b-[8px] bg-foreground text-center text-[10px] leading-[14px] tracking-[0.04em] text-background">CAPT</b>}
+            <Face src={c.photo} name={c.name} className={`size-11 rounded-[2px] text-[16px] ${c.left ? "grayscale" : ""}`} />
+            {c.tribe?.colour && !c.left && <i aria-hidden data-tribe-edge className="absolute inset-x-0 bottom-0 h-[3px]" style={{ background: c.tribe.colour }} />}
+            {wg.twists?.captain?.castawayId === c.id && <b data-capt className="type-caption absolute inset-x-0 bottom-0 rounded-b-[2px] bg-foreground text-center text-[10px] leading-[14px] tracking-[0.04em] text-background">CAPT</b>}
           </span>
         </button>
         <span className="min-w-0">
@@ -755,7 +756,7 @@ function LineupEntry(p: LeagueProps) {
         </span>
         {c.left ? <span /> : <Spark points={series(c.id).slice(-5)} />}
         {btn && editable ? (
-          <button type="button" data-lineup-act={btn} onClick={edit} className="nd-press h-8 rounded-full bg-secondary px-3 text-[13px] font-extrabold">
+          <button type="button" data-lineup-act={btn} onClick={edit} className="nd-press h-8 rounded-[2px] bg-secondary px-3 text-[12px] font-extrabold uppercase italic tracking-[0.04em]">
             {btn}
           </button>
         ) : (
@@ -809,7 +810,7 @@ function LineupEntry(p: LeagueProps) {
             <small className="text-[12.5px] text-muted-foreground">{bench[i] ? "From your bench" : "Start someone from your bench"}</small>
           </span>
           {editable ? (
-            <button type="button" data-lineup-act="Start" onClick={edit} className="nd-press h-8 rounded-full bg-secondary px-3 text-[13px] font-extrabold">
+            <button type="button" data-lineup-act="Start" onClick={edit} className="nd-press h-8 rounded-[2px] bg-secondary px-3 text-[12px] font-extrabold uppercase italic tracking-[0.04em]">
               {bench[i] ? `Start ${firstName(bench[i].name)}` : "Start"}
             </button>
           ) : (

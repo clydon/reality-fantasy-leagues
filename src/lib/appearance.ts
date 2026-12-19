@@ -14,7 +14,7 @@ export function isTheme(v: unknown): v is Theme {
 }
 
 /** The browser's bars match the ground (globals.css --background on .dark and :root). */
-export const GROUND = { night: "#16141d", studio: "#ecebf1" } as const;
+export const GROUND = { night: "#0b0e15", studio: "#ecebf1" } as const;
 
 /** This device's copy, from a Cookie header or document.cookie; Night without one. */
 export function themeFromCookies(cookie: string | null | undefined): Theme {

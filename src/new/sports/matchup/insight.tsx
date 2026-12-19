@@ -104,7 +104,7 @@ export function Favoured({ g, m }: { g: MatchupGame; m: PickMatchup | null }) {
   if (g.predictor)
     return (
       <div data-matchup-favoured className="px-4">
-        <SplitBar label="Chance to win" shown={[`${g.predictor[0]}%`, `${g.predictor[1]}%`]} value={g.predictor} colours={[a.color, h.color]} even size="lead" />
+        <SplitBar label="Each team's chance to win" shown={[`${g.predictor[0]}%`, `${g.predictor[1]}%`]} value={g.predictor} colours={[a.color, h.color]} even size="lead" />
       </div>
     );
   const line = m?.line;

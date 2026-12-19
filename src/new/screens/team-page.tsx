@@ -99,7 +99,7 @@ export function TeamPageScreen({ league, team, against }: { league: string; team
 function TeamBar({ league, team, s, onBack }: { league: string; team: string; s: TeamSchedule | null; onBack: () => void }) {
   const f = useTeamFollow(league, team, s && { short: s.team.short, leagueName: s.leagueName });
   return (
-    <header data-team-bar className="dark sticky top-[var(--nd-top,0px)] z-20 flex h-[calc(56px+env(safe-area-inset-top,0px))] items-center gap-1.5 bg-[linear-gradient(135deg,#2a2633,#100e15)] px-2 pt-[env(safe-area-inset-top,0px)] text-foreground">
+    <header data-team-bar className="dark sticky top-[var(--nd-top,0px)] z-20 flex h-[calc(56px+env(safe-area-inset-top,0px))] items-center gap-1.5 bg-[linear-gradient(135deg,#1a2030,#080a10)] px-2 pt-[env(safe-area-inset-top,0px)] text-foreground">
       <button type="button" data-team-back onClick={onBack} className="flex h-11 items-center gap-0.5 rounded-[3px] pl-1 pr-2.5 text-[15px] font-semibold focus-visible:outline-2 focus-visible:outline-foreground">
         <ChevronLeft className="size-5" aria-hidden />
         Back

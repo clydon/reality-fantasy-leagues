@@ -535,7 +535,7 @@ export function TuneIn() {
     <div ref={rootRef} data-tune-in={req.kind} onClick={skip} className="nd-fixed-x fixed inset-y-0 z-[95] overflow-hidden" aria-hidden>
       {req.kind === "go" && <Warm seasonId={req.seasonId} />}
       <div ref={dimRef} className="absolute inset-0 bg-[#08070c] opacity-0" />
-      <div ref={artRef} className="absolute inset-0 overflow-hidden bg-[#16141d]">
+      <div ref={artRef} className="absolute inset-0 overflow-hidden bg-[#0b0e15]">
         <div ref={liftRef} className="absolute inset-0 overflow-hidden">
           <div ref={liftInRef} className="absolute inset-0">
             {/* eslint-disable-next-line @next/next/no-img-element -- the card's art, wherever it's hosted */}
@@ -554,7 +554,7 @@ export function TuneIn() {
             />
             <div
               ref={headRef}
-              className="absolute inset-x-0 opacity-0 bg-[linear-gradient(90deg,#16141d_0%,rgba(22,20,29,.85)_30%,rgba(22,20,29,.1)_65%),linear-gradient(180deg,transparent_60%,#16141d_100%)]"
+              className="absolute inset-x-0 opacity-0 bg-[linear-gradient(90deg,#0b0e15_0%,rgba(11,14,21,.85)_30%,rgba(11,14,21,.1)_65%),linear-gradient(180deg,transparent_60%,#0b0e15_100%)]"
             />
           </div>
         </div>
@@ -581,7 +581,7 @@ export function TuneIn() {
           <span ref={seasonInRef} className="block" style={{ transform: "translateX(100%)" }}>
             <span
               ref={seasonRef}
-              className="type-caption block bg-[#16141d] py-[7px] pl-3 pr-[22px] text-[15px] leading-none tracking-[0.05em] text-white [clip-path:polygon(0_0,100%_0,calc(100%_-_9px)_100%,0_100%)]"
+              className="type-caption block bg-[#0b0e15] py-[7px] pl-3 pr-[22px] text-[15px] leading-none tracking-[0.05em] text-white [clip-path:polygon(0_0,100%_0,calc(100%_-_9px)_100%,0_100%)]"
             >
               {line}
             </span>

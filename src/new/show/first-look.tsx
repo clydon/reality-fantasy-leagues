@@ -171,7 +171,7 @@ export function WhoIsIn({ show, wg }: { show: ShowData; wg: GameView }) {
         ? "Everyone's in"
         : `Everyone's in · scoring starts with Ep ${Math.max(1, wg.from ?? 1)}`;
   return (
-    <div data-your-line data-who-is-in={alone ? "alone" : "couch"} className="relative mx-4 mt-2 flex min-h-[52px] items-center gap-2.5 rounded-[12px] bg-card px-3 py-2.5">
+    <div data-your-line data-who-is-in={alone ? "alone" : "couch"} className="relative mx-4 mt-2 flex min-h-[52px] items-center gap-2.5 rounded-none bg-card pr-5 shadow-[inset_0_3px_0_var(--foreground)] [clip-path:polygon(0_0,100%_0,calc(100%-14px)_100%,0_100%)] px-3 py-2.5">
       <span className="flex flex-none items-center">
         {people.slice(0, 4).map((r, i) => (
           <span key={r.playerId} className={i ? "-ml-1.5" : ""}>

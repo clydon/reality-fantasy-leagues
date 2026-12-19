@@ -404,7 +404,7 @@ function FullScreen({ p, screen, onClose }: { p: Preview; screen: Screen; onClos
       <div className="flex flex-none items-center gap-3 border-t border-[rgba(244,242,248,.14)] px-4 pt-2 pb-[max(10px,env(safe-area-inset-bottom,0px))] text-[#f4f2f8]">
         <span className="type-caption flex-none text-[13px] tracking-[0.06em]">Made-up season</span>
         <span className="min-w-0 flex-1 truncate text-[13px] text-[#a9a4b8]">{screen.name}, the real screen</span>
-        <button type="button" onClick={onClose} className="nd-press inline-flex h-11 flex-none items-center gap-1.5 rounded-[3px] bg-[#f4f2f8] pl-3 pr-4 text-[15px] font-bold text-[#16141d]" autoFocus>
+        <button type="button" onClick={onClose} className="nd-press inline-flex h-11 flex-none items-center gap-1.5 rounded-[3px] bg-[#f4f2f8] pl-3 pr-4 text-[15px] font-bold text-[#0b0e15]" autoFocus>
           <X className="size-5" aria-hidden />
           Back
         </button>

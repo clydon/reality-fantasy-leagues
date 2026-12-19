@@ -1,12 +1,12 @@
-// Dev-only: each look's motion as a filmstrip (docs/design-round/look-round-shape.md; the look round's brief: "the slow filmstrip of
+// Dev-only: the matchup's motion as a filmstrip, the look as the app draws it now under --label (docs/design-round/look-round-shape.md; the look round's brief: "the slow filmstrip of
 // each look's motion"). The page's animations are slowed (Chrome's animation clock, --rate, 0.2 = five times slower) and each moment is
 // shot as a strip of frames from the tap: a pick landing on a team, an answer landing on a question, More ways to play opening, the
 // bars drawing in, a score arriving. Each frame is cropped to what moves. What a moment changed (a pick, an answer) is put back.
 //
-//   node scripts/dev-test/look-motion.js [--looks=a,b,c] [--moments=pick,answer,fold,bars,score] [--rate=0.2] [--frames=6]
+//   node scripts/dev-test/look-motion.js [--label=now] [--moments=pick,answer,fold,bars,score] [--rate=0.2] [--frames=6]
 //        [--who=alex] [--out=.ui-atlas/stories/look-round/motion] [--world=.ui-atlas/redesign-map/world.json]
 //
-// Needs redesign-map-world.js up and the app at BASE. Writes <out>/<look>/<moment>-<n>.png and <out>/motion.json (each frame's time
+// Needs redesign-map-world.js up and the app at BASE. Writes <out>/<label>/<moment>-<n>.png and <out>/motion.json (each frame's time
 // from the tap, in the animation's own time). zt_nd people only; puts back what it changed (a pick, an answer).
 require("dotenv").config({ path: ".env.local", quiet: true });
 const fs = require("fs");
@@ -15,7 +15,9 @@ const { open, BASE } = require("./browser");
 
 const args = process.argv.slice(2);
 const arg = (k, d) => (args.find((a) => a.startsWith(`--${k}=`)) || "").slice(k.length + 3) || d;
-const LOOKS = arg("looks", "a,b,c").split(",");
+// The app has one look (Prime Time since 2026-12-19): a run shoots what the app draws now, under --label (run it on an older
+// commit, a Lower Third build, for a before).
+const LOOKS = [arg("label", "now")];
 const MOMENTS = arg("moments", "pick,answer,fold,bars,score").split(",");
 const RATE = Number(arg("rate", "0.2"));
 const N = Number(arg("frames", "6"));
@@ -160,7 +162,6 @@ const MOMENTS_DEF = {
 (async () => {
   const record = [];
   for (const look of LOOKS) {
-    process.env.GYS_LOOK = look;
     const b = await open({ user: `zt_nd_${WHO}`, pass: WORLD.password, width: 390, height: 844, headers: WORLD.headers });
     const p = b.page;
     await p.context().addInitScript(() =>
