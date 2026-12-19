@@ -2179,7 +2179,7 @@ setCouchPicture and a sheet on the team page. A team page's header gets its own 
 ink's top rule) replaced the white-filled chosen chips on the main screens; about 90 remain, most on the desk (and make-game.tsx,
 call-card.tsx, live-view.tsx's chat filter). A pass per area; a tick or a checkbox that's filled to mean "on" stays. [S · redesign]
 
-**551. Projections where a pick is made, and one source for a game's chances** (the user, 2026-12-19: "Don't forget game projections
+**551. ✅ Built 2026-12-19 (the redesign lane, session 7: docs/design-round/piece2b-projections.md). Projections where a pick is made, and one source for a game's chances** (the user, 2026-12-19: "Don't forget game projections
 and current game stats. Not sure if that's in the upcoming plans"; the redesign lane, session 6 handed it on: **the next session's first
 job**). Players' projections exist for the NFL (BACKLOG 472: lib/sports/projections.ts, server/sports/projections.ts, Sleeper's weekly
 lines). Derive a team's projected score (its players' projections summed, or the line's total and spread: total/2 ± spread/2, said as
@@ -2189,7 +2189,7 @@ how each is tracking against it. One source for a game's chance to win: the slat
 chanceFromLine), the matchup 40/60 from ESPN's predictor (the checks, piece2-pfd-eval.md 4). Live stats now lead a live game (done in
 session 6). [M · redesign]
 
-**552. The slate for someone on the couch who isn't playing** (the redesign lane, session 6). The answers read
+**552. ✅ Built 2026-12-19 (session 7: the couch reads a couch game seatless, answers.ts gameHere `watching`; Join and a pick that joins). The slate for someone on the couch who isn't playing** (the redesign lane, session 6). The answers read
 (`/api/seasons/[id]/answers`) answers 404 for a couch member who isn't in the game, so the week's Pick'em page falls back to the show
 game page, "Airs" and all: the map's plainly wrong 5 stands for them. Let a couch member read a couch game's questions with the picks
 it shows as made (answers.ts gameQuestions, guard on the couch, not the seat), then SlatePage's not-in-it line ("You're not in this one",
@@ -2210,6 +2210,15 @@ world (redesign-map-world.js has one week, mid-week): a world variant with the w
 Call it · More than 44 points? · Who scores more in..." runs off the edge, and its ✕ by a wrong pick reads as a close button (use the
 fold's crossed team mark or a red cross with no box); the tab bar's current-tab marker is yellow and its "New" badge white (the One
 Move and No White Blocks rules). [S · redesign]
+
+**556. The spoiler shield's words for a newcomer** (piece 2b's cold read, 2026-12-19). "Held" in a game's bug and "Scores held · Show
+scores" meant nothing to a casual reader ("mean nothing to me"). A word a newcomer reads without a sentence ("Score hidden"?), the same
+across the slate, the matchup and Home; the shield's own round, outside the redesign's pieces. [S · redesign or the shield's lane]
+
+**557. Projections, what's left after 551** (the redesign lane, session 7). The slate's rows carry no projected score (a row's insight is
+the line said once: record · chance; the matchup has the room): the user's to overturn. NBA projections (Sleeper has them, one row a
+game) for the most questions; MLB and NHL have no free player source (a total only, from the line). A team's own total (BACKLOG 545)
+would take the projected score straight from the line. Home's scoreboard rows and the schedule cards show no projection yet. [S-M · redesign]
 
 **545. A team's own total on the matchup screen ("Giants score more than 23?")** (the redesign lane, 2026-12-19, session 4: More
 ways to play left it out). The engine settles a game's total and its margin, never one side's score (answers.js standingIn's `final`

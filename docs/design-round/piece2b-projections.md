@@ -67,4 +67,27 @@ team tapped on any game still open joins with that pick ("You're in · the Bills
 
 ## The check and the batch of fixes
 
-(Filled in after the renders: the critique, the PFD evaluation and the cold read.)
+One check on the real renders at 390 (the walker's route `p` as alex and casey, `look-shots.js --frames=pre,fold,live,final`), then
+one batch of fixes (b076c6b2).
+
+**Cold read** (a fresh reader shown four frames, nothing else, as a casual non-fan):
+- Understood without a sentence: the chance and the projected score ("a guessed final score ... they agree"), "Projected 42.5" as the
+  computer's guess at the combined score (it nudged them toward No), on pace vs projected ("on pace is based on what has happened,
+  projected on what was expected"), the live total looking good for Yes, the non-player's page and its Join.
+- **Fixed:** "the .5 looks like a betting line" (now whole points, "44 or 45" when it sits on the question's line); the half's
+  "Projected 10–12" named neither team (now "Projected Cowboys 10, Giants 12"), and the 2nd half's identical numbers read as a
+  copy-paste slip (a later part says nothing until it's under way); "Projected this game" at the row's far end was missed and
+  "266 yds" read as done (the plate says "Projected 266"); "On pace for" with no noun read unfinished ("On pace to score"); "Alex and
+  Jordan and Riley and Sam lead" (now "All level", names with commas) and "7 to come" (now "7 games to come").
+- **Left, with who takes it:** "Held" and "Scores held" mean nothing to a newcomer (the spoiler shield's words, BACKLOG 556 for the
+  shield's own round); the couch band's names cut off ("Alex · Jor..."), "Locked at kickoff" on a live game and "Week 12 Pick'em ·
+  Jets · 7 games · 0 pts" hard to parse (BACKLOG 555 and 554, already the redesign's); the chance percentages feel like odds to them
+  (the user chose them in piece 2; no money, "+1 if right" reads as points).
+
+**Critique (Impeccable) and PFD's first view:**
+- The matchup's first view before kickoff keeps its order: head, couch band, saved line, the chance at lead size; the projected score
+  is a row a step down in the same split grammar, so the chance stays the number noticed first. Nothing new is drawn.
+- More picks: the projection is muted detail under each question; the answers stay the couch's faces and the one move.
+- Live: On pace to score and Projected score lead the team stats; the current stats (the user's other ask) follow at once.
+- One known, accepted: a non-player's first pick joins with no Undo for the join itself (the Call it's way, the prompt's ask); the pick
+  takes back with a tap, and leaving is the game's menu.

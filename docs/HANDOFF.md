@@ -400,8 +400,15 @@ Newest first. The plan or archive section named holds the detail.
   finals you've seen with what must happen for you to win, a row a game, each team's chance before kickoff); the schedule card never
   picks; a live game's stats lead. The story: https://claude.ai/artifact/3LCKBKq6DjKyrS7GQ1UmuE. redesign-map.md, "Piece 2" says what's built and open. No long checks ran: nothing scores
   differently (describe.js's rule words changed for shown-as-made games; the slate's count is a display).
-  **Next:** BACKLOG 551 first (projections where a pick is made, one source for a game's chances), then 552 (someone not playing),
-  then piece 3 (finding a game to join).
+  **Session 7, 2026-12-19: projections where a pick is made and the slate for someone not playing (BACKLOG 551, 552, built).** One
+  source for a game's numbers, its line (src/lib/sports/game-line.ts: chance, projected score, total, on pace), so the slate and the
+  matchup agree; Projected score on the matchup, each More picks question's projection, the leaders' projected yards (Sleeper's lines on
+  the matchup read), on pace live, the projection at the final. A couch member not playing reads the week's Pick'em as the slate (who's
+  playing, Join, a pick that joins). One check (a cold read, the critique, PFD's first view) and one batch of fixes:
+  design-round/piece2b-projections.md. The story: https://claude.ai/artifact/XKwLzk4kwkD3DkkRTrPWHm. No long checks ran: nothing scores
+  differently (the answers read's who-may-read changed, not what counts; projections are display). The user's to overturn: the slate's
+  rows carry no projected score. BACKLOG 556 (the shield's words for a newcomer), 557 (projections' rest).
+  **Next:** piece 3 (finding a game to join), after the weekly reset (Thu Dec 24, 3 PM ET).
   Noticed and left alone: the unit suite's game-spec round trip fails on a league in this lane's local database with settings fields
   the spec doesn't list (there at HEAD too); the dev scripts' `require` lint errors (outside the app's lint).
 

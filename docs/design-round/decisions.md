@@ -2738,3 +2738,17 @@
   team's season and Pick a few), 554 (the deeper levels and unshot moments), 555.
 - Rests on: docs/design-round/piece2-brief.md, -intent.md, -pfd.md, -critique.md, -pfd-eval.md, -cold-read.md; redesign-map.md,
   "Piece 2"; the story https://claude.ai/artifact/3LCKBKq6DjKyrS7GQ1UmuE.
+
+## 2026-12-19 · Piece 2b: projections from the line, and the slate for someone not playing
+
+- **A game's numbers come from one source, its line** (the lane's call; the prompt asked to choose and say why): each team's chance,
+  its projected score and the total. Not the players' projections summed: every listed game has a line, a team's points aren't all a
+  projected player's, and a score and a chance from one line can't disagree. ESPN's predictor only where a game has no line. Players'
+  projections (Sleeper) stay a player's: the leaders' projected yards.
+- **"On pace" is so far plus the projection for the time left**, not a straight extrapolation (a first-minute touchdown isn't a pace
+  of 210).
+- **The slate's rows keep record · chance; no projected score** (the lane's call, the user's to overturn): the line said once a row.
+- **A projected total in whole points**, "44 or 45" when it sits on the question's own line (the cold read: a half read as a betting
+  line); a later half says no projection until it's under way.
+- **Someone on the couch who isn't playing reads a couch game's questions seatless** (answering still needs a seat), and a team they
+  tap joins with that pick, the Call it's way (the prompt's ask); no Undo for the join itself.

@@ -368,3 +368,23 @@ slow filmstrip) and one batch of fixes. The brief: [piece2-brief.md](piece2-brie
   How it plays says picks show as they're made where they do (describe.js, the main session's catch).
 - **Tools**: the walker's route `p` (the slate page, the schedule, a game before, on and final), `matchup-filmstrip.js --page= --hold=`
   (any page, slowly), `real-pictures.js` (load/down).
+
+## Piece 2b, projections where a pick is made and the slate for someone not playing (session 7, 2026-12-19)
+
+The story: https://claude.ai/artifact/XKwLzk4kwkD3DkkRTrPWHm (frames in `.ui-atlas/stories/piece2b/`, local; the page in
+`.ui-atlas/stories/story/`). The round, its check and its fixes: [piece2b-projections.md](piece2b-projections.md). BACKLOG 551 and 552
+built; 556 and 557 what's left.
+
+- **One source, the line** (`src/lib/sports/game-line.ts`): each team's chance (chanceFromLine moved here), its projected score (the
+  total split by the spread), the total; how much of a game is played from its clock; on pace = so far plus the projection for the
+  time left. The matchup's chance is the line's (ESPN's predictor only without a line), so the slate and the matchup agree.
+- **The matchup**: Projected score under the chance before kickoff; live, On pace to score and Projected score lead the team stats; at
+  the final, Projected score. More picks: each question's projection under it (the total in whole points, "44 or 45" on the question's
+  own line; the first half with each team named), on pace while it's on; each leader's projected yards on their plate ("Projected
+  266"), on pace live when both are projected, the projection at the final. Held: projections only.
+- **Players' projections on the matchup read** (`players`: lib/sports/projections.ts playersOf, projectedYards; server gameWeekRows).
+  A stand-in `football/zt-` league reads the recorded Sleeper week (the tape folder), never Sleeper.
+- **Someone not playing**: the answers read lets a couch member read a couch game seatless (answers.ts gameHere `watching`; answering
+  still needs a seat), so their week's Pick'em is the slate: who's playing, Join (the one yellow), a pick that joins. Plainly wrong 5
+  fixed for them.
+- **Not done, the user's to overturn**: the slate's rows carry no projected score (the line said once a row).
