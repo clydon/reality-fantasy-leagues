@@ -360,6 +360,27 @@ const ROUTES = {
       },
     ],
   },
+  c: {
+    title: "The census's other screens: Players, a cast member's sheet, where everyone is, each game type's page, the bell, search, the show gallery, the story show, the watch along, a game's menu and rules, the draft, waivers, the couch",
+    steps: [
+      { id: "cast", say: "Survivor, then Players", do: async (c) => { await showGames(c); await c.goto(`/show/${SHOW_GAMES.seasonId}/cast`); } },
+      { id: "cast-sheet", say: "Tap the first castaway", do: (c) => c.tap(c.p.locator("main button:has(img)").first()) },
+      { id: "everyone", say: "Tonight, then Where everyone is", do: async (c) => { await c.goto(`/show/${SHOW_GAMES.seasonId}/tonight`); await c.p.waitForTimeout(3000); await c.tap(c.p.getByText(/Where everyone is/).first()); } },
+      { id: "person", say: "Tap the first person in it", do: (c) => c.tap(c.sheet().locator("button").filter({ hasText: /[A-Z][a-z]+/ }).nth(1)) },
+      { id: "pool-page", say: "The pool's page (a player's)", do: (c) => c.goto(`/show/${SHOW_GAMES.seasonId}/game/${SHOW_GAMES.pool.leagueId}`) },
+      { id: "draft-page", say: "The draft game's page (Outlast, one owner each)", do: (c) => c.goto(`/show/${SHOW_GAMES.seasonId}/game/${SHOW_GAMES.ask.leagueId}`) },
+      { id: "game-menu", say: "Tap ⋯ (About this game)", do: (c) => c.tap(c.p.locator("[data-game-menu-open]").first()) },
+      { id: "rules", say: "Back to the page, then Rules", do: async (c) => { await c.goto(`/show/${SHOW_GAMES.seasonId}/game/${SHOW_GAMES.lineup.leagueId}`); await c.tap(c.p.getByRole("button", { name: /^Rules$/ }).first()); } },
+      { id: "draft", say: "The draft board", do: (c) => c.goto(`/show/${SHOW_GAMES.seasonId}/draft`) },
+      { id: "waivers", say: "Waivers", do: (c) => c.goto(`/show/${SHOW_GAMES.seasonId}/waivers`) },
+      { id: "watch", say: "Tonight, then Watch along", do: async (c) => { await c.goto(`/show/${SHOW_GAMES.seasonId}/tonight`); await c.p.waitForTimeout(3000); await c.tap(c.p.getByRole("button", { name: /Watch along/ }).first()); await c.p.waitForTimeout(2500); } },
+      { id: "story-show", say: "Home, then Below Deck (a story show, no game)", do: async (c) => { await c.home(); await c.tap(c.p.locator("[data-band]").filter({ hasText: /Below Deck/ }).first()); await c.p.waitForTimeout(5000); } },
+      { id: "bell", say: "Home, then the bell", do: async (c) => { await c.home(); await c.tap(c.p.locator("[data-bell]").first()); } },
+      { id: "search", say: "Home, then Add a show or team (before typing)", do: async (c) => { await c.home(); await c.tap(c.p.getByText(/^Add a show or team$/).first()); } },
+      { id: "gallery", say: "Home, Games, then Below Deck under Start a new game (the gallery)", do: async (c) => { await c.home(); await c.tap(c.p.locator("[data-top-start]").first()); await c.tap(c.sheet().locator("button, a").filter({ hasText: /Below Deck/ }).first()); await c.p.waitForTimeout(3000); } },
+      { id: "couch", say: "Home, the couch's name, then the couch", do: async (c) => { await c.home(); await c.tap(c.p.locator("[data-hub-couch]").first()); await c.tap(c.sheet().locator("button, a").filter({ hasText: /ZT Survivor 51/ }).first()); } },
+    ],
+  },
   s: {
     title: "The sweep: every main screen's first view (a show's Tonight, game page, Episodes, a reveal, Chat; Home, the guide, Start a game, settings, couches; a sports league, the matchup)",
     steps: [

@@ -1,7 +1,7 @@
 "use client";
 
 import { useLayoutEffect, useRef, useState } from "react";
-import { Check, ChevronLeft, EyeOff, KeyRound, Play, RotateCcw } from "lucide-react";
+import { Check, ChevronLeft, Eye, KeyRound } from "lucide-react";
 import { couches, gameAdmin, useAfterCouch, useJoinOptions, type CatchUpReveal, type GameView, type JoinGame } from "../data";
 import { kindOf, spanName } from "@/lib/game/spans";
 import { epName } from "@/lib/game/show-words";
@@ -286,8 +286,10 @@ function JoinRuler({ latest, mark, next, me, groups }: { latest: number; mark: n
   );
 }
 
-/** One way in: its words are its outcome ("Start at Ep 6"); the likely one holds the yellow; a tag when it would show you more. */
-function StartButton({ data, icon: Icon, label, must, tag, disabled, onClick }: { data: string; icon: typeof Play; label: string; must: boolean; tag?: string | null; disabled?: boolean; onClick: () => void }) {
+/** One way in: its words are its outcome ("Start at Ep 6"), with how it plays under them when that isn't plain ("Ep 1–5, one at a
+ *  time"); the likely one holds the yellow; a tag when it would show you more. No icon (the cold read: a play triangle read as playing
+ *  the episode). */
+function StartButton({ data, label, under, must, tag, disabled, onClick }: { data: string; label: string; under?: string | null; must: boolean; tag?: string | null; disabled?: boolean; onClick: () => void }) {
   return (
     <button
       type="button"
@@ -296,11 +298,13 @@ function StartButton({ data, icon: Icon, label, must, tag, disabled, onClick }: 
       onClick={onClick}
       className={`nd-press flex min-h-[56px] w-full items-center gap-3 rounded-[3px] px-4 text-left disabled:opacity-60 ${must ? "bg-chyron text-chyron-foreground" : "bg-card outline-1 -outline-offset-1 outline-input"}`}
     >
-      <Icon className="size-5 flex-none" strokeWidth={2.4} aria-hidden />
-      <b className="type-caption min-w-0 flex-1 truncate text-[20px] leading-none">{label}</b>
+      <span className="min-w-0 flex-1">
+        <b className="type-caption block truncate text-[20px] leading-none">{label}</b>
+        {under && <small className={`mt-1 block text-[13px] leading-tight ${must ? "text-chyron-foreground/80" : "text-muted-foreground"}`}>{under}</small>}
+      </span>
       {tag && (
         <span data-start-tag className="type-caption flex flex-none items-center gap-1 rounded-[2px] bg-quiet-tag px-1.5 py-1 text-[11px] tracking-[0.05em] text-quiet-tag-foreground">
-          <EyeOff className="size-3.5" aria-hidden />
+          <Eye className="size-3.5" aria-hidden />
           {tag}
         </span>
       )}
@@ -415,7 +419,7 @@ export function JoinStart({ couchId, game, inPlace, onJoined }: { couchId: strin
               })
             }
           >
-            Ask {runner}
+            Ask {runner} to let you in
           </Btn>
         )}
       </div>
@@ -467,14 +471,17 @@ export function JoinStart({ couchId, game, inPlace, onJoined }: { couchId: strin
                       <Check className="size-3.5" strokeWidth={3} aria-hidden />
                     </span>
                   )}
-                  <b className="type-caption block truncate px-1.5 pb-1.5 pt-1 text-[14px]">{first(c.name)}</b>
+                  <span className="block px-1.5 pb-1.5 pt-1">
+                    <b className="type-caption block truncate text-[14px]">{first(c.name)}</b>
+                    {c.tribe && <small className="block truncate text-[11px] text-plate-muted">{c.tribe.name}</small>}
+                  </span>
                 </button>
               );
             })}
           </div>
         )}
         <Btn tone="must" wide className="sticky bottom-3 mt-4" data-join-confirm disabled={busy || !need || team.length !== need} onClick={() => join(start, team)}>
-          {busy ? "Joining…" : team.length === need ? `Join with these ${need}` : `Pick ${need - team.length} more`}
+          {busy ? "Joining…" : team.length === need ? `Join with these ${need}` : `Pick ${need - team.length} more to join`}
         </Btn>
       </div>
     );
@@ -482,14 +489,17 @@ export function JoinStart({ couchId, game, inPlace, onJoined }: { couchId: strin
   const latest = game.latest;
   const mark = o.seen ?? latest;
   const behind = mark < latest;
-  // Where the players stand: each where they are at their own pace (a computer player keeps pace), else all at the next one.
+  // The players' faces mean what Tonight's mean, the last episode they've seen: at their own pace each where they are (the episode
+  // before the one they're on; finished, or a computer player keeping pace, the latest). In a game played together the ruler holds
+  // your face alone (the cold read: faces at the next one disagreed with Tonight's), and the row above names who's playing.
   const groups: { at: number; people: RulerPerson[] }[] = [];
-  for (const p of people) {
-    const ep = Math.min(latest + 1, p.week ?? latest + 1);
-    const g = groups.find((x) => x.at === ep);
-    if (g) g.people.push(p);
-    else groups.push({ at: ep, people: [p] });
-  }
+  if (game.ownPace && o.playing)
+    for (const p of o.playing) {
+      const ep = p.week == null ? latest : Math.max(0, Math.min(latest, p.week - 1));
+      const g = groups.find((x) => x.at === ep);
+      if (g) g.people.push(p);
+      else groups.push({ at: ep, people: [p] });
+    }
   return (
     <div data-join-start className="flex flex-col gap-4">
       <PlayingRow people={people} />
@@ -498,7 +508,6 @@ export function JoinStart({ couchId, game, inPlace, onJoined }: { couchId: strin
         {!o.starts ? (
           <StartButton
             data="join"
-            icon={Play}
             label={game.span && game.span.from === game.span.to && !game.sport ? `Join for ${epShort(game, game.span.from)}` : "Join"}
             must
             disabled={busy}
@@ -508,7 +517,6 @@ export function JoinStart({ couchId, game, inPlace, onJoined }: { couchId: strin
           <>
             <StartButton
               data="live"
-              icon={Play}
               label={game.sport ? "Start with the next game" : `Start at ${epShort(game, o.starts.live)}`}
               must={!(behind && o.starts.catchUp !== null)}
               // Behind, a start further on shows who's still in after the latest: it spoils the stretch you haven't watched.
@@ -519,8 +527,8 @@ export function JoinStart({ couchId, game, inPlace, onJoined }: { couchId: strin
             {o.starts.catchUp !== null && (
               <StartButton
                 data="catchup"
-                icon={RotateCcw}
                 label={game.sport ? "Catch up from the first game" : `Catch up from ${epShort(game, o.starts.catchUp)}`}
+                under={game.sport ? "one at a time" : `${epRun(game, o.starts.catchUp, latest)}, one at a time`}
                 must={behind}
                 disabled={busy}
                 onClick={() => choose(o.starts!.catchUp!)}
@@ -536,7 +544,7 @@ export function JoinStart({ couchId, game, inPlace, onJoined }: { couchId: strin
 /** Join a game from a door that isn't a sheet already (Tonight, the couch's page, the invite page, a league's games): the same part. */
 export function JoinGameSheet({ couchId, game, onOpenChange }: { couchId: string; game: JoinGame | null; onOpenChange: (o: boolean) => void }) {
   return (
-    <Sheet open={!!game} onOpenChange={onOpenChange} title={game ? `Join ${joinName(game)}` : "Join"}>
+    <Sheet open={!!game} onOpenChange={onOpenChange} title={game ? `Join ${game.sport ? joinName(game) : game.name}` : "Join"}>
       {game && <JoinStart key={game.leagueId} couchId={couchId} game={game} onJoined={() => onOpenChange(false)} />}
     </Sheet>
   );
