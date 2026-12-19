@@ -39,7 +39,7 @@ import { Btn, SectionHead } from "../ui/parts";
 import { ShowArt } from "../ui/show-bar";
 import { toast } from "../ui/toast";
 import { NoSignal } from "../show/getting-ready";
-import { gameDoor, openSports, toTheMove } from "../sports/sheets";
+import { gameDoor, toTheMove } from "../sports/sheets";
 import { LeagueCard, useLeagueCards } from "./league-cards";
 import { GamesMark } from "./games-mark";
 import { openWatching } from "../watching/sheets";
@@ -990,57 +990,56 @@ const FEED_ROW = "flex items-start gap-2.5 border-t border-border py-[11px] text
 
 /**
  * Someone on the couch watching something right now (couch-hub.ts watching, watching-now.ts): the top of On the couch, a show or a
- * game, live or at their own pace, and never a score (docs/design-round/couch-quiet-journey.md). A show opens its Tonight, a game its
- * league's front page.
+ * game, live or at their own pace, and never a score (docs/design-round/couch-quiet-journey.md). One line, the presence line (the
+ * redesign's piece 3, piece3-pfd.md R12): their face first, "Riley is watching", what (a game by its short name, "Eagles at Jets"),
+ * then Live with its dot or Own pace; 8 words or fewer, and no team colour or mark (the couch is shielded from sports). A show opens
+ * its Tonight; a game its matchup screen (which, for someone in no game on it, puts what they can join right under Watch along).
  */
 function WatchingRow({ w }: { w: WatchingNow }) {
-  // A game opens its own sheet over the hub (its score held for anyone hiding scores, as the sheet holds it); a show its Tonight.
-  const sheet = w.kind === "sport" && w.league && w.game && w.team ? { league: w.league, game: w.game, team: w.team } : null;
-  const href = w.kind === "show" && w.seasonId ? paths.show(w.seasonId, "tonight") : w.league ? paths.league(w.league, "schedule") : null;
+  const href =
+    w.kind === "show" && w.seasonId
+      ? paths.show(w.seasonId, "tonight")
+      : w.kind === "sport" && w.league && w.game
+        ? paths.matchup(w.league, w.game)
+        : w.league
+          ? paths.league(w.league, "schedule")
+          : null;
   const how = w.live ? "live" : "at their own pace";
   const body = (
     <>
       <Avatar id={w.userId} name={w.name} size={34} />
-      <div className="min-w-0 flex-1 text-sm leading-[1.4]">
-        <span className="flex items-baseline gap-2">
-          <span className="min-w-0 flex-1">
-            <b className="font-bold">{w.name}</b> is watching
+      <span className="min-w-0 flex-1 text-sm leading-[1.4]">
+        <b className="font-bold">{w.name}</b> is watching <span className="font-semibold">{w.what}</span>
+        <span aria-hidden className="text-muted-foreground">
+          {" · "}
+        </span>
+        {w.live ? (
+          <span data-watching-live className="inline-flex items-center gap-1 whitespace-nowrap font-semibold text-foreground">
+            <i aria-hidden className="size-[7px] rounded-full bg-live" />
+            Live
           </span>
-        </span>
-        <span className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[13px]">
-          <span className="min-w-0 truncate font-semibold">{w.what}</span>
-          <span aria-hidden className="text-muted-foreground">·</span>
-          {w.live ? (
-            <span data-watching-live className="inline-flex flex-none items-center gap-1 font-semibold text-foreground">
-              <i aria-hidden className="size-[7px] rounded-full bg-live" />
-              Live
-            </span>
-          ) : (
-            <span className="flex-none text-muted-foreground">Own pace</span>
-          )}
-        </span>
-      </div>
+        ) : (
+          <span className="whitespace-nowrap text-muted-foreground">Own pace</span>
+        )}
+      </span>
     </>
   );
-  const label = `${w.name} is watching ${w.what}, ${how}.${sheet ? " Opens the game." : href ? (w.kind === "show" ? " Opens the show." : " Opens the league.") : ""}`;
-  if (sheet)
-    return (
-      <button type="button" data-feed="now" data-watching={w.kind} aria-label={label} onClick={() => openSports({ kind: "game", ...sheet })} className={`${FEED_ROW} nd-press w-full`}>
-        {body}
-      </button>
-    );
+  const label = `${w.name} is watching ${w.what}, ${how}.${href ? (w.kind === "show" ? " Opens the show." : w.game ? " Opens the game." : " Opens the league.") : ""}`;
   if (!href)
     return (
-      <div data-feed="now" data-watching={w.kind} aria-label={label} className={FEED_ROW}>
+      <div data-feed="now" data-watching={w.kind} aria-label={label} className={WATCH_ROW}>
         {body}
       </div>
     );
   return (
-    <NavLink data-feed="now" data-watching={w.kind} aria-label={label} href={href} className={`${FEED_ROW} nd-press`}>
+    <NavLink data-feed="now" data-watching={w.kind} aria-label={label} href={href} className={`${WATCH_ROW} nd-press`}>
       {body}
     </NavLink>
   );
 }
+
+/** The presence line's row: a feed row's, its one line centred on the face. */
+const WATCH_ROW = FEED_ROW.replace("items-start", "items-center");
 
 /** Watching lines first: three, then the rest a tap on. */
 const WATCHING_FEW = 3;

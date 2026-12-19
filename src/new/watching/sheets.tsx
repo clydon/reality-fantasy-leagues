@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { ChevronLeft, Search } from "lucide-react";
+import { ChevronDown, ChevronLeft, Search } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   fill,
@@ -283,9 +283,14 @@ function AddShowSheet({ open, practice, scope: firstScope, onOpenChange }: { ope
   // All · Shows · Sports (the spec's scopes): a filter that keeps the words; the tour's practice is shows alone, with no switch.
   const [scope, setScope] = useState<SearchScope>(practice ? "shows" : (firstScope ?? "all"));
   const [moreShows, setMoreShows] = useState(false);
+  // With a sports card leading (a team, a matchup or a league matched by these words), shows of the same name fold into one quiet row
+  // under it, opened in place (the redesign's piece 3, PFD R11: an ended show called Giants never above the fold); a show matched
+  // alone, or one here, keeps its rows. Open for the words it was opened on.
+  const [showsOpenFor, setShowsOpenFor] = useState<string | null>(null);
   // A league opens its own page (docs/PLAN-sports-couch.md B1) and a team its own (B2), leaving Add behind; a matchup opens the
   // first team's page on their meetings.
   const hereFirst = search.rows.some((r) => r.kind === "season");
+  const folded = scope === "all" && !practice && !hereFirst && !!ranked.card && showsOpenFor !== q.trim();
   const pickTeam = (p: TeamPick) => {
     onOpenChange(false);
     nav.push(p.kind === "league" ? paths.league(p.league) : paths.team(p.league, p.team, p.against));
@@ -513,7 +518,7 @@ function AddShowSheet({ open, practice, scope: firstScope, onOpenChange }: { ope
   const subtitle = !step
     ? practice
       ? "Everything on TV. Playing is optional."
-      : "Shows, teams and leagues."
+      : undefined
     : step.kind === "ready"
       ? `${step.label} is on your shows`
       : step.kind === "practiced" || step.kind === "demoed"
@@ -630,22 +635,27 @@ function AddShowSheet({ open, practice, scope: firstScope, onOpenChange }: { ope
                 {scope !== "shows" && !hereFirst && <SportsCard ranked={ranked} onOpen={pickTeam} onGame={() => onOpenChange(false)} />}
                 {/* A sport's own word ("golf"): its leagues and tours before the TV listings. */}
                 {scope === "all" && !hereFirst && ranked.lead && <SportsRows ranked={ranked} onOpen={pickTeam} loading={teams.loading} failed={teams.failed} retry={teams.retry} />}
-                {scope !== "sports" && (
-                  <ShowGroups
-                    rows={search.rows}
-                    limit={scope !== "all" || hereFirst || moreShows ? Infinity : ranked.card || ranked.lead ? 3 : ranked.teams.length || ranked.leagues.length || ranked.tours.length ? 5 : Infinity}
-                    onMore={() => setMoreShows(true)}
-                    onFewer={moreShows ? () => setMoreShows(false) : undefined}
-                    onPick={pick}
-                    ringed={ringedKey ?? (demoOn ? undefined : (practice?.seasonId ?? undefined))}
-                  />
+                {scope !== "sports" && folded ? (
+                  <ShowsFold n={search.rows.length} q={q} loading={search.loading} onOpen={() => setShowsOpenFor(q.trim())} />
+                ) : (
+                  scope !== "sports" && (
+                    <ShowGroups
+                      rows={search.rows}
+                      limit={scope !== "all" || hereFirst || moreShows || showsOpenFor === q.trim() ? Infinity : ranked.card || ranked.lead ? 3 : ranked.teams.length || ranked.leagues.length || ranked.tours.length ? 5 : Infinity}
+                      onMore={() => setMoreShows(true)}
+                      onFewer={moreShows ? () => setMoreShows(false) : undefined}
+                      onPick={pick}
+                      ringed={ringedKey ?? (demoOn ? undefined : (practice?.seasonId ?? undefined))}
+                    />
+                  )
                 )}
-                {scope !== "sports" && <SearchNote loading={search.loading} unavailable={search.unavailable} />}
+                {scope !== "sports" && !folded && <SearchNote loading={search.loading} unavailable={search.unavailable} />}
                 {scope !== "shows" && hereFirst && <SportsCard ranked={ranked} onOpen={pickTeam} onGame={() => onOpenChange(false)} />}
                 {scope !== "shows" && !(scope === "all" && !hereFirst && ranked.lead) && <SportsRows ranked={ranked} onOpen={pickTeam} loading={teams.loading} failed={teams.failed} retry={teams.retry} />}
                 {scope !== "sports" && !search.exact && !ranked.card && !search.loading && !teams.loading && q.trim().length >= 2 && (
                   <AddNewBlock q={q} any={search.rows.length > 0} onPick={() => setStep({ kind: "name", name: q.trim() })} />
                 )}
+                {folded && search.unavailable && <SearchNote loading={false} unavailable />}
                 {scope === "sports" && !teams.loading && !teams.failed && !!teams.data && !ranked.card && !ranked.teams.length && !ranked.leagues.length && !ranked.tours.length && (
                   <p data-sports-none className="mt-5 text-[14px] text-muted-foreground">
                     No team or league by that name.
@@ -653,7 +663,8 @@ function AddShowSheet({ open, practice, scope: firstScope, onOpenChange }: { ope
                 )}
               </>
             )}
-            {(q.trim() ? scope !== "sports" && search.rows.some((r) => r.kind === "listing") : scope !== "sports" && !!suggestions.length) && <ListingsCredit />}
+            {/* TVmaze's credit goes with its listings where they're shown: under them, never under a folded row (piece 3: below the first view). */}
+            {(q.trim() ? scope !== "sports" && !folded && search.rows.some((r) => r.kind === "listing") : scope !== "sports" && !!suggestions.length) && <ListingsCredit />}
           </>
         )}
         {step?.kind === "season" && (
@@ -714,6 +725,22 @@ function AddShowSheet({ open, practice, scope: firstScope, onOpenChange }: { ope
         )}
       </div>
     </Sheet>
+  );
+}
+
+/** Shows of the same name as a matched team, folded into one quiet row ("3 shows named Giants") that opens them in place; while the
+ *  listings are still answering, a wordless plate (never a count that's about to change). Nothing when no show has the name. */
+function ShowsFold({ n, q, loading, onOpen }: { n: number; q: string; loading: boolean; onOpen: () => void }) {
+  if (loading) return <span aria-hidden data-shows-fold="loading" className="mt-3 block h-12 rounded-[2px] bg-secondary" />;
+  if (!n) return null;
+  const name = q.trim().replace(/\s+/g, " ");
+  return (
+    <button type="button" data-shows-fold={n} aria-expanded={false} onClick={onOpen} className="nd-press mt-3 flex min-h-12 w-full items-center gap-1 border-y border-border text-left text-[14px] font-semibold text-muted-foreground">
+      <span className="min-w-0 truncate">
+        {n} {n === 1 ? "show" : "shows"} named {name.charAt(0).toUpperCase() + name.slice(1)}
+      </span>
+      <ChevronDown className="size-4 flex-none" aria-hidden />
+    </button>
   );
 }
 

@@ -7,14 +7,15 @@ import { useTeamPicture } from "../ui/team-pictures";
 
 // The sports screens' parts (docs/PLAN-start-a-game-gpt.md U1's sports slice; U0's boards "Find a team", "The guide's Sports",
 // "Start a game on a team"): a team's mark (its colour, its abbreviation in white or ink by contrast: Tags Not Fills keeps a
-// team's colour to its mark and its tag), its lower third (the name on the white plate, the colour on the angled tag, the league on
-// a dark plate under it), the one yellow plate (Play the next game: a move), an outlined action with its line, and a game's row.
+// team's colour to its mark and its tag), its plate (the team's own field at rest, its mark and name, Follow at its end: piece 3),
+// the one yellow plate (Play the next game: a move), an outlined action with its line, and a game's row.
 // A game's state, score and result only ever come through scores.tsx's useGameScore.
 
 // The colour rules live in src/lib/sports/team-badge.ts, shared with the server's picture of a team's own people (a defense).
 export { teamBg, teamInk } from "@/lib/sports/team-badge";
 import { teamBg, teamInk } from "@/lib/sports/team-badge";
 import { teamKeyOf } from "@/lib/sports/team-badge";
+import { teamField } from "./team-field";
 
 /** A team's mark: its abbreviation on its colour. */
 export function TeamMark(props: { abbr: string | null | undefined; color: string | null | undefined; size?: "xs" | "sm" | "md" | "lg"; className?: string; team?: string | null }) {
@@ -48,15 +49,20 @@ function OwnMark({ abbr, color, size = "md", className = "" }: { abbr: string | 
   );
 }
 
-/** A team's lower third: the name on the white plate after its colour's angled tag; the league on the dark plate under it. */
-export function TeamPlate({ name, color, sub }: { name: string; color: string | null | undefined; sub: string }) {
+/**
+ * A team's plate (the redesign's piece 3, docs/design-round/piece3-pfd.md R8): the team's own colour as a field at rest (Prime Time's
+ * team field: lit is only ever yours), its mark (the couch's picture for it when there is one), its name once in the caption caps,
+ * and its one action at the end (Follow). `sub`: a line under the name (its record in words, where results may be told).
+ */
+export function TeamPlate({ league, id, name, abbr, color, sub, action }: { league: string; id: string; name: string; abbr: string | null | undefined; color: string | null | undefined; sub?: string | null; action?: ReactNode }) {
   return (
-    <div data-team-plate className="mt-1.5">
-      <div className="flex h-12 overflow-hidden rounded-[3px] bg-plate shadow-[0_6px_18px_rgba(0,0,0,.3)]">
-        <span aria-hidden className="relative z-[1] -mr-3 w-[30px] flex-none [clip-path:polygon(0_0,100%_0,calc(100%-12px)_100%,0_100%)]" style={{ background: teamBg(color) }} />
-        <h2 className="type-caption min-w-0 flex-1 truncate pl-[22px] pr-3 text-[24px] leading-[48px] text-plate-foreground">{name}</h2>
-      </div>
-      <span className="type-caption inline-block rounded-b-[3px] bg-secondary px-2.5 pb-1.5 pt-[7px] text-[13px] tracking-[0.04em] text-muted-foreground">{sub}</span>
+    <div data-team-plate className="flex h-14 items-center gap-3 rounded-[3px] pl-2 pr-1.5" style={{ background: teamField(color, "rest") }}>
+      <TeamMark abbr={abbr ?? name.slice(0, 3)} color={color} size="md" team={teamKeyOf(league, id)} />
+      <span className="min-w-0 flex-1">
+        <h2 className="type-caption truncate text-[26px] leading-none text-white [text-shadow:0_1px_2px_rgba(0,0,0,.5)]">{name}</h2>
+        {sub && <span className="type-num mt-1 block truncate text-[13px] text-white/75">{sub}</span>}
+      </span>
+      {action}
     </div>
   );
 }

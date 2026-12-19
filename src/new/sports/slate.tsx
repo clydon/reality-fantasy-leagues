@@ -614,8 +614,14 @@ export function SlateRow({ g, w, pick, pickers, canPick, started, held, result, 
   );
 }
 
-/** The bug's day: Today, else the weekday ("Tomorrow" overruns a 64 px bug). */
-const bugDay = (at: string) => (dayOf(at) === "Today" ? "Today" : new Date(at).toLocaleDateString(undefined, { weekday: "short" }));
+/** The bug's day: Today, else the weekday ("Tomorrow" overruns a 64 px bug); a game more than six days out by its date ("Jan 4": a
+ *  team's next game can be weeks away, where a weekday alone would name the wrong week). */
+const bugDay = (at: string) =>
+  dayOf(at) === "Today"
+    ? "Today"
+    : Date.parse(at) - Date.now() > 6 * 86_400_000
+      ? new Date(at).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "America/New_York" })
+      : new Date(at).toLocaleDateString(undefined, { weekday: "short" });
 
 /** "1 game", "7 games" (the cold read: "7 to come" was cryptic). */
 const gamesWord = (n: number) => `${n} ${n === 1 ? "game" : "games"}`;

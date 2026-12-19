@@ -91,6 +91,10 @@ export function LeagueFrame({ league, children }: { league: string; children: Re
   const nav = useNav();
   const { yours } = useLeagueGames(league);
   const f = useLeagueFollow(league, name, { playsHere: yours.length > 0 });
+  // One Follow a screen (the redesign's piece 3, PFD R8): a team's pane (the Schedule's `?team=`) has its own by its plate, so the
+  // league's leaves the bar while one is open.
+  const teamParam = useSearchParams().get("team");
+  const teamOpen = tab === "schedule" && !!teamParam;
   const settings = useLeagueSettings();
   // The league's art for you (league-art.ts artInUse: yours, else the couch's, else its own), once its read says which: a band's art
   // carried onto its page, as a show's is.
@@ -147,7 +151,7 @@ export function LeagueFrame({ league, children }: { league: string; children: Re
           </button>
           {/* 8 px between Follow and the gear: a slip onto Following unfollows (the check). */}
           <span className="ml-auto flex items-center gap-2">
-            <FollowToggle on={f.on} disabled={!f.ready || f.busy} onClick={() => void f.toggle()} label={theLeague(name)} data="league-bar" />
+            {!teamOpen && <FollowToggle on={f.on} disabled={!f.ready || f.busy} onClick={() => void f.toggle()} label={theLeague(name)} data="league-bar" />}
             {/* The gear: this league's settings for you (Round 0's one gear on every bar; its art first). Last, so it stays put
                 while Follow's width changes. */}
             <button

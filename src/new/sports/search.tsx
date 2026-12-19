@@ -2,20 +2,25 @@
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Check, ChevronRight } from "lucide-react";
-import { useCouchTeams, useCurrentCouch, useHome, useLeaguesNow, useSportsSearch, useTeamSchedule, useYourTeams, type CouchTeam, type FoundTeams } from "../data";
+import { useCouchTeams, useCurrentCouch, useHome, useLeaguesNow, useSportsSearch, useTeamSchedule, useYourTeams, type CouchTeam, type FoundTeams, type TeamSchedule } from "../data";
 import { Avatar } from "../ui/bars";
 import { FollowFaces, FollowToggle, theLeague, useLeagueFollow, useTeamFollow } from "./follow";
 import { GameBug } from "./game-bug";
+import { MatchupRows, teamGameMatchup, useWhoWins } from "./matchup-row";
 import { TeamMark } from "./parts";
-import { begun, clockOf, dayOf, useNow } from "./scores";
+import { begun, clockOf, dayOf, useGameScore, useNow } from "./scores";
+import { useNav } from "../nav";
+import { paths } from "../routes";
 import { teamKeyOf } from "@/lib/sports/team-badge";
 import { IN_SEASON, rankSports, type Ranked } from "@/lib/sports/search-rank";
 
 // What Add's search finds of sports (docs/PLAN-sports-couch.md B3; the design: docs/design-round/search-spec.md, -first-view.md,
-// -shape.md): one card for a strong sports meaning (a team with its game on now or next as the shared scorebug, a matchup with their
-// next meeting, a league with its week), then rows (teams, leagues, and the tours nothing opens yet), from /api/sports/search (the
-// edge keeps each an hour). Add a show or team (watching/sheets.tsx) and first run (welcome/first-run.tsx) draw the same parts;
-// first run's action is Pick (`pick`), Add's is Follow. Before typing: the major leagues as tiles, and the couch's teams.
+// -shape.md): one card for a strong sports meaning (a team with its game on now or next, a matchup with their next meeting, a league
+// with its week), then rows (teams, leagues, and the tours nothing opens yet), from /api/sports/search (the edge keeps each an hour).
+// Add a show or team (watching/sheets.tsx) and first run (welcome/first-run.tsx) draw the same parts; first run's action is Pick
+// (`pick`), Add's is Follow. In Add, a card's game is the one matchup form (the redesign's piece 3, piece3-pfd.md R3 and R11: the
+// couch's faces under the side each took, its day and time in the bug, no spread), opening the matchup; first run keeps the scorebug.
+// Before typing: the major leagues as tiles, and the couch's teams.
 
 export type TeamPick =
   | { kind: "team"; league: string; team: string; name: string; against?: string; short?: string; abbr?: string | null; color?: string | null; leagueName?: string | null }
@@ -106,10 +111,10 @@ export function SportsCard({ ranked, onOpen, onGame, pick }: { ranked: RankedSpo
 }
 
 // No panel of its own (the sheet is the card colour): flush with the rows, the scorebug its only fill.
-const CARD = "mt-4";
+const CARD = "mt-3";
 
 /** The card's title line: what it is, opening its place (or picking it, in first run), and its one action at the end. */
-function CardHead({ start, title, sub, onOpen, action, data }: { start: ReactNode; title: string; sub: string; onOpen: () => void; action?: ReactNode; data: string }) {
+function CardHead({ start, title, sub, onOpen, action, data }: { start: ReactNode; title: string; sub: ReactNode; onOpen: () => void; action?: ReactNode; data: string }) {
   return (
     <div className="flex items-center gap-2">
       <button type="button" data-search-open={data} data-hit={title} data-hit-kind={data} onClick={onOpen} className="nd-press flex min-h-12 min-w-0 flex-1 items-center gap-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground">
@@ -119,7 +124,7 @@ function CardHead({ start, title, sub, onOpen, action, data }: { start: ReactNod
             <b className="type-caption truncate text-[22px] leading-none">{title}</b>
             <ChevronRight className="size-4 flex-none text-muted-foreground" aria-hidden />
           </span>
-          <small className="mt-1 block truncate text-[13px] text-muted-foreground">{sub}</small>
+          <small className="mt-1 flex min-w-0 items-center gap-1.5 text-[13px] text-muted-foreground">{typeof sub === "string" ? <span className="truncate">{sub}</span> : sub}</small>
         </span>
       </button>
       {action}
@@ -149,19 +154,31 @@ function TeamFollowAction({ t }: { t: Hit }) {
   return <FollowToggle on={f.on} disabled={!f.ready} onClick={() => void f.toggle()} label={`the ${t.short}`} data="search-team" />;
 }
 
-function CouchFollowLine({ league, team }: { league: string; team: string }) {
+/** Who on the couch follows a team, as a line ("Jordan follows them"), or null: yours alone draws no sentence (Following says it). */
+function useCouchFollow(league: string, team: string) {
   const home = useHome().data;
   const couch = useCurrentCouch(home);
   const followers = useCouchTeams(couch?.id ?? null).data?.teams.find((x) => x.league === league && x.id === team)?.followers ?? [];
-  // Yours alone draws no sentence: Following already says it (the team page's rule).
   const me = home?.user.id ?? "";
-  const line = followers.some((f) => f.id !== me) ? couchLine(followers, me) : null;
-  if (!line) return null;
+  return { followers, line: followers.some((f) => f.id !== me) ? couchLine(followers, me) : null };
+}
+
+/** The team card's second line in Add: its league, then the couch's follower with their faces (the piece 3 search: one line, so the
+ *  team's game sits higher); with none, where it's from and its league. */
+function TeamSub({ t }: { t: Hit }) {
+  const { followers, line } = useCouchFollow(t.league, t.id);
+  const league = t.leagueName ?? t.league;
+  if (!line) return <span className="truncate">{[placeOf(t), league].filter(Boolean).join(" · ")}</span>;
   return (
-    <p data-search-couch className="mt-2 flex items-center gap-2 text-[13px] text-muted-foreground">
-      <FollowFaces who={followers} />
+    <span data-search-couch className="flex min-w-0 items-center gap-1.5">
+      <span className="flex-none">{league} ·</span>
+      <span aria-hidden className="flex flex-none -space-x-1">
+        {followers.slice(0, 2).map((f) => (
+          <Avatar key={f.id} id={f.id} name={f.name} size={18} />
+        ))}
+      </span>
       <span className="min-w-0 truncate">{line}</span>
-    </p>
+    </span>
   );
 }
 
@@ -187,15 +204,16 @@ function TeamCard({ t, onOpen, onGame, pick }: { t: Hit; onOpen: (p: TeamPick) =
         data="team"
         start={<TeamMark abbr={t.abbreviation ?? t.short.slice(0, 3)} color={t.color} team={teamKeyOf(t.league, t.id)} />}
         title={t.short}
-        sub={[placeOf(t), t.leagueName ?? t.league].filter(Boolean).join(" · ")}
+        sub={pick ? [placeOf(t), t.leagueName ?? t.league].filter(Boolean).join(" · ") : <TeamSub t={t} />}
         onOpen={() => (pick ? pick.toggle(p) : onOpen(p))}
         action={pick ? <PickToggle on={pick.has(pickKey(p))} onClick={() => pick.toggle(p)} label={t.name} /> : <TeamFollowAction t={t} />}
       />
-      {!pick && <CouchFollowLine league={t.league} team={t.id} />}
       {sched.isLoading ? (
-        <div aria-busy className="mt-3 h-[76px] animate-pulse rounded-[4px] bg-secondary" />
+        <div aria-busy className={`animate-pulse rounded-[4px] bg-secondary ${pick ? "mt-3 h-[76px]" : "mt-2.5 h-[100px]"}`} />
+      ) : s && g && !pick ? (
+        <CardMatchup league={t.league} team={{ id: t.id, short: t.short }} g={g} live={g === live} onGame={onGame} />
       ) : s && g ? (
-        <div className="mt-3" inert={pick ? true : undefined}>
+        <div className="mt-3" inert>
           <p className="type-caption mb-1.5 text-[13px] tracking-[0.05em] text-muted-foreground">{label}</p>
           <GameBug g={g} s={s} now={now} onOpened={onGame} />
         </div>
@@ -239,13 +257,37 @@ function MatchupCard({ m, onOpen, onGame, pick }: { m: Matchup; onOpen: (p: Team
         action={pick ? <PickToggle on={both} onClick={pickBoth} label={`${a.name} and ${b.name}`} /> : undefined}
       />
       {sched.isLoading ? (
-        <div aria-busy className="mt-3 h-[76px] animate-pulse rounded-[4px] bg-secondary" />
+        <div aria-busy className={`animate-pulse rounded-[4px] bg-secondary ${pick ? "mt-3 h-[76px]" : "mt-2.5 h-[100px]"}`} />
+      ) : s && g && !pick ? (
+        <CardMatchup league={m.league} team={{ id: s.team.id, short: s.team.short }} g={g} live={g.state === "in"} onGame={onGame} />
       ) : s && g ? (
-        <div className="mt-3" inert={pick ? true : undefined}>
+        <div className="mt-3" inert>
           <GameBug g={g} s={s} now={now} onOpened={onGame} />
         </div>
       ) : null}
     </section>
+  );
+}
+
+/** A card's game as the one matchup form (piece 3): the couch's faces under the side each took in its Who wins, its day and time in
+ *  the bug (or, once begun, the clock, or Held where the score is held for you), opening the matchup (closing Add first: `onGame`).
+ *  Until the couch's read is in, a wordless plate. */
+function CardMatchup({ league, team, g, live, onGame }: { league: string; team: { id: string; short: string }; g: TeamSchedule["games"][number]; live: boolean; onGame?: () => void }) {
+  const nav = useNav();
+  const who = useWhoWins(league, g.id);
+  const sc = useGameScore(live ? { id: g.id, league, at: g.at, state: g.state, final: g.final, called: g.calledOff ? "postponed" : null } : null);
+  if (!who.ready) return <span aria-hidden className="mt-2.5 block h-[100px] animate-pulse rounded-[2px] bg-secondary" />;
+  return (
+    <div className="mt-2.5">
+      <MatchupRows
+        data="search"
+        items={[teamGameMatchup(league, team, g, who.picks, live ? { started: true, held: !sc.open } : {})]}
+        onOpen={(x) => {
+          onGame?.();
+          nav.push(paths.matchup(x.league, x.event));
+        }}
+      />
+    </div>
   );
 }
 

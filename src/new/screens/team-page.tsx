@@ -2,11 +2,11 @@
 
 // A team's page (docs/PLAN-sports-couch.md B2; the design: docs/design-round/team-page-spec.md (Intent), -first-view.md (PFD),
 // -shape.md (Impeccable)): a full page instead of the old sheet, at /league/<sport>/<code>/team/<id>, a level under its league.
-// In the first-view order PFD set: who (the lower third, its league, record and place, the couch's faces), now (the game on now
-// or the next, as the shared scorebug, and Play the next game: the one yellow), the season (a bar a game by margin, the bye a gap),
-// then step 2.8's Start a game on and the schedule: one list of the season by month, results and games to come together, each row
-// the scorebug's one-side form; Against (the old rival chips) filters it; a daily sport groups its homestands and road trips, and
-// has a Month view.
+// In the first-view order the redesign's piece 3 set (docs/design-round/piece3-intent.md 3b, piece3-pfd.md R8): who (the team's
+// plate in its own field with Follow, the couch's faces), play (On now, Next game as the one matchup form, the couch's longer games on
+// it, Start a new game), then the schedule: one list of the season by month, results and games to come together, each row the
+// scorebug's one-side form; Against (the old rival chips) filters it, the season (a bar a game by margin, the bye a gap; held, a
+// covered strip) under its head; a daily sport groups its homestands and road trips, and has a Month view.
 //
 // Every result here (the record and place, the bug's score, the bars, a row's result) goes through Hide sports scores: with it on,
 // none shows, and one Show the season shows them for the visit (a key of its own in showScore's set: it moves no season's mark).
@@ -14,22 +14,23 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { ChevronDown, ChevronLeft, ChevronRight, Gamepad2, House, MessageCircle, Plane } from "lucide-react";
-import { sportsApi, useCouchGames, useCouchTeams, useCurrentCouch, useGameSeasons, useHome, useLeaguesNow, useLeagueStandings, useMySportsGames, useRoomCounts, useSportsRecordings, useTeamSchedule, useWatching, useOwnCalls, type JoinGame, type TeamSchedule } from "../data";
+import { sportsApi, useCouchGames, useCouchTeams, useCurrentCouch, useHome, useLeaguesNow, useLeagueStandings, useMySportsGames, useRoomCounts, useSportsRecordings, useTeamSchedule, useWatching, useOwnCalls, type TeamSchedule } from "../data";
 import { NavLink, useNav } from "../nav";
 import { paths } from "../routes";
 import { toast } from "../ui/toast";
 import { Avatar } from "../ui/bars";
+import { ShowArt } from "../ui/show-bar";
 import { openCouchSheet } from "../couch/couch-sheets";
 import { FollowFaces, FollowToggle, theLeague, useTeamFollow } from "../sports/follow";
-import { MoreAction, OpenRow, PlayPlate, SportsLabel, TeamMark, TeamPlate, teamBg } from "../sports/parts";
+import { OpenRow, SportsLabel, TeamMark, TeamPlate, teamBg } from "../sports/parts";
 import { CallRow, FanCard, callEntries, useCallGames, type CallMatch } from "../sports/fan-call";
-import { joinable, JoinGameSheet } from "../couch/join-game";
-import { GameBug } from "../sports/game-bug";
+import { joinable } from "../couch/join-game";
 import { begun, clockOf, dayOf, showScore, useGameScore, useHideSports, useHideSportsKnown, useNow, useShownScores } from "../sports/scores";
 import { openSports, startOn } from "../sports/sheets";
 import { SeasonCallRow } from "../sports/season-call";
-import { useStartSport } from "../sports/start";
-import { asRow, CouchGameRow, couchName, versus, type StartWhen } from "../sports/team";
+import { asRow, versus, type StartWhen } from "../sports/team";
+import { MatchupRows, PlayGameRow, teamGameMatchup, useWhoWins, type FindMatchup } from "../sports/matchup-row";
+import { recordWords } from "../sports/team-field";
 import { teamKeyOf } from "@/lib/sports/team-badge";
 import { byesOf, eastDay, eastMonth, focusMonth, ordinal, recordOf, runsOf, seriesPlaces, streakOf, stripOf, stripWords, type Run, type StripItem } from "@/lib/sports/team-season";
 
@@ -122,20 +123,23 @@ function TeamBar({ league, team, s, onBack }: { league: string; team: string; s:
 export function TeamSchedulePane({ league, team, against, onAll }: { league: string; team: string; against: string | null; onAll: () => void }) {
   const sched = useTeamSchedule(league, team);
   const s = sched.data;
-  const f = useTeamFollow(league, team, s ? { short: s.team.short, leagueName: s.leagueName } : null);
+  // Follow is the plate's (one a screen: the league's leaves the bar while a team is open, league-page.tsx).
   return (
     <div data-team-schedule={team}>
-      <div className="mt-3 flex items-center justify-between gap-2">
+      <div className="mt-3 flex items-center">
         <button type="button" data-schedule-all onClick={onAll} className="nd-press -ml-1 flex h-11 items-center gap-0.5 rounded-[3px] px-1 text-[14px] font-semibold">
           <ChevronLeft className="size-4" aria-hidden />
           Every team
         </button>
-        {s && <FollowToggle on={f.on} onClick={() => void f.toggle()} label={`the ${s.team.short}`} data="team" named />}
       </div>
       {sched.isLoading ? (
-        <div aria-busy className="mt-2 flex animate-pulse flex-col gap-3">
-          <div className="h-12 rounded-[3px] bg-card" />
-          <div className="h-28 rounded-[4px] bg-card" />
+        // The page's shape, wordless (the plate, the couch's line, the next game, a row), until its season is in.
+        <div aria-busy data-team-page-loading className="mt-2 flex flex-col">
+          <div className="h-14 animate-pulse rounded-[3px] bg-card" />
+          <div className="mt-2.5 h-5 w-44 rounded-[2px] bg-card" />
+          <div className="mt-6 h-[18px] w-24 rounded-[2px] bg-card" />
+          <div className="mt-2 h-[100px] animate-pulse rounded-[2px] bg-card" />
+          <div className="mt-2 h-[60px] animate-pulse rounded-[2px] bg-card" />
         </div>
       ) : !s ? (
         <p className="mt-6 text-[15px] text-muted-foreground">{sched.error ? "Their season didn’t load." : "No such team here."}</p>
@@ -154,7 +158,6 @@ function TeamPageBody({ league, team, s, against: firstAgainst, pane = false }: 
   const known = useHideSportsKnown();
   const shown = useShownScores();
   const recordings = useSportsRecordings().data?.recordings;
-  const { start, busy } = useStartSport();
   const sport = league.split("/")[0];
   const daily = DAILY.has(sport);
   const lnow = useLeaguesNow([league])[0]?.data ?? null;
@@ -186,7 +189,8 @@ function TeamPageBody({ league, team, s, against: firstAgainst, pane = false }: 
 
   // The place is the standings' now: before this season's first final it's last season's, so it's left out.
   const playedAny = games.some((g) => g.final && !!g.result);
-  const sub = [s.leagueName ?? league, told ? record : null, told && playedAny ? place : null].filter(Boolean).join(" · ");
+  // The plate's line: the record in words and the place, only where results may be told (the league is the bar's: named once).
+  const sub = told ? [record ? recordWords(record.replace(/–/g, "-"), league) : null, playedAny ? place : null].filter(Boolean).join(" · ") || null : null;
   const others = f.followers.filter((x) => x.id !== f.me);
   const here = (f.mine.data?.teams ?? []).filter((t) => t.league === league);
   const choice = f.on && here.length > 1 && here.some((t) => t.id === team);
@@ -252,13 +256,66 @@ function TeamPageBody({ league, team, s, against: firstAgainst, pane = false }: 
   // Your own call to make is the page's one yellow; Play the next game steps down (the call is a Pick'em on that same game).
   const callYellow = !!callEntry && !callEntry.call && callEntry.fan.id === meId;
   const onGame = (g: Game) => openSports({ kind: "game", league, team, game: g.id });
+  // The season, graphed: a bar a game by margin (the team's record by week: Standings' note), held while results are hidden. Below the
+  // schedule's head (the redesign's piece 3: out of the first view, which is the play part's). Held, the graph is drawn covered (the
+  // held hatch: still, never a shimmer) with its line and Show the season under it, so no sentence sits at the first view's edge.
+  const heldSeason = known && playedAny && !told;
+  const season = (
+    <section data-team-season className={heldSeason ? "mt-6" : undefined}>
+        {!heldSeason && <SportsLabel aside={told && record ? <span className="type-num text-[14px] font-bold">{[record, streak].filter(Boolean).join(" · ")}</span> : null}>The season</SportsLabel>}
+        {!known ? (
+          <div className="h-24 animate-pulse rounded-[4px] bg-card" />
+        ) : !playedAny ? (
+          <p data-season-ahead className="text-[14px] text-muted-foreground">
+            {(() => {
+              const first = games.find((g) => !g.calledOff && g.at);
+              const n = games.filter((g) => !g.calledOff && g.stage !== "post").length;
+              return first?.at ? `${n} games, from ${weekday(first.at)}, ${shortDate(first.at)}. Nothing played yet.` : "Nothing played yet.";
+            })()}
+          </p>
+        ) : told ? (
+          <SeasonStrip items={strip} streak={streak} daily={daily} liveId={live?.id ?? null} />
+        ) : (
+          <div data-season-hidden>
+            <span aria-hidden className="held-hatch block h-16 rounded-[4px]" />
+            <div className="mt-2 flex items-center justify-between gap-3">
+              <p className="min-w-0 text-[14px] text-muted-foreground">
+                {strip.filter((i) => i.kind === "game" && i.result).length || "No"} games played. Results are hidden.
+              </p>
+              <button
+                type="button"
+                data-show-season
+                onClick={() => showScore(seasonKey(league, team))}
+                className="nd-press inline-flex h-11 flex-none items-center rounded-[3px] px-3.5 text-[14px] font-semibold outline-1 -outline-offset-1 outline-edge focus-visible:outline-2 focus-visible:outline-foreground"
+              >
+                Show the season
+              </button>
+            </div>
+          </div>
+        )}
+      </section>
+  );
 
   return (
     <div data-team-page={`${league}/${team}`}>
-      {/* Who: the lower third, its league (up to its page), record and place; the couch's faces; the fan card under (C2). */}
+      {/* Who (the redesign's piece 3, PFD R8): the plate in the team's own field, its mark and name once, Follow beside it (the one
+          Follow on the screen); the couch's faces and who follows them (the league is named once, in the bar); the fan card under (C2). */}
       <div data-team-head className="pt-2">
-        <TeamPlate name={s.team.name} color={s.team.color} sub={sub} />
-        <div className="mt-2.5 flex min-h-11 items-center gap-2" data-team-follow data-my-team={isMine || undefined}>
+        <TeamPlate
+          league={league}
+          id={team}
+          name={s.team.short}
+          abbr={s.team.abbreviation}
+          color={s.team.color}
+          sub={sub}
+          action={<FollowToggle on={f.on} disabled={!f.ready} onClick={() => void f.toggle()} label={`the ${s.team.short}`} data="team" />}
+        />
+        <div className="mt-1.5 flex min-h-8 items-center gap-2" data-team-follow data-my-team={isMine || undefined}>
+          {/* Who follows them is the couch's read: until it's in, a wordless plate (never "Nobody follows them" as a guess). */}
+          {!f.ready ? (
+            <span aria-hidden className="h-5 w-44 rounded-[2px] bg-secondary" />
+          ) : (
+            <>
           <FollowFaces who={f.followers} />
           <span className="min-w-0 flex-1 text-[13px] leading-snug text-muted-foreground">
             {/* Short when it's only you: the bar's Following already says it (the critique); the line names the others. */}
@@ -278,10 +335,8 @@ function TeamPageBody({ league, team, s, against: firstAgainst, pane = false }: 
               </button>
             )}
           </span>
-          <NavLink href={paths.league(league)} data-team-league className="nd-press flex h-11 flex-none items-center gap-0.5 text-[13px] font-semibold text-foreground">
-            {f.short}
-            <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
-          </NavLink>
+            </>
+          )}
         </div>
         {!pane && solo && f.on && known && (
           <FanCard
@@ -310,113 +365,38 @@ function TeamPageBody({ league, team, s, against: firstAgainst, pane = false }: 
         )}
       </div>
 
-      {/* Round e3y (docs/design-round/e3y-spec.md; the user, 2026-12-13: "I follow the patriots, I can make a game out of just the
-          patriot games"): a game on them, before the season, here and in the Schedule's pane: their next game's games (the draft first,
-          Draft from Both teams or just them), and every game of theirs left. */}
-      {next && (
-        <section data-team-play className={pane ? "mb-5" : "mt-4"}>
-          <SportsLabel>{`Play the ${s.team.short}`}</SportsLabel>
-          <OpenRow
-            data="team-next"
-            title={`Next game · ${versus(next)}${next.at ? ` · ${playWhen(next)}` : ""}`}
-            line="A draft, pick'em, squares or your own"
-            onClick={() => onStart({ kind: "games", games: [next.id] })}
-          />
-          {left > 1 && <OpenRow data="team-left" title={`Every ${s.team.short} game left · ${left}`} line="Pick'em each game, or a draft each week" onClick={() => onStart({ kind: "season" })} />}
-        </section>
+      {/* Play (the redesign's piece 3): On now, Next game, the couch's longer games on it, Start a new game; or the season's over. */}
+      {live || next ? (
+        <TeamPlay league={league} s={s} live={live} next={next} left={left} onStart={onStart} />
+      ) : (
+        <p data-team-over className="mt-5 text-[14px] text-muted-foreground">
+          {lastGame?.at ? `Season over · their last game ${weekday(lastGame.at)}, ${shortDate(lastGame.at)}` : "No games listed for them yet."}
+        </p>
       )}
 
-      {/* Now: the game on now, else the next, as the shared scorebug; Play the next game under it (the one yellow). */}
-      {!pane && <section data-team-now className="mt-4">
-        {nowGame ? (
-          <>
-            {/* Its day here, so the bug's status column says only the time (a day's word overran it: "TOMORROW"). */}
-            <p data-team-now-label className="type-caption mb-2 text-[14px] tracking-[0.05em] text-muted-foreground">{live ? "On now" : !nowGame.at ? "Next game" : dayOf(nowGame.at) === "Today" ? "Today" : `Next game · ${dayOf(nowGame.at)}${/^(Tomorrow|[A-Z][a-z]{2})$/.test(dayOf(nowGame.at)) ? `, ${shortDate(nowGame.at)}` : ""}`}</p>
-            <GameBug g={nowGame} s={s} now={now} />
-            {callEntry && (couchId || solo) && (
-              <CallRow
-                e={callEntry}
-                league={league}
-                calls={solo ? ownCalls : calls}
-                loading={solo ? ownQ.isLoading : callsQ.isLoading}
-                hidden={!told}
-                meId={meId}
-                couchId={couchId}
-                yellow={callYellow}
-                watchers={watching.filter((w) => w.game === callEntry.m.id)}
-                bare
-              />
-            )}
-          </>
-        ) : (
-          <p data-team-over className="text-[14px] text-muted-foreground">
-            {lastGame?.at ? `Season over · their last game ${weekday(lastGame.at)}, ${shortDate(lastGame.at)}` : "No games listed for them yet."}
-          </p>
-        )}
-        {f.couch && next && <PlayNext g={next} busy={busy} quiet={callYellow} onPlay={(g) => void start({ league, team, games: [g.id], game: "pickem" })} />}
-        {/* C4: the season call, for anyone following them (yours alone, couch or not). */}
-        {f.on && known && <SeasonCallRow league={league} team={lite} season={ownQ.data?.schedules[team] ?? []} call={seasonCall} told={told} now={now} loading={ownQ.isLoading} />}
-      </section>}
+      {/* The team page (not the Schedule's pane): a follower's own call on the game on now or next (C2), and the season call (C4). */}
+      {!pane && (callEntry || (f.on && known)) && (
+        <section data-team-now className="mt-4">
+          {callEntry && (couchId || solo) && (
+            <CallRow
+              e={callEntry}
+              league={league}
+              calls={solo ? ownCalls : calls}
+              loading={solo ? ownQ.isLoading : callsQ.isLoading}
+              hidden={!told}
+              meId={meId}
+              couchId={couchId}
+              yellow={callYellow}
+              watchers={watching.filter((w) => w.game === callEntry.m.id)}
+              bare
+            />
+          )}
+          {f.on && known && <SeasonCallRow league={league} team={lite} season={ownQ.data?.schedules[team] ?? []} call={seasonCall} told={told} now={now} loading={ownQ.isLoading} />}
+        </section>
+      )}
 
       {games.length > 0 && (
         <>
-      {/* The season, graphed: a bar a game by margin (the team's record by week: Standings' note), held while results are hidden. */}
-      <section data-team-season>
-        <SportsLabel aside={told && record ? <span className="type-num text-[14px] font-bold">{[record, streak].filter(Boolean).join(" · ")}</span> : null}>The season</SportsLabel>
-        {!known ? (
-          <div className="h-24 animate-pulse rounded-[4px] bg-card" />
-        ) : !playedAny ? (
-          <p data-season-ahead className="text-[14px] text-muted-foreground">
-            {(() => {
-              const first = games.find((g) => !g.calledOff && g.at);
-              const n = games.filter((g) => !g.calledOff && g.stage !== "post").length;
-              return first?.at ? `${n} games, from ${weekday(first.at)}, ${shortDate(first.at)}. Nothing played yet.` : "Nothing played yet.";
-            })()}
-          </p>
-        ) : told ? (
-          <SeasonStrip items={strip} streak={streak} daily={daily} liveId={live?.id ?? null} />
-        ) : (
-          <div data-season-hidden className="rounded-[4px] bg-card px-3.5 py-3">
-            <p className="text-[14px] text-muted-foreground">
-              {strip.filter((i) => i.kind === "game" && i.result).length || "No"} games played. Results are hidden.
-            </p>
-            <button
-              type="button"
-              data-show-season
-              onClick={() => showScore(seasonKey(league, team))}
-              className="nd-press mt-2 inline-flex h-11 items-center rounded-[3px] px-3.5 text-[14px] font-semibold outline-1 -outline-offset-1 outline-edge focus-visible:outline-2 focus-visible:outline-foreground"
-            >
-              Show the season
-            </button>
-          </div>
-        )}
-      </section>
-
-      {/* Start a game on (step 2.8's rows, approved 2026-11-21): bigger games beside the one yellow. */}
-      {!pane && f.couch && next && (
-        <section>
-          <SportsLabel>Start a game on</SportsLabel>
-          <div data-scopes>
-            <OpenRow data="scope-next" title="The next game" line={`${versus(next)} · a draft, squares or props`} onClick={() => onStart({ kind: "next" })} />
-            <OpenRow
-              data="scope-season"
-              title="Their season"
-              line={`${games.filter((g) => !g.calledOff && !begun(g, now)).length} games left · ${s.team.short} players only`}
-              onClick={() => onStart({ kind: "season" })}
-            />
-            {/* The next series only (P1 in the check: four drew six starts beside the one yellow); a daily sport's schedule carries
-                Start a game on each homestand and road trip. */}
-            {s.series
-              .filter((x) => x.state === "coming" && x.games.length >= 2 && !!x.from && Date.parse(x.from) - now < 14 * 86_400_000)
-              .slice(0, 1)
-              .map((x) => (
-                <OpenRow key={x.games.join()} data="series" title={x.name} line={`${x.games.length} games · both teams' players`} onClick={() => onStart({ kind: "games", games: x.games })} />
-              ))}
-          </div>
-        </section>
-      )}
-      {/* C2: the couch's games on this team's next game (by their maker, Join or Open); its call and rivalry are the rows above. */}
-      {!pane && f.couch && next && <TeamCouchGames league={league} short={s.team.short} next={next} now={now} skip={new Set(calls.map((c) => c.leagueId))} />}
       {/* C4, solo: more on the team, your own games (a draft against computer players, or any game on their season); the couch last. */}
       {!pane && solo && next && (
         <section data-team-more>
@@ -448,6 +428,7 @@ function TeamPageBody({ league, team, s, against: firstAgainst, pane = false }: 
         onGame={onGame}
         onStart={onStart}
         canStart={!!f.couch}
+        season={season}
       />
         </>
       )}
@@ -457,69 +438,93 @@ function TeamPageBody({ league, team, s, against: firstAgainst, pane = false }: 
 }
 
 
-/** The couch's games on a team's next game (C2: "his games on the team's page"): a season, series or one-game game that covers it,
- *  by its maker, with Join or Open, as the game's sheet lists them (B4). A call's and a rivalry's games are left out (`skip`). */
-function TeamCouchGames({ league, short, next, now, skip }: { league: string; short: string; next: Game; now: number; skip: Set<string> }) {
-  const home = useHome().data;
-  const couch = useCurrentCouch(home);
+/** A heading in the team's play part: condensed caps, quiet (the rows carry it: PFD R7). */
+const PlayHead = ({ children, first = false }: { children: string; first?: boolean }) => (
+  <h3 className={`type-caption mb-2 text-[15px] tracking-[0.04em] text-muted-foreground ${first ? "mt-4" : "mt-6"}`}>{children}</h3>
+);
+
+/**
+ * The team's play part (the redesign's piece 3: docs/design-round/piece3-intent.md 3b, piece3-pfd.md R8, piece3-shape.md "The team
+ * pane"), the same on the team page and the Schedule's team pane: On now while one of theirs is on; Next game, the first not started,
+ * as the one matchup form (the couch's faces under the side each took in its Who wins), opening the matchup, where a team is the
+ * pick; the couch's longer games on that game (Play's rows: those that take you, faces and "N playing", then yours with your pick),
+ * opening their pages; then Start a new game on their next game or their games left. Nothing here picks or joins, nothing is yellow,
+ * and until the couch's reads are in the rows' places hold wordless plates (never "No picks yet" as a guess).
+ */
+function TeamPlay({ league, s, live, next, left, onStart }: { league: string; s: TeamSchedule; live: Game | null; next: Game | null; left: number; onStart: (w: StartWhen) => void }) {
   const nav = useNav();
-  const [joining, setJoining] = useState<JoinGame | null>(null);
-  const couchGames = useCouchGames(couch?.id ?? null, !!couch).data?.games ?? [];
-  const seasons = useGameSeasons(league, next.id).data?.seasons ?? [];
-  const covering = couchGames.filter((c) => {
-    if (c.ended || !c.seasonId || skip.has(c.leagueId)) return false;
-    const at = seasons.find((x) => x.seasonId === c.seasonId);
-    if (!at) return false;
-    const from = c.span?.from ?? c.start ?? 1;
-    const to = c.span?.to ?? Infinity;
-    return at.episode >= from && at.episode <= to;
-  });
-  if (!couch || !covering.length) return null;
-  const moveOf = (c: JoinGame) => home?.moves.find((m) => m.leagueId === c.leagueId) ?? null;
+  const now = useNow();
+  const couch = useCurrentCouch(useHome().data);
+  const nextWho = useWhoWins(next ? league : null, next?.id ?? null);
+  const liveWho = useWhoWins(live ? league : null, live?.id ?? null);
+  const liveScore = useGameScore(live ? { ...asRow(live), league } : null);
+  // The longer games' art: the couch's games read (Play's own; one read, kept a minute).
+  const cg = useCouchGames(couch?.id ?? null, !!couch && !!next);
+  const team = { id: s.team.id, short: s.team.short };
+  const open = (m: FindMatchup) => nav.push(paths.matchup(m.league, m.event));
+  if (!nextWho.ready || !liveWho.ready || (!!couch && !!next && cg.isLoading))
+    return (
+      <section aria-busy data-team-play="loading" className="flex flex-col">
+        <span aria-hidden className="mt-4 block h-[18px] w-24 rounded-[2px] bg-secondary" />
+        <span aria-hidden className="mt-2 block h-[100px] animate-pulse rounded-[2px] bg-secondary" />
+        <span aria-hidden className="mt-2 block h-[60px] animate-pulse rounded-[2px] bg-secondary" />
+      </section>
+    );
+  // The couch's games over several real games that hold the next one: those that take you first, then yours; closed ones aren't offered.
+  const longer = (next ? nextWho.games : []).filter((x) => x.games > 1 && !x.join.ended);
+  const rows = [...longer.filter((x) => joinable(x.join) && !x.join.lockedDown), ...longer.filter((x) => x.you.playing)];
+  const art = new Map((cg.data?.seasons ?? []).map((x) => [x.seasonId, x.artUrl]));
+  const shortOf = (id: string) => (id === s.team.id ? s.team.short : next?.opponent?.id === id ? next.opponent.short : null);
   return (
-    <section data-team-couch-games={covering.length}>
-      <SportsLabel>Games on the {short}</SportsLabel>
-      {covering.slice(0, 3).map((c) => (
-        <CouchGameRow
-          key={c.leagueId}
-          c={c}
-          started={begun(next, now)}
-          spans={!(c.span && c.span.from === c.span.to)}
-          move={moveOf(c)?.text ?? null}
-          joinBelow={false}
-          onOpen={() => nav.push(paths.gamePage(c.seasonId!, c.leagueId))}
-          onJoin={() => (joinable(c) ? setJoining(c) : nav.push(paths.gamePage(c.seasonId!, c.leagueId)))}
-        />
-      ))}
-      {covering.length > 3 && <p className="mt-2 text-[13px] text-muted-foreground">+{covering.length - 3} more on the Games tab · {couchName(covering[3])}</p>}
-      <JoinGameSheet couchId={couch.id} game={joining} onOpenChange={(o) => !o && setJoining(null)} />
+    <section data-team-play>
+      {live && (
+        <div data-team-on-now>
+          <PlayHead first>On now</PlayHead>
+          <MatchupRows data="team-now" items={[teamGameMatchup(league, team, live, liveWho.picks, { started: true, held: !liveScore.open })]} onOpen={open} />
+        </div>
+      )}
+      {next && (
+        <div data-team-play-next>
+          <PlayHead first={!live}>Next game</PlayHead>
+          {next.opponent ? (
+            <MatchupRows data="team-next" items={[teamGameMatchup(league, team, next, nextWho.picks)]} onOpen={open} />
+          ) : (
+            // A game whose opponent isn't set yet (a playoff to be decided): its day, and nothing to open.
+            <p className="text-[14px] text-muted-foreground">{next.at ? `${dayOf(next.at)} · opponent to be decided` : "Opponent to be decided"}</p>
+          )}
+        </div>
+      )}
+      {rows.length > 0 && (
+        <div data-team-longer className="mt-2">
+          {rows.map((x) => (
+            <PlayGameRow
+              key={x.leagueId}
+              g={x.join}
+              now={now}
+              onClick={() => nav.push(paths.gamePage(x.seasonId, x.leagueId))}
+              start={<ShowArt seasonId={`team-play-${x.leagueId}`} artUrl={art.get(x.seasonId) ?? null} name={x.join.on?.what ?? x.join.name} bare className="size-11 flex-none rounded-[3px]" />}
+              under={
+                x.you.playing && x.you.pick && shortOf(x.you.pick) ? (
+                  <span className="mt-0.5 flex items-center gap-1.5 text-[13.5px] font-semibold">
+                    <TeamMark abbr={shortOf(x.you.pick)!.slice(0, 3)} color={x.you.pick === s.team.id ? s.team.color : next?.opponent?.color} size="xs" team={teamKeyOf(league, x.you.pick)} />
+                    <span className="type-caption text-[11px] tracking-[0.08em]">Your pick</span>
+                    <span className="truncate">{shortOf(x.you.pick)}</span>
+                  </span>
+                ) : undefined
+              }
+            />
+          ))}
+        </div>
+      )}
+      {next && (
+        <div data-team-start>
+          <PlayHead>Start a new game</PlayHead>
+          <OpenRow data="team-next" title="Their next game" onClick={() => onStart({ kind: "games", games: [next.id] })} />
+          {left > 1 && <OpenRow data="team-left" title={`Their ${left} games left`} onClick={() => onStart({ kind: "season" })} />}
+        </div>
+      )}
     </section>
   );
-}
-
-/** Play the next game: Pick'em on it, one tap, its line naming the game (so with a game on above it, there's no doubt which). */
-/** A game's day and time, short: "Tue 12:54 PM", "Today 8:15 PM", "Dec 22, time to be set". */
-function playWhen(g: Game): string {
-  const d = g.at ? dayOf(g.at) : null;
-  const day = !g.at ? "time to be set" : /,/.test(d!) ? shortDate(g.at) : d!;
-  return !g.at ? day : timeOf(g.at, g.tbd) === "TBD" ? `${day}, time to be set` : `${day} ${clockOf(g.at)}`;
-}
-
-function PlayNext({ g, busy, quiet, onPlay }: { g: Game; busy: boolean; quiet?: boolean; onPlay: (g: Game) => void }) {
-  // The game first, then a short day (a weekday within the week, else the date), so the line holds one line at 390 (the check).
-  const d = g.at ? dayOf(g.at) : null;
-  const day = !g.at ? "time to be set" : /,/.test(d!) ? shortDate(g.at) : d!;
-  const when = !g.at ? day : timeOf(g.at, g.tbd) === "TBD" ? `${day}, time to be set` : `${day} ${clockOf(g.at)}`;
-  const title = d === "Today" ? "Play the game tonight" : "Play the next game";
-  const line = `Pick'em ${versus(g)} · ${when} · tells the couch`;
-  // C2: outlined while your own call on this game is the page's yellow.
-  if (quiet)
-    return (
-      <div className="mt-3">
-        <MoreAction data="next" title={title} line={line} onClick={() => !busy && onPlay(g)} />
-      </div>
-    );
-  return <PlayPlate data="next" disabled={busy} title={title} line={line} onClick={() => onPlay(g)} />;
 }
 
 /** The season as a bar a game: up for a win, down for a loss, its height the margin; a tie a tick; to come a faint tick; the bye a
@@ -614,6 +619,8 @@ function Schedule(props: {
   onGame: (g: Game) => void;
   onStart: (w: StartWhen) => void;
   canStart: boolean;
+  /** The season (its graph, or the held line with Show the season), under the schedule's head. */
+  season?: ReactNode;
 }) {
   const { league, s, games, byes, daily, now, against, onAgainst, onGame, onStart, canStart } = props;
   // A daily sport opens on its month (the calendar, the month's list under it: casual-r1-spec.md "Schedule"); football on its list.
@@ -800,6 +807,7 @@ function Schedule(props: {
           <OpenRow data="scope-rival" title={`Every ${chosen.short} game`} line={`${chosen.left} left · ${chosen.short} and ${s.team.short} players`} onClick={() => onStart({ kind: "meetings", against: chosen.id })} />
         </div>
       )}
+      {!against && props.season}
       {view === "month" && daily ? (
         <MonthView games={shownGames} series={props.s.series} league={league} focus={focus} now={now} told={props.told} recorded={props.recorded} onGame={onGame} under={(m) => (months.has(m) ? monthBlock(m, false) : null)} />
       ) : (
