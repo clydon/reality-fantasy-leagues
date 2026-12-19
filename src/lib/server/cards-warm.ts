@@ -23,7 +23,8 @@ import { seasonSchedules } from "./schedule";
 //     in flight for looks.ts QUIET_MS, and each making pauses between its steps while one is; a look that asks for a card being made waits
 //     for that making instead of making it again (and it runs at once). A card a look has made since is skipped. Then it stops.
 // One line logged at the end: how many made and how long, and how much of it waited for looks. CARDS_WARM=off turns it off; it runs only
-// under `next start` (production, and a production build on this machine) unless CARDS_WARM=on, and only where a screen reads cards.
+// under `next start` (production, and a production build on this machine) unless CARDS_WARM=on, and only where a screen reads cards; it
+// loads only once the start has been quiet a moment (cards-warm-start.ts).
 
 /** How far back someone's last look counts. */
 const WARM_DAYS = 14;
@@ -85,9 +86,10 @@ export async function warmCards(o: { db?: Queryable; days?: number; leagues?: st
       GROUP BY k.user_id ORDER BY max(s.last_seen_at) DESC`,
     [ENGINE, CARDS_FORMAT, days, leagues]
   );
+  // A season at a time: one person's marks on every season at once read every game of theirs, a piece too big to wait behind.
   for (const p of people) {
     try {
-      await background(() => seasonSchedules(p.seasons).then((s) => seasonMarks(p.user_id, p.seasons, s)));
+      for (const season of p.seasons) await background(() => seasonSchedules([season]).then((s) => seasonMarks(p.user_id, [season], s)));
       did.marks++;
     } catch (e) {
       console.error("[cards] warming a person's marks:", e);
@@ -122,18 +124,19 @@ export async function warmCards(o: { db?: Queryable; days?: number; leagues?: st
     // Home's part alone of a finished game: served whatever engine made it.
     if (c.final && !parts.size) continue;
     try {
-      // A look may have made it since this list was read.
-      const { rows: now } = await db.query(
-        "SELECT 1 FROM game_cards WHERE league_id = $1 AND seat = $2 AND mark = $3 AND engine = $4 AND format = $5 AND (next_at IS NULL OR next_at > now())",
-        [c.league_id, c.seat, c.mark, ENGINE, CARDS_FORMAT]
-      );
-      if (now.length) {
-        did.fresh++;
-        continue;
-      }
-      const got = await background(() => warmCard(c.league_id, c.seat, c.mark, parts));
+      const got = await background(async () => {
+        // A look may have made it since this list was read: looked at once no request is in flight, and a making that ends after the
+        // look counts too (warmCard's `since`).
+        const since = Date.now();
+        const { rows: now } = await db.query(
+          "SELECT 1 FROM game_cards WHERE league_id = $1 AND seat = $2 AND mark = $3 AND engine = $4 AND format = $5 AND (next_at IS NULL OR next_at > now())",
+          [c.league_id, c.seat, c.mark, ENGINE, CARDS_FORMAT]
+        );
+        return now.length ? ("fresh" as const) : warmCard(c.league_id, c.seat, c.mark, parts, since);
+      });
       if (got === "made") did.made++;
       else if (got === "busy") did.busy++;
+      else if (got === "fresh") did.fresh++;
       else did.leftOut++;
     } catch (e) {
       console.error(`[cards] warming ${c.league_id} seat ${c.seat || "-"}:`, e);
@@ -147,13 +150,11 @@ export async function warmCards(o: { db?: Queryable; days?: number; leagues?: st
 let started = false;
 
 /**
- * The warm-up as the server starts (instrumentation.ts, after the versions' switch): once a process, under `next start` unless
- * CARDS_WARM=off (or anywhere with CARDS_WARM=on), and only where the versions are on and a screen reads cards (on or shadow). Never
- * thrown: logged.
+ * The warm-up as the server starts (cards-warm-start.ts, once the start is quiet; it says when and whether): once a process, and only where
+ * the versions are on and a screen reads cards (on or shadow). Never thrown: logged.
  */
 export async function warmAfterStart(): Promise<void> {
-  const setting = (process.env.CARDS_WARM ?? "").trim().toLowerCase();
-  if (started || setting === "off" || (process.env.NODE_ENV !== "production" && setting !== "on")) return;
+  if (started) return;
   started = true;
   try {
     const screens = ["CARDS_HOME", "CARDS_HUB", "CARDS_SPORTS", "CARDS_GAMES", "CARDS_EPISODES", "CARDS_PAGE"];

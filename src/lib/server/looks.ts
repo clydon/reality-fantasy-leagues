@@ -6,30 +6,37 @@ import { AsyncLocalStorage } from "node:async_hooks";
 // the background (`inBackground`) pauses at its steps while one is (yieldToLooks: between a game's settle, its state read and each part,
 // never inside a write), unless a request waits on that making itself (`promote`): then it runs as a look's own making would.
 //
-// One server process: a count in memory. A second server would count its own requests only, and its background work would slow the other's
-// looks on a shared core; production runs one (docs/DEPLOY.md).
+// One server process: a count in memory, kept on the process itself (globalThis), not this module: a production build bundles
+// instrumentation.ts (which starts the warm-up) apart from the routes, each with its own copy of this module, and the warm-up must see the
+// routes' requests (the cold-start proof's first runs: it never paused, "0.0 s of it waiting for looks"). A second server would count its
+// own requests only, and its background work would slow the other's looks on a shared core; production runs one (docs/DEPLOY.md).
 
 /** How long after the last request ends background work waits before it goes on. */
 export const QUIET_MS = 2000;
 const POLL_MS = 200;
 
-let inFlight = 0;
-let lastEnded = 0;
+/** The process's count of requests in flight and when the last one ended, and its background work's context, whichever copy of this
+ *  module asks. */
+const shared = ((globalThis as { __gysLooks?: { inFlight: number; lastEnded: number; background: AsyncLocalStorage<Background> } }).__gysLooks ??= {
+  inFlight: 0,
+  lastEnded: 0,
+  background: new AsyncLocalStorage<Background>(),
+});
 
 /** A request has started: the answer ends it (once, however often it's called). */
 export function lookStarted(): () => void {
-  inFlight++;
+  shared.inFlight++;
   let ended = false;
   return () => {
     if (ended) return;
     ended = true;
-    inFlight--;
-    lastEnded = Date.now();
+    shared.inFlight--;
+    shared.lastEnded = Date.now();
   };
 }
 
 /** Whether a request is in flight, or one ended within QUIET_MS. */
-export const looking = () => inFlight > 0 || Date.now() - lastEnded < QUIET_MS;
+export const looking = () => shared.inFlight > 0 || Date.now() - shared.lastEnded < QUIET_MS;
 
 /** A piece of background work: whether a request now waits on it (`promoted`: it runs without pausing), and how long it paused. */
 export interface Background {
@@ -39,15 +46,13 @@ export interface Background {
   wake?: () => void;
 }
 
-const background = new AsyncLocalStorage<Background>();
-
 /** `fn` run as background work (`b`): every yieldToLooks under it pauses while a request is answered, until `b` is promoted. */
 export function inBackground<T>(b: Background, fn: () => Promise<T>): Promise<T> {
-  return background.run(b, fn);
+  return shared.background.run(b, fn);
 }
 
 /** The background work this code runs under, if any. */
-export const backgroundNow = (): Background | undefined => background.getStore();
+export const backgroundNow = (): Background | undefined => shared.background.getStore();
 
 /** A request waits on this background work: it goes on at once and pauses no more. */
 export function promote(b: Background | undefined) {
@@ -78,6 +83,6 @@ export async function untilQuiet(b?: Background): Promise<void> {
 
 /** A step of a card's making: under background work, a pause while a request is answered; under a request's own making, nothing. */
 export async function yieldToLooks(): Promise<void> {
-  const b = background.getStore();
+  const b = shared.background.getStore();
   if (b && !b.promoted) await untilQuiet(b);
 }

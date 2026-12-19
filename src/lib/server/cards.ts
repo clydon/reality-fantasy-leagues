@@ -462,11 +462,15 @@ interface Making {
 // server making them a fourth time. A card is made by one making at a time now: a request that misses a card being made waits for that
 // making (madeShared). One server process: a map in memory is enough. A second server would need the same across processes: a lock the
 // database holds by game and seat (pg_advisory_xact_lock of their hash, taken around the making, the card read again once it's held), or
-// a row of makings in flight the others wait on.
-const makings = new Map<string, Making>();
-// When each card's last making finished, by the same key: a request whose look at the kept cards came just before a making kept its card
-// reads them again, rather than making it a second time (madeShared's `raced`). The oldest let go past FINISHED.
-const finished = new Map<string, number>();
+// a row of makings in flight the others wait on. Kept on the process itself (globalThis), not this module: a production build bundles
+// instrumentation.ts (which starts the warm-up, cards-warm.ts) apart from the routes, each with its own copy of this module, and a look
+// must find the warm-up's makings and the warm-up the looks' (the cold-start proof's first runs: neither saw the other's).
+// When each card's last making finished, by the same key (`finished`): a request whose look at the kept cards came just before a making
+// kept its card reads them again, rather than making it a second time (madeShared's `raced`). The oldest let go past FINISHED.
+const { makings, finished } = ((globalThis as { __gysMakings?: { makings: Map<string, Making>; finished: Map<string, number> } }).__gysMakings ??= {
+  makings: new Map(),
+  finished: new Map(),
+});
 const FINISHED = 5000;
 /** How many cards are being made now (the checks'). */
 export const makingNow = () => makings.size;
@@ -567,11 +571,13 @@ async function madeShared(wants: Want[], o: Reading, screen: Screen, readAt: num
  * One kept card made again as a look would make it, with these parts (cards-warm.ts: the cards a release made stale, before anyone looks):
  * at its own mark, settled first, its sheet said where it's kept, and kept. Registered as any making is, so a look that asks for it while
  * it's made waits for it (and promotes it, cards-warm.ts runs it as background work) rather than making it beside it; "busy" where a look
- * is making it already. "left out" where it couldn't be made (logged, as a look's making logs it).
+ * is making it already, "fresh" where a making of it finished at or after `since` (the warm-up's look at whether it's still stale), "left
+ * out" where it couldn't be made (logged, as a look's making logs it).
  */
-export async function warmCard(leagueId: string, seat: string, mark: number, parts: ReadonlySet<Screen>): Promise<"made" | "busy" | "left out"> {
+export async function warmCard(leagueId: string, seat: string, mark: number, parts: ReadonlySet<Screen>, since = Infinity): Promise<"made" | "busy" | "fresh" | "left out"> {
   const key = `rw|${pairKey(leagueId, seat)}`;
   if (makings.has(key)) return "busy";
+  if ((finished.get(key) ?? -Infinity) >= since) return "fresh";
   const w: Want = { leagueId, seat, markOf: () => mark };
   const made = await startMaking([w], () => key, () => makeCards([w], {}, parts, "kept"), parts);
   return made.has(pairKey(leagueId, seat)) ? "made" : "left out";
