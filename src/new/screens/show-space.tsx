@@ -408,6 +408,15 @@ function ReadOnlyMenu() {
   );
 }
 
+/** The couch's people on the show: the space read's, else, until it's in, the home read's couch (its members' shared marks, guard.ts
+ *  visibleFollows), which says the same, so what's laid out from it doesn't move when the space lands. Who plays where isn't in the
+ *  home's (no one counts as playing without sharing until the space says so). */
+export function couchPeople(show: ShowData, meId: string): ShowData["people"] {
+  const seasonId = show.header?.seasonId ?? null;
+  if (show.people || !seasonId || !show.couch) return show.people;
+  return show.couch.members.map((m) => ({ userId: m.userId, name: m.name, role: m.role, watching: m.watching.includes(seasonId), seen: m.userId === meId ? null : (m.at?.[seasonId] ?? null), playing: [] }));
+}
+
 /** Tonight's couch line: who's on this show with you, and how many games; on a show with no game here, who on the couch
  *  watches it (the mock's "2 on the couch watch"), "Streaming" on a season that drops at once (step 14), and "Not a game yet"
  *  on a show nobody's set up. */
@@ -417,15 +426,9 @@ function CouchLine({ show }: { show: ShowData }) {
   const watchers = games ? null : (show.people ?? []).filter((p) => p.watching || p.playing.length);
   const faces = watchers ?? show.people;
   // Where everyone is (the user's pick B, 2026-11-01): once anyone else here shares how far they are and something has aired,
-  // the faces move into the numbered line under this one (WhereLine). Until the space read is in, the home read's couch says the
-  // same (its members' shared marks, guard.ts visibleFollows), so the header doesn't grow under you when it lands.
+  // the faces move into the numbered line under this one (WhereLine), from couchPeople, so the header doesn't grow under you.
   const seasonId = show.header?.seasonId ?? null;
-  const people: ShowData["people"] =
-    show.people ??
-    (seasonId && show.couch
-      ? show.couch.members.map((m) => ({ userId: m.userId, name: m.name, role: m.role, watching: m.watching.includes(seasonId), seen: m.userId === me.id ? null : (m.at?.[seasonId] ?? null), playing: [] }))
-      : null);
-  const { known, quiet } = marksOf(people, { id: me.id, name: me.name, seen: knownMark(show) });
+  const { known, quiet } = marksOf(couchPeople(show, me.id), { id: me.id, name: me.name, seen: knownMark(show) });
   const where = !show.readOnly && !show.solo && !!show.couch && !!seasonId && show.latestAired > 0 && known.some((w) => !w.you);
   const pace: Pace = { aired: show.latestAired, total: show.header?.episodeCount ?? 0, ownPace: show.ownPace };
   return (

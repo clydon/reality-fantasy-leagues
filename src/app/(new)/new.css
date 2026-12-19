@@ -1106,6 +1106,11 @@ html[data-nav="right"] .nd-dock {
   [data-arrive] [data-ruler-chip="live"] {
     animation: nd-ep-rise 320ms cubic-bezier(0.16, 1, 0.3, 1) 300ms both;
   }
+  /* Tonight's timeline: a column of faces walks in from the start to its mark as it comes (progress.tsx; --walk is the way back to
+     the start), by transform alone so nothing around it moves (BACKLOG 532). */
+  .nd-face-walk {
+    animation: nd-face-walk 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
   [data-arrive] [data-ruler-run] {
     transform-origin: left center;
     animation: nd-ep-draw 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
@@ -1271,5 +1276,10 @@ html[data-nav="right"] .nd-dock {
   .rc-fetch {
     width: 100%;
     opacity: 0.5;
+  }
+}
+@keyframes nd-face-walk {
+  from {
+    transform: translateX(var(--walk, 0px));
   }
 }

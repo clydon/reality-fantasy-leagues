@@ -1,12 +1,12 @@
 "use client";
 
 import { epName } from "@/lib/game/show-words";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { ChevronRight } from "lucide-react";
 import { airTime, calmWhen, justAired, ticks } from "../clock";
 import { openCouchSheet } from "../couch/couch-sheets";
 import { knownMark, marksOf, type Where } from "../couch/where";
-import { episodesOf, openWhere, seasonOver, type ShowData } from "../screens/show-space";
+import { couchPeople, episodesOf, openWhere, seasonOver, type ShowData } from "../screens/show-space";
 import { useMe } from "../session";
 import { Avatar, useNow } from "../ui/bars";
 import { isRequired } from "./moves";
@@ -162,9 +162,12 @@ export function ProgressControl({
   const seasonId = show.header?.seasonId ?? "";
   const couchId = show.readOnly ? null : (show.couch?.id ?? null);
   const seen = knownMark(show);
-  // The couch's faces come with the rest of the page, never before it: they'd grow the ruler and move the placeholder under it, a
-  // frame before the buttons take its place (the user's review, 2026-12-18: the page appears once). Yours stands from the start.
-  const { known, quiet } = marksOf(ready ? show.people : null, { id: me.id, name: me.name, seen });
+  // The couch's faces come with the rest of the page, never before it (the user's review, 2026-12-18: the page appears once); yours
+  // stands from the start. Their place is held from the first frame (BACKLOG 532: they grew the ruler as the page came whole, the
+  // track dropping 44 px), laid out from the couch as it's known then (couchPeople: Home's read until the show's is in).
+  const people = couchPeople(show, me.id);
+  const layout = marksOf(people, { id: me.id, name: me.name, seen });
+  const { known, quiet } = marksOf(ready ? people : null, { id: me.id, name: me.name, seen });
   // Who's watching now (the user's pick: on the timeline): each face stands halfway into the episode they're watching, ringed live.
   const watchCard = useWatchCard(show.header?.seasonId ?? null, show.readOnly ? null : (show.couch?.id ?? null), !!startCard && startCard.kind !== "early" && !show.solo);
   const watching = new Map((startCard && startCard.kind !== "early" ? (watchCard.data?.now ?? []) : []).map((w) => [w.userId, w.episode] as const));
@@ -174,7 +177,9 @@ export function ProgressControl({
   const aired = show.airedKnown ? Math.min(show.latestAired, total) : Math.min(seen ?? 0, total);
   const others = known.filter((w) => !w.you).length;
   const onRuler = !show.solo && (others > 0 || quiet.length > 0);
-  const ruler = known.length > 0 && show.latestAired + (up ? 1 : 0) > 0;
+  const ruler = layout.known.length > 0 && show.latestAired + (up ? 1 : 0) > 0;
+  // The tallest column of faces the couch will stand in (by marks alone: someone watching along only ever splits a column).
+  const room = Math.min(4, Math.max(1, ...layout.known.map((w) => layout.known.filter((o) => o.seen === w.seen).length)));
   const openWhereAll = () => (couchId && seasonId ? openCouchSheet({ kind: "where", couchId, seasonId }) : openWhere(show, openReveal));
   // Behind on an airing show, the control's line asks about the next episode (step-through.tsx: one at a time, the user's pick A).
   const latest = show.latestAired;
@@ -259,11 +264,15 @@ export function ProgressControl({
         >
           <span className="min-w-0">
             {words.mark && <b className="block text-[16px] font-bold leading-tight">{words.mark}</b>}
-            {words.next && (
+            {words.next ? (
               <span data-progress-next className="mt-0.5 flex items-center gap-1.5 text-[14px] leading-tight text-white/85">
                 {words.live && <i className="size-2 flex-none animate-pulse rounded-full bg-live" aria-hidden />}
                 {words.next}
               </span>
+            ) : (
+              // What's next comes under your mark once the page is whole, or never (the card says it): its line is held either way, so
+              // your mark stands still (BACKLOG 532: it rose 10 px as the line came).
+              words.mark && <span aria-hidden className="mt-0.5 block text-[14px] leading-tight">&nbsp;</span>
             )}
           </span>
           {words.mark && <ChevronRight className="size-[18px] flex-none self-start text-white/85" aria-hidden />}
@@ -281,6 +290,8 @@ export function ProgressControl({
           live={up?.live ? up.number : null}
           words={show.words}
           couch={onRuler}
+          room={room}
+          couchRoom={!show.solo}
           onOpen={openWhereAll}
           mine={mineOut}
           yourEp={seen != null && seen >= 1 ? seen : null}
@@ -378,6 +389,8 @@ function Ruler({
   live,
   words,
   couch,
+  room = 1,
+  couchRoom = false,
   onOpen,
   mine = null,
   yourEp = null,
@@ -397,6 +410,10 @@ function Ruler({
   live: number | null;
   words: ShowData["words"];
   couch: boolean;
+  /** How tall a column of faces to hold room for from the first frame (the couch's, before its faces show: BACKLOG 532). */
+  room?: number;
+  /** Hold the Where everyone is line's place (a couch with others on it), its words or not. */
+  couchRoom?: boolean;
   onOpen: () => void;
   /** Your mark while behind (step-through.tsx): the run from it to the latest aired is drawn dashed (out, unseen). */
   mine?: number | null;
@@ -414,11 +431,6 @@ function Ruler({
   /** Each person's colour, the games' (people-look.tsx usePeopleLook). */
   colour?: (id: string) => string;
 }) {
-  const [placed, setPlaced] = useState(false);
-  useEffect(() => {
-    const id = requestAnimationFrame(() => setPlaced(true));
-    return () => cancelAnimationFrame(id);
-  }, []);
   // The ruler's width, read before it's painted, so its chips stand clear of each other from the first frame (ruler-chips.ts).
   const box = useRef<HTMLSpanElement>(null);
   const [width, setWidth] = useState(0);
@@ -438,7 +450,11 @@ function Ruler({
     byMark.set(k, [...(byMark.get(k) ?? []), w]);
   }
   const stacks = [...byMark.entries()].map(([seen, people]) => ({ seen, people: [...people.filter((p) => p.you), ...people.filter((p) => !p.you)] }));
-  const tall = Math.min(4, Math.max(...stacks.map((s) => s.people.length)));
+  // The room held is never given back in a visit: a column that shrank, or a guess that ran tall, leaves the track where it stood.
+  const want = Math.max(room, Math.min(4, Math.max(1, ...stacks.map((s) => s.people.length))));
+  const [held, setHeld] = useState(want);
+  if (want > held) setHeld(want);
+  const tall = Math.max(held, want);
   // Which ticks carry a number: the live or next one first, then the first and every second or fifth (an even run), then the last
   // and the latest aired, each kept only with room beside the ones already chosen (a 31-episode season's 30 and 31 never touch).
   const every = total > 14 ? 5 : total > 8 ? 2 : 1;
@@ -527,16 +543,18 @@ function Ruler({
           </span>
         );
       })}
-      {stacks.map(({ seen, people }) => {
+      {width > 0 && stacks.map(({ seen, people }) => {
         const shown = people.slice(0, 3);
         const more = people.length - shown.length;
+        // Each column walks in from the start to its mark as it comes (yours with the ruler, the couch's with the page), by transform
+        // alone, so nothing else moves; a mark that changes later slides there.
         return (
           <span
             key={seen}
             data-ruler-mark={seen}
-            className="absolute flex -translate-x-1/2 flex-col-reverse items-center transition-[left] duration-[320ms] ease-[cubic-bezier(.16,1,.3,1)] motion-reduce:transition-none"
+            className="nd-face-walk absolute -ml-[14px] flex flex-col-reverse items-center transition-[left] duration-[320ms] ease-[cubic-bezier(.16,1,.3,1)] motion-reduce:transition-none"
             // Yours stands in front: on a long season the next mark's faces sit over it otherwise (the critique).
-            style={{ left: `${(placed ? at(seen, total) : 0) * 100}%`, bottom: 26, zIndex: people.some((p) => p.you) ? 2 : 1 }}
+            style={{ left: `${at(seen, total) * 100}%`, bottom: 26, zIndex: people.some((p) => p.you) ? 2 : 1, ["--walk" as string]: `${-at(seen, total) * width}px` }}
           >
             {shown.map((w, i) => (
               <span
@@ -584,7 +602,8 @@ function Ruler({
       <button type="button" data-ruler-open onClick={onOpen} aria-label={`Where everyone is: ${label}`} className="absolute inset-0 rounded-[4px]" />
       <span data-ruler-body className="pointer-events-none relative block">
         {body}
-        {couch && <span className="mt-1 flex items-center justify-end gap-1 text-[14px] font-semibold text-white/85">{everyone}</span>}
+        {/* Its place held on a couch from the first frame; its words come with the couch's faces (BACKLOG 532). */}
+        {(couch || couchRoom) && <span className="mt-1 flex h-5 items-center justify-end gap-1 text-[14px] font-semibold leading-5 text-white/85">{everyone}</span>}
       </span>
       {doors.length > 0 && (
         <span className="pointer-events-none absolute inset-x-[18px] top-0" style={{ height: face + lift + 26 }}>

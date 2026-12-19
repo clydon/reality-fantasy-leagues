@@ -26,7 +26,8 @@
 // [data-wait] element (show/wait-bar.tsx: Tonight's "Loading what's next…") is left out of the record.
 // Tonight appears once, whole (the user's review, 2026-12-18): a frame on Tonight with what sits under its control (the start card, the
 // up-next card, the strip: [data-under-control]) on screen while Tonight's own sections are still held is two waves, and fails the
-// journey too. games-tonight (the tab bar from Games) and again-tonight (back to Home from Games, then the show again with no bumper, as
+// journey too. So does Tonight's mark line, the timeline's track or its foot moving once on the page (BACKLOG 532: by layout, so
+// the bumper's transforms aren't a move). games-tonight (the tab bar from Games) and again-tonight (back to Home from Games, then the show again with no bumper, as
 // with motion off or a link) are the ways an earlier "whole" could have shown them early (the third review, 2026-12-18, finding 2).
 // `--world=pace` runs it on pace-night-fixture.js's world (casey behind on an airing show, every game at their own pace, every
 // move in), `--world=watcher` on the same world with no games of casey's (a watcher: follows the show, up to Ep 3, plays nothing;
@@ -81,8 +82,26 @@ function recorder() {
     }
     return out;
   };
+  // Where Tonight's header parts stand (BACKLOG 532): your mark's line, the timeline's track and its foot, by layout (offsets, so the
+  // bumper's and the arrival's transforms aren't a move). Logged whenever one of them changes.
+  const places = [];
+  window.__flash.places = places;
+  const layoutY = (el) => {
+    if (!el || !el.offsetParent) return null;
+    let y = 0;
+    for (let e = el; e; e = e.offsetParent) y += e.offsetTop;
+    return y;
+  };
+  const foot = (el) => (layoutY(el) == null ? null : layoutY(el) + el.offsetHeight);
+  let lastPlace = "";
   const frame = () => {
     if (document.body) {
+      const place = { mark: layoutY(document.querySelector("[data-progress]:not([data-progress-compact]) [data-progress-mark] b")), run: layoutY(document.querySelector("[data-ruler-run]")), foot: foot(document.querySelector("[data-ruler]")) };
+      const pk = JSON.stringify(place);
+      if (pk !== lastPlace) {
+        lastPlace = pk;
+        places.push({ t: Math.round(performance.now()), path: location.pathname, ...place });
+      }
       const lines = visibleText();
       const key = lines.join("\n");
       if (key !== last) {
@@ -100,7 +119,17 @@ function recorder() {
   requestAnimationFrame(frame);
   try {
     new PerformanceObserver((list) => {
-      for (const e of list.getEntries()) if (!e.hadRecentInput) shifts.push({ t: Math.round(e.startTime), value: e.value });
+      for (const e of list.getEntries()) if (!e.hadRecentInput)
+          shifts.push({
+            t: Math.round(e.startTime),
+            value: e.value,
+            // What moved, for the reader (a tag and its data- or class names, and how far): saved to <--shots>/<journey>/places.json.
+            from: (e.sources || []).map((x) => {
+              const n = x.node && x.node.nodeType === 1 ? x.node : x.node?.parentElement;
+              const at = n ? `${n.tagName.toLowerCase()}${[...n.attributes].filter((a) => a.name.startsWith("data-")).map((a) => `[${a.name}]`).join("")}.${String(n.className || "").split(" ").slice(0, 3).join(".")}` : "?";
+              return `${at} ${Math.round(x.previousRect.y)}->${Math.round(x.currentRect.y)}`;
+            }),
+          });
     }).observe({ type: "layout-shift", buffered: true });
   } catch {}
 }
@@ -216,25 +245,36 @@ function analyse(log, endPath) {
       await settle(page);
       if (dir && frameTimes.length) await page.screenshot({ path: path_.join(dir, "loaded.png") });
       if (cdp) await cdp.send("Page.stopScreencast").catch(() => {});
-      const { log, shifts } = await page.evaluate(() => window.__flash);
+      const { log, shifts, places } = await page.evaluate(() => window.__flash);
       const path = new URL(page.url()).pathname;
       const within = log.filter((x) => x.t >= startAt);
       const { flashes, frames } = analyse(within, endPath?.(path) ?? path);
       const cls = shifts.filter((s) => s.t >= startAt).reduce((a, s) => a + s.value, 0);
       const waves = within.filter((x) => x.wave);
+      // Tonight's mark line and timeline never move once they're on the page (BACKLOG 532): each part's first place is its place.
+      const moved = [];
+      const endP = endPath?.(path) ?? path;
+      for (const k of ["mark", "run", "foot"]) {
+        const seen = places.filter((x) => x.t >= startAt && x.path === endP && x[k] != null);
+        const first = seen[0];
+        const off = first && seen.find((x) => Math.abs(x[k] - first[k]) > 0.5);
+        if (off) moved.push(`${{ mark: "the mark line", run: "the timeline's track", foot: "the timeline's foot" }[k]} moved ${Math.round(off[k] - first[k])} px at ${Math.round(off.t - startAt)} ms`);
+      }
       const detail = [
         ...flashes.map((x) => `shown ${Math.round(x.from - startAt)}-${Math.round(x.to - startAt)} ms, then gone: "${x.line.slice(0, 90)}"`),
         waves.length ? `two waves: what's under the control on screen before Tonight's own sections, ${waves.length} frames from ${Math.round(waves[0].t - startAt)} ms` : "",
         cls >= 0.1 ? `layout shift ${cls.toFixed(3)}` : "",
+        ...moved,
         ...errors,
       ].filter(Boolean);
-      check(!flashes.length && !waves.length && cls < 0.1 && !errors.length, `${name}: ${frames} frames to ${path}, layout shift ${cls.toFixed(3)}`, detail.join("\n"));
+      check(!flashes.length && !waves.length && !moved.length && cls < 0.1 && !errors.length, `${name}: ${frames} frames to ${path}, layout shift ${cls.toFixed(3)}`, detail.join("\n"));
       // The chat opens at its newest message (it scrolls once it's on screen).
       if (/\/chat$/.test(path)) {
         const gap = await page.evaluate(() => document.documentElement.scrollHeight - window.scrollY - window.innerHeight);
         check(gap < 140, `${name}: the chat opens at its newest message`, `${Math.round(gap)} px above the bottom`);
       }
       if (dir) fs.writeFileSync(path_.join(dir, "frames.json"), JSON.stringify(within, null, 1));
+      if (dir) fs.writeFileSync(path_.join(dir, "places.json"), JSON.stringify({ places: places.filter((x) => x.t >= startAt), shifts: shifts.filter((x) => x.t >= startAt) }, null, 1));
       await page.close();
     }
 
