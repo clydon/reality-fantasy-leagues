@@ -372,9 +372,15 @@ Newest first. The plan or archive section named holds the detail.
   3027, database rfl_redesign). Session 1, the map of today, done 2026-12-19: [design-round/redesign-map.md](design-round/redesign-map.md)
   (each route walked at 390, the three questions and a verdict a screen, the plainly wrong sports bits with file and line, the data
   gaps, the shared parts, the order of the pieces); the story: https://claude.ai/artifact/QQRzvSxmsDZP7U17yoWTSk. Tools:
-  `scripts/dev-test/redesign-map-world.js` and `redesign-map-walk.js`. **Next:** piece 1, the sports game you tap (the matchup screen,
-  with the one-game Call it folded in), its design round. **Waits on the user:** the look (Lower Third kept, or reopened?), folding the
-  Call it page into the game screen, the couch's picks before the lock. The plainly wrong sports bits wait for the build (no fix round).
+  `scripts/dev-test/redesign-map-world.js` and `redesign-map-walk.js`. **Session 2, piece 1 (the matchup screen), built 2026-12-19 and
+  waiting on the user's review:** every sports game you tap lands on one page (`/league/<league>/game/<event>`, src/new/sports/matchup/),
+  the one-game Call it page folded in; the round's docs and what's open: redesign-map.md, "Piece 1"; the story:
+  https://claude.ai/artifact/Y41KSmiEgVoBLAf6EWVVry. No long checks ran (no scoring, rulebook or scored read touched). **Waits on the
+  user:** the look (Lower Third, assumed), folding the Call it page (built), the couch's picks before the lock (kept at the lock); the
+  checks' three (names under faces: built; the couch's bar after kickoff: dropped; Show the score asks first on sports: built).
+  **Next, after the review:** piece 2, a game over many matchups (the week's Pick'em as a slate of matchup heads; the schedule card that
+  never picks by accident). Noticed and left alone: the unit suite's one failure is a league in this lane's local database with
+  settings fields the spec doesn't list (game-spec.test.js, not this round's change).
 
 - **Tonight's first view and the own-pace Reveal** (the user's choices from the Tonight critique, 2026-12-18; lane `tonight`, branch
   `tonight`, **released 2026-12-19 2:18 AM ET (99b526dc)** on the user's word; the story: https://claude.ai/artifact/6r13YqnbPwXcD4z9kchkbD). Until your games and

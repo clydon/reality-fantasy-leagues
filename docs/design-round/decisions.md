@@ -2643,3 +2643,22 @@
 - Why: E3's Outlast pass and three reviewers (118 screens, 22 broken): the own-pace call locked by a clock it didn't keep, the Sole Survivor greyed as gone home in the race, unreachable chases, the call's outcome never told
 - Rejected: designing the race as lanes or a "what's still possible" strip in this round (a larger display, after the words hold)
 - Rests on: .ui-atlas/review/e3o/review.md; docs/design-round/e3o-spec.md, e3o-first-view.md
+
+## 2026-12-19 · The matchup screen (the general redesign's piece 1): one page for every sports game you tap, the Call it folded in
+- Decided by: the round's skills (Intent's spec, PFD's first view, Impeccable's shape and the check), inside the user's ask of
+  2026-12-18; built and waiting on the user's review (the story: https://claude.ai/artifact/Y41KSmiEgVoBLAf6EWVVry)
+- What: a page under the league (`/league/<league>/game/<event>`), every door lands on it, Back with nothing behind to the league's
+  Games tab; the one-game who-wins game page (the Call it page) redirects to it (assumed: the user's open question). Before kickoff the
+  two teams are the pick, both on a quiet plate; one pick writes to every couch game you're in on the game that asks who wins, and in
+  none it starts or joins the couch's Call it, said before the tap; a Pick'em tap never joins the public Call it unasked (its row's
+  "Join with the Giants" carries your pick). The couch's faces carry first names; the couch's split as a bar is dropped after kickoff
+  (held, its numbers read as a score; the user's question). Held, live and final are one state ("Started" and its time, Watch along
+  the one yellow) and Show the score asks first in place ("Show the score? Just for you"); records and form are held before kickoff in
+  the head as in Going in. The two-sided bar has solid halves (no hatching: the user dislikes dashes), a close away colour lifted.
+- Why: the map's verdicts (the sheet and the Call it page showed one game twice); ESPN, theScore and Yahoo's game pages at 390
+  (matchup-research.md); the check's findings (matchup-pfd-eval.md, matchup-critique.md) and the cold read.
+- Rejected: a full sheet (no address, sheets stack under the drill levels); two pick rows for the Call it and the Pick'em (the map's
+  "WHO WINS?" twice); odds, the total, tickets or news on the page (betting's frame).
+- Open for the user: the look (Lower Third assumed), folding the Call it page, the couch's picks before the lock (kept at the lock),
+  names under faces, the couch's bar after kickoff, Show the score asking first on sports.
+- Rests on: docs/design-round/matchup-spec.md, -first-view.md, -shape.md, -pfd-eval.md, -critique.md; redesign-map.md, "Piece 1".

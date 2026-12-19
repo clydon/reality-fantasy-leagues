@@ -190,3 +190,31 @@ one matchup screen and a one-game mini-game lives inside it.
 - **Folding the Call it page into the game screen** (the order's one change): the map recommends it.
 - **The couch's picks before the lock** for games other than calls (a Pick'em's picks show at each game's start today; ESPN and Yahoo
   were unverified): keep the reveal at the lock, or show the split (not the names) before?
+
+## Piece 1, the matchup screen (session 2, 2026-12-19): built, waiting on the user's review
+
+The story: https://claude.ai/artifact/Y41KSmiEgVoBLAf6EWVVry (frames in `.ui-atlas/stories/matchup/`, local). The round, once each:
+research ([matchup-research.md](matchup-research.md): ESPN, theScore and Yahoo at 390), Intent's page spec ([matchup-spec.md](matchup-spec.md)),
+PFD's first view ([matchup-first-view.md](matchup-first-view.md)), Impeccable's shape ([matchup-shape.md](matchup-shape.md)), the build, the
+check ([matchup-pfd-eval.md](matchup-pfd-eval.md) 59, [matchup-critique.md](matchup-critique.md) 25/40; today's sheets about 44) and one
+batch of fixes, the cold read (four word fixes), the slow filmstrip (PASS on five games) and the overlap check (none).
+
+- **Where:** `/league/<league>/game/<event>` (`paths.matchup`), `src/new/sports/matchup/`. Every door lands on it: openSports' game view
+  (Home's strip and Scores, a schedule card's head, the feed's "is watching", a team's next game) and the one-game who-wins game page
+  (the Call it page, folded in: its address redirects). Back with nothing behind: the league's Games tab. The old sheet (GameView) is gone.
+- **What it is:** the hero (two teams facing, the moment between them; before kickoff the teams ARE the pick, the couch's faces and first
+  names on the side each took; held, "Started" and its time); one pick writes to every couch game you're in on the game that asks who
+  wins, in none it starts or joins the couch's Call it, said before the tap ("Tap who wins · joins the couch's Call it · +1 if right");
+  the predictor as one split; the couch's games on it (the whole list, Join carries your pick); Going in (form, points a game, season
+  leaders; injuries and the last meeting a tap down) or, once on, the line score, last play, team stats as two-sided bars (all 16 a
+  tap down, grouped) and the leaders; Watch along the one yellow while it's on or held; Show the score asks first.
+- **Reads (new):** `GET /api/sports/matchup/game` (src/lib/sports/matchup-game.ts: the summary the live proxy already keeps; the proxy now
+  keeps ESPN's leaders and predictor too) and `GET /api/sports/matchup/couch` (src/lib/server/sports/matchup-couch.ts: every couch game
+  the event counts in, your pick and the picks you may see by each game's rule).
+- **Fixed by construction:** the plainly wrong 1 to 4, 6 and 10.
+- **Tools:** the redesign world dresses its games (`dressMatchups`: quarters, the box, named leaders, the predictor; fake-espn.js serves
+  them, colours included); the walker's routes m (Alex) and n (Casey) and its overlap report; `scripts/dev-test/matchup-filmstrip.js`.
+  A walk's taps stay on the zt accounts (picks, a shown score): take the world down and up before shooting a story.
+- **Open:** see the story's last section (the user's three questions and the checks' three; first views over PFD's budgets; no place
+  on the Pick'em row; the athlete and team links; the cold read's leftovers: two games on one match, a held final that never says
+  it's over, jargon in the box for a non-fan).
