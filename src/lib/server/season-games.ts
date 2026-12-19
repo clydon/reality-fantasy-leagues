@@ -220,8 +220,8 @@ export async function standingHere(leagueId: string, ready: LeagueState, userId:
 /**
  * Your games on a season (with `couchId`, that couch's that you play), each with its ready state and your mark, in
  * the couch's order; and your season mark (guard.ts). Read by /games, /episodes and the reveal. One league's
- * unreadable state costs that game, not the show space. `ro`: the one game open read-only instead, as its couch sees it.
- * `only`: just that one (a game's questions, answers.ts).
+ * unreadable state costs that game, not the show space (`unread`: those games, for a write that names them: catchUpRevealMany).
+ * `ro`: the one game open read-only instead, as its couch sees it. `only`: just that one (a game's questions, answers.ts).
  */
 export async function gamesHere(
   user: SessionUser,
@@ -230,7 +230,7 @@ export async function gamesHere(
   ro: ReadOnly | null = null,
   only?: string | ReadonlySet<string>,
   o: { over?: "skip" } = {}
-): Promise<{ seen: number; here: GameHere[] }> {
+): Promise<{ seen: number; here: GameHere[]; unread?: string[] }> {
   if (ro) return readOnlyHere(user, seasonId, ro);
   const listed = await listHere(user, seasonId, couchId, only);
   // E2: a game over as far as you've seen, left out before it's read in full (its state says so: overByMark). B3: only a game with an
@@ -238,8 +238,9 @@ export async function gamesHere(
   // plate (See how you finished), a game's stages and Run it back on the next season read them once they're over.
   const stages = new Set(listed.list.filter((g) => g.stageOf).map((g) => g.leagueId));
   const skip = (state: LeagueState, mark: number | null, id: string) => o.over === "skip" && !stages.has(id) && StateLogic.endEpisode(state) !== null && overByMark(state, mark) === true;
-  const here = await readHere(user, listed, (state, mark, id) => !skip(state, mark, id));
-  return { seen: listed.seen, here };
+  const unread: string[] = [];
+  const here = await readHere(user, listed, (state, mark, id) => !skip(state, mark, id), unread);
+  return { seen: listed.seen, here, unread };
 }
 
 /** Your games on a season before any is read in full (E2: a read chooses which to read from these): the listing, your season mark,
@@ -270,8 +271,14 @@ async function listHere(user: SessionUser, seasonId: string, couchId: string | n
   const [seats, states] = await Promise.all([seatsIn(user.id, ids), leagueStates(ids)]);
   return { seen, list, seats, states };
 }
-/** The listed games `keep` keeps (from the stored state and your mark there), each read in full: ready (league-read.ts) and walked. */
-async function readHere(user: SessionUser, listed: Listed, keep: (state: LeagueState, mark: number | null, leagueId: string) => boolean): Promise<GameHere[]> {
+/** The listed games `keep` keeps (from the stored state and your mark there), each read in full: ready (league-read.ts) and walked.
+ *  One whose read throws is left out, its id added to `unread`. */
+async function readHere(
+  user: SessionUser,
+  listed: Listed,
+  keep: (state: LeagueState, mark: number | null, leagueId: string) => boolean,
+  unread?: string[]
+): Promise<GameHere[]> {
   const { seen, list, states } = listed;
   const { mine, users, marks } = listed.seats;
   // Each game read side by side, in the listing's order (BACKLOG 475: one after another, each a few hundred ms on production).
@@ -300,6 +307,7 @@ async function readHere(user: SessionUser, listed: Listed, keep: (state: LeagueS
         };
       } catch (e) {
         console.error(`[season-games] league ${g.leagueId}:`, e);
+        unread?.push(g.leagueId);
         return null;
       }
     })

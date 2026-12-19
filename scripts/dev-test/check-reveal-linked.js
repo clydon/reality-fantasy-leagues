@@ -22,6 +22,8 @@
 // one whose seat riley shares at 9 keeps its seat at 9, still catching up. The third review's cases follow, then the branch review's
 // (2026-12-18): a seat alex shares with riley, who's behind, is said ("Waiting for the other person on your team") by both writes; alex
 // catching up in a game at live pace, with their own-pace games behind holding where they are on the show, gets the beats, never that.
+// The final review (2026-12-18, finding 4): a game whose read fails (its stored cast broken) is in the write's failed, to try again,
+// and the others reveal (the whole write was a 404, "You don't play that game here"); the others' reveal never carries into it.
 // Touches zt rows only and takes them down; refuses a non-local database. Shares the zt_nd couch: never run two at once.
 require("dotenv").config({ path: ".env.local", quiet: true });
 const { Pool } = require("pg");
@@ -165,6 +167,23 @@ async function main() {
         check(r.status === 400 && r.body?.error === "Choose where to start first", "a seat with no start chosen: the one write says to choose where to start", { status: r.status, body: r.body });
         r = await alex.call("POST", `/api/seasons/${season}/catchup`, { leagueId: ids[0], couch: fx.couchId, episode: 7 });
         check(r.status === 400 && r.body?.error === "Choose where to start first", "a seat with no start chosen: a game's own catch-up says to choose where to start", { status: r.status, body: r.body });
+      } finally {
+        await putBack(kept6);
+      }
+
+      // The final review (finding 4): a game whose read fails (its stored state broken: its cast not a list) is one the write can't
+      // reveal, said as one to try again; the others reveal. It was a 404 "You don't play that game here" for the whole write.
+      kept6 = await statesOf();
+      try {
+        await pool.query(`UPDATE leagues SET state = jsonb_set(state, '{castaways}', '"zt-broken"'::jsonb) WHERE id = $1`, [ids[1]]);
+        r = await all(7);
+        const at = await Promise.all(ids.map(markOf));
+        const others = r.body?.reveals?.map((x) => x.leagueId).sort();
+        check(
+          r.status === 200 && JSON.stringify(others) === JSON.stringify([ids[0], ids[2]].sort()) && r.body.failed?.length === 1 && r.body.failed[0].leagueId === ids[1] && r.body.failed[0].retry === true && at[0] === 7 && at[2] === 7,
+          "a game that can't be read: in failed, to try again; the others reveal Episode 7",
+          { status: r.status, error: r.body?.error, revealed: others, failed: r.body?.failed, ids, marks: at }
+        );
       } finally {
         await putBack(kept6);
       }

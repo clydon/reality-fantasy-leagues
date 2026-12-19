@@ -37,7 +37,8 @@ export function paceRefusal(state: LeagueState, playerId: string): string | null
   return null;
 }
 
-export async function markRevealed(user: SessionUser, leagueId: string, playerId: string | null, through: number, jump = false): Promise<void> {
+/** `skip`: linked games the reveal mustn't carry into (the own-pace Reveal's games it couldn't read: catchUpRevealMany). */
+export async function markRevealed(user: SessionUser, leagueId: string, playerId: string | null, through: number, jump = false, skip: readonly string[] = []): Promise<void> {
   let n = through;
   const { rows } = await pool.query("SELECT results_seen_through FROM league_memberships WHERE league_id = $1 AND user_id = $2", [leagueId, user.id]);
   const before: number | null = rows[0]?.results_seen_through ?? null;
@@ -71,12 +72,12 @@ export async function markRevealed(user: SessionUser, leagueId: string, playerId
       // copies, the moment the first person reveals it, so they're never ahead of or behind anyone.
       if (StateLogic.GhostLogic.ownPace(s)) await catchUpBots(client, leagueId, s, n);
     });
-    await revealAcrossGroup(user.id, leagueId, seen, n, late.catchingUp && jump);
+    await revealAcrossGroup(user.id, leagueId, seen, n, late.catchingUp && jump, skip);
     if (StateLogic.getPlayer(current, playerId)?.ghost) return;
   } else {
     await markResultsSeen(user.id, leagueId, n);
     // Their other linked leagues; one they're catching up in follows only when in step (late-join.ts).
-    await revealAcrossGroup(user.id, leagueId, before, n, false);
+    await revealAcrossGroup(user.id, leagueId, before, n, false, skip);
   }
 
   if (before !== null && n > before) {

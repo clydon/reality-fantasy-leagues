@@ -61,10 +61,11 @@ export function refuseWhileCatchingUp(state: LeagueState, playerId: string | nul
  * Linked leagues (league-groups.ts) share one reveal, and a late joiner's leagues in one group share
  * one catch-up (docs/PLAN-linked-late-join.md): how far someone has watched is a fact about them and
  * the season, not about a league. After this person's reveal in `fromLeagueId` moved their mark from
- * `prev` to `n`, the same reveal in every other linked league they're in, by carriedTo's rule.
+ * `prev` to `n`, the same reveal in every other linked league they're in, by carriedTo's rule; never one in `skip` (a game the
+ * own-pace Reveal couldn't read: it would move its mark, then break on its state, the final review's finding 4).
  */
-export async function revealAcrossGroup(userId: string, fromLeagueId: string, prev: number | null, n: number, jump: boolean) {
-  const ids = (await groupLeagueIds(fromLeagueId)).filter((id) => id !== fromLeagueId);
+export async function revealAcrossGroup(userId: string, fromLeagueId: string, prev: number | null, n: number, jump: boolean, skip: readonly string[] = []) {
+  const ids = (await groupLeagueIds(fromLeagueId)).filter((id) => id !== fromLeagueId && !skip.includes(id));
   if (!ids.length) return;
   const { rows } = await pool.query(
     "SELECT l.id, l.state, m.player_id, m.results_seen_through FROM league_memberships m JOIN leagues l ON l.id = m.league_id WHERE m.user_id = $1 AND l.id = ANY($2::uuid[])",

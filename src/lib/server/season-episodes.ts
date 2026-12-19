@@ -726,7 +726,7 @@ export interface CatchUpMany {
  */
 export async function catchUpRevealMany(user: SessionUser, seasonId: string, couchId: string | null, leagueIds: string[], n: number): Promise<CatchUpMany> {
   const ids = [...new Set(leagueIds)];
-  const { here } = await gamesHere(user, seasonId, couchId);
+  const { here, unread = [] } = await gamesHere(user, seasonId, couchId);
   const { rows } = await pool.query("SELECT league_id, results_seen_through FROM league_memberships WHERE league_id = ANY($1::uuid[]) AND user_id = $2", [ids, user.id]);
   const marks = new Map(rows.map((r) => [r.league_id as string, r.results_seen_through as number | null]));
   const todo: GameHere[] = [];
@@ -737,8 +737,16 @@ export async function catchUpRevealMany(user: SessionUser, seasonId: string, cou
   // 2026-12-18, it was refused "You're caught up"). Its mark is the one markRevealed reads (late-join.ts lateMark: a seat with no mark of
   // its own, behind its start on the show, read as there already and was skipped with nothing written).
   const where = (h: GameHere) => (ids.length > 1 ? ` in ${h.game.name}` : "");
+  // A game whose read failed (gamesHere's unread: its state couldn't be read) can't be revealed now, and asking again may work: said
+  // as that, the others revealed (the final review, finding 4: it refused the whole write, "You don't play that game here").
+  const failed: CatchUpMany["failed"] = [];
+  const cant = (leagueId: string) => failed.push({ leagueId, error: "Couldn't reveal it", retry: true });
   for (const id of ids) {
     const h = here.find((x) => x.game.leagueId === id);
+    if (!h && unread.includes(id)) {
+      cant(id);
+      continue;
+    }
     if (!h) throw new HttpError(404, "You don't play that game here");
     const late = StateLogic.GhostLogic.lateJoinOf(h.state, h.playerId);
     if (!late) throw new HttpError(409, "You're caught up");
@@ -757,23 +765,23 @@ export async function catchUpRevealMany(user: SessionUser, seasonId: string, cou
   // reading as in: refuseHole, 2026-12-15).
   for (const h of todo) if (lacksEpisode(h, n)) throw new HttpError(409, `Episode ${n}'s results aren't in yet${where(h)}`);
   if (behind) await showCatchesUp(user, seasonId, n);
-  const failed: CatchUpMany["failed"] = [];
   for (const h of todo) {
     try {
-      await markRevealed(user, h.game.leagueId, h.playerId, n);
+      await markRevealed(user, h.game.leagueId, h.playerId, n, false, unread);
     } catch (e) {
       // A refusal here (the game changed since the check) says why, and asking again won't help; anything else may.
       if (!(e instanceof HttpError)) console.error(`[catchup] ${h.game.leagueId}:`, e);
       failed.push({ leagueId: h.game.leagueId, error: e instanceof HttpError ? e.message : "Couldn't reveal it", retry: !(e instanceof HttpError) });
     }
   }
-  const after = (await gamesHere(user, seasonId, couchId)).here;
+  const after = await gamesHere(user, seasonId, couchId);
   const reveals: CatchUpReveal[] = [];
   for (const id of ids) {
     if (failed.some((f) => f.leagueId === id)) continue;
-    const a = after.find((x) => x.game.leagueId === id);
+    const a = after.here.find((x) => x.game.leagueId === id);
     if (!a) {
-      failed.push({ leagueId: id, error: "You don't play that game here", retry: false });
+      if (after.unread?.includes(id)) cant(id);
+      else failed.push({ leagueId: id, error: "You don't play that game here", retry: false });
       continue;
     }
     // Its view still short of it, someone on your seat behind: said, never a success the control then offers again (finding 4). Short
