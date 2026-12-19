@@ -92,5 +92,26 @@ there's no Back; the page with its placeholder has Back, your mark and the timel
 - **The cold read** (a fresh agent, the after frames only): the bumper's hold read as a finished title card, "nothing telling me it's
   loading" (the sweep was white on the white plate: now the show's colour, fixed in the batch); "Loading the show…" read oddly with the
   show's name on screen, "what is still loading?" (now "Loading what’s next…", in the batch); the timeline dropping and the mark's line
-  moving when the page comes whole (older than this round: BACKLOG 532); Watch along twice, "6 behind", "Reveal" (the words round);
+  moving when the page comes whole (older than this round: BACKLOG 532, fixed below); Watch along twice, "6 behind", "Reveal" (the words round);
   the outline meaning both "your next" and "next to air" (the side-by-side call: listed for the user).
+
+### BACKLOG 532: the header holds still (Impeccable harden, 2026-12-18 night)
+
+The user's "fix 532": nothing in an earlier frame may move later. Measured from the tap (pace world, reads held 15 s): at whole the mark
+rose 10 px (a second line, "Ep 4 to 9 are out", centred with it in its 44 px box), the track dropped 44 px (the couch's faces stacking
+three high) and the timeline's foot 69 px (with Where everyone is). What's known at the first frame decides each place:
+
+- **The mark's second line** can't be known before your games (a start card takes what's next), so its line is always held: the mark
+  stands where it will with two lines, and a single line leaves the second empty. The chevron now sits level with the mark too.
+- **The couch's room** comes from the couch as it's known then: the show's read, else Home's (its members' shared marks, the same rule,
+  show-space.tsx couchPeople, which the read-only couch line already used): the tallest column of faces at one mark (watching along only
+  splits a column) and, on a couch with others, Where everyone is's row. Who plays without sharing isn't in Home's read, so the row's
+  place is held on any couch and its words come with the faces; a couch where nobody else shares keeps it empty rather than a door to a
+  sheet with only you. The room is never given back in a visit.
+- **The faces** still come with the whole page (the user's review: it appears once), walking in from the start by transform alone
+  (new.css nd-face-walk), so nothing around them moves.
+
+Proof: check-flashes.js records the mark line, the track and the foot by layout every frame and fails a move; from the tap on the pace,
+watcher and night worlds each stands in one place, the pace page's layout shift 0.052 to 0.000 (the others' 0.03 is main's own top, the
+wait bar's place handed to the card, which starts where it was). A fresh load, check-tune-in.js and check-tonight-ruler.js pass. The
+story's section F.

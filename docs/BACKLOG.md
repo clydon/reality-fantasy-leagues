@@ -687,13 +687,6 @@ show, the games and what scores" while your games' read is held, then it goes an
 world) as the games arrive: hold the games' place as Tonight's wait bar does (show/wait-bar.tsx). Settings (load-settings) shows "…" for
 a frame, with a shift of 0.18. The chat (load-chat, night world) drops a "Today" line once its read lands. [S · UI]
 
-**532. Tonight's mark line and timeline move when the page comes whole** (the user's review round, 2026-12-18; older than it: the same
-on 27af046f and master): while the page loads, "Through Ep 3 · 6 behind" stands alone and the timeline holds your face only; once it's
-whole, a second line ("Ep 4 to 9 are out") comes under the mark, pushing it up 10 px, and the couch's faces grow the ruler, dropping
-the track about 44 px (layout shift 0.05). The cold read: "everything moving at once is jarring". Under Tune in on a fast server nobody
-sees it; at the 8 s cap and on a fresh load they do. Hold both places from the first frame, from what's known then (the out line is
-the episodes' words; the faces' height is the couch's), or draw the line and faces from Home's read. [S · UI]
-
 **533. Tonight's own reads start when the page mounts, about 1.3 s after the tap, not at it** (the same round): the bumper starts the
 show's, your games' and the episodes' at the tap (tune-in.tsx Warm), and the page mounts under it once the scanline has passed, its
 sections' reads going then, beside the first three (one call). At the tap they'd need their keys known without the page (a copy of
@@ -3153,3 +3146,4 @@ One line each: the number, done or dropped, and the commit or the reason.
 - 520: done (2026-12-18, lane tonight): the first per-game Reveal's beats were read from the request's kept reads, made before its write (step 2b's request-once, now for reads only: b4a5f396); the same bug answered every airing reveal "Nothing to reveal for that episode yet" with its marks moved.
 - 522: done (2026-12-18, lane tonight): Tonight's sections mount hidden as the page does, so their reads run beside your games', and the page appears once, whole, behind Tune in (up to 8 s). The tap itself: 533.
 - 529: done (2026-12-18, lane tonight), the user's call "side-by-side chips are fine": the place after yours is kept beside your chip before the card arrives (ruler-chips.ts keptRoom), so all three carry their numbers at 30 episodes on 390.
+- 532: done (2026-12-18 night, lane tonight, the user's "fix 532"; 8c9691da): your mark's second line is held whether it comes or not (a start card takes it), and the ruler keeps room for the couch's tallest column of faces and Where everyone is's row from the first frame, laid out from Home's read of the couch's shared marks until the show's is in (show-space.tsx couchPeople); the faces still come with the whole page, walking in by transform (nd-face-walk). check-flashes.js fails any move of the mark line, the track or the timeline's foot (places.json names each shift's source): the slow filmstrip from the tap holds all three on the pace, watcher and night worlds, the pace page 0.052 to 0.000. Noticed and left: on the watcher and night worlds a shift of 0.03 is main's own top as the wait bar's place goes to the card, which starts where the bar was (nothing on screen moves); a couch where nobody else shares keeps Where everyone is's row as an empty 20 px.
