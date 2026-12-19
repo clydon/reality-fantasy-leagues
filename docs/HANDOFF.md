@@ -361,8 +361,17 @@ Newest first. The plan or archive section named holds the detail.
   whole (its sections mount hidden under Loaded's `hold`, so their reads run beside your games'; the buttons, strip and couch faces wait
   for tune-in.tsx `useWhole`); the bumper holds 1.5 to 8 s and a tap from 1.5 s folds it; the wait says "Loading what’s next…" (true
   for a watcher); the card's chip keeps its place beside yours (ruler-chips.ts keptRoom: 529 closed, 522 closed); the other dashes
-  stay. Spec: docs/design-round/tonight-tune-in-load-spec.md; `check-flashes.js --world=watcher`. Left: BACKLOG 520, 521, 523, 525 to
-  528, 530 to 535; the words round.
+  stay. Spec: docs/design-round/tonight-tune-in-load-spec.md; `check-flashes.js --world=watcher`. **The third review, fixed**
+  (2026-12-18 night, b4a5f396 to 14692329): **a production bug found on the way, live since step 2b (06:14 ET)**: every write route
+  shared its request's kept reads (request-once.ts), so the airing reveal read your mark before its write and again from the kept
+  answer after, and answered 400 "Nothing to reveal for that episode yet" with every mark moved; api-route.ts now keeps reads for
+  reads only (b4a5f396, one file; check-write-reads-fresh.js; it also closed BACKLOG 520). It wants a cherry-pick and a release on the
+  user's word. Then: every way into a reveal asks first (reveal.tsx useRevealAsk; a bare link asks over Tonight; an answered link says
+  `watched=1`); a catch-up write reads where the seat is first, as its write and its view (a game there already is asked nothing; where
+  you are on the show catches up to a game that has the episode; a shared seat behind says why); one game's read leaves `pace.along`
+  out; Tonight is whole per visit (show-space.tsx's TonightShown), never by the bumper's word; Whole's stray badge read gone. Checks:
+  check-reveal-asks.js (every way in), check-reveal-linked.js (the third review's cases), check-tonight-reads.js, check-flashes.js's
+  two-waves rule and games-tonight / again-tonight journeys. Left: BACKLOG 521, 523, 525 to 528, 530 to 539; the words round.
 
 - **Get an episode, from the show's own page** (the user, 2026-12-15; pushed 2026-12-15; no migration): results and the
   recap brought in by anyone on the couch, from the reveal, Tonight and Episodes, a big cast in parts; and recaps asked for around

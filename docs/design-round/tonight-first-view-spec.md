@@ -61,7 +61,7 @@ The words the critique lists (Reveal, Catch up's play icon, "6 behind", "All set
 - **R1** Until the action is known, nothing in the first view is yellow or button-shaped: the show bar and your mark are noticed first.
 - **R2** Later frames only add, into space that was empty or held by a wordless placeholder: nothing drawn moves, goes or changes what it says.
 - **R3** The wait is visible and keeps its shape: a sweep at once, words at about 5 s, Try again at about 20 s; it never looks like content.
-- **R4** Every Reveal asks first, in one form: the question about you ("Watched all of Ep 4?"), its consequence with its scale ("in your 6 games"), the safe answer always there ("Not yet").
+- **R4** Every Reveal asks first, in one form: the question about you ("Watched all of Ep 4?"), its consequence with its scale ("in your 6 games"), the safe answer always there ("Not yet"). Every way in (the third review, 2026-12-18): a button anywhere opens the ask where you are (reveal.tsx useRevealAsk), and a link straight to an episode you haven't seen (Home's plate, a push) asks over Tonight before the reveal opens; an answered Reveal's own link says so (`watched=1`). The reveal's own "Reveal Episode N" at its end asks too.
 - **R5** Each mark on the timeline means one thing in every mode, drawn only from data that's in.
 
 The eye's order while waiting: show bar, your mark, the timeline, the quiet grey bar (never yellow). At load the bar becomes the buttons

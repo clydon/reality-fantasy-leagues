@@ -357,11 +357,9 @@ it open. The first-view round's change made the page's layout shift there 0.002 
 Home any more (a 30 s timeout), and load-hub flags "Loading your couch…" going (a wait's own words: mark it `data-wait`, as Tonight's
 bar is, or the check's list). For whoever owns Home after the cards lane's work. [S · checks]
 
-**520. check-reveal-linked.js's first per-game Reveal answers with no game beats** (noticed 2026-12-18 by the tonight lane, left alone):
-its first `POST /catchup { leagueId, episode: 4 }` per game comes back 200, Episode 4, next 5, but `game: null`; the double tap's answers
-carry it. The marks are right. Not the Reveal's one write (`leagueIds`, which answers with beats each time): the per-game path
-(season-episodes.ts catchUpReveal), used now only by join-game.tsx and game-page.tsx. Find whether the first reveal's beats are read
-before the computer players' picks land, or the check is stale. [S · checks]
+**539. check-new-couches.js stops at Home's couches fold** (the tonight lane, 2026-12-18, left alone): line 422's
+`openFold("couches")` waits for `[data-fold="couches"]`, gone from Home since its redesigns, and "and Undo opens it again (ask)" fails
+before it; so it never reaches kat's catch-up sheet (check-reveal-asks.js covers that sheet's ask now). For whoever owns Home. [S · checks]
 
 **503. The visit's budget is in milliseconds of this machine's CPU, which moves by half from day to day.** Found 2026-12-18 by the review
 of PLAN-settle-once step 3: the same code's own read (`CARDS_HOME=off`) cost 5,483 ms for the visit against 3,938 the day before (open
@@ -906,6 +904,25 @@ Build `pool.where.group` in PoolLogic (read through `viewThrough`, so a later sw
 and turn the gallery's option on. [M · engine]
 
 ### Game page, Tonight and the reveal
+
+**536. On a slow server, Tonight from another tab shows a guess or two at its 4 s cap, then changes them** (the tonight lane, 2026-12-18,
+the third review's journeys): check-flashes.js `--slow` games-tonight and again-tonight, on the new and pace worlds, before and after the
+review's fix alike. Tonight's own reads start at the tap, so Loaded shows the page at its 4 s cap (MAX_MS) with some still held: the
+strip's "Pick who stays · Locks Tue 8:00 PM" becomes "Replace Carter · Pick who stays · Due Mon 8:00 PM" when the moves read lands (~11 s),
+and the last-watched chapter's "Your GIF" becomes "Add your GIF for … Nobody on the couch has yet" with the bingo card, the stat of the
+week and the season so far (~15 s). The spec's rule (tonight-tune-in-load-spec.md, "sections still reading past their 4 s") is that a
+section still reading keeps its own loading look: the strip and the GIF chip draw a guess instead. Make each keep its loading look (or
+wait for its read) and the journeys pass. The fast server (the cards lane's) hides it. [S · UI]
+
+**537. The started gate's Yes asks twice when the results are in** (impeccable harden of the third review, 2026-12-18): Your moves'
+"Have you started watching Episode 6? · Yes, see the results" now opens "Watched all of Episode 6?" (every Reveal asks). Someone who has
+started but not finished says Not yet and nothing locks, though they've said they started. A choice for the user: that Not yet locks them
+in ("Locked in for Episode 6"), or the gate's Yes reads "lock in" whether or not results are in and the reveal is offered beside it. [S · UI]
+
+**538. A team two people share, one behind: the control keeps offering the reveal you've done** (the third review, finding 4's other
+side, 2026-12-18): your own mark moves, the seat's stays at the lower one, so the games read still offers you that episode; the write now
+says "Waiting for the other person on your team" (never a success that changes nothing), but the control should say it in place of
+Reveal, naming who. Needs the seat's other marks in the games read (seatsIn has them). [S · UI]
 
 **46. Head to head: what's still missing.** The game page round built this week's matchup, the champion, no OUT marks, quiet
 weeks explained and the playoff cut line. What's left: the playoffs as a bracket, round by round; playoff rounds marked in the
@@ -3074,6 +3091,7 @@ One line each: the number, done or dropped, and the commit or the reason.
   a show's Include it "on now") and a sport's last cell in its own word ("Week 22", was "Game 22"). tests/gallery-strip.test.js;
   check-slate-midweek.js (the start at either pace, a begun game refused, the 14 to come ranked); story-slate-midweek.js's
   "confidence" at 390. Left: 389.
-- 524: done, the code review's fixes (2026-12-18): the waivers moment and the solo pool's Reveal ask first (lane tonight), with the game page's own-pace Reveal and the Episodes tab's last way in.
+- 524: done, the code review's fixes (2026-12-18): the waivers moment and the solo pool's Reveal ask first (lane tonight), with the game page's own-pace Reveal and the Episodes tab's last way in; the third review's (2026-12-18) every other way in: a game page's airing Reveal, Your moves' Reveal first and started gate, the watch along's end, the reveal's own next one, the waivers page, the catch-up sheet, and a bare link to a reveal (Home's plate, a push), which asks over Tonight. check-reveal-asks.js covers each.
+- 520: done (2026-12-18, lane tonight): the first per-game Reveal's beats were read from the request's kept reads, made before its write (step 2b's request-once, now for reads only: b4a5f396); the same bug answered every airing reveal "Nothing to reveal for that episode yet" with its marks moved.
 - 522: done (2026-12-18, lane tonight): Tonight's sections mount hidden as the page does, so their reads run beside your games', and the page appears once, whole, behind Tune in (up to 8 s). The tap itself: 533.
 - 529: done (2026-12-18, lane tonight), the user's call "side-by-side chips are fine": the place after yours is kept beside your chip before the card arrives (ruler-chips.ts keptRoom), so all three carry their numbers at 30 episodes on 390.
