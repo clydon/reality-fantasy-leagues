@@ -331,3 +331,40 @@ The story: https://claude.ai/artifact/18u6W2x8R1R9Y1EWRoGpry (frames in `.ui-atl
   picks and the 2nd in the fold.
 - **Next: piece 2**, a game over many matchups in Prime Time (the week's Pick'em, Pick a few, a team's season as a slate of matchup
   heads; the schedule card that never picks by accident).
+
+## Piece 2, a game over many matchups (session 6, 2026-12-19): the slate, the new head, the schedule card
+
+The story: (published at the end of session 6; frames in `.ui-atlas/stories/piece2/`, local). The round, once each: Intent
+([piece2-intent.md](piece2-intent.md)), PFD ([piece2-pfd.md](piece2-pfd.md)), Impeccable (shape and build), then the checks
+([piece2-critique.md](piece2-critique.md), [piece2-pfd-eval.md](piece2-pfd-eval.md), [piece2-cold-read.md](piece2-cold-read.md), the
+slow filmstrip) and one batch of fixes. The brief: [piece2-brief.md](piece2-brief.md).
+
+- **First, the pictures** (the main session's ask): `scripts/dev-test/real-pictures.js`, loaded by the world's `up` every time: the
+  stand-in league and teams as the real NFL ones (the 2025 tape), real players with ESPN headshots and numbers (the leaders the season's
+  real ones), each logo as the zt couch's own team picture, made-up illustrated faces, first names, the league's art and Survivor's
+  real art. Nothing real is committed. The Prime Time story was republished with them (version 2), and the show screens gained their
+  show's colour (useShowColour as a field: Tonight's tall bar, every tab's bar and its foot rule, the Up next card; team-field.ts
+  colourField) and Chat names in each person's colour.
+- **The head** (the user, 2026-12-19: "half logo, half team color split by a gradient (the colliding middle being the team colors).
+  And if someone wins, their team is faded"): `src/new/sports/team-half.tsx`. Each team's logo (the couch's picture, else its letters
+  as a watermark) large at its outer edge, half of it showing, fading into its colour; the two colours blend over 72 px under the
+  bug; a final's loser fades (grey, dimmed), yours keeping its rule and tab. On the matchup's hero (names toward the middle), the
+  schedule cards (a row each, the logo at its leading edge) and the slate's rows. Home's scoreboard rows keep their 28 px logo slab
+  (too small for a half logo; the loser greys there already).
+- **The week's Pick'em page** (`src/new/sports/slate.tsx`, drawn by show/game-page.tsx for a sheet about each game of the week):
+  your line (picked, right so far, the next lock, +1 each; Fill the rest with favorites, quiet), the standings (what must happen for
+  you to win: `lib/sports/slate-standings.ts` outlook, every way the open games can go; the race counted game by game from the finals
+  you've seen, tally), then the week a day at a time. A row is the head at row size: before its lock a team's field is your pick (one
+  sheet, one move; a switch or a take-back says so with Undo), the bug and the couch band open the game; from its lock, or when you're
+  not in it, the whole row opens it. Each team's chance to win from the line before kickoff (chanceFromLine: football and basketball);
+  finals you've seen fold mid-week; a final you haven't seen says Started and counts as still to come.
+- **The schedule card** (`game-card.tsx`): one button that opens the game; nothing on it picks. Your pick is the lit field with the
+  white rule; faces mean a pick (followers left the card: the Intent spec's choice A, the user's to overturn).
+- **The matchup screen, live**: its stats (the last play, the line score, team stats, leaders) before the locked picks (the user: "Don't
+  forget game projections and current game stats"); at the final, the picks' outcomes still lead.
+- **Plainly wrong**: 7 (a week's Pick'em as a one-game held card, nothing counted) and 9 (How it plays broken mid-sentence: a rule
+  ending in a colon now leads the list in) are fixed; 5 is fixed for players (no move line borrowed from the show page) but **not for
+  a couch member who isn't playing**: the answers read 404s for her, so her page is still the old one with "Airs" (BACKLOG 552).
+  How it plays says picks show as they're made where they do (describe.js, the main session's catch).
+- **Tools**: the walker's route `p` (the slate page, the schedule, a game before, on and final), `matchup-filmstrip.js --page= --hold=`
+  (any page, slowly), `real-pictures.js` (load/down).

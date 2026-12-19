@@ -9,7 +9,7 @@ const F = jiti("../src/new/sports/team-field.ts");
 
 test("a team's field: rest, lit and lost from its own colour, and the close-colour step", () => {
   assert.match(F.teamField("0b2265", "rest"), /^oklch\(from #0b2265 calc\(clamp\(0\.22, calc\(l \* 0\.62\), 0\.32\) \+ 0\)/);
-  assert.match(F.teamField("0b2265", "lit"), /clamp\(0\.46, l, 0\.6\) \+ 0\) max\(c, 0\.1\)/);
+  assert.match(F.teamField("0b2265", "lit"), /clamp\(0\.46, l, 0\.6\) \+ 0\) max\(c, min\(0\.1, calc\(c \* 4\)\)\)/);
   assert.match(F.teamField("0b2265", "lost"), /calc\(c \* 0\.28\)/);
   assert.match(F.teamField("0b2265", "rest", true), /\+ 0\.07\)/);
   // No colour (or a malformed one): the studio's own steps, never a broken style.

@@ -10,7 +10,6 @@ import { Avatar } from "../ui/bars";
 import { periodOf } from "./scorebug";
 import { clockOf, dayOf, noteSeen, useGameScore, useHideSportsKnown } from "./scores";
 import type { Picker } from "./week-picks";
-import { lineByName } from "@/lib/sports/week-pick";
 import { HeldCover } from "./shield";
 
 // The game card (docs/design-round/casual-r1-spec.md "The game card"; docs/PLAN-sports-polish.md step 1), redrawn in the general
@@ -143,7 +142,6 @@ export function GameCard({
           {g.network ? ` · ${g.network}` : ""}
         </span>
         {/* The favorite by its own name ("Eagles by 2.5"), as the Who wins form says it, not the book's code ("PHI by 2.5"). */}
-        {g.line && <span>{lineByName(g)}</span>}
       </>
     );
 
@@ -199,12 +197,12 @@ export function GameCard({
             const others = faces.filter((f) => !f.you);
             const shown = [...faces.filter((f) => f.you), ...others];
             return (
-              <div key={x.id} data-card-side={x.id} data-card-mine={yours || undefined} className={`relative isolate grid min-h-[58px] grid-cols-[34px_1fr_auto] items-center gap-x-2.5 overflow-hidden ${i ? "mt-px" : ""} -mx-3 px-3`}>
+              <div key={x.id} data-card-side={x.id} data-card-mine={yours || undefined} className={`relative isolate grid min-h-[58px] grid-cols-[34px_1fr_auto] items-center gap-x-2.5 overflow-hidden ${i ? "mt-[3px]" : ""} -mx-3 px-3`}>
                 {/* The team's colour from the row's leading edge, its logo half there and fading into it (team-half.tsx); yours lit with
                     the white rule along its top, a loser of a final faded (the user, 2026-12-19). */}
                 <span aria-hidden className="pointer-events-none absolute inset-0 -z-10" style={{ background: teamWash(x.color, yours && !lost ? "lit" : lost ? "lost" : "rest", yours ? 92 : 70) }} />
                 {yours && <span aria-hidden data-card-rule className={`pointer-events-none absolute inset-x-0 top-0 h-[2px] ${final && !hidden && winner === x.id ? "bg-good" : "bg-white"}`} />}
-                <HalfLogo league={g.league} id={x.id} abbr={x.abbreviation} edge="left" size={72} faded={lost} className="-z-[5]" />
+                <HalfLogo league={g.league} id={x.id} abbr={x.abbreviation} edge="left" size={72} faded={lost} rest={!yours} className="-z-[5]" />
                 <span aria-hidden />
                 <div className="min-w-0 py-1.5">
                   <div className="flex items-baseline gap-[7px]">

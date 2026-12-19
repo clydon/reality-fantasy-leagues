@@ -26,7 +26,7 @@ export type Picker = { userId: string; name: string; side: string; you: boolean 
 /** Everyone's pick you may see, one a person (the first game's that has them: the read lists a call first). */
 export function pickersOf(games: MatchupCouchGame[], meId: string): Picker[] {
   const seen = new Map<string, Picker>();
-  for (const g of games)
+  for (const g of byKind(games))
     for (const p of g.picks) {
       const id = p.userId ?? `seat:${p.name}`;
       if (!seen.has(id)) seen.set(id, { userId: id, name: p.you || p.userId === meId ? "You" : p.name, side: p.side, you: p.you || p.userId === meId });
@@ -35,10 +35,14 @@ export function pickersOf(games: MatchupCouchGame[], meId: string): Picker[] {
 }
 
 const SIDE_KINDS = new Set(["call", "week", "pick"]);
+/** The week's Pick'em first (one sheet, one move: the slate and this screen say the same pick), then a game's own, then Call it (piece 2's
+ *  checks: the head showed Call it's pick while the slate showed the Pick'em's). */
+const KIND_ORDER: Record<string, number> = { week: 0, pick: 1, call: 2 };
+const byKind = (games: MatchupCouchGame[]) => [...games].sort((a, b) => (KIND_ORDER[a.kind] ?? 3) - (KIND_ORDER[b.kind] ?? 3));
 
 /** What a pick here writes to: every game you're in that asks who wins this one and is still open; in none, the couch's Call it. */
 export function pickPlan(games: MatchupCouchGame[], couchId: string | null) {
-  const mineIn = games.filter((g) => g.you.playing && SIDE_KINDS.has(g.kind));
+  const mineIn = byKind(games).filter((g) => g.you.playing && SIDE_KINDS.has(g.kind));
   const targets = mineIn.filter((g) => g.you.open && (g.kind !== "pick" || !!g.question));
   const call = games.find((g) => g.kind === "call") ?? null;
   const viaCall = !mineIn.length && !!couchId;
@@ -97,12 +101,12 @@ function Side({ t, side, league, faces, recordShown, state, mine, ball, busy, ta
       />
       {/* The team's logo, half of it, at the outer edge, fading into its colour (team-half.tsx). */}
       <span aria-hidden className="absolute inset-x-0 top-0 bottom-[52px] overflow-hidden">
-        <HalfLogo league={league} id={t.id} abbr={t.abbreviation} edge={away ? "left" : "right"} size={188} faded={dim} />
+        <HalfLogo league={league} id={t.id} abbr={t.abbreviation} edge={away ? "left" : "right"} size={188} faded={dim} rest={!mine} />
       </span>
       {rule && <span aria-hidden data-matchup-rule className={`absolute inset-x-0 top-0 z-[1] h-[3px] ${rule}`} />}
       {tab && <YourTab tab={tab} away={away} />}
       {/* The name toward the middle, on the colour; the logo holds the outer edge. */}
-      <span className={`relative flex h-full flex-col ${away ? "items-end pl-14 pr-3.5 text-right" : "items-start pl-3.5 pr-14 text-left"} pt-9`}>
+      <span className={`relative z-[1] flex h-full flex-col ${away ? "items-end pl-14 pr-3.5 text-right" : "items-start pl-3.5 pr-14 text-left"} pt-9`}>
         <span className={`type-caption text-[30px] leading-[0.92] text-white [text-shadow:0_1px_3px_rgba(0,0,0,.5)] ${dim ? "opacity-60" : ""}`}>
           {ball && <span aria-label="Has the ball" className={`inline-block size-2 -translate-y-1.5 rounded-full bg-white ${away ? "mr-1.5" : "order-last ml-1.5"}`} />}
           {t.name}

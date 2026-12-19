@@ -2164,7 +2164,9 @@ by screen with each show piece of the redesign map. [M · redesign]
 **548. A show's own colour wherever it shows** (the redesign lane, 2026-12-19, session 5: docs/design-round/prime-time-inventory.md).
 tune-in.tsx's useShowColour (sampled from the art, cached per season) is used by the bumper, Getting it ready and a game's page only.
 One call each gives it to the show bar on every tab (a tag or a rule under the title), Episodes' up-next marker, the reveal's pips,
-Home's show bands' aired ruler and the guide's art-less cards. With the show pieces. [S-M · redesign]
+Home's show bands' aired ruler and the guide's art-less cards. With the show pieces. [S-M · redesign] Session 6 (2026-12-19) gave it to the show bar (Tonight's
+tall bar as a field behind the name, every tab's bar from its leading edge with a rule at its foot) and the Up next card
+(team-field.ts colourField); Episodes, the reveal, Home's bands and the guide remain.
 
 **549. Tribe colours and the couch's team pictures where faces and marks show** (the redesign lane, 2026-12-19, session 5:
 prime-time-inventory.md). Tribe edges: Tonight's picks (night.tsx PickFace), the strip's tiles (strip-night.ts face() needs `tribe`),
@@ -2176,6 +2178,38 @@ setCouchPicture and a sheet on the team page. A team page's header gets its own 
 **550. Chosen as a white fill, the rest** (the redesign lane, 2026-12-19, session 5). The `chosen` utility (globals.css: a lift with the
 ink's top rule) replaced the white-filled chosen chips on the main screens; about 90 remain, most on the desk (and make-game.tsx,
 call-card.tsx, live-view.tsx's chat filter). A pass per area; a tick or a checkbox that's filled to mean "on" stays. [S · redesign]
+
+**551. Projections where a pick is made, and one source for a game's chances** (the user, 2026-12-19: "Don't forget game projections
+and current game stats. Not sure if that's in the upcoming plans"; the redesign lane, session 6 handed it on: **the next session's first
+job**). Players' projections exist for the NFL (BACKLOG 472: lib/sports/projections.ts, server/sports/projections.ts, Sleeper's weekly
+lines). Derive a team's projected score (its players' projections summed, or the line's total and spread: total/2 ± spread/2, said as
+plain numbers, no betting words) and show it before kickoff on the matchup's head and the slate's rows; each More picks question's
+projection beside it ("Projected 47" by "More than 44 points in all?"); each leader's projected yards on the Most-yards questions; live,
+how each is tracking against it. One source for a game's chance to win: the slate says 41/59 from the line (slate-standings.ts
+chanceFromLine), the matchup 40/60 from ESPN's predictor (the checks, piece2-pfd-eval.md 4). Live stats now lead a live game (done in
+session 6). [M · redesign]
+
+**552. The slate for someone on the couch who isn't playing** (the redesign lane, session 6). The answers read
+(`/api/seasons/[id]/answers`) answers 404 for a couch member who isn't in the game, so the week's Pick'em page falls back to the show
+game page, "Airs" and all: the map's plainly wrong 5 stands for them. Let a couch member read a couch game's questions with the picks
+it shows as made (answers.ts gameQuestions, guard on the couch, not the seat), then SlatePage's not-in-it line ("You're not in this one",
+who's playing) and Join this Pick'em (piece 3's join, the page's one yellow) while it takes players. Check as casey. [S-M · redesign]
+
+**553. A team's season Pick'em and Pick a few in the slate's frame** (piece2-intent.md section 1; not built in session 6). A team's
+season: Next (the game open to pick), Played (newest first), Later (folded) as slate rows, never the one-game card (game-page.tsx's
+sportOne path). Pick a few: the fields open the game and the band is the pick ("Pick 3 players", SportPick), then your three with the
+game's stat. [M · redesign]
+
+**554. The slate's deeper levels and its unshot moments** (piece2-intent.md sections 2, 4, 6). A person's sheet from a face in the race
+(their picks this week as marks, points by week), Everyone's picks (people by games), earlier weeks with ‹ ›, the week-over podium and
+the season race beside this week's. Before the first lock (Fill the rest with favorites, the legend) and the week over aren't in the
+world (redesign-map-world.js has one week, mid-week): a world variant with the week before its first kickoff and one after its last.
+[M · redesign]
+
+**555. The league schedule's stake line and the tab bar** (piece 2's checks, outside its build). your-games.tsx's "You're playing ·
+Call it · More than 44 points? · Who scores more in..." runs off the edge, and its ✕ by a wrong pick reads as a close button (use the
+fold's crossed team mark or a red cross with no box); the tab bar's current-tab marker is yellow and its "New" badge white (the One
+Move and No White Blocks rules). [S · redesign]
 
 **545. A team's own total on the matchup screen ("Giants score more than 23?")** (the redesign lane, 2026-12-19, session 4: More
 ways to play left it out). The engine settles a game's total and its margin, never one side's score (answers.js standingIn's `final`

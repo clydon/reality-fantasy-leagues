@@ -13,7 +13,7 @@ import { teamField, type FieldState } from "./team-field";
 
 /** The logo layer, absolutely placed in a `relative overflow-hidden` field. `edge`: the field's outer edge (left for the away side
  *  and for a row, right for the home side). `size`: the logo's square in px (about the field's height; half of it shows). */
-export function HalfLogo({ league, id, abbr, edge, size, faded = false, className = "" }: { league: string; id: string; abbr: string | null | undefined; edge: "left" | "right"; size: number; faded?: boolean; className?: string }) {
+export function HalfLogo({ league, id, abbr, edge, size, faded = false, rest = false, className = "" }: { league: string; id: string; abbr: string | null | undefined; edge: "left" | "right"; size: number; faded?: boolean; /** Not yours: a step down, so a picture's own bright plate never outshines the lit field that is (the checks). */ rest?: boolean; className?: string }) {
   const picture = useTeamPicture(teamKeyOf(league, id));
   const left = edge === "left";
   // Fully there at the edge, gone by the logo's inner edge: the colour takes over toward the middle.
@@ -24,10 +24,10 @@ export function HalfLogo({ league, id, abbr, edge, size, faded = false, classNam
     [left ? "left" : "right"]: -Math.round(size / 2),
     maskImage: mask,
     WebkitMaskImage: mask,
-    filter: faded ? "grayscale(.9) brightness(.62)" : undefined,
+    filter: faded ? "grayscale(.9) brightness(.62)" : rest ? "brightness(.72) saturate(.85)" : undefined,
     opacity: faded ? 0.45 : 1,
   } as const;
-  const cls = `pointer-events-none absolute top-1/2 -translate-y-1/2 select-none transition-[opacity,filter] duration-300 ease-out motion-reduce:transition-none ${className}`;
+  const cls = `pointer-events-none absolute top-1/2 -translate-y-1/2 select-none transition-opacity duration-300 ease-out motion-reduce:transition-none ${className}`;
   if (picture)
     // eslint-disable-next-line @next/next/no-img-element -- the couch's own picture, already a finished square
     return <img src={picture} alt="" aria-hidden data-half-logo="picture" className={`${cls} object-cover`} style={style} />;

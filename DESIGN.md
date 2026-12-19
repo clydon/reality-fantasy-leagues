@@ -1,6 +1,6 @@
 ---
 name: Game Your Show
-description: Games for any show or sport, set as a prime-time broadcast package; team colours meet on a slanted seam, the score bug in wide italics.
+description: Games for any show or sport, set as a prime-time broadcast package; team colours blend where they meet, each team's logo half there at its edge, the score bug in wide italics.
 colors:
   night-ground: "#0b0e15"
   night-rail: "#080a10"
@@ -115,7 +115,7 @@ components:
 
 **Creative North Star: "Prime Time"**
 
-The app is set as the broadcast package of a big night. Its signature is the pre-game show's matchup graphic: each team owns its half of the screen as a field of its own colour, the two fields meet on a slanted seam, and the score bug sits on that seam in wide italic numerals. A show gets the same treatment from its key art, which fills the field behind a game's title, and a castaway wears their tribe's colour along the foot of their photo. Colour comes from the content (teams, shows, tribes, the couch's people) and the chrome stays out of its way. The user, choosing it: "especially when we incorporate colors, show art, team logos, wherever we can."
+The app is set as the broadcast package of a big night. Its signature is the pre-game show's matchup graphic: each team owns its half of the screen as a field of its own colour, its logo large at the outer edge with half of it showing and fading into the colour, the two colours blending where they meet (the user, 2026-12-19: "half logo, half team color split by a gradient"), and the score bug sits on the meeting point in wide italic numerals (`src/new/sports/team-half.tsx`). A show gets the same treatment from its key art, which fills the field behind a game's title, and a castaway wears their tribe's colour along the foot of their photo. Colour comes from the content (teams, shows, tribes, the couch's people) and the chrome stays out of its way. The user, choosing it: "especially when we incorporate colors, show art, team logos, wherever we can."
 
 The scene is a couch in a dark room, the TV the brightest thing in it, a phone glanced at between plays or scenes. So Night is home: a blue-cast black that lets a team field, a show's art or a face be the brightest thing on screen, with the chrome stepping up from it in one cool ramp. Type is one family, Archivo, used as a broadcast package uses one family: condensed caps for names and headings, its italic for every number, and its wide italic black for the one big number a screen leads with. Every cut leans forward, like the italic.
 
@@ -123,8 +123,8 @@ Two marks carry the meaning, and nothing else may borrow them. White is yours: a
 
 **Key Characteristics:**
 - A blue-cast black ground; team colours, show art and faces are the brightest things on it.
-- The team field: a team's colour as its half, deep at rest, lit only when it's yours, greyed when it lost and wasn't yours.
-- One forward slant on every cut: the seam, tags, the score bug, answer halves, split bars, the lower third's end.
+- The team field: a team's colour as its half, its logo half there at the outer edge fading into it, deep at rest, lit only when it's yours, faded when it lost at the final.
+- One forward slant on every cut: tags, the score bug, answer halves, split bars, the lower third's end (two teams' fields blend, they don't cut).
 - Archivo only: condensed caps for names, italic for numbers, wide italic black for the score bug.
 - Yours is white, the move is yellow, and nothing chosen is ever a white block.
 - Phone first at 390px, 44px targets, motion in transform and opacity only, never a held score shown.
@@ -167,7 +167,7 @@ A blue-cast night with one action yellow, one alarm red and one win green; every
 
 **The Yours Is White Rule.** Yours is one mark in every moment: a white top rule (green once it came true), your face ringed in the ink, "Your pick" or "You" in white caps. It is kept from the pick to the final, so "mine" never moves. Never a fill, never yellow, never a team's colour.
 
-**The Lit Means Yours Rule.** A lit team field means yours, only ever (the cold read: lit read as "mine" before the game and "the winner" after). The winner is said by the tick after its name, its faces' ticks and the score. A pick that lost keeps its rule and tab on its own colour, unlit; a loser you didn't pick greys down.
+**The Lit Means Yours Rule.** A lit team field means yours, only ever (the cold read: lit read as "mine" before the game and "the winner" after). The winner is said by the tick after its name, its faces' ticks and the score. At the final the loser fades, greyed and dimmed, its logo too (the user, 2026-12-19: "if someone wins, their team is faded"), yours as well: a pick that lost keeps its white rule and Your pick tab on the faded field. A logo that isn't yours sits a step down, so a picture's own bright plate never outshines the field that is.
 
 **The Fill Not Line Rule.** `chyron` and `primary` are only ever a fill with Chyron Ink on it. Yellow as text, an outline, a border or a dot is `chyron-line`. On Night they look the same, so the mistake shows only on Studio. The same split holds for `good` and `good-foreground`; never hard-code a tag's ink.
 

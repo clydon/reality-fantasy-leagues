@@ -257,6 +257,9 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
   // (held as the spoiler shield holds it) and its watch along, in the place of the card that said "Under way · Game 1".
   // A week's Pick'em: one question about each game of the week (piece 2's slate page), never a one-game card.
   const slateQ = sportLeague && singleGame ? slateQuestion(asks) : null;
+  // Until its questions are read a sport's one-episode game may be a week's slate: draw neither page (the slow filmstrip: the old
+  // page drew, then vanished).
+  const slatePending = !!sportLeague && singleGame && !asks && !asksQ.isError;
   const sportOne = !!sportLeague && !sportQ && !slateQ && !(singleGame && !asks) && g.from !== null && g.last != null && g.last === g.from;
   // Its introduction only until the teams are drafted and its game has begun (the review: it took the first view the game needs).
   const introDone = sportOne && !!g.you?.team.length;
@@ -480,10 +483,10 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
         </div>
         {gameArt?.kind === "logos" && <Logos srcs={gameArt.srcs} />}
         <GameTitleCard
-          kicker={slateQ ? (leagueNow?.leagueName ?? sportLeague?.split("/").pop()?.toUpperCase() ?? "") : sportTitle ? sportTitle.kicker : show.header ? kickerOf(show.header.show.name, show.header.seasonNumber) : ""}
+          kicker={slateQ || slatePending ? (leagueNow?.leagueName ?? sportLeague?.split("/").pop()?.toUpperCase() ?? "") : sportTitle ? sportTitle.kicker : show.header ? kickerOf(show.header.show.name, show.header.seasonNumber) : ""}
           // A week's Pick'em: its own name, the week said once, by the slate's heading (PFD: one week label a first view).
-          name={slateQ ? g.name.replace(/\s*·\s*(Week|Wk)\s*\d+$/i, "") : sportTitle ? sportTitle.title : g.name}
-          sentence={slateQ ? null : sportTitle?.label ? `${sportTitle.label}${firstVisit && g.sentence ? ` · ${g.sentence}` : ""}` : firstVisit && g.sentence && !introDone ? sportLine(inShowWords(g.sentence, show.words), sportLeague, sportOne) : null}
+          name={slateQ || slatePending ? g.name.replace(/\s*·\s*(Week|Wk)\s*\d+$/i, "") : sportTitle ? sportTitle.title : g.name}
+          sentence={slateQ || slatePending ? null : sportTitle?.label ? `${sportTitle.label}${firstVisit && g.sentence ? ` · ${g.sentence}` : ""}` : firstVisit && g.sentence && !introDone ? sportLine(inShowWords(g.sentence, show.words), sportLeague, sportOne) : null}
           onAway={setAway}
         />
         {m.hero.stages && <Stages stages={m.hero.stages} seasonId={seasonId} />}
@@ -501,7 +504,7 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
             )}
             <SportGameCard seasonId={seasonId} episode={g.from} league={sportLeague} />
           </>
-        ) : slateQ ? null : (
+        ) : slateQ || slatePending ? null : (
         <div className="relative mt-2">
           {week ? (
             <WeekBlock
@@ -544,6 +547,9 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
         // A week's Pick'em (one question about each game of the week): the slate page (sports/slate.tsx), your line, the standings
         // counted as the finals come in and a row a game, in place of the one-game card and the show game's parts.
         <SlatePage seasonId={seasonId} leagueId={g.leagueId} episode={g.from} q={slateQ} inGame={!!g.you} weekLabel={g.from != null ? epName(show.words, g.from) : "This week"} />
+      ) : slatePending ? (
+        // A screen tall: nothing below shows until the page is drawn once (the slow filmstrip: How it plays showed, then was pushed off).
+        <div data-wait className="mx-4 mt-4 h-[100svh] animate-pulse rounded-[4px] bg-card motion-reduce:animate-none" aria-label="Loading the week's games" />
       ) : (
       <>
       <SideBetsRow g={wg} words={show.words} runs={runs} onOpen={() => drill.open({ kind: "bets" })} />
@@ -580,7 +586,7 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
       )}
       <Label>How it plays</Label>
       {/* The game in a line ("All season · Draft 3, start 2 · Only 2 moments count"): what the title card said, the rules' gist. */}
-      {m.title.line && (
+      {m.title.line && !slateQ && !slatePending && (
         <p className="mx-4 -mt-1 mb-2.5 text-[15px] font-semibold leading-snug" data-game-short>
           {sportLine(m.title.line, show.header?.sportsLeague ?? null, wg.last != null && wg.from === wg.last)}
         </p>

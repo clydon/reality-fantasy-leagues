@@ -18,7 +18,8 @@ export function teamField(color: string | null | undefined, state: FieldState, s
 export function colourField(css: string, state: FieldState, step = false): string {
   const up = step ? 0.07 : 0;
   if (state === "lost") return `oklch(from ${css} calc(clamp(0.17, calc(l * 0.42), 0.21) + ${up}) calc(c * 0.28) h)`;
-  if (state === "lit") return `oklch(from ${css} calc(clamp(0.46, l, 0.6) + ${up}) max(c, 0.1) h)`;
+  // Chroma lifted to 0.1 only where the colour has some: a black team (the Steelers) lit would take a hue it hasn't (pink, the check).
+  if (state === "lit") return `oklch(from ${css} calc(clamp(0.46, l, 0.6) + ${up}) max(c, min(0.1, calc(c * 4))) h)`;
   return `oklch(from ${css} calc(clamp(0.22, calc(l * 0.62), 0.32) + ${up}) calc(c * 0.8) h)`;
 }
 

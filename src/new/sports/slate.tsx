@@ -11,7 +11,7 @@
 // opens it. Lit means yours (the field with the white rule, green once it came true); a final's loser fades; a final you haven't seen
 // says "Started" and counts as still to come, so nothing here tells a result early.
 
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { Check, ChevronRight, TrendingUp } from "lucide-react";
 import { answersApi, useAfterAnswers, type GameQuestions, type QuestionView, type WeekGame } from "../data";
 import { chanceFromLine, outlook, tally, type Outlook, type SlateGame, type SlatePerson } from "@/lib/sports/slate-standings";
@@ -21,6 +21,7 @@ import { paths } from "../routes";
 import { Avatar, useNow } from "../ui/bars";
 import { toast } from "../ui/toast";
 import { clockOf, dayOf, useGameScores } from "./scores";
+import { showGames } from "./held";
 import { HalfLogo, blendOf } from "./team-half";
 import { TeamMark } from "./parts";
 import { recordWords } from "./team-field";
@@ -32,6 +33,8 @@ type Picker = { id: string; name: string; you: boolean };
 
 const sideOf = (v: unknown): string | null => (v && typeof v === "object" ? (((v as { answer?: unknown }).answer as string | undefined) ?? null) : ((v as string | undefined) ?? null));
 const first = (name: string) => name.split(" ")[0];
+/** The sheets saving now (a question's id). */
+const saving = new Set<string>();
 
 /** The week's sheet question on a game: the one asked of each game, when it has more than one. */
 export function slateQuestion(qs: Q[] | undefined): Q | null {
@@ -41,11 +44,13 @@ export function slateQuestion(qs: Q[] | undefined): Q | null {
 export function SlatePage({ seasonId, leagueId, episode, q, inGame, weekLabel }: { seasonId: string; leagueId: string; episode: number | null; q: Q; inGame: boolean; weekLabel: string }) {
   const games = useMemo(() => q.games ?? [], [q.games]);
   const listed = useListedGames(games);
+  // The week's games read (their state, scores and lines): until it's in, the standings and rows wait (the slow filmstrip: drawn
+  // before, they changed as finals and lines arrived).
+  const ready = listed.size > 0;
   const now = useNow(false);
   const scoreOf = useGameScores();
   const after = useAfterAnswers();
   const nav = useNav();
-  const going = useRef(false);
   // Mid-week, the finals you've seen fold into one row so the game on and those to come reach the first view (PFD: nothing moves while
   // the page is open; the fold is drawn as the page opens).
   const [finalsOpen, setFinalsOpen] = useState(false);
@@ -94,8 +99,9 @@ export function SlatePage({ seasonId, leagueId, episode, q, inGame, weekLabel }:
   };
 
   const save = async (next: Record<string, unknown>, said: string | null, undo: Record<string, unknown> | null) => {
-    if (going.current) return;
-    going.current = true;
+    // One save at a time a sheet: a double tap does one thing.
+    if (saving.has(q.id)) return;
+    saving.add(q.id);
     setLocal(next);
     try {
       const r: GameQuestions = await answersApi.answer(seasonId, leagueId, episode, { [q.id]: Object.keys(next).length ? next : null });
@@ -106,7 +112,7 @@ export function SlatePage({ seasonId, leagueId, episode, q, inGame, weekLabel }:
       toast(/start|kickoff|closed|lock/i.test(why) ? "That game has started: picks closed at its kickoff." : "Your pick didn't go through. Try again.", { quiet: true });
     } finally {
       setLocal(null);
-      going.current = false;
+      saving.delete(q.id);
     }
   };
   const pick = (g: QGame, side: string) => {
@@ -142,10 +148,17 @@ export function SlatePage({ seasonId, leagueId, episode, q, inGame, weekLabel }:
     if (d) d[1].push(g);
     else days.push([k, [g]]);
   }
-  const seenFinals = games.filter((g) => resultOf(g) !== null);
-  const folding = !finalsOpen && seenFinals.length > 0 && seenFinals.length < games.length;
-  const shownDays = folding ? days.map(([d, list]) => [d, list.filter((g) => resultOf(g) === null)] as [string, QGame[]]).filter(([, list]) => list.length) : days;
-  const standings = anyStarted && people.length > 0 ? <Standings table={table} look={look} finals={finals} total={games.length} listed={listed} games={games} /> : null;
+  // The fold holds what was final when the page drew (a game that finishes while it's open stays where it is: the check, rows moved).
+  const [foldIds, setFoldIds] = useState<Set<string> | null>(null);
+  const seenNow = games.filter((g) => resultOf(g) !== null).map((g) => g.id);
+  if (ready && foldIds === null) setFoldIds(new Set(seenNow));
+  const seenFinals = games.filter((g) => foldIds?.has(g.id) && resultOf(g) !== null);
+  const folding = !finalsOpen && seenFinals.length > 1 && seenFinals.length < games.length;
+  const shownDays = folding ? days.map(([d, list]) => [d, list.filter((g) => !seenFinals.includes(g))] as [string, QGame[]]).filter(([, list]) => list.length) : days;
+  // Started games whose score is held from you (a final you haven't seen, or every score while you hold them).
+  const heldGames = games.map((g) => listed.get(g.id)).filter((w): w is WeekGame => !!w && (w.state !== "pre" || (!!w.at && Date.parse(w.at) <= now)) && !scoreOf(w).open);
+  const [askShow, setAskShow] = useState(false);
+  const standings = ready && anyStarted && people.length > 0 ? <Standings table={table} look={look} finals={finals} total={games.length} listed={listed} games={games} /> : null;
 
   return (
     <div data-slate className="px-4">
@@ -156,23 +169,43 @@ export function SlatePage({ seasonId, leagueId, episode, q, inGame, weekLabel }:
             <b className="block text-[17px] font-semibold text-foreground">You&rsquo;re not in this one</b>
             {q.people.map((p) => first(p.name)).join(", ")} {q.people.length === 1 ? "is" : "are"} playing
           </p>
-        ) : !anyStarted || openGames.length ? (
+        ) : (
           <p className="flex flex-wrap items-baseline gap-x-2 text-body-small text-muted-foreground">
-            <span>
-              <b className="type-num text-[22px] text-foreground">{pickedOpen}</b> of <b className="type-num text-foreground">{openGames.length}</b> picked
-            </span>
-            {anyStarted && finals > 0 && (
+            {openGames.length ? (
               <span>
-                · <b className="type-num text-foreground">{right}</b> right of {finals} so far
+                <b className="type-num text-[22px] text-foreground">{games.filter((g) => sideOf(value[g.id])).length}</b> of <b className="type-num text-foreground">{games.length}</b> picked
+              </span>
+            ) : (
+              <span>
+                <b className="type-num text-[22px] text-foreground">{right}</b> right of {finals} · {toCome ? `${toCome} to come` : `${weekLabel} over`}
               </span>
             )}
             {nextLock && <span>· next locks {dayOf(nextLock)} {clockOf(nextLock)}</span>}
-            <span>· +1 for each right</span>
+            {!anyStarted && <span>· +1 for each right</span>}
           </p>
-        ) : (
-          <p className="text-body-small text-muted-foreground">
-            <b className="type-num text-[22px] text-foreground">{right}</b> right of {finals} {toCome ? `so far · ${toCome} to come` : `· ${weekLabel} over`}
-          </p>
+        )}
+        {/* Scores held: said, with the way to see them, asked first (the checks: a bare Started read as broken). */}
+        {heldGames.length > 0 && (
+          <div data-slate-held className="mt-1.5 flex min-h-11 flex-wrap items-center gap-x-3 text-body-small">
+            {askShow ? (
+              <>
+                <span className="font-semibold">Show {weekLabel}&rsquo;s scores? Here and across the app</span>
+                <button type="button" data-slate-show onClick={() => (setAskShow(false), showGames(heldGames, heldGames[0].league))} className="nd-press inline-flex h-11 items-center rounded-[4px] px-3 font-bold outline-1 -outline-offset-1 outline-edge">
+                  Show scores
+                </button>
+                <button type="button" onClick={() => setAskShow(false)} className="nd-press inline-flex h-11 items-center px-1 font-semibold text-muted-foreground">
+                  Keep held
+                </button>
+              </>
+            ) : (
+              <>
+                <span className="text-muted-foreground">Scores held</span>
+                <button type="button" data-slate-show-ask onClick={() => setAskShow(true)} className="nd-press inline-flex h-11 items-center font-semibold underline underline-offset-[3px]">
+                  Show scores
+                </button>
+              </>
+            )}
+          </div>
         )}
         {inGame && leaning.length > 0 && (
           <button type="button" data-slate-fill onClick={fill} className="nd-press mt-2.5 flex min-h-12 w-full items-center gap-3 rounded-[4px] px-3.5 text-left outline-1 -outline-offset-1 outline-edge">
@@ -186,7 +219,7 @@ export function SlatePage({ seasonId, leagueId, episode, q, inGame, weekLabel }:
       {anyStarted && standings}
       <section data-slate-games className="mt-5">
         <h2 className="type-caption text-[24px]">{weekLabel}</h2>
-        {openGames.length > 0 && <p className="mt-0.5 text-detail text-muted-foreground">Tap a team to pick it · % is each team&rsquo;s chance to win</p>}
+        {!anyStarted && openGames.length > 0 && <p className="mt-0.5 text-detail text-muted-foreground">Tap a team to pick it · % is each team&rsquo;s chance to win</p>}
         {folding && (
           <button type="button" data-slate-finals={seenFinals.length} onClick={() => setFinalsOpen(true)} className="nd-press mt-3 flex min-h-11 w-full items-center gap-2 rounded-[4px] bg-card px-3 text-left text-body-small">
             <b className="font-semibold">
@@ -196,11 +229,12 @@ export function SlatePage({ seasonId, leagueId, episode, q, inGame, weekLabel }:
               · you had {seenFinals.filter((g) => { const r = resultOf(g); return r && r !== "void" && sideOf(value[g.id]) === r; }).length} right
             </span>}
             <span className="ml-auto inline-flex flex-none items-center gap-0.5 font-semibold">
-              Show <ChevronRight className="size-4" aria-hidden />
+              See them <ChevronRight className="size-4" aria-hidden />
             </span>
           </button>
         )}
-        {shownDays.map(([day, list]) => (
+        {!ready && <div data-wait className="mt-3 h-[100svh] animate-pulse rounded-[4px] bg-card motion-reduce:animate-none" aria-label="Loading the week's games" />}
+        {ready && shownDays.map(([day, list]) => (
           <div key={day} data-slate-day={day} className="mt-3">
             <h3 className="mb-1.5 text-[12px] font-bold uppercase tracking-[0.08em] text-muted-foreground">{day}</h3>
             <div className="flex flex-col gap-[3px] overflow-hidden rounded-[4px]">
@@ -234,7 +268,7 @@ export function SlatePage({ seasonId, leagueId, episode, q, inGame, weekLabel }:
 }
 
 /** The standings: what must happen for you to win, then the race (this week's points so far, a bar a person). */
-function Standings({ table, look, finals, total, listed, games }: { table: ReturnType<typeof tally>; look: Outlook | null; finals: number; total: number; listed: Map<string, WeekGame>; games: QGame[] }) {
+function Standings({ table, look, finals, listed, games }: { table: ReturnType<typeof tally>; look: Outlook | null; finals: number; total: number; listed: Map<string, WeekGame>; games: QGame[] }) {
   const top = Math.max(1, ...table.map((r) => r.points));
   const shown = table.length > 8 ? [...table.slice(0, 5), ...table.slice(5).filter((r) => r.you)] : table;
   return (
@@ -256,9 +290,7 @@ function Standings({ table, look, finals, total, listed, games }: { table: Retur
           </li>
         ))}
       </ol>
-      <p className="mt-1.5 text-detail text-muted-foreground">
-        So far · {finals} of {total} final{finals ? "" : " · a point for each right pick as the games finish"}
-      </p>
+      {!finals && <p className="mt-1.5 text-detail text-muted-foreground">A point for each right pick, as the games finish</p>}
     </section>
   );
 }
@@ -281,7 +313,7 @@ function OutlookLine({ look, listed, games }: { look: Outlook; listed: Map<strin
       line = "Whatever happens, 1st is yours.";
       break;
     case "control":
-      line = `It's up to you: get your last ${look.games === 1 ? "pick" : `${look.games}`} right and you finish 1st.`;
+      line = `Get your last ${look.games === 1 ? "pick" : look.games} right ${look.share ? "for at least a share of 1st." : "and 1st is yours."}`;
       break;
     case "need":
       line =
@@ -349,7 +381,7 @@ export function SlateRow({ g, w, pick, pickers, canPick, started, held, result, 
     const body = (
       <>
         <span aria-hidden className="absolute inset-0 overflow-hidden">
-          <HalfLogo league={league} id={q.id} abbr={s?.abbreviation} edge={away ? "left" : "right"} size={64} faded={lost} />
+          <HalfLogo league={league} id={q.id} abbr={s?.abbreviation} edge={away ? "left" : "right"} size={64} faded={lost} rest={!yours} />
         </span>
         {yours && <span aria-hidden data-slate-rule className={`absolute inset-x-0 top-0 z-[1] h-[3px] ${won ? "bg-good" : "bg-white"}`} />}
         <span className={`relative flex h-full flex-col justify-center ${away ? "items-end pl-9 pr-[50px] text-right" : "items-start pl-[50px] pr-9 text-left"} ${lost ? "opacity-60" : ""}`}>
@@ -360,7 +392,7 @@ export function SlateRow({ g, w, pick, pickers, canPick, started, held, result, 
           </span>
           {/* Its insight before kickoff: the record and each team's chance to win, from the line (the user, 2026-12-19). */}
           {(s?.record || pct != null) && !held && (
-            <span className="type-num mt-0.5 whitespace-nowrap text-[12px] text-white/75">
+            <span className="type-num mt-0.5 whitespace-nowrap text-[12.5px] text-white [text-shadow:0_1px_2px_rgba(0,0,0,.55)]">
               {s?.record ? recordWords(s.record, league) : ""}
               {s?.record && pct != null ? " · " : ""}
               {pct != null && <b className="font-extrabold text-white">{pct}%</b>}
@@ -380,12 +412,12 @@ export function SlateRow({ g, w, pick, pickers, canPick, started, held, result, 
   // The bug runs down into the band: one dark surface that opens the game (PFD: a tap at the seam never picks).
   const Bug = canPick ? "button" : "span";
   const bug = (
-    <Bug {...(canPick ? { type: "button" as const, onClick: onOpen, "aria-label": `${name}: the game` } : {})} data-slate-bug className={`absolute bottom-0 left-1/2 top-2 z-[2] flex w-16 -translate-x-1/2 flex-col items-center justify-center bg-background text-center [clip-path:polygon(6px_0,calc(100%-6px)_0,100%_100%,0_100%)] ${canPick ? "nd-press" : "pointer-events-none"}`}>
+    <Bug {...(canPick ? { type: "button" as const, onClick: onOpen, "aria-label": `${name}: the game` } : {})} data-slate-bug className={`absolute bottom-0 left-1/2 top-2 z-[2] flex w-16 -translate-x-1/2 flex-col items-center justify-center bg-[rgba(6,8,12,.86)] text-center [clip-path:polygon(6px_0,calc(100%-6px)_0,100%_100%,0_100%)] ${canPick ? "nd-press" : "pointer-events-none"}`}>
       {g.called ? (
         <b className="text-[11px] font-bold uppercase tracking-[0.08em]">Postponed</b>
       ) : held ? (
         <>
-          <b className="text-[10px] font-bold uppercase tracking-[0.1em] text-muted-foreground">Started</b>
+          <b className="text-[11px] font-bold uppercase tracking-[0.08em] text-muted-foreground">Held</b>
           {g.startsAt && <b className="type-num text-[14px]">{clockOf(g.startsAt)}</b>}
         </>
       ) : started && w ? (
@@ -393,12 +425,15 @@ export function SlateRow({ g, w, pick, pickers, canPick, started, held, result, 
           <b className="type-num whitespace-nowrap text-[18px]">
             {w.sides[0]?.score ?? 0}-{w.sides[1]?.score ?? 0}
           </b>
-          <b className={`text-[10px] font-bold uppercase tracking-[0.1em] ${live ? "text-live" : ""}`}>{final ? (result === "void" ? "Tie" : "Final") : live ? "Live" : "Started"}</b>
+          <b className={`inline-flex items-center gap-1 whitespace-nowrap text-[11px] font-bold uppercase tracking-[0.04em] ${live ? "text-live" : ""}`}>
+            {live && <i aria-hidden className="size-1.5 flex-none animate-pulse rounded-full bg-live motion-reduce:animate-none" />}
+            {final ? (result === "void" ? "Tie" : "Final") : live ? (w.clock?.display ?? "Live") : "Started"}
+          </b>
         </>
       ) : (
         <>
           <b className="type-num text-[15px]">{g.startsAt ? clockOf(g.startsAt) : "TBD"}</b>
-          {w?.network && <span className="text-[10px] font-semibold text-muted-foreground">{w.network}</span>}
+          {w?.network && <span className="text-[11px] font-semibold text-muted-foreground">{w.network}</span>}
         </>
       )}
     </Bug>
@@ -413,18 +448,14 @@ export function SlateRow({ g, w, pick, pickers, canPick, started, held, result, 
         ))}
       </span>
       <span className="min-w-0 truncate">
-        {list
-          .slice(0, 2)
-          .map((p) => (p.you ? "You" : p.name))
-          .join(" · ")}
-        {list.length > 2 ? ` +${list.length - 2}` : ""}
+        {list.length > 2 ? `${list[0].you ? "You" : list[0].name} +${list.length - 1}` : list.map((p) => (p.you ? "You" : p.name)).join(" · ")}
       </span>
     </span>
   );
   const awayP = pickers.get(awayQ.id) ?? [];
   const homeP = pickers.get(homeQ.id) ?? [];
   const band = (
-    <span className="grid h-11 grid-cols-[1fr_64px_1fr] items-center bg-background pl-3 pr-2 text-[12.5px] font-semibold text-foreground/85">
+    <span className="grid h-11 grid-cols-[1fr_64px_1fr] items-center bg-black/50 pl-3 pr-2 text-[12.5px] font-semibold text-white/90">
       {awayP.length || homeP.length ? face(awayP, "away") : <span className="text-muted-foreground">No picks yet</span>}
       <span aria-hidden />
       <span className="flex min-w-0 items-center justify-end gap-1">

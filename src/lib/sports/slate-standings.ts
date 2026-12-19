@@ -44,7 +44,7 @@ export function tally(people: SlatePerson[], games: SlateGame[]): Standing[] {
 export type Outlook =
   | { kind: "over"; place: number; tiedWith: string[]; winner: string | null }
   | { kind: "clinched" }
-  | { kind: "control"; games: number }
+  | { kind: "control"; games: number; share: boolean }
   | { kind: "need"; teams: { game: string; side: string }[] }
   | { kind: "can"; left: number }
   | { kind: "out"; best: number }
@@ -77,6 +77,7 @@ export function outlook(people: SlatePerson[], games: SlateGame[]): Outlook {
   let best = Infinity;
   let allMineRightWin = true;
   let anyMine = false;
+  let shareWhenRight = false;
   const forced: (string | null | undefined)[] = open.map(() => undefined);
   for (let mask = 0; mask < 1 << open.length; mask++) {
     total++;
@@ -94,6 +95,7 @@ export function outlook(people: SlatePerson[], games: SlateGame[]): Outlook {
     if (mineRight) {
       anyMine = true;
       if (!win) allMineRightWin = false;
+      else if (others.some((p) => score(p) === mine)) shareWhenRight = true;
     }
     if (win) {
       wins++;
@@ -104,7 +106,7 @@ export function outlook(people: SlatePerson[], games: SlateGame[]): Outlook {
   if (!wins) return { kind: "out", best };
   const picked = open.filter((g) => me.picks[g.id]).length;
   // Up to you: every way your open picks all come true, you finish 1st (enough, if not always needed).
-  if (anyMine && allMineRightWin && picked > 0) return { kind: "control", games: picked };
+  if (anyMine && allMineRightWin && picked > 0) return { kind: "control", games: picked, share: shareWhenRight };
   const teams = open.map((g, i) => ({ game: g.id, side: forced[i] })).filter((x): x is { game: string; side: string } => !!x.side);
   return teams.length ? { kind: "need", teams } : { kind: "can", left: open.length };
 }

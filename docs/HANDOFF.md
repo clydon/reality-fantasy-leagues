@@ -392,7 +392,16 @@ Newest first. The plan or archive section named holds the detail.
   scoreboard rows and the league's schedule cards carry it (src/new/sports/team-field.ts); lit means yours, and nothing else; BACKLOG
   546's words done. The story: https://claude.ai/artifact/18u6W2x8R1R9Y1EWRoGpry. redesign-map.md, "Piece 1, Prime Time in" says what's
   built and open (BACKLOG 547-550, docs/design-round/prime-time-inventory.md). No long checks ran: nothing scores differently.
-  **Next:** piece 2 (a game over many matchups, in Prime Time).
+  **Session 6, 2026-12-19:** real pictures in every local shot (scripts/dev-test/real-pictures.js, loaded by the world's `up`: the
+  real NFL teams and players, logos as the zt couch's own pictures, made-up faces, first names, Survivor's art; nothing committed); the
+  show screens in their show's colour; the Prime Time story republished as version 2. **Piece 2 built:** the matchup head the user
+  asked for (half logo fading into team colour, a blended middle, the loser faded: src/new/sports/team-half.tsx) on the matchup, the
+  schedule cards and the slate; the week's Pick'em as a slate page (src/new/sports/slate.tsx: your line, standings counted from the
+  finals you've seen with what must happen for you to win, a row a game, each team's chance before kickoff); the schedule card never
+  picks; a live game's stats lead. redesign-map.md, "Piece 2" says what's built and open. No long checks ran: nothing scores
+  differently (describe.js's rule words changed for shown-as-made games; the slate's count is a display).
+  **Next:** BACKLOG 551 first (projections where a pick is made, one source for a game's chances), then 552 (someone not playing),
+  then piece 3 (finding a game to join).
   Noticed and left alone: the unit suite's game-spec round trip fails on a league in this lane's local database with settings fields
   the spec doesn't list (there at HEAD too); the dev scripts' `require` lint errors (outside the app's lint).
 

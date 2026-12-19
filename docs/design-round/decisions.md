@@ -2717,3 +2717,24 @@
   pick still lights its field, where PFD offered one brightness always).
 - Left: BACKLOG 547-550; Studio its own step; one corner rule.
 - Rests on: docs/design-round/prime-time-critique.md, -pfd-eval.md, -cold-read.md, -inventory.md; the story https://claude.ai/artifact/18u6W2x8R1R9Y1EWRoGpry.
+
+## 2026-12-19 · Piece 2: a week of picks as a slate, the new matchup head, a schedule card that never picks
+
+- Who: the user's notes of the morning, relayed by the main session ("half logo, half team color split by a gradient (the colliding
+  middle being the team colors). And if someone wins, their team is faded"; "Don't forget game projections and current game stats";
+  local shots with "logos, player pictures, etc all loaded"), then the lane's round: Intent, PFD, Impeccable, one check (Impeccable's
+  critique 27/40, PFD 67 against the before's about 48, a cold read, the slow filmstrip) and one batch of fixes.
+- What: the head (team-half.tsx) on the matchup, the schedule cards and the slate rows; the week's Pick'em as one page (slate.tsx):
+  your line, the standings counted from the finals you've seen with what must happen for you to win, a row a game; a team's field
+  picks, the bug and the band open; each team's chance from the line before kickoff; held said, with Show scores asked first; the
+  schedule card opens and never picks; a live game's stats before its locked picks; How it plays whole and true to shown-as-made.
+- Decided here, the user's to overturn: "their team is faded" read as the loser fading (the main session's reading, told to the user),
+  yours too, its rule and tab kept; followers off the matchup head and the card (a face means a pick: the Intent spec's choice A; B
+  would be "Jordan's team" as words in the field); finals you've seen fold mid-week when there are two or more; the slate's chance from
+  the line until projections give one source (BACKLOG 551).
+- For the user, named: the chosen utility's white top rule on a schedule's pills sits beside "a white rule only ever on yours" (PFD's
+  finding 7); Prime Time's own rule, left as it is.
+- Left: BACKLOG 551 (projections, first), 552 (someone not playing: the answers read 404s, plainly wrong 5 stands for them), 553 (a
+  team's season and Pick a few), 554 (the deeper levels and unshot moments), 555.
+- Rests on: docs/design-round/piece2-brief.md, -intent.md, -pfd.md, -critique.md, -pfd-eval.md, -cold-read.md; redesign-map.md,
+  "Piece 2".
