@@ -443,9 +443,22 @@ Newest first. The plan or archive section named holds the detail.
   today's screens (BACKLOG 489: 202 pass, 5 fail on 2026-12-19, all past where it used to stop: the Close hold release, others' marks on the bar, two stale reads; listed on 489). 566's two quick ones built. BACKLOG 567 (Score it typed's leftovers: Track it?, a part
   tapped to swap, the time slider), 568 (the watch along's shared parts still in Lower Third shapes). No long checks ran: display, a chat
   kind that never scores, and the start's words; nothing scores differently.
-  **First, next session: BACKLOG 569** (the user, ~3:10 PM, relayed): Score it says before the tap whether it adds a second one or fixes
-  a mistake, and an episode holds two of one stage (Survivor's finale had two immunity challenges): engine work (live-results.ts's
-  one-answer slot gains the vote's instance), then Score it typed's card and the stage sheet, and the finale in a story.
+  **Session 12, 2026-12-19: Score it, add or fix, and two of one stage an episode (BACKLOG 569), built.** An episode holds a stage as
+  many times as it happens (Immunity 1 and Immunity 2, as Vote 1 and Vote 2: live-results.ts momentSlot, the add's `nth`); research's
+  answers one a time; the draft counts each. Score it says before the tap: Replace Cristian (Riley's · 8:30) or Another immunity (2nd
+  tonight), equal unless the season's finale has this show's two-winner shape (score-it.ts `twice`: Another yellow, the stages row's
+  2nd tile); See first for an answer still covered for you; "idol" offers what it can mean, then faces, then Score it. The round:
+  redesign-map.md "Piece 3d"; docs/design-round/score-it-add-fix.md and -check.md (Impeccable 27/40, PFD 69/100 against 49, a cold
+  read). The story: https://claude.ai/artifact/D7wCUPaAXAimgehia3WC2m. Long checks (the engine changed what a result scores):
+  golden.js against be68b918, 118 games and 14,140 reads every one the same (Below Deck 11 and 12 couldn't start a game in this lane's
+  database, "Make Below Deck a game first": no read differed); blind.js run --bots (see its line below); season-forward's rehearsal
+  not run (it needs a production backup, and the only one is in the main folder, which this lane doesn't touch: the main session's to
+  run). check-two-of-a-stage.js on the tapes' three finales: 27 pass. BACKLOG 570 (what's left); the user's choice: See first against
+  saving at once when yours matches.
+  **First, next session: Home (piece 4)**, its own full round: shows keep the hero (a sports to-do never takes it), the strip's scope
+  (games you're in, tomorrow's too), the guide's sports rows in sports words; one name per game swept across every screen that names a
+  game (Games, Tonight, the strip, the bell, cards and rows; its kind only where a kind is chosen); the couch's All games folded into
+  Home's Games sheet with its address redirecting. Alongside if it fits: BACKLOG 489's five.
   **The order from here** (the user, 2:45 PM, relayed; redesign-map.md "The order of the pieces"): Home (piece 4: shows keep the hero, the
   strip's scope, the guide's sports rows, one name per game swept everywhere, the couch's All games folded into Home's Games with its
   address redirecting); then Settings restructured against the grandma bar (the census's verdicts overruled); then game pages by game

@@ -514,3 +514,29 @@ once each: Intent ([watch-show-intent.md](watch-show-intent.md)), PFD ([watch-sh
 - **Open**: BACKLOG 567 (Score it typed: Track it?, a part tapped to swap, the time slider, the night's pattern, a typed bank), 568 (the
   watch along's shared parts in Lower Third shapes), 566's rest. The cold read's words left for the user: the ads question ("a live
   recording with ads", approved 2026-12-16), "Carry on · As if you never paused" (approved 2026-12-02), "Score it" itself.
+
+## Piece 3d, Score it: add or fix, and two of one stage an episode (session 12, 2026-12-19; BACKLOG 569)
+
+The story: https://claude.ai/artifact/D7wCUPaAXAimgehia3WC2m (frames in `.ui-atlas/stories/score-twice/`, local; its spec
+`.ui-atlas/stories/score-twice-story.json`). The round, once each: Intent and PFD ([score-it-add-fix.md](score-it-add-fix.md)), the
+build, the check (Impeccable 27/40; PFD 69/100, today 49; the cold read: [score-it-add-fix-check.md](score-it-add-fix-check.md)), one
+batch. Impeccable's shape was folded into its critique on the first build's renders (one pass, said so).
+
+- **The engine** (src/lib/game/live-results.ts): every one-answer moment has the vote's instance (momentSlot, nthOfSlot, the add's
+  `nth`); the stage read asks any stage by its time tonight and says `done` once you've answered one; research's answers one a time;
+  the draft counts one person's two wins of a moment twice. Score it's read carries `twice` (score-it.ts: a one-person moment this
+  show's earlier finales had two winners of, on the season's finale). Proof: tests, and check-two-of-a-stage.js on the tapes' three
+  finales (Survivor 48-50, each two immunity winners: 27 pass).
+- **The words before the tap** (score-stages.ts addOrFix; the Option pair in score-stages.tsx): Replace Cristian (Riley's · 8:30) or
+  Another immunity (2nd tonight), equal, Another on the right; Another yellow and first only on such a finale. See first: an answer
+  still covered for you is opened (the held hatch, "Riley's answer", Hold to see) before yours goes in. Same one on the card; no Replace
+  against research's; Replace Cristian with Danny on the sheet's save; Put it back on a fix's toast; Tonight's split row reads as a fix
+  (Counts first, Replaced dimmed). The stages row's 2nd tile after every stage.
+- **"idol", then who** (score-read.ts's Who? read with its close choices and bodiesFor): the shared words in the head (Idol or
+  advantage: which?), the tiles what differs, then the cast's faces in a row that stays, Back pinned, then Score it.
+- **Tools**: the walker's route i (put back in its last step: a merged episode by the rulebook's phase_starts, riley's Immunity, the
+  finale's zt season 50); contact-sheet.py.
+- **Open**: BACKLOG 570 (research's checklist counts one immunity a person an episode; fixing an earlier time; research's untimed
+  order; a group's two winners; the double boot's lead) and the check's Left for later. The user's choice: See first against saving at
+  once when yours matches (decisions.md).
+- **Next**: Home (piece 4), its own full round, then the order as it stands.
