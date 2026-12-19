@@ -28,6 +28,9 @@
 //   spoil   (2026-12-07, not in the default) no scores spoiled walking in: results-world.js --clinch (tonight's two games final hours
 //           ago, alex's picks on them) with Eagles at Jets on now; Conor (alex) before watching his recording, Andrew (riley) 20
 //           minutes behind the Jets. A `spoiled` check lists what reads as a result in each first view.
+//   matchup (the redesign's matchup screen, round 2, 2026-12-19, not in the default) Casey on redesign-map-world.js's Cowboys at
+//           Giants: double taps on a team and Take back, a mis-tap, Back, a slow network, a quick change, a locked question.
+//           Needs that world up (the redesign lane's); takes back all she does.
 //   create  (2026-12-07, not in the default) the ways to make a game, as people try them: a show's Start a game (an over/under on
 //           votes, a yes/no of your own, Describe, a fantasy league's scoring), its watch along's Make a game (an over/under on a
 //           number nobody counts) and a sports league's Start a game and Make a game. new-fixture's couch, then sport-week-world's.
@@ -2146,6 +2149,90 @@ async function busyWorld(pool) {
 // the first view for anything that gives a result: a card's score or record, a standings or playoff row, a result row not held, the
 // hub strip's game clock.
 
+/**
+ * The matchup screen's round 2 (docs/design-round/matchup-r2-spec.md; the user, 2026-12-19: "one tap is fine if the undo or deselect is
+ * intuitive"): Casey (in no game, scores held) on tomorrow's Cowboys at Giants and the couch's questions on it, as a thumb does it:
+ * a double tap on a team, a double tap on Take back, a mis-tap and a change, an answer kept across Back, a slow network and a change
+ * before the first save lands, and a tap on a question while a game's on. Needs redesign-map-world.js up (its world file: the
+ * stand-in's header, the events); everything she does is taken back by the end.
+ */
+async function matchupWorld() {
+  const W0 = JSON.parse(fs.readFileSync(path.join(".ui-atlas", "redesign-map", "world.json"), "utf8"));
+  const FB = "football/zt-scf";
+  const game = (e) => `${BASE}/league/${FB}/game/${e}`;
+  const b = await open({ user: fixture.username("casey"), pass: fixture.PASSWORD, width: W, height: 844, headers: W0.headers });
+  const p = b.page;
+  await p.context().addInitScript(() => {
+    try {
+      localStorage.setItem("gys_tour", "off");
+    } catch {
+      /* the tour shows: the shot says so */
+    }
+  });
+  const centre = async (loc) => {
+    const bb = await loc.boundingBox({ timeout: 8000 });
+    if (!bb) throw new Error("not on screen");
+    return [bb.x + bb.width / 2, bb.y + bb.height / 2];
+  };
+  const tap = async (loc) => {
+    const [x, y] = await centre(loc);
+    await p.touchscreen.tap(x, y);
+  };
+  const doubleTap = async (loc, gap = 90) => {
+    const [x, y] = await centre(loc);
+    await p.touchscreen.tap(x, y);
+    await p.waitForTimeout(gap);
+    await p.touchscreen.tap(x, y);
+  };
+  const toCG = async () => {
+    await p.goto(game(W0.events.CG), { waitUntil: "load" });
+    await p.locator("[data-matchup-hero]").first().waitFor({ timeout: 30000 });
+    await p.waitForTimeout(1500);
+  };
+  const team = (i) => p.locator("[data-matchup-pick]").nth(i);
+  const youNamed = () => p.locator("[data-matchup-names]").evaluateAll((els) => els.filter((e) => /\bYou\b/.test(e.textContent || "")).length);
+  const toastText = () => p.locator("[data-toast]").first().textContent({ timeout: 500 }).catch(() => null);
+  const where = () => p.locator("[data-matchup-where]").first().getAttribute("data-matchup-where", { timeout: 4000 }).catch(() => null);
+  const mineOn = (sel) => p.locator(sel).first().getAttribute("data-ask-mine", { timeout: 2000 }).catch(() => null);
+  const half = '[data-ask-row^="part."]';
+  const slow = (delay = 1200) =>
+    p.route("**/api/sports/**", async (route) => {
+      await new Promise((r) => setTimeout(r, delay));
+      await route.continue().catch(() => {});
+    });
+
+  await scenario("mu-double", "A double tap on a team (a second tap to be sure)", "Two taps 90 ms apart are one pick, never a pick and a take-back", b, [
+    { you: "Open Cowboys at Giants", expect: "Two teams, Tap who wins", do: toCG, check: async () => (await team(0).count()) === 1 },
+    { you: "Double-tap the Cowboys", expect: "Her pick once: Saved in Call it, Take back, her face once", do: () => doubleTap(team(0)), wait: 3500, check: async () => ({ ok: (await where()) === "saved" && (await youNamed()) === 1, note: `where: ${await where()}` }) },
+  ]);
+  await scenario("mu-takeback-double", "A double tap on Take back", "One take-back: no error, the line back to Tap who wins, out of the Call it", b, [
+    { you: "Double-tap Take back", expect: "Taken back once, no \"didn't go through\"", do: () => doubleTap(p.locator("[data-matchup-takeback]").first()), wait: 3500, check: async () => ({ ok: (await p.locator("[data-matchup-payoff]").count()) === 1 && !/didn't go through/i.test((await toastText()) || ""), note: `toast: ${(await toastText()) ?? "none"}` }) },
+    { you: "Reload: is she out?", expect: "No Your pick, no You anywhere on the teams", do: toCG, check: async () => (await p.locator("[data-matchup-yours]").count()) === 0 && (await youNamed()) === 0 },
+  ]);
+  await scenario("mu-mistap", "A mis-tap on the wrong team, then the right one", "One tap changes sides; a first pick has no toast (Take back is its undo); a change has Undo", b, [
+    { you: "Tap the Giants (meant the Cowboys)", expect: "Giants picked, no toast", do: () => tap(team(1)), wait: 3000, check: async () => ({ ok: (await team(1).getAttribute("aria-pressed")) === "true" && !(await toastText()), note: `toast: ${(await toastText()) ?? "none"}` }) },
+    { you: "Tap the Cowboys", expect: "Changed to the Cowboys · Undo", do: () => tap(team(0)), wait: 3000, check: async () => ({ ok: (await team(0).getAttribute("aria-pressed")) === "true" && /Cowboys/.test((await toastText()) || ""), note: `toast: ${(await toastText()) ?? "none"}` }) },
+    { you: "Take back", expect: "Pick taken back · Undo; Tap who wins again", do: () => tap(p.locator("[data-matchup-takeback]").first()), wait: 3500, check: async () => (await p.locator("[data-matchup-payoff]").count()) === 1 },
+  ]);
+  await scenario("mu-back", "An answer kept across Back", "A saved answer is still there when she comes back", b, [
+    { you: "Tap Yes on More than … in all?", expect: "Her face on Yes, Take back on the row", do: () => tap(p.locator('[data-ask-row="total"] [data-ask-answer="over"]').first()), wait: 3500, check: async () => (await mineOn('[data-ask-row="total"]')) === "over" },
+    { you: "The phone's Back", expect: "Where she came from", do: () => p.goBack({ waitUntil: "load" }), wait: 1500 },
+    { you: "Open the game again", expect: "Yes still hers", do: toCG, check: async () => (await mineOn('[data-ask-row="total"]')) === "over" },
+    { you: "Tap Yes again", expect: "Pick taken back · Undo; her face gone", do: () => tap(p.locator('[data-ask-row="total"] [data-ask-answer="over"]').first()), wait: 3500, check: async () => !(await mineOn('[data-ask-row="total"]')) },
+  ]);
+  await scenario("mu-slow", "A slow network (1.2 s a call)", "The tap shows at once; Saving… until it lands; a quick change ends where the thumb did", b, [
+    { you: "Slow the network", expect: "", do: () => slow(), wait: 100 },
+    { you: "Tap the Giants", expect: "Lifted within a beat, Saving…, then Saved in Call it", do: async () => { const t0 = Date.now(); await tap(team(1)); await p.locator('[data-matchup-pick][aria-pressed="true"]').first().waitFor({ timeout: 3000 }); return { note: `lifted in ${Date.now() - t0} ms` }; }, wait: 5000, check: async () => (await where()) === "saved" },
+    { you: "On the 1st half, tap the Cowboys then the Giants 150 ms apart", expect: "The second tap waits for the first (one move at a time): ends on the Cowboys or the Giants, never an error", do: async () => { await tap(p.locator(`${half} [data-ask-answer]`).nth(0)); await p.waitForTimeout(150); await tap(p.locator(`${half} [data-ask-answer]`).nth(1)); }, wait: 6000, check: async () => ({ ok: !/didn't go through/i.test((await toastText()) || ""), note: `ends on: ${await mineOn(half)}` }) },
+    { you: "Back to speed; take everything back", expect: "Tap who wins, no answers of hers", do: async () => { await p.unroute("**/api/sports/**"); await toCG(); for (const sel of [`${half} [data-ask-takeback]`, "[data-matchup-takeback]"]) { const l = p.locator(sel).first(); if (await l.count()) { await tap(l); await p.waitForTimeout(3000); } } }, wait: 1500, check: async () => (await p.locator("[data-matchup-payoff]").count()) === 1 && !(await mineOn(half)) },
+  ]);
+  await scenario("mu-locked", "A tap on a question while a game's on", "Held for her: faces only, nothing to change; shown: Locked at kickoff", b, [
+    { you: "Open Eagles at Jets (on now)", expect: "Held: Started, the couch's answers, no progress", do: async () => { await p.goto(game(W0.events.EJ), { waitUntil: "load" }); await p.locator("[data-matchup-hero]").first().waitFor({ timeout: 30000 }); await p.waitForTimeout(1500); } },
+    { you: "Tap an answer", expect: "Nothing changes (or Locked at kickoff)", do: async () => { const a = p.locator("[data-ask-answer]").first(); if (await a.count()) await tap(a); }, wait: 800, check: async () => ({ ok: (await p.locator("[data-ask-takeback]").count()) === 0, note: `toast: ${(await toastText()) ?? "none"}` }) },
+  ]);
+  await b.close();
+}
+
 async function spoilWorld(pool) {
   const rw = require("./results-world");
   const w = await rw.up(pool, { clinch: true, fixture: false });
@@ -2902,8 +2989,10 @@ function writeNotes() {
 
 (async () => {
   const pool = new Pool({ connectionString: DB });
-  await world.cleanup(pool);
-  const fx = await fixture.up(pool);
+  // The matchup world alone runs on redesign-map-world.js's rows as they stand: no cleanup, no fixture made or taken down.
+  const onWorld = WORLDS.length === 1 && WORLDS[0] === "matchup";
+  if (!onWorld) await world.cleanup(pool);
+  const fx = onWorld ? null : await fixture.up(pool);
   try {
     if (WORLDS.includes("show")) await showWorld(pool, fx);
     if (WORLDS.includes("sports")) await sportsWorld(pool, fx);
@@ -2913,11 +3002,12 @@ function writeNotes() {
     if (WORLDS.includes("pickem")) await pickemWorld(pool);
     if (WORLDS.includes("busy")) await busyWorld(pool);
     if (WORLDS.includes("spoil")) await spoilWorld(pool);
+    if (WORLDS.includes("matchup")) await matchupWorld();
     if (WORLDS.includes("create")) await createWorld(pool, fx);
     if (WORLDS.includes("diy")) await diyWorld(pool, fx);
   } finally {
     writeNotes();
-    if (!args.includes("--keep")) await fixture.down(pool);
+    if (!args.includes("--keep") && !onWorld) await fixture.down(pool);
     await pool.end();
   }
   const n = results.flatMap((s) => s.steps);
