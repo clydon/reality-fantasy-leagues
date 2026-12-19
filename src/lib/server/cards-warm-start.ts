@@ -10,10 +10,27 @@ import { untilQuiet } from "./looks";
  *  through a restart and sends them on as it starts listening). */
 const START_MS = 5000;
 
-/** The warm-up after a start, once a process: under `next start` unless CARDS_WARM=off (or anywhere with CARDS_WARM=on). Never thrown. */
+/** Whether this server is production's: a production build (`next start`) on a database that isn't on this machine. Production's is
+ *  Neon's; every copy a check runs on is local (a restored backup), and the warm-up there would settle and rewrite the copy's real
+ *  leagues unasked (the second review of the rebuild fix, finding 6). No setting needed on production for it. */
+export function onProduction(env: NodeJS.ProcessEnv = process.env): boolean {
+  if (env.NODE_ENV !== "production") return false;
+  try {
+    return !/^(localhost|127\.0\.0\.1|\[::1\]|::1)$/.test(new URL(env.AUTH_DATABASE_URL ?? "").hostname);
+  } catch {
+    return false;
+  }
+}
+
+/** Whether the warm-up runs on this server: on production unless CARDS_WARM=off; anywhere else only with CARDS_WARM=on (a check's). */
+export function warmsHere(env: NodeJS.ProcessEnv = process.env): boolean {
+  const setting = (env.CARDS_WARM ?? "").trim().toLowerCase();
+  return setting === "on" || (setting !== "off" && onProduction(env));
+}
+
+/** The warm-up after a start, once a process, where it runs (warmsHere). Never thrown. */
 export async function warmWhenQuiet(): Promise<void> {
-  const setting = (process.env.CARDS_WARM ?? "").trim().toLowerCase();
-  if (setting === "off" || (process.env.NODE_ENV !== "production" && setting !== "on")) return;
+  if (!warmsHere()) return;
   await new Promise((r) => setTimeout(r, START_MS));
   await untilQuiet();
   try {

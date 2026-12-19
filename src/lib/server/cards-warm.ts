@@ -22,9 +22,10 @@ import { seasonSchedules } from "./schedule";
 //     kept while one is: cards.ts `live`);
 //   - how: one at a time, newest first, each made as a look makes it (settled first, kept: cards.ts warmCard), after no request has been
 //     in flight for looks.ts QUIET_MS, and each making pauses between its steps while one is; a look that asks for a card being made waits
-//     for that making instead of making it again (and it runs at once). A card a look has made since is skipped. Then it stops.
+//     for that making instead of making it again (and it runs at once). A card a look has kept since, with every part it would make, is
+//     skipped. Then it stops.
 // One line logged at the end: how many made and how long, and how much of it waited for looks. CARDS_WARM=off turns it off; it runs only
-// under `next start` (production, and a production build on this machine) unless CARDS_WARM=on, and only where a screen reads cards; it
+// on production (`next start` on a database that isn't on this machine) unless CARDS_WARM=on, and only where a screen reads cards; it
 // loads only once the start has been quiet a moment (cards-warm-start.ts).
 
 /** How far back someone's last look counts. */
@@ -88,15 +89,20 @@ export async function warmCards(o: { db?: Queryable; days?: number; leagues?: st
       GROUP BY k.user_id ORDER BY max(s.last_seen_at) DESC`,
     [ENGINE, CARDS_FORMAT, days, leagues]
   );
-  // A season at a time: one person's marks on every season at once read every game of theirs, a piece too big to wait behind.
+  // A season at a time: one person's marks on every season at once read every game of theirs, a piece too big to wait behind. One that
+  // throws is logged and the person's others made all the same (the second review of the rebuild fix, finding 5).
   for (const p of people) {
-    try {
-      for (const season of p.seasons) await background(() => seasonSchedules([season]).then((s) => seasonMarks(p.user_id, [season], s)));
-      did.marks++;
-    } catch (e) {
-      console.error("[cards] warming a person's marks:", e);
-      did.failed++;
+    let failed = false;
+    for (const season of p.seasons) {
+      try {
+        await background(() => seasonSchedules([season]).then((s) => seasonMarks(p.user_id, [season], s)));
+      } catch (e) {
+        console.error(`[cards] warming a person's marks on ${season}:`, e);
+        failed = true;
+      }
     }
+    if (failed) did.failed++;
+    else did.marks++;
   }
 
   // Home serves a final card whatever engine made it, but only of this format (cards.ts keptCards): `home_holds`. A release that bumps
@@ -131,12 +137,14 @@ export async function warmCards(o: { db?: Queryable; days?: number; leagues?: st
     if (c.home_holds && !parts.size) continue;
     try {
       const got = await background(async () => {
-        // A look may have made it since this list was read: looked at once no request is in flight, and a making that ends after the
-        // look counts too (warmCard's `since`).
+        // A look may have made it since this list was read, with every part this would make: looked at once no request is in flight,
+        // and a card kept after the look counts too (warmCard's `since`). One a look kept with fewer parts (Home's alone, its first look
+        // after a release) is made again with them, as is one a look made and didn't keep (the second review of the rebuild fix, finding 1).
         const since = Date.now();
         const { rows: now } = await db.query(
-          "SELECT 1 FROM game_cards WHERE league_id = $1 AND seat = $2 AND mark = $3 AND engine = $4 AND format = $5 AND (next_at IS NULL OR next_at > now())",
-          [c.league_id, c.seat, c.mark, ENGINE, CARDS_FORMAT]
+          `SELECT 1 FROM game_cards WHERE league_id = $1 AND seat = $2 AND mark = $3 AND engine = $4 AND format = $5 AND (next_at IS NULL OR next_at > now())
+              AND NOT EXISTS (SELECT 1 FROM unnest($6::text[]) p WHERE (list -> p) IS NULL)`,
+          [c.league_id, c.seat, c.mark, ENGINE, CARDS_FORMAT, PARTS.filter(([, s]) => parts.has(s)).map(([k]) => k)]
         );
         return now.length ? ("fresh" as const) : warmCard(c.league_id, c.seat, c.mark, parts, since);
       });

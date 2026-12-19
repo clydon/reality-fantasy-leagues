@@ -466,16 +466,15 @@ interface Making {
 // instrumentation.ts (which starts the warm-up, cards-warm.ts) apart from the routes, each with its own copy of this module, and a look
 // must find the warm-up's makings and the warm-up the looks' (the cold-start proof's first runs: neither saw the other's).
 // When each card's last making finished, by the same key (`finished`): a request whose look at the kept cards came just before a making
-// kept its card reads them again, rather than making it a second time (madeShared's `raced`). And by that key and the mark it was made at
-// (`finishedAt`): a seat is made at two marks (Home's own, the season's), and the warm-up asks whether its card at one was made since
-// (warmCard). The oldest of each let go past FINISHED.
-const { makings, finished, finishedAt } = ((
-  globalThis as { __gysMakings?: { makings: Map<string, Making>; finished: Map<string, number>; finishedAt: Map<string, number> } }
-).__gysMakings ??= {
-  makings: new Map(),
-  finished: new Map(),
-  finishedAt: new Map(),
-});
+// kept its card reads them again, rather than making it a second time (madeShared's `raced`). And when each card was last kept, by that
+// key and its mark, with the parts it was kept with (`keptAt`, stamped by keepCards): a seat is made at two marks (Home's own, the
+// season's), and the warm-up asks whether its card at one was kept since with the parts it would make (warmCard; a making that wasn't
+// kept, or kept with Home's part alone, leaves it to the warm-up: the second review of the rebuild fix, finding 1). The oldest of each
+// let go past FINISHED.
+const shared = ((globalThis as { __gysMakings?: { makings?: Map<string, Making>; finished?: Map<string, number>; keptAt?: Map<string, { at: number; parts: string[] }> } }).__gysMakings ??= {});
+const makings = (shared.makings ??= new Map());
+const finished = (shared.finished ??= new Map());
+const keptAt = (shared.keptAt ??= new Map());
 const FINISHED = 5000;
 /** How many cards are being made now (the checks'). */
 export const makingNow = () => makings.size;
@@ -547,8 +546,10 @@ async function madeShared(wants: Want[], o: Reading, screen: Screen, readAt: num
         parts
       )
     : null;
-  // What was waited for, made (or joined) as soon as what it waited on ends.
-  const later = blocked.length ? Promise.all(blockers).then(() => madeShared(blocked, o, screen, readAt, round)) : null;
+  // What was waited for, made (or joined) once what it waited on ends and this read's own making has made its cards: never once that
+  // making has failed (the read fails with it, and nothing would serve what this made: the second review of the rebuild fix, finding 4).
+  // On one core the makings take turns anyway, so starting it after its own costs the read nothing.
+  const later = blocked.length ? Promise.all([...blockers, made]).then(() => madeShared(blocked, o, screen, readAt, round)) : null;
   later?.catch(() => {}); // awaited below; a failure surfaces there
   const again: Want[] = [];
   if (made) for (const [k, got] of await made) out.set(k, got);
@@ -576,7 +577,7 @@ async function madeShared(wants: Want[], o: Reading, screen: Screen, readAt: num
  * One kept card made again as a look would make it, with these parts (cards-warm.ts: the cards a release made stale, before anyone looks):
  * at its own mark, settled first, its sheet said where it's kept, and kept. Registered as any making is, so a look that asks for it while
  * it's made waits for it (and promotes it, cards-warm.ts runs it as background work) rather than making it beside it; "busy" where a look
- * was making the seat's card and made it at this mark (waited for), "fresh" where a making of it at this mark finished at or after `since`
+ * was making the seat's card and kept it at this mark with these parts (waited for), "fresh" where one was kept so at or after `since`
  * (the warm-up's look at whether it's still stale), "left out" where it couldn't be made (logged, as a look's making logs it).
  */
 export async function warmCard(leagueId: string, seat: string, mark: number, parts: ReadonlySet<Screen>, since = Infinity): Promise<"made" | "busy" | "fresh" | "left out"> {
@@ -588,7 +589,8 @@ export async function warmCard(leagueId: string, seat: string, mark: number, par
     waited = true;
     await m.made.catch(() => {});
   }
-  if ((finishedAt.get(`${key}|${mark}`) ?? -Infinity) >= since) return waited ? "busy" : "fresh";
+  const kept = keptAt.get(`${key}|${mark}`);
+  if (kept && kept.at >= since && [...parts].every((s) => kept.parts.includes(SCREENS[s].part))) return waited ? "busy" : "fresh";
   const w: Want = { leagueId, seat, markOf: () => mark };
   const made = await startMaking([w], () => key, () => makeCards([w], {}, parts, "kept", true), parts);
   return made.has(pairKey(leagueId, seat)) ? "made" : "left out";
@@ -598,23 +600,17 @@ export async function warmCard(leagueId: string, seat: string, mark: number, par
 function startMaking(wants: Want[], keyOf: (w: Want) => string, make: () => Promise<Map<string, Got>>, parts: ReadonlySet<Screen>): Promise<Map<string, Got>> {
   const m: Making = { made: make(), parts, bg: backgroundNow() };
   for (const w of wants) makings.set(keyOf(w), m);
-  const end = (got?: Map<string, Got>) => {
+  const end = () => {
     const at = Date.now();
     for (const w of wants) {
       const k = keyOf(w);
       if (makings.get(k) === m) makings.delete(k);
       finished.delete(k);
       finished.set(k, at);
-      const mark = got?.get(pairKey(w.leagueId, w.seat))?.mark;
-      if (mark !== undefined) {
-        finishedAt.delete(`${k}|${mark}`);
-        finishedAt.set(`${k}|${mark}`, at);
-      }
     }
     while (finished.size > FINISHED) finished.delete(finished.keys().next().value!);
-    while (finishedAt.size > FINISHED) finishedAt.delete(finishedAt.keys().next().value!);
   };
-  m.made.then(end, () => end());
+  m.made.then(end, end);
   return m.made;
 }
 
@@ -749,7 +745,7 @@ async function makeCards(wants: Want[], o: Reading, parts: ReadonlySet<Screen>, 
  * and none undoes another's: Home's miss after the hub's keeps the hub's part. Two makings at once may each keep only theirs: the other
  * screen's next look makes its part again. A card that can't be read is kept as made (logged).
  */
-async function keptParts(keep: Keep[], out: Map<string, Got>) {
+export async function keptParts(keep: Keep[], out: Map<string, Got>) {
   try {
     const { rows } = await pool.query(
       `SELECT c.league_id, c.seat, c.mark, c.list, c.view::text AS view, c.next_at, c.final
@@ -780,8 +776,11 @@ async function keptParts(keep: Keep[], out: Map<string, Got>) {
       const now = k.next_at === null ? null : Date.parse(k.next_at);
       k.next_at = was === null ? k.next_at : now === null || was < now ? new Date(was).toISOString() : k.next_at;
       k.final = k.final && r.final;
+      // What it was made of, with the merged card's next moment: a request that joined this making checks that one (stillHolds), not the
+      // made part's alone (the second review of the rebuild fix, finding 2: a lock of the kept part's could pass while it waited).
       const first = out.get(pairKey(r.league_id, r.seat));
-      out.set(pairKey(r.league_id, r.seat), { mark: k.mark, list: frozenForChecks(merged), view: k.view ?? null, made: true, ...(first?.of ? { of: first.of } : {}) });
+      const of = first?.of && { ...first.of, nextAt: k.next_at === null ? null : Date.parse(k.next_at) };
+      out.set(pairKey(r.league_id, r.seat), { mark: k.mark, list: frozenForChecks(merged), view: k.view ?? null, made: true, ...(of ? { of } : {}) });
     }
   } catch (e) {
     console.error("[cards] reading kept parts:", e);
@@ -925,6 +924,16 @@ export async function keepCards(keep: Keep[], out: Map<string, Got>, db: Queryab
       [JSON.stringify(keep), ENGINE, CARDS_FORMAT]
     );
     const viewOf = new Map(keep.map((k) => [`${k.league_id}|${k.seat}|${k.mark}`, k.view ?? null]));
+    // Each card kept, when and with which parts (merged: keptParts), for the warm-up (warmCard). A read-only look keeps nothing.
+    const at = Date.now();
+    for (const r of rows) {
+      const list = out.get(pairKey(r.league_id, r.seat))?.list;
+      if (!list) continue;
+      const k = `rw|${pairKey(r.league_id, r.seat)}|${r.mark}`;
+      keptAt.delete(k);
+      keptAt.set(k, { at, parts: ["moves", ...PART_KEYS.filter((p) => list[p] !== undefined)] });
+    }
+    while (keptAt.size > FINISHED) keptAt.delete(keptAt.keys().next().value!);
     // Not the warm-up's (cards-warm.ts): it runs in instrumentation.ts's bundle, whose copy of this module no look reads, and what it
     // remembered there would only take memory (the review of the first look after a release, finding 5). A look reads the card kept.
     if (!backgroundNow())
@@ -1159,7 +1168,7 @@ export async function homeList(
   // and the Games tab's), on a copy of the state as it was read: stamped, not settled again (league-read.ts stampedLeague: the making
   // settled it first). The games being played count for a seat that sees everything (liveAt), worked out as today's read works it out,
   // from the state it finds before it readies it: where this making's settle changed that, the state before it, and the card isn't kept
-  // (the next look's read finds the settled state). Only where a part that reads it readied is made (`readers`): a card of Home's parts
+  // (the next look's read finds the settled state). Only where a part that reads it readied is made (`partReaders`): a card of Home's parts
   // and the hub's alone readies nothing, so the change costs it nothing (the release review's finding 4).
   const gamesOn = parts.has("games") || parts.has("archive") || parts.has("page");
   const liveOf = (s: LeagueState) => {
@@ -1181,8 +1190,12 @@ export async function homeList(
   const atHome = player && o.immediate ? homeMark({ playerId: player, marked: o.marked?.[player] ?? null, immediate: o.immediate[player] ?? false }, lj) : mark;
   const sayIt = o.sheet === "home" || (o.sheet === "kept" && !caught && !(o.live && partsLive) && atHome === mark);
   const sheetHolder = sayIt && o.seasonMark && player && o.seasonId && o.holders[player]?.length === 1 && sheetPart(s0) ? o.holders[player][0] : null;
-  const readers = [parts.has("sports") && !!o.sport, gamesOn, parts.has("episodes"), !!sheetHolder].filter(Boolean).length;
-  if (player && o.was && readers && live !== liveOf(state)) caught = true;
+  // The sheet checks its own (below): it may read the game at another mark, or not be said at all (one that reads a game being played,
+  // while one is), so it's counted for the copies alone, never for this (the second review of the rebuild fix, finding 3: Home's own
+  // making caught a card for a sheet it then left out).
+  const partReaders = [parts.has("sports") && !!o.sport, gamesOn, parts.has("episodes")].filter(Boolean).length;
+  const readers = partReaders + (sheetHolder ? 1 : 0);
+  if (player && o.was && partReaders && live !== liveOf(state)) caught = true;
   let readied: Promise<{ state: LeagueState; answers?: AnswerRow[] }> | undefined;
   const ready0 = () => (readied ??= stampedLeague(leagueId, copyState(state), { live }).then((r) => standingHere(leagueId, r, "")));
   // Each part reads its own copy where more than one is made (none may depend on what another's reading does to it).

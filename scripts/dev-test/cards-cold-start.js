@@ -25,7 +25,10 @@
 // ANTHROPIC_API_KEY, LLM_BROWSER_API_URL, LLM_BROWSER_API_KEY empty; NODE_USE_ENV_PROXY=1 with HTTPS_PROXY and HTTP_PROXY a dead loopback
 // port, NO_PROXY=localhost,127.0.0.1, so ESPN and every other outside call fails at once, alike for every build). It writes real people's
 // rows on the copy (the kept cards' engine, a session each), so it refuses any database but a throwaway copy made for the run
-// (restore_cards_<name>, CLAUDE.md's exception: dropped after). Only counts, times, game ids, seats and marks are printed, never a value.
+// (restore_cards_<name>, CLAUDE.md's exception), before it connects (tests/cards.test.js checks it). A one-off for such copies, with no
+// up/down of its own: the copy is dropped after. Only counts, times, game ids, seats and marks are printed, never a value.
+// The warm-up runs on production alone by itself (cards-warm-start.ts warmsHere): `during`'s server (and `looks`' when the warm-up is
+// what's measured) needs CARDS_WARM=on, and the others nothing (off on a local database).
 require("dotenv").config({ path: require("path").join(__dirname, "..", "..", ".env.local"), quiet: true });
 const crypto = require("crypto");
 const fs = require("fs");

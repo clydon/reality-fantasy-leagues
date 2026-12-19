@@ -63,6 +63,10 @@
 // the game's spec stood in: ztFed); a request that joined a making whose versions can't be read makes the card again (3, the read
 // failed once through the pool); the session's read is counted as a request (4); the warm-up's making remembers nothing (5); and a look
 // making a seat at one mark doesn't make the warm-up skip it at another (6).
+// The second review of the rebuild fix: a card a look kept with Home's part alone, or made and didn't keep, is still made again by the
+// warm-up with the parts it had (finding 1); a merged card's next moment is the one a joiner checks (2); Home's own making isn't caught
+// for a sheet it leaves out (3); a request whose own making failed makes nothing it waited for (4); and a season whose marks throw (its
+// schedule stood in through schedule.ts) costs the warm-up the person's others nothing (5).
 //
 //   node scripts/dev-test/cards-misses.js          make the world, check, remove it; exits 1 on a failure (prints ids, never a value)
 //   node scripts/dev-test/cards-misses.js down     remove any world a run left behind (zt-cm-*)
@@ -172,7 +176,7 @@ async function down(pool) {
 async function checkMisses(log = () => {}) {
   const { pool } = jiti("../../src/lib/server/db.ts");
   const { readHome, movesOf } = jiti("../../src/lib/server/home-cards.ts");
-  const { homeCards, hubCards, homeList, remembered, ALL, makingNow, warmCard } = jiti("../../src/lib/server/cards.ts");
+  const { homeCards, hubCards, homeList, remembered, ALL, makingNow, warmCard, keptParts, ENGINE } = jiti("../../src/lib/server/cards.ts");
   const { dueMoves } = jiti("../../src/lib/server/due-moves.ts");
   const { seasonMarks } = jiti("../../src/lib/server/marks.ts");
   const { leagueStates } = jiti("../../src/lib/server/league-states.ts");
@@ -206,7 +210,7 @@ async function checkMisses(log = () => {}) {
     if (s.ztLate) throw new Error("zt: late moves that can't be worked out");
     return ghost.copy.call(G, s, ...a);
   };
-  const standIn = { settle: null, stamp: null, commish: null, states: null, sheets: 0 };
+  const standIn = { settle: null, stamp: null, commish: null, states: null, schedule: null, sheets: 0 };
   // The review of the speed fixes' sheet: a game marked ztSheet keeps answers, is scored by a sport's stats, counts games being played
   // for its seat, and has its sheet's move counted (cards.ts reads each through its module).
   const answerPoints = jiti("../../src/lib/server/answer-points.ts");
@@ -241,6 +245,10 @@ async function checkMisses(log = () => {}) {
   leagueRead.settleLeague = (...a) => (standIn.settle ?? settleLeague)(...a);
   airTimes.stampAirTimes = (...a) => (standIn.stamp ?? stampAirTimes)(...a);
   statesModule.leagueStates = (...a) => (standIn.states ?? readStates)(...a);
+  // A season's schedule that can't be read (the second review of the rebuild fix, finding 5: the warm-up's marks), through schedule.ts.
+  const scheduleModule = jiti("../../src/lib/server/schedule.ts");
+  const readSchedules = scheduleModule.seasonSchedules;
+  scheduleModule.seasonSchedules = (...a) => (standIn.schedule ?? readSchedules)(...a);
   // Every game write, counted: how many run at once, at most (`hold`: each held that long first, so two side by side overlap).
   const writing = { now: 0, most: 0, done: 0, hold: 0 };
   db.withLeagueLock = async (...a) => {
@@ -1075,6 +1083,121 @@ async function checkMisses(log = () => {}) {
       const sameMark = await inBackground({ promoted: false, pausedMs: 0 }, () => warmCard(shared, w.seat, ALL, new Set(), Date.now()));
       await lookSame;
       check(sameMark === "busy" && stamps === 1, `at the same mark it takes the look's (${sameMark}, ${stamps} makings)`);
+
+      // The second review of the rebuild fix. Finding 1: a look that kept the card since the warm-up read its list, with Home's part
+      // alone (a person's first look after a release: Home's miss makes its own part), doesn't make the warm-up skip it: it's made again
+      // with the parts it had (here the hub's). And a look's making that wasn't kept (its settle failed) doesn't either.
+      const rowOf = async () =>
+        (await pool.query("SELECT engine = $3 AS now, (list -> 'hub') IS NOT NULL AS hub FROM game_cards WHERE league_id = $1 AND seat = $2 AND mark = $4", [shared, w.seat, ENGINE, ALL])).rows[0];
+      await pool.query("DELETE FROM game_cards WHERE league_id = $1", [shared]);
+      await inRequest(() => hubCards(sWant()));
+      check(!!(await rowOf())?.hub, "the hub's look keeps a card with its part");
+      await pool.query("UPDATE game_cards SET engine = 'zt-before' WHERE league_id = $1", [shared]);
+      stamps = 0;
+      counting(0);
+      const look3 = lookStarted();
+      const warming3 = warmCards({ leagues: [shared] });
+      await sleep(300);
+      await inRequest(() => homeCards(sWant()));
+      const homeOnlyRow = await rowOf();
+      look3();
+      const warmed3 = await warming3;
+      const afterWarm = await rowOf();
+      check(!!homeOnlyRow?.now && !homeOnlyRow.hub, `Home's look kept the card with its part alone (this engine ${!!homeOnlyRow?.now}, the hub's ${!!homeOnlyRow?.hub})`);
+      check(
+        warmed3.made === 1 && warmed3.fresh === 0 && !!afterWarm?.hub && stamps === 2,
+        `the warm-up makes it again with the hub's part (${warmed3.made} made, ${warmed3.fresh} fresh, the hub's ${!!afterWarm?.hub}, ${stamps} makings)`
+      );
+      await pool.query("UPDATE game_cards SET engine = 'zt-before' WHERE league_id = $1", [shared]);
+      const since3 = Date.now();
+      standIn.settle = (id, ...a) => (id === shared ? Promise.reject(new Error("zt: a settle that fails (the warm-up's check)")) : settleLeague(id, ...a));
+      try {
+        await inRequest(() => homeCards(sWant()));
+      } finally {
+        standIn.settle = null;
+      }
+      const unkept = await inBackground({ promoted: false, pausedMs: 0 }, () => warmCard(shared, w.seat, ALL, new Set(["hub"]), since3));
+      check(unkept === "made" && !!(await rowOf())?.now, `a look's making that wasn't kept doesn't make the warm-up skip the card (${unkept})`);
+
+      // Finding 2: a card merged with a kept part (keptParts) is checked by a request that joined its making at the merged card's next
+      // moment, the earlier of the two, not the made part's alone. A card kept with the hub's part, its next moment an hour off.
+      await pool.query("DELETE FROM game_cards WHERE league_id = $1", [shared]);
+      await inRequest(() => hubCards(sWant()));
+      await pool.query("UPDATE game_cards SET next_at = now() + interval '1 hour' WHERE league_id = $1", [shared]);
+      const {
+        rows: [kr],
+      } = await pool.query(
+        "SELECT mark, season_id, league_v::text AS league_v, season_v::text AS season_v, next_at, (list::jsonb - 'hub')::json AS list FROM game_cards WHERE league_id = $1 AND seat = $2 AND mark = $3",
+        [shared, w.seat, ALL]
+      );
+      const farOff = Date.now() + 86_400_000;
+      const madeOne = new Map([[pairS, { mark: kr.mark, list: kr.list, made: true, of: { league_v: kr.league_v, season_v: kr.season_v, season_id: kr.season_id, nextAt: farOff } }]]);
+      await keptParts(
+        [{ league_id: shared, seat: w.seat, mark: kr.mark, season_id: kr.season_id, league_v: kr.league_v, season_v: kr.season_v, next_at: new Date(farOff).toISOString(), final: false, list: JSON.stringify(kr.list), view: null }],
+        madeOne
+      );
+      const merged = madeOne.get(pairS);
+      const nextSaid = merged?.of?.nextAt === farOff ? "the made part's" : merged?.of?.nextAt === kr.next_at.getTime() ? "the merged one" : "another";
+      check(merged?.list.hub !== undefined && nextSaid === "the merged one", `the merged card's next moment is what a joiner checks (the hub's merged ${merged?.list.hub !== undefined}, ${nextSaid})`);
+
+      // Finding 3: Home's own making, of a game whose sheet reads a game being played while one is (the sheet left out), isn't caught
+      // when this making's settle changed whether the seat counts games being played: no part that reads the game was made. On homeList,
+      // the sheet game (ztSheet: its seat counts them) graded on the live feed (ztFed), the state before the settle a copy whose seat
+      // doesn't count them (ztWasNot, through the stand-in's own liveAt).
+      const gameOfReal = engine.gameOf;
+      const liveAtReal = sheetReal.liveAt;
+      try {
+        sheetReal.liveAt = (st, ...a) => (st?.ztWasNot ? false : liveAtReal(st, ...a));
+        engine.gameOf = (st, ...a) => (st?.ztFed ? { ...gameOfReal(st, ...a), part: { from: { kind: "start" }, to: { kind: "end" } } } : gameOfReal(st, ...a));
+        const fedSheet = { ...JSON.parse(JSON.stringify(sState)), ztFed: true };
+        const wasNot = { ...JSON.parse(JSON.stringify(sState)), ztWasNot: true };
+        delete wasNot.ztSheet;
+        // As cards.ts's liveAt answers (the stand-in above; this module's export reads back the first value it gave).
+        const counts = (st) => (st?.ztSheet ? true : sheetReal.liveAt(st, w.seat, null));
+        const flips = counts(wasNot) !== counts(fedSheet);
+        standIn.sheets = 0;
+        const flipped = await homeList(sheetGame, fedSheet, w.seat, () => ALL, { ...sheetOf, sheet: "home", live: true, was: wasNot });
+        check(
+          flips && flipped.list.sheetMove === undefined && standIn.sheets === 0 && flipped.kept,
+          `Home's card whose sheet is left out is kept though the settle changed what counts (changed ${flips}, said ${flipped.list.sheetMove !== undefined}, kept ${flipped.kept})`
+        );
+      } finally {
+        engine.gameOf = gameOfReal;
+        sheetReal.liveAt = liveAtReal;
+      }
+
+      // Finding 4: a request whose own making fails whole makes nothing more after it: what it waited on another's making for (the hub's
+      // part of a card Home's look is making) isn't made for a response that already failed.
+      await pool.query("DELETE FROM game_cards WHERE league_id = ANY($1::uuid[])", [[shared, warmMem]]);
+      stamps = 0;
+      counting(300);
+      const homeMaking = inRequest(() => homeCards(sWant()));
+      await until(() => makingNow() > 0);
+      standIn.states = (ids, ...a) => (ids.includes(warmMem) ? Promise.reject(new Error("zt: a making that fails whole (finding 4)")) : readStates(ids, ...a));
+      const hubFails = await inRequest(() => hubCards([...sWant(), { leagueId: warmMem, seat: w.seat, markOf: () => ALL }])).then(
+        () => "answered",
+        (e) => e.message
+      );
+      standIn.states = null;
+      await homeMaking;
+      await sleep(600);
+      await until(() => makingNow() === 0);
+      check(/finding 4/.test(hubFails) && stamps === 1, `a request whose own making failed makes nothing it waited for after it (${/finding 4/.test(hubFails) ? "failed" : hubFails}, ${stamps} makings)`);
+
+      // Finding 5: a season whose marks throw costs the warm-up that one alone: the person's others are made.
+      const extra = `00000000-0000-4000-8000-${crypto.randomBytes(6).toString("hex")}`;
+      await pool.query("INSERT INTO show_seasons (id, show_id, season_number) VALUES ($1, $2, 99)", [extra, w.show]);
+      await pool.query("INSERT INTO season_marks (user_id, season_id, mark, engine, format, user_v, season_v, games) VALUES ($1, $2, 0, 'zt-before', 0, 0, 0, '')", [w.user, extra]);
+      await pool.query("UPDATE season_marks SET engine = 'zt-before' WHERE user_id = $1", [w.user]);
+      standIn.schedule = (ids, ...a) => (ids.includes(extra) ? Promise.reject(new Error("zt: a season whose schedule can't be read")) : readSchedules(ids, ...a));
+      let marksWarmed;
+      try {
+        marksWarmed = await warmCards({ leagues: [shared] });
+      } finally {
+        standIn.schedule = null;
+      }
+      const theirs = (await pool.query("SELECT engine = $3 AS now FROM season_marks WHERE user_id = $1 AND season_id = $2", [w.user, w.season, ENGINE])).rows[0];
+      check(marksWarmed.failed === 1 && !!theirs?.now, `a season whose marks throw costs the person's others nothing (${marksWarmed.failed} failed, the other season's made ${!!theirs?.now})`);
     } catch (e) {
       check(false, `the shared makings' and the warm-up's checks answer (${e.message.split("\n")[0]})`);
     } finally {
@@ -1087,6 +1210,7 @@ async function checkMisses(log = () => {}) {
     leagueRead.settleLeague = settleLeague;
     airTimes.stampAirTimes = stampAirTimes;
     statesModule.leagueStates = readStates;
+    scheduleModule.seasonSchedules = readSchedules;
     answerPoints.keepsAnswers = sheetReal.keeps;
     seasonGamesModule.liveAt = sheetReal.liveAt;
     answersModule.homeSheetOf = sheetReal.said;

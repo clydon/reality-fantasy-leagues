@@ -253,13 +253,25 @@ test("the proofs on production's games refuse any database but a throwaway copy 
   const { spawnSync } = require("child_process");
   // A database nothing listens on: a script that got past its guard couldn't write anything anyway.
   const env = { ...process.env, AUTH_DATABASE_URL: "postgres://zt:zt@localhost:1/zt" };
-  for (const script of ["cards-proof.js", "cards-clock.js"]) {
+  for (const script of ["cards-proof.js", "cards-clock.js", "cards-cold-start.js"]) {
     for (const db of ["restore_prod", "rfl_nights", "restore_cards_"]) {
       const run = spawnSync(process.execPath, [path.join(__dirname, "..", "scripts", "dev-test", script), `--db=${db}`], { env, encoding: "utf8", timeout: 60_000 });
       assert.notEqual(run.status, 0, `${script} --db=${db} stops`);
       assert.match(run.stderr, /throwaway copy made for this run \(restore_cards_<name>\)/, `${script} --db=${db} refuses before it connects`);
     }
   }
+});
+
+test("the warm-up after a start runs on production (`next start` on a database that isn't on this machine) unless CARDS_WARM=off, and anywhere else only with CARDS_WARM=on", () => {
+  const { warmsHere } = jiti("../src/lib/server/cards-warm-start.ts");
+  const prod = { NODE_ENV: "production", AUTH_DATABASE_URL: "postgresql://u:p@ep-zt-123.us-east-2.aws.neon.tech/neondb?sslmode=require" };
+  const copy = { NODE_ENV: "production", AUTH_DATABASE_URL: "postgres://u:p@localhost:5432/restore_cards_zt" };
+  assert.equal(warmsHere(prod), true, "production, no setting");
+  assert.equal(warmsHere({ ...prod, CARDS_WARM: "off" }), false, "production, off");
+  for (const host of ["localhost:5432", "127.0.0.1:5432", "[::1]:5432"]) assert.equal(warmsHere({ ...copy, AUTH_DATABASE_URL: `postgres://u:p@${host}/rfl_nights` }), false, `a production build on ${host}`);
+  assert.equal(warmsHere({ ...copy, CARDS_WARM: "on" }), true, "a check that asks for it");
+  assert.equal(warmsHere({ ...prod, NODE_ENV: "development" }), false, "next dev");
+  assert.equal(warmsHere({ NODE_ENV: "production" }), false, "no database");
 });
 
 test("the versions check's cost runs only on a throwaway copy made for it, and the check without it (the rehearsal's) as it was", () => {

@@ -23,7 +23,7 @@
 // another lane's copy.
 //
 // Needs three servers on that copy (cpu-cost.js's header says how to build one), the screen's setting off, on and on, ONCE_FREEZE=1,
-// CARDS_WARM=off (a production build otherwise makes the copy's stale cards in the background as it starts: cards-warm.ts),
+// the warm-up off (it is on a local database unless CARDS_WARM=on: cards-warm-start.ts warmsHere; CARDS_WARM=off says so as well),
 // each with VAPID_PRIVATE_KEY, the AI keys (ANTHROPIC_API_KEY, LLM_BROWSER_API_URL, LLM_BROWSER_API_KEY) and the outside APIs' blank: a
 // look can settle a game on the copy, and its pushes would go to real people's phones. --with and --kept are always a build of the code
 // being proved. --port is the same build, to prove its cards against today's read; or, to prove a change to today's read itself, a
