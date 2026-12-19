@@ -8,6 +8,7 @@ const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
 const { rowReveal } = jiti("../src/new/show/reveal-route.ts");
 const { chipWidth, dayWord, keptRoom, placeChips } = jiti("../src/new/show/ruler-chips.ts");
+const { failedWords } = jiti("../src/new/show/reveal-failed.ts");
 
 test("a hidden row's Reveal always asks: the episode due, an own-pace game's, or its own", () => {
   assert.deepEqual(rowReveal(4, null, 6), { ask: 4 }, "the episode waiting on you comes first");
@@ -74,4 +75,23 @@ test("the ruler's chips never overlap at 390 with 30 episodes, and the early one
   assert.ok(!r.hidden.has(5) && Math.abs(r.at.get(5) - x(5)) <= chipWidth(5));
   // Not measured yet: every chip on its tick.
   assert.equal(placeChips([chip(4, true), chip(5, false)], 0).at.get(5), x(5));
+});
+
+// The branch review (2026-12-18), finding 4: the own-pace Reveal's note for the games it didn't move said "didn't reveal in 2 games" with
+// the first game's reason alone, and its Try again retried only some of them without saying so.
+test("the own-pace Reveal's note names each game it didn't move with its reason, and says what Try again retries", () => {
+  const broke = (name) => ({ name, error: "Couldn't reveal it", retry: true });
+  const team = (name) => ({ name, error: "Waiting for the other person on your team", retry: false });
+  assert.deepEqual(failedWords("Ep 4", [broke("Pool 6")]), { text: "Ep 4 didn't reveal in Pool 6 · Couldn't reveal it", again: "Try again" });
+  assert.deepEqual(failedWords("Ep 4", [broke("Pool 6"), broke("Pool 7")]), { text: "Ep 4 didn't reveal in Pool 6 and Pool 7 · Couldn't reveal it", again: "Try again" });
+  assert.deepEqual(failedWords("Ep 4", [team("Pool 8")]), { text: "Ep 4 didn't reveal in Pool 8 · Waiting for the other person on your team", again: null });
+  // Reasons that differ: each said, the ones a retry can fix last (beside Try again), and Try again names how many it retries.
+  assert.deepEqual(failedWords("Ep 4", [broke("Pool 6"), team("Pool 8"), broke("Pool 7")]), {
+    text: "Ep 4 didn't reveal in 3 games · Pool 8: Waiting for the other person on your team · Pool 6 and Pool 7: Couldn't reveal it",
+    again: "Try those 2 again",
+  });
+  assert.equal(failedWords("Ep 4", [team("Pool 8"), broke("Pool 6")]).again, "Try that one again");
+  // Many games: three names at most a reason.
+  assert.equal(failedWords("Ep 4", ["A", "B", "C", "D", "E"].map(broke)).text, "Ep 4 didn't reveal in A, B and 3 more · Couldn't reveal it");
+  assert.equal(failedWords("Ep 4", ["A", "B", "C"].map(broke)).text, "Ep 4 didn't reveal in A, B and C · Couldn't reveal it");
 });

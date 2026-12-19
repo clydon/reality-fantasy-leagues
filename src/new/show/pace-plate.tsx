@@ -22,6 +22,7 @@ import { showLabel } from "./react";
 import { bestLineup, finishLine, howTheyWon, slotsOf } from "./season-story";
 import { lacksResults, openEpisodeAsk } from "./episode-ask";
 import { Face } from "./parts";
+import { failedWords } from "./reveal-failed";
 import { finishWords, howWonWords, lastedWords, poolSeatsOf, whoWords } from "@/lib/game/pool-words";
 
 // A game at your own pace on Tonight (docs/PLAN-own-pace-games.md, "The UI, mocked": the user's pick, 2026-11-05). Its weekly loop
@@ -185,12 +186,13 @@ export function usePaceReveal(show: ShowData, r: PaceReveal | null) {
       const left = games.filter((g) => failed.some((x) => x.leagueId === g.leagueId));
       if (moved.length) setDone({ games: moved, reveals });
       if (left.length) {
-        // "Ep 4 didn't reveal in Pool 6 · Couldn't reveal it", Try again for what asking again can fix; a reason alone otherwise.
-        const why = failed.find((x) => x.leagueId === left[0].leagueId)!;
-        const again = left.filter((g) => failed.some((x) => x.leagueId === g.leagueId && x.retry));
-        const text = `${ep} didn't reveal in ${left.length === 1 ? left[0].name : `${left.length} games`} · ${why.error}`;
-        if (again.length) toast(text, { quiet: true, label: "Try again", undo: () => void run(again), ms: 8000 });
-        else toast.quiet(text);
+        // Each game it didn't move, with why (reveal-failed.ts: "Ep 4 didn't reveal in Pool 6 · Couldn't reveal it"); Try again for what
+        // asking again can fix, saying which when it isn't all of them; a reason alone otherwise.
+        const why = (g: GameView) => failed.find((x) => x.leagueId === g.leagueId)!;
+        const again = left.filter((g) => why(g).retry);
+        const note = failedWords(ep, left.map((g) => ({ name: g.name, error: why(g).error, retry: why(g).retry })));
+        if (note.again && again.length) toast(note.text, { quiet: true, label: note.again, undo: () => void run(again), ms: 8000 });
+        else toast.quiet(note.text);
       }
     } catch (e) {
       setAsking(null);
