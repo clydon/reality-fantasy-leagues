@@ -15,6 +15,9 @@
 // plate; a game page's airing Reveal (it opened the reveal at once); Your moves' "Reveal Episode 4 first" on a game's page, whose Yes
 // then plays the reveal on Tonight; the reveal's own "Reveal Episode 5" at its end; the watch along's "Reveal Episode 5" at its end; and
 // the catch-up sheet's "I've watched it · Reveal Episode 2" (kat, new on the couch, catching up in the pool at live pace).
+// The branch review (2026-12-18): a link's Yes answers that link, on that show, until its reveal closes (finding 1): with Ep 5's
+// reveal up on Survivor from its link's Yes, a link to the Traitors' Ep 5 (a show sam only watches, up to 4) asks; and after a
+// watcher's Yes and Undo there, a link to it asks again (both played unasked: the Yes was remembered by episode alone).
 // Brings each world up and takes it down. It IS new-fixture's zt_nd_ couch: never run it beside another check on it. Local database only.
 //
 //   npx next dev -p 3026   (BASE from .env.local)
@@ -324,6 +327,40 @@ async function everyOtherWay(pool) {
       await b.page.waitForTimeout(2500);
       check(plays && (await overlayUp()) && !(await sheetOf(5).isVisible().catch(() => false)) && writes.length === 1 && (await where(sam)) === "5,5,5|5", "a link's Yes plays Ep 5's reveal, one write", { plays, writes, now: await where(sam) });
     } else check(false, "a link to Ep 5's reveal asks");
+
+    // Finding 1: that Yes answers that link, on that show. The Traitors (sam only watches it, up to 4; aired well past 5): a link to its
+    // Ep 5 followed in the app, as a plate or a push's link is (the page's memory kept: a full load would forget the Yes anyway), asks.
+    const tid = fx.traitorsSeasonId;
+    await pool.query("UPDATE show_seasons SET premiere_date = current_date - 56 WHERE id = $1", [tid]);
+    await pool.query("INSERT INTO show_follows (user_id, season_id, seen_through) VALUES ($1, $2, 4) ON CONFLICT (user_id, season_id) DO UPDATE SET seen_through = 4", [sam, tid]);
+    const follow = async () => (await pool.query("SELECT seen_through AS n FROM show_follows WHERE user_id = $1 AND season_id = $2", [sam, tid])).rows[0]?.n ?? null;
+    const inApp = (url) => b.page.evaluate((u) => window.next.router.push(u), url);
+    writes.length = 0;
+    await inApp(`/show/${tid}/tonight?page=reveal&ep=5`);
+    await asksFirst("a link to another show's Ep 5, with Survivor's Ep 5 just answered Yes", 5);
+    check((await follow()) === 4, "the other show's Ep 5: sam still up to 4 there", await follow());
+    // A watcher's Yes there (where sam is moves to 5), then Undo (back to 4): a link to it after asks again. The link followed in the
+    // app too (one opened by a full load is closed by going back past it, to another page load, which forgets the Yes anyway).
+    await b.page.goto(b.BASE + `/show/${tid}/tonight`, { waitUntil: "load" });
+    await b.page.locator("[data-progress]").first().waitFor({ timeout: 60000 }).catch(() => {});
+    await inApp(`/show/${tid}/tonight?page=reveal&ep=5`);
+    if (await sheetOf(5).waitFor({ timeout: 30000 }).then(() => true, () => false)) {
+      await b.page.waitForTimeout(600);
+      await b.page.locator("[data-watched-yes]").first().click();
+      const undo = b.page.locator("[data-toast] button", { hasText: "Undo" }).first();
+      const offered = await undo.waitFor({ timeout: 15000 }).then(() => true, () => false);
+      const moved = await follow();
+      await b.page.waitForTimeout(1200);
+      if (offered) await undo.click();
+      await b.page.waitForFunction(() => new URLSearchParams(location.search).get("page") !== "reveal", null, { timeout: 15000 }).catch(() => {});
+      await b.page.waitForTimeout(1500);
+      const back = await follow();
+      check(offered && moved === 5 && back === 4, "the Traitors' Ep 5: a watcher's Yes moves sam to 5, its Undo back to 4", { offered, moved, back });
+      writes.length = 0;
+      await inApp(`/show/${tid}/tonight?page=reveal&ep=5`);
+      await asksFirst("a link to that Ep 5 after the Undo", 5);
+      check((await follow()) === 4, "after the Undo, the link: sam still up to 4 there", await follow());
+    } else check(false, "a link to the Traitors' Ep 5 asks");
   } finally {
     await b.close();
   }

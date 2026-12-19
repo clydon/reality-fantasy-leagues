@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { useSearchParams } from "next/navigation";
+import { useParams, useSearchParams } from "next/navigation";
 import { ChevronRight, Eye, Send, X } from "lucide-react";
 import { useGameDrill } from "./game-sheets";
 import { chatCouch, postToCouch, revealEpisode, useAfterReveal, useEpisodeGifs, type CatchUpReveal, type SeasonReveal } from "../data";
@@ -50,8 +50,10 @@ import { finishWords, howWonWords, poolSeatsOf } from "@/lib/game/pool-words";
 // revealed early has its final scores, "So far last night +14 > Final +22", who added what this morning, and the table
 // moving from where it stood that night (show_follows.early_night). Nothing new to spoil: who went home was seen already.
 
-/** The reveal asked for by a tap; `over`, the episode of the link it moves on from (askNext). */
-let asked: { n: number; replay: boolean; over?: number } | null = null;
+/** The reveal asked for, on the show it was asked on (`season`: one show's never answers another's): by a tap; by a link's ask answered
+ *  Yes here (`yes`, until the reveal closes: a link after that asks again); or by its end's next (`over`, the episode of the link it
+ *  moves on from: askNext). */
+let asked: { season: string; n: number; replay: boolean; over?: number; yes?: true } | null = null;
 
 // A reveal left before its end (the phone's back, a closed page: BACKLOG 291): kept in this browser so Tonight can offer it again
 // (LeftRevealRow), until it's watched or set aside. Skip isn't leaving: it goes to the end. A per-viewer convenience: lost, nothing
@@ -88,16 +90,16 @@ export function useLeftReveal(seasonId: string): [number | null, () => void] {
 }
 const listeners = new Set<() => void>();
 
-function ask(n: number, replay = false, over?: number) {
-  asked = { n, replay, over };
+function ask(season: string, n: number, o: { replay?: boolean; over?: number; yes?: true } = {}) {
+  asked = { season, n, replay: !!o.replay, over: o.over, yes: o.yes };
   listeners.forEach((l) => l());
 }
 
 /** The next one, in the same place (the reveal's end): over the episode of a link that opened it, which otherwise comes first (a reveal
  *  opened by a link stayed on its episode when the next was tapped). Kept here, not in the address: Next writes its own address back over
  *  one changed under it as the reveal's reads come in. */
-function askNext(n: number) {
-  ask(n, false, Number(new URL(window.location.href).searchParams.get("ep")) || undefined);
+function askNext(season: string, n: number) {
+  ask(season, n, { over: Number(new URL(window.location.href).searchParams.get("ep")) || undefined });
 }
 
 /** Opens the reveal of episode `n`; `replay` (Episodes' Replay the reveal: the user, 2026-11-02) plays one you've seen again and
@@ -105,8 +107,9 @@ function askNext(n: number) {
  *  episode you've revealed: the reveal answers it as it is now). */
 export function useOpenReveal() {
   const page = usePushedPage("reveal", ["ep", "watched"]);
+  const season = useParams<{ seasonId?: string }>()?.seasonId ?? "";
   return (n: number, o: { replay?: boolean } = {}) => {
-    ask(n, !!o.replay);
+    ask(season, n, { replay: o.replay });
     page.show();
   };
 }
@@ -171,22 +174,24 @@ export function headline(r: SeasonReveal): string {
 export function RevealScreen({ show, seasonId }: { show: ShowData; seasonId: string }) {
   const page = usePushedPage("reveal", ["ep", "watched"]);
   const params = useSearchParams();
-  const tapped = useAsked();
+  const mine = useAsked();
+  const tapped = mine?.season === seasonId ? mine : null;
   // A link's episode, unless a tap since moved on from it (askNext).
   const linkEp = Number(params.get("ep")) || null;
   const linked = linkEp != null && tapped?.over === linkEp ? null : linkEp;
-  // Closed, a link to that episode is a link to it again.
+  // Closed, a link to that episode is a link to it again, asked again (a push later, Home's plate, after a watcher's Undo).
   useEffect(() => {
-    if (!page.open && asked?.over != null) asked = { ...asked, over: undefined };
+    if (!page.open && (asked?.over != null || asked?.yes)) asked = { ...asked, over: undefined, yes: undefined };
   }, [page.open]);
   // A link's episode first: an earlier tap's is still in `asked`.
   const n = linked ?? tapped?.n ?? show.episodes?.reveal?.episode ?? null;
   const replay = !linked && !!tapped?.replay;
   // Every Reveal asks first (BACKLOG 524), and the reveal writes as it opens: a link straight to an episode you haven't seen (Home's
   // plate, a push, anything that didn't ask) asks here before it plays; one whose Reveal asked already (its link says `watched`, or a
-  // tap through openReveal, which leaves no `ep` in the address; this ask's own Yes, kept as a tap's is) plays. Nothing plays until the
-  // show's read says where you are.
-  const fromLink = page.open && linked != null && !replay && params.get("watched") !== "1" && tapped?.n !== linked;
+  // tap through openReveal, which leaves no `ep` in the address; this ask's own Yes, on this show, until the reveal closes) plays.
+  // Nothing plays until the show's read says where you are.
+  const yes = (a: typeof asked) => a?.season === seasonId && !!a.yes && a.n === linked;
+  const fromLink = page.open && linked != null && !replay && params.get("watched") !== "1" && !yes(tapped);
   const whereKnown = show.known && (!!show.space || !!show.error);
   const unasked = fromLink && (!whereKnown || linked > (show.seenThrough ?? 0));
   // Until it's answered the reveal isn't up: Tonight under it, then the ask over Tonight.
@@ -209,12 +214,12 @@ export function RevealScreen({ show, seasonId }: { show: ShowData; seasonId: str
       {unasked && whereKnown && linked != null && (
         <WatchedSheet
           open
-          onOpenChange={(o) => !o && asked?.n !== linked && page.close()}
+          onOpenChange={(o) => !o && !yes(asked) && page.close()}
           show={show}
           seasonId={seasonId}
           n={linked}
           play={show.plays}
-          onReveal={() => ask(linked)}
+          onReveal={() => ask(seasonId, linked, { yes: true })}
         />
       )}
     </div>,
@@ -341,7 +346,7 @@ function Broadcast({ show, seasonId, n, replay, onClose }: { show: ShowData; sea
                   <Btn tone={dueMove ? undefined : "ink"} wide data-reveal-next={r.next} onClick={() => setNextAsk(true)}>
                     Reveal Episode {r.next}
                   </Btn>
-                  <WatchedSheet open={nextAsk} onOpenChange={setNextAsk} show={show} seasonId={seasonId} n={r.next} play onReveal={() => askNext(r.next!)} />
+                  <WatchedSheet open={nextAsk} onOpenChange={setNextAsk} show={show} seasonId={seasonId} n={r.next} play onReveal={() => askNext(seasonId, r.next!)} />
                   <button type="button" onClick={backPassing} className="h-11 text-[15px] font-semibold text-muted-foreground">
                     Back to {name}
                   </button>
@@ -349,7 +354,7 @@ function Broadcast({ show, seasonId, n, replay, onClose }: { show: ShowData; sea
               ) : watcherNext && !replay && !games ? (
                 watcherNext.seen ? (
                   <>
-                    <Btn tone="ink" wide data-step-next={watcherNext.n} onClick={() => askNext(watcherNext.n)}>
+                    <Btn tone="ink" wide data-step-next={watcherNext.n} onClick={() => askNext(seasonId, watcherNext.n)}>
                       {show.words.ep} {watcherNext.n}&rsquo;s recap
                     </Btn>
                     <button type="button" onClick={onClose} className="h-11 text-[15px] font-semibold text-muted-foreground">
@@ -367,7 +372,7 @@ function Broadcast({ show, seasonId, n, replay, onClose }: { show: ShowData; sea
                         setSeeing(true);
                         try {
                           await stepEnd.seen(watcherNext.n);
-                          askNext(watcherNext.n);
+                          askNext(seasonId, watcherNext.n);
                         } catch (e) {
                           toast.quiet((e as Error).message);
                         } finally {
