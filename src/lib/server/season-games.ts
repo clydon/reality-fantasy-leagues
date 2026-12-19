@@ -348,6 +348,20 @@ export async function seasonGames(
   ro: ReadOnly | null = null,
   o: { running?: boolean; only?: ReadonlySet<string>; ahead?: boolean } = {}
 ): Promise<{ seenThrough: number | null; games: GameView[] }> {
+  const { seen, out } = await seasonViews(user, seasonId, couchId, ro, o);
+  // One game read alone can't say which others its reveal carries (the third review, finding 6: it said none): left out, as unknown.
+  if (!ro && !o.only) await revealAlong(user, seasonId, out);
+  return { seenThrough: Number.isFinite(seen) ? seen : null, games: out.map(({ view }) => view) };
+}
+
+/** seasonGames' reads, each game with what it was read from (revealAlong reads both; so does the cards' way, seasonGamesViaCards). */
+async function seasonViews(
+  user: SessionUser,
+  seasonId: string,
+  couchId: string | null,
+  ro: ReadOnly | null,
+  o: { running?: boolean; only?: ReadonlySet<string>; ahead?: boolean }
+): Promise<{ seen: number; out: { h: GameHere; view: GameView }[] }> {
   const got = await gamesHere(user, seasonId, couchId, ro, o.only, o.running ? { over: "skip" } : {});
   const seen = got.seen;
   // `ahead` (E3, BACKLOG 448; the user 2026-12-08): one game at your mark as always, its lineup the one open ahead of the week that's
@@ -355,20 +369,20 @@ export async function seasonGames(
   const here = o.ahead && o.only && !ro ? got.here.map((h) => ({ ...h, aheadBlind: true })) : got.here;
   // B3: the running read leaves out a finished game with an end of its own (the state can't always say: then its view does).
   const out = (await viewsOf(user, seasonId, here)).filter(({ h, view }) => !o.running || !view.over || view.to === null || !!h.game.stageOf);
-  // One game read alone can't say which others its reveal carries (the third review, finding 6: it said none): left out, as unknown.
-  if (!ro && !o.only) await revealAlong(user, seasonId, out);
-  return { seenThrough: Number.isFinite(seen) ? seen : null, games: out.map(({ view }) => view) };
+  return { seen, out };
 }
 
 /**
- * A game at your own pace you're catching up in: your other games here that a reveal of its week carries with it (`pace.along`), by
- * the rule revealAcrossGroup moves them by (late-join.ts carriedTo: linked to it, in step, a team picked, the episode's results in),
- * from where the reveal has you (lateMark). Its own Reveal's ask counts them (the second review, 2026-12-18: it counted every game of
- * yours catching up on the episode, linked or not). A finished game the running read leaves out has nothing left to play there.
+ * A game you're catching up in, at your own pace or live (a late joiner's catch-up: the review of the final fixes, 2026-12-19): your
+ * other games here that a reveal of its week carries with it (`catchUp.along`), by the rule revealAcrossGroup moves them by (late-join.ts
+ * carriedTo: linked to it, in step, a team picked, the episode's results in), from where the reveal has you (lateMark). Its Reveal's ask
+ * counts them (the second review, 2026-12-18: it counted every game of yours catching up on the episode, linked or not); a game linked
+ * to none carries none ([]). A finished game the running read leaves out has nothing left to play there. `others`: the games it could
+ * carry into, each read (by default the views' own; the cards' way adds the linked games it read today's way for it).
  */
-async function revealAlong(user: SessionUser, seasonId: string, views: { h: GameHere; view: GameView }[]): Promise<void> {
+async function revealAlong(user: SessionUser, seasonId: string, views: { h: GameHere; view: GameView }[], others: GameHere[] = views.map(({ h }) => h)): Promise<void> {
   const G = StateLogic.GhostLogic;
-  if (!views.some(({ h, view }) => view.pace && view.catchUp && h.game.groupId)) return;
+  if (!views.some(({ view }) => view.catchUp)) return;
   // Where the show has you, read once and only for a seat with no mark of its own in a game at its own pace (lateMarkOf).
   let show: Promise<number | null> | null = null;
   const showMark = () =>
@@ -380,18 +394,18 @@ async function revealAlong(user: SessionUser, seasonId: string, views: { h: Game
     return lateMarkOf(h.state, late.startEpisode as number, h.marked, own ? null : await showMark());
   };
   for (const { h, view } of views) {
-    if (!view.pace || !view.catchUp || !h.game.groupId) continue;
-    const prev = await markOf(h);
-    const n = view.catchUp.week;
+    if (!view.catchUp) continue;
     const along: string[] = [];
+    const prev = h.game.groupId ? await markOf(h) : null;
+    const n = view.catchUp.week;
     // Only a reveal the write takes: the episode after where it has you.
     if (prev !== null && n === prev + 1) {
-      for (const o of views) {
-        if (o.h === h || o.h.readOnly || o.h.game.groupId !== h.game.groupId) continue;
-        if (carriedTo(o.h.state, o.h.playerId, o.h.marked, await markOf(o.h), prev, n, false) !== null) along.push(o.h.game.leagueId);
+      for (const o of others) {
+        if (o.game.leagueId === h.game.leagueId || o.readOnly || o.game.groupId !== h.game.groupId) continue;
+        if (carriedTo(o.state, o.playerId, o.marked, await markOf(o), prev, n, false) !== null) along.push(o.game.leagueId);
       }
     }
-    view.pace.along = along;
+    view.catchUp.along = along;
   }
 }
 
@@ -958,12 +972,13 @@ export async function seasonGamesViaCards(
   via: GamesVia
 ): Promise<{ seenThrough: number | null; games: GameView[] }> {
   const { list, paced } = await listedOnly(user, seasonId, couchId, o.only);
-  const first = paced.size ? await seasonGames(user, seasonId, couchId, null, { running: o.running, only: paced }) : null;
+  const first = paced.size ? await seasonViews(user, seasonId, couchId, null, { running: o.running, only: paced }) : null;
   const rest = list.filter((g) => !paced.has(g.leagueId));
   const { seat, seen, carded } = await cardsHere(user, seasonId, rest, via, o.only ? "page" : "games");
   const todays = new Set(rest.filter((g) => seat.has(g.leagueId) && !carded.has(g.leagueId)).map((g) => g.leagueId));
-  const then = todays.size ? await seasonGames(user, seasonId, couchId, null, { running: o.running, only: todays }) : null;
-  const read = new Map([...(first?.games ?? []), ...(then?.games ?? [])].map((v) => [v.leagueId, v]));
+  const then = todays.size ? await seasonViews(user, seasonId, couchId, null, { running: o.running, only: todays }) : null;
+  const pairs = [...(first?.out ?? []), ...(then?.out ?? [])];
+  const read = new Map(pairs.map(({ view }) => [view.leagueId, view]));
   const out: GameView[] = [];
   for (const g of list) {
     const had = read.get(g.leagueId);
@@ -977,7 +992,39 @@ export async function seasonGamesViaCards(
     if (o.running && c.part.seen.over && c.part.seen.to !== null && !g.stageOf) continue;
     out.push({ ...refOf(g), ...c.view } as GameView);
   }
+  // As seasonGames: a whole read says which games a catch-up's reveal carries (`catchUp.along`); a game's page alone leaves it out.
+  if (!o.only) await alongViaCards(user, seasonId, couchId, pairs, list, out, via);
   return { seenThrough: Number.isFinite(seen) ? seen : null, games: out };
+}
+
+/**
+ * revealAlong for the Games tab through cards (the review of the final fixes, 2026-12-19: the reads of `only` those at their own pace
+ * left it out, so a game page's ask named its game alone while the reveal moved its linked games too). A game you're catching up in
+ * (at its own pace, read today's way; or live, a late joiner's catch-up, served from its card) and the games linked to it need their
+ * reads: one served from its card is read today's way for it, as today's read reads every game. A game linked to none carries none.
+ * An admin's look as someone reads none (it settles nothing: cards.ts Reading): there a linked game's `along` is left out, as unknown,
+ * never a short list. A view served from its card gets its own catchUp to write on, never the card's.
+ */
+async function alongViaCards(user: SessionUser, seasonId: string, couchId: string | null, pairs: { h: GameHere; view: GameView }[], list: Game[], out: GameView[], via: GamesVia): Promise<void> {
+  const heads = out.filter((v) => v.catchUp);
+  if (!heads.length) return;
+  const groupOf = new Map(list.map((g) => [g.leagueId, g.groupId ?? null]));
+  const groups = new Set(heads.map((v) => groupOf.get(v.leagueId)).filter((x): x is string => !!x));
+  const had = new Map(pairs.map(({ h }) => [h.game.leagueId, h]));
+  const need = out.filter((v) => groups.has(groupOf.get(v.leagueId) ?? "") && !had.has(v.leagueId)).map((v) => v.leagueId);
+  const more = need.length && !via.readOnly ? (await gamesHere(user, seasonId, couchId, null, new Set(need))).here : [];
+  const read = new Map([...had, ...more.map((h) => [h.game.leagueId, h] as const)]);
+  // A group with a game left unread (Act as them, or a read that failed) can't be said whole: its catch-ups' `along` stays out.
+  const whole = (g: string) => out.every((v) => groupOf.get(v.leagueId) !== g || read.has(v.leagueId));
+  const known: { h: GameHere; view: GameView }[] = [];
+  for (const view of heads) {
+    if (!had.has(view.leagueId)) view.catchUp = { ...view.catchUp! };
+    const g = groupOf.get(view.leagueId);
+    if (!g) view.catchUp!.along = [];
+    else if (whole(g)) known.push({ h: read.get(view.leagueId)!, view });
+  }
+  // In the listing's order, as today's read says them.
+  await revealAlong(user, seasonId, known, out.flatMap((v) => read.get(v.leagueId) ?? []));
 }
 
 /**

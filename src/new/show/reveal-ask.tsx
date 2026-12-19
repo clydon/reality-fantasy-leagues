@@ -63,6 +63,19 @@ export function RevealAsk({
   );
 }
 
+/**
+ * A catch-up's Reveal line, how far it reaches: its game and the games of yours its reveal carries (the games read's `catchUp.along`:
+ * its linked games in step, late-join.ts carriedTo). With `along` absent the read couldn't say (a game's read alone, an older server),
+ * so the line never names its game alone (the review of the final fixes, 2026-12-19: an ask naming one game while the write reveals
+ * two spoils the second). `ep`: the episode's long name ("Episode 4", a sport's "Week 4"); `sport`: its results are shown, not played.
+ */
+export function playsNextLine(game: { leagueId: string; name: string; catchUp: { along?: string[] } | null }, ep: string, sport = false): string {
+  const lead = sport ? "They show" : "Its results play";
+  const along = game.catchUp?.along;
+  if (!along) return `${lead} next in ${game.name}, and maybe in your other games on ${ep}.`;
+  return along.length ? `${lead} next in your ${along.length + 1} games.` : `${lead} next in ${game.name}.`;
+}
+
 // ---------- Watched all of it? ----------
 
 export function WatchedSheet({

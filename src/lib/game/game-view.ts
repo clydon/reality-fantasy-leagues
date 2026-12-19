@@ -433,8 +433,10 @@ export interface GameView extends GameRefIn {
   blocked?: string | null;
   /** A late joiner playing their own season (GhostLogic): their week is the episode after their mark. */
   catchingUp: boolean;
-  /** Catching up (step 9): the episode they're on (their week), and the latest the game has results for ("Episode 2 of 4"). */
-  catchUp: { week: number; latest: number } | null;
+  /** Catching up (step 9): the episode they're on (their week), and the latest the game has results for ("Episode 2 of 4"). `along`:
+   *  your other games a reveal of that week carries with it (its linked games in step: late-join.ts carriedTo, season-games.ts
+   *  revealAlong), for its Reveal's ask; [] for none. Absent where the read can't say (a game's read alone): unknown, never none. */
+  catchUp: { week: number; latest: number; along?: string[] } | null;
   /** You play this live game at your own pace (docs/PLAN-own-pace-games.md, the Commissioner's switch) and an episode has aired
    *  that you haven't watched: its moves are still open to you (the lineup's and pick's episode is it) until you watch it or the
    *  next one airs (`until`, its air time; null: not known). Only while you're one behind (further back, you reveal first). */
@@ -458,9 +460,6 @@ export interface GameView extends GameRefIn {
     /** A waiver moment you've reached (sync point 2): an episode where someone's team lost a person, in a game with waivers.
      *  `waiting`: who isn't there yet; `open`: everyone is, and its waiver week is on. Null otherwise. */
     gather: { episode: number; lost: { name: string; team: string; yours: boolean }[]; waiting: string[]; open: boolean } | null;
-    /** While you're catching up here: your other games a reveal of your week here carries with it (its linked games in step:
-     *  late-join.ts carriedTo, season-games.ts revealAlong), for its Reveal's ask. Absent from older readers. */
-    along?: string[];
   } | null;
   /** Step A11 part 3: a co-op game's lives (the couch's together) and its result, won or lost by all, as far as you've seen (its
    *  walk on your copy); null for any other game. What it shows is U1's. */

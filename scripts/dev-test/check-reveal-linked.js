@@ -24,6 +24,10 @@
 // catching up in a game at live pace, with their own-pace games behind holding where they are on the show, gets the beats, never that.
 // The final review (2026-12-18, finding 4): a game whose read fails (its stored cast broken) is in the write's failed, to try again,
 // and the others reveal (the whole write was a 404, "You don't play that game here"); the others' reveal never carries into it.
+// The review of the final fixes (2026-12-19): with the first game at live pace, alex catching up there in step with the others, the
+// games read says which games its catch-up carries (catchUp.along: it said nothing at live pace, so the ask named that game alone) and
+// its write moves exactly those (finding 2); the Games tab through cards (CARDS_GAMES=on, in this process) says every catch-up's along
+// as today's read does, and the shadow's comparison of the two finds no difference (finding 1: it left them out, path=...along).
 // Touches zt rows only and takes them down; refuses a non-local database. Shares the zt_nd couch: never run two at once.
 require("dotenv").config({ path: ".env.local", quiet: true });
 const { Pool } = require("pg");
@@ -31,6 +35,8 @@ const { api } = require("./browser");
 const fixture = require("./new-fixture");
 const fakeBot = require("./fake-bot");
 const bingo = require("./bingo-fixture");
+const path = require("path");
+const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "..", "src"), "@db": path.join(__dirname, "..", "..", "db") } });
 
 const DB = process.env.AUTH_DATABASE_URL || "";
 if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(DB)) throw new Error("check-reveal-linked runs against a local database only");
@@ -230,11 +236,11 @@ async function main() {
       }
 
       // The third review (2026-12-18). Finding 6: one game's read alone (`only`) can't say which others its reveal carries: it leaves
-      // pace.along out (it said [], so a game page's ask counted that game alone), and the whole read still says.
+      // catchUp.along out (it said [], so a game page's ask counted that game alone), and the whole read still says.
       const one = await alex.call("GET", `/api/seasons/${season}/games?couch=${fx.couchId}&only=${ids[0]}`);
       const whole = await alex.call("GET", `/api/seasons/${season}/games?couch=${fx.couchId}`);
-      const along0 = (whole.body.games ?? []).find((x) => x.leagueId === ids[0])?.pace?.along;
-      check(one.status === 200 && one.body.games?.[0]?.pace && !("along" in one.body.games[0].pace), "one game's read leaves out what its reveal carries", one.body.games?.[0]?.pace?.along);
+      const along0 = (whole.body.games ?? []).find((x) => x.leagueId === ids[0])?.catchUp?.along;
+      check(one.status === 200 && one.body.games?.[0]?.catchUp && !("along" in one.body.games[0].catchUp), "one game's read leaves out what its reveal carries", one.body.games?.[0]?.catchUp);
       check(Array.isArray(along0) && along0.length === GAMES - 1, "the whole read says it: the other games, linked and in step", along0);
 
       // Finding 3: a game the write has at the episode already needs nothing, so what it must do first (a team to pick) never holds up
@@ -322,6 +328,41 @@ async function main() {
         r = await all(7, [ids[0]]);
         at = await Promise.all(ids.map(markOf));
         check(r.status === 200 && r.body.reveals?.[0]?.leagueId === ids[0] && !r.body.failed?.length && at[0] === 7, "and the one write for Episode 7 too, never a team's wait", { status: r.status, body: r.body, marks: at });
+      } finally {
+        await putBack(kept6);
+      }
+
+      // The review of the final fixes (2026-12-19). The first game at live pace, alex catching up there at 6, in step with the others.
+      kept6 = await statesOf();
+      try {
+        const pid0 = await seatOf(ids[0]);
+        const live = JSON.parse(JSON.stringify(kept6.get(ids[0])));
+        live.settings = { ...live.settings, ownPace: false };
+        const seat0 = live.players.find((p) => p.id === pid0);
+        seat0.lateJoin = { ...seat0.lateJoin, catchingUp: true, seenThrough: 6 };
+        await pool.query("UPDATE leagues SET state = $2 WHERE id = $1", [ids[0], live]);
+        const others = JSON.stringify(ids.slice(1).sort());
+        const alongIn = (games, id) => games.find((x) => x.leagueId === id)?.catchUp?.along;
+        // Finding 2: its read says what its catch-up carries, as an own-pace game's does.
+        const games = (await alex.call("GET", `/api/seasons/${season}/games?couch=${fx.couchId}&running=1`)).body.games ?? [];
+        const g0 = games.find((x) => x.leagueId === ids[0]);
+        check(g0?.catchUp?.week === 7 && !g0.pace && JSON.stringify([...(alongIn(games, ids[0]) ?? [])].sort()) === others, "a catch-up at live pace: the read says the other games its reveal carries", g0?.catchUp);
+        // Finding 1: through cards, every catch-up's along as today's read says it, and nothing for the shadow to log.
+        process.env.CARDS_GAMES = "on";
+        const { seasonGames, seasonGamesViaCards } = jiti("../../src/lib/server/season-games.ts");
+        const { differences } = jiti("../../src/lib/server/cards.ts");
+        const user = { id: fx.users.alex, name: fixture.username("alex"), email: `${fx.users.alex}@zt.invalid` };
+        const where = new Map();
+        const viaCards = await seasonGamesViaCards(user, season, fx.couchId, { running: true }, { where });
+        const today = await seasonGames(user, season, fx.couchId, null, { running: true });
+        const both = ids.map((id) => ({ id, cards: alongIn(viaCards.games, id), today: alongIn(today.games, id) }));
+        check(both.every((b) => Array.isArray(b.cards) && JSON.stringify(b.cards.slice().sort()) === JSON.stringify(b.today?.slice().sort()) && b.cards.length === GAMES - 1), "through cards: each catch-up's along is today's read's, the other games", both);
+        const diffs = differences(today, viaCards, where);
+        check(diffs.length === 0, "and the shadow's comparison of the two: no differs line", diffs.slice(0, 5));
+        // Finding 2's write: the catch-up at live pace moves exactly the games its read said.
+        r = await alex.call("POST", `/api/seasons/${season}/catchup`, { leagueId: ids[0], couch: fx.couchId, episode: 7 });
+        const at = await Promise.all(ids.map(markOf));
+        check(r.status === 200 && at.every((n) => n === 7), "its write moves exactly those: every game at 7", { status: r.status, body: r.body, marks: at });
       } finally {
         await putBack(kept6);
       }

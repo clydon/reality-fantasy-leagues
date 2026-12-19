@@ -23,6 +23,9 @@
 // write the server made but answered with an error (a refusal after its write; an answer lost on the way) has the page read again
 // (finding 3): the game page's Reveal and the catch-up sheet's, each answer swapped for a 409 after the server's write, move on from the
 // episode written (they kept offering it, Tonight and the Games tab an episode back).
+// The review of the final fixes (2026-12-19): a read that can't say what a reveal carries (catchUp.along left out) never has the
+// game page's ask name its game alone ("…and maybe in your other games on Episode 4"; it said the game's name, as for none); and the
+// catch-up sheet's line counts the games kat's catch-up carries from the same field (its line named the game alone whatever it carried).
 // Then (--only=watcher, or with the rest) someone who only watches, on the couch, behind its games' results: the Episodes tab never has a
 // hidden row to Reveal on (the final review, finding 3: a watcher would get the players' ask).
 // Brings each world up and takes it down. It IS new-fixture's zt_nd_ couch: never run it beside another check on it. Local database only.
@@ -55,6 +58,27 @@ async function newcomer(pool, who) {
   await pool.query(`INSERT INTO "user" (id, name, email, "emailVerified", username, "displayUsername", "createdAt", "updatedAt") VALUES ($1, $2, $3, true, $2, $2, now(), now())`, [id, name, `${name}@example.invalid`]);
   await pool.query(`INSERT INTO account (id, "accountId", "providerId", "userId", password, "createdAt", "updatedAt") VALUES ($1, $2, 'credential', $2, $3, now(), now())`, [rid(), id, await hashPassword(fixture.PASSWORD)]);
   return id;
+}
+
+// The games read with each catch-up's along changed (`along(game)`: the list to serve, or undefined to leave it out), as a server might
+// answer it: a read that can't say, or one game's catch-up carrying another.
+// A screen's reads go to the server as one call (/api/screen, data.ts get): answered 404 there, as by a server without screen calls,
+// the page sends each read on its own, so alongServed's route sees the games read.
+const readsAlone = (route) => route.fulfill({ status: 404, contentType: "application/json", body: "{}" });
+function alongServed(along) {
+  return async (route) => {
+    if (route.request().method() !== "GET") return route.fallback();
+    const res = await route.fetch();
+    const body = await res.json().catch(() => null);
+    for (const g of body?.games ?? []) {
+      if (!g.catchUp) continue;
+      const a = along(g);
+      if (a === undefined) delete g.catchUp.along;
+      else g.catchUp.along = a;
+      if (g.pace) delete g.pace.along;
+    }
+    await route.fulfill({ response: res, body: JSON.stringify(body) });
+  };
 }
 
 // A write the server makes, its answer swapped for a refusal (finding 3): as the server's 409 after its write, or an answer lost.
@@ -117,6 +141,17 @@ async function main() {
       check(line === `Its results play next in ${named[0].name}.`, "a game's page, not linked to the other: the ask names this game alone", line);
     } finally {
       await pool.query("UPDATE leagues SET group_id = $2 WHERE id = $1", [w.ids[0], named[0].group_id]);
+    }
+    // The review of the final fixes, finding 1: a read that can't say what the reveal carries never has the ask name this game alone.
+    const unknown = alongServed(() => undefined);
+    await b.page.route("**/api/screen**", readsAlone);
+    await b.page.route("**/api/seasons/*/games**", unknown);
+    try {
+      line = await lineOf();
+      check(!!line && line !== `Its results play next in ${named[0].name}.` && /^Its results play next in .+, and maybe in your other games on Episode \d+\.$/.test(line), "a game's page, its read unable to say what the reveal carries: never this game alone", line);
+    } finally {
+      await b.page.unroute("**/api/seasons/*/games**", unknown);
+      await b.page.unroute("**/api/screen**", readsAlone);
     }
     check(!writes.length && JSON.stringify(await marks()) === JSON.stringify(start), "a game's page: asking twice wrote nothing", { writes: writes.length, marks: await marks() });
 
@@ -443,12 +478,34 @@ async function everyOtherWay(pool) {
     await b.page.goto(b.BASE + `/show/${sid}/tonight`, { waitUntil: "load" });
     const strip = b.page.locator(`[data-catchup="${L.pool}"]`).first();
     if (await strip.waitFor({ timeout: 30000 }).then(() => true, () => false)) {
+      // The review of the final fixes, finding 2: the line counts what kat's catch-up carries (the games read's catchUp.along). Served
+      // as carrying the lineup game, "your 2 games"; as the server reads it (kat plays the pool alone), the game's name.
+      const carried = alongServed((g) => (g.leagueId === L.pool ? [L.lineup] : g.catchUp.along));
+      await b.page.route("**/api/screen**", readsAlone);
+      await b.page.route("**/api/seasons/*/games**", carried);
+      const served = b.page.waitForResponse((r) => r.request().method() === "GET" && /\/api\/seasons\/[^/]+\/games\?running=1/.test(r.url()), { timeout: 30000 }).catch(() => null);
+      await b.page.reload({ waitUntil: "load" });
+      try {
+        await served;
+        await b.page.waitForTimeout(500);
+        await strip.click();
+        await b.page.locator("[data-catchup-reveal]").click();
+        const said = (await b.page.locator("[data-reveal-ask]").first().waitFor({ timeout: 10000 }).then(() => b.page.locator("[data-reveal-ask]").first().innerText(), () => null))?.trim();
+        check(said === "Its results play next in your 2 games." && !writes.length, "the catch-up sheet: its line counts the games kat's catch-up carries", said);
+        await b.page.locator("[data-reveal-no]").first().click();
+      } finally {
+        await b.page.unroute("**/api/seasons/*/games**", carried);
+        await b.page.unroute("**/api/screen**", readsAlone);
+      }
+      await b.page.reload({ waitUntil: "load" });
       await strip.click();
       const n = Number(await b.page.locator("[data-catchup-step]").first().getAttribute("data-catchup-step"));
       await b.page.locator("[data-catchup-reveal]").click();
       const asked = await b.page.locator(`[data-reveal-ask="${n}"]`).first().waitFor({ timeout: 10000 }).then(() => true, () => false);
       await b.page.waitForTimeout(1200);
       check(asked && !writes.length && (await katMark()) === was, `the catch-up sheet's Reveal Episode ${n} asks first, nothing written`, { asked, writes, was, now: await katMark() });
+      const alone = (await b.page.locator(`[data-reveal-ask="${n}"]`).first().innerText().catch(() => ""))?.trim();
+      check(/^Its results play next in [^,]+\.$/.test(alone), "and as the server reads it, kat in the pool alone: the game's name", alone);
       if (asked) {
         await b.page.locator("[data-reveal-no]").first().click();
         await b.page.waitForTimeout(800);

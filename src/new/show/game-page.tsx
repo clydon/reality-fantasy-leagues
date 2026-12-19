@@ -2,7 +2,7 @@
 
 import { useNow } from "../sports/scores";
 import { goToMove, madeLabel, movedIn, moveLabel, moveWordOf, PaceAsk } from "./pace-plate";
-import { RevealAsk } from "./reveal-ask";
+import { playsNextLine, RevealAsk } from "./reveal-ask";
 import { useRevealAsk } from "./reveal";
 import { epName, inShowWords } from "@/lib/game/show-words";
 import { useGameArt } from "./game-art";
@@ -346,9 +346,6 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
       setRevealing(false);
     }
   };
-  // How far it reaches: this game and the games of yours its reveal carries (its linked games in step: the server's pace.along, by the
-  // rule that moves them, late-join.ts carriedTo). Never every game catching up on the episode: one not linked stays (the second review).
-  const along = paced ? [wg.leagueId, ...(wg.pace?.along ?? [])] : [];
   // A sport's week at your own pace (round e3n, carried in from e3b): its results are shown, not watched (a week is a dozen games),
   // and while the lineup is undone it comes first, the reveal plain under it.
   const reveal =
@@ -390,7 +387,9 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
           title={sportLeague ? `Ready for ${epName(show.words, revealEp, "long")}'s results?` : `Watched all of ${epName(show.words, revealEp, "long")}?`}
           subtitle={wg.name}
           data={{ "data-reveal-ask": revealEp }}
-          line={`${sportLeague ? "They show" : "Its results play"} next in ${along.length > 1 ? `your ${along.length} games` : wg.name}.`}
+          // How far it reaches: this game and the games of yours its reveal carries (the server's catchUp.along, by the rule that moves
+          // them, late-join.ts carriedTo); never every game catching up on the episode (one not linked stays: the second review).
+          line={playsNextLine(wg, epName(show.words, revealEp, "long"), !!sportLeague)}
           busy={revealing}
           busyLabel={sportLeague ? "Showing…" : "Revealing…"}
           onYes={() => void revealHere()}

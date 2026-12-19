@@ -14,7 +14,7 @@ import { Sheet } from "../ui/sheet";
 import { toast } from "../ui/toast";
 import { Face } from "../show/parts";
 import { faceIn, first, openMoves } from "../show/moves";
-import { RevealAsk } from "../show/reveal-ask";
+import { playsNextLine, RevealAsk } from "../show/reveal-ask";
 
 // Joining a game on the couch (docs/PLAN-new-design.md step 9; the mock's round2.js joinRoute, catchupSheet, catchupStrip
 // and catchupStep): each game says who may join it (anyone on the couch, ask first, or nobody new), a game underway asks
@@ -532,7 +532,7 @@ export function CatchUpSheet({ show, game, onOpenChange }: { show: ShowData; gam
             title={`Watched all of ${epName(show.words, week, "long")}?`}
             subtitle={g.gameName}
             data={{ "data-reveal-ask": week }}
-            line={`Its results play next in ${g.gameName}.`}
+            line={playsNextLine({ leagueId: g.leagueId, name: g.gameName, catchUp: g.catchUp }, epName(show.words, week, "long"))}
             busy={busy}
             onYes={async () => {
               if (inFlight.current) return;
