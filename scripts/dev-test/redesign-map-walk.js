@@ -34,6 +34,10 @@
 //   w  the show watch along (as alex; it moves the couch's Survivor schedule and puts it back in its last step): the start before the
 //      next episode airs, aired (what starting locks), on air, back in one you'd started, a planned night together; watching (the
 //      split, Score it), a rewatch picked up at 40:00, the end of each
+//   l  the watch along's layout round (docs/design-round/wa-layout-shape.md; as alex; --layouts=today,dock,stream,tabs): each layout
+//      (the dev-only gys_wa cookie) at one, three and six games (three more of the couch's games for alex, taken out after; gys_wa_games
+//      caps them), a game opened, tonight's moments, a moment being scored and landing, the sports watch along live and its stats; a
+//      busy stand-in Reddit thread on the episode and the game (fake-reddit.js; r/zt_survivor set on the show and put back)
 //   t  the stats panel: a game's numbers before kickoff (the chance, projected, the season a game), live and final, each opened by
 //      View team stats; a team's roster; the watch along's Stats tab live and on your own clock half way through the plays (--scores=shown)
 require("dotenv").config({ path: ".env.local", quiet: true });
@@ -364,7 +368,94 @@ const typeIt = async (c, words) => {
 };
 const first = (name) => name.split(" ")[0].toLowerCase();
 
+/** Route l, the watch along's layout round (docs/design-round/wa-layout-shape.md): three more of the couch's games for alex (six in
+ *  all, `--layout-games` names them), a busy stand-in Reddit thread on the episode and on Eagles at Jets (fake-reddit.js, by the
+ *  x-gys-reddit header; r/zt_survivor set on the show and put back), the night's couch lines and Immunity (route w's), the pace at All. */
+const LAYOUT = { extra: [["zt-nd-xblind", "Blindside Lineup", "active-roster"], ["zt-nd-xlast", "Last One Standing", "pickem"], ["zt-nd-xfire", "Fire Tokens Cup", "classic-draft"]] };
+const AIRED_MIN = 60;
+const SURVIVOR_LINES = [
+  "this puzzle is going to take forever", "Jeff's face when they dropped the bag lmao", "the edit on her this week is LOUD", "no way they throw this challenge",
+  "blindside incoming, calling it now", "idol nuts are back and I'm here for it", "this tribe is cooked", "camp life segment please skip",
+  "why is nobody talking about the advantage", "she's playing chess, everyone else checkers", "THAT was a hero moment", "the music is telling us something",
+  "he's way too comfortable", "rice is running out again?", "confessional count says she goes deep", "I would not survive one night out there",
+  "fire tokens economy is wild", "Jeff loving every second of this", "that was the worst shot I've ever seen", "zero chance he plays that idol right",
+  "please let this be a swap", "the reward food looked incredible", "tribal is going to be messy", "honestly rooting for the underdog tribe",
+  "the camera lingering on the idol clue…", "best episode of the season so far", "this alliance is a mess", "he just said the quiet part out loud",
+];
+const FOOTBALL_LINES = [
+  "OL getting bullied again", "refs are blind, that was PI all day", "run the ball!!", "defense showing up early", "that throw was a dime",
+  "why are we punting here", "this drive feels different", "clock management is a crime", "INT incoming, I can feel it", "huge stop",
+  "screen pass on 3rd and 9 again", "the crowd is LOUD", "that's a hold every single play", "MVP chants starting", "we need a sack here",
+];
+async function layoutReddit() {
+  const fakeReddit = require("./fake-reddit");
+  const airAt = Math.floor((Date.now() - AIRED_MIN * 60_000) / 60_000) * 60_000;
+  const kickoff = Date.now() - 40 * 60_000;
+  const lines = (from, list, every, tag) => {
+    const out = [];
+    for (let t = from, k = 0; t < Date.now() + 10 * 60_000; t += every, k++) out.push({ id: `${tag}${k}`, at: t, score: ((k * 37) % 180) + 2, body: list[k % list.length], author: `zt_fan${k % 9}` });
+    return out;
+  };
+  LAYOUT.reddit = await fakeReddit.start({
+    threads: [
+      { sub: "zt_survivor", id: "ztlep", title: "ZT Survivor 51 | E6 | Eastern Time Discussion", created: airAt - 15 * 60_000 },
+      { sub: "eagles", id: "ztlphi", title: "Game Thread: Philadelphia Eagles at New York Jets", created: kickoff - 30 * 60_000 },
+      { sub: "nyjets", id: "ztlnyj", title: "Game Thread: Philadelphia Eagles at New York Jets", created: kickoff - 30 * 60_000 },
+    ],
+    comments: { ztlep: lines(airAt, SURVIVOR_LINES, 4_000, "ztls"), ztlphi: lines(kickoff, FOOTBALL_LINES, 6_000, "ztlp"), ztlnyj: lines(kickoff + 3_000, FOOTBALL_LINES.slice().reverse(), 7_000, "ztlj") },
+    upTo: () => Date.now(),
+  });
+  return LAYOUT.reddit.url;
+}
+async function layoutSetup(c, undo = false) {
+  const DB = process.env.AUTH_DATABASE_URL || "";
+  if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(DB)) throw new Error("a local database only");
+  const { Pool } = require("pg");
+  const pool = new Pool({ connectionString: DB });
+  try {
+    const sid = SHOW_GAMES.seasonId;
+    if (undo) {
+      await pool.query("DELETE FROM leagues WHERE slug = ANY($1::text[])", [LAYOUT.extra.map((x) => x[0])]);
+      if (LAYOUT.sub !== undefined) await pool.query("UPDATE shows SET subreddit = $2 WHERE id = (SELECT show_id FROM show_seasons WHERE id = $1)", [sid, LAYOUT.sub]);
+      return;
+    }
+    LAYOUT.sub = (await pool.query("SELECT s.subreddit FROM shows s JOIN show_seasons ss ON ss.show_id = s.id WHERE ss.id = $1", [sid])).rows[0]?.subreddit ?? null;
+    await pool.query("UPDATE shows SET subreddit = 'zt_survivor' WHERE id = (SELECT show_id FROM show_seasons WHERE id = $1)", [sid]);
+    await require("./new-fixture").moreGames(pool, LAYOUT.extra.map(([slug, name, type], i) => ({ slug, name, type, players: ["alex", "riley", "jordan", "sam"].map((_, j, a) => a[(i + j) % 4]), commissioner: "alex" })));
+  } finally {
+    await pool.end();
+  }
+}
+const layoutCookie = (c, name, value) => c.p.context().addCookies([{ name, value: String(value), url: BASE }]);
+/** Alex's results from the route (the moment scored), taken back so each layout's frames start from the same night. */
+async function layoutTakeBack() {
+  const sid = SHOW_GAMES.seasonId;
+  const keep = new Set((WATCH.scored || []).map(([, id]) => id));
+  const r = await WATCH.as.alex.call("GET", `/api/seasons/${sid}/watch/${WATCH.ep}${q()}&at=${6 * 3600_000}&since=-1&open=1&rv=`);
+  for (const x of r.body?.results || []) if (x.mine && !keep.has(x.id)) await WATCH.as.alex.call("DELETE", `/api/seasons/${sid}/watch/${WATCH.ep}/results/${encodeURIComponent(x.id)}${q()}`);
+}
+const LAYOUTS = arg("layouts", "today,dock,stream,tabs").split(",");
+const layoutSteps = [
+  { id: "setup", say: "(Six games for alex, the night's lines and Immunity, Reddit's busy thread, the episode aired an hour ago)", do: async (c) => { await showGames(c); const r = await c.p.request.get(`${BASE}/api/seasons/${SHOW_GAMES.seasonId}/watch${q(c)}`, { headers: WORLD.headers }); WATCH.ep = (await r.json().catch(() => ({}))).episode || 6; await airedAgo(AIRED_MIN); await layoutSetup(c); await nightIn(); await c.goto(`/show/${SHOW_GAMES.seasonId}/tonight`); await c.p.evaluate(() => localStorage.setItem("gys-reddit-pace", "all")); await layoutCookie(c, "gys_wa_shot", 1); } },
+  ...LAYOUTS.flatMap((L) => [
+    { id: `${L}-show1`, say: `${L}: one game, back in at 14:00 (the couch's lines, Reddit's thread, alex's Immunity behind him)`, do: async (c) => { await layoutCookie(c, "gys_wa", L); await layoutCookie(c, "gys_wa_games", 1); await backInAt(c, 14); await c.p.waitForTimeout(9000); } },
+    { id: `${L}-show3`, say: `${L}: three games`, do: async (c) => { await layoutCookie(c, "gys_wa_games", 3); await backInAt(c, 14); await c.p.waitForTimeout(9000); } },
+    { id: `${L}-show6`, say: `${L}: six games`, do: async (c) => { await layoutCookie(c, "gys_wa_games", 0); await backInAt(c, 14); await c.p.waitForTimeout(9000); } },
+    { id: `${L}-open`, say: `${L}: open a game (today: its fold line; A and B: its chip; C: Games)`, do: async (c) => { const loc = L === "today" ? "[data-game-line] button" : L === "tabs" ? "[data-wa-tab=games]" : "[data-wa-chip]:not([data-wa-chip=cast])"; await c.tap(c.p.locator(loc).first()); await c.p.waitForTimeout(1200); } },
+    ...(L === "dock" || L === "tabs" ? [{ id: `${L}-tonight`, say: `${L}: tonight's moments (A: the moment's row; C: Tonight)`, do: async (c) => { await c.p.keyboard.press("Escape").catch(() => {}); await c.p.waitForTimeout(600); await c.tap(c.p.locator(L === "tabs" ? "[data-wa-tab=tonight]" : "[data-wa-moment]").first()); await c.p.waitForTimeout(1200); } }] : []),
+    { id: `${L}-scoring`, say: `${L}: a moment being scored (Score it, "<someone> won reward")`, do: async (c) => { await c.p.keyboard.press("Escape").catch(() => {}); if (L === "tabs") await c.tap(c.p.locator("[data-wa-tab=chat]").first()); await c.tap(c.p.locator("[data-score-it]").first()); await typeIt(c, `${(await castNames(c))[3]} won reward`); } },
+    { id: `${L}-scored`, say: `${L}: Score it tapped (the moment lands)`, do: async (c) => { await c.tap(c.p.locator("[data-read-score]").first()); await c.p.waitForTimeout(2500); } },
+    { id: `${L}-sports`, say: `${L}: the sports watch along on Eagles at Jets, live (its game threads)`, do: async (c) => { await layoutTakeBack(); await watchAlong(c, null); await c.p.waitForTimeout(9000); } },
+    { id: `${L}-stats`, say: `${L}: its stats (today: the Stats tab; A and B: the Stats door; C: Stats)`, do: async (c) => { await c.tap(c.p.locator(L === "today" ? "[data-live-tab=stats]" : L === "tabs" ? "[data-wa-tab=stats]" : "[data-wa-door=stats]").first()); await c.p.waitForTimeout(1500); } },
+  ]),
+  { id: "put-back", say: "(Put it all back as the world had it)", do: async (c) => { await layoutCookie(c, "gys_wa", "today"); await layoutCookie(c, "gys_wa_games", 0); await layoutTakeBack().catch(() => {}); await nightIn(true); await layoutSetup(c, true); await airedAgo(null); await c.p.evaluate((k) => localStorage.removeItem(k), `gys-watch:${SHOW_GAMES.seasonId}:${WATCH.ep}`).catch(() => {}); await LAYOUT.reddit?.close(); } },
+];
+
 const ROUTES = {
+  l: {
+    title: "The watch along's layout round: today, A the dock, B the stream, C tabs, each at one, three and six games, a game opened, a moment scored, sports and its stats",
+    steps: layoutSteps,
+  },
   w: {
     title: "The show watch along: its start before the episode airs, aired (what locks), on air, back in one you'd started, together; watching (the split, Score it, a rewatch's results); the end",
     steps: [
@@ -679,7 +770,9 @@ const ROUTES = {
 // ---------------------------------------------------------------------------------------------------------------------------
 
 (async () => {
-  const b = await open({ user: `zt_nd_${WHO}`, pass: WORLD.password, width: W, height: H, headers: WORLD.headers });
+  // Route l's stand-in Reddit, by its header on every request the browser makes.
+  const headers = ROUTES_ASKED.includes("l") ? { ...WORLD.headers, "x-gys-reddit": await layoutReddit() } : WORLD.headers;
+  const b = await open({ user: `zt_nd_${WHO}`, pass: WORLD.password, width: W, height: H, headers });
   const p = b.page;
   await p.context().addInitScript(() =>
     document.addEventListener("DOMContentLoaded", () => {

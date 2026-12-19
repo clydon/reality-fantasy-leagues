@@ -241,16 +241,32 @@ export const VOTES_FROM = 5;
 /** 214, 1.2k, 12k. */
 const votesWords = (n: number) => (n >= 10_000 ? `${Math.round(n / 1000)}k` : n >= 1000 ? `${(n / 1000).toFixed(1).replace(/\.0$/, "")}k` : String(n));
 
-/** A comment's upvotes after its last word, small and grey (the user's B, 2026-12-06: .impeccable/mocks/reddit-votes/). */
-function Votes({ score }: { score: number }) {
-  if (score < VOTES_FROM) return null;
+/**
+ * A comment's upvotes after its last word, small and grey (the user's B, 2026-12-06: .impeccable/mocks/reddit-votes/), and the one
+ * way to answer it: a tap opens the comment on Reddit, where you upvote or reply with your own account (the user, 2026-12-19: "log
+ * into reddit so we can upvote and maybe even reply"; Reddit's Responsible Builder Policy allows no voting or posting through its API
+ * outside Devvit). The arrow alone under 5 votes; a small arrow out says it leaves the app. No words.
+ */
+function Votes({ score, url }: { score: number; url: string }) {
+  const counted = score >= VOTES_FROM;
   return (
-    <span data-reddit-votes={score} aria-label={`${score} upvotes`} className="type-num ml-1.5 inline-flex items-center gap-0.5 whitespace-nowrap align-[1px] text-[12px] text-muted-foreground">
+    <a
+      href={url}
+      target="_blank"
+      rel="noopener noreferrer"
+      data-reddit-votes={score}
+      data-reddit-out
+      aria-label={`${counted ? `${score} upvotes. ` : ""}Upvote or reply on Reddit`}
+      className="type-num relative ml-1.5 inline-flex items-center gap-0.5 whitespace-nowrap align-[1px] text-[12px] text-muted-foreground after:absolute after:-inset-x-2 after:-inset-y-3 after:content-['']"
+    >
       <svg viewBox="0 0 10 10" aria-hidden className="size-[9px] fill-current">
         <path d="M5 1.5 9.2 8.2H.8z" />
       </svg>
-      {votesWords(score)}
-    </span>
+      {counted && votesWords(score)}
+      <svg viewBox="0 0 10 10" aria-hidden className="ml-0.5 size-[8px] fill-none stroke-current stroke-[1.6]">
+        <path d="M3 7 7.5 2.5M4 2.5h3.5V6" />
+      </svg>
+    </a>
   );
 }
 
@@ -266,7 +282,7 @@ export function RedditChatLine({ c, when, text, fresh }: { c: RedditComment; whe
           r/{c.sub}
         </a>
         <RedditBody body={c.body} text={text} />
-        <Votes score={c.score} />
+        <Votes score={c.score} url={c.url} />
       </span>
     </li>
   );

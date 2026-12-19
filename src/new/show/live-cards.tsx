@@ -354,7 +354,7 @@ function Picks({ picks, rows, sc, onFace }: { picks: Extract<Picture, { kind: "p
 }
 
 /** A game's line, folded: what you have in it tonight, and your place with its measure under it. */
-function gameLine(g: Game, sc: ScoreIt | null, n: number): FoldLineProps {
+export function gameLine(g: Game, sc: ScoreIt | null, n: number): FoldLineProps {
   const me = g.rows.find((r) => r.you) ?? null;
   const pic = sc ? g.picture : null;
   const lineup = pic?.kind === "lineup" && me ? pic.players.find((p) => p.playerId === me.playerId) : null;
@@ -424,7 +424,7 @@ function changeOf(was: Game, now: Game, sc: ScoreIt | null): FoldChange | null {
 }
 
 /** Each game's last change, kept as its read changes (a change is a new place or total for you). */
-function useGameChanges(games: Game[], sc: ScoreIt | null): Map<string, FoldChange | null> {
+export function useGameChanges(games: Game[], sc: ScoreIt | null): Map<string, FoldChange | null> {
   const [was, setWas] = useState<Record<string, { key: string; game: Game; change: FoldChange | null }>>({});
   let next: typeof was | null = null;
   for (const g of games) {
@@ -460,7 +460,7 @@ export type StackCall = { id: string; line: FoldLineProps; waiting: boolean; cha
  * moment's, and folded they're a line each), then your games, each a fold line that opens to its card (four or more behind one line: FoldGroup). `night`: the season and episode, for what you open or fold yourself. `show`: the chat's call line asking for its card (a new
  * `n` each time): it opens and comes into view.
  */
-export function LiveStack({ night, n, games, sc, cast = null, calls, after, show }: { night: string; n: number; games: LiveGames["games"]; sc: ScoreIt | null; cast?: { results: LiveSeen[]; onOpen: (name: string) => void; seasonId: string; couchId: string | null; at: string } | null; calls: StackCall[]; after?: React.ReactNode; show?: { id: string; n: number } | null }) {
+export function LiveStack({ night, n, games, sc, cast = null, calls, after, show, focus }: { night: string; n: number; games: LiveGames["games"]; sc: ScoreIt | null; cast?: { results: LiveSeen[]; onOpen: (name: string) => void; seasonId: string; couchId: string | null; at: string } | null; calls: StackCall[]; after?: React.ReactNode; show?: { id: string; n: number } | null; focus?: string | null }) {
   const changes = useGameChanges(games, sc);
   const castId = cast && sc ? "cast" : null;
   const going = useGoing(cast && sc ? tonightOf(cast.results, sc).left : null);
@@ -480,6 +480,14 @@ export function LiveStack({ night, n, games, sc, cast = null, calls, after, show
     // Only a new ask.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [show?.n]);
+  // The watch along's layout round (wa-layout-shape.md): opened from a chip in a sheet, that card open and in view.
+  useEffect(() => {
+    if (!focus) return;
+    folds.open(focus);
+    requestAnimationFrame(() => box.current?.querySelector(`[data-fold="${CSS.escape(focus)}"]`)?.scrollIntoView({ block: "nearest" }));
+    // Only a new focus.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focus]);
   if (!items.length && !after) return null;
   const callEls = calls.map((c) => (
     <FoldCard key={c.id} id={`c:${c.id}`} folds={folds} line={c.line} outline={c.waiting} attrs={{ "data-call-line": c.id }}>

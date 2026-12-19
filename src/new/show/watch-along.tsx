@@ -102,6 +102,8 @@ import { ShowArt } from "../ui/show-bar";
 import { toast } from "../ui/toast";
 import { useWakeLock } from "../ui/keep-awake";
 import { LiveStack } from "./live-cards";
+import { Dock, GameChips, MomentCard, MomentRow, WaTabs } from "./wa-dock";
+import { useGamesCap, useWaLayout, WaLayoutSwitch } from "../watch-layout";
 import { callLine, FoldMark, gameMark } from "../ui/fold";
 import { carriedOn, carryingOn, endWatching, writeWatching } from "./watch-return";
 import { useGameDrill } from "./game-sheets";
@@ -369,6 +371,11 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
   const [sheet, setSheet] = useState<"gif" | "time" | null>(null);
   // The split and the chat (W1): the top's share, the chat held at its newest, the filter's panel, Reddit shown or not.
   const sp = useSplit();
+  // The layout round (docs/design-round/wa-layout-shape.md; development only): today's split, A the dock, B the stream, C tabs.
+  const layout = useWaLayout();
+  const cap = useGamesCap();
+  const [waSheet, setWaSheet] = useState<{ k: "games"; focus: string | null } | { k: "tonight" } | null>(null);
+  const [waTab, setWaTab] = useState<"chat" | "tonight" | "games">("chat");
   const topRef = useRef<HTMLDivElement>(null);
   const [filterOpen, setFilterOpen] = useState(false);
   const [redditOff, toggleRedditOff] = useRedditOff(`${seasonId}:${n}`);
@@ -1534,6 +1541,11 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
   // A call's line opens its card and brings it into view in the top, opened to at least half if the chat had been dragged up over it.
   const [callAsk, setCallAsk] = useState<{ id: string; n: number } | null>(null);
   const showCallCard = (id: string) => {
+    if (layout === "dock" || layout === "stream") {
+      setWaSheet({ k: "games", focus: `c:${id}` });
+      return;
+    }
+    if (layout === "tabs") setWaTab("games");
     sp.widen(0.5);
     // The stack opens it (folded, it's a line) and brings it into view.
     setCallAsk((x) => ({ id, n: (x?.n ?? 0) + 1 }));
@@ -1567,8 +1579,106 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
     </ChatFilterPanel>
   );
 
+  // The night's parts, drawn where the layout puts them (today: the top pane; A and B: a sheet; C: a tab).
+  const gamesShown = cap ? (games?.games ?? []).slice(0, cap) : (games?.games ?? []);
+  const stackEl = (focus: string | null = null) => (
+    <>
+        {/* The stack (W2): the cast card pinned first, the calls, your games, each a fold line unless it waits on you or just changed
+            (live-cards.tsx LiveStack, src/new/ui/fold.tsx). */}
+        {!preAir && (games || sc || calls?.calls.length) ? (
+          <LiveStack
+            night={`${seasonId}:${n}`}
+            n={n}
+            games={gamesShown}
+            sc={sc}
+            cast={{ results: shown, onOpen: (name: string) => drill.open({ kind: "cast", name }), seasonId, couchId, at: runtimeText(pos) }}
+            calls={[...(calls?.calls ?? [])].reverse().map((v) => {
+              const status = callStatus(v);
+              const d = v.decision;
+              return {
+                id: v.id,
+                waiting: v.openness === "open" && !v.yours,
+                // A call you just made shows as its card, "Just now", for the stack's 8 s, then folds (decision 36; c-card).
+                change: d?.answer && !d.covered ? { key: `d:${d.answer}` } : v.maker.you && v.undoUntil ? { key: `made:${v.id}`, arrived: true } : null,
+                line: callLine({ by: { name: v.maker.name, mine: v.maker.you }, ask: v.question, status: status.mark === "won" ? { ...status, text: "+1" } : status, said: v.yours, state: v.openness === "open" ? "Open" : "Closed" }),
+                card: (f) => <ShowCallCard v={v} sc={sc} at={clockAt(clock, now)} acts={cardActs} busy={callBusy} fold={f} />,
+              };
+            })}
+            after={calls?.calls.some((v) => v.decision?.answer) ? <CallTally rows={calls.tally} /> : null}
+            show={callAsk}
+            focus={focus}
+          />
+        ) : null}
+    </>
+  );
+  const feedEl = (
+    <>
+        {sc && shown.length ? (
+          <ResultFeed
+            results={shown}
+            sc={sc}
+            fresh={landed}
+            yours={games?.yours ?? {}}
+            onAnother={(r) => setScoreOpen({ k: "edit", r, adding: true })}
+            onTap={(r) => !r.research && setScoreOpen({ k: "edit", r })}
+            cover={{
+              pos,
+              open: coverOpen,
+              onOpen: setCoverOpen,
+              ask: (id) => scoreApi.covered(seasonId, couchId, n, id, clockAt(clockRef.current, wallClock())).catch(() => null),
+              reveal: (r) => reveal([r]),
+            }}
+            onSide={(r) => void side(r)}
+          />
+        ) : sc && phase === "on" && !preAir && stages.length ? (
+          // Nothing scored yet: the night's stages as quiet slots, each its own door to scoring it (show, don't explain: the main
+          // session's catch, 2026-12-19). A slot's time is a dash until something's scored there.
+          <ul data-result-empty className="mx-4 mt-2 flex flex-wrap gap-1.5">
+            {stages.map((st) => (
+              <li key={st.id}>
+                <button
+                  type="button"
+                  data-result-slot={st.id}
+                  onClick={() => {
+                    setStartedAt(Math.floor(clockAt(clockRef.current, wallClock()) / 1000) * 1000);
+                    if (st.outcome) setStageOpen({ k: "stage", stage: st });
+                    else setScoreOpen({ k: "what", seg: st.id });
+                  }}
+                  className="nd-press relative flex h-9 items-center gap-2 rounded-[2px] px-2.5 text-[13px] font-bold uppercase tracking-[0.04em] text-muted-foreground outline-1 -outline-offset-1 outline-border after:absolute after:-inset-1"
+                >
+                  <Plus className="size-3.5" aria-hidden />
+                  {st.name}
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+    </>
+  );
+  const waiting = calls?.calls.find((v) => v.openness === "open" && !v.yours) ?? null;
+  const bestPlace = Math.min(...gamesShown.map((g) => g.rows.find((r) => r.you)?.place ?? Infinity));
+  const ordinal = (x: number) => `${x}${x % 100 >= 11 && x % 100 <= 13 ? "th" : (["th", "st", "nd", "rd"][x % 10] ?? "th")}`;
+  const laidOut = layout !== "today" && phase === "on" && !preAir;
+  const stageDoors = stages.map((st) => (
+    <button
+      key={st.id}
+      type="button"
+      data-result-slot={st.id}
+      onClick={() => {
+        setStartedAt(Math.floor(clockAt(clockRef.current, wallClock()) / 1000) * 1000);
+        if (st.outcome) setStageOpen({ k: "stage", stage: st });
+        else setScoreOpen({ k: "what", seg: st.id });
+      }}
+      className="nd-press mr-1.5 flex h-8 flex-none items-center gap-1.5 rounded-[2px] px-2 text-[12.5px] font-bold uppercase tracking-[0.04em] text-muted-foreground outline-1 -outline-offset-1 outline-border"
+    >
+      <Plus className="size-3.5" aria-hidden />
+      {st.name}
+    </button>
+  ));
+
   return (
     <Layer className={paused || ad ? "nd-wa-paused" : ""}>
+      {phase === "on" && <WaLayoutSwitch />}
       {/* The top (Round 2b): the episode and one word for the clock you're on, the clock as a chip you fix, and pause. */}
       <header
         data-watch-head
@@ -1663,8 +1773,38 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
         </div>
       )}
 
+      {/* The layout round's three (wa-layout-shape.md): A's dock, B's ribbon, C's tabs, in place of today's top pane. */}
+      {laidOut && layout === "dock" && (
+        <Dock
+          top={<GameChips games={gamesShown} sc={sc} n={n} results={shown} onOpen={(id) => setWaSheet({ k: "games", focus: id })} />}
+          bottom={<MomentRow results={shown} sc={sc} time={runtimeText} call={waiting ? { id: waiting.id, who: waiting.maker.you ? "You" : waiting.maker.name, ask: waiting.question } : null} onTonight={() => setWaSheet({ k: "tonight" })} onCall={showCallCard} empty={stageDoors} />}
+        />
+      )}
+      {laidOut && layout === "stream" && (
+        <div data-wa-ribbon className="mx-4 mt-2 flex-none overflow-hidden rounded-[4px] bg-card [mask-image:linear-gradient(90deg,#000_calc(100%-28px),transparent)]">
+          <GameChips small games={gamesShown} sc={sc} n={n} results={shown} onOpen={(id) => setWaSheet({ k: "games", focus: id })} />
+        </div>
+      )}
+      {laidOut && layout === "tabs" && (
+        <WaTabs
+          tabs={[
+            { id: "chat", label: "Chat" },
+            { id: "tonight", label: "Tonight", value: shown.length ? String(shown.length) : null },
+            { id: "games", label: "Games", value: Number.isFinite(bestPlace) ? ordinal(bestPlace) : null, dot: !!waiting },
+          ]}
+          on={waTab}
+          onTab={setWaTab}
+        />
+      )}
+      {laidOut && layout === "tabs" && waTab !== "chat" && (
+        <div ref={topRef} data-live-top data-wa-pane={waTab} className="relative mt-2 min-h-0 flex-1 overflow-y-auto pb-4">
+          {waTab === "games" ? stackEl() : feedEl}
+        </div>
+      )}
+
       {/* The split (W1): the night on top (the calls and your games, then Tonight's results), the chat under the seam. The top's
           last line fades at the seam rather than being cut. */}
+      {!laidOut && (
       <div
         ref={topRef}
         data-live-top
@@ -1684,80 +1824,21 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
             )}
           </div>
         )}
-        {/* The stack (W2): the cast card pinned first, the calls, your games, each a fold line unless it waits on you or just changed
-            (live-cards.tsx LiveStack, src/new/ui/fold.tsx). */}
-        {!preAir && (games || sc || calls?.calls.length) ? (
-          <LiveStack
-            night={`${seasonId}:${n}`}
-            n={n}
-            games={games?.games ?? []}
-            sc={sc}
-            cast={{ results: shown, onOpen: (name: string) => drill.open({ kind: "cast", name }), seasonId, couchId, at: runtimeText(pos) }}
-            calls={[...(calls?.calls ?? [])].reverse().map((v) => {
-              const status = callStatus(v);
-              const d = v.decision;
-              return {
-                id: v.id,
-                waiting: v.openness === "open" && !v.yours,
-                // A call you just made shows as its card, "Just now", for the stack's 8 s, then folds (decision 36; c-card).
-                change: d?.answer && !d.covered ? { key: `d:${d.answer}` } : v.maker.you && v.undoUntil ? { key: `made:${v.id}`, arrived: true } : null,
-                line: callLine({ by: { name: v.maker.name, mine: v.maker.you }, ask: v.question, status: status.mark === "won" ? { ...status, text: "+1" } : status, said: v.yours, state: v.openness === "open" ? "Open" : "Closed" }),
-                card: (f) => <ShowCallCard v={v} sc={sc} at={clockAt(clock, now)} acts={cardActs} busy={callBusy} fold={f} />,
-              };
-            })}
-            after={calls?.calls.some((v) => v.decision?.answer) ? <CallTally rows={calls.tally} /> : null}
-            show={callAsk}
-          />
-        ) : null}
+        {stackEl()}
         {sc && phase === "on" && !preAir && <h2 className="mx-4 mt-4 text-[12.5px] font-bold uppercase tracking-[.08em] text-muted-foreground">Tonight</h2>}
-        {sc && shown.length ? (
-          <ResultFeed
-            results={shown}
-            sc={sc}
-            fresh={landed}
-            yours={games?.yours ?? {}}
-            onAnother={(r) => setScoreOpen({ k: "edit", r, adding: true })}
-            onTap={(r) => !r.research && setScoreOpen({ k: "edit", r })}
-            cover={{
-              pos,
-              open: coverOpen,
-              onOpen: setCoverOpen,
-              ask: (id) => scoreApi.covered(seasonId, couchId, n, id, clockAt(clockRef.current, wallClock())).catch(() => null),
-              reveal: (r) => reveal([r]),
-            }}
-            onSide={(r) => void side(r)}
-          />
-        ) : sc && phase === "on" && !preAir && stages.length ? (
-          // Nothing scored yet: the night's stages as quiet slots, each its own door to scoring it (show, don't explain: the main
-          // session's catch, 2026-12-19). A slot's time is a dash until something's scored there.
-          <ul data-result-empty className="mx-4 mt-2 flex flex-wrap gap-1.5">
-            {stages.map((st) => (
-              <li key={st.id}>
-                <button
-                  type="button"
-                  data-result-slot={st.id}
-                  onClick={() => {
-                    setStartedAt(Math.floor(clockAt(clockRef.current, wallClock()) / 1000) * 1000);
-                    if (st.outcome) setStageOpen({ k: "stage", stage: st });
-                    else setScoreOpen({ k: "what", seg: st.id });
-                  }}
-                  className="nd-press relative flex h-9 items-center gap-2 rounded-[2px] px-2.5 text-[13px] font-bold uppercase tracking-[0.04em] text-muted-foreground outline-1 -outline-offset-1 outline-border after:absolute after:-inset-1"
-                >
-                  <Plus className="size-3.5" aria-hidden />
-                  {st.name}
-                </button>
-              </li>
-            ))}
-          </ul>
-        ) : null}
+        {feedEl}
       </div>
+      )}
 
       {phase === "on" && (
         <>
-          <Seam split={sp.split} onKeep={sp.keep} chat={chat} chip={sc ? filterButton("seam") : undefined} />
+          {!laidOut && <Seam split={sp.split} onKeep={sp.keep} chat={chat} chip={sc ? filterButton("seam") : undefined} />}
+          <div className={laidOut && layout === "tabs" && waTab !== "chat" ? "hidden" : "contents"}>
+          {/* Laid out (no seam), the chat's filter keeps a row of its own over the chat, never over its lines. */}
+          {laidOut && sc && <div className="flex h-9 flex-none items-center justify-end px-3">{filterButton("seam")}</div>}
           <ChatPane
             chat={chat}
-            split={sp.split}
+            split={laidOut ? 0 : sp.split}
             attrs={{ "data-watch-chat": true }}
             over={
               <>
@@ -1767,7 +1848,7 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
                     {scopeLine}
                   </p>
                 )}
-                {sc && filterPanel}
+                                {sc && filterPanel}
               </>
             }
           >
@@ -1805,6 +1886,8 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
                 );
               }
               if ("reddit" in t) return <RedditChatLine key={`r:${t.reddit.id}`} c={t.reddit} when={when} text={redditText} fresh={!t.reddit.back} />;
+              if ("result" in t && laidOut && layout === "stream")
+                return <MomentCard key={`d:${t.result.id}`} r={t.result} sc={sc!} when={when} onTap={t.result.research ? undefined : () => setScoreOpen({ k: "edit", r: t.result })} />;
               if ("result" in t) {
                 const w = whatOf(t.result.result!, sc!);
                 return (
@@ -1856,7 +1939,15 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
               </li>
             )}
           </ChatPane>
+          </div>
         </>
+      )}
+      {laidOut && (layout === "dock" || layout === "stream") && (
+        <Sheet open={!!waSheet} onOpenChange={(o) => !o && setWaSheet(null)} title={waSheet?.k === "tonight" ? "Tonight" : "Your games"}>
+          <div data-wa-sheet={waSheet?.k ?? ""} className="-mx-4 pb-4">
+            {waSheet?.k === "tonight" ? feedEl : stackEl(waSheet?.k === "games" ? waSheet.focus : null)}
+          </div>
+        </Sheet>
       )}
 
       {/* Your result, just scored (Round 2g): what landed and Undo, at the thumb for a few seconds. */}
