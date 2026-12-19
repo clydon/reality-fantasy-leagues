@@ -501,8 +501,14 @@ export function notifyLeagueChat(posted: LeagueChatPosted) {
 // ---------- joining ----------
 
 /** Someone joined (or came back to) a league: everyone already in it, not the person joining. */
-export function notifyMemberJoined(leagueId: string, joinerUserId: string, joinerName: string, returning: boolean) {
+export function notifyMemberJoined(leagueId: string, joinerUserId: string, joinerName: string, returning: boolean, hold?: { ms: number }) {
   notifyAfter("memberJoined", async () => {
+    // A join's Undo (BACKLOG 558): wait out its toast, then tell nobody if they've gone back out meanwhile.
+    if (hold) {
+      await new Promise((r) => setTimeout(r, hold.ms));
+      const { rows } = await pool.query("SELECT 1 FROM league_memberships WHERE league_id = $1 AND user_id = $2", [leagueId, joinerUserId]);
+      if (!rows.length) return null;
+    }
     const userIds = await leagueMemberUserIds(leagueId, joinerUserId);
     if (!userIds.length) return null;
     const ls = await leagueSeason(leagueId);

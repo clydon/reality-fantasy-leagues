@@ -694,10 +694,13 @@ async function joinStaged(user: SessionUser, game: Game, state: LeagueState, joi
   const waits = await startInStages(user, late, picks, team, playerId);
   await joinedLeague(leagueId, user.id);
   await followLeagueProgress(user.id, leagueId);
-  notifyMemberJoined(leagueId, user.id, name, false);
+  notifyMemberJoined(leagueId, user.id, name, false, { ms: JOIN_UNDO_HOLD_MS });
   return { leagueId, seasonId: game.seasonId, start: live as number | null, catchingUp: false, ...(waits.length ? { waits } : {}) };
 }
 const teamOf = (body: { team?: unknown }) => (Array.isArray(body.team) ? body.team.filter((x): x is string => typeof x === "string") : []);
+
+/** How long a join's notice to the game's players waits, so the join's Undo (its toast's 10 s, and a slow phone's request) tells nobody. */
+const JOIN_UNDO_HOLD_MS = 12_000;
 
 /** Join a game on the couch: open, or let in. Underway: `start` (live or catch up) and `team` (the castaways picked; a game whose
  *  teams came out of a hat deals them instead, and `team` isn't read: GhostLogic.begin). */
@@ -789,7 +792,7 @@ export async function joinGame(user: SessionUser, couchId: string, leagueId: str
   );
   await joinedLeague(leagueId, user.id);
   await followLeagueProgress(user.id, leagueId);
-  notifyMemberJoined(leagueId, user.id, name, false);
+  notifyMemberJoined(leagueId, user.id, name, false, { ms: JOIN_UNDO_HOLD_MS });
   return { leagueId, seasonId: game.seasonId, start, catchingUp };
 }
 
