@@ -17,7 +17,10 @@
 // the catch-up sheet's "I've watched it · Reveal Episode 2" (kat, new on the couch, catching up in the pool at live pace).
 // The branch review (2026-12-18): a link's Yes answers that link, on that show, until its reveal closes (finding 1): with Ep 5's
 // reveal up on Survivor from its link's Yes, a link to the Traitors' Ep 5 (a show sam only watches, up to 4) asks; and after a
-// watcher's Yes and Undo there, a link to it asks again (both played unasked: the Yes was remembered by episode alone).
+// watcher's Yes and Undo there, a link to it asks again (both played unasked: the Yes was remembered by episode alone). A catch-up
+// write the server made but answered with an error (a refusal after its write; an answer lost on the way) has the page read again
+// (finding 3): the game page's Reveal and the catch-up sheet's, each answer swapped for a 409 after the server's write, move on from the
+// episode written (they kept offering it, Tonight and the Games tab an episode back).
 // Brings each world up and takes it down. It IS new-fixture's zt_nd_ couch: never run it beside another check on it. Local database only.
 //
 //   npx next dev -p 3026   (BASE from .env.local)
@@ -45,6 +48,12 @@ async function newcomer(pool, who) {
   await pool.query(`INSERT INTO "user" (id, name, email, "emailVerified", username, "displayUsername", "createdAt", "updatedAt") VALUES ($1, $2, $3, true, $2, $2, now(), now())`, [id, name, `${name}@example.invalid`]);
   await pool.query(`INSERT INTO account (id, "accountId", "providerId", "userId", password, "createdAt", "updatedAt") VALUES ($1, $2, 'credential', $2, $3, now(), now())`, [rid(), id, await hashPassword(fixture.PASSWORD)]);
   return id;
+}
+
+// A write the server makes, its answer swapped for a refusal (finding 3): as the server's 409 after its write, or an answer lost.
+async function answeredRefused(route) {
+  await route.fetch();
+  await route.fulfill({ status: 409, contentType: "application/json", body: JSON.stringify({ error: "Waiting for the other person on your team" }) });
 }
 
 let failures = 0;
@@ -103,6 +112,32 @@ async function main() {
       await pool.query("UPDATE leagues SET group_id = $2 WHERE id = $1", [w.ids[0], named[0].group_id]);
     }
     check(!writes.length && JSON.stringify(await marks()) === JSON.stringify(start), "a game's page: asking twice wrote nothing", { writes: writes.length, marks: await marks() });
+
+    // Finding 3: the game page's Reveal, written, its answer a 409: the page reads again and moves on from it (it kept offering the
+    // episode written). The games, casey's marks and follow are put back after, for Tonight's own reveal below.
+    const keptStates = (await pool.query("SELECT id, state FROM leagues WHERE id = ANY($1::uuid[])", [w.ids])).rows;
+    const keptMarks = (await pool.query("SELECT league_id, results_seen_through FROM league_memberships WHERE league_id = ANY($1::uuid[]) AND user_id = $2", [w.ids, w.users.casey])).rows;
+    const keptFollow = (await pool.query("SELECT seen_through FROM show_follows WHERE user_id = $1 AND season_id = $2", [w.users.casey, w.seasonId])).rows[0]?.seen_through;
+    await b.page.route("**/catchup", answeredRefused);
+    try {
+      await b.page.goto(b.BASE + `/show/${w.seasonId}/game/${w.ids[0]}`, { waitUntil: "load" });
+      await reveal.waitFor({ timeout: 60000 });
+      const label = ((await reveal.textContent()) || "").trim();
+      await reveal.click();
+      const answered = b.page.waitForResponse((r) => r.request().method() === "POST" && /\/catchup$/.test(new URL(r.url()).pathname), { timeout: 30000 });
+      await b.page.locator("[data-reveal-yes]").first().click();
+      const status = await answered.then((r) => r.status(), () => null);
+      // Neither its Reveal nor its "Revealing…": the read since the 409 has the page past the episode.
+      const movedOn = await b.page.waitForFunction((t) => ![...document.querySelectorAll("button")].some((x) => ((x.textContent || "").trim() === t) || /^Revealing/.test((x.textContent || "").trim())), label, { timeout: 10000 }).then(() => true, () => false);
+      const at = await marks();
+      check(status === 409 && movedOn && at.every((n) => n === w.episode), `a game's page: Ep ${w.episode} written, its answer a 409: it reads again and moves on from "${label}"`, { status, movedOn, marks: at });
+    } finally {
+      await b.page.unroute("**/catchup", answeredRefused);
+      for (const r of keptStates) await pool.query("UPDATE leagues SET state = $2 WHERE id = $1", [r.id, r.state]);
+      for (const r of keptMarks) await pool.query("UPDATE league_memberships SET results_seen_through = $3 WHERE league_id = $1 AND user_id = $2", [r.league_id, w.users.casey, r.results_seen_through]);
+      await pool.query("UPDATE show_follows SET seen_through = $3 WHERE user_id = $1 AND season_id = $2", [w.users.casey, w.seasonId, keptFollow]);
+    }
+    check(JSON.stringify(await marks()) === JSON.stringify(start), "put back: casey's marks where they started", await marks());
 
     // Tonight: the control's Reveal asks; Yes twice in one frame is one write.
     writes.length = 0;
@@ -394,6 +429,20 @@ async function everyOtherWay(pool) {
         await b.page.locator("[data-reveal-no]").first().click();
         await b.page.waitForTimeout(800);
         check(!writes.length && (await b.page.locator(`[data-catchup-step="${n}"]`).isVisible()), "its Not yet: back on the catch-up step, nothing written", { writes });
+        // Finding 3: its Yes, written, its answer a 409: the sheet reads again and offers the next episode.
+        await b.page.route("**/catchup", answeredRefused);
+        try {
+          await b.page.locator("[data-catchup-reveal]").click();
+          const yes = b.page.locator("[data-reveal-yes]").first();
+          await yes.waitFor({ timeout: 10000 });
+          const answered = b.page.waitForResponse((r) => r.request().method() === "POST" && /\/catchup$/.test(new URL(r.url()).pathname), { timeout: 30000 });
+          await yes.click();
+          const status = await answered.then((r) => r.status(), () => null);
+          const movedOn = await b.page.locator(`[data-catchup-step="${n + 1}"]`).first().waitFor({ timeout: 10000 }).then(() => true, () => false);
+          check(status === 409 && movedOn && (await katMark()) === n, `the catch-up sheet: Episode ${n} written, its answer a 409: it reads again and offers Episode ${n + 1}`, { movedOn, mark: await katMark() });
+        } finally {
+          await b.page.unroute("**/catchup", answeredRefused);
+        }
       }
     } else check(false, "Tonight shows kat's catch-up strip", was);
   } finally {

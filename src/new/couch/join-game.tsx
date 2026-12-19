@@ -546,6 +546,8 @@ export function CatchUpSheet({ show, game, onOpenChange }: { show: ShowData; gam
               } catch (e) {
                 setAsking(false);
                 toast.quiet((e as Error).message);
+                // Read again either way: an error isn't proof nothing was written (a refusal after the write: game-page.tsx revealHere).
+                void after().catch(() => {});
               } finally {
                 inFlight.current = false;
                 setBusy(false);

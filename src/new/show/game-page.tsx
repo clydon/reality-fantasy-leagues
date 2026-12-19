@@ -338,6 +338,9 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
     } catch (e) {
       setAsking(null);
       toast.quiet((e as Error).message);
+      // An error isn't proof nothing was written (the server's refusal after its write, a team behind; an answer lost on the way): the
+      // reads are read again either way, so Tonight and the Games tab never stay an episode back.
+      void afterCouch().catch(() => {});
     } finally {
       inFlight.current = false;
       setRevealing(false);
