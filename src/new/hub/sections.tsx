@@ -2,22 +2,16 @@
 
 import { draftRoomPage, draftSoonWords, draftWhen } from "../show/draft-words";
 import { useState } from "react";
-import { ChartColumn, Check, ChevronDown, ChevronRight, Crown, Gamepad2, Hourglass, Link2, Plus, RotateCcw, Tv, Trophy } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, Gamepad2, Hourglass, Link2, Plus, RotateCcw, Tv } from "lucide-react";
 import { airTime, calmWhen, ticks } from "../clock";
 import { START_EARLY_MS } from "@/lib/game/watch-along";
 import { UNFRAMED } from "@/lib/art-frame";
-import { ownPace } from "@/lib/game/streaming";
-import { whereWords } from "@/lib/sharing";
 import {
   plansApi,
-  useAfterWatching,
   useInviteCode,
-  useOnNow,
   useSetPlans,
-  watching,
   type Couch,
   type CouchHub,
-  type CouchShow,
   type FeedItem,
   type Home,
   type HomeShow,
@@ -30,11 +24,10 @@ import { openCouchSheet } from "../couch/couch-sheets";
 import { plainName } from "../couch/where";
 import { openStartGame } from "../couch/start-game";
 import { midLine, useFinalLine } from "../final-words";
-import { ordinal } from "../games";
+import { ordinal, ownName } from "../games";
 import { NavLink } from "../nav";
 import { paths } from "../routes";
 import { Avatar, useNow } from "../ui/bars";
-import { usePushedPage } from "../ui/page";
 import { Btn, SectionHead } from "../ui/parts";
 import { ShowArt } from "../ui/show-bar";
 import { toast } from "../ui/toast";
@@ -176,14 +169,18 @@ export function nextShow(home: Home): HomeShow | null {
   return heroOf(home, (s) => s.show.kind !== "sport") ?? heroOf(home, (s) => s.show.kind === "sport");
 }
 
+/** Home's round (docs/design-round/home-intent.md, "The hero's rule"): a show on air now, then results to reveal, then the show your
+ *  soonest move is for, then the soonest airing. */
 function heroOf(home: Home, may: (s: HomeShow) => boolean): HomeShow | null {
+  const on = home.shows.filter((s) => may(s) && s.upNext?.airAt && s.release !== "binge");
+  const live = on.find((s) => s.upNext!.live && (s.following || s.games.length));
+  if (live) return live;
   const reveal = revealing(home).filter(may)[0];
   if (reveal) return reveal;
   for (const m of movesByDue(home.moves)) {
     const s = showOfMove(home, m);
     if (s && may(s)) return s;
   }
-  const on = home.shows.filter((s) => may(s) && s.upNext?.airAt && s.release !== "binge");
   on.sort((a, b) => Number(b.upNext!.live) - Number(a.upNext!.live) || Date.parse(a.upNext!.airAt!) - Date.parse(b.upNext!.airAt!));
   return on[0] ?? null;
 }
@@ -214,7 +211,9 @@ export function UpNext({ home, show, couch }: { home: Home; show: HomeShow; couc
   const here = (m: Move) => show.games.some((g) => g.leagueId === m.leagueId);
   const move = due.find(here);
   const moreHere = due.filter((m) => here(m) && m !== move).length;
-  const elsewhere = due.filter((m) => !here(m));
+  // A sport's move never counts in a show's more line (Home's round: it's the Scores strip's).
+  const sportMove = (m: Move) => showOfMove(home, m)?.show.kind === "sport";
+  const elsewhere = due.filter((m) => !here(m) && (show.show.kind === "sport" || !sportMove(m)));
   const otherShow = elsewhere.length ? showOfMove(home, elsewhere[0]) : undefined;
   // Who's in: in the game of the move on the plate ("0 of 4 picked"), else in this couch's game here (a lineup's before a pick's).
   const couchHere = show.progress.filter((p) => !couch || couch.games.some((g) => g.leagueId === p.leagueId));
@@ -239,6 +238,8 @@ export function UpNext({ home, show, couch }: { home: Home; show: HomeShow; couc
   const playing = show.games.length > 0;
   // A game here whose draft hasn't started (the home's draft-soon.ts read), for the plate when nothing of yours is due.
   const soonGame = show.games.find((g) => g.draftSoon && !g.draftSoon.waits && g.yourRole) ?? null;
+  // A couch game on the show you could join (you're in none here): the plate's join, when nothing else is on it.
+  const joinHere = !playing && couch ? (couch.games.find((g) => g.seasonId === show.seasonId && !g.archived && !g.yourRole && !g.solo) ?? null) : null;
   const kind = reveal ? "reveal" : move ? "move" : final ? "final" : live ? "live" : playing && up ? "set" : "none";
   // A night the couch planned on this show (the soonest you can watch: never past your next episode) takes Watch along's place.
   const next = show.seenThrough == null ? Number.POSITIVE_INFINITY : show.seenThrough + 1;
@@ -283,7 +284,9 @@ export function UpNext({ home, show, couch }: { home: Home; show: HomeShow; couc
           ? `${move.draftLate ? "It's set for after it airs" : "Nobody can pick until you do"} · ${move.leagueName}`
           : move.kind === "draftTurn"
             ? `Your pick now · ${move.leagueName}`
-            : [todo, count, lock].filter(Boolean).join(" · ") || move.leagueName,
+            : // "Couch Cup · Mon 8:00 PM": the game by its own name and the lock on one line (Home's round), the couch's count when
+              // the lock is the airtime the head already says.
+              [move.leagueName, todo, lock && lockAt != null ? new Date(lockAt).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" }) : count].filter(Boolean).join(" · "),
       // A sport's game opens its own page (its season's Tonight is the league's page: round 21's two taps to the picks), on the move.
       to: show.sportsLeague ? toTheMove(gameDoor(moveHref(move, show.seasonId), show.seasonId, move.leagueId), move.kind) : moveHref(move, show.seasonId),
     };
@@ -297,7 +300,11 @@ export function UpNext({ home, show, couch }: { home: Home; show: HomeShow; couc
     // At your own pace a move waits until you start watching (round e3r §8; E3 fixed the show's screens, the hub said airtime still).
     const own = show.games.length > 0 && show.games.every((g) => g.ownPace);
     // A sport's week locks player by player (round e3n's check: the strip said "until it airs").
-    plate = { tag: tagOf(up.number), tone: "set", title: `All set for ${tagOf(up.number, "short")}`, line: show.sportsLeague ? "Change anyone until his game kicks off" : own ? "Change anything until you start watching" : "Change anything until it airs", to: href };
+    const setLine = progress ? `${progress.done} of ${progress.of} ${progress.label}` : null;
+    plate = { tag: tagOf(up.number), tone: "set", title: `All set for ${tagOf(up.number, "short")}`, line: own ? "Change anything until you start" : setLine, to: href };
+  } else if (!playing && joinHere) {
+    // In no game on the show and one of the couch's takes you (Home's round): the join, on its page (piece 3's JoinStart).
+    plate = { tag: up ? tagOf(up.number) : "Join", tone: "set", title: `Join ${ownName(joinHere)}`, line: null, to: paths.gamePage(show.seasonId, joinHere.leagueId) };
   }
   const head = game ? null : reveal ? tagOf(reveal.episode) : up ? tagOf(up.number) : null;
   // The season line, unless it only repeats the name (a sport's game: "Cowboys at Eagles, Nov 17").
@@ -311,7 +318,9 @@ export function UpNext({ home, show, couch }: { home: Home; show: HomeShow; couc
       : otherShow
         ? paths.show(otherShow.seasonId)
         : href;
-  const moreWords = `${more} more ${more === 1 ? "move" : "moves"}${!moreHere && otherShow ? ` · ${gameNameOf(otherShow, elsewhere[0]?.episode ?? null) ?? showName(otherShow)}` : ""}`;
+  // "+1 · Pool Party": how many more, and the next one's game by its own name (Home's round).
+  const nextMove = due.find((m) => m !== move && (here(m) || elsewhere.includes(m)));
+  const moreWords = `+${more}${nextMove ? ` · ${nextMove.leagueName}` : ""}`;
   // A long name (past 14 letters) at 34 px, DESIGN.md's title card rule.
   const long = name.length > 14;
   return (
@@ -727,183 +736,6 @@ export function nudgeShow(home: Home, couch: Couch | null): { show: HomeShow; wi
   return list[0] ?? null;
 }
 
-export function BothWatch({ home, couch }: { home: Home; couch: Couch | null }) {
-  const refresh = useAfterWatching();
-  const [gone, setGone] = useState<string | null>(null);
-  const n = nudgeShow(home, couch);
-  if (!n || gone === n.show.seasonId) return null;
-  const name = plainName(n.show.show.name);
-  const ready = n.show.ready !== false;
-  return (
-    <section className="mx-4 mt-6" data-nudge={n.show.seasonId}>
-      <div className="flex flex-col overflow-hidden rounded-[4px] bg-card">
-        <ShowArt seasonId={`nudge-${n.show.seasonId}`} artUrl={n.show.show.artUrl} name={name} className="h-24 w-full" />
-        <div className="flex flex-col gap-[5px] px-3.5 pb-3.5 pt-3">
-          <span className="type-caption self-start bg-secondary py-1 pl-[7px] pr-3.5 text-[11px] tracking-[0.06em] [clip-path:polygon(0_0,100%_0,calc(100%_-_8px)_100%,0_100%)]">
-            {n.with.length > 1 ? "You all watch" : "You both watch"}
-          </span>
-          <b className="text-[17px] leading-tight">
-            {n.with.length > 1 ? `You, ${namesOf(n.with)} all watch ${name}` : `You and ${n.with[0]} both watch ${name}`}
-          </b>
-          <small className="text-[13px] leading-snug text-muted-foreground">Nobody&rsquo;s playing it yet. Start a game and the couch hears about it once.</small>
-          <div className="mt-2 grid grid-cols-2 gap-2">
-            {ready ? (
-              <button
-                type="button"
-                data-nudge-go
-                onClick={() => openStartGame({ seasonId: n.show.seasonId, couchId: couch?.id ?? null })}
-                className="nd-press flex h-11 items-center justify-center rounded-[3px] bg-card text-[15px] font-bold outline-1 -outline-offset-1 outline-input"
-              >
-                Start a game
-              </button>
-            ) : (
-              <NavLink
-                href={`${paths.show(n.show.seasonId, "games")}?page=make`}
-                data-nudge-go
-                className="nd-press flex h-11 items-center justify-center rounded-[3px] bg-card text-[15px] font-bold outline-1 -outline-offset-1 outline-input"
-              >
-                Make it a game
-              </NavLink>
-            )}
-            {/* Settings Round 2 (C22): it lasts, so it says so, and Undo brings the suggestion back. */}
-            <Btn
-              className="h-11"
-              data-nudge-no
-              onClick={async () => {
-                const id = n.show.seasonId;
-                setGone(id);
-                try {
-                  await watching.follow(id, { nudgeOff: true });
-                  await refresh();
-                  toast(`We won't suggest ${name} again`, {
-                    undo: async () => {
-                      try {
-                        await watching.follow(id, { nudgeOff: false });
-                        await refresh();
-                        setGone(null);
-                      } catch (e) {
-                        toast.quiet((e as Error).message);
-                      }
-                    },
-                  });
-                } catch (e) {
-                  setGone(null);
-                  toast.quiet((e as Error).message);
-                }
-              }}
-            >
-              Don&rsquo;t suggest it
-            </Btn>
-          </div>
-        </div>
-      </div>
-    </section>
-  );
-}
-
-// ---------- The couch is watching ----------
-
-type Watched = { s: HomeShow | CouchShow; yours: boolean; who: { userId: string; name: string; at?: Record<string, number> }[] };
-
-/** What the couch watches (the mock's watching.js couchWatchHTML): weekly shows someone else on the couch follows openly,
- *  the ones not on your list first, then the most watched. A streaming drop, or a finished season watched at your own pace, is
- *  the streaming rail's (step 14: streaming.tsx), and a show the couch plays is already on Your shows with its games. */
-export function couchWatching(home: Home, couch: Couch | null): Watched[] {
-  if (!couch) return [];
-  const played = new Set(couch.games.filter((g) => !g.ownPace).map((g) => g.seasonId));
-  const all: Watched[] = [
-    ...(home.couchShows ?? []).map((s) => ({ s, yours: false, who: watchersOn(couch, home.user.id, s.seasonId) })),
-    ...home.shows.filter((s) => s.following || s.games.length).map((s) => ({ s, yours: true, who: watchersOn(couch, home.user.id, s.seasonId) })),
-  ];
-  return all
-    .filter((x) => x.who.length > 0 && !played.has(x.s.seasonId) && !ownPace({ release: x.s.release, status: x.s.status, played: "games" in x.s && x.s.games.some((g) => !g.ownPace) }))
-    .sort((a, b) => Number(a.yours) - Number(b.yours) || b.who.length - a.who.length || a.s.show.name.localeCompare(b.s.show.name));
-}
-
-const labelOf = (s: { show: { name: string }; seasonNumber: number | null }) => `${plainName(s.show.name)}${s.seasonNumber ? ` ${s.seasonNumber}` : ""}`;
-
-export function CouchWatching({ home, couch }: { home: Home; couch: Couch | null }) {
-  const list = couchWatching(home, couch);
-  // Who's watching along right now (step 13 part 2: the hub's one read of it, shared with On now).
-  const { data: on } = useOnNow(couch?.id ?? null);
-  const onNow = (seasonId: string) => (on?.now ?? []).filter((w) => w.seasonId === seasonId);
-  if (!list.length) return null;
-  return (
-    <section className="mt-8" data-couch-watching>
-      <SectionHead title="The couch is watching" aside="Tap to check one out" />
-      <div className="flex gap-2.5 overflow-x-auto px-4 pb-2 [scrollbar-width:none]">
-        {list.map(({ s, yours, who }) => (
-          <div key={s.seasonId} data-watched={labelOf(s)} className="flex w-[200px] flex-none flex-col overflow-hidden rounded-[4px] bg-card">
-            <NavLink href={paths.show(s.seasonId)} className="nd-press flex flex-1 flex-col text-left">
-              <span className="relative h-24">
-                <ShowArt seasonId={`watched-${s.seasonId}`} artUrl={s.show.artUrl} name={plainName(s.show.name)} className="size-full" />
-                {!yours && (
-                  <span className="type-caption absolute left-2 top-2 rounded-[2px] bg-[rgba(10,8,14,.75)] px-[7px] py-[3px] text-[10px] tracking-[0.05em] text-white outline-1 -outline-offset-1 outline-dashed outline-white/50">
-                    Not on your list
-                  </span>
-                )}
-                {onNow(s.seasonId).length > 0 && (
-                  <span
-                    data-watched-on={onNow(s.seasonId)[0].name}
-                    className="type-caption absolute bottom-2 left-2 flex items-center gap-[5px] rounded-[2px] bg-good px-[7px] py-[3px] text-[10px] tracking-[0.05em] text-good-foreground"
-                  >
-                    <i className="size-1.5 animate-pulse rounded-full bg-current" aria-hidden />
-                    {onNow(s.seasonId)[0].name} is on
-                  </span>
-                )}
-              </span>
-              <b className="type-caption px-3 pb-1 pt-2.5 text-[18px] leading-none">{labelOf(s)}</b>
-              <span className="flex flex-col gap-[5px] px-3 pb-3 text-xs text-muted-foreground">
-                {who.slice(0, 3).map((m) => {
-                  // How far each is (step 15 part 3: only from those who share Where I am, whose `at` the home read carries).
-                  const at = m.at?.[s.seasonId];
-                  const where = at == null ? null : whereWords(at, { aired: s.latestAired, total: s.episodeCount ?? 0, ownPace: false }, true);
-                  return (
-                    <span key={m.userId} className="flex items-center gap-1.5" data-watched-who={m.name}>
-                      <Avatar id={m.userId} name={m.name} size={20} />
-                      {m.name}
-                      {onNow(s.seasonId).some((w) => w.userId === m.userId) ? " · now" : where ? ` · ${where}` : ""}
-                    </span>
-                  );
-                })}
-                {who.length > 3 && <span>+{who.length - 3} more</span>}
-              </span>
-            </NavLink>
-            {!yours && (
-              <button
-                type="button"
-                data-watch-add={labelOf(s)}
-                onClick={() =>
-                  openWatching({
-                    kind: "where",
-                    target: {
-                      seasonId: s.seasonId,
-                      label: labelOf(s),
-                      show: plainName(s.show.name),
-                      artUrl: s.show.artUrl,
-                      artPosition: "center",
-                      aired: s.latestAired,
-                      status: s.status === "upcoming" || s.status === "completed" ? s.status : "airing",
-                      premiere: s.premiereDate,
-                      seen: 0,
-                      following: false,
-                      plays: false,
-                    },
-                  })
-                }
-                className="nd-press mx-3 mb-3 flex h-10 items-center justify-center gap-1.5 rounded-[3px] text-sm font-bold outline-1 -outline-offset-1 outline-input"
-              >
-                <Plus className="size-4" aria-hidden />
-                Add to my shows
-              </button>
-            )}
-          </div>
-        ))}
-      </div>
-    </section>
-  );
-}
-
 // ---------- On the couch: the feed ----------
 
 /** "now", "5m", "3h", "2d", then the date. */
@@ -1220,50 +1052,6 @@ export function GetGoing({ home, couch }: { home: Home; couch: Couch | null }) {
           <GoStep n={3} title="Bring your people" line="Start a couch and send the code, or join one with a code" onClick={() => openCouchSheet({ kind: "switch" })} />
         )}
       </div>
-    </section>
-  );
-}
-
-/** One of the grow note's lines: a promise until it's arrived, then a way to the page it promised. */
-function GrowLine({ page, icon: Icon, ready, text }: { page: string; icon: typeof Trophy; ready: string | null; text: string }) {
-  const p = usePushedPage(page);
-  // Couch points' row is the first-time tour's to light (docs/PLAN-first-time-tour.md), promised or there.
-  const tour = page === "rankings" ? "rankings" : undefined;
-  if (!ready) {
-    return (
-      <li data-tour={tour} className="flex min-h-11 items-center gap-2.5 text-[13.5px] text-muted-foreground">
-        <Icon className="size-4 flex-none" aria-hidden />
-        {text}
-      </li>
-    );
-  }
-  return (
-    <li data-tour={tour}>
-      <button type="button" data-grow={page} onClick={p.show} className="flex min-h-11 w-full items-center gap-2.5 text-left text-[13.5px]">
-        <Icon className="size-4 flex-none" aria-hidden />
-        <span className="flex-1">{ready}</span>
-        <ChevronRight className="size-4 flex-none text-muted-foreground" aria-hidden />
-      </button>
-    </li>
-  );
-}
-
-/**
- * The grows-with-you hub's note of what shows up as the couch plays: power rankings (Couch points, there from the start since
- * 2026-10-31), By the numbers once the stats come in, the trophy shelf when a season ends. Each turns into a way to its page
- * once it's there.
- */
-export function GrowNote({ home, hub }: { home: Home; hub: CouchHub | undefined }) {
-  const me = (hub?.rankings?.year ?? hub?.rankings?.all)?.find((r) => r.userId === home.user.id);
-  const stats = home.shows.some((s) => s.following && s.seenThrough !== 0);
-  return (
-    <section className="mx-4 mt-8 p-3.5" data-grow-note>
-      <b className="type-caption text-base">More shows up as the couch plays</b>
-      <ul className="mt-1.5 flex flex-col">
-        <GrowLine page="rankings" icon={Trophy} text="Power rankings: Couch points for joining in" ready={hub?.rankings ? (me ? `Power rankings: you're ${me.rank.startsWith("T") ? `tied ${ordinal(me.place)}` : ordinal(me.place)}` : "Power rankings are in") : null} />
-        <GrowLine page="numbers" icon={ChartColumn} text="By the numbers, once the stats come in" ready={stats ? "By the numbers: who leads every stat" : null} />
-        <GrowLine page="trophies" icon={Crown} text="The trophy shelf, when a season ends" ready={hub?.trophies ? "The trophy shelf: every season the couch has finished" : null} />
-      </ul>
     </section>
   );
 }

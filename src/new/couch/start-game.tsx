@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
-import { useCouchGames, useCurrentCouch, useHome, useJoinIn, useLeagueTeamList, useTeamSchedule, useWizardOptions, useYourTeams, type Couch, type FollowedTeam, type Home, type HomeShow, type JoinGame } from "../data";
+import { useCouchGames, useCouchHub, useCurrentCouch, useHome, useJoinIn, useLeagueTeamList, useTeamSchedule, useWizardOptions, useYourTeams, type Couch, type FollowedTeam, type Home, type HomeShow, type JoinGame } from "../data";
 import { useNav } from "../nav";
 import { paths } from "../routes";
 import { PracticeStrip, shake } from "../tour/practice";
@@ -22,6 +22,7 @@ import { MatchupRows } from "../sports/matchup-row";
 import { Faces } from "../ui/bars";
 import { joinable } from "./join-game";
 import { playName } from "@/lib/sports/play-name";
+import { ordinal } from "../games";
 
 // Start a game (docs/PLAN-start-a-game-redo.md B1: the bold gallery, gallery-bold/, for every start), opened from anywhere signed in
 // with openStartGame:
@@ -368,7 +369,8 @@ function JoinIn({ couchId, onListed, onReady }: { couchId: string; onListed: (ev
   const takes = (g: JoinGame) => joinable(g) && !g.lockedDown;
   const seasons = (cg.data?.seasons ?? []).filter((x) => x.games.some((g) => !g.sport && takes(g)));
   const longer = games.filter((g) => g.sport && !g.event && takes(g) && (!g.kickoff || Date.parse(g.kickoff) > now - 4 * 86_400_000));
-  if (!seasons.length && !matchups.length && !longer.length) return null;
+  const yours = <YourGames couchId={couchId} games={games} seasons={cg.data?.seasons ?? []} now={now} />;
+  if (!seasons.length && !matchups.length && !longer.length) return yours;
   const art = new Map((cg.data?.seasons ?? []).map((x) => [x.seasonId, x]));
   const who = (g: JoinGame) => (
     <span className="mt-0.5 flex items-center gap-1.5 text-[13.5px] text-muted-foreground">
@@ -389,6 +391,8 @@ function JoinIn({ couchId, onListed, onReady }: { couchId: string; onListed: (ev
     </button>
   );
   return (
+    <>
+    {yours}
     <section data-play-join className="pb-1">
       <PartHead>Join in</PartHead>
       <div className="mt-1.5 flex flex-col gap-3">
@@ -435,6 +439,115 @@ function JoinIn({ couchId, onListed, onReady }: { couchId: string; onListed: (ev
                 },
                 <ShowArt seasonId={`play-l-${g.leagueId}`} artUrl={(g.seasonId && art.get(g.seasonId)?.artUrl) || null} name={g.on?.what ?? g.name} bare className="size-11 flex-none rounded-[3px]" />
               )
+            )}
+          </div>
+        )}
+      </div>
+    </section>
+    </>
+  );
+}
+
+const DAY_MS = 86_400_000;
+/** "Mon 8:00 PM": a move's lock on a row. */
+const lockOf = (iso: string) => new Date(iso).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" });
+
+/**
+ * Your games (the couch's All games' You're playing, folded in: the census's second answer, Home's round, home-intent.md): shows
+ * first, each under its art, a row a game by its own name with your place in white or the move it needs (the needs-you dot, the move
+ * and its lock); then sports, a longer game a row each and the one-game games a row per matchup (organize by the game: never a row a
+ * question), three and then More in place. Every row opens the game; nothing here is yellow.
+ */
+function YourGames({ couchId, games, seasons, now }: { couchId: string; games: JoinGame[]; seasons: { seasonId: string; name: string; artUrl: string | null }[]; now: number }) {
+  const nav = useNav();
+  const moves = useHome().data?.moves ?? [];
+  const ranks = new Map((useCouchHub(couchId).data?.games ?? []).map((g) => [g.leagueId, g.rank]));
+  const [more, setMore] = useState(false);
+  const mine = games.filter((g) => g.you?.playing && !g.ended);
+  const shows = seasons
+    .map((x) => ({ ...x, games: mine.filter((g) => !g.sport && g.seasonId === x.seasonId) }))
+    .filter((x) => x.games.length);
+  // A matchup stays a day and a half past its start (the strip's 36 hours), a longer game while it has a lock ahead or just past.
+  const fresh = (g: JoinGame) => !g.kickoff || Date.parse(g.kickoff) > now - 1.6 * DAY_MS;
+  const sportLonger = mine.filter((g) => g.sport && !g.event && fresh(g));
+  const byEvent = new Map<string, JoinGame[]>();
+  for (const g of mine.filter((x) => x.sport && x.event && fresh(x))) byEvent.set(g.event!, [...(byEvent.get(g.event!) ?? []), g]);
+  const at = (g: JoinGame) => (g.kickoff ? Date.parse(g.kickoff) : Infinity);
+  const sports: { key: string; title: string; line: string; first: JoinGame; due: boolean }[] = [
+    ...sportLonger.map((g) => ({ key: g.leagueId, title: playName(g, now), line: g.on?.what ?? "", first: g, due: moves.some((m) => m.leagueId === g.leagueId) })),
+    ...[...byEvent.values()]
+      .sort((a, b) => Math.min(...a.map(at)) - Math.min(...b.map(at)))
+      .map((xs) => ({
+        key: xs[0].event!,
+        title: xs[0].on?.what ?? playName(xs[0], now),
+        line: `${playName(xs[0], now)}${xs.length > 1 ? ` · ${xs.length - 1} more` : ""}`,
+        first: xs[0],
+        due: xs.some((g) => moves.some((m) => m.leagueId === g.leagueId)),
+      })),
+  ];
+  if (!shows.length && !sports.length) return null;
+  const open = (g: JoinGame) => {
+    close();
+    if (g.seasonId) nav.push(paths.gamePage(g.seasonId, g.leagueId));
+  };
+  const dot = <i data-your-due className="size-2.5 flex-none rounded-full bg-chyron-line" aria-label="Needs you" />;
+  const place = (rank: string | null | undefined) =>
+    rank ? <b className="type-num flex-none text-[24px] text-foreground">{rank.startsWith("T") ? rank : ordinal(Number(rank))}</b> : null;
+  const row = (key: string, title: string, line: ReactNode, end: ReactNode, onClick: () => void, start?: ReactNode) => (
+    <button key={key} type="button" data-your-game={key} onClick={onClick} className="nd-press flex min-h-[60px] w-full items-center gap-3 border-t border-border py-2 text-left first:border-t-0">
+      {start}
+      <span className="min-w-0 flex-1">
+        <b className="block truncate text-[16px] font-semibold">{title}</b>
+        <span className="mt-0.5 flex items-center gap-1.5 truncate text-[13.5px] text-muted-foreground">{line}</span>
+      </span>
+      {end ?? <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />}
+    </button>
+  );
+  const shown = more ? sports : sports.slice(0, 3);
+  return (
+    <section data-your-games className="pb-1">
+      <PartHead>Your games</PartHead>
+      <div className="mt-1.5 flex flex-col gap-3">
+        {shows.map((x) => (
+          <div key={x.seasonId} data-your-show={x.seasonId}>
+            <div className="relative h-[64px] overflow-hidden rounded-[2px]">
+              <ShowArt seasonId={`yours-${x.seasonId}`} artUrl={x.artUrl} name={x.name} bare className="absolute inset-0 size-full" />
+              <span aria-hidden className="absolute inset-0 bg-[linear-gradient(90deg,rgba(6,8,12,.82),rgba(6,8,12,.2)_75%)]" />
+              <b className="type-caption absolute bottom-2 left-3.5 right-3.5 truncate text-[22px] leading-none text-white">{x.name.replace(/\s*\([^)]*\)\s*$/, "")}</b>
+            </div>
+            <div>
+              {x.games.map((g) => {
+                const m = moves.filter((v) => v.leagueId === g.leagueId).sort((a, b) => (a.deadline ? Date.parse(a.deadline) : Infinity) - (b.deadline ? Date.parse(b.deadline) : Infinity))[0];
+                const line = m ? (
+                  <span className="truncate text-foreground">{[m.text, m.deadline ? lockOf(m.deadline) : null].filter(Boolean).join(" · ")}</span>
+                ) : (
+                  <>
+                    {g.faces.length > 0 && <Faces marks={g.faces.map((f) => ({ userId: f.userId, name: f.name }))} size={20} max={4} />}
+                    <span className="truncate">{g.players} playing</span>
+                  </>
+                );
+                return row(g.leagueId, playName(g, now), line, m ? dot : place(ranks.get(g.leagueId)), () => open(g));
+              })}
+            </div>
+          </div>
+        ))}
+        {sports.length > 0 && (
+          <div data-your-sports>
+            {shown.map((r) =>
+              row(
+                r.key,
+                r.title,
+                <span className="truncate">{r.line}</span>,
+                r.due ? dot : null,
+                () => open(r.first),
+                <ShowArt seasonId={`yours-s-${r.key}`} artUrl={(r.first.seasonId && seasons.find((x) => x.seasonId === r.first.seasonId)?.artUrl) || null} name={r.title} bare className="size-11 flex-none rounded-[3px]" />
+              )
+            )}
+            {sports.length > 3 && !more && (
+              <button type="button" data-your-more onClick={() => setMore(true)} className="nd-press flex h-11 w-full items-center gap-1 border-t border-border text-[14px] font-semibold text-muted-foreground">
+                {sports.length - 3} more
+                <ChevronRight className="size-4 rotate-90" aria-hidden />
+              </button>
             )}
           </div>
         )}

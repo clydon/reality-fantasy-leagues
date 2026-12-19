@@ -1,12 +1,9 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { ArrowDown, ArrowUp, ChartColumn, ChevronRight, CircleQuestionMark, Crown, Gamepad2, Grid3x3, Plus, Repeat, RotateCcw, Shield, ShieldCheck, Trophy, Tv, Zap, type LucideIcon } from "lucide-react";
+import { ArrowDown, ArrowUp, ChartColumn, ChevronRight, Crown, Gamepad2, Repeat, RotateCcw, Shield, ShieldCheck, Trophy, Tv, Zap, type LucideIcon } from "lucide-react";
 import { COUCH_POINTS, joinNames, leadWorthNaming, POINT_GROUPS, type PointGroup } from "@/lib/game/couch-standings";
 import {
-  useCouchGames,
-  useCouchThisWeek,
-  useMyTrivia,
   useSeasonEpisodes,
   useSeasonStats,
   useStatsFor,
@@ -16,28 +13,20 @@ import {
   type CouchRecord,
   type Home,
   type HomeShow,
-  type JoinGame,
   type Plaque,
   type RankRow,
   type SeasonStats,
 } from "../data";
-import { JoinGameRow, JoinGameSheet } from "../couch/join-game";
 import { openStartGame } from "../couch/start-game";
-import { airTime, dayOf } from "../clock";
-import { gameInk, ordinal } from "../games";
+import { ordinal } from "../games";
 import { NavLink } from "../nav";
 import { paths } from "../routes";
 import { HubStatsPage, statBoard, statOf, unitFor, useStatsPage } from "../show/stats";
 import { Face } from "../show/parts";
-import { openCall } from "../show/calls";
-import { openPoll, pollWords } from "../show/polls";
-import { openBingo } from "../show/bingo";
-import { openTrivia } from "../show/trivia";
 import { Avatar } from "../ui/bars";
 import { PushedPage, usePushedPage } from "../ui/page";
 import { Row, SectionHead } from "../ui/parts";
 import { ShowArt } from "../ui/show-bar";
-import { movesByDue } from "./sections";
 import { openCouchSheet } from "../couch/couch-sheets";
 import { goneHome } from "../show/finish";
 import { useShow } from "../screens/show-space";
@@ -113,14 +102,14 @@ export function MoreOnTheCouch({ home, hub }: { home: Home; hub: CouchHub | unde
   const started = statShows(home).length > 0;
   const keys: PageKey[] = [
     ...(hub?.rankings ? (["rankings"] as const) : []),
-    "break",
+    // All games folded into Home's Games sheet (the census's second answer, Home's round); ?page=break opens that sheet.
     "numbers",
     ...(started ? (["previously"] as const) : []),
     ...(hub?.trophies ? (["trophies"] as const) : []),
   ];
   return (
     <section className="mt-8" data-more-couch>
-      <SectionHead title="More on the couch" aside="When you want it" />
+      <SectionHead title="More on the couch" />
       <div className="flex flex-col border-b border-border px-4">
         {keys.map((k) => (
           <MoreRow key={k} k={k} line={lines[k]} />
@@ -148,9 +137,6 @@ export function CouchPages({ home, couch, hub }: { home: Home | undefined; couch
     <>
       <CouchPage k="rankings">
         <RankingsPage hub={hub} me={home?.user.id ?? ""} couchId={couch?.id ?? null} />
-      </CouchPage>
-      <CouchPage k="break">
-        <CommercialBreak hub={hub} home={home} couch={couch} />
       </CouchPage>
       <CouchPage k="numbers">
         <ByTheNumbers shows={shows} couch={couch} accolades={hub?.accolades ?? null} />
@@ -383,186 +369,6 @@ function RankingsPage({ hub, me, couchId = null }: { hub: CouchHub | undefined; 
           <HowYouEarn />
         </>
       )}
-    </>
-  );
-}
-
-// ---------- Commercial break ----------
-
-
-/** A This week only card: the show's art, an icon, what it is and a line (the mock's .cb-card.ep). */
-function WeekCard({ seasonId, artUrl, name, icon: Icon, title, line, onClick, ...rest }: { seasonId: string; artUrl: string | null; name: string; icon: LucideIcon; title: string; line: string; onClick?: () => void } & Record<`data-${string}`, string>) {
-  return (
-    <button type="button" onClick={onClick} {...rest} className="nd-press relative isolate flex aspect-[1/1.05] flex-col justify-end overflow-hidden rounded-[4px] p-2.5 text-left text-white">
-      <ShowArt seasonId={seasonId} artUrl={artUrl} name={name} className="absolute inset-0 -z-[2] size-full" />
-      <span aria-hidden className="absolute inset-0 -z-[1] bg-[linear-gradient(180deg,rgba(16,14,21,.2),rgba(16,14,21,.92)_70%)]" />
-      <span className="absolute left-2.5 top-2.5 grid size-[34px] place-items-center rounded-[3px] bg-plate text-plate-foreground">
-        <Icon className="size-[18px]" aria-hidden />
-      </span>
-      <b className="type-caption text-[19px] leading-none [overflow-wrap:anywhere]">{title}</b>
-      <small className="mt-1 text-xs opacity-85">{line}</small>
-    </button>
-  );
-}
-
-function CommercialBreak({ hub, home, couch }: { hub: CouchHub | undefined; home: Home | undefined; couch: Couch | null }) {
-  const moves = movesByDue(home?.moves ?? []);
-  // This week only (step 12): each of your shows' bingo card and Call it, the couch's polls, this week's trivia; read when the page
-  // opens.
-  const week = useCouchThisWeek(couch?.id ?? null);
-  const trivia = useMyTrivia(couch?.id ?? null);
-  const artOf = (seasonId: string) => week.data?.shows.find((s) => s.seasonId === seasonId)?.artUrl ?? home?.shows.find((s) => s.seasonId === seasonId)?.show.artUrl ?? null;
-  const playing = hub?.games.filter((g) => !g.ended) ?? [];
-  // A sport's game opens its own page, never the team season it's filed under (decisions.md 2026-11-30).
-  const sports = new Set((home?.shows ?? []).filter((s) => s.show.kind === "sport").map((s) => s.seasonId));
-  // Games on the couch you're not in (step 9): join, ask, or see it's closed.
-  const all = useCouchGames(couch?.id ?? null);
-  const others = (all.data?.games ?? []).filter((g) => !g.ended && !g.you?.playing);
-  const [joining, setJoining] = useState<JoinGame | null>(null);
-  const labelOf = (seasonId: string | null) => all.data?.seasons.find((s) => s.seasonId === seasonId);
-  return (
-    <>
-      <section className="relative mb-1 flex h-[190px] items-end">
-        <span className="absolute inset-0 grid grid-cols-7" aria-hidden>
-          {["#f4f2f8", "#e0b23a", "#35b5a5", "#a76bb0", "#f2545b", "#5089c9", "#f2804b"].map((c) => (
-            <i key={c} style={{ background: c }} />
-          ))}
-        </span>
-        <div className="relative mx-3 mb-4 rounded-[3px] bg-plate px-3.5 py-2.5 text-plate-foreground shadow-plate">
-          <b className="type-caption block text-[34px]">All games</b>
-          <small className="mt-1 block text-[13px] text-plate-muted">Every game on the couch. Join any, or none.</small>
-        </div>
-      </section>
-      <section className="mt-6 px-3">
-        <SectionHead title="You're playing" aside={hub ? `${playing.length} ${playing.length === 1 ? "game" : "games"}` : undefined} flush />
-        {!hub ? (
-          <div className="h-[72px] animate-pulse rounded-[4px] bg-card" aria-busy />
-        ) : playing.length ? (
-          playing.map((g) => {
-            const due = moves.find((m) => m.leagueId === g.leagueId);
-            return (
-              <NavLink key={g.leagueId} data-playing={g.leagueId} href={sports.has(g.seasonId) ? paths.gamePage(g.seasonId, g.leagueId) : paths.show(g.seasonId, "games")} className="nd-press flex min-h-[72px] items-center gap-3 border-t border-border last:border-b">
-                <ShowArt seasonId={g.seasonId} artUrl={g.artUrl} name={g.label} className="size-[54px] flex-none rounded-[3px]" />
-                <span className="min-w-0 flex-1">
-                  <span className="type-caption text-xs tracking-[0.05em]" style={{ color: gameInk(g.gameName) }}>
-                    {g.gameName}
-                  </span>
-                  <b className="mt-[3px] block truncate text-base">{g.label}</b>
-                  <small className="mt-0.5 block truncate text-[12.5px] text-muted-foreground">{due ? due.text : [sports.has(g.seasonId) ? g.when : g.name, `${g.of} playing`].filter(Boolean).join(" · ")}</small>
-                </span>
-                {due ? (
-                  <span className="type-caption flex-none bg-chyron py-[5px] pl-2 pr-3.5 text-xs tracking-[0.06em] text-chyron-foreground [clip-path:polygon(0_0,100%_0,calc(100%_-_8px)_100%,0_100%)]">
-                    {due.deadline ? `Due ${dayOf(Date.parse(due.deadline))}` : "Due"}
-                  </span>
-                ) : (
-                  <b className="type-num text-[30px]">{g.rank ? placeWord(g.rank, Number(g.rank.replace(/^T/, ""))) : "–"}</b>
-                )}
-              </NavLink>
-            );
-          })
-        ) : (
-          <p className="text-sm leading-normal text-muted-foreground">Nothing yet. A game on the couch is one tap to join once someone starts one.</p>
-        )}
-      </section>
-      {couch && others.length > 0 && (
-        <section className="mt-6 px-3" data-break-join>
-          <SectionHead title="Join a game" aside={`${others.length} ${others.length === 1 ? "game" : "games"}`} flush />
-          {others.map((g) => {
-            const s = labelOf(g.seasonId);
-            // A sport's game under what it's on ("Cowboys at Eagles · Week 12": BACKLOG 305), never the team season it's filed under.
-            const over = g.on ? [g.on.what, g.on.when].filter(Boolean).join(" · ") : s ? `${s.name.replace(/^The /, "")}${s.seasonNumber ? ` ${s.seasonNumber}` : ""}` : null;
-            return (
-              <div key={g.leagueId}>
-                {over && <small className="mt-2 block text-[12.5px] font-semibold text-muted-foreground">{over}</small>}
-                <JoinGameRow couchId={couch.id} g={g} onJoin={setJoining} />
-              </div>
-            );
-          })}
-          <JoinGameSheet couchId={couch.id} game={joining} onOpenChange={(o) => !o && setJoining(null)} />
-        </section>
-      )}
-      <section className="mt-6 px-3">
-        <SectionHead title="This week only" aside="One night each" flush />
-        <div className="grid grid-cols-2 gap-2 p-1" data-break-week>
-          {(week.data?.shows ?? [])
-            .filter((s) => s.bingo)
-            .map((s) => {
-              const b = s.bingo!;
-              return (
-                <WeekCard
-                  key={`bingo-${s.seasonId}`}
-                  data-week-bingo={s.seasonId}
-                  seasonId={s.seasonId}
-                  artUrl={s.artUrl}
-                  name={s.label}
-                  icon={Grid3x3}
-                  title={`Episode ${b.episode} bingo`}
-                  line={b.open ? `${s.label} · ${b.ticked ? `${b.ticked} ticked` : "tap squares as it happens"}` : `${s.label} · opens ${b.airsAt ? airTime(Date.parse(b.airsAt)) : "at airtime"}`}
-                  onClick={() => openBingo({ seasonId: s.seasonId, couchId: couch?.id ?? null, episode: b.episode, label: s.label, solo: false })}
-                />
-              );
-            })}
-          {(week.data?.shows ?? [])
-            .filter((s) => s.calls)
-            .map((s) => (
-              <WeekCard
-                key={`call-${s.seasonId}`}
-                data-week-call={s.seasonId}
-                seasonId={s.seasonId}
-                artUrl={s.artUrl}
-                name={s.label}
-                icon={CircleQuestionMark}
-                title={s.calls!.made === s.calls!.of ? "Called it" : "Call it"}
-                line={`${s.label} · Episode ${s.episode} · ${s.calls!.made === s.calls!.of ? "change until" : "closes"} ${airTime(Date.parse(s.airAt))}`}
-                onClick={() => openCall({ seasonId: s.seasonId, couchId: couch?.id ?? null, episode: s.episode, label: s.label, solo: false })}
-              />
-            ))}
-          {couch &&
-            (week.data?.polls ?? []).map((p) => (
-              <WeekCard
-                key={p.id}
-                data-week-poll={p.id}
-                seasonId={p.seasonId}
-                artUrl={artOf(p.seasonId)}
-                name={p.label}
-                icon={ChartColumn}
-                title={p.question}
-                line={pollWords(p).line}
-                onClick={() => openPoll({ kind: "vote", seasonId: p.seasonId, couchId: couch.id, pollId: p.id })}
-              />
-            ))}
-          {(trivia.data?.rounds ?? []).map((r) => (
-            <WeekCard
-              key={`trivia-${r.showId}`}
-              data-week-trivia={r.showId}
-              seasonId={r.seasonId}
-              artUrl={r.artUrl ?? artOf(r.seasonId)}
-              name={r.title}
-              icon={CircleQuestionMark}
-              title={r.title}
-              line={r.played ? `You got ${r.played.score} of ${r.played.of}${r.best ? ` · ${r.best.name} got ${r.best.score}` : ""}` : `${r.questions} questions${r.best ? ` · ${r.best.name} got ${r.best.score}` : ""}`}
-              onClick={() => openTrivia({ seasonId: r.seasonId, couchId: couch?.id ?? null })}
-            />
-          ))}
-        </div>
-        {week.data && trivia.data && !week.data.shows.some((s) => s.bingo || s.calls) && !week.data.polls.length && !trivia.data.rounds.length && (
-          <p className="px-1 text-sm leading-normal text-muted-foreground" data-break-week-none>
-            Nothing this week: your shows&apos; bingo cards and calls come with their next episodes.
-          </p>
-        )}
-        <button
-          type="button"
-          data-break-start
-          onClick={() => openStartGame({ couchId: couch?.id ?? null })}
-          className="nd-press mt-6 flex w-full items-center gap-3 rounded-[4px] p-4 text-left outline-[1.5px] -outline-offset-[1.5px] outline-dashed outline-input"
-        >
-          <Plus className="size-6 flex-none" aria-hidden />
-          <span>
-            <b className="block text-base">Start a game</b>
-            <small className="mt-0.5 block text-[13px] text-muted-foreground">A season game on any of your shows. Anyone on the couch can.</small>
-          </span>
-        </button>
-      </section>
     </>
   );
 }

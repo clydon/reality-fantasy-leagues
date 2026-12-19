@@ -1,14 +1,14 @@
 "use client";
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useCouchHub, useCurrentCouch, useEarlyCouchReads, useHome, type Couch, type CouchHub, type Home } from "../data";
 import { openCouchSheet } from "../couch/couch-sheets";
 import { openStartGame } from "../couch/start-game";
 import { CouchPages, MoreOnTheCouch } from "../hub/couch-pages";
 import { GuidePage, OnTvRow } from "../hub/guide";
 import { ProfileSheet } from "../hub/profile";
-import { BothWatch, CouchWatching, Feed, Foot, GetGoing, GrowNote, nextShow, StatusLine, UpNext } from "../hub/sections";
+import { Feed, GetGoing, nextShow, StatusLine, UpNext } from "../hub/sections";
 import { SoloHub } from "../hub/solo-hub";
 import { YourSportGames } from "../hub/your-sport-games";
 import { LookProvider, usePeopleLook } from "../show/people-look";
@@ -60,7 +60,17 @@ export function HomeScreen() {
   const look = usePeopleLook((couch?.members ?? []).map((m) => ({ id: m.userId, name: m.name })));
   // The app icon's Start a game shortcut (manifest.ts): /home?start=1 opens it once Home's in, then drops the ask from the address.
   const startAsked = useSearchParams().get("start") === "1";
+  // The couch's All games folded into the Games sheet (the census's second answer, Home's round): its old address opens the sheet
+  // on Home, in the address's place.
+  const allGamesAsked = useSearchParams().get("page") === "break";
+  const router = useRouter();
   const ready = !!home;
+  useEffect(() => {
+    if (!allGamesAsked || !ready) return;
+    router.replace("/home");
+    openStartGame({ couchId: couch?.id ?? null });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [allGamesAsked, ready]);
   useEffect(() => {
     if (!startAsked || !ready) return;
     openStartGame({ couchId: couch?.id ?? null });
@@ -107,11 +117,8 @@ function FocusHub({ home, couch, hub }: { home: Home; couch: Couch | null; hub: 
     <>
       {up ? <UpNext home={home} show={up} couch={couch} /> : <StatusLine home={home} />}
       <Middle home={home} couch={couch} hub={hub} />
-      <BothWatch home={home} couch={couch} />
-      <CouchWatching home={home} couch={couch} />
       <Feed hub={hub} sports={home.shows.some((s) => s.show.kind === "sport")} />
       <MoreOnTheCouch home={home} hub={hub} />
-      <Foot couchId={couch?.id ?? null} />
     </>
   );
 }
@@ -139,11 +146,9 @@ function GrowHub({ home, couch, hub, newCouch }: { home: Home; couch: Couch | nu
       {up ? <UpNext home={home} show={up} couch={couch} /> : <StatusLine home={home} />}
       {/* A new couch's first steps, under its people (step 7's check: above, they pushed On TV and the faces out of view). */}
       <Middle home={home} couch={couch} hub={hub} after={newCouch ? <GetGoing home={home} couch={couch} /> : undefined} />
-      <BothWatch home={home} couch={couch} />
-      <CouchWatching home={home} couch={couch} />
       <Feed hub={hub} sports={home.shows.some((s) => s.show.kind === "sport")} />
-      <GrowNote home={home} hub={hub} />
-      <Foot couchId={couch?.id ?? null} />
+      {/* Home's round: one More on the couch in every shape, its rows as their pages have something (the grow note's promises went). */}
+      <MoreOnTheCouch home={home} hub={hub} />
     </>
   );
 }

@@ -10,6 +10,7 @@
 
 import { useState } from "react";
 import { Plus } from "lucide-react";
+import type { ReactNode } from "react";
 import { type Couch, type CouchHub, type Home, type HomeShow } from "../data";
 import { plainName } from "../couch/where";
 import { airTime } from "../clock";
@@ -22,7 +23,8 @@ import { ShowArt } from "../ui/show-bar";
 import { openWatching } from "../watching/sheets";
 import { epName, showWords } from "@/lib/game/show-words";
 import { usePracticeShows } from "../tour/practice-shows";
-import { FinishedFold, finishedFor, GamesMark, shelfOrder, showOfMove } from "./sections";
+import { FinishedFold, finishedFor, GamesMark, nudgeShow, shelfOrder, showOfMove } from "./sections";
+import { openStartGame } from "../couch/start-game";
 import { LeagueCard, useLeagueCards } from "./league-cards";
 
 const nameOf = (s: { show: { name: string }; seasonNumber: number | null }) => `${plainName(s.show.name)}${s.seasonNumber ? ` ${s.seasonNumber}` : ""}`;
@@ -61,6 +63,8 @@ export function ShowBands({ home, couch, hub }: { home: Home; couch: Couch | nul
   // "sports last, then sorted by league, then alphabetical on team name"). The bands wait for the
   // cards' few small reads, so everything lands once, in its place, rather than the bands jumping as a card slots in (the check).
   const cards = useLeagueCards(home, couch, hub);
+  // The show the couch watches with no game on it yet (the "You all watch" card's, Home's round): its band carries Start a game.
+  const nudge = nudgeShow(home, couch)?.show.seasonId ?? null;
   const airAt = (s: HomeShow) => (s.upNext?.airAt ? Date.parse(s.upNext.airAt) : Infinity);
   const rows = !cards
     ? []
@@ -75,22 +79,28 @@ export function ShowBands({ home, couch, hub }: { home: Home; couch: Couch | nul
       ];
   return (
     <section className="mt-7" data-look="bands" data-your-shows>
-      <SectionHead title="Your shows" aside={couch ? "Where everyone is" : undefined} />
+      {/* Home's round: Add a show or team as the head's small action, never a dashed row; Where everyone is lives on each show's Tonight. */}
+      <SectionHead
+        title="Your shows"
+        aside={
+          <button type="button" data-add-show-poster onClick={() => openWatching({ kind: "add" })} className="nd-press -my-2 -mr-2 flex h-11 items-center gap-1 rounded-[2px] px-2 text-[12.5px] font-bold tracking-[0.03em] text-foreground">
+            <Plus className="size-4" aria-hidden />
+            Add
+          </button>
+        }
+      />
       <div className="flex flex-col gap-2.5 px-4">
         {/* TV shows as bands, each league a card among them; a sport's games themselves are on the scores strip under the guide bar
             (hub/scores-strip.tsx). */}
         {rows.map((r) =>
-          r.show ? <ShowBand key={r.key} home={home} couch={couch} show={r.show} due={due.has(r.show.seasonId)} hub={hub} /> : <LeagueCard key={r.key} card={r.card!} />
+          r.show ? (
+            <NoGameYet key={r.key} show={r.show} on={nudge === r.show.seasonId} couchId={couch?.id ?? null}>
+              <ShowBand home={home} couch={couch} show={r.show} due={due.has(r.show.seasonId)} hub={hub} />
+            </NoGameYet>
+          ) : (
+            <LeagueCard key={r.key} card={r.card!} />
+          )
         )}
-        <button
-          type="button"
-          data-add-show-poster
-          onClick={() => openWatching({ kind: "add" })}
-          className="nd-press flex h-14 items-center justify-center gap-1.5 rounded-[4px] text-[15px] font-semibold text-muted-foreground outline-2 -outline-offset-2 outline-dashed outline-input"
-        >
-          <Plus className="size-4" aria-hidden />
-          Add a show or team
-        </button>
       </div>
       {finished.length > 0 && (
         <div className="mt-3">
@@ -105,6 +115,29 @@ export function ShowBands({ home, couch, hub }: { home: Home; couch: Couch | nul
         </div>
       )}
     </section>
+  );
+}
+
+/** A band with Start a game at its top right, its own tap beside the band's (Home's round: the "You all watch" card's 300 px and its
+ *  sentence became this); a show not yet a game makes it one first. */
+function NoGameYet({ show, on, couchId, children }: { show: HomeShow; on: boolean; couchId: string | null; children: ReactNode }) {
+  if (!on) return <>{children}</>;
+  const ready = show.ready !== false;
+  return (
+    <div className="relative" data-nudge={show.seasonId}>
+      {children}
+      {ready ? (
+        <button type="button" data-nudge-go onClick={() => openStartGame({ seasonId: show.seasonId, couchId })} className="nd-press absolute right-2 top-2 flex h-8 items-center gap-1 rounded-[2px] bg-[rgba(10,8,14,.72)] px-2.5 text-[12.5px] font-bold tracking-[0.03em] text-white backdrop-blur-sm">
+          <Plus className="size-3.5" aria-hidden />
+          Start a game
+        </button>
+      ) : (
+        <NavLink href={`${paths.show(show.seasonId, "games")}?page=make`} data-nudge-go className="nd-press absolute right-2 top-2 flex h-8 items-center gap-1 rounded-[2px] bg-[rgba(10,8,14,.72)] px-2.5 text-[12.5px] font-bold tracking-[0.03em] text-white backdrop-blur-sm">
+          <Plus className="size-3.5" aria-hidden />
+          Make it a game
+        </NavLink>
+      )}
+    </div>
   );
 }
 
