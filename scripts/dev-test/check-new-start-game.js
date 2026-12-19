@@ -448,15 +448,11 @@ function lateNight(shows) {
       for (let i = 0; i < 20 && (await league(started[0].id)).deleted_at; i++) await page.waitForTimeout(250);
       check(!(await league(started[0].id)).deleted_at, "restored from Recent changes");
 
-      // Commercial break's Start a game
+      // The couch's All games folded into the Games sheet (Home's round): its old address opens the sheet on Home.
       await page.goto(`${BASE}/home?page=break`, { waitUntil: "load" });
-      await page.locator("[data-break-start]").waitFor({ timeout: 8000 }).catch(() => {});
-      if (await page.locator("[data-break-start]").count()) {
-        await page.locator("[data-break-start]").click();
-        await page.locator("[data-start-pick]").waitFor();
-        check(true, "Commercial break's Start a game: Pick the show");
-        await shot("break-start");
-      } else check(false, "Commercial break opens from ?page=break");
+      await page.locator("[data-start-pick]").waitFor({ timeout: 20000 }).catch(() => {});
+      check((await page.locator("[data-start-pick]").count()) > 0 && !page.url().includes("page=break"), "?page=break opens the Games sheet on Home, in the address's place", page.url());
+      await shot("break-start");
       check(errors.length === 0, "no page errors", errors.join(" | "));
     }
   } catch (e) {

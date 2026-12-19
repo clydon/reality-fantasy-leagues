@@ -134,7 +134,7 @@ export function ComputerPlayers({ seasonId, couchId, games }: { seasonId: string
           if (!out) return;
           const r = await gameAdmin.bots(seasonId, couchId, out.game.leagueId, out.bot ? { action: "remove", playerId: out.bot.playerId } : { action: "remove", all: true });
           await after();
-          toast(r.names.length > 1 ? `${r.names.length} computer players are out of ${out.game.gameName}` : `${r.names[0]} is out of ${out.game.gameName}`, undo(r.batch, r.names.length > 1 ? "They're back" : `${r.names[0]} is back`));
+          toast(r.names.length > 1 ? `${r.names.length} computer players are out of ${out.game.name || out.game.gameName}` : `${r.names[0]} is out of ${out.game.name || out.game.gameName}`, undo(r.batch, r.names.length > 1 ? "They're back" : `${r.names[0]} is back`));
           setOut(null);
         }}
       />
@@ -172,7 +172,7 @@ function AddSheet({ seasonId, couchId, game, onClose }: { seasonId: string; couc
     try {
       const r = await gameAdmin.bots(seasonId, couchId, game.leagueId, { action: "add", level });
       await after();
-      toast(`${r.names[0]} joined ${game.gameName}`, undo(r.batch, `${r.names[0]} is out again`));
+      toast(`${r.names[0]} joined ${game.name || game.gameName}`, undo(r.batch, `${r.names[0]} is out again`));
       onClose();
     } catch (e) {
       toast.quiet((e as Error).message);
@@ -181,7 +181,7 @@ function AddSheet({ seasonId, couchId, game, onClose }: { seasonId: string; couc
     }
   };
   return (
-    <Sheet open onOpenChange={(o) => !o && onClose()} title="Add a computer player" subtitle={`${game.gameName} · ${game.name}`}>
+    <Sheet open onOpenChange={(o) => !o && onClose()} title="Add a computer player" subtitle={game.name || game.gameName}>
       <div data-bot-add-sheet className="flex flex-col gap-3 pb-2">
         <p className="type-caption text-[13px] text-muted-foreground">How sharp it plays</p>
         <LevelChoice value={level} onChange={setLevel} data="data-bot-add-level" />
@@ -208,7 +208,7 @@ function BotSheet({ seasonId, couchId, game, bot, onClose, onOut }: { seasonId: 
     }
   };
   return (
-    <Sheet open onOpenChange={(o) => !o && onClose()} title={bot.name} subtitle={`Computer player · ${game.gameName}`}>
+    <Sheet open onOpenChange={(o) => !o && onClose()} title={bot.name} subtitle={`Computer player · ${game.name || game.gameName}`}>
       <div data-bot-sheet className="flex flex-col gap-3 pb-2">
         <p className="type-caption text-[13px] text-muted-foreground">How sharp it plays</p>
         <LevelChoice value={bot.level} onChange={set} data="data-bot-level" />

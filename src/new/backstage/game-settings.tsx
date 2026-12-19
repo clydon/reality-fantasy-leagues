@@ -242,7 +242,7 @@ function PaceCards({ seasonId, couchId, g, can, why, word }: { seasonId: string;
       await after();
       const said = mode === "live" ? "late moves on the honor system" : "no late moves: everything locks when it airs";
       // Settings Round 3b: the server's Undo (rule 6), not the old value sent back.
-      toast(`Saved: ${g.gameName} · ${said}`, undo(r.batch, `Back as it was: ${g.gameName}`));
+      toast(`Saved: ${g.name || g.gameName} · ${said}`, undo(r.batch, `Back as it was: ${g.name || g.gameName}`));
     } catch (e) {
       toast.quiet((e as Error).message);
     } finally {

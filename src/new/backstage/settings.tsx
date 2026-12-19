@@ -271,7 +271,7 @@ export function JoinControl({ g, can, write, compact }: { g: GameSettings; can: 
         data-join={mode}
         aria-pressed={g.joining.mode === mode}
         disabled={!can}
-        onClick={() => g.joining.mode !== mode && write(g, { set: { joinMode: mode }, text: line }, `Saved: ${g.gameName} · ${t}`)}
+        onClick={() => g.joining.mode !== mode && write(g, { set: { joinMode: mode }, text: line }, `Saved: ${g.name || g.gameName} · ${t}`)}
         className="mb-1.5 flex w-full items-center gap-3 rounded-[3px] bg-background p-2.5 text-left"
       >
         <i className={`grid size-5 flex-none place-items-center rounded-full border-2 ${g.joining.mode === mode ? "border-foreground" : "border-input"}`} aria-hidden>
@@ -544,7 +544,7 @@ export function EndGames({ seasonId, couchId, only, restoreOnly = false }: { sea
     try {
       const r = await gamesApi.archive(seasonId, couchId, g.leagueId);
       await after();
-      toast(`${g.gameName} archived · still on the trophy shelf`, {
+      toast(`${g.name || g.gameName} archived · still on the trophy shelf`, {
         undo: async () => {
           try {
             await backstage.undo(seasonId, couchId, r.batch);
@@ -563,7 +563,7 @@ export function EndGames({ seasonId, couchId, only, restoreOnly = false }: { sea
     try {
       await gamesApi.unarchive(seasonId, couchId, g.leagueId);
       await after();
-      toast(`${g.gameName} is back: it scores again`);
+      toast(`${g.name || g.gameName} is back: it scores again`);
     } catch (e) {
       toast.quiet((e as Error).message);
     }

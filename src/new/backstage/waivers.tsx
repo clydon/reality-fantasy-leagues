@@ -465,7 +465,7 @@ function OpenWindowSheet({ open, onOpenChange, seasonId, couchId, g }: { open: b
     }
   };
   return (
-    <Sheet open={open} onOpenChange={onOpenChange} title={g.period?.window ? "Change the window" : "Open a waiver window"} subtitle={`${g.gameName} · after Episode ${g.period?.episode ?? g.latest}`}>
+    <Sheet open={open} onOpenChange={onOpenChange} title={g.period?.window ? "Change the window" : "Open a waiver window"} subtitle={`${g.name || g.gameName} · after Episode ${g.period?.episode ?? g.latest}`}>
       <div data-bs-window className="flex flex-col gap-2">
         {!custom ? (
           <>

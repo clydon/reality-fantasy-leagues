@@ -158,8 +158,9 @@ export function FoldMark({ color, children }: { color: string; children: React.R
   );
 }
 
-/** A game's mark from its name ("Lineup League" LL) on a colour of its own, the same every night. */
-const MARKS = ["#e0b23a", "#5b8def", "#a76bb0", "#35b5a5", "#f2545b", "#e88a3c", "#7fb069"];
+/** A game's mark from its name ("Lineup League" LL) on a colour of its own, the same every night. Content hues only (Home's round,
+ *  BACKLOG 572 (4)): no gold (a second yellow, the move's) and no red-pink (Live's); each holds 4.5:1 with the mark's ink. */
+const MARKS = ["#5b8def", "#a76bb0", "#35b5a5", "#e88a3c", "#7fb069", "#8fe6d8"];
 export function gameMark(id: string, name: string) {
   const words = name.replace(/[^\p{L}\p{N}\s]/gu, "").split(/\s+/).filter(Boolean);
   const letters = (words.length > 1 ? words[0][0] + words[1][0] : (words[0] ?? "?").slice(0, 2)).toUpperCase();

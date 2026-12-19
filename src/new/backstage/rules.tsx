@@ -638,7 +638,7 @@ function GamePoints({ g, seasonId, couchId, canChange, done }: { g: GameRules; s
           {confirming && (
             <PreviewGuard
               title="Change the points?"
-              subtitle={`${g.gameName}: every episode is scored again with the new points.`}
+              subtitle={`${g.name || g.gameName}: every episode is scored again with the new points.`}
               load={() => ourRules.points(seasonId, couchId, g.leagueId, changed, true)}
               cta="Save points"
               onClose={() => setConfirming(false)}
