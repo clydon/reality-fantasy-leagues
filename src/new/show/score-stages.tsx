@@ -71,10 +71,20 @@ export function StagesRow({ stages, results, next, waiting, onPick, onOther, onW
       document.removeEventListener("keydown", esc);
     };
   }, [onClose]);
-  const tile = "nd-press flex min-h-[48px] flex-col justify-center rounded-[6px] bg-card px-2 text-left";
   return (
     <div ref={box} data-stages role="dialog" aria-label="Score it: which part?" className="chat-in absolute inset-x-2.5 bottom-full z-30 mb-2 rounded-[12px] bg-secondary px-1.5 pb-1.5 pt-2.5 shadow-sheet [--rise:8px]">
       <p className="px-2 text-[12.5px] font-bold text-muted-foreground">Score it: which part?</p>
+      <StageChips stages={stages} results={results} next={next} waiting={waiting} onPick={onPick} onOther={onOther} onWaiting={onWaiting} />
+    </div>
+  );
+}
+
+/** The stages as chips (the next one outlined, a seen one ticked with its time), then Other moments; a call waiting under them. The
+ *  stages row's, and Score it, typed's before anything's typed. */
+export function StageChips({ stages, results, next, waiting, onPick, onOther, onWaiting }: { stages: Stage[]; results: LiveSeen[]; next: Stage | null; waiting: number; onPick: (s: Stage) => void; onOther: () => void; onWaiting: () => void }) {
+  const tile = "nd-press flex min-h-[48px] flex-col justify-center rounded-[3px] bg-card px-2 text-left";
+  return (
+    <>
       <div className="mt-2 grid grid-cols-4 gap-1.5 px-0.5">
         {stages.map((s) => {
           const mark = stageMark(s, results);
@@ -118,7 +128,7 @@ export function StagesRow({ stages, results, next, waiting, onPick, onOther, onW
           <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
         </button>
       )}
-    </div>
+    </>
   );
 }
 

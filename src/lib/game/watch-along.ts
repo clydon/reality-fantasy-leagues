@@ -8,7 +8,7 @@ export const LATE_MS = 30_000;
 /** The four quick reactions, in the bar's order (the mock's REACT_KINDS). */
 export const REACT_KINDS = ["fire", "laugh", "eye", "crown"] as const;
 export type ReactKind = (typeof REACT_KINDS)[number];
-export type ReactionKind = "text" | "gif" | ReactKind;
+export type ReactionKind = "text" | "note" | "gif" | ReactKind;
 export const TEXT_MAX = 200;
 /** No episode runs longer than six hours (the column's check). */
 export const MAX_RUNTIME_MS = 6 * 3600_000;

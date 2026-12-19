@@ -209,6 +209,16 @@ async function openWatch(c, n, { keep = false, plan = null } = {}) {
   await c.p.waitForTimeout(2500);
 }
 const q = (c) => `?couch=${WORLD.couch}`;
+/** Starting locks your moves for the episode, undoable only in its toast's moment (lock-in/route.ts): the route takes it back at once,
+ *  so the next walk's start still shows what locks. */
+const unlock = (c) => c.p.request.delete(`${BASE}/api/seasons/${SHOW_GAMES.seasonId}/lock-in`, { data: { episode: WATCH.ep }, headers: WORLD.headers }).catch(() => {});
+/** The season's cast still in at the episode's start, by first name (Score it's read): what route w types. */
+async function castNames(c) {
+  if (WATCH.cast) return WATCH.cast;
+  const r = await c.p.request.get(`${BASE}/api/seasons/${SHOW_GAMES.seasonId}/watch/${WATCH.ep}/score-it${q()}`, { headers: WORLD.headers });
+  WATCH.cast = ((await r.json().catch(() => ({}))).cast || []).map((x) => x.name.split(" ")[0]);
+  return WATCH.cast;
+}
 /** The night in it (route w, once the episode has aired): the season's rulebook made (db/rulebooks.js, as check-community-scoring.js
  *  makes it: Score it, the cast card and the night's results need one), riley's and jordan's lines at 2:00, 6:40 and 9:10, and alex's
  *  Immunity winner at 8:30 (riley agreeing at 8:50); `undo` takes each back. */
@@ -221,6 +231,9 @@ async function nightIn(undo = false) {
   if (undo) {
     for (const [who, id] of WATCH.said || []) await as[who].call("DELETE", `/api/seasons/${sid}/watch/${n}/${encodeURIComponent(id)}`);
     for (const [who, id] of WATCH.scored || []) await as[who].call("DELETE", `/api/seasons/${sid}/watch/${n}/results/${encodeURIComponent(id)}${q()}`);
+    // Alex's own lines from the route (the typed note): read back from the episode and taken back.
+    const mine = await as.alex.call("GET", `/api/seasons/${sid}/watch/${n}${q()}&at=${6 * 3600_000}&since=-1&open=1`);
+    for (const r of mine.body?.reactions || []) if (r.mine) await as.alex.call("DELETE", `/api/seasons/${sid}/watch/${n}/${encodeURIComponent(r.id)}`);
     WATCH.said = WATCH.scored = [];
     return;
   }
@@ -271,15 +284,19 @@ const ROUTES = {
     steps: [
       { id: "soon", say: "Survivor's Tonight, then Watch along (the next episode airs in a few days)", do: async (c) => { await showGames(c); const r = await c.p.request.get(`${BASE}/api/seasons/${SHOW_GAMES.seasonId}/watch${q(c)}`, { headers: WORLD.headers }); WATCH.ep = (await r.json().catch(() => ({}))).episode || 6; await c.goto(`/show/${SHOW_GAMES.seasonId}/tonight`); await c.p.waitForTimeout(2500); const b = c.p.getByRole("button", { name: /Watch along/ }).first(); if (await b.count()) await c.tap(b); else await openWatch(c, WATCH.ep); await c.p.waitForTimeout(2000); } },
       { id: "aired", say: "The same once it's aired (three hours ago): what starting locks", do: async (c) => { await airedAgo(180); await nightIn(); await openWatch(c, WATCH.ep); } },
-      { id: "on", say: "Tap Start", do: async (c) => { await c.tap(c.p.locator("[data-start=stream], [data-start=soon], [data-start=join-live]").first()); await c.p.waitForTimeout(2500); } },
-      { id: "score", say: "Tap Score it", do: (c) => c.tap(c.p.locator("[data-score-it]").first()) },
+      { id: "on", say: "Tap Start", do: async (c) => { await c.tap(c.p.locator("[data-start=stream], [data-start=soon], [data-start=join-live]").first()); await unlock(c); await c.p.waitForTimeout(2000); } },
+      { id: "score", say: "Tap Score it (the box, the stages as chips)", do: (c) => c.tap(c.p.locator("[data-score-it]").first()) },
+      { id: "typed-sure", say: "Type \"<someone> won immunity\" (a tribe's win while there are tribes)", do: async (c) => { const box = c.p.locator("[data-score-typed-box]").first(); if (!(await box.count())) throw new Error("no typing box (before Score it, typed)"); await box.fill(`${(await castNames(c))[0]} won immunity`); await c.p.waitForTimeout(900); } },
+      { id: "typed-pick", say: "Type \"<someone> idol\" (unsure: two equal choices)", do: async (c) => { await c.p.locator("[data-score-typed-box]").first().fill(`${(await castNames(c))[1].slice(0, 4).toLowerCase()} idol`); await c.p.waitForTimeout(900); } },
+      { id: "typed-two", say: "Type \"<two people> won reward, <a third> cried\" (two in one line: a score and a note)", do: async (c) => { const [a, b, d] = (await castNames(c)).slice(2, 5); await c.p.locator("[data-score-typed-box]").first().fill(`${a} and ${b} won reward, ${d} cried`); await c.p.waitForTimeout(900); } },
+      { id: "typed-noted", say: "Tap Note it (a couch note in the chat, no points)", do: async (c) => { await c.tap(c.p.locator("[data-read-note]").first()); await c.p.waitForTimeout(1500); } },
       { id: "later", say: "Picked up at 12:00 (the couch's lines and alex's Immunity behind you)", do: async (c) => { await c.p.keyboard.press("Escape").catch(() => {}); await c.p.evaluate(({ k }) => localStorage.setItem(k, JSON.stringify({ at: 12 * 60_000, mode: "stream", savedAt: Date.now() - 60_000 })), { k: `gys-watch:${SHOW_GAMES.seasonId}:${WATCH.ep}` }); await openWatch(c, WATCH.ep, { keep: true }); await c.tap(c.p.locator("[data-start=pick] button[type=submit]").first()); await c.p.waitForTimeout(3500); } },
       { id: "back", say: "Close it, then Watch along again (back in one you'd started)", do: async (c) => { await c.p.keyboard.press("Escape").catch(() => {}); await c.p.waitForTimeout(1200); await c.tap(c.p.getByRole("button", { name: /^Close$/ }).first()); await openWatch(c, WATCH.ep, { keep: true }); } },
       { id: "live", say: "On air now (it began ten minutes ago)", do: async (c) => { await airedAgo(10); await openWatch(c, WATCH.ep); } },
       { id: "together", say: "A night planned together (a shared start in ten minutes, riley invited)", do: async (c) => { await airedAgo(180); WATCH.riley ||= (await (await c.p.request.get(`${BASE}/api/seasons/${SHOW_GAMES.seasonId}/plans${q(c)}`, { headers: WORLD.headers })).json().catch(() => ({}))).people?.find((x) => /riley/i.test(x.name || x.username || ""))?.userId; const r = await c.p.request.post(`${BASE}/api/seasons/${SHOW_GAMES.seasonId}/plans${q(c)}`, { data: { episode: WATCH.ep, how: "start", startsAt: new Date(Date.now() + 10 * 60_000).toISOString(), invite: [WATCH.riley] }, headers: WORLD.headers }); WATCH.plan = (await r.json().catch(() => ({}))).plan?.id ?? null; await openWatch(c, WATCH.ep, { plan: WATCH.plan }); } },
       { id: "rewatch", say: "A rewatch of the last episode, picked up at 40:00 (its results at their moments)", do: async (c) => { if (WATCH.plan) await c.p.request.post(`${BASE}/api/plans/${WATCH.plan}`, { data: { cancel: true }, headers: WORLD.headers }).catch(() => {}); const n = WATCH.ep - 1; await c.p.evaluate(({ k }) => localStorage.setItem(k, JSON.stringify({ at: 40 * 60_000, mode: "stream", savedAt: Date.now() - 3 * 3600_000 })), { k: `gys-watch:${SHOW_GAMES.seasonId}:${n}` }); await openWatch(c, n, { keep: true }); await c.tap(c.p.locator("[data-start=pick] button[type=submit]").first()); await c.p.waitForTimeout(3000); } },
       { id: "end", say: "Tap the clock, then End (the end of the episode)", do: async (c) => { await c.tap(c.p.locator("[data-watch-nudge=time]").first()); await c.tap(c.p.locator("[data-watch-nudge=end]").first()); await c.p.waitForTimeout(2000); } },
-      { id: "end-new", say: "The end of the new episode (results not in yet)", do: async (c) => { await openWatch(c, WATCH.ep); await c.tap(c.p.locator("[data-start=stream]").first()); await c.tap(c.p.locator("[data-watch-nudge=time]").first()); await c.tap(c.p.locator("[data-watch-nudge=end]").first()); await c.p.waitForTimeout(2000); } },
+      { id: "end-new", say: "The end of the new episode (results not in yet)", do: async (c) => { await openWatch(c, WATCH.ep); await c.tap(c.p.locator("[data-start=stream]").first()); await unlock(c); await c.tap(c.p.locator("[data-watch-nudge=time]").first()); await c.tap(c.p.locator("[data-watch-nudge=end]").first()); await c.p.waitForTimeout(2000); } },
       { id: "put-back", say: "(Put the schedule back as the world had it)", do: async (c) => { await nightIn(true); await airedAgo(null); for (const n of [WATCH.ep - 1, WATCH.ep]) await c.p.evaluate((k) => localStorage.removeItem(k), `gys-watch:${SHOW_GAMES.seasonId}:${n}`).catch(() => {}); await c.p.request.post(`${BASE}/api/seasons/${SHOW_GAMES.seasonId}/watch/${WATCH.ep}/session${q(c)}`, { data: { at: 0, leave: true }, headers: WORLD.headers }).catch(() => {}); await c.home(); } },
     ],
   },

@@ -152,7 +152,7 @@ function CountUp({ from, to, n, fmt }: { from: number; to: number; n: number; fm
 /** A card's mark: two letters on its colour, or an icon. */
 export function FoldMark({ color, children }: { color: string; children: React.ReactNode }) {
   return (
-    <span aria-hidden className="grid size-[30px] flex-none place-items-center rounded-[7px] text-[13px] font-extrabold text-[#121018] [&_svg]:size-[17px] [&_svg]:stroke-[2.4]" style={{ background: color }}>
+    <span aria-hidden className="grid size-[30px] flex-none place-items-center rounded-[3px] text-[13px] font-extrabold text-[#121018] [&_svg]:size-[17px] [&_svg]:stroke-[2.4]" style={{ background: color }}>
       {children}
     </span>
   );

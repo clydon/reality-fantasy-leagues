@@ -322,7 +322,7 @@ async function couchCount(seasonId: string, n: number, ctx: Context, me: string)
   const { rows } = await pool.query(
     `SELECT r.user_id, left(split_part(COALESCE(NULLIF(trim(u.name), ''), u.username), ' ', 1), 15) AS name, count(*)::int AS n
        FROM watch_reactions r JOIN "user" u ON u.id = r.user_id
-      WHERE r.season_id = $1 AND r.episode = $2 AND r.kind IN ('text', 'gif') AND ${FROM_COUCH("$3", "$4")}
+      WHERE r.season_id = $1 AND r.episode = $2 AND r.kind IN ('text', 'gif', 'note') AND ${FROM_COUCH("$3", "$4")}
       GROUP BY r.user_id, u.username, u.name ORDER BY n DESC, name`,
     [seasonId, n, ctx.couch, me]
   );
@@ -414,8 +414,8 @@ export async function watchRead(
   // Yours on this couch (or on none, alone), and the couch's people's; each through its own moment. Watching together, what the
   // session's people said in it (since it began, while they're in it) comes through your clock, as yours does: the same clock.
   const params: unknown[] = [seasonId, n, user.id, ctx.couch, since, mineThrough, through, mate?.id ?? null];
-  // Text and GIFs: the quick reactions went with the split (docs/PLAN-watch-along-split.md W1); their rows stay, unread.
-  const scope = `r.season_id = $1 AND r.episode = $2 AND r.kind IN ('text', 'gif') AND (
+  // Text, notes and GIFs: the quick reactions went with the split (docs/PLAN-watch-along-split.md W1); their rows stay, unread.
+  const scope = `r.season_id = $1 AND r.episode = $2 AND r.kind IN ('text', 'gif', 'note') AND (
       (r.user_id = $3 AND r.couch_id IS NOT DISTINCT FROM $4::uuid AND r.runtime_ms <= $6)
       OR (${COUCH_MATE("$4::uuid", "$3")} AND ((${sharesSql("reactions", "r.user_id", "r.season_id")} AND r.runtime_ms <= $7)
         OR (${sharesSql("play", "r.user_id", "r.season_id")} AND r.runtime_ms <= $6 AND ${SAID_TOGETHER("$8::uuid")})))) AND r.runtime_ms > $5`;
@@ -475,7 +475,7 @@ async function saidNext(seasonId: string, n: number, me: string, couch: string |
             min(r.runtime_ms) FILTER (WHERE r.runtime_ms > $5 AND ((r.user_id = $3 AND r.couch_id IS NOT DISTINCT FROM $4::uuid)
               OR (${COUCH_MATE("$4::uuid", "$3")} AND ${sharesSql("play", "r.user_id", "r.season_id")} AND ${SAID_TOGETHER("$7::uuid")}))) AS near
        FROM watch_reactions r
-      WHERE r.season_id = $1 AND r.episode = $2 AND r.kind IN ('text', 'gif')`,
+      WHERE r.season_id = $1 AND r.episode = $2 AND r.kind IN ('text', 'gif', 'note')`,
     [seasonId, n, me, couch, mineThrough, through, session]
   );
   const r = rows[0];
@@ -519,7 +519,8 @@ export async function sayAt(
   let text: string | null = null;
   let gif: Gif | null = null;
   const kind = body.kind;
-  if (kind === "text") {
+  // A note (Score it, typed: a moment no game tracks, "Jelly cried") is said as a comment is; it never scores.
+  if (kind === "text" || kind === "note") {
     text = cleanText(body.text);
     if (!text) throw new HttpError(400, "Say something");
     if (text.length > TEXT_MAX) throw new HttpError(400, `Keep it to ${TEXT_MAX} characters`);
@@ -528,7 +529,7 @@ export async function sayAt(
     gif = gifFrom(src, body.gif);
     if (!gif) throw new HttpError(400, "That GIF isn't one of KLIPY's");
   } else if (!isReactKind(kind)) {
-    throw new HttpError(400, "kind must be text, gif, fire, laugh, eye or crown");
+    throw new HttpError(400, "kind must be text, note, gif, fire, laugh, eye or crown");
   }
   const ctx = await context(user, seasonId, couchId, now, true);
   const may = mayWatch(n, { mark: ctx.mark, latestAired: ctx.latest, next: ctx.next, live: ctx.live });

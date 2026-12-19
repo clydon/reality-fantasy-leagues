@@ -16,7 +16,7 @@ import type { Side } from "./live-strip";
 // you've reached count (moment-stats.ts: the players' lines summed by team, the line score from the plays' running score), the box-only
 // rows left for the end, and the projected final from where you are. Before kickoff, the game's numbers going in. Nothing past your moment.
 
-export function WatchStats({ league, event, sides, game, st, seen, live, atEnd, fold }: { league: string; event: string; sides: Side[]; game: LiveGame; st: GameState; seen: Play[]; live: boolean; atEnd: boolean; fold: [boolean, (open: boolean) => void] }) {
+export function WatchStats({ league, event, sides, game, st, seen, live, atEnd, fold, yours = null }: { league: string; event: string; sides: Side[]; game: LiveGame; st: GameState; seen: Play[]; live: boolean; atEnd: boolean; fold: [boolean, (open: boolean) => void]; yours?: string | null }) {
   const [a, h] = sides;
   const box = useMatchupGame(league, event).data?.game ?? null;
   const mq = useMatchup(league, event, a?.id ?? "", h?.id ?? "", !!a && !!h).data ?? null;
@@ -36,7 +36,7 @@ export function WatchStats({ league, event, sides, game, st, seen, live, atEnd, 
   if (going)
     return (
       <div data-watch-stats="pre" className="pt-3">
-        <StatsPanel league={league} moment="pre" held={null} sides={box ? panelTeams(box) : teamsOf(sides, [[], []], {})} chance={projection?.chance ?? box?.predictor ?? null} projected={projection?.score ?? null} pace={null} rows={season} rosters={rosters} fold={fold} />
+        <StatsPanel league={league} moment="pre" held={null} sides={box ? panelTeams(box) : teamsOf(sides, [[], []], {})} chance={projection?.chance ?? box?.predictor ?? null} projected={projection?.score ?? null} pace={null} rows={season} rosters={rosters} yours={yours} fold={fold} />
       </div>
     );
   if (useBox) {
@@ -45,7 +45,7 @@ export function WatchStats({ league, event, sides, game, st, seen, live, atEnd, 
     const pace: [number, number] | null = projection?.score && played !== null ? [onPace(projection.score[0], box.sides[0].score ?? 0, played), onPace(projection.score[1], box.sides[1].score ?? 0, played)] : null;
     return (
       <div data-watch-stats={moment} className="pt-3">
-        <StatsPanel league={league} moment={moment} held={null} sides={panelTeams(box)} chance={null} projected={projection?.score ?? null} pace={pace} rows={box.stats} season={season} rosters={rosters} fold={fold} />
+        <StatsPanel league={league} moment={moment} held={null} sides={panelTeams(box)} chance={null} projected={projection?.score ?? null} pace={pace} rows={box.stats} season={season} rosters={rosters} yours={yours} fold={fold} />
         {box.leaders.length > 0 && (
           <div className="mt-6 px-4">
             <h2 className="type-caption text-[19px]">{moment === "final" ? "Game leaders" : "Leaders so far"}</h2>
@@ -64,7 +64,7 @@ export function WatchStats({ league, event, sides, game, st, seen, live, atEnd, 
   const pace: [number, number] | null = projection?.score && played !== null ? [onPace(projection.score[0], st.score[a.id] ?? 0, played), onPace(projection.score[1], st.score[h.id] ?? 0, played)] : null;
   return (
     <div data-watch-stats="behind" className="pt-3">
-      <StatsPanel league={league} moment="live" held={null} sides={teamsOf(sides, lines, st.score)} chance={null} projected={projection?.score ?? null} pace={pace} rows={rows} season={season} rosters={rosters} partial fold={fold} />
+      <StatsPanel league={league} moment="live" held={null} sides={teamsOf(sides, lines, st.score)} chance={null} projected={projection?.score ?? null} pace={pace} rows={rows} season={season} rosters={rosters} yours={yours} partial fold={fold} />
     </div>
   );
 }
@@ -78,7 +78,7 @@ function teamsOf(sides: Side[], lines: [number[], number[]], score: Record<strin
 }
 
 /** Plays · Stats, pinned at the top of the watch along's top pane (the game page's connected strip): Plays opens first, every time. */
-export function LiveTabs({ on, onTab }: { on: "plays" | "stats"; onTab: (t: "plays" | "stats") => void }) {
+export function LiveTabs({ on, onTab, due = false }: { on: "plays" | "stats"; onTab: (t: "plays" | "stats") => void; due?: boolean }) {
   return (
     <div className="sticky top-0 z-10 bg-background px-4 pb-2 pt-1">
       <div role="tablist" aria-label="The game" className="flex gap-1 rounded-[3px] bg-card p-[3px]">
@@ -93,6 +93,8 @@ export function LiveTabs({ on, onTab }: { on: "plays" | "stats"; onTab: (t: "pla
             className={`nd-press type-caption h-11 flex-1 rounded-[2px] px-2.5 text-[16px] font-black italic ${t === on ? "chosen" : "text-muted-foreground"}`}
           >
             {t === "plays" ? "Plays" : "Stats"}
+            {/* A call waiting on you while you're on Stats: the game page's due dot, on Plays (BACKLOG 566). */}
+            {t === "plays" && due && t !== on && <i data-live-tab-due aria-label="A call waits on you" className="ml-1.5 inline-block size-2 translate-y-[-2px] rounded-full bg-chyron-line align-middle" />}
           </button>
         ))}
       </div>

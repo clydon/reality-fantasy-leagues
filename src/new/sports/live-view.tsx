@@ -265,6 +265,12 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
   const [all, setAll] = useState(true);
   // Plays · Stats (stats-panel-intent.md, section 6): Plays first every time the view opens; the one you pick kept for the visit.
   const [tab, setTab] = useState<"plays" | "stats">("plays");
+  // BACKLOG 566: your pick's white rule on the Stats tab's team doors (your games' one pick on this game, as a side), and a call
+  // waiting on you said on Plays while you're on Stats (the couch's calls, the same read Your games makes).
+  const yourPick = (useMySportsGames().data?.games ?? []).find((g) => g.league === league && g.event === event)?.pick ?? null;
+  const yourSide = yourPick ? (sides.find((s) => [s.id, s.name, s.short, s.abbr].includes(yourPick))?.id ?? null) : null;
+  const dueCalls = useGameCalls(couch?.id ?? null, league, event, false, null);
+  const callDue = tab === "stats" && dueCalls.calls.some((g) => !g.you?.playing && g.call!.at <= m && (dueCalls.stateOf(g.leagueId) ?? "open") === "open");
   // View team stats, kept open across Plays and Stats for the visit (Intent section 5).
   const statsFold = useState(false);
   const [sync, setSync] = useState(false);
@@ -659,9 +665,9 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
           </p>
         ) : (
           <>
-            <LiveTabs on={tab} onTab={setTab} />
+            <LiveTabs on={tab} onTab={setTab} due={callDue} />
             {tab === "stats" ? (
-              <WatchStats league={league} event={event} sides={sides} game={game} st={st} seen={seenPlays} live={clock.mode === "live"} atEnd={atEnd} fold={statsFold} />
+              <WatchStats league={league} event={event} sides={sides} game={game} st={st} seen={seenPlays} live={clock.mode === "live"} atEnd={atEnd} fold={statsFold} yours={yourSide} />
             ) : (
             <>
             {atEnd && (

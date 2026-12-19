@@ -4,7 +4,12 @@ import { tableOf, type TableRow } from "@/lib/game/game-view";
 import { teamEpisodeBreakdown } from "@/lib/game/team-episode-breakdown";
 import { draftState, type LiveResult } from "@/lib/game/live-results";
 import type { LeagueState } from "@/lib/game/types";
+import { publicMediaSrc } from "@/lib/game/selectors";
+import { colourInName } from "@/lib/game/group-colour.js";
+import type { RulebookBlocks } from "@/lib/game/formats/rulebook-schema";
 import { pool } from "./db";
+import { groupColors } from "./desk-cast";
+import { groupsAt, scoreBook } from "./live-results";
 import { LEAGUE_SEASON_JOIN } from "./league-season";
 import type { LiveSeen } from "./live-results";
 
@@ -224,6 +229,27 @@ export interface LiveLock {
   name: string;
   /** The castaways you've set (a lineup's starters, a pool's pick), empty when you haven't. */
   set: string[];
+  /** Each of them as a face: their photo and their group's colour as the episode began (the start's rows: faces, not names). */
+  faces: { name: string; photo: string | null; color: string | null }[];
+}
+
+/** Photos and group colours for the start's lock rows, as Score it reads them (score-it.ts): never a group on a show of secret roles
+ *  (the Traitors' faction must not colour a face) or one whose rulebook has no groups. */
+async function facesOf(seasonId: string, n: number, names: string[]): Promise<(name: string) => LiveLock["faces"][number]> {
+  if (!names.length) return (name) => ({ name, photo: null, color: null });
+  const [photos, at, colors, book] = await Promise.all([
+    pool.query<{ name: string; photo_url: string | null }>("SELECT name, photo_url FROM season_cast WHERE season_id = $1 AND name = ANY($2)", [seasonId, names]),
+    groupsAt(seasonId, n, n - 1),
+    groupColors(seasonId),
+    scoreBook(seasonId),
+  ]);
+  const blocks = (book?.blocks ?? null) as RulebookBlocks | null;
+  const groupsOk = !!blocks?.cast?.groups && !(blocks.twists ?? []).some((t) => t.type === "secretRole");
+  const photo = new Map(photos.rows.map((r) => [r.name, publicMediaSrc(r.photo_url)]));
+  return (name) => {
+    const g = groupsOk ? (at.get(name) ?? null) : null;
+    return { name, photo: photo.get(name) ?? null, color: g ? (colors.get(g.toLowerCase()) ?? colourInName(g)) : null };
+  };
 }
 
 export async function liveLocks(userId: string, seasonId: string, n: number, couchId: string | null): Promise<LiveLock[]> {
@@ -238,7 +264,7 @@ export async function liveLocks(userId: string, seasonId: string, n: number, cou
   );
   if (!leagues.length) return [];
   const states = await statesOf(leagues.map((l) => l.id));
-  const out: LiveLock[] = [];
+  const out: Omit<LiveLock, "faces">[] = [];
   for (const l of leagues) {
     const view = StateLogic.GhostLogic.viewFor(StateLogic.migrateLeagueState(structuredClone(states.get(l.id))), l.player_id, n - 1);
     const pieces = StateLogic.piecesOf(view);
@@ -250,5 +276,6 @@ export async function liveLocks(userId: string, seasonId: string, n: number, cou
       out.push({ leagueId: l.id, name: l.name, set: pick ? [nameOf(pick.castawayId)].filter(Boolean) : [] });
     }
   }
-  return out;
+  const face = await facesOf(seasonId, n, [...new Set(out.flatMap((l) => l.set))]);
+  return out.map((l) => ({ ...l, faces: l.set.map(face) }));
 }

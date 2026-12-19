@@ -4,7 +4,8 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "
 import { Check, ChevronUp, X } from "lucide-react";
 import type { RedditComment } from "@/lib/server/reddit";
 import type { ThreadInUse, useRedditPick } from "../data";
-import { Avatar } from "./bars";
+import { inkOf } from "../games";
+import { Avatar, usePersonColour } from "./bars";
 import { useSheetHistory } from "./sheet-history";
 
 // The live views' split and chat, one set of parts for a show's watch along (src/new/show/watch-along.tsx) and a sport's live view
@@ -271,13 +272,15 @@ export function RedditChatLine({ c, when, text, fresh }: { c: RedditComment; whe
   );
 }
 
-/** The couch's own, on a plate: a face and a name, so it never reads as Reddit's. */
+/** The couch's own, on the panel: a face and a name in the person's own colour (the Chat page's way), so it never reads as Reddit's
+ *  and never borrows the move's yellow (Prime Time). */
 export function CouchPlate({ userId, name, when, fresh, children }: { userId: string; name: string; when: string; fresh: boolean; children: React.ReactNode }) {
+  const colour = usePersonColour(userId);
   return (
     <li data-chat-couch className={`${GRID} ${rise(fresh)}`}>
       <Stamp when={when} />
-      <span className="min-w-0 rounded-[8px] bg-chyron/[.09] px-2.5 py-1.5 outline-1 -outline-offset-1 outline-chyron/30">
-        <span className="flex items-center gap-1.5 text-[12.5px] font-bold">
+      <span className="min-w-0 rounded-[4px] bg-card px-2.5 py-1.5">
+        <span className="flex items-center gap-1.5 text-[12.5px] font-bold" style={{ color: inkOf(colour) }}>
           <Avatar id={userId} name={name} size={20} />
           {name}
         </span>
@@ -297,9 +300,26 @@ export function MyBubble({ when, fresh, onTakeBack, children }: { when: string; 
             <X className="size-3.5" aria-hidden />
           </button>
         )}
-        <span className="min-w-0 rounded-[10px_10px_2px_10px] bg-card px-2.5 py-1.5 text-[14.5px] leading-[1.35] [overflow-wrap:anywhere]">{children}</span>
+        <span className="chosen min-w-0 rounded-[4px] px-2.5 py-1.5 text-[14.5px] leading-[1.35] [overflow-wrap:anywhere]">{children}</span>
       </span>
       <small className="text-[11.5px] text-muted-foreground">You · {when}</small>
+    </li>
+  );
+}
+
+/** A couch note (Score it, typed: a moment no game tracks) at its moment: "12:05 · NOTE Jelly cried · Riley". Never a result: no
+ *  points, so a quiet tag, not a divider across the chat as a result is. */
+export function ChatNote({ when, name, mine, children, ...rest }: { when: string; name: string; mine: boolean; children: React.ReactNode } & Record<`data-${string}`, string | undefined>) {
+  return (
+    <li {...rest} className={`${GRID} items-center`}>
+      <Stamp when={when} />
+      <span className="flex min-w-0 items-baseline gap-2 text-[14px] leading-snug">
+        <span className="flex-none rounded-[2px] bg-quiet-tag px-1.5 py-px text-[10.5px] font-bold uppercase tracking-[0.08em] text-quiet-tag-foreground">Note</span>
+        <span className="min-w-0 [overflow-wrap:anywhere]">
+          <b className="font-semibold">{children}</b>
+          <span className="text-muted-foreground"> · {mine ? "you" : name}</span>
+        </span>
+      </span>
     </li>
   );
 }
