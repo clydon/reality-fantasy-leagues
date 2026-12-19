@@ -2,7 +2,13 @@ import StateLogic from "@/lib/game/state-logic.js";
 import { episodesSeen, revealAcross, revealIn, seasonEpisodesSeen, type EpisodeSeen, type Happened, type OutFace, type RevealGame, type RevealPart, type RevealSheet, type RevealTable } from "@/lib/game/episode-view";
 import { publicMediaSrc } from "@/lib/game/selectors";
 import { asShown, plainHeadline, plainRecap } from "@/lib/game/recap-text";
-import { latestIn, resultsDue, stageAcross } from "@/lib/game/results-due";
+import { latestIn, resultsDueOf, stageAcross, stagedAcross, stagedOf, type Staged } from "@/lib/game/results-due";
+import { copyState } from "@/lib/game/copy-state.js";
+import type { GameRefIn } from "@/lib/game/game-view";
+import type { LeagueState } from "@/lib/game/types";
+import type { AnswerRow } from "./answer-points";
+import { ALL, episodesCards, resultsOf, type CardColumn } from "./cards";
+import type { Game } from "./show-space";
 import type { SessionUser } from "./auth-helpers";
 import { couchFillsResults } from "./community-results";
 import { fillPeople, pool, HttpError } from "./db";
@@ -12,7 +18,7 @@ import { markRevealed, paceRefusal } from "./reveal";
 import { seasonGifs, type EpisodeGifLine } from "./episode-gifs";
 import { DEFAULT_RUNTIME_MIN, finalAtOf, seasonSchedules } from "./schedule";
 import type { ReadOnly } from "./read-only";
-import { archivedOf, gamesHere, viewWithCalls, type ArchivedGame, type GameHere } from "./season-games";
+import { archivedOf, gamesHere, listedOnly, viewWithCalls, wantsHere, type ArchivedGame, type GameHere, type GamesVia } from "./season-games";
 import type { MarkMemo } from "./own-pace-seats";
 import { seasonFactsFor } from "./season-stats";
 import { keepsAnswers, leagueAnswers, sheetNights, storedAnswers } from "./answer-points";
@@ -96,11 +102,73 @@ async function revealSheet(h: GameHere, n: number): Promise<RevealSheet | undefi
   }
 }
 
+/** What the episodes read takes of one of your games here: today's from the game read in full (todayItem), cards' from its card
+ *  (seasonEpisodesViaCards). */
+interface EpisodesGame {
+  leagueId: string;
+  yourRole: string | null;
+  /** Weekly Calls or Weekly Bingo: scored from calls or bingo cards, with no results of its own, so left out. */
+  skip: boolean;
+  /** It scores by moments: its episodes are told first. */
+  moments: boolean;
+  /** You joined late and are catching up in it: it reveals from its own strip. */
+  catchingUp: boolean;
+  staged: Staged;
+  /** Each episode seen in it at your mark (episodesSeen), new objects each time (the merge adds to them). */
+  seen: () => Promise<EpisodeSeen[]>;
+  /** How many of its people are still in at your mark (asked of the first game alone). */
+  stillIn: () => Promise<number | null>;
+}
+
+/** One of your games read in full, as the episodes read takes it. `caught`: told when its sheet's nights can't be read (it goes on
+ *  without them: a card's making isn't kept). */
+function todayItem(h: GameHere, caught?: () => void): EpisodesGame {
+  const pieces = StateLogic.piecesOf(h.state);
+  return {
+    leagueId: h.game.leagueId,
+    yourRole: h.game.yourRole,
+    skip: pieces.hasCalls || pieces.hasBingo,
+    moments: pieces.scores === "moments",
+    catchingUp: catchingUpIn(h),
+    staged: stagedOf(h.state),
+    seen: async () => {
+      // A Prediction Sheet's nights come from its answers (step A4 part 2: answer-points.ts sheetNights); read-only, nobody's.
+      const sheet = !h.readOnly && pieces.hasQuestions
+        ? await sheetNights({ leagueId: h.game.leagueId, state: h.state, playerId: h.playerId, mark: h.mark, rows: h.answers }).catch((e) => {
+            console.error(`[season-episodes] sheet nights ${h.game.leagueId}:`, e);
+            caught?.();
+            return undefined;
+          })
+        : undefined;
+      return episodesSeen(h.ref, h.state, h.readOnly ? null : h.playerId, h.mark, sheet);
+    },
+    stillIn: async () => {
+      // Who's still in: one stored without its people (a Pick'em: db.ts fillPeople) given its season's first, on a copy: the state is the
+      // request's (request-once), and filling it in place gave the other parts of the request (the Games tab, in the show's screen call)
+      // the people too, or not, by which read first.
+      const state = h.state.castaways?.length ? h.state : copyState(h.state);
+      await fillPeople(pool, state);
+      return StateLogic.GhostLogic.viewFor(state, h.playerId, h.mark).castaways.filter((c) => c.status !== "eliminated").length;
+    },
+  };
+}
+
 /** The episodes you may be told about, merged across your games here (or, playing none, the season's own results). `ro`:
  *  told from the game open read-only (read-only.ts), as its couch has it: nobody's own line, and no Fill it in. */
 export async function seasonEpisodes(user: SessionUser, seasonId: string, couchId: string | null, ro: ReadOnly | null = null): Promise<SeasonEpisodes> {
-  const [{ seen, here: all }, schedules, follow, recapRows] = await Promise.all([
-    gamesHere(user, seasonId, couchId, ro),
+  return episodesFrom(
+    user,
+    seasonId,
+    couchId,
+    ro,
+    gamesHere(user, seasonId, couchId, ro).then(({ seen, here }) => ({ seen, all: here.map((h) => todayItem(h)) }))
+  );
+}
+
+/** The episodes read over each game's items (today's, or cards'), in the listing's order, with your season mark. */
+async function episodesFrom(user: SessionUser, seasonId: string, couchId: string | null, ro: ReadOnly | null, games: Promise<{ seen: number; all: EpisodesGame[] }>): Promise<SeasonEpisodes> {
+  const [{ seen, all }, schedules, follow, recapRows] = await Promise.all([
+    games,
     seasonSchedules([seasonId]),
     pool.query("SELECT early_seen FROM show_follows WHERE user_id = $1 AND season_id = $2", [user.id, seasonId]),
     pool.query(
@@ -119,10 +187,8 @@ export async function seasonEpisodes(user: SessionUser, seasonId: string, couchI
   );
   // A game scored from calls or bingo cards (Weekly Calls, Weekly Bingo: step 12) has no results of its own: its show's episodes
   // list as a show you only watch does, every one that's aired.
-  // Step R1: each game's pieces (what its spec is made of), read once.
-  const read = new Map(all.map((h) => [h, StateLogic.piecesOf(h.state)] as const));
-  const pieces = (h: (typeof all)[number]) => read.get(h) ?? StateLogic.piecesOf(h.state);
-  const here = all.filter((h) => !pieces(h).hasCalls && !pieces(h).hasBingo);
+  // Step R1: each game's pieces (what its spec is made of), read once (todayItem).
+  const here = all.filter((h) => !h.skip);
   const schedule = schedules.get(seasonId);
   const airAt = (n: number) => schedule?.episodes.find((e) => e.number === n)?.airAt ?? null;
   const finalAt = finalAtOf(schedule);
@@ -134,23 +200,16 @@ export async function seasonEpisodes(user: SessionUser, seasonId: string, couchI
   const mark = seen === EVERYTHING ? Number.POSITIVE_INFINITY : seen;
   // A game you're catching up in (step 9) reveals one episode at a time from its own strip on Tonight (catchUpReveal),
   // so what's hidden and the reveal are the other games'.
-  const states = here.filter((h) => !catchingUpIn(h)).map((h) => h.state);
+  const states = here.filter((h) => !h.catchingUp).map((h) => h.staged);
 
   // What you've seen: each episode once, its people and recap from the first game that has them (a Weekly Lineup's
   // for the scorers), every game's line.
   const seenRows = new Map<number, EpisodeSeen>();
   // Step R1: a game that scores by moments first (its spec's score.by), never a type compared by name.
-  const moments = (h: (typeof here)[number]) => Number(pieces(h).scores === "moments");
+  const moments = (h: (typeof here)[number]) => Number(h.moments);
   const order = [...here].sort((a, b) => moments(b) - moments(a));
   for (const h of order) {
-    // A Prediction Sheet's nights come from its answers (step A4 part 2: answer-points.ts sheetNights); read-only, nobody's.
-    const sheet = !h.readOnly && pieces(h).hasQuestions
-      ? await sheetNights({ leagueId: h.game.leagueId, state: h.state, playerId: h.playerId, mark: h.mark, rows: h.answers }).catch((e) => {
-          console.error(`[season-episodes] sheet nights ${h.game.leagueId}:`, e);
-          return undefined;
-        })
-      : undefined;
-    for (const ep of episodesSeen(h.ref, h.state, h.readOnly ? null : h.playerId, h.mark, sheet)) {
+    for (const ep of await h.seen()) {
       const had = seenRows.get(ep.number);
       if (!had) seenRows.set(ep.number, ep);
       else {
@@ -160,7 +219,7 @@ export async function seasonEpisodes(user: SessionUser, seasonId: string, couchI
     }
   }
   // Each game's lines in the couch's order, whichever game was read first.
-  const rank = new Map(here.map((h, i) => [h.game.leagueId, i]));
+  const rank = new Map(here.map((h, i) => [h.leagueId, i]));
   for (const ep of seenRows.values()) {
     ep.lines.sort((a, b) => (rank.get(a.leagueId) ?? 0) - (rank.get(b.leagueId) ?? 0));
     // Linked games often ask the same prediction: say it once.
@@ -180,27 +239,27 @@ export async function seasonEpisodes(user: SessionUser, seasonId: string, couchI
       }
     }
   }
-  const latest = latestIn(states);
+  const latestOf = (games: Staged[]) => Math.max(0, ...games.map((g) => g.latest));
+  const latest = latestOf(states);
   const hiddenFrom = Number.isFinite(mark) ? mark + 1 : latest + 1;
   for (let n = hiddenFrom; n <= latest; n++) {
-    const stage = stageAcross(states, n);
+    const stage = stagedAcross(states, n);
     if (stage && !seenRows.has(n)) rows.push({ number: n, airAt: airAt(n), finalAt: finalAt(n), status: "hidden", stage });
   }
   // The latest episode that's finished airing with no results in any of your games yet.
   const aired = (schedule?.episodes ?? []).filter((e) => finished(e.number)).map((e) => e.number);
   const last = aired.length ? Math.max(...aired) : 0;
-  const waiting = here.length && last > latestIn(here.map((h) => h.state)) && !rows.some((r) => r.number === last) ? { episode: last, airAt: airAt(last), finalAt: finalAt(last) } : null;
+  const waiting = here.length && last > latestOf(here.map((h) => h.staged)) && !rows.some((r) => r.number === last) ? { episode: last, airAt: airAt(last), finalAt: finalAt(last) } : null;
   if (waiting) rows.push({ number: waiting.episode, airAt: waiting.airAt, status: "waiting", stage: null });
   rows.sort((a, b) => b.number - a.number);
 
-  const due = resultsDue(states, mark, follow.rows[0]?.early_seen as number | null | undefined, finalAt);
+  const due = resultsDueOf(states, mark, follow.rows[0]?.early_seen as number | null | undefined, finalAt);
   const count = schedule?.episodeCount ?? null;
   const highest = Math.max(0, ...rows.map((r) => r.number), last);
-  // Who's still in, from your first game: one stored without its people (a Pick'em: db.ts fillPeople) given its season's first.
-  if (here[0]) await fillPeople(pool, here[0].state);
-  const view = here[0] ? StateLogic.GhostLogic.viewFor(here[0].state, here[0].playerId, here[0].mark) : null;
+  // Who's still in, from your first game (todayItem's stillIn).
+  const stillIn = here[0] ? await here[0].stillIn() : null;
   // Whoever runs a game fills results in from Backstage; anyone else gets the quiet ask, once they've seen the episode.
-  const runs = here.some((h) => h.game.yourRole === "commissioner" || h.game.yourRole === "admin");
+  const runs = here.some((h) => h.yourRole === "commissioner" || h.yourRole === "admin");
   const earlySeen = rows.filter((r) => r.status === "seen" && r.stage === "early").map((r) => r.number);
   const fill = couchId && here.length && !runs && !ro && earlySeen.length && (await couchFillsResults(couchId)) ? { episode: Math.max(...earlySeen) } : null;
   // Each episode you've seen with its GIFs (only through your mark: seasonGifs reads nothing past it).
@@ -212,10 +271,108 @@ export async function seasonEpisodes(user: SessionUser, seasonId: string, couchI
     reveal: due.reveal,
     waiting,
     final: due.final,
-    stillIn: view ? view.castaways.filter((c) => c.status !== "eliminated").length : null,
+    stillIn,
     toAir: count === null || highest < count ? { from: highest + 1, to: count } : null,
     fill,
   };
+}
+
+// The episodes read through cards (docs/PLAN-settle-once.md step 3, "a game's page, the reveal and `episodes`"; CARDS_EPISODES): a card's
+// `episodes` part (cards.ts HomeList) keeps what the read takes of a game at a seat and mark, and the episodes seen go in the card's
+// column. Read today's way, the card saying so or the read: a game at its own pace, in stages, a part that failed, no card, a listing that
+// says otherwise. Today's way is today's code (gamesHere with `only` set to those games); the merge over them all is episodesFrom.
+
+/** What the episodes read takes of a game at one seat and mark, besides its episodes seen (cards.ts HomeList `episodes`). */
+export interface EpisodesPart {
+  /** Read today's way, never from the card: "pace", a game at its own pace (the listing readies a sport's such game before it reads your
+   *  mark); "stages", a game in stages (its standing reads your account's mark on its stages' seasons: standingHere); "failed", making it
+   *  failed (logged). */
+  today: "pace" | "stages" | "failed" | null;
+  /** Weekly Calls or Weekly Bingo, which the read leaves out. */
+  skip: boolean;
+  /** The listing's type and kind the lines were made with: the read reads the game today's way where its listing says otherwise. */
+  made: { gameType: string; gameName: string } | null;
+  moments: boolean;
+  catchingUp: boolean;
+  /** Its results as the walked state has them (cards.ts resultsOf: stagedOf's). */
+  results: { latest: number; stages: Record<string, "early" | "final"> };
+  stillIn: number | null;
+}
+
+/**
+ * A card's part for the episodes read (cards.ts homeList), for one seat at one mark (null: everything): from the state as stored, and the
+ * game readied and walked (`ready`, shared with the other parts that read it so), as todayItem takes it of a game read in full. The
+ * episodes seen go back as their JSON, for the card's column.
+ */
+export async function episodesCard(
+  leagueId: string,
+  state: LeagueState,
+  seat: string,
+  mark: number | null,
+  o: { gameType: string; gameName: string; name: string; ready: () => Promise<{ state: LeagueState; answers?: AnswerRow[] }> }
+): Promise<{ part: EpisodesPart; seen: string | null; caught: boolean }> {
+  const pieces = StateLogic.piecesOf(state);
+  const made = { gameType: o.gameType, gameName: o.gameName };
+  const part: EpisodesPart = { today: null, skip: false, made, moments: pieces.scores === "moments", catchingUp: false, results: { latest: 0, stages: {} }, stillIn: null };
+  if (pieces.hasCalls || pieces.hasBingo) return { part: { ...part, skip: true }, seen: null, caught: false };
+  const today = StateLogic.GhostLogic.ownPace(state) ? "pace" : StateLogic.StageLogic.on(state) ? "stages" : null;
+  if (today) return { part: { ...part, today }, seen: null, caught: false };
+  let caught = false;
+  const walked = await o.ready();
+  const ref: GameRefIn = { leagueId, name: o.name, gameType: o.gameType, gameName: o.gameName, yourRole: null, solo: null };
+  const h = todayItem({ game: { leagueId, yourRole: null } as Game, ref, state: walked.state, playerId: seat, mark, userOf: () => null, ...(walked.answers ? { answers: walked.answers } : {}) }, () => (caught = true));
+  const seen = await h.seen();
+  const stillIn = await h.stillIn();
+  return { part: { ...part, catchingUp: h.catchingUp, results: resultsOf(walked.state), stillIn }, seen: JSON.stringify(seen), caught };
+}
+
+/**
+ * The episodes read through cards (seasonEpisodes' answer): your games on the season, each from its card, or read in full today's way
+ * (gamesHere with `only` set to them): those at their own pace first (the listing readies a sport's such game before it reads your mark),
+ * then the others the cards say; then today's merge over them all, in the listing's order.
+ */
+export async function seasonEpisodesViaCards(user: SessionUser, seasonId: string, couchId: string | null, via: GamesVia): Promise<SeasonEpisodes> {
+  const games = (async () => {
+    const { list, paced } = await listedOnly(user, seasonId, couchId);
+    const first = paced.size ? await gamesHere(user, seasonId, couchId, null, paced) : null;
+    const rest = list.filter((g) => !paced.has(g.leagueId));
+    const { seat, seen, wants } = await wantsHere(user, seasonId, rest, via);
+    const cards = await episodesCards(wants, { readOnly: via.readOnly });
+    const carded = new Map<string, EpisodesGame>();
+    for (const g of rest) {
+      const mine = seat.get(g.leagueId);
+      const c = mine ? cards.get(`${g.leagueId}|${mine.playerId}`) : undefined;
+      const p = c?.list.episodes;
+      if (!mine || !c || !p || p.today || !p.made || p.made.gameType !== g.gameType || p.made.gameName !== g.gameName) continue;
+      // This read's own copy: the merge adds to the episodes it's given.
+      const column = !p.skip && c.view ? (JSON.parse(c.view) as CardColumn) : null;
+      if (!p.skip && !column?.episodes) continue;
+      const episodes = (column?.episodes ?? []) as EpisodeSeen[];
+      carded.set(g.leagueId, {
+        leagueId: g.leagueId,
+        yourRole: g.yourRole,
+        skip: p.skip,
+        moments: p.moments,
+        catchingUp: p.catchingUp,
+        staged: { latest: p.results.latest, stage: (n) => p.results.stages[n] ?? null },
+        seen: async () => episodes,
+        stillIn: async () => p.stillIn,
+      });
+      via.where?.set(g.leagueId, `game=${g.leagueId} seat=${mine.playerId} mark=${c.mark === ALL ? "all" : c.mark}`);
+    }
+    const todays = new Set(rest.filter((g) => seat.has(g.leagueId) && !carded.has(g.leagueId)).map((g) => g.leagueId));
+    const then = todays.size ? await gamesHere(user, seasonId, couchId, null, todays) : null;
+    const read = new Map([...(first?.here ?? []), ...(then?.here ?? [])].map((h) => [h.game.leagueId, h]));
+    const all: EpisodesGame[] = [];
+    for (const g of list) {
+      const h = read.get(g.leagueId);
+      const c = carded.get(g.leagueId);
+      if (h) all.push(todayItem(h));
+      else if (c) all.push(c);
+    }
+    return { seen, all };
+  })();
+  return episodesFrom(user, seasonId, couchId, null, games);
 }
 
 /** Playing nothing here: each episode of the season's results up to your mark, who went home and what happened (the facts

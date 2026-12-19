@@ -196,6 +196,42 @@ async function checkCards(c, check, note = () => {}) {
   await moves("a trivia question", () => c.query(`INSERT INTO trivia_questions (season_id, made_after, episode, kind, question, options, answer, source, status) VALUES ($1, 1, 1, 'text', 'zt', '[]', 'zt', 'zt', 'live')`, [at.season]), 1, [season]);
   await moves("a trivia question dropped", () => c.query("UPDATE trivia_questions SET status = 'dropped' WHERE season_id = $1", [at.season]), 1, [season]);
   await moves("a trivia question saved unchanged", () => c.query("UPDATE trivia_questions SET status = status WHERE season_id = $1", [at.season]), 0, [season]);
+  // 0481: a flag on a question (its key leaves out one an admin pulled), and whether its flagger is an admin.
+  if (await c.query("SELECT 1 FROM pg_trigger WHERE tgname = 'cards_bump' AND tgrelid = 'trivia_flags'::regclass").then((r) => r.rowCount)) {
+    const q = (await c.query("SELECT id FROM trivia_questions WHERE season_id = $1 LIMIT 1", [at.season])).rows[0].id;
+    await moves("a trivia question flagged", () => c.query("INSERT INTO trivia_flags (question_id, user_id) VALUES ($1, $2)", [q, at.user]), 1, [season]);
+    await moves("a flag's time rewritten", () => c.query("UPDATE trivia_flags SET flagged_at = now() + interval '1 minute' WHERE question_id = $1", [q]), 0, [season]);
+    await moves("its flagger made an admin", () => c.query(`UPDATE "user" SET role = 'admin' WHERE id = $1`, [at.user]), 1, [season]);
+    await moves("its flagger's role saved unchanged", () => c.query(`UPDATE "user" SET role = role WHERE id = $1`, [at.user]), 0, [season]);
+    await moves("its flagger no longer an admin", () => c.query(`UPDATE "user" SET role = NULL WHERE id = $1`, [at.user]), 1, [season]);
+    await moves("a flag taken back", () => c.query("DELETE FROM trivia_flags WHERE question_id = $1", [q]), 1, [season]);
+  } else note("migration 0481 not applied here: trivia flags not checked");
+  // 0482: a trivia round played (a game's sheet asks nothing of a round its seat's account has played: answers.ts playedOf), a show's
+  // format (a season with no rulebook reads its blocks), a rulebook a game points at by rulebook_id (a couch's shared one), a season
+  // added to the show or taken from it (db/rulebooks.js defaultNewMoments counts them).
+  const has0482 = !!(await c.query("SELECT 1 FROM pg_trigger WHERE tgname = 'cards_bump' AND tgrelid = 'trivia_plays'::regclass").then((r) => r.rowCount));
+  if (has0482) {
+    const play = (week, user = at.user) =>
+      c.query("INSERT INTO trivia_plays (user_id, show_id, week, season_id, score, questions, answers, round) VALUES ($1, $2, $3, $4, 1, 1, '{}', 'zt')", [user, at.show, week, at.season]);
+    await moves("a trivia round played", () => play("2099-01-01"), 1, [game]);
+    await moves("a trivia round's answers", () => c.query(`UPDATE trivia_plays SET answers = '{"zt": 1}' WHERE user_id = $1 AND week = '2099-01-01'`, [at.user]), 1, [game]);
+    await moves("a trivia round's time rewritten", () => c.query("UPDATE trivia_plays SET played_at = now() + interval '1 minute' WHERE user_id = $1 AND week = '2099-01-01'", [at.user]), 0, [game]);
+    await moves("a trivia round taken back", () => c.query("DELETE FROM trivia_plays WHERE user_id = $1 AND week = '2099-01-01'", [at.user]), 1, [game]);
+    if (other) await moves("a trivia round played", () => play("2099-01-08"), 0, notOther);
+    const fmt = `zt-f-${w.tag}`;
+    const was = (await c.query("SELECT format FROM shows WHERE id = $1", [at.show])).rows[0].format;
+    await c.query("INSERT INTO show_formats (id, name, proposal) VALUES ($1, 'zt', '{}')", [fmt]);
+    await c.query("UPDATE shows SET format = $2 WHERE id = $1", [at.show, fmt]);
+    await moves("its show's format", () => c.query("UPDATE show_formats SET name = name || ' zt' WHERE id = $1", [fmt]), 1, [season]);
+    await moves("its show's format touched", () => c.query("UPDATE show_formats SET updated_at = now() + interval '1 minute' WHERE id = $1", [fmt]), 0, [season]);
+    await c.query("UPDATE shows SET format = $2 WHERE id = $1", [at.show, was]);
+    if (other) {
+      const book = (await c.query("SELECT id FROM rulebooks WHERE season_id = $1 AND league_id IS NULL ORDER BY created_at LIMIT 1", [at.season])).rows[0].id;
+      await c.query("UPDATE leagues SET rulebook_id = $2 WHERE id = $1", [other, book]);
+      await moves("a rulebook a game points at", () => c.query("UPDATE rulebooks SET name = name || ' zt' WHERE id = $1", [book]), 1, [otherGame]);
+      await moves("a rulebook a game points at, touched", () => c.query("UPDATE rulebooks SET updated_at = now() + interval '1 minute' WHERE id = $1", [book]), 0, [otherGame]);
+    }
+  } else note("migration 0482 not applied here: trivia plays, formats, shared rulebooks and a show's seasons not checked");
   await moves("an outside number", () => c.query("INSERT INTO outside_numbers (season_id, episode, source, what, after_days, value, read_at) VALUES ($1, 1, 'tvmaze', 'rating', 7, 8.1, now())", [at.season]), 1, [season]);
   await moves("an outside number read again", () => c.query("UPDATE outside_numbers SET read_at = now() + interval '1 minute' WHERE season_id = $1", [at.season]), 0, [season]);
 
@@ -244,6 +280,15 @@ async function checkCards(c, check, note = () => {}) {
   await remade("a show renamed to the slug a game names", newSlug, null, () => c.query("UPDATE shows SET slug = $2 WHERE id = $1", [at.show, `${w.slug}-renamed`]));
   await c.query("UPDATE shows SET slug = $2 WHERE id = $1", [at.show, w.slug]);
   await remade("a season deleted", laterSeason, third, () => c.query("DELETE FROM show_seasons WHERE id = $1", [third]));
+  // 0482: a season added to the show, or taken from it, moves its other seasons.
+  let seventh;
+  if (has0482) {
+    await moves("a season added to its show", async () => {
+      seventh = (await c.query("INSERT INTO show_seasons (show_id, season_number) VALUES ($1, 7) RETURNING id", [at.show])).rows[0].id;
+      w.extraSeasons.push(seventh);
+    }, 1, [season]);
+    await moves("a season taken from its show", () => c.query("DELETE FROM show_seasons WHERE id = $1", [seventh]), 1, [season]);
+  }
 
   // A write that moves several versions moves them in one order, as it commits: games, then seasons, then the person, each by id,
   // whatever order its statements and their rows came in. Two writes that move the same ones then take them in the same order, so
@@ -285,6 +330,38 @@ async function checkCards(c, check, note = () => {}) {
     await c.query("UPDATE league_memberships SET results_seen_through = COALESCE(results_seen_through, 0) + 1 WHERE league_id = $1 AND user_id = $2", [w.third, runner]);
     await c.query("INSERT INTO episode_calls (user_id, season_id, episode, question, answer) VALUES ($1, $2, 997, 'zt', 'a')", [runner, at.season]);
   });
+  // 0481: someone who flagged questions on two seasons made an admin: both seasons, in order.
+  if (await c.query("SELECT 1 FROM pg_trigger WHERE tgname = 'cards_bump_role'").then((r) => r.rowCount)) {
+    const flagged = (
+      await c.query(
+        `INSERT INTO trivia_questions (season_id, made_after, episode, kind, question, options, answer, source, status)
+         SELECT s, 1, 1, 'text', 'zt order', '[]', 'zt', 'zt', 'live' FROM unnest($1::uuid[]) s RETURNING id`,
+        [[w.season2, at.season]]
+      )
+    ).rows.map((r) => r.id);
+    for (const q of flagged) await c.query("INSERT INTO trivia_flags (question_id, user_id) VALUES ($1, $2)", [q, runner]);
+    await inOrder("a flagger made an admin (the seasons of their flags)", () => c.query(`UPDATE "user" SET role = 'admin' WHERE id = $1`, [runner]));
+  }
+  // 0482: a trivia round played by someone in three games; a show's format (its seasons); a rulebook three games point at (the games,
+  // then its season); a season added to a show (its seasons).
+  if (has0482) {
+    await inOrder("a trivia round played by someone in three games", () =>
+      c.query("INSERT INTO trivia_plays (user_id, show_id, week, season_id, score, questions, answers, round) VALUES ($1, $2, '2099-02-01', $3, 1, 1, '{}', 'zt')", [runner, at.show, at.season])
+    );
+    const fmt = `zt-g-${w.tag}`;
+    await c.query("INSERT INTO show_formats (id, name, proposal) VALUES ($1, 'zt', '{}')", [fmt]);
+    const was = (await c.query("SELECT format FROM shows WHERE id = $1", [at.show])).rows[0].format;
+    await c.query("UPDATE shows SET format = $2 WHERE id = $1", [at.show, fmt]);
+    await inOrder("a show's format (its seasons)", () => c.query("UPDATE show_formats SET name = name || ' zt' WHERE id = $1", [fmt]));
+    await c.query("UPDATE shows SET format = $2 WHERE id = $1", [at.show, was]);
+    const book = (await c.query("SELECT id FROM rulebooks WHERE season_id = $1 AND league_id IS NULL ORDER BY created_at LIMIT 1", [at.season])).rows[0].id;
+    await c.query("UPDATE leagues SET rulebook_id = $2 WHERE id = ANY($1::uuid[])", [w.games, book]);
+    await inOrder("a rulebook three games point at (the games, then its season)", () => c.query("UPDATE rulebooks SET name = name || ' zt' WHERE id = $1", [book]));
+    await inOrder("a season added to a show (its seasons)", async () => {
+      const id = (await c.query("INSERT INTO show_seasons (show_id, season_number) VALUES ($1, 8) RETURNING id", [at.show])).rows[0].id;
+      w.extraSeasons.push(id);
+    });
+  }
   await inOrder("a seat moved to another game (both games, then the person)", () => c.query("UPDATE league_memberships SET league_id = $2 WHERE league_id = $1 AND user_id = $3", [at.league, other, at.user]));
 
   // A write rolled back to a savepoint takes its moves with it (a transaction's own setting is rolled back with it); one in a savepoint

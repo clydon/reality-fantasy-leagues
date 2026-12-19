@@ -562,14 +562,56 @@ seenThrough, which moves a follow that keeps up by itself (keep-up.ts advanceAut
 would write, so nothing wrong lands, but the admin's look isn't the read only look the desk promises. Give the stamps and seenThrough a
 read only way (worked out in memory, never written) and pass it from every route that reads as someone: Home first, then each screen
 that moves to cards. A check in cards-misses.js beside its read-only look: a game with a role to deal and a host's card due, and a
-follow that keeps up, written nothing. [S · server]
+follow that keeps up, written nothing. Weighed by the cards lane (2026-12-18) and left: not small. A secret role's deal is random and
+written the first time anyone looks, so a read only look either shows it not dealt yet (the person's own next look deals it) or deals one in
+memory that the person won't get; the host's cards and twists the same; that choice is the desk's, and it reaches four modules. [M · server]
 
-**506. home-cards.ts copies two of today's move builders line for line** (found 2026-12-18 by the fifth review of PLAN-settle-once step
-3). `callMovesOf` and `sheetMovesOf` restate calls.ts `weeklyCallMoves` and answers.ts `questionMoves` over a card instead of a state,
-so a change to either today's builder that isn't made in its copy shows on Home only once CARDS_HOME is `on` (the shadow would log it
-as `[cards] differs`). **Due before CARDS_HOME is ever `on`:** split each builder into what it reads of a game (a state or a card) and
-what it makes of that, both reads sharing the making, and prove it against today's code on its own (cards-proof.js at every mark, and
-the shadow's), not with Home's proof (1). Left on purpose for the release of Home's shadow. [S · server]
+**507. The hub reads Weekly Calls and Weekly Bingo games today's way, not from cards** (found 2026-12-18 by the cards lane, PLAN-settle-once
+step 3's hub audit). A talk show's calls, and a bingo card whose squares come from the bank, are settled by what everyone on the couch
+says (calls.ts saysOn: episode_call_says and bingo marks, by couch_members, only from those who follow the show openly and have seen the
+episode) and by whether anyone else on the couch shares the show (othersSharing). 0480 moves only the games the one who said it, or
+followed, plays: someone on the couch who doesn't play a Weekly Calls game can change its standing without moving its card. So the
+hub's card says `today: "calls"` for such a game and the hub works it out as it does now (no game plays Weekly Calls on production;
+bingo games would pay today's cost on the hub). To move them: a trigger that also moves the couch's games on that season when a couch
+member's say, bingo mark or follow changes (a couch's games on a season by its members: one more `cards_bump_leagues`, in 0480's order),
+weighed against how often follows move (every reveal); then drop "calls" from hub-standing.ts's `today`. [S · server]
+
+**508. Sports results read a game at its own pace today's way, not from cards** (found 2026-12-18 by the cards lane, PLAN-settle-once
+step 3's sports results audit). A game at its own pace isn't over, and its table's squares are provisional, until every seat still
+in it has played to the end: gameView reads each seat's mark (own-pace-seats.ts paceMarks, each holder's seenThrough), which reads
+their spoiler settings (user_settings' results straight away and hidden sports scores) and the sports games they've shown
+(sports_shown), and the clock (a game begun that they haven't shown; a shown game counts for 60 days). 0480 moves only that person
+for those, never the games they play, so someone else revealing could leave your card saying the game's still on. And today's read
+readies such a game (sport-pace.ts: its seats moved on as the next game starts) before it reads your mark. So its card says
+`today: "pace"` (sports/results.ts SportCard) and the read reads it today's way, first. To move them: 0482 triggers moving the games a
+person plays when their results settings change (all their games) or they show a sports game (their games on the seasons it's on),
+weighed against how often people show a score (each tap of Show, on a game night); a moment in the card for the 60 days; then the
+read order (pace games readied before marks). One such game on the copy of production, none at strict pace. [S · server]
+
+**509. The measured visit never reads sports results** (found 2026-12-18 by the cards lane, PLAN-settle-once step 3's sports results).
+`cpu-cost.js visit`'s people play no sports game of their own, so Home never asks `/api/sports/results` (its lower part, Your sports
+games) and the slate step reads only a league's pages: `CARDS_SPORTS` can't move the visit's numbers, and its ceilings can't catch a
+change that makes the screen dearer. Give one of the visit's people a game on nfl-slate-fixture.js's slate (a Pick'em of a week
+with its finals, say) and its results page in the slate step, then rewrite the ceilings once, against today's code. [S · check]
+
+**512. A card's making now makes every screen's part that's on, the Games tab's view the heaviest** (noticed 2026-12-18 by the cards lane,
+PLAN-settle-once step 3's Games tab). With `CARDS_GAMES` not off, a Home or hub miss also makes the game's whole view for its seat
+(readViewWithCalls: its calls or answers, the sheet, the lead), as partsFor says (a screen that's on gets its part on any miss). Warm
+looks don't see it (the visit's Home: 704 and 531 ms off and on, the machine's swing), but the first look after results makes every
+seat's view. Measure Home's cold miss with every screen on (`cpu-cost.js visit --cold`) before switching CARDS_GAMES on; if it shows,
+make a screen's part only for its own miss and let the others' looks make theirs. **Measured 2026-12-18** (the cards lane, with
+`episodes` and a game's page on too: HOSTING.md): the cold visit with every screen's cards on opens Home in 609 ms and 199 KB (563 ms
+warm), against 3,094 ms and 613 KB with every screen's cards off. It doesn't show on the visit's world (about 60 short games, most of them
+over); production's busier seasons are the shadow's to watch, so this stays open until a week of `CARDS_GAMES=shadow` says the same. [S · server]
+
+**513. The reveal's beats read each game as it was before the reveal wrote** (noticed 2026-12-18 by the cards lane, PLAN-settle-once step 3's
+reveal design; left alone: it changes no card, and it's today's answer). season-episodes.ts revealSeason reads your games in full
+(gamesHere), moves your mark in each (reveal.ts markRevealed), then reads them again for the beats; but both reads are in one request, and
+readHere keeps each game's read for the request (request-once, `here:<user>:<league>:<live>`), so the second gets the first's states.
+Your mark there is read again (seatsIn), so the beats are at the new mark; what's stale is anything markRevealed wrote into the state: a
+late joiner's `lateJoin.seenThrough` (and with it markFor's catchingUp and the beats' view of who's caught up), and whatever reveal.ts
+moves for its linked games. Whoever owns the reveal: say whether the second read should skip request-once (a key with the mark, or a
+read after the writes outside it), and prove it with a late joiner revealing the episode that catches them up. [S · server]
 
 **486. The spec doesn't know two settings real games have.** game-spec.test.js ("every league in the local database round-trips through its
 spec") fails on a copy of production: `settings.about` and `settings.aboutOf` (a typed game's own sentence, game-rules.ts) are in neither
@@ -2924,6 +2966,21 @@ longer depends on the wiki.)
 
 ## Closed since the cleanup
 
+- **510** closed, not built (2026-12-18, the cards lane): a watcher's page (couchOthers' `only`), `others=1` (the castaway sheet's couch
+  games) and `ahead=blind` stay today's way. Each is asked by an act few take and fewer repeat before the game changes (on the copy of
+  production, 2 people hold every seatless couch-game pair, and 3 games are at their own pace), so a card would cost what today's read
+  costs and serve only a second open; and each needs a card of its own (the read-only view reads the viewer's own calls and, in stages,
+  the viewer's mark on another season; `ahead=blind` is a third view). Reopen if the shadow or production's request log shows them asked
+  often (PLAN-settle-once, "3, as built for a game's page and `episodes`", Since).
+- **511** done (2026-12-18, the cards lane): cards.ts `dropOldViews` lets go of the column (the Games tab's view and the episodes seen)
+  of final cards made more than 30 days ago, once a day on a production server after a making's keep; the Games tab, a game's page and
+  `episodes` then miss and make the card again (needsColumn), Home and the others still hit its list. cards-misses.js proves the drop,
+  the miss and the remake, and that a card without its column is never served to a screen that needs it (PLAN-settle-once, "3, as built
+  for a game's page and `episodes`", Since).
+- **506** done (2026-12-18, the cards lane): home-cards.ts no longer copies today's move builders. calls.ts `callMoves`,
+  answers.ts `sheetMoves` and still-asking.ts `stillAskingOf` make the moves from what a game says of itself (a state's readers or a card's),
+  shared by today's read and the cards read, and a card's list is made by the same readers (`hasCalls`, `finaleOn`, `askedAsCalls`,
+  `askOfState`). Proven against the code before it: PLAN-settle-once step 3, "BACKLOG 506".
 - 448 done (2026-12-08): E3's bugs. Own pace's lock words say "Until you start watching" (game page, sheet and its footer, Save toast, strip); a seat behind in a game played together sees the lineup open ahead of its locked week, with a door that asks before showing who's still in (the user's pick: GameView.ahead, `games?only=&ahead=1`, dock.tsx AheadRow, the Start card's plate); the blind draft keeps your unlocked picks across Back; the Draft room's address sends you to the blind draft open. "autoFill never fills" was the driver's own clock (fixed there). Confirmed: six seasons replayed, every check passes (.ui-atlas/e2e/play-confirmed/).
 - 446 done (2026-12-08): Just me is a way of playing (nobody new joins, Start tells nobody); a lock weeks away keeps its date on the strip and dock (lockTime); an Other stepper lands on its step's multiples (a race to 60).
 - **400** done (2026-12-05): ChatGPT walled off the bot's automated browser from 01:08 UTC; a session copied in from the PC didn't take, a

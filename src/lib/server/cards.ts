@@ -6,19 +6,33 @@ import { draftSoonOf, type DraftSoon } from "@/lib/game/draft-soon";
 import { weekProgress, type WeekProgress } from "@/lib/game/game-view";
 import { stagedOf } from "@/lib/game/results-due";
 import type { LeagueState } from "@/lib/game/types";
-import { ownKindOf } from "@/lib/sports/own-calls";
 import { keepsAnswers } from "./answer-points";
+import { askedAsCalls, finaleOn } from "./answers";
 import { stampAirTimes } from "./air-times";
+import { hasCalls } from "./calls";
 import { versionsGeneration, versionsOn } from "./card-switch";
 import { pool } from "./db";
 import { oneAtATime, settleLeague } from "./league-read";
 import { leagueStates } from "./league-states";
+import { EVERYTHING } from "./guard";
+import { HttpError } from "./http-error";
+import { movesOf, standingAt, type HubStanding } from "./hub-standing";
 import { frozenForChecks } from "./request-once";
+import { DEFAULT_RUNTIME_MIN, finalAtOf, LOOKAHEAD_MS, seasonSchedules, type SeasonSchedule } from "./schedule";
+import { askOfState } from "./still-asking";
+import { sportCard, type SportCard } from "./sports/results";
+import { stampedLeague } from "./league-read";
+import { gamesCard, lateOf, liveAt, standingHere, type GamesPart } from "./season-games";
+import { episodesCard, type EpisodesPart } from "./season-episodes";
+import type { AnswerRow } from "./answer-points";
+import { once } from "./request-once";
+import { gameName } from "./league-season";
+import { kindOf } from "@/lib/game/spans";
 
 // Cards (docs/PLAN-settle-once.md step 3): what one game says to one seat at one mark, kept with the versions of what it was made from
 // (migration 0480: the game's, its season's), so a look reads the answer instead of reading the game in full and working it out again.
 // A card is served while its versions still match, its next moment (`next_at`, the clock) is still to come and what made it (the engine
-// hash) is still what's running, or it's final. Anything else is a miss, made the way today's reads make it and kept:
+// hash) is still what's running, or, to Home alone, it's final. Anything else is a miss, made the way today's reads make it and kept:
 //   - the game settled first (league-read.ts settleLeague: a waiver week's step, a draw, the bots, the next episode: whatever readyLeague
 //     does on a look), so whatever is due is still done at the next look once looks read cards;
 //   - its parts made by the same engine calls today's routes make, on the state as they read it (with air times stamped, or not);
@@ -29,16 +43,18 @@ import { frozenForChecks } from "./request-once";
 //   - the viewer's own parts (their role, who holds a shared seat with them, a public pool's people) are added on the read, never kept.
 //
 // A seat is the player's id ('' for someone with no seat); a mark is what it's seen through (ALL: everything as it comes). The first part
-// moved over is Home's (its moves, progress and results due: home-cards.ts); a card's `list` holds what a list of games needs of it.
+// moved over is Home's (its moves, progress and results due: home-cards.ts), the second the hub's (each game's standing and Couch
+// points' moves: couch-hub.ts, `hub`). A card's `list` holds what each screen needs of it, all made on any miss, whichever screen asked:
+// Home asks at its seat's own mark (dueMoves'), the hub at the season's (seenThrough's), usually the same card.
 
 /** The mark of someone who sees everything as it comes. */
 export const ALL = 9999;
 
 /**
  * Bumped by hand when a fix changes what old cards say (as compare-totals.js is used): every card and kept mark (marks.ts) is made
- * again, final ones too. Kept and compared on its own: a final card is served whatever engine made it, never whatever format.
+ * again, final ones too. Kept and compared on its own: a final card is served to Home whatever engine made it, never whatever format.
  */
-export const CARDS_FORMAT = 1;
+export const CARDS_FORMAT = 5;
 
 /** What made the cards and marks this server makes: the build's hash of the code (scripts/cards-engine.js, put in CARDS_ENGINE by
  *  next.config.ts at the build; under `next dev`, when the server started, so an edit to the engine keeps older cards until a restart).
@@ -46,12 +62,20 @@ export const CARDS_FORMAT = 1;
 export const ENGINE = process.env.CARDS_ENGINE || "unbuilt";
 
 const SIX_HOURS = 6 * 3600_000;
+/** How soon a card one of whose parts threw is made again (homeList): a database blip heals, and a part that throws every time costs a
+ *  making every ten minutes, not one a look. */
+const PART_RETRY_MS = 10 * 60_000;
 const MEMORY = 2000;
+/** The Games tab's views remembered (12 to 35 KB of JSON each: a few MB at most on a 1 GB machine). */
+const VIEWS = 200;
+/** How long a finished game's card keeps its column (dropOldViews), in days. */
+const VIEW_DAYS = 30;
 
 /** What Home needs of a game for one seat at one mark (home-cards.ts reads it). */
 export interface HomeList {
-  /** The seat's late join, which decides its mark (due-moves.ts): its first episode, or null. */
-  lj: { start: number | null } | null;
+  /** The seat's late join, which decides its mark (due-moves.ts; season-games.ts markFor, the sports results'): its first episode and
+   *  whether it's catching up, or null. */
+  lj: { start: number | null; catchingUp: boolean } | null;
   /** Its moves (actionItems), and with the results item whoever runs it sees, where that differs. */
   moves: ActionItem[];
   movesRun?: ActionItem[];
@@ -78,6 +102,39 @@ export interface HomeList {
   progress: { weekly: boolean; of: WeekProgress | null; holders: Record<string, string[]> };
   /** Its results: the last episode with any, and each episode's stage. */
   results: { latest: number; stages: Record<string, "early" | "final"> };
+  /** The hub's (couch-hub.ts). Made only while CARDS_HUB isn't off, or for the hub's own miss (parts): absent, the hub's look is a miss. */
+  hub?: HubPart;
+  /** The sports results' (sports/results.ts), for a game on a sport's season; else null. Made only while CARDS_SPORTS isn't off, or for
+   *  the sports results' own miss: absent, their look is a miss. */
+  sport?: SportCard | null;
+  /** The Games tab's, the archive's and a game's page's (season-games.ts gamesCard), for a seat; null for none. Made only while CARDS_GAMES
+   *  or CARDS_PAGE isn't off, or for their own miss: absent, their look is a miss. The game's whole view is in the card's column
+   *  (game_cards.view's `games`), never in the list. */
+  games?: GamesPart | null;
+  /** The episodes read's (season-episodes.ts episodesCard), for a seat; null for none. Made only while CARDS_EPISODES isn't off, or for
+   *  its own miss. The episodes seen are in the card's column (game_cards.view's `episodes`). */
+  episodes?: EpisodesPart | null;
+}
+
+/** A card's own column (game_cards.view), as JSON: the Games tab's view (without the listing's fields) and the episodes seen, each where
+ *  its part says it's carded. Each read parses its own copy. */
+export interface CardColumn {
+  games?: Record<string, unknown>;
+  episodes?: unknown[];
+}
+
+/** What the hub needs of a game for one seat at one season mark (hub-standing.ts makes it, for today's read too). */
+export interface HubPart {
+  /** Read today's way on the hub, never from the card: "stages", a game in stages (its standing reads its stages' games, a stage on
+   *  another season at the viewer's mark there: answer-points.ts asItStands); "calls", Weekly Calls or Weekly Bingo (a talk show's
+   *  calls, and a bank's bingo squares, are settled by what everyone on the couch says and shares, which moves only the games the one
+   *  who said it plays: BACKLOG 507). Its moves are the card's all the same. "failed": making the part failed (logged): the game is
+   *  read today's way, moves too, as if it had no card, and the card is kept for the other screens all the same. */
+  today: "stages" | "calls" | "failed" | null;
+  /** Its standing at the card's mark (null: read today's way, or making it failed, logged as the hub logs it: the hub leaves it out). */
+  standing: HubStanding | null;
+  /** Couch points' moves its state keeps: each account on a seat, in the order they first moved, with the times of their moves. */
+  moves: [string, number[]][];
 }
 
 /** A card asked for: the game, the seat, and the mark that seat reads it at, given the seat's late join (it's in the game's state). */
@@ -90,32 +147,79 @@ export interface Want {
 export interface Got {
   mark: number;
   list: HomeList;
+  /** The card's column (game_cards.view: CardColumn's JSON), for a screen that reads it (COLUMN); null where it has none. */
+  view?: string | null;
   /** Made on this read (a miss), not served from a kept card. */
   made: boolean;
 }
 
 // Each server keeps the lists it has served by their card and when it was made, so a read asks the database for a card's list only when
-// it's not one this server has (as league-states.ts does for states): what Neon sends back is mostly versions. One list a game and seat,
-// its latest mark's (a seat moves on, so an older mark is rarely asked again; someone sharing the seat at another mark has theirs read
-// again), MEMORY of them at most (a few MB): the seat least recently kept goes first. Production is a 1 GB machine.
+// it's not one this server has (as league-states.ts does for states): what Neon sends back is mostly versions. A game's seat's lists at
+// its two latest marks, whichever screen asked (the list is the same: the sports review's finding 8; Home and the hub can ask a seat at
+// two marks, its own and the season's; a seat moves on, so an older mark is rarely asked again, and someone sharing the seat at another
+// mark has theirs read again), for MEMORY seats at most (a few MB): the one least recently kept goes first. Production is a 1 GB machine.
+// The cards' columns (the Games tab's views, 12 to 35 KB each, and the episodes seen), bigger, by card in their own memory of VIEWS.
 // Let go whenever whether the versions are on changes (card-switch.ts): a list remembered from before they went off would be served
 // against versions that didn't move while they were.
-const memory = new Map<string, { mark: number; stamp: string; list: HomeList }>();
+const memory = new Map<string, { mark: number; stamp: string; list: HomeList }[]>();
+const views = new Map<string, { stamp: string; view: string }>();
 let memoryOf = versionsGeneration();
-function remember(pair: string, mark: number, stamp: string, list: HomeList) {
+function remember(pair: string, mark: number, stamp: string, list: HomeList, view?: string | null) {
+  const had = (memory.get(pair) ?? []).filter((x) => x.mark !== mark);
   memory.delete(pair);
-  memory.set(pair, { mark, stamp, list: frozenForChecks(list) });
+  memory.set(pair, [{ mark, stamp, list: frozenForChecks(list) }, ...had].slice(0, 2));
   if (memory.size > MEMORY) memory.delete(memory.keys().next().value!);
+  if (view) {
+    const card = `${pair}|${mark}`;
+    views.delete(card);
+    views.set(card, { stamp, view });
+    if (views.size > VIEWS) views.delete(views.keys().next().value!);
+  }
 }
-/** The list this server remembers for a seat at this mark, if it has it. */
-const recall = (pair: string, mark: number) => {
-  const had = memory.get(pair);
-  return had && had.mark === mark ? had : undefined;
+/** What this server remembers of a seat's card at this mark made at `stamp`: its list, and its view if it has that too. */
+const recall = (pair: string, mark: number, stamp: string) => {
+  const had = memory.get(pair)?.find((x) => x.mark === mark);
+  if (!had || had.stamp !== stamp) return undefined;
+  const v = views.get(`${pair}|${mark}`);
+  return { list: had.list, view: v && v.stamp === stamp ? v.view : undefined };
 };
-/** How many lists this server remembers for a game's seat, and in all (the checks'). */
-export const remembered = (leagueId: string, seat: string) => ({ seat: memory.has(pairKey(leagueId, seat)) ? 1 : 0, all: memory.size });
+/** How many lists this server remembers for a game's seat (at any mark), and in all (the checks'). */
+export const remembered = (leagueId: string, seat: string) => ({
+  seat: memory.get(pairKey(leagueId, seat))?.length ?? 0,
+  all: [...memory.values()].reduce((n, xs) => n + xs.length, 0),
+});
 
 const pairKey = (leagueId: string, seat: string) => `${leagueId}|${seat}`;
+/** The screens reading cards. */
+export type Screen = "home" | "hub" | "sports" | "games" | "archive" | "page" | "episodes";
+
+/** Each screen's setting, and the key of its part in a card's list (Home's parts are every card's: its late join decides every mark).
+ *  The Games tab and the archive share theirs (CARDS_GAMES), and a game's page reads it too (CARDS_PAGE); the Games tab, a game's page
+ *  and the episodes read fetch the card's column (COLUMN). */
+const SCREENS: Record<Screen, { flag: string; part: keyof HomeList }> = {
+  home: { flag: "CARDS_HOME", part: "moves" },
+  hub: { flag: "CARDS_HUB", part: "hub" },
+  sports: { flag: "CARDS_SPORTS", part: "sport" },
+  games: { flag: "CARDS_GAMES", part: "games" },
+  archive: { flag: "CARDS_GAMES", part: "games" },
+  page: { flag: "CARDS_PAGE", part: "games" },
+  episodes: { flag: "CARDS_EPISODES", part: "episodes" },
+};
+const COLUMN: ReadonlySet<Screen> = new Set(["games", "page", "episodes"]);
+
+/** Whether a card served to this screen needs its column: the Games tab and a game's page its view where their part is carded, the
+ *  episodes read its episodes seen where its part is carded and the game isn't left out (Weekly Calls, Weekly Bingo). */
+function needsColumn(screen: Screen, list: HomeList): boolean {
+  if (screen === "games" || screen === "page") return !!list.games && list.games.today === null;
+  if (screen === "episodes") return !!list.episodes && list.episodes.today === null && !list.episodes.skip;
+  return false;
+}
+
+/** The parts a card made for this screen's miss has: its own, and each other screen's whose setting isn't off (a screen that's off never
+ *  pays for a part nobody reads; the hub's review, finding 3). A screen turned on later finds its part missing from older cards: a miss. */
+export function partsFor(screen: Screen): Set<Screen> {
+  return new Set((Object.keys(SCREENS) as Screen[]).filter((s) => s === screen || cardsFlag(SCREENS[s].flag) !== "off"));
+}
 
 type Queryable = { query: typeof pool.query };
 
@@ -128,20 +232,26 @@ interface Kept {
   stamp: string;
   lj: HomeList["lj"];
   next_at: Date | null;
-  /** Its versions still match, and it's of this format and this engine made it, or it's final. */
+  /** Its versions still match, it's of this format and this engine made it (or it's final and the asking screen is Home), and it has the
+   *  asking screen's part. */
   current: boolean;
 }
 
-/** These seats' kept cards, each with whether it still holds (the clock aside: `next_at`). A seat's other marks come too. */
-export async function keptCards(pairs: { leagueId: string; seat: string }[], db: Queryable = pool): Promise<Kept[]> {
+/** These seats' kept cards, each with whether it still holds for this screen (the clock aside: `next_at`). A seat's other marks come too.
+ *  A final card outlives the engine that made it for Home alone, whose list is small and read on every visit; every other screen's part
+ *  (the Games tab's whole view, the episodes seen, the hub's and the sports results' standings) is made again after a deploy that changes
+ *  the engine, as a running game's is, rather than served from an older engine for as long as the game is kept (the release review's
+ *  finding 5). The card made again is kept with this engine: one making a finished game's seat and mark, a deploy. */
+export async function keptCards(pairs: { leagueId: string; seat: string }[], db: Queryable = pool, screen: Screen = "home"): Promise<Kept[]> {
   const { rows } = await db.query(
     `SELECT c.league_id, c.seat, c.mark, (extract(epoch FROM c.made_at) * 1000000)::bigint::text AS stamp, c.list->'lj' AS lj, c.next_at,
-            (c.league_v = COALESCE(lv.v, 0) AND c.season_v = COALESCE(sv.v, 0) AND c.format = $4 AND (c.final OR c.engine = $3)) AS current
+            (c.league_v = COALESCE(lv.v, 0) AND c.season_v = COALESCE(sv.v, 0) AND c.format = $4 AND ((c.final AND $6) OR c.engine = $3)
+             AND (c.list -> $5::text) IS NOT NULL) AS current
        FROM unnest($1::uuid[], $2::text[]) AS k(league_id, seat)
        JOIN game_cards c ON c.league_id = k.league_id AND c.seat = k.seat
        LEFT JOIN league_versions lv ON lv.league_id = c.league_id
        LEFT JOIN season_versions sv ON sv.season_id = c.season_id`,
-    [pairs.map((w) => w.leagueId), pairs.map((w) => w.seat), ENGINE, CARDS_FORMAT]
+    [pairs.map((w) => w.leagueId), pairs.map((w) => w.seat), ENGINE, CARDS_FORMAT, SCREENS[screen].part, screen === "home"]
   );
   return rows as Kept[];
 }
@@ -149,67 +259,149 @@ export async function keptCards(pairs: { leagueId: string; seat: string }[], db:
 /** How a read may write. `readOnly`: an admin looking as someone (Act as them): a miss is made of the game as it stands, never settled
  *  first nor kept. Not read only for all that, as today's read isn't: making the card stamps air times (homeList), which deal a secret
  *  role and file a host's card or a twist that's come due (air-times.ts), and their marks are worked out by seenThrough (marks.ts), which
- *  moves a follow that keeps up by itself (keep-up.ts advanceAuto). Making the look truly read only: BACKLOG 505. */
+ *  moves a follow that keeps up by itself (keep-up.ts advanceAuto). Making the look truly read only: BACKLOG 505. A read-only miss makes
+ *  only the asking screen's part (and Home's, which every card has): another screen's would write what that screen's read writes (the
+ *  Games tab's view moves the others' follows through their marks and can file an odds line: sheetOf), which this screen's read never
+ *  wrote, and the card isn't kept for that screen to read anyway (the Games tab's review, finding 1). */
 export interface Reading {
   readOnly?: boolean;
 }
 
+/** Home's cards for these seats (cardsFor). */
+export const homeCards = (wants: Want[], o: Reading = {}) => cardsFor(wants, o, "home");
+
+/** The hub's cards for these seats (cardsFor), each at the season's mark. */
+export const hubCards = (wants: Want[], o: Reading = {}) => cardsFor(wants, o, "hub");
+
+/** The sports results' cards for these seats (cardsFor), each at the seat's mark (season-games.ts markFor). */
+export const sportsCards = (wants: Want[], o: Reading = {}) => cardsFor(wants, o, "sports");
+
+/** The Games tab's cards for these seats (cardsFor), each with its view, at the seat's mark (the sports results' too). */
+export const gamesCards = (wants: Want[], o: Reading = {}) => cardsFor(wants, o, "games");
+
+/** A game's page's cards: the Games tab's (the same view at the same mark). */
+export const pageCards = (wants: Want[], o: Reading = {}) => cardsFor(wants, o, "page");
+
+/** The episodes read's cards for these seats (cardsFor), each with its episodes seen, at the seat's mark (the Games tab's). */
+export const episodesCards = (wants: Want[], o: Reading = {}) => cardsFor(wants, o, "episodes");
+
+/** The archive's cards for these seats (cardsFor), the Games tab's without their views. */
+export const archiveCards = (wants: Want[], o: Reading = {}) => cardsFor(wants, o, "archive");
+
 /**
- * Home's cards for these seats: each served from a kept card that still holds, else made and kept. By league and seat. A game that
+ * A screen's cards for these seats: each served from a kept card that still holds, else made and kept. By league and seat. A game that
  * doesn't exist has none.
  */
-export async function homeCards(wants: Want[], o: Reading = {}): Promise<Map<string, Got>> {
+export async function cardsFor(wants: Want[], o: Reading, screen: Screen): Promise<Map<string, Got>> {
   const out = new Map<string, Got>();
   if (!wants.length) return out;
   if (memoryOf !== versionsGeneration()) {
     memory.clear();
+    views.clear();
     memoryOf = versionsGeneration();
   }
+  // A Games tab card is served with its view (and the episodes read's with its episodes seen), which a card whose part reads the game
+  // today's way doesn't have.
+  const viewed = COLUMN.has(screen);
+  const needsView = (list: HomeList) => needsColumn(screen, list);
   const pairs = [...new Map(wants.map((w) => [pairKey(w.leagueId, w.seat), w])).values()];
   // Which cards hold, without their lists: a seat's other marks (kept a week) and the lists this server has already cost nothing.
-  const rows = await keptCards(pairs);
+  const rows = await keptCards(pairs, pool, screen);
   const now = Date.now();
   const hits = new Map<Want, { mark: number; stamp: string }>();
   for (const w of pairs) {
     const hit = rows.find((r) => r.league_id === w.leagueId && r.seat === w.seat && r.current && (r.next_at === null || new Date(r.next_at).getTime() > now) && w.markOf(r.lj) === r.mark);
     if (hit) hits.set(w, { mark: hit.mark, stamp: hit.stamp });
   }
-  // The lists of the hits this server doesn't have (after a restart, or a card made by another): asked for by card and when it was made.
-  const ask = [...hits].filter(([w, h]) => recall(pairKey(w.leagueId, w.seat), h.mark)?.stamp !== h.stamp);
+  // The lists of the hits this server doesn't have (after a restart, or a card made by another), and the views the Games tab needs that
+  // it doesn't: asked for by card and when it was made.
+  const ask = [...hits].filter(([w, h]) => {
+    const had = recall(pairKey(w.leagueId, w.seat), h.mark, h.stamp);
+    return !had || (needsView(had.list) && !had.view);
+  });
   if (ask.length) {
     const { rows: lists } = await pool.query(
-      `SELECT c.league_id, c.seat, c.mark, (extract(epoch FROM c.made_at) * 1000000)::bigint::text AS stamp, c.list
+      `SELECT c.league_id, c.seat, c.mark, (extract(epoch FROM c.made_at) * 1000000)::bigint::text AS stamp, c.list, CASE WHEN $4 THEN c.view::text END AS view
          FROM unnest($1::uuid[], $2::text[], $3::int[]) AS k(league_id, seat, mark)
          JOIN game_cards c ON c.league_id = k.league_id AND c.seat = k.seat AND c.mark = k.mark`,
-      [ask.map(([w]) => w.leagueId), ask.map(([w]) => w.seat), ask.map(([, h]) => h.mark)]
+      [ask.map(([w]) => w.leagueId), ask.map(([w]) => w.seat), ask.map(([, h]) => h.mark), viewed]
     );
-    for (const r of lists) remember(pairKey(r.league_id, r.seat), r.mark, r.stamp, r.list as HomeList);
+    for (const r of lists) remember(pairKey(r.league_id, r.seat), r.mark, r.stamp, r.list as HomeList, r.view as string | null);
   }
   const missed: Want[] = [];
   for (const w of pairs) {
     const h = hits.get(w);
-    const had = h ? recall(pairKey(w.leagueId, w.seat), h.mark) : undefined;
-    // A card remade between the two reads is a miss this time: its list isn't the one whose versions held.
-    if (!h || !had || had.stamp !== h.stamp) {
+    const had = h ? recall(pairKey(w.leagueId, w.seat), h.mark, h.stamp) : undefined;
+    // A card remade between the two reads is a miss this time: its list isn't the one whose versions held. So is a Games tab card with
+    // no view to serve.
+    if (!h || !had || (needsView(had.list) && !had.view)) {
       missed.push(w);
       continue;
     }
-    out.set(pairKey(w.leagueId, w.seat), { mark: h.mark, list: had.list, made: false });
+    out.set(pairKey(w.leagueId, w.seat), { mark: h.mark, list: had.list, ...(viewed ? { view: had.view ?? null } : {}), made: false });
   }
-  if (missed.length) for (const [k, got] of await makeCards(missed, o)) out.set(k, got);
+  if (missed.length) for (const [k, got] of await madeOnce(missed, o, screen)) out.set(k, got);
+  return out;
+}
+
+/**
+ * The misses made (makeCards), once a request for each game's seat: the show's screen batch asks the Games tab and the episodes read in
+ * one request, and after results land both miss the same cards; the second to ask waits for the first's making (request-once, by game
+ * and seat), which has its part too (partsFor: both settings on). One made without it (its setting was off then) or at another mark is
+ * made again here. One the first making left out (no such game, or its making threw: logged) is left out here too: making it again
+ * would only fail again, twice the work (the review of `episodes` and a game's page, finding 4); a first making that failed whole is
+ * tried again.
+ */
+async function madeOnce(wants: Want[], o: Reading, screen: Screen): Promise<Map<string, Got>> {
+  const out = new Map<string, Got>();
+  const mine: Want[] = [];
+  const theirs: [Want, Promise<Got | undefined | "failed">][] = [];
+  let settle!: (made: Map<string, Got>) => void;
+  let fail!: (e: unknown) => void;
+  const making = new Promise<Map<string, Got>>((res, rej) => {
+    settle = res;
+    fail = rej;
+  });
+  // Never left unhandled: a failure reaches whoever waits on it, and this read's own caller below.
+  making.catch(() => {});
+  for (const w of wants) {
+    let first = false;
+    const got = once(`card-made:${o.readOnly ? "ro" : "rw"}:${pairKey(w.leagueId, w.seat)}`, () => {
+      first = true;
+      return making.then((m) => m.get(pairKey(w.leagueId, w.seat)));
+    });
+    if (first) mine.push(w);
+    else theirs.push([w, got]);
+  }
+  try {
+    settle(mine.length ? await makeCards(mine, o, screen) : new Map());
+  } catch (e) {
+    fail(e);
+    throw e;
+  }
+  for (const [k, got] of await making) out.set(k, got);
+  const again: Want[] = [];
+  for (const [w, p] of theirs) {
+    const got = await p.catch(() => "failed" as const);
+    if (got === undefined) continue;
+    if (got !== "failed" && got.list[SCREENS[screen].part] !== undefined && w.markOf(got.list.lj) === got.mark && (!needsColumn(screen, got.list) || got.view)) out.set(pairKey(w.leagueId, w.seat), got);
+    else again.push(w);
+  }
+  if (again.length) for (const [k, got] of await makeCards(again, o, screen)) out.set(k, got);
   return out;
 }
 
 /** A card to keep, as the insert reads it. */
-export type Keep = { league_id: string; seat: string; mark: number; season_id: string | null; league_v: string; season_v: string; next_at: string | null; final: boolean; list: string };
+export type Keep = { league_id: string; seat: string; mark: number; season_id: string | null; league_v: string; season_v: string; next_at: string | null; final: boolean; list: string; view?: string | null };
 
 /** The misses, made and kept: each league settled once, then each of its seats' cards made from the state it's left in (read only:
  *  neither, `Reading`). */
-async function makeCards(wants: Want[], o: Reading = {}): Promise<Map<string, Got>> {
+async function makeCards(wants: Want[], o: Reading, screen: Screen): Promise<Map<string, Got>> {
   const out = new Map<string, Got>();
   const byLeague = new Map<string, Want[]>();
   for (const w of wants) byLeague.set(w.leagueId, [...(byLeague.get(w.leagueId) ?? []), w]);
   const leagues = [...byLeague.keys()];
+  const parts = o.readOnly ? new Set<Screen>([screen]) : partsFor(screen);
   // Whatever is due, done first (a look today does it), so the card is of the game as the next look leaves it. Never in a deleted game:
   // nobody can see it, so its bots, its next episode, its waivers and its draft's pushes wait (today's reads only read it). Its card is
   // made of it as it stands, as they read it, and a restore moves its version (0480), so the next look after one settles it.
@@ -232,34 +424,18 @@ async function makeCards(wants: Want[], o: Reading = {}): Promise<Map<string, Go
     )
   );
   // Versions before the state: a write landing between them leaves a card with older versions than what it holds, made again next time.
-  const { rows: vs } = await pool.query(
-    `SELECT l.id, ss.id AS season_id, COALESCE((SELECT v FROM league_versions WHERE league_id = l.id), 0)::text AS league_v,
-            COALESCE((SELECT v FROM season_versions WHERE season_id = ss.id), 0)::text AS season_v,
-            EXISTS (SELECT 1 FROM season_events e LEFT JOIN sports_events f ON f.provider = e.provider AND f.league = e.league AND f.event_id = e.event_id
-                     WHERE e.season_id = ss.id AND e.starts_at <= now() AND e.starts_at > now() - interval '12 hours'
-                       AND NOT COALESCE(f.final, false) AND f.called IS NULL AND COALESCE(f.state, 'pre') <> 'post') AS live,
-            ARRAY(SELECT rm.player_id FROM league_memberships rm WHERE rm.league_id = l.id AND rm.role = 'commissioner' AND rm.player_id IS NOT NULL ORDER BY rm.player_id) AS runner_ids,
-            COALESCE((SELECT json_agg(json_build_array(m.player_id, m.user_id) ORDER BY m.seat_slot, m.created_at) FROM league_memberships m
-                       WHERE m.league_id = l.id AND m.player_id IS NOT NULL), '[]') AS holders
-       FROM leagues l LEFT JOIN shows s ON s.slug = l.settings->>'showId'
-       LEFT JOIN show_seasons ss ON ss.show_id = s.id AND ss.season_number::text = l.settings->>'wikiSeason'
-      WHERE l.id = ANY($1::uuid[])`,
-    [leagues]
-  );
+  const vs = await cardContexts(leagues);
   const states = await leagueStates(leagues);
-  const clocks = await seasonClocks([...new Set(vs.map((v) => v.season_id as string | null).filter((id): id is string => !!id))]);
   const keep: Keep[] = [];
   await Promise.all(
-    vs.map(async (v) => {
+    [...vs.values()].map(async (v) => {
       const state = states.get(v.id);
       if (!state) return;
-      const holders: Record<string, string[]> = {};
-      for (const [p, u] of v.holders as [string, string][]) (holders[p] ??= []).push(u);
       for (const w of byLeague.get(v.id) ?? []) {
         const now = Date.now();
         let made: Awaited<ReturnType<typeof homeList>>;
         try {
-          made = await homeList(v.id, state, w.seat, w.markOf, { runnerIds: v.runner_ids ?? [], holders, now, clock: clocks.get(v.season_id) });
+          made = await homeList(v.id, state, w.seat, w.markOf, { ...v.of, now, parts, was: before.get(v.id) });
         } catch (e) {
           // A card that can't be made is left out (logged), as dueMoves leaves out a game it can't read: the others are made and kept.
           // Home then shows nothing of that game's moves, progress or results, where today's read catches what it catches (homeList
@@ -267,14 +443,102 @@ async function makeCards(wants: Want[], o: Reading = {}): Promise<Map<string, Go
           console.error(`[cards] making ${v.id} seat ${w.seat || "-"}:`, e);
           continue;
         }
-        out.set(pairKey(w.leagueId, w.seat), { mark: made.mark, list: frozenForChecks(made.list), made: true });
+        out.set(pairKey(w.leagueId, w.seat), { mark: made.mark, list: frozenForChecks(made.list), view: made.view, made: true });
         if (v.live || !made.kept || unsettled.has(v.id)) continue;
-        keep.push({ league_id: v.id, seat: w.seat, mark: made.mark, season_id: v.season_id, league_v: v.league_v, season_v: v.season_v, next_at: made.nextAt === null ? null : new Date(made.nextAt).toISOString(), final: made.final, list: JSON.stringify(made.list) });
+        keep.push({ league_id: v.id, seat: w.seat, mark: made.mark, season_id: v.season_id, league_v: v.league_v, season_v: v.season_v, next_at: made.nextAt === null ? null : new Date(made.nextAt).toISOString(), final: made.final, list: JSON.stringify(made.list), view: made.view });
       }
     })
   );
-  if (keep.length && !o.readOnly) await keepCards(keep, out);
+  if (keep.length && !o.readOnly) await keepCards(keep, out, pool);
+  if (!o.readOnly) dropDaily();
   return out;
+}
+
+/** A game as a card's making reads it beside its state, with its versions then: whether a sports game on its season is being played,
+ *  and homeList's `o` but the moment. */
+export interface CardContext {
+  id: string;
+  season_id: string | null;
+  league_v: string;
+  season_v: string;
+  live: boolean;
+  of: Omit<CardOf, "now">;
+}
+
+/** What a card's making reads of each of these games beside its state (those that exist), in one read: the checks' too (cards-clock.js). */
+export async function cardContexts(leagueIds: string[]): Promise<Map<string, CardContext>> {
+  const { rows } = await pool.query(
+    `SELECT l.id, l.name, l.settings->>'leagueTypeId' AS type_id, ss.id AS season_id, l.couch_id, l.created_at, l.solo, s.kind = 'sport' AS sport, COALESCE((SELECT v FROM league_versions WHERE league_id = l.id), 0)::text AS league_v,
+            COALESCE((SELECT v FROM season_versions WHERE season_id = ss.id), 0)::text AS season_v,
+            -- A game being played as the sports read knows it (live-lines.ts beingPlayed, within its 8 hours) or nearly: begun in the last
+            -- 12 hours (or with no start, said to be on), and neither kept final with its lines nor over without a final.
+            EXISTS (SELECT 1 FROM season_events e LEFT JOIN sports_events f ON f.provider = e.provider AND f.league = e.league AND f.event_id = e.event_id
+                     WHERE e.season_id = ss.id
+                       AND ((e.starts_at <= now() AND e.starts_at > now() - interval '12 hours') OR (f.starts_at <= now() AND f.starts_at > now() - interval '12 hours')
+                            OR (COALESCE(f.starts_at, e.starts_at) IS NULL AND f.state = 'in'))
+                       AND NOT (COALESCE(f.final, false) AND f.lines IS NOT NULL) AND NOT COALESCE(f.state = 'post' AND NOT COALESCE(f.final, false), false)) AS live,
+            ARRAY(SELECT rm.player_id FROM league_memberships rm WHERE rm.league_id = l.id AND rm.role = 'commissioner' AND rm.player_id IS NOT NULL ORDER BY rm.player_id) AS runner_ids,
+            COALESCE((SELECT json_agg(json_build_array(m.player_id, m.user_id) ORDER BY m.seat_slot, m.created_at) FROM league_memberships m
+                       WHERE m.league_id = l.id AND m.player_id IS NOT NULL), '[]') AS holders
+       FROM leagues l LEFT JOIN shows s ON s.slug = l.settings->>'showId'
+       LEFT JOIN show_seasons ss ON ss.show_id = s.id AND ss.season_number::text = l.settings->>'wikiSeason'
+      WHERE l.id = ANY($1::uuid[])`,
+    [leagueIds]
+  );
+  const clocks = await seasonClocks([...new Set(rows.map((v) => v.season_id as string | null).filter((id): id is string => !!id))]);
+  const out = new Map<string, CardContext>();
+  for (const v of rows) {
+    const holders: Record<string, string[]> = {};
+    for (const [p, u] of v.holders as [string, string][]) (holders[p] ??= []).push(u);
+    out.set(v.id, {
+      id: v.id,
+      season_id: v.season_id,
+      league_v: v.league_v,
+      season_v: v.season_v,
+      live: v.live,
+      of: {
+        runnerIds: v.runner_ids ?? [],
+        holders,
+        clock: v.season_id ? clocks.get(v.season_id) : undefined,
+        seasonId: v.season_id,
+        couchId: v.couch_id,
+        since: new Date(v.created_at).getTime(),
+        sport: v.sport ? { solo: v.solo ?? null } : null,
+        name: v.name,
+        solo: v.solo ?? null,
+        // As the listing names its kind (show-space.ts games): a sport's by the name it was given, a show's by its type's.
+        gameType: v.type_id || "classic-draft",
+        gameName: v.sport ? kindOf(v.name as string) : gameName(v.type_id),
+      },
+    });
+  }
+  return out;
+}
+
+/** What homeList reads of a game beside its state: who runs it, who holds each seat (in order: seat_slot, then when they joined), the
+ *  moment it's made at and its season's clock; and for the hub's part, its season, its couch and when it was made (Couch points count
+ *  no move before it). */
+export interface CardOf {
+  runnerIds: string[];
+  holders: Record<string, string[]>;
+  now: number;
+  clock?: SeasonClock;
+  seasonId: string | null;
+  couchId: string | null;
+  since: number;
+  /** A game on a sport's season: whether it's a season's public pool (its table, the top and you: game-view.ts poolTop). */
+  sport: { solo: "public" | "practice" | null } | null;
+  /** Its name and whether it's on no couch, as the listing has them (show-space.ts games): the Games tab's view is made with them. */
+  name: string;
+  solo: "public" | "practice" | null;
+  /** Its type and the kind it's called by, as the listing has them: the episodes' lines are made with them. */
+  gameType: string;
+  gameName: string;
+  /** The screens whose parts to make (partsFor); every one when not said (the checks'). Home's are made whatever it says. */
+  parts?: ReadonlySet<Screen>;
+  /** The game's state before this making settled it (makeCards), when it did: today's read works out whether a seat sees games being
+   *  played, and whether a game is over, from the state it finds, before it readies it (the sports review's finding 5). */
+  was?: LeagueState;
 }
 
 /** The cards made, kept (each of a game that still exists: one hard-deleted since its state was read has none) and remembered. A failure
@@ -284,35 +548,80 @@ async function makeCards(wants: Want[], o: Reading = {}): Promise<Map<string, Go
  *  (one waits a second, deadlock_timeout, and keeps nothing). `db`: the checks' (card-deadlocks.js). */
 export async function keepCards(keep: Keep[], out: Map<string, Got>, db: Queryable = pool) {
   try {
+    // The view goes in as the text it was made as (json keeps it verbatim), so the Games tab reads back what it would have served.
     const { rows } = await db.query(
-      `INSERT INTO game_cards AS c (league_id, seat, mark, engine, format, season_id, league_v, season_v, next_at, final, list, made_at)
-       SELECT x.league_id, x.seat, x.mark, $2, $3, x.season_id, x.league_v, x.season_v, x.next_at, x.final, x.list::json, clock_timestamp()
-         FROM json_to_recordset($1::json) AS x(league_id UUID, seat TEXT, mark INT, season_id UUID, league_v BIGINT, season_v BIGINT, next_at TIMESTAMPTZ, final BOOLEAN, list TEXT)
+      `INSERT INTO game_cards AS c (league_id, seat, mark, engine, format, season_id, league_v, season_v, next_at, final, list, view, made_at)
+       SELECT x.league_id, x.seat, x.mark, $2, $3, x.season_id, x.league_v, x.season_v, x.next_at, x.final, x.list::json, x.view::json, clock_timestamp()
+         FROM json_to_recordset($1::json) AS x(league_id UUID, seat TEXT, mark INT, season_id UUID, league_v BIGINT, season_v BIGINT, next_at TIMESTAMPTZ, final BOOLEAN, list TEXT, view TEXT)
          JOIN leagues l ON l.id = x.league_id
         ORDER BY x.league_id, x.seat COLLATE "C", x.mark
        ON CONFLICT (league_id, seat, mark) DO UPDATE SET engine = EXCLUDED.engine, format = EXCLUDED.format, season_id = EXCLUDED.season_id,
-         league_v = EXCLUDED.league_v, season_v = EXCLUDED.season_v, next_at = EXCLUDED.next_at, final = EXCLUDED.final, list = EXCLUDED.list, view = NULL,
+         league_v = EXCLUDED.league_v, season_v = EXCLUDED.season_v, next_at = EXCLUDED.next_at, final = EXCLUDED.final, list = EXCLUDED.list, view = EXCLUDED.view,
          made_at = EXCLUDED.made_at
        RETURNING league_id, seat, mark, (extract(epoch FROM made_at) * 1000000)::bigint::text AS stamp`,
       [JSON.stringify(keep), ENGINE, CARDS_FORMAT]
     );
+    const viewOf = new Map(keep.map((k) => [`${k.league_id}|${k.seat}|${k.mark}`, k.view ?? null]));
     for (const r of rows) {
       const got = out.get(pairKey(r.league_id, r.seat));
-      if (got) remember(pairKey(r.league_id, r.seat), r.mark, r.stamp, got.list);
+      if (got) remember(pairKey(r.league_id, r.seat), r.mark, r.stamp, got.list, viewOf.get(`${r.league_id}|${r.seat}|${r.mark}`));
     }
     // A seat's cards at marks it's moved past, a week old: let go (storage: about one card a seat). A fresh one is left, for someone
-    // sharing the seat at another mark. Taken in the same order first.
+    // sharing the seat at another mark, and so is one that still holds (its versions, format and engine as keptCards weighs them, its
+    // next moment still to come or none): a seat is read at two marks (Home at its own, the hub and the Games tab at the season's), and a
+    // card that holds is never made again (a final one, or one at your own pace with nothing to come), so its made_at says nothing of
+    // whether it's still read (the review of `episodes` and a game's page, finding 3). A mark moving moves the game's version (0480), so
+    // only cards of a finished game at marks still read hold: a few a seat, their columns let go after VIEW_DAYS (dropOldViews). Taken
+    // in the same order first.
     await db.query(
       `DELETE FROM game_cards d WHERE (d.league_id, d.seat, d.mark) IN (
          SELECT c.league_id, c.seat, c.mark FROM game_cards c JOIN json_to_recordset($1::json) AS x(league_id UUID, seat TEXT, mark INT)
              ON c.league_id = x.league_id AND c.seat = x.seat AND c.mark <> x.mark
+           LEFT JOIN league_versions lv ON lv.league_id = c.league_id
+           LEFT JOIN season_versions sv ON sv.season_id = c.season_id
           WHERE c.made_at < now() - interval '7 days'
+            AND NOT (c.league_v = COALESCE(lv.v, 0) AND c.season_v = COALESCE(sv.v, 0) AND c.format = $2 AND (c.final OR c.engine = $3)
+                     AND (c.next_at IS NULL OR c.next_at > now()))
           ORDER BY c.league_id, c.seat COLLATE "C", c.mark FOR UPDATE OF c)`,
-      [JSON.stringify(keep.map(({ league_id, seat, mark }) => ({ league_id, seat, mark })))]
+      [JSON.stringify(keep.map(({ league_id, seat, mark }) => ({ league_id, seat, mark }))), CARDS_FORMAT, ENGINE]
     );
   } catch (e) {
     console.error("[cards] keeping:", e);
   }
+}
+
+/**
+ * The columns of finished games' cards made more than VIEW_DAYS ago, let go (BACKLOG 511): a final card is never made again while its
+ * versions hold, so its view and episodes seen (12 to 35 KB a game, seat and mark) would be kept for good. Its list stays, for the
+ * screens that read only that; a screen that needs the column (needsColumn) finds none, misses, and makes the card again, kept with a
+ * column and made_at now. This server's memory of those columns goes too, so it misses the same way. Rows taken in the order keepCards
+ * takes them, a row being kept right now skipped (it's being made again anyway), so it never waits on a keep. `leagues`: the checks'
+ * own games, never anyone else's. Answers how many it let go.
+ */
+export async function dropOldViews(o: { db?: Queryable; days?: number; leagues?: string[] } = {}): Promise<number> {
+  const { rows } = await (o.db ?? pool).query(
+    `UPDATE game_cards c SET view = NULL
+       FROM (SELECT league_id, seat, mark FROM game_cards
+              WHERE final AND view IS NOT NULL AND made_at < now() - make_interval(days => $1) AND ($2::uuid[] IS NULL OR league_id = ANY($2::uuid[]))
+              ORDER BY league_id, seat COLLATE "C", mark FOR UPDATE SKIP LOCKED) d
+      WHERE c.league_id = d.league_id AND c.seat = d.seat AND c.mark = d.mark
+      RETURNING c.league_id, c.seat, c.mark`,
+    [o.days ?? VIEW_DAYS, o.leagues ?? null]
+  );
+  for (const r of rows) views.delete(`${pairKey(r.league_id, r.seat)}|${r.mark}`);
+  return rows.length;
+}
+
+/** dropOldViews once a day on a production server, after a making's keep (the database is awake then: it wakes nothing), and once after
+ *  each start. Never awaited: a look never waits on it. A check calls dropOldViews itself, on its own games. */
+let droppedAt = 0;
+function dropDaily() {
+  if (process.env.NODE_ENV !== "production" || Date.now() - droppedAt < 24 * 3600_000) return;
+  droppedAt = Date.now();
+  dropOldViews().then(
+    (n) => n && console.log(`[cards] let go of ${n} finished games' columns`),
+    (e) => console.error("[cards] letting go of finished games' columns:", e)
+  );
 }
 
 /**
@@ -325,8 +634,8 @@ export async function homeList(
   state: LeagueState,
   seat: string,
   markOf: Want["markOf"],
-  o: { runnerIds: string[]; holders: Record<string, string[]>; now: number; clock?: SeasonClock }
-): Promise<{ list: HomeList; mark: number; nextAt: number | null; final: boolean; kept: boolean }> {
+  o: CardOf
+): Promise<{ list: HomeList; view: string | null; mark: number; nextAt: number | null; final: boolean; kept: boolean }> {
   const s0 = copyState(state);
   const s1 = copyState(state);
   // Air times that can't be stamped: dueMoves leaves the moves out (its catch, below), the runner's moves go on without them (the home's
@@ -336,8 +645,8 @@ export async function homeList(
     (e: unknown) => e ?? new Error("air times")
   );
   const player = seat || null;
-  const late = player ? (s1.players?.find((p: { id: string }) => p.id === player) as { lateJoin?: { startEpisode?: unknown } } | undefined)?.lateJoin : null;
-  const lj = late ? { start: Number.isInteger(late.startEpisode) ? (late.startEpisode as number) : null } : null;
+  const late = player ? (s1.players?.find((p: { id: string }) => p.id === player) as { lateJoin?: { startEpisode?: unknown; catchingUp?: unknown } } | undefined)?.lateJoin : null;
+  const lj = late ? { start: Number.isInteger(late.startEpisode) ? (late.startEpisode as number) : null, catchingUp: !!late.catchingUp } : null;
   const mark = markOf(lj);
   const seen = mark === ALL ? null : mark;
   const G = StateLogic.GhostLogic;
@@ -419,7 +728,128 @@ export async function homeList(
     }
   }
   const results = resultsOf(s0);
-  const lateJoin = player ? (G.lateJoinOf(s0, player) as { catchingUp?: boolean; startEpisode?: unknown } | null) : null;
+  const asked = askOfState(s0);
+  const parts = o.parts ?? new Set<Screen>(Object.keys(SCREENS) as Screen[]);
+  // Each other screen's part is its own: what throws in one is logged, marked `failed` (that screen reads the game today's way, which
+  // logs it as it does today) and costs neither Home's parts nor the card; what fails in Home's costs the card, and each other screen
+  // then reads the game today's way (the hub's review, finding 1: neither screen may depend on the other's code). A card with a part that
+  // threw (`partFailed`) is kept, but never final, and made again within PART_RETRY_MS (the release review's finding 3): kept final, a
+  // one-off database error left that screen on today's read for good; not kept at all, a part that throws every time would make the card
+  // again on every look of every screen (the hub's review, finding 3). What a part
+  // catches as today's read catches it (a sheet's nights, a box score, the state a settle changed under it: `made.caught`) is marked
+  // `failed` the same way, but the card isn't kept, as Home's own catches aren't: the next look makes it again, as today's read reads
+  // again, rather than a finished game's card kept failed for good (the review of `episodes` and a game's page, finding 2).
+  // The season's schedule, read once for whatever needs it: the hub's part, and the card's next moment (scheduleMoments) wherever a part
+  // reads the season's airings or grades answers by them (the hub's, the sports results', the Games tab's and the episodes read's: an
+  // episode fact research isn't sure of is pending until the episode's final results, episode-facts.ts). Home's parts alone read neither.
+  let partFailed = false;
+  let scheduled: Promise<SeasonSchedule | undefined> | undefined;
+  const scheduleOf = () => (scheduled ??= o.seasonId ? seasonSchedules([o.seasonId]).then((m) => m.get(o.seasonId!)) : Promise.resolve(undefined));
+  // The hub's part (hub-standing.ts), on the state as the hub reads it (unstamped), after Home's parts: the same calls as the hub's own
+  // read.
+  let hub: HubPart | undefined;
+  if (parts.has("hub")) {
+    hub = { today: null, standing: null, moves: [] };
+    if (o.seasonId) {
+      try {
+        const onSeat = (p: string) => o.holders[p] ?? [];
+        const schedule = await scheduleOf();
+        const pieces = StateLogic.piecesOf(s0);
+        hub.today = StateLogic.StageLogic.on(s0) ? "stages" : !pieces.hasQuestions && (pieces.hasCalls || pieces.hasBingo) ? "calls" : null;
+        if (!hub.today) {
+          hub.standing = await standingAt(leagueId, s0, player, mark === ALL ? EVERYTHING : mark, {
+            who: (p) => onSeat(p)[0] ?? null,
+            onSeat,
+            seasonId: o.seasonId,
+            couchId: o.couchId,
+            schedule,
+          });
+        }
+        hub.moves = movesOf(s0, schedule, o.since, onSeat);
+      } catch (e) {
+        console.error(`[cards] the hub's part of ${leagueId}:`, e);
+        hub = { today: "failed", standing: null, moves: [] };
+        partFailed = true;
+      }
+    }
+  }
+  // The game readied and walked as a read readies it (season-games.ts readHere), once for the parts that read it so (the sports results'
+  // and the Games tab's), on a copy of the state as it was read: stamped, not settled again (league-read.ts stampedLeague: the making
+  // settled it first). The games being played count for a seat that sees everything (liveAt), worked out as today's read works it out,
+  // from the state it finds before it readies it: where this making's settle changed that, the state before it, and the card isn't kept
+  // (the next look's read finds the settled state). Only where a part that reads it readied is made (`readers`): a card of Home's parts
+  // and the hub's alone readies nothing, so the change costs it nothing (the release review's finding 4).
+  const gamesOn = parts.has("games") || parts.has("archive") || parts.has("page");
+  const readers = [parts.has("sports") && !!o.sport, gamesOn, parts.has("episodes")].filter(Boolean).length;
+  const liveOf = (s: LeagueState) => {
+    const l = lateOf(s, player ?? "");
+    const m = markOf(l && { start: l.startEpisode, catchingUp: l.catchingUp });
+    return liveAt(s, player ?? "", m === ALL ? null : m);
+  };
+  const live = player ? liveOf(o.was ?? state) : false;
+  if (player && o.was && readers && live !== liveOf(state)) caught = true;
+  let readied: Promise<{ state: LeagueState; answers?: AnswerRow[] }> | undefined;
+  const ready0 = () => (readied ??= stampedLeague(leagueId, copyState(state), { live }).then((r) => standingHere(leagueId, r, "")));
+  // Each part reads its own copy where more than one is made (none may depend on what another's reading does to it).
+  const ready = readers > 1 && !!player ? () => ready0().then((r) => ({ ...r, state: copyState(r.state) })) : ready0;
+  // The sports results' part (sports/results.ts sportCard), made as their own read makes it: the game readied and walked, its view at the
+  // mark, your answers graded. What it catches makes it `failed`.
+  let sport: SportCard | null | undefined;
+  if (parts.has("sports")) {
+    sport = null;
+    if (o.sport) {
+      try {
+        const made = await sportCard(leagueId, state, player, mark === ALL ? null : mark, { solo: o.sport.solo, holders: o.holders, ready });
+        sport = made.caught ? { today: "failed", part: null } : made.card;
+        if (made.caught) caught = true;
+      } catch (e) {
+        console.error(`[cards] the sports results' part of ${leagueId}:`, e);
+        sport = { today: "failed", part: null };
+        partFailed = true;
+      }
+    }
+  }
+  // The Games tab's and the archive's part (season-games.ts gamesCard): the view their read makes, at the seat's mark, for its first
+  // account (the read serves it to that account alone). What it catches makes it `failed`.
+  let games: GamesPart | null | undefined;
+  let view: string | null = null;
+  const was = o.was && player ? { state: o.was, mark: ((m) => (m === ALL ? null : m))(markOf(((l) => l && { start: l.startEpisode, catchingUp: l.catchingUp })(lateOf(o.was, player)))) } : undefined;
+  if (gamesOn) {
+    games = null;
+    if (player) {
+      try {
+        const made = await gamesCard(leagueId, s0, player, seen, { seasonId: o.seasonId, couchId: o.couchId, name: o.name, solo: o.solo, runnerIds: o.runnerIds, holders: o.holders, ready, was });
+        games = made.caught ? { ...made.part, today: "failed" } : made.part;
+        view = made.caught ? null : made.view;
+        if (made.caught) caught = true;
+      } catch (e) {
+        console.error(`[cards] the Games tab's part of ${leagueId}:`, e);
+        games = { today: "failed", made: null, over: null, span: false, ended: 0, seen: null, waits: null };
+        partFailed = true;
+      }
+    }
+  }
+  // The episodes read's part (season-episodes.ts episodesCard): each episode seen at the seat's mark, its results and who's still in. What
+  // it catches makes it `failed`.
+  let episodes: EpisodesPart | null | undefined;
+  let seenJson: string | null = null;
+  if (parts.has("episodes")) {
+    episodes = null;
+    if (player) {
+      try {
+        const made = await episodesCard(leagueId, s0, player, seen, { gameType: o.gameType, gameName: o.gameName, name: o.name, ready });
+        episodes = made.caught ? { ...made.part, today: "failed" } : made.part;
+        seenJson = made.caught ? null : made.seen;
+        if (made.caught) caught = true;
+      } catch (e) {
+        console.error(`[cards] the episodes' part of ${leagueId}:`, e);
+        episodes = { today: "failed", skip: false, made: null, moments: false, catchingUp: false, results: { latest: 0, stages: {} }, stillIn: null };
+        partFailed = true;
+      }
+    }
+  }
+  // The card's column (CardColumn), as the texts each part was made as.
+  const column = view !== null || seenJson !== null ? `{${[view !== null ? `"games":${view}` : "", seenJson !== null ? `"episodes":${seenJson}` : ""].filter(Boolean).join(",")}}` : null;
   const list: HomeList = {
     lj,
     moves,
@@ -430,32 +860,40 @@ export async function homeList(
     draftSoon: draftSoonOf(s0, o.runnerIds),
     draftSoonStamped: draftSoonOf(s1, o.runnerIds),
     runner: runnerItems(s1),
-    calls: !!StateLogic.piecesOf(s0).hasCalls,
-    sheet: { keeps: keepsAnswers(s0), finale: !!StateLogic.finaleOfGame(s0), call: ownKindOf({ ask: StateLogic.AnswerLogic.questions(s0) }) === "calls" },
-    ask: {
-      over: !!StateLogic.gameOver(s0),
-      ownPace: !!G.ownPace(s0),
-      replay: !!StateLogic.RevealLogic.isCatchingUp(s0),
-      lj: lateJoin ? { catchingUp: !!lateJoin.catchingUp, startEpisode: Number.isInteger(lateJoin.startEpisode) ? (lateJoin.startEpisode as number) : null } : null,
-    },
+    // What today's Weekly Calls, sheet and still-asking reads take of a state, by their own readers (BACKLOG 506).
+    calls: hasCalls(s0),
+    sheet: { keeps: keepsAnswers(s0), finale: finaleOn(s0), call: askedAsCalls(s0) },
+    ask: { over: asked.over(), ownPace: asked.ownPace(), replay: asked.replay(), lj: player ? asked.late(player) : null },
     catchingUp: !!G.isCatchingUp(s0, player),
     progress: { weekly, of: progress, holders: Object.fromEntries(Object.entries(o.holders).filter(([, us]) => us.length > 1)) },
     results,
+    ...(hub ? { hub } : {}),
+    ...(sport !== undefined ? { sport } : {}),
+    ...(games !== undefined ? { games } : {}),
+    ...(episodes !== undefined ? { episodes } : {}),
   };
   const running = !StateLogic.gameOver(s0);
   // The instants the engine works out from these by the clock, which neither holds (clockMoments). One it can't work out is caught: the
-  // card isn't kept, rather than kept past a moment it missed.
+  // card isn't kept, rather than kept past a moment it missed. The schedule's only up to the game's end (the sports review's finding 6:
+  // a span that ended isn't made again at every airing after it).
+  // The schedule's, wherever a part read the season's airings (the review of `episodes` and a game's page, finding 1: with CARDS_HUB off,
+  // a finished game's card was kept final with an answer pending for good). A schedule that can't be read is caught the same way.
+  const airings = hub !== undefined || sport !== undefined || games !== undefined || episodes !== undefined;
   let worked: number[] = [];
   try {
-    worked = [...clockMoments(s1, o.clock), ...clockMoments(s0)];
+    const schedule = airings ? await scheduleOf() : undefined;
+    worked = [...clockMoments(s1, o.clock), ...clockMoments(s0), ...scheduleMoments(schedule, StateLogic.endEpisode(s0) ?? (running ? null : StateLogic.lastEpisode(s0)))];
   } catch (e) {
     console.error(`[cards] moments ${leagueId}:`, e);
     caught = true;
   }
-  const moment = nextMoment([s1, s0, list, worked], o.now);
-  const nextAt = running ? Math.min(moment ?? Infinity, o.now + SIX_HOURS) : moment;
-  const final = !running && moment === null && !list.ask.ownPace && !Object.values(results.stages).includes("early");
-  return { list, mark, nextAt, final, kept: !caught };
+  // The view's own instants too (each question's lock, each game's start: the sheet and the lineup read them).
+  const moment = nextMoment([s1, s0, list, worked, column ? JSON.parse(column) : null], o.now);
+  // Never more than six hours off while the game runs, nor ten minutes where a part threw, and never final then.
+  const cap = partFailed ? PART_RETRY_MS : running ? SIX_HOURS : null;
+  const nextAt = cap === null ? moment : Math.min(moment ?? Infinity, o.now + cap);
+  const final = cap === null && moment === null && !list.ask.ownPace && !Object.values(results.stages).includes("early");
+  return { list, view: column, mark, nextAt, final, kept: !caught };
 }
 
 /** A game's results as a card keeps them: read as results-due.ts reads a state (stagedOf), so the two say the same: the last episode
@@ -553,6 +991,28 @@ export function clockMoments(s: LeagueState, clock?: SeasonClock): number[] {
   return out.filter(Number.isFinite);
 }
 
+/**
+ * The moments a season's schedule (schedule.ts seasonSchedules) moves by the clock, which a card's parts read through it (all but Home's):
+ * each episode's airing (latestAired: Weekly Calls and Bingo count through the latest aired; a round's lock), its end, and its final
+ * results' turn (noon the next day: a fact research isn't sure of reads pending until then, episode-facts.ts); and, for a season with no
+ * episode count still on the air, when its listing reaches one more episode (it lists a week ahead).
+ */
+export function scheduleMoments(schedule: SeasonSchedule | undefined, upTo: number | null = null): number[] {
+  if (!schedule) return [];
+  const out: number[] = [];
+  const finalAt = finalAtOf(schedule);
+  for (const e of schedule.episodes) {
+    if (!e.airAt || (upTo !== null && e.number > upTo)) continue;
+    const at = Date.parse(e.airAt);
+    out.push(at, at + (e.runtimeMin ?? DEFAULT_RUNTIME_MIN) * 60_000);
+    const final = finalAt(e.number);
+    if (final) out.push(Date.parse(final));
+  }
+  const last = schedule.episodes[schedule.episodes.length - 1];
+  if (upTo === null && !schedule.episodeCount && schedule.release !== "binge" && last?.airAt) out.push(Date.parse(last.airAt) - LOOKAHEAD_MS);
+  return out.filter(Number.isFinite);
+}
+
 const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
 // Epoch milliseconds from 2017 to 2100: a number in that range in a game's state is a time.
 const MS_FROM = 1.5e12;
@@ -591,6 +1051,17 @@ export function cardsFlag(name: string): "on" | "shadow" | "off" {
 export async function cardsMode(name: string): Promise<"on" | "shadow" | "off"> {
   const flag = cardsFlag(name);
   return flag !== "off" && (await versionsOn()) ? flag : "off";
+}
+
+/** A screen's cards read that failed, as its route takes it (the hub's review, finding 2): a refusal (an HttpError under 500: not on the
+ *  couch, no such game) is the answer whichever way the screen is read, so it's thrown on; anything else is logged as `what` and answers
+ *  null, for today's read to answer. */
+export function fallBack(what: string) {
+  return (e: unknown): null => {
+    if (e instanceof HttpError && e.status < 500) throw e;
+    console.error(what, e);
+    return null;
+  };
 }
 
 /** Whether this read is one the shadow checks: one in CARDS_SHADOW_EVERY (twenty). */

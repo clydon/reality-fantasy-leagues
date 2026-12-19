@@ -172,6 +172,85 @@ on this machine, which ran about half again slower than the day before for the s
 So the show reading over its ceiling is the machine, not the branch (the same on both), and cards cut Home's CPU by 69% and what it
 reads from the database by 57%, like for like. The ceilings stand as they are; BACKLOG 503 stays open for the check itself.
 
+Then step 3's hub standings (`CARDS_HUB=on`, which the visit's server now runs with too; the cards lane, 2026-12-18, branch `cards`,
+e1a28158), against `CARDS_HUB=off` on the same build in the same hour, Home's cards on in both, the median of three passes:
+
+| Step | Calls | Server CPU | To the phone | From the database |
+| --- | --- | --- | --- | --- |
+| Open Home | 15 → 15 | 891 → 562 ms | 24 → 24 KB | 266 → 199 KB |
+| Open the show | 14 → 14 | 1,718 → 1,656 ms | 38 → 38 KB | 561 → 561 KB |
+| Its Games tab | 4 → 4 | 266 → 329 ms | 7 → 6 KB | 38 → 38 KB |
+| A game | 4 → 4 | 62 → 93 ms | 5 → 2 KB | 35 → 35 KB |
+| The NFL slate | 18 → 18 | 391 → 297 ms | 14 → 15 KB | 109 → 109 KB |
+| Back to Home | 12 → 12 | 79 → 94 ms | 5 → 5 KB | 3 → 3 KB |
+| **The visit** | **67 → 67** | **3,407 → 3,031 ms** | **93 → 90 KB** | **1,012 → 945 KB** |
+
+The hub (`/api/couches/[id]/hub`, in Home's screen batch) no longer reads the couch's games in full, their seats, answers or calls:
+Home's step is 37% less CPU and a quarter less from the database. The other steps don't read the hub: their moves are the passes'
+noise. A third run (`--budget=write`, the hub on) lowered Home's ceilings to 763 ms and 249 KB and the visit's to 1,182 KB; it read
+the show and its Games tab 1% over theirs (1,750 and 344 ms), which the hub doesn't touch (BACKLOG 503), and a rewrite never raises
+one. A hub card's making costs more than Home's alone (each card now carries the standing twice and the moves): a full couch's 63
+cards made at once took about 1.5 s here (beside another check), once a person and mark, the first look after results.
+
+Then step 3's sports results (`CARDS_SPORTS=on`, which the visit's server now runs with too; the cards lane, 2026-12-18, branch
+`cards`, afed71ef). The visit never asks for them: its people play no sports game of their own (the slate step reads a league's
+pages), so `CARDS_SPORTS=off` and `on` asked the same 67 calls and read the same 945 KB from the database; the whole visit's CPU
+moved from 3,532 to 2,249 ms between the two runs, the machine's swing (BACKLOG 503), and its ceilings stand (BACKLOG 509: a sports
+game in the visit). Measured instead with `cpu-cost.js read` on a copy of production for its one person with sports games (19 NFL
+games over 5 seasons), the same build in the same hour, two rounds of eight reads each, warm medians:
+
+| `/api/sports/results` | Cards off | Cards on |
+| --- | --- | --- |
+| With games being played on one of the seasons (its two cards made on every read: none is kept while a game is on) | 547, 579 ms | 485, 500 ms |
+| A quiet hour (those games moved a day on, on the copy) | 578, 609 ms | 16, 16 ms |
+
+The first read, making the cards, costs about 1 s either way (a sports card's making stamps the game's finals, about 0.4 s a season's
+games here). The answer is 12.4 KB either way.
+
+Then step 3's Games tab and archive (`CARDS_GAMES=on`, which the visit's server now runs with too; the cards lane, 2026-12-18,
+branch `cards`, ba0ef274, migration 0482), against `CARDS_GAMES=off` on the same build run straight after, every other screen's cards
+on in both, the median of three passes (another lane's dev server idle beside it):
+
+| Step | Calls | Server CPU | To the phone | From the database |
+| --- | --- | --- | --- | --- |
+| Open Home | 15 → 15 | 704 → 531 ms | 26 → 26 KB | 199 → 199 KB |
+| Open the show | 14 → 14 | 2,078 → 1,359 ms | 36 → 38 KB | 560 → 413 KB |
+| Its Games tab | 4 → 4 | 329 → 47 ms | 7 → 7 KB | 38 → 38 KB |
+| A game | 4 → 4 | 140 → 78 ms | 5 → 5 KB | 35 → 35 KB |
+| The NFL slate | 18 → 18 | 422 → 234 ms | 13 → 18 KB | 109 → 109 KB |
+| Back to Home | 12 → 12 | 93 → 93 ms | 5 → 5 KB | 3 → 3 KB |
+| **The visit** | **67 → 67** | **3,766 → 2,342 ms** | **92 → 99 KB** | **944 → 797 KB** |
+
+Opening the show (its screen batch asks the Games tab's running games) reads the season's games from their cards: a third less CPU and
+a quarter less from the database; the Games tab's own step is 86% less CPU. Home, a game's page and the slate don't read it (their moves
+are the machine's, BACKLOG 503; the phone's bytes move with the slate's stand-in clock, as in the runs above). A third run
+(`--budget=write`, on) lowered the show's ceilings to 1,564 ms and 517 KB, its Games tab's to 279 ms and the visit's to 2,952 ms and 997
+KB; the slate's, which this doesn't touch, was put back. What it can't save yet: every show tab also asks `episodes`, which reads every
+game in full (the reveal's step).
+
+Then step 3's `episodes` and a game's page (`CARDS_EPISODES=on`, `CARDS_PAGE=on`, which the visit's server now runs with too; the cards
+lane, 2026-12-18, branch `cards`, 8d7cf0aa, no migration), against both off on the same build run straight after, every other screen's
+cards on in both, the median of three passes (two other lanes' dev servers idle beside it):
+
+| Step | Calls | Server CPU | To the phone | From the database |
+| --- | --- | --- | --- | --- |
+| Open Home | 15 → 15 | 562 → 563 ms | 25 → 26 KB | 199 → 199 KB |
+| Open the show | 14 → 14 | 1,485 → 1,077 ms | 38 → 36 KB | 412 → 354 KB |
+| Its Games tab | 4 → 4 | 359 → 93 ms | 7 → 8 KB | 38 → 38 KB |
+| A game | 4 → 4 | 63 → 79 ms | 5 → 5 KB | 35 → 35 KB |
+| The NFL slate | 18 → 18 | 298 → 233 ms | 15 → 18 KB | 109 → 109 KB |
+| Back to Home | 12 → 12 | 109 → 93 ms | 5 → 4 KB | 3 → 3 KB |
+| **The visit** | **67 → 67** | **2,876 → 2,138 ms** | **95 → 97 KB** | **796 → 738 KB** |
+
+Opening the show and its Games tab each ask the show's screen call, which asks `episodes` beside the Games tab: with it from cards, the
+show's step is 27% less CPU and 14% less from the database, its Games tab 74% less CPU (with `episodes` read today's way that step was
+over its ceiling, 359 against 279). A game's page in the visit is a running game's, read from the Games tab's running read (`only` is a
+finished game's page); Home, the slate and Back to Home don't read either (the machine, BACKLOG 503). A third run (`--budget=write`, on)
+lowered the show's ceilings to 1,563 ms and 443 KB and the visit's to 2,872 ms and 923 KB; Home's and the slate's, which this doesn't
+touch, were put back. **BACKLOG 512** (a card's making makes every screen's part that's on): the first visit (`--cold`) with every
+screen's cards on opened Home in 609 ms and 199 KB (563 ms warm); with every screen's cards off, 3,094 ms and 613 KB, and the cold visit
+2,578 ms against 6,329. On this world the extra parts don't show on a miss.
+
 Snapshot **2026-10-24**. Neon's numbers are since its period start (Sep 30); Vercel's are its current cycle.
 
 | Limit | Free allowance | Used | Notes |
@@ -209,6 +288,7 @@ scales up under load). So what matters is how often something wakes it, not how 
 | Getting it ready (2026-11-01, migration 0160: every show someone adds) | up to three bot asks per show added, in a row after Add's answer (a brand-new show's how it works ~1-2 min and its cast ~1 min, else just the cast; then one recap ask for every aired episode, ~1-3 min), then that season's results one episode at a time on the clock as above (only for a show nobody plays). A run cut off by the 300 s limit, or with the bot away, is carried on by the open page or the clock (`next` counts it; tried again after 30 s, 3 min after a failure, 2 min while the bot's away; 3 tries a step) | a few minutes awake per show added, plus its results' catch-up; nothing once it's done |
 | The catch-up (2026-11-16, migration 0441, branch `cast-props`: the four shows on the app, once) | about 10 bot asks a season (its rulebook check, its cast, one full research per aired episode), one a clock call after research and Getting it ready, each episode tried in a rolled-back transaction first (a few seconds) | a few hours once, spread over the clock; nothing after |
 | The listings job (new design, step 11 part 2) | none of its own: it runs after a bot clock call that ran no bot job, which had woken the database already; ~10-30 s of queries once a day | ~0 (a backstop Vercel cron, if ever needed, ~0.6) |
+| Finished games' card columns let go (PLAN-settle-once step 3, BACKLOG 511; branch `cards`, not released) | none of its own: once a day on the app server, right after a look's making kept cards (and once after each start), one UPDATE setting `game_cards.view` to null on final cards made over 30 days ago (12 to 35 KB each) | ~0 |
 | Bot research clock, before (a call every 2 min) | around the clock | ~180 (over the allowance) |
 | People with the app open (classic, or a new-design show space: its Chat badge polls) | while they're on it, plus 5 minutes | the rest: ~20 in Oct 1-24 (35.4 total, less ~11 for the hourly job until it stopped and ~3 for the clock's first night) |
 | Admin bot-research runs panel | polls every 60 s while open | admin only |
@@ -1030,6 +1110,22 @@ never handles it: the user does the reset and the pasting.
 
 ## Changelog
 
+- **2026-12-18 7:04 PM ET, the user's word: cards on for Home, the hub's standings and the Games tab and archive** (`CARDS_HOME`,
+  `CARDS_HUB`, `CARDS_GAMES` = `on`; sports results, `episodes` and a game's page stay `shadow` with every load checked until Monday).
+  Measured locally like for like: Home's CPU about two thirds less and its database bytes over half less, a show's opening about
+  half; production's own numbers to read from the logs over the weekend. **set-setting.ps1 fixed the same evening:** Windows
+  PowerShell's pipe put a byte-order mark before every value it sent (the seven CARDS_ settings went in as "\ufeffon"; the app
+  read them right only because cardsFlag trims, while `SCREEN_CALLS === "off"`, say, would have failed silently). The script now
+  sends UTF-8 without one, set_env.py strips one too, and `-NoRestart` sets several with one restart; the seven were rewritten clean.
+- **2026-12-18 6:53 PM ET, released on the user's word (e7f4bc44, migrations 0481 and 0482): PLAN-settle-once step 3's other
+  screens, cards in shadow, every load checked.** The hub's standings, sports results, the Games tab and the archive, `episodes` and a
+  game's page can each read stored cards (CARDS_HUB, CARDS_SPORTS, CARDS_GAMES, CARDS_EPISODES, CARDS_PAGE, all `shadow`), and
+  `CARDS_SHADOW_EVERY=1` makes every load of every carded screen, Home's included, read both ways and log `[cards] differs` on any
+  difference (game, seat, mark and path; never anyone's data). 0481 moves the right cards on trivia flags and admin changes, 0482 on
+  trivia plays, show formats, shared rulebooks and a show's seasons. Measured locally with every screen on: opening a show 2,078 to
+  1,077 ms of CPU, its Games tab 359 to 93 ms, the visit 3,766 to 2,138 ms and 944 to 738 KB from the database ("The visit's
+  budget"). Rehearsed on `rehearse-screens-2026-12-18` first; `pre-screens-2026-12-18` kept 7 days. Ways back: any screen's setting
+  `off`, `CARDS_SHADOW_EVERY` unset (one in twenty), or `CARDS_VERSIONS=off` (every trigger off), each a setting and a restart.
 - **2026-12-18 12:20 ET, released on the user's word (b81f2bfc, migration 0480): PLAN-settle-once step 3 for Home, cards, in shadow
   (`CARDS_HOME=shadow` set 12:21).** Every write to the tables a game's Home summary reads notes which game, season or person it
   touched, and the transaction's commit moves those versions once, in one order (about +0.2 ms a write). Home still serves today's

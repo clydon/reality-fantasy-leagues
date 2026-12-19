@@ -2,22 +2,24 @@ import { resultsDueOf, type FinalAtOf, type ResultsDue, type Staged } from "@/li
 import type { DraftSoon } from "@/lib/game/draft-soon";
 import type { WeekProgress } from "@/lib/game/game-view";
 import type { ActionItem } from "@/lib/game/action-items.js";
-import { sheetMoveText, gameQuestions, summaryOf } from "./answers";
+import { sheetMoves } from "./answers";
 import type { SessionUser } from "./auth-helpers";
-import { callsMade } from "./calls";
+import { callMoves } from "./calls";
 import { ALL, homeCards, type HomeList, type Reading } from "./cards";
 import { pool } from "./db";
 import type { LeagueJob, LeagueMove } from "./due-moves";
-import { EVERYTHING, MEMBER_IMMEDIATE_SQL } from "./guard";
+import { MEMBER_IMMEDIATE_SQL } from "./guard";
 import { watchMark } from "./own-pace-seats";
 import type { Game } from "./show-space";
+import { stillAskingOf } from "./still-asking";
 
 // Home read through cards (docs/PLAN-settle-once.md step 3, Home's moves, progress and results due): /api/me/home asks this in place of
 // reading every game of yours in full. Each part here is the part of today's read it stands in for, step by step, over what a card keeps
 // of the game (cards.ts HomeList) instead of the game's state:
 //   moves               due-moves.ts dueMoves (the moves due and the to-dos of the games you run)
-//   callMoves           calls.ts weeklyCallMoves
-//   sheetMoves          still-asking.ts stillAsking, then answers.ts questionMoves (a sheet still asking is read as it always was)
+//   callMoves           calls.ts weeklyCallMoves (its making, callMoves, shared)
+//   sheetMoves          still-asking.ts stillAsking, then answers.ts questionMoves (their making, stillAskingOf and sheetMoves, shared;
+//                       a sheet still asking is read as it always was)
 //   progress            season-games.ts progressOf
 //   runnerMoves         the home's own runner's moves (a draft that waits for whoever runs it)
 //   draftSoon, live     the home's gameOut and live
@@ -112,112 +114,24 @@ export async function movesOf(h: HomeRead): Promise<{ items: LeagueMove[]; commi
 /** The list a game you play on a season has (the home's own states are your games on a season). */
 const onSeason = (h: HomeRead, g: Game) => (g.seasonId ? h.lists.get(g.leagueId) : undefined);
 
-/** calls.ts weeklyCallMoves, from cards. */
-export async function callMovesOf(h: HomeRead, userId: string, games: Game[], now = new Date()) {
-  const out = [];
-  for (const g of games) {
-    const list = onSeason(h, g);
-    if (!list || !list.calls || !g.seasonId || g.archived) continue;
-    const made = await callsMade(userId, g.seasonId, now).catch(() => null);
-    if (!made || !made.of || made.made >= made.of) continue;
-    if (g.span && made.episode > g.span.to) continue;
-    out.push({
-      kind: "calls" as const,
-      text: made.of - made.made === 1 && made.made ? "Make your last call" : `Make this week's ${made.of === 1 ? "call" : `${made.of === 2 ? "two" : made.of} calls`}`,
-      href: `/show/${g.seasonId}/tonight`,
-      leagueId: g.leagueId,
-      leagueName: g.name,
-      episode: made.episode,
-      deadline: made.airAt,
-      who: "you" as const,
-    });
-  }
-  return out;
+/** calls.ts weeklyCallMoves, from cards: the same making (callMoves) over whether each card says it's Weekly Calls. */
+export function callMovesOf(h: HomeRead, userId: string, games: Game[], now = new Date()) {
+  return callMoves(userId, games, (g) => !!onSeason(h, g)?.calls, now);
 }
 
-/** still-asking.ts stillAsking, from cards: which of your games could still have a question open to you. */
-async function stillAskingOf(h: HomeRead, userId: string, games: Game[], seen: Promise<(readonly [string, number])[]>): Promise<Game[]> {
-  try {
-    const ends = games.filter((g) => g.seasonId && g.span && onSeason(h, g) && !onSeason(h, g)!.ask.replay);
-    const [overRead, seatRead, seenRead] = await Promise.all([
-      ends.length
-        ? pool.query(
-            `SELECT g.league_id
-               FROM unnest($1::uuid[], $2::uuid[], $3::int[]) AS g(league_id, season_id, episode)
-              WHERE EXISTS (SELECT 1 FROM season_events e WHERE e.season_id = g.season_id AND e.episode = g.episode)
-                AND NOT EXISTS (
-                  SELECT 1 FROM season_events e
-                    LEFT JOIN sports_events f ON f.provider = e.provider AND f.league = e.league AND f.event_id = e.event_id
-                   WHERE e.season_id = g.season_id AND e.episode = g.episode
-                     AND (NOT COALESCE((f.final AND f.lines IS NOT NULL) OR (NOT f.final AND f.state = 'post'), false)
-                          OR EXISTS (SELECT 1 FROM season_events x WHERE x.season_id = e.season_id AND x.provider = e.provider AND x.league = e.league
-                                      AND x.event_id = e.event_id AND x.episode > e.episode)))`,
-            [ends.map((g) => g.leagueId), ends.map((g) => g.seasonId), ends.map((g) => g.span!.to)]
-          )
-        : { rows: [] },
-      pool.query("SELECT league_id, player_id, results_seen_through FROM league_memberships WHERE user_id = $1 AND player_id IS NOT NULL", [userId]),
-      seen,
-    ]);
-    const over = new Set(overRead.rows.map((r) => r.league_id as string));
-    const seats = new Map(seatRead.rows.map((r) => [r.league_id as string, { playerId: r.player_id as string, marked: r.results_seen_through as number | null }]));
-    const seenOn = new Map(seenRead);
-    return games.filter((g) => {
-      const list = onSeason(h, g);
-      const seat = seats.get(g.leagueId);
-      const through = g.seasonId ? seenOn.get(g.seasonId) : undefined;
-      if (!list || !seat || through === undefined) return true;
-      // season-games.ts markFor, then still-asking.ts nothingLeft.
-      const lj = list.ask.lj;
-      const mark = lj?.catchingUp ? Math.min(seat.marked ?? (lj.startEpisode !== null ? lj.startEpisode - 1 : 0), through) : through === EVERYTHING ? null : through;
-      const to = g.span?.to ?? null;
-      const left = !list.ask.over && !over.has(g.leagueId) ? true : !list.ask.ownPace ? false : !(to !== null && mark !== null && mark >= to);
-      return left;
-    });
-  } catch (e) {
-    console.error("[still-asking]", e);
-    return games;
-  }
-}
-
-/** The home's sheet moves (stillAsking, then answers.ts questionMoves), from cards: a sheet still asking is read in full, as it was. */
+/** The home's sheet moves (still-asking.ts stillAsking, then answers.ts questionMoves), from cards: the same making (stillAskingOf, then
+ *  sheetMoves) over what each card says of its game. A sheet still asking is read in full, as it was. */
 export async function sheetMovesOf(h: HomeRead, user: SessionUser, games: Game[], seen: Promise<(readonly [string, number])[]>, now = new Date()) {
-  const asking = await stillAskingOf(h, user.id, games, seen);
-  const sheets = asking.filter((g) => {
-    const list = onSeason(h, g);
-    return !!list && list.sheet.keeps && !!g.seasonId && !g.archived;
-  });
-  const reads = await Promise.all(
-    sheets.map((g) =>
-      gameQuestions(user, g.seasonId!, g.leagueId, undefined, now)
-        .then((q) => summaryOf(q, false, new Set(onSeason(h, g)!.sheet.finale ? ["top3", "winner"] : [])))
-        .catch((e) => {
-          console.error(`[answers] home move ${g.leagueId}:`, e);
-          return null;
-        })
-    )
+  const of = (g: Game) => onSeason(h, g)!;
+  // A card says its own seat's late join: asked of another seat (it moved between the two reads), it can't say, so the game is kept in.
+  const seatOf = new Map(h.memberships.map((m) => [m.id, m.player_id ?? ""]));
+  const asking = await stillAskingOf(
+    user.id,
+    games,
+    { has: (g) => !!onSeason(h, g), replay: (g) => of(g).ask.replay, late: (g, id) => (seatOf.get(g.leagueId) === id ? of(g).ask.lj : undefined), over: (g) => of(g).ask.over, ownPace: (g) => of(g).ask.ownPace },
+    seen
   );
-  const callOf = (g: Game) => {
-    if (!onSeason(h, g)!.sheet.call) return null;
-    const team = /^(.+) calls$/.exec(g.name)?.[1];
-    return team ? `Call the ${team} game` : "Make your call";
-  };
-  const out = [];
-  for (const [i, g] of sheets.entries()) {
-    const m = reads[i];
-    if (!m || m.answered >= m.of) continue;
-    const call = callOf(g);
-    out.push({
-      kind: "questions" as const,
-      text: call ? call : sheetMoveText(m),
-      href: `/show/${g.seasonId}/tonight`,
-      leagueId: g.leagueId,
-      leagueName: g.name,
-      ...(m.episode !== null ? { episode: m.episode } : {}),
-      ...(m.picks && m.games?.next ? { deadline: m.games.next, nextLock: true } : { deadline: m.closesAt }),
-      who: "you" as const,
-    });
-  }
-  return out;
+  return sheetMoves(user, asking, { keeps: (g) => !!onSeason(h, g)?.sheet.keeps, finale: (g) => of(g).sheet.finale, call: (g) => of(g).sheet.call }, now);
 }
 
 /** season-games.ts progressOf, from cards: who's set for the next episode, with your own name on a seat you share. */

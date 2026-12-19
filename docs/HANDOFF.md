@@ -20,12 +20,31 @@ puts its build notes in its plan, not here.
 ## Live (production = origin/master: the clock's episode write-ups fixed, pushed 2026-12-06 night)
 
 Newest first. The plan or archive section named holds the detail.
+- **Cards for every screen, live in shadow** (2026-12-18 6:53 PM ET, e7f4bc44, migrations 0481 and 0482, the user's "yes, release with
+  every load checked"). The hub's standings, sports results, the Games tab and archive, episodes and a game's page each `shadow`,
+  with Home's; `CARDS_SHADOW_EVERY=1` checks every load both ways (`[cards] differs` in the logs). **Home, the hub and the Games
+  tab and archive switched on** at 7:04 PM (the user's word); **next:** sports results, episodes and a game's page on Monday if the
+  weekend's logs show no differences.
 - **Cards for Home: step 3 live in shadow** (2026-12-18 12:20 ET, b81f2bfc, migration 0480, the user's "yes, rehearse, push, release
   and turn on the shadow"). Home still serves today's read; one load in twenty is also made from stored cards and compared
   (`[cards] differs` in the logs). Built in the cards lane (rfl-cpu) through five code reviews (docs/PLAN-settle-once.md, "3, as built
-  for Home"). Ways back: `CARDS_HOME=off`, `CARDS_VERSIONS=off`. **Next:** a week of clean shadow, BACKLOG 506, then the user's word to
-  switch Home on. The other screens (hub standings, sports results, Games tab and archive, a game's page, the reveal) are under way
-  in the cards lane, BACKLOG 506 first (the user's go, 2026-12-18).
+  for Home"). Ways back: `CARDS_HOME=off`, `CARDS_VERSIONS=off`. **Next:** a week of clean shadow, then the user's word to switch Home on
+  (BACKLOG 506, due before `on`, is done on branch `cards`, not released). The hub's standings are done on branch `cards` too (not
+  released: `CARDS_HUB`, migration 0481 to rehearse; PLAN-settle-once, "3, as built for the hub's standings"), and so are sports
+  results (not released: `CARDS_SPORTS`, no migration of its own; "3, as built for sports results"), and so are the Games tab and
+  the archive (not released: `CARDS_GAMES`, migration 0482 to rehearse; "3, as built for the Games tab and the archive", with the
+  sports review's findings 1 and 5 to 8), and so are `episodes` and a game's page (not released: `CARDS_EPISODES`, `CARDS_PAGE`, no
+  migration, `CARDS_FORMAT` 5; "3, as built for a game's page and `episodes`"; the reveal stays today's way by design: its own write
+  moves every game it reveals). That step also changed today's `episodes` read (who's still in fills a copy, not the request's shared
+  state: BACKLOG 513 is a second thing noticed there, left for the main session).
+  The hub review's three findings are fixed (d14ab167), the Games tab review's three (fedd386f), and the review of `episodes` and a
+  game's page's five (da277970), and the release review's five (PLAN-settle-once's "The release review": the branch is ready for the
+  release); BACKLOG 511 is done (a finished game's card lets go of its column after 30 days, once a day after a
+  keep), and 510 is closed, not built (a watcher's page, `others=1` and `ahead=blind` stay today's way: too rare to pay for). All in
+  PLAN-settle-once's "Since" under the page and `episodes`.
+  **For the main session:** 0482 also closes a gap in Home's production shadow
+  (an edit to a couch's shared rulebook, "Make it ours", moved only its first game's cards), and `CARDS_FORMAT` 4 makes every kept card
+  again once.
 - **One call per screen: step 2b live** (2026-12-18 06:14 ET, 42092630, the user's "Yes"). The reads a screen starts together go as
   one call and share their reads on the server: opening a show is 14 calls, not 30, with about 40% less CPU and database reading
   (docs/PLAN-settle-once.md, Step 2's "2b, as built"). Step 0.3 came with it, a check of a whole visit against its ceilings:

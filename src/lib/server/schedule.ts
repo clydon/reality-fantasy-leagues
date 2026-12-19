@@ -32,7 +32,7 @@ export interface SeasonSchedule {
 /** How long an episode is taken to run when neither research nor the season says (0066: null means an hour). */
 export const DEFAULT_RUNTIME_MIN = 60;
 // How far ahead a season with no episode count lists episodes, and its most.
-const LOOKAHEAD_MS = 8 * 24 * 3600 * 1000;
+export const LOOKAHEAD_MS = 8 * 24 * 3600 * 1000;
 const MAX_EPISODES = 100;
 
 const keys = (o: Record<string, unknown> | null | undefined) => Object.keys(o || {}).map(Number).filter((n) => Number.isInteger(n) && n > 0);

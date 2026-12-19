@@ -5,7 +5,9 @@ import sys, re, shutil, os, datetime
 key, path, style = sys.argv[1], sys.argv[2], sys.argv[3]
 if not re.fullmatch(r"[A-Z][A-Z0-9_]*", key):
     sys.exit(f"{key}: not a setting name")
-v = sys.stdin.read().strip()
+# A byte-order mark first (Windows PowerShell's pipe adds one) isn't whitespace to Python's strip(): take it off, or the value
+# keeps an invisible first character (2026-12-18: seven settings went in as "\ufeffon").
+v = sys.stdin.read().lstrip("\ufeff").strip()
 if not v or "\n" in v:
     sys.exit(f"{key}: no usable value came in; nothing written")
 if style == "quote" and ('"' in v or "\\" in v):

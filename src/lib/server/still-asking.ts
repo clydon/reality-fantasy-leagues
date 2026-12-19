@@ -1,7 +1,7 @@
 import StateLogic from "@/lib/game/state-logic.js";
 import type { LeagueState } from "@/lib/game/types";
 import { pool } from "./db";
-import { markFor } from "./season-games";
+import { lateOf, markOver, type LateJoin } from "./season-games";
 
 // Which of your games could still have a question open to you, told without reading any of them in full. The home (/api/me/home) asks
 // each for its questions (answers.ts questionMoves), and it asked every game anyone had ever joined, every time: each single-game call
@@ -20,20 +20,51 @@ interface Asked {
 /** Whether nothing's left to answer in a game, for a seat whose mark there is `mark` (null: they see everything as it comes). `resultsIn`:
  *  a sport's last episode's games are all over. */
 export function nothingLeft(state: LeagueState, o: { mark: number | null; to: number | null; resultsIn: boolean }): boolean {
-  if (!StateLogic.gameOver(state) && !o.resultsIn) return false;
-  if (!StateLogic.GhostLogic.ownPace(state)) return true;
+  return nothingLeftOf({ over: () => !!StateLogic.gameOver(state), ownPace: () => !!StateLogic.GhostLogic.ownPace(state) }, o);
+}
+
+/** nothingLeft over what a game says of itself: whether it's over and whether it's played at your own pace (each asked only as needed). */
+function nothingLeftOf(g: { over: () => boolean; ownPace: () => boolean }, o: { mark: number | null; to: number | null; resultsIn: boolean }): boolean {
+  if (!g.over() && !o.resultsIn) return false;
+  if (!g.ownPace()) return true;
   // At your own pace it's open until you've watched it. Someone with no mark is read in full, as before: that read is what settles where
   // they are once the results are in (GhostLogic.settlePace).
   return o.to !== null && o.mark !== null && o.mark >= o.to;
 }
 
+/** What stillAsking reads of a game, from its state (below) or its card (home-cards.ts, cards.ts HomeList `ask`), so both reads decide
+ *  one way (BACKLOG 506). `has`: whether there's a state or a card to read at all (none: the game is kept in, read in full). */
+export interface AskRead<G> {
+  has: (g: G) => boolean;
+  /** Going back over a season (RevealLogic.isCatchingUp): its own clock, so a sport's end isn't looked up. */
+  replay: (g: G) => boolean;
+  /** The late join of the seat asked about (undefined: it can't say for that seat, so the game is kept in). */
+  late: (g: G, playerId: string) => LateJoin | null | undefined;
+  over: (g: G) => boolean;
+  ownPace: (g: G) => boolean;
+}
+
+/** What a game's state says of itself, for stillAsking. */
+export const askOfState = (state: LeagueState) => ({
+  replay: () => !!StateLogic.RevealLogic.isCatchingUp(state),
+  late: (playerId: string) => lateOf(state, playerId),
+  over: () => !!StateLogic.gameOver(state),
+  ownPace: () => !!StateLogic.GhostLogic.ownPace(state),
+});
+
 /** The games to ask for their questions. `seen`: how far you've seen each season (the home's own read). Any doubt, or a failed look, keeps
  *  the game in: it's read in full as it always was. */
-export async function stillAsking<G extends Asked>(userId: string, games: G[], states: Map<string, LeagueState>, seen: Promise<(readonly [string, number])[]>): Promise<G[]> {
+export function stillAsking<G extends Asked>(userId: string, games: G[], states: Map<string, LeagueState>, seen: Promise<(readonly [string, number])[]>): Promise<G[]> {
+  const of = (g: G) => askOfState(states.get(g.leagueId)!);
+  return stillAskingOf(userId, games, { has: (g) => states.has(g.leagueId), replay: (g) => of(g).replay(), late: (g, id) => of(g).late(id), over: (g) => of(g).over(), ownPace: (g) => of(g).ownPace() }, seen);
+}
+
+/** stillAsking over what each game says of itself (AskRead). */
+export async function stillAskingOf<G extends Asked>(userId: string, games: G[], read: AskRead<G>, seen: Promise<(readonly [string, number])[]>): Promise<G[]> {
   try {
     // A sport's game's end, and whether every game of that episode is over. A league going back over a season (revealedThroughEpisode)
     // has its own clock.
-    const ends = games.filter((g) => g.seasonId && g.span && states.has(g.leagueId) && !StateLogic.RevealLogic.isCatchingUp(states.get(g.leagueId)!));
+    const ends = games.filter((g) => g.seasonId && g.span && read.has(g) && !read.replay(g));
     const [overRead, seatRead, seenRead] = await Promise.all([
       ends.length
         ? pool.query(
@@ -58,11 +89,13 @@ export async function stillAsking<G extends Asked>(userId: string, games: G[], s
     const seats = new Map(seatRead.rows.map((r) => [r.league_id as string, { playerId: r.player_id as string, marked: r.results_seen_through as number | null }]));
     const seenOn = new Map(seenRead);
     return games.filter((g) => {
-      const state = states.get(g.leagueId);
       const seat = seats.get(g.leagueId);
       const through = g.seasonId ? seenOn.get(g.seasonId) : undefined;
-      if (!state || !seat || through === undefined) return true;
-      return !nothingLeft(state, { mark: markFor(state, seat, through), to: g.span?.to ?? null, resultsIn: over.has(g.leagueId) });
+      if (!read.has(g) || !seat || through === undefined) return true;
+      const late = read.late(g, seat.playerId);
+      if (late === undefined) return true;
+      const mark = markOver(late, seat, through);
+      return !nothingLeftOf({ over: () => read.over(g), ownPace: () => read.ownPace(g) }, { mark, to: g.span?.to ?? null, resultsIn: over.has(g.leagueId) });
     });
   } catch (e) {
     console.error("[still-asking]", e);
