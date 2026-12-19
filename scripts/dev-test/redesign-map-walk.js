@@ -435,17 +435,27 @@ async function layoutTakeBack() {
   for (const x of r.body?.results || []) if (x.mine && !keep.has(x.id)) await WATCH.as.alex.call("DELETE", `/api/seasons/${sid}/watch/${WATCH.ep}/results/${encodeURIComponent(x.id)}${q()}`);
 }
 const LAYOUTS = arg("layouts", "today,dock,stream,tabs").split(",");
+/** The chat's share of the phone's height (its list's visible box), logged for the round's comparison. */
+async function chatShare(c, tag) {
+  const pct = await c.p.evaluate(() => {
+    const el = document.querySelector("[data-watch-chat], [data-sport-chat]");
+    if (!el) return null;
+    const b = el.getBoundingClientRect();
+    return Math.round((Math.max(0, Math.min(innerHeight, b.bottom) - Math.max(0, b.top)) / innerHeight) * 100);
+  });
+  console.log(`  chat share ${tag}: ${pct ?? "?"}%`);
+}
 const layoutSteps = [
   { id: "setup", say: "(Six games for alex, the night's lines and Immunity, Reddit's busy thread, the episode aired an hour ago)", do: async (c) => { await showGames(c); const r = await c.p.request.get(`${BASE}/api/seasons/${SHOW_GAMES.seasonId}/watch${q(c)}`, { headers: WORLD.headers }); WATCH.ep = (await r.json().catch(() => ({}))).episode || 6; await airedAgo(AIRED_MIN); await layoutSetup(c); await nightIn(); await c.goto(`/show/${SHOW_GAMES.seasonId}/tonight`); await c.p.evaluate(() => localStorage.setItem("gys-reddit-pace", "all")); await layoutCookie(c, "gys_wa_shot", 1); } },
   ...LAYOUTS.flatMap((L) => [
-    { id: `${L}-show1`, say: `${L}: one game, back in at 14:00 (the couch's lines, Reddit's thread, alex's Immunity behind him)`, do: async (c) => { await layoutCookie(c, "gys_wa", L); await layoutCookie(c, "gys_wa_games", 1); await backInAt(c, 14); await c.p.waitForTimeout(9000); } },
-    { id: `${L}-show3`, say: `${L}: three games`, do: async (c) => { await layoutCookie(c, "gys_wa_games", 3); await backInAt(c, 14); await c.p.waitForTimeout(9000); } },
-    { id: `${L}-show6`, say: `${L}: six games`, do: async (c) => { await layoutCookie(c, "gys_wa_games", 0); await backInAt(c, 14); await c.p.waitForTimeout(9000); } },
-    { id: `${L}-open`, say: `${L}: open a game (today: its fold line; A and B: its chip; C: Games)`, do: async (c) => { const loc = L === "today" ? "[data-game-line] button" : L === "tabs" ? "[data-wa-tab=games]" : "[data-wa-chip]:not([data-wa-chip=cast])"; await c.tap(c.p.locator(loc).first()); await c.p.waitForTimeout(1200); } },
+    { id: `${L}-show1`, say: `${L}: one game, back in at 14:00 (the couch's lines, Reddit's thread, alex's Immunity behind him)`, do: async (c) => { await layoutCookie(c, "gys_wa", L); await layoutCookie(c, "gys_wa_games", 1); await backInAt(c, 14); await c.p.waitForTimeout(9000); await chatShare(c, `${L} show1`); } },
+    { id: `${L}-show3`, say: `${L}: three games`, do: async (c) => { await layoutCookie(c, "gys_wa_games", 3); await backInAt(c, 14); await c.p.waitForTimeout(9000); await chatShare(c, `${L} show3`); } },
+    { id: `${L}-show6`, say: `${L}: six games`, do: async (c) => { await layoutCookie(c, "gys_wa_games", 0); await backInAt(c, 14); await c.p.waitForTimeout(9000); await chatShare(c, `${L} show6`); } },
+    { id: `${L}-open`, say: `${L}: open a game (today: its fold line; A and B: its chip; C: Games)`, do: async (c) => { const loc = L === "today" ? "[data-live-stack] [data-fold]:not([data-cast-fold]) button" : L === "tabs" ? "[data-wa-tab=games]" : "[data-wa-chip]:not([data-wa-chip=cast])"; await c.tap(c.p.locator(loc).first()); await c.p.waitForTimeout(1200); } },
     ...(L === "dock" || L === "tabs" ? [{ id: `${L}-tonight`, say: `${L}: tonight's moments (A: the moment's row; C: Tonight)`, do: async (c) => { await c.p.keyboard.press("Escape").catch(() => {}); await c.p.waitForTimeout(600); await c.tap(c.p.locator(L === "tabs" ? "[data-wa-tab=tonight]" : "[data-wa-moment]").first()); await c.p.waitForTimeout(1200); } }] : []),
     { id: `${L}-scoring`, say: `${L}: a moment being scored (Score it, "<someone> won reward")`, do: async (c) => { await c.p.keyboard.press("Escape").catch(() => {}); if (L === "tabs") await c.tap(c.p.locator("[data-wa-tab=chat]").first()); await c.tap(c.p.locator("[data-score-it]").first()); await typeIt(c, `${(await castNames(c))[3]} won reward`); } },
     { id: `${L}-scored`, say: `${L}: Score it tapped (the moment lands)`, do: async (c) => { await c.tap(c.p.locator("[data-read-score]").first()); await c.p.waitForTimeout(2500); } },
-    { id: `${L}-sports`, say: `${L}: the sports watch along on Eagles at Jets, live (its game threads)`, do: async (c) => { await layoutTakeBack(); await watchAlong(c, null); await c.p.waitForTimeout(9000); } },
+    { id: `${L}-sports`, say: `${L}: the sports watch along on Eagles at Jets, live (its game threads)`, do: async (c) => { await layoutTakeBack(); await watchAlong(c, null); await c.p.waitForTimeout(9000); await chatShare(c, `${L} sports`); } },
     { id: `${L}-stats`, say: `${L}: its stats (today: the Stats tab; A and B: the Stats door; C: Stats)`, do: async (c) => { await c.tap(c.p.locator(L === "today" ? "[data-live-tab=stats]" : L === "tabs" ? "[data-wa-tab=stats]" : "[data-wa-door=stats]").first()); await c.p.waitForTimeout(1500); } },
   ]),
   { id: "put-back", say: "(Put it all back as the world had it)", do: async (c) => { await layoutCookie(c, "gys_wa", "today"); await layoutCookie(c, "gys_wa_games", 0); await layoutTakeBack().catch(() => {}); await nightIn(true); await layoutSetup(c, true); await airedAgo(null); await c.p.evaluate((k) => localStorage.removeItem(k), `gys-watch:${SHOW_GAMES.seasonId}:${WATCH.ep}`).catch(() => {}); await LAYOUT.reddit?.close(); } },

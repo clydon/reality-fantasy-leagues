@@ -102,7 +102,7 @@ import { ShowArt } from "../ui/show-bar";
 import { toast } from "../ui/toast";
 import { useWakeLock } from "../ui/keep-awake";
 import { LiveStack } from "./live-cards";
-import { Dock, GameChips, MomentCard, MomentRow, WaTabs } from "./wa-dock";
+import { Dock, GameChips, MomentCard, MomentRow, useChipChanges, WaTabs } from "./wa-dock";
 import { useGamesCap, useWaLayout, WaLayoutSwitch } from "../watch-layout";
 import { callLine, FoldMark, gameMark } from "../ui/fold";
 import { carriedOn, carryingOn, endWatching, writeWatching } from "./watch-return";
@@ -385,6 +385,8 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
   const [scTried, setScTried] = useState(0);
   const [results, setResults] = useState<LiveSeen[]>([]);
   const [games, setGames] = useState<LiveGames | null>(null);
+  // The layout round's chips: each game's change for 8 s (wa-dock.tsx), read across the shot's cap.
+  const chipChanges = useChipChanges(cap ? (games?.games ?? []).slice(0, cap) : (games?.games ?? []), sc);
   // The cast card's faces open the app's cast sheet (game-sheets.tsx, the Cast tab's drill) over the live view.
   const drill = useGameDrill(show);
   const rvRef = useRef("");
@@ -1581,7 +1583,7 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
 
   // The night's parts, drawn where the layout puts them (today: the top pane; A and B: a sheet; C: a tab).
   const gamesShown = cap ? (games?.games ?? []).slice(0, cap) : (games?.games ?? []);
-  const stackEl = (focus: string | null = null) => (
+  const stackEl = (focus: string | null = null, lead: string | null = null) => (
     <>
         {/* The stack (W2): the cast card pinned first, the calls, your games, each a fold line unless it waits on you or just changed
             (live-cards.tsx LiveStack, src/new/ui/fold.tsx). */}
@@ -1591,8 +1593,8 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
             n={n}
             games={gamesShown}
             sc={sc}
-            cast={{ results: shown, onOpen: (name: string) => drill.open({ kind: "cast", name }), seasonId, couchId, at: runtimeText(pos) }}
-            calls={[...(calls?.calls ?? [])].reverse().map((v) => {
+            cast={lead ? null : { results: shown, onOpen: (name: string) => drill.open({ kind: "cast", name }), seasonId, couchId, at: runtimeText(pos) }}
+            calls={lead ? [] : [...(calls?.calls ?? [])].reverse().map((v) => {
               const status = callStatus(v);
               const d = v.decision;
               return {
@@ -1607,6 +1609,8 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
             after={calls?.calls.some((v) => v.decision?.answer) ? <CallTally rows={calls.tally} /> : null}
             show={callAsk}
             focus={focus}
+            lead={lead}
+            flat={!!lead || layout === "tabs"}
           />
         ) : null}
     </>
@@ -1659,6 +1663,7 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
   const bestPlace = Math.min(...gamesShown.map((g) => g.rows.find((r) => r.you)?.place ?? Infinity));
   const ordinal = (x: number) => `${x}${x % 100 >= 11 && x % 100 <= 13 ? "th" : (["th", "st", "nd", "rd"][x % 10] ?? "th")}`;
   const laidOut = layout !== "today" && phase === "on" && !preAir;
+  const sheetGame = waSheet?.k === "games" && waSheet.focus?.startsWith("g:") ? (gamesShown.find((g) => `g:${g.leagueId}` === waSheet.focus) ?? null) : null;
   const stageDoors = stages.map((st) => (
     <button
       key={st.id}
@@ -1669,7 +1674,7 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
         if (st.outcome) setStageOpen({ k: "stage", stage: st });
         else setScoreOpen({ k: "what", seg: st.id });
       }}
-      className="nd-press mr-1.5 flex h-8 flex-none items-center gap-1.5 rounded-[2px] px-2 text-[12.5px] font-bold uppercase tracking-[0.04em] text-muted-foreground outline-1 -outline-offset-1 outline-border"
+      className="nd-press relative mr-1.5 flex h-8 flex-none items-center gap-1.5 rounded-[2px] px-2 text-[12.5px] after:absolute after:-inset-1.5 after:content-[''] font-bold uppercase tracking-[0.04em] text-muted-foreground outline-1 -outline-offset-1 outline-border"
     >
       <Plus className="size-3.5" aria-hidden />
       {st.name}
@@ -1776,13 +1781,22 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
       {/* The layout round's three (wa-layout-shape.md): A's dock, B's ribbon, C's tabs, in place of today's top pane. */}
       {laidOut && layout === "dock" && (
         <Dock
-          top={<GameChips games={gamesShown} sc={sc} n={n} results={shown} onOpen={(id) => setWaSheet({ k: "games", focus: id })} />}
-          bottom={<MomentRow results={shown} sc={sc} time={runtimeText} call={waiting ? { id: waiting.id, who: waiting.maker.you ? "You" : waiting.maker.name, ask: waiting.question } : null} onTonight={() => setWaSheet({ k: "tonight" })} onCall={showCallCard} empty={stageDoors} />}
+          top={<GameChips games={gamesShown} sc={sc} n={n} results={shown} fresh={chipChanges.fresh} onOpen={(id) => setWaSheet({ k: "games", focus: id === "more" ? null : id })} />}
+          bottom={<MomentRow results={shown} sc={sc} time={runtimeText} gain={chipChanges.gain} call={waiting ? { id: waiting.id, who: waiting.maker.you ? "You" : waiting.maker.name, ask: waiting.question } : null} onTonight={() => setWaSheet({ k: "tonight" })} onCall={showCallCard} empty={stageDoors} />}
         />
       )}
       {laidOut && layout === "stream" && (
-        <div data-wa-ribbon className="mx-4 mt-2 flex-none overflow-hidden rounded-[4px] bg-card [mask-image:linear-gradient(90deg,#000_calc(100%-28px),transparent)]">
-          <GameChips small games={gamesShown} sc={sc} n={n} results={shown} onOpen={(id) => setWaSheet({ k: "games", focus: id })} />
+        <div data-wa-ribbon className="mx-4 mt-2 flex-none overflow-hidden rounded-[4px] bg-card">
+          <div className="flex items-center [&>*+*]:border-l [&>*+*]:border-border">
+            <div className="min-w-0 flex-1">
+              <GameChips small games={gamesShown} sc={sc} n={n} results={shown} fresh={chipChanges.fresh} onOpen={(id) => setWaSheet({ k: "games", focus: id === "more" ? null : id })} />
+            </div>
+            {/* The check: the night's scoring scrolls away in a busy thread, so its door stays (B 21). */}
+            <button type="button" data-wa-tonight onClick={() => setWaSheet({ k: "tonight" })} className="nd-press flex h-9 flex-none items-center gap-0.5 px-2.5 text-[13px] font-bold text-muted-foreground">
+              Tonight <span className="type-num text-[15px] text-foreground">{shown.length}</span>
+              <ChevronRight className="size-4" aria-hidden />
+            </button>
+          </div>
         </div>
       )}
       {laidOut && layout === "tabs" && (
@@ -1868,8 +1882,9 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
                 )}
               </li>
             )}
-            {talk.map((t) => {
+            {talk.map((t, i) => {
               const when = runtimeText(t.at);
+              const before = talk[i - 1];
               if ("covered" in t) {
                 // Its line opens it in Tonight (the top widened to half if the chat had been dragged up over it; the line brings itself into view).
                 return (
@@ -1878,6 +1893,8 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
                       at={t.at}
                       onOpen={() => {
                         sp.widen(0.5);
+                        if (laidOut && (layout === "dock" || layout === "stream")) setWaSheet({ k: "tonight" });
+                        if (laidOut && layout === "tabs") setWaTab("tonight");
                         setCoverOpen(t.covered.id);
                       }}
                     />
@@ -1885,8 +1902,8 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
                   </Fragment>
                 );
               }
-              if ("reddit" in t) return <RedditChatLine key={`r:${t.reddit.id}`} c={t.reddit} when={when} text={redditText} fresh={!t.reddit.back} />;
-              if ("result" in t && laidOut && layout === "stream")
+              if ("reddit" in t) return <RedditChatLine key={`r:${t.reddit.id}`} c={t.reddit} when={when} text={redditText} fresh={!t.reddit.back} run={!!before && "reddit" in before && before.reddit.sub === t.reddit.sub} />;
+              if ("result" in t && laidOut && (layout === "stream" || layout === "dock"))
                 return <MomentCard key={`d:${t.result.id}`} r={t.result} sc={sc!} when={when} onTap={t.result.research ? undefined : () => setScoreOpen({ k: "edit", r: t.result })} />;
               if ("result" in t) {
                 const w = whatOf(t.result.result!, sc!);
@@ -1943,9 +1960,9 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
         </>
       )}
       {laidOut && (layout === "dock" || layout === "stream") && (
-        <Sheet open={!!waSheet} onOpenChange={(o) => !o && setWaSheet(null)} title={waSheet?.k === "tonight" ? "Tonight" : "Your games"}>
+        <Sheet open={!!waSheet} onOpenChange={(o) => !o && setWaSheet(null)} title={waSheet?.k === "tonight" ? "Tonight" : (sheetGame?.name ?? "Your games")}>
           <div data-wa-sheet={waSheet?.k ?? ""} className="-mx-4 pb-4">
-            {waSheet?.k === "tonight" ? feedEl : stackEl(waSheet?.k === "games" ? waSheet.focus : null)}
+            {waSheet?.k === "tonight" ? feedEl : stackEl(waSheet?.k === "games" ? waSheet.focus : null, sheetGame?.leagueId ?? null)}
           </div>
         </Sheet>
       )}
@@ -2023,6 +2040,7 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
             value={text}
             maxLength={TEXT_MAX}
             onChange={(e) => setText(e.target.value)}
+            onFocus={() => laidOut && layout === "tabs" && setWaTab("chat")}
             disabled={phase !== "on"}
             placeholder={`Chat at ${runtimeText(pos)}…`}
             aria-label="Chat at this moment"

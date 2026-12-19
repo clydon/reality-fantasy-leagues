@@ -257,11 +257,13 @@ function Votes({ score, url }: { score: number; url: string }) {
       data-reddit-votes={score}
       data-reddit-out
       aria-label={`${counted ? `${score} upvotes. ` : ""}Upvote or reply on Reddit`}
-      className="type-num relative ml-1.5 inline-flex items-center gap-0.5 whitespace-nowrap align-[1px] text-[12px] text-muted-foreground after:absolute after:-inset-x-2 after:-inset-y-3 after:content-['']"
+      className="type-num relative flex h-5 min-w-11 items-center justify-end gap-0.5 self-start whitespace-nowrap text-[12px] text-muted-foreground after:absolute after:-inset-x-1 after:-inset-y-3 after:content-['']"
     >
-      <svg viewBox="0 0 10 10" aria-hidden className="size-[9px] fill-current">
-        <path d="M5 1.5 9.2 8.2H.8z" />
-      </svg>
+      {counted && (
+        <svg viewBox="0 0 10 10" aria-hidden className="size-[9px] fill-current">
+          <path d="M5 1.5 9.2 8.2H.8z" />
+        </svg>
+      )}
       {counted && votesWords(score)}
       <svg viewBox="0 0 10 10" aria-hidden className="ml-0.5 size-[8px] fill-none stroke-current stroke-[1.6]">
         <path d="M3 7 7.5 2.5M4 2.5h3.5V6" />
@@ -271,19 +273,24 @@ function Votes({ score, url }: { score: number; url: string }) {
 }
 
 /** Reddit's: its badge (a link to the comment), its words and its upvotes. */
-export function RedditChatLine({ c, when, text, fresh }: { c: RedditComment; when: string; text: (t: string) => string; fresh: boolean }) {
+export function RedditChatLine({ c, when, text, fresh, run = false }: { c: RedditComment; when: string; text: (t: string) => string; fresh: boolean; run?: boolean }) {
+  // The layout round's check (wa-layout-critique.md: "the orange wall"): the sub says itself once per run of its lines, as a quiet tag
+  // with Reddit's orange as a dot, so the couch's lines are the louder voice; the mark that opens it on Reddit sits in its own column.
   return (
-    <li data-chat-reddit={c.sub} data-reddit-id={c.id} data-reddit-at={c.at} className={`${GRID} ${rise(fresh)}`}>
+    <li data-chat-reddit={c.sub} data-reddit-id={c.id} data-reddit-at={c.at} className={`grid grid-cols-[50px_1fr_auto] gap-2 ${rise(fresh)}`}>
       <span data-reddit-stamp className="contents">
         <Stamp when={when} />
       </span>
       <span className="min-w-0 text-[14.5px] leading-[1.35] [overflow-wrap:anywhere]">
-        <a href={c.url} target="_blank" rel="noopener noreferrer" aria-label={`r/${c.sub}, on Reddit`} className="mr-1.5 inline-block rounded-[3px] bg-[#ff4500] px-1.5 py-px align-[1px] text-[10.5px] font-extrabold text-white">
-          r/{c.sub}
-        </a>
+        {!run && (
+          <span data-reddit-sub className="mb-0.5 flex items-center gap-1 text-[11px] font-bold text-muted-foreground">
+            <i aria-hidden className="size-1.5 rounded-full bg-[#ff4500]" />
+            r/{c.sub}
+          </span>
+        )}
         <RedditBody body={c.body} text={text} />
-        <Votes score={c.score} url={c.url} />
       </span>
+      <Votes score={c.score} url={c.url} />
     </li>
   );
 }

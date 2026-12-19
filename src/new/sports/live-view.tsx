@@ -295,6 +295,7 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
   const layout = useWaLayout();
   const [waSheet, setWaSheet] = useState(false);
   const [waTab, setWaTab] = useState<"chat" | "plays" | "stats">("chat");
+  const yourGames = useYourSportsGames(league, event, layout !== "today");
   const layoutRef = useRef(layout);
   useEffect(() => {
     layoutRef.current = layout;
@@ -601,34 +602,49 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
     </>
   );
   const laidOut = layout !== "today" && !!clock && !away;
+  // A and B's doors: Plays and Stats, then each of your games on it as a chip with your place (live; behind, its table waits for you).
+  const due = dueCalls.calls.some((g) => !g.you?.playing && g.call!.at <= m && (dueCalls.stateOf(g.leagueId) ?? "open") === "open");
   const doors = (small: boolean) => (
-    <div className="grid grid-cols-3 [&>*+*]:border-l [&>*+*]:border-border">
-      {(["plays", "stats", "games"] as const).map((d) => (
+    <div className={`flex [&>*+*]:border-l [&>*+*]:border-border ${small ? "h-9" : "h-11"}`}>
+      {(["plays", "stats"] as const).map((d) => (
         <button
           key={d}
           type="button"
           data-wa-door={d}
           onClick={() => {
-            setTab(d === "stats" ? "stats" : "plays");
+            setTab(d);
             setWaSheet(true);
           }}
-          className={`nd-press flex items-center justify-center gap-1.5 text-[13px] font-bold uppercase tracking-[0.04em] ${small ? "h-9" : "h-11"}`}
+          className="nd-press flex min-w-0 flex-1 items-center justify-center gap-1.5 text-[13px] font-bold uppercase tracking-[0.04em]"
         >
-          {d === "plays" ? "Plays" : d === "stats" ? "Stats" : "Your games"}
+          {d === "plays" ? "Plays" : "Stats"}
           {d === "plays" && seenPlays.length > 0 && <span className="type-num text-[15px] normal-case text-muted-foreground">{seenPlays.length}</span>}
-          {d === "games" && dueCalls.calls.some((g) => !g.you?.playing && g.call!.at <= m && (dueCalls.stateOf(g.leagueId) ?? "open") === "open") && <i aria-label="A call waits on you" className="size-2 rounded-full bg-chyron-line" />}
-          <ChevronRight className="size-3.5 text-muted-foreground" aria-hidden />
+          {d === "plays" && due && <i aria-label="A call waits on you" className="size-2 rounded-full bg-chyron-line" />}
         </button>
       ))}
+      {yourGames.map((g) => {
+        const { letters, color } = gameMark(g.leagueId, g.name);
+        const placed = g.you && clock?.mode === "live";
+        return (
+          <button
+            key={g.leagueId}
+            type="button"
+            data-wa-chip={g.leagueId}
+            aria-label={`${g.name}${placed ? `: ${ordinalOf(g.you!.place)} of ${g.players}` : ""}`}
+            onClick={() => {
+              setTab("plays");
+              setWaSheet(true);
+            }}
+            className="nd-press flex flex-1 items-center justify-center gap-1.5 px-2"
+          >
+            <span aria-hidden className="grid size-[22px] flex-none place-items-center rounded-[2px] text-[10px] font-extrabold text-[#121018]" style={{ background: color }}>
+              {letters}
+            </span>
+            <b className={`type-num text-[19px] leading-none ${placed ? "" : "text-muted-foreground"}`}>{placed ? ordinalOf(g.you!.place) : "–"}</b>
+          </button>
+        );
+      })}
     </div>
-  );
-  const lastSide = last ? side(last.team) : null;
-  const lastRow = (
-    <button type="button" data-wa-moment="play" onClick={() => { setTab("plays"); setWaSheet(true); }} className="nd-press flex h-[52px] w-full items-center gap-2.5 px-3 text-left">
-      <span className="type-num w-12 flex-none text-[14px] text-muted-foreground">{last ? whenOf(league, last) : ""}</span>
-      {lastSide && <TeamMark abbr={lastSide.abbr} color={lastSide.color} size="xs" />}
-      <span className="min-w-0 flex-1 truncate text-[14.5px] font-semibold">{last?.text ? playWords(last.text) : "Nothing yet"}</span>
-    </button>
   );
   // B: what scored, as cards in the stream at its moment.
   const moments = laidOut && layout === "stream"
@@ -732,20 +748,20 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
             style={{ left: `${progressOf(sportId, reg, game.plays, play) * 100}%`, background: side(by)?.color ? `#${side(by)!.color}` : "var(--foreground)" }}
           />
         ))}
-        {!atEnd && scoresOpen && <span className="absolute top-0 -ml-px h-[17px] w-[3px] rounded-sm bg-chyron" style={{ left: `${bar * 100}%` }} />}
+        {!atEnd && scoresOpen && <span className="absolute top-0 -ml-px h-[17px] w-[3px] rounded-sm bg-foreground" style={{ left: `${bar * 100}%` }} />}
       </div>
 
       {/* Where the game stands at your moment: the field, the diamond, the court or the rink (live-strip.tsx). */}
       {/* Kept mounted on Stats (the score bar's possession reads it), out of sight: the numbers take the pane (stats-panel-pfd.md R1). */}
       {scoresOpen && !atEnd && (
-        <div className={tab === "stats" || (laidOut && !(layout === "tabs" && waTab === "plays")) ? "hidden" : undefined}>
+        <div className={(!laidOut && tab === "stats") || (laidOut && layout === "stream") || (laidOut && layout === "tabs" && waTab !== "plays") ? "hidden" : undefined}>
           <SpotStrip sides={sides} plays={seenPlays} lines={st.lines} people={game.people} onField={setField} />
         </div>
       )}
 
 
       {/* The layout round's three (wa-layout-shape.md): A's dock, B's doors over the stream, C's tabs, in place of today's top pane. */}
-      {laidOut && layout === "dock" && <Dock top={lastRow} bottom={doors(false)} />}
+      {laidOut && layout === "dock" && <Dock top={doors(false)} />}
       {laidOut && layout === "stream" && (
         <div data-wa-ribbon className="mx-4 mt-2 flex-none overflow-hidden rounded-[4px] bg-card">
           {doors(true)}
@@ -822,7 +838,7 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
         <Sheet open={waSheet} onOpenChange={setWaSheet} title={name}>
           <div data-wa-sheet={tab} className="-mx-4 pb-4">
             <LiveTabs on={tab} onTab={setTab} due={callDue} />
-            {tab === "plays" && scoresOpen && !atEnd && <SpotStrip sides={sides} plays={seenPlays} lines={st.lines} people={game.people} onField={setField} />}
+            {layout === "stream" && tab === "plays" && scoresOpen && !atEnd && <SpotStrip sides={sides} plays={seenPlays} lines={st.lines} people={game.people} onField={setField} />}
             {gameBody}
           </div>
         </Sheet>
@@ -1513,6 +1529,14 @@ function YourGames({ league, event, sides, on, held, couchId, moment, beat, stam
   );
 }
 
+/** Your games on this game with your place in each (YourGames' own reads, so nothing more is asked): the layout round's chips. */
+function useYourSportsGames(league: string, event: string, on: boolean) {
+  const mine = (useMySportsGames().data?.games ?? []).filter((g) => g.league === league && g.event === event);
+  const reads = useSeasonsGames([...new Set(mine.map((g) => g.seasonId))], on ? 30_000 : false);
+  const leagues = new Set(mine.map((g) => g.leagueId));
+  return reads.flatMap((r) => r.data?.games ?? []).filter((g) => leagues.has(g.leagueId));
+}
+
 /** The Players card's id in the fold stack. */
 const PLAYERS = "players";
 const ordinalOf = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? "th" : (["th", "st", "nd", "rd"][n % 10] ?? "th")}`;
@@ -1659,9 +1683,10 @@ function LiveChat(p: {
             )}
           </li>
         )}
-        {items.map((it) => {
+        {items.map((it, i) => {
           const when = p.stamp(it.at) ?? "Pre";
-          if (it.kind === "reddit") return <RedditChatLine key={`r:${it.id}`} c={it.c} when={when} text={text} fresh={it.fresh} />;
+          const before = items[i - 1];
+          if (it.kind === "reddit") return <RedditChatLine key={`r:${it.id}`} c={it.c} when={when} text={text} fresh={it.fresh} run={before?.kind === "reddit" && before.c.sub === it.c.sub} />;
           if (it.kind === "moment")
             return (
               <li key={`m:${it.id}`} data-chat-moment className="grid grid-cols-[50px_1fr] gap-2">

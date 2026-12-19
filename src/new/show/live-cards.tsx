@@ -460,7 +460,9 @@ export type StackCall = { id: string; line: FoldLineProps; waiting: boolean; cha
  * moment's, and folded they're a line each), then your games, each a fold line that opens to its card (four or more behind one line: FoldGroup). `night`: the season and episode, for what you open or fold yourself. `show`: the chat's call line asking for its card (a new
  * `n` each time): it opens and comes into view.
  */
-export function LiveStack({ night, n, games, sc, cast = null, calls, after, show, focus }: { night: string; n: number; games: LiveGames["games"]; sc: ScoreIt | null; cast?: { results: LiveSeen[]; onOpen: (name: string) => void; seasonId: string; couchId: string | null; at: string } | null; calls: StackCall[]; after?: React.ReactNode; show?: { id: string; n: number } | null; focus?: string | null }) {
+export function LiveStack({ night, n, games: all, sc, cast = null, calls, after, show, focus, lead = null, flat = false }: { night: string; n: number; games: LiveGames["games"]; sc: ScoreIt | null; cast?: { results: LiveSeen[]; onOpen: (name: string) => void; seasonId: string; couchId: string | null; at: string } | null; calls: StackCall[]; after?: React.ReactNode; show?: { id: string; n: number } | null; focus?: string | null; lead?: string | null; flat?: boolean }) {
+  // A game opened on its own (the layout round's sheet): its card first, the rest as lines after it.
+  const games = lead ? [...all.filter((g) => g.leagueId === lead), ...all.filter((g) => g.leagueId !== lead)] : all;
   const changes = useGameChanges(games, sc);
   const castId = cast && sc ? "cast" : null;
   const going = useGoing(cast && sc ? tonightOf(cast.results, sc).left : null);
@@ -507,7 +509,7 @@ export function LiveStack({ night, n, games, sc, cast = null, calls, after, show
         </FoldCard>
       )}
       {callEls}
-      <FoldGroup folds={folds} items={gameEls} />
+      {flat ? gameEls.map((g) => g.el) : <FoldGroup folds={folds} items={gameEls} />}
       {after}
     </div>
   );

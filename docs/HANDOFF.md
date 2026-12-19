@@ -457,6 +457,16 @@ Newest first. The plan or archive section named holds the detail.
   not run (it needs a production backup, and the only one is in the main folder, which this lane doesn't touch: the main session's to
   run). check-two-of-a-stage.js on the tapes' three finales: 27 pass. BACKLOG 570 (what's left); the user's choice: See first against
   saving at once when yours matches.
+  **Session 13, 2026-12-19: the watch along's layout round (the main session, 4:45 PM: the chat gets the room), built for the user's
+  pick.** Three layouts on the real show and sports watch alongs behind a dev-only switch (src/new/watch-layout.tsx, `gys_wa`; off in
+  production): A the dock (your games as chips with your place, then the newest moment as a line; the chat 65% of the phone at 1, 3 and
+  6 games against today's 30%), B the stream (a ribbon; a moment as a card in the chat; 72%), C tabs (Chat, Tonight, Games; 71%). Every
+  check picked A (critique 26/40 against today's 22, PFD 68 against 52, the cold read); one batch, one confirming walk (the walker's
+  route `l`). The story: https://claude.ai/artifact/1ehjqmnbzMzAieJMx2rzF9. **Waits on the user's pick** (BACKLOG 572: the session after
+  Home builds it as the only layout and takes the others out). Built in every layout with it (the user, ~4:50 PM, relayed: "log into
+  reddit so we can upvote and maybe even reply"): each Reddit comment's mark opens it on Reddit (no login, voting or posting through
+  Reddit's API: its Responsible Builder Policy), the sub's tag once per run, quieter. No long checks ran: screens only, nothing scores
+  differently.
   **First, next session: Home (piece 4)**, its own full round: shows keep the hero (a sports to-do never takes it), the strip's scope
   (games you're in, tomorrow's too), the guide's sports rows in sports words; one name per game swept across every screen that names a
   game (Games, Tonight, the strip, the bell, cards and rows; its kind only where a kind is chosen); the couch's All games folded into

@@ -2348,6 +2348,21 @@ in BACKLOG 569's long checks and left alone: nothing in that step touches answer
 (blind.js's E1d check: a kind it answers, Spec.botAnswers). Whether trivia is a kind bots answer (bots.ts runBots), or the check
 expects what bots don't do. Who takes it: the bots/E1 work. [S · bots]
 
+**572. The watch along's layout: the user's pick, then the other two out** (the redesign lane, session 13, 2026-12-19; the main
+session's 4:45 PM ask: "the Reddit chat ... takes up a lot of the space from the scoring feed"). Three layouts built on the real show
+and sports watch alongs behind a dev-only switch (src/new/watch-layout.tsx, the `gys_wa` cookie; `gys_wa_games` caps the games for a
+shot; off in production): A the dock (your games as chips with your place, then the newest moment as a line, over a chat with about
+two thirds of the phone), B the stream (the chips as a ribbon, a moment as a card in the chat), C tabs (Chat, Tonight, Games; sports
+Chat, Plays, Stats). All three checks pick A (docs/design-round/wa-layout-*.md; redesign-map.md "The watch along's layout round"; the story: https://claude.ai/artifact/1ehjqmnbzMzAieJMx2rzF9).
+**Waiting on the user's pick.** The session after Home applies it: the pick becomes the only code (the switch, the cap, the other two and
+today's seam taken out; DESIGN.md's Watch along says the layout), then what the check left: (1) a waiting call and a change shot in motion
+(R5 and the change's light can't be judged from stills; route l has neither); (2) a moment's card saying what it did to your games;
+(3) the game's card in the sheet still in Lower Third shapes (your row yellow: 568); (4) gameMark's gold and red-pink marks (a second
+yellow and Live Red: with Home's one-name sweep); (5) sports: C has no place for your games, a quiet chat's empty space, the stand-in's
+comments stamped "Pre"; (6) the chat filter's own 36 px row; (7) C's Tonight is one row over space; (8) no live region for a chip's
+change, C's tabs without tabpanels or arrow keys. Built with it, in every layout: each Reddit comment's mark opens it on Reddit to upvote
+or reply (no login, voting or posting through Reddit's API), the sub's tag once per run, quieter. [M · redesign]
+
 **545. A team's own total on the matchup screen ("Giants score more than 23?")** (the redesign lane, 2026-12-19, session 4: More
 ways to play left it out). The engine settles a game's total and its margin, never one side's score (answers.js standingIn's `final`
 takes `total`, `margin`, `winner`); a team defense's points allowed (football.ts `PA`) isn't it either (Yahoo's rule leaves some

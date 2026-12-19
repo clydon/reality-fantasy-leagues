@@ -540,3 +540,23 @@ batch. Impeccable's shape was folded into its critique on the first build's rend
   order; a group's two winners; the double boot's lead) and the check's Left for later. The user's choice: See first against saving at
   once when yours matches (decisions.md).
 - **Next**: Home (piece 4), its own full round, then the order as it stands.
+
+## The watch along's layout round (session 13, 2026-12-19; BACKLOG 572)
+
+The main session, 4:45 PM: "Remember one of the big features and arguably the one with the most focus throughout the watch along is the
+Reddit chat. So when there's multiple games it takes up a lot of the space from the scoring feed. And Im sure the sports stats will be up
+there too." The story: https://claude.ai/artifact/1ehjqmnbzMzAieJMx2rzF9 (frames in `.ui-atlas/stories/wa-layout/`, local; its spec `.ui-atlas/stories/wa-layout-story.json`).
+The round, once each: Intent ([wa-layout-intent.md](wa-layout-intent.md)), PFD ([wa-layout-pfd.md](wa-layout-pfd.md)), Impeccable
+([wa-layout-shape.md](wa-layout-shape.md)), the build, the check (Impeccable [Today 22/40, A 26, B 25, C 23](wa-layout-critique.md); PFD
+[Today 52, A 68, B 60, C 61](wa-layout-pfd-eval.md); the [cold read](wa-layout-cold-read.md), which picked A), one batch, one confirming
+walk (the story's frames).
+
+- **The switch** (src/new/watch-layout.tsx): the `gys_wa` cookie (today, dock, stream, tabs), a small pill under the header that cycles it
+  in place, `gys_wa_games=N` to show a couch with fewer games, `gys_wa_shot=1` to hide the pill in shots; `WA_LAYOUT_ON` is false in
+  production. The parts (src/new/show/wa-dock.tsx): GameChips, MomentRow, MomentCard, WaTabs, Dock, useChipChanges; wired in
+  watch-along.tsx and sports/live-view.tsx where `laidOut`. LiveStack gained `focus`, `lead` and `flat` (a game's own sheet).
+- **The walk**: the walker's route `l` (each layout at one, three and six games: three more of the couch's games for alex, taken out after; a
+  game opened; Tonight; a moment scored and landing; sports live and its stats; a busy stand-in Reddit thread on the episode and the game),
+  with each frame's chat share logged.
+- **Next**: the user picks; the session after Home builds the pick as the only layout and takes the other two out (BACKLOG 572).
+

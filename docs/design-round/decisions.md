@@ -2853,3 +2853,25 @@ The user, 2026-12-19 1:55 PM, verbatim (relayed by the redesign lane's main sess
 - **"idol" with nobody named** offers the moments the word can mean (got one, played one, had one used against them), then the cast's
   faces in a row that stays (tap another to change; Back to the moments), then Score it. The person is never required in the line.
 - Not quite and Done leave the stage sheet: its two outcomes say what they do.
+
+## 2026-12-19 · The watch along's layout round: the chat gets the room (BACKLOG 572)
+
+- **Three layouts, built side by side, the user picks** (the main session's 4:45 PM ask; the story: https://claude.ai/artifact/1ehjqmnbzMzAieJMx2rzF9). A the dock, B the
+  stream, C tabs, on the real show and sports watch alongs behind a dev-only switch (`gys_wa`); today's split stays the default and
+  production's only layout until the pick. Recommended: **A**, which every check picked (critique 26/40 against 22, PFD 68 against 52, the
+  cold read).
+- **What any layout keeps**: the header, the bar, Score it's foot and the landed plate as they are; the chat never resizes with the
+  games' count; a moment lands in the chat as a card at its time (B's, folded into A).
+- **The chips** (A, and B's ribbon): one connected panel that never scrolls; your place in each game as the big italic number, the game's
+  mark and its colour along the chip's foot; three at most, then "+N More"; the order holds still (a game behind the token that just
+  changed takes the third place for 8 s); a change rolls the number and says "+1.5" in green for 8 s, and the moment's line says which
+  game. The cast's chip last, and only up to three games. One game is one wide chip with its name.
+- **The moment's line** (A's second row) leads with its stage as a quiet caps tag; a call waiting on you takes it over, its Answer a
+  plain small action (never a second yellow).
+- **Sports in A keeps the field on screen** (the checks: the strongest sports glance), with one row under it: Plays, Stats, your games'
+  places. The user's to overturn (field only in the Plays sheet).
+- **Reddit: no login, voting or replying through the app** (the user, ~4:50 PM: "log into reddit so we can upvote and maybe even reply";
+  Reddit's Responsible Builder Policy allows no voting or posting through its API outside Devvit). Each comment's mark (its upvotes and a
+  small arrow out) opens it on Reddit, in its own column, no words. The sub says itself once per run of its lines as a quiet tag with an
+  orange dot: the couch's lines are the louder voice. In every layout, today's included.
+
