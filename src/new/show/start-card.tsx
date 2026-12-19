@@ -100,7 +100,13 @@ export function StartCard({ show, sit }: { show: ShowData; sit: StartSit }) {
   const calls = useCallsBefore(behindCalls ? header.seasonId : null, couchId, behindCalls ? sit.n : null);
   const [callsOpen, setCallsOpen] = useState(false);
   const up = show.upNext;
-  const t = (card.data?.episode === sit.n ? card.data.airAt : null) ?? (up?.number === sit.n ? up.airAt : null);
+  // The episodes read (in before the card shows) has its air time too, so the kicker never says "Out now" and then its day once the
+  // watch card's read lands (check-flashes.js games-tonight, night world: Tonight shows past a slow read's 4 s).
+  const t =
+    (card.data?.episode === sit.n ? card.data.airAt : null) ??
+    (up?.number === sit.n ? up.airAt : null) ??
+    show.episodes?.episodes.find((e) => e.number === sit.n)?.airAt ??
+    (show.episodes?.waiting?.episode === sit.n ? show.episodes.waiting.airAt : null);
   const air = t ? Date.parse(t) : null;
   const now = useNow(sit.kind === "early");
   // Already watched it? Seen some already? The app's one at a time (step-through.tsx), when there's a reveal or a recap to show.
