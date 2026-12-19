@@ -264,7 +264,7 @@ html[data-look="b"] :is([data-matchup-screen], [data-game-page]) h2.type-caption
   font-stretch: 125%;
   font-size: 15px;
   letter-spacing: 0.06em;
-  color: var(--lk-lit);
+  color: var(--foreground);
 }
 /* C: the form's field labels, small tracked caps over a rule. */
 html[data-look="c"] :is([data-matchup-screen], [data-game-page]) h2.type-caption {
@@ -326,9 +326,9 @@ html[data-look="b"] [data-mine-panel] {
   box-shadow: inset 0 0 0 2px #0c0b2c, inset 0 2px 0 2px rgba(255, 255, 255, 0.07), 0 12px 28px rgba(4, 3, 20, 0.5);
 }
 html[data-look="b"] [data-lineup-row] [class*="rounded-[8px]"] { border-radius: 12px; box-shadow: 0 0 0 2px #0c0b2c, 0 0 0 3px rgba(255, 181, 71, 0.35); }
-html[data-look="b"] [data-spark] { gap: 4px; align-items: center; }
-html[data-look="b"] [data-spark] i { width: 7px; height: 7px !important; border-radius: 999px; background: #0c0b2c; box-shadow: inset 0 0 0 1px #3a3994; }
-html[data-look="b"] [data-spark] i.bg-good { background: var(--lk-lit); box-shadow: 0 0 0 2px rgba(255, 181, 71, 0.22); }
+html[data-look="b"] [data-spark] { gap: 3px; }
+html[data-look="b"] [data-spark] i { width: 6px; border-radius: 3px 3px 1px 1px; }
+html[data-look="b"] [data-spark] i.bg-good { background: var(--lk-lit); }
 html[data-look="b"] [data-lineup-act] { border-radius: 10px; background: var(--lk-well); color: var(--lk-lit); box-shadow: inset 0 0 0 1.5px rgba(255, 181, 71, 0.55), inset 0 -2px 0 rgba(0, 0, 0, 0.4); }
 
 /* C. The Pool Sheet: the page as the sheet: hairline boxes, square photos, tabs underlined in highlighter, Swap a written word. */
@@ -342,7 +342,7 @@ html[data-look="c"] [data-mine-panel] { border-radius: 0; background: transparen
 html[data-look="c"] [data-lineup-row] [class*="rounded-[8px]"] { border-radius: 0; }
 html[data-look="c"] [data-spark] i { border-radius: 0; width: 6px; }
 html[data-look="c"] [data-spark] i:not(.bg-good) { background: color-mix(in oklab, var(--foreground) 28%, transparent); }
-html[data-look="c"] [data-lineup-act] { border-radius: 0; background: transparent; text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 2px; padding-inline: 6px; }
+html[data-look="c"] [data-lineup-act] { border-radius: 0; background: transparent; box-shadow: inset 0 0 0 1px var(--edge); }
 
 /* A: every number on the matchup in the score bug's wide italic (the line score, the stats, the leaders). */
 html[data-look="a"] [data-matchup-screen] .type-num {
@@ -354,8 +354,7 @@ html[data-look="a"] [data-matchup-screen] .type-num {
 
 /* The fold's row, per look: A an italic condensed caps line, B a lit key's lettering, C the form's label. */
 html[data-look="a"] [data-more-ways] > span:first-child { font-style: italic; font-stretch: 70%; font-weight: 900; text-transform: uppercase; font-size: 19px; letter-spacing: 0.01em; }
-html[data-look="b"] [data-more-ways] > span:first-child { font-family: var(--font-anybody), system-ui, sans-serif; font-stretch: 112%; font-weight: 800; color: var(--lk-lit); }
-html[data-look="b"] [data-more-ways] svg { color: var(--lk-lit); }
+html[data-look="b"] [data-more-ways] > span:first-child { font-family: var(--font-anybody), system-ui, sans-serif; font-stretch: 112%; font-weight: 800; }
 html[data-look="c"] [data-more-ways] > span:first-child { font-weight: 800; }
 /* B: a leader's surname a step narrower, so it fits its tile beside the number. */
 html[data-look="b"] [data-ask-person] .type-caption { font-stretch: 90%; font-size: 15px; }

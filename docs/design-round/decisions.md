@@ -2686,3 +2686,18 @@
 - Waits: Most of a stat with the two leaders' faces (BACKLOG 543: a leader named before the game exists); production's existing sports
   games keep their sealed specs until the user says (BACKLOG 544).
 - Rests on: docs/design-round/matchup-r2-spec.md, -first-view.md, -shape.md, -pfd-eval.md, -critique.md.
+
+## 2026-12-19 · The look round: three looks built side by side; the pick is the user's
+- Decided by: the user's review of piece 1 ("The look however, if you think it can be improved I'm very open"), the lane's brief (three
+  looks, a real departure among them, on the matchup and one show screen, real renders behind a dev-only switch), then Impeccable's new
+  work (seven worlds, the roll e05f273c), PFD's check and the cold read; the pick waits on the user (the story)
+- What: A · Prime Time (the broadcast idea rebuilt: team-colour fields on a slanted seam, the score bug, wide italic numerals), B · The
+  Big Board (a game-show set: lit tiles, podium name plates, bulbs, a flipping result), C · The Pool Sheet (the couch's pick sheet:
+  your marker ring, the highlighter, the strike). Each keeps the screens' layout, controls and rules. The show screen: the Survivor
+  Lineup League's page (a game display like the matchup, today's best; Tonight is being rebuilt in another lane). More ways to play
+  filled first: most passing, rushing and receiving yards, the 2nd half, then Start a game (BACKLOG 543 built; a team's own total
+  waits on an engine step, 545).
+- Why: the checks (PFD today 65, A 63, B 55, C 69; the cold read: C easiest, B most fun; the slow filmstrip PASS); one batch of fixes
+  (the winner's own mark at the final, one meaning per colour).
+- Recommended to the user: C, with A's weight on the pair; B if its fun outweighs that. Mixes are the user's to name.
+- Rests on: docs/design-round/look-round-shape.md, -research.md, -pfd-eval.md, -cold-read.md; redesign-map.md, "Piece 1, the look round".

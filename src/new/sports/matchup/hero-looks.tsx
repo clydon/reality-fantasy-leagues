@@ -56,6 +56,9 @@ function YourTab({ tab, className = "" }: { tab: "open" | "locked"; className?: 
 /** A: Prime Time. The team's half of the screen in its colour; at rest deepened, yours at full colour with a white rule on top. */
 function SideA({ t, side, league, faces, recordShown, state, ball, tab }: LookSideProps) {
   const lit = state === "picked" || state === "won";
+  // The check: at the final the lit field and its rule must not read as "your pick" moving to the winner. The winner keeps its lit
+  // colour with the right answer's green rule; yours is your ringed face and the line under the pair.
+  const rule = state === "won" ? "bg-good" : "bg-white";
   // At rest the team's colour sits deep (its hue, dimmed); yours comes up to a lightness floor, so even a navy team visibly lights,
   // and white type still holds (large type 3:1 or better at the ceiling).
   const bg = !hexOk(t.color)
@@ -78,7 +81,7 @@ function SideA({ t, side, league, faces, recordShown, state, ball, tab }: LookSi
           clipPath: away ? "polygon(0 0, 100% 0, calc(100% - 16px) 100%, 0 100%)" : "polygon(19px 0, 100% 0, 100% 100%, 3px 100%)",
         }}
       />
-      {lit && <span aria-hidden className="absolute inset-x-0 top-0 z-[1] h-[3px] bg-white" style={away ? { right: -8, clipPath: "polygon(0 0,100% 0,calc(100% - 1px) 100%,0 100%)" } : { left: -5 }} />}
+      {lit && <span aria-hidden className={`absolute inset-x-0 top-0 z-[1] h-[3px] ${rule}`} style={away ? { right: -8, clipPath: "polygon(0 0,100% 0,calc(100% - 1px) 100%,0 100%)" } : { left: -5 }} />}
       {tab && <YourTab tab={tab} className={`top-[3px] bg-white px-2 text-[#0b0e15] ${away ? "right-1" : "left-3"}`} />}
       <span className={`relative flex h-full flex-col ${away ? "items-start pl-4 pr-12 text-left" : "items-end pl-12 pr-4 text-right"} pt-5`}>
         <span className={`flex items-center gap-2 ${away ? "" : "flex-row-reverse"} ${state === "lost" ? "opacity-60" : ""}`}>
@@ -117,7 +120,9 @@ function SideB({ t, league, faces, recordShown, state, ball, tab }: LookSideProp
         className={`absolute inset-0 rounded-[12px] transition-[box-shadow] duration-200 ${state === "lost" ? "opacity-55" : ""}`}
         style={{
           background: `linear-gradient(180deg, ${field(t.color, 78, "#1c1b52")} 0%, ${field(t.color, 46, "#1c1b52")} 100%)`,
-          boxShadow: lit
+          boxShadow: state === "won"
+            ? "inset 0 0 0 3px var(--good), inset 0 1px 0 4px rgba(255,255,255,.14), 0 10px 24px rgba(4,3,20,.55)"
+            : lit
             ? "inset 0 0 0 3px var(--lk-lit), inset 0 1px 0 4px rgba(255,255,255,.14), 0 10px 24px rgba(4,3,20,.55)"
             : "inset 0 0 0 2px #0c0b2c, inset 0 2px 0 2px rgba(255,255,255,.12), 0 8px 18px rgba(4,3,20,.45)",
         }}
@@ -133,10 +138,9 @@ function SideB({ t, league, faces, recordShown, state, ball, tab }: LookSideProp
         <span className="mt-1.5 h-4 text-[12.5px] font-semibold tabular-nums text-white/70">{recordShown && t.record ? t.record : null}</span>
       </span>
       {/* The bulbs: dark at rest, chasing on when it's yours (the set's light coming on). */}
-      <span aria-hidden className="relative mt-2 flex justify-center gap-[7px]">
-        {Array.from({ length: 7 }, (_, i) => (
-          <i key={`${i}${lit}`} className={`size-[5px] rounded-full ${lit ? "lk-bulb bg-(--lk-lit)" : "bg-black/35"}`} style={lit ? { animationDelay: `${i * 40}ms` } : undefined} />
-        ))}
+      <span aria-hidden className="relative mt-2 flex h-[5px] justify-center gap-[7px]">
+        {state === "picked" &&
+          Array.from({ length: 7 }, (_, i) => <i key={i} className="lk-bulb size-[5px] rounded-full bg-(--lk-lit)" style={{ animationDelay: `${i * 40}ms` }} />)}
       </span>
       {/* The couch at their podiums: a face over its name plate. */}
       <span data-matchup-faces={t.id} className="relative mt-2.5 flex min-h-[46px] justify-center gap-1 px-1.5 pb-3">
@@ -147,7 +151,7 @@ function SideB({ t, league, faces, recordShown, state, ball, tab }: LookSideProp
                 <Avatar id={f.userId} name={f.name} size={24} />
               </span>
             </span>
-            <span className="mt-1 max-w-full truncate rounded-[3px] bg-(--lk-well) px-1 text-[9.5px] font-bold uppercase leading-[14px] tracking-[0.04em] text-white/90">{f.name}</span>
+            <span className="mt-1 max-w-full truncate rounded-[3px] bg-(--lk-well) px-1 text-[9.5px] font-bold uppercase leading-[14px] tracking-[0.02em] text-white/90 [font-stretch:80%]">{f.name}</span>
           </span>
         ))}
         {faces.length > 3 && <span className="self-start pt-1 text-[11px] font-bold text-white/80">+{faces.length - 3}</span>}
@@ -170,7 +174,7 @@ function SideC({ t, side, league, faces, recordShown, state, ball, tab, meId }: 
         <span className="relative grid place-items-center px-4 py-2">
           {ringed && (
             // The marker ring: one hand-drawn loop, overshooting where it started (the drawn stroke is the look's signature).
-            <svg aria-hidden viewBox="0 0 160 110" preserveAspectRatio="none" className="pointer-events-none absolute -inset-x-1 -inset-y-1 h-[calc(100%+8px)] w-[calc(100%+8px)] overflow-visible" style={{ color: pen }}>
+            <svg aria-hidden viewBox="0 0 160 110" preserveAspectRatio="none" className={`pointer-events-none absolute -inset-x-1 -inset-y-1 h-[calc(100%+8px)] w-[calc(100%+8px)] overflow-visible ${state === "lost" ? "opacity-50" : ""}`} style={{ color: pen }}>
               <path
                 key={`${state}`}
                 className="lk-draw"
@@ -188,7 +192,7 @@ function SideC({ t, side, league, faces, recordShown, state, ball, tab, meId }: 
           <span className={`type-caption relative mt-2 inline-flex items-center gap-1.5 text-[23px] leading-none ${state === "lost" ? "text-muted-foreground" : ""}`}>
             {state === "won" && (
               // What came true gets the highlighter, swiped behind it.
-              <span aria-hidden className="lk-swipe absolute -inset-x-1.5 bottom-[-2px] top-[38%] rounded-[2px] bg-(--lk-hi)/35" />
+              <span aria-hidden className="lk-swipe absolute -inset-x-1.5 bottom-[-1px] top-[52%] rounded-[2px] bg-(--lk-hi)/60" />
             )}
             {ball && <span aria-label="Has the ball" className="relative size-2 rounded-full bg-foreground" />}
             <span className="relative">{t.name}</span>
@@ -206,9 +210,8 @@ function SideC({ t, side, league, faces, recordShown, state, ball, tab, meId }: 
       <span data-matchup-faces={t.id} className="relative mt-3 flex min-h-[48px] flex-col items-center gap-1 px-2 pb-3">
         <span className="flex gap-1.5">
           {faces.slice(0, 4).map((f) => (
-            <span key={f.userId} className="roll-in flex flex-col items-center gap-[3px]">
+            <span key={f.userId} className={`roll-in rounded-[3px] ${f.you ? "outline-2 outline-offset-1" : ""}`} style={f.you ? { outlineColor: pen } : undefined}>
               <Avatar id={f.userId} name={f.name} size={24} />
-              <span aria-hidden className="h-[3px] w-5 rounded-full" style={{ background: f.you ? pen : "color-mix(in oklab, var(--foreground) 22%, transparent)" }} />
             </span>
           ))}
           {!faces.length && <span className="h-[30px]" />}
@@ -258,7 +261,7 @@ export function LookMiddle({ look, g, moment, held, liveClock }: { look: Exclude
       : look === "b"
         ? "rounded-[10px] bg-(--lk-well) px-3 py-2.5 shadow-[inset_0_2px_6px_rgba(0,0,0,.6),0_0_0_2px_#2b2a78]"
         : "border-y border-foreground/25 px-2 py-2";
-  const big = look === "a" ? "text-[44px]" : look === "b" ? "text-[34px]" : "text-[40px]";
+  const big = look === "a" ? "text-[44px]" : look === "b" ? "text-[34px]" : "text-[50px]";
   if (pre)
     return (
       <span data-matchup-when={held ? "held" : "pre"} className={`flex flex-col items-center gap-0.5 text-center ${frame}`}>

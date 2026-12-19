@@ -38,7 +38,9 @@ files = []
 def img(rel):
     """Copy a frame into img/, shrunk; return its published path."""
     src = rel if os.path.isabs(rel) or rel.startswith('.ui-atlas') or rel.startswith('docs') else os.path.join(root, rel)
-    name = rel.replace('/', '__').replace('\\', '__')
+    # Published names: the path under the story's root (or the repo), never a leading dot (a hidden file on the host).
+    short = rel[len(root) + 1:] if rel.startswith(root + '/') else rel
+    name = short.replace('/', '__').replace('\\', '__').lstrip('.')
     if not name.endswith('.jpg'):
         name = os.path.splitext(name)[0] + '.jpg'
     dst = os.path.join(out, 'img', name)

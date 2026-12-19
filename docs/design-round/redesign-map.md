@@ -266,3 +266,38 @@ leader's plate shows the game's yards so far; final, the right one lit with "+1 
 held, the faces only. A team's own total ("Giants score more than 23?") is left out: the engine settles no single side's score
 (BACKLOG 545). The world answers the fold's questions on all three games (redesign-map-world.js header); the walker's route m opens the
 fold before kickoff, shoots it whole (`m-<who>/fold.png`), and picks and takes back a leader. Open: the look round restyles the rows.
+
+## Piece 1, the look round (session 4, 2026-12-19): three looks built, the pick waits on the user
+
+The story: https://claude.ai/artifact/RaDk3n5SkCL6SmPpcFwMhW (frames in `.ui-atlas/stories/look-round/`, local).
+
+The user (2026-12-19): "The look however, if you think it can be improved I'm very open." Three replacement looks, each a whole visual
+world, built on the real app behind a dev-only switch and shown on two screens, the matchup (before kickoff, a pick, More ways to play
+open, live, final) and the Survivor Lineup League's game page (My team, Standings): chosen over Tonight because it is a game display
+like the matchup and today's best, and Tonight is mid-build in the tonight lane. Night only; Studio said in a line per look.
+
+- **The looks** ([look-round-shape.md](look-round-shape.md); research: [look-round-research.md](look-round-research.md)): **A · Prime
+  Time** (the broadcast idea rebuilt: each team's half of the screen in its colour on a slanted seam, the score bug, Archivo's wide
+  italic numerals), **B · The Big Board** (a game-show set: lit tiles, the couch at podiums with name plates, bulbs, a flipping result;
+  Anybody extended caps), **C · The Pool Sheet** (the couch's pick sheet: your pick ringed in your marker colour, the highlighter on
+  what came true, a strike on what didn't; Public Sans). Found by Impeccable's new work: seven worlds from the couch's culture, the roll
+  assigned C (key e05f273c), B is Impeccable's own pick, A the brief's allowed rebuild; C carries five disciplines from the declined
+  challengers. Code-led (an Operate screen); the story is the decision page (the session loop can't wait on the decision page).
+- **The switch**: `gys_look` (today, a, b, c) read by the root layout, `html[data-look]`, `LOOK_ROUND_ON` false in production
+  (src/lib/look-round.ts, src/new/look-round.tsx useLookRound and a small pill at the column's foot); tokens and type per look in
+  src/app/(new)/looks.css; the parts that differ by look: src/new/sports/matchup/hero-looks.tsx (the sides and the moment), asks.tsx
+  (the answer pairs, rings, highlighter), split-bar.tsx, screen.tsx (Watch along), hero.tsx (Take back); the show page by CSS on its
+  data attributes. Fonts loaded for the round: Archivo italic, Anybody, Public Sans (root layout).
+- **Tools**: `scripts/dev-test/look-shots.js` (each look x each frame, first view and whole, words and overlaps; `--names` gives the
+  zt people first names for the shots and puts the usernames back), `look-motion.js` (each moment slowed 5x as a filmstrip: a pick, an
+  answer, the fold, bars, a score), browser.js `GYS_LOOK=a|b|c` for any check, story-build.py's side-by-side rows and filmstrips.
+- **The checks, once** ([look-round-pfd-eval.md](look-round-pfd-eval.md), [look-round-cold-read.md](look-round-cold-read.md)): PFD
+  today 65, A 63, B 55, C 69 (estimated after fixes: A 68, B 62, C 72); the cold read found C easiest at a glance and B the most fun;
+  the slow filmstrip PASS on the final, live and to-come games in every look. One batch of fixes (the winner's own mark at the final in
+  A and B, A's team colour only on your answer, B's amber only yours and the action, B's bulbs only when lit, C's highlighter and
+  buttons), one confirming look.
+- **Open (whichever look):** the cold read's shared words (the record, the live clock, "Chance to win" as the couch's split, what
+  Pick'em is, "3,200 yds" this season and which team, "Sam +1" hiding a name, Take back with Undo, what Watch along and Start a game
+  do): BACKLOG 546. Per look: A's two navy teams alike; B's wide type cutting longer names and its kitsch risk; C's lighter pair.
+- **Next:** the user's pick (or a named mix). The chosen look becomes DESIGN.md (Impeccable's documenter) and globals.css's tokens; the
+  other two, looks.css's blocks, the variants and the switch are taken out; then piece 2 in that look.

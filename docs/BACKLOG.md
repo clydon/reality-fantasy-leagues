@@ -2155,6 +2155,12 @@ that slept through the wait still gets its game; check with scripts/dev-test/che
 
 ### Sports
 
+**546. The matchup screen's words, from the look round's cold read** (the redesign lane, 2026-12-19, session 4; whichever look is
+chosen: docs/design-round/look-round-cold-read.md). Someone who doesn't follow football couldn't read: a record ("6-4-1") or the live
+clock ("Q1 4:12"); "Chance to win 40/60" (read as the couch's split); "Saved in Pick'em" (what Pick'em is); a leader's "3,200 yds"
+(this season? which team?); "Sam +1" (Riley's name hidden); Take back beside the toast's Undo after a change; what Watch along and
+"Start a game on this one" do. Fix in the round after the pick, in the chosen look (Intent's words, PFD's budgets). [S · redesign]
+
 **545. A team's own total on the matchup screen ("Giants score more than 23?")** (the redesign lane, 2026-12-19, session 4: More
 ways to play left it out). The engine settles a game's total and its margin, never one side's score (answers.js standingIn's `final`
 takes `total`, `margin`, `winner`); a team defense's points allowed (football.ts `PA`) isn't it either (Yahoo's rule leaves some

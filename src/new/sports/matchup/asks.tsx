@@ -27,10 +27,10 @@ import type { LookId } from "@/lib/look-round";
 type Pending = { id: string; answer: string | null };
 
 /** The couch's faces on one answer, yours first and ringed, three then "+N" (a size below the pair's: PFD's R7). */
-function Faces({ people, meId, ticked, look = "today", pen }: { people: { userId: string; name: string }[]; meId: string; ticked: boolean; look?: LookId; pen?: string }) {
+function Faces({ people, meId, ticked, look = "today" }: { people: { userId: string; name: string }[]; meId: string; ticked: boolean; look?: LookId }) {
   const ordered = [...people.filter((p) => p.userId === meId), ...people.filter((p) => p.userId !== meId)];
   // The look round (dev only): yours ringed in A's white, B's lit amber on a rounder face that drops in, C's marker colour under it.
-  const ring = look === "b" ? "outline-2 outline-offset-1 outline-(--lk-lit)" : look === "c" ? "" : "outline-2 outline-offset-1 outline-foreground";
+  const ring = look === "b" ? "outline-2 outline-offset-1 outline-(--lk-lit)" : "outline-2 outline-offset-1 outline-foreground";
   return (
     <span data-ask-faces className="flex min-h-5 max-w-full items-center justify-center gap-1">
       {ordered.slice(0, 3).map((p) => (
@@ -38,7 +38,7 @@ function Faces({ people, meId, ticked, look = "today", pen }: { people: { userId
           <span className={look === "b" ? "block overflow-hidden rounded-[6px]" : "block"}>
             <Avatar id={p.userId} name={p.name} size={20} />
           </span>
-          {look === "c" && <span aria-hidden className="absolute -bottom-[5px] left-0.5 right-0.5 h-[2.5px] rounded-full" style={{ background: p.userId === meId ? pen : "color-mix(in oklab, var(--foreground) 22%, transparent)" }} />}
+
           {ticked && (
             <span aria-hidden className="absolute -bottom-1 -right-1 grid size-3 place-items-center rounded-full bg-good text-good-foreground">
               <Check className="size-2 stroke-[4]" />
@@ -260,11 +260,11 @@ function AskRow({ a, g, league, event, moment, held, couchId, meId, onChanged }:
                   right ? "bg-foreground/[0.08]" : lift ? "bg-foreground/[0.1] shadow-[inset_0_0_0_2px_var(--foreground)]" : open ? "bg-foreground/[0.03]" : ""
                 } ${lost ? "opacity-55" : ""}`
               : `relative flex min-h-[58px] flex-col items-center justify-center ${a.shape === "person" ? "gap-1" : "gap-1.5"} px-3 py-2.5 text-center transition-[background-color,box-shadow,opacity] duration-200 ${lost ? "opacity-55" : ""} ${cellOf(look, i, { right, lift, open })} ${right && look === "b" ? "lk-flip" : ""}`;
-          const cellStyle = look === "a" ? cellStyleA(i, team?.color ?? null, right || lift) : undefined;
+          const cellStyle = look === "a" ? cellStyleA(i, lift && !right ? (team?.color ?? null) : null, lift && !right) : undefined;
           const body = (
             <>
               <span className="relative flex max-w-full items-center justify-center gap-1.5">
-                {look === "c" && right && <span aria-hidden className="lk-swipe absolute -inset-x-2 bottom-[-3px] top-[30%] rounded-[2px] bg-(--lk-hi)/30" />}
+                {look === "c" && right && <span aria-hidden className="lk-swipe absolute -inset-x-2 bottom-[-2px] top-[50%] rounded-[2px] bg-(--lk-hi)/55" />}
                 {look === "c" && yours && !held && <MarkerRing key={`${x.value}${result ? "r" : ""}`} pen={pen} />}
                 <span className="relative flex min-w-0 items-center justify-center gap-1.5">
                   <AnswerLabel a={a} value={x.value} label={x.label} sides={g.sides} number={numberOf(x.value)} />
@@ -272,16 +272,10 @@ function AskRow({ a, g, league, event, moment, held, couchId, meId, onChanged }:
                 </span>
                 {look === "c" && lost && yours && <MarkerStrike />}
               </span>
-              {look === "b" && (open || right) && (
-                <span aria-hidden className="flex gap-[5px]">
-                  {[0, 1, 2].map((k) => (
-                    <i key={`${k}${lift || right}`} className={`size-[4px] rounded-full ${lift || right ? "lk-bulb bg-(--lk-lit)" : "bg-black/35"}`} style={lift || right ? { animationDelay: `${k * 40}ms` } : undefined} />
-                  ))}
-                </span>
-              )}
+
               {/* Why it was right, on it ("51 in all", "13–10"): the row's end says only what it was worth to you. */}
               {right && outcome && <span data-ask-outcome className="text-detail font-semibold tabular-nums">{outcome}</span>}
-              <Faces people={people(x.value)} meId={meId} ticked={right} look={look} pen={pen} />
+              <Faces people={people(x.value)} meId={meId} ticked={right} look={look} />
             </>
           );
           return open ? (

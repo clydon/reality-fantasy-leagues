@@ -15,6 +15,7 @@ require("dotenv").config({ path: ".env.local", quiet: true });
 const fs = require("fs");
 const path = require("path");
 const { open, BASE } = require("./browser");
+const { overlapsIn } = require("./overlaps");
 
 const args = process.argv.slice(2);
 const arg = (k, d) => (args.find((a) => a.startsWith(`--${k}=`)) || "").slice(k.length + 3) || d;
@@ -155,10 +156,12 @@ async function names(on) {
           error = String(e.message || e).split("\n")[0].slice(0, 160);
         }
         const fv = await firstView(p).catch(() => ({ text: "", words: 0 }));
+        // Words over words in the first view (overlaps.js: the screenshot story's rule).
+        const overlaps = await overlapsIn(p, H).catch(() => []);
         await p.screenshot({ path: path.join(dir, `${f}.png`) });
         await p.screenshot({ path: path.join(dir, `${f}-whole.png`), fullPage: true }).catch(() => {});
-        record.push({ look, frame: f, say: s.say, words: fv.words, firstView: fv.text.slice(0, 900), error });
-        console.log(`${look} ${f}: ${fv.words} words${error ? `  NOT TAKEN: ${error}` : ""}`);
+        record.push({ look, frame: f, say: s.say, words: fv.words, firstView: fv.text.slice(0, 900), overlaps, error });
+        console.log(`${look} ${f}: ${fv.words} words${overlaps.length ? `  OVERLAP: ${overlaps.map((o) => o.join(" / ")).join(" · ")}` : ""}${error ? `  NOT TAKEN: ${error}` : ""}`);
         if (s.after) await s.after(p).catch(() => {});
       }
       await b.close();
