@@ -135,7 +135,7 @@ export function MatchupScreen({ league, event }: { league: string; event: string
             <div className="mt-3 px-4" data-matchup-show-ask={asking ? "asking" : undefined}>
               {asking ? (
                 <div className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1">
-                  <span className="text-body-small font-semibold">Show the score everywhere?</span>
+                  <span className="text-body-small font-semibold">Show the score? Just for you</span>
                   <button type="button" data-matchup-show onClick={() => void show()} disabled={showing} className="nd-press inline-flex h-11 items-center rounded-[4px] px-3 text-body-small font-bold outline-1 -outline-offset-1 outline-edge disabled:opacity-60">
                     {showing ? "Showing…" : "Show it"}
                   </button>

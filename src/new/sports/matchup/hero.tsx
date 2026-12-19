@@ -205,7 +205,7 @@ export function MatchupHero({ g, league, event, moment, held, recordsHeld, games
     }
   };
 
-  const both = plan.mineIn.length > 1 ? " in both" : "";
+  const each = plan.mineIn.length > 1 ? " in each game" : "";
   const yourResult = winner && plan.mine ? (plan.mine === winner ? "right" : "wrong") : null;
   const recordShown = !held && !recordsHeld;
   const ball = moment === "live" && !held ? (g.live?.ball ?? null) : null;
@@ -223,15 +223,16 @@ export function MatchupHero({ g, league, event, moment, held, recordsHeld, games
         <p data-matchup-payoff className="mt-3 text-center text-body-small text-muted-foreground">
           {plan.viaCall ? (
             <>
-              <b className="font-semibold text-foreground">{plan.call ? "Joins the couch's Call it" : "Starts a Call it for the couch"}</b> · +1 if right
+              {/* Until you've picked, the line says the tap itself (the cold read: nothing said a team box picks). */}
+              <b className="font-semibold text-foreground">Tap who wins</b> · {plan.call ? "joins the couch's Call it" : "starts a Call it for the couch"} · +1 if right
             </>
           ) : where.length > 1 ? (
             <>
-              <b className="font-semibold text-foreground">Counts in {where.length} games</b> · +{plan.targets[0]?.points ?? 1} each
+              <b className="font-semibold text-foreground">{mine ? `Counts in ${where.length} games` : "Tap who wins"}</b> · {mine ? "" : `counts in ${where.length} games · `}+{plan.targets[0]?.points ?? 1} each
             </>
           ) : (
             <>
-              <b className="font-semibold text-foreground">Counts in {where[0]}</b> · +{plan.targets[0]?.points ?? 1} if right
+              <b className="font-semibold text-foreground">{mine ? `Counts in ${where[0]}` : "Tap who wins"}</b> · {mine ? "" : `counts in ${where[0]} · `}+{plan.targets[0]?.points ?? 1} if right
             </>
           )}
         </p>
@@ -240,10 +241,10 @@ export function MatchupHero({ g, league, event, moment, held, recordsHeld, games
       {yourResult && (
         <p data-matchup-result={yourResult} className="mt-3 text-center text-body-small">
           {yourResult === "right" ? (
-            <b className="font-semibold text-good">You called it · +1{both}</b>
+            <b className="font-semibold text-good">You called it · +1{each}</b>
           ) : (
             <span>
-              You had the {g.sides.find((s) => s.id === plan.mine)?.name} · <b className="font-semibold">0{both}</b>
+              You had the {g.sides.find((s) => s.id === plan.mine)?.name} · <b className="font-semibold">no points</b>
             </span>
           )}
         </p>

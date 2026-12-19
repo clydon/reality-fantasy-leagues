@@ -130,7 +130,7 @@ export function MatchupInsight({ g, m, league, moment, held, recordsHeld, onShow
           Going in
         </h2>
         {recordsHeld ? (
-          <HeldRow what="Records and form are held" onShow={onShowRecords} />
+          <HeldRow what="Records hidden" onShow={onShowRecords} />
         ) : !m || !a || !b ? (
           <div aria-busy className="mt-2 h-[150px] animate-pulse rounded-[4px] bg-secondary" />
         ) : (
