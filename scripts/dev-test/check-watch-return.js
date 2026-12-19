@@ -117,7 +117,7 @@ const check = (ok, what, detail = "") => {
     const pick = await pg.locator("[data-start-pick-time]").inputValue();
     check(/^5:0\d$/.test(pick), "Pick up at: where she left off", pick);
     check((await pg.locator('[data-start="from-start"]').count()) === 1 && (await pg.locator("[data-lock]").count()) === 0, "From the start (not on air); no lock list");
-    check(/You left at 5:0\d/.test(await pg.locator("[data-start-left]").innerText()), "it says where she left", await pg.locator("[data-start-left]").innerText());
+    check(/You left at 5:0\d/.test(await pg.locator("[data-start-tag]").innerText()), "it says where she left", await pg.locator("[data-start-tag]").innerText());
     await wide("Back to Episode 3");
     await shot("back-choices");
     await pg.locator(`${layer} [data-watch-start] button[aria-label="Close"]`).click();

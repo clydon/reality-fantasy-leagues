@@ -53,6 +53,10 @@
 //   and it shows on riley's card; riley closes it and sam's line says so; alex, late, says I'm in on the plan's sheet and joins
 //   them where it is.
 //
+// Brought up to the screens of 2026-12-19 (BACKLOG 489, the redesign's session 11): the Prime Time start (its title card, ways in by
+// outcome, who's on it as [data-start-who]), the end's Reveal first (How was it? waits for the reveal's own GIF slide), the hold let
+// go on Close (a wait behind it may keep the screen on), the sports view's Plays · Stats tabs (check-sports-live.js's).
+//
 //   npm run dev                                                  (in another terminal)
 //   node scripts/dev-test/check-new-watch-along.js <outDir> [--width=390] [--keep] [--api]
 //
@@ -689,7 +693,7 @@ const MIN = 60_000;
       await pg.waitForTimeout(500);
       check(/page=watch/.test(pg.url()) && /ep=4/.test(pg.url()), "it opens over the show (?page=watch&ep=4)", pg.url());
       const startText = await pg.locator("[data-watch-start]").innerText();
-      check(/Start Episode 4/i.test(startText), "the start: Start Episode 4 (Round 2k's start)", startText);
+      check(/Episode 4/i.test(startText) && /Start from 0:00/.test(startText), "the start: Episode 4, Start from 0:00 (the Prime Time start, session 11: each way in says its outcome)", startText);
       check((await pg.locator('[data-start="resume"]').count()) === 0, "nothing to pick up yet");
       await S.shot("start");
       await S.wide("the start");
@@ -763,7 +767,12 @@ const MIN = 60_000;
       const leftAt = await clockOf(pg);
       await pg.locator(`${layer} button[aria-label="Close"]`).first().click();
       await pg.locator(layer).waitFor({ state: "detached", timeout: 10_000 });
-      check(!/page=watch/.test(pg.url()) && (await pg.evaluate(() => window.__wake)).includes("released"), "Close: back to Tonight, the screen let go", pg.url());
+      // The watch along's own hold goes with it; Tonight loading behind it may keep the screen on for its own wait
+      // (screen-on-during-waits, ui/keep-awake.ts holds), so a release still held by a wait is said, not failed.
+      const letGo = await until(async () => (await pg.evaluate(() => window.__wake)).includes("released"), 4000);
+      const waitHolds = !letGo && (await pg.locator("[aria-busy=true]").count()) > 0;
+      if (waitHolds) console.log("note  Close: Tonight's own wait still holds the screen on");
+      check(!/page=watch/.test(pg.url()) && (letGo || waitHolds) && (await pg.locator("[data-wake-lock]").count()) === 0, "Close: back to Tonight, the watch along's hold let go", pg.url());
       const returnBar = pg.locator('[data-watch-return="4"]');
       check(await returnBar.waitFor({ timeout: 5000 }).then(() => true, () => false), "Close: the return bar for Episode 4 over Tonight");
       await pg.waitForTimeout(2200);
@@ -827,9 +836,10 @@ const MIN = 60_000;
         await pg.goto(`${BASE}/show/${sid}/tonight?page=watch&ep=4`, { waitUntil: "load" });
       }
       await pg.locator(`${layer} [data-watch-start]`).waitFor({ timeout: 20_000 });
-      await pg.locator("[data-watch-left]").waitFor({ timeout: 10_000 });
-      const startNow = await pg.locator("[data-watch-left]").innerText();
-      check(/zt_nd_riley is on now · 1 watched earlier/.test(startNow), "the start: riley is on now · 1 watched earlier (jordan)", startNow);
+      // Who's on it, as faces with names (the Prime Time start, session 11; [data-watch-left] went with ad883994).
+      await pg.locator("[data-start-who]").waitFor({ timeout: 10_000 });
+      const startNow = await pg.locator("[data-start-who]").innerText();
+      check(/riley is watching it/i.test(startNow), "the start: riley is watching it", startNow);
       check((await pg.locator('[data-start="join-live"]').count()) === 0, "Episode 4 isn't on air: no Join the live airing");
       await S.shot("start-riley-on");
       await pg.locator('[data-start="stream"]').click();
@@ -893,7 +903,7 @@ const MIN = 60_000;
       const fromAir = /About (\d+):(\d\d) in, from airtime/.exec(joinText);
       const airedSecs = Number((await pool.query("SELECT extract(epoch FROM now() - ((premiere_date + 35 + air_time) AT TIME ZONE air_tz)) AS s FROM show_seasons WHERE id = $1", [sid])).rows[0].s);
       const shownSecs = fromAir ? Number(fromAir[1]) * 60 + Number(fromAir[2]) : -1;
-      check(shownSecs > 0.6 * airedSecs && shownSecs < airedSecs && /Join the live airing/.test(joinText), "on air with nobody live on the couch: Join the live airing, from airtime, a touch behind", `${joinText} (${Math.round(airedSecs)}s since airtime)`);
+      check(shownSecs > 0.6 * airedSecs && shownSecs < airedSecs && /Join live · \d+:\d\d in/.test(joinText), "on air with nobody live on the couch: Join the live airing, from airtime, a touch behind", `${joinText} (${Math.round(airedSecs)}s since airtime)`);
       await X1.shot("join-live");
       await xp.locator('[data-start="live"]').click();
       await xp.locator("[data-watch-start]").waitFor({ state: "detached", timeout: 5000 });
@@ -1020,7 +1030,7 @@ const MIN = 60_000;
       await sStart.waitFor({ timeout: 20_000 });
       check(/plan=/.test(pg.url()) && /ep=4/.test(pg.url()), "it opens the night's watch along (?page=watch&ep=4&plan=)", pg.url());
       const sStartText = await sStart.innerText();
-      check(/Watching\s+together/i.test(sStartText) && /Start at the same time/.test(sStartText) && /3, 2, 1 for everyone in it/.test(sStartText) && /Anyone can pause for everyone/.test(sStartText), "the start: Watching together, Start at the same time · 3, 2, 1", sStartText);
+      check(/Together/i.test(sStartText) && /Start at the same time/.test(sStartText) && /3, 2, 1 for everyone in it/.test(sStartText) && /Anyone can pause for everyone/.test(sStartText), "the start: Watching together, Start at the same time · 3, 2, 1", sStartText);
       check(await until(async () => !!(await sessionNow())), "opening it (due) joined it: a session");
       await S.shot("together-start");
       await S.wide("the together start");

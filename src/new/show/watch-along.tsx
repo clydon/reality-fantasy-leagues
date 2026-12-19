@@ -1715,10 +1715,28 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
             }}
             onSide={(r) => void side(r)}
           />
-        ) : sc && phase === "on" && !preAir ? (
-          <p data-result-empty className="mx-4 mt-2 text-[14px] leading-snug text-muted-foreground">
-            Nothing scored yet tonight
-          </p>
+        ) : sc && phase === "on" && !preAir && stages.length ? (
+          // Nothing scored yet: the night's stages as quiet slots, each its own door to scoring it (show, don't explain: the main
+          // session's catch, 2026-12-19). A slot's time is a dash until something's scored there.
+          <ul data-result-empty className="mx-4 mt-2 flex flex-wrap gap-1.5">
+            {stages.map((st) => (
+              <li key={st.id}>
+                <button
+                  type="button"
+                  data-result-slot={st.id}
+                  onClick={() => {
+                    setStartedAt(Math.floor(clockAt(clockRef.current, wallClock()) / 1000) * 1000);
+                    if (st.outcome) setStageOpen({ k: "stage", stage: st });
+                    else setScoreOpen({ k: "what", seg: st.id });
+                  }}
+                  className="nd-press relative flex h-9 items-center gap-2 rounded-[2px] px-2.5 text-[13px] font-bold uppercase tracking-[0.04em] text-muted-foreground outline-1 -outline-offset-1 outline-border after:absolute after:-inset-1"
+                >
+                  {st.name}
+                  <span className="type-num font-semibold text-muted-foreground/60">–:––</span>
+                </button>
+              </li>
+            ))}
+          </ul>
         ) : null}
       </div>
 
@@ -2259,7 +2277,7 @@ function StartPanel({ show, episode: n, saved, runtimeMs, onStart, onCarry, onSe
 
 const awayText = (ms: number) => {
   const m = Math.max(1, Math.round(ms / 60_000));
-  return m < 60 ? `${m} min` : m < 24 * 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${Math.floor(m / 1440)} d`;
+  return m < 60 ? `${m} min` : m < 24 * 60 ? `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ""}` : `${Math.floor(m / 1440)} d`;
 };
 
 /** A time typed as digits alone, its colons put in as you type ("2825" is 28:25, "10215" 1:02:15): a number pad has no colon. */
@@ -2564,7 +2582,8 @@ function EndPanel({ show, episode: n, info, games, onBack, onKeepWatching }: { s
             Back to Tonight
           </Btn>
         )}
-        {!waiting && (
+        {/* Reveal first, where results wait (BACKLOG 489): the reveal asks for your GIF on its own slide, so one ask, not two. */}
+        {!waiting && !toReveal && (
           <Btn tone="optional" data-watch-gif disabled={busy} onClick={react} className="px-4">
             How was it?
           </Btn>
