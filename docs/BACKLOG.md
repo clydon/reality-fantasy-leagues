@@ -520,7 +520,12 @@ watching ZT Survivor, Episode 4 (no Preview)", then a wait for a poster's `[data
 stops at its first step, the classic wizard's "Competitive" radio, which today's Start a game doesn't have. Bring each up to today's
 screens, or retire the one the new design replaced. [S · checks]
 
-**489. check-new-watch-along.js is behind the watch along's redesigns** (brought up to today's screens in the redesign's session 11, 2026-12-19: the Prime Time start's words and [data-start-who], Close letting go of the watch along's own hold, the end's Reveal first kept as the app's (How was it? waits for the reveal's GIF slide); check-watch-return.js reads the start's tag. Its run's result is in HANDOFF's session 11 entry) (found 2026-12-18 with PLAN-settle-once step 4a; the same on
+**489. check-new-watch-along.js is behind the watch along's redesigns** (brought up to today's screens in the redesign's session 11, 2026-12-19: the Prime Time start's words and [data-start-who], Close letting go of the watch along's own hold, the end's Reveal first kept as the app's (How was it? waits for the reveal's GIF slide); check-watch-return.js reads the start's tag; part 2 opens Sam's Episode 4 back in. Its run on 2026-12-19: 202 pass, 5 fail, all past where it
+used to stop: (1) Close doesn't see the watch along's screen hold released within 4 s with no wait showing on Tonight: find what still
+holds it (the return bar? Tonight's load?) or whether the release comes later; (2) and (3) others' marks on the watching bar
+(`[data-who]`, riley's on sam's and sam's on riley's) aren't drawn by today's bar: decide whether "who's on now" marks come back on the
+bar (part 2's design) or the check reads the near line only; (4) the live start reads "Join live · 8 min in" where it parses m:ss; (5) it
+waits for `[data-start="live"]`, gone: the together and live airing parts after it haven't run) (found 2026-12-18 with PLAN-settle-once step 4a; the same on
 master's code). Its API half passes. Its browser half fails three checks on both: the end screen's "Reveal your scores first, no React with a
 GIF yet" (the end now offers Reveal Episode 4 and How was it?), "the screen let go" on Close (`window.__wake` has no "released"), and it stops
 at part 2's `[data-watch-left]`, gone since ad883994 (Rounds 2n and 2k), so watching together, the live airing and solo never run. Tonight's

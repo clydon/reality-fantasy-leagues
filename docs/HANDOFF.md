@@ -440,7 +440,7 @@ Newest first. The plan or archive section named holds the detail.
   the pill opens a box over the bar, read on the phone from the rulebook (src/lib/game/score-read.ts, no AI), one card a moment, yellow
   only when sure, a choice when not, Note it for a moment no game tracks (a couch note: migration 0483, a 'note' chat kind, never points).
   The round: redesign-map.md "Piece 3c"; docs/design-round/watch-show-*.md. The story: https://claude.ai/artifact/TTirwyW7GCz9QWXtnvvzsY. check-new-watch-along.js brought up to
-  today's screens (BACKLOG 489: CHECK_RESULT). 566's two quick ones built. BACKLOG 567 (Score it typed's leftovers: Track it?, a part
+  today's screens (BACKLOG 489: 202 pass, 5 fail on 2026-12-19, all past where it used to stop: the Close hold release, others' marks on the bar, two stale reads; listed on 489). 566's two quick ones built. BACKLOG 567 (Score it typed's leftovers: Track it?, a part
   tapped to swap, the time slider), 568 (the watch along's shared parts still in Lower Third shapes). No long checks ran: display, a chat
   kind that never scores, and the start's words; nothing scores differently.
   **First, next session: BACKLOG 569** (the user, ~3:10 PM, relayed): Score it says before the tap whether it adds a second one or fixes
