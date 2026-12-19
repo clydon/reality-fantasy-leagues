@@ -52,6 +52,11 @@ test("a game you play that isn't the next of its season, on a later day, waits",
   assert.deepEqual(ids(run(games, { yours: [], played: { a: { seasonId: "s", episode: 1 }, b: { seasonId: "s", episode: 2 } } })), ["a:next"]);
 });
 
+test("every game you play tomorrow is there, though its season has a game today (Home's piece: tomorrow's too)", () => {
+  const played = { "nyj-lac": { seasonId: "s1", episode: 3 }, "sea-sf-mnf": { seasonId: "s1", episode: 4 }, "dal-nyg": { seasonId: "s1", episode: 5 } };
+  assert.deepEqual(ids(run(SLATE, { played })), ["pit-phi:live", "ten-dal:live", "nyj-lac:today", "sea-sf-mnf:next", "ne-lac:next"]);
+});
+
 test("a final stays until seen, at most 36 hours, the latest first", () => {
   const games = [game("early", "NE", "NYJ", -20 * H, "post"), game("late", "DAL", "NYG", -4 * H, "post"), game("old", "PIT", "CLE", -(FRESH_MS + H), "post")];
   assert.deepEqual(ids(run(games)), ["late:final", "early:final"]);

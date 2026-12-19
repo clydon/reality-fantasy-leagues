@@ -1,8 +1,9 @@
 // The hub's scores strip: which games it shows and in what order (docs/PLAN-sports-couch.md A1; docs/design-round/
 // hub-scorebug-shape.md, "Which games"). Yours only: your teams' games and the games you play (a Pick'em, a lineup, a draft on
 // them). A rivalry needs no rule of its own: it's your team's game against a team someone else on the couch follows, so it's
-// already here, marked by the faces on both sides. Order: live, then just finished, then today's by kickoff, then each of your
-// teams' next game (and each game you play's next). A final stays until you've seen it, at most 36 hours.
+// already here, marked by the faces on both sides. Order: live, then just finished, then today's by kickoff, then every game you play
+// tomorrow (Home's piece: "the games you're in, tomorrow's too"), then each of your teams' next game (and each game you play's next).
+// A final stays until you've seen it, at most 36 hours.
 //
 // Nothing here may tell a game's state to someone it's hidden from (Sports scores too, or watching it as if live: hide.ts). A
 // hidden game that has begun is only "started": it sorts by kickoff among the live ones, whether it's still on or over, and leaves
@@ -83,9 +84,12 @@ export function stripGames<G extends StripGameIn>(o: StripOptions<G>): { g: G; b
       else out.push({ g, bucket: "live" });
     } else if (g.at && o.dayOf(g.at) === today) out.push({ g, bucket: "today" });
   }
+  const shown = new Set(out.map((x) => x.g.id));
+  // Every game you play tomorrow (Home's piece, 2026-12-19: a week's picks that also had a game today hid tomorrow's game you'd picked).
+  const tomorrow = o.dayOf(new Date(o.now + 86_400_000).toISOString());
+  for (const g of toCome) if (o.played.has(g.id) && g.at && o.dayOf(g.at) === tomorrow && !shown.has(g.id)) (shown.add(g.id), out.push({ g, bucket: "next" }));
   // Then each of your teams' next game, and each season you play's next, for those with nothing on the strip yet (a team on now
   // doesn't also bring the game after).
-  const shown = new Set(out.map((x) => x.g.id));
   const on = (g: G, key: string) => g.sides.some((s) => `${g.league}|${s.id}` === key);
   for (const key of o.yours) {
     if (out.some((x) => on(x.g, key))) continue;

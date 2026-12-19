@@ -171,13 +171,19 @@ export function StatusLine({ home }: { home: Home }) {
  * rail; only something it needs of you puts it here.
  */
 export function nextShow(home: Home): HomeShow | null {
-  const reveal = revealing(home)[0];
+  // Shows keep the hero (Home's piece, the user 2026-12-19): a sport's reveal, move or game never takes it from a show; a sport leads
+  // only when no show has anything to put up (someone who follows only sports).
+  return heroOf(home, (s) => s.show.kind !== "sport") ?? heroOf(home, (s) => s.show.kind === "sport");
+}
+
+function heroOf(home: Home, may: (s: HomeShow) => boolean): HomeShow | null {
+  const reveal = revealing(home).filter(may)[0];
   if (reveal) return reveal;
   for (const m of movesByDue(home.moves)) {
     const s = showOfMove(home, m);
-    if (s) return s;
+    if (s && may(s)) return s;
   }
-  const on = home.shows.filter((s) => s.upNext?.airAt && s.release !== "binge");
+  const on = home.shows.filter((s) => may(s) && s.upNext?.airAt && s.release !== "binge");
   on.sort((a, b) => Number(b.upNext!.live) - Number(a.upNext!.live) || Date.parse(a.upNext!.airAt!) - Date.parse(b.upNext!.airAt!));
   return on[0] ?? null;
 }
