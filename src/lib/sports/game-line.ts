@@ -66,8 +66,12 @@ export function lineFromMatchup(line: { favorite: string | null; by: number | nu
   return { favorite, by: line.by, total: line.total };
 }
 
-/** A total said plainly: whole when it is, else to the half ("44.5"). */
-export const totalWords = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1).replace(/\.0$/, ""));
+/** A projected total said plainly, in whole points (the cold read: "42.5" read as a betting line): rounded, or, when it sits on the
+ *  question's own line (44.5 beside "More than 44"), both whole numbers it falls between ("44 or 45"), so it never leans a toss-up. */
+export function totalWords(n: number, line?: number | null): string {
+  if (typeof line === "number" && Number.isFinite(line) && !Number.isInteger(n) && Math.floor(n) === Math.floor(line)) return `${Math.floor(n)} or ${Math.floor(n) + 1}`;
+  return String(Math.round(n));
+}
 
 /** A sport's regulation: its periods and each one's minutes (football's four quarters of 15; the NBA's four of 12; college basketball's
  *  two halves of 20; hockey's three of 20). Null for a sport with no game clock to project by (baseball's innings, soccer's added time). */

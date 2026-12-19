@@ -49,6 +49,9 @@ test("on pace for: so far plus the projection for the time left; a part's share 
   assert.equal(L.onPace(44.5, 51, 1), 51);
   assert.deepEqual(L.partShare("football/nfl", [1, 2], false, 0.25), { share: 0.5, played: 0.5 });
   assert.deepEqual(L.partShare("football/nfl", [3, 4], true, 0.25), { share: 0.5, played: 0 });
-  assert.equal(L.totalWords(44.5), "44.5");
-  assert.equal(L.totalWords(47), "47");
+  // Whole points (a half read as a betting line), and both whole numbers when it sits on the question's own line.
+  assert.equal(L.totalWords(42.5, 44.5), "43");
+  assert.equal(L.totalWords(44.5, 44.5), "44 or 45");
+  assert.equal(L.totalWords(47, 44.5), "47");
+  assert.equal(L.totalWords(47.5), "48");
 });

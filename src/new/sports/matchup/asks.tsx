@@ -53,7 +53,7 @@ function Faces({ people, meId, ticked, part }: { people: { userId: string; name:
   );
 }
 
-function AnswerLabel({ a, value, label, sides, number, sub, team }: { a: MatchupAsk; value: string; label: string; sides: [MatchupTeam, MatchupTeam]; number: string | null; sub?: string | null; team: MatchupTeam | null }) {
+function AnswerLabel({ a, value, label, sides, number, sub, team, letters = true }: { a: MatchupAsk; value: string; label: string; sides: [MatchupTeam, MatchupTeam]; number: string | null; sub?: string | null; team: MatchupTeam | null; letters?: boolean }) {
   // A leader (a most's answer): their headshot in a round crop (never a couch member's square face), surname and number (an athlete
   // is never a first name), and the number that matters now under it (the season's going in, the game's once it's on), muted.
   if (a.shape === "person") {
@@ -77,7 +77,7 @@ function AnswerLabel({ a, value, label, sides, number, sub, team }: { a: Matchup
             {x?.jersey ? <span className="flex-none text-detail leading-none text-muted-foreground tabular-nums">#{x.jersey}</span> : null}
           </span>
           {/* Their team (its letters; the ring is its colour) and the number that matters now (the cold read: which team?). */}
-          {(number || team) && <span data-ask-number className="mt-0.5 block truncate text-detail leading-none text-muted-foreground tabular-nums">{[team?.abbreviation, number].filter(Boolean).join(" · ")}</span>}
+          {(number || team) && <span data-ask-number className="mt-0.5 block truncate text-detail leading-none text-muted-foreground tabular-nums">{[letters ? team?.abbreviation : null, number].filter(Boolean).join(" · ")}</span>}
           {/* Against their projection (BACKLOG 551): on pace while it's on, the projection once it's over. */}
           {sub && <span data-ask-pace className="mt-1 block truncate text-detail leading-none text-muted-foreground tabular-nums">{sub}</span>}
         </span>
@@ -140,7 +140,8 @@ function AskRow({ a, g, league, event, moment, held, couchId, meId, proj, player
     if (a.shape !== "person") return null;
     // Going in, this game's projection (the question is this game's); without one for both, the season's, said so (the cold read:
     // "3,200 yds" read as this game's).
-    if (moment === "pre") return projBoth ? `${projOf(value)!.toLocaleString("en-US")} yds` : (a.answers.find((x) => x.value === value)?.stat ?? null);
+    // Said on the plate itself (the cold read: a label at the row's far end was missed and "266 yds" read as done).
+    if (moment === "pre") return projBoth ? `Projected ${projOf(value)!.toLocaleString("en-US")}` : (a.answers.find((x) => x.value === value)?.stat ?? null);
     return gameLeader(value)?.stat ?? null;
   };
   // A leader's plate under their number: while it's on, where they're heading (so far plus the projection for the time left); once
@@ -154,21 +155,23 @@ function AskRow({ a, g, league, event, moment, held, couchId, meId, proj, player
     const now = gameLeader(value);
     return moment === "live" && played !== null && now ? `On pace for ${onPace(want, now.value, played).toLocaleString("en-US")}` : null;
   };
-  // The question's projection, under it, in plain numbers (BACKLOG 551): the total's (the line's), a part's (its share of each team's
-  // projected score, away's then home's, as its answers sit); while it's on and shown, where it's heading. A forecast, never a result:
-  // it shows held too, the "on pace" never does.
+  // The question's projection, under it, in plain numbers (BACKLOG 551): the total's (the line's, whole), the first part's (its share
+  // of each team's projected score, each team named: the cold read couldn't tell which was which); while it's on and shown, where it's
+  // heading. A forecast, never a result: it shows held too, the "on pace" never does. A later part says none (its share is the first's
+  // again: the cold read took the same numbers twice for a slip) until it's under way.
   const projLine = ((): string | null => {
     if (a.id === "total" && proj?.total != null) {
       const sofar = g.sides.every((s) => s.score != null) ? (g.sides[0].score ?? 0) + (g.sides[1].score ?? 0) : null;
-      return `Projected ${totalWords(proj.total)}${played !== null && sofar !== null ? ` · on pace for ${onPace(proj.total, sofar, played)}` : ""}`;
+      return `Projected ${totalWords(proj.total, a.line)}${played !== null && sofar !== null ? ` · on pace for ${onPace(proj.total, sofar, played)}` : ""}`;
     }
     if (a.shape === "side" && a.periods && proj?.score) {
       const part = partShare(league, a.periods, a.toEnd, played);
       if (!part) return null;
       const want = proj.score.map((x) => x * part.share);
       const pts = partPoints(a, g.sides);
-      const going = part.played !== null && part.played > 0 && part.played < 1 && pts ? ` · on pace for ${onPace(want[0], pts[0], part.played)}–${onPace(want[1], pts[1], part.played)}` : "";
-      return `Projected ${Math.round(want[0])}–${Math.round(want[1])}${going}`;
+      const names = g.sides.map((s) => s.name);
+      if (part.played !== null && part.played > 0 && part.played < 1 && pts) return `On pace for ${names[0]} ${onPace(want[0], pts[0], part.played)}, ${names[1]} ${onPace(want[1], pts[1], part.played)}`;
+      return a.periods[0] === 1 ? `Projected ${names[0]} ${Math.round(want[0])}, ${names[1]} ${Math.round(want[1])}` : null;
     }
     return null;
   })();
@@ -252,7 +255,7 @@ function AskRow({ a, g, league, event, moment, held, couchId, meId, proj, player
         ) : open && a.shape === "person" ? (
           // A leader's number going in is the season's, said once on the row as the figures' label (the cold reads: "3,200 yds" read
           // as this game's; "This season" read as the question's).
-          <span data-ask-season className="flex-none text-body-small text-muted-foreground">{projBoth ? "Projected this game" : "Season yds so far"}</span>
+          projBoth ? null : <span data-ask-season className="flex-none text-body-small text-muted-foreground">Season yds so far</span>
         ) : nobody ? (
           <span data-ask-result="nobody" className="flex-none text-body-small text-muted-foreground">{nobody}</span>
         ) : total ? (
@@ -275,7 +278,7 @@ function AskRow({ a, g, league, event, moment, held, couchId, meId, proj, player
           const body = (
             <>
               <span className="relative flex min-w-0 max-w-full items-center justify-center gap-1.5">
-                <AnswerLabel a={a} value={x.value} label={x.label} sides={g.sides} number={numberOf(x.value)} sub={subOf(x.value)} team={a.shape === "person" ? (team ?? null) : null} />
+                <AnswerLabel a={a} value={x.value} label={x.label} sides={g.sides} number={numberOf(x.value)} sub={subOf(x.value)} team={a.shape === "person" ? (team ?? null) : null} letters={!(moment === "pre" && projBoth)} />
                 {right && <Check className="size-4 flex-none stroke-[3] text-good" aria-label="Right" />}
                 {a.shape !== "person" && <Faces people={people(x.value)} meId={meId} ticked={right} part="faces" />}
               </span>

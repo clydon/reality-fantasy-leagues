@@ -225,7 +225,7 @@ export function SlatePage({ seasonId, leagueId, episode, q, inGame, weekLabel, c
               </span>
             ) : (
               <span>
-                <b className="type-num text-[22px] text-foreground">{right}</b> right of {finals} · {toCome ? `${toCome} to come` : `${weekLabel} over`}
+                <b className="type-num text-[22px] text-foreground">{right}</b> right of {finals} · {toCome ? `${gamesWord(toCome)} to come` : `${weekLabel} over`}
               </span>
             )}
             {nextLock && <span>· next locks {dayOf(nextLock)} {clockOf(nextLock)}</span>}
@@ -385,7 +385,7 @@ function OutlookLine({ look, listed, games, people }: { look: Outlook; listed: M
         );
       break;
     case "can":
-      line = `You can still finish 1st · ${look.left} to come.`;
+      line = `You can still finish 1st · ${gamesWord(look.left)} to come.`;
       break;
     case "out":
       line = `You can't finish 1st. Best you can do is ${place(look.best)}.`;
@@ -394,8 +394,8 @@ function OutlookLine({ look, listed, games, people }: { look: Outlook; listed: M
       // Everyone level (nothing final yet): said once, never four names strung with "and" (the check, casey's page).
       line =
         look.names.length > 1 && look.names.length === people
-          ? `All level · ${look.left} to come.`
-          : `${andWords(look.names)} ${look.names.length > 1 ? "lead" : "leads"}${look.by ? ` by ${look.by}` : ""} · ${look.left} to come.`;
+          ? `All level · ${gamesWord(look.left)} to come.`
+          : `${andWords(look.names)} ${look.names.length > 1 ? "lead" : "leads"}${look.by ? ` by ${look.by}` : ""} · ${gamesWord(look.left)} to come.`;
       break;
     case "early":
       line = `${look.left} games to come.`;
@@ -540,6 +540,9 @@ export function SlateRow({ g, w, pick, pickers, canPick, started, held, result, 
     </div>
   );
 }
+
+/** "1 game", "7 games" (the cold read: "7 to come" was cryptic). */
+const gamesWord = (n: number) => `${n} ${n === 1 ? "game" : "games"}`;
 
 /** Names as a list is said: "Riley", "Riley and Sam", "Riley, Sam and Jordan". */
 const andWords = (names: string[]) => (names.length < 2 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`);

@@ -189,7 +189,7 @@ export function MatchupInsight({ g, m, p, league, moment, held, recordsHeld, onS
   const pace: [number, number] | null = p?.score && played !== null && g.sides.every((s) => s.score != null) ? [onPace(p.score[0], g.sides[0].score ?? 0, played), onPace(p.score[1], g.sides[1].score ?? 0, played)] : null;
   const projected = p?.score ? (
     <div data-matchup-projected={moment}>
-      {pace && <ProjectedRow score={pace} colours={colours} label="On pace for" />}
+      {pace && <ProjectedRow score={pace} colours={colours} label="On pace to score" />}
       <ProjectedRow score={p.score} colours={colours} />
     </div>
   ) : null;
