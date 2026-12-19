@@ -4,6 +4,7 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState, useSyn
 import { useSearchParams } from "next/navigation";
 import { ArrowRight, EyeOff, Gamepad2, Plus, UserPlus } from "lucide-react";
 import { episodeLine, eveningAt, guideWeek, nextUpAfter, type GuideCard, type GuideDay, type GuidePlan, type GuideShow } from "@/lib/game/guide";
+import { epName, showWords } from "@/lib/game/show-words";
 import { alsoOn, hitOfListing, listingLine, type AlsoOnDay, type AlsoOnItem } from "@/lib/game/tv-listings";
 import { guide as guideApi, useListingsWeek, useOnNow, useSetGuideHidden, type Couch, type CouchShow, type HiddenShow, type Home } from "../data";
 import { NavLink } from "../nav";
@@ -121,6 +122,21 @@ export function useMinute(): number {
 /** Whether a hidden row is this show (by the show, or by its listing). */
 export const hides = (h: HiddenShow, show: { id: string; tvmazeId?: number | null }) => (h.showId != null && h.showId === show.id) || (h.tvmazeId != null && h.tvmazeId === show.tvmazeId);
 
+/** A sport's games in sports words (Home's piece; the map's plainly wrong 8: "Chiefs, 2026 Season · Ep 3 · aired"): a team's game by its
+ *  matchup ("Bills at Chiefs") over its week ("Week 12"); a league's week (a slate) by the league ("NFL") over the week. */
+function sportNames(s: Pick<Home["shows"][number], "show" | "week" | "gameNames">): GuideShow["names"] {
+  if (s.show.kind !== "sport") return undefined;
+  const words = showWords(s.show.terms, s.gameNames);
+  const league = plain(s.show.name).replace(/\s+\d{4}(\s+season)?$/i, "");
+  const out: NonNullable<GuideShow["names"]> = {};
+  for (const e of s.week ?? []) {
+    const g = s.gameNames?.[e.number];
+    if (g) out[e.number] = { name: g.short, line: g.long.startsWith(`${g.short}, `) ? g.long.slice(g.short.length + 2) : league };
+    else out[e.number] = { name: league, line: epName(words, e.number, "long") };
+  }
+  return out;
+}
+
 /** Your shows (what you follow or play) and the couch's you don't follow (what its people watch openly), as the guide takes them. */
 export function guideShows(home: Home, couch: Couch | null): GuideShow[] {
   const members = couch?.members ?? [];
@@ -148,6 +164,7 @@ export function guideShows(home: Home, couch: Couch | null): GuideShow[] {
       faces: facesOf(s.seasonId),
       dueEpisode: due.get(s.seasonId) ?? null,
       games: gamesOn(s.seasonId, s.games),
+      names: sportNames(s),
     }));
   const hidden = home.guideHidden ?? [];
   const theirs: GuideShow[] = (home.couchShows ?? [])
@@ -163,6 +180,7 @@ export function guideShows(home: Home, couch: Couch | null): GuideShow[] {
       faces: facesOf(s.seasonId),
       dueEpisode: null,
       games: gamesOn(s.seasonId),
+      names: sportNames(s),
     }));
   return [...yours, ...theirs];
 }
@@ -288,7 +306,7 @@ function CardBody({ c, now, me, noTime = false }: { c: GuideCard; now: number; m
       )}
       <span className="type-caption line-clamp-2 text-[17px] leading-[.95] [text-shadow:0_1px_8px_rgba(0,0,0,.5)]">{c.name}</span>
       <span className="mt-1 flex items-center justify-between gap-1 text-[13px] font-semibold opacity-90">
-        <span className="truncate">{own ? planWho(c.plan!, me) : c.at < now && !c.live && !c.drop && !quiet ? `${episodeLine(c)} · aired` : episodeLine(c)}</span>
+        <span className="truncate">{own ? planWho(c.plan!, me) : c.at < now && !c.live && !c.drop && !quiet && !c.line ? `${episodeLine(c)} · aired` : episodeLine(c)}</span>
         <Faces faces={c.faces} />
       </span>
     </>

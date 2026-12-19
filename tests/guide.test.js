@@ -186,3 +186,15 @@ test("a plan on now is live; one a quarter hour off its airing doesn't tag it", 
   assert.equal(cards[0].plan, null);
   assert.equal(cards[1].live, true, "started at 5:45, on now at 6");
 });
+
+test("a sport's card in sports words: its matchup over its week, never the season's episode (Home's piece)", () => {
+  const s = show({ seasonId: "chiefs", name: "Chiefs, 2026 Season", seasonNumber: 2026, week: [{ number: 3, airAt: iso(27, 13, 40), runtimeMin: 200 }] });
+  const card = G.guideWeek([{ ...s, names: { 3: { name: "Bills at Chiefs", line: "Week 12" } } }], NOW)[1].slots.flat()[0];
+  assert.equal(card.name, "Bills at Chiefs");
+  assert.equal(card.seasonNumber, null);
+  assert.equal(G.episodeLine(card), "Week 12");
+  // A show keeps its own: its name and "S1 · Ep 3".
+  const t = G.guideWeek([{ ...s, seasonId: "s", name: "Survivor", seasonNumber: 1 }], NOW)[1].slots.flat()[0];
+  assert.equal(t.name, "Survivor");
+  assert.equal(G.episodeLine(t), "S1 · Ep 3");
+});

@@ -31,6 +31,9 @@ export interface GuideShow {
   dueEpisode: number | null;
   /** A game's going on it (yours or the couch's, not archived): the card's controller. */
   games?: boolean;
+  /** A sport's episodes in sports words (Home's piece: never "2026 Season · Ep 3"): each game's matchup ("Bills at Chiefs") or the
+   *  league's ("NFL"), and its week ("Week 12"). */
+  names?: Record<number, { name: string; line: string }>;
 }
 
 /** A planned night (step 11 part 3) as the guide is given it: the couch's watch along for one episode. */
@@ -73,6 +76,8 @@ export interface GuideCard {
   games: boolean;
   /** The couch's watch along planned for it (an airing it tags), or the night itself (a card of its own); null: none. */
   plan: GuidePlan | null;
+  /** A sport's line in its own words ("Week 12"), in place of the episode's; null for a show. */
+  line?: string | null;
 }
 
 /** One card, or several starting at the same moment ("Same time"). */
@@ -137,8 +142,9 @@ export function guideCards(shows: GuideShow[], now: number): GuideCard[] {
       cards.push({
         key: `${s.seasonId}:${numbers[0]}`,
         seasonId: s.seasonId,
-        name: s.name,
-        seasonNumber: s.seasonNumber,
+        name: s.names?.[numbers[0]]?.name ?? s.name,
+        seasonNumber: s.names ? null : s.seasonNumber,
+        line: s.names?.[numbers[0]]?.line ?? null,
         artUrl: s.artUrl,
         tie: s.tie,
         faces: s.faces,
@@ -231,7 +237,8 @@ export function nextUpAfter(week: GuideDay[], offset: number): GuideCard | null 
 export const guideEmpty = (week: GuideDay[]) => week.every((d) => d.slots.length === 0);
 
 /** "S51 · Ep 5", "S51 · Ep 5–6", or a drop's "S1 · 8 episodes". */
-export function episodeLine(c: Pick<GuideCard, "seasonNumber" | "numbers" | "drop">): string {
+export function episodeLine(c: Pick<GuideCard, "seasonNumber" | "numbers" | "drop"> & { line?: string | null }): string {
+  if (c.line) return c.line;
   const s = c.seasonNumber != null ? `S${c.seasonNumber} · ` : "";
   if (c.drop) return `${s}${c.drop} episodes`;
   const first = c.numbers[0];
