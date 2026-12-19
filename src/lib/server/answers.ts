@@ -481,13 +481,27 @@ async function drawView(view: LeagueState, state: LeagueState, q: Question, epis
 }
 
 /** One of your games on a season, by league: 404 when you don't play it. */
-export async function gameHere(user: SessionUser, seasonId: string, leagueId: unknown): Promise<GameHere> {
+export async function gameHere(user: SessionUser, seasonId: string, leagueId: unknown, o: { watching?: boolean } = {}): Promise<GameHere> {
   if (!isUuid(seasonId)) throw new HttpError(404, "Season not found");
   if (typeof leagueId !== "string" || !isUuid(leagueId)) throw new HttpError(400, "Which game?");
   const { here } = await gamesHere(user, seasonId, null, null, leagueId);
   const h = here.find((x) => x.game.leagueId === leagueId);
-  if (!h) throw new HttpError(404, "Game not found");
-  return h;
+  if (h) return h;
+  // Someone on the couch who isn't playing (BACKLOG 552: the week's Pick'em page fell back to the show's, "Airs" and all), for a read
+  // only: the couch's game with no seat, as a site admin's read-only read has it (season-games.ts readOnlyHere), so they see what its
+  // rule shows the couch (picks shown as made; the rest as each locks) and nothing of a seat's. Never for an answer.
+  if (o.watching) {
+    const { rows } = await pool.query(
+      "SELECT l.couch_id FROM leagues l JOIN couch_members cm ON cm.couch_id = l.couch_id AND cm.user_id = $2 WHERE l.id = $1 AND l.deleted_at IS NULL",
+      [leagueId, user.id]
+    );
+    const couchId = rows[0]?.couch_id as string | undefined;
+    if (couchId) {
+      const { here: seen } = await gamesHere(user, seasonId, couchId, { leagueId, couchId, seasonId });
+      if (seen[0]) return seen[0];
+    }
+  }
+  throw new HttpError(404, "Game not found");
 }
 
 /** A game ready for its questions: `h.state` is the league as it stands (a game that knocks players out walked over every answer:
@@ -510,8 +524,8 @@ interface Read {
   seasonId: string;
 }
 
-async function readOf(user: SessionUser, seasonId: string, leagueId: unknown, now: Date): Promise<Read> {
-  return readFrom(await gameHere(user, seasonId, leagueId), seasonId, now, undefined, user.id);
+async function readOf(user: SessionUser, seasonId: string, leagueId: unknown, now: Date, watching = false): Promise<Read> {
+  return readFrom(await gameHere(user, seasonId, leagueId, { watching }), seasonId, now, undefined, user.id);
 }
 
 /** A game already read (season-games.ts gamesHere) ready for its questions. `rows`: its answers when they've been read already. */
@@ -647,7 +661,7 @@ function needsSeen(r: Read, q: Question, episode: number): number | null {
 /** A game's questions as you may see them. `episodeIn`: a past episode's (for how it went), else this week's. */
 /** `sports`: where a sport's season lines come from (sports/index.ts sportsFor: a check's stand-in, none, or ESPN). */
 export async function gameQuestions(user: SessionUser, seasonId: string, leagueId: unknown, episodeIn?: unknown, now = new Date(), sports?: string | null): Promise<GameQuestions> {
-  const r = await readOf(user, seasonId, leagueId, now);
+  const r = await readOf(user, seasonId, leagueId, now, true);
   return readQuestions(r, episodeIn, sports);
 }
 

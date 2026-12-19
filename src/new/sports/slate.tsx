@@ -12,8 +12,10 @@
 // says "Started" and counts as still to come, so nothing here tells a result early.
 
 import { useMemo, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { Check, ChevronRight, TrendingUp } from "lucide-react";
-import { answersApi, useAfterAnswers, type GameQuestions, type QuestionView, type WeekGame } from "../data";
+import { answersApi, couches, useAfterAnswers, useAfterCouch, useCouchGames, type GameQuestions, type QuestionView, type WeekGame } from "../data";
+import { Btn } from "../ui/parts";
 import { chanceFromLine, outlook, tally, type Outlook, type SlateGame, type SlatePerson } from "@/lib/sports/slate-standings";
 import { favoriteOf } from "@/lib/sports/week-pick";
 import { useNav } from "../nav";
@@ -41,7 +43,7 @@ export function slateQuestion(qs: Q[] | undefined): Q | null {
   return qs?.find((q) => q.each === "game" && (q.games?.length ?? 0) > 1 && !q.confidence) ?? null;
 }
 
-export function SlatePage({ seasonId, leagueId, episode, q, inGame, weekLabel }: { seasonId: string; leagueId: string; episode: number | null; q: Q; inGame: boolean; weekLabel: string }) {
+export function SlatePage({ seasonId, leagueId, episode, q, inGame, weekLabel, couchId = null }: { seasonId: string; leagueId: string; episode: number | null; q: Q; inGame: boolean; weekLabel: string; couchId?: string | null }) {
   const games = useMemo(() => q.games ?? [], [q.games]);
   const listed = useListedGames(games);
   // The week's games read (their state, scores and lines): until it's in, the standings and rows wait (the slow filmstrip: drawn
@@ -58,8 +60,15 @@ export function SlatePage({ seasonId, leagueId, episode, q, inGame, weekLabel }:
   const [local, setLocal] = useState<Record<string, unknown> | null>(null);
   const saved = q.mine && typeof q.mine === "object" && !Array.isArray(q.mine) ? (q.mine as Record<string, unknown>) : {};
   const value = local ?? saved;
+  // Someone on the couch who isn't playing (BACKLOG 552): the couch's picks as its rule shows them, and while it takes players, a way
+  // in: Join, or a team picked on any game still open, which joins with that pick (the Call it's way: its first tap joins).
+  const afterCouch = useAfterCouch();
+  const client = useQueryClient();
+  const joinable = useCouchGames(!inGame ? couchId : null).data?.games.find((x) => x.leagueId === leagueId) ?? null;
+  const canJoin = !inGame && !!couchId && !!joinable && !joinable.ended && !joinable.lockedDown && !joinable.you?.playing && (joinable.mode === "open" || !!joinable.you?.letIn);
+  const [joining, setJoining] = useState(false);
   const started = (g: QGame) => g.started || (!!g.startsAt && !listed.get(g.id)?.tbd && Date.parse(g.startsAt) <= now);
-  const open = (g: QGame) => inGame && !started(g) && !g.called;
+  const open = (g: QGame) => (inGame || canJoin) && !started(g) && !g.called;
 
   // Each game's result as you've seen it: a final you haven't seen is still to come (useGameScore's test, the strip's and Home's).
   const resultOf = (g: QGame): SlateGame["result"] => {
@@ -104,15 +113,39 @@ export function SlatePage({ seasonId, leagueId, episode, q, inGame, weekLabel }:
     saving.add(q.id);
     setLocal(next);
     try {
+      // Not playing yet: in first, then the pick (a join that fails says so and keeps nothing).
+      if (!inGame) {
+        if (!couchId || !canJoin) throw new Error("This Pick'em isn't taking players");
+        setJoining(true);
+        await couches.joinGame(couchId, leagueId, {});
+      }
       const r: GameQuestions = await answersApi.answer(seasonId, leagueId, episode, { [q.id]: Object.keys(next).length ? next : null });
       after(r, seasonId, episode);
       if (said) toast(said, undo ? { undo: () => void save(undo, null, null), quiet: true } : { quiet: true });
     } catch (e) {
       const why = (e as Error).message || "";
-      toast(/start|kickoff|closed|lock/i.test(why) ? "That game has started: picks closed at its kickoff." : "Your pick didn't go through. Try again.", { quiet: true });
+      toast(/start|kickoff|closed|lock/i.test(why) ? "That game has started: picks closed at its kickoff." : /taking players|locked|full/i.test(why) ? why : "Your pick didn't go through. Try again.", { quiet: true });
     } finally {
+      if (!inGame) {
+        await afterCouch().catch(() => undefined);
+        setJoining(false);
+      }
       setLocal(null);
       saving.delete(q.id);
+    }
+  };
+  const join = async () => {
+    if (!couchId || !canJoin || joining) return;
+    setJoining(true);
+    try {
+      await couches.joinGame(couchId, leagueId, {});
+      await afterCouch();
+      void client.invalidateQueries({ queryKey: ["new-design", "answers", seasonId, leagueId] });
+      void client.invalidateQueries({ queryKey: ["new-design", "games", seasonId] });
+    } catch (e) {
+      toast.quiet((e as Error).message || "That didn't go through. Try again.");
+    } finally {
+      setJoining(false);
     }
   };
   const pick = (g: QGame, side: string) => {
@@ -121,8 +154,8 @@ export function SlatePage({ seasonId, leagueId, episode, q, inGame, weekLabel }:
     if (was === side) delete next[g.id];
     else next[g.id] = side;
     const team = listed.get(g.id)?.sides.find((s) => s.id === side)?.short ?? g.sides.find((s) => s.id === side)?.name ?? "them";
-    // A first pick says nothing (the count moves); a switch or a take-back says so, with Undo.
-    void save(next, was === side ? "Pick taken back" : was ? `Switched to the ${team}` : null, was ? { ...value } : null);
+    // A first pick says nothing (the count moves); a switch or a take-back says so, with Undo; a pick that joins says you're in.
+    void save(next, !inGame ? `You're in · the ${team} picked` : was === side ? "Pick taken back" : was ? `Switched to the ${team}` : null, was && inGame ? { ...value } : null);
   };
 
   // Your line's numbers.
@@ -165,10 +198,25 @@ export function SlatePage({ seasonId, leagueId, episode, q, inGame, weekLabel }:
       {/* Your line: where you stand and the one move. */}
       <section data-slate-line className="mt-3">
         {!inGame ? (
-          <p className="text-body-small text-muted-foreground">
-            <b className="block text-[17px] font-semibold text-foreground">You&rsquo;re not in this one</b>
-            {q.people.map((p) => first(p.name)).join(", ")} {q.people.length === 1 ? "is" : "are"} playing
-          </p>
+          // Not playing (BACKLOG 552): who is, by face, and the way in as the page's one yellow while it takes players.
+          <div data-slate-watcher className="flex items-center gap-3">
+            <span className="flex flex-none -space-x-1">
+              {q.people.slice(0, 4).map((p) => (
+                <span key={p.playerId} className="rounded-[3px] ring-2 ring-background">
+                  <Avatar id={p.userId ?? p.playerId} name={p.name} size={26} />
+                </span>
+              ))}
+            </span>
+            <p className="min-w-0 flex-1 text-body-small text-muted-foreground">
+              <b className="block text-[17px] font-semibold leading-tight text-foreground">You&rsquo;re not playing</b>
+              {playingWords(q.people.map((p) => first(p.name)))}
+            </p>
+            {canJoin && (
+              <Btn tone="must" data-slate-join className="h-11 flex-none px-5" disabled={joining} onClick={() => void join()}>
+                {joining ? "Joining…" : "Join"}
+              </Btn>
+            )}
+          </div>
         ) : (
           <p className="flex flex-wrap items-baseline gap-x-2 text-body-small text-muted-foreground">
             {openGames.length ? (
@@ -274,7 +322,7 @@ function Standings({ table, look, finals, listed, games }: { table: ReturnType<t
   return (
     <section data-slate-standings className="mt-5">
       <h2 className="type-caption text-[24px]">Standings</h2>
-      {look && <OutlookLine look={look} listed={listed} games={games} />}
+      {look && <OutlookLine look={look} listed={listed} games={games} people={table.length} />}
       <ol className="mt-3 flex flex-col gap-2">
         {shown.map((r) => (
           <li key={r.id} data-slate-standing={r.you ? "you" : r.id} className={`grid grid-cols-[34px_24px_minmax(0,72px)_1fr_auto] items-center gap-2 rounded-[3px] py-1 pr-2 ${r.you ? "chosen" : ""}`}>
@@ -296,7 +344,7 @@ function Standings({ table, look, finals, listed, games }: { table: ReturnType<t
 }
 
 /** "What must happen for you to win", in one line: teams named with their marks. */
-function OutlookLine({ look, listed, games }: { look: Outlook; listed: Map<string, WeekGame>; games: QGame[] }) {
+function OutlookLine({ look, listed, games, people }: { look: Outlook; listed: Map<string, WeekGame>; games: QGame[]; people: number }) {
   const teamOf = (game: string, side: string) => {
     const w = listed.get(game);
     const s = w?.sides.find((x) => x.id === side);
@@ -343,7 +391,11 @@ function OutlookLine({ look, listed, games }: { look: Outlook; listed: Map<strin
       line = `You can't finish 1st. Best you can do is ${place(look.best)}.`;
       break;
     case "leader":
-      line = `${look.names.join(" and ")} ${look.names.length > 1 ? "lead" : "leads"}${look.by ? ` by ${look.by}` : ""} · ${look.left} to come.`;
+      // Everyone level (nothing final yet): said once, never four names strung with "and" (the check, casey's page).
+      line =
+        look.names.length > 1 && look.names.length === people
+          ? `All level · ${look.left} to come.`
+          : `${andWords(look.names)} ${look.names.length > 1 ? "lead" : "leads"}${look.by ? ` by ${look.by}` : ""} · ${look.left} to come.`;
       break;
     case "early":
       line = `${look.left} games to come.`;
@@ -487,4 +539,14 @@ export function SlateRow({ g, w, pick, pickers, canPick, started, held, result, 
       </button>
     </div>
   );
+}
+
+/** Names as a list is said: "Riley", "Riley and Sam", "Riley, Sam and Jordan". */
+const andWords = (names: string[]) => (names.length < 2 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`);
+
+/** Who's playing, said short: "Riley and Sam are playing", "Riley, Sam and 3 more are playing", "Nobody's playing yet". */
+function playingWords(names: string[]): string {
+  if (!names.length) return "Nobody's playing yet";
+  const said = names.length <= 3 ? andWords(names) : `${names.slice(0, 2).join(", ")} and ${names.length - 2} more`;
+  return `${said} ${names.length === 1 ? "is" : "are"} playing`;
 }

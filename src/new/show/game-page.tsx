@@ -546,7 +546,7 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
       {slateQ && sportLeague ? (
         // A week's Pick'em (one question about each game of the week): the slate page (sports/slate.tsx), your line, the standings
         // counted as the finals come in and a row a game, in place of the one-game card and the show game's parts.
-        <SlatePage seasonId={seasonId} leagueId={g.leagueId} episode={g.from} q={slateQ} inGame={!!g.you} weekLabel={g.from != null ? epName(show.words, g.from) : "This week"} />
+        <SlatePage seasonId={seasonId} leagueId={g.leagueId} episode={g.from} q={slateQ} inGame={!!g.you} weekLabel={g.from != null ? epName(show.words, g.from) : "This week"} couchId={show.couch?.id ?? null} />
       ) : slatePending ? (
         // A screen tall: nothing below shows until the page is drawn once (the slow filmstrip: How it plays showed, then was pushed off).
         <div data-wait className="mx-4 mt-4 h-[100svh] animate-pulse rounded-[4px] bg-card motion-reduce:animate-none" aria-label="Loading the week's games" />

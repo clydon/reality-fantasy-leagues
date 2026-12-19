@@ -54,7 +54,7 @@ function footballFor(n, mid) {
   const past = SEASON.flatMap((games, w) => games.map(([away, home, a, h]) => ({ league: FB, id: id(++k), at: at(weekAt(w + 1)), home, away, state: "post", score: [h, a] })));
   const thisWeek = mid
     ? [
-        { league: FB, id: id(50), at: at(2 * D + 2 * HR), home: J, away: E, state: "pre", network: "FOX", odds: { details: "ZPHI -2.5", spread: -2.5 } },
+        { league: FB, id: id(50), at: at(2 * D + 2 * HR), home: J, away: E, state: "pre", network: "FOX", odds: { details: "ZPHI -2.5", spread: -2.5, overUnder: 43.5 } },
         { league: FB, id: id(51), at: at(3 * D), home: G, away: C, state: "pre", network: "CBS" },
         { league: FB, id: id(52), at: at(3 * D + 3 * HR), home: L, away: B, state: "pre", network: "NBC" },
       ]

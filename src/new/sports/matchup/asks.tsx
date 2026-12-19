@@ -148,7 +148,8 @@ function AskRow({ a, g, league, event, moment, held, couchId, meId, proj, player
   const played = moment === "live" && !held ? playedFromDetail(league, g.detail) : null;
   const subOf = (value: string): string | null => {
     const want = projOf(value);
-    if (a.shape !== "person" || want === null || held) return null;
+    // Both plates or neither (the check: one plate on pace beside one without read as one player ahead of nothing).
+    if (a.shape !== "person" || !projBoth || want === null || held) return null;
     if (moment === "final") return `Projected ${want.toLocaleString("en-US")}`;
     const now = gameLeader(value);
     return moment === "live" && played !== null && now ? `On pace for ${onPace(want, now.value, played).toLocaleString("en-US")}` : null;
