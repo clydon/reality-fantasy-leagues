@@ -2155,11 +2155,27 @@ that slept through the wait still gets its game; check with scripts/dev-test/che
 
 ### Sports
 
-**546. The matchup screen's words, from the look round's cold read** (the redesign lane, 2026-12-19, session 4; whichever look is
-chosen: docs/design-round/look-round-cold-read.md). Someone who doesn't follow football couldn't read: a record ("6-4-1") or the live
-clock ("Q1 4:12"); "Chance to win 40/60" (read as the couch's split); "Saved in Pick'em" (what Pick'em is); a leader's "3,200 yds"
-(this season? which team?); "Sam +1" (Riley's name hidden); Take back beside the toast's Undo after a change; what Watch along and
-"Start a game on this one" do. Fix in the round after the pick, in the chosen look (Intent's words, PFD's budgets). [S · redesign]
+**547. "You" in white on every show screen, never the action yellow** (the redesign lane, 2026-12-19, session 5: Prime Time's check,
+docs/design-round/prime-time-critique.md finding 1). Prime Time's "yours" is the white rule and ring; yellow is the one action. The
+game page's standings and person tiles are done; about 150 `chyron-line` uses remain on show screens, some meaning you (show/board.tsx,
+league-moments.tsx's ladder, game-page-parts.tsx, hub/sections.tsx, the standings grid's "You"), some meaning due (keep those). Screen
+by screen with each show piece of the redesign map. [M · redesign]
+
+**548. A show's own colour wherever it shows** (the redesign lane, 2026-12-19, session 5: docs/design-round/prime-time-inventory.md).
+tune-in.tsx's useShowColour (sampled from the art, cached per season) is used by the bumper, Getting it ready and a game's page only.
+One call each gives it to the show bar on every tab (a tag or a rule under the title), Episodes' up-next marker, the reveal's pips,
+Home's show bands' aired ruler and the guide's art-less cards. With the show pieces. [S-M · redesign]
+
+**549. Tribe colours and the couch's team pictures where faces and marks show** (the redesign lane, 2026-12-19, session 5:
+prime-time-inventory.md). Tribe edges: Tonight's picks (night.tsx PickFace), the strip's tiles (strip-night.ts face() needs `tribe`),
+the Games tab's cast faces and Episodes' boot faces, as the lineup's `data-tribe-edge`. Team pictures: about 13 TeamMarks don't pass
+`team={teamKeyOf(league, id)}` (gallery-bold/matchup.tsx, menu.tsx, sport-parts.tsx, league-games.tsx, results.tsx, live-strip.tsx,
+live-view.tsx, play-log.tsx), and nothing in the app sets a couch picture (only scripts/couch-team-pictures.js): a POST/DELETE route over
+setCouchPicture and a sheet on the team page. A team page's header gets its own mark and a teamField wash. [M · redesign]
+
+**550. Chosen as a white fill, the rest** (the redesign lane, 2026-12-19, session 5). The `chosen` utility (globals.css: a lift with the
+ink's top rule) replaced the white-filled chosen chips on the main screens; about 90 remain, most on the desk (and make-game.tsx,
+call-card.tsx, live-view.tsx's chat filter). A pass per area; a tick or a checkbox that's filled to mean "on" stays. [S · redesign]
 
 **545. A team's own total on the matchup screen ("Giants score more than 23?")** (the redesign lane, 2026-12-19, session 4: More
 ways to play left it out). The engine settles a game's total and its margin, never one side's score (answers.js standingIn's `final`
@@ -3038,6 +3054,10 @@ longer depends on the wiki.)
 
 ## Closed since the cleanup
 
+- **546** done (2026-12-19, the redesign lane, session 5, b20e560c and b75dc590): the matchup's words in Prime Time: a record as
+  "6W 4L 1T", the clock as "4:12 left · first quarter", "Each team's chance to win", "Saved in this week's Pick'em", a leader's team
+  and "Season yds so far", three names before "+N", the change's toast "Now the Cowboys · Back to the Giants", Watch along's line
+  ("Plays and chat · Riley is in"), and what Start a game starts. The cold read after it: docs/design-round/prime-time-cold-read.md.
 - **515** done (2026-12-18, the cards lane, bfcce712): a card on a season with a sports game being played is kept when no part it made
   reads the live feed (cards.ts homeList's `readsLive`): Home's own parts, and the hub's standing, read the game as stored. On the NFL
   slate fixture with 18 games and 7 being played (cards-live-slate.js): Home's warm look 876 to 937 ms of this process's CPU before, 15 to

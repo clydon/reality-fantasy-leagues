@@ -387,8 +387,12 @@ Newest first. The plan or archive section named holds the detail.
   on the same frames, each look's motion as filmstrips, the checks, round 2's before and after, the choice). More ways to play filled
   first (most passing, rushing and receiving yards, the 2nd half, Start a game last; BACKLOG 543 built, 545 a team's own total).
   redesign-map.md, "Piece 1, the look round" says how the dev-only switch works (`gys_look`, `GYS_LOOK=` for checks) and what's open.
-  **Next:** Prime Time into DESIGN.md (Impeccable's documenter) and globals.css's tokens, the other two and the
-  switch taken out (no interim builds), BACKLOG 546's words, then piece 2 (a game over many matchups).
+  **Session 5, Prime Time in, built 2026-12-19:** Prime Time is the app's whole Night look (globals.css `.dark`, DESIGN.md
+  rewritten by Impeccable's documenter); the switch and the other two looks are gone; the matchup, the Lineup League's page, Home's
+  scoreboard rows and the league's schedule cards carry it (src/new/sports/team-field.ts); lit means yours, and nothing else; BACKLOG
+  546's words done. The story: https://claude.ai/artifact/18u6W2x8R1R9Y1EWRoGpry. redesign-map.md, "Piece 1, Prime Time in" says what's
+  built and open (BACKLOG 547-550, docs/design-round/prime-time-inventory.md). No long checks ran: nothing scores differently.
+  **Next:** piece 2 (a game over many matchups, in Prime Time).
   Noticed and left alone: the unit suite's game-spec round trip fails on a league in this lane's local database with settings fields
   the spec doesn't list (there at HEAD too); the dev scripts' `require` lint errors (outside the app's lint).
 

@@ -302,3 +302,32 @@ like the matchup and today's best, and Tonight is mid-build in the tonight lane.
 - **The pick** (the user, 2026-12-19): "I like Prime Time best, especially when we incorporate colors, show art, team logos, wherever
   we can. Keep going." **Next:** Prime Time becomes DESIGN.md (Impeccable's documenter) and globals.css's tokens; the
   other two, looks.css's blocks, the variants and the switch are taken out; then piece 2 in that look.
+
+## Piece 1, Prime Time in (session 5, 2026-12-19): the look the whole app wears
+
+The story: https://claude.ai/artifact/18u6W2x8R1R9Y1EWRoGpry (frames in `.ui-atlas/stories/prime-time/`, local).
+
+- **Built** (b20e560c, 5e203fb8, b75dc590, 95f6dd74 and the last commit): Night's tokens are Prime Time's (globals.css `.dark`: the
+  studio black #0b0e15, plates a lifted surface, the show's art stronger, `type-num` italic, `type-score` the score bug's wide italic
+  black, the `chosen` utility); section headings italic black (new.css). The matchup's hero, answer pairs, split bar and Watch along, and
+  the Lineup League's page, carry Prime Time as their only code; team-field.ts (teamField, teamWash, recordWords) gives Home's scoreboard
+  rows and the schedule cards their teams' colours. The Big Board, The Pool Sheet and the switch are gone (look-round.ts/.tsx, looks.css,
+  the cookie, Anybody and Public Sans, GYS_LOOK). DESIGN.md and .impeccable/design.json are Prime Time (Impeccable's documenter).
+- **One rule from the checks**: lit means yours, and nothing else. Yours is the lit field, the white rule and the Your pick tab (white
+  caps on the dark step) from before kickoff to the final, the rule green once it came true; the winner is its tick, the score and its
+  ticked faces; a loser you didn't pick greys down. An answer of yours is the slate lift with the white rule; a team's colour is a thin
+  outer edge on both answers. Chosen is a lift with the white rule, never a white fill.
+- **The checks, once** ([prime-time-critique.md](prime-time-critique.md), [prime-time-pfd-eval.md](prime-time-pfd-eval.md),
+  [prime-time-cold-read.md](prime-time-cold-read.md)): PFD 68 (Lower Third 65, the round's Prime Time 63; about 71 after the batch);
+  Impeccable 22/32; the cold read's doubts; the slow filmstrip PASS (pick, answer, fold, bars, score). One batch of fixes.
+- **The sweep**: every main screen at 390 before and after (the walker's route `s`): no broken screen, no overflow, no words over words;
+  white blocks fixed on the main screens (plates, the toast, tabs, the league's pills, the guides' days, settings' button).
+- **Tools**: `redesign-map-walk.js --routes=s` (the sweep), `look-shots.js --label=` and `look-motion.js --label=` (the app's one look;
+  run on an older commit for a before), story-build.py.
+- **Open, with their pieces**: "you" in white on every show screen (BACKLOG 547), a show's own colour (548), tribe edges and the couch's
+  team pictures (549), chosen as a white fill elsewhere (550), one corner rule (12-14 px panels next to 2 px lower thirds), Studio (its
+  own step), the inventory's rows ([prime-time-inventory.md](prime-time-inventory.md)). The cold read's doubts left for piece 2: the
+  schedule card (a filled radio beside another team's follower; "2nd & 6", "Giants by 3" unexplained), why the 1st half sits in More
+  picks and the 2nd in the fold.
+- **Next: piece 2**, a game over many matchups in Prime Time (the week's Pick'em, Pick a few, a team's season as a slate of matchup
+  heads; the schedule card that never picks by accident).

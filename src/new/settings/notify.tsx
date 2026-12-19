@@ -148,7 +148,7 @@ export function PhonePlate({
   );
   return (
     <div data-phone={state} data-phone-plate className="mx-4 mt-4 overflow-hidden rounded-[3px] bg-plate text-plate-foreground shadow-plate">
-      <span className="type-caption tag-cut inline-block bg-chyron py-1.5 pl-3 pr-6 text-[14px] tracking-[0.04em] text-chyron-foreground">{state === "install" ? "One step first" : "This phone"}</span>
+      <span className="type-caption inline-block pl-3.5 pt-3 text-[14px] font-black italic tracking-[0.04em] text-plate-muted">{state === "install" ? "One step first" : "This phone"}</span>
       <div className="px-3.5 pb-3 pt-2.5">
         <b className="type-caption block text-[24px] leading-none">
           {state === "install" ? "Add it to your Home Screen" : state === "blocked" ? "Notifications are blocked" : "Notifications are off"}
@@ -167,7 +167,7 @@ export function PhonePlate({
               data-phone-toggle
               disabled={busy}
               onClick={toggle}
-              className="nd-press h-11 flex-1 rounded-[3px] bg-plate-foreground px-4 text-[15px] font-bold text-plate disabled:opacity-60"
+              className="nd-press h-11 flex-1 rounded-[3px] bg-chyron px-4 text-[15px] font-bold text-chyron-foreground disabled:opacity-60"
             >
               {busy ? "…" : "Turn on notifications"}
             </button>

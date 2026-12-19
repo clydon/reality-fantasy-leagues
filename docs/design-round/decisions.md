@@ -2704,3 +2704,16 @@
   we can. Keep going." Prime Time replaces Lower Third (DESIGN.md and the tokens); The Big Board, The Pool Sheet and the switch come
   out; colour, show art and team logos wherever they can carry a screen; piece by piece without pausing for approval.
 - Rests on: docs/design-round/look-round-shape.md, -research.md, -pfd-eval.md, -cold-read.md; redesign-map.md, "Piece 1, the look round".
+
+## 2026-12-19 · Prime Time in: the app's whole Night look, and "lit means yours"
+- Decided by: the user's pick ("I like Prime Time best, especially when we incorporate colors, show art, team logos, wherever we can.
+  Keep going."), then the lane's build and one check (Impeccable's critique, PFD, a cold read, the slow filmstrip) and one batch.
+- What: Prime Time's tokens in globals.css's `.dark`; the matchup, the Lineup League's page, Home's scoreboard rows and the schedule
+  cards in it; the switch and the other two looks removed; DESIGN.md rewritten. Lit means yours only (the cold read and PFD: lit read
+  as "mine" before the game and "the winner" after); the Your pick tab in every moment, white caps on the dark step (the No White
+  Blocks Rule settled the critique's "keep the one white fill" against PFD's "a dark step"); answers of yours one way (the lift and the
+  white rule), a team's colour an edge on both; chosen a lift with the white rule.
+- Why: PFD 65 to 68 (about 71 after the batch); one meaning per mark, the user's grandma-clear rule; motion-rich over calm when close (the
+  pick still lights its field, where PFD offered one brightness always).
+- Left: BACKLOG 547-550; Studio its own step; one corner rule.
+- Rests on: docs/design-round/prime-time-critique.md, -pfd-eval.md, -cold-read.md, -inventory.md; the story https://claude.ai/artifact/18u6W2x8R1R9Y1EWRoGpry.
