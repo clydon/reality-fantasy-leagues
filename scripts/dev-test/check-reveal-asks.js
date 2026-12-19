@@ -23,10 +23,12 @@
 // write the server made but answered with an error (a refusal after its write; an answer lost on the way) has the page read again
 // (finding 3): the game page's Reveal and the catch-up sheet's, each answer swapped for a 409 after the server's write, move on from the
 // episode written (they kept offering it, Tonight and the Games tab an episode back).
+// Then (--only=watcher, or with the rest) someone who only watches, on the couch, behind its games' results: the Episodes tab never has a
+// hidden row to Reveal on (the final review, finding 3: a watcher would get the players' ask).
 // Brings each world up and takes it down. It IS new-fixture's zt_nd_ couch: never run it beside another check on it. Local database only.
 //
 //   npx next dev -p 3026   (BASE from .env.local)
-//   node scripts/dev-test/check-reveal-asks.js [--games=2] [--width=390] [--only=pace|night|others]
+//   node scripts/dev-test/check-reveal-asks.js [--games=2] [--width=390] [--only=pace|night|others|watcher]
 require("dotenv").config({ path: ".env.local", quiet: true });
 const crypto = require("crypto");
 const { Pool } = require("pg");
@@ -248,6 +250,7 @@ async function main() {
   b = null;
   try {
     if (part("others")) await everyOtherWay(pool);
+    if (part("watcher")) await watcherRows(pool);
   } finally {
     await fixture.down(pool);
     await pool.end();
@@ -469,6 +472,55 @@ async function everyOtherWay(pool) {
   } finally {
     await b.close();
   }
+}
+
+/**
+ * The final review (finding 3): someone who only watches (on the couch, no game of theirs) never has a hidden row to Reveal on the
+ * Episodes tab, so never the players' ask: hidden rows are built from the games you hold a seat or a role in (season-episodes.ts
+ * episodesFrom over season-games.ts gamesHere, which keeps only games with yourRole; the own-pace rows only from a game of yours at your
+ * own pace). wes joins the couch and follows the show up to Ep 3, its games' results in through 5: from the tab's first frame to its
+ * last, no [data-ep-hidden]; Ep 4 and 5 are aired rows not seen yet.
+ */
+async function watcherRows(pool) {
+  const fx = await fixture.up(pool);
+  const sid = fx.seasonId;
+  await newcomer(pool, "wes");
+  const alex = await api({ user: fixture.username("alex"), pass: fixture.PASSWORD });
+  const code = (await alex.call("GET", `/api/couches/${fx.couchId}/invite`)).body?.code;
+  const wes = await api({ user: fixture.username("wes"), pass: fixture.PASSWORD });
+  await wes.call("POST", "/api/couches/join", { code });
+  const wesId = (await pool.query(`SELECT id FROM "user" WHERE username = $1`, [fixture.username("wes")])).rows[0].id;
+  await pool.query("INSERT INTO show_follows (user_id, season_id, seen_through) VALUES ($1, $2, 3) ON CONFLICT (user_id, season_id) DO UPDATE SET seen_through = 3", [wesId, sid]);
+  const seats = (await pool.query("SELECT count(*)::int AS n FROM league_memberships WHERE user_id = $1", [wesId])).rows[0].n;
+  // The Episodes tab as `who`, every hidden row that ever appears, from the first frame (Home's cached guess included), until `until`.
+  const tab = async (who, until) => {
+    const b = await open({ user: fixture.username(who), pass: fixture.PASSWORD, width: WIDTH, motion: "off" });
+    try {
+      await b.page.context().addInitScript(() => {
+        window.__hidden = [];
+        new MutationObserver(() => {
+          for (const el of document.querySelectorAll("[data-ep-hidden]")) window.__hidden.push(el.getAttribute("data-ep-hidden"));
+        }).observe(document, { subtree: true, childList: true });
+      });
+      await b.page.goto(b.BASE + `/show/${sid}/episodes`, { waitUntil: "load" });
+      const listed = await b.page.locator(until).first().waitFor({ timeout: 60000 }).then(() => true, () => false);
+      await b.page.waitForTimeout(2500);
+      return {
+        listed,
+        ...(await b.page.evaluate(() => ({
+          hidden: [...new Set(window.__hidden)],
+          aired: [...document.querySelectorAll("[data-ep-aired]")].map((el) => `${el.getAttribute("data-ep-aired")}:${el.getAttribute("data-watched")}`),
+        }))),
+      };
+    } finally {
+      await b.close();
+    }
+  };
+  // sam, a player as far behind (Ep 3), for contrast: the same tab has hidden rows 4 and 5, so the watch below would see one.
+  const player = await tab("sam", '[data-ep-hidden="5"]');
+  check(player.listed && player.hidden.includes("4") && player.hidden.includes("5"), "sam, a player up to Ep 3: hidden rows 4 and 5 (the watch sees one)", player);
+  const rows = await tab("wes", '[data-ep-aired="5"]');
+  check(seats === 0 && rows.listed && !rows.hidden.length && rows.aired.includes("4:no") && rows.aired.includes("5:no"), "a watcher on the couch, behind its games' results: no hidden row ever, Ep 4 and 5 aired and not seen", { seats, ...rows });
 }
 
 main().catch((e) => {
