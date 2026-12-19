@@ -205,7 +205,10 @@ export function EpisodeGifStrip({ target, ep, cols = 3 }: { target: GifTarget; e
   const others = d?.people ?? [];
   const shown = others.slice(0, cols - 1);
   const count = others.length + (d?.mine ? 1 : 0);
-  if (d && count === 0)
+  // Until its read lands, one wordless block where the strip goes (the add row's 64 px): never a guessed "Your GIF" tile that then goes
+  // when nobody's GIF is in yet (impeccable harden, 2026-12-18; check-flashes.js games-tonight caught it for a frame).
+  if (!d) return <div aria-busy data-gif-strip={target.episode} className="min-h-[64px] animate-pulse rounded-[4px] bg-card" />;
+  if (count === 0)
     // Nobody's GIF yet, yours included: one row to add yours, not an empty tile in a row of three.
     return (
       <button
@@ -228,7 +231,7 @@ export function EpisodeGifStrip({ target, ep, cols = 3 }: { target: GifTarget; e
   return (
     <div data-last-gifs={count} data-gif-strip={target.episode}>
       <div className={`grid ${cols === 4 ? "grid-cols-4 gap-1.5" : "grid-cols-3 gap-2"}`}>
-        {d?.mine ? (
+        {d.mine ? (
           <button type="button" onClick={() => openGif(target)} className="nd-press block text-left" aria-label="Your GIF: change it">
             <GifTile gif={d.mine} you />
           </button>
@@ -248,16 +251,13 @@ export function EpisodeGifStrip({ target, ep, cols = 3 }: { target: GifTarget; e
             <GifTile gif={p.gif} name={p.name} />
           </button>
         ))}
-        {!d && <span aria-busy className={`${cols === 4 ? "col-span-3 aspect-[12/3]" : "col-span-2 aspect-[8/3]"} animate-pulse rounded-[4px] bg-card`} />}
       </div>
       <p className="mt-2 text-[13px] text-muted-foreground">
         {target.solo
-          ? d?.mine
+          ? d.mine
             ? "Your reaction, just for you"
             : "How was it? Any GIF you like"
-          : !d
-            ? " "
-            : `${count} of ${d.of} on the couch reacted${d.mine ? "" : " · no GIF from you yet"}${others.length > shown.length ? ` · ${others.length - shown.length} more` : ""}`}
+          : `${count} of ${d.of} on the couch reacted${d.mine ? "" : " · no GIF from you yet"}${others.length > shown.length ? ` · ${others.length - shown.length} more` : ""}`}
       </p>
     </div>
   );
