@@ -9,6 +9,10 @@ import { Face } from "../../show/parts";
 import { LEADER_STATS, askResult, partPoints } from "@/lib/sports/game-asks";
 import { StartRow } from "./games";
 import { useAnswerAsk, type MatchupAsk, type Moment } from "./model";
+import { useLookRound } from "../../look-round";
+import { usePerson } from "../../data";
+import { colourOf } from "@/lib/people";
+import type { LookId } from "@/lib/look-round";
 
 // More picks (docs/design-round/matchup-r2-spec.md; first view: matchup-r2-first-view.md; the user, 2026-12-19: "more ways to
 // predict/pick/play should be available on the screen..even if some is hidden under a collapsible section"). Beside who wins, the
@@ -23,13 +27,18 @@ import { useAnswerAsk, type MatchupAsk, type Moment } from "./model";
 type Pending = { id: string; answer: string | null };
 
 /** The couch's faces on one answer, yours first and ringed, three then "+N" (a size below the pair's: PFD's R7). */
-function Faces({ people, meId, ticked }: { people: { userId: string; name: string }[]; meId: string; ticked: boolean }) {
+function Faces({ people, meId, ticked, look = "today", pen }: { people: { userId: string; name: string }[]; meId: string; ticked: boolean; look?: LookId; pen?: string }) {
   const ordered = [...people.filter((p) => p.userId === meId), ...people.filter((p) => p.userId !== meId)];
+  // The look round (dev only): yours ringed in A's white, B's lit amber on a rounder face that drops in, C's marker colour under it.
+  const ring = look === "b" ? "outline-2 outline-offset-1 outline-(--lk-lit)" : look === "c" ? "" : "outline-2 outline-offset-1 outline-foreground";
   return (
     <span data-ask-faces className="flex min-h-5 max-w-full items-center justify-center gap-1">
       {ordered.slice(0, 3).map((p) => (
-        <span key={p.userId} className={`roll-in relative rounded-[3px] ${p.userId === meId ? "outline-2 outline-offset-1 outline-foreground" : ""}`}>
-          <Avatar id={p.userId} name={p.name} size={20} />
+        <span key={p.userId} className={`${look === "b" ? "lk-drop rounded-[6px]" : "roll-in rounded-[3px]"} relative ${p.userId === meId ? ring : ""}`}>
+          <span className={look === "b" ? "block overflow-hidden rounded-[6px]" : "block"}>
+            <Avatar id={p.userId} name={p.name} size={20} />
+          </span>
+          {look === "c" && <span aria-hidden className="absolute -bottom-[5px] left-0.5 right-0.5 h-[2.5px] rounded-full" style={{ background: p.userId === meId ? pen : "color-mix(in oklab, var(--foreground) 22%, transparent)" }} />}
           {ticked && (
             <span aria-hidden className="absolute -bottom-1 -right-1 grid size-3 place-items-center rounded-full bg-good text-good-foreground">
               <Check className="size-2 stroke-[4]" />
@@ -78,8 +87,56 @@ function AnswerLabel({ a, value, label, sides, number }: { a: MatchupAsk; value:
   return <span className="type-caption truncate text-[18px] leading-none">{team?.name ?? label}</span>;
 }
 
+// The look round (docs/design-round/look-round-shape.md; dev only): an answer pair in each look's own form. A: two halves meeting on
+// the seam's slant, a team's half in its colour, yours lit with a white rule on top. B: two lit tiles in the board's well, yours with an
+// amber rim and its bulbs on, the right one flipping to its lit side. C: the sheet's two boxes either side of a rule, yours ringed in
+// your marker, what came true highlighted, a wrong pick of yours struck through.
+const PAIR: Record<LookId, string> = {
+  today: "overflow-hidden rounded-[4px] outline-1 -outline-offset-1 outline-edge",
+  a: "gap-[3px]",
+  b: "gap-1.5 rounded-[14px] bg-(--lk-well) p-1.5 shadow-[inset_0_2px_6px_rgba(0,0,0,.55)]",
+  c: "border-y border-border",
+};
+const TAKE_BACK: Record<LookId, string> = {
+  today: "rounded-[4px] outline-1 -outline-offset-1 outline-edge",
+  a: "rounded-[2px] italic uppercase text-[12.5px] tracking-[0.03em] outline-1 -outline-offset-1 outline-edge",
+  b: "rounded-full text-(--lk-lit) outline-[1.5px] -outline-offset-[1.5px] outline-(--lk-lit)/60",
+  c: "underline decoration-2 underline-offset-4",
+};
+function cellOf(look: LookId, i: number, s: { right: boolean; lift: boolean; open: boolean }): string {
+  if (look === "a") return `${s.right ? "shadow-[inset_0_3px_0_var(--good)]" : s.lift ? "shadow-[inset_0_3px_0_#fff]" : ""}`;
+  if (look === "b")
+    return `rounded-[10px] ${s.right ? "bg-[#1f4a52] shadow-[inset_0_0_0_2.5px_var(--good)]" : s.lift ? "bg-[#2e2c80] shadow-[inset_0_0_0_2.5px_var(--lk-lit),inset_0_2px_0_2.5px_rgba(255,255,255,.1)]" : "bg-[#24236a] shadow-[inset_0_2px_0_rgba(255,255,255,.08)]"}`;
+  return `${i ? "border-l border-border" : ""}`;
+}
+/** A: a half in its team's colour (deep at rest, lit when yours or right), else the panel's; its inner edge on the seam's slant. */
+function cellStyleA(i: number, color: string | null, lit: boolean): React.CSSProperties {
+  const ok = !!color && /^[0-9a-f]{6}$/i.test(color);
+  const bg = ok ? (lit ? `oklch(from #${color} clamp(0.46, l, 0.6) max(c, 0.1) h)` : `oklch(from #${color} clamp(0.22, calc(l * 0.62), 0.32) calc(c * 0.8) h)`) : lit ? "#222b40" : "var(--card)";
+  return { background: bg, clipPath: i ? "polygon(8px 0,100% 0,100% 100%,0 100%)" : "polygon(0 0,100% 0,calc(100% - 8px) 100%,0 100%)", marginLeft: i ? -5 : 0 };
+}
+/** C: your marker's ring, drawn around the answer as a hand draws it. */
+function MarkerRing({ pen }: { pen: string }) {
+  return (
+    <svg aria-hidden viewBox="0 0 160 60" preserveAspectRatio="none" className="pointer-events-none absolute -inset-x-3 -inset-y-2 h-[calc(100%+16px)] w-[calc(100%+24px)] overflow-visible" style={{ color: pen }}>
+      <path className="lk-draw" style={{ ["--lk-len" as string]: 460 }} d="M 26 8 C 70 0, 140 2, 154 22 C 162 40, 130 56, 80 57 C 34 58, 4 48, 5 30 C 6 14, 34 6, 72 5 C 92 4, 108 7, 118 11" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+    </svg>
+  );
+}
+/** C: a struck pick, the marker drawn across it. */
+function MarkerStrike() {
+  return (
+    <svg aria-hidden viewBox="0 0 100 10" preserveAspectRatio="none" className="pointer-events-none absolute inset-x-[-4px] top-1/2 h-2 w-[calc(100%+8px)] -translate-y-1/2 overflow-visible text-foreground/80">
+      <path className="lk-draw" style={{ ["--lk-len" as string]: 120 }} d="M 2 6 C 30 3, 70 7, 98 4" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+    </svg>
+  );
+}
+
 function AskRow({ a, g, league, event, moment, held, couchId, meId, onChanged }: { a: MatchupAsk; g: MatchupGame; league: string; event: string; moment: Moment; held: boolean; couchId: string; meId: string; onChanged: () => void }) {
   const write = useAnswerAsk(couchId, league);
+  const look = useLookRound();
+  const me = usePerson(meId);
+  const pen = colourOf(meId, me?.colour);
   const [pending, setPending] = useState<Pending | null>(null);
   const [saving, setSaving] = useState(false);
   const going = useRef(false);
@@ -176,11 +233,11 @@ function AskRow({ a, g, league, event, moment, held, couchId, meId, onChanged }:
       <div className="flex min-h-9 items-center gap-2">
         <b data-ask-question className="min-w-0 flex-1 text-[16px] font-semibold leading-tight">{a.ask}</b>
         {open && mine ? (
-          <button type="button" data-ask-takeback onClick={() => void answer(null)} disabled={saving} className="nd-press relative inline-flex h-8 flex-none items-center rounded-[4px] px-2.5 text-body-small font-bold outline-1 -outline-offset-1 outline-edge after:absolute after:-inset-1.5 disabled:opacity-50">
+          <button type="button" data-ask-takeback onClick={() => void answer(null)} disabled={saving} className={`nd-press relative inline-flex h-8 flex-none items-center px-2.5 text-body-small font-bold after:absolute after:-inset-1.5 disabled:opacity-50 ${TAKE_BACK[look]}`}>
             Take back
           </button>
         ) : you ? (
-          <b data-ask-result={you === "+1 pt" ? "right" : "wrong"} className={`type-num flex-none text-[19px] tabular-nums ${you === "+1 pt" ? "text-good" : "text-muted-foreground"}`}>{you}</b>
+          <b data-ask-result={you === "+1 pt" ? "right" : "wrong"} className={`${look === "today" ? "type-num" : "lk-num"} flex-none text-[19px] tabular-nums ${you === "+1 pt" ? "text-good" : "text-muted-foreground"}`}>{you}</b>
         ) : nobody ? (
           <span data-ask-result="nobody" className="flex-none text-body-small text-muted-foreground">{nobody}</span>
         ) : total ? (
@@ -188,24 +245,43 @@ function AskRow({ a, g, league, event, moment, held, couchId, meId, onChanged }:
         ) : null}
       </div>
       {/* Two equal answers in one connected pair (the No White Blocks Rule: a lifted grey, never a white plate). */}
-      <div className="mt-2 grid grid-cols-2 overflow-hidden rounded-[4px] outline-1 -outline-offset-1 outline-edge">
+      <div className={`mt-2 grid grid-cols-2 ${PAIR[look]}`}>
         {a.answers.map((x, i) => {
           const yours = mine === x.value;
           const right = result !== null && result.includes(x.value);
           const lost = result !== null && !right;
           // A leader's plate is a line taller (the headshot, the number under the name): a closer gap keeps it near the others (≤ 72px).
-          const cls = `relative flex min-h-[56px] flex-col items-center justify-center ${a.shape === "person" ? "gap-1" : "gap-1.5"} px-3 py-2 text-center transition-[background-color,opacity] duration-200 ${i ? "border-l border-edge" : ""} ${
-            right ? "bg-foreground/[0.08]" : yours && !lost && !held ? "bg-foreground/[0.1] shadow-[inset_0_0_0_2px_var(--foreground)]" : open ? "bg-foreground/[0.03]" : ""
-          } ${lost ? "opacity-55" : ""}`;
+          const lift = yours && !lost && !held;
+          // A leader's half wears their team's colour too (the read lists the away team's leader first).
+          const team = a.shape === "side" ? g.sides.find((s) => s.id === x.value) : a.shape === "person" ? (g.sides[i] ?? null) : null;
+          const cls =
+            look === "today"
+              ? `relative flex min-h-[56px] flex-col items-center justify-center ${a.shape === "person" ? "gap-1" : "gap-1.5"} px-3 py-2 text-center transition-[background-color,opacity] duration-200 ${i ? "border-l border-edge" : ""} ${
+                  right ? "bg-foreground/[0.08]" : lift ? "bg-foreground/[0.1] shadow-[inset_0_0_0_2px_var(--foreground)]" : open ? "bg-foreground/[0.03]" : ""
+                } ${lost ? "opacity-55" : ""}`
+              : `relative flex min-h-[58px] flex-col items-center justify-center ${a.shape === "person" ? "gap-1" : "gap-1.5"} px-3 py-2.5 text-center transition-[background-color,box-shadow,opacity] duration-200 ${lost ? "opacity-55" : ""} ${cellOf(look, i, { right, lift, open })} ${right && look === "b" ? "lk-flip" : ""}`;
+          const cellStyle = look === "a" ? cellStyleA(i, team?.color ?? null, right || lift) : undefined;
           const body = (
             <>
-              <span className="flex max-w-full items-center justify-center gap-1.5">
-                <AnswerLabel a={a} value={x.value} label={x.label} sides={g.sides} number={numberOf(x.value)} />
-                {right && <Check className="size-4 flex-none stroke-[3] text-good" aria-label="Right" />}
+              <span className="relative flex max-w-full items-center justify-center gap-1.5">
+                {look === "c" && right && <span aria-hidden className="lk-swipe absolute -inset-x-2 bottom-[-3px] top-[30%] rounded-[2px] bg-(--lk-hi)/30" />}
+                {look === "c" && yours && !held && <MarkerRing key={`${x.value}${result ? "r" : ""}`} pen={pen} />}
+                <span className="relative flex min-w-0 items-center justify-center gap-1.5">
+                  <AnswerLabel a={a} value={x.value} label={x.label} sides={g.sides} number={numberOf(x.value)} />
+                  {right && <Check className="size-4 flex-none stroke-[3] text-good" aria-label="Right" />}
+                </span>
+                {look === "c" && lost && yours && <MarkerStrike />}
               </span>
+              {look === "b" && (open || right) && (
+                <span aria-hidden className="flex gap-[5px]">
+                  {[0, 1, 2].map((k) => (
+                    <i key={`${k}${lift || right}`} className={`size-[4px] rounded-full ${lift || right ? "lk-bulb bg-(--lk-lit)" : "bg-black/35"}`} style={lift || right ? { animationDelay: `${k * 40}ms` } : undefined} />
+                  ))}
+                </span>
+              )}
               {/* Why it was right, on it ("51 in all", "13–10"): the row's end says only what it was worth to you. */}
               {right && outcome && <span data-ask-outcome className="text-detail font-semibold tabular-nums">{outcome}</span>}
-              <Faces people={people(x.value)} meId={meId} ticked={right} />
+              <Faces people={people(x.value)} meId={meId} ticked={right} look={look} pen={pen} />
             </>
           );
           return open ? (
@@ -218,15 +294,16 @@ function AskRow({ a, g, league, event, moment, held, couchId, meId, onChanged }:
               disabled={saving}
               onClick={() => void answer(x.value)}
               className={`nd-press ${cls} focus-visible:outline-2 focus-visible:outline-foreground disabled:opacity-100`}
+              style={cellStyle}
             >
               {body}
             </button>
           ) : locked ? (
-            <button key={x.value} type="button" data-ask-answer={x.value} aria-disabled onClick={() => toast.quiet("Locked at kickoff")} className={cls}>
+            <button key={x.value} type="button" data-ask-answer={x.value} aria-disabled onClick={() => toast.quiet("Locked at kickoff")} className={cls} style={cellStyle}>
               {body}
             </button>
           ) : (
-            <div key={x.value} data-ask-answer={x.value} className={cls}>
+            <div key={x.value} data-ask-answer={x.value} className={cls} style={cellStyle}>
               {body}
             </div>
           );

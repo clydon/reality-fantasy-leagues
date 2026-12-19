@@ -9,7 +9,10 @@ Spec shape:
     "intro": "<html>", "sections": [ { "id": "...", "title": "...", "lede": "<html>",
       "pairs": [ { "caption": "<html>", "lens": "...", "before": "before/show-due.jpg", "after": "after/show-due.jpg" } ],
       "frames": [ { "caption": "<html>", "lens": "...", "src": "after/show-due.matchup.jpg" } ],
+      "rows": [ { "caption": "<html>", "kind": "side" | "film", "cells": [ { "label": "Today", "src": "...", "note": "..." } ] } ],
       "html": "<html>" } ] }
+  A row sets frames side by side (the look round's four looks on one frame, swiped on a phone) or as a filmstrip (a moment's frames
+  in time order, cropped to what moves; "film" keeps each frame's own size).
 
 Run: python scripts/dev-test/story-build.py <spec.json> [--out=<dir>] [--width=360]
 Reusable for any round: the spec carries the words; nothing here is about one page.
@@ -80,6 +83,22 @@ for sec in spec['sections']:
         parts.append('<div class="frames">')
         for fr in sec['frames']:
             parts.append(figure(fr['src'], fr.get('caption', ''), fr.get('lens', ''), fr.get('tag')))
+        parts.append('</div>')
+    for row in sec.get('rows', []):
+        kind = row.get('kind', 'side')
+        parts.append(f'<div class="row row-{kind}">')
+        if row.get('title'):
+            parts.append(f'<h3 class="row-title">{esc(row["title"])}</h3>')
+        parts.append('<div class="cells">')
+        for c in row['cells']:
+            p_ = img(c['src'])
+            note = f'<span class="cell-note">{c["note"]}</span>' if c.get('note') else ''
+            parts.append(f'<figure class="cell"><button class="shot" type="button" data-full="{p_}" aria-label="Open full size: {esc(c.get("label", ""))}">'
+                         f'<img src="{p_}" alt="{esc(c.get("label", ""))}" loading="lazy"></button>'
+                         f'<figcaption><b>{esc(c.get("label", ""))}</b>{note}</figcaption></figure>')
+        parts.append('</div>')
+        if row.get('caption'):
+            parts.append(f'<p class="row-caption">{row["caption"]}</p>')
         parts.append('</div>')
     if sec.get('html'):
         parts.append(sec['html'])

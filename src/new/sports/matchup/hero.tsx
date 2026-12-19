@@ -9,6 +9,8 @@ import { TeamMark } from "../parts";
 import { periodOf } from "../scorebug";
 import { clockOf, dayOf } from "../scores";
 import { usePickWriters, type Moment } from "./model";
+import { useLookRound } from "../../look-round";
+import { LookMiddle, LookSide } from "./hero-looks";
 
 // The matchup's hero (docs/design-round/matchup-spec.md: the matchup head, a pick row and the couch's picks, which before kickoff are one
 // thing: the two teams ARE the pick, so each team is said once). Two sides facing, each its mark, name and record (a result: held, none),
@@ -172,6 +174,9 @@ function liveClock(g: MatchupGame, league: string): string {
  *  said it saved): "✓ Saved in Call it and Pick'em", "Saved in 3 games" past two so it never wraps; "Saving…" until it lands. Then Take
  *  back, the same small part on every pick (the shape: 32 px, a 44 px tap). */
 export function Where({ names, saving, onTakeBack }: { names: string[]; saving: boolean; onTakeBack: () => void }) {
+  const look = useLookRound();
+  // The look round (dev only): Take back in each look's own small form (asks.tsx's row Take back matches).
+  const tb = look === "a" ? "rounded-[2px] italic uppercase text-[12.5px] tracking-[0.03em] outline-1 -outline-offset-1 outline-edge" : look === "b" ? "rounded-full text-(--lk-lit) outline-[1.5px] -outline-offset-[1.5px] outline-(--lk-lit)/60" : look === "c" ? "underline decoration-2 underline-offset-4" : "rounded-[4px] outline-1 -outline-offset-1 outline-edge";
   // The week is in the top bar: here a week's Pick'em is "Pick'em".
   const short = names.map((n) => n.replace(/^Week \d+ /, ""));
   const said = short.length > 2 ? `${short.length} games` : short.join(" and ");
@@ -187,7 +192,7 @@ export function Where({ names, saving, onTakeBack }: { names: string[]; saving: 
           </>
         )}
       </span>
-      <button type="button" data-matchup-takeback onClick={onTakeBack} disabled={saving} className="nd-press relative inline-flex h-8 flex-none items-center rounded-[4px] px-2.5 font-bold outline-1 -outline-offset-1 outline-edge after:absolute after:-inset-1.5 disabled:opacity-50">
+      <button type="button" data-matchup-takeback onClick={onTakeBack} disabled={saving} className={`nd-press relative inline-flex h-8 flex-none items-center px-2.5 font-bold after:absolute after:-inset-1.5 disabled:opacity-50 ${tb}`}>
         Take back
       </button>
     </div>
@@ -264,8 +269,38 @@ export function MatchupHero({ g, league, event, moment, held, recordsHeld, games
   const yourResult = winner && plan.mine ? (plan.mine === winner ? "right" : "wrong") : null;
   const recordShown = !held && !recordsHeld;
   const ball = moment === "live" && !held ? (g.live?.ball ?? null) : null;
+  const look = useLookRound();
+  const sideProps = (t: MatchupTeam, side: "away" | "home") => ({ t, side, league, faces: facesOf(t.id), recordShown, state: stateOf(t.id), mine: mine === t.id, ball: ball === t.id, busy: saving, tab: yoursTab(t.id), meId });
+  // The look round (dev only): the same sides and moment in another look's frame.
+  const heads =
+    look === "a" ? (
+      <div className="relative -mx-4 grid grid-cols-2">
+        <LookSide look="a" {...sideProps(away, "away")} onPick={canPick ? () => void pick(away.id) : null} />
+        <LookSide look="a" {...sideProps(home, "home")} onPick={canPick ? () => void pick(home.id) : null} />
+        <div className="pointer-events-none absolute left-1/2 top-[104px] z-[3] -translate-x-1/2">
+          <LookMiddle look="a" g={g} moment={moment} held={held} liveClock={liveClock(g, league)} />
+        </div>
+      </div>
+    ) : look === "b" ? (
+      <div className="grid grid-cols-[1fr_minmax(92px,auto)_1fr] items-center gap-2 pt-2">
+        <LookSide look="b" {...sideProps(away, "away")} onPick={canPick ? () => void pick(away.id) : null} />
+        <LookMiddle look="b" g={g} moment={moment} held={held} liveClock={liveClock(g, league)} />
+        <LookSide look="b" {...sideProps(home, "home")} onPick={canPick ? () => void pick(home.id) : null} />
+      </div>
+    ) : look === "c" ? (
+      <div className="grid grid-cols-[1fr_auto_1fr] items-stretch border-y border-border">
+        <LookSide look="c" {...sideProps(away, "away")} onPick={canPick ? () => void pick(away.id) : null} />
+        <div className="flex flex-col items-center">
+          <span aria-hidden className="h-5 w-px bg-border" />
+          <LookMiddle look="c" g={g} moment={moment} held={held} liveClock={liveClock(g, league)} />
+          <span aria-hidden className="w-px flex-1 bg-border" />
+        </div>
+        <LookSide look="c" {...sideProps(home, "home")} onPick={canPick ? () => void pick(home.id) : null} />
+      </div>
+    ) : null;
   return (
     <section data-matchup-hero aria-label={`${away.name} at ${home.name}`} className="px-4">
+      {heads ?? (
       <div className="grid grid-cols-[1fr_minmax(96px,auto)_1fr] items-start gap-1.5">
         <Side t={away} league={league} faces={facesOf(away.id)} recordShown={recordShown} state={stateOf(away.id)} mine={mine === away.id} ball={ball === away.id} busy={saving} tab={yoursTab(away.id)} onPick={canPick ? () => void pick(away.id) : null} />
         <div className="flex min-h-[150px] items-center justify-center pt-1">
@@ -273,6 +308,7 @@ export function MatchupHero({ g, league, event, moment, held, recordsHeld, games
         </div>
         <Side t={home} league={league} faces={facesOf(home.id)} recordShown={recordShown} state={stateOf(home.id)} mine={mine === home.id} ball={ball === home.id} busy={saving} tab={yoursTab(home.id)} onPick={canPick ? () => void pick(home.id) : null} />
       </div>
+      )}
       {/* What a tap does, said before it: the reach and the payoff, in one line. Once picked, where it went (a tick a game as its save
           lands: counted, never "chosen") and Take back (PFD's R9, R10): changing is the other side, at rest as it was. */}
       {canPick && mine ? (
