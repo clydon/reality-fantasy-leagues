@@ -14,21 +14,43 @@ const MONTHS = ["january", "february", "march", "april", "may", "june", "july", 
 const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 const DEFAULT_AIR_TIME = "20:00";
 
+// BACKLOG 500: a season's air times were worked out again on every read and every game's settle, each one making new Intl formatters
+// (two an episode, and one for every dated episode before an undated one: hundreds a season, 200 to 1,073 ms of a settle on production's
+// micro, 2026-12-18). A zone's formatters are made once, and each answer below is kept by its zone and instant: both are the same for
+// the same inputs whenever they're asked (the zone's rules are the runtime's), so a season's air times cost their work once a server.
+const formatters = new Map();
+/** A formatter for `tz`, made once (`kind`: the offset's or the local date's). */
+function formatterOf(kind, tz) {
+  const k = `${kind}|${tz}`;
+  let f = formatters.get(k);
+  if (!f) {
+    f =
+      kind === "offset"
+        ? new Intl.DateTimeFormat("en-US", { timeZone: tz, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" })
+        : new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" });
+    formatters.set(k, f);
+  }
+  return f;
+}
+/** Answers kept by zone and instant: let go whole past KEPT_MAX (a few MB at most), when they're asked again. */
+const KEPT_MAX = 20000;
+const keptAnswers = new Map();
+function keptBy(key, work) {
+  if (keptAnswers.has(key)) return keptAnswers.get(key);
+  const v = work();
+  if (keptAnswers.size >= KEPT_MAX) keptAnswers.clear();
+  keptAnswers.set(key, v);
+  return v;
+}
+
 // The zone's offset from UTC, in ms, at one instant.
 function offsetAt(instant, tz) {
-  const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone: tz,
-    hourCycle: "h23",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-  }).formatToParts(instant);
-  const get = (t) => Number(parts.find((p) => p.type === t).value);
-  const asUtc = Date.UTC(get("year"), get("month") - 1, get("day"), get("hour"), get("minute"), get("second"));
-  return asUtc - Math.floor(instant.getTime() / 1000) * 1000;
+  return keptBy(`o|${tz}|${instant.getTime()}`, () => {
+    const parts = formatterOf("offset", tz).formatToParts(instant);
+    const get = (t) => Number(parts.find((p) => p.type === t).value);
+    const asUtc = Date.UTC(get("year"), get("month") - 1, get("day"), get("hour"), get("minute"), get("second"));
+    return asUtc - Math.floor(instant.getTime() / 1000) * 1000;
+  });
 }
 
 /** A wall-clock date ("2026-09-24") and time ("20:00") in `tz`, as a real instant. */
@@ -45,9 +67,11 @@ function zonedToUtc(date, time, tz) {
 
 /** The wall-clock date ("YYYY-MM-DD") of an instant in `tz`. */
 function localDate(instant, tz) {
-  const parts = new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(instant);
-  const get = (t) => parts.find((p) => p.type === t).value;
-  return `${get("year")}-${get("month")}-${get("day")}`;
+  return keptBy(`d|${tz}|${instant.getTime()}`, () => {
+    const parts = formatterOf("date", tz).formatToParts(instant);
+    const get = (t) => parts.find((p) => p.type === t).value;
+    return `${get("year")}-${get("month")}-${get("day")}`;
+  });
 }
 
 function addDays(date, n) {
