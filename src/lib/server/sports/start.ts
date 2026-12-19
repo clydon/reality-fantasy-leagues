@@ -110,7 +110,7 @@ export async function startSport(
   user: SessionUser,
   couchId: string | null,
   body: Record<string, unknown>,
-  opts: { providers?: SportsProvider[]; now?: Date } = {}
+  opts: { providers?: SportsProvider[]; now?: Date; ask?: { spec: Record<string, unknown>; name: string } } = {}
 ): Promise<SportStarted> {
   const now = opts.now ?? new Date();
   const game = typeof body.game === "string" ? body.game : "";
@@ -176,8 +176,10 @@ export async function startSport(
   // C2: a fan's call (Pick'em on one game with public picks) likewise, only from calls.ts.
   // C4: your own calls on a team (Pick'em on its games) and the season call (its wins over the rest), only from own.ts.
   const ownTeam = typeof body.team === "string" && /^[\w.-]{1,40}$/.test(body.team) ? body.team : null;
-  const pick =
-    made && said
+  // A question on one game (asks.ts, the matchup screen's more ways to play): its spec built by the server from the game's own offer.
+  const pick = opts.ask
+    ? opts.ask
+    : made && said
       ? { spec: made.spec, name: said.name }
       : game === "rivalry"
       ? { spec: RIVALRY_SPEC, name: "Rivalry" }
@@ -195,7 +197,7 @@ export async function startSport(
   // Step 2.7: on a season that goes on into its playoffs (a full slate, a team's season), the season's end is its regular season's
   // (a stats game's, the fantasy season's), unless the maker asked for the final (`timing: "final"`): then no end, so it runs on
   // through the playoffs as they're listed and ends with them (startFromSpec keeps a span with no end that way).
-  const one = body.only === true || teamEpisode !== null || !!make;
+  const one = body.only === true || teamEpisode !== null || !!make || !!opts.ask;
   const final = body.timing === "final";
   const asked = typeof body.to === "number" && Number.isInteger(body.to) && body.to >= from && body.to <= last ? body.to : null;
   const stats = (pick.spec.score as { by?: string } | undefined)?.by === "stats";
@@ -210,7 +212,7 @@ export async function startSport(
     // engine's family name, "Predictions · Game 1", on every surface).
     name: isObj(body) && typeof body.name === "string" ? body.name : pick.name,
     // A call (BACKLOG 308) tells nobody by push: it lasts a drive, and its line in the game's chat is how the couch hears.
-    tell: make?.kind === "call" ? false : body.tell,
+    tell: make?.kind === "call" || opts.ask ? false : body.tell,
     // Step 2.6 (docs/PLAN-sports-ready.md): how it runs (at your own pace, live or strict: checked as the sheet's is) and computer
     // players (a game alone with them), as the wizard's start takes them.
     pace: body.pace,

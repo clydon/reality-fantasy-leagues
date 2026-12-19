@@ -2585,7 +2585,7 @@ import type { MatchupGame } from "@/lib/sports/matchup-game";
 export function useMatchupCouch(couchId: string | null, league: string | null, event: string | null) {
   return useQuery({
     queryKey: ["new-design", "matchup-couch", couchId, league, event],
-    queryFn: () => get<{ games: MatchupCouchGame[] }>(`/api/sports/matchup/couch?couch=${couchId}&league=${encodeURIComponent(league!)}&event=${encodeURIComponent(event!)}`),
+    queryFn: () => get<{ games: MatchupCouchGame[]; asks: CouchAsk[] }>(`/api/sports/matchup/couch?couch=${couchId}&league=${encodeURIComponent(league!)}&event=${encodeURIComponent(event!)}`),
     enabled: !!couchId && !!league && !!event,
     staleTime: 15_000,
     refetchInterval: 30_000,
@@ -2593,6 +2593,23 @@ export function useMatchupCouch(couchId: string | null, league: string | null, e
 }
 export type { MatchupCouchGame, MatchupPick } from "@/lib/server/sports/matchup-couch";
 import type { MatchupCouchGame } from "@/lib/server/sports/matchup-couch";
+export type { CouchAsk } from "@/lib/server/sports/asks";
+import type { CouchAsk } from "@/lib/server/sports/asks";
+
+/** Your answer to one of the couch's questions on a game (POST /api/sports/ask: asks.ts), null taking it back; the question as it
+ *  stands after, or null once nobody's in it. */
+export function useAnswerAsk(couchId: string | null, league: string) {
+  const client = useQueryClient();
+  return useCallback(
+    async (body: { event: string; team: string; id: string; answer: string | null; line?: number | null }) => {
+      const r = await post<{ ask: CouchAsk | null }>(`/api/sports/ask?couch=${couchId}`, { league, ...body });
+      void client.invalidateQueries({ queryKey: ["new-design", "matchup-couch", couchId, league, body.event] });
+      void client.invalidateQueries({ queryKey: ["new-design", "my-sports-games"] });
+      return r.ask;
+    },
+    [client, couchId, league]
+  );
+}
 
 /** What a league's slate can be (its season now, its stages and cadences). */
 export function useLeagueSlates(league: string | null) {

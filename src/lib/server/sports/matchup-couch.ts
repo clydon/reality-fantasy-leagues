@@ -2,6 +2,7 @@ import { gameQuestions, type QuestionView } from "../answers";
 import type { SessionUser } from "../auth-helpers";
 import { couchGamesFor, type JoinGame } from "../couch-joins";
 import { pool } from "../db";
+import { couchAsks, type CouchAsk } from "./asks";
 import { couchPicked } from "./calls";
 import { pickersIn } from "@/lib/sports/week-pick";
 
@@ -69,7 +70,8 @@ export async function matchupCouch(user: SessionUser, couchId: string, league: s
   const at = new Map(here.map((r) => [r.season_id, r]));
   // The couch's games this game counts in: on a season it's in, inside the game's span, not over.
   const covering = games.filter((c) => {
-    if (c.ended || !c.seasonId) return false;
+    // A question on one game (the total, a part's winner) is drawn in its own row: asks.ts couchAsks reads it.
+    if (c.ended || !c.seasonId || c.ask) return false;
     const e = at.get(c.seasonId);
     if (!e) return false;
     const from = c.span?.from ?? c.start ?? 1;
@@ -130,4 +132,9 @@ export async function matchupCouch(user: SessionUser, couchId: string, league: s
 
 function sortYouFirst(ps: MatchupPick[]): MatchupPick[] {
   return [...ps.filter((p) => p.you), ...ps.filter((p) => !p.you)];
+}
+
+/** The couch's questions on this game (asks.ts), each with every answer: public as made, in it or not. */
+export async function matchupAsks(couchId: string, league: string, event: string, now = new Date()): Promise<CouchAsk[]> {
+  return couchAsks(couchId, league, event, now);
 }

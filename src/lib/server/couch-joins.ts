@@ -1,6 +1,7 @@
 import { personName } from "./person-name";
 import crypto from "crypto";
 import { pickedKindOfGame } from "@/lib/sports/fan-call";
+import { askIdOf } from "@/lib/sports/game-asks";
 import type { PoolClient } from "pg";
 import StateLogic from "@/lib/game/state-logic.js";
 import { castOf } from "@/lib/game/game-view";
@@ -294,6 +295,8 @@ export interface JoinGame {
   gameType: string;
   /** A game of public picks (docs/PLAN-sports-couch.md C1, C2): a rivalry's or a fan's call, joined by picking on its card. */
   picked?: "rivalry" | "call" | null;
+  /** A question on one game (src/lib/sports/game-asks.ts: the total, a part's winner, the most): its question's id, joined by answering. */
+  ask?: string | null;
   seasonId: string | null;
   /** Castaways can be on several teams (or there are no teams): a new player takes nothing and may catch up. */
   shared: boolean;
@@ -402,6 +405,7 @@ async function couchGameList(viewer: SessionUser | null, couchId: string): Promi
       on: g.on,
       gameType: g.gameType,
       picked: pickedKindOfGame(StateLogic.gameOf(s), StateLogic.AnswerLogic.questions(s)),
+      ask: askIdOf(StateLogic.gameOf(s)),
       seasonId: g.seasonId,
       shared: G.sharedJoin(s),
       mode: G.joinMode(s),

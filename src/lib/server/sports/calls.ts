@@ -82,7 +82,7 @@ export async function couchPicked(couchId: string, league: string, event: string
 }
 
 /** Each game's two teams (away, home) and its winner once final ("tie" for a tie), from the asked teams' season schedules. */
-async function finalsOf(league: string, teams: string[], providers?: SportsProvider[]): Promise<Map<string, { teams: [string, string]; winner: string | null }>> {
+export async function finalsOf(league: string, teams: string[], providers?: SportsProvider[]): Promise<Map<string, { teams: [string, string]; winner: string | null }>> {
   const p = (providers ?? sportsProviders())[0];
   const out = new Map<string, { teams: [string, string]; winner: string | null }>();
   if (!p) return out;
@@ -191,7 +191,7 @@ export async function pickCall(user: SessionUser, couchId: string, body: Record<
 }
 
 /** Out of a call's game, handing it on first when you run it alone (a game always has a Commissioner): the next caller runs it. */
-async function stepOut(user: SessionUser, leagueId: string, next: string, text: string): Promise<void> {
+export async function stepOut(user: SessionUser, leagueId: string, next: string, text: string): Promise<void> {
   const { rows } = await pool.query("SELECT user_id, role FROM league_memberships WHERE league_id = $1", [leagueId]);
   const me = rows.find((r) => r.user_id === user.id);
   if (!me) return;
