@@ -955,6 +955,15 @@ side, 2026-12-18): your own mark moves, the seat's stays at the lower one, so th
 says "Waiting for the other person on your team" (never a success that changes nothing), but the control should say it in place of
 Reveal, naming who. Needs the seat's other marks in the games read (seatsIn has them). [S · UI]
 
+**540. Catching up at live pace with an own-pace game further behind, that game's view stays at the other's mark** (the branch review's
+finding 2, 2026-12-18, left alone for the main session: it's the spoiler guard): where you are on the show never runs past your own-pace
+games there (guard.ts seenThrough, paceMark: the furthest any own-pace seat catching up has revealed), and a late joiner's seat in a game at
+live pace isn't counted. So someone catching up there at 6, with an own-pace game at 5, reveals 7: the write moves that game to 7 and now
+answers its beats (it said "Waiting for the other person on your team" after writing), but its view stays at 5 and the games read offers
+Episode 6 there, each Reveal answering its beats again. Counting a live-pace seat that's catching up in paceMark, when there's an own-pace
+one too (never alone: that would cap someone who watches live), lets the show follow what's been revealed. check-reveal-linked.js's "held
+on the show" case sets it up. [S · server]
+
 **46. Head to head: what's still missing.** The game page round built this week's matchup, the champion, no OUT marks, quiet
 weeks explained and the playoff cut line. What's left: the playoffs as a bracket, round by round; playoff rounds marked in the
 season grid; a shared week shown as half a win; and the Games tab's head-to-head glance (with 133). Run check-explorer-page.js's
