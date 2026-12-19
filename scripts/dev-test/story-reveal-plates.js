@@ -119,7 +119,8 @@ function shape(st, s, kind) {
       const b = await open({ user: "zt_nd_alex", pass: fx.PASSWORD, width: W, height: H });
       try {
         const { page, BASE } = b;
-        await page.goto(`${BASE}/show/${f.seasonId}/tonight?page=reveal&ep=${s.n}`, { waitUntil: "domcontentloaded", timeout: 180_000 });
+        // `watched`: the reveal's ask answered Yes (a bare link asks first: every Reveal asks, BACKLOG 524).
+        await page.goto(`${BASE}/show/${f.seasonId}/tonight?page=reveal&ep=${s.n}&watched=1`, { waitUntil: "domcontentloaded", timeout: 180_000 });
         const reveal = page.locator("[role=dialog][aria-label='The reveal']");
         await reveal.locator("[data-beat]").first().waitFor({ timeout: 120_000 });
         // Next's dev badge sits over the progress; production has none.

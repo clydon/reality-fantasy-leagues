@@ -109,7 +109,7 @@ import { CallsWaiting, GameButton, MakeCallSheet, ShowCallCard, scoreFor, waitin
 import { CallTally } from "../sports/call-card";
 import { openStartGame } from "../couch/start-game";
 import { openGif, showLabel } from "./react";
-import { useOpenReveal } from "./reveal";
+import { useOpenReveal, useRevealAsk } from "./reveal";
 import { buzz } from "./buzz";
 
 // Watch along (docs/PLAN-new-design.md step 13 part 1; the mock's index.html openWatch and watching.js's wrap of it): the one name
@@ -2335,6 +2335,8 @@ function EndPanel({ show, episode: n, info, games, onBack, onKeepWatching }: { s
   const couchId = show.couch?.id ?? null;
   const afterWatching = useAfterWatching();
   const openReveal = useOpenReveal();
+  // Its Reveal asks first, as every Reveal does (BACKLOG 524): the end of the watch along isn't the end of the episode for everyone.
+  const revealAsk = useRevealAsk(show, { go: openReveal });
   const [busy, setBusy] = useState(false);
   const seen = info?.you.seen ?? (show.seenThrough ?? 0) >= n;
   const toReveal = show.plays && !seen && show.episodes?.reveal?.episode === n;
@@ -2421,7 +2423,7 @@ function EndPanel({ show, episode: n, info, games, onBack, onKeepWatching }: { s
             Back to Tonight to reveal it
           </Btn>
         ) : toReveal ? (
-          <Btn tone="must" wide data-watch-reveal onClick={() => openReveal(n)}>
+          <Btn tone="must" wide data-watch-reveal onClick={() => revealAsk.ask(n)}>
             Reveal Episode {n}
           </Btn>
         ) : (
@@ -2438,6 +2440,7 @@ function EndPanel({ show, episode: n, info, games, onBack, onKeepWatching }: { s
       <button type="button" data-watch-keep onClick={onKeepWatching} className="mt-1 h-11 text-[14px] font-semibold text-muted-foreground">
         Keep watching
       </button>
+      {revealAsk.node}
     </div>
   );
 }

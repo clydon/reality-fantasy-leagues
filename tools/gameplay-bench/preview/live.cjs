@@ -163,7 +163,8 @@ async function make(o) {
   begin('finale', last);
   const pre = stateOf(s.snapshot());
   screen('tonight', 'Tonight', pre, (made) => where.tonight(made), null, { selector: '[data-ask-line], [data-progress-reveal], [data-progress-watched]' });
-  screen('reveal', 'Reveal', pre, (made) => where.tonight(made, `?page=reveal&ep=${last}`));
+  // `watched`: the reveal itself, its ask answered (a bare link asks first: every Reveal asks, BACKLOG 524).
+  screen('reveal', 'Reveal', pre, (made) => where.tonight(made, `?page=reveal&ep=${last}&watched=1`));
   s.apply({ type: 'reveal', contextId: ctxId, personId: viewer }, 'preview');
   const topTwo = s.project(top.id, viewer).game.table.slice().sort((a, c) => c.total - a.total).slice(0, 2).map((r) => r.playerId);
   screen('page', 'Game page', stateOf(s.snapshot()), where.page(top.id), '[data-game-grid]', { selector: topTwo.map((id) => `[data-game-grid] [data-restack="${id}"]`).join(', '), union: true });

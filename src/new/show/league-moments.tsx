@@ -22,7 +22,7 @@ import type { DrillState } from "./game-sheets";
 import { InPlaceQuestions, TwistChooser } from "./game-page-parts";
 import { Face } from "./parts";
 import { useOpenReveal } from "./reveal";
-import { WatchedSheet } from "./up-next";
+import { WatchedSheet } from "./reveal-ask";
 import { howWonWords, lastedWords, poolSeat, standingWords } from "@/lib/game/pool-words";
 import { PersonTile, useLook } from "./people-look";
 import { bestLineup, howTheyWon, ledSince, slotsOf } from "./season-story";

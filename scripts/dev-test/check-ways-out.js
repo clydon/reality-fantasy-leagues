@@ -134,6 +134,8 @@ const pool_ = (from, ways) => ({ spec: 1, preset: "survival-pool", span: { from,
     await jiti("../../src/lib/server/season-decisions.ts").syncSeasonLeagues(sid, null);
     // Revealed the way a person does: the reveal's own address, then tapped through, its words read off the overlay.
     await p.goto(`${b.BASE}/show/${sid}/tonight?page=reveal&ep=4`, { waitUntil: "domcontentloaded" });
+    // A link asks first (every Reveal asks, BACKLOG 524): Yes, show me.
+    await p.locator("[data-watched-yes]").first().click({ timeout: 30000 });
     const overlay = async () => {
       const d = p.locator('[role="dialog"]:visible').last();
       return (await d.count()) ? (await d.innerText().catch(() => "")).replace(/\s+/g, " ") : "";

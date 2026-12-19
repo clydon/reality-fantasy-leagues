@@ -1,8 +1,14 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
+import { epName } from "@/lib/game/show-words";
+import { useAfterWatching, watching } from "../data";
+import type { ShowData } from "../screens/show-space";
+import { usePushedPage } from "../ui/page";
 import { Btn } from "../ui/parts";
 import { Sheet } from "../ui/sheet";
+import { toast } from "../ui/toast";
+import { closeGif, showLabel } from "./react";
 
 /**
  * Every Reveal asks first (the user's choice, 2026-12-18, from the Tonight critique: the own-pace Reveal spoiled ten games on one tap):
@@ -46,5 +52,79 @@ export function RevealAsk({
         Not yet
       </Btn>
     </Sheet>
+  );
+}
+
+// ---------- Watched all of it? ----------
+
+export function WatchedSheet({
+  open,
+  onOpenChange,
+  show,
+  seasonId,
+  n,
+  play,
+  onReveal,
+}: {
+  open: boolean;
+  onOpenChange: (o: boolean) => void;
+  show: ShowData;
+  seasonId: string;
+  n: number;
+  play: boolean;
+  onReveal: () => void;
+}) {
+  const after = useAfterWatching();
+  const revealPage = usePushedPage("reveal", ["ep", "watched"]);
+  const [busy, setBusy] = useState(false);
+  const w = show.words;
+  const yes = async () => {
+    if (play) {
+      onReveal();
+      onOpenChange(false);
+      return;
+    }
+    if (busy) return;
+    setBusy(true);
+    try {
+      await watching.follow(seasonId, { seenThrough: n });
+      await after();
+      // The reveal first, then the ask closes (the reveal's own ask for a link tells a Yes from a Not yet by it).
+      onReveal();
+      onOpenChange(false);
+      toast(`You're up to ${epName(w, n, "long")}`, {
+        undo: async () => {
+          // Not watched after all: nothing about it stays open (its reveal, the GIF sheet over it).
+          closeGif();
+          if (new URLSearchParams(window.location.search).get("page") === "reveal") revealPage.close();
+          await watching.follow(seasonId, { seenThrough: n - 1 });
+          await after();
+        },
+      });
+      // (The reveal plays for a show you watch too, the user, 2026-11-02: its write-up, who went home if anyone did, and the couch's
+      // GIFs with yours to add; with nothing it can read, the reveal opens the GIF sheet instead.)
+    } catch (e) {
+      toast.quiet((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <RevealAsk
+      open={open}
+      onOpenChange={onOpenChange}
+      title={`Watched all of ${epName(w, n, "long")}?`}
+      subtitle={showLabel(show)}
+      data={{ "data-watched-sheet": n }}
+      line={
+        play
+          ? "Its results play next: who went home, the couch's GIFs, then your games. Nothing shows until you say yes."
+          : "What happened in it, the couch's chat and their GIFs for it will show. Picked the wrong one? Move back any time in Where you are."
+      }
+      yes={play ? "Yes, show me" : "Yes, I watched it"}
+      busy={busy}
+      busyLabel="Saving…"
+      onYes={yes}
+    />
   );
 }

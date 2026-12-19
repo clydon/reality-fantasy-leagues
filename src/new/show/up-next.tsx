@@ -2,21 +2,20 @@
 
 import { useEffect, useState, type ComponentProps, type ReactNode } from "react";
 import { ChevronRight, Users } from "lucide-react";
-import { chatCouch, plansApi, useAfterWatching, useChatBadge, useWatchCard, watching } from "../data";
+import { chatCouch, plansApi, useChatBadge, useWatchCard } from "../data";
 import { useFinalLine } from "../final-words";
 import { useMe } from "../session";
 import type { ShowData } from "../screens/show-space";
 import { epName } from "@/lib/game/show-words";
 import { Avatar } from "../ui/bars";
-import { usePushedPage } from "../ui/page";
 import { Btn } from "../ui/parts";
 import { Sheet } from "../ui/sheet";
 import { toast } from "../ui/toast";
 import { openPlan } from "../couch/watch-plans";
 import { isRequired } from "./moves";
-import { closeGif, showLabel } from "./react";
+import { showLabel } from "./react";
 import { useOpenReveal } from "./reveal";
-import { RevealAsk } from "./reveal-ask";
+import { WatchedSheet } from "./reveal-ask";
 import { useOpenTogether, useOpenWatch } from "./watch-along";
 
 // Up next for you (docs/PLAN-up-next.md; the user's pick A of the 2026-11-01 mocks, https://claude.ai/artifact/BcE68eG6VHXPQGy2PomGHv):
@@ -193,79 +192,6 @@ function PlateBtn({ ink, className = "", ...props }: ComponentProps<"button"> & 
       className={`nd-press flex h-[50px] items-center justify-center rounded-[4px] text-base font-bold ${
         ink ? "flex-[1.25] bg-plate-foreground text-plate" : "flex-1 outline-[1.5px] -outline-offset-[1.5px] outline-plate-foreground"
       } ${className}`}
-    />
-  );
-}
-
-// ---------- Watched all of it? ----------
-
-export function WatchedSheet({
-  open,
-  onOpenChange,
-  show,
-  seasonId,
-  n,
-  play,
-  onReveal,
-}: {
-  open: boolean;
-  onOpenChange: (o: boolean) => void;
-  show: ShowData;
-  seasonId: string;
-  n: number;
-  play: boolean;
-  onReveal: () => void;
-}) {
-  const after = useAfterWatching();
-  const revealPage = usePushedPage("reveal", ["ep"]);
-  const [busy, setBusy] = useState(false);
-  const w = show.words;
-  const yes = async () => {
-    if (play) {
-      onOpenChange(false);
-      onReveal();
-      return;
-    }
-    if (busy) return;
-    setBusy(true);
-    try {
-      await watching.follow(seasonId, { seenThrough: n });
-      await after();
-      onOpenChange(false);
-      toast(`You're up to ${epName(w, n, "long")}`, {
-        undo: async () => {
-          // Not watched after all: nothing about it stays open (its reveal, the GIF sheet over it).
-          closeGif();
-          if (new URLSearchParams(window.location.search).get("page") === "reveal") revealPage.close();
-          await watching.follow(seasonId, { seenThrough: n - 1 });
-          await after();
-        },
-      });
-      // The reveal plays for a show you watch too (the user, 2026-11-02): its write-up, who went home if anyone did, and the
-      // couch's GIFs with yours to add; with nothing it can read, the reveal opens the GIF sheet instead.
-      onReveal();
-    } catch (e) {
-      toast.quiet((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  };
-  return (
-    <RevealAsk
-      open={open}
-      onOpenChange={onOpenChange}
-      title={`Watched all of ${epName(w, n, "long")}?`}
-      subtitle={showLabel(show)}
-      data={{ "data-watched-sheet": n }}
-      line={
-        play
-          ? "Its results play next: who went home, the couch's GIFs, then your games. Nothing shows until you say yes."
-          : "What happened in it, the couch's chat and their GIFs for it will show. Picked the wrong one? Move back any time in Where you are."
-      }
-      yes={play ? "Yes, show me" : "Yes, I watched it"}
-      busy={busy}
-      busyLabel="Saving…"
-      onYes={yes}
     />
   );
 }

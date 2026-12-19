@@ -24,7 +24,7 @@ import { openEpisodeAsk } from "./episode-ask";
 import { CouchMomentsCard } from "./couch-moments";
 import { GAME_NAMES } from "@/lib/server/league-season";
 import { paceReveal, usePaceReveal } from "./pace-plate";
-import { WatchedSheet } from "./up-next";
+import { WatchedSheet } from "./reveal-ask";
 import { rowReveal } from "./reveal-route";
 import { GifRow, GifStack, openGif, showLabel, type GifTarget } from "./react";
 import { CallResults } from "./calls";

@@ -1,13 +1,13 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowLeftRight, Check, ChevronDown, ChevronRight, Plus, RotateCcw, ShieldCheck, X } from "lucide-react";
 import { lockTime } from "../clock";
 import { moves as write, setGroupSlot, useAfterSave, useSeasonGameAhead, useSeasonStats, type GameView, type Move } from "../data";
 import { NavLink } from "../nav";
 import { paths } from "../routes";
 import type { ShowData } from "../screens/show-space";
-import { Btn, BtnLink, Chip } from "../ui/parts";
+import { Btn, Chip } from "../ui/parts";
 import { Sheet } from "../ui/sheet";
 import { SwipePager, type PagerHandle } from "../ui/swipe-pager";
 import { toast } from "../ui/toast";
@@ -23,6 +23,7 @@ import { TwoWay } from "../stats/stats-table";
 import { StatTable } from "../stats/stat-table";
 import { Spark } from "./people-look";
 import { askAfterSave } from "./remind";
+import { useRevealAsk } from "./reveal";
 import { lockedInEpisode, useLockIn, windowEpisode } from "./strip-night";
 import { gameColour } from "../games";
 import { fitsWith, matchSlots } from "@/lib/lineup-slots";
@@ -246,6 +247,9 @@ function MovesBody({
   only?: boolean;
 }) {
   const tabs = only ? sheetTabs(play).filter((t) => t.kind !== "predict") : sheetTabs(play);
+  // Every Reveal asks first (BACKLOG 524): the started gate's Yes with results in, and Reveal Episode N first, ask as the airing reveal
+  // does; Yes closes the sheet and plays it on Tonight (from a game's own page too, which has no reveal of its own).
+  const revealAsk = useRevealAsk(show, { before: closeMoves });
   const [seg, setSeg] = useState(
     () => (tabs.find((t) => t.kind === initial && (!initialLeague || !t.leagueId || t.leagueId === initialLeague)) ?? tabs.find((t) => t.kind === initial) ?? tabs[0])?.key
   );
@@ -489,14 +493,14 @@ function MovesBody({
   const onAir = !!show.upNext?.live && show.upNext.number === lateEp;
   const resultsIn = lateEp != null && show.episodes?.reveal?.episode === lateEp;
   return (
-    <>
+    <RevealFirstAsk.Provider value={revealAsk.ask}>
       {lockedIn ? (
         <Note>Locked in for Episode {inEp}. You said you&rsquo;re watching it.</Note>
       ) : gated ? (
         <StartedGate
-          seasonId={seasonId}
           episode={lateEp}
           resultsIn={resultsIn}
+          onResults={() => revealAsk.ask(lateEp)}
           onNotYet={() => setNotYet(true)}
           onWatching={() => {
             closeMoves();
@@ -584,7 +588,8 @@ function MovesBody({
       </p>
       </div>
       )}
-    </>
+      {revealAsk.node}
+    </RevealFirstAsk.Provider>
   );
 }
 
@@ -623,9 +628,10 @@ function PlaceSave({ play, picks, seconds, saving, onSave }: { play: GameView[];
 /**
  * Episode night (docs/design-round/strip-night-spec.md, "Watching live isn't 'before you watch'"): in the window the sheet asks before
  * it opens the moves, two answers of equal weight. Not yet: the moves open. Yes: they lock in, in every game (the server's lock).
- * Once results are in, Yes opens the reveal, which locks them.
+ * Once results are in, Yes asks the reveal's question (every Reveal asks first, BACKLOG 524: started isn't watched all of it), and its
+ * Yes opens the reveal, which locks them.
  */
-function StartedGate({ seasonId, episode, resultsIn, onNotYet, onWatching }: { seasonId: string; episode: number; resultsIn: boolean; onNotYet: () => void; onWatching: () => void }) {
+function StartedGate({ episode, resultsIn, onResults, onNotYet, onWatching }: { episode: number; resultsIn: boolean; onResults: () => void; onNotYet: () => void; onWatching: () => void }) {
   return (
     <div data-started-gate={episode} className="mb-3 rounded-[4px] bg-background p-3.5 outline-1 -outline-offset-1 outline-border">
       <b className="block text-[16px] leading-tight">Have you started watching Episode {episode}?</b>
@@ -636,10 +642,10 @@ function StartedGate({ seasonId, episode, resultsIn, onNotYet, onWatching }: { s
           <small className="text-[13px] font-semibold opacity-75">change my moves</small>
         </Btn>
         {resultsIn ? (
-          <BtnLink href={paths.reveal(seasonId, episode)} data-gate-watched onClick={() => closeMoves()} className="h-auto min-h-12 flex-col gap-0 py-1.5 leading-tight">
+          <Btn data-gate-watched onClick={onResults} className="h-auto min-h-12 flex-col gap-0 py-1.5 leading-tight">
             Yes
             <small className="text-[13px] font-semibold opacity-75">see the results</small>
-          </BtnLink>
+          </Btn>
         ) : (
           <Btn data-gate-watching onClick={onWatching} className="h-auto min-h-12 flex-col gap-0 py-1.5 leading-tight">
             Yes
@@ -651,18 +657,22 @@ function StartedGate({ seasonId, episode, resultsIn, onNotYet, onWatching }: { s
   );
 }
 
+/** The moves body's Reveal: the airing reveal's ask, then the reveal on Tonight (useRevealAsk). */
+const RevealFirstAsk = createContext<(n: number) => void>(() => {});
+
 /**
- * Results you haven't revealed stand in the way: who went home decides what you can choose. A link to the reveal (BACKLOG 66), as
- * the started gate's Yes is: on a game's own page, which doesn't mount the show's reveal, opening it in place showed nothing.
+ * Results you haven't revealed stand in the way: who went home decides what you can choose. Its Reveal asks first (BACKLOG 524), then
+ * goes to Tonight's reveal (BACKLOG 66: on a game's own page, which doesn't mount the show's reveal, opening it in place showed nothing).
  */
-function RevealFirst({ seasonId, episode, what }: { seasonId: string; episode: number; what: string }) {
+function RevealFirst({ episode, what }: { episode: number; what: string }) {
+  const ask = useContext(RevealFirstAsk);
   return (
     <div className="rounded-[4px] bg-background p-4 outline-1 -outline-offset-1 outline-border">
       <b className="type-caption block text-[22px] leading-none">Reveal Episode {episode} first</b>
       <small className="mt-1.5 block text-sm leading-snug text-muted-foreground">Who went home decides {what}.</small>
-      <BtnLink href={paths.reveal(seasonId, episode)} data-reveal-first={episode} wide className="mt-3" onClick={() => closeMoves()}>
+      <Btn data-reveal-first={episode} wide className="mt-3" onClick={() => ask(episode)}>
         Reveal Episode {episode}
-      </BtnLink>
+      </Btn>
     </div>
   );
 }
@@ -713,7 +723,7 @@ function LineupPanel({
   const statsQ = useSeasonStats(seasonId, couchId, null, rows && view === "stats" && !!g.lead);
   // Revealing decides who you can start: only while the lineup can still change (a strict seat behind: its week locked at airtime,
   // nothing waits on the reveal; BACKLOG 460).
-  if (g.revealFirst && !l?.locked) return <RevealFirst seasonId={seasonId} episode={g.revealFirst} what="who you can start" />;
+  if (g.revealFirst && !l?.locked) return <RevealFirst episode={g.revealFirst} what="who you can start" />;
   if (!l) return <Note>{g.blocked ? `${g.blocked}: nothing to set.` : "No episode to set a lineup for yet."}</Note>;
   const roster = l.roster.map((id) => faceIn(g, id)).filter((c) => !!c);
   // The captain (score.captain): the twists' for this episode, one source.
@@ -1464,7 +1474,7 @@ function PoolPanel({ g, chosen, onPick, pieces, seasonId, couchId, league = null
   const p = g.pick;
   // Round 5 (B2): which of the two places a face tap fills (a pool with a second pick).
   const [place, setPlace] = useState<"first" | "second">("first");
-  if (g.revealFirst && p?.open !== false) return <RevealFirst seasonId={seasonId} episode={g.revealFirst} what="who you can pick" />;
+  if (g.revealFirst && p?.open !== false) return <RevealFirst episode={g.revealFirst} what="who you can pick" />;
   if (!p) return <Note>{g.blocked ? `${g.blocked}: nothing to pick.` : "No episode to pick for yet."}</Note>;
   if (!p.open) {
     const names = (p.picks.length ? p.picks : p.pick ? [p.pick] : []).map((id) => faceIn(g, id)?.name).filter((n): n is string => !!n).map(first);

@@ -492,6 +492,8 @@ async function newcomer(pool, who) {
       check(/Your pick:/.test(await kp.locator("[data-catchup-move]").innerText()), "the catch-up sheet: her pick for Episode 2");
       await shot("catchup-step", kp);
       await kp.locator("[data-catchup-reveal]").click();
+      // It asks first, as every Reveal does (BACKLOG 524): Yes.
+      await kp.locator("[data-reveal-yes]").first().click();
       await kp.locator('[data-catchup-result="2"]').waitFor({ timeout: 15_000 });
       check(/ out$/im.test(await kp.locator('[data-catchup-result="2"]').innerText()) && /streak/i.test(await kp.locator('[data-catchup-result="2"]').innerText()), "revealed: who went home in Episode 2, and how her pick did", await kp.locator('[data-catchup-result="2"]').innerText());
       await shot("catchup-result", kp);

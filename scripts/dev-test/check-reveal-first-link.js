@@ -1,9 +1,11 @@
 // Dev-only check for BACKLOG 66: Your moves' "Reveal Episode N first" on a game's own page (/show/<season>/game/<league>, the
 // moves drawn in place: dock.tsx MovesInPlace) opens the reveal. It opened it in place, which only the show's tabs mount, so the
-// address changed and nothing showed; now it's a link to paths.reveal, as the started gate's Yes is. On new-fixture.js: sam is
-// behind (seen 3, results through 5), so his Weekly Lineup and Survival Pool wait on revealing Episode 4.
-//   - the pool's page shows Reveal Episode 4 first, its button a link to /show/<season>/tonight?page=reveal&ep=4, and tapping it
-//     lands there with the reveal showing ("Last time on"), at --width;
+// address changed and nothing showed; now its ask's Yes goes to paths.reveal (every Reveal asks first, BACKLOG 524: the ask itself is
+// check-reveal-asks.js's), as the started gate's does. On new-fixture.js: sam is behind (seen 3, results through 5), so his Weekly
+// Lineup and Survival Pool wait on revealing Episode 4 (the pool's Ep 4 pick held open past its airing, as an episode on now is: since
+// the pick ahead, BACKLOG 448, it read Locked and Reveal first never showed).
+//   - the pool's page shows Reveal Episode 4 first, and tapping it, then Yes, lands on /show/<season>/tonight?page=reveal&ep=4 with
+//     the reveal showing ("Last time on"), at --width;
 //   - the lineup's page (its Episode 4 lineup locked, so no Reveal first) has the page's own "Ep 4 and 5 are out · Reveal Ep 4",
 //     which opens the next reveal (Episode 5, once the pool's tap has revealed 4);
 //   - no page errors (but the calls lane's /watch/<n>/calls 409s for an episode you're behind on: that lane's, noticed 2026-12-04).
@@ -36,6 +38,9 @@ const check = (ok, what, detail = "") => {
   try {
     const fx = await fixture.up(pool);
     const sid = fx.seasonId;
+    const { rows: ps } = await pool.query("SELECT state FROM leagues WHERE id = $1", [fx.leagues.pool]);
+    Object.assign(ps[0].state.episodes.find((e) => e.number === 4), { openPastAir: true, lineupsLocked: false });
+    await pool.query("UPDATE leagues SET state = $1, updated_at = now() WHERE id = $2", [JSON.stringify(ps[0].state), fx.leagues.pool]);
     s = await open({ user: fixture.username("sam"), pass: fixture.PASSWORD, width, height: 844 });
     for (const [key, sel, what] of [
       ["pool", '[data-reveal-first="4"]', "Reveal Episode 4 first"],
@@ -51,10 +56,11 @@ const check = (ok, what, detail = "") => {
       }
       await btn.scrollIntoViewIfNeeded();
       await s.page.screenshot({ path: path.join(out, `${key}-reveal-first-${width}.png`) });
-      if (key === "pool") check((await btn.getAttribute("href")) === `/show/${sid}/tonight?page=reveal&ep=4`, `${key}: its button is a link to the reveal`, await btn.getAttribute("href"));
       const n = key === "pool" ? 4 : Number(((await btn.innerText()).match(/Ep (\d+)/) || [])[1]);
       if (key === "lineup") check(n === 5, "lineup: its button reveals Ep 5 (the pool's tap revealed 4)", await btn.innerText());
       await btn.click();
+      // It asks first (BACKLOG 524): Yes, show me.
+      await s.page.locator("[data-watched-yes]").first().click({ timeout: 15000 });
       const landed = await s.page.waitForURL((u) => u.pathname.endsWith("/tonight") && u.searchParams.get("page") === "reveal" && u.searchParams.get("ep") === String(n), { timeout: 20000 }).then(() => true, () => false);
       const reveal = await s.page.getByText(/last time on/i).first().waitFor({ timeout: 30000 }).then(() => true, () => false);
       await s.page.waitForTimeout(600);

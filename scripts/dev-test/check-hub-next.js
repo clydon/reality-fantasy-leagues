@@ -3,8 +3,8 @@
 //   - as alex and casey (a move due on Survivor 51): the plate's move opens in one tap, Your moves on the show for a pick (the show
 //     with `?moves=`, then the address drops it) or its own page for a waiver claim or a draft; no status line beside the plate;
 //     each face carries its mark;
-//   - with --reveal, as sam (two behind, results waiting): the plate's Reveal goes to the reveal (`?page=reveal`). Opening it
-//     reveals, as a tap on Reveal does: sam's mark moves, so bring the couch up again after (census-app.js --up);
+//   - with --reveal, as sam (two behind, results waiting): the plate's Reveal goes to the reveal (`?page=reveal`), which asks first
+//     ("Watched all of Episode 4?": every Reveal asks, BACKLOG 524), nothing revealed until Yes;
 //   - On TV: the bug opens the guide as its own page (`?page=guide`, the week's seven cells, today's rundown), Back closes it to the
 //     hub; a card in the crawl opens its show (the user, 2026-11-19).
 // Needs: the app on :3000 (npm run dev; BASE= for another) and the zt_nd couch up (census-app.js --up, or new-fixture.js up). Reads
@@ -72,6 +72,7 @@ async function as(who, fn) {
     await plate.click();
     await p.waitForURL(/page=reveal/, { timeout: 30000 });
     check(/\/tonight\?page=reveal&ep=\d+/.test(p.url()), "sam: Reveal goes to the reveal", p.url());
+    check(await p.locator("[data-watched-sheet]").first().waitFor({ timeout: 30000 }).then(() => true, () => false), "sam: which asks first, Watched all of it?");
     await p.waitForTimeout(1500);
     await shot(p, "2-plate-opens-reveal");
   });

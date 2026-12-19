@@ -3,6 +3,7 @@
 import { useNow } from "../sports/scores";
 import { goToMove, madeLabel, movedIn, moveLabel, moveWordOf, PaceAsk } from "./pace-plate";
 import { RevealAsk } from "./reveal-ask";
+import { useRevealAsk } from "./reveal";
 import { epName, inShowWords } from "@/lib/game/show-words";
 import { useGameArt } from "./game-art";
 import { RuleText, sportLine } from "./rule-text";
@@ -320,6 +321,8 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
   // Every Reveal asks first (the user, 2026-12-18): with your move undone, have you started it (PaceAsk); with it in, watched all of
   // it (RevealAsk, as Tonight's control asks).
   const [asking, setAsking] = useState<"move" | "watched" | null>(null);
+  // Not at your own pace: the airing reveal's ask, then the reveal on Tonight (the second review: it opened at once).
+  const airAsk = useRevealAsk(show);
   const epShort = revealEp !== null ? epName(show.words, revealEp, "short") : "";
   const toMove = () => goToMove(wg, seasonId, nav.push);
   const inFlight = useRef(false);
@@ -348,7 +351,7 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
   const reveal =
     week && (week.tone === "behind" || week.tone === "early") && revealEp !== null ? (
       <div className="mt-3" data-week-reveal>
-        <Btn tone={moveDue ? "optional" : "ink"} wide disabled={revealing} onClick={() => (paced ? setAsking(moveDue ? "move" : "watched") : nav.push(paths.reveal(seasonId, revealEp)))}>
+        <Btn tone={moveDue ? "optional" : "ink"} wide disabled={revealing} onClick={() => (paced ? setAsking(moveDue ? "move" : "watched") : airAsk.ask(revealEp))}>
           {revealing ? (sportLeague ? "Showing…" : "Revealing…") : paced ? (sportLeague ? `Show ${epShort}'s results` : `I've watched ${epShort} · Reveal`) : week.tone === "early" ? `Reveal ${epShort}'s early results` : `Reveal ${epShort}`}
         </Btn>
         <p className="mt-1.5 text-[13px] text-muted-foreground">{paced ? "Results for this game, at your own pace." : `One reveal for every game you play on ${show.header?.show.name ?? "this show"}.`}</p>
@@ -367,12 +370,14 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
           label: paced ? `I've watched ${epName(show.words, revealEp, "short")} · Reveal` : week.tone === "early" ? `Reveal ${epName(show.words, revealEp, "short")}'s early results` : `Reveal ${epName(show.words, revealEp, "short")}`,
           note: paced ? "this game only" : `one reveal for every game you play on ${show.header?.show.name ?? "this show"}`,
           busy: revealing,
-          go: () => (paced ? setAsking(moveDue ? "move" : "watched") : nav.push(paths.reveal(seasonId, revealEp))),
+          go: () => (paced ? setAsking(moveDue ? "move" : "watched") : airAsk.ask(revealEp)),
           move: moveDue && moveWord ? { label: moveLabel(moveWord, epShort), go: toMove } : null,
           made: !moveDue && moveWord ? { label: madeLabel(moveWord, epShort), go: toMove } : null,
         }
       : null;
-  const ask = paced ? (
+  const ask = !paced ? (
+    airAsk.node
+  ) : (
     <>
       <PaceAsk show={show} open={asking === "move"} onOpenChange={(o) => setAsking(o ? "move" : null)} ep={revealEp} missing={[wg]} busy={revealing} onReveal={() => void revealHere()} />
       {revealEp !== null && (
@@ -389,7 +394,7 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
         />
       )}
     </>
-  ) : null;
+  );
   // On the couch, playing none of it (show games slice 3; the games read's watcher view): the league page with Join first.
   const watching = !g.you && !g.yourRole && !show.readOnly && !!show.couch;
   // The league page's one colour each (people-look.tsx), for it and its sheets; a sport's page too (BACKLOG 471, 12: Fan and Drive-by

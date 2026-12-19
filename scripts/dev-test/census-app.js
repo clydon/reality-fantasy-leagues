@@ -193,7 +193,7 @@ function situations() {
     { id: "signin", surface: "onboarding", who: null, go: "/signin", ready: "body", wait: 2500, flavor: "mixed", lens: "signed out: sign in", full: false },
 
     // Last: the reveal (it moves sam's mark)
-    { id: "reveal-sam-1", surface: "reveal", who: "sam", go: show(S51, "tonight") + "?page=reveal&ep=4", ready: "body", wait: 2500, flavor: "competition", lens: "the reveal, its opening", full: false },
+    { id: "reveal-sam-1", surface: "reveal", who: "sam", go: show(S51, "tonight") + "?page=reveal&ep=4&watched=1", ready: "body", wait: 2500, flavor: "competition", lens: "the reveal, its opening", full: false },
     { id: "reveal-sam-2", surface: "reveal", who: "sam", continue: true, act: async (p) => { await p.mouse.click(W * 0.8, H * 0.5); await p.waitForTimeout(1800); await p.mouse.click(W * 0.8, H * 0.5); await p.waitForTimeout(1800); }, flavor: "competition", lens: "the reveal, two beats on", full: false },
     { id: "reveal-sam-3", surface: "reveal", who: "sam", continue: true, act: async (p) => { for (let i = 0; i < 3; i++) { await p.mouse.click(W * 0.8, H * 0.5); await p.waitForTimeout(1600); } }, flavor: "competition", lens: "the reveal, later beats", full: false },
     { id: "reveal-sam-end", surface: "reveal", who: "sam", continue: true, act: async (p) => { for (let i = 0; i < 4; i++) { await p.mouse.click(W * 0.8, H * 0.5); await p.waitForTimeout(1600); } }, flavor: "competition", lens: "the reveal, its table and its end (step 4: one primary)", full: false },

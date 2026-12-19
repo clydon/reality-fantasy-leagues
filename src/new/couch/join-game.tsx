@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Check, ChevronLeft, KeyRound, Play, RotateCcw } from "lucide-react";
 import { couches, useAfterCouch, useJoinOptions, type CatchUpReveal, type GameView, type JoinGame } from "../data";
 import { kindOf, spanName } from "@/lib/game/spans";
@@ -13,6 +13,7 @@ import { Sheet } from "../ui/sheet";
 import { toast } from "../ui/toast";
 import { Face } from "../show/parts";
 import { faceIn, first, openMoves } from "../show/moves";
+import { RevealAsk } from "../show/reveal-ask";
 
 // Joining a game on the couch (docs/PLAN-new-design.md step 9; the mock's round2.js joinRoute, catchupSheet, catchupStrip
 // and catchupStep): each game says who may join it (anyone on the couch, ask first, or nobody new), a game underway asks
@@ -458,6 +459,9 @@ export function CatchUpResult({ done }: { done: CatchUpReveal }) {
  */
 export function CatchUpSheet({ show, game, onOpenChange }: { show: ShowData; game: GameView | null; onOpenChange: (o: boolean) => void }) {
   const [busy, setBusy] = useState(false);
+  // Its Reveal asks first, as every Reveal does (BACKLOG 524); one write however Yes is tapped.
+  const [asking, setAsking] = useState(false);
+  const inFlight = useRef(false);
   const [done, setDone] = useState<CatchUpReveal | null>(null);
   const after = useAfterCouch();
   const openChange = (o: boolean) => {
@@ -517,21 +521,36 @@ export function CatchUpSheet({ show, game, onOpenChange }: { show: ShowData; gam
             className="mt-4"
             data-catchup-reveal
             disabled={busy}
-            onClick={async () => {
+            onClick={() => setAsking(true)}
+          >
+            {busy ? "Revealing…" : `I've watched it · Reveal Episode ${week}`}
+          </Btn>
+          <RevealAsk
+            open={asking}
+            onOpenChange={setAsking}
+            title={`Watched all of Episode ${week}?`}
+            subtitle={g.gameName}
+            data={{ "data-reveal-ask": week }}
+            line={`Its results play next in ${g.gameName}.`}
+            busy={busy}
+            onYes={async () => {
+              if (inFlight.current) return;
+              inFlight.current = true;
               setBusy(true);
               try {
                 const r = await couches.catchUp(show.header?.seasonId ?? "", show.couch?.id ?? null, g.leagueId, week);
                 await after();
+                setAsking(false);
                 setDone(r);
               } catch (e) {
+                setAsking(false);
                 toast.quiet((e as Error).message);
               } finally {
+                inFlight.current = false;
                 setBusy(false);
               }
             }}
-          >
-            {busy ? "Revealing…" : `I've watched it · Reveal Episode ${week}`}
-          </Btn>
+          />
         </div>
       )}
     </Sheet>

@@ -14,7 +14,7 @@ import { paths } from "../routes";
 import { isTabOf, useShow, type ShowData } from "../screens/show-space";
 import { Avatar, useNow } from "../ui/bars";
 import { usePushedPage, PushedPage } from "../ui/page";
-import { Btn, BtnLink, EmptyState, SectionHead } from "../ui/parts";
+import { Btn, EmptyState, SectionHead } from "../ui/parts";
 import { Sheet } from "../ui/sheet";
 import { ShowBar } from "../ui/show-bar";
 import { toast } from "../ui/toast";
@@ -25,6 +25,7 @@ import { first } from "./moves";
 import { useCastNames } from "../sports/faces";
 import { Face, IconBox } from "./parts";
 import { resultsAsk } from "./seen-it";
+import { useRevealAsk } from "./reveal";
 
 // Simple waivers, the player's side (the mock's waivers.js "simple", picked 2026-10-23; docs/PLAN-new-design.md step 6a):
 // a page pushed over the show from the moves dock, Tonight and Episodes. "Replace Jenna" (yellow: you need to) and
@@ -391,6 +392,8 @@ function Week({ seasonId, show, week }: { seasonId: string; show: ShowData; week
   const [how, setHow] = useState(false);
   const ran = usePushedPage("waivers-ran", ["wv", "run"]);
   const replay = usePushedPage("waivers-run", ["wv"]);
+  // Its Reveal Ep N asks first, as every Reveal does (BACKLOG 524), then plays on Tonight.
+  const revealAsk = useRevealAsk(show);
   // Past waivers: the latest week anyone moved in (a quiet week says nothing), else the latest.
   // A week you missed (round e3m) is the one to look back at: it says your own outcome.
   const missedAt = week.missed?.episode ?? (week.missedWindow && !week.window ? week.missedWindow.episode : null);
@@ -465,9 +468,12 @@ function Week({ seasonId, show, week }: { seasonId: string; show: ShowData; week
             </>
           }
           action={
-            <BtnLink tone="must" wide href={`${paths.show(seasonId, "tonight")}?page=reveal&ep=${week.revealFirst}`}>
-              Reveal Ep {week.revealFirst}
-            </BtnLink>
+            <>
+              <Btn tone="must" wide data-waivers-reveal={week.revealFirst} onClick={() => revealAsk.ask(week.revealFirst!)}>
+                Reveal Ep {week.revealFirst}
+              </Btn>
+              {revealAsk.node}
+            </>
           }
         />
       ) : week.stage === "open" && (week.replace.length || week.swapsAllowed) ? (
