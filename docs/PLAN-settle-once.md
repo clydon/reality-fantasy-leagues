@@ -37,7 +37,7 @@
 > efecf367): "3, the review of the CPU pass, BACKLOG 515 and 500". Both released 2026-12-18 10:07 PM ET (4c44aec9, no migration).
 > **Then the first look after a release** (branch `cards`, 503a08f7, 0b82f931, 64e1b762, no migration, not released): a card made by one
 > making at a time across requests, the cards a release made stale made in the background as the server starts, and the review of the
-> speed fixes' five notes: "3, the first look after a release". **Step 7**
+> speed fixes' five notes: "3, the first look after a release"; its review's six findings fixed (baef8b91, no migration). **Step 7**
 > ("One ask for what changed") is designed below, for the main session and the user to review; nothing of it is built.
 
 **In one line:** a game is scored when something happens in it, and every look after that reads the answer.
@@ -1340,6 +1340,34 @@ left out takes its moments with it, and Home reads that sheet in full).
 **For the release:** no migration and no setting (`CARDS_WARM` is on by itself under `next start`; `off` is the way back). After it,
 production's log has the warm-up's line (`journalctl -u gys-app | grep "cards\] warmed"`), and the first `[timing] home` after it
 should say `0 made` or `N joined`, never the same cards made by two requests.
+
+**The review of it** (the main session's, origin/master...c17ce061; baef8b91, no migration, no setting), each real, each with a
+cards-misses.js case that fails on the code before:
+1. A release that bumps `CARDS_FORMAT` warmed nothing: the cards query asked for this format's cards alone. It asks for any engine or
+   format but this one's (or a next moment passed), and a finished game's Home-only card is left only where it's of this format (Home
+   serves it whatever engine made it, never another format's). `cards-cold-start.js stale --bump=format` is the start for it.
+2. While a sports game is played, the warm-up left out the sports, Games tab and episodes parts but made the hub's of a game whose
+   questions are graded on the live feed, so the card came back reading it, wasn't kept, and the work was thrown away. The warm-up's
+   making (homeList `leaveLive`) leaves out whatever `partsLive` counts, worked out from the state.
+3. stillHolds' version read had no catch: a request that joined a making done already failed its screen on a database error. Caught
+   and logged; each joined card is then made again (or read kept).
+4. The wait for quiet saw only apiRoute's handlers. The auth handler (the session's read on every page load, sign-in), the briefs',
+   /b's and /r's routes and the signed-in pages' layout's session read are counted too (looks.ts `counted`); looks.ts says what still
+   isn't: a page's own render, the static files, Next's work before a handler.
+5. The warm-up's keeps filled its bundle's copy of the remembered lists, which no look reads: it remembers nothing now.
+6. warmCard skipped a seat whose card a look was making at any mark (Home's own and the season's are two): it waits for that making,
+   then looks for its own mark (`finishedAt`, by seat and mark) and makes it if it isn't there.
+
+**Proofs** (a build of baef8b91; fresh copies `restore_cards_rev` and `restore_cards_cold`, dropped after; pushes, the AI keys and the
+outside services blank, every outside call through a dead loopback): cards-misses.js 119 of 119 (the 11 new fail on c17ce061: 7
+failures, the 4 others guard what already held); cards-proof.js, `--port` this build with cards off (today's reads didn't change),
+`--with` and `--kept` every screen on, CARDS_WARM off: Home 147 and the hub 153, **every one byte for byte**, no server logged an error
+(the other screens not run: the looks' makings didn't change, only the warm-up's, which leave parts out). cards-cold-start.js on one
+core, the three people's cards and marks made first (65 and 23), then each start with the warm-up on: the engine bump, `65 cards made, 3
+people's marks, in 8.5 s`; the format bump (0 before), `65 cards made ... in 7.2 s`; the 24-seat person's first view sent twice after
+each: 4 makings of 2 cards (the sports part with ESPN unreachable, never kept, as before), no card made twice with the same parts, Home
+`24 cards, 0 made` and the hub `21 cards, 0 made`. `npm test` 3,155 of 3,156 (BACKLOG 486's), `npx tsc --noEmit -p .` clean, `npx eslint
+src` the three known errors. Not run: golden.js, blind.js and season-forward.js (nothing changes what a game scores).
 
 ## Step 4. Live nights (medium)
 
