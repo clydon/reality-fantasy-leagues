@@ -26,6 +26,8 @@ import { CallsBeforeSheet, useCallsBefore } from "./show-calls";
 import { GAME_NAMES } from "@/lib/server/league-season";
 import { Tv } from "lucide-react";
 import { Mark, useArrival } from "./chapters";
+import { colourField } from "../sports/team-field";
+import { useShowColour } from "../tune-in";
 
 // Tonight's way in (Round 2k: .impeccable/mocks/casual-r2g/ways.part.js tonight2, frames n-tonight, n-early-tonight, o-behind1,
 // o-behind3, o-upto; decisions.md 2026-11-28 "The ways in and the end of the episode use the live view's look" and "Catching up
@@ -259,17 +261,20 @@ export function UpNextCard({ show }: { show: ShowData }) {
   const openWatch = useOpenWatch();
   const card = upNextCardFor(show, sit, now);
   const arriving = useArrival(show.header?.seasonId ?? null, !!card);
+  const field = colourField(useShowColour(show.header?.seasonId ?? "", show.header?.show.backdropUrl || show.header?.show.artUrl || null), "rest");
   if (!card) return null;
   const d = card.at != null ? dayDiff(card.at, now) : null;
   // One time in one form on every surface (round e3r §8: clock.ts lockTime, as the strip, the sheet and the game page say it; E3 found
   // "Tomorrow 2:50 AM" here beside "Wed 2:50 AM" under it). Today it's the time alone.
   const when = card.at == null || d == null ? null : d === 0 ? hourOf(card.at) : `${lockTime(card.at, now)}${d > 1 && d < 7 ? ` · in ${d} days` : ""}`;
   return (
-    <section data-up-next-card={card.n} className="mx-4 mt-3 rounded-[10px] bg-card px-4 pb-3 pt-3.5">
+    // The show's colour as the card's field from its leading edge (Prime Time: the next episode on the show's own colour, as a game
+    // stands on its teams'); white type holds on the field's rest step.
+    <section data-up-next-card={card.n} className="mx-4 mt-3 rounded-[10px] bg-card px-4 pb-3 pt-3.5" style={{ background: `linear-gradient(100deg, ${field} 0%, color-mix(in oklab, ${field} 55%, var(--card)) 48%, var(--card) 85%)` }}>
       <div className="flex items-center gap-[13px]">
         <Mark kind="next" n={card.n} arriving={arriving} />
         <div className="min-w-0">
-          <p className="truncate text-[12px] font-extrabold uppercase tracking-[.08em] text-muted-foreground">
+          <p className="truncate text-[12px] font-extrabold uppercase tracking-[.08em] text-foreground/75">
             {card.today ? "Tonight" : "Up next"}
             {when ? ` · ${when}` : ""}
           </p>

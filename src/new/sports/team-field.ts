@@ -10,10 +10,16 @@ const hexOk = (c: string | null | undefined): c is string => !!c && /^[0-9a-f]{6
 /** The field's colour. `step` lifts it a step (the away side, when the two teams' colours are close: two navies). */
 export function teamField(color: string | null | undefined, state: FieldState, step = false): string {
   if (!hexOk(color)) return state === "lost" ? "#151a25" : state === "lit" ? "#323c52" : "#1e2534";
+  return colourField(`#${color}`, state, step);
+}
+
+/** Any CSS colour as a field on the same steps: a show's own colour (sampled from its art, tune-in.tsx useShowColour) behind its
+ *  name and its next episode, as a team's is behind its half of a matchup. */
+export function colourField(css: string, state: FieldState, step = false): string {
   const up = step ? 0.07 : 0;
-  if (state === "lost") return `oklch(from #${color} calc(clamp(0.17, calc(l * 0.42), 0.21) + ${up}) calc(c * 0.28) h)`;
-  if (state === "lit") return `oklch(from #${color} calc(clamp(0.46, l, 0.6) + ${up}) max(c, 0.1) h)`;
-  return `oklch(from #${color} calc(clamp(0.22, calc(l * 0.62), 0.32) + ${up}) calc(c * 0.8) h)`;
+  if (state === "lost") return `oklch(from ${css} calc(clamp(0.17, calc(l * 0.42), 0.21) + ${up}) calc(c * 0.28) h)`;
+  if (state === "lit") return `oklch(from ${css} calc(clamp(0.46, l, 0.6) + ${up}) max(c, 0.1) h)`;
+  return `oklch(from ${css} calc(clamp(0.22, calc(l * 0.62), 0.32) + ${up}) calc(c * 0.8) h)`;
 }
 
 /** A row's wash: the field from the row's leading edge, fading into the card by `reach` (a share of the row). */

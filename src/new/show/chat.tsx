@@ -10,7 +10,8 @@ import { paths } from "../routes";
 import { chatEarlier, useChatActions, useCouchChat, type ChatLine, type CouchChat } from "../data";
 import { GifSheet } from "../ui/gif-sheet";
 import type { ShowData } from "../screens/show-space";
-import { Avatar, useNow } from "../ui/bars";
+import { Avatar, useNow, usePersonColour } from "../ui/bars";
+import { inkOf } from "../games";
 import { Btn, CaptionPlate, EmptyState } from "../ui/parts";
 import { useShown } from "../ui/loaded";
 import { Sheet } from "../ui/sheet";
@@ -342,6 +343,7 @@ export type LineItem = { m: ChatLine; starts: boolean; ends: boolean };
 /** One message, or a reveal line. `tag`: what the run is about, on its name line (a league room's game thread: "Eagles at Jets"). */
 export function Line({ item, me, couchId = null, onOpen, onReact, tag, lap }: { item: LineItem; me: string; couchId?: string | null; onOpen: () => void; onReact: (emoji: string) => void; tag?: ReactNode; /** A victory lap's head (the league room, C3): the result and its tag over the GIF, the line under it. */ lap?: ReactNode }) {
   const { m, starts, ends } = item;
+  const personColour = usePersonColour(m.userId ?? m.name);
   if (m.type === "reveal") {
     return (
       <button type="button" data-reveal-line onClick={onOpen} title={timeOf(m.at)} className="my-3.5 flex w-full items-center justify-center gap-1.5 text-xs text-muted-foreground">
@@ -352,6 +354,8 @@ export function Line({ item, me, couchId = null, onOpen, onReact, tag, lap }: { 
   }
   const mine = m.userId === me;
   const reactions = Object.entries(m.reactions);
+  // Their name in their own colour, as their face wears it (Prime Time: colour comes from the people); never on yours (no name line).
+  const ink = inkOf(personColour);
   // The face sits beside the run's last bubble; reactions go under the bubble, clear of it.
   return (
     <div data-msg={m.id} className={`${starts ? "mt-2.5" : "mt-1"} ${ends ? "mb-0.5" : ""}`}>
@@ -377,12 +381,13 @@ export function Line({ item, me, couchId = null, onOpen, onReact, tag, lap }: { 
           aria-haspopup="dialog"
           className={`max-w-[78%] whitespace-pre-wrap break-words rounded-[4px] text-left text-[15px] leading-[1.35] [overflow-wrap:anywhere] ${
             // A GIF of yours shows bare; someone else's keeps a slim card for their name over it.
-            lap ? "bg-card p-1.5" : m.gif ? (mine ? "" : "bg-card p-1.5") : `px-[11px] py-2 ${mine ? "bg-foreground text-background" : "bg-card"}`
+            // Yours is the lift with the white rule along its top (DESIGN.md: yours is a mark, never a white block).
+            lap ? "bg-card p-1.5" : m.gif ? (mine ? "" : "bg-card p-1.5") : `px-[11px] py-2 ${mine ? "chosen" : "bg-card"}`
           }`}
         >
           {!mine && starts && (
             <small className={`mb-0.5 flex items-baseline gap-1.5 text-[11px] font-bold text-muted-foreground ${m.gif || lap ? "px-1 pt-0.5" : ""}`}>
-              {m.name}
+              <span style={{ color: ink }}>{m.name}</span>
               {tag}
               <time dateTime={m.at} className="font-medium">
                 {timeOf(m.at)}

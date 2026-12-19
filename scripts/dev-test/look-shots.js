@@ -107,14 +107,17 @@ const firstView = (p) =>
     return { text, words: text.split(/[\s·]+/).filter((x) => /[A-Za-z0-9]/.test(x)).length };
   });
 
+let named = [];
 async function names(on) {
   const { Pool } = require("pg");
   const url = process.env.AUTH_DATABASE_URL || "";
   if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(url)) throw new Error("--names: refusing a non-local database");
   const pool = new Pool({ connectionString: url });
-  const people = Object.values(WORLD.people);
+  // Only the people still going by their usernames (the redesign world names them itself now: real-pictures.js), and only those back.
+  const people = on ? (await pool.query(`SELECT username FROM "user" WHERE username = ANY($1) AND name = username`, [Object.values(WORLD.people)])).rows.map((r) => r.username) : named;
   if (on) for (const u of people) await pool.query(`UPDATE "user" SET name = $2 WHERE username = $1`, [u, u.replace(/^zt_nd_/, "").replace(/^./, (c) => c.toUpperCase())]);
   else await pool.query(`UPDATE "user" SET name = username WHERE username = ANY($1)`, [people]);
+  named = people;
   await pool.end();
 }
 

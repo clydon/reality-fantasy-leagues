@@ -80,18 +80,23 @@ function weekTeams() {
 async function up(pool, o = {}) {
   await world.cleanup(pool);
   if (o.fixture) await fixture.up(pool);
-  const events = weekEvents();
-  // `teams`: a world's own changes to the stand-in's teams, before anything reads them (redesign-map-world.js: its leaders on the rosters).
-  const espn = await fakeEspn.start({ teams: (o.teams ?? ((t) => t))(weekTeams()), leagues: [...world.LEAGUE_NAMES], events, calendars: world.calendarsAround(), standings: STANDINGS });
+  // `teams`, `events`, `leagues`: a world's own changes to the stand-in's, before anything reads them (redesign-map-world.js: its
+  // leaders on the rosters, and the real teams, players and league names of real-pictures.js).
+  const same = (x) => x;
+  const events = (o.events ?? same)(weekEvents());
+  const leagueNames = (o.leagues ?? same)([...world.LEAGUE_NAMES]);
+  const espn = await fakeEspn.start({ teams: (o.teams ?? same)(weekTeams()), leagues: leagueNames, events, calendars: world.calendarsAround(), standings: STANDINGS });
   const headers = { "x-gys-sports": espn.url };
   const { pool: appPool } = jiti("../../src/lib/server/db.ts");
   const { leagueShow } = jiti("../../src/lib/server/sports/matchup.ts");
   const couch = (await pool.query("SELECT id FROM couches WHERE name = 'ZT Survivor 51' ORDER BY created_at DESC LIMIT 1")).rows[0]?.id;
   if (!couch) throw new Error("the zt_nd couch isn't up (pass { fixture: true }, or run new-fixture.js up)");
   const call = async (who) => signIn({ user: fixture.username(who), pass: fixture.PASSWORD, headers });
-  for (const l of world.LEAGUE_NAMES) await leagueShow(appPool, "espn", l.league, "", null, { name: l.name, short: l.short });
+  for (const l of leagueNames) await leagueShow(appPool, "espn", l.league, "", null, { name: l.name, short: l.short });
   for (const [who, league, team] of COUCH) await (await call(who)).call("POST", "/api/sports/follow", { league, team, follow: true });
-  if (o.pictures) await world.couchPictures(couch);
+  // `pictures`: the couch's own pictures for the four couch teams (ZT discs); a function loads a world's own instead (real-pictures.js).
+  if (typeof o.pictures === "function") await o.pictures(pool, couch);
+  else if (o.pictures) await world.couchPictures(couch);
   const started = await (await call("alex")).call("POST", `/api/sports/start?couch=${couch}`, { league: FB, slate: {}, game: "pickem", only: true, tell: false });
   if (started.status !== 200) throw new Error(`the week's Pick'em didn't start: ${started.status} ${JSON.stringify(started.body).slice(0, 300)}`);
   const game = started.body;

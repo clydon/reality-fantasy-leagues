@@ -4,6 +4,8 @@ import type { ReactNode } from "react";
 import { CalendarDays, ChevronLeft, Gamepad2, MessageCircle, Tv, Users, type LucideIcon } from "lucide-react";
 import { frameStyle, splitFrame, UNFRAMED } from "@/lib/art-frame";
 import { NavLink } from "../nav";
+import { colourField } from "../sports/team-field";
+import { useShowColour } from "../tune-in";
 import { paths, type ShowTab } from "../routes";
 
 // A show space's frame (the mock's .sbar and .tabbar, show.js showBar / tabBar): the show bar with the show's art
@@ -88,6 +90,10 @@ export function ShowBar({
   const season = show.seasonNumber ? `S${show.seasonNumber}` : null;
   // A wide image fills the tall bar under the same fade, so the name sits on its dark left; a poster keeps to the right.
   const wide = !!show.backdropUrl;
+  // The show's own colour (Prime Time: a show owns its bar as a team owns its half): its field where the name sits, fading into the
+  // art, and a rule of it along the compact bar's foot on every tab.
+  const colour = useShowColour(show.seasonId, show.backdropUrl || show.artUrl);
+  const field = colourField(colour, "rest");
   return (
     <header
       // Night in both themes (step 15 part 4): it's the show's art, on its own dark plate; on Studio a dark band over the light page.
@@ -105,13 +111,16 @@ export function ShowBar({
       />
       <span
         aria-hidden
-        className={`absolute inset-0 -z-[1] ${
-          tall
+        data-show-field
+        className="absolute inset-0 -z-[1]"
+        style={{
+          background: tall
             ? // Tonight's foot carries the progress control's ruler (step 3): the art darkens under it so the ticks and faces read.
-              "bg-[linear-gradient(90deg,var(--background)_0%,rgba(11,14,21,.85)_30%,rgba(11,14,21,.1)_65%),linear-gradient(180deg,transparent_30%,rgba(11,14,21,.72)_62%,var(--background)_100%)]"
-            : "bg-[linear-gradient(180deg,rgba(16,14,21,.55),rgba(16,14,21,.92))]"
-        }`}
+              `linear-gradient(180deg, transparent 30%, rgba(11,14,21,.72) 62%, var(--background) 100%), linear-gradient(90deg, ${field} 0%, color-mix(in oklab, ${field} 82%, transparent) 30%, color-mix(in oklab, ${field} 12%, transparent) 65%)`
+            : `linear-gradient(90deg, color-mix(in oklab, ${field} 70%, transparent) 0%, transparent 70%), linear-gradient(180deg, rgba(16,14,21,.55), rgba(16,14,21,.92))`,
+        }}
       />
+      {!tall && <span aria-hidden data-show-rule className="absolute inset-x-0 bottom-0 h-[3px]" style={{ background: colourField(colour, "lit") }} />}
       <div className="flex items-center gap-1.5">
         <button
           type="button"

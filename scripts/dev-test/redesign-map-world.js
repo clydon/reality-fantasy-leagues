@@ -27,7 +27,7 @@
 //   the week     alex's Pick'em: riley, jordan and sam join; everyone picks every game before kickoff (each their own way)
 //   a season     a Season league on the slate (lineups, head to head) when the stand-in can hold one (--season; see the run's notes)
 //   casey        on the couch (Joanna's seat: Survivor and Below Deck, no team, no sports game), the hub opening on it
-// The people keep new-fixture's usernames (zt_nd_alex, ...) as their names: never rename them through the profile route, which renames
+// The people go by first names (real-pictures.js: user.name, seats and chat lines; their usernames stay zt_nd_alex, ...): never rename them through the profile route, which renames
 // the account's username (the sign-in and the zt key) and every seat and chat line with it.
 // Everything is made before its game starts; finals are played as results-world.js plays them (playFinals: the stand-in's final and
 // box, then kept as the hourly job keeps it). Nothing is written to a game's answers or results by hand.
@@ -44,6 +44,7 @@ require("dotenv").config({ path: ".env.local", quiet: true });
 const fs = require("fs");
 const path = require("path");
 const pw = require("./pickem-week-world");
+const rp = require("./real-pictures");
 const rw = require("./results-world");
 const world = require("./check-sports-couch");
 const { at, D, HR, KC, BUF, BAL, CIN, E, C, G, J } = require("./league-story-world");
@@ -79,14 +80,18 @@ function person(team, pos) {
   // Each team's three by its id and the position (the league's 14 teams: 42 full names, never two alike; a surname comes again only six
   // teams on, so no game here puts two of one surname on a question's plates).
   const n = (Number(team) % 1000) * 3 + ["QB", "RB", "WR"].indexOf(pos);
-  return { id: `${team}${pos === "QB" ? 91 : pos === "RB" ? 92 : 93}`, name: `${FIRST[n % FIRST.length]} ${LAST_NAMES[(n * 7) % LAST_NAMES.length]}`, jersey: String(pos === "QB" ? 1 + (h % 18) : pos === "RB" ? 20 + (h % 15) : 80 + (h % 19)), position: pos, headshot: headshot(["#8d8799", "#a59fb2", "#9a8f86", "#7f8a99"][h % 4]) };
+  const made = { id: `${team}${pos === "QB" ? 91 : pos === "RB" ? 92 : 93}`, name: `${FIRST[n % FIRST.length]} ${LAST_NAMES[(n * 7) % LAST_NAMES.length]}`, jersey: String(pos === "QB" ? 1 + (h % 18) : pos === "RB" ? 20 + (h % 15) : 80 + (h % 19)), position: pos, headshot: headshot(["#8d8799", "#a59fb2", "#9a8f86", "#7f8a99"][h % 4]) };
+  // The real team's season leader at the position (real-pictures.js), where the tape has one: their name, number and face.
+  const real = rp.leader(team, pos);
+  return real ? { ...made, name: real.name, headshot: real.headshot, ...(real.jersey ? { jersey: real.jersey } : {}) } : made;
 }
 /** The stand-in's football teams with their three leaders on the roster (pickem-week-world's `teams`). */
 const withLeaders = (teams) => teams.map((t) => (t.league === FB ? { ...t, roster: [...(t.roster ?? []), ...["QB", "RB", "WR"].map((p) => ({ ...person(t.id, p), abbr: p }))] } : t));
 
 async function up(pool, o = {}) {
   if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(DB)) throw new Error("redesign-map-world runs against a local database only");
-  const w = await pw.up(pool, { pictures: true, fixture: true, teams: withLeaders });
+  // Production's pictures every time (real-pictures.js: the real teams, players and logos, made-up faces, the league's art).
+  const w = await pw.up(pool, { pictures: rp.load, fixture: true, teams: (t) => rp.dressTeams(withLeaders(t)), events: rp.dressEvents, leagues: rp.dressLeagues });
   const notes = [];
   // The season's leaders going in, on every game still to come (a most's answers are read from them as the first one is made).
   dressMatchups(w.espn.events);
@@ -220,6 +225,7 @@ async function up(pool, o = {}) {
     live: EJ,
     async down(opts = {}) {
       if (bd) await pool.query(`DELETE FROM show_follows WHERE season_id = $1 AND user_id IN (SELECT id FROM "user" WHERE username LIKE 'zt\\_nd\\_%')`, [bd]);
+      await rp.down(pool);
       await downAll(opts);
     },
   };
@@ -345,6 +351,7 @@ if (require.main === module) {
         `DELETE FROM show_follows WHERE season_id IN (SELECT ss.id FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE s.slug = 'below-deck')
           AND user_id IN (SELECT id FROM "user" WHERE username LIKE 'zt\\_nd\\_%')`
       );
+      await rp.down(pool);
       await world.cleanup(pool);
       await pool.end();
       return;

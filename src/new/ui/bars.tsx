@@ -17,6 +17,13 @@ import { paths } from "../routes";
  * they chose in their profile, which come with the home read for you and everyone on your couches; anyone else, and anyone
  * before the home is read, is on the colour their id picks). `colour` sets it outright (a computer player).
  */
+/** Someone's colour as their face wears it (the page's seat colour, else theirs): for their name beside it (Chat). */
+export function usePersonColour(id: string): string {
+  const face = usePerson(id);
+  const look = useLookOrNull();
+  return look?.colour(id) ?? colourOf(id, face?.colour);
+}
+
 export function Avatar({ id, name, size = 34, colour, bot }: { id: string; name: string; size?: number; colour?: string; bot?: boolean }) {
   const face = usePerson(id);
   // Inside a page that gives each seat its colour (LookProvider: two whose ids land on one colour get two), that colour: a face
