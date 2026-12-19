@@ -78,14 +78,19 @@ export function ScoreTyped({
     [text, sc, stages, next, vote]
   );
   // One save at a time, a double tap doing one thing (human guards).
-  const run = async (key: string, go: () => Promise<boolean>) => {
+  const run = async (key: string, go: () => Promise<boolean>, words: string) => {
     if (busy.current) return;
     busy.current = true;
     setSaving(key);
     try {
       if (await go()) {
-        onText("");
-        onClose();
+        // Only what that card read goes; another moment typed in the same line stays to be saved.
+        const left = text.replace(words, "").replace(/^[\s,;.!?]+|[\s,;.!?]+$/g, "").replace(/([,;.!?])\s*[,;.!?]+/g, "$1");
+        onText(left);
+        if (!left || !readTyped(left, { shapes: sc.shapes, labels: sc.labels, cast: sc.cast, groups: sc.groups, stages, next: next?.id ?? null, vote }).length) {
+          onText("");
+          onClose();
+        }
       }
     } finally {
       busy.current = false;
@@ -109,7 +114,7 @@ export function ScoreTyped({
       ) : reads.length ? (
         <ul data-reads={reads.length} className="mb-2.5 flex flex-col gap-1.5" aria-live="polite">
           {reads.map((r, i) => (
-            <ReadCard key={`${i}:${r.kind}:${r.words}`} r={r} sc={sc} at={at} saving={saving} index={i} onScore={(k, b) => run(k, () => onScore(b))} onNote={(k, w) => run(k, () => onNote(w))} />
+            <ReadCard key={`${i}:${r.kind}:${r.words}`} r={r} sc={sc} at={at} saving={saving} index={i} lead={reads.findIndex((x) => x.kind === "sure") === i} onScore={(k, b) => run(k, () => onScore(b), r.words)} onNote={(k, w) => run(k, () => onNote(w), r.words)} />
           ))}
         </ul>
       ) : (
@@ -133,7 +138,7 @@ export function ScoreTyped({
         onSubmit={(e) => {
           e.preventDefault();
           // Enter saves only a sure read; anything else waits for a tap.
-          if (sure) void run("0:sure", () => onScore(sure.choice.bodies));
+          if (sure) void run("0:sure", () => onScore(sure.choice.bodies), sure.words);
         }}
         className="flex items-center gap-2"
       >
@@ -166,12 +171,12 @@ export function ScoreTyped({
 }
 
 /** A read-back: who, what, and the one thing to do with it (section 5; PFD's three chunks). */
-function ReadCard({ r, sc, at, saving, index, onScore, onNote }: { r: Read; sc: ScoreIt; at: number; saving: string | null; index: number; onScore: (key: string, b: ReadBody[]) => void; onNote: (key: string, words: string) => void }) {
+function ReadCard({ r, sc, at, saving, index, lead, onScore, onNote }: { r: Read; sc: ScoreIt; at: number; saving: string | null; index: number; lead: boolean; onScore: (key: string, b: ReadBody[]) => void; onNote: (key: string, words: string) => void }) {
   const people = r.kind === "who" ? [] : r.people;
   const group = r.kind === "who" ? null : r.group;
   const names = group ?? people.map((p) => firstOf(sc, p)).join(" · ");
   const what = r.kind === "sure" || r.kind === "who" ? r.choice.label : r.kind === "pick" ? "Which was it?" : capital(r.words);
-  const line = r.kind === "note" ? "Not in your games" : r.kind === "who" ? "Who? Add a name" : names;
+  const line = r.kind === "note" ? "No game scores this" : r.kind === "who" ? "Who? Add a name" : names;
   const key = (k: string) => `${index}:${k}`;
   const btn = "nd-press relative h-11 flex-none rounded-[3px] px-3.5 text-[15px] font-extrabold after:absolute after:-inset-1 disabled:opacity-50";
   return (
@@ -199,7 +204,7 @@ function ReadCard({ r, sc, at, saving, index, onScore, onNote }: { r: Read; sc: 
           </small>
         </span>
         {r.kind === "sure" ? (
-          <button type="button" data-read-score disabled={saving != null} onClick={() => onScore(key("sure"), r.choice.bodies)} className={`${btn} bg-chyron text-chyron-foreground`}>
+          <button type="button" data-read-score disabled={saving != null} onClick={() => onScore(key("sure"), r.choice.bodies)} className={`${btn} ${lead ? "bg-chyron text-chyron-foreground" : "text-foreground outline-1 -outline-offset-1 outline-edge"}`}>
             {saving === key("sure") ? "Saving…" : "Score it"}
           </button>
         ) : r.kind === "note" ? (

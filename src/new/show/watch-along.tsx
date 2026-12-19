@@ -3,7 +3,7 @@
 import { Fragment, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { usePathname, useSearchParams } from "next/navigation";
-import { ChevronRight, Lock, Pause, Play, Send, SlidersHorizontal, Tv, Undo2, Users, X, Zap, type LucideIcon } from "lucide-react";
+import { ChevronRight, Lock, Pause, Play, Plus, Send, SlidersHorizontal, Tv, Undo2, Users, X, Zap, type LucideIcon } from "lucide-react";
 import {
   adoptClock,
   airedWithAds,
@@ -95,6 +95,7 @@ import { useShowColour } from "../tune-in";
 import { colourField } from "../sports/team-field";
 import { Backdrop } from "./game-page-parts";
 import { Face } from "./parts";
+import { LookProvider, usePeopleLook } from "./people-look";
 import { GifSheet } from "../ui/gif-sheet";
 import { Sheet } from "../ui/sheet";
 import { ShowArt } from "../ui/show-bar";
@@ -252,13 +253,18 @@ export function WatchAlongPage({ show }: { show: ShowData }) {
   const card = useWatchCard(seasonId, couchId, page.open && !asked);
   const mounted = useSyncExternalStore(noop, () => true, () => false);
   const episode = asked ?? card.data?.episode ?? null;
+  // The couch's people each in a colour of their own here (the chat's names and faces), as the game page gives its seats: two whose
+  // ids land on one colour get two (PFD's check: Riley and Jordan were one green).
+  const look = usePeopleLook((show.couch?.members ?? []).map((m) => ({ id: m.userId, name: m.name })));
   if (!mounted || !page.open || !show.header) return null;
   return createPortal(
     episode && show.header.show.kind === "sport" ? (
       // A sport's season: the game itself, live (docs/PLAN-live-view.md slice 1), not a clock beside the TV.
       <SportLiveForEpisode seasonId={show.header.seasonId} episode={episode} onClose={page.close} />
     ) : episode ? (
-      <WatchAlong key={`${seasonId}:${episode}:${plan ?? ""}`} show={show} episode={episode} planId={plan} make={params.get("make") === "1"} onClose={page.close} />
+      <LookProvider look={look}>
+        <WatchAlong key={`${seasonId}:${episode}:${plan ?? ""}`} show={show} episode={episode} planId={plan} make={params.get("make") === "1"} onClose={page.close} />
+      </LookProvider>
     ) : (
       <Layer>
         <div className="flex flex-1 flex-col items-center justify-center gap-4 px-6 text-center">
@@ -1562,7 +1568,7 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
         data-watch-head
         style={{ background: `linear-gradient(90deg, ${colourField(showColour, "rest")} 0%, color-mix(in oklab, ${colourField(showColour, "rest")} 45%, transparent) 38%, transparent 72%)` }}
         className={`grid items-center px-4 pb-2 pt-2.5 ${mode === "live" && !together ? "grid-cols-[44px_1fr_auto_44px_44px] gap-2" : "grid-cols-[44px_1fr_auto_44px] gap-2.5"}`}>
-        <button type="button" aria-label="Close" onClick={close} className="grid size-11 place-items-center rounded-full bg-card">
+        <button type="button" aria-label="Close" onClick={close} className="grid size-11 place-items-center rounded-[3px] bg-card">
           <X className="size-5" aria-hidden />
         </button>
         <div className="min-w-0">
@@ -1592,11 +1598,11 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
           {preAir ? hourOf(clock.since!) : counting ? Math.ceil((clock.since! - now) / 1000) : runtimeText(pos)}
         </button>
         {mode === "live" && !together && (
-          <button type="button" data-watch-ad aria-pressed={ad} onClick={adBreak} aria-label={ad ? "Back to the show" : "Ad break"} className={`grid size-11 place-items-center rounded-full ${ad ? "bg-chyron text-chyron-foreground" : "outline-1 -outline-offset-1 outline-border"}`}>
+          <button type="button" data-watch-ad aria-pressed={ad} onClick={adBreak} aria-label={ad ? "Back to the show" : "Ad break"} className={`grid size-11 place-items-center rounded-[3px] ${ad ? "chosen" : "outline-1 -outline-offset-1 outline-border"}`}>
             <Tv className="size-5" aria-hidden />
           </button>
         )}
-          <button type="button" data-watch-pause onClick={ad && redditLive ? adBreak : pause} disabled={counting} aria-label={paused || ad ? `Resume${together ? " for everyone" : ""}` : `Pause${together ? " for everyone" : ""}`} className="grid size-11 place-items-center rounded-full outline-1 -outline-offset-1 outline-border disabled:opacity-50">
+          <button type="button" data-watch-pause onClick={ad && redditLive ? adBreak : pause} disabled={counting} aria-label={paused || ad ? `Resume${together ? " for everyone" : ""}` : `Pause${together ? " for everyone" : ""}`} className="grid size-11 place-items-center rounded-[3px] outline-1 -outline-offset-1 outline-border disabled:opacity-50">
             {paused || ad ? <Play className="size-5" aria-hidden /> : <Pause className="size-5" aria-hidden />}
           </button>
       </header>
@@ -1731,8 +1737,8 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
                   }}
                   className="nd-press relative flex h-9 items-center gap-2 rounded-[2px] px-2.5 text-[13px] font-bold uppercase tracking-[0.04em] text-muted-foreground outline-1 -outline-offset-1 outline-border after:absolute after:-inset-1"
                 >
+                  <Plus className="size-3.5" aria-hidden />
                   {st.name}
-                  <span className="type-num font-semibold text-muted-foreground/60">–:––</span>
                 </button>
               </li>
             ))}
@@ -2197,39 +2203,26 @@ function StartPanel({ show, episode: n, saved, runtimeMs, onStart, onCarry, onSe
   const shownLocks = locking ? (locks ?? []) : [];
   const ahead = onIt.filter((w) => w.at > 5000).sort((a, b) => b.at - a.at)[0] ?? null;
   const go = () => (soon && airAt != null ? onStart("live", 0, false, airAt) : live ? onStart("live", live.at, live.ad) : onStart("stream", 0));
+  // Until the episode's own read is in, which way in fits isn't known (still to air, on now, aired): a wordless place, never a guess
+  // that changes when it comes (the slow filmstrip's finding: "Start from 0:00" then "Start at 8:00 PM").
+  const known = card.data !== undefined || card.isError;
   // The state, said once as the tag (PFD R3): when it airs, that it's on now, or where you left it.
   const tag = resume
-    ? `You left at ${runtimeText(resume.at)}${resume.savedAt ? ` · ${awayText(now - resume.savedAt)} ago` : ""}`
+    ? `You left ${minIn(resume.at)}${resume.savedAt ? ` · ${awayText(now - resume.savedAt)} ago` : ""}`
     : soon && airAt != null
       ? `Airs ${airTime(airAt)}`
       : live
-        ? `On air · ${runtimeText(live.at)} in`
+        ? `On air · ${minIn(live.at)}`
         : airAt != null
           ? now - airAt < 24 * 3600_000
-            ? `Aired ${awayText(now - airAt)} ago`
+            ? `Aired ${now - airAt < 3600_000 ? awayText(now - airAt) : `${Math.floor((now - airAt) / 3600_000)} h`} ago`
             : `Aired ${new Date(airAt).toLocaleDateString([], { month: "short", day: "numeric" })}`
           : null;
   return (
     <StartFrame data-watch-start={resume ? "back" : "start"} show={show} n={n} tag={tag} live={!!live && !resume} onClose={onClose}>
       <OnItLine people={onIt} live={!!live} />
-      {resume ? (
-        <BackChoices n={n} saved={resume} now={now} runtimeMs={runtimeMs} live={live} onCarry={onCarry} onStart={onStart} />
-      ) : (
-        <>
-          {/* Each way in says its outcome (PFD R3), never one "Start" for three things. */}
-          <Btn tone="must" wide data-start={soon ? "soon" : live ? "join-live" : "stream"} onClick={go}>
-            {soon && airAt != null ? `Start at ${hourOf(airAt)}` : live ? `Join live · ${runtimeText(live.at)} in` : "Start from 0:00"}
-          </Btn>
-          {ahead && !soon && (
-            <Btn tone="optional" wide data-start="join" onClick={() => onStart("stream", ahead.at)} className="mt-2.5 gap-2.5">
-              <Avatar id={ahead.userId} name={ahead.name} size={24} />
-              Join {ahead.name} at {runtimeText(ahead.at)}
-            </Btn>
-          )}
-        </>
-      )}
       {!!shownLocks.length && (
-        <section data-start-locks className="mt-6">
+        <section data-start-locks className="mb-4">
           <p className="flex items-center gap-1.5 text-[12px] font-bold uppercase tracking-[0.08em] text-muted-foreground">
             <Lock className="size-3.5" aria-hidden />
             Locks when you start
@@ -2249,7 +2242,10 @@ function StartPanel({ show, episode: n, saved, runtimeMs, onStart, onCarry, onSe
                       ))}
                     </span>
                   ) : (
-                    <span className="mt-0.5 block text-[14px] text-muted-foreground">Nothing set yet</span>
+                    <span data-lock-unset className="mt-0.5 flex items-center gap-1.5 text-[14px] text-foreground">
+                      <i aria-hidden className="size-2 flex-none rounded-full bg-chyron-line" />
+                      Nothing set yet
+                    </span>
                   )}
                 </span>
                 <a
@@ -2264,9 +2260,27 @@ function StartPanel({ show, episode: n, saved, runtimeMs, onStart, onCarry, onSe
           </ul>
         </section>
       )}
+      {!known && !resume ? (
+        <div aria-busy data-start-wait className="h-[52px] animate-pulse rounded-[3px] bg-card motion-reduce:animate-none" />
+      ) : resume ? (
+        <BackChoices n={n} saved={resume} now={now} runtimeMs={runtimeMs} live={live} onCarry={onCarry} onStart={onStart} />
+      ) : (
+        <>
+          {/* Each way in says its outcome (PFD R3), never one "Start" for three things. */}
+          <Btn tone="must" wide data-start={soon ? "soon" : live ? "join-live" : "stream"} onClick={go}>
+            {soon && airAt != null ? `Start with your TV at ${hourOf(airAt)}` : live ? `Join live · ${minIn(live.at)}` : "Start with your TV"}
+          </Btn>
+          {ahead && !soon && (
+            <Btn tone="optional" wide data-start="join" onClick={() => onStart("stream", ahead.at)} className="mt-2.5 gap-2.5">
+              <Avatar id={ahead.userId} name={ahead.name} size={24} />
+              Join {ahead.name} · {minIn(ahead.at)}
+            </Btn>
+          )}
+        </>
+      )}
       {/* Your own clock only: the live airing has its ads. */}
-      {!soon && (resume ? resume.mode !== "live" : !live) && ads && <div className="mt-5">{ads}</div>}
-      {!soon && !resume && (
+      {known && !soon && (resume ? resume.mode !== "live" : !live) && ads && <div className="mt-5">{ads}</div>}
+      {known && !soon && !resume && (
         <button type="button" data-start="set" onClick={onSetWhere} className="mt-3 h-11 w-full text-[15px] font-bold text-muted-foreground">
           Already watching? Set where you are
         </button>
@@ -2274,6 +2288,9 @@ function StartPanel({ show, episode: n, saved, runtimeMs, onStart, onCarry, onSe
     </StartFrame>
   );
 }
+
+/** How far into the episode, in words: "7 min in" (the cold read took "7:26 in" for a time of day). */
+const minIn = (ms: number) => (ms < 60_000 ? "just started" : `${Math.round(ms / 60_000)} min in`);
 
 const awayText = (ms: number) => {
   const m = Math.max(1, Math.round(ms / 60_000));
@@ -2432,13 +2449,13 @@ function TogetherStart({ show, episode: n, night, tg, me, onStart, onClose }: { 
             data-start="together-live"
             icon={Tv}
             title="Join the live airing"
-            line={!due && at != null ? `Opens ${airTime(at)}` : going ? `In step with the couch · ${runtimeText(pos)} in` : "Tap Ad break when the ads start"}
+            line={!due && at != null ? `Opens ${airTime(at)}` : going ? `In step with the couch · ${minIn(pos)}` : "Tap Ad break when the ads start"}
             disabled={!due}
             onClick={() => onStart("join")}
           />
         ) : going ? (
           <>
-            <Choice first data-start="together-join" icon={Users} title={`Join them · ${runtimeText(pos)} in`} line="In step with everyone in it" onClick={() => onStart("join")} />
+            <Choice first data-start="together-join" icon={Users} title={`Join them · ${minIn(pos)}`} line="In step with everyone in it" onClick={() => onStart("join")} />
             <Choice data-start="together-own" icon={Play} title="From the start, on your own" line="What they said shows up as you reach it" onClick={() => onStart("own")} />
           </>
         ) : (
@@ -2548,7 +2565,7 @@ function EndPanel({ show, episode: n, info, games, onBack, onKeepWatching }: { s
         {nights.length > 0 && (
           <p className="mt-3 flex">
             <span data-watch-draft className="tag-cut inline-flex h-7 items-center bg-quiet-tag pl-2.5 pr-[22px] text-[12px] font-bold uppercase tracking-[0.06em] text-quiet-tag-foreground">
-              Couch draft · final by noon
+              Not final yet · noon tomorrow
             </span>
           </p>
         )}
@@ -2620,7 +2637,7 @@ function AdsChoice({ ads, typed, guess, slotMs, onChange }: { ads: Ads; typed: n
   };
   return (
     <div data-watch-ads={ads.none ? "none" : "with"} className={`rounded-[4px] bg-card px-3 ${ads.none ? "" : "pb-1 flow-root"}`}>
-      <b id="watch-ads-ask" className="block pt-3 text-[16px] leading-tight">
+      <b id="watch-ads-ask" className="block pt-3 text-[15px] font-semibold leading-tight text-muted-foreground">
         Watching a live recording with ads?
       </b>
       <div role="radiogroup" aria-labelledby="watch-ads-ask" className="mb-2 mt-2 grid grid-cols-2 gap-0.5 rounded-[3px] bg-background p-[3px]">
