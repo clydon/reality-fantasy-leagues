@@ -14,7 +14,7 @@
 import { useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Check, ChevronRight, TrendingUp } from "lucide-react";
-import { answersApi, couches, useAfterAnswers, useAfterCouch, useCouchGames, type GameQuestions, type QuestionView, type WeekGame } from "../data";
+import { answersApi, couches, gameAdmin, useAfterAnswers, useAfterCouch, useCouchGames, type GameQuestions, type QuestionView, type WeekGame } from "../data";
 import { Btn } from "../ui/parts";
 import { chanceFromLine, outlook, tally, type Outlook, type SlateGame, type SlatePerson } from "@/lib/sports/slate-standings";
 import { favoriteOf } from "@/lib/sports/week-pick";
@@ -111,17 +111,21 @@ export function SlatePage({ seasonId, leagueId, episode, q, inGame, weekLabel, c
     // One save at a time a sheet: a double tap does one thing.
     if (saving.has(q.id)) return;
     saving.add(q.id);
+    // A new move puts away the last one's toast: an Undo only ever undoes the last thing done.
+    toast.dismiss();
     setLocal(next);
+    const joins = !inGame;
     try {
       // Not playing yet: in first, then the pick (a join that fails says so and keeps nothing).
-      if (!inGame) {
+      if (joins) {
         if (!couchId || !canJoin) throw new Error("This Pick'em isn't taking players");
         setJoining(true);
         await couches.joinGame(couchId, leagueId, {});
       }
       const r: GameQuestions = await answersApi.answer(seasonId, leagueId, episode, { [q.id]: Object.keys(next).length ? next : null });
       after(r, seasonId, episode);
-      if (said) toast(said, undo ? { undo: () => void save(undo, null, null), quiet: true } : { quiet: true });
+      // A pick that joined is undone whole: the pick, then the seat (human guards: a mis-tap must not leave someone in a week-long game).
+      if (said) toast(said, joins ? { undo: () => void unjoin(true), quiet: true, ms: 10_000 } : undo ? { undo: () => void save(undo, null, null), quiet: true } : { quiet: true });
     } catch (e) {
       const why = (e as Error).message || "";
       toast(/start|kickoff|closed|lock/i.test(why) ? "That game has started: picks closed at its kickoff." : /taking players|locked|full/i.test(why) ? why : "Your pick didn't go through. Try again.", { quiet: true });
@@ -134,18 +138,46 @@ export function SlatePage({ seasonId, leagueId, episode, q, inGame, weekLabel, c
       saving.delete(q.id);
     }
   };
+  const reread = () => {
+    void client.invalidateQueries({ queryKey: ["new-design", "answers", seasonId, leagueId] });
+    void client.invalidateQueries({ queryKey: ["new-design", "games", seasonId] });
+  };
   const join = async () => {
     if (!couchId || !canJoin || joining) return;
+    toast.dismiss();
     setJoining(true);
     try {
       await couches.joinGame(couchId, leagueId, {});
       await afterCouch();
-      void client.invalidateQueries({ queryKey: ["new-design", "answers", seasonId, leagueId] });
-      void client.invalidateQueries({ queryKey: ["new-design", "games", seasonId] });
+      reread();
+      toast("You're in", { undo: () => void unjoin(false), quiet: true, ms: 10_000 });
     } catch (e) {
       toast.quiet((e as Error).message || "That didn't go through. Try again.");
     } finally {
       setJoining(false);
+    }
+  };
+  // Undo on a join: back out exactly as before it. The pick it made goes first (while the seat can still answer), then the seat, through
+  // Leave this game (a seat that joined before the week's first lock, or late and still catching up, goes whole: backstage-members.ts
+  // freeSeat; the couch keeps them, since they're on it in their own right). A game of the pick's that started in between keeps them in.
+  const unjoin = async (picked: boolean) => {
+    if (!couchId || saving.has(q.id)) return;
+    saving.add(q.id);
+    setJoining(true);
+    setLocal({});
+    try {
+      if (picked) await answersApi.answer(seasonId, leagueId, episode, { [q.id]: null });
+      await gameAdmin.leave(seasonId, couchId, false, leagueId);
+      toast("Undone · you're not playing", { quiet: true });
+    } catch (e) {
+      const why = (e as Error).message || "";
+      toast.quiet(/start|kickoff|closed|lock/i.test(why) ? "Too late to undo: that game has started" : "That didn't go through. Try again.");
+    } finally {
+      await afterCouch().catch(() => undefined);
+      reread();
+      setJoining(false);
+      setLocal(null);
+      saving.delete(q.id);
     }
   };
   const pick = (g: QGame, side: string) => {
