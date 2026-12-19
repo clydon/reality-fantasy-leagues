@@ -2348,6 +2348,20 @@ in BACKLOG 569's long checks and left alone: nothing in that step touches answer
 (blind.js's E1d check: a kind it answers, Spec.botAnswers). Whether trivia is a kind bots answer (bots.ts runBots), or the check
 expects what bots don't do. Who takes it: the bots/E1 work. [S · bots]
 
+**573. Home: what piece 4 left** (the redesign lane, session 14, 2026-12-19; the story: https://claude.ai/artifact/JigwZAKpfswNUCfRZRCfby; docs/design-round/home-*.md).
+(1) Ticked faces on the hero's plate for who's done the move, and on All set (PFD R15; the home read needs who did each move); (2) the
+strip's due line as its own 44 px target opening the picks (R16); (3) the Scores sheet by day (Today, Tomorrow, later); (4) the guide:
+one card per matchup (a game filed under two seasons is one), Live and Final chips, its tap opening the matchup, and a team's game named
+by the league's week (the map's plainly wrong 10: "Week 3" in Week 12); (5) Your games' sports rows with the two teams' marks (piece 2's
+matchup row) instead of the season's art; (6) a brand-new couch's "Start a game" plate and Invite row (Get the couch going stays until
+then); (7) On the couch's same-kind lines joined, never your own; (8) Tonight's due strip naming the game ("Couch Cup: replace Carter",
+moves.ts) and one grammar for a move's words ("Replace Carter" against "Make your episode 6 pick"); (9) the first views over PFD's word
+budgets (Alex 78 of 65, Casey 64 of 55): the repeats left are the couch's name and the strip's abbreviations beside their logos; (10) the
+strip's fields at rest under On TV (R2); (11) the Faces count tile at six players ("+2 · 6 playing"); (12) "Zt Scf's whole schedule"
+re-cases a name; (13) check-new-episode-games.js's two "Commercial break" steps (This week only's cards) need moving to the show's tabs;
+walkthrough.js's All games steps ([data-playing]) to the sheet's [data-your-game]; (14) the strip's tomorrow rule has a unit test but no
+frame (the world's "tomorrow" game drifts with the run's date).
+
 **572. The watch along's layout: the user's pick, then the other two out** (the redesign lane, session 13, 2026-12-19; the main
 session's 4:45 PM ask: "the Reddit chat ... takes up a lot of the space from the scoring feed"). Three layouts built on the real show
 and sports watch alongs behind a dev-only switch (src/new/watch-layout.tsx, the `gys_wa` cookie; `gys_wa_games` caps the games for a

@@ -560,3 +560,11 @@ walk (the story's frames).
   with each frame's chat share logged.
 - **Next**: the user picks; the session after Home builds the pick as the only layout and takes the other two out (BACKLOG 572).
 
+## Piece 4, Home (session 14, 2026-12-19)
+
+Built: shows keep the hero, the strip's scope (tomorrow's games you play), the guide's sports in sports words, one name per game swept
+across the player screens, the couch's All games folded into the Games sheet (its address opens it), Home's cuts against the grandma bar,
+gameMark's palette. The round's docs: home-intent.md, home-pfd.md, home-shape.md, home-critique.md (22 to 26/40), home-pfd-eval.md (48 to
+64), home-cold-read.md; decisions.md "Piece 4". The story: https://claude.ai/artifact/JigwZAKpfswNUCfRZRCfby (frames in `.ui-atlas/stories/home-before`, `home-after`,
+`home-slow`; its spec `.ui-atlas/stories/home-story.json`). Tools: the walker's route `h` (Home and the screens that name a game, as
+alex and casey), `scripts/dev-test/home-slow.js` (Home's slow filmstrip). What's left: BACKLOG 573.

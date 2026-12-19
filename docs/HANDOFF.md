@@ -467,13 +467,17 @@ Newest first. The plan or archive section named holds the detail.
   reddit so we can upvote and maybe even reply"): each Reddit comment's mark opens it on Reddit (no login, voting or posting through
   Reddit's API: its Responsible Builder Policy), the sub's tag once per run, quieter. No long checks ran: screens only, nothing scores
   differently.
-  **First, next session: Home (piece 4)**, its own full round: shows keep the hero (a sports to-do never takes it), the strip's scope
-  (games you're in, tomorrow's too), the guide's sports rows in sports words; one name per game swept across every screen that names a
-  game (Games, Tonight, the strip, the bell, cards and rows; its kind only where a kind is chosen); the couch's All games folded into
-  Home's Games sheet with its address redirecting. Alongside if it fits: BACKLOG 489's five.
-  **The order from here** (the user, 2:45 PM, relayed; redesign-map.md "The order of the pieces"): Home (piece 4: shows keep the hero, the
-  strip's scope, the guide's sports rows, one name per game swept everywhere, the couch's All games folded into Home's Games with its
-  address redirecting); then Settings restructured against the grandma bar (the census's verdicts overruled); then game pages by game
+  **Session 14, 2026-12-19: Home (piece 4), built.** Shows keep the hero (on air, results, a show move, the soonest airing; sports
+  only with no show), its plate names the game ("MON · Replace Carter · Couch Cup · Due Mon 8:00 PM", "Also Pool Party"); the strip
+  carries tomorrow's games you play; the guide's sports say "Bills at Chiefs · Week 12"; one name per game on every player screen
+  (ownName); the couch's All games is the Games sheet's Your games (/home?page=break opens it); Home's cuts (3.0 screens to 2.1); gameMark's
+  palette settled. Check: critique 22 to 26/40, PFD 48 to 64, a cold read; one batch. The story: https://claude.ai/artifact/JigwZAKpfswNUCfRZRCfby. decisions.md "Piece 4"; BACKLOG
+  573 (what's left). No long checks ran: screens and words (the guide's and the strip's reads, names); nothing scores differently.
+  Unit suite: 3208 of 3214 before the naming tests were updated; after, the known spec round trip and two gameplay-matrix gate tests that
+  pass alone (a timing flake under the full run).
+  **First, next session: the watch along's layout pick** (BACKLOG 572, once the user picks A, B or C; with 489's five), then Settings.
+  **The order from here** (the user, 2:45 PM, relayed; redesign-map.md "The order of the pieces"): Home (piece 4, built in session 14);
+  the watch along's pick (BACKLOG 572); then Settings restructured against the grandma bar (the census's verdicts overruled); then game pages by game
   type, most popular first (5a folds in); then 5b-5e; then a small homogeneity pass on Start a game (its structure kept); then the
   sports season lineup.
   Noticed and left alone: the unit suite's game-spec round trip fails on a league in this lane's local database with settings fields

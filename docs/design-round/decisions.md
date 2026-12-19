@@ -2875,3 +2875,29 @@ The user, 2026-12-19 1:55 PM, verbatim (relayed by the redesign lane's main sess
   small arrow out) opens it on Reddit, in its own column, no words. The sub says itself once per run of its lines as a quiet tag with an
   orange dot: the couch's lines are the louder voice. In every layout, today's included.
 
+## 2026-12-19 · Piece 4: Home (shows keep the hero, one name per game, All games in the Games sheet)
+
+The round: [home-intent.md](home-intent.md), [home-pfd.md](home-pfd.md), [home-shape.md](home-shape.md); the check: Impeccable's
+[critique](home-critique.md) 22/40 before, 26/40 after; PFD's [evaluation](home-pfd-eval.md) 48 before, 64 after (scored before the
+batch); the [cold read](home-cold-read.md). The story: https://claude.ai/artifact/JigwZAKpfswNUCfRZRCfby.
+- **The hero is a show**: on air now, then results to reveal, then a show move, then the soonest airing; a sport leads only when no show
+  can (nextShow/heroOf). The plate names its game ("Couch Cup · Due Mon 8:00 PM"); a move for an earlier episode than the one airing is
+  tagged by its lock's day ("MON") so the head's "Ep 6 · Tue 8:00 PM" stays together (the critique's choice 1a; one Ep, PFD R1). The
+  more line names the next game ("Also Pool Party and 1 more"), never "+N" (points only: PFD R14); it counts games, as the sheet's dots.
+  In no game on the show and a couch game takes you: "Join Lineup League", yellow. The couch's count left the plate (it read two ways).
+- **Intent's open questions, settled with its recommendations** (the lane's call, the user's to overturn): the show on air leads over
+  results waiting on another show; This week only (bingo, calls, polls, trivia) stays on each show's own tabs; someone with no sports sees
+  no sports on Home and one closed Sports row in Join in, **except the presence line**, which the user's 2026-12-06 rule keeps, worded as
+  their own example ("Riley is watching the NFL", never the matchup).
+- **Home's cuts** (the grandma bar): The couch is watching, the You all watch card (now "+ Start a game" / "+ Make it a game" on that
+  show's band), the grow note, the foot, More on the couch's All games row and asides, "Where everyone is", the dashed Add row (now "+
+  Add" in Your shows' head). 3.0 screens to 2.1 (Alex), 2.7 to 1.9 (Casey).
+- **The couch's All games is the Games sheet's Your games**: shows under their art, a row a game with your place in white ("tied 2nd")
+  or the move and its lock with the needs-you dot; sports under their own head, a row a matchup ("Your 5 picks") and a row a longer
+  game, three then More; every move Home counts has a dotted row, another couch's game included (the critique's choice 2a). Then Join in
+  (each show game's verb line, "join" or "ask to join"), then Start a new game with your shows first. /home?page=break opens the sheet.
+- **One name per game** (ownName in src/new/games.ts; playName for shows): every player screen and Backstage's toasts; the kind only in
+  Start a game's gallery. Episodes' lines and the plaques carry the name from the server.
+- **The strip** carries every game you play tomorrow (strip.ts); its lead tile keeps its game count (the user's own earlier ask, over the
+  spec's "no counts"). **The guide's sports** say the matchup over its week, a league's week the league ("NFL · Week 12").
+- **gameMark's palette**: six content hues, no gold (a second yellow) and no red-pink (Live's) (BACKLOG 572 (4)).
