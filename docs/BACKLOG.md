@@ -970,7 +970,10 @@ game's membership mark, then breaks on its state (cast-props.ts stampCastProps o
 tapped answers an error after its own write, and the broken game's mark has moved while its state hasn't. The own-pace Reveal's one write
 now skips games it couldn't read (season-episodes.ts catchUpRevealMany passes gamesHere's unread); a game's own catch-up and the airing
 reveal still carry into them. Either skip a linked game whose read fails there too (each carry in its own try, logged), or move the mark
-only once its state's write succeeds. check-reveal-linked.js's "can't be read" case breaks one game's stored cast. [S · server]
+only once its state's write succeeds. check-reveal-linked.js's "can't be read" case breaks one game's stored cast. A game whose state
+write breaks (read fine, its UPDATE refused) does the same (the review of the three asks, 2026-12-19, finding 2): the one write no longer
+carries between the games it writes itself, each its own (check-reveal-linked.js's zt trigger case), but a carry into such a game outside
+the write still fails the game carrying it, its write done. [S · server]
 
 **46. Head to head: what's still missing.** The game page round built this week's matchup, the champion, no OUT marks, quiet
 weeks explained and the playoff cut line. What's left: the playoffs as a bracket, round by round; playoff rounds marked in the
