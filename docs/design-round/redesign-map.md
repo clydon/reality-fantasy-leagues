@@ -250,6 +250,19 @@ filmstrip (PASS on four games) and walkthrough.js's matchup world (14 of 14 as e
   steps; walkthrough.js `--world=matchup` (on the world as it stands).
 - **Open:** first views still over PFD's restated budgets (Casey before kickoff about 59 against 58; Alex's final 74 against 62; live
   74 against 50: the hero and Watch along carry most of it, the look round's density); a question game's row on the league's Schedule
-  doesn't say your answer ("More than 44 points?" is its name now; "· No" after it is piece 2's schedule card); the fold holds one row
-  until BACKLOG 543; the cold read's leftovers for the look round: the possession ▶ reads as a play button, the yellow Watch along's
-  reach, "Chance to win" read as hers, records read as scores, the names under a team read as its owners.
+  doesn't say your answer ("More than 44 points?" is its name now; "· No" after it is piece 2's schedule card); the cold read's
+  leftovers for the look round: the possession ▶ reads as a play button, the yellow Watch along's reach, "Chance to win" read as hers,
+  records read as scores, the names under a team read as its owners.
+
+**The fold filled (session 4, 2026-12-19).** More ways to play (closed on arrival, opening in place) now holds real one-tap questions
+before its Start a game on this one, each the same pick row as the two open ones (Take back, the couch's faces and names as made, the
+toast's rules): Most passing yards, Most rushing yards, Most receiving yards (one a leaders' category both teams have; its two answers
+the season leaders going in, each a round headshot, or a disc with the number, then surname, number and the season's yards, muted),
+then Who scores more in the 2nd half? (kickoff of the 3rd to the end, overtime in it), then Start a game last. The total and the 1st
+half stay the open rows; who wins and the couch stay first. The engine step (BACKLOG 543, closed): a most's first answer reads its two
+leaders from the game's summary and keeps them on its game (`settings.askPeople`), a leader's ESPN id becomes the game's castaway at
+answer time, and the couch's read says it back, with the engine's verdict once it's over (src/lib/server/sports/asks.ts). Live, each
+leader's plate shows the game's yards so far; final, the right one lit with "+1 pt" / "0 pts" (Bills at Chiefs: the Chiefs' three);
+held, the faces only. A team's own total ("Giants score more than 23?") is left out: the engine settles no single side's score
+(BACKLOG 545). The world answers the fold's questions on all three games (redesign-map-world.js header); the walker's route m opens the
+fold before kickoff, shoots it whole (`m-<who>/fold.png`), and picks and takes back a leader. Open: the look round restyles the rows.

@@ -209,6 +209,20 @@ const ROUTES = {
       { id: "pre-ask", say: "Tap Yes on \"More than … in all?\"", do: (c) => c.tap(c.p.locator('[data-ask-row="total"] [data-ask-answer="over"]').first()) },
       { id: "pre-ask-change", say: "Tap No on it (a change: the toast's Undo)", do: (c) => c.tap(c.p.locator('[data-ask-row="total"] [data-ask-answer="under"]').first()) },
       { id: "pre-fold", say: "Tap More ways to play", do: (c) => c.tap(c.p.locator("[data-more-ways]").first()) },
+      // The fold filled (session 4): the most of each leaders' category and the 2nd half, each a pick row, then Start a game. Its
+      // whole shot apart (fold.png: the fold from its head to its last row), and a leader picked and taken back.
+      {
+        id: "pre-fold-look",
+        say: "Look down the fold: most passing, rushing and receiving yards, the 2nd half, then Start a game on this one",
+        do: async (c) => {
+          const head = c.p.locator("[data-more-ways]").first();
+          await head.evaluate((el) => el.scrollIntoView({ block: "start" }));
+          await c.p.waitForTimeout(700);
+          await head.locator("xpath=..").screenshot({ path: path.join(OUT, `m-${WHO}`, "fold.png") });
+        },
+      },
+      { id: "pre-fold-most", say: "Tap the Giants' passer on \"Most passing yards?\"", do: (c) => c.tap(c.p.locator('[data-ask-row="most.PYDS"] [data-ask-answer]').nth(1)) },
+      { id: "pre-fold-most-back", say: "Tap Take back on that row", do: (c) => c.tap(c.p.locator('[data-ask-row="most.PYDS"] [data-ask-takeback]').first()) },
       { id: "pre-takeback", say: "Tap Take back under the teams", do: (c) => c.tap(c.p.locator("[data-matchup-takeback]").first()) },
       { id: "pre-undo", say: "Tap Undo on the toast", do: (c) => c.tap(c.p.getByRole("button", { name: "Undo" }).first()) },
       { id: "pre-down", say: "Look down it", do: (c) => c.scroll(700) },

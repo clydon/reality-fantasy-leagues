@@ -6,7 +6,8 @@
 //
 //   const pw = require("./pickem-week-world");
 //   const w = await pw.up(pool, { pictures, fixture: true });   // pictures: the couch's own pictures for the four couch teams;
-//                                                               // fixture: bring new-fixture's couch up first
+//                                                               // fixture: bring new-fixture's couch up first;
+//                                                               // teams: (teams) => teams, a world's own rosters
 //   w.espn, w.headers, w.couch, w.game ({ name, seasonId, leagueId }: alex's Pick'em), w.call(who) (a signed-in API caller),
 //   w.formPath (the Pick'em's page), w.events (the stand-in's games)
 //   await w.join(who)                                           // a couch member joins alex's Pick'em (its join code, the real route)
@@ -80,7 +81,8 @@ async function up(pool, o = {}) {
   await world.cleanup(pool);
   if (o.fixture) await fixture.up(pool);
   const events = weekEvents();
-  const espn = await fakeEspn.start({ teams: weekTeams(), leagues: [...world.LEAGUE_NAMES], events, calendars: world.calendarsAround(), standings: STANDINGS });
+  // `teams`: a world's own changes to the stand-in's teams, before anything reads them (redesign-map-world.js: its leaders on the rosters).
+  const espn = await fakeEspn.start({ teams: (o.teams ?? ((t) => t))(weekTeams()), leagues: [...world.LEAGUE_NAMES], events, calendars: world.calendarsAround(), standings: STANDINGS });
   const headers = { "x-gys-sports": espn.url };
   const { pool: appPool } = jiti("../../src/lib/server/db.ts");
   const { leagueShow } = jiti("../../src/lib/server/sports/matchup.ts");

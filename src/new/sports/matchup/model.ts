@@ -2,7 +2,7 @@
 
 import { useMemo } from "react";
 import { useAnswerAsk, useCurrentCouch, useGameCall, useHome, useLeaguesNow, useMatchup, useMatchupCouch, useMatchupGame, useWatching, type CouchAsk, type MatchupCouchGame, type MatchupGame, type PickMatchup } from "../../data";
-import { gameAsks, type GameAsk } from "@/lib/sports/game-asks";
+import { LEADER_STATS, gameAsks, mostOf, type GameAsk } from "@/lib/sports/game-asks";
 import { useGameScore, useNow } from "../scores";
 import { useWeekPicks } from "../week-picks";
 import { eastDay } from "@/lib/sports/team-season";
@@ -41,20 +41,17 @@ export interface MatchupModel {
 /** A question on this game: the offer (its words, answers, how it comes out) and the couch's game on it, if anyone's answered. */
 export type MatchupAsk = GameAsk & { game: CouchAsk | null };
 
-const MOST_READY = false;
-
-/** The leaders' category a "most" question asks about, as the sport's stat key (football's read names three). */
-const LEADER_STAT: Record<string, { stat: string; words: string }> = { passing: { stat: "PYDS", words: "passing yards" }, rushing: { stat: "RYDS", words: "rushing yards" }, receiving: { stat: "RECYDS", words: "receiving yards" } };
-
 /** The questions on a game: its offers (from its line, parts and leaders going in), each with the couch's game on it; a question the
- *  couch has that today's offers don't (a line that moved) keeps its own words. */
+ *  couch has that today's offers don't (a line that moved) keeps its own words. A most the couch has keeps its own two leaders (as
+ *  its first answer found them: asks.ts), so its plates stand once the read names the game's leaders instead, kickoff to the final. */
 export function asksOf(league: string, game: MatchupGame | null, matchup: PickMatchup | null, couch: CouchAsk[]): MatchupAsk[] {
   if (!game) return [];
   const [a, h] = game.sides;
-  const row = game.leadersOf === "season" ? game.leaders.find((r) => r.sides[0] && r.sides[1] && LEADER_STAT[r.key]) : undefined;
-  // Most of a stat waits on its engine step (BACKLOG 543: a leader named before the game exists, as its castaway once it does); its
-  // offer is built and tested (game-asks.ts), not drawn.
-  const most = row && MOST_READY ? { ...LEADER_STAT[row.key], people: row.sides.map((l) => ({ id: `espn:${l!.id}`, name: l!.name })) } : null;
+  const going = game.leadersOf === "season" ? mostOf(game.leaders) : [];
+  const most = LEADER_STATS.flatMap((c) => {
+    const kept = couch.find((x) => x.id === `most.${c.stat}`)?.people;
+    return kept && kept.length >= 2 ? [{ stat: c.stat, words: c.words, people: kept }] : going.filter((m) => m.stat === c.stat);
+  });
   const offers = gameAsks(league, { sides: [{ id: a.id, name: a.name }, { id: h.id, name: h.name }], total: matchup?.line?.total ?? null, most });
   return offers.map((o) => {
     const g = couch.find((c) => c.id === o.id) ?? null;

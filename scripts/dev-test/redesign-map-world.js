@@ -15,7 +15,14 @@
 //   questions    the couch's More picks (round 2): Bills at Chiefs' total (riley, jordan over; alex under) and 1st half (sam, riley
 //                the Bills; alex the Chiefs); Eagles at Jets' total (alex over; riley, sam under) and 1st half (riley the Jets; alex
 //                the Eagles); Cowboys at Giants' total (sam under, jordan over)
-//   to come      Cowboys at Giants (tomorrow): a Call it (sam the Cowboys, jordan the Giants; alex not yet: his move); 49ers at Rams,
+//   the fold     More ways to play's (session 4), each team's leaders (QB, RB, WR: made-up people with numbers and silhouettes, on the
+//                rosters by ESPN's id, the season's leaders going in, the box's players): Bills at Chiefs' most passing yards (riley,
+//                jordan the Bills' QB; alex the Chiefs'), rushing (sam the Chiefs' RB; riley the Bills'), receiving (alex the Bills'
+//                WR; jordan the Chiefs') and 2nd half (riley the Chiefs, sam the Bills): the Chiefs' three had the most at the final;
+//                Eagles at Jets' most passing yards (alex the Eagles' QB; riley, sam the Jets') and receiving (riley the Jets' WR; alex
+//                the Eagles'); Cowboys at Giants' most passing yards (sam the Cowboys' QB, jordan the Giants'), receiving (jordan the
+//                Giants' WR) and 2nd half (sam the Cowboys, jordan the Giants); alex in none of the fold's there (his move)
+//   to come     Cowboys at Giants (tomorrow): a Call it (sam the Cowboys, jordan the Giants; alex not yet: his move); 49ers at Rams,
 //                Packers at Steelers, Bears at Lions and next week's Giants at Eagles with no couch game (games to find and join)
 //   the week     alex's Pick'em: riley, jordan and sam join; everyone picks every game before kickoff (each their own way)
 //   a season     a Season league on the slate (lineups, head to head) when the stand-in can hold one (--season; see the run's notes)
@@ -52,10 +59,37 @@ const CB = "96282";
 const LAST = "96601";
 const PEOPLE = ["alex", "riley", "jordan", "sam", "casey"];
 
+/** A football team's made-up leader at a position (QB, RB, WR): the same person on its roster, in the season's leaders going in and
+ *  in its box scores (results-world.js boxOf's ids, `<team>91` to `93`), a made-up name, a number and a plain silhouette for a headshot
+ *  (a local picture, no likeness of anyone). On the roster, so the season's people hold them by ESPN's id (a most's answer: BACKLOG 543). */
+const FIRST = ["Marcus", "Dez", "Theo", "Andre", "Cole", "Isaiah", "Nico", "Rome", "Darius", "Elias", "Quinn", "Malik", "Jace", "Tyrell"];
+const LAST_NAMES = ["Hale", "Okoro", "Strand", "Whitlow", "Marchetti", "Vasko", "Fenwick", "Breck", "Albright", "Castile", "Kell", "Thorne", "Varga", "Brandt", "Duval", "Mercer", "Okafor", "Lindqvist"];
+const hash = (s) => [...String(s)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
+/** A well-mixed hash (FNV-1a, then a finish): neighbouring team ids get numbers far apart. */
+const mix = (s) => {
+  let h = 2166136261;
+  for (const c of String(s)) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+  h = Math.imul(h ^ (h >>> 13), 0x5bd1e995);
+  return (h ^ (h >>> 15)) >>> 0;
+};
+const headshot = (shade) =>
+  `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 100"><rect width="80" height="100" fill="#2e2a3a"/><circle cx="40" cy="38" r="17" fill="${shade}"/><path d="M8 100c2-24 16-36 32-36s30 12 32 36z" fill="${shade}"/></svg>`)}`;
+function person(team, pos) {
+  const h = mix(`${team}${pos}`);
+  // Each team's three by its id and the position (the league's 14 teams: 42 full names, never two alike; a surname comes again only six
+  // teams on, so no game here puts two of one surname on a question's plates).
+  const n = (Number(team) % 1000) * 3 + ["QB", "RB", "WR"].indexOf(pos);
+  return { id: `${team}${pos === "QB" ? 91 : pos === "RB" ? 92 : 93}`, name: `${FIRST[n % FIRST.length]} ${LAST_NAMES[(n * 7) % LAST_NAMES.length]}`, jersey: String(pos === "QB" ? 1 + (h % 18) : pos === "RB" ? 20 + (h % 15) : 80 + (h % 19)), position: pos, headshot: headshot(["#8d8799", "#a59fb2", "#9a8f86", "#7f8a99"][h % 4]) };
+}
+/** The stand-in's football teams with their three leaders on the roster (pickem-week-world's `teams`). */
+const withLeaders = (teams) => teams.map((t) => (t.league === FB ? { ...t, roster: [...(t.roster ?? []), ...["QB", "RB", "WR"].map((p) => ({ ...person(t.id, p), abbr: p }))] } : t));
+
 async function up(pool, o = {}) {
   if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(DB)) throw new Error("redesign-map-world runs against a local database only");
-  const w = await pw.up(pool, { pictures: true, fixture: true });
+  const w = await pw.up(pool, { pictures: true, fixture: true, teams: withLeaders });
   const notes = [];
+  // The season's leaders going in, on every game still to come (a most's answers are read from them as the first one is made).
+  dressMatchups(w.espn.events);
   // Last week's game, on the stand-in a few days ahead for now (so its call can be made before kickoff), played 7 days back below.
   w.espn.events.push({ league: FB, id: LAST, at: at(4 * D + 13 * HR), home: G, away: J, state: "pre", network: "FOX" });
   await pool.query("DELETE FROM sports_cache WHERE key LIKE 'zt-standin:%'");
@@ -82,19 +116,37 @@ async function up(pool, o = {}) {
   }
 
   // The couch's questions on a game (the matchup screen's round 2: docs/design-round/matchup-r2-spec.md), answered before kickoff as
-  // the calls are: the first answer starts each question's game, later ones join. The total's line is the one the screen shows.
+  // the calls are: the first answer starts each question's game, later ones join. The total's line is the one the screen shows. A
+  // most's answer is a leader's ESPN id (the season's people hold them once its fill is in: a moment after the call made the season).
   const ask = async (who, event, home, id, answer, line) => {
     const me = await w.call(who);
-    const r = await me.call("POST", `/api/sports/ask?couch=${w.couch}`, { league: FB, event, team: home, id, answer, line });
+    let r;
+    for (let i = 0; i < 8; i++) {
+      r = await me.call("POST", `/api/sports/ask?couch=${w.couch}`, { league: FB, event, team: home, id, answer, line });
+      if (r.status !== 409 || !/people yet/.test(JSON.stringify(r.body))) break;
+      await new Promise((ok) => setTimeout(ok, 1500));
+    }
     if (r.status !== 200 || !r.body?.ask) throw new Error(`${who}'s answer to ${id} on ${event} didn't take: ${r.status} ${JSON.stringify(r.body).slice(0, 300)}`);
     return r.body.ask;
   };
+  const lead = (team, pos) => `espn:${person(team, pos).id}`;
   const asks = [
     [BK, KC, "total", [["riley", "over"], ["alex", "under"], ["jordan", "over"]], 44.5],
     [BK, KC, "part.h1", [["sam", BUF], ["alex", KC], ["riley", BUF]]],
+    // The fold's (session 4): Bills at Chiefs' leaders, the Chiefs' had the most of all three at its final (boxOf).
+    [BK, KC, "most.PYDS", [["riley", lead(BUF, "QB")], ["alex", lead(KC, "QB")], ["jordan", lead(BUF, "QB")]]],
+    [BK, KC, "most.RYDS", [["sam", lead(KC, "RB")], ["riley", lead(BUF, "RB")]]],
+    [BK, KC, "most.RECYDS", [["alex", lead(BUF, "WR")], ["jordan", lead(KC, "WR")]]],
+    [BK, KC, "part.h2", [["riley", KC], ["sam", BUF]]],
     [EJ, J, "total", [["alex", "over"], ["riley", "under"], ["sam", "under"]], 41.5],
     [EJ, J, "part.h1", [["riley", J], ["alex", E]]],
+    [EJ, J, "most.PYDS", [["alex", lead(E, "QB")], ["riley", lead(J, "QB")], ["sam", lead(J, "QB")]]],
+    [EJ, J, "most.RECYDS", [["riley", lead(J, "WR")], ["alex", lead(E, "WR")]]],
     [CG, G, "total", [["sam", "under"], ["jordan", "over"]], 44.5],
+    // To come: sam and jordan in a couple of the fold's; alex in none (his move).
+    [CG, G, "most.PYDS", [["sam", lead(C, "QB")], ["jordan", lead(G, "QB")]]],
+    [CG, G, "most.RECYDS", [["jordan", lead(G, "WR")]]],
+    [CG, G, "part.h2", [["sam", C], ["jordan", G]]],
   ];
   for (const [event, home, id, answers, line] of asks) for (const [who, answer] of answers) await ask(who, event, home, id, answer, line);
 
@@ -181,13 +233,6 @@ async function up(pool, o = {}) {
  * predictor's chances (the line's favourite the likelier). Made up, but whole: nothing here is a real game's.
  */
 function dressMatchups(events) {
-  const FIRST = ["Marcus", "Dez", "Theo", "Andre", "Cole", "Isaiah", "Nico", "Rome", "Darius", "Elias", "Quinn", "Malik", "Jace", "Tyrell"];
-  const LAST_NAMES = ["Hale", "Okoro", "Strand", "Whitlow", "Marchetti", "Vasko", "Fenwick", "Breck", "Albright", "Castile", "Kell", "Thorne", "Varga", "Brandt", "Duval", "Mercer", "Okafor", "Lindqvist"];
-  const hash = (s) => [...String(s)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
-  const person = (team, pos) => {
-    const h = hash(`${team}${pos}`);
-    return { id: `${team}${pos === "QB" ? 91 : pos === "RB" ? 92 : 93}`, name: `${FIRST[h % FIRST.length]} ${LAST_NAMES[(h >>> 4) % LAST_NAMES.length]}`, jersey: String(pos === "QB" ? 1 + (h % 18) : pos === "RB" ? 20 + (h % 15) : 80 + (h % 19)), position: pos };
-  };
   // A score as football scores it (7s and 3s, a 6 or a 2 for what's left), spread over the quarters played.
   const quarters = (total, played, seed) => {
     const units = [];
@@ -210,11 +255,12 @@ function dressMatchups(events) {
       // The season's leaders going in (ESPN's summary `leaders` before kickoff), and the predictor from the line's favourite.
       const lead = (team) => {
         const [qb, rb, wr] = ["QB", "RB", "WR"].map((p) => person(team, p));
-        const h = hash(team);
+        const h = mix(team);
+        const yds = (n) => n.toLocaleString("en-US");
         return [
-          { name: "passingYards", displayValue: `${(2400 + (h % 900)).toLocaleString("en-US")} YDS, ${14 + (h % 9)} TD, ${4 + (h % 6)} INT`, value: 2400 + (h % 900), athlete: qb },
-          { name: "rushingYards", displayValue: `${180 + (h % 40)} CAR, ${780 + (h % 380)} YDS, ${4 + (h % 7)} TD`, value: 780 + (h % 380), athlete: rb },
-          { name: "receivingYards", displayValue: `${52 + (h % 30)} REC, ${690 + (h % 420)} YDS, ${3 + (h % 6)} TD`, value: 690 + (h % 420), athlete: wr },
+          { name: "passingYards", displayValue: `${yds(2400 + (h % 900))} YDS, ${14 + (h % 9)} TD, ${4 + (h % 6)} INT`, value: 2400 + (h % 900), athlete: qb },
+          { name: "rushingYards", displayValue: `${180 + (h % 40)} CAR, ${yds(780 + (h % 380))} YDS, ${4 + (h % 7)} TD`, value: 780 + (h % 380), athlete: rb },
+          { name: "receivingYards", displayValue: `${52 + (h % 30)} REC, ${yds(690 + (h % 420))} YDS, ${3 + (h % 6)} TD`, value: 690 + (h % 420), athlete: wr },
         ];
       };
       e.leaders = { [e.away]: lead(e.away), [e.home]: lead(e.home) };
@@ -223,6 +269,9 @@ function dressMatchups(events) {
       e.predictor = { home, away: 100 - home };
       continue;
     }
+    // Begun: the season's leaders and the predictor are the summary's before kickoff only (ESPN's names the game's leaders after).
+    delete e.leaders;
+    delete e.predictor;
     const played = e.state === "in" ? (e.clock?.period ?? 1) : 4;
     // How much of the game's hour is played: a live game's through its clock.
     const share = e.state === "in" ? Math.min(1, ((played - 1) * 15 + (15 - Number((e.clock?.display ?? "15:00").split(":")[0]))) / 60) : 1;

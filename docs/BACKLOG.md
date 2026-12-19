@@ -2155,15 +2155,12 @@ that slept through the wait still gets its game; check with scripts/dev-test/che
 
 ### Sports
 
-**543. Most of a stat on the matchup screen: a leader named before the game exists** (the redesign lane, 2026-12-19: round 2 of the
-matchup screen, docs/design-round/matchup-r2-spec.md). The design is made: a third question in More picks' fold, "Most passing
-yards?", its answers the two teams' season leaders (number and surname, one tap), the couch's faces on each. The offer, its spec and
-its words are built and tested (src/lib/sports/game-asks.ts `most`, tests/sports-game-asks.test.js); the screen holds it off
-(`MOST_READY` in src/new/sports/matchup/model.ts). The engine step: a question game holds no people until one names someone, and the
-answer must be one of its castaways, so the server (src/lib/server/sports/asks.ts answerAsk) maps the leader's provider id (`espn:930291`)
-to the game's castaway at answer time (season_cast.provider_ids, then the castaway of that name, as score.ts matches lines) and the couch
-read maps back; the redesign world's stand-in season needs provider ids on its people for a check. Small to medium; then flip
-MOST_READY and walk it (redesign-map-walk.js route m).
+**545. A team's own total on the matchup screen ("Giants score more than 23?")** (the redesign lane, 2026-12-19, session 4: More
+ways to play left it out). The engine settles a game's total and its margin, never one side's score (answers.js standingIn's `final`
+takes `total`, `margin`, `winner`); a team defense's points allowed (football.ts `PA`) isn't it either (Yahoo's rule leaves some
+return touchdowns out). It would need: standingIn's `take: 'score'` with `of` a side, schema.js and check.js accepting it on an
+over/under settled by the final, game-words' words for it, and game-asks.ts an offer (a side's line from the book's total and
+spread, else the sport's points a game halved), then a row in the fold after the 2nd half. [S-M · sports]
 
 **544. Production's sports pick games and "shown as made"** (the redesign lane, 2026-12-19; waits on the user's OK: production data).
 New sports games show their picks as they're made (the user: "Don't hide picks until kickoff"): the sports defaults and Make a game
@@ -3236,3 +3233,4 @@ One line each: the number, done or dropped, and the commit or the reason.
 - 529: done (2026-12-18, lane tonight), the user's call "side-by-side chips are fine": the place after yours is kept beside your chip before the card arrives (ruler-chips.ts keptRoom), so all three carry their numbers at 30 episodes on 390.
 - 532: done (2026-12-18 night, lane tonight, the user's "fix 532"; 8c9691da): your mark's second line is held whether it comes or not (a start card takes it), and the ruler keeps room for the couch's tallest column of faces and Where everyone is's row from the first frame, laid out from Home's read of the couch's shared marks until the show's is in (show-space.tsx couchPeople); the faces still come with the whole page, walking in by transform (nd-face-walk). check-flashes.js fails any move of the mark line, the track or the timeline's foot (places.json names each shift's source): the slow filmstrip from the tap holds all three on the pace, watcher and night worlds, the pace page 0.052 to 0.000. Noticed and left: on the watcher and night worlds a shift of 0.03 is main's own top as the wait bar's place goes to the card, which starts where the bar was (nothing on screen moves); a couch where nobody else shares keeps Where everyone is's row as an empty 20 px.
 - 537: done (2026-12-18 night, lane tonight, the user's "lock picks on not yet", option a): the started gate's Yes with results in asks "Watched all of Episode N?" as before, and its Not yet now reads "Not yet, lock in my moves" and locks them (one POST /lock-in, "Locked in for Episode N. Enjoy the rest of it.", with the lock's Undo), never revealing; dismissing the ask still writes nothing. reveal-ask.tsx's Not yet takes its words and a run (useRevealAsk's ask(n, notYet)); check-reveal-asks.js taps Yes then Not yet and finds one lock, no reveal written or opened, the mark unmoved, and Your moves saying "Locked in for Episode 6".
+- 543: done (2026-12-19, the redesign lane's session 4): a most's two leaders are read from the game's summary by its first answer and kept on its game (settings.askPeople); a leader's provider id becomes the game's castaway at answer time and the couch's read says it back, with the engine's verdict once it's over (src/lib/server/sports/asks.ts answerAsk, couchAsks; src/lib/sports/game-asks.ts mostOf, castawayFor); MOST_READY gone: More ways to play holds most passing, rushing and receiving yards and the 2nd half (redesign-map.md, "The fold filled").

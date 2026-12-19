@@ -1,16 +1,21 @@
 import { personName } from "../person-name";
 import StateLogic from "@/lib/game/state-logic.js";
+import * as Spec from "@/lib/game/game-spec/index.js";
+import type { AnswerFacts } from "@/lib/game/game-spec/index.js";
 import type { LeagueState } from "@/lib/game/types";
-import { ASK_ID, askIdOf, askSpec, gameAsks, moreThan, type GameAsk } from "@/lib/sports/game-asks";
+import { ASK_ID, PERSON_ID, askIdOf, askSpec, castawayFor, gameAsks, moreThan, mostOf, providerKey, type AskPerson, type GameAsk } from "@/lib/sports/game-asks";
+import { matchupGameOf } from "@/lib/sports/matchup-game";
 import { pluralOf } from "@/lib/sports/make-game";
 import type { SessionUser } from "../auth-helpers";
-import { HttpError, pool } from "../db";
+import { HttpError, fillPeople, pool, withLeagueLock } from "../db";
 import { LEAGUE_SEASON_JOIN } from "../league-season";
 import { requireCouch } from "../couches";
 import { joinGame } from "../couch-joins";
 import { answerQuestions } from "../answers";
 import { deleteLeague } from "../end-game";
 import { finalsOf, stepOut } from "./calls";
+import { liveAnswer } from "./live-proxy";
+import { leagueGames } from "./score";
 import { startSport } from "./start";
 import type { SportsProvider } from "./types";
 
@@ -19,15 +24,24 @@ import type { SportsProvider } from "./types";
 // answer starts it (no push, no feed row: the couch is shielded from sports), each later one joins it, answers are public as they're
 // made (its question's `shown: 'picked'`), and a take-back undoes the tap whole: you're out of it, and a game nobody's answering is gone.
 //
+// The most of a stat (BACKLOG 543): its answers are the two teams' season leaders going in, as the game's summary names them before
+// kickoff (matchup-game.ts, the screen's own read). The first answer reads them (never the phone's word) and keeps them on the game
+// (`settings.askPeople`: the leaders change as the week's other games are played, and after kickoff the summary names the game's),
+// so its plates are the same two people from the first answer to the final. A leader is sent by the provider's id (`espn:930291`):
+// the game's answer must be one of its castaways, so it's made the castaway the season's cast links to that id (season_cast's
+// provider_ids, then the castaway of that row's name, as score.ts matches a line's person), and the couch's read makes each answer
+// that id again. Once the game's over, who had the most is the engine's verdict (answers.js standingIn, on the kept final's lines).
+//
 //   POST /api/sports/ask?couch=   { league, event, team, id, answer | null, line? }   your answer (null takes it back); `team` is the
 //        home team (its season holds the game, as a call's does); `line`, the total's line as the screen showed it (a half point),
-//        used only to start the game; once it's started, its own line stands
+//        used only to start the game; once it's started, its own line stands; a most's answer, a leader's provider id
 
 const LEAGUE = /^[a-z0-9-]+\/[a-z0-9.-]+$/;
 const ID = /^[\w.-]{1,40}$/;
 const ANSWER = /^[\w.:-]{1,60}$/;
 
-type Opts = { providers?: SportsProvider[]; now?: Date };
+/** `base`: the stand-in ESPN a check's request names (sports/index.ts sportsFor), for the game's summary (its leaders going in). */
+type Opts = { providers?: SportsProvider[]; now?: Date; base?: string };
 
 /** One of the couch's questions on a game, with every answer (public as made), first answers first. */
 export interface CouchAsk {
@@ -41,7 +55,82 @@ export interface CouchAsk {
   /** Its words as the game asks them ("More than 44 points in all?"), and the total's line. */
   ask: string;
   line: number | null;
+  /** A most's answer is a leader's provider id (`espn:930291`), as its plates name them. */
   answers: { userId: string; name: string; answer: string }[];
+  /** A most's two leaders as its first answer found them (its plates, from the first answer to the final); null for any other. */
+  people: AskPerson[] | null;
+  /** A most's result once the game's over, the engine's: who had the most (provider ids; tied, each), [] when it didn't count (nobody
+   *  had any), and the number; null while it isn't known, and for any other question (the screen reads those off the line score). */
+  result: { right: string[]; value: number | null } | null;
+}
+
+type CastRow = { id: string; name: string; provider_ids: Record<string, string> | null };
+
+/** Each of these castaways' provider ids (`espn:930291`): their season_cast row (castaway.seasonCastId), else the row of their name. */
+async function providerIdsOf(state: LeagueState, seasonId: string, ids: string[]): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  const want = (state.castaways ?? []).filter((c) => ids.includes(c.id));
+  if (!want.length) return out;
+  const rowIds = want.flatMap((c) => (c.seasonCastId && /^[0-9a-f-]{36}$/i.test(c.seasonCastId) ? [c.seasonCastId] : []));
+  const names = want.filter((c) => !c.seasonCastId).map((c) => c.name.toLowerCase());
+  const { rows } = await pool.query<CastRow>(
+    "SELECT id, lower(name) AS name, provider_ids FROM season_cast WHERE season_id = $1 AND provider_ids IS NOT NULL AND (id = ANY($2::uuid[]) OR lower(name) = ANY($3::text[]))",
+    [seasonId, rowIds, names]
+  );
+  for (const c of want) {
+    const r = c.seasonCastId ? rows.find((x) => x.id === c.seasonCastId) : rows.find((x) => x.name === c.name.toLowerCase());
+    const key = providerKey(r?.provider_ids ?? null);
+    if (key) out.set(c.id, key);
+  }
+  return out;
+}
+
+/** The game's castaway for a person's provider id (`espn:930291`): the one linked to the season_cast row with that id, else the
+ *  castaway of that row's name (score.ts peopleOf's way); null when the season's cast hasn't them. */
+async function castawayOf(leagueId: string, seasonId: string, person: string): Promise<string | null> {
+  const cut = person.indexOf(":");
+  const [provider, athlete] = [person.slice(0, cut), person.slice(cut + 1)];
+  const [{ rows: league }, { rows }] = await Promise.all([
+    pool.query("SELECT state FROM leagues WHERE id = $1", [leagueId]),
+    pool.query<{ id: string; name: string }>("SELECT id, lower(name) AS name FROM season_cast WHERE season_id = $1 AND provider_ids->>$2 = $3", [seasonId, provider, athlete]),
+  ]);
+  const state = league[0]?.state as LeagueState | undefined;
+  if (!state || !rows.length) return null;
+  await fillPeople(pool, state);
+  for (const r of rows) {
+    const c = castawayFor(state.castaways ?? [], r);
+    if (c) return c.id;
+  }
+  return null;
+}
+
+/** Who had the most, once the game's over, as the engine grades the question (as it stands: the kept final's lines); null while not. */
+async function mostResult(state: LeagueState, episode: number): Promise<{ right: string[]; value: number | null } | null> {
+  const q = StateLogic.AnswerLogic.questions(state)[0];
+  if (!q) return null;
+  const g = await leagueGames(state).catch(() => undefined);
+  if (!g) return null;
+  const v = Spec.verdictOf(q, episode, { ...StateLogic.AnswerLogic.facts(state), games: g.games } as AnswerFacts);
+  if (v.state === "known") return { right: v.right ?? [], value: typeof v.value === "number" ? v.value : null };
+  return v.state === "off" ? { right: [], value: null } : null;
+}
+
+/** The two leaders of a stat going in, as the game's summary names them before kickoff (the screen's read); null once it's begun,
+ *  or when the read names no two. */
+async function leadersNow(league: string, event: string, stat: string, base?: string): Promise<AskPerson[] | null> {
+  const a = await liveAnswer("site", `/apis/site/v2/sports/${league}/summary?event=${encodeURIComponent(event)}`, true, base ? { base } : {}).catch(() => null);
+  const game = a ? matchupGameOf(JSON.parse(a.body), event) : null;
+  if (!game || game.leadersOf !== "season") return null;
+  return mostOf(game.leaders).find((m) => m.stat === stat)?.people ?? null;
+}
+
+/** A most's kept leaders (settings.askPeople), each as its plate shows them. */
+function peopleOf(state: LeagueState): AskPerson[] | null {
+  const list = (state.settings as { askPeople?: unknown } | undefined)?.askPeople;
+  if (!Array.isArray(list)) return null;
+  const str = (v: unknown) => (typeof v === "string" && v ? v : null);
+  const out = list.flatMap((p) => (p && typeof p === "object" && typeof (p as AskPerson).id === "string" && typeof (p as AskPerson).name === "string" ? [{ id: (p as AskPerson).id, name: (p as AskPerson).name, jersey: str((p as AskPerson).jersey), photo: str((p as AskPerson).photo), stat: str((p as AskPerson).stat) }] : []));
+  return out.length ? out : null;
 }
 
 /** The couch's questions on one game (or every game in a league, `event` null), one a question: the first made. */
@@ -57,6 +146,7 @@ export async function couchAsks(couchId: string, league: string, event: string |
     [couchId, league, event, now.toISOString()]
   );
   const games = new Map<string, CouchAsk>();
+  const states = new Map<string, LeagueState>();
   for (const r of rows) {
     const state = r.state as LeagueState;
     const spec = StateLogic.gameOf(state) as { ask?: { id: string; ask: string; line?: number }[] };
@@ -66,7 +156,9 @@ export async function couchAsks(couchId: string, league: string, event: string |
     if (games.has(key)) continue;
     const at = r.starts_at ? new Date(r.starts_at).toISOString() : null;
     const q = spec.ask![0];
-    games.set(key, { id, event: r.event_id, leagueId: r.league_id, seasonId: r.season_id, episode: r.episode, at, begun: !!at && Date.parse(at) <= now.getTime(), ask: q.ask, line: typeof q.line === "number" ? q.line : null, answers: [] });
+    const most = id.startsWith("most.");
+    games.set(key, { id, event: r.event_id, leagueId: r.league_id, seasonId: r.season_id, episode: r.episode, at, begun: !!at && Date.parse(at) <= now.getTime(), ask: q.ask, line: typeof q.line === "number" ? q.line : null, answers: [], people: most ? peopleOf(state) : null, result: null });
+    if (most) states.set(r.league_id, state);
   }
   if (!games.size) return [];
   const list = [...games.values()];
@@ -85,11 +177,25 @@ export async function couchAsks(couchId: string, league: string, event: string |
     const v = typeof a.answer === "string" ? a.answer : Array.isArray(a.answer) && typeof a.answer[0] === "string" ? a.answer[0] : null;
     if (g && v && !g.answers.some((p) => p.userId === a.user_id)) g.answers.push({ userId: a.user_id, name: a.who, answer: v });
   }
+  // A most's answers (the game's castaways) and its result said as the plates name the people: their provider ids.
+  await Promise.all(
+    list
+      .filter((g) => states.has(g.leagueId))
+      .map(async (g) => {
+        const state = states.get(g.leagueId)!;
+        const result = g.begun ? await mostResult(state, g.episode) : null;
+        const ids = [...g.answers.map((p) => p.answer), ...(result?.right ?? [])].filter((x) => !PERSON_ID.test(x));
+        const keys = ids.length ? await providerIdsOf(state, g.seasonId, ids) : new Map<string, string>();
+        g.answers = g.answers.map((p) => ({ ...p, answer: keys.get(p.answer) ?? p.answer }));
+        g.result = result ? { right: result.right.map((x) => keys.get(x) ?? x), value: result.value } : null;
+      })
+  );
   return list;
 }
 
-/** The offer for a question id on a game, as the server builds it: from the game's line (or the line the screen showed) and teams. */
-async function offerFor(league: string, event: string, id: string, pair: [string, string], line: unknown): Promise<GameAsk | null> {
+/** The offer for a question id on a game, as the server builds it: from the game's line (or the line the screen showed), its teams
+ *  and, for a most, the two leaders going in (`people`: as the summary names them, or as the game kept them). */
+async function offerFor(league: string, event: string, id: string, pair: [string, string], line: unknown, people: AskPerson[] | null): Promise<GameAsk | null> {
   const { rows } = await pool.query("SELECT odds FROM sports_events WHERE league = $1 AND event_id = $2 AND odds IS NOT NULL ORDER BY updated_at DESC LIMIT 1", [league, event]);
   const shown = typeof line === "number" && Number.isFinite(line) && line > 0 && Math.abs(line * 2 - Math.round(line * 2)) < 1e-9 && !Number.isInteger(line) ? line : null;
   const total = shown !== null ? moreThan(shown) : ((rows[0]?.odds as { overUnder?: number } | undefined)?.overUnder ?? null);
@@ -100,8 +206,7 @@ async function offerFor(league: string, event: string, id: string, pair: [string
       { id: pair[1], name: pair[1] },
     ],
     total,
-    // Who may be named is the engine's to check (a person from the game's people); the stat's words are the sport's.
-    most: stat ? { stat, words: pluralOf(league, stat), people: [{ id: "a", name: "a" }, { id: "b", name: "b" }] } : null,
+    most: stat && people ? [{ stat, words: pluralOf(league, stat), people }] : null,
   });
   return offers.find((o) => o.id === id) ?? null;
 }
@@ -115,6 +220,8 @@ export async function answerAsk(user: SessionUser, couchId: string, body: Record
   if (!LEAGUE.test(league) || !ID.test(event) || !ID.test(team) || !ASK_ID.test(id)) throw new HttpError(400, "Say which game and question: { league, event, team, id }");
   const answer = body.answer === null ? null : typeof body.answer === "string" && ANSWER.test(body.answer) ? body.answer : undefined;
   if (answer === undefined) throw new HttpError(400, "answer: one of the question's answers, or null to take it back");
+  const most = id.startsWith("most.");
+  if (most && answer !== null && !PERSON_ID.test(answer)) throw new HttpError(400, "Pick one of the two players");
   await requireCouch(user, couchId);
   const now = opts.now ?? new Date();
 
@@ -125,22 +232,42 @@ export async function answerAsk(user: SessionUser, couchId: string, body: Record
   const lock = `ask:${couchId}:${event}:${id}`;
   const client = await pool.connect();
   let game: CouchAsk | null = null;
+  // A most's answer as the game holds it: the castaway the season's cast links to the leader's provider id.
+  let person: string | null = null;
   try {
     await client.query("SELECT pg_advisory_lock(hashtext($1))", [lock]);
     game = (await couchAsks(couchId, league, event, now)).find((g) => g.id === id) ?? null;
     if (!game && answer === null) return null;
+    let fresh = false;
     if (!game) {
-      const offer = await offerFor(league, event, id, pair, body.line);
+      // A most's two leaders as the game's summary names them going in (never the phone's word), kept on the game once it's made.
+      const people = most ? await leadersNow(league, event, id.slice(5), opts.base) : null;
+      if (most && !people) throw new HttpError(409, "Its leaders aren't known for this game");
+      const offer = await offerFor(league, event, id, pair, body.line, people);
       const spec = offer ? askSpec(league, offer) : null;
       if (!offer || !spec) throw new HttpError(400, "That question isn't one on this game");
       if (offer.shape === "side" && !pair.includes(answer!)) throw new HttpError(400, "Pick one of the game's two teams");
       if (offer.shape === "yesNo" && answer !== "over" && answer !== "under") throw new HttpError(400, "Yes (over) or No (under)");
+      if (offer.shape === "person" && !offer.answers.some((x) => x.value === answer)) throw new HttpError(400, "Pick one of the two players");
       const started = await startSport(user, couchId, { league, team, games: [event], game: "ask", name: offer.name, tell: false, only: true }, { ...opts, ask: { spec, name: offer.name } });
+      if (people)
+        await withLeagueLock(started.leagueId, (s) => {
+          (s.settings as unknown as { askPeople?: AskPerson[] }).askPeople = people;
+        });
       const { rows } = await pool.query("SELECT episode, starts_at FROM season_events WHERE season_id = $1 AND event_id = $2 LIMIT 1", [started.seasonId, event]);
       const at = rows[0]?.starts_at ? new Date(rows[0].starts_at).toISOString() : null;
-      game = { id, event, leagueId: started.leagueId, seasonId: started.seasonId, episode: rows[0]?.episode ?? 1, at, begun: false, ask: offer.ask, line: offer.line, answers: [] };
-    }
+      game = { id, event, leagueId: started.leagueId, seasonId: started.seasonId, episode: rows[0]?.episode ?? 1, at, begun: false, ask: offer.ask, line: offer.line, answers: [], people, result: null };
+      fresh = true;
+    } else if (most && answer !== null && game.people && !game.people.some((p) => p.id === answer)) throw new HttpError(400, "Pick one of the two players");
     if (game.begun) throw new HttpError(409, "It's started: picks closed at the start");
+    if (most && answer !== null) {
+      person = await castawayOf(game.leagueId, game.seasonId, answer);
+      if (!person) {
+        // A game just started for an answer it can't hold goes again, as a take-back of the only answer takes it.
+        if (fresh) await deleteLeague(user, { leagueId: game.leagueId, gameName: game.ask, couchId, seasonId: game.seasonId, text: `${personName(user)}'s answer couldn't be kept, so the game went` });
+        throw new HttpError(409, "That player isn't in this game's people yet: try again in a minute");
+      }
+    }
     const { rows: member } = await pool.query("SELECT 1 FROM league_memberships WHERE league_id = $1 AND user_id = $2", [game.leagueId, user.id]);
     // Nothing of yours to take back in a game you're not in.
     if (!member.length && answer === null) return game;
@@ -149,7 +276,7 @@ export async function answerAsk(user: SessionUser, couchId: string, body: Record
     await client.query("SELECT pg_advisory_unlock(hashtext($1))", [lock]).catch(() => undefined);
     client.release();
   }
-  await answerQuestions(user, game.seasonId, game.leagueId, { episode: game.episode, answers: { [id]: answer } }, now);
+  await answerQuestions(user, game.seasonId, game.leagueId, { episode: game.episode, answers: { [id]: person ?? answer } }, now);
   let after = (await couchAsks(couchId, league, event, now)).find((g) => g.id === id) ?? null;
   // A take-back undoes the tap whole (as a call's does): you're out of the game, and a game nobody's answering is gone (restorable,
   // as any deleted game is). Nobody's told: it was quiet to start with.

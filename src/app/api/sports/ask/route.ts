@@ -17,6 +17,7 @@ export const POST = apiRoute(async (req) => {
   if (sports === null) throw new HttpError(503, "Sports aren't available here");
   const body = await req.json().catch(() => null);
   if (!body || typeof body !== "object") throw new HttpError(400, "Send { league, event, team, id, answer }");
-  const providers = sports ? { providers: sportsProviders({ base: sports }) } : {};
+  // A check's stand-in ESPN for the schedules and the game's summary (a most's leaders going in), else ESPN.
+  const providers = sports ? { providers: sportsProviders({ base: sports }), base: sports } : {};
   return NextResponse.json({ ask: await answerAsk(user, couch, body as Record<string, unknown>, providers) });
 });
