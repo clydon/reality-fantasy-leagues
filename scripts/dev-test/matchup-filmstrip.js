@@ -30,6 +30,9 @@ const HOLD = new RegExp(arg("hold", "/api/sports/matchup(/game|/couch)?\\?"));
 const EVENTS = arg("events", [WORLD.events.BK, WORLD.events.EJ, WORLD.events.CG].join(",")).split(",");
 const SCORES = arg("scores", "");
 const FRAMES = [1, 4, 10];
+// --tap=<selector>: a sheet the page opens (piece 3's Play: --page=/home --tap="[data-top-start]" --hold="/join-in|/games$"): the page
+// loads with its own reads let through, then the tap, and the frames count from the tap with --hold's reads held.
+const TAP = arg("tap", "");
 
 /** Every visible line of text on the page now (a wait's own words left out). */
 const visibleText = (p) =>
@@ -56,9 +59,10 @@ const visibleText = (p) =>
     } catch {}
   });
   if (SCORES) await p.request.put(`${BASE}/api/me/profile`, { data: { hideSportsScores: SCORES === "held" }, headers: WORLD.headers });
-  // The screen's own reads, held: each answer waits SLOW ms before it's let through.
+  // The screen's own reads, held: each answer waits SLOW ms before it's let through (with --tap, only once the tap's made).
+  let holding = !TAP;
   await p.route(HOLD, async (route) => {
-    await new Promise((r) => setTimeout(r, SLOW));
+    if (holding) await new Promise((r) => setTimeout(r, SLOW));
     await route.continue().catch(() => {});
   });
   let failed = 0;
@@ -66,8 +70,15 @@ const visibleText = (p) =>
     const dir = path.join(OUT, PAGES ? `${WHO}-page${i + 1}` : `${WHO}-${event}`);
     fs.rmSync(dir, { recursive: true, force: true });
     fs.mkdirSync(dir, { recursive: true });
-    const t0 = Date.now();
+    let t0 = Date.now();
     await p.goto(PAGES ? `${BASE}${event}` : `${BASE}/league/${LEAGUE}/game/${event}`, { waitUntil: "commit" });
+    if (TAP) {
+      await p.locator(TAP).first().waitFor({ timeout: 30000 });
+      await p.waitForTimeout(3000);
+      holding = true;
+      await p.locator(TAP).first().click();
+      t0 = Date.now();
+    }
     const seen = [];
     for (const s of FRAMES) {
       await p.waitForTimeout(Math.max(0, s * 1000 - (Date.now() - t0)));

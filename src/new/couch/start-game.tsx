@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
 import { useCouchGames, useCurrentCouch, useHome, useJoinIn, useLeagueTeamList, useTeamSchedule, useWizardOptions, useYourTeams, type Couch, type FollowedTeam, type Home, type HomeShow, type JoinGame } from "../data";
 import { useNav } from "../nav";
@@ -343,7 +343,7 @@ function ToNextGame({ league, team, onNone }: { league: string; team: { id: stri
  * the couch's faces on the side each took), three and the rest a tap away; then longer games. Every row opens: a show game its join
  * sheet, a matchup its screen (a team there is the pick), a longer game its page. Nothing here picks, and nothing is yellow.
  */
-function JoinIn({ couchId, onListed }: { couchId: string; onListed: (events: Set<string>) => void }) {
+function JoinIn({ couchId, onListed, onReady }: { couchId: string; onListed: (events: Set<string>) => void; onReady: () => void }) {
   const nav = useNav();
   const cg = useCouchGames(couchId, true, { calls: true });
   const ji = useJoinIn(couchId);
@@ -352,6 +352,10 @@ function JoinIn({ couchId, onListed }: { couchId: string; onListed: (events: Set
   const matchups = ji.data?.matchups ?? [];
   const key = matchups.map((m) => m.event).join(",");
   useEffect(() => onListed(new Set(key ? key.split(",") : [])), [key, onListed]);
+  const loaded = !cg.isLoading && !ji.isLoading;
+  useEffect(() => {
+    if (loaded) onReady();
+  }, [loaded, onReady]);
   // A first view never guesses: until both reads are in, the rows' places hold wordless plates.
   if (cg.isLoading || ji.isLoading)
     return (
@@ -454,6 +458,8 @@ function PickShowSheet({ open, couchId, practice, onOpenChange }: { open: boolea
   // Every team (round e3y): the leagues of your teams and your sports seasons, by their names where a season says one.
   const [view, setView] = useState<"pick" | "teams">("pick");
   const [listed, setListed] = useState<Set<string>>(() => new Set());
+  const [joinReady, setJoinReady] = useState(false);
+  const joinDone = useCallback(() => setJoinReady(true), []);
   const named = new Map((home?.shows ?? []).filter((s) => s.sportsLeague && s.sportsSlate).map((s) => [s.sportsLeague!, s.show.name.replace(/\s+\d{4}$/, "")]));
   const gridLeagues = [...new Set([...teams.map((t) => t.league), ...(home?.shows ?? []).filter((s) => s.sportsSlate && s.sportsLeague).map((s) => s.sportsLeague!)])].map((l) => ({ league: l, name: named.get(l) ?? l.split("/").pop()!.toUpperCase() }));
   const practiceShow = practice?.seasonId && !shows.some((s) => s.seasonId === practice.seasonId) ? practice : null;
@@ -511,7 +517,10 @@ function PickShowSheet({ open, couchId, practice, onOpenChange }: { open: boolea
         <EveryTeam leagues={gridLeagues} />
       ) : (
       <div data-start-pick className="flex flex-col pb-2">
-        {!practice && couchId && <JoinIn couchId={couchId} onListed={setListed} />}
+        {!practice && couchId && <JoinIn couchId={couchId} onListed={setListed} onReady={joinDone} />}
+        {/* Start a new game waits for Join in (the slow filmstrip: drawn first, its rows were pushed out of view as Join in arrived). */}
+        {!practice && !joinReady && couchId ? null : (
+        <>
         {!practice && <PartHead>Start a new game</PartHead>}
         {!practice && home && <OnNowSoon home={home} couch={couch} listed={listed} onTeams={gridLeagues.length ? () => setView("teams") : null} />}
         {practice && <PracticeStrip />}
@@ -555,6 +564,8 @@ function PickShowSheet({ open, couchId, practice, onOpenChange }: { open: boolea
             <SectionHead>Sports</SectionHead>
             <div>{leagues.map(showRow)}</div>
           </section>
+        )}
+        </>
         )}
       </div>
       )}
