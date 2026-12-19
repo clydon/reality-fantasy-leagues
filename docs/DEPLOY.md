@@ -43,7 +43,7 @@ Everything in full: `ssh -i ~/.ssh/oracle-gys-app ubuntu@<server>`, then `journa
 
 - **The site's settings** are on the server only: `/etc/gys/app.env` (root:gys, 640), never in the repo and never printed. To change
   one: copy the value, then `powershell -ExecutionPolicy Bypass -File scripts\server\set-setting.ps1 SETTING_NAME`. It goes straight
-  to the server, the clipboard is cleared, and the app restarts to read it.
+  to the server, the clipboard is cleared, and the app restarts to read it. Setting several: `-NoRestart` on all but the last.
 - **The build's settings** are `~/.gys/build.env`: the `NEXT_PUBLIC_*` values only, built into the pages (today the push key's public
   half). Change one, then release.
 - **Moving a value between machines** (the bot's key, a new cron secret) goes through a pipe into `scripts/server/set_env.py` on the

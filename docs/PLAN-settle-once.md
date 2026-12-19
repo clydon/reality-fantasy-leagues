@@ -27,8 +27,10 @@
 > CARDS_PAGE; the reveal stays today's way, by design), each `shadow`, and `CARDS_SHADOW_EVERY=1`: every load is checked both ways,
 > since production sees about one visit a day. 0481 and 0482 rehearsed first on `rehearse-screens-2026-12-18` (applied; the room and
 > card version checks all passed; the same 40 rulebooks lines, BACKLOG 490), `pre-screens-2026-12-18` kept 7 days. Built in the cards
-> lane through a code review a screen and a release review (xhigh), all taken. CARDS_FORMAT 5 remade every kept card once. Next: a
-> week with no `[cards] differs`, then the user's word to switch each screen on.
+> lane through a code review a screen and a release review (xhigh), all taken. CARDS_FORMAT 5 remade every kept card once.
+> **Home, the hub's standings and the Games tab and archive are on** (2026-12-18 7:04 PM ET, the user's "yes, switch those three on
+> now", after asking why wait a week: with about one visit a day a week of shadow adds little to the copy's proofs); sports results,
+> `episodes` and a game's page stay in shadow, every load checked, through the NFL weekend, to switch on Monday if the logs stay clean.
 
 **In one line:** a game is scored when something happens in it, and every look after that reads the answer.
 

@@ -1110,6 +1110,13 @@ never handles it: the user does the reset and the pasting.
 
 ## Changelog
 
+- **2026-12-18 7:04 PM ET, the user's word: cards on for Home, the hub's standings and the Games tab and archive** (`CARDS_HOME`,
+  `CARDS_HUB`, `CARDS_GAMES` = `on`; sports results, `episodes` and a game's page stay `shadow` with every load checked until Monday).
+  Measured locally like for like: Home's CPU about two thirds less and its database bytes over half less, a show's opening about
+  half; production's own numbers to read from the logs over the weekend. **set-setting.ps1 fixed the same evening:** Windows
+  PowerShell's pipe put a byte-order mark before every value it sent (the seven CARDS_ settings went in as "\ufeffon"; the app
+  read them right only because cardsFlag trims, while `SCREEN_CALLS === "off"`, say, would have failed silently). The script now
+  sends UTF-8 without one, set_env.py strips one too, and `-NoRestart` sets several with one restart; the seven were rewritten clean.
 - **2026-12-18 6:53 PM ET, released on the user's word (e7f4bc44, migrations 0481 and 0482): PLAN-settle-once step 3's other
   screens, cards in shadow, every load checked.** The hub's standings, sports results, the Games tab and the archive, `episodes` and a
   game's page can each read stored cards (CARDS_HUB, CARDS_SPORTS, CARDS_GAMES, CARDS_EPISODES, CARDS_PAGE, all `shadow`), and
