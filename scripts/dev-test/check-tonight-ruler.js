@@ -9,6 +9,9 @@
 //     airing's day reads its weekday, then Today on the morning it airs (the second review, 2026-12-18, findings 5 and 6).
 //   - The Episodes tab with the games read failing: the compact wait turns into Try again (data-wait-retry) in its own place, not an
 //     empty box; the read let through, Try again brings the line's button. Shots: wait-stuck.png, wait-after.png.
+//   - --world=night: your mark moving under Tonight (the next episode's reveal, by a link that's asked already) slides your face's
+//     column one tick, the same column (the branch review, 2026-12-18, finding 6: keyed by its mark, it was a new column that walked
+//     in from the timeline's start).
 // Brings the world up and takes it down. It IS new-fixture's zt_nd_ couch: never beside another check on it. Local database only.
 //
 //   npx next dev -p 3026   (BASE from .env.local)
@@ -169,6 +172,22 @@ async function main() {
       await b.page.waitForTimeout(1000);
       await b.page.screenshot({ path: path.join(OUT, "wait-after.png") });
       check(back, "Try again, the read let through: the wait goes, the line's button in its place", { back });
+    }
+
+    // Finding 6 (the branch review): your face's column is yours, never your mark's, so a mark that moves slides it there.
+    if (WORLD === "night") {
+      await b.page.goto(b.BASE + `/show/${w.seasonId}/tonight`, { waitUntil: "load" });
+      await ready();
+      const yourCol = () => document.querySelector('[data-ruler-face="you"]')?.closest("[data-ruler-mark]") ?? null;
+      const was = await b.page.evaluate(`(${yourCol})()?.getAttribute("data-ruler-mark") ?? null`);
+      await b.page.evaluate(`window.__yourCol = (${yourCol})()`);
+      const n = Number(was) + 1;
+      // In the app, as a link is followed (a full load would make every column new anyway).
+      await b.page.evaluate((u) => window.next.router.push(u), `/show/${w.seasonId}/tonight?page=reveal&ep=${n}&watched=1`);
+      await b.page.locator('[aria-label="The reveal"] [data-beat]').first().waitFor({ timeout: 60000 }).catch(() => {});
+      const moved = await b.page.waitForFunction(`(${yourCol})()?.getAttribute("data-ruler-mark") === "${n}"`, null, { timeout: 30000 }).then(() => true, () => false);
+      const same = await b.page.evaluate(`!!window.__yourCol && (${yourCol})() === window.__yourCol`);
+      check(was !== null && moved && same, `your mark moving from ${was} to ${n} under the reveal: your column slides there, never a new one walking in`, { was, moved, same });
     }
   } finally {
     if (b) await b.close();

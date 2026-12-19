@@ -1,7 +1,7 @@
 "use client";
 
 import { epName } from "@/lib/game/show-words";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { ChevronRight } from "lucide-react";
 import { airTime, calmWhen, justAired, ticks } from "../clock";
 import { openCouchSheet } from "../couch/couch-sheets";
@@ -434,6 +434,8 @@ function Ruler({
   // The ruler's width, read before it's painted, so its chips stand clear of each other from the first frame (ruler-chips.ts).
   const box = useRef<HTMLSpanElement>(null);
   const [width, setWidth] = useState(0);
+  // Who has walked in this visit (FaceColumn).
+  const came = useRef(new Set<string>());
   useLayoutEffect(() => {
     const el = box.current;
     if (!el) return;
@@ -547,12 +549,15 @@ function Ruler({
         const shown = people.slice(0, 3);
         const more = people.length - shown.length;
         // Each column walks in from the start to its mark as it comes (yours with the ruler, the couch's with the page), by transform
-        // alone, so nothing else moves; a mark that changes later slides there.
+        // alone, so nothing else moves; a mark that changes later slides there. Keyed by the person at its foot (you, where you're in it),
+        // never by its mark (the branch review, 2026-12-18: a mark that moved was a new column, and walked in from the start again).
+        const who = people.map((p) => (p.you ? "you" : p.userId)).join(",");
         return (
-          <span
-            key={seen}
-            data-ruler-mark={seen}
-            className="nd-face-walk absolute -ml-[14px] flex flex-col-reverse items-center transition-[left] duration-[320ms] ease-[cubic-bezier(.16,1,.3,1)] motion-reduce:transition-none"
+          <FaceColumn
+            key={who.split(",")[0]}
+            who={who}
+            came={came}
+            seen={seen}
             // Yours stands in front: on a long season the next mark's faces sit over it otherwise (the critique).
             style={{ left: `${at(seen, total) * 100}%`, bottom: 26, zIndex: people.some((p) => p.you) ? 2 : 1, ["--walk" as string]: `${-at(seen, total) * width}px` }}
           >
@@ -570,7 +575,7 @@ function Ruler({
             {more > 0 && (
               <span className="type-num -mb-1.5 grid size-7 place-items-center rounded-[4px] bg-[rgba(16,14,21,.85)] text-[11px] font-bold text-white">+{more}</span>
             )}
-          </span>
+          </FaceColumn>
         );
       })}
     </span>
@@ -621,6 +626,32 @@ function Ruler({
         </span>
       )}
     </div>
+  );
+}
+
+/**
+ * One column of the timeline's faces (Ruler; `who`, its people, the one at its foot first). It walks in from the start the first time
+ * its person comes in a visit (`came`: yours with the ruler, the couch's with the page) and never again: a column formed for someone shown
+ * already (marks meeting or parting) stands at its mark, and one whose mark moves slides there.
+ */
+function FaceColumn({ who, came, seen, style, children }: { who: string; came: RefObject<Set<string>>; seen: number; style: CSSProperties; children: ReactNode }) {
+  const [walks, setWalks] = useState(false);
+  // At its first commit, before it's painted, so its first frame is where the walk starts; then everyone in it counts as come.
+  useLayoutEffect(() => {
+    const people = who.split(",");
+    const fresh = !came.current.has(people[0]);
+    for (const p of people) came.current.add(p);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- once, before the column's first paint
+    if (fresh) setWalks(true);
+  }, [came, who]);
+  return (
+    <span
+      data-ruler-mark={seen}
+      className={`${walks ? "nd-face-walk " : ""}absolute -ml-[14px] flex flex-col-reverse items-center transition-[left] duration-[320ms] ease-[cubic-bezier(.16,1,.3,1)] motion-reduce:transition-none`}
+      style={style}
+    >
+      {children}
+    </span>
   );
 }
 
