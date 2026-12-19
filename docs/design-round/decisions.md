@@ -2661,4 +2661,28 @@
   "WHO WINS?" twice); odds, the total, tickets or news on the page (betting's frame).
 - Open for the user: the look (Lower Third assumed), folding the Call it page, the couch's picks before the lock (kept at the lock),
   names under faces, the couch's bar after kickoff, Show the score asking first on sports.
+- **Settled by the user's review (2026-12-19):** the look is reopened (its own round, session 4 of the redesign lane); folding the Call
+  it page stands; the couch's picks show as they're made, before kickoff, in every sports pick game (the next entry); names under faces,
+  the couch's bar dropped after kickoff and Show the score asking first stand (reviewed, nothing raised).
 - Rests on: docs/design-round/matchup-spec.md, -first-view.md, -shape.md, -pfd-eval.md, -critique.md; redesign-map.md, "Piece 1".
+
+## 2026-12-19 · The matchup screen, round 2: picks shown as they're made, a take-back you can see, More picks
+- Decided by: the user's review of piece 1 ("Don't hide picks until kickoff, one tap is fine if the undo or deselect is intuitive. The
+  look however, if you think it can be improved I'm very open. For one; I think more ways to predict/pick/play should be available on the
+  screen..even if some is hidden under a collapsible section."), then the round's skills (Intent's spec delta, PFD's first view,
+  Impeccable's shape, the check, the cold read)
+- What: every sports pick game shows its picks as they're made, through the spec's own `shown: 'picked'` (opened from a side to any
+  short-list answer: a side, people, a group, yes or no, over or under, a choice), on the sports defaults (Pick'em, Pick a few) and
+  Make a game's questions; no new setting. A Call it is a Call it by being one game with one winner question and no part, never by its
+  shown picks. One tap still writes your side to every couch game you're in on the game; after it, "Your pick" on your side, where it
+  went with a tick a game as each save lands, and Take back; no toast after a first pick (Take back is its undo), a toast with Undo
+  after a change or a take-back; a tap that started or joined a Call it is undone whole (out of it, and a game it started is gone),
+  never asked first. More picks under who's favoured: "More than 44 points in all?" and "Who scores more in the 1st half?", each one quiet
+  couch game started by the first answer, its faces shown as made, +1 if right; a fold, More ways to play, holds Start a game on this one.
+- Why: the user's words; PFD's R6-R10 (matchup-r2-first-view.md); the take-back the cold read could find without a sentence.
+- Rejected: asking before a first pick that starts a game (doubles the move for everyone in none, and the game is quiet: no push, no
+  feed row); live calls on this screen (they last a drive and live in the watch along's chat and clock); a per-question due anywhere.
+- Kept sealed until the lock: a closest number (shown early, the last to answer edges past someone) and a bracket (copied whole).
+- Waits: Most of a stat with the two leaders' faces (BACKLOG 543: a leader named before the game exists); production's existing sports
+  games keep their sealed specs until the user says (BACKLOG 544).
+- Rests on: docs/design-round/matchup-r2-spec.md, -first-view.md, -shape.md, -pfd-eval.md, -critique.md.

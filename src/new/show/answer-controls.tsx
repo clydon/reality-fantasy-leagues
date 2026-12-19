@@ -622,7 +622,9 @@ function EachGame({ q, value, onValue }: Props) {
                 listed={listed.get(g.id) ?? null}
                 started={started(g)}
                 records={shown}
-                pickers={started(g) ? pickersIn(q.people, g.id) : null}
+                // Everyone's pick on a game: as it's made where the game shows picks so (every sports pick game's since 2026-12-19),
+                // else once it starts.
+                pickers={started(g) || q.shown ? pickersIn(q.people, g.id) : null}
                 fansOf={(team) => fansOf(g.league ?? listed.get(g.id)?.league ?? null, team)}
                 onShowRecords={() => setRecordsShown(true)}
                 matchup={opened.has(g.id)}

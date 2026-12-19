@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Check } from "lucide-react";
+import { Check, Lock } from "lucide-react";
 import { answersApi, type MatchupCouchGame, type MatchupGame, type MatchupTeam } from "../../data";
 import { Avatar } from "../../ui/bars";
 import { toast } from "../../ui/toast";
@@ -57,7 +57,7 @@ const namesOf = (faces: Picker[]) => (faces.length ? `${faces.slice(0, 3).map((f
 
 type SideState = "open" | "picked" | "plain" | "won" | "lost";
 
-function Side({ t, league, faces, recordShown, state, mine, ball, busy, tab, onPick }: { t: MatchupTeam; league: string; faces: Picker[]; recordShown: boolean; state: SideState; mine: boolean; ball: boolean; busy: boolean; tab: boolean; onPick: (() => void) | null }) {
+function Side({ t, league, faces, recordShown, state, mine, ball, busy, tab, onPick }: { t: MatchupTeam; league: string; faces: Picker[]; recordShown: boolean; state: SideState; mine: boolean; ball: boolean; busy: boolean; tab: false | "open" | "locked"; onPick: (() => void) | null }) {
   const dim = state === "lost";
   const body = (
     <>
@@ -81,6 +81,7 @@ function Side({ t, league, faces, recordShown, state, mine, ball, busy, tab, onP
           right (PFD's R8). Before kickoff only. */}
       {tab && (
         <span data-matchup-yours className="roll-in absolute -top-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-[3px] bg-background px-1.5 text-[11px] font-bold uppercase leading-4 tracking-[0.06em] outline-1 -outline-offset-1 outline-foreground">
+          {tab === "locked" && <Lock aria-hidden className="-mt-px mr-1 inline size-2.5 stroke-[3]" />}
           Your pick
         </span>
       )}
@@ -167,20 +168,26 @@ function liveClock(g: MatchupGame, league: string): string {
   return g.detail ?? "Live";
 }
 
-/** Where a pick went: each game's name with a tick as its save lands ("✓ 3 games" past two, so it never wraps), and Take back. */
+/** Where a pick went, said as done (the cold read: game names with a tick beside Take back read as buttons still to press, and nothing
+ *  said it saved): "✓ Saved in Call it and Pick'em", "Saved in 3 games" past two so it never wraps; "Saving…" until it lands. Then Take
+ *  back, the same small part on every pick (the shape: 32 px, a 44 px tap). */
 export function Where({ names, saving, onTakeBack }: { names: string[]; saving: boolean; onTakeBack: () => void }) {
-  const said = names.length > 2 ? [`${names.length} games`] : names;
+  // The week is in the top bar: here a week's Pick'em is "Pick'em".
+  const short = names.map((n) => n.replace(/^Week \d+ /, ""));
+  const said = short.length > 2 ? `${short.length} games` : short.join(" and ");
   return (
     <div data-matchup-where={saving ? "saving" : "saved"} className="mt-2 flex min-h-11 items-center justify-center gap-x-3 text-body-small">
-      <span className="flex min-w-0 items-center gap-x-3 truncate">
-        {said.map((n) => (
-          <span key={n} data-matchup-where-game={n} className="inline-flex flex-none items-center gap-1 font-semibold">
-            <Check aria-hidden className={`size-4 flex-none stroke-[3] transition-[color,opacity] duration-300 ${saving ? "text-muted-foreground opacity-40" : "roll-in text-good"}`} />
-            {n}
-          </span>
-        ))}
+      <span data-matchup-where-games={short.join("|")} className="inline-flex min-w-0 items-center gap-1 truncate font-semibold">
+        {saving ? (
+          <span className="text-muted-foreground">Saving…</span>
+        ) : (
+          <>
+            <Check aria-hidden className="chip-land size-4 flex-none stroke-[3]" />
+            <span className="truncate">Saved in {said}</span>
+          </>
+        )}
       </span>
-      <button type="button" data-matchup-takeback onClick={onTakeBack} disabled={saving} className="nd-press inline-flex h-9 flex-none items-center rounded-[4px] px-2.5 font-bold outline-1 -outline-offset-1 outline-edge disabled:opacity-50">
+      <button type="button" data-matchup-takeback onClick={onTakeBack} disabled={saving} className="nd-press relative inline-flex h-8 flex-none items-center rounded-[4px] px-2.5 font-bold outline-1 -outline-offset-1 outline-edge after:absolute after:-inset-1.5 disabled:opacity-50">
         Take back
       </button>
     </div>
@@ -214,6 +221,8 @@ export function MatchupHero({ g, league, event, moment, held, recordsHeld, games
   const pick = async (side: string | null) => {
     if (going.current || !canPick) return;
     going.current = true;
+    // A new move puts away the last one's toast: an Undo only ever undoes the last thing done.
+    toast.dismiss();
     const was = mine;
     const next = side === null || was === side ? null : side;
     setPending({ side: next });
@@ -236,7 +245,7 @@ export function MatchupHero({ g, league, event, moment, held, recordsHeld, games
         setPending({ side: was });
         void run(was).catch(() => toast("That didn't go through. Try again.", { quiet: true }));
       };
-      if (was !== null) toast(next && team ? `Changed to the ${team.name}` : "Pick taken back", { undo });
+      if (was !== null) toast(next && team ? `Changed to the ${team.name}` : "Pick taken back", { undo, quiet: true });
     } catch (e) {
       setPending(null);
       const why = (e as Error).message || "";
@@ -247,6 +256,10 @@ export function MatchupHero({ g, league, event, moment, held, recordsHeld, games
     }
   };
 
+  // "Your pick" on your side: before kickoff, and while it's on with a lock (the cold read: live, nothing said it was still yours or
+  // locked). Not held (a pick is no spoiler, but the hero then shows nothing of the game's moment) and not once it's over (the line says
+  // how it went).
+  const yoursTab = (id: string): false | "open" | "locked" => (mine !== id ? false : canPick ? "open" : moment === "live" && !held ? "locked" : false);
   const each = plan.mineIn.length > 1 ? " in each game" : "";
   const yourResult = winner && plan.mine ? (plan.mine === winner ? "right" : "wrong") : null;
   const recordShown = !held && !recordsHeld;
@@ -254,11 +267,11 @@ export function MatchupHero({ g, league, event, moment, held, recordsHeld, games
   return (
     <section data-matchup-hero aria-label={`${away.name} at ${home.name}`} className="px-4">
       <div className="grid grid-cols-[1fr_minmax(96px,auto)_1fr] items-start gap-1.5">
-        <Side t={away} league={league} faces={facesOf(away.id)} recordShown={recordShown} state={stateOf(away.id)} mine={mine === away.id} ball={ball === away.id} busy={saving} tab={canPick && mine === away.id} onPick={canPick ? () => void pick(away.id) : null} />
+        <Side t={away} league={league} faces={facesOf(away.id)} recordShown={recordShown} state={stateOf(away.id)} mine={mine === away.id} ball={ball === away.id} busy={saving} tab={yoursTab(away.id)} onPick={canPick ? () => void pick(away.id) : null} />
         <div className="flex min-h-[150px] items-center justify-center pt-1">
           <Middle g={g} league={league} moment={moment} held={held} />
         </div>
-        <Side t={home} league={league} faces={facesOf(home.id)} recordShown={recordShown} state={stateOf(home.id)} mine={mine === home.id} ball={ball === home.id} busy={saving} tab={canPick && mine === home.id} onPick={canPick ? () => void pick(home.id) : null} />
+        <Side t={home} league={league} faces={facesOf(home.id)} recordShown={recordShown} state={stateOf(home.id)} mine={mine === home.id} ball={ball === home.id} busy={saving} tab={yoursTab(home.id)} onPick={canPick ? () => void pick(home.id) : null} />
       </div>
       {/* What a tap does, said before it: the reach and the payoff, in one line. Once picked, where it went (a tick a game as its save
           lands: counted, never "chosen") and Take back (PFD's R9, R10): changing is the other side, at rest as it was. */}
@@ -269,7 +282,8 @@ export function MatchupHero({ g, league, event, moment, held, recordsHeld, games
           {plan.viaCall ? (
             <>
               {/* Until you've picked, the line says the tap itself (the cold read: nothing said a team box picks). */}
-              <b className="font-semibold text-foreground">Tap who wins</b> · {plan.call ? "joins the couch's Call it" : "starts a Call it for the couch"} · +1 if right
+              {/* What joining means, said as what she'd see (the cold read: "joins the couch's Call it" read as signing up to something). */}
+              <b className="font-semibold text-foreground">Tap who wins</b> · the couch sees your pick · +1 if right
             </>
           ) : where.length > 1 ? (
             <>
@@ -289,7 +303,7 @@ export function MatchupHero({ g, league, event, moment, held, recordsHeld, games
             <b className="font-semibold text-good">You called it · +1{each}</b>
           ) : (
             <span>
-              You had the {g.sides.find((s) => s.id === plan.mine)?.name} · <b className="font-semibold">no points</b>
+              You had the {g.sides.find((s) => s.id === plan.mine)?.name} · <b className="font-semibold">0 pts</b>
             </span>
           )}
         </p>

@@ -2155,6 +2155,23 @@ that slept through the wait still gets its game; check with scripts/dev-test/che
 
 ### Sports
 
+**543. Most of a stat on the matchup screen: a leader named before the game exists** (the redesign lane, 2026-12-19: round 2 of the
+matchup screen, docs/design-round/matchup-r2-spec.md). The design is made: a third question in More picks' fold, "Most passing
+yards?", its answers the two teams' season leaders (number and surname, one tap), the couch's faces on each. The offer, its spec and
+its words are built and tested (src/lib/sports/game-asks.ts `most`, tests/sports-game-asks.test.js); the screen holds it off
+(`MOST_READY` in src/new/sports/matchup/model.ts). The engine step: a question game holds no people until one names someone, and the
+answer must be one of its castaways, so the server (src/lib/server/sports/asks.ts answerAsk) maps the leader's provider id (`espn:930291`)
+to the game's castaway at answer time (season_cast.provider_ids, then the castaway of that name, as score.ts matches lines) and the couch
+read maps back; the redesign world's stand-in season needs provider ids on its people for a check. Small to medium; then flip
+MOST_READY and walk it (redesign-map-walk.js route m).
+
+**544. Production's sports pick games and "shown as made"** (the redesign lane, 2026-12-19; waits on the user's OK: production data).
+New sports games show their picks as they're made (the user: "Don't hide picks until kickoff"): the sports defaults and Make a game
+carry `shown: 'picked'`. Games already started keep the spec they were made with, so production's running Pick'em, Pick a few and
+made games stay sealed until each game's start. To switch them at a release: a one-off migration adding `"shown": "picked"` to each
+sports league's side and person questions (`settings.game.ask[*]`, only answers in schema.js SHOWN_ANSWERS, never a bracket or a
+number), run once with the user's OK; or leave them to end on their own (a week's Pick'em ends with its week).
+
 **293. The live view split's leftovers (sports-polish, 2026-11-29; .impeccable/mocks/live-split, live-view.tsx, live-strip.tsx).**
 (a) The NBA court and the NHL rink were watched on real games at 390 (2026-11-29, `scripts/dev-test/watch-live.js`: four NFL,
 five NBA and an NHL game, live and behind) and fixed from it (hockey's time left, power plays, a three-digit score, same-coloured

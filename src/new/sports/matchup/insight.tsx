@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ChevronDown, Eye } from "lucide-react";
+import { ChevronDown, EyeOff } from "lucide-react";
 import type { MatchupGame, MatchupSide, PickMatchup, StatRow } from "../../data";
 import { PlayerPlate } from "../../ui/plate-parts";
 import { TeamMark } from "../parts";
@@ -34,7 +34,8 @@ function More({ label, children }: { label: string; children: React.ReactNode })
 export function HeldRow({ what, onShow, busy }: { what: string; onShow: () => void; busy?: boolean }) {
   return (
     <div data-matchup-held-row className="mt-2 flex min-h-14 items-center gap-3 rounded-[4px] bg-secondary px-3">
-      <Eye className="size-5 flex-none" aria-hidden />
+      {/* Held: the struck eye (an open eye says "shown": round 1's check). */}
+      <EyeOff className="size-5 flex-none" aria-hidden />
       <span className="min-w-0 flex-1 text-body-small font-semibold">{what}</span>
       <button type="button" data-matchup-show-records onClick={onShow} disabled={busy} className="nd-press -mr-1 inline-flex h-11 flex-none items-center gap-0.5 px-1 text-body-small font-bold disabled:opacity-60">
         {busy ? "Showing…" : "Show"}
@@ -169,22 +170,25 @@ export function MatchupInsight({ g, m, league, moment, held, recordsHeld, onShow
     );
   const lead = g.stats.filter((r) => r.group === "lead");
   const group = (k: StatRow["group"]) => g.stats.filter((r) => r.group === k);
+  // Once it's over the leaders fold to one row (PFD's round 2: they rode into the final's first view), as Going in's extras do.
   const leaders =
     g.leaders.length > 0 ? (
-      <div className={moment === "final" ? "mb-8" : "mt-8"}>
-        <h2 className="type-caption text-[19px]">{moment === "final" ? "Game leaders" : "Leaders so far"}</h2>
-        <Leaders rows={g.leaders} />
-      </div>
+      moment === "final" ? (
+        <div className="mb-8">
+          <More label="Game leaders">
+            <Leaders rows={g.leaders} />
+          </More>
+        </div>
+      ) : (
+        <div className="mt-8">
+          <h2 className="type-caption text-[19px]">Leaders so far</h2>
+          <Leaders rows={g.leaders} />
+        </div>
+      )
     ) : null;
   return (
     <section data-matchup-insight={moment} aria-labelledby="matchup-insight" className="mt-8 px-4">
       {moment === "final" && leaders}
-      {g.live?.play && (
-        <p data-matchup-last-play className="mb-4 rounded-[4px] bg-secondary px-3 py-2.5 text-body-small">
-          <span className="text-muted-foreground">{g.live.down ? `${g.live.down} · ` : ""}Last play </span>
-          <b className="font-semibold">{g.live.play}</b>
-        </p>
-      )}
       {lead.length > 0 && (
         <>
           <h2 id="matchup-insight" className="type-caption text-[19px]">
@@ -205,5 +209,17 @@ export function MatchupInsight({ g, m, league, moment, held, recordsHeld, onShow
       )}
       {moment !== "final" && leaders}
     </section>
+  );
+}
+
+/** The last play while it's on (the screen puts it straight under More picks, before the line score: PFD's round 2, the first view's
+ *  order). */
+export function LastPlay({ g }: { g: MatchupGame }) {
+  if (!g.live?.play) return null;
+  return (
+    <p data-matchup-last-play className="mx-4 mt-6 rounded-[4px] bg-secondary px-3 py-2.5 text-body-small">
+      <span className="text-muted-foreground">{g.live.down ? `${g.live.down} · ` : ""}Last play </span>
+      <b className="font-semibold">{g.live.play}</b>
+    </p>
   );
 }

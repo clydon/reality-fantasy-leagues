@@ -13,7 +13,7 @@ import { openCouchSheet } from "../../couch/couch-sheets";
 import { MorePicks } from "./asks";
 import { MatchupGames, StartRow } from "./games";
 import { MatchupHero } from "./hero";
-import { Favoured, MatchupInsight } from "./insight";
+import { Favoured, LastPlay, MatchupInsight } from "./insight";
 import { LineScore } from "./line-score";
 import { useMatchupModel } from "./model";
 
@@ -155,6 +155,7 @@ export function MatchupScreen({ league, event }: { league: string; event: string
           {/* Once it's begun, the couch's other picks right under the moment's control (PFD's round 2: they take the line score's place
               in the first view): locked, how the total's going, then each one's result. */}
           {m.moment !== "pre" && more}
+          {m.moment === "live" && !m.held && <LastPlay g={g} />}
           {begun && !m.held && g.sides.some((s) => s.lines.length > 0) && (
             <div className="mt-6 px-4">
               <LineScore league={league} sides={g.sides} final={m.moment === "final"} />

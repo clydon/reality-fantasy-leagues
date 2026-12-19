@@ -58,6 +58,9 @@ function dismiss() {
   useToasts.setState({ shown: false });
 }
 
+/** Put away whatever's showing (a fold opening where the toast sits: the matchup screen's More ways to play). */
+toast.dismiss = dismiss;
+
 /** Mounted once, in the new design's layout. */
 export function ToastHost() {
   const { current, shown, lift } = useToasts();

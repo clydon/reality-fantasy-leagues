@@ -5,7 +5,6 @@ import { Check, ChevronDown } from "lucide-react";
 import type { MatchupGame, MatchupTeam } from "../../data";
 import { Avatar } from "../../ui/bars";
 import { toast } from "../../ui/toast";
-import { TeamMark } from "../parts";
 import { askResult } from "@/lib/sports/game-asks";
 import { StartRow } from "./games";
 import { useAnswerAsk, type MatchupAsk, type Moment } from "./model";
@@ -24,7 +23,7 @@ type Pending = { id: string; answer: string | null };
 function Faces({ people, meId, ticked }: { people: { userId: string; name: string }[]; meId: string; ticked: boolean }) {
   const ordered = [...people.filter((p) => p.userId === meId), ...people.filter((p) => p.userId !== meId)];
   return (
-    <span data-ask-faces className="flex min-h-5 items-center gap-1">
+    <span data-ask-faces className="flex min-h-5 max-w-full items-center justify-center gap-1">
       {ordered.slice(0, 3).map((p) => (
         <span key={p.userId} className={`roll-in relative rounded-[3px] ${p.userId === meId ? "outline-2 outline-offset-1 outline-foreground" : ""}`}>
           <Avatar id={p.userId} name={p.name} size={20} />
@@ -35,21 +34,23 @@ function Faces({ people, meId, ticked }: { people: { userId: string; name: strin
           )}
         </span>
       ))}
-      {ordered.length > 3 && <span className="text-detail font-semibold text-muted-foreground">+{ordered.length - 3}</span>}
+      {/* Who they are, as the pair names its faces (the user's rule: a face never says who someone is on its own; the cold read: a
+          ringed square alone didn't say "me"): You first, then first names, on the faces' line. */}
+      {ordered.length > 0 && (
+        <span data-ask-names className="ml-0.5 min-w-0 truncate text-detail text-muted-foreground">
+          {ordered.slice(0, 2).map((p) => (p.userId === meId ? "You" : p.name)).join(" · ")}
+          {ordered.length > 2 ? ` +${ordered.length - 2}` : ""}
+        </span>
+      )}
     </span>
   );
 }
 
 function AnswerLabel({ a, value, label, sides, league }: { a: MatchupAsk; value: string; label: string; sides: [MatchupTeam, MatchupTeam]; league: string }) {
+  // A team's name alone: no mark or team colour in the panel (the shape: the pair carries the teams; nothing here may outweigh it).
   const team = a.shape === "side" ? sides.find((s) => s.id === value) : null;
-  if (team)
-    return (
-      <span className="flex min-w-0 items-center gap-1.5">
-        <TeamMark abbr={team.abbreviation} color={team.color} size="xs" team={`team:${league}:${team.id}`} />
-        <span className="type-caption truncate text-[17px] leading-none">{team.name}</span>
-      </span>
-    );
-  return <span className="type-caption text-[17px] leading-none">{label}</span>;
+  void league;
+  return <span className="type-caption truncate text-[18px] leading-none">{team?.name ?? label}</span>;
 }
 
 function AskRow({ a, g, league, event, moment, held, couchId, meId, onChanged }: { a: MatchupAsk; g: MatchupGame; league: string; event: string; moment: Moment; held: boolean; couchId: string; meId: string; onChanged: () => void }) {
@@ -58,6 +59,8 @@ function AskRow({ a, g, league, event, moment, held, couchId, meId, onChanged }:
   const [saving, setSaving] = useState(false);
   const going = useRef(false);
   const open = moment === "pre" && !a.game?.begun;
+  // Locked while it's on (the critique: a locked row neither said so nor answered a tap): a tap on it says so.
+  const locked = moment === "live" && !held;
   const fromRead = a.game?.answers.find((p) => p.userId === meId)?.answer ?? null;
   const mine = pending ? pending.answer : fromRead;
   // Held on screen until the read says the same (never a flicker back between the save and the read).
@@ -74,6 +77,8 @@ function AskRow({ a, g, league, event, moment, held, couchId, meId, onChanged }:
   const answer = async (value: string | null) => {
     if (going.current || !open) return;
     going.current = true;
+    // A new move puts away the last one's toast: an Undo only ever undoes the last thing done (PFD's round 2, finding 1).
+    toast.dismiss();
     const was = mine;
     const next = value === null || was === value ? null : value;
     setPending({ id: a.id, answer: next });
@@ -84,7 +89,8 @@ function AskRow({ a, g, league, event, moment, held, couchId, meId, onChanged }:
       // One undo a state (PFD's R10): a first answer's is Take back, on the row; a change's and a take-back's is the toast's.
       if (was !== null) {
         const label = a.answers.find((x) => x.value === next)?.label;
-        toast(next && label ? `Changed to ${a.shape === "side" ? `the ${label}` : label}` : "Answer taken back", {
+        toast(next && label ? `${a.ask} ${label}` : "Pick taken back", {
+          quiet: true,
           undo: () => {
             setPending({ id: a.id, answer: was });
             void run(was).catch(() => toast("That didn't go through. Try again.", { quiet: true }));
@@ -101,19 +107,37 @@ function AskRow({ a, g, league, event, moment, held, couchId, meId, onChanged }:
   };
 
   // While it's on, how the total is going (a score: held, nothing); a part once it's over, its score.
-  const total = a.id === "total" && moment === "live" && !held && g.sides.every((s) => s.score != null) ? `${(away.score ?? 0) + (home.score ?? 0)} so far` : null;
-  const you = result && mine ? (result === mine ? "+1" : "0") : null;
-  const nobody = result && !mine && !(a.game?.answers ?? []).some((p) => p.answer === result) ? "No one" : null;
+  const word = a.ask.match(/ (\w+) in all\?$/)?.[1] ?? "points";
+  const partOver = !!a.periods && (away.lines.length > a.periods[1] || (away.lines.length === a.periods[1] && /half/i.test(g.detail ?? "")));
+  const partScore = a.periods ? g.sides.map((s) => s.lines.slice(a.periods![0] - 1, a.periods![1]).reduce<number>((n, x) => n + (x ?? 0), 0)) : null;
+  const total =
+    moment !== "live" || held
+      ? null
+      : a.id === "total" && g.sides.every((s) => s.score != null)
+        ? `${(away.score ?? 0) + (home.score ?? 0)} ${word} so far`
+        : partOver && partScore
+          ? `${partScore[0]}–${partScore[1]} after the ${a.name.toLowerCase()}`
+          : null;
+  const outcome =
+    result === null
+      ? null
+      : a.id === "total"
+        ? `${(away.score ?? 0) + (home.score ?? 0)} in all`
+        : partScore
+          ? `${partScore[0]}–${partScore[1]}`
+          : null;
+  const you = result && result !== "none" && mine ? (result === mine ? "+1 pt" : "0 pts") : null;
+  const nobody = result === "none" ? "Tied" : result && !mine && !(a.game?.answers ?? []).some((p) => p.answer === result) ? "No one" : null;
   return (
-    <div data-ask-row={a.id} data-ask-mine={mine ?? undefined} className="px-3 py-3">
+    <div data-ask-row={a.id} data-ask-mine={mine ?? undefined} className="pb-7 pt-6">
       <div className="flex min-h-9 items-center gap-2">
         <b data-ask-question className="min-w-0 flex-1 text-[16px] font-semibold leading-tight">{a.ask}</b>
         {open && mine ? (
-          <button type="button" data-ask-takeback onClick={() => void answer(null)} disabled={saving} className="nd-press relative inline-flex h-9 flex-none items-center rounded-[4px] px-2.5 text-body-small font-bold outline-1 -outline-offset-1 outline-edge after:absolute after:-inset-1.5 disabled:opacity-50">
+          <button type="button" data-ask-takeback onClick={() => void answer(null)} disabled={saving} className="nd-press relative inline-flex h-8 flex-none items-center rounded-[4px] px-2.5 text-body-small font-bold outline-1 -outline-offset-1 outline-edge after:absolute after:-inset-1.5 disabled:opacity-50">
             Take back
           </button>
         ) : you ? (
-          <b data-ask-result={you === "+1" ? "right" : "wrong"} className={`type-num flex-none text-[19px] tabular-nums ${you === "+1" ? "text-good" : "text-muted-foreground"}`}>{you}</b>
+          <b data-ask-result={you === "+1 pt" ? "right" : "wrong"} className={`type-num flex-none text-[19px] tabular-nums ${you === "+1 pt" ? "text-good" : "text-muted-foreground"}`}>{you}</b>
         ) : nobody ? (
           <span data-ask-result="nobody" className="flex-none text-body-small text-muted-foreground">{nobody}</span>
         ) : total ? (
@@ -126,15 +150,17 @@ function AskRow({ a, g, league, event, moment, held, couchId, meId, onChanged }:
           const yours = mine === x.value;
           const right = result !== null && result === x.value;
           const lost = result !== null && !right;
-          const cls = `relative flex min-h-[52px] flex-col items-start justify-center gap-1.5 px-3 py-2 text-left transition-[background-color,opacity] duration-200 ${i ? "border-l border-edge" : ""} ${
-            right ? "bg-foreground/[0.08]" : yours && !lost ? "bg-foreground/[0.1] shadow-[inset_0_0_0_2px_var(--foreground)]" : open ? "bg-foreground/[0.03]" : ""
+          const cls = `relative flex min-h-[56px] flex-col items-center justify-center gap-1.5 px-3 py-2 text-center transition-[background-color,opacity] duration-200 ${i ? "border-l border-edge" : ""} ${
+            right ? "bg-foreground/[0.08]" : yours && !lost && !held ? "bg-foreground/[0.1] shadow-[inset_0_0_0_2px_var(--foreground)]" : open ? "bg-foreground/[0.03]" : ""
           } ${lost ? "opacity-55" : ""}`;
           const body = (
             <>
-              <span className="flex w-full items-center justify-between gap-2">
+              <span className="flex max-w-full items-center justify-center gap-1.5">
                 <AnswerLabel a={a} value={x.value} label={x.label} sides={g.sides} league={league} />
                 {right && <Check className="size-4 flex-none stroke-[3] text-good" aria-label="Right" />}
               </span>
+              {/* Why it was right, on it ("51 in all", "13–10"): the row's end says only what it was worth to you. */}
+              {right && outcome && <span data-ask-outcome className="text-detail font-semibold tabular-nums">{outcome}</span>}
               <Faces people={people(x.value)} meId={meId} ticked={right} />
             </>
           );
@@ -149,6 +175,10 @@ function AskRow({ a, g, league, event, moment, held, couchId, meId, onChanged }:
               onClick={() => void answer(x.value)}
               className={`nd-press ${cls} focus-visible:outline-2 focus-visible:outline-foreground disabled:opacity-100`}
             >
+              {body}
+            </button>
+          ) : locked ? (
+            <button key={x.value} type="button" data-ask-answer={x.value} aria-disabled onClick={() => toast.quiet("Locked at kickoff")} className={cls}>
               {body}
             </button>
           ) : (
@@ -168,16 +198,22 @@ function AskRow({ a, g, league, event, moment, held, couchId, meId, onChanged }:
  */
 export function MorePicks({ g, league, leagueName, event, moment, held, asks, couchId, meId, onChanged }: { g: MatchupGame; league: string; leagueName: string; event: string; moment: Moment; held: boolean; asks: MatchupAsk[]; couchId: string | null; meId: string; onChanged: () => void }) {
   const [folded, setFolded] = useState(true);
+  const fold = useRef<HTMLDivElement>(null);
+  // Opened at the view's bottom edge, its row would land out of sight: brought into view (PFD's round 2, finding 8).
+  useEffect(() => {
+    if (!folded) fold.current?.scrollIntoView({ block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  }, [folded]);
   const before = moment === "pre";
   const rows = before ? asks : asks.filter((a) => (a.game?.answers.length ?? 0) > 0);
   if (!couchId || !rows.length) return null;
   return (
-    <section data-more-picks aria-labelledby="more-picks" className="mx-4 mt-6 overflow-hidden rounded-[4px] bg-secondary">
-      <div className="flex items-baseline justify-between gap-3 px-3 pt-3">
+    // No outer box (the shape: the answers are outlined already; a box would nest them): the page's list, hairlines between.
+    <section data-more-picks aria-labelledby="more-picks" className="mx-4 mt-8">
+      <div className="flex items-baseline justify-between gap-3 border-b border-border pb-2">
         <h2 id="more-picks" className="type-caption text-[19px]">
           More picks
         </h2>
-        {before && <span className="text-body-small text-muted-foreground">+1 each if right</span>}
+        {before ? <span className="text-body-small text-muted-foreground">+1 each if right</span> : moment === "live" && !held ? <span data-more-locked className="text-body-small text-muted-foreground">Locked at kickoff</span> : null}
       </div>
       <div className="divide-y divide-border">
         {rows.map((a) => (
@@ -185,13 +221,16 @@ export function MorePicks({ g, league, leagueName, event, moment, held, asks, co
         ))}
       </div>
       {before && (
-        <div className="border-t border-border">
-          <button type="button" data-more-ways aria-expanded={!folded} onClick={() => setFolded((f) => !f)} className="nd-press flex min-h-[52px] w-full items-center gap-2 px-3 text-left">
+        <div className="border-y border-border">
+          <button type="button" data-more-ways aria-expanded={!folded} onClick={() => {
+              toast.dismiss();
+              setFolded((f) => !f);
+            }} className="nd-press flex min-h-14 w-full items-center gap-2 text-left">
             <span className="min-w-0 flex-1 text-[16px] font-semibold">More ways to play</span>
             <ChevronDown aria-hidden className={`size-5 flex-none text-muted-foreground transition-transform duration-200 motion-reduce:transition-none ${folded ? "" : "rotate-180"}`} />
           </button>
           {!folded && (
-            <div data-more-ways-open className="motion-safe:animate-[nd-fade-in_200ms_ease-out_both]">
+            <div ref={fold} data-more-ways-open className="-mx-4 border-t border-border motion-safe:animate-[nd-fade-in_200ms_ease-out_both]">
               <StartRow league={league} leagueName={leagueName} event={event} moment={moment} />
             </div>
           )}

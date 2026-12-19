@@ -52,7 +52,7 @@ export function asksOf(league: string, game: MatchupGame | null, matchup: PickMa
   if (!game) return [];
   const [a, h] = game.sides;
   const row = game.leadersOf === "season" ? game.leaders.find((r) => r.sides[0] && r.sides[1] && LEADER_STAT[r.key]) : undefined;
-  // Most of a stat waits on its engine step (BACKLOG: a leader named before the game exists, as its castaway once it does); its
+  // Most of a stat waits on its engine step (BACKLOG 543: a leader named before the game exists, as its castaway once it does); its
   // offer is built and tested (game-asks.ts), not drawn.
   const most = row && MOST_READY ? { ...LEADER_STAT[row.key], people: row.sides.map((l) => ({ id: `espn:${l!.id}`, name: l!.name })) } : null;
   const offers = gameAsks(league, { sides: [{ id: a.id, name: a.name }, { id: h.id, name: h.name }], total: matchup?.line?.total ?? null, most });

@@ -23,7 +23,8 @@ export interface GameAsk {
   id: string;
   /** Its words ("More than 44 points in all?"). */
   ask: string;
-  /** Its game's name on the couch's list ("44+ points"). */
+  /** Its game's name on the couch's lists: its question, short ("More than 44 points?"), so no list can say the opposite of an
+   *  answer (the critique: "You're playing 45+ points" over a No). */
   name: string;
   /** "yesNo" draws Yes and No; "side" the two teams; "person" faces. */
   shape: "yesNo" | "side" | "person";
@@ -88,7 +89,7 @@ export function gameAsks(league: string, f: AskFacts): GameAsk[] {
     out.push({
       id: "total",
       ask: `More than ${moreThan(line)} ${word} in all?`,
-      name: `${moreThan(line) + 1}+ ${word}`,
+      name: `More than ${moreThan(line)} ${word}?`,
       shape: "yesNo",
       answers: [
         { value: "over", label: "Yes" },
@@ -105,7 +106,7 @@ export function gameAsks(league: string, f: AskFacts): GameAsk[] {
     out.push({
       id: `part.${part.id.replace(/[^a-z0-9]/g, "").slice(0, 8)}`,
       ask: `Who scores more in ${part.the}?`,
-      name: part.label,
+      name: `Who scores more in ${part.the}?`,
       shape: "side",
       answers: teams,
       make: { kind: "winner", stat: "score", part: part.part, words: { label: part.label, in: part.in, the: part.the, closes: part.closes } },
@@ -118,7 +119,7 @@ export function gameAsks(league: string, f: AskFacts): GameAsk[] {
     out.push({
       id: `most.${most.stat}`,
       ask: `Most ${most.words}?`,
-      name: `Most ${most.words}`,
+      name: `Most ${most.words}?`,
       shape: "person",
       answers: most.people.map((p) => ({ value: p.id, label: p.name })),
       make: { kind: "most", stat: most.stat, part: null, words: whole },
