@@ -912,7 +912,8 @@ strip's "Pick who stays · Locks Tue 8:00 PM" becomes "Replace Carter · Pick wh
 and the last-watched chapter's "Your GIF" becomes "Add your GIF for … Nobody on the couch has yet" with the bingo card, the stat of the
 week and the season so far (~15 s). The spec's rule (tonight-tune-in-load-spec.md, "sections still reading past their 4 s") is that a
 section still reading keeps its own loading look: the strip and the GIF chip draw a guess instead. Make each keep its loading look (or
-wait for its read) and the journeys pass. The fast server (the cards lane's) hides it. [S · UI]
+wait for its read) and the journeys pass. The fast server (the cards lane's) hides it. The night world adds the timeline's "· Out now"
+(gone at ~12 s), and its load-chat a "Today" divider gone at 16 s (the chat untouched by the review). [S · UI]
 
 **537. The started gate's Yes asks twice when the results are in** (impeccable harden of the third review, 2026-12-18): Your moves'
 "Have you started watching Episode 6? · Yes, see the results" now opens "Watched all of Episode 6?" (every Reveal asks). Someone who has
