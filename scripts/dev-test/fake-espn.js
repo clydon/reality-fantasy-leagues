@@ -14,6 +14,9 @@
 //                                     ESPN's AFL rosters come back), its manager apart (ESPN's `coach`), else 404
 //   GET /apis/site/v2/sports/:sport/:league/teams/:id/schedule          a team's games in that league (only the stage asked, with
 //                                     seasontype), as ESPN's schedule lists them, else 404
+//   GET /apis/site/v2/sports/:sport/:league/teams/:id/statistics        a team's season from its `season` ({ own: { category: { name:
+//                                     value } }, opp: { ... } }), as ESPN's answers it (results.stats.categories, results.opponent),
+//                                     else 404 (the stats panel's season a game)
 //   GET /apis/site/v2/sports/:sport/:league/summary?event=              a game's box score from its `box` (each team's lines) and its
 //                                     line (`odds`, as ESPN's pickcenter), else 404; a replayed game's summary as of its replay
 //                                     clock (below)
@@ -32,7 +35,8 @@
 //
 //   const espn = await require("./fake-espn").start({ teams, leagues, events, seasons });
 //   // teams:   [{ id, name, short, location, abbreviation, league: "baseball/zt-mlb", color?, logo?,
-//   //             roster?: [{ id, name, position, abbr? (its abbreviation: ESPN gives both), headshot?, jersey?, injuries? ([{ status, date }], ESPN's) }] }]
+//   //             roster?: [{ id, name, position, abbr? (its abbreviation: ESPN gives both), headshot?, jersey?, injuries? ([{ status, date }], ESPN's) }],
+//   //             season?: { own: { passing: { totalPointsPerGame: 24.5, ... }, defensive: { sacks: 27 }, ... }, opp: { passing: { ... } } } }]
 //   // leagues: [{ league: "baseball/zt-little", name: "ZT Little League World Series", short? }]
 //   // events:  [{ league, id, at (ISO), home: teamId, away: teamId, state: "pre" | "in" | "post", score?: [home, away], note?,
 //   //             stage?: "pre" | "regular" | "post" (its season's, as ESPN's slug says it; "regular" unless said),
@@ -310,6 +314,12 @@ async function start(opts = {}) {
       // A position as ESPN gives it: its name, and its abbreviation where the roster says one (`abbr`: the recorded NFL season's).
       const athlete = (p) => ({ id: p.id, displayName: p.name, position: { displayName: p.position, ...(p.abbr ? { abbreviation: p.abbr } : {}) }, ...(p.headshot ? { headshot: { href: p.headshot } } : {}), ...(p.jersey ? { jersey: p.jersey } : {}), ...(p.injuries ? { injuries: p.injuries } : {}) });
       return send(200, { athletes: (t.roster || []).map(athlete), coach: [{ id: "1", firstName: "ZT", lastName: "Manager" }] });
+    }
+    if ((m = u.pathname.match(/^\/apis\/site\/v2\/sports\/([^/]+)\/([^/]+)\/teams\/([^/]+)\/statistics$/))) {
+      const t = teamOf(decodeURIComponent(m[3]), `${m[1]}/${m[2]}`);
+      if (!t || t.league !== `${m[1]}/${m[2]}` || !t.season) return send(404, { code: 404 });
+      const cats = (o) => Object.entries(o || {}).map(([name, stats]) => ({ name, displayName: name, stats: Object.entries(stats).map(([n, v]) => ({ name: n, displayName: n, value: v, displayValue: String(v) })) }));
+      return send(200, { team: { id: t.id, displayName: t.name }, season: { year: new Date().getUTCFullYear(), type: 2 }, results: { stats: { categories: cats(t.season.own) }, opponent: cats(t.season.opp) } });
     }
     if ((m = u.pathname.match(/^\/apis\/site\/v2\/sports\/([^/]+)\/([^/]+)\/summary$/))) {
       // `summary(league, event)`: the caller's own summary for a game (E3's sports tape: the recorded one as of its clock), else on.

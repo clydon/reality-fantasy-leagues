@@ -1,4 +1,5 @@
 import type { ProjectedPlayer } from "./projections";
+import type { TeamSeason } from "./season-averages";
 // A game's matchup for someone picking a winner (docs/design-round/week-pickem-journey.md; the user, 2026-12-06: "matchups have some
 // expandable stats; their record, past games, anyone hurt"): the line and total, each side's record, home or away record, last five
 // results, points a game and who's hurt, and their meetings this season. Pure: the server's read (src/lib/server/sports/pick-matchup.ts)
@@ -27,6 +28,7 @@ export interface MatchupRosterPlayer {
   position: string | null;
   /** Their headshot, when the roster has one (a face goes with the name). */
   photo?: string | null;
+  jersey?: string | null;
   injury: { code: string; status: string } | null;
 }
 
@@ -35,6 +37,8 @@ export interface MatchupSideIn {
   short: string;
   games: MatchupScheduleGame[];
   roster: MatchupRosterPlayer[] | null;
+  /** Its season a game (the team statistics read), when the provider has it. */
+  season?: TeamSeason | null;
 }
 
 export interface MatchupResult {
@@ -73,6 +77,21 @@ export interface MatchupSide {
   hurt: MatchupHurt[];
   /** Whether a roster was read (an empty `hurt` then means nobody listed, not unknown). */
   rosterKnown: boolean;
+  /** The whole roster, the sport's positions in order then by name (the stats panel's roster, a tap away); empty when unread. */
+  roster: MatchupPlayer[];
+  /** Its season a game (season-averages.ts), or null without one. */
+  season: TeamSeason | null;
+}
+
+/** A player on a side's roster as the roster sheet shows them: face, surname and number, position, and an injury's code and words. */
+export interface MatchupPlayer {
+  id: string;
+  name: string;
+  position: string | null;
+  photo: string | null;
+  jersey: string | null;
+  code: string | null;
+  status: string | null;
 }
 
 export interface PickMatchup {
@@ -144,6 +163,10 @@ export function pickMatchup(event: string, away: MatchupSideIn, home: MatchupSid
       points: season.length ? { scored: Math.round((sums.f / season.length) * 10) / 10, allowed: Math.round((sums.a / season.length) * 10) / 10 } : null,
       hurt,
       rosterKnown: s.roster !== null,
+      roster: (s.roster ?? [])
+        .map((p) => ({ id: p.id, name: p.name, position: p.position, photo: p.photo ?? null, jersey: p.jersey ?? null, code: p.injury?.code ?? null, status: p.injury?.status ?? null }))
+        .sort((a, b) => rank(a.position) - rank(b.position) || a.name.localeCompare(b.name)),
+      season: s.season ?? null,
     };
   };
   const meetings = finals(away.games)

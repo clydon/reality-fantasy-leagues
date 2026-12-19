@@ -8,6 +8,7 @@
 import type { StoredFinal, StoredPlay } from "@/lib/sports/final";
 import type { LeagueCalendar } from "@/lib/sports/slate";
 import type { Standings } from "@/lib/sports/standings";
+import type { TeamSeason } from "@/lib/sports/season-averages";
 
 /** A league as the provider names it. `id` is the provider's own handle for it (ESPN's "baseball/mlb"). */
 export interface League {
@@ -297,6 +298,9 @@ export interface SportsProvider {
    * screen opens, cached hours (cache.ts), never polled. A provider without league-wide numbers leaves it out.
    */
   leaders?(league: string): Promise<LeagueLeaders | null>;
+  /** A team's season a game (the stats panel: src/lib/sports/season-averages.ts): its own numbers and what its opponents did against
+   *  it, read when a matchup opens, cached hours (cache.ts). A provider without them leaves it out. */
+  teamSeason?(league: string, team: string): Promise<TeamSeason | null>;
   /** A player's games this regular season (1.2: the person's page, form first), oldest first, in the sport's keys; null for none. */
   gameLog?(league: string, athlete: string): Promise<LoggedLine[] | null>;
 }

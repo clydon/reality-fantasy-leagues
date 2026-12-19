@@ -3,6 +3,7 @@ import { readOdds, type EspnOdds } from "@/lib/sports/matchup";
 import { FieldSport, LiveEvent, TeamSport, feedOf, idOf, sportOf, storedCard, storedField, storedGame, str, type BoutAnswer, type BoutSport, type EspnSummary, type EventFeed, type FieldAnswer, type Play, type StoredCard, type StoredField } from "@/lib/sports";
 import type { CalendarStage, CalendarWeek, LeagueCalendar } from "@/lib/sports/slate";
 import { INJURY_CODES } from "@/lib/sports/live-status";
+import { readTeamSeason } from "@/lib/sports/season-averages";
 import type { StandingEntry, StandingGroup, Standings, StatKey } from "@/lib/sports/standings";
 import type { LeaderField, SportLeaders } from "@/lib/sports/leaders";
 import { SportsUnavailable, type LeagueName, type LeagueTeams, type BoxScore, type Called, type Competitor, type EventState, type Found, type Injury, type League, type LeagueLeaders, type LeaderPerson, type LoggedLine, type Person, type RosterPlayer, type SeasonLine, type SeasonStage, type SportsEvent, type SportsProvider, type StatTable, type Team } from "./types";
@@ -852,6 +853,11 @@ export function espn(base?: string): SportsProvider {
     async roster(league, team) {
       const raw = await get<Parameters<typeof readRoster>[0]>(`${site}/apis/site/v2/sports/${path(league)}/teams/${encodeURIComponent(team)}/roster`);
       return raw ? readRoster(raw) : null;
+    },
+    // ~90 KB raw (every category, the opponents' too), read to the ~1 KB the stats panel's rows read.
+    async teamSeason(league, team) {
+      const raw = await get(`${site}/apis/site/v2/sports/${path(league)}/teams/${encodeURIComponent(team)}/statistics`);
+      return raw ? readTeamSeason(raw) : null;
     },
     async boxScore(league, event) {
       return readBoxScore(await get(`${site}/apis/site/v2/sports/${path(league)}/summary?event=${encodeURIComponent(event)}`));

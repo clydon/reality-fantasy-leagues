@@ -23,6 +23,7 @@ import { SportsUnavailable, type SportsEvent, type SportsProvider } from "./type
 //   a league's leaders   3 hours (every player's season in the sport's keys: the NFL's ~200 KB, from ~25 MB raw over three asks);
 //                        the answer before it kept a week as leaders-before (docs/PLAN-player-stats.md: a hidden game's numbers)
 //   a player's game log  3 hours (a few KB)
+//   a team's season      12 hours (its numbers a game: the stats panel)
 // When the provider doesn't answer (SportsUnavailable), an answer past its time is served instead (stale beats nothing); with
 // none, the caller sees the error. A broken cache (the table missing, the database slow) never breaks a call: it just asks.
 // Rows past their time for a week are pruned by the daily listings job (pruneSportsCache).
@@ -142,6 +143,8 @@ export function withCache(p: SportsProvider, opts: { prefix?: string; db?: Query
           },
         }
       : {}),
+    // The stats panel's season a game (~1 KB a team): 12 hours (a week's games move it once).
+    ...(p.teamSeason ? { teamSeason: (league: string, team: string) => cached(key("team-season", league, team), async () => (await p.teamSeason!(league, team)) ?? null, (s) => (s ? 12 * HOUR : HOUR), at()) } : {}),
     // 1.2: a player's game log, 3 hours (a few KB).
     ...(p.gameLog ? { gameLog: (league: string, athlete: string) => cached(key("gamelog", league, athlete), async () => (await p.gameLog!(league, athlete)) ?? null, () => 3 * HOUR, at()) } : {}),
   };

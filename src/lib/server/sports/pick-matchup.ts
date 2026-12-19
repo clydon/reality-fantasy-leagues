@@ -25,11 +25,14 @@ export async function readPickMatchup(league: string, event: string, away: strin
   const roster = (team: string): Promise<MatchupRosterPlayer[] | null> =>
     p
       .roster(league, team)
-      .then((r) => (r ? r.map((x) => ({ id: x.id, name: x.name, position: x.position ?? null, photo: x.headshot ?? null, injury: x.injury ? { code: x.injury.code, status: x.injury.status } : null })) : null))
+      .then((r) => (r ? r.map((x) => ({ id: x.id, name: x.name, position: x.position ?? null, photo: x.headshot ?? null, jersey: x.jersey ?? null, injury: x.injury ? { code: x.injury.code, status: x.injury.status } : null })) : null))
       .catch(() => null);
-  const [sa, sh, ra, rh, odds] = await Promise.all([teamSchedule(league, away, { providers }), teamSchedule(league, home, { providers }), roster(away), roster(home), oddsOf(league, event).catch(() => null)]);
+  // Each side's season a game (the stats panel's before kickoff: season-averages.ts), where the provider keeps them.
+  const season = (team: string) => (p.teamSeason ? p.teamSeason(league, team).catch(() => null) : Promise.resolve(null));
+  const [sa, sh, ra, rh, odds, va, vh] = await Promise.all([teamSchedule(league, away, { providers }), teamSchedule(league, home, { providers }), roster(away), roster(home), oddsOf(league, event).catch(() => null), season(away), season(home)]);
   if (!sa || !sh) return null;
-  const sideIn = (s: NonNullable<typeof sa>, r: MatchupRosterPlayer[] | null) => ({
+  const sideIn = (s: NonNullable<typeof sa>, r: MatchupRosterPlayer[] | null, v: Awaited<ReturnType<typeof season>>) => ({
+    season: v,
     id: s.team.id,
     short: s.team.short,
     games: s.games.map((g) => ({ id: g.id, at: g.at, stage: g.stage ?? null, home: g.home, opponent: g.opponent ? { id: g.opponent.id, short: g.opponent.short, abbreviation: g.opponent.abbreviation, color: g.opponent.color } : null, score: g.score, result: g.result, final: g.final, calledOff: g.calledOff })),
@@ -41,5 +44,5 @@ export async function readPickMatchup(league: string, event: string, away: strin
   const at = sa.games.find((g) => g.id === event)?.at ?? sh.games.find((g) => g.id === event)?.at ?? null;
   const rows = await gameWeekRows(league, at ? new Date(at) : null, providers).catch(() => null);
   const players = rows ? playersOf(rows, [sa.team, sh.team]) : [];
-  return { ...pickMatchup(event, sideIn(sa, ra), sideIn(sh, rh), line, positions), players };
+  return { ...pickMatchup(event, sideIn(sa, ra, va), sideIn(sh, rh, vh), line, positions), players };
 }

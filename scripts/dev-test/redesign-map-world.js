@@ -87,11 +87,38 @@ function person(team, pos) {
 }
 /** The stand-in's football teams with their three leaders on the roster (pickem-week-world's `teams`). */
 const withLeaders = (teams) => teams.map((t) => (t.league === FB ? { ...t, roster: [...(t.roster ?? []), ...["QB", "RB", "WR"].map((p) => ({ ...person(t.id, p), abbr: p }))] } : t));
+/** A football team's season going into Week 12 (11 games: the stats panel's season a game, fake-espn.js `season`), made up from its
+ *  id so a check reads the same numbers every run: ESPN's names in ESPN's categories, its opponents' too, in a real season's ranges. */
+const GAMES = 11;
+function seasonOf(id) {
+  const span = (k, lo, hi, dp = 1) => Math.round((lo + ((mix(`${id}:${k}`) % 1000) / 1000) * (hi - lo)) * 10 ** dp) / 10 ** dp;
+  const pass = span("pass", 180, 270);
+  const rush = span("rush", 88, 152);
+  return {
+    own: {
+      passing: { totalPointsPerGame: span("pts", 16.5, 29.5), yardsPerGame: Math.round((pass + rush) * 10) / 10, netPassingYardsPerGame: pass, teamGamesPlayed: GAMES },
+      rushing: { rushingYardsPerGame: rush },
+      miscellaneous: {
+        firstDowns: Math.round(span("fd", 16.5, 23.5) * GAMES),
+        thirdDownConvPct: span("3rd", 32, 49, 2),
+        redzoneTouchdownPct: span("rz", 44, 70, 2),
+        possessionTimeSeconds: Math.round(span("top", 27.2, 32.8) * 60 * GAMES),
+        totalTakeaways: span("tk", 7, 22, 0),
+        totalGiveaways: span("gv", 6, 20, 0),
+        totalPenalties: Math.round(span("pen", 4.8, 8.2) * GAMES),
+        totalPenaltyYards: Math.round(span("peny", 38, 66) * GAMES),
+      },
+      defensive: { sacks: span("sk", 14, 40, 0) },
+    },
+    opp: { passing: { totalPointsPerGame: span("opts", 16.5, 28.5), yardsPerGame: span("oyds", 290, 385) } },
+  };
+}
+const withSeason = (teams) => teams.map((t) => (t.league === FB ? { ...t, season: seasonOf(t.id) } : t));
 
 async function up(pool, o = {}) {
   if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(DB)) throw new Error("redesign-map-world runs against a local database only");
   // Production's pictures every time (real-pictures.js: the real teams, players and logos, made-up faces, the league's art).
-  const w = await pw.up(pool, { pictures: rp.load, fixture: true, teams: (t) => rp.dressTeams(withLeaders(t)), events: rp.dressEvents, leagues: rp.dressLeagues });
+  const w = await pw.up(pool, { pictures: rp.load, fixture: true, teams: (t) => rp.dressTeams(withSeason(withLeaders(t))), events: rp.dressEvents, leagues: rp.dressLeagues });
   const notes = [];
   // The season's leaders going in, on every game still to come (a most's answers are read from them as the first one is made).
   dressMatchups(w.espn.events);
