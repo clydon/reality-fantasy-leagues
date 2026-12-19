@@ -50,7 +50,8 @@ import { finishWords, howWonWords, poolSeatsOf } from "@/lib/game/pool-words";
 // revealed early has its final scores, "So far last night +14 > Final +22", who added what this morning, and the table
 // moving from where it stood that night (show_follows.early_night). Nothing new to spoil: who went home was seen already.
 
-let asked: { n: number; replay: boolean } | null = null;
+/** The reveal asked for by a tap; `over`, the episode of the link it moves on from (askNext). */
+let asked: { n: number; replay: boolean; over?: number } | null = null;
 
 // A reveal left before its end (the phone's back, a closed page: BACKLOG 291): kept in this browser so Tonight can offer it again
 // (LeftRevealRow), until it's watched or set aside. Skip isn't leaving: it goes to the end. A per-viewer convenience: lost, nothing
@@ -87,28 +88,16 @@ export function useLeftReveal(seasonId: string): [number | null, () => void] {
 }
 const listeners = new Set<() => void>();
 
-function ask(n: number, replay = false) {
-  asked = { n, replay };
+function ask(n: number, replay = false, over?: number) {
+  asked = { n, replay, over };
   listeners.forEach((l) => l());
 }
 
-/** A link's reveal answered Yes (RevealScreen's ask): the address says so, as an answered Reveal's link does (paths.reveal `watched`). */
-function sayWatched() {
-  const url = new URL(window.location.href);
-  url.searchParams.set("watched", "1");
-  window.history.replaceState(window.history.state, "", url);
-}
-const watchedSaid = () => new URL(window.location.href).searchParams.get("watched") === "1";
-
-/** The next one, in the same place (the reveal's end): by a tap, so the episode of a link that opened it (still in the address, and a
- *  link's comes first) gives way. Before, a reveal opened by a link stayed on its episode when the next was tapped. */
+/** The next one, in the same place (the reveal's end): over the episode of a link that opened it, which otherwise comes first (a reveal
+ *  opened by a link stayed on its episode when the next was tapped). Kept here, not in the address: Next writes its own address back over
+ *  one changed under it as the reveal's reads come in. */
 function askNext(n: number) {
-  const url = new URL(window.location.href);
-  if (url.searchParams.has("ep")) {
-    url.searchParams.delete("ep");
-    window.history.replaceState(window.history.state, "", url);
-  }
-  ask(n);
+  ask(n, false, Number(new URL(window.location.href).searchParams.get("ep")) || undefined);
 }
 
 /** Opens the reveal of episode `n`; `replay` (Episodes' Replay the reveal: the user, 2026-11-02) plays one you've seen again and
@@ -179,15 +168,22 @@ export function headline(r: SeasonReveal): string {
 export function RevealScreen({ show, seasonId }: { show: ShowData; seasonId: string }) {
   const page = usePushedPage("reveal", ["ep", "watched"]);
   const params = useSearchParams();
-  const linked = Number(params.get("ep")) || null;
   const tapped = useAsked();
+  // A link's episode, unless a tap since moved on from it (askNext).
+  const linkEp = Number(params.get("ep")) || null;
+  const linked = linkEp != null && tapped?.over === linkEp ? null : linkEp;
+  // Closed, a link to that episode is a link to it again.
+  useEffect(() => {
+    if (!page.open && asked?.over != null) asked = { ...asked, over: undefined };
+  }, [page.open]);
   // A link's episode first: an earlier tap's is still in `asked`.
   const n = linked ?? tapped?.n ?? show.episodes?.reveal?.episode ?? null;
   const replay = !linked && !!tapped?.replay;
   // Every Reveal asks first (BACKLOG 524), and the reveal writes as it opens: a link straight to an episode you haven't seen (Home's
   // plate, a push, anything that didn't ask) asks here before it plays; one whose Reveal asked already (its link says `watched`, or a
-  // tap through openReveal, which leaves no `ep` in the address) plays. Nothing plays until the show's read says where you are.
-  const fromLink = page.open && linked != null && !replay && params.get("watched") !== "1";
+  // tap through openReveal, which leaves no `ep` in the address; this ask's own Yes, kept as a tap's is) plays. Nothing plays until the
+  // show's read says where you are.
+  const fromLink = page.open && linked != null && !replay && params.get("watched") !== "1" && tapped?.n !== linked;
   const whereKnown = show.known && (!!show.space || !!show.error);
   const unasked = fromLink && (!whereKnown || linked > (show.seenThrough ?? 0));
   // Until it's answered the reveal isn't up: Tonight under it, then the ask over Tonight.
@@ -208,7 +204,15 @@ export function RevealScreen({ show, seasonId }: { show: ShowData; seasonId: str
       {up && n != null && <Broadcast key={`${n}${replay ? "-again" : ""}`} show={show} seasonId={seasonId} n={n} replay={replay} onClose={page.close} />}
       {/* Its Yes plays it (the address says so before the ask closes); Not yet, or Back, closes the reveal with nothing written. */}
       {unasked && whereKnown && linked != null && (
-        <WatchedSheet open onOpenChange={(o) => !o && !watchedSaid() && page.close()} show={show} seasonId={seasonId} n={linked} play={show.plays} onReveal={sayWatched} />
+        <WatchedSheet
+          open
+          onOpenChange={(o) => !o && asked?.n !== linked && page.close()}
+          show={show}
+          seasonId={seasonId}
+          n={linked}
+          play={show.plays}
+          onReveal={() => ask(linked)}
+        />
       )}
     </div>,
     document.body

@@ -264,10 +264,22 @@ async function everyOtherWay(pool) {
         await next.click();
         await asksFirst("the reveal's own Reveal Episode 5", 5, { inReveal: true });
         check(await next.isVisible().catch(() => false), "its Not yet: back on the reveal's end");
+        // Its Yes plays Ep 5 in the same place, once (a reveal opened by a link moves on: it stayed on the link's episode).
+        await next.click();
+        await sheetOf(5).waitFor({ timeout: 10000 });
+        await b.page.locator("[data-watched-yes]").first().click();
+        const on5 = await b.page.waitForFunction(() => !document.querySelector('[data-reveal-next="5"]') && !!document.querySelector('[aria-label="The reveal"] [data-beat]'), null, { timeout: 30000 }).then(() => true, () => false);
+        await b.page.waitForTimeout(2500);
+        check(on5 && writes.length === 1 && (await where(sam)) === "5,5,5|5", "its Yes plays Ep 5's reveal in place, one write", { writes, now: await where(sam) });
       } else check(false, "the reveal of Ep 4 ends on Reveal Episode 5");
     } else check(false, "the pool's page says Reveal Episode 4 first");
 
-    // The watch along's end: its "Reveal Episode 5" asks (sam has seen 4 now; 5's results are in).
+    // Back to Ep 4 for what's left (sam's marks only: his seat isn't a late joiner's, so nothing else moved).
+    await b.page.goto(b.BASE + `/show/${sid}/games`, { waitUntil: "load" });
+    await pool.query("UPDATE league_memberships SET results_seen_through = 4 WHERE league_id = ANY($1::uuid[]) AND user_id = $2", [ids, sam]);
+    await pool.query("UPDATE show_follows SET seen_through = 4, early_seen = NULL WHERE user_id = $1 AND season_id = $2", [sam, sid]);
+
+    // The watch along's end: its "Reveal Episode 5" asks (sam has seen 4; 5's results are in).
     writes.length = 0;
     await b.page.goto(b.BASE + `/show/${sid}/tonight?page=watch&ep=5`, { waitUntil: "load" });
     const begin = b.page.locator('[data-watch-along] [data-start="stream"]').first();
@@ -280,6 +292,17 @@ async function everyOtherWay(pool) {
       await b.page.locator("[data-watch-reveal]").click();
       await asksFirst("the watch along's Reveal Episode 5", 5);
     } else check(false, "the watch along opens on Episode 5");
+
+    // A link's ask answered Yes: the reveal plays there, once.
+    writes.length = 0;
+    await b.page.goto(b.BASE + `/show/${sid}/tonight?page=reveal&ep=5`, { waitUntil: "load" });
+    if (await sheetOf(5).waitFor({ timeout: 30000 }).then(() => true, () => false)) {
+      await b.page.waitForTimeout(600);
+      await b.page.locator("[data-watched-yes]").first().click();
+      const plays = await b.page.locator('[aria-label="The reveal"] [data-beat]').first().waitFor({ timeout: 30000 }).then(() => true, () => false);
+      await b.page.waitForTimeout(2500);
+      check(plays && (await overlayUp()) && !(await sheetOf(5).isVisible().catch(() => false)) && writes.length === 1 && (await where(sam)) === "5,5,5|5", "a link's Yes plays Ep 5's reveal, one write", { plays, writes, now: await where(sam) });
+    } else check(false, "a link to Ep 5's reveal asks");
   } finally {
     await b.close();
   }
