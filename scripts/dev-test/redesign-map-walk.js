@@ -281,6 +281,7 @@ const ROUTES = {
       { id: "fill", say: "Tap Pick the likely winners (joins with them)", do: async (c) => { await c.tap(c.p.locator("[data-slate-fill]").first()); await c.p.waitForTimeout(1500); } },
       { id: "fill-undo", say: "Tap Undo (the picks and the seat go)", do: async (c) => { await c.p.waitForTimeout(400); await c.tap(c.p.getByRole("button", { name: /^Undo$/ }).first()); await c.p.waitForTimeout(2500); } },
       { id: "live", say: "The feed's door: the live Eagles at Jets, in no game", do: (c) => c.goto(`/league/football/zt-scf/game/${E.EJ}`) },
+      { id: "show-join", say: "Home, Play, then a show's game in Join in (its join sheet)", do: async (c) => { await c.home(); await c.tap(c.p.locator("[data-top-start]").first()); await c.tap(c.p.locator("[data-play-game]").nth(1)); } },
     ],
   },
   s: {
