@@ -2476,6 +2476,8 @@ export interface ScoreAdd {
   amount?: number;
   /** Who went home at a vote: which vote of the night, and nobody (no `people`). */
   vote?: number;
+  /** A one-answer moment's: which time tonight (a finale's 2nd immunity: BACKLOG 569); the first by default. */
+  nth?: number;
   nobody?: boolean;
   at: number;
   mode?: WatchMode;

@@ -8,6 +8,7 @@ import { groupColors } from "./desk-cast";
 import { colourInName } from "@/lib/game/group-colour.js";
 import { phaseRanges } from "@/lib/game/formats/rulebook-compile.js";
 import { groupsAt, scoreBook, waysOf } from "./live-results";
+import { scheduleOf } from "./phase-starts";
 import { watchAccess } from "./watch-along";
 
 // Score it for an episode (docs/PLAN-community-scoring.md slice 3; the designs: Round 2f's universal tap-through and Round 2l's
@@ -32,6 +33,33 @@ export interface ScoreIt {
   phases: string[];
   /** The rulebook's ways out by id (a quit, a medical exit): Other moments lists them last. */
   waysOut: string[];
+  /**
+   * The entries this episode likely has two of (BACKLOG 569): on its season's finale, a one-person moment research gave two people
+   * on an earlier season's finale of this show (Survivor's two immunity challenges). Score it then leads with Another and the stages
+   * row shows a second tile once the first is seen; anywhere else adding and fixing are equal choices.
+   */
+  twice: string[];
+}
+
+/** One answer, one person: the stages whose second time tonight is a second winner (a group's win or a pick of N isn't). */
+const ONE_PERSON = new Set(["one", "faceOff", "order", "save"]);
+
+async function twiceOn(seasonId: string, n: number, shapes: EntryShapes, events: Record<string, string>): Promise<string[]> {
+  const schedule = await scheduleOf(seasonId).catch(() => undefined);
+  if (!schedule?.episodeCount || n !== schedule.episodeCount) return [];
+  const { rows } = await pool.query<{ event_type: string }>(
+    `WITH fin AS (
+       SELECT d.season_id, max(d.episode_number) AS ep FROM season_decisions d JOIN show_seasons s ON s.id = d.season_id
+        WHERE s.show_id = (SELECT show_id FROM show_seasons WHERE id = $1) AND d.season_id <> $1 AND d.status = 'accepted'
+        GROUP BY d.season_id)
+     SELECT DISTINCT x.event_type FROM (
+       SELECT d.season_id, d.event_type FROM fin JOIN season_decisions d ON d.season_id = fin.season_id AND d.episode_number = fin.ep
+        WHERE d.kind = 'event' AND d.status = 'accepted' AND d.event_type IS NOT NULL
+        GROUP BY d.season_id, d.event_type HAVING count(DISTINCT d.castaway_name) >= 2) x`,
+    [seasonId]
+  );
+  const types = new Set(rows.map((r) => r.event_type));
+  return shapes.segments.flatMap((g) => g.entries).filter((e) => ONE_PERSON.has(e.type) && e.moments[0] && types.has(events[e.moments[0]] || e.moments[0])).map((e) => e.key);
 }
 
 export async function scoreItFor(user: SessionUser, seasonId: string, couchId: string | null, nIn: unknown, now = new Date()): Promise<ScoreIt> {
@@ -75,8 +103,9 @@ export async function scoreItFor(user: SessionUser, seasonId: string, couchId: s
   const groups = [...new Set(cast.map((c) => c.group).filter((g): g is string => !!g))].map((name) => ({ name, color: colors.get(name.toLowerCase()) ?? colourInName(name) }));
   const c = blocks.cast;
   const word = c?.groups?.singular ?? null;
+  const shapes = entryShapes(blocks);
   return {
-    shapes: entryShapes(blocks),
+    shapes,
     labels: { ...labels, ...Object.fromEntries(waysOf(book).map((w) => [w.id, w.name])) },
     events,
     words: { person: c?.singular ?? "person", people: c?.plural ?? "people", group: word, groups: word ? `${word}s` : null },
@@ -87,5 +116,6 @@ export async function scoreItFor(user: SessionUser, seasonId: string, couchId: s
       .filter(([, r]) => !!r && r.from <= n && (r.until == null || n <= r.until))
       .map(([id]) => id),
     waysOut: waysOf(book).map((w) => w.id),
+    twice: await twiceOn(seasonId, n, shapes, events),
   };
 }

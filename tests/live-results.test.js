@@ -148,6 +148,17 @@ test("the draft standings: the engine's own scoring of a copy with the counting 
   const cried = (id, at) => result(id, { entry: "cried", moment: "individualImmunity", slot: null, units: 1, people: ["Cast B"], taps: [tap("ann", at, at)] });
   const twice = L.draftStandings(s, 1, [cried("c1", 5 * MIN), cried("c2", 15 * MIN)]).rows;
   assert.equal(total(twice, "p1"), total(before, "p1") + 2 * per);
+  // A finale's two immunity challenges (BACKLOG 569): one answer each time, so both winners count, and one person winning both
+  // counts twice; a fix at the same time tonight is still a split, the most recently confirmed counting.
+  const imm = (id, who, nth, at, by = "ann") => result(id, { slot: nth > 1 ? `immunity:won:${nth}` : "immunity:won", people: [who], taps: [tap(by, at, at)] });
+  const two = L.draftStandings(s, 1, [imm("i1", "Cast A", 1, 20 * MIN), imm("i2", "Cast D", 2, 40 * MIN)]).rows;
+  assert.equal(total(two, "p1"), total(before, "p1") + per, "the 1st immunity's winner");
+  assert.equal(total(two, "p2"), total(before, "p2") + per, "and the 2nd's: both count");
+  const both = L.draftStandings(s, 1, [imm("i1", "Cast A", 1, 20 * MIN), imm("i2", "Cast A", 2, 40 * MIN)]).rows;
+  assert.equal(total(both, "p1"), total(before, "p1") + 2 * per, "one person winning both: twice");
+  const fixed = L.draftStandings(s, 1, [imm("i1", "Cast A", 1, 20 * MIN), imm("i3", "Cast D", 1, 21 * MIN, "bo")]).rows;
+  assert.equal(total(fixed, "p1"), total(before, "p1"), "replaced: the first no longer counts");
+  assert.equal(total(fixed, "p2"), total(before, "p2") + per);
   // Once the episode has research's results, the draft is research's own.
   const done = league();
   StateLogic.addElimination(done, "ep1", "e", "Voted out", null);

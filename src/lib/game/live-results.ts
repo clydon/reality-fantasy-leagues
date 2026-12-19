@@ -84,7 +84,8 @@ export function sameResult(a: ResultKey, b: ResultKey): boolean {
  */
 export type Wants = "none" | "oneOrNone" | "one" | "any" | "exactly" | "group" | "groupOrOne" | "member" | "whom" | "votes" | "amount" | "out";
 
-/** The most votes a night: Score it numbers each vote-out of the night (the first, the second...), one answer each. */
+/** The most of one stage a night: Score it numbers each vote-out of the night (the first, the second...), and each win of a
+ *  one-answer moment (a finale's two immunity challenges: BACKLOG 569), one answer each. */
 export const VOTES_A_NIGHT = 9;
 /** Who went home at a vote has one answer per vote of the night: the first's slot is `${entry}:out`, a later one's `${entry}:out:2`. */
 export const outSlot = (entry: string, vote = 1) => `${entry}:out${vote > 1 ? `:${vote}` : ""}`;
@@ -92,6 +93,18 @@ export const outSlot = (entry: string, vote = 1) => `${entry}:out${vote > 1 ? `:
 export function voteOfSlot(slot: string | null | undefined): number | null {
   const m = /:out(?::(\d+))?$/.exec(slot ?? "");
   return m ? Number(m[1] ?? 1) : null;
+}
+/**
+ * A one-answer moment has one answer per time it happens tonight (BACKLOG 569: the finale's two immunity challenges), as the vote
+ * does: the first's slot is `${entry}:${moment}` (the slot it always had), a later one's `${entry}:${moment}:2`.
+ */
+export const momentSlot = (entry: string, moment: string, nth = 1) => `${entry}:${moment}${nth > 1 ? `:${nth}` : ""}`;
+/** Which of the night a one-answer slot is (1 for the first): a vote's or a moment's. */
+export function nthOfSlot(slot: string | null | undefined): number {
+  const vote = voteOfSlot(slot);
+  if (vote != null) return vote;
+  const m = /^[^:]+:[^:]+:(\d+)$/.exec(slot ?? "");
+  return m ? Number(m[1]) : 1;
 }
 
 /** What an add records, from its Score it entry, before its names are checked against the cast. */
@@ -123,7 +136,7 @@ export function liveRecord(
   shapes: EntryShapes,
   aliases: { events?: Record<string, string>; exits?: Record<string, string> } | null | undefined,
   waysOut: { id: string; name: string }[],
-  body: { entry?: unknown; moment?: unknown; out?: unknown; vote?: unknown }
+  body: { entry?: unknown; moment?: unknown; out?: unknown; vote?: unknown; nth?: unknown }
 ): { record: LiveRecord } | { error: [number, string] } {
   const all = [...shapes.segments.flatMap((s) => s.entries.map((e) => ({ e, segment: s.id as string | null }))), ...shapes.anyTime.map((e) => ({ e, segment: null as string | null }))];
   const found = all.find((x) => x.e.key === body.entry);
@@ -157,9 +170,12 @@ export function liveRecord(
   if (!moment) return { error: [400, "That isn't one of its moments"] };
   const wants: Wants | undefined = e.type === "group" ? (e.orOne ? "groupOrOne" : "group") : WANTS[e.type];
   if (!wants) return { error: [409, "That one can't be scored live yet"] };
+  // A one-answer moment's: one answer for each time it happens tonight (`nth`, the first by default): BACKLOG 569.
+  const nth = body.nth === undefined || body.nth === null ? 1 : Number(body.nth);
+  if (ONE_ANSWER.has(e.type) && (!Number.isInteger(nth) || nth < 1 || nth > VOTES_A_NIGHT)) return { error: [400, `nth: which time tonight, 1 to ${VOTES_A_NIGHT}`] };
   return record({
     kind: "event", moment: ev(moment), wants, ...(e.type === "exactly" ? { count: e.count } : {}),
-    slot: ONE_ANSWER.has(e.type) || e.type === "amount" ? `${e.key}:${moment}` : null, slotByPerson: e.type === "amount", eachTime: EACH_TIME.has(e.type),
+    slot: ONE_ANSWER.has(e.type) ? momentSlot(e.key, moment, nth) : e.type === "amount" ? `${e.key}:${moment}` : null, slotByPerson: e.type === "amount", eachTime: EACH_TIME.has(e.type),
   });
 }
 
@@ -382,22 +398,24 @@ export interface Outcome {
   moment: string | null;
   /** An elimination's: its way out, in the words results carry ("Voted Out"). */
   method: string | null;
-  /** One answer per vote of the night (who went home at a vote), else one answer a night. */
+  /** Who went home at a vote (an elimination), else a moment's winner. Either way one answer each time it happens tonight. */
   byVote: boolean;
+  /** How many people one answer names: a pick of N's N, a group's win 0 (its members, by group), else 1. */
+  per: number;
 }
 
 /** A stage's outcome from one of Score it's entries: a vote's is who went home; a face-off's and the rest, who won it (its first moment). */
 export function outcomeOf(
-  e: { key: string; type: string; moments: string[]; wayOut?: string[] },
+  e: { key: string; type: string; moments: string[]; wayOut?: string[]; count?: number },
   aliases: { events?: Record<string, string>; exits?: Record<string, string> } | null | undefined,
   waysOut: { id: string; name: string }[]
 ): Outcome {
   if (e.type === "votes" && e.wayOut?.length) {
     const id = e.wayOut[0];
-    return { entry: e.key, kind: "elimination", moment: null, method: aliases?.exits?.[id] || waysOut.find((w) => w.id === id)?.name || id, byVote: true };
+    return { entry: e.key, kind: "elimination", moment: null, method: aliases?.exits?.[id] || waysOut.find((w) => w.id === id)?.name || id, byVote: true, per: 1 };
   }
   const m = e.moments[0] ?? e.key;
-  return { entry: e.key, kind: "event", moment: aliases?.events?.[m] || m, method: null, byVote: false };
+  return { entry: e.key, kind: "event", moment: aliases?.events?.[m] || m, method: null, byVote: false, per: e.type === "exactly" ? (e.count ?? 2) : e.type === "group" ? 0 : 1 };
 }
 
 /** A result Score it by stage can show you: one the couch scored that has reached you, or one of research's, known but untimed. */
@@ -431,7 +449,9 @@ export function inOrder<T>(xs: T[], timeOf: (x: T) => number | null): T[] {
  * earliest; covered until you've opened it), else research's, the first it has that no result on the couch gives (in its order).
  * A mark later than your moment never shows (it hasn't reached you, and research's result it gives waits for it), and nothing
  * here counts how many: a double at one vote is one result with two people. Research's own: at most as many votes as it has
- * people out (a night with nobody out, one), and one answer for any other stage. Research's result someone outside your couch
+ * people out (a night with nobody out, one), and for any other stage as many as it has answers (a finale's two immunity winners:
+ * BACKLOG 569; a group's win one a group). `vote` is which time tonight it asks of any stage, and `done` says you've answered one
+ * already. Research's result someone outside your couch
  * timed (`timeOf`, W6) reaches you as their mark would, 30 s past it, in the order the marks put it (inOrder), and a double
  * they marked at one vote shows both; one nobody timed is yours to time at any moment.
  */
@@ -455,18 +475,20 @@ export function stageKnown(args: {
   const seenBefore = new Set([...viewer.revealed, ...results.filter(mine).map((r) => r.id)]);
   const seen = reaching(results, viewer, research, answered, seenBefore, ctx);
   const byId = new Map(results.map((r) => [r.id, r]));
-  const voteOf = (r: LiveResult) => (outcome.byVote ? (voteOfSlot(r.slot) ?? 1) : 1);
-  // The vote you're on: the first you haven't answered yourself.
+  // Which time tonight a result answers: the vote's, or a moment's (BACKLOG 569: Immunity 1 and Immunity 2 as Vote 1 and Vote 2).
+  const voteOf = (r: LiveResult) => nthOfSlot(r.slot);
+  // The one you're on: the first you haven't answered yourself. Answered one or more and nothing known at the next: done (the
+  // sheet then asks whether there was another or yours needs fixing, never assuming either).
   const yours = new Set(seen.filter((s) => s.mine).map((s) => voteOf(byId.get(s.id)!)));
   let vote = 1;
   while (yours.has(vote)) vote++;
-  if (!outcome.byVote && yours.size) return { vote: 1, done: true, next: null };
-  // The couch's: reached you, on this vote, not yours; the earliest.
+  const done = yours.size > 0;
+  // The couch's: reached you, on this one, not yours; the earliest.
   const couch = seen.filter((s) => !s.mine && voteOf(byId.get(s.id)!) === vote).sort((a, b) => a.at - b.at)[0];
   if (couch) return { vote, done: false, next: { id: couch.id, research: false, by: couch.by, covered: couch.covered, at: couch.at, ...(couch.result ? { result: couch.result } : {}) } };
-  if (!research) return { vote, done: false, next: null };
+  if (!research) return { vote, done, next: null };
   // Research's: what it has for this outcome that no result on the couch gives (any of them, reached or not: a later mark times
-  // it), in its order; one a vote, never more votes than it has people out.
+  // it), in its order; one a time it happened (a vote, an immunity), never more of them than research has answers.
   const facts = research.filter((f) =>
     outcome.kind === "elimination" ? f.kind === "elimination" && (f.method ?? null) === outcome.method : f.kind === "event" && f.eventType === outcome.moment
   );
@@ -481,16 +503,31 @@ export function stageKnown(args: {
     const id = args.researchId(stageKey(outcome, people));
     const covered = !opened(id, outcome.kind, (outcome.kind === "event" ? outcome.moment : outcome.method) ?? "", people);
     const timed = times.filter((t): t is number => t != null);
-    const result = { entry: outcome.entry, kind: outcome.kind, moment: outcome.moment ?? "", method: outcome.method, people, segment: null, units: null, slot: outcome.byVote ? outSlot(outcome.entry, vote) : null };
+    const slot = outcome.byVote ? outSlot(outcome.entry, vote) : momentSlot(outcome.entry, outcome.moment ?? "", vote);
+    const result = { entry: outcome.entry, kind: outcome.kind, moment: outcome.moment ?? "", method: outcome.method, people, segment: null, units: null, slot };
     return { id, research: true, by: [], covered, at: timed.length ? Math.max(...timed) : null, ...(timed.length ? { marked: true as const } : {}), ...(covered ? {} : { result }) };
   };
   if (outcome.kind === "event") {
-    if (vote > 1 || !open.length) return { vote, done: false, next: null };
-    return { vote, done: false, next: item([...new Set(open.map((f) => f.castawayName))].sort(), open.map(timeOf)) };
+    // One answer a time it happened: research's people a group at a time (a tribe's win), a pick of N's N together, else one
+    // each; a mark that timed several at once keeps them together.
+    const answersIn = (fs: ResearchFact[]): ResearchFact[][] => {
+      const by = new Map<string, ResearchFact[]>();
+      let untimed = 0;
+      for (const f of fs) {
+        const t = timeOf(f);
+        const k = outcome.per === 0 ? `g:${ctx.groupOf?.get(f.castawayName) ?? ""}` : t != null ? `t:${t}` : `n:${Math.floor(untimed++ / Math.max(1, outcome.per))}`;
+        by.set(k, [...(by.get(k) ?? []), f]);
+      }
+      return [...by.values()];
+    };
+    const all = answersIn(inOrder(facts, timeOf));
+    const these = answersIn(open)[0];
+    if (vote > all.length || !these) return { vote, done, next: null };
+    return { vote, done: false, next: item([...new Set(these.map((f) => f.castawayName))].sort(), these.map(timeOf)) };
   }
   // Nobody out: research says so, and this is the night's first vote.
-  if (ctx.noExit && !facts.length) return { vote, done: false, next: vote === 1 && !right.some((r) => !r.people.length) ? item([]) : null };
-  if (vote > facts.length || !open.length) return { vote, done: false, next: null };
+  if (ctx.noExit && !facts.length) return { vote, done, next: vote === 1 && !right.some((r) => !r.people.length) ? item([]) : null };
+  if (vote > facts.length || !open.length) return { vote, done, next: null };
   // One a vote; a double someone marked at one vote (one time for both) is one result with both.
   const t = timeOf(open[0]);
   const these = t == null ? [open[0]] : open.filter((f) => timeOf(f) === t);
@@ -694,18 +731,24 @@ export function draftStandings(state: LeagueState, episode: number, results: Liv
  * A copy of a league with results that count added as research's facts would be (applyDecision): `counted`, the ones already
  * judged to count (the live view's: what a viewer has uncovered or added, on their own copy of the league, GhostLogic.viewFor).
  */
-export function draftState(state: LeagueState, episode: number, counted: Pick<LiveResult, "kind" | "moment" | "method" | "people" | "units" | "group" | "on" | "onMoment" | "member" | "votes">[], cast: CastRef = [], postMerge = false): LeagueState {
+export function draftState(state: LeagueState, episode: number, counted: (Pick<LiveResult, "kind" | "moment" | "method" | "people" | "units" | "group" | "on" | "onMoment" | "member" | "votes"> & { slot?: string | null })[], cast: CastRef = [], postMerge = false): LeagueState {
   const copy = structuredClone(state) as LeagueState;
   // Whoever went home didn't get votes and survive.
   const out = new Set(counted.filter((x) => x.kind === "elimination").flatMap((x) => x.people));
-  // One fact a person and moment, as research reports one: a moment counted each time adds up its happenings (units).
+  // One fact a person and moment, as research reports one: a moment counted each time adds up its happenings (units), and so does
+  // one person's win of a one-answer moment twice tonight, one answer each time (a finale's two immunities: BACKLOG 569).
   const facts = new Map<string, DecisionFact>();
+  const slotsOf = new Map<string, Set<string>>();
   for (const r of counted) {
     for (const f of factsOf(r as LiveResult, episode, postMerge)) {
       if (r.votes != null && out.has(f.castaway_name)) continue;
       const key = `${f.kind}|${f.event_type}|${f.method}|${f.castaway_name}`;
       const had = facts.get(key);
+      const slots = slotsOf.get(key) ?? new Set<string>();
+      const again = f.kind === "event" && !!r.slot && slots.size > 0 && !slots.has(r.slot);
+      if (r.slot) slotsOf.set(key, slots.add(r.slot));
       if (had && had.units != null && f.units != null) had.units = String(Number(had.units) + Number(f.units));
+      else if (had && again) had.units = String(Number(had.units ?? 1) + 1);
       else if (!had) facts.set(key, f);
     }
   }

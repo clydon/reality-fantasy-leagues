@@ -60,7 +60,7 @@ const viewer = (at, o = {}) => ({ userId: "me", at, together: null, revealed: ne
 const known = (results, v, research = null, ctx = {}) => L.stageKnown({ outcome: VOTE, results, viewer: v, research, answered: new Set(), ctx, researchId: (k) => `rs:${k}` });
 
 test("the vote's outcome: who went home, in the season's words", () => {
-  assert.deepEqual(VOTE, { entry: "tribalCouncil", kind: "elimination", moment: null, method: "Voted Out", byVote: true });
+  assert.deepEqual(VOTE, { entry: "tribalCouncil", kind: "elimination", moment: null, method: "Voted Out", byVote: true, per: 1 });
 });
 
 test("only marks up to your moment count: Joanna's second vote-out, marked at 47:00, stays hidden at 41:40", () => {
@@ -130,13 +130,82 @@ test("nobody out: research's night with no exit, and the couch's Nobody went hom
 
 test("a stage with one answer is done once you've answered it; a hidden one is never offered", () => {
   const reward = L.outcomeOf(entryShapes(SURVIVOR.blocks).segments[0].entries[0], SURVIVOR.aliases, SURVIVOR.blocks.waysOut);
-  assert.deepEqual(reward, { entry: "rewardChallenge", kind: "event", moment: "rewardWin", method: null, byVote: false });
+  assert.deepEqual(reward, { entry: "rewardChallenge", kind: "event", moment: "rewardWin", method: null, byVote: false, per: 0 });
   const savu = { id: "s", entry: "rewardChallenge", kind: "event", moment: "rewardWin", method: null, people: ["A", "B"], group: "Savu", segment: "rewardChallenge", slot: "rewardChallenge:rewardChallengeWon", units: null, taps: [tap("joanna", 18 * MIN)] };
   const k = (results, v) => L.stageKnown({ outcome: reward, results, viewer: v, research: null, answered: new Set(), researchId: (x) => x });
   assert.equal(k([savu], viewer(19 * MIN)).next.id, "s");
   assert.equal(k([savu], viewer(19 * MIN, { hidden: new Set(["s"]) })).next, null);
   savu.taps.push(tap("me", 19 * MIN));
-  assert.deepEqual(k([savu], viewer(19 * MIN)), { vote: 1, done: true, next: null });
+  assert.deepEqual(k([savu], viewer(19 * MIN)), { vote: 2, done: true, next: null }, "answered: done, and another would be the 2nd tonight");
+});
+
+// ---- Two of one stage in an episode, and a mistake fixed (BACKLOG 569: the finale's two immunity challenges) ----
+
+const IMM = { entry: "immunityChallenge", kind: "event", moment: "individualImmunity", method: null, byVote: false, per: 1 };
+const won = (id, people, nth, taps) => ({ id, entry: "immunityChallenge", kind: "event", moment: "individualImmunity", method: null, people, segment: "immunityChallenge", slot: L.momentSlot("immunityChallenge", "immunityChallengeWon", nth), units: null, taps });
+const imm = (results, v, research = null) => L.stageKnown({ outcome: IMM, results, viewer: v, research, answered: new Set(["individualImmunity"]), researchId: (x) => `rs:${x}`, timeOf: () => null });
+
+test("a one-answer moment holds one answer each time it happens tonight, as the vote does: Immunity 1 and Immunity 2", () => {
+  const sv = (body) => L.liveRecord(shapes, SURVIVOR.aliases, SURVIVOR.blocks.waysOut, body);
+  const first = sv({ entry: "immunityChallenge", moment: "immunityChallengeWon" }).record;
+  assert.equal(first.slot, "immunityChallenge:immunityChallengeWon", "the first keeps the slot it always had");
+  assert.equal(sv({ entry: "immunityChallenge", moment: "immunityChallengeWon", nth: 2 }).record.slot, "immunityChallenge:immunityChallengeWon:2");
+  assert.equal(sv({ entry: "immunityChallenge", moment: "immunityChallengeWon", nth: 0 }).error[0], 400);
+  assert.equal(sv({ entry: "advantagesGot", moment: "advantagesGot", nth: 2 }).record.slot, null, "a moment whose answers add up has no slot, whatever nth says");
+  assert.equal(L.nthOfSlot("immunityChallenge:immunityChallengeWon:2"), 2);
+  assert.equal(L.nthOfSlot("immunityChallenge:immunityChallengeWon"), 1);
+  assert.equal(L.nthOfSlot("tribalCouncil:out:3"), 3);
+  const a = won("a", ["Kristin"], 1, [tap("joanna", 20 * MIN, 1)]);
+  const b = won("b", ["Jelly"], 2, [tap("joanna", 40 * MIN, 2)]);
+  assert.equal(L.splits([a, b]).size, 0, "two immunities, two answers: no split");
+  assert.equal(L.counting([a, b]).size, 2, "both count");
+  // A fix is the same time tonight: a split, and the most recently confirmed counts (community scoring's rule).
+  const fix = won("f", ["Ori"], 1, [tap("me", 21 * MIN, 3)]);
+  assert.deepEqual([...L.splits([a, fix]).values()], [["a", "f"]]);
+  assert.deepEqual([...L.counting([a, fix])], ["f"]);
+});
+
+test("the stage read: answered once, done with the 2nd next; someone's 2nd reaches you as the 2nd; research's two one at a time", () => {
+  const mine = won("m", ["Kristin"], 1, [tap("me", 20 * MIN)]);
+  assert.deepEqual(imm([mine], viewer(30 * MIN)), { vote: 2, done: true, next: null });
+  const theirs = won("t", ["Jelly"], 2, [tap("joanna", 40 * MIN)]);
+  assert.deepEqual(imm([mine, theirs], viewer(30 * MIN)), { vote: 2, done: true, next: null }, "Joanna's 2nd at 40:00 is ahead of you");
+  const at41 = imm([mine, theirs], viewer(41 * MIN));
+  assert.equal(at41.vote, 2);
+  assert.equal(at41.next.id, "t");
+  assert.equal(at41.next.covered, true);
+  // Research has the night's two winners: the first, then (once you've said it) the second; never a third.
+  const research = [{ kind: "event", castawayName: "Kristin", eventType: "individualImmunity" }, { kind: "event", castawayName: "Jelly", eventType: "individualImmunity" }];
+  const r1 = imm([], viewer(30 * MIN, { revealed: new Set(["rs:stage:event:individualImmunity:Kristin"]) }), research);
+  assert.deepEqual(r1.next.result.people, ["Kristin"], "one winner a time, in research's order");
+  assert.equal(r1.next.result.slot, "immunityChallenge:individualImmunity");
+  const r2 = imm([mine], viewer(30 * MIN, { revealed: new Set(["rs:stage:event:individualImmunity:Jelly"]) }), research);
+  assert.equal(r2.vote, 2);
+  assert.deepEqual(r2.next.result.people, ["Jelly"]);
+  assert.equal(r2.next.result.slot, "immunityChallenge:individualImmunity:2", "That's it saves it as the 2nd");
+  const both = won("j", ["Jelly"], 2, [tap("me", 41 * MIN)]);
+  assert.deepEqual(imm([mine, both], viewer(42 * MIN), research), { vote: 3, done: true, next: null }, "never more than research has");
+});
+
+test("add or fix: once a stage has one tonight, both are offered; Another leads only where the show's finales have had two", () => {
+  const stages = S.stagesOf(src({ groups: [], phases: ["merged"] }));
+  const immunity = stages.find((s) => s.name === "Immunity");
+  assert.equal(S.addOrFix(immunity, []), null, "nothing seen: the first, no question");
+  const riley = { id: "r", at: 20 * MIN, by: ["riley"], names: ["Riley"], covered: false, mine: false, counts: true, verdict: "open", result: { entry: "immunityChallenge", kind: "event", moment: "individualImmunity", people: ["Cristian"], segment: immunity.id, slot: "immunityChallenge:immunityChallengeWon" } };
+  const got = S.addOrFix(immunity, [riley]);
+  assert.equal(got.next, 2);
+  assert.equal(got.whose, "Riley", "Replace Riley's Cristian");
+  assert.equal(got.another, "Another immunity");
+  assert.equal(got.tonight, "2nd tonight");
+  assert.equal(got.lead, null, "equal choices when nothing says which");
+  assert.equal(S.addOrFix(immunity, [riley], ["immunityChallenge"]).lead, "add", "a finale this show has had two of: Another leads");
+  assert.equal(S.addOrFix(immunity, [{ ...riley, covered: true }]), null, "a covered one is never said to be there");
+  assert.equal(S.addOrFix(immunity, [{ ...riley, mine: true }]).whose, null, "yours: Replace Cristian");
+  const vote = stages.find((s) => s.name === "Vote out");
+  const out = { ...riley, result: { entry: "tribalCouncil", kind: "elimination", moment: "", method: "Voted Out", people: ["Kristin"], segment: vote.id, slot: "tribalCouncil:out" } };
+  assert.equal(S.addOrFix(vote, [out]).another, "Another vote");
+  assert.equal(S.ordinal(3), "3rd");
+  assert.equal(S.ordinal(11), "11th");
 });
 
 test("who went home is one answer a vote: the second vote's isn't a split with the first's, and two can go at one", () => {

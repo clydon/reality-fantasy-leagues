@@ -40,6 +40,8 @@ export interface AddBody {
   amount?: unknown;
   /** Who went home at a vote: which vote of the night (1, the first, by default), and `nobody` for a vote nobody left at. */
   vote?: unknown;
+  /** A one-answer moment: which time tonight it happened (1, the first, by default): Immunity 2 on a finale (BACKLOG 569). */
+  nth?: unknown;
   nobody?: unknown;
   at?: unknown;
   mode?: unknown;

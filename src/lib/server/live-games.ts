@@ -66,7 +66,7 @@ export interface LiveGames {
 }
 
 /** The results you can count, as the rules take them: uncovered (yours, or opened) and counting. */
-function countable(seen: LiveSeen[]): (Pick<LiveResult, "kind" | "moment" | "method" | "people" | "units" | "group" | "on" | "onMoment" | "member" | "votes"> & { id: string })[] {
+function countable(seen: LiveSeen[]): (Pick<LiveResult, "kind" | "moment" | "method" | "people" | "units" | "group" | "on" | "onMoment" | "member" | "votes" | "slot"> & { id: string })[] {
   return seen
     .filter((s) => !s.covered && s.result && s.counts && s.verdict !== "contradicts")
     .map((s) => ({ id: s.id, ...s.result!, method: s.result!.method ?? null }));

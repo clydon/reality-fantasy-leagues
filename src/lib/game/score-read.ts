@@ -37,6 +37,8 @@ export interface ReadChoice {
   entry: string;
   /** One save, or one a person for a moment each person has on their own (found an idol). */
   bodies: ReadBody[];
+  /** How its save is made for whoever's named, so a face picked after (Who?) makes it: bodiesFor. */
+  how: { moment?: string; as: "vote" | "none" | "group" | "each" | "all" };
 }
 
 export type Read =
@@ -46,8 +48,9 @@ export type Read =
   | { kind: "pick"; people: string[]; group: string | null; choices: ReadChoice[]; words: string }
   /** A moment the games don't track ("jelly cried"): Note it, never points. */
   | { kind: "note"; people: string[]; group: string | null; words: string }
-  /** A moment read, but nobody named for one that needs someone. */
-  | { kind: "who"; choice: ReadChoice; words: string };
+  /** A moment read, but nobody named for one that needs someone: the moments the words can mean (one to three, "idol": got one,
+   *  played one, learned of one), each asking who with the cast's faces once picked (BACKLOG 569; the user, 2026-12-19). */
+  | { kind: "who"; choices: ReadChoice[]; words: string };
 
 // ---------- words ----------
 
@@ -237,27 +240,43 @@ export function readTyped(text: string, src: ReadSource): Read[] {
     }
     const best = whole[0];
     const close = whole.filter((x) => x.fit >= best.fit * 0.8).slice(0, 3);
-    const choice = (c: Candidate): ReadChoice => ({ label: c.label, entry: c.entry.key, bodies: bodiesOf(c, named, group, src.vote ?? 1) });
-    // A moment for someone, with nobody named: say so, never guess who.
+    const choice = (c: Candidate): ReadChoice => {
+      const how = howOf(c);
+      return { label: c.label, entry: c.entry.key, bodies: bodiesFor(c.entry.key, how, named, group, src.vote ?? 1), how };
+    };
+    // One label said twice (the tribe's win and each person's both "Won Immunity"): the one that fits who was named.
+    const once = (xs: typeof whole) => xs.filter((x, i) => xs.findIndex((y) => y.c.label === x.c.label) === i);
+    // A moment for someone, with nobody named: never guess who. The moments the words can mean (a wider net than a pick's: "idol"
+    // alone is got, played or learned of one), the next stage's first; picking one asks who (the card's faces).
     if (!who && !NO_ONE.has(best.c.entry.type)) {
-      reads.push({ kind: "who", choice: choice(best.c), words });
+      const may = once(whole.filter((x) => x.fit >= best.fit * 0.7 && !NO_ONE.has(x.c.entry.type) && !x.c.vote === !best.c.vote)).slice(0, 3);
+      reads.push({ kind: "who", choices: may.map((x) => choice(x.c)), words });
       continue;
     }
-    // One label said twice (the tribe's win and each person's both "Won Immunity"): the one that fits who was named.
-    const distinct = close.filter((x, i) => close.findIndex((y) => y.c.label === x.c.label) === i).sort((a, b) => a.c.rank - b.c.rank);
+    const distinct = once(close).sort((a, b) => a.c.rank - b.c.rank);
     if (distinct.length === 1) reads.push({ kind: "sure", people: named, group, choice: choice(best.c), words });
     else reads.push({ kind: "pick", people: named, group, choices: distinct.map((x) => choice(x.c)), words });
   }
   return reads;
 }
 
-/** The save (or saves) a moment makes for who was named. */
-function bodiesOf(c: Candidate, people: string[], group: string | null, vote: number): ReadBody[] {
+/** How a moment's save is made: a vote's, nobody's, a group's, one each (a moment each person has on their own), or everyone's in one. */
+function howOf(c: Candidate): ReadChoice["how"] {
   const e = c.entry;
-  if (c.vote) return people.map((p, i) => ({ entry: e.key, out: true, people: [p], vote: vote + i }));
-  if (NO_ONE.has(e.type)) return [{ entry: e.key, moment: c.moment ?? undefined }];
-  if (e.type === "group") return [group && !people.length ? { entry: e.key, moment: c.moment ?? undefined, group } : { entry: e.key, moment: c.moment ?? undefined, people }];
-  // One each: a moment each person has on their own.
-  if (e.type === "any" || e.type === "one") return people.map((p) => ({ entry: e.key, moment: c.moment ?? undefined, people: [p] }));
-  return [{ entry: e.key, moment: c.moment ?? undefined, people }];
+  const moment = c.moment ?? undefined;
+  if (c.vote) return { as: "vote" };
+  if (NO_ONE.has(e.type)) return { moment, as: "none" };
+  if (e.type === "group") return { moment, as: "group" };
+  if (e.type === "any" || e.type === "one") return { moment, as: "each" };
+  return { moment, as: "all" };
+}
+
+/** The save (or saves) a moment makes for who was named: on the read, or once a face is picked for a Who? (BACKLOG 569). */
+export function bodiesFor(entry: string, how: ReadChoice["how"], people: string[], group: string | null, vote: number): ReadBody[] {
+  const { moment } = how;
+  if (how.as === "vote") return people.map((p, i) => ({ entry, out: true, people: [p], vote: vote + i }));
+  if (how.as === "none") return [{ entry, moment }];
+  if (how.as === "group") return [group && !people.length ? { entry, moment, group } : { entry, moment, people }];
+  if (how.as === "each") return people.map((p) => ({ entry, moment, people: [p] }));
+  return [{ entry, moment, people }];
 }

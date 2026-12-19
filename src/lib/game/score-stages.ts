@@ -1,5 +1,5 @@
 import type { Entry, EntryShapes } from "./formats/rulebook-entry.js";
-import { voteOfSlot, type Seen } from "./live-results";
+import { nthOfSlot, voteOfSlot, type Seen } from "./live-results";
 
 // Score it by stage (docs/PLAN-watch-along-split.md W4): the episode's stages from the show's rulebook (Survivor's Reward, Immunity,
 // Vote out), each asking its outcome, and Other moments. Pure, for the screens (src/new/show/score-stages.tsx) and the tests. A
@@ -85,6 +85,62 @@ export function nextStage(stages: Stage[], results: Parameters<typeof seenIn>[1]
 /** The vote-outs you've seen at a vote stage, one per vote, for "✓ Kristin at 41:12" and the vote you're on. */
 export function votesSeen(stage: Stage, results: Parameters<typeof seenIn>[1]) {
   return seenIn(stage, results).filter((r) => r.result!.kind === "elimination" && r.result!.entry === stage.outcome?.key && voteOfSlot(r.result!.slot) != null);
+}
+
+/* ---- A stage twice in one episode, or a mistake fixed (BACKLOG 569) ---- */
+
+/** Whether a stage's outcome is a vote's (who went home), else a moment's winner. */
+const isVote = (e: Entry) => e.type === "votes" && !!e.wayOut?.length;
+
+/**
+ * What you've seen of a stage's outcome tonight, one a time it happened, oldest first: Vote 1 and Vote 2, Immunity 1 and Immunity
+ * 2 (a finale's two challenges). Yours and the ones you've opened, never a covered one; a vote's read (got votes) isn't one.
+ */
+export function timesSeen(stage: Pick<Stage, "id" | "outcome">, results: Parameters<typeof seenIn>[1]) {
+  const e = stage.outcome;
+  if (!e) return [];
+  const kind = isVote(e) ? "elimination" : "event";
+  return seenIn(stage, results).filter((r) => r.result!.entry === e.key && r.result!.kind === kind && (kind === "event" || voteOfSlot(r.result!.slot) != null));
+}
+
+/** Which time tonight a seen result was (1 for the first). */
+export const nthOf = (r: Pick<Seen, "result">) => nthOfSlot(r.result?.slot);
+
+/** "2nd", "3rd": which time tonight, as a person says it. */
+export function ordinal(n: number): string {
+  const t = n % 100;
+  return `${n}${t >= 11 && t <= 13 ? "th" : ["th", "st", "nd", "rd"][n % 10] ?? "th"}`;
+}
+
+/** Another of a stage, said as what it adds ("Another immunity", "Another vote"): the stage's own name, a person's way. */
+export function anotherOf(stage: Pick<Stage, "name" | "outcome">): string {
+  if (stage.outcome && isVote(stage.outcome)) return "Another vote";
+  return `Another ${stage.name.toLowerCase()}`;
+}
+
+/**
+ * The two things a new answer can be once a stage has one tonight (the user, 2026-12-19: "additive or replacing a score (fixing a
+ * mistake)"): another time it happened (the next one tonight), or a fix of the latest you've seen (yours, someone's, or research's).
+ * `lead` names the one to lead with, only when the episode's own shape says so (a finale this show has had two of: ScoreIt.twice);
+ * else they're equal. Null: nothing seen yet, so a new answer is simply the first.
+ */
+export function addOrFix(stage: Pick<Stage, "id" | "name" | "outcome">, results: Parameters<typeof seenIn>[1] & { names?: string[] }[], twice: string[] = []) {
+  const seen = timesSeen(stage, results) as (Parameters<typeof seenIn>[1][number] & { id?: string; names?: string[]; research?: true })[];
+  if (!seen.length) return null;
+  const at = Math.max(...seen.map(nthOf));
+  const latest = seen.filter((r) => nthOf(r) === at).sort((a, b) => a.at - b.at).pop()!;
+  const lead: "add" | "fix" | null = stage.outcome && twice.includes(stage.outcome.key) && at === 1 ? "add" : null;
+  return {
+    /** The next time tonight: the add's `nth` (or `vote`). */
+    next: at + 1,
+    /** The one a fix replaces: its time tonight, who it names, and whose it is. */
+    latest,
+    nth: at,
+    whose: latest.mine ? null : latest.research ? null : (latest.names?.[0] ?? null),
+    lead,
+    another: `${anotherOf(stage)}`,
+    tonight: `${ordinal(at + 1)} tonight`,
+  };
 }
 
 /**

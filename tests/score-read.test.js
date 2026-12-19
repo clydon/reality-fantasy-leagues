@@ -91,7 +91,23 @@ test("names: a near spelling, a nickname, a start of 3 letters; a word that coul
 test("a moment that needs someone, with no one named, asks who; nothing is filled in", () => {
   const [r] = read("someone found an idol");
   assert.equal(r.kind, "who");
-  assert.equal(r.choice.entry, "advantagesGot");
+  assert.equal(r.choices[0].entry, "advantagesGot");
+});
+
+test("a word alone (idol) offers the moments it can mean; picked, a face makes the save (BACKLOG 569)", () => {
+  const [r] = read("idol");
+  assert.equal(r.kind, "who");
+  assert.deepEqual(r.choices.map((c) => c.entry), ["advantagesGot", "advantagesPlayed", "advantagesUsedAgainst"], "got one, played one, had one used against them");
+  assert.deepEqual(r.choices[0].bodies, [], "nobody named: nothing to save yet");
+  const got = r.choices[0];
+  assert.deepEqual(R.bodiesFor(got.entry, got.how, ["Kristin Shaw"], null, 1), [{ entry: "advantagesGot", moment: "advantagesGot", people: ["Kristin Shaw"] }]);
+  // Named, the same word is that person's likely moments as equal choices; a precise line is sure.
+  assert.equal(read("kristin idol")[0].kind, "pick");
+  assert.equal(read("kristin found an idol")[0].kind, "sure");
+  // Voted out with nobody named stays one choice, a vote's.
+  const [v] = read("voted out");
+  assert.deepEqual(v.choices.map((c) => c.how.as), ["vote"]);
+  assert.deepEqual(R.bodiesFor(v.choices[0].entry, v.choices[0].how, ["Ori Ben"], null, 2), [{ entry: "tribalCouncil", out: true, people: ["Ori Ben"], vote: 2 }]);
 });
 
 test("Won alone is a choice between tonight's stages, the next one first", () => {
