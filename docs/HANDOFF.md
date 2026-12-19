@@ -21,8 +21,9 @@ puts its build notes in its plan, not here.
 
 Newest first. The plan or archive section named holds the detail.
 - **Cards' CPU pass live** (2026-12-18 10:07 PM ET, 4c44aec9, the user's "push and release the speed work"): Home about 0.1 s of
-  server work warm, live NFL seasons no longer rebuild cards every look. **Next:** read Sunday's `[timing] home` lines; the five
-  small review notes in the cards lane's notes; Step 7 (one ask for what changed) waits on the user's two decisions.
+  server work warm, live NFL seasons no longer rebuild cards every look. **Next:** read Sunday's `[timing] home` lines; the first
+  look after a release and the five small review notes are done on branch `cards` (In flight); Step 7 (one ask for what changed)
+  waits on the user's two decisions.
 - **Cards for every screen, live in shadow** (2026-12-18 6:53 PM ET, e7f4bc44, migrations 0481 and 0482, the user's "yes, release with
   every load checked"). The hub's standings, sports results, the Games tab and archive, episodes and a game's page each `shadow`,
   with Home's; `CARDS_SHADOW_EVERY=1` checks every load both ways (`[cards] differs` in the logs). **Every screen on:** Home, the hub
@@ -367,16 +368,14 @@ Newest first. The plan or archive section named holds the detail.
 
 ## In flight
 
-- **Cards: the CPU pass after the release** (the cards lane, branch `cards`, 047dad5a and the docs after it; no migration; not released):
-  production's `[timing]` lines made cheap. A card never kept (a game being played on its season) makes only the asked part; each screen
-  makes its own part and keeps the others'; a season's final games are worked out once (sports/score.ts); Home's sheet moves come from its
-  cards. On a copy, warm Home 1.2 to 1.5 s to 0.1 to 0.25 s of CPU, the hub 1.1 to 1.6 s to 0.1 to 0.2 s, first looks a third to a
-  quarter; every screen byte for byte. PLAN-settle-once, "3, the CPU pass after the release"; **Step 7** ("One ask for what changed")
-  designed there for review. **Then the review's eight findings, BACKLOG 515 and 500** (bfcce712, efecf367): a season's kept games
-  frozen for real; a card on a season with a game being played kept when nothing it made reads the live feed (an NFL Sunday's Home, 18
-  games and 7 being played: about 900 ms of CPU a look to 31, byte for byte); a sheet said at your mark when it moves; a season's air
-  times worked out once a server (89 ms to 1.2 for five seasons). PLAN-settle-once, "3, the review of the CPU pass, BACKLOG 515 and 500".
-  Waits on: the main session's release (no migration).
+- **Cards: the first look after a release** (the cards lane, branch `cards`, 503a08f7, 0b82f931, 64e1b762 and the docs after them; no
+  migration; not released; nothing else ships until it does, the user saw a minute-long load at 10:09 PM): a card is made by one making
+  at a time across requests (a second tab or the phone asking again waits for the first's making; a write under it is made again), and
+  as the server starts it makes the cards a release made stale in the background, between looks (`[cards] warmed after the start` in
+  the log; `CARDS_WARM=off` the way back). On a copy at a release-like start, one core: the first view sent twice 8.5 to 10.5 s and 7.7
+  to 8.7 s of CPU before, every card made by both requests; with the warm-up done first, 3.4 to 4.5 s and 3.0 to 3.6 s, 4 makings of
+  2 cards. Most releases remake every running card (the engine hash covers 408 files: BACKLOG 519). With the five review notes of the
+  speed fixes. PLAN-settle-once, "3, the first look after a release". Waits on: the main session's release (no migration).
 - **Get an episode, from the show's own page** (the user, 2026-12-15; pushed 2026-12-15; no migration): results and the
   recap brought in by anyone on the couch, from the reveal, Tonight and Episodes, a big cast in parts; and recaps asked for around
   where people are, not only a season's newest 10. PLAN-diy.md, the section of that name; `scripts/dev-test/check-episode-ask.js`.

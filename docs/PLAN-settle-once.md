@@ -32,9 +32,12 @@
 > now", after asking why wait a week: with about one visit a day a week of shadow adds little to the copy's proofs); **sports results,
 > `episodes` and a game's page are on too** (7:48 PM ET, the user's "yes, switch those three on"): every carded screen reads cards, none
 > in shadow. The reads-only request-once fix (79107748) was released alone at 8:43 PM ET.
-> **The CPU pass after it** (branch `cards`, 047dad5a, no migration, not released): what production's `[timing]` lines said Home and the hub
-> still spent, made cheap and proved on a copy (every screen byte for byte): "3, the CPU pass after the release". **Then the review of it,
-> BACKLOG 515 and 500** (bfcce712, efecf367, no migration, not released): "3, the review of the CPU pass, BACKLOG 515 and 500". **Step 7**
+> **The CPU pass after it** (047dad5a): what production's `[timing]` lines said Home and the hub still spent, made cheap and proved on a
+> copy (every screen byte for byte): "3, the CPU pass after the release". **Then the review of it, BACKLOG 515 and 500** (bfcce712,
+> efecf367): "3, the review of the CPU pass, BACKLOG 515 and 500". Both released 2026-12-18 10:07 PM ET (4c44aec9, no migration).
+> **Then the first look after a release** (branch `cards`, 503a08f7, 0b82f931, 64e1b762, no migration, not released): a card made by one
+> making at a time across requests, the cards a release made stale made in the background as the server starts, and the review of the
+> speed fixes' five notes: "3, the first look after a release". **Step 7**
 > ("One ask for what changed") is designed below, for the main session and the user to review; nothing of it is built.
 
 **In one line:** a game is scored when something happens in it, and every look after that reads the answer.
@@ -1226,6 +1229,117 @@ objects, now frozen; the air times are the same instants, their hash the same).
 **For the release:** no migration and no setting; `CARDS_FORMAT` stays 5 (the release's new engine makes every running game's card again
 once anyway). After it, production's `[timing] home` on an NFL Sunday (the season's cards kept: `shows(N cards, 0 made)` between
 games' finals) and `[timing] readyLeague ... air=` (500: what's left is the stamp's queries, BACKLOG 516).
+
+### 3, the first look after a release (branch `cards`, 2026-12-18, 503a08f7, 0b82f931 and 64e1b762; no migration; not released)
+
+Asked for by the main session from what the user saw at 10:09 PM, two minutes after the CPU pass's release (4c44aec9): a minute-long load.
+Production's `[timing]` lines for that one person: Home `shows(32 cards, 29 made)` in 57 s, computed by four requests side by side; the
+hub `states(39 cards, 39 made)` 41 to 56 s, three requests each making all 39; sports results `cards(16, 16 made)` 56 to 59 s, three
+requests each; the phone gave up on some (Caddy's `499` at 6.7 s and 18.8 s) and asked again while the server went on building the ones
+it gave up on. Once made, Home took 0.9 s (`0 made`). "Nothing else ships until this does."
+
+**Why 29 of Home's 32 were made again** (the brief's question 3): not the new parts, and not a one-off. A card is served while its versions
+hold, it's of this format and this engine made it; Home alone is served a final card whatever engine made it. The engine is the build's
+hash of every file cards.ts, home-cards.ts and marks.ts reach through their imports (scripts/cards-engine.js): 408 files, so five of the
+six releases on 2026-12-17 and 18 moved it (the one that didn't was 79107748, which touched only api-route.ts). Each such release makes
+every running game's card stale for every screen, every finished game's other parts and every kept mark. A card missing the new
+`sheetMove` is still served to Home (Home reads that sheet in full), and `CARDS_FORMAT` didn't move. So the 29 were the person's
+running games (32 seats, 3 of them finished: kept). On the copy every game of the 24-seat person is running, and the released code makes
+all 24 again on a release-like start. Every release that moves the hash will do it again; the warm-up below is the answer, and BACKLOG
+519 asks whether the hash should cover less.
+
+**What changed:**
+1. **One making a card at a time, across requests** (cards.ts `madeShared`, `makings`). Each card's making is registered by what it's made
+   for (read only or not), its game and its seat, before anything waits, so a second request that misses it (a second tab, the phone
+   asking again, another screen) finds it. A making of this screen's part (Home's being every making's) is joined: the request waits for it
+   and takes its card if it fits (the part, the mark, the column) and its game's and season's versions haven't moved since that making read
+   them (a write landing after it, a move you made while it was being made, is made again: a look after your own move never shows the game
+   before it). A making without this screen's part is waited for, then this screen's part is made (keptParts carries the other's into it):
+   never two makings of one card side by side, so two screens can't keep the same card at once and drop each other's part either (the
+   review of the speed fixes, finding 3). A making that fails is let go, and whoever waited makes theirs; the next look tries again. A read
+   whose look at the kept cards came just before a making kept the card looks again (`raced`), inside its own registered making.
+   Within a request, request-once still hands a screen read with another the first's answer (madeOnce).
+2. **The warm-up** (cards-warm.ts, loaded by cards-warm-start.ts from instrumentation.ts once the versions' switch has landed, the start
+   has been quiet and 5 s have passed: a production build bundles instrumentation.ts apart from the routes, so the warm-up loads its own
+   copy of the engine, and loading it beside the first requests slowed them). The kept marks and cards of the
+   people seen in the last 14 days (user_last_seen, which every signed-in request stamps; a card with no seat, of anyone on its game's
+   couch) whose versions still hold but which this engine or format didn't make, or whose next moment has passed, are made again: each at
+   the mark it was kept at (a mark moving moves the game's version, so one that holds is still the mark a look reads), with the parts it
+   had (less the parts that read a sports game being played, while one is: they're never kept then), settled first and kept, newest
+   first, one at a time. Nothing else of anyone's is read: only what their looks made. Before each piece it waits until no request has
+   been in flight for 2 s (looks.ts: apiRoute counts the requests in flight), and a making pauses between its steps (a game's settle, its
+   state, each part) while a request is in flight; a request that asks for a card it's making waits for that making and promotes it (it
+   would otherwise wait for itself). A card a look has made since it was listed is skipped. It logs one line, `[cards] warmed after the
+   start: N cards made, M people's marks, in S s (W s of it waiting for looks; ...)`, and stops. `CARDS_WARM=off` turns it off; it runs
+   only under `next start` unless `CARDS_WARM=on`, and only where a screen reads cards. The count of requests in flight, the background
+   context and the makings in flight are kept on the process (globalThis), not a module: with them in modules, the warm-up in its own
+   bundle never saw a request or a look's making ("0.0 s of it waiting for looks"), which cards-misses.js, one module graph, can't show.
+   A person's marks are warmed a season at a time. A second server would need the makings and the count of requests across processes,
+   and a process of its own at the lowest priority would stop the warm-up delaying an unlucky look by one step (BACKLOG 518).
+3. **The `[timing]` lines** say the cards a request joined apart from those it made: `shows(24 cards, 0 made, 24 joined)`.
+4. **The review of the speed fixes** (the main session's, 10:05 PM): (1) while a sports game on its season is being played, Home's card
+   leaves out a sheet that reads it, so the card is kept and Home reads that sheet alone in full (said, the card wasn't kept and every look
+   made it whole); (2) another screen's making says a sheet only at the mark Home reads the seat at (cards.ts `homeMark`, which readHome
+   now uses too; cardContexts says whether each seat's account sees results straight away); (3) by 1 above; (4) `keptGame`'s freeze reaches
+   the season rows' own parts (renamed shares them): the rows are read only by gamesFrom and liveLines, neither writes one (a sport's
+   `full` copies a line), and freezing costs about 15 ms for the copy's 256 finals and 0.5 ms for an NFL game's 198 plays (144 ms a
+   272-game season), once a kept row: said in its comment, no change; (5) tests/sports-shared-games.test.js clears ONCE_FREEZE itself and
+   puts it back.
+
+**The phone's side** (the brief's question 4, read from the code, nothing changed): the app never cancels a read. data.ts's fetches take no
+signal, so React Query can't abort one, and ui/loaded.tsx's 4 s cap only puts the page up (it cancels nothing). A tab change inside the
+app aborts nothing either: the read goes on and lands in the cache, and the tab asked again while one is in flight shares it. So a `499`
+is the browser dropping the request: a reload, the app put away long enough for the phone to drop its connections, a change of network.
+What asks again: a reload (everything); coming back to the app (each stale read, never one still in flight: focus and reconnect don't
+cancel); React Query's retry of a read that failed (three times, 1, 2 and 4 s apart, paused while the app is hidden or offline); and
+`invalidateQueries` or `refetch()` while a read is in flight (they cancel it, which can't stop the server, and ask again: two requests
+for one answer). Since 1, each of those joins the making in flight instead of starting its own, so the server does nothing twice.
+What's left is the person's side: a long load showing Home's kept reads with nothing saying a newer answer is coming, which invites a
+reload. That's the tonight lane's (it owns the loading), a design first: BACKLOG 517.
+
+**Measured** (scripts/dev-test/cards-cold-start.js, new: a copy of production, `restore_cards_*` from rfl_nights, its three people seen in
+the last 14 days made their cards first, 65 cards and 23 kept marks, then every one of them made stale as a release leaves them;
+production builds held to one core of this machine (the listening process's affinity, set from PowerShell); ESPN and every outside
+call through a dead loopback, alike for every build; the 24-seat person's first view, Home, the hub, seven shows' screen calls and
+sports results, sent twice 1.5 s apart, as the phone asking again; each configuration on a fresh copy, three runs or more):
+
+| First view twice, after a release | Wall | Server CPU | Makings |
+| --- | --- | --- | --- |
+| The released code (09fcc0dd) | 8.5 to 10.5 s | 7.7 to 8.7 s | every card by both requests: Home 24 + 24, the hub 21 + 21, sports results 15 + 15 |
+| This code, warm-up off (the join alone) | 5.4 to 8.7 s | 4.9 to 6.7 s | 78 of 40 cards, none twice with the same parts; the second request joined all 60 of its cards |
+| This code, the view sent as the server starts | 7.5 to 9.2 s | 6.3 to 7.1 s | the same 78 by the looks; the warm-up waited 9.3 to 10.3 s, then made the 25 left |
+| This code, the warm-up done first | 3.4 to 4.5 s | 3.0 to 3.6 s | 4 of 2 cards (their sports part catches with ESPN unreachable: never kept, as before) |
+
+The warm-up: 65 cards and 3 people's marks in 6.6 to 8.2 s of one core here (on the micro, about ten to fifteen times slower for this
+work: a minute or two between looks), done 11 to 19 s after the start. The rest of a warm first view is what isn't a card (the shows'
+other parts, a season's sports read today's way). A card wanted by several screens is still made once for each on a cold look (each
+makes its own part, one after the other): the warm-up makes it once with every part it had.
+
+**It never makes a look wait for anything but the step it's on** (`cards-cold-start.js during`: the 3-seat person's Home, every card
+kept, every 2.5 s while the warm-up ran, then as often after; three runs on the final code): a look's median 62 to 77 ms while it ran,
+52 to 55 after; about one look in five came as a step began and waited for it, 0.1 to 0.5 s, at most 0.84 s here (on the micro,
+seconds: BACKLOG 518). The first look after a start, which loads the routes: 0.29 to 0.83 s with the warm-up, 0.45 to 0.53 s without
+(before cards-warm-start.ts, 0.6 to 1.6 s). Memory after the view: 394 to 436 MB resident with the warm-up, 405 without: its bundle's
+copy of the engine is inside the noise.
+
+**Proofs** (a fresh copy, `restore_cards_proof`, dropped after; pushes, the AI keys and the outside services blank, every outside call
+through a dead loopback; ONCE_FREEZE=1; CARDS_WARM=off): cards-proof.js on every screen, `--port` a build of the released code (09fcc0dd)
+with cards off, `--with` and `--kept` a build of this code (64e1b762) with every screen on: Home 147, the hub 153, sports results 102
+(`--hidden=both`), the Games tab 906 (`--hidden=both`), the archive 453, episodes 453, a game's page 1,512, **every one byte for byte**,
+today's read never moving under it, and no server logged a refused write or an error. No `--also`: today's reads changed only in their
+`[timing]` wording and apiRoute's count of requests. cards-misses.js 108 of 108, new: the join; a write under a joined making; two hub
+requests waiting on Home's, the Games tab's and sports results' makings, then the hub's part made once (fails on the code before); a
+making failing whole; the warm-up waiting for a look, and a look joining a paused warm-up making (fails without the join); review notes
+1 and 2 on homeList with a sheet stood in (fail on the code before); and a second's slack for an older check that compared the
+database's clock with this process's to the second. cards-live-slate.js passes; tests/sports-shared-games.test.js passes with
+ONCE_FREEZE set and unset; `npm test` 3,155 of 3,156 (BACKLOG 486's known failure); `npx tsc --noEmit -p .` clean; `npx eslint src` the
+three known errors. Not run: golden.js, blind.js and season-forward.js (nothing changes what a game scores: which card is made when,
+and which sheet a card says), card-versions.js (no trigger changed), cards-clock.js (no next moment is worked out otherwise: a sheet
+left out takes its moments with it, and Home reads that sheet in full).
+
+**For the release:** no migration and no setting (`CARDS_WARM` is on by itself under `next start`; `off` is the way back). After it,
+production's log has the warm-up's line (`journalctl -u gys-app | grep "cards\] warmed"`), and the first `[timing] home` after it
+should say `0 made` or `N joined`, never the same cards made by two requests.
 
 ## Step 4. Live nights (medium)
 

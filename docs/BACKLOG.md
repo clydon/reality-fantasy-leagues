@@ -650,6 +650,33 @@ the air dates, secret roles, host cards, twists), each a round trip to Neon on e
 the CPU out of it; if production's `[timing] readyLeague air=` stays well above the round trips after its release, the steps that
 read nothing another writes go side by side (or one read of the season's rows for all of them). [S · server]
 
+**517. A slow first load makes the phone ask again** (noticed 2026-12-18 by the cards lane, from production's 10:09 PM `499`s at 6.7 s and
+18.8 s). The app never cancels a read itself: data.ts's fetches take no signal, and ui/loaded.tsx's 4 s cap only puts the page up. So a
+`499` is the browser dropping the request: a reload, the app put away long enough for the phone to drop its connections, a change of
+network. React Query then asks again by itself: a read that failed is retried up to three times (1, 2, 4 s, paused while the app is
+hidden or offline), and coming back to the app re-asks each stale read (one already in flight isn't asked twice). `invalidateQueries`
+and `refetch()` cancel a read in flight, which doesn't stop the server (no signal) and asks it a second time. Since cards.ts madeShared a
+second ask waits for the first's making instead of making it again, so the server wastes nothing. What's left is what the person sees:
+Home's kept reads, then nothing saying a newer answer is coming for most of a minute, which invites a reload. A design question for the
+tonight lane (it owns Tonight's and Home's loading): a quiet "updating" while a read is slow. Measure first: production's caddy lines
+for a `499` followed by the same path within a second or two say how often it happens. [S · design, tonight lane]
+
+**518. A second server would make the same card twice, and the warm-up shares the server's one core** (noticed 2026-12-18 by the cards lane). cards.ts's makings in flight
+(madeShared) are one process's memory, and so is looks.ts's count of the requests in flight that the warm-up yields to (cards-warm.ts).
+Production is one process (docs/DEPLOY.md). Before a second process or machine serves the same database: a lock the database holds by
+game and seat (`pg_advisory_xact_lock` on their hash, around the making, the kept card read again once it's held) or a row of makings in
+flight the others wait on, and the warm-up run by one server alone (an advisory lock for its run). The same move would let the warm-up
+stop slowing an unlucky look: it yields between steps, but a look that comes as a step begins waits for it (on one core of this machine,
+about one look in five while it runs, 0.1 to 0.8 s; on the micro, seconds). Run in a process of its own at the lowest priority (`nice`
+19), the kernel would stop it for a look mid-step. [S · server, when it scales out or if the warm-up's line shows looks waiting]
+
+**519. Most releases make every running game's card again** (noticed 2026-12-18 by the cards lane). The engine hash
+(scripts/cards-engine.js) covers every file cards.ts, home-cards.ts and marks.ts reach through their imports, 408 files, so five of the
+six releases on 2026-12-17 and 18 moved it: each made every running game's card stale, every finished game's other screens' parts and
+every kept mark. The warm-up makes them before anyone looks now (cards-warm.ts; its line after a release says what it cost). If that
+line shows releases costing much, narrow what the hash covers to what a card's content can depend on (the engine and the parts'
+builders, not logs, timing or request plumbing), with a check that holds the rule. [M · server]
+
 ### Small UI fixes (one Impeccable polish pass)
 
 **384. A toast covers a sheet's bottom button while it's up.** Ask an AI's Copy says "Question copied. Paste it into any AI chat…"

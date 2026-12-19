@@ -46,6 +46,12 @@ Vercel paused the team for its free CPU limit on 2026-12-17 (every page 402 `DEP
   `[cards] versions turned off`, and no card is served whatever `CARDS_HOME` says. Back on: copy `on`, then the same command (unset
   is on too): the log says `turned on`, and every kept card and mark is let go and made again at its next look (each person's first Home after it reads every game once). By hand, as the tables' owner: `SELECT cards_versions(false);` (or
   `true`, then a restart). The plan's "3, as built for Home" has why it's the database's state and not a connection setting.
+- **Cards after a release** (PLAN-settle-once step 3, "The first look after a release"; branch `cards`, not released yet): a release
+  whose engine hash moves (most do) makes every running game's card stale, and every part but Home's of a finished one. As the app
+  starts it makes the stale cards and marks of people seen in the last 14 days again, one at a time, pausing whenever a request is in
+  flight (and for 2 s after), and says so once: `[cards] warmed after the start: N cards made, M people's marks, in S s (W s of it
+  waiting for looks; ...)`. A request that asks for a card being made waits for that making (any request's or the warm-up's) rather
+  than making it again. `CARDS_WARM=off` (a setting and a restart) turns the warm-up off; nothing else to set.
 - **Slimmed, 2026-12-17:** 42 games that name nobody lost their stored roster (34.9 MB; PLAN-settle-once step 1), after a backup
   (`backups/prod-2026-12-17`). The small machine's cold Home reads had taken 17 to 35 s, parsing those rosters on 1/8 of a core.
 - **Open:** the preview service (`preview.gameyourshow.com`) is still Vercel's, paused; deploys are by hand until a GitHub Action
