@@ -494,7 +494,8 @@ async function feedFor(
       userId: s.user_id,
       name: member.get(s.user_id) ?? "",
       at: new Date(s.created_at).toISOString(),
-      text: gameName(s.type),
+      // One name a game (the census's first answer): its own, the kind only for one with none.
+      text: (s.name as string | null)?.trim() || gameName(s.type),
       seasonId,
       label: label(seasonId),
     });

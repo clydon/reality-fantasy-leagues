@@ -995,9 +995,9 @@ const RECORD_ICON: Record<CouchRecord["key"], LucideIcon> = { titles: Crown, ran
 
 function plaqueLine(p: Plaque, me: string) {
   const names = p.winners.map((w) => (w.userId === me ? "You" : w.name));
-  if (names.length === 1 && names[0] === "You") return `You won ${p.gameName}${p.by ? ` by ${p.by}` : ""}`;
+  if (names.length === 1 && names[0] === "You") return `You won ${p.name || p.gameName}${p.by ? ` by ${p.by}` : ""}`;
   const who = names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : names[0];
-  return `${who} won ${p.gameName}${p.by ? ` by ${p.by}` : ""}${names.length > 1 ? " together" : ""}`;
+  return `${who} won ${p.name || p.gameName}${p.by ? ` by ${p.by}` : ""}${names.length > 1 ? " together" : ""}`;
 }
 
 /** Your titles as the big number, a plaque per finished game, the couch's records (only once a season has ended). */
@@ -1054,7 +1054,7 @@ function TrophyShelf({ hub, me, couchId }: { hub: CouchHub | undefined; me: stri
                 </span>
                 <span className="min-w-0 flex-1">
                   <b className="block text-[15px]">{a.label}</b>
-                  <small className="block text-[12.5px] text-muted-foreground">{p ? `${p.gameName} again, after ${p.label}${p.span ? ` · ${p.span}` : ""}` : "The same game again"}</small>
+                  <small className="block text-[12.5px] text-muted-foreground">{p ? `${p.name || p.gameName} again, after ${p.label}${p.span ? ` · ${p.span}` : ""}` : "The same game again"}</small>
                 </span>
                 <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
               </button>

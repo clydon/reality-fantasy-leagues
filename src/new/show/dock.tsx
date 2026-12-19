@@ -1719,7 +1719,7 @@ function OutlastPanel({ g, pickup, seasonId }: { g: GameView; pickup: Move | und
   return (
     <>
       <p className="mb-2.5 text-[13px] text-muted-foreground">
-        {pickup ? `No lineup in ${g.gameName}, but one of yours is out: pick who comes in.` : `Nothing to set in ${g.gameName}. Your ${team.length} just have to last.`}
+        {pickup ? `No lineup in ${g.name || g.gameName}, but one of yours is out: pick who comes in.` : `Nothing to set in ${g.name || g.gameName}. Your ${team.length} just have to last.`}
       </p>
       {team.map((c) => (
         <div key={c.id} className={`flex min-h-14 items-center gap-3 border-t border-border py-1.5 ${c.knocked ? "opacity-(--nd-dim)" : ""}`}>

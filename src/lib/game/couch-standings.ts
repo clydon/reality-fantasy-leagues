@@ -268,6 +268,8 @@ export interface Plaque {
   label: string;
   /** A game over a span: which ("Games 4–6"), under the season's label. */
   span: string | null;
+  /** Its own name ("Couch Cup": one name a game); `gameName` is its kind's, for matching runs. */
+  name: string;
   gameName: string;
   artUrl: string | null;
   /** Your place, when you played it. */
@@ -332,6 +334,7 @@ export function trophiesOf(games: GameStanding[], people: Person[], me: string):
       seasonId: g.seasonId,
       label: g.label,
       span: g.span?.name ?? null,
+      name: g.name,
       gameName: g.gameName,
       artUrl: g.artUrl,
       you: mine ? { place: mine.place, rank: mine.rank } : null,
@@ -393,7 +396,7 @@ export interface YourNumbers {
   bestShow: { showId: string; name: string; seasonId: string; artUrl: string | null } | null;
   called: number;
   /** Your best finish in a season that's over, and its game (the profile's row opens it). */
-  bestFinish: { rank: string; label: string; gameName: string; seasonId: string; leagueId: string } | null;
+  bestFinish: { rank: string; label: string; /** Its own name (one name a game). */ name: string; gameName: string; seasonId: string; leagueId: string } | null;
 }
 
 export function yourNumbers(games: GameStanding[], rankings: Rankings | null, trophies: TrophyShelf | null, me: string): YourNumbers {
@@ -420,7 +423,7 @@ export function yourNumbers(games: GameStanding[], rankings: Rankings | null, tr
     seasons: seasonsOf(games, me),
     bestShow: best ? { showId: best.g.showId, name: best.g.showName, seasonId: best.g.seasonId, artUrl: best.g.artUrl } : null,
     called: games.reduce((n, g) => n + (g.rows.find((r) => r.userId === me)?.called ?? 0), 0),
-    bestFinish: top ? { rank: top.r.rank.replace(/^T/, ""), label: top.g.label, gameName: top.g.gameName, seasonId: top.g.seasonId, leagueId: top.g.leagueId } : null,
+    bestFinish: top ? { rank: top.r.rank.replace(/^T/, ""), label: top.g.label, name: top.g.name, gameName: top.g.gameName, seasonId: top.g.seasonId, leagueId: top.g.leagueId } : null,
   };
 }
 

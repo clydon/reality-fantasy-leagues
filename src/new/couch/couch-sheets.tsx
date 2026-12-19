@@ -15,6 +15,7 @@ import { toast } from "../ui/toast";
 import { CouchChatRow } from "../settings/couch-chat";
 import { PersonSheet } from "./person-sheet";
 import { WhereSheet } from "./where-sheet";
+import { ownName } from "../games";
 
 // Couches (docs/PLAN-new-design.md step 9; the mock's round2.js couchSwitch and newCouchSheet, index.html couchSheet and
 // joinSheet): the switcher (the hub shows one couch at a time; your profile's couch line opens it), a couch's details
@@ -363,7 +364,7 @@ function DetailsSheet({ couchId, onOpenChange }: { couchId: string | null; onOpe
                       <i className={`absolute -left-[29px] top-1 size-4 rounded-full border-2 ${now ? "border-foreground bg-foreground" : "border-input bg-card"}`} aria-hidden />
                       <b className="type-caption block text-[19px]">{s.label}</b>
                       <small className="block text-[13px] text-muted-foreground">
-                        {now ? (s.status === "upcoming" ? "Coming up" : "Now") : "Finished"} · {games.map((g) => g.gameName).filter((n, i, a) => a.indexOf(n) === i).join(", ")}
+                        {now ? (s.status === "upcoming" ? "Coming up" : "Now") : "Finished"} · {games.map((g) => ownName(g)).filter((n, i, a) => a.indexOf(n) === i).join(", ")}
                       </small>
                     </li>
                   );

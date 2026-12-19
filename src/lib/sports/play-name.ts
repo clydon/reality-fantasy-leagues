@@ -26,8 +26,9 @@ export function playName(g: Nameable, now = Date.now()): string {
     const at = g.kickoff ? Date.parse(g.kickoff) : NaN;
     return Number.isFinite(at) && at - now < 7 * DAY && at - now > -4 * DAY ? "This week's picks" : `${what} picks`;
   }
+  // A show's game by its own name ("Lineup League"), never its kind ("Weekly Lineup"): one name a game (the census's first answer).
+  if (!g.sport) return g.name.trim() || g.gameName;
   const kind = (g.gameName || g.name).replace(/\s*·.*$/, "");
-  if (!g.sport) return kind;
   if (/draft/i.test(kind)) return "Build a team";
   if (/squares/i.test(kind)) return "Score grid";
   if (/pick'?em/i.test(kind) && what && /^Every /.test(what)) return what;

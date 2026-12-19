@@ -38,6 +38,8 @@
 //      (the dev-only gys_wa cookie) at one, three and six games (three more of the couch's games for alex, taken out after; gys_wa_games
 //      caps them), a game opened, tonight's moments, a moment being scored and landing, the sports watch along live and its stats; a
 //      busy stand-in Reddit thread on the episode and the game (fake-reddit.js; r/zt_survivor set on the show and put back)
+//   h  Home (piece 4): Home first view and the whole, the Games sheet, the couch's All games (its old address), the guide, the bell,
+//      Scores, a show's Tonight, Games and Episodes (where a game is named); walk it as alex and casey
 //   t  the stats panel: a game's numbers before kickoff (the chance, projected, the season a game), live and final, each opened by
 //      View team stats; a team's roster; the watch along's Stats tab live and on your own clock half way through the plays (--scores=shown)
 require("dotenv").config({ path: ".env.local", quiet: true });
@@ -603,6 +605,25 @@ const ROUTES = {
       { id: "settings", say: "Tap the gear", do: (c) => c.tap(c.p.locator("[data-gear]").first()) },
       { id: "home-7", say: "Home", do: (c) => c.home() },
       { id: "couches", say: "Tap the couch's name (switch couches)", do: (c) => c.tap(c.p.locator("[data-hub-couch]").first()) },
+    ],
+  },
+  // Piece 4, Home (docs/design-round/home-*.md): Home and the screens that name a game, before and after on the same frames. Walk it as
+  // alex (in everything) and casey (no sports, no team).
+  h: {
+    title: "Home: its first view and the whole, the Games sheet, the couch's All games, the guide, the bell, Scores, and the show's screens that name a game",
+    steps: [
+      { id: "home", say: "Open the app", do: (c) => c.home() },
+      { id: "home-down", say: "Look down Home", do: (c) => c.scroll(700) },
+      { id: "home-down-2", say: "Further down", do: (c) => c.scroll(700) },
+      { id: "games", say: "Tap Games (the top bar's door)", do: async (c) => { await c.home(); await c.tap(c.p.locator("[data-top-start]").first()); } },
+      { id: "all-games", say: "Open the couch's All games (its old address)", do: async (c) => { await c.goto("/home?page=break"); await c.p.waitForTimeout(1500); } },
+      { id: "guide", say: "Tap On TV (the guide)", do: async (c) => { await c.home(); await c.tap(c.p.locator("[data-on-tv-open]").first()); } },
+      { id: "bell", say: "Tap the bell", do: async (c) => { await c.home(); await c.tap(c.p.locator("[data-bell]").first()); } },
+      { id: "scores", say: "Tap Scores (the strip's lead)", do: async (c) => { await c.home(); const s = c.p.locator("[data-scores-open]"); if (await s.count()) await c.tap(s.first()); else console.log("  (no scores strip)"); } },
+      { id: "show", say: "Tap ZT Survivor 51 in Your shows (Tonight, with the strip)", do: async (c) => { await c.home(); await c.tap(c.p.locator("[data-band]").filter({ hasText: /Survivor/ }).first()); await c.p.waitForTimeout(6000); } },
+      { id: "show-down", say: "Look down Tonight (your games)", do: (c) => c.scroll(900) },
+      { id: "games-tab", say: "Tap the show's Games", do: (c) => c.tap(c.p.locator("nav a, nav button, [role=tab]").filter({ hasText: /^Games$/ }).first()) },
+      { id: "episodes", say: "Tap Episodes", do: (c) => c.tap(c.p.locator("nav a, nav button, [role=tab]").filter({ hasText: /^Episodes$/ }).first()) },
     ],
   },
   // The redesign's piece 1, after (docs/design-round/matchup-spec.md): the one matchup screen every door opens.

@@ -5,6 +5,7 @@ import { airTime } from "../clock";
 import type { CastFace, GameView, Move } from "../data";
 import { paths } from "../routes";
 import { epName, type GameLabel } from "@/lib/game/show-words";
+import { ownName } from "../games";
 
 // Your moves on a show (docs/PLAN-new-design.md step 1; the mock's refine.js Tonight cards and dock.js): the moves
 // due in this show's games, as the home lists them (/api/me/home: actionItems, the classic action bar's), turned
@@ -201,7 +202,7 @@ export function sheetTabs(play: GameView[]): SheetTab[] {
     key: `${kind}:${g.leagueId}`,
     kind,
     leagueId: g.leagueId,
-    label: play.filter((x) => x.gameType === g.gameType).length > 1 ? g.name : g.gameName,
+    label: ownName(g),
   });
   return [
     // (A game refusing your move, BACKLOG 47: knocked out, a race won, head to head's final played: nothing to set, so no tab.)

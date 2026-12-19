@@ -10,6 +10,7 @@ import { Avatar } from "../ui/bars";
 import { Sheet } from "../ui/sheet";
 import { knownMark, marksOf, namesLine, seasonLabel, whereGroups, type Mark, type Pace } from "./where";
 import { openCouchSheet } from "./couch-sheets";
+import { ownName } from "../games";
 
 // Where everyone is on a show (the user's pick B of the 2026-11-01 mocks): Tonight's header line of numbered faces opens it
 // (screens/show-space.tsx CouchLine). One group per place, furthest first, in the couch's own words ("Caught up · Episode 7",
@@ -42,7 +43,7 @@ export function WhereSheet({ couchId, seasonId, onOpenChange }: { couchId: strin
   const groups = whereGroups(known, pace);
   const games = (userId: string) => {
     const ids = s?.people?.find((p) => p.userId === userId)?.playing ?? [];
-    return [...new Set(ids.map((id) => s?.games.find((g) => g.leagueId === id)?.gameName).filter((n): n is string => !!n))];
+    return [...new Set(ids.map((id) => { const g = s?.games.find((x) => x.leagueId === id); return g ? ownName(g) : null; }).filter((n): n is string => !!n))];
   };
   const lineOf = (m: Mark): { text: string; now: boolean } => {
     const w = m.you ? undefined : on?.now.find((x) => x.userId === m.userId && x.seasonId === seasonId);

@@ -46,8 +46,8 @@ function lensGames(show: ShowData): GameView[] {
   return (show.play ?? []).filter((g) => g.castWeeks && g.table.some((r) => r.weeks.length > 0));
 }
 
-/** A game's name as people read it: a sports game named by its type key reads by the type's name (episodes.tsx's rule). */
-const gameName = (g: GameView) => GAME_NAMES[g.gameName] ?? g.gameName;
+/** A game's name as people read it: its own (one name a game), else a sports game's type key by the type's name. */
+const gameName = (g: GameView) => g.name?.trim() || (GAME_NAMES[g.gameName] ?? g.gameName);
 
 export function Cast({ seasonId, show }: { seasonId: string; show: ShowData }) {
   if (show.header?.show.kind === "sport") return <SportCast seasonId={seasonId} show={show} />;

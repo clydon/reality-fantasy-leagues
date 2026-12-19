@@ -5,7 +5,7 @@ import { Check, ChevronLeft, Eye, KeyRound } from "lucide-react";
 import { couches, gameAdmin, useAfterCouch, useJoinOptions, type CatchUpReveal, type GameView, type JoinGame } from "../data";
 import { kindOf, spanName } from "@/lib/game/spans";
 import { epName } from "@/lib/game/show-words";
-import { gameColour } from "../games";
+import { gameColour, ownName } from "../games";
 import { useNav } from "../nav";
 import { paths } from "../routes";
 import type { ShowData } from "../screens/show-space";
@@ -123,7 +123,7 @@ export function JoinGameRow({ couchId, g, strong, onJoin }: { couchId: string; g
     <div data-join-game={g.gameName} data-league={g.leagueId} className="border-t border-border py-3.5 first:border-t-0">
       <div className="flex items-center gap-2.5">
         <i className="size-3 flex-none rounded-full" style={{ background: gameColour(g.gameName) }} aria-hidden />
-        <b className="type-caption flex-1 text-[20px]">{g.gameName}</b>
+        <b className="type-caption flex-1 text-[20px]">{ownName(g)}</b>
         <span className="rounded-[2px] bg-secondary px-2 py-0.5 text-[12px] font-semibold text-muted-foreground">{g.shared ? "Shared" : "Exclusive"}</span>
       </div>
       <p className="mt-1.5 text-[14px] leading-snug text-muted-foreground">{joinLine(g)}</p>
@@ -166,8 +166,8 @@ export function JoinGameRow({ couchId, g, strong, onJoin }: { couchId: string; g
 }
 
 /** What a game to join is called: a one-episode game by its own name, without the episode it was named for (Tonight's Join row
- *  says the same: night.tsx quickName); any other by its kind. */
-const joinName = (g: JoinGame) => (g.span && g.span.from === g.span.to ? kindOf(g.name).replace(/[\s·]*\b(ep|episode)\s*\d+$/i, "") : g.gameName);
+ *  says the same: night.tsx quickName); any other by its own name. */
+const joinName = (g: JoinGame) => (g.span && g.span.from === g.span.to ? kindOf(g.name).replace(/[\s·]*\b(ep|episode)\s*\d+$/i, "") : ownName(g));
 
 /** "Ep 6", or a sport's "game 6" (BACKLOG 254 o: a sport speaks of games, not episodes). */
 const epShort = (g: JoinGame, n: number) => (g.sport ? `game ${n}` : `Ep ${n}`);
@@ -571,7 +571,7 @@ export function CatchUpStrips({ show, onOpen }: { show: ShowData; onOpen: (g: Ga
                 Episode {c.week} of {c.latest}
               </b>
               <small className="block text-[13px] leading-snug text-muted-foreground">
-                {catchUpVerb(g)} · {g.gameName}
+                {catchUpVerb(g)} · {ownName(g)}
               </small>
             </span>
             <span className="flex w-14 flex-none gap-0.5" aria-hidden>
@@ -640,7 +640,7 @@ export function CatchUpSheet({ show, game, onOpenChange }: { show: ShowData; gam
       open={!!game}
       onOpenChange={openChange}
       title={done ? `Episode ${done.episode}` : `Catch up · Episode ${week}`}
-      subtitle={done ? g?.gameName : g?.pick ? "Pick who stays, then reveal when you've watched" : g?.lineup ? "Set your lineup, then reveal when you've watched" : "Reveal when you've watched"}
+      subtitle={done ? (g ? ownName(g) : undefined) : g?.pick ? "Pick who stays, then reveal when you've watched" : g?.lineup ? "Set your lineup, then reveal when you've watched" : "Reveal when you've watched"}
     >
       {!g ? null : done ? (
         <>
@@ -672,7 +672,7 @@ export function CatchUpSheet({ show, game, onOpenChange }: { show: ShowData; gam
             >
               <span className="min-w-0 flex-1">
                 <b className="block text-[15px] font-semibold">{moveWord}</b>
-                <small className="block text-[13px] text-muted-foreground">For Episode {week} · {g.gameName}</small>
+                <small className="block text-[13px] text-muted-foreground">For Episode {week} · {ownName(g)}</small>
               </span>
               <span className="text-[15px] font-semibold text-chyron-line">{set ? "Change" : g.pick ? "Pick" : "Set"}</span>
             </button>
@@ -693,9 +693,9 @@ export function CatchUpSheet({ show, game, onOpenChange }: { show: ShowData; gam
             onOpenChange={setAsking}
             // A sport's week (round e3n): its results are shown, not watched (as game-page.tsx's ask; the review of the three asks, 5).
             title={sport ? `Ready for ${epName(show.words, week, "long")}'s results?` : `Watched all of ${epName(show.words, week, "long")}?`}
-            subtitle={g.gameName}
+            subtitle={ownName(g)}
             data={{ "data-reveal-ask": week }}
-            line={playsNextLine({ leagueId: g.leagueId, name: g.gameName, catchUp: g.catchUp }, epName(show.words, week, "long"), sport)}
+            line={playsNextLine({ leagueId: g.leagueId, name: ownName(g), catchUp: g.catchUp }, epName(show.words, week, "long"), sport)}
             busy={busy}
             busyLabel={sport ? "Showing…" : "Revealing…"}
             onYes={async () => {

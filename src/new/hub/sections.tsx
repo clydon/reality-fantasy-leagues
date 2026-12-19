@@ -576,9 +576,9 @@ function Poster({ show, due, places }: { show: HomeShow; due: boolean; places: P
             {places.map((p) => (
               <NavLink key={p.leagueId} href={paths.show(show.seasonId, "games")} className="flex min-h-11 items-center justify-between gap-2 border-t border-border">
                 <span className="min-w-0">
-                  <span className="block truncate text-sm font-semibold">{p.gameName}</span>
+                  <span className="block truncate text-sm font-semibold">{p.name || p.gameName}</span>
                   <small className="block truncate text-[11px] text-muted-foreground">
-                    {p.name} · {p.of} playing
+                    {p.of} playing
                   </small>
                 </span>
                 <span className="type-num text-[22px]">{p.rank ? (p.rank.startsWith("T") ? p.rank : ordinal(placeOf(p.rank))) : "–"}</span>

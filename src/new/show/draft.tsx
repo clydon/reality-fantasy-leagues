@@ -1501,7 +1501,7 @@ function DraftSettings({ seasonId, show, game, open, onOpenChange }: { seasonId:
   const waiting = game.phase === "waiting";
   const label = (t: string) => <p className="type-caption mb-2 mt-5 text-[13px] tracking-[0.06em] text-muted-foreground first:mt-1">{t}</p>;
   return (
-    <Sheet open={open} onOpenChange={onOpenChange} title="Draft settings" subtitle={`${game.name} · ${game.gameName} · you run this game`}>
+    <Sheet open={open} onOpenChange={onOpenChange} title="Draft settings" subtitle={`${game.name || game.gameName} · you run this game`}>
       <div data-draft-sheet>
         {waiting && (
           <>

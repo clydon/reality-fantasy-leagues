@@ -48,6 +48,8 @@ export interface OutFace {
 /** One game's line for an episode: "+6" and who scored it, "Survived", "All safe". */
 export interface GameNight {
   leagueId: string;
+  /** The game's own name ("Lineup League": one name a game); `gameName` is its kind, for its colour. */
+  name?: string;
   gameName: string;
   gameType: string;
   big: string;
@@ -166,7 +168,7 @@ export type SheetNights = Map<number, { answered: number; settled: number; off: 
 
 /** Your line in one game for an episode you've seen (a copy at or past it). `sheet`: a Prediction Sheet's nights. */
 export function nightIn(game: GameRefIn, view: LeagueState, me: string, ep: Episode, sheet?: SheetNights): GameNight {
-  const base = { leagueId: game.leagueId, gameName: game.gameName, gameType: game.gameType };
+  const base = { leagueId: game.leagueId, name: game.name, gameName: game.gameName, gameType: game.gameType };
   if (!StateLogic.inPlay(view, ep.number)) {
     // A game waiting for its phase (step A3) hasn't started either.
     const start = StateLogic.startEpisode(view);

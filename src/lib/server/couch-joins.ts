@@ -25,6 +25,9 @@ import type { SportsOn } from "@/lib/sports/game-title";
 import { sportsGameNames } from "./sports/game-names";
 import { epName } from "@/lib/game/show-words";
 
+/** A game as its change lines name it: a show's by its own name ("Lineup League": one name a game), a sport's by its kind. */
+const joinedName = (g: { name: string; gameName: string; on: unknown }) => (g.on ? g.gameName : g.name.trim() || g.gameName);
+
 // Couches you start, join and leave, and joining the games on them (docs/PLAN-new-design.md step 9; the mock's round2.js
 // newCouchSheet, joinRoute, catchupSheet, couchSwitch and settings.js' Who can join).
 //
@@ -689,7 +692,7 @@ async function joinStaged(user: SessionUser, game: Game, state: LeagueState, joi
       ]);
       await used(client);
     },
-    plainChange(user.id, "member", `${name} joined ${game.gameName} from ${from}`)
+    plainChange(user.id, "member", `${name} joined ${joinedName(game)} from ${from}`)
   );
   const waits = await startInStages(user, late, picks, team, playerId);
   await joinedLeague(leagueId, user.id);
@@ -736,7 +739,7 @@ export async function joinGame(user: SessionUser, couchId: string, leagueId: str
     }
     await joinLeague(leagueId, user, async (c) => {
       await used(c);
-      await recordChange(c, leagueId, null, plainChange(user.id, "member", ownSeat ? `${name} came back to ${game.gameName}` : `${name} joined ${game.gameName}`));
+      await recordChange(c, leagueId, null, plainChange(user.id, "member", ownSeat ? `${name} came back to ${joinedName(game)}` : `${name} joined ${joinedName(game)}`));
     });
     const waits = back && own ? await startInStages(user, back.late, wants, team, own.id) : [];
     return { leagueId, seasonId: game.seasonId, start: null as number | null, catchingUp: false, ...(waits.length ? { waits } : {}) };
@@ -765,7 +768,7 @@ export async function joinGame(user: SessionUser, couchId: string, leagueId: str
   // your reveal, as for anyone behind.
   const mark = catchingUp ? start - 1 : Math.min(start - 1, seasonMark === EVERYTHING ? start - 1 : seasonMark);
   const from = await joinEp(game.seasonId, start);
-  const text = `${name} joined ${game.gameName}${catchingUp ? `, catching up from ${from}` : ` from ${from}`}`;
+  const text = `${name} joined ${joinedName(game)}${catchingUp ? `, catching up from ${from}` : ` from ${from}`}`;
   await withLeagueLock(
     leagueId,
     async (s, client) => {

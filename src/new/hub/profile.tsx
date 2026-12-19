@@ -73,7 +73,7 @@ function YourNumbers({ hub, close }: { hub: CouchHub | undefined; close: () => v
         )}
         {y.bestFinish && (
           <span data-your-finish className="contents">
-            <Row icon={Medal} title={`Best finish: ${ordinal(Number(y.bestFinish.rank))}`} detail={`${y.bestFinish.gameName} · ${y.bestFinish.label}`} href={paths.gamePage(y.bestFinish.seasonId, y.bestFinish.leagueId)} />
+            <Row icon={Medal} title={`Best finish: ${ordinal(Number(y.bestFinish.rank))}`} detail={`${y.bestFinish.name || y.bestFinish.gameName} · ${y.bestFinish.label}`} href={paths.gamePage(y.bestFinish.seasonId, y.bestFinish.leagueId)} />
           </span>
         )}
         {y.called > 0 && (

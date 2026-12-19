@@ -10,7 +10,7 @@ import { useEpisodeBingo, useEpisodeCalls, useGameQuestions, useRoster, useSeaso
 import { NavLink } from "../nav";
 import { paths } from "../routes";
 import type { ShowData } from "../screens/show-space";
-import { gameColour, ordinal } from "../games";
+import { gameColour, ordinal, ownName } from "../games";
 import { Avatar } from "../ui/bars";
 import { Sheet } from "../ui/sheet";
 import { nightKind, type NightKind, type Square } from "@/lib/game/game-plays";
@@ -116,7 +116,7 @@ export function DrillSheets({ drill, ...ctx }: Ctx & { drill: DrillState }) {
       {drill.levels.map((l) => {
         const at = open.findIndex((x) => x.key === l.key);
         const below = at > 0 ? open.slice(0, at) : [];
-        const parts = [...(root ? [{ key: -1, name: root.gameName }] : []), ...below.map((b) => ({ key: b.key, name: titleOf(b.door, ctx) }))];
+        const parts = [...(root ? [{ key: -1, name: ownName(root) }] : []), ...below.map((b) => ({ key: b.key, name: titleOf(b.door, ctx) }))];
         const crumb = l.open && parts.length ? (
           <span className="flex flex-wrap items-center gap-x-1">
             {parts.map((b) => (
@@ -299,7 +299,7 @@ function Level({ level, drill, crumb, plain, ...ctx }: Ctx & { level: Level; dri
   if (d.kind === "table") {
     const wg = gctx.wg ?? g;
     return (
-      <Sheet open={level.open} onOpenChange={onOpenChange} crumb={crumb} plain={plain} title={`Everyone in ${wg.gameName}`} subtitle="Their points at this game's scoring, and who has them">
+      <Sheet open={level.open} onOpenChange={onOpenChange} crumb={crumb} plain={plain} title={`Everyone in ${ownName(wg)}`} subtitle="Their points at this game's scoring, and who has them">
         <GameTable g={wg} words={show.words} onFace={(id, n) => go.open({ kind: "cast", id, ...(n != null ? { episode: n } : {}) })} ground="var(--card)" />
       </Sheet>
     );
@@ -308,13 +308,13 @@ function Level({ level, drill, crumb, plain, ...ctx }: Ctx & { level: Level; dri
     const wg = gctx.wg ?? g;
     const open = wg.bets?.bets.find((x) => x.open);
     return (
-      <Sheet open={level.open} onOpenChange={onOpenChange} crumb={crumb} plain={plain} title="Side bets" subtitle={open ? `${epName(show.words, open.episode, "long")} · calls close when it starts` : (wg.bets?.postTo ?? null) !== null ? `${epName(show.words, wg.bets!.postTo!, "long")}` : g.gameName}>
+      <Sheet open={level.open} onOpenChange={onOpenChange} crumb={crumb} plain={plain} title="Side bets" subtitle={open ? `${epName(show.words, open.episode, "long")} · calls close when it starts` : (wg.bets?.postTo ?? null) !== null ? `${epName(show.words, wg.bets!.postTo!, "long")}` : ownName(g)}>
         <BetsBody g={wg} words={show.words} seasonId={seasonId} runs={!!gctx.runs} onPerson={(playerId) => go.open({ kind: "person", playerId, episode: null })} />
       </Sheet>
     );
   }
   return (
-    <Sheet open={level.open} onOpenChange={onOpenChange} crumb={crumb} plain={plain} title="How it plays" subtitle={g.gameName}>
+    <Sheet open={level.open} onOpenChange={onOpenChange} crumb={crumb} plain={plain} title="How it plays" subtitle={ownName(g)}>
       <ol className="list-decimal pb-2 pl-[18px] text-[15px] leading-[1.45]" data-rules-sheet>
         {gctx.rules.map((x) => (
           <li key={x} className="mb-2 pl-1">
@@ -473,10 +473,10 @@ function NightLevel({ show, seasonId, d, sheet, open, onStep }: { show: ShowData
 /** Whether a row opens a sheet: not a public pool's strangers (usernames, nothing more to open). */
 export const opensSheet = (g: GameView, r: TableRow) => !(g.solo === "public" && !r.you);
 
-/** "Survival Pool · 2nd of 4 · streak 4", in the game's own terms. */
+/** "Pool Party · 2nd of 4 · streak 4", in the game's own terms. */
 function personLine(g: GameView, r: TableRow): string {
   const place = r.rank.startsWith("T") ? r.rank : ordinal(r.place);
-  return `${g.gameName} · ${place} of ${g.players} · ${totalWords(g, r)}`;
+  return `${ownName(g)} · ${place} of ${g.players} · ${totalWords(g, r)}`;
 }
 
 /** A row's total as the game counts it: "19 pts", "5–2", "best streak 4", "3 weeks won". */
@@ -495,11 +495,11 @@ function episodeLine(g: GameView, n: number): string {
   const sq = g.table.map((r) => sqOf(g, r, n)).filter((s): s is Square => !!s);
   if (g.plays.kind === "pick") {
     const stayed = sq.filter((s) => s.pick?.correct === true).length;
-    return `${g.gameName} · ${stayed} of ${sq.filter((s) => s.pick).length} picks stayed`;
+    return `${ownName(g)} · ${stayed} of ${sq.filter((s) => s.pick).length} picks stayed`;
   }
   const top = Math.max(0, ...sq.map((s) => s.points ?? 0));
   const best = g.table.filter((r) => sqOf(g, r, n)?.points === top && top > 0).map((r) => (r.you ? "You" : r.name));
-  return `${g.gameName} · ${best.length ? `best: ${best.join(", ")} ${signed(top)}` : "nobody scored"}`;
+  return `${ownName(g)} · ${best.length ? `best: ${best.join(", ")} ${signed(top)}` : "nobody scored"}`;
 }
 
 const fmt = (n: number) => String(Math.round(n * 10) / 10);

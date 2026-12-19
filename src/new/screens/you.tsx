@@ -6,7 +6,7 @@ import type { WayIn } from "@/lib/server/way-in";
 import { couches as couchApi, setCouch, useAfterCouch, useCouchInvite, type JoinGame } from "../data";
 import { FaceStack } from "../couch/couch-sheets";
 import { JoinGameRow, JoinGameSheet, joinLine } from "../couch/join-game";
-import { gameColour } from "../games";
+import { gameColour, ownName } from "../games";
 import { NavLink, useNav } from "../nav";
 import { paths } from "../routes";
 import { PageHeader, Wordmark } from "../ui/bars";
@@ -121,7 +121,7 @@ export function JoinScreen({ code, way, welcome }: { code: string; way: WayIn; w
                     <li key={g.leagueId} className="border-t border-border py-3 first:border-t-0" data-join-game={g.gameName}>
                       <div className="flex items-center gap-2.5">
                         <i className="size-3 flex-none rounded-full" style={{ background: gameColour(g.gameName) }} aria-hidden />
-                        <b className="type-caption flex-1 text-[20px]">{g.gameName}</b>
+                        <b className="type-caption flex-1 text-[20px]">{ownName(g)}</b>
                         <span className="rounded-[2px] bg-secondary px-2 py-0.5 text-[12px] font-semibold text-muted-foreground">{g.shared ? "Shared" : "Exclusive"}</span>
                       </div>
                       <p className="mt-1.5 text-[14px] leading-snug text-muted-foreground">{joinLine({ ...g, you: null })}</p>

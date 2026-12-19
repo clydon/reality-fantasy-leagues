@@ -18,6 +18,16 @@ export const GAME_STYLE = {
 export type GameName = keyof typeof GAME_STYLE;
 
 /**
+ * A game's one name (the census's first answer, the user 2026-12-19): its own ("Lineup League"), never its kind ("Weekly Lineup"),
+ * on every screen that names it; the kind is said only where a kind is chosen (Start a game's gallery). A season's public pool is
+ * Everyone's. A sport's game goes by what you do in it (lib/sports/play-name.ts).
+ */
+export function ownName(g: { name?: string | null; gameName: string; solo?: string | null }): string {
+  if (g.solo === "public") return "Everyone";
+  return g.name?.trim() || g.gameName;
+}
+
+/**
  * How each game works in plain words, for Settings' Help (the mock's rulesSheet; step 15 part 1): the same sentences each
  * game's own Rules sheet says (game-rules.ts), without one game's numbers.
  */

@@ -13,7 +13,7 @@ import { paths } from "../routes";
 import { openStartGame } from "../couch/start-game";
 import { toast } from "../ui/toast";
 import { spanName } from "@/lib/game/spans";
-import { gameColour, gameInk, GAME_STYLE, isGameName, ordinal } from "../games";
+import { gameColour, gameInk, GAME_STYLE, isGameName, ordinal, ownName } from "../games";
 import type { ShowData } from "../screens/show-space";
 import { Avatar } from "../ui/bars";
 import { usePushedPage } from "../ui/page";
@@ -464,7 +464,7 @@ function Standings({
               className="relative flex h-10 flex-none items-center gap-2 rounded-[3px] border-l-[3px] bg-card px-3 text-sm font-semibold"
               style={{ borderLeftColor: gameColour(g.gameName) }}
             >
-              {g.solo === "public" ? "Everyone" : twin(g) ? g.name : g.gameName}
+              {ownName(g)}
               <b className="type-num text-[20px]">{placeOf(g)}</b>
               {moves?.get(g.leagueId)?.due && <i data-pill-due className="absolute right-1 top-[5px] size-[7px] rounded-full bg-chyron-line" aria-label="Needs you" />}
             </button>
@@ -479,11 +479,11 @@ function Standings({
               {/* A game's own page (U1), over the show: its name opens it. */}
               {scope && !readOnly ? (
                 <NavLink href={paths.gamePage(scope.seasonId, g.leagueId)} data-game-open={g.leagueId} className="nd-press -my-1 flex min-h-11 items-center gap-1">
-                  <h2 className="type-caption text-[26px]">{g.gameName}</h2>
+                  <h2 className="type-caption text-[26px]">{ownName(g)}</h2>
                   <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
                 </NavLink>
               ) : (
-                <h2 className="type-caption text-[26px]">{g.gameName}</h2>
+                <h2 className="type-caption text-[26px]">{ownName(g)}</h2>
               )}
               <small className="mt-1 block text-[13px] text-muted-foreground">
                 {spanOf(g, words, aired) && (
@@ -676,7 +676,7 @@ function RulesSheet({ game, play, onGame, waivers }: { game: GameView | null; pl
             <div className="mt-4 flex flex-wrap gap-2">
               {play.map((g) => (
                 <Chip key={g.leagueId} on={g.leagueId === shown.leagueId} onClick={() => onGame(g)}>
-                  {play.filter((x) => x.gameType === g.gameType).length > 1 ? g.name : g.gameName}
+                  {ownName(g)}
                 </Chip>
               ))}
             </div>
@@ -779,7 +779,7 @@ function StartRow({ show }: { show: ShowData }) {
             <RotateCcw className="size-6 flex-none" aria-hidden />
             <span>
               <b className="block text-base">Run it back · {next.label}</b>
-              <small className="block text-[13px] leading-snug text-muted-foreground">{finished?.gameName ?? "The same game"} again, from its first episode. The couch hears about it.</small>
+              <small className="block text-[13px] leading-snug text-muted-foreground">{finished ? ownName(finished) : "The same game"} again, from its first episode. The couch hears about it.</small>
             </span>
           </button>
         )}
@@ -826,7 +826,7 @@ function Archived({ g, scope: show }: { g: GameView; scope: Scope }) {
             try {
               const r = await gamesApi.unarchive(show.seasonId, show.couchId, g.leagueId);
               await refresh();
-              toast(`${g.gameName} is back: it scores again`, {
+              toast(`${ownName(g)} is back: it scores again`, {
                 undo: async () => {
                   await backstage.undo(show.seasonId, show.couchId, r.batch);
                   await refresh();

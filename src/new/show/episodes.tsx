@@ -69,17 +69,19 @@ function progressLine(show: ShowData): string | null {
 
 /** An episode row's one line: your night in Weekly Lineup if you play it ("You +6 in Weekly Lineup"), else your first
  *  game's, else how they left. Read-only (`ro`, the desk's Open it: nobody's night), whether the game counted it. */
-/** A game's name as people read it: a sports game named by its type key reads by the type's name ("Weekly Lineup"). */
+/** A game's name as people read it: its own ("Lineup League": one name a game), else its kind's (a sports game's type key reads by
+ *  the type's name). */
 const named = (n: string) => GAME_NAMES[n] ?? n;
+const nameOf = (l: { name?: string; gameName: string }) => l.name?.trim() || named(l.gameName);
 
 function rowLine(e: EpisodeRow, ro?: ReadOnlyLine | null): string {
   if (ro) return ro.from === null || e.number < ro.from ? `Before ${ro.name} started` : ro.to !== null && e.number > ro.to ? `After ${ro.name} ended` : `Scored in ${ro.name}`;
   const l = e.lines?.find((x) => x.gameType === "active-roster") ?? e.lines?.[0];
   if (!l) return e.out?.length ? (e.out[0].method ?? "Out") : "Nothing recorded";
   if (l.line === "Before the game started") return "Before your games started";
-  if (l.gameType === "active-roster") return `You ${l.big} in ${named(l.gameName)}`;
-  if (l.gameType === "pickem") return l.big === "Survived" ? `Your ${named(l.gameName)} pick survived` : `${named(l.gameName)}: ${l.big.toLowerCase()}`;
-  return `${named(l.gameName)}: ${l.big}`;
+  if (l.gameType === "active-roster") return `You ${l.big} in ${nameOf(l)}`;
+  if (l.gameType === "pickem") return l.big === "Survived" ? `Your ${nameOf(l)} pick survived` : `${nameOf(l)}: ${l.big.toLowerCase()}`;
+  return `${nameOf(l)}: ${l.big}`;
 }
 
 export function Episodes({ seasonId, show }: { seasonId: string; show: ShowData }) {
@@ -526,7 +528,7 @@ function GameLine({ l, href }: { l: GameNight; href: string }) {
         className="type-caption row-span-2 self-center text-[13px] tracking-[0.04em]"
         style={{ color: l.gameType === "predictions" ? "var(--muted-foreground)" : gameInk(l.gameName) }}
       >
-        {named(l.gameName)}
+        {nameOf(l)}
       </span>
       <b className="text-lg">{l.big}</b>
       <ChevronRight className="row-span-2 size-5 self-center text-muted-foreground" aria-hidden />
@@ -664,7 +666,7 @@ function EpisodeBody({
               {/* The episode's best scorers are a game's points: under the first game that scores moments, named as its. */}
               {i === e.lines!.findIndex((x) => x.gameType === "active-roster") && (e.scorers?.length ?? 0) > 0 && (
                 <div data-ep-scorers className="mb-2 ml-[128px] flex flex-col">
-                  <small className="pb-1 text-[13px] text-muted-foreground">{named(l.gameName)}&rsquo;s best this episode</small>
+                  <small className="pb-1 text-[13px] text-muted-foreground">{nameOf(l)}&rsquo;s best this episode</small>
                   {e.scorers!.slice(0, 4).map((c) => (
                     <button key={c.name} type="button" data-door-cast={c.name} onClick={() => open({ kind: "cast", name: c.name, game: l.leagueId, episode: e.number })} className="nd-press flex h-10 w-full items-center gap-2 text-left text-[14px] font-semibold">
                       <Face src={c.photo} name={c.name} className="size-7 rounded-[3px] text-xs" />

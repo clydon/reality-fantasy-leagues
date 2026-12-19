@@ -3,6 +3,7 @@
 import type { Move } from "../data";
 import type { ShowData } from "../screens/show-space";
 import { kindOf } from "@/lib/game/spans";
+import { ownName } from "../games";
 
 /**
  * A pick's words when another game on the show asks the same of that episode (BACKLOG 240, the user's yes, 2026-11-21), so "Pick who
@@ -19,7 +20,6 @@ export function pickWords(show: Pick<ShowData, "games">, m: Pick<Move, "kind" | 
   const oneEpisode = (g: ShowData["games"][number]) => !!g.span && g.span.from === g.span.to;
   // A one-episode game's own name, without the episode it was named for (night.tsx quickName's rule).
   if (oneEpisode(mine)) return kindOf(mine.name).replace(/[\s·]*\b(ep|episode)\s*\d+$/i, "");
-  // Twins among your longer games go by their own names, as the Games tab's rows do; otherwise by the game's.
-  const twins = show.games.filter((g) => g.yourRole && g.gameType === mine.gameType && !oneEpisode(g)).length > 1;
-  return `${twins && mine.name !== mine.gameName ? mine.name : mine.gameName}: pick who survives`;
+  // A longer game by its own name (one name a game).
+  return `${ownName(mine)}: pick who survives`;
 }

@@ -10,9 +10,8 @@ import { kindOf } from "@/lib/game/spans";
 import { epName, type GameLabel } from "@/lib/game/show-words";
 import { nightRowOf, type NightChange, type NightLine } from "@/lib/game/night-rows";
 import { nightKind, type Square } from "@/lib/game/game-plays";
-import { GAME_NAMES } from "@/lib/server/league-season";
 import { useCouchGames, useCouchOthers, useEpisodeBingo, useSeasonArchive, useSeasonGame, useTrivia, type ArchivedGame, type GameView, type JoinGame, type TableRow } from "../data";
-import { gameInk, ordinal } from "../games";
+import { gameInk, ordinal, ownName } from "../games";
 import { NavLink } from "../nav";
 import { paths } from "../routes";
 import { episodesOf, type ShowData } from "../screens/show-space";
@@ -760,9 +759,8 @@ export function YourNight({ show, open, inChapter = false }: { show: ShowData; o
   if (!show.play) return <div aria-busy className="mx-4 mt-[26px] h-[150px] animate-pulse rounded-[4px] bg-card" />;
   // Round 3: one-episode games aren't in the running read once over; the archive has them.
   const games = show.play.filter((g) => !g.stageOf && !oneGame(g) && !(g.over && g.to !== null));
-  // A sport's games keep today's names (a game in stages by its own name, twins by theirs, else the game's kind).
-  const twin = (g: GameView) => games.filter((x) => x.gameType === g.gameType).length > 1;
-  const sportName = (g: GameView) => (g.solo === "public" ? "Everyone" : g.page?.main === "stages" || (twin(g) && g.name !== g.gameName) ? g.name : (GAME_NAMES[g.gameName] ?? g.gameName));
+  // Each game by its own name (one name a game: the census's first answer).
+  const sportName = (g: GameView) => ownName(g);
   const early = show.episodes?.episodes.find((e) => e.number === n)?.stage === "early";
   // The longer games, soonest to end first (a game to the season's end, last); four rows, then the rest folded into one.
   const endOf = (g: GameView) => g.to ?? episodesOf(show) + 1;
@@ -880,7 +878,7 @@ export function CouchGames({ show, open }: { show: ShowData; open: (d: Door) => 
         const news = g.through === n && g.plays.episodes.includes(n) && counted ? couchNews(g, n) : null;
         const lead = counted ? g.table.filter((r) => r.place === 1) : [];
         const line = news?.words ?? (counted ? `${g.table.length} playing` : "Not started yet");
-        const name = GAME_NAMES[g.gameName] ?? g.gameName;
+        const name = ownName(g);
         return (
           <Row
             key={g.leagueId}
@@ -940,7 +938,7 @@ export function JoinRows({ show, ep }: { show: ShowData; ep: number }) {
             key={g.leagueId}
             data={{ "data-join-row": g.leagueId }}
             dot={quickOne ? undefined : gameInk(g.gameName)}
-            name={quickOne ? quickName(g.name) : (GAME_NAMES[g.gameName] ?? g.gameName)}
+            name={quickOne ? quickName(g.name) : ownName(g)}
             length={quickOne ? null : g.span ? `${show.words.ep}s ${g.span.from}–${g.span.to}` : "Season"}
             href={paths.gamePage(seasonId, g.leagueId)}
             second={

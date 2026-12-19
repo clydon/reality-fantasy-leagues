@@ -31,5 +31,5 @@ test("no jargon: a draft builds a team, squares are a score grid, a team's Pick'
 
 test("a question keeps its question, and a show's game its own name", () => {
   assert.equal(playName(g({ event: "1", gameName: "More than 44 points?", name: "More than 44 points? · Bills at Chiefs" }), NOW), "More than 44 points?");
-  assert.equal(playName({ picked: null, sport: false, on: null, gameName: "Weekly Lineup", name: "Lineup League" }, NOW), "Weekly Lineup");
+  assert.equal(playName({ picked: null, sport: false, on: null, gameName: "Weekly Lineup", name: "Lineup League" }, NOW), "Lineup League");
 });
