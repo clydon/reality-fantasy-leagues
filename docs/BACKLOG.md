@@ -964,6 +964,14 @@ Episode 6 there, each Reveal answering its beats again. Counting a live-pace sea
 one too (never alone: that would cap someone who watches live), lets the show follow what's been revealed. check-reveal-linked.js's "held
 on the show" case sets it up. [S · server]
 
+**541. A linked game whose state can't be read breaks every other reveal that carries into it** (the final review's finding 4,
+2026-12-18, left alone for the main session): markRevealed's carry across the linked group (late-join.ts revealAcrossGroup) moves that
+game's membership mark, then breaks on its state (cast-props.ts stampCastProps on a cast that isn't a list), so the reveal in the game you
+tapped answers an error after its own write, and the broken game's mark has moved while its state hasn't. The own-pace Reveal's one write
+now skips games it couldn't read (season-episodes.ts catchUpRevealMany passes gamesHere's unread); a game's own catch-up and the airing
+reveal still carry into them. Either skip a linked game whose read fails there too (each carry in its own try, logged), or move the mark
+only once its state's write succeeds. check-reveal-linked.js's "can't be read" case breaks one game's stored cast. [S · server]
+
 **46. Head to head: what's still missing.** The game page round built this week's matchup, the champion, no OUT marks, quiet
 weeks explained and the playoff cut line. What's left: the playoffs as a bracket, round by round; playoff rounds marked in the
 season grid; a shared week shown as half a win; and the Games tab's head-to-head glance (with 133). Run check-explorer-page.js's
