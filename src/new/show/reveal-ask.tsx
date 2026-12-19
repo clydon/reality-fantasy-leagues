@@ -64,16 +64,21 @@ export function RevealAsk({
 }
 
 /**
- * A catch-up's Reveal line, how far it reaches: its game and the games of yours its reveal carries (the games read's `catchUp.along`:
- * its linked games in step, late-join.ts carriedTo). With `along` absent the read couldn't say (a game's read alone, an older server),
- * so the line never names its game alone (the review of the final fixes, 2026-12-19: an ask naming one game while the write reveals
- * two spoils the second). `ep`: the episode's long name ("Episode 4", a sport's "Week 4"); `sport`: its results are shown, not played.
+ * A catch-up's Reveal line, how far it reaches: its games (one, or Tonight's own-pace Reveal's several) and the games of yours their
+ * reveal carries (the games read's `catchUp.along`: its linked games in step, late-join.ts carriedTo, one at live pace among them).
+ * With a game's `along` absent the read couldn't say (a game's read alone, an older server), so the line never names its games alone
+ * (the review of the final fixes, 2026-12-19: an ask naming one game while the write reveals two spoils the second; the review of the
+ * three asks: Tonight's counted its own-pace games alone, never a live game their write carries). `ep`: the episode's long name
+ * ("Episode 4", a sport's "Week 4"); `sport`: its results are shown, not played.
  */
-export function playsNextLine(game: { leagueId: string; name: string; catchUp: { along?: string[] } | null }, ep: string, sport = false): string {
+type Reaching = { leagueId: string; name: string; catchUp: { along?: string[] } | null };
+export function playsNextLine(games: Reaching | Reaching[], ep: string, sport = false): string {
   const lead = sport ? "They show" : "Its results play";
-  const along = game.catchUp?.along;
-  if (!along) return `${lead} next in ${game.name}, and maybe in your other games on ${ep}.`;
-  return along.length ? `${lead} next in your ${along.length + 1} games.` : `${lead} next in ${game.name}.`;
+  const list = Array.isArray(games) ? games : [games];
+  const all = new Set(list.flatMap((g) => [g.leagueId, ...(g.catchUp?.along ?? [])]));
+  const where = all.size === 1 ? list[0].name : `your ${all.size} games`;
+  if (list.some((g) => !g.catchUp?.along)) return `${lead} next in ${where}, and maybe in your other games on ${ep}.`;
+  return `${lead} next in ${where}.`;
 }
 
 // ---------- Watched all of it? ----------

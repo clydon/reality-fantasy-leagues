@@ -16,7 +16,11 @@
 // before Yes (the third review, 2026-12-18): a link straight to the reveal (?page=reveal&ep=4: a push, anything that didn't ask); Home's
 // plate; a game page's airing Reveal (it opened the reveal at once); Your moves' "Reveal Episode 4 first" on a game's page, whose Yes
 // then plays the reveal on Tonight; the reveal's own "Reveal Episode 5" at its end; the watch along's "Reveal Episode 5" at its end; and
-// the catch-up sheet's "I've watched it · Reveal Episode 2" (kat, new on the couch, catching up in the pool at live pace).
+// the catch-up sheet's "I've watched it · Reveal Episode 2" (kat, new on the couch, catching up in the pool at live pace); and the Chat
+// tab's fold, "Reveal Ep 4" (the review of the three asks, 2026-12-19, finding 4: it played and wrote on the tap).
+// The review of the three asks, in the pace world: Tonight's own-pace ask counts the games its write carries beyond its own-pace ones
+// (catchUp.along, served with a linked game at live pace), and hedges where a read can't say (finding 1); a refused write says why at
+// once, the reads after it slow (finding 3: it waited on them).
 // The branch review (2026-12-18): a link's Yes answers that link, on that show, until its reveal closes (finding 1): with Ep 5's
 // reveal up on Survivor from its link's Yes, a link to the Traitors' Ep 5 (a show sam only watches, up to 4) asks; and after a
 // watcher's Yes and Undo there, a link to it asks again (both played unasked: the Yes was remembered by episode alone). A catch-up
@@ -181,6 +185,64 @@ async function main() {
     }
     check(JSON.stringify(await marks()) === JSON.stringify(start), "put back: casey's marks where they started", await marks());
 
+    // The review of the three asks, finding 1: Tonight's own-pace ask counts what its write carries beyond its own-pace games (a linked
+    // game at live pace, catchUp.along: here one more, served), and hedges where a read can't say. It counted its own-pace games alone.
+    const tonightLine = async () => {
+      await b.page.goto(b.BASE + `/show/${w.seasonId}/tonight`, { waitUntil: "load" });
+      const go = b.page.locator("[data-progress-pace]").first();
+      await go.waitFor({ timeout: 60000 });
+      await go.click();
+      const t = (await ask.waitFor({ timeout: 5000 }).then(() => ask.innerText(), () => null))?.trim() ?? null;
+      if (t !== null) await b.page.locator("[data-reveal-no]").first().click();
+      return t;
+    };
+    writes.length = 0;
+    const LIVE = "00000000-0000-4000-8000-00000000c0c0";
+    for (const [label, along, want] of [
+      ["a linked game at live pace its write carries", (g) => [...w.ids.filter((id) => id !== g.leagueId), LIVE], (n) => `Its results play next in your ${GAMES + 1} games.`],
+      ["its read unable to say what the write carries", () => undefined, (n) => `Its results play next in your ${GAMES} games, and maybe in your other games on Episode ${n}.`],
+    ]) {
+      const served = alongServed(along);
+      await b.page.route("**/api/screen**", readsAlone);
+      await b.page.route("**/api/seasons/*/games**", served);
+      try {
+        line = await tonightLine();
+        check(line === want(w.episode), `Tonight's ask, ${label}: "${want(w.episode)}"`, line);
+      } finally {
+        await b.page.unroute("**/api/seasons/*/games**", served);
+        await b.page.unroute("**/api/screen**", readsAlone);
+      }
+    }
+    check(!writes.length && JSON.stringify(await marks()) === JSON.stringify(start), "Tonight: asking twice wrote nothing", { writes: writes.length, marks: await marks() });
+
+    // Finding 3: the write refused (a 400, "Pick your team in … first"), the reads after it slow (6 s each): the reason shows at once,
+    // never after the read (it waited on it, "Revealing…" held with no reason shown).
+    {
+      let slow = false;
+      const refused = (route) => (route.request().method() === "POST" ? route.fulfill({ status: 400, contentType: "application/json", body: JSON.stringify({ error: "Pick your team in zt pool first" }) }) : route.fallback());
+      const slowReads = async (route) => {
+        if (slow && route.request().method() === "GET") await new Promise((res) => setTimeout(res, 6000));
+        await route.fallback().catch(() => {});
+      };
+      await b.page.route("**/api/**", slowReads);
+      await b.page.route("**/catchup", refused);
+      try {
+        await b.page.goto(b.BASE + `/show/${w.seasonId}/tonight`, { waitUntil: "load" });
+        await b.page.locator("[data-progress-pace]").first().waitFor({ timeout: 60000 });
+        await b.page.locator("[data-progress-pace]").first().click();
+        await ask.waitFor({ timeout: 5000 });
+        slow = true;
+        const t0 = Date.now();
+        await b.page.locator("[data-reveal-yes]").first().click();
+        const shown = await b.page.locator("[data-toast]", { hasText: "Pick your team" }).waitFor({ timeout: 10000 }).then(() => Date.now() - t0, () => null);
+        check(shown !== null && shown < 2000, "Tonight: a refused Reveal says why at once, the reads after it slow", { ms: shown });
+      } finally {
+        slow = false;
+        await b.page.unroute("**/catchup", refused);
+        await b.page.unroute("**/api/**", slowReads);
+      }
+    }
+
     // Tonight: the control's Reveal asks; Yes twice in one frame is one write.
     writes.length = 0;
     await b.page.goto(b.BASE + `/show/${w.seasonId}/tonight`, { waitUntil: "load" });
@@ -342,6 +404,16 @@ async function everyOtherWay(pool) {
       await asksFirst("Home's plate", 4);
     } else check(false, "Home shows the reveal's plate");
 
+    // The review of the three asks, finding 4: the Chat tab's fold (riley and jordan talking since Ep 4 aired) and its "Reveal Ep 4":
+    // asks first (it played and wrote on the tap).
+    await b.page.goto(b.BASE + `/show/${sid}/chat`, { waitUntil: "load" });
+    const foldReveal = b.page.locator("[data-fold-reveal]").first();
+    if (await foldReveal.waitFor({ timeout: 30000 }).then(() => true, () => false)) {
+      const n = Number(((await foldReveal.textContent()) || "").match(/(\d+)\s*$/)?.[1]);
+      await foldReveal.click();
+      await asksFirst("the chat fold's Reveal", n);
+    } else check(false, "the Chat tab's fold offers its Reveal");
+
     // A game page's airing Reveal (the lineup's: its Episode 4 lineup locked, so the page's own "Reveal Ep 4").
     await b.page.goto(b.BASE + `/show/${sid}/game/${L.lineup}`, { waitUntil: "load" });
     const pageReveal = b.page.locator("[data-week-reveal] button, [data-behind-alert] [data-week-reveal]").first();
@@ -495,6 +567,29 @@ async function everyOtherWay(pool) {
         await b.page.locator("[data-reveal-no]").first().click();
       } finally {
         await b.page.unroute("**/api/seasons/*/games**", carried);
+        await b.page.unroute("**/api/screen**", readsAlone);
+      }
+      // The review of the three asks, finding 5: on a sport (its space served as one), the sheet's ask speaks of results shown, never
+      // "Watched all of …? Its results play next".
+      const asSport = async (route) => {
+        if (route.request().method() !== "GET") return route.fallback();
+        const res = await route.fetch();
+        const body = await res.json().catch(() => null);
+        if (body?.show) body.show.kind = "sport";
+        await route.fulfill({ response: res, body: JSON.stringify(body) });
+      };
+      await b.page.route("**/api/screen**", readsAlone);
+      await b.page.route("**/api/seasons/*/space**", asSport);
+      try {
+        await b.page.reload({ waitUntil: "load" });
+        await strip.click();
+        await b.page.locator("[data-catchup-reveal]").click();
+        const sportAsk = b.page.locator("[role=dialog]", { has: b.page.locator("[data-reveal-ask]") }).first();
+        const text = (await sportAsk.waitFor({ timeout: 10000 }).then(() => sportAsk.innerText(), () => "")) || "";
+        check(/Ready for .+'s results\?/i.test(text) && /They show next in /.test(text) && !/Watched all of|Its results play/i.test(text) && !writes.length, "the catch-up sheet on a sport: \"Ready for …'s results? They show next…\"", text.slice(0, 200));
+        await b.page.locator("[data-reveal-no]").first().click().catch(() => {});
+      } finally {
+        await b.page.unroute("**/api/seasons/*/space**", asSport);
         await b.page.unroute("**/api/screen**", readsAlone);
       }
       await b.page.reload({ waitUntil: "load" });

@@ -17,7 +17,7 @@ import { faceIn, first, openMoves } from "./moves";
 import { stripState, useStripGo } from "./strip";
 import { endingWords, waitingWords } from "./waiting-words";
 import { PaceRevealScreen } from "./reveal";
-import { RevealAsk } from "./reveal-ask";
+import { playsNextLine, RevealAsk } from "./reveal-ask";
 import { showLabel } from "./react";
 import { bestLineup, finishLine, howTheyWon, slotsOf } from "./season-story";
 import { lacksResults, openEpisodeAsk } from "./episode-ask";
@@ -199,12 +199,13 @@ export function usePaceReveal(show: ShowData, r: PaceReveal | null) {
       // Its results never came: the way to get them, then straight on to this reveal.
       if (lacksResults(e)) openEpisodeAsk(r.n, { then: { label: `Reveal ${ep}`, go: () => void run() } });
       else {
-        // Refused before anything moved ("Pick your team in Pool 6 first"): what to do, and Show me for the plate that does it, on
-        // the page once the read below is in (Tonight's own-pace plates).
+        // Refused before anything moved ("Pick your team in Pool 6 first"): what to do, at once (every tap answers at once: the review
+        // of the three asks, finding 3, it waited on the read below, "Revealing…" held for seconds on a slow server), and Show me for
+        // the plate that does it (Tonight's own-pace plates), scrolled to once the read is in.
         const msg = (e as Error).message;
-        await after().catch(() => {});
+        const read = after().catch(() => {});
         const plate = () => document.querySelector("[data-pace-team-plate], [data-pace-draft-plate]");
-        if (/^(Pick your team|Draft together)/.test(msg)) toast(msg, { quiet: true, label: "Show me", undo: () => plate()?.scrollIntoView({ block: "center", behavior: "smooth" }), ms: 8000 });
+        if (/^(Pick your team|Draft together)/.test(msg)) toast(msg, { quiet: true, label: "Show me", undo: () => void read.then(() => plate()?.scrollIntoView({ block: "center", behavior: "smooth" })), ms: 8000 });
         else toast.quiet(msg);
       }
     } finally {
@@ -216,7 +217,6 @@ export function usePaceReveal(show: ShowData, r: PaceReveal | null) {
   const missing = r?.games.filter((g) => !movedIn(g)) ?? [];
   // A sport's week (round e3n): its scores are seen, not watched.
   const sport = show.header?.show.kind === "sport" || !!show.header?.sportsLeague;
-  const where = r ? (r.games.length === 1 ? r.games[0].name : `your ${r.games.length} games`) : "";
   const node = (
     <>
       <PaceAsk show={show} open={asking === "move"} onOpenChange={(o) => setAsking(o ? "move" : null)} ep={r?.n ?? null} missing={missing} busy={busy} onReveal={() => void run()} />
@@ -227,7 +227,9 @@ export function usePaceReveal(show: ShowData, r: PaceReveal | null) {
           title={sport ? `Ready for ${epName(show.words, r.n, "long")}'s results?` : `Watched all of ${epName(show.words, r.n, "long")}?`}
           subtitle={showLabel(show)}
           data={{ "data-reveal-ask": r.n }}
-          line={`${sport ? "They show" : "Its results play"} next in ${where}.`}
+          // How far its Yes reaches: these games and the games of yours their write carries (catchUp.along: a linked game at live pace
+          // too, revealAcrossGroup), hedged where a read couldn't say (the review of the three asks, finding 1).
+          line={playsNextLine(r.games, epName(show.words, r.n, "long"), sport)}
           busy={busy}
           busyLabel={sport ? "Showing…" : "Revealing…"}
           onYes={() => void run()}
