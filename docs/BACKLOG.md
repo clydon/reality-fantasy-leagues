@@ -2220,6 +2220,19 @@ the line said once: record · chance; the matchup has the room): the user's to o
 game) for the most questions; MLB and NHL have no free player source (a total only, from the line). A team's own total (BACKLOG 545)
 would take the projected score straight from the line. Home's scoreboard rows and the schedule cards show no projection yet. [S-M · redesign]
 
+**558. A show game's join sheet, redone** (piece 3's verdict, the main session's catch, 2026-12-19). Joining a show game from Games
+opens src/new/couch/join-game.tsx's sheet on top of Games (a sheet on a sheet loses the way back), a sentence on each choice and a
+footnote on the honor system (70 words). Two short choices that say their outcome ("Start at Ep 6", "Catch up from Ep 1"), who's in
+and the spoiler meaning carried by the timeline and faces, shown in place (Games' row or the game's page), no footnote. First in the
+census. [M · redesign]
+
+**559. Piece 3's leftovers** (docs/design-round/piece3-check.md). Search's matchup row ends at 450 px (PFD ~420: drop All / Shows /
+Sports while a team leads? the user's); Alex's Games about 60 words against 40; Back from a page reached through Games lands on Home
+with Games closed (Intent: reopen it at the row); the team page's "From ESPN" credit shows early and goes (slow filmstrip); the
+slate's "You can't finish 1st" beside an all-zero table for someone who joined mid-week with scores held (piece 2's outlook); the
+show games' type names (Outlast, Weekly Lineup) meant nothing to the cold reader; the filled likely winners' rows light out of view.
+[S-M · redesign]
+
 **545. A team's own total on the matchup screen ("Giants score more than 23?")** (the redesign lane, 2026-12-19, session 4: More
 ways to play left it out). The engine settles a game's total and its margin, never one side's score (answers.js standingIn's `final`
 takes `total`, `margin`, `winner`); a team defense's points allowed (football.ts `PA`) isn't it either (Yahoo's rule leaves some

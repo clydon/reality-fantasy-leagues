@@ -408,7 +408,14 @@ Newest first. The plan or archive section named holds the detail.
   design-round/piece2b-projections.md. The story: https://claude.ai/artifact/XKwLzk4kwkD3DkkRTrPWHm. No long checks ran: nothing scores
   differently (the answers read's who-may-read changed, not what counts; projections are display). The user's to overturn: the slate's
   rows carry no projected score. BACKLOG 556 (the shield's words for a newcomer), 557 (projections' rest).
-  **Next:** piece 3 (finding a game to join), after the weekly reset (Thu Dec 24, 3 PM ET).
+  **Session 8, 2026-12-19: Undo on a join, then piece 3 (finding a game to join), built.** A join from the slate is undone whole
+  (the pick, then the seat). Home's door is the word Games; its sheet puts Join in above Start a new game; a non-fan in no game reaches
+  a first pick in three taps (Games, a matchup, a team). The team's page, search, the presence line and the matchup's On this game
+  restructured; Pick the likely winners shows its picks first. The story: https://claude.ai/artifact/LucRWvLEXttgwJFJtgpi8u.
+  redesign-map.md, "Piece 3" says what's built and open (BACKLOG 558, 559). No long checks ran: nothing scores differently (a read
+  of who may join, names and screens).
+  **Next:** the census of every remaining screen at 390 (the user, 2026-12-19: "take a pass on all them"), the show join sheet first
+  (BACKLOG 558); then the stats panel and the watch along; then Home (piece 4).
   Noticed and left alone: the unit suite's game-spec round trip fails on a league in this lane's local database with settings fields
   the spec doesn't list (there at HEAD too); the dev scripts' `require` lint errors (outside the app's lint).
 

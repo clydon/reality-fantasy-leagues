@@ -2752,3 +2752,18 @@
   line); a later half says no projection until it's under way.
 - **Someone on the couch who isn't playing reads a couch game's questions seatless** (answering still needs a seat), and a team they
   tap joins with that pick, the Call it's way (the prompt's ask); no Undo for the join itself.
+
+## 2026-12-19 · Piece 3: finding a game to join
+
+- **Undo on a join from the slate takes the seat back out** (the main session's ask; human guards): a first pick by someone not playing,
+  the plain Join and Join with the likely winners each carry Undo for 10 s, which removes the pick and then the seat (Leave this game:
+  a seat that joined before the first lock, or late and catching up, goes whole). Chosen over asking first: the engine can remove it.
+- **Home's door is the word Games** (PFD R6: a bare + read as add; the cold read: "Play" read as playing the episode). The user's to
+  overturn (PFD's pick was Play; Games is also a show's tab).
+- **The door's sheet is Games: Join in above Start a new game** (Intent): shows first under their art, then the matchups a couch game
+  still takes you on (piece 2's row, bare), then longer games. Every row opens; nothing picks there (Intent's B, the default; A, picking
+  in place, saves a tap: the user's to choose).
+- **One name per game by what you do** (lib/sports/play-name.ts): Who wins, This week's picks, Build a team, Score grid; no maker's
+  name. Built on this piece's screens only; the gallery's names are the user's call.
+- **The show join sheet stays as it is for now**: its restructure (two short choices in place, no sheet on a sheet, no footnote) is
+  first in the next session's census.

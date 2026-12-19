@@ -388,3 +388,29 @@ built; 556 and 557 what's left.
   still needs a seat), so their week's Pick'em is the slate: who's playing, Join (the one yellow), a pick that joins. Plainly wrong 5
   fixed for them.
 - **Not done, the user's to overturn**: the slate's rows carry no projected score (the line said once a row).
+
+## Piece 3, finding a game to join (session 8, 2026-12-19)
+
+The story: https://claude.ai/artifact/LucRWvLEXttgwJFJtgpi8u (frames in `.ui-atlas/stories/piece3/`, local). The round, once each:
+[piece3-brief.md](piece3-brief.md), Intent ([piece3-intent.md](piece3-intent.md)), PFD ([piece3-pfd.md](piece3-pfd.md)), Impeccable
+([piece3-shape.md](piece3-shape.md)), the build, the check ([piece3-check.md](piece3-check.md): PFD 69, about 50 before; Impeccable
+28/40), the cold read ([piece3-cold-read.md](piece3-cold-read.md)), one batch of fixes, one confirming look, the slow filmstrips.
+The user's direction mid-round (relayed): every screen on the route gets a real pass with a verdict, not a re-skin.
+
+- **First, Undo on a join** (the main session's ask): a first pick on the slate by someone not playing, the plain Join and Join with
+  the likely winners carry Undo for 10 s, taking the pick and then the seat back out (`scripts/dev-test/slate-join-undo.js`).
+- **The test, three taps**: Home's door, the word **Games** (src/new/ui/bars.tsx; Home's foot button too), opens **Games**: Join in
+  above Start a new game (src/new/couch/start-game.tsx JoinIn: shows under their art, then Pick who wins with the matchups a couch game
+  still takes you on, then longer games; every row opens, nothing picks, no yellow), then a matchup, then a team ("You're in").
+- **Reads**: `GET /api/couches/[couchId]/join-in` (src/lib/server/sports/join-in.ts): the couch's one-game sports games that take you,
+  by matchup, with teams and the Who wins picks.
+- **One matchup form** (src/new/sports/matchup-row.tsx: SlateRow bare, `teamGameMatchup`, `useWhoWins`, `PlayGameRow`) in Games, the
+  team's page and search; **plain names** (src/lib/sports/play-name.ts, tests/play-name.test.js).
+- **The team's page and search** (team-page.tsx TeamPlay, parts.tsx TeamPlate, search.tsx, watching/sheets.tsx): the plate in the
+  team's colour with its logo and one Follow, Next game as the matchup row, the couch's longer games, Start a new game; search puts
+  the team and its game first and folds same-named shows. **The presence line** one line (hub/sections.tsx). **The matchup's On this
+  game**: what takes you first, "N playing", a longer game opens its page, and live or final in no game it comes up under Watch along.
+- **Pick the likely winners** (slate.tsx): the marks before the tap, the rows lighting after, Undo; Join with them when not playing.
+- **Tools**: the walker's route `f`; `matchup-filmstrip.js --tap` (a sheet, its reads held from the tap); `piece3-pane-check.js`.
+- **Open**: BACKLOG 558 (the show join sheet, first in the census), 559 (the leftovers); the user's to overturn: Games or Play, open
+  first or pick in place, search's tabs, one name per game across the gallery.
