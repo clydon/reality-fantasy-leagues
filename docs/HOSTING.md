@@ -1134,6 +1134,20 @@ never handles it: the user does the reset and the pasting.
 
 ## Changelog
 
+- **2026-12-19 2:18 AM ET, released on the user's word (99b526dc, gys-99b526dc-x64, no migration): Tonight's first view and every
+  Reveal asks first** ("release both when they're ready", 2026-12-18). Until your games and the episodes are in, Tonight offers
+  nothing (a wordless bar holds the buttons' place); every Reveal asks first and names every game its Yes reveals (the game page, the
+  catch-up sheet, Tonight's own-pace Reveal, the Chat fold, the pool); the own-pace Reveal is one write; the timeline's dots mean "out,
+  not watched"; the Tune in bumper waits for the show's reads (an 8 s cap; it folds early on a failed read). Four code reviews, each
+  fixed (docs/HANDOFF.md). After the start: `[cards] warmed after the start: 18 cards made (18 kept), 1 people's marks, in 10.2 s`, no
+  errors.
+- **2026-12-19 1:22 AM ET, released on the user's word (a3b35449, gys-a3b35449-x64, no migration, no setting): the first look after a
+  release.** A card is made by one making at a time across requests (a retry or a second tab waits for the first), and as the server
+  starts it remakes the cards a release made stale in the background, between looks (cards-warm.ts; `CARDS_WARM=off` the way back).
+  The 10:09 PM look after the CPU pass took 57 s (every card made by four overlapping requests); on a copy held to one core the first
+  view after a release-like start went from 8.5-10.5 s to 3.4-4.5 s. Three code reviews, each fixed (PLAN-settle-once, "3, the first
+  look after a release"). After the start: `[cards] warmed after the start: 18 cards made (18 kept), 1 people's marks, in 10.0 s`, no
+  errors. The check still to read: the first `[timing] home` after a release says `0 made` or `N joined`.
 - **2026-12-18 10:07 PM ET, released on the user's word (4c44aec9, no migration): the CPU pass on cards and its review's fixes.**
   Each screen makes only its own part of a card (and the parts read with it); a season's finished games are worked out once (frozen,
   shared by every league); Home's open question sheets come from Home's own card; a card on a season with a game being played is
