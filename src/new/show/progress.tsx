@@ -522,6 +522,7 @@ function Ruler({
         return (
           <span key={n} className="absolute -translate-x-1/2" style={{ left: `${x}%`, top: face + lift }}>
             <i
+              data-ruler-tick={n}
               className={`mx-auto block w-px ${isLive ? "h-[11px] w-[3px] bg-live" : n <= aired ? "h-[11px] bg-white/85" : isNext ? "h-[11px] bg-white/60" : "h-[7px] mt-[2px] bg-white/35"}`}
             />
             {labelled(n) &&
@@ -558,8 +559,9 @@ function Ruler({
             who={who}
             came={came}
             seen={seen}
-            // Yours stands in front: on a long season the next mark's faces sit over it otherwise (the critique).
-            style={{ left: `${at(seen, total) * 100}%`, bottom: 26, zIndex: people.some((p) => p.you) ? 2 : 1, ["--walk" as string]: `${-at(seen, total) * width}px` }}
+            // Yours stands in front: on a long season the next mark's faces sit over it otherwise (the critique). Its foot on the tick
+            // tops, above the room for the next airing's day (the final review, finding 1: it stood dayRoom lower, over the chips).
+            style={{ left: `${at(seen, total) * 100}%`, bottom: 26 + dayRoom, zIndex: people.some((p) => p.you) ? 2 : 1, ["--walk" as string]: `${-at(seen, total) * width}px` }}
           >
             {shown.map((w, i) => (
               <span

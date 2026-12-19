@@ -12,6 +12,8 @@
 //   - --world=night: your mark moving under Tonight (the next episode's reveal, by a link that's asked already) slides your face's
 //     column one tick, the same column (the branch review, 2026-12-18, finding 6: keyed by its mark, it was a new column that walked
 //     in from the timeline's start).
+//   - The faces stand on the tick tops (the final review, 2026-12-18, finding 1): on either world with the next airing's day under its
+//     chip, and (--world=night, brought up again at --phase=onair) with the next episode on air, no day under it.
 // Brings the world up and takes it down. It IS new-fixture's zt_nd_ couch: never beside another check on it. Local database only.
 //
 //   npx next dev -p 3026   (BASE from .env.local)
@@ -39,6 +41,19 @@ let failures = 0;
 function check(ok, label, detail) {
   if (!ok) failures++;
   console.log(`${ok ? "ok  " : "FAIL"} ${label}${!ok && detail !== undefined ? ` — ${JSON.stringify(detail).slice(0, 400)}` : ""}`);
+}
+
+// The faces stand on the ticks (the final review, finding 1): each column's foot on the tick tops, with the next airing's day under its
+// chip (the ruler 12 px taller) and without it. With it, they stood 12 px down, over the track and the chips.
+async function feetOnTicks(page, day) {
+  const feet = await page.evaluate(() => {
+    const tick = document.querySelector('[data-ruler-tick="1"]')?.getBoundingClientRect().top ?? null;
+    const cols = [...document.querySelectorAll("[data-ruler-mark]")].map((c) => ({ mark: c.getAttribute("data-ruler-mark"), foot: c.getBoundingClientRect().bottom }));
+    return { tick, cols, day: !!document.querySelector("[data-ruler-day]") };
+  });
+  console.log(`info  the next airing's day ${feet.day ? "shown" : "not shown"} · ticks at ${feet.tick} · feet ${feet.cols.map((c) => `${c.mark}@${c.foot}`).join(", ")}`);
+  const said = day ? "shown" : "not shown";
+  check(feet.day === day && feet.tick !== null && feet.cols.length > 0 && feet.cols.every((c) => Math.abs(c.foot - feet.tick) <= 1), `the faces stand on the tick tops, the next airing's day ${said}`, feet);
 }
 
 async function main() {
@@ -81,6 +96,7 @@ async function main() {
       }
     check(!overlaps.length, "no chip or day label overlaps another", overlaps);
     check(marks.every((m) => m.l >= 0 && m.r <= WIDTH), `every chip and the day inside ${WIDTH} px`, marks);
+    await feetOnTicks(b.page, true);
 
     // Every visible chip, tapped at its left edge, centre and right edge, lands on its own door (the second review, 2026-12-18,
     // finding 5: the doors stood on the ticks while the chips moved apart, and the card's hidden chip kept one): yours on You last
@@ -188,6 +204,17 @@ async function main() {
       const moved = await b.page.waitForFunction(`(${yourCol})()?.getAttribute("data-ruler-mark") === "${n}"`, null, { timeout: 30000 }).then(() => true, () => false);
       const same = await b.page.evaluate(`!!window.__yourCol && (${yourCol})() === window.__yourCol`);
       check(was !== null && moved && same, `your mark moving from ${was} to ${n} under the reveal: your column slides there, never a new one walking in`, { was, moved, same });
+
+      // Finding 1 without the day label: the next episode on air (night-fixture --phase=onair: its chip says live, no day under it).
+      await b.close();
+      b = null;
+      await night.down(pool);
+      const onair = await night.up(pool, { phase: "onair" });
+      await pool.query("UPDATE show_seasons SET episode_count = $2 WHERE id = $1", [onair.seasonId, EPISODES]);
+      b = await open({ user: fixture.username(onair.viewer), pass: fixture.PASSWORD, width: WIDTH, motion: "off" });
+      await b.page.goto(b.BASE + `/show/${onair.seasonId}/tonight`, { waitUntil: "load" });
+      await ready();
+      await feetOnTicks(b.page, false);
     }
   } finally {
     if (b) await b.close();
