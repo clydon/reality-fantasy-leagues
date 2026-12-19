@@ -653,6 +653,20 @@ async function showCatchesUp(user: SessionUser, seasonId: string, n: number): Pr
 const TEAM_BEHIND = "Waiting for the other person on your team";
 
 /**
+ * Whether someone you share this game's seat with is behind episode `n` (shared-seats.ts: a seat's mark is the lowest on it), read from
+ * the seat's memberships themselves: the one reason a view short of an episode the write has you past is said as a refusal. A view held
+ * short by where you are on the show (guard.ts seenThrough: never past your own-pace games there, so another game of yours further
+ * behind holds it) is no refusal: the write is done and its beats are yours (the branch review, 2026-12-18: a late joiner with an
+ * own-pace game behind was told about a team they don't have, after the write).
+ */
+async function teamBehind(user: SessionUser, h: GameHere, n: number): Promise<boolean> {
+  const { rows } = await pool.query("SELECT user_id, results_seen_through FROM league_memberships WHERE league_id = $1 AND player_id = $2", [h.game.leagueId, h.playerId]);
+  const start = StateLogic.GhostLogic.lateJoinOf(h.state, h.playerId)?.startEpisode;
+  const unset = Number.isInteger(start) ? (start as number) - 1 : 0;
+  return rows.some((r) => r.user_id !== user.id && (Number.isInteger(r.results_seen_through) ? (r.results_seen_through as number) : unset) < n);
+}
+
+/**
  * Catching up (step 9, the mock's catchupStep): reveal the next episode of your own season in one game you joined late,
  * once you've made your move for it, and its beats in that game. One episode at a time (reveal.ts holds that line).
  *
@@ -684,8 +698,9 @@ export async function catchUpReveal(user: SessionUser, seasonId: string, couchId
   } else if (view < n) await showCatchesUp(user, seasonId, n);
   const after = (await gamesHere(user, seasonId, couchId)).here.find((x) => x.game.leagueId === h.game.leagueId);
   if (!after) throw new HttpError(404, "You don't play that game here");
-  // Its view still short of it: said, never a success the control then offers again.
-  if (after.mark !== null && after.mark < n) throw new HttpError(409, TEAM_BEHIND);
+  // Its view still short of it, someone on your seat behind: said, never a success the control then offers again. Short of it for
+  // where you are on the show (teamBehind) is no refusal.
+  if (after.mark !== null && after.mark < n && (await teamBehind(user, after, n))) throw new HttpError(409, TEAM_BEHIND);
   const part = revealIn(after.ref, after.state, after.playerId, n, after.userOf, await revealSheet(after, n));
   const still = StateLogic.GhostLogic.isCatchingUp(after.state, after.playerId);
   return { episode: n, leagueId: h.game.leagueId, out: part?.out ?? [], game: part?.game ?? null, lineup: part?.lineup ?? null, next: still ? n + 1 : null };
@@ -706,7 +721,8 @@ export interface CatchUpMany {
  * turn, its results not in, a team to pick or a draft together first) moves none of them. Each is then written in turn (reveal.ts
  * markRevealed; linked games move together, so the later ones are often there already). A write that fails part way leaves the others
  * revealed: they come back in `reveals` and the rest in `failed`, so asking again for the same episode finishes them (one already there
- * only answers its beats). A game whose view still falls short of the episode after (a shared seat behind) is in `failed`, with why.
+ * only answers its beats). A game whose view still falls short of the episode after because a seat you share is behind (teamBehind) is
+ * in `failed`, with why.
  */
 export async function catchUpRevealMany(user: SessionUser, seasonId: string, couchId: string | null, leagueIds: string[], n: number): Promise<CatchUpMany> {
   const ids = [...new Set(leagueIds)];
@@ -760,8 +776,9 @@ export async function catchUpRevealMany(user: SessionUser, seasonId: string, cou
       failed.push({ leagueId: id, error: "You don't play that game here", retry: false });
       continue;
     }
-    // Its view still short of it: said, never a success the control then offers again (finding 4).
-    if (a.mark !== null && a.mark < n) {
+    // Its view still short of it, someone on your seat behind: said, never a success the control then offers again (finding 4). Short
+    // of it for where you are on the show (teamBehind) is no refusal.
+    if (a.mark !== null && a.mark < n && (await teamBehind(user, a, n))) {
       failed.push({ leagueId: id, error: TEAM_BEHIND, retry: false });
       continue;
     }

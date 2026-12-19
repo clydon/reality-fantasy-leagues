@@ -19,7 +19,9 @@
 // (both writes); seats with no mark of their own and the show behind their start (6, start 8) are where the write has them: Episode 8
 // is refused before any write, and one write for Episode 7 moves every game (the control offered Episode 7 again).
 // Then a jump to the latest in one game (the league's results-seen, jump): a linked game without Episode 8's results stops at 7, and
-// one whose seat riley shares at 9 keeps its seat at 9, still catching up.
+// one whose seat riley shares at 9 keeps its seat at 9, still catching up. The third review's cases follow, then the branch review's
+// (2026-12-18): a seat alex shares with riley, who's behind, is said ("Waiting for the other person on your team") by both writes; alex
+// catching up in a game at live pace, with their own-pace games behind holding where they are on the show, gets the beats, never that.
 // Touches zt rows only and takes them down; refuses a non-local database. Shares the zt_nd couch: never run two at once.
 require("dotenv").config({ path: ".env.local", quiet: true });
 const { Pool } = require("pg");
@@ -266,8 +268,42 @@ async function main() {
         const w0 = (await weeks())[0];
         r = await all(7, [ids[0]]);
         check(w0 === 7 && r.status === 200 && r.body.failed?.[0]?.leagueId === ids[0] && r.body.failed[0].retry === false && /team/.test(r.body.failed[0].error), "a shared seat behind: the write says why, never success", { week: w0, status: r.status, body: r.body });
+        r = await alex.call("POST", `/api/seasons/${season}/catchup`, { leagueId: ids[0], couch: fx.couchId, episode: 7 });
+        check(r.status === 409 && /team/.test(r.body?.error ?? ""), "a shared seat behind: a game's own catch-up says why too", { status: r.status, body: r.body });
       } finally {
         await pool.query("DELETE FROM league_memberships WHERE league_id = $1 AND user_id = $2", [ids[0], fx.users.riley]);
+        await putBack(kept6);
+      }
+
+      // The branch review (2026-12-18), finding 2: alex catching up in a game that isn't at its own pace, at 6, their own-pace games
+      // further behind at 5, so where they are on the show is held at 5 (guard.ts: never past your own-pace games there). Revealing
+      // Episode 7 there moves it, and its view stays held by the show, not by a team (no seat of alex's is shared): the beats, never a
+      // refusal. It answered 409 "Waiting for the other person on your team", after the write.
+      kept6 = await statesOf();
+      const heldBack = async () => {
+        const pid0 = await seatOf(ids[0]);
+        const live = JSON.parse(JSON.stringify(kept6.get(ids[0])));
+        live.settings = { ...live.settings, ownPace: false };
+        const seat0 = live.players.find((p) => p.id === pid0);
+        seat0.lateJoin = { ...seat0.lateJoin, catchingUp: true, seenThrough: 6 };
+        await pool.query("UPDATE leagues SET state = $2 WHERE id = $1", [ids[0], live]);
+        for (const id of ids.slice(1)) {
+          const pid = await seatOf(id);
+          await reseat(id, kept6, { ...kept6.get(id).players.find((p) => p.id === pid).lateJoin, catchingUp: true, seenThrough: 5 });
+        }
+        await pool.query("UPDATE league_memberships SET results_seen_through = 5 WHERE league_id = ANY($1::uuid[]) AND user_id = $2", [ids.slice(1), fx.users.alex]);
+      };
+      try {
+        await heldBack();
+        r = await alex.call("POST", `/api/seasons/${season}/catchup`, { leagueId: ids[0], couch: fx.couchId, episode: 7 });
+        let at = await Promise.all(ids.map(markOf));
+        check(r.status === 200 && r.body.episode === 7 && at[0] === 7 && at[1] === 5 && at[2] === 5, "held on the show by own-pace games at 5, no seat shared: a game's own catch-up for Episode 7 answers its beats", { status: r.status, body: r.body, marks: at });
+        await putBack(kept6);
+        await heldBack();
+        r = await all(7, [ids[0]]);
+        at = await Promise.all(ids.map(markOf));
+        check(r.status === 200 && r.body.reveals?.[0]?.leagueId === ids[0] && !r.body.failed?.length && at[0] === 7, "and the one write for Episode 7 too, never a team's wait", { status: r.status, body: r.body, marks: at });
+      } finally {
         await putBack(kept6);
       }
     }
