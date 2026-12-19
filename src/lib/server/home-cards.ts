@@ -1,5 +1,6 @@
 import { resultsDueOf, type FinalAtOf, type ResultsDue, type Staged } from "@/lib/game/results-due";
 import type { DraftSoon } from "@/lib/game/draft-soon";
+import type { SheetMove } from "@/lib/game/game-view";
 import type { WeekProgress } from "@/lib/game/game-view";
 import type { ActionItem } from "@/lib/game/action-items.js";
 import { sheetMoves } from "./answers";
@@ -11,6 +12,7 @@ import type { LeagueJob, LeagueMove } from "./due-moves";
 import { MEMBER_IMMEDIATE_SQL } from "./guard";
 import { watchMark } from "./own-pace-seats";
 import type { Game } from "./show-space";
+import { markOver } from "./season-games";
 import { stillAskingOf } from "./still-asking";
 
 // Home read through cards (docs/PLAN-settle-once.md step 3, Home's moves, progress and results due): /api/me/home asks this in place of
@@ -19,7 +21,7 @@ import { stillAskingOf } from "./still-asking";
 //   moves               due-moves.ts dueMoves (the moves due and the to-dos of the games you run)
 //   callMoves           calls.ts weeklyCallMoves (its making, callMoves, shared)
 //   sheetMoves          still-asking.ts stillAsking, then answers.ts questionMoves (their making, stillAskingOf and sheetMoves, shared;
-//                       a sheet still asking is read as it always was)
+//                       a sheet still asking is its card's move where the card can say it, else read as it always was)
 //   progress            season-games.ts progressOf
 //   runnerMoves         the home's own runner's moves (a draft that waits for whoever runs it)
 //   draftSoon, live     the home's gameOut and live
@@ -42,6 +44,8 @@ export interface HomeRead {
   where: Map<string, string>;
   /** How many of the cards were made on this read (misses). */
   made: number;
+  /** Each game's card's mark (ALL: everything as it comes). */
+  marks: Map<string, number>;
 }
 
 /** Your seat in each of your games, and its card: one read of cards for everything Home asks of your games (for an admin looking as you,
@@ -71,13 +75,15 @@ export async function readHome(userId: string, o: Reading = {}): Promise<HomeRea
   );
   const lists = new Map<string, HomeList>();
   const where = new Map<string, string>();
+  const marks = new Map<string, number>();
   for (const r of memberships) {
     const got = cards.get(`${r.id}|${r.player_id ?? ""}`);
     if (!got) continue;
     lists.set(r.id, got.list);
+    marks.set(r.id, got.mark);
     where.set(r.id, `game=${r.id} seat=${r.player_id ?? "-"} mark=${got.mark === ALL ? "all" : got.mark}`);
   }
-  return { memberships, lists, where, made: [...cards.values()].filter((g) => g.made).length };
+  return { memberships, lists, where, marks, made: [...cards.values()].filter((g) => g.made).length };
 }
 
 const weekly = (it: { kind: string }) => it.kind === "lineup" || it.kind === "pick";
@@ -120,8 +126,9 @@ export function callMovesOf(h: HomeRead, userId: string, games: Game[], now = ne
 }
 
 /** The home's sheet moves (still-asking.ts stillAsking, then answers.ts questionMoves), from cards: the same making (stillAskingOf, then
- *  sheetMoves) over what each card says of its game. A sheet still asking is read in full, as it was. */
-export async function sheetMovesOf(h: HomeRead, user: SessionUser, games: Game[], seen: Promise<(readonly [string, number])[]>, now = new Date()) {
+ *  sheetMoves) over what each card says of its game. A sheet still asking is its card's move (sheetsKept), else read in full,
+ *  as it was. */
+export async function sheetMovesOf(h: HomeRead, user: SessionUser, games: Game[], seen: Promise<(readonly [string, number])[]>, now = new Date(), o: Reading = {}) {
   const of = (g: Game) => onSeason(h, g)!;
   // A card says its own seat's late join: asked of another seat (it moved between the two reads), it can't say, so the game is kept in.
   const seatOf = new Map(h.memberships.map((m) => [m.id, m.player_id ?? ""]));
@@ -131,7 +138,37 @@ export async function sheetMovesOf(h: HomeRead, user: SessionUser, games: Game[]
     { has: (g) => !!onSeason(h, g), replay: (g) => of(g).ask.replay, late: (g, id) => (seatOf.get(g.leagueId) === id ? of(g).ask.lj : undefined), over: (g) => of(g).ask.over, ownPace: (g) => of(g).ask.ownPace },
     seen
   );
-  return sheetMoves(user, asking, { keeps: (g) => !!onSeason(h, g)?.sheet.keeps, finale: (g) => of(g).sheet.finale, call: (g) => of(g).sheet.call }, now);
+  const kept = o.readOnly ? new Map<string, SheetMove | null>() : await sheetsKept(h, user, asking, seen);
+  return sheetMoves(user, asking, { keeps: (g) => !!onSeason(h, g)?.sheet.keeps, finale: (g) => of(g).sheet.finale, call: (g) => of(g).sheet.call, summary: (g) => kept.get(g.leagueId) }, now);
+}
+
+/**
+ * The sheet moves your games' cards say (cards.ts HomeList `sheetMove`: answers.ts homeSheetOf, the summary sheetMoves makes of
+ * gameQuestions' read), by league: each where the mark it was said at is the one the full read would read it at now (gameQuestions'
+ * gamesHere: markOver, from your seat, its own reveal mark and your season mark). Left out, so read in full as before: a game whose card
+ * says none (at its own pace, over, a seat two share, or saying it threw), one said at another mark, and one where you hold two seats.
+ * An admin's look as you never reads these (sheetMovesOf).
+ */
+async function sheetsKept(h: HomeRead, user: SessionUser, games: Game[], seen: Promise<(readonly [string, number])[]>): Promise<Map<string, SheetMove | null>> {
+  const out = new Map<string, SheetMove | null>();
+  const sheets = games.filter((g) => onSeason(h, g)?.sheetMove !== undefined && !g.archived);
+  if (!sheets.length) return out;
+  const seenOn = new Map(await seen);
+  const seats = new Map<string, Membership[]>();
+  for (const m of h.memberships) if (m.player_id) seats.set(m.id, [...(seats.get(m.id) ?? []), m]);
+  for (const g of sheets) {
+    const list = h.lists.get(g.leagueId)!;
+    const mine = seats.get(g.leagueId);
+    const through = seenOn.get(g.seasonId!);
+    if (mine?.length !== 1 || through === undefined) continue;
+    const seat = { playerId: mine[0].player_id!, marked: mine[0].results_seen_through };
+    const at = markOver(list.lj && { catchingUp: list.lj.catchingUp, startEpisode: list.lj.start }, seat, through) ?? ALL;
+    if (at !== list.sheetMove!.at) continue;
+    const holders = list.progress.holders[seat.playerId];
+    if (holders && holders[0] !== user.id) continue;
+    out.set(g.leagueId, list.sheetMove!.move);
+  }
+  return out;
 }
 
 /** season-games.ts progressOf, from cards: who's set for the next episode, with your own name on a seat you share. */

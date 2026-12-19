@@ -31,8 +31,10 @@
 // the world's own with three games: the live one, one whose Home-only part throws (GhostLogic.isCatchingUp asked by homeList itself,
 // marked ztHomeOnly) and one whose hub's part throws (hub-standing.ts movesOf asked from homeList, marked ztHubOnly). The hub through
 // cards is today's hub, byte for byte: the first game has no card, the second a card whose hub's part is `failed`, and each is read
-// today's way. The second's card is kept all the same, and Home's parts are those of a card made with nothing failing. With CARDS_HUB
-// off, a Home miss makes no hub's part, and the hub's look at that kept card is a miss that makes one.
+// today's way. The second's card is kept all the same, and Home's parts are those of a card made with nothing failing. A Home miss
+// makes no hub's part, CARDS_HUB off or on (each screen makes its own part on its own miss: the cards lane's CPU pass, 2026-12-18), and
+// the hub's look at that kept card is a miss that makes one; the Games tab's miss after it keeps the hub's part (cards.ts keptParts), so
+// the hub's, the Games tab's and Home's next looks are all hits.
 // A game's page and `episodes`: a fourth game whose episodes part throws (db.ts fillPeople asked from episodesCard, marked
 // ztEpisodesOnly) keeps its card with that part `failed`; the episodes read and a game's page through cards are today's, byte for byte,
 // made and kept; and the Games tab and the episodes read missing together in one request make each card once. A finished game's card a
@@ -541,17 +543,39 @@ async function checkMisses(log = () => {}) {
       const hubGot = offHub.get(`${w.games.live}|${w.seat}`);
       check(hubGot?.made === true && !!hubGot.list.hub, "and the hub's look at that kept card is a miss that makes one");
 
-      // CARDS_HUB on: Home's misses make the hub's part. The game whose hub's part fails is kept, with Home's parts a working game's.
+      // CARDS_HUB on: Home's misses make Home's parts alone (each screen makes its own part on its own miss), and the hub's miss at
+      // those kept cards makes the hub's. The game whose hub's part fails is kept, with Home's parts a working game's.
       process.env.CARDS_HUB = "on";
       await pool.query("DELETE FROM game_cards WHERE league_id = ANY($1::uuid[])", [couchGames]);
-      const made = await homeCards(couchGames.map((id) => ({ leagueId: id, seat: w.seat, markOf: () => ALL })));
+      const homeMade = await homeCards(couchGames.map((id) => ({ leagueId: id, seat: w.seat, markOf: () => ALL })));
+      check(!homeMade.get(`${homeOnly}|${w.seat}`), `a game whose Home-only part fails has no card (game ${homeOnly})`);
+      check(homeMade.get(`${w.games.live}|${w.seat}`)?.list.hub === undefined, "with CARDS_HUB on, a Home miss makes no hub's part either");
+      const made = await hubCards(couchGames.map((id) => ({ leagueId: id, seat: w.seat, markOf: () => ALL })));
       const of = (id) => made.get(`${id}|${w.seat}`);
-      check(!of(homeOnly), `a game whose Home-only part fails has no card (game ${homeOnly})`);
       check(of(hubOnly)?.list.hub?.today === "failed", `a game whose hub's part fails has its card, its hub's part failed (game ${hubOnly})`);
       check(await keptFor(hubOnly, w.seat), `and it's kept (game ${hubOnly})`);
       const homeParts = (l) => l && JSON.stringify({ ...l, hub: undefined, sport: undefined });
       check(!!of(hubOnly) && homeParts(of(hubOnly).list) === homeParts(of(w.games.live).list), "its Home parts are a working game's");
       check(logged.some((l) => l.startsWith(`[cards] the hub's part of ${hubOnly}`)), "and its failure is logged");
+
+      // Each screen's miss keeps what the others made of the card (cards.ts keptParts): the Games tab's miss at the card the hub's made
+      // makes the Games tab's part and keeps the hub's, so the hub's next look and the Games tab's are hits, and Home's too.
+      const gamesFlag = process.env.CARDS_GAMES;
+      process.env.CARDS_GAMES = "on";
+      try {
+        const { gamesCards: gamesOf } = jiti("../../src/lib/server/cards.ts");
+        const liveWant = () => [{ leagueId: w.games.live, seat: w.seat, markOf: () => ALL }];
+        const pair = `${w.games.live}|${w.seat}`;
+        const g1 = (await gamesOf(liveWant())).get(pair);
+        check(g1?.made === true && !!g1.list.games && !!g1.list.hub && !!g1.view, "the Games tab's miss at a card the hub made makes its own part and keeps the hub's");
+        const kept = (await pool.query("SELECT list->'hub' IS NOT NULL AS hub, list->'games' IS NOT NULL AS games FROM game_cards WHERE league_id = $1 AND seat = $2 AND mark = $3", [w.games.live, w.seat, ALL])).rows[0];
+        check(kept?.hub === true && kept?.games === true, "and the card kept has both");
+        const [h2, g2, m2] = [(await hubCards(liveWant())).get(pair), (await gamesOf(liveWant())).get(pair), (await homeCards(liveWant())).get(pair)];
+        check(h2?.made === false && g2?.made === false && m2?.made === false, `so the hub's, the Games tab's and Home's next looks are hits (${[h2, g2, m2].map((x) => x?.made).join(", ")})`);
+      } finally {
+        if (gamesFlag === undefined) delete process.env.CARDS_GAMES;
+        else process.env.CARDS_GAMES = gamesFlag;
+      }
 
       // The hub through cards is today's hub: each failing game read today's way.
       await pool.query("DELETE FROM game_cards WHERE league_id = ANY($1::uuid[])", [couchGames]);
@@ -591,7 +615,7 @@ async function checkMisses(log = () => {}) {
       delete process.env.CARDS_HUB;
       const games = [...couchGames, episodesOnly];
       await pool.query("DELETE FROM game_cards WHERE league_id = ANY($1::uuid[])", [games]);
-      const made = await homeCards([w.games.live, episodesOnly].map((id) => ({ leagueId: id, seat: w.seat, markOf: () => ALL })));
+      const made = await episodesCards([w.games.live, episodesOnly].map((id) => ({ leagueId: id, seat: w.seat, markOf: () => ALL })));
       const of = (id) => made.get(`${id}|${w.seat}`);
       check(of(episodesOnly)?.list.episodes?.today === "failed", `a game whose episodes part fails has its card, that part failed (game ${episodesOnly})`);
       check(of(w.games.live)?.list.episodes?.today === null && !!of(w.games.live)?.view, "a working game's episodes part is carded, its episodes seen in its column");
@@ -725,7 +749,7 @@ async function checkMisses(log = () => {}) {
       await pool.query("UPDATE leagues SET state = state #- '{players,0,lateJoin}', updated_at = now() WHERE id = $1", [liveChange]);
       await pool.query("DELETE FROM game_cards WHERE league_id = $1", [liveChange]);
       process.env.CARDS_GAMES = "on";
-      await homeCards(lcWant);
+      await gamesCards(lcWant);
       standIn.settle = null;
       delete process.env.CARDS_GAMES;
       check(!(await keptFor(liveChange, w.seat)), `with the Games tab's part made, it isn't (game ${liveChange})`);
@@ -736,7 +760,7 @@ async function checkMisses(log = () => {}) {
       const fineFinal = await copyOf("finefinal", "ztFine");
       const hubFinal = await copyOf("overhub", "ztHubOnly");
       await pool.query("UPDATE leagues SET state = jsonb_set(jsonb_set(state, '{settings,endEpisode}', '1'), '{midSeason,waivers,periods}', '[]') WHERE id = ANY($1::uuid[])", [[fineFinal, hubFinal]]);
-      const made = await homeCards([fineFinal, hubFinal].map((id) => ({ leagueId: id, seat: w.seat, markOf: () => ALL })));
+      const made = await hubCards([fineFinal, hubFinal].map((id) => ({ leagueId: id, seat: w.seat, markOf: () => ALL })));
       check(made.get(`${hubFinal}|${w.seat}`)?.list.hub?.today === "failed", `a finished game whose hub's part throws has it failed (game ${hubFinal})`);
       const cardRow = async (id) =>
         (await pool.query("SELECT final, extract(epoch FROM next_at - now()) AS secs FROM game_cards WHERE league_id = $1 AND seat = $2", [id, w.seat])).rows[0];
