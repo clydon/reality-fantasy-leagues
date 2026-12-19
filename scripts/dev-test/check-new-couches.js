@@ -503,11 +503,12 @@ async function newcomer(pool, who) {
       await kp.keyboard.press("Escape");
       await sheetGone(kp);
       await kp.evaluate((id) => localStorage.setItem("gys.couch", id), couch);
+      // The couch's All games folded into the Games sheet (Home's round): its old address opens the sheet, whose Join in lists the game.
       await kp.goto(`${BASE}/home?page=break`);
-      await kp.locator("[data-break-join]").waitFor({ timeout: 30_000 });
-      const toJoin = await kp.locator("[data-break-join] [data-join-game]").evaluateAll((els) => els.map((e) => e.getAttribute("data-join-game")));
-      check(toJoin.join() === "Weekly Lineup", "Commercial break: Join a game lists the one she's not in", toJoin.join());
-      await kp.locator("[data-break-join]").scrollIntoViewIfNeeded();
+      await kp.locator("[data-play-join]").waitFor({ timeout: 30_000 });
+      const toJoin = await kp.locator("[data-play-join] [data-play-game]").count();
+      check(toJoin === 1, "the Games sheet's Join in lists the one she's not in", String(toJoin));
+      await kp.locator("[data-play-join]").scrollIntoViewIfNeeded();
       await shot("break-join", kp);
       await K.close();
 

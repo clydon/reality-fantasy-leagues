@@ -251,11 +251,7 @@ export function UpNext({ home, show, couch }: { home: Home; show: HomeShow; couc
   const lockAt = move?.deadline ? Date.parse(move.deadline) : null;
   // The lock in words only when it isn't the airtime (the head says the airtime: R1, each fact once).
   const lock = move && lockAt != null && lockAt !== t ? `${move.kind === "pickup" ? "Due" : move.nextLock ? "Next game locks" : "Locks"} ${calmWhen(lockAt, now)}` : null;
-  // Who's in only from the move's own game, and only under the move it counts: a lineup's "lineups set", a pick's "picked". A waiver
-  // claim has none, and a commissioner's "Fill in the results" isn't the couch's picks (2026-12-02: "Couch: 1 of 3 picked" under it).
-  const counts = move?.kind === "lineup" ? "lineups set" : move?.kind === "pick" ? "picked" : null;
-  const count =
-    progress && kind === "move" && progress.leagueId === move?.leagueId && progress.label === counts ? `Couch: ${progress.done} of ${progress.of} ${progress.label}` : null;
+  // The couch's count left the plate (Home's round: it read two ways); who's set waits for the ticked faces (BACKLOG 573).
   type Plate = { tag: string; tone: "due" | "good" | "set" | "soon"; title: string; line: string | null; to: string };
   let plate: Plate | null = null;
   if (reveal) {
@@ -276,7 +272,13 @@ export function UpNext({ home, show, couch }: { home: Home; show: HomeShow; couc
     // How much is left on a sheet ("2 to go", "7 games"), said on the plate (round 21: "Finish your picks" said nothing of it).
     const todo = move.kind === "questions" ? (/\(([^)]+)\)$/.exec(move.text)?.[1] ?? null) : null;
     plate = {
-      tag: draft ? "Draft" : moveEp != null && !game ? tagOf(moveEp) : (MOVE_TAG[move.kind] ?? "Your move"),
+      tag: draft
+        ? "Draft"
+        : moveEp != null && !game && up && moveEp !== up.number && lockAt != null
+          ? new Date(lockAt).toLocaleDateString("en-US", { weekday: "short" })
+          : moveEp != null && !game
+            ? tagOf(moveEp)
+            : (MOVE_TAG[move.kind] ?? "Your move"),
       tone: "due",
       title: card.title,
       line:
@@ -286,7 +288,7 @@ export function UpNext({ home, show, couch }: { home: Home; show: HomeShow; couc
             ? `Your pick now · ${move.leagueName}`
             : // "Couch Cup · Mon 8:00 PM": the game by its own name and the lock on one line (Home's round), the couch's count when
               // the lock is the airtime the head already says.
-              [move.leagueName, todo, lock && lockAt != null ? new Date(lockAt).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" }) : count].filter(Boolean).join(" · "),
+              [move.leagueName, todo, lock && lockAt != null ? `${move.kind === "pickup" ? "Due" : "Locks"} ${new Date(lockAt).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" })}` : null].filter(Boolean).join(" · "),
       // A sport's game opens its own page (its season's Tonight is the league's page: round 21's two taps to the picks), on the move.
       to: show.sportsLeague ? toTheMove(gameDoor(moveHref(move, show.seasonId), show.seasonId, move.leagueId), move.kind) : moveHref(move, show.seasonId),
     };
@@ -319,8 +321,9 @@ export function UpNext({ home, show, couch }: { home: Home; show: HomeShow; couc
         ? paths.show(otherShow.seasonId)
         : href;
   // "Also Pool Party": the next move's game by its own name (Home's round); never "+N", which means points (PFD R14).
-  const nextMove = due.find((m) => m !== move && (here(m) || elsewhere.includes(m)));
-  const moreWords = nextMove ? `Also ${nextMove.leagueName}${more > 1 ? ` and ${more - 1} more` : ""}` : `${more} more ${more === 1 ? "move" : "moves"}`;
+  const others = [...new Map(due.filter((m) => m !== move && m.leagueId !== move?.leagueId && (here(m) || elsewhere.includes(m))).map((m) => [m.leagueId, m])).values()];
+  const nextMove = others[0];
+  const moreWords = nextMove ? `Also ${nextMove.leagueName}${others.length > 1 ? ` and ${others.length - 1} more` : ""}` : `${more} more ${more === 1 ? "move" : "moves"}`;
   // A long name (past 14 letters) at 34 px, DESIGN.md's title card rule.
   const long = name.length > 14;
   return (
@@ -835,7 +838,7 @@ const FEED_ROW = "flex items-start gap-2.5 border-t border-border py-[11px] text
  * then Live with its dot or Own pace; 8 words or fewer, and no team colour or mark (the couch is shielded from sports). A show opens
  * its Tonight; a game its matchup screen (which, for someone in no game on it, puts what they can join right under Watch along).
  */
-function WatchingRow({ w }: { w: WatchingNow }) {
+function WatchingRow({ w, sports = true }: { w: WatchingNow; sports?: boolean }) {
   const href =
     w.kind === "show" && w.seasonId
       ? paths.show(w.seasonId, "tonight")
@@ -849,7 +852,7 @@ function WatchingRow({ w }: { w: WatchingNow }) {
     <>
       <Avatar id={w.userId} name={w.name} size={34} />
       <span className="min-w-0 flex-1 text-sm leading-[1.4]">
-        <b className="font-bold">{w.name}</b> is watching <span className="font-semibold">{w.what}</span>
+        <b className="font-bold">{w.name}</b> is watching <span className="font-semibold">{w.kind === "sport" && !sports && w.league ? `the ${w.league.split("/").pop()!.toUpperCase()}` : w.what}</span>
         <span aria-hidden className="text-muted-foreground">
           {" · "}
         </span>
@@ -907,7 +910,7 @@ export function Feed({ hub, sports = false }: { hub: CouchHub | undefined; sport
         title="On the couch"
         aside={
           chat?.seasonId ? (
-            <NavLink href={paths.show(chat.seasonId, "chat")} className="font-semibold text-chyron-line">
+            <NavLink href={paths.show(chat.seasonId, "chat")} className="nd-press -my-2 flex h-11 items-center text-[12.5px] font-bold tracking-[0.03em] text-foreground">
               Open chat
             </NavLink>
           ) : undefined
@@ -922,7 +925,7 @@ export function Feed({ hub, sports = false }: { hub: CouchHub | undefined; sport
               <div data-watching-now={now.length} className="flex flex-col">
                 <p className="type-caption pt-1 text-[13px] tracking-[0.04em] text-muted-foreground">Watching now</p>
                 {nowShown.map((w) => (
-                  <WatchingRow key={w.userId} w={w} />
+                  <WatchingRow key={w.userId} w={w} sports={sports} />
                 ))}
                 {now.length > WATCHING_FEW && (
                   <button

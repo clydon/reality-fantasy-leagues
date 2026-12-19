@@ -97,7 +97,7 @@ export function ShowBands({ home, couch, hub }: { home: Home; couch: Couch | nul
         {rows.map((r) =>
           r.show ? (
             <NoGameYet key={r.key} show={r.show} on={nudge === r.show.seasonId} couchId={couch?.id ?? null}>
-              <ShowBand home={home} couch={couch} show={r.show} due={due.has(r.show.seasonId)} hub={hub} />
+              <ShowBand home={home} couch={couch} show={r.show} due={due.has(r.show.seasonId)} hub={hub} quiet={r.show.seasonId === hero} />
             </NoGameYet>
           ) : (
             <LeagueCard key={r.key} card={r.card!} />
@@ -143,7 +143,7 @@ function NoGameYet({ show, on, couchId, children }: { show: HomeShow; on: boolea
   );
 }
 
-function ShowBand({ home, couch, show, due, hub }: { home: Home; couch: Couch | null; show: HomeShow; due: boolean; hub: CouchHub | undefined }) {
+function ShowBand({ home, couch, show, due, hub, quiet = false }: { home: Home; couch: Couch | null; show: HomeShow; due: boolean; hub: CouchHub | undefined; quiet?: boolean }) {
   const total = Math.max(show.episodeCount ?? 0, show.latestAired, show.upNext?.number ?? 0, 1);
   const marks = marksOn(home, couch, show);
   const ranked = (hub?.games ?? []).filter((g) => g.seasonId === show.seasonId && g.rank).map((g) => Number(g.rank!.replace(/^T/, "")));
@@ -152,7 +152,9 @@ function ShowBand({ home, couch, show, due, hub }: { home: Home; couch: Couch | 
   const at = (n: number) => Math.min(96, Math.max(4, (n / total) * 100));
   const byMark = new Map<number, typeof marks>();
   for (const m of marks) byMark.set(m.seen, [...(byMark.get(m.seen) ?? []), m]);
-  const when = show.upNext?.live
+  const when = quiet && !show.upNext?.live
+    ? null
+    : show.upNext?.live
     ? "On now"
     : show.upNext?.airAt
       ? `${ep(show.upNext.number)} · ${airTime(Date.parse(show.upNext.airAt))}`
@@ -181,7 +183,7 @@ function ShowBand({ home, couch, show, due, hub }: { home: Home; couch: Couch | 
         )}
         {best != null && (
           <span className="type-caption flex-none bg-plate py-1 pl-2 pr-3 text-[13px] text-plate-foreground [clip-path:polygon(0_0,100%_0,calc(100%_-_7px)_100%,0_100%)]">
-            Best {ordinal(best)}
+            {ordinal(best)}
           </span>
         )}
         {show.games.length > 0 && <GamesMark due={due} className="relative -mr-1 -mt-0.5 flex-none" />}

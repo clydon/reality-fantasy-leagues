@@ -79,7 +79,7 @@ export function HomeScreen() {
   }, [startAsked, ready]);
   return (
     <div className="pb-[110px]" data-hub={home ? shape : undefined}>
-      <TopBar me={me} onProfile={() => setProfile(true)} bell={<NotesBell />} couch={couch ? { name: couch.name, onClick: () => openCouchSheet({ kind: "switch" }) } : null} onStart={home ? () => openStartGame({ couchId: couch?.id ?? null }) : undefined} />
+      <TopBar me={me} onProfile={() => setProfile(true)} bell={<NotesBell />} couch={couch ? { name: couch.name, onClick: () => openCouchSheet({ kind: "switch" }) } : null} onStart={() => home && openStartGame({ couchId: couch?.id ?? null })} />
       {error ? (
         <EmptyState title="Couldn't load your couch" line={error.message} action={<Btn wide onClick={() => refetch()}>Try again</Btn>} />
       ) : (
@@ -162,8 +162,9 @@ function HomeSkeleton() {
         Loading your couch…
       </p>
       <div className="animate-pulse">
-      <div className="mt-3 h-[330px] rounded-[4px] bg-card" />
-      <div className="mt-10 h-6 w-36 rounded-[3px] bg-card" />
+      <div className="mt-1 h-[290px] rounded-[4px] bg-card" />
+      <div className="mt-3 h-[88px] rounded-[4px] bg-card" />
+      <div className="mt-9 h-6 w-36 rounded-[3px] bg-card" />
       <div className="mt-4 flex gap-3">
         <div className="h-[232px] w-[164px] rounded-[4px] bg-card" />
         <div className="h-[232px] w-[164px] rounded-[4px] bg-card" />

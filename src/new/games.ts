@@ -22,6 +22,18 @@ export type GameName = keyof typeof GAME_STYLE;
  * on every screen that names it; the kind is said only where a kind is chosen (Start a game's gallery). A season's public pool is
  * Everyone's. A sport's game goes by what you do in it (lib/sports/play-name.ts).
  */
+/** What a game asks, in five words or fewer, for someone not in it (Home's round: the kind's own line, never its name). */
+const VERBS: Record<string, string> = {
+  "classic-draft": "Draft who'll last longest",
+  "active-roster": "Set your lineup each episode",
+  pickem: "Pick who stays each episode",
+  "eliminator-pool": "Pick who stays each episode",
+  "weekly-calls": "Make calls each episode",
+  "weekly-bingo": "A bingo card each episode",
+  questions: "Answer questions each episode",
+};
+export const verbLine = (gameType: string): string | null => VERBS[gameType] ?? null;
+
 export function ownName(g: { name?: string | null; gameName: string; solo?: string | null }): string {
   if (g.solo === "public") return "Everyone";
   return g.name?.trim() || g.gameName;
