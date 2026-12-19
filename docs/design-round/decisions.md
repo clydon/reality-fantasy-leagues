@@ -2767,3 +2767,19 @@
   name. Built on this piece's screens only; the gallery's names are the user's call.
 - **The show join sheet stays as it is for now**: its restructure (two short choices in place, no sheet on a sheet, no footnote) is
   first in the next session's census.
+
+## 2026-12-19 · Session 9: the show join in place, and the census's verdicts
+
+- **A show game is joined on its own page** (BACKLOG 558; join-shape.md): the watcher's Join tab holds the join itself; Games' rows open
+  the page, as its matchups open theirs, never a sheet on its sheet. Doors that aren't a sheet keep one, with the same part inside.
+- **The ways in say their outcome, and the likely one is yellow**: Start at Ep N when you've seen what's out; Catch up from Ep 1 when
+  you're behind, Start then tagged "Spoils Ep 3–5". No icons (a play triangle read as playing the episode). No footnote on the honor
+  system: catching up is said as "Ep 1–5, one at a time".
+- **The join's ruler means what Tonight's means**: your face over the last episode you've seen; other players only where they've
+  watched (own pace), never at the game's next episode (the cold read: the sheet and Tonight's ruler disagreed).
+- **Undo leaves no trace**: a late joiner none of whose episodes has results leaves whole (GhostLogic.yetToPlay, freeSeat; not in a game in
+  stages); an ask-first game's let-in stands again; the join's notice to the players waits 12 s and goes only if they're still in.
+- **The census's order**: the stats panel and the watch along stay next, then Home (piece 4), then the census's restructures as 5a-5e,
+  shows first (census.md). Read from the brief's "shows first, after the stats panel and the watch along ..., then Home": the main
+  session's to reorder.
+

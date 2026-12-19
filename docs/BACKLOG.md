@@ -2220,7 +2220,7 @@ the line said once: record · chance; the matchup has the room): the user's to o
 game) for the most questions; MLB and NHL have no free player source (a total only, from the line). A team's own total (BACKLOG 545)
 would take the projected score straight from the line. Home's scoreboard rows and the schedule cards show no projection yet. [S-M · redesign]
 
-**558. A show game's join sheet, redone** (piece 3's verdict, the main session's catch, 2026-12-19). Joining a show game from Games
+**558. ✅ Built 2026-12-19 (the redesign lane, session 9: docs/design-round/join-shape.md, join-cold-read.md; JoinStart in join-game.tsx, in place on the game's page, Undo whole). A show game's join sheet, redone** (piece 3's verdict, the main session's catch, 2026-12-19). Joining a show game from Games
 opens src/new/couch/join-game.tsx's sheet on top of Games (a sheet on a sheet loses the way back), a sentence on each choice and a
 footnote on the honor system (70 words). Two short choices that say their outcome ("Start at Ep 6", "Catch up from Ep 1"), who's in
 and the spoiler meaning carried by the timeline and faces, shown in place (Games' row or the game's page), no footnote. First in the
@@ -2232,6 +2232,33 @@ with Games closed (Intent: reopen it at the row); the team page's "From ESPN" cr
 slate's "You can't finish 1st" beside an all-zero table for someone who joined mid-week with scores held (piece 2's outlook); the
 show games' type names (Outlast, Weekly Lineup) meant nothing to the cold reader; the filled likely winners' rows light out of view.
 [S-M · redesign]
+
+**560. A show game's page, the move and its words (census 5a)** (the redesign lane, session 9: docs/design-round/census.md). The pool's
+pick (a rule sentence, a sort sentence, a white Pick / Stats toggle, "0×", a disabled Choose who stays: a face tapped is the pick, used ones
+marked on it); the draft game's replacement (a yellow tag and a yellow button for one move, a 30-word claim sentence, "+2 a boot"); the
+draft board after it (numbers only: each pick's face and name); the subtitle kinds and chips ("Pool · longest streak", "Draft · how far
+yours go", Blind draft, Waivers, One owner each); the standings legend; a new player's lower third ("5th of 5 · best streak 0"). The
+Lineup page is the benchmark. [M · redesign]
+
+**561. A person's sheet (census 5b)**. "What the couch sees of you" is a list of follows and a privacy sentence: what they play here and
+how they stand (the in-game You and Jordan sheet as its model), their pace; never their sports follows on the couch's view. [M · redesign]
+
+**562. Tonight's second screen (census 5c)**. Seven cards in a row (you last watched, out, no recap · Get it, stat of the week, add your
+GIF, discuss / recap, your games after the episode): one "Last time" block with the games' table first. [M · redesign]
+
+**563. The couch's All games (census 5d)**. Five rows of "Bills at Chiefs · Week 3" (one per question), sports loud on the couch, "Week 3"
+in Week 12, 409 words: grouped by the game (organize-by-the-game), shows first, sports folded. It overlaps Home's Games: fold it in, or
+keep it as the couch's page (the user's). [S-M · redesign]
+
+**564. Getting a show ready (census 5e)**. "Make Below Deck 13 a game": four sentences and copy-and-paste as the way in when the bot's
+off. One button (Get it ready), how it works out of sight, copy and paste a fold. [S-M · redesign]
+
+**565. The census's repaints and what it didn't walk** (census.md, "Across screens" and "Not walked"). Repaints: white chosen toggles and
+pills (Castaways, the pool's pick, waivers, power rankings, Previously on, the bell's Turn on: with 550); one name per game (kind in
+Games, Episodes and Where everyone is, name on the page: the user's); legends and footers that explain; Chat's lower-case names in its
+system lines; search's broken posters and Survivor 50 twice; welcome's two yellows; settings' username in caps; the toast over the page's
+foot. Not walked: Manage this game and game settings, a draft while it runs and the blind draft, the watch along mid-episode, Studio, the
+desk. [M · redesign]
 
 **545. A team's own total on the matchup screen ("Giants score more than 23?")** (the redesign lane, 2026-12-19, session 4: More
 ways to play left it out). The engine settles a game's total and its margin, never one side's score (answers.js standingIn's `final`

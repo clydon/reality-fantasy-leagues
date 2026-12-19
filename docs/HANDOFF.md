@@ -414,8 +414,16 @@ Newest first. The plan or archive section named holds the detail.
   restructured; Pick the likely winners shows its picks first. The story: https://claude.ai/artifact/LucRWvLEXttgwJFJtgpi8u.
   redesign-map.md, "Piece 3" says what's built and open (BACKLOG 558, 559). No long checks ran: nothing scores differently (a read
   of who may join, names and screens).
-  **Next:** the census of every remaining screen at 390 (the user, 2026-12-19: "take a pass on all them"), the show join sheet first
-  (BACKLOG 558); then the stats panel and the watch along; then Home (piece 4).
+  **Session 9, 2026-12-19: the show join, built, then the census.** Joining a show game is one part (JoinStart, join-game.tsx) in
+  place on the game's page (the watcher's Join tab) and inside the sheet from the other doors: who's playing, the season as a ruler,
+  the ways in as their outcomes (Start at Ep 6; Catch up from Ep 1), your team; Games' show rows open the game's page; Undo whole
+  (GhostLogic.yetToPlay: a late joiner who hasn't played leaves whole; the let-in stands again; the join's notice waits 12 s). The
+  census ([design-round/census.md](design-round/census.md)): every remaining screen at 390 with a verdict; the restructures became
+  pieces 5a-5e (BACKLOG 560-565). The story: https://claude.ai/artifact/E8H7B2LzqxcZ8aefFqVLjp. No long checks ran: who leaves whole
+  and when a notice goes changed, not what anything scores (tests/join-yet-to-play.test.js).
+  **Next:** the stats panel and the watch along (the sports watch along's Stats tab, then the show watch along in Prime Time); then
+  Home (piece 4); then 5a-5e, shows first. **The user's:** one name per game (kind or name), whether the couch's All games folds into
+  Home's Games, Start a game's gallery (round 24's mocks).
   Noticed and left alone: the unit suite's game-spec round trip fails on a league in this lane's local database with settings fields
   the spec doesn't list (there at HEAD too); the dev scripts' `require` lint errors (outside the app's lint).
 

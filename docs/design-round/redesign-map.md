@@ -175,10 +175,14 @@ one matchup screen and a one-game mini-game lives inside it.
 3. **Finding a game to join** (a first prediction from Home for someone in none): Start a game's join-before-start, the team page's
    offers in plain words, the couch's open games on a matchup, ESPN's autofill made visible. Keeps the couch shielded (only the people
    who'd care see sports).
+3b. **The stats panel and the watch along** (next, the main session's order of 2026-12-19): one stats panel for a game's numbers in
+   every state, then the sports watch along's Stats tab, then the show watch along in Prime Time (see Piece 3's section).
 4. **Home**: shows keep the hero (a sports to-do never takes it), the strip's scope (games you're in, tomorrow's too), the guide's
    sports rows in sports words. Fixes 8.
-5. **The show screens against the same bar**: Tonight, a show game's page, Episodes and the reveal, the story show's words
-   ("Contestants"), the density of Tonight's second screen.
+5. **The show screens against the same bar**, as the census set them ([census.md](census.md), session 9): 5a a show game's page (the
+   move and its words: Pool, Draft, the draft board), 5b a person's sheet, 5c Tonight's second screen, 5d the couch's All games, 5e
+   getting a show ready; then the repaints batch (white chosen toggles, kind names, legends). Start a game's gallery waits on the user's
+   pick of round 24.
 6. **The sports season lineup** (Season league, Best Ball): last, as casual-first ranks it ("the season-long lineup league last and
    never pushed"). Walk it first with E3's NFL run (`node scripts/dev-test/e2e-play.js run --base=nfl --case=couch --pace=own` on the
    2025 tape, then `look --mark=mid`); the stand-in league can't hold one.
@@ -414,3 +418,17 @@ The user's direction mid-round (relayed): every screen on the route gets a real 
 - **Tools**: the walker's route `f`; `matchup-filmstrip.js --tap` (a sheet, its reads held from the tap); `piece3-pane-check.js`.
 - **Open**: BACKLOG 558 (the show join sheet, first in the census), 559 (the leftovers); the user's to overturn: Games or Play, open
   first or pick in place, search's tabs, one name per game across the gallery.
+
+## Session 9: the show join, then the census (2026-12-19)
+
+- **The show join, built** (BACKLOG 558; [join-shape.md](join-shape.md), [join-cold-read.md](join-cold-read.md)): one part, JoinStart
+  (src/new/couch/join-game.tsx), in place on a show game's page (the watcher's Join tab) and as the sheet's body from Tonight, the couch's
+  page, the invite page and a league's games. Who's playing (faces with names), the season as a ruler (Tonight's marks: your face over your
+  mark, the stretch out and unwatched dashed), the ways in as their outcomes (Start at Ep 6; Catch up from Ep 1, "Ep 1–5, one at a time";
+  the likely one yellow; behind, "Spoils Ep 3–5" on the start), your team from who's still in (tribe edges and names, yours ringed white).
+  Games' show rows open the game's page (no sheet on a sheet; the ask-first game's row no longer opens choices that fail). A join that
+  needs nothing more happens on the tap with Undo for 10 s: a late joiner who hasn't played leaves whole (GhostLogic.yetToPlay), an
+  ask-first game's let-in stands again, and the players' notice waits out the Undo (12 s). Words in the first view 68–80 → 42–46.
+- **The census** ([census.md](census.md)): every remaining screen at 390 with the three questions, words, taps and a verdict; the
+  restructures became 5a–5e above. Tools: the walker's routes `j` (the join, `--join=off` for a before) and `c` (the census's screens).
+- **Open**: what census.md lists as not walked; the toast over the page's foot; one name per game (the user's).
