@@ -713,7 +713,7 @@ own colour until the games are in, or give the colours from Home's read. [S · U
 **527. The game page's own-pace Reveal says "this game only", but your linked games on the same episode move with it** (the code review's
 fixes, 2026-12-18): its note ("Results for this game, at your own pace." / leagueReveal's "this game only", show/game-page.tsx) predates
 linking; reveal.ts markRevealed moves every linked game you're in step in (late-join.ts revealAcrossGroup), which the ask now counts ("Its
-results play next in your 2 games": exactly the games it carries since the second review, the games read's pace.along). Say it the same
+results play next in your 2 games": exactly the games it carries since the second review, the games read's catchUp.along since the review of the final fixes). Say it the same
 way in the note, or reveal only this game (a choice for the words round). [S · words]
 
 **528. "Airs Fri" for next Friday on the Episodes tab and the lineup sheet** (noticed 2026-12-18 by the tonight lane, left alone): the
