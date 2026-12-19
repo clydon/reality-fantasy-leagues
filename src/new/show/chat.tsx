@@ -15,7 +15,7 @@ import { Btn, CaptionPlate, EmptyState } from "../ui/parts";
 import { useShown } from "../ui/loaded";
 import { Sheet } from "../ui/sheet";
 import { toast } from "../ui/toast";
-import { useOpenReveal } from "./reveal";
+import { useOpenReveal, useRevealAsk } from "./reveal";
 import { repeatedReveals } from "@/lib/game/chat-fold";
 import { epName, type GameLabel } from "@/lib/game/show-words";
 import { useNight } from "../appearance";
@@ -144,6 +144,9 @@ export function Chat({ seasonId, show }: { seasonId: string; show: ShowData }) {
   const chat = useCouchChat(seasonId, couchId, unfold, since);
   const actions = useChatActions(seasonId, couchId);
   const openReveal = useOpenReveal();
+  // The fold's Reveal asks first, as every Reveal does (BACKLOG 524, every way in: the review of the three asks, finding 4, it played and
+  // wrote on the tap); only its Yes opens the reveal.
+  const revealAsk = useRevealAsk(show, { go: openReveal });
   const [open, setOpen] = useState<ChatLine | null>(null);
   const [gifOpen, setGifOpen] = useState(false);
   const data = chat.data && "messages" in chat.data ? chat.data : null;
@@ -308,7 +311,7 @@ export function Chat({ seasonId, show }: { seasonId: string; show: ShowData }) {
             </div>
           );
         }
-        if (item.kind === "fold") return <Fold key={item.key} lines={item.lines} fold={data.fold} reveal={reveal} epWord={epWord} names={show.words.names} onShow={showThem} onReveal={openReveal} />;
+        if (item.kind === "fold") return <Fold key={item.key} lines={item.lines} fold={data.fold} reveal={reveal} epWord={epWord} names={show.words.names} onShow={showThem} onReveal={revealAsk.ask} />;
         return <Line key={item.m.id} item={item} me={data.you.userId} couchId={couchId} onOpen={() => setOpen(item.m)} onReact={(e) => actions.react(item.m.id, e).catch((err) => toast.quiet(`Not sent: ${err.message}`))} />;
       })}
       {data.you.canPost && <Composer placeholder={placeholder} onGif={data.gifs ? () => setGifOpen(true) : undefined} onSend={async (text) => {
@@ -316,6 +319,7 @@ export function Chat({ seasonId, show }: { seasonId: string; show: ShowData }) {
         await actions.post(text);
       }} />}
       <MessageSheet m={open} chat={data} onClose={() => setOpen(null)} actions={actions} />
+      {revealAsk.node}
       {data.gifs && (
         <GifSheet
           open={gifOpen}
