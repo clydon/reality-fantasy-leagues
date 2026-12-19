@@ -127,7 +127,7 @@ function AskRow({ a, g, league, event, moment, held, couchId, meId, onChanged }:
   const numberOf = (value: string): string | null => {
     if (a.shape !== "person") return null;
     // Going in, the season's (the cold read: "3,200 yds" read as this game's).
-    if (moment === "pre") return ((v) => (v ? `${v.replace(/\s*yds$/, "")} season` : null))(a.answers.find((x) => x.value === value)?.stat);
+    if (moment === "pre") return a.answers.find((x) => x.value === value)?.stat ?? null;
     if (held || g.leadersOf !== "game") return null;
     return g.leaders.find((r) => r.key === leaderKey)?.sides.find((l) => l && `espn:${l.id}` === value)?.stat ?? null;
   };
@@ -206,8 +206,9 @@ function AskRow({ a, g, league, event, moment, held, couchId, meId, onChanged }:
         ) : you ? (
           <b data-ask-result={you === "+1 pt" ? "right" : "wrong"} className={`flex-none ${you === "+1 pt" ? "type-score text-[19px] text-good" : "text-body-small font-semibold text-muted-foreground"}`}>{you}</b>
         ) : open && a.shape === "person" ? (
-          // A leader's number going in is the season's, said once on the row (the cold read: "3,200 yds" read as this game's).
-          <span data-ask-season className="flex-none text-body-small text-muted-foreground">In this game</span>
+          // A leader's number going in is the season's, said once on the row as the figures' label (the cold reads: "3,200 yds" read
+          // as this game's; "This season" read as the question's).
+          <span data-ask-season className="flex-none text-body-small text-muted-foreground">Season yds so far</span>
         ) : nobody ? (
           <span data-ask-result="nobody" className="flex-none text-body-small text-muted-foreground">{nobody}</span>
         ) : total ? (
