@@ -83,7 +83,7 @@ export function MatchupGames({ g, league, leagueName, event, moment, held, games
             <button type="button" data-matchup-join={x.leagueId} disabled={busy} onClick={() => void joinCall()} className="nd-press inline-flex h-11 items-center rounded-[4px] px-3.5 text-body-small font-bold outline-1 -outline-offset-1 outline-edge disabled:opacity-50">
               Join
             </button>
-          ) : before && joinable(x.join) ? (
+          ) : before && !here && joinable(x.join) ? (
             <button type="button" data-matchup-join={x.leagueId} onClick={() => setJoining(x.join)} className="nd-press inline-flex h-11 items-center rounded-[4px] px-3.5 text-body-small font-bold outline-1 -outline-offset-1 outline-edge">
               Join
             </button>

@@ -97,7 +97,8 @@ async function start(opts = {}) {
   // A team by its id in `league` (several leagues can share ids: E3's sports tape serves each run its own copy of the NFL), else by its
   // id alone.
   const teamOf = (id, league) => (league && espn.teams.find((t) => t.id === id && t.league === league)) || espn.teams.find((t) => t.id === id);
-  const rawTeam = (t) => ({ id: t.id, displayName: t.name, shortDisplayName: t.short, name: t.short, location: t.location, abbreviation: t.abbreviation });
+  // ESPN's team carries its colour (a summary's header does: the matchup screen's bars are in it).
+  const rawTeam = (t) => ({ id: t.id, displayName: t.name, shortDisplayName: t.short, name: t.short, location: t.location, abbreviation: t.abbreviation, ...(t.color ? { color: t.color } : {}) });
   const SLUGS = { pre: [1, "preseason"], regular: [2, "regular-season"], post: [3, "post-season"] };
   const seasonOf = (e) => {
     const [type, slug] = SLUGS[e.stage || "regular"];

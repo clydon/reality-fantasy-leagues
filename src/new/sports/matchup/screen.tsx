@@ -22,13 +22,18 @@ import { useMatchupModel } from "./model";
 // the team stats; once it's over how it went, the line score, the leaders and the stats. Held (the spoiler shield, a final you haven't
 // seen, behind on your own clock), nothing that is a result draws, and the hold's one control leads.
 
-function TopBar({ title, onBack }: { title: string; onBack: () => void }) {
+function TopBar({ league, week, onBack }: { league: string; week: string | null; onBack: () => void }) {
   return (
     <div className="grid h-14 grid-cols-[44px_1fr_44px] items-center px-2">
       <button type="button" onClick={onBack} aria-label="Back" data-matchup-back className="nd-press grid size-11 place-items-center rounded-[3px]">
         <ChevronLeft className="size-6" aria-hidden />
       </button>
-      <b className="type-caption min-w-0 truncate text-center text-[20px] leading-[1.05]">{title}</b>
+      {/* The league, then its week once the game's day is read: two pieces, so the league never changes under the eye (the slow
+          filmstrip's rule). */}
+      <b className="type-caption min-w-0 truncate text-center text-[20px] leading-[1.05]">
+        <span>{league}</span>
+        {week && <span> · {week}</span>}
+      </b>
       <span />
     </div>
   );
@@ -78,12 +83,11 @@ export function MatchupScreen({ league, event }: { league: string; event: string
   const refresh = () => void qc.invalidateQueries({ queryKey: ["new-design", "matchup-couch", m.couchId, league, event] });
   const g = m.game;
   // The bar names the league and its week; the hero names the teams (said once: PFD's C1).
-  const title = [m.leagueName, m.week].filter(Boolean).join(" · ");
 
   if (!g)
     return (
       <div data-matchup-screen={event} aria-busy={!m.missing}>
-        <TopBar title={title} onBack={back} />
+        <TopBar league={m.leagueName} week={m.week} onBack={back} />
         {m.missing ? (
           <p className="px-4 pt-10 text-center text-body-small text-muted-foreground">That game isn&rsquo;t on the schedule.</p>
         ) : (
@@ -107,7 +111,7 @@ export function MatchupScreen({ league, event }: { league: string; event: string
   const games = <MatchupGames g={g} league={league} leagueName={m.leagueName} event={event} moment={m.moment} held={m.held} games={m.games} couchId={m.couchId} week={m.week} onChanged={refresh} />;
   return (
     <div data-matchup-screen={event} data-matchup-moment={m.moment} data-matchup-held={m.held ? "1" : undefined} className="pb-16">
-      <TopBar title={title} onBack={back} />
+      <TopBar league={m.leagueName} week={m.week} onBack={back} />
       {!m.ready ? (
         <div aria-busy className="mx-4 mt-3 h-[196px] animate-pulse rounded-[4px] bg-secondary" />
       ) : (

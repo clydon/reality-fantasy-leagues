@@ -24,6 +24,7 @@ require("dotenv").config({ path: ".env.local", quiet: true });
 const fs = require("fs");
 const path = require("path");
 const { open, BASE } = require("./browser");
+const { overlapsIn } = require("./overlaps");
 
 const args = process.argv.slice(2);
 const arg = (k, d) => (args.find((a) => a.startsWith(`--${k}=`)) || "").slice(k.length + 3) || d;
@@ -188,7 +189,8 @@ const ROUTES = {
   m: {
     title: "The matchup screen from each door: a final (held, then shown), a game on now, one to come (pick a side)",
     steps: [
-      { id: "home", say: "Open the app", do: (c) => c.home() },
+      // Last night's final held again (a Show from an earlier walk is kept with the account: DELETE /api/sports/shown hides it again).
+      { id: "home", say: "Open the app", do: async (c) => { await c.p.request.delete(`${BASE}/api/sports/shown`, { data: { league: "football/zt-scf", event: E.BK } }); await c.home(); } },
       { id: "final", say: "Tap last night's Bills at Chiefs in the scores strip", do: (c) => c.tap(c.p.locator(bug(E.BK)).first()) },
       { id: "final-shown", say: "Show the score", do: (c) => c.tap(c.p.locator("[data-matchup-show]").first()) },
       { id: "final-down", say: "Look down it", do: (c) => c.scroll(700) },
@@ -295,11 +297,13 @@ const ROUTES = {
         error = String(e.message || e).split("\n")[0].slice(0, 200);
       }
       const fv = await firstView(p).catch(() => ({ text: "", words: 0, sheet: null }));
+      // Words over words in this view (overlaps.js: the screenshot story's rule), listed with the step.
+      const overlaps = await overlapsIn(p, H).catch(() => []);
       await p.screenshot({ path: path.join(dir, `${tag}.png`) }).catch(() => {});
       const screens = await whole(p, path.join(dir, `${tag}-whole.png`)).catch(() => null);
-      const rec = { route: key, who: WHO, step: tag, say: s.say, url: p.url().replace(BASE, ""), taps, scrolls, sheet: fv.sheet, screens, words: fv.words, firstView: fv.text.slice(0, 1200), error };
+      const rec = { route: key, who: WHO, step: tag, say: s.say, url: p.url().replace(BASE, ""), taps, scrolls, sheet: fv.sheet, screens, words: fv.words, firstView: fv.text.slice(0, 1200), overlaps, error };
       record.push(rec);
-      console.log(`${key} ${tag}: taps ${taps}${scrolls ? ` (+${scrolls} scrolls)` : ""}, ${fv.words} words, ${screens ?? "?"} screens${fv.sheet ? `, sheet "${fv.sheet}"` : ""}, ${rec.url}${error ? `  NOT TAKEN: ${error}` : ""}`);
+      console.log(`${key} ${tag}: taps ${taps}${scrolls ? ` (+${scrolls} scrolls)` : ""}, ${fv.words} words, ${screens ?? "?"} screens${fv.sheet ? `, sheet "${fv.sheet}"` : ""}, ${rec.url}${overlaps.length ? `  OVERLAP: ${overlaps.map((o) => o.join(" / ")).join(" · ")}` : ""}${error ? `  NOT TAKEN: ${error}` : ""}`);
     }
   }
   fs.writeFileSync(path.join(OUT, `walk-${ROUTES_ASKED.join("")}-${WHO}.json`), JSON.stringify(record, null, 2));
