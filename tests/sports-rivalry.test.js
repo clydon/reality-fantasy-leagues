@@ -21,11 +21,11 @@ test("the rivalry's spec is a valid game of questions with public sides", () => 
   assert.equal(isRivalrySpec({ ask: [{ id: "winner", answer: "side" }] }), false);
 });
 
-test("only a side is shown as it's picked", () => {
+test("a margin (a closest number) is never shown as it's picked", () => {
   const bad = structuredClone(RIVALRY_SPEC);
   bad.ask[1].shown = "picked";
   bad.span = { from: 1, to: 1 };
-  assert.ok(Spec.specProblems(bad, { sport: { league: "football/nfl" } }).some((p) => /Only who wins/.test(p.problem)));
+  assert.ok(Spec.specProblems(bad, { sport: { league: "football/nfl" } }).some((p) => /Only an answer from a short list/.test(p.problem)));
   const odd = structuredClone(RIVALRY_SPEC);
   odd.ask[0].shown = "always";
   odd.span = { from: 1, to: 1 };

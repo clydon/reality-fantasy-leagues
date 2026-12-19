@@ -10,7 +10,7 @@ import { joinedLeague } from "./couches";
 import { followLeagueProgress } from "./follows";
 import { EVERYTHING, seenThrough } from "./guard";
 import { shareCheck } from "./shared-seats";
-import { pickedKindOf } from "@/lib/sports/fan-call";
+import { pickedKindOfGame } from "@/lib/sports/fan-call";
 
 export interface JoinLeagueResult {
   league: { id: string; name: string };
@@ -121,7 +121,7 @@ export async function joinLeague(
     // commissioners hear once they've chosen where to start (the late-join route).
     // A game of public picks (a rivalry's sides, a fan's call: docs/PLAN-sports-couch.md C1, C2) is joined by picking: each side or
     // back is news on the card, never a push ("no push but the challenge").
-    const picked = pickedKindOf({ ask: StateLogic.AnswerLogic.questions(state) }) !== null;
+    const picked = pickedKindOfGame(StateLogic.gameOf(state), StateLogic.AnswerLogic.questions(state)) !== null;
     if (!picked && !StateLogic.GhostLogic.isGhost(state.players.find((p) => p.id === playerId))) {
       notifyMemberJoined(league.id, user.id, joinedAs, !!disabledOwn);
     }

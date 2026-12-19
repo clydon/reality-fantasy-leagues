@@ -879,7 +879,9 @@ function AnswersBlock({ g, seasonId, r, n }: BlockProps) {
       {asked.map((x) => {
         const me = x.people.find((p) => p.playerId === r.playerId);
         const closed = x.status === "closed";
-        const words = closed ? (me ? answerWords(x, me.answer, cast) : "") : r.you ? answerWords(x, x.mine, cast) : "";
+        // Theirs while it's open only where the game shows picks as they're made (a sports pick game: 2026-12-19).
+        const shownNow = !closed && !r.you && x.shown && me ? answerWords(x, me.answer, cast) : "";
+        const words = closed ? (me ? answerWords(x, me.answer, cast) : "") : r.you ? answerWords(x, x.mine, cast) : shownNow;
         return (
           <div key={x.id} data-answer={x.id} className="border-t border-border py-2.5">
             <p className="mb-1.5 flex justify-between gap-2.5 text-[14px] text-foreground/85">
@@ -888,7 +890,7 @@ function AnswersBlock({ g, seasonId, r, n }: BlockProps) {
             </p>
             <div className="flex items-center gap-2.5">
               <span className="min-w-0 flex-1">
-                <b className="block text-[15px]">{words || (closed ? "No answer" : r.you ? "Not answered yet" : "Hidden until it locks")}</b>
+                <b className="block text-[15px]">{words || (closed ? "No answer" : r.you || x.shown ? "Not answered yet" : "Hidden until it locks")}</b>
                 <small className="mt-0.5 block text-[13px] text-muted-foreground">{closed ? verdictWords(x, d, cast) : "Still open"}</small>
               </span>
               {closed && me && me.right !== null && <Tick ok={me.right} quiet className="size-5 flex-none" />}

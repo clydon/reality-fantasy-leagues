@@ -26,6 +26,18 @@ test("the call's spec is a valid one-question game with public picks, and isn't 
   assert.equal(pickedKindOf({ ask: [{ id: "winner", answer: "side" }] }), null);
 });
 
+test("public picks alone don't make a call (2026-12-19: every sports pick game shows its picks as made)", () => {
+  const winner = { ...structuredClone(CALL_SPEC).ask[0] };
+  // A team's season Pick'em, a week's Pick'em, a part's winner, a question beside it: none is a call.
+  assert.equal(pickedKindOf({ ask: [winner], span: { from: 1, to: null } }), null);
+  assert.equal(pickedKindOf({ ask: [winner], span: { from: 3, to: 5 } }), null);
+  assert.equal(pickedKindOf({ ask: [{ ...winner, each: "game" }], span: { from: 12, to: 12 } }), null);
+  assert.equal(pickedKindOf({ ask: [winner], span: { from: 1, to: 1 }, part: { from: { kind: "start" }, to: { kind: "period", period: 2 } } }), null);
+  assert.equal(pickedKindOf({ ask: [winner, { id: "total", answer: "overUnder", line: 44.5, shown: "picked" }], span: { from: 1, to: 1 } }), null);
+  assert.equal(pickedKindOf({ ask: [{ ...winner, id: "half" }], span: { from: 1, to: 1 } }), null);
+  assert.equal(pickedKindOf({ ...structuredClone(RIVALRY_SPEC), span: { from: 2, to: 2 } }), "rivalry");
+});
+
 test("backing and fading a call", () => {
   const g = { picks: [p("jordan", G), p("sam", B), p("casey", G), p("alex", B)] };
   const { back, fade } = backingOf(g, g.picks[0]);

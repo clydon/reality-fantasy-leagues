@@ -168,7 +168,7 @@ async function main() {
 
     // A season of Jordan's calls (made up): through the server functions, the clock a day before each game.
     const { pickCall } = jiti("../../src/lib/server/sports/calls.ts");
-    const { pickedKindOf } = jiti("../../src/lib/sports/fan-call.ts");
+    const { pickedKindOfGame } = jiti("../../src/lib/sports/fan-call.ts");
     const StateLogic = jiti("../../src/lib/game/state-logic.js");
     const { sportsProviders } = jiti("../../src/lib/server/sports/index.ts");
     const providers = sportsProviders({ base: espn.url });
@@ -196,7 +196,7 @@ async function main() {
           WHERE m.user_id = $1 AND l.couch_id = $2`,
         [u.id, couch, e.id, FB]
       );
-      const rows = cands.filter((r) => pickedKindOf({ ask: StateLogic.AnswerLogic.questions(r.state) }) === "call" && StateLogic.startEpisode(r.state) === r.episode);
+      const rows = cands.filter((r) => pickedKindOfGame(StateLogic.gameOf(r.state), StateLogic.AnswerLogic.questions(r.state)) === "call" && StateLogic.startEpisode(r.state) === r.episode);
       if (!rows[0]) throw new Error(`no call game for ${u.username} on ${e.id}`);
       seededLeagues.add(rows[0].league_id);
       await pool.query(

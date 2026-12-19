@@ -16,14 +16,29 @@ export const CALL_SPEC: Record<string, unknown> = {
   ask: [{ id: "winner", ask: "Who wins?", answer: "side", shown: "picked", points: 1, settle: { by: "final", take: "winner" }, asked: "each", closes: "start" }],
 };
 
-/** A game with public picks: a rivalry (with its margin) or a fan's call (the winner alone); null for any other game. */
+/**
+ * A rivalry (with its margin) or a fan's call (the winner alone): one game, asked who wins it with its picks public, and nothing else;
+ * null for any other game. Public picks alone don't make one: every sports pick game shows its picks as made since 2026-12-19 (the
+ * user: "Don't hide picks until kickoff"), a week's Pick'em and a team's season included, and a question on one game (the total, a
+ * part's winner: src/lib/sports/game-asks.ts) is its own. `spec`: the game's spec (StateLogic.gameOf), its span and part with its ask.
+ */
 export function pickedKindOf(spec: unknown): "rivalry" | "call" | null {
-  const ask = (spec as { ask?: unknown } | null)?.ask;
-  if (!Array.isArray(ask)) return null;
-  const qs = ask.filter((q): q is Record<string, unknown> => !!q && typeof q === "object");
-  if (!qs.some((q) => q.shown === "picked")) return null;
-  return qs.some((q) => q.id === "margin") ? "rivalry" : "call";
+  const s = (spec && typeof spec === "object" ? spec : {}) as { ask?: unknown; span?: unknown; part?: unknown };
+  if (!Array.isArray(s.ask) || s.part) return null;
+  // One game: a span of one episode (a call or a rivalry starts on that one game only). A spec without a span (a bare ask) is judged
+  // by its questions alone.
+  const span = s.span && typeof s.span === "object" ? (s.span as { from?: unknown; to?: unknown }) : null;
+  if (span && (typeof span.from !== "number" || span.to !== span.from)) return null;
+  const qs = s.ask.filter((q): q is Record<string, unknown> => !!q && typeof q === "object");
+  const winner = qs.find((q) => q.id === "winner");
+  if (!winner || winner.shown !== "picked" || winner.answer !== "side" || winner.each != null) return null;
+  const margin = qs.some((q) => q.id === "margin");
+  if (qs.length !== (margin ? 2 : 1)) return null;
+  return margin ? "rivalry" : "call";
 }
+
+/** The same, from a game's state: its spec as the engine reads it, with its questions. */
+export const pickedKindOfGame = (game: unknown, ask: unknown) => pickedKindOf({ ...(game && typeof game === "object" ? game : {}), ask });
 
 /** One person's pick on a call or rivalry game: the side, a team's id. */
 export interface CallPick {

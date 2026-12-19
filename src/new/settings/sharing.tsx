@@ -12,7 +12,7 @@ import { plain } from "./keep-up";
 
 // Privacy (settings Round 1, C6; docs/design-round/settings-r1-spec.md): one switch, "Your couches see how far you've watched"
 // (Where I am, with When I'm watching merged into it), and what someone on your couch sees about you as it changes. GIFs and
-// reactions show whenever you post one (posting is the choice), and your picks once they lock (the games need them): two facts,
+// reactions show whenever you post one (posting is the choice), and your picks once they lock on a show, as they're made on a sport (2026-12-19; the games need them): two facts,
 // not switches. Then the shows you've hidden from your couch, each a link to it. The server enforces it (guard.ts rule 3).
 
 type Save = (body: Parameters<typeof profileApi.save>[0], said: string, undo?: Parameters<typeof profileApi.save>[0]) => Promise<void>;
@@ -66,7 +66,7 @@ export function PrivacyPage({ p, save, viewer, hidden }: { p: Profile | undefine
         </p>
         <p className="border-t border-border py-3 text-[14px] leading-snug">
           <b className="block text-[15px] font-semibold">Your picks</b>
-          <span className="text-muted-foreground">Once they lock: the games need them.</span>
+          <span className="text-muted-foreground">On shows, once they lock. On sports, as you make them.</span>
         </p>
       </PageSection>
 

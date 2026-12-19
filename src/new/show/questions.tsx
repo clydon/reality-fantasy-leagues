@@ -376,7 +376,9 @@ function QuestionSheet({ target, onOpenChange }: { target: SheetTarget | null; o
   const title = target?.finale ? "Finale predictions" : (target?.game ?? "");
   // Finale predictions are the game's own, not this week's: they say which game, not an episode.
   const when = target?.finale ? target.game : d?.episode ? epOf(d, d.episode) : null;
-  const subtitle = !target ? undefined : answering ? `${when ? `${when} · ` : ""}private until it locks` : when ? `${when} · how it went` : target.game;
+  // A sports pick game shows its picks as they're made (2026-12-19); a show's stay sealed until the lock.
+  const shownAll = !!d && d.questions.some((q) => q.status === "open") && d.questions.filter((q) => q.status === "open").every((q) => q.shown);
+  const subtitle = !target ? undefined : answering ? `${when ? `${when} · ` : ""}${shownAll ? "picks show as they're made" : "private until it locks"}` : when ? `${when} · how it went` : target.game;
   return (
     <Sheet open={open} onOpenChange={onOpenChange} title={title} subtitle={subtitle}>
       {r.isPending && open ? (
@@ -526,8 +528,8 @@ export function QuestionsBody({ target, d, onDone, place = "sheet", onPlayer, ti
               <>
                 {answered ? `${answered} on the couch ${answered === 1 ? "has" : "have"} answered` : "Nobody on the couch has answered yet"} ·{" "}
                 {onlyTaps
-                  ? "everyone's pick for a game shows when it starts. Each pick saves as you tap it; tap it again to take it back."
-                  : `${open.some((q) => q.shown) ? "everyone sees who's picked which side; nobody sees any other answer until it locks" : "nobody sees an answer until it locks"}. Tap an answer again to take it back.`}
+                  ? `${open.every((q) => q.shown) ? "everyone sees each pick as it's made" : "everyone's pick for a game shows when it starts"}. Each pick saves as you tap it; tap it again to take it back.`
+                  : `${open.every((q) => q.shown) ? "everyone sees each answer as it's made" : open.some((q) => q.shown) ? "some answers show as they're made, the rest when it locks" : "nobody sees an answer until it locks"}. Tap an answer again to take it back.`}
               </>
             )}
           </p>

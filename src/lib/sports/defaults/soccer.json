@@ -59,11 +59,11 @@
     },
     "pickem": {
       "about": "Each match, before it starts: who wins, or is it a draw? A point for each one right, most points wins.",
-      "spec": { "spec": 1, "span": { "from": 1, "to": null }, "pool": { "of": "cast", "where": null }, "get": { "by": "none" }, "count": null, "score": { "by": "answers" }, "rank": { "by": "total" }, "closes": "start", "ask": [{ "id": "winner", "ask": "Who wins, or is it a draw?", "answer": "side", "points": 1, "settle": { "by": "final", "take": "winner" }, "asked": "each", "closes": "start", "draw": true }] }
+      "spec": { "spec": 1, "span": { "from": 1, "to": null }, "pool": { "of": "cast", "where": null }, "get": { "by": "none" }, "count": null, "score": { "by": "answers" }, "rank": { "by": "total" }, "closes": "start", "ask": [{ "id": "winner", "ask": "Who wins, or is it a draw?", "answer": "side", "shown": "picked", "points": 1, "settle": { "by": "final", "take": "winner" }, "asked": "each", "closes": "start", "draw": true }] }
     },
     "pickAFew": {
       "about": "Each match, before it starts: pick three players. 3 points for each one who scores the most goals in it (tied, each of them), most points wins.",
-      "spec": { "spec": 1, "span": { "from": 1, "to": null }, "pool": { "of": "cast", "where": null }, "get": { "by": "none" }, "count": null, "score": { "by": "answers" }, "rank": { "by": "total" }, "closes": "start", "ask": [{ "id": "few", "ask": "Pick three: who has the most goals?", "answer": "person", "pick": 3, "from": "cast", "points": 3, "settle": { "by": "stat", "stat": "G", "take": "most" }, "asked": "each", "closes": "start" }] }
+      "spec": { "spec": 1, "span": { "from": 1, "to": null }, "pool": { "of": "cast", "where": null }, "get": { "by": "none" }, "count": null, "score": { "by": "answers" }, "rank": { "by": "total" }, "closes": "start", "ask": [{ "id": "few", "ask": "Pick three: who has the most goals?", "answer": "person", "shown": "picked", "pick": 3, "from": "cast", "points": 3, "settle": { "by": "stat", "stat": "G", "take": "most" }, "asked": "each", "closes": "start" }] }
     },
     "bestBall": {
       "about": "Best ball: draft a full roster and never set a lineup: each game, your best eleven count, most points wins.",

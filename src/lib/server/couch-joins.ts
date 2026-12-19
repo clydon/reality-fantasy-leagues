@@ -1,6 +1,6 @@
 import { personName } from "./person-name";
 import crypto from "crypto";
-import { pickedKindOf } from "@/lib/sports/fan-call";
+import { pickedKindOfGame } from "@/lib/sports/fan-call";
 import type { PoolClient } from "pg";
 import StateLogic from "@/lib/game/state-logic.js";
 import { castOf } from "@/lib/game/game-view";
@@ -401,7 +401,7 @@ async function couchGameList(viewer: SessionUser | null, couchId: string): Promi
       gameName: g.gameName,
       on: g.on,
       gameType: g.gameType,
-      picked: pickedKindOf({ ask: StateLogic.AnswerLogic.questions(s) }),
+      picked: pickedKindOfGame(StateLogic.gameOf(s), StateLogic.AnswerLogic.questions(s)),
       seasonId: g.seasonId,
       shared: G.sharedJoin(s),
       mode: G.joinMode(s),

@@ -451,7 +451,8 @@ export function makeSpec(league: string, ask: MakeAsk): { spec: Record<string, u
   }
   const w = wordsOk(ask.words);
   if (!w) return { why: "Say when" };
-  const q = { id: ask.kind, points: 1, asked: "each", closes: "start" };
+  // Its picks show as they're made, as every sports pick game's do (the user, 2026-12-19: "Don't hide picks until kickoff").
+  const q = { id: ask.kind, points: 1, asked: "each", closes: "start", shown: "picked" };
   if (ask.kind === "call") {
     const t = ask.part?.to.kind;
     const said = callAsk(ask, w);

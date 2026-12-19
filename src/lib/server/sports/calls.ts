@@ -1,7 +1,7 @@
 import { personName } from "../person-name";
 import StateLogic from "@/lib/game/state-logic.js";
 import type { LeagueState } from "@/lib/game/types";
-import { pickedKindOf, type CallGame } from "@/lib/sports/fan-call";
+import { pickedKindOfGame, type CallGame } from "@/lib/sports/fan-call";
 import { scheduleOf } from "@/lib/sports/teams";
 import type { SessionUser } from "../auth-helpers";
 import { HttpError, pool } from "../db";
@@ -50,7 +50,7 @@ export async function couchPicked(couchId: string, league: string, event: string
   const games = new Map<string, CallGame & { episode: number }>();
   for (const r of rows) {
     const state = r.state as LeagueState;
-    const kind = pickedKindOf({ ask: StateLogic.AnswerLogic.questions(state) });
+    const kind = pickedKindOfGame(StateLogic.gameOf(state), StateLogic.AnswerLogic.questions(state));
     if (!kind) continue;
     const from = StateLogic.startEpisode(state);
     const to = StateLogic.endEpisode(state);

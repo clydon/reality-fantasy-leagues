@@ -410,7 +410,7 @@ const VOCAB = {
 //   answer  person (`pick` of them, each right one scores; `from` the cast still in, or a draft's own team) | group (a
 //           tribe, a team: `pick` of them, from the groups someone still in is on) | yesNo | number (the closest wins,
 //           ties all) | overUnder (with line: a number, or null for the wizard to ask) | choice (with options) | calls
-//           (the show's two calls each episode, Call it's: CALLS); sports: side (C1: with `shown: 'picked'`, everyone's
+//           (the show's two calls each episode, Call it's: CALLS); sports: side (C1: with `shown: 'picked'` (any short-list answer since 2026-12-19), everyone's
 //           answer shown to the game as it's given, not only at the lock: a rivalry's public sides). A8:
 //             order       `pick` people in order (the boot order, a leaderboard): its points for each in their right place, or
 //                         within `within` places of it
@@ -556,6 +556,10 @@ const VOCAB = {
 //           parlay's legs read whether you were right); only the points are the bot's to take
 /** Step 5 (live calls): how a drive ends, as its call's choice says it (sports/window.ts windowCall's words). */
 const DRIVE_ENDS = ['Touchdown', 'Field goal', 'Punt', 'Turnover'];
+/** The answers a question may show as they're given (`shown: 'picked'`): each from a short list, so seeing one copies nothing a
+ *  closest-number game turns on. */
+const SHOWN_ANSWERS = ['side', 'person', 'group', 'yesNo', 'overUnder', 'choice'];
+
 const TAKES = {
   results: ['winner', 'out', 'placed', 'top', 'stays', 'order', 'split', 'outlast', 'votes'],
   moment: ['happened', 'count', 'who', 'most', 'first', 'order'],
@@ -3120,11 +3124,13 @@ function questionProblems(q, at, s, ids, league) {
     if (q.closes !== 'start') add('closes', 'A question about each person closes as it starts');
   }
   if (q.confidence !== undefined && q.each !== 'game') add('confidence', "Only a question about each game ranks its picks by confidence");
-  // C1 (docs/PLAN-sports-couch.md, rivalries): a side's answers shown to the game as they're given (a rivalry's public sides), not
-  // only at the lock. Only who wins: a number or a person would be copied.
+  // C1 (docs/PLAN-sports-couch.md, rivalries): answers shown to the game as they're given, not only at the lock. First a rivalry's
+  // public sides; since 2026-12-19 every sports pick game's (the user: "Don't hide picks until kickoff"), so any answer from a short
+  // list: a side, people, a group, yes or no, over or under, a choice. Never a closest number (shown early, the last to answer edges
+  // past someone), a bracket (copied whole before its lock) or an answer of many parts (an order, chips, a ticket).
   if (q.shown !== undefined) {
     if (q.shown !== 'picked') add('shown', "Shown as they're picked (shown: 'picked'), or leave it out");
-    else if (q.answer !== 'side') add('shown', 'Only who wins (a side) is shown before the lock');
+    else if (!SHOWN_ANSWERS.includes(q.answer)) add('shown', `Only an answer from a short list is shown before the lock (${SHOWN_ANSWERS.join(', ')})`);
   }
   // Only what the finale decides waits for it: anything else could be settled before then (an idol played this season, who
   // finished fifth), and answered once it's known.
