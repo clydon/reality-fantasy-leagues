@@ -84,6 +84,9 @@ export const paths = {
   /** A team's page (docs/PLAN-sports-couch.md B2), under its league: `against` opens its schedule on their meetings. */
   // No team pages (docs/PLAN-sport-show.md slice 3b): a team is its league's Schedule, filtered to it.
   team: (league: string, team: string, against?: string | null) => `/league/${league}/schedule?team=${encodeURIComponent(team)}${against ? `&against=${encodeURIComponent(against)}` : ""}`,
+  /** One sports game, its matchup screen (docs/design-round/matchup-spec.md, the general redesign's piece 1): every door to a game
+   *  lands here, under its league (decisions.md 2026-11-30: the league is the home, the game is the place). */
+  matchup: (league: string, event: string) => `/league/${league}/game/${encodeURIComponent(event)}`,
   /** The Games tab at one game's table, on an episode (Weekly Lineup's view of it): a game's line on Tonight or an episode page. */
   game: (seasonId: string, leagueId: string, ep?: number | null) => `/show/${seasonId}/games?game=${encodeURIComponent(leagueId)}${ep ? `&ep=${ep}` : ""}`,
   /** The show's Tonight with its watch along open (step 13): your next episode, or `ep`; a planned night's, together (`plan`). */
@@ -186,8 +189,8 @@ export function depthOf(href: string): number {
       if ((SHOW_PAGES as readonly string[]).includes(p[2])) return p[3] && p[2] !== "game" ? 3 : 2;
       return 1;
     case "league":
-      // A team's page is a level under its league's tabs (B2).
-      return p[3] === "team" && p[4] ? 2 : 1;
+      // A team's page (B2) and a game's matchup screen are a level under its league's tabs.
+      return (p[3] === "team" || p[3] === "game") && p[4] ? 2 : 1;
     case "settings":
     case "start":
     case "join":
@@ -218,7 +221,8 @@ export function upFrom(href: string, { signedIn = true }: { signedIn?: boolean }
     // A league's tabs are all up to the hub, as a show's are.
     case "league":
       // A team's page (B2) is up to its league's This week.
-      return p[3] === "team" && p[1] && p[2] ? paths.league(`${p[1]}/${p[2]}`) : paths.home;
+      // A game's matchup screen with nothing behind it: up to its league's Schedule.
+      return (p[3] === "team" || p[3] === "game") && p[1] && p[2] ? paths.league(`${p[1]}/${p[2]}`) : paths.home;
     case "signin":
       return paths.welcome;
     case "start": {
@@ -271,7 +275,8 @@ export function navKind(from: string, to: string, opts: { channel?: boolean; red
     return i === j ? "fade" : j > i ? "left" : "right";
   }
   // Two tabs of the same league (/league/<sport>/<code>/<tab>): sideways by tab order, as a show's.
-  if (a[0] === "league" && b[0] === "league" && a[1] === b[1] && a[2] === b[2]) {
+  // (Only between its tabs: a game's matchup screen under it is a level down, a push.)
+  if (a[0] === "league" && b[0] === "league" && a[1] === b[1] && a[2] === b[2] && depthOf(from) === 1 && depthOf(to) === 1) {
     const i = LEAGUE_TABS.indexOf((a[3] ?? "schedule") as LeagueTab);
     const j = LEAGUE_TABS.indexOf((b[3] ?? "schedule") as LeagueTab);
     return i === j ? "fade" : j > i ? "left" : "right";

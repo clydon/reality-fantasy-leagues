@@ -324,23 +324,45 @@ async function start(opts = {}) {
         return res.end(JSON.stringify(body));
       }
       const e = espn.events.find((x) => x.league === `${m[1]}/${m[2]}` && x.id === u.searchParams.get("event"));
-      if (!e || (!e.box && !e.clock)) return send(404, { code: 404 });
+      // A game's matchup, when its fixture gives one (the matchup screen's: src/lib/sports/matchup-game.ts): `lines` { team: [points
+      // by quarter] }, `teamStats` { team: { totalYards: "301", ... } } (ESPN's boxscore.teams), `leaders` { team: [{ name:
+      // "passingYards", displayValue, value, athlete: { id, name, jersey, position, headshot } }] } (the summary's season leaders,
+      // before kickoff) and `predictor` { home, away } (its chances): such a game has a summary before kickoff too, as ESPN's does.
+      const matchup = !!e && !!(e.lines || e.teamStats || e.leaders || e.predictor);
+      if (!e || (!e.box && !e.clock && !matchup)) return send(404, { code: 404 });
       const status = statusOf(e);
-      const side = (id, homeAway, score) => ({ homeAway, team: rawTeam(teamOf(id, e.league)), score: score == null ? "0" : String(score), ...(e.clock && "possession" in e.clock ? { possession: e.clock.possession === id } : {}) });
-      if (!e.box) {
-        // A game on, without its box: the header (score, status, who has the ball) and the current drive's last play (football's
-        // down and distance: its end, as ESPN writes it).
-        const drive = e.clock.down ? { current: { team: rawTeam(teamOf(e.clock.possession, e.league)), plays: [{ id: `${e.id}1`, end: { shortDownDistanceText: e.clock.down, downDistanceText: `${e.clock.down} at midfield`, team: { id: e.clock.possession } } }] } } : null;
-        return send(200, { header: { id: e.id, season: seasonOf(e), competitions: [{ date: e.at, status, competitors: [side(e.home, "home", e.score?.[0]), side(e.away, "away", e.score?.[1])] }] }, ...(drive ? { drives: drive } : {}) });
-      }
+      const won = (i) => (e.state === "post" && e.score ? e.score[i] > e.score[1 - i] : undefined);
+      const side = (id, homeAway, score) => {
+        const i = homeAway === "home" ? 0 : 1;
+        return {
+          homeAway,
+          team: rawTeam(teamOf(id, e.league)),
+          score: score == null ? "0" : String(score),
+          ...(won(i) !== undefined ? { winner: won(i) } : {}),
+          ...(e.records?.[i] ? { record: [{ type: "total", summary: e.records[i] }] } : {}),
+          ...(e.lines?.[id] ? { linescores: e.lines[id].map((v) => ({ value: v, displayValue: String(v) })) } : {}),
+          ...(e.clock && "possession" in e.clock ? { possession: e.clock.possession === id } : {}),
+        };
+      };
+      const header = { id: e.id, season: seasonOf(e), competitions: [{ id: e.id, date: e.at, status, competitors: [side(e.home, "home", e.score?.[0]), side(e.away, "away", e.score?.[1])], ...(e.network ? { broadcasts: [{ media: { shortName: e.network } }] } : {}) }] };
+      const teams = e.teamStats ? Object.entries(e.teamStats).map(([id, s]) => ({ team: rawTeam(teamOf(id, e.league)), statistics: Object.entries(s).map(([name, displayValue]) => ({ name, displayValue: String(displayValue) })) })) : null;
+      const more = {
+        ...(e.leaders ? { leaders: Object.entries(e.leaders).map(([id, cats]) => ({ team: { id }, leaders: cats.map((c) => ({ name: c.name, displayName: c.name, leaders: [{ displayValue: c.displayValue, value: c.value, athlete: { id: c.athlete.id, displayName: c.athlete.name, jersey: c.athlete.jersey, position: { abbreviation: c.athlete.position }, ...(c.athlete.headshot ? { headshot: { href: c.athlete.headshot } } : {}) } }] })) })) } : {}),
+        ...(e.predictor ? { predictor: { homeTeam: { id: e.home, gameProjection: String(e.predictor.home) }, awayTeam: { id: e.away, gameProjection: String(e.predictor.away) } } } : {}),
+        ...(e.odds ? { pickcenter: [line(e.odds)] } : {}),
+      };
+      // A game on: the current drive's last play (football's down and distance: its end, as ESPN writes it).
+      const drive = e.clock?.down ? { current: { team: rawTeam(teamOf(e.clock.possession, e.league)), plays: [{ id: `${e.id}1`, text: e.clock.play ?? undefined, end: { shortDownDistanceText: e.clock.down, downDistanceText: `${e.clock.down} at midfield`, team: { id: e.clock.possession } } }] } } : null;
+      // Without its box: the header (score, status, who has the ball) and that drive.
+      if (!e.box) return send(200, { header, ...(teams ? { boxscore: { teams } } : {}), ...more, ...(drive ? { drives: drive } : {}) });
       // A table's name where ESPN puts it: football's as `name` ("passing", "rushing": what football.ts's final reads; the recorded
       // NFL season's box scores, espn-snapshot.js), baseball's as `type` ("batting", "pitching").
       const named = m[1] === "football" ? "name" : "type";
       const players = Object.entries(e.box).map(([id, t]) => ({
         team: rawTeam(teamOf(id, e.league)),
-        statistics: (t.tables || [t]).map((x) => ({ [named]: x.name, labels: x.labels, athletes: x.rows.map((r) => ({ starter: true, athlete: { id: r.id, displayName: r.name, position: { displayName: r.position } }, stats: r.stats })) })),
+        statistics: (t.tables || [t]).map((x) => ({ [named]: x.name, labels: x.labels, ...(x.keys ? { keys: x.keys } : {}), athletes: x.rows.map((r) => ({ starter: true, athlete: { id: r.id, displayName: r.name, ...(r.jersey ? { jersey: r.jersey } : {}), ...(r.headshot ? { headshot: { href: r.headshot } } : {}), position: { displayName: r.position } }, stats: r.stats })) })),
       }));
-      return send(200, { header: { id: e.id, season: seasonOf(e), competitions: [{ status, competitors: [side(e.home, "home", e.score?.[0]), side(e.away, "away", e.score?.[1])] }] }, boxscore: { players }, ...(e.odds ? { pickcenter: [line(e.odds)] } : {}) });
+      return send(200, { header, boxscore: { players, ...(teams ? { teams } : {}) }, ...more, ...(drive ? { drives: drive } : {}) });
     }
     if ((m = u.pathname.match(/^\/apis\/common\/v3\/sports\/([^/]+)\/([^/]+)\/statistics\/byathlete$/))) {
       const page = espn.leaders[`${m[1]}/${m[2]}`];

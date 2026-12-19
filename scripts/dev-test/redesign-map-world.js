@@ -113,6 +113,7 @@ async function up(pool, o = {}) {
     [CB, [23, 20], 3.5 * HR],
   ]);
   await w.kickoff(EJ, 40);
+  dressMatchups(w.espn.events);
   const watching = await (await w.call("riley")).call("POST", `/api/sports/watching?couch=${w.couch}`, { league: FB, game: EJ, on: true });
   if (watching.status !== 200) notes.push(`riley's I'm watching didn't take: ${watching.status}`);
 
@@ -152,7 +153,117 @@ async function up(pool, o = {}) {
   };
 }
 
-module.exports = { up, FB, PEOPLE, EJ, CG, BL, GE, BK, CB, LAST };
+/**
+ * The matchup screen's fixture (docs/design-round/redesign-map.md piece 1; fake-espn.js serves it in each game's summary): every
+ * football game here gets each side's points by quarter (adding up to its score; a live game's through its quarter), the team box
+ * (ESPN's boxscore.teams: yards, downs, time with the ball adding up to the time played, turnovers, penalties), the box's players
+ * named (made-up names with numbers, the same three a team everywhere), and, still to come, the season's leaders going in and the
+ * predictor's chances (the line's favourite the likelier). Made up, but whole: nothing here is a real game's.
+ */
+function dressMatchups(events) {
+  const FIRST = ["Marcus", "Dez", "Theo", "Andre", "Cole", "Isaiah", "Nico", "Rome", "Darius", "Elias", "Quinn", "Malik", "Jace", "Tyrell"];
+  const LAST_NAMES = ["Hale", "Okoro", "Strand", "Whitlow", "Marchetti", "Vasko", "Fenwick", "Breck", "Albright", "Castile", "Kell", "Thorne", "Varga", "Brandt", "Duval", "Mercer", "Okafor", "Lindqvist"];
+  const hash = (s) => [...String(s)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
+  const person = (team, pos) => {
+    const h = hash(`${team}${pos}`);
+    return { id: `${team}${pos === "QB" ? 91 : pos === "RB" ? 92 : 93}`, name: `${FIRST[h % FIRST.length]} ${LAST_NAMES[(h >>> 4) % LAST_NAMES.length]}`, jersey: String(pos === "QB" ? 1 + (h % 18) : pos === "RB" ? 20 + (h % 15) : 80 + (h % 19)), position: pos };
+  };
+  // A score as football scores it (7s and 3s, a 6 or a 2 for what's left), spread over the quarters played.
+  const quarters = (total, played, seed) => {
+    const units = [];
+    let rest = total;
+    let sevens = Math.floor(rest / 7);
+    while (sevens > 0 && (rest - sevens * 7) % 3 !== 0 && (rest - sevens * 7) % 3 !== 2) sevens--;
+    for (let i = 0; i < sevens; i++) units.push(7);
+    rest -= sevens * 7;
+    while (rest >= 3) (units.push(3), (rest -= 3));
+    if (rest) units.push(rest);
+    const q = Array(played).fill(0);
+    units.forEach((u, i) => (q[(i * 3 + seed) % played] += u));
+    return q;
+  };
+  for (const e of events) {
+    if (e.league !== FB || !e.home || !e.away) continue;
+    const seed = hash(e.id) % 4;
+    const pre = e.state !== "in" && e.state !== "post";
+    if (pre) {
+      // The season's leaders going in (ESPN's summary `leaders` before kickoff), and the predictor from the line's favourite.
+      const lead = (team) => {
+        const [qb, rb, wr] = ["QB", "RB", "WR"].map((p) => person(team, p));
+        const h = hash(team);
+        return [
+          { name: "passingYards", displayValue: `${(2400 + (h % 900)).toLocaleString("en-US")} YDS, ${14 + (h % 9)} TD, ${4 + (h % 6)} INT`, value: 2400 + (h % 900), athlete: qb },
+          { name: "rushingYards", displayValue: `${180 + (h % 40)} CAR, ${780 + (h % 380)} YDS, ${4 + (h % 7)} TD`, value: 780 + (h % 380), athlete: rb },
+          { name: "receivingYards", displayValue: `${52 + (h % 30)} REC, ${690 + (h % 420)} YDS, ${3 + (h % 6)} TD`, value: 690 + (h % 420), athlete: wr },
+        ];
+      };
+      e.leaders = { [e.away]: lead(e.away), [e.home]: lead(e.home) };
+      const spread = e.odds?.spread ?? 0;
+      const home = Math.max(20, Math.min(80, Math.round(50 - spread * 3.2 + (seed - 1.5))));
+      e.predictor = { home, away: 100 - home };
+      continue;
+    }
+    const played = e.state === "in" ? (e.clock?.period ?? 1) : 4;
+    // How much of the game's hour is played: a live game's through its clock.
+    const share = e.state === "in" ? Math.min(1, ((played - 1) * 15 + (15 - Number((e.clock?.display ?? "15:00").split(":")[0]))) / 60) : 1;
+    const [hs, as] = e.score ?? [0, 0];
+    e.lines = { [e.home]: quarters(hs, played, seed), [e.away]: quarters(as, played, (seed + 1) % 4) };
+    const box = (team, pts, them, k) => {
+      const yards = Math.round((220 + pts * 6 + (k % 50)) * share);
+      const pass = Math.round(yards * (0.55 + (k % 15) / 100));
+      const third = Math.max(1, Math.round((11 + (k % 5)) * share));
+      const tov = Math.round(((k % 4) * share));
+      const pen = Math.round((3 + (k % 6)) * share);
+      const sacks = Math.round((k % 4) * share);
+      return {
+        firstDowns: String(Math.round(yards / 17)),
+        thirdDownEff: `${Math.round(third * (0.3 + (pts - them + 30) / 120))}-${third}`,
+        fourthDownEff: `${k % 2}-${1 + (k % 3)}`,
+        totalOffensivePlays: String(Math.round(yards / 5.4)),
+        totalYards: String(yards),
+        yardsPerPlay: (yards / Math.max(1, Math.round(yards / 5.4))).toFixed(1),
+        netPassingYards: String(pass),
+        rushingYards: String(yards - pass),
+        redZoneAttempts: `${Math.min(4, Math.floor(pts / 7))}-${Math.min(5, Math.floor(pts / 7) + (k % 2))}`,
+        totalPenaltiesYards: `${pen}-${pen * 8 + (k % 7)}`,
+        turnovers: String(tov),
+        fumblesLost: String(Math.floor(tov / 2)),
+        interceptions: String(tov - Math.floor(tov / 2)),
+        sacksYardsLost: `${sacks}-${sacks * 7}`,
+        defensiveTouchdowns: "0",
+      };
+    };
+    const kh = hash(`${e.id}h`);
+    const ka = hash(`${e.id}a`);
+    const home = box(e.home, hs, as, kh);
+    const away = box(e.away, as, hs, ka);
+    // Time with the ball adds up to the time played.
+    const total = Math.round(share * 3600);
+    const hSec = Math.round(total * (0.42 + (kh % 17) / 100));
+    const clock = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+    home.possessionTime = clock(hSec);
+    away.possessionTime = clock(total - hSec);
+    e.teamStats = { [e.away]: away, [e.home]: home };
+    // The box's players named, the same three a team as the season's leaders.
+    for (const [team, t] of Object.entries(e.box ?? {})) for (const table of t.tables ?? []) for (const r of table.rows ?? []) Object.assign(r, person(team, r.position));
+    if (e.state === "in" && e.clock) {
+      Object.assign(e.clock, { possession: e.away, down: "2nd & 6", play: `${person(e.away, "RB").name.split(" ")[1]} runs for 6 yards` });
+      // A game on has its box so far (the game's leaders as it goes): a quarter's worth.
+      if (!e.box) {
+        const so = (team, k) => ({
+          tables: [
+            { name: "passing", labels: ["C/ATT", "YDS", "TD", "INT"], rows: [{ ...person(team, "QB"), stats: [`${4 + (k % 4)}/${7 + (k % 4)}`, String(38 + (k % 30)), String(k % 2), "0"] }] },
+            { name: "rushing", labels: ["CAR", "YDS", "TD"], rows: [{ ...person(team, "RB"), stats: [String(3 + (k % 3)), String(14 + (k % 12)), "0"] }] },
+            { name: "receiving", labels: ["REC", "YDS", "TD", "TGTS"], rows: [{ ...person(team, "WR"), stats: [String(2 + (k % 3)), String(22 + (k % 20)), String(k % 2), String(3 + (k % 3))] }] },
+          ],
+        });
+        e.box = { [e.home]: so(e.home, kh), [e.away]: so(e.away, ka) };
+      }
+    }
+  }
+}
+
+module.exports = { up, dressMatchups, FB, PEOPLE, EJ, CG, BL, GE, BK, CB, LAST };
 
 if (require.main === module) {
   const { Pool } = require("pg");

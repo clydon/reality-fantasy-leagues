@@ -2565,6 +2565,35 @@ export function useMatchup(league: string | null, event: string, away: string, h
 export type { PickMatchup, MatchupSide } from "@/lib/sports/pick-matchup";
 import type { PickMatchup } from "@/lib/sports/pick-matchup";
 
+/** One game for its matchup screen (GET /api/sports/matchup/game: src/lib/sports/matchup-game.ts): teams, records, the score and line
+ *  score, team stats, leaders, the predictor. Read again every 15 s while it's on (the live view's poller keeps the play by play). */
+export function useMatchupGame(league: string | null, event: string | null) {
+  return useQuery({
+    queryKey: ["new-design", "matchup-game", league, event],
+    queryFn: () => get<{ game: MatchupGame }>(`/api/sports/matchup/game?league=${encodeURIComponent(league!)}&event=${encodeURIComponent(event!)}`),
+    enabled: !!league && !!event,
+    staleTime: 10_000,
+    refetchInterval: (q) => (q.state.data?.game.state === "in" ? 15_000 : false),
+    retry: 1,
+  });
+}
+export type { MatchupGame, MatchupTeam, StatRow, LeaderRow, Leader } from "@/lib/sports/matchup-game";
+import type { MatchupGame } from "@/lib/sports/matchup-game";
+
+/** The couch on one game (GET /api/sports/matchup/couch: src/lib/server/sports/matchup-couch.ts): every couch game it counts in, your
+ *  pick in each, and the picks you may see. */
+export function useMatchupCouch(couchId: string | null, league: string | null, event: string | null) {
+  return useQuery({
+    queryKey: ["new-design", "matchup-couch", couchId, league, event],
+    queryFn: () => get<{ games: MatchupCouchGame[] }>(`/api/sports/matchup/couch?couch=${couchId}&league=${encodeURIComponent(league!)}&event=${encodeURIComponent(event!)}`),
+    enabled: !!couchId && !!league && !!event,
+    staleTime: 15_000,
+    refetchInterval: 30_000,
+  });
+}
+export type { MatchupCouchGame, MatchupPick } from "@/lib/server/sports/matchup-couch";
+import type { MatchupCouchGame } from "@/lib/server/sports/matchup-couch";
+
 /** What a league's slate can be (its season now, its stages and cadences). */
 export function useLeagueSlates(league: string | null) {
   return useQuery({

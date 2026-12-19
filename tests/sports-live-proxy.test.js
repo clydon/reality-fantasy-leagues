@@ -30,6 +30,10 @@ test("a summary is cut to what the readers read, its line to the first", () => {
   // The injury report rides along, each line cut to who, the status and why (the live view's Players card).
   const hurt = P.trimSummary({ ...summary("in"), injuries: [{ team: { id: "25", logo: "x" }, injuries: [{ status: "Questionable", date: "d", athlete: { id: "1", displayName: "A B", headshot: {}, position: { abbreviation: "QB", name: "Quarterback" } }, details: { type: "Toe", side: "Left" } }] }] });
   assert.deepEqual(hurt.injuries, [{ team: { id: "25" }, injuries: [{ status: "Questionable", athlete: { id: "1", displayName: "A B", position: { abbreviation: "QB" } }, details: { type: "Toe" } }] }]);
+  // The matchup screen's leaders (each category's first, the athlete cut to who) and the predictor's two chances.
+  const pre = P.trimSummary({ ...summary("pre"), leaders: [{ team: { id: "1", logo: "x" }, leaders: [{ name: "passingYards", displayName: "Passing Yards", leaders: [{ displayValue: "3,054 YDS", value: 3054, athlete: { id: "9", displayName: "A B", jersey: "4", links: [1], headshot: { href: "h", alt: "a" }, position: { abbreviation: "QB", name: "Quarterback" } } }, { displayValue: "2" }] }] }], predictor: { header: "x", homeTeam: { id: "1", gameProjection: "61.2", teamChanceLoss: "38.8" }, awayTeam: { id: "2", gameProjection: "38.8" } } });
+  assert.deepEqual(pre.leaders, [{ team: { id: "1" }, leaders: [{ name: "passingYards", displayName: "Passing Yards", leaders: [{ displayValue: "3,054 YDS", value: 3054, athlete: { id: "9", displayName: "A B", shortName: undefined, jersey: "4", headshot: { href: "h" }, position: { abbreviation: "QB" } } }] }] }]);
+  assert.deepEqual(pre.predictor, { homeTeam: { id: "1", gameProjection: "61.2" }, awayTeam: { id: "2", gameProjection: "38.8" } });
 });
 
 test("ESPN is asked once per address per floor, one ask at a time, whoever is watching", async () => {

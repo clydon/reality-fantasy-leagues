@@ -53,6 +53,20 @@ export function trimSummary(raw: Record<string, unknown>): Record<string, unknow
       team: { id: t?.team?.id },
       injuries: (Array.isArray(t?.injuries) ? t.injuries : []).map((i) => ({ status: i?.status, athlete: { id: i?.athlete?.id, displayName: i?.athlete?.displayName, position: { abbreviation: i?.athlete?.position?.abbreviation } }, details: { type: i?.details?.type } })),
     }));
+  // The matchup screen's (src/lib/sports/matchup-game.ts): each team's leaders (before kickoff, the season's: its top passer, rusher
+  // and receiver), each category's first only, its athlete cut to who they are; and the predictor's two chances.
+  type Lead = { name?: unknown; displayName?: unknown; leaders?: { displayValue?: unknown; value?: unknown; athlete?: { id?: unknown; displayName?: unknown; shortName?: unknown; jersey?: unknown; headshot?: { href?: unknown }; position?: { abbreviation?: unknown } } }[] };
+  if (Array.isArray(raw.leaders))
+    out.leaders = (raw.leaders as { team?: { id?: unknown }; leaders?: Lead[] }[]).map((t) => ({
+      team: { id: t?.team?.id },
+      leaders: (Array.isArray(t?.leaders) ? t.leaders : []).map((c) => {
+        const top = Array.isArray(c?.leaders) ? c.leaders[0] : undefined;
+        const a = top?.athlete;
+        return { name: c?.name, displayName: c?.displayName, leaders: top ? [{ displayValue: top.displayValue, value: top.value, athlete: { id: a?.id, displayName: a?.displayName, shortName: a?.shortName, jersey: a?.jersey, headshot: { href: a?.headshot?.href }, position: { abbreviation: a?.position?.abbreviation } } }] : [] };
+      }),
+    }));
+  const pr = raw.predictor as { homeTeam?: { id?: unknown; gameProjection?: unknown }; awayTeam?: { id?: unknown; gameProjection?: unknown } } | undefined;
+  if (pr && typeof pr === "object") out.predictor = { homeTeam: { id: pr.homeTeam?.id, gameProjection: pr.homeTeam?.gameProjection }, awayTeam: { id: pr.awayTeam?.id, gameProjection: pr.awayTeam?.gameProjection } };
   return out;
 }
 
