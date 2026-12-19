@@ -1,6 +1,7 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 
-// The requests this server is answering now (apiRoute counts every one), so work done in the background between them never slows a look
+// The requests this server is answering now (apiRoute counts every one, `counted` the routes outside it: the sign-in's and the session's,
+// the briefs', /r's; the signed-in pages' layout its session read), so work done in the background between them never slows a look
 // (cards-warm.ts: the cards a release made stale, made again before anyone looks). Background work waits while any request is in flight
 // and for QUIET_MS after the last one ends (a screen's reads come in a burst, and the next screen's after it), and a card's making run in
 // the background (`inBackground`) pauses at its steps while one is (yieldToLooks: between a game's settle, its state read and each part,
@@ -10,6 +11,10 @@ import { AsyncLocalStorage } from "node:async_hooks";
 // instrumentation.ts (which starts the warm-up) apart from the routes, each with its own copy of this module, and the warm-up must see the
 // routes' requests (the cold-start proof's first runs: it never paused, "0.0 s of it waiting for looks"). A second server would count its
 // own requests only, and its background work would slow the other's looks on a shared core; production runs one (docs/DEPLOY.md).
+// Not counted (the review of the first look after a release, finding 4): a page's own render past its layout's session read (a server
+// component's work, which nothing ends where a wrapper could see it: mostly the app's shell, the screens' reads being routes), the files
+// served as they are (Next's static files, the icons, the manifest), and Next's own work before a handler runs (a route's first load after
+// the start). Background work can run beside those, one step at a time (yieldToLooks).
 
 /** How long after the last request ends background work waits before it goes on. */
 export const QUIET_MS = 2000;
@@ -32,6 +37,18 @@ export function lookStarted(): () => void {
     ended = true;
     shared.inFlight--;
     shared.lastEnded = Date.now();
+  };
+}
+
+/** A route handler counted as a request while it's answered, as apiRoute's are: the routes outside apiRoute (see above). */
+export function counted<A extends unknown[]>(handler: (...a: A) => Response | Promise<Response>): (...a: A) => Promise<Response> {
+  return async (...a) => {
+    const ended = lookStarted();
+    try {
+      return await handler(...a);
+    } finally {
+      ended();
+    }
   };
 }
 

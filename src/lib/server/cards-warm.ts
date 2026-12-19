@@ -15,7 +15,8 @@ import { seasonSchedules } from "./schedule";
 //     look of theirs read before: their kept marks (season_marks) and the kept cards of their seats (a card with no seat, '', of anyone on
 //     its game's couch), never anything else of theirs;
 //   - which: a card or mark whose versions still hold but which this engine or format didn't make, or (a card) whose next moment has
-//     passed: a look would make it again. A finished game's card with Home's part alone is left: Home serves it whatever engine made it.
+//     passed: a look would make it again. A finished game's card with Home's part alone is left: Home serves it whatever engine made it
+//     (not another format's: a release that bumps CARDS_FORMAT makes it again too).
 //     Its mark is the one it was kept at (a mark moving moves the game's version, so one that holds is still the mark a look reads it at),
 //     its parts the ones it had (Home's, and each other screen's it had), less what reads a sports game being played (such a part isn't
 //     kept while one is: cards.ts `live`);
@@ -50,7 +51,8 @@ const PARTS: [string, Screen][] = [
   ["games", "games"],
   ["episodes", "episodes"],
 ];
-/** The parts that read a sports game being played (cards.ts homeList's `partsLive`). */
+/** The parts that read a sports game being played (cards.ts homeList's `partsLive`), left out here while one is. The hub's reads it only
+ *  for a game whose questions are graded on it (`fedLive`), which takes the game's state: its making leaves it out (`leaveLive`). */
 const LIVE: ReadonlySet<Screen> = new Set(["sports", "games", "episodes"]);
 
 /**
@@ -97,17 +99,21 @@ export async function warmCards(o: { db?: Queryable; days?: number; leagues?: st
     }
   }
 
-  const { rows: cards } = await db.query<{ league_id: string; seat: string; mark: number; hub: boolean; sport: boolean; games: boolean; episodes: boolean; final: boolean }>(
-    `SELECT c.league_id, c.seat, c.mark, c.final, (c.list -> 'hub') IS NOT NULL AS hub, (c.list -> 'sport') IS NOT NULL AS sport,
-            (c.list -> 'games') IS NOT NULL AS games, (c.list -> 'episodes') IS NOT NULL AS episodes
+  // Home serves a final card whatever engine made it, but only of this format (cards.ts keptCards): `home_holds`. A release that bumps
+  // CARDS_FORMAT makes every card stale, Home's alone of a finished game too (the review of the first look after a release, finding 1:
+  // this asked for this format's cards alone, and such a release warmed none).
+  const { rows: cards } = await db.query<{ league_id: string; seat: string; mark: number; hub: boolean; sport: boolean; games: boolean; episodes: boolean; home_holds: boolean }>(
+    `SELECT c.league_id, c.seat, c.mark, (c.list -> 'hub') IS NOT NULL AS hub, (c.list -> 'sport') IS NOT NULL AS sport,
+            (c.list -> 'games') IS NOT NULL AS games, (c.list -> 'episodes') IS NOT NULL AS episodes,
+            (c.final AND c.format = $2 AND (c.next_at IS NULL OR c.next_at > now())) AS home_holds
        FROM game_cards c
        JOIN leagues l ON l.id = c.league_id AND l.deleted_at IS NULL
        LEFT JOIN league_versions lv ON lv.league_id = c.league_id
        LEFT JOIN season_versions sv ON sv.season_id = c.season_id
-      WHERE c.format = $2 AND c.league_v = COALESCE(lv.v, 0) AND c.season_v = COALESCE(sv.v, 0)
-        AND (c.engine <> $1 OR (c.next_at IS NOT NULL AND c.next_at <= now()))
-        AND NOT (c.final AND c.engine <> $1 AND (c.list -> 'hub') IS NULL AND (c.list -> 'sport') IS NULL AND (c.list -> 'games') IS NULL
-                 AND (c.list -> 'episodes') IS NULL)
+      WHERE c.league_v = COALESCE(lv.v, 0) AND c.season_v = COALESCE(sv.v, 0)
+        AND (c.engine <> $1 OR c.format <> $2 OR (c.next_at IS NOT NULL AND c.next_at <= now()))
+        AND NOT (c.final AND c.format = $2 AND (c.next_at IS NULL OR c.next_at > now()) AND (c.list -> 'hub') IS NULL AND (c.list -> 'sport') IS NULL
+                 AND (c.list -> 'games') IS NULL AND (c.list -> 'episodes') IS NULL)
         AND EXISTS (SELECT 1 FROM user_last_seen s
                      WHERE s.last_seen_at > now() - make_interval(days => $3)
                        AND s.user_id IN (SELECT m.user_id FROM league_memberships m WHERE m.league_id = c.league_id AND COALESCE(m.player_id, '') = c.seat
@@ -121,8 +127,8 @@ export async function warmCards(o: { db?: Queryable; days?: number; leagues?: st
   for (const c of cards) {
     const parts = new Set<Screen>(PARTS.filter(([k]) => c[k as "hub" | "sport" | "games" | "episodes"]).map(([, s]) => s));
     if (live.get(c.league_id)) for (const s of LIVE) parts.delete(s);
-    // Home's part alone of a finished game: served whatever engine made it.
-    if (c.final && !parts.size) continue;
+    // Home's part alone of a finished game: served whatever engine made it, if it's of this format.
+    if (c.home_holds && !parts.size) continue;
     try {
       const got = await background(async () => {
         // A look may have made it since this list was read: looked at once no request is in flight, and a making that ends after the

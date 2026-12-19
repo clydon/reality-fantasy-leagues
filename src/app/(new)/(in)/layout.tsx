@@ -21,17 +21,26 @@ import { KeptReads } from "@/new/kept-reads";
 import { Suspense } from "react";
 import { paths, START_STEPS } from "@/new/routes";
 import { viewAsFor } from "@/lib/server/view-as";
+import { lookStarted } from "@/lib/server/looks";
 
 // The new design's signed-in routes: the hub, show spaces, settings. No session: the new design's sign-in (step 9 part
 // 2), which comes back to the hub. Not let in yet (early access): first run's last step, which says you're on the list.
 // The endpoints these screens read check the session themselves; this is the door.
 export default async function SignedInLayout({ children }: { children: React.ReactNode }) {
-  const session = await auth.api.getSession({ headers: await headers() });
+  // Its reads counted as a request (looks.ts): background work waits for them.
+  const ended = lookStarted();
+  let session: Awaited<ReturnType<typeof auth.api.getSession>>;
+  let viewingAs: Awaited<ReturnType<typeof viewAsFor>> | null = null;
+  try {
+    session = await auth.api.getSession({ headers: await headers() });
+    // A site admin viewing as a player or a commissioner (view-as.ts) is drawn as one; the profile menu's Admin row goes back.
+    if (session && (session.user as { role?: string | null }).role === "admin") viewingAs = await viewAsFor(session.user.id);
+  } finally {
+    ended();
+  }
   if (!session) redirect(paths.signin());
   const user = session.user as typeof session.user & { username?: string | null; role?: string | null; approved?: boolean };
   if (user.approved === false && user.role !== "admin") redirect(paths.start(START_STEPS));
-  // A site admin viewing as a player or a commissioner (view-as.ts) is drawn as one; the profile menu's Admin row goes back.
-  const viewingAs = user.role === "admin" ? await viewAsFor(user.id) : null;
   const me = {
     id: user.id,
     // By first name, as the couch sees you (27cc4571: people by display name); the username only where there's none (round e3r §8:

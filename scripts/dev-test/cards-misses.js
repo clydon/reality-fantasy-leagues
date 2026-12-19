@@ -57,7 +57,12 @@
 // warm-up (cards-warm.ts) waits while a request is in flight, then makes the stale card and marks again, and a look that asks for a card
 // it's making joins that making and promotes it (it would wait forever otherwise). Each making counted where homeList stamps its air
 // times. And the review of the speed fixes' findings 1 and 2, on homeList with a sheet stood in (ztSheet): Home's card leaves out a
-// sheet that reads a game being played and is kept; another screen's making says the sheet only at Home's mark.
+// sheet that reads a game being played and is kept; another screen's making says the sheet only at Home's mark. And the review of the
+// first look after a release: a release that bumps CARDS_FORMAT has the warm-up make the cards of the format before, a finished game's
+// with Home's part alone too (finding 1); the warm-up's making leaves out the hub's part that reads a game being played (2, on homeList,
+// the game's spec stood in: ztFed); a request that joined a making whose versions can't be read makes the card again (3, the read
+// failed once through the pool); the session's read is counted as a request (4); the warm-up's making remembers nothing (5); and a look
+// making a seat at one mark doesn't make the warm-up skip it at another (6).
 //
 //   node scripts/dev-test/cards-misses.js          make the world, check, remove it; exits 1 on a failure (prints ids, never a value)
 //   node scripts/dev-test/cards-misses.js down     remove any world a run left behind (zt-cm-*)
@@ -972,6 +977,104 @@ async function checkMisses(log = () => {}) {
       check(asked?.get(pairS)?.joined === true && bg.promoted && stamps === 1, `a look asking for it waits for that making, which runs at once (joined ${!!asked?.get(pairS)?.joined}, ${stamps} makings)`);
       look2();
       check((await warmingOne) === "made" && makingNow() === 0, "and the warm-up's making ends made");
+
+      // The review of the first look after a release. Finding 1: a release that bumps CARDS_FORMAT leaves every card of the format before,
+      // which the warm-up asked for none of ("0 cards made"); a finished game's card with Home's part alone is made again too (Home serves
+      // it whatever engine made it, never another format's), but not one of this format another engine made.
+      await pool.query("UPDATE game_cards SET format = format - 1 WHERE league_id = $1", [shared]);
+      stamps = 0;
+      const bumped = await warmCards({ leagues: [shared] });
+      check(bumped.made === 1 && stamps === 1, `a release that bumps the format: the warm-up makes the card of the format before (${bumped.made} made, ${stamps} makings)`);
+      const homeAlone = "list = (list::jsonb - 'hub' - 'sport' - 'games' - 'episodes')::json, final = true, next_at = NULL";
+      await pool.query(`UPDATE game_cards SET format = format - 1, ${homeAlone} WHERE league_id = $1`, [shared]);
+      check((await warmCards({ leagues: [shared] })).made === 1, "and a finished game's card with Home's part alone, of the format before");
+      await pool.query(`UPDATE game_cards SET engine = 'zt-before', ${homeAlone} WHERE league_id = $1`, [shared]);
+      check((await warmCards({ leagues: [shared] })).made === 0, "but not one of this format another engine made (Home serves it)");
+
+      // Finding 2: while a sports game on its season is being played, the warm-up's making leaves out the hub's part of a game whose
+      // questions are graded on the live feed (the part reads it: made, the card wasn't kept). On homeList, the game's spec stood in with
+      // a part of a game (state-logic.js gameOf, for a state marked ztFed).
+      const realGameOf = engine.gameOf;
+      try {
+        engine.gameOf = (st, ...a) => (st?.ztFed ? { ...realGameOf(st, ...a), part: { from: { kind: "start" }, to: { kind: "end" } } } : realGameOf(st, ...a));
+        const fed = { ...JSON.parse(JSON.stringify(sState)), ztFed: true };
+        const hubOf = { ...sheetOf, parts: new Set(["hub"]), sheet: false, live: true };
+        const asLook = await homeList(sheetGame, fed, w.seat, () => ALL, hubOf);
+        check(asLook.list.hub !== undefined && asLook.readsLive, `a look's making makes that hub's part, which reads the live feed (made ${asLook.list.hub !== undefined}, reads live ${asLook.readsLive})`);
+        const asWarm = await homeList(sheetGame, fed, w.seat, () => ALL, { ...hubOf, leaveLive: true });
+        check(asWarm.list.hub === undefined && !asWarm.readsLive && asWarm.kept, `the warm-up's leaves it out, and the card is kept (made ${asWarm.list.hub !== undefined}, reads live ${asWarm.readsLive})`);
+        const between = await homeList(sheetGame, fed, w.seat, () => ALL, { ...hubOf, live: false, leaveLive: true });
+        check(between.list.hub !== undefined, "with none being played, the warm-up's makes it");
+      } finally {
+        engine.gameOf = realGameOf;
+      }
+
+      // Finding 3: a request that joined a making whose card it can't check (the versions' read fails) makes the card again, rather than
+      // failing the screen: here it finds the card the making kept.
+      await pool.query("DELETE FROM game_cards WHERE league_id = $1", [shared]);
+      const realQuery = pool.query;
+      let failVersions = false;
+      pool.query = function (text, ...a) {
+        if (failVersions && typeof text === "string" && text.includes("WITH ORDINALITY AS k(league_id, season_id, i)")) {
+          failVersions = false;
+          return Promise.reject(new Error("zt: the versions can't be read"));
+        }
+        return realQuery.call(this, text, ...a);
+      };
+      try {
+        stamps = 0;
+        counting(300);
+        const making = inRequest(() => homeCards(sWant()));
+        await until(() => makingNow() > 0);
+        failVersions = true;
+        const joiner = await inRequest(() => homeCards(sWant())).then(
+          (m) => m.get(pairS),
+          (e) => e
+        );
+        await making;
+        check(!!joiner && !(joiner instanceof Error) && !failVersions && stamps === 1, `a joined card whose versions can't be read is looked for again, not a failed screen (${joiner instanceof Error ? "failed" : joiner ? "served" : "none"}, ${stamps} makings)`);
+      } finally {
+        pool.query = realQuery;
+        failVersions = false;
+      }
+
+      // Finding 4: the routes outside apiRoute are counted as requests too (the session's read on every page load, sign-in's), so the
+      // warm-up waits for them.
+      try {
+        const { GET } = jiti("../../src/app/api/auth/[...all]/route.ts");
+        const looks = globalThis.__gysLooks;
+        const was = looks.inFlight;
+        const answering = GET(new Request("http://localhost:3000/api/auth/get-session"));
+        const during = looks.inFlight;
+        await answering;
+        check(during === was + 1 && looks.inFlight === was, `the session's read is counted while it's answered (${during - was} in flight, ${looks.inFlight - was} after)`);
+      } catch (e) {
+        check(false, `the session's read answers (${e.message.split("\n")[0]})`);
+      }
+
+      // Finding 5: the warm-up's making remembers nothing (its bundle's copy of the memory, which no look reads), and keeps the card.
+      const warmMem = await copyOf("warmmem", "ztWarmMem");
+      const memMade = await inBackground({ promoted: false, pausedMs: 0 }, () => warmCard(warmMem, w.seat, ALL, new Set()));
+      const keptMem = (await pool.query("SELECT 1 FROM game_cards WHERE league_id = $1 AND seat = $2", [warmMem, w.seat])).rowCount;
+      check(memMade === "made" && keptMem === 1 && remembered(warmMem, w.seat).seat === 0, `the warm-up's making keeps the card and remembers nothing (${memMade}, ${keptMem} kept, ${remembered(warmMem, w.seat).seat} remembered)`);
+
+      // Finding 6: a look making a seat's card at one mark (Home's, its own) doesn't make the warm-up skip that seat's card at another (the
+      // season's): it waits for the look's making, then makes its own; at the same mark, the look's is the one.
+      await pool.query("DELETE FROM game_cards WHERE league_id = $1", [shared]);
+      stamps = 0;
+      counting(300);
+      const lookAll = inRequest(() => homeCards(sWant()));
+      await until(() => makingNow() > 0);
+      const otherMark = await inBackground({ promoted: false, pausedMs: 0 }, () => warmCard(shared, w.seat, 4, new Set(), Date.now()));
+      await lookAll;
+      check(otherMark === "made" && stamps === 2, `a look making the seat at another mark: the warm-up makes its own after it (${otherMark}, ${stamps} makings)`);
+      await pool.query("DELETE FROM game_cards WHERE league_id = $1", [shared]);
+      stamps = 0;
+      const lookSame = inRequest(() => homeCards(sWant()));
+      await until(() => makingNow() > 0);
+      const sameMark = await inBackground({ promoted: false, pausedMs: 0 }, () => warmCard(shared, w.seat, ALL, new Set(), Date.now()));
+      await lookSame;
+      check(sameMark === "busy" && stamps === 1, `at the same mark it takes the look's (${sameMark}, ${stamps} makings)`);
     } catch (e) {
       check(false, `the shared makings' and the warm-up's checks answer (${e.message.split("\n")[0]})`);
     } finally {

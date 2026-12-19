@@ -2,9 +2,10 @@
 // 2026-12-18 had four requests making the same 29 Home cards side by side, three the hub's 39 and three the sports results' 16, a minute
 // on the micro, the phone giving up on some and asking again. This puts a copy of production in that state and asks what a phone asks.
 //
-//   node scripts/dev-test/cards-cold-start.js stale --db=restore_cards_<name> [--except=<user id>]
+//   node scripts/dev-test/cards-cold-start.js stale --db=restore_cards_<name> [--except=<user id>] [--bump=engine|format]
 //       the release: every kept card and kept mark made by another engine ('zt-before-release'), as a release whose engine hash moved
-//       leaves them; --except leaves one account's seats' cards and marks as they are (the `during` check's)
+//       leaves them; with --bump=format, of the format before (CARDS_FORMAT less one), as a release that bumps it leaves them (its engine
+//       moves too: both); --except leaves one account's seats' cards and marks as they are (the `during` check's)
 //   node scripts/dev-test/cards-cold-start.js looks --db=restore_cards_<name> --port=3031 --inspect=9331 [--user=<id>|most] [--waves=2]
 //       [--gap=1500] [--log=<the server's log file>]
 //       the account's first view all at once: Home, the hub (each couch of theirs), each show's screen call (each season they have a
@@ -138,12 +139,16 @@ async function stale() {
   const db = await connect();
   try {
     const except = opt("except", null);
+    const format = opt("bump", "engine") === "format";
+    if (!["engine", "format"].includes(opt("bump", "engine"))) throw new Error("--bump=engine|format");
+    // A format bump: each row's format less one (the copy's are all this code's), its engine moved as well.
+    const set = `engine = $1${format ? ", format = format - 1" : ""}`;
     const cards = await db.query(
-      `UPDATE game_cards c SET engine = $1 WHERE $2::text IS NULL OR NOT EXISTS (SELECT 1 FROM league_memberships m WHERE m.league_id = c.league_id AND m.user_id = $2 AND COALESCE(m.player_id, '') = c.seat)`,
+      `UPDATE game_cards c SET ${set} WHERE $2::text IS NULL OR NOT EXISTS (SELECT 1 FROM league_memberships m WHERE m.league_id = c.league_id AND m.user_id = $2 AND COALESCE(m.player_id, '') = c.seat)`,
       [BEFORE, except]
     );
-    const marks = await db.query("UPDATE season_marks SET engine = $1 WHERE $2::text IS NULL OR user_id <> $2", [BEFORE, except]);
-    console.log(`[cold-start] the release: ${cards.rowCount} kept cards and ${marks.rowCount} kept marks made by another engine${except ? " (one account's left as they were)" : ""}`);
+    const marks = await db.query(`UPDATE season_marks SET ${set} WHERE $2::text IS NULL OR user_id <> $2`, [BEFORE, except]);
+    console.log(`[cold-start] the release: ${cards.rowCount} kept cards and ${marks.rowCount} kept marks made by another engine${format ? " and the format before" : ""}${except ? " (one account's left as they were)" : ""}`);
   } finally {
     await db.end();
   }
