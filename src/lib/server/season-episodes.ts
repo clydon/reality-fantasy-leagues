@@ -470,6 +470,32 @@ export interface CatchUpReveal {
 }
 
 /**
+ * Where a catch-up write has a seat: its mark as the write reads it (lateMark; a seat with no start chosen has only a mark of its own, if
+ * any) and as its view does (h.mark: markFor, which the games read offers the next episode from). The write checks against both, so
+ * a game there already needs nothing, and nothing it must do first holds up the rest (the third review, finding 3: a draft not done in a
+ * game already at the episode refused the whole reveal); and a game the write has there but its view doesn't is never a success that
+ * changes nothing (finding 4: the control offered the episode again, and again).
+ */
+async function catchUpMarks(user: SessionUser, h: GameHere, late: { startEpisode: number | null }, marked: number | null | undefined) {
+  const mark = Number.isInteger(late.startEpisode) ? await lateMark(user.id, h.game.leagueId, h.state, late.startEpisode as number, marked) : Number.isInteger(marked) ? (marked as number) : null;
+  return { mark, view: h.mark ?? Infinity };
+}
+
+/** A game has the episode, where you are on the show doesn't (moved back below it: a game started from an earlier episode, start-game.ts's
+ *  LEAST): it moves on to it, as a reveal of it does (follows.ts followLeagueProgress), forward only. */
+async function showCatchesUp(user: SessionUser, seasonId: string, n: number): Promise<void> {
+  await pool.query(
+    `UPDATE show_follows f SET seen_through = $3, updated_at = now(),
+            finished_at = COALESCE(f.finished_at, CASE WHEN ss.episode_count > 0 AND $3 >= ss.episode_count THEN now() END)
+       FROM show_seasons ss WHERE ss.id = f.season_id AND f.user_id = $1 AND f.season_id = $2 AND f.seen_through < $3`,
+    [user.id, seasonId, n]
+  );
+}
+
+/** Why a game's view stays behind an episode the write has it past: its seat is shared, and its mark is the lowest on it. */
+const TEAM_BEHIND = "Waiting for the other person on your team";
+
+/**
  * Catching up (step 9, the mock's catchupStep): reveal the next episode of your own season in one game you joined late,
  * once you've made your move for it, and its beats in that game. One episode at a time (reveal.ts holds that line).
  *
@@ -483,21 +509,26 @@ export async function catchUpReveal(user: SessionUser, seasonId: string, couchId
   if (!h) throw new HttpError(404, "You don't play that game here");
   const late = StateLogic.GhostLogic.lateJoinOf(h.state, h.playerId);
   if (!late) throw new HttpError(409, "You're caught up");
-  // What the seat must do first comes before where it is: a seat with no start chosen has no mark (the second review, 2026-12-18).
-  const why = paceRefusal(h.state, h.playerId);
-  if (why) throw new HttpError(400, `${why} first`);
   const { rows } = await pool.query("SELECT results_seen_through FROM league_memberships WHERE league_id = $1 AND user_id = $2", [h.game.leagueId, user.id]);
-  const mark = await lateMark(user.id, h.game.leagueId, h.state, late.startEpisode as number, rows[0]?.results_seen_through);
-  const already = episode !== null && episode <= mark;
-  if (!already && !late.catchingUp) throw new HttpError(409, "You're caught up");
-  const n = episode ?? mark + 1;
+  // Where it is first: there already, nothing is asked of it (catchUpMarks). Then what the seat must do first, before where it would
+  // go: a seat with no start chosen has no mark (the second review, 2026-12-18).
+  const { mark, view } = await catchUpMarks(user, h, late, rows[0]?.results_seen_through);
+  const already = episode !== null && mark !== null && episode <= mark;
   if (!already) {
-    if (n > mark + 1) throw new HttpError(409, `You're on episode ${mark + 1}: reveal that one first`);
+    const why = paceRefusal(h.state, h.playerId);
+    if (why || mark === null) throw new HttpError(400, `${why ?? "Choose where to start"} first`);
+  }
+  if (!already && !late.catchingUp) throw new HttpError(409, "You're caught up");
+  const n = episode ?? (mark as number) + 1;
+  if (!already) {
+    if (n > (mark as number) + 1) throw new HttpError(409, `You're on episode ${(mark as number) + 1}: reveal that one first`);
     refuseHole([h], n);
     await markRevealed(user, h.game.leagueId, h.playerId, n);
-  }
+  } else if (view < n) await showCatchesUp(user, seasonId, n);
   const after = (await gamesHere(user, seasonId, couchId)).here.find((x) => x.game.leagueId === h.game.leagueId);
   if (!after) throw new HttpError(404, "You don't play that game here");
+  // Its view still short of it: said, never a success the control then offers again.
+  if (after.mark !== null && after.mark < n) throw new HttpError(409, TEAM_BEHIND);
   const part = revealIn(after.ref, after.state, after.playerId, n, after.userOf, await revealSheet(after, n));
   const still = StateLogic.GhostLogic.isCatchingUp(after.state, after.playerId);
   return { episode: n, leagueId: h.game.leagueId, out: part?.out ?? [], game: part?.game ?? null, lineup: part?.lineup ?? null, next: still ? n + 1 : null };
@@ -513,10 +544,12 @@ export interface CatchUpMany {
 
 /**
  * The own-pace Reveal's one write (the Tonight critique, 2026-12-18: ten games were ten calls in a row, each reading every game twice):
- * episode `n` in every game asked for, at once. Every game is checked first, each alone, and one that refuses (not yours, caught up,
- * out of turn, its results not in, a team to pick or a draft together first) moves none of them. Each is then written in turn (reveal.ts markRevealed; linked games move together, so the later ones
- * are often there already). A write that fails part way leaves the others revealed: they come back in `reveals` and the rest in
- * `failed`, so asking again for the same episode finishes them (one already there only answers its beats).
+ * episode `n` in every game asked for, at once. Every game is checked first, each alone: one there already needs nothing and is asked
+ * nothing (where you are on the show moves on to it if its view is behind: catchUpMarks); one that refuses (not yours, caught up, out of
+ * turn, its results not in, a team to pick or a draft together first) moves none of them. Each is then written in turn (reveal.ts
+ * markRevealed; linked games move together, so the later ones are often there already). A write that fails part way leaves the others
+ * revealed: they come back in `reveals` and the rest in `failed`, so asking again for the same episode finishes them (one already there
+ * only answers its beats). A game whose view still falls short of the episode after (a shared seat behind) is in `failed`, with why.
  */
 export async function catchUpRevealMany(user: SessionUser, seasonId: string, couchId: string | null, leagueIds: string[], n: number): Promise<CatchUpMany> {
   const ids = [...new Set(leagueIds)];
@@ -524,20 +557,25 @@ export async function catchUpRevealMany(user: SessionUser, seasonId: string, cou
   const { rows } = await pool.query("SELECT league_id, results_seen_through FROM league_memberships WHERE league_id = ANY($1::uuid[]) AND user_id = $2", [ids, user.id]);
   const marks = new Map(rows.map((r) => [r.league_id as string, r.results_seen_through as number | null]));
   const todo: GameHere[] = [];
+  let behind = false;
   // Each game alone, before any is written: markRevealed's own refusals (where to start, a team to pick, a draft together) would
-  // otherwise come only part way through the writes; they come before where the seat is, which a seat with no start doesn't have
-  // (the second review, 2026-12-18: it was refused "You're caught up"). Its mark is the one markRevealed reads (late-join.ts lateMark:
-  // a seat with no mark of its own, behind its start on the show, read as there already and was skipped with nothing written).
+  // otherwise come only part way through the writes. Where the seat is comes first (catchUpMarks: one there already is asked nothing,
+  // the third review), then what it must do first, then where it would go (a seat with no start has no mark: the second review,
+  // 2026-12-18, it was refused "You're caught up"). Its mark is the one markRevealed reads (late-join.ts lateMark: a seat with no mark of
+  // its own, behind its start on the show, read as there already and was skipped with nothing written).
   const where = (h: GameHere) => (ids.length > 1 ? ` in ${h.game.name}` : "");
   for (const id of ids) {
     const h = here.find((x) => x.game.leagueId === id);
     if (!h) throw new HttpError(404, "You don't play that game here");
     const late = StateLogic.GhostLogic.lateJoinOf(h.state, h.playerId);
     if (!late) throw new HttpError(409, "You're caught up");
+    const { mark, view } = await catchUpMarks(user, h, late, marks.get(id));
+    if (mark !== null && n <= mark) {
+      if (view < n) behind = true;
+      continue;
+    }
     const why = paceRefusal(h.state, h.playerId);
-    if (why) throw new HttpError(400, `${why}${where(h)} first`);
-    const mark = await lateMark(user.id, id, h.state, late.startEpisode as number, marks.get(id));
-    if (n <= mark) continue;
+    if (why || mark === null) throw new HttpError(400, `${why ?? "Choose where to start"}${where(h)} first`);
     if (!late.catchingUp) throw new HttpError(409, "You're caught up");
     if (n > mark + 1) throw new HttpError(409, `You're on episode ${mark + 1} in ${h.game.name}: reveal that one first`);
     todo.push(h);
@@ -545,6 +583,7 @@ export async function catchUpRevealMany(user: SessionUser, seasonId: string, cou
   // Then each game's results: one with the episode's missing would move past them (a pick that never settles, someone who left still
   // reading as in: refuseHole, 2026-12-15).
   for (const h of todo) if (lacksEpisode(h, n)) throw new HttpError(409, `Episode ${n}'s results aren't in yet${where(h)}`);
+  if (behind) await showCatchesUp(user, seasonId, n);
   const failed: CatchUpMany["failed"] = [];
   for (const h of todo) {
     try {
@@ -562,6 +601,11 @@ export async function catchUpRevealMany(user: SessionUser, seasonId: string, cou
     const a = after.find((x) => x.game.leagueId === id);
     if (!a) {
       failed.push({ leagueId: id, error: "You don't play that game here", retry: false });
+      continue;
+    }
+    // Its view still short of it: said, never a success the control then offers again (finding 4).
+    if (a.mark !== null && a.mark < n) {
+      failed.push({ leagueId: id, error: TEAM_BEHIND, retry: false });
       continue;
     }
     const part = revealIn(a.ref, a.state, a.playerId, n, a.userOf, await revealSheet(a, n));

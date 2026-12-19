@@ -207,6 +207,69 @@ async function main() {
         await pool.query("DELETE FROM league_memberships WHERE league_id = $1 AND user_id = $2", [ids[2], fx.users.riley]);
         await putBack(kept6);
       }
+
+      // The third review (2026-12-18). Finding 6: one game's read alone (`only`) can't say which others its reveal carries: it leaves
+      // pace.along out (it said [], so a game page's ask counted that game alone), and the whole read still says.
+      const one = await alex.call("GET", `/api/seasons/${season}/games?couch=${fx.couchId}&only=${ids[0]}`);
+      const whole = await alex.call("GET", `/api/seasons/${season}/games?couch=${fx.couchId}`);
+      const along0 = (whole.body.games ?? []).find((x) => x.leagueId === ids[0])?.pace?.along;
+      check(one.status === 200 && one.body.games?.[0]?.pace && !("along" in one.body.games[0].pace), "one game's read leaves out what its reveal carries", one.body.games?.[0]?.pace?.along);
+      check(Array.isArray(along0) && along0.length === GAMES - 1, "the whole read says it: the other games, linked and in step", along0);
+
+      // Finding 3: a game the write has at the episode already needs nothing, so what it must do first (a team to pick) never holds up
+      // the others: the Weekly Lineup at 7 with no team, in a write for Episode 7, moves the pools and stays as it is.
+      kept6 = await statesOf();
+      try {
+        await pool.query("UPDATE league_memberships SET results_seen_through = 7 WHERE league_id = $1 AND user_id = $2", [extra[0], fx.users.alex]);
+        r = await all(7, [...ids, extra[0]]);
+        check(r.status === 200 && !r.body.failed?.length && (await marks()).every((n) => n === 7) && (await markOf(extra[0])) === 7, "a game there already with a team to pick: the others reveal Episode 7, it stays", { status: r.status, body: r.body, marks: await marks(), team: await markOf(extra[0]) });
+      } finally {
+        await pool.query("UPDATE league_memberships SET results_seen_through = 5 WHERE league_id = $1 AND user_id = $2", [extra[0], fx.users.alex]);
+        await putBack(kept6);
+      }
+
+      // Finding 4: each game at 7 (its mark and its seat), where you are on the show at 6 (moved back below them: a game started from an
+      // earlier episode). The games read offers Episode 7; the write has them there already. It skipped them as done and answered
+      // success, and the control offered Episode 7 again, and again. Now the one write moves where you are on to it, and so does a
+      // game's own catch-up.
+      kept6 = await statesOf();
+      const behindShow = async () => {
+        for (const id of ids) {
+          const pid = await seatOf(id);
+          await reseat(id, kept6, { ...kept6.get(id).players.find((p) => p.id === pid).lateJoin, catchingUp: true, seenThrough: 7 });
+        }
+        await pool.query("UPDATE league_memberships SET results_seen_through = 7 WHERE league_id = ANY($1::uuid[]) AND user_id = $2", [ids, fx.users.alex]);
+        await pool.query("UPDATE show_follows SET seen_through = 6 WHERE season_id = $1 AND user_id = $2", [season, fx.users.alex]);
+      };
+      try {
+        await behindShow();
+        check((await weeks()).every((w) => w === 7), "the games at 7, where you are on the show at 6: the control offers Episode 7", await weeks());
+        r = await all(7);
+        check(r.status === 200 && !r.body.failed?.length, "one write for Episode 7 answers", { status: r.status, body: r.body });
+        check((await weeks()).every((w) => w === 8) && (await follow()) === 7, "and moves where you are on to it: the control offers Episode 8, never 7 again", { weeks: await weeks(), follow: await follow() });
+        await putBack(kept6);
+        await behindShow();
+        r = await alex.call("POST", `/api/seasons/${season}/catchup`, { leagueId: ids[0], couch: fx.couchId, episode: 7 });
+        check(r.status === 200 && (await weeks())[0] === 8 && (await follow()) === 7, "a game's own catch-up for Episode 7 does too", { status: r.status, body: r.body, weeks: await weeks(), follow: await follow() });
+      } finally {
+        await putBack(kept6);
+      }
+
+      // Finding 4's other side: a seat alex shares with riley, who's on 6. Alex's mark is 7, the seat's 6 (its lowest), so the games read
+      // still offers alex Episode 7, and nothing alex writes can move it: the write says why, never a success that changes nothing.
+      kept6 = await statesOf();
+      try {
+        const pid0 = await seatOf(ids[0]);
+        await pool.query("INSERT INTO league_memberships (league_id, user_id, player_id, role, seat_slot, results_seen_through) VALUES ($1, $2, $3, 'member', 1, 6)", [ids[0], fx.users.riley, pid0]);
+        await pool.query("UPDATE league_memberships SET results_seen_through = 7 WHERE league_id = $1 AND user_id = $2", [ids[0], fx.users.alex]);
+        await pool.query("UPDATE show_follows SET seen_through = 7 WHERE season_id = $1 AND user_id = $2", [season, fx.users.alex]);
+        const w0 = (await weeks())[0];
+        r = await all(7, [ids[0]]);
+        check(w0 === 7 && r.status === 200 && r.body.failed?.[0]?.leagueId === ids[0] && r.body.failed[0].retry === false && /team/.test(r.body.failed[0].error), "a shared seat behind: the write says why, never success", { week: w0, status: r.status, body: r.body });
+      } finally {
+        await pool.query("DELETE FROM league_memberships WHERE league_id = $1 AND user_id = $2", [ids[0], fx.users.riley]);
+        await putBack(kept6);
+      }
     }
   } finally {
     await fb.close();
