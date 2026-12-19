@@ -481,7 +481,7 @@ The story: https://claude.ai/artifact/QZe12ADvvLUbHuD1vfFWXj (frames in `.ui-atl
 
 ## Piece 3c, the show watch along in Prime Time, with Score it, typed (session 11, 2026-12-19)
 
-The story: STORY_URL (frames in `.ui-atlas/stories/watch-show/`, local; its spec `.ui-atlas/stories/watch-show-story.json`). The round,
+The story: https://claude.ai/artifact/TTirwyW7GCz9QWXtnvvzsY (frames in `.ui-atlas/stories/watch-show/`, local; its spec `.ui-atlas/stories/watch-show-story.json`). The round,
 once each: Intent ([watch-show-intent.md](watch-show-intent.md)), PFD ([watch-show-pfd.md](watch-show-pfd.md)), Impeccable
 ([watch-show-shape.md](watch-show-shape.md)), the build, the check (PFD [73/100, today 50](watch-show-pfd-eval.md); Impeccable [26/40](watch-show-critique.md); the
 [cold read](watch-show-cold-read.md); the slow filmstrip), one batch of fixes, one confirming look. Score it, typed's own round is the

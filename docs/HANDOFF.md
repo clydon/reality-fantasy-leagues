@@ -439,7 +439,7 @@ Newest first. The plan or archive section named holds the detail.
   yellow places, Reveal first. Score it, typed, way in B (the 2026-12-11 round's recommendation, chosen for the user; theirs to overturn):
   the pill opens a box over the bar, read on the phone from the rulebook (src/lib/game/score-read.ts, no AI), one card a moment, yellow
   only when sure, a choice when not, Note it for a moment no game tracks (a couch note: migration 0483, a 'note' chat kind, never points).
-  The round: redesign-map.md "Piece 3c"; docs/design-round/watch-show-*.md. The story: STORY_URL. check-new-watch-along.js brought up to
+  The round: redesign-map.md "Piece 3c"; docs/design-round/watch-show-*.md. The story: https://claude.ai/artifact/TTirwyW7GCz9QWXtnvvzsY. check-new-watch-along.js brought up to
   today's screens (BACKLOG 489: CHECK_RESULT). 566's two quick ones built. BACKLOG 567 (Score it typed's leftovers: Track it?, a part
   tapped to swap, the time slider), 568 (the watch along's shared parts still in Lower Third shapes). No long checks ran: display, a chat
   kind that never scores, and the start's words; nothing scores differently.
