@@ -19,7 +19,24 @@ import { usePickWriters, type Moment } from "./model";
 // The couch's Call it is this screen itself, so its row opens nothing: it says your pick, or Join carries your pick in. Start a game on
 // this one comes last, before kickoff and while it's on; never on a final.
 
-export function MatchupGames({ g, league, leagueName, event, moment, held, games, couchId, week, onChanged }: { g: MatchupGame; league: string; leagueName: string; event: string; moment: Moment; held: boolean; games: MatchupCouchGame[]; couchId: string | null; week: string | null; onChanged: () => void }) {
+/** Start a game on this one: one name for the door before kickoff and while it's on (the check), at the page's end. */
+export function StartRow({ league, leagueName, event, moment }: { league: string; leagueName: string; event: string; moment: Moment }) {
+  if (moment === "final") return null;
+  return (
+    <button
+      type="button"
+      data-matchup-start
+      onClick={() => (moment === "pre" ? openSports({ kind: "start", target: { kind: "slate", league, leagueName, event } }) : openMakeGame({ league, event }))}
+      className="nd-press flex min-h-[56px] w-full items-center gap-3 border-b border-border px-4 py-2 text-left"
+    >
+      <Gamepad2 className="size-5 flex-none text-muted-foreground" aria-hidden />
+      <span className="min-w-0 flex-1 text-[16px] font-semibold">Start a game on this one</span>
+      <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
+    </button>
+  );
+}
+
+export function MatchupGames({ g, league, event, moment, held, games, couchId, week, onChanged }: { g: MatchupGame; league: string; event: string; moment: Moment; held: boolean; games: MatchupCouchGame[]; couchId: string | null; week: string | null; onChanged: () => void }) {
   const nav = useNav();
   const write = usePickWriters(league, couchId);
   const [joining, setJoining] = useState<JoinGame | null>(null);
@@ -27,7 +44,7 @@ export function MatchupGames({ g, league, leagueName, event, moment, held, games
   const before = moment === "pre";
   const side = (id: string | null) => g.sides.find((s) => s.id === id) ?? null;
   const yourPick = games.find((x) => x.you.playing && x.you.pick)?.you.pick ?? null;
-  if (!couchId) return null;
+  if (!couchId || !games.length) return null;
   const joinCall = async () => {
     if (busy || !yourPick) return;
     setBusy(true);
@@ -75,17 +92,21 @@ export function MatchupGames({ g, league, leagueName, event, moment, held, games
           );
           const end = x.you.playing ? (
             result ? (
-              <b className={`type-num text-[20px] tabular-nums ${result === "right" ? "text-good" : "text-muted-foreground"}`}>{result === "right" ? `+${x.points ?? 1}` : "0"}</b>
+              <b className={`type-num text-[19px] tabular-nums ${result === "right" ? "text-good" : "text-muted-foreground"}`}>{result === "right" ? `+${x.points ?? 1} ${x.points === 1 || x.points == null ? "pt" : "pts"}` : "0 pts"}</b>
             ) : !held && x.kind === "week" && x.yours != null && moment !== "pre" ? (
-              <span className="type-num text-[17px] tabular-nums">{x.yours} pts</span>
+              <span className="type-num text-[17px] tabular-nums">{x.yours} {x.yours === 1 ? "pt" : "pts"}</span>
             ) : null
           ) : before && here && yourPick ? (
-            <button type="button" data-matchup-join={x.leagueId} disabled={busy} onClick={() => void joinCall()} className="nd-press inline-flex h-11 items-center rounded-[4px] px-3.5 text-body-small font-bold outline-1 -outline-offset-1 outline-edge disabled:opacity-50">
-              Join
+            // Quiet text, never a button shape: before kickoff the two teams are the page's only buttons (the check). It says what
+            // joining does: it carries your pick in.
+            <button type="button" data-matchup-join={x.leagueId} disabled={busy} onClick={() => void joinCall()} className="nd-press -mr-1 inline-flex h-11 items-center gap-0.5 px-1 text-body-small font-bold disabled:opacity-50">
+              Join with the {side(yourPick)?.name}
+              <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
             </button>
           ) : before && !here && joinable(x.join) ? (
-            <button type="button" data-matchup-join={x.leagueId} onClick={() => setJoining(x.join)} className="nd-press inline-flex h-11 items-center rounded-[4px] px-3.5 text-body-small font-bold outline-1 -outline-offset-1 outline-edge">
+            <button type="button" data-matchup-join={x.leagueId} onClick={() => setJoining(x.join)} className="nd-press -mr-1 inline-flex h-11 items-center gap-0.5 px-1 text-body-small font-bold">
               Join
+              <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
             </button>
           ) : null;
           const open = x.you.playing && !here ? () => nav.push(`${paths.gamePage(x.seasonId, x.leagueId)}${x.kind === "week" && before ? "?to=move" : ""}`) : null;
@@ -109,18 +130,6 @@ export function MatchupGames({ g, league, leagueName, event, moment, held, games
             </div>
           );
         })}
-        {moment !== "final" && (
-          <button
-            type="button"
-            data-matchup-start
-            onClick={() => (before ? openSports({ kind: "start", target: { kind: "slate", league, leagueName, event } }) : openMakeGame({ league, event }))}
-            className="nd-press flex min-h-[56px] w-full items-center gap-3 py-2 text-left"
-          >
-            <Gamepad2 className="size-5 flex-none text-muted-foreground" aria-hidden />
-            <span className="min-w-0 flex-1 text-[16px] font-semibold">{before ? "Start a game on this one" : "Make a game on the rest of it"}</span>
-            <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
-          </button>
-        )}
       </div>
       <JoinGameSheet couchId={couchId} game={joining} onOpenChange={(o) => (!o ? (setJoining(null), onChanged()) : undefined)} />
     </section>

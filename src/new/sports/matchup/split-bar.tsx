@@ -16,10 +16,19 @@ export const barColour = (hex: string | null | undefined) => (hex && /^[0-9a-f]{
 
 /** A team's own hue on a lightness floor and ceiling (a navy stays blue, not grey, on Night; a pale yellow reads on Studio): relative
  *  colour where the browser has it, as an image over the mixed colour, which shows where it doesn't. */
-export function barStyle(hex: string | null | undefined): React.CSSProperties {
+export function barStyle(hex: string | null | undefined, lift = 0): React.CSSProperties {
   if (!hex || !/^[0-9a-f]{6}$/i.test(hex)) return { background: "var(--muted-foreground)" };
-  const c = `oklch(from #${hex} clamp(0.56, l, 0.8) max(c, 0.06) h)`;
+  const c = `oklch(from #${hex} calc(clamp(0.56, l, 0.8) + ${lift}) max(c, 0.06) h)`;
   return { backgroundColor: barColour(hex), backgroundImage: `linear-gradient(${c}, ${c})` };
+}
+
+/** Two teams' colours close enough to blur (division rivals often share a hue: two navies, two greens): the away half then takes a
+ *  lighter step of its own colour (the check), never a pattern (the user dislikes dashes). */
+function close(a: string | null, b: string | null): boolean {
+  if (!a || !b || !/^[0-9a-f]{6}$/i.test(a) || !/^[0-9a-f]{6}$/i.test(b)) return false;
+  const rgb = (h: string) => [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16));
+  const [x, y] = [rgb(a), rgb(b)];
+  return Math.hypot(x[0] - y[0], x[1] - y[1], x[2] - y[2]) < 110;
 }
 
 export function SplitBar({
@@ -73,7 +82,7 @@ export function SplitBar({
         <span className="relative h-full overflow-hidden" style={{ width: `${share * 100}%` }}>
           <span
             className={`absolute inset-0 origin-right transition-transform duration-[600ms] ease-[cubic-bezier(.16,1,.3,1)] motion-reduce:transition-none ${drawn ? "scale-x-100" : "scale-x-0"}`}
-            style={known ? barStyle(colours[0]) : { background: "var(--secondary)" }}
+            style={known ? barStyle(colours[0], close(colours[0], colours[1]) ? 0.2 : 0) : { background: "var(--secondary)" }}
           />
         </span>
         <span className="relative h-full flex-1 overflow-hidden">

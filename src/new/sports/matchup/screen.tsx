@@ -10,7 +10,7 @@ import { Faces } from "../../ui/bars";
 import { useOpenSportLive } from "../live-view";
 import { showScore, useHideSports } from "../scores";
 import { openCouchSheet } from "../../couch/couch-sheets";
-import { MatchupGames } from "./games";
+import { MatchupGames, StartRow } from "./games";
 import { MatchupHero } from "./hero";
 import { Favoured, MatchupInsight } from "./insight";
 import { LineScore } from "./line-score";
@@ -30,7 +30,7 @@ function TopBar({ league, week, onBack }: { league: string; week: string | null;
       </button>
       {/* The league, then its week once the game's day is read: two pieces, so the league never changes under the eye (the slow
           filmstrip's rule). */}
-      <b className="type-caption min-w-0 truncate text-center text-[20px] leading-[1.05]">
+      <b className="type-caption min-w-0 truncate text-center text-[22px] leading-[1.05]">
         <span>{league}</span>
         {week && <span> · {week}</span>}
       </b>
@@ -42,13 +42,14 @@ function TopBar({ league, week, onBack }: { league: string; week: string | null;
 /** The one yellow while it's on (or, held, its way in at your own moment): Watch along, with who on the couch is watching. */
 function WatchPlate({ watching, onWatch, held }: { watching: { userId: string; name: string }[]; onWatch: () => void; held: boolean }) {
   const who = watching.map((w) => w.name);
-  const line = who.length ? `${who.slice(0, 2).join(" and ")}${who.length > 2 ? ` +${who.length - 2}` : ""} ${who.length === 1 ? "is" : "are"} watching` : held ? "From where you are: the score stays held" : "The plays and the couch's chat";
+  const line = who.length ? `${who.slice(0, 2).join(" and ")}${who.length > 2 ? ` +${who.length - 2}` : ""} ${who.length === 1 ? "is" : "are"} watching` : held ? "At your own pace · the score stays held" : "The plays and the couch's chat";
+  // One line high (the check: live, the yellow outweighed the score), who's watching beside the words.
   return (
-    <button type="button" data-matchup-watch onClick={onWatch} className="nd-press mx-4 mt-4 flex min-h-[64px] w-[calc(100%-32px)] items-center gap-3 rounded-[4px] bg-chyron px-3.5 py-2.5 text-left text-chyron-foreground">
-      <Play className="size-6 flex-none fill-current" aria-hidden />
+    <button type="button" data-matchup-watch onClick={onWatch} className="nd-press mx-4 mt-5 flex min-h-[52px] w-[calc(100%-32px)] items-center gap-3 rounded-[4px] bg-chyron px-3.5 py-2 text-left text-chyron-foreground">
+      <Play className="size-5 flex-none fill-current" aria-hidden />
       <span className="min-w-0 flex-1">
-        <span className="type-caption block text-[22px] leading-tight">Watch along</span>
-        <span className="mt-0.5 block truncate text-[13px] font-semibold opacity-80">{line}</span>
+        <span className="type-caption block text-[20px] leading-tight">Watch along</span>
+        <span className="block truncate text-[12.5px] font-semibold opacity-80">{line}</span>
       </span>
       {watching.length > 0 && <Faces marks={watching.map((w) => ({ userId: w.userId, name: w.name }))} ground="var(--chyron)" size={24} max={3} />}
     </button>
@@ -79,6 +80,7 @@ export function MatchupScreen({ league, event }: { league: string; event: string
   const hide = useHideSports();
   const [records, setRecords] = useState(false);
   const [showing, setShowing] = useState(false);
+  const [asking, setAsking] = useState(false);
   const back = () => nav.back(paths.league(league, "games"));
   const refresh = () => void qc.invalidateQueries({ queryKey: ["new-design", "matchup-couch", m.couchId, league, event] });
   const g = m.game;
@@ -108,7 +110,10 @@ export function MatchupScreen({ league, event }: { league: string; event: string
     setShowing(false);
   };
   const begun = m.moment === "live" || m.moment === "final";
-  const games = <MatchupGames g={g} league={league} leagueName={m.leagueName} event={event} moment={m.moment} held={m.held} games={m.games} couchId={m.couchId} week={m.week} onChanged={refresh} />;
+  // Records and form are results: before kickoff they're held as the shield holds them, in the head as in Going in, and one Show
+  // brings both back (the check's P0: the head showed them while the row said they were held).
+  const recordsHeld = m.moment === "pre" && hide && !records;
+  const games = <MatchupGames g={g} league={league} event={event} moment={m.moment} held={m.held} games={m.games} couchId={m.couchId} week={m.week} onChanged={refresh} />;
   return (
     <div data-matchup-screen={event} data-matchup-moment={m.moment} data-matchup-held={m.held ? "1" : undefined} className="pb-16">
       <TopBar league={m.leagueName} week={m.week} onBack={back} />
@@ -116,7 +121,7 @@ export function MatchupScreen({ league, event }: { league: string; event: string
         <div aria-busy className="mx-4 mt-3 h-[196px] animate-pulse rounded-[4px] bg-secondary" />
       ) : (
         <>
-          <MatchupHero g={g} league={league} event={event} moment={m.moment} held={m.held} games={m.games} meId={m.meId} couchId={m.couchId} week={m.week} onChanged={refresh} />
+          <MatchupHero g={g} league={league} event={event} moment={m.moment} held={m.held} recordsHeld={recordsHeld} games={m.games} meId={m.meId} couchId={m.couchId} week={m.week} onChanged={refresh} />
           {!m.couchId && m.moment === "pre" && (
             <div className="mt-3">
               <QuietRow data="couch" title="Pick with friends" line="Start a couch to pick a side" onClick={() => openCouchSheet({ kind: "new" })} />
@@ -125,11 +130,24 @@ export function MatchupScreen({ league, event }: { league: string; event: string
           {/* While it's on, the one yellow. Held, live or over, the same one state (PFD's C2: nothing tells live from final): Watch
               along at your own moment, and Show the score quiet beside it. */}
           {(m.moment === "live" || (m.moment === "final" && m.held)) && <WatchPlate watching={m.moment === "live" ? m.watching : []} onWatch={watch} held={m.held} />}
+          {/* Show the score asks first, in place (the check: one stray tap under Watch along spoiled the game), and says its reach. */}
           {m.held && (
-            <div className="px-4">
-              <button type="button" data-matchup-show onClick={() => void show()} disabled={showing} className="nd-press mt-1 inline-flex h-11 items-center gap-1.5 text-body-small font-semibold underline underline-offset-[3px] disabled:opacity-60">
-                {showing ? "Showing…" : "Show the score"}
-              </button>
+            <div className="mt-3 px-4" data-matchup-show-ask={asking ? "asking" : undefined}>
+              {asking ? (
+                <div className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1">
+                  <span className="text-body-small font-semibold">Show the score everywhere?</span>
+                  <button type="button" data-matchup-show onClick={() => void show()} disabled={showing} className="nd-press inline-flex h-11 items-center rounded-[4px] px-3 text-body-small font-bold outline-1 -outline-offset-1 outline-edge disabled:opacity-60">
+                    {showing ? "Showing…" : "Show it"}
+                  </button>
+                  <button type="button" data-matchup-show-no onClick={() => setAsking(false)} className="nd-press inline-flex h-11 items-center px-2 text-body-small font-semibold text-muted-foreground">
+                    Not yet
+                  </button>
+                </div>
+              ) : (
+                <button type="button" data-matchup-show-open onClick={() => setAsking(true)} className="nd-press inline-flex h-11 items-center text-body-small font-semibold underline underline-offset-[3px]">
+                  Show the score
+                </button>
+              )}
             </div>
           )}
           {begun && !m.held && g.sides.some((s) => s.lines.length > 0) && (
@@ -144,10 +162,11 @@ export function MatchupScreen({ league, event }: { league: string; event: string
           )}
           {m.moment === "pre" && games}
           {m.held ? null : (
-            <MatchupInsight g={g} m={m.matchup} league={league} moment={m.moment} held={m.held} recordsHeld={m.moment === "pre" && hide && !records} onShow={() => void show()} onShowRecords={() => setRecords(true)} showing={showing} />
+            <MatchupInsight g={g} m={m.matchup} league={league} moment={m.moment} held={m.held} recordsHeld={recordsHeld} onShow={() => setAsking(true)} onShowRecords={() => setRecords(true)} showing={showing} />
           )}
           {m.moment !== "pre" && games}
           <div className="mt-8 border-t border-border">
+            <StartRow league={league} leagueName={m.leagueName} event={event} moment={m.moment} />
             {m.moment === "pre" && <QuietRow data="watch-pre" title="Watch along" line="The plays and the couch's chat, from kickoff" onClick={watch} />}
             {m.moment === "final" && !m.held && <QuietRow data="watch-final" title="Every play" line="The plays and the couch's chat" onClick={watch} />}
           </div>

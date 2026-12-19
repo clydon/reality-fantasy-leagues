@@ -36,8 +36,9 @@ export function HeldRow({ what, onShow, busy }: { what: string; onShow: () => vo
     <div data-matchup-held-row className="mt-2 flex min-h-14 items-center gap-3 rounded-[4px] bg-secondary px-3">
       <Eye className="size-5 flex-none" aria-hidden />
       <span className="min-w-0 flex-1 text-body-small font-semibold">{what}</span>
-      <button type="button" data-matchup-show onClick={onShow} disabled={busy} className="nd-press inline-flex h-10 flex-none items-center rounded-[4px] px-3 text-body-small font-bold outline-1 -outline-offset-1 outline-edge disabled:opacity-60">
+      <button type="button" data-matchup-show-records onClick={onShow} disabled={busy} className="nd-press -mr-1 inline-flex h-11 flex-none items-center gap-0.5 px-1 text-body-small font-bold disabled:opacity-60">
         {busy ? "Showing…" : "Show"}
+        <ChevronDown className="size-4 -rotate-90 text-muted-foreground" aria-hidden />
       </button>
     </div>
   );
@@ -49,7 +50,7 @@ function Form({ a, b }: { a: MatchupSide; b: MatchupSide }) {
     <span
       key={r.event}
       title={`${r.result === "W" ? "Won" : r.result === "L" ? "Lost" : "Tied"} ${r.score[0]}-${r.score[1]}`}
-      className={`type-caption grid size-[22px] place-items-center rounded-[3px] text-[12px] ${r.result === "W" ? "bg-foreground text-background" : r.result === "T" ? "bg-foreground/30 text-foreground" : "text-muted-foreground outline-1 -outline-offset-1 outline-edge"}`}
+      className={`type-caption grid size-[22px] place-items-center rounded-[3px] text-[11px] ${r.result === "W" ? "bg-foreground/[0.14] text-foreground" : r.result === "T" ? "bg-foreground/[0.07] text-muted-foreground" : "text-muted-foreground outline-1 -outline-offset-1 outline-edge"}`}
     >
       {r.result}
     </span>
@@ -139,11 +140,11 @@ export function MatchupInsight({ g, m, league, moment, held, recordsHeld, onShow
             <SplitBar label="Allowed a game" shown={[a.points?.allowed.toFixed(1) ?? "–", b.points?.allowed.toFixed(1) ?? "–"]} value={[a.points?.allowed ?? null, b.points?.allowed ?? null]} colours={colours} lower />
             {g.leaders.length > 0 && (
               <div className="mt-4">
-                <p className="text-detail font-semibold uppercase tracking-[0.06em] text-muted-foreground">This season&rsquo;s leaders</p>
+                <h3 className="type-caption text-[15px] text-muted-foreground">This season&rsquo;s leaders</h3>
                 <Leaders rows={g.leaders} />
               </div>
             )}
-            <More label="Who's hurt and their last meeting">
+            <More label="Injuries and last meeting">
               <Hurt m={m} g={g} league={league} />
               {m.meetings[0] && (
                 <p data-matchup-met className="py-2 text-center text-body-small text-muted-foreground">
@@ -194,7 +195,7 @@ export function MatchupInsight({ g, m, league, moment, held, recordsHeld, onShow
             {(["offense", "defense", "discipline"] as const).map((k) =>
               group(k).length ? (
                 <div key={k} className="mt-3">
-                  <p className="text-detail font-semibold uppercase tracking-[0.06em] text-muted-foreground">{k === "offense" ? "Offense" : k === "defense" ? "Defense" : "Discipline"}</p>
+                  <h3 className="type-caption text-[15px] text-muted-foreground">{k === "offense" ? "Offense" : k === "defense" ? "Defense" : "Discipline"}</h3>
                   {statRows(group(k), colours)}
                 </div>
               ) : null
