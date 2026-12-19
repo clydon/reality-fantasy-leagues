@@ -1,5 +1,6 @@
 "use client";
 
+import { teamField } from "../team-field";
 import { useEffect, useRef, useState } from "react";
 
 // The two-sided bar (docs/design-round/matchup-spec.md, a shared part; the user's reference, 2026-12-18: "Team stats as one row a stat,
@@ -85,13 +86,13 @@ export function SplitBar({
         <span className="relative h-full overflow-hidden" style={{ width: `${share * 100}%`, ...half(0) }}>
           <span
             className={`absolute inset-0 origin-right transition-transform duration-[600ms] ease-[cubic-bezier(.16,1,.3,1)] motion-reduce:transition-none ${drawn ? "scale-x-100" : "scale-x-0"}`}
-            style={known ? barStyle(colours[0], teamsClose(colours[0], colours[1]) ? 0.2 : 0) : { background: "var(--secondary)" }}
+            style={known ? { background: teamField(colours[0], "lit", teamsClose(colours[0], colours[1])) } : { background: "var(--secondary)" }}
           />
         </span>
         <span className="relative h-full flex-1 overflow-hidden" style={half(1)}>
           <span
             className={`absolute inset-0 origin-left transition-transform duration-[600ms] ease-[cubic-bezier(.16,1,.3,1)] motion-reduce:transition-none ${drawn ? "scale-x-100" : "scale-x-0"}`}
-            style={known ? barStyle(colours[1]) : { background: "var(--secondary)" }}
+            style={known ? { background: teamField(colours[1], "lit") } : { background: "var(--secondary)" }}
           />
         </span>
       </div>

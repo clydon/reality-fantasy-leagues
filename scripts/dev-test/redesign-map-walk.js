@@ -226,7 +226,7 @@ const ROUTES = {
       { id: "pre-fold-most", say: "Tap the Giants' passer on \"Most passing yards?\"", do: (c) => c.tap(c.p.locator('[data-ask-row="most.PYDS"] [data-ask-answer]').nth(1)) },
       { id: "pre-fold-most-back", say: "Tap Take back on that row", do: (c) => c.tap(c.p.locator('[data-ask-row="most.PYDS"] [data-ask-takeback]').first()) },
       { id: "pre-takeback", say: "Tap Take back under the teams", do: (c) => c.tap(c.p.locator("[data-matchup-takeback]").first()) },
-      { id: "pre-undo", say: "Tap Undo on the toast", do: (c) => c.tap(c.p.getByRole("button", { name: "Undo" }).first()) },
+      { id: "pre-undo", say: "Tap Put it back on the toast (its undo)", do: (c) => c.tap(c.p.locator("[data-toast] button").filter({ hasText: /Undo|Put it back|Back to/ }).first()) },
       { id: "pre-down", say: "Look down it", do: (c) => c.scroll(700) },
       { id: "pre-down-2", say: "Keep looking", do: (c) => c.scroll(700) },
       { id: "pre-more", say: "Tap Who's hurt and their last meeting", do: (c) => c.tap(c.p.locator("[data-matchup-more]").first()) },

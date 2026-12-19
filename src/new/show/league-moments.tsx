@@ -408,7 +408,7 @@ function Podium({ podium, onPerson }: { podium: [number, GPerson[], string][]; o
           <b className="mt-2 block max-w-full text-[16px] leading-tight [overflow-wrap:anywhere]">{name}</b>
         )}
         <small className="mt-0.5 block text-[13px] text-muted-foreground">{words}</small>
-        <span className={`type-num mt-2 grid w-full place-items-center rounded-t-[8px] text-[26px] ${step === 1 ? "h-[84px] bg-foreground text-background" : step === 2 ? "h-[58px] bg-secondary text-muted-foreground" : "h-[40px] bg-secondary text-muted-foreground"}`}>
+        <span className={`type-num mt-2 grid w-full place-items-center rounded-t-[8px] text-[26px] ${step === 1 ? "chosen h-[84px]" : step === 2 ? "h-[58px] bg-secondary text-muted-foreground" : "h-[40px] bg-secondary text-muted-foreground"}`}>
           {/* A tie's plate already says "Tied 1st": the step its place alone. */}
           {ord(place)}
         </span>

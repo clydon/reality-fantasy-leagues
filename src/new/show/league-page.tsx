@@ -1185,7 +1185,7 @@ function BoxBody({ wg, gl, drill, ep, show, compact = false }: PlaysProps) {
             </>
           );
           return you ? (
-            <div key={r.person.playerId} data-box-row="you" className="grid grid-cols-[18px_30px_minmax(0,1fr)_auto_42px] items-center gap-x-2 border-b border-border bg-[linear-gradient(90deg,color-mix(in_srgb,var(--chyron-line)_12%,transparent),transparent_75%)] py-2">
+            <div key={r.person.playerId} data-box-row="you" className="grid grid-cols-[18px_30px_minmax(0,1fr)_auto_42px] items-center gap-x-2 border-b border-border shadow-[inset_0_2px_0_var(--foreground)] bg-[linear-gradient(90deg,color-mix(in_srgb,var(--foreground)_12%,transparent),transparent_75%)] py-2">
               {body}
               {r.played && !compact && (
                 <div className="col-[2/-1] mt-1.5 text-[13px] text-muted-foreground" data-box-why>
@@ -1747,7 +1747,7 @@ function StandingsTab(p: LeagueProps & { gl: GlanceM }) {
             {gl.goal && (
               <>
                 {" · "}
-                <b className={/^can't catch/.test(gl.goal) ? "font-semibold text-muted-foreground" : "text-chyron-line"}>{gl.goal}</b>
+                <b className={/^can't catch/.test(gl.goal) ? "font-semibold text-muted-foreground" : "font-extrabold text-foreground"}>{gl.goal}</b>
               </>
             )}
           </p>
@@ -1874,7 +1874,7 @@ function Ladder({ show, wg, gl, drill }: LeagueProps & { gl: GlanceM }) {
     ) : null;
     const inner = (
       <>
-        <span className={`type-num text-center text-[22px] ${x.you ? "text-chyron-line" : "text-muted-foreground"}`}>{x.out && !pool ? "–" : x.place}</span>
+        <span className={`type-num text-center text-[22px] ${x.you ? "text-foreground" : "text-muted-foreground"}`}>{x.out && !pool ? "–" : x.place}</span>
         <PersonTile id={x.userId ?? x.playerId} name={x.name} size={34} you={x.you} out={x.out && !(allOut && x.place === 1)} bot={x.bot} />
         <span className="flex min-w-0 items-center justify-between gap-2">
           <span className="min-w-0">
@@ -1904,7 +1904,7 @@ function Ladder({ show, wg, gl, drill }: LeagueProps & { gl: GlanceM }) {
             ) : (
               <>
                 <i className="block h-full bg-edge" style={{ width: `${w - lw}%` }} />
-                <i className={`block h-full ${x.you ? "bg-chyron-line" : "bg-foreground"}`} style={{ width: `${lw}%` }} />
+                <i className={`block h-full ${x.you ? "bg-foreground" : "bg-muted-foreground"}`} style={{ width: `${lw}%` }} />
               </>
             )}
             <i className="absolute -bottom-1 -top-1 w-0.5 bg-muted-foreground" style={{ left: `calc(${zero}% - 1px)` }} />
@@ -1913,13 +1913,13 @@ function Ladder({ show, wg, gl, drill }: LeagueProps & { gl: GlanceM }) {
           w != null && (
             <span aria-hidden className="col-[3/5] mt-1 flex h-[5px] overflow-hidden rounded-[3px] bg-border">
               <i className="block h-full bg-edge" style={{ width: `${w - lw}%` }} />
-              <i className={`block h-full ${x.you ? "bg-chyron-line" : "bg-foreground"}`} style={{ width: `${lw}%` }} />
+              <i className={`block h-full ${x.you ? "bg-foreground" : "bg-muted-foreground"}`} style={{ width: `${lw}%` }} />
             </span>
           )
         )}
       </>
     );
-    const cls = `relative grid w-full grid-cols-[26px_34px_minmax(0,1fr)_auto] items-center gap-x-2.5 px-3 py-[7px] text-left ${x.you ? "bg-[linear-gradient(90deg,color-mix(in_srgb,var(--chyron-line)_14%,transparent),transparent_70%)]" : ""} ${x.out && !(allOut && x.place === 1) ? "opacity-55" : ""}`;
+    const cls = `relative grid w-full grid-cols-[26px_34px_minmax(0,1fr)_auto] items-center gap-x-2.5 px-3 py-[7px] text-left ${x.you ? "shadow-[inset_0_2px_0_var(--foreground)] bg-[linear-gradient(90deg,color-mix(in_srgb,var(--foreground)_12%,transparent),transparent_70%)]" : ""} ${x.out && !(allOut && x.place === 1) ? "opacity-55" : ""}`;
     return x.you ? (
       <div key={x.playerId} data-rung="you" className={cls}>
         {inner}

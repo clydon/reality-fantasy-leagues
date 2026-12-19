@@ -233,7 +233,7 @@ function GuideArt({ id, c, className = "", bare = false }: { id: string; c: Pick
   return c.artUrl ? (
     <ShowArt seasonId={id} artUrl={c.artUrl} name={c.name} position={c.drop ? "center 25%" : "center"} className={`absolute inset-0 -z-[2] size-full ${className}`} />
   ) : (
-    <span data-art={id} aria-hidden className="type-caption absolute inset-0 -z-[2] grid place-items-center bg-[linear-gradient(150deg,#3a3548,#0b0e15)] text-[34px] text-white/20">
+    <span data-art={id} aria-hidden className="type-caption absolute inset-0 -z-[2] grid place-items-center bg-[linear-gradient(150deg,#2c3448,#0b0e15)] text-[34px] text-white/20">
       {bare ? null : c.name.replace(/^the\s+/i, "")[0]?.toUpperCase()}
     </span>
   );
@@ -360,7 +360,7 @@ function ListingArt({ l, className = "" }: { l: AlsoOnItem; className?: string }
     // eslint-disable-next-line @next/next/no-img-element -- TVmaze's image CDN (hotlinking is allowed)
     <img src={l.art} alt="" className={`object-cover ${className}`} />
   ) : (
-    <span aria-hidden className={`type-caption grid place-items-center bg-[linear-gradient(150deg,#3a3548,#0b0e15)] text-[30px] text-white/20 ${className}`}>
+    <span aria-hidden className={`type-caption grid place-items-center bg-[linear-gradient(150deg,#2c3448,#0b0e15)] text-[30px] text-white/20 ${className}`}>
       {l.name.replace(/^the\s+/i, "")[0]?.toUpperCase()}
     </span>
   );
@@ -428,7 +428,7 @@ function WeekCells({ week, day, onDay, highlight }: { week: GuideDay[]; day: num
         ref={highlight}
         aria-hidden
         data-guide-highlight
-        className="absolute inset-y-0 left-0 z-[1] w-[calc((100%-24px)/7)] rounded-[3px] bg-foreground will-change-transform"
+        className="chosen absolute inset-y-0 left-0 z-[1] w-[calc((100%-24px)/7)] rounded-[3px] will-change-transform"
         style={{ transform: `translateX(calc(${day} * (100% + 4px)))` }}
       />
       <div className="relative z-[2] grid grid-cols-7 gap-1">
@@ -447,7 +447,7 @@ function WeekCells({ week, day, onDay, highlight }: { week: GuideDay[]; day: num
               data-guide-cell={d.offset}
               aria-label={`${d.offset === 0 ? "Today" : DAY_LONG[date.getDay()]} ${MON[date.getMonth()]} ${date.getDate()}, ${cards.length} on${live ? ", on now" : ""}`}
               onClick={() => onDay(d.offset)}
-              className={`nd-press relative flex min-h-[74px] flex-col items-center gap-1 rounded-[3px] pb-1.5 pt-2 transition-colors duration-200 ${on ? "text-background" : ""}`}
+              className={`nd-press relative flex min-h-[74px] flex-col items-center gap-1 rounded-[3px] pb-1.5 pt-2 transition-colors duration-200 ${on ? "text-foreground" : ""}`}
             >
               <span className={`type-caption text-[13px] tracking-[0.04em] ${on ? "" : d.offset === 0 ? "text-chyron-line" : "text-muted-foreground"}`}>{cellLabel(d)}</span>
               <span className="type-num text-[19px] leading-none">{date.getDate()}</span>

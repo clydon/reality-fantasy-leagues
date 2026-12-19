@@ -70,7 +70,7 @@ export function SportsGuide({ couchId }: { couchId: string | null }) {
                 data-sports-cell={d.day}
                 aria-label={`${i === 0 ? "Today" : DAY[date.getDay()]} ${date.getDate()}, ${d.mine.length} of the couch's games${live ? ", one on now" : ""}`}
                 onClick={() => setSel(i)}
-                className={`nd-press flex min-h-[74px] flex-col items-center gap-1 rounded-[3px] pb-1.5 pt-2 ${on ? "bg-foreground text-background" : "bg-card"}`}
+                className={`nd-press flex min-h-[74px] flex-col items-center gap-1 rounded-[3px] pb-1.5 pt-2 ${on ? "chosen" : "bg-card"}`}
               >
                 <span className={`type-caption text-[13px] tracking-[0.04em] ${on ? "" : i === 0 ? "text-chyron-line" : "text-muted-foreground"}`}>{i === 0 ? "Today" : DAY[date.getDay()]}</span>
                 <span className="type-num text-[19px] leading-none">{date.getDate()}</span>

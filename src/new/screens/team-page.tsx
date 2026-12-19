@@ -827,7 +827,7 @@ function Chip({ on, onClick, data, children }: { on: boolean; onClick: () => voi
   return (
     // A 36 px chip in a 44 px target.
     <button type="button" aria-pressed={on} data-against-chip={data} onClick={onClick} className="nd-press flex h-11 flex-none items-center focus-visible:outline-none [&:focus-visible>span]:shadow-[0_0_0_2px_var(--background),0_0_0_4px_var(--foreground)]">
-      <span className={`inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-[4px] px-3 text-[14px] font-semibold ${on ? "bg-foreground text-background" : "outline-1 -outline-offset-1 outline-edge"}`}>{children}</span>
+      <span className={`inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-[4px] px-3 text-[14px] font-semibold ${on ? "chosen" : "outline-1 -outline-offset-1 outline-edge"}`}>{children}</span>
     </button>
   );
 }

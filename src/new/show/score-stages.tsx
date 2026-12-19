@@ -220,7 +220,7 @@ function GroupTag({ sc, group, line }: { sc: ScoreIt; group: string; line: strin
 function CoveredTag({ out, lifting }: { out: boolean; lifting: boolean }) {
   return (
     <div data-name-tag-covered role="img" aria-label="A result, covered" className="flex h-[76px] items-stretch overflow-hidden rounded-[4px] bg-[#1a2030]">
-      <span className="w-[76px] flex-none bg-[#3a3548] blur-[3px]" aria-hidden />
+      <span className="w-[76px] flex-none bg-[#2c3448] blur-[3px]" aria-hidden />
       <span className={`flex flex-1 flex-col justify-center gap-[7px] px-3 blur-[3px] ${lifting ? "animate-pulse" : ""}`} aria-hidden>
         <i className="block h-3.5 w-[120px] rounded-[3px] bg-[#5d5870]" />
         <i className="block h-[9px] w-[70px] rounded-[3px] bg-[#4b4659]" />

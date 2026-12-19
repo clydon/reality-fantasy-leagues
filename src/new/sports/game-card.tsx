@@ -1,6 +1,6 @@
 "use client";
 
-import { teamWash } from "./team-field";
+import { recordWords, teamWash } from "./team-field";
 import { useEffect, useRef, useState } from "react";
 import { Check, ChevronRight, Eye, Pause, Play, X as Cross } from "lucide-react";
 import type { CallPick } from "@/lib/sports/fan-call";
@@ -253,7 +253,7 @@ export function GameCard({
             <div className="min-w-0 py-1">
               <div className="flex items-baseline gap-[7px]">
                 <span className={`type-caption truncate text-[20px] leading-tight ${lost ? "text-muted-foreground" : ""} ${final && !hidden && x.winner ? "font-extrabold" : ""}`}>{x.short}</span>
-                {!hidden && !s.hidden && x.record && <span data-card-record className="type-num text-detail text-muted-foreground">{x.record}</span>}
+                {!hidden && !s.hidden && x.record && <span data-card-record className="type-num text-detail text-muted-foreground">{recordWords(x.record, g.league)}</span>}
               </div>
               {fansHere.length > 0 && (
                 <div data-card-fans className="mt-[3px] flex flex-wrap gap-x-2 gap-y-1">

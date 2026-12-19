@@ -94,7 +94,7 @@ export function useLookOrNull(): Look | null {
 }
 const FALLBACK: Look = { colour: (id) => colourOf(id), picture: () => null, initial: (_id, name) => firstLetter(name) };
 
-/** A person on the couch as the mock's square tile: their colour, their initial or picture; yours ringed in the chyron (the page's
+/** A person on the couch as the mock's square tile: their colour, their initial or picture; yours ringed in the ink (Prime Time: you are white, as on the matchup; the page's
  *  "you"); out, quiet. Always beside their name (a face never stands alone): the tile itself is hidden from screen readers. */
 export function PersonTile({ id, name, size = 30, you = false, out = false, bot = false }: { id: string; name: string; size?: number; you?: boolean; out?: boolean; bot?: boolean }) {
   const look = useLook();
@@ -105,7 +105,7 @@ export function PersonTile({ id, name, size = 30, you = false, out = false, bot 
     <span
       aria-hidden
       data-person-tile={you ? "you" : ""}
-      className={`type-num relative grid flex-none place-items-center overflow-hidden rounded-[7px] ${out ? "bg-secondary text-muted-foreground" : "text-[#121018]"} ${you ? "shadow-[0_0_0_2px_var(--background),0_0_0_4.5px_var(--chyron-line)]" : ""}`}
+      className={`type-num relative grid flex-none place-items-center overflow-hidden rounded-[7px] ${out ? "bg-secondary text-muted-foreground" : "text-[#121018]"} ${you ? "shadow-[0_0_0_2px_var(--background),0_0_0_4.5px_var(--foreground)]" : ""}`}
       style={{ width: size, height: size, fontSize: Math.round(size * (letter.length > 1 ? 0.42 : 0.55)), background: out ? undefined : look.colour(id) }}
     >
       {/* A computer player (slice 5; the user: "a robot nameplate profile picture"): a robot face in its own colour, never an initial. */}

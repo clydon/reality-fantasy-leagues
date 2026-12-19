@@ -91,7 +91,7 @@ export function LeagueScores(p: { league: string; name: string; lnow: LeagueNow 
             replace
             aria-current={view === v ? "page" : undefined}
             data-schedule-pill={v}
-            className={`nd-press grid h-11 flex-none place-items-center rounded-full px-4 text-[14px] font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground ${view === v ? "bg-foreground text-background" : "text-muted-foreground outline-1 -outline-offset-1 outline-edge"}`}
+            className={`nd-press grid h-11 flex-none place-items-center rounded-full px-4 text-[14px] font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground ${view === v ? "chosen" : "text-muted-foreground outline-1 -outline-offset-1 outline-edge"}`}
           >
             {label}
           </NavLink>
@@ -335,7 +335,7 @@ function ScoresList({ league, lnow, step, next, onNext, byDay, today, now, filte
                 data-filter={f}
                 aria-pressed={filter === f}
                 onClick={() => setFilter(f)}
-                className={`nd-press h-11 flex-none rounded-full px-4 text-[14px] font-semibold ${filter === f ? "bg-foreground text-background" : "outline-1 -outline-offset-1 outline-edge text-muted-foreground"}`}
+                className={`nd-press h-11 flex-none rounded-full px-4 text-[14px] font-semibold ${filter === f ? "chosen" : "outline-1 -outline-offset-1 outline-edge text-muted-foreground"}`}
               >
                 {f === "all" ? "All" : f === "yours" ? "Your teams" : "Couch’s"}
               </button>
@@ -351,7 +351,7 @@ function ScoresList({ league, lnow, step, next, onNext, byDay, today, now, filte
                 aria-pressed={!!inGroup}
                 aria-haspopup="dialog"
                 onClick={() => setPicking(true)}
-                className={`nd-press inline-flex h-11 flex-none items-center gap-1 rounded-full pl-4 pr-3 text-[14px] font-semibold ${inGroup ? "bg-foreground text-background" : "outline-1 -outline-offset-1 outline-edge text-muted-foreground"}`}
+                className={`nd-press inline-flex h-11 flex-none items-center gap-1 rounded-full pl-4 pr-3 text-[14px] font-semibold ${inGroup ? "chosen" : "outline-1 -outline-offset-1 outline-edge text-muted-foreground"}`}
               >
                 {groupName ?? picker.word}
                 <ChevronDown className="size-4" aria-hidden />

@@ -9,6 +9,7 @@ import { Face } from "../../show/parts";
 import { LEADER_STATS, askResult, partPoints } from "@/lib/sports/game-asks";
 import { StartRow } from "./games";
 import { useAnswerAsk, type MatchupAsk, type Moment } from "./model";
+import { teamField } from "../team-field";
 
 // More picks (docs/design-round/matchup-r2-spec.md; first view: matchup-r2-first-view.md; the user, 2026-12-19: "more ways to
 // predict/pick/play should be available on the screen..even if some is hidden under a collapsible section"). Beside who wins, the
@@ -24,11 +25,11 @@ type Pending = { id: string; answer: string | null };
 
 /** The couch's faces on one answer, yours first and ringed, and under them who they are: You first, then first names, three before
  *  "+N" (the user's rule: a face never says who someone is on its own; the cold read: "Sam +1" hid a name). A size below the pair's. */
-function Faces({ people, meId, ticked }: { people: { userId: string; name: string }[]; meId: string; ticked: boolean }) {
+function Faces({ people, meId, ticked, part }: { people: { userId: string; name: string }[]; meId: string; ticked: boolean; part?: "faces" | "names" }) {
   const ordered = [...people.filter((p) => p.userId === meId), ...people.filter((p) => p.userId !== meId)];
   return (
-    <span data-ask-faces className="flex min-h-5 max-w-full flex-col items-center gap-0.5">
-      <span className="flex items-center justify-center gap-1">
+    <span data-ask-faces={part ?? "both"} className={`flex max-w-full flex-col items-center gap-0.5 ${part === "names" ? "" : "min-h-5"}`}>
+      {part !== "names" && <span className="flex items-center justify-center gap-1">
         {ordered.slice(0, 4).map((p) => (
           <span key={p.userId} className={`roll-in relative rounded-[3px] ${p.userId === meId ? "outline-2 outline-offset-1 outline-foreground" : ""}`}>
             <Avatar id={p.userId} name={p.name} size={20} />
@@ -39,8 +40,8 @@ function Faces({ people, meId, ticked }: { people: { userId: string; name: strin
             )}
           </span>
         ))}
-      </span>
-      {ordered.length > 0 && (
+      </span>}
+      {part !== "faces" && ordered.length > 0 && (
         <span data-ask-names className="max-w-full truncate text-detail text-muted-foreground">
           {ordered.slice(0, 3).map((p) => (p.userId === meId ? "You" : p.name)).join(" · ")}
           {ordered.length > 3 ? ` +${ordered.length - 3}` : ""}
@@ -84,13 +85,18 @@ function AnswerLabel({ a, value, label, sides, number, team }: { a: MatchupAsk; 
   return <span className="type-caption truncate text-[18px] leading-none">{side?.name ?? label}</span>;
 }
 
-/** An answer's half (Prime Time): its inner edge on the seam's slant; yours lit (in its team's colour where the answer is a team or a
- *  leader, else the lifted surface), the panel's otherwise. The team's colour only on your answer (the look round's check: colour
- *  down the page read as picked). */
-function cellStyle(i: number, color: string | null, lit: boolean): React.CSSProperties {
-  const ok = !!color && /^[0-9a-f]{6}$/i.test(color);
-  const bg = ok && lit ? `oklch(from #${color} clamp(0.46, l, 0.6) max(c, 0.1) h)` : lit ? "#28324a" : "var(--card)";
-  return { background: bg, clipPath: i ? "polygon(8px 0,100% 0,100% 100%,0 100%)" : "polygon(0 0,100% 0,calc(100% - 8px) 100%,0 100%)", marginLeft: i ? -5 : 0 };
+/** An answer's half (Prime Time): its inner edge on the seam's slant. Yours, one way for every kind of answer: the slate lift with
+ *  the white rule along its top, green once it came true (the checks: a team-coloured answer of yours and a grey one read as two
+ *  "yours"; a rule on the right answer that wasn't yours read as yours). A team's own colour is a thin edge on its outer side, on
+ *  both halves alike, so it names the team and never reads as picked. */
+function cellStyle(i: number, s: { yours: boolean; right: boolean; edge: string | null }): React.CSSProperties {
+  const shadows = [s.yours ? `inset 0 3px 0 ${s.right ? "var(--good)" : "var(--foreground)"}` : null, s.edge ? `inset ${i ? -3 : 3}px 0 0 ${s.edge}` : null].filter(Boolean);
+  return {
+    background: s.yours ? "color-mix(in oklab, var(--foreground) 13%, var(--card))" : "var(--card)",
+    boxShadow: shadows.length ? shadows.join(", ") : undefined,
+    clipPath: i ? "polygon(8px 0,100% 0,100% 100%,0 100%)" : "polygon(0 0,100% 0,calc(100% - 8px) 100%,0 100%)",
+    marginLeft: i ? -5 : 0,
+  };
 }
 
 function AskRow({ a, g, league, event, moment, held, couchId, meId, onChanged }: { a: MatchupAsk; g: MatchupGame; league: string; event: string; moment: Moment; held: boolean; couchId: string; meId: string; onChanged: () => void }) {
@@ -121,7 +127,7 @@ function AskRow({ a, g, league, event, moment, held, couchId, meId, onChanged }:
   const numberOf = (value: string): string | null => {
     if (a.shape !== "person") return null;
     // Going in, the season's (the cold read: "3,200 yds" read as this game's).
-    if (moment === "pre") return a.answers.find((x) => x.value === value)?.stat ?? null;
+    if (moment === "pre") return ((v) => (v ? `${v.replace(/\s*yds$/, "")} season` : null))(a.answers.find((x) => x.value === value)?.stat);
     if (held || g.leadersOf !== "game") return null;
     return g.leaders.find((r) => r.key === leaderKey)?.sides.find((l) => l && `espn:${l.id}` === value)?.stat ?? null;
   };
@@ -141,8 +147,10 @@ function AskRow({ a, g, league, event, moment, held, couchId, meId, onChanged }:
       // One undo a state (PFD's R10): a first answer's is Take back, on the row; a change's and a take-back's is the toast's.
       if (was !== null) {
         const label = a.answers.find((x) => x.value === next)?.label;
+        const back = a.answers.find((x) => x.value === was)?.label;
         toast(next && label ? `${a.ask} ${label}` : "Pick taken back", {
           quiet: true,
+          label: next && back ? `Back to ${back}` : "Put it back",
           undo: () => {
             setPending({ id: a.id, answer: was });
             void run(was).catch(() => toast("That didn't go through. Try again.", { quiet: true }));
@@ -196,10 +204,10 @@ function AskRow({ a, g, league, event, moment, held, couchId, meId, onChanged }:
             Take back
           </button>
         ) : you ? (
-          <b data-ask-result={you === "+1 pt" ? "right" : "wrong"} className={`type-score flex-none text-[19px] ${you === "+1 pt" ? "text-good" : "text-muted-foreground"}`}>{you}</b>
+          <b data-ask-result={you === "+1 pt" ? "right" : "wrong"} className={`flex-none ${you === "+1 pt" ? "type-score text-[19px] text-good" : "text-body-small font-semibold text-muted-foreground"}`}>{you}</b>
         ) : open && a.shape === "person" ? (
           // A leader's number going in is the season's, said once on the row (the cold read: "3,200 yds" read as this game's).
-          <span data-ask-season className="flex-none text-body-small text-muted-foreground">This season</span>
+          <span data-ask-season className="flex-none text-body-small text-muted-foreground">In this game</span>
         ) : nobody ? (
           <span data-ask-result="nobody" className="flex-none text-body-small text-muted-foreground">{nobody}</span>
         ) : total ? (
@@ -212,24 +220,24 @@ function AskRow({ a, g, league, event, moment, held, couchId, meId, onChanged }:
           const yours = mine === x.value;
           const right = result !== null && result.includes(x.value);
           const lost = result !== null && !right;
-          // A leader's plate is a line taller (the headshot, the number under the name): a closer gap keeps it near the others (≤ 72px).
-          const lift = yours && !lost && !held;
-          // A leader's half wears their team's colour too (the read lists the away team's leader first).
+          // The answer's team (a leader's is their side's: the read lists the away team's leader first), for its edge or its ring.
           const team = a.shape === "side" ? g.sides.find((s) => s.id === x.value) : a.shape === "person" ? (g.sides[i] ?? null) : null;
-          // Yours: a white rule along its top, kept to the final (green once it came true), so "mine" never moves (R8).
-          const rule = right ? "shadow-[inset_0_3px_0_var(--good)]" : yours && !held ? "shadow-[inset_0_3px_0_var(--foreground)]" : "";
-          const cls = `relative flex min-h-[58px] flex-col items-center justify-center ${a.shape === "person" ? "gap-1" : "gap-1.5"} px-3 py-2.5 text-center transition-[background-color,box-shadow,opacity] duration-200 ${lost ? "opacity-55" : ""} ${rule}`;
-          const style = cellStyle(i, lift && !right ? (team?.color ?? null) : null, lift && !right);
+          // An open answer shows it's a button (the cold read: flat boxes, an unanswered row a blank table): a hairline edge at rest.
+          const edge = open && !yours ? "outline-1 -outline-offset-1 outline-edge/60" : "";
+          const cls = `relative flex min-h-[58px] flex-col items-center justify-center ${a.shape === "person" ? "gap-1" : "gap-1.5"} px-3 py-2.5 text-center transition-[background-color,box-shadow,opacity] duration-200 ${lost && !(yours && !held) ? "opacity-55" : ""} ${a.shape === "person" ? "!justify-start" : ""} ${edge}`;
+          const ok = (c: string | null | undefined) => !!c && /^[0-9a-f]{6}$/i.test(c);
+          const style = cellStyle(i, { yours: yours && !held, right, edge: a.shape === "side" && ok(team?.color) ? teamField(team!.color, "lit") : null });
           const body = (
             <>
               <span className="relative flex min-w-0 max-w-full items-center justify-center gap-1.5">
                 <AnswerLabel a={a} value={x.value} label={x.label} sides={g.sides} number={numberOf(x.value)} team={a.shape === "person" ? (team ?? null) : null} />
                 {right && <Check className="size-4 flex-none stroke-[3] text-good" aria-label="Right" />}
+                {a.shape !== "person" && <Faces people={people(x.value)} meId={meId} ticked={right} part="faces" />}
               </span>
 
               {/* Why it was right, on it ("51 in all", "13–10"): the row's end says only what it was worth to you. */}
               {right && outcome && <span data-ask-outcome className="text-detail font-semibold tabular-nums">{outcome}</span>}
-              <Faces people={people(x.value)} meId={meId} ticked={right} />
+              <Faces people={people(x.value)} meId={meId} ticked={right} part={a.shape === "person" ? undefined : "names"} />
             </>
           );
           return open ? (
@@ -284,7 +292,7 @@ export function MorePicks({ g, league, leagueName, event, moment, held, asks, co
         <h2 id="more-picks" className="type-caption text-[19px]">
           More picks
         </h2>
-        {before ? <span className="text-body-small text-muted-foreground">+1 each if right</span> : moment === "live" && !held ? <span data-more-locked className="text-body-small text-muted-foreground">Locked at kickoff</span> : null}
+        {before ? <span className="text-body-small text-muted-foreground">Tap an answer · +1 if right</span> : moment === "live" && !held ? <span data-more-locked className="text-body-small text-muted-foreground">Locked at kickoff</span> : null}
       </div>
       <div className="divide-y divide-border">
         {rows.map((a) => (

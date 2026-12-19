@@ -328,6 +328,13 @@
 @utility tag-tuck {
   margin-left: calc(-1 * var(--tag-slant, 14px));
 }
+/* Chosen (Prime Time, the No White Blocks Rule): the one of a set you're on, a lift with a rule of the ink along its top, never a
+   filled slab of the ink (at night a white slab is the brightest thing on the screen and reads as more than chosen). */
+@utility chosen {
+  background-color: color-mix(in oklab, var(--foreground) 14%, transparent);
+  color: var(--foreground);
+  box-shadow: inset 0 2px 0 var(--foreground);
+}
 /* Scores and ranks: condensed, tabular, so columns of numbers line up; italic, as a broadcast package sets its figures (Prime Time). */
 @utility type-num {
   font-stretch: 62%;

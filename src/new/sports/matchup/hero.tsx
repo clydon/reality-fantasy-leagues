@@ -59,30 +59,38 @@ const namesOf = (faces: Picker[]) => (faces.length ? `${faces.slice(0, 3).map((f
 
 type SideState = "open" | "picked" | "plain" | "won" | "lost";
 
-/** "Your pick", a white tab out of the seam (a lock beside it once it's on). */
-function YourTab({ tab, away }: { tab: "open" | "locked"; away: boolean }) {
+type Tab = "open" | "locked" | "final" | "right";
+
+/** "Your pick", a tab out of the seam under yours' rule, the same mark in every moment: a lock once it's on, a tick once it came
+ *  true. White caps on the studio's dark step, never a white fill (the No White Blocks Rule; the check: the brightest thing after the
+ *  hero). */
+function YourTab({ tab, away }: { tab: Tab; away: boolean }) {
   return (
-    <span data-matchup-yours className={`pt-tab-out pointer-events-none absolute top-[3px] z-[2] whitespace-nowrap bg-white px-2 text-[11px] font-bold uppercase leading-[18px] tracking-[0.08em] text-[#0b0e15] ${away ? "right-1" : "left-3"}`}>
-      {tab === "locked" && <Lock aria-hidden className="-mt-px mr-1 inline size-2.5 stroke-[3]" />}
+    <span data-matchup-yours={tab} className={`pt-tab-out pointer-events-none absolute top-[3px] z-[2] inline-flex items-center gap-1 whitespace-nowrap bg-background px-2 text-[11px] font-bold uppercase leading-[18px] tracking-[0.08em] text-foreground ${away ? "right-1" : "left-3"}`}>
+      {tab === "locked" && <Lock aria-hidden className="size-2.5 stroke-[3]" />}
+      {tab === "right" && <Check aria-label="Right" className="size-3 stroke-[3.5] text-good" />}
       Your pick
     </span>
   );
 }
 
-/** A side of the head: the team's half of the screen in its colour, meeting the other on a slanted seam (Prime Time). Yours carries a
- *  white rule along its top through to the final (green once it came true), so "mine" never moves; the winner's field is lit and its
- *  faces ticked, the loser's greys down; the couch's faces on a dark band at its foot, first names under them. */
-function Side({ t, side, league, faces, recordShown, state, mine, ball, busy, tab, step, onPick }: { t: MatchupTeam; side: "away" | "home"; league: string; faces: Picker[]; recordShown: boolean; state: SideState; mine: boolean; ball: boolean; busy: boolean; tab: false | "open" | "locked"; step: boolean; onPick: (() => void) | null }) {
+/** A side of the head: the team's half of the screen in its colour, meeting the other on a slanted seam (Prime Time). Lit means yours,
+ *  only ever (the cold read: lit read as "mine" before the game and "the winner" after): your field is lit with a white rule and its
+ *  tab from before kickoff to the final (the rule green once it came true; a pick that lost keeps its rule and tab on its own colour,
+ *  unlit). The winner is said by its tick, its faces' ticks and the score; a loser you didn't pick greys down. The couch's faces on a
+ *  dark band at its foot, first names under them. */
+function Side({ t, side, league, faces, recordShown, state, mine, ball, busy, tab, step, onPick }: { t: MatchupTeam; side: "away" | "home"; league: string; faces: Picker[]; recordShown: boolean; state: SideState; mine: boolean; ball: boolean; busy: boolean; tab: false | Tab; step: boolean; onPick: (() => void) | null }) {
   const away = side === "away";
   const dim = state === "lost";
   const rule = mine ? (state === "won" ? "bg-good" : "bg-white") : null;
+  const field = state === "picked" || (state === "won" && mine) ? "lit" : state === "lost" && !mine ? "lost" : "rest";
   const body = (
     <>
       <span
         aria-hidden
         className="absolute inset-y-0 transition-[background-color] duration-200 ease-out motion-reduce:transition-none"
         style={{
-          background: teamField(t.color, state === "picked" || state === "won" ? "lit" : state === "lost" ? "lost" : "rest", step),
+          background: teamField(t.color, field, step),
           [away ? "left" : "right"]: 0,
           width: "calc(100% + 8px)",
           clipPath: away ? "polygon(0 0, 100% 0, calc(100% - 16px) 100%, 0 100%)" : "polygon(19px 0, 100% 0, 100% 100%, 3px 100%)",
@@ -149,7 +157,7 @@ function Middle({ g, league, moment, held }: { g: MatchupGame; league: string; m
     return (
       <span data-matchup-when={held ? "held" : "pre"} className={`flex flex-col items-center gap-0.5 text-center ${frame}`}>
         <b className="text-[11px] font-bold uppercase tracking-[0.12em] text-muted-foreground">{held ? "Started" : g.at ? dayOf(g.at) : "Time to be set"}</b>
-        {g.at && <b className="type-num text-[26px]">{clockOf(g.at)}</b>}
+        {g.at && <b className="type-num text-[22px]">{clockOf(g.at)}</b>}
         {!held && g.network && <span className="text-[11px] font-semibold text-muted-foreground">{g.network}</span>}
       </span>
     );
@@ -259,7 +267,7 @@ export function MatchupHero({ g, league, event, moment, held, recordsHeld, games
         void run(was).catch(() => toast("That didn't go through. Try again.", { quiet: true }));
       };
       const old = g.sides.find((x) => x.id === was);
-      if (was !== null) toast(next && team ? `Now the ${team.name}${old ? `, not the ${old.name}` : ""}` : "Pick taken back", { undo, quiet: true });
+      if (was !== null) toast(next && team ? `Now the ${team.name}` : "Pick taken back", { undo, label: next && old ? `Back to the ${old.name}` : "Put it back", quiet: true });
     } catch (e) {
       setPending(null);
       const why = (e as Error).message || "";
@@ -273,7 +281,8 @@ export function MatchupHero({ g, league, event, moment, held, recordsHeld, games
   // "Your pick" on your side: before kickoff, and while it's on with a lock (the cold read: live, nothing said it was still yours or
   // locked). Not held (a pick is no spoiler, but the hero then shows nothing of the game's moment) and not once it's over (the line says
   // how it went).
-  const yoursTab = (id: string): false | "open" | "locked" => (mine !== id ? false : canPick ? "open" : moment === "live" && !held ? "locked" : false);
+  // Yours in every moment (the checks: at the final a lone rule read as the header's underline); held, a pick is no spoiler.
+  const yoursTab = (id: string): false | Tab => (mine !== id ? false : canPick ? "open" : moment === "live" ? "locked" : moment === "final" ? (winner === id ? "right" : "final") : false);
   const each = plan.mineIn.length > 1 ? " in each game" : "";
   const yourResult = winner && plan.mine ? (plan.mine === winner ? "right" : "wrong") : null;
   const recordShown = !held && !recordsHeld;
