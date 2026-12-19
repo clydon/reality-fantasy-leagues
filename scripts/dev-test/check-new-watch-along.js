@@ -842,7 +842,8 @@ const MIN = 60_000;
       check(/riley is watching it/i.test(startNow), "the start: riley is watching it", startNow);
       check((await pg.locator('[data-start="join-live"]').count()) === 0, "Episode 4 isn't on air: no Join the live airing");
       await S.shot("start-riley-on");
-      await pg.locator('[data-start="stream"]').click();
+      // He started Episode 4 in part 1, so it opens back in (Carry on, Pick up at, From the start): from the start, as a fresh one.
+      await pg.locator('[data-start="stream"], [data-start="from-start"]').first().click();
       await pg.locator("[data-watch-start]").waitFor({ state: "detached", timeout: 5000 });
       await setTime(S, "1:40");
       const near = pg.locator("[data-watch-near]");
