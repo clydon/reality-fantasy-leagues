@@ -98,6 +98,39 @@ async function main() {
     check(marks.every((m) => m.l >= 0 && m.r <= WIDTH), `every chip and the day inside ${WIDTH} px`, marks);
     await feetOnTicks(b.page, true);
 
+    // The review of the three asks, finding 6: the Where everyone is line's row. With someone sharing a mark, it says so; settled that
+    // nobody does (the space's people served with no marks and no games), no row (it held an empty 20 px one on every couch show).
+    const rowOf = () => b.page.evaluate(() => {
+      const el = document.querySelector("[data-ruler-everyone]");
+      return el ? { held: el.getAttribute("data-ruler-everyone"), text: el.textContent.trim() } : null;
+    });
+    const shared = await rowOf();
+    if (WORLD === "night") check(!!shared && shared.held === "" && /Where everyone is/.test(shared.text), "a couch sharing marks: the Where everyone is line", shared);
+    {
+      const viewerId = w.users[w.viewer];
+      const nobody = async (route) => {
+        if (route.request().method() !== "GET") return route.fallback();
+        const res = await route.fetch();
+        const body = await res.json().catch(() => null);
+        for (const p of body?.people ?? []) if (p.userId !== viewerId) Object.assign(p, { seen: null, playing: [] });
+        await route.fulfill({ response: res, body: JSON.stringify(body) });
+      };
+      const alone = (route) => route.fulfill({ status: 404, contentType: "application/json", body: "{}" });
+      await b.page.route("**/api/screen**", alone);
+      await b.page.route("**/api/seasons/*/space**", nobody);
+      try {
+        await b.page.reload({ waitUntil: "load" });
+        await ready();
+        const row = await rowOf();
+        check(row === null, "settled that nobody on the couch shares a mark: no Where everyone is row, held or said", row);
+      } finally {
+        await b.page.unroute("**/api/seasons/*/space**", nobody);
+        await b.page.unroute("**/api/screen**", alone);
+      }
+      await b.page.reload({ waitUntil: "load" });
+      await ready();
+    }
+
     // Every visible chip, tapped at its left edge, centre and right edge, lands on its own door (the second review, 2026-12-18,
     // finding 5: the doors stood on the ticks while the chips moved apart, and the card's hidden chip kept one): yours on You last
     // watched's, the card's on the card's, the next airing's on the ruler (Where everyone is). A door only for a chip with a number.

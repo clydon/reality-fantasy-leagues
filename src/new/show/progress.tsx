@@ -177,6 +177,12 @@ export function ProgressControl({
   const aired = show.airedKnown ? Math.min(show.latestAired, total) : Math.min(seen ?? 0, total);
   const others = known.filter((w) => !w.you).length;
   const onRuler = !show.solo && (others > 0 || quiet.length > 0);
+  // The Where everyone is line's place: held while the couch's people aren't known yet (BACKLOG 532: the page never shifts as they
+  // come), let go once it's settled that nobody shares a mark (the review of the three asks, finding 6: an empty 20 px row under the
+  // ruler on every couch show); once it has shown its words, it stays (harden: a line never goes after you've read it).
+  const [spoke, setSpoke] = useState(false);
+  if (onRuler && !spoke) setSpoke(true);
+  const couchRoom = !show.solo && (!ready || onRuler || spoke);
   const ruler = layout.known.length > 0 && show.latestAired + (up ? 1 : 0) > 0;
   // The tallest column of faces the couch will stand in (by marks alone: someone watching along only ever splits a column).
   const room = Math.min(4, Math.max(1, ...layout.known.map((w) => layout.known.filter((o) => o.seen === w.seen).length)));
@@ -291,7 +297,7 @@ export function ProgressControl({
           words={show.words}
           couch={onRuler}
           room={room}
-          couchRoom={!show.solo}
+          couchRoom={couchRoom}
           onOpen={openWhereAll}
           mine={mineOut}
           yourEp={seen != null && seen >= 1 ? seen : null}
@@ -610,7 +616,7 @@ function Ruler({
       <span data-ruler-body className="pointer-events-none relative block">
         {body}
         {/* Its place held on a couch from the first frame; its words come with the couch's faces (BACKLOG 532). */}
-        {(couch || couchRoom) && <span className="mt-1 flex h-5 items-center justify-end gap-1 text-[14px] font-semibold leading-5 text-white/85">{everyone}</span>}
+        {(couch || couchRoom) && <span data-ruler-everyone={couch ? "" : "held"} className="mt-1 flex h-5 items-center justify-end gap-1 text-[14px] font-semibold leading-5 text-white/85">{everyone}</span>}
       </span>
       {doors.length > 0 && (
         <span className="pointer-events-none absolute inset-x-[18px] top-0" style={{ height: face + lift + 26 }}>
