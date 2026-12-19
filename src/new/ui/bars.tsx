@@ -112,8 +112,8 @@ export function TopBar({ me, onProfile, bell, couch, onStart }: { me: { id: stri
     <header className="flex items-center justify-between px-4 pb-1 pt-[calc(14px+env(safe-area-inset-top,0px))]">
       {couch ? (
         <div className="min-w-0">
-          {/* Under 380 px the wordmark steps down so the bar's Play never meets it (piece 3). */}
-          <div className="origin-left max-[379px]:scale-[0.84]">
+          {/* On a phone the wordmark steps down so the bar's Games never meets it (piece 3). */}
+          <div className="origin-left max-[419px]:scale-[0.84]">
             <Wordmark />
           </div>
           {/* A place, not a headline: muted, small, its tap target the full 44 px (the hub's Up next stays the first thing seen). */}
@@ -137,7 +137,7 @@ export function TopBar({ me, onProfile, bell, couch, onStart }: { me: { id: stri
             (Home's "+ Add a show or team" teaches + as add); quiet, never yellow, no dot or count (joining is never due). */}
         {onStart && (
           <button type="button" data-top-start onClick={onStart} className="nd-press flex h-11 items-center rounded-[3px] pr-1">
-            <span className="flex h-9 items-center rounded-[3px] px-3 text-[15px] font-bold outline-1 -outline-offset-1 outline-edge">Games</span>
+            <span className="flex h-9 items-center rounded-[3px] px-2.5 text-[15px] font-bold outline-1 -outline-offset-1 outline-edge">Games</span>
           </button>
         )}
         {bell}

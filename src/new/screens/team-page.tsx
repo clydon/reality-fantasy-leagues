@@ -457,7 +457,8 @@ const PlayHead = ({ children, first = false }: { children: string; first?: boole
 function TeamPlay({ league, s, live, next, left, onStart, onReady }: { league: string; s: TeamSchedule; live: Game | null; next: Game | null; left: number; onStart: (w: StartWhen) => void; onReady: () => void }) {
   const nav = useNav();
   const now = useNow();
-  const couch = useCurrentCouch(useHome().data);
+  const homeQ = useHome();
+  const couch = useCurrentCouch(homeQ.data);
   const nextWho = useWhoWins(next ? league : null, next?.id ?? null);
   const liveWho = useWhoWins(live ? league : null, live?.id ?? null);
   const liveScore = useGameScore(live ? { ...asRow(live), league } : null);
@@ -465,7 +466,8 @@ function TeamPlay({ league, s, live, next, left, onStart, onReady }: { league: s
   const cg = useCouchGames(couch?.id ?? null, !!couch && !!next);
   const team = { id: s.team.id, short: s.team.short };
   const open = (m: FindMatchup) => nav.push(paths.matchup(m.league, m.event));
-  const loading = !nextWho.ready || !liveWho.ready || (!!couch && !!next && cg.isLoading);
+  // Which couch you're on is Home's read: until it's in, nothing here is known (the slow filmstrip: ready too early, then the rows came).
+  const loading = !homeQ.data || !nextWho.ready || !liveWho.ready || (!!couch && !!next && cg.isLoading);
   useEffect(() => {
     if (!loading) onReady();
   }, [loading, onReady]);
