@@ -10595,6 +10595,12 @@ class GhostLogic {
     const lj = GhostLogic.lateJoinOf(state, playerId);
     return !!(lj && lj.catchingUp);
   }
+  // A late joiner none of whose episodes has results yet (they joined live, from the next one): they haven't played, so leaving
+  // takes their seat whole, as a catching-up one's goes (backstage-members.ts freeSeat; the join's Undo, BACKLOG 558).
+  static yetToPlay(state, playerId){
+    const lj = GhostLogic.lateJoinOf(state, playerId);
+    return !!lj && Number.isInteger(lj.startEpisode) && lj.startEpisode > SpoilerLogic.latestWithResults(state);
+  }
   // Whether they still have to pick a start episode (and draft) before they can play.
   static needsStart(state, playerId){
     const lj = GhostLogic.lateJoinOf(state, playerId);

@@ -1,20 +1,23 @@
 "use client";
 
-import { useRef, useState } from "react";
-import { Check, ChevronLeft, KeyRound, Play, RotateCcw } from "lucide-react";
-import { couches, useAfterCouch, useJoinOptions, type CatchUpReveal, type GameView, type JoinGame } from "../data";
+import { useLayoutEffect, useRef, useState } from "react";
+import { Check, ChevronLeft, EyeOff, KeyRound, Play, RotateCcw } from "lucide-react";
+import { couches, gameAdmin, useAfterCouch, useJoinOptions, type CatchUpReveal, type GameView, type JoinGame } from "../data";
 import { kindOf, spanName } from "@/lib/game/spans";
 import { epName } from "@/lib/game/show-words";
 import { gameColour } from "../games";
 import { useNav } from "../nav";
 import { paths } from "../routes";
 import type { ShowData } from "../screens/show-space";
+import { useMe } from "../session";
+import { Avatar } from "../ui/bars";
 import { Btn, BtnLink } from "../ui/parts";
 import { Sheet } from "../ui/sheet";
 import { toast } from "../ui/toast";
 import { Face } from "../show/parts";
 import { faceIn, first, openMoves } from "../show/moves";
 import { playsNextLine, RevealAsk } from "../show/reveal-ask";
+import { placeChips, type RulerChip } from "../show/ruler-chips";
 
 // Joining a game on the couch (docs/PLAN-new-design.md step 9; the mock's round2.js joinRoute, catchupSheet, catchupStrip
 // and catchupStep): each game says who may join it (anyone on the couch, ask first, or nobody new), a game underway asks
@@ -166,89 +169,281 @@ export function JoinGameRow({ couchId, g, strong, onJoin }: { couchId: string; g
  *  says the same: night.tsx quickName); any other by its kind. */
 const joinName = (g: JoinGame) => (g.span && g.span.from === g.span.to ? kindOf(g.name).replace(/[\s·]*\b(ep|episode)\s*\d+$/i, "") : g.gameName);
 
-/** What joining gets you, in the game's own words: a sports game speaks of games and kickoffs (BACKLOG 254 o), a show's of episodes. */
-function joinWhat(game: JoinGame): string {
-  if (game.teamSize) return "You'll draft with everyone when the draft starts.";
-  const one = !!game.span && game.span.from === game.span.to;
-  if (game.sport) {
-    if (!one) return "You're in from the next game.";
-    const at = game.kickoff ? new Date(game.kickoff) : null;
-    const when = at ? ` ${at.toLocaleDateString([], { weekday: "short" })} ${at.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}` : "";
-    return `It covers one game${when ? `,${when}` : ""}: make your pick before it starts.`;
-  }
-  return one ? `It plays Episode ${game.span!.from} only: make your pick before you watch it.` : "You're in from the next episode.";
+/** "Ep 6", or a sport's "game 6" (BACKLOG 254 o: a sport speaks of games, not episodes). */
+const epShort = (g: JoinGame, n: number) => (g.sport ? `game ${n}` : `Ep ${n}`);
+/** Episodes as a run: "Ep 5", "Ep 3–5". */
+const epRun = (g: JoinGame, a: number, b: number) => (a === b ? epShort(g, a) : `${epShort(g, a)}–${b}`);
+
+/** What a game that takes nobody new says, short (the game's rule, or whoever closed it). */
+function closedWords(g: JoinGame): string {
+  if (g.lockedDown) return "Locked for the season";
+  if (g.ownPace && !g.shared && g.teamSize > 0 && g.draftStarted) return "Closed once the draft started";
+  return g.runners[0] ? `${g.runners[0]} closed it to new players` : "Closed to new players";
 }
 
-/** The episodes aired so far, in words: "Episode 1 has aired", "Episodes 1 to 4 have aired". */
-const airedWords = (n: number) => (n === 1 ? "Episode 1 has aired" : `Episodes 1 to ${n} have aired`);
+type RulerPerson = { userId: string | null; name: string; bot?: boolean; week?: number | null };
+
+/** The players, each face with their first name (a face never stands alone): five, then "+n". */
+function PlayingRow({ people }: { people: RulerPerson[] }) {
+  if (!people.length) return null;
+  const shown = people.slice(0, people.length > 5 ? 4 : 5);
+  return (
+    <div data-join-playing className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+      <span className="text-[13px] text-muted-foreground">Playing</span>
+      {shown.map((p, i) => (
+        <span key={`${p.userId ?? p.name}-${i}`} className="flex items-center gap-1.5">
+          <Avatar id={p.userId ?? `bot-${p.name}`} name={p.name} size={22} bot={p.bot} />
+          <span className="text-[14px] font-semibold">{p.name.split(" ")[0]}</span>
+        </span>
+      ))}
+      {people.length > shown.length && <span className="type-num text-[14px] text-muted-foreground">+{people.length - shown.length}</span>}
+    </div>
+  );
+}
 
 /**
- * Join a game: before it's started, one tap; underway, where you start (the mock's catchupSheet) and then your team
- * from who's left. Joined: the show it's on.
+ * The season as the join's ruler, its marks Tonight's (progress.tsx Ruler: one meaning each): solid up to your face (watched), dashed
+ * bright from it to the latest out (out, not watched: what a start further on would show you), the next one an outlined chip. Your
+ * face ringed over your mark (a filled chip under it); the players' over where they are (in a game played together, the next one).
  */
-export function JoinGameSheet({ couchId, game, onOpenChange }: { couchId: string; game: JoinGame | null; onOpenChange: (o: boolean) => void }) {
+function JoinRuler({ latest, mark, next, me, groups }: { latest: number; mark: number; next: number; me: { id: string; name: string }; groups: { at: number; people: RulerPerson[] }[] }) {
+  const box = useRef<HTMLSpanElement>(null);
+  const [width, setWidth] = useState(0);
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    setWidth(el.offsetWidth);
+    const ro = new ResizeObserver(() => setWidth(el.offsetWidth));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const total = Math.max(1, next);
+  const at = (n: number) => n / total;
+  const FACE = 22;
+  const stackW = (k: number) => FACE + (Math.min(k, 3) - 1) * 16 + (k > 3 ? 16 : 0);
+  // Your face and each group's stand clear of each other (ruler-chips.ts placeChips), each on its tick or as near as room allows.
+  const chips: RulerChip[] = [
+    { n: -1, x: Math.max(FACE / 2, at(mark) * width), w: FACE + 4, early: true },
+    ...groups.map((g) => ({ n: g.at, x: at(g.at) * width, w: stackW(g.people.length), early: true })),
+  ];
+  const place = placeChips(chips, width, 4);
+  // Numbers: every tick on a short season; on a long one the first, yours and the next (a plain number too near a chip goes).
+  const chipped = new Set([mark, next].filter((n) => n > 0));
+  const labels = Array.from({ length: total }, (_, i) => i + 1).filter((n) => total <= 10 || n === 1 || chipped.has(n));
+  const gap = width ? width / total : 99;
+  const shown = labels.filter((n) => chipped.has(n) || [...chipped].every((c) => Math.abs(c - n) * gap >= 24));
+  const top = FACE + 8;
+  return (
+    <span ref={box} data-join-ruler className="relative block" style={{ height: top + 26 }} aria-hidden>
+      <span className="absolute inset-x-0 h-[3px] rounded-full bg-foreground/20" style={{ top }} />
+      <span className="absolute left-0 h-[3px] rounded-full bg-foreground/85" style={{ top, width: `${at(Math.min(mark, latest)) * 100}%` }} />
+      {mark < latest && (
+        <span data-join-ruler-out className="absolute h-0 border-t-[3px] border-dashed border-foreground" style={{ top, left: `${at(mark) * 100}%`, width: `${(at(latest) - at(mark)) * 100}%` }} />
+      )}
+      {Array.from({ length: total }, (_, i) => i + 1).map((n) => (
+        <span key={n} className="absolute -translate-x-1/2" style={{ left: `${at(n) * 100}%`, top: top - 4 }}>
+          <i className={`mx-auto block h-[11px] w-px ${n <= latest ? "bg-foreground/85" : "bg-foreground/55"}`} />
+          {shown.includes(n) &&
+            (chipped.has(n) ? (
+              <small
+                data-join-ruler-chip={n === mark ? "you" : "next"}
+                className={`type-num mt-0.5 block min-w-[19px] rounded-[3px] px-[3px] py-[2px] text-center text-[11px] font-extrabold leading-none ${
+                  n === mark ? "bg-foreground text-background" : "text-foreground outline-[1.5px] -outline-offset-[1.5px] outline-foreground"
+                }`}
+              >
+                {n}
+              </small>
+            ) : (
+              <small className={`type-num mt-0.5 block text-center text-[11px] leading-none ${n > mark && n <= latest ? "font-bold text-foreground" : "text-muted-foreground"}`}>{n}</small>
+            ))}
+        </span>
+      ))}
+      {width > 0 && (
+        <>
+          <span data-join-ruler-you className="absolute top-0 -translate-x-1/2 rounded-[3px] outline-2 outline-offset-1 outline-foreground" style={{ left: place.at.get(-1) ?? 0 }}>
+            <Avatar id={me.id} name={me.name} size={FACE} />
+          </span>
+          {groups.map((g) => {
+            const shownPeople = g.people.slice(0, g.people.length > 3 ? 2 : 3);
+            return (
+              <span key={g.at} data-join-ruler-at={g.at} className="absolute top-0 flex -translate-x-1/2" style={{ left: place.at.get(g.at) ?? 0 }}>
+                {shownPeople.map((p, i) => (
+                  <span key={`${p.userId ?? p.name}-${i}`} className={`rounded-[3px] ${i ? "-ml-1.5" : ""}`} style={{ boxShadow: "0 0 0 2px var(--card)" }}>
+                    <Avatar id={p.userId ?? `bot-${p.name}`} name={p.name} size={FACE} bot={p.bot} />
+                  </span>
+                ))}
+                {g.people.length > shownPeople.length && (
+                  <span className="type-num -ml-1.5 grid place-items-center rounded-[3px] bg-secondary px-1 text-[11px]" style={{ height: FACE, minWidth: FACE, boxShadow: "0 0 0 2px var(--card)" }}>
+                    +{g.people.length - shownPeople.length}
+                  </span>
+                )}
+              </span>
+            );
+          })}
+        </>
+      )}
+    </span>
+  );
+}
+
+/** One way in: its words are its outcome ("Start at Ep 6"); the likely one holds the yellow; a tag when it would show you more. */
+function StartButton({ data, icon: Icon, label, must, tag, disabled, onClick }: { data: string; icon: typeof Play; label: string; must: boolean; tag?: string | null; disabled?: boolean; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      data-start={data}
+      disabled={disabled}
+      onClick={onClick}
+      className={`nd-press flex min-h-[56px] w-full items-center gap-3 rounded-[3px] px-4 text-left disabled:opacity-60 ${must ? "bg-chyron text-chyron-foreground" : "bg-card outline-1 -outline-offset-1 outline-input"}`}
+    >
+      <Icon className="size-5 flex-none" strokeWidth={2.4} aria-hidden />
+      <b className="type-caption min-w-0 flex-1 truncate text-[20px] leading-none">{label}</b>
+      {tag && (
+        <span data-start-tag className="type-caption flex flex-none items-center gap-1 rounded-[2px] bg-quiet-tag px-1.5 py-1 text-[11px] tracking-[0.05em] text-quiet-tag-foreground">
+          <EyeOff className="size-3.5" aria-hidden />
+          {tag}
+        </span>
+      )}
+    </button>
+  );
+}
+
+/**
+ * Joining a show game (BACKLOG 558; docs/design-round/join-shape.md), the one part every door shows: in place on the game's page (a
+ * watcher's Join tab) and as the body of the sheet the other doors open. Who's playing, the season as a ruler (where you are, where
+ * they are), then the ways in, each a button whose words are its outcome ("Start at Ep 6", "Catch up from Ep 1"), then your team
+ * where the game has one. A join with nothing left to pick happens on the tap and says so, with Undo (the seat goes back out whole).
+ * Ask first: Ask whoever runs it; asked, take it back. `onJoined`: after a join (the sheet closes); `inPlace`: on the game's page,
+ * which a live join leaves you on.
+ */
+export function JoinStart({ couchId, game, inPlace, onJoined }: { couchId: string; game: JoinGame; inPlace?: boolean; onJoined?: () => void }) {
+  const me = useMe();
   const [start, setStart] = useState<number | null>(null);
   const [team, setTeam] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
-  const opts = useJoinOptions(couchId, game?.leagueId ?? null, start);
+  const inFlight = useRef(false);
+  const opts = useJoinOptions(couchId, game.leagueId, start);
   const after = useAfterCouch();
   const nav = useNav();
-  // Closed: the next game starts from where you start.
-  const openChange = (o: boolean) => {
-    if (!o) {
-      setStart(null);
-      setTeam([]);
-    }
-    onOpenChange(o);
-  };
-  const o = opts.data;
-  const need = o && o.start === start ? Math.min(o.team, o.pool.length) : 0;
-  // A game whose teams came out of a hat deals yours as you join (step A11 part 5c of docs/PLAN-start-a-game-gpt.md): nothing to pick.
-  const pick = !!o && o.team > 0 && !o.dealt;
-  const picking = !!game && start !== null && !!o && o.start === start && pick;
+  const runner = game.runners[0] ?? "whoever runs it";
+  const o = opts.data && opts.data.game.leagueId === game.leagueId ? opts.data : null;
+  const canJoin = game.mode === "open" || (game.mode === "ask" && !!game.you?.letIn);
 
-  const join = async (s: number | null, picks: string[]) => {
-    if (!game || busy) return;
+  // One tap does one thing (human guards: a ref, not only state).
+  const run = async (fn: () => Promise<void>) => {
+    if (inFlight.current) return;
+    inFlight.current = true;
     setBusy(true);
     try {
-      const r = await couches.joinGame(couchId, game.leagueId, { start: s, team: picks });
-      await after();
-      openChange(false);
-      toast(r.catchingUp ? `You're in. Catch-up starts at Episode ${r.start}.` : `You're in ${joinName(game)}.`);
-      if (r.seasonId) nav.push(game.sport ? paths.gamePage(r.seasonId, game.leagueId) : paths.show(r.seasonId));
+      await fn();
     } catch (e) {
-      toast.quiet((e as Error).message);
+      toast.quiet((e as Error).message || "That didn't go through. Try again.");
     } finally {
+      inFlight.current = false;
       setBusy(false);
     }
   };
+  // Undo a join: out again as before it (the seat goes whole: it hasn't played; an ask-first game's let-in stands again).
+  const unjoin = (seasonId: string) =>
+    run(async () => {
+      await gameAdmin.leave(seasonId, couchId, false, game.leagueId);
+      await after();
+      toast("Undone · you're not playing", { quiet: true });
+    });
+  const join = (s: number | null, picks: string[]) =>
+    run(async () => {
+      const r = await couches.joinGame(couchId, game.leagueId, { start: s, team: picks });
+      await after();
+      setStart(null);
+      setTeam([]);
+      onJoined?.();
+      const said = r.catchingUp ? `You're in · catching up from ${epShort(game, r.start ?? 1)}` : r.start ? `You're in · from ${epShort(game, r.start)}` : "You're in";
+      toast(said, { undo: r.seasonId ? () => void unjoin(r.seasonId!) : undefined, ms: 10_000 });
+      // Catching up runs on the show's Tonight; joined live, your game's page (where you are already, in place).
+      if (!r.seasonId) return;
+      if (r.catchingUp && !game.sport) nav.push(paths.show(r.seasonId));
+      else if (!inPlace) nav.push(paths.gamePage(r.seasonId, game.leagueId));
+    });
 
-  const behind = o?.seen !== null && o?.seen !== undefined && game ? o.seen < game.latest : false;
-  return (
-    <Sheet
-      open={!!game}
-      onOpenChange={openChange}
-      title={picking ? "Pick your team" : game ? `Join ${joinName(game)}` : "Join"}
-      subtitle={
-        !game
-          ? undefined
-          : picking
-            ? `${need} ${need === 1 ? "castaway" : "castaways"} · from who's still in${game.shared ? "" : " nobody has"} before Episode ${start}`
-            : game.ownPace
-              ? `${game.name} · one episode at a time`
-              : game.underway
-                ? `${airedWords(game.latest)}. How do you want to start?`
-                : `${game.name} · ${game.players} playing`
-      }
-    >
-      {!game || !o ? (
-        <div aria-busy className="h-40 animate-pulse rounded-[3px] bg-background" />
-      ) : picking ? (
-        <div data-team-pick>
-          <button type="button" onClick={() => setStart(null)} className="mb-2 flex items-center gap-1 text-[14px] font-semibold text-muted-foreground">
-            <ChevronLeft className="size-4" aria-hidden />
-            Where you start
+  if (game.you?.playing) return null;
+  if (game.mode === "locked")
+    return (
+      <p data-join-closed className="flex items-center gap-2 text-[15px] font-semibold text-muted-foreground">
+        <KeyRound className="size-4" aria-hidden />
+        {closedWords(game)}
+      </p>
+    );
+
+  const people: RulerPerson[] = o?.playing ?? game.faces.map((f) => ({ userId: f.userId, name: f.name }));
+  if (!canJoin)
+    return (
+      <div data-join-ask className="flex flex-col gap-4">
+        <PlayingRow people={people} />
+        {game.you?.asked ? (
+          <div className="flex items-center gap-3">
+            <span data-asked className="flex h-[52px] flex-1 items-center gap-2 rounded-[3px] bg-secondary px-4 text-[15px] font-bold text-muted-foreground">
+              <Check className="size-4 text-good" strokeWidth={3} aria-hidden />
+              Asked {runner}
+            </span>
+            <button
+              type="button"
+              data-ask-takeback
+              disabled={busy}
+              className="nd-press relative inline-flex h-8 flex-none items-center rounded-[2px] px-2.5 text-[12.5px] font-bold uppercase italic tracking-[0.03em] outline-1 -outline-offset-1 outline-edge after:absolute after:-inset-1.5 disabled:opacity-50"
+              onClick={() =>
+                run(async () => {
+                  await couches.withdraw(couchId, game.leagueId);
+                  await after();
+                  toast("Request taken back", { quiet: true });
+                })
+              }
+            >
+              Take back
+            </button>
+          </div>
+        ) : (
+          <Btn
+            tone="must"
+            wide
+            data-ask-button
+            disabled={busy}
+            onClick={() =>
+              run(async () => {
+                await couches.ask(couchId, game.leagueId);
+                await after();
+                toast(`Asked ${runner}`);
+              })
+            }
+          >
+            Ask {runner}
+          </Btn>
+        )}
+      </div>
+    );
+
+  // A first view never guesses: until the game's ways in are read, their place is held, wordless.
+  if (!o) return <div aria-busy data-join-loading className="h-[178px] animate-pulse rounded-[3px] bg-secondary" />;
+
+  const need = o.start === start ? Math.min(o.team, o.pool.length) : 0;
+  // A game whose teams came out of a hat deals yours as you join (step A11 part 5c of docs/PLAN-start-a-game-gpt.md): nothing to pick.
+  const pick = o.team > 0 && !o.dealt;
+  const choose = (s: number) => (pick ? setStart(s) : join(s, []));
+
+  if (start !== null && pick)
+    return (
+      <div data-team-pick>
+        <div className="mb-3 flex items-center gap-2">
+          <button type="button" data-join-back onClick={() => (setStart(null), setTeam([]))} className="nd-press -ml-1 flex h-11 items-center gap-0.5 pr-2 text-[14px] font-semibold text-muted-foreground">
+            <ChevronLeft className="size-5" aria-hidden />
+            Back
           </button>
+          <b className="type-caption flex-1 text-right text-[22px] leading-none">
+            Pick {o.team} <span className="text-muted-foreground">· from {epShort(game, start)}</span>
+          </b>
+        </div>
+        {o.start !== start ? (
+          <div aria-busy className="h-[240px] animate-pulse rounded-[3px] bg-secondary" />
+        ) : (
           <div className="grid grid-cols-4 gap-2">
             {o.pool.map((c) => {
               const on = team.includes(c.id);
@@ -258,134 +453,92 @@ export function JoinGameSheet({ couchId, game, onOpenChange }: { couchId: string
                   type="button"
                   data-castaway={c.id}
                   aria-pressed={on}
+                  aria-label={on ? `${c.name}: on your team. Tap to take off` : c.name}
                   onClick={() => setTeam(on ? team.filter((x) => x !== c.id) : team.length < need ? [...team, c.id] : team)}
-                  className={`relative overflow-hidden rounded-[3px] bg-plate text-left text-plate-foreground ${on ? "shadow-[0_0_0_3px_var(--good)]" : ""}`}
+                  className={`nd-press relative overflow-hidden rounded-[3px] bg-plate text-left text-plate-foreground ${on ? "shadow-[0_0_0_2px_var(--card),0_0_0_4.5px_var(--foreground)]" : ""}`}
                 >
-                  <Face src={c.photo} name={c.name} className="aspect-[4/4.2] w-full text-[28px]" />
+                  <span className="relative block">
+                    <Face src={c.photo} name={c.name} className="aspect-[4/4.2] w-full text-[28px]" />
+                    {/* The tribe's colour along the photo's foot (DESIGN.md, the cast's photos). */}
+                    {c.tribe?.colour && <i aria-hidden className="absolute inset-x-0 bottom-0 h-[3px]" style={{ background: c.tribe.colour }} />}
+                  </span>
                   {on && (
-                    <span className="absolute right-1 top-1 grid size-6 place-items-center rounded-full bg-good text-good-foreground">
+                    <span className="absolute right-1 top-1 grid size-6 place-items-center rounded-full bg-foreground text-background">
                       <Check className="size-3.5" strokeWidth={3} aria-hidden />
                     </span>
                   )}
-                  <span className="block px-1.5 pb-1.5 pt-1">
-                    <b className="type-caption block truncate text-[14px]">{first(c.name)}</b>
-                    <small className="block truncate text-[11px] text-plate-muted">{c.tribe?.name ?? "Still in"}</small>
-                  </span>
+                  <b className="type-caption block truncate px-1.5 pb-1.5 pt-1 text-[14px]">{first(c.name)}</b>
                 </button>
               );
             })}
           </div>
-          <Btn tone="must" wide className="sticky bottom-0 mt-4" data-join-confirm disabled={busy || team.length !== need} onClick={() => join(start, team)}>
-            {busy ? "Joining…" : team.length === need ? `Join with these ${need}` : `Pick ${need - team.length} more`}
-          </Btn>
-        </div>
-      ) : game.ownPace && o.starts ? (
-        // A game at your own pace (docs/PLAN-own-pace-games.md): you start where you are; nothing to choose.
-        <div data-join-pace={o.starts.live} className="flex flex-col gap-3">
-          <div className="flex flex-col gap-1 rounded-[4px] bg-plate p-3.5 text-plate-foreground shadow-plate">
-            <b className="type-caption text-[28px] leading-none">You start at Episode {o.starts.live}</b>
-            <span className="text-[14px] leading-snug text-plate-muted">
-              {(o.seen ?? 0) >= o.starts.live - 1
-                ? o.starts.live > 1
-                  ? `You've seen up to Episode ${o.starts.live - 1}.`
-                  : "You haven't watched any yet."
-                : `The game starts at Episode ${o.starts.live}.`}{" "}
-              {o.drafts
-                ? "You'll draft your team together with everyone, then play one episode at a time."
-                : `${game.teamSize ? "Pick your team, then pick" : "Pick"} before each episode, reveal after you've watched.`}
-            </span>
-          </div>
-          {!!o.playing?.length && (
-            <div data-join-playing>
-              <b className="text-[15px] font-semibold">Who&rsquo;s playing</b>
-              <ul className="mt-1">
-                {o.playing.map((p) => (
-                  <li key={p.name} className="flex min-h-11 items-center gap-2 border-b border-border py-1.5 last:border-b-0">
-                    <span className="min-w-0 flex-1 truncate text-[15px] font-semibold">
-                      {p.name}
-                      {p.bot && <span className="ml-1.5 rounded-[2px] bg-secondary px-1.5 py-px align-middle text-[10px] font-bold uppercase tracking-[0.06em] text-muted-foreground">Computer</span>}
-                    </span>
-                    <span className="text-[13px] font-semibold text-muted-foreground">{p.bot ? "Keeps pace" : p.week !== null ? `On ${game.sport ? "game" : "Episode"} ${p.week}` : "Finished"}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-          <Btn tone="must" wide data-join-confirm disabled={busy} onClick={() => (pick ? setStart(o.starts!.live) : join(o.starts!.live, []))}>
-            {busy ? "Joining…" : "Join"}
-          </Btn>
-        </div>
-      ) : !o.starts ? (
-        <div data-join-simple>
-          <p className="text-[15px] leading-snug">{joinWhat(game)}</p>
-          <Btn tone="must" wide className="mt-4" data-join-confirm disabled={busy} onClick={() => join(null, [])}>
-            {busy ? "Joining…" : `Join ${joinName(game)}`}
-          </Btn>
-        </div>
-      ) : (
-        <div data-join-starts>
-          <StartChoice
+        )}
+        <Btn tone="must" wide className="sticky bottom-3 mt-4" data-join-confirm disabled={busy || !need || team.length !== need} onClick={() => join(start, team)}>
+          {busy ? "Joining…" : team.length === need ? `Join with these ${need}` : `Pick ${need - team.length} more`}
+        </Btn>
+      </div>
+    );
+
+  const latest = game.latest;
+  const mark = o.seen ?? latest;
+  const behind = mark < latest;
+  // Where the players stand: each where they are at their own pace (a computer player keeps pace), else all at the next one.
+  const groups: { at: number; people: RulerPerson[] }[] = [];
+  for (const p of people) {
+    const ep = Math.min(latest + 1, p.week ?? latest + 1);
+    const g = groups.find((x) => x.at === ep);
+    if (g) g.people.push(p);
+    else groups.push({ at: ep, people: [p] });
+  }
+  return (
+    <div data-join-start className="flex flex-col gap-4">
+      <PlayingRow people={people} />
+      {game.underway && !game.sport && <JoinRuler latest={latest} mark={Math.min(mark, latest)} next={latest + 1} me={me} groups={groups} />}
+      <div className="flex flex-col gap-2">
+        {!o.starts ? (
+          <StartButton
+            data="join"
             icon={Play}
-            data="live"
-            title={`Start from Episode ${o.starts.live}`}
-            line={game.teamSize ? "Pick your team from who's still in, and play from this week." : "Make your first pick now. Your streak starts this week."}
-            warn={behind ? `You're on Episode ${o.seen}: this shows who's still in after Episode ${game.latest}.` : null}
+            label={game.span && game.span.from === game.span.to && !game.sport ? `Join for ${epShort(game, game.span.from)}` : "Join"}
+            must
             disabled={busy}
-            onClick={() => (pick ? setStart(o.starts!.live) : join(o.starts!.live, []))}
+            onClick={() => join(null, [])}
           />
-          {o.starts.catchUp !== null && (
-            <>
-              <StartChoice
-                icon={RotateCcw}
+        ) : (
+          <>
+            <StartButton
+              data="live"
+              icon={Play}
+              label={game.sport ? "Start with the next game" : `Start at ${epShort(game, o.starts.live)}`}
+              must={!(behind && o.starts.catchUp !== null)}
+              // Behind, a start further on shows who's still in after the latest: it spoils the stretch you haven't watched.
+              tag={behind && !game.ownPace && o.starts.live > mark + 1 ? `Spoils ${epRun(game, mark + 1, latest)}` : null}
+              disabled={busy}
+              onClick={() => choose(o.starts!.live)}
+            />
+            {o.starts.catchUp !== null && (
+              <StartButton
                 data="catchup"
-                title={`Catch up from Episode ${o.starts.catchUp}`}
-                line="Pick for each episode you've missed, then reveal it, one at a time. Spoiler-free, on your schedule."
+                icon={RotateCcw}
+                label={game.sport ? "Catch up from the first game" : `Catch up from ${epShort(game, o.starts.catchUp)}`}
+                must={behind}
                 disabled={busy}
-                onClick={() => (pick ? setStart(o.starts!.catchUp) : join(o.starts!.catchUp, []))}
+                onClick={() => choose(o.starts!.catchUp!)}
               />
-              <p className="mt-2.5 text-[13px] leading-snug text-muted-foreground">Catching up runs on the honor system: pick before you&rsquo;ve seen it. It&rsquo;s for fun; nobody&rsquo;s checking.</p>
-            </>
-          )}
-        </div>
-      )}
-    </Sheet>
+            )}
+          </>
+        )}
+      </div>
+    </div>
   );
 }
 
-function StartChoice({
-  icon: Icon,
-  data,
-  title,
-  line,
-  warn,
-  disabled,
-  onClick,
-}: {
-  icon: typeof Play;
-  data: string;
-  title: string;
-  line: string;
-  warn?: string | null;
-  disabled?: boolean;
-  onClick: () => void;
-}) {
+/** Join a game from a door that isn't a sheet already (Tonight, the couch's page, the invite page, a league's games): the same part. */
+export function JoinGameSheet({ couchId, game, onOpenChange }: { couchId: string; game: JoinGame | null; onOpenChange: (o: boolean) => void }) {
   return (
-    <button
-      type="button"
-      data-start={data}
-      disabled={disabled}
-      onClick={onClick}
-      className="nd-press mb-2.5 flex w-full items-start gap-3.5 rounded-[3px] bg-background p-3.5 text-left outline-1 -outline-offset-1 outline-input"
-    >
-      <span className="grid size-12 flex-none place-items-center rounded-[3px] bg-secondary">
-        <Icon className="size-6" aria-hidden />
-      </span>
-      <span className="min-w-0 flex-1">
-        <b className="block text-[17px] font-semibold">{title}</b>
-        <small className="mt-0.5 block text-[14px] leading-snug text-muted-foreground">{line}</small>
-        {warn && <small className="mt-1.5 block text-[13px] leading-snug text-chyron-line">{warn}</small>}
-      </span>
-    </button>
+    <Sheet open={!!game} onOpenChange={onOpenChange} title={game ? `Join ${joinName(game)}` : "Join"}>
+      {game && <JoinStart key={game.leagueId} couchId={couchId} game={game} onJoined={() => onOpenChange(false)} />}
+    </Sheet>
   );
 }
 

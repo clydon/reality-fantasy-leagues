@@ -464,6 +464,8 @@ declare const StateLogic: {
     isGhost(p: Player | null | undefined): boolean;
     lateJoinOf(state: LeagueState, playerId: string | null | undefined): LateJoin | null;
     isCatchingUp(state: LeagueState, playerId: string | null | undefined): boolean;
+    /** A late joiner none of whose episodes has results yet: leaving takes their seat whole (the join's Undo). */
+    yetToPlay(state: LeagueState, playerId: string | null | undefined): boolean;
     /** Still has to choose a start episode (and draft) before playing. */
     needsStart(state: LeagueState, playerId: string | null | undefined): boolean;
     /** Where their own season starts; null while the league waits for its phase (step A3). */

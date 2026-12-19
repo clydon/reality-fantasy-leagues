@@ -153,7 +153,9 @@ export async function freeSeat(s: LeagueState, client: PoolClient, leagueId: str
   // kept, disabled, so the seat in each stage stays the same one and the account gets it back on its return (stages.ts seatStage).
   // A late joiner still catching up (GhostLogic, docs/PLAN-late-joiners.md) was never in anyone's game yet, so their seat goes whole,
   // as it would before a draft, rather than staying in the standings unplayed (the user, 2026-10-31).
-  const catchingUp = !!seat && StateLogic.GhostLogic.isCatchingUp(s, seat.id);
+  // So does one who joined live and has no episode with results yet (GhostLogic.yetToPlay): the join's Undo takes them back out whole.
+  // Not in a game in stages, whose seat stays the one seat in every stage (above).
+  const catchingUp = !!seat && (StateLogic.GhostLogic.isCatchingUp(s, seat.id) || (!StateLogic.StageLogic.on(s) && StateLogic.GhostLogic.yetToPlay(s, seat.id)));
   const removed = catchingUp || (StateLogic.StageLogic.on(s) ? !(await stagesBegun(client, leagueId)) : !s.draftPicksMade);
   if (!seat) return removed;
   if (removed) {
@@ -189,6 +191,12 @@ export async function takeOut(
       const shared = !!seat && rows.some((r) => r.player_id === seat.id && r.user_id !== userId);
       const removed = await freeSeat(s, client, leagueId, seat, userId);
       await client.query("DELETE FROM league_memberships WHERE league_id = $1 AND user_id = $2", [leagueId, userId]);
+      // Leaving a seat that went whole (never played) leaves an ask-first game's let-in standing again, as before the join (its Undo).
+      if (removed && spec.actor === userId)
+        await client.query(
+          "UPDATE game_join_requests SET outcome = 'let-in' WHERE id = (SELECT id FROM game_join_requests WHERE league_id = $1 AND user_id = $2 AND outcome = 'joined' ORDER BY decided_at DESC LIMIT 1)",
+          [leagueId, userId]
+        );
       undo = { type: "member", userId, playerId: me.player_id ?? "", name: seat?.formerName ?? seat?.name ?? "someone", role: me.role, seen: me.results_seen_through, removed, ...(shared ? { shared: true } : {}) };
       await spec.inside?.(client, undo);
     },
@@ -221,6 +229,13 @@ export interface OutPreview {
   problem: string | null;
 }
 
+/** Whether `userId`'s seat in a game (not in stages) joined late and has no episode with results yet (GhostLogic.yetToPlay). */
+async function yetToPlay(leagueId: string, userId: string): Promise<boolean> {
+  const { rows } = await pool.query("SELECT player_id FROM league_memberships WHERE league_id = $1 AND user_id = $2", [leagueId, userId]);
+  const s = rows[0]?.player_id ? (await leagueStates([leagueId])).get(leagueId) : null;
+  return !!s && !StateLogic.StageLogic.on(s) && StateLogic.GhostLogic.yetToPlay(s, rows[0].player_id);
+}
+
 export async function outPreview(here: Game[], userId: string): Promise<OutPreview> {
   const theirs = await theirLeagues(userId, here.map((g) => g.leagueId));
   const games = here.filter((g) => theirs.has(g.leagueId));
@@ -238,8 +253,9 @@ export async function outPreview(here: Game[], userId: string): Promise<OutPrevi
          FROM leagues l WHERE l.id = $1`,
       [g.leagueId, userId]
     );
-    // A late joiner still catching up goes whole, as freeSeat lets them.
+    // A late joiner still catching up goes whole, as freeSeat lets them; so does one who hasn't played an episode yet.
     if (st[0]?.catching) continue;
+    if (await yetToPlay(g.leagueId, userId)) continue;
     if (st[0]?.made) drafted = true;
     // A game in stages (step A12 part 4c) keeps the seat once any stage has begun, as freeSeat does.
     else if (st[0]?.staged && (await stagesBegun(pool, g.leagueId))) drafted = true;

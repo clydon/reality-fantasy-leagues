@@ -20,7 +20,7 @@ import { teamKeyOf } from "@/lib/sports/team-badge";
 import { useNow } from "../sports/scores";
 import { MatchupRows } from "../sports/matchup-row";
 import { Faces } from "../ui/bars";
-import { JoinGameSheet, joinable } from "./join-game";
+import { joinable } from "./join-game";
 import { playName } from "@/lib/sports/play-name";
 
 // Start a game (docs/PLAN-start-a-game-redo.md B1: the bold gallery, gallery-bold/, for every start), opened from anywhere signed in
@@ -340,15 +340,14 @@ function ToNextGame({ league, team, onNone }: { league: string; team: { id: stri
 /**
  * Join in (the redesign's piece 3, docs/design-round/piece3-intent.md 3a and 4; PFD R7): what the couch is playing that takes you,
  * above starting a new one. Shows first, each under its own art; then the matchups with a couch game on them (one form: piece 2's row,
- * the couch's faces on the side each took), three and the rest a tap away; then longer games. Every row opens: a show game its join
- * sheet, a matchup its screen (a team there is the pick), a longer game its page. Nothing here picks, and nothing is yellow.
+ * the couch's faces on the side each took), three and the rest a tap away; then longer games. Every row opens: a show game its page
+ * (where you join it in place), a matchup its screen (a team there is the pick), a longer game its page. Nothing here picks, and nothing is yellow.
  */
 function JoinIn({ couchId, onListed, onReady }: { couchId: string; onListed: (events: Set<string>) => void; onReady: () => void }) {
   const nav = useNav();
   const cg = useCouchGames(couchId, true, { calls: true });
   const ji = useJoinIn(couchId);
   const now = useNow();
-  const [joining, setJoining] = useState<JoinGame | null>(null);
   const matchups = ji.data?.matchups ?? [];
   const key = matchups.map((m) => m.event).join(",");
   useEffect(() => onListed(new Set(key ? key.split(",") : [])), [key, onListed]);
@@ -401,7 +400,17 @@ function JoinIn({ couchId, onListed, onReady }: { couchId: string; onListed: (ev
               <span aria-hidden className="absolute inset-0 bg-[linear-gradient(90deg,rgba(6,8,12,.82),rgba(6,8,12,.2)_75%)]" />
               <b className="type-caption absolute bottom-2.5 left-3.5 right-3.5 truncate text-[24px] leading-none text-white">{x.name.replace(/\s*\([^)]*\)\s*$/, "")}</b>
             </div>
-            <div>{x.games.filter((g) => !g.sport && takes(g)).map((g) => row(g, () => setJoining(g)))}</div>
+            {/* A show game opens its page, where you join it in place (BACKLOG 558: never a sheet on this sheet). */}
+            <div>
+              {x.games
+                .filter((g) => !g.sport && takes(g))
+                .map((g) =>
+                  row(g, () => {
+                    close();
+                    if (g.seasonId) nav.push(paths.gamePage(g.seasonId, g.leagueId));
+                  })
+                )}
+            </div>
           </div>
         ))}
         {/* What a row is for, said once over them (the cold read: a matchup alone read as a TV listing, or a bet between two people). */}
@@ -430,7 +439,6 @@ function JoinIn({ couchId, onListed, onReady }: { couchId: string; onListed: (ev
           </div>
         )}
       </div>
-      <JoinGameSheet couchId={couchId} game={joining} onOpenChange={(o) => (!o ? setJoining(null) : undefined)} />
     </section>
   );
 }

@@ -510,8 +510,9 @@ export interface JoinOptions {
   team: number;
   /** Step A11 part 5c: the game's teams came out of a hat, so yours is dealt when you join (nothing to pick: `pool` is always empty). */
   dealt?: boolean;
-  /** A game at your own pace: who's in it and the episode they're on (null once finished; computer players keep pace). */
-  playing?: { name: string; bot: boolean; week: number | null }[];
+  /** A game at your own pace: who's in it and the episode they're on (null once finished; computer players keep pace), with their
+   *  account (null for a computer player) for their face on the join's ruler. */
+  playing?: { userId: string | null; name: string; bot: boolean; week: number | null }[];
   /** Exclusive teams at your own pace: your team comes from the draft everyone does together at the start. */
   drafts?: boolean;
   pool: { id: string; name: string; photo: string | null; tribe: { name: string; colour: string } | null }[];
@@ -541,6 +542,8 @@ export async function joinOptions(user: SessionUser, couchId: string, leagueId: 
   // A game whose teams came out of a hat deals yours as you join (StateLogic.DrawLogic.lateDeal): nothing to pick.
   const dealt = !!team && StateLogic.DrawLogic.dealsLate(state);
   // Who's in an own-pace game and where (the join sheet shows it before you join); computer players keep pace, so no episode.
+  const seats =
+    paced !== null ? new Map((await pool.query("SELECT player_id, user_id FROM league_memberships WHERE league_id = $1", [leagueId])).rows.map((r) => [r.player_id as string, r.user_id as string])) : null;
   const playing =
     paced !== null
       ? state.players
@@ -548,7 +551,7 @@ export async function joinOptions(user: SessionUser, couchId: string, leagueId: 
           .map((p) => {
             const lj = G.lateJoinOf(state, p.id);
             const mark = lj ? (lj.seenThrough ?? (Number.isInteger(lj.startEpisode) ? (lj.startEpisode as number) - 1 : 0)) : null;
-            return { name: p.name, bot: !!p.automated, week: lj?.catchingUp && mark !== null ? mark + 1 : null };
+            return { userId: seats?.get(p.id) ?? null, name: p.name, bot: !!p.automated, week: lj?.catchingUp && mark !== null ? mark + 1 : null };
           })
       : undefined;
   const more = { ...(dealt ? { dealt } : {}), ...(playing ? { playing } : {}), ...(together ? { drafts: true } : {}) };

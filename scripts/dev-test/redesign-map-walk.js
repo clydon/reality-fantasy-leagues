@@ -23,6 +23,10 @@
 //   p  piece 2, the slate: the week's Pick'em page (top, down, further), the league's schedule, a game before, on and final
 //   s  the sweep: every main screen's first view (a show's Tonight, game page, Episodes, a reveal, Chat; Home, the guide, Start a
 //      game, settings, couches; a sports league, the matchup pre, live and final): a look's before and after on the same frames
+//   j  joining a show game (BACKLOG 558; walk it as casey): Games' Join in, a pool from the next episode (joined, then Undo), a
+//      lineup game's team from who's still in and from the start, joined and undone, an ask-first game, the same pool while behind
+//      (casey's Survivor mark at 2 for that step), Tonight's door. `--join=off` stops short of every join (today's code has no
+//      Undo, so a before shot never joins); the route's last step leaves whatever it joined and puts casey's mark back
 require("dotenv").config({ path: ".env.local", quiet: true });
 const fs = require("fs");
 const path = require("path");
@@ -36,6 +40,7 @@ const H = 844;
 const WHO = arg("who", "alex");
 const SCORES = arg("scores", "");
 const ROUTES_ASKED = arg("routes", "a,c,e").split(",");
+const JOIN = arg("join", "on") !== "off";
 const OUT = arg("out", path.join(".ui-atlas", "stories", "redesign-map"));
 const WORLD = JSON.parse(fs.readFileSync(arg("world", path.join(".ui-atlas", "redesign-map", "world.json")), "utf8"));
 
@@ -108,6 +113,48 @@ async function whole(p, file) {
 
 const bug = (id) => `[data-bug="${id}"]`;
 const E = WORLD.events;
+
+// Route j's games, read once from the couch (casey's view): the pool, the lineup game and the ask-first one, by kind.
+const SHOW_GAMES = {};
+async function showGames(c) {
+  if (SHOW_GAMES.pool) return SHOW_GAMES;
+  const r = await c.p.request.get(`${BASE}/api/couches/${WORLD.couch}/games`, { headers: WORLD.headers });
+  const games = ((await r.json()).games || []).filter((g) => !g.sport && !g.ended);
+  // What they play already: the last step leaves only what the route joined.
+  SHOW_GAMES.before = new Set(games.filter((g) => g.you?.playing).map((g) => g.leagueId));
+  SHOW_GAMES.pool = games.find((g) => g.mode === "open" && !g.teamSize);
+  SHOW_GAMES.lineup = games.find((g) => g.mode === "open" && g.teamSize && g.shared);
+  SHOW_GAMES.ask = games.find((g) => g.mode === "ask");
+  SHOW_GAMES.seasonId = (SHOW_GAMES.pool || SHOW_GAMES.lineup).seasonId;
+  return SHOW_GAMES;
+}
+/** Casey's mark on the show (route j's "behind" step), set straight in the local database and put back after. */
+async function setMark(n) {
+  const DB = process.env.AUTH_DATABASE_URL || "";
+  if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(DB)) throw new Error("a local database only");
+  const { Pool } = require("pg");
+  const pool = new Pool({ connectionString: DB });
+  try {
+    const who = `SELECT id FROM "user" WHERE username = $1 AND username LIKE 'zt_%'`;
+    const { rows } = await pool.query(`SELECT seen_through FROM show_follows WHERE user_id = (${who}) AND season_id = $2`, [`zt_nd_${WHO}`, SHOW_GAMES.seasonId]);
+    await pool.query(`UPDATE show_follows SET seen_through = $3 WHERE user_id = (${who}) AND season_id = $2`, [`zt_nd_${WHO}`, SHOW_GAMES.seasonId, n]);
+    return rows[0]?.seen_through ?? null;
+  } finally {
+    await pool.end();
+  }
+}
+/** Open a show game from Games' Join in (the door), by its league. */
+async function openShowGame(c, g) {
+  await c.home();
+  await c.tap(c.p.locator("[data-top-start]").first());
+  await c.tap(c.p.locator(`[data-play-game="${g.leagueId}"]`).first());
+}
+const JOIN_BACK = "[data-join-back], button:has-text('Where you start')";
+const undoTap = async (c) => {
+  await c.p.waitForTimeout(400);
+  await c.tap(c.p.getByRole("button", { name: /^Undo$/ }).first());
+  await c.p.waitForTimeout(1500);
+};
 
 const ROUTES = {
   a: {
@@ -282,6 +329,35 @@ const ROUTES = {
       { id: "fill-undo", say: "Tap Undo (the picks and the seat go)", do: async (c) => { await c.p.waitForTimeout(400); await c.tap(c.p.getByRole("button", { name: /^Undo$/ }).first()); await c.p.waitForTimeout(2500); } },
       { id: "live", say: "The feed's door: the live Eagles at Jets, in no game", do: (c) => c.goto(`/league/football/zt-scf/game/${E.EJ}`) },
       { id: "show-join", say: "Home, Games, then a show's game in Join in (its join sheet)", do: async (c) => { await c.home(); await c.tap(c.p.locator("[data-top-start]").first()); await c.tap(c.p.locator("[data-play-game]").nth(1)); } },
+    ],
+  },
+  j: {
+    title: "Joining a show game: Games' Join in, a pool (joined, undone), a lineup game's team (live and from the start), ask first, behind, Tonight's door",
+    steps: [
+      { id: "games", say: "Open the app, then Games (Home's door)", do: async (c) => { await showGames(c); await c.home(); await c.tap(c.p.locator("[data-top-start]").first()); } },
+      { id: "pool", say: "Tap the pool in Join in", do: (c) => c.tap(c.p.locator(`[data-play-game="${SHOW_GAMES.pool.leagueId}"]`).first()) },
+      { id: "pool-start", say: "Tap the start at the next episode (joins: nothing to pick)", do: async (c) => { if (!JOIN) throw new Error("--join=off"); await c.tap(c.p.locator("[data-start=live]").first()); } },
+      { id: "pool-undo", say: "Tap Undo (out again, whole)", do: async (c) => { if (!JOIN) throw new Error("--join=off"); await undoTap(c); } },
+      { id: "lineup", say: "Home, Games, then the lineup game in Join in", do: (c) => openShowGame(c, SHOW_GAMES.lineup) },
+      { id: "lineup-team", say: "Tap the start at the next episode (a team from who's still in)", do: (c) => c.tap(c.p.locator("[data-start=live]").first()) },
+      { id: "lineup-from-1", say: "Back, then catch up from the first episode (a team from the whole cast)", do: async (c) => { await c.tap(c.p.locator(JOIN_BACK).first()); await c.tap(c.p.locator("[data-start=catchup]").first()); } },
+      { id: "lineup-five", say: "Back, the next episode again, and five castaways", do: async (c) => { await c.tap(c.p.locator(JOIN_BACK).first()); await c.tap(c.p.locator("[data-start=live]").first()); const cs = c.p.locator("[data-castaway]"); for (let i = 0; i < 5; i++) await cs.nth(i).click(); await c.p.waitForTimeout(600); } },
+      { id: "lineup-join", say: "Tap Join with these 5", do: async (c) => { if (!JOIN) throw new Error("--join=off"); await c.tap(c.p.locator("[data-join-confirm]").first()); } },
+      { id: "lineup-undo", say: "Tap Undo (out again, whole)", do: async (c) => { if (!JOIN) throw new Error("--join=off"); await undoTap(c); } },
+      { id: "ask", say: "Home, Games, then the ask-first game", do: (c) => openShowGame(c, SHOW_GAMES.ask) },
+      { id: "behind", say: "Casey on Ep 2 of the show: the pool again", do: async (c) => { SHOW_GAMES.mark = await setMark(2); await openShowGame(c, SHOW_GAMES.pool); } },
+      { id: "tonight", say: "Mark back; the show's Tonight, its Join on a game", do: async (c) => { await setMark(SHOW_GAMES.mark ?? 5); await c.goto(`/show/${SHOW_GAMES.seasonId}`); await c.p.waitForTimeout(4000); const j = c.p.locator("[data-join-button]").first(); await j.scrollIntoViewIfNeeded({ timeout: 6000 }); await c.tap(j); } },
+      {
+        id: "leave",
+        say: "Leave whatever the route joined; casey's mark back",
+        do: async (c) => {
+          if (SHOW_GAMES.mark != null) await setMark(SHOW_GAMES.mark);
+          const r = await c.p.request.get(`${BASE}/api/couches/${WORLD.couch}/games`, { headers: WORLD.headers });
+          for (const g of ((await r.json()).games || []).filter((x) => !x.sport && x.you?.playing && !SHOW_GAMES.before.has(x.leagueId)))
+            await c.p.request.post(`${BASE}/api/seasons/${g.seasonId}/leave?couch=${WORLD.couch}&league=${g.leagueId}`, { data: { preview: false }, headers: WORLD.headers });
+          await c.home();
+        },
+      },
     ],
   },
   s: {

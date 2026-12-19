@@ -12,8 +12,8 @@ import { headerWords, howWonWords, lastedWords, placeWords, poolSeat, standingWo
 import { Tally, type TallyItem } from "../ui/tally";
 import { episodesOf } from "../screens/show-space";
 import { bestLineup, finishLine, slotsOf } from "./season-story";
-import { type LeagueRoles, couches, nudges, useAfterCouch, useNudgeable, useCouchGames, useGameQuestions, type JoinGame, type LeagueTwist, type WaiverWeek } from "../data";
-import { joinLine, JoinGameSheet } from "../couch/join-game";
+import { type LeagueRoles, nudges, useNudgeable, useCouchGames, useGameQuestions, type LeagueTwist, type WaiverWeek } from "../data";
+import { JoinStart } from "../couch/join-game";
 import { toast } from "../ui/toast";
 import { NavLink } from "../nav";
 import { paths } from "../routes";
@@ -444,57 +444,27 @@ function BehindAlert({ show, wg, reveal }: LeagueProps & { gl: GlanceM }) {
 
 // ---------- a watcher's first tab: Join ----------
 
-/** A watcher's first tab (the mock's league-<game>-watch; game-glance.md, "Watchers"): join from where you've watched, said in the
- *  game's own words (join-game.tsx joinLine), today's join sheet behind Join; ask to, or take the request back; a game nobody new can
- *  join says why. Everything else on the page is the players' own, nobody ringed. */
+/** A watcher's first tab (the mock's league-<game>-watch; game-glance.md, "Watchers"): the join itself, in place (BACKLOG 558,
+ *  join-game.tsx JoinStart: who's playing, where you are against them, the ways in as their outcomes, your team); ask to, or take
+ *  the request back; a game nobody new can join says why. Everything else on the page is the players' own, nobody ringed. */
 function JoinTab({ show, g, gl }: LeagueProps & { gl: GlanceM }) {
   const couchId = show.couch?.id ?? null;
   const q = useCouchGames(couchId, !!couchId);
   const jg = (q.data?.games ?? []).find((x) => x.leagueId === g.leagueId) ?? null;
-  const [joining, setJoining] = useState<JoinGame | null>(null);
-  const [busy, setBusy] = useState(false);
-  const after = useAfterCouch();
-  const ep = (n: number) => epName(show.words, n, "short");
-  const runner = jg?.runners[0] ?? "whoever runs it";
-  const canJoin = !!jg && (jg.mode === "open" || !!jg.you?.letIn);
-  const title = !jg ? gl.now.title : jg.mode === "locked" ? "You're watching" : jg.ownPace ? "Join from where you've watched" : jg.underway ? `Join from ${ep(jg.latest + 1)}` : "Join before it starts";
-  const act = async (fn: () => Promise<unknown>, said: string) => {
-    setBusy(true);
-    try {
-      await fn();
-      await after();
-      toast(said);
-    } catch (e) {
-      toast.quiet((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  };
-  const BTN = "nd-press mt-3 flex h-[50px] w-full items-center justify-center gap-1.5 rounded-[10px] text-[16px] font-extrabold disabled:opacity-60";
   return (
     <div data-join-tab>
       <Panel data="join">
-        <b className="block text-[17px]">{title}</b>
-        <small className="mt-0.5 block text-[13.5px] leading-snug text-muted-foreground">{jg ? joinLine(jg) : gl.now.sub}</small>
-        {jg && couchId && canJoin && (
-          <button type="button" data-join-button onClick={() => setJoining(jg)} className={`${BTN} bg-chyron text-chyron-foreground`}>
-            Join
-          </button>
-        )}
-        {jg && couchId && !canJoin && jg.mode === "ask" && (
-          jg.you?.asked ? (
-            <button type="button" data-asked disabled={busy} onClick={() => act(() => couches.withdraw(couchId, jg.leagueId), "Request taken back")} className={`${BTN} bg-secondary text-muted-foreground`}>
-              <Check className="size-4 text-good" strokeWidth={3} aria-hidden />
-              Asked {runner} · take it back
-            </button>
-          ) : (
-            <button type="button" data-ask-button disabled={busy} onClick={() => act(() => couches.ask(couchId, jg.leagueId), `Request sent to ${runner}`)} className={`${BTN} bg-secondary`}>
-              Ask {runner} to let you in
-            </button>
-          )
+        {jg && couchId ? (
+          <JoinStart couchId={couchId} game={jg} inPlace />
+        ) : q.isLoading ? (
+          <div aria-busy className="h-[178px] animate-pulse rounded-[3px] bg-secondary" />
+        ) : (
+          <>
+            <b className="block text-[17px]">{gl.now.title}</b>
+            <small className="mt-0.5 block text-[13.5px] leading-snug text-muted-foreground">{gl.now.sub}</small>
+          </>
         )}
       </Panel>
-      {couchId && <JoinGameSheet couchId={couchId} game={joining} onOpenChange={(o) => !o && setJoining(null)} />}
     </div>
   );
 }
