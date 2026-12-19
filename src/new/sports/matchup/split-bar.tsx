@@ -40,6 +40,7 @@ export function SplitBar({
   lower = false,
   even = false,
   size = "row",
+  sub,
 }: {
   label: string;
   /** Each end's words, away then home ("7-11", "25:08", "60%"). */
@@ -53,6 +54,9 @@ export function SplitBar({
   even?: boolean;
   /** "lead": the head's bigger numbers (the predictor, the couch's split). */
   size?: "row" | "lead";
+  /** A quieter line under each end, away's then home's (the stats panel: the season's "avg 24.5" under a game's figure; "projected
+   *  24" under the final's score). */
+  sub?: [string, string] | null;
 }) {
   const [a, b] = value;
   const sum = (a ?? 0) + (b ?? 0);
@@ -82,6 +86,12 @@ export function SplitBar({
         <span className="truncate text-center text-detail text-muted-foreground">{label}</span>
         <span className={`${num} text-right ${ink(1)}`}>{shown[1]}</span>
       </div>
+      {sub && (
+        <div className="-mt-0.5 flex justify-between text-[12px] leading-tight tabular-nums text-muted-foreground">
+          <span>{sub[0]}</span>
+          <span>{sub[1]}</span>
+        </div>
+      )}
       <div aria-hidden className={`mt-1.5 flex gap-[3px] ${size === "lead" ? "h-2.5" : "h-2"}`}>
         <span className="relative h-full overflow-hidden" style={{ width: `${share * 100}%`, ...half(0) }}>
           <span

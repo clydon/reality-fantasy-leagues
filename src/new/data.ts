@@ -2562,7 +2562,7 @@ export function useMatchup(league: string | null, event: string, away: string, h
     retry: 1,
   });
 }
-export type { PickMatchup, MatchupSide } from "@/lib/sports/pick-matchup";
+export type { PickMatchup, MatchupSide, MatchupPlayer } from "@/lib/sports/pick-matchup";
 import type { PickMatchup } from "@/lib/sports/pick-matchup";
 
 /** One game for its matchup screen (GET /api/sports/matchup/game: src/lib/sports/matchup-game.ts): teams, records, the score and line

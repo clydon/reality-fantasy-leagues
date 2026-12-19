@@ -28,7 +28,7 @@ test("football's rows add each side's players and its own counts, passing net of
   assert.deepEqual(by.turnovers.value, [2, 0]);
   assert.equal(by.turnovers.lower, true);
   assert.deepEqual(by.totalPenaltiesYards.value, [3, 1]);
-  assert.deepEqual(rows.filter((r) => r.group === "lead").map((r) => r.key), ["totalYards", "netPassingYards", "rushingYards"]);
+  assert.deepEqual(rows.filter((r) => r.group === "lead").map((r) => r.key), ["totalYards", "turnovers"]);
 });
 
 test("a sport without rows gives none", () => {

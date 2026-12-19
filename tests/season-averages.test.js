@@ -46,18 +46,18 @@ test("the answer is read to what the rows read: games, the team's own, a defence
 test("two seasons as the panel's rows: the three that lead, then Offense, Defense, Discipline, away then home", () => {
   const rows = S.seasonRows("football/nfl", S.readTeamSeason(PHI), S.readTeamSeason(KC));
   const by = Object.fromEntries(rows.map((r) => [r.key, r]));
-  assert.deepEqual(rows.filter((r) => r.group === "lead").map((r) => r.label), ["Points", "Total yards", "Passing yards"]);
+  assert.deepEqual(rows.filter((r) => r.group === "lead").map((r) => r.label), ["Total yards a game", "Takeaways a game"]);
   assert.deepEqual(by.points.shown, ["18.8", "24.5"]);
   assert.deepEqual(by.totalYards.shown, ["280", "387"]);
-  assert.deepEqual(by.thirdDown.shown, ["36%", "43%"]);
+  assert.deepEqual(by.thirdDownEff.shown, ["36%", "43%"]);
   // Time with the ball a game, as a clock (22636 s over 13 games: 29:01).
-  assert.equal(by.possession.shown[1], "29:01");
+  assert.equal(by.possessionTime.shown[1], "29:01");
   // What the defence allows and the turnovers given are fewer-is-better; sacks a game are the defence's own.
   assert.equal(by.pointsAllowed.lower, true);
   assert.deepEqual(by.pointsAllowed.shown, ["26.2", "19.2"]);
-  assert.equal(by.giveaways.lower, true);
+  assert.equal(by.turnovers.lower, true);
   assert.deepEqual(by.sacks.shown, ["1.5", "2.1"]);
-  assert.deepEqual(by.penalties.shown, ["6.2", "7.2"]);
+  assert.deepEqual(by.totalPenaltiesYards.shown, ["6.2", "7.2"]);
 });
 
 test("a sport without rows, or a side without a season, gives none", () => {

@@ -85,11 +85,12 @@ const num = (v: unknown): number | null => {
   return Number.isFinite(n) ? n : null;
 };
 
-/** The team stats the screen shows, in order, with their group, words and direction (football's box: ESPN's `boxscore.teams`). */
+/** The team stats the screen shows, in order, with their group, words and direction (football's box: ESPN's `boxscore.teams`). The two
+ *  that lead are the stats panel's rows 2 and 3 (docs/design-round/stats-panel-intent.md), the same keys as a season's (season-averages.ts). */
 const FOOTBALL: { key: string; label: string; group: StatGroup; lower?: boolean; as?: "rate" | "clock" | "first" }[] = [
   { key: "totalYards", label: "Total yards", group: "lead" },
-  { key: "netPassingYards", label: "Passing yards", group: "lead" },
-  { key: "rushingYards", label: "Rushing yards", group: "lead" },
+  { key: "netPassingYards", label: "Passing yards", group: "offense" },
+  { key: "rushingYards", label: "Rushing yards", group: "offense" },
   { key: "firstDowns", label: "First downs", group: "offense" },
   { key: "thirdDownEff", label: "3rd down", group: "offense", as: "rate" },
   { key: "fourthDownEff", label: "4th down", group: "offense", as: "rate" },
@@ -97,7 +98,7 @@ const FOOTBALL: { key: string; label: string; group: StatGroup; lower?: boolean;
   { key: "yardsPerPlay", label: "Yards a play", group: "offense" },
   { key: "totalOffensivePlays", label: "Plays", group: "offense" },
   { key: "possessionTime", label: "Time with the ball", group: "offense", as: "clock" },
-  { key: "turnovers", label: "Turnovers", group: "defense", lower: true },
+  { key: "turnovers", label: "Turnovers", group: "lead", lower: true },
   { key: "interceptions", label: "Interceptions thrown", group: "defense", lower: true },
   { key: "fumblesLost", label: "Fumbles lost", group: "defense", lower: true },
   { key: "sacksYardsLost", label: "Sacked", group: "defense", lower: true, as: "first" },

@@ -36,11 +36,11 @@ function football(a: Record<string, number>, h: Record<string, number>): StatRow
   const rate = (s: Record<string, number>) => (n(s, "PATT") ? n(s, "CMP") / n(s, "PATT") : 0);
   return [
     row("totalYards", "Total yards", "lead", total(a), total(h)),
-    row("netPassingYards", "Passing yards", "lead", pass(a), pass(h)),
-    row("rushingYards", "Rushing yards", "lead", n(a, "RYDS"), n(h, "RYDS")),
+    row("netPassingYards", "Passing yards", "offense", pass(a), pass(h)),
+    row("rushingYards", "Rushing yards", "offense", n(a, "RYDS"), n(h, "RYDS")),
     row("completions", "Completions", "offense", rate(a), rate(h), { shown: [`${n(a, "CMP")}/${n(a, "PATT")}`, `${n(h, "CMP")}/${n(h, "PATT")}`] }),
     row("totalOffensivePlays", "Plays", "offense", plays(a), plays(h)),
-    row("turnovers", "Turnovers", "defense", n(a, "INT") + n(a, "FUML"), n(h, "INT") + n(h, "FUML"), { lower: true }),
+    row("turnovers", "Turnovers", "lead", n(a, "INT") + n(a, "FUML"), n(h, "INT") + n(h, "FUML"), { lower: true }),
     row("sacksYardsLost", "Sacked", "defense", n(a, "SACKED"), n(h, "SACKED"), { lower: true }),
     row("totalPenaltiesYards", "Penalties", "discipline", n(a, "PEN"), n(h, "PEN"), { lower: true }),
   ];

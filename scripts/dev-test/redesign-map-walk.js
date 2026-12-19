@@ -27,6 +27,8 @@
 //      lineup game's team from who's still in and from the start, joined and undone, an ask-first game, the same pool while behind
 //      (casey's Survivor mark at 2 for that step), Tonight's door. `--join=off` stops short of every join (today's code has no
 //      Undo, so a before shot never joins); the route's last step leaves whatever it joined and puts casey's mark back
+//   t  the stats panel: a game's numbers before kickoff (the chance, projected, the season a game), live and final, each opened by
+//      View team stats; a team's roster; the watch along's Stats tab live and on your own clock half way through the plays (--scores=shown)
 require("dotenv").config({ path: ".env.local", quiet: true });
 const fs = require("fs");
 const path = require("path");
@@ -156,7 +158,44 @@ const undoTap = async (c) => {
   await c.p.waitForTimeout(1500);
 };
 
+/** Bring a game's numbers to the top of the phone view (the stats panel; before it, the matchup's Favoured, Going in or Team stats). */
+const PANEL = "[data-stats-panel], [data-matchup-favoured], [data-matchup-insight]";
+const toPanel = async (c) => {
+  await c.p.locator(PANEL).first().evaluate((el) => window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 64 })).catch(() => console.log("  (no panel in view)"));
+  await c.p.waitForTimeout(900);
+};
+/** The watch along on Eagles at Jets: live, or on your own clock `behind` of the way through its plays so far (a held clock, as Watch
+ *  from leaves one: the moment of that play, read from the stand-in's summary). */
+const watchAlong = async (c, behind) => {
+  const league = "football/zt-scf";
+  if (behind != null) {
+    const sum = await (await c.p.request.get(`${WORLD.headers["x-gys-sports"]}/apis/site/v2/sports/${league}/summary?event=${E.EJ}`)).json();
+    const times = (sum.plays || []).map((x) => Date.parse(x.wallclock)).filter(Number.isFinite);
+    const at = times.length ? times[Math.min(times.length - 1, Math.floor(times.length * behind))] + 1000 : Date.now() - 20 * 60_000;
+    await c.p.evaluate(({ k, at }) => localStorage.setItem(k, JSON.stringify({ mode: "synced", at, wall: Date.now(), running: false })), { k: `gys-sport-clock:${league}:${E.EJ}`, at });
+  }
+  else await c.p.evaluate((k) => localStorage.removeItem(k), `gys-sport-clock:${league}:${E.EJ}`);
+  await c.goto(`/league/${league}/game/${E.EJ}?page=live&league=${encodeURIComponent(league)}&event=${E.EJ}${behind == null ? "&go=live" : ""}`);
+  await c.p.waitForTimeout(2500);
+};
+
 const ROUTES = {
+  t: {
+    title: "The stats panel: a game's numbers before (chance, projected, the season), live and final, opened by group, a roster; the watch along's Stats",
+    steps: [
+      { id: "pre", say: "Open Cowboys at Giants (to come) and look at its numbers", do: async (c) => { await c.goto(`/league/football/zt-scf/game/${E.CG}`); await toPanel(c); } },
+      { id: "pre-all", say: "Tap View team stats", do: (c) => c.tap(c.p.locator("[data-stats-more], [data-matchup-more]").first()) },
+      { id: "pre-roster", say: "Tap the Giants' roster", do: (c) => c.tap(c.p.locator("[data-stats-roster]").last()) },
+      { id: "live", say: "Open Eagles at Jets (on now) and look at its numbers", do: async (c) => { await c.goto(`/league/football/zt-scf/game/${E.EJ}`); await toPanel(c); } },
+      { id: "live-all", say: "Tap View team stats", do: (c) => c.tap(c.p.locator('[data-stats-more], [data-matchup-more="All team stats"]').first()) },
+      { id: "final", say: "Open Bills at Chiefs (final, shown) and look at its numbers", do: async (c) => { await c.p.request.post(`${BASE}/api/sports/shown`, { data: { league: "football/zt-scf", event: E.BK } }).catch(() => {}); await c.goto(`/league/football/zt-scf/game/${E.BK}`); await toPanel(c); } },
+      { id: "final-all", say: "Tap View team stats", do: (c) => c.tap(c.p.locator('[data-stats-more], [data-matchup-more="All team stats"]').first()) },
+      { id: "watch", say: "The watch along on Eagles at Jets, live", do: (c) => watchAlong(c, null) },
+      { id: "watch-stats", say: "Tap Stats", do: (c) => c.tap(c.p.locator('[data-live-tab="stats"]').first()) },
+      { id: "watch-behind", say: "The same, on your own clock, half way through the plays so far", do: (c) => watchAlong(c, 0.5) },
+      { id: "watch-behind-stats", say: "Tap Stats", do: (c) => c.tap(c.p.locator('[data-live-tab="stats"]').first()) },
+    ],
+  },
   a: {
     title: "The scoreboard: Home → a game (final, live, to come) → your pick, the couch's picks, the games it's part of",
     steps: [

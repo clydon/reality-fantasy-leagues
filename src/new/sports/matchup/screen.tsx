@@ -13,15 +13,15 @@ import { openCouchSheet } from "../../couch/couch-sheets";
 import { MorePicks } from "./asks";
 import { MatchupGames, StartRow } from "./games";
 import { joinable } from "../../couch/join-game";
-import { MatchupHero } from "./hero";
-import { Favoured, LastPlay, MatchupInsight } from "./insight";
-import { LineScore } from "./line-score";
+import { MatchupHero, pickPlan } from "./hero";
+import { LastPlay, MatchupStats } from "./insight";
 import { useMatchupModel } from "./model";
 
 // One sports game, its matchup screen (docs/design-round/matchup-spec.md; first view: matchup-first-view.md; the general redesign's
-// piece 1): every door to a game lands here. The hero (the two teams, the moment, your pick and the couch's), then by the moment: before
-// kickoff who's favoured, the games it's part of, and what informs a pick; while it's on Watch along, the line score, the last play and
-// the team stats; once it's over how it went, the line score, the leaders and the stats. Held (the spoiler shield, a final you haven't
+// piece 1): every door to a game lands here. The hero (the two teams, the moment, your pick and the couch's), then by the moment (the
+// stats panel's order, stats-panel-intent.md): before kickoff the game's numbers (the chance, projected, the season a game), More picks and
+// the games it's part of; while it's on Watch along, the last play, the numbers and the leaders, then the locked picks; once it's over how
+// the picks went, the numbers, the leaders. Held (the spoiler shield, a final you haven't
 // seen, behind on your own clock), nothing that is a result draws, and the hold's one control leads.
 
 function TopBar({ league, week, onBack }: { league: string; week: string | null; onBack: () => void }) {
@@ -114,6 +114,8 @@ export function MatchupScreen({ league, event }: { league: string; event: string
     setShowing(false);
   };
   const begun = m.moment === "live" || m.moment === "final";
+  // The side you picked (the panel's door carries your mark), unless your games here differ.
+  const plan = pickPlan(m.games, m.couchId);
   // Records and form are results: before kickoff they're held as the shield holds them, in the head as in Going in, and one Show
   // brings both back (the check's P0: the head showed them while the row said they were held).
   const recordsHeld = m.moment === "pre" && hide && !records;
@@ -163,24 +165,13 @@ export function MatchupScreen({ league, event }: { league: string; event: string
               stats lead (the user, 2026-12-19: "Don't forget ... current game stats"; the picks are locked then, and the stats are what
               changes): the last play, the line score, team stats and leaders, then the locked picks and how each is going. */}
           {upFront && games}
-          {m.moment === "final" && more}
+          {/* Over, or held: how the picks went (or stand) before the numbers. */}
+          {begun && (m.moment === "final" || m.held) && more}
           {m.moment === "live" && !m.held && <LastPlay g={g} />}
-          {begun && !m.held && g.sides.some((s) => s.lines.length > 0) && (
-            <div className="mt-6 px-4">
-              <LineScore league={league} sides={g.sides} final={m.moment === "final"} />
-            </div>
-          )}
-          {m.moment === "pre" && (
-            <div className="mt-6">
-              <Favoured g={g} m={m.matchup} p={m.projection} />
-            </div>
-          )}
+          <MatchupStats g={g} m={m.matchup} p={m.projection} league={league} moment={m.moment} held={m.held} recordsHeld={recordsHeld} onShowRecords={() => setRecords(true)} showing={showing} yours={plan.differ ? null : plan.mine} />
+          {m.moment === "live" && !m.held && more}
           {m.moment === "pre" && more}
           {m.moment === "pre" && games}
-          {m.held ? null : (
-            <MatchupInsight g={g} m={m.matchup} p={m.projection} league={league} moment={m.moment} held={m.held} recordsHeld={recordsHeld} onShow={() => setAsking(true)} onShowRecords={() => setRecords(true)} showing={showing} />
-          )}
-          {m.moment === "live" && more}
           {m.moment !== "pre" && !upFront && games}
           <div className="mt-8 border-t border-border">
             {/* Before kickoff it's in More picks' fold (More ways to play), when that draws. */}

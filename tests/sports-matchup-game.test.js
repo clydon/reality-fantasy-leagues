@@ -21,7 +21,7 @@ test("a final on the tape: teams away then home, records, the line score, team s
   assert.deepEqual(g.sides.map((s) => s.lines), [[7, 13, 0, 0], [7, 14, 3, 0]]);
   // The lines add to the score.
   for (const s of g.sides) assert.equal(s.lines.reduce((a, b) => a + b, 0), s.score);
-  assert.deepEqual(g.stats.filter((r) => r.group === "lead").map((r) => r.key), ["totalYards", "netPassingYards", "rushingYards"]);
+  assert.deepEqual(g.stats.filter((r) => r.group === "lead").map((r) => r.key), ["totalYards", "turnovers"]);
   const third = g.stats.find((r) => r.key === "thirdDownEff");
   assert.equal(typeof third.value[0], "number");
   const top = g.stats.find((r) => r.key === "possessionTime");

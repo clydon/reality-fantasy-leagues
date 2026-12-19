@@ -5,6 +5,8 @@ import { TeamMark } from "../parts";
 
 // The line score (the user's reference, 2026-12-18; theScore and ESPN put it right under the score): each team's points by quarter,
 // a quarter still to play as a dash, overtime as OT, the total last in full ink for the winner. A result: never drawn while held.
+// Quiet beside the stats panel's bars (PFD R2: the bars are the mass the eye lands on): played figures at 70% ink, the total the one
+// full-ink pair.
 
 export function LineScore({ league, sides, periods = 4, final }: { league: string; sides: [MatchupTeam, MatchupTeam]; periods?: number; final: boolean }) {
   const played = Math.max(...sides.map((s) => s.lines.length));
@@ -31,19 +33,19 @@ export function LineScore({ league, sides, periods = 4, final }: { league: strin
       </thead>
       <tbody>
         {sides.map((s) => (
-          <tr key={s.id} className="border-t border-border">
-            <th scope="row" className="py-1.5 text-left">
+          <tr key={s.id} className="h-[34px] border-t border-border">
+            <th scope="row" className="py-0 text-left">
               <span className="inline-flex items-center gap-1.5">
                 <TeamMark abbr={s.abbreviation} color={s.color} size="xs" team={`team:${league}:${s.id}`} />
                 <span className="sr-only">{s.name}</span>
               </span>
             </th>
             {head.map((h, i) => (
-              <td key={h} className={`type-num py-1.5 text-[17px] tabular-nums ${i < s.lines.length ? "text-foreground" : "text-muted-foreground"}`}>
+              <td key={h} className={`type-num py-0 text-[17px] tabular-nums ${i < s.lines.length ? "text-foreground/70" : "text-muted-foreground/60"}`}>
                 {i < s.lines.length ? s.lines[i] : "–"}
               </td>
             ))}
-            <td className={`type-num py-1.5 text-[20px] tabular-nums ${lead && lead !== s.id ? "text-muted-foreground" : "text-foreground"}`}>{s.score ?? 0}</td>
+            <td className={`type-num py-0 text-[20px] tabular-nums ${lead && lead !== s.id ? "text-muted-foreground" : "text-foreground"}`}>{s.score ?? 0}</td>
           </tr>
         ))}
       </tbody>

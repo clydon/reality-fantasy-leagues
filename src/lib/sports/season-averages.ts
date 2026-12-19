@@ -36,39 +36,40 @@ interface Def {
 const per = (k: string) => (v: Record<string, number>, g: number) => (v[k] != null && g > 0 ? v[k] / g : null);
 const given = (k: string) => (v: Record<string, number>) => v[k] ?? null;
 
-/** The NFL's (and college's): points, yards, passing and rushing lead; then the offence's, the defence's (what it allows, what it takes
- *  away) and discipline's. "Yards a game" etc. said once in the panel's heading ("A game this season"), so each row's words stay a
- *  game's own ("Total yards"), and a season row and a game row read alike. */
+/** The NFL's (and college's), in the game box's keys where a row means the same (matchup-game.ts FOOTBALL), so a season figure can
+ *  sit under its game row: total yards and takeaways lead (the stats panel's rows 2 and 3); then the offence's, the defence's (what it allows, what it takes
+ *  away) and discipline's. Each says "a game" (PFD R4: a
+ *  season row never reads as this game's), a rate its %. Takeaways lead, not turnovers (PFD A1: the longer bar is the better side). */
 const FOOTBALL: Def[] = [
-  { key: "points", label: "Points", group: "lead", of: given("totalPointsPerGame"), as: "one" },
-  { key: "totalYards", label: "Total yards", group: "lead", of: given("yardsPerGame"), as: "one" },
-  { key: "passingYards", label: "Passing yards", group: "lead", of: (v, g) => v.netPassingYardsPerGame ?? per("netPassingYards")(v, g), as: "one" },
-  { key: "rushingYards", label: "Rushing yards", group: "offense", of: (v, g) => v.rushingYardsPerGame ?? per("rushingYards")(v, g), as: "one" },
-  { key: "firstDowns", label: "First downs", group: "offense", of: per("firstDowns"), as: "one" },
-  { key: "thirdDown", label: "3rd down", group: "offense", of: given("thirdDownConvPct"), as: "pct" },
-  { key: "redZone", label: "Red zone touchdowns", group: "offense", of: given("redzoneTouchdownPct"), as: "pct" },
-  { key: "possession", label: "Time with the ball", group: "offense", of: per("possessionTimeSeconds"), as: "clock" },
-  { key: "pointsAllowed", label: "Points allowed", group: "defense", of: given("opp.totalPointsPerGame"), as: "one", lower: true },
-  { key: "yardsAllowed", label: "Yards allowed", group: "defense", of: given("opp.yardsPerGame"), as: "one", lower: true },
-  { key: "sacks", label: "Sacks", group: "defense", of: per("sacks.defensive"), as: "one" },
-  { key: "takeaways", label: "Takeaways", group: "defense", of: per("totalTakeaways"), as: "one" },
-  { key: "giveaways", label: "Turnovers", group: "defense", of: per("totalGiveaways"), as: "one", lower: true },
-  { key: "penalties", label: "Penalties", group: "discipline", of: per("totalPenalties"), as: "one", lower: true },
-  { key: "penaltyYards", label: "Penalty yards", group: "discipline", of: per("totalPenaltyYards"), as: "one", lower: true },
+  { key: "points", label: "Points a game", group: "offense", of: given("totalPointsPerGame"), as: "one" },
+  { key: "totalYards", label: "Total yards a game", group: "lead", of: given("yardsPerGame"), as: "one" },
+  { key: "netPassingYards", label: "Passing yards a game", group: "offense", of: (v, g) => v.netPassingYardsPerGame ?? per("netPassingYards")(v, g), as: "one" },
+  { key: "rushingYards", label: "Rushing yards a game", group: "offense", of: (v, g) => v.rushingYardsPerGame ?? per("rushingYards")(v, g), as: "one" },
+  { key: "firstDowns", label: "First downs a game", group: "offense", of: per("firstDowns"), as: "one" },
+  { key: "thirdDownEff", label: "3rd down %", group: "offense", of: given("thirdDownConvPct"), as: "pct" },
+  { key: "redZoneAttempts", label: "Red zone TD %", group: "offense", of: given("redzoneTouchdownPct"), as: "pct" },
+  { key: "possessionTime", label: "Time with the ball a game", group: "offense", of: per("possessionTimeSeconds"), as: "clock" },
+  { key: "pointsAllowed", label: "Points allowed a game", group: "defense", of: given("opp.totalPointsPerGame"), as: "one", lower: true },
+  { key: "yardsAllowed", label: "Yards allowed a game", group: "defense", of: given("opp.yardsPerGame"), as: "one", lower: true },
+  { key: "sacks", label: "Sacks a game", group: "defense", of: per("sacks.defensive"), as: "one" },
+  { key: "takeaways", label: "Takeaways a game", group: "lead", of: per("totalTakeaways"), as: "one" },
+  { key: "turnovers", label: "Turnovers a game", group: "defense", of: per("totalGiveaways"), as: "one", lower: true },
+  { key: "totalPenaltiesYards", label: "Penalties a game", group: "discipline", of: per("totalPenalties"), as: "one", lower: true },
+  { key: "penaltyYards", label: "Penalty yards a game", group: "discipline", of: per("totalPenaltyYards"), as: "one", lower: true },
 ];
 
 /** The NBA's (and the WNBA's, college's): points and shooting lead; the boards and passing; the defence's; turnovers and fouls. */
 const BASKETBALL: Def[] = [
-  { key: "points", label: "Points", group: "lead", of: given("avgPoints"), as: "one" },
-  { key: "fieldGoalPct", label: "Field goals", group: "lead", of: given("fieldGoalPct"), as: "pct" },
-  { key: "threePointPct", label: "3-pointers", group: "lead", of: given("threePointPct"), as: "pct" },
-  { key: "rebounds", label: "Rebounds", group: "offense", of: given("avgRebounds"), as: "one" },
-  { key: "assists", label: "Assists", group: "offense", of: given("avgAssists"), as: "one" },
-  { key: "freeThrowPct", label: "Free throws", group: "offense", of: given("freeThrowPct"), as: "pct" },
-  { key: "steals", label: "Steals", group: "defense", of: given("avgSteals"), as: "one" },
-  { key: "blocks", label: "Blocks", group: "defense", of: given("avgBlocks"), as: "one" },
-  { key: "turnovers", label: "Turnovers", group: "discipline", of: given("avgTurnovers"), as: "one", lower: true },
-  { key: "fouls", label: "Fouls", group: "discipline", of: given("avgFouls"), as: "one", lower: true },
+  { key: "points", label: "Points a game", group: "lead", of: given("avgPoints"), as: "one" },
+  { key: "fieldGoalPct", label: "Field goal %", group: "lead", of: given("fieldGoalPct"), as: "pct" },
+  { key: "threePointPct", label: "3-point %", group: "lead", of: given("threePointPct"), as: "pct" },
+  { key: "rebounds", label: "Rebounds a game", group: "offense", of: given("avgRebounds"), as: "one" },
+  { key: "assists", label: "Assists a game", group: "offense", of: given("avgAssists"), as: "one" },
+  { key: "freeThrowPct", label: "Free throw %", group: "offense", of: given("freeThrowPct"), as: "pct" },
+  { key: "steals", label: "Steals a game", group: "defense", of: given("avgSteals"), as: "one" },
+  { key: "blocks", label: "Blocks a game", group: "defense", of: given("avgBlocks"), as: "one" },
+  { key: "turnovers", label: "Turnovers a game", group: "discipline", of: given("avgTurnovers"), as: "one", lower: true },
+  { key: "fouls", label: "Fouls a game", group: "discipline", of: given("avgFouls"), as: "one", lower: true },
 ];
 
 const DEFS: Record<string, Def[]> = { football: FOOTBALL, basketball: BASKETBALL };

@@ -2783,3 +2783,12 @@
   shows first (census.md). Read from the brief's "shows first, after the stats panel and the watch along ..., then Home": the main
   session's to reorder.
 
+
+## 2026-12-19 · The census's three questions, settled by the user
+
+The user, 2026-12-19 1:55 PM, verbatim (relayed by the redesign lane's main session): "go with your recommendations on all three."
+- **One name per game**: the game's own name everywhere ("Lineup League"); its kind ("Weekly Lineup") only where a kind is chosen (Start a
+  game's gallery). A sweep of every screen that names a game, in Home's piece; anything built before then names a game by its own name.
+- **The couch's All games folds into Home's Games sheet**, so games live in one place (in Home's piece; its address redirects).
+- **Start a game's gallery is redesigned fresh in Prime Time**: round 24's mocks aren't picked; their content rules stand (your own
+  options everywhere, settable questions, the AI first, airy). Its own piece in redesign-map.md's order, after Home.

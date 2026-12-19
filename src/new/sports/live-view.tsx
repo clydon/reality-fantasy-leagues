@@ -33,6 +33,7 @@ import { PlayersCard, playersLine, usePlayersNow } from "./live-players";
 import { openMakeGame } from "./make-open";
 import { periodOf } from "./scorebug";
 import { noteSeen, showScore, useGameScore, useHideSports, useHideSportsKnown, useSeenGame, useShownScores } from "./scores";
+import { LiveTabs, WatchStats } from "./watch-stats";
 
 // A sport's live view (docs/PLAN-live-view.md slice 1; the design: Round 2m, .impeccable/mocks/casual-r2g/sports.part.js, decisions.md
 // 2026-11-28 "Sports during a live game"): the same live view as a show's, with the game as its clock. Across the top the score and
@@ -262,6 +263,8 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
   const couch = useCurrentCouch(home);
   // Every play by default (the user, 2026-11-29); Just the scores narrows it.
   const [all, setAll] = useState(true);
+  // Plays · Stats (stats-panel-intent.md, section 6): Plays first every time the view opens; the one you pick kept for the visit.
+  const [tab, setTab] = useState<"plays" | "stats">("plays");
   const [sync, setSync] = useState(false);
   // What the football field tells the score bar: who has the ball, a side flagged, the score until the ball lands (live-strip.tsx).
   const [field, setField] = useState<FieldState | null>(null);
@@ -283,6 +286,8 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
   useEffect(() => {
     const show = (e: Event) => {
       const id = (e as CustomEvent<string>).detail;
+      // A call's card lives in Plays: the one thing that switches the tab, and the person asked for it.
+      setTab("plays");
       widen(0.5);
       requestAnimationFrame(() => {
         const el = document.querySelector<HTMLElement>(`[data-strip-call="${CSS.escape(id)}"]`);
@@ -599,7 +604,12 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
       </div>
 
       {/* Where the game stands at your moment: the field, the diamond, the court or the rink (live-strip.tsx). */}
-      {scoresOpen && !atEnd && <SpotStrip sides={sides} plays={seenPlays} lines={st.lines} people={game.people} onField={setField} />}
+      {/* Kept mounted on Stats (the score bar's possession reads it), out of sight: the numbers take the pane (stats-panel-pfd.md R1). */}
+      {scoresOpen && !atEnd && (
+        <div className={tab === "stats" ? "hidden" : undefined}>
+          <SpotStrip sides={sides} plays={seenPlays} lines={st.lines} people={game.people} onField={setField} />
+        </div>
+      )}
 
 
       {/* The split (60/40 until you drag the seam): the game on top, the chat below. Before you've chosen how you're watching, the
@@ -647,6 +657,11 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
           </p>
         ) : (
           <>
+            <LiveTabs on={tab} onTab={setTab} />
+            {tab === "stats" ? (
+              <WatchStats league={league} event={event} sides={sides} game={game} st={st} seen={seenPlays} live={clock.mode === "live"} atEnd={atEnd} />
+            ) : (
+            <>
             {atEnd && (
               <Recap
                 league={league}
@@ -697,6 +712,8 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
                 <p className="mx-4 mt-3 text-[14px] leading-snug text-muted-foreground">No score yet.{last?.text ? ` Latest: ${playWords(last.text)}` : ""}</p>
               )}
             </section>
+            </>
+            )}
           </>
         )}
       </div>
