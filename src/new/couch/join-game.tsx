@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import { Check, ChevronLeft, KeyRound, Play, RotateCcw } from "lucide-react";
 import { couches, useAfterCouch, useJoinOptions, type CatchUpReveal, type GameView, type JoinGame } from "../data";
 import { kindOf, spanName } from "@/lib/game/spans";
+import { epName } from "@/lib/game/show-words";
 import { gameColour } from "../games";
 import { useNav } from "../nav";
 import { paths } from "../routes";
@@ -528,7 +529,7 @@ export function CatchUpSheet({ show, game, onOpenChange }: { show: ShowData; gam
           <RevealAsk
             open={asking}
             onOpenChange={setAsking}
-            title={`Watched all of Episode ${week}?`}
+            title={`Watched all of ${epName(show.words, week, "long")}?`}
             subtitle={g.gameName}
             data={{ "data-reveal-ask": week }}
             line={`Its results play next in ${g.gameName}.`}
