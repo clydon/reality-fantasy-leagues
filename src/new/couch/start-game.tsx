@@ -379,7 +379,7 @@ function JoinIn({ couchId, onListed, onReady }: { couchId: string; onListed: (ev
   const art = new Map((cg.data?.seasons ?? []).map((x) => [x.seasonId, x]));
   const who = (g: JoinGame) => (
     <span className="mt-0.5 flex items-center gap-1.5 text-[13.5px] text-muted-foreground">
-      {g.faces.length > 0 && <Faces marks={g.faces.map((f) => ({ userId: f.userId, name: f.name }))} size={20} max={3} />}
+      {g.faces.length > 0 && <Faces marks={g.faces.map((f) => ({ userId: f.userId, name: f.name }))} size={20} max={5} />}
       <span className="truncate">
         {g.players} playing{g.you?.asked ? " · asked" : g.mode === "ask" ? " · ask to join" : ""}
       </span>
@@ -538,7 +538,7 @@ function YourGames({ couchId, games, seasons, now }: { couchId: string; games: J
                   <span className="truncate text-foreground">{[m.text, m.deadline ? lockOf(m.deadline) : null].filter(Boolean).join(" · ")}</span>
                 ) : (
                   <>
-                    {g.faces.length > 0 && <Faces marks={g.faces.map((f) => ({ userId: f.userId, name: f.name }))} size={20} max={4} />}
+                    {g.faces.length > 0 && <Faces marks={g.faces.map((f) => ({ userId: f.userId, name: f.name }))} size={20} max={5} />}
                     <span className="truncate">{g.players} playing</span>
                   </>
                 );

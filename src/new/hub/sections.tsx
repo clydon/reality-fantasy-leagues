@@ -365,7 +365,7 @@ export function UpNext({ home, show, couch }: { home: Home; show: HomeShow; couc
             {reveal ? "Results are in" : live ? "On now" : "Up next"}
           </span>
           {/* One episode in the hero (PFD R1): the plate's own when it names one. */}
-          <span className="text-[13px] font-semibold text-white [text-shadow:0_1px_6px_rgba(0,0,0,.6)]">{[season, plate && plate.tag !== head ? null : head].filter(Boolean).join(" · ")}</span>
+          <span className="text-[13px] font-semibold text-white [text-shadow:0_1px_6px_rgba(0,0,0,.6)]">{[season, plate && /\d/.test(plate.tag) ? null : head].filter(Boolean).join(" · ")}</span>
         </div>
         {game ? (
           <h2 className="type-caption mt-auto text-[26px] [text-shadow:0_2px_20px_rgba(0,0,0,.5)]">
