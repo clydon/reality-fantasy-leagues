@@ -153,8 +153,15 @@ async function up(pool, o = {}) {
   );
   await w.pick("alex", weekPicks);
 
-  // Played: the past weeks `ago` back, tonight's a few hours back; each final on the stand-in with its box, its start moved on every
-  // link, then kept as the hourly job keeps it.
+  // Played: the past weeks `ago` back, tonight's a few hours back.
+  const played = await playFinals(pool, w, [...HISTORY.map(([id, , , score, days]) => [id, score, days * D]), ...TONIGHT.map(([id, score, hours]) => [id, score, hours * HR])]);
+  return { ...w, games, played };
+}
+
+/** Games played to a final, each `ago` ms back ([[event, [home, away], ago]]): final on the stand-in with a made-up box, its start
+ *  moved on every link, then kept as the hourly job keeps it (storeEvents, then saveFinals). Shared with redesign-map-world.js. */
+async function playFinals(pool, w, list) {
+  const { espn } = w;
   const { sportsProviders } = jiti("../../src/lib/server/sports/index.ts");
   const { storeEvents } = jiti("../../src/lib/server/sports/matchup.ts");
   const { saveFinals } = jiti("../../src/lib/server/sports/finals.ts");
@@ -174,8 +181,7 @@ async function up(pool, o = {}) {
     );
     played.push(id);
   };
-  for (const [id, , , score, days] of HISTORY) await play(id, score, days * D);
-  for (const [id, score, hours] of TONIGHT) await play(id, score, hours * HR);
+  for (const [id, score, ago] of list) await play(id, score, ago);
   await pool.query("DELETE FROM sports_cache WHERE key LIKE 'zt-standin:%'");
   // Kept as the hourly job keeps them: each day's scoreboard read (storeEvents: final, its sides and score), then its box (saveFinals).
   const days = new Set(played.map((id) => new Date(espn.events.find((x) => x.id === id).at).toLocaleDateString("en-CA", { timeZone: "America/New_York" })));
@@ -187,10 +193,10 @@ async function up(pool, o = {}) {
   if (f.errors.length) console.warn("(finals:", f.errors.join("; "), ")");
   const { rows: kept } = await pool.query("SELECT count(*)::int AS n FROM sports_events WHERE league = $1 AND event_id = ANY($2) AND final AND lines IS NOT NULL", [FB, played]);
   if (kept[0].n !== played.length) console.warn(`(only ${kept[0].n} of ${played.length} finals kept with their box scores)`);
-  return { ...w, games, played };
+  return played;
 }
 
-module.exports = { up, HISTORY, TONIGHT, MAKES, BK, CB, CG };
+module.exports = { up, playFinals, boxOf, HISTORY, TONIGHT, MAKES, BK, CB, CG };
 
 if (require.main === module) {
   const { Pool } = require("pg");

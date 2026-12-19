@@ -45,6 +45,7 @@ The gameplay explorer's own steps run alongside, when a step above needs them (t
 
 | Plan | Status | What's next |
 |---|---|---|
+| [design-round/redesign-map.md](design-round/redesign-map.md) | The general redesign (the user, 2026-12-18): the map of today done 2026-12-19, nothing designed yet | Piece 1, the sports game you tap, then the other five pieces in the map's order; each a design round (DESIGN-PROCESS.md) and a pause |
 | [PLAN-settle-once.md](PLAN-settle-once.md) | A plan (2026-12-17, the user's ask after Vercel's free CPU ran out); the first fixes are live (d46ee7dc), the restore fix too (15bd90fb). Step 1 live (d389093c); its script on production waits on the user, and its decisions | A game scored when something happens in it, not when someone looks: what a game carries, one call per screen with pages as files, cards, live nights. Step 0 (the restore fix, built; the sports checks, 485; a CPU budget), then Step 1. Since: steps 0.3, 2b, 3 (every screen, the CPU pass after the release on branch `cards`) and 4a; Step 7 (one ask for what changed) designed, for review |
 | [PLAN-at-risk.md](PLAN-at-risk.md) | Part 1 live (2026-12-15); part 2 in the backlog | Which way out counts (murdered, banished, any) is live; its rough spots are BACKLOG 478; the "at risk" label starts with a measure (BACKLOG 479) |
 | [PLAN-later-start.md](PLAN-later-start.md) | Parked by the user (2026-12-15, BACKLOG 477); nothing built | Start a game at a later episode without spoiling it; its step 1 closes a spoiler live on the Join sheet today |

@@ -368,6 +368,14 @@ Newest first. The plan or archive section named holds the detail.
 
 ## In flight
 
+- **The general redesign** (the user's ask of 2026-12-18 11:58 PM; lane `redesign`, branch `redesign`, worktree rfl-redesign, port
+  3027, database rfl_redesign). Session 1, the map of today, done 2026-12-19: [design-round/redesign-map.md](design-round/redesign-map.md)
+  (each route walked at 390, the three questions and a verdict a screen, the plainly wrong sports bits with file and line, the data
+  gaps, the shared parts, the order of the pieces); the story: https://claude.ai/artifact/QQRzvSxmsDZP7U17yoWTSk. Tools:
+  `scripts/dev-test/redesign-map-world.js` and `redesign-map-walk.js`. **Next:** piece 1, the sports game you tap (the matchup screen,
+  with the one-game Call it folded in), its design round. **Waits on the user:** the look (Lower Third kept, or reopened?), folding the
+  Call it page into the game screen, the couch's picks before the lock. The plainly wrong sports bits wait for the build (no fix round).
+
 - **Tonight's first view and the own-pace Reveal** (the user's choices from the Tonight critique, 2026-12-18; lane `tonight`, branch
   `tonight`, **released 2026-12-19 2:18 AM ET (99b526dc)** on the user's word; the story: https://claude.ai/artifact/6r13YqnbPwXcD4z9kchkbD). Until your games and
   the episodes are in, Tonight offers nothing (a wordless bar holds the buttons' place: show/wait-bar.tsx); every Reveal asks

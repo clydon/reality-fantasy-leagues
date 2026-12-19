@@ -1,0 +1,275 @@
+// Dev-only: walk today's app route by route at phone size, tap by tap, for the general redesign's map (docs/design-round/redesign-map.md).
+// Each route is a person doing one thing ("tap a game in Home's scoreboard and see the couch's picks"); each step is one tap (or a
+// scroll, counted apart), and after each the walker records what a person sees: a shot of the first phone view (and the whole page or
+// sheet), the words in that first view (counted, and kept), the URL, any sheet open, and the taps so far. It never stops at a surprise:
+// a step it can't take is written down ("not found") and the route goes on from where it is.
+//
+//   node scripts/dev-test/redesign-map-walk.js [--routes=a,b,c,e] [--who=alex] [--width=390] [--scores=shown|held]
+//        [--world=.ui-atlas/redesign-map/world.json] [--out=.ui-atlas/stories/redesign-map]
+//
+// Needs redesign-map-world.js up (its world file: the stand-in ESPN's header and the couch) and the app at BASE. Writes
+// <out>/<route>-<who>/NN-<step>.png (first view), NN-<step>-whole.png (the page, or the open sheet scrolled through) and
+// <out>/walk-<routes>-<who>.json (every step's record). --scores sets the walker's own Sports scores setting first (shown: the user's
+// own phone; held: the default since 0470). zt_nd people only (the world's); nothing else is written.
+//
+// Routes (add one by adding an entry to ROUTES: { title, steps: [{ id, say, do(ctx) }] }):
+//   a  the scoreboard: Home → a game final, live and still to come (from Scores' sheet) → your pick, the couch's picks, its games
+//   b  a first prediction: from Home, find a game to join and make a pick (as someone in none: casey)
+//   c  after a game: did I call it, what did everyone pick, where do I stand (the Call it page, the week's Pick'em)
+//   d  a lineup game: set it, your matchup, the standings (the couch's Survivor Lineup League: the stand-in football league's 29
+//      people can't hold a season league; its NFL twin is E3's `--base=nfl` run on the 2025 tape)
+//   e  at a glance: a show from Home (its Tonight, a game's page), Start a game for a sport and a show, the guide, the bell,
+//      settings and the couch switcher
+require("dotenv").config({ path: ".env.local", quiet: true });
+const fs = require("fs");
+const path = require("path");
+const { open, BASE } = require("./browser");
+
+const args = process.argv.slice(2);
+const arg = (k, d) => (args.find((a) => a.startsWith(`--${k}=`)) || "").slice(k.length + 3) || d;
+const W = Number(arg("width", "390"));
+const H = 844;
+const WHO = arg("who", "alex");
+const SCORES = arg("scores", "");
+const ROUTES_ASKED = arg("routes", "a,c,e").split(",");
+const OUT = arg("out", path.join(".ui-atlas", "stories", "redesign-map"));
+const WORLD = JSON.parse(fs.readFileSync(arg("world", path.join(".ui-atlas", "redesign-map", "world.json")), "utf8"));
+
+/** The words a person sees in the first phone view: the top sheet's when one is open, else the page's (aria-hidden left out). */
+function firstView(p) {
+  return p.evaluate(() => {
+    const vis = (el) => {
+      const cs = getComputedStyle(el);
+      return cs.visibility !== "hidden" && cs.display !== "none" && Number(cs.opacity) > 0.05 && !el.closest("[aria-hidden=true]");
+    };
+    const dialogs = [...document.querySelectorAll("[role=dialog]")].filter((d) => d.getBoundingClientRect().height > 0 && vis(d));
+    const root = dialogs[dialogs.length - 1] || document.body;
+    const out = [];
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      const t = n.textContent.replace(/\s+/g, " ").trim();
+      if (!t || !n.parentElement || !vis(n.parentElement)) continue;
+      const r = document.createRange();
+      r.selectNodeContents(n);
+      const b = r.getBoundingClientRect();
+      if (b.width && b.height && b.bottom > 0 && b.top < innerHeight && b.right > 0 && b.left < innerWidth) out.push(t);
+    }
+    const text = out.join(" · ");
+    return { text, words: text.split(/[\s·]+/).filter((w) => /[A-Za-z0-9]/.test(w)).length, sheet: dialogs.length ? (dialogs[dialogs.length - 1].getAttribute("aria-label") || dialogs[dialogs.length - 1].querySelector("h1,h2,h3")?.textContent || "sheet").trim().slice(0, 60) : null };
+  });
+}
+
+/** Wait for the page to settle: no busy marks and a quiet moment. */
+async function settle(p, ms = 1800) {
+  await p.waitForTimeout(ms);
+  for (let i = 0; i < 20; i++) {
+    const busy = await p.locator("[aria-busy=true]").count().catch(() => 0);
+    if (!busy) break;
+    await p.waitForTimeout(400);
+  }
+}
+
+/** The whole of what's open: an open sheet scrolled through as a person scrolls it (a shot a screen, `-s1`, `-s2`, ..., then back
+ *  to its top), else the full page in one tall shot. Returns how many screens the sheet ran to. */
+async function whole(p, file) {
+  const sheet = p.locator("[role=dialog]").last();
+  if (await sheet.isVisible().catch(() => false)) {
+    // The sheet's own scroller, moved on by most of a screen; its new place, or -1 when it has none.
+    const down = () =>
+      sheet.evaluate((d) => {
+        const s = [d, ...d.querySelectorAll("*")].find((el) => el.scrollHeight > el.clientHeight + 4 && /(auto|scroll)/.test(getComputedStyle(el).overflowY));
+        if (!s) return -1;
+        s.scrollTop += Math.round(s.clientHeight * 0.8);
+        return Math.round(s.scrollTop);
+      });
+    let screens = 1;
+    for (let i = 1, last = 0; i <= 5; i++) {
+      const now = await down();
+      if (now <= last) break;
+      last = now;
+      await p.waitForTimeout(500);
+      await p.screenshot({ path: file.replace(/-whole\.png$/, `-s${i}.png`) });
+      screens++;
+    }
+    await sheet.evaluate((d) => [d, ...d.querySelectorAll("*")].forEach((el) => (el.scrollTop = 0))).catch(() => {});
+    await p.waitForTimeout(300);
+    return screens;
+  }
+  await p.screenshot({ path: file, fullPage: true });
+  return Math.round(((await p.evaluate(() => document.documentElement.scrollHeight / innerHeight).catch(() => 1)) || 1) * 10) / 10;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------
+// The routes. `ctx`: { p, tap(locator, opts), scroll(px), goto(url), home(), note(text) }.
+
+const bug = (id) => `[data-bug="${id}"]`;
+const E = WORLD.events;
+
+const ROUTES = {
+  a: {
+    title: "The scoreboard: Home → a game (final, live, to come) → your pick, the couch's picks, the games it's part of",
+    steps: [
+      { id: "home", say: "Open the app", do: (c) => c.home() },
+      { id: "final-sheet", say: "Tap last night's Bills at Chiefs in the scores strip", do: (c) => c.tap(c.p.locator(bug(E.BK)).first()) },
+      { id: "final-shown", say: "Tap Show the score", do: (c) => c.tap(c.sheet().locator("a,button").filter({ hasText: /Show the score/ }).first()) },
+      { id: "final-call", say: "Open the couch's Call it on it", do: (c) => c.tap(c.sheet().locator("a,button").filter({ hasText: /Call it/ }).first()) },
+      { id: "back-home", say: "Back", do: (c) => c.back() },
+      { id: "live-sheet", say: "Tap Eagles at Jets (on now)", do: (c) => c.tap(c.p.locator(bug(E.EJ)).first()) },
+      { id: "live-call", say: "Open the couch's Call it on it", do: (c) => c.tap(c.sheet().locator("a,button").filter({ hasText: /Call it/ }).first()) },
+      { id: "back-home-2", say: "Back", do: (c) => c.back() },
+      { id: "all-scores", say: "Tap Scores (the strip's lead) for every game", do: (c) => c.tap(c.p.locator("[data-scores-open]").first()) },
+      { id: "close-scores", say: "Cowboys at Giants (tomorrow) isn't there: close it", do: (c) => c.tap(c.sheet().getByRole("button", { name: /close/i }).first()) },
+      { id: "league", say: "Tap the football card in Your shows", do: (c) => c.tap(c.p.locator("[data-league-card]").first()) },
+      // The card's head opens the game; its body is the pick itself (a tap there picks, or takes a pick back: a finding of the map's).
+      { id: "pre-sheet", say: "Tap Cowboys at Giants (Tuesday) to open it", do: (c) => c.tap(c.p.locator(`[data-game-card="${E.CG}"] [data-card-open]`).first()) },
+      { id: "pre-call", say: "Open the couch's Call it on it", do: (c) => c.tap(c.sheet().locator("a,button").filter({ hasText: /Call it/ }).first()) },
+    ],
+  },
+  b: {
+    title: "A first prediction: from Home, find a game to join and make a pick",
+    steps: [
+      { id: "home", say: "Open the app", do: (c) => c.home() },
+      { id: "scroll-home", say: "Look down Home for a game", do: (c) => c.scroll(700) },
+      { id: "scroll-home-2", say: "Keep looking", do: (c) => c.scroll(700) },
+      { id: "start", say: "Tap + (Start a game)", do: (c) => c.tap(c.p.locator("[data-top-start]").first()) },
+      { id: "start-close", say: "No football there: close it", do: (c) => c.tap(c.sheet().getByRole("button", { name: /close/i }).first()) },
+      { id: "presence", say: "Tap the couch's line \"… is watching Eagles at Jets\"", do: (c) => c.tap(c.p.locator("[data-watching=sport]").first()) },
+      { id: "presence-more", say: "Look down it", do: (c) => c.scroll(600) },
+      { id: "home-2", say: "Home", do: (c) => c.home() },
+      { id: "add", say: "Tap Add a show or team", do: (c) => c.tap(c.p.locator("[data-add-show-poster]").first()) },
+      { id: "add-search", say: "Type Giants", do: async (c) => { await c.p.locator("input").first().fill("Giants"); await c.p.waitForTimeout(2500); } },
+      { id: "add-team", say: "Tap the Giants", do: (c) => c.tap(c.p.locator("a,button,[role=option]").filter({ hasText: /Giants/ }).first()) },
+    ],
+  },
+  c: {
+    title: "After a game: did I call it, what did everyone pick, where do I stand",
+    steps: [
+      { id: "call-page", say: "Open last night's Call it (Bills at Chiefs)", do: (c) => c.goto(`/show/${WORLD.games.callBK.seasonId}/game/${WORLD.games.callBK.leagueId}`) },
+      { id: "last-week-call", say: "Last week's Call it (Jets at Giants)", do: (c) => c.goto(`/show/${WORLD.games.callLast.seasonId}/game/${WORLD.games.callLast.leagueId}`) },
+      { id: "pickem-page", say: "Open the week's Pick'em", do: (c) => c.goto(`/show/${WORLD.games.week.seasonId}/game/${WORLD.games.week.leagueId}`) },
+      { id: "pickem-scroll", say: "Look down it", do: (c) => c.scroll(700) },
+      { id: "pickem-scroll-2", say: "Keep looking", do: (c) => c.scroll(700) },
+    ],
+  },
+  d: {
+    title: "A lineup game: set it, your matchup, the standings (the couch's Survivor Lineup League; the stand-in football league can't hold a season league)",
+    steps: [
+      { id: "home", say: "Open the app", do: (c) => c.home() },
+      { id: "show", say: "Tap ZT Survivor 51 in Your shows", do: async (c) => { await c.tap(c.p.locator("[data-band]").filter({ hasText: /Survivor/ }).first()); await c.p.waitForTimeout(6000); } },
+      { id: "games-tab", say: "Tap Games", do: (c) => c.tap(c.p.locator("nav a, nav button, [role=tab]").filter({ hasText: /^Games$/ }).first()) },
+      { id: "game", say: "Tap the Lineup League", do: (c) => c.tap(c.p.locator("a,button").filter({ hasText: /Lineup League/ }).first()) },
+      { id: "standings", say: "Tap Standings", do: (c) => c.tap(c.p.getByRole("tab", { name: /Standings/ }).or(c.p.locator("button").filter({ hasText: /^Standings$/ })).first()) },
+      { id: "scores", say: "Tap Scores", do: (c) => c.tap(c.p.getByRole("tab", { name: /Scores/ }).or(c.p.locator("button").filter({ hasText: /^Scores$/ })).first()) },
+      { id: "week", say: "Tap last week's row (everyone's scores for Ep 5)", do: (c) => c.tap(c.p.locator("a,button").filter({ hasText: /Everyone's scores/ }).first()) },
+    ],
+  },
+  e: {
+    title: "At a glance: a show from Home, Start a game, the guide, the bell, settings, the couch switcher",
+    steps: [
+      { id: "home", say: "Open the app", do: (c) => c.home() },
+      { id: "show", say: "Tap ZT Survivor 51 in Your shows", do: (c) => c.tap(c.p.locator("[data-band]").filter({ hasText: /Survivor/ }).first()) },
+      { id: "show-scroll", say: "Look down the show's page", do: (c) => c.scroll(700) },
+      { id: "show-game", say: "Open the Weekly Lineup game", do: (c) => c.tap(c.p.getByText(/Weekly Lineup|Lineup/).first()) },
+      { id: "home-2", say: "Home", do: (c) => c.home() },
+      { id: "story-show", say: "Tap Below Deck 13 in Your shows (its tune-in bumper plays first)", do: async (c) => { await c.tap(c.p.locator("[data-band]").filter({ hasText: /Below Deck/ }).first()); await c.p.waitForTimeout(9000); } },
+      { id: "home-3", say: "Home", do: (c) => c.home() },
+      { id: "start", say: "Tap + (Start a game)", do: (c) => c.tap(c.p.locator("[data-top-start]").first()) },
+      { id: "home-4", say: "Home", do: (c) => c.home() },
+      { id: "guide", say: "Tap On TV (the guide)", do: (c) => c.tap(c.p.locator("[data-on-tv-open]").first()) },
+      { id: "home-5", say: "Home", do: (c) => c.home() },
+      { id: "bell", say: "Tap the bell", do: (c) => c.tap(c.p.locator("[data-bell]").first()) },
+      { id: "home-6", say: "Home", do: (c) => c.home() },
+      { id: "settings", say: "Tap the gear", do: (c) => c.tap(c.p.locator("[data-gear]").first()) },
+      { id: "home-7", say: "Home", do: (c) => c.home() },
+      { id: "couches", say: "Tap the couch's name (switch couches)", do: (c) => c.tap(c.p.locator("[data-hub-couch]").first()) },
+    ],
+  },
+};
+
+// ---------------------------------------------------------------------------------------------------------------------------
+
+(async () => {
+  const b = await open({ user: `zt_nd_${WHO}`, pass: WORLD.password, width: W, height: H, headers: WORLD.headers });
+  const p = b.page;
+  await p.context().addInitScript(() =>
+    document.addEventListener("DOMContentLoaded", () => {
+      const st = document.createElement("style");
+      st.textContent = "nextjs-portal{display:none!important}";
+      document.head.appendChild(st);
+      try {
+        localStorage.setItem("gys_tour", "off");
+      } catch {
+        /* the tour shows: the shot says so */
+      }
+    })
+  );
+  if (SCORES) {
+    const r = await p.request.put(`${BASE}/api/me/profile`, { data: { hideSportsScores: SCORES === "held" }, headers: WORLD.headers });
+    if (!r.ok()) console.warn(`(the scores setting didn't take: ${r.status()})`);
+  }
+  const record = [];
+  for (const key of ROUTES_ASKED) {
+    const route = ROUTES[key];
+    if (!route) continue;
+    const dir = path.join(OUT, `${key}-${WHO}`);
+    fs.rmSync(dir, { recursive: true, force: true });
+    fs.mkdirSync(dir, { recursive: true });
+    let taps = 0;
+    let scrolls = 0;
+    const ctx = {
+      p,
+      sheet: () => p.locator("[role=dialog]").last(),
+      async tap(loc) {
+        await loc.scrollIntoViewIfNeeded({ timeout: 6000 });
+        await loc.click({ timeout: 8000 });
+        taps++;
+        await settle(p);
+      },
+      async scroll(px) {
+        const sheet = p.locator("[role=dialog]").last();
+        if (await sheet.count()) await sheet.hover().catch(() => {});
+        await p.mouse.wheel(0, px);
+        scrolls++;
+        await settle(p, 900);
+      },
+      async goto(url) {
+        await p.goto(BASE + url, { waitUntil: "load" });
+        await settle(p, 3500);
+      },
+      async home() {
+        await p.goto(`${BASE}/home`, { waitUntil: "load" });
+        await p.locator("[data-hub]").first().waitFor({ timeout: 30000 }).catch(() => {});
+        taps = 0;
+        scrolls = 0;
+        await settle(p, 3500);
+      },
+      async back() {
+        await p.goBack({ waitUntil: "load" }).catch(() => {});
+        taps++;
+        await settle(p);
+      },
+    };
+    let n = 0;
+    for (const s of route.steps) {
+      n++;
+      const tag = `${String(n).padStart(2, "0")}-${s.id}`;
+      let error = null;
+      try {
+        await s.do(ctx);
+      } catch (e) {
+        error = String(e.message || e).split("\n")[0].slice(0, 200);
+      }
+      const fv = await firstView(p).catch(() => ({ text: "", words: 0, sheet: null }));
+      await p.screenshot({ path: path.join(dir, `${tag}.png`) }).catch(() => {});
+      const screens = await whole(p, path.join(dir, `${tag}-whole.png`)).catch(() => null);
+      const rec = { route: key, who: WHO, step: tag, say: s.say, url: p.url().replace(BASE, ""), taps, scrolls, sheet: fv.sheet, screens, words: fv.words, firstView: fv.text.slice(0, 1200), error };
+      record.push(rec);
+      console.log(`${key} ${tag}: taps ${taps}${scrolls ? ` (+${scrolls} scrolls)` : ""}, ${fv.words} words, ${screens ?? "?"} screens${fv.sheet ? `, sheet "${fv.sheet}"` : ""}, ${rec.url}${error ? `  NOT TAKEN: ${error}` : ""}`);
+    }
+  }
+  fs.writeFileSync(path.join(OUT, `walk-${ROUTES_ASKED.join("")}-${WHO}.json`), JSON.stringify(record, null, 2));
+  await b.close();
+})().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});

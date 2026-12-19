@@ -1,0 +1,192 @@
+# The general redesign: a map of today (2026-12-19)
+
+The first of the redesign lane's sessions: today's app walked at 390 on a fixture couch, before anything is designed. It answers,
+screen by screen, the user's three questions and the grandma bar, counts words and taps, and ends with a verdict for each screen, the
+shared parts to decide once and the order of the pieces. Nothing here is designed or approved. The frames are local
+(`.ui-atlas/stories/redesign-map/`, never in git) and in the private story: https://claude.ai/artifact/QQRzvSxmsDZP7U17yoWTSk.
+
+**The request** (the user, 2026-12-18, 11:58 PM): "a general redesign graphically and from a UX perspective. Many screens and click
+routes are not intuitive. Sports can get complicated but we need to remember our apps focus is shows, so the sports need to be super
+intuitive. ... 'grandma who can't open a pdf' should be able to easy navigate. ... tap a game in the hub scoreboard, it'll take you to
+that matchup and you should see couch members picks, the games the game is a part of, your picks, etc. every game display must pass ...
+'does it give you an indication of what other people are doing and their picks', 'your picks', 'informative insight into the game
+whether is projections or season stats, or game stats if it's already over'. But still click/tap routes should be short. The UIUX should
+be airy and never wordy ... Someone who doesn't follow sports should be able to intuitively navigate to find games to join, make
+predictions, etc. ... piece by piece." Later: sports data needn't be kept; the plainly wrong sports bits wait for the redesign's build;
+the look starts from today's (Lower Third) unless the user says otherwise (asked, unanswered).
+
+## How it was walked
+
+- **The world**: `node scripts/dev-test/redesign-map-world.js up` (on pickem-week-world.js: new-fixture's zt_nd couch on ZT Survivor 51,
+  the stand-in football league in Week 12 served by fake-espn.js). Bills at Chiefs final 4 hours ago and last week's Jets at Giants final,
+  each with a Call it four or three people picked; Eagles at Jets live (a Call it, Riley watching); Cowboys at Giants tomorrow (a Call it
+  Sam and Jordan picked, Alex not); the week's Pick'em with four picking every game; Below Deck 13 (the catalog's story show) followed
+  at four points; Casey on the couch in no game. `--season` tries a Season league: refused (the stand-in's 29 people can't hold 4 × 15
+  exclusive picks), so route d walks the couch's Survivor Lineup League instead.
+- **The walker**: `node scripts/dev-test/redesign-map-walk.js --routes=a,b,c,d,e --who=alex|casey` (a shot of the first view and the
+  whole page or sheet, the first view's words and the taps so far, per step; `walk-<routes>-<who>.json`). Alex is the tinkerer (in
+  everything, scores shown); Casey is someone who doesn't follow sports (no team, no sports game, scores held: the default).
+- **The cold read**: a fresh agent shown only eight frames, reading as a grandma who doesn't follow football.
+- **Fixture artifacts** (not findings): kickoffs at 1:47 to 5:27 AM (the stand-in's times are relative to a 2:30 AM run); the stand-in's
+  records don't add up (Giants 8-3, "12 games played"); people are named by their test usernames (zt_nd_riley).
+
+## The bar
+
+Each screen: (1) others' picks and doings, (2) your picks, (3) insight (projections or season stats before, game stats after), each
+yes/partly/no; words in the first phone view; taps from Home; the cold read; a verdict (keep needs a reason). The user's targets: airy,
+never wordy, short tap routes, data shown with dopamine (picks, lineups, line and bar graphs, podiums), purposeful motion.
+
+## Routes
+
+| Route | Who | Path (taps from Home) | What happened |
+|---|---|---|---|
+| a. Scoreboard → a game | Alex | final: 1 (sheet), +1 Show the score (a fresh final waits behind a tap even with scores on), +1 its Call it; live: 1, +1 Call it; tomorrow: not in the strip or Scores' sheet; football card → schedule → the card's head: 2 | The strip shows only today's games you play; tomorrow's game you're in (the week's Pick'em) isn't there. **A tap on a schedule card's body picks or takes a pick back** ("Pick taken back · 3 of 4 picked"): the walker did it by tapping the card to open it. |
+| b. A first prediction | Casey | none from Home's first view; + offers only her shows (dead end); the feed's "Riley is watching Eagles at Jets": 1 (a live sheet, nothing to pick); Add a show or team → type Giants → the team: 2 + typing, then the next game's row and a side: about 2 more | No scores strip, no football card, nothing in Start a game: someone in no sports game has no sports way in but search. The team page offers "A draft, pick'em, squares or your own"; the couch's own Call it on that game (2 in) is a row deeper, as "Back or fade". |
+| c. After a game | Alex | the final's Call it: 3; the week's standings: sheet → Pick'em Open → 2 to 3 screens down | The Call it page answers it ("Bills won 27–24: you had Chiefs", the couch split in two columns). The week's Pick'em counts nothing with two finals in ("nothing counted yet", all 0) and its finished rows show no result. |
+| d. A lineup game | Alex | Survivor → Games → Lineup League: 3; Standings: 4 | The benchmark: lineup with a sparkline a castaway, "1 pt to catch Jordan", standings with bars and the season grid, everyone's lineup per episode with faces and points. No sports twin walked (see the order, piece 6). |
+| e. At a glance | Alex | each 1 | Tonight, Below Deck, Start a game, the guide, the bell, settings, the couch switcher. The guide lists football as shows ("Chiefs, 2026 Season · Ep 3 · aired"). Alex's Home hero switched to the football week ("Finish your picks", Wk 12) once a Pick'em pick went due, ahead of Survivor. |
+
+## Screen by screen
+
+Others = others' picks and doings; Yours = your picks; Insight = stats before or after. Words = the first phone view's.
+
+| Screen | Others | Yours | Insight | Words | Cold read | Verdict |
+|---|---|---|---|---|---|---|
+| Home (Alex) | yes for shows (faces on each show's timeline, the feed); sports: a presence line | partly (Up next's move) | n/a | 84–94 | "nothing says football"; "1 live · 1 due · 3 games" over one visible game | **restructure** (piece 4): shows keep the hero; a sports way in for people in none; the strip's scope |
+| Home (Casey) | shows yes | n/a | n/a | 74 | no sports anywhere | (piece 3 and 4) |
+| Game sheet, before kickoff | yes: a face under each side (Sam, Jordan) | no: two empty circles, and which game a tap counts in isn't said (her Pick'em? their Call it?) | partly: "Giants by 3" and records; the matchup folded | 93 (2 screens) | jargon: Back or fade, Giants by 3, 6-4-1, "Start a game on this one: a draft, pick'em, the total, a player's line, squares or your own" | **restructure + new display** (piece 1) |
+| Game sheet, live | partly: one face a side (Sam's Jets pick missing) | yes ("You" under the Eagles) | no: score and clock only; no last play, no stats | 77 (2 screens) | four actions (Watch along, Make a game on the rest of it, I'm watching, Show the score) | **restructure + new display** (piece 1) |
+| Game sheet, final (held, then shown) | no: the couch's games as rows with three faces, never who picked what | partly: a × by your losing side | no: score and records; no line score, stats or leaders | 31 held / 61 shown | "the struck-eye box looks broken"; "Show the score … on every screen" sounds irreversible | **restructure + new display** (piece 1) |
+| Call it page, live | **no: an empty "The couch's picks"** | no ("Not set yet") | no score at all | 71 | "Nobody sees anyone's until then" after the lock | **fold into the game screen** (piece 1) |
+| Call it page, final | **yes: the couch split in two columns, the winner ticked** | yes (YOU on your side, "you had Chiefs") | the score | 74 | the clearest screen of the eight; "Week 3" in Week 12 | **fold into the game screen**, keeping its split as the seed of the couch's picks part |
+| Week Pick'em page | partly: faces a game ("picks You +1") | yes (filled circles) | partly: records, "Favored by 1.5", a Matchup fold a game; **no result on finished games** | 103 (3.3 screens) | "WHO WINS?" twice; "nothing counted yet" over a Final; "+1" a person here, a point there | **restructure** (piece 2) |
+| League schedule card | yes (faces on sides) | yes | records, the line | (the page) 82 | the card body is a pick control | **restructure** (piece 2) |
+| Team page (Casey's way in) | "Jordan follows them" | n/a | "12 games played. Results are hidden." | 77 | two Follow buttons; "ZTCF", "Play the Giants" | **restructure** (piece 3) |
+| Start a game (+) | n/a | n/a | n/a | 72 Alex / 28 Casey | "What's it on?"; Eagles at Jets listed twice; "1 game already" while in three | **restructure** (piece 3): join before start; sports only for those who'd care |
+| TV guide | faces on rows | n/a | n/a | 58 | show words on sports ("2026 Season · Ep 3 · aired") | **repaint** its sports rows (piece 4) |
+| Tonight (Survivor) | yes (timeline faces, "your games after Ep 5" against everyone) | yes | yes (stat of the week, the out card) | 75 at load, 120 a screen down | (not cold-read) | **keep** for now: it answers all three; its density is piece 5's |
+| Below Deck (story show) | yes (where everyone is) | n/a (no game) | n/a | 70 | (not cold-read) | **keep**: one yellow Start watching, a clear Make a game; the cast tab says "Contestants" (piece 5's words) |
+| Lineup League (show) | yes (standings bars, grid, everyone's lineups per episode) | yes (inline Swap and Start) | yes (sparklines, the night's notes) | 88–120 | (not cold-read) | **keep**: the benchmark the sports games should reach |
+| Bell, settings, couch switcher | — | — | — | 26 / 96 / 52 | — | **keep**: short and plain; settings ran its own rounds (1–4) |
+
+## Plainly wrong (waiting for the build, per the user: no separate fix round)
+
+From production's screenshots (today-1..4) and confirmed in the walk or the code:
+1. "It was 25: you called it" (a team id for its name): `src/new/sports/sport-game-page.tsx:163`. Same root as 2 and 3: the page's sides
+   come only from the live feed's ESPN summary (`useSides`, live-view.tsx:133); with no summary they're empty. Reproduced on the
+   stand-in's live game.
+2. "Not set yet" over Watch along (:62): `useLiveGame` is never given the start time.
+3. "The couch's picks" heading with nothing under it (:121, :183, :197): the pick buttons are built from those sides.
+4. "Nobody sees anyone's until then" (:242) and only your face while open (:197): Call it picks are public as they're made
+   (fan-call.ts:17, answers.ts:823). The copy stays after the lock and after the final.
+5. "All set · Nothing to do before Wk 16 · Week 16 airs Thu" on a Pick'em you're not in: `src/new/game-page/model.ts:413` (no check
+   that you play; "airs").
+6. A final game offering Watch along "live", "Make a game on the rest of it" and "I'm watching": the sheet's over-gates read the
+   team schedule (cached longer) while its card reads the week (`src/new/sports/team.tsx:91`, :164, :178, :183). Likely, not reproduced.
+7. A week's Pick'em held ("Held: show the score to count the points as it goes") while Home shows the final, and points not counted:
+   the week Pick'em is treated as a one-game draft (`sportOne`, `src/new/game-page/game-page.tsx:246`, :314, the first game's card
+   only :512). Reproduced: "nothing counted yet", all 0, two finals in.
+8. Show words on sports: hub/sections.tsx:294 "Change anyone until his game kicks off"; "Week 16 airs"; the guide's "2026 Season · Ep 3 ·
+   aired" for a team's games.
+9. Two Guide buttons in On TV; How it plays' numbered list breaking mid-sentence (the Pick'em: "1. No draft, no team. Answer one
+   question: 2. Before each week: ...").
+10. Found here: the Call it page's "Week 3" for a Week 12 game (its team season's game number, not the league's week: after a bye a real
+    team's would be off too; verify on the tape); the live sheet shows one face a side when two picked it; tomorrow's game you're in
+    is missing from Home's strip and Scores' sheet; a schedule card's body picks on a tap meant to open it.
+
+## How the best apps do these routes (patterns, never the look)
+
+Researched from public pages and live feeds (the apps themselves sit behind phones and logins). [V] seen in a fetched page or feed, [D]
+described by a help page or review.
+- **a. Tap a game**: one page whose top changes with the moment (ESPN [V]): before, who's favoured as one split ("Bills 60%"), records
+  and the last five as W/L marks; live, the score, clock and line score; after, the score, a line of recap, leaders. Your stake sits on
+  the game page above the stats (Yahoo Sports "Game picks" [V]); ours: your pick and the couch's as faces on each side, before any
+  number. Swipe to the next game, down to leave (Apple Sports [V]). Leaders mirrored one a team: a face, a surname, one number (ESPN [V]).
+- **b. A first prediction**: one tap on a big team card with its logo, name and record, changeable until that game starts, each game
+  locking at its own start (ESPN NFL Pick'em, Sleeper [V]). "Fill the rest for me": Fan favorites, Betting favorites, Home teams, Smart
+  (ESPN's autofill [V]; ours exists as "Go with the favorites" but doesn't show what it chose). The payoff before you commit
+  (PrizePicks [V]): "Right = +1".
+- **c. After a game**: the crowd split on every game (ESPN's share of picks a team, Sleeper's %, Yahoo's pick distribution [V]); ours as
+  faces, "Riley and Sam took the Bills". "What must happen for you to win" (ESPN Group Forecast [V]) turns a standing into something a
+  non-fan can root for. A win-probability line with key plays as the drill-down, never the first view (ESPN fantasy 2026 [V]).
+- **d. A lineup**: the matchup score pinned on top, swipe matchup to matchup (ESPN [V]); rosters side by side, actual against projected
+  (Yahoo [V]); green and red matchup ratings as the start/sit hint (Yahoo [V]); a to-do by day ("Set your lineup before Thursday 8:15").
+- **e. Insight**: the same slot holds season averages before and the game's totals after (ESPN's feed [V]); three stat rows then a
+  grouped "more" (the user's reference panel; ESPN shows 8 rows then a flat 25 [V]), one split bar a row in the teams' colours; the
+  predictor as one sentence and one split.
+- **f. Spoilers**: Apple Sports has no score hold (it hides odds only, and its Lock Screen spoils) [V]; YouTube TV ties stats to the
+  viewer's playback moment and holds by team across devices [V]: the closest match to own pace.
+- **Couldn't see**: Sleeper's matchup screen; Underdog, PrizePicks and Pick6's slips and results; whether ESPN or Yahoo hide a group's
+  picks until the lock; any app's podium or rank arrows; Apple Sports' team stats; the NBA app's Hide Scores page (refused); FanDuel's
+  free games (refused); which app the user's reference panel is from.
+
+## The data
+
+| Piece needs | Have it? | Where | Gap |
+|---|---|---|---|
+| Score, clock, possession, down | yes | `/api/sports/now` (situation.ts), the live view's poller | — |
+| Last play | yes | the live view's play log (football-log.ts) | not on the sheet, card or strip |
+| Line score by quarter | no | — | the summary reader and the live proxy's keep-list |
+| Team stats (the reference's split bars) | 7 NFL keys | sport.readBox, football.ts:286 | more keys; no comparison display |
+| Leaders | no | dropped by the proxy (live-proxy.ts) | keep and read |
+| Win probability, predictor | no | dropped by the proxy | keep and read |
+| Season team stats | no | — | ESPN's team statistics endpoint |
+| Records, points a game, last five, meetings | yes | pick-matchup.ts from schedules; MatchupPanel | — |
+| Odds (spread, total) | yes | scoreboard → sports_events.odds | moneyline |
+| Injuries | yes | roster, summary | — |
+| Standings | yes | `/api/sports/league/standings` | not on the game screen |
+| Player projections | NFL only (Sleeper weekly) | projections.ts | no team or game projected score |
+| The couch's picks on one game | per game: calls public (`/api/sports/calls`), other games' to their players after the lock (`/api/seasons/[id]/answers`) | — | **one read that gathers every couch game's picks for a matchup** |
+| The games a matchup is part of | yes, built on the phone (team.tsx:132) | `/api/couches/[id]/games` + `/api/sports/game/seasons` | your pick per row; max two rows; a slate links games only 8 days ahead |
+| The hold | yes | hold.ts, `/api/sports/held`, scores.tsx | — |
+
+For a real game in the story, the 2025 NFL tape (`~/rfl-tapes/sports/football-nfl-2025`, E3's) holds each game's summary as the app
+reads it: whatever the proxy drops today (line scores, leaders, win probability) isn't on it. The stand-in (fake-espn.js) serves what a
+fixture gives it, so new fields need fixture data either way.
+
+## Shared parts to decide once
+
+Each is designed in the piece that first needs it and reused after (DESIGN-PROCESS's shared parts):
+1. **The matchup head**: two teams with logo, short name and record, the score or the kickoff, the state (before, live with the clock,
+   final, held), and your side marked. One form on the strip, the sheet, the schedule and every game page.
+2. **A pick row**: one tap on a side, the payoff said before ("Right = +1"), changeable until its lock, the lock said once; never a card
+   body that picks by accident.
+3. **The couch's picks**: faces on each side, everyone who picked (not one a side), the split as a bar; open as soon as the game's
+   rule allows (calls: always), with the winner ticked after. The final Call it page's two columns are the seed.
+4. **The two-sided comparison bar**: one row a stat, each side's number at its end on one bar split in the two teams' colours (the
+   user's reference); the same part for season averages before and the game's totals after, and for two people's lineups.
+5. **Standings**: a podium or a bar race for a few people, the grid for the sweat, "what must happen for you to win"; the show Lineup
+   League's bars are today's best.
+6. **The insight panel**: three rows first, "more" grouped (Offense, Defense, Discipline), the line score, leaders mirrored, the
+   predictor as one sentence and one split, the last five as marks.
+7. **The games it's part of**: a row each couch game on the matchup, saying your pick in it (or Join), the whole list, not two.
+
+## The order of the pieces
+
+The proposed order holds, with one change the map shows: the Call it page and the game sheet show the same matchup twice (score, Watch
+along, the couch's picks), and the Call it page holds today's best "after" display, so they're one piece: the game you tap becomes the
+one matchup screen and a one-game mini-game lives inside it.
+
+1. **The sports game you tap** (the matchup screen): the sheet from Home's strip, a league's schedule and the feed, and the one-game
+   Call it folded into it. Situations: before kickoff, live, final; scores held and shown; in a game on it, in none, the only one who
+   picked; someone who doesn't follow sports. Parts born here: 1, 2, 3, 4, 6, 7. Fixes 1–4, 6 and 10 by construction.
+2. **A game over many matchups** (the week's Pick'em, Pick a few, a team's season): a slate as a list of matchup heads with your pick,
+   the couch's split and each result; standings that count; the schedule card that never picks by accident. Fixes 5, 7, 9.
+3. **Finding a game to join** (a first prediction from Home for someone in none): Start a game's join-before-start, the team page's
+   offers in plain words, the couch's open games on a matchup, ESPN's autofill made visible. Keeps the couch shielded (only the people
+   who'd care see sports).
+4. **Home**: shows keep the hero (a sports to-do never takes it), the strip's scope (games you're in, tomorrow's too), the guide's
+   sports rows in sports words. Fixes 8.
+5. **The show screens against the same bar**: Tonight, a show game's page, Episodes and the reveal, the story show's words
+   ("Contestants"), the density of Tonight's second screen.
+6. **The sports season lineup** (Season league, Best Ball): last, as casual-first ranks it ("the season-long lineup league last and
+   never pushed"). Walk it first with E3's NFL run (`node scripts/dev-test/e2e-play.js run --base=nfl --case=couch --pace=own` on the
+   2025 tape, then `look --mark=mid`); the stand-in league can't hold one.
+
+## What's open for the user
+
+- **The look**: keep Lower Third (the 2026-11-14 identity decision) and reopen density, or reopen the look with "graphically"? Asked
+  2026-12-19, unanswered; piece 1 starts from Lower Third.
+- **Folding the Call it page into the game screen** (the order's one change): the map recommends it.
+- **The couch's picks before the lock** for games other than calls (a Pick'em's picks show at each game's start today; ESPN and Yahoo
+  were unverified): keep the reveal at the lock, or show the split (not the names) before?
