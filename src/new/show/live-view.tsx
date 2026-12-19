@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { Check, Info, MoreHorizontal, Plus, Undo2 } from "lucide-react";
+import type { Landing } from "@/lib/game/score-stages";
 import type { Entry } from "@/lib/game/formats/rulebook-entry.js";
 import { runtimeText } from "@/lib/game/watch-along";
 import type { CoveredRead, LiveSeen, ScoreAdd, ScoreIt } from "../data";
@@ -345,7 +346,7 @@ type Step =
 
 export interface ScoreActions {
   /** `at`: when it saves (Score it by stage's save time); else where your clock is now. */
-  add: (body: Omit<ScoreAdd, "at"> & { at?: number }) => Promise<string | null>;
+  add: (body: Omit<ScoreAdd, "at"> & { at?: number }, how?: Landing) => Promise<string | null>;
   takeBack: (id: string) => Promise<void>;
   hide: (id: string) => Promise<void>;
 }

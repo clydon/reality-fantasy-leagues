@@ -29,6 +29,9 @@ export interface ReadBody {
   people?: string[];
   group?: string;
   vote?: number;
+  /** Which time tonight a one-answer moment happened (Another immunity: the 2nd), and one of yours it replaces (a fix). */
+  nth?: number;
+  replaces?: string;
 }
 
 export interface ReadChoice {

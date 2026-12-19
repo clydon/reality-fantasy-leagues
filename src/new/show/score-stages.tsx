@@ -3,8 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, ChevronRight } from "lucide-react";
 import type { Entry } from "@/lib/game/formats/rulebook-entry.js";
-import { voteOfSlot } from "@/lib/game/live-results";
-import { landmarks, otherMoments, stageMark, stagesOf, votesSeen, type Stage } from "@/lib/game/score-stages";
+import { addOrFix, anotherOf, landmarks, nthOf, ordinal, otherMoments, stageMark, stagesOf, timesSeen, type Landing, type Stage } from "@/lib/game/score-stages";
 import { runtimeText } from "@/lib/game/watch-along";
 import type { LiveSeen, ScoreAdd, ScoreIt, StageRead } from "../data";
 import { HoldToSee } from "../ui/hold";
@@ -23,7 +22,8 @@ export interface StageActions {
   /** What's known of a stage's outcome at a moment (null: it couldn't be read; the sheet says so). */
   read: (entry: string, at: number) => Promise<StageRead | null>;
   /** Score something at a moment (the save time); the result's id, or null when it didn't save (the toast says why). */
-  add: (body: Omit<ScoreAdd, "at"> & { at: number }) => Promise<string | null>;
+  /** `how`: what the save did, for its toast ("2nd immunity tonight", "Replaced Cristian"), and yours it replaced (Undo restores it). */
+  add: (body: Omit<ScoreAdd, "at"> & { at: number }, how?: Landing) => Promise<string | null>;
   /** That's it, on the couch's: your mark on it at the save time. */
   confirm: (id: string, at: number) => Promise<boolean>;
   /** Open a covered one (held to see). */
@@ -34,7 +34,8 @@ export interface StageActions {
   say: (words: string) => void;
 }
 
-export type StageOpen = { k: "stage"; stage: Stage } | { k: "other" };
+/** A stage's sheet (`add`: straight to another time tonight, the finale's 2nd tile), or Other moments. */
+export type StageOpen = { k: "stage"; stage: Stage; add?: boolean } | { k: "other" };
 
 const cap = (s: string) => (s ? s[0].toUpperCase() + s.slice(1) : s);
 
@@ -45,12 +46,13 @@ const cap = (s: string) => (s ? s[0].toUpperCase() + s.slice(1) : s);
  * still covered), "next" outlined on the first you've seen nothing in, Other moments last; and the calls waiting to be scored.
  * Closes on a tap outside, Escape or Back.
  */
-export function StagesRow({ stages, results, next, waiting, onPick, onOther, onWaiting, onClose }: {
+export function StagesRow({ stages, results, next, waiting, twice, onPick, onOther, onWaiting, onClose }: {
   stages: Stage[];
   results: LiveSeen[];
   next: Stage | null;
   waiting: number;
-  onPick: (s: Stage) => void;
+  twice?: string[];
+  onPick: (s: Stage, add?: boolean) => void;
   onOther: () => void;
   onWaiting: () => void;
   onClose: () => void;
@@ -74,19 +76,26 @@ export function StagesRow({ stages, results, next, waiting, onPick, onOther, onW
   return (
     <div ref={box} data-stages role="dialog" aria-label="Score it: which part?" className="chat-in absolute inset-x-2.5 bottom-full z-30 mb-2 rounded-[12px] bg-secondary px-1.5 pb-1.5 pt-2.5 shadow-sheet [--rise:8px]">
       <p className="px-2 text-[12.5px] font-bold text-muted-foreground">Score it: which part?</p>
-      <StageChips stages={stages} results={results} next={next} waiting={waiting} onPick={onPick} onOther={onOther} onWaiting={onWaiting} />
+      <StageChips stages={stages} results={results} next={next} waiting={waiting} twice={twice} onPick={onPick} onOther={onOther} onWaiting={onWaiting} />
     </div>
   );
 }
 
 /** The stages as chips (the next one outlined, a seen one ticked with its time), then Other moments; a call waiting under them. The
- *  stages row's, and Score it, typed's before anything's typed. */
-export function StageChips({ stages, results, next, waiting, onPick, onOther, onWaiting }: { stages: Stage[]; results: LiveSeen[]; next: Stage | null; waiting: number; onPick: (s: Stage) => void; onOther: () => void; onWaiting: () => void }) {
+ *  stages row's, and Score it, typed's before anything's typed. A stage seen twice tonight has a tile a time ("Immunity 2nd ✓"); on a
+ *  finale this show has had two of (`twice`, BACKLOG 569), the 2nd's tile waits outlined once the 1st is seen. */
+export function StageChips({ stages, results, next, waiting, twice = [], onPick, onOther, onWaiting }: { stages: Stage[]; results: LiveSeen[]; next: Stage | null; waiting: number; twice?: string[]; onPick: (s: Stage, add?: boolean) => void; onOther: () => void; onWaiting: () => void }) {
   const tile = "nd-press flex min-h-[48px] flex-col justify-center rounded-[3px] bg-card px-2 text-left";
+  const later = (s: Stage) => {
+    const seen = timesSeen(s, results);
+    const n = Math.max(seen.length, s.outcome && twice.includes(s.outcome.key) && seen.length === 1 ? 2 : 0);
+    return Array.from({ length: Math.max(0, n - 1) }, (_, i) => ({ k: i + 2, seen: seen.find((r) => nthOf(r) === i + 2) ?? null }));
+  };
   return (
     <>
       <div className="mt-2 grid grid-cols-4 gap-1.5 px-0.5">
-        {stages.map((s) => {
+        {stages.flatMap((s) => [
+          ...[s].map((s) => {
           const mark = stageMark(s, results);
           const isNext = !mark && next?.id === s.id;
           return (
@@ -114,7 +123,33 @@ export function StageChips({ stages, results, next, waiting, onPick, onOther, on
               </small>
             </button>
           );
-        })}
+          }),
+          ...later(s).map((t) => (
+            <button
+              key={`${s.id}:${t.k}`}
+              type="button"
+              data-stage={s.id}
+              data-stage-time={t.k}
+              data-seen={t.seen ? "1" : undefined}
+              onClick={() => onPick(s, !t.seen)}
+              className={`${tile} ${t.seen ? "" : "outline-[1.5px] -outline-offset-[1.5px] outline-chyron-line"}`}
+            >
+              <b className="text-[13.5px] font-extrabold leading-[1.15]">
+                {s.name} {ordinal(t.k)}
+              </b>
+              <small className={`text-[11px] font-bold leading-[1.2] ${t.seen ? "text-good" : "text-chyron-line"}`}>
+                {t.seen ? (
+                  <span className="inline-flex items-center gap-0.5 tabular-nums">
+                    <Check className="size-3" strokeWidth={3} aria-label="Seen" />
+                    {runtimeText(t.seen.at)}
+                  </span>
+                ) : (
+                  "next"
+                )}
+              </small>
+            </button>
+          )),
+        ])}
         <button type="button" data-stage="other" onClick={onOther} className={tile}>
           <b className="text-[13.5px] font-extrabold leading-[1.15]">Other</b>
           <small className="text-[11px] font-bold leading-[1.2] text-muted-foreground">moments</small>
@@ -264,7 +299,7 @@ export function StageSheet({ sc, open, startedAt, results, act, onClose }: {
   return shown.k === "other" ? (
     <OtherSheet key={last.n} on={on} sc={sc} startedAt={startedAt} results={results} act={act} onClose={onClose} />
   ) : (
-    <OneStage key={last.n} on={on} sc={sc} stage={shown.stage} startedAt={startedAt} results={results} act={act} onClose={onClose} />
+    <OneStage key={last.n} on={on} sc={sc} stage={shown.stage} add={shown.add} startedAt={startedAt} results={results} act={act} onClose={onClose} />
   );
 }
 
@@ -273,18 +308,20 @@ function useMarks(sc: ScoreIt, results: LiveSeen[], upTo: number) {
   return useMemo(() => landmarks(stagesOf(sc), results, upTo), [sc, results, upTo]);
 }
 
-function OneStage({ on, sc, stage, startedAt, results, act, onClose }: { on: boolean; sc: ScoreIt; stage: Stage; startedAt: number; results: LiveSeen[]; act: StageActions; onClose: () => void }) {
+function OneStage({ on, sc, stage, add, startedAt, results, act, onClose }: { on: boolean; sc: ScoreIt; stage: Stage; add?: boolean; startedAt: number; results: LiveSeen[]; act: StageActions; onClose: () => void }) {
   const e = stage.outcome!;
   const isVote = e.type === "votes";
   const [read, setRead] = useState<StageRead | null | "failed">(null);
   const [saveAt, setSaveAt] = useState(startedAt);
-  const [changing, setChanging] = useState(false);
+  // What a pick saves as (BACKLOG 569): the first (nothing yet), another time tonight (the 2nd immunity), or a fix of one already in.
+  const [mode, setMode] = useState<"add" | "fix" | null>(add ? "add" : null);
   const [lifting, setLifting] = useState(false);
   const [busy, setBusy] = useState(false);
   const [picks, setPicks] = useState<string[]>([]);
   const marks = useMarks(sc, results, startedAt);
   const mineIn = results.filter((r) => r.mine && !r.covered && r.result && r.result.segment === stage.id && r.result.entry === e.key);
-  const seenVotes = isVote ? votesSeen(stage, results) : [];
+  const seenTimes = timesSeen(stage, results);
+  const af = addOrFix(stage, results, sc.twice ?? []);
 
   // What's known here, read as the sheet opens (and again after a hold).
   const load = async () => {
@@ -304,24 +341,36 @@ function OneStage({ on, sc, stage, startedAt, results, act, onClose }: { on: boo
 
   const item = read && read !== "failed" ? read.next : null;
   const vote = read && read !== "failed" ? read.vote : 1;
-  // The votes before the one you're on, as you saw them ("✓ Kristin at 41:12"); never the one being shown.
-  const before = seenVotes.filter((r) => (voteOfSlot(r.result!.slot) ?? 1) < vote);
-  const seenLine = before.length ? ` · ${before.map((r) => `✓ ${r.result!.people.length ? namesLine(r.result!.people.map((n) => firstOf(sc, n))) : "nobody"} at ${runtimeText(r.at)}`).join(" · ")}` : "";
+  const done = read && read !== "failed" ? read.done : false;
+  // The one a fix replaces: the result being shown (someone's: a fix is a split, yours counting), else your latest.
+  const mineLast = mineIn.filter((r) => nthOf(r) === Math.max(...mineIn.map(nthOf))).pop() ?? null;
+  const fixing = item?.result ? { id: item.research ? null : item.id, result: item.result, nth: vote, mine: false, whose: item.research ? "The results'" : `${item.names[0] || "Someone"}'s`, at: item.at } : mineLast ? { id: mineLast.id, result: mineLast.result!, nth: nthOf(mineLast), mine: true, whose: "Yours", at: mineLast.at } : null;
+  // Another: the time after the latest you've seen (the 2nd tonight), past the one being shown.
+  const nextTime = Math.max(af?.next ?? 1, item?.result ? vote + 1 : vote);
+  const target = mode === "fix" && fixing ? fixing.nth : mode === "add" ? nextTime : vote;
+  const lead = af?.lead === "add" || (!!sc.twice?.includes(e.key) && seenTimes.length === 1);
+  const noun = anotherOf(stage).replace(/^Another /, "");
+  // The times before the one you're on, as you saw them ("✓ Kristin at 41:12"); never the one being shown.
+  const before = (seenTimes as LiveSeen[]).filter((r) => nthOf(r) < (mode === "add" ? target : vote) && !(fixing && r.id === fixing.id));
+  const nameOf = (r: Result) => r.group ?? (r.people.length ? namesLine(r.people.map((n) => firstOf(sc, n))) : "nobody");
+  const seenLine = before.length ? ` · ${before.map((r) => `✓ ${nameOf(r.result!)} at ${runtimeText(r.at)}`).join(" · ")}` : "";
   const sub = `${stage.segName} · at your ${runtimeText(startedAt)}${read && read !== "failed" && !read.next && !read.done && !mineIn.length && !before.length ? " · nobody's scored it yet" : ""}${seenLine}`;
   const seenWhat = isVote ? "who went home" : e.type === "exactly" ? "who it was" : "who won it";
   const outLine = `${e.wayOut?.length ? (sc.labels[e.wayOut[0]] ?? "Voted out") : "Out"} · ${stage.segName}`;
   // What a tag says under the name: who went home and how, or what they won (a pick of N: the moment's own words).
   const wonLine = e.type === "exactly" ? cap(sc.labels[e.moments[0]] ?? e.label) : `Won ${stage.name}`;
+  const was = fixing ? nameOf(fixing.result) : "";
+  const wasName = was === "nobody" ? "Nobody" : was;
 
   // Who can be picked: who the rulebook offers tonight, less whoever you've seen go home at another vote, with the result's own
   // people always among them (it's ticked).
   const offered = useMemo(() => {
-    const gone = new Set(before.flatMap((r) => r.result!.people));
+    const gone = new Set(isVote ? seenTimes.filter((r) => nthOf(r) !== target).flatMap((r) => r.result!.people) : []);
     const base = whoCan(sc, e.who, results).names.filter((n) => !gone.has(n));
     const extra = (item?.result?.people ?? []).filter((n) => !base.includes(n));
     return [...extra, ...base];
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sc, e, results, item, vote]);
+  }, [sc, e, results, item, target]);
 
   const toggle = (name: string) => {
     if (isVote) setPicks((p) => (p.includes(name) ? p.filter((x) => x !== name) : [...p, name].slice(-4)));
@@ -330,14 +379,14 @@ function OneStage({ on, sc, stage, startedAt, results, act, onClose }: { on: boo
   };
   const enough = isVote ? picks.length > 0 : e.type === "exactly" ? picks.length === (e.count ?? 2) : picks.length === 1;
 
-  /** What a save sends, from picks (or nobody), for this vote; `replaces` one of yours (your own changed). */
-  const bodyOf = (people: string[], nobody = false): Omit<ScoreAdd, "at"> => {
-    if (isVote) return nobody ? { entry: e.key, out: true, nobody: true, vote } : { entry: e.key, out: true, people, vote };
+  /** What a save sends, from picks (or nobody), at its time tonight (`nth`, a vote's `vote`). */
+  const bodyOf = (people: string[], nobody = false, nth = target): Omit<ScoreAdd, "at"> => {
+    if (isVote) return nobody ? { entry: e.key, out: true, nobody: true, vote: nth } : { entry: e.key, out: true, people, vote: nth };
     if (e.type === "group") {
       const g = people.length === 1 && sc.groups.some((x) => x.name === people[0]) ? people[0] : null;
-      return g ? { entry: e.key, moment: e.moments[0], group: g } : { entry: e.key, moment: e.moments[0], people };
+      return g ? { entry: e.key, moment: e.moments[0], group: g, nth } : { entry: e.key, moment: e.moments[0], people, nth };
     }
-    return { entry: e.key, moment: e.moments[0], people };
+    return { entry: e.key, moment: e.moments[0], people, nth };
   };
   const guard = async (run: () => Promise<boolean>) => {
     if (busy) return;
@@ -350,12 +399,13 @@ function OneStage({ on, sc, stage, startedAt, results, act, onClose }: { on: boo
   };
   const save = (people: string[], nobody = false) =>
     guard(async () => {
-      const mine = mineIn.find((r) => (isVote ? voteOfSlot(r.result!.slot) === vote : true));
-      const id = await act.add({ ...bodyOf(people, nobody), ...(changing && read !== "failed" && read?.done && mine ? { replaces: mine.id } : {}), at: saveAt });
+      const yours = mode === "fix" && fixing?.mine && fixing.id ? fixing.id : null;
+      const how = mode === "fix" ? { note: `Replaced ${wasName}`, ...(yours ? { restore: yours } : {}) } : mode === "add" ? { note: `${ordinal(target)} ${noun} tonight` } : undefined;
+      const id = await act.add({ ...bodyOf(people, nobody), ...(yours ? { replaces: yours } : {}), at: saveAt }, how);
       if (!id) return false;
       // Told if they differ: research's result you'd held to see, or someone's on the couch (Tonight shows both).
       const theirs = item?.result;
-      if (changing && theirs) {
+      if (mode === "fix" && theirs && !fixing?.mine) {
         const same = nobody ? !theirs.people.length && !theirs.group : !!(theirs.group ? people[0] === theirs.group : [...theirs.people].sort().join() === [...people].sort().join());
         if (!same) act.say(item!.research ? `Saved as you saw it · the results say ${theirs.people.length ? namesLine(theirs.people.map((n) => firstOf(sc, n))) : "nobody"}` : "Saved · Tonight shows both answers");
       }
@@ -367,7 +417,7 @@ function OneStage({ on, sc, stage, startedAt, results, act, onClose }: { on: boo
       if (!item.research) return act.confirm(item.id, saveAt);
       const r = item.result;
       const g = e.type === "group" ? groupOf(sc, r) : null;
-      return !!(await act.add({ ...(isVote ? bodyOf(r.people, !r.people.length) : g ? { entry: e.key, moment: e.moments[0], group: g } : bodyOf(r.people)), at: saveAt }));
+      return !!(await act.add({ ...(isVote ? bodyOf(r.people, !r.people.length, vote) : g ? { entry: e.key, moment: e.moments[0], group: g, nth: vote } : bodyOf(r.people, false, vote)), at: saveAt }));
     });
   const held = async () => {
     if (!item) return false;
@@ -379,10 +429,9 @@ function OneStage({ on, sc, stage, startedAt, results, act, onClose }: { on: boo
       setLifting(false);
     }
   };
-  const startChange = () => {
-    const r = item?.result ?? (read !== "failed" && read?.done ? mineIn[0]?.result : null);
-    setPicks(r ? (r.group ? [r.group] : r.people) : []);
-    setChanging(true);
+  const start = (m: "add" | "fix") => {
+    setPicks(m === "fix" && fixing ? (fixing.result.group ? [fixing.result.group] : fixing.result.people) : []);
+    setMode(m);
   };
 
   // ---- the views ----
@@ -401,6 +450,16 @@ function OneStage({ on, sc, stage, startedAt, results, act, onClose }: { on: boo
       {label}
     </button>
   );
+  // Add or fix, said before the tap (BACKLOG 569): the outcome big, whose and when small; equal unless the finale's shape leads.
+  const choice = (data: "fix" | "add", big: string, small: string, yellow: boolean) => (
+    <button type="button" data-stage-action={data} onClick={() => start(data)} disabled={busy} className={`nd-press flex min-h-[56px] flex-col justify-center rounded-[6px] px-3 text-left leading-tight disabled:opacity-50 ${yellow ? "bg-chyron text-chyron-foreground" : "bg-secondary"}`}>
+      <b className="truncate text-[15px] font-extrabold">{big}</b>
+      <small className={`truncate text-[12.5px] font-semibold ${yellow ? "" : "text-muted-foreground"}`}>{small}</small>
+    </button>
+  );
+  const addOrFixRow = fixing
+    ? two(choice("fix", `Replace ${wasName}`, `${fixing.whose}${fixing.at != null ? ` · ${runtimeText(fixing.at)}` : ""}`, false), choice("add", anotherOf(stage), `${ordinal(nextTime)} tonight`, lead))
+    : null;
   const tagsOf = (r: Result) => {
     const g = e.type === "group" ? groupOf(sc, r) : null;
     if (r.kind === "elimination" && !r.people.length)
@@ -437,17 +496,19 @@ function OneStage({ on, sc, stage, startedAt, results, act, onClose }: { on: boo
         <button type="button" onClick={() => { setRead(null); void load(); }} className="h-11 rounded-[6px] bg-secondary text-[14.5px] font-bold">Try again</button>
       </div>
     );
-  } else if (changing || (!item && !read.done)) {
-    // Not quite, or nothing known yet: pick what you saw.
-    const first = !changing;
+  } else if (mode || (!item && !done)) {
+    // The first, another (the 2nd tonight) or a fix: pick what you saw.
+    const nth = ordinal(target);
     const q = isVote
-      ? vote > 1 && first ? "Another vote: who went home this time? Tap everyone who did." : "Who went home? Tap everyone who did."
-      : e.type === "group" ? `Which ${sc.words.group ?? "group"} won?` : e.type === "exactly" ? `Pick ${e.count ?? 2}.` : "Who won it?";
+      ? mode === "add" ? `Who went home at the ${nth} vote? Tap everyone who did.` : mode === "fix" ? "Who went home instead? Tap everyone who did." : "Who went home? Tap everyone who did."
+      : e.type === "group"
+        ? `Which ${sc.words.group ?? "group"} won${mode === "add" ? ` the ${nth} ${noun}` : mode === "fix" ? " it instead" : ""}?`
+        : e.type === "exactly" ? `Pick ${e.count ?? 2}.` : mode === "add" ? `Who won the ${nth} ${noun}?` : mode === "fix" ? "Who won it instead?" : "Who won it?";
     const groupTiles = e.type === "group" && sc.groups.length > 0;
     body = (
       <div className="flex flex-col gap-2.5">
         {saveTime}
-        <p className="text-[13.5px] text-muted-foreground">{q}</p>
+        <p data-stage-ask={mode ?? "first"} className="text-[13.5px] text-muted-foreground">{q}</p>
         {groupTiles ? (
           <div className="grid grid-cols-3 gap-2" data-stage-groups>
             {sc.groups.map((g) => {
@@ -481,22 +542,23 @@ function OneStage({ on, sc, stage, startedAt, results, act, onClose }: { on: boo
         )}
       </div>
     );
+    const saveLabel = mode === "fix" ? `Replace ${wasName}` : "Score it";
     foot = (
       <div>
-        {isVote ? two(noBtn("Nobody went home", () => void save([], true), "nobody"), goBtn(first ? "Score it" : "Save", () => void save(picks), !enough)) : goBtn(first ? "Score it" : "Save", () => void save(picks), !enough)}
-        {hint(first ? "The couch sees it when they get there." : "Yours says what you saw; it's checked against the results, and you're told if they differ.")}
+        {isVote ? two(noBtn("Nobody went home", () => void save([], true), "nobody"), goBtn(saveLabel, () => void save(picks), !enough)) : goBtn(saveLabel, () => void save(picks), !enough)}
+        {hint(mode === "fix" ? (fixing?.mine ? "Yours changes; Undo puts it back." : `${fixing?.whose.replace(/'s$/, "") ?? "Theirs"} stays on Tonight beside yours; the newest counts until the results.`) : "The couch sees it when they get there.")}
       </div>
     );
-  } else if (read.done) {
-    // Yours, scored already: what you said, and Not quite to change it.
-    const r = mineIn[mineIn.length - 1];
+  } else if (done && !item) {
+    // Yours, scored already: what you said; then another time tonight, or a fix of yours, each saying what it does.
+    const r = mineLast;
     body = (
       <div className="flex flex-col gap-3">
         {r?.result ? tagsOf(r.result) : null}
         {r && <p className="text-[13px] text-muted-foreground">Yours, at {runtimeText(r.at)}.</p>}
       </div>
     );
-    foot = two(noBtn("Not quite", startChange), noBtn("Done", onClose, "done"));
+    foot = addOrFixRow;
   } else if (item!.covered) {
     // Results in: covered, and who marked it (someone outside your couch is "someone": W6); hold to see.
     const who = item!.marked ? "Marked by someone." : item!.research ? "In the results." : `Marked by ${item!.names.length > 1 ? `${item!.names[0]} and ${item!.names.length - 1} more` : item!.names[0] || "someone"}.`;
@@ -514,7 +576,7 @@ function OneStage({ on, sc, stage, startedAt, results, act, onClose }: { on: boo
       </div>
     );
   } else {
-    // Seen: its tags, the time it'll save right above That's it; Not quite changes it.
+    // Seen: its tags, the time it'll save right above That's it; or Replace it, or another time tonight.
     const r = item!.result!;
     body = (
       <div className="flex flex-col gap-3">
@@ -523,13 +585,10 @@ function OneStage({ on, sc, stage, startedAt, results, act, onClose }: { on: boo
       </div>
     );
     foot = (
-      <div>
-        {two(goBtn("That's it", () => void thatsIt(), false, "thats-it"), noBtn("Not quite", startChange, "not-quite"))}
-        {hint(
-          r.kind === "elimination" && !r.people.length
-            ? `${item!.research ? "The results say" : `${item!.names[0] || "The couch"} says`} no one went home. Not quite lets you say otherwise.`
-            : `That's it saves ${runtimeText(saveAt)} for the couch and anyone behind you.`
-        )}
+      <div className="flex flex-col gap-2">
+        {goBtn("That's it", () => void thatsIt(), false, "thats-it")}
+        {addOrFixRow}
+        {r.kind === "elimination" && !r.people.length && hint(`${item!.research ? "The results say" : `${item!.names[0] || "The couch"} says`} no one went home.`)}
       </div>
     );
   }
@@ -538,12 +597,12 @@ function OneStage({ on, sc, stage, startedAt, results, act, onClose }: { on: boo
     <Sheet
       open={on}
       onOpenChange={(o) => !o && onClose()}
-      title={<span data-stage-title={stage.id}>{stage.name}</span>}
+      title={<span data-stage-title={stage.id}>{mode === "add" || (target > 1 && !done && !item) ? `${stage.name} · ${ordinal(target)}` : stage.name}</span>}
       subtitle={sub}
-      back={changing ? { label: "Back", onClick: () => setChanging(false) } : undefined}
+      back={mode && !add ? { label: "Back", onClick: () => setMode(null) } : undefined}
       foot={foot ?? undefined}
     >
-      <div data-stage-view={read === null ? "loading" : read === "failed" ? "failed" : changing ? "change" : !item && !read.done ? "first" : read.done ? "yours" : item!.covered ? "covered" : "shown"}>{body}</div>
+      <div data-stage-view={read === null ? "loading" : read === "failed" ? "failed" : mode === "fix" ? "change" : mode === "add" ? "another" : !item && !done ? "first" : done && !item ? "yours" : item!.covered ? "covered" : "shown"}>{body}</div>
     </Sheet>
   );
 }

@@ -110,6 +110,7 @@ import { epName } from "@/lib/game/show-words";
 import { ResultFeed, ScoreItSheet, ScorePill, whatOf, type ScoreActions, type ScoreOpen } from "./live-view";
 import { StageSheet, type StageActions, type StageOpen } from "./score-stages";
 import { ScoreTyped } from "./score-typed";
+import type { Landing } from "@/lib/game/score-stages";
 import type { ReadBody } from "@/lib/game/score-read";
 import { ChatHeld, CoveredDivider } from "./covered";
 import { heldFrom, nextStage, stagesOf } from "@/lib/game/score-stages";
@@ -403,6 +404,9 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
   const [fromCall, setFromCall] = useState<string | null>(null);
   // The one you just scored (Round 2g: the line lit, the toast at the thumb with Undo), for a few seconds.
   const [landed, setLanded] = useState<string | null>(null);
+  // What the save did, said on its toast (BACKLOG 569: "2nd immunity tonight", "Replaced Cristian"), and yours it replaced (Undo
+  // puts it back).
+  const [landing, setLanding] = useState<Landing | null>(null);
   const landedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Who else on the couch is watching this episode along now, as last read (`at`: when, on this phone's clock).
   const [watchers, setWatchers] = useState<{ list: Watcher[]; at: number }>({ list: [], at: 0 });
@@ -1040,10 +1044,10 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
   };
 
   // Score it, typed: each save a read makes, timed at the moment the panel opened; the last one lands as today's do (Undo).
-  const scoreTyped = async (bodies: ReadBody[]) => {
+  const scoreTyped = async (bodies: ReadBody[], how?: Landing) => {
     let ok = false;
     for (const b of bodies) {
-      const id = await scoreAct.add({ ...b, at: startedAt });
+      const id = await scoreAct.add({ ...b, at: startedAt }, how);
       if (!id) break;
       ok = true;
     }
@@ -1314,7 +1318,7 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
     await load(clockAt(clockRef.current, wallClock()), false);
   };
   const scoreAct: ScoreActions = {
-    add: async (body) => {
+    add: async (body, how) => {
       if (scoring.current) return null;
       scoring.current = true;
       try {
@@ -1324,6 +1328,7 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
         if (body.votes != null) return r.id;
         if (landedTimer.current) clearTimeout(landedTimer.current);
         setLanded(r.id);
+        setLanding(how ?? null);
         landedTimer.current = setTimeout(() => setLanded(null), 3500);
         return r.id;
       } catch (e) {
@@ -1359,13 +1364,14 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
         return null;
       }
     },
-    add: (body) => scoreAct.add(body),
+    add: (body, how) => scoreAct.add(body, how),
     confirm: async (id, at) => {
       try {
         await scoreApi.act(seasonId, couchId, n, id, { action: "confirm", at });
         await refresh();
         if (landedTimer.current) clearTimeout(landedTimer.current);
         setLanded(id);
+        setLanding(null);
         landedTimer.current = setTimeout(() => setLanded(null), 3500);
         return true;
       } catch (e) {
@@ -1864,15 +1870,22 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
                 return x.group ? `${w.who} ${w.what}` : w.who;
               })()}
             </b>
-            <small className="block truncate text-[12.5px] text-plate-muted">{fromCall === landed ? "The call's decided · research confirms by noon" : "Couch draft · research confirms by noon"}</small>
+            <small className="block truncate text-[12.5px] text-plate-muted">{fromCall === landed ? "The call's decided · research confirms by noon" : landing?.note ? `${landing.note} · couch draft` : "Couch draft · research confirms by noon"}</small>
           </span>
           <button
             type="button"
             data-landed-undo
             onClick={() => {
               const id = landed;
+              const back = landing?.restore ?? null;
               setLanded(null);
-              void scoreAct.takeBack(id);
+              void scoreAct.takeBack(id).then(async () => {
+                // A fix of yours: yours stands again.
+                if (!back) return;
+                const was = shown.find((r) => r.id === back);
+                await scoreApi.act(seasonId, couchId, n, back, { action: "confirm", at: was?.at ?? clockAt(clockRef.current, wallClock()) }).catch(() => null);
+                await refresh();
+              });
             }}
             className="flex h-11 flex-none items-center gap-1.5 rounded-full bg-[#121018] px-3.5 text-[14.5px] font-bold text-white"
           >
@@ -1965,9 +1978,9 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
           at={startedAt}
           text={typed}
           onText={setTyped}
-          onPick={(st) => {
+          onPick={(st, add) => {
             setStagesOpen(false);
-            if (st.outcome) setStageOpen({ k: "stage", stage: st });
+            if (st.outcome) setStageOpen({ k: "stage", stage: st, add });
             else setScoreOpen({ k: "what", seg: st.id });
           }}
           onOther={() => {
@@ -1981,6 +1994,7 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
           }}
           onClose={() => setStagesOpen(false)}
           onScore={scoreTyped}
+          onConfirm={(id) => stageAct.confirm(id, startedAt)}
           onNote={(words) => say("note", { text: words, at: startedAt })}
           onChat={(words) => setText(words)}
         />

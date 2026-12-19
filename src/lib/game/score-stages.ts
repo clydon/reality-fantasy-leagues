@@ -89,6 +89,9 @@ export function votesSeen(stage: Stage, results: Parameters<typeof seenIn>[1]) {
 
 /* ---- A stage twice in one episode, or a mistake fixed (BACKLOG 569) ---- */
 
+/** What a save lands as: its toast's words ("2nd immunity tonight", "Replaced Cristian"), and one of yours it replaced (Undo puts it back). */
+export type Landing = { note?: string; restore?: string };
+
 /** Whether a stage's outcome is a vote's (who went home), else a moment's winner. */
 const isVote = (e: Entry) => e.type === "votes" && !!e.wayOut?.length;
 

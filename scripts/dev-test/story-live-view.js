@@ -440,10 +440,10 @@ let subWas = null;
       check(has(shown, out1), "held: who went home at the first vote");
       check(!has(shown, out2), "held: never the second vote's (its mark is ahead of you)");
       await shot("stage-shown");
-      // ph10: Not quite: the results' pick ticked, add anyone, or nobody.
-      await sheet().locator('[data-stage-action="not-quite"]').click();
+      // ph10: Replace (BACKLOG 569; it was Not quite): the results' pick ticked, add anyone, or nobody.
+      await sheet().locator('[data-stage-action="fix"]').click();
       await sheet().locator('[data-stage-view="change"]').waitFor();
-      check((await sheet().locator(`[data-face="${out1}"]`).getAttribute("aria-pressed")) === "true", "Not quite: their pick ticked");
+      check((await sheet().locator(`[data-face="${out1}"]`).getAttribute("aria-pressed")) === "true", "Replace: their pick ticked");
       await shot("stage-not-quite");
       await sheet().locator("[data-sheet-back]").click();
       await pg.waitForTimeout(400);
@@ -454,11 +454,14 @@ let subWas = null;
       // ph8, early: Vote out again at 28:00. Jordan's second (40:00) is ahead: nothing known, so it's the first to score the next vote.
       await openStages();
       check((await tile("tribalCouncil").getAttribute("data-seen")) === "1", "Vote out: seen, ticked");
-      await stage("tribalCouncil", "first");
+      // Answered once: yours, then Another vote (the 2nd tonight) or Replace, said before the tap (BACKLOG 569).
+      await stage("tribalCouncil", "yours");
+      await sheet().locator('[data-stage-action="add"]').click();
+      await sheet().locator('[data-stage-view="another"]').waitFor();
       const early = await sheetText();
       check(!(await sheet().locator("[data-name-tag-covered], [data-name-tag]").count()), "a later mark stays hidden: no cover, no tag");
       check(!(await sheet().locator(`[data-face="${out1}"]`).count()), "the next vote's faces leave out who went home at the first");
-      check(/Another vote/.test(early) && early.includes(`✓ ${first(out1)}`), "the next vote: Another vote, with the first's ✓");
+      check(/2nd vote/.test(early) && early.includes(`✓ ${first(out1)}`), "the next vote: the 2nd vote, with the first's ✓");
       await shot("stage-second-early");
       await closeSheet();
       // ph8: at 41:00 the second vote has reached him, covered; held, only the second.
