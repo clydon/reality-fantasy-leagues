@@ -1125,6 +1125,13 @@ never handles it: the user does the reset and the pasting.
 
 ## Changelog
 
+- **2026-12-18 8:43 PM ET, released on the user's word (79107748, gys-79107748-x64, no migration): a write's answer is read after its
+  write.** apiRoute opens request-once (one read a request, step 2b) for reads only (GET, HEAD, OPTIONS): the airing reveal read your
+  mark, moved it, and read it again from the kept answer, answering 400 "Nothing to reveal for that episode yet" with every mark moved
+  (live since 2b, 2026-12-18 06:14). check-write-reads-fresh.js fails before and passes after. The tonight lane's fix (b4a5f396).
+- **2026-12-18 7:48 PM ET, the user's word: cards on for sports results, `episodes` and a game's page** (`CARDS_SPORTS`,
+  `CARDS_EPISODES`, `CARDS_PAGE` = `on`, "yes, switch those three on"), so every carded screen reads cards; `CARDS_SHADOW_EVERY=1` stays
+  set, but no screen is in shadow now. The way back is each one's setting `off`, or `CARDS_VERSIONS=off`.
 - **2026-12-18 7:04 PM ET, the user's word: cards on for Home, the hub's standings and the Games tab and archive** (`CARDS_HOME`,
   `CARDS_HUB`, `CARDS_GAMES` = `on`; sports results, `episodes` and a game's page stay `shadow` with every load checked until Monday).
   Measured locally like for like: Home's CPU about two thirds less and its database bytes over half less, a show's opening about

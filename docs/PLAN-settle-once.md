@@ -29,11 +29,13 @@
 > card version checks all passed; the same 40 rulebooks lines, BACKLOG 490), `pre-screens-2026-12-18` kept 7 days. Built in the cards
 > lane through a code review a screen and a release review (xhigh), all taken. CARDS_FORMAT 5 remade every kept card once.
 > **Home, the hub's standings and the Games tab and archive are on** (2026-12-18 7:04 PM ET, the user's "yes, switch those three on
-> now", after asking why wait a week: with about one visit a day a week of shadow adds little to the copy's proofs); sports results,
-> `episodes` and a game's page stay in shadow, every load checked, through the NFL weekend, to switch on Monday if the logs stay clean.
+> now", after asking why wait a week: with about one visit a day a week of shadow adds little to the copy's proofs); **sports results,
+> `episodes` and a game's page are on too** (7:48 PM ET, the user's "yes, switch those three on"): every carded screen reads cards, none
+> in shadow. The reads-only request-once fix (79107748) was released alone at 8:43 PM ET.
 > **The CPU pass after it** (branch `cards`, 047dad5a, no migration, not released): what production's `[timing]` lines said Home and the hub
-> still spent, made cheap and proved on a copy (every screen byte for byte): "3, the CPU pass after the release". **Step 7** ("One ask for
-> what changed") is designed below, for the main session and the user to review; nothing of it is built.
+> still spent, made cheap and proved on a copy (every screen byte for byte): "3, the CPU pass after the release". **Then the review of it,
+> BACKLOG 515 and 500** (bfcce712, efecf367, no migration, not released): "3, the review of the CPU pass, BACKLOG 515 and 500". **Step 7**
+> ("One ask for what changed") is designed below, for the main session and the user to review; nothing of it is built.
 
 **In one line:** a game is scored when something happens in it, and every look after that reads the answer.
 
@@ -1152,6 +1154,78 @@ cards-clock.js on a copy (`restore_cards_clock`, dropped after), every part and 
 0 changed early. card-versions.js didn't run: no trigger changed.
 
 **Left:** BACKLOG 515 (a season with a game being played: its cards made on every look); production's `[timing]` lines after the release.
+
+### 3, the review of the CPU pass, BACKLOG 515 and 500 (branch `cards`, 2026-12-18, bfcce712 and efecf367; no migration; not released)
+
+The main session's review of origin/master..cards (the CPU pass, 047dad5a), each finding checked against the code, fixed with a check
+that fails before and passes after; then BACKLOG 515 (a season with a game being played: its cards made on every look) and 500 (a
+season's air times worked out again on every read and settle).
+
+**The review's findings:**
+1. *A season's kept games were shared and writable.* sports/score.ts `keptGame` hands every league named alike, and every later read, the
+   same objects (a final game renamed, its lines with their derived stats, its facts), frozen only under ONCE_FREEZE. True as found; the
+   writer the review named isn't one (week.ts sorts an array it just made), and none was found in the grader's paths (the engine's
+   answers.js copies what it narrows; answers.ts writes only the facts object it's handed). Frozen for real now (request-once.ts
+   `frozen`, once a kept game): a reader that tries to change one fails instead of changing everyone's. tests/sports-shared-games.test.js
+   (two leagues named alike, one writing its game's sides, a line, a fact's line: every write landed before, every one refused after,
+   the other league's answer unchanged).
+2. *Every making said Home's sheet move*, whatever screen asked. Now `sheet: "home"` where Home asked and `"kept"` elsewhere, said only
+   where the card will be kept (not on a game whose settle failed, nor on a card that reads a game being played).
+3. *A card that won't be kept made only the asking screen's part*, so the show tab's Games tab and episodes reads made it twice. Every
+   making makes `partsFor` (the asking screen's part and what's read with it).
+4. *A game in stages walked as no one for its sheet.* It can't happen today: a game in stages is `get: none`, scored by stages, so it
+   never keeps answers. `sheetPart` leaves stages out all the same, so a later spec that allows it reads its sheet in full.
+5. *A sheet said at a mark the account has moved from* (a write of its own that moves no game's version) was read in full until the card's
+   next moment. Such a card is asked for again (home-cards.ts sheetsKept, cards.ts Want `remake`), once in ten minutes at most, and kept.
+   Proving it found the common case behind it: on a sport's season, showing every held game moves your mark to everything, which counts
+   games being played, while Home's card is at its seat's mark, which doesn't; the CPU pass left that sheet unsaid, so it was read in full
+   on every look. The sheet now readies its own copy where its mark counts games being played and the card's doesn't.
+6. and 7. cards-misses.js checks its premises: the live-change game has no sheet, and a Home miss made a card before it says the card has
+   no hub's part. 8. HomeRead `marks` (never read) went; `asked` holds each card's want, for 5.
+
+**BACKLOG 515.** What reads the live feed (live-lines.ts: a game being played, its lines so far), which no version moves: the sports
+results', the Games tab's and the episodes read's parts (the game readied for a seat that sees everything); a part of a game's questions,
+graded on it whoever asks (the hub's standing and the sheet of such a game); a stats game's lines so far on a sheet readied for a mark
+that counts them. Nothing else: Home's own parts read the game as stored, each game's start is among their moments (the season's next
+game's, clockMoments), and anything stored of a game (its state, its final) moves the season's version. So a card on a season with a game
+being played is kept when no part it made reads the feed (homeList's `readsLive`), and the hub's miss there says the sheet Home reads.
+The card making reads the process clock for its live window and the season's clock (cardContexts, seasonClocks, keptParts' next moment):
+production's clocks agree, and the fixture's simulated Sunday needs it.
+
+**Measured** (scripts/dev-test/cards-live-slate.js: the NFL slate fixture, ann with 18 games on Week 9, 7 being played at 2026-11-08
+19:30 UTC, this process's CPU around GET /api/me/home's own handler, so compare its runs with each other, not with a production build):
+
+| | Before (9756e3ce, with the process clock) | After (bfcce712) |
+| --- | --- | --- |
+| Home through cards, first look | 750 to 1,079 ms | 672 to 828 ms |
+| Home through cards, warm median of seven | 876 to 937 ms, 18 of 18 cards made a look | 31 ms (0 to 78), 0 made, 18 of 18 kept |
+| Home today's way, warm median (for scale) | 594 to 609 ms | 548 to 921 ms (a busy machine) |
+
+On the copy of production (the CPU pass's numbers), two live games' cards were about 70 of Home's 110 ms warm; they'd be kept now (not
+measured again there: no game is being played on that copy now). Byte for byte against today's read in the shadow during the games, before and after, and after the mark moves (5).
+
+**BACKLOG 500.** air-schedule.js made new Intl formatters for every air time: two an episode, and one more for every dated episode before
+an undated one, hundreds a season, on every read of a season's schedule and every game's settle (production's `[timing] readyLeague
+air=` 200 to 1,073 ms). A zone's formatters are made once, and each answer (a zone's offset at an instant, an instant's local date) is kept
+by zone and instant: the same inputs give the same answer, so nothing needs letting go when a season changes (20,000 kept at most). The
+five seasons with the most dated episodes on the copy, 30 episodes each: 108 ms cold and 89 ms warm before, 24 and 1.2 after, the same
+air times. What's left of `air=` is the stamp's eight queries one after another (BACKLOG 516).
+
+**Proofs** (a fresh copy, `restore_cards_proof`, dropped after; pushes, the AI keys and the outside services blank, ESPN
+through a dead loopback so every server's sports reads fail alike; ONCE_FREEZE=1): cards-proof.js on every screen, `--port` a build of the
+code before (9756e3ce) with cards off, `--also` a build of this code (efecf367) with cards off (the kept games frozen and the air times
+kept are today's reads too), `--with` and `--kept` this code with every screen on: Home 196, the hub 204, sports results 136
+(`--hidden=both`), the Games tab 1,208 (`--hidden=both`), the archive 604, episodes 604, a game's page 2,016, **every one byte for byte**,
+today's read never moving under it, and no server logged a refused write. cards-misses.js 83 of 83. cards-clock.js on a copy
+(`restore_cards_clock`, dropped after), every part and `--parts=home`: 111 cards, 0 changed early. cards-live-slate.js: its eleven checks
+pass; with findings 2, 3 and 5 reverted alone their three fail, and on the code before 515's fail. tests/sports-shared-games.test.js and
+dst.test.js's new case fail before and pass after; `npm test` 3,155 of 3,156 (BACKLOG 486's known failure). card-versions.js didn't run:
+no trigger changed. golden.js, blind.js and season-forward.js didn't run: nothing changes what a game scores (the kept games are the same
+objects, now frozen; the air times are the same instants, their hash the same).
+
+**For the release:** no migration and no setting; `CARDS_FORMAT` stays 5 (the release's new engine makes every running game's card again
+once anyway). After it, production's `[timing] home` on an NFL Sunday (the season's cards kept: `shows(N cards, 0 made)` between
+games' finals) and `[timing] readyLeague ... air=` (500: what's left is the stamp's queries, BACKLOG 516).
 
 ## Step 4. Live nights (medium)
 

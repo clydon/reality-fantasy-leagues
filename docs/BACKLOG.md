@@ -515,12 +515,6 @@ the app should still do. Meanwhile check-night-asks.js covers the night's asks, 
 
 ### Small engine and server fixes
 
-**500. A season's schedule works out every episode's air time on every read** (found 2026-12-18 with PLAN-settle-once step 3's Home:
-about 7 of the 62 ms Home's warm read costs through cards, and more on a screen with more seasons). schedule.ts readSchedules calls
-air-schedule.js episodeAirTime for each episode of each season asked, each time; the answer moves only with the season's rows (its
-version, migration 0480) and the clock (a season with no count lists eight days ahead). Keep each server's copy by the season's
-version and the next moment it could change, as cards are kept. [S · server]
-
 **501. leagueStates copies every state it hands out, whole, every call** (found 2026-12-18 with PLAN-settle-once step 3: `structuredClone`
 was 60% of Home's CPU before cards, called four times a read over the same 64 games). Each screen that moves to cards stops paying it;
 until then Tonight, the Games tab, the archive and the stats read many games and copy each. A copy only for callers that change what
@@ -650,14 +644,11 @@ list). data.ts useWatching (league scores, a team's page, a fan's call) asks `GE
 `refetchIntervalInBackground: false`, so a phone left on one of those screens in a pocket asks all night; every other poll pauses while
 hidden. Add the flag (and check the three screens still update on coming back). Step 7 would later give it a version. [S · client]
 
-**515. A season with a sports game being played: every card on it is made on every look** (found 2026-12-18 by the cards lane's CPU pass,
-PLAN-settle-once "3, the CPU pass after the release"). No card is kept while a game on its season is being played (cards.ts `live`: its
-lines are read live from ESPN), so each look makes them again: since the CPU pass only the asked screen's part (and Home's), but with
-Home's sheet move, its settle and its air times. On the copy that's about 35 to 50 ms of a Home read a live game (two live games: about
-70 of Home's 110 ms warm), so an NFL Sunday with twenty of someone's games on one season costs Home most of a second here, several on the
-micro. Worth looking at once production's `[timing] home` lines on a Sunday say so: Home's moves, progress and results due read nothing
-live and could be kept while a game is played (its sheet reads which games have started, which comes from the live feed); or the live
-window narrowed to the games a card's game is on. [M · server]
+**516. A game's air times stamp asks the database eight times, one after another** (noticed 2026-12-18 by the cards lane with BACKLOG
+500). air-times.ts stampAirTimes awaits each of its steps in turn (the season's length, its last episode, card choices, vote records,
+the air dates, secret roles, host cards, twists), each a round trip to Neon on every game's settle and every read that stamps. 500 took
+the CPU out of it; if production's `[timing] readyLeague air=` stays well above the round trips after its release, the steps that
+read nothing another writes go side by side (or one read of the season's rows for all of them). [S · server]
 
 ### Small UI fixes (one Impeccable polish pass)
 
@@ -2878,6 +2869,14 @@ longer depends on the wiki.)
 
 ## Closed since the cleanup
 
+- **515** done (2026-12-18, the cards lane, bfcce712): a card on a season with a sports game being played is kept when no part it made
+  reads the live feed (cards.ts homeList's `readsLive`): Home's own parts, and the hub's standing, read the game as stored. On the NFL
+  slate fixture with 18 games and 7 being played (cards-live-slate.js): Home's warm look 876 to 937 ms of this process's CPU before, 15 to
+  31 ms after, no card made a look, byte for byte against today's read during the games (PLAN-settle-once, "3, the review of the CPU
+  pass, BACKLOG 515 and 500").
+- **500** done (2026-12-18, the cards lane, efecf367): air-schedule.js makes a zone's formatters once and keeps each answer by zone and
+  instant, so a season's air times cost their work once a server: five 30-episode seasons 108 ms cold and 89 ms warm before, 24 and 1.2
+  after, the same air times (tests/dst.test.js).
 - **512** done (2026-12-18, the cards lane, 047dad5a): a card's making makes only the asking screen's part (and what's read with it: the
   Games tab's and the episodes read's together), and keeps the parts other screens made of the same card while they hold (cards.ts
   `keptParts`). Measured on a copy of production: Home's first look after a release about 3,500 to 580 ms of CPU before its sheets, the

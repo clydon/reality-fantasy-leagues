@@ -22,9 +22,10 @@ puts its build notes in its plan, not here.
 Newest first. The plan or archive section named holds the detail.
 - **Cards for every screen, live in shadow** (2026-12-18 6:53 PM ET, e7f4bc44, migrations 0481 and 0482, the user's "yes, release with
   every load checked"). The hub's standings, sports results, the Games tab and archive, episodes and a game's page each `shadow`,
-  with Home's; `CARDS_SHADOW_EVERY=1` checks every load both ways (`[cards] differs` in the logs). **Home, the hub and the Games
-  tab and archive switched on** at 7:04 PM (the user's word); **next:** sports results, episodes and a game's page on Monday if the
-  weekend's logs show no differences.
+  with Home's; `CARDS_SHADOW_EVERY=1` checks every load both ways (`[cards] differs` in the logs). **Every screen on:** Home, the hub
+  and the Games tab and archive at 7:04 PM, sports results, episodes and a game's page at 7:48 PM (the user's word each time); no screen
+  is in shadow now. **And** 79107748 (request-once for reads only: the airing reveal's "Nothing to reveal" fixed) released alone at
+  8:43 PM (gys-79107748-x64, the user's yes).
 - **Cards for Home: step 3 live in shadow** (2026-12-18 12:20 ET, b81f2bfc, migration 0480, the user's "yes, rehearse, push, release
   and turn on the shadow"). Home still serves today's read; one load in twenty is also made from stored cards and compared
   (`[cards] differs` in the logs). Built in the cards lane (rfl-cpu) through five code reviews (docs/PLAN-settle-once.md, "3, as built
@@ -368,7 +369,11 @@ Newest first. The plan or archive section named holds the detail.
   makes its own part and keeps the others'; a season's final games are worked out once (sports/score.ts); Home's sheet moves come from its
   cards. On a copy, warm Home 1.2 to 1.5 s to 0.1 to 0.25 s of CPU, the hub 1.1 to 1.6 s to 0.1 to 0.2 s, first looks a third to a
   quarter; every screen byte for byte. PLAN-settle-once, "3, the CPU pass after the release"; **Step 7** ("One ask for what changed")
-  designed there for review. Waits on: the main session's review and release.
+  designed there for review. **Then the review's eight findings, BACKLOG 515 and 500** (bfcce712, efecf367): a season's kept games
+  frozen for real; a card on a season with a game being played kept when nothing it made reads the live feed (an NFL Sunday's Home, 18
+  games and 7 being played: about 900 ms of CPU a look to 31, byte for byte); a sheet said at your mark when it moves; a season's air
+  times worked out once a server (89 ms to 1.2 for five seasons). PLAN-settle-once, "3, the review of the CPU pass, BACKLOG 515 and 500".
+  Waits on: the main session's release (no migration).
 - **Get an episode, from the show's own page** (the user, 2026-12-15; pushed 2026-12-15; no migration): results and the
   recap brought in by anyone on the couch, from the reveal, Tonight and Episodes, a big cast in parts; and recaps asked for around
   where people are, not only a season's newest 10. PLAN-diy.md, the section of that name; `scripts/dev-test/check-episode-ask.js`.
