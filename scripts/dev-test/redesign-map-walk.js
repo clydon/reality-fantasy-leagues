@@ -184,6 +184,41 @@ const ROUTES = {
       { id: "couches", say: "Tap the couch's name (switch couches)", do: (c) => c.tap(c.p.locator("[data-hub-couch]").first()) },
     ],
   },
+  // The redesign's piece 1, after (docs/design-round/matchup-spec.md): the one matchup screen every door opens.
+  m: {
+    title: "The matchup screen from each door: a final (held, then shown), a game on now, one to come (pick a side)",
+    steps: [
+      { id: "home", say: "Open the app", do: (c) => c.home() },
+      { id: "final", say: "Tap last night's Bills at Chiefs in the scores strip", do: (c) => c.tap(c.p.locator(bug(E.BK)).first()) },
+      { id: "final-shown", say: "Show the score", do: (c) => c.tap(c.p.locator("[data-matchup-show]").first()) },
+      { id: "final-down", say: "Look down it", do: (c) => c.scroll(700) },
+      { id: "final-down-2", say: "Keep looking", do: (c) => c.scroll(700) },
+      { id: "back-home", say: "Back", do: (c) => c.back() },
+      { id: "live", say: "Tap Eagles at Jets (on now)", do: (c) => c.tap(c.p.locator(bug(E.EJ)).first()) },
+      { id: "live-down", say: "Look down it", do: (c) => c.scroll(700) },
+      { id: "live-down-2", say: "Keep looking", do: (c) => c.scroll(700) },
+      { id: "back-home-2", say: "Back", do: (c) => c.back() },
+      { id: "league", say: "Tap the football card in Your shows", do: (c) => c.tap(c.p.locator("[data-league-card]").first()) },
+      { id: "pre", say: "Tap Cowboys at Giants (to come)", do: (c) => c.tap(c.p.locator(`[data-game-card="${E.CG}"] [data-card-open]`).first()) },
+      { id: "pre-pick", say: "Tap the Cowboys (his pick was the Giants)", do: (c) => c.tap(c.p.locator("[data-matchup-pick]").nth(0)) },
+      { id: "pre-down", say: "Look down it", do: (c) => c.scroll(700) },
+      { id: "pre-down-2", say: "Keep looking", do: (c) => c.scroll(700) },
+      { id: "pre-back", say: "Back", do: (c) => c.back() },
+      { id: "call-page", say: "Open the old Call it page's address (a bell row, a link): it lands on the game", do: (c) => c.goto(`/show/${WORLD.games.callBK.seasonId}/game/${WORLD.games.callBK.leagueId}`) },
+    ],
+  },
+  n: {
+    title: "Someone who doesn't follow sports: a game from the couch's line, then a first pick",
+    steps: [
+      { id: "home", say: "Open the app", do: (c) => c.home() },
+      { id: "presence", say: "Tap the couch's line \"… is watching Eagles at Jets\"", do: (c) => c.tap(c.p.locator("[data-watching=sport]").first()) },
+      { id: "presence-down", say: "Look down it", do: (c) => c.scroll(700) },
+      { id: "back-home", say: "Back", do: (c) => c.back() },
+      { id: "to-come", say: "Open Cowboys at Giants (to come)", do: (c) => c.goto(`/league/${WORLD.league ?? "football/zt-scf"}/game/${E.CG}`) },
+      { id: "pick", say: "Tap the Cowboys", do: (c) => c.tap(c.p.locator("[data-matchup-pick]").nth(0)) },
+      { id: "pick-down", say: "Look down it", do: (c) => c.scroll(700) },
+    ],
+  },
 };
 
 // ---------------------------------------------------------------------------------------------------------------------------

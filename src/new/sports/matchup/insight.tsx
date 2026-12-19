@@ -1,0 +1,208 @@
+"use client";
+
+import { useState } from "react";
+import { ChevronDown, Eye } from "lucide-react";
+import type { MatchupGame, MatchupSide, PickMatchup, StatRow } from "../../data";
+import { PlayerPlate } from "../../ui/plate-parts";
+import { TeamMark } from "../parts";
+import { dayOf } from "../scores";
+import { Leaders } from "./leaders";
+import { SplitBar } from "./split-bar";
+import type { Moment } from "./model";
+
+// The insight panel (docs/design-round/matchup-spec.md, a shared part): the numbers that inform a pick before, and tell the game during
+// and after, read across in the two teams' colours (the two-sided bar). Three rows first and More grouped, opening in place (the stat
+// level of the drill tree). Before: the form (the last five), points scored and allowed a game, the season's leaders; More: who's hurt
+// and this season's meeting. On and after: the team stats (total, passing, rushing yards; More: Offense, Defense, Discipline) and the
+// game's leaders. Held (results are spoilers), one row in its place whose Show is the shield's.
+
+/** A section's More: its rows open in place, under it, the same page (no sheet over a page). */
+function More({ label, children }: { label: string; children: React.ReactNode }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div>
+      {open && <div className="motion-safe:animate-[nd-fade-in_200ms_cubic-bezier(.16,1,.3,1)_both]">{children}</div>}
+      <button type="button" data-matchup-more={label} aria-expanded={open} onClick={() => setOpen((x) => !x)} className="nd-press flex h-11 w-full items-center justify-center gap-1 text-body-small font-semibold">
+        {open ? "Less" : label}
+        <ChevronDown className={`size-4 transition-transform duration-200 motion-reduce:transition-none ${open ? "rotate-180" : ""}`} aria-hidden />
+      </button>
+    </div>
+  );
+}
+
+/** Held: one row where the numbers would be, its Show the hold's own. */
+export function HeldRow({ what, onShow, busy }: { what: string; onShow: () => void; busy?: boolean }) {
+  return (
+    <div data-matchup-held-row className="mt-2 flex min-h-14 items-center gap-3 rounded-[4px] bg-secondary px-3">
+      <Eye className="size-5 flex-none" aria-hidden />
+      <span className="min-w-0 flex-1 text-body-small font-semibold">{what}</span>
+      <button type="button" data-matchup-show onClick={onShow} disabled={busy} className="nd-press inline-flex h-10 flex-none items-center rounded-[4px] px-3 text-body-small font-bold outline-1 -outline-offset-1 outline-edge disabled:opacity-60">
+        {busy ? "Showing…" : "Show"}
+      </button>
+    </div>
+  );
+}
+
+/** The last five, mirrored: away's newest nearest the middle, home's the same; W full ink, L outlined. */
+function Form({ a, b }: { a: MatchupSide; b: MatchupSide }) {
+  const mark = (r: MatchupSide["last"][number]) => (
+    <span
+      key={r.event}
+      title={`${r.result === "W" ? "Won" : r.result === "L" ? "Lost" : "Tied"} ${r.score[0]}-${r.score[1]}`}
+      className={`type-caption grid size-[22px] place-items-center rounded-[3px] text-[12px] ${r.result === "W" ? "bg-foreground text-background" : r.result === "T" ? "bg-foreground/30 text-foreground" : "text-muted-foreground outline-1 -outline-offset-1 outline-edge"}`}
+    >
+      {r.result}
+    </span>
+  );
+  const said = (s: MatchupSide) => s.last.map((r) => `${r.result === "W" ? "won" : r.result === "L" ? "lost" : "tied"} ${r.score[0]}-${r.score[1]}`).join(", ") || "none yet";
+  return (
+    <div data-matchup-form className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 py-2" aria-label={`The last five. ${a.short}: ${said(a)}. ${b.short}: ${said(b)}.`}>
+      <span className="flex justify-start gap-1" aria-hidden>
+        {[...a.last].reverse().map(mark)}
+      </span>
+      <span className="text-center text-detail text-muted-foreground" aria-hidden>
+        Last 5
+      </span>
+      <span className="flex justify-end gap-1" aria-hidden>
+        {b.last.map(mark)}
+      </span>
+    </div>
+  );
+}
+
+const STATUS: Record<string, string> = { O: "Out", D: "Doubtful", Q: "Questionable", IR: "Injured reserve", PUP: "Unable to practice" };
+
+function Hurt({ m, g, league }: { m: PickMatchup; g: MatchupGame; league: string }) {
+  const colours = [g.sides[0].color, g.sides[1].color];
+  return (
+    <div data-matchup-hurt className="flex flex-col gap-3 py-2">
+      {m.sides.map((s, i) => (
+        <div key={s.id} className="min-w-0">
+          <p className="mb-1.5 flex items-center gap-1.5 text-body-small">
+            <TeamMark abbr={g.sides[i].abbreviation} color={colours[i]} size="xs" team={`team:${league}:${s.id}`} />
+            <b className="type-caption text-[15px]">{s.short}</b>
+            <span className="text-muted-foreground">· {s.hurt.length ? `${s.hurt.length} hurt` : s.rosterKnown ? "nobody hurt" : "not listed"}</span>
+          </p>
+          {s.hurt.length > 0 && (
+            <div className="grid grid-cols-4 gap-2">
+              {s.hurt.slice(0, 4).map((p, j) => (
+                <PlayerPlate key={p.id} name={p.name} photo={p.photo} position={p.position} colour={colours[i]} tag={{ tone: p.code === "O" || p.code === "IR" ? "live" : "quiet", text: STATUS[p.code] ?? p.status }} i={j} />
+              ))}
+            </div>
+          )}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** Who's favoured: the predictor's chances as one split; else the line in words; else nothing. A forecast, never a result. */
+export function Favoured({ g, m }: { g: MatchupGame; m: PickMatchup | null }) {
+  const [a, h] = g.sides;
+  if (g.predictor)
+    return (
+      <div data-matchup-favoured className="px-4">
+        <SplitBar label="Chance to win" shown={[`${g.predictor[0]}%`, `${g.predictor[1]}%`]} value={g.predictor} colours={[a.color, h.color]} even size="lead" />
+      </div>
+    );
+  const line = m?.line;
+  if (!line || (!line.even && !line.favorite)) return null;
+  const fav = line.favorite === a.id ? a : line.favorite === h.id ? h : null;
+  return (
+    <p data-matchup-favoured className="px-4 text-center text-body-small">
+      {line.even ? "Even: no favourite" : fav ? <><b className="font-semibold">{fav.name}</b> <span className="text-muted-foreground">favoured by {line.by}</span></> : null}
+    </p>
+  );
+}
+
+function statRows(rows: StatRow[], colours: [string | null, string | null]) {
+  return rows.map((r) => <SplitBar key={r.key} label={r.label} shown={r.shown} value={r.value} colours={colours} lower={r.lower} />);
+}
+
+export function MatchupInsight({ g, m, league, moment, held, recordsHeld, onShow, onShowRecords, showing }: { g: MatchupGame; m: PickMatchup | null; league: string; moment: Moment; held: boolean; recordsHeld: boolean; onShow: () => void; onShowRecords: () => void; showing: boolean }) {
+  const colours: [string | null, string | null] = [g.sides[0].color, g.sides[1].color];
+  if (moment === "pre") {
+    const [a, b] = m ? m.sides : [null, null];
+    return (
+      <section data-matchup-insight="pre" aria-labelledby="matchup-insight" className="mt-8 px-4">
+        <h2 id="matchup-insight" className="type-caption text-[19px]">
+          Going in
+        </h2>
+        {recordsHeld ? (
+          <HeldRow what="Records and form are held" onShow={onShowRecords} />
+        ) : !m || !a || !b ? (
+          <div aria-busy className="mt-2 h-[150px] animate-pulse rounded-[4px] bg-secondary" />
+        ) : (
+          <>
+            <Form a={a} b={b} />
+            <SplitBar label="Points a game" shown={[a.points?.scored.toFixed(1) ?? "–", b.points?.scored.toFixed(1) ?? "–"]} value={[a.points?.scored ?? null, b.points?.scored ?? null]} colours={colours} />
+            <SplitBar label="Allowed a game" shown={[a.points?.allowed.toFixed(1) ?? "–", b.points?.allowed.toFixed(1) ?? "–"]} value={[a.points?.allowed ?? null, b.points?.allowed ?? null]} colours={colours} lower />
+            {g.leaders.length > 0 && (
+              <div className="mt-4">
+                <p className="text-detail font-semibold uppercase tracking-[0.06em] text-muted-foreground">This season&rsquo;s leaders</p>
+                <Leaders rows={g.leaders} />
+              </div>
+            )}
+            <More label="Who's hurt and their last meeting">
+              <Hurt m={m} g={g} league={league} />
+              {m.meetings[0] && (
+                <p data-matchup-met className="py-2 text-center text-body-small text-muted-foreground">
+                  Last met:{" "}
+                  <b className="font-semibold text-foreground">
+                    {m.meetings[0].winner ? `${m.sides.find((s) => s.id === m.meetings[0].winner)?.short ?? ""} won ${m.meetings[0].score[0]}-${m.meetings[0].score[1]}` : `Tied ${m.meetings[0].score[0]}-${m.meetings[0].score[1]}`}
+                  </b>
+                  {m.meetings[0].at ? ` · ${dayOf(m.meetings[0].at)}` : ""}
+                </p>
+              )}
+            </More>
+          </>
+        )}
+      </section>
+    );
+  }
+  if (held)
+    return (
+      <section data-matchup-insight="held" className="mt-6 px-4">
+        <HeldRow what={moment === "final" ? "The score and the stats are held" : "The score and the plays are held"} onShow={onShow} busy={showing} />
+      </section>
+    );
+  const lead = g.stats.filter((r) => r.group === "lead");
+  const group = (k: StatRow["group"]) => g.stats.filter((r) => r.group === k);
+  const leaders =
+    g.leaders.length > 0 ? (
+      <div className={moment === "final" ? "mb-8" : "mt-8"}>
+        <h2 className="type-caption text-[19px]">{moment === "final" ? "Game leaders" : "Leaders so far"}</h2>
+        <Leaders rows={g.leaders} />
+      </div>
+    ) : null;
+  return (
+    <section data-matchup-insight={moment} aria-labelledby="matchup-insight" className="mt-8 px-4">
+      {moment === "final" && leaders}
+      {g.live?.play && (
+        <p data-matchup-last-play className="mb-4 rounded-[4px] bg-secondary px-3 py-2.5 text-body-small">
+          <span className="text-muted-foreground">{g.live.down ? `${g.live.down} · ` : ""}Last play </span>
+          <b className="font-semibold">{g.live.play}</b>
+        </p>
+      )}
+      {lead.length > 0 && (
+        <>
+          <h2 id="matchup-insight" className="type-caption text-[19px]">
+            Team stats
+          </h2>
+          {statRows(lead, colours)}
+          <More label="All team stats">
+            {(["offense", "defense", "discipline"] as const).map((k) =>
+              group(k).length ? (
+                <div key={k} className="mt-3">
+                  <p className="text-detail font-semibold uppercase tracking-[0.06em] text-muted-foreground">{k === "offense" ? "Offense" : k === "defense" ? "Defense" : "Discipline"}</p>
+                  {statRows(group(k), colours)}
+                </div>
+              ) : null
+            )}
+          </More>
+        </>
+      )}
+      {moment !== "final" && leaders}
+    </section>
+  );
+}

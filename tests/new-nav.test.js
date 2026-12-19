@@ -48,14 +48,14 @@ test("a league's page (sports-couch B1): its own path, depth 1, its tabs sideway
   assert.ok(R.isLeagueTab("schedule") && !R.isLeagueTab("week") && !R.isLeagueTab("tonight"));
 });
 
-test("a game's matchup screen (the general redesign, piece 1): under its league, a level down, up to the league's Schedule", () => {
+test("a game's matchup screen (the general redesign, piece 1): under its league, a level down, up to the league's Games tab", () => {
   const G = R.paths.matchup("football/nfl", "401772510");
   assert.equal(G, "/league/football/nfl/game/401772510");
   assert.ok(R.isNewDesignRoute(G));
   assert.equal(R.depthOf(G), 2);
   assert.equal(R.navKind("/home", G), "push");
   assert.equal(R.navKind("/league/football/nfl/schedule", G), "push");
-  assert.equal(R.upFrom(G), "/league/football/nfl/schedule");
+  assert.equal(R.upFrom(G), "/league/football/nfl/games");
 });
 
 test("deeper pushes, shallower pops; first run by its steps", () => {

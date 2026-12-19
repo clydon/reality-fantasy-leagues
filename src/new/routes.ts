@@ -221,8 +221,10 @@ export function upFrom(href: string, { signedIn = true }: { signedIn?: boolean }
     // A league's tabs are all up to the hub, as a show's are.
     case "league":
       // A team's page (B2) is up to its league's This week.
-      // A game's matchup screen with nothing behind it: up to its league's Schedule.
-      return (p[3] === "team" || p[3] === "game") && p[1] && p[2] ? paths.league(`${p[1]}/${p[2]}`) : paths.home;
+      // A team's page: up to its league's Schedule; a game's matchup screen with nothing behind it, its league's Games tab
+      // (decisions.md 2026-11-30).
+      if (p[3] === "game" && p[1] && p[2]) return paths.league(`${p[1]}/${p[2]}`, "games");
+      return p[3] === "team" && p[1] && p[2] ? paths.league(`${p[1]}/${p[2]}`) : paths.home;
     case "signin":
       return paths.welcome;
     case "start": {

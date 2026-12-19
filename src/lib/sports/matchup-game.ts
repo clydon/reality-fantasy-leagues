@@ -42,7 +42,9 @@ export interface Leader {
   jersey: string | null;
   position: string | null;
   photo: string | null;
-  /** Their line in this category ("21/34 · 188 yds · 2 TD"). */
+  /** The category's number, said ("188 yds", "3,054 yds"): what the row leads with. */
+  stat: string;
+  /** The rest of their line ("21/34 · 2 TD"). */
   line: string;
   value: number;
 }
@@ -70,6 +72,8 @@ export interface MatchupGame {
   leadersOf: "game" | "season" | null;
   /** ESPN's chance of winning before the game, each side's (0-100), away then home; null without one. */
   predictor: [number, number] | null;
+  /** While it's on: the last play as ESPN words it, the down and distance ("2nd & 6"), and which team has the ball. */
+  live: { play: string | null; down: string | null; ball: string | null } | null;
 }
 
 type Raw = Record<string, unknown>;
@@ -167,7 +171,7 @@ const CATEGORIES: { key: LeaderRow["key"]; label: string; season: string }[] = [
   { key: "receiving", label: "Receiving", season: "receivingYards" },
 ];
 
-function athleteOf(a: Raw): Omit<Leader, "line" | "value"> {
+function athleteOf(a: Raw): Omit<Leader, "stat" | "line" | "value"> {
   const full = str(a.displayName) ?? str(a.shortName) ?? "";
   return { id: str(a.id) ?? full, name: surname(full), jersey: str(a.jersey), position: str(obj(a.position).abbreviation), photo: str(obj(a.headshot).href) };
 }
@@ -192,13 +196,13 @@ function gameLeaders(box: Raw, sides: [MatchupTeam, MatchupTeam]): LeaderRow[] {
     if (!top) return null;
     const at = (k: string) => top!.stats[keys.indexOf(k)];
     const td = Number(at(`${key}Touchdowns`) ?? 0);
-    const line =
+    const rest =
       key === "passing"
-        ? [at("completions/passingAttempts"), `${top.v} yds`, td ? `${td} TD` : null, Number(at("interceptions") ?? 0) ? `${at("interceptions")} INT` : null]
+        ? [at("completions/passingAttempts"), td ? `${td} TD` : null, Number(at("interceptions") ?? 0) ? `${at("interceptions")} INT` : null]
         : key === "rushing"
-          ? [`${at("rushingAttempts")} car`, `${top.v} yds`, td ? `${td} TD` : null]
-          : [`${at("receptions")} rec`, `${top.v} yds`, td ? `${td} TD` : null];
-    return { ...athleteOf(top.a), line: line.filter(Boolean).join(" · "), value: top.v };
+          ? [`${at("rushingAttempts")} car`, td ? `${td} TD` : null]
+          : [`${at("receptions")} rec`, td ? `${td} TD` : null];
+    return { ...athleteOf(top.a), stat: `${top.v.toLocaleString("en-US")} yds`, line: rest.filter(Boolean).join(" · "), value: top.v };
   };
   const rows = CATEGORIES.map((c) => ({ key: c.key, label: c.label, sides: [best(sides[0].id, c.key), best(sides[1].id, c.key)] as [Leader | null, Leader | null] }));
   return rows.filter((r) => r.sides[0] || r.sides[1]);
@@ -212,9 +216,10 @@ function seasonLeaders(raw: unknown, sides: [MatchupTeam, MatchupTeam]): LeaderR
     const cat = arr(t?.leaders).map(obj).find((c) => c.name === name);
     const top = obj(arr(cat?.leaders)[0]);
     if (!Object.keys(top).length) return null;
-    // "3,054 YDS, 21 TD, 8 INT" read as people say it ("3,054 yds · 21 TD · 8 INT").
-    const line = (str(top.displayValue) ?? "").split(/,\s+/).map((p) => p.replace(/\bYDS\b/, "yds").replace(/\bCAR\b/, "car").replace(/\bREC\b/, "rec")).join(" · ");
-    return { ...athleteOf(obj(top.athlete)), line, value: num(top.value) ?? 0 };
+    // "3,054 YDS, 21 TD, 8 INT" read as people say it: the yards to lead ("3,054 yds"), the rest under it ("21 TD · 8 INT").
+    const parts = (str(top.displayValue) ?? "").split(/,\s+/).map((p) => p.replace(/\bYDS\b/, "yds").replace(/\bCAR\b/, "car").replace(/\bREC\b/, "rec"));
+    const yds = Math.max(0, parts.findIndex((p) => /yds$/.test(p)));
+    return { ...athleteOf(obj(top.athlete)), stat: parts[yds] ?? "", line: parts.filter((_, i) => i !== yds).join(" · "), value: num(top.value) ?? 0 };
   };
   const rows = CATEGORIES.map((c) => ({ key: c.key, label: c.label, sides: [of(sides[0].id, c.season), of(sides[1].id, c.season)] as [Leader | null, Leader | null] }));
   return rows.filter((r) => r.sides[0] || r.sides[1]);
@@ -249,6 +254,10 @@ export function matchupGameOf(summary: unknown, event: string): MatchupGame | nu
   const begun = state !== "pre";
   const leaders = begun ? gameLeaders(box, sides) : seasonLeaders(s.leaders, sides);
   const tv = arr(comp.broadcasts).map(obj).find((b) => str(obj(b.media).shortName));
+  // The last play: the current drive's last (football), else the play log's last.
+  const drivePlays = arr(obj(obj(s.drives).current).plays).map(obj);
+  const lastPlay = drivePlays[drivePlays.length - 1] ?? arr(s.plays).map(obj).slice(-1)[0] ?? null;
+  const ball = cs.find((c) => c.possession === true);
   return {
     id: str(comp.id) ?? event,
     at: str(comp.date),
@@ -260,5 +269,9 @@ export function matchupGameOf(summary: unknown, event: string): MatchupGame | nu
     leaders,
     leadersOf: leaders.length ? (begun ? "game" : "season") : null,
     predictor: begun ? null : predictorOf(s.predictor),
+    live:
+      state === "in"
+        ? { play: lastPlay ? str(lastPlay.text) : null, down: lastPlay ? str(obj(lastPlay.end).shortDownDistanceText) : null, ball: ball ? str(obj(ball.team).id) : null }
+        : null,
   };
 }

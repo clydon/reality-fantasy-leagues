@@ -12,9 +12,10 @@ import { CallPage } from "../sports/call-page";
 import { sportsTitle } from "@/lib/sports/game-title";
 import { SportGameCard, SportHowItPlays, SportPicks, sportOneQuestion } from "../sports/sport-game-page";
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
 import { ChevronRight } from "lucide-react";
 import { lockTime } from "../clock";
-import { setCouch, useHome, couches, gameAdmin, useAfterCouch, useAfterReveal, type OutPreview, useGameQuestions, useLeagueRoles, useLeagueTwist, useSeasonDraft, useSeasonGame, useSeasonWaivers, useCouchGames, useLeaguesNow, type GameView } from "../data";
+import { setCouch, useHome, couches, gameAdmin, useAfterCouch, useAfterReveal, type OutPreview, useEpisodeGames, useGameQuestions, useLeagueRoles, useLeagueTwist, useSeasonDraft, useSeasonGame, useSeasonWaivers, useCouchGames, useLeaguesNow, type GameView } from "../data";
 import { useNav } from "../nav";
 import { paths } from "../routes";
 import { isTabOf, useShow, type ShowData } from "../screens/show-space";
@@ -87,6 +88,16 @@ export function GamePageScreen({ seasonId, leagueId }: { seasonId: string; leagu
       </>
     );
   return <GamePageBody show={show} g={g} onBack={back} />;
+}
+
+/** A page that is a game's matchup screen now: once the game it's on is read, the screen takes its place in history. */
+function ToMatchup({ seasonId, episode, league, onBack }: { seasonId: string; episode: number | null; league: string; onBack: () => void }) {
+  const ev = useEpisodeGames(seasonId, episode).data?.games.find((x) => x.league === league) ?? null;
+  const router = useRouter();
+  useEffect(() => {
+    if (ev) router.replace(paths.matchup(league, ev.event));
+  }, [ev, league, router]);
+  return <Loading onBack={onBack} />;
 }
 
 function Loading({ onBack }: { onBack: () => void }) {
@@ -402,6 +413,10 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
   // The league page's one colour each (people-look.tsx), for it and its sheets; a sport's page too (BACKLOG 471, 12: Fan and Drive-by
   // one blue, two F's, in a table of four).
   const withLook = (n: ReactNode) => (league || sportLeague ? <LookProvider look={look}>{n}</LookProvider> : n);
+  // A one-game sports game asking who wins (the couch's Call it, a one-game Pick'em) is its game's matchup screen now (the general
+  // redesign's piece 1, docs/design-round/matchup-spec.md: the Call it page and the game's sheet showed one game twice): its page goes
+  // there, the address kept as a way in.
+  if (sportQ?.answer === "side" && sportLeague) return <ToMatchup seasonId={seasonId} episode={g.from} league={sportLeague} onBack={onBack} />;
   return withLook(
     <div data-game-page={g.leagueId} data-game-main={m.main} data-game-phase={m.phase} data-game-layout={league ? "league" : "page"} className="pb-16">
       {ask}

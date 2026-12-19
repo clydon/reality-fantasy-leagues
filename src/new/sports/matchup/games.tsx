@@ -1,0 +1,128 @@
+"use client";
+
+import { useState } from "react";
+import { ChevronRight, Gamepad2 } from "lucide-react";
+import type { JoinGame, MatchupCouchGame, MatchupGame } from "../../data";
+import { JoinGameSheet, joinable } from "../../couch/join-game";
+import { useNav } from "../../nav";
+import { paths } from "../../routes";
+import { Faces } from "../../ui/bars";
+import { toast } from "../../ui/toast";
+import { openMakeGame } from "../make-open";
+import { TeamMark } from "../parts";
+import { openSports } from "../sheets";
+import { gameName } from "./hero";
+import { usePickWriters, type Moment } from "./model";
+
+// The games it's part of (docs/design-round/matchup-spec.md, a shared part): a row a couch game this game counts in, the whole list,
+// never capped. Yours say your pick in it (and, once it counts and isn't held, your points); one you're not in says who's in and Join.
+// The couch's Call it is this screen itself, so its row opens nothing: it says your pick, or Join carries your pick in. Start a game on
+// this one comes last, before kickoff and while it's on; never on a final.
+
+export function MatchupGames({ g, league, leagueName, event, moment, held, games, couchId, week, onChanged }: { g: MatchupGame; league: string; leagueName: string; event: string; moment: Moment; held: boolean; games: MatchupCouchGame[]; couchId: string | null; week: string | null; onChanged: () => void }) {
+  const nav = useNav();
+  const write = usePickWriters(league, couchId);
+  const [joining, setJoining] = useState<JoinGame | null>(null);
+  const [busy, setBusy] = useState(false);
+  const before = moment === "pre";
+  const side = (id: string | null) => g.sides.find((s) => s.id === id) ?? null;
+  const yourPick = games.find((x) => x.you.playing && x.you.pick)?.you.pick ?? null;
+  if (!couchId) return null;
+  const joinCall = async () => {
+    if (busy || !yourPick) return;
+    setBusy(true);
+    try {
+      await write.call(event, g.sides[1].id, yourPick);
+      onChanged();
+      toast(`In the Call it: the ${side(yourPick)?.name}`, { undo: () => void write.call(event, g.sides[1].id, null).then(onChanged) });
+    } catch {
+      toast("That didn't go through. Try again.", { quiet: true });
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <section data-matchup-games aria-labelledby="matchup-games" className="mt-8 px-4">
+      <h2 id="matchup-games" className="type-caption text-[19px]">
+        On this game
+      </h2>
+      <div className="mt-1 divide-y divide-border border-y border-border">
+        {games.map((x) => {
+          const name = gameName(x, week);
+          const pick = side(x.you.pick);
+          const many = x.games > 1 ? `${x.games} games` : null;
+          const here = x.kind === "call";
+          const result = !held && moment === "final" && x.you.pick && g.sides.some((s) => s.winner) ? (side(x.you.pick)?.winner ? "right" : "wrong") : null;
+          const line = x.you.playing ? (
+            <span className="inline-flex items-center gap-1.5">
+              {pick ? (
+                <>
+                  <TeamMark abbr={pick.abbreviation} color={pick.color} size="xs" team={`team:${league}:${pick.id}`} />
+                  <span>{pick.name}</span>
+                </>
+              ) : (
+                <span>{before ? "No pick yet" : "No pick"}</span>
+              )}
+              {many && <span className="text-muted-foreground">· {many}</span>}
+            </span>
+          ) : (
+            <span className="inline-flex items-center gap-1.5">
+              <Faces marks={x.join.faces.map((f) => ({ userId: f.userId, name: f.name }))} size={18} max={3} />
+              <span>
+                {x.join.players} in{many ? ` · ${many}` : ""}
+              </span>
+            </span>
+          );
+          const end = x.you.playing ? (
+            result ? (
+              <b className={`type-num text-[20px] tabular-nums ${result === "right" ? "text-good" : "text-muted-foreground"}`}>{result === "right" ? `+${x.points ?? 1}` : "0"}</b>
+            ) : !held && x.kind === "week" && x.yours != null && moment !== "pre" ? (
+              <span className="type-num text-[17px] tabular-nums">{x.yours} pts</span>
+            ) : null
+          ) : before && here && yourPick ? (
+            <button type="button" data-matchup-join={x.leagueId} disabled={busy} onClick={() => void joinCall()} className="nd-press inline-flex h-11 items-center rounded-[4px] px-3.5 text-body-small font-bold outline-1 -outline-offset-1 outline-edge disabled:opacity-50">
+              Join
+            </button>
+          ) : before && joinable(x.join) ? (
+            <button type="button" data-matchup-join={x.leagueId} onClick={() => setJoining(x.join)} className="nd-press inline-flex h-11 items-center rounded-[4px] px-3.5 text-body-small font-bold outline-1 -outline-offset-1 outline-edge">
+              Join
+            </button>
+          ) : null;
+          const open = x.you.playing && !here ? () => nav.push(`${paths.gamePage(x.seasonId, x.leagueId)}${x.kind === "week" && before ? "?to=move" : ""}`) : null;
+          const body = (
+            <>
+              <span className="min-w-0 flex-1">
+                <b className="block truncate text-[16px] font-semibold">{name}</b>
+                <span className="mt-0.5 block truncate text-body-small text-muted-foreground">{line}</span>
+              </span>
+              {end}
+              {open && <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />}
+            </>
+          );
+          return open ? (
+            <button key={x.leagueId} type="button" data-matchup-game={x.leagueId} onClick={open} className="nd-press flex min-h-[60px] w-full items-center gap-3 py-2 text-left">
+              {body}
+            </button>
+          ) : (
+            <div key={x.leagueId} data-matchup-game={x.leagueId} className="flex min-h-[60px] items-center gap-3 py-2">
+              {body}
+            </div>
+          );
+        })}
+        {moment !== "final" && (
+          <button
+            type="button"
+            data-matchup-start
+            onClick={() => (before ? openSports({ kind: "start", target: { kind: "slate", league, leagueName, event } }) : openMakeGame({ league, event }))}
+            className="nd-press flex min-h-[56px] w-full items-center gap-3 py-2 text-left"
+          >
+            <Gamepad2 className="size-5 flex-none text-muted-foreground" aria-hidden />
+            <span className="min-w-0 flex-1 text-[16px] font-semibold">{before ? "Start a game on this one" : "Make a game on the rest of it"}</span>
+            <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
+          </button>
+        )}
+      </div>
+      <JoinGameSheet couchId={couchId} game={joining} onOpenChange={(o) => (!o ? (setJoining(null), onChanged()) : undefined)} />
+    </section>
+  );
+}

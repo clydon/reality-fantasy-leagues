@@ -10,7 +10,7 @@ import { MoreAction, OpenRow, PlayPlate, SportsLabel, WeekRow } from "./parts";
 import { begun, dayOf, useHideSports, useNow } from "./scores";
 import { useStartSport } from "./start";
 import { SportStartHandoff, type SportTarget } from "./start-handoff";
-import { GameView, type StartWhen } from "./team";
+import type { StartWhen } from "./team";
 import { usePlacesSync } from "./place";
 import { GameBug } from "./game-bug";
 import { MakeGameSheet } from "./make-game";
@@ -55,30 +55,17 @@ export function SportsSheets() {
   usePlacesSync();
   const nav = useNav();
   const close = (o: boolean) => !o && openSports(null);
-  // A team is a page now (B2): opening one pushes it, and nothing stays open here.
+  // A team is a page now (B2): opening one pushes it, and nothing stays open here. So is a game (the general redesign's piece 1:
+  // docs/design-round/matchup-spec.md): every door to one (the hub's strip and Scores, a schedule card's head, the feed, a team's next
+  // game) lands on its matchup screen.
   useEffect(() => {
-    if (view?.kind !== "team") return;
+    if (view?.kind !== "team" && view?.kind !== "game") return;
     openSports(null);
-    nav.push(paths.team(view.league, view.team));
+    nav.push(view.kind === "team" ? paths.team(view.league, view.team) : paths.matchup(view.league, view.game));
   }, [view, nav]);
-  const browse = view && view.kind === "game" ? view : null;
   const seriesView = view && view.kind === "series" ? view : null;
-  // The sheet's title is the matchup ("Cowboys at Giants", B4), read from the team's schedule the sheet reads anyway.
-  const sched = useTeamSchedule(browse?.league ?? null, browse?.team ?? null).data;
-  const sg = browse ? sched?.games.find((x) => x.id === browse.game) : null;
-  const title = sched && sg ? `${(sg.home === false ? sched.team : sg.opponent)?.short ?? "To be decided"} at ${(sg.home === false ? sg.opponent : sched.team)?.short ?? "To be decided"}` : "A game";
   return (
     <>
-      <Sheet
-        key={`sports-${n}`}
-        open={!!browse}
-        onOpenChange={close}
-        title={title}
-        // Opened from the series sheet: its back arrow (and the phone's back) goes there (docs/PLAN-sports-polish.md step 3).
-        back={browse?.back ? { label: "The series", onClick: () => openSports(browse.back!) } : undefined}
-      >
-        {browse && <GameFromSchedule league={browse.league} team={browse.team} game={browse.game} />}
-      </Sheet>
       <Sheet key={`series-${n}`} open={!!seriesView} onOpenChange={close} title="The series">
         {seriesView && <SeriesSheet league={seriesView.league} team={seriesView.team} games={seriesView.games} />}
       </Sheet>
@@ -143,22 +130,6 @@ function SeriesSheet({ league, team, games }: { league: string; team: string; ga
         />
       )}
     </div>
-  );
-}
-
-function GameFromSchedule({ league, team, game }: { league: string; team: string; game: string }) {
-  const sched = useTeamSchedule(league, team);
-  const s = sched.data;
-  const g = s?.games.find((x) => x.id === game);
-  if (!s || !g) return <p className="text-[14px] text-muted-foreground">{sched.isLoading ? "Loading…" : "That game isn't on their schedule."}</p>;
-  return (
-    <GameView
-      g={g}
-      s={s}
-      onStarted={() => openSports(null)}
-      onStart={(when) => openSports(startOn(league, team, s.team.short, when, { kind: "game", league, team, game }))}
-      onSlate={() => openSports({ kind: "start", target: { kind: "slate", league, leagueName: s.leagueName ?? league }, back: { kind: "game", league, team, game } })}
-    />
   );
 }
 
