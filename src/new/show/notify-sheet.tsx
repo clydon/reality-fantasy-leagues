@@ -155,7 +155,7 @@ export function ShowNotifySheet({
                       className="nd-press flex min-h-[52px] items-center justify-between gap-3 rounded-[3px] bg-card px-3 py-1.5 text-left outline-1 -outline-offset-1 outline-edge"
                     >
                       <span className="text-row font-semibold">{m.title}</span>
-                      <small className="text-right text-[12.5px] leading-tight text-muted-foreground">{muteWhen(m.id, now, nextAt)}</small>
+                      <small className="text-right text-detail leading-tight text-muted-foreground">{muteWhen(m.id, now, nextAt)}</small>
                     </button>
                   ))}
                 </div>
@@ -216,7 +216,7 @@ export function ShowNotifySheet({
             );
           })}
         </div>
-        {q.isError && <p className="py-6 text-center text-body-small text-muted-foreground">Couldn&rsquo;t load them. Try again.</p>}
+        {q.isError && <p className="py-6 text-center text-detail text-muted-foreground">Couldn&rsquo;t load them. Try again.</p>}
         <p className="mt-3 text-detail leading-snug text-muted-foreground">
           <NavLink href={`${paths.settings}?page=notifications`} className="font-semibold text-foreground underline underline-offset-2" onClick={() => onOpenChange(false)}>
             Your settings for every show

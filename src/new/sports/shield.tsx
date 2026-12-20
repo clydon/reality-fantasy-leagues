@@ -139,7 +139,7 @@ export function ShowAllSheet({ open, onOpenChange, names, onShow }: { open: bool
   return (
     <Sheet open={open} onOpenChange={onOpenChange} title={`Show all ${n} held ${n === 1 ? "score" : "scores"}?`} subtitle="Records and standings move with them.">
       <div data-show-all-ask className="flex flex-col gap-2.5 pb-1">
-        <p className="text-body-small leading-snug text-muted-foreground">{names.join(" · ")}</p>
+        <p className="text-detail leading-snug text-muted-foreground">{names.join(" · ")}</p>
         <Btn
           tone="ink"
           wide

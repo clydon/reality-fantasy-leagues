@@ -17,7 +17,7 @@ function Player({ p, right }: { p: Leader | null; right?: boolean }) {
           {p.name}
           {p.jersey ? <span className="type-num ml-1 font-normal text-muted-foreground tabular-nums">#{p.jersey}</span> : null}
         </b>
-        <b className="type-num block text-[19px] leading-tight tabular-nums">{p.stat}</b>
+        <b className="type-num block text-num leading-tight tabular-nums">{p.stat}</b>
         {p.line && <span className="block truncate text-detail tabular-nums text-muted-foreground">{p.line}</span>}
       </span>
     </span>

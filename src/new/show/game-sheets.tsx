@@ -374,7 +374,7 @@ function CastLevel({ show, seasonId, g, d, sheet, go, onLens, onWeek, onFlag }: 
           <CastSheet d={stats.data} c={c} show={show} seasonId={seasonId} lens={lens} go={go} onFlag={onFlag} from={g?.leagueId ?? null} episode={d.episode ?? null} week={g && d.episode != null ? { g, episode: d.episode, holder: d.holder ?? null } : null} onWeek={onWeek} />
         </div>
       ) : (
-        <p className="mt-3 text-body-small text-muted-foreground">Nothing recorded for {name} yet.</p>
+        <p className="mt-3 text-detail text-muted-foreground">Nothing recorded for {name} yet.</p>
       )}
     </Sheet>
   );
@@ -537,7 +537,7 @@ export function PersonBody({ g, show, seasonId, r, episode, onEpisode, go, onClo
       </>
     );
   const eps = g.plays.episodes;
-  if (g.plays.kind === "staged") return <p className="mt-2 pb-2 text-row leading-snug text-muted-foreground">Each stage is a game of its own with its own season: {r.you ? "your" : `${r.name}'s`} plays are on each stage&apos;s page. Here, {totalWords(g, r)} overall.</p>;
+  if (g.plays.kind === "staged") return <p className="mt-2 pb-2 type-body text-muted-foreground">Each stage is a game of its own with its own season: {r.you ? "your" : `${r.name}'s`} plays are on each stage&apos;s page. Here, {totalWords(g, r)} overall.</p>;
   const sel = episode !== null && eps.includes(episode) ? episode : (eps.at(-1) ?? null);
   return (
     <div data-person-sheet={r.playerId} className="pb-2">
@@ -606,7 +606,7 @@ function Strip({ g, r, sel, onPick, words }: { g: GameView; r: TableRow; sel: nu
           })}
           {next && (
             <span className="flex flex-col items-center py-1.5" data-strip-next={set === true ? "set" : set === false ? "unset" : "unknown"}>
-              <span className={`type-num h-4 text-row leading-4 ${set ? "text-good" : "text-muted-foreground"}`}>{set === true ? "Set" : "—"}</span>
+              <span className={`type-num h-4 text-num-row leading-4 ${set ? "text-good" : "text-muted-foreground"}`}>{set === true ? "Set" : "—"}</span>
               <span className="mt-1 flex w-full items-end justify-center" style={{ height: k === "pick" || k === "result" ? 40 : BAR }}>
                 <span className="h-[18px] w-6 rounded-t-[2px] border-[1.5px] border-dashed border-muted-foreground/60" />
               </span>
@@ -641,14 +641,14 @@ function StripCell({ g, s, on, max, colour }: { g: GameView; s: Square; on: bool
     if (r && s.waiting) {
       return (
         <>
-          <b data-waiting className="type-num mt-0.5 grid size-[30px] place-items-center rounded-[3px] border border-dashed border-edge text-[17px] text-muted-foreground">…</b>
+          <b data-waiting className="type-num mt-0.5 grid size-[30px] place-items-center rounded-[3px] border border-dashed border-edge text-num-row text-muted-foreground">…</b>
           <span className="type-num mt-1 whitespace-nowrap text-detail text-foreground/85">&nbsp;</span>
         </>
       );
     }
     return (
       <>
-        <b className={`type-num mt-0.5 grid size-[30px] place-items-center rounded-[3px] text-[17px] ${r?.r === "W" ? "bg-good text-good-foreground" : r ? "bg-secondary text-foreground" : "text-muted-foreground"}`}>{r?.r ?? "–"}</b>
+        <b className={`type-num mt-0.5 grid size-[30px] place-items-center rounded-[3px] text-num-row ${r?.r === "W" ? "bg-good text-good-foreground" : r ? "bg-secondary text-foreground" : "text-muted-foreground"}`}>{r?.r ?? "–"}</b>
         <span className="type-num mt-1 whitespace-nowrap text-detail text-foreground/85">{r ? `${fmt(r.us)}–${r.them === null ? "·" : fmt(r.them)}` : ""}</span>
       </>
     );
@@ -658,10 +658,10 @@ function StripCell({ g, s, on, max, colour }: { g: GameView; s: Square; on: bool
   const h = Math.max(3, Math.round((Math.abs(k === "race" ? (s.total ?? 0) : v) / Math.max(1, k === "race" ? (g.plays.target ?? max) : max)) * BAR));
   return (
     <>
-      <span className={`type-num h-4 text-row leading-4 ${on ? "" : "text-muted-foreground"}`}>{s.points === null ? "–" : k === "race" ? fmt(s.total ?? 0) : fmt(v)}</span>
+      <span className={`type-num h-4 text-num-row leading-4 ${on ? "" : "text-muted-foreground"}`}>{s.points === null ? "–" : k === "race" ? fmt(s.total ?? 0) : fmt(v)}</span>
       <span className="relative mt-1 flex w-full items-end justify-center" style={{ height: BAR }}>
         <span className={`w-6 rounded-t-[2px] ${neg ? "bg-[repeating-linear-gradient(135deg,var(--muted-foreground)_0_2px,transparent_2px_5px)]" : on ? "" : "bg-muted-foreground/35"}`} style={{ height: h, background: on && !neg ? colour : undefined }} />
-        {s.won && <span className="type-caption absolute left-1/2 top-0.5 -translate-x-1/2 rounded-[2px] bg-good px-1 text-badge tracking-[0.04em] text-good-foreground">Won</span>}
+        {s.won && <span className="type-kicker absolute left-1/2 top-0.5 -translate-x-1/2 rounded-[2px] bg-good px-1 text-good-foreground">Won</span>}
       </span>
     </>
   );
@@ -890,7 +890,7 @@ function AnswersBlock({ g, seasonId, r, n }: BlockProps) {
         const words = closed ? (me ? answerWords(x, me.answer, cast) : "") : r.you ? answerWords(x, x.mine, cast) : shownNow;
         return (
           <div key={x.id} data-answer={x.id} className="border-t border-border py-2.5">
-            <p className="mb-1.5 flex justify-between gap-2.5 text-body-small text-foreground/85">
+            <p className="mb-1.5 flex justify-between gap-2.5 text-detail text-foreground/85">
               <span className="min-w-0">{x.ask}</span>
               <span className="flex-none text-detail text-muted-foreground">{x.points} {x.points === 1 ? "pt" : "pts"}</span>
             </p>
@@ -900,7 +900,7 @@ function AnswersBlock({ g, seasonId, r, n }: BlockProps) {
                 <small className="mt-0.5 block text-detail text-muted-foreground">{closed ? verdictWords(x, d, cast) : "Still open"}</small>
               </span>
               {closed && me && me.right !== null && <Tick ok={me.right} quiet className="size-5 flex-none" />}
-              <b className={`type-num flex-none text-[22px] ${closed && me && me.earned ? "" : "text-muted-foreground"}`}>{closed && me ? (me.right === null ? "–" : signed(me.earned)) : "–"}</b>
+              <b className={`type-num flex-none text-num ${closed && me && me.earned ? "" : "text-muted-foreground"}`}>{closed && me ? (me.right === null ? "–" : signed(me.earned)) : "–"}</b>
             </div>
             {closed && x.bot?.called && x.bot.answer != null && (() => {
               // Round 5 (B2, Designs needed 21): the bot's call beside the answer it was played against.
@@ -1032,7 +1032,7 @@ function EpisodeBody({ g, show, episode, go }: GameCtx & { episode: number; go: 
               <span className="min-w-0 flex-1">
                 <b className="flex items-center gap-1.5 text-row font-semibold">
                   <span className="truncate">{r.name}</span>
-                  {r.you && <span className="type-caption rounded-[2px] bg-foreground px-1.5 py-0.5 text-badge tracking-[0.06em] text-background">You</span>}
+                  {r.you && <span className="type-kicker rounded-[2px] bg-foreground px-1.5 py-0.5 text-background">You</span>}
                 </b>
                 <small className="block truncate text-detail text-muted-foreground">
                   {k === "pick" && s?.pick ? `${nightWord(s.pick).word} · ${blockLine(g, r, episode, s)}` : k === "pick" ? (pickId ? `Picked ${face?.name ?? "someone"}${s?.pick?.correct === null ? "" : s?.pick?.correct ? ", who stayed" : ", who went home"}` : s?.pick ? "No pick · missed" : "No pick that counted") : blockLine(g, r, episode, s)}
@@ -1047,7 +1047,7 @@ function EpisodeBody({ g, show, episode, go }: GameCtx & { episode: number; go: 
             ) : k === "pick" ? (
               <span aria-hidden className="block size-10 flex-none rounded-[3px] border border-dashed border-edge" />
             ) : (
-              <b className={`type-num flex-none text-[22px] ${s?.best ? "" : "text-muted-foreground"}`}>{(k as string) === "result" ? (s?.result ? `${fmt(s.result.us)}` : "–") : s?.points == null ? "–" : signed(s.points)}</b>
+              <b className={`type-num flex-none text-num ${s?.best ? "" : "text-muted-foreground"}`}>{(k as string) === "result" ? (s?.result ? `${fmt(s.result.us)}` : "–") : s?.points == null ? "–" : signed(s.points)}</b>
             )}
           </div>
         );

@@ -911,7 +911,7 @@ function Running({
         >
           <span
             data-tour-count={ticked ? "done" : `${nums[i]}/${of}`}
-            className={`tag-cut type-num grid place-items-center pl-[11px] pr-5 text-row [--tag-slant:12px] transition-colors duration-200 ${ticked ? "bg-good text-good-foreground" : "bg-quiet-tag text-quiet-tag-foreground"}`}
+            className={`tag-cut type-num grid place-items-center pl-[11px] pr-5 text-num-row [--tag-slant:12px] transition-colors duration-200 ${ticked ? "bg-good text-good-foreground" : "bg-quiet-tag text-quiet-tag-foreground"}`}
           >
             {ticked ? (
               <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" aria-label="Done">
@@ -934,7 +934,7 @@ function Running({
             <b id="nd-tour-title" className="type-caption text-[22px] [text-wrap:balance]">
               {step.title}
             </b>
-            <span id="nd-tour-line" className="text-body-small leading-snug text-plate-muted [text-wrap:pretty]">
+            <span id="nd-tour-line" className="text-detail leading-snug text-plate-muted [text-wrap:pretty]">
               {step.line}
             </span>
           </span>

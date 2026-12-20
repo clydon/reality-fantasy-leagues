@@ -444,7 +444,7 @@ export function ResultsCheck({
           </Btn>
         }
       >
-        <p className="pb-2 text-row leading-snug">Players were told about the correction, so they get one more notice saying their results changed again.</p>
+        <p className="pb-2 type-body ">Players were told about the correction, so they get one more notice saying their results changed again.</p>
       </Sheet>
 
       <Sheet open={open} onOpenChange={setOpen} tall title={<span data-check-title>{title}</span>} subtitle={subtitle} back={back} foot={foot}>
@@ -488,15 +488,15 @@ export function ResultsCheck({
           ) : (
             <>
               {state !== "nothing" && !again && <SourcesLine names={sources} data={data} lit={state !== "checking" && !!data} />}
-              {state === "problem" && <p className="pt-4 text-row leading-snug">{problem === "offline" ? "No connection. Nothing was changed." : again ? (note ?? "Couldn't compare it. Nothing was changed.") : "The sources didn't answer. Nothing was changed."}</p>}
-              {state === "checking" && again === "bot" && <p className="pt-1 text-row leading-snug text-muted-foreground">About 3 minutes. Keep this open.</p>}
-              {state === "not-yet" && <p className="pt-4 text-row leading-snug">The sources don&apos;t have Episode {n}. They usually do a few hours after it airs.</p>}
+              {state === "problem" && <p className="pt-4 type-body ">{problem === "offline" ? "No connection. Nothing was changed." : again ? (note ?? "Couldn't compare it. Nothing was changed.") : "The sources didn't answer. Nothing was changed."}</p>}
+              {state === "checking" && again === "bot" && <p className="pt-1 type-body text-muted-foreground">About 3 minutes. Keep this open.</p>}
+              {state === "not-yet" && <p className="pt-4 type-body ">The sources don&apos;t have Episode {n}. They usually do a few hours after it airs.</p>}
               {state === "nothing" && (
                 <div className="flex flex-col items-center gap-3 pb-2 pt-10 text-center">
                   <span aria-hidden className="grid size-16 place-items-center rounded-full bg-secondary">
                     <Check className="size-8" strokeWidth={2.5} />
                   </span>
-                  <p className="max-w-[30ch] text-row leading-snug">
+                  <p className="max-w-[30ch] type-body ">
                     {again ? null : `Episode ${n} matches ${andList(found.map((s) => named(s.name)))}.`}
                   </p>
                 </div>
@@ -583,7 +583,7 @@ export function ResultsCheck({
                     <p className="pb-1 pt-5 text-detail leading-snug text-muted-foreground">Everything else matches, or the sources don&apos;t say.</p>
                   </>
                 ))}
-              {state === "none" && <p className="pt-1 text-row leading-snug">{e.season.name} has no sources of its own to check against.</p>}
+              {state === "none" && <p className="pt-1 type-body ">{e.season.name} has no sources of its own to check against.</p>}
               {state !== "checking" && !!data && (data.uncovered > 0 || data.ai.state !== "off") && (
                 <AiPanel ai={data.ai} asking={asking} look={look} carried={carried} uncovered={data.uncovered} whole={!own.length} found={fromAi.length} onAsk={() => void askAi()} onYourself={() => void askYourself()} />
               )}
@@ -847,7 +847,7 @@ function Hidden({ missed, wrong, alone, onShowNames }: { missed: number; wrong: 
                 {icon}
               </i>
               <b className="flex-1 text-body">{label}</b>
-              <span className="type-num type-caption text-[26px]">{c}</span>
+              <span className="type-num type-caption text-num-lead">{c}</span>
             </div>
           ))}
       </section>
@@ -953,7 +953,7 @@ function PersonLevel({
           })}
         </section>
       ) : (
-        <p className="rounded-[4px] bg-secondary p-3.5 text-body-small text-muted-foreground">Nothing in the games for {name.split(" ")[0]} in this episode.</p>
+        <p className="rounded-[4px] bg-secondary p-3.5 text-detail text-muted-foreground">Nothing in the games for {name.split(" ")[0]} in this episode.</p>
       )}
       <button type="button" aria-expanded={adding} data-add-moment onClick={() => setAdding(!adding)} className="nd-press mt-3 flex min-h-[52px] w-full items-center gap-2.5 text-left text-row font-bold">
         <Plus aria-hidden className="size-5" />

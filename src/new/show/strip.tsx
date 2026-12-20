@@ -369,7 +369,7 @@ function PlayerStrip({ show, tab, night }: { show: ShowData; tab?: string; night
       >
         <StripTag s={s} />
         <span className="flex min-w-0 flex-1 flex-col justify-center gap-[3px] py-2 pl-5 pr-1">
-          <b data-strip-title className="text-body font-bold leading-tight">
+          <b data-strip-title className="text-row font-bold leading-tight">
             {s.title}
           </b>
           {s.line && <small className={`text-body-small leading-tight ${due ? "text-plate-muted" : "text-muted-foreground"}`}>{s.line}</small>}
@@ -454,7 +454,7 @@ function NightFaces({ groups, plate, locks = true }: { groups: NightGroup[]; pla
       {shown.map(({ g, max }) => (
         <NightGroupTiles key={g.key} g={g} plate={plate} max={max} locks={locks} />
       ))}
-      {more > 0 && <span className={`type-num flex-none text-body-small font-bold ${plate ? "text-plate-muted" : "text-muted-foreground"}`}>+{more}</span>}
+      {more > 0 && <span className={`type-num flex-none text-num-row font-bold ${plate ? "text-plate-muted" : "text-muted-foreground"}`}>+{more}</span>}
     </span>
   );
 }
@@ -498,14 +498,14 @@ function NightRow({ g, plate, onGo }: { g: NightGroup; plate: boolean; onGo: (g:
         {/* Where you stand going in (the Start card's plate: the user's pick, 2026-11-28, "Before you watch + places"). */}
         {g.stat && (
           <span data-plate-stat className="flex flex-none items-baseline gap-1">
-            <b className="type-num text-[17px] leading-none">{g.stat.big}</b>
+            <b className="type-num text-num-row leading-none">{g.stat.big}</b>
             <small className={`text-[12px] ${muted}`}>{g.stat.of}</small>
           </span>
         )}
       </span>
       <span className="mt-1 flex items-center gap-2.5">
         <NightGroupTiles g={g} plate={plate} max={4} />
-        {big && <span className={`type-num -ml-1 flex-none text-body-small font-bold ${muted}`}>+{g.faces.length + g.open - 4}</span>}
+        {big && <span className={`type-num -ml-1 flex-none text-num-row font-bold ${muted}`}>+{g.faces.length + g.open - 4}</span>}
         {/* Never cut: a long line of names takes a second line (the alert strip's rule: grow, don't truncate). */}
         <span className="min-w-0 flex-1 text-pretty text-row font-semibold leading-snug">{words}</span>
         <span className={`flex flex-none items-center gap-0.5 text-body-small font-bold ${g.locked || g.kind === "none" ? muted : ""}`}>
@@ -588,7 +588,7 @@ export function NightPlate({ s, settled, seasonId, lockable = true }: { s: Strip
                 {restTiles.map((g) => (
                   <NightGroupTiles key={g.key} g={g} plate={due} max={1} locks={false} />
                 ))}
-                {rest.length > restTiles.length && <span className={`type-num text-body-small font-bold ${muted}`}>+{rest.length - restTiles.length}</span>}
+                {rest.length > restTiles.length && <span className={`type-num text-num-row font-bold ${muted}`}>+{rest.length - restTiles.length}</span>}
               </span>
               <span className="min-w-0 flex-1 text-row font-semibold leading-snug">{restUnset ? `${restUnset} to set` : "All set"}</span>
               <span className="flex flex-none items-center gap-0.5 text-body-small font-bold">
@@ -612,7 +612,7 @@ export function NightPlate({ s, settled, seasonId, lockable = true }: { s: Strip
       </div>
       <Sheet open={ask} onOpenChange={setAsk} title={`Lock in ${s.tag}?`} subtitle={`${unset.length} not set yet`}>
         <div data-lock-in-ask={n} className="flex flex-col gap-3 pb-1">
-          <p className="text-row leading-snug">Your moves lock as they are, in every game. Still not set:</p>
+          <p className="type-body ">Your moves lock as they are, in every game. Still not set:</p>
           <ul className="flex flex-col gap-1.5">
             {unset.map((g) => (
               <li key={g.key} className="flex items-center gap-2 text-row font-semibold">
@@ -643,7 +643,7 @@ export function WatchLockSheet({ show, n, open, onOpenChange, onStart, onChange 
   return (
     <Sheet open={open} onOpenChange={onOpenChange} title={`Start watching ${epName(show.words, n, "short")}?`} subtitle="Watching along locks your moves for it">
       <div data-watch-lock={n} className="flex flex-col gap-3 pb-1">
-        <p className="text-row leading-snug">Your {epName({ ...show.words, ep: show.words.episode }, n, "short")} moves lock in as you start, in every game:</p>
+        <p className="type-body ">Your {epName({ ...show.words, ep: show.words.episode }, n, "short")} moves lock in as you start, in every game:</p>
         <NightFaces groups={groups} plate={false} />
         <Btn tone="must" wide className="mt-1" data-watch-lock-start onClick={onStart}>
           Start watching

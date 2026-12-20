@@ -147,7 +147,7 @@ export function ScoreTyped({
         </ul>
       ) : (
         <div data-read="none" className="mb-2.5 flex min-h-[52px] items-center gap-3 px-1">
-          <span className="min-w-0 flex-1 text-body-small text-muted-foreground">Nothing to score in that</span>
+          <span className="min-w-0 flex-1 text-detail text-muted-foreground">Nothing to score in that</span>
           <button
             type="button"
             data-read-chat
@@ -186,7 +186,7 @@ export function ScoreTyped({
             spellCheck={false}
             className="h-full min-w-0 flex-1 bg-transparent text-body outline-none placeholder:text-muted-foreground"
           />
-          <span data-score-at className="type-num flex-none text-row text-muted-foreground" aria-label={`Saves at ${runtimeText(at)}`}>
+          <span data-score-at className="type-num flex-none text-num-row text-muted-foreground" aria-label={`Saves at ${runtimeText(at)}`}>
             {runtimeText(at)}
           </span>
         </span>

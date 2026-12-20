@@ -504,7 +504,7 @@ export function CastComing({ f }: { f: FillState }) {
           <i className="nd-tally size-2.5 rounded-full bg-live" aria-hidden />
         </div>
       </div>
-      <p className="mt-2 text-[13.5px] leading-snug text-muted-foreground" aria-live="polite">
+      <p className="mt-2 text-detail leading-snug text-muted-foreground" aria-live="polite">
         {line}. They show up here the moment they&rsquo;re in; you can leave this page.
       </p>
       <div className="mt-4 grid grid-cols-4 gap-2" aria-hidden>
@@ -550,7 +550,7 @@ export function EpisodesComing({ f }: { f: FillState }) {
           <i className="nd-tally size-2.5 flex-none rounded-full bg-live" aria-hidden />
           Catching up on all {f.episodes.length} {f.words.episodes.toLowerCase()}
         </b>
-        <small className="text-[13.5px] leading-snug text-muted-foreground" aria-live="polite">
+        <small className="text-detail leading-snug text-muted-foreground" aria-live="polite">
           {halves && !working
             ? `What happened is in, each on its row once you've seen it. Now each ${ep}'s results, one at a time, for the ${f.words.people.toLowerCase()}' stats: ${lit} of ${f.episodes.length} so far, ${restWords(f.resultsLeft, f.words, f.episodes.length)}. We'll let you know when they're all in.`
             : `${lit} of ${f.episodes.length} in. What happened in each shows on its row once you've seen it, never before. We'll let you know when they're all in.`}

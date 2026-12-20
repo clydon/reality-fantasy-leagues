@@ -119,7 +119,7 @@ export function ScoringScreen({ seasonId }: { seasonId: string }) {
         <div aria-busy className="mx-4 mt-6 h-72 animate-pulse rounded-[4px] bg-card" />
       ) : (
         <div className={`px-4 pt-5 ${n ? "pb-40" : "pb-12"}`} data-scoring={page.editable ? "edit" : "read"}>
-          <p className="text-body-small leading-snug text-muted-foreground" data-scoring-line>
+          <p className="text-detail leading-snug text-muted-foreground" data-scoring-line>
             {page.editable ? `What each moment is worth. A change counts for every ${show.words.episode.toLowerCase()} at once, the ones already in too.` : page.why}
           </p>
           {page.editable && page.again.length > 0 ? (
@@ -149,7 +149,7 @@ export function ScoringScreen({ seasonId }: { seasonId: string }) {
           ) : null}
           {page.groups.map((g) => (
             <section key={g.id} className="mt-6" data-scoring-group={g.id}>
-              <h2 className="type-caption border-b border-border pb-1.5 text-body-small tracking-[0.04em] text-muted-foreground">{g.label}</h2>
+              <h2 className="type-caption border-b border-border pb-1.5 text-detail tracking-[0.04em] text-muted-foreground">{g.label}</h2>
               {g.moments.map((m) => {
                 const v = draft[m.id] ?? worthOf(m);
                 const from = m.custom ? (m.uses ? `From: ${page.questions.find((q) => q.key === m.uses)?.words ?? "an answer research gets"}` : "Its own question") : undefined;
@@ -176,7 +176,7 @@ export function ScoringScreen({ seasonId }: { seasonId: string }) {
                       <span className="block text-row font-semibold">{m.label}</span>
                       {(from || m.shared != null) && <small className="block text-detail text-muted-foreground">{[from, sharedLine(worthOf(m))].filter(Boolean).join(" · ")}</small>}
                     </span>
-                    <b className={`type-num flex-none text-[22px] ${m.points < 0 ? "text-muted-foreground" : ""}`}>{pts(m.points)}</b>
+                    <b className={`type-num flex-none text-num ${m.points < 0 ? "text-muted-foreground" : ""}`}>{pts(m.points)}</b>
                   </div>
                 );
               })}
@@ -258,7 +258,7 @@ function AgainSheet({ seasonId, page, words: w, onClose }: { seasonId: string; p
         </Btn>
         <Btn data-scoring-again-mode="full" wide className="h-auto! min-h-14 flex-col gap-0.5 py-2.5" disabled={!!busy} onClick={() => ask("full")}>
           <span>{busy === "full" ? "Asking…" : "Everything again"}</span>
-          <small className="text-[12.5px] font-normal text-muted-foreground">{`2 to 4 minutes each. Each ${w.episode.toLowerCase()} is filled in again, keeping what it had.`}</small>
+          <small className="text-detail font-normal text-muted-foreground">{`2 to 4 minutes each. Each ${w.episode.toLowerCase()} is filled in again, keeping what it had.`}</small>
         </Btn>
         <button type="button" data-scoring-again-later onClick={onClose} className="min-h-11 text-body-small font-semibold text-muted-foreground underline underline-offset-2">
           Not now

@@ -63,7 +63,7 @@ export function EpisodeCorrections({ results }: { results: EpisodeResults | unde
         <div data-corrections-body className="flex flex-col gap-2.5 pt-3">
           {results!.corrections.map((c) => (
             <div key={c.decisionId} data-corrected={c.decisionId} className="flex gap-3 rounded-[4px] bg-card p-3.5 outline-1 -outline-offset-1 outline-border">
-              <span className="type-caption h-fit flex-none bg-good px-2 py-0.5 text-badge text-background">Corrected</span>
+              <span className="type-kicker h-fit flex-none bg-good px-2 py-0.5 text-background">Corrected</span>
               <div className="min-w-0 flex-1">
                 <b className="block text-row leading-snug">{correctionWhat(c)}</b>
                 <small className="mt-0.5 block text-detail leading-snug text-muted-foreground">

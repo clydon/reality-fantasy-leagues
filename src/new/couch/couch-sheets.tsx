@@ -139,7 +139,7 @@ function SwitchSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (o: 
             <div className="flex items-center gap-3">
               <FaceStack people={couch.members} />
               <span className="min-w-0 flex-1">
-                <b className="block truncate text-body font-semibold">{couch.name}</b>
+                <b className="block truncate text-row font-semibold">{couch.name}</b>
                 <small className="block truncate text-detail text-muted-foreground">
                   {couch.members.length} {couch.members.length === 1 ? "person" : "people"}
                   {couch.yourRole === "owner" ? " · you own it" : ""}
@@ -176,7 +176,7 @@ function SwitchSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (o: 
             >
               <FaceStack people={c.members} />
               <span className="min-w-0 flex-1">
-                <b className="block truncate text-body font-semibold">{c.name}</b>
+                <b className="block truncate text-row font-semibold">{c.name}</b>
                 <small className="block truncate text-detail text-muted-foreground">{couchLine(c)}</small>
               </span>
               <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
@@ -538,7 +538,7 @@ export function JoinCouchSheet({ open, onOpenChange }: { open: boolean; onOpenCh
                 e.preventDefault();
                 fill(i, e.clipboardData.getData("text"));
               }}
-              className={`type-num h-[60px] w-full min-w-0 rounded-[3px] bg-background text-center text-[28px] uppercase outline-1 -outline-offset-1 focus:outline-2 focus:outline-foreground ${
+              className={`type-num h-[60px] w-full min-w-0 rounded-[3px] bg-background text-center text-num-lead uppercase outline-1 -outline-offset-1 focus:outline-2 focus:outline-foreground ${
                 state?.ok === false ? "outline-live" : state?.ok ? "outline-good" : "outline-input"
               }`}
             />

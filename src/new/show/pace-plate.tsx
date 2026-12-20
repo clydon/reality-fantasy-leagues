@@ -330,7 +330,7 @@ function DraftPlate({ show, g }: { show: ShowData; g: GameView }) {
         Before {epOf(names, week, "tag")} · {g.name}
       </span>
       <b className="type-caption text-[28px] leading-none">{live ? "The draft's on" : "Draft together"}</b>
-      <p className="text-body-small leading-snug text-plate-muted">
+      <p className="text-detail leading-snug text-plate-muted">
         Take turns picking from who was still in before {epOf(names, week)}. Each person on one team. Then everyone plays at their own pace.
       </p>
       <p className="text-detail leading-snug text-plate-muted">
@@ -367,7 +367,7 @@ function GatherPlate({ show, g }: { show: ShowData; g: GameView }) {
           After {epOf(show.words.names, gather.episode, "tag")} · {g.name}
         </span>
         <b className="type-caption text-[28px] leading-none">Everyone&rsquo;s here: waivers</b>
-        <p className="text-body-small leading-snug text-plate-muted">{lost}. Claims settle once everyone owed a replacement has put theirs in.</p>
+        <p className="text-detail leading-snug text-plate-muted">{lost}. Claims settle once everyone owed a replacement has put theirs in.</p>
         {show.header && (
           <Btn tone="must" wide data-pace-waivers-go onClick={() => nav.push(paths.showPage(show.header!.seasonId, "waivers"))}>
             Go to waivers
@@ -382,7 +382,7 @@ function GatherPlate({ show, g }: { show: ShowData; g: GameView }) {
         After {epOf(show.words.names, gather.episode, "tag")} · {g.name}
       </span>
       <b className="type-caption text-[28px] leading-none">Waivers after {epOf(show.words.names, gather.episode)}</b>
-      <p className="text-body-small leading-snug text-plate-muted">
+      <p className="text-detail leading-snug text-plate-muted">
         {lost}. Wait for everyone else before watching more episodes, so the waivers are fair.
       </p>
       <p className="text-detail leading-snug text-plate-muted">
@@ -411,7 +411,7 @@ function TeamPlate({ g, names }: { g: GameView; names?: Record<number, GameLabel
         Before {epOf(names, week, "tag")} · {g.name}
       </span>
       <b className="type-caption text-[28px] leading-none">Pick your team</b>
-      <p className="text-body-small leading-snug text-plate-muted">
+      <p className="text-detail leading-snug text-plate-muted">
         {team.need} from who was still in before {epOf(names, week)}. They&rsquo;re yours for the whole game.
       </p>
       <Btn tone="must" wide data-pace-team-open onClick={() => setOpen(true)}>
@@ -589,7 +589,7 @@ function RevealedSheet({ show, done, onClose }: { show: ShowData; done: { games:
           // Caught up on a season still airing: you play the next one as it airs, like everyone there. A move due for it first
           // (round e3f: the Tinkerer's eve ended on Done with two replacements owed), as Tonight's strip has it.
           <>
-            <p data-pace-caught-up className="text-center text-body-small text-muted-foreground">
+            <p data-pace-caught-up className="text-center text-detail text-muted-foreground">
               {games.some((x) => x.waitingOn)
                 ? // The season's last episode played, someone still to play theirs (never "Ep 14 is next" after a 13-episode season).
                   "Your season’s played; it waits on the rest."
@@ -672,7 +672,7 @@ function FinishPlate({ show, g }: { show: ShowData; g: GameView }) {
       : null;
   return (
     <div data-pace-finish={g.leagueId} data-finish-card className="flex flex-col gap-2 rounded-[4px] bg-plate p-3.5 text-plate-foreground shadow-plate">
-      <span className="type-caption self-start bg-good py-1 pl-[7px] pr-3.5 text-badge tracking-[0.06em] text-good-foreground [clip-path:polygon(0_0,100%_0,calc(100%_-_8px)_100%,0_100%)]">
+      <span className="type-kicker self-start bg-good py-1 pl-[7px] pr-3.5 text-good-foreground [clip-path:polygon(0_0,100%_0,calc(100%_-_8px)_100%,0_100%)]">
         Final · {g.name}
       </span>
       <b data-finish-head className="type-caption text-[34px] leading-none">{head}</b>
@@ -684,7 +684,7 @@ function FinishPlate({ show, g }: { show: ShowData; g: GameView }) {
           {((y) => (y ? `${y.pct}% of your best lineup` : "Your season's points"))(bestLineup(g.you, slotsOf(g)))}
         </p>
       )}
-      {line && <p className="text-[13.5px] leading-snug text-plate-muted">{line}</p>}
+      {line && <p className="text-detail leading-snug text-plate-muted">{line}</p>}
       {show.header && (
         <Btn tone="ink" wide className="mt-1" onClick={() => nav.push(paths.gamePage(show.header!.seasonId, g.leagueId))}>
           See the final

@@ -101,7 +101,7 @@ export function HeldHead({ league, leagueIds, className = "" }: { league: string
   if (!held.ids.length) return null;
   return (
     <div data-held-head={league} className={`flex min-h-12 items-center gap-2 ${className}`}>
-      <small className="min-w-0 flex-1 truncate text-[13.5px] text-muted-foreground">
+      <small className="min-w-0 flex-1 truncate text-detail text-muted-foreground">
         <b className="font-semibold text-foreground">{label}</b> · {held.ids.length === 1 ? "1 result hidden" : `${held.ids.length} results hidden`}
       </small>
       <ShowButton ids={held.ids} league={league} name={held.name} />

@@ -98,7 +98,7 @@ export function CtlRow({ k, onSet, label }: { k: Control; onSet: (v: unknown) =>
     const on = !!value;
     return (
       <button type="button" role="switch" aria-checked={on} data-control={k.id} onClick={() => onSet(!on)} className={`flex min-h-14 w-full items-center justify-between gap-3 px-3.5 text-left ${FOCUS}`}>
-        <span className="text-[15.5px] font-bold">{name}</span>
+        <span className="text-row font-bold">{name}</span>
         <i aria-hidden className={`relative h-[30px] w-[52px] flex-none rounded-full transition-colors ${on ? "bg-foreground/[0.14] shadow-[inset_0_0_0_1.5px_var(--color-foreground)]" : "shadow-[inset_0_0_0_1.5px_var(--color-edge)]"}`}>
           <i className={`absolute top-[4px] size-[22px] rounded-full transition-transform duration-150 ${on ? "translate-x-[26px] bg-foreground" : "translate-x-[4px] bg-muted-foreground"}`} />
         </i>
@@ -169,7 +169,7 @@ export function TRow({ c, onToggle, children }: { c: ChangeState; onToggle: () =
     <div data-trow={c.id} data-on={c.on ? "" : undefined}>
       <button type="button" data-gallery-choice={c.id} data-chosen={c.on ? "" : undefined} data-off={off ? "" : undefined} aria-pressed={c.on} onClick={onToggle} className={`nd-press flex min-h-[60px] w-full items-center gap-3 px-3.5 py-2 text-left ${FOCUS}`}>
         <span className="min-w-0 flex-1">
-          <b className={`block text-[15.5px] font-bold leading-snug ${off ? "text-muted-foreground" : ""}`}>{c.name}</b>
+          <b className={`block text-row font-bold leading-snug ${off ? "text-muted-foreground" : ""}`}>{c.name}</b>
           <small className="mt-0.5 block text-detail font-medium leading-snug text-muted-foreground">{off ? c.why : c.line}</small>
         </span>
         <span aria-hidden className={`grid size-[26px] flex-none place-items-center rounded-[7px] ${c.on ? "bg-foreground/[0.1] shadow-[inset_0_0_0_2px_var(--color-foreground)]" : off ? "outline-dashed outline-[1.5px] -outline-offset-[1.5px] outline-edge" : "shadow-[inset_0_0_0_2px_var(--color-edge)]"}`}>
@@ -192,7 +192,7 @@ function Ways({ items, value, onPick, label, data }: { items: { id: string; name
             <span aria-hidden className={`size-[22px] flex-none rounded-full ${on ? "shadow-[inset_0_0_0_7px_var(--color-foreground)]" : it.why ? "outline-dashed outline-2 -outline-offset-2 outline-edge" : "shadow-[inset_0_0_0_2px_var(--color-edge)]"}`} />
             <span className="min-w-0">
               <b className={`block font-bold leading-snug ${it.why ? "text-muted-foreground" : ""}`}>{it.name}</b>
-              <small className="block text-[13.5px] leading-snug text-muted-foreground">{it.why ?? it.line}</small>
+              <small className="block text-detail leading-snug text-muted-foreground">{it.why ?? it.line}</small>
             </span>
           </button>
         );
@@ -221,8 +221,8 @@ function WinPart({ states, spec, onPick, onSet }: { states: ChangeState[]; spec:
               <span aria-hidden className="flex h-10 items-center gap-[5px]">
                 <WinArt id={c.id} v={v} />
               </span>
-              <b className={`mt-1.5 text-[15.5px] font-extrabold leading-tight ${off ? "text-muted-foreground" : ""}`}>{c.name}</b>
-              <small className="text-[12.5px] leading-[1.3] text-muted-foreground">{off ? c.why : WIN_LINE[c.id] ?? c.line}</small>
+              <b className={`mt-1.5 text-row font-extrabold leading-tight ${off ? "text-muted-foreground" : ""}`}>{c.name}</b>
+              <small className="text-detail leading-[1.3] text-muted-foreground">{off ? c.why : WIN_LINE[c.id] ?? c.line}</small>
             </button>
           );
         })}
@@ -513,7 +513,7 @@ export function BankTop({ gm, spec, pg, onSpec, ep = "episode" }: { gm: GM; spec
         <Ctls controls={bank.controls.filter((x) => x.id !== "start")} labels={{ take: "Most on one bet", out: "At zero" }} onSet={set} />
       </div>
       {ex && (
-        <ul data-bank-example className="mt-3 flex flex-col gap-1 px-1 text-body-small leading-snug text-muted-foreground">
+        <ul data-bank-example className="mt-3 flex flex-col gap-1 px-1 text-detail leading-snug text-muted-foreground">
           {ex.great != null && (
             <li data-example="great">
               A great night: <b className="type-num text-foreground">+{n(ex.great)}</b>

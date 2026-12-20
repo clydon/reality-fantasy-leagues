@@ -86,7 +86,7 @@ export function FactPage({ id }: { id: string }) {
           </span>
         </div>
         {f.locked && (
-          <p data-decided className="mt-3 flex gap-2 text-body-small leading-snug text-muted-foreground">
+          <p data-decided className="mt-3 flex gap-2 text-detail leading-snug text-muted-foreground">
             <Check className="mt-0.5 size-4 flex-none text-good" aria-hidden />
             <span>
               {f.locked.by ? `${f.locked.by} decided` : "An admin decided"}: <b className="text-foreground">{f.live ? "it happened" : "it didn't happen"}</b>
@@ -99,7 +99,7 @@ export function FactPage({ id }: { id: string }) {
         <DeskRow href={paths.deskItem("season", f.season.id)} data="part-of" lead={<IconLead icon={Tv} />} title={f.season.name} line={`The season · Episode ${f.episode}`} />
       </Section>
       <Section title="Says it happened" aside={f.yes.length}>
-        {f.yes.length ? f.yes.map((s, i) => <SourceRow key={i} yes text={`${s.who}${s.couch ? ` · ${s.couch}` : ""}`} line={`${s.source} · ${airTime(Date.parse(s.at))}${s.method ? ` · said "${s.method}"` : ""}`} />) : <p className="text-body-small text-muted-foreground">{f.community ? "Nobody any more." : "Decided before results were shared: no sources."}</p>}
+        {f.yes.length ? f.yes.map((s, i) => <SourceRow key={i} yes text={`${s.who}${s.couch ? ` · ${s.couch}` : ""}`} line={`${s.source} · ${airTime(Date.parse(s.at))}${s.method ? ` · said "${s.method}"` : ""}`} />) : <p className="text-detail text-muted-foreground">{f.community ? "Nobody any more." : "Decided before results were shared: no sources."}</p>}
       </Section>
       <Section title="Says it didn't" aside={f.no.length + f.flags.length}>
         {f.no.map((s, i) => (
@@ -108,10 +108,10 @@ export function FactPage({ id }: { id: string }) {
         {f.flags.map((x, i) => (
           <SourceRow key={`f${i}`} text={`${x.who} flagged it`} line={`${x.reason}${x.note ? ` · "${x.note}"` : ""}${x.status !== "open" ? ` · ${x.status}` : ""}`} />
         ))}
-        {!f.no.length && !f.flags.length && <p className="text-body-small text-muted-foreground">Nobody.</p>}
+        {!f.no.length && !f.flags.length && <p className="text-detail text-muted-foreground">Nobody.</p>}
       </Section>
       <Section title="Where it counts">
-        <p className="text-body-small leading-relaxed text-muted-foreground">
+        <p className="text-detail leading-relaxed text-muted-foreground">
           {f.leagues} {f.leagues === 1 ? "league" : "leagues"} on {f.season.name} · {f.rulings ? `${f.rulings} house ${f.rulings === 1 ? "ruling keeps" : "rulings keep"} it whatever you decide · ` : ""}shared stats follow your decision.
         </p>
       </Section>
@@ -284,7 +284,7 @@ export function SeasonPage({ id }: { id: string }) {
             ))}
           </div>
         ) : (
-          <p className="rounded-[4px] bg-card p-3.5 text-body-small text-muted-foreground">Its episodes come in with its schedule.</p>
+          <p className="rounded-[4px] bg-card p-3.5 text-detail text-muted-foreground">Its episodes come in with its schedule.</p>
         )}
       </Section>
       <LatestHistory lines={q.data.history} />
@@ -349,7 +349,7 @@ export function CouchPage({ id }: { id: string }) {
         <section className="mt-5 px-4">
           <div data-couch-deleted className="rounded-[4px] bg-card p-3.5 outline-1 -outline-offset-1 outline-input">
             <b className="block text-[17px]">Deleted</b>
-            <small className="mt-1 block text-body-small leading-snug text-muted-foreground">
+            <small className="mt-1 block text-detail leading-snug text-muted-foreground">
               {deletedNote(c.deleted)}. {c.deleted.restorable ? "Its games and chat come back with it." : "It can't come back from here."}
             </small>
             {c.deleted.restorable && (
@@ -366,7 +366,7 @@ export function CouchPage({ id }: { id: string }) {
         <section className="mt-5 px-4">
           <div data-stranded={c.stranded.map((g) => g.leagueId).join(" ")} className="rounded-[4px] bg-card p-3.5 outline-1 -outline-offset-1 outline-input">
             <b className="block text-[17px]">{c.stranded.length === c.games.length ? "Nobody runs its games" : `Nobody runs ${c.stranded.length === 1 ? c.stranded[0].name : `${c.stranded.length} of its games`}`}</b>
-            <small className="mt-1 block text-body-small leading-snug text-muted-foreground">
+            <small className="mt-1 block text-detail leading-snug text-muted-foreground">
               Its only Commissioner has gone.{" "}
               {c.stranded.length > 1 ? "Hand the games to someone on the couch, and they can run them from there." : "Hand it to someone on the couch who plays it, and they can run it from there."}
             </small>
@@ -382,7 +382,7 @@ export function CouchPage({ id }: { id: string }) {
           {c.members.map((m) => (
             <DeskRow key={m.userId} href={paths.deskItem("person", m.userId)} data="member" lead={<Avatar id={m.userId} name={m.name} size={40} colour={colourOf(m.userId, m.colour)} />} title={m.name} line={m.role === "owner" ? "Started it" : "On it"} />
           ))}
-          {!c.members.length && <p className="text-body-small text-muted-foreground">Nobody.</p>}
+          {!c.members.length && <p className="text-detail text-muted-foreground">Nobody.</p>}
         </div>
       </Section>
       <Section title="Games" aside={live}>
@@ -395,13 +395,13 @@ export function CouchPage({ id }: { id: string }) {
             title={
               <>
                 {g.name}
-                {g.deleted && <i className="type-caption ml-1.5 inline-block rounded-[2px] px-1.5 pb-0.5 pt-[3px] align-[2px] text-badge not-italic leading-none tracking-[0.06em] text-live outline-1 -outline-offset-1 outline-live">Deleted</i>}
+                {g.deleted && <i className="type-kicker ml-1.5 inline-block rounded-[2px] px-1.5 pb-0.5 pt-[3px] align-[2px] not-italic leading-none text-live outline-1 -outline-offset-1 outline-live">Deleted</i>}
               </>
             }
             line={`${[g.gameName, g.season].filter(Boolean).join(" · ")} · run by ${g.runners.join(", ") || "nobody"}`}
           />
         ))}
-        {!c.games.length && <p className="text-body-small text-muted-foreground">No games yet.</p>}
+        {!c.games.length && <p className="text-detail text-muted-foreground">No games yet.</p>}
       </Section>
       <Section title="Settings">
         <FieldRow data="fill" label="Who fills in results" value={c.anyone ? "Anyone on the couch" : "Only people who run games"} onOverride={c.deleted ? undefined : () => setFilling(true)} />

@@ -70,7 +70,7 @@ export function UpNextCard(p: { data: string; icon: string; colors?: (string | n
       <GameArt icon={p.icon} colors={p.colors} />
       <span className="min-w-0">
         <b className="block text-row leading-tight">{p.title}</b>
-        <small className="mt-0.5 block text-[12.5px] leading-snug text-muted-foreground">{p.line}</small>
+        <small className="mt-0.5 block text-detail leading-snug text-muted-foreground">{p.line}</small>
       </span>
       <span className="rounded-full px-3 py-2 text-body-small font-bold outline-1 -outline-offset-1 outline-edge">Play</span>
     </button>

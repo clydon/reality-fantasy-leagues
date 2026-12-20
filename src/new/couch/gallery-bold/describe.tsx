@@ -156,7 +156,7 @@ export function DescribeBody({
   if (job.state === "wait")
     return (
       <div data-gallery-describe="wait" className="flex flex-col items-start gap-3">
-        <p className="text-row leading-snug">&ldquo;{job.words}&rdquo;</p>
+        <p className="type-body ">&ldquo;{job.words}&rdquo;</p>
         <div role="status" aria-live="polite" className="w-full rounded-[4px] bg-secondary p-3">
           <span className="type-caption text-[17px]">Our AI is building it</span>
           <div className="relative mt-3 h-1.5 overflow-hidden rounded-full bg-background">
@@ -228,9 +228,9 @@ function Choosing({ input, job, r, bases, icon, onGame, onBase, onWords }: { inp
         <h3 ref={head} tabIndex={-1} data-describe-question className="text-[21px] font-semibold leading-tight outline-none [text-wrap:balance]">
           {meant ? `${nameOf(meant)} ${meant.state === "coming" ? "isn't ready yet" : meant.state === "needs" ? "needs a setup first" : "doesn't play here"}` : "Which game did you mean?"}
         </h3>
-        <p data-describe-words className="mt-1.5 line-clamp-2 text-row leading-snug text-muted-foreground">&ldquo;{heard}&rdquo;</p>
+        <p data-describe-words className="mt-1.5 line-clamp-2 type-body text-muted-foreground">&ldquo;{heard}&rdquo;</p>
         {meant && (
-          <p className="mt-3 text-row leading-snug">
+          <p className="mt-3 type-body ">
             {meant.state === "coming" ? "We're still building it." : meant.state === "needs" ? `It needs ${meant.needs ?? "its own setup"} first: words can't set that up yet.` : n(meant.off ?? "")} {options.some((o) => can(o)) ? "These play now:" : ""}
           </p>
         )}
@@ -311,9 +311,9 @@ function GameRow({ o, pictogram, name, line, closest, chosen, tabIndex, ref, onP
           <b id={`${id}-name`} className={`type-caption text-[20px] leading-none ${off ? "text-muted-foreground" : ""}`}>
             {name}
           </b>
-          {o.state === "coming" && <span className="type-caption rounded-[2px] border border-edge px-1.5 py-[2px] text-badge tracking-[0.05em] text-muted-foreground">Coming</span>}
+          {o.state === "coming" && <span className="type-kicker rounded-[2px] border border-edge px-1.5 py-[2px] text-muted-foreground">Coming</span>}
         </span>
-        <span id={`${id}-line`} className="mt-1 block text-body-small leading-snug text-muted-foreground">
+        <span id={`${id}-line`} className="mt-1 block text-detail leading-snug text-muted-foreground">
           {line}
         </span>
         {closest && (
@@ -358,7 +358,7 @@ function Heard({ input, job, r, onGame, onAdded, onWords }: { input: Input; job:
         <h3 ref={head} tabIndex={-1} data-describe-question className="text-[21px] font-semibold leading-tight outline-none">
           {playable ? "Here's your game" : "Not a game our engine can play yet"}
         </h3>
-        <p data-gallery-heard className="mt-1.5 text-row leading-snug text-muted-foreground">
+        <p data-gallery-heard className="mt-1.5 type-body text-muted-foreground">
           {segs.map((s, i) =>
             s.k === "ok" ? (
               <mark key={i} className="rounded-[2px] bg-foreground/15 px-0.5 text-foreground">
@@ -373,9 +373,9 @@ function Heard({ input, job, r, onGame, onAdded, onWords }: { input: Input; job:
             )
           )}
         </p>
-        {r.cantYet.length > 0 && <p className="mt-2 line-clamp-3 text-body-small leading-snug text-muted-foreground">{r.cantYet.map((x) => x.why).join(" ")}</p>}
+        {r.cantYet.length > 0 && <p className="mt-2 line-clamp-3 text-detail leading-snug text-muted-foreground">{r.cantYet.map((x) => x.why).join(" ")}</p>}
         {playable && (
-          <p data-describe-game-line className="mt-3 text-row leading-snug">
+          <p data-describe-game-line className="mt-3 type-body ">
             <b className="font-semibold">{name}</b>
             {r.describe?.short.line ? <span className="text-muted-foreground"> · {r.describe.short.line}</span> : null}
           </p>

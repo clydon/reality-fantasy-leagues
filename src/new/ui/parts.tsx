@@ -159,7 +159,7 @@ export function Stepper({ value, max, label, onChange }: { value: number; max: n
       <button type="button" aria-label={`Earlier in ${label}`} disabled={value <= 0} onClick={() => onChange(Math.max(0, value - 1))} className="grid size-11 place-items-center rounded-[3px] bg-card disabled:opacity-40">
         <Minus className="size-5" aria-hidden />
       </button>
-      <b className="type-num w-9 text-center text-[24px]" aria-live="polite">
+      <b className="type-num w-9 text-center text-num" aria-live="polite">
         {value}
       </b>
       <button type="button" aria-label={`Later in ${label}`} disabled={value >= max} onClick={() => onChange(Math.min(max, value + 1))} className="grid size-11 place-items-center rounded-[3px] bg-card disabled:opacity-40">

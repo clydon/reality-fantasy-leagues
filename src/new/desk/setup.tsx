@@ -73,7 +73,7 @@ export function SetupPage({ id }: { id: string }) {
         <section className="mt-5 px-4">
           <div data-setup-none className="rounded-[4px] bg-card p-3.5 outline-1 -outline-offset-1 outline-input">
             <b className="block text-[17px]">No schedule yet</b>
-            <small className="mt-1 block text-body-small leading-snug text-muted-foreground">
+            <small className="mt-1 block text-detail leading-snug text-muted-foreground">
               Nothing knows when it airs: no reminders, no guide card, no Coming up, and no research until it has one. The TV listings usually have it.
             </small>
             <Btn data-setup-find tone="must" wide className="mt-3.5" onClick={() => setSheet("find")}>
@@ -97,20 +97,20 @@ export function SetupPage({ id }: { id: string }) {
           <div data-setup-rundown className="border-t border-border">
             {s.rundown.map((r, i) =>
               r.kind === "gap" ? (
-                <p key={`gap-${i}`} className="border-b border-border py-3 pl-[70px] text-body-small text-muted-foreground">
+                <p key={`gap-${i}`} className="border-b border-border py-3 pl-[70px] text-detail text-muted-foreground">
                   {r.text}
                 </p>
               ) : (
                 <div key={r.number} data-setup-run={r.number} className="flex min-h-[66px] items-center gap-3 border-b border-border py-2.5">
                   <span className={`flex w-[58px] flex-none flex-col gap-[3px] ${r.today ? "pl-2 shadow-[inset_2px_0_0_var(--foreground)]" : ""}`}>
                     <small className={`type-caption text-[12px] tracking-[0.06em] ${r.today ? "text-foreground" : "text-muted-foreground"}`}>{r.day}</small>
-                    <b className="type-num whitespace-nowrap text-[24px] leading-none">
+                    <b className="type-num whitespace-nowrap text-num leading-none">
                       {r.hm}
                       <i className="ml-0.5 text-badge font-bold not-italic text-muted-foreground">{r.ap}</i>
                     </b>
                   </span>
                   <span className="min-w-0 flex-1">
-                    <b className="block text-body font-semibold leading-snug">{r.title}</b>
+                    <b className="block text-row font-semibold leading-snug">{r.title}</b>
                     <small className="mt-px block text-detail text-muted-foreground">{r.date}</small>
                   </span>
                 </div>
@@ -147,7 +147,7 @@ export function SetupPage({ id }: { id: string }) {
         <div data-setup-episodes>
           {s.episodes.map((e) => (
             <div key={e.number} data-setup-episode={e.number} className={`flex min-h-12 items-center gap-3 border-t border-border py-2 first:border-t-0 ${e.aired ? "text-muted-foreground" : ""}`}>
-              <span className="type-num w-8 text-[22px] text-muted-foreground">{e.number}</span>
+              <span className="type-num w-8 text-num text-muted-foreground">{e.number}</span>
               <span className="min-w-0 flex-1">
                 <b className="block text-row font-semibold">{e.date}</b>
                 <small className="block text-detail text-muted-foreground">
@@ -155,7 +155,7 @@ export function SetupPage({ id }: { id: string }) {
                   {e.finale ? " · the finale" : ""}
                 </small>
               </span>
-              {e.aired ? <i className="type-caption rounded-[2px] bg-secondary px-1.5 pb-0.5 pt-[3px] text-badge not-italic leading-none tracking-[0.06em]">Aired</i> : e.tonight ? <i className="type-caption rounded-[2px] bg-chyron px-1.5 pb-0.5 pt-[3px] text-badge not-italic leading-none tracking-[0.06em] text-chyron-foreground">Tonight</i> : null}
+              {e.aired ? <i className="type-kicker rounded-[2px] bg-secondary px-1.5 pb-0.5 pt-[3px] not-italic leading-none ">Aired</i> : e.tonight ? <i className="type-kicker rounded-[2px] bg-chyron px-1.5 pb-0.5 pt-[3px] not-italic leading-none text-chyron-foreground">Tonight</i> : null}
             </div>
           ))}
         </div>

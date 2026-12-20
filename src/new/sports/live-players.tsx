@@ -56,7 +56,7 @@ const SAID: Record<PlayerStatus["kind"], string> = { out: "out", doubtful: "doub
  *  they change (`n` remounts them); a row's chip just sits. */
 function StatusChip({ text, kind, n, pop = false, label }: { text: string; kind: PlayerStatus["kind"] | "active"; n?: number | string; pop?: boolean; label?: string }) {
   const tone = kind === "out" ? "text-live bg-live/12" : kind === "questionable" || kind === "doubtful" || kind === "hurt" ? "text-chyron-line" : "text-muted-foreground";
-  if (kind === "active") return <span className="flex-none text-[13.5px] text-muted-foreground">{text}</span>;
+  if (kind === "active") return <span className="flex-none text-detail text-muted-foreground">{text}</span>;
   return (
     <span key={n} data-status-chip={kind} className={`inline-flex h-[22px] flex-none items-center whitespace-nowrap rounded-[5px] px-[7px] text-[12px] font-extrabold outline-1 -outline-offset-1 outline-current ${pop ? "motion-safe:animate-[fold-pop_.46s_cubic-bezier(.3,1.6,.5,1)_both]" : ""} ${tone}`}>
       <span aria-hidden={label ? true : undefined}>{text}</span>
@@ -214,8 +214,8 @@ export function PlayersCard({
         <button type="button" data-player-row={x.id} data-player-team={x.team ?? ""} data-player-status={st?.kind ?? "active"} onClick={() => open(x.id, fallback)} className="nd-press flex min-h-14 w-full items-center gap-3 border-t border-border py-2 text-left">
           <PlayerFace photo={r?.photo ?? null} name={x.name} side={sd} />
           <span className="min-w-0 flex-1">
-            <b className="block truncate text-[15.5px] font-bold leading-tight">{x.name}</b>
-            <small className="block truncate text-[12.5px] text-muted-foreground">{sub}</small>
+            <b className="block truncate text-row font-bold leading-tight">{x.name}</b>
+            <small className="block truncate text-detail text-muted-foreground">{sub}</small>
           </span>
           {st ? <StatusChip text={st.chip} kind={st.kind} label={`${SAID[st.kind]}${/to return/.test(st.chip) ? " to return" : ""}`} /> : <StatusChip text="Active" kind="active" />}
         </button>
@@ -251,13 +251,13 @@ export function PlayersCard({
             );
           })}
           {!hurt.length && !now.played.length && (
-            <p className="pt-1 text-body-small leading-snug text-muted-foreground">
+            <p className="pt-1 text-detail leading-snug text-muted-foreground">
               {filter === "status" ? "Nobody's on the injury report, and nobody's played yet. Who's in comes in here as the game reaches you." : `Nobody from ${sideOf(filter)?.short ?? "this team"} is on the report or has played yet.`}
             </p>
           )}
         </div>
       ) : !chip || !col || !s ? (
-        <p className="pt-2 text-body-small text-muted-foreground">This sport&apos;s numbers aren&apos;t here yet.</p>
+        <p className="pt-2 text-detail text-muted-foreground">This sport&apos;s numbers aren&apos;t here yet.</p>
       ) : (
         <div data-players-stats className="pt-1">
           <TableChips
@@ -301,7 +301,7 @@ export function PlayersCard({
             {!onGame && spanTable?.held && <p data-held className="mb-2 rounded-[6px] bg-secondary px-3 py-2.5 text-[13.5px]">{spanTable.held.line}</p>}
             {!onGame && <SpanFilling filling={spanTable?.filling} />}
             {!onGame && !spanTable && (span ? spanQ.isError : seasonQ.isError) ? (
-              <p className="py-3 text-body-small text-muted-foreground">The season&apos;s numbers can&apos;t be read right now. This game&apos;s are still here: choose This game in When.</p>
+              <p className="py-3 text-detail text-muted-foreground">The season&apos;s numbers can&apos;t be read right now. This game&apos;s are still here: choose This game in When.</p>
             ) : !onGame && !spanTable ? (
               <div aria-busy className="flex flex-col gap-1.5">
                 {[0, 1, 2].map((i) => (
@@ -311,7 +311,7 @@ export function PlayersCard({
             ) : (
               <StatsTableView table={table} chip={chip} rows={statRows} sort={s} onSort={setSort} sport ground="bg-card" restLabel={(n) => (onGame ? `Nothing here yet · ${n}` : `Not enough to rank · ${n}`)} onOpen={(r) => open(r.id, r)} data="players-table" />
             )}
-            {onGame && !gameRows.length && <p className="pt-2 text-body-small text-muted-foreground">Nobody&apos;s played yet: the numbers come in as the game reaches you.</p>}
+            {onGame && !gameRows.length && <p className="pt-2 text-detail text-muted-foreground">Nobody&apos;s played yet: the numbers come in as the game reaches you.</p>}
           </div>
         </div>
       )}

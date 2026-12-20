@@ -53,7 +53,7 @@ export function SignInScreen({ way, next, error }: { way: WayIn; next: string | 
       <p className="mt-2.5 text-row leading-[1.45] text-muted-foreground">Your couch is waiting.</p>
       {way.me ? (
         <div className="mt-6 flex flex-col gap-2.5" data-signed-in>
-          <p className="text-row leading-snug">
+          <p className="type-body ">
             You&rsquo;re signed in as <b>{way.me.name}</b>.
           </p>
           <Btn tone="ink" wide onClick={() => arrive()}>
@@ -149,11 +149,11 @@ function ForgotSheet({ open, onOpenChange, reset }: { open: boolean; onOpenChang
     <Sheet open={open} onOpenChange={onOpenChange} title="Reset your password" subtitle={reset === "off" ? "By email, once it's set up" : "We'll email you a link"}>
       <div className="flex flex-col gap-3" data-forgot-sheet={reset}>
         {reset === "off" ? (
-          <p className="text-row leading-snug" data-reset-off>
+          <p className="type-body " data-reset-off>
             Password resets go by email, and this server can&rsquo;t send email yet. Ask the site admin for a temporary password.
           </p>
         ) : sent ? (
-          <p className="text-row leading-snug" role="status" data-reset-sent>
+          <p className="type-body " role="status" data-reset-sent>
             If an account uses <b className="break-all">{sent}</b>, a link to set a new password is on its way. It can take a minute or two.
             {reset === "console" && <span className="mt-2 block text-detail text-muted-foreground">Local dev, with no email set up: the link is in the server&rsquo;s console.</span>}
           </p>

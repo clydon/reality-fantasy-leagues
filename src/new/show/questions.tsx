@@ -127,7 +127,7 @@ function BankBar({ d, picked }: { d: GameQuestions; picked: Record<string, unkno
   const cell = (label: string, v: number, strong = false) => (
     <span className="min-w-0 flex-1 px-3 py-2">
       <small className="type-caption block text-[11.5px] tracking-[0.06em] text-muted-foreground">{label}</small>
-      <b className={`type-num block text-[24px] leading-none ${strong ? "text-foreground" : "text-muted-foreground"}`}>{v}</b>
+      <b className={`type-num block text-num leading-none ${strong ? "text-foreground" : "text-muted-foreground"}`}>{v}</b>
     </span>
   );
   return (
@@ -172,7 +172,7 @@ function BudgetHead({ d, picked, bankOn, onBank, until }: { d: GameQuestions; pi
         ) : (
           <b className="min-w-0 text-[20px] leading-tight">All {n0(each)} bonus bets placed</b>
         )}
-        <span className="type-num flex-none pb-0.5 text-row text-muted-foreground">Bank {n0(b.balance)}</span>
+        <span className="type-num flex-none pb-0.5 text-num-row text-muted-foreground">Bank {n0(b.balance)}</span>
       </div>
       <div aria-hidden className="mt-3 flex gap-0.5">
         <span className="h-1.5 overflow-hidden rounded-[2px] bg-border" style={{ flexGrow: each, flexBasis: 0 }}>
@@ -190,7 +190,7 @@ function BudgetHead({ d, picked, bankOn, onBank, until }: { d: GameQuestions; pi
       {/* Playing together and behind: which bets are yours now and which wait, said once at the head (the review of 2026-12-12: three
           surfaces gave three answers). */}
       {waits.length > 0 && (
-        <p data-bank-waits className="mt-1 text-body-small leading-snug text-muted-foreground">
+        <p data-bank-waits className="mt-1 text-detail leading-snug text-muted-foreground">
           {waits.length === 1 ? "One bet opens" : `${waits.length} bets open`} once you&rsquo;ve seen {epOf(d, waits[0].catchUp!)}. The rest {d.questions.filter((q) => q.status === "open" && q.stakeRoom != null && q.answer !== "ticket").length === 1 ? "is" : "are"} open now.
         </p>
       )}
@@ -218,7 +218,7 @@ function BudgetHead({ d, picked, bankOn, onBank, until }: { d: GameQuestions; pi
           </span>
         </button>
       ) : b.balance <= 0 ? (
-        <p data-bank-empty className="mt-3 border-t border-border pt-3 text-body-small leading-snug text-muted-foreground">
+        <p data-bank-empty className="mt-3 border-t border-border pt-3 text-detail leading-snug text-muted-foreground">
           Bank empty: your bonus bets still play.
         </p>
       ) : null}
@@ -576,7 +576,7 @@ function Question({ q, d, cast, value, onValue, others, onPlayer, titled = false
         {/* What a right bet wins, times its stake, said once (the review of 2026-12-12: "pays ×3" beside "wins twice" beside "+100" read
             as three figures; a bonus bet's stake isn't won back, so the figure a person can check is the win: 50 wins 100). */}
         {q.bonusBets && q.answer !== "ticket" && q.wager !== null && q.odds !== "pool" && (
-          <span data-pays className="flex-none text-body-small text-muted-foreground">
+          <span data-pays className="flex-none text-detail text-muted-foreground">
             {q.split && idsOf((value as { answer?: unknown } | null)?.answer).length > 1 ? (
               <>
                 {/* What the whole split stake wins when either pick is right (the user, 2026-12-12: "each" read as confusing): 40 wins 30. */}
@@ -589,7 +589,7 @@ function Question({ q, d, cast, value, onValue, others, onPlayer, titled = false
             )}
           </span>
         )}
-        {(q.points || (q.wager === null && q.answer !== "ticket")) && <span className="type-num flex-none text-row text-muted-foreground">+{q.points}</span>}
+        {(q.points || (q.wager === null && q.answer !== "ticket")) && <span className="type-num flex-none text-num-row text-muted-foreground">+{q.points}</span>}
       </div>
       <small className={`block text-muted-foreground ${titled ? "text-[14.5px] leading-snug" : "mt-0.5 text-detail"}`}>
         {worth(q)}

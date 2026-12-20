@@ -109,7 +109,7 @@ function Has({ ask }: { ask: EpisodeAsk }) {
     <ul data-ask-has className="divide-y divide-border overflow-hidden rounded-[4px] bg-secondary">
       {rows.map(([what, line, is]) => (
         <li key={what} className="flex min-h-12 items-center justify-between gap-3 px-3.5">
-          <b className="text-body font-semibold">{what}</b>
+          <b className="text-row font-semibold">{what}</b>
           <span className={`flex items-center gap-1.5 text-body-small ${is ? "text-foreground" : "text-muted-foreground"}`}>
             {is && <Check className="size-4" strokeWidth={3} aria-hidden />}
             {line}
@@ -405,7 +405,7 @@ function EpisodeAskSheet({ show, seasonId, a, open, onClose, onCompare }: { show
           <>
             {parts && <Parts of={parts.of} done={parts.in} />}
             <Has ask={ask} />
-            <p className="mt-3 text-body-small leading-snug text-muted-foreground">
+            <p className="mt-3 text-detail leading-snug text-muted-foreground">
               {compares
                 ? "Nothing changes until you save."
                 : ask.gets.again || again

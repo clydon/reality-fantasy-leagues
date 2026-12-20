@@ -62,7 +62,7 @@ export function Pic({ h, cap, data, children, className = "" }: { h: number; cap
       <div data-pic={data} aria-hidden className={`flex overflow-hidden ${className || "items-center"}`} style={{ height: h }}>
         {children}
       </div>
-      <p data-piccap={data} className="mb-1 mt-1 min-h-[37px] text-pretty text-[13.5px] leading-snug text-muted-foreground">
+      <p data-piccap={data} className="mb-1 mt-1 min-h-[37px] text-pretty text-detail leading-snug text-muted-foreground">
         {cap}
       </p>
     </div>
@@ -266,7 +266,7 @@ export function PicKnock({ at, every, out, oneLeft }: { at: string; every: numbe
                 <span key={p.id} className={`size-2.5 rounded-full ${j >= col.before - col.go ? "outline outline-2 -outline-offset-2 outline-live" : ""}`} style={{ background: j >= col.before - col.go ? "transparent" : seatColour(p) }} />
               ))}
             </div>
-            <b className="type-caption text-body-small leading-none text-muted-foreground tabular-nums">{col.e}</b>
+            <b className="type-caption text-detail leading-none text-muted-foreground tabular-nums">{col.e}</b>
           </div>
         ))}
       </div>
@@ -911,7 +911,7 @@ export function WinArt({ id, v }: { id: string; v: (k: string) => unknown }) {
               <Letter key={i} p={seat(c, i)} size={26} className={i ? "-ml-1" : ""} />
             ))}
           </span>
-          <span className="type-caption text-body-small text-muted-foreground">vs show</span>
+          <span className="type-caption text-detail text-muted-foreground">vs show</span>
         </span>
       );
     case "knockouts":

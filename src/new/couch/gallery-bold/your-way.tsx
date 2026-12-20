@@ -56,7 +56,7 @@ export function PickFrom({ gm, spec, pg, whose, league, poolOf, verb, onSpec }: 
   const aside = count === null ? "getting them…" : `${count} players`;
   if (whose.teams.length !== 2) {
     return (
-      <p data-gallery-whose className="mb-3 text-row leading-snug">
+      <p data-gallery-whose className="mb-3 type-body ">
         <b className="font-semibold">{verb} from:</b> {whose.teams[0]?.short} players only<span className="text-muted-foreground"> · {aside}</span>
       </p>
     );

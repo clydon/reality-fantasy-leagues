@@ -130,7 +130,7 @@ export function LineupSheet({ g, r, week, onWeek, words, onClose, onFace, openEp
                 onClick={() => pager.current?.go(i)}
                 className="relative flex flex-col items-center py-1.5"
               >
-                <span className={`type-num h-4 text-row leading-4 transition-colors duration-200 ${!it.w ? (set ? "text-good" : "text-muted-foreground") : on ? "" : "text-muted-foreground"}`}>
+                <span className={`type-num h-4 text-num-row leading-4 transition-colors duration-200 ${!it.w ? (set ? "text-good" : "text-muted-foreground") : on ? "" : "text-muted-foreground"}`}>
                   {it.w ? fmt(it.w.total) : set ? "Set" : !it.w && next && (g.twists?.out ?? []).includes(r.playerId) ? "Out" : "—"}
                 </span>
                 <span className="mt-1 flex w-full items-end justify-center" style={{ height: BAR }}>
@@ -218,7 +218,7 @@ function WeekPane({ g, r, it, next, words, onClose, onFace: face, openEpisode }:
       <div data-week-pane={it.n}>
         <h3 className="type-caption text-[26px]">{title}</h3>
         <p className="mt-1 text-detail text-muted-foreground">{(outAfter != null ? ["Out", airs] : [set ? "Set" : "Not set yet", airs]).filter(Boolean).join(" · ")}</p>
-        <p className="mt-3.5 text-row leading-snug">{note}</p>
+        <p className="mt-3.5 type-body ">{note}</p>
         {faces.length > 0 && outAfter == null && (
           <>
             <p className="type-label mb-2 mt-4 text-muted-foreground">{caption}</p>
@@ -292,11 +292,11 @@ function WeekPane({ g, r, it, next, words, onClose, onFace: face, openEpisode }:
             <FaceDoor key={s.id} id={s.id} onFace={onFace} attrs={{ "data-starter": s.id, ...(captain ? { "data-week-captain": "" } : {}) }}>
               <span className="relative block">
                 <Face src={c?.photo ?? null} name={c?.name} draggable={false} className="aspect-square w-full rounded-[3px] text-[30px]" />
-                {captain && <span className="type-caption absolute left-1.5 top-1.5 rounded-[2px] bg-foreground px-1.5 py-0.5 text-badge tracking-[0.06em] text-background">Captain ×{cap!.times}</span>}
+                {captain && <span className="type-kicker absolute left-1.5 top-1.5 rounded-[2px] bg-foreground px-1.5 py-0.5 text-background">Captain ×{cap!.times}</span>}
               </span>
               <div className="mt-[7px] flex items-baseline justify-between gap-1.5">
-                <b className="min-w-0 truncate text-body font-semibold">{castName(c, g)}</b>
-                <b className="type-num flex-none text-[19px]">{signed(s.points)}</b>
+                <b className="min-w-0 truncate text-row font-semibold">{castName(c, g)}</b>
+                <b className="type-num flex-none text-num">{signed(s.points)}</b>
               </div>
               {/* What scored most: a rulebook's labels run long ("Voted with the majority (voted for who went home)"). */}
               {s.why.length > 0 && <small className="mt-1 line-clamp-2 text-[12px] leading-[1.3] text-muted-foreground">{shortWhy(s.why[0])}{captain ? ` ×${cap!.times}` : ""}</small>}
@@ -306,7 +306,7 @@ function WeekPane({ g, r, it, next, words, onClose, onFace: face, openEpisode }:
       </div>
       {(w.slots ?? []).map((x) => (
           <div key={x.slot} data-week-slot={x.slot} className="mt-3 flex min-h-[52px] items-center gap-3 border-t border-border pt-2">
-            <span className={`type-caption flex-none rounded-[2px] px-1.5 py-0.5 text-badge tracking-[0.06em] ${x.status === "held" ? "bg-good text-good-foreground" : "bg-quiet-tag text-quiet-tag-foreground"}`}>Group slot{(w.slots ?? []).length > 1 ? ` ${x.slot + 1}` : ""}</span>
+            <span className={`type-kicker flex-none rounded-[2px] px-1.5 py-0.5 ${x.status === "held" ? "bg-good text-good-foreground" : "bg-quiet-tag text-quiet-tag-foreground"}`}>Group slot{(w.slots ?? []).length > 1 ? ` ${x.slot + 1}` : ""}</span>
             <span className="min-w-0 flex-1">
               <b className="block truncate text-row font-semibold">{groupShort(x.group) ?? (x.status === "empty" ? "Nothing in it" : "Its group")}</b>
               <small className="block truncate text-detail text-muted-foreground">
@@ -319,7 +319,7 @@ function WeekPane({ g, r, it, next, words, onClose, onFace: face, openEpisode }:
                 return <Face key={id} src={c?.photo ?? null} name={c?.name} className="size-7 rounded-[3px] text-[12px] outline-2 outline-card" />;
               })}
             </span>
-            <b className={`type-num w-10 flex-none text-right text-[19px] ${x.status === "held" ? "" : "text-muted-foreground"}`}>{x.status === "held" ? signed(x.points) : "–"}</b>
+            <b className={`type-num w-10 flex-none text-right text-num ${x.status === "held" ? "" : "text-muted-foreground"}`}>{x.status === "held" ? signed(x.points) : "–"}</b>
           </div>
         ))}
       {w.predictions !== 0 && <p className="mt-3 text-detail text-muted-foreground">{signed(w.predictions)} from predictions</p>}
@@ -335,7 +335,7 @@ function WeekPane({ g, r, it, next, words, onClose, onFace: face, openEpisode }:
               <FaceDoor key={s.id} id={s.id} onFace={onFace} attrs={{ "data-bench": s.id }} className="flex min-h-[52px] w-full items-center gap-3 border-t border-border">
                 <Face src={c?.photo ?? null} name={c?.name} draggable={false} className="size-9 rounded-[3px] opacity-55 grayscale-[0.5]" />
                 <span className="min-w-0 flex-1 truncate text-row font-semibold text-muted-foreground">{c?.name}</span>
-                <b className="type-num flex-none text-[20px] text-muted-foreground">{signed(s.points)}</b>
+                <b className="type-num flex-none text-num text-muted-foreground">{signed(s.points)}</b>
               </FaceDoor>
             );
           })}
@@ -383,7 +383,7 @@ function SeasonTeam({ g, r, words, onFace }: { g: GameView; r: TableRow; words: 
             <b className="block truncate text-row font-semibold">{c?.name}</b>
             <small className="block text-detail text-muted-foreground">{line}</small>
           </span>
-          <b className="type-num text-[22px]">{earned < 0 ? `−${fmt(-earned)}` : fmt(earned)}</b>
+          <b className="type-num text-num">{earned < 0 ? `−${fmt(-earned)}` : fmt(earned)}</b>
         </FaceDoor>
       ))}
     </>

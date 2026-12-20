@@ -145,7 +145,7 @@ function InboxRow({ item }: { item: InboxItem }) {
         {tag}
       </Tag>
       <span className="min-w-0 flex-1">
-        <b className="block text-body font-semibold leading-snug">{item.title}</b>
+        <b className="block text-row font-semibold leading-snug">{item.title}</b>
         <small className="mt-0.5 block text-detail leading-snug text-muted-foreground">
           {item.line}
           {item.at ? ` · ${agoOf(item.at)}` : ""}
@@ -176,7 +176,7 @@ function InboxAddRow({ item, add, tag, tone }: { item: InboxItem; add: NonNullab
           {tag}
         </Tag>
         <span className="min-w-0 flex-1">
-          <b className="block text-body font-semibold leading-snug">{item.title}</b>
+          <b className="block text-row font-semibold leading-snug">{item.title}</b>
           <small className="mt-0.5 block text-detail leading-snug text-muted-foreground">{item.line}</small>
         </span>
       </NavLink>
@@ -228,15 +228,15 @@ function WeekRow({ c }: { c: ComingUp }) {
     <NavLink href={paths.deskItem("season", c.seasonId)} data-week-row={c.season} className="nd-press flex min-h-[72px] items-center gap-3 border-b border-border py-2.5">
       <span className={`flex w-[58px] flex-none flex-col gap-[3px] ${w.today ? "pl-2 shadow-[inset_2px_0_0_var(--foreground)]" : ""}`}>
         <small className={`type-caption text-[12px] tracking-[0.06em] ${w.today ? "text-foreground" : "text-muted-foreground"}`}>{w.day}</small>
-        <b className="type-num whitespace-nowrap text-[24px] leading-none">
+        <b className="type-num whitespace-nowrap text-num leading-none">
           {w.hm}
           <i className="ml-0.5 text-badge font-bold not-italic text-muted-foreground">{w.ap}</i>
         </b>
       </span>
       <span className="min-w-0 flex-1">
-        <b className="block text-body font-semibold leading-snug">{c.season}</b>
+        <b className="block text-row font-semibold leading-snug">{c.season}</b>
         <small className="mt-px block text-detail text-muted-foreground">{c.title ?? `Episode ${c.episode}`}</small>
-        <em data-week-how={c.how} className="mt-1 flex items-center gap-1.5 text-[12.5px] not-italic text-muted-foreground">
+        <em data-week-how={c.how} className="mt-1 flex items-center gap-1.5 text-detail not-italic text-muted-foreground">
           <Icon className="size-3.5 flex-none" aria-hidden />
           {c.line}
         </em>
@@ -268,7 +268,7 @@ function InboxTab({ data, loading }: { data: Inbox | undefined; loading: boolean
           <div data-inbox-empty className="flex flex-col items-center rounded-[4px] bg-card px-4 py-8 text-center">
             <Check className="size-8 text-good" strokeWidth={2.6} aria-hidden />
             <b className="type-caption mt-2 text-[22px]">Nothing needs you</b>
-            <small className="text-body-small text-muted-foreground">The couches are handling it.</small>
+            <small className="text-detail text-muted-foreground">The couches are handling it.</small>
           </div>
         )}
       </Section>
@@ -280,7 +280,7 @@ function InboxTab({ data, loading }: { data: Inbox | undefined; loading: boolean
             ))}
           </div>
         ) : (
-          <p data-coming-none className="rounded-[4px] bg-card p-3.5 text-body-small text-muted-foreground">Nothing airs this week.</p>
+          <p data-coming-none className="rounded-[4px] bg-card p-3.5 text-detail text-muted-foreground">Nothing airs this week.</p>
         )}
         {!allWeek && data.coming.length > WEEK_SHOWN && (
           <button type="button" data-week-all onClick={() => setAllWeek(true)} className="mt-1 inline-flex min-h-11 items-center text-row font-bold underline decoration-input underline-offset-[3px]">
@@ -305,11 +305,11 @@ function InboxTab({ data, loading }: { data: Inbox | undefined; loading: boolean
           ).map(([n, l]) => (
             <div key={l} className="rounded-[4px] bg-card p-3.5">
               <b className="type-num block text-[34px] leading-none">{n}</b>
-              <small className="mt-1.5 block text-body-small leading-snug text-muted-foreground">{l}</small>
+              <small className="mt-1.5 block text-detail leading-snug text-muted-foreground">{l}</small>
             </div>
           ))}
         </div>
-        <p className="mt-3 text-body-small leading-relaxed text-muted-foreground">Results settle on their own: when answers disagree, our bot looks again and what most answers say stands. Only what it can&apos;t settle comes here.</p>
+        <p className="mt-3 text-detail leading-relaxed text-muted-foreground">Results settle on their own: when answers disagree, our bot looks again and what most answers say stands. Only what it can&apos;t settle comes here.</p>
       </Section>
     </>
   );
@@ -421,7 +421,7 @@ function FindTab() {
             <NavLink href={paths.desk("library")} data-desk-library-link className="nd-press flex min-h-[62px] w-full items-center gap-3 border-t border-border py-2.5 text-left">
               <IconLead icon={BookOpen} />
               <span className="min-w-0 flex-1">
-                <b className="block text-body font-semibold leading-snug">Library</b>
+                <b className="block text-row font-semibold leading-snug">Library</b>
                 <small className="mt-0.5 block text-detail leading-snug text-muted-foreground">
                   {b ? (
                     <>
@@ -463,7 +463,7 @@ function FindTab() {
                 <NavLink key={p.id} href={paths.deskItem("person", p.id)} data-desk-item="person" className="nd-press flex min-h-[64px] items-center gap-3 border-t border-border py-2.5 first:border-t-0">
                   <Avatar id={p.id} name={p.name} size={40} colour={colourOf(p.id, p.colour)} />
                   <span className="min-w-0 flex-1">
-                    <b className="block text-body font-semibold leading-snug">
+                    <b className="block text-row font-semibold leading-snug">
                       {p.name}
                       <PersonTags p={p} />
                     </b>
@@ -511,7 +511,7 @@ function FindTab() {
                   All {reports.total} reports matching &ldquo;{term}&rdquo;
                 </NavLink>
               )}
-              {found.data && !found.data.found.length && !people?.total && !reports?.total && !games?.total && !couches?.total && !shows?.total && <p className="mt-3 text-body-small text-muted-foreground">Nothing matches.</p>}
+              {found.data && !found.data.found.length && !people?.total && !reports?.total && !games?.total && !couches?.total && !shows?.total && <p className="mt-3 text-detail text-muted-foreground">Nothing matches.</p>}
             </>
           )}
         </div>
@@ -553,7 +553,7 @@ function PreviewMonthBar({ month }: { month: DeskSettings["previews"]["month"] }
     return (
       <div data-previews-month="none" className="mt-5">
         {head}
-        <p className="text-row leading-snug text-muted-foreground">The preview service isn&apos;t answering, so this month&apos;s count can&apos;t be read.</p>
+        <p className="type-body text-muted-foreground">The preview service isn&apos;t answering, so this month&apos;s count can&apos;t be read.</p>
       </div>
     );
   const share = month.budgetMs ? month.cpuMs / month.budgetMs : 0, pct = Math.min(100, Math.round(share * 100));
@@ -564,7 +564,7 @@ function PreviewMonthBar({ month }: { month: DeskSettings["previews"]["month"] }
       <span className="block h-2 overflow-hidden rounded-[1px] bg-background" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label="This month's preview budget used">
         <span className={`block h-full ${share >= 0.8 ? "bg-chyron" : "bg-foreground"}`} style={{ width: month.previews ? `max(6px, ${pct}%)` : 0 }} />
       </span>
-      <p className="mt-2 text-row leading-snug">
+      <p className="mt-2 type-body ">
         {share >= 1 ? (
           <>Full: new previews wait for {next} · {plural(month.previews, "preview", "previews")}</>
         ) : (
@@ -613,7 +613,7 @@ function WaitingList({ open, onClose }: { open: boolean; onClose: () => void }) 
             <NavLink href={paths.deskItem("person", p.id)} onClick={onClose} className="nd-press flex min-h-[62px] min-w-0 flex-1 items-center gap-3 py-2">
               <Avatar id={p.id} name={p.name} size={36} colour={colourOf(p.id, p.colour)} />
               <span className="min-w-0 flex-1">
-                <b className="block truncate text-body font-semibold">{p.name}</b>
+                <b className="block truncate text-row font-semibold">{p.name}</b>
                 {p.asked && (
                   <small data-waiting-asked className="block text-body-small leading-snug [overflow-wrap:anywhere]">
                     {p.asked.shows.join(", ")}
@@ -628,7 +628,7 @@ function WaitingList({ open, onClose }: { open: boolean; onClose: () => void }) 
           </div>
         ))
       ) : (
-        <p className="py-3 text-body-small text-muted-foreground">Nobody&apos;s waiting.</p>
+        <p className="py-3 text-detail text-muted-foreground">Nobody&apos;s waiting.</p>
       )}
       {total > people.length && (
         <NavLink href={paths.deskPeople({ f: "waiting" })} data-signups-all onClick={onClose} className="mt-1 inline-flex min-h-11 items-center text-body-small font-bold underline decoration-input underline-offset-[3px]">
@@ -682,7 +682,7 @@ function TallyRow({ data, name, n, of, note }: { data: string; name: string; n: 
       <div className="flex items-baseline gap-3">
         <span className="min-w-0 flex-1 text-row font-semibold leading-snug [overflow-wrap:anywhere]">{name}</span>
         {note && <span className="text-detail text-muted-foreground">{note}</span>}
-        <b className="type-num w-7 text-right text-[17px]">{n}</b>
+        <b className="type-num w-7 text-right text-num-row">{n}</b>
       </div>
       <div className="mt-1.5 h-1.5 rounded-full bg-secondary" aria-hidden>
         <div className="h-full rounded-full bg-foreground/70" style={{ width: `${Math.max(4, (n / of) * 100)}%` }} />
@@ -883,7 +883,7 @@ function SettingsTab() {
           {s.autopilot.length ? (
             s.autopilot.map((a) => <ItemRow key={a.id} data="season" href={paths.deskSeasonPage(a.id, "research")} tag="On" title={a.name} line={a.line} />)
           ) : (
-            <p className="rounded-[4px] bg-background p-3.5 text-body-small text-muted-foreground">No season&apos;s bot is on. Switch one on from its page (Find › a season).</p>
+            <p className="rounded-[4px] bg-background p-3.5 text-detail text-muted-foreground">No season&apos;s bot is on. Switch one on from its page (Find › a season).</p>
           )}
         </div>
       </Sheet>

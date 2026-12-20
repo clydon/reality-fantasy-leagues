@@ -294,7 +294,7 @@ function CardBody({ c, now, me, noTime = false }: { c: GuideCard; now: number; m
       )}
       {/* One the first-time tour's practice added (tour/practice-shows.ts): here for the tour, not saved. */}
       {c.key.startsWith("tour-") && (
-        <span data-practice-tag className="type-caption mb-1 self-start bg-quiet-tag py-[3px] pl-1.5 pr-2.5 text-badge tracking-[0.06em] text-quiet-tag-foreground [clip-path:polygon(0_0,100%_0,calc(100%_-_6px)_100%,0_100%)]">
+        <span data-practice-tag className="type-kicker mb-1 self-start bg-quiet-tag py-[3px] pl-1.5 pr-2.5 text-quiet-tag-foreground [clip-path:polygon(0_0,100%_0,calc(100%_-_6px)_100%,0_100%)]">
           Practice
         </span>
       )}
@@ -352,7 +352,7 @@ function NextUpCard({ c, evening, today = true, onCouch }: { c: GuideCard; eveni
       <span className="absolute left-2 top-[7px] rounded-[2px] bg-[rgba(10,8,14,.72)] px-1.5 py-[3px] text-detail font-extrabold backdrop-blur-sm">
         {today ? `Nothing ${evening ? "tonight" : "today"}` : "Nothing on"}
       </span>
-      <span className="type-caption text-badge tracking-[0.06em] text-white/70">Next up</span>
+      <span className="type-kicker text-white/70">Next up</span>
       <span className="type-caption line-clamp-2 text-[17px] leading-[.95]">{c.name}</span>
       <span className="mt-1 truncate text-detail font-semibold opacity-90">{airTime(c.at)}</span>
     </>
@@ -468,7 +468,7 @@ function WeekCells({ week, day, onDay, highlight }: { week: GuideDay[]; day: num
               className={`nd-press relative flex min-h-[74px] flex-col items-center gap-1 rounded-[3px] pb-1.5 pt-2 transition-colors duration-200 ${on ? "text-foreground" : ""}`}
             >
               <span className={`type-caption text-detail tracking-[0.04em] ${on ? "" : d.offset === 0 ? "text-chyron-line" : "text-muted-foreground"}`}>{cellLabel(d)}</span>
-              <span className="type-num text-[19px] leading-none">{date.getDate()}</span>
+              <span className="type-num text-num leading-none">{date.getDate()}</span>
               <span className="flex h-3 items-center gap-[2px]" aria-hidden>
                 {live && <i className="mr-[2px] size-1.5 rounded-full bg-live" />}
                 {art.map((c) =>
@@ -654,7 +654,7 @@ function MiniCard({ c, offset, now, along, onOpen }: { c: GuideCard; offset: num
       )}
       {/* One the first-time tour's practice added: here for the tour, not saved. */}
       {c.key.startsWith("tour-") && (
-        <span data-practice-tag className="type-caption mb-1 self-start bg-quiet-tag py-[2px] pl-1.5 pr-2.5 text-badge tracking-[0.06em] text-quiet-tag-foreground [clip-path:polygon(0_0,100%_0,calc(100%_-_6px)_100%,0_100%)]">
+        <span data-practice-tag className="type-kicker mb-1 self-start bg-quiet-tag py-[2px] pl-1.5 pr-2.5 text-quiet-tag-foreground [clip-path:polygon(0_0,100%_0,calc(100%_-_6px)_100%,0_100%)]">
           Practice
         </span>
       )}
@@ -744,7 +744,7 @@ export function OnTvRow({ home: read, couch }: { home: Home; couch: Couch | null
             </button>
           </div>
         ) : (
-          <button type="button" onClick={() => page.show()} className="flex min-w-0 flex-1 items-center px-3 text-left text-body-small leading-snug text-muted-foreground">
+          <button type="button" onClick={() => page.show()} className="flex min-w-0 flex-1 items-center px-3 text-left text-detail leading-snug text-muted-foreground">
             Nothing of yours on this week. See what&rsquo;s on TV
           </button>
         )}
@@ -903,7 +903,7 @@ function CouchShowSheet({ home, couch, card, onOpenChange }: { home: Home; couch
               </>
             )}
           </div>
-          <p className="mb-3 text-row leading-snug text-muted-foreground">
+          <p className="mb-3 type-body text-muted-foreground">
             {who.length ? `${namesOf(who)} ${who.length === 1 ? "watches" : "watch"} it.` : "Someone on the couch watches it."} Add it to your shows and the couch sees you do.
           </p>
           {plans.length > 0 && (
@@ -1010,7 +1010,7 @@ function ListingSheet({ l, couchId, onOpenChange }: { l: AlsoOnItem | null; couc
             <span aria-hidden className="absolute inset-0 -z-[1] bg-[linear-gradient(180deg,rgba(16,14,21,.05),rgba(16,14,21,.85))]" />
             <b className="type-caption text-[26px] text-white">{c.name}</b>
           </div>
-          <p className="mb-3 text-row leading-snug text-muted-foreground">
+          <p className="mb-3 type-body text-muted-foreground">
             {couch ? <>Nobody on the couch watches it yet. Add it to your shows and they&rsquo;ll see you do.</> : <>Add it to your shows and it joins your guide.</>}
           </p>
           <div className="flex flex-col gap-2.5">

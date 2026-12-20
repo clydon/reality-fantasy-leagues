@@ -185,7 +185,7 @@ export function GameListRow({ g, found, code }: { g: GameRow; found?: boolean; c
       <NavLink href={paths.deskItem("game", g.id)} data-desk-item={found ? "game" : undefined} className="nd-press flex min-h-[66px] min-w-0 flex-1 items-center gap-3 py-2.5">
         <IconLead icon={Trophy} />
         <span className="min-w-0 flex-1">
-          <b className="line-clamp-2 block text-body font-semibold leading-snug [overflow-wrap:anywhere]">
+          <b className="line-clamp-2 block text-row font-semibold leading-snug [overflow-wrap:anywhere]">
             {g.name}
             {tag && <i className={`${TAG} ${tag[1]}`}>{tag[0]}</i>}
           </b>
@@ -262,7 +262,7 @@ export function GamesPage() {
               className={`inline-flex h-11 items-center gap-1.5 rounded-[2px] px-3.5 text-row font-semibold transition-colors ${f === k ? "bg-foreground text-background" : "bg-secondary"}`}
             >
               {label}
-              <span className={`type-num text-row ${f === k ? "" : "text-muted-foreground"}`}>{counts ? counts[k] : ""}</span>
+              <span className={`type-num text-num-row ${f === k ? "" : "text-muted-foreground"}`}>{counts ? counts[k] : ""}</span>
             </button>
           ))}
         </div>
@@ -294,7 +294,7 @@ export function GamesPage() {
             {term && code && /\d/.test(code) ? (
               <>
                 <b className="type-caption text-[22px]">No game has the code {code}</b>
-                <small className="max-w-[300px] text-body-small leading-snug text-muted-foreground">
+                <small className="max-w-[300px] text-detail leading-snug text-muted-foreground">
                   {codeWhy(code)} A deleted game&apos;s code still finds it here for 30 days.
                 </small>
               </>
@@ -403,7 +403,7 @@ export function GamePage({ id }: { id: string }) {
         <section className="mt-5 px-4">
           <div data-game-deleted className="rounded-[4px] bg-card p-3.5 outline-1 -outline-offset-1 outline-input">
             <b className="block text-[17px]">Deleted</b>
-            <small className="mt-1 block text-body-small leading-snug text-muted-foreground">
+            <small className="mt-1 block text-detail leading-snug text-muted-foreground">
               {(() => {
                 const n = noteOf(g)!;
                 return n[0].toUpperCase() + n.slice(1);
@@ -429,7 +429,7 @@ export function GamePage({ id }: { id: string }) {
         <section className="mt-5 px-4">
           <div data-game-nobody className="rounded-[4px] bg-card p-3.5 outline-1 -outline-offset-1 outline-input">
             <b className="block text-[17px]">Nobody runs it</b>
-            <small className="mt-1 block text-body-small leading-snug text-muted-foreground">Its Commissioner left. Hand it to someone who plays.</small>
+            <small className="mt-1 block text-detail leading-snug text-muted-foreground">Its Commissioner left. Hand it to someone who plays.</small>
             <Btn data-game-hand wide className="mt-3 h-12" onClick={() => setSheet("hand")}>
               Hand it on
             </Btn>
@@ -490,7 +490,7 @@ export function GamePage({ id }: { id: string }) {
               Copy
             </Btn>
           </div>
-          <p data-game-code-note className="mt-2.5 text-body-small leading-snug text-muted-foreground">
+          <p data-game-code-note className="mt-2.5 text-detail leading-snug text-muted-foreground">
             {live ? `Anyone with it can join ${g.couch.name}, then ${g.name}.` : `The game's over: the code still leads to ${g.couch.name}, and lets nobody into ${g.name}.`} Find › Games finds the
             game by it.
           </p>

@@ -148,7 +148,7 @@ export function Corrections({ seasonId, couchId, corrections }: { seasonId: stri
       <div className="flex flex-col gap-2.5">
         {corrections.map((c) => (
           <div key={`${c.episode}-${c.decisionId}`} data-correction={c.decisionId} className="flex gap-3 rounded-[4px] bg-card p-3.5">
-            <span className={`type-caption h-fit flex-none px-2 py-0.5 text-badge ${c.ruling ? "bg-chyron text-chyron-foreground" : "bg-good text-background"}`}>{c.ruling ? "Ruling" : "Applied"}</span>
+            <span className={`type-kicker h-fit flex-none px-2 py-0.5 ${c.ruling ? "bg-chyron text-chyron-foreground" : "bg-good text-background"}`}>{c.ruling ? "Ruling" : "Applied"}</span>
             <div className="min-w-0 flex-1">
               <b className="block text-row leading-snug">
                 Episode {c.episode} · {correctionTitle(c)}

@@ -137,9 +137,9 @@ function Compare({ label, a, b, win }: { label: string; a: string; b: string; wi
   const tone = (i: 0 | 1) => (win === null ? "text-foreground" : win === i ? "font-semibold text-foreground" : "text-muted-foreground");
   return (
     <>
-      <span className={`type-num text-right text-row tabular-nums ${tone(0)}`}>{a}</span>
+      <span className={`type-num text-right text-num-row tabular-nums ${tone(0)}`}>{a}</span>
       <span className="text-center text-[12px] text-muted-foreground">{label}</span>
-      <span className={`type-num text-row tabular-nums ${tone(1)}`}>{b}</span>
+      <span className={`type-num text-num-row tabular-nums ${tone(1)}`}>{b}</span>
     </>
   );
 }

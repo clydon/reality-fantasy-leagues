@@ -100,7 +100,7 @@ export function PlayerSheet({
                 <RowTag row={row} sport />
                 <span className="truncate">{[row.tag?.name ?? row.tag?.label, row.sub, row.number ? `#${row.number}` : null].filter(Boolean).join(" · ")}</span>
               </span>
-              <span className="mt-1.5 block text-body-small text-muted-foreground">
+              <span className="mt-1.5 block text-detail text-muted-foreground">
                 {row.games} {row.games === 1 ? "game" : "games"} this season
               </span>
             </div>
@@ -117,7 +117,7 @@ export function PlayerSheet({
             {q.isLoading ? (
               <div className="mt-3.5 h-[150px] animate-pulse rounded-[6px] bg-secondary/50" />
             ) : !last.length ? (
-              <p className="mt-3 text-body-small text-muted-foreground">{q.data?.held ? "Their games wait until you've seen the one you're hiding." : "No games of theirs to show yet."}</p>
+              <p className="mt-3 text-detail text-muted-foreground">{q.data?.held ? "Their games wait until you've seen the one you're hiding." : "No games of theirs to show yet."}</p>
             ) : (
               <>
                 <div className="relative mt-3.5 grid h-[150px] items-end gap-2.5 pb-11" style={{ gridTemplateColumns: `repeat(${last.length}, 1fr)` }}>
@@ -128,7 +128,7 @@ export function PlayerSheet({
                       <div key={g.event} className="relative flex h-full flex-col items-center justify-end gap-1">
                         <i aria-hidden className={`block min-h-[3px] w-full rounded-t-[3px] ${good(v) ? "bg-good" : "bg-edge"}`} style={{ height: `${Math.max(0, ((v ?? 0) / max) * 100)}%` }} />
                         <small className="absolute -bottom-11 left-0 right-0 text-center leading-[1.25]">
-                          <b className="type-num block text-row">{v === null ? "–" : shown(col.per === "game" ? { ...col, digits: Number.isInteger(v) ? 0 : 1 } : col, v)}</b>
+                          <b className="type-num block text-num-row">{v === null ? "–" : shown(col.per === "game" ? { ...col, digits: Number.isInteger(v) ? 0 : 1 } : col, v)}</b>
                           <span className="whitespace-nowrap text-badge text-muted-foreground">
                             {when} {vs}
                           </span>
@@ -157,7 +157,7 @@ export function PlayerSheet({
               <div className="mt-3 grid rounded-[8px] bg-secondary" style={{ gridTemplateColumns: `repeat(${line.length}, 1fr)` }}>
                 {line.map((x, i) => (
                   <div key={x.label} className={`px-1.5 py-3 text-center ${i ? "border-l border-border" : ""}`}>
-                    <b className="type-num block text-[26px]">{x.v}</b>
+                    <b className="type-num block text-num-lead">{x.v}</b>
                     <small className="mt-1 block text-badge font-bold uppercase leading-tight tracking-[0.04em] text-muted-foreground">{x.label}</small>
                   </div>
                 ))}

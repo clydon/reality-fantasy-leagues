@@ -1751,7 +1751,7 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
           className="nd-press relative flex h-8 flex-none items-center gap-1 text-detail font-bold text-muted-foreground after:absolute after:-inset-y-1.5 after:-inset-x-1 after:content-['']"
         >
           Tonight
-          {shown.length > 0 && <span className="type-num text-row text-foreground">{shown.length}</span>}
+          {shown.length > 0 && <span className="type-num text-num-row text-foreground">{shown.length}</span>}
           <ChevronRight className={`size-4 transition-transform ${deep?.part === "tonight" && sp.looking ? "rotate-90" : ""}`} aria-hidden />
         </button>
       )}
@@ -1901,7 +1901,7 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
             }
           >
             {!talk.length && (
-              <li data-watch-chat-empty className="px-1 pb-1 text-body-small leading-snug text-muted-foreground">
+              <li data-watch-chat-empty className="px-1 pb-1 text-detail leading-snug text-muted-foreground">
                 {couchId
                   ? subs.length && !redditOff
                     ? `The couch's messages and r/${subs[0]}'s episode thread show here as the episode reaches you.`
@@ -1992,14 +1992,14 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
       {sc && landed && shown.find((r) => r.id === landed)?.result && (
         <div data-landed data-toast-floor className="mx-3 mb-2 flex flex-none items-center gap-2.5 rounded-[12px] bg-plate py-3 pl-4 pr-2.5 text-plate-foreground shadow-[0_10px_28px_rgba(0,0,0,.45)]">
           <span className="min-w-0 flex-1">
-            <b className="block truncate text-[15.5px]">
+            <b className="block truncate text-row">
               {(() => {
                 const x = shown.find((r) => r.id === landed)!.result!;
                 const w = whatOf(x, sc);
                 return x.group ? `${w.who} ${w.what}` : w.who;
               })()}
             </b>
-            <small className="block truncate text-[12.5px] text-plate-muted">{fromCall === landed ? "The call's decided · research confirms by noon" : landing?.note ? `${landing.note} · couch draft` : "Couch draft · research confirms by noon"}</small>
+            <small className="block truncate text-detail text-plate-muted">{fromCall === landed ? "The call's decided · research confirms by noon" : landing?.note ? `${landing.note} · couch draft` : "Couch draft · research confirms by noon"}</small>
           </span>
           <button
             type="button"
@@ -2277,7 +2277,7 @@ function StartFrame({ show, n, tag, live = false, onClose, children, ...rest }: 
           <X className="size-5" aria-hidden />
         </button>
         <hgroup className="relative px-4">
-          <p data-start-kicker className="type-caption truncate text-badge tracking-[0.08em]">
+          <p data-start-kicker className="type-kicker truncate ">
             {kickerOf(header.show.name, header.seasonNumber)}
           </p>
           <h3 className="type-caption mt-1 text-[48px] font-black italic leading-[0.86] [word-spacing:0.14em]">Episode {n}</h3>
@@ -2514,7 +2514,7 @@ function BackChoices({ n, saved, now, runtimeMs, live, onCarry, onStart }: { n: 
       >
         {live ? <i className="size-2 flex-none rounded-full bg-live" aria-hidden /> : <Undo2 className="size-4 flex-none text-muted-foreground" aria-hidden />}
         <span className="min-w-0 flex-1">
-          <b className="block text-[15.5px] leading-tight">{live ? "Join the live airing" : "From the start"}</b>
+          <b className="block text-row leading-tight">{live ? "Join the live airing" : "From the start"}</b>
           <small className="block text-detail text-muted-foreground">{live ? `On air now, ${runtimeText(live.at)} in${live.with ? ` · with ${live.with}` : ""}` : `Episode ${n} from 0:00`}</small>
         </span>
         <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
@@ -2620,7 +2620,7 @@ function TogetherStart({ show, episode: n, night, tg, me, onStart, onClose }: { 
           />
         )}
       </div>
-      {night && <p className="mt-3 text-[13.5px] text-muted-foreground">Anyone can pause for everyone</p>}
+      {night && <p className="mt-3 text-detail text-muted-foreground">Anyone can pause for everyone</p>}
     </StartFrame>
   );
 }
@@ -2687,7 +2687,7 @@ function EndPanel({ show, episode: n, info, games, onBack, onKeepWatching }: { s
       <div className="relative flex min-h-[200px] flex-none flex-col justify-end">
         <Backdrop art={art} colour={colour} />
         <hgroup className="relative px-4">
-          <p className="type-caption truncate text-badge tracking-[0.08em]">
+          <p className="type-kicker truncate ">
             {kickerOf(header.show.name, header.seasonNumber)} · Episode {n}
           </p>
           <h3 className="type-caption mt-1 text-[44px] font-black italic leading-[0.86] [word-spacing:0.14em]">{nights.length ? "Your night" : `How was Episode ${n}?`}</h3>
@@ -2870,7 +2870,7 @@ function SetTimeSheet({ open, at, mode, together, paused, ads, onOpenChange, onS
           placeholder={runtimeText(at)}
           inputMode="text"
           aria-label="Minutes and seconds, like 23:10"
-          className="type-num h-[52px] min-w-0 flex-1 rounded-[3px] border border-input bg-background px-3 text-[22px] outline-0 focus:border-chyron"
+          className="type-num h-[52px] min-w-0 flex-1 rounded-[3px] border border-input bg-background px-3 text-num outline-0 focus:border-chyron"
         />
         <Btn tone="ink" type="submit" disabled={ms === null}>
           Set

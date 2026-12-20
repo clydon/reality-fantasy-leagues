@@ -383,7 +383,7 @@ export function FinishedRow({ s, sides, name, faces, meId, from }: { s: Seen; si
     >
       <span className="min-w-0 flex-1">
         <small className="block truncate text-body font-semibold leading-tight">{name}</small>
-        <span className="mt-1 flex min-w-0 items-center gap-2 text-body font-semibold leading-tight">
+        <span className="mt-1 flex min-w-0 items-center gap-2 text-row font-semibold leading-tight">
           {s.r.players > 1 && faces && faces.length > 1 && !s.held && <People faces={faces.map((f) => ({ id: f.userId, name: f.name }))} you={{ id: meId, in: true }} />}
           {/* Held, the line is your pick, never read as the result (part 4's critique: "Who wins · Chiefs" under Results, Bills won). */}
           {s.held && <span className="flex-none font-normal text-muted-foreground">Your pick:</span>}
@@ -410,9 +410,9 @@ export function FinalScore({ g, held, league }: { g: ResultGame | null; held: { 
   if (!g?.final || a?.score == null || b?.score == null) return <small className="flex-none text-detail text-muted-foreground">Final</small>;
   return (
     <span className="flex flex-none items-baseline gap-1.5" aria-label={`Final: ${a.short} ${a.score}, ${b.short} ${b.score}`}>
-      <b className={`type-num text-[19px] leading-none ${a.winner ? "" : "text-muted-foreground"}`}>{a.score}</b>
+      <b className={`type-num text-num leading-none ${a.winner ? "" : "text-muted-foreground"}`}>{a.score}</b>
       <span className="text-detail text-muted-foreground">–</span>
-      <b className={`type-num text-[19px] leading-none ${b.winner ? "" : "text-muted-foreground"}`}>{b.score}</b>
+      <b className={`type-num text-num leading-none ${b.winner ? "" : "text-muted-foreground"}`}>{b.score}</b>
       <small className="type-caption ml-1 text-detail tracking-[0.04em] text-muted-foreground">Final</small>
     </span>
   );
@@ -438,7 +438,7 @@ export function PicksLine({ league, lnow, onOpen }: { league: string; lnow: Leag
       className="nd-press mt-4 flex min-h-[64px] w-full items-center gap-3 rounded-[8px] bg-card px-3.5 py-2.5 text-left focus-visible:outline-2 focus-visible:outline-foreground"
     >
       <span className="min-w-0 flex-1">
-        <b className="block text-body font-semibold leading-tight">Your picks</b>
+        <b className="block text-row font-semibold leading-tight">Your picks</b>
         <span className="mt-1 block truncate text-body-small leading-snug text-muted-foreground">
           <b className="font-semibold text-foreground">{`${all.right} of ${all.decided} right`}</b>
           {" this season"}
@@ -609,17 +609,17 @@ function PicksBody({ league, lnow }: { league: string; lnow: LeagueNow | null })
     <div data-your-picks className="pb-16">
       <section data-picks-head className="px-4 pt-4">
         {allHeld && hidden ? (
-          <p className="text-row leading-snug">Your results are hidden while Hide sports scores is on. A game whose score you show on the Games tab counts here.</p>
+          <p className="type-body ">Your results are hidden while Hide sports scores is on. A game whose score you show on the Games tab counts here.</p>
         ) : t.decided === 0 ? (
           <p className="text-row text-muted-foreground">Nothing settled yet, as far as you&rsquo;ve seen.</p>
         ) : (
           <>
             <p className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
               {t.decided >= RATE_FROM && <b className="type-num text-[44px] leading-none">{t.rate}%</b>}
-              <span className="text-body font-semibold">{`${t.decided >= RATE_FROM ? "right · " : ""}${t.right} of ${t.decided}${t.decided >= RATE_FROM ? "" : " right so far"}`}</span>
+              <span className="text-row font-semibold">{`${t.decided >= RATE_FROM ? "right · " : ""}${t.right} of ${t.decided}${t.decided >= RATE_FROM ? "" : " right so far"}`}</span>
             </p>
             {(t.run >= 3 || t.missed > 0 || res.heldCount > 0) && (
-              <p className="mt-1.5 text-body-small text-muted-foreground">
+              <p className="mt-1.5 text-detail text-muted-foreground">
                 {[t.run >= 3 ? `${t.run} right in a row` : null, t.missed > 0 ? `${t.missed} missed` : null, res.heldCount > 0 ? `${res.heldCount} held` : null].filter(Boolean).join(" · ")}
               </p>
             )}
@@ -720,7 +720,7 @@ function PicksBody({ league, lnow }: { league: string; lnow: LeagueNow | null })
           <p className="sr-only" aria-live="polite">
             {filter ? `Showing ${filter.label}` : "Showing every result"}
           </p>
-          {!matchups.length && <p className="text-body-small text-muted-foreground">Nothing here yet.</p>}
+          {!matchups.length && <p className="text-detail text-muted-foreground">Nothing here yet.</p>}
           {shownWeeks.map((g) => (
             <WeekResults key={g.w.key} w={g.w} items={g.items} res={res} meId={meId} league={league} count={keepPick} />
           ))}
@@ -760,7 +760,7 @@ function WeekResults({ w, items, res, meId, league, count }: { w: Week; items: {
                   <TeamMark abbr={b.abbreviation ?? b.short.slice(0, 3)} color={b.color} size="xs" team={teamKeyOf(league, b.id)} />
                 </span>
               )}
-              <b className="min-w-0 flex-1 truncate text-body font-bold">{a && b ? `${a.short} at ${b.short}` : "A game"}</b>
+              <b className="min-w-0 flex-1 truncate text-row font-bold">{a && b ? `${a.short} at ${b.short}` : "A game"}</b>
               <FinalScore g={g} held={held} league={league} />
             </div>
             {rows.map((s) => (
@@ -828,7 +828,7 @@ function SplitRow({ data, name, label, right, wrong, on, onClick }: { data: stri
         <i className="block bg-good" style={{ width: `${(right / Math.max(1, n)) * 100}%` }} />
       </span>
       <span className="text-right">
-        <b className="type-num block whitespace-nowrap text-[19px] leading-none">{`${right} of ${n}`}</b>
+        <b className="type-num block whitespace-nowrap text-num leading-none">{`${right} of ${n}`}</b>
         {n >= RATE_FROM && <small className="mt-1 block text-detail leading-none text-muted-foreground">{`${Math.round((right / n) * 100)}%`}</small>}
       </span>
     </button>

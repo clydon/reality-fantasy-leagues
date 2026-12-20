@@ -621,7 +621,7 @@ function AddShowSheet({ open, practice, scope: firstScope, onOpenChange }: { ope
                     </>
                   ) : (
                     (scope === "shows" || !couchFollows.length) && (
-                      <p className="mt-4 text-body-small leading-normal text-muted-foreground">
+                      <p className="mt-4 text-detail leading-normal text-muted-foreground">
                         {scope === "shows" ? <>Type any show: what&rsquo;s here, and everything in the TV listings.</> : "Type any show, team or league."}
                       </p>
                     )
@@ -657,7 +657,7 @@ function AddShowSheet({ open, practice, scope: firstScope, onOpenChange }: { ope
                 )}
                 {folded && search.unavailable && <SearchNote loading={false} unavailable />}
                 {scope === "sports" && !teams.loading && !teams.failed && !!teams.data && !ranked.card && !ranked.teams.length && !ranked.leagues.length && !ranked.tours.length && (
-                  <p data-sports-none className="mt-5 text-body-small text-muted-foreground">
+                  <p data-sports-none className="mt-5 text-detail text-muted-foreground">
                     No team or league by that name.
                   </p>
                 )}
@@ -701,7 +701,7 @@ function AddShowSheet({ open, practice, scope: firstScope, onOpenChange }: { ope
         )}
         {step?.kind === "name" && (
           <div data-add-name>
-            <p className="text-body-small leading-normal text-muted-foreground">
+            <p className="text-detail leading-normal text-muted-foreground">
               It isn&rsquo;t in the TV listings, so it&rsquo;s added by its name: its episodes and air times come later. It isn&rsquo;t a game yet: anyone on the couch can make it one.
             </p>
             <Btn

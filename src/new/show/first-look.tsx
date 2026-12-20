@@ -93,7 +93,7 @@ function PotPic({ kind, value, points }: { kind: string; value: string | null; p
         {tokens.map((t, i) => (
           <span key={i} className="flex items-center gap-1.5">
             {i > 0 && <ChevronRight className="size-4 flex-none text-muted-foreground" aria-hidden />}
-            <span className={`type-num grid h-[46px] min-w-[46px] place-items-center rounded-full px-2 text-[19px] ${i === tokens.length - 1 && kind === "rollover" ? "bg-foreground/[0.22] font-extrabold" : "bg-foreground/[0.1]"}`}>{t}</span>
+            <span className={`type-num grid h-[46px] min-w-[46px] place-items-center rounded-full px-2 text-num ${i === tokens.length - 1 && kind === "rollover" ? "bg-foreground/[0.22] font-extrabold" : "bg-foreground/[0.1]"}`}>{t}</span>
           </span>
         ))}
         {kind === "share" && <span className="ml-1 text-row font-bold text-muted-foreground">÷ everyone right</span>}
@@ -190,7 +190,7 @@ export function WhoIsIn({ show, wg }: { show: ShowData; wg: GameView }) {
         ))}
       </span>
       <span className="min-w-0 text-[14.5px] leading-[1.3] text-muted-foreground">
-        <b className="text-[15.5px] text-foreground">{bold}</b> · {rest}
+        <b className="text-row text-foreground">{bold}</b> · {rest}
         {bots.length > 0 && (
           <span data-bot-names className="mt-0.5 flex items-center gap-1 text-detail">
             <Bot className="size-3.5 flex-none" aria-hidden />

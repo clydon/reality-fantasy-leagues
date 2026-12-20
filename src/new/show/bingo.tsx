@@ -111,7 +111,7 @@ function BingoSheet({ target, onOpenChange }: { target: BingoTarget | null; onOp
       ) : theirs ? (
         <TheirCard key={`${b.episode}:${b.of?.userId}`} target={target} b={b} name={theirs} />
       ) : b.status === "none" ? (
-        <p className="py-4 text-row leading-snug">No card for this episode yet: its squares are written before it airs.</p>
+        <p className="py-4 type-body ">No card for this episode yet: its squares are written before it airs.</p>
       ) : (
         <Card key={`${b.episode}`} target={target} b={b} />
       )}
@@ -635,7 +635,7 @@ function HowItWent({ target, b, me }: { target: BingoTarget; b: EpisodeBingo; me
 function TheirCard({ target, b, name }: { target: BingoTarget; b: EpisodeBingo; name: string }) {
   if (!b.squares.length) {
     return (
-      <p data-bingo-theirs="behind" className="py-4 text-row leading-snug">
+      <p data-bingo-theirs="behind" className="py-4 type-body ">
         See {name}&apos;s card once you&apos;ve caught up on Episode {b.episode}: their ticks say what happened.
       </p>
     );
@@ -711,7 +711,7 @@ export function BingoRow({ target, icon, need = "any", title }: { target: BingoT
     return (
       <div data-bingo-empty className="flex items-center gap-3 py-1">
         <IconBox icon={Grid3x3} />
-        <span className="min-w-0 text-body-small leading-snug text-muted-foreground">
+        <span className="min-w-0 text-detail leading-snug text-muted-foreground">
           <b className="block text-row text-foreground">Ep {b.episode} bingo card</b>
           {b.airAt ? `Comes before it airs, ${new Date(Date.parse(b.airAt)).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })}` : "Comes before it airs"}
         </span>
@@ -808,7 +808,7 @@ export function BingoNight({ target, nameOf = (_, n) => n }: { target: BingoTarg
           </div>
         </>
       )}
-      {!b.squares.length && <p className="mt-2 text-body-small text-muted-foreground">You didn&apos;t play a card this episode.</p>}
+      {!b.squares.length && <p className="mt-2 text-detail text-muted-foreground">You didn&apos;t play a card this episode.</p>}
       {others.length > 0 && (
         <div className="mt-3" data-bingo-people>
           {[...others].sort((x, y) => y.lines - x.lines || y.ticked - x.ticked).map((p) => (
@@ -822,7 +822,7 @@ export function BingoNight({ target, nameOf = (_, n) => n }: { target: BingoTarg
               <Avatar id={p.userId} name={p.name} size={28} />
               <span className="min-w-0 truncate text-row font-semibold">{nameOf(p.userId, p.name)}</span>
               <span className="text-right text-detail text-muted-foreground">
-                <b className="type-num text-[18px] text-foreground">{p.lines}</b> {p.lines === 1 ? "line" : "lines"} · {p.ticked} ticked{p.waiting ? ` · ${p.waiting} waiting` : ""}
+                <b className="type-num text-num-row text-foreground">{p.lines}</b> {p.lines === 1 ? "line" : "lines"} · {p.ticked} ticked{p.waiting ? ` · ${p.waiting} waiting` : ""}
               </span>
               <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
             </button>

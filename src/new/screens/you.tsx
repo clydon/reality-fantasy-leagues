@@ -77,14 +77,14 @@ export function JoinScreen({ code, way, welcome }: { code: string; way: WayIn; w
           {/* Clear of the header, which ends in a hard edge on Studio. */}
           <section className="px-4 pt-4">
             {inv.onIt ? (
-              <p className="text-row leading-snug text-muted-foreground" data-on-couch>
+              <p className="type-body text-muted-foreground" data-on-couch>
                 You&rsquo;re on the couch: its chat, its TV guide, its watch alongs. Each game decides who can play.
               </p>
             ) : newcomer ? (
               <InviteWayIn code={code} inv={inv} way={way} welcome={welcome} />
             ) : inv.signedIn ? (
               <>
-                <p className="text-row leading-snug text-muted-foreground">Join the couch for its chat, its TV guide and its watch alongs. Each game decides who can play.</p>
+                <p className="type-body text-muted-foreground">Join the couch for its chat, its TV guide and its watch alongs. Each game decides who can play.</p>
                 <Btn
                   tone="must"
                   wide
@@ -124,7 +124,7 @@ export function JoinScreen({ code, way, welcome }: { code: string; way: WayIn; w
                         <b className="type-caption flex-1 text-[20px]">{ownName(g)}</b>
                         <span className="rounded-[2px] bg-secondary px-2 py-0.5 text-[12px] font-semibold text-muted-foreground">{g.shared ? "Shared" : "Exclusive"}</span>
                       </div>
-                      <p className="mt-1.5 text-body-small leading-snug text-muted-foreground">{joinLine({ ...g, you: null })}</p>
+                      <p className="mt-1.5 text-detail leading-snug text-muted-foreground">{joinLine({ ...g, you: null })}</p>
                     </li>
                   ))}
                 </ul>

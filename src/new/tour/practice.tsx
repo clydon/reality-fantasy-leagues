@@ -110,7 +110,7 @@ export const said = (name: string) => name.replace(/\s*\([^)]*\)/g, "").trim() |
 export function PracticeStrip() {
   return (
     <p data-practice className="mb-3 flex items-center gap-2 rounded-[3px] bg-secondary py-2 pl-2 pr-3 text-detail font-semibold leading-snug">
-      <span className="type-caption flex-none rounded-[2px] bg-foreground px-1.5 py-0.5 text-badge tracking-[0.06em] text-background">Practice</span>
+      <span className="type-kicker flex-none rounded-[2px] bg-foreground px-1.5 py-0.5 text-background">Practice</span>
       Nothing you do here is saved.
     </p>
   );
@@ -120,7 +120,7 @@ export function PracticeStrip() {
 export function PracticeFinish({ line, children, done = "Done", onDone }: { line: string; children?: ReactNode; done?: string; onDone: () => void }) {
   return (
     <div data-practice-done className="flex flex-col gap-3 pb-1">
-      <p className="flex items-start gap-2.5 text-row leading-snug">
+      <p className="flex items-start gap-2.5 type-body ">
         <span className="grid size-7 flex-none place-items-center rounded-full bg-good text-good-foreground">
           <Check className="size-4" strokeWidth={3} aria-hidden />
         </span>

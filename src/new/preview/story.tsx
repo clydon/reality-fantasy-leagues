@@ -148,7 +148,7 @@ function CheckLine({ c }: { c: Check }) {
           <span key={i} className="h-1.5 flex-1 rounded-[1px]" style={{ background: i < c.n ? "var(--foreground)" : "color-mix(in oklab, var(--foreground) 16%, transparent)" }} />
         ))}
       </div>
-      <p className="text-row leading-snug">
+      <p className="type-body ">
         {c.flag && <b className="font-semibold">Check: </b>}
         <b className="type-num font-semibold">
           {c.n} of {c.of}
@@ -161,7 +161,7 @@ function CheckLine({ c }: { c: Check }) {
 /** An app bug, said plainly: the screen's own words quoted, and what the season says instead. */
 function BugLine({ bug }: { bug: Bug }) {
   return (
-    <p className="flex items-start gap-2 text-row leading-snug" data-bug={bug.kind}>
+    <p className="flex items-start gap-2 type-body " data-bug={bug.kind}>
       <BugTag />
       <span className="min-w-0">{bug.text.replace(/^App bug: /, "").replace(/^\w/, (c) => c.toUpperCase())}</span>
     </p>
@@ -360,7 +360,7 @@ function Phone({ p, screen, onOpen }: { p: Preview; screen: Screen | undefined; 
   if (live)
     return (
       <div data-phone={screen.id} data-live style={size} className="flex flex-none flex-col rounded-[30px] bg-[#0b0a10] px-[6px] pb-[6px] outline-1 -outline-offset-1 outline-[color-mix(in_oklab,var(--foreground)_32%,transparent)]">
-        <span className="type-caption flex h-5 flex-none items-center justify-center text-badge tracking-[0.14em] text-[#a9a4b8]">Made-up season · live</span>
+        <span className="type-kicker flex h-5 flex-none items-center justify-center text-[#a9a4b8]">Made-up season · live</span>
         <span className="relative block overflow-hidden rounded-[24px]" style={{ width: "var(--sw)", height: "calc(var(--sw) * 844 / 390)" }}>
           {screen.path ? <LiveScreen screen={screen} className="size-full" /> : <Pending ended={!!p.complete} />}
         </span>
@@ -368,7 +368,7 @@ function Phone({ p, screen, onOpen }: { p: Preview; screen: Screen | undefined; 
     );
   return (
     <button type="button" onClick={onOpen} data-phone={screen.file} aria-label={`${screen.name}, the real screen: open it at full size`} style={size} className="nd-press flex flex-none flex-col rounded-[30px] bg-[#0b0a10] px-[6px] pb-[6px] outline-1 -outline-offset-1 outline-[color-mix(in_oklab,var(--foreground)_32%,transparent)]">
-      <span className="type-caption flex h-5 flex-none items-center justify-center text-badge tracking-[0.14em] text-[#a9a4b8]">Made-up season</span>
+      <span className="type-kicker flex h-5 flex-none items-center justify-center text-[#a9a4b8]">Made-up season</span>
       <span className="relative block overflow-hidden rounded-[24px]" style={{ width: "var(--sw)", height: "calc(var(--sw) * 844 / 390)" }}>
         {/* eslint-disable-next-line @next/next/no-img-element -- a dev-only shot of the app's own screen */}
         <img src={src(p, screen)} alt={screen.what} draggable={false} className="absolute inset-0 size-full bg-card object-cover" />
@@ -526,7 +526,7 @@ function Story({ p }: { p: Preview }) {
                 {card.title}
               </h1>
               {card.line && (
-                <p className="line-clamp-2 text-row leading-snug text-muted-foreground" data-line>
+                <p className="line-clamp-2 type-body text-muted-foreground" data-line>
                   {card.line}
                 </p>
               )}

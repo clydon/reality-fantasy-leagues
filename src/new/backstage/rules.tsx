@@ -72,7 +72,7 @@ export function RulesPage({ seasonId, show }: { seasonId: string; show: ShowData
           </span>
           <span className="min-w-0">
             <b className="block text-[18px] leading-tight">{copy ? "Your couch's own rulebook" : `Following ${rulebook.season ? `${rulebook.name}'s` : `the ${rulebook.name}`} rulebook`}</b>
-            <small className="mt-1 block text-body-small leading-snug text-muted-foreground">
+            <small className="mt-1 block text-detail leading-snug text-muted-foreground">
               {copy
                 ? `Copied from ${copy.from}. You choose what counts. Fixes still reach you; when the show changes, you choose.`
                 : `What can happen in the show, shared by every couch on it. Updates reach you on their own.${rulebook.following > 1 ? ` ${rulebook.following} games play by it.` : ""}`}
@@ -155,7 +155,7 @@ export function RulesPage({ seasonId, show }: { seasonId: string; show: ShowData
         </section>
       )}
 
-      <p className="mx-4 mt-6 flex items-start gap-2 text-body-small leading-snug text-muted-foreground">
+      <p className="mx-4 mt-6 flex items-start gap-2 text-detail leading-snug text-muted-foreground">
         <Trophy className="mt-0.5 size-4 flex-none" aria-hidden />
         {frozen ? "The points are frozen too, as they stand." : "Points are always the couch's to change, whichever rulebook you follow."}
       </p>
@@ -301,8 +301,8 @@ function Updates({ seasonId, couchId, ours, done }: { seasonId: string; couchId:
         .map((u) => (
           <div key={u.id} data-update={u.status} className="flex items-start gap-3 rounded-[4px] bg-card p-3.5">
             <span className="w-9 flex-none text-center">
-              <small className="type-caption block text-badge text-muted-foreground">Ep</small>
-              <b className="type-num text-[26px] leading-none">{u.from}</b>
+              <small className="type-kicker block text-muted-foreground">Ep</small>
+              <b className="type-num text-num-lead leading-none">{u.from}</b>
             </span>
             <span className="min-w-0 flex-1">
               <b className="block text-row">The show changed</b>
@@ -603,7 +603,7 @@ function GamePoints({ g, seasonId, couchId, canChange, done }: { g: GameRules; s
                         {i.label}
                         {i.league && <small className="ml-2 rounded-[2px] bg-secondary px-1.5 py-px text-badge font-bold text-muted-foreground">The couch answers</small>}
                       </span>
-                      <b className={`type-num flex-none text-[22px] ${i.points! < 0 ? "text-muted-foreground" : ""}`}>{pts(i.points!)}</b>
+                      <b className={`type-num flex-none text-num ${i.points! < 0 ? "text-muted-foreground" : ""}`}>{pts(i.points!)}</b>
                     </div>
                   );
                 })}
@@ -775,7 +775,7 @@ function OurScoresSheet({ seasonId, couchId, state, onClose, onPaste, done }: { 
                       {m.pointsShared !== m.points ? ` · ${pts(m.pointsShared)} in a shared league` : ""}
                     </small>
                   </span>
-                  <b className="type-num flex-none text-[18px]">{pts(m.points)}</b>
+                  <b className="type-num flex-none text-num-row">{pts(m.points)}</b>
                 </div>
                 {three(m.id, m.points)}
               </div>
@@ -792,7 +792,7 @@ function OurScoresSheet({ seasonId, couchId, state, onClose, onPaste, done }: { 
                       {r.outcome !== undefined && r.includes ? ` · ${r.outcome} in all with ${r.includes.map((id) => (a.rows ?? []).find((x) => x.id === id)?.label ?? id).join(", ")}` : ""}
                     </small>
                   </span>
-                  <span className="flex-none text-body-small text-muted-foreground">{pts(r.before)}</span>
+                  <span className="flex-none text-detail text-muted-foreground">{pts(r.before)}</span>
                   <span className="flex-none text-detail text-muted-foreground">→</span>
                   <b className={`flex-none ${r.drop ? "text-[12px] font-bold uppercase tracking-[0.04em]" : "type-num text-[18px]"}`}>{r.drop ? "drop" : pts(r.after)}</b>
                 </div>

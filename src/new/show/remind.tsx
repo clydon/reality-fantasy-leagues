@@ -151,7 +151,7 @@ function lockScreen(show: ShowData, kinds: string[]) {
 function Notification({ title, body, when, dim }: { title: string; body?: string; when: string; dim?: boolean }) {
   return (
     <div className={`mt-2 flex items-start gap-2.5 rounded-[14px] bg-white/[.14] px-3 py-2.5 backdrop-blur-md ${dim ? "scale-[.97] opacity-70" : ""}`}>
-      <span className="type-caption grid size-[34px] flex-none place-items-center rounded-[8px] bg-[#ffc531] text-badge text-[#121018]" aria-hidden>
+      <span className="type-kicker grid size-[34px] flex-none place-items-center rounded-[8px] bg-[#ffc531] text-[#121018]" aria-hidden>
         GYS
       </span>
       <span className="min-w-0 flex-1">
@@ -219,7 +219,7 @@ export function RemindSheet({ show }: { show: ShowData }) {
           </>
         ) : (
           <>
-            <p className="mb-4 text-row leading-snug text-muted-foreground">We&rsquo;ll tap your phone before anything locks, so a move is never missed.</p>
+            <p className="mb-4 type-body text-muted-foreground">We&rsquo;ll tap your phone before anything locks, so a move is never missed.</p>
             {pic && (
               <div
                 data-remind-picture

@@ -211,7 +211,7 @@ export function Episodes({ seasonId, show }: { seasonId: string; show: ShowData 
             {toAir && (
               <div data-ep-to-air={drop ? "drop" : toAir.from} className="flex min-h-[68px] items-center gap-3 border-y border-border opacity-(--nd-dim)">
                 {/* A lone number beside "More to come" read as if only that one were left (step 4's check). */}
-                {show.words.names?.[toAir.from] ? <span className="w-11 flex-none" /> : <span className="type-num w-7 text-[28px] text-muted-foreground">{toAir.to || drop ? toAir.from : ""}</span>}
+                {show.words.names?.[toAir.from] ? <span className="w-11 flex-none" /> : <span className="type-num w-7 text-num-lead text-muted-foreground">{toAir.to || drop ? toAir.from : ""}</span>}
                 <span className="min-w-0 flex-1">
                   <b className="block text-base font-semibold">
                     {drop
@@ -312,7 +312,7 @@ function GroupLabel({ g, aside }: { g: Group; aside: string | null }) {
 function EpNum({ n, names, className = "" }: { n: number; names?: Record<number, GameLabel> | null; className?: string }) {
   const g = names?.[n];
   if (g?.col) return <span className={`type-caption w-11 flex-none text-[17px] ${className}`}>{g.col}</span>;
-  return <span className={`type-num w-7 text-[28px] ${className}`}>{n}</span>;
+  return <span className={`type-num w-7 text-num-lead ${className}`}>{n}</span>;
 }
 
 function NextRow({ up, show, progress }: { up: NonNullable<ShowData["upNext"]>; show: ShowData; progress: string | null }) {
@@ -376,7 +376,7 @@ function AiredRow({ e, who, streaming, word = "Episode", names, looking, onGif, 
           {e.watched ? "You've seen it" : "Not seen yet"}
         </small>
         {e.summary ? (
-          <small data-ep-summary className="mt-1 block text-[13.5px] leading-snug text-foreground/90">
+          <small data-ep-summary className="mt-1 block text-detail leading-snug text-foreground/90">
             {e.summary}
           </small>
         ) : (
@@ -671,7 +671,7 @@ function EpisodeBody({
                     <button key={c.name} type="button" data-door-cast={c.name} onClick={() => open({ kind: "cast", name: c.name, game: l.leagueId, episode: e.number })} className="nd-press flex h-10 w-full items-center gap-2 text-left text-body-small font-semibold">
                       <Face src={c.photo} name={c.name} className="size-7 rounded-[3px] text-xs" />
                       <span className="min-w-0 flex-1 truncate">{first(c.name)}</span>
-                      <span className="type-num text-[18px]">+{c.points}</span>
+                      <span className="type-num text-num-row">+{c.points}</span>
                       <ChevronRight className="size-4 flex-none text-muted-foreground" aria-hidden />
                     </button>
                   ))}

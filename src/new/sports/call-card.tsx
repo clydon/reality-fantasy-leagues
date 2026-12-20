@@ -452,7 +452,7 @@ export function CallsRow(p: { couchId: string | null; league: string; event: str
         <MessageCircleQuestion className="size-[18px]" />
       </span>
       <span className="min-w-0 flex-1">
-        <span className={`block truncate text-body font-semibold ${fresh ? "text-chyron-line" : ""}`}>{title}</span>
+        <span className={`block truncate text-row font-semibold ${fresh ? "text-chyron-line" : ""}`}>{title}</span>
         <span className="mt-[3px] block truncate text-detail text-muted-foreground">{line}</span>
       </span>
       <span className="flex flex-none items-center gap-0.5 text-body-small font-bold">

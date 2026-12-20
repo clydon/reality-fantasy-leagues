@@ -220,7 +220,7 @@ function Title({ children, tag }: { children: React.ReactNode; tag?: string }) {
   return (
     <>
       {tag && (
-        <span className="type-caption inline-block rounded-[2px] px-[7px] py-[2px] text-badge tracking-[0.05em] outline-1 -outline-offset-1 outline-dashed outline-foreground/60">{tag}</span>
+        <span className="type-kicker inline-block rounded-[2px] px-[7px] py-[2px] outline-1 -outline-offset-1 outline-dashed outline-foreground/60">{tag}</span>
       )}
       <h2 className="type-caption mt-2 text-[38px] leading-[.95]">{children}</h2>
     </>
@@ -286,7 +286,7 @@ function Ask({ m, kind, busy, problem, onAsk, onPaste }: { m: MakeState; kind: s
       {m.bot.available ? (
         <AskButton busy={busy} onAsk={onAsk} line="About two minutes. Free: setting up a show is on us" />
       ) : (
-        <p className="mt-5 rounded-[3px] bg-card p-3 text-body-small leading-snug text-muted-foreground">Our bot isn&rsquo;t answering right now. Copy and paste works, and it&rsquo;s free too.</p>
+        <p className="mt-5 rounded-[3px] bg-card p-3 text-detail leading-snug text-muted-foreground">Our bot isn&rsquo;t answering right now. Copy and paste works, and it&rsquo;s free too.</p>
       )}
       <Problem text={problem} />
       <PasteRow onPaste={onPaste} />
@@ -483,7 +483,7 @@ function Review({
         </span>
         <span className="min-w-0 flex-1">
           <b className="block text-[18px]">{review.kind.name}</b>
-          {review.kind.tagline && <small className="block text-body-small leading-snug text-muted-foreground">{review.kind.tagline}</small>}
+          {review.kind.tagline && <small className="block text-detail leading-snug text-muted-foreground">{review.kind.tagline}</small>}
         </span>
         <span className="flex-none text-row font-semibold underline underline-offset-4">Change</span>
       </button>
@@ -517,7 +517,7 @@ function Review({
           )}
         </>
       ) : (
-        <p className="mt-2 text-body-small leading-snug text-muted-foreground">{talk ? "A new host and guests every show: the games don't need a cast." : "Nobody yet."}</p>
+        <p className="mt-2 text-detail leading-snug text-muted-foreground">{talk ? "A new host and guests every show: the games don't need a cast." : "Nobody yet."}</p>
       )}
       {review.needsCast && (
         <div data-make-needs-cast className="mt-3 rounded-[4px] bg-card p-3">
@@ -563,7 +563,7 @@ function Review({
           <div key={it.id} className="flex min-h-11 items-center justify-between gap-3 border-b border-border py-1.5">
             <span className="text-row">{it.label}</span>
             {it.points != null && !talk && (
-              <b className={`type-num flex-none text-[22px] ${it.points > 0 ? "text-good" : it.points < 0 ? "text-live" : "text-muted-foreground"}`}>
+              <b className={`type-num flex-none text-num ${it.points > 0 ? "text-good" : it.points < 0 ? "text-live" : "text-muted-foreground"}`}>
                 {it.points > 0 ? `+${it.points}` : it.points < 0 ? `−${Math.abs(it.points)}` : "0"}
               </b>
             )}

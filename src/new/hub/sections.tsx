@@ -430,7 +430,7 @@ export function UpNext({ home, show, couch, hub }: { home: Home; show: HomeShow;
               {plate.tag}
             </span>
             <span className="flex min-w-0 flex-1 flex-col justify-center gap-[3px] py-[7px] pl-5 pr-1">
-              <b data-upnext-title className="text-body font-bold leading-tight">
+              <b data-upnext-title className="text-row font-bold leading-tight">
                 {plate.title}
               </b>
               {plate.line && <small className={`text-body-small leading-tight ${plate.tone === "set" || plate.tone === "soon" ? "text-white/70" : "text-plate-muted"}`}>{plate.line}</small>}
@@ -615,7 +615,7 @@ function Poster({ show, due, places }: { show: HomeShow; due: boolean; places: P
                     {p.of} playing
                   </small>
                 </span>
-                <span className="type-num text-[22px]">{p.rank ? (p.rank.startsWith("T") ? p.rank : ordinal(placeOf(p.rank))) : "–"}</span>
+                <span className="type-num text-num">{p.rank ? (p.rank.startsWith("T") ? p.rank : ordinal(placeOf(p.rank))) : "–"}</span>
               </NavLink>
             ))}
             <NavLink href={paths.show(show.seasonId)} channel className="mt-auto grid h-10 place-items-center rounded-[3px] bg-foreground text-sm font-bold text-background">
@@ -1035,9 +1035,9 @@ function startLineOf(s: HomeShow): string {
 function GoStep({ n, title, line, onClick }: { n: number; title: string; line: string; onClick?: () => void }) {
   return (
     <button type="button" data-go-step={n} onClick={onClick} className="nd-press flex min-h-[60px] w-full items-center gap-3 border-t border-border py-2.5 text-left">
-      <span className="type-num grid size-10 flex-none place-items-center rounded-[3px] bg-secondary text-[20px] text-foreground">{n}</span>
+      <span className="type-num grid size-10 flex-none place-items-center rounded-[3px] bg-secondary text-num text-foreground">{n}</span>
       <span className="min-w-0 flex-1">
-        <b className="block text-body font-semibold">{title}</b>
+        <b className="block text-row font-semibold">{title}</b>
         <small className="block text-detail leading-snug text-muted-foreground">{line}</small>
       </span>
       <ChevronRight className="size-5 flex-none" aria-hidden />

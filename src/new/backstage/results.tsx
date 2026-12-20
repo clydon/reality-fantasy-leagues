@@ -247,7 +247,7 @@ function Plate({ kind, title, line, faces }: { kind: string; title: string; line
         </span>
       )}
       <span className="min-w-0">
-        <span className="type-caption block text-badge tracking-[0.06em] text-plate-muted">{kind}</span>
+        <span className="type-kicker block text-plate-muted">{kind}</span>
         <b className="block text-[17px] leading-tight">{title}</b>
         <small className="block text-[12px] font-bold text-[#0b7568]">{line}</small>
       </span>
@@ -446,7 +446,7 @@ function FullCard({
             <b className="block text-row">
               {f.count} {f.count === 1 ? "result" : "results"} {own ? "applied on their own" : "applied"}
             </b>
-            <small className="block text-[12.5px] text-muted-foreground">
+            <small className="block text-detail text-muted-foreground">
               {f.who?.name ?? "On its own"} · {timeOf(Date.parse(f.at))}
               {f.undoable && f.undoUntil ? ` · undo until ${airTime(Date.parse(f.undoUntil))}` : ""}
             </small>
@@ -567,14 +567,14 @@ function ResultsWays({ seasonId, couchId, ways, anyone, seasonName }: { seasonId
           onClick={() => !auto && toast.quiet("Autopilot is coming soon · we'll tell you when it's ready")}
         />
       </div>
-      <p className="mt-1 text-[12.5px] leading-snug text-muted-foreground">
+      <p className="mt-1 text-detail leading-snug text-muted-foreground">
         Prices are what they&apos;ll be after beta; nothing is charged now.{auto ? "" : " Autopilot is coming soon."}
         {ways.tap.unlocked ? ` With One tap it will be ${priceOf(ways.prices.autopilotAfterTap)}.` : ""} Who went home is always free.
       </p>
       <Sheet open={unlocking} onOpenChange={setUnlocking} title="Unlock One tap?" subtitle={`${seasonName} · for everyone on the couch`}>
         <div data-unlock-sheet className="flex items-center gap-3.5 rounded-[4px] bg-background p-3.5">
           <b className="text-[44px] leading-none">{priceOf(ways.prices.tap)}</b>
-          <span className="text-body font-semibold">
+          <span className="text-row font-semibold">
             for the whole season
             <small className="mt-1 block text-detail font-normal leading-snug text-muted-foreground">
               Every episode&apos;s results with one tap, for anyone on the couch. Copy and paste still works too.
@@ -612,7 +612,7 @@ function Way({ id, name, price, line, on, tag, soon, onClick }: { id: string; na
         </span>
       </span>
       <small className="ml-7 mt-1 block text-detail leading-snug text-muted-foreground">{line}</small>
-      {tag && <span className="type-caption ml-7 mt-2 inline-block text-badge tracking-[0.06em] text-good">{tag}</span>}
+      {tag && <span className="type-kicker ml-7 mt-2 inline-block text-good">{tag}</span>}
     </button>
   );
 }
@@ -626,7 +626,7 @@ function AppliedList({ rows }: { rows: ResultRow[] }) {
           <Face src={r.photo} name={r.name} className="size-9 flex-none rounded-[3px]" />
           <span className="min-w-0 flex-1">
             <b className="block text-row">{r.name}</b>
-            <small className="block text-[12.5px] text-muted-foreground">{r.label}</small>
+            <small className="block text-detail text-muted-foreground">{r.label}</small>
           </span>
         </div>
       ))}

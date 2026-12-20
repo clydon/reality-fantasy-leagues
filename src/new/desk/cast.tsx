@@ -204,7 +204,7 @@ export function CastPage({ id }: { id: string }) {
               <div key={g.name} data-group={g.name} className="flex min-h-[64px] items-center gap-3 border-t border-border py-2.5 first:border-t-0">
                 <span className="h-10 w-3 flex-none rounded-[2px]" style={{ background: g.color ?? "var(--input)" }} aria-hidden />
                 <span className="min-w-0 flex-1">
-                  <b className="block text-body font-semibold">{g.name}</b>
+                  <b className="block text-row font-semibold">{g.name}</b>
                   <small className="block text-body-small leading-snug text-muted-foreground">
                     {g.people} start in it{g.secretRole ? " · named like a secret role, so it gives the role away" : ""}
                   </small>
@@ -348,7 +348,7 @@ function CastGrid({ d, secret }: { d: DeskCast; secret: boolean }) {
             <div className="mb-2 flex items-baseline gap-2">
               {color && <i className="inline-block size-3.5 self-center rounded-[2px]" style={{ background: color }} aria-hidden />}
               <b className="type-caption text-[22px] leading-none">{name}</b>
-              <small className="text-body-small text-muted-foreground">{L.length}</small>
+              <small className="text-detail text-muted-foreground">{L.length}</small>
             </div>
             <div className="grid grid-cols-4 gap-2">
               {L.map((c) => (
@@ -402,7 +402,7 @@ function DiffSheet({ open, onClose, d, picks, setPicks, onSend }: { open: boolea
       <div className="flex items-center gap-3">
         <Face src={photo} name={c.k === "add" ? c.name : c.k === "spell" ? c.from : c.name} className="size-11 flex-none rounded-[3px] text-base" />
         <span className="min-w-0 flex-1">
-          <b className="block text-body font-semibold leading-snug">{title}</b>
+          <b className="block text-row font-semibold leading-snug">{title}</b>
           <small className="block text-body-small leading-snug text-muted-foreground">{line}</small>
         </span>
       </div>
@@ -464,7 +464,7 @@ function DiffSheet({ open, onClose, d, picks, setPicks, onSend }: { open: boolea
           <Face src={photo} name={c.name} className="size-11 flex-none rounded-[3px] text-base opacity-50" />
           <Face src={c.to} name={c.name} className="size-11 flex-none rounded-[3px] text-base" />
           <span className="min-w-0 flex-1">
-            <b className="block text-body font-semibold leading-snug">{`This season's photo of ${firstOf(c.name)}`}</b>
+            <b className="block text-row font-semibold leading-snug">{`This season's photo of ${firstOf(c.name)}`}</b>
             <small className="block text-body-small leading-snug text-muted-foreground">{c.from ? "In place of the TV listing's" : "They had none"}</small>
           </span>
         </div>
@@ -476,7 +476,7 @@ function DiffSheet({ open, onClose, d, picks, setPicks, onSend }: { open: boolea
     <Sheet open={open} onOpenChange={(o) => !o && onClose()} title="What changed" subtitle={`${d.name} · ${r.from}`}>
       <div data-cast-diff className="flex flex-col">
         {r.first && (
-          <p data-cast-first className="mb-3 text-row leading-snug">
+          <p data-cast-first className="mb-3 type-body ">
             {d.games ? `Everyone in it joins its ${plural(d.games, "game")}.` : "It's sent to the first game made on it."}
           </p>
         )}

@@ -235,7 +235,7 @@ export function CallRow(p: {
         </p>
         {record && (
           <span data-call-record className="flex-none text-detail text-muted-foreground">
-            {fan.id === meId ? "your calls" : "calls"} <span className="type-num text-body-small text-foreground">{record}</span>
+            {fan.id === meId ? "your calls" : "calls"} <span className="type-num text-num-row text-foreground">{record}</span>
           </span>
         )}
       </div>
@@ -256,7 +256,7 @@ export function CallRow(p: {
           <span data-call-status className={`flex flex-none items-center gap-1.5 font-semibold ${live ? "text-foreground" : ""}`}>
             {live && <i className="size-[7px] rounded-full bg-live motion-safe:animate-pulse" aria-hidden />}
             {status}
-            {scoreWords && <span className="type-num text-body-small">{teamScoreFirst(m, team.id) ?? scoreWords}</span>}
+            {scoreWords && <span className="type-num text-num-row">{teamScoreFirst(m, team.id) ?? scoreWords}</span>}
           </span>
         </button>
       )}
@@ -500,7 +500,7 @@ export function FanCard(p: {
           <div className="mt-2.5 flex items-center gap-3">
             <span className="flex flex-none flex-col">
               <span className="text-detail text-muted-foreground">{p.solo ? "This season" : you ? "Your calls" : "Calls"}</span>
-              <span data-fan-record className="type-num text-[28px] leading-none">{recWords ?? "–"}</span>
+              <span data-fan-record className="type-num text-num-lead leading-none">{recWords ?? "–"}</span>
             </span>
             <CallTicks ticks={ticks} />
           </div>

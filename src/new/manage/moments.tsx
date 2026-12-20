@@ -54,7 +54,7 @@ export function NewMoments({ seasonId, couchId, g, ep, names }: { seasonId: stri
   };
   return (
     <div data-settings="moments" className="flex flex-col gap-2 pb-2">
-      <p className="text-body-small leading-snug text-muted-foreground">When the show gets a moment its rules didn&apos;t have. A fix to a moment it had always counts as the results say.</p>
+      <p className="text-detail leading-snug text-muted-foreground">When the show gets a moment its rules didn&apos;t have. A fix to a moment it had always counts as the results say.</p>
       {(["start", "next", "vote"] as const).map((k) => (
         <Choice
           key={k}
@@ -191,7 +191,7 @@ export function MomentVoteSheet({ seasonId, couchId, v, ep, names, onClose }: { 
   return (
     <Sheet open onOpenChange={(o) => !o && onClose()} title={`“${v.name}” is new`} subtitle={`${pts(v.points)} in ${v.gameName} · the show added it this season`}>
       <div data-moment-vote={v.id} className="flex flex-col gap-2 pb-2">
-        <p className="text-row leading-snug">Should it count in the {ep}s already played, or only from {at(v.from)} on?</p>
+        <p className="type-body ">Should it count in the {ep}s already played, or only from {at(v.from)} on?</p>
         <Choice data="vote-start" title="From the start" line={startLine} chosen={v.mine === "start"} onPick={() => !busy && void vote("start")} />
         <Choice data="vote-next" title={`From ${at(v.from)}`} line={`Nothing already played changes. It counts from ${at(v.from)} on.`} chosen={v.mine === "next"} onPick={() => !busy && void vote("next")} />
         <p className="text-detail leading-snug text-muted-foreground" data-vote-standing>

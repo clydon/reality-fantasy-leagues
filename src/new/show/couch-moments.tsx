@@ -102,7 +102,7 @@ function AnswerSheet({ seasonId, couchId, episode, m, data, onClose }: { seasonI
             >
               <Face src={c.photo} name={c.name} className="aspect-square w-full text-xl" />
               <b className="truncate px-1.5 py-1 text-detail">{first(c.name)}</b>
-              {n ? <span className="type-num absolute right-1 top-1 grid min-w-6 place-items-center rounded-[3px] bg-good px-1 text-body-small text-background">{each ? `×${n}` : "✓"}</span> : null}
+              {n ? <span className="type-num absolute right-1 top-1 grid min-w-6 place-items-center rounded-[3px] bg-good px-1 text-num-row text-background">{each ? `×${n}` : "✓"}</span> : null}
             </button>
           );
         })}

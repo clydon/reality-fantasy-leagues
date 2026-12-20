@@ -318,7 +318,7 @@ export function CastCard({
                 </ul>
               </div>
             )}
-            {!sc.cast.length && !out.length && <p className="pt-2 text-body-small text-muted-foreground">Nobody&apos;s listed yet.</p>}
+            {!sc.cast.length && !out.length && <p className="pt-2 text-detail text-muted-foreground">Nobody&apos;s listed yet.</p>}
           </>
         ) : (
           <div className="pt-1">

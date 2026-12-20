@@ -97,7 +97,7 @@ export function StatOfTheWeek({ seasonId, show }: { seasonId: string; show: Show
         <button type="button" data-stat-week={lead.key} onClick={() => page.openAt(lead.key)} className="nd-press flex w-full items-center gap-3 rounded-[4px] bg-plate p-2.5 text-left text-plate-foreground">
           <Face src={top.c.photo} name={top.c.first} className="size-14 flex-none rounded-[3px]" />
           <span className="min-w-0">
-            <span className="type-caption inline-block bg-plate-foreground py-[3px] pl-1.5 pr-3 text-badge tracking-[0.06em] text-plate [clip-path:polygon(0_0,100%_0,calc(100%_-_7px)_100%,0_100%)]">
+            <span className="type-kicker inline-block bg-plate-foreground py-[3px] pl-1.5 pr-3 text-plate [clip-path:polygon(0_0,100%_0,calc(100%_-_7px)_100%,0_100%)]">
               Stat of the week
             </span>
             {/* A step under who left's name (19 px): in Last time the Out plate leads. */}

@@ -102,7 +102,7 @@ export function HowItPlays({ items, index, onIndex, onClose, people, group }: { 
             </div>
           ) : dashed || !item.setUp ? (
             <p data-how-why className="flex min-h-[52px] flex-col items-center justify-center text-center text-[14.5px] leading-snug text-muted-foreground">
-              <b className="text-[15.5px] text-foreground">{why?.head ?? "Not playable here"}</b>
+              <b className="text-row text-foreground">{why?.head ?? "Not playable here"}</b>
               {why?.line}
             </p>
           ) : (
@@ -116,7 +116,7 @@ export function HowItPlays({ items, index, onIndex, onClose, people, group }: { 
     >
       <div data-how={item.key} data-how-state={item.state} className="pb-2">
         {dashed || !item.glance ? (
-          <p data-how-about className="mt-1 rounded-[14px] p-3.5 text-row leading-snug outline-[1.5px] -outline-offset-[1.5px] outline-dashed outline-edge/70">
+          <p data-how-about className="mt-1 rounded-[14px] p-3.5 type-body outline-[1.5px] -outline-offset-[1.5px] outline-dashed outline-edge/70">
             {item.about}
           </p>
         ) : (

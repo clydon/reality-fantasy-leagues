@@ -319,12 +319,12 @@ function BoardStandings({ show, g, gl, n, over, openDoor, watcher }: { show: Sho
             onClick={() => openDoor({ kind: "person", playerId: p.playerId, episode: n, game: g.leagueId })}
             className={`nd-press grid min-h-11 w-full grid-cols-[34px_24px_minmax(0,1fr)_auto_52px] items-center gap-2 px-1 text-left ${me ? "chosen rounded-[2px]" : ""}`}
           >
-            <span className={`type-num text-[17px] ${me ? "text-foreground" : "text-muted-foreground"}`}>{ordinal(p.place)}</span>
+            <span className={`type-num text-num-row ${me ? "text-foreground" : "text-muted-foreground"}`}>{ordinal(p.place)}</span>
             <PersonTile id={p.userId ?? p.playerId} name={p.name} size={24} you={me} bot={p.bot} />
             <span className={`truncate text-row ${me ? "font-extrabold" : ""}`}>{me ? "You" : p.first}</span>
-            <span className={`type-num text-right text-body-small ${(p.week ?? 0) > 0 && !streak ? "text-good" : "text-muted-foreground"}`}>{over || streak || p.week == null ? "" : p.week > 0 ? `+${num(p.week)}` : num(p.week)}</span>
+            <span className={`type-num text-right text-num-row ${(p.week ?? 0) > 0 && !streak ? "text-good" : "text-muted-foreground"}`}>{over || streak || p.week == null ? "" : p.week > 0 ? `+${num(p.week)}` : num(p.week)}</span>
             <span className="text-right">
-              <b className="type-num text-[17px]">{num(p.value)}</b>
+              <b className="type-num text-num-row">{num(p.value)}</b>
               {streak && <small className="ml-1 text-badge text-muted-foreground">in a row</small>}
             </span>
           </button>
@@ -436,7 +436,7 @@ export function GameCard({ show, g, name, watcher = false, action = null }: { sh
         </p>
       </NavLink>
       <div className="mt-3 flex items-center justify-between gap-2.5 border-t border-border pt-2.5">
-        <span className="min-w-0 text-[13.5px] text-muted-foreground" data-card-last>
+        <span className="min-w-0 text-detail text-muted-foreground" data-card-last>
           {lastWords}
         </span>
         {chip}
@@ -536,7 +536,7 @@ function Versus({ gl, show }: { gl: GlanceM; show: ShowData }) {
         <PersonTile id={you.userId ?? you.playerId} name={you.name} size={34} you />
         <span className="min-w-0">
           <b className="block text-row">You</b>
-          <small className="text-[12.5px] text-muted-foreground">
+          <small className="text-detail text-muted-foreground">
             {rec(you.record)} · {placeWords(you.place, you.tied)}
           </small>
         </span>
@@ -545,7 +545,7 @@ function Versus({ gl, show }: { gl: GlanceM; show: ShowData }) {
       <span className="flex min-w-0 items-center justify-end gap-2 text-right">
         <span className="min-w-0">
           <b className="block text-row">{firstName(opp.name)}</b>
-          <small className="text-[12.5px] text-muted-foreground">
+          <small className="text-detail text-muted-foreground">
             {rec(opp.record)} · {placeWords(opp.place, opp.tied)}
           </small>
         </span>

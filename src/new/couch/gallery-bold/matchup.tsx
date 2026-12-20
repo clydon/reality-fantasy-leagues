@@ -270,7 +270,7 @@ export function DraftLead({ league, sides, marks, small, onOpen }: { league: str
         </span>
         <span className="min-w-0 flex-1">
           <b className="block text-[19px] font-extrabold leading-[1.15]">Game-night draft</b>
-          <span className="mt-[3px] block text-[13.5px] leading-[1.3] text-muted-foreground">{line}</span>
+          <span className="mt-[3px] block text-detail leading-[1.3] text-muted-foreground">{line}</span>
         </span>
         <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
       </button>
@@ -471,8 +471,8 @@ export function MakeSetup({ league, event, d, setD, input, onPlayer, foot, tells
               <Face src={p.headshot} name={p.name} className="size-full object-cover object-[50%_18%]" />
             </span>
             <span className="min-w-0 flex-1">
-              <b className="block truncate text-body font-bold">{p.name}</b>
-              <span className="block truncate text-[13.5px] text-muted-foreground">{[p.position, sideName(p.team)].filter(Boolean).join(" · ")}</span>
+              <b className="block truncate text-row font-bold">{p.name}</b>
+              <span className="block truncate text-detail text-muted-foreground">{[p.position, sideName(p.team)].filter(Boolean).join(" · ")}</span>
             </span>
             <span className="flex flex-none items-center gap-0.5 text-[14.5px] font-semibold text-muted-foreground">
               Change <ChevronRight className="size-4" aria-hidden />

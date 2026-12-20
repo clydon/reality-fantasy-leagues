@@ -62,7 +62,7 @@ function CallFrame({ onBack, kicker, title, children }: { onBack: () => void; ki
         <p className="type-kicker text-muted-foreground">{kicker}</p>
         <h1 className="type-caption mt-1 text-[40px] leading-[0.95]">{title}</h1>
       </header>
-      {children ?? <p className="mx-4 mt-6 text-row leading-snug text-muted-foreground">It goes in the game&rsquo;s chat in a few seconds, as a card everyone answers there.</p>}
+      {children ?? <p className="mx-4 mt-6 type-body text-muted-foreground">It goes in the game&rsquo;s chat in a few seconds, as a card everyone answers there.</p>}
     </div>
   );
 }

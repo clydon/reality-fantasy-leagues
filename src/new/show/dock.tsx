@@ -198,7 +198,7 @@ export function AheadRow({ show, seasonId, game }: { show: ShowData; seasonId: s
         </button>
       </div>
       <Sheet open={open} onOpenChange={(o) => !o && (closeRef.current ? closeRef.current() : setOpen(false))} title={g ? moveTitle(show, g) : `Your ${isPick ? "pick" : "lineup"} for ${ep}`} subtitle={g ? moveLine(g, false, false) : undefined}>
-        <p data-ahead-blind-note className="mt-1 text-[13.5px] leading-snug text-muted-foreground">
+        <p data-ahead-blind-note className="mt-1 text-detail leading-snug text-muted-foreground">
           {note}
         </p>
         {g && (g.lineup || g.pick?.blind) ? (
@@ -654,7 +654,7 @@ function PlaceSave({ play, picks, seconds, saving, onSave }: { play: GameView[];
   const empty = g.page.main === "ladder" ? (g.page.facts.waysOut ? `Choose who won't be ${g.page.facts.waysOut}` : "Choose who stays") : p.each > 1 ? (chosen.length ? `Choose ${p.each - chosen.length} more` : `Choose ${p.each}`) : "Choose one";
   if (!changed && saved.length)
     return (
-      <p data-pick-saved className="mt-3 text-center text-[13.5px] text-muted-foreground">
+      <p data-pick-saved className="mt-3 text-center text-detail text-muted-foreground">
         Picked {words} · change it until it locks
       </p>
     );
@@ -1033,11 +1033,11 @@ function SportLineup({ g, roster, starters, onStarters, stuck, ls, games }: { g:
         {/* BACKLOG 471: this game's projection where there is one (what a starter's chosen on), else the season's points. */}
         {c && c.projected != null ? (
           <span className="flex flex-col items-end leading-none" data-slot-proj={c.projected}>
-            <span className="type-num text-[17px] text-foreground/90">{String(Math.round(c.projected * 10) / 10)}</span>
+            <span className="type-num text-num-row text-foreground/90">{String(Math.round(c.projected * 10) / 10)}</span>
             <small className="mt-0.5 text-badge text-muted-foreground">proj</small>
           </span>
         ) : (
-          <span className="type-num text-[17px] text-foreground/90">{pts === null || !c ? "" : String(Math.round(pts * 10) / 10)}</span>
+          <span className="type-num text-num-row text-foreground/90">{pts === null || !c ? "" : String(Math.round(pts * 10) / 10)}</span>
         )}
       </button>
     );
@@ -1046,7 +1046,7 @@ function SportLineup({ g, roster, starters, onStarters, stuck, ls, games }: { g:
   const Options = ({ title, items, back, onPick }: { title: string; items: { id: string | null; key: string; slot: string; verb: string; label?: string; of?: string }[]; back?: { label: string; onPick: () => void }; onPick: (id: string | null) => void }) => (
     <div data-swap-list className="-mx-2 mb-2 rounded-b-[6px] bg-secondary/55 px-2 pb-1.5 pt-1">
       <p className="px-0.5 pb-1 pt-0.5 type-label text-muted-foreground">{title}</p>
-      {items.length === 0 && <p className="pb-2 pl-0.5 text-body-small text-muted-foreground">Nobody on your bench plays it.</p>}
+      {items.length === 0 && <p className="pb-2 pl-0.5 text-detail text-muted-foreground">Nobody on your bench plays it.</p>}
       {items.map((x) => {
         const c = x.id ? face(x.id) : null;
         const l = x.id ? line(x.id, x.of ?? x.slot) : null;
@@ -1059,16 +1059,16 @@ function SportLineup({ g, roster, starters, onStarters, stuck, ls, games }: { g:
                 {c ? shortName(c.name) : (x.label ?? "Empty")}
                 {c?.number ? <span className="type-num ml-1.5 font-normal text-muted-foreground">#{c.number}</span> : null}
               </b>
-              {l && <small className="block truncate text-[12.5px] text-muted-foreground">{l.who}{l.game ? " · " : ""}{l.bye ? <span className="font-bold text-live">BYE</span> : l.game}</small>}
+              {l && <small className="block truncate text-detail text-muted-foreground">{l.who}{l.game ? " · " : ""}{l.bye ? <span className="font-bold text-live">BYE</span> : l.game}</small>}
             </span>
             <span className="flex items-center gap-2.5">
               {c && (c.projected != null ? (
-                <span className="type-num text-row text-foreground/90" data-swap-proj={c.projected}>
+                <span className="type-num text-num-row text-foreground/90" data-swap-proj={c.projected}>
                   {String(Math.round(c.projected * 10) / 10)}
                   <small className="ml-0.5 text-badge font-normal text-muted-foreground">proj</small>
                 </span>
               ) : (
-                <span className="type-num text-row text-foreground/90">{c.points === null ? "" : String(Math.round(c.points * 10) / 10)}</span>
+                <span className="type-num text-num-row text-foreground/90">{c.points === null ? "" : String(Math.round(c.points * 10) / 10)}</span>
               ))}
               <span className="inline-flex items-center gap-1 text-[13.5px] font-bold">
                 <ArrowLeftRight className="size-3.5" aria-hidden />
@@ -1290,7 +1290,7 @@ function LineupRows({ g, starters, onStarters, toggle, stuck, filled, slotOf, se
   ];
   return (
     <div data-lineup-rows>
-      <p data-lineup-rule className="mt-3 rounded-[10px] bg-background px-3 py-2.5 text-[13.5px] leading-snug text-muted-foreground">
+      <p data-lineup-rule className="mt-3 rounded-[10px] bg-background px-3 py-2.5 text-detail leading-snug text-muted-foreground">
         Start <b className="text-foreground">{l.slots} of your {roster.length}</b>
         {l.lineupSlots ? `: ${l.lineupSlots.summary}` : ""}. Whoever starts scores what they do in Ep {ep}.{" "}
         {still.length < l.slots ? (
@@ -1347,8 +1347,8 @@ function LineupRows({ g, starters, onStarters, toggle, stuck, filled, slotOf, se
           >
             <Face src={c.photo} name={c.name} className={`size-11 rounded-[8px] text-body ${c.left ? "grayscale" : ""}`} />
             <span className="min-w-0">
-              <b className="block truncate text-[15.5px]">{c.name}</b>
-              <small className="text-[12.5px] text-muted-foreground">
+              <b className="block truncate text-row">{c.name}</b>
+              <small className="text-detail text-muted-foreground">
                 {c.left ? `Went home${c.out ? ` Ep ${c.out}` : ""}` : stuck.has(c.id) ? "Locked · game on" : !scored ? `Plays Ep ${ep}` : `${c.points ?? 0} ${c.points === 1 ? "pt" : "pts"} this season`}
                 {!c.left && on && slotOf(c.id) ? ` · ${slotOf(c.id)}` : ""}
                 {filled.includes(c.id) && on ? <span className="text-chyron-line"> · filled for you</span> : null}
@@ -1439,7 +1439,7 @@ function SlotRow({ g, slot, picked, pending, onPick }: { g: GameView; slot: NonN
             : "Empty";
   const head = (
     <>
-      <span className={`type-caption flex-none rounded-[2px] px-1.5 py-0.5 text-badge tracking-[0.06em] ${slot.status === "held" || slot.status === "waiting" || chosen ? "bg-good text-good-foreground" : "bg-quiet-tag text-quiet-tag-foreground"}`}>Group slot{many ? ` ${slot.slot + 1}` : ""}</span>
+      <span className={`type-kicker flex-none rounded-[2px] px-1.5 py-0.5 ${slot.status === "held" || slot.status === "waiting" || chosen ? "bg-good text-good-foreground" : "bg-quiet-tag text-quiet-tag-foreground"}`}>Group slot{many ? ` ${slot.slot + 1}` : ""}</span>
       <span className="min-w-0 flex-1">
         <b className="type-caption block truncate text-body">{name ?? (canPick ? "Pick a group" : "Nothing in it")}</b>
         <small className="block text-detail leading-snug text-muted-foreground">{state}</small>
@@ -1641,7 +1641,7 @@ function PoolPanel({ g, chosen, onPick, pieces, seasonId, couchId, league = null
             >
               <Face src={c.photo} name={c.name} className="aspect-[4/4.2] w-full text-[28px]" />
               {on && (
-                <span className="type-num absolute right-1 top-1 grid size-6 place-items-center rounded-full bg-good text-body-small text-good-foreground">
+                <span className="type-num absolute right-1 top-1 grid size-6 place-items-center rounded-full bg-good text-num-row text-good-foreground">
                   {two ? (isSecond ? "2" : "1") : <Check className="size-3.5" strokeWidth={3} aria-hidden />}
                 </span>
               )}
@@ -1756,7 +1756,7 @@ function PickPlaces({ g, first: one, second, place, onPlace, onClear, always }: 
           <span aria-hidden className="pointer-events-none size-11 flex-none rounded-[3px] outline-2 -outline-offset-2 outline-dashed outline-input" />
         )}
         <span className="pointer-events-none min-w-0 flex-1">
-          <small className="type-caption block text-badge tracking-[0.06em] text-muted-foreground">{label}</small>
+          <small className="type-kicker block text-muted-foreground">{label}</small>
           <b className={`block truncate text-body-small ${c ? "font-semibold" : "font-normal text-muted-foreground"}`}>{c ? castName(c, g) : empty}</b>
         </span>
         {key === "second" && second && (
@@ -1844,7 +1844,7 @@ function OutlastPanel({ g, pickup, seasonId }: { g: GameView; pickup: Move | und
               {c.left ? `Out${c.out ? ` · Episode ${c.out}` : ""}${c.place ? ` · finished ${ordinal(c.place)}` : ""}` : "Still in"}
             </small>
           </span>
-          <b className="type-num text-[22px]">{c.points ?? 0}</b>
+          <b className="type-num text-num">{c.points ?? 0}</b>
         </div>
       ))}
       {pickup && <ReplaceRow pickup={pickup} seasonId={seasonId} />}

@@ -89,7 +89,7 @@ export function useWhoWins(league: string | null, event: string | null): { ready
 /** Who's playing a game you could join: their faces, "4 playing", and "ask first" where it asks (or "asked" while yours waits). */
 export function PlayingLine({ g }: { g: JoinGame }) {
   return (
-    <span className="mt-0.5 flex items-center gap-1.5 text-[13.5px] text-muted-foreground">
+    <span className="mt-0.5 flex items-center gap-1.5 text-detail text-muted-foreground">
       {g.faces.length > 0 && <Faces marks={g.faces.map((f) => ({ userId: f.userId, name: f.name }))} size={20} max={3} />}
       <span className="truncate">
         {g.players} playing{g.you?.asked ? " · asked" : g.mode === "ask" ? " · ask to join" : ""}
@@ -105,7 +105,7 @@ export function PlayGameRow({ g, now, onClick, start, under }: { g: JoinGame; no
     <button type="button" data-play-game={g.leagueId} onClick={onClick} className="nd-press flex min-h-[60px] w-full items-center gap-3 border-t border-border py-2 text-left first:border-t-0">
       {start}
       <span className="min-w-0 flex-1">
-        <b className="block truncate text-body font-semibold">{playName(g, now)}</b>
+        <b className="block truncate text-row font-semibold">{playName(g, now)}</b>
         {under ?? <PlayingLine g={g} />}
       </span>
       <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />

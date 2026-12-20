@@ -122,7 +122,7 @@ function FaceButton({ f, on, dim, badge, onClick, group, label }: { f: QuestionF
     >
       <Face src={f.photo} name={f.name} className={`aspect-square w-full rounded-[3px] text-[24px] ${dim ? "saturate-[.5]" : ""}`} />
       {badge && (
-        <span className="type-num absolute right-1 top-1 grid size-6 place-items-center rounded-full bg-foreground text-body-small text-background">
+        <span className="type-num absolute right-1 top-1 grid size-6 place-items-center rounded-full bg-foreground text-num-row text-background">
           {badge === "✓" ? <Check className="size-3.5" strokeWidth={3} aria-hidden /> : badge}
         </span>
       )}
@@ -328,11 +328,11 @@ function GroupPick({ q, chosen, onTap }: { q: QuestionView; chosen: string[]; on
               <b className="type-caption min-w-0 flex-1 truncate pl-1 text-[22px]">{f.name}</b>
               {r ? (
                 <span className="flex-none text-right">
-                  <b className="type-num block text-[28px] leading-none">{r.n}</b>
+                  <b className="type-num block text-num-lead leading-none">{r.n}</b>
                   <small className="text-[12px] text-plate-muted">of {r.of}</small>
                 </span>
               ) : (
-                <small className="text-[12.5px] text-plate-muted">New</small>
+                <small className="text-detail text-plate-muted">New</small>
               )}
               {on && (
                 <span className="grid size-[26px] flex-none place-items-center rounded-full bg-foreground text-background">
@@ -423,7 +423,7 @@ function Chips({ q, value, onValue }: Props) {
             <Face src={f.photo} name={f.name} className="size-9 flex-none rounded-[3px] text-sm" />
             <span className="min-w-0 flex-1 truncate text-row font-semibold">{shortChips(f.name)}</span>
             <Step label={`One less on ${f.name}`} disabled={!n} onClick={() => set(f.id, n - 1)} icon="minus" />
-            <b className="type-num w-8 text-center text-[24px]">{n}</b>
+            <b className="type-num w-8 text-center text-num">{n}</b>
             <Step label={`One more on ${f.name}`} disabled={used >= total} onClick={() => set(f.id, n + 1)} icon="plus" />
           </div>
         );
@@ -442,7 +442,7 @@ function Split({ value, onValue }: Omit<Props, "q">) {
   };
   return (
     <div data-answer-split>
-      <p className="type-num mb-2 text-[28px]" aria-live="polite">{shown.join("–")}</p>
+      <p className="type-num mb-2 text-num-lead" aria-live="polite">{shown.join("–")}</p>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         {shown.map((n, i) => (
           <span key={i} className="flex items-center gap-1.5">
@@ -584,9 +584,9 @@ function EachGame({ q, value, onValue }: Props) {
     <div data-answer-each="game">
       {/* The week's head: how far through it you are, and when the next game locks (its pick with it). */}
       {openCount > 0 && (
-        <p data-each-count className="mb-2 flex flex-wrap items-baseline gap-x-1.5 text-body-small text-muted-foreground">
+        <p data-each-count className="mb-2 flex flex-wrap items-baseline gap-x-1.5 text-detail text-muted-foreground">
           <span>
-            <b className="type-num text-[17px] font-semibold text-foreground">{pickedCount}</b> of <b className="type-num font-semibold text-foreground">{openCount}</b> picked
+            <b className="type-num text-num-row font-semibold text-foreground">{pickedCount}</b> of <b className="type-num font-semibold text-foreground">{openCount}</b> picked
           </span>
           {nextLock && (
             <span>
@@ -1021,7 +1021,7 @@ function Stake({ q, stake, disabled, onStake, pays, split = 0 }: { q: QuestionVi
   // A split with too little left for its least on each: said, never a slider that can't reach it.
   if (sp && most < least && !at)
     return (
-      <p data-answer-stake data-stake-none className="mt-3 text-body-small leading-snug text-muted-foreground">
+      <p data-answer-stake data-stake-none className="mt-3 text-detail leading-snug text-muted-foreground">
         A split needs at least {least}: {sp.least} on each.
       </p>
     );
@@ -1030,7 +1030,7 @@ function Stake({ q, stake, disabled, onStake, pays, split = 0 }: { q: QuestionVi
   // line saying where it went, never a slider that can't move and "Pick a stake" (the review of 2026-12-12).
   if (q.bonusBets && !most && !at)
     return (
-      <p data-answer-stake data-stake-none className="mt-3 text-body-small leading-snug text-muted-foreground">
+      <p data-answer-stake data-stake-none className="mt-3 text-detail leading-snug text-muted-foreground">
         {q.bankCanAdd ? "Your bonus bets are all on your other bets. Lower one, or add from your bank." : "Tonight's stakes are all on your other bets. Lower one to stake here."}
       </p>
     );
@@ -1041,7 +1041,7 @@ function Stake({ q, stake, disabled, onStake, pays, split = 0 }: { q: QuestionVi
           Stake · up to {most}
           {pays != null && !q.bonusBets ? ` · pays ×${pays + 1}` : ""}
         </p>
-        <b className="type-num text-[28px] leading-none" aria-hidden data-stake-shown>
+        <b className="type-num text-num-lead leading-none" aria-hidden data-stake-shown>
           {at ? at : "None"}
         </b>
       </div>
@@ -1064,12 +1064,12 @@ function Stake({ q, stake, disabled, onStake, pays, split = 0 }: { q: QuestionVi
       </div>
       <div className="mt-1 grid gap-2" style={{ gridTemplateColumns: `repeat(${quick.length}, minmax(0, 1fr))` }}>
         {quick.map((n) => (
-          <button key={n} type="button" data-stake-preset={n} disabled={disabled} aria-pressed={at === n} onClick={() => onStake(n)} className={`nd-press type-num h-11 rounded-[8px] text-body ${at === n ? "bg-foreground text-background" : "bg-secondary"}`}>
+          <button key={n} type="button" data-stake-preset={n} disabled={disabled} aria-pressed={at === n} onClick={() => onStake(n)} className={`nd-press type-num h-11 rounded-[8px] text-num-row ${at === n ? "bg-foreground text-background" : "bg-secondary"}`}>
             {n === 0 ? "None" : n === most ? `All ${n}` : n}
           </button>
         ))}
       </div>
-      <p className="mt-1.5 text-body-small leading-snug text-muted-foreground">{disabled ? (q.bonusBets ? (q.answer === "ticket" ? `Pick ${q.ticket?.min === 2 && q.ticket.max === 2 ? "two" : "its"} bets first, then stake` : "Pick first, then stake") : "Answer first, then stake") : payoff}</p>
+      <p className="mt-1.5 text-detail leading-snug text-muted-foreground">{disabled ? (q.bonusBets ? (q.answer === "ticket" ? `Pick ${q.ticket?.min === 2 && q.ticket.max === 2 ? "two" : "its"} bets first, then stake` : "Pick first, then stake") : "Answer first, then stake") : payoff}</p>
       {sp && at && !disabled ? (
         <p data-stake-each className="text-detail leading-snug text-muted-foreground">
           {at / split} on each
@@ -1127,7 +1127,7 @@ function BetAnswer({ q, value, onValue, others = [], onPlayer }: Props) {
             </button>
           </div>
           {sp && q.status === "open" && (
-            <button type="button" data-answer-split onClick={() => setSplitting(true)} className="nd-press mt-1 min-h-11 text-left text-body-small text-muted-foreground">
+            <button type="button" data-answer-split onClick={() => setSplitting(true)} className="nd-press mt-1 min-h-11 text-left text-detail text-muted-foreground">
               Can&rsquo;t decide? <span className="font-semibold text-foreground underline underline-offset-[3px]">Pick two</span>
             </button>
           )}
@@ -1146,7 +1146,7 @@ function BetAnswer({ q, value, onValue, others = [], onPlayer }: Props) {
         </div>
       ) : (
         <>
-          {splitting && <p data-answer-split-hint className="mb-2 text-body-small text-muted-foreground">Pick a second. Each pays less than one alone.</p>}
+          {splitting && <p data-answer-split-hint className="mb-2 text-detail text-muted-foreground">Pick a second. Each pays less than one alone.</p>}
           <Control q={inner} value={bet?.answer ?? null} onValue={choose} others={others} onPlayer={onPlayer} />
         </>
       )}

@@ -146,7 +146,7 @@ export function ShowPick({
             })}
           </div>
           {more > 0 && (
-            <p className="mt-1.5 text-[13.5px] text-muted-foreground">
+            <p className="mt-1.5 text-detail text-muted-foreground">
               {more} more ·{" "}
               <button type="button" onClick={() => setView("stats")} className="font-bold text-foreground">
                 Stats has everyone
@@ -266,8 +266,8 @@ export function PersonSheet({ d, c, lead, open, onClose, foot, back = "Your pick
               <div className="mt-1.5 flex min-h-12 items-center justify-between border-b border-border">
                 <span className="text-row">{lead.label}</span>
                 <span className="text-right">
-                  <b className="type-num block text-[22px]">{shown(lead, valueOf(lead, row))}</b>
-                  {at?.rank && <small className="block text-[12.5px] text-muted-foreground">{at.rank === 1 ? (lead.better === "lower" ? "the fewest" : "the most") : `${at.rank} of ${ranked.length}`}</small>}
+                  <b className="type-num block text-num">{shown(lead, valueOf(lead, row))}</b>
+                  {at?.rank && <small className="block text-detail text-muted-foreground">{at.rank === 1 ? (lead.better === "lower" ? "the fewest" : "the most") : `${at.rank} of ${ranked.length}`}</small>}
                 </span>
               </div>
             </section>

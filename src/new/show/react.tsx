@@ -224,7 +224,7 @@ export function EpisodeGifStrip({ target, ep, cols = 3 }: { target: GifTarget; e
           <b className="block text-body">
             Add your GIF for {target.name ?? `${ep} ${target.episode}`}
           </b>
-          <small className="block text-body-small text-muted-foreground">{target.solo ? "How was it? Any GIF you like" : "Nobody on the couch has yet"}</small>
+          <small className="block text-detail text-muted-foreground">{target.solo ? "How was it? Any GIF you like" : "Nobody on the couch has yet"}</small>
         </span>
       </button>
     );
@@ -274,7 +274,7 @@ export function GifRow({ target, line }: { target: GifTarget; line: EpisodeGifLi
       onClick={() => openGif(target)}
       className="nd-press flex min-h-[64px] w-full items-center gap-3 border-t border-border py-2 text-left"
     >
-      {!line?.urls.length && <span className="type-num grid size-11 flex-none place-items-center rounded-[4px] bg-chyron text-[17px] text-chyron-foreground">GIF</span>}
+      {!line?.urls.length && <span className="type-num grid size-11 flex-none place-items-center rounded-[4px] bg-chyron text-num-row text-chyron-foreground">GIF</span>}
       <span className="min-w-0 flex-1">
         <b className="block text-row font-semibold">{line?.mine ? `Your GIF for ${target.name ?? `Episode ${target.episode}`}` : `React to ${target.name ?? `Episode ${target.episode}`}`}</b>
         <small className="mt-0.5 block text-detail text-muted-foreground">
@@ -371,7 +371,7 @@ export function GifsBeat({ target }: { target: GifTarget }) {
           ))}
         </div>
       )}
-      <p className="mt-2.5 text-body-small text-muted-foreground">{line ? `${line} · tap anywhere to go on` : "Tap anywhere to go on"}</p>
+      <p className="mt-2.5 text-detail text-muted-foreground">{line ? `${line} · tap anywhere to go on` : "Tap anywhere to go on"}</p>
     </div>
   );
 }

@@ -99,7 +99,7 @@ export function LineupStats({ g, seasonId, lead, roster, starters, onToggle, why
         restLabel={(n) => `Nothing counted yet · ${n}`}
         pick={{ why: (r) => (mine.has(r.id) ? why(r.id) : "Not on your team"), picked: (r) => starters.includes(r.id), onToggle: (r) => onToggle(r.id) }}
       />
-      <p className="pt-2.5 text-[12.5px] text-muted-foreground" data-through>
+      <p className="pt-2.5 text-detail text-muted-foreground" data-through>
         {[table.through, active.qualify?.words, table.source ? `Numbers from ${table.source}` : null].filter(Boolean).join(" · ")}
       </p>
       {show && (

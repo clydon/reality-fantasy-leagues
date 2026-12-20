@@ -55,9 +55,9 @@ export function Row({ label, sub, value, open, go, onClick, data, changed, onUnd
   const inner = (
     <>
       <span className="min-w-0 shrink">
-        <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[15.5px] font-bold leading-snug">
+        <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-row font-bold leading-snug">
           {label}
-          {changed && <em className="type-caption tag-slide rounded-[2px] bg-quiet-tag px-1.5 text-badge not-italic tracking-[0.05em] text-quiet-tag-foreground">Changed</em>}
+          {changed && <em className="type-kicker tag-slide rounded-[2px] bg-quiet-tag px-1.5 not-italic text-quiet-tag-foreground">Changed</em>}
         </span>
         {sub && <span className="mt-px block text-detail font-medium leading-snug text-muted-foreground">{sub}</span>}
       </span>
@@ -235,7 +235,7 @@ export function SettleLine({ by, lead, rest, alt, onAlt, data }: { by: "research
         <b className="font-bold">{lead}</b>
         {rest}
         {alt && onAlt && (
-          <button type="button" data-settle-alt onClick={onAlt} className={`mt-1.5 block min-h-8 text-left text-body-small text-muted-foreground underline decoration-edge decoration-1 underline-offset-[3px] ${FOCUS}`}>
+          <button type="button" data-settle-alt onClick={onAlt} className={`mt-1.5 block min-h-8 text-left text-detail text-muted-foreground underline decoration-edge decoration-1 underline-offset-[3px] ${FOCUS}`}>
             {alt}
           </button>
         )}
@@ -399,7 +399,7 @@ export function Sentence({ q, controls, input, open, onSlot, from }: { q: Q; con
   return (
     <div data-setup-sentence className="rounded-[16px] bg-secondary p-4 text-[21px] font-bold leading-[1.55]">
       {body}
-      {from && <span className="mt-2 block text-[13.5px] font-medium leading-snug text-muted-foreground">From your words: &ldquo;{from}&rdquo;</span>}
+      {from && <span className="mt-2 block text-detail font-medium leading-snug text-muted-foreground">From your words: &ldquo;{from}&rdquo;</span>}
     </div>
   );
 }
@@ -591,7 +591,7 @@ function AskedEpisodes({ episodes, more, each, input }: { episodes: number[]; mo
         })}
         {more && <span className={`type-caption grid h-8 flex-[2] place-items-center rounded-[7px] px-2 text-row ${each ? "bg-foreground/[0.28] text-foreground" : "bg-foreground/[0.06] text-muted-foreground"}`}>Finale</span>}
       </div>
-      <p className="mt-2 text-[13.5px] text-muted-foreground">{each ? (more ? `Asked before each ${input.ep}, ${epOf(input, episodes[0])} to the finale` : `Asked before each of ${episodes.length} ${input.eps}`) : `Asked once, before ${epOf(input, episodes[0])}; settled when it's known`}</p>
+      <p className="mt-2 text-detail text-muted-foreground">{each ? (more ? `Asked before each ${input.ep}, ${epOf(input, episodes[0])} to the finale` : `Asked before each of ${episodes.length} ${input.eps}`) : `Asked once, before ${epOf(input, episodes[0])}; settled when it's known`}</p>
     </div>
   );
 }
@@ -612,8 +612,8 @@ export function QuestionList({ asks, input, onOpen, staked, skip }: { asks: Q[];
               {kk.icon}
             </span>
             <span className="min-w-0 flex-1">
-              <b className="block text-body font-bold leading-snug">{say(String(q.ask ?? ""), input.nouns, true)}</b>
-              <small className="mt-0.5 block text-[13.5px] leading-snug text-muted-foreground">
+              <b className="block text-row font-bold leading-snug">{say(String(q.ask ?? ""), input.nouns, true)}</b>
+              <small className="mt-0.5 block text-detail leading-snug text-muted-foreground">
                 <b className="font-bold text-foreground">{kk.word}</b> · {q.asked === "each" ? `each ${input.ep}` : "once"} · {staked && !Number(q.points) ? "staked" : `${Number(q.points ?? 0)} ${Number(q.points) === 1 ? "point" : "points"}`}
                 {couch ? " · the couch settles it" : ""}
               </small>
@@ -725,7 +725,7 @@ export function AddQuestionBody({ gm, input, people, onOwn, onKind }: { gm: GM; 
                   {d.art}
                 </span>
                 <b className="mt-2.5 text-[17px] font-extrabold leading-[1.15]">{d.name}</b>
-                {d.line && <span className="mt-[3px] line-clamp-2 text-[13.5px] leading-[1.3] text-muted-foreground">{d.line}</span>}
+                {d.line && <span className="mt-[3px] line-clamp-2 text-detail leading-[1.3] text-muted-foreground">{d.line}</span>}
               </button>
             );
           })}
@@ -892,7 +892,7 @@ export function OwnQuestionBody({ draft, setDraft, input, alone, why }: { draft:
         )}
         {(picking || research) && canResearch && (
           <div className="mt-2.5">
-            <p className="mb-2 text-[13.5px] leading-snug text-muted-foreground">Research answers the show&rsquo;s own moments. Which one is your question?</p>
+            <p className="mb-2 text-detail leading-snug text-muted-foreground">Research answers the show&rsquo;s own moments. Which one is your question?</p>
             <Pick
               data="own-moment"
               label="Which of the show's moments"
@@ -910,7 +910,7 @@ export function OwnQuestionBody({ draft, setDraft, input, alone, why }: { draft:
         <Row control data="own-asked" label="Asked" value={<span className="block w-[228px]"><Seg data="own-asked" label="Asked" options={[["each", `Each ${input.ep}`], ["once", "Once"]]} value={draft.asked} onPick={(v) => set({ asked: v as OwnDraft["asked"] })} /></span>} />
         <Row control data="own-worth" label="Worth" value={<Stepper data="own-worth" label="Worth" value={draft.points} min={1} max={10} unit={draft.points === 1 ? "point" : "points"} onSet={(v) => set({ points: Math.round(v) })} />} />
       </Group>
-      {why && draft.words.trim().length >= 3 && <p data-setup-own-why className="mt-2.5 text-body-small text-muted-foreground">{why}</p>}
+      {why && draft.words.trim().length >= 3 && <p data-setup-own-why className="mt-2.5 text-detail text-muted-foreground">{why}</p>}
     </div>
   );
 }

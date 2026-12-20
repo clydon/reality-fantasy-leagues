@@ -449,7 +449,7 @@ function Setup({
                 <Face src={player?.headshot ?? null} name={player?.name ?? "?"} className="size-12 flex-none rounded-[8px] bg-secondary" />
                 <span className="min-w-0 flex-1">
                   <b className="block truncate text-[18px]">{player?.name ?? "Choose a player"}</b>
-                  <span className="text-body-small text-muted-foreground">
+                  <span className="text-detail text-muted-foreground">
                     {player ? `${player.position ?? ""}${player.position ? " · " : ""}${sides.find((s) => s.id === player.team)?.short ?? ""} · ` : ""}
                     <span className="font-semibold text-foreground underline underline-offset-[3px]">change</span>
                   </span>
@@ -469,7 +469,7 @@ function Setup({
               <Plus className="size-5" aria-hidden />
             </StepButton>
           </div>
-          {d.stat !== "score" && player?.avg[d.stat] != null && <p className="mt-2 text-body-small text-muted-foreground">Averages {player.avg[d.stat]} a game</p>}
+          {d.stat !== "score" && player?.avg[d.stat] != null && <p className="mt-2 text-detail text-muted-foreground">Averages {player.avg[d.stat]} a game</p>}
         </>
       )}
       {d.kind === "most" && (
@@ -601,7 +601,7 @@ function StatsList({ league, d, midGame, onPick }: { league: string; d: Draft; m
         <Search className="size-4 text-muted-foreground" aria-hidden />
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={`Find a stat · ${rows.length} in all`} className="h-full flex-1 bg-transparent text-body outline-none placeholder:text-muted-foreground" />
       </label>
-      <p className="mt-3 text-body-small leading-snug text-muted-foreground">
+      <p className="mt-3 text-detail leading-snug text-muted-foreground">
         Most likely first, from {MG.freqGames(league)} recent games.{midGame ? " Only what the live feed tracks, so the game is decided the moment its part ends." : ""}
       </p>
       {tiers.map((t) => {
@@ -696,8 +696,8 @@ function After({
   if (d.kind === "pool" && d.how === "draft") {
     return (
       <div data-make-after="draft">
-        <p className="text-row leading-snug">{said.sentence}</p>
-        <p className="mt-1 text-body-small text-muted-foreground">{said.how}</p>
+        <p className="type-body ">{said.sentence}</p>
+        <p className="mt-1 text-detail text-muted-foreground">{said.how}</p>
         <button type="button" data-make-room onClick={onRoom} className="nd-press mt-4 flex min-h-16 w-full flex-col items-start justify-center gap-1 rounded-[4px] bg-chyron px-3.5 py-2.5 text-left text-chyron-foreground">
           <span className="type-caption text-[22px]">Open the draft room</span>
           <span className="text-detail font-semibold">Start the draft when everyone&rsquo;s in</span>
@@ -826,7 +826,7 @@ function YourPick({ league, r, d, said, couchId, players, sides, at, onDone }: {
   const until = closesAt.replace(/^at /i, "");
   return (
     <div data-make-after="pick" className="flex flex-1 flex-col">
-      <p className="text-body-small leading-snug text-muted-foreground">
+      <p className="text-detail leading-snug text-muted-foreground">
         {said.sentence.replace(/^Each of us picks \d+ \w+ /, "").replace(/^to /, "To ").replace(/\.$/, "")} · {said.closes.toLowerCase()}
       </p>
       {!cast.length ? (
@@ -864,7 +864,7 @@ function CallSetup({ league, call, sides, when }: { league: string; call: MG.Cal
   return (
     <div data-make-call-setup={call.id}>
       <CallFace league={league} ask={call.ask} options={MG.callOptions(call.id, sides)} sides={sides} head="Your call" when={when} />
-      <p className="mt-3 text-body-small leading-snug text-muted-foreground">
+      <p className="mt-3 text-detail leading-snug text-muted-foreground">
         In the game&rsquo;s chat for everyone · closes {call.closes} · settled the moment it plays out
       </p>
     </div>
@@ -957,7 +957,7 @@ function YourCall({ league, r, d, ask, said, sides, players, at, when, onDone }:
     return (
       <div data-make-after="call">
         <p className="type-caption text-[24px] leading-tight">{said.sentence}</p>
-        <p className="mt-1 text-body-small text-muted-foreground">{said.closes}</p>
+        <p className="mt-1 text-detail text-muted-foreground">{said.closes}</p>
         {!view ? (
           <div aria-busy aria-label="Loading the players" className="mt-3 flex flex-col gap-1.5">
             {[0, 1, 2, 3, 4].map((i) => (

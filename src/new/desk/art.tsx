@@ -62,7 +62,7 @@ function Crops({ k, url, frame, name }: { k: ArtFrameKey; url: string | null; fr
               <b className="type-caption absolute inset-0 grid place-items-center p-2 text-center text-[17px] text-muted-foreground">{name}</b>
             )}
           </span>
-          <figcaption className="mt-1.5 text-[12.5px] text-muted-foreground">{label}</figcaption>
+          <figcaption className="mt-1.5 text-detail text-muted-foreground">{label}</figcaption>
         </figure>
       ))}
     </div>
@@ -148,7 +148,7 @@ export function ArtPage({ id }: { id: string }) {
         <section className="mt-5 px-4">
           <div data-art-off-panel className="rounded-[4px] p-3.5 outline-1 -outline-offset-1 outline-input">
             <b className="block text-[17px]">No art or photos</b>
-            <small className="mt-1 block text-body-small leading-snug text-muted-foreground">
+            <small className="mt-1 block text-detail leading-snug text-muted-foreground">
               Everywhere shows {s.name}&apos;s name on a plain card, and its cast without photos. Nothing is looked for.
             </small>
             <Btn data-art-on wide className="mt-3" disabled={busy} onClick={() => void go({ off: false })}>
@@ -174,7 +174,7 @@ export function ArtPage({ id }: { id: string }) {
               line={a.off ? "Off" : x.cast ? `${x.with} of ${x.cast} have photos · ${sport ? "Wikipedia" : "TMDB and TVmaze"}` : "No cast yet"}
             />
           ))}
-          {!s.art.photos.length && <p className="py-3 text-body-small text-muted-foreground">No seasons yet.</p>}
+          {!s.art.photos.length && <p className="py-3 text-detail text-muted-foreground">No seasons yet.</p>}
         </div>
         {!a.off && (
           <>
@@ -496,7 +496,7 @@ function ChooseArt({ show, k, go, onClose }: { show: DeskShow; k: ArtFrameKey; g
       {!c ? (
         <div aria-busy className="h-48 animate-pulse rounded-[4px] bg-card" />
       ) : !c.linked ? (
-        <p className="text-row leading-snug text-muted-foreground">TMDB doesn&apos;t know this show, so there&apos;s nothing to choose from.</p>
+        <p className="type-body text-muted-foreground">TMDB doesn&apos;t know this show, so there&apos;s nothing to choose from.</p>
       ) : (
         <div data-choose-art={k} className="flex flex-col gap-5">
           {k === "header" ? (

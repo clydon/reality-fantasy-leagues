@@ -102,7 +102,7 @@ function CallSheet({ target, onOpenChange }: { target: CallTarget | null; onOpen
         <OpenCalls key={JSON.stringify(d.mine)} target={target} d={d} onDone={() => onOpenChange(false)} />
       ) : d.status === "behind" ? (
         <div data-call-sheet={d.episode} data-call-status="behind" className="pb-2">
-          <p className="mt-2 text-row leading-snug">Episode {d.episode}&apos;s calls say who&apos;s still in, so they wait until you&apos;ve seen Episode {d.catchUp}.</p>
+          <p className="mt-2 type-body ">Episode {d.episode}&apos;s calls say who&apos;s still in, so they wait until you&apos;ve seen Episode {d.catchUp}.</p>
           <Btn wide className="mt-4" onClick={() => onOpenChange(false)}>
             OK
           </Btn>
@@ -111,7 +111,7 @@ function CallSheet({ target, onOpenChange }: { target: CallTarget | null; onOpen
         <HowItWent target={target} d={d} />
       ) : (
         <div data-call-sheet={d.episode} data-call-status="closed" className="pb-2">
-          <p className="mt-2 text-row leading-snug">
+          <p className="mt-2 type-body ">
             {Object.keys(d.mine).length
               ? `Episode ${d.episode} has aired. Your calls are in: see how they did once you've seen it.`
               : `Calls for Episode ${d.episode} closed when it started.`}

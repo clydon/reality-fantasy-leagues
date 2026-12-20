@@ -126,7 +126,7 @@ export function JoinGameRow({ couchId, g, strong, onJoin }: { couchId: string; g
         <b className="type-head flex-1">{ownName(g)}</b>
         <span className="rounded-[2px] bg-secondary px-2 py-0.5 text-[12px] font-semibold text-muted-foreground">{g.shared ? "Shared" : "Exclusive"}</span>
       </div>
-      <p className="mt-1.5 text-body-small leading-snug text-muted-foreground">{joinLine(g)}</p>
+      <p className="mt-1.5 text-detail leading-snug text-muted-foreground">{joinLine(g)}</p>
       <div className="mt-2.5 flex items-center gap-3">
         {g.you?.playing ? (
           g.seasonId && (
@@ -196,7 +196,7 @@ function PlayingRow({ people }: { people: RulerPerson[] }) {
           <span className="text-body-small font-semibold">{p.name.split(" ")[0]}</span>
         </span>
       ))}
-      {people.length > shown.length && <span className="type-num text-body-small text-muted-foreground">+{people.length - shown.length}</span>}
+      {people.length > shown.length && <span className="type-num text-num-row text-muted-foreground">+{people.length - shown.length}</span>}
     </div>
   );
 }
@@ -303,7 +303,7 @@ function StartButton({ data, label, under, must, tag, disabled, onClick }: { dat
         {under && <small className={`mt-1 block text-detail leading-tight ${must ? "text-chyron-foreground/80" : "text-muted-foreground"}`}>{under}</small>}
       </span>
       {tag && (
-        <span data-start-tag className="type-caption flex flex-none items-center gap-1 rounded-[2px] bg-quiet-tag px-1.5 py-1 text-badge tracking-[0.05em] text-quiet-tag-foreground">
+        <span data-start-tag className="type-kicker flex flex-none items-center gap-1 rounded-[2px] bg-quiet-tag px-1.5 py-1 text-quiet-tag-foreground">
           <Eye className="size-3.5" aria-hidden />
           {tag}
         </span>
@@ -569,7 +569,7 @@ export function CatchUpStrips({ show, onOpen }: { show: ShowData; onOpen: (g: Ga
         const c = g.catchUp!;
         return (
           <button key={g.leagueId} type="button" data-catchup={g.leagueId} onClick={() => onOpen(g)} className="nd-press flex items-center gap-3 rounded-[4px] bg-card p-3 text-left">
-            <span className="type-caption flex-none rounded-[2px] bg-foreground px-2 py-1 text-badge tracking-[0.06em] text-background">Catching up</span>
+            <span className="type-kicker flex-none rounded-[2px] bg-foreground px-2 py-1 text-background">Catching up</span>
             <span className="min-w-0 flex-1">
               <b className="block text-row font-semibold">
                 Episode {c.week} of {c.latest}
@@ -655,7 +655,7 @@ export function CatchUpSheet({ show, game, onOpenChange }: { show: ShowData; gam
             </Btn>
           ) : (
             <>
-              <p className="mt-4 text-row leading-snug">All caught up. From here you play live with everyone.</p>
+              <p className="mt-4 type-body ">All caught up. From here you play live with everyone.</p>
               <Btn tone="ink" wide className="mt-3" onClick={() => openChange(false)}>
                 Done
               </Btn>

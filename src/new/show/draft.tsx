@@ -265,7 +265,7 @@ function YourSlots({ game, ids, needs, onFace }: { game: DraftGame; ids: string[
     <section data-your-slots className="mx-4 mt-3">
       <div className="flex items-baseline justify-between">
         <b className="type-label text-muted-foreground">Your team</b>
-        <small className="type-num text-body-small text-muted-foreground">
+        <small className="type-num text-num-row text-muted-foreground">
           {ids.length} of {game.size}
         </small>
       </div>
@@ -278,7 +278,7 @@ function YourSlots({ game, ids, needs, onFace }: { game: DraftGame; ids: string[
               {!many && <small className="mt-0.5 block truncate text-badge text-muted-foreground">{nm.name(c.name)}</small>}
             </button>
           ) : (
-            <span key={k} className="type-num grid aspect-square place-items-center rounded-[3px] text-row text-muted-foreground outline-[1.5px] -outline-offset-[1.5px] outline-dashed outline-input">
+            <span key={k} className="type-num grid aspect-square place-items-center rounded-[3px] text-num-row text-muted-foreground outline-[1.5px] -outline-offset-[1.5px] outline-dashed outline-input">
               {k + 1}
             </span>
           );
@@ -458,12 +458,12 @@ function DraftList({
         </div>
       )}
       {/* What the number is and why the order's what it is, said once (the round's R4). */}
-      <p data-draft-lead className="mb-1 mt-3 flex items-baseline justify-between gap-2 text-[12.5px] text-muted-foreground">
+      <p data-draft-lead className="mb-1 mt-3 flex items-baseline justify-between gap-2 text-detail text-muted-foreground">
         <span className="min-w-0">{projected ? <><b className="font-bold text-foreground">Projected for this game</b> · best first</> : lead ? <><b className="font-bold text-foreground">{lead.label}</b>{scoring ? " in this game" : ""} · best first</> : "By the draft's order"}</span>
         <span className="flex-none">{found.length === list.length ? `${list.length} free` : `${found.length} of ${list.length} free`}</span>
       </p>
       {found.length === 0 && (
-        <div className="py-6 text-center text-body-small text-muted-foreground">
+        <div className="py-6 text-center text-detail text-muted-foreground">
           <p>{pos === "all" ? "Nobody free" : `No ${pos} free`} matches “{q.trim()}”.</p>
           {pos !== "all" && (
             <button type="button" onClick={() => setPos("all")} className="mt-2 h-10 px-3 font-bold text-foreground underline underline-offset-2">
@@ -838,9 +838,9 @@ function SnakeRoom({ seasonId, show, game, onSettings, sport }: { seasonId: stri
         value={view}
         onChange={setView}
         items={[
-          ["board", <>Available <b className="type-num ml-0.5 text-row">{available.length}</b></>],
+          ["board", <>Available <b className="type-num ml-0.5 text-num-row">{available.length}</b></>],
           ...(live ? [["picks", "Picks"] as ["picks", ReactNode]] : []),
-          ["queue", <>Queue <b className="type-num ml-0.5 text-row">{queue.filter((id) => !ownerOf(id)).length}</b></>],
+          ["queue", <>Queue <b className="type-num ml-0.5 text-num-row">{queue.filter((id) => !ownerOf(id)).length}</b></>],
         ]}
       />
 
@@ -926,7 +926,7 @@ function SnakeRoom({ seasonId, show, game, onSettings, sport }: { seasonId: stri
                 <div key={id} data-queue-row={id} className={`mx-4 flex min-h-[62px] items-center gap-2.5 border-t border-border ${owner ? "opacity-45" : ""}`}>
                   {/* The row opens their sheet (Draft at its foot when you're up); its Draft button keeps its one tap. */}
                   <button type="button" data-door-cast={c.name} onClick={() => tap(c)} className="nd-press flex min-h-[62px] min-w-0 flex-1 items-center gap-2.5 text-left">
-                    <span className="type-num w-5 text-[20px] text-muted-foreground">{i + 1}</span>
+                    <span className="type-num w-5 text-num text-muted-foreground">{i + 1}</span>
                     <Face src={c.photo} name={c.name} className="size-[42px] rounded-[3px]" />
                     <span className="min-w-0 flex-1">
                       <b className="block truncate text-row">{c.name}</b>
@@ -1060,11 +1060,11 @@ function OrderList({ seasonId, show, game }: { seasonId: string; show: ShowData;
       <ol>
         {game.seats.map((s, i) => (
           <li key={s.playerId} data-seat={s.playerId} className="flex min-h-12 items-center gap-3 border-t border-border">
-            <span className="type-num w-6 text-center text-[22px] text-muted-foreground">{i + 1}</span>
+            <span className="type-num w-6 text-center text-num text-muted-foreground">{i + 1}</span>
             <SeatFace game={game} playerId={s.playerId} />
             <b className="min-w-0 flex-1 truncate text-row">{s.name}</b>
-            {s.you && <span className="type-caption rounded-[2px] bg-secondary px-1.5 py-0.5 text-badge tracking-[0.06em]">You</span>}
-            {s.bot && <span className="type-caption rounded-[2px] bg-secondary px-1.5 py-0.5 text-badge tracking-[0.06em] text-muted-foreground">Computer</span>}
+            {s.you && <span className="type-kicker rounded-[2px] bg-secondary px-1.5 py-0.5 ">You</span>}
+            {s.bot && <span className="type-kicker rounded-[2px] bg-secondary px-1.5 py-0.5 text-muted-foreground">Computer</span>}
           </li>
         ))}
       </ol>
@@ -1242,7 +1242,7 @@ function BlindRoom({ seasonId, show, game, onSettings, sport }: { seasonId: stri
                 <b className="type-caption truncate text-[12px] [text-shadow:0_1px_4px_#000]">{nm.name(c.name)}</b>
               </button>
             ) : (
-              <span key={i} className="type-num grid aspect-square place-items-center rounded-[3px] text-[20px] text-muted-foreground outline-2 -outline-offset-2 outline-dashed outline-input">
+              <span key={i} className="type-num grid aspect-square place-items-center rounded-[3px] text-num text-muted-foreground outline-2 -outline-offset-2 outline-dashed outline-input">
                 {i + 1}
               </span>
             );

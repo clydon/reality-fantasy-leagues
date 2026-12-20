@@ -419,7 +419,7 @@ export function Line({ item, me, couchId = null, onOpen, onReact, tag, lap }: { 
                 className={`inline-flex h-8 items-center gap-1 rounded-[3px] border bg-card px-2 text-body-small ${yours ? "border-foreground" : "border-border"}`}
               >
                 <span aria-hidden>{emoji}</span>
-                <span className="type-num text-body-small" aria-hidden>
+                <span className="type-num text-num-row" aria-hidden>
                   {r.count}
                 </span>
               </button>

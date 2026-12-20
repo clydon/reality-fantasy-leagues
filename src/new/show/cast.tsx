@@ -136,7 +136,7 @@ function ShowCast({ seasonId, show }: { seasonId: string; show: ShowData }) {
           <PropertyChips d={all} chosen={only} onChoose={setOnly} />
           {/* Who's in it opens who they are, before any numbers (docs/PLAN-cast-properties.md: a draft before the premiere). */}
           <FaceWall d={all} people={filtered(all.cast)} onTap={tap} />
-          <p className="mt-5 text-[13.5px] leading-snug text-muted-foreground">
+          <p className="mt-5 text-detail leading-snug text-muted-foreground">
             {all.seenThrough === 0
               ? `Their numbers fill in as you watch, up to the ${w.episode.toLowerCase()} you're on, never past it.`
               : `No results are in yet for the ${w.episodes.toLowerCase()} you've seen. Their numbers fill in as they come in.`}
@@ -241,7 +241,7 @@ function MakeupStrip({ d }: { d: SeasonStats }) {
 /** The Stats side: the stats table as redesigned (stat-table.tsx; docs/design-round/stats-table.md, chosen 2026-12-01) on the show's own
  *  chips, Still in · Everyone, with the span; never a game's points or who has whom (a game's facts live inside the game). */
 function CastStatsTable({ d, rank, onOpen, seasonId, couchId, latest }: { d: SeasonStats; rank: string | null; onOpen: (name: string) => void; seasonId: string; couchId: string | null; latest: number | null }) {
-  if (!d.table.chips.length) return <p className="mt-4 text-body-small text-muted-foreground">Nothing counted yet. {d.table.through}.</p>;
+  if (!d.table.chips.length) return <p className="mt-4 text-detail text-muted-foreground">Nothing counted yet. {d.table.through}.</p>;
   return (
     <div className="mt-3" data-cast-stats>
       <StatTable
@@ -300,7 +300,7 @@ export function EpisodeSlider({ max, range, onChange }: { max: number; range: [n
     <div className="mb-2.5" data-slider>
       <div className="flex items-baseline justify-between">
         <span className="type-label text-muted-foreground">Episodes</span>
-        <b className="type-num text-[22px]" data-range>
+        <b className="type-num text-num" data-range>
           {a === b ? a : `${a} – ${b}`}
         </b>
       </div>
@@ -483,7 +483,7 @@ export function StoryBody({ d, c, names, onFlag, onEpisode, group = true, photo 
           </p>
         )}
         {/* Before anything's counted (a draft before the premiere): say so, not an empty list. */}
-        {d.through === 0 && <p className="text-body-small text-muted-foreground" data-story-empty>Nothing yet. Their story fills in as you watch.</p>}
+        {d.through === 0 && <p className="text-detail text-muted-foreground" data-story-empty>Nothing yet. Their story fills in as you watch.</p>}
         {Array.from({ length: d.through }, (_, k) => d.through - k).map((e) => {
           // Newest first (the research sheet's order): what was recorded, each with what it scored when points are shown.
           const ev = c.events.filter(([ep]) => ep === e).map(([, k, p, units]) => ({ key: k, name: names.get(k) ?? k, points: p, units: d.stats.find((s) => s.key === k)?.unit === "" ? units : 1 }));
@@ -514,7 +514,7 @@ export function StoryBody({ d, c, names, onFlag, onEpisode, group = true, photo 
                   </i>
                 )}
                 <span className="flex-1" />
-                {total != null && <b className={`type-num text-[22px] leading-none ${total > 0 ? "" : "text-muted-foreground"}`}>{pts(total)}</b>}
+                {total != null && <b className={`type-num text-num leading-none ${total > 0 ? "" : "text-muted-foreground"}`}>{pts(total)}</b>}
                 {onFlag && !gone && (ev.length > 0 || left) && (
                   <button type="button" data-story-flag={e} aria-label={`Something wrong in Episode ${e}`} onClick={() => onFlag(e, c.name)} className="-mr-2 grid size-11 flex-none place-items-center text-muted-foreground">
                     <Ellipsis className="size-5" aria-hidden />
@@ -529,7 +529,7 @@ export function StoryBody({ d, c, names, onFlag, onEpisode, group = true, photo 
                     {x.name}
                     {x.units !== 1 && <span className="text-muted-foreground"> · {x.units.toLocaleString()}</span>}
                   </span>
-                  {points && <span className="type-num flex-none text-row">{pts(x.points)}</span>}
+                  {points && <span className="type-num flex-none text-num-row">{pts(x.points)}</span>}
                 </div>
               ))}
               {moved.map(([, key, value, was]) => (
@@ -546,7 +546,7 @@ export function StoryBody({ d, c, names, onFlag, onEpisode, group = true, photo 
                 </div>
               ))}
               {left && <div data-story-left className={`flex min-h-8 items-center text-body-small leading-snug ${c.finish === "won" ? "text-(--nd-good)" : c.finish ? "" : "text-live"}`}>{c.how ?? "Left the game"}</div>}
-              {(quiet || gone) && <div className="flex min-h-8 items-center text-body-small text-muted-foreground">{gone ? "Already out" : "Nothing recorded"}</div>}
+              {(quiet || gone) && <div className="flex min-h-8 items-center text-detail text-muted-foreground">{gone ? "Already out" : "Nothing recorded"}</div>}
             </section>
           );
         })}
@@ -602,9 +602,9 @@ export function CompareCounts({ d, a, b, words }: { d: SeasonStats; a: CastStat;
           const [x, y] = [statValue(a, s.key), statValue(b, s.key)];
           return (
             <div key={s.key} className="grid min-h-10 grid-cols-[44px_1fr_44px] items-center border-b border-border text-center text-detail text-muted-foreground">
-              <b className={`type-num text-[20px] ${x > y ? "text-foreground" : "text-muted-foreground"}`}>{x || "·"}</b>
+              <b className={`type-num text-num ${x > y ? "text-foreground" : "text-muted-foreground"}`}>{x || "·"}</b>
               <span className="px-1 leading-snug">{s.name}</span>
-              <b className={`type-num text-[20px] ${y > x ? "text-foreground" : "text-muted-foreground"}`}>{y || "·"}</b>
+              <b className={`type-num text-num ${y > x ? "text-foreground" : "text-muted-foreground"}`}>{y || "·"}</b>
             </div>
           );
         })}
@@ -709,14 +709,14 @@ function SportCast({ seasonId, show }: { seasonId: string; show: ShowData }) {
               </div>
             )}
             {games.length > 0 && <LensRow games={games} lens="show" onLens={setLens} through={0} own="Box scores" />}
-            <p className="mb-1 mt-3 flex items-baseline justify-between gap-2 text-[12.5px] text-muted-foreground" data-count>
+            <p className="mb-1 mt-3 flex items-baseline justify-between gap-2 text-detail text-muted-foreground" data-count>
               <span className="min-w-0">
                 {nums.single ? <b className="font-bold text-foreground">{nums.single.label}</b> : nums.table?.rows.length ? <b className="font-bold text-foreground">Each by their position&rsquo;s number</b> : null}
                 {nums.table?.through ? ` · ${nums.table.through}` : read.data.source ? `From ${read.data.source}` : ""}
               </span>
               <span className="flex-none">{found.length === people.length ? `${people.length} ${w.people.toLowerCase()}` : `${found.length} of ${people.length}`}</span>
             </p>
-            {found.length === 0 && <p className="py-6 text-center text-body-small text-muted-foreground">Nobody matches “{q.trim()}”.</p>}
+            {found.length === 0 && <p className="py-6 text-center text-detail text-muted-foreground">Nobody matches “{q.trim()}”.</p>}
             {teams.map(([team, list], i) => (
               <div key={`${team}-${i}`} data-team={team}>
                 {teamIds.get(team) ? (
@@ -821,7 +821,7 @@ function SeasonTable({ seasons, cat, title, chart }: { seasons: PastSeason[]; ca
               <span className="relative h-3 flex-1" aria-hidden>
                 <i className="absolute inset-y-0 left-0 rounded-[2px] bg-foreground" style={{ width: `${Math.max(2, ((Number.isFinite(vals[i]) ? vals[i] : 0) / top) * 100)}%` }} />
               </span>
-              <b className="type-num w-[72px] flex-none text-right text-row">
+              <b className="type-num w-[72px] flex-none text-right text-num-row">
                 {r.l.values[key]} <small className="text-badge font-normal text-muted-foreground">{labels[key]}</small>
               </b>
             </div>

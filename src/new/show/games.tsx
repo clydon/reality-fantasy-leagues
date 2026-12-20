@@ -303,7 +303,7 @@ function LongRow({ show, g, name, move, draft }: { show: ShowData; g: GameView; 
       right={
         counted && d.place ? (
           <>
-            <b className="type-num whitespace-nowrap text-[17px] leading-none" data-place>
+            <b className="type-num whitespace-nowrap text-num-row leading-none" data-place>
               {record ?? placeOf(g)}
             </b>
             <small className="whitespace-nowrap text-[12px] leading-none text-muted-foreground">{record ? (me.place ? `${ordinal(me.place)} of ${g.players}` : null) : `of ${g.players}`}</small>
@@ -465,7 +465,7 @@ function Standings({
               style={{ borderLeftColor: gameColour(g.gameName) }}
             >
               {ownName(g)}
-              <b className="type-num text-[20px]">{placeOf(g)}</b>
+              <b className="type-num text-num">{placeOf(g)}</b>
               {moves?.get(g.leagueId)?.due && <i data-pill-due className="absolute right-1 top-[5px] size-[7px] rounded-full bg-chyron-line" aria-label="Needs you" />}
             </button>
           ))}
@@ -600,7 +600,7 @@ function PlayerRow({ g, r, rank, extras, total, below, onClick }: { g: GameView;
       className={`block border-t text-left ${below ? "py-2.5" : ""} ${r.you ? "-mx-2 w-[calc(100%+16px)] rounded-[2px] border-transparent bg-secondary px-2" : "w-full border-border"}`}
     >
       <span className={`flex items-center gap-2.5 ${below ? "" : "min-h-14"}`}>
-        <span className="type-num w-[30px] flex-none text-[22px] text-muted-foreground">{rank ?? r.rank}</span>
+        <span className="type-num w-[30px] flex-none text-num text-muted-foreground">{rank ?? r.rank}</span>
         <Avatar id={r.userId ?? r.playerId} name={r.name} size={28} />
         <span className="flex min-w-0 items-center gap-1.5 text-row font-semibold">
           <span className="truncate">{r.name}</span>
@@ -608,7 +608,7 @@ function PlayerRow({ g, r, rank, extras, total, below, onClick }: { g: GameView;
           {r.bot && <span className="type-caption rounded-[2px] bg-secondary px-1.5 py-0.5 text-[10px] tracking-[0.06em] text-muted-foreground">Computer</span>}
         </span>
         <span className="ml-auto flex flex-none items-center gap-[3px]">{extras}</span>
-        {total === undefined ? <b className="type-num min-w-[34px] flex-none text-right text-[24px]">{r.total}</b> : total}
+        {total === undefined ? <b className="type-num min-w-[34px] flex-none text-right text-num">{r.total}</b> : total}
       </span>
       {below}
     </button>
@@ -640,7 +640,7 @@ function LineupTable({ g, words, onPlayer }: { g: GameView; words: ShowData["wor
             extras={(w ? w.started.map((s) => s.id) : r.last).map((id) => face(id))}
             total={
               <span className="flex min-w-[34px] flex-none flex-col items-end gap-1">
-                <b className="type-num text-[24px]">{r.total}</b>
+                <b className="type-num text-num">{r.total}</b>
                 {w && <small className="text-[12px] leading-none text-muted-foreground">{signed(w.total)}</small>}
               </span>
             }
@@ -719,7 +719,7 @@ export function PlayIt({ show }: { show: ShowData }) {
   const button = "nd-press mt-3 flex h-[52px] items-center justify-center rounded-[3px] bg-plate-foreground px-4 text-row font-bold text-plate";
   return (
     <div data-play-it={show.ready ? "play" : "make"} className="mx-4 mt-[26px] rounded-[4px] bg-plate p-4 text-plate-foreground shadow-plate">
-      <span className="type-caption inline-block bg-plate-foreground py-1 pl-[7px] pr-3.5 text-badge tracking-[0.06em] text-plate [clip-path:polygon(0_0,100%_0,calc(100%_-_8px)_100%,0_100%)]">
+      <span className="type-kicker inline-block bg-plate-foreground py-1 pl-[7px] pr-3.5 text-plate [clip-path:polygon(0_0,100%_0,calc(100%_-_8px)_100%,0_100%)]">
         {show.ready ? "Play it" : "Not a game yet"}
       </span>
       <h3 className="type-caption mt-2 text-[28px]">{show.ready ? `${label} with your couch` : `Make ${label} a game`}</h3>
@@ -812,7 +812,7 @@ function Archived({ g, scope: show }: { g: GameView; scope: Scope }) {
   const refresh = useAfterReveal();
   return (
     <span data-archived={g.leagueId} className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-detail text-muted-foreground">
-      <span className="type-caption inline-flex items-center gap-1 rounded-[2px] bg-secondary px-1.5 py-0.5 text-badge tracking-[0.06em]">
+      <span className="type-kicker inline-flex items-center gap-1 rounded-[2px] bg-secondary px-1.5 py-0.5 ">
         <Archive className="size-3" aria-hidden />
         Archived
       </span>

@@ -118,7 +118,7 @@ function VoteSheet({ target, onOpenChange }: { target: Extract<PollTarget, { kin
         <Results p={p} />
       ) : (
         <div data-poll-sheet={p.id} data-poll-state="waiting">
-          <p className="mt-2 text-row leading-snug">It closed when Episode {p.episode} started. See how the couch voted once you&apos;ve seen it.</p>
+          <p className="mt-2 type-body ">It closed when Episode {p.episode} started. See how the couch voted once you&apos;ve seen it.</p>
           <Btn wide className="mt-4" onClick={() => onOpenChange(false)}>
             OK
           </Btn>
@@ -212,7 +212,7 @@ function Results({ p }: { p: Poll }) {
                   </span>
                 )}
               </span>
-              <b className="type-num flex-none text-[24px]">{share(r.n)}%</b>
+              <b className="type-num flex-none text-num">{share(r.n)}%</b>
             </div>
           );
         })}

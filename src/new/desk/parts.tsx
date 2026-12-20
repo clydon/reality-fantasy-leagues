@@ -158,7 +158,7 @@ export function ItemRow({ href, tag, tone, title, line, data }: { href: string; 
     <NavLink href={href} data-desk-item={data} className="nd-press flex min-h-[64px] items-center gap-3 border-t border-border py-2.5 first:border-t-0">
       {tag && <Tag tone={tone}>{tag}</Tag>}
       <span className="min-w-0 flex-1">
-        <b className="block text-body font-semibold leading-snug">{title}</b>
+        <b className="block text-row font-semibold leading-snug">{title}</b>
         {line && <small className="mt-0.5 block text-detail leading-snug text-muted-foreground">{line}</small>}
       </span>
       <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
@@ -240,7 +240,7 @@ export function DeskRow({
     <>
       {lead}
       <span className="min-w-0 flex-1">
-        <b className="line-clamp-2 block text-body font-semibold leading-snug">
+        <b className="line-clamp-2 block text-row font-semibold leading-snug">
           {title}
           {dot && <i data-off={dot === "need" ? "need" : ""} className="ml-2 inline-block size-2 rounded-full bg-chyron align-[2px]" aria-label={dot === "need" ? "Needs you" : "Changed from recommended"} />}
         </b>
@@ -299,7 +299,7 @@ export function DeleteRow({ title, line, onClick, off, data }: { title: string; 
         <Trash2 className="size-5" aria-hidden />
       </span>
       <span className="min-w-0 flex-1">
-        <b className={`block text-body font-bold ${off ? "text-muted-foreground" : "text-live"}`}>{title}</b>
+        <b className={`block text-row font-bold ${off ? "text-muted-foreground" : "text-live"}`}>{title}</b>
         <small className="mt-0.5 block text-detail leading-snug text-muted-foreground">{line}</small>
       </span>
       {!off && <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />}
@@ -351,7 +351,7 @@ export function Field({ label, hint, error, data, ...input }: { label: ReactNode
           {error}
         </em>
       ) : (
-        hint && <small className="mt-1.5 block text-[12.5px] leading-snug text-muted-foreground">{hint}</small>
+        hint && <small className="mt-1.5 block text-detail leading-snug text-muted-foreground">{hint}</small>
       )}
     </label>
   );
@@ -378,7 +378,7 @@ export function FieldRow({ label, value, onOverride, data }: { label: string; va
   return (
     <div data-field={data} className="flex min-h-[60px] items-center gap-3 border-t border-border py-2 first:border-t-0">
       <span className="min-w-0 flex-1">
-        <small className="block text-[12.5px] text-muted-foreground">{label}</small>
+        <small className="block text-detail text-muted-foreground">{label}</small>
         <b className="block text-row font-semibold leading-snug">{value}</b>
       </span>
       {onOverride && (
@@ -433,7 +433,7 @@ export function SwitchRow({ on, title, line, onChange, data, disabled }: { on: b
 export function History({ lines, emptyLine = "Nothing yet." }: { lines: DeskLine[]; emptyLine?: string }) {
   const after = useAfterDesk();
   const [busy, setBusy] = useState<string | null>(null);
-  if (!lines.length) return <p className="text-body-small text-muted-foreground">{emptyLine}</p>;
+  if (!lines.length) return <p className="text-detail text-muted-foreground">{emptyLine}</p>;
   return (
     <div data-history>
       {lines.map((l, i) => (
@@ -600,7 +600,7 @@ export function Stepper({ label, value, onChange, min = 0, max = 999, step = 1, 
       <button type="button" aria-label="Less" data-step="-1" onClick={() => set(value - step)} className="grid size-11 place-items-center rounded-[3px] bg-secondary">
         <Minus className="size-4" aria-hidden />
       </button>
-      <b data-value className="type-num w-14 text-center text-[22px]">
+      <b data-value className="type-num w-14 text-center text-num">
         {value > 0 && step < 1 ? `+${value}` : value}
       </b>
       <button type="button" aria-label="More" data-step="1" onClick={() => set(value + step)} className="grid size-11 place-items-center rounded-[3px] bg-secondary">

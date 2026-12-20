@@ -589,7 +589,7 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
                 )}
               </div>
               {!started || !seenPlays.length ? (
-                <p className="mx-4 mt-3 text-body-small leading-snug text-muted-foreground">Nothing yet: the plays come in here as the game reaches you.</p>
+                <p className="mx-4 mt-3 text-detail leading-snug text-muted-foreground">Nothing yet: the plays come in here as the game reaches you.</p>
               ) : sportId === "football" ? (
                 // Football's own: the yards first, then the type, under each drive (play-log.tsx; the user, 2026-12-06).
                 <FootballLog plays={seenPlays} sides={sides} league={league} scoresOnly={!all} live={!atEnd} />
@@ -606,7 +606,7 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
                   ))}
                 </ol>
               ) : (
-                <p className="mx-4 mt-3 text-body-small leading-snug text-muted-foreground">No score yet.{last?.text ? ` Latest: ${playWords(last.text)}` : ""}</p>
+                <p className="mx-4 mt-3 text-detail leading-snug text-muted-foreground">No score yet.{last?.text ? ` Latest: ${playWords(last.text)}` : ""}</p>
               )}
             </section>
             </>
@@ -848,7 +848,7 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
             onLive={goLive}
           />
         ) : away ? (
-          <p data-sport-held className="mx-4 mt-24 text-center text-body-small text-muted-foreground">
+          <p data-sport-held className="mx-4 mt-24 text-center text-detail text-muted-foreground">
             The game is held while you choose
           </p>
         ) : (
@@ -981,7 +981,7 @@ function BarDoor({ id, label, count, open, onOpen }: { id: string; label: string
       className="nd-press relative flex h-8 flex-none items-center gap-1 text-detail font-bold text-muted-foreground after:absolute after:-inset-x-1 after:-inset-y-1.5 after:content-['']"
     >
       {label}
-      {count > 0 && <span className="type-num text-row text-foreground">{count}</span>}
+      {count > 0 && <span className="type-num text-num-row text-foreground">{count}</span>}
       <ChevronRight className={`size-4 transition-transform ${open ? "rotate-90" : ""}`} aria-hidden />
     </button>
   );
@@ -1054,7 +1054,7 @@ function SyncSheet(p: {
       <div data-sport-sync-sheet className="flex flex-col gap-3 pb-1">
         {p.baseball ? (
           <div className="flex flex-col gap-1.5">
-            <p className="text-body-small text-muted-foreground">Pick the one coming up on your screen, then tap at its first pitch.</p>
+            <p className="text-detail text-muted-foreground">Pick the one coming up on your screen, then tap at its first pitch.</p>
             {[...halves]
               .reverse()
               .slice(0, 9)
@@ -1100,7 +1100,7 @@ function SyncSheet(p: {
                 inputMode="numeric"
                 placeholder="11:14"
                 aria-label="The clock on your screen"
-                className="type-num h-12 w-28 rounded-[4px] bg-card px-3 text-center text-[22px] outline-1 -outline-offset-1 outline-border"
+                className="type-num h-12 w-28 rounded-[4px] bg-card px-3 text-center text-num outline-1 -outline-offset-1 outline-border"
               />
               <button type="submit" data-sport-clock-set disabled={!/^\d{1,2}:\d{2}$/.test(text.trim())} className="h-12 flex-1 rounded-[4px] bg-plate text-body font-bold text-plate-foreground disabled:opacity-50">
                 I&rsquo;m here
@@ -1152,7 +1152,7 @@ function SyncSheet(p: {
           )}
         </div>
         )}
-        {p.hidden && p.clock?.mode !== "live" && !skipAsk && <p className="text-[12.5px] text-muted-foreground">Skip to live shows the score now, everywhere.</p>}
+        {p.hidden && p.clock?.mode !== "live" && !skipAsk && <p className="text-detail text-muted-foreground">Skip to live shows the score now, everywhere.</p>}
       </div>
     </Sheet>
   );
@@ -1524,12 +1524,12 @@ function YourGames({ league, event, sides, on, held, couchId, moment, beat, stam
               </span>
             </div>
             {held ? (
-              <p data-sport-card-held className="mt-1 text-body-small leading-snug text-muted-foreground">
+              <p data-sport-card-held className="mt-1 text-detail leading-snug text-muted-foreground">
                 {pick ? `Your call: ${pick.short}. ` : ""}Its table waits until the game&rsquo;s reached you.
               </p>
             ) : (
               g.you && (
-                <p className="mt-1 text-body-small text-muted-foreground">
+                <p className="mt-1 text-detail text-muted-foreground">
                   <b className="text-foreground">{ordinalOf(g.you.place)}</b> of {g.players}
                   {pick ? ` · your call: ${pick.short}` : ""}
                 </p>
@@ -1708,7 +1708,7 @@ function LiveChat(p: {
       />
       <ChatPane chat={chat} split={null} paused={p.paused} attrs={{ "data-sport-chat": true }}>
         {!items.length && (
-          <li data-sport-chat-empty className="px-1 pb-1 text-body-small leading-snug text-muted-foreground">
+          <li data-sport-chat-empty className="px-1 pb-1 text-detail leading-snug text-muted-foreground">
             {p.couchId ? "Your couch's messages and Reddit's game threads show here as the game reaches you." : "Reddit's game threads show here as the game reaches you."}
             {p.live && !subs.length && p.reddit?.subs[0] && !off && (
               <a

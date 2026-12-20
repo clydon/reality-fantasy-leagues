@@ -119,7 +119,7 @@ function WhichShow({ onPick }: { onPick: (p: Picked) => void }) {
               {shows.map((s) => (
                 <button key={s.id} type="button" data-new-show-here={s.id} onClick={() => setShowId(s.id)} className="nd-press flex min-h-[60px] w-full items-center gap-3 border-t border-border py-2 text-left first:border-t-0">
                   <span className="min-w-0 flex-1">
-                    <b className="block text-body font-semibold">{s.name}</b>
+                    <b className="block text-row font-semibold">{s.name}</b>
                     <small className="block text-detail text-muted-foreground">{[s.kind ? "A game" : "Not a game yet", s.season].filter(Boolean).join(" · ")}</small>
                   </span>
                   <ChevronRight className="size-5 text-muted-foreground" aria-hidden />
@@ -128,18 +128,18 @@ function WhichShow({ onPick }: { onPick: (p: Picked) => void }) {
             </>
           )}
           <p className="mt-4 text-detail font-semibold text-muted-foreground">TV listings</p>
-          {listings.data?.unavailable && <p className="text-body-small text-muted-foreground">TV listings aren&apos;t answering right now.</p>}
+          {listings.data?.unavailable && <p className="text-detail text-muted-foreground">TV listings aren&apos;t answering right now.</p>}
           {(listings.data?.hits ?? []).map((h) => (
             <button key={h.tvmazeId} type="button" disabled={busy} data-new-show-listing={h.tvmazeId} onClick={() => add({ listing: h.tvmazeId })} className="nd-press flex min-h-[60px] w-full items-center gap-3 border-t border-border py-2 text-left first:border-t-0 disabled:opacity-60">
               <Tv className="size-5 flex-none text-muted-foreground" aria-hidden />
               <span className="min-w-0 flex-1">
-                <b className="block text-body font-semibold">{h.name}</b>
+                <b className="block text-row font-semibold">{h.name}</b>
                 <small className="block text-detail text-muted-foreground">{[h.type, h.network, h.year].filter(Boolean).join(" · ")}</small>
               </span>
               <Plus className="size-5 text-muted-foreground" aria-hidden />
             </button>
           ))}
-          {listings.data && !listings.data.hits.length && !listings.data.unavailable && <p className="text-body-small text-muted-foreground">Nothing in the listings by that name.</p>}
+          {listings.data && !listings.data.hits.length && !listings.data.unavailable && <p className="text-detail text-muted-foreground">Nothing in the listings by that name.</p>}
           <button type="button" disabled={busy} data-new-show-name onClick={() => add({ name: q.trim() })} className="nd-press mt-3 flex min-h-[56px] w-full items-center gap-3 rounded-[3px] bg-card px-3 text-left disabled:opacity-60">
             <Plus className="size-5 flex-none" aria-hidden />
             <span className="min-w-0 flex-1">
@@ -185,12 +185,12 @@ function SeasonsOf({ showId, onBack, onPick }: { showId: string; onBack: () => v
         <div aria-busy className="h-32 animate-pulse rounded-[4px] bg-card" />
       ) : (
         <>
-          <p className="mb-2 text-body-small leading-snug text-muted-foreground">{s.setUp ? "A game already: a new season starts as last season's rulebook." : "Not a game yet: pick the season to set up."}</p>
+          <p className="mb-2 text-detail leading-snug text-muted-foreground">{s.setUp ? "A game already: a new season starts as last season's rulebook." : "Not a game yet: pick the season to set up."}</p>
           {s.seasons.map((x) =>
             s.setUp ? (
               <button key={x.id} type="button" data-new-show-season={x.id} disabled={!x.rulebookId} onClick={() => x.rulebookId && nav.push(paths.deskItem("rulebook", x.rulebookId))} className="nd-press flex min-h-[60px] w-full items-center gap-3 border-t border-border py-2 text-left first:border-t-0">
                 <span className="min-w-0 flex-1">
-                  <b className="block text-body font-semibold">{x.name}</b>
+                  <b className="block text-row font-semibold">{x.name}</b>
                   <small className="block text-detail text-muted-foreground">{x.rulebookId ? "Its rulebook" : "No rulebook of its own"}</small>
                 </span>
                 <ChevronRight className="size-5 text-muted-foreground" aria-hidden />
@@ -198,7 +198,7 @@ function SeasonsOf({ showId, onBack, onPick }: { showId: string; onBack: () => v
             ) : (
               <button key={x.id} type="button" data-new-show-season={x.id} onClick={() => onPick({ seasonId: x.id, showId, label: x.name, kind: (s.kind as RulebookKind | null) ?? null })} className="nd-press flex min-h-[60px] w-full items-center gap-3 border-t border-border py-2 text-left first:border-t-0">
                 <span className="min-w-0 flex-1">
-                  <b className="block text-body font-semibold">{x.name}</b>
+                  <b className="block text-row font-semibold">{x.name}</b>
                   <small className="block text-detail text-muted-foreground">{x.status ?? "upcoming"} · set it up</small>
                 </span>
                 <ChevronRight className="size-5 text-muted-foreground" aria-hidden />

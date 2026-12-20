@@ -179,7 +179,7 @@ export function LeagueChat({ league, name, lnow }: { league: string; name: strin
   if (!couch && home) {
     return (
       <div data-league-chat-solo className="pt-6">
-        <p className="text-row leading-snug">Chat is for a couch: your friends talking about {name}.</p>
+        <p className="type-body ">Chat is for a couch: your friends talking about {name}.</p>
         <p className="mt-1 flex gap-4">
           <button type="button" onClick={() => openCouchSheet({ kind: "new" })} className="nd-press inline-flex h-11 items-center font-semibold underline underline-offset-[3px] focus-visible:outline-2 focus-visible:outline-foreground">
             Start a couch

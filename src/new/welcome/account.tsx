@@ -159,7 +159,7 @@ export function CheckEmail({ email, line }: { email: string; line: string }) {
   return (
     <div className="flex items-start gap-3 rounded-[4px] bg-card p-3.5" data-check-email role="status">
       <MailCheck className="mt-0.5 size-6 flex-none text-good" aria-hidden />
-      <p className="text-row leading-snug">
+      <p className="type-body ">
         Check <b className="break-all">{email}</b> for a link to confirm it. {line}
       </p>
     </div>

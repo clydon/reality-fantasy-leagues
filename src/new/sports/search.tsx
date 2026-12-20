@@ -384,7 +384,7 @@ export function SportsRows({ ranked, onOpen, pick, loading, failed, retry }: { r
   const any = teams.length || ranked.folded.length || ranked.leagues.length || ranked.tours.length;
   if (failed)
     return (
-      <p data-sports-failed className="mt-5 flex items-center gap-2 text-body-small text-muted-foreground">
+      <p data-sports-failed className="mt-5 flex items-center gap-2 text-detail text-muted-foreground">
         Teams didn’t load.
         <button type="button" onClick={retry} className="nd-press min-h-11 font-semibold text-foreground underline underline-offset-[3px]">
           Try again
@@ -393,7 +393,7 @@ export function SportsRows({ ranked, onOpen, pick, loading, failed, retry }: { r
     );
   if (!any)
     return loading ? (
-      <p data-sports-looking aria-live="polite" className="mt-5 flex min-h-11 items-center text-body-small text-muted-foreground">
+      <p data-sports-looking aria-live="polite" className="mt-5 flex min-h-11 items-center text-detail text-muted-foreground">
         Looking for teams…
       </p>
     ) : null;

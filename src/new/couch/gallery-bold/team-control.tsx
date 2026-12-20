@@ -325,7 +325,7 @@ export function TeamControl({ spec, pool, couch, person, people, apply, test, on
           )}
         </div>
       ) : (
-        <p data-team-ways-one className="mt-5 text-row leading-snug">
+        <p data-team-ways-one className="mt-5 type-body ">
           <b className="font-semibold">They all count</b>
           <span className="text-muted-foreground"> · nothing to do each week</span>
         </p>

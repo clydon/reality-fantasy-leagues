@@ -115,7 +115,7 @@ export function OpenRow({ title, line, onClick, data, start }: { title: ReactNod
     <button type="button" data-open-row={data ?? ""} onClick={onClick} className="nd-press flex min-h-[60px] w-full items-center gap-3 border-b border-border py-2 text-left">
       {start}
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-body font-semibold">{title}</span>
+        <span className="block truncate text-row font-semibold">{title}</span>
         {line && <span className="mt-[3px] block truncate text-detail text-muted-foreground">{line}</span>}
       </span>
       <ChevronRight className="size-4 flex-none text-muted-foreground" aria-hidden />
@@ -147,7 +147,7 @@ export function GameRow({ g, league, onClick }: { g: TeamGame; league: string; o
         </span>
         <TeamMark abbr={g.opponent?.abbreviation ?? g.opponent?.short.slice(0, 3)} color={g.opponent?.color} size="sm" team={g.opponent && teamKeyOf(league, g.opponent.id)} />
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-body font-semibold">
+          <span className="block truncate text-row font-semibold">
             {g.home === false ? "at" : "vs"} {g.opponent?.short ?? "To be decided"}
           </span>
           {g.note && <span className="mt-0.5 block truncate text-detail text-muted-foreground">{g.note}</span>}
@@ -182,7 +182,7 @@ export function WeekRow({ g, onClick, showLeague }: { g: WeekRowGame; onClick: (
           <span className="block truncate text-row font-semibold">
             {a.short} at {b.short}
           </span>
-          <span className="mt-0.5 block truncate text-[12.5px] text-muted-foreground">
+          <span className="mt-0.5 block truncate text-detail text-muted-foreground">
             {[showLeague ? g.leagueName : null, s.started ? s.when : g.at ? clockOf(g.at) : "Time to be set", g.note].filter(Boolean).join(" · ")}
           </span>
         </span>

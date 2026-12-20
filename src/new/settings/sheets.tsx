@@ -246,7 +246,7 @@ export function ProfileSheet({ open, onOpenChange }: { open: boolean; onOpenChan
         <div className="flex items-center gap-2.5">
           <FaceTile id={me.id} name={shownName} colour={colour} pick={trying} size={30} round={7} />
           <FaceTile id={me.id} name={shownName} colour={colour} pick={trying} size={46} round={4} />
-          <span className="min-w-0 flex-1 text-body-small leading-snug text-muted-foreground">{p.picture != null ? "How your couch sees you. Your picture goes." : "How your couch sees you"}</span>
+          <span className="min-w-0 flex-1 text-detail leading-snug text-muted-foreground">{p.picture != null ? "How your couch sees you. Your picture goes." : "How your couch sees you"}</span>
         </div>
         <div className="grid grid-cols-2 gap-2">
           <Btn className="h-11" data-face-keep onClick={() => setTrying(undefined)}>

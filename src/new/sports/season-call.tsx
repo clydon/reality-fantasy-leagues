@@ -94,7 +94,7 @@ export function SeasonCallRow(p: {
         <span className="min-w-0">
           <span className="block text-detail text-muted-foreground">{st.settled && p.told ? "You called" : "Your season call"}</span>
           {/* Hidden: the wins called over the games left, never a record (the record it was made at is a result). */}
-          <span data-season-called className="type-num text-[22px] leading-none">{p.told ? recordWords(st.called) : `${p.call.wins} of ${st.count}`}</span>
+          <span data-season-called className="type-num text-num leading-none">{p.told ? recordWords(st.called) : `${p.call.wins} of ${st.count}`}</span>
         </span>
         {st.settled && p.told ? (
           <span data-season-verdict className="type-caption flex-none text-[19px] italic leading-tight tracking-[0.01em]">
@@ -142,7 +142,7 @@ export function SeasonCallSheet(p: { open: boolean; onOpenChange: (o: boolean) =
           <TeamMark abbr={p.team.abbreviation ?? p.team.short.slice(0, 3)} color={p.team.color} size="xs" team={teamKeyOf(p.league, p.team.id)} />
           <span className="text-row font-semibold">
             {p.team.short}
-            {p.record ? <span className="type-num ml-1.5 text-body">{recordWords(rec)}</span> : null}
+            {p.record ? <span className="type-num ml-1.5 text-num-row">{recordWords(rec)}</span> : null}
           </span>
           <span className="text-detail text-muted-foreground">· {p.left} {p.left === 1 ? "game" : "games"} left</span>
         </div>

@@ -335,7 +335,7 @@ export function WaiverRule({ seasonId, couchId, g }: { seasonId: string; couchId
   return (
     <div data-waiver-rule data-bs-plate={p ? p.phase : "none"} className="pb-2">
       <Caption>This week</Caption>
-      <p className="text-row leading-snug">{now}</p>
+      <p className="type-body ">{now}</p>
       {!p && !g.over && (
         <Btn data-bs-open wide className="mt-2.5" onClick={() => setOpening(true)}>
           Open a waiver window
@@ -353,7 +353,7 @@ export function WaiverRule({ seasonId, couchId, g }: { seasonId: string; couchId
             )}
           </div>
           {g.run.moves === null ? (
-            <p className="text-body-small text-muted-foreground">Reveal Episode {g.run.episode} to see who got who.</p>
+            <p className="text-detail text-muted-foreground">Reveal Episode {g.run.episode} to see who got who.</p>
           ) : g.run.moves.length ? (
             <ul className="flex flex-col">
               {g.run.moves.map((m, i) => (
@@ -367,7 +367,7 @@ export function WaiverRule({ seasonId, couchId, g }: { seasonId: string; couchId
               ))}
             </ul>
           ) : (
-            <p className="text-body-small text-muted-foreground">Nobody moved.</p>
+            <p className="text-detail text-muted-foreground">Nobody moved.</p>
           )}
         </div>
       )}
@@ -377,7 +377,7 @@ export function WaiverRule({ seasonId, couchId, g }: { seasonId: string; couchId
         <WaiverSettings seasonId={seasonId} couchId={couchId} g={g} onUndo={undoBatch} />
       ) : (
         <div data-bs-feel-read className="rounded-[4px] bg-secondary px-3 py-2.5">
-          <b className="block text-body font-semibold leading-tight">{g.recommended ? cap(g.feel) : "Customized"}</b>
+          <b className="block text-row font-semibold leading-tight">{g.recommended ? cap(g.feel) : "Customized"}</b>
           <span className="mt-1 block text-body-small leading-snug">{waiverRuleValue(g)}</span>
           <small className="mt-1 block text-detail text-muted-foreground">The Commissioner&apos;s to change</small>
         </div>
@@ -547,7 +547,7 @@ function WaiverSettings({ seasonId, couchId, g, onUndo }: { seasonId: string; co
           ))}
         </div>
       )}
-      <p className="text-body-small leading-snug text-muted-foreground">Pick a feel. It sets everything under it; your players see it in How it works.</p>
+      <p className="text-detail leading-snug text-muted-foreground">Pick a feel. It sets everything under it; your players see it in How it works.</p>
       {g.feels.map((f) => {
         const on = g.recommended && g.feel === f.key;
         return (
@@ -667,7 +667,7 @@ export function Stepper({ title, line, value, onStep, disabled, atMin, atMax }: 
         <button type="button" aria-label="Fewer" disabled={disabled || atMin} onClick={() => onStep(-1)} className="grid size-11 place-items-center rounded-[3px] bg-card text-[20px] font-bold disabled:opacity-40">
           −
         </button>
-        <b className="type-num w-11 text-center text-[22px]">{value}</b>
+        <b className="type-num w-11 text-center text-num">{value}</b>
         <button type="button" aria-label="More" disabled={disabled || atMax} onClick={() => onStep(1)} className="grid size-11 place-items-center rounded-[3px] bg-card text-[20px] font-bold disabled:opacity-40">
           +
         </button>

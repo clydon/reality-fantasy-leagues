@@ -117,7 +117,7 @@ export function PlanPlates({ plans, me }: { plans: WatchPlan[]; me: string }) {
         return (
           <div key={p.id} data-plan={p.id} data-plan-you={p.you ?? "none"} className="flex min-h-[86px] items-stretch overflow-hidden rounded-[3px] bg-plate text-plate-foreground shadow-plate">
             <button type="button" data-plan-open onClick={() => openPlan({ kind: "plan", planId: p.id })} className="nd-press flex min-w-0 flex-1 flex-col items-start gap-1 py-3 pl-3.5 pr-2 text-left">
-              <span className="type-caption bg-plate-foreground py-[3px] pl-2 pr-3.5 text-badge tracking-[0.06em] text-plate [clip-path:polygon(0_0,100%_0,calc(100%_-_7px)_100%,0_100%)]">
+              <span className="type-kicker bg-plate-foreground py-[3px] pl-2 pr-3.5 text-plate [clip-path:polygon(0_0,100%_0,calc(100%_-_7px)_100%,0_100%)]">
                 Watch along
               </span>
               <b className="text-[17px] leading-tight">
@@ -260,7 +260,7 @@ function NewPlanSheet({ target, onOpenChange }: { target: { seasonId: string; co
           <div aria-busy className="h-64 animate-pulse rounded-[4px] bg-secondary" />
         ) : o.blocked ? (
           <>
-            <p data-plan-blocked className="text-row leading-snug text-muted-foreground">
+            <p data-plan-blocked className="type-body text-muted-foreground">
               {o.blocked}.
             </p>
             {!o.people.length && (
@@ -350,7 +350,7 @@ function PlanForm({ o, episode: asked }: { o: PlanOptions; episode: number | nul
       )}
       {existing ? (
         <div className="mt-4 flex flex-col gap-2.5" data-plan-existing={existing.id}>
-          <p className="text-row leading-snug text-muted-foreground">
+          <p className="type-body text-muted-foreground">
             There&rsquo;s a watch along for Episode {e.number} already. {existing.you === "host" || existing.you === "in" ? "You're in." : "Say you're in, and you're on it."}
           </p>
           <PlanPlates plans={[existing]} me={me} />
@@ -553,7 +553,7 @@ function PlanSheet({ planId, onOpenChange }: { planId: string | null; onOpenChan
           <div className="relative isolate mb-3 flex h-[150px] flex-col items-start justify-end gap-1 overflow-hidden rounded-[4px] p-3.5 text-white">
             <ShowArt seasonId={`plan-${p.seasonId}`} artUrl={p.artUrl} name={p.name} className="absolute inset-0 -z-[2] size-full" />
             <span aria-hidden className="absolute inset-0 -z-[1] bg-[linear-gradient(180deg,rgba(16,14,21,.1),rgba(16,14,21,.88))]" />
-            <span className="type-caption bg-good py-[3px] pl-2 pr-4 text-badge tracking-[0.06em] text-good-foreground [clip-path:polygon(0_0,100%_0,calc(100%_-_8px)_100%,0_100%)]">
+            <span className="type-kicker bg-good py-[3px] pl-2 pr-4 text-good-foreground [clip-path:polygon(0_0,100%_0,calc(100%_-_8px)_100%,0_100%)]">
               {howWords(p.how)}
             </span>
             <b className="type-caption text-[30px] leading-none">{airTime(at)}</b>

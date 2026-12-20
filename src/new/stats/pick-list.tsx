@@ -53,11 +53,11 @@ export function PlainPickList({ rows, first, picked, onToggle, line, restLabel }
           {/* The face plate, as the numbers' list has it: no list of people is names alone (the user, 2026-12-04). */}
           <Face src={r.photo} name={r.short || r.name} out={!!r.out} className="size-9 flex-none rounded-[6px] bg-secondary" />
           <span className="min-w-0 flex-1">
-            <b className="block truncate text-body font-bold">
+            <b className="block truncate text-row font-bold">
             {r.name}
             {r.number ? <span className="type-num ml-1.5 font-normal text-muted-foreground">#{r.number}</span> : null}
           </b>
-            {(r.sub || r.out) && <small className="text-[12.5px] text-muted-foreground">{[r.sub, r.out].filter(Boolean).join(" · ")}</small>}
+            {(r.sub || r.out) && <small className="text-detail text-muted-foreground">{[r.sub, r.out].filter(Boolean).join(" · ")}</small>}
           </span>
           <i aria-hidden className={`grid size-7 flex-none place-items-center rounded-full ${on ? "bg-foreground text-background" : "shadow-[inset_0_0_0_2px_var(--edge)]"}`}>{on && <Check className="size-4 stroke-[3]" />}</i>
         </button>
@@ -125,18 +125,18 @@ export function PlayerRow({
       <button type="button" data-open-row={r.id} onClick={onOpen} aria-label={`${r.name}${r.sub ? `, ${r.sub}` : ""}${col ? `, ${shown(col, value)} ${col.label.toLowerCase()}` : ""}. Open`} className="nd-press grid min-h-16 min-w-0 flex-1 grid-cols-[36px_1fr_auto] items-center gap-2.5 text-left">
         <Face src={r.photo} name={r.short} out={!!why} className="size-9 rounded-[6px] bg-secondary" />
         <span className="min-w-0 py-2">
-          <b className="block truncate text-body font-bold">
+          <b className="block truncate text-row font-bold">
             {r.name}
             {r.number ? <span className="type-num ml-1.5 font-normal text-muted-foreground">#{r.number}</span> : null}
           </b>
-          <small className="mt-0.5 flex min-w-0 items-center gap-[5px] text-[12.5px] text-muted-foreground">
+          <small className="mt-0.5 flex min-w-0 items-center gap-[5px] text-detail text-muted-foreground">
             <RowTag row={r} sport={sport} />
             <span className="truncate">{[r.sub, r.tag?.name, why].filter(Boolean).join(" · ")}</span>
           </small>
         </span>
         {col && (
           <span className="text-right">
-            <b className={`type-num block text-[26px] ${value ? "" : "text-muted-foreground"}`}>{shown(col, value)}</b>
+            <b className={`type-num block text-num-lead ${value ? "" : "text-muted-foreground"}`}>{shown(col, value)}</b>
             {(unit ? col.short : how) && <small className="mt-0.5 block text-badge text-muted-foreground">{unit ? col.short : how}</small>}
           </span>
         )}

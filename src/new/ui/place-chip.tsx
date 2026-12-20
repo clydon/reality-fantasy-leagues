@@ -13,13 +13,13 @@ export function PlaceChip({ form, tone = "ink", roll = false }: { form: string |
   const ink = tone === "good" ? "text-good" : "text-foreground";
   if (!m)
     return (
-      <b aria-hidden data-place-chip={form} className={`type-num block min-w-11 whitespace-nowrap text-right text-[20px] leading-none ${form === "Out" ? "text-muted-foreground" : ink} ${roll ? "count-roll" : ""}`}>
+      <b aria-hidden data-place-chip={form} className={`type-num block min-w-11 whitespace-nowrap text-right text-num leading-none ${form === "Out" ? "text-muted-foreground" : ink} ${roll ? "count-roll" : ""}`}>
         {form}
       </b>
     );
   return (
     <span aria-hidden data-place-chip={form} className="flex min-w-11 items-baseline justify-end gap-1 whitespace-nowrap">
-      <b className={`type-num text-[24px] leading-none ${ink} ${roll ? "count-roll" : ""}`}>
+      <b className={`type-num text-num leading-none ${ink} ${roll ? "count-roll" : ""}`}>
         {m[1]}
         {m[2] ?? ""}
       </b>

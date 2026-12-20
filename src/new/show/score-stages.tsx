@@ -206,9 +206,9 @@ function SaveTime({ at, max, marks, onSet }: { at: number; max: number; marks: {
   const shown = marks.map((m, i) => ({ ...m, label: !marks.slice(i + 1).some((x) => Math.abs(x.at - m.at) / Math.max(1, max) < 0.16) }));
   return (
     <div data-save-time>
-      <div className="flex min-h-10 items-center gap-2 text-[13.5px] text-muted-foreground">
+      <div className="flex min-h-10 items-center gap-2 text-detail text-muted-foreground">
         <span>Saves at</span>
-        <b data-save-at className="type-num text-[20px] text-foreground">{runtimeText(at)}</b>
+        <b data-save-at className="type-num text-num text-foreground">{runtimeText(at)}</b>
         <span>{at === max ? "when you started" : "as you set it"}</span>
         <button type="button" data-save-change aria-expanded={open} onClick={() => setOpen((o) => !o)} className="nd-press relative ml-auto h-8 flex-none rounded-full bg-secondary px-3 text-[13.5px] font-bold text-foreground before:absolute before:-inset-1.5 before:content-['']">
           {open ? "Done" : "Change"}
@@ -464,7 +464,7 @@ function OneStage({ on, sc, stage, add, startedAt, results, act, onClose }: { on
   let body: React.ReactNode;
   let foot: React.ReactNode = null;
   const saveTime = <SaveTime at={saveAt} max={startedAt} marks={marks} onSet={setSaveAt} />;
-  const hint = (t: string) => <p className="mt-2 text-[12.5px] text-muted-foreground">{t}</p>;
+  const hint = (t: string) => <p className="mt-2 text-detail text-muted-foreground">{t}</p>;
   const two = (go: React.ReactNode, no: React.ReactNode) => <div className="grid grid-cols-2 gap-2">{go}{no}</div>;
   const pair = (l: React.ReactNode, r: React.ReactNode) => <div className="grid grid-cols-2 gap-[3px]">{l}{r}</div>;
   const goBtn = (label: string, onClick: () => void, disabled = false, data = "go") => (
@@ -534,7 +534,7 @@ function OneStage({ on, sc, stage, add, startedAt, results, act, onClose }: { on
     body = (
       <div className="flex flex-col gap-2.5">
         {saveTime}
-        <p data-stage-ask={mode ?? "first"} className="text-[13.5px] text-muted-foreground">{q}</p>
+        <p data-stage-ask={mode ?? "first"} className="text-detail text-muted-foreground">{q}</p>
         {groupTiles ? (
           <div className="grid grid-cols-3 gap-2" data-stage-groups>
             {sc.groups.map((g) => {
@@ -678,7 +678,7 @@ function OtherSheet({ on, sc, startedAt, results, act, onClose }: { on: boolean;
             </button>
           </li>
         </ul>
-        <p className="mt-3 text-[12.5px] text-muted-foreground">Nothing here is covered. Say who; it&apos;s checked against the results quietly.</p>
+        <p className="mt-3 text-detail text-muted-foreground">Nothing here is covered. Say who; it&apos;s checked against the results quietly.</p>
       </Sheet>
     );
   const many = kind.type === "any" || kind.type === "count";

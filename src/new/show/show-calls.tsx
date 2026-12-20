@@ -331,7 +331,7 @@ export function MakeCallSheet({ open, onClose, read, sc, episode, at, onStart, o
               <li key={x.id} className="border-t border-border/70 first:border-t-0">
                 <button type="button" data-call-row={x.id} onClick={() => setPicked(x.id)} className={`nd-press flex min-h-[60px] w-full items-center gap-3 px-3.5 py-2.5 text-left ${FOCUS}`}>
                   <span className="min-w-0 flex-1">
-                    <b className="block text-[15.5px] font-bold leading-snug">{x.question}</b>
+                    <b className="block text-row font-bold leading-snug">{x.question}</b>
                     {x.usual != null && (
                       <span aria-hidden className="mt-1.5 block h-1 rounded-full bg-background">
                         <span className="block h-1 rounded-full bg-muted-foreground" style={{ width: `${Math.max(3, Math.round((Math.log10(x.usual + 1) / Math.log10(most + 1)) * 100))}%` }} />
@@ -388,7 +388,7 @@ export function MakeCallSheet({ open, onClose, read, sc, episode, at, onStart, o
                 {/* The one thing to fill in: it takes the focus when it's empty (PFD's check). */}
                 <input data-call-question autoFocus={!k.question} value={k.question} maxLength={120} onChange={(e) => set({ question: e.target.value })} placeholder={k.own === "ou" ? "The endurance challenge lasts" : k.own === "people" ? "Who cries first?" : "Does someone cry?"} aria-label="Your question" className="h-full min-w-0 flex-1 bg-transparent text-body outline-none placeholder:text-muted-foreground" />
               </label>
-              {k.said && <span data-call-said className="mt-2 block text-[13.5px] font-medium leading-snug text-muted-foreground">From your words: &ldquo;{k.said}&rdquo;</span>}
+              {k.said && <span data-call-said className="mt-2 block text-detail font-medium leading-snug text-muted-foreground">From your words: &ldquo;{k.said}&rdquo;</span>}
               <div className="mt-[22px]">
                 <PartLabel>Answered with</PartLabel>
                 <Seg<OwnKind>
@@ -701,7 +701,7 @@ export function ShowCallCard({ v, sc, at, acts, busy, fold }: { v: CallView; sc:
       )}
       {v.canCarry && (
         <div data-call-carry className="mt-2.5 flex flex-wrap items-center gap-2 border-t border-border pt-2.5">
-          <p className="min-w-0 flex-[1_1_160px] text-[13.5px] text-muted-foreground">
+          <p className="min-w-0 flex-[1_1_160px] text-detail text-muted-foreground">
             <b className="block text-row text-foreground">Not shown this episode</b>
             Carry it to the next one, everyone&rsquo;s calls kept?
           </p>
@@ -858,7 +858,7 @@ export function CallsBeforeSheet({ open, onClose, seasonId, couchId, n, title, b
         {calls.map((v) => (
           <ShowCallCard key={v.id} v={v} sc={before.sc} at={null} acts={acts} busy={busy} />
         ))}
-        <p className="mt-1 text-body-small leading-snug text-muted-foreground">
+        <p className="mt-1 text-detail leading-snug text-muted-foreground">
           Answer them now, before you start. Or start watching in the live view and each one meets you at its moment, with the same time
           everyone had. How each went stays covered until you reach it.
         </p>

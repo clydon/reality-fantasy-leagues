@@ -108,7 +108,7 @@ export function LeagueStandings({ league, name, lnow, compact = false, heading =
     return (
       <>
       {heading && <SportsLabel>Standings</SportsLabel>}
-      <p data-standings-failed className="mt-6 flex items-center gap-2 text-body-small text-muted-foreground">
+      <p data-standings-failed className="mt-6 flex items-center gap-2 text-detail text-muted-foreground">
         Standings didn&rsquo;t load.
         <button type="button" onClick={() => void q.refetch()} className="nd-press inline-flex h-11 items-center font-semibold text-foreground underline underline-offset-[3px] focus-visible:outline-2 focus-visible:outline-foreground">
           Try again
@@ -160,7 +160,7 @@ export function LeagueStandings({ league, name, lnow, compact = false, heading =
         <section data-standings-hidden className="mt-1">
           <SportsLabel>{groups[0].name}</SportsLabel>
           <div className="rounded-[4px] bg-card px-3.5 py-3.5">
-            <p className="text-row leading-snug">
+            <p className="type-body ">
               {heldGames.length
                 ? heldLine(heldGames, "The standings")
                 : `You’re watching ${recordingName ?? "a game"} as if live. The standings would give it away.`}
@@ -327,7 +327,7 @@ function Row(p: {
         style={{ gridTemplateColumns: p.grid }}
       >
         {/* The group's first in bold foreground, never yellow (yellow is a move: the One Chyron Rule). */}
-        <span className={`type-num flex items-center justify-center gap-1 text-row ${p.first ? "font-bold text-foreground" : "text-muted-foreground"}`}>
+        <span className={`type-num flex items-center justify-center gap-1 text-num-row ${p.first ? "font-bold text-foreground" : "text-muted-foreground"}`}>
           {p.notes && (e.note ? <Swatch color={e.note.color} /> : <i className="size-2 flex-none" aria-hidden />)}
           {place ?? ""}
         </span>
@@ -335,7 +335,7 @@ function Row(p: {
         {/* The name alone on its line (the user's call on the story: a face beside it cut it to "Cow…"); the couch's faces and what
             qualifies the team on the line under it. */}
         <span className="min-w-0 py-1">
-          <span className={`block truncate text-body font-bold ${out ? "text-muted-foreground" : ""}`}>{e.short}</span>
+          <span className={`block truncate text-row font-bold ${out ? "text-muted-foreground" : ""}`}>{e.short}</span>
           {(fans.length > 0 || under) && (
             <span className="mt-1 flex min-w-0 items-center gap-2">
               {fans.length > 0 && <Faces marks={fans.map((f) => ({ userId: f.id, name: f.name, you: f.id === p.meId }))} size={18} max={3} ground={yours ? "var(--secondary)" : "var(--background)"} />}
@@ -387,7 +387,7 @@ function TeamList({ league, name, fansOf, meId }: { league: string; name: string
   if (q.isLoading) return <Skeleton />;
   if (!teams.length)
     return (
-      <p data-standings-none className="mt-6 text-body-small leading-snug text-muted-foreground">
+      <p data-standings-none className="mt-6 text-detail leading-snug text-muted-foreground">
         ESPN lists no teams for {name} yet.
       </p>
     );
@@ -459,12 +459,12 @@ export function PlayoffPicture({ league, name }: { league: string; name: string 
   }, [league, s, byTeam, meId]);
   if (!known || q.isLoading) return <Skeleton />;
   if (q.isError || !parts.length)
-    return <p data-picture-none className="mt-6 text-body-small text-muted-foreground">{q.isError ? "The playoff picture didn\u2019t load." : `No playoff picture for ${name} yet.`}</p>;
+    return <p data-picture-none className="mt-6 text-detail text-muted-foreground">{q.isError ? "The playoff picture didn\u2019t load." : `No playoff picture for ${name} yet.`}</p>;
   if (held)
     return (
       <section data-picture-hidden className="mt-4">
         <div className="rounded-[4px] bg-card px-3.5 py-3.5">
-          <p className="text-row leading-snug">{heldGames.length ? heldLine(heldGames, "The playoff picture") : "You’re watching a game as if live. The playoff picture would give it away."}</p>
+          <p className="type-body ">{heldGames.length ? heldLine(heldGames, "The playoff picture") : "You’re watching a game as if live. The playoff picture would give it away."}</p>
           <button
             type="button"
             data-show-standings
@@ -492,10 +492,10 @@ export function PlayoffPicture({ league, name }: { league: string; name: string 
           onClick={() => openSports({ kind: "team", league, team: r.e.team })}
           className="nd-press grid min-h-14 w-full grid-cols-[26px_30px_minmax(0,1fr)_auto] items-center gap-x-2.5 rounded-[3px] px-2 py-1.5 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground"
         >
-          <span className={`type-num text-center text-[19px] leading-none ${what === "in" ? "text-foreground" : "text-muted-foreground"}`}>{what === "in" ? r.seed : ""}</span>
+          <span className={`type-num text-center text-num leading-none ${what === "in" ? "text-foreground" : "text-muted-foreground"}`}>{what === "in" ? r.seed : ""}</span>
           <TeamMark abbr={r.e.abbreviation ?? r.e.short.slice(0, 3)} color={r.e.color} size="sm" team={teamKeyOf(league, r.e.team)} />
           <span className="min-w-0">
-            <span className={`block truncate text-body font-bold ${what === "out" ? "text-muted-foreground" : ""}`}>{r.e.short}</span>
+            <span className={`block truncate text-row font-bold ${what === "out" ? "text-muted-foreground" : ""}`}>{r.e.short}</span>
             {(under || back || fans.length > 0) && (
               <span className="mt-1 flex min-w-0 items-center gap-2">
                 {fans.length > 0 && <Faces marks={fans.map((f) => ({ userId: f.id, name: f.name, you: f.id === meId }))} size={18} max={3} ground={yours ? "var(--secondary)" : "var(--background)"} />}
@@ -505,7 +505,7 @@ export function PlayoffPicture({ league, name }: { league: string; name: string 
               </span>
             )}
           </span>
-          <span className="type-num text-right text-row text-muted-foreground">{r.e.record ?? ""}</span>
+          <span className="type-num text-right text-num-row text-muted-foreground">{r.e.record ?? ""}</span>
         </button>
       </li>
     );
@@ -519,7 +519,7 @@ export function PlayoffPicture({ league, name }: { league: string; name: string 
     );
   return (
     <div data-picture className="pb-4">
-      <p className="mt-4 text-body-small text-muted-foreground">If the season ended today</p>
+      <p className="mt-4 text-detail text-muted-foreground">If the season ended today</p>
       {parts.map((p) => (
         <section key={p.id} data-picture-part={p.id} className="mt-2">
           <SportsLabel>{p.name}</SportsLabel>

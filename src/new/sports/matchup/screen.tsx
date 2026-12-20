@@ -65,7 +65,7 @@ function QuietRow({ title, line, onClick, data }: { title: string; line: string;
     <button type="button" data-matchup-quiet={data} onClick={onClick} className="nd-press flex min-h-[56px] w-full items-center gap-3 border-b border-border px-4 py-2 text-left">
       <Play className="size-5 flex-none text-muted-foreground" aria-hidden />
       <span className="min-w-0 flex-1">
-        <b className="block text-body font-semibold">{title}</b>
+        <b className="block text-row font-semibold">{title}</b>
         <span className="block truncate text-body-small text-muted-foreground">{line}</span>
       </span>
       <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
@@ -95,7 +95,7 @@ export function MatchupScreen({ league, event }: { league: string; event: string
       <div data-matchup-screen={event} aria-busy={!m.missing}>
         <TopBar league={m.leagueName} week={m.week} onBack={back} />
         {m.missing ? (
-          <p className="px-4 pt-10 text-center text-body-small text-muted-foreground">That game isn&rsquo;t on the schedule.</p>
+          <p className="px-4 pt-10 text-center text-detail text-muted-foreground">That game isn&rsquo;t on the schedule.</p>
         ) : (
           // A wordless hold of the hero's place until the game is read (a first view never guesses: grandma-clear-actions).
           <div className="mx-4 mt-3 h-[196px] animate-pulse rounded-[4px] bg-secondary" />

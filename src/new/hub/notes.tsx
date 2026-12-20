@@ -186,14 +186,14 @@ function NotesSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (open
     <Sheet open={open} onOpenChange={onOpenChange} title="Notifications" subtitle={!data ? "…" : !fresh.length && list.length ? "Nothing new" : undefined}>
       <div data-notes-sheet>
         {data && !list.length && (
-          <p className="py-8 text-center text-body-small leading-snug text-muted-foreground" data-notes-empty>
+          <p className="py-8 text-center text-detail leading-snug text-muted-foreground" data-notes-empty>
             Nothing yet. Reminders, results and your couch&rsquo;s activity land here.
           </p>
         )}
         <Band label="New" notes={fresh} now={now} fresh onGo={go} />
         <Band label="Earlier" notes={earlier} now={now} fresh={false} onGo={go} />
         {notes.isError && (
-          <p className="py-6 text-center text-body-small text-muted-foreground">
+          <p className="py-6 text-center text-detail text-muted-foreground">
             Couldn&rsquo;t load them.{" "}
             <button type="button" className="font-bold text-foreground underline underline-offset-4" onClick={() => void notes.refetch()}>
               Try again

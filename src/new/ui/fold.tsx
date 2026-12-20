@@ -319,7 +319,7 @@ function FoldLine({ mark, name, fact, place, right, said, open = false, onOpen }
       {mark}
       <span className="min-w-0 flex-1">
         <b className="block truncate text-row font-bold leading-tight">{name}</b>
-        {text && <small data-fold-fact className="block truncate text-[12.5px] text-muted-foreground">{text}</small>}
+        {text && <small data-fold-fact className="block truncate text-detail text-muted-foreground">{text}</small>}
       </span>
       <span className="flex flex-none items-center gap-1 text-right">
         {said?.chip ? (
@@ -328,7 +328,7 @@ function FoldLine({ mark, name, fact, place, right, said, open = false, onOpen }
           </span>
         ) : place ? (
           <span data-fold-place className="flex flex-col items-end">
-            <b className="type-num text-[22px] leading-none">{place.big}</b>
+            <b className="type-num text-num leading-none">{place.big}</b>
             {place.small && (
               <small className="type-num text-badge text-muted-foreground">
                 {said && place.fmt && said.from != null && said.to != null ? <CountUp from={said.from} to={said.to} n={said.n} fmt={place.fmt} /> : place.small}
@@ -340,7 +340,7 @@ function FoldLine({ mark, name, fact, place, right, said, open = false, onOpen }
         )}
       </span>
       {moving && said.plus && (
-        <b key={`p${said.n}`} aria-hidden className="type-num pointer-events-none absolute right-14 top-1.5 animate-[fold-rise_1.1s_cubic-bezier(.2,.8,.2,1)_forwards] text-[18px] text-chyron opacity-0">
+        <b key={`p${said.n}`} aria-hidden className="type-num pointer-events-none absolute right-14 top-1.5 animate-[fold-rise_1.1s_cubic-bezier(.2,.8,.2,1)_forwards] text-num-row text-chyron opacity-0">
           {said.plus}
         </b>
       )}

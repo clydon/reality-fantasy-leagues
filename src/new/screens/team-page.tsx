@@ -265,11 +265,11 @@ function TeamPageBody({ league, team, s, against: firstAgainst, pane = false }: 
   const heldSeason = known && playedAny && !told;
   const season = (
     <section data-team-season className={heldSeason ? "mt-6" : undefined}>
-        {!heldSeason && <SportsLabel aside={told && record ? <span className="type-num text-body-small font-bold">{[record, streak].filter(Boolean).join(" · ")}</span> : null}>The season</SportsLabel>}
+        {!heldSeason && <SportsLabel aside={told && record ? <span className="type-num text-num-row font-bold">{[record, streak].filter(Boolean).join(" · ")}</span> : null}>The season</SportsLabel>}
         {!known ? (
           <div className="h-24 animate-pulse rounded-[4px] bg-card" />
         ) : !playedAny ? (
-          <p data-season-ahead className="text-body-small text-muted-foreground">
+          <p data-season-ahead className="text-detail text-muted-foreground">
             {(() => {
               const first = games.find((g) => !g.calledOff && g.at);
               const n = games.filter((g) => !g.calledOff && g.stage !== "post").length;
@@ -282,7 +282,7 @@ function TeamPageBody({ league, team, s, against: firstAgainst, pane = false }: 
           <div data-season-hidden>
             <span aria-hidden className="held-hatch block h-16 rounded-[4px]" />
             <div className="mt-2 flex items-center justify-between gap-3">
-              <p className="min-w-0 text-body-small text-muted-foreground">
+              <p className="min-w-0 text-detail text-muted-foreground">
                 {strip.filter((i) => i.kind === "game" && i.result).length || "No"} games played. Results are hidden.
               </p>
               <button
@@ -372,7 +372,7 @@ function TeamPageBody({ league, team, s, against: firstAgainst, pane = false }: 
       {live || next ? (
         <TeamPlay league={league} s={s} live={live} next={next} left={left} onStart={onStart} onReady={playDone} />
       ) : (
-        <p data-team-over className="mt-5 text-body-small text-muted-foreground">
+        <p data-team-over className="mt-5 text-detail text-muted-foreground">
           {lastGame?.at ? `Season over · their last game ${weekday(lastGame.at)}, ${shortDate(lastGame.at)}` : "No games listed for them yet."}
         </p>
       )}
@@ -499,7 +499,7 @@ function TeamPlay({ league, s, live, next, left, onStart, onReady }: { league: s
             <MatchupRows data="team-next" items={[teamGameMatchup(league, team, next, nextWho.picks)]} onOpen={open} />
           ) : (
             // A game whose opponent isn't set yet (a playoff to be decided): its day, and nothing to open.
-            <p className="text-body-small text-muted-foreground">{next.at ? `${dayOf(next.at)} · opponent to be decided` : "Opponent to be decided"}</p>
+            <p className="text-detail text-muted-foreground">{next.at ? `${dayOf(next.at)} · opponent to be decided` : "Opponent to be decided"}</p>
           )}
         </div>
       )}
@@ -516,7 +516,7 @@ function TeamPlay({ league, s, live, next, left, onStart, onReady }: { league: s
                 x.you.playing && x.you.pick && shortOf(x.you.pick) ? (
                   <span className="mt-0.5 flex items-center gap-1.5 text-[13.5px] font-semibold">
                     <TeamMark abbr={shortOf(x.you.pick)!.slice(0, 3)} color={x.you.pick === s.team.id ? s.team.color : next?.opponent?.color} size="xs" team={teamKeyOf(league, x.you.pick)} />
-                    <span className="type-caption text-badge tracking-[0.08em]">Your pick</span>
+                    <span className="type-kicker ">Your pick</span>
                     <span className="truncate">{shortOf(x.you.pick)}</span>
                   </span>
                 ) : undefined
@@ -833,7 +833,7 @@ function Schedule(props: {
             </>
           )}
           {after.map((k, i) => monthBlock(k, daily && !against && i >= 2 && months.get(k)!.length > 0))}
-          {!items.length && against && <p className="mt-3 text-body-small text-muted-foreground">No games against them this season.</p>}
+          {!items.length && against && <p className="mt-3 text-detail text-muted-foreground">No games against them this season.</p>}
         </>
       )}
     </section>
@@ -909,7 +909,7 @@ function SchedRow({
   const status = g.calledOff ? (
     <span className="text-detail font-semibold text-muted-foreground">Postponed</span>
   ) : !sc.started ? (
-    <span className="type-num text-body-small font-bold">{g.at ? timeOf(g.at, g.tbd) : "TBD"}</span>
+    <span className="type-num text-num-row font-bold">{g.at ? timeOf(g.at, g.tbd) : "TBD"}</span>
   ) : !open ? (
     <span className="text-detail font-semibold text-muted-foreground">{live ? "Started" : "Played"}</span>
   ) : live ? (
@@ -918,12 +918,12 @@ function SchedRow({
         <i aria-hidden className="size-1.5 rounded-full bg-live" />
         Live
       </span>
-      {g.score && <span className="type-num text-row font-bold">{g.score[0]}–{g.score[1]}</span>}
+      {g.score && <span className="type-num text-num-row font-bold">{g.score[0]}–{g.score[1]}</span>}
     </>
   ) : (
     <>
       <span className={`text-detail font-extrabold ${g.result === "W" ? "text-(--nd-good)" : "text-muted-foreground"}`}>{g.result ?? "Final"}</span>
-      {g.score && <span className="type-num text-row font-bold">{g.score[0]}–{g.score[1]}</span>}
+      {g.score && <span className="type-num text-num-row font-bold">{g.score[0]}–{g.score[1]}</span>}
     </>
   );
   const later = place && place.i > 1;
@@ -956,9 +956,9 @@ function SchedRow({
           {later ? <i aria-hidden className="absolute -top-px bottom-1/2 left-[14px] w-px bg-muted-foreground/50" /> : <TeamMark abbr={g.opponent?.abbreviation ?? g.opponent?.short.slice(0, 3)} color={g.opponent?.color} size="sm" team={g.opponent && teamKeyOf(league, g.opponent.id)} />}
         </span>
         <span className="flex min-w-0 flex-1 flex-col justify-center py-1.5">
-          <span className={`truncate text-body font-semibold ${later ? "text-muted-foreground" : ""}`}>{later ? `Game ${place.i} of ${place.n}` : versus(g)}</span>
+          <span className={`truncate text-row font-semibold ${later ? "text-muted-foreground" : ""}`}>{later ? `Game ${place.i} of ${place.n}` : versus(g)}</span>
           {extra && (
-            <span className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[12.5px] text-muted-foreground">
+            <span className="mt-0.5 flex min-w-0 items-center gap-1.5 text-detail text-muted-foreground">
               {!later && rivals.length > 0 && (
                 <span className="flex flex-none -space-x-1">
                   {rivals.slice(0, 2).map((r) => (

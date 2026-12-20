@@ -45,7 +45,7 @@ export function CastShell({
           {just ? (
             <JustNow />
           ) : count ? (
-            <span data-cast-count className="min-w-0 truncate text-[12.5px] text-muted-foreground">
+            <span data-cast-count className="min-w-0 truncate text-detail text-muted-foreground">
               {count}
             </span>
           ) : null}

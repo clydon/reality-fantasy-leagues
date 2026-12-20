@@ -306,14 +306,14 @@ function ScoresList({ league, lnow, step, next, onNext, byDay, today, now, filte
       {!known || (week.loading && !games.length) ? (
         <RowsLoading />
       ) : week.error && !games.length ? (
-        <p data-scores-failed className="mt-5 flex flex-wrap items-center gap-x-2 text-body-small text-muted-foreground">
+        <p data-scores-failed className="mt-5 flex flex-wrap items-center gap-x-2 text-detail text-muted-foreground">
           {byDay ? "This day's games didn't load." : `${step.label}'s games didn't load.`}
           <button type="button" onClick={() => void week.refetch()} className="nd-press inline-flex h-11 items-center font-semibold text-foreground underline underline-offset-[3px]">
             Try again
           </button>
         </p>
       ) : !games.length ? (
-        <p data-scores-empty className="mt-5 flex flex-wrap items-center gap-x-2 text-body-small text-muted-foreground">
+        <p data-scores-empty className="mt-5 flex flex-wrap items-center gap-x-2 text-detail text-muted-foreground">
           {step.to < today ? `No games ${byDay ? "on " : "in "}${label}.` : `No games listed for ${label} yet.`}
           {next && (
             <button type="button" data-scores-next onClick={() => onNext(next.key)} className="nd-press inline-flex h-11 items-center gap-0.5 font-semibold text-foreground focus-visible:outline-2 focus-visible:outline-foreground">
@@ -405,7 +405,7 @@ function ScoresList({ league, lnow, step, next, onNext, byDay, today, now, filte
             );
           })()}
           {!games.some(keep) && (
-            <p data-schedule-none className="mt-4 text-body-small text-muted-foreground">
+            <p data-schedule-none className="mt-4 text-detail text-muted-foreground">
               {inGroup ? `No ${groupName ?? "team of theirs"} games` : filter === "yours" ? "None of your teams play" : "None of the couch’s teams play"} {byDay ? "this day" : "this week"}.
             </p>
           )}

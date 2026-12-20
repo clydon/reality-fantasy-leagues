@@ -21,7 +21,7 @@ const A = ({ href, children }: { href: string; children: React.ReactNode }) => (
 export function CreditsSheet({ open, onOpenChange, onReport }: { open: boolean; onOpenChange: (open: boolean) => void; onReport: () => void }) {
   return (
     <Sheet open={open} onOpenChange={onOpenChange} title="Credits" subtitle="Where the art, photos, listings and sports data come from">
-      <div data-credits className="flex flex-col gap-5 text-body-small leading-snug text-muted-foreground">
+      <div data-credits className="flex flex-col gap-5 text-detail leading-snug text-muted-foreground">
         <section data-credit="tmdb">
           {/* eslint-disable-next-line @next/next/no-img-element -- TMDB's own logo file, as its attribution page gives it */}
           <img src={TMDB_LOGO} alt="TMDB" className="mb-2 h-4 w-auto" />

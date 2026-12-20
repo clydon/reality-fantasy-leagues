@@ -256,13 +256,13 @@ export function WeekPicks({ gm, spec, pg, input, games, marks, onSpec, lockRow }
                 })}
               </span>
               <span className="min-w-0 flex-1">
-                <b className="block truncate text-[15.5px] font-bold">{sides.map((s) => markOf(s).short).join(" at ")}</b>
-                {g.at && <span className="block text-[13.5px] text-muted-foreground">{lockWords(g.at)}</span>}
+                <b className="block truncate text-row font-bold">{sides.map((s) => markOf(s).short).join(" at ")}</b>
+                {g.at && <span className="block text-detail text-muted-foreground">{lockWords(g.at)}</span>}
               </span>
             </div>
           );
         })}
-        {!n && <p className="px-3.5 py-3 text-body-small text-muted-foreground">No games left to pick in this {input.ep}.</p>}
+        {!n && <p className="px-3.5 py-3 text-detail text-muted-foreground">No games left to pick in this {input.ep}.</p>}
         {n > 3 && <Row data="week-more" label={more ? "Fewer" : `and ${n - 3} more`} open={more} onClick={() => setMore(!more)} />}
       </Group>
       <p className="mt-1.5 text-detail leading-snug text-muted-foreground">Every game of the {input.ep} still to come is picked.</p>
@@ -286,8 +286,8 @@ export function WeekPicks({ gm, spec, pg, input, games, marks, onSpec, lockRow }
               >
                 <span aria-hidden className={`size-[22px] flex-none rounded-full ${off ? "outline-[1.5px] -outline-offset-[1.5px] outline-dashed outline-edge" : on ? "shadow-[inset_0_0_0_6px_var(--color-foreground)]" : "shadow-[inset_0_0_0_2px_var(--color-edge)]"}`} />
                 <span className={`min-w-0 ${off ? "opacity-60" : ""}`}>
-                  <b className="block text-body font-bold leading-snug">{w.name}</b>
-                  <span className="block text-[13.5px] leading-snug text-muted-foreground">{w.line}</span>
+                  <b className="block text-row font-bold leading-snug">{w.name}</b>
+                  <span className="block text-detail leading-snug text-muted-foreground">{w.line}</span>
                 </span>
               </button>
             );

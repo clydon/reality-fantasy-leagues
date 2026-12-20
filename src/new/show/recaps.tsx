@@ -105,7 +105,7 @@ export function RecapsCard({ seasonId, show, eps }: { seasonId: string; show: Sh
           <Sparkles className="size-[18px] flex-none" aria-hidden />
           {busyNow ? "Filling in what happened" : "Fill in what happened"}
         </b>
-        <small className="text-[13.5px] leading-snug text-muted-foreground">{line}</small>
+        <small className="text-detail leading-snug text-muted-foreground">{line}</small>
         {!asking && state.data?.message && <small className="text-detail font-semibold leading-snug text-live">{state.data.message}</small>}
         {asked.length > 0 && <ResultsProgress asked={asked} now={results?.now ?? null} words={w} />}
         {!busyNow && (
@@ -183,7 +183,7 @@ function ResultsProgress({ asked, now, words: w }: { asked: AskedEpisode[]; now:
     <div className="mt-1" data-results-progress>
       <div className="mb-1.5 flex items-baseline justify-between gap-2">
         <span className="type-caption text-detail tracking-[0.04em] text-muted-foreground">Results</span>
-        <small className="text-[12.5px] text-muted-foreground" data-results-count>
+        <small className="text-detail text-muted-foreground" data-results-count>
           <span key={countCue} className={`inline-block ${countCue ? "chat-in" : ""}`} style={RISE}>
             {done.length}
           </span>{" "}

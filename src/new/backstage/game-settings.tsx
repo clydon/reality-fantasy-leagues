@@ -66,7 +66,7 @@ function ListRow({ g, word, onOpen }: { g: GameSettings; word: string; onOpen: (
       <span className="min-w-0 flex-1">
         <span className="flex items-center gap-2">
           <b className="type-caption min-w-0 truncate text-[17px] leading-none">{g.name}</b>
-          {changedIn(g) && <em className="type-caption rounded-[2px] bg-quiet-tag px-1.5 text-badge not-italic tracking-[0.05em] text-quiet-tag-foreground">Changed</em>}
+          {changedIn(g) && <em className="type-kicker rounded-[2px] bg-quiet-tag px-1.5 not-italic text-quiet-tag-foreground">Changed</em>}
         </span>
         <small className="mt-1 block truncate text-detail text-muted-foreground">{notable(g, word)}</small>
       </span>
@@ -200,9 +200,9 @@ function SettingLine({
       <span className="min-w-0 flex-1">
         <span className="flex items-center gap-2">
           <span className="type-label text-muted-foreground">{label}</span>
-          {changed && <em className="type-caption rounded-[2px] bg-quiet-tag px-1.5 text-badge not-italic tracking-[0.05em] text-quiet-tag-foreground">Changed</em>}
+          {changed && <em className="type-kicker rounded-[2px] bg-quiet-tag px-1.5 not-italic text-quiet-tag-foreground">Changed</em>}
         </span>
-        <b className="block text-body font-semibold leading-snug">{head}</b>
+        <b className="block text-row font-semibold leading-snug">{head}</b>
         {second && <small className="block text-detail leading-snug text-muted-foreground">{second}</small>}
       </span>
       {!fixed && <ChevronRight className={`size-5 flex-none text-muted-foreground transition-transform duration-200 ${open ? "rotate-90" : ""}`} aria-hidden />}
@@ -249,7 +249,7 @@ function PaceCards({ seasonId, couchId, g, can, why, word }: { seasonId: string;
       setBusy(false);
     }
   };
-  if (g.pace.of) return <p className="pb-2 text-row leading-snug">A stage follows its game: change it on {g.pace.of}.</p>;
+  if (g.pace.of) return <p className="pb-2 type-body ">A stage follows its game: change it on {g.pace.of}.</p>;
   return (
     <div data-settings="pace" data-pace={g.pace.mode} className="flex flex-col gap-2 pb-2">
       <Choice data="pace-together" title="Together" line={`One deadline for everyone: when the ${ep} airs. Late moves below.`} chosen={!own} why="Chosen when a game starts, so it can't change now." />

@@ -34,7 +34,7 @@ export function ChangesPage({ seasonId, show }: { seasonId: string; show: ShowDa
 
   return (
     <div className="px-4 pb-12 pt-5">
-      <p className="rounded-[4px] bg-card p-3.5 text-row leading-snug">
+      <p className="rounded-[4px] bg-card p-3.5 type-body ">
         Everyone on the couch can see this list.{changes.data.runs ? " Changes can be undone until the next episode airs." : ""}
       </p>
       {!lines.length ? (

@@ -163,7 +163,7 @@ function Middle({ g, league, moment, held }: { g: MatchupGame; league: string; m
     return (
       <span data-matchup-when={held ? "held" : "pre"} className={`flex flex-col items-center gap-0.5 text-center ${frame}`}>
         <b className="text-badge font-bold uppercase tracking-[0.12em] text-muted-foreground">{held ? "Started" : g.at ? dayOf(g.at) : "Time to be set"}</b>
-        {g.at && <b className="type-num text-[22px]">{clockOf(g.at)}</b>}
+        {g.at && <b className="type-num text-num">{clockOf(g.at)}</b>}
         {!held && g.network && <span className="text-badge font-semibold text-muted-foreground">{g.network}</span>}
       </span>
     );
@@ -313,7 +313,7 @@ export function MatchupHero({ g, league, event, moment, held, recordsHeld, games
       {canPick && mine ? (
         <Where names={where.length ? where : ["Call it"]} saving={saving} onTakeBack={() => void pick(null)} />
       ) : canPick ? (
-        <p data-matchup-payoff className="mt-2 flex min-h-11 flex-wrap items-center justify-center gap-x-1 text-center text-body-small text-muted-foreground">
+        <p data-matchup-payoff className="mt-2 flex min-h-11 flex-wrap items-center justify-center gap-x-1 text-center text-detail text-muted-foreground">
           {plan.viaCall ? (
             <>
               {/* Until you've picked, the line says the tap itself (the cold read: nothing said a team box picks). */}

@@ -339,7 +339,7 @@ function SearchSheet({
                     {s.season} · {status(s)}
                   </small>
                 </span>
-                {picked.has(s.seasonId) && <span className="type-caption flex-none rounded-[2px] bg-chyron px-[7px] py-[3px] text-badge tracking-[0.05em] text-chyron-foreground">Picked</span>}
+                {picked.has(s.seasonId) && <span className="type-kicker flex-none rounded-[2px] bg-chyron px-[7px] py-[3px] text-chyron-foreground">Picked</span>}
               </button>
             ))}
           </div>
@@ -585,7 +585,7 @@ function YourPeople({ way, picks, byId, loaded, catalogReady }: { way: WayIn; pi
           after={
             <div className="mt-6 flex flex-col items-start">
               {invitesLetIn(way.signups) && (
-                <button type="button" data-choice="join" onClick={() => setSheet("join")} className="min-h-11 text-body-small leading-snug text-muted-foreground">
+                <button type="button" data-choice="join" onClick={() => setSheet("join")} className="min-h-11 text-detail leading-snug text-muted-foreground">
                   Got an invite code? <span className="font-bold text-foreground underline underline-offset-[3px]">Join a friend&rsquo;s couch</span>
                 </button>
               )}

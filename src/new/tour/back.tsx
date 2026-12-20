@@ -22,7 +22,7 @@ export function TourBack() {
         onClick={() => nav.back(paths.home)}
         className="nd-press pointer-events-auto flex h-11 items-stretch overflow-hidden rounded-[3px] bg-plate text-plate-foreground shadow-plate"
       >
-        <span className="tag-cut type-num grid place-items-center bg-quiet-tag pl-[10px] pr-4 text-row text-quiet-tag-foreground [--tag-slant:10px]">{visit.count}</span>
+        <span className="tag-cut type-num grid place-items-center bg-quiet-tag pl-[10px] pr-4 text-num-row text-quiet-tag-foreground [--tag-slant:10px]">{visit.count}</span>
         <span className="flex items-center gap-1 pl-1 pr-3.5 text-row font-bold">
           Back to the tour
           <svg viewBox="0 0 24 24" className="size-[18px]" fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" aria-hidden>

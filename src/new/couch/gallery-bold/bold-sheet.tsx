@@ -302,7 +302,7 @@ export function BoldSheet({ open, onOpenChange, o, loading, error, couchId, star
         <div data-gallery={noCouch ? "no-couch" : error ? "error" : o?.blocked ? "blocked" : "loading"} className="flex flex-col gap-3 pb-2">
           {noCouch ? (
             <>
-              <p className="text-row leading-snug text-muted-foreground">Games are played on a couch. Start one and send the code, or join one with a code.</p>
+              <p className="type-body text-muted-foreground">Games are played on a couch. Start one and send the code, or join one with a code.</p>
               {!start.practice && (
                 <Btn tone="must" wide onClick={() => openCouchSheet({ kind: "new" })}>
                   <Users className="size-5" aria-hidden />
@@ -314,7 +314,7 @@ export function BoldSheet({ open, onOpenChange, o, loading, error, couchId, star
             <p className="text-row text-muted-foreground">{error.message}</p>
           ) : o?.blocked ? (
             <>
-              <p data-start-blocked className="text-row leading-snug text-muted-foreground">
+              <p data-start-blocked className="type-body text-muted-foreground">
                 {o.blocked}.
               </p>
               {/Make .* a game first/.test(o.blocked) && !start.practice && (
@@ -1647,7 +1647,7 @@ function BaseBody(p: {
         {opened === "pace" && (
           <Opened data="pace">
             <section data-gallery-lock={lock.value}>
-              {input.ownPace && <p className="text-body-small leading-snug text-muted-foreground">Every {input.ep} is out: each of you plays one at a time, whenever you watch it.{ownTeams ? " The draft is together first; once it starts, no one new can join." : ""}</p>}
+              {input.ownPace && <p className="text-detail leading-snug text-muted-foreground">Every {input.ep} is out: each of you plays one at a time, whenever you watch it.{ownTeams ? " The draft is together first; once it starts, no one new can join." : ""}</p>}
               {!input.ownPace && input.marks.length > 1 && (
                 <div data-gallery-couch-marks className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-body-small">
                   <span className="text-muted-foreground">Where your couch is:</span>
@@ -1710,13 +1710,13 @@ function BaseBody(p: {
       {p.top ?? (
         <>
           {p.said && !one && (
-            <p data-gallery-said className="mb-3 text-[13.5px] leading-snug text-muted-foreground">
+            <p data-gallery-said className="mb-3 text-detail leading-snug text-muted-foreground">
               From your words: &ldquo;{p.said}&rdquo;
             </p>
           )}
           {whose && league && <PickFrom gm={gm} spec={game.spec} pg={pgB} whose={whose} league={league} poolOf={poolOf} verb={(game.spec.get as { by?: string }).by === "pick" ? "Pick" : "Draft"} onSpec={setYourWay} />}
           {whose && !league && (
-            <p data-gallery-whose className="mb-3 text-row leading-snug">
+            <p data-gallery-whose className="mb-3 type-body ">
               <b className="font-semibold">{(game.spec.get as { by?: string }).by === "pick" ? "Pick from:" : "Draft from:"}</b> {whoseWords(whose)}
               <span className="text-muted-foreground"> · {whose.count === null ? "getting them…" : whose.count}</span>
             </p>
@@ -1818,7 +1818,7 @@ function BaseBody(p: {
                 <span aria-hidden className="grid size-12 flex-none place-items-center rounded-[9px] bg-foreground/[0.08]">
                   <Pictogram id={gm.changeById(m.id)?.icon ?? "trophy"} className="size-7" />
                 </span>
-                <b className="min-w-0 text-[15.5px] font-bold leading-tight">{m.name}</b>
+                <b className="min-w-0 text-row font-bold leading-tight">{m.name}</b>
               </button>
             ))}
           </div>
@@ -1982,7 +1982,7 @@ function FindChange({ gm, game, pg, onToggle }: { gm: GM; game: Game; pg: Input[
             ))}
           </div>
         ) : (
-          <p className="mt-2 text-body-small text-muted-foreground">No change by that name. Every rule is above.</p>
+          <p className="mt-2 text-detail text-muted-foreground">No change by that name. Every rule is above.</p>
         ))}
     </div>
   );
@@ -2127,9 +2127,9 @@ function AskBody({ gm, input, game, line }: { gm: GM; input: Input; game: Game; 
   const v = gm.check(game.spec, { ...input.pg, bots: game.bots?.n ?? 0 });
   return (
     <div data-gallery-ask-post className="flex flex-col">
-      <p className="text-row leading-snug text-muted-foreground">Posted in the couch&rsquo;s chat. Everyone tries it and says if they&rsquo;re in; you start it when you&rsquo;re ready, and can still change the rules.</p>
+      <p className="type-body text-muted-foreground">Posted in the couch&rsquo;s chat. Everyone tries it and says if they&rsquo;re in; you start it when you&rsquo;re ready, and can still change the rules.</p>
       <div className="mt-4 rounded-[4px] bg-secondary p-3">
-        <span className="type-caption rounded-[2px] bg-quiet-tag px-1.5 text-badge tracking-[0.05em] text-quiet-tag-foreground">New game?</span>
+        <span className="type-kicker rounded-[2px] bg-quiet-tag px-1.5 text-quiet-tag-foreground">New game?</span>
         <b className="type-caption mt-2 block text-[22px]">{game.name}</b>
         <p className="mt-1 text-body-small leading-snug">{v.short ? `${v.short.title} · ${v.short.line}` : game.base.plain}</p>
         <p className="mt-1 text-detail text-muted-foreground">{line}</p>
@@ -2157,7 +2157,7 @@ function CommunityList({ input, community, saved, savedKeys, onGame, onSaved }: 
         {saved.length ? (
           saved.map((r) => <SavedRowView key={r.s.key} r={r} input={input} onOpen={() => onSaved(r)} />)
         ) : (
-          <p data-gallery-saved-hint className="flex items-center gap-2 pb-1 text-body-small leading-snug text-muted-foreground">
+          <p data-gallery-saved-hint className="flex items-center gap-2 pb-1 text-detail leading-snug text-muted-foreground">
             <Heart className="size-4 flex-none" aria-hidden /> Tap the heart beside Start on any game to save it here.
           </p>
         )}
@@ -2187,7 +2187,7 @@ function CommunityGame({ gm, input, c, saved, onChange, onTry }: { gm: GM; input
         {saved ? <Heart className="size-3.5" fill="currentColor" aria-label="saved" /> : null}
       </p>
       <p className="mt-2 text-body leading-snug">{v.sentence ?? c.base?.about}</p>
-      <blockquote className="mt-3 border-l-2 border-edge pl-3 text-body-small italic leading-snug text-muted-foreground">&ldquo;{c.hook}&rdquo; · Made by us</blockquote>
+      <blockquote className="mt-3 border-l-2 border-edge pl-3 text-detail italic leading-snug text-muted-foreground">&ldquo;{c.hook}&rdquo; · Made by us</blockquote>
       <p className="mt-1 text-detail text-muted-foreground">The maker&rsquo;s words; the rules above are what plays.</p>
       <section className="mt-6">
         <QuestionHead id="cgame-length" question="How long?" answer={sportSay(input, stretchLine(c.spec.span as Span, input))} />
@@ -2216,7 +2216,7 @@ function DoneBody({ gm, input, game, onWait, onAsk }: { gm: GM; input: Input; ga
   return (
     <div data-gallery-would-start className="flex flex-col gap-3">
       <p className="text-body font-semibold leading-snug">This is the game Start makes, and who it tells.</p>
-      <p data-gallery-done-tells className="text-row leading-snug">
+      <p data-gallery-done-tells className="type-body ">
         {tellsOf(input)}
         {onAsk && (
           <>
@@ -2234,7 +2234,7 @@ function DoneBody({ gm, input, game, onWait, onAsk }: { gm: GM; input: Input; ga
           {sportSay(input, stretchLine(game.span, input))} · {lock.value === "own" ? PLAIN_LOCK.own.title : PLAIN_LOCK.live.title}
         </p>
       </div>
-      <p className="text-row leading-snug">{v.sentence}</p>
+      <p className="type-body ">{v.sentence}</p>
       {lock.costs && (
         <p data-gallery-done-warn className="flex flex-wrap items-center gap-x-2 rounded-[3px] bg-secondary px-3 py-1.5 text-body-small leading-snug">
           <span>{costWords(lock.value, lock.costs, input)}</span>

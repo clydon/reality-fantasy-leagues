@@ -154,7 +154,7 @@ export function StatsPanel(p: StatsPanelProps) {
           {[a, h].map((s, i) => (
             <span key={s.id} className={`flex items-center gap-1.5 ${i ? "flex-row-reverse" : ""}`}>
               <TeamMark abbr={s.abbreviation} color={s.color} size="xs" team={`team:${p.league}:${s.id}`} />
-              <b className="type-caption text-body-small text-muted-foreground">{s.short}</b>
+              <b className="type-caption text-detail text-muted-foreground">{s.short}</b>
             </span>
           ))}
         </div>
@@ -229,7 +229,7 @@ export function StatsPanel(p: StatsPanelProps) {
                 {/* The name over "players": a long name ("Commanders") keeps its door whole at 390. */}
                 <span className="min-w-0 flex-1 leading-tight">
                   <b className="block truncate text-row font-bold">{s.short}</b>
-                  <span className="block text-[12.5px] text-muted-foreground">players</span>
+                  <span className="block text-detail text-muted-foreground">players</span>
                 </span>
                 <ChevronRight className="size-4 flex-none text-muted-foreground" aria-hidden />
               </button>
@@ -257,7 +257,7 @@ function PlayerRow({ p }: { p: MatchupPlayer }) {
         <span className="block text-detail text-muted-foreground">{p.position ?? ""}</span>
       </span>
       {p.code && (
-        <span className={`type-caption flex-none rounded-[2px] px-1.5 py-0.5 text-badge ${SEVERE(p.code) ? "bg-live text-live-foreground" : "bg-quiet-tag text-quiet-tag-foreground"}`}>{STATUS[p.code] ?? p.status ?? p.code}</span>
+        <span className={`type-kicker flex-none rounded-[2px] px-1.5 py-0.5 ${SEVERE(p.code) ? "bg-live text-live-foreground" : "bg-quiet-tag text-quiet-tag-foreground"}`}>{STATUS[p.code] ?? p.status ?? p.code}</span>
       )}
     </li>
   );
@@ -286,7 +286,7 @@ export function TeamSheet({ league, team, side, onClose }: { league: string; tea
     >
       <div data-team-sheet={team?.id ?? ""} className="pb-6">
         {!side?.rosterKnown ? (
-          <p className="py-6 text-center text-body-small text-muted-foreground">No roster from the league yet</p>
+          <p className="py-6 text-center text-detail text-muted-foreground">No roster from the league yet</p>
         ) : (
           <>
             {hurt.length > 0 && (
@@ -302,7 +302,7 @@ export function TeamSheet({ league, team, side, onClose }: { league: string; tea
                 <ul>{well.filter((p) => (p.position ?? "") === pos).map((p) => <PlayerRow key={p.id} p={p} />)}</ul>
               </div>
             ))}
-            {!roster.length && <p className="py-6 text-center text-body-small text-muted-foreground">No players listed</p>}
+            {!roster.length && <p className="py-6 text-center text-detail text-muted-foreground">No players listed</p>}
           </>
         )}
       </div>

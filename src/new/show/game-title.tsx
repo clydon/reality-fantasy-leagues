@@ -34,12 +34,12 @@ export function GameTitleCard({ kicker, name, sentence, onAway, line, steps }: {
       </h1>
       {/* The league page's kind in two words ("Lineup · points": glance.ts kindOf), under the name. */}
       {line && (
-        <p data-game-kind className="type-sub mt-2 text-[14.5px] leading-[inherit] text-muted-foreground">
+        <p data-game-kind className="type-sub mt-2 leading-[inherit] text-muted-foreground">
           {line}
         </p>
       )}
       {sentence && (
-        <p data-game-sentence className="mt-2 text-row leading-snug text-foreground/90">
+        <p data-game-sentence className="mt-2 type-body text-foreground/90">
           {sentence}
         </p>
       )}

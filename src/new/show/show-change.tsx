@@ -45,7 +45,7 @@ export function ShowChangeCard({ seasonId, couchId, episode, seasonName }: { sea
   return (
     <section data-show-change={episode} data-status={c.status} className="mt-[26px]">
       <div className="flex gap-3 rounded-[4px] bg-card p-3.5 outline-1 -outline-offset-1 outline-border">
-        <span className={`type-caption h-fit flex-none px-2 py-0.5 text-badge ${tone}`}>{tag}</span>
+        <span className={`type-kicker h-fit flex-none px-2 py-0.5 ${tone}`}>{tag}</span>
         <div className="min-w-0 flex-1">
           <Body c={c} episode={episode} seasonName={seasonName} />
           {c.status === "open" && (

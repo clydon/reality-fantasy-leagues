@@ -63,7 +63,7 @@ function SoloCard(props: { kicker: string; title: string; line: string; go: stri
         </span>
       )}
       <span className="min-w-0 flex-1">
-        <span className="type-caption block text-badge tracking-[0.06em] text-muted-foreground">{kicker}</span>
+        <span className="type-kicker block text-muted-foreground">{kicker}</span>
         <b className="type-caption block text-[20px] leading-tight">{title}</b>
         <small className="mt-0.5 block text-detail leading-snug text-muted-foreground">{line}</small>
       </span>
@@ -103,7 +103,7 @@ export function SoloGames({ show }: { show: ShowData }) {
   if (!poolShown(p)) return null;
   return (
     <Block title="On your own" aside="No couch needed">
-      <p className="mb-3 text-row leading-snug text-muted-foreground" data-solo-lede>
+      <p className="mb-3 type-body text-muted-foreground" data-solo-lede>
         Play {name} against everyone on the app. Start a couch any time to play with friends instead.
       </p>
       <div>
@@ -241,7 +241,7 @@ function PoolIn({ info, game: g }: { info: PoolInfo; game: GameView }) {
           <span className="type-caption block text-row tracking-[0.04em]">
             Your streak{you && scored(g) ? ` · ${standing(you.place, g.players)}` : ""}
           </span>
-          <p className="mt-1 text-body-small leading-snug text-muted-foreground">
+          <p className="mt-1 text-detail leading-snug text-muted-foreground">
             {g.revealFirst
               ? "Results are in that you haven't seen: reveal them, then make this week's pick."
               : pick?.open
@@ -290,14 +290,14 @@ function PoolIn({ info, game: g }: { info: PoolInfo; game: GameView }) {
             <div key={r.playerId}>
               {i > 0 && r.place > g.table[i - 1].place + 1 && <div className="border-t border-border py-1 text-center text-muted-foreground" aria-hidden>···</div>}
               <div className={`flex min-h-14 items-center gap-2.5 border-t ${r.you ? "-mx-2 rounded-[2px] border-transparent bg-secondary px-2" : "border-border"}`} data-board-row={r.name}>
-                <span className="type-num w-[34px] flex-none text-[22px] text-muted-foreground">{r.rank}</span>
+                <span className="type-num w-[34px] flex-none text-num text-muted-foreground">{r.rank}</span>
                 <Avatar id={r.userId ?? r.playerId} name={r.name} size={28} />
                 <span className="flex min-w-0 flex-1 items-center gap-1.5 text-row font-semibold">
                   <span className="truncate">{r.name}</span>
                   {r.you && <span className="type-caption rounded-[2px] bg-foreground px-1.5 py-0.5 text-[10px] tracking-[0.06em] text-background">You</span>}
                 </span>
                 {r.calls > 0 && <small className="flex-none text-detail text-muted-foreground">{r.calls} called</small>}
-                <b className="type-num min-w-[34px] flex-none text-right text-[24px]">{r.total}</b>
+                <b className="type-num min-w-[34px] flex-none text-right text-num">{r.total}</b>
               </div>
             </div>
           ))}

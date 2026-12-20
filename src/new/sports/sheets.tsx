@@ -91,7 +91,7 @@ function SeriesSheet({ league, team, games }: { league: string; team: string; ga
   const now = useNow();
   const hidden = useHideSports();
   const list = s ? games.map((id) => s.games.find((g) => g.id === id)).filter((g): g is NonNullable<typeof g> => !!g) : [];
-  if (!s) return <p className="text-body-small text-muted-foreground">{sched.isLoading ? "Loading…" : "That series isn't on their schedule."}</p>;
+  if (!s) return <p className="text-detail text-muted-foreground">{sched.isLoading ? "Loading…" : "That series isn't on their schedule."}</p>;
   const opp = list[0]?.opponent?.short ?? "them";
   const home = list.every((g) => g.home !== false);
   const begunAll = list.length > 0 && list.every((g) => begun(g, now));
@@ -104,11 +104,11 @@ function SeriesSheet({ league, team, games }: { league: string; team: string; ga
   const season = !oppId ? null : !met.length ? "First meetings this season" : w > l ? `${s.team.short} lead ${tally}` : l > w ? `${opp} lead ${tally}` : `Tied ${tally}`;
   return (
     <div data-series-sheet={games.join(",")} className="flex flex-col gap-3 pb-1">
-      <p className="-mt-1 text-body-small text-muted-foreground">
+      <p className="-mt-1 text-detail text-muted-foreground">
         {home ? `${opp} at ${s.team.short}` : `${s.team.short} at ${opp}`} · {list.length} games
       </p>
       {season && !hidden && (
-        <p data-series-season className="-mt-2 text-body-small text-muted-foreground">
+        <p data-series-season className="-mt-2 text-detail text-muted-foreground">
           Season series · <span className="font-semibold tabular-nums text-foreground">{season}</span>
         </p>
       )}
@@ -260,7 +260,7 @@ export function LeagueDays({ league, leagueName, from, to }: { league: string; l
   const { days, loading } = useLeagueWeek(league, from ?? null, to ?? null);
   return (
     <div data-league-days>
-      {loading && <p className="mt-4 text-body-small text-muted-foreground">Loading this week&rsquo;s games…</p>}
+      {loading && <p className="mt-4 text-detail text-muted-foreground">Loading this week&rsquo;s games…</p>}
       {days.map((d) => (
         <div key={d.day}>
           <SportsLabel>{new Date(`${d.day}T12:00:00`).toLocaleDateString([], { weekday: "long", month: "short", day: "numeric" })}</SportsLabel>
@@ -269,7 +269,7 @@ export function LeagueDays({ league, leagueName, from, to }: { league: string; l
           ))}
         </div>
       ))}
-      {!loading && !days.length && <p className="mt-4 text-body-small text-muted-foreground">No {leagueName} games this week.</p>}
+      {!loading && !days.length && <p className="mt-4 text-detail text-muted-foreground">No {leagueName} games this week.</p>}
     </div>
   );
 }

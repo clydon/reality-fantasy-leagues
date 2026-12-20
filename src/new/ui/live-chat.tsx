@@ -483,7 +483,7 @@ export function FilterSwitch({ data, label, line, on, busy, onToggle }: { data: 
     <button type="button" role="switch" aria-checked={on} data-chat-switch={data} disabled={busy} onClick={onToggle} className="flex min-h-[52px] w-full items-center justify-between gap-3 border-b border-border text-left last:border-b-0">
       <span className="min-w-0">
         <b className="block text-row font-semibold">{label}</b>
-        <small className="block text-[12.5px] text-muted-foreground">{line}</small>
+        <small className="block text-detail text-muted-foreground">{line}</small>
       </span>
       <span aria-hidden className={`relative h-[26px] w-11 flex-none rounded-full transition-colors ${on ? "bg-good" : "bg-edge"}`}>
         <i className={`absolute top-[3px] size-5 rounded-full transition-transform motion-reduce:transition-none ${on ? "translate-x-[21px] bg-white" : "translate-x-[3px] bg-muted-foreground"}`} />
@@ -537,7 +537,7 @@ export function RedditPaceRow() {
   return (
     <div data-reddit-pace className="border-b border-border py-2.5 last:border-b-0">
       <b className="block text-row font-semibold">Reddit&apos;s pace</b>
-      <small className="block text-[12.5px] text-muted-foreground">{pace === "all" ? "Every comment" : `The ${pace} most upvoted each minute`} · a minute behind, once the votes are in</small>
+      <small className="block text-detail text-muted-foreground">{pace === "all" ? "Every comment" : `The ${pace} most upvoted each minute`} · a minute behind, once the votes are in</small>
       <div role="radiogroup" aria-label="Reddit's pace" className="mt-2 grid grid-cols-4 gap-1 rounded-full bg-background p-1">
         {PACES.map((v) => (
           <button
@@ -610,7 +610,7 @@ export function RedditThreads({ threads, pick, game }: { threads: ThreadInUse[];
               r/{t.sub}
               {t.pasted && <span className="font-normal text-muted-foreground"> · pasted</span>}
             </b>
-            <small className="block truncate text-[12.5px] text-muted-foreground" title={t.title}>
+            <small className="block truncate text-detail text-muted-foreground" title={t.title}>
               {t.title}
             </small>
           </span>

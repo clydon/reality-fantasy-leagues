@@ -65,12 +65,12 @@ function UpdateRow({ u }: { u: HowItWorksPage["how"]["updates"]["shown"][number]
   return (
     <div className="flex items-start gap-4 border-t border-border py-3">
       <span className="w-9 flex-none text-center">
-        <small className="type-caption block text-badge text-muted-foreground">Ep</small>
-        <b className="type-num text-[26px] leading-none">{u.episode}</b>
+        <small className="type-kicker block text-muted-foreground">Ep</small>
+        <b className="type-num text-num-lead leading-none">{u.episode}</b>
       </span>
       <span className="min-w-0 flex-1">
         <b className="block text-body">{u.title}</b>
-        <small className="block text-body-small leading-snug text-muted-foreground">{u.detail}</small>
+        <small className="block text-detail leading-snug text-muted-foreground">{u.detail}</small>
       </span>
       {u.tag && <span className="type-caption rounded-[2px] bg-good px-2 py-0.5 text-[12px] tracking-[0.08em] text-good-foreground">{u.tag}</span>}
     </div>
@@ -178,7 +178,7 @@ export function HowItWorksBody({
                     </span>
                   )}
                 </div>
-                {seg.summary && <p className="mt-1 text-row leading-snug text-muted-foreground">{seg.summary.replace(/\.$/, "")}</p>}
+                {seg.summary && <p className="mt-1 type-body text-muted-foreground">{seg.summary.replace(/\.$/, "")}</p>}
                 {(seg.decided || seg.often) && (
                   <p className="mt-1.5 flex items-center gap-1.5 text-detail font-semibold text-muted-foreground">
                     <Icon className="size-4 flex-none" aria-hidden />
@@ -246,7 +246,7 @@ export function HowItWorksBody({
             ))}
           </div>
         )}
-        <p className="mt-2.5 text-row leading-snug text-muted-foreground">{[how.who.line, how.who.groups].filter(Boolean).join(" ")}</p>
+        <p className="mt-2.5 type-body text-muted-foreground">{[how.who.line, how.who.groups].filter(Boolean).join(" ")}</p>
       </div>
 
       {/* Ways out, twists */}
@@ -261,7 +261,7 @@ export function HowItWorksBody({
             ))}
           </div>
           {how.waysOut.end && (
-            <p className="mt-3 flex items-start gap-2 px-2 text-row leading-snug">
+            <p className="mt-3 flex items-start gap-2 px-2 type-body ">
               <Crown className="mt-0.5 size-[18px] flex-none text-chyron-line" aria-hidden />
               {how.waysOut.end}
             </p>
@@ -277,7 +277,7 @@ export function HowItWorksBody({
                 <IconBox icon={Shuffle} />
                 <span className="min-w-0 flex-1">
                   <b className="block text-body">{t.name}</b>
-                  <small className="block text-body-small leading-snug text-muted-foreground">{t.line}</small>
+                  <small className="block text-detail leading-snug text-muted-foreground">{t.line}</small>
                 </span>
               </div>
             ))}
@@ -295,7 +295,7 @@ export function HowItWorksBody({
               <div key={it.id} className="flex min-h-11 items-center justify-between gap-3 border-b border-border py-1.5">
                 <span className="text-row">{it.label}</span>
                 {it.points != null && (
-                  <b className={`type-num flex-none text-[22px] ${it.points > 0 ? "text-good" : it.points < 0 ? "text-live" : "text-muted-foreground"}`}>
+                  <b className={`type-num flex-none text-num ${it.points > 0 ? "text-good" : it.points < 0 ? "text-live" : "text-muted-foreground"}`}>
                     {it.points > 0 ? `+${it.points}` : it.points < 0 ? `−${Math.abs(it.points)}` : "0"}
                   </b>
                 )}
@@ -322,8 +322,8 @@ export function HowItWorksBody({
             {how.updates.hidden && (
               <div className="flex items-start gap-4 border-t border-border py-3 text-muted-foreground">
                 <span className="w-9 flex-none text-center">
-                  <small className="type-caption block text-badge">Ep</small>
-                  <b className="type-num text-[26px] leading-none">{how.updates.hidden.from}</b>
+                  <small className="type-kicker block ">Ep</small>
+                  <b className="type-num text-num-lead leading-none">{how.updates.hidden.from}</b>
                 </span>
                 <span className="min-w-0 flex-1">
                   <b className="block text-body">{how.updates.hidden.title}</b>
@@ -338,7 +338,7 @@ export function HowItWorksBody({
       )}
 
       {how.lineage && (
-        <p className="mt-6 flex items-start gap-2 px-2 text-body-small leading-snug text-muted-foreground">
+        <p className="mt-6 flex items-start gap-2 px-2 text-detail leading-snug text-muted-foreground">
           <BookOpen className="mt-0.5 size-4 flex-none" aria-hidden />
           {how.lineage}
         </p>
@@ -359,7 +359,7 @@ export function HowItWorksBody({
         </button>
       )}
       {suggest && page.check === "done" && (
-        <p data-rulebook-checked className="mx-2 mt-3 flex items-center gap-2 text-body-small text-muted-foreground">
+        <p data-rulebook-checked className="mx-2 mt-3 flex items-center gap-2 text-detail text-muted-foreground">
           <Check className="size-4 text-good" strokeWidth={2.6} aria-hidden />
           Your couch said it looks right
         </p>

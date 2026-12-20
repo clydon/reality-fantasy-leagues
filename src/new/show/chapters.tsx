@@ -89,7 +89,7 @@ export function Mark({ kind, n, live = false, span, arriving = false }: { kind: 
       data-mark={kind}
       data-mark-live={live || undefined}
       aria-hidden
-      className={`nd-ep-mark type-num relative grid size-[46px] flex-none place-items-center rounded-[7px] text-[25px] font-extrabold leading-none [font-stretch:62%] ${
+      className={`nd-ep-mark type-num relative grid size-[46px] flex-none place-items-center rounded-[7px] text-num-lead font-extrabold leading-none [font-stretch:62%] ${
         kind === "you" ? "bg-foreground text-background" : `border-[2.5px] ${live ? "nd-ep-mark-live border-live" : "border-foreground"} text-foreground`
       } ${arriving && kind === "next" ? "nd-ep-arriving" : ""}`}
     >

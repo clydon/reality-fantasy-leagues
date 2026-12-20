@@ -55,7 +55,7 @@ export function LapResultLine({ r, league, after }: { r: LapResult; league: stri
     <span data-lap-result className="flex min-w-0 items-center gap-1.5 text-detail text-muted-foreground">
       <TeamMark abbr={r.team.abbreviation ?? r.team.short.slice(0, 3)} color={r.team.color} size="xs" team={teamKeyOf(league, r.team.id)} />
       <span className="min-w-0 truncate">
-        <span className="font-semibold text-foreground">{r.team.short}</span> <span className="type-num text-body-small text-foreground">{r.score[0]}–{r.score[1]}</span> {r.opponent.short}
+        <span className="font-semibold text-foreground">{r.team.short}</span> <span className="type-num text-num-row text-foreground">{r.score[0]}–{r.score[1]}</span> {r.opponent.short}
         {after ? ` · ${after}` : ""}
       </span>
     </span>
@@ -99,7 +99,7 @@ export function LapRow(p: { lap: OpenLap; laps: Lap[]; meId: string; standalone?
         </span>
         <span className="min-w-0 flex-1">
           <b className="block text-row leading-tight">React to the win</b>
-          <small className="mt-0.5 block truncate text-[12.5px] text-muted-foreground">
+          <small className="mt-0.5 block truncate text-detail text-muted-foreground">
             {p.standalone ? `${lap.team.short} won ${lap.score[0]}–${lap.score[1]} · ` : ""}
             {others}Post a GIF to the couch
           </small>
@@ -143,7 +143,7 @@ export function LapCard(p: { lap: OpenLap | null; laps: Lap[]; league: string; c
           <div className="flex items-center gap-2.5">
             <TeamMark abbr={lap.team.abbreviation ?? lap.team.short.slice(0, 3)} color={lap.team.color} size="sm" team={teamKeyOf(p.league, lap.team.id)} />
             <h2 className="type-caption min-w-0 flex-1 truncate text-[22px] italic leading-none">{lap.team.short} won</h2>
-            <span className="type-num flex-none text-[20px] leading-none">
+            <span className="type-num flex-none text-num leading-none">
               {lap.score[0]}–{lap.score[1]}
             </span>
           </div>

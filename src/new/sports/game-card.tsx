@@ -227,7 +227,7 @@ export function GameCard({
                   )}
                 </div>
                 {begun && !hidden ? (
-                  <span data-card-score={x.id} className={`type-num min-w-[34px] text-right text-[28px] leading-none tabular-nums ${lost ? "text-white/45" : "text-white"}`}>{scoreOf(i)}</span>
+                  <span data-card-score={x.id} className={`type-num min-w-[34px] text-right text-num-lead leading-none tabular-nums ${lost ? "text-white/45" : "text-white"}`}>{scoreOf(i)}</span>
                 ) : (
                   <span />
                 )}

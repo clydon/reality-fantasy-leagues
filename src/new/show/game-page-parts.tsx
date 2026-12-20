@@ -36,7 +36,7 @@ export function TopBar({ onBack, show, game, onMenu, onManage }: { onBack: () =>
         Games
       </button>
       <span className="min-w-0 text-center" data-game-name>
-        {game && <small className="block truncate text-badge font-semibold uppercase tracking-[0.06em] text-foreground/70">{show}</small>}
+        {game && <small className="type-kicker block truncate text-foreground/70">{show}</small>}
         {(game ?? show) && <b className="type-bar-title block truncate leading-[1.05]">{game ?? show}</b>}
       </span>
       {onMenu ? (
@@ -180,7 +180,7 @@ export function Plate({
         {line && <span className={`type-sub mt-[3px] ${dim ? "text-muted-foreground" : "text-plate-muted"}`}>{line}</span>}
       </span>
       {photo !== undefined && (photo ? <Face src={photo} className="w-11 flex-none self-stretch" /> : null)}
-      {right != null && <span className="type-num flex-none self-center pl-1.5 pr-3.5 text-[22px]">{right}</span>}
+      {right != null && <span className="type-num flex-none self-center pl-1.5 pr-3.5 text-num">{right}</span>}
       {chevron && <span className="grid w-11 flex-none place-items-center">{chevron === "down" ? <ChevronDown className="size-[22px]" aria-hidden /> : <ChevronRight className="size-[22px]" aria-hidden />}</span>}
     </div>
   );
@@ -331,14 +331,14 @@ export function InPlaceQuestions({ seasonId, g, onPlayer, inPanel = false, start
                 <b className="block truncate text-body">{said(q)}</b>
                 <small className="block truncate text-detail text-muted-foreground">{q.ask}</small>
               </span>
-              <span className="flex-none text-right text-[13.5px] text-muted-foreground">
+              <span className="flex-none text-right text-detail text-muted-foreground">
                 {/* A split reads like any bet: its whole stake and what the right pick wins (the name says "or"). */}
-                <b className="type-num text-body text-foreground">{stakeOn(q)}</b> to win <b className="type-num text-body text-foreground">+{wins(q)}</b>
+                <b className="type-num text-num-row text-foreground">{stakeOn(q)}</b> to win <b className="type-num text-num-row text-foreground">+{wins(q)}</b>
               </span>
             </li>
           ))}
         </ul>
-        <p data-bank-bar data-bonus-left={left} data-from-bank={fromBank} data-bank-balance={bonusBank.balance} className="mt-2.5 text-body-small leading-snug text-muted-foreground">
+        <p data-bank-bar data-bonus-left={left} data-from-bank={fromBank} data-bank-balance={bonusBank.balance} className="mt-2.5 text-detail leading-snug text-muted-foreground">
           <span data-bank-risk>
             {left > 0 ? `${left} bonus bets still to place` : `All ${bonusBank.bonus!.each} bonus bets placed`} · {fromBank ? `${fromBank} of your bank at risk` : "nothing at risk"}
           </span>
@@ -427,10 +427,10 @@ export function TwistChooser({ leagueId, t, words, inPanel = false, times = 1, o
           inPanel ? (
             // The league page's chooser (slice 5): a card each, what it does to everyone (with the episode's own ×), a radio.
             <button key={o.id} type="button" role="radio" aria-checked={picked === o.id} data-twist-option={o.id} onClick={() => setPicked(o.id)} className={`nd-press grid w-full grid-cols-[52px_minmax(0,1fr)_32px] items-center gap-3 rounded-[12px] bg-secondary p-2.5 text-left ${picked === o.id ? "shadow-[inset_0_0_0_2px_var(--foreground)]" : ""}`}>
-              <span className="type-num grid h-12 place-items-center rounded-[8px] bg-background text-[20px]">×{o.times}</span>
+              <span className="type-num grid h-12 place-items-center rounded-[8px] bg-background text-num">×{o.times}</span>
               <span className="min-w-0">
                 <b className="block text-[16.5px]">{o.name}</b>
-                <small className="text-[13.5px] leading-snug text-muted-foreground">
+                <small className="text-detail leading-snug text-muted-foreground">
                   Everyone&apos;s {epName(words, t.next?.episode ?? 0, "short")} points ×{o.times}
                   {times > 1 ? ` (×${o.times * times} with the episode's ×${times})` : ""}
                 </small>
@@ -682,7 +682,7 @@ export function SeasonGrid({ g, m, words, due, drill, tiles = false, onPerson, h
             {lives && (
               <div className={`grid ${RH} ${line} ${tiles ? "items-center" : ""}`} style={{ gridTemplateColumns: tmpl, columnGap: tiles ? 3 : undefined }} data-game-lives>
                 {eps.map((n) => (
-                  <span key={n} className="type-num grid place-items-center text-body text-muted-foreground">
+                  <span key={n} className="type-num grid place-items-center text-num-row text-muted-foreground">
                     {lives.after[n] ?? "–"}
                   </span>
                 ))}
@@ -702,12 +702,12 @@ export function SeasonGrid({ g, m, words, due, drill, tiles = false, onPerson, h
                 {projDuring && rowOf.get(s.playerId)?.projected != null && <span data-row-proj className="mt-1 text-badge leading-none text-muted-foreground">{`of ${fmtProj(rowOf.get(s.playerId)?.projected)}`}</span>}
                 {p.kind === "result" ? (
                   rowOf.get(s.playerId)?.record?.champion ? (
-                    <span className="type-caption mt-1 rounded-[2px] bg-good px-1 text-badge tracking-[0.04em] text-good-foreground">Champ</span>
+                    <span className="type-kicker mt-1 rounded-[2px] bg-good px-1 text-good-foreground">Champ</span>
                   ) : rowOf.get(s.playerId)?.record?.seed ? (
                     <span className="mt-0.5 text-badge font-semibold text-muted-foreground">Seed {rowOf.get(s.playerId)!.record!.seed}</span>
                   ) : null
                 ) : (
-                  s.out && <span className="type-caption mt-1 rounded-[2px] bg-live px-1 text-badge tracking-[0.04em] text-live-foreground">Out</span>
+                  s.out && <span className="type-kicker mt-1 rounded-[2px] bg-live px-1 text-live-foreground">Out</span>
                 )}
               </div>
             </div>
@@ -786,7 +786,10 @@ export function CutRow({ label }: { label?: string }) {
  *  ink (red is for leaving), a pick's face with its tick or cross, W or L, a running total, who's left; nothing, a quiet dash. */
 function Tile({ g, x, lone = true }: { g: GameView; x: Square; lone?: boolean }) {
   const k = g.plays.kind;
-  const base = `type-num relative grid ${k === "pick" ? "h-[44px]" : "h-[30px]"} w-full place-items-center rounded-[2px] text-[12.5px]`;
+  const frame = `type-num relative grid ${k === "pick" ? "h-[44px]" : "h-[30px]"} w-full place-items-center rounded-[2px]`;
+  const base = `${frame} text-[12.5px]`;
+  // A long number a step smaller to fit (BACKLOG 601: the 12.5px beside the 11px always won, so it never shrank).
+  const fit = (w: string) => (w.length > 4 ? `${frame} text-[11px]` : base);
   const quiet = <span className={`${base} bg-secondary/45 text-muted-foreground`}>–</span>;
   if (k === "pick") {
     if (!x.pick) return quiet;
@@ -821,9 +824,9 @@ function Tile({ g, x, lone = true }: { g: GameView; x: Square; lone?: boolean })
   const v = k === "race" ? (x.total ?? 0) : x.points;
   const words = k === "race" ? num(v) : v > 0 ? `+${num(v)}` : v < 0 ? `−${num(-v)}` : "0";
   // Round e3f: an episode its seat still has to play: the figure as its lineup stands, in a hollow outline, muted: not settled.
-  if (x.provisional) return <b data-provisional className={`${base} ${words.length > 4 ? "text-[11px]" : ""} shadow-[inset_0_0_0_1.5px_var(--edge)] text-muted-foreground`}>{words}</b>;
+  if (x.provisional) return <b data-provisional className={`${fit(words)} shadow-[inset_0_0_0_1.5px_var(--edge)] text-muted-foreground`}>{words}</b>;
   // The night's best on the grey lift with a bone edge, never a white plate (round e3r check); a long number a step smaller to fit.
-  return <b className={`${base} ${words.length > 4 ? "text-[11px]" : ""} ${x.won ? "bg-good text-good-foreground" : x.best && lone ? "bg-foreground/15 font-black text-foreground shadow-[inset_0_0_0_1.5px_var(--foreground)]" : v < 0 ? "bg-secondary text-muted-foreground" : "bg-secondary text-foreground"}`}>{words}</b>;
+  return <b className={`${fit(words)} ${x.won ? "bg-good text-good-foreground" : x.best && lone ? "bg-foreground/15 font-black text-foreground shadow-[inset_0_0_0_1.5px_var(--foreground)]" : v < 0 ? "bg-secondary text-muted-foreground" : "bg-secondary text-foreground"}`}>{words}</b>;
 }
 
 /** One square, by kind: a pick's face (right or wrong), W or L, the points (the week's best bright), a running total, who's left. */
@@ -833,21 +836,21 @@ function Cell({ g, x }: { g: GameView; x: Square }) {
   if (k === "result") {
     if (!x.result) return <span className="text-detail text-muted-foreground">–</span>;
     // Waiting on a late move (someone playing at their own pace): not won or lost yet.
-    if (x.waiting) return <b data-waiting className="type-num grid size-6 place-items-center rounded-[2px] border border-dashed border-edge text-body-small text-muted-foreground">…</b>;
-    return <b className={`type-num grid size-6 place-items-center rounded-[2px] text-body-small ${x.result.r === "W" ? "bg-good text-good-foreground" : "bg-input text-foreground"}`}>{x.result.r}</b>;
+    if (x.waiting) return <b data-waiting className="type-num grid size-6 place-items-center rounded-[2px] border border-dashed border-edge text-num-row text-muted-foreground">…</b>;
+    return <b className={`type-num grid size-6 place-items-center rounded-[2px] text-num-row ${x.result.r === "W" ? "bg-good text-good-foreground" : "bg-input text-foreground"}`}>{x.result.r}</b>;
   }
   if (g.plays.blocks.includes("boots") && x.held && x.points !== null) {
     return (
       <span className="relative">
-        <b className={`type-num text-body ${x.best ? "text-foreground" : "text-muted-foreground"}`}>{num(x.points)}</b>
+        <b className={`type-num text-num-row ${x.best ? "text-foreground" : "text-muted-foreground"}`}>{num(x.points)}</b>
         {!!x.left?.length && <i aria-label="one went home" className="absolute -right-1.5 top-0 size-1.5 rounded-full bg-live" />}
       </span>
     );
   }
   if (x.points === null) return <span className="text-detail text-muted-foreground">–</span>;
   const v = k === "race" ? (x.total ?? 0) : x.points;
-  if (x.provisional) return <b data-provisional className="type-num rounded-[2px] px-1 text-body text-muted-foreground shadow-[inset_0_0_0_1.5px_var(--edge)]">{num(v)}</b>;
-  return <b className={`type-num text-body ${x.won ? "rounded-[2px] bg-good px-1 text-good-foreground" : x.best ? "text-foreground" : "text-muted-foreground"}`}>{num(v)}</b>;
+  if (x.provisional) return <b data-provisional className="type-num rounded-[2px] px-1 text-num-row text-muted-foreground shadow-[inset_0_0_0_1.5px_var(--edge)]">{num(v)}</b>;
+  return <b className={`type-num text-num-row ${x.won ? "rounded-[2px] bg-good px-1 text-good-foreground" : x.best ? "text-foreground" : "text-muted-foreground"}`}>{num(v)}</b>;
 }
 
 /**
@@ -934,7 +937,7 @@ export function NextCell({ set, you, due }: { set: boolean | null | undefined; y
 
 function NextTag({ due, children }: { due?: boolean; children: ReactNode }) {
   // A solid chip (round e3r §4: dashed boxes read as placeholders): Set on a quiet teal, Due outlined in the ink.
-  return <i className={`type-caption grid size-[26px] place-items-center rounded-[3px] text-badge not-italic tracking-[0.01em] ${due ? "text-foreground shadow-[inset_0_0_0_1.5px_var(--foreground)]" : "bg-secondary text-foreground"}`}>{children}</i>;
+  return <i className={`type-kicker grid size-[26px] place-items-center rounded-[3px] not-italic ${due ? "text-foreground shadow-[inset_0_0_0_1.5px_var(--foreground)]" : "bg-secondary text-foreground"}`}>{children}</i>;
 }
 
 // ---------- You ----------
@@ -951,7 +954,7 @@ export function YouSection({ g, m, show, seasonId, drill }: { g: GameView; m: Pa
         <Avatar id={r.userId ?? r.playerId} name={r.name} size={40} />
         <div className="min-w-0">
           <b className="type-caption block text-[28px] leading-none">You</b>
-          <small className="mt-1 block text-body-small text-muted-foreground">
+          <small className="mt-1 block text-detail text-muted-foreground">
             {place} of {g.players} · {totalWords(g, r)}
           </small>
         </div>

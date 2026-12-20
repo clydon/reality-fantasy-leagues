@@ -36,7 +36,7 @@ function Points({ items }: { items: [typeof Check, string][] }) {
   return (
     <ul className="my-4 flex flex-col gap-2.5">
       {items.map(([Icon, t]) => (
-        <li key={t} className="flex gap-2.5 text-body-small leading-snug text-muted-foreground">
+        <li key={t} className="flex gap-2.5 text-detail leading-snug text-muted-foreground">
           <Icon className="mt-px size-[18px] flex-none text-foreground" aria-hidden />
           <span>{t}</span>
         </li>
@@ -127,7 +127,7 @@ function Tally({ c, onSwitch, onAgain, busy }: { c: FlagCheck; onSwitch: () => v
         </>
       ) : (
         <>
-          <p data-flag-held className="my-4 text-body-small leading-snug text-muted-foreground">
+          <p data-flag-held className="my-4 text-detail leading-snug text-muted-foreground">
             It stays off while a game would score differently or a season&apos;s research reads something else: fix its rulebook, then check again.
           </p>
           <Btn data-flag-again wide onClick={onAgain}>

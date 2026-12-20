@@ -16,37 +16,27 @@
   },
   "src/new/backstage/results.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 9
+      "count": 6
     }
   },
   "src/new/backstage/rules.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 11
-    }
-  },
-  "src/new/backstage/settings.tsx": {
-    "design-system/no-hand-typed-size": {
-      "count": 1
+      "count": 8
     }
   },
   "src/new/backstage/waivers.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 5
+      "count": 4
     }
   },
   "src/new/couch/couch-sheets.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 2
+      "count": 1
     }
   },
   "src/new/couch/gallery-bold/bold-sheet.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 6
-    }
-  },
-  "src/new/couch/gallery-bold/change-level.tsx": {
-    "design-system/no-hand-typed-size": {
-      "count": 5
+      "count": 4
     }
   },
   "src/new/couch/gallery-bold/describe.tsx": {
@@ -61,22 +51,22 @@
   },
   "src/new/couch/gallery-bold/how-it-plays.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 14
+      "count": 13
     }
   },
   "src/new/couch/gallery-bold/matchup.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 9
+      "count": 7
     }
   },
   "src/new/couch/gallery-bold/menu.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 13
+      "count": 10
     }
   },
   "src/new/couch/gallery-bold/own-moments.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 3
+      "count": 2
     }
   },
   "src/new/couch/gallery-bold/parts.tsx": {
@@ -86,17 +76,17 @@
   },
   "src/new/couch/gallery-bold/pictures.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 21
+      "count": 20
     }
   },
   "src/new/couch/gallery-bold/setup.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 21
+      "count": 15
     }
   },
   "src/new/couch/gallery-bold/sport-parts.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 4
+      "count": 1
     }
   },
   "src/new/couch/gallery-bold/team-control.tsx": {
@@ -116,7 +106,7 @@
   },
   "src/new/couch/start-game.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 11
+      "count": 7
     }
   },
   "src/new/couch/watch-plans.tsx": {
@@ -131,7 +121,7 @@
   },
   "src/new/desk/art.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 4
+      "count": 3
     }
   },
   "src/new/desk/bingo.tsx": {
@@ -161,7 +151,7 @@
   },
   "src/new/desk/desk.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 12
+      "count": 9
     }
   },
   "src/new/desk/episode.tsx": {
@@ -191,12 +181,12 @@
   },
   "src/new/desk/parts.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 9
+      "count": 6
     }
   },
   "src/new/desk/people.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 6
+      "count": 5
     }
   },
   "src/new/desk/reports.tsx": {
@@ -206,17 +196,17 @@
   },
   "src/new/desk/research.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 14
+      "count": 9
     }
   },
   "src/new/desk/results-check.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 3
+      "count": 2
     }
   },
   "src/new/desk/rulebook.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 6
+      "count": 5
     }
   },
   "src/new/desk/seats.tsx": {
@@ -231,12 +221,12 @@
   },
   "src/new/desk/setup-schedule.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 6
+      "count": 3
     }
   },
   "src/new/desk/setup.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 5
+      "count": 3
     }
   },
   "src/new/desk/shows.tsx": {
@@ -261,12 +251,12 @@
   },
   "src/new/hub/couch-pages.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 27
+      "count": 14
     }
   },
   "src/new/hub/guide.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 16
+      "count": 15
     }
   },
   "src/new/hub/league-cards.tsx": {
@@ -281,7 +271,7 @@
   },
   "src/new/hub/profile.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 4
+      "count": 1
     }
   },
   "src/new/hub/scores-strip.tsx": {
@@ -291,7 +281,7 @@
   },
   "src/new/hub/sections.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 12
+      "count": 10
     }
   },
   "src/new/hub/solo-hub.tsx": {
@@ -371,7 +361,7 @@
   },
   "src/new/screens/league-standings.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 4
+      "count": 3
     }
   },
   "src/new/screens/show-space.tsx": {
@@ -381,7 +371,7 @@
   },
   "src/new/screens/team-page.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 10
+      "count": 9
     }
   },
   "src/new/screens/you.tsx": {
@@ -416,17 +406,17 @@
   },
   "src/new/show/answer-controls.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 20
+      "count": 14
     }
   },
   "src/new/show/bingo.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 8
+      "count": 7
     }
   },
   "src/new/show/board.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 12
+      "count": 7
     }
   },
   "src/new/show/calls.tsx": {
@@ -436,17 +426,17 @@
   },
   "src/new/show/cast-sheet.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 18
+      "count": 9
     }
   },
   "src/new/show/cast.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 11
+      "count": 5
     }
   },
   "src/new/show/chapters.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 3
+      "count": 2
     }
   },
   "src/new/show/chat.tsx": {
@@ -466,47 +456,42 @@
   },
   "src/new/show/dock.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 30
+      "count": 21
     }
   },
   "src/new/show/draft.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 19
+      "count": 15
     }
   },
   "src/new/show/episodes.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 12
+      "count": 8
     }
   },
   "src/new/show/first-look.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 3
+      "count": 1
     }
   },
   "src/new/show/game-page-parts.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 19
+      "count": 14
     }
   },
   "src/new/show/game-sheets.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 10
-    }
-  },
-  "src/new/show/game-title.tsx": {
-    "design-system/no-hand-typed-size": {
-      "count": 1
+      "count": 6
     }
   },
   "src/new/show/game-week.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 39
+      "count": 26
     }
   },
   "src/new/show/games.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 13
+      "count": 8
     }
   },
   "src/new/show/get-results.tsx": {
@@ -516,42 +501,37 @@
   },
   "src/new/show/getting-ready.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 7
+      "count": 5
     }
   },
   "src/new/show/how-it-works.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 10
+      "count": 7
     }
   },
   "src/new/show/league-moments.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 94
+      "count": 50
     }
   },
   "src/new/show/league-page.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 87
+      "count": 30
     }
   },
   "src/new/show/league-sheets.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 14
-    }
-  },
-  "src/new/show/life-cards.tsx": {
-    "design-system/no-hand-typed-size": {
-      "count": 3
+      "count": 9
     }
   },
   "src/new/show/lineup-sheet.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 14
+      "count": 10
     }
   },
   "src/new/show/live-cards.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 10
+      "count": 5
     }
   },
   "src/new/show/live-cast-card.tsx": {
@@ -561,27 +541,27 @@
   },
   "src/new/show/live-view.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 19
+      "count": 11
     }
   },
   "src/new/show/make-game.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 11
+      "count": 10
     }
   },
   "src/new/show/night.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 9
+      "count": 7
     }
   },
   "src/new/show/notify-sheet.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 2
+      "count": 1
     }
   },
   "src/new/show/pace-plate.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 12
+      "count": 11
     }
   },
   "src/new/show/people-look.tsx": {
@@ -591,12 +571,12 @@
   },
   "src/new/show/polls.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 2
+      "count": 1
     }
   },
   "src/new/show/price-end.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 2
+      "count": 1
     }
   },
   "src/new/show/progress.tsx": {
@@ -606,17 +586,17 @@
   },
   "src/new/show/questions.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 10
+      "count": 9
     }
   },
   "src/new/show/react.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 3
+      "count": 2
     }
   },
   "src/new/show/recaps.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 3
+      "count": 1
     }
   },
   "src/new/show/remind.tsx": {
@@ -636,17 +616,17 @@
   },
   "src/new/show/reveal-slides.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 15
+      "count": 11
     }
   },
   "src/new/show/reveal.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 57
+      "count": 49
     }
   },
   "src/new/show/roster.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 8
+      "count": 4
     }
   },
   "src/new/show/rule-text.tsx": {
@@ -656,7 +636,7 @@
   },
   "src/new/show/score-stages.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 21
+      "count": 16
     }
   },
   "src/new/show/score-typed.tsx": {
@@ -666,27 +646,27 @@
   },
   "src/new/show/scoring.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 3
+      "count": 1
     }
   },
   "src/new/show/seen-it.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 6
+      "count": 3
     }
   },
   "src/new/show/show-calls.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 11
+      "count": 8
     }
   },
   "src/new/show/solo.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 7
+      "count": 5
     }
   },
   "src/new/show/start-card.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 11
+      "count": 9
     }
   },
   "src/new/show/stats.tsx": {
@@ -701,12 +681,12 @@
   },
   "src/new/show/strip.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 2
+      "count": 1
     }
   },
   "src/new/show/tonight.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 10
+      "count": 9
     }
   },
   "src/new/show/trivia.tsx": {
@@ -721,22 +701,22 @@
   },
   "src/new/show/waivers.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 23
+      "count": 17
     }
   },
   "src/new/show/watch-along.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 25
+      "count": 20
     }
   },
   "src/new/show/watch-overview.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 24
+      "count": 21
     }
   },
   "src/new/show/whats-on.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 4
+      "count": 2
     }
   },
   "src/new/sports/call-card.tsx": {
@@ -751,52 +731,47 @@
   },
   "src/new/sports/categories.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 5
+      "count": 4
     }
   },
   "src/new/sports/fan-call.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 2
+      "count": 1
     }
   },
   "src/new/sports/game-card.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 3
-    }
-  },
-  "src/new/sports/game-tile.tsx": {
-    "design-system/no-hand-typed-size": {
       "count": 2
     }
   },
-  "src/new/sports/glance-words.tsx": {
+  "src/new/sports/game-tile.tsx": {
     "design-system/no-hand-typed-size": {
       "count": 1
     }
   },
   "src/new/sports/guide.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 4
+      "count": 3
     }
   },
   "src/new/sports/lap.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 4
+      "count": 2
     }
   },
   "src/new/sports/live-players.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 7
+      "count": 4
     }
   },
   "src/new/sports/live-strip.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 10
+      "count": 9
     }
   },
   "src/new/sports/live-view.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 8
+      "count": 6
     }
   },
   "src/new/sports/make-game.tsx": {
@@ -809,11 +784,6 @@
       "count": 6
     }
   },
-  "src/new/sports/matchup-row.tsx": {
-    "design-system/no-hand-typed-size": {
-      "count": 1
-    }
-  },
   "src/new/sports/matchup/asks.tsx": {
     "design-system/no-hand-typed-size": {
       "count": 5
@@ -821,27 +791,17 @@
   },
   "src/new/sports/matchup/games.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 3
+      "count": 1
     }
   },
   "src/new/sports/matchup/hero.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 7
+      "count": 6
     }
   },
   "src/new/sports/matchup/insight.tsx": {
     "design-system/no-hand-typed-size": {
       "count": 1
-    }
-  },
-  "src/new/sports/matchup/leaders.tsx": {
-    "design-system/no-hand-typed-size": {
-      "count": 1
-    }
-  },
-  "src/new/sports/matchup/line-score.tsx": {
-    "design-system/no-hand-typed-size": {
-      "count": 2
     }
   },
   "src/new/sports/matchup/screen.tsx": {
@@ -856,12 +816,12 @@
   },
   "src/new/sports/parts.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 5
+      "count": 4
     }
   },
   "src/new/sports/play-log.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 4
+      "count": 3
     }
   },
   "src/new/sports/race-chart.tsx": {
@@ -871,17 +831,17 @@
   },
   "src/new/sports/results.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 5
+      "count": 2
     }
   },
   "src/new/sports/rivalry.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 6
+      "count": 5
     }
   },
   "src/new/sports/scorebug.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 11
+      "count": 9
     }
   },
   "src/new/sports/scores.tsx": {
@@ -896,7 +856,7 @@
   },
   "src/new/sports/season-call.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 3
+      "count": 2
     }
   },
   "src/new/sports/season-race.tsx": {
@@ -906,27 +866,27 @@
   },
   "src/new/sports/slate.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 16
+      "count": 11
     }
   },
   "src/new/sports/sport-game-page.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 7
+      "count": 5
     }
   },
   "src/new/sports/squares.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 7
+      "count": 3
     }
   },
   "src/new/sports/stats-panel.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 2
+      "count": 1
     }
   },
   "src/new/sports/watch-from.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 16
+      "count": 11
     }
   },
   "src/new/sports/watch-stats.tsx": {
@@ -946,47 +906,42 @@
   },
   "src/new/stats/league-players.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 2
+      "count": 1
     }
   },
   "src/new/stats/lineup-stats.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 3
-    }
-  },
-  "src/new/stats/pick-list.tsx": {
-    "design-system/no-hand-typed-size": {
-      "count": 3
+      "count": 2
     }
   },
   "src/new/stats/player-sheet.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 3
+      "count": 2
     }
   },
   "src/new/stats/show-pick.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 10
+      "count": 7
     }
   },
   "src/new/stats/span-range.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 4
+      "count": 2
     }
   },
   "src/new/stats/sport-pick.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 4
+      "count": 3
     }
   },
   "src/new/stats/stat-table.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 10
+      "count": 5
     }
   },
   "src/new/stats/stats-table.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 5
+      "count": 4
     }
   },
   "src/new/stats/track-record.tsx": {
@@ -1009,19 +964,14 @@
       "count": 2
     }
   },
-  "src/new/ui/cast-card.tsx": {
-    "design-system/no-hand-typed-size": {
-      "count": 1
-    }
-  },
   "src/new/ui/fold.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 5
+      "count": 2
     }
   },
   "src/new/ui/live-chat.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 16
+      "count": 13
     }
   },
   "src/new/ui/page.tsx": {
@@ -1031,12 +981,7 @@
   },
   "src/new/ui/parts.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 2
-    }
-  },
-  "src/new/ui/place-chip.tsx": {
-    "design-system/no-hand-typed-size": {
-      "count": 2
+      "count": 1
     }
   },
   "src/new/ui/plate-parts.tsx": {
@@ -1066,12 +1011,12 @@
   },
   "src/new/watching/search.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 6
+      "count": 5
     }
   },
   "src/new/watching/where.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 8
+      "count": 4
     }
   },
   "src/new/welcome/account.tsx": {

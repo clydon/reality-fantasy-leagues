@@ -113,14 +113,14 @@ export function BingoPage({ id }: { id: string }) {
           {d.bank ? (
             <BankPanel bank={d.bank} aired={d.panel.aired} onSquare={(s) => setSheet({ k: "square", id: s.id })} onWrite={() => setSheet({ k: "now" })} onPaste={() => setSheet({ k: "paste" })} />
           ) : d.panel.aired ? (
-            <p data-bank-none className="mt-1 rounded-[4px] bg-card p-3.5 text-body-small leading-snug text-muted-foreground">
+            <p data-bank-none className="mt-1 rounded-[4px] bg-card p-3.5 text-detail leading-snug text-muted-foreground">
               {d.panel.empty?.line}
             </p>
           ) : (
             <>
               <div data-bank-empty className="mt-1 rounded-[4px] bg-card p-3.5">
                 <b className="type-caption block text-[18px]">{d.panel.empty?.title}</b>
-                <small className="mt-1 block text-body-small leading-snug text-muted-foreground">{d.panel.empty?.line}</small>
+                <small className="mt-1 block text-detail leading-snug text-muted-foreground">{d.panel.empty?.line}</small>
               </div>
               <WriteOrPaste write="Write them now" onWrite={() => setSheet({ k: "now" })} onPaste={() => setSheet({ k: "paste" })} />
             </>
@@ -202,7 +202,7 @@ function Strip({ strip, sel, onPick }: { strip: DeskBingo["strip"]; sel: Bank; o
             }`}
           >
             {x.bank === "season" ? "The season's" : `Ep ${x.bank}`}
-            {has && <span className={`type-num text-body ${chosen ? "" : "text-muted-foreground"}`}>{x.squares}</span>}
+            {has && <span className={`type-num text-num-row ${chosen ? "" : "text-muted-foreground"}`}>{x.squares}</span>}
           </button>
         );
       })}
@@ -248,7 +248,7 @@ function BankPanel({ bank, aired, onSquare, onWrite, onPaste }: { bank: DeskBing
       >
         <span className={`text-body-small font-semibold leading-[1.35] ${s.state === "live" ? "" : "text-muted-foreground"}`}>{s.label}</span>
         {t && (
-          <i className={`type-caption rounded-[2px] px-1.5 pb-0.5 pt-[3px] text-badge not-italic leading-none tracking-[0.06em] outline-1 -outline-offset-1 ${t.strong ? "outline-foreground" : "text-muted-foreground outline-input"}`}>
+          <i className={`type-kicker rounded-[2px] px-1.5 pb-0.5 pt-[3px] not-italic leading-none outline-1 -outline-offset-1 ${t.strong ? "outline-foreground" : "text-muted-foreground outline-input"}`}>
             {t.text}
           </i>
         )}

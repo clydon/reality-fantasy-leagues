@@ -66,7 +66,7 @@ function Score({ r, sides }: { r: LogPlay; sides: Side[] }) {
   const away = sides.find((s) => !s.home), home = sides.find((s) => s.home);
   const dim = (s: Side | undefined) => (s?.id === r.scored ? "" : "opacity-55");
   return (
-    <span data-log-score className="type-num inline-flex gap-2.5 whitespace-nowrap text-[20px]">
+    <span data-log-score className="type-num inline-flex gap-2.5 whitespace-nowrap text-num">
       <span className={dim(away)}>
         {away?.abbr} {r.play.score[away?.id ?? ""] ?? 0}
       </span>
@@ -93,7 +93,7 @@ function PlayRow({ r, league, sides }: { r: LogPlay; league: string; sides: Side
         {r.icon && <span className="sr-only">{r.type}</span>}
       </span>
       <span className="min-w-0">
-        <span className="block text-body font-bold leading-[1.15]">
+        <span className="block text-row font-bold leading-[1.15]">
           {r.type === "Penalty" && <Flag aria-hidden className="mr-1 inline size-3.5 align-[-1px]" />}
           {r.type}
           {r.note && <small className={`ml-1.5 text-detail tracking-[.03em] ${r.noteBad ? (plate ? "text-[#c02a34]" : "text-live") : r.note === "good" ? (plate ? "text-[#0b7568]" : "text-good") : muted}`}>{r.note}</small>}
@@ -135,7 +135,7 @@ const Rows = memo(function Rows({ drives, league, sides, scoresOnly, live }: { d
   const newest = [...drives].reverse();
   if (scoresOnly) {
     const scores = newest.flatMap((d) => [...d.rows].reverse()).filter((r): r is LogPlay => r.kind === "play" && !!r.scored);
-    if (!scores.length) return <p className="mx-4 mt-3 text-body-small leading-snug text-muted-foreground">No score yet.</p>;
+    if (!scores.length) return <p className="mx-4 mt-3 text-detail leading-snug text-muted-foreground">No score yet.</p>;
     return (
       <ol className="mt-1">
         {scores.map((r) => (

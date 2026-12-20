@@ -54,7 +54,7 @@ function Points({ items, data }: { items: [Icon, string][]; data?: string }) {
   return (
     <ul data-points={data} className="my-3.5 flex flex-col gap-2.5">
       {items.map(([I, t]) => (
-        <li key={t} className="flex items-start gap-2.5 text-body-small leading-normal text-muted-foreground">
+        <li key={t} className="flex items-start gap-2.5 text-detail leading-normal text-muted-foreground">
           <I className="mt-px size-[18px] flex-none text-foreground" aria-hidden />
           <span>{t}</span>
         </li>
@@ -167,7 +167,7 @@ export function WhenSheet({ open, onClose, s }: { open: boolean; onClose: () => 
               <SubHead title={p.fresh ? "What it sets" : "What moves"} aside={p.fresh ? undefined : plural(p.moved, "episode")} />
               {p.rows.map((r) => (
                 <div key={r.number} data-when-move={r.number} className="flex min-h-[62px] items-center gap-3 border-t border-border">
-                  <span className="type-num grid size-10 flex-none place-items-center rounded-[3px] bg-secondary text-[20px]">{r.number}</span>
+                  <span className="type-num grid size-10 flex-none place-items-center rounded-[3px] bg-secondary text-num">{r.number}</span>
                   <span className="min-w-0 flex-1">
                     <b className="block text-row font-semibold">{r.title}</b>
                     <small className="mt-[3px] flex flex-wrap items-center gap-[5px] text-body-small text-muted-foreground">
@@ -177,7 +177,7 @@ export function WhenSheet({ open, onClose, s }: { open: boolean; onClose: () => 
                           <span aria-hidden>›</span>
                         </>
                       )}
-                      <em className="type-num text-[18px] not-italic leading-none text-foreground">{r.to}</em>
+                      <em className="type-num text-num-row not-italic leading-none text-foreground">{r.to}</em>
                     </small>
                   </span>
                 </div>
@@ -259,7 +259,7 @@ export function CountSheet({ open, onClose, s }: { open: boolean; onClose: () =>
           <button type="button" data-count-step="-1" aria-label="Fewer" onClick={() => step(-1)} className="grid size-11 place-items-center rounded-[3px] bg-secondary">
             <Minus className="size-5" aria-hidden />
           </button>
-          <b data-count-n className="type-num w-[52px] text-center text-[28px]" aria-live="polite">
+          <b data-count-n className="type-num w-[52px] text-center text-num-lead" aria-live="polite">
             {st.unk ? "?" : st.n}
           </b>
           <button type="button" data-count-step="1" aria-label="More" onClick={() => step(1)} className="grid size-11 place-items-center rounded-[3px] bg-secondary">
@@ -397,7 +397,7 @@ function FindListing({ s, onDone, onByHand, save }: { s: DeskSetup; onDone: () =
         {term.length >= 2 && found.data && !hits.length && (
           <div data-listing-empty className="flex flex-col items-center gap-2 rounded-[4px] bg-background px-4 py-7 text-center">
             <b className="type-caption text-[22px]">{found.data.unavailable ? "TV listings aren't answering" : `Nothing in the listings for "${term}"`}</b>
-            <small className="max-w-[290px] text-body-small leading-snug text-muted-foreground">
+            <small className="max-w-[290px] text-detail leading-snug text-muted-foreground">
               {found.data.unavailable ? "Try again in a minute, or set its times by hand." : "Some shows aren't in TVmaze. Set its times by hand instead."}
             </small>
             <button type="button" data-listing-hand onClick={onByHand} className={LINK}>
@@ -420,7 +420,7 @@ function FindListing({ s, onDone, onByHand, save }: { s: DeskSetup; onDone: () =
               <b className="block text-body">
                 {h.name}
                 {h.network && (
-                  <i className={`type-caption ml-1.5 inline-block rounded-[2px] px-1.5 pb-0.5 pt-[3px] align-[2px] text-badge not-italic leading-none tracking-[0.06em] ${on ? "bg-background text-foreground" : "bg-secondary"}`}>
+                  <i className={`type-kicker ml-1.5 inline-block rounded-[2px] px-1.5 pb-0.5 pt-[3px] align-[2px] not-italic leading-none ${on ? "bg-background text-foreground" : "bg-secondary"}`}>
                     {h.network}
                   </i>
                 )}

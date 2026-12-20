@@ -122,7 +122,7 @@ function DropPlate({ show }: { show: ShowData }) {
   return (
     <section className="mt-[18px] px-4">
       <div data-drop-plate className="flex flex-col gap-1 rounded-[4px] bg-plate p-3.5 text-plate-foreground shadow-plate">
-        <span className="type-caption self-start bg-plate-foreground py-1 pl-[7px] pr-3.5 text-badge tracking-[0.06em] text-plate [clip-path:polygon(0_0,100%_0,calc(100%_-_8px)_100%,0_100%)]">
+        <span className="type-kicker self-start bg-plate-foreground py-1 pl-[7px] pr-3.5 text-plate [clip-path:polygon(0_0,100%_0,calc(100%_-_8px)_100%,0_100%)]">
           {n ? `All ${n} episodes at once` : "Every episode at once"}
         </span>
         <b className="type-caption mt-1 text-[30px] leading-none">Drops {airTime(at)}</b>
@@ -161,7 +161,7 @@ function Following({ show }: { show: ShowData }) {
           <b className="text-[17px] leading-tight">
             {who.length ? `${namesOf(who)} ${show.streaming ? (who.length === 1 ? "is streaming" : "are streaming") : who.length === 1 ? "watches" : "watch"} this` : "Not on your shows"}
           </b>
-          <small className="text-[13.5px] leading-snug text-muted-foreground">
+          <small className="text-detail leading-snug text-muted-foreground">
             {/* A streaming season has an Up next only before its drop (schedule.ts upNext). */}
             {show.streaming && show.dropAt != null && show.upNext
               ? `All ${episodesOf(show) || "its"} episodes drop ${airTime(show.dropAt)}. Add it and it's on your list, ready; nothing past your episode ever shows.`
@@ -484,7 +484,7 @@ function WriteUp({ text, headline, label, word }: { text: string; headline: stri
       onClick={closed ? tapText : undefined}
       className={`rounded-[4px] bg-secondary p-3.5 pt-3 ${closed ? "nd-press cursor-pointer" : ""}`}
     >
-      <span className="type-caption inline-block bg-foreground py-[3px] pl-1.5 pr-3 text-badge tracking-[0.06em] text-background [clip-path:polygon(0_0,100%_0,calc(100%_-_7px)_100%,0_100%)]">
+      <span className="type-kicker inline-block bg-foreground py-[3px] pl-1.5 pr-3 text-background [clip-path:polygon(0_0,100%_0,calc(100%_-_7px)_100%,0_100%)]">
         In this {word}
       </span>
       {headline && <b className="type-caption mt-1.5 line-clamp-2 text-[18px] leading-tight [text-wrap:pretty]">{keepCounts(headline)}</b>}

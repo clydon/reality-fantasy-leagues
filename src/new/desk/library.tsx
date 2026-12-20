@@ -28,7 +28,7 @@ export function LibraryPage() {
       ) : (
         <>
           <Section title="Start from" aside={`${lib.counts.templates} ${lib.counts.templates === 1 ? "template" : "templates"}, ${lib.counts.proposed} proposed`}>
-            <p className="mb-1 text-body-small leading-snug text-muted-foreground">
+            <p className="mb-1 text-detail leading-snug text-muted-foreground">
               A template is a finished rulebook with the show&apos;s names left blank. Make it a game sends the nearest one to ChatGPT to correct, and New show can start from one. Any rulebook in use can be saved as one.
             </p>
             {lib.kinds.map((k) => (
@@ -50,7 +50,7 @@ export function LibraryPage() {
               {lib.drafts.map((d) => (
                 <ItemRow key={d.id} data="draft" href={paths.deskItem("rulebook", d.id)} tag="Draft" title={d.name} line={d.line} />
               ))}
-              {!lib.drafts.length && <p className="text-body-small text-muted-foreground">Nothing researched waits to be a starting point.</p>}
+              {!lib.drafts.length && <p className="text-detail text-muted-foreground">Nothing researched waits to be a starting point.</p>}
             </div>
           </Section>
           <Section title="In use" aside={lib.inUse.length}>
@@ -89,7 +89,7 @@ function KindGroup({ kind, name, templates, proposed }: { kind: RulebookKind; na
         {proposed.map((p) => (
           <ProposedCard key={p.id} p={p} />
         ))}
-        {!templates.length && !proposed.length && <p className="text-body-small text-muted-foreground">No starting points yet.</p>}
+        {!templates.length && !proposed.length && <p className="text-detail text-muted-foreground">No starting points yet.</p>}
       </div>
     </div>
   );

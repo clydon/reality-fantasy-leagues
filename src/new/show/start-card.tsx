@@ -181,7 +181,7 @@ export function StartCard({ show, sit }: { show: ShowData; sit: StartSit }) {
         {behindCalls && calls.waiting.length > 0 && (
           <button type="button" data-start-calls={calls.waiting.length} onClick={() => setCallsOpen(true)} className="nd-press mt-2 flex min-h-14 w-full items-center gap-3 rounded-[10px] px-3 py-2 text-left outline-[1.5px] -outline-offset-[1.5px] outline-chyron-line">
             <span className="min-w-0 flex-1">
-              <b className="block text-[15.5px] font-bold">
+              <b className="block text-row font-bold">
                 {calls.waiting.length} {calls.waiting.length === 1 ? "call" : "calls"} from the couch on {epName(show.words, sit.n, "short")}
               </b>
               <small className="block text-detail leading-snug text-muted-foreground">Answer before you start, or at their moment in the live view</small>
@@ -205,7 +205,7 @@ export function StartCard({ show, sit }: { show: ShowData; sit: StartSit }) {
               +
             </span>
             <span className="min-w-0 flex-1">
-              <b className="block text-[15.5px] font-bold">Make a game on {epName(show.words, sit.n, "short")}</b>
+              <b className="block text-row font-bold">Make a game on {epName(show.words, sit.n, "short")}</b>
               <small className="block truncate text-detail text-muted-foreground">Call what happens next, with the couch</small>
             </span>
           </button>

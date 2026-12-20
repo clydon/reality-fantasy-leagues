@@ -141,12 +141,12 @@ export function SeenItCard({ show, play = false }: { show: ShowData; play?: bool
         <b className="text-[17px] leading-tight">{heading}</b>
         {title && !play && <small className="text-[13.5px] font-semibold leading-snug">{title}</small>}
         {many && firstAired && <small className="text-[13.5px] font-semibold leading-snug">{epName(w, from, "short")} aired {firstAired}</small>}
-        <small className="text-[13.5px] leading-snug text-muted-foreground">
+        <small className="text-detail leading-snug text-muted-foreground">
           {many ? `Seen ${epName(w, from, "short")}?` : "Seen it?"}{" "}
           {play ? "They play when you say, not before." : <>Its results, stats and the couch&rsquo;s chat open when you say, not before.</>}
         </small>
         {stakes.map((g) => (
-          <small key={g.leagueId} data-seen-it-waivers={g.leagueId} className="text-[13.5px] leading-snug text-muted-foreground">
+          <small key={g.leagueId} data-seen-it-waivers={g.leagueId} className="text-detail leading-snug text-muted-foreground">
             {g.name} · waivers run <b className="font-bold text-foreground">{lockTime(Date.parse(g.closes!))}</b>
             {g.soFar > 0 ? ` · ${g.soFar === 1 ? "1 spot" : `${g.soFar} spots`} to fill so far` : ""}
             {g.window ? ` · an add/drop window, up to ${g.window.swaps === 1 ? "1 add/drop" : `${g.window.swaps} add/drops`}` : ""}
@@ -154,7 +154,7 @@ export function SeenItCard({ show, play = false }: { show: ShowData; play?: bool
         ))}
         {play &&
           callStakes.map(({ g, q }) => (
-            <small key={`call-${g.leagueId}`} data-seen-it-call={g.leagueId} className="text-[13.5px] leading-snug text-muted-foreground">
+            <small key={`call-${g.leagueId}`} data-seen-it-call={g.leagueId} className="text-detail leading-snug text-muted-foreground">
               {g.name} · <b className="font-bold text-foreground">{q!.ask} +{q!.points ?? 0}</b> opens once you&rsquo;ve seen {epName(w, E - 1, "short")}
               {show.upNext?.airAt ? <>, before the finale airs <b className="font-bold text-foreground">{lockTime(Date.parse(show.upNext.airAt))}</b></> : ", before the finale airs"}
             </small>

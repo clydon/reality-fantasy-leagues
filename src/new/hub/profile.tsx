@@ -41,7 +41,7 @@ function YourNumbers({ hub, close }: { hub: CouchHub | undefined; close: () => v
       <div className="grid grid-cols-3 gap-2">
         {stats.map(([n, label]) => (
           <div key={label} className="rounded-[3px] bg-secondary px-2.5 py-2">
-            <b className="type-num block text-[28px]">{n}</b>
+            <b className="type-num block text-num-lead">{n}</b>
             <small className="block text-xs leading-snug text-muted-foreground">{label}</small>
           </div>
         ))}
@@ -113,7 +113,7 @@ export function ProfileSheet({ open, onOpenChange, me, couch, hub }: { open: boo
           <FaceStack people={couch.members} size={24} />
           <span className="min-w-0 flex-1">
             <b className="block truncate text-row font-semibold">{couch.name}</b>
-            <small className="block truncate text-[12.5px] text-muted-foreground">{couchLine(couch)}</small>
+            <small className="block truncate text-detail text-muted-foreground">{couchLine(couch)}</small>
           </span>
           <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
         </button>
@@ -130,7 +130,7 @@ export function ProfileSheet({ open, onOpenChange, me, couch, hub }: { open: boo
         >
           <span className="min-w-0 flex-1">
             <b className="block text-row font-semibold">No couch yet</b>
-            <small className="block text-[12.5px] text-muted-foreground">Start one for your people, or join one with a code</small>
+            <small className="block text-detail text-muted-foreground">Start one for your people, or join one with a code</small>
           </span>
           <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
         </button>

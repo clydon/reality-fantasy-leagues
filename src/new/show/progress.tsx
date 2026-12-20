@@ -269,7 +269,7 @@ export function ProgressControl({
           className="nd-press -mx-1 flex min-h-11 min-w-0 items-center gap-1.5 px-1 text-left"
         >
           <span className="min-w-0">
-            {words.mark && <b className="block text-body font-bold leading-tight">{words.mark}</b>}
+            {words.mark && <b className="block text-row font-bold leading-tight">{words.mark}</b>}
             {words.next ? (
               <span data-progress-next className="mt-0.5 flex items-center gap-1.5 text-body-small leading-tight text-white/85">
                 {words.live && <i className="size-2 flex-none animate-pulse rounded-full bg-live" aria-hidden />}

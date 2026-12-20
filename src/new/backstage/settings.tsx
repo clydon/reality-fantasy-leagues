@@ -160,7 +160,7 @@ export function LineupControl({ g, can, write, compact, word = "Episode" }: { g:
           </button>
         )}
       </div>
-      <p className={`mb-2 rounded-[3px] bg-card p-3 text-row leading-snug ${compact ? "hidden" : ""}`}>
+      <p className={`mb-2 rounded-[3px] bg-card p-3 type-body ${compact ? "hidden" : ""}`}>
         Each week, <b>{L.starters} of your {L.starters + L.bench}</b> score. You pick which before the episode.
       </p>
       <div className="flex flex-col gap-2">
@@ -184,7 +184,7 @@ export function LineupControl({ g, can, write, compact, word = "Episode" }: { g:
               <b className="block text-row">On the bench</b>
               <small className="text-detail text-muted-foreground">Set at the draft: more starters come off the bench</small>
             </span>
-            <b className="type-num w-11 text-center text-[22px]">{L.bench}</b>
+            <b className="type-num w-11 text-center text-num">{L.bench}</b>
           </div>
         ) : (
           <Stepper
@@ -346,9 +346,9 @@ export function LockRow({ seasonId, couchId, g, lock, word, sport = false }: { s
             <span className="type-label text-muted-foreground">
               {ep}&rsquo;s {what}
             </span>
-            {unusual && <em data-lock-by-hand className="type-caption rounded-[2px] bg-quiet-tag px-1.5 text-badge not-italic tracking-[0.05em] text-quiet-tag-foreground">By hand</em>}
+            {unusual && <em data-lock-by-hand className="type-kicker rounded-[2px] bg-quiet-tag px-1.5 not-italic text-quiet-tag-foreground">By hand</em>}
           </span>
-          <b className="block text-body font-semibold leading-snug">{value}</b>
+          <b className="block text-row font-semibold leading-snug">{value}</b>
           {!final && <small className="block text-detail leading-snug text-muted-foreground">{now.short}</small>}
         </span>
         {!final && <ChevronRight className={`size-5 flex-none text-muted-foreground transition-transform duration-200 ${open ? "rotate-90" : ""}`} aria-hidden />}
@@ -457,7 +457,7 @@ export function HowLong({
         </small>
         {moveStart && (
           <label className="mt-2 flex min-h-11 items-center gap-2.5 border-t border-border pt-2">
-            <span className="flex-none text-body-small text-muted-foreground">Starts</span>
+            <span className="flex-none text-detail text-muted-foreground">Starts</span>
             <select
               data-span-start
               value={startValue}
@@ -488,7 +488,7 @@ export function HowLong({
         )}
         {open && sp.from !== null && (
           <label className="mt-2 flex min-h-11 items-center gap-2.5 border-t border-border pt-2">
-            <span className="flex-none text-body-small text-muted-foreground">Ends</span>
+            <span className="flex-none text-detail text-muted-foreground">Ends</span>
             <select
               data-span-end
               value={sp.endPhase ? `phase:${sp.endPhase.id}` : sp.to === null ? "" : String(sp.to)}

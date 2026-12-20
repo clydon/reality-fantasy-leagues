@@ -19,6 +19,10 @@
   --text-body-small: 14px;
   --text-row: 15px;
   --text-body: 16px;
+  /* Numbers by slot (BACKLOG 601): in a row's line, in a column, a card's lead number; with type-num. */
+  --text-num-row: 15px;
+  --text-num: 22px;
+  --text-num-lead: 26px;
 }
 
 /* The two layers' faces (DESIGN.md, Typography: the broadcast layer names and frames, the reading layer says). One line each changes
@@ -320,7 +324,7 @@
    Change a role here and every place set with it follows: a title's face is its font-family line (or --font-display above, for every
    cap at once), a subtitle's size its font-size line. A utility written beside a role wins over it (a role sets several properties,
    so Tailwind emits it before the single-property utilities): a size beside a role is that place's own, listed in the inventory for
-   the scale's decision (docs/PLAN-design-system.md, step 2). The sizes here are today's dominant ones, so nothing moved. The roles
+   the scale's decision (docs/PLAN-design-system.md, step 2). The sizes are the scale's (BACKLOG 601, the user's decisions of 2026-12-20). The roles
    set no colour: a muted line takes the surface's muted colour beside it.
 
    The broadcast layer: condensed caps, on a picture or the ground. A name, a tag or a mark on a fill (sized where it's set): */
@@ -378,7 +382,8 @@
   font-family: var(--font-display);
   font-size: 26px;
   font-stretch: 62%;
-  font-weight: 800;
+  font-weight: 900;
+  font-style: italic;
   text-transform: uppercase;
   letter-spacing: 0.01em;
   line-height: 1;
@@ -393,20 +398,17 @@
   letter-spacing: 0.01em;
   line-height: 1;
 }
-/* A section's head on the ground ("Your shows", "Stats": ui/parts.tsx SectionHead): italic black on a page; in a sheet (portalled
-   outside the page's .nd) it has been upright 800, kept as it is until the scale's decision. */
+/* A section's head on the ground ("Your shows", "Stats": ui/parts.tsx SectionHead): italic black, on a page and in a sheet alike (the
+   scale's decision 4: one caps style across the app). */
 @utility type-section {
   font-family: var(--font-display);
   font-size: 24px;
   font-stretch: 62%;
-  font-weight: 800;
+  font-weight: 900;
+  font-style: italic;
   text-transform: uppercase;
   letter-spacing: 0.01em;
   line-height: 1;
-  .nd &:is(h2) {
-    font-style: italic;
-    font-weight: 900;
-  }
 }
 /* A page's tab (the game page's tab strip: show/league-page.tsx). */
 @utility type-tab {
@@ -423,7 +425,7 @@
    A subtitle: the line under a title (a plate's or a card's line, "Start 3 each episode · most points wins"; a sheet's). */
 @utility type-sub {
   font-family: var(--font-body);
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.3;
 }
 /* A row's name (ui/parts.tsx RowBody). */
@@ -431,16 +433,19 @@
   font-family: var(--font-body);
   font-size: 15px;
   font-weight: 600;
+  line-height: 1.3;
 }
 /* The small muted line: a row's second line, a stat's label, a note (the caller sets the muted colour). */
 @utility type-small {
   font-family: var(--font-body);
   font-size: 13px;
+  line-height: 1.35;
 }
 /* Body text: a sentence or a paragraph. */
 @utility type-body {
   font-family: var(--font-body);
   font-size: 16px;
+  line-height: 1.45;
 }
 /* A button's label (ui/parts.tsx Btn): bold sentence case, the fill says button. */
 @utility type-button {

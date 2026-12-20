@@ -76,7 +76,7 @@ export function PreviewSheet({ items }: { items: SheetItem[] }) {
             <div className="flex flex-col gap-2" data-sheet-bugs={it.bugs.length}>
               {it.bugs.length ? (
                 it.bugs.map((b, i) => (
-                  <p key={i} className="flex items-start gap-2 text-row leading-snug">
+                  <p key={i} className="flex items-start gap-2 type-body ">
                     <BugTag />
                     <span className="min-w-0">
                       {b.text.replace(/^App bug: /, "").replace(/^\w/, (c) => c.toUpperCase())} <span className="text-muted-foreground">({b.moment}, {b.screen})</span>

@@ -60,7 +60,7 @@ export function QuestionHead({ id, question, answer, detail }: { id: string; que
     <div data-gallery-ask-head={id} className="mb-3">
       <h4 className="type-caption text-[26px] leading-[0.95]">{question}</h4>
       {answer ? <p className="mt-2 text-body font-semibold leading-snug">{answer}</p> : null}
-      {detail ? <p className="mt-0.5 text-body-small leading-snug text-muted-foreground">{detail}</p> : null}
+      {detail ? <p className="mt-0.5 text-detail leading-snug text-muted-foreground">{detail}</p> : null}
     </div>
   );
 }
@@ -78,13 +78,13 @@ export function OptionCard({ data, title, line, note, chosen, off, tag, onPick }
       className={`nd-press flex min-h-16 w-full flex-col justify-center rounded-[4px] px-3 py-2.5 text-left ${FOCUS} ${chosen ? CHOSEN : off ? "border border-dashed border-edge text-muted-foreground" : "bg-secondary outline-1 -outline-offset-1 outline-border"}`}
     >
       <span className="flex items-start justify-between gap-2">
-        <b className="text-body font-semibold leading-tight">{title}</b>
+        <b className="text-row font-semibold leading-tight">{title}</b>
         <span className="flex flex-none items-center gap-1.5 pt-0.5">
           {tag ? <span className="type-caption text-[12px] tracking-[0.05em] text-muted-foreground">{tag}</span> : null}
           {chosen ? <Check className="size-5" strokeWidth={3} aria-hidden /> : null}
         </span>
       </span>
-      {off ? <span className="mt-1 text-body-small leading-snug">{off}</span> : line ? <span className="mt-1 text-body-small leading-snug text-muted-foreground">{line}</span> : null}
+      {off ? <span className="mt-1 text-body-small leading-snug">{off}</span> : line ? <span className="mt-1 text-detail leading-snug text-muted-foreground">{line}</span> : null}
       {note && !off ? <span className="mt-1 text-body-small font-semibold leading-snug text-foreground">{note}</span> : null}
     </button>
   );
@@ -157,7 +157,7 @@ export function BaseSquare({ base, state, why, line, icon, onOpen }: { base: Bas
       <span className="flex items-start justify-between gap-2">
         <Pictogram id={icon ?? base.id} className={`size-10 flex-none ${dashed ? "text-muted-foreground opacity-60" : "text-foreground"}`} />
         {state === "coming" ? (
-          <span className="type-caption rounded-[2px] border border-edge px-1.5 py-[2px] text-badge tracking-[0.05em] text-muted-foreground">Coming</span>
+          <span className="type-kicker rounded-[2px] border border-edge px-1.5 py-[2px] text-muted-foreground">Coming</span>
         ) : (
           <LengthMark len={base.len} />
         )}
@@ -263,7 +263,7 @@ export function RowLink({ icon, title, line, changed, onClick, onUndo, data }: {
         <span className="min-w-0 flex-1">
           <b className="flex items-center gap-2 text-row font-semibold">
             {title}
-            {changed && <em className="type-caption tag-slide rounded-[2px] bg-quiet-tag px-1.5 text-badge not-italic tracking-[0.05em] text-quiet-tag-foreground">Changed</em>}
+            {changed && <em className="type-kicker tag-slide rounded-[2px] bg-quiet-tag px-1.5 not-italic text-quiet-tag-foreground">Changed</em>}
           </b>
           <small className="mt-0.5 block truncate text-detail text-muted-foreground">{line}</small>
         </span>
@@ -291,14 +291,14 @@ export function TitleCard({ name, kicker, art, aka, said, sentence, mark, small 
       {art && <img src={art} alt="" aria-hidden className="absolute inset-0 size-full object-cover" style={{ objectPosition: "center 25%" }} />}
       <div aria-hidden className="absolute inset-0 bg-gradient-to-b from-card/55 via-card/80 to-card" />
       <div className="relative">
-        {kicker && <p className="type-caption truncate text-badge tracking-[0.08em] text-foreground">{kicker}</p>}
+        {kicker && <p className="type-kicker truncate text-foreground">{kicker}</p>}
         <div className={`flex items-end justify-between gap-3 ${kicker ? "mt-1" : ""}`}>
-          <h3 ref={ref} className="type-caption min-w-0 break-words leading-[0.86]" style={{ fontSize: small ? Math.min(size, 34) : size }}>
+          <h3 ref={ref} className="type-title min-w-0 break-words" style={{ fontSize: small ? Math.min(size, 34) : size }}>
             {name}
           </h3>
           {mark}
         </div>
-        {aka.length > 0 && <p className="mt-1.5 text-body-small text-foreground/80">Also called {aka.slice(0, 3).join(", ")}</p>}
+        {aka.length > 0 && <p className="mt-1.5 text-detail text-foreground/80">Also called {aka.slice(0, 3).join(", ")}</p>}
         {said && <p data-gallery-said className="mt-2 text-body font-semibold leading-snug">You said &ldquo;{said}&rdquo;</p>}
         <p data-gallery-about className="mt-2 text-body leading-snug">{sentence}</p>
       </div>
@@ -315,7 +315,7 @@ export function MakeIt({ items }: { items: { goal: string; label: string; icon: 
         <button key={it.goal} type="button" data-gallery-make={it.goal} data-off={it.next ? undefined : ""} aria-disabled={!it.next} onClick={() => it.next && it.onTap()} className={`nd-press flex min-h-16 w-full items-center gap-3 border-t border-border py-2 text-left first:border-t-0 ${FOCUS} ${it.next ? "" : "cursor-default"}`}>
           <span className={`grid size-10 flex-none place-items-center rounded-[3px] ${it.next ? "bg-secondary" : "border border-dashed border-edge text-muted-foreground"}`}>{it.icon}</span>
           <span className="min-w-0 flex-1">
-            <b className={`block text-body font-semibold ${it.next ? "" : "text-muted-foreground"}`}>{it.label}</b>
+            <b className={`block text-row font-semibold ${it.next ? "" : "text-muted-foreground"}`}>{it.label}</b>
             <small className="block text-body-small leading-snug text-muted-foreground">{it.next ? `Next: ${it.next}` : it.why}</small>
           </span>
           {it.next && (
@@ -342,10 +342,10 @@ export function RuleLine({ icon, label, value, changed, onClick, onUndo, data }:
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-2">
             <span className="type-caption text-detail tracking-[0.05em] text-muted-foreground">{label}</span>
-            {changed && <em className="type-caption tag-slide rounded-[2px] bg-quiet-tag px-1.5 text-badge not-italic tracking-[0.05em] text-quiet-tag-foreground">Changed</em>}
+            {changed && <em className="type-kicker tag-slide rounded-[2px] bg-quiet-tag px-1.5 not-italic text-quiet-tag-foreground">Changed</em>}
           </span>
-          <b className="block text-body font-semibold leading-snug">{head}</b>
-          {rest.length > 0 && <small className="block text-body-small leading-snug text-muted-foreground">{rest.join(" · ")}</small>}
+          <b className="block text-row font-semibold leading-snug">{head}</b>
+          {rest.length > 0 && <small className="block text-detail leading-snug text-muted-foreground">{rest.join(" · ")}</small>}
         </span>
         <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
       </button>
@@ -389,7 +389,7 @@ export function StatTable({ rows, title = "Points for each stat", first = 8 }: {
               <span className="block text-row leading-snug">{r.label.replace(/^./, (c) => c.toUpperCase())}</span>
               {r.note && <small className="block text-detail leading-snug text-muted-foreground">{r.note}</small>}
             </span>
-            {r.points !== null && <b className={`type-num flex-none text-row font-bold tabular-nums ${r.points < 0 ? "text-live" : ""}`}>{num(r.points)}</b>}
+            {r.points !== null && <b className={`type-num flex-none text-num-row font-bold tabular-nums ${r.points < 0 ? "text-live" : ""}`}>{num(r.points)}</b>}
           </div>
         ))}
       </div>
@@ -443,7 +443,7 @@ export function StartBar({ line, label, tells, asked, onStart, onAsk, disabled, 
         // a tap reads it all (B3's checks: a long game's sentence took half the screen).
         <Summary text={summary} className={warn ? "mb-1" : "mb-2.5"} />
       ) : (
-        <p className={`truncate text-center text-body-small text-muted-foreground ${warn && !disabled ? "mb-0.5" : "mb-2"}`} data-gallery-stretch>
+        <p className={`truncate text-center text-detail text-muted-foreground ${warn && !disabled ? "mb-0.5" : "mb-2"}`} data-gallery-stretch>
           {disabled ?? line}
         </p>
       )}
@@ -499,7 +499,7 @@ export function ChoiceSquare({ c, chosen, onPick }: { c: ChangeState; chosen: bo
       <span className="flex items-start justify-between gap-2">
         <Pictogram id={c.icon} className={`size-8 ${off ? "opacity-55" : ""}`} />
         {chosen && <Check className="size-5" strokeWidth={3} aria-hidden />}
-        {c.coming && !chosen && <span className="type-caption text-badge tracking-[0.05em]">Coming</span>}
+        {c.coming && !chosen && <span className="type-kicker ">Coming</span>}
       </span>
       <b className="mt-3 text-row font-semibold leading-tight">{c.name}</b>
       <span className={`mt-0.5 text-body-small leading-snug text-muted-foreground ${off ? "" : "line-clamp-3"}`}>{off ? c.why : c.line}</span>

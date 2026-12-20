@@ -32,7 +32,7 @@ export function StartRow({ league, leagueName, event, moment }: { league: string
       <Gamepad2 className="size-5 flex-none text-muted-foreground" aria-hidden />
       {/* What it starts, said (the cold read: "start what?"): a longer game for the couch on this one. */}
       <span className="min-w-0 flex-1">
-        <b className="block text-body font-semibold">Start a game on this one</b>
+        <b className="block text-row font-semibold">Start a game on this one</b>
         <span className="block truncate text-detail text-muted-foreground">Your own for the couch: pick a few, a draft, squares</span>
       </span>
       <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
@@ -100,9 +100,9 @@ export function MatchupGames({ g, league, event, moment, held, games, couchId, w
           );
           const end = x.you.playing ? (
             result ? (
-              <b className={`type-num text-[19px] tabular-nums ${result === "right" ? "text-good" : "text-muted-foreground"}`}>{result === "right" ? `+${x.points ?? 1} ${x.points === 1 || x.points == null ? "pt" : "pts"}` : "0 pts"}</b>
+              <b className={`type-num text-num tabular-nums ${result === "right" ? "text-good" : "text-muted-foreground"}`}>{result === "right" ? `+${x.points ?? 1} ${x.points === 1 || x.points == null ? "pt" : "pts"}` : "0 pts"}</b>
             ) : !held && x.kind === "week" && x.yours != null && moment !== "pre" ? (
-              <span className="type-num text-[17px] tabular-nums">{x.yours} {x.yours === 1 ? "pt" : "pts"}</span>
+              <span className="type-num text-num-row tabular-nums">{x.yours} {x.yours === 1 ? "pt" : "pts"}</span>
             ) : null
           ) : before && here && yourPick ? (
             // Quiet text, never a button shape: before kickoff the two teams are the page's only buttons (the check). It says what
@@ -125,7 +125,7 @@ export function MatchupGames({ g, league, event, moment, held, games, couchId, w
           const body = (
             <>
               <span className="min-w-0 flex-1">
-                <b className="block truncate text-body font-semibold">{name}</b>
+                <b className="block truncate text-row font-semibold">{name}</b>
                 <span className="mt-0.5 block truncate text-body-small text-muted-foreground">{line}</span>
               </span>
               {end}

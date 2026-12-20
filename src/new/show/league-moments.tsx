@@ -87,7 +87,7 @@ export function FinalePanel({ show, wg, gl, picks, onPlayer, quiet = false }: { 
         </b>
         {locks && <span className={`flex-none whitespace-nowrap text-detail font-bold ${lit ? "text-chyron-line" : due ? "text-foreground" : "text-muted-foreground"}`}>Locks {lockTime(Date.parse(locks))}</span>}
       </div>
-      <p data-finale-stakes className="mt-1 text-[13.5px] text-muted-foreground">
+      <p data-finale-stakes className="mt-1 text-detail text-muted-foreground">
         Your picks are worth up to {num(picks.worth)}
         {standing ? ` · ${standing}` : ""}
       </p>
@@ -99,7 +99,7 @@ export function FinalePanel({ show, wg, gl, picks, onPlayer, quiet = false }: { 
               <div className="mt-1.5 flex items-center gap-2.5">
                 <Face src={was[0].photo} name={was[0].name} out className="size-9 flex-none rounded-[8px] grayscale" />
                 <span className="min-w-0">
-                  <b className="block text-[15.5px]">You said {andList(was.map((c) => firstName(c.name)))}</b>
+                  <b className="block text-row">You said {andList(was.map((c) => firstName(c.name)))}</b>
                   <small className="text-detail text-muted-foreground">
                     Went home {epName(show.words, was[0].out ?? wg.through, "short")} · pick again
                   </small>
@@ -182,7 +182,7 @@ export function OneEpLine({ show, wg }: { show: ShowData; wg: GameView }) {
   return (
     <div data-your-line data-oneep-line className="relative mx-4 mt-2 flex min-h-[52px] items-center rounded-none bg-card pr-5 shadow-[inset_0_3px_0_var(--foreground)] [clip-path:polygon(0_0,100%_0,calc(100%-14px)_100%,0_100%)] px-3.5 py-2.5 text-[14.5px] leading-[1.3] text-muted-foreground">
       <span className="min-w-0">
-        <b className="text-[15.5px] text-foreground">One episode · {ep}</b> · it&apos;s over when {ep} is
+        <b className="text-row text-foreground">One episode · {ep}</b> · it&apos;s over when {ep} is
       </span>
     </div>
   );
@@ -198,7 +198,7 @@ export function FinalLine({ gl, champs, oneEp = null, solo = null, soloLine = nu
       <div data-your-line data-final-line="solo" className="relative mx-4 mt-2 flex min-h-[52px] items-center gap-2.5 rounded-none bg-card pr-5 shadow-[inset_0_3px_0_var(--foreground)] [clip-path:polygon(0_0,100%_0,calc(100%-14px)_100%,0_100%)] px-3 py-2.5">
         <PersonTile id={you.userId ?? you.playerId} name={you.name} size={30} you />
         <span className="min-w-0 text-[14.5px] leading-[1.3] text-muted-foreground">
-          <b className="text-[15.5px] text-foreground">Final · {soloLine}</b>
+          <b className="text-row text-foreground">Final · {soloLine}</b>
         </span>
       </div>
     );
@@ -208,7 +208,7 @@ export function FinalLine({ gl, champs, oneEp = null, solo = null, soloLine = nu
       <div data-your-line data-final-line="solo" className="relative mx-4 mt-2 flex min-h-[52px] items-center gap-2.5 rounded-none bg-card pr-5 shadow-[inset_0_3px_0_var(--foreground)] [clip-path:polygon(0_0,100%_0,calc(100%-14px)_100%,0_100%)] px-3 py-2.5">
         <PersonTile id={you.userId ?? you.playerId} name={you.name} size={30} you />
         <span className="min-w-0 text-[14.5px] leading-[1.3] text-muted-foreground">
-          <b className="text-[15.5px] text-foreground">Final · {num(you.value)} pts</b> · {solo}
+          <b className="text-row text-foreground">Final · {num(you.value)} pts</b> · {solo}
         </span>
       </div>
     );
@@ -218,7 +218,7 @@ export function FinalLine({ gl, champs, oneEp = null, solo = null, soloLine = nu
         <PersonTile key={p.playerId} id={p.userId ?? p.playerId} name={p.name} size={30} you={p.you} bot={p.bot} />
       ))}
       <span className="min-w-0 text-[14.5px] leading-[1.3] text-muted-foreground">
-        <b className="text-[15.5px] text-foreground">
+        <b className="text-row text-foreground">
           Final · {wonBy(champs.list)} won{bank && champs.list[0] ? ` with ${num(champs.list[0].value)}` : ""}
         </b>
         {youWon ? (champs.list.length > 1 ? " · a tie" : "") : you ? ` · you ${placeWords(you)} of ${gl.field.length}${bank ? ` on ${num(you.value)}` : ""}` : ""}
@@ -261,7 +261,7 @@ export function FinalTab({ show, wg, gl, drill, again, recap = null, standings =
       <div data-final-tab="solo">
         <section data-solo-season className="rounded-[14px] bg-card p-3.5">
           <b className="block text-[22px] leading-tight">{lastedWords(me, episodesOf(show) || wg.through).replace(/^./, (c) => c.toUpperCase())}</b>
-          <p className="mt-1 text-[13.5px] text-muted-foreground">{[standingWords(me), me.best ? `best streak ${me.best}` : null, me.boughtBack != null ? `bought back Ep ${me.boughtBack}` : null].filter(Boolean).join(" · ")}</p>
+          <p className="mt-1 text-detail text-muted-foreground">{[standingWords(me), me.best ? `best streak ${me.best}` : null, me.boughtBack != null ? `bought back Ep ${me.boughtBack}` : null].filter(Boolean).join(" · ")}</p>
         </section>
         <YourSeason show={show} wg={wg} gl={gl} />
         <div className="mt-4">{again}</div>
@@ -278,7 +278,7 @@ export function FinalTab({ show, wg, gl, drill, again, recap = null, standings =
           <b className="block text-[22px] leading-tight">
             {num(v)} from your {num(bankStart)}
           </b>
-          <p className="mt-1 text-[13.5px] text-muted-foreground">{v === bankStart ? "Even on the season" : `${v > bankStart ? "Up" : "Down"} ${num(Math.abs(v - bankStart))} on the season`}</p>
+          <p className="mt-1 text-detail text-muted-foreground">{v === bankStart ? "Even on the season" : `${v > bankStart ? "Up" : "Down"} ${num(Math.abs(v - bankStart))} on the season`}</p>
         </section>
         <YourSeason show={show} wg={wg} gl={gl} />
         <div className="mt-4">{again}</div>
@@ -432,7 +432,7 @@ function Podium({ podium, onPerson }: { podium: [number, GPerson[], string][]; o
           <b className="mt-2 block max-w-full text-body leading-tight [overflow-wrap:anywhere]">{name}</b>
         )}
         <small className="mt-0.5 block text-detail text-muted-foreground">{words}</small>
-        <span className={`type-num mt-2 grid w-full place-items-center rounded-t-[8px] text-[26px] ${step === 1 ? "chosen h-[84px]" : step === 2 ? "h-[58px] bg-secondary text-muted-foreground" : "h-[40px] bg-secondary text-muted-foreground"}`}>
+        <span className={`type-num mt-2 grid w-full place-items-center rounded-t-[8px] text-num-lead ${step === 1 ? "chosen h-[84px]" : step === 2 ? "h-[58px] bg-secondary text-muted-foreground" : "h-[40px] bg-secondary text-muted-foreground"}`}>
           {/* A tie's plate already says "Tied 1st": the step its place alone. */}
           {ord(place)}
         </span>
@@ -475,7 +475,7 @@ export function YourSeason({ show, wg, gl, who = null, inCard = false }: { show:
   const head = (b: ReactNode, line?: ReactNode) => (
     <>
       <b className="type-head block">{b}</b>
-      {line && <p className="mt-1 text-[13.5px] text-muted-foreground">{line}</p>}
+      {line && <p className="mt-1 text-detail text-muted-foreground">{line}</p>}
     </>
   );
   if (gl.design.value === "streak") {
@@ -785,7 +785,7 @@ function WaiverBlockIn({ show, wg, wk, onClaim, onRun, reveal }: { show: ShowDat
       {f && <Face src={f.photo} name={f.name} out={grey} className={`size-11 flex-none rounded-[8px] ${grey ? "grayscale" : ""}`} />}
       <span className="min-w-0">
         <b className="type-head block">{title}</b>
-        <small className="text-[13.5px] text-muted-foreground">{line}</small>
+        <small className="text-detail text-muted-foreground">{line}</small>
       </span>
     </div>
   );
@@ -809,8 +809,8 @@ function WaiverBlockIn({ show, wg, wk, onClaim, onRun, reveal }: { show: ShowDat
     </>
   );
   // Above an open move, a hairline parts it from the move's headline; alone, it's the card.
-  const missed = wk.missed || missedWin ? <div className="mb-3 border-b border-border pb-2.5 text-[13.5px] leading-snug text-muted-foreground">{missedLines}</div> : null;
-  const missedAlone = wk.missed || missedWin ? box("calm", <div className="text-body-small leading-snug text-muted-foreground">{missedLines}</div>, "missed") : null;
+  const missed = wk.missed || missedWin ? <div className="mb-3 border-b border-border pb-2.5 text-detail leading-snug text-muted-foreground">{missedLines}</div> : null;
+  const missedAlone = wk.missed || missedWin ? box("calm", <div className="text-detail leading-snug text-muted-foreground">{missedLines}</div>, "missed") : null;
   // A swap window open, nothing owed (round e3m): optional, so ink and calm, but named with its close, behind too.
   const windowCard = (behind: number | null) =>
     wk.window && wk.closes
@@ -821,7 +821,7 @@ function WaiverBlockIn({ show, wg, wk, onClaim, onRun, reveal }: { show: ShowDat
             <b data-waiver-window={wk.window.swaps} className="type-head block">
               Waivers open until <span className="whitespace-nowrap">{when(wk.closes)}</span>
             </b>
-            <small className="mt-0.5 block text-[13.5px] leading-snug text-muted-foreground">
+            <small className="mt-0.5 block text-detail leading-snug text-muted-foreground">
               {behind
                 ? `Optional: up to ${swapWord(wk.window.swaps)} · ${wk.revealFirst! > behind ? `catch up to ${ep(wk.revealFirst!)}` : `watch ${ep(wk.revealFirst!)}`} first: who's free depends on it`
                 : `You may swap ${wk.window.left ?? wk.window.swaps} ${(wk.window.left ?? wk.window.swaps) === 1 ? "player" : "players"} for anyone free · optional`}
@@ -853,7 +853,7 @@ function WaiverBlockIn({ show, wg, wk, onClaim, onRun, reveal }: { show: ShowDat
         <b data-waiver-so-far={wk.soFar} className="type-head block">
           {plural(wk.soFar, "spot")} to fill so far
         </b>
-        <small className="mt-0.5 block text-[13.5px] leading-snug text-muted-foreground">
+        <small className="mt-0.5 block text-detail leading-snug text-muted-foreground">
           Waivers run <b className="font-bold text-foreground">{when(wk.closes)}</b> · {wk.revealFirst > next ? `catch up to ${ep(wk.revealFirst)}` : `watch ${ep(wk.revealFirst)}`} first: who went home decides who&apos;s free
           {wk.window ? ` · an add/drop window too: up to ${swapWord(wk.window.swaps)}` : ""}
         </small>
@@ -873,7 +873,7 @@ function WaiverBlockIn({ show, wg, wk, onClaim, onRun, reveal }: { show: ShowDat
       "good",
       <>
         {m ? head(m.add, `You got ${firstName(m.add!.name)}`, `${m.choice && m.choice > 1 ? `Your ${ordW(m.choice)} choice` : "Your 1st choice"}${m.drop ? `, for ${firstName(m.drop.name)}` : ""} · on your bench`) : head(null, "Waivers ran", "Nothing of yours changed")}
-        {wk.freeAgency && wk.period?.until && <p className="mt-2.5 text-body-small text-muted-foreground">Free agency until {when(wk.period.until)}: first come, first served</p>}
+        {wk.freeAgency && wk.period?.until && <p className="mt-2.5 text-detail text-muted-foreground">Free agency until {when(wk.period.until)}: first come, first served</p>}
         <button type="button" data-waiver-run onClick={onRun} className="nd-press mt-2.5 flex min-h-11 w-full items-center justify-between border-t border-border pt-2.5 text-left text-[14.5px] font-semibold text-muted-foreground">
           Everyone&apos;s moves after {ep(wk.run.episode)}
           <ChevronRight className="size-4" aria-hidden />
@@ -936,7 +936,7 @@ function WaiverBlockIn({ show, wg, wk, onClaim, onRun, reveal }: { show: ShowDat
   // oddly in a game counted in dollars): today's free castaway with the most points, the one the fallback would take now.
   const comesIn = [...wk.free].sort((a, b) => b.points - a.points || a.name.localeCompare(b.name))[0] ?? null;
   const safetyLine = (
-    <p className="mt-2.5 text-[13.5px] leading-snug text-muted-foreground">
+    <p className="mt-2.5 text-detail leading-snug text-muted-foreground">
       {safety}
       {`${safety ? ". " : ""}No claim by then? ${wk.fallback ? (comesIn ? `${firstName(comesIn.name)} comes in.` : "You get the free castaway with the most points.") : stays}`}
     </p>
@@ -956,7 +956,7 @@ function WaiverBlockIn({ show, wg, wk, onClaim, onRun, reveal }: { show: ShowDat
             <b data-waiver-owed={owed.length} className="type-head block">
               {plural(owed.length, "spot")} to fill
             </b>
-            <small className="text-[13.5px] text-muted-foreground">{L2 && stillIn != null ? `You're down to ${stillIn} of ${L2.slots} starters` : `${andNames(latest.map((f) => firstName(f.name)))} went home`}</small>
+            <small className="text-detail text-muted-foreground">{L2 && stillIn != null ? `You're down to ${stillIn} of ${L2.slots} starters` : `${andNames(latest.map((f) => firstName(f.name)))} went home`}</small>
           </span>
         </div>
         {owed.length > 1 ? (
@@ -986,7 +986,7 @@ function WaiverBlockIn({ show, wg, wk, onClaim, onRun, reveal }: { show: ShowDat
           </span>
           <span className="min-w-0">
             <b data-waiver-owed={owed.length} className="type-head block">{owed.length} owed · {andNames(owed.map((f) => firstName(f.name)))}</b>
-            <small className="text-[13.5px] text-muted-foreground">
+            <small className="text-detail text-muted-foreground">
               {new Set(owed.map((f) => f.out)).size === 1 ? `${owed.length === 2 ? "Both" : "All"} went home in ${ep(owed[0].out ?? wg.through)}` : owed.map((f) => `${firstName(f.name)} ${ep(f.out ?? wg.through)}`).join(" · ")}
             </small>
           </span>
@@ -1140,7 +1140,7 @@ export function DraftLine({ d }: { d: DraftGame }) {
   return (
     <div data-your-line data-draft-line className="relative mx-4 mt-2 flex min-h-[52px] items-center rounded-none bg-card pr-5 shadow-[inset_0_3px_0_var(--foreground)] [clip-path:polygon(0_0,100%_0,calc(100%-14px)_100%,0_100%)] px-3.5 py-2.5 text-[14.5px] leading-[1.3] text-muted-foreground">
       <span className="min-w-0">
-        <b className="text-[15.5px] text-foreground">{bold}</b>
+        <b className="text-row text-foreground">{bold}</b>
         {rest ? ` · ${rest}` : ""}
       </span>
     </div>
@@ -1156,7 +1156,7 @@ function PoolRow({ f, line, control, taken }: { f: DraftFace; line: ReactNode; c
       <Face src={f.photo} name={f.name} className="size-12 rounded-[10px]" />
       <span className="min-w-0">
         <b className="block truncate text-[17px]">{f.name}</b>
-        <small className="block truncate text-[13.5px] text-muted-foreground">{line}</small>
+        <small className="block truncate text-detail text-muted-foreground">{line}</small>
       </span>
       <span className="grid place-items-center">{control}</span>
     </div>
@@ -1250,9 +1250,9 @@ export function SnakeDraftTab({ show, wg, d }: { show: ShowData; wg: GameView; d
             const f = face(id);
             return (
               <span key={n} className="flex w-[72px] flex-col items-center text-center">
-                {f ? <Face src={f.photo} name={f.name} className="size-[72px] rounded-[10px]" /> : <span className={`type-num grid size-[72px] place-items-center rounded-[10px] text-[26px] ${up && n === clock?.n ? "bg-chyron/15 text-chyron-line shadow-[inset_0_0_0_2px_var(--chyron-line)]" : "border-2 border-dashed border-edge text-muted-foreground"}`}>{n}</span>}
+                {f ? <Face src={f.photo} name={f.name} className="size-[72px] rounded-[10px]" /> : <span className={`type-num grid size-[72px] place-items-center rounded-[10px] text-num-lead ${up && n === clock?.n ? "bg-chyron/15 text-chyron-line shadow-[inset_0_0_0_2px_var(--chyron-line)]" : "border-2 border-dashed border-edge text-muted-foreground"}`}>{n}</span>}
                 <b className="mt-1 max-w-full truncate text-[14.5px]">{f ? firstName(f.name) : `Pick ${n}`}</b>
-                {f && <small className="text-[12.5px] text-muted-foreground">Pick {n}</small>}
+                {f && <small className="text-detail text-muted-foreground">Pick {n}</small>}
               </span>
             );
           })}
@@ -1278,9 +1278,9 @@ export function SnakeDraftTab({ show, wg, d }: { show: ShowData; wg: GameView; d
             </button>
           ))}
         </span>
-        <small className="text-[13.5px] text-muted-foreground">{q.length ? "Your queue first" : "A to Z"}</small>
+        <small className="text-detail text-muted-foreground">{q.length ? "Your queue first" : "A to Z"}</small>
       </div>
-      <p className="mb-1 mt-2 text-[13.5px] text-muted-foreground">{wg.through ? "" : "No episodes yet: numbers start after Ep 1 · "}{up ? "a ring chooses who you draft" : "a star adds to your queue"}</p>
+      <p className="mb-1 mt-2 text-detail text-muted-foreground">{wg.through ? "" : "No episodes yet: numbers start after Ep 1 · "}{up ? "a ring chooses who you draft" : "a star adds to your queue"}</p>
       {list.map((f) => {
         const t = taken(f.id);
         const qi = q.indexOf(f.id);
@@ -1307,7 +1307,7 @@ function DraftWaiting({ show, d }: { show: ShowData; d: DraftGame }) {
     <div data-draft-tab="waiting">
       <section data-mine-panel="draft-waiting" data-due={d.startDue ? "yes" : "no"} className={`rounded-[4px] bg-card p-3.5 ${d.startDue ? "shadow-[inset_0_0_0_2px_var(--chyron-line)]" : "shadow-[inset_0_0_0_1.5px_var(--edge)]"}`}>
         <b className="block text-[19px]">{d.runs ? "The draft is yours to start" : `Waiting for ${d.runBy ? firstName(d.runBy) : "whoever runs it"} to start the draft`}</b>
-        <p className="mt-1 text-body-small text-muted-foreground">{needsPlayer ? "It needs a second player: someone on the couch joins it, or add a computer player." : d.waits ?? (d.kind === "blind" ? `Everyone picks ${d.size} in private once it starts.` : `${d.seats.length === 1 ? "1 person" : `${d.seats.length} people`}, ${d.size} ${d.size === 1 ? "round" : "rounds"}, in turn.`)}</p>
+        <p className="mt-1 text-detail text-muted-foreground">{needsPlayer ? "It needs a second player: someone on the couch joins it, or add a computer player." : d.waits ?? (d.kind === "blind" ? `Everyone picks ${d.size} in private once it starts.` : `${d.seats.length === 1 ? "1 person" : `${d.seats.length} people`}, ${d.size} ${d.size === 1 ? "round" : "rounds"}, in turn.`)}</p>
         <div className="mt-3 flex gap-2">
           {d.seats.map((x) => (
             <PersonTile key={x.playerId} id={x.userId ?? x.playerId} name={x.name} size={34} you={x.you} bot={x.bot} />
@@ -1325,7 +1325,7 @@ function DraftWaiting({ show, d }: { show: ShowData; d: DraftGame }) {
           </NavLink>
         )}
       </section>
-      <p className="mb-1 mt-4 text-[13.5px] text-muted-foreground">No episodes yet: numbers start after Ep 1</p>
+      <p className="mb-1 mt-4 text-detail text-muted-foreground">No episodes yet: numbers start after Ep 1</p>
       {[...d.cast].sort((a, b) => a.name.localeCompare(b.name)).map((f) => (
         <PoolRow key={f.id} f={f} line={f.tribe?.name ?? ""} control={null} />
       ))}
@@ -1360,7 +1360,7 @@ export function DraftBoardTab({ d, onCast }: { d: DraftGame; onCast: (name: stri
     <section data-draft-board>
       <div className="mb-2 flex items-baseline justify-between">
         <b className="text-[19px]">Every pick so far</b>
-        <small className="text-body-small text-muted-foreground">
+        <small className="text-detail text-muted-foreground">
           {d.made} of {n * d.size}
         </small>
       </div>
@@ -1392,7 +1392,7 @@ export function DraftBoardTab({ d, onCast }: { d: DraftGame; onCast: (name: stri
                 <small className="mt-0.5 max-w-full truncate text-[12px] font-bold">{firstName(f.name)}</small>
               </button>
             ) : (
-              <span key={k} data-board-cell={k} data-clock={clock ? "yes" : undefined} className={`type-num flex min-h-[64px] flex-col items-center justify-center rounded-[8px] text-[17px] ${clock ? "text-foreground shadow-[inset_0_0_0_2px_var(--foreground)]" : `text-muted-foreground shadow-[inset_0_0_0_1.5px_var(--edge)] ${you ? "bg-secondary" : ""}`}`}>
+              <span key={k} data-board-cell={k} data-clock={clock ? "yes" : undefined} className={`type-num flex min-h-[64px] flex-col items-center justify-center rounded-[8px] text-num-row ${clock ? "text-foreground shadow-[inset_0_0_0_2px_var(--foreground)]" : `text-muted-foreground shadow-[inset_0_0_0_1.5px_var(--edge)] ${you ? "bg-secondary" : ""}`}`}>
                 {k}
                 {clock && <small className="text-badge font-bold text-muted-foreground">Picking</small>}
               </span>
@@ -1400,7 +1400,7 @@ export function DraftBoardTab({ d, onCast }: { d: DraftGame; onCast: (name: stri
           }),
         ])}
       </div>
-      <p className="mt-3 text-body-small text-muted-foreground">Each round runs back the other way. Tap a castaway for their sheet.</p>
+      <p className="mt-3 text-detail text-muted-foreground">Each round runs back the other way. Tap a castaway for their sheet.</p>
     </section>
   );
 }
@@ -1455,7 +1455,7 @@ export function BlindDraftTab({ show, wg, d, prev = null }: { show: ShowData; wg
           {here ? `${here}: pick ${d.size}` : `Pick ${d.size}`}
           {start ? ` · start ${start}${here ? "" : " each episode"}` : ""}
         </b>
-        <p className="mt-1 text-body-small text-muted-foreground">
+        <p className="mt-1 text-detail text-muted-foreground">
           {prev && !locked ? `${stageName(prev)} is done: your team there stays as it was. ` : ""}
           {locked ? "Locked in. You can change it until everyone is in." : "Anyone can be on more than one team. Change it until everyone's in."}
         </p>
@@ -1525,9 +1525,9 @@ export function BlindDraftTab({ show, wg, d, prev = null }: { show: ShowData; wg
       <>
       <div className="mt-4 flex items-baseline justify-between">
         <b className="text-body">Everyone</b>
-        <small className="text-[13.5px] text-muted-foreground">A to Z</small>
+        <small className="text-detail text-muted-foreground">A to Z</small>
       </div>
-      <p className="mb-1 mt-1 text-[13.5px] text-muted-foreground">{wg.through ? "a ring chooses" : "No episodes yet: numbers start after Ep 1"}</p>
+      <p className="mb-1 mt-1 text-detail text-muted-foreground">{wg.through ? "a ring chooses" : "No episodes yet: numbers start after Ep 1"}</p>
       {[...d.cast].sort((a, b) => a.name.localeCompare(b.name)).map((f) => (
         <PoolRow key={f.id} f={f} line={now.includes(f.id) ? "On your team" : (f.tribe?.name ?? "")} control={locked ? (now.includes(f.id) ? <Check className="size-5 text-good" aria-hidden /> : null) : <Ring on={now.includes(f.id)} label={`Choose ${firstName(f.name)}`} onTap={() => toggle(f.id)} />} />
       ))}
@@ -1555,7 +1555,7 @@ export function StageLine({ show, g, drafting = null }: { show: ShowData; g: Gam
       <div className="flex items-center gap-2.5">
         {you && <PersonTile id={you.userId ?? you.playerId} name={you.name} size={30} you />}
         <span className="min-w-0 text-[14.5px] leading-[1.3] text-muted-foreground">
-          <b className="text-[15.5px] text-foreground">
+          <b className="text-row text-foreground">
             {now ? stageName(now) : g.name}
             {/* At a stage's draft (the merge's): a new team, and where you stand overall going in. */}
             {drafting ? " · a new team" : you ? ` · ${you.tied ? `T${you.place}` : ord(you.place)} overall` : ""}
@@ -1626,7 +1626,7 @@ export function StagedStandings({ show, g, drill }: { show: ShowData; g: GameVie
           const width = (Math.abs(v) / span) * 100;
           return (
             <button key={p.playerId} type="button" data-rung={p.you ? "you" : p.first} disabled={p.you} onClick={() => drill.open({ kind: "you-them", playerId: p.playerId })} className={`nd-press grid w-full grid-cols-[40px_34px_minmax(0,1fr)_auto] items-center gap-x-2.5 border-t border-border px-3 py-2 text-left first:border-t-0 ${p.you ? "bg-[linear-gradient(90deg,color-mix(in_srgb,var(--chyron-line)_14%,transparent),transparent_70%)]" : ""}`}>
-              <span className={`type-num text-[22px] ${p.you ? "text-chyron-line" : "text-muted-foreground"}`}>{p.tied ? `T${p.place}` : ord(p.place)}</span>
+              <span className={`type-num text-num ${p.you ? "text-chyron-line" : "text-muted-foreground"}`}>{p.tied ? `T${p.place}` : ord(p.place)}</span>
               <PersonTile id={p.userId ?? p.playerId} name={p.name} size={34} you={p.you} bot={p.bot} />
               <span className="min-w-0">
                 <b className="block truncate text-body">{p.you ? "You" : p.first}</b>
@@ -1636,7 +1636,7 @@ export function StagedStandings({ show, g, drill }: { show: ShowData; g: GameVie
                   {v !== 0 && <i data-total-bar className={`absolute inset-y-0 rounded-[2px] ${v < 0 ? "bg-live" : p.you ? "bg-foreground" : "bg-muted-foreground"}`} style={{ left: `${left}%`, width: `${width}%` }} />}
                 </span>
               </span>
-              <b className="type-num text-right text-[23px]">{num(p.total)}</b>
+              <b className="type-num text-right text-num">{num(p.total)}</b>
             </button>
           );
         })}
@@ -1665,13 +1665,13 @@ export function BotSeason({ wg }: { wg: GameView }) {
       {rows.map(({ r, beat, beaten }) => (
         <div key={r.playerId} data-bot-person={r.name} className="grid min-h-11 grid-cols-[30px_minmax(0,1fr)_minmax(0,1fr)_auto] items-center gap-2.5 border-t border-border py-1.5">
           <PersonTile id={r.userId ?? r.playerId} name={r.name} size={28} you={r.you} bot={r.bot} />
-          <span className="truncate text-[15.5px] font-semibold">{r.you ? "You" : firstName(r.name)}</span>
+          <span className="truncate text-row font-semibold">{r.you ? "You" : firstName(r.name)}</span>
           <span aria-hidden className="flex gap-1">
             {Array.from({ length: beat }, (_, i) => (
               <i key={i} className="size-2.5 rounded-full bg-good" />
             ))}
           </span>
-          <small className="whitespace-nowrap text-[13.5px] text-muted-foreground">{beat ? `${beat} beat it` : beaten ? `it won ${beaten}` : "even"}</small>
+          <small className="whitespace-nowrap text-detail text-muted-foreground">{beat ? `${beat} beat it` : beaten ? `it won ${beaten}` : "even"}</small>
         </div>
       ))}
     </section>
@@ -1751,7 +1751,7 @@ export function PairSlotPanel({ show, wg }: { show: ShowData; wg: GameView }) {
         </b>
         {locks && <span className="flex-none whitespace-nowrap text-detail font-bold text-chyron-line">Locks {lockTime(Date.parse(locks))}</span>}
       </div>
-      <p className="mt-1 text-body-small text-muted-foreground">Pick one of the show&apos;s {word}s. It scores the {word === "pair" ? "two" : "group"}&apos;s average; no {word}, it scores nothing.</p>
+      <p className="mt-1 text-detail text-muted-foreground">Pick one of the show&apos;s {word}s. It scores the {word === "pair" ? "two" : "group"}&apos;s average; no {word}, it scores nothing.</p>
       <div className="mt-3 flex flex-col gap-2" role="radiogroup" aria-label={`Your ${word} slot`}>
         {offered.groups
           .filter((x) => !taken.has(x.id))
@@ -1767,7 +1767,7 @@ export function PairSlotPanel({ show, wg }: { show: ShowData; wg: GameView }) {
                 </span>
                 <span className="min-w-0">
                   <b className="type-caption block text-[19px] leading-tight">{label(x.id)}</b>
-                  <small className="block text-[13.5px] text-muted-foreground">{ms.map((c) => `${firstName(c.name)} ${num(c.points ?? 0)}`).join(" · ")} this season</small>
+                  <small className="block text-detail text-muted-foreground">{ms.map((c) => `${firstName(c.name)} ${num(c.points ?? 0)}`).join(" · ")} this season</small>
                   {yours.length > 0 && <small className="block text-[13.5px] font-bold">{andList(yours.map((c) => firstName(c.name)))} {yours.length > 1 ? "are" : "is"} already yours: counts in both</small>}
                 </span>
                 <i aria-hidden className={`grid size-7 place-items-center rounded-full ${picked === x.id ? "bg-foreground" : "shadow-[inset_0_0_0_2px_var(--edge)]"}`}>{picked === x.id && <i className="size-2.5 rounded-full bg-background" />}</i>
@@ -1795,7 +1795,7 @@ export function BountyPanel({ wg, gl }: { wg: GameView; gl: GlanceM }) {
         <b className="min-w-0 text-[18px]">Bounties, net this season</b>
         {wg.page.facts.bounty && <span className="flex-none text-detail text-muted-foreground">{plural(wg.page.facts.bounty.points, "pt")} a vote-out</span>}
       </div>
-      <p className="mt-1 text-body-small leading-snug text-muted-foreground">Already in the totals above, not in the episodes below. When one of yours votes out someone else&apos;s starter, you take {wg.page.facts.bounty ? plural(wg.page.facts.bounty.points, "point") : "points"} from that starter&apos;s owner.</p>
+      <p className="mt-1 text-detail leading-snug text-muted-foreground">Already in the totals above, not in the episodes below. When one of yours votes out someone else&apos;s starter, you take {wg.page.facts.bounty ? plural(wg.page.facts.bounty.points, "point") : "points"} from that starter&apos;s owner.</p>
       {rows.map((p) => {
         const v = b[p.playerId] ?? 0;
         const w = (Math.abs(v) / top) * 50;
@@ -1808,7 +1808,7 @@ export function BountyPanel({ wg, gl }: { wg: GameView; gl: GlanceM }) {
               {v !== 0 && <i className={`absolute inset-y-0 rounded-[2px] ${v > 0 ? "bg-good" : "bg-live"}`} style={v > 0 ? { left: "50%", width: `${w}%` } : { right: "50%", width: `${w}%` }} />}
             </span>
             {/* The net in words (the mock's): taken from others, given to them, or even. */}
-            <b className={`type-num whitespace-nowrap text-right text-body ${v > 0 ? "text-good" : "text-muted-foreground"}`}>{v > 0 ? `took ${num(v)}` : v < 0 ? `gave ${num(-v)}` : "even"}</b>
+            <b className={`type-num whitespace-nowrap text-right text-num-row ${v > 0 ? "text-good" : "text-muted-foreground"}`}>{v > 0 ? `took ${num(v)}` : v < 0 ? `gave ${num(-v)}` : "even"}</b>
           </div>
         );
       })}
@@ -1893,8 +1893,8 @@ export function SlotRows({ wg, group = null }: { wg: GameView; /** The show's wo
               </span>
             )}
             <span className="min-w-0">
-              <b className={`block truncate text-[15.5px] ${held ? "" : "text-muted-foreground"}`}>{held ? faces.map((c) => firstName(c!.name)).join(" & ") || x.group || `Your ${word}` : offered.length ? `No ${word} yet` : `No ${word}`}</b>
-              <small className="text-[12.5px] text-muted-foreground">
+              <b className={`block truncate text-row ${held ? "" : "text-muted-foreground"}`}>{held ? faces.map((c) => firstName(c!.name)).join(" & ") || x.group || `Your ${word}` : offered.length ? `No ${word} yet` : `No ${word}`}</b>
+              <small className="text-detail text-muted-foreground">
                 {held
                   ? `Scores the ${word === "pair" ? "two" : "group"}'s average`
                   : !offered.length
@@ -2020,7 +2020,7 @@ export function OutlastStandings({ show, wg, gl, drill }: { show: ShowData; wg: 
           return (
             <div key={p.playerId} data-outlast-row={p.you ? "you" : p.first} className={`-mx-3 border-t border-border px-3 py-2.5 first:border-t-0 ${p.you ? "chosen" : ""}`}>
               <div className="grid grid-cols-[30px_30px_minmax(0,1fr)_auto] items-center gap-x-2.5">
-                <span className={`type-num text-center text-[17px] ${p.you ? "text-foreground" : "text-muted-foreground"}`}>{ord(p.place)}</span>
+                <span className={`type-num text-center text-num-row ${p.you ? "text-foreground" : "text-muted-foreground"}`}>{ord(p.place)}</span>
                 {/* Lit, its face is ringed in its line's colour (no swatch beside the total: the sports lane's settled fix). */}
                 <span className="block rounded-[3px]" style={toneOf && !p.you && lit === (p.userId ?? p.playerId) ? { outline: `2px solid ${toneOf(p.userId ?? p.playerId).stroke}`, outlineOffset: 1 } : undefined}>
                   <PersonTile id={p.userId ?? p.playerId} name={p.name} size={30} you={p.you} bot={p.bot} />
@@ -2035,10 +2035,10 @@ export function OutlastStandings({ show, wg, gl, drill }: { show: ShowData; wg: 
                 </button>
                 {toneOf ? (
                   <button type="button" aria-pressed={lit === (p.userId ?? p.playerId)} aria-label={`${p.you ? "Your" : `${p.first}'s`} line on the race`} onClick={() => setLit((l) => (l === (p.userId ?? p.playerId) ? null : (p.userId ?? p.playerId)))} className="inline-flex items-center gap-2">
-                    <b className="type-num text-right text-[26px]">{num(p.value)}</b>
+                    <b className="type-num text-right text-num-lead">{num(p.value)}</b>
                   </button>
                 ) : (
-                  <b className="type-num text-right text-[26px]">{num(p.value)}</b>
+                  <b className="type-num text-right text-num-lead">{num(p.value)}</b>
                 )}
               </div>
               <div className="mt-2 flex flex-wrap gap-x-1 gap-y-1.5 pl-[54px]" data-outlast-team>
@@ -2050,7 +2050,7 @@ export function OutlastStandings({ show, wg, gl, drill }: { show: ShowData; wg: 
           );
         })}
       </section>
-      <p className="text-[13.5px] leading-snug text-muted-foreground">
+      <p className="text-detail leading-snug text-muted-foreground">
         {rev ? "Each castaway earns more the earlier they go home: each time someone goes home, everyone still in is worth less." : "Each castaway earns a point every time someone goes home before them, so the more of yours still in, the faster you climb."} Tap a face for their season.
       </p>
     </div>
@@ -2095,7 +2095,7 @@ export function OutlastNight({ show, wg, gl, ep, drill }: { show: ShowData; wg: 
                 <b className="block text-[16.5px]">
                   {c.won ? `${firstName(c.name)} won it all` : `${firstName(c.name)} went home${c.place ? ` · ${ord(c.place)}` : ""}`}
                 </b>
-                <small className="text-body-small text-muted-foreground">
+                <small className="text-detail text-muted-foreground">
                   {hs.length ? `Off ${andList(hs.map((h) => (h.you ? "your" : `${h.first}'s`)))} team${hs.length > 1 ? "s" : ""}.` : "On nobody's team."} Everyone still in earned a point.
                 </small>
               </span>
@@ -2110,7 +2110,7 @@ export function OutlastNight({ show, wg, gl, ep, drill }: { show: ShowData; wg: 
           const team = teamAt(r.person.playerId);
           return (
             <div key={r.person.playerId} data-outlast-night-row className={`grid grid-cols-[22px_30px_minmax(0,1fr)_auto] items-center gap-x-2.5 border-b border-border py-2 ${r.person.you ? "-mx-3.5 bg-gradient-to-r from-chyron/15 to-transparent px-3.5" : ""}`}>
-              <span className="type-num text-center text-[17px] text-muted-foreground">{places[i]}</span>
+              <span className="type-num text-center text-num-row text-muted-foreground">{places[i]}</span>
               <PersonTile id={r.person.userId ?? r.person.playerId} name={r.person.name} size={30} you={r.person.you} bot={r.person.bot} />
               <span className="min-w-0">
                 <b className="block truncate text-row">{r.person.you ? "You" : r.person.first}</b>
@@ -2123,17 +2123,17 @@ export function OutlastNight({ show, wg, gl, ep, drill }: { show: ShowData; wg: 
                   {!team.length && <small className="text-detail text-muted-foreground">none still in</small>}
                 </span>
                 {split(r.person.playerId, r.total) && (
-                  <small data-outlast-split className="mt-1 block text-[12.5px] leading-snug text-muted-foreground">
+                  <small data-outlast-split className="mt-1 block text-detail leading-snug text-muted-foreground">
                     {split(r.person.playerId, r.total)}
                   </small>
                 )}
               </span>
-              <b className={`type-num text-right text-[22px] ${r.total > 0 ? "" : "text-muted-foreground"}`}>{r.total ? signed(r.total) : "0"}</b>
+              <b className={`type-num text-right text-num ${r.total > 0 ? "" : "text-muted-foreground"}`}>{r.total ? signed(r.total) : "0"}</b>
             </div>
           );
         })}
       </div>
-      <p className="mt-2 text-[13.5px] text-muted-foreground">A point for each of theirs still in after {epName(show.words, ep, "short")}. Tap a face for their season.</p>
+      <p className="mt-2 text-detail text-muted-foreground">A point for each of theirs still in after {epName(show.words, ep, "short")}. Tap a face for their season.</p>
     </>
   );
 }
@@ -2161,7 +2161,7 @@ export function CardStrip({ show, wg, day, played = false, onCast }: { show: Sho
   const ep = epName(show.words, day.episode, "short");
   const total = day.moments.reduce((n, m) => n + m.worth, 0);
   if (!day.moments.length)
-    return <p data-card-strip="waiting" className="mt-2 rounded-[10px] bg-secondary px-3 py-2.5 text-body-small text-muted-foreground">{ep}&apos;s card shows when it&apos;s chosen.</p>;
+    return <p data-card-strip="waiting" className="mt-2 rounded-[10px] bg-secondary px-3 py-2.5 text-detail text-muted-foreground">{ep}&apos;s card shows when it&apos;s chosen.</p>;
   const rows = day.moments.map((m) => ({ m, who: played ? didIt(wg, m.id, day.episode) : [] }));
   const ticked = rows.filter((r) => r.who.length).length;
   return (
@@ -2186,7 +2186,7 @@ export function CardStrip({ show, wg, day, played = false, onCast }: { show: Sho
                   </button>
                 ))}
               </span>
-              <b className={`type-num text-right text-body ${played && !hit ? "text-muted-foreground" : ""}`}>+{num(m.worth)}</b>
+              <b className={`type-num text-right text-num-row ${played && !hit ? "text-muted-foreground" : ""}`}>+{num(m.worth)}</b>
             </li>
           );
         })}
@@ -2267,7 +2267,7 @@ export function KeptBoard({ show, wg, gl, drill }: { show: ShowData; wg: GameVie
           {rounded && <span />}
           {seats.map((x) => (
             <span key={x.id} data-board-sum={x.person!.you ? "you" : x.person!.first} className={`flex flex-col items-center rounded-b-[10px] pb-2 pt-1.5 ${x.person!.you ? "chosen" : ""}`}>
-              <b className="type-num text-[19px] leading-none">{num(sums.get(x.id) ?? 0)}</b>
+              <b className="type-num text-num leading-none">{num(sums.get(x.id) ?? 0)}</b>
               {/* What its picks earned, whoever started them: not the seat's standing (the check: "7 points" beside a standing of 14). */}
               <small className="text-[10.5px] text-muted-foreground">from {auction ? "buys" : "picks"}</small>
               {auction && <small data-board-spent className="text-[10.5px] text-muted-foreground">for {money(spent(x.id))}</small>}

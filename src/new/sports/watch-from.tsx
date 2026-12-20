@@ -125,7 +125,7 @@ export function WatchFrom(p: {
     <>
       <section data-watch-from data-watch-held={p.held || undefined} className="mx-4 mt-4 flex flex-col">
         <h2 className="type-caption text-[28px] leading-none">Watch from</h2>
-        <p className="mt-2 text-body-small leading-snug text-muted-foreground">Nothing about the game shows until you start.</p>
+        <p className="mt-2 text-detail leading-snug text-muted-foreground">Nothing about the game shows until you start.</p>
         <div className="mt-3 rounded-[8px] bg-card p-3.5">
           <div role="radiogroup" aria-label={baseball ? "Inning" : "Period"} className={`grid gap-2 ${baseball ? "grid-cols-5" : count > 4 ? "grid-cols-5" : count === 3 ? "grid-cols-3" : count === 2 ? "grid-cols-2" : "grid-cols-4"}`}>
             {Array.from({ length: count }, (_, i) => i + 1).map((n) => (
@@ -209,7 +209,7 @@ export function WatchFrom(p: {
             >
               <span className="grid size-8 flex-none place-items-center rounded-[4px] outline-[1.5px] -outline-offset-[1.5px] outline-edge">{other.icon}</span>
               <span className="min-w-0 flex-1">
-                <b className="block text-[15.5px]">{other.title}</b>
+                <b className="block text-row">{other.title}</b>
                 <small className="mt-0.5 block text-detail text-muted-foreground">{other.line}</small>
               </span>
               <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
@@ -385,7 +385,7 @@ export function Recap(p: {
     <section data-recap className="mt-3">
       <div className="mx-4">
         <h2 className="type-caption text-[30px] leading-none">{head}</h2>
-        <p className="mt-1.5 text-body-small text-muted-foreground">
+        <p className="mt-1.5 text-detail text-muted-foreground">
           Final · {scores.length} {scores.length === 1 ? "score" : "scores"}
         </p>
       </div>
@@ -401,7 +401,7 @@ export function Recap(p: {
                   <Gamepad2 className="size-5" aria-hidden />
                 </span>
                 <span className="min-w-0 flex-1">
-                  <b className="block truncate text-[15.5px]">{g.name}</b>
+                  <b className="block truncate text-row">{g.name}</b>
                   <small className="mt-0.5 block truncate text-detail text-muted-foreground">{top && !top.you ? `Top: ${top.name}` : `${g.players} ${g.players === 1 ? "player" : "players"}`}</small>
                 </span>
                 {g.you && <span className={`flex-none text-detail font-bold ${won ? "text-good" : "text-muted-foreground"}`}>{won ? "You're 1st" : `You: ${ordinal(g.you.place)} of ${g.players}`}</span>}
@@ -422,7 +422,7 @@ export function Recap(p: {
                 ))}
               </span>
               <span className="min-w-0 flex-1">
-                <b className="block truncate text-[15.5px]">{c.runners[0] ? `${c.runners[0]}'s ${(c.gameName || c.name).replace(/\s*·\s*(Game|Week|Episode)\s*\d+.*$/i, "")}` : c.name}</b>
+                <b className="block truncate text-row">{c.runners[0] ? `${c.runners[0]}'s ${(c.gameName || c.name).replace(/\s*·\s*(Game|Week|Episode)\s*\d+.*$/i, "")}` : c.name}</b>
                 <small className="mt-0.5 block truncate text-detail text-muted-foreground">
                   {c.players} {c.players === 1 ? "player" : "players"} · you weren&rsquo;t in it
                 </small>
@@ -470,7 +470,7 @@ export function Recap(p: {
                   <span className={`flex min-h-12 items-center gap-2.5 rounded-[8px] bg-secondary py-2 pl-2.5 pr-3 ${open ? "outline-[1.5px] outline-foreground" : ""}`}>
                     {sideOf(it.by) && <TeamMark abbr={sideOf(it.by)!.abbr} color={sideOf(it.by)!.color} size="sm" team={`team:${p.league}:${it.by}`} />}
                     <span className="line-clamp-2 min-w-0 flex-1 text-body-small leading-snug">{shortPlay(it.play.text ?? "")}</span>
-                    <span className="type-num flex-none text-[20px] tabular-nums">
+                    <span className="type-num flex-none text-num tabular-nums">
                       {it.play.score[a.id] ?? 0}–{it.play.score[b.id] ?? 0}
                     </span>
                   </span>
@@ -496,13 +496,13 @@ export function Recap(p: {
                     <PlayIcon className="size-4" aria-hidden />
                     Watch from {when}
                   </button>
-                  <small className="text-[12.5px] leading-snug text-muted-foreground">The plays and the chat from there, on your clock</small>
+                  <small className="text-detail leading-snug text-muted-foreground">The plays and the chat from there, on your clock</small>
                 </div>
               )}
             </li>
           );
         })}
-        {!items.length && <li className="py-3 text-body-small text-muted-foreground">Nothing here yet.</li>}
+        {!items.length && <li className="py-3 text-detail text-muted-foreground">Nothing here yet.</li>}
       </ol>
     </section>
   );

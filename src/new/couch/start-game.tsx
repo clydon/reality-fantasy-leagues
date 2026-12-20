@@ -183,7 +183,7 @@ function TeamRows({ t }: { t: FollowedTeam }) {
           <TeamMark abbr={t.abbreviation} color={t.color} size="md" team={teamKeyOf(t.league, t.id)} />
         </span>
         <span className="min-w-0 flex-1">
-          <b className="block truncate text-body font-semibold">{words}</b>
+          <b className="block truncate text-row font-semibold">{words}</b>
           <small className="block text-detail text-muted-foreground">{begun ? "On now" : when ? `Next game · ${when}` : "Next game"}</small>
         </span>
         <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
@@ -338,7 +338,7 @@ function ToNextGame({ league, team, onNone }: { league: string; team: { id: stri
     openGame(league, g.home === false && g.opponent ? { id: g.opponent.id, short: g.opponent.short } : team, g.id, begun);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [s]);
-  return <p className="mt-3 text-center text-body-small text-muted-foreground">Finding their next game…</p>;
+  return <p className="mt-3 text-center text-detail text-muted-foreground">Finding their next game…</p>;
 }
 
 /**
@@ -382,8 +382,8 @@ function JoinIn({ couchId, onListed, onReady }: { couchId: string; onListed: (ev
   const art = new Map((cg.data?.seasons ?? []).map((x) => [x.seasonId, x]));
   const who = (g: JoinGame) => (
     <>
-      {!g.sport && verbLine(g.gameType) && <span className="mt-0.5 block truncate text-[13.5px] text-foreground/85">{verbLine(g.gameType)}</span>}
-      <span className="mt-0.5 flex items-center gap-1.5 text-[13.5px] text-muted-foreground">
+      {!g.sport && verbLine(g.gameType) && <span className="mt-0.5 block truncate text-detail text-foreground/85">{verbLine(g.gameType)}</span>}
+      <span className="mt-0.5 flex items-center gap-1.5 text-detail text-muted-foreground">
         {g.faces.length > 0 && <Faces marks={g.faces.map((f) => ({ userId: f.userId, name: f.name }))} size={20} max={5} />}
         <span className="truncate">
           {g.players} playing · {g.you?.asked ? "asked" : g.mode === "ask" ? "ask to join" : "join"}
@@ -395,7 +395,7 @@ function JoinIn({ couchId, onListed, onReady }: { couchId: string; onListed: (ev
     <button key={g.leagueId} type="button" data-play-game={g.leagueId} onClick={onClick} className="nd-press flex min-h-[60px] w-full items-center gap-3 border-t border-border py-2 text-left first:border-t-0">
       {start}
       <span className="min-w-0 flex-1">
-        <b className="block truncate text-body font-semibold">{playName(g, now)}</b>
+        <b className="block truncate text-row font-semibold">{playName(g, now)}</b>
         {who(g)}
       </span>
       <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
@@ -430,8 +430,8 @@ function JoinIn({ couchId, onListed, onReady }: { couchId: string; onListed: (ev
         ))}
         {shielded && !sportsOpen && (
           <button type="button" data-play-sports onClick={() => setSportsOpen(true)} className="nd-press flex min-h-[52px] w-full items-center gap-3 border-y border-border text-left">
-            <b className="flex-1 text-body font-semibold">Sports</b>
-            <span className="text-[13.5px] text-muted-foreground">{matchups.length + longer.length}</span>
+            <b className="flex-1 text-row font-semibold">Sports</b>
+            <span className="text-detail text-muted-foreground">{matchups.length + longer.length}</span>
             <ChevronRight className="size-5 flex-none rotate-90 text-muted-foreground" aria-hidden />
           </button>
         )}
@@ -589,8 +589,8 @@ function YourGames({ couchId, games, seasons, now }: { couchId: string; games: J
       <button key={key} type="button" data-your-game={key} onClick={onClick} className={`nd-press flex min-h-[60px] items-center gap-3 py-2 text-left ${held ? "min-w-0 flex-1" : "w-full border-t border-border first:border-t-0"}`}>
         {start}
         <span className="min-w-0 flex-1">
-          <b className="block truncate text-body font-semibold">{title}</b>
-          <span className="mt-0.5 flex items-center gap-1.5 truncate text-[13.5px] text-muted-foreground">{line}</span>
+          <b className="block truncate text-row font-semibold">{title}</b>
+          <span className="mt-0.5 flex items-center gap-1.5 truncate text-detail text-muted-foreground">{line}</span>
         </span>
         {end}
         {!held && chevron}
@@ -635,7 +635,7 @@ function YourGames({ couchId, games, seasons, now }: { couchId: string; games: J
                     data-your-archive={x.seasonId}
                     aria-expanded={archive === x.seasonId}
                     onClick={() => setArchive((a) => (a === x.seasonId ? null : x.seasonId))}
-                    className="nd-press flex min-h-11 w-full items-center gap-1.5 border-t border-border text-left text-body-small text-muted-foreground"
+                    className="nd-press flex min-h-11 w-full items-center gap-1.5 border-t border-border text-left text-detail text-muted-foreground"
                   >
                     <span className="flex-1">
                       Archive · {x.archived.length} {x.archived.length === 1 ? "game" : "games"}
@@ -760,7 +760,7 @@ function PickShowSheet({ open, couchId, practice, onOpenChange }: { open: boolea
       >
         <ShowArt seasonId={`pick-${s.seasonId}`} artUrl={s.show.artUrl} name={labelOf(s)} className="size-14 flex-none rounded-[3px] text-[14px]" />
         <span className="min-w-0 flex-1">
-          <b className="block truncate text-body font-semibold">{s.show.name}</b>
+          <b className="block truncate text-row font-semibold">{s.show.name}</b>
           <small className="block text-detail text-muted-foreground">
             {[
               s.seasonNumber ? `Season ${s.seasonNumber}` : null,
@@ -803,7 +803,7 @@ function PickShowSheet({ open, couchId, practice, onOpenChange }: { open: boolea
           >
             <ShowArt seasonId={`pick-${practiceShow.seasonId}`} artUrl={practiceShow.artUrl} name={practiceShow.label ?? ""} className="size-14 flex-none rounded-[3px] text-[14px]" />
             <span className="min-w-0 flex-1">
-              <b className="block truncate text-body font-semibold">{practiceShow.label}</b>
+              <b className="block truncate text-row font-semibold">{practiceShow.label}</b>
               <small className="block text-detail text-muted-foreground">The one you just added · practice</small>
             </span>
             <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />

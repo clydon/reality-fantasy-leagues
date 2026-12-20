@@ -142,7 +142,7 @@ function PhonePlate({
   return (
     <div data-phone={state} data-phone-plate className="rounded-[4px] bg-plate px-3.5 pb-2.5 pt-3 text-plate-foreground shadow-plate">
       <b className="block text-[17px] font-bold leading-tight">{w.title}</b>
-      {w.step && <p className="mt-1.5 text-body-small leading-snug text-plate-muted">{w.step}</p>}
+      {w.step && <p className="mt-1.5 text-detail leading-snug text-plate-muted">{w.step}</p>}
       <div className="mt-3 flex items-center gap-3">
         <button
           type="button"

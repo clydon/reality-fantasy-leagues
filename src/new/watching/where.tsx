@@ -158,7 +158,7 @@ export function EpisodeLedger({
               data-ledger-seen={isSeen || undefined}
               className={`flex min-h-12 w-full items-center gap-3 border-t border-border py-1.5 text-left ${fixed ? "" : "nd-press"}`}
             >
-              <span className={`type-num w-7 flex-none text-[22px] ${isSeen ? "" : "text-muted-foreground"}`}>{n}</span>
+              <span className={`type-num w-7 flex-none text-num ${isSeen ? "" : "text-muted-foreground"}`}>{n}</span>
               {out.length > 0 && (
                 <span className="flex flex-none">
                   {out.slice(0, 2).map((c, i) => (
@@ -170,7 +170,7 @@ export function EpisodeLedger({
                 <b className={`block truncate text-row font-semibold ${isSeen ? "" : "text-muted-foreground"}`}>
                   {title ?? (out.length ? `${out.map((c) => c.name.split(" ")[0]).join(" and ")} out` : (dayOf(e?.airAt) ?? nameOf(s, n)))}
                 </b>
-                <small className="block text-[12.5px] text-muted-foreground">
+                <small className="block text-detail text-muted-foreground">
                   {[title || out.length ? dayOf(e?.airAt) : null, waiting ? "Results in · hidden" : isSeen ? "Seen" : "Aired · not seen yet"].filter(Boolean).join(" · ")}
                 </small>
               </span>
@@ -186,10 +186,10 @@ export function EpisodeLedger({
       })}
       {s.next && s.next.number > aired && (
         <div data-ledger-next={s.next.number} className="flex min-h-12 items-center gap-3 border-t border-border py-1.5 opacity-(--nd-dim)">
-          <span className="type-num w-7 flex-none text-[22px] text-muted-foreground">{s.next.number}</span>
+          <span className="type-num w-7 flex-none text-num text-muted-foreground">{s.next.number}</span>
           <span className="min-w-0 flex-1">
             <b className="block text-row font-semibold text-foreground/85">Next</b>
-            <small className="block text-[12.5px] text-foreground/85">{dayOf(s.next.airAt) ?? "Date to come"}</small>
+            <small className="block text-detail text-foreground/85">{dayOf(s.next.airAt) ?? "Date to come"}</small>
           </span>
         </div>
       )}
@@ -261,7 +261,7 @@ export function WhereAsk({
     return (
       <div data-where-plays data-where-ledger>
         <EpisodeLedger s={s} seen={start} named={start} episodes={episodes} fixed />
-        <p className="mt-3 text-body-small leading-normal text-muted-foreground">
+        <p className="mt-3 text-detail leading-normal text-muted-foreground">
           You play {s.show}, so where you are moves as you reveal each {(s.episodeWord ?? "Episode").toLowerCase()}. Nothing past it shows, here or in your games.
         </p>
         {s.reveal != null && onReveal && (
@@ -276,7 +276,7 @@ export function WhereAsk({
     return (
       <div data-where-plays>
         <WhereRow s={s} seen={start} onChange={() => {}} fixed />
-        <p className="mt-3 text-body-small leading-normal text-muted-foreground">
+        <p className="mt-3 text-detail leading-normal text-muted-foreground">
           You play {s.show}, so where you are moves as you reveal each episode on Tonight. Nothing past it shows, here or in your games.
         </p>
       </div>
@@ -290,7 +290,7 @@ export function WhereAsk({
           <WhereRow s={s} seen={start} onChange={() => {}} fixed line="On your list" />
         </div>
         {pick && pick.seasons.length > 1 && <SeasonPicker pick={pick} />}
-        <p className="mt-3 text-body-small leading-normal text-muted-foreground">
+        <p className="mt-3 text-detail leading-normal text-muted-foreground">
           {s.label} is already on your list{pick && pick.seasons.length > 1 ? ": pick another season to add that one" : ""}. Where you are in it is on its show page.
         </p>
         <Btn tone="must" wide className="mt-4" data-where-save disabled>

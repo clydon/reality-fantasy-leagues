@@ -138,10 +138,10 @@ export function SpanPanel({ value, spans, range, onPick, game = null, bare = fal
         })}
       </div>
       <p className="mt-4 flex items-baseline justify-between gap-2">
-        <b data-span-words className="type-num text-[22px] leading-none">
+        <b data-span-words className="type-num text-num leading-none">
           {onGame ? "This game" : words}
         </b>
-        <small className="text-right text-[12.5px] text-muted-foreground">{onGame ? game!.note : range.unit === "week" ? "weeks that are over" : "days played"}</small>
+        <small className="text-right text-detail text-muted-foreground">{onGame ? game!.note : range.unit === "week" ? "weeks that are over" : "days played"}</small>
       </p>
       {!onGame && (
       <>

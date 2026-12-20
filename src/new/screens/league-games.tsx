@@ -72,19 +72,19 @@ export function LeagueGames({ league, name, lnow }: { league: string; name: stri
         // last and quiet.
         <>
           {off || pre ? (
-            <p data-games-off className="mt-6 text-body-small text-muted-foreground">
+            <p data-games-off className="mt-6 text-detail text-muted-foreground">
               Nothing to start until the season does.
             </p>
           ) : (
             <YourTeam league={league} teams={teams.filter((t) => t.followers.some((f) => f.id === meId))} meId={meId} />
           )}
           <div data-games-solo className="mt-4">
-            {!rows.length && <p className="text-body-small leading-snug text-muted-foreground">You don’t play a game in {name} yet.</p>}
+            {!rows.length && <p className="text-detail leading-snug text-muted-foreground">You don’t play a game in {name} yet.</p>}
             <CouchLine />
           </div>
         </>
       ) : off ? (
-        <p data-games-off className="mt-6 text-body-small text-muted-foreground">
+        <p data-games-off className="mt-6 text-detail text-muted-foreground">
           Nothing to start until the season does.
         </p>
       ) : (
@@ -411,7 +411,7 @@ function YourTeam({ league, teams, meId }: { league: string; teams: Team[]; meId
           >
             <TeamMark abbr={t.abbreviation ?? t.short.slice(0, 3)} color={t.color} size="sm" team={teamKeyOf(league, t.id)} />
             <span className="min-w-0 flex-1">
-              <span className="block truncate text-body font-semibold">{`Every ${t.short} game`}</span>
+              <span className="block truncate text-row font-semibold">{`Every ${t.short} game`}</span>
               <span className="mt-[3px] block truncate text-detail text-muted-foreground">The rest of the season · Pick&rsquo;em on its games, or a draft of its players</span>
             </span>
             <ChevronRight className="size-4 flex-none text-muted-foreground" aria-hidden />

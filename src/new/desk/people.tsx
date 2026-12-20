@@ -144,7 +144,7 @@ export function PeoplePage() {
               className={`relative inline-flex h-11 items-center gap-1.5 rounded-[2px] px-3.5 text-row font-semibold transition-colors ${f === k ? "bg-foreground text-background" : "bg-secondary"}`}
             >
               {label}
-              <span className={`type-num text-row ${f === k ? "" : "text-muted-foreground"}`}>{counts ? counts[k] : ""}</span>
+              <span className={`type-num text-num-row ${f === k ? "" : "text-muted-foreground"}`}>{counts ? counts[k] : ""}</span>
               {k === "waiting" && (counts?.waiting ?? 0) > 0 && <i className="absolute right-1.5 top-1.5 size-[7px] rounded-full bg-chyron" aria-hidden />}
             </button>
           ))}
@@ -176,7 +176,7 @@ export function PeoplePage() {
             {term ? (
               <>
                 <b className="type-caption text-[22px]">Nobody matches &ldquo;{term}&rdquo;</b>
-                <small className="max-w-[290px] text-body-small leading-snug text-muted-foreground">Search looks at names, usernames and emails{AMONG[f] ? ` among ${AMONG[f]}` : ""}.</small>
+                <small className="max-w-[290px] text-detail leading-snug text-muted-foreground">Search looks at names, usernames and emails{AMONG[f] ? ` among ${AMONG[f]}` : ""}.</small>
                 {f !== "all" && (
                   <button type="button" data-people-everyone onClick={() => setFilter("all")} className="text-body-small font-bold underline decoration-input underline-offset-[3px]">
                     Search everyone
@@ -186,7 +186,7 @@ export function PeoplePage() {
             ) : f === "waiting" ? (
               <>
                 <b className="type-caption text-[22px]">Nobody&apos;s waiting</b>
-                <small className="max-w-[290px] text-body-small leading-snug text-muted-foreground">Who gets in decides who waits: strangers who sign up wait here for you.</small>
+                <small className="max-w-[290px] text-detail leading-snug text-muted-foreground">Who gets in decides who waits: strangers who sign up wait here for you.</small>
               </>
             ) : (
               <b className="type-caption text-[22px]">Nobody here</b>
@@ -223,7 +223,7 @@ function PersonListRow({ p, term }: { p: PersonRow; term: string }) {
     >
       <Avatar id={p.id} name={p.name} size={40} colour={colourOf(p.id, p.colour)} />
       <span className="min-w-0 flex-1">
-        <b className="line-clamp-2 block text-body font-semibold leading-snug [overflow-wrap:anywhere]">
+        <b className="line-clamp-2 block text-row font-semibold leading-snug [overflow-wrap:anywhere]">
           {p.name}
           <PersonTags p={p} />
         </b>
@@ -361,7 +361,7 @@ export function PersonPage({ id }: { id: string }) {
                 </div>
               </dl>
             ) : (
-              <p className="mt-3 border-t border-border pt-3 text-body-small leading-snug text-muted-foreground">They haven&rsquo;t said which shows they&rsquo;d make a game of yet.</p>
+              <p className="mt-3 border-t border-border pt-3 text-detail leading-snug text-muted-foreground">They haven&rsquo;t said which shows they&rsquo;d make a game of yet.</p>
             )}
             <Btn
               data-person-let-in
@@ -484,7 +484,7 @@ export function PersonPage({ id }: { id: string }) {
                     >
                       <span className="min-w-0 flex-1">
                         <b className="block truncate text-row font-semibold">{g.name}</b>
-                        <small className="block truncate text-[12.5px] text-muted-foreground">
+                        <small className="block truncate text-detail text-muted-foreground">
                           {g.game}
                           {g.season ? ` · ${g.season}` : ""}
                         </small>
@@ -508,7 +508,7 @@ export function PersonPage({ id }: { id: string }) {
             })}
           </div>
         ) : (
-          <p className="rounded-[4px] bg-card p-3.5 text-body-small leading-snug text-muted-foreground">
+          <p className="rounded-[4px] bg-card p-3.5 text-detail leading-snug text-muted-foreground">
             {p.waiting ? "Not on a couch yet. Once they're in, they join one with a code or start their own." : "Not on a couch. They can join one with a code or start their own."}
           </p>
         )}
@@ -592,7 +592,7 @@ function StatePanel({ data, title, line, children }: { data: string; title: stri
   return (
     <div data-person-state={data} className="rounded-[4px] bg-card p-3.5 outline-1 -outline-offset-1 outline-input">
       <b className="block text-[17px]">{title}</b>
-      <small className="mt-1 block text-body-small leading-snug text-muted-foreground">{line}</small>
+      <small className="mt-1 block text-detail leading-snug text-muted-foreground">{line}</small>
       {children}
     </div>
   );
@@ -718,7 +718,7 @@ function PasswordSheet({ open, onClose, p }: { open: boolean; onClose: () => voi
       <div data-password-sheet>
         {password ? (
           <>
-            <p className="text-body-small leading-snug text-muted-foreground">Give it to {p.name} yourself, by text or in person. It isn&apos;t shown again; they can change it in Your settings.</p>
+            <p className="text-detail leading-snug text-muted-foreground">Give it to {p.name} yourself, by text or in person. It isn&apos;t shown again; they can change it in Your settings.</p>
             <div className="mt-3 flex items-center gap-2.5 rounded-[3px] bg-plate py-2.5 pl-3.5 pr-2.5 text-plate-foreground shadow-plate">
               <b data-temp-password className="type-caption min-w-0 flex-1 text-[26px] tabular-nums tracking-[0.05em] [overflow-wrap:anywhere]">
                 {password}

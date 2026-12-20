@@ -320,7 +320,7 @@ export function SlatePage({ seasonId, leagueId, episode, q, inGame, weekLabel, c
                 </span>
               ))}
             </span>
-            <p className="min-w-0 flex-1 text-body-small text-muted-foreground">
+            <p className="min-w-0 flex-1 text-detail text-muted-foreground">
               <b className="block text-[17px] font-semibold leading-tight text-foreground">{weekDone ? `${weekLabel} is over` : "You’re not playing"}</b>
               {playingWords(q.people.map((p) => first(p.name)), weekDone)}
             </p>
@@ -331,10 +331,10 @@ export function SlatePage({ seasonId, leagueId, episode, q, inGame, weekLabel, c
             )}
           </div>
         ) : (
-          <p className="flex flex-wrap items-baseline gap-x-2 text-body-small text-muted-foreground">
+          <p className="flex flex-wrap items-baseline gap-x-2 text-detail text-muted-foreground">
             {openGames.length ? (
               <span>
-                <b className="type-num text-[22px] text-foreground">{games.filter((g) => sideOf(value[g.id])).length}</b> of <b className="type-num text-foreground">{games.length}</b> picked
+                <b className="type-num text-num text-foreground">{games.filter((g) => sideOf(value[g.id])).length}</b> of <b className="type-num text-foreground">{games.length}</b> picked
               </span>
             ) : (
               // While any begun game is held: no tally (it would move on Show) and never a held final counted "to come" (lane 6 part 11:
@@ -344,7 +344,7 @@ export function SlatePage({ seasonId, leagueId, episode, q, inGame, weekLabel, c
               ) : (
                 <span>
                   {/* Over, the standings under it say so ("It's over: you won the week"): the tally alone here (the part 11 PFD: "over" twice). */}
-                  <b className="type-num text-[22px] text-foreground">{right}</b> right of {finals}{toCome ? ` · ${gamesWord(toCome)} to come` : ""}
+                  <b className="type-num text-num text-foreground">{right}</b> right of {finals}{toCome ? ` · ${gamesWord(toCome)} to come` : ""}
                 </span>
               )
             )}
@@ -446,7 +446,7 @@ function Standings({ table, look, finals, listed, games, graph, held, pickedOf, 
       <section data-slate-standings="held" className="mt-5">
         <h2 className="type-caption text-[24px]">Who&rsquo;s in</h2>
         {/* Not "Standings" while held: nothing here is in order of a result (part 12's check). */}
-        <p className="mt-0.5 text-body-small text-muted-foreground">{allIn ? "Everyone’s picks are in · places" : "Places"} show once you show the scores</p>
+        <p className="mt-0.5 text-detail text-muted-foreground">{allIn ? "Everyone’s picks are in · places" : "Places"} show once you show the scores</p>
         <ol className="mt-3 flex flex-col gap-2">
           {inOrder.map((r) => (
             <li key={r.id} data-slate-standing={r.you ? "you" : r.id} className="flex min-h-10 items-center gap-2.5 rounded-[3px] py-1 pl-1 pr-2">
@@ -454,7 +454,7 @@ function Standings({ table, look, finals, listed, games, graph, held, pickedOf, 
                 <Avatar id={r.id} name={r.name} size={24} />
               </span>
               <span className={`min-w-0 flex-1 truncate text-row ${r.you ? "font-bold" : "font-semibold"}`}>{r.name}</span>
-              {counts && <span className="text-body-small text-muted-foreground">{pickedOf(r.id)} of {games.length}</span>}
+              {counts && <span className="text-detail text-muted-foreground">{pickedOf(r.id)} of {games.length}</span>}
             </li>
           ))}
         </ol>
@@ -478,7 +478,7 @@ function Standings({ table, look, finals, listed, games, graph, held, pickedOf, 
               onClick={() => setLit((x) => (r.you || x === r.id ? null : r.id))}
               className="nd-press grid min-h-11 w-full grid-cols-[34px_24px_minmax(0,72px)_1fr_auto] items-center gap-2 rounded-[3px] py-1 pr-2 text-left disabled:cursor-default"
             >
-            <span className="type-num text-right text-[18px] text-muted-foreground">{ordinalPlace(r.place)}</span>
+            <span className="type-num text-right text-num-row text-muted-foreground">{ordinalPlace(r.place)}</span>
             {/* The face carries the row's link to its line, as each line ends in its face (lane 6 part 10, both lanes: a swatch beside a
                 total read as a minus sign, "— 21"); a lit row rings its face in the couch colour. */}
             <span className={`rounded-[3px] ${r.you ? "outline-[1.5px] outline-offset-1 outline-white" : lit === r.id ? "outline-2 outline-offset-1" : ""}`} style={lit === r.id && !r.you ? { outlineColor: lookOf?.colour(r.id) ?? "currentColor" } : undefined}>
@@ -489,7 +489,7 @@ function Standings({ table, look, finals, listed, games, graph, held, pickedOf, 
             <span className={`h-2.5 overflow-hidden rounded-[2px] bg-secondary ${graph ? "hidden" : ""}`} aria-hidden>
               <span className={`block h-full origin-left transition-transform duration-500 ease-out motion-reduce:transition-none [clip-path:polygon(0_0,100%_0,calc(100%-4px)_100%,0_100%)] ${r.you ? "bg-white" : lit === r.id ? "" : "bg-muted-foreground/70"}`} style={{ transform: `scaleX(${r.points / top})`, ...(lit === r.id && !r.you ? { background: lookOf?.colour(r.id) } : {}) }} />
             </span>
-            <b className="type-num min-w-6 text-right text-[20px]">{r.points}</b>
+            <b className="type-num min-w-6 text-right text-num">{r.points}</b>
             </button>
           </li>
         ))}
@@ -626,11 +626,11 @@ export function SlateRow({ g, w, pick, pickers, canPick, started, held, result, 
       ) : held ? (
         <>
           <b className="text-badge font-bold uppercase tracking-[0.08em] text-muted-foreground">Hidden</b>
-          {g.startsAt && <b className="type-num text-body-small">{clockOf(g.startsAt)}</b>}
+          {g.startsAt && <b className="type-num text-num-row">{clockOf(g.startsAt)}</b>}
         </>
       ) : started && w ? (
         <>
-          <b className="type-num whitespace-nowrap text-[18px]">
+          <b className="type-num whitespace-nowrap text-num-row">
             {w.sides[0]?.score ?? 0}-{w.sides[1]?.score ?? 0}
           </b>
           <b className={`inline-flex items-center gap-1 whitespace-nowrap text-badge font-bold uppercase tracking-[0.04em] ${live ? "text-live" : ""}`}>
@@ -642,7 +642,7 @@ export function SlateRow({ g, w, pick, pickers, canPick, started, held, result, 
         <>
           {/* A row to find a game by (Play, search, the team pane: `bare`): its day over its time, no network. */}
           {bare && g.startsAt && <b className="text-badge font-bold uppercase tracking-[0.06em] text-muted-foreground">{bugDay(g.startsAt)}</b>}
-          <b className="type-num text-row">{g.startsAt ? clockOf(g.startsAt) : "TBD"}</b>
+          <b className="type-num text-num-row">{g.startsAt ? clockOf(g.startsAt) : "TBD"}</b>
           {!bare && w?.network && <span className="text-badge font-semibold text-muted-foreground">{w.network}</span>}
         </>
       )}

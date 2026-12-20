@@ -41,11 +41,11 @@ export function LineScore({ league, sides, periods = 4, final }: { league: strin
               </span>
             </th>
             {head.map((h, i) => (
-              <td key={h} className={`type-num py-0 text-[17px] tabular-nums ${i < s.lines.length ? "text-foreground/70" : "text-muted-foreground/60"}`}>
+              <td key={h} className={`type-num py-0 text-num-row tabular-nums ${i < s.lines.length ? "text-foreground/70" : "text-muted-foreground/60"}`}>
                 {i < s.lines.length ? s.lines[i] : "–"}
               </td>
             ))}
-            <td className={`type-num py-0 text-[20px] tabular-nums ${lead && lead !== s.id ? "text-muted-foreground" : "text-foreground"}`}>{s.score ?? 0}</td>
+            <td className={`type-num py-0 text-num tabular-nums ${lead && lead !== s.id ? "text-muted-foreground" : "text-foreground"}`}>{s.score ?? 0}</td>
           </tr>
         ))}
       </tbody>

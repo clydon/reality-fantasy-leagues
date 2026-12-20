@@ -160,7 +160,7 @@ function BigHero({ big, label, line }: { big: ReactNode; label: string; line: Re
       <b className="type-num flex-none text-[112px] leading-[.78] tracking-[-0.01em]">{big}</b>
       <div>
         <span className="type-label block text-muted-foreground">{label}</span>
-        <p className="mt-1.5 max-w-[28ch] text-row leading-snug">{line}</p>
+        <p className="mt-1.5 max-w-[28ch] type-body ">{line}</p>
       </div>
     </section>
   );
@@ -225,7 +225,7 @@ function RankList({ rows, me, couchId = null }: { rows: RankRow[]; me: string; c
             onClick={() => couchId && openCouchSheet({ kind: "person", couchId, userId: row.userId })}
             className={`nd-press flex h-[58px] w-full items-center gap-3 text-left disabled:pointer-events-none ${mine ? "-mx-2 w-[calc(100%+16px)] rounded-[3px] bg-plate px-2 text-plate-foreground" : ""}`}
           >
-            <span className={`type-num w-7 text-[22px] ${row.place === 1 || mine ? "" : "text-muted-foreground"}`}>{row.rank}</span>
+            <span className={`type-num w-7 text-num ${row.place === 1 || mine ? "" : "text-muted-foreground"}`}>{row.rank}</span>
             <Avatar id={row.userId} name={row.name} size={30} />
             <span className="min-w-0 flex-1">
               <span className="flex items-center gap-1.5 text-row font-semibold">
@@ -243,7 +243,7 @@ function RankList({ rows, me, couchId = null }: { rows: RankRow[]; me: string; c
                 ))}
               </span>
             </span>
-            <b className="type-num text-[24px]">{row.total}</b>
+            <b className="type-num text-num">{row.total}</b>
             {couchId && <ChevronRight className={`size-4 flex-none ${mine ? "text-plate-muted" : "text-muted-foreground"}`} aria-hidden />}
           </button>
         );
@@ -269,7 +269,7 @@ function HowYouEarn() {
       <SectionHead title="How you earn them" aside="Points each" flush />
       {TIERS.map(({ points, ways }) => (
         <div key={points} data-earn={points} className="flex gap-3 border-t border-border py-3">
-          <b className="type-num w-8 flex-none text-[26px] leading-none">{points}</b>
+          <b className="type-num w-8 flex-none text-num-lead leading-none">{points}</b>
           <ul className="min-w-0 flex-1 space-y-1 text-row leading-snug">
             {ways.map((w) => (
               <li key={w.kind}>
@@ -348,12 +348,12 @@ function RankingsPage({ hub, me, couchId = null }: { hub: CouchHub | undefined; 
               <Avatar id={h.userId} name={h.name} size={30} />
               <span className="min-w-0 flex-1">
                 <b className="block truncate text-row">{h.name}</b>
-                <small className="block text-[12.5px] text-muted-foreground">
+                <small className="block text-detail text-muted-foreground">
                   in {h.games} {h.games === 1 ? "game" : "games"}
                   {h.tied ? ` · ${h.tied} level` : ""}
                 </small>
               </span>
-              <b className={`type-num text-[24px] ${h.won > h.lost ? "text-good" : ""}`}>
+              <b className={`type-num text-num ${h.won > h.lost ? "text-good" : ""}`}>
                 {h.won}–{h.lost}
               </b>
               {couchId && <ChevronRight className="size-4 flex-none text-muted-foreground" aria-hidden />}
@@ -563,11 +563,11 @@ function ByTheNumbers({ shows, couch, accolades }: { shows: HomeShow[]; couch: C
                 )}
                 <span className="min-w-0 flex-1">
                   <b className="block text-row leading-snug">{st.name}</b>
-                  <small className="block text-[12.5px] leading-snug text-muted-foreground" data-numbers-who>
+                  <small className="block text-detail leading-snug text-muted-foreground" data-numbers-who>
                     {top.length === 1 ? `${top[0].c.first} leads` : `${joinNames(top.map((r) => r.c.first))} lead`}
                   </small>
                 </span>
-                <b className="type-num text-[24px]">{top[0].n}</b>
+                <b className="type-num text-num">{top[0].n}</b>
                 <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
               </button>
             ))}
@@ -604,7 +604,7 @@ function ByTheNumbers({ shows, couch, accolades }: { shows: HomeShow[]; couch: C
               )}
               <span className="min-w-0 flex-1">
                 <b className="block text-row leading-snug">{a.stat}</b>
-                <small className="block text-[12.5px] text-muted-foreground">
+                <small className="block text-detail text-muted-foreground">
                   {a.who} · {a.line}
                 </small>
               </span>
@@ -711,7 +711,7 @@ function ShowRecap({ s, shows, couch, onPick }: { s: HomeShow; shows: HomeShow[]
                     </span>
                     <span className="absolute inset-x-0 bottom-0 min-h-[70px] bg-plate px-3 py-2.5 text-plate-foreground">
                       <b className="type-caption block truncate text-[30px] leading-none">{first(c.name)}</b>
-                      {c.place && <small className="mt-1 block text-[12.5px] text-plate-muted">Finished {ordinal(c.place)}</small>}
+                      {c.place && <small className="mt-1 block text-detail text-plate-muted">Finished {ordinal(c.place)}</small>}
                     </span>
                   </button>
                 ))}
@@ -767,7 +767,7 @@ function ShowRecap({ s, shows, couch, onPick }: { s: HomeShow; shows: HomeShow[]
             {[...seen].reverse().map((r) => (
               // The night itself, over this page (it opened the Episodes list before, not the episode it names).
               <button key={r.number} type="button" data-po-ep={r.number} onClick={() => drill.open({ kind: "night", episode: r.number })} className="nd-press flex min-h-14 w-full items-center gap-3 border-t border-border text-left">
-                <b className="type-num w-7 flex-none text-[26px] text-muted-foreground">{r.number}</b>
+                <b className="type-num w-7 flex-none text-num-lead text-muted-foreground">{r.number}</b>
                 {!!r.out?.length && (
                   <span className="flex flex-none">
                     {r.out.map((o) => (
@@ -835,8 +835,8 @@ function TrophyShelf({ hub, me, couchId }: { hub: CouchHub | undefined; me: stri
                     {p.span}
                   </b>
                 )}
-                <small className="text-[12.5px] text-muted-foreground">{plaqueLine(p, me)}</small>
-                {p.ranItBack && <span className="type-caption mt-1 self-start rounded-[2px] bg-secondary px-[7px] py-[3px] text-badge tracking-[0.06em]">Ran it back</span>}
+                <small className="text-detail text-muted-foreground">{plaqueLine(p, me)}</small>
+                {p.ranItBack && <span className="type-kicker mt-1 self-start rounded-[2px] bg-secondary px-[7px] py-[3px] ">Ran it back</span>}
               </div>
             );
           })}
@@ -860,7 +860,7 @@ function TrophyShelf({ hub, me, couchId }: { hub: CouchHub | undefined; me: stri
                 </span>
                 <span className="min-w-0 flex-1">
                   <b className="block text-row">{a.label}</b>
-                  <small className="block text-[12.5px] text-muted-foreground">{p ? `${p.name || p.gameName} again, after ${p.label}${p.span ? ` · ${p.span}` : ""}` : "The same game again"}</small>
+                  <small className="block text-detail text-muted-foreground">{p ? `${p.name || p.gameName} again, after ${p.label}${p.span ? ` · ${p.span}` : ""}` : "The same game again"}</small>
                 </span>
                 <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
               </button>
@@ -880,7 +880,7 @@ function TrophyShelf({ hub, me, couchId }: { hub: CouchHub | undefined; me: stri
                 </span>
                 <span className="min-w-0 flex-1">
                   <b className="block text-row">{r.title}</b>
-                  <small className="block text-[12.5px] text-muted-foreground">
+                  <small className="block text-detail text-muted-foreground">
                     {r.who.name} · {r.line}
                   </small>
                 </span>

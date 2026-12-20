@@ -67,11 +67,11 @@ export function BeforeLine({ show, wg, onWho }: { show: ShowData; wg: GameView; 
         {shown.map((r) => (
           <PersonTile key={r.playerId} id={r.userId ?? r.playerId} name={r.name} size={26} you={r.playerId === you} bot={r.bot} />
         ))}
-        {people.length > shown.length && <span className="type-num pl-0.5 text-row text-muted-foreground">+{people.length - shown.length}</span>}
+        {people.length > shown.length && <span className="type-num pl-0.5 text-num-row text-muted-foreground">+{people.length - shown.length}</span>}
       </span>
       <span className="min-w-0 flex-1 leading-[1.3]">
-        <b className="block text-[15.5px]">{starts}</b>
-        {at && <span className="block text-body-small text-muted-foreground">{at}</span>}
+        <b className="block text-row">{starts}</b>
+        {at && <span className="block text-detail text-muted-foreground">{at}</span>}
       </span>
       <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
     </button>
@@ -105,7 +105,7 @@ export function WhoIsInTab({ show, wg, onPerson }: { show: ShowData; wg: GameVie
   const from = Math.max(1, wg.from ?? 1);
   return (
     <div data-who-is-in-tab>
-      <p className="mb-2 text-[13.5px] text-muted-foreground">No places until {epName(show.words, from, "long")} counts</p>
+      <p className="mb-2 text-detail text-muted-foreground">No places until {epName(show.words, from, "long")} counts</p>
       <ul className="overflow-hidden rounded-[4px] bg-card">
         {rows.map((r, i) => {
           const you = r.playerId === wg.you?.playerId;
@@ -115,7 +115,7 @@ export function WhoIsInTab({ show, wg, onPerson }: { show: ShowData; wg: GameVie
                 <PersonTile id={r.userId ?? r.playerId} name={r.name} size={32} you={you} bot={r.bot} />
                 <span className="min-w-0 flex-1">
                   <b className={`block truncate text-body ${you ? "font-extrabold" : "font-semibold"}`}>{you ? "You" : r.name}</b>
-                  {r.bot && <small className="block text-[13.5px] text-muted-foreground">Computer player</small>}
+                  {r.bot && <small className="block text-detail text-muted-foreground">Computer player</small>}
                 </span>
                 {!you && !r.bot && <ChevronRight className="size-4 flex-none text-muted-foreground" aria-hidden />}
               </button>

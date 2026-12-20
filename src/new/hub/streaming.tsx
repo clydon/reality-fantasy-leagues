@@ -101,7 +101,7 @@ function Tag({ item }: { item: RailItem }) {
               ? ["You finished it", "text-muted-foreground"]
               : [t.text, "text-muted-foreground"];
   return (
-    <span data-rail-tag={t.kind} className={`type-caption self-start truncate text-badge tracking-[0.04em] ${tone}`}>
+    <span data-rail-tag={t.kind} className={`type-kicker self-start truncate ${tone}`}>
       {text}
     </span>
   );

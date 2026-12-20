@@ -256,7 +256,7 @@ function Diamond({ spot, lines, people }: { spot: Extract<Spot, { sport: "baseba
         <path d="M37 57 l-6 -5 h12 z" className="fill-muted-foreground" />
       </svg>
       <div>
-        <b data-sport-count className="type-num block text-[28px] leading-none tabular-nums">
+        <b data-sport-count className="type-num block text-num-lead leading-none tabular-nums">
           {spot.balls}–{spot.strikes}
         </b>
         <span data-sport-outs={outs} className="mt-1.5 flex items-center gap-1 text-[11.5px] text-muted-foreground">

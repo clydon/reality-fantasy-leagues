@@ -210,11 +210,11 @@ function Board({ g, v, seasonId, league, ev }: { g: GameView; v: View; seasonId:
                 </span>
                 {paid || nobody ? (
                   <span className="flex items-baseline justify-between gap-1">
-                    <b className="type-num text-[17px] leading-none">{p.score ? digits(p.score as [number, number]) : "–"}</b>
+                    <b className="type-num text-num-row leading-none">{p.score ? digits(p.score as [number, number]) : "–"}</b>
                     {paid && <span className="truncate text-detail font-semibold text-good">{`+${p.points}`}</span>}
                   </span>
                 ) : (
-                  <b className="type-num text-[17px] leading-none text-muted-foreground">–</b>
+                  <b className="type-num text-num-row leading-none text-muted-foreground">–</b>
                 )}
                 <span className={`truncate text-detail leading-tight ${yours ? "font-semibold" : "text-muted-foreground"}`}>{paid ? (p.seat === me ? "You" : seats.get(p.seat ?? "")?.name ?? "") : nobody ? "Nobody's" : plural(p.points, "point")}</span>
               </li>
@@ -243,7 +243,7 @@ function Board({ g, v, seasonId, league, ev }: { g: GameView; v: View; seasonId:
         <div aria-hidden />
         {v.digits ? (
           Array.from({ length: v.grid }, (_, i) => (
-            <div key={`c${i}`} role="columnheader" className="type-num grid h-6 place-items-center text-body-small text-muted-foreground" aria-label={`${across?.short ?? "Top"} ${v.digits!.cols[i].join(" or ")}`}>
+            <div key={`c${i}`} role="columnheader" className="type-num grid h-6 place-items-center text-num-row text-muted-foreground" aria-label={`${across?.short ?? "Top"} ${v.digits!.cols[i].join(" or ")}`}>
               {v.digits!.cols[i].join("")}
             </div>
           ))
@@ -254,7 +254,7 @@ function Board({ g, v, seasonId, league, ev }: { g: GameView; v: View; seasonId:
         )}
         {Array.from({ length: v.grid }, (_, r) => (
           <Row key={`r${r}`}>
-            <div role="rowheader" className="type-num grid place-items-center text-body-small text-muted-foreground" aria-label={`${down?.short ?? "Side"} ${v.digits ? v.digits.rows[r].join(" or ") : "not drawn yet"}`}>
+            <div role="rowheader" className="type-num grid place-items-center text-num-row text-muted-foreground" aria-label={`${down?.short ?? "Side"} ${v.digits ? v.digits.rows[r].join(" or ") : "not drawn yet"}`}>
               {v.digits ? v.digits.rows[r].join("") : ""}
             </div>
             {Array.from({ length: v.grid }, (_, k) => {
@@ -329,7 +329,7 @@ function Board({ g, v, seasonId, league, ev }: { g: GameView; v: View; seasonId:
             <PersonTile id={s.face} name={s.real} size={24} you={s.you} />
             <span className={`min-w-0 flex-1 truncate ${s.you ? "font-semibold" : ""}`}>{s.name}</span>
             <span className="text-detail text-muted-foreground">{now?.seat === s.id ? <b className="font-semibold text-live">On the score now · </b> : null}{plural(s.held, "square")}</span>
-            {anyPaid && <b className="type-num w-10 text-right text-[17px] leading-none">{s.points}</b>}
+            {anyPaid && <b className="type-num w-10 text-right text-num-row leading-none">{s.points}</b>}
           </li>
         ))}
       </ul>

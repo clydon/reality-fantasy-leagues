@@ -76,7 +76,7 @@ export function OwnMomentsPart({ flavor, moments, onChange, alone }: { flavor: s
           ))}
         </div>
       )}
-      <p className="mt-2.5 text-[13.5px] leading-snug text-muted-foreground">
+      <p className="mt-2.5 text-detail leading-snug text-muted-foreground">
         Each scores its points for whoever has that {flavor.startsWith("sport") ? "player" : "person"}. {alone ? "You run the game, so your word on it stands." : "Whoever runs the game says it happened, or two of you agree."}
       </p>
     </section>

@@ -41,7 +41,7 @@ function Strip({ cells }: { cells: { key: string; short: string; tone: "yours" |
           data-cat-tone={c.tone}
           className={`flex h-12 flex-col items-center justify-center rounded-[3px] border-t-[3px] bg-secondary px-0.5 ${c.tone === "yours" ? "border-foreground text-foreground" : c.tone === "tie" ? "border-transparent text-muted-foreground" : "border-edge text-muted-foreground"}`}
         >
-          {c.top != null && <b className="type-num text-row leading-none">{c.top}</b>}
+          {c.top != null && <b className="type-num text-num-row leading-none">{c.top}</b>}
           <span className={`whitespace-nowrap font-semibold leading-none ${c.top != null ? "mt-1 text-badge" : "text-detail"}`}>{c.short}</span>
         </li>
       ))}
@@ -107,12 +107,12 @@ function HeadToHead({ g, v, league, words }: { g: GameView; v: CategoriesView; l
               return (
                 <li key={c.stat} className="border-t border-border py-2" data-cat-row={c.stat}>
                   <div className="flex items-baseline justify-between gap-2">
-                    <b className={`type-num w-14 text-body leading-none ${c.won === "us" ? "" : "text-muted-foreground"}`}>{catValue(c.us, s.rate, c.stat)}</b>
+                    <b className={`type-num w-14 text-num-row leading-none ${c.won === "us" ? "" : "text-muted-foreground"}`}>{catValue(c.us, s.rate, c.stat)}</b>
                     <span className="min-w-0 flex-1 truncate text-center text-detail text-muted-foreground">
                       {s.label}
                       {lower ? " · lower wins" : ""}
                     </span>
-                    <b className={`type-num w-14 text-right text-body leading-none ${c.won === "them" ? "" : "text-muted-foreground"}`}>{catValue(c.them, s.rate, c.stat)}</b>
+                    <b className={`type-num w-14 text-right text-num-row leading-none ${c.won === "them" ? "" : "text-muted-foreground"}`}>{catValue(c.them, s.rate, c.stat)}</b>
                   </div>
                   <div className="mt-1.5 flex h-1.5 gap-[3px]" aria-hidden>
                     <span className="flex flex-1 justify-end">
@@ -192,7 +192,7 @@ function Roto({ g, v, league }: { g: GameView; v: CategoriesView; league: string
                     </th>
                     {order.map((r) => (
                       <td key={r.playerId} className="px-1.5 py-1.5 text-right">
-                        <b className={`type-num block text-body leading-none ${(r.points[k] ?? 0) === best ? "" : "font-normal text-muted-foreground"}`}>{catValue(r.values[k], stats[k].rate, k)}</b>
+                        <b className={`type-num block text-num-row leading-none ${(r.points[k] ?? 0) === best ? "" : "font-normal text-muted-foreground"}`}>{catValue(r.values[k], stats[k].rate, k)}</b>
                         <small className="mt-0.5 block text-[12px] leading-none text-muted-foreground">{`${pts(r.points[k] ?? 0)} ${(r.points[k] ?? 0) === 1 ? "point" : "points"}`}</small>
                       </td>
                     ))}
@@ -204,7 +204,7 @@ function Roto({ g, v, league }: { g: GameView; v: CategoriesView; league: string
                   Roto points
                 </th>
                 {order.map((r) => (
-                  <td key={r.playerId} className="type-num px-1.5 py-2 text-right text-[18px] leading-none">
+                  <td key={r.playerId} className="type-num px-1.5 py-2 text-right text-num-row leading-none">
                     {pts(r.total)}
                   </td>
                 ))}

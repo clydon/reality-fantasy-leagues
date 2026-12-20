@@ -79,7 +79,7 @@ export function VersusBody({ g, show, playerId, onTheirs, onCast }: { g: GameVie
         </>
       ) : (
         <>
-          <p className="text-[13.5px] text-muted-foreground">
+          <p className="text-detail text-muted-foreground">
             <b className="text-foreground">{v.wins.them > v.wins.you ? `${them.first} outscored you in ${v.wins.them} of ${v.series.length}` : v.wins.you > v.wins.them ? `You outscored ${them.first} in ${v.wins.you} of ${v.series.length}` : "Even, episode for episode"}</b>
             {v.wins.tie ? ` · ${plural(v.wins.tie, "tie")}` : ""}
           </p>
@@ -107,7 +107,7 @@ export function VersusBody({ g, show, playerId, onTheirs, onCast }: { g: GameVie
               );
             })}
           </div>
-          <p className="mt-[22px] flex items-center gap-1.5 text-[12.5px] text-muted-foreground">
+          <p className="mt-[22px] flex items-center gap-1.5 text-detail text-muted-foreground">
             <i className="size-2.5 rounded-[2px] bg-chyron-line" /> You <i className="ml-2 size-2.5 rounded-[2px]" style={{ background: themColour }} /> {them.first}
           </p>
           {me && th && (me.played || th.played) && (
@@ -121,7 +121,7 @@ export function VersusBody({ g, show, playerId, onTheirs, onCast }: { g: GameVie
                   <div key={who} data-versus-side={who}>
                     <p className="mb-1.5 flex items-baseline justify-between font-bold">
                       {who}
-                      <b className="type-num text-[20px]">{r.played ? signed(r.total) : "–"}</b>
+                      <b className="type-num text-num">{r.played ? signed(r.total) : "–"}</b>
                     </p>
                     {r.plays.map((x) => {
                       const c = castOf(x.id);
@@ -173,7 +173,7 @@ export function LeagueRulesBody({ g, show, rules, waiverNote }: { g: GameView; s
       {(points.isPending || (groups && groups.length > 0)) && (
         <section className="rounded-[14px] bg-background p-3.5">
           <h3 className="type-head">How it scores</h3>
-          <p className="mt-0.5 text-[13.5px] text-muted-foreground">{g.lineup ? "Your starters score what they do." : "Yours score what they do."} Every moment and its points:</p>
+          <p className="mt-0.5 text-detail text-muted-foreground">{g.lineup ? "Your starters score what they do." : "Yours score what they do."} Every moment and its points:</p>
           {points.isPending ? (
             <div aria-busy className="mt-3 h-40 animate-pulse rounded-[6px] bg-secondary/60" />
           ) : (
@@ -194,7 +194,7 @@ export function LeagueRulesBody({ g, show, rules, waiverNote }: { g: GameView; s
       {waiverNote && (
         <section className="rounded-[14px] bg-background p-3.5" data-rules-waivers>
           <h3 className="text-[17px] font-bold">Waivers</h3>
-          <p className="mt-0.5 text-[13.5px] text-muted-foreground">{waiverNote}</p>
+          <p className="mt-0.5 text-detail text-muted-foreground">{waiverNote}</p>
         </section>
       )}
       <section className="rounded-[14px] bg-background p-3.5" data-rules-plays>

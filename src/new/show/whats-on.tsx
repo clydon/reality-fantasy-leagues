@@ -126,11 +126,11 @@ export function ResultRow({ a, seasonId }: { a: ArchivedGame; seasonId: string }
       </span>
       <span className="min-w-0 flex-1">
         <small className="type-caption block truncate text-detail tracking-[0.05em] text-muted-foreground">{a.kind}</small>
-        <b className="mt-0.5 block truncate text-body font-bold leading-tight">{resultWords(a)}</b>
+        <b className="mt-0.5 block truncate text-row font-bold leading-tight">{resultWords(a)}</b>
       </span>
       {a.you && !a.nobody && (
         <span className="flex flex-none flex-col items-end">
-          <b className={`type-num text-[22px] leading-none ${won ? "text-good" : ""}`}>{placeWords(a.you)}</b>
+          <b className={`type-num text-num leading-none ${won ? "text-good" : ""}`}>{placeWords(a.you)}</b>
           <small className="mt-1 text-detail leading-none text-muted-foreground">{pts(a.you.total)}</small>
         </span>
       )}
@@ -413,7 +413,7 @@ export function WhatsOn({ show, moves, row, oneNight, start }: { show: ShowData;
       )}
       {couchCards.length > 0 && (
         <Block title="The couch's games" aside={`${couchCards.length} ${couchCards.length === 1 ? "game" : "games"}`}>
-          <p className="-mt-1 mb-3 text-row leading-snug text-muted-foreground">You&apos;re watching: the same standings everyone plays to, and a way in from the next episode.</p>
+          <p className="-mt-1 mb-3 type-body text-muted-foreground">You&apos;re watching: the same standings everyone plays to, and a way in from the next episode.</p>
           <div data-games-couch className="flex flex-col">
             {couchShown.map(watchCard)}
             {couchShown.length < couchCards.length && (
@@ -467,7 +467,7 @@ export function WhatsOn({ show, moves, row, oneNight, start }: { show: ShowData;
       {record && record.played > 0 && (
         <section className="mt-[26px] px-4">
           <button type="button" data-archive-open data-games-record onClick={door.show} className="nd-press flex min-h-16 w-full items-center gap-3 border-y border-border py-2 text-left">
-            <b className="type-num w-10 flex-none text-center text-[28px] leading-none">{record.played}</b>
+            <b className="type-num w-10 flex-none text-center text-num-lead leading-none">{record.played}</b>
             <span className="min-w-0 flex-1">
               <b className="block text-row font-bold">{record.played === 1 ? "Finished game" : "Finished games"}</b>
               <small className={`mt-0.5 block truncate text-detail ${record.line.includes("most on the couch") ? "text-good" : "text-muted-foreground"}`}>{record.line}</small>
@@ -738,7 +738,7 @@ export function ArchivePage({ show, open, onClose }: { show: ShowData; open: boo
               <section data-record className="px-4 pt-4">
                 <p className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
                   <b className="type-num text-[44px] leading-none">{t.firsts}</b>
-                  <span className="text-body font-semibold">
+                  <span className="text-row font-semibold">
                     {t.firsts === 1 ? "first" : "firsts"} of {t.played}
                   </span>
                   <span className="text-row text-muted-foreground">

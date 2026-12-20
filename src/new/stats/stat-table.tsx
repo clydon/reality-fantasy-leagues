@@ -275,7 +275,7 @@ export function StatTable({
   if (!d || !chips.length || !leadAt)
     return (
       <div ref={box} data-stat-table="loading">
-        {season.isError ? <p className="py-3 text-body-small text-muted-foreground">Couldn&apos;t read the numbers. Try again in a moment.</p> : <div aria-busy className="mt-3 h-60 animate-pulse rounded-[6px] bg-secondary/60" />}
+        {season.isError ? <p className="py-3 text-detail text-muted-foreground">Couldn&apos;t read the numbers. Try again in a moment.</p> : <div aria-busy className="mt-3 h-60 animate-pulse rounded-[6px] bg-secondary/60" />}
       </div>
     );
 
@@ -338,7 +338,7 @@ export function StatTable({
     ) : plates && exclusive && x.id && whoId !== "free" ? (
       <FreePlate />
     ) : why ? (
-      <small className="max-w-full truncate text-[12.5px] text-muted-foreground">{why}</small>
+      <small className="max-w-full truncate text-detail text-muted-foreground">{why}</small>
     ) : null;
     return (
       <div key={x.key} role="row" data-table-person={x.r.name} data-stat-dim={dim ? "" : undefined} className="grid min-h-[50px] w-max min-w-full items-center border-t border-border" style={{ gridTemplateColumns: grid }}>
@@ -358,7 +358,7 @@ export function StatTable({
         {cols2.map((c) => {
           const val = c.get(x);
           return (
-            <span key={c.id} role="cell" className={`type-num pr-1.5 text-right text-[17px] ${!val || dim ? "text-muted-foreground" : ""}`}>
+            <span key={c.id} role="cell" className={`type-num pr-1.5 text-right text-num-row ${!val || dim ? "text-muted-foreground" : ""}`}>
               {fmt(c, val)}
             </span>
           );
@@ -409,7 +409,7 @@ export function StatTable({
       />
       <div role="table" aria-label={`${chip.label}, ${col.label}`} className="mt-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" style={{ marginLeft: -pad, marginRight: -pad }}>
         <div role="row" className="grid min-h-[46px] w-max min-w-full items-end pb-1.5" style={{ gridTemplateColumns: headGrid }}>
-          <span role="columnheader" className="sticky left-0 z-[1] self-stretch pb-0.5 pt-5 text-[12.5px] text-muted-foreground" style={{ background: ground, paddingLeft: pad + 38 }}>
+          <span role="columnheader" className="sticky left-0 z-[1] self-stretch pb-0.5 pt-5 text-detail text-muted-foreground" style={{ background: ground, paddingLeft: pad + 38 }}>
             {word}
           </span>
           {cols2.map((c) => {
@@ -447,8 +447,8 @@ export function StatTable({
         {ranked.map(calmRow)}
         {rest.map(calmRow)}
       </div>
-      {scrollsC && <p className="pt-2 text-[12.5px] text-muted-foreground">{cols2.length - fitC} more {cols2.length - fitC === 1 ? "column" : "columns"}: swipe the table</p>}
-      {!listed.length && <p className="py-4 text-body-small text-muted-foreground">Nobody here{whoId === "free" ? " is on nobody's team" : ""}.</p>}
+      {scrollsC && <p className="pt-2 text-detail text-muted-foreground">{cols2.length - fitC} more {cols2.length - fitC === 1 ? "column" : "columns"}: swipe the table</p>}
+      {!listed.length && <p className="py-4 text-detail text-muted-foreground">Nobody here{whoId === "free" ? " is on nobody's team" : ""}.</p>}
     </div>
   );
 }
@@ -518,7 +518,7 @@ export function CalmPanel({ which, className, ground = "card", children }: { whi
 export function CalmChoices<T extends string>({ label, data, value, options, onPick }: { label: string; data: string; value: T; options: { id: T; label: ReactNode }[]; onPick: (v: T) => void }) {
   return (
     <div role="radiogroup" aria-label={label} className="grid grid-cols-[46px_1fr] items-center gap-2">
-      <span className="text-[13.5px] capitalize text-muted-foreground">{label}</span>
+      <span className="text-detail capitalize text-muted-foreground">{label}</span>
       <span className="flex flex-wrap gap-1">
         {options.map((o) => (
           <button

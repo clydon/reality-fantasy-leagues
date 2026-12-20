@@ -85,7 +85,7 @@ export function WhereSheet({ couchId, seasonId, onOpenChange }: { couchId: strin
       {!s ? (
         // Tapped while the show's read is still on its way (or it failed): say so, never an empty sheet.
         isError ? (
-          <p data-where-sheet="error" className="py-4 text-body-small text-muted-foreground">
+          <p data-where-sheet="error" className="py-4 text-detail text-muted-foreground">
             Couldn&rsquo;t load where everyone is. Close this and try again in a moment.
           </p>
         ) : (

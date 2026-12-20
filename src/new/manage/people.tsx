@@ -105,7 +105,7 @@ export function WhoIsPlaying({
           >
             <Avatar id={m.userId} name={m.name} size={36} />
             <span className="min-w-0 flex-1">
-              <b className="flex items-center gap-2 text-body font-semibold">
+              <b className="flex items-center gap-2 text-row font-semibold">
                 <span className="truncate">{m.name}</span>
                 {m.you && <span className="type-caption flex-none rounded-[2px] bg-foreground px-1.5 text-[12px] text-background">You</span>}
               </b>
@@ -228,7 +228,7 @@ function PersonSheet({
           {moveFor && (
             <button type="button" data-person-move-for={member.name} onClick={() => onMoveFor?.()} className="nd-press flex min-h-[60px] items-center gap-3 rounded-[4px] bg-secondary px-3 py-2 text-left">
               <span className="min-w-0 flex-1">
-                <b className="block text-body font-semibold leading-tight">{moveFor.kind === "lineup" ? "Set their lineup" : "Make their pick"}</b>
+                <b className="block text-row font-semibold leading-tight">{moveFor.kind === "lineup" ? "Set their lineup" : "Make their pick"}</b>
                 <small className="block text-detail leading-snug text-muted-foreground">
                   Nothing set for {moveFor.name} yet. It shows as set by you, and they can change it until the lock.
                 </small>
@@ -244,7 +244,7 @@ function PersonSheet({
               className={`nd-press flex min-h-[60px] items-center gap-3 rounded-[4px] bg-secondary px-3 py-2 text-left ${commissioner ? "mb-3" : ""}`}
             >
               <span className="min-w-0 flex-1">
-                <b className="block text-body font-semibold leading-tight">Pick for them</b>
+                <b className="block text-row font-semibold leading-tight">Pick for them</b>
                 <small className="block text-detail leading-snug text-muted-foreground">No waiver picks in yet{due ? ` · due ${airTime(Date.parse(due))}` : ""}. You won&apos;t see what they picked.</small>
               </span>
               <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
@@ -268,10 +268,10 @@ function PersonSheet({
                     className={`nd-press flex flex-col rounded-[4px] px-3 py-2.5 text-left ${on ? "bg-secondary outline-[1.5px] -outline-offset-[1.5px] outline-foreground" : blocked ? "border border-dashed border-edge" : "bg-secondary"}`}
                   >
                     <span className="flex items-center justify-between gap-2">
-                      <b className={`text-body font-semibold ${blocked ? "text-muted-foreground" : ""}`}>{ROLE_WORDS[k]}</b>
+                      <b className={`text-row font-semibold ${blocked ? "text-muted-foreground" : ""}`}>{ROLE_WORDS[k]}</b>
                       {on && <Check className="size-5 flex-none" strokeWidth={3} aria-hidden />}
                     </span>
-                    <span className="mt-0.5 text-body-small leading-snug text-muted-foreground">{blocked ? "Make someone else Commissioner first, so the game always has one" : line}</span>
+                    <span className="mt-0.5 text-detail leading-snug text-muted-foreground">{blocked ? "Make someone else Commissioner first, so the game always has one" : line}</span>
                   </button>
                 );
               })}
@@ -283,7 +283,7 @@ function PersonSheet({
               )}
             </>
           ) : pickFor || moveFor ? null : (
-            <p className="text-row leading-snug">
+            <p className="type-body ">
               {member.you ? "You help run this game." : `${member.name} is ${role === "commissioner" ? "a Commissioner" : role === "admin" ? "a Helper" : "a player"} here.`} Only a Commissioner changes
               roles or takes someone out.
             </p>
@@ -344,7 +344,7 @@ function MoveFor({ leagueId, missing, who, name, onClose }: { leagueId: string; 
   return (
     <Sheet open onOpenChange={(o) => !o && onClose()} title={lineup ? `${who.name}'s lineup` : `${who.name}'s pick`} subtitle={`${name} · ${lineup ? `${need} start` : "who survives"}`}>
       <div data-move-for={who.name} className="flex flex-col gap-3 pb-2">
-        <p className="text-body-small leading-snug text-muted-foreground">
+        <p className="text-detail leading-snug text-muted-foreground">
           {lineup ? `Choose ${need} of their team to start.` : "Choose who they think survives."} It goes in as theirs, and they can change it until the lock.
         </p>
         <div className="grid grid-cols-4 gap-2">

@@ -161,7 +161,7 @@ export function Scorebug({
           <i className="size-1.5 flex-none animate-pulse rounded-full bg-live motion-reduce:animate-none" aria-hidden />
           {period.short}
         </b>
-        {clock?.display && !clock.half && <span className="type-num text-body-small font-bold leading-tight">{clock.display}</span>}
+        {clock?.display && !clock.half && <span className="type-num text-num-row font-bold leading-tight">{clock.display}</span>}
         {down && <small className={small}>{down}</small>}
       </>
     );
@@ -177,7 +177,7 @@ export function Scorebug({
     said = s.when;
   } else if (bucket === "called") {
     // Postponed or canceled: never played, so saying so gives nothing away (hide.ts).
-    status = <b className="type-caption text-body-small leading-none text-muted-foreground">{g.called === "canceled" ? "Canceled" : "Postponed"}</b>;
+    status = <b className="type-caption text-detail leading-none text-muted-foreground">{g.called === "canceled" ? "Canceled" : "Postponed"}</b>;
     said = g.called === "canceled" ? "canceled" : "postponed";
   } else if (final) {
     status = (
@@ -190,7 +190,7 @@ export function Scorebug({
   } else if (bucket === "today" || grouped) {
     status = (
       <>
-        <b className="type-num whitespace-nowrap text-[17px] font-extrabold leading-none">
+        <b className="type-num whitespace-nowrap text-num-row font-extrabold leading-none">
           {hm || "TBD"}
           {ampm && <span className={`ml-0.5 font-bold ${wide ? "text-[12px]" : "text-badge"}`}>{ampm}</span>}
         </b>
@@ -267,7 +267,7 @@ export function Scorebug({
         <span className="min-w-0 flex-1" />
         {possession === x.id && <i data-bug-ball aria-hidden className="size-0 flex-none border-y-4 border-l-[6px] border-y-transparent border-l-foreground" />}
         {nums ? (
-          <b className={`type-num min-w-6 flex-none text-right text-[26px] leading-none ${down_ ? "text-muted-foreground" : ""}`}>{nums[i]}</b>
+          <b className={`type-num min-w-6 flex-none text-right text-num-lead leading-none ${down_ ? "text-muted-foreground" : ""}`}>{nums[i]}</b>
         ) : records && x.record ? (
           <span className="type-num flex-none text-detail font-semibold text-muted-foreground">{x.record}</span>
         ) : null}

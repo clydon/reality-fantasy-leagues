@@ -389,7 +389,7 @@ export function Ask({
       <b ref={head} tabIndex={-1} className="block text-row font-semibold outline-none">
         {title}
       </b>
-      {line && <p className="mt-1 text-body-small leading-snug text-muted-foreground">{line}</p>}
+      {line && <p className="mt-1 text-detail leading-snug text-muted-foreground">{line}</p>}
       <div className="mt-3 flex gap-2">
         <button type="button" data-ask-keep onClick={onKeep} className="nd-press flex h-11 flex-1 items-center justify-center rounded-[3px] bg-secondary text-row font-bold outline-1 -outline-offset-1 outline-edge">
           {keep}

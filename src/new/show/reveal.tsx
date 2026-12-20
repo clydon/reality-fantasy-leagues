@@ -998,7 +998,7 @@ function VoteCards({ r }: { r: SeasonReveal }) {
               <div className="relative">
                 <Face src={c.photo} name={c.name} className={`w-full text-[32px] ${cols === "grid-cols-2" ? "aspect-[4/3]" : "aspect-square"}`} />
                 {/* Reaching the end isn't going home (finish.ts): a finalist's place on the quiet tag, red only for who was knocked out. */}
-                <span className={`type-caption absolute bottom-0 left-0 py-0.5 pl-2 pr-4 text-badge tracking-[0.04em] [clip-path:polygon(0_0,100%_0,calc(100%_-_8px)_100%,0_100%)] ${c.knocked ? "bg-live text-live-foreground" : "bg-quiet-tag text-quiet-tag-foreground"}`}>
+                <span className={`type-kicker absolute bottom-0 left-0 py-0.5 pl-2 pr-4 [clip-path:polygon(0_0,100%_0,calc(100%_-_8px)_100%,0_100%)] ${c.knocked ? "bg-live text-live-foreground" : "bg-quiet-tag text-quiet-tag-foreground"}`}>
                   {c.place ? ordinal(c.place) : "Out"}
                 </span>
               </div>
@@ -1090,7 +1090,7 @@ function LineupBeat({ r }: { r: SeasonReveal }) {
               </span>
               <span className="flex flex-col items-end gap-1">
                 {/* Points lost are muted, never red: red is for leaving (round e3r check). */}
-                <b className={`type-num text-[22px] leading-none ${s.points > 0 ? "text-good" : "text-muted-foreground"}`}>{signed(s.points)}</b>
+                <b className={`type-num text-num leading-none ${s.points > 0 ? "text-good" : "text-muted-foreground"}`}>{signed(s.points)}</b>
                 <span className="relative block h-2 w-full" aria-hidden data-bar={s.points}>
                   <i className="absolute inset-y-[-2px] w-px bg-foreground/35" style={{ left: `${zero}%` }} />
                   {s.points === 0 ? (
@@ -1109,7 +1109,7 @@ function LineupBeat({ r }: { r: SeasonReveal }) {
         {!l.starters.length && <p className="text-row text-muted-foreground">Nobody started this episode.</p>}
         {/* Set without spoilers, every backup gone too (E3): the spot it left, said. */}
         {(l.empty ?? []).map((e) => (
-          <p key={e.name} data-empty-spot className="rounded-[4px] bg-card px-3 py-2.5 text-body-small text-muted-foreground">
+          <p key={e.name} data-empty-spot className="rounded-[4px] bg-card px-3 py-2.5 text-detail text-muted-foreground">
             {first(e.name)} went home{e.episode ? ` in Ep ${e.episode}` : ""}, and no backup was left: an empty spot.
           </p>
         ))}
@@ -1169,7 +1169,7 @@ function GameBeat({ g }: { g: SeasonReveal["games"][number] }) {
       <b className="type-caption block text-[44px] leading-[.95]">{g.title}</b>
       {g.streak && g.streak.to > 0 ? (
         <span className="mt-3 flex items-baseline gap-2 text-[17px]">
-          {g.streak.from !== g.streak.to && <s className="type-num text-[26px] text-muted-foreground">{g.streak.from}</s>}
+          {g.streak.from !== g.streak.to && <s className="type-num text-num-lead text-muted-foreground">{g.streak.from}</s>}
           <b className="type-num text-[48px] leading-none text-good">{g.streak.to}</b>
           in a row
         </span>
@@ -1251,7 +1251,7 @@ function PoolBeat({ g, f }: { g: FacedGame; f: GameFace }) {
         </div>
       )}
       {g.pool && (g.pool.out.length > 0 || g.lives?.out) && (
-        <p data-pool-news className="mt-2 text-row leading-snug text-muted-foreground">
+        <p data-pool-news className="mt-2 type-body text-muted-foreground">
           {g.pool.won
             ? `Everyone's out · ${g.pool.out.length ? `you and ${g.pool.out.join(" and ")}` : "you"} went out last`
             : [g.pool.out.length ? `${g.pool.out.join(" and ")} ${g.pool.out.length === 1 ? "is" : "are"} out too` : null, `${g.pool.standing} still standing`].filter(Boolean).join(" · ")}
@@ -1399,7 +1399,7 @@ function TableBeat({ r, ending = null, toPlay = {}, endings = [] }: { r: SeasonR
               }`}
               style={{ transform: `translateY(${idx * ROW}px)` }}
             >
-              <span className="type-num w-8 text-[22px]">{s.rank}</span>
+              <span className="type-num w-8 text-num">{s.rank}</span>
               <Avatar id={x.userId ?? x.playerId} name={x.name} size={28} colour={look.colour(x.userId ?? x.playerId)} />
               <b className="min-w-0 flex-1 truncate text-body">{x.name}</b>
               {toPlay[x.playerId] ? (
@@ -1407,7 +1407,7 @@ function TableBeat({ r, ending = null, toPlay = {}, endings = [] }: { r: SeasonR
                   {toPlay[x.playerId]} to play
                 </small>
               ) : null}
-              <span className="type-num text-[24px]">{s.total}</span>
+              <span className="type-num text-num">{s.total}</span>
             </div>
           );
         })}
@@ -1489,7 +1489,7 @@ function ShareSheet({ open, onOpenChange, r, show }: { open: boolean; onOpenChan
           Show
         </span>
         <div className="rounded-[3px] bg-plate p-3 text-plate-foreground shadow-plate">
-          <span className="type-caption inline-block bg-plate-foreground py-[3px] pl-1.5 pr-3 text-badge tracking-[0.06em] text-plate [clip-path:polygon(0_0,100%_0,calc(100%_-_7px)_100%,0_100%)]">
+          <span className="type-kicker inline-block bg-plate-foreground py-[3px] pl-1.5 pr-3 text-plate [clip-path:polygon(0_0,100%_0,calc(100%_-_7px)_100%,0_100%)]">
             {words.tag}
           </span>
           <b className="type-caption mt-1 block text-[34px] leading-none">{words.head}</b>
@@ -1676,9 +1676,9 @@ export function MorningSheet({ show, seasonId }: { show: ShowData; seasonId: str
                       <Face src={s.photo} name={s.name} className="size-10 flex-none rounded-[3px]" />
                       <span className="min-w-0 flex-1">
                         <b className="block text-row">{first(s.name)}</b>
-                        <small className="block truncate text-[12.5px] text-muted-foreground">{s.why || "Nothing scored"}</small>
+                        <small className="block truncate text-detail text-muted-foreground">{s.why || "Nothing scored"}</small>
                       </span>
-                      <b className={`type-num text-[22px] ${gain > 0 ? "text-good" : "text-live"}`}>{signed(gain)}</b>
+                      <b className={`type-num text-num ${gain > 0 ? "text-good" : "text-live"}`}>{signed(gain)}</b>
                     </div>
                   );
                 })}
@@ -1698,7 +1698,7 @@ export function MorningSheet({ show, seasonId }: { show: ShowData; seasonId: str
                       onClick={() => drill.open({ kind: "person", playerId: x.playerId, episode: n, game: r!.table!.leagueId })}
                       className={`nd-press flex h-12 w-full items-center gap-3 rounded-[3px] px-2 text-left ${x.you ? "bg-plate text-plate-foreground" : ""}`}
                     >
-                      <span className="type-num w-8 text-[20px]">{x.after.rank}</span>
+                      <span className="type-num w-8 text-num">{x.after.rank}</span>
                       <Avatar id={x.userId ?? x.playerId} name={x.name} size={26} colour={look.colour(x.userId ?? x.playerId)} />
                       <b className="min-w-0 flex-1 truncate text-row">{x.name}</b>
                       {moved && (
@@ -1710,7 +1710,7 @@ export function MorningSheet({ show, seasonId }: { show: ShowData; seasonId: str
                           {moved === "up" ? "▲" : "▼"}
                         </span>
                       )}
-                      <span className="type-num text-[22px]">{x.after.total}</span>
+                      <span className="type-num text-num">{x.after.total}</span>
                       <ChevronRight className={`size-4 flex-none ${x.you ? "text-plate-muted" : "text-muted-foreground"}`} aria-hidden />
                     </button>
                   );

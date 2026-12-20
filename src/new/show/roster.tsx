@@ -77,7 +77,7 @@ export function Roster({ seasonId, show }: { seasonId: string; show: ShowData })
               <Users className="size-[18px] flex-none" aria-hidden />
               Getting who&rsquo;s playing
             </b>
-            <small className="text-[13.5px] leading-snug text-muted-foreground">Each team&rsquo;s {people} from {r.sportsName}. It takes a moment.</small>
+            <small className="text-detail leading-snug text-muted-foreground">Each team&rsquo;s {people} from {r.sportsName}. It takes a moment.</small>
           </div>
         </section>
       );
@@ -101,7 +101,7 @@ export function Roster({ seasonId, show }: { seasonId: string; show: ShowData })
             <Sparkles className="size-[18px] flex-none" aria-hidden />
             Fill in who&rsquo;s playing
           </b>
-          <small className="text-[13.5px] leading-snug text-muted-foreground">
+          <small className="text-detail leading-snug text-muted-foreground">
             {asking
               ? "ChatGPT is looking it up. It takes a minute or two; you can leave this page."
               : r.unlisted
@@ -220,7 +220,7 @@ export function Roster({ seasonId, show }: { seasonId: string; show: ShowData })
         </p>
       )}
       {r.source && (
-        <p data-roster-source className="mx-4 mt-5 text-[12.5px] leading-snug text-muted-foreground">
+        <p data-roster-source className="mx-4 mt-5 text-detail leading-snug text-muted-foreground">
           {show.words.people}, headshots{r.groups.some((g) => g.people.some((p) => p.stats)) ? " and stats" : ""} from {r.source}.
         </p>
       )}
@@ -239,7 +239,7 @@ const listOf = (names: string[]) => (names.length < 3 ? names.join(" and ") : `$
 /** Someone's numbers on a line, wrapping to a second at most: "Thru Game 3 · 2-13 H-AB · 1 R · 1 RBI". A race's places have no label. */
 function StatLine({ label, items, data }: { label: string; items: StatItem[]; data: string }) {
   return (
-    <small data-roster-stats={data} className="mt-0.5 line-clamp-2 text-[12.5px] tabular-nums text-foreground/85">
+    <small data-roster-stats={data} className="mt-0.5 line-clamp-2 text-detail tabular-nums text-foreground/85">
       <span className="text-muted-foreground">{label}</span>
       {items.map((i, n) => (
         <span key={n}>

@@ -62,9 +62,9 @@ export function LeaguePlayers({ league }: { league: string }) {
   }, [table, find, team]);
   const chosenTeam = teams.find((t) => t.id === team) ?? null;
 
-  if (q.isError) return <p className="pt-6 text-body-small text-muted-foreground">The players can&apos;t be read right now. Try again in a while.</p>;
+  if (q.isError) return <p className="pt-6 text-detail text-muted-foreground">The players can&apos;t be read right now. Try again in a while.</p>;
   if (!table || !chip) {
-    if (table && !table.chips.length) return <p className="pt-6 text-body-small text-muted-foreground">This league&apos;s numbers aren&apos;t here yet.</p>;
+    if (table && !table.chips.length) return <p className="pt-6 text-detail text-muted-foreground">This league&apos;s numbers aren&apos;t here yet.</p>;
     return (
       <div aria-busy className="pt-4">
         <div className="h-11 rounded-[6px] bg-secondary/60" />
@@ -199,7 +199,7 @@ export function LeaguePlayers({ league }: { league: string }) {
           setSheet(true);
         }}
       />
-      <p className="pt-3 text-[12.5px] text-muted-foreground" data-through>
+      <p className="pt-3 text-detail text-muted-foreground" data-through>
         {[through, table.source ? `Numbers from ${table.source}` : null].filter(Boolean).join(" · ")}
       </p>
       <PlayerSheet league={league} row={open} chip={chip} col={col} hide={hide} names={table.names ?? {}} open={sheet} onOpenChange={setSheet} />

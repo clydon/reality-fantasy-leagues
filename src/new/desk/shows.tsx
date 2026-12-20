@@ -126,7 +126,7 @@ export function ShowListRow({ x, found }: { x: ShowRow; found?: boolean }) {
       <NavLink href={paths.deskItem("show", x.id)} data-desk-item={found ? "show" : undefined} className="nd-press flex min-h-[66px] min-w-0 flex-1 items-center gap-3 py-2.5">
         <ArtLead url={x.art} />
         <span className="min-w-0 flex-1">
-          <b className="line-clamp-2 block text-body font-semibold leading-snug [overflow-wrap:anywhere]">
+          <b className="line-clamp-2 block text-row font-semibold leading-snug [overflow-wrap:anywhere]">
             {x.name}
             {tag && <i className={`${TAG} ${tag[1]}`}>{tag[0]}</i>}
           </b>
@@ -200,7 +200,7 @@ export function ShowsPage() {
               className={`inline-flex h-11 items-center gap-1.5 rounded-[2px] px-3.5 text-row font-semibold transition-colors ${f === k ? "bg-foreground text-background" : "bg-secondary"}`}
             >
               {label}
-              <span className={`type-num text-row ${f === k ? "" : "text-muted-foreground"}`}>{counts ? counts[k] : ""}</span>
+              <span className={`type-num text-num-row ${f === k ? "" : "text-muted-foreground"}`}>{counts ? counts[k] : ""}</span>
             </button>
           ))}
         </div>
@@ -326,7 +326,7 @@ export function ShowPage({ id }: { id: string }) {
         <section className="mt-5 px-4">
           <div data-show-archived className="rounded-[4px] p-3.5 outline-1 -outline-offset-1 outline-input">
             <b className="block text-[17px]">Archived</b>
-            <small className="mt-1 block text-body-small leading-snug text-muted-foreground">
+            <small className="mt-1 block text-detail leading-snug text-muted-foreground">
               Out of everyone&apos;s search, Add a show and the TV listings since {dateOf(s.archivedAt ?? new Date().toISOString())}. Anyone following it keeps it
               {playing ? `, and its ${plural(playing, "game")} ${playing === 1 ? "plays" : "play"} on` : ""}. While it&apos;s archived, adding &ldquo;{s.name}&rdquo; by name makes a new show.
             </small>
@@ -343,7 +343,7 @@ export function ShowPage({ id }: { id: string }) {
           <section className="mt-5 px-4">
             <div data-show-review className="rounded-[4px] p-3.5 outline-1 -outline-offset-1 outline-input">
               <b className="block text-[17px]">Added by name: not in the TV listings</b>
-              <small className="mt-1 block text-body-small leading-snug text-muted-foreground">
+              <small className="mt-1 block text-detail leading-snug text-muted-foreground">
                 It&apos;s in everyone&apos;s search with no schedule. Keep it if it&apos;s a real show; archive it if it isn&apos;t (anyone following it keeps it).
               </small>
               <div className="mt-3 flex gap-2">
@@ -822,7 +822,7 @@ export function SitesPage({ id }: { id: string }) {
             <div key={x.host} data-site={x.host} className="flex min-h-[62px] items-center gap-3 border-t border-border py-2.5 first:border-t-0">
               <IconLead icon={Globe} />
               <span className="min-w-0 flex-1">
-                <b className="block truncate text-body font-semibold leading-snug">{x.host}</b>
+                <b className="block truncate text-row font-semibold leading-snug">{x.host}</b>
                 <small className="mt-0.5 block text-detail leading-snug text-muted-foreground">{words[x.from]}</small>
               </span>
               <button

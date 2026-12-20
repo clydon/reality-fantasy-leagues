@@ -76,7 +76,7 @@ function TriviaSheet({ target, onOpenChange }: { target: TriviaTarget | null; on
         <p className="py-4 text-sm text-muted-foreground">Couldn&apos;t load it. Try again in a moment.</p>
       ) : !r.questions.length ? (
         <>
-          <p className="py-4 text-row leading-snug" data-trivia-none>
+          <p className="py-4 type-body " data-trivia-none>
             Nothing to ask yet. Trivia comes from a season you&apos;ve seen to the end, or the one you&apos;re on once someone&apos;s gone home.
           </p>
           <PastSeasons target={target} r={r} />
@@ -191,7 +191,7 @@ function Round({ target, r }: { target: TriviaTarget; r: TriviaRound }) {
       </div>
       {tapped && q.why && (
         <div className="nd-beat mt-3.5" data-trivia-why>
-          <p className="text-row leading-snug">{q.why}</p>
+          <p className="type-body ">{q.why}</p>
           {q.source && (
             <a href={q.source} target="_blank" rel="noopener noreferrer" className="mt-1 inline-block text-detail text-muted-foreground underline underline-offset-2">
               {hostOf(q.source)}

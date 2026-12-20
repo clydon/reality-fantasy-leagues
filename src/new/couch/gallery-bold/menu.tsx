@@ -70,7 +70,7 @@ export function SayIt({ value, onChange, onGo, tries, placeholder, label, fieldR
       </label>
       {!on && tries.length > 0 && (
         <div className="-mx-4 mt-2 flex gap-1.5 overflow-x-auto px-4 [scrollbar-width:none]" data-gallery-tries>
-          <span className="flex-none self-center pr-0.5 text-[13.5px] text-muted-foreground">Try</span>
+          <span className="flex-none self-center pr-0.5 text-detail text-muted-foreground">Try</span>
           {tries.map((t) => (
             <button key={t} type="button" data-gallery-try onClick={() => onChange(t)} className={`nd-press flex h-[34px] flex-none items-center whitespace-nowrap rounded-full bg-secondary px-3 text-body-small font-semibold text-foreground/85 ${FOCUS}`}>
               {t}
@@ -324,7 +324,7 @@ export function MenuSquare({ id, name, d, onOpen, onHow, lead = false }: { id: s
           {d.art}
         </span>
         <b className="mt-2.5 text-[17px] font-extrabold leading-[1.15]">{name}</b>
-        {d.line && <span className="mt-[3px] line-clamp-2 text-[13.5px] leading-[1.3] text-muted-foreground">{d.line}</span>}
+        {d.line && <span className="mt-[3px] line-clamp-2 text-detail leading-[1.3] text-muted-foreground">{d.line}</span>}
         {d.slots.length > 0 && <span className="mt-auto flex flex-wrap gap-[5px] pt-2.5">{d.slots}</span>}
       </button>
       {onHow && <HowMark name={name} onHow={onHow} />}
@@ -393,7 +393,7 @@ export function OwnSquare({ line, onOpen, name = "Your own", art }: { line: stri
         )}
       </span>
       <b className="mt-2.5 text-[17px] font-extrabold leading-[1.15]">{name}</b>
-      <span className="mt-[3px] text-[13.5px] leading-[1.3] text-muted-foreground">{line}</span>
+      <span className="mt-[3px] text-detail leading-[1.3] text-muted-foreground">{line}</span>
     </button>
   );
 }
@@ -590,7 +590,7 @@ export function MenuBody(p: MenuProps) {
         ) : chip === "saved" ? (
           <>
             {!p.saved.length && (
-              <p data-gallery-saved-hint className="col-span-2 pb-1 text-body-small leading-snug text-muted-foreground">
+              <p data-gallery-saved-hint className="col-span-2 pb-1 text-detail leading-snug text-muted-foreground">
                 Tap the heart beside Start on any game to keep it here.{p.community.length ? ` Below, games made for ${input.label}.` : ""}
               </p>
             )}

@@ -75,7 +75,7 @@ export function CouchListRow({ c, found }: { c: CouchRow; found?: boolean }) {
       <NavLink href={paths.deskItem("couch", c.id)} data-desk-item={found ? "couch" : undefined} className="nd-press flex min-h-[66px] min-w-0 flex-1 items-center gap-3 py-2.5">
         <IconLead icon={Users} />
         <span className="min-w-0 flex-1">
-          <b className="line-clamp-2 block text-body font-semibold leading-snug [overflow-wrap:anywhere]">
+          <b className="line-clamp-2 block text-row font-semibold leading-snug [overflow-wrap:anywhere]">
             {c.name}
             {tag && <i className={`${TAG} ${tag[1]}`}>{tag[0]}</i>}
           </b>
@@ -150,7 +150,7 @@ export function CouchesPage() {
               className={`inline-flex h-11 items-center gap-1.5 rounded-[2px] px-3.5 text-row font-semibold transition-colors ${f === k ? "bg-foreground text-background" : "bg-secondary"}`}
             >
               {label}
-              <span className={`type-num text-row ${f === k ? "" : "text-muted-foreground"}`}>{counts ? counts[k] : ""}</span>
+              <span className={`type-num text-num-row ${f === k ? "" : "text-muted-foreground"}`}>{counts ? counts[k] : ""}</span>
             </button>
           ))}
         </div>

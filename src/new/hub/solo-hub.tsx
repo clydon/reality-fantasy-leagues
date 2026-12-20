@@ -27,7 +27,7 @@ export function SoloHub({ home }: { home: Home }) {
   const up = nextShow(home);
   return (
     <div data-solo-hub>
-      <p className="mx-4 mb-3 mt-1 text-row leading-snug text-muted-foreground" data-solo-hello>
+      <p className="mx-4 mb-3 mt-1 type-body text-muted-foreground" data-solo-hello>
         <b className="text-foreground">Welcome, {home.user.name}.</b> Your shows, spoiler-safe, ready when you are.
       </p>
       {/* The design round's step 7: the next thing (the status line folded into it), then On TV, then Watching solo. */}
@@ -50,7 +50,7 @@ export function SoloHub({ home }: { home: Home }) {
           ))}
         </span>
         <span className="min-w-0 flex-1">
-          <b className="block text-body font-semibold">Watching solo</b>
+          <b className="block text-row font-semibold">Watching solo</b>
           <small className="block text-detail leading-snug text-muted-foreground">Start a couch and play these with friends</small>
         </span>
         <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
@@ -178,7 +178,7 @@ function BetterWithFriends() {
       <Sheet open={!!shown} onOpenChange={(o) => !o && setShown(null)} title={g ?? ""} subtitle={g ? GAME_STYLE[g].line : undefined}>
         {g && (
           <div className="mt-2 pb-2">
-            <p className="text-row leading-snug">{FRIENDS[g]}</p>
+            <p className="type-body ">{FRIENDS[g]}</p>
             <Btn tone="ink" wide className="mt-4" onClick={() => (setShown(null), openCouchSheet({ kind: "new" }))}>
               Start a couch
             </Btn>

@@ -85,7 +85,7 @@ export function ComputerPlayers({ seasonId, couchId, games }: { seasonId: string
                 </li>
               ))}
             </ul>
-            {!g.computer.bots.length && <p className="text-body-small text-muted-foreground">None in {g.gameName}.</p>}
+            {!g.computer.bots.length && <p className="text-detail text-muted-foreground">None in {g.gameName}.</p>}
             <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2">
               {g.computer.add ? (
                 <small className="text-detail leading-snug text-muted-foreground">{g.computer.add}.</small>

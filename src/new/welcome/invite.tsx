@@ -65,7 +65,7 @@ export function InviteWayIn({ code, inv, way, welcome }: { code: string; inv: Co
     return (
       <div className="rounded-[4px] bg-card p-4" data-waiting>
         <b className="type-caption block text-[26px]">You&rsquo;re on the list</b>
-        <p className="mt-2 text-row leading-snug text-muted-foreground">
+        <p className="mt-2 type-body text-muted-foreground">
           We&rsquo;re letting people in a few at a time, and your shows are saved. Once you&rsquo;re in, open this invite again to join {name}.
         </p>
         <Btn wide className="mt-3" onClick={() => logOutTo(paths.welcome)}>
@@ -77,7 +77,7 @@ export function InviteWayIn({ code, inv, way, welcome }: { code: string; inv: Co
 
   return (
     <div data-invite-way-in>
-      <p className="text-row leading-snug text-muted-foreground">You&rsquo;re invited to {name}: its chat, its TV guide, its watch alongs. Each game decides who can play.</p>
+      <p className="type-body text-muted-foreground">You&rsquo;re invited to {name}: its chat, its TV guide, its watch alongs. Each game decides who can play.</p>
       <Btn tone="must" wide className="mt-3" data-join-couch disabled={busy} onClick={() => setPhase(signedIn ? "where" : "account")}>
         {busy ? "Joining…" : `Join ${name}`}
       </Btn>

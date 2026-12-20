@@ -470,12 +470,12 @@ function CouchText({ show, faces, watchers, games }: { show: ShowData; faces: Sh
               : (show.couch?.name ?? "Your couch")
             : `${show.couch?.name ?? "Your couch"} · ${games} ${games === 1 ? "game" : "games"}`}
       {show.streaming && (
-        <span data-streaming className="type-caption rounded-[2px] px-[7px] py-[2px] text-badge tracking-[0.05em] outline-1 -outline-offset-1 outline-dashed outline-white/60">
+        <span data-streaming className="type-kicker rounded-[2px] px-[7px] py-[2px] outline-1 -outline-offset-1 outline-dashed outline-white/60">
           Streaming
         </span>
       )}
       {!show.ready && (
-        <span data-not-a-game className="type-caption rounded-[2px] px-[7px] py-[2px] text-badge tracking-[0.05em] outline-1 -outline-offset-1 outline-dashed outline-white/60">
+        <span data-not-a-game className="type-kicker rounded-[2px] px-[7px] py-[2px] outline-1 -outline-offset-1 outline-dashed outline-white/60">
           Not a game yet
         </span>
       )}
@@ -753,7 +753,7 @@ function TabError() {
   return (
     <div role="alert" data-tab-error className="px-4 pt-8">
       <b className="type-caption block text-[24px]">Couldn&rsquo;t load this show</b>
-      <p className="mt-2 text-row leading-snug text-muted-foreground">Check your connection, then try again.</p>
+      <p className="mt-2 type-body text-muted-foreground">Check your connection, then try again.</p>
       <button
         type="button"
         disabled={busy}

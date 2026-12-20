@@ -230,7 +230,7 @@ export function GameChips({ games, calls, chosen, onChoose, fresh, waiting }: { 
         >
           <small className="text-[10px] font-extrabold uppercase tracking-[0.06em] text-muted-foreground">Calls</small>
           {calls.decided ? (
-            <b className="type-num flex items-center gap-0.5 text-[20px] leading-none">
+            <b className="type-num flex items-center gap-0.5 text-num leading-none">
               <Check className="size-3 text-good" strokeWidth={3} aria-hidden />
               {calls.right}
             </b>
@@ -332,7 +332,7 @@ export function YoursRow({ game, calls, sc, n, onFace, onDoor, onAnswer }: { gam
           return (
             <button key={c.id} type="button" data-wa-call={c.id} onClick={() => onAnswer(c.id)} aria-label={`Your call: ${c.yours}`} className={`nd-press flex h-11 flex-none items-center gap-1.5 pr-1 text-left ${tone === "wrong" ? "opacity-55" : ""}`}>
               {group ? (
-                <span aria-hidden className="type-caption grid size-7 place-items-center rounded-[3px] text-badge text-chyron-foreground" style={{ background: group.color ?? "var(--secondary)" }}>
+                <span aria-hidden className="type-kicker grid size-7 place-items-center rounded-[3px] text-chyron-foreground" style={{ background: group.color ?? "var(--secondary)" }}>
                   {group.name.slice(0, 2).toUpperCase()}
                 </span>
               ) : null}
@@ -460,7 +460,7 @@ export function YoursRow({ game, calls, sc, n, onFace, onDoor, onAnswer }: { gam
   return (
     <div data-wa-row={calls ? "calls" : (game?.leagueId ?? "")} role="tabpanel" aria-label={kicker} className="relative flex h-[52px] items-stretch">
       <div className="flex min-w-0 flex-1 flex-col justify-center pl-3">
-        <small className="flex min-w-0 items-center gap-1.5 truncate text-[12.5px] font-medium leading-none text-muted-foreground">
+        <small className="flex min-w-0 items-center gap-1.5 truncate text-detail font-medium leading-none text-muted-foreground">
           <span className="min-w-0 truncate">{kicker.charAt(0).toUpperCase() + kicker.slice(1)}</span>
         </small>
         {people.length > 0 && (
@@ -535,7 +535,7 @@ export function MomentCard({ r, sc, when, moved, onTap }: { r: LiveSeen; sc: Sco
             {(out || s.stage) && <span className={`truncate ${out ? "text-live" : ""}`}>{out ? "Out" : s.stage}</span>}
           </span>
           <b className="block truncate text-row font-semibold">{s.line}</b>
-          <span className="flex items-center gap-2 text-[12.5px] text-muted-foreground">
+          <span className="flex items-center gap-2 text-detail text-muted-foreground">
             <span className="min-w-0 flex-1 truncate">Scored by {s.by}</span>
             {moved.map((m) => (
               <span key={m.id} data-moment-moved={m.id} className="flex flex-none items-center gap-1">

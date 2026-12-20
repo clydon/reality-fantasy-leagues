@@ -146,7 +146,7 @@ function Line({ r, sc, fresh, pts, onTap, cover, onAnother }: { r: LiveSeen; sc:
           {groupWin(x, sc) ? <GroupChip name={groupWin(x, sc)!} sc={sc} /> : x.people[0] ? <CastFace name={x.people[0]} sc={sc} size={30} /> : null}
           <span className="min-w-0 flex-1">
             <b className="block truncate text-row font-semibold">{who}</b>
-            <small className="flex min-w-0 items-center gap-1 text-[12.5px] text-muted-foreground">
+            <small className="flex min-w-0 items-center gap-1 text-detail text-muted-foreground">
               {what && <span className="min-w-0 shrink truncate">{what} ·</span>}
               <span className="flex min-w-0 shrink-[0.2] items-center truncate">
                 {r.research ? <span>Research</span> : <By r={r} />}
@@ -188,7 +188,7 @@ function SplitLine({ sides, sc, onSide }: { sides: LiveSeen[]; sc: ScoreIt; onSi
               {s.result?.group ? <GroupChip name={s.result.group} sc={sc} /> : s.result?.people[0] ? <CastFace name={s.result.people[0]} sc={sc} size={30} /> : null}
               <span className="min-w-0">
                 <b className="block truncate text-row">{s.result ? (s.result.group ?? s.result.people.map((n) => firstOf(sc, n)).join(", ")) : ""}</b>
-                <small className="block truncate text-[12.5px] text-muted-foreground">
+                <small className="block truncate text-detail text-muted-foreground">
                   {s.counts ? (
                     <span className="inline-flex items-center gap-0.5 font-bold text-good">
                       <Check className="size-3" strokeWidth={3} aria-hidden />
@@ -510,15 +510,15 @@ export function ScoreItSheet({ sc, open, results, onClose, act, top }: { sc: Sco
         ))}
       </div>
     );
-    const why = (t: string | null) => t && <p className="flex items-start gap-1.5 text-[12.5px] text-muted-foreground"><Info className="mt-px size-3.5 flex-none" aria-hidden />{t}</p>;
+    const why = (t: string | null) => t && <p className="flex items-start gap-1.5 text-detail text-muted-foreground"><Info className="mt-px size-3.5 flex-none" aria-hidden />{t}</p>;
     const friendFoot = editing && !editing.mine ? (
       <div className="flex flex-col items-center gap-1">
-        <p className="text-[12.5px] text-muted-foreground">Tap who you saw: it lands beside {editing.names[0]}&apos;s</p>
+        <p className="text-detail text-muted-foreground">Tap who you saw: it lands beside {editing.names[0]}&apos;s</p>
         <button type="button" data-hide onClick={async () => { await act.hide(editing.id); close(); }} className="h-10 text-body-small font-bold underline underline-offset-4">
           Hide {editing.names[0]}&apos;s for me
         </button>
       </div>
-    ) : editing?.mine ? <p className="text-center text-[12.5px] text-muted-foreground">Tap another to change it · tap yours to take it off</p> : null;
+    ) : editing?.mine ? <p className="text-center text-detail text-muted-foreground">Tap another to change it · tap yours to take it off</p> : null;
 
     if (step.k === "pick") {
       const places = e.type === "order" ? e.moments : [step.moment];
@@ -542,7 +542,7 @@ export function ScoreItSheet({ sc, open, results, onClose, act, top }: { sc: Sco
         body = (
           <div className="flex flex-col gap-3">
             <div className="grid grid-cols-3 gap-2">{sc.groups.map(tileOf)}</div>
-            {e.orOne && <p className="text-[12.5px] text-muted-foreground">Once the {sc.words.groups ?? "groups"} are gone, one {sc.words.person} wins: pick them below.</p>}
+            {e.orOne && <p className="text-detail text-muted-foreground">Once the {sc.words.groups ?? "groups"} are gone, one {sc.words.person} wins: pick them below.</p>}
             {e.orOne && grid(names, (n) => void one(e.key, moment, { people: [n] }, list.find((r) => r.mine && r.result!.people.includes(n) && !r.result!.group), mine).then(close), (n) => markFor(list.filter((r) => !r.result!.group), n))}
           </div>
         );
@@ -684,7 +684,7 @@ function ExactlySheet({ sc, e, moment, names, because, mine, act, onBack, onClos
   return (
     <Sheet open onOpenChange={(o) => !o && onClose()} title={<span className="type-caption text-[22px]">{e.label}</span>} subtitle={`pick ${n} · the last tap saves`} back={{ label: "What happened?", onClick: onBack }}>
       <div className="flex flex-col gap-3">
-        {because && <p className="text-[12.5px] text-muted-foreground">{because}</p>}
+        {because && <p className="text-detail text-muted-foreground">{because}</p>}
         <div className="grid grid-cols-3 gap-2.5">
           {names.map((name) => (
             <button key={name} type="button" onClick={() => void tap(name)} className="flex flex-col items-center gap-1">
@@ -723,7 +723,7 @@ function AmountPick({ start, onSave }: { start: number | null; onSave: (v: numbe
   const n = Number(v);
   return (
     <form className="flex gap-2" onSubmit={(ev) => { ev.preventDefault(); if (Number.isInteger(n) && n > 0) onSave(n); }}>
-      <input value={v} inputMode="numeric" onChange={(x) => setV(x.target.value.replace(/\D/g, ""))} placeholder="0" aria-label="How much" className="type-num h-14 min-w-0 flex-1 rounded-[4px] border border-input bg-card px-3 text-[28px]" />
+      <input value={v} inputMode="numeric" onChange={(x) => setV(x.target.value.replace(/\D/g, ""))} placeholder="0" aria-label="How much" className="type-num h-14 min-w-0 flex-1 rounded-[4px] border border-input bg-card px-3 text-num-lead" />
       <button type="submit" disabled={!(n > 0)} className="h-14 rounded-[4px] bg-chyron px-5 font-extrabold text-chyron-foreground disabled:bg-secondary disabled:text-muted-foreground">
         <Plus className="inline size-4" aria-hidden /> Save
       </button>

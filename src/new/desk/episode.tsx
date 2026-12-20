@@ -121,7 +121,7 @@ export function EpisodePage({ id, n }: { id: string; n: number }) {
         <Section>
           <div data-not-aired className="rounded-[4px] bg-card p-3.5">
             <b className="block text-body">Hasn&apos;t aired</b>
-            <small className="mt-0.5 block text-body-small leading-snug text-muted-foreground">
+            <small className="mt-0.5 block text-detail leading-snug text-muted-foreground">
               Results come in after it ends{e.endsAt ? ` at ${e.endsAt}` : ""}: couches&apos; answers, and whatever our bot&apos;s schedule asks.
               {e.finalAt ? ` Players get who went home then, and their final results ${e.finalAt.when}.` : ""}
             </small>
@@ -159,7 +159,7 @@ export function EpisodePage({ id, n }: { id: string; n: number }) {
             }
           />
           {!waiting.length ? (
-            <p className="rounded-[4px] bg-card p-3.5 text-body-small text-muted-foreground">Nothing waiting.</p>
+            <p className="rounded-[4px] bg-card p-3.5 text-detail text-muted-foreground">Nothing waiting.</p>
           ) : hide ? (
             <div data-waiting-count className="flex items-center gap-4 rounded-[4px] bg-card p-3.5">
               <b className="type-num text-[44px] leading-none">{waiting.length}</b>
@@ -188,7 +188,7 @@ export function EpisodePage({ id, n }: { id: string; n: number }) {
             <>
               <SubHead title="Disputed" aside={disputed.length} />
               {hide ? (
-                <p className="rounded-[4px] bg-card p-3.5 text-body-small text-muted-foreground">{plural(disputed.length, "result")}: the sources split.</p>
+                <p className="rounded-[4px] bg-card p-3.5 text-detail text-muted-foreground">{plural(disputed.length, "result")}: the sources split.</p>
               ) : (
                 <div data-disputed className="border-b border-border">
                   {disputed.map((f) => (
@@ -218,7 +218,7 @@ export function EpisodePage({ id, n }: { id: string; n: number }) {
 
           <SubHead title="In every game" aside={plural(inGames.length, "result")} />
           {hide ? (
-            <p className="rounded-[4px] bg-card p-3.5 text-body-small text-muted-foreground">
+            <p className="rounded-[4px] bg-card p-3.5 text-detail text-muted-foreground">
               {plural(inGames.length, "result")} in every game on {e.season.name}, from {plural(e.answers.length, "answer")}.
             </p>
           ) : order.length ? (
@@ -228,7 +228,7 @@ export function EpisodePage({ id, n }: { id: string; n: number }) {
               ))}
             </div>
           ) : (
-            <p className="rounded-[4px] bg-card p-3.5 text-body-small text-muted-foreground">Nothing yet.</p>
+            <p className="rounded-[4px] bg-card p-3.5 text-detail text-muted-foreground">Nothing yet.</p>
           )}
           {gone.length > 0 && !hide && (
             <button type="button" data-gone onClick={() => setSheet({ k: "group", label: null })} className={`${LINK} mt-1`}>
@@ -238,7 +238,7 @@ export function EpisodePage({ id, n }: { id: string; n: number }) {
           {e.apart.length > 0 && (
             <div data-apart className="mt-4 rounded-[4px] bg-card p-3.5">
               <b className="block text-body">{e.apart.length === 1 ? "A game doesn't match" : `${e.apart.length} games don't match`}</b>
-              <ul className="mt-1 flex flex-col gap-0.5 text-body-small leading-snug text-muted-foreground">
+              <ul className="mt-1 flex flex-col gap-0.5 text-detail leading-snug text-muted-foreground">
                 {e.apart.map((g) => (
                   <li key={g.leagueId} data-apart-game={g.name}>
                     {g.name}
@@ -278,7 +278,7 @@ export function EpisodePage({ id, n }: { id: string; n: number }) {
       {e.aired && (
         <Section title="Trivia" aside={e.trivia.length ? `${triviaIn} of ${e.trivia.length} asked` : undefined}>
           {e.trivia.length && hide ? (
-            <p data-trivia-count className="rounded-[4px] bg-card p-3.5 text-body-small text-muted-foreground">
+            <p data-trivia-count className="rounded-[4px] bg-card p-3.5 text-detail text-muted-foreground">
               {plural(e.trivia.length, "question")} written after it, {triviaIn} asked. Shown with names.
             </p>
           ) : e.trivia.length ? (
@@ -291,13 +291,13 @@ export function EpisodePage({ id, n }: { id: string; n: number }) {
                   lead={<IconLead icon={CircleHelp} />}
                   title={t.question}
                   line={t.out ? `Out: ${t.out}` : `${t.answer} · passed its check`}
-                  end={t.out ? <span className="type-caption rounded-[2px] bg-secondary px-1.5 py-0.5 text-badge tracking-[0.06em]">Out</span> : undefined}
+                  end={t.out ? <span className="type-kicker rounded-[2px] bg-secondary px-1.5 py-0.5 ">Out</span> : undefined}
                 />
               ))}
             </div>
           ) : (
             <>
-              <p data-trivia-none className="rounded-[4px] bg-card p-3.5 text-body-small leading-snug text-muted-foreground">
+              <p data-trivia-none className="rounded-[4px] bg-card p-3.5 text-detail leading-snug text-muted-foreground">
                 None written about it: {e.triviaOn ? "its trivia run comes a day before the next episode" : `trivia isn't in ${e.season.name}'s schedule`}. Its counted questions still play.
               </p>
               <button type="button" data-write-trivia onClick={() => setSheet({ k: "now", kind: "trivia" })} className={`${LINK} mt-1`}>
@@ -486,7 +486,7 @@ function QueueRow({ f, onOpen, onWho, onYes, onNo }: { f: EpisodeFact; onOpen: (
     <div data-fact-row={f.id} data-fact-state={f.state} className="flex min-h-[74px] items-center gap-3 border-t border-border py-2.5">
       <FactFace f={f} />
       <button type="button" data-fact-open onClick={onOpen} className="min-w-0 flex-1 text-left">
-        <b className="block text-body font-semibold leading-snug">{shown(f)}</b>
+        <b className="block text-row font-semibold leading-snug">{shown(f)}</b>
         <small className="mt-0.5 block text-detail leading-snug text-muted-foreground">{f.why}</small>
       </button>
       {f.state === "disputed" ? (
@@ -527,9 +527,9 @@ function GroupRow({ label, facts, onClick }: { label: string; facts: EpisodeFact
         ))}
       </span>
       <span className="min-w-0 flex-1">
-        <b className="block text-body font-semibold leading-snug">
+        <b className="block text-row font-semibold leading-snug">
           {label}
-          {facts.length > 1 && <span className="type-num ml-1.5 text-row text-muted-foreground">{facts.length}</span>}
+          {facts.length > 1 && <span className="type-num ml-1.5 text-num-row text-muted-foreground">{facts.length}</span>}
         </b>
         <small className="mt-0.5 block text-detail leading-snug text-muted-foreground">
           {who} · {canon ? `${canon.decidedBy ?? "an admin"} decided` : least >= 2 ? `${least} sources agree` : "1 source"}
@@ -632,7 +632,7 @@ function FactSheet({
             </div>
           ))
         ) : (
-          <p className="text-body-small text-muted-foreground">No source now.</p>
+          <p className="text-detail text-muted-foreground">No source now.</p>
         )}
         <div className="mt-4">
           {f.state === "disputed" ? (
@@ -920,7 +920,7 @@ function CatchUpHeld({ path, held, hide, after }: { path: string; held: NonNulla
         )}
         {!hide && <p className="mt-3 text-detail font-bold uppercase tracking-wide text-muted-foreground">Totals</p>}
         {hide ? (
-          <p className="mt-2 text-body-small text-muted-foreground">{plural(held.games.length, "game")} (names hidden until you&apos;ve seen it)</p>
+          <p className="mt-2 text-detail text-muted-foreground">{plural(held.games.length, "game")} (names hidden until you&apos;ve seen it)</p>
         ) : (
           <ul className="mt-1 flex flex-col gap-1.5 text-body-small leading-snug">
             {held.games.map((g) => (

@@ -388,7 +388,7 @@ export function MoveStrip({ league }: { league: string }) {
         <span className="flex min-w-0 flex-1 flex-col justify-center gap-[3px] py-2 pl-5 pr-1">
           {/* The move on its own ("Fill in your sheet"), its count on the small line with the game ("Predictions · Game 12 · 1
               question"): a count after the move broke the line wherever it wrapped (BACKLOG 254 j). */}
-          <b className="line-clamp-2 text-body font-bold leading-tight [text-wrap:balance]">{m.text.replace(/ \(([^)]+)\)$/, "")}</b>
+          <b className="line-clamp-2 text-row font-bold leading-tight [text-wrap:balance]">{m.text.replace(/ \(([^)]+)\)$/, "")}</b>
           <small className="truncate text-body-small leading-tight text-plate-muted">
             {/* The count first: a truncation then cuts the game's name, never how much there is to do. */}
             {[/ \(([^)]+)\)$/.exec(m.text)?.[1], m.leagueName, moves.length > 1 ? `+${moves.length - 1} more` : null].filter(Boolean).join(" · ")}

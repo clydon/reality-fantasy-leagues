@@ -345,8 +345,8 @@ function Side(p: {
       <TeamMark abbr={p.t?.abbreviation ?? p.t?.short.slice(0, 3)} color={p.t?.color} size="sm" team={p.t && teamKeyOf(p.league, p.t.id)} />
       <span className="min-w-0 flex-1">
         <span className="flex items-baseline gap-2">
-          <span className="min-w-0 flex-1 truncate text-body font-bold leading-tight">{p.t?.short}</span>
-          {p.score != null && <span className="type-num flex-none text-[24px] leading-none">{p.score}</span>}
+          <span className="min-w-0 flex-1 truncate text-row font-bold leading-tight">{p.t?.short}</span>
+          {p.score != null && <span className="type-num flex-none text-num leading-none">{p.score}</span>}
         </span>
         <span className="mt-1 flex min-w-0 items-center gap-1.5 text-detail text-muted-foreground">
           <Avatar id={p.fan.id} name={p.fan.name} size={18} />
@@ -450,7 +450,7 @@ function CallSheet(p: {
                 className={`nd-press flex h-16 min-w-0 items-center gap-2.5 rounded-[4px] bg-secondary px-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground ${on ? "outline-2 -outline-offset-2 outline-foreground" : "outline-1 -outline-offset-1 outline-border"}`}
               >
                 <TeamMark abbr={t.abbreviation ?? t.short.slice(0, 3)} color={t.color} size="sm" team={teamKeyOf(p.league, t.id)} />
-                <b className="min-w-0 flex-1 truncate text-body font-semibold">{t.short}</b>
+                <b className="min-w-0 flex-1 truncate text-row font-semibold">{t.short}</b>
                 {on && <Check className="size-5 flex-none" strokeWidth={3} aria-hidden />}
               </button>
             );
@@ -468,7 +468,7 @@ function CallSheet(p: {
             <Plus className="size-5" aria-hidden />
           </button>
         </div>
-        {p.other && <p className="mt-4 text-body-small text-muted-foreground">{p.other}</p>}
+        {p.other && <p className="mt-4 text-detail text-muted-foreground">{p.other}</p>}
         <button
           type="button"
           data-call-send

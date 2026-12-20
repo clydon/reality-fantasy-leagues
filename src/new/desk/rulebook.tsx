@@ -124,13 +124,13 @@ export function RulebookPage({ id }: { id: string }) {
           )}
           <span className="min-w-0">
             <b className="type-caption block text-[26px] leading-none">{page.season?.name ?? page.name}</b>
-            <small className="block text-body-small text-muted-foreground">
+            <small className="block text-detail text-muted-foreground">
               {page.kindLabel} · version {page.version}
               {page.edited ? " · edited" : ""}
             </small>
           </span>
         </div>
-        <p className="mt-2.5 text-body-small leading-snug text-muted-foreground">{page.reach.line}</p>
+        <p className="mt-2.5 text-detail leading-snug text-muted-foreground">{page.reach.line}</p>
         {page.lineage.length > 0 && (
           <p data-lineage className="mt-1 text-detail leading-snug text-muted-foreground">
             From {page.lineage.join(" › ")}
@@ -271,7 +271,7 @@ export function RulebookPage({ id }: { id: string }) {
           return (
             <button key={p.block} type="button" data-part={p.block} onClick={() => setEditing({ block: p.block })} className="nd-press flex min-h-[64px] w-full items-center gap-3 border-t border-border py-2 text-left first:border-t-0">
               <span className="min-w-0 flex-1">
-                <small className="block text-[12.5px] text-muted-foreground">{p.label}</small>
+                <small className="block text-detail text-muted-foreground">{p.label}</small>
                 <b className="block text-row font-semibold leading-snug">{p.summary}</b>
               </span>
               {changed && <i className="size-2.5 flex-none rounded-full bg-chyron-line" aria-label="Changed" />}
@@ -693,8 +693,8 @@ function ScoresPicks({ a, declined, onToggle }: { a: RulebookAnswerCard; decline
                 {m.why ? ` · ${m.why}` : ""}
               </small>
             </span>
-            <span className="w-10 text-right text-body-small text-muted-foreground">—</span>
-            <b className="type-num w-10 text-right text-body">{m.points}</b>
+            <span className="w-10 text-right text-detail text-muted-foreground">—</span>
+            <b className="type-num w-10 text-right text-num-row">{m.points}</b>
             {pick(m.id, m.label)}
           </div>
         );
@@ -715,7 +715,7 @@ function ScoresPicks({ a, declined, onToggle }: { a: RulebookAnswerCard; decline
                 </small>
               )}
             </span>
-            <span className="type-num w-10 text-right text-body-small text-muted-foreground" title={r.beforeWord}>
+            <span className="type-num w-10 text-right text-num-row text-muted-foreground" title={r.beforeWord}>
               {r.before}
             </span>
             <b data-drop={r.drop ? "" : undefined} className={`w-10 text-right ${r.drop ? "text-[12px] font-bold uppercase tracking-[0.04em]" : `type-num text-body ${r.changed ? "" : "font-normal text-muted-foreground"}`}`}>{r.drop ? "drop" : r.changed ? r.after : "·"}</b>

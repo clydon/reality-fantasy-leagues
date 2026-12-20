@@ -358,7 +358,7 @@ function EveryoneRow({ g, r, n, top, moved, behind, quiet, bare, ranked, open, n
     >
       {ranked && (
         <>
-          <span className="type-num w-7 flex-none text-right text-body text-muted-foreground">{r.rank}</span>
+          <span className="type-num w-7 flex-none text-right text-num-row text-muted-foreground">{r.rank}</span>
           <span className="w-6 flex-none">
             <Moved by={moved} small />
           </span>
@@ -370,7 +370,7 @@ function EveryoneRow({ g, r, n, top, moved, behind, quiet, bare, ranked, open, n
         {behind && <small className="mt-0.5 block truncate text-detail text-muted-foreground">Hasn&apos;t watched {epName({ episode: "Episode", ep: "Ep", names }, n, "short")} yet</small>}
       </span>
       {picks.length > 0 && <Picks g={g} picks={picks} size={24} max={3} />}
-      {change && <b className={`type-num min-w-12 flex-none whitespace-nowrap text-right text-[17px] ${ink(change.tone)}`}>{change.text}</b>}
+      {change && <b className={`type-num min-w-12 flex-none whitespace-nowrap text-right text-num-row ${ink(change.tone)}`}>{change.text}</b>}
     </button>
   );
 }
@@ -531,7 +531,7 @@ function NightCard({ night, name, show, parent = null, open: openDoor }: { night
       right={
         <>
           {change && (
-            <b data-night-change className={`type-num whitespace-nowrap text-[19px] leading-none ${ink(change.tone)}`}>
+            <b data-night-change className={`type-num whitespace-nowrap text-num leading-none ${ink(change.tone)}`}>
               {change.text}
               {change.unit && <small className="ml-0.5 font-sans text-[12px] font-semibold text-muted-foreground">{change.unit}</small>}
             </b>
@@ -539,7 +539,7 @@ function NightCard({ night, name, show, parent = null, open: openDoor }: { night
           {/* Your place, small, and how it moved (a co-op game has none: the couch wins or loses together). */}
           {d.place && (
             <span className="flex items-center gap-1 whitespace-nowrap text-[12px] leading-none text-muted-foreground">
-              <b className="type-num text-body-small font-normal text-foreground" data-night-place>
+              <b className="type-num text-num-row font-normal text-foreground" data-night-place>
                 <PlaceFlip from={from} to={placeOf(whole)} state={motion} />
               </b>
               {!parent && (motion !== "waiting" || !moved) && <Moved by={moved} small motion={playing} />}
@@ -669,7 +669,7 @@ export function EpisodeExtras({ show, n }: { show: ShowData; n: number }) {
                   ))}
                 </ul>
               ) : (
-                <p className="text-body-small text-muted-foreground">No moment settled as happened yet.</p>
+                <p className="text-detail text-muted-foreground">No moment settled as happened yet.</p>
               )}
               <p className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-body-small">
                 {lines.length ? (
@@ -704,7 +704,7 @@ export function EpisodeExtras({ show, n }: { show: ShowData; n: number }) {
                     const got = [...(mine ? [{ userId: me.id, name: "You" }] : []), ...theirs.filter((x) => x.right?.includes(q.id))];
                     return (
                       <li key={q.id} data-trivia-question={q.id}>
-                        <p className="text-body-small leading-snug text-muted-foreground">{q.lead}</p>
+                        <p className="text-detail leading-snug text-muted-foreground">{q.lead}</p>
                         <p className="mt-1 flex items-center gap-2">
                           {answer?.photo && <Face src={answer.photo} name={answer.label} className="size-7 flex-none rounded-[3px] text-xs" />}
                           <b className="min-w-0 flex-1 text-row font-semibold leading-tight">{answer?.label ?? "—"}</b>
@@ -910,7 +910,7 @@ export function CouchGames({ show, open }: { show: ShowData; open: (d: Door) => 
             right={
               lead.length > 0 && (
                 <span className="flex flex-col items-end leading-none">
-                  <b className="whitespace-nowrap text-body font-bold">{lead.length === 1 ? first(lead[0].name) : `${lead.length} tied`}</b>
+                  <b className="whitespace-nowrap text-row font-bold">{lead.length === 1 ? first(lead[0].name) : `${lead.length} tied`}</b>
                   <small className="mt-1 text-[12px] text-muted-foreground">{lead.length === 1 ? "leads" : "for first"}</small>
                 </span>
               )

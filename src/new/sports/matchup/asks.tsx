@@ -244,8 +244,8 @@ function AskRow({ a, g, league, event, moment, held, couchId, meId, proj, player
     <div data-ask-row={a.id} data-ask-mine={mine ?? undefined} className="pb-7 pt-6">
       <div className="flex min-h-9 items-center gap-2">
         <span className="min-w-0 flex-1">
-          <b data-ask-question className="block text-body font-semibold leading-tight">{a.ask}</b>
-          {projLine && <span data-ask-projected className="mt-1 block text-body-small text-muted-foreground tabular-nums">{projLine}</span>}
+          <b data-ask-question className="block text-row font-semibold leading-tight">{a.ask}</b>
+          {projLine && <span data-ask-projected className="mt-1 block text-detail text-muted-foreground tabular-nums">{projLine}</span>}
         </span>
         {open && mine ? (
           <button type="button" data-ask-takeback onClick={() => void answer(null)} disabled={saving} className="nd-press relative inline-flex h-8 flex-none items-center rounded-[2px] px-2.5 text-body-small font-bold italic tracking-[0.03em] outline-1 -outline-offset-1 outline-edge after:absolute after:-inset-1.5 disabled:opacity-50">
@@ -256,9 +256,9 @@ function AskRow({ a, g, league, event, moment, held, couchId, meId, proj, player
         ) : open && a.shape === "person" ? (
           // A leader's number going in is the season's, said once on the row as the figures' label (the cold reads: "3,200 yds" read
           // as this game's; "This season" read as the question's).
-          projBoth ? null : <span data-ask-season className="flex-none text-body-small text-muted-foreground">Season yds so far</span>
+          projBoth ? null : <span data-ask-season className="flex-none text-detail text-muted-foreground">Season yds so far</span>
         ) : nobody ? (
-          <span data-ask-result="nobody" className="flex-none text-body-small text-muted-foreground">{nobody}</span>
+          <span data-ask-result="nobody" className="flex-none text-detail text-muted-foreground">{nobody}</span>
         ) : total ? (
           <span data-ask-progress className="flex-none text-body-small font-semibold tabular-nums">{total}</span>
         ) : null}
@@ -341,7 +341,7 @@ export function MorePicks({ g, league, leagueName, event, moment, held, asks, co
         <h2 id="more-picks" className="type-caption text-[19px]">
           More picks
         </h2>
-        {before ? <span className="text-body-small text-muted-foreground">Tap an answer · +1 if right</span> : moment === "live" && !held ? <span data-more-locked className="text-body-small text-muted-foreground">Locked at kickoff</span> : null}
+        {before ? <span className="text-detail text-muted-foreground">Tap an answer · +1 if right</span> : moment === "live" && !held ? <span data-more-locked className="text-detail text-muted-foreground">Locked at kickoff</span> : null}
       </div>
       <div className="divide-y divide-border">
         {rows.map((a) => (

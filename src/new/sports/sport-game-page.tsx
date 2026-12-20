@@ -164,7 +164,7 @@ function PicksOf({ seasonId, leagueId, league, event, q, refetch, part }: { seas
               {winner ? `${winner.short} won ${Math.max(...sides.map((s) => score(s.id)))}–${Math.min(...sides.map((s) => score(s.id)))}` : `It was ${options.find((o) => right.includes(o.value))?.label ?? right[0]}`}
               {mine ? (youRight ? ": you called it" : `: you had ${options.find((o) => o.value === mine)?.label ?? mine}`) : ""}
             </b>
-            <small className="mt-0.5 block text-[13.5px] text-muted-foreground">
+            <small className="mt-0.5 block text-detail text-muted-foreground">
               {[gained.length ? `${gained.map((p) => (p.you ? "You" : p.name)).join(", ")} +${q.points}` : null, others.length ? `${others.map((p) => (p.you ? "You" : p.name)).join(", ")} 0` : null].filter(Boolean).join(" · ")}
             </small>
           </span>
@@ -175,7 +175,7 @@ function PicksOf({ seasonId, leagueId, league, event, q, refetch, part }: { seas
           <Eye className="size-5 text-muted-foreground" aria-hidden />
           <span>
             <b className="block text-body">How it went is hidden</b>
-            <small className="mt-0.5 block text-[13.5px] text-muted-foreground">Watch along from where you are, or show the score on the game&rsquo;s card</small>
+            <small className="mt-0.5 block text-detail text-muted-foreground">Watch along from where you are, or show the score on the game&rsquo;s card</small>
           </span>
         </section>
       )}
@@ -212,7 +212,7 @@ function PicksOf({ seasonId, leagueId, league, event, q, refetch, part }: { seas
                 {on && <span className="absolute -top-[9px] left-2.5 rounded-[3px] bg-foreground px-1.5 py-px text-badge font-extrabold tracking-[.04em] text-background">YOU</span>}
                 <span className="flex items-center gap-2">
                   {o.side && <TeamMark abbr={o.side.abbr} color={o.side.color} size="sm" team={`team:${league}:${o.side.id}`} />}
-                  <b className="min-w-0 flex-1 truncate text-body font-bold">{o.label}</b>
+                  <b className="min-w-0 flex-1 truncate text-row font-bold">{o.label}</b>
                   {won && <Check className="size-5 flex-none text-good" aria-label="What happened" />}
                 </span>
                 <span className="flex flex-wrap gap-1.5">

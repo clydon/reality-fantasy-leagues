@@ -130,7 +130,7 @@ export function ResearchPage({ id }: { id: string }) {
                 <Icon className="mt-px size-5 flex-none" aria-hidden />
                 <span className="min-w-0">
                   <b className="block text-row leading-tight">{KINDS[k].t}</b>
-                  <small className="mt-[3px] block text-[12.5px] leading-snug text-muted-foreground">{KINDS[k].now}</small>
+                  <small className="mt-[3px] block text-detail leading-snug text-muted-foreground">{KINDS[k].now}</small>
                 </span>
               </button>
             );
@@ -198,7 +198,7 @@ export function ResearchPage({ id }: { id: string }) {
             {rail.note && <p className={NOTE}>{rail.note}</p>}
           </>
         ) : (
-          <p data-rail-none className="mt-3 rounded-[4px] bg-card p-3.5 text-body-small text-muted-foreground">
+          <p data-rail-none className="mt-3 rounded-[4px] bg-card p-3.5 text-detail text-muted-foreground">
             {r.railNote}
           </p>
         )}
@@ -260,7 +260,7 @@ export function ResearchPage({ id }: { id: string }) {
             ))}
           </div>
         ) : (
-          <p className="rounded-[4px] bg-card p-3.5 text-body-small text-muted-foreground">Nothing has run yet. Run now asks straight away.</p>
+          <p className="rounded-[4px] bg-card p-3.5 text-detail text-muted-foreground">Nothing has run yet. Run now asks straight away.</p>
         )}
       </Section>
 
@@ -273,7 +273,7 @@ export function ResearchPage({ id }: { id: string }) {
             ))}
           </div>
         ) : (
-          <p className="rounded-[4px] bg-card p-3.5 text-body-small text-muted-foreground">Everything its sources reported is in the games.</p>
+          <p className="rounded-[4px] bg-card p-3.5 text-detail text-muted-foreground">Everything its sources reported is in the games.</p>
         )}
       </Section>
 
@@ -299,7 +299,7 @@ export function ResearchPage({ id }: { id: string }) {
         </div>
       </Sheet>
       <Sheet open={sheet?.k === "reset"} onOpenChange={(o) => !o && close()} title={`Reset to our usual ${countWord(r.usual.length)}`} subtitle={r.name}>
-        <p className="mb-2 text-body-small text-muted-foreground">
+        <p className="mb-2 text-detail text-muted-foreground">
           Replaces its {plural(r.runs.length, "run")} with these{rail ? `, shown around Episode ${rail.n}` : ""}. It follows our usual from now on, and changes with it.
           {rail?.own ? ` Episode ${rail.n} keeps its own runs.` : ""}
         </p>
@@ -318,7 +318,7 @@ export function ResearchPage({ id }: { id: string }) {
         </Btn>
       </Sheet>
       <Sheet open={sheet?.k === "usual"} onOpenChange={(o) => !o && close()} title="Make this our usual" subtitle={r.name}>
-        <p className="mb-2 text-body-small text-muted-foreground">Our usual becomes its {plural(r.runs.length, "run")}:</p>
+        <p className="mb-2 text-detail text-muted-foreground">Our usual becomes its {plural(r.runs.length, "run")}:</p>
         <RunList runs={r.runs} rail={null} data="usual-list" />
         <div className="mt-4">
           <Points
@@ -362,7 +362,7 @@ export function ResearchPage({ id }: { id: string }) {
 
 /** An episode's number as a row's lead (the mock's .dk-sn). */
 export function EpisodeNumber({ n }: { n: number }) {
-  return <span className="type-num grid w-10 flex-none place-items-center text-[26px] text-muted-foreground">{n}</span>;
+  return <span className="type-num grid w-10 flex-none place-items-center text-num-lead text-muted-foreground">{n}</span>;
 }
 
 function Pill({ on }: { on: boolean }) {
@@ -415,7 +415,7 @@ function Rail({ rows, n, paused, onLength, onRun, onSwitch }: { rows: RailRow[];
         const time = (
           <span className="flex w-16 flex-col gap-[3px]">
             <small className="type-caption text-[12px] tracking-[0.06em] text-muted-foreground">{row.day}</small>
-            <b className="type-num whitespace-nowrap text-[24px] leading-none">
+            <b className="type-num whitespace-nowrap text-num leading-none">
               {row.hm}
               <i className="ml-0.5 text-badge font-bold not-italic text-muted-foreground">{row.ap}</i>
             </b>
@@ -468,7 +468,7 @@ function Rail({ rows, n, paused, onLength, onRun, onSwitch }: { rows: RailRow[];
             {time}
             {node}
             <button type="button" data-rail-run={row.key} onClick={() => onRun(row.i!)} className="min-h-14 min-w-0 py-2 text-left">
-              <b className={`block text-body font-semibold leading-snug ${paused || !row.on ? "text-muted-foreground" : ""}`}>{row.title}</b>
+              <b className={`block text-row font-semibold leading-snug ${paused || !row.on ? "text-muted-foreground" : ""}`}>{row.title}</b>
               <small className="mt-0.5 block text-detail leading-snug text-muted-foreground">{row.line}</small>
               {row.mine && (
                 <span data-rail-mine className="type-caption mt-1 inline-block rounded-[2px] bg-secondary px-1.5 text-[12px] tracking-[0.06em]">
@@ -666,7 +666,7 @@ export function NowSheet({ open, onClose, r, kind, episode }: { open: boolean; o
             </>
           )}
           <Points items={whatItDoes(r, kind, e, chosen?.info)} />
-          <p data-now-wait className="mt-4 flex gap-3 text-body-small leading-snug text-muted-foreground">
+          <p data-now-wait className="mt-4 flex gap-3 text-detail leading-snug text-muted-foreground">
             <Clock className="mt-0.5 size-[18px] flex-none" aria-hidden />
             <span>{r.waits ?? `It starts now and takes ${KINDS[kind].took}. You can leave the page.`}</span>
           </p>
@@ -893,7 +893,7 @@ function TimeSheet({ open, onClose, r, i, kind, change }: { open: boolean; onClo
           <button type="button" data-time-step="-1" aria-label="Sooner" onClick={() => setJ(Math.max(0, idx - 1))} className="grid size-11 place-items-center rounded-[3px] bg-secondary">
             <Minus className="size-5" aria-hidden />
           </button>
-          <b data-time-value className="type-num w-[76px] whitespace-nowrap text-center text-[28px]" aria-live="polite">
+          <b data-time-value className="type-num w-[76px] whitespace-nowrap text-center text-num-lead" aria-live="polite">
             {v}
             <i className="ml-0.5 text-detail not-italic text-muted-foreground">{unit}</i>
           </b>
@@ -988,7 +988,7 @@ function LengthSheet({ open, onClose, r, change }: { open: boolean; onClose: () 
           <button type="button" data-length-step="-1" aria-label="Shorter" onClick={() => setM(Math.max(5, v - 5))} className="grid size-11 place-items-center rounded-[3px] bg-secondary">
             <Minus className="size-5" aria-hidden />
           </button>
-          <b data-length-value className="type-num w-[64px] text-center text-[28px]" aria-live="polite">
+          <b data-length-value className="type-num w-[64px] text-center text-num-lead" aria-live="polite">
             {n}
             <i className="ml-0.5 text-detail not-italic text-muted-foreground">{unit}</i>
           </b>

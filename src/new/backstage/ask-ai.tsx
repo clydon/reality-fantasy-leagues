@@ -153,7 +153,7 @@ function OneTap({ ways, locked, onPaste, ...props }: AskAiProps & { ways: Ways; 
 
   return (
     <div data-one-tap={locked ? "locked" : "ready"}>
-      <p className="text-row leading-snug">{props.what}</p>
+      <p className="type-body ">{props.what}</p>
       {props.spoiler && (
         <p className="mt-3 flex gap-2 rounded-[3px] bg-background px-3 py-2.5 text-detail leading-snug text-muted-foreground">
           <EyeOff className="mt-px size-4 flex-none" aria-hidden />
@@ -213,7 +213,7 @@ function OneTap({ ways, locked, onPaste, ...props }: AskAiProps & { ways: Ways; 
 /** "Free during beta": every price says it, and nothing is charged. */
 export function BetaChip() {
   return (
-    <span className="type-caption inline-flex h-[22px] items-center whitespace-nowrap rounded-[2px] px-2 text-badge tracking-[0.06em] text-good outline-1 -outline-offset-1 outline-good/50">
+    <span className="type-kicker inline-flex h-[22px] items-center whitespace-nowrap rounded-[2px] px-2 text-good outline-1 -outline-offset-1 outline-good/50">
       Free during beta
     </span>
   );
@@ -362,7 +362,7 @@ function AskAiBodyOf({ what, spoiler, check, onUse, tag, question: ask, empty }:
 
       {step === 0 ? (
         <>
-          <p className="text-row leading-snug">{what}</p>
+          <p className="type-body ">{what}</p>
           {spoiler && (
             <p className="mt-3 flex gap-2 rounded-[3px] bg-background px-3 py-2.5 text-detail leading-snug text-muted-foreground">
               <EyeOff className="mt-px size-4 flex-none" aria-hidden />

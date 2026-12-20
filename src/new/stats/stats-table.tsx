@@ -237,7 +237,7 @@ export function StatsTableView({
             })}
             {pick && <div className={`sticky right-0 z-[2] flex w-12 flex-none items-center justify-center ${ground}`}>Pick</div>}
           </div>
-          {ranked.length === 0 && rest.length === 0 && <p className="px-4 py-6 text-body-small text-muted-foreground">Nobody to show here yet.</p>}
+          {ranked.length === 0 && rest.length === 0 && <p className="px-4 py-6 text-detail text-muted-foreground">Nobody to show here yet.</p>}
           {show(ranked.slice(0, more))}
           {ranked.length > more && (
             <button type="button" data-show-more onClick={() => setMore((n) => n + PAGE)} className="nd-press flex min-h-12 w-full items-center justify-center border-b border-border text-body-small font-semibold text-muted-foreground">
@@ -346,7 +346,7 @@ function Row({ x, cols, col, bar, leader, pick, onOpen, sport, ground, lowFirst 
         return (
           <div key={c.id} role="cell" className={`flex items-center justify-end pr-1.5 ${i === 0 ? FIRST_COL : NUM_COL}`}>
             {c.id === col.id ? (
-              <b className={`type-num text-[22px] ${zero ? "text-muted-foreground" : ""}`}>{shown(c, v)}</b>
+              <b className={`type-num text-num ${zero ? "text-muted-foreground" : ""}`}>{shown(c, v)}</b>
             ) : zero ? (
               <span aria-label="none" className="text-row text-edge">·</span>
             ) : (

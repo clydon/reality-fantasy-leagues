@@ -36,7 +36,7 @@ export function ReportListRow({ r, found }: { r: ReportRow; found?: boolean }) {
     <NavLink href={paths.deskItem("report", r.id)} data-report-row={r.title} data-desk-item={found ? "report" : undefined} className="nd-press flex min-h-[66px] items-center gap-3 border-t border-border py-2.5">
       <Avatar id={r.who.id ?? `gone-${r.who.name}`} name={r.who.name} size={40} colour={colourOf(r.who.id ?? r.who.name, r.who.colour)} />
       <span className="min-w-0 flex-1">
-        <b className="line-clamp-2 block text-body font-semibold leading-snug [overflow-wrap:anywhere]">
+        <b className="line-clamp-2 block text-row font-semibold leading-snug [overflow-wrap:anywhere]">
           {r.title}
           {!r.done && <i className={`${TAG} text-foreground outline-1 -outline-offset-1 outline-foreground`}>Open</i>}
         </b>
@@ -104,7 +104,7 @@ export function ReportsPage() {
               className={`inline-flex h-11 items-center gap-1.5 rounded-[2px] px-3.5 text-row font-semibold transition-colors ${f === k ? "bg-foreground text-background" : "bg-secondary"}`}
             >
               {label}
-              <span className={`type-num text-row ${f === k ? "" : "text-muted-foreground"}`}>{counts ? counts[k] : ""}</span>
+              <span className={`type-num text-num-row ${f === k ? "" : "text-muted-foreground"}`}>{counts ? counts[k] : ""}</span>
             </button>
           ))}
         </div>
@@ -124,7 +124,7 @@ export function ReportsPage() {
             {term ? (
               <>
                 <b className="type-caption text-[22px]">Nothing matches &ldquo;{term}&rdquo;</b>
-                <small className="max-w-[290px] text-body-small leading-snug text-muted-foreground">Search looks at what a report says and who sent it, among the {f} ones.</small>
+                <small className="max-w-[290px] text-detail leading-snug text-muted-foreground">Search looks at what a report says and who sent it, among the {f} ones.</small>
                 <button type="button" data-reports-other onClick={() => setF(f === "open" ? "done" : "open")} className="text-body-small font-bold underline decoration-input underline-offset-[3px]">
                   Search {f === "open" ? "done" : "open"} reports
                 </button>

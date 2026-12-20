@@ -96,7 +96,7 @@ const PILL: Record<RowState, [string, string]> = {
 
 export function StatePill({ state }: { state: RowState }) {
   const [text, cls] = PILL[state];
-  return <span className={`type-caption flex-none whitespace-nowrap rounded-[2px] px-[7px] py-[3px] text-badge tracking-[0.05em] ${cls}`}>{text}</span>;
+  return <span className={`type-kicker flex-none whitespace-nowrap rounded-[2px] px-[7px] py-[3px] ${cls}`}>{text}</span>;
 }
 
 /** The rows, each a tap: its art, name, one line, and where it stands (or `picked` instead, in first run). `ringed`: the row the
@@ -120,7 +120,7 @@ export function SearchRows({ rows, onPick, picked, ringed, quietNew }: { rows: S
             <small className="block truncate text-[12px] text-muted-foreground">{r.sub}</small>
           </span>
           {picked ? (
-            picked.has(r.key) && <span className="type-caption flex-none rounded-[2px] bg-chyron px-[7px] py-[3px] text-badge tracking-[0.05em] text-chyron-foreground">Picked</span>
+            picked.has(r.key) && <span className="type-kicker flex-none rounded-[2px] bg-chyron px-[7px] py-[3px] text-chyron-foreground">Picked</span>
           ) : (
             !(quietNew && r.state === "new") && <StatePill state={r.state} />
           )}
@@ -144,7 +144,7 @@ export function AddNewBlock({ q, any, onPick }: { q: string; any: boolean; onPic
       </span>
       <span className="min-w-0 flex-1">
         <b className="block text-body [overflow-wrap:anywhere]">Add &ldquo;{q.trim()}&rdquo; as a new show</b>
-        <small className="block text-[12.5px] leading-snug text-muted-foreground">{any ? "Not one of these? " : ""}Added by name; its episodes come later</small>
+        <small className="block text-detail leading-snug text-muted-foreground">{any ? "Not one of these? " : ""}Added by name; its episodes come later</small>
       </span>
     </button>
   );
@@ -225,7 +225,7 @@ export function ShowGroups({ rows, limit, onMore, onFewer, onPick, picked, ringe
   );
 }
 
-const GroupLabel = ({ children }: { children: React.ReactNode }) => <p className="type-caption mb-0 mt-5 text-body-small tracking-[0.04em] text-muted-foreground">{children}</p>;
+const GroupLabel = ({ children }: { children: React.ReactNode }) => <p className="type-caption mb-0 mt-5 text-detail tracking-[0.04em] text-muted-foreground">{children}</p>;
 
 /** All · Shows · Sports: text tabs under the field, the chosen one in ink with an ink rule (B1's chosen-chip rule: never yellow). */
 export function ScopeSwitch<S extends string>({ scope, onScope, scopes = [["all", "All"], ["shows", "Shows"], ["sports", "Sports"]] as [S, string][] }: { scope: S; onScope: (s: S) => void; scopes?: [S, string][] }) {

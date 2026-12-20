@@ -103,7 +103,7 @@ function SheetRow({
         <Icon className="size-5" aria-hidden />
       </span>
       <span className="min-w-0 flex-1">
-        <b className={`block text-body font-semibold leading-snug ${dim ? "text-muted-foreground" : tone === "live" ? "text-live" : ""}`}>{title}</b>
+        <b className={`block text-row font-semibold leading-snug ${dim ? "text-muted-foreground" : tone === "live" ? "text-live" : ""}`}>{title}</b>
         <small className="mt-0.5 block text-detail leading-snug text-muted-foreground">{line}</small>
       </span>
       {(href || chev) && <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />}
@@ -442,7 +442,7 @@ export function LinkSheet({ open, onClose, leagueId, game, couch, target }: { op
                   );
                 })
               ) : (
-                <p data-link-none className="rounded-[3px] bg-background p-3.5 text-body-small leading-snug text-muted-foreground">
+                <p data-link-none className="rounded-[3px] bg-background p-3.5 text-detail leading-snug text-muted-foreground">
                   {data.searched ? <>Nobody&apos;s called &ldquo;{term}&rdquo;. Try their email.</> : `Everyone on ${couch ?? "its couch"} has a seat. Search for someone else.`}
                 </p>
               )}
@@ -472,7 +472,7 @@ export function LinkSheet({ open, onClose, leagueId, game, couch, target }: { op
               })}
             </div>
             {stays && (
-              <p className="mt-2 text-body-small leading-snug text-muted-foreground">
+              <p className="mt-2 text-detail leading-snug text-muted-foreground">
                 {stays === "seat" ? <>It&apos;s the seat that runs {game}, so it stays Commissioner.</> : <>{u} runs {game} alone, so they stay Commissioner.</>}
               </p>
             )}
@@ -615,7 +615,7 @@ function OutSeatSheet({ g, o, onClose }: { g: SeatsGame; o: SeatOut; onClose: ()
           {couch}
         </Says>
         {o.accountGone ? (
-          <p data-out-gone className="mt-3 text-body-small leading-snug text-muted-foreground">
+          <p data-out-gone className="mt-3 text-detail leading-snug text-muted-foreground">
             Their account was deleted, so the seat can&apos;t be theirs again.
           </p>
         ) : (
@@ -719,7 +719,7 @@ export function GameSeatsSection({ g, seats }: { g: SeatsGame; seats: GameSeats 
           >
             <Avatar id={s.person.id} name={s.person.name} size={40} colour={colourOf(s.person.id, s.person.colour)} />
             <span className="min-w-0 flex-1">
-              <b className="block text-body font-semibold leading-snug [overflow-wrap:anywhere]">
+              <b className="block text-row font-semibold leading-snug [overflow-wrap:anywhere]">
                 {s.person.name}
                 <PersonTags p={s.person} />
               </b>
@@ -741,7 +741,7 @@ export function GameSeatsSection({ g, seats }: { g: SeatsGame; seats: GameSeats 
                   <User className="size-5" aria-hidden />
                 </span>
                 <span className="min-w-0 flex-1">
-                  <b className="block text-body font-semibold leading-snug [overflow-wrap:anywhere]">{e.name}&apos;s seat</b>
+                  <b className="block text-row font-semibold leading-snug [overflow-wrap:anywhere]">{e.name}&apos;s seat</b>
                   <small className="mt-0.5 block text-detail leading-snug text-muted-foreground">{why ? `${why} · nobody signed in` : "Nobody signed in"}</small>
                 </span>
               </button>
@@ -759,12 +759,12 @@ export function GameSeatsSection({ g, seats }: { g: SeatsGame; seats: GameSeats 
               <Bot className="size-5" aria-hidden />
             </span>
             <span className="min-w-0 flex-1">
-              <b className="block text-body font-semibold leading-snug [overflow-wrap:anywhere]">{c.name}</b>
+              <b className="block text-row font-semibold leading-snug [overflow-wrap:anywhere]">{c.name}</b>
               <small className="mt-0.5 block text-detail leading-snug text-muted-foreground">Computer player · {c.level} · plays on its own</small>
             </span>
           </div>
         ))}
-        {!seats.in.length && !seats.empty.length && !seats.computer.length && <p className="py-3 text-body-small text-muted-foreground">Nobody plays it yet.</p>}
+        {!seats.in.length && !seats.empty.length && !seats.computer.length && <p className="py-3 text-detail text-muted-foreground">Nobody plays it yet.</p>}
       </div>
       {seats.out.length > 0 && (
         <>
@@ -793,7 +793,7 @@ export function GameSeatsSection({ g, seats }: { g: SeatsGame; seats: GameSeats 
                     </span>
                   )}
                   <span className="min-w-0 flex-1">
-                    <b className="block text-body font-semibold leading-snug text-muted-foreground [overflow-wrap:anywhere]">{name}</b>
+                    <b className="block text-row font-semibold leading-snug text-muted-foreground [overflow-wrap:anywhere]">{name}</b>
                     <small className="mt-0.5 block text-detail leading-snug text-muted-foreground">{outLine(o)}</small>
                   </span>
                   <Ellipsis className="size-[18px] flex-none text-muted-foreground" aria-hidden />
@@ -803,7 +803,7 @@ export function GameSeatsSection({ g, seats }: { g: SeatsGame; seats: GameSeats 
           </div>
         </>
       )}
-      <p className="mt-2.5 text-body-small leading-snug text-muted-foreground">A seat is a place in the game, with its team, picks and scores. One account signs in to it.</p>
+      <p className="mt-2.5 text-detail leading-snug text-muted-foreground">A seat is a place in the game, with its team, picks and scores. One account signs in to it.</p>
       <SeatSheet
         key={open?.kind === "in" ? `${open.seat.user.id}` : "none"}
         seat={open?.kind === "in" ? open.seat : null}
@@ -869,7 +869,7 @@ export function HandOnSheet({
       {q.data ? (
         <HandOnBody key={ids.join()} data={q.data} from={from} deleting={deleting} manyCouches={couches.length > 1} onClose={onClose} onDone={onDone} />
       ) : q.error ? (
-        <p className="text-body-small text-muted-foreground">{(q.error as Error).message}</p>
+        <p className="text-detail text-muted-foreground">{(q.error as Error).message}</p>
       ) : (
         <div aria-busy className="h-56 animate-pulse rounded-[3px] bg-background" />
       )}
@@ -964,7 +964,7 @@ function HandOnBody({
                     <b className="block text-body [overflow-wrap:anywhere]">
                       {c.name}
                       {all && c.id === full[0]?.id && (
-                        <i className={`type-caption ml-1.5 inline-block rounded-[2px] px-1.5 pb-0.5 pt-[3px] align-[2px] text-badge not-italic leading-none tracking-[0.06em] ${on ? "bg-plate-foreground text-plate" : "bg-foreground text-background"}`}>
+                        <i className={`type-kicker ml-1.5 inline-block rounded-[2px] px-1.5 pb-0.5 pt-[3px] align-[2px] not-italic leading-none ${on ? "bg-plate-foreground text-plate" : "bg-foreground text-background"}`}>
                           Most active
                         </i>
                       )}
@@ -1019,7 +1019,7 @@ function HandOnBody({
           )}
         </>
       )}
-      <p data-hand-note className="mb-3 mt-3.5 text-body-small leading-normal text-muted-foreground">
+      <p data-hand-note className="mb-3 mt-3.5 text-detail leading-normal text-muted-foreground">
         {who.length ? andList(who) : "They"} {who.length > 1 ? "are each told and become" : "is told and becomes"} Commissioner.
         {from ? ` ${from.name} stays one too${deleting ? " until the account goes" : ""}.` : ""} Undo from the toast, or from History.
       </p>

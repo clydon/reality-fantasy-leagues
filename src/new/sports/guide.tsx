@@ -52,8 +52,8 @@ export function SportsGuide({ couchId }: { couchId: string | null }) {
           Scores hidden: a game that&rsquo;s begun says only when it started.
         </p>
       )}
-      {week.isLoading && <p className="px-4 py-6 text-body-small text-muted-foreground">Loading this week&rsquo;s games…</p>}
-      {week.error && <p className="px-4 py-6 text-body-small text-muted-foreground">Couldn&rsquo;t load this week&rsquo;s games. Try again in a minute.</p>}
+      {week.isLoading && <p className="px-4 py-6 text-detail text-muted-foreground">Loading this week&rsquo;s games…</p>}
+      {week.error && <p className="px-4 py-6 text-detail text-muted-foreground">Couldn&rsquo;t load this week&rsquo;s games. Try again in a minute.</p>}
       {/* The guide's week (the design round's step 7): the same seven cells as the TV guide's, then the chosen day full width. */}
       {days.length > 0 && (
         <div role="tablist" aria-label="This week's games" className="mx-4 mt-3 grid grid-cols-7 gap-1">
@@ -73,7 +73,7 @@ export function SportsGuide({ couchId }: { couchId: string | null }) {
                 className={`nd-press flex min-h-[74px] flex-col items-center gap-1 rounded-[3px] pb-1.5 pt-2 ${on ? "chosen" : "bg-card"}`}
               >
                 <span className={`type-caption text-detail tracking-[0.04em] ${on ? "" : i === 0 ? "text-chyron-line" : "text-muted-foreground"}`}>{i === 0 ? "Today" : DAY[date.getDay()]}</span>
-                <span className="type-num text-[19px] leading-none">{date.getDate()}</span>
+                <span className="type-num text-num leading-none">{date.getDate()}</span>
                 <span className="flex h-3 items-center gap-[2px]" aria-hidden>
                   {live && <i className="mr-[2px] size-1.5 animate-pulse rounded-full bg-live motion-reduce:animate-none" />}
                   {d.mine.slice(0, 3).map((g) => {
