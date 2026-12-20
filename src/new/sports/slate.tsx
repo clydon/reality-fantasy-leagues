@@ -282,10 +282,11 @@ export function SlatePage({ seasonId, leagueId, episode, q, inGame, weekLabel, c
     return at ? new Date(at).toLocaleDateString("en-US", { weekday: "short" }) : "";
   });
   const oneDay = new Set(raceDays).size <= 1;
-  const raceLabels = raceDays.map((d, i) => (oneDay ? (i === 0 ? "1" : i === raceDays.length - 1 ? String(i + 1) : null) : i === 0 || d !== raceDays[i - 1] ? d : null));
+  const raceLabels = raceDays.map((d, i) => (oneDay ? (i === 0 ? "Final 1" : i === raceDays.length - 1 ? String(i + 1) : null) : i === 0 || d !== raceDays[i - 1] ? d : null));
   const graph = heldGames.length === 0 && people.length > 1 && race.steps.length >= 2 ? { race, labels: raceLabels, top: race.steps.length } : null;
   const pickedOf = (id: string) => games.filter((g) => people.find((p) => p.id === id)?.picks[g.id]).length;
-  const standings = ready && anyStarted && people.length > 0 ? <Standings table={table} look={heldGames.length ? null : look} finals={finals} total={games.length} listed={listed} games={games} graph={graph} held={heldGames.length > 0} pickedOf={pickedOf} /> : null;
+  const allIn = people.every((p) => pickedOf(p.id) === games.length);
+  const standings = ready && anyStarted && people.length > 0 ? <Standings table={table} look={heldGames.length ? null : look} finals={finals} total={games.length} listed={listed} games={games} graph={graph} held={heldGames.length > 0} pickedOf={pickedOf} allIn={allIn} /> : null;
 
   return (
     <div data-slate className="px-4">
@@ -406,7 +407,7 @@ export function SlatePage({ seasonId, leagueId, episode, q, inGame, weekLabel, c
 /** The standings: what must happen for you to win, the race game by game (yours white, the field faded: RaceChart), then a row a
  *  person (this week's points so far, a bar each; a row lights its person's line). While any result is hidden, who's in and how many
  *  each picked: no places, no zeros (l6-glance-spec.md, BACKLOG 590 (c)). */
-function Standings({ table, look, finals, listed, games, graph, held, pickedOf }: { table: ReturnType<typeof tally>; look: Outlook | null; finals: number; total: number; listed: Map<string, WeekGame>; games: QGame[]; graph: { race: Race; labels: (string | null)[]; top: number } | null; held: boolean; pickedOf: (id: string) => number }) {
+function Standings({ table, look, finals, listed, games, graph, held, pickedOf, allIn }: { table: ReturnType<typeof tally>; look: Outlook | null; finals: number; total: number; listed: Map<string, WeekGame>; games: QGame[]; graph: { race: Race; labels: (string | null)[]; top: number } | null; held: boolean; pickedOf: (id: string) => number; allIn: boolean }) {
   const top = Math.max(1, ...table.map((r) => r.points));
   const shown = table.length > 8 ? [...table.slice(0, 5), ...table.slice(5).filter((r) => r.you)] : table;
   const [lit, setLit] = useState<string | null>(null);
@@ -418,7 +419,7 @@ function Standings({ table, look, finals, listed, games, graph, held, pickedOf }
       <section data-slate-standings="held" className="mt-5">
         <h2 className="type-caption text-[24px]">Standings</h2>
         {/* No new display-caps title until lane 1's type roles land: the section keeps its name, who's in said under it. */}
-        <p className="mt-0.5 text-body-small text-muted-foreground">Who&rsquo;s in · places show once you show the scores</p>
+        <p className="mt-0.5 text-body-small text-muted-foreground">Who&rsquo;s in{allIn ? ` · all ${games.length} picks in` : ""} · places show once you show the scores</p>
         <ol className="mt-3 flex flex-col gap-2">
           {inOrder.map((r) => (
             <li key={r.id} data-slate-standing={r.you ? "you" : r.id} className={`flex min-h-10 items-center gap-2.5 rounded-[3px] py-1 pl-1 pr-2 ${r.you ? "chosen" : ""}`}>
@@ -426,7 +427,7 @@ function Standings({ table, look, finals, listed, games, graph, held, pickedOf }
                 <Avatar id={r.id} name={r.name} size={24} />
               </span>
               <span className={`min-w-0 flex-1 truncate text-[15px] ${r.you ? "font-bold uppercase tracking-[0.04em]" : "font-semibold"}`}>{r.name}</span>
-              <span className="text-[14px] text-muted-foreground">{pickedOf(r.id)} picked</span>
+              {!allIn && <span className="text-[14px] text-muted-foreground">{pickedOf(r.id)} of {games.length}</span>}
             </li>
           ))}
         </ol>
@@ -448,14 +449,14 @@ function Standings({ table, look, finals, listed, games, graph, held, pickedOf }
               aria-pressed={graph && !r.you ? lit === r.id : undefined}
               aria-label={graph && !r.you ? `Show ${r.name}'s line` : undefined}
               onClick={() => setLit((x) => (r.you || x === r.id ? null : r.id))}
-              className="grid min-h-11 w-full grid-cols-[34px_24px_minmax(0,72px)_1fr_auto] items-center gap-2 py-1 pr-2 text-left disabled:cursor-default"
+              className="nd-press grid min-h-11 w-full grid-cols-[34px_24px_minmax(0,72px)_1fr_auto] items-center gap-2 rounded-[3px] py-1 pr-2 text-left disabled:cursor-default"
             >
             <span className="type-num text-right text-[18px] text-muted-foreground">{ordinalPlace(r.place)}</span>
             <span className={`rounded-[3px] ${r.you ? "outline-[1.5px] outline-offset-1 outline-white" : ""}`}>
               <Avatar id={r.id} name={r.name} size={24} />
             </span>
             <span className={`truncate text-[15px] ${r.you ? "font-bold uppercase tracking-[0.04em]" : "font-semibold"}`}>{r.name}</span>
-            <span className="h-2.5 overflow-hidden rounded-[2px] bg-secondary" aria-hidden>
+            <span className={`h-2.5 overflow-hidden rounded-[2px] bg-secondary ${graph ? "invisible" : ""}`} aria-hidden>
               <span className={`block h-full origin-left transition-transform duration-500 ease-out motion-reduce:transition-none [clip-path:polygon(0_0,100%_0,calc(100%-4px)_100%,0_100%)] ${r.you ? "bg-white" : lit === r.id ? "" : "bg-muted-foreground/70"}`} style={{ transform: `scaleX(${r.points / top})`, ...(lit === r.id && !r.you ? { background: lookOf?.colour(r.id) } : {}) }} />
             </span>
             <b className="type-num min-w-6 text-right text-[20px]">{r.points}</b>

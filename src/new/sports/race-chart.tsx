@@ -67,7 +67,8 @@ export function RaceChart({ race, caption, unit, top, xLabels, lit, onLit }: {
   }, []);
   const n = race.steps.length;
   const big = Math.max(0, ...race.lines.flatMap((l) => l.totals));
-  const gutter = big >= 100 ? 64 : 56;
+  const pairs = race.lines.some((l, i) => race.lines.some((m, j) => j !== i && (m.totals.at(-1) ?? 0) === (l.totals.at(-1) ?? 0)));
+  const gutter = (big >= 100 ? 64 : 56) + (pairs ? 22 : 0);
   const pw = Math.max(120, w - gutter);
   const yTop = Math.max(1, top ?? big);
   const x = (i: number) => 2 + (i * (pw - 6)) / Math.max(1, n);
@@ -88,11 +89,15 @@ export function RaceChart({ race, caption, unit, top, xLabels, lit, onLit }: {
   // two faces), yours kept exact, so two who took one path show as two lines; the start, where everyone is 0, stays one point.
   const onPlot = [...(you ? [you] : []), ...drawn];
   const SPREAD = [0, 3.5, -3.5, 7, -7];
+  const INWARD = [0, 3.5, 7, 10.5, 14];
   const nudge = (id: string, i: number) => {
     if (i === 0) return 0;
     const v = onPlot.find((l) => l.id === id)?.totals[i];
     const level = onPlot.filter((l) => l.totals[i] === v);
-    return level.length < 2 ? 0 : SPREAD[level.findIndex((l) => l.id === id) % SPREAD.length];
+    if (level.length < 2) return 0;
+    const k = level.findIndex((l) => l.id === id);
+    // At 0 the others go up (y down in px), at the top down: a tie never leaves the plot (the check: Jordan dipped below 0).
+    return v === 0 ? -INWARD[k % INWARD.length] : v === yTop ? INWARD[k % INWARD.length] : SPREAD[k % SPREAD.length];
   };
   const path = (l: { id: string; totals: number[] }) => l.totals.map((v, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${(y(v) + nudge(l.id, i)).toFixed(1)}`).join("");
 
@@ -119,7 +124,7 @@ export function RaceChart({ race, caption, unit, top, xLabels, lit, onLit }: {
 
   const sentence = raceSentence(race, unit) + (lit ? ` Showing ${race.lines.find((l) => l.id === lit)?.name ?? ""}'s line: ${num(race.lines.find((l) => l.id === lit)?.totals.at(-1) ?? 0)}.` : "");
   return (
-    <figure data-race className="mt-3" aria-label={sentence}>
+    <figure data-race className="mt-3">
       {/* First draw: the lines left to right in 400 ms, yours 120 ms after; reduced motion, just there. */}
       <style>{`.race-draw{stroke-dasharray:1;stroke-dashoffset:1;animation:race-draw 400ms ease-out forwards}.race-draw-late{animation-delay:120ms}@keyframes race-draw{to{stroke-dashoffset:0}}@media (prefers-reduced-motion:reduce){.race-draw{animation:none;stroke-dashoffset:0}}`}</style>
       <figcaption className="mb-2 text-[11px] font-bold uppercase tracking-[0.08em] text-muted-foreground">
@@ -130,7 +135,7 @@ export function RaceChart({ race, caption, unit, top, xLabels, lit, onLit }: {
         <svg role="img" aria-label={sentence} width={pw} height={PLOT_H} className="absolute left-0 top-0 overflow-visible" onClick={() => lit && onLit(null)}>
           {[0, yTop].map((v) => (
             <g key={v}>
-              <line x1={0} x2={pw} y1={y(v)} y2={y(v)} stroke="#212839" strokeWidth={1} />
+              {v !== 0 && <line x1={0} x2={pw} y1={y(v)} y2={y(v)} stroke="#212839" strokeWidth={1} />}
               <text x={0} y={y(v) - 3} className="type-num fill-muted-foreground" fontSize={11}>
                 {num(v)}
               </text>
@@ -140,7 +145,7 @@ export function RaceChart({ race, caption, unit, top, xLabels, lit, onLit }: {
           {order.map((l) => (
             <g key={l.id} data-race-line={l.id} data-race-tone={l.id === lit ? "lit" : leaderIds.has(l.id) ? "leader" : "field"}>
               {l.id === lit && <path d={path(l)} fill="none" stroke="var(--background)" strokeWidth={4} strokeLinejoin="round" strokeLinecap="round" />}
-              <path d={path(l)} fill="none" stroke={tone(l.id)} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" pathLength={1} className="race-draw" style={{ transition: "stroke 150ms" }} />
+              <path d={path(l)} fill="none" stroke={tone(l.id)} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" pathLength={1} className="race-draw transition-[stroke] duration-150 motion-reduce:transition-none" />
               <circle cx={x(n)} cy={y(l.totals.at(-1) ?? 0) + nudge(l.id, n)} r={2} fill={tone(l.id)} />
             </g>
           ))}
@@ -165,13 +170,14 @@ export function RaceChart({ race, caption, unit, top, xLabels, lit, onLit }: {
               data-race-end={isYou ? "you" : ls.map((l) => l.id).join(",")}
               onClick={() => (isYou ? onLit(null) : onLit(faces[0].id === lit ? null : faces[0].id))}
               aria-label={`${ls.map((l) => l.name).join(", ")}: ${num(t)}`}
-              className="absolute flex h-[22px] items-center gap-1"
+              aria-pressed={isYou ? undefined : isLit}
+              className="nd-press absolute flex h-[22px] items-center gap-1 rounded-[3px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
               style={{ left: pw + 4, top: ys[k] - 11 }}
             >
               {moved && <span aria-hidden className="absolute -left-[5px] top-1/2 h-px w-[5px]" style={{ background: isYou ? "#fff" : FIELD }} />}
               <span className="flex items-center">
                 {faces.slice(0, 3).map((l, i) => (
-                  <span key={l.id} className={`rounded-[3px] ${i ? "-ml-[10px]" : ""} ${l.you ? "outline-[1.5px] outline-offset-1 outline-white" : ""}`} style={{ zIndex: 3 - i, ...(l.id === lit ? { outline: `1.5px solid ${look?.colour(l.id) ?? LEADER}`, outlineOffset: 1 } : {}) }}>
+                  <span key={l.id} className={`rounded-[3px] ${i ? (faces.length === 2 ? "ml-0.5" : "-ml-[10px]") : ""} ${l.you ? "outline-[1.5px] outline-offset-1 outline-white" : ""}`} style={{ zIndex: 3 - i, ...(l.id === lit ? { outline: `1.5px solid ${look?.colour(l.id) ?? LEADER}`, outlineOffset: 1 } : {}) }}>
                     <Avatar id={l.id} name={l.name} size={20} />
                   </span>
                 ))}

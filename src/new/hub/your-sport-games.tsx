@@ -46,6 +46,9 @@ export function YourSportGames({ home }: { home: Home }) {
   );
 }
 
+/** The live dot goes only beside words that say a game is on, never beside a tally (red reads as a loss: the main session). */
+const ON_WORDS = /under way|on now|winning|losing|^tied at/i;
+
 function LeagueRows({ league, art }: { league: string; art: string | null }) {
   // Asked once the page is on screen (ui/loaded.tsx): the league's results are the hub's slowest read, and these rows sit under the
   // strip, so they come in after the page rather than hold it (BACKLOG 475).
@@ -71,7 +74,9 @@ function LeagueRows({ league, art }: { league: string; art: string | null }) {
     const g = res.byId.get(event);
     const title = g && g.sides.length === 2 ? `${g.sides.find((s) => !s.home)?.short ?? g.sides[0].short} at ${g.sides.find((s) => s.home)?.short ?? g.sides[1].short}` : xs[0].name;
     const words = xs.map((x) => glance.get(x.r.leagueId)).filter((w): w is SportGlance => !!w);
-    return { event, title, ids: xs.map((x) => x.r.leagueId), words: matchupWords(words), live: !!g && !g.final && !!g.at && Date.parse(g.at) <= now && !xs[0].held };
+    // Under a final, a pick still to settle (a stat, a leader) says so, never "to go" (the main session: what's to go after FINAL?).
+    const said = g?.final ? matchupWords(words).replace(/ · (\d+) to go$/, " · $1 settling") : matchupWords(words);
+    return { event, title, ids: xs.map((x) => x.r.leagueId), words: said, live: !!g && !g.final && !!g.at && Date.parse(g.at) <= now && !xs[0].held };
   });
   return (
     <section data-your-sport-games={league} aria-label="Your games" className="mx-4 mt-2 overflow-hidden rounded-[4px] bg-card">
@@ -82,7 +87,7 @@ function LeagueRows({ league, art }: { league: string; art: string | null }) {
           <span className="min-w-0 flex-1">
             <b className="block truncate text-[15px] font-semibold">{m.title}</b>
             <small className={`block truncate text-[13px] ${/hidden$/.test(m.words) ? "text-muted-foreground" : "text-foreground"}`}>
-              {m.live && <i aria-hidden className="mr-1.5 inline-block size-[7px] rounded-full bg-live align-middle" />}
+              {m.live && ON_WORDS.test(m.words) && <i aria-hidden className="mr-1.5 inline-block size-[7px] rounded-full bg-live align-middle" />}
               {m.words}
             </small>
           </span>
@@ -112,7 +117,7 @@ function LeagueRows({ league, art }: { league: string; art: string | null }) {
             <span className="min-w-0 flex-1">
               <b className="block truncate text-[15px] font-semibold">{x.name}</b>
               <small className={`block truncate text-[13px] ${won ? "font-semibold text-good" : x.held ? "text-muted-foreground" : "text-foreground"}`}>
-                {!x.r.over && !x.held && <i aria-hidden className="mr-1.5 inline-block size-[7px] rounded-full bg-live align-middle" />}
+                {!x.r.over && !x.held && ON_WORDS.test(words) && <i aria-hidden className="mr-1.5 inline-block size-[7px] rounded-full bg-live align-middle" />}
                 {words}
               </small>
             </span>

@@ -2242,6 +2242,17 @@ matchup (it says "under way" today); (f) the watch along frame (the shots script
 WR, 2 RB, 1 TE, 1."); S4 categories and roto, S5 squares, S6 to S9; (h) the league's mark for a season league's row before its draft (it
 keeps the stadium art); (i) the user's three choices in l6-glance-first-view.md (no place while anything's hidden, "hidden" as the glance
 word ahead of BACKLOG 556, "up 4" without "points"). [L · sports lane]
+**Part 2 (2026-12-20, e92b9ae9 on):** built the race graph (src/new/sports/race-chart.tsx, lib/sports/race.ts; l6-graph-shape.md) on the
+Pick'em page and a sport's season page; (c) the Pick'em page while held (Standings says who's in, "7 picked" each); one name a game
+(play-name.ts `sportsGameName` on Home's rows, the league's Games tab, the results read); the main session's picks on (i) ("hidden" on
+the pages too, "game score hidden"); Home's sports rows with logos or the league's art; (h) in part (a season league before its draft
+off Home's rows). Left, in order: **the type pass** (lane 1's roles in DESIGN.md, not on `redesign` yet: merge, then every sports
+screen); (a) the bell and push; (b) Show in a held row's slot; (d) the states and a world variant, with the fixture's kickoffs at real
+slots (1:00, 4:25, 8:20 PM: "next locks Tue 7:43 AM" today); (e); (f); **the season graph on a real render** (needs a season with
+weeks played: S3's world; unit-tested only); **a week's place mid-week on glances** (the results read has no seats until the engine
+scores the whole week, so Home says "0 of 2 right" where the page says 4th: count right picks over the viewer's shown finals for each
+seat on the server); the show side's `YourSeason` draws yours in your colour, the race graph white (the main session's to raise); then
+(g) S3 to S9.
 
 **558. ✅ Built 2026-12-19 (the redesign lane, session 9: docs/design-round/join-shape.md, join-cold-read.md; JoinStart in join-game.tsx, in place on the game's page, Undo whole). A show game's join sheet, redone** (piece 3's verdict, the main session's catch, 2026-12-19). Joining a show game from Games
 opens src/new/couch/join-game.tsx's sheet on top of Games (a sheet on a sheet loses the way back), a sentence on each choice and a
