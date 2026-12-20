@@ -55,6 +55,9 @@ still can't start a sports game.
   (football and soccer 48, baseball, basketball and hockey 24) after its last game's start (sports/pace.ts `paceFloor`; it also
   counts as watched once the next week starts: `pace.by`). The per-player honour window it once also set (`ep.honourShut`,
   `LineupMove.honour`) went with rule 2.
+- **A whole team's weeks are the engine's count** (lane 6 part 20): best ball's best n, or a draft where everyone counts, has no lineup,
+  so week-view.ts `statWeeksOf` reads `ActiveRosterLogic.episodeScore` (`started` who counted, `bench` who missed), never
+  `lineupFor` (empty: every point read "On bench"). The week's push tells such a game too (results.ts `week`).
 - **A seat behind is told its week** (game-pushes.ts `tellWeek`): its read is the whole game's, always held, its bell turned into
   the result once its season mark passes the week (the notice's `spoils`), not by `safe.events` (showing a game isn't its reveal).
 - **The sheet's lock words come from the server**: `LineupMove.sportLock` is `kickoff` or `results`. Don't infer them from

@@ -3526,6 +3526,22 @@ From [l1-views-shape.md](l1-views-shape.md) §3 to §6; decided in the session l
   Locked at kickoff" said twice, "Wk" a code (and the change list's "Wk 9's lineups locked"); race-chart's floor number not rendered
   (no bank season on this machine: the E3 `bank` base was never run here).
 
+## 2026-12-20 · Lane 6 (sports), part 20: S6's best ball, what counted
+
+- Decided in the session (impeccable shape for the table, clarify for the bell's words); frames at 390 on the explorer's world
+  (sports-cats-world.js `--games=bb`, Ann and Bo); the story https://claude.ai/artifact/K1XQ9GVjjDcxwdA2rDHu4Z.
+- **A sport's whole team reads the engine's count**: best ball (count.best) and a draft where everyone counts had their weeks read as a
+  lineup nobody set, so every point sat "On bench" and the season grid was zeros. week-view.ts `statWeeksOf` takes `episodeScore`'s
+  lines: `started` who counted, `bench` who just missed. Unit case in gameplay-explorer-sports.test.js. Cards format 14.
+- **Best ball's Your team**: the heads Counted | Missed (no bench in best ball), a green tick on the face of whoever counted in the latest
+  week (its label "Counted in Wk 4"), "counted 3 of 4" beside the position (the data lover's counted rate), a blank Missed for one who
+  always counted, and Missed never lit (nobody chose it). GameView `best` (ActiveRosterLogic.bestOf) says it's best ball.
+- **The week in the bell for a points game with no matchup**: "Week 4 · You're 2nd" over "Best Ball · your best 9 scored 175.7 · 126.9
+  points behind Ann" (a whole team: "your team scored"); held: "Week 4's result is ready · Best Ball · your result is hidden". The sports
+  result's `week` (results.ts), read by tellWeek.
+- Noticed, left (BACKLOG 590's part 20 note): Home's "All set for Wk 5" for a game with no move (a cross-lane call); the Games row's
+  line cut behind Show all; the bench's "contestant"; a stale card's "Reveal Wk 4".
+
 ## 2026-12-20 · Lane 1, part 5: the game page's lifecycle cards
 
 From [l1-views-shape.md](l1-views-shape.md) §7, its open choices settled in [l1-lifecycle-shape.md](l1-lifecycle-shape.md); decided in
