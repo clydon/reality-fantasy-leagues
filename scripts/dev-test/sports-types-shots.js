@@ -16,9 +16,15 @@
 //   node scripts/dev-test/sports-types-shots.js --label=before|after [--who=alex,casey] [--views=home,games,...]
 //        [--world=.ui-atlas/redesign-map/world.json] [--out=.ui-atlas/stories/game-types-sports] [--width=390]
 //
+// A taped season instead (lane 6 part 3: a season league with weeks played): --run=<an E3 run> reads .ui-atlas/e2e/play/<run>/run.json
+// (loaded with `e2e-play.js explore --mark=<checkpoint> --base=nfl ...`, the app reading the tape: SPORTS_TAPE_URL), --who= its seats'
+// labels or usernames (Tinkerer,Fan), and the views season and season-lit (its race graph, a row tapped):
+//   node scripts/dev-test/sports-types-shots.js --run=nfl-couch-own --label=season-mid --who=Tinkerer,Fan --views=season,season-lit
+//
 // Needs redesign-map-world.js up (its stand-in ESPN running: the browser carries its x-gys-sports header) and the app at BASE (the
 // lane's). Reads only: it taps open a sheet or a fold and never makes a move. zt people only; frames are private (.ui-atlas is
 // ignored), never committed.
+/* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the rest of the test bank */
 require("dotenv").config({ path: ".env.local", quiet: true });
 const fs = require("fs");
 const path = require("path");
@@ -29,7 +35,13 @@ const LABEL = arg("label", "before");
 const WHO = arg("who", "alex").split(",");
 const WIDTH = Number(arg("width", 390));
 const OUT = arg("out", ".ui-atlas/stories/game-types-sports");
-const WORLD = JSON.parse(fs.readFileSync(arg("world", ".ui-atlas/redesign-map/world.json"), "utf8"));
+const RUN = arg("run", "");
+const RUNJ = RUN ? JSON.parse(fs.readFileSync(path.join(".ui-atlas/e2e/play", RUN, "run.json"), "utf8")) : null;
+const WORLD = RUNJ
+  ? { password: "zt-pass-12345", games: { season: { seasonId: RUNJ.season.seasonId, leagueId: RUNJ.leagueId } }, events: {} }
+  : JSON.parse(fs.readFileSync(arg("world", ".ui-atlas/redesign-map/world.json"), "utf8"));
+/** A seat's sign-in: a run's seat by its label or username, else the redesign world's zt_nd_<who>. */
+const userOf = (who) => (RUNJ ? (RUNJ.seats.find((x) => x.label === who || x.username === who) || {}).username || who : `zt_nd_${who}`);
 const LEAGUE = arg("league", "football/zt-scf");
 const settle = (p, ms) => p.waitForTimeout(ms);
 
@@ -62,6 +74,15 @@ const firstView = (p) =>
   });
 
 const game = (k) => WORLD.games[k];
+/** The season's card (its heading, the race graph, the grid) scrolled to the top of the phone's view. */
+const toRace = (p) =>
+  p.evaluate(() => {
+    const el = document.querySelector("[data-season-race]")?.closest("section") ?? document.querySelector("[data-race]");
+    if (!el) return false;
+    el.scrollIntoView({ block: "start", behavior: "instant" });
+    window.scrollBy({ top: -76, behavior: "instant" });
+    return true;
+  });
 const page = (k) => (game(k) ? `/show/${game(k).seasonId}/game/${game(k).leagueId}` : null);
 const matchup = (e) => `/league/${LEAGUE}/game/${WORLD.events[e]}`;
 
@@ -75,6 +96,17 @@ const STEPS = {
   schedule: { whole: true, go: (p) => goto(p, `/league/${LEAGUE}/schedule`) },
   "page-S1": { whole: true, go: (p) => (page("week") ? goto(p, page("week")) : "none") },
   "page-S3": { whole: true, go: (p) => (page("season") ? goto(p, page("season")) : "none") },
+  // A season's page scrolled to its race graph, and with a row tapped (its person's line lit).
+  season: { whole: true, go: async (p) => (await goto(p, page("season")), (await toRace(p)) ? settle(p, 600) : "none") },
+  "season-lit": {
+    go: async (p) => {
+      await goto(p, page("season"));
+      const row = p.locator("[data-race-end]:not([data-race-end=you])").first();
+      if (!(await tap(row))) return "none";
+      await toRace(p);
+      await settle(p, 800);
+    },
+  },
   // The race graph with a standings row tapped (lane 6 part 2): its person's line lit in their colour; the standings in view.
   "page-S1-lit": {
     go: async (p) => {
@@ -108,7 +140,10 @@ const STEPS = {
   for (const who of WHO) {
     const dir = path.join(OUT, LABEL, who);
     fs.mkdirSync(dir, { recursive: true });
-    const { page: p, close } = await open({ user: `zt_nd_${who}`, pass: WORLD.password, width: WIDTH, height: 844, headers: WORLD.headers });
+    const { page: p, close } = await open({ user: userOf(who), pass: WORLD.password, width: WIDTH, height: 844, headers: WORLD.headers });
+    if (RUNJ) await p.addInitScript((c) => localStorage.setItem("gys.couch", c), RUNJ.couchId);
+    // next dev's badge isn't the app's: kept out of the frames.
+    await p.addInitScript(() => document.addEventListener("DOMContentLoaded", () => document.head.append(Object.assign(document.createElement("style"), { textContent: "nextjs-portal{display:none!important}" }))));
     try {
       for (const v of views) {
         const step = STEPS[v];

@@ -5,8 +5,10 @@
 // one white line read first, the field faded behind it in one solid grey, the leader a step stronger, each line ending in that person's
 // face and total (ties share a label; labels pushed apart: lib/sports/race.ts spreadLabels). A row of the standings beneath lights a
 // person's line in their colour (`lit`). From 9 people the field is a band. Drawn only from what the viewer has seen: the caller
-// gives it nothing while anything it rests on is hidden.
-import { useEffect, useRef, useState } from "react";
+// gives it nothing while anything it rests on is hidden. Part 3 (the main session's notes on part 2): the floor drawn 6 px under the
+// data, so a line on 0 never reads as the axis; a step may be labelled by any node (a Pick'em's two logos a game); `RaceSwatch` ties a
+// row elsewhere on the page to its line. The canonical race graph: the show side's season graph is to take it (src/new/show).
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { leadersOf, spreadLabels, type Race } from "@/lib/sports/race";
 import { Avatar } from "../ui/bars";
 import { useLookOrNull } from "../show/people-look";
@@ -14,12 +16,35 @@ import { useLookOrNull } from "../show/people-look";
 const PLOT_H = 120;
 const PAD = 8;
 const PITCH = 22;
-const FIELD = "color-mix(in oklab, var(--muted-foreground) 32%, var(--background))";
-const FIELD_DIM = "color-mix(in oklab, var(--muted-foreground) 20%, var(--background))";
-const LEADER = "#6b778f";
+// The ground it sits on: the page by default, a card when it sits in one (--race-ground), so the field mixes into what is behind it.
+const GROUND = "var(--race-ground, var(--background))";
+const FIELD = `color-mix(in oklab, var(--muted-foreground) 32%, ${GROUND})`;
+const FIELD_DIM = `color-mix(in oklab, var(--muted-foreground) 20%, ${GROUND})`;
+const LEADER = "var(--edge)";
 const BAND_FROM = 9;
 
 const num = (n: number) => (Math.round(n * 10) / 10).toLocaleString("en-US");
+
+/** Each line's stroke as the graph draws it: yours white, the lit in their colour, the leader a step up from the field (no second
+ *  step when you lead), the field dimmer while one is lit; past 8 people a field line isn't drawn (it's the band). */
+export function raceTone(race: Race, lit: string | null, colour: (id: string) => string | undefined) {
+  const you = race.lines.find((l) => l.you) ?? null;
+  const leaders = leadersOf(race);
+  const youLead = !!you && leaders.has(you.id);
+  const leaderIds = youLead ? new Set<string>() : new Set([...leaders].slice(0, 2));
+  const band = race.lines.length >= BAND_FROM;
+  return (id: string): { stroke: string; width: number; drawn: boolean } => {
+    if (you && id === you.id) return { stroke: "#fff", width: 2.5, drawn: true };
+    if (id === lit) return { stroke: colour(id) ?? LEADER, width: 2, drawn: true };
+    if (leaderIds.has(id)) return { stroke: lit ? FIELD_DIM : LEADER, width: 2, drawn: true };
+    return { stroke: lit ? FIELD_DIM : FIELD, width: 2, drawn: !band };
+  };
+}
+
+/** A row's 14 px piece of its person's line (the main session, part 2's check: rows didn't say they light a line). */
+export function RaceSwatch({ tone }: { tone: { stroke: string; width: number; drawn: boolean } }) {
+  return <span aria-hidden data-race-swatch className="block h-0 w-3.5 rounded-full transition-[border-color] duration-150 motion-reduce:transition-none" style={{ borderTop: `${tone.width}px solid ${tone.drawn ? tone.stroke : "transparent"}` }} />;
+}
 
 /** The graph's sentence, for its accessible name and the tests: "You're 2nd with 4, 1 behind Jordan." */
 export function raceSentence(race: Race, unit: string): string {
@@ -50,8 +75,8 @@ export function RaceChart({ race, caption, unit, top, xLabels, lit, onLit }: {
   unit: string;
   /** The y top (a Pick'em's finals seen: the top line is every pick right); else the highest total. */
   top?: number;
-  /** A label under some steps (index 1..n; the start is 0), null elsewhere. */
-  xLabels: (string | null)[];
+  /** A label under some steps (index 1..n; the start is 0), null elsewhere: words (11 px caps), or any node (a game's logos). */
+  xLabels: (ReactNode | null)[];
   lit: string | null;
   onLit: (id: string | null) => void;
 }) {
@@ -73,6 +98,10 @@ export function RaceChart({ race, caption, unit, top, xLabels, lit, onLit }: {
   const yTop = Math.max(1, top ?? big);
   const x = (i: number) => 2 + (i * (pw - 6)) / Math.max(1, n);
   const y = (v: number) => PAD + (1 - v / yTop) * (PLOT_H - PAD * 2);
+  // The floor, 6 px under 0 (the check: a line along 0 read as the axis); the top's gridline carries the scale's one number.
+  const floor = y(0) + 6;
+  const nodes = xLabels.some((s) => s !== null && typeof s !== "string");
+  const xH = nodes ? 30 : 16;
 
   const you = race.lines.find((l) => l.you) ?? null;
   const leaders = leadersOf(race);
@@ -83,7 +112,8 @@ export function RaceChart({ race, caption, unit, top, xLabels, lit, onLit }: {
   // Who gets a line: everyone (the field), or past 8 people yours, the leader (two at most) and the lit.
   const leaderIds = youLead ? new Set<string>() : new Set([...leaders].slice(0, 2));
   const drawn = levelAll ? [] : band ? others.filter((l) => leaderIds.has(l.id) || l.id === lit) : others;
-  const tone = (id: string) => (id === lit ? (look?.colour(id) ?? LEADER) : lit ? FIELD_DIM : leaderIds.has(id) ? LEADER : FIELD);
+  const toneOf = raceTone(race, lit, (id) => look?.colour(id));
+  const tone = (id: string) => toneOf(id).stroke;
   const order = [...drawn].sort((a, b) => Number(a.id === lit) - Number(b.id === lit) || Number(leaderIds.has(a.id)) - Number(leaderIds.has(b.id)));
   // Lines level at a point are spread 3.5 px apart there (the main session's note: two people tied all the way read as one line under
   // two faces), yours kept exact, so two who took one path show as two lines; the start, where everyone is 0, stays one point.
@@ -131,27 +161,24 @@ export function RaceChart({ race, caption, unit, top, xLabels, lit, onLit }: {
         {caption}
         {levelAll && " · everyone level"}
       </figcaption>
-      <div ref={box} className="relative" style={{ height: PLOT_H + 16 }}>
+      <div ref={box} className="relative" style={{ height: PLOT_H + xH }}>
         <svg role="img" aria-label={sentence} width={pw} height={PLOT_H} className="absolute left-0 top-0 overflow-visible" onClick={() => lit && onLit(null)}>
-          {[0, yTop].map((v) => (
-            <g key={v}>
-              {v !== 0 && <line x1={0} x2={pw} y1={y(v)} y2={y(v)} stroke="#212839" strokeWidth={1} />}
-              <text x={0} y={y(v) - 3} className="type-num fill-muted-foreground" fontSize={11}>
-                {num(v)}
-              </text>
-            </g>
-          ))}
+          <line x1={0} x2={pw} y1={floor} y2={floor} stroke="var(--border)" strokeWidth={1} />
+          <line x1={0} x2={pw} y1={y(yTop)} y2={y(yTop)} stroke="var(--border)" strokeWidth={1} />
+          <text x={0} y={y(yTop) - 3} className="type-num fill-muted-foreground" fontSize={11}>
+            {num(yTop)}
+          </text>
           {bandPath && <path d={bandPath} fill="var(--muted-foreground)" fillOpacity={0.1} />}
           {order.map((l) => (
             <g key={l.id} data-race-line={l.id} data-race-tone={l.id === lit ? "lit" : leaderIds.has(l.id) ? "leader" : "field"}>
-              {l.id === lit && <path d={path(l)} fill="none" stroke="var(--background)" strokeWidth={4} strokeLinejoin="round" strokeLinecap="round" />}
+              {l.id === lit && <path d={path(l)} fill="none" stroke={GROUND} strokeWidth={4} strokeLinejoin="round" strokeLinecap="round" />}
               <path d={path(l)} fill="none" stroke={tone(l.id)} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" pathLength={1} className="race-draw transition-[stroke] duration-150 motion-reduce:transition-none" />
               <circle cx={x(n)} cy={y(l.totals.at(-1) ?? 0) + nudge(l.id, n)} r={2} fill={tone(l.id)} />
             </g>
           ))}
           {you && (
             <g data-race-line="you">
-              <path d={path(you)} fill="none" stroke="var(--background)" strokeWidth={5} strokeLinejoin="round" strokeLinecap="round" />
+              <path d={path(you)} fill="none" stroke={GROUND} strokeWidth={5} strokeLinejoin="round" strokeLinecap="round" />
               <path d={path(you)} fill="none" stroke="#fff" strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" pathLength={1} className="race-draw race-draw-late" />
               <circle cx={x(n)} cy={y(mine)} r={2.5} fill="#fff" />
             </g>
@@ -189,11 +216,15 @@ export function RaceChart({ race, caption, unit, top, xLabels, lit, onLit }: {
         })}
         {/* The steps' labels: a few, 11 px caps, the ones the caller named. */}
         {xLabels.map((s, i) =>
-          s ? (
+          s === null ? null : typeof s === "string" ? (
             <span key={i} aria-hidden className="absolute text-[11px] font-bold uppercase tracking-[0.06em] text-muted-foreground" style={{ top: PLOT_H + 2, left: x(i + 1), transform: i + 1 === n ? "translateX(-100%)" : "translateX(-50%)" }}>
               {s}
             </span>
-          ) : null
+          ) : (
+            <span key={i} aria-hidden className="absolute" style={{ top: PLOT_H + 2, left: x(i + 1), transform: "translateX(-50%)" }}>
+              {s}
+            </span>
+          )
         )}
       </div>
     </figure>

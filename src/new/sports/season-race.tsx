@@ -14,7 +14,7 @@ export function SeasonRace({ wg }: { wg: GameView }) {
   const r = seasonRaceOf({ episodes: wg.plays.episodes, rows: wg.plays.rows, table: wg.table, you: wg.you?.playerId ?? null });
   if (!r) return null;
   return (
-    <div data-season-race className="mx-4 mt-4">
+    <div data-season-race className="-mt-2 mb-4" style={{ ["--race-ground" as string]: "var(--card)" }}>
       <RaceChart race={r.race} caption={r.h2h ? "Wins, week by week" : r.race.lines.length === 1 ? "Your points, week by week" : "Points, week by week"} unit={r.h2h ? "Wins" : "Points"} top={r.top} xLabels={r.labels} lit={lit} onLit={setLit} />
     </div>
   );

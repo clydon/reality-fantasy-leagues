@@ -572,9 +572,8 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
       {wg.over && wg.to !== null && <AgainRow show={show} g={wg} />}
       {/* One game between two: the card above is the whole of it, so no grid of one column. Round 3: nor a one-episode game once it's
           over (its card says how it ended). */}
-      {/* Lane 6 part 2: a sport's season race week by week, yours white over the field (sports/season-race.tsx). */}
-      {sportLeague && !oneGame(wg) && <SeasonRace wg={wg} />}
-      {!(oneGame(wg) && wg.plays.kind === "result" && wg.players <= 2) && !(oneGame(wg) && wg.over) && <SeasonGrid g={wg} m={wm} words={show.words} due={!!wmove?.due} drill={drill} held={heldWords} />}
+      {/* Lane 6: a sport's season race week by week, yours white over the field, inside the season's card (sports/season-race.tsx). */}
+      {!(oneGame(wg) && wg.plays.kind === "result" && wg.players <= 2) && !(oneGame(wg) && wg.over) && <SeasonGrid g={wg} m={wm} words={show.words} due={!!wmove?.due} drill={drill} held={heldWords} chart={sportLeague && !oneGame(wg) ? <SeasonRace wg={wg} /> : null} />}
       {wg.bot && <AgainstTheBot g={wg} />}
       {(m.hero.lives || m.hero.notes.length > 0) && <Notes hero={m.hero} />}
       {wg.you && wg.you.team.length > 0 ? (

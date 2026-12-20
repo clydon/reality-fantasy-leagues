@@ -167,6 +167,12 @@ export interface SportPart {
 /** One game's result at the seat and mark `h` reads it at, from its view there (`g`). */
 export async function sportPart(h: { leagueId: string; state: LeagueState; playerId: string; mark: number | null; answers?: AnswerRow[] }, g: GameView): Promise<SportPart> {
   const picks: SportPart["picks"] = [];
+  // A week's right picks so far, a seat each (lane 6 part 3): the engine scores a week's Pick'em only once every game of it is final,
+  // so mid-week its table is all 0 and Home said "0 of 2 right" where the page said 4th. Counted game by game over the week's settled
+  // finals, the page's own count (slate-standings.ts tally). The glance shows a place only while nothing begun is hidden from you
+  // (game-glance.ts), so a place from every final is the place from the finals you've shown.
+  const weekRight = new Map<string, number>();
+  let weekSettled = 0;
   const asks = keepsAnswers(h.state) && !!StateLogic.piecesOf(h.state).hasQuestions;
   if (asks && h.playerId) {
     const w = await walked({ leagueId: h.leagueId, state: h.state, playerId: h.playerId, mark: h.mark, rows: h.answers });
@@ -182,6 +188,16 @@ export async function sportPart(h: { leagueId: string; state: LeagueState; playe
       const lineOf = (x: Verdict | undefined) => (x && "line" in x && typeof x.line === "number" ? x.line : typeof (q as { line?: unknown }).line === "number" ? ((q as { line?: number }).line as number) : null);
       // A question about each game: one pick a game, each graded alone (its own verdict, the rest of the week's left out).
       if (q.each === "game" && isObj(a.answer)) {
+        const weekEach = v?.state === "known" ? v.each : v?.state === "waiting" ? v.live?.each : undefined;
+        if (v?.state !== "known" && isObj(weekEach)) {
+          for (const [event, ev] of Object.entries(weekEach)) {
+            const own = ev as Verdict | undefined;
+            if (!own || own.state !== "known") continue;
+            weekSettled++;
+            const one: Verdict = { state: "known", right: [], each: { [event]: own } } as Verdict;
+            for (const r of list) if (isObj(r.answer) && r.answer[event] != null && Spec.isRight(q, one, r, list, w.facts)) weekRight.set(r.playerId, (weekRight.get(r.playerId) ?? 0) + 1);
+          }
+        }
         for (const [event, pick] of Object.entries(a.answer)) {
           // The week's verdict once every game of it is final; until then each game settled so far is in its `live.each` (a game on
           // now is there too, still waiting).
@@ -199,17 +215,30 @@ export async function sportPart(h: { leagueId: string; state: LeagueState; playe
       picks.push({ q: q.id, answer: q.answer, event: null, mine: it, name: q.answer === "person" && it ? (cast.get(it) ?? null) : null, line: lineOf(v), outcome, points, episode: a.episode });
     }
   }
-  const top = g.table.filter((r) => r.place === 1);
   const scored = g.table.some((r) => r.total !== 0);
+  // Mid-week (nothing scored by the engine yet, a final settled): the table as the page counts it, places shared on a tie.
+  const table = !scored && weekSettled > 0 && g.players > 1
+    ? g.table.map((r) => {
+        const points = weekRight.get(r.playerId) ?? 0;
+        return { ...r, total: points, place: 1 + g.table.filter((o) => (weekRight.get(o.playerId) ?? 0) > points).length };
+      })
+    : null;
+  if (table) return partOf(h, g, table, picks, asks, true);
+  return partOf(h, g, g.table, picks, asks, scored);
+}
+
+function partOf(h: { state: LeagueState }, g: GameView, table: GameView["table"], picks: SportPart["picks"], asks: boolean, scored: boolean): SportPart {
+  const top = table.filter((r) => r.place === 1);
+  const you = table.find((r) => r.you) ?? null;
   return {
     from: StateLogic.startEpisode(h.state) ?? 1,
     to: StateLogic.endEpisode(h.state) ?? null,
     over: g.over,
     players: g.players,
-    you: { points: g.you?.total ?? 0, place: g.players > 1 && scored ? (g.you?.place ?? null) : null, rank: g.players > 1 && scored ? (g.you?.rank ?? null) : null },
+    you: { points: you?.total ?? 0, place: g.players > 1 && scored ? (you?.place ?? null) : null, rank: g.players > 1 && scored && you ? (table === g.table ? (g.you?.rank ?? null) : `${table.filter((r) => r.place === you.place).length > 1 ? "T" : ""}${you.place}`) : null },
     winners: g.players > 1 && scored ? top.map((r) => ({ id: r.userId ?? r.playerId, name: r.name, you: r.you, bot: !!r.bot, seat: r.playerId })) : [],
-    seats: g.players > 1 && scored ? [...g.table].sort((a, b) => a.place - b.place).slice(0, 30).map((r) => ({ name: r.name, points: r.total, place: r.place, you: !!r.you })) : [],
-    level: g.players > 1 && scored && top.length === g.table.length,
+    seats: g.players > 1 && scored ? [...table].sort((a, b) => a.place - b.place).slice(0, 30).map((r) => ({ name: r.name, points: r.total, place: r.place, you: !!r.you })) : [],
+    level: g.players > 1 && scored && top.length === table.length,
     picks,
     asks,
   };

@@ -18,7 +18,7 @@ import { answersApi, couches, gameAdmin, useAfterAnswers, useAfterCouch, useCouc
 import { Btn } from "../ui/parts";
 import { chanceFromLine, outlook, tally, type Outlook, type SlateGame, type SlatePerson } from "@/lib/sports/slate-standings";
 import { pickemRace, type Race } from "@/lib/sports/race";
-import { RaceChart } from "./race-chart";
+import { RaceChart, RaceSwatch, raceTone } from "./race-chart";
 import { favoriteOf } from "@/lib/sports/week-pick";
 import { useNav } from "../nav";
 import { paths } from "../routes";
@@ -277,12 +277,20 @@ export function SlatePage({ seasonId, leagueId, episode, q, inGame, weekLabel, c
   // The race game by game (lane 6 part 2, l6-graph-shape.md): the finals seen, in start order, from the 2nd on; nothing while any is
   // hidden (a graph of the seen games alone would rewrite itself on Show).
   const race = pickemRace(people, slateGames, (id) => id);
-  const raceDays = race.steps.map((id) => {
-    const at = games.find((g) => g.id === id)?.startsAt;
-    return at ? new Date(at).toLocaleDateString("en-US", { weekday: "short" }) : "";
+  // Each step is a game: its two logos under it, away over home, the loser faded (the main session, part 2: "Final 1 ... 2" told
+  // nobody which game moved them). A tie or a called-off game keeps both.
+  const raceLabels = race.steps.map((id) => {
+    const w = listed.get(id);
+    const won = slateGames.find((g) => g.id === id)?.result ?? null;
+    if (!w) return null;
+    return (
+      <span key={id} className="flex flex-col items-center gap-0.5" title={w.sides.map((x) => x.short).join(" at ")}>
+        {w.sides.map((x) => (
+          <TeamMark key={x.id} abbr={x.abbreviation} color={x.color} size="xs" team={`team:${w.league}:${x.id}`} className={`!size-3 !rounded-[2px] !text-[0px] ${won && won !== "void" && won !== x.id ? "opacity-40" : ""}`} />
+        ))}
+      </span>
+    );
   });
-  const oneDay = new Set(raceDays).size <= 1;
-  const raceLabels = raceDays.map((d, i) => (oneDay ? (i === 0 ? "Final 1" : i === raceDays.length - 1 ? String(i + 1) : null) : i === 0 || d !== raceDays[i - 1] ? d : null));
   const graph = heldGames.length === 0 && people.length > 1 && race.steps.length >= 2 ? { race, labels: raceLabels, top: race.steps.length } : null;
   const pickedOf = (id: string) => games.filter((g) => people.find((p) => p.id === id)?.picks[g.id]).length;
   const allIn = people.every((p) => pickedOf(p.id) === games.length);
@@ -407,11 +415,12 @@ export function SlatePage({ seasonId, leagueId, episode, q, inGame, weekLabel, c
 /** The standings: what must happen for you to win, the race game by game (yours white, the field faded: RaceChart), then a row a
  *  person (this week's points so far, a bar each; a row lights its person's line). While any result is hidden, who's in and how many
  *  each picked: no places, no zeros (l6-glance-spec.md, BACKLOG 590 (c)). */
-function Standings({ table, look, finals, listed, games, graph, held, pickedOf, allIn }: { table: ReturnType<typeof tally>; look: Outlook | null; finals: number; total: number; listed: Map<string, WeekGame>; games: QGame[]; graph: { race: Race; labels: (string | null)[]; top: number } | null; held: boolean; pickedOf: (id: string) => number; allIn: boolean }) {
+function Standings({ table, look, finals, listed, games, graph, held, pickedOf, allIn }: { table: ReturnType<typeof tally>; look: Outlook | null; finals: number; total: number; listed: Map<string, WeekGame>; games: QGame[]; graph: { race: Race; labels: (React.ReactNode | null)[]; top: number } | null; held: boolean; pickedOf: (id: string) => number; allIn: boolean }) {
   const top = Math.max(1, ...table.map((r) => r.points));
   const shown = table.length > 8 ? [...table.slice(0, 5), ...table.slice(5).filter((r) => r.you)] : table;
   const [lit, setLit] = useState<string | null>(null);
   const lookOf = useLookOrNull();
+  const toneOf = graph ? raceTone(graph.race, lit, (id) => lookOf?.colour(id)) : null;
   if (held) {
     // Who's in, you first then by name: nothing here is built from a result.
     const inOrder = [...table].sort((a, b) => Number(b.you) - Number(a.you) || a.name.localeCompare(b.name));
@@ -426,7 +435,7 @@ function Standings({ table, look, finals, listed, games, graph, held, pickedOf, 
               <span className={`rounded-[3px] ${r.you ? "outline-[1.5px] outline-offset-1 outline-white" : ""}`}>
                 <Avatar id={r.id} name={r.name} size={24} />
               </span>
-              <span className={`min-w-0 flex-1 truncate text-[15px] ${r.you ? "font-bold uppercase tracking-[0.04em]" : "font-semibold"}`}>{r.name}</span>
+              <span className={`min-w-0 flex-1 truncate text-[15px] ${r.you ? "font-bold" : "font-semibold"}`}>{r.name}</span>
               {!allIn && <span className="text-[14px] text-muted-foreground">{pickedOf(r.id)} of {games.length}</span>}
             </li>
           ))}
@@ -449,13 +458,14 @@ function Standings({ table, look, finals, listed, games, graph, held, pickedOf, 
               aria-pressed={graph && !r.you ? lit === r.id : undefined}
               aria-label={graph && !r.you ? `Show ${r.name}'s line` : undefined}
               onClick={() => setLit((x) => (r.you || x === r.id ? null : r.id))}
-              className="nd-press grid min-h-11 w-full grid-cols-[34px_24px_minmax(0,72px)_1fr_auto] items-center gap-2 rounded-[3px] py-1 pr-2 text-left disabled:cursor-default"
+              className={`nd-press grid min-h-11 w-full ${toneOf ? "grid-cols-[34px_14px_24px_minmax(0,72px)_1fr_auto]" : "grid-cols-[34px_24px_minmax(0,72px)_1fr_auto]"} items-center gap-2 rounded-[3px] py-1 pr-2 text-left disabled:cursor-default`}
             >
             <span className="type-num text-right text-[18px] text-muted-foreground">{ordinalPlace(r.place)}</span>
+            {toneOf && <RaceSwatch tone={toneOf(r.id)} />}
             <span className={`rounded-[3px] ${r.you ? "outline-[1.5px] outline-offset-1 outline-white" : ""}`}>
               <Avatar id={r.id} name={r.name} size={24} />
             </span>
-            <span className={`truncate text-[15px] ${r.you ? "font-bold uppercase tracking-[0.04em]" : "font-semibold"}`}>{r.name}</span>
+            <span className={`truncate text-[15px] ${r.you ? "font-bold" : "font-semibold"}`}>{r.name}</span>
             <span className={`h-2.5 overflow-hidden rounded-[2px] bg-secondary ${graph ? "invisible" : ""}`} aria-hidden>
               <span className={`block h-full origin-left transition-transform duration-500 ease-out motion-reduce:transition-none [clip-path:polygon(0_0,100%_0,calc(100%-4px)_100%,0_100%)] ${r.you ? "bg-white" : lit === r.id ? "" : "bg-muted-foreground/70"}`} style={{ transform: `scaleX(${r.points / top})`, ...(lit === r.id && !r.you ? { background: lookOf?.colour(r.id) } : {}) }} />
             </span>

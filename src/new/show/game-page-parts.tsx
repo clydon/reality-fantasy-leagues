@@ -551,7 +551,7 @@ function provisionalKey(g: GameView, words: ShowData["words"]): string | null {
 
 /** The league's table as the season grid, framed in its panel (the user's pick, C): a row a person, a column an episode, a square by
  *  kind, the next episode only Set, Due or –; your row lit; every name, square and episode a door. */
-export function SeasonGrid({ g, m, words, due, drill, tiles = false, onPerson, held = null }: { g: GameView; m: PageModel; words: ShowData["words"]; due: boolean; drill: DrillState; tiles?: boolean; onPerson?: (playerId: string) => void; held?: string | null }) {
+export function SeasonGrid({ g, m, words, due, drill, tiles = false, onPerson, held = null, chart = null }: { g: GameView; m: PageModel; words: ShowData["words"]; due: boolean; drill: DrillState; tiles?: boolean; onPerson?: (playerId: string) => void; held?: string | null; chart?: ReactNode }) {
   // `tiles`: the league page's repaint (round 1's "the season grid's repaint", the mock's sgrid): a tile a square, the night's best in
   // bone, the latest five in view, your name in the chyron line rather than a lit row, in standings order (the caller's), a name opening
   // you and them (`onPerson`). Today's page keeps its own look.
@@ -618,6 +618,8 @@ export function SeasonGrid({ g, m, words, due, drill, tiles = false, onPerson, h
           <h2 className="type-caption text-[24px]">{g.last != null && g.from === g.last ? "Standings" : "The season"}</h2>
         </div>
       )}
+      {/* A sport's race week by week under the heading, over the grid it draws (lane 6 part 3: sports/season-race.tsx). */}
+      {chart}
       {m.couch.teams && <p className="mb-2 text-[13px] text-muted-foreground">{m.couch.teams}</p>}
       <div ref={box} className="flex">
         {/* The names, pinned. */}
