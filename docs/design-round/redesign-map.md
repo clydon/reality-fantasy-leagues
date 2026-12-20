@@ -209,6 +209,12 @@ need a small pass on that to make sure the look is homogeneous."):
    holders, the race swatch by the total, the check and its batch (one waiver deadline, the bye on its page), the after frames on every
    state, the catalog's letters, the grid republished, lane 2's story https://claude.ai/artifact/7tvBZ5YaA77sjKritG8Xtd.
    **Lane 2 is done**; L3 (drafts and seasons) is next.
+   **Lane 3, part 1** (0faf1b23 and on; decisions.md "Lane 3, part 1"; BACKLOG 579; the round l3-intent.md, -pfd.md, -shape.md): W3
+   Outlast. The draft board kept on Standings and under Final (who drafted best, each pick's points since, the best pick); the race on
+   an Outlast's Standings; one rule sentence ("+2 each time someone goes home"); the season grid's square is the episode's points so a
+   row sums; Scores' "+2 still in · +4 side bets"; the watch along's row your held team ("2 of 3 still in", "Still in", no "+6"); the
+   finale's "Who wins?" on the finale's eve, quiet behind a sooner move; the merge tag; W3 in game-types-world.js carries its draft
+   log and the real game's "Who wins?". Parts 2 and 3: W5, W14, W17, W18, the check, the after frames, the grid, lane 3's story.
    **Lane 2, part 2** (4e2b8471, 7188d3fe; decisions.md "Lane 2, part 2"): head to head on every glance view and the reveal, Your
    season's race, waivers' three questions on the page. Part 3: BACKLOG 577 (d) to (k).
    **Lane 2 (lineups and head to head), part 1** (db54d43f, b8635515; decisions.md "Lane 2, part 1"; BACKLOG 577): the round

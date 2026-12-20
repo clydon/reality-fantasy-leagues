@@ -640,8 +640,19 @@ me" and the reveal screen): 5 fail before (its loading frame among them), all pa
   calls to overturn). tsc, eslint on the touched files, the unit files (96), check-h2h.js, check-reveal-wait.js (pace, airing, steps),
   check-moves-run.js and the walker's g and h pass. No long checks: nothing scores differently (words, screens, a push, read-only
   views of the engine). Noticed and left: scripts/dev-test/e2e-play.js holds a backspace byte too (not this lane's).
-  **First, next session: L3, drafts and seasons** (docs/PLAN-game-types.md's seed; the session loop's hand-off carries the whole
-  prompt).
+  **Session 29, 2026-12-20: lane 3, part 1** (0faf1b23, the finale call's commit and the hand-off; BACKLOG 579 says what's left).
+  The round (design-round/l3-intent.md, -pfd.md, -shape.md) and W3 Outlast: the draft board kept on Standings and under Final
+  (GameView.board from the draft's log; league-moments.tsx KeptBoard: who drafted best, each pick's points since, "Out Ep 5",
+  "Dropped Ep 4", the best pick), the race on an Outlast's Standings, one rule sentence ("+2 each time someone goes home"), the
+  season grid's Outlast square as the episode's points (rows sum), Scores' "+2 still in · +4 side bets", the watch along's row your
+  held team (live-games.ts drops trades: "2 of 3 still in", "Still in"), the finale's "Who wins?" on its eve without a ×2 and quiet
+  behind a sooner move (finaleAhead), the merge tag (GameView.merge), "points" for "pts" on Your team and the recap. W3 in
+  game-types-world.js carries its draft log and the real game's "Who wins?". decisions.md "Lane 3, part 1". tsc, eslint on the
+  touched files, the unit files (125 of 126: the local database's round trip, as noted before), check-h2h.js and the walker's g and
+  h pass. Not run: check-moves-run and check-reveal-wait (Tonight, the strip, the sheets and the reveal untouched). No long checks:
+  nothing scores differently (screens, words and read-only views; the engine untouched).
+  **First, next session: L3, part 2** (BACKLOG 579; the session loop's hand-off carries the whole prompt).
+  **Before that (done): L3, part 1.**
   **Before that (done): L2, part 3** (BACKLOG 577 (d) to (k)).
   **Before that (done): L2, lineups and head to head** (docs/PLAN-game-types.md's seed, plus the user's player-scoring module and the
   waiver pages' three questions: the session loop's hand-off carries the whole prompt).

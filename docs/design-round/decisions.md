@@ -3352,3 +3352,39 @@ and W15 and W20 at mid-season. Decided in the session loop, the user's to overtu
 13. **Left, with who takes each:** BACKLOG 578 (the finale's scenarios as an engine step; objectives' witness; a bye on My team; an
     empty tribe slot's "All set"; the person's sheet's quiet episodes; Standings by the game's rule, the user's; old cards; the
     swatch read as a minus, the user's).
+
+## 2026-12-20 · Lane 3, part 1: Outlast (W3), the draft board kept, one rule, one number
+
+The round (l3-intent.md, l3-pfd.md, l3-shape.md), built and looked at on W3 Couch Cup as alex at mid-season, the final and the end.
+Decided in the session loop, the user's to overturn on lane 3's story:
+
+1. **The draft board lives on Standings, under the season grid** (and under Final at the end, read-only when archived), headed "The
+   draft board", not a fifth tab (four fill 390) and not My team (it would show only yours). A column a seat in draft order, a row a
+   round ("1st", "2nd", "3rd"), each pick's face with what that castaway has earned in this game since, whoever held them (A1: how
+   the pick has done); grey with "Out Ep 5" once gone home, "Dropped Ep 4" where its drafter let it go (a trade or an add/drop; a
+   replacement for one who went home isn't a drop); your column on the chosen lift; each column's sum at its foot; one line "Sam
+   drafted best · 16 points from their picks"; the single best pick (most points, ties to the later pick) named "Best pick" in the
+   good colour. From GameView.board (game-view.ts boardOf: the draft's log, keepers first, a price, a draw; a draft before the log
+   shows its picks "in no particular order"). A heading, not a kicker over one (Impeccable's craft floor bans the eyebrow).
+2. **Outlast's rule is one sentence:** "Each castaway earns a point every time someone goes home before them, so the more of yours
+   still in, the faster you climb", short form "2 still in · +2 each time someone goes home" on Standings' rows and My team's head;
+   Rules' "plus 1 every time someone goes home before them". "Boot" and "vote they outlast" go (one show's slang, A2).
+3. **One number a fact:** the season grid's Outlast square is the episode's points (the engine's step, the number Scores and the race
+   show), the red dot kept for one of theirs gone home; it showed how many were still in, so alex's row read 2, 2, 2, 2, 2 beside 21.
+   Scores' row says what its number holds when side bets are in it: "+2 still in · +4 side bets" (and "+3 to start" on the first
+   episode), only when the rest is exactly the bets (A5), never a guess.
+4. **Outlast's Standings lead with the race** (RaceChart, while the season runs), each row's swatch by its total, the total tapped
+   lights its line; the episode's "went home" faces follow it.
+5. **The watch along's row is your team as held:** a castaway traded or dropped isn't on it (live-games.ts filters formerRoster's
+   trades), so it says "2 of 3 still in" as My team does; under each face "Still in" or "Out Ep 5", never the season's total as "+6".
+6. **The finale's "Who wins?"** shows on the finale's eve whether or not the finale counts double (league-moments.ts finaleAhead; it
+   waited for a ×2 an Outlast doesn't have, so the real Couch Cup's call had no panel), and stays quiet (no yellow) while a sooner
+   move is due (waivers' Tue 8:00 PM before the call's Wed 8:00 PM: one yellow a screen). At the end "Your season picks · Who wins?
+   No call · Sharonda won" (built before). W3 in game-types-world.js now asks it as the real game does (3 points, opens { last: 1 }),
+   and carries a draft log (each seat's picks best first, snake order), so later lanes' W3 frames at the final and the end change.
+7. **The merge, a quiet tag** "Merge" on Scores' episode head for the first episode after it (GameView.merge); nothing on glance views.
+8. **"points", never "pts"**, on Your team's rows and the episode recap line ("Ep 12: +1 point · 1st").
+9. **Noticed, not this lane's or left:** the shot order matters in the final state (the watch along's shot starts Ep 13 airing, so
+   frames after it see waivers "after the finale"; shoot the page before the watch along); the finale call's Pick/Stats switch has a
+   white plate for its chosen side and "pts/ep" on its faces (BACKLOG 579); the glance views name waivers as Couch Cup's move in the
+   final, the call one tap down (the soonest lock wins).
