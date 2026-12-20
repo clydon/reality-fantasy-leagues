@@ -31,7 +31,7 @@ export const GET = apiRoute(async (req, { params }: { params: Promise<{ seasonId
   if (!rows.length) throw new HttpError(404, "Season not found");
   const couchId = new URL(req.url).searchParams.get("couch");
   if (couchId) await requireCouch(user, couchId);
-  if (couchId && new URL(req.url).searchParams.get("others") === "1") return NextResponse.json(await couchOthers(user, seasonId, couchId));
+  if (couchId && new URL(req.url).searchParams.get("others") === "1") return NextResponse.json(await couchOthers(user, seasonId, couchId, { over: new URL(req.url).searchParams.get("over") === "1" }));
   const running = new URL(req.url).searchParams.get("running") === "1";
   const one = new URL(req.url).searchParams.get("only");
   const only = one && isUuid(one) ? new Set([one]) : undefined;

@@ -613,7 +613,7 @@ async function archiveFrom(src: ArchiveSource, o: ArchiveAsk): Promise<Archive> 
  * on: not archived, not over by your mark. Asked for by the sheet alone (`?others=1`), so Tonight, the Games tab and every move
  * stay about your own games.
  */
-export async function couchOthers(user: SessionUser, seasonId: string, couchId: string, opts: { only?: string } = {}): Promise<{ games: GameView[] }> {
+export async function couchOthers(user: SessionUser, seasonId: string, couchId: string, opts: { only?: string; over?: boolean } = {}): Promise<{ games: GameView[] }> {
   const [list, seen] = await Promise.all([games(user.id, { couchIds: [couchId], seasonId }), seenThrough(user.id, seasonId)]);
   // `only`: one couch game's page, for a member who plays none of it (show games slice 3, BACKLOG 319): a watcher's read, kept once over,
   // and once archived (lane 1 part 5: the look-in, never Join).
@@ -631,7 +631,8 @@ export async function couchOthers(user: SessionUser, seasonId: string, couchId: 
       const { state: walked, answers } = await standingHere(g.leagueId, ready, user.id);
       const h: GameHere = { game: g, ref: refOf(g), state: walked, playerId: "", mark: seen === EVERYTHING ? null : seen, userOf: (p) => users.get(g.leagueId)?.get(p) ?? null, readOnly: true, ...(opts.only ? { watcher: true as const } : {}), ...(answers ? { answers } : {}) };
       const view = await viewWithCalls(user, seasonId, h, memo);
-      if (opts.only || !view.over) out.push(view);
+      // `over`: Tonight's board keeps a game that ended until it's archived (BACKLOG 576 (f): a watcher sees who won, as a player does).
+      if (opts.only || opts.over || !view.over) out.push(view);
     } catch (e) {
       console.error(`[season-games] couch game ${g.leagueId}:`, e);
     }

@@ -51,7 +51,7 @@ export interface BoardGame {
 
 /** Tonight's games (l1-views-shape.md §1): a card a game, nine before "N more". `n`: the last episode you've seen. `watcher`: the
  *  couch's games for someone who plays none: no place of yours, the watcher's line, everyone's night. */
-export function GameBoard({ show, games, n, open, watcher = false }: { show: ShowData; games: BoardGame[]; n: number; open: Opener; watcher?: boolean }) {
+export function GameBoard({ show, games, n, open, watcher = false, join }: { show: ShowData; games: BoardGame[]; n: number; open: Opener; watcher?: boolean; join?: (leagueId: string) => ReactNode }) {
   const [all, setAll] = useState(false);
   const [opened, setOpened] = useState<string | null>(null);
   const shown = all || games.length <= 9 ? games : games.slice(0, 9);
@@ -60,7 +60,7 @@ export function GameBoard({ show, games, n, open, watcher = false }: { show: Sho
     <div data-game-board className="flex flex-col border-t border-border">
       {shown.map((x) => {
         const id = (x.parent ?? x.g).leagueId;
-        return <BoardCard key={id} show={show} x={x} n={n} watcher={watcher} open={opened === id} onToggle={() => setOpened((o) => (o === id ? null : id))} openDoor={open} />;
+        return <BoardCard key={id} show={show} x={x} n={n} watcher={watcher} join={join?.(id) ?? null} open={opened === id} onToggle={() => setOpened((o) => (o === id ? null : id))} openDoor={open} />;
       })}
       {rest.length > 0 && (
         <button type="button" data-board-more={rest.length} onClick={() => setAll(true)} className="nd-press flex min-h-14 w-full items-center gap-2.5 border-b border-border py-2 text-left">
@@ -159,7 +159,7 @@ function peopleOf(g: GameView, gl: GlanceM, n: number, life: LifeState, watcher:
 
 /** Tonight's card (l1-views-shape.md §1): 112px at every state so the board holds its height; the game's name with your place on its
  *  right, its fact under it, then your people. The whole card opens in place to the standings, the episode's plays and the door. */
-function BoardCard({ show, x, n, open, onToggle, openDoor, watcher }: { show: ShowData; x: BoardGame; n: number; open: boolean; onToggle: () => void; openDoor: Opener; watcher: boolean }) {
+function BoardCard({ show, x, n, open, onToggle, openDoor, watcher, join }: { show: ShowData; x: BoardGame; n: number; open: boolean; onToggle: () => void; openDoor: Opener; watcher: boolean; join: ReactNode }) {
   const { g, parent, name } = x;
   const whole = parent ?? g;
   const gl = glanceOf(g, { next: show.upNext?.number ?? null, watcher });
@@ -173,7 +173,10 @@ function BoardCard({ show, x, n, open, onToggle, openDoor, watcher }: { show: Sh
   // The chip (your place, your finish once it's over; none before the start, in the draft, or watching) and the fact beside it: the
   // composer's, as the Games sheet's row says them.
   const { chip, fact, won } = cardWords(lead, life, you);
-  const due = !watcher && st.due;
+  // Due: the game's own move, or a replacement it owes you (a waiver claim: BACKLOG 576 (j)), the strip's yellow on the card.
+  const due = !watcher && (st.due || show.moves.some((m) => m.kind === "pickup" && m.leagueId === whole.leagueId));
+  // Who's set for the next episode (BACKLOG 573 (1)): the game's own read of each seat's move, shown in the opened card.
+  const set = !watcher && !over && life.life !== "before" && life.life !== "draft" && g.progress && g.progress.episode > n && g.progress.of > 1 ? g.progress : null;
   const people = peopleOf(g, gl, n, life.life, watcher);
   const shownChips = people.chips.slice(0, 4);
   const more = people.chips.length - shownChips.length;
@@ -183,7 +186,7 @@ function BoardCard({ show, x, n, open, onToggle, openDoor, watcher }: { show: Sh
     .filter(Boolean)
     .join(". ");
   return (
-    <div ref={attach} data-glance-row={whole.leagueId} data-board-card={life.life} data-board-open={open ? "open" : "closed"} className={`border-b border-border ${open ? "-mx-3 rounded-[4px] border-transparent bg-card px-3 pb-3" : ""}`}>
+    <div ref={attach} data-glance-row={whole.leagueId} data-board-card={life.life} data-board-open={open ? "open" : "closed"} className={`relative border-b border-border ${open ? "-mx-3 rounded-[4px] border-transparent bg-card px-3 pb-3" : ""}`}>
       <button
         type="button"
         data-board-toggle
@@ -197,6 +200,8 @@ function BoardCard({ show, x, n, open, onToggle, openDoor, watcher }: { show: Sh
           {due && <i aria-hidden data-board-due className="size-2 flex-none rounded-full bg-chyron-line" />}
           <b className="type-head min-w-0 flex-1 truncate">{name}</b>
           {chip && <PlaceChip form={chip} tone={won ? "good" : "ink"} roll={motion === "play"} />}
+          {/* A watcher's way in sits where the place would be (l1-views-shape.md §1); it's its own button, laid over the card's. */}
+          {join && <span aria-hidden className="h-9 w-[128px] flex-none" />}
         </span>
         <small data-board-fact className={`mt-0.5 block truncate text-[13.5px] ${life.life === "draft" && /^Your turn/.test(fact) ? "font-semibold text-foreground" : "text-muted-foreground"}`}>
           {fact}
@@ -225,6 +230,7 @@ function BoardCard({ show, x, n, open, onToggle, openDoor, watcher }: { show: Sh
           </span>
         )}
       </button>
+      {join && <span className={`absolute top-2 ${open ? "right-3" : "right-0"}`}>{join}</span>}
       {open && (
         <div data-board-night className="motion-safe:animate-[nd-fade-in_.2s_ease-out_both]">
           {/* Over (lane 1 part 5, BACKLOG 576 (e)): the season on the line and its bests, as the page's end card has them. */}
@@ -234,6 +240,7 @@ function BoardCard({ show, x, n, open, onToggle, openDoor, watcher }: { show: Sh
               <SeasonBest show={show} wg={g} gl={gl} champ={championsOf(g, gl).list[0] ?? null} inCard />
             </div>
           )}
+          {set && <WhoSet show={show} p={set} you={gl.you?.playerId ?? null} />}
           <BoardStandings show={show} g={g} gl={gl} n={n} over={over} openDoor={openDoor} watcher={watcher} />
           {played && !over && (
             <>
@@ -252,6 +259,35 @@ function BoardCard({ show, x, n, open, onToggle, openDoor, watcher }: { show: Sh
         </div>
       )}
     </div>
+  );
+}
+
+/** Who's set for the next episode (BACKLOG 573 (1)): each seat's face, ticked once their lineup or pick is in, and the count. */
+function WhoSet({ show, p, you }: { show: ShowData; p: NonNullable<GameView["progress"]>; you: string | null }) {
+  const nameOf = (x: { playerId: string; name: string }) => (x.playerId === you ? "You" : firstName(x.name));
+  const people = [...p.people].sort((a, b) => Number(b.done) - Number(a.done));
+  const noun = p.label === "picked" ? "picked" : "set";
+  return (
+    <section data-board-set={`${p.done}/${p.of}`} className="mb-4">
+      <h3 className="mb-1.5 type-label text-muted-foreground">
+        {epName(show.words, p.episode, "short")}: {p.done} of {p.of} {noun}
+      </h3>
+      <ul className="flex flex-wrap gap-x-3 gap-y-2" aria-label={people.map((x) => `${nameOf(x)} ${x.done ? noun : `not ${noun} yet`}`).join(", ")}>
+        {people.map((x) => (
+          <li key={x.playerId} aria-hidden className={`flex items-center gap-1.5 ${x.done ? "" : "opacity-55"}`}>
+            <span className="relative flex-none">
+              <PersonTile id={x.userId ?? x.playerId} name={x.name} size={28} you={x.playerId === you} />
+              {x.done && (
+                <i className="absolute -bottom-1 -right-1 grid size-4 place-items-center rounded-full bg-good text-background ring-2 ring-card">
+                  <Check className="size-2.5" strokeWidth={4} />
+                </i>
+              )}
+            </span>
+            <span className="text-[13px] font-semibold">{nameOf(x)}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

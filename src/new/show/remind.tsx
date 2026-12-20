@@ -143,7 +143,7 @@ function lockScreen(show: ShowData, kinds: string[]) {
     clock: at.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }).replace(/\s?[AP]M$/i, ""),
     date: at.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" }),
     title: `${game?.name ?? "Your game"}: episode ${n} airs in about 2 hours`,
-    body: kind === "pick" ? `Make your episode ${n} pick` : `Set your episode ${n} lineup`,
+    body: kind === "pick" ? `Pick who stays in Ep ${n}` : `Set your Ep ${n} lineup`,
     before: `${game?.name ?? "Your game"}: episode ${n} airs in about 24 hours`,
   };
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { GameBoard } from "./board";
+import { GameBoard, JoinChip } from "./board";
 import { useOnce } from "./night-once";
 import { EpisodeGames } from "./game-week";
 import { LookProvider, usePeopleLook } from "./people-look";
@@ -846,8 +846,11 @@ export function CouchGames({ show, open }: { show: ShowData; open: (d: Door) => 
   const couchId = show.couch?.id ?? null;
   const playing = show.games.some((g) => g.yourRole);
   const on = !playing && !!n && !!couchId && !show.solo && !show.readOnly;
-  const others = useCouchOthers(seasonId, on ? couchId : null);
+  const sport = show.header?.show.kind === "sport";
+  // A show's board keeps an ended game until it's archived (BACKLOG 576 (f)); a sport's rows are what's still on.
+  const others = useCouchOthers(seasonId, on ? couchId : null, !sport);
   const joins = useCouchGames(couchId, on);
+  const [joining, setJoining] = useState<JoinGame | null>(null);
   const [opened, setOpened] = useState<string | null>(null);
   const look = usePeopleLook((others.data?.games ?? []).flatMap((g) => g.table.map((r) => ({ id: r.userId ?? r.playerId, name: r.name }))));
   if (!on || !n) return null;
@@ -855,9 +858,16 @@ export function CouchGames({ show, open }: { show: ShowData; open: (d: Door) => 
   if (!games.length) return null;
   // A show's: Tonight's board as the couch's (show games slice 3; the mock's tonight-watch): who leads in place of you, the night's
   // best, each row opening in place to the night and the way into the game. A sport's keeps today's rows.
-  if (show.header?.show.kind !== "sport") {
+  if (!sport) {
     const early = show.episodes?.episodes.find((e) => e.number === n)?.stage === "early";
     const behind = n < show.latestAired;
+    // Join where your place would be (BACKLOG 576 (h)), from the episode a new player starts at; Ask or Asked where the game asks.
+    const joinOf = new Map((joins.data?.games ?? []).filter((j) => j.seasonId === seasonId && !j.ended && !j.you?.playing).map((j) => [j.leagueId, j]));
+    const fromOf = (j: JoinGame) => (j.ownPace ? epName(show.words, n + 1, "short") : j.underway ? epName(show.words, j.latest + 1, "short") : null);
+    const joinOn = (id: string) => {
+      const j = joinOf.get(id);
+      return j && couchId ? <JoinChip couchId={couchId} g={j} from={fromOf(j)} onJoin={setJoining} /> : null;
+    };
     return (
       <section data-couch-games={n} className="mt-[22px] px-4">
         <p className="mb-2 flex items-center justify-between gap-2 type-label text-muted-foreground">
@@ -865,8 +875,9 @@ export function CouchGames({ show, open }: { show: ShowData; open: (d: Door) => 
           <Stamp words={early ? "Early" : behind ? "Your pace" : "Final"} quiet={early || behind} />
         </p>
         <LookProvider look={look}>
-          <GameBoard show={show} games={games.map((g) => ({ g, parent: null, name: g.name }))} n={n} open={open} watcher />
+          <GameBoard show={show} games={games.map((g) => ({ g, parent: null, name: g.name }))} n={n} open={open} watcher join={joinOn} />
         </LookProvider>
+        {couchId && <JoinGameSheet couchId={couchId} game={joining} onOpenChange={(o) => !o && setJoining(null)} />}
       </section>
     );
   }
