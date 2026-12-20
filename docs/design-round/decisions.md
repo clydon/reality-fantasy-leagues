@@ -3196,3 +3196,23 @@ From [l1-views-shape.md](l1-views-shape.md) §3 to §6; decided in the session l
   globals.css hunk by hand with it); not worked around. Its before frames are shot at 1746edea (.ui-atlas/stories/game-types-sports/
   type-before, type-before-tape).
 - Left: BACKLOG 590's part 4 note. Rests on: the three l6-p4 docs; the story https://claude.ai/artifact/Bbm1HfB2kJJs2qryi1xpxz.
+
+## 2026-12-20 · Lane 6 (sports), part 5: one form of Show, the pushes before the locks, live scores, Hide starters
+- Decided by: BACKLOG 590's part 4 note and the check's leftovers (l6-p4-critique.md, -pfd-eval.md, -cold-read.md); the spec's push
+  table (l6-glance-spec.md); one Impeccable shape of the Show control; one check (Impeccable 29/40, PFD 74/100, a cold read with 30
+  misses: l6-p5-critique.md, -pfd-eval.md, -cold-read.md) and one batch. The type pass still waits on the merge (notes.md: no word).
+- What: one Show everywhere a score is held (scores.tsx ShowButton: the eye and "Show score" / "Show all", a 36 px outline in a 44
+  px target, asked first, then a toast with Hide again; the Scores strip's eye its compact form); a block holding several held rows
+  gets one head ("NFL · 3 scores hidden · Show all", HeldHead) and its rows keep their chevrons (Home's sports card, the Games sheet);
+  a live matchup's head carries Show once; the Results list's held rows lose the eye-off mark. The bell's sports final is a flag
+  (sportsFinal), never a trophy. Pushes before the locks (pick-pushes.ts, from the hourly job): picks open, a pick left, a Call it
+  due, each a reminder, once, gone from the bell when its lock passes. Live scores in the glances ("You're winning · Eagles up 4";
+  a matchup's row "5 picks · Eagles lead by 4"). Hide starters until kickoff (a show's: until the episode starts) in Start a game's
+  More rules and a game's Settings, off by default.
+- Why: the check's "one act, four forms" and three stacked Show buttons; a mis-tap's easy undo (the user's rule); "You were wrong"
+  under a trophy; the spec's picks-open and one-pick-left lines (db/reminders.js never reminded a sports week's picks); "under way"
+  after Show said nothing.
+- Made one way, the user's to overturn: Show all without a number (the head or the row says how many: "Show all 3" read as rows);
+  the picks-open push waits for 9 AM to 9 PM in the East unless the first lock is within 12 hours; a pick-left push in the two hours
+  before the next unpicked game; a block's head only when it holds two held rows or more.
+- Left: BACKLOG 590's part 5 note. Rests on: the three l6-p5 docs; the story https://claude.ai/artifact/P9Q8smDyCBx1PBppAvLg6D.
