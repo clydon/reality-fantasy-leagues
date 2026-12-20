@@ -178,7 +178,7 @@ export function ShowNotifySheet({
               </small>
             </span>
             {phone === "off" && (
-              <Btn tone="ink" data-show-notify-on className="h-11 flex-none px-3.5 text-sm" onClick={() => turnOn(() => qc.invalidateQueries({ queryKey: ["new-design", "profile"] }))}>
+              <Btn tone="ink" data-show-notify-on className="h-11 flex-none px-3.5 leading-[calc(1.25/0.875)]" onClick={() => turnOn(() => qc.invalidateQueries({ queryKey: ["new-design", "profile"] }))}>
                 Turn on
               </Btn>
             )}

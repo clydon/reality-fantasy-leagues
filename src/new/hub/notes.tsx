@@ -146,7 +146,7 @@ function PhoneFoot({ open }: { open: boolean }) {
         {phone === "install" ? "On iPhone, add Game Your Show to your Home Screen first." : phone === "blocked" ? "Allow notifications in your browser's settings." : "Everything still lands here."}
       </span>
       {phone === "off" && (
-        <Btn data-notes-turn-on className="h-10 flex-none px-3.5 text-sm" onClick={() => turnOn(() => qc.invalidateQueries({ queryKey: ["new-design", "profile"] }))}>
+        <Btn data-notes-turn-on className="h-10 flex-none px-3.5 leading-[calc(1.25/0.875)]" onClick={() => turnOn(() => qc.invalidateQueries({ queryKey: ["new-design", "profile"] }))}>
           Turn on
         </Btn>
       )}

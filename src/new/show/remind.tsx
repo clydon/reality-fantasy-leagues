@@ -291,7 +291,7 @@ export function RemindRow({ seasonId, show }: { seasonId: string; show: ShowData
           {freshSlip ? (freshSlip.waivers ? "Want a nudge before claims run?" : `Want a nudge before Episode ${up!.number} locks?`) : "The day before, and 2 hours before."}
         </small>
       </span>
-      <Btn className="h-10 flex-none px-3.5 text-sm" data-remind-row-on onClick={on}>
+      <Btn className="h-10 flex-none px-3.5 leading-[calc(1.25/0.875)]" data-remind-row-on onClick={on}>
         Turn on
       </Btn>
       <button type="button" aria-label="Not now" data-remind-row-close onClick={close} className="-ml-1.5 grid h-10 w-8 flex-none place-items-center text-muted-foreground">

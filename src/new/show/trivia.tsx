@@ -222,7 +222,7 @@ function FlagButton({ seasonId, question }: { seasonId: string; question: string
   const [sent, setSent] = useState(false);
   return (
     <Btn
-      className="h-11 flex-none px-3.5 text-sm"
+      className="h-11 flex-none px-3.5 leading-[calc(1.25/0.875)]"
       disabled={sent}
       data-trivia-flag
       onClick={async () => {
@@ -270,7 +270,7 @@ function PastSeasons({ target, r }: { target: TriviaTarget; r: TriviaRound }) {
             <b className="block truncate text-row font-semibold">{s.label}</b>
             <small className="text-detail text-muted-foreground">All {s.episodes} episodes</small>
           </span>
-          <Btn className="h-10 flex-none px-3.5 text-sm" disabled={busy} data-seen-all={s.seasonId} onClick={() => mark(s.seasonId, s.label)}>
+          <Btn className="h-10 flex-none px-3.5 leading-[calc(1.25/0.875)]" disabled={busy} data-seen-all={s.seasonId} onClick={() => mark(s.seasonId, s.label)}>
             {sure === s.seasonId ? `Yes, all ${s.episodes}` : "Seen it all"}
           </Btn>
         </div>
