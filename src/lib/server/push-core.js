@@ -248,9 +248,11 @@ async function sendPush(pool, userIds, type, message, opts) {
     await Promise.all(
       rows.map(async (sub) => {
         const { reader, words } = byUser.get(sub.user_id);
+        // `pushSafe` (a sports game's held result, sports/game-pushes.ts): the phone gets the safe words; the bell keeps both.
+        const said = words.pushSafe && words.safe ? words.safe : words;
         const payload = JSON.stringify({
-          title: words.title,
-          body: words.body,
+          title: said.title,
+          body: said.body,
           // The design they're on (step 15 part 2): the new design's page, or classic's.
           url: reader.ui === "new" ? words.next || "/home" : words.url || "/",
           tag: words.tag || type,

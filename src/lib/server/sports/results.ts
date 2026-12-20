@@ -126,7 +126,7 @@ async function eventsOf(seasonId: string): Promise<{ byEp: Map<number, string[]>
 }
 
 /** A game's sides, away first, named and coloured from the league's own list (its team ids are the provider's). */
-function gameOf(id: string, at: string | null, raw: { final: boolean; teams: unknown } | undefined, listed: Map<string, { short: string; abbreviation: string | null; color: string | null }>): ResultGame {
+export function gameOf(id: string, at: string | null, raw: { final: boolean; teams: unknown } | undefined, listed: Map<string, { short: string; abbreviation: string | null; color: string | null }>): ResultGame {
   const teams = Array.isArray(raw?.teams) ? (raw!.teams as { id?: unknown; name?: unknown; abbreviation?: unknown; home?: unknown; score?: unknown; winner?: unknown }[]) : [];
   const sides = teams
     .map((t) => {
@@ -266,6 +266,14 @@ export function resultFrom(p: SportPart, game: { leagueId: string; name: string 
     picks: p.picks.map((x) => ({ q: x.q, answer: x.answer, event: x.episode === null ? x.event : (one ?? events.byEp.get(x.episode)?.[0] ?? null), mine: x.mine, name: x.name, line: x.line, outcome: x.outcome, points: x.points })),
     asks: p.asks,
   };
+}
+
+/** One game's result for one account graded whole, every final counted whatever they hold (the push at a sports game's final:
+ *  game-pushes.ts, which decides what each reader may be told), with its season's games. Null: no seat of theirs to play. */
+export async function resultForGame(user: SessionUser, seasonId: string, leagueId: string): Promise<{ result: SportResult; events: SeasonEvents } | null> {
+  const [{ here }, events] = await Promise.all([gamesHere(user, seasonId, null, null, new Set([leagueId])), eventsOf(seasonId)]);
+  const h = here.find((x) => x.game.leagueId === leagueId && !x.readOnly && !x.watcher && !!x.playerId);
+  return h ? { result: await resultOf(user, seasonId, { ...h, mark: null }, events), events } : null;
 }
 
 /** One game's result for you, read today's way. */

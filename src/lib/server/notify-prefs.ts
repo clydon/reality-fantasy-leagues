@@ -1,7 +1,7 @@
 import { CHAT_CHOICES, chatMode, MOMENTS, momentOn, momentOf, mutedNow, showOffSet, type ChatMode, type MomentId } from "@/lib/moments";
 import { cardArtSql } from "./art-sql";
 import { pool, HttpError } from "./db";
-import { seenThroughAll } from "./guard";
+import { immediateOn, seenThroughAll } from "./guard";
 import { isUuid } from "./auth-helpers";
 import { seasonSchedules } from "./schedule";
 
@@ -318,10 +318,23 @@ export async function readNotes(userId: string): Promise<{ notes: Note[]; readAt
     return at ? Date.parse(at) : null;
   };
   const markOn = (seasonId: string) => seen.get(seasonId) ?? 0;
+  // A sports game's held result (lane 6, sports/game-pushes.ts: safe.events): the result once each of its games is shown, or the
+  // season's scores aren't held.
+  const sportsHeld = rows.filter((r) => Array.isArray((r.safe as { events?: unknown } | null)?.events));
+  const [shown, sees] = sportsHeld.length
+    ? await Promise.all([
+        pool.query("SELECT event_id FROM sports_shown WHERE user_id = $1", [userId]).then((x) => new Set(x.rows.map((y) => String(y.event_id)))),
+        Promise.all([...new Set(sportsHeld.map((r) => r.season_id as string).filter(Boolean))].map(async (s) => [s, await immediateOn(userId, s)] as const)).then((xs) => new Map(xs)),
+      ])
+    : [new Set<string>(), new Map<string, boolean>()];
+  const heldNow = (r: (typeof rows)[number]) => {
+    const events = (r.safe as { events?: string[] } | null)?.events;
+    return Array.isArray(events) && !sees.get(r.season_id) && !events.every((e) => shown.has(String(e)));
+  };
   return {
     readAt: readAt ? readAt.toISOString() : null,
     notes: rows.filter((r) => reminderHolds(r.key, markOn, airedAt)).map((r) => {
-      const past = Number.isInteger(r.spoils) && (!r.season_id || (seen.get(r.season_id) ?? 0) < r.spoils);
+      const past = (Number.isInteger(r.spoils) && (!r.season_id || (seen.get(r.season_id) ?? 0) < r.spoils)) || heldNow(r);
       const words = past ? ((r.safe as { title: string; body: string } | null) ?? { title: "Results are in", body: "Reveal when you've watched." }) : { title: r.title, body: r.body };
       return {
         id: r.id,

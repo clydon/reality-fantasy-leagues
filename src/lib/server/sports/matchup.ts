@@ -356,6 +356,14 @@ export async function refreshSportsEvents(opts: { providers?: SportsProvider[]; 
   } catch (e) {
     errors.push(`finals: ${(e as Error).message.slice(0, 160)}`);
   }
+  // Lane 6 (BACKLOG 590 (a)): a game of picks told at its last final, once graded (game-pushes.ts: loaded here, as it reads whole
+  // games, so a check that loads this module for its matchups never loads the game engine's reads).
+  try {
+    const { pushSportsFinals } = await import("./game-pushes");
+    await pushSportsFinals({ now, providers });
+  } catch (e) {
+    errors.push(`final pushes: ${(e as Error).message.slice(0, 160)}`);
+  }
   return { days: Math.min(days.size, MAX_DAYS), stored, finals, corrected, errors };
 }
 

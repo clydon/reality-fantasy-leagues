@@ -63,7 +63,10 @@ export interface PushMessage {
   /** The episode whose results the words give away, and the words for someone not past it (the bell reads rows back through
    *  the guard). */
   spoils?: number | null;
-  safe?: { title: string; body: string } | null;
+  safe?: { title: string; body: string; events?: string[] } | null;
+  /** Push the safe words, not the result (a sports game's held result: lane 6, sports/game-pushes.ts). With `safe.events`, the bell
+   *  shows the result once every one of those games is shown (sports_shown) or the season's scores aren't held. */
+  pushSafe?: boolean;
   /** Any of these types being on is enough to push it. */
   anyOf?: NotificationType[];
 }
