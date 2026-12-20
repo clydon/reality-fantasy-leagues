@@ -12,11 +12,12 @@
 //   3. no gap: every frame shows the ask or a reveal card ([data-beat]); never the page bare, never the reveal's loading frame (its
 //      "Episode N" pulse); the first card the moment the ask goes.
 // Paths (--path): pace (the default; the user's: own-pace games, pace-night-fixture.js, casey, Tonight's "Reveal Ep 4" -> "Watched all of
-// Episode 4?") and airing (game-types-world.js mid --held, alex one behind, Tonight's "Reveal Ep 5" -> the airing reveal's ask, played by
-// the reveal screen). On today's master: no motion, the ask closes before the cards (the page live under the thumb for the reads' seconds),
-// and the airing reveal opens on its loading frame: 2 and 3 fail.
+// Episode 4?"), airing (game-types-world.js mid --held, alex one behind, Tonight's "Reveal Ep 5" -> the airing reveal's ask, played by
+// the reveal screen) and steps (game-types-world.js mid, sam two behind: Tonight's "Seen Ep 4" -> the one-at-a-time guard, step-through.tsx
+// StepGuard, its "Yes, Ep 4"). On today's master: no motion, the ask closes before the cards (the page live under the thumb for the reads'
+// seconds), and the airing reveal and the guard open on the reveal's loading frame: 2 and 3 fail.
 //
-//   BASE=http://localhost:3027 node scripts/dev-test/check-reveal-wait.js [--path=pace|airing] [--delay=2500] [--reads=1500] [--width=390] [--keep]
+//   BASE=http://localhost:3027 node scripts/dev-test/check-reveal-wait.js [--path=pace|airing|steps] [--delay=2500] [--reads=1500] [--width=390] [--keep]
 // (--reads: how slow each read is in the 4 s after the write.)
 // Brings its world up and down (--keep leaves it). It IS new-fixture's zt_nd_ couch: never run it beside another check on it. Local
 // database only; zt people only. MOTION is on (the sweep is the thing checked).
@@ -46,7 +47,9 @@ const ok = (cond, what) => {
 const frame = (p) =>
   p.evaluate(() => {
     const vis = (el) => !!el && el.checkVisibility?.({ opacityProperty: true, visibilityProperty: true }) && el.getBoundingClientRect().height > 0;
-    const yes = [...document.querySelectorAll("[data-reveal-yes],[data-pace-reveal-anyway],[data-seen-it-yes]")].find(vis) || null;
+    // An ask in a sheet first (the guard opens over the card whose "Seen Ep 4" opened it).
+    const all = [...document.querySelectorAll("[data-reveal-yes],[data-pace-reveal-anyway],[data-seen-it-yes]")].filter(vis);
+    const yes = all.find((el) => el.closest('[role="dialog"]')) || all[0] || null;
     const dialog = yes?.closest('[role="dialog"]') || null;
     const sweep = yes?.querySelector("[data-reveal-sweep]");
     // In a sheet, its Not yet and X; on Tonight's card (the airing reveal's "Seen it, show me"), its Not yet (no X to block).
@@ -71,9 +74,10 @@ const frame = (p) =>
   });
 
 async function world(pool) {
-  if (PATH === "airing") {
-    const w = await require("./game-types-world").up(pool, { state: "mid", held: true });
-    return { user: "zt_nd_alex", tonight: `/show/${w.seasonId}`, write: /\/api\/seasons\/[^/]+\/reveal\b/, down: () => require("./game-types-world").down(pool) };
+  if (PATH === "airing" || PATH === "steps") {
+    const w = await require("./game-types-world").up(pool, { state: "mid", held: PATH === "airing" });
+    const user = PATH === "steps" ? "zt_nd_sam" : "zt_nd_alex";
+    return { user, tonight: `/show/${w.seasonId}`, write: /\/api\/seasons\/[^/]+\/reveal\b/, down: () => require("./game-types-world").down(pool) };
   }
   const pn = require("./pace-night-fixture");
   const w = await pn.up(pool, { games: 3, seen: 3, through: 9, moves: "in" });
@@ -115,6 +119,16 @@ async function main() {
   const onTonight = () => [w.tonight, `${w.tonight}/tonight`].includes(new URL(p.url()).pathname);
   const openAsk = async () => {
     await p.goto(BASE + w.tonight, { waitUntil: "load" });
+    if (PATH === "steps") {
+      // Two behind: "Seen Ep 4" (the card's, or the control's Yes) opens the guard, whose "Yes, Ep 4" is the reveal's.
+      const seen = p.locator("[data-seen-it-yes]:visible, [data-ask-yes]:visible, [data-step-seen]:visible").first();
+      await seen.waitFor({ timeout: 25000 });
+      await p.waitForTimeout(1200);
+      await seen.click();
+      await p.locator("[data-step-guard-yes]:visible").first().waitFor({ timeout: 8000 });
+      await p.waitForTimeout(500);
+      return;
+    }
     // The airing reveal is asked on Tonight's card itself ("Seen it, show me"); the control's Reveal opens its ask otherwise.
     const control = p.locator("[data-seen-it-yes]:visible, [data-progress-pace]:visible, [data-progress-reveal]:visible").first();
     await control.waitFor({ timeout: 25000 });
@@ -125,7 +139,8 @@ async function main() {
     await p.locator("[data-reveal-yes]:visible, [data-pace-reveal-anyway]:visible").first().waitFor({ timeout: 8000 });
     await p.waitForTimeout(500);
   };
-  const yes = () => p.locator("[data-reveal-yes]:visible, [data-pace-reveal-anyway]:visible, [data-seen-it-yes]:visible").first();
+  const yes = () =>
+    PATH === "steps" ? p.locator("[role=dialog] [data-step-guard-yes]:visible").first() : p.locator("[data-reveal-yes]:visible, [data-pace-reveal-anyway]:visible, [data-seen-it-yes]:visible").first();
   try {
     // 1. A failure, said in place.
     fail = true;

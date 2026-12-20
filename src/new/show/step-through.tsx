@@ -6,10 +6,14 @@ import { useAfterWatching, useAiredEpisodes, watching } from "../data";
 import { dayDiff } from "../clock";
 import { EpisodeLedger, type WhereSeason } from "../watching/where";
 import { openWhere, type ShowData } from "../screens/show-space";
+import { useWakeLock } from "../ui/keep-awake";
 import { Btn } from "../ui/parts";
 import { Sheet } from "../ui/sheet";
 import { toast } from "../ui/toast";
+import { lacksResults } from "./episode-ask";
 import { showLabel } from "./react";
+import { BusyYes } from "./reveal-ask";
+import { prefetchReveal } from "./reveal-prefetch";
 import { epName, type ShowWords } from "@/lib/game/show-words";
 
 /** A run of episodes in a sentence: "Ep 9 to 12", a team's games by name ("Chiefs at Bills to Jets at Bills"). */
@@ -125,13 +129,33 @@ export function StepLaterLine({ show, seen, play, primary, onYes, onWatch }: { s
 
 /** The writes behind the guard. `start`: whose recap (or results) plays first: the next one, to recap them in turn, or `through`
  *  itself, to skip to it. On a show you play the reveal moves every game to the episode it plays (the server's reveal is forward to
- *  any episode out), and its end offers the next. On one you watch the mark moves to `through` (with Undo) first. */
+ *  any episode out), and its end offers the next. On one you watch the mark moves to `through` (with Undo) first.
+ *  Playing, its wait is the other asks' (l1-release-shape.md, part 3: sam's "Seen Ep 4" opened the reveal on its loading frame): the
+ *  reveal is written while the guard waits, the pressed button moving and everything else blocked, the screen kept awake; then the
+ *  reveal opens on its first card (reveal-prefetch.ts) and the guard goes under it. A failure is said in the guard, everything free. */
 function useStepTo(show: ShowData, seasonId: string, seen: number, play: boolean, onReveal: (n: number) => void) {
   const after = useAfterWatching();
   const [busy, setBusy] = useState(false);
-  const go = async (through: number, start = seen + 1) => {
-    if (play) return onReveal(start);
-    if (busy) return;
+  const [error, setError] = useState<string | null>(null);
+  const go = async (through: number, start = seen + 1): Promise<boolean> => {
+    if (busy) return false;
+    if (play) {
+      setBusy(true);
+      setError(null);
+      try {
+        await prefetchReveal(seasonId, show.couch?.id ?? null, start);
+      } catch (e) {
+        // Its results never came: the reveal's own way (it asks for them). Anything else is said here.
+        if (!lacksResults(e)) {
+          setBusy(false);
+          setError(`Didn't reveal: ${(e as Error).message}`);
+          return false;
+        }
+      }
+      onReveal(start);
+      setTimeout(() => setBusy(false), 400);
+      return true;
+    }
     setBusy(true);
     try {
       await watching.follow(seasonId, { seenThrough: through });
@@ -148,8 +172,9 @@ function useStepTo(show: ShowData, seasonId: string, seen: number, play: boolean
     } finally {
       setBusy(false);
     }
+    return true;
   };
-  return { go, busy };
+  return { go, busy, error, clear: () => setError(null) };
 }
 
 /**
@@ -180,16 +205,22 @@ export function StepGuard({
   /** Open on the picker (Tonight's "Watched some already? Show results", Round 2k's o-upto), Back closing it. */
   picker?: boolean;
 }) {
-  const { go, busy } = useStepTo(show, seasonId, seen, play, onReveal);
+  const { go, busy, error, clear } = useStepTo(show, seasonId, seen, play, onReveal);
   const air = useAirDates(open ? seasonId : null);
   const [asked, setPicking] = useState(false);
   const picking = asked || picker;
   const [draft, setDraft] = useState(seen);
-  // Closed, it opens next time on the question, not the picker.
+  // Which of its buttons the reveal's wait is on (the one that moves).
+  const [pressed, setPressed] = useState<"yes" | "recap" | "skip">("yes");
+  const waiting = busy && play;
+  useWakeLock(open && waiting);
+  // Closed, it opens next time on the question, not the picker. Nothing closes it while the reveal is written.
   const change = (o: boolean) => {
+    if (waiting) return;
     if (!o) {
       setPicking(false);
       setDraft(seen);
+      clear();
     }
     onOpenChange(o);
   };
@@ -199,15 +230,51 @@ export function StepGuard({
     .filter((m) => m.late && m.episode != null && m.episode <= (picking ? draft : next) && (m.kind === "lineup" || m.kind === "pick"))
     .map((m) => `Your ${epName(show.words, m.episode!, "short")} ${m.kind === "pick" ? "pick" : "lineup"} in ${m.leagueName} isn't in, so it counts as none.`);
   const finish = async (to: number, start?: number) => {
-    change(false);
-    await go(to, start);
+    if (!play) {
+      change(false);
+      await go(to, start);
+      return;
+    }
+    // Playing: the guard stays up, waiting, until the reveal is drawn over it; then it goes under it.
+    if (await go(to, start))
+      setTimeout(() => {
+        setPicking(false);
+        setDraft(seen);
+        onOpenChange(false);
+      }, 340);
   };
+  /** The reveal's button: moving while its write is under way, "Try again" after a failure. */
+  const revealBtn = (which: "yes" | "recap" | "skip", label: string, run: () => void, data: Record<`data-${string}`, boolean>, tone?: "ink", className = "") =>
+    play ? (
+      <BusyYes
+        tone={tone}
+        className={className}
+        data={pressed === which ? { ...data, "data-reveal-yes": true } : data}
+        busy={busy && pressed === which}
+        off={busy && pressed !== which}
+        label={busy && pressed === which ? "Revealing…" : error && pressed === which ? "Try again" : label}
+        onClick={() => {
+          setPressed(which);
+          run();
+        }}
+      />
+    ) : (
+      <Btn tone={tone} wide={!className.includes("flex-1")} className={className} {...data} disabled={busy} onClick={run}>
+        {label}
+      </Btn>
+    );
+  const failed = error && !busy && (
+    <p data-reveal-error role="alert" className="text-[14px] font-semibold leading-snug text-live">
+      {error}
+    </p>
+  );
   const on = airedOn(air.of(next), true);
   const more = latest > next;
   return (
     <Sheet
       open={open}
       onOpenChange={change}
+      busy={waiting}
       title={picker ? "Watched some already?" : picking ? "Seen up to which?" : `Seen ${epName(show.words, next, "short")}?`}
       subtitle={[showLabel(show), !picking && on ? `aired ${on}` : null].filter(Boolean).join(" · ")}
     >
@@ -233,9 +300,10 @@ export function StepGuard({
           {draft <= seen ? (
             <p className="flex h-[52px] items-center justify-center text-[15px] text-muted-foreground">Tap the last one you&rsquo;ve seen</p>
           ) : draft === next ? (
-            <Btn tone="ink" wide data-step-guard-yes disabled={busy} onClick={() => finish(next)}>
-              Yes, {epName(show.words, next, "tag")}
-            </Btn>
+            <>
+              {failed}
+              {revealBtn("yes", `Yes, ${epName(show.words, next, "tag")}`, () => void finish(next), { "data-step-guard-yes": true }, "ink")}
+            </>
           ) : (
             <>
               <p className="text-[15px] leading-normal text-muted-foreground">
@@ -243,15 +311,12 @@ export function StepGuard({
                   ? `${runOf(show.words, next, draft)}'s results: one at a time, or straight to ${epName(show.words, draft, "short")}'s. Your games move to ${epName(show.words, draft, "short")} either way.`
                   : `${runOf(show.words, next, draft)}: recap each in turn, or skip to ${epName(show.words, draft, "short")}'s.`}
               </p>
-              <Btn tone="ink" wide data-step-recap disabled={busy} onClick={() => finish(draft, next)}>
-                {play ? `Reveal ${runOf(show.words, next, draft)} in turn` : `Recap ${runOf(show.words, next, draft)}`}
-              </Btn>
-              <Btn wide data-step-skip disabled={busy} onClick={() => finish(draft, draft)}>
-                Skip to {epName(show.words, draft, "tag")}
-              </Btn>
+              {failed}
+              {revealBtn("recap", play ? `Reveal ${runOf(show.words, next, draft)} in turn` : `Recap ${runOf(show.words, next, draft)}`, () => void finish(draft, next), { "data-step-recap": true }, "ink")}
+              {revealBtn("skip", `Skip to ${epName(show.words, draft, "tag")}`, () => void finish(draft, draft), { "data-step-skip": true })}
             </>
           )}
-          <button type="button" data-step-picker-back onClick={() => (picker ? change(false) : setPicking(false))} className="h-11 text-[15px] font-semibold text-muted-foreground">
+          <button type="button" data-step-picker-back disabled={waiting} onClick={() => (picker ? change(false) : setPicking(false))} className="h-11 text-[15px] font-semibold text-muted-foreground disabled:opacity-40">
             {picker ? "I'll watch them here instead" : "Back"}
           </button>
         </div>
@@ -267,10 +332,9 @@ export function StepGuard({
               {m}
             </p>
           ))}
+          {failed}
           <div className="mt-2 flex gap-2">
-            <Btn tone="ink" className="min-w-0 flex-1" data-step-guard-yes disabled={busy} onClick={() => finish(next)}>
-              Yes, {epName(show.words, next, "tag")}
-            </Btn>
+            {revealBtn("yes", `Yes, ${epName(show.words, next, "tag")}`, () => void finish(next), { "data-step-guard-yes": true }, "ink", "min-w-0 flex-1")}
             {more && (
               <Btn
                 className="flex-none"
@@ -286,7 +350,7 @@ export function StepGuard({
               </Btn>
             )}
           </div>
-          <Btn wide data-step-guard-no className={more ? "bg-transparent outline-0" : ""} onClick={() => change(false)}>
+          <Btn wide data-step-guard-no data-reveal-no disabled={waiting} className={more ? "bg-transparent outline-0" : ""} onClick={() => change(false)}>
             Not yet
           </Btn>
         </div>

@@ -77,9 +77,9 @@ export function RevealAsk({
 }
 
 /** A reveal's Yes: while its write is under way it keeps its colour, a band sweeps across it (new.css .nd-sweep) and a tap does nothing. */
-export function BusyYes({ busy, label, onClick, tone = "ink", className = "mt-4", data = { "data-watched-yes": true, "data-reveal-yes": true } }: { busy: boolean; label: string; onClick: () => void; tone?: "ink" | "optional" | "must"; className?: string; data?: Record<`data-${string}`, string | boolean> }) {
+export function BusyYes({ busy, off = false, label, onClick, tone = "ink", className = "mt-4", data = { "data-watched-yes": true, "data-reveal-yes": true } }: { busy: boolean; /** Blocked while another button's reveal waits. */ off?: boolean; label: string; onClick: () => void; tone?: "ink" | "optional" | "must"; className?: string; data?: Record<`data-${string}`, string | boolean> }) {
   return (
-    <Btn tone={tone} wide={!className.includes("flex-1")} className={`relative overflow-hidden ${className}`} {...data} aria-busy={busy || undefined} aria-disabled={busy || undefined} data-busy={busy || undefined} onClick={() => !busy && onClick()}>
+    <Btn tone={tone} wide={!className.includes("flex-1")} className={`relative overflow-hidden ${className}`} {...data} disabled={off} aria-busy={busy || undefined} aria-disabled={busy || undefined} data-busy={busy || undefined} onClick={() => !busy && onClick()}>
       {busy && <span aria-hidden data-reveal-sweep className="nd-sweep" />}
       <span className="relative">{label}</span>
     </Btn>
