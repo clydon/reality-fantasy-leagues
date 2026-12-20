@@ -515,7 +515,7 @@ function PostBet({ g, episode, words, onSaved }: { g: GameView; episode: number;
 /** A multiplier as a person reads it: 2, 1½. */
 const timesSay = (x: number) => (Number.isInteger(x) ? String(x) : Number.isInteger(x * 2) ? `${Math.floor(x) || ""}½` : String(x));
 
-export function YourTeam({ g, words, exclusive, onFace, onSheet, held = false, league = null }: { g: GameView; words: ShowData["words"]; exclusive: boolean; onFace: (id: string) => void; onSheet: () => void; held?: boolean; league?: string | null }) {
+export function YourTeam({ g, words, onFace, onSheet, held = false, league = null }: { g: GameView; words: ShowData["words"]; onFace: (id: string) => void; onSheet: () => void; held?: boolean; league?: string | null }) {
   const r = g.you;
   // BACKLOG 471 (13): a whole team's captain (a sport's draft where everyone counts: no lineup), named here until the game starts,
   // one tap on whoever you want, with Undo; their points shown as they count.
@@ -553,6 +553,9 @@ export function YourTeam({ g, words, exclusive, onFace, onSheet, held = false, l
   // Round 5 (B2; Designs needed 30): an auction's prices beside each, and what you spent.
   const prices = g.prices ?? null;
   const spent = prices ? prices.spent[r.playerId] : undefined;
+  // Two labelled columns, Started and Bench, once anyone's bench scored (the main session's note on part 3: "0" beside "158.5 on the
+  // bench" read as two unrelated numbers); the heads say what each is, so no sentence explains it.
+  const benchCol = lineup && !prices && ids.some((id) => (benched.get(id) ?? 0) !== 0);
   return (
     <section className="mt-8 px-4" data-your-team data-game-you>
       <div className="mb-1 flex items-baseline justify-between gap-3">
@@ -563,16 +566,16 @@ export function YourTeam({ g, words, exclusive, onFace, onSheet, held = false, l
         </button>
       </div>
       {spent !== undefined && <p data-team-spent className="-mt-1 mb-0.5 text-[13px] font-semibold">Spent {spent} of {prices!.budget}</p>}
-      {(exclusive || lineup || cap) && (
+      {cap && (
         <p className="-mt-1 mb-1 text-[13px] text-muted-foreground" data-team-key>
-          {[
-            exclusive ? "Only you have them: one owner each." : null,
-            lineup ? "What each scored for you as a starter." : null,
-            cap ? (cap.open ? `Your captain scores ${timesSay(cap.times)}×: change it until kickoff.` : `Your captain scores ${timesSay(cap.times)}×.`) : null,
-          ]
-            .filter(Boolean)
-            .join(" ")}
+          {cap.open ? `Your captain scores ${timesSay(cap.times)}×: change it until kickoff.` : `Your captain scores ${timesSay(cap.times)}×.`}
         </p>
+      )}
+      {(lineup || benchCol) && !held && (
+        <div aria-hidden className="flex justify-end gap-2 pb-1.5 pt-1 text-[12px] font-extrabold uppercase leading-[1.2] tracking-[0.06em] text-muted-foreground" data-team-heads>
+          <span className="w-16 text-right">Started</span>
+          {benchCol && <span className="w-14 text-right">Bench</span>}
+        </div>
       )}
       <ul>
         {ids.map((id) => {
@@ -609,7 +612,7 @@ export function YourTeam({ g, words, exclusive, onFace, onSheet, held = false, l
                   <small className="block text-[13px] text-muted-foreground">{offer && proj !== null ? `${line} · proj ${fmt(proj)}` : line}</small>
                   {/* BACKLOG 471, 10: a sport's player's newest game, what scored (a game being played: so far). */}
                   {!held && yours && league && c.stats?.length ? (
-                    <small className="block truncate text-[13px] text-foreground/85" data-team-stats={id}>
+                    <small className="line-clamp-2 block text-[13px] text-foreground/85" data-team-stats={id}>
                       {statWords(c.stats, league)}
                     </small>
                   ) : null}
@@ -617,7 +620,7 @@ export function YourTeam({ g, words, exclusive, onFace, onSheet, held = false, l
                 {paid ? (
                   <PriceEnd points={points} paid={paid} />
                 ) : offer ? null : (
-                  <span className="flex flex-none flex-col items-end">
+                  <span className={`flex flex-none flex-col items-end ${lineup ? "min-w-16" : ""}`}>
                     <span className={`type-num text-[22px] leading-none ${held || projWhen === "before" ? "text-muted-foreground" : ""}`} data-team-points={held ? "held" : points}>
                       {held ? "–" : projWhen === "before" ? fmt(proj!) : fmt(points)}
                     </span>
@@ -628,8 +631,13 @@ export function YourTeam({ g, words, exclusive, onFace, onSheet, held = false, l
                         {`${points >= proj! ? "+" : "−"}${fmt(Math.abs(Math.round((points - proj!) * 10) / 10))} vs proj`}
                       </small>
                     )}
-                    {bench !== 0 && <small className="mt-1 text-[13px] leading-none text-muted-foreground">{`${fmt(bench)} on the bench`}</small>}
                     {isCap && cap && !held && projWhen === null && <small className="mt-1 text-[13px] leading-none text-muted-foreground">{`${timesSay(cap.times)}× as captain`}</small>}
+                  </span>
+                )}
+                {benchCol && !offer && (
+                  // What they scored while you sat them: lit when it beat what they scored as a starter (a call that cost you).
+                  <span className={`type-num w-14 flex-none text-right text-[17px] leading-none ${bench > points && !held ? "text-foreground" : "text-muted-foreground"}`} data-team-bench={held ? "held" : bench} aria-label={held || !bench ? undefined : `${fmt(bench)} on the bench`}>
+                    {held ? "–" : bench ? fmt(bench) : null}
                   </span>
                 )}
               </button>

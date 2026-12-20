@@ -16,6 +16,8 @@ import { useLookOrNull } from "../show/people-look";
 const PLOT_H = 120;
 const PAD = 8;
 const PITCH = 22;
+/** The run between the plot's end and the end labels, for a leader to a label pushed off its line's end. */
+const LEAD = 8;
 // The ground it sits on: the page by default, a card when it sits in one (--race-ground), so the field mixes into what is behind it.
 const GROUND = "var(--race-ground, var(--background))";
 const FIELD = `color-mix(in oklab, var(--muted-foreground) 32%, ${GROUND})`;
@@ -99,7 +101,8 @@ export function RaceChart({ race, caption, unit, top, xLabels, lit, onLit, aside
   // Totals past 1,000 end whole (the check: "1,353.3" ran off the card); the rows below keep the tenths.
   const num = (v: number) => (big >= 1000 ? Math.round(v).toLocaleString("en-US") : numOf(v));
   const pairs = race.lines.some((l, i) => race.lines.some((m, j) => j !== i && (m.totals.at(-1) ?? 0) === (l.totals.at(-1) ?? 0)));
-  const gutter = (big >= 100 ? 64 : 56) + (pairs ? 22 : 0);
+  // The labels sit LEAD px past the plot, room for a leader's run (a steep one read as the line dropping at its end).
+  const gutter = (big >= 100 ? 64 : 56) + (pairs ? 22 : 0) + LEAD;
   const pw = Math.max(120, w - gutter);
   const yTop = Math.max(1, top ?? big);
   const x = (i: number) => 2 + (i * (pw - 6)) / Math.max(1, n);
@@ -174,9 +177,12 @@ export function RaceChart({ race, caption, unit, top, xLabels, lit, onLit, aside
         <svg role="img" aria-label={sentence} width={pw} height={PLOT_H} className="absolute left-0 top-0 overflow-visible" onClick={() => lit && onLit(null)}>
           <line x1={0} x2={pw} y1={floor} y2={floor} stroke="var(--border)" strokeWidth={1} />
           <line x1={0} x2={pw} y1={y(yTop)} y2={y(yTop)} stroke="var(--border)" strokeWidth={1} />
-          <text x={0} y={y(yTop) - 3} className="type-num fill-muted-foreground" fontSize={11}>
-            {num(yTop)}
-          </text>
+          {/* The scale's one number, unless the leader's label already says it (the main session's note: "1,231" twice). */}
+          {!(top == null && kept.some(([t]) => t === yTop)) && (
+            <text x={0} y={y(yTop) - 3} className="type-num fill-muted-foreground" fontSize={11}>
+              {num(yTop)}
+            </text>
+          )}
           {bandPath && <path d={bandPath} fill="var(--muted-foreground)" fillOpacity={0.1} />}
           {order.map((l) => (
             <g key={l.id} data-race-line={l.id} data-race-tone={l.id === lit ? "lit" : leaderIds.has(l.id) ? "leader" : "field"}>
@@ -185,6 +191,15 @@ export function RaceChart({ race, caption, unit, top, xLabels, lit, onLit, aside
               <circle cx={x(n)} cy={y(l.totals.at(-1) ?? 0) + nudge(l.id, n)} r={2} fill={tone(l.id)} />
             </g>
           ))}
+          {/* A label pushed off its line's end is tied back to it: a 1 px leader in the line's own tone from the end point to the label
+              (lane 1's cold read: at 60 and 62 the nudged labels couldn't be told apart). */}
+          {kept.map(([t, ls], k) => {
+            if (Math.abs(ys[k] - y(t)) <= 3) return null;
+            const isYou = ls.some((l) => l.you);
+            const first = ls.find((l) => l.id === lit) ?? ls[0];
+            const ink = isYou ? "#fff" : drawn.some((l) => l.id === first.id) ? tone(first.id) : FIELD;
+            return <line key={`lead-${t}`} data-race-leader x1={x(n) + 4} y1={y(t)} x2={pw + LEAD + 2} y2={ys[k]} stroke={ink} strokeOpacity={0.55} strokeWidth={1} strokeLinecap="round" />;
+          })}
           {you && (
             <g data-race-line="you">
               <path d={path(you)} fill="none" stroke={GROUND} strokeWidth={5} strokeLinejoin="round" strokeLinecap="round" />
@@ -195,7 +210,6 @@ export function RaceChart({ race, caption, unit, top, xLabels, lit, onLit, aside
         </svg>
         {/* The ends: a face (stacked where totals tie) and the total, by its line, a leader line where it was moved. */}
         {kept.map(([t, ls], k) => {
-          const moved = Math.abs(ys[k] - y(t)) > 3;
           const faces = [...ls].sort((a, b) => Number(b.you) - Number(a.you) || Number(b.id === lit) - Number(a.id === lit));
           const isYou = ls.some((l) => l.you);
           const isLit = ls.some((l) => l.id === lit);
@@ -208,9 +222,8 @@ export function RaceChart({ race, caption, unit, top, xLabels, lit, onLit, aside
               aria-label={`${ls.map((l) => l.name).join(", ")}: ${num(t)}`}
               aria-pressed={isYou ? undefined : isLit}
               className="nd-press absolute flex h-[22px] items-center gap-1 rounded-[3px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
-              style={{ left: pw + 4, top: ys[k] - 11 }}
+              style={{ left: pw + LEAD + 4, top: ys[k] - 11 }}
             >
-              {moved && <span aria-hidden className="absolute -left-[5px] top-1/2 h-px w-[5px]" style={{ background: isYou ? "#fff" : FIELD }} />}
               <span className="flex items-center">
                 {faces.slice(0, 3).map((l, i) => (
                   <span key={l.id} className={`rounded-[3px] ${i ? (faces.length === 2 ? "ml-0.5" : "-ml-[10px]") : ""} ${l.you ? "outline-[1.5px] outline-offset-1 outline-white" : ""}`} style={{ zIndex: 3 - i, ...(l.id === lit ? { outline: `1.5px solid ${look?.colour(l.id) ?? LEADER}`, outlineOffset: 1 } : {}) }}>
