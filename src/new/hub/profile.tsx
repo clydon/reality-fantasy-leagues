@@ -150,7 +150,7 @@ export function ProfileSheet({ open, onOpenChange, me, couch, hub }: { open: boo
       )}
       {viewingAs && <BackToAdminRow as={viewingAs} />}
       <div className="mt-3.5 flex flex-col">
-        <Row icon={Settings} title="Your settings" detail="Notifications, when results show, privacy, your account" href={paths.settings} />
+        <Row icon={Settings} title="Your settings" detail="Notifications, spoilers, your couch, your account" href={paths.settings} />
       </div>
     </Sheet>
   );

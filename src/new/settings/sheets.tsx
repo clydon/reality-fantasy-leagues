@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Check, ImagePlus, Trash2 } from "lucide-react";
-import { changePassword } from "@/lib/auth-client";
+import { changePassword, requestPasswordReset } from "@/lib/auth-client";
 import { colourOf, PALETTE, pictureUrl } from "@/lib/people";
 import { profileApi, useAfterProfile, useProfile, type Profile } from "../data";
 import { useMe } from "../session";
@@ -11,6 +11,7 @@ import { Btn, Chip } from "../ui/parts";
 import { Sheet } from "../ui/sheet";
 import { toast } from "../ui/toast";
 import { Field } from "../welcome/account";
+import { Ask } from "./controls";
 
 // Settings' sheets (docs/PLAN-new-design.md step 15 part 1; the mock's settings.js and its profile's Edit): your profile (your
 // name, colour and picture), Change password, Report a problem, How each game works.
@@ -71,6 +72,7 @@ export function ProfileSheet({ open, onOpenChange }: { open: boolean; onOpenChan
   const [draft, setDraft] = useState<string | null>(null);
   const [busy, setBusy] = useState<"name" | "colour" | "picture" | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [removing, setRemoving] = useState(false);
   const file = useRef<HTMLInputElement>(null);
   const name = draft ?? p?.name ?? "";
   const changed = !!p && name.trim().toLowerCase() !== p.name;
@@ -127,6 +129,7 @@ export function ProfileSheet({ open, onOpenChange }: { open: boolean; onOpenChan
   };
 
   const removePicture = async () => {
+    setRemoving(false);
     setBusy("picture");
     try {
       await profileApi.removePicture();
@@ -152,21 +155,28 @@ export function ProfileSheet({ open, onOpenChange }: { open: boolean; onOpenChan
               {busy === "picture" ? "Saving…" : p?.picture != null ? "Change picture" : "Add a picture"}
             </Btn>
             {p?.picture != null && (
-              <button type="button" data-picture-remove disabled={busy === "picture"} onClick={removePicture} className="flex h-9 items-center gap-2 text-[14px] font-semibold text-muted-foreground">
+              <button type="button" data-picture-remove disabled={busy === "picture" || removing} onClick={() => setRemoving(true)} className="flex h-9 items-center gap-2 text-[14px] font-semibold text-muted-foreground">
                 <Trash2 className="size-4" aria-hidden />
                 Remove it
               </button>
             )}
           </div>
         </div>
+        {/* Undo can't bring a removed picture back: it asks first, in place. */}
+        {removing && (
+          <div className="mt-3">
+            <Ask data="picture-remove" title="Remove your picture?" line="Your initial shows instead." keep="Keep it" go="Remove it" onKeep={() => setRemoving(false)} onGo={() => void removePicture()} />
+          </div>
+        )}
 
         <div className="mt-5">
           <Field
             id="profile-name"
             label="Your name"
-            hint="(the name your couch sees, and how you sign in)"
             value={name}
             onChange={(e) => {
+              // A name holds letters, numbers, _ and . only: anything else is refused as it's typed, said once.
+              if (/[^a-zA-Z0-9_.]/.test(e.target.value)) return setError("Letters, numbers, _ and . only");
               setDraft(e.target.value);
               setError(null);
             }}
@@ -184,15 +194,13 @@ export function ProfileSheet({ open, onOpenChange }: { open: boolean; onOpenChan
           )}
           {changed && (
             <Btn tone="ink" wide className="mt-3" data-profile-save disabled={busy === "name" || !name.trim()} onClick={saveName}>
-              {busy === "name" ? "Saving…" : "Save your name"}
+              {busy === "name" ? "Saving…" : `Save · you'll sign in as ${name.trim().toLowerCase()}`}
             </Btn>
           )}
-          <p className="mt-2 text-[12px] leading-snug text-muted-foreground">Letters, numbers, underscores or dots. Your seat in every game you play takes it too.</p>
         </div>
 
-        <p className="mt-5 text-[14px] font-semibold">Your colour</p>
-        <p className="mb-2 text-[12px] leading-snug text-muted-foreground">{p?.picture != null ? "Behind your initial wherever your picture's too small to show" : "Behind your initial, everywhere your face shows"}</p>
-        <div role="radiogroup" aria-label="Your colour" className="grid grid-cols-6 gap-2">
+        <p className="mb-2 mt-5 text-[14px] font-semibold">Your colour</p>
+                <div role="radiogroup" aria-label="Your colour" className="grid grid-cols-6 gap-2">
           {PALETTE.map((c) => {
             const on = chosen === c.hex;
             return (
@@ -220,6 +228,7 @@ export function ProfileSheet({ open, onOpenChange }: { open: boolean; onOpenChan
 
 /** Change password: the one you have, then the new one twice (Better Auth's changePassword; other phones stay signed in). */
 export function PasswordSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
+  const { data: p } = useProfile(open);
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
   const [again, setAgain] = useState("");
@@ -252,6 +261,31 @@ export function PasswordSheet({ open, onOpenChange }: { open: boolean; onOpenCha
       setBusy(false);
     }
   };
+  // Forgot it? (piece 5: signed in but without the password now, Change password was a dead end): with an email of your own on the
+  // account, the sign-in page's reset link sent to it; else asked of the site admin, through Report a problem's route.
+  const forgot = async () => {
+    setBusy(true);
+    try {
+      const email = p?.account.email;
+      if (email) {
+        await requestPasswordReset({ email, redirectTo: "/reset-password" });
+        toast(`Link sent to ${email.replace(/^(.).*(@.*)$/, "$1•••$2")}`);
+      } else {
+        const res = await fetch("/api/reports", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ type: "issue", message: "Asked for a new password: signed in, but forgot the one I have.", route: window.location.pathname, leagueId: null, leagueName: null, installed: false }),
+        });
+        if (!res.ok) throw new Error();
+        toast("Asked. The site admin will get you a new one");
+      }
+      close(false);
+    } catch {
+      toast.quiet("Couldn't ask. Try again.");
+    } finally {
+      setBusy(false);
+    }
+  };
   return (
     <Sheet open={open} onOpenChange={close} title="Change password" subtitle="At least 8 characters">
       <form
@@ -262,7 +296,12 @@ export function PasswordSheet({ open, onOpenChange }: { open: boolean; onOpenCha
           void save();
         }}
       >
-        <Field id="pw-current" label="Your password now" type="password" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} />
+        <div>
+          <Field id="pw-current" label="Your password now" type="password" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} />
+          <button type="button" data-password-forgot disabled={busy || !p} onClick={() => void forgot()} className="-mb-1 mt-1 min-h-11 text-[14px] font-semibold underline underline-offset-[3px] disabled:opacity-60">
+            {p?.account.email ? "Forgot it? Email me a link" : "Forgot it? Ask for a new one"}
+          </button>
+        </div>
         <Field id="pw-next" label="New password" type="password" autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} />
         <Field id="pw-again" label="New password again" type="password" autoComplete="new-password" value={again} onChange={(e) => setAgain(e.target.value)} />
         {error && (

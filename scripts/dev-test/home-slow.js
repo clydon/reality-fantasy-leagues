@@ -4,7 +4,10 @@
 // nothing on screen in an earlier frame may vanish or change meaning later; a wait's own words may go.
 //
 //   node scripts/dev-test/home-slow.js [--who=alex] [--hold=12000] [--out=.ui-atlas/stories/home-slow]
-//        [--world=.ui-atlas/redesign-map/world.json]
+//        [--world=.ui-atlas/redesign-map/world.json] [--path=/settings]
+//
+// `--path` films that page alone the same way (Your settings' round, piece 5: its profile, phones and home reads held), as
+// <out>/<who>/page-at-<s>s.png and page-loaded.png.
 //
 // Needs the app at BASE and redesign-map-world.js up (its stand-in ESPN's header and the zt_nd people). Reads only; writes
 // <out>/<who>/{home,games}-at-<s>s.png and -loaded.png, and prints each frame's first-view words so a change of meaning shows.
@@ -20,6 +23,7 @@ const HOLD = Number(arg("hold", "12000"));
 const OUT = path.join(arg("out", path.join(".ui-atlas", "stories", "home-slow")), WHO);
 const WORLD = JSON.parse(fs.readFileSync(arg("world", path.join(".ui-atlas", "redesign-map", "world.json")), "utf8"));
 const HELD = /\/api\/(home|couches\/|sports\/|me\/)/;
+const PATH = arg("path", "");
 
 const words = (p) =>
   p.evaluate(() => {
@@ -65,10 +69,13 @@ const words = (p) =>
     await p.screenshot({ path: path.join(OUT, `${name}-loaded.png`) });
     console.log(`${name} loaded: ${(await words(p)).slice(0, 300)}`);
   };
-  await film("home", () => p.goto(`${BASE}/home`, { waitUntil: "commit" }));
-  await film("games", async () => {
-    await p.locator("[data-top-start]").first().click({ timeout: 30000 });
-  });
+  if (PATH) await film("page", () => p.goto(`${BASE}${PATH}`, { waitUntil: "commit" }));
+  else {
+    await film("home", () => p.goto(`${BASE}/home`, { waitUntil: "commit" }));
+    await film("games", async () => {
+      await p.locator("[data-top-start]").first().click({ timeout: 30000 });
+    });
+  }
   await b.close();
 })().catch((e) => {
   console.error(e);

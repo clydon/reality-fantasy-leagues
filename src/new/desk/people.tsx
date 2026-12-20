@@ -421,7 +421,7 @@ export function PersonPage({ id }: { id: string }) {
         <div className="border-b border-border">
           <DeskRow data="account" onClick={() => setSheet("account")} lead={<IconLead icon={Mail} />} title="Name and email" line={`${p.username ?? p.name} · ${p.email ?? "no email"}`} />
           {p.you ? (
-            <DeskRow data="password" href={`${paths.settings}?page=account`} lead={<IconLead icon={KeyRound} />} title="Password" line="Yours: change it in Your settings › Your account" />
+            <DeskRow data="password" href={`${paths.settings}?page=account`} lead={<IconLead icon={KeyRound} />} title="Password" line="Yours: Your settings › Change password" />
           ) : p.admin ? (
             <DeskRow data="password" lead={<IconLead icon={KeyRound} />} title="Password" line="Not another site admin's: theirs is changed in their Settings" />
           ) : (

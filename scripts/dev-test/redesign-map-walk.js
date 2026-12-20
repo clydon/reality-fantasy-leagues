@@ -40,6 +40,10 @@
 //      busy stand-in Reddit thread on the episode and the game (fake-reddit.js; r/zt_survivor set on the show and put back)
 //   h  Home (piece 4): Home first view and the whole, the Games sheet, the couch's All games (its old address), the guide, the bell,
 //      Scores, a show's Tonight, Games and Episodes (where a game is named); walk it as alex and casey
+//   u  Your settings (piece 5, restructured against the grandma bar): from Home's gear, the first view and the whole, then each
+//      thing a person comes to change, tapped from the page as they'd tap it (notifications, when results show, who sees what, the
+//      look, your shows and couches, your account, your phones, your name and picture, a problem to report); walk it as alex and
+//      casey. A step finds its row by the `[data-group=<id>]` both designs keep, else by its words
 //   t  the stats panel: a game's numbers before kickoff (the chance, projected, the season a game), live and final, each opened by
 //      View team stats; a team's roster; the watch along's Stats tab live and on your own clock half way through the plays (--scores=shown)
 require("dotenv").config({ path: ".env.local", quiet: true });
@@ -143,6 +147,49 @@ async function showGames(c) {
   SHOW_GAMES.seasonId = (SHOW_GAMES.pool || SHOW_GAMES.lineup).seasonId;
   return SHOW_GAMES;
 }
+/** Route u: Your settings opened from Home's gear (so a step's taps count from Home). */
+async function settingsHome(c) {
+  await c.home();
+  await c.tap(c.p.locator("[data-gear]").first());
+  await c.p.locator("[data-settings]").first().waitFor({ timeout: 20000 }).catch(() => {});
+  await settle(c.p, 1500);
+}
+
+/** Route u: one of Your settings' rows, by the `data-group` (or `data-fold`) id both designs keep, else by its words. A group that
+ *  lives on the page itself (`data-section`, the restructured page) is scrolled to, as a person scrolls: a scroll, not a tap. */
+async function settingsRow(c, id, words) {
+  await settingsHome(c);
+  const section = c.p.locator(`[data-settings] [data-section=${id}]`).first();
+  if (await section.count()) {
+    const top = await section.evaluate((el) => Math.round(el.getBoundingClientRect().top - 64));
+    if (top > 40) await c.scroll(top);
+    return;
+  }
+  const kept = c.p.locator(`[data-settings] [data-group=${id}], [data-settings] [data-fold=${id}] > button`);
+  await c.tap((await kept.count()) ? kept.first() : c.p.locator("[data-settings] button, [data-settings] a").filter({ hasText: words }).first());
+}
+
+/** Route u: another phone of the walker's getting notifications (a zt push row: endpoint https://zt.invalid/settings-walk/<who>,
+ *  user agent "zt settings walk"), so the kinds and Couch chat show; `on: false` takes it out. Local database, zt people only. */
+async function otherPhone(on) {
+  const DB = process.env.AUTH_DATABASE_URL || "";
+  if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(DB)) throw new Error("a local database only");
+  const { Pool } = require("pg");
+  const pool = new Pool({ connectionString: DB });
+  const endpoint = `https://zt.invalid/settings-walk/${WHO}`;
+  try {
+    await pool.query("DELETE FROM push_subscriptions WHERE endpoint = $1", [endpoint]);
+    if (on)
+      await pool.query(
+        `INSERT INTO push_subscriptions (user_id, endpoint, p256dh, auth, user_agent)
+         SELECT id, $2, 'zt', 'zt', 'zt settings walk' FROM "user" WHERE username = $1 AND username LIKE 'zt_%'`,
+        [`zt_nd_${WHO}`, endpoint]
+      );
+  } finally {
+    await pool.end();
+  }
+}
+
 /** Casey's mark on the show (route j's "behind" step), set straight in the local database and put back after. */
 async function setMark(n) {
   const DB = process.env.AUTH_DATABASE_URL || "";
@@ -624,6 +671,28 @@ const ROUTES = {
       { id: "show-down", say: "Look down Tonight (your games)", do: (c) => c.scroll(900) },
       { id: "games-tab", say: "Tap the show's Games", do: (c) => c.tap(c.p.locator("nav a, nav button, [role=tab]").filter({ hasText: /^Games$/ }).first()) },
       { id: "episodes", say: "Tap Episodes", do: (c) => c.tap(c.p.locator("nav a, nav button, [role=tab]").filter({ hasText: /^Episodes$/ }).first()) },
+    ],
+  },
+  u: {
+    title: "Your settings: from Home's gear, the first view and the whole, and each thing a person comes to change",
+    steps: [
+      { id: "settings", say: "Tap the gear on Home", do: async (c) => { await c.home(); await c.tap(c.p.locator("[data-gear]").first()); await c.p.locator("[data-settings]").first().waitFor({ timeout: 20000 }).catch(() => {}); await settle(c.p, 2500); } },
+      { id: "settings-down", say: "Look down Your settings", do: (c) => c.scroll(700) },
+      { id: "notifications", say: "Tap Notifications", do: (c) => settingsRow(c, "notifications", /^Notifications/) },
+      { id: "notifications-down", say: "Look down Notifications", do: (c) => c.scroll(700) },
+      { id: "results", say: "Back, then the one for spoilers (When results show)", do: (c) => settingsRow(c, "results", /results|spoil/i) },
+      { id: "privacy", say: "Back, then who sees what (Privacy)", do: (c) => settingsRow(c, "privacy", /Privacy|sees/i) },
+      { id: "appearance", say: "Back, then the look (Appearance)", do: (c) => settingsRow(c, "appearance", /Appearance|Dark|Light/i) },
+      { id: "yours", say: "Back, then your shows and couches", do: (c) => settingsRow(c, "yours", /shows, couches|Your shows/i) },
+      { id: "account", say: "Back, then your account", do: (c) => settingsRow(c, "account", /account|Signing in/i) },
+      { id: "phones", say: "Your phones (from your account)", do: (c) => c.tap(c.p.locator("[data-group=phones]").first()) },
+      { id: "profile", say: "Back to Your settings, then your name and picture (Edit)", do: async (c) => { await settingsHome(c); await c.tap(c.p.locator("[data-edit-profile]").first()); } },
+      { id: "report", say: "Close it, then Report a problem", do: async (c) => { await settingsHome(c); await c.tap(c.p.locator("button, a").filter({ hasText: /Report a problem/ }).first()); } },
+      { id: "straight-away", say: "Results sooner: tap Straight away (it asks first)", do: async (c) => { await settingsRow(c, "results", /results|spoil/i); const go = c.p.locator("[data-choice=hide-off]").first(); if (await go.count()) await c.tap(go); } },
+      { id: "live", say: "Keep them hidden, then Live on Sports scores (it asks too)", do: async (c) => { const keep = c.p.locator("[data-ask-keep], [data-hide-keep]").first(); if (await keep.count()) await c.tap(keep); const live = c.p.locator("[data-choice=sports-live]").first(); if (await live.count()) await c.tap(live); } },
+      { id: "sign-out", say: "Keep them hidden, then Sign out (it asks first)", do: async (c) => { const keep = c.p.locator("[data-ask-keep]").first(); if (await keep.count()) await c.tap(keep); await c.tap(c.p.locator("[data-sign-out]").first()); } },
+      { id: "other-phone", say: "Another phone gets the notifications: the kinds and Couch chat (a zt push row, taken out after)", do: async (c) => { await otherPhone(true); await settingsRow(c, "notifications", /^Notifications/); } },
+      { id: "other-phone-down", say: "Look down from there", do: async (c) => { await c.scroll(600); await otherPhone(false); } },
     ],
   },
   // The redesign's piece 1, after (docs/design-round/matchup-spec.md): the one matchup screen every door opens.

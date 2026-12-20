@@ -33,7 +33,7 @@ const MOMENTS = [
   },
   {
     id: "couch",
-    title: "Your couch's activity",
+    title: "New games, watch alongs and polls",
     line: "A new game, a watch along, a poll or prediction to answer, a bingo line",
     types: ["gameStarted", "planned", "planOff", "poll", "liveCall", "newBet", "bingoLine"],
     perShow: true,

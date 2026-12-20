@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { Bell, Compass, Eye, KeyRound, LibraryBig, LifeBuoy, LogOut, ShieldCheck, Tv, UserRound } from "lucide-react";
+import { Compass, LibraryBig, LifeBuoy, LogOut, Tv } from "lucide-react";
 import { logOutTo } from "@/lib/auth-client";
 import { profileApi, useAfterProfile, useCurrentCouch, useHome, useProfile, type Profile } from "../data";
 import { openCouchSheet } from "../couch/couch-sheets";
@@ -11,32 +11,40 @@ import { paths } from "../routes";
 import { useMe } from "../session";
 import { askTour } from "../tour/store";
 import { Avatar, PageHeader } from "../ui/bars";
-import { Loaded } from "../ui/loaded";
+import { Loaded, useShown } from "../ui/loaded";
 import { PushedPage, usePushedPage } from "../ui/page";
-import { Row, SectionHead } from "../ui/parts";
 import { toast } from "../ui/toast";
 import { CreditsSheet } from "./credits";
 import { PasswordSheet, ProfileSheet, ReportSheet } from "./sheets";
-import { GroupRow } from "./controls";
-import { BuzzRow, ChatSetting, Exceptions, Kinds, notifyValue, PhonePlate, plateShows, ThisPhone, useNotNow, usePhone } from "./notify";
-import { PrivacyPage, privacyValue } from "./sharing";
-import { AppearanceRow } from "./appearance";
-import { ResultsPage, resultsValue } from "./results";
+import { Ask, Door, Group, Panel, SwitchRow } from "./controls";
+import { BuzzRow, NotificationsGroup, useNotNow, usePhone } from "./notify";
+import { CouchGroup } from "./sharing";
+import { AppearanceGroup } from "./appearance";
+import { SpoilersGroup } from "./results";
 import { YoursPage, yoursValue } from "./yours";
-import { AccountPage, accountValue, AllowSheet, InstallSheet, PhonesPage } from "./account";
+import { AccountGroup, AllowSheet, InstallSheet, PhonesPage } from "./account";
 
-// Your settings (/settings; settings Round 1, docs/design-round/settings-r1-spec.md, -first-view.md and -shape.md; Round 0 chose
-// the shape: groups with their values). Opened by the hub's gear (and a quiet row on your picture's sheet). In the eye's order:
-//   1. You: your face, your name and the couches you're on, with Edit (your profile).
-//   2. The plate, the page's one yellow, only while nothing reaches you (notify.tsx PhonePlate).
-//   3. Five groups, each its name over its value, so most visits end here: Notifications, When results show, Privacy (not solo),
-//      Appearance (opens in place), and Your shows, couches and games (the map of what's set where).
-//   4. Account and help: Your account, Report a problem, Take the tour, Where art and data come from, Site admin, and Sign out
-//      last, in red (it turns this phone's notifications off too: BACKLOG 237).
-// Each group is a page pushed over this one (`?page=`), so the phone's back gesture closes it and a link can open it directly.
-// Every change applies at once, with Undo in the toast; the few that Undo can't take back ask first, in place.
+// Your settings (/settings; piece 5, restructured against the grandma bar: docs/design-round/settings-intent.md, -pfd.md and
+// -shape.md; settings Rounds 0 to 4 before it). One page of the controls themselves, grouped by what people come to do, each preset
+// to the likely answer, so most visits end with a look or one tap:
+//   1. You: your face, your name as you sign in with it (never upcased), Edit (Your profile).
+//   2. Notifications (notify.tsx): the plate, the page's one yellow, while nothing reaches you; else On this phone; the kinds and
+//      Couch chat once a phone gets them.
+//   3. Spoilers (results.tsx): Episode results and Sports scores, After you've watched preset; sooner asks first.
+//   4. Appearance (appearance.tsx): Dark · Light · Same as phone.
+//   5. Your couch (sharing.tsx): what your couch sees of you, then each couch (its sheet holds Leave).
+//   6. Your shows: the one door to a list (`?page=yours`), each show's own settings a tap on.
+//   7. Watch along: vibrate (where a phone can) and Reddit's swearing.
+//   8. Account (account.tsx), 9. Help, and Sign out last, quiet, asking first.
+// Only lists (your shows, your phones) and typing (a name, a password, a report) open a page or a sheet. A link to a group
+// (`?page=notifications|results|privacy|account`, `?open=appearance`) paints with that group under the bar; `?page=yours` and
+// `?page=phones` push their pages, so the phone's back gesture closes them. Every change applies at once, with Undo in the toast;
+// what Undo can't take back asks first, in place.
 
 type Sheet = "profile" | "password" | "report" | "credits" | "install" | "allow" | null;
+
+/** The groups a link can open at (the pages they were before piece 5 keep their words). */
+const AT: Record<string, string> = { notifications: "notifications", results: "results", privacy: "privacy", account: "account", appearance: "appearance" };
 
 export function SettingsScreen() {
   const me = useMe();
@@ -48,18 +56,14 @@ export function SettingsScreen() {
   const current = useCurrentCouch(home);
   const [phone, setPhone] = usePhone();
   const [sheet, setSheet] = useState<Sheet>(null);
-  const notifications = usePushedPage("notifications");
-  const results = usePushedPage("results");
-  const privacy = usePushedPage("privacy");
+  const [signingOut, setSigningOut] = useState(false);
   const yours = usePushedPage("yours");
-  const account = usePushedPage("account");
-  // Your phones opens from Your account or from Notifications, and its Back says which (`from`).
+  // Your phones opens from Account (an old link may carry `from`; there's one door now).
   const phones = usePushedPage("phones", ["from"]);
-  const phonesFrom = params.get("from");
   const [notNow, quiet] = useNotNow();
-  const plate = plateShows(p, phone, notNow);
   const open = (s: Sheet) => () => setSheet(s);
   const close = (o: boolean) => !o && setSheet(null);
+  const at = AT[params.get("page") ?? ""] ?? (params.get("open") === "appearance" ? "appearance" : null);
 
   const save = async (body: Parameters<typeof profileApi.save>[0], said: string, undo?: Parameters<typeof profileApi.save>[0]) => {
     try {
@@ -70,125 +74,111 @@ export function SettingsScreen() {
     }
   };
 
-  const couches = home?.couches.map((c) => c.name) ?? [];
   const solo = !!home && !home.couches.length;
   const sports = !!home?.shows.some((s) => s.show.kind === "sport" && (s.following || s.games.length));
-  const hidden = (home?.shows ?? []).filter((s) => s.following && s.private);
-  const line = couches.length > 2 ? `On ${couches.length} couches` : couches.length ? `On ${couches.join(" and ")}` : "On no couch yet";
-  const notify = notifyValue(p, phone, solo, plate);
-  const away = (p?.notify.elsewhere.shows.length ?? 0) + (p?.notify.elsewhere.couches.length ?? 0);
   const viewer = current?.members.find((m) => m.userId !== me.id)?.name ?? null;
+  const name = p?.name ?? me.name;
+  const swearing = p?.redditSwearing === true;
+  const googleOnly = !!p && !p.account.password && p.account.google.linked;
 
   return (
     <div className="pb-16" data-settings>
       <PageHeader title="Your settings" back={{ label: "Home", parent: paths.home }} />
       {/* Your profile, your couches and this phone, all at once once they're in (ui/loaded.tsx). */}
       <Loaded fallback={<SettingsSkeleton />}>
-        <div className="mx-4 mt-5 flex items-center gap-3.5" data-me-card>
-          <Avatar id={me.id} name={p?.name ?? me.name} size={52} />
-          <div className="min-w-0 flex-1">
-            <b className="type-caption block truncate text-[28px] leading-[0.95]" data-me-name>
-              {p?.name ?? me.name}
-            </b>
-            <small className="mt-1 block text-[13px] leading-snug text-muted-foreground">{line}</small>
-          </div>
-          <button
-            type="button"
-            data-edit-profile
-            onClick={open("profile")}
-            className="nd-press inline-flex h-11 flex-none items-center justify-center rounded-[3px] bg-card px-3.5 text-sm font-semibold outline-1 -outline-offset-1 outline-edge"
-          >
+        {at && <OpenAt id={at} />}
+        <button type="button" data-me-card onClick={open("profile")} className="nd-press mx-4 mt-4 flex w-[calc(100%-2rem)] items-center gap-3.5 text-left">
+          <Avatar id={me.id} name={name} size={52} />
+          <b className="min-w-0 flex-1 truncate text-[22px] font-bold leading-tight" data-me-name>
+            {name}
+          </b>
+          <span data-edit-profile className="flex h-11 flex-none items-center px-1 text-[15px] font-semibold underline underline-offset-[3px]">
             Edit
-          </button>
+          </span>
+        </button>
+
+        <NotificationsGroup
+          p={p}
+          home={home}
+          save={save}
+          solo={solo}
+          phone={phone}
+          setPhone={setPhone}
+          onInstall={open("install")}
+          onAllow={open("allow")}
+          notNow={notNow}
+          quiet={quiet}
+          onCouch={(couchId) => openCouchSheet({ kind: "details", couchId })}
+        />
+        <SpoilersGroup p={p} save={save} sports={sports} />
+        <AppearanceGroup p={p} />
+        <CouchGroup p={p} home={home} save={save} viewer={viewer} />
+
+        <div className="mt-2 px-4">
+          <Panel>
+            <Door data="yours" icon={Tv} title="Your shows" value={yoursValue(home)} onClick={yours.show} />
+          </Panel>
         </div>
 
-        <PhonePlate p={p} state={phone} setState={setPhone} onInstall={open("install")} onAllow={open("allow")} notNow={notNow} quiet={quiet} />
+        <Group id="watch" title="Watch along">
+          <Panel data="settings-watch">
+            <BuzzRow />
+            <SwitchRow
+              data="reddit-swearing"
+              on={swearing}
+              disabled={!p}
+              title="Show swearing in Reddit comments"
+              onChange={(next) => void save({ redditSwearing: next }, next ? "Swearing shows in Reddit comments" : "Swearing hidden in Reddit comments", { redditSwearing: !next })}
+            />
+          </Panel>
+        </Group>
 
-        <section className="mt-5 px-4" data-settings-groups>
-          <GroupRow
-            id="notifications"
-            icon={Bell}
-            title="Notifications"
-            value={`${notify.text}${away ? ` · ${away} set on a show or couch` : ""}`}
-            tone={notify.off ? "off" : undefined}
-            onClick={notifications.show}
-          />
-          <GroupRow id="results" icon={Eye} title="When results show" value={resultsValue(p, sports)} onClick={results.show} />
-          {!solo && <GroupRow id="privacy" icon={ShieldCheck} title="Privacy" value={privacyValue(p)} onClick={privacy.show} />}
-          <AppearanceRow p={p} initial={params.get("open") === "appearance"} />
-          <GroupRow id="yours" icon={Tv} title="Your shows, couches and games" value={yoursValue(home)} onClick={yours.show} />
-        </section>
+        <AccountGroup p={p} onPassword={open("password")} onPhones={() => phones.show()} onInstall={open("install")} />
 
-        <section className="mt-8" data-settings-help>
-          <SectionHead title="Account and help" />
-          <div className="flex flex-col px-4">
-            <GroupRow id="account" icon={UserRound} title="Your account" value={accountValue(p)} onClick={account.show} />
-            <Row icon={LifeBuoy} title="Report a problem" detail="Or an idea. It goes straight to us" onClick={open("report")} />
-            <Row
+        <Group id="help" title="Help">
+          <Panel data="settings-help">
+            <Door icon={LifeBuoy} title="Report a problem" value="Or send an idea" onClick={open("report")} />
+            <Door
               icon={Compass}
               title="Take the tour"
-              detail="A quick look around Home, a couple of minutes"
               onClick={() => {
                 // Home plays it (tour/store.ts), back where Your settings came from.
                 askTour();
                 nav.back(paths.home);
               }}
             />
-            <Row icon={LibraryBig} title="Where art and data come from" detail="Shows' art, photos and listings" onClick={open("credits")} />
-            {me.isSuperAdmin && <Row icon={KeyRound} title="Site admin" detail="To do, search and the site's settings" href={paths.desk()} />}
-            <button
-              type="button"
-              data-sign-out
-              onClick={() => logOutTo(paths.welcome)}
-              className="nd-press flex min-h-[64px] w-full items-center gap-3 border-t border-border py-2 text-left text-live"
-            >
-              <span className="grid size-10 flex-none place-items-center rounded-[3px] bg-secondary">
-                <LogOut className="size-5" aria-hidden />
-              </span>
-              <span className="min-w-0 flex-1">
-                <b className="block text-[15px] font-semibold">Sign out</b>
-                {phone === "on" && <small className="mt-0.5 block text-[13px] text-muted-foreground">Turns off notifications on this phone too</small>}
-              </span>
-            </button>
-          </div>
-        </section>
+            <Door icon={LibraryBig} title="Where art and data come from" onClick={open("credits")} />
+          </Panel>
+        </Group>
+
+        {/* Sign out: last and quiet; it asks first, since signing back in needs the password people forget (and it turns this
+            phone's notifications off too: BACKLOG 237). */}
+        <div className="mt-7 px-4">
+          <Panel data="settings-sign-out">
+            {signingOut ? (
+              <Ask
+                data="sign-out"
+                title="Sign out of this phone?"
+                line={googleOnly ? "You'll sign back in with Google, and notifications stop here." : "You'll need your name and password to get back in, and notifications stop here."}
+                keep="Stay signed in"
+                go="Sign out"
+                danger
+                onKeep={() => setSigningOut(false)}
+                onGo={() => logOutTo(paths.welcome)}
+              />
+            ) : (
+              <Door data="sign-out" icon={LogOut} title={<span data-sign-out>Sign out</span>} chevron={false} onClick={() => setSigningOut(true)} />
+            )}
+          </Panel>
+        </div>
+        {/* Room at the foot, so a link to Account lands it under the bar (PFD R11). */}
+        {at === "account" && <div aria-hidden className="h-[140px]" />}
       </Loaded>
 
-      <PushedPage open={notifications.open} onClose={notifications.close} title="Notifications" back="Your settings">
-        <div data-settings-notify className="pb-10">
-          <div className="px-4 pt-2">
-            <ThisPhone devices={p?.notify.devices ?? 0} state={phone} setState={setPhone} onInstall={open("install")} onAllow={open("allow")} />
-            <button type="button" data-open-phones onClick={() => phones.showWith({ from: "notifications" })} className="flex min-h-11 items-center text-[14px] font-semibold underline underline-offset-[3px]">
-              Your phones and where you&rsquo;re signed in
-            </button>
-            <BuzzRow />
-          </div>
-          <Kinds p={p} save={save} phone={phone} solo={solo} />
-          {!solo && <ChatSetting p={p} save={save} />}
-          <Exceptions p={p} home={home} onCouch={(couchId) => openCouchSheet({ kind: "details", couchId })} />
-          <p className="mx-4 mt-6 text-[13px] leading-snug text-muted-foreground">
-            The bell on the hub keeps every notification for 30 days, except chat. A notification never says more than you&rsquo;ve watched.
-          </p>
-        </div>
-      </PushedPage>
-      <PushedPage open={results.open} onClose={results.close} title="When results show" back="Your settings">
-        <ResultsPage p={p} save={save} sports={sports} />
-      </PushedPage>
-      <PushedPage open={privacy.open} onClose={privacy.close} title="Privacy" back="Your settings">
-        <PrivacyPage p={p} save={save} viewer={viewer} hidden={hidden} />
-      </PushedPage>
-      <PushedPage open={yours.open} onClose={yours.close} title="Shows, couches and games" back="Your settings">
+      <PushedPage open={yours.open} onClose={yours.close} title="Your shows" back="Your settings">
         <YoursPage home={home} p={p} />
       </PushedPage>
-      <PushedPage open={account.open} onClose={account.close} title="Your account" back="Your settings">
-        <AccountPage p={p} onPassword={open("password")} onPhones={() => phones.showWith({ from: "account" })} onInstall={open("install")} />
-      </PushedPage>
-      <PushedPage
-        open={phones.open}
-        onClose={phones.close}
-        title="Your phones"
-        back={phonesFrom === "account" ? "Your account" : phonesFrom === "notifications" ? "Notifications" : "Your settings"}
-      >
+      <PushedPage open={phones.open} onClose={phones.close} title="Your phones and computers" back="Your settings">
         <PhonesPage open={phones.open} />
       </PushedPage>
 
@@ -202,16 +192,31 @@ export function SettingsScreen() {
   );
 }
 
+/** A link to a group: the page paints with that group's heading under the bar, never scrolling after it shows (PFD R11). */
+function OpenAt({ id }: { id: string }) {
+  const shown = useShown();
+  useLayoutEffect(() => {
+    if (!shown) return;
+    const el = document.querySelector(`[data-section="${id}"]`);
+    if (el) window.scrollTo({ top: Math.max(0, el.getBoundingClientRect().top + window.scrollY - 60), behavior: "instant" });
+  }, [shown, id]);
+  return null;
+}
+
+/** The page's heights while it loads: You, then a heading over a panel, twice. */
 function SettingsSkeleton() {
   return (
-    <div aria-busy className="animate-pulse px-4 pt-5">
+    <div aria-busy className="animate-pulse px-4 pt-4">
       <div className="flex items-center gap-3.5">
         <div className="size-[52px] rounded-[4px] bg-card" />
-        <div className="h-7 flex-1 rounded-[3px] bg-card" />
+        <div className="h-6 w-40 rounded-[3px] bg-card" />
       </div>
-      <div className="mt-5 h-[320px] rounded-[3px] bg-card" />
-      <div className="mt-8 h-6 w-48 rounded-[3px] bg-card" />
-      <div className="mt-3 h-[260px] rounded-[3px] bg-card" />
+      <div className="mt-5 h-[19px] w-36 rounded-[3px] bg-card" />
+      <div className="mt-2 h-[112px] rounded-[4px] bg-card" />
+      <div className="mt-7 h-[19px] w-28 rounded-[3px] bg-card" />
+      <div className="mt-2 h-[190px] rounded-[4px] bg-card" />
+      <div className="mt-7 h-[19px] w-32 rounded-[3px] bg-card" />
+      <div className="mt-2 h-[68px] rounded-[4px] bg-card" />
     </div>
   );
 }

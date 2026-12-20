@@ -106,7 +106,7 @@ export function Chip({ on, className = "", ...props }: ComponentProps<"button"> 
       type="button"
       aria-pressed={on}
       {...props}
-      className={`inline-flex h-9 items-center rounded-[2px] px-3 text-sm font-semibold transition-colors ${on ? "bg-foreground text-background" : "bg-secondary"} ${className}`}
+      className={`inline-flex h-9 items-center rounded-[2px] px-3 text-sm font-semibold transition-colors ${on ? "chosen" : "bg-secondary"} ${className}`}
     />
   );
 }

@@ -107,7 +107,7 @@ export function PersonSheet({ couchId, userId, back, onOpenChange }: { couchId: 
         </p>
         {you && (
           <NavLink href={`${paths.settings}?page=privacy`} className="mt-1 inline-flex h-11 items-center text-[15px] font-semibold underline underline-offset-[3px]">
-            Privacy
+            What your couch sees
           </NavLink>
         )}
       </div>

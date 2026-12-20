@@ -1,90 +1,97 @@
 "use client";
 
-import { ChevronRight, EyeOff } from "lucide-react";
+import { Plus } from "lucide-react";
 import { SHARE_DEFAULT } from "@/lib/sharing";
-import type { HomeShow, Profile, profileApi } from "../data";
-import { NavLink } from "../nav";
+import { FaceStack, openCouchSheet } from "../couch/couch-sheets";
+import type { Home, HomeShow, Profile, profileApi } from "../data";
 import { paths } from "../routes";
-import { useMe } from "../session";
-import { Avatar } from "../ui/bars";
-import { PageSection, SwitchRow } from "./controls";
+import { ShowArt } from "../ui/show-bar";
+import { Door, Group, Override, Panel, SwitchRow } from "./controls";
 import { plain } from "./keep-up";
 
-// Privacy (settings Round 1, C6; docs/design-round/settings-r1-spec.md): one switch, "Your couches see how far you've watched"
-// (Where I am, with When I'm watching merged into it), and what someone on your couch sees about you as it changes. GIFs and
-// reactions show whenever you post one (posting is the choice), and your picks once they lock on a show, as they're made on a sport (2026-12-19; the games need them): two facts,
-// not switches. Then the shows you've hidden from your couch, each a link to it. The server enforces it (guard.ts rule 3).
+// Your couch on Your settings (piece 5, docs/design-round/settings-intent.md; settings Round 1's Privacy before it): the one sharing
+// switch, "Your couch sees how far you've watched" (Where I am, with When I'm watching merged into it), its line the outcome as one
+// of your couch sees it ("Riley sees you've watched Ep 9 of Below Deck 13") in place of Round 1's preview panel; off, what still
+// shows. Shows you've hidden from your couch sit under it, each opening the show. Then each couch, opening its sheet (its people,
+// its code, its own chat, Leave). On no couch: one door, Start a couch or join one, and no switch. GIFs and your picks always show
+// (posting is the choice; the games need picks): not settings, so not said. The server enforces it (guard.ts rule 3).
 
 type Save = (body: Parameters<typeof profileApi.save>[0], said: string, undo?: Parameters<typeof profileApi.save>[0]) => Promise<void>;
 
-/** Your settings' Privacy row: the one switch's outcome. */
-export const privacyValue = (p: Profile | undefined) => (!p ? "…" : (p.sharing.on.where ?? SHARE_DEFAULT.where) ? "Your couches see how far you've watched" : "How far you've watched is hidden");
+/** The show someone on your couch would see you on: the newest show of yours you've started and haven't hidden. */
+const seenOn = (shows: HomeShow[]) => shows.find((s) => s.show.kind !== "sport" && !s.private && s.following && (s.seenThrough ?? 0) > 0);
 
-/** The Privacy page. `viewer`: someone else on the couch you're on, whose eyes the preview is seen through. `hidden`: shows you've
- *  hidden from your couch. */
-export function PrivacyPage({ p, save, viewer, hidden }: { p: Profile | undefined; save: Save; viewer: string | null; hidden: HomeShow[] }) {
-  const me = useMe();
+export function CouchGroup({ p, home, save, viewer }: { p: Profile | undefined; home: Home | undefined; save: Save; viewer: string | null }) {
+  const couches = home?.couches ?? [];
+  const many = couches.length > 1;
   const on = p?.sharing.on.where ?? SHARE_DEFAULT.where;
-  const name = p?.name ?? me.name;
-  const lines = [
-    { k: "where", text: on ? (p?.sharing.lines.where ?? `How far ${name} has watched`) : null },
-    { k: "now", text: on ? (p?.sharing.lines.now ?? `When ${name} is watching along`) : null },
-    { k: "gifs", text: p?.sharing.lines.gifs ?? `${name}'s episode GIFs, once posted` },
-  ];
+  const hidden = (home?.shows ?? []).filter((s) => s.following && s.private);
+  if (home && !couches.length) {
+    return (
+      <Group id="privacy" title="Your couch">
+        <Panel>
+          <Door
+            data="no-couch"
+            lead={
+              <span className="grid size-6 place-items-center rounded-[3px] bg-secondary">
+                <Plus className="size-4" aria-hidden />
+              </span>
+            }
+            title="Start a couch or join one"
+            onClick={() => openCouchSheet({ kind: "switch" })}
+          />
+        </Panel>
+      </Group>
+    );
+  }
+  const show = seenOn(home?.shows ?? []);
+  const who = viewer ?? (many ? "Your couches" : "Your couch");
+  const sees = viewer ? "sees" : many ? "see" : "sees";
+  const line = on
+    ? show
+      ? `${who} ${sees} you've watched Ep ${show.seenThrough} of ${plain(show)}`
+      : `${who} ${sees} which episode you're up to`
+    : "Hidden. They still see your picks";
   return (
-    <div data-settings-sharing data-level={on ? "where" : "hidden"} className="pb-10">
-      <PageSection title="How far you've watched">
+    <Group id="privacy" title={many ? "Your couches" : "Your couch"}>
+      <Panel data="settings-sharing">
         <SwitchRow
           data="share-where"
           on={on}
           disabled={!p}
-          title="Your couches see how far you've watched"
-          line={on ? "Which episode you're up to on each show, and when you're watching along" : "Off · they see your games, but not where you're up to"}
-          onChange={(next) => void save({ sharing: { where: next } }, next ? "Your couches see how far you've watched" : "How far you've watched is hidden from your couches", { sharing: { where: !next } })}
+          title="Share how far you've watched"
+          line={line}
+          onChange={(next) =>
+            void save({ sharing: { where: next } }, next ? "Your couch sees how far you've watched" : "How far you've watched is hidden from your couch", { sharing: { where: !next } })
+          }
         />
-        <div className="mt-2 rounded-[4px] bg-card p-3" data-sharing-preview>
-          <span className="type-caption mb-1.5 block text-[13px] tracking-[0.06em] text-muted-foreground">{viewer ? `What ${viewer} sees about you` : "What your couch sees about you"}</span>
-          {lines.map((l) => (
-            <div key={l.k} data-sees={l.k} data-shown={l.text ? "yes" : "no"} className={`flex min-h-[34px] items-center gap-2.5 text-[14px] ${l.text ? "" : "text-muted-foreground"}`}>
-              {l.text ? (
-                <Avatar id={me.id} name={name} size={22} />
-              ) : (
-                <span className="grid size-[22px] flex-none place-items-center rounded-[3px] bg-secondary" aria-hidden>
-                  <EyeOff className="size-[13px]" />
-                </span>
-              )}
-              <span className="min-w-0">{l.text ?? "Hidden"}</span>
-            </div>
-          ))}
-        </div>
-      </PageSection>
-
-      <PageSection title="Always shown" line="Nothing here is a setting: it's what playing together needs.">
-        <p className="border-t border-border py-3 text-[14px] leading-snug first:border-t-0">
-          <b className="block text-[15px] font-semibold">Your GIFs and reactions</b>
-          <span className="text-muted-foreground">When you post one. Posting is the choice.</span>
-        </p>
-        <p className="border-t border-border py-3 text-[14px] leading-snug">
-          <b className="block text-[15px] font-semibold">Your picks</b>
-          <span className="text-muted-foreground">On shows, once they lock. On sports, as you make them.</span>
-        </p>
-      </PageSection>
-
-      <PageSection
-        data="settings-hidden"
-        title="Hidden from your couch"
-        line={hidden.length ? "Nobody on your couches sees anything of these." : "Hide a show from its settings, under the gear on the show."}
-      >
         {hidden.map((s) => (
-          <NavLink key={s.seasonId} data-hidden-show={s.seasonId} href={`${paths.show(s.seasonId)}?page=you`} className="nd-press flex min-h-[56px] items-center gap-3 border-t border-border py-2 first:border-t-0">
-            <span className="min-w-0 flex-1">
-              <b className="block truncate text-[15px] font-semibold">{plain(s)}</b>
-              <small className="block text-[13px] text-muted-foreground">Hidden from your couch</small>
-            </span>
-            <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
-          </NavLink>
+          <Override
+            key={s.seasonId}
+            data={{ "data-hidden-show": s.seasonId }}
+            lead={<ShowArt seasonId={s.seasonId} artUrl={s.show.artUrl} name={plain(s)} bare className="size-6 rounded-[3px]" />}
+            name={plain(s)}
+            state="Hidden from your couch"
+            href={`${paths.show(s.seasonId)}?page=you`}
+          />
         ))}
-      </PageSection>
-    </div>
+      </Panel>
+      <Panel data="settings-couches">
+        {couches.map((c) => (
+          <Door
+            key={c.id}
+            data={`couch-${c.id}`}
+            lead={<FaceStack people={c.members} size={22} />}
+            title={
+              <span data-yours-couch={c.name}>
+                {c.name}
+                {c.yourRole === "owner" && <span className="font-normal text-muted-foreground"> · You run it</span>}
+              </span>
+            }
+            onClick={() => openCouchSheet({ kind: "details", couchId: c.id })}
+          />
+        ))}
+      </Panel>
+    </Group>
   );
 }
