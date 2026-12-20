@@ -98,7 +98,7 @@ export function TwoWay<T extends string>({ value, options, onPick, label, data, 
           aria-checked={value === o.id}
           data-two-way={o.id}
           onClick={() => value !== o.id && onPick(o.id)}
-          className={`nd-press flex min-w-0 items-center justify-center gap-1.5 truncate rounded-[6px] px-2 text-[15px] font-bold transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground ${value === o.id ? "bg-foreground text-background" : "text-muted-foreground"}`}
+          className={`nd-press flex min-w-0 items-center justify-center gap-1.5 truncate rounded-[6px] px-2 text-[15px] font-bold transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground ${value === o.id ? "chosen" : "text-muted-foreground"}`}
         >
           {o.label}
         </button>

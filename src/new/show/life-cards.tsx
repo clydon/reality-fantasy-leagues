@@ -17,6 +17,7 @@ import type { GameView } from "@/lib/game/game-view";
 import { epName } from "@/lib/game/show-words";
 import { firstName, type GlanceM } from "@/lib/game/glance";
 import { lockTime } from "../clock";
+import { useGameQuestions } from "../data";
 import type { ShowData } from "../screens/show-space";
 import { Draw, type HowPeople } from "../couch/gallery-bold/how-it-plays";
 import { championsOf, episodeTimes, SeasonBest, YourSeason } from "./league-moments";
@@ -176,6 +177,11 @@ export function FinaleCard({ show, wg, gl }: { show: ShowData; wg: GameView; gl:
     label = faces.length ? "Still in for you" : "None of yours are still in";
   }
   const shown = faces.slice(0, 4);
+  // Your season call once it's made (lane 3 part 2, season-calls C): "Your winner: Linnea · still in". A call not made yet is the
+  // move (Tonight, the strip, the Games row, the page's panel), never said twice here.
+  const q = useGameQuestions(show.header?.seasonId ?? null, wg.leagueId, null, !!gl.you);
+  const call = (q.data?.questions ?? []).find((x) => x.asked === "once" && (x.settle as { take?: string } | undefined)?.take === "winner" && (x.pick ?? 1) === 1 && x.verdict?.state !== "known");
+  const called = call ? castOf(([] as unknown[]).concat(call.mine).find((a): a is string => typeof a === "string") ?? "") : null;
   return (
     <section data-life-card="finale" className={PANEL}>
       <h2 className={HEAD}>
@@ -192,6 +198,13 @@ export function FinaleCard({ show, wg, gl }: { show: ShowData; wg: GameView; gl:
         ))}
         {faces.length > shown.length && <span className="text-[15px] text-muted-foreground">and {faces.length - shown.length} more</span>}
       </div>
+      {called && (
+        <div data-life-call className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-border pt-2.5 text-[16px]">
+          <span>Your winner:</span>
+          <Inline c={called} />
+          <span className="text-[15px] text-muted-foreground">{called.left ? `out ${epName(show.words, called.out ?? 0, "short")}` : "still in"}</span>
+        </div>
+      )}
     </section>
   );
 }

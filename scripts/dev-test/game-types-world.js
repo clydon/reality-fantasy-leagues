@@ -2,7 +2,7 @@
 // real routes, with real pictures, so game-types-shots.js can shoot every view a game appears in. Lane 1's witnesses are the couch's
 // three real-shaped games on new-fixture.js's zt_nd couch (ZT Survivor 51, 13 episodes): W1 Lineup League (Weekly Lineup), W2 Pool
 // Party (Survival Pool), W3 Couch Cup (Outlast); lane 2 adds W4 Rivals (head to head, five with a computer player: a bye, playoffs;
-// every state but the draft); lane 3 adds W5 Best Ball Bash (an auction, best 3 of 4, waivers; every state but the draft). alex, riley, jordan and sam play all three (alex runs them); sam watches two episodes
+// every state but the draft); lane 3 adds W5 Best Ball Bash (an auction, best 2 of 3, waivers; every state but the draft). alex, riley, jordan and sam play all three (alex runs them); sam watches two episodes
 // behind; casey is on the couch and plays none of it (a watcher). Each state is the same couch at a different point in its life:
 //   before    results through Ep 5, but every game starts at Ep 6 (its span's start): joined, nothing counted yet
 //   draft     Couch Cup and Lineup League not drafted yet, Couch Cup's snake draft on with alex up (draft-fixture.js's zt_dr couch,
@@ -104,10 +104,10 @@ async function up(pool, { state = "mid", held = false, art = false, pairwise = f
     });
   }
   // W5 (lane 3): Best Ball with an auction and waivers, every state but the draft. alex, riley, jordan and sam each bid $100 in
-  // private for four castaways, the best three count every episode, one team each, and waivers replace whoever goes home. The
+  // private for three castaways, the best two count every episode, one team each, and waivers replace whoever goes home. The
   // auction is settled by the engine (AuctionLogic.settle: ownership, the draft's log with each price, state.auction) from sealed
   // sheets the fixture writes: a pre-season favourite order (how many of W1's blind drafts took them), dealt so each seat chases
-  // its own four, each seat spreading its money its own way, so prices differ and value for money tells.
+  // its own three, each seat spreading its money its own way, so prices differ and value for money tells.
   if (state !== "draft") {
     [leagues.W5] = await nf.moreGames(pool, [{ slug: "zt-nd-bestball", name: "Best Ball Bash", type: "active-roster", players: ["alex", "riley", "jordan", "sam"], commissioner: "alex" }]);
     await setState(pool, leagues.W5, (s) => {
@@ -119,14 +119,15 @@ async function up(pool, { state = "mid", held = false, art = false, pairwise = f
       s.draftPicksMade = 0;
       s.draftLog = [];
       if (s.midSeason) s.midSeason.log = [];
-      const problems = S.setGame(s, { ...g, get: { by: "draft", each: 4, order: "auction", budget: { total: 100 }, own: "exclusive" }, count: { best: 3 }, extras: { ...g.extras, waivers: { ...g.extras.waivers, replace: "always", short: null, order: "mostPoints" } } }, {});
+      const problems = S.setGame(s, { ...g, get: { by: "draft", each: 3, order: "auction", budget: { total: 100 }, own: "exclusive" }, count: { best: 2 }, extras: { ...g.extras, waivers: { ...g.extras.waivers, replace: "always", short: null, order: "mostPoints" } } }, {});
       if (problems.length) throw new Error(`W5: ${JSON.stringify(problems)}`);
       const order = [...s.castaways].sort((a, b) => fav.get(b.id) - fav.get(a.id) || a.name.localeCompare(b.name)).map((c) => c.id);
-      const seats = s.players.map((p) => p.id);
+      // Dealt from the last seat, so alex's three hold the one who goes home latest by mid-season (Carter, Ep 5): owed at mid.
+      const seats = s.players.map((p) => p.id).reverse();
       const mine = Object.fromEntries(seats.map((id) => [id, []]));
-      order.slice(0, seats.length * 4).forEach((cid, i) => mine[seats[Math.floor(i / seats.length) % 2 ? seats.length - 1 - (i % seats.length) : i % seats.length]].push(cid));
+      order.slice(0, seats.length * 3).forEach((cid, i) => mine[seats[Math.floor(i / seats.length) % 2 ? seats.length - 1 - (i % seats.length) : i % seats.length]].push(cid));
       // Each seat's split of its $100 over its four, most on its first: a big spender, an even one, a saver and one in between.
-      const SPLITS = [[52, 20, 14, 8], [31, 29, 22, 16], [24, 12, 6, 3], [40, 30, 18, 6]];
+      const SPLITS = [[58, 26, 12], [38, 34, 24], [27, 13, 4], [46, 30, 16]];
       const bids = Object.fromEntries(seats.map((id, j) => [id, mine[id].map((cid, k) => ({ castawayId: cid, bid: SPLITS[j % SPLITS.length][k] }))]));
       if (!S.AuctionLogic.settle(s, bids, "zt-w5-auction")) throw new Error("W5's auction didn't settle");
       for (const c of s.castaways) Object.assign(c, statuses.get(c.id));
@@ -134,6 +135,25 @@ async function up(pool, { state = "mid", held = false, art = false, pairwise = f
       const at = new Date(Date.parse(s.episodes.find((e) => e.number === 1)?.airsAt ?? new Date().toISOString()) - 864e5).toISOString();
       s.draftLog.forEach((e) => (e.at = at));
       s.auction.at = at;
+      // Each week's waivers ran: whoever went home before the latest episode is replaced for their holder by the free castaway with
+      // the most points then (as a run with no claim fills it: autoFill), logged as the app logs it (midSeason.log's replenish).
+      const epOf = new Map(s.episodes.map((e) => [e.id, e.number]));
+      const outAt = (c) => (c.status === "eliminated" ? (epOf.get(c.exitEpisodeId) ?? null) : null);
+      s.midSeason = s.midSeason || {};
+      s.midSeason.log = [];
+      for (let e = 1; e < through; e++) {
+        const pts = S.PriceLogic.points(s, e);
+        for (const lost of s.castaways.filter((c) => outAt(c) === e && (c.ownerIds ?? []).length)) {
+          const pid = lost.ownerIds[0];
+          const free = s.castaways.filter((c) => !(c.ownerIds ?? []).length && !c.replenishClaimed && (outAt(c) == null || outAt(c) > e)).sort((a, b) => pts.get(b.id) - pts.get(a.id) || a.name.localeCompare(b.name))[0];
+          if (!free) continue;
+          Object.assign(lost, { ownerIds: [], formerOwnerId: pid, replenishClaimed: true });
+          Object.assign(free, { ownerIds: [pid], acquiredVia: "replenish" });
+          const ep = s.episodes.find((x) => x.number === e);
+          const aired = Date.parse(ep?.airsAt ?? "");
+          s.midSeason.log.push({ at: new Date((Number.isFinite(aired) ? aired : Date.now()) + 864e5).toISOString(), id: `zt_w5_tx_${s.midSeason.log.length}`, type: "replenish", episode: e, playerId: pid, addedCastawayId: free.id, droppedCastawayId: lost.id });
+        }
+      }
     });
   }
   if (pairwise && state !== "draft") {
@@ -196,6 +216,18 @@ async function up(pool, { state = "mid", held = false, art = false, pairwise = f
         for (const j of r % 2 ? [...order.keys()].reverse() : [...order.keys()])
           if (cols[j][r]) s.draftLog.push({ n: s.draftLog.length + 1, playerId: order[j], castawayId: cols[j][r], at });
     });
+  }
+  // W3's "Who wins?" called before the finale, as `moves` writes it through the answers route on the finale's eve (the route
+  // refuses once it locks, so the end's are written as it stores them): alex said Linnea, riley Sharonda, the end card's two ways.
+  if (state === "end" || state === "archived") {
+    const { rows } = await pool.query("SELECT state FROM leagues WHERE id = $1", [leagues.W3]);
+    const s = rows[0].state;
+    for (const [who, first] of [["alex", "Linnea"], ["riley", "Sharonda"]]) {
+      const pid = s.players.find((p) => p.name.toLowerCase() === who)?.id;
+      const cid = s.castaways.find((c) => c.name.startsWith(`${first} `))?.id;
+      if (pid && cid)
+        await pool.query("INSERT INTO game_answers (league_id, player_id, question, episode, answer, answered_by, late, changes) VALUES ($1, $2, 'winner', 0, $3::jsonb, $4, 0, 0) ON CONFLICT DO NOTHING", [leagues.W3, pid, JSON.stringify(cid), made.users[who]]);
+    }
   }
   let draft = null;
   if (state === "draft") {
@@ -263,13 +295,48 @@ async function notices(pool, world) {
   return rows;
 }
 
+/** alex's moves done through the app (lane 3 part 2, the season call on the glance views once a sooner move is done): a claim in every
+ *  waiver week alex owes a replacement in (the free castaway with the most points for each, through PUT .../waivers/claims), then
+ *  `call` (a first name) as alex's "Who wins?" in Couch Cup through the answers route, when its question is open. */
+async function moves(pool, world, { call = null } = {}) {
+  const { api } = require("./browser");
+  const a = await api({ user: "zt_nd_alex", pass: "zt-pass-12345" });
+  const out = [];
+  for (const [w, id] of Object.entries(world.leagues)) {
+    const { rows } = await pool.query("SELECT state FROM leagues WHERE id = $1", [id]);
+    const s = S.migrateLeagueState(rows[0].state);
+    const me = s.players.find((p) => p.name === "Alex")?.id;
+    const p = me && S.WaiverLogic.current(s);
+    if (!p || p.phase !== "open") continue;
+    const owed = S.WaiverLogic.replacementsOwed(s, me, p);
+    if (!owed.count) continue;
+    const pts = S.PriceLogic.points(s);
+    const free = S.MidSeasonLogic.availableFor(s, me, "replace").map((c) => (typeof c === "string" ? c : c.id)).sort((x, y) => (pts.get(y) ?? 0) - (pts.get(x) ?? 0));
+    const pairs = owed.lossIds.map((dropId, k) => ({ addId: free[k], dropId })).filter((x) => x.addId);
+    const r = await a.call("PUT", `/api/leagues/${id}/waivers/claims`, { pairs });
+    if (r.status !== 200) throw new Error(`alex's claim in ${w}: ${r.status} ${JSON.stringify(r.body).slice(0, 200)}`);
+    out.push(`${w}: claimed ${pairs.length}`);
+  }
+  if (call && world.leagues.W3) {
+    const q = await a.call("GET", `/api/seasons/${world.seasonId}/answers?league=${world.leagues.W3}`);
+    const winner = (q.body.questions ?? []).find((x) => x.id === "winner" && x.status === "open");
+    const face = winner?.faces?.find((f) => f.name.split(" ")[0] === call);
+    if (face) {
+      const r = await a.call("POST", `/api/seasons/${world.seasonId}/answers?league=${world.leagues.W3}`, { episode: q.body.episode, answers: { winner: face.id } });
+      if (r.status !== 200) throw new Error(`alex's call: ${r.status} ${JSON.stringify(r.body).slice(0, 200)}`);
+      out.push(`W3: alex calls ${face.name}`);
+    }
+  }
+  return out;
+}
+
 async function down(pool) {
   await rp.down(pool).catch(() => {});
   await require("./draft-fixture").down(pool).catch(() => {});
   await nf.down(pool);
 }
 
-module.exports = { up, down, notices, STATES, WITNESS };
+module.exports = { up, down, notices, moves, STATES, WITNESS };
 
 if (require.main === module) {
   if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(DB)) throw new Error("game-types-world runs against a local database only");
@@ -288,6 +355,9 @@ if (require.main === module) {
     } else if (cmd === "notices") {
       const world = JSON.parse(fs.readFileSync(arg("out", path.join(".ui-atlas", "game-types", "world.json")), "utf8"));
       for (const r of await notices(pool, world)) console.log(`[game-types] ${r.username}: ${r.title} / ${r.body}`);
+    } else if (cmd === "moves") {
+      const world = JSON.parse(fs.readFileSync(arg("out", path.join(".ui-atlas", "game-types", "world.json")), "utf8"));
+      for (const line of await moves(pool, world, { call: arg("call", null) })) console.log(`[game-types] ${line}`);
     } else if (cmd === "down") {
       await down(pool);
       console.log("[game-types] down");
