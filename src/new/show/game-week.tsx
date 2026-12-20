@@ -162,10 +162,17 @@ export function WeekBlock({ g, w, colour, note, move, reveal, news, onMatchup, o
         </button>
       )}
       {!small && w.kind === "matchup" && w.mine && (
-        // A sport's lineup: yours by position, theirs in one line (a second row of nine would lose whose is whose).
+        // A sport's lineup: yours by position, theirs under it the same way once the game shows it (lane 6 part 3, the main session:
+        // every fantasy app shows your opponent's lineup all week), each row under its owner's name; else theirs in one line.
         <div className="mt-3" data-week-rows>
+          {w.them && Array.isArray(w.theirs) && <p className="mb-1 text-[11px] font-bold uppercase tracking-[0.06em] text-muted-foreground">You</p>}
           <Starters g={g} faces={w.mine} />
-          {w.them && (
+          {w.them && Array.isArray(w.theirs) ? (
+            <div data-week-theirs>
+              <p className="mb-1 mt-2.5 text-[11px] font-bold uppercase tracking-[0.06em] text-muted-foreground">{w.them.name}</p>
+              <Starters g={g} faces={w.theirs} />
+            </div>
+          ) : w.them && (
             <p className="mt-2 flex items-center gap-1.5 text-[13px] text-muted-foreground" data-week-theirs>
               {w.theirs === "hidden" ? <Lock className="size-3.5 flex-none" aria-hidden /> : null}
               {w.theirs === "hidden" ? (w.tone === "behind" && w.episode != null ? `${w.them.name}'s lineup shows with ${epName(words, w.episode, "short")}'s results` : g.lineup?.games ? `${w.them.name}'s starters show as each game kicks off` : `${w.them.name}'s ${g.lineup?.slots ?? ""} show when the week locks`) : Array.isArray(w.theirs) ? `${w.them.name}'s ${w.theirs.length} are locked in · the matchup has them` : null}

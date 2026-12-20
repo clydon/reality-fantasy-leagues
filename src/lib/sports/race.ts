@@ -88,17 +88,21 @@ export function seasonRaceOf(o: {
   rows: Record<string, { episode: number; points: number | null; total: number | null; result?: { r: "W" | "L" | "T" } }[]>;
   table: { playerId: string; userId: string | null; name: string }[];
   you: string | null;
+  /** Head to head by points for, not wins (the data lover's tie-break: the graph's Wins | Points switch). */
+  points?: boolean;
 }): { race: Race; labels: (string | null)[]; h2h: boolean; top: number | undefined } | null {
   const eps = o.episodes;
   if (eps.length < 2 || !o.table.length) return null;
   const h2h = Object.values(o.rows).some((sq) => sq.some((x) => x.result));
+  const wins = h2h && !o.points;
   const people = o.table.map((r) => ({ id: r.userId ?? r.playerId, name: o.you === r.playerId ? "You" : r.name.split(" ")[0], you: o.you === r.playerId }));
   const byWeek: Record<string, number[]> = {};
   o.table.forEach((r, k) => {
     let run = 0;
     byWeek[people[k].id] = eps.map((ep) => {
       const sq = o.rows[r.playerId]?.find((x) => x.episode === ep);
-      if (h2h) run += sq?.result ? (sq.result.r === "W" ? 1 : sq.result.r === "T" ? 0.5 : 0) : 0;
+      if (wins) run += sq?.result ? (sq.result.r === "W" ? 1 : sq.result.r === "T" ? 0.5 : 0) : 0;
+      else if (h2h) run += sq?.points ?? 0;
       else run = sq?.total ?? run + (sq?.points ?? 0);
       return run;
     });
@@ -108,6 +112,6 @@ export function seasonRaceOf(o: {
     race: seasonRace(people, byWeek, (i) => `Wk ${eps[i - 1]}`),
     labels: eps.map((ep, i) => (i === 0 || i === n - 1 || (i % 4 === 0 && n - 1 - i >= 2) ? `Wk ${ep}` : null)),
     h2h,
-    top: h2h ? n : undefined,
+    top: wins ? n : undefined,
   };
 }

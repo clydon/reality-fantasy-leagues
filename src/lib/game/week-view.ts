@@ -126,14 +126,18 @@ function closed(ep: LeagueState["episodes"][number], now: number): boolean {
   return !!StateLogic.closedForPlay(ep, now) || StateLogic.episodeHasResults(ep);
 }
 
-/** Both sides of your matchup once its episode's lineups have locked and before its results: who each of you started. Null
- *  otherwise (before the lock the other side is secret; after results the week's own lines say it). */
-export function lockedMatchup(view: LeagueState, me: string, next: { episode: number; opponent: string | null } | null | undefined, now?: number): { episode: number; mine: string[]; theirs: string[] | null } | null {
+/** Both sides of your matchup before its results: who each of you started. Before the week's lock too (`open`), unless the game
+ *  keeps starters secret till then (settings.hideStartersUntilLock, off by default: "starters show the moment they're set"; the user,
+ *  piece 1: "Don't hide picks until kickoff"; every fantasy app shows your opponent's lineup all week). Null after results (the week's
+ *  own lines say it) and while secret. */
+export function lockedMatchup(view: LeagueState, me: string, next: { episode: number; opponent: string | null } | null | undefined, now?: number): { episode: number; mine: string[]; theirs: string[] | null; open?: boolean } | null {
   if (!next) return null;
   const ep = view.episodes.find((e) => e.number === next.episode);
   if (!ep || StateLogic.episodeHasResults(ep)) return null;
-  if (!StateLogic.ActiveRosterLogic.isLineupLocked(view, ep.id, now)) return null;
+  const open = !StateLogic.ActiveRosterLogic.isLineupLocked(view, ep.id, now);
+  if (open && view.settings?.hideStartersUntilLock) return null;
   return {
+    ...(open ? { open: true } : {}),
     episode: ep.number,
     mine: StateLogic.activeRosterLineupFor(view, ep.id, me),
     theirs: next.opponent ? StateLogic.activeRosterLineupFor(view, ep.id, next.opponent) : null,

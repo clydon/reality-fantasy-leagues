@@ -57,7 +57,7 @@ export interface WeekContext {
   /** Your viewing mark on this show. */
   seen: number | null;
   /** Both sides' starters once the week's lineups have locked (week-view.ts lockedMatchup). */
-  locked: { episode: number; mine: string[]; theirs: string[] | null } | null;
+  locked: { episode: number; mine: string[]; theirs: string[] | null; open?: boolean } | null;
   /** The show's next episode to reveal (early or final results in, past your mark), and the latest that's aired: own pace keeps a
    *  game's copy at your mark, so what's waiting is the show's to say (season-episodes.ts). */
   reveal: { episode: number; stage: "early" | "final" } | null;
@@ -229,8 +229,10 @@ export function thisWeek(g: GameView, c: WeekContext): WeekCard | null {
         episode: null,
       };
     }
-    const lock = c.locked && next && c.locked.episode === next.episode ? c.locked : null;
-    const theirsBefore = next?.opponent ? "hidden" : null;
+    // Both lineups as they stand (`open`: before the lock, the game showing starters once set), or as they locked.
+    const both = c.locked && next && c.locked.episode === next.episode ? c.locked : null;
+    const lock = both && !both.open ? both : null;
+    const theirsBefore = both?.open ? both.theirs : next?.opponent ? "hidden" : null;
     const mine = lock ? lock.mine : g.lineup && g.lineup.episode === next?.episode ? g.lineup.starters : null;
     let state: string;
     let tone: WeekTone;
@@ -258,7 +260,7 @@ export function thisWeek(g: GameView, c: WeekContext): WeekCard | null {
       state = `${g.lineup.starters.length - byes.length} of ${g.lineup.slots} play · ${byes.join(" and ")} ${byes.length === 1 ? "is" : "are"} on a bye`;
       tone = "due";
     } else if (g.lineup?.set) {
-      state = opp ? `You're set · ${them?.name}'s ${c.sport ? "starters show as each game kicks off" : "shows when it locks"}` : "You're set";
+      state = opp && !both?.open ? `You're set · ${them?.name}'s ${c.sport ? "starters show as each game kicks off" : "shows when it locks"}` : "You're set";
       tone = "set";
     } else {
       state = "";
@@ -269,7 +271,8 @@ export function thisWeek(g: GameView, c: WeekContext): WeekCard | null {
     // Last week's opponent hasn't watched it yet (own pace): you may see your result; say they haven't.
     const lastOpp = m.last ? row(m.last.opponent) : null;
     const lastBehind = !behind && lastOpp && m.last && g.pace?.others.some((o) => o.name === lastOpp.name && o.week !== null && o.week <= m.last!.episode);
-    if (lastBehind && last) last.line += c.sport ? ` · ${first(lastOpp!.name)} hasn't caught up yet` : ` · ${first(lastOpp!.name)} hasn't watched it yet`;
+    // A sport's says nothing: it changes nothing for you (the main session, lane 6 part 3: "cryptic for grandma").
+    if (lastBehind && last && !c.sport) last.line += ` · ${first(lastOpp!.name)} hasn't watched it yet`;
     return {
       kind: "matchup",
       label,

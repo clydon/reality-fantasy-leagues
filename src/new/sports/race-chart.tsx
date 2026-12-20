@@ -41,9 +41,10 @@ export function raceTone(race: Race, lit: string | null, colour: (id: string) =>
   };
 }
 
-/** A row's 14 px piece of its person's line (the main session, part 2's check: rows didn't say they light a line). */
+/** A row's 20 px piece of its person's line (the main session, part 2's check: rows didn't say they light a line). */
 export function RaceSwatch({ tone }: { tone: { stroke: string; width: number; drawn: boolean } }) {
-  return <span aria-hidden data-race-swatch className="block h-0 w-3.5 rounded-full transition-[border-color] duration-150 motion-reduce:transition-none" style={{ borderTop: `${tone.width}px solid ${tone.drawn ? tone.stroke : "transparent"}` }} />;
+  // A short run of the line, set by the row's total (before the name it read as a dash, "1st — Riley"; with an end dot, an arrow).
+  return <span aria-hidden data-race-swatch className="block h-0 w-5 rounded-full transition-[border-color] duration-150 motion-reduce:transition-none" style={{ borderTop: `${tone.width}px solid ${tone.drawn ? tone.stroke : "transparent"}` }} />;
 }
 
 /** The graph's sentence, for its accessible name and the tests: "You're 2nd with 4, 1 behind Jordan." */

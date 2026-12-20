@@ -50,6 +50,8 @@ async function goto(p, url) {
   await p.locator("main, [data-game-page], [data-top-start]").first().waitFor({ timeout: 8000 }).catch(() => {});
   // Past any wait's own words and skeletons (Home's "Loading your couch…", a sheet's grey blocks).
   await p.waitForFunction(() => !/Loading/.test(document.body.innerText) && !document.querySelector("[aria-busy=true]"), null, { timeout: 15000 }).catch(() => {});
+  // Faces and logos in (a frame before them shows letter tiles).
+  await p.waitForFunction(() => [...document.images].every((i) => i.complete), null, { timeout: 8000 }).catch(() => {});
   await settle(p, 2000);
 }
 async function tap(loc) {
@@ -98,6 +100,8 @@ const STEPS = {
   "page-S3": { whole: true, go: (p) => (page("season") ? goto(p, page("season")) : "none") },
   // A season's page scrolled to its race graph, and with a row tapped (its person's line lit).
   season: { whole: true, go: async (p) => (await goto(p, page("season")), (await toRace(p)) ? settle(p, 600) : "none") },
+  // A head-to-head season's graph switched to Points (points for, its tie-break).
+  "season-points": { go: async (p) => (await goto(p, page("season")), (await toRace(p)) && (await tap(p.locator("[data-race-by] button").last())) ? settle(p, 800) : "none") },
   "season-lit": {
     go: async (p) => {
       await goto(p, page("season"));
