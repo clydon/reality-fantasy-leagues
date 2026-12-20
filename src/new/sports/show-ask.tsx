@@ -15,7 +15,7 @@ import { setShowAsker } from "./scores";
 // once. Some: this sheet, the open move first ("Set my lineup first"), then Show the score (counted as watched there), or Not yet.
 
 type Lock = { leagueId: string; seasonId: string; name: string; episode: number; open: string | null };
-type Ask = { id: string; league: string; title: string | null; games: Lock[]; done: (v: "show" | "lock" | "no") => void };
+type Ask = { id: string; league: string; title: string | null; games: Lock[]; n: number; done: (v: "show" | "lock" | "no") => void };
 
 const MOVE: Record<string, { noun: string; set: string }> = {
   lineup: { noun: "lineup", set: "Set my lineup first" },
@@ -31,13 +31,13 @@ export function ShowAsk() {
   const client = useQueryClient();
   const open = useRef<Ask | null>(null);
   useEffect(() => {
-    setShowAsker(async (id, league) => {
+    setShowAsker(async (id, league, n = 1) => {
       const res = await fetch(`/api/sports/shown?event=${encodeURIComponent(id)}`);
       if (!res.ok) return "show";
       const body = (await res.json()) as { title: string | null; games: Lock[] };
       if (!body.games?.length) return "show";
       return new Promise((done) => {
-        const a: Ask = { id, league, title: body.title, games: body.games, done: (v) => {
+        const a: Ask = { id, league, title: body.title, games: body.games, n, done: (v) => {
           done(v);
           open.current = null;
           setAsk(null);
@@ -51,15 +51,16 @@ export function ShowAsk() {
     return () => setShowAsker(null);
   }, [client]);
   if (!ask) return null;
-  const what = ask.title ? ask.title.replace(/^(.*?) at (.*)$/, (_, a: string, b: string) => `${a.split(" ").pop()} at ${b.split(" ").pop()}`) : "this game";
+  // Several at once (a week's Show, Home's Show all): how many, never the first one's name (lane 6 part 8).
+  const what = ask.n > 1 ? `these ${ask.n} games` : ask.title ? ask.title.replace(/^(.*?) at (.*)$/, (_, a: string, b: string) => `${a.split(" ").pop()} at ${b.split(" ").pop()}`) : "this game";
   const first = ask.games.find((g) => g.open && MOVE[g.open]) ?? null;
   const names = ask.games.map((g) => g.name);
   return (
     <Sheet open onOpenChange={(o) => !o && ask.done("no")} title="Watching it live?">
       <div data-show-ask={ask.id} className="flex flex-col gap-2">
         <p className="text-[15px] leading-normal text-muted-foreground">
-          Showing the score counts {what} as watched in {listOf(names)}: its points count for you as it plays.
-          {first ? ` Your ${MOVE[first.open!].noun}${ask.games.length > 1 ? ` in ${first.name}` : ""} locks when you do.` : ""}
+          Showing {what} counts {ask.n > 1 ? "them" : "it"} as watched in {listOf(names)}: your points count as {ask.n > 1 ? "they play" : "it plays"}.
+          {first ? ` Your ${first.name} ${MOVE[first.open!].noun} locks when you do.` : ""}
         </p>
         {first && (
           <Btn
@@ -76,7 +77,7 @@ export function ShowAsk() {
           </Btn>
         )}
         <Btn tone={first ? "optional" : "ink"} wide className={first ? "" : "mt-2"} data-show-ask-show onClick={() => ask.done("lock")}>
-          Show the score
+          {ask.n > 1 ? "Show the scores" : "Show the score"}
         </Btn>
         <Btn wide data-show-ask-not onClick={() => ask.done("no")}>
           Not yet

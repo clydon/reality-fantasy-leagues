@@ -30,7 +30,7 @@ function read(): Set<string> {
 
 /** BACKLOG 471: who asks before a score is shown (sports/show-ask.tsx, mounted with the shell): your games at your own pace that
  *  showing it would lock in. Null until it's mounted (a page without it shows at once). */
-let asker: ((id: string, league: string) => Promise<"show" | "lock" | "no">) | null = null;
+let asker: ((id: string, league: string, n?: number) => Promise<"show" | "lock" | "no">) | null = null;
 export function setShowAsker(f: typeof asker) {
   asker = f;
 }
@@ -66,7 +66,8 @@ export async function showScore(id: string, league?: string, o: { asked?: boolea
  *  "no" shows none; "lock" shows them all and counts them watched. */
 export async function showScores(ids: string[], league?: string): Promise<boolean> {
   if (!ids.length) return false;
-  const said = asker && league ? await asker(ids[0], league).catch(() => "show" as const) : "show";
+  // How many it shows, for the ask's words (lane 6 part 8: a week's Show named one of its games).
+  const said = asker && league ? await asker(ids[0], league, ids.length).catch(() => "show" as const) : "show";
   if (said === "no") return false;
   for (const id of ids) await showScore(id, league, { asked: true, lockIn: said === "lock" });
   return true;
