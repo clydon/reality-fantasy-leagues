@@ -300,7 +300,7 @@ export function JoinControl({ g, can, write, compact }: { g: GameSettings; can: 
  * nothing to choose. Each saves at once, with the server's Undo (backstage-games.ts lockWrite). A state that isn't the game's own rule
  * carries a quiet "By hand" tag, so a normal night reads calm and nothing competes with the yellow (PFD R2).
  */
-export function LockRow({ seasonId, couchId, g, lock, word }: { seasonId: string; couchId: string; g: GameSettings; lock: NonNullable<GameSettings["lock"]>; word: string }) {
+export function LockRow({ seasonId, couchId, g, lock, word, sport = false }: { seasonId: string; couchId: string; g: GameSettings; lock: NonNullable<GameSettings["lock"]>; word: string; sport?: boolean }) {
   const after = useAfter();
   const undo = useServerUndo(seasonId, couchId);
   const [busy, setBusy] = useState(false);
@@ -309,7 +309,7 @@ export function LockRow({ seasonId, couchId, g, lock, word }: { seasonId: string
   const at = lock.airsAt ? airTime(Date.parse(lock.airsAt)) : null;
   const final = lock.why === "results";
   const what = lock.what;
-  const states = lockStates(lock, word, at);
+  const states = lockStates(lock, word, at, sport);
   const now = states.find((x) => x.state === lock.state) ?? states[0];
   const value = final ? "Locked for good: its results are in" : now.title;
   const set = async (state: LockState) => {
@@ -365,7 +365,12 @@ export function LockRow({ seasonId, couchId, g, lock, word }: { seasonId: string
 }
 
 /** The states a lock can take now, by their effect (BACKLOG 157): two before airtime, three after (two where late moves are off). */
-export function lockStates(lock: NonNullable<GameSettings["lock"]>, word: string, at: string | null): { state: LockState; title: string; line: string; short: string; said: string }[] {
+export function lockStates(lock: NonNullable<GameSettings["lock"]>, word: string, at: string | null, sport = false): { state: LockState; title: string; line: string; short: string; said: string }[] {
+  // A sport's week locks at kickoff, not when it airs (lane 6 part 6: "Locks itself when it airs" on an NFL game's Settings).
+  if (sport) {
+    const kick = (t: string) => t.replace(/\bwhen it starts\b/g, "at kickoff").replace(/\bbefore it airs\b/g, "before kickoff").replace(/\buntil it airs\b/g, "until kickoff").replace(/\bwhen it airs\b/g, "at kickoff").replace(/\bwhen it aired\b/g, "at kickoff").replace(/\bairtime\b/g, "kickoff").replace(/\bairs\b/g, "kicks off");
+    return lockStates(lock, word, at).map((x) => ({ ...x, title: kick(x.title), line: kick(x.line), short: kick(x.short), said: kick(x.said) }));
+  }
   const next = `the next ${word.toLowerCase() === "ep" ? "episode" : word.toLowerCase()}`;
   if (!lock.aired)
     return [

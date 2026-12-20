@@ -55,7 +55,7 @@ function Side({ g, s, faces, small, compact = false, proj = null }: { g: GameVie
       {proj && (
         <span className="mt-1 text-[13px] leading-none text-muted-foreground" data-week-proj={proj.value ?? "hidden"}>
           {proj.of ? "of " : ""}
-          <span className={`type-num ${proj.of ? "" : "text-[20px]"}`}>{proj.value === null ? "–" : fmt(proj.value)}</span> proj
+          <span className={`type-num ${proj.of ? "" : "text-[20px]"}`}>{proj.value === null ? "–" : proj1(proj.value)}</span> proj
         </span>
       )}
       {small && faces && <Starters g={g} faces={faces} count={s.name === "You" ? (g.lineup?.slots ?? undefined) : undefined} className="mt-2.5 justify-center" />}
@@ -145,6 +145,9 @@ function PairStrip({ g, mine, theirs }: { g: GameView; mine: string[]; theirs: s
   );
 }
 
+/** A projection to one place always ("14.0" in a column of tenths, never "14": the check's P2). */
+const proj1 = (n: number) => n.toFixed(1).replace("-", "−");
+
 /** A side's projected total for the week the projections are for (each starter's at this game's table), or null. */
 function projTotal(g: GameView, ids: string[] | "hidden" | null, n: number | null): number | null {
   if (!Array.isArray(ids) || !ids.length || n === null || g.projFor !== n) return null;
@@ -226,6 +229,11 @@ export function WeekBlock({ g, w, colour, note, move, reveal, news, onMatchup, o
       {paired && (
         <button type="button" onClick={() => onMatchup(w.episode)} aria-label={label} className="nd-press block w-full text-left">
           <PairStrip g={g} mine={w.mine!} theirs={w.theirs} />
+          {/* The table opens the sheet, said (the check's P1: it read as static beside last week's chevron). */}
+          <span className="flex min-h-11 items-center justify-between border-t border-border/60 text-[15px] font-semibold" data-week-pairs-door>
+            {projOn ? "Each player's projection" : "Each player's week"}
+            <ChevronRight className="size-4 flex-none text-muted-foreground" aria-hidden />
+          </span>
         </button>
       )}
       {!paired && !small && w.kind === "matchup" && w.mine && (
@@ -251,7 +259,7 @@ export function WeekBlock({ g, w, colour, note, move, reveal, news, onMatchup, o
         <p className="mt-3 text-[15px] leading-snug text-foreground/90" data-week-state>
           {!small && w.them ? w.state.replace(/ · [^·]*'s (shows when it locks|starters show as each game kicks off)$/, "") : w.state}
           {/* Lane 6 part 6: set, the week ahead as projected ("You're set · projected to win by 14.2"). */}
-          {projOn && !w.score && pYou !== null && pThem !== null && /^You're set\b/.test(w.state) && (pYou === pThem ? " · projected even" : ` · projected to ${pYou > pThem ? "win" : "lose"} by ${fmt(Math.abs(pYou - pThem))}`)}
+          {projOn && !w.score && pYou !== null && pThem !== null && /^You're set\b/.test(w.state) && (pYou === pThem ? " · projected even" : ` · projected to ${pYou > pThem ? "win" : "lose"} by ${proj1(Math.abs(pYou - pThem))}`)}
         </p>
       )}
       {note && (
@@ -672,6 +680,8 @@ export function YourTeam({ g, words, onFace, onSheet, held = false, league = nul
                 <span className="min-w-0 flex-1">
                   <b className={`flex min-w-0 items-center gap-1.5 text-[16px] font-semibold ${c.knocked || !yours ? "text-muted-foreground" : ""}`}>
                     <span className="truncate">{c.name}</span>
+                    {/* An athlete's number beside his name (the cold read: "Chase #1" on the lineup read as Chase Brown here). */}
+                    {league && c.number && <span className="type-num flex-none text-[13px] font-normal text-muted-foreground">#{c.number}</span>}
                     {isCap && cap && (
                       <span data-team-captain className="type-caption flex-none rounded-[2px] bg-foreground px-1 text-[11px] leading-[16px] tracking-[0.04em] text-background" aria-label="captain">
                         C
@@ -856,7 +866,7 @@ export function MatchupBody({ g, pid, n, words, sport, league = null, onFace, on
       {total !== null && <b className="type-num mt-1.5 text-[34px] leading-none">{fmt(total)}</b>}
       {total === null && proj !== null && (
         <span className="mt-1 text-[13px] leading-none text-muted-foreground" data-matchup-proj={proj}>
-          <span className="type-num text-[20px]">{fmt(proj)}</span> proj
+          <span className="type-num text-[20px]">{proj1(proj)}</span> proj
         </span>
       )}
     </>
@@ -1445,17 +1455,25 @@ function PairRow({ g, p, max, played, onCompare, proj = false, lens = "actual", 
     return (
       <span className={`flex min-w-0 flex-col ${end ? "items-start" : "items-end"}`}>
         <span className={`flex w-full min-w-0 items-center gap-1.5 ${end ? "" : "flex-row-reverse"}`}>
-          {numbers && <b className={`type-num flex-none text-[17px] ${strong || (lens === "proj" && !win) ? "text-foreground" : "font-normal text-muted-foreground"}`}>{v === null ? "–" : lens === "proj" ? fmt(v) : signed(r1(v))}</b>}
+          {/* A projection is never drawn as a score (the check, PFD R1): muted, the pair's higher by weight alone. */}
+          {numbers && <b className={`type-num flex-none text-[17px] ${lens === "proj" ? `text-muted-foreground ${strong ? "" : "font-normal"}` : strong ? "text-foreground" : "font-normal text-muted-foreground"}`}>{v === null ? "–" : lens === "proj" ? proj1(v) : signed(r1(v))}</b>}
           <span className={`min-w-0 flex-1 ${end ? "text-left" : "text-right"}`}>
-            <span className={`flex min-w-0 items-baseline gap-1 ${end ? "" : "justify-end"}`}>
-              <span className={`truncate text-[14px] ${strong || !numbers || lens === "proj" ? "font-semibold" : "text-muted-foreground"}`}>{castName(c, g)}</span>
-              {c?.number && <span className="type-num flex-none text-[12px] text-muted-foreground">#{c.number}</span>}
-            </span>
+            <span className={`block truncate text-[14px] ${strong || !numbers || lens === "proj" ? "font-semibold" : "text-muted-foreground"}`}>{castName(c, g)}</span>
             {p.slot === "Flex" && c?.role && <span className="block text-[11px] font-bold text-muted-foreground">{slotWord(c.role.toUpperCase())}</span>}
           </span>
           <Face src={c?.photo ?? null} name={c?.name} out={c?.knocked} className="size-7 flex-none rounded-[2px] text-[12px]" />
         </span>
-        {line && <span className={`mt-0.5 line-clamp-2 w-full text-[12px] leading-snug text-muted-foreground ${end ? "text-left" : "text-right"}`} data-pair-line={lens}>{line}</span>}
+        {/* His number first (the check: "#17 23.7" read as two numbers side by side), then the line, broken only between its parts. */}
+        {(line || c?.number) && (
+          <span className={`mt-0.5 line-clamp-2 w-full text-[12px] leading-snug text-muted-foreground ${end ? "text-left" : "text-right"}`} data-pair-line={lens}>
+            {[c?.number ? `#${c.number}` : null, ...(line ? line.split(" · ") : [])].filter(Boolean).map((part, i, all) => (
+              // Each part kept whole, its dot after it, so a wrapped line never starts with one.
+              <span key={i}>
+                <span className="whitespace-nowrap">{`${part}${i < all.length - 1 ? " ·" : ""}`}</span>{" "}
+              </span>
+            ))}
+          </span>
+        )}
         {played && lens === "actual" && (
           <span className={`relative mt-1 flex h-1.5 w-full ${end ? "" : "justify-end"}`} aria-hidden>
             {l.points > 0 && <span className="h-full rounded-[1px]" style={{ width: `${Math.max(3, w)}%`, background: k === "a" ? YOURS : THEIRS, opacity: strong ? 1 : 0.55 }} />}
