@@ -500,7 +500,27 @@ Newest first. The plan or archive section named holds the detail.
   the check, its batch and the story** (BACKLOG 575): the main session relayed the user's watch-along answer mid-session (BACKLOG 572: none
   of A, B or C; keep the split with an always-there reference), and that round needs a fresh session. No long checks ran: screens and
   words (a pick saved on the tap uses the same route); nothing scores differently. Unit: glance, pool-parts, create-explain 24 of 24.
-  **First, next session: the watch along's new round (BACKLOG 572's answer), then piece 6's check, batch and story (575).**
+  **Session 17, 2026-12-19: the watch along's overview (BACKLOG 572), built; piece 6's check, batch and story.** The user's answer to
+  the layout round (none of A, B or C: "the field components are always shown ... a quick reference up (show what our picks were, our
+  lineup, predictions, etc) ... the cast quick reference component"). The round (wa-overview-intent.md, -pfd.md, -shape.md; subagents)
+  picked T, "yours over the cast", over the main session's marks on the cast's faces (12 to 16 marks on 13 faces at 6 games, a colour
+  key, and the user's 12-02 "don't mark players at all") and a lens. Built (7a646c51): the split kept, an overview pinned at its own
+  height (Yours: a chip a game, a word of its name over your place; the Calls chip pinned; the chosen game's people, bench and calls;
+  then the cast rail in Prime Time, or the field, never hidden), the chat with about two thirds of the room (51% of the phone against
+  30%), the split's stops kept per person and kind, Tonight's door (sports: Plays and Stats), a scored moment as a card naming the
+  games it moved; the A/B/C switch, the games cap and today's top pane gone. Check: critique 22 to 28/40, PFD 51 to 69/100, a cold
+  read; one batch (no two-letter codes, ties "1st", one short fact, the bench, every second yellow quieted). The story:
+  https://claude.ai/artifact/X74XsSw2VYV2AJvb7C2kP2. Piece 6 (f1d292e3): critique 20 to 28/40, PFD 43 to 64/100, a cold read; one batch
+  (games-batch.md: Casey's header and "vs you", names under every face, My team 98 to 81 words, the swap for a screen reader, the
+  toast's Undo). Its story: https://claude.ai/artifact/At3zT2heosKPmu23upavjx (the honest scope listed). The user's piece 6 review
+  (~9:50 PM: head to head and other variations, a running-total line graph on Standings, everyone's bench) and its leftovers go to the
+  game-type planning session (BACKLOG 575). No long checks ran: screens and words (the live games read's `moved` is a display of the
+  same draft; nothing scores differently). Unit: glance, pool-parts, create-explain, watch-along 38 of 38. Noticed and left alone:
+  lineup-sheet.tsx's `Date.now()` in render fails the react-hooks/purity lint at HEAD (not touched here); the stand-in sports feed shows
+  "Plays 1" and "Nobody's touched the ball yet" at 7 to 3 (the world's data); alex's own show call can't be answered through its route
+  with the offer's first option ("That isn't one of its answers": the walk shows it waiting).
+  **First, next session: the game-type planning session** (the user approved it 2026-12-19 ~10:05 PM; its brief is .session-loop/notes.md's
+  first block, "NEXT, after the session now running"), carrying piece 6's leftovers (BACKLOG 575) and the watch along's (572).
   **The order from here** (the user, 2:45 PM, relayed; redesign-map.md "The order of the pieces"): game pages by game type, most
   popular first (5a folds in); then 5b-5e; then a small homogeneity pass on Start a game (its structure kept); then the sports season
   lineup. The watch along's pick goes first whenever it comes.

@@ -583,7 +583,7 @@ asks, another phone getting notifications), `home-slow.js --path=/settings` (any
 Built for Weekly Lineup and Survival Pool, the most played (decisions.md "Piece 6"). The round's docs: games-intent.md, games-pfd.md,
 games-shape.md. Frames: `.ui-atlas/stories/games-before`, `games-after` (route g, alex and casey), `games-slow-before`, `games-slow-after`.
 The check, its batch and the story wait on the next session after the watch along's new round (BACKLOG 575, 572). Then Outlast and the
-draft board (the census's 5a), then 5b to 5e as the order says.
+draft board (the census's 5a), then 5b to 5e as the order says. **Session 17:** the check (games-critique.md 20 to 28/40, games-pfd-eval.md 43 to 64/100, games-cold-read.md), one batch (games-batch.md), the story https://claude.ai/artifact/At3zT2heosKPmu23upavjx (spec `.ui-atlas/stories/games-story.json`; frames `games-after3`). The user's review and what's left: BACKLOG 575, for the game-type planning session.
 
 ## The watch along's overview (session 17, 2026-12-19; BACKLOG 572)
 
@@ -591,7 +591,7 @@ The user's answer to the layout round (none of A, B or C; keep the split with an
 ([wa-overview-intent.md](wa-overview-intent.md)), PFD ([wa-overview-pfd.md](wa-overview-pfd.md)), Impeccable
 ([wa-overview-shape.md](wa-overview-shape.md)), the build, the check (Impeccable [22 to 28/40](wa-overview-critique.md); PFD
 [51 to 69/100](wa-overview-pfd-eval.md); the [cold read](wa-overview-cold-read.md)), one batch, one confirming walk. decisions.md "The
-watch along's overview"; DESIGN.md "Watch along". Frames: `.ui-atlas/stories/wa-overview-before`, `wa-overview-after`,
+watch along's overview"; DESIGN.md "Watch along". The story: https://claude.ai/artifact/X74XsSw2VYV2AJvb7C2kP2 (its spec `.ui-atlas/stories/wa-overview-story.json`). Frames: `.ui-atlas/stories/wa-overview-before`, `wa-overview-after`,
 `wa-overview-slow`.
 
 - **Built:** src/new/show/watch-overview.tsx (GameChips, YoursRow, YoursPanel, useLens, useChipChanges, MomentCard), src/new/sports/
