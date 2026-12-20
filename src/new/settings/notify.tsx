@@ -142,7 +142,7 @@ function PhonePlate({
   return (
     <div data-phone={state} data-phone-plate className="rounded-[4px] bg-plate px-3.5 pb-2.5 pt-3 text-plate-foreground shadow-plate">
       <b className="block text-[17px] font-bold leading-tight">{w.title}</b>
-      {w.step && <p className="mt-1.5 text-[14px] leading-snug text-plate-muted">{w.step}</p>}
+      {w.step && <p className="mt-1.5 text-body-small leading-snug text-plate-muted">{w.step}</p>}
       <div className="mt-3 flex items-center gap-3">
         <button
           type="button"
@@ -151,12 +151,12 @@ function PhonePlate({
           data-phone-allow={state === "blocked" ? "" : undefined}
           disabled={busy}
           onClick={state === "install" ? onInstall : state === "blocked" ? onAllow : toggle}
-          className="nd-press h-11 flex-1 rounded-[3px] bg-chyron px-4 text-[15px] font-bold text-chyron-foreground disabled:opacity-60"
+          className="nd-press h-11 flex-1 rounded-[3px] bg-chyron px-4 text-row font-bold text-chyron-foreground disabled:opacity-60"
         >
           {busy ? "…" : w.button}
         </button>
         {/* It stops asking on this phone for good (the cold read: "Not now" read as "later"); On this phone stays the way back. */}
-        <button type="button" data-phone-not-now onClick={quiet} className="h-11 px-3.5 text-[14px] font-semibold text-plate-foreground underline underline-offset-[3px]">
+        <button type="button" data-phone-not-now onClick={quiet} className="h-11 px-3.5 text-body-small font-semibold text-plate-foreground underline underline-offset-[3px]">
           No thanks
         </button>
       </div>
@@ -183,7 +183,7 @@ function ThisPhone({ state, setState, onInstall, onAllow }: { state: PhoneState;
   const step = state === "install" ? "Add it to your Home Screen first" : state === "blocked" ? "Blocked in this browser" : state === "unsupported" ? "This browser can't show notifications" : "On this phone";
   return (
     <div data-phone={state} aria-busy={state === "loading" || undefined} className="flex min-h-[56px] items-center gap-3 py-1.5">
-      <b className="min-w-0 flex-1 text-[15px] font-semibold">{step}</b>
+      <b className="min-w-0 flex-1 text-row font-semibold">{step}</b>
       {(state === "install" || state === "blocked") && (
         <button
           type="button"
@@ -266,7 +266,7 @@ export function NotificationsGroup({
       {reached && (
         <Panel data="settings-kinds" className={elsewhere ? "mt-4" : ""}>
           {elsewhere && (
-            <b data-kinds-to className="flex min-h-10 items-end pb-1 text-[13px] font-semibold text-muted-foreground">
+            <b data-kinds-to className="flex min-h-10 items-end pb-1 text-detail font-semibold text-muted-foreground">
               {phones.data || others < 1 ? gets : "\u00a0"}
             </b>
           )}

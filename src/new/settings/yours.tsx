@@ -57,8 +57,8 @@ export function YoursPage({ home, p }: { home: Home | undefined; p: Profile | un
       <NavLink key={s.seasonId} data-yours-show={s.seasonId} href={`${paths.show(s.seasonId)}?page=you`} className="nd-press flex min-h-[60px] items-center gap-3 border-t border-border py-2 first:border-t-0">
         <ShowArt seasonId={s.seasonId} artUrl={s.show.artUrl} name={plain(s)} bare className="size-10 flex-none rounded-[3px]" />
         <span className="min-w-0 flex-1">
-          <b className="block truncate text-[15px] font-semibold">{plain(s)}</b>
-          {set.length > 0 && <small className="block text-[13px] leading-snug text-muted-foreground">{set.join(" · ")}</small>}
+          <b className="block truncate text-row font-semibold">{plain(s)}</b>
+          {set.length > 0 && <small className="block text-detail leading-snug text-muted-foreground">{set.join(" · ")}</small>}
         </span>
         <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
       </NavLink>
@@ -66,7 +66,7 @@ export function YoursPage({ home, p }: { home: Home | undefined; p: Profile | un
   };
   return (
     <div data-settings-yours className="px-4 pb-10 pt-4">
-      {!shows.length && <p className="text-[15px] text-muted-foreground">Shows you follow or play show up here.</p>}
+      {!shows.length && <p className="text-row text-muted-foreground">Shows you follow or play show up here.</p>}
       {tv.length > 0 && <Panel>{tv.map(row)}</Panel>}
       {sports.length > 0 && (
         <section className="mt-7">

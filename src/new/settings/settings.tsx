@@ -90,7 +90,7 @@ export function SettingsScreen() {
           <b className="min-w-0 flex-1 truncate text-[22px] font-bold leading-tight" data-me-name>
             {name}
           </b>
-          <span data-edit-profile className="flex h-11 flex-none items-center px-1 text-[15px] font-semibold underline underline-offset-[3px]">
+          <span data-edit-profile className="flex h-11 flex-none items-center px-1 text-row font-semibold underline underline-offset-[3px]">
             Edit
           </span>
         </button>

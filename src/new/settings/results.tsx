@@ -107,9 +107,9 @@ function Held() {
       {shown.map((r) => (
         <div key={r.game} data-recording={r.game} className="flex min-h-[56px] items-center gap-3 border-t border-border py-1.5 pl-4">
           <span className="min-w-0 flex-1">
-            <b className="block truncate text-[14px] font-semibold">{r.name ?? "A game you're holding"}</b>
+            <b className="block truncate text-body-small font-semibold">{r.name ?? "A game you're holding"}</b>
             {r.startsAt && (
-              <small className="block text-[13px] text-muted-foreground">
+              <small className="block text-detail text-muted-foreground">
                 Started {new Date(r.startsAt).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" })}
               </small>
             )}
@@ -125,14 +125,14 @@ function Held() {
                 toast.quiet((e as Error).message);
               }
             }}
-            className="nd-press h-11 flex-none rounded-[3px] bg-secondary px-3 text-[14px] font-semibold outline-1 -outline-offset-1 outline-edge"
+            className="nd-press h-11 flex-none rounded-[3px] bg-secondary px-3 text-body-small font-semibold outline-1 -outline-offset-1 outline-edge"
           >
             I&rsquo;ve watched it
           </button>
         </div>
       ))}
       {list.length > SHOWN && !all && (
-        <button type="button" data-recordings-more onClick={() => setAll(true)} className="nd-press flex min-h-11 w-full items-center border-t border-border pl-4 text-left text-[14px] font-semibold text-muted-foreground">
+        <button type="button" data-recordings-more onClick={() => setAll(true)} className="nd-press flex min-h-11 w-full items-center border-t border-border pl-4 text-left text-body-small font-semibold text-muted-foreground">
           {list.length - SHOWN} more held
         </button>
       )}

@@ -21,7 +21,7 @@ const A = ({ href, children }: { href: string; children: React.ReactNode }) => (
 export function CreditsSheet({ open, onOpenChange, onReport }: { open: boolean; onOpenChange: (open: boolean) => void; onReport: () => void }) {
   return (
     <Sheet open={open} onOpenChange={onOpenChange} title="Credits" subtitle="Where the art, photos, listings and sports data come from">
-      <div data-credits className="flex flex-col gap-5 text-[14px] leading-snug text-muted-foreground">
+      <div data-credits className="flex flex-col gap-5 text-body-small leading-snug text-muted-foreground">
         <section data-credit="tmdb">
           {/* eslint-disable-next-line @next/next/no-img-element -- TMDB's own logo file, as its attribution page gives it */}
           <img src={TMDB_LOGO} alt="TMDB" className="mb-2 h-4 w-auto" />
@@ -31,26 +31,26 @@ export function CreditsSheet({ open, onOpenChange, onReport }: { open: boolean; 
           </p>
         </section>
         <section data-credit="tvmaze">
-          <b className="block text-[15px] text-foreground">TVmaze</b>
+          <b className="block text-row text-foreground">TVmaze</b>
           <p>
             TV listings, and some posters and photos, from <A href="https://www.tvmaze.com">TVmaze</A> (CC BY-SA).
           </p>
         </section>
         <section data-credit="espn">
-          <b className="block text-[15px] text-foreground">ESPN</b>
+          <b className="block text-row text-foreground">ESPN</b>
           <p>
             Sports&apos; games, teams, players and headshots come from <A href="https://www.espn.com">ESPN</A>. Game Your Show isn&apos;t connected with ESPN.
           </p>
         </section>
         <section data-credit="wikimedia">
-          <b className="block text-[15px] text-foreground">Wikipedia and Wikimedia Commons</b>
+          <b className="block text-row text-foreground">Wikipedia and Wikimedia Commons</b>
           <p>
             Athletes&apos; photos come from <A href="https://commons.wikimedia.org">Wikimedia Commons</A>, by their photographers, under Creative Commons licences
             (each photo&apos;s page on Wikipedia names its author). Formula 1&apos;s fields come from <A href="https://jolpi.ca">Jolpica</A>.
           </p>
         </section>
         <section data-credit="rights">
-          <b className="block text-[15px] text-foreground">The shows&apos; own</b>
+          <b className="block text-row text-foreground">The shows&apos; own</b>
           <p>Shows&apos; art and cast photos belong to their networks and studios. Game Your Show isn&apos;t connected with any of them. Something you want taken down? Tell us and it&apos;s gone.</p>
           <Btn data-credits-report className="mt-2.5 h-11" onClick={onReport}>
             Ask for something to come down

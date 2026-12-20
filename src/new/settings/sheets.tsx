@@ -155,7 +155,7 @@ export function ProfileSheet({ open, onOpenChange }: { open: boolean; onOpenChan
               {busy === "picture" ? "Saving…" : p?.picture != null ? "Change picture" : "Add a picture"}
             </Btn>
             {p?.picture != null && (
-              <button type="button" data-picture-remove disabled={busy === "picture" || removing} onClick={() => setRemoving(true)} className="flex h-11 items-center gap-2 text-[14px] font-semibold text-muted-foreground">
+              <button type="button" data-picture-remove disabled={busy === "picture" || removing} onClick={() => setRemoving(true)} className="flex h-11 items-center gap-2 text-body-small font-semibold text-muted-foreground">
                 <Trash2 className="size-4" aria-hidden />
                 Remove it
               </button>
@@ -188,7 +188,7 @@ export function ProfileSheet({ open, onOpenChange }: { open: boolean; onOpenChan
             disabled={!p}
           />
           {error && (
-            <p role="alert" data-profile-error className="mt-2 text-[13px] font-semibold text-destructive">
+            <p role="alert" data-profile-error className="mt-2 text-detail font-semibold text-destructive">
               {error}
             </p>
           )}
@@ -199,7 +199,7 @@ export function ProfileSheet({ open, onOpenChange }: { open: boolean; onOpenChan
           )}
         </div>
 
-        <p className="mb-2 mt-5 text-[14px] font-semibold">Your colour</p>
+        <p className="mb-2 mt-5 text-body-small font-semibold">Your colour</p>
                 <div role="radiogroup" aria-label="Your colour" className="grid grid-cols-6 gap-2">
           {PALETTE.map((c) => {
             const on = chosen === c.hex;
@@ -298,14 +298,14 @@ export function PasswordSheet({ open, onOpenChange }: { open: boolean; onOpenCha
       >
         <div>
           <Field id="pw-current" label="Your password now" type="password" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} />
-          <button type="button" data-password-forgot disabled={busy || !p} onClick={() => void forgot()} className="-mb-1 mt-1 min-h-11 text-[14px] font-semibold underline underline-offset-[3px] disabled:opacity-60">
+          <button type="button" data-password-forgot disabled={busy || !p} onClick={() => void forgot()} className="-mb-1 mt-1 min-h-11 text-body-small font-semibold underline underline-offset-[3px] disabled:opacity-60">
             {p?.account.email ? "Forgot it? Email me a link" : "Forgot it? Ask for a new one"}
           </button>
         </div>
         <Field id="pw-next" label="New password" type="password" autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} />
         <Field id="pw-again" label="New password again" type="password" autoComplete="new-password" value={again} onChange={(e) => setAgain(e.target.value)} />
         {error && (
-          <p role="alert" className="text-[13px] font-semibold text-destructive">
+          <p role="alert" className="text-detail font-semibold text-destructive">
             {error}
           </p>
         )}
@@ -365,11 +365,11 @@ export function ReportSheet({ open, onOpenChange }: { open: boolean; onOpenChang
             rows={5}
             maxLength={4000}
             placeholder={type === "issue" ? "What happened, and where?" : "What would make it better?"}
-            className="block w-full resize-y rounded-[3px] bg-background p-3 text-[16px] leading-snug outline-1 -outline-offset-1 outline-input placeholder:text-muted-foreground focus:outline-2 focus:outline-foreground"
+            className="block w-full resize-y rounded-[3px] bg-background p-3 text-body leading-snug outline-1 -outline-offset-1 outline-input placeholder:text-muted-foreground focus:outline-2 focus:outline-foreground"
           />
         </label>
         {error && (
-          <p role="alert" className="text-[13px] font-semibold text-destructive">
+          <p role="alert" className="text-detail font-semibold text-destructive">
             {error}
           </p>
         )}

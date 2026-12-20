@@ -184,14 +184,14 @@ function ArtSection({ home, league, name, now }: { home: Home; league: string; n
                   {card ? <LeagueCard card={{ ...card, art: c.art }} preview /> : <span className="block h-[126px] rounded-[4px] bg-card" />}
                 </span>
                 <span aria-hidden className="mt-2 flex min-h-6 flex-wrap items-center gap-x-2 gap-y-1">
-                  <b className="truncate text-[15px] font-semibold">{c.art.name}</b>
+                  <b className="truncate text-row font-semibold">{c.art.name}</b>
                   {on && (
                     // The quiet caption tag (Lower Third's informational plate).
-                    <span data-art-in-use className="type-caption flex-none bg-plate py-0.5 pl-1.5 pr-2.5 text-[13px] text-plate-foreground [clip-path:polygon(0_0,100%_0,calc(100%_-_6px)_100%,0_100%)]">
+                    <span data-art-in-use className="type-caption flex-none bg-plate py-0.5 pl-1.5 pr-2.5 text-detail text-plate-foreground [clip-path:polygon(0_0,100%_0,calc(100%_-_6px)_100%,0_100%)]">
                       In use
                     </span>
                   )}
-                  {c.note && <span className="text-[13px] text-muted-foreground">{c.note}</span>}
+                  {c.note && <span className="text-detail text-muted-foreground">{c.note}</span>}
                 </span>
               </button>
             );
@@ -217,7 +217,7 @@ function ArtSection({ home, league, name, now }: { home: Home; league: string; n
             {busy === "upload" ? "Uploading…" : myPicture ? "Replace your picture" : "Upload a picture"}
           </Btn>
           {myPicture && !removing && (
-            <button type="button" data-league-picture-remove onClick={() => setRemoving(true)} className="min-h-11 text-[14px] font-semibold text-muted-foreground underline underline-offset-[3px]">
+            <button type="button" data-league-picture-remove onClick={() => setRemoving(true)} className="min-h-11 text-body-small font-semibold text-muted-foreground underline underline-offset-[3px]">
               Remove it
             </button>
           )}
@@ -225,7 +225,7 @@ function ArtSection({ home, league, name, now }: { home: Home; league: string; n
         {removing && (
           // Undo can't bring a picture back, so this asks first, in place (the settings' rule).
           <div data-league-picture-ask className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-[4px] bg-card px-3.5 py-3">
-            <span className="min-w-0 flex-1 text-[14px]">Remove your picture? It can&apos;t be brought back.</span>
+            <span className="min-w-0 flex-1 text-body-small">Remove your picture? It can&apos;t be brought back.</span>
             <Btn data-league-picture-remove-yes disabled={!!busy} onClick={() => void remove()} className="h-11 text-destructive">
               Remove
             </Btn>

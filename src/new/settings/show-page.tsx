@@ -49,8 +49,8 @@ function IconSwitch({ on, icon, title, line, onChange, data }: { on: boolean; ic
     <button type="button" role="switch" aria-checked={on} data-setting={data} onClick={() => onChange(!on)} className="nd-press flex min-h-[64px] w-full items-center gap-3 border-t border-border py-2 text-left">
       <span className="grid size-10 flex-none place-items-center rounded-[3px] bg-secondary">{icon}</span>
       <span className="min-w-0 flex-1">
-        <b className="block text-[15px] font-semibold">{title}</b>
-        <small className="mt-0.5 block text-[13px] leading-snug text-muted-foreground">{keepLast(line)}</small>
+        <b className="block text-row font-semibold">{title}</b>
+        <small className="mt-0.5 block text-detail leading-snug text-muted-foreground">{keepLast(line)}</small>
       </span>
       <Switch on={on} />
     </button>
@@ -63,8 +63,8 @@ function OpenRow({ icon, title, value, onClick, data }: { icon: ReactNode; title
     <>
       <span className="grid size-10 flex-none place-items-center rounded-[3px] bg-secondary">{icon}</span>
       <span className="min-w-0 flex-1">
-        <b className="block text-[15px] font-semibold">{title}</b>
-        <small data-row-value className="mt-0.5 block text-[13px] leading-snug text-muted-foreground">
+        <b className="block text-row font-semibold">{title}</b>
+        <small data-row-value className="mt-0.5 block text-detail leading-snug text-muted-foreground">
           {typeof value === "string" ? keepLast(value) : value}
         </small>
       </span>
@@ -86,7 +86,7 @@ function OpenRow({ icon, title, value, onClick, data }: { icon: ReactNode; title
 function Ask({ title, line, yes, onYes, onNo, data }: { title: string; line: string; yes: string; onYes: () => void; onNo: () => void; data: string }) {
   return (
     <div data-ask={data} className="mb-2 mt-1 rounded-[3px] bg-card p-3 outline-1 -outline-offset-1 outline-border">
-      <p className="flex gap-2 text-[14px] leading-snug">
+      <p className="flex gap-2 text-body-small leading-snug">
         <TriangleAlert className="mt-0.5 size-4 flex-none" aria-hidden />
         <span>
           <b className="font-semibold">{title}</b> {line}
@@ -100,7 +100,7 @@ function Ask({ title, line, yes, onYes, onNo, data }: { title: string; line: str
           type="button"
           data-ask-yes
           onClick={onYes}
-          className="nd-press flex h-[52px] flex-1 items-center justify-center rounded-[3px] bg-card px-2 text-center text-[15px] font-bold leading-tight outline-1 -outline-offset-1 outline-edge"
+          className="nd-press flex h-[52px] flex-1 items-center justify-center rounded-[3px] bg-card px-2 text-center text-row font-bold leading-tight outline-1 -outline-offset-1 outline-edge"
         >
           {yes}
         </button>
@@ -300,7 +300,7 @@ export function ShowSettingsPage({ seasonId, show }: { seasonId: string; show: S
                     }}
                   />
                 )}
-                <p className="pb-1 pt-1 text-[13px] leading-snug text-muted-foreground">Your games at your own pace always wait for your reveal.</p>
+                <p className="pb-1 pt-1 text-detail leading-snug text-muted-foreground">Your games at your own pace always wait for your reveal.</p>
               </div>
             </Fold>
 
@@ -342,8 +342,8 @@ export function ShowSettingsPage({ seasonId, show }: { seasonId: string; show: S
                     <LogOut className="size-5" aria-hidden />
                   </span>
                   <span className="min-w-0 flex-1">
-                    <b className="block text-[15px] font-semibold">Leave all my games here</b>
-                    <small className="mt-0.5 block text-[13px] text-muted-foreground">To leave just one, use that game&rsquo;s ⋯</small>
+                    <b className="block text-row font-semibold">Leave all my games here</b>
+                    <small className="mt-0.5 block text-detail text-muted-foreground">To leave just one, use that game&rsquo;s ⋯</small>
                   </span>
                 </button>
               ) : (
@@ -376,8 +376,8 @@ export function ShowSettingsPage({ seasonId, show }: { seasonId: string; show: S
                     <X className="size-5" aria-hidden />
                   </span>
                   <span className="min-w-0 flex-1">
-                    <b className="block text-[15px] font-semibold">Remove from my shows</b>
-                    <small className="mt-0.5 block text-[13px] text-muted-foreground">How far you&rsquo;ve watched is kept if you add it again</small>
+                    <b className="block text-row font-semibold">Remove from my shows</b>
+                    <small className="mt-0.5 block text-detail text-muted-foreground">How far you&rsquo;ve watched is kept if you add it again</small>
                   </span>
                 </button>
               )}

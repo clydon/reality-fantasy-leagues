@@ -51,8 +51,8 @@ export function SwitchRow({
       className={`nd-press flex w-full items-center gap-3 border-t border-border text-left first:border-t-0 ${line ? "min-h-[64px] py-2" : "min-h-[56px] py-1.5"} ${still ? "" : "disabled:opacity-60"}`}
     >
       <span className="min-w-0 flex-1">
-        <b className="block text-[15px] font-semibold">{title}</b>
-        {line && <small className="mt-0.5 block text-[13px] leading-snug text-pretty text-muted-foreground">{line}</small>}
+        <b className="block text-row font-semibold">{title}</b>
+        {line && <small className="mt-0.5 block text-detail leading-snug text-pretty text-muted-foreground">{line}</small>}
       </span>
       <Switch on={shown} faint={still} />
     </button>
@@ -82,11 +82,11 @@ export function Choice({ on, title, line, recommended, onPick, data }: { on: boo
         {on && <i className="size-2.5 rounded-full bg-foreground" />}
       </i>
       <span className="min-w-0">
-        <b className="block text-[15px] font-semibold">
+        <b className="block text-row font-semibold">
           {title}
           {recommended && <Recommended className="ml-2" />}
         </b>
-        {line && <small className="mt-0.5 block text-[13px] leading-snug text-muted-foreground">{line}</small>}
+        {line && <small className="mt-0.5 block text-detail leading-snug text-muted-foreground">{line}</small>}
       </span>
     </button>
   );
@@ -123,7 +123,7 @@ export function Segmented<T extends string>({
           {...attrs(o.id)}
           disabled={disabled}
           onClick={() => value !== o.id && onPick(o.id)}
-          className={`nd-press flex min-w-0 flex-1 flex-col items-center justify-center rounded-[2px] px-1 text-center text-[14px] font-bold leading-tight transition-colors ${o.sub ? "h-[54px] gap-0.5" : "h-11"} ${value === o.id ? "chosen" : "text-muted-foreground"}`}
+          className={`nd-press flex min-w-0 flex-1 flex-col items-center justify-center rounded-[2px] px-1 text-center text-body-small font-bold leading-tight transition-colors ${o.sub ? "h-[54px] gap-0.5" : "h-11"} ${value === o.id ? "chosen" : "text-muted-foreground"}`}
         >
           <span className="max-w-full truncate">{o.title}</span>
           {o.sub && <small className="text-[12px] font-medium">{o.sub}</small>}
@@ -138,11 +138,11 @@ export function SettingBlock({ title, end, line, children, data }: { title: stri
   return (
     <div {...{ [`data-${data}`]: "" }} className="border-t border-border pb-3.5 pt-3 first:border-t-0">
       <div className="mb-2.5 flex min-h-6 items-center justify-between gap-2">
-        <b className="text-[15px] font-semibold">{title}</b>
+        <b className="text-row font-semibold">{title}</b>
         {end}
       </div>
       {children}
-      <small className="mt-2 block text-[13px] leading-snug text-muted-foreground">{line}</small>
+      <small className="mt-2 block text-detail leading-snug text-muted-foreground">{line}</small>
     </div>
   );
 }
@@ -156,8 +156,8 @@ export function GroupRow({ id, icon: Icon, title, value, onClick, tone }: { id: 
         <Icon className="size-5" aria-hidden />
       </span>
       <span className="min-w-0 flex-1">
-        <b className="block text-[15px] font-semibold">{title}</b>
-        <small data-group-value className={`mt-0.5 block text-[13px] leading-snug ${tone === "off" ? "text-foreground" : "text-muted-foreground"}`}>
+        <b className="block text-row font-semibold">{title}</b>
+        <small data-group-value className={`mt-0.5 block text-detail leading-snug ${tone === "off" ? "text-foreground" : "text-muted-foreground"}`}>
           {value}
         </small>
       </span>
@@ -169,7 +169,7 @@ export function GroupRow({ id, icon: Icon, title, value, onClick, tone }: { id: 
 /** Back to the starting value: "Reset to recommended" (ours) or "Use my default" (yours, on a show or a couch). */
 export function ResetLink({ label, onClick, data }: { label: string; onClick: () => void; data: string }) {
   return (
-    <button type="button" data-reset={data} onClick={onClick} className="-my-2.5 min-h-11 text-[13px] font-semibold underline underline-offset-[3px]">
+    <button type="button" data-reset={data} onClick={onClick} className="-my-2.5 min-h-11 text-detail font-semibold underline underline-offset-[3px]">
       {label}
     </button>
   );
@@ -180,7 +180,7 @@ export function PageSection({ title, line, children, data, className = "" }: { t
   return (
     <section {...(data ? { [`data-${data}`]: "" } : {})} className={`mt-6 px-4 first:mt-4 ${className}`}>
       <h4 className="type-caption text-[19px] font-black italic">{title}</h4>
-      {line && <p className="mt-1 text-[13px] leading-snug text-muted-foreground">{line}</p>}
+      {line && <p className="mt-1 text-detail leading-snug text-muted-foreground">{line}</p>}
       <div className="mt-1.5">{children}</div>
     </section>
   );
@@ -198,8 +198,8 @@ export function Fold({ id, icon: Icon, title, value, children, initial = false }
           <Icon className="size-5" aria-hidden />
         </span>
         <span className="min-w-0 flex-1">
-          <b className="block text-[15px] font-semibold">{title}</b>
-          <small className={`mt-0.5 block text-[13px] leading-snug ${open ? "text-foreground" : "text-muted-foreground"}`} data-fold-value>
+          <b className="block text-row font-semibold">{title}</b>
+          <small className={`mt-0.5 block text-detail leading-snug ${open ? "text-foreground" : "text-muted-foreground"}`} data-fold-value>
             {value}
           </small>
         </span>
@@ -246,7 +246,7 @@ export function ChoiceRow<T extends string>({
 }: { title: string; data: string } & Parameters<typeof Segmented<T>>[0]) {
   return (
     <div data-choice-row={data} className="border-t border-border pb-3 pt-2.5 first:border-t-0">
-      <b className="mb-2 block text-[15px] font-semibold">{title}</b>
+      <b className="mb-2 block text-row font-semibold">{title}</b>
       <Segmented {...seg} />
     </div>
   );
@@ -264,7 +264,7 @@ export function StackChoice<T extends string>({ label, options, value, onPick, d
           aria-checked={value === o.id}
           data-choice={data(o.id)}
           onClick={() => value !== o.id && onPick(o.id)}
-          className={`nd-press flex min-h-[48px] items-center px-3.5 text-left text-[15px] font-semibold last:rounded-b-[4px] ${value === o.id ? "chosen" : "text-muted-foreground"}`}
+          className={`nd-press flex min-h-[48px] items-center px-3.5 text-left text-row font-semibold last:rounded-b-[4px] ${value === o.id ? "chosen" : "text-muted-foreground"}`}
         >
           {o.title}
         </button>
@@ -300,8 +300,8 @@ export function Door({
       {Icon && <Icon className="size-5 flex-none text-muted-foreground" aria-hidden />}
       {lead && <span className="flex w-[52px] flex-none items-center">{lead}</span>}
       <span className="min-w-0 flex-1">
-        <b className="block truncate text-[15px] font-semibold">{title}</b>
-        {value && <small className="mt-0.5 block truncate text-[13px] leading-snug text-muted-foreground">{value}</small>}
+        <b className="block truncate text-row font-semibold">{title}</b>
+        {value && <small className="mt-0.5 block truncate text-detail leading-snug text-muted-foreground">{value}</small>}
       </span>
       {chevron && (href || onClick) && <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />}
     </>
@@ -333,7 +333,7 @@ export function Override({ lead, name, state, href, onClick, data }: { lead?: Re
   const body = (
     <>
       {lead && <span className="grid size-6 flex-none place-items-center overflow-hidden rounded-[3px]">{lead}</span>}
-      <span className="min-w-0 flex-1 truncate text-[14px]">
+      <span className="min-w-0 flex-1 truncate text-body-small">
         <b className="font-semibold">{name}</b>
         <span className="text-muted-foreground"> · {state}</span>
       </span>
@@ -386,12 +386,12 @@ export function Ask({
   }, []);
   return (
     <div ref={box} data-ask={data} role="group" aria-label={title} className="nd-unfold scroll-mb-4 border-t border-border pb-3.5 pt-3">
-      <b ref={head} tabIndex={-1} className="block text-[15px] font-semibold outline-none">
+      <b ref={head} tabIndex={-1} className="block text-row font-semibold outline-none">
         {title}
       </b>
-      {line && <p className="mt-1 text-[14px] leading-snug text-muted-foreground">{line}</p>}
+      {line && <p className="mt-1 text-body-small leading-snug text-muted-foreground">{line}</p>}
       <div className="mt-3 flex gap-2">
-        <button type="button" data-ask-keep onClick={onKeep} className="nd-press flex h-11 flex-1 items-center justify-center rounded-[3px] bg-secondary text-[15px] font-bold outline-1 -outline-offset-1 outline-edge">
+        <button type="button" data-ask-keep onClick={onKeep} className="nd-press flex h-11 flex-1 items-center justify-center rounded-[3px] bg-secondary text-row font-bold outline-1 -outline-offset-1 outline-edge">
           {keep}
         </button>
         <button
@@ -399,7 +399,7 @@ export function Ask({
           data-ask-go
           disabled={busy}
           onClick={onGo}
-          className={`nd-press flex h-11 flex-1 items-center justify-center rounded-[3px] bg-secondary text-[15px] font-bold outline-1 -outline-offset-1 outline-edge disabled:opacity-60 ${danger ? "text-live" : ""}`}
+          className={`nd-press flex h-11 flex-1 items-center justify-center rounded-[3px] bg-secondary text-row font-bold outline-1 -outline-offset-1 outline-edge disabled:opacity-60 ${danger ? "text-live" : ""}`}
         >
           {busy ? "…" : go}
         </button>

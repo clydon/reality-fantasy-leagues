@@ -110,11 +110,11 @@ function PhoneLine({ r, now, action, used }: { r: PhoneRow; now: number; action?
   return (
     <div data-phone-row={r.here ? "here" : r.id} className="flex min-h-[60px] items-center gap-3 border-t border-border py-2 first:border-t-0">
       <span className="min-w-0 flex-1">
-        <b className="block truncate text-[15px] font-semibold">
+        <b className="block truncate text-row font-semibold">
           {r.name}
-          {r.here && <span className="ml-2 rounded-[2px] bg-quiet-tag px-1.5 py-px align-[2px] text-[11px] font-bold text-quiet-tag-foreground">This one</span>}
+          {r.here && <span className="ml-2 rounded-[2px] bg-quiet-tag px-1.5 py-px align-[2px] text-badge font-bold text-quiet-tag-foreground">This one</span>}
         </b>
-        <small className="block text-[13px] text-muted-foreground">
+        <small className="block text-detail text-muted-foreground">
           {r.at ? (used ? `Last used ${when(r.at, now)}` : r.fresh ? `Turned on ${when(r.at, now)}, nothing sent yet` : `Last notification ${when(r.at, now)}`) : ""}
         </small>
       </span>
@@ -256,13 +256,13 @@ export function AllowSheet({ open, onOpenChange }: { open: boolean; onOpenChange
         />
         <ol className="mt-4 flex flex-col gap-3">
           {ALLOW[kind].map((s, i) => (
-            <li key={s} className="flex items-start gap-3 text-[15px] leading-snug">
-              <i className="type-caption grid size-7 flex-none place-items-center rounded-full bg-foreground text-[15px] not-italic text-background">{i + 1}</i>
+            <li key={s} className="flex items-start gap-3 text-row leading-snug">
+              <i className="type-caption grid size-7 flex-none place-items-center rounded-full bg-foreground text-row not-italic text-background">{i + 1}</i>
               <span className="pt-0.5">{s}</span>
             </li>
           ))}
         </ol>
-        <p className="mt-4 text-[13px] leading-snug text-muted-foreground">Until then, everything still lands in the bell on the hub.</p>
+        <p className="mt-4 text-detail leading-snug text-muted-foreground">Until then, everything still lands in the bell on the hub.</p>
       </div>
     </Sheet>
   );
@@ -290,7 +290,7 @@ export function InstallSheet({ open, onOpenChange }: { open: boolean; onOpenChan
   return (
     <Sheet open={open} onOpenChange={onOpenChange} title="Install the app" subtitle="Game Your Show on your Home Screen">
       <div data-install-sheet={kind}>
-        {standalone && <p className="mb-3 rounded-[3px] bg-secondary p-3 text-[14px] font-semibold">Installed on this phone.</p>}
+        {standalone && <p className="mb-3 rounded-[3px] bg-secondary p-3 text-body-small font-semibold">Installed on this phone.</p>}
         <Segmented
           label="Your kind of phone"
           options={[
@@ -308,8 +308,8 @@ export function InstallSheet({ open, onOpenChange }: { open: boolean; onOpenChan
         )}
         <ol className="mt-4 flex flex-col gap-3">
           {STEPS[kind].map((s, i) => (
-            <li key={s} className="flex items-start gap-3 text-[15px] leading-snug">
-              <i className="type-caption grid size-7 flex-none place-items-center rounded-full bg-foreground text-[15px] not-italic text-background">{i + 1}</i>
+            <li key={s} className="flex items-start gap-3 text-row leading-snug">
+              <i className="type-caption grid size-7 flex-none place-items-center rounded-full bg-foreground text-row not-italic text-background">{i + 1}</i>
               <span className="pt-0.5">{s}</span>
             </li>
           ))}
@@ -319,7 +319,7 @@ export function InstallSheet({ open, onOpenChange }: { open: boolean; onOpenChan
             Install it now
           </Btn>
         )}
-        <p className="mt-4 text-[13px] leading-snug text-muted-foreground">
+        <p className="mt-4 text-detail leading-snug text-muted-foreground">
           {kind === "iphone" ? "On iPhone, notifications only work once it's on your Home Screen." : "Installing is optional: notifications work in the browser too."}
         </p>
       </div>

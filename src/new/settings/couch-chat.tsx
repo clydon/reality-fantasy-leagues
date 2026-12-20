@@ -41,8 +41,8 @@ export function CouchChatRow({ couchId, couchName }: { couchId: string; couchNam
           <MessageCircle className="size-5" aria-hidden />
         </span>
         <span className="min-w-0 flex-1">
-          <b className="block text-[15px] font-semibold">Chat notifications on {couchName}</b>
-          <small className="mt-0.5 block text-[13px] leading-snug text-muted-foreground">
+          <b className="block text-row font-semibold">Chat notifications on {couchName}</b>
+          <small className="mt-0.5 block text-detail leading-snug text-muted-foreground">
             {own.data ? (mine ? `${title(mine)} · just this couch` : `Your default · ${title(fallback).toLowerCase()}`) : "…"}
           </small>
         </span>
