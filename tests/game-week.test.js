@@ -218,3 +218,18 @@ test("2c: a sport's weeks come from its stat lines (BACKLOG 74), and a week's li
   }
   assert.ok(g.castWeeks && Object.keys(g.castWeeks.points).length > 100, "the whole pool, held or not");
 });
+
+test("a draft under way (lane 6 part 21): your picks so far as faces and in words, never a bare You; none yet, where your team comes from", () => {
+  const { g } = card("show-solo");
+  const me = g.you;
+  const [a, b] = g.cast;
+  const at = (team) => thisWeek({ ...g, drafting: true, you: { ...me, team } }, { words: WORDS, next: null, move: null, seen: g.through, locked: null, reveal: null, aired: g.through });
+  const none = at([]);
+  assert.equal(none.label, "The draft");
+  assert.equal(none.state, "Your team comes from the draft");
+  assert.equal(none.mine, null);
+  const one = at([a.id]);
+  assert.equal(one.state, `Your 1st pick: ${castName(a, g)}`);
+  assert.deepEqual(one.mine, [a.id]);
+  assert.equal(at([a.id, b.id]).state, `Your picks so far: ${castName(a, g)}, ${castName(b, g)}`);
+});

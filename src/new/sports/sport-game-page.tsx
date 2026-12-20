@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Check, CheckSquare, Eye, Lock, Star } from "lucide-react";
+import { Check, CheckSquare, ChevronRight, Eye, Lock, Play, Star } from "lucide-react";
 import { answersApi, useEpisodeGames, type GameQuestions } from "../data";
 import { Avatar } from "../ui/bars";
 import { toast } from "../ui/toast";
@@ -92,6 +92,18 @@ function GameCardOf({ league, event, onShown }: { league: string; event: string;
           {sc.started && <b className="type-num w-12 text-right text-[34px]">{held ? <i className="inline-block h-[3px] w-4 rounded-sm bg-muted-foreground align-middle" aria-label="hidden" /> : score(s.id)}</b>}
         </div>
       ))}
+      {/* Before kickoff a quiet way in, as the matchup screen's (it opens at kickoff): the page's one yellow stays on the move due, a
+          pick or the draft (lane 6 part 21: the draft's plate and this were two yellows on one screen). */}
+      {!sc.started && !over ? (
+        <button type="button" data-sport-game-live="pre" onClick={() => openLive(league, event)} className="nd-press flex min-h-14 w-full items-center gap-3 border-t border-border px-3.5 py-2 text-left">
+          <Play className="size-5 flex-none text-muted-foreground" aria-hidden />
+          <span className="min-w-0 flex-1">
+            <b className="block text-body font-semibold">Watch along</b>
+            <span className="block truncate text-body-small text-muted-foreground">The plays and the couch&rsquo;s chat, from kickoff</span>
+          </span>
+          <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
+        </button>
+      ) : (
       <PlayPlate
         data="sport-game-live"
         caps
@@ -99,6 +111,7 @@ function GameCardOf({ league, event, onShown }: { league: string; event: string;
         line={over && !held ? "The couch's chat, Reddit's best, how your games went" : held ? "From where you are: the score stays hidden" : game.status === "in" ? "The plays and the couch's chat, live" : "The plays and the couch's chat, from kickoff"}
         onClick={() => openLive(league, event)}
       />
+      )}
     </div>
   );
 }
