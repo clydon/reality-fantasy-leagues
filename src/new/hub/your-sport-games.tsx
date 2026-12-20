@@ -12,7 +12,6 @@ import { useShown } from "../ui/loaded";
 import { HeldHead, HeldShow, SportRowMarks } from "../sports/glance-words";
 import { ShowArt } from "../ui/show-bar";
 import { ordinal } from "@/lib/sports/team-season";
-import { leagueName } from "@/lib/sports/matchup";
 
 // BACKLOG 471, 10 and 11 (round e3x's review: "The Home first view never mentions your Game-night draft"; at the final, "Home says
 // nothing of the game's result"): under the scores, each sports game of yours whose game is on or just over, by place: your place so
@@ -42,7 +41,7 @@ export function YourSportGames({ home }: { home: Home }) {
   return (
     <>
       {leagues.map((l) => (
-        <LeagueRows key={l} league={l} art={home.shows.find((s) => s.sportsLeague === l)?.show.artUrl ?? null} label={leagueName(l)} />
+        <LeagueRows key={l} league={l} art={home.shows.find((s) => s.sportsLeague === l)?.show.artUrl ?? null} />
       ))}
     </>
   );
@@ -60,9 +59,9 @@ function Held({ on, league, ids, children }: { on: boolean; league: string; ids:
 }
 
 /** The live dot goes only beside words that say a game is on, never beside a tally (red reads as a loss: the main session). */
-const ON_WORDS = /under way|on now|winning|losing|^tied at/i;
+const ON_WORDS = /under way|on now|winning|losing|^tied at| up d+$/i;
 
-function LeagueRows({ league, art, label }: { league: string; art: string | null; label: string }) {
+function LeagueRows({ league, art }: { league: string; art: string | null }) {
   // Asked once the page is on screen (ui/loaded.tsx): the league's results are the hub's slowest read, and these rows sit under the
   // strip, so they come in after the page rather than hold it (BACKLOG 475).
   const res = useResults(league, null, useShown());
@@ -97,7 +96,7 @@ function LeagueRows({ league, art, label }: { league: string; art: string | null
   const head = heldRows > 1;
   return (
     <section data-your-sport-games={league} aria-label="Your games" className="mx-4 mt-2 overflow-hidden rounded-[4px] bg-card">
-      {head && <HeldHead league={league} leagueIds={rows.map((x) => x.r.leagueId)} label={label} className="pl-3.5 pr-2" />}
+      {head && <HeldHead league={league} leagueIds={rows.map((x) => x.r.leagueId)} className="pl-3.5 pr-2" />}
       {matchups.map((m) => (
         <Held key={m.event} on={m.held && !head} league={league} ids={m.ids}>
         <NavLink href={paths.matchup(league, m.event)} data-your-sport-matchup={m.event} className={`nd-press flex min-h-14 items-center gap-3 px-3.5 py-2 ${m.held && !head ? "min-w-0 flex-1 pr-0" : "border-t border-border first:border-t-0"}`}>

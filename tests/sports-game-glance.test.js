@@ -97,6 +97,8 @@ test("a game's other questions say their own answer, never the game's winner as 
 test("a matchup's several picks say one line: hidden, under way, or right of settled", () => {
   const w = (line, outcome) => ({ shape: "call", line, chip: "", watcher: line, fact: line, outcome });
   assert.equal(matchupWords([w("Your pick: Eagles")]), "Your pick: Eagles");
+  assert.equal(matchupWords([w("You're winning · Eagles up 4"), w("Your pick: Over 41.5 · under way")]), "2 picks · Eagles up 4", "on and shown: the score as your pick reads it");
+  assert.equal(matchupWords([w("Your pick: Over 41.5 · under way"), w("Your pick: Smith · under way")]), "2 picks · under way");
   assert.equal(matchupWords([w("Your pick: Eagles · game score hidden"), w("Your pick: Over 41.5 · game score hidden")]), "2 picks · game score hidden");
   assert.equal(matchupWords([w("Your pick: Chiefs · game score hidden"), w("Your pick: Under 44.5 · game score hidden")]), "2 picks · game score hidden");
   assert.equal(matchupWords([w("You were right · Chiefs won by 3", "right"), w("You were wrong · Over 44.5", "wrong"), w("Your pick: Smith · final")]), "1 of 2 right · 1 to go");

@@ -19,7 +19,6 @@ import type { Bug } from "../sports/scorebug";
 import { teamKeyOf } from "@/lib/sports/team-badge";
 import { useNow } from "../sports/scores";
 import { MatchupRows } from "../sports/matchup-row";
-import { leagueName } from "@/lib/sports/matchup";
 import { HeldHead, HeldShow, SportGlanceChip, SportGlanceLine, SportMatchupLine, SportRowMarks, useHeldRows } from "../sports/glance-words";
 import { Faces } from "../ui/bars";
 import { joinable } from "./join-game";
@@ -652,7 +651,7 @@ function YourGames({ couchId, games, seasons, now }: { couchId: string; games: J
         {sports.length > 0 && (
           <div data-your-sports>
             {shows.length > 0 && <SectionHead>Sports</SectionHead>}
-            {heldHead && <HeldHead league={oneLeague!} leagueIds={sports.filter((r) => !r.due).flatMap((r) => r.all ?? [r.first.leagueId])} label={leagueName(oneLeague!)} />}
+            {heldHead && <HeldHead league={oneLeague!} leagueIds={sports.filter((r) => !r.due).flatMap((r) => r.all ?? [r.first.leagueId])} />}
             {shown.map((r) =>
               row(
                 r.key,

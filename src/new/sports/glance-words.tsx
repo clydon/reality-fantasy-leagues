@@ -7,6 +7,8 @@ import { useGlances, useResults } from "./results";
 import { matchupWords, type SportGlance } from "@/lib/sports/game-glance";
 import { teamKeyOf } from "@/lib/sports/team-badge";
 import { TeamMark } from "./parts";
+import { useLeaguesNow } from "../data";
+import { leagueName } from "@/lib/sports/matchup";
 
 // A sports game's glance on a row outside its league (Home's Games sheet: lane 6, docs/design-round/l6-glance-spec.md): its line in
 // lib/sports/game-glance.ts's words ("Your pick: Eagles · game score hidden", "Tied 2nd · 1 point behind Jordan") and its chip once it
@@ -89,8 +91,10 @@ export function useHeldRows(league: string | null, rows: string[][]): boolean[] 
  * A block's one Show when it holds several rows (part 4's check: Home's card was three Show buttons stacked, the loudest thing on
  * it): its league and "scores hidden", then Show all N (asked once, Hide again after). Its rows keep their chevrons.
  */
-export function HeldHead({ league, leagueIds, label, className = "" }: { league: string; leagueIds: string[]; label: string; className?: string }) {
+export function HeldHead({ league, leagueIds, className = "" }: { league: string; leagueIds: string[]; className?: string }) {
   const held = useHeldIds(league, leagueIds);
+  // The league as its show is named ("NFL"), never the first show on it (a team's season).
+  const label = useLeaguesNow([league])[0]?.data?.leagueName ?? leagueName(league);
   if (!held.ids.length) return null;
   return (
     <div data-held-head={league} className={`flex min-h-12 items-center gap-2 ${className}`}>

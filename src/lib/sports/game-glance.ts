@@ -175,7 +175,9 @@ export function matchupWords(xs: SportGlance[]): string {
   const picks = `${xs.length} picks`;
   if (xs.some((x) => / score hidden$/.test(x.line))) return `${picks} · game score hidden`;
   const settled = xs.filter((x) => x.outcome);
-  if (!settled.length) return xs.some((x) => /under way$|winning|losing|^Tied at/i.test(x.line)) ? `${picks} · under way` : `${picks} in`;
+  // On and shown: the game's score as your whole-game pick reads it ("Eagles up 4", "Tied at 7"), else that it's under way.
+  const stands = xs.map((x) => /^You're (?:winning|losing) · (.+ up \d+)$/.exec(x.line)?.[1] ?? /^(Tied at \d+)$/.exec(x.line)?.[1]).find(Boolean);
+  if (!settled.length) return stands ? `${picks} · ${stands}` : xs.some((x) => /under way$/i.test(x.line)) ? `${picks} · under way` : `${picks} in`;
   const right = settled.filter((x) => x.outcome === "right").length;
   return `${right} of ${settled.length} right${settled.length < xs.length ? ` · ${xs.length - settled.length} to go` : ""}`;
 }
