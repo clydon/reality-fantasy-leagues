@@ -302,7 +302,7 @@ export function BoldSheet({ open, onOpenChange, o, loading, error, couchId, star
         <div data-gallery={noCouch ? "no-couch" : error ? "error" : o?.blocked ? "blocked" : "loading"} className="flex flex-col gap-3 pb-2">
           {noCouch ? (
             <>
-              <p className="text-[15px] leading-snug text-muted-foreground">Games are played on a couch. Start one and send the code, or join one with a code.</p>
+              <p className="text-row leading-snug text-muted-foreground">Games are played on a couch. Start one and send the code, or join one with a code.</p>
               {!start.practice && (
                 <Btn tone="must" wide onClick={() => openCouchSheet({ kind: "new" })}>
                   <Users className="size-5" aria-hidden />
@@ -311,10 +311,10 @@ export function BoldSheet({ open, onOpenChange, o, loading, error, couchId, star
               )}
             </>
           ) : error ? (
-            <p className="text-[15px] text-muted-foreground">{error.message}</p>
+            <p className="text-row text-muted-foreground">{error.message}</p>
           ) : o?.blocked ? (
             <>
-              <p data-start-blocked className="text-[15px] leading-snug text-muted-foreground">
+              <p data-start-blocked className="text-row leading-snug text-muted-foreground">
                 {o.blocked}.
               </p>
               {/Make .* a game first/.test(o.blocked) && !start.practice && (
@@ -910,8 +910,8 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
           className="nd-press mt-3 flex min-h-14 w-full items-center gap-3 rounded-[12px] bg-secondary px-3.5 text-left focus-visible:outline-2 focus-visible:outline-foreground"
         >
           <span className="min-w-0 flex-1">
-            <b className="block text-[15px] font-semibold">Pick up where you left off</b>
-            <span className="block truncate text-[13px] text-muted-foreground">{resume.game.name} · your setup kept</span>
+            <b className="block text-row font-semibold">Pick up where you left off</b>
+            <span className="block truncate text-detail text-muted-foreground">{resume.game.name} · your setup kept</span>
           </span>
           <ChevronRight className="size-4 flex-none text-muted-foreground" aria-hidden />
         </button>
@@ -1150,7 +1150,7 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
               back();
               toast(`Taken off: ${say(String(q.ask ?? ""), input.nouns, true)}`, { undo: () => setGame(was) });
             }}
-            className="mt-4 h-11 self-start text-[14px] font-semibold text-muted-foreground underline decoration-1 underline-offset-[3px]"
+            className="mt-4 h-11 self-start text-body-small font-semibold text-muted-foreground underline decoration-1 underline-offset-[3px]"
           >
             Take this question off
           </button>
@@ -1158,7 +1158,7 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
       </div>
     ) : null;
     foot = (
-      <button type="button" data-gallery-done onClick={back} className="nd-press flex h-[52px] w-full items-center justify-center rounded-[12px] text-[16px] font-bold outline-[1.5px] -outline-offset-[1.5px] outline-edge">
+      <button type="button" data-gallery-done onClick={back} className="nd-press flex h-[52px] w-full items-center justify-center rounded-[12px] text-body font-bold outline-[1.5px] -outline-offset-[1.5px] outline-edge">
         Done
       </button>
     );
@@ -1209,7 +1209,7 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
             } else toast.quiet("You've asked that one already");
             back();
           }}
-          className="nd-press flex h-[52px] w-full items-center justify-center rounded-[12px] text-[16px] font-bold outline-[1.5px] -outline-offset-[1.5px] outline-foreground disabled:text-muted-foreground disabled:outline-edge"
+          className="nd-press flex h-[52px] w-full items-center justify-center rounded-[12px] text-body font-bold outline-[1.5px] -outline-offset-[1.5px] outline-foreground disabled:text-muted-foreground disabled:outline-edge"
         >
           {r.question ? "Add it" : why}
         </button>
@@ -1229,7 +1229,7 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
           setGame({ ...game, asked: true });
           back();
         }}
-        className="nd-press flex h-[52px] w-full items-center justify-center rounded-[3px] text-[16px] font-bold outline-1 -outline-offset-1 outline-input"
+        className="nd-press flex h-[52px] w-full items-center justify-center rounded-[3px] text-body font-bold outline-1 -outline-offset-1 outline-input"
       >
         Post it to the couch
       </button>
@@ -1320,8 +1320,8 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
     backTo = { label: `Back to ${game.name}`, onClick: back };
     const v = gm.check(game.spec, { ...pg, bots: game.bots?.n ?? 0 });
     body = (
-      <div data-gallery-rules className="flex flex-col gap-3 pb-2 text-[15px] leading-snug">
-        <p className="text-[16px] font-semibold">{game.name}, in the engine&rsquo;s own words.</p>
+      <div data-gallery-rules className="flex flex-col gap-3 pb-2 text-row leading-snug">
+        <p className="text-body font-semibold">{game.name}, in the engine&rsquo;s own words.</p>
         {v.sentence && <p>{v.sentence}</p>}
         {(v.rules ?? []).map((r, i) => (
           <p key={i} className="border-t border-border pt-3 text-muted-foreground">
@@ -1420,11 +1420,11 @@ function CommunityRow({ c, saved = false, onOpen }: { c: Community; saved?: bool
         <Pictogram id={c.base?.id ?? "sheet"} className="size-6" />
       </span>
       <span className="min-w-0 flex-1">
-        <b className="flex items-center gap-2 text-[15px] font-semibold">
+        <b className="flex items-center gap-2 text-row font-semibold">
           <span className="truncate">{c.name}</span>
           <LenBadge text={c.badge} />
         </b>
-        <small className="block truncate text-[13px] text-muted-foreground">
+        <small className="block truncate text-detail text-muted-foreground">
           {c.base?.name ?? "A game"} · Made by us{saved ? <> · <Heart className="inline size-3 -translate-y-px" fill="currentColor" aria-label="saved" /></> : null}
         </small>
       </span>
@@ -1443,11 +1443,11 @@ function SavedRowView({ r, input, onOpen }: { r: SavedRow; input: Input; onOpen:
         <Pictogram id={r.base?.id ?? "sheet"} className="size-6" />
       </span>
       <span className="min-w-0 flex-1">
-        <b className={`flex items-center gap-2 text-[15px] font-semibold ${off ? "text-muted-foreground" : ""}`}>
+        <b className={`flex items-center gap-2 text-row font-semibold ${off ? "text-muted-foreground" : ""}`}>
           <span className="truncate">{say(r.s.name, input.nouns, true)}</span>
           {!off && <LenBadge text={r.badge} />}
         </b>
-        <small className="block truncate text-[13px] text-muted-foreground">{off ? `Not on ${input.label}: ${shortWhy(r.why ?? "")}` : `${r.line ? `${r.line} · ` : ""}${when}`}</small>
+        <small className="block truncate text-detail text-muted-foreground">{off ? `Not on ${input.label}: ${shortWhy(r.why ?? "")}` : `${r.line ? `${r.line} · ` : ""}${when}`}</small>
       </span>
       <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
     </button>
@@ -1647,9 +1647,9 @@ function BaseBody(p: {
         {opened === "pace" && (
           <Opened data="pace">
             <section data-gallery-lock={lock.value}>
-              {input.ownPace && <p className="text-[14px] leading-snug text-muted-foreground">Every {input.ep} is out: each of you plays one at a time, whenever you watch it.{ownTeams ? " The draft is together first; once it starts, no one new can join." : ""}</p>}
+              {input.ownPace && <p className="text-body-small leading-snug text-muted-foreground">Every {input.ep} is out: each of you plays one at a time, whenever you watch it.{ownTeams ? " The draft is together first; once it starts, no one new can join." : ""}</p>}
               {!input.ownPace && input.marks.length > 1 && (
-                <div data-gallery-couch-marks className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[14px]">
+                <div data-gallery-couch-marks className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-body-small">
                   <span className="text-muted-foreground">Where your couch is:</span>
                   {input.marks.map((m) => {
                     const behind = Math.max(0, input.aired - m.seen);
@@ -1684,16 +1684,16 @@ function BaseBody(p: {
               )}
               {lock.costs && lock.phased && (
                 <div data-gallery-lock-costs className="mt-2 flex items-center gap-3 rounded-[8px] bg-background px-3 py-2">
-                  <p className="min-w-0 flex-1 text-[14px] leading-snug">
+                  <p className="min-w-0 flex-1 text-body-small leading-snug">
                     {costWords(lock.value, lock.costs, input)}
-                    {Array.isArray(game.spec.stages) ? <span className="block text-[13px] text-muted-foreground">A game in stages can&rsquo;t wait for people yet.</span> : null}
+                    {Array.isArray(game.spec.stages) ? <span className="block text-detail text-muted-foreground">A game in stages can&rsquo;t wait for people yet.</span> : null}
                   </p>
                   {typeof game.span.from === "object" ? (
-                    <button type="button" data-gallery-wait onClick={() => p.setGame({ ...game, span: { from: input.from, to: game.span.to }, spec: withSpan(game.spec, { from: input.from, to: game.span.to }), pace: "own" })} className="nd-press h-11 flex-none rounded-[8px] px-3 text-[14px] font-bold outline-1 -outline-offset-1 outline-input">
+                    <button type="button" data-gallery-wait onClick={() => p.setGame({ ...game, span: { from: input.from, to: game.span.to }, spec: withSpan(game.spec, { from: input.from, to: game.span.to }), pace: "own" })} className="nd-press h-11 flex-none rounded-[8px] px-3 text-body-small font-bold outline-1 -outline-offset-1 outline-input">
                       Start from {input.from} instead
                     </button>
                   ) : Array.isArray(game.spec.stages) ? (
-                    <button type="button" data-gallery-wait onClick={() => { const og = gm.applyChange(game.spec, "onegame", input.pg); p.setGame({ ...game, spec: withSpan(og, game.span), pace: "own", before: { ...game.before, season: game.before.season ?? game.spec } }); }} className="nd-press h-11 flex-none rounded-[8px] px-3 text-[14px] font-bold outline-1 -outline-offset-1 outline-input">
+                    <button type="button" data-gallery-wait onClick={() => { const og = gm.applyChange(game.spec, "onegame", input.pg); p.setGame({ ...game, spec: withSpan(og, game.span), pace: "own", before: { ...game.before, season: game.before.season ?? game.spec } }); }} className="nd-press h-11 flex-none rounded-[8px] px-3 text-body-small font-bold outline-1 -outline-offset-1 outline-input">
                       One game instead
                     </button>
                   ) : null}
@@ -1716,7 +1716,7 @@ function BaseBody(p: {
           )}
           {whose && league && <PickFrom gm={gm} spec={game.spec} pg={pgB} whose={whose} league={league} poolOf={poolOf} verb={(game.spec.get as { by?: string }).by === "pick" ? "Pick" : "Draft"} onSpec={setYourWay} />}
           {whose && !league && (
-            <p data-gallery-whose className="mb-3 text-[15px] leading-snug">
+            <p data-gallery-whose className="mb-3 text-row leading-snug">
               <b className="font-semibold">{(game.spec.get as { by?: string }).by === "pick" ? "Pick from:" : "Draft from:"}</b> {whoseWords(whose)}
               <span className="text-muted-foreground"> · {whose.count === null ? "getting them…" : whose.count}</span>
             </p>
@@ -1862,7 +1862,7 @@ function BaseBody(p: {
             )}
             <div className="px-3.5 py-3">
               <FindChange gm={gm} game={game} pg={pg} onToggle={(id, row) => p.onPopular(id, row)} />
-              <button type="button" data-gallery-every-rule onClick={p.onRules} className="mt-2 h-11 text-left text-[14px] font-semibold underline decoration-1 underline-offset-[3px]">
+              <button type="button" data-gallery-every-rule onClick={p.onRules} className="mt-2 h-11 text-left text-body-small font-semibold underline decoration-1 underline-offset-[3px]">
                 Every rule, in the engine&rsquo;s words
               </button>
             </div>
@@ -1870,7 +1870,7 @@ function BaseBody(p: {
         )}
       </Group>
       {TRY_IT && allowance?.open && (
-        <button type="button" data-gallery-preview onClick={p.onPreview} className={`nd-press mt-2.5 flex min-h-12 w-full items-center justify-center gap-2 rounded-[12px] text-[15px] font-semibold outline-1 -outline-offset-1 outline-edge/60 ${FOCUS}`}>
+        <button type="button" data-gallery-preview onClick={p.onPreview} className={`nd-press mt-2.5 flex min-h-12 w-full items-center justify-center gap-2 rounded-[12px] text-row font-semibold outline-1 -outline-offset-1 outline-edge/60 ${FOCUS}`}>
           <Play className="size-4" aria-hidden /> Try it first <span className="font-medium text-muted-foreground">· {allowanceLine(allowance)}</span>
         </button>
       )}
@@ -1918,7 +1918,7 @@ function LeftOpen({ gm, game, pg, said, nouns, onSpec }: { gm: GM; game: Game; p
   return (
     <div data-describe-open className="mt-7">
       <p className="text-[17px] font-semibold leading-snug">{asks.length === 1 ? "One thing your words left open" : "Two things your words left open"}</p>
-      <p className="mt-0.5 text-[14px] leading-snug text-muted-foreground">We picked the usual. Change it here, or any setting below.</p>
+      <p className="mt-0.5 text-body-small leading-snug text-muted-foreground">We picked the usual. Change it here, or any setting below.</p>
       <div className="mt-3 overflow-hidden rounded-[6px] bg-secondary outline-1 -outline-offset-1 outline-input">
         {asks.map((q) => {
           const couch = pg.couch ? pg.couch + (game.bots?.n ?? 0) : null;
@@ -1942,7 +1942,7 @@ function LeftOpen({ gm, game, pg, said, nouns, onSpec }: { gm: GM; game: Game; p
                 </FoldedQuestion>
               ) : (
                 <>
-                  <p className="mb-2.5 text-[16px] font-semibold leading-snug">{say(q.ask, nouns)}</p>
+                  <p className="mb-2.5 text-body font-semibold leading-snug">{say(q.ask, nouns)}</p>
                   {control}
                 </>
               )}
@@ -1972,7 +1972,7 @@ function FindChange({ gm, game, pg, onToggle }: { gm: GM; game: Game; pg: Input[
       <Label>Find a change</Label>
       <label className="flex h-11 items-center gap-2 rounded-[4px] border border-input bg-background px-3 focus-within:border-chyron-line">
         <Search className="size-[18px] flex-none text-muted-foreground" aria-hidden />
-        <input data-gallery-find-change-input value={q} onChange={(e) => setQ(e.target.value)} placeholder="captain, bets, lives, head to head" aria-label="Find a change" className="min-w-0 flex-1 bg-transparent text-[16px] outline-none placeholder:text-muted-foreground" />
+        <input data-gallery-find-change-input value={q} onChange={(e) => setQ(e.target.value)} placeholder="captain, bets, lives, head to head" aria-label="Find a change" className="min-w-0 flex-1 bg-transparent text-body outline-none placeholder:text-muted-foreground" />
       </label>
       {ws.length > 0 &&
         (found.length ? (
@@ -1982,7 +1982,7 @@ function FindChange({ gm, game, pg, onToggle }: { gm: GM; game: Game; pg: Input[
             ))}
           </div>
         ) : (
-          <p className="mt-2 text-[14px] text-muted-foreground">No change by that name. Every rule is above.</p>
+          <p className="mt-2 text-body-small text-muted-foreground">No change by that name. Every rule is above.</p>
         ))}
     </div>
   );
@@ -2017,9 +2017,9 @@ function MomentRow({ input, game, setGame, gm }: { input: Input; game: Game; set
       {(
         <div className="mt-3 flex flex-wrap gap-2">
           {all.map((m) => (
-            <button key={m.id} type="button" data-gallery-moment-pick={m.id} aria-pressed={m.id === current?.id} onClick={() => pick(m.id, m.own)} className={`inline-flex min-h-9 items-center rounded-[2px] px-3 text-left text-[13px] font-semibold ${m.id === current?.id ? PICKED : m.own ? "bg-background" : "border border-dashed border-edge"}`}>
+            <button key={m.id} type="button" data-gallery-moment-pick={m.id} aria-pressed={m.id === current?.id} onClick={() => pick(m.id, m.own)} className={`inline-flex min-h-9 items-center rounded-[2px] px-3 text-left text-detail font-semibold ${m.id === current?.id ? PICKED : m.own ? "bg-background" : "border border-dashed border-edge"}`}>
               {m.label}
-              {!m.own && <span className="ml-1.5 text-[11px] font-normal opacity-75">suggested</span>}
+              {!m.own && <span className="ml-1.5 text-badge font-normal opacity-75">suggested</span>}
             </button>
           ))}
         </div>
@@ -2127,18 +2127,18 @@ function AskBody({ gm, input, game, line }: { gm: GM; input: Input; game: Game; 
   const v = gm.check(game.spec, { ...input.pg, bots: game.bots?.n ?? 0 });
   return (
     <div data-gallery-ask-post className="flex flex-col">
-      <p className="text-[15px] leading-snug text-muted-foreground">Posted in the couch&rsquo;s chat. Everyone tries it and says if they&rsquo;re in; you start it when you&rsquo;re ready, and can still change the rules.</p>
+      <p className="text-row leading-snug text-muted-foreground">Posted in the couch&rsquo;s chat. Everyone tries it and says if they&rsquo;re in; you start it when you&rsquo;re ready, and can still change the rules.</p>
       <div className="mt-4 rounded-[4px] bg-secondary p-3">
-        <span className="type-caption rounded-[2px] bg-quiet-tag px-1.5 text-[11px] tracking-[0.05em] text-quiet-tag-foreground">New game?</span>
+        <span className="type-caption rounded-[2px] bg-quiet-tag px-1.5 text-badge tracking-[0.05em] text-quiet-tag-foreground">New game?</span>
         <b className="type-caption mt-2 block text-[22px]">{game.name}</b>
-        <p className="mt-1 text-[14px] leading-snug">{v.short ? `${v.short.title} · ${v.short.line}` : game.base.plain}</p>
-        <p className="mt-1 text-[13px] text-muted-foreground">{line}</p>
-        <div className="mt-3 flex items-center gap-2 border-t border-border pt-3 text-[14px] font-semibold">
+        <p className="mt-1 text-body-small leading-snug">{v.short ? `${v.short.title} · ${v.short.line}` : game.base.plain}</p>
+        <p className="mt-1 text-detail text-muted-foreground">{line}</p>
+        <div className="mt-3 flex items-center gap-2 border-t border-border pt-3 text-body-small font-semibold">
           <Play className="size-4" aria-hidden /> How it plays · Try it
         </div>
         <div className="mt-3 grid grid-cols-2 gap-2">
-          <span className="grid h-10 place-items-center rounded-[3px] bg-foreground text-[14px] font-bold text-background">I&rsquo;m in</span>
-          <span className="grid h-10 place-items-center rounded-[3px] text-[14px] font-bold outline-1 -outline-offset-1 outline-input">Not for me</span>
+          <span className="grid h-10 place-items-center rounded-[3px] bg-foreground text-body-small font-bold text-background">I&rsquo;m in</span>
+          <span className="grid h-10 place-items-center rounded-[3px] text-body-small font-bold outline-1 -outline-offset-1 outline-input">Not for me</span>
         </div>
       </div>
     </div>
@@ -2157,7 +2157,7 @@ function CommunityList({ input, community, saved, savedKeys, onGame, onSaved }: 
         {saved.length ? (
           saved.map((r) => <SavedRowView key={r.s.key} r={r} input={input} onOpen={() => onSaved(r)} />)
         ) : (
-          <p data-gallery-saved-hint className="flex items-center gap-2 pb-1 text-[14px] leading-snug text-muted-foreground">
+          <p data-gallery-saved-hint className="flex items-center gap-2 pb-1 text-body-small leading-snug text-muted-foreground">
             <Heart className="size-4 flex-none" aria-hidden /> Tap the heart beside Start on any game to save it here.
           </p>
         )}
@@ -2171,7 +2171,7 @@ function CommunityList({ input, community, saved, savedKeys, onGame, onSaved }: 
           ))}
         </div>
       </div>
-      <p className="mt-3 text-[13px] leading-snug text-muted-foreground">Couches share a game once it&rsquo;s started: the rules only, never who played or how they did. How many couches saved each one shows once couches share.</p>
+      <p className="mt-3 text-detail leading-snug text-muted-foreground">Couches share a game once it&rsquo;s started: the rules only, never who played or how they did. How many couches saved each one shows once couches share.</p>
     </div>
   );
 }
@@ -2181,25 +2181,25 @@ function CommunityGame({ gm, input, c, saved, onChange, onTry }: { gm: GM; input
   const strip = stripOf(input, c.spec.span as Span);
   return (
     <div data-gallery-cgame={c.i} className="flex flex-col">
-      <p className="mb-3 text-[16px] font-semibold leading-snug">A ready-made game: start a copy as it is, or change it first.</p>
-      <p className="flex items-center gap-2 text-[14px] text-muted-foreground">
+      <p className="mb-3 text-body font-semibold leading-snug">A ready-made game: start a copy as it is, or change it first.</p>
+      <p className="flex items-center gap-2 text-body-small text-muted-foreground">
         <Pictogram id={c.base?.id ?? "sheet"} className="size-6 text-foreground" /> {c.base?.name ?? "A game"} · {c.badge}
         {saved ? <Heart className="size-3.5" fill="currentColor" aria-label="saved" /> : null}
       </p>
-      <p className="mt-2 text-[16px] leading-snug">{v.sentence ?? c.base?.about}</p>
-      <blockquote className="mt-3 border-l-2 border-edge pl-3 text-[14px] italic leading-snug text-muted-foreground">&ldquo;{c.hook}&rdquo; · Made by us</blockquote>
-      <p className="mt-1 text-[13px] text-muted-foreground">The maker&rsquo;s words; the rules above are what plays.</p>
+      <p className="mt-2 text-body leading-snug">{v.sentence ?? c.base?.about}</p>
+      <blockquote className="mt-3 border-l-2 border-edge pl-3 text-body-small italic leading-snug text-muted-foreground">&ldquo;{c.hook}&rdquo; · Made by us</blockquote>
+      <p className="mt-1 text-detail text-muted-foreground">The maker&rsquo;s words; the rules above are what plays.</p>
       <section className="mt-6">
         <QuestionHead id="cgame-length" question="How long?" answer={sportSay(input, stretchLine(c.spec.span as Span, input))} />
         <Timeline cells={strip.cells} stages={strip.stages} />
       </section>
       <div className={`mt-5 grid gap-2 ${onTry ? "grid-cols-2" : "grid-cols-1"}`}>
         {onTry && (
-          <button type="button" data-gallery-cgame-try onClick={onTry} className="nd-press flex h-11 items-center justify-center gap-1.5 rounded-[3px] text-[14px] font-bold outline-1 -outline-offset-1 outline-input">
+          <button type="button" data-gallery-cgame-try onClick={onTry} className="nd-press flex h-11 items-center justify-center gap-1.5 rounded-[3px] text-body-small font-bold outline-1 -outline-offset-1 outline-input">
             <Play className="size-4" aria-hidden /> Try it
           </button>
         )}
-        <button type="button" data-gallery-change-first onClick={onChange} className="nd-press h-11 rounded-[3px] text-[14px] font-bold outline-1 -outline-offset-1 outline-input">
+        <button type="button" data-gallery-change-first onClick={onChange} className="nd-press h-11 rounded-[3px] text-body-small font-bold outline-1 -outline-offset-1 outline-input">
           Change it first
         </button>
       </div>
@@ -2215,8 +2215,8 @@ function DoneBody({ gm, input, game, onWait, onAsk }: { gm: GM; input: Input; ga
   const lock = lock0.value === "strict" ? lockOf(game.spec, game.span, input, "live") : lock0;
   return (
     <div data-gallery-would-start className="flex flex-col gap-3">
-      <p className="text-[16px] font-semibold leading-snug">This is the game Start makes, and who it tells.</p>
-      <p data-gallery-done-tells className="text-[15px] leading-snug">
+      <p className="text-body font-semibold leading-snug">This is the game Start makes, and who it tells.</p>
+      <p data-gallery-done-tells className="text-row leading-snug">
         {tellsOf(input)}
         {onAsk && (
           <>
@@ -2229,14 +2229,14 @@ function DoneBody({ gm, input, game, onWait, onAsk }: { gm: GM; input: Input; ga
       </p>
       <div className="rounded-[4px] bg-secondary p-3">
         <b className="type-caption block text-[22px]">{say(game.name, input.nouns, true)}</b>
-        <p className="mt-1 text-[14px]">{v.short?.line}</p>
-        <p className="mt-1 text-[13px] text-muted-foreground">
+        <p className="mt-1 text-body-small">{v.short?.line}</p>
+        <p className="mt-1 text-detail text-muted-foreground">
           {sportSay(input, stretchLine(game.span, input))} · {lock.value === "own" ? PLAIN_LOCK.own.title : PLAIN_LOCK.live.title}
         </p>
       </div>
-      <p className="text-[15px] leading-snug">{v.sentence}</p>
+      <p className="text-row leading-snug">{v.sentence}</p>
       {lock.costs && (
-        <p data-gallery-done-warn className="flex flex-wrap items-center gap-x-2 rounded-[3px] bg-secondary px-3 py-1.5 text-[14px] leading-snug">
+        <p data-gallery-done-warn className="flex flex-wrap items-center gap-x-2 rounded-[3px] bg-secondary px-3 py-1.5 text-body-small leading-snug">
           <span>{costWords(lock.value, lock.costs, input)}</span>
           {!lock.phased && (
             <button type="button" data-gallery-done-wait onClick={onWait} className="min-h-11 font-semibold underline decoration-1 underline-offset-[3px]">
@@ -2245,7 +2245,7 @@ function DoneBody({ gm, input, game, onWait, onAsk }: { gm: GM; input: Input; ga
           )}
         </p>
       )}
-      {!v.ok && <p className="rounded-[3px] border border-dashed border-edge px-3 py-2 text-[13px] leading-snug text-muted-foreground">It doesn&rsquo;t play yet: {v.problems[0] ?? v.waits[0]}</p>}
+      {!v.ok && <p className="rounded-[3px] border border-dashed border-edge px-3 py-2 text-detail leading-snug text-muted-foreground">It doesn&rsquo;t play yet: {v.problems[0] ?? v.waits[0]}</p>}
     </div>
   );
 }

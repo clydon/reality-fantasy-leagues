@@ -86,7 +86,7 @@ export function DescribeBody({
     return (
       <div data-gallery-describe={which ?? "compose"} className="flex flex-col gap-3">
         <div>
-          <label htmlFor="describe-words" className="type-caption mb-1.5 block text-[13px] tracking-[0.05em] text-muted-foreground">
+          <label htmlFor="describe-words" className="type-caption mb-1.5 block text-detail tracking-[0.05em] text-muted-foreground">
             Your game, in your words
           </label>
           <textarea
@@ -96,13 +96,13 @@ export function DescribeBody({
             onChange={(e) => setWords(e.target.value)}
             maxLength={2000}
             placeholder="Say it like you'd tell the couch"
-            className="min-h-28 w-full resize-none rounded-[4px] border border-input bg-background p-3 text-[16px] leading-[1.45] outline-none placeholder:text-muted-foreground/70 focus:border-chyron-line"
+            className="min-h-28 w-full resize-none rounded-[4px] border border-input bg-background p-3 text-body leading-[1.45] outline-none placeholder:text-muted-foreground/70 focus:border-chyron-line"
           />
         </div>
         {which && which !== "used" && !editing && (
           <div role="alert" className="rounded-[4px] border border-dashed border-edge p-3">
-            <b className="block text-[15px] font-semibold">{which === "away" ? "Our AI is away right now" : which === "none" ? "No game in those words yet" : "That one didn't build"}</b>
-            <p className="mt-1 text-[14px] leading-snug text-muted-foreground">
+            <b className="block text-row font-semibold">{which === "away" ? "Our AI is away right now" : which === "none" ? "No game in those words yet" : "That one didn't build"}</b>
+            <p className="mt-1 text-body-small leading-snug text-muted-foreground">
               {which === "away"
                 ? "That one didn't count, and your words are kept. Everything in the gallery works by tapping: the closest games are below."
                 : which === "none"
@@ -113,8 +113,8 @@ export function DescribeBody({
         )}
         {which === "used" ? (
           <div role="alert" className="rounded-[4px] border border-dashed border-edge p-3">
-            <b className="block text-[15px] font-semibold">That&rsquo;s today&rsquo;s asks</b>
-            <p className="mt-1 text-[14px] leading-snug text-muted-foreground">More tomorrow; your words are kept. Every game in the gallery still works by tapping.</p>
+            <b className="block text-row font-semibold">That&rsquo;s today&rsquo;s asks</b>
+            <p className="mt-1 text-body-small leading-snug text-muted-foreground">More tomorrow; your words are kept. Every game in the gallery still works by tapping.</p>
           </div>
         ) : (
           <button type="button" data-gallery-describe-build onClick={() => build(words)} className={`nd-press type-caption flex h-[52px] w-full items-center justify-center rounded-[3px] text-[20px] ${words.trim() ? "bg-chyron text-chyron-foreground" : "bg-secondary text-muted-foreground"} ${FOCUS}`}>
@@ -122,11 +122,11 @@ export function DescribeBody({
           </button>
         )}
         {answered && (
-          <button type="button" data-gallery-describe-back onClick={() => setEditing(false)} className={`nd-press h-12 w-full rounded-[3px] text-[15px] font-bold outline-1 -outline-offset-1 outline-input ${FOCUS}`}>
+          <button type="button" data-gallery-describe-back onClick={() => setEditing(false)} className={`nd-press h-12 w-full rounded-[3px] text-row font-bold outline-1 -outline-offset-1 outline-input ${FOCUS}`}>
             Back to the answer
           </button>
         )}
-        <p className="text-[13px] leading-snug text-muted-foreground">
+        <p className="text-detail leading-snug text-muted-foreground">
           Our AI reads {input.label}&rsquo;s rules and moments and writes a game our engine can play, in about 40 seconds{input.asksLeft != null ? ` · ${input.asksLeft} asks left today` : ""}. You see what it heard before anything starts.
         </p>
         {which && closest.length > 0 ? (
@@ -143,7 +143,7 @@ export function DescribeBody({
             <Label>Or start from one of these</Label>
             <div className="flex flex-col gap-2">
               {EXAMPLES.map((x) => (
-                <button key={x} type="button" onClick={() => setWords(x)} className="nd-press min-h-12 rounded-[4px] border border-input px-3 py-2.5 text-left text-[14px] leading-snug">
+                <button key={x} type="button" onClick={() => setWords(x)} className="nd-press min-h-12 rounded-[4px] border border-input px-3 py-2.5 text-left text-body-small leading-snug">
                   {x}
                 </button>
               ))}
@@ -156,13 +156,13 @@ export function DescribeBody({
   if (job.state === "wait")
     return (
       <div data-gallery-describe="wait" className="flex flex-col items-start gap-3">
-        <p className="text-[15px] leading-snug">&ldquo;{job.words}&rdquo;</p>
+        <p className="text-row leading-snug">&ldquo;{job.words}&rdquo;</p>
         <div role="status" aria-live="polite" className="w-full rounded-[4px] bg-secondary p-3">
           <span className="type-caption text-[17px]">Our AI is building it</span>
           <div className="relative mt-3 h-1.5 overflow-hidden rounded-full bg-background">
             <i className="roll-sweep absolute inset-y-0 left-0 w-1/3 rounded-full bg-foreground/70" />
           </div>
-          <p data-gallery-describe-eta className="mt-2 text-[13px] text-muted-foreground">
+          <p data-gallery-describe-eta className="mt-2 text-detail text-muted-foreground">
             {etaWords(Math.max(0, now - job.started), EXPECT_MS)}. Leave if you like: we&rsquo;ll tell you when it&rsquo;s in.
           </p>
         </div>
@@ -228,9 +228,9 @@ function Choosing({ input, job, r, bases, icon, onGame, onBase, onWords }: { inp
         <h3 ref={head} tabIndex={-1} data-describe-question className="text-[21px] font-semibold leading-tight outline-none [text-wrap:balance]">
           {meant ? `${nameOf(meant)} ${meant.state === "coming" ? "isn't ready yet" : meant.state === "needs" ? "needs a setup first" : "doesn't play here"}` : "Which game did you mean?"}
         </h3>
-        <p data-describe-words className="mt-1.5 line-clamp-2 text-[15px] leading-snug text-muted-foreground">&ldquo;{heard}&rdquo;</p>
+        <p data-describe-words className="mt-1.5 line-clamp-2 text-row leading-snug text-muted-foreground">&ldquo;{heard}&rdquo;</p>
         {meant && (
-          <p className="mt-3 text-[15px] leading-snug">
+          <p className="mt-3 text-row leading-snug">
             {meant.state === "coming" ? "We're still building it." : meant.state === "needs" ? `It needs ${meant.needs ?? "its own setup"} first: words can't set that up yet.` : n(meant.off ?? "")} {options.some((o) => can(o)) ? "These play now:" : ""}
           </p>
         )}
@@ -266,7 +266,7 @@ function Choosing({ input, job, r, bases, icon, onGame, onBase, onWords }: { inp
           </div>
         </div>
       )}
-      <button type="button" data-gallery-describe-words-again onClick={onWords} className="-my-2 h-11 self-start text-[14px] font-semibold underline decoration-1 underline-offset-[3px]">
+      <button type="button" data-gallery-describe-words-again onClick={onWords} className="-my-2 h-11 self-start text-body-small font-semibold underline decoration-1 underline-offset-[3px]">
         Change the words
       </button>
     </div>
@@ -311,13 +311,13 @@ function GameRow({ o, pictogram, name, line, closest, chosen, tabIndex, ref, onP
           <b id={`${id}-name`} className={`type-caption text-[20px] leading-none ${off ? "text-muted-foreground" : ""}`}>
             {name}
           </b>
-          {o.state === "coming" && <span className="type-caption rounded-[2px] border border-edge px-1.5 py-[2px] text-[11px] tracking-[0.05em] text-muted-foreground">Coming</span>}
+          {o.state === "coming" && <span className="type-caption rounded-[2px] border border-edge px-1.5 py-[2px] text-badge tracking-[0.05em] text-muted-foreground">Coming</span>}
         </span>
-        <span id={`${id}-line`} className="mt-1 block text-[14px] leading-snug text-muted-foreground">
+        <span id={`${id}-line`} className="mt-1 block text-body-small leading-snug text-muted-foreground">
           {line}
         </span>
         {closest && (
-          <span id={`${id}-closest`} className="mt-1 block text-[13px] font-semibold leading-snug text-foreground/85">
+          <span id={`${id}-closest`} className="mt-1 block text-detail font-semibold leading-snug text-foreground/85">
             Closest to your words
           </span>
         )}
@@ -358,7 +358,7 @@ function Heard({ input, job, r, onGame, onAdded, onWords }: { input: Input; job:
         <h3 ref={head} tabIndex={-1} data-describe-question className="text-[21px] font-semibold leading-tight outline-none">
           {playable ? "Here's your game" : "Not a game our engine can play yet"}
         </h3>
-        <p data-gallery-heard className="mt-1.5 text-[15px] leading-snug text-muted-foreground">
+        <p data-gallery-heard className="mt-1.5 text-row leading-snug text-muted-foreground">
           {segs.map((s, i) =>
             s.k === "ok" ? (
               <mark key={i} className="rounded-[2px] bg-foreground/15 px-0.5 text-foreground">
@@ -373,9 +373,9 @@ function Heard({ input, job, r, onGame, onAdded, onWords }: { input: Input; job:
             )
           )}
         </p>
-        {r.cantYet.length > 0 && <p className="mt-2 line-clamp-3 text-[14px] leading-snug text-muted-foreground">{r.cantYet.map((x) => x.why).join(" ")}</p>}
+        {r.cantYet.length > 0 && <p className="mt-2 line-clamp-3 text-body-small leading-snug text-muted-foreground">{r.cantYet.map((x) => x.why).join(" ")}</p>}
         {playable && (
-          <p data-describe-game-line className="mt-3 text-[15px] leading-snug">
+          <p data-describe-game-line className="mt-3 text-row leading-snug">
             <b className="font-semibold">{name}</b>
             {r.describe?.short.line ? <span className="text-muted-foreground"> · {r.describe.short.line}</span> : null}
           </p>
@@ -385,7 +385,7 @@ function Heard({ input, job, r, onGame, onAdded, onWords }: { input: Input; job:
         <div data-gallery-interview className="flex flex-col gap-4">
           {asks.map(({ a, qi }) => (
             <div key={qi}>
-              <p className="mb-2 text-[16px] font-semibold leading-snug">{a.question}</p>
+              <p className="mb-2 text-body font-semibold leading-snug">{a.question}</p>
               <div role="radiogroup" aria-label={a.question} className={GROUP}>
                 {a.options.map((opt, oi) => {
                   const on = (picks[qi] ?? 0) === oi;
@@ -402,7 +402,7 @@ function Heard({ input, job, r, onGame, onAdded, onWords }: { input: Input; job:
                         // The first is what it chose; another goes back to our AI as a typed change (its wait again).
                         if (oi > 0 && !(a.part === "newMoment" && a.moment)) change(`${a.question} ${opt}`);
                       }}
-                      className={`${ROW} min-h-[52px] py-2.5 text-[15px] ${on ? "bg-foreground/[0.08] font-semibold" : "active:bg-foreground/[0.04]"}`}
+                      className={`${ROW} min-h-[52px] py-2.5 text-row ${on ? "bg-foreground/[0.08] font-semibold" : "active:bg-foreground/[0.04]"}`}
                     >
                       <span className="min-w-0 flex-1 leading-snug">{opt}</span>
                       <Radio on={on} />
@@ -410,13 +410,13 @@ function Heard({ input, job, r, onGame, onAdded, onWords }: { input: Input; job:
                   );
                 })}
               </div>
-              {!(a.part === "newMoment" && a.moment) && a.options.length > 1 && <p className="mt-1.5 text-[13px] leading-snug text-muted-foreground">Another answer asks our AI again, using one of today&rsquo;s asks.</p>}
+              {!(a.part === "newMoment" && a.moment) && a.options.length > 1 && <p className="mt-1.5 text-detail leading-snug text-muted-foreground">Another answer asks our AI again, using one of today&rsquo;s asks.</p>}
               {a.part === "newMoment" && a.moment && <NewMoment input={input} askId={askId} index={r.offers.moments?.findIndex((m) => m.label === a.moment!.label) ?? 0} moment={a.moment} onAgain={() => runJob({ seasonId: input.seasonId, couchId: input.couch.id, words: job.words }, (ask) => wizardApi.words(input.seasonId, input.couch.id, job.words, ask))} onAdded={onAdded} />}
             </div>
           ))}
         </div>
       )}
-      <button type="button" data-gallery-describe-words-again onClick={onWords} className="-my-2 h-11 self-start text-[14px] font-semibold underline decoration-1 underline-offset-[3px]">
+      <button type="button" data-gallery-describe-words-again onClick={onWords} className="-my-2 h-11 self-start text-body-small font-semibold underline decoration-1 underline-offset-[3px]">
         Change the words
       </button>
     </div>
@@ -428,15 +428,15 @@ function NewMoment({ input, askId, index, moment, onAgain, onAdded }: { input: I
   const [state, setState] = useState<"idle" | "adding" | "added">("idle");
   return (
     <div data-gallery-new-moment className="mt-2 rounded-[4px] bg-secondary p-3">
-      <p className="text-[14px] leading-snug">
+      <p className="text-body-small leading-snug">
         <b className="font-semibold">{moment.reliable === "high" ? "Recaps always say" : "Recaps usually say"}</b> · {moment.why}
       </p>
       {state === "added" ? (
         <div className="mt-2 flex flex-col items-start gap-2">
-          <p className="text-[13px] text-muted-foreground">
+          <p className="text-detail text-muted-foreground">
             Research asks &ldquo;{moment.question}&rdquo; from the next {input.ep}. Ask again and your game counts it.
           </p>
-          <button type="button" onClick={onAgain} className="min-h-11 rounded-[4px] border border-foreground px-3.5 text-[14px] font-semibold">
+          <button type="button" onClick={onAgain} className="min-h-11 rounded-[4px] border border-foreground px-3.5 text-body-small font-semibold">
             Ask again with it
           </button>
         </div>
@@ -455,7 +455,7 @@ function NewMoment({ input, askId, index, moment, onAgain, onAdded }: { input: I
               toast.quiet((e as Error).message);
             }
           }}
-          className="mt-2 min-h-11 rounded-[4px] border border-foreground px-3.5 text-[14px] font-semibold disabled:opacity-50"
+          className="mt-2 min-h-11 rounded-[4px] border border-foreground px-3.5 text-body-small font-semibold disabled:opacity-50"
         >
           {state === "adding" ? "Adding…" : `Add “${moment.label}” for research`}
         </button>

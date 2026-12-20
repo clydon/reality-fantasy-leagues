@@ -171,13 +171,13 @@ export function StatColumns({ gm, spec, pg, onSpec }: { gm: GM; spec: Spec; pg: 
         {all.map((c) => {
           const on = chosen.includes(c.key);
           return (
-            <button key={c.key} type="button" aria-pressed={on} data-setup-column={c.key} title={statName(pg, c.key)} onClick={() => flip(c.key)} className={`nd-press h-11 min-w-11 rounded-full px-3.5 text-[15px] font-extrabold ${FOCUS} ${on ? PICKED : "text-muted-foreground outline-[1.5px] -outline-offset-[1.5px] outline-edge/70"}`}>
+            <button key={c.key} type="button" aria-pressed={on} data-setup-column={c.key} title={statName(pg, c.key)} onClick={() => flip(c.key)} className={`nd-press h-11 min-w-11 rounded-full px-3.5 text-row font-extrabold ${FOCUS} ${on ? PICKED : "text-muted-foreground outline-[1.5px] -outline-offset-[1.5px] outline-edge/70"}`}>
               {c.name}
             </button>
           );
         })}
         {every.length > all.length || more ? (
-          <button type="button" data-setup-columns-more aria-expanded={more} onClick={() => setMore(!more)} className={`nd-press h-11 rounded-full px-3.5 text-[15px] font-bold text-muted-foreground underline decoration-edge underline-offset-[3px] ${FOCUS}`}>
+          <button type="button" data-setup-columns-more aria-expanded={more} onClick={() => setMore(!more)} className={`nd-press h-11 rounded-full px-3.5 text-row font-bold text-muted-foreground underline decoration-edge underline-offset-[3px] ${FOCUS}`}>
             {more ? "Fewer" : `More stats · ${every.length - all.length}`}
           </button>
         ) : null}
@@ -262,10 +262,10 @@ export function WeekPicks({ gm, spec, pg, input, games, marks, onSpec, lockRow }
             </div>
           );
         })}
-        {!n && <p className="px-3.5 py-3 text-[14px] text-muted-foreground">No games left to pick in this {input.ep}.</p>}
+        {!n && <p className="px-3.5 py-3 text-body-small text-muted-foreground">No games left to pick in this {input.ep}.</p>}
         {n > 3 && <Row data="week-more" label={more ? "Fewer" : `and ${n - 3} more`} open={more} onClick={() => setMore(!more)} />}
       </Group>
-      <p className="mt-1.5 text-[13px] leading-snug text-muted-foreground">Every game of the {input.ep} still to come is picked.</p>
+      <p className="mt-1.5 text-detail leading-snug text-muted-foreground">Every game of the {input.ep} still to come is picked.</p>
 
       <div className="mt-[22px]">
         <PartLabel>How picks score</PartLabel>
@@ -286,7 +286,7 @@ export function WeekPicks({ gm, spec, pg, input, games, marks, onSpec, lockRow }
               >
                 <span aria-hidden className={`size-[22px] flex-none rounded-full ${off ? "outline-[1.5px] -outline-offset-[1.5px] outline-dashed outline-edge" : on ? "shadow-[inset_0_0_0_6px_var(--color-foreground)]" : "shadow-[inset_0_0_0_2px_var(--color-edge)]"}`} />
                 <span className={`min-w-0 ${off ? "opacity-60" : ""}`}>
-                  <b className="block text-[16px] font-bold leading-snug">{w.name}</b>
+                  <b className="block text-body font-bold leading-snug">{w.name}</b>
                   <span className="block text-[13.5px] leading-snug text-muted-foreground">{w.line}</span>
                 </span>
               </button>

@@ -77,12 +77,12 @@ export function PersonSheet({ couchId, userId, back, onOpenChange }: { couchId: 
             <NavLink href={paths.show(p.seasonId)} channel className="nd-press flex min-w-0 flex-1 items-center gap-3 text-left">
               <ShowArt seasonId={`person-${p.seasonId}`} artUrl={p.season.show.artUrl} name={plainName(p.season.show.name)} className="h-10 w-14 flex-none rounded-[3px] text-[15px]" />
               <span className="min-w-0 flex-1">
-                <b className="block truncate text-[15px] font-semibold">{p.label}</b>
-                <small className="block text-[13px]" data-person-where>
+                <b className="block truncate text-row font-semibold">{p.label}</b>
+                <small className="block text-detail" data-person-where>
                   {p.where}
                 </small>
                 {p.line && (
-                  <small data-person-line className={`block text-[13px] ${p.now ? "font-semibold text-good" : "text-muted-foreground"}`}>
+                  <small data-person-line className={`block text-detail ${p.now ? "font-semibold text-good" : "text-muted-foreground"}`}>
                     {p.line}
                   </small>
                 )}
@@ -96,7 +96,7 @@ export function PersonSheet({ couchId, userId, back, onOpenChange }: { couchId: 
             )}
           </div>
         ))}
-        <p className="mt-4 text-[13px] leading-snug text-muted-foreground">
+        <p className="mt-4 text-detail leading-snug text-muted-foreground">
           {you
             ? list.length
               ? "Change what your couches see in Your settings › Privacy, or hide a show from its ⋯ menu."
@@ -106,7 +106,7 @@ export function PersonSheet({ couchId, userId, back, onOpenChange }: { couchId: 
               : `${name} hasn't shared a show with the couch yet.`}
         </p>
         {you && (
-          <NavLink href={`${paths.settings}?page=privacy`} className="mt-1 inline-flex h-11 items-center text-[15px] font-semibold underline underline-offset-[3px]">
+          <NavLink href={`${paths.settings}?page=privacy`} className="mt-1 inline-flex h-11 items-center text-row font-semibold underline underline-offset-[3px]">
             What your couch sees
           </NavLink>
         )}

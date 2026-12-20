@@ -61,7 +61,7 @@ export function OwnMomentsPart({ flavor, moments, onChange, alone }: { flavor: s
           <Plus className="size-[18px] flex-none text-muted-foreground" aria-hidden />
           <input data-gallery-own-input value={text} disabled={full} onChange={(e) => setText(e.target.value)} placeholder={full ? `Up to ${MAX_OWN} of your own` : "Add your own moment: Someone cries"} aria-label="Add your own moment" maxLength={60} enterKeyHint="done" className="h-11 min-w-0 flex-1 bg-transparent text-[15.5px] outline-none placeholder:text-muted-foreground" />
           {text.trim().length >= 3 && !full && (
-            <button type="submit" data-gallery-own-add className={`nd-press h-9 flex-none rounded-[9px] bg-foreground/[0.12] px-3 text-[14px] font-extrabold outline-[1.5px] -outline-offset-[1.5px] outline-foreground ${FOCUS}`}>
+            <button type="submit" data-gallery-own-add className={`nd-press h-9 flex-none rounded-[9px] bg-foreground/[0.12] px-3 text-body-small font-extrabold outline-[1.5px] -outline-offset-[1.5px] outline-foreground ${FOCUS}`}>
               Add
             </button>
           )}
@@ -70,7 +70,7 @@ export function OwnMomentsPart({ flavor, moments, onChange, alone }: { flavor: s
       {sugg.length > 0 && !full && (
         <div className="mt-2.5 flex flex-wrap gap-1.5" data-gallery-own-suggest>
           {sugg.map((s) => (
-            <button key={s} type="button" onClick={() => add(s)} className={`nd-press inline-flex min-h-10 items-center gap-1.5 rounded-full px-3 text-left text-[14px] font-semibold outline-[1.5px] -outline-offset-[1.5px] outline-dashed outline-edge/70 ${FOCUS}`}>
+            <button key={s} type="button" onClick={() => add(s)} className={`nd-press inline-flex min-h-10 items-center gap-1.5 rounded-full px-3 text-left text-body-small font-semibold outline-[1.5px] -outline-offset-[1.5px] outline-dashed outline-edge/70 ${FOCUS}`}>
               <Plus className="size-3.5 flex-none" aria-hidden /> {s}
             </button>
           ))}

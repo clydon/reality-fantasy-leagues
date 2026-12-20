@@ -56,7 +56,7 @@ export function PickFrom({ gm, spec, pg, whose, league, poolOf, verb, onSpec }: 
   const aside = count === null ? "getting them…" : `${count} players`;
   if (whose.teams.length !== 2) {
     return (
-      <p data-gallery-whose className="mb-3 text-[15px] leading-snug">
+      <p data-gallery-whose className="mb-3 text-row leading-snug">
         <b className="font-semibold">{verb} from:</b> {whose.teams[0]?.short} players only<span className="text-muted-foreground"> · {aside}</span>
       </p>
     );
@@ -133,7 +133,7 @@ export function Positions({ gm, spec, pg, league, onSpec, poolOf = null }: { gm:
           {(() => {
             const short = offered.filter((p) => capOf(p) < 1 || (counts[p.value] ?? 0) > capOf(p));
             return short.length ? (
-              <p className="mt-1.5 text-[13px] text-muted-foreground" data-positions-short>
+              <p className="mt-1.5 text-detail text-muted-foreground" data-positions-short>
                 {short.map((p) => `${p.label}: ${supply(p.takes ?? [p.value])} in this game, not one each for ${seats} of you`).join(". ")}.
               </p>
             ) : null;
@@ -141,7 +141,7 @@ export function Positions({ gm, spec, pg, league, onSpec, poolOf = null }: { gm:
           <Group data="bench" className="mt-2.5">
             <Row data="bench" label="On the bench" control value={<Stepper data="bench" label="On the bench" value={bench} step={1} min={0} max={4} onSet={(n) => write(counts, n)} />} />
           </Group>
-          <p className="mt-1.5 text-[13px] text-muted-foreground" data-bench-says>
+          <p className="mt-1.5 text-detail text-muted-foreground" data-bench-says>
             {bench ? `Everyone drafts ${sum + bench}; you choose your ${sum} starters before kickoff.` : "Everyone you draft plays. Add a bench to choose who starts."}
           </p>
         </>
@@ -243,7 +243,7 @@ function Captain({ gm, spec, pg, onSpec }: { gm: GM; spec: Spec; pg: PG; onSpec:
       <Group data="captain" className="mt-2.5">
         <Row data="captain" label="A captain" control value={<Seg data="captain" label="A captain" value={value} onPick={pick} options={[["off", "Off"], ["1.5", "1½×"], ["2", "2×"]]} />} />
       </Group>
-      {value !== "off" && <p className="mt-1.5 text-[13px] text-muted-foreground" data-captain-who>Everyone&rsquo;s first pick, unless they name another before kickoff.</p>}
+      {value !== "off" && <p className="mt-1.5 text-detail text-muted-foreground" data-captain-who>Everyone&rsquo;s first pick, unless they name another before kickoff.</p>}
     </>
   );
 }

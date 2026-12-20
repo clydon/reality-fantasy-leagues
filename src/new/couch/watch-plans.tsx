@@ -117,24 +117,24 @@ export function PlanPlates({ plans, me }: { plans: WatchPlan[]; me: string }) {
         return (
           <div key={p.id} data-plan={p.id} data-plan-you={p.you ?? "none"} className="flex min-h-[86px] items-stretch overflow-hidden rounded-[3px] bg-plate text-plate-foreground shadow-plate">
             <button type="button" data-plan-open onClick={() => openPlan({ kind: "plan", planId: p.id })} className="nd-press flex min-w-0 flex-1 flex-col items-start gap-1 py-3 pl-3.5 pr-2 text-left">
-              <span className="type-caption bg-plate-foreground py-[3px] pl-2 pr-3.5 text-[11px] tracking-[0.06em] text-plate [clip-path:polygon(0_0,100%_0,calc(100%_-_7px)_100%,0_100%)]">
+              <span className="type-caption bg-plate-foreground py-[3px] pl-2 pr-3.5 text-badge tracking-[0.06em] text-plate [clip-path:polygon(0_0,100%_0,calc(100%_-_7px)_100%,0_100%)]">
                 Watch along
               </span>
               <b className="text-[17px] leading-tight">
                 Episode {p.episode} · {airTime(at)}
               </b>
-              <small className="text-[13px] leading-snug text-plate-muted">
+              <small className="text-detail leading-snug text-plate-muted">
                 {howWords(p.how)} · {whoLine(p, me)}
               </small>
             </button>
             <span className="flex flex-none items-center pr-3">
               {yours ? (
                 // The night's watch along, together: one clock for everyone in it (step 13 part 3).
-                <button type="button" data-plan-together onClick={() => openTogether(p)} className="nd-press h-11 rounded-[3px] bg-plate-foreground px-4 text-[15px] font-bold text-plate">
+                <button type="button" data-plan-together onClick={() => openTogether(p)} className="nd-press h-11 rounded-[3px] bg-plate-foreground px-4 text-row font-bold text-plate">
                   Open
                 </button>
               ) : p.you === "out" ? (
-                <button type="button" onClick={() => openPlan({ kind: "plan", planId: p.id })} className="h-11 rounded-[3px] px-3 text-[13px] font-bold text-plate-muted outline-1 -outline-offset-1 outline-plate-muted/40">
+                <button type="button" onClick={() => openPlan({ kind: "plan", planId: p.id })} className="h-11 rounded-[3px] px-3 text-detail font-bold text-plate-muted outline-1 -outline-offset-1 outline-plate-muted/40">
                   Can&rsquo;t make it
                 </button>
               ) : (
@@ -143,7 +143,7 @@ export function PlanPlates({ plans, me }: { plans: WatchPlan[]; me: string }) {
                   data-plan-in
                   disabled={busy === p.id}
                   onClick={() => answer(p)}
-                  className="nd-press h-11 rounded-[3px] bg-plate-foreground px-4 text-[15px] font-bold text-plate disabled:opacity-50"
+                  className="nd-press h-11 rounded-[3px] bg-plate-foreground px-4 text-row font-bold text-plate disabled:opacity-50"
                 >
                   I&rsquo;m in
                 </button>
@@ -170,8 +170,8 @@ export function PlanInvite({
     <button type="button" data-plan-invite onClick={onClick} className="nd-press flex min-h-[64px] w-full items-center gap-3 rounded-[4px] bg-card p-3.5 text-left outline-1 -outline-offset-1 outline-border">
       <UserPlus className="size-6 flex-none text-good" aria-hidden />
       <span className="min-w-0 flex-1">
-        <b className="block text-[16px]">{title}</b>
-        <small className="block text-[13px] leading-snug text-muted-foreground">{line}</small>
+        <b className="block text-body">{title}</b>
+        <small className="block text-detail leading-snug text-muted-foreground">{line}</small>
       </span>
       <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
     </button>
@@ -255,12 +255,12 @@ function NewPlanSheet({ target, onOpenChange }: { target: { seasonId: string; co
     <Sheet open={!!target} onOpenChange={onOpenChange} title="Plan a watch along" subtitle={o?.label}>
       <div data-plan-sheet={o ? (o.blocked ? "blocked" : "ready") : "loading"} className="flex flex-col pb-2">
         {opts.error ? (
-          <p className="text-[15px] text-muted-foreground">{(opts.error as Error).message}</p>
+          <p className="text-row text-muted-foreground">{(opts.error as Error).message}</p>
         ) : !o || !t ? (
           <div aria-busy className="h-64 animate-pulse rounded-[4px] bg-secondary" />
         ) : o.blocked ? (
           <>
-            <p data-plan-blocked className="text-[15px] leading-snug text-muted-foreground">
+            <p data-plan-blocked className="text-row leading-snug text-muted-foreground">
               {o.blocked}.
             </p>
             {!o.people.length && (
@@ -332,7 +332,7 @@ function PlanForm({ o, episode: asked }: { o: PlanOptions; episode: number | nul
     }
   };
 
-  const label = "type-caption mb-2 mt-4 block text-[13px] tracking-[0.06em] text-muted-foreground first:mt-0";
+  const label = "type-caption mb-2 mt-4 block text-detail tracking-[0.06em] text-muted-foreground first:mt-0";
   return (
     <>
       {o.episodes.length > 1 && (
@@ -350,7 +350,7 @@ function PlanForm({ o, episode: asked }: { o: PlanOptions; episode: number | nul
       )}
       {existing ? (
         <div className="mt-4 flex flex-col gap-2.5" data-plan-existing={existing.id}>
-          <p className="text-[15px] leading-snug text-muted-foreground">
+          <p className="text-row leading-snug text-muted-foreground">
             There&rsquo;s a watch along for Episode {e.number} already. {existing.you === "host" || existing.you === "in" ? "You're in." : "Say you're in, and you're on it."}
           </p>
           <PlanPlates plans={[existing]} me={me} />
@@ -463,7 +463,7 @@ function PlanForm({ o, episode: asked }: { o: PlanOptions; episode: number | nul
                 />
               )}
               {at == null && (
-                <p data-plan-when-bad className="mt-2 text-[13px] text-muted-foreground">
+                <p data-plan-when-bad className="mt-2 text-detail text-muted-foreground">
                   {time && momentOf(day, time) > latest ? "Plan it within two months" : `Pick a time still to come${out > now ? `, once Episode ${e.number} is out` : ""}`}
                 </p>
               )}
@@ -488,7 +488,7 @@ function PlanForm({ o, episode: asked }: { o: PlanOptions; episode: number | nul
               </Chip>
             ))}
           </div>
-          <p className="mt-3 text-[13px] leading-snug text-muted-foreground">Can&rsquo;t make it? They can watch along later. Everyone&rsquo;s reactions wait for them.</p>
+          <p className="mt-3 text-detail leading-snug text-muted-foreground">Can&rsquo;t make it? They can watch along later. Everyone&rsquo;s reactions wait for them.</p>
           <Btn tone="must" wide className="mt-3" data-plan-send disabled={busy || !invited.size || at == null} onClick={send}>
             Send invites
           </Btn>
@@ -509,8 +509,8 @@ function HowCard({ on, dot, title, line, onClick, ...data }: { on: boolean; dot:
     >
       <i className="mt-[5px] size-3 flex-none rounded-full" style={{ background: dot }} aria-hidden />
       <span className="min-w-0 flex-1">
-        <b className="block text-[16px]">{title}</b>
-        <small className={`block text-[13px] leading-snug ${on ? "text-plate-muted" : "text-muted-foreground"}`}>{line}</small>
+        <b className="block text-body">{title}</b>
+        <small className={`block text-detail leading-snug ${on ? "text-plate-muted" : "text-muted-foreground"}`}>{line}</small>
       </span>
     </button>
   );
@@ -547,17 +547,17 @@ function PlanSheet({ planId, onOpenChange }: { planId: string | null; onOpenChan
   return (
     <Sheet open={!!planId} onOpenChange={onOpenChange} title="Watch along" subtitle={p ? `${p.label} · Episode ${p.episode}` : undefined}>
       {!p ? (
-        <p className="pb-4 text-[15px] text-muted-foreground">This watch along was called off or is over.</p>
+        <p className="pb-4 text-row text-muted-foreground">This watch along was called off or is over.</p>
       ) : (
         <div data-plan-detail={p.id} data-plan-you={p.you ?? "none"} className="flex flex-col pb-2">
           <div className="relative isolate mb-3 flex h-[150px] flex-col items-start justify-end gap-1 overflow-hidden rounded-[4px] p-3.5 text-white">
             <ShowArt seasonId={`plan-${p.seasonId}`} artUrl={p.artUrl} name={p.name} className="absolute inset-0 -z-[2] size-full" />
             <span aria-hidden className="absolute inset-0 -z-[1] bg-[linear-gradient(180deg,rgba(16,14,21,.1),rgba(16,14,21,.88))]" />
-            <span className="type-caption bg-good py-[3px] pl-2 pr-4 text-[11px] tracking-[0.06em] text-good-foreground [clip-path:polygon(0_0,100%_0,calc(100%_-_8px)_100%,0_100%)]">
+            <span className="type-caption bg-good py-[3px] pl-2 pr-4 text-badge tracking-[0.06em] text-good-foreground [clip-path:polygon(0_0,100%_0,calc(100%_-_8px)_100%,0_100%)]">
               {howWords(p.how)}
             </span>
             <b className="type-caption text-[30px] leading-none">{airTime(at)}</b>
-            <small className="text-[13px] opacity-90">
+            <small className="text-detail opacity-90">
               {p.name} · Episode {p.episode} · {calm(at)}
             </small>
           </div>
@@ -565,11 +565,11 @@ function PlanSheet({ planId, onOpenChange }: { planId: string | null; onOpenChan
             {p.people.map((x) => (
               <div key={x.userId} data-plan-row={x.name} data-answer={x.answer} className="flex min-h-[52px] items-center gap-3 border-t border-border py-1.5 first:border-t-0">
                 <Avatar id={x.userId} name={x.name} size={30} />
-                <b className="min-w-0 flex-1 truncate text-[15px] font-semibold">
+                <b className="min-w-0 flex-1 truncate text-row font-semibold">
                   {x.name}
                   {x.userId === me && <span className="font-normal text-muted-foreground"> · you</span>}
                 </b>
-                <small className={`text-[13px] font-semibold ${x.answer === "in" ? "text-good" : "text-muted-foreground"}`}>
+                <small className={`text-detail font-semibold ${x.answer === "in" ? "text-good" : "text-muted-foreground"}`}>
                   {x.userId === p.host.userId ? "Planned it" : ANSWER_WORD[x.answer]}
                 </small>
               </div>

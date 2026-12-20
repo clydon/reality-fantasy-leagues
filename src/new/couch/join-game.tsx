@@ -126,7 +126,7 @@ export function JoinGameRow({ couchId, g, strong, onJoin }: { couchId: string; g
         <b className="type-head flex-1">{ownName(g)}</b>
         <span className="rounded-[2px] bg-secondary px-2 py-0.5 text-[12px] font-semibold text-muted-foreground">{g.shared ? "Shared" : "Exclusive"}</span>
       </div>
-      <p className="mt-1.5 text-[14px] leading-snug text-muted-foreground">{joinLine(g)}</p>
+      <p className="mt-1.5 text-body-small leading-snug text-muted-foreground">{joinLine(g)}</p>
       <div className="mt-2.5 flex items-center gap-3">
         {g.you?.playing ? (
           g.seasonId && (
@@ -145,7 +145,7 @@ export function JoinGameRow({ couchId, g, strong, onJoin }: { couchId: string; g
               <Btn className="h-11" disabled data-asked>
                 Asked · {runner} will see it
               </Btn>
-              <button type="button" disabled={busy} className="text-[14px] font-semibold text-muted-foreground" onClick={() => act(() => couches.withdraw(couchId, g.leagueId), "Request taken back")}>
+              <button type="button" disabled={busy} className="text-body-small font-semibold text-muted-foreground" onClick={() => act(() => couches.withdraw(couchId, g.leagueId), "Request taken back")}>
                 Take back
               </button>
             </>
@@ -189,14 +189,14 @@ function PlayingRow({ people }: { people: RulerPerson[] }) {
   const shown = people.slice(0, people.length > 5 ? 4 : 5);
   return (
     <div data-join-playing className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-      <span className="text-[13px] text-muted-foreground">Playing</span>
+      <span className="text-detail text-muted-foreground">Playing</span>
       {shown.map((p, i) => (
         <span key={`${p.userId ?? p.name}-${i}`} className="flex items-center gap-1.5">
           <Avatar id={p.userId ?? `bot-${p.name}`} name={p.name} size={22} bot={p.bot} />
-          <span className="text-[14px] font-semibold">{p.name.split(" ")[0]}</span>
+          <span className="text-body-small font-semibold">{p.name.split(" ")[0]}</span>
         </span>
       ))}
-      {people.length > shown.length && <span className="type-num text-[14px] text-muted-foreground">+{people.length - shown.length}</span>}
+      {people.length > shown.length && <span className="type-num text-body-small text-muted-foreground">+{people.length - shown.length}</span>}
     </div>
   );
 }
@@ -247,14 +247,14 @@ function JoinRuler({ latest, mark, next, me, groups }: { latest: number; mark: n
             (chipped.has(n) ? (
               <small
                 data-join-ruler-chip={n === mark ? "you" : "next"}
-                className={`type-num mt-0.5 block min-w-[19px] rounded-[3px] px-[3px] py-[2px] text-center text-[11px] font-extrabold leading-none ${
+                className={`type-num mt-0.5 block min-w-[19px] rounded-[3px] px-[3px] py-[2px] text-center text-badge font-extrabold leading-none ${
                   n === mark ? "bg-foreground text-background" : "text-foreground outline-[1.5px] -outline-offset-[1.5px] outline-foreground"
                 }`}
               >
                 {n}
               </small>
             ) : (
-              <small className={`type-num mt-0.5 block text-center text-[11px] leading-none ${n > mark && n <= latest ? "font-bold text-foreground" : "text-muted-foreground"}`}>{n}</small>
+              <small className={`type-num mt-0.5 block text-center text-badge leading-none ${n > mark && n <= latest ? "font-bold text-foreground" : "text-muted-foreground"}`}>{n}</small>
             ))}
         </span>
       ))}
@@ -273,7 +273,7 @@ function JoinRuler({ latest, mark, next, me, groups }: { latest: number; mark: n
                   </span>
                 ))}
                 {g.people.length > shownPeople.length && (
-                  <span className="type-num -ml-1.5 grid place-items-center rounded-[3px] bg-secondary px-1 text-[11px]" style={{ height: FACE, minWidth: FACE, boxShadow: "0 0 0 2px var(--card)" }}>
+                  <span className="type-num -ml-1.5 grid place-items-center rounded-[3px] bg-secondary px-1 text-badge" style={{ height: FACE, minWidth: FACE, boxShadow: "0 0 0 2px var(--card)" }}>
                     +{g.people.length - shownPeople.length}
                   </span>
                 )}
@@ -300,10 +300,10 @@ function StartButton({ data, label, under, must, tag, disabled, onClick }: { dat
     >
       <span className="min-w-0 flex-1">
         <b className="block truncate text-[17px] font-bold leading-tight">{label}</b>
-        {under && <small className={`mt-1 block text-[13px] leading-tight ${must ? "text-chyron-foreground/80" : "text-muted-foreground"}`}>{under}</small>}
+        {under && <small className={`mt-1 block text-detail leading-tight ${must ? "text-chyron-foreground/80" : "text-muted-foreground"}`}>{under}</small>}
       </span>
       {tag && (
-        <span data-start-tag className="type-caption flex flex-none items-center gap-1 rounded-[2px] bg-quiet-tag px-1.5 py-1 text-[11px] tracking-[0.05em] text-quiet-tag-foreground">
+        <span data-start-tag className="type-caption flex flex-none items-center gap-1 rounded-[2px] bg-quiet-tag px-1.5 py-1 text-badge tracking-[0.05em] text-quiet-tag-foreground">
           <Eye className="size-3.5" aria-hidden />
           {tag}
         </span>
@@ -372,7 +372,7 @@ export function JoinStart({ couchId, game, inPlace, onJoined, noPlaying = false,
   if (game.you?.playing) return null;
   if (game.mode === "locked")
     return (
-      <p data-join-closed className="flex items-center gap-2 text-[15px] font-semibold text-muted-foreground">
+      <p data-join-closed className="flex items-center gap-2 text-row font-semibold text-muted-foreground">
         <KeyRound className="size-4" aria-hidden />
         {closedWords(game)}
       </p>
@@ -385,7 +385,7 @@ export function JoinStart({ couchId, game, inPlace, onJoined, noPlaying = false,
         {!noPlaying && <PlayingRow people={people} />}
         {game.you?.asked ? (
           <div className="flex items-center gap-3">
-            <span data-asked className="flex h-[52px] flex-1 items-center gap-2 rounded-[3px] bg-secondary px-4 text-[15px] font-bold text-muted-foreground">
+            <span data-asked className="flex h-[52px] flex-1 items-center gap-2 rounded-[3px] bg-secondary px-4 text-row font-bold text-muted-foreground">
               <Check className="size-4 text-good" strokeWidth={3} aria-hidden />
               Asked {runner}
             </span>
@@ -393,7 +393,7 @@ export function JoinStart({ couchId, game, inPlace, onJoined, noPlaying = false,
               type="button"
               data-ask-takeback
               disabled={busy}
-              className="nd-press relative inline-flex h-8 flex-none items-center rounded-[2px] px-2.5 text-[14px] font-bold outline-1 -outline-offset-1 outline-edge after:absolute after:-inset-1.5 disabled:opacity-50"
+              className="nd-press relative inline-flex h-8 flex-none items-center rounded-[2px] px-2.5 text-body-small font-bold outline-1 -outline-offset-1 outline-edge after:absolute after:-inset-1.5 disabled:opacity-50"
               onClick={() =>
                 run(async () => {
                   await couches.withdraw(couchId, game.leagueId);
@@ -437,7 +437,7 @@ export function JoinStart({ couchId, game, inPlace, onJoined, noPlaying = false,
     return (
       <div data-team-pick>
         <div className="mb-3 flex items-center gap-2">
-          <button type="button" data-join-back onClick={() => (setStart(null), setTeam([]))} className="nd-press -ml-1 flex h-11 items-center gap-0.5 pr-2 text-[14px] font-semibold text-muted-foreground">
+          <button type="button" data-join-back onClick={() => (setStart(null), setTeam([]))} className="nd-press -ml-1 flex h-11 items-center gap-0.5 pr-2 text-body-small font-semibold text-muted-foreground">
             <ChevronLeft className="size-5" aria-hidden />
             Back
           </button>
@@ -472,8 +472,8 @@ export function JoinStart({ couchId, game, inPlace, onJoined, noPlaying = false,
                     </span>
                   )}
                   <span className="block px-1.5 pb-1.5 pt-1">
-                    <b className="block truncate text-[13px] font-semibold">{first(c.name)}</b>
-                    {c.tribe && <small className="block truncate text-[11px] text-plate-muted">{c.tribe.name}</small>}
+                    <b className="block truncate text-detail font-semibold">{first(c.name)}</b>
+                    {c.tribe && <small className="block truncate text-badge text-plate-muted">{c.tribe.name}</small>}
                   </span>
                 </button>
               );
@@ -514,7 +514,7 @@ export function JoinStart({ couchId, game, inPlace, onJoined, noPlaying = false,
             onClick={() => join(null, [])}
           />
         ) : lateFrom !== null && o.starts.live >= lateFrom && o.starts.catchUp === null ? (
-          <p data-join-late className="text-[15px] font-semibold text-muted-foreground">It&apos;s down to the finale: too late to join this one</p>
+          <p data-join-late className="text-row font-semibold text-muted-foreground">It&apos;s down to the finale: too late to join this one</p>
         ) : (
           <>
             {!(lateFrom !== null && o.starts.live >= lateFrom) && (
@@ -569,12 +569,12 @@ export function CatchUpStrips({ show, onOpen }: { show: ShowData; onOpen: (g: Ga
         const c = g.catchUp!;
         return (
           <button key={g.leagueId} type="button" data-catchup={g.leagueId} onClick={() => onOpen(g)} className="nd-press flex items-center gap-3 rounded-[4px] bg-card p-3 text-left">
-            <span className="type-caption flex-none rounded-[2px] bg-foreground px-2 py-1 text-[11px] tracking-[0.06em] text-background">Catching up</span>
+            <span className="type-caption flex-none rounded-[2px] bg-foreground px-2 py-1 text-badge tracking-[0.06em] text-background">Catching up</span>
             <span className="min-w-0 flex-1">
-              <b className="block text-[15px] font-semibold">
+              <b className="block text-row font-semibold">
                 Episode {c.week} of {c.latest}
               </b>
-              <small className="block text-[13px] leading-snug text-muted-foreground">
+              <small className="block text-detail leading-snug text-muted-foreground">
                 {catchUpVerb(g)} · {ownName(g)}
               </small>
             </span>
@@ -599,19 +599,19 @@ export function CatchUpResult({ done }: { done: CatchUpReveal }) {
           {done.out.map((o) => (
             <div key={o.id} className="w-24 overflow-hidden rounded-[3px] bg-plate text-plate-foreground">
               <Face src={o.photo} name={o.name} out className="aspect-[4/4.2] w-full text-[28px]" />
-              <b className="block truncate px-1.5 py-1 text-[13px] font-semibold">{first(o.name)} out</b>
+              <b className="block truncate px-1.5 py-1 text-detail font-semibold">{first(o.name)} out</b>
             </div>
           ))}
         </div>
       )}
       {done.game && (
-        <p className="mt-3 text-[16px] leading-snug">
+        <p className="mt-3 text-body leading-snug">
           <b className="block">{done.game.title}</b>
           <span className="text-muted-foreground">{done.game.line}</span>
         </p>
       )}
       {done.lineup && (
-        <p className="mt-2 text-[15px] text-muted-foreground">
+        <p className="mt-2 text-row text-muted-foreground">
           Your lineup: <b className="text-foreground">{done.lineup.total >= 0 ? "+" : ""}{done.lineup.total}</b>
         </p>
       )}
@@ -655,7 +655,7 @@ export function CatchUpSheet({ show, game, onOpenChange }: { show: ShowData; gam
             </Btn>
           ) : (
             <>
-              <p className="mt-4 text-[15px] leading-snug">All caught up. From here you play live with everyone.</p>
+              <p className="mt-4 text-row leading-snug">All caught up. From here you play live with everyone.</p>
               <Btn tone="ink" wide className="mt-3" onClick={() => openChange(false)}>
                 Done
               </Btn>
@@ -675,13 +675,13 @@ export function CatchUpSheet({ show, game, onOpenChange }: { show: ShowData; gam
               className="nd-press flex min-h-[60px] w-full items-center gap-3 rounded-[3px] bg-background px-3 text-left"
             >
               <span className="min-w-0 flex-1">
-                <b className="block text-[15px] font-semibold">{moveWord}</b>
-                <small className="block text-[13px] text-muted-foreground">For Episode {week} · {ownName(g)}</small>
+                <b className="block text-row font-semibold">{moveWord}</b>
+                <small className="block text-detail text-muted-foreground">For Episode {week} · {ownName(g)}</small>
               </span>
-              <span className="text-[15px] font-semibold text-chyron-line">{set ? "Change" : g.pick ? "Pick" : "Set"}</span>
+              <span className="text-row font-semibold text-chyron-line">{set ? "Change" : g.pick ? "Pick" : "Set"}</span>
             </button>
           )}
-          {!set && <p className="mt-2.5 text-[13px] leading-snug text-muted-foreground">Reveal without one and this episode counts for nothing for you.</p>}
+          {!set && <p className="mt-2.5 text-detail leading-snug text-muted-foreground">Reveal without one and this episode counts for nothing for you.</p>}
           <Btn
             tone={set ? "must" : "optional"}
             wide

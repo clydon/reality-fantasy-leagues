@@ -85,7 +85,7 @@ export function CtlRow({ k, onSet, label }: { k: Control; onSet: (v: unknown) =>
         <Seg data={k.id} label={name} cols={all.length === 5 && all.every(([, l]) => l.length <= 5) ? 5 : all.length > 4 ? 2 : all.length === 4 ? 4 : all.length} options={all} value={known && !other ? String(value) : k.other ? "__other" : String(value)} onPick={(s) => (s === "__other" ? setOther(true) : (setOther(false), onSet(back(s))))} />
         {k.other && (other || !known) && (
           <div className="mt-2 flex items-center justify-between gap-3">
-            <span className="text-[13px] text-muted-foreground">
+            <span className="text-detail text-muted-foreground">
               {k.other.min} to {k.other.max >= 1000 ? k.other.max.toLocaleString("en-US") : k.other.max}
             </span>
             <Stepper data={`${k.id}-other`} label={name} value={Number(value) || k.other.min} step={otherStep(k)} min={k.other.min} max={k.other.max} onSet={(n) => onSet(snapTo(n, Number(value) || k.other!.min, otherStep(k), k.other!.min, k.other!.max))} />
@@ -109,7 +109,7 @@ export function CtlRow({ k, onSet, label }: { k: Control; onSet: (v: unknown) =>
     return (
       <label data-control={k.id} className="block px-3.5 py-2">
         <PartLabel>{name}</PartLabel>
-        <input defaultValue={value == null ? "" : String(value)} placeholder={k.id === "names" ? "Team 1, Team 2…" : undefined} maxLength={k.max} onBlur={(e) => onSet(e.target.value || null)} onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()} className="h-[46px] w-full rounded-[12px] bg-transparent px-3.5 text-[16px] outline-[1.5px] -outline-offset-[1.5px] outline-edge focus:outline-foreground" />
+        <input defaultValue={value == null ? "" : String(value)} placeholder={k.id === "names" ? "Team 1, Team 2…" : undefined} maxLength={k.max} onBlur={(e) => onSet(e.target.value || null)} onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()} className="h-[46px] w-full rounded-[12px] bg-transparent px-3.5 text-body outline-[1.5px] -outline-offset-[1.5px] outline-edge focus:outline-foreground" />
       </label>
     );
   }
@@ -122,7 +122,7 @@ export function CtlRow({ k, onSet, label }: { k: Control; onSet: (v: unknown) =>
           {k.options.map((o) => {
             const on = list.includes(String(o[0]));
             return (
-              <button key={String(o[0])} type="button" aria-pressed={on} data-option={String(o[0])} onClick={() => onSet(on ? list.filter((x) => x !== String(o[0])) : [...list, String(o[0])])} className={`inline-flex min-h-10 items-center rounded-full px-3 text-[14px] font-semibold ${FOCUS} ${on ? "bg-foreground/[0.12] outline outline-[1.5px] -outline-offset-[1.5px] outline-foreground" : "bg-background text-muted-foreground"}`}>
+              <button key={String(o[0])} type="button" aria-pressed={on} data-option={String(o[0])} onClick={() => onSet(on ? list.filter((x) => x !== String(o[0])) : [...list, String(o[0])])} className={`inline-flex min-h-10 items-center rounded-full px-3 text-body-small font-semibold ${FOCUS} ${on ? "bg-foreground/[0.12] outline outline-[1.5px] -outline-offset-[1.5px] outline-foreground" : "bg-background text-muted-foreground"}`}>
                 {o[1]}
               </button>
             );
@@ -170,7 +170,7 @@ export function TRow({ c, onToggle, children }: { c: ChangeState; onToggle: () =
       <button type="button" data-gallery-choice={c.id} data-chosen={c.on ? "" : undefined} data-off={off ? "" : undefined} aria-pressed={c.on} onClick={onToggle} className={`nd-press flex min-h-[60px] w-full items-center gap-3 px-3.5 py-2 text-left ${FOCUS}`}>
         <span className="min-w-0 flex-1">
           <b className={`block text-[15.5px] font-bold leading-snug ${off ? "text-muted-foreground" : ""}`}>{c.name}</b>
-          <small className="mt-0.5 block text-[13px] font-medium leading-snug text-muted-foreground">{off ? c.why : c.line}</small>
+          <small className="mt-0.5 block text-detail font-medium leading-snug text-muted-foreground">{off ? c.why : c.line}</small>
         </span>
         <span aria-hidden className={`grid size-[26px] flex-none place-items-center rounded-[7px] ${c.on ? "bg-foreground/[0.1] shadow-[inset_0_0_0_2px_var(--color-foreground)]" : off ? "outline-dashed outline-[1.5px] -outline-offset-[1.5px] outline-edge" : "shadow-[inset_0_0_0_2px_var(--color-edge)]"}`}>
           {c.on && <Check className="size-4" strokeWidth={3} />}
@@ -513,7 +513,7 @@ export function BankTop({ gm, spec, pg, onSpec, ep = "episode" }: { gm: GM; spec
         <Ctls controls={bank.controls.filter((x) => x.id !== "start")} labels={{ take: "Most on one bet", out: "At zero" }} onSet={set} />
       </div>
       {ex && (
-        <ul data-bank-example className="mt-3 flex flex-col gap-1 px-1 text-[14px] leading-snug text-muted-foreground">
+        <ul data-bank-example className="mt-3 flex flex-col gap-1 px-1 text-body-small leading-snug text-muted-foreground">
           {ex.great != null && (
             <li data-example="great">
               A great night: <b className="type-num text-foreground">+{n(ex.great)}</b>

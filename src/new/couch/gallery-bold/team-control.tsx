@@ -253,10 +253,10 @@ export function TeamControl({ spec, pool, couch, person, people, apply, test, on
       {/* How many each, against what the cast allows. */}
       <div className="mt-5">
         <div className="flex items-center justify-between gap-3">
-          <span className="text-[15px] font-semibold">How many each</span>
+          <span className="text-row font-semibold">How many each</span>
           <Stepper value={t.each} name={`${people} each`} data="each" less={views.lessEach === null} more={views.moreEach === null} onLess={() => setEach(t.each - 1)} onMore={() => setEach(t.each + 1)} onStop={() => stop("each", views.moreEach)} />
         </div>
-        <p key={flash} data-team-limit={limit !== null || undefined} className={`mt-1.5 rounded-[3px] text-[14px] leading-snug text-pretty ${atLimit ? "text-foreground" : "text-muted-foreground"}`} style={flash ? { animation: "team-flash 700ms ease-out" } : undefined}>
+        <p key={flash} data-team-limit={limit !== null || undefined} className={`mt-1.5 rounded-[3px] text-body-small leading-snug text-pretty ${atLimit ? "text-foreground" : "text-muted-foreground"}`} style={flash ? { animation: "team-flash 700ms ease-out" } : undefined}>
           {castLine}
         </p>
         {atLimit && !shared && onShare && (
@@ -264,17 +264,17 @@ export function TeamControl({ spec, pool, couch, person, people, apply, test, on
             <Btn tone="optional" data-team-share onClick={share} className="h-11 px-3.5">
               Make it shared
             </Btn>
-            <span className="min-w-0 flex-1 basis-40 text-[13px] leading-snug text-muted-foreground">{shareWords(spec, person).line}</span>
+            <span className="min-w-0 flex-1 basis-40 text-detail leading-snug text-muted-foreground">{shareWords(spec, person).line}</span>
           </div>
         )}
-        {why?.at === "each" && <p className="mt-1.5 text-[14px] leading-snug text-foreground">{why.text}</p>}
+        {why?.at === "each" && <p className="mt-1.5 text-body-small leading-snug text-foreground">{why.text}</p>}
       </div>
 
       {/* Who scores each week: the ways the game plays, each with what it asks of you; how many score, under the group, named for
           the way chosen (a row of the group read as the row above's). */}
       {ways.length > 1 ? (
         <div className="mt-5">
-          <p id={`${ids}-ways`} className={asked ? "sr-only" : "mb-2 text-[15px] font-semibold"}>
+          <p id={`${ids}-ways`} className={asked ? "sr-only" : "mb-2 text-row font-semibold"}>
             Who scores each week
           </p>
           <div className={asked ? "overflow-hidden rounded-[6px] outline-1 -outline-offset-1 outline-input" : GROUP}>
@@ -299,10 +299,10 @@ export function TeamControl({ spec, pool, couch, person, people, apply, test, on
                     className={`${ROW} min-h-[60px] py-2.5 ${on ? "bg-foreground/[0.08]" : "active:bg-foreground/[0.04]"}`}
                   >
                     <span className="min-w-0 flex-1">
-                      <b id={`${ids}-${w}`} className="block text-[15px] font-semibold leading-snug">
+                      <b id={`${ids}-${w}`} className="block text-row font-semibold leading-snug">
                         {wayWords[w].title}
                       </b>
-                      <span id={`${ids}-${w}-asks`} className="mt-0.5 block text-[13px] leading-snug text-muted-foreground">
+                      <span id={`${ids}-${w}-asks`} className="mt-0.5 block text-detail leading-snug text-muted-foreground">
                         {wayWords[w].asks}
                       </span>
                     </span>
@@ -315,8 +315,8 @@ export function TeamControl({ spec, pool, couch, person, people, apply, test, on
           {t.way !== "all" && (
               <div data-team-n-row className="mt-3 flex items-center justify-between gap-3">
                 <span className="min-w-0">
-                  <span className="block text-[15px] font-semibold leading-snug">{t.way === "best" ? "How many count" : "How many play"}</span>
-                  <span className={`mt-0.5 block text-[13px] leading-snug ${why?.at === "n" ? "text-foreground" : "text-muted-foreground"}`}>
+                  <span className="block text-row font-semibold leading-snug">{t.way === "best" ? "How many count" : "How many play"}</span>
+                  <span className={`mt-0.5 block text-detail leading-snug ${why?.at === "n" ? "text-foreground" : "text-muted-foreground"}`}>
                     {why?.at === "n" ? why.text : t.way === "best" ? "Whoever scores most that week" : "Miss a week and your last lineup plays again"}
                   </span>
                 </span>
@@ -325,7 +325,7 @@ export function TeamControl({ spec, pool, couch, person, people, apply, test, on
           )}
         </div>
       ) : (
-        <p data-team-ways-one className="mt-5 text-[15px] leading-snug">
+        <p data-team-ways-one className="mt-5 text-row leading-snug">
           <b className="font-semibold">They all count</b>
           <span className="text-muted-foreground"> · nothing to do each week</span>
         </p>

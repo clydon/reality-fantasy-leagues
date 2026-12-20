@@ -88,7 +88,7 @@ export function HowItPlays({ items, index, onIndex, onClose, people, group }: { 
       }
       foot={
         <div data-how-foot>
-          <p className="mb-2 text-center text-[13px] font-semibold text-muted-foreground" data-how-pos>
+          <p className="mb-2 text-center text-detail font-semibold text-muted-foreground" data-how-pos>
             {items.length > 1 ? `${index + 1} of ${items.length} · ${group}` : group}
           </p>
           {item.state === "small" && item.setUp ? (
@@ -116,7 +116,7 @@ export function HowItPlays({ items, index, onIndex, onClose, people, group }: { 
     >
       <div data-how={item.key} data-how-state={item.state} className="pb-2">
         {dashed || !item.glance ? (
-          <p data-how-about className="mt-1 rounded-[14px] p-3.5 text-[15px] leading-snug outline-[1.5px] -outline-offset-[1.5px] outline-dashed outline-edge/70">
+          <p data-how-about className="mt-1 rounded-[14px] p-3.5 text-row leading-snug outline-[1.5px] -outline-offset-[1.5px] outline-dashed outline-edge/70">
             {item.about}
           </p>
         ) : (
@@ -144,7 +144,7 @@ export function HowItPlays({ items, index, onIndex, onClose, people, group }: { 
                         )}
                         <h3 className="type-label text-muted-foreground">{r.head(item.glance!.part, item.glance!.one)}</h3>
                       </div>
-                      <div className={`flex flex-col gap-2 ${r.id === "odd" ? "text-[14.5px] text-muted-foreground" : "text-[15px]"} leading-[1.45]`}>
+                      <div className={`flex flex-col gap-2 ${r.id === "odd" ? "text-[14.5px] text-muted-foreground" : "text-row"} leading-[1.45]`}>
                         {rules.map((x, i) => (
                           <p key={i}>{x}</p>
                         ))}
@@ -199,14 +199,14 @@ function Strip({ glance, faces, onBeat }: { glance: Glance; faces: HowPeople; on
 // ---------- the drawings: still, outlined; a mark (a bar, a pip, a tick) may be filled ----------
 
 const Tok = ({ children, on = false, className = "" }: { children: ReactNode; on?: boolean; className?: string }) => (
-  <span className={`inline-grid h-6 min-w-[30px] place-items-center rounded-[7px] px-1.5 text-[13px] font-extrabold tabular-nums ${on ? "text-foreground shadow-[inset_0_0_0_1.5px_currentColor]" : "text-muted-foreground shadow-[inset_0_0_0_1.5px_var(--color-edge)]"} ${className}`}>{children}</span>
+  <span className={`inline-grid h-6 min-w-[30px] place-items-center rounded-[7px] px-1.5 text-detail font-extrabold tabular-nums ${on ? "text-foreground shadow-[inset_0_0_0_1.5px_currentColor]" : "text-muted-foreground shadow-[inset_0_0_0_1.5px_var(--color-edge)]"} ${className}`}>{children}</span>
 );
 
 function Person({ i, faces, size, ring }: { i: number; faces: HowPeople; size: number; ring?: string }) {
   const p = faces.length ? faces[i % faces.length] : null;
   const style = { width: size, height: size, boxShadow: `0 0 0 2px var(--color-secondary)${ring ? `, 0 0 0 4px ${ring}` : ""}` };
   return p ? (
-    <Face src={p.photo} name={p.name} loading="lazy" className="flex-none rounded-full object-cover object-[50%_18%] text-[11px]" style={style} />
+    <Face src={p.photo} name={p.name} loading="lazy" className="flex-none rounded-full object-cover object-[50%_18%] text-badge" style={style} />
   ) : (
     <span className="grid flex-none place-items-center rounded-full bg-foreground/[0.08] text-muted-foreground" style={style}>
       <User className="size-3/5" aria-hidden />
@@ -327,7 +327,7 @@ export function Draw({ b, faces }: { b: Beat; faces: HowPeople }) {
       return <Person i={4} faces={faces} size={36} ring="var(--color-foreground)" />;
     case "rank":
       return (
-        <span className="flex flex-col gap-0.5 text-[11px] font-extrabold text-muted-foreground">
+        <span className="flex flex-col gap-0.5 text-badge font-extrabold text-muted-foreground">
           {[0, 1, 2].map((i) => (
             <span key={i} className="flex items-center gap-1">
               {i + 1} <Person i={i + 6} faces={faces} size={15} />
@@ -368,7 +368,7 @@ export function Draw({ b, faces }: { b: Beat; faces: HowPeople }) {
       return (
         <span className="grid grid-cols-2 gap-[3px]">
           {["Q1", "Q2", "Q3", "F"].map((q) => (
-            <Tok key={q} on={q === "Q2"} className="h-5 min-w-0 text-[11px]">
+            <Tok key={q} on={q === "Q2"} className="h-5 min-w-0 text-badge">
               {q}
             </Tok>
           ))}

@@ -59,8 +59,8 @@ export function QuestionHead({ id, question, answer, detail }: { id: string; que
   return (
     <div data-gallery-ask-head={id} className="mb-3">
       <h4 className="type-caption text-[26px] leading-[0.95]">{question}</h4>
-      {answer ? <p className="mt-2 text-[16px] font-semibold leading-snug">{answer}</p> : null}
-      {detail ? <p className="mt-0.5 text-[14px] leading-snug text-muted-foreground">{detail}</p> : null}
+      {answer ? <p className="mt-2 text-body font-semibold leading-snug">{answer}</p> : null}
+      {detail ? <p className="mt-0.5 text-body-small leading-snug text-muted-foreground">{detail}</p> : null}
     </div>
   );
 }
@@ -78,14 +78,14 @@ export function OptionCard({ data, title, line, note, chosen, off, tag, onPick }
       className={`nd-press flex min-h-16 w-full flex-col justify-center rounded-[4px] px-3 py-2.5 text-left ${FOCUS} ${chosen ? CHOSEN : off ? "border border-dashed border-edge text-muted-foreground" : "bg-secondary outline-1 -outline-offset-1 outline-border"}`}
     >
       <span className="flex items-start justify-between gap-2">
-        <b className="text-[16px] font-semibold leading-tight">{title}</b>
+        <b className="text-body font-semibold leading-tight">{title}</b>
         <span className="flex flex-none items-center gap-1.5 pt-0.5">
           {tag ? <span className="type-caption text-[12px] tracking-[0.05em] text-muted-foreground">{tag}</span> : null}
           {chosen ? <Check className="size-5" strokeWidth={3} aria-hidden /> : null}
         </span>
       </span>
-      {off ? <span className="mt-1 text-[14px] leading-snug">{off}</span> : line ? <span className="mt-1 text-[14px] leading-snug text-muted-foreground">{line}</span> : null}
-      {note && !off ? <span className="mt-1 text-[14px] font-semibold leading-snug text-foreground">{note}</span> : null}
+      {off ? <span className="mt-1 text-body-small leading-snug">{off}</span> : line ? <span className="mt-1 text-body-small leading-snug text-muted-foreground">{line}</span> : null}
+      {note && !off ? <span className="mt-1 text-body-small font-semibold leading-snug text-foreground">{note}</span> : null}
     </button>
   );
 }
@@ -101,7 +101,7 @@ export function Timeline({ cells, stages }: { cells: Cell[]; stages: { id: strin
         <div className="mb-1.5 grid gap-x-1" style={{ gridTemplateColumns: cols }}>
           {stages.map((s, i) => (
             <div key={`${s.id}${i}`} className="min-w-0 border-l-2 border-foreground/50 pl-1.5" style={{ gridColumn: `span ${s.cells}` }}>
-              <b className="type-caption line-clamp-2 block text-[14px] leading-tight tracking-[0.03em]">{s.label}</b>
+              <b className="type-caption line-clamp-2 block text-body-small leading-tight tracking-[0.03em]">{s.label}</b>
               <span className="block truncate text-[12px] leading-tight text-muted-foreground">{s.under}</span>
             </div>
           ))}
@@ -157,13 +157,13 @@ export function BaseSquare({ base, state, why, line, icon, onOpen }: { base: Bas
       <span className="flex items-start justify-between gap-2">
         <Pictogram id={icon ?? base.id} className={`size-10 flex-none ${dashed ? "text-muted-foreground opacity-60" : "text-foreground"}`} />
         {state === "coming" ? (
-          <span className="type-caption rounded-[2px] border border-edge px-1.5 py-[2px] text-[11px] tracking-[0.05em] text-muted-foreground">Coming</span>
+          <span className="type-caption rounded-[2px] border border-edge px-1.5 py-[2px] text-badge tracking-[0.05em] text-muted-foreground">Coming</span>
         ) : (
           <LengthMark len={base.len} />
         )}
       </span>
       <b className={`type-caption mt-3 text-[21px] leading-[1] ${dashed ? "text-muted-foreground" : ""}`}>{base.name}</b>
-      <span className={`mt-1.5 line-clamp-2 text-[15px] leading-snug ${dashed ? "text-muted-foreground" : ""}`}>{state === "needs" && why ? why : line ?? base.plain}</span>
+      <span className={`mt-1.5 line-clamp-2 text-row leading-snug ${dashed ? "text-muted-foreground" : ""}`}>{state === "needs" && why ? why : line ?? base.plain}</span>
     </button>
   );
 }
@@ -185,7 +185,7 @@ export function EffortMark({ level }: { level: 0 | 1 | 2 | 3 }) {
 export function Label({ children, aside }: { children: ReactNode; aside?: ReactNode }) {
   return (
     <div className="mb-2 flex items-baseline justify-between gap-3">
-      <span className="type-caption text-[15px] tracking-[0.04em] text-muted-foreground">{children}</span>
+      <span className="type-caption text-row tracking-[0.04em] text-muted-foreground">{children}</span>
       {aside}
     </div>
   );
@@ -202,7 +202,7 @@ export function Strip({ cells, stages }: { cells: Cell[]; stages: { id: string; 
           {stages.map((s, i) => (
             <div key={`${s.id}${i}`} className="min-w-0 border-b border-foreground/60 pb-1" style={{ gridColumn: `span ${s.cells}` }}>
               <b className="block text-[12px] font-semibold leading-tight">{s.label}</b>
-              <span className="block text-[11px] leading-tight text-muted-foreground">{s.under}</span>
+              <span className="block text-badge leading-tight text-muted-foreground">{s.under}</span>
             </div>
           ))}
         </div>
@@ -216,7 +216,7 @@ export function Strip({ cells, stages }: { cells: Cell[]; stages: { id: string; 
             className={`flex min-h-[52px] min-w-0 flex-col justify-center rounded-[3px] px-1.5 ${c.aired ? "border border-dashed border-edge text-muted-foreground" : c.in ? "border-2 border-foreground bg-secondary" : "bg-secondary/50 text-muted-foreground"}`}
           >
             <b className="type-caption truncate text-[17px] leading-none">{c.top}</b>
-            <span className="mt-1 truncate text-[11px] text-muted-foreground">{c.under}</span>
+            <span className="mt-1 truncate text-badge text-muted-foreground">{c.under}</span>
           </div>
         ))}
       </div>
@@ -237,14 +237,14 @@ export function ChipRow({ items, value, onPick, data }: { items: { id: string; l
             {...{ [`data-${data}`]: c.id }}
             aria-pressed={value === c.id}
             onClick={() => (c.ok ? (setWhy(null), onPick(c.id)) : setWhy(`${c.label}: ${c.full ?? c.why}`))}
-            className={`inline-flex h-11 flex-none items-center rounded-[2px] px-3 text-[14px] font-semibold ${value === c.id ? PICKED : c.ok ? "bg-secondary" : "border border-dashed border-edge text-muted-foreground"}`}
+            className={`inline-flex h-11 flex-none items-center rounded-[2px] px-3 text-body-small font-semibold ${value === c.id ? PICKED : c.ok ? "bg-secondary" : "border border-dashed border-edge text-muted-foreground"}`}
           >
             {c.label}
           </button>
         ))}
       </div>
       {why && (
-        <p data-chip-why className="mt-2 text-[13px] leading-snug text-muted-foreground">
+        <p data-chip-why className="mt-2 text-detail leading-snug text-muted-foreground">
           {why}
         </p>
       )}
@@ -261,16 +261,16 @@ export function RowLink({ icon, title, line, changed, onClick, onUndo, data }: {
           <Pictogram id={icon} className="size-6" />
         </span>
         <span className="min-w-0 flex-1">
-          <b className="flex items-center gap-2 text-[15px] font-semibold">
+          <b className="flex items-center gap-2 text-row font-semibold">
             {title}
-            {changed && <em className="type-caption tag-slide rounded-[2px] bg-quiet-tag px-1.5 text-[11px] not-italic tracking-[0.05em] text-quiet-tag-foreground">Changed</em>}
+            {changed && <em className="type-caption tag-slide rounded-[2px] bg-quiet-tag px-1.5 text-badge not-italic tracking-[0.05em] text-quiet-tag-foreground">Changed</em>}
           </b>
-          <small className="mt-0.5 block truncate text-[13px] text-muted-foreground">{line}</small>
+          <small className="mt-0.5 block truncate text-detail text-muted-foreground">{line}</small>
         </span>
         <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
       </button>
       {changed && onUndo && (
-        <button type="button" data-gallery-undo={data} onClick={onUndo} className="ml-1 min-h-11 px-2 text-[13px] font-semibold underline decoration-1 underline-offset-[3px]">
+        <button type="button" data-gallery-undo={data} onClick={onUndo} className="ml-1 min-h-11 px-2 text-detail font-semibold underline decoration-1 underline-offset-[3px]">
           Undo
         </button>
       )}
@@ -291,16 +291,16 @@ export function TitleCard({ name, kicker, art, aka, said, sentence, mark, small 
       {art && <img src={art} alt="" aria-hidden className="absolute inset-0 size-full object-cover" style={{ objectPosition: "center 25%" }} />}
       <div aria-hidden className="absolute inset-0 bg-gradient-to-b from-card/55 via-card/80 to-card" />
       <div className="relative">
-        {kicker && <p className="type-caption truncate text-[11px] tracking-[0.08em] text-foreground">{kicker}</p>}
+        {kicker && <p className="type-caption truncate text-badge tracking-[0.08em] text-foreground">{kicker}</p>}
         <div className={`flex items-end justify-between gap-3 ${kicker ? "mt-1" : ""}`}>
           <h3 ref={ref} className="type-caption min-w-0 break-words leading-[0.86]" style={{ fontSize: small ? Math.min(size, 34) : size }}>
             {name}
           </h3>
           {mark}
         </div>
-        {aka.length > 0 && <p className="mt-1.5 text-[14px] text-foreground/80">Also called {aka.slice(0, 3).join(", ")}</p>}
-        {said && <p data-gallery-said className="mt-2 text-[16px] font-semibold leading-snug">You said &ldquo;{said}&rdquo;</p>}
-        <p data-gallery-about className="mt-2 text-[16px] leading-snug">{sentence}</p>
+        {aka.length > 0 && <p className="mt-1.5 text-body-small text-foreground/80">Also called {aka.slice(0, 3).join(", ")}</p>}
+        {said && <p data-gallery-said className="mt-2 text-body font-semibold leading-snug">You said &ldquo;{said}&rdquo;</p>}
+        <p data-gallery-about className="mt-2 text-body leading-snug">{sentence}</p>
       </div>
     </div>
   );
@@ -315,8 +315,8 @@ export function MakeIt({ items }: { items: { goal: string; label: string; icon: 
         <button key={it.goal} type="button" data-gallery-make={it.goal} data-off={it.next ? undefined : ""} aria-disabled={!it.next} onClick={() => it.next && it.onTap()} className={`nd-press flex min-h-16 w-full items-center gap-3 border-t border-border py-2 text-left first:border-t-0 ${FOCUS} ${it.next ? "" : "cursor-default"}`}>
           <span className={`grid size-10 flex-none place-items-center rounded-[3px] ${it.next ? "bg-secondary" : "border border-dashed border-edge text-muted-foreground"}`}>{it.icon}</span>
           <span className="min-w-0 flex-1">
-            <b className={`block text-[16px] font-semibold ${it.next ? "" : "text-muted-foreground"}`}>{it.label}</b>
-            <small className="block text-[14px] leading-snug text-muted-foreground">{it.next ? `Next: ${it.next}` : it.why}</small>
+            <b className={`block text-body font-semibold ${it.next ? "" : "text-muted-foreground"}`}>{it.label}</b>
+            <small className="block text-body-small leading-snug text-muted-foreground">{it.next ? `Next: ${it.next}` : it.why}</small>
           </span>
           {it.next && (
             <span className="grid size-9 flex-none place-items-center rounded-full outline-1 -outline-offset-1 outline-input">
@@ -341,16 +341,16 @@ export function RuleLine({ icon, label, value, changed, onClick, onUndo, data }:
         </span>
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-2">
-            <span className="type-caption text-[13px] tracking-[0.05em] text-muted-foreground">{label}</span>
-            {changed && <em className="type-caption tag-slide rounded-[2px] bg-quiet-tag px-1.5 text-[11px] not-italic tracking-[0.05em] text-quiet-tag-foreground">Changed</em>}
+            <span className="type-caption text-detail tracking-[0.05em] text-muted-foreground">{label}</span>
+            {changed && <em className="type-caption tag-slide rounded-[2px] bg-quiet-tag px-1.5 text-badge not-italic tracking-[0.05em] text-quiet-tag-foreground">Changed</em>}
           </span>
-          <b className="block text-[16px] font-semibold leading-snug">{head}</b>
-          {rest.length > 0 && <small className="block text-[14px] leading-snug text-muted-foreground">{rest.join(" · ")}</small>}
+          <b className="block text-body font-semibold leading-snug">{head}</b>
+          {rest.length > 0 && <small className="block text-body-small leading-snug text-muted-foreground">{rest.join(" · ")}</small>}
         </span>
         <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
       </button>
       {changed && onUndo && (
-        <button type="button" data-gallery-undo={data} onClick={onUndo} className="ml-1 min-h-11 px-2 text-[13px] font-semibold underline decoration-1 underline-offset-[3px]">
+        <button type="button" data-gallery-undo={data} onClick={onUndo} className="ml-1 min-h-11 px-2 text-detail font-semibold underline decoration-1 underline-offset-[3px]">
           Undo
         </button>
       )}
@@ -386,15 +386,15 @@ export function StatTable({ rows, title = "Points for each stat", first = 8 }: {
         {shown.map((r) => (
           <div key={r.stat} className="flex min-h-11 items-center gap-3 border-t border-border px-3.5 py-2 first:border-t-0">
             <span className="min-w-0 flex-1">
-              <span className="block text-[15px] leading-snug">{r.label.replace(/^./, (c) => c.toUpperCase())}</span>
-              {r.note && <small className="block text-[13px] leading-snug text-muted-foreground">{r.note}</small>}
+              <span className="block text-row leading-snug">{r.label.replace(/^./, (c) => c.toUpperCase())}</span>
+              {r.note && <small className="block text-detail leading-snug text-muted-foreground">{r.note}</small>}
             </span>
-            {r.points !== null && <b className={`type-num flex-none text-[15px] font-bold tabular-nums ${r.points < 0 ? "text-live" : ""}`}>{num(r.points)}</b>}
+            {r.points !== null && <b className={`type-num flex-none text-row font-bold tabular-nums ${r.points < 0 ? "text-live" : ""}`}>{num(r.points)}</b>}
           </div>
         ))}
       </div>
       {!all && (
-        <button type="button" data-stat-table-all onClick={() => setAll(true)} className={`nd-press mt-1 flex min-h-11 items-center gap-1 text-[14px] font-semibold text-muted-foreground ${FOCUS}`}>
+        <button type="button" data-stat-table-all onClick={() => setAll(true)} className={`nd-press mt-1 flex min-h-11 items-center gap-1 text-body-small font-semibold text-muted-foreground ${FOCUS}`}>
           All {rows.length} stats
           <ChevronDown className="size-4" aria-hidden />
         </button>
@@ -443,12 +443,12 @@ export function StartBar({ line, label, tells, asked, onStart, onAsk, disabled, 
         // a tap reads it all (B3's checks: a long game's sentence took half the screen).
         <Summary text={summary} className={warn ? "mb-1" : "mb-2.5"} />
       ) : (
-        <p className={`truncate text-center text-[14px] text-muted-foreground ${warn && !disabled ? "mb-0.5" : "mb-2"}`} data-gallery-stretch>
+        <p className={`truncate text-center text-body-small text-muted-foreground ${warn && !disabled ? "mb-0.5" : "mb-2"}`} data-gallery-stretch>
           {disabled ?? line}
         </p>
       )}
       {warn && !disabled && (
-        <p data-gallery-start-warn className="mb-1 flex flex-wrap items-center justify-center gap-x-1.5 text-center text-[14px] leading-snug">
+        <p data-gallery-start-warn className="mb-1 flex flex-wrap items-center justify-center gap-x-1.5 text-center text-body-small leading-snug">
           <span>{warn.text}</span>
           {warn.fix && (
             <button type="button" data-gallery-start-fix onClick={warn.fix.onClick} className={`min-h-11 font-semibold underline decoration-1 underline-offset-[3px] ${FOCUS}`}>
@@ -464,14 +464,14 @@ export function StartBar({ line, label, tells, asked, onStart, onAsk, disabled, 
         </button>
       </div>
       {asked ? (
-        <p data-gallery-asked className="mt-2 text-center text-[13px] text-muted-foreground">
+        <p data-gallery-asked className="mt-2 text-center text-detail text-muted-foreground">
           {asked}
         </p>
       ) : (
         <div className={`mt-2 flex items-center gap-3 ${onAsk ? "justify-between" : "justify-center"}`}>
-          <span className="min-w-0 text-[13px] text-muted-foreground">{tells}</span>
+          <span className="min-w-0 text-detail text-muted-foreground">{tells}</span>
           {onAsk && (
-            <button type="button" data-gallery-ask onClick={onAsk} className="nd-press h-11 flex-none rounded-[3px] px-3 text-[14px] font-bold outline-1 -outline-offset-1 outline-input">
+            <button type="button" data-gallery-ask onClick={onAsk} className="nd-press h-11 flex-none rounded-[3px] px-3 text-body-small font-bold outline-1 -outline-offset-1 outline-input">
               Ask the couch first
             </button>
           )}
@@ -499,10 +499,10 @@ export function ChoiceSquare({ c, chosen, onPick }: { c: ChangeState; chosen: bo
       <span className="flex items-start justify-between gap-2">
         <Pictogram id={c.icon} className={`size-8 ${off ? "opacity-55" : ""}`} />
         {chosen && <Check className="size-5" strokeWidth={3} aria-hidden />}
-        {c.coming && !chosen && <span className="type-caption text-[11px] tracking-[0.05em]">Coming</span>}
+        {c.coming && !chosen && <span className="type-caption text-badge tracking-[0.05em]">Coming</span>}
       </span>
-      <b className="mt-3 text-[15px] font-semibold leading-tight">{c.name}</b>
-      <span className={`mt-0.5 text-[14px] leading-snug text-muted-foreground ${off ? "" : "line-clamp-3"}`}>{off ? c.why : c.line}</span>
+      <b className="mt-3 text-row font-semibold leading-tight">{c.name}</b>
+      <span className={`mt-0.5 text-body-small leading-snug text-muted-foreground ${off ? "" : "line-clamp-3"}`}>{off ? c.why : c.line}</span>
     </button>
   );
 }
@@ -519,12 +519,12 @@ export function ControlView({ k, onSet, asked = false }: { k: Control; onSet: (v
     const chosen = opts.find((o) => String(o[0]) === String(value));
     return (
       <div data-control={k.id}>
-        <span className={asked ? "sr-only" : "mb-1.5 block text-[13px] font-semibold"}>{k.label}</span>
+        <span className={asked ? "sr-only" : "mb-1.5 block text-detail font-semibold"}>{k.label}</span>
         <div role="radiogroup" aria-label={k.label} className={`grid gap-1 rounded-[4px] bg-background p-1 ${opts.length === 4 ? "grid-cols-2" : opts.length === 3 ? "grid-cols-3" : "grid-cols-2"}`}>
           {opts.map((o) => {
             const on = String(o[0]) === String(value);
             return (
-              <button key={String(o[0])} type="button" role="radio" aria-checked={on} data-option={String(o[0])} onClick={() => onSet(o[0])} className={`min-h-11 rounded-[3px] px-2 py-1.5 text-[14px] font-semibold leading-tight ${on ? PICKED : "text-foreground"}`}>
+              <button key={String(o[0])} type="button" role="radio" aria-checked={on} data-option={String(o[0])} onClick={() => onSet(o[0])} className={`min-h-11 rounded-[3px] px-2 py-1.5 text-body-small font-semibold leading-tight ${on ? PICKED : "text-foreground"}`}>
                 {o[1]}
               </button>
             );
@@ -538,7 +538,7 @@ export function ControlView({ k, onSet, asked = false }: { k: Control; onSet: (v
             ))}
           </div>
         )}
-        {chosen?.[2] && <p className="mt-1.5 text-[13px] leading-snug text-muted-foreground">{chosen[2]}</p>}
+        {chosen?.[2] && <p className="mt-1.5 text-detail leading-snug text-muted-foreground">{chosen[2]}</p>}
       </div>
     );
   }
@@ -546,15 +546,15 @@ export function ControlView({ k, onSet, asked = false }: { k: Control; onSet: (v
     const known = k.options.some((o) => String(o[0]) === String(value));
     return (
       <div data-control={k.id}>
-        <span className={asked ? "sr-only" : "mb-1.5 block text-[13px] font-semibold"}>{k.label}</span>
+        <span className={asked ? "sr-only" : "mb-1.5 block text-detail font-semibold"}>{k.label}</span>
         <div className="flex flex-wrap gap-2">
           {k.options.map((o) => (
-            <button key={String(o[0])} type="button" aria-pressed={String(o[0]) === String(value)} data-option={String(o[0])} onClick={() => (setOther(null), onSet(o[0]))} className={`inline-flex h-11 items-center rounded-[2px] px-3 text-[14px] font-semibold ${String(o[0]) === String(value) ? PICKED : "bg-background"}`}>
+            <button key={String(o[0])} type="button" aria-pressed={String(o[0]) === String(value)} data-option={String(o[0])} onClick={() => (setOther(null), onSet(o[0]))} className={`inline-flex h-11 items-center rounded-[2px] px-3 text-body-small font-semibold ${String(o[0]) === String(value) ? PICKED : "bg-background"}`}>
               {o[1]}
             </button>
           ))}
           {k.other && (
-            <button type="button" aria-pressed={!known} data-option="other" onClick={() => setOther(known ? "" : String(value))} className={`inline-flex h-11 items-center rounded-[2px] px-3 text-[14px] font-semibold ${!known ? PICKED : "bg-background"}`}>
+            <button type="button" aria-pressed={!known} data-option="other" onClick={() => setOther(known ? "" : String(value))} className={`inline-flex h-11 items-center rounded-[2px] px-3 text-body-small font-semibold ${!known ? PICKED : "bg-background"}`}>
               {!known ? fmtNum(value) : "Other…"}
             </button>
           )}
@@ -567,15 +567,15 @@ export function ControlView({ k, onSet, asked = false }: { k: Control; onSet: (v
               autoFocus
               value={other}
               onChange={(e) => setOther(e.target.value)}
-              className="h-11 w-28 rounded-[4px] border border-input bg-background px-3 text-[16px] outline-none focus:border-chyron-line"
+              className="h-11 w-28 rounded-[4px] border border-input bg-background px-3 text-body outline-none focus:border-chyron-line"
               aria-label={`${k.label}, ${k.other.min} to ${fmtNum(k.other.max)}`}
             />
-            <span className="text-[13px] text-muted-foreground">
+            <span className="text-detail text-muted-foreground">
               {k.other.min} to {fmtNum(k.other.max)}
             </span>
             <button
               type="button"
-              className="ml-auto h-11 rounded-[3px] bg-foreground px-3 text-[14px] font-semibold text-background disabled:opacity-40"
+              className="ml-auto h-11 rounded-[3px] bg-foreground px-3 text-body-small font-semibold text-background disabled:opacity-40"
               disabled={!(Number(other) >= k.other.min && Number(other) <= k.other.max)}
               onClick={() => {
                 onSet(Number(other));
@@ -595,7 +595,7 @@ export function ControlView({ k, onSet, asked = false }: { k: Control; onSet: (v
     return (
       <div data-control={k.id} className="flex items-center justify-between gap-3">
         <span className="min-w-0">
-          <span className={asked ? "sr-only" : "block text-[13px] font-semibold"}>{k.label}</span>
+          <span className={asked ? "sr-only" : "block text-detail font-semibold"}>{k.label}</span>
           <span className="block text-[12px] text-muted-foreground">
             {lo} to {hi}
           </span>
@@ -616,7 +616,7 @@ export function ControlView({ k, onSet, asked = false }: { k: Control; onSet: (v
     const on = !!value;
     return (
       <button type="button" role="switch" aria-checked={on} data-control={k.id} onClick={() => onSet(!on)} className="flex min-h-11 w-full items-center justify-between gap-3 text-left">
-        <span className="text-[13px] font-semibold">{k.label}</span>
+        <span className="text-detail font-semibold">{k.label}</span>
         <i aria-hidden className={`relative h-6 w-10 flex-none rounded-full ${on ? "bg-foreground" : "border border-edge"}`}>
           <i className={`absolute top-[3px] size-[18px] rounded-full transition-transform duration-150 ${on ? "translate-x-[19px] bg-background" : "translate-x-[3px] bg-muted-foreground"}`} />
         </i>
@@ -627,13 +627,13 @@ export function ControlView({ k, onSet, asked = false }: { k: Control; onSet: (v
     const list = Array.isArray(value) ? value.map(String) : [];
     return (
       <div data-control={k.id}>
-        <span className={asked ? "sr-only" : "mb-1.5 block text-[13px] font-semibold"}>{k.label}</span>
+        <span className={asked ? "sr-only" : "mb-1.5 block text-detail font-semibold"}>{k.label}</span>
         {k.options.map((o) => {
           const on = list.includes(String(o[0]));
           return (
             <button key={String(o[0])} type="button" role="checkbox" aria-checked={on} data-option={String(o[0])} onClick={() => onSet(on ? list.filter((x) => x !== String(o[0])) : [...list, String(o[0])])} className="flex min-h-11 w-full items-center gap-3 border-t border-border/70 text-left first-of-type:border-t-0">
               <span className={`grid size-[22px] flex-none place-items-center rounded-[3px] border ${on ? "border-foreground bg-foreground text-background" : "border-edge"}`}>{on && <Check className="size-4" strokeWidth={3} aria-hidden />}</span>
-              <span className="text-[14px]">{o[1]}</span>
+              <span className="text-body-small">{o[1]}</span>
             </button>
           );
         })}
@@ -643,8 +643,8 @@ export function ControlView({ k, onSet, asked = false }: { k: Control; onSet: (v
   if (k.kind === "text") {
     return (
       <label data-control={k.id} className="block">
-        <span className={asked ? "sr-only" : "mb-1.5 block text-[13px] font-semibold"}>{k.label}</span>
-        <input defaultValue={value == null ? "" : String(value)} maxLength={k.max} onBlur={(e) => onSet(e.target.value || null)} className="h-11 w-full rounded-[4px] border border-input bg-background px-3 text-[16px] outline-none focus:border-chyron-line" />
+        <span className={asked ? "sr-only" : "mb-1.5 block text-detail font-semibold"}>{k.label}</span>
+        <input defaultValue={value == null ? "" : String(value)} maxLength={k.max} onBlur={(e) => onSet(e.target.value || null)} className="h-11 w-full rounded-[4px] border border-input bg-background px-3 text-body outline-none focus:border-chyron-line" />
         <span className="mt-1 block text-[12px] text-muted-foreground">Up to {k.max} letters</span>
       </label>
     );
@@ -665,7 +665,7 @@ export function Controls({ controls, onSet }: { controls: Control[]; onSet: (id:
       ))}
       {rest.length > 0 && (
         <>
-          <button type="button" data-gallery-more-options onClick={() => setMore(!more)} className="flex items-center gap-1 text-[13px] font-semibold text-muted-foreground">
+          <button type="button" data-gallery-more-options onClick={() => setMore(!more)} className="flex items-center gap-1 text-detail font-semibold text-muted-foreground">
             More options <ChevronDown className={`size-4 transition-transform ${more ? "rotate-180" : ""}`} aria-hidden />
           </button>
           {more && rest.map((k) => <ControlView key={k.id} k={k} onSet={(v) => onSet(k.id, v)} />)}

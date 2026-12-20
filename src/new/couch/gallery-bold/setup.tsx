@@ -31,7 +31,7 @@ export function PartLabel({ children, aside }: { children: ReactNode; aside?: Re
   return (
     <div className="mb-2 flex items-baseline justify-between gap-3">
       <span className="text-[12.5px] font-extrabold uppercase tracking-[0.1em] text-muted-foreground">{children}</span>
-      {aside && <em className="text-[13px] font-semibold not-italic text-muted-foreground">{aside}</em>}
+      {aside && <em className="text-detail font-semibold not-italic text-muted-foreground">{aside}</em>}
     </div>
   );
 }
@@ -57,9 +57,9 @@ export function Row({ label, sub, value, open, go, onClick, data, changed, onUnd
       <span className="min-w-0 shrink">
         <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[15.5px] font-bold leading-snug">
           {label}
-          {changed && <em className="type-caption tag-slide rounded-[2px] bg-quiet-tag px-1.5 text-[11px] not-italic tracking-[0.05em] text-quiet-tag-foreground">Changed</em>}
+          {changed && <em className="type-caption tag-slide rounded-[2px] bg-quiet-tag px-1.5 text-badge not-italic tracking-[0.05em] text-quiet-tag-foreground">Changed</em>}
         </span>
-        {sub && <span className="mt-px block text-[13px] font-medium leading-snug text-muted-foreground">{sub}</span>}
+        {sub && <span className="mt-px block text-detail font-medium leading-snug text-muted-foreground">{sub}</span>}
       </span>
       <span className={`ml-auto flex items-center gap-1 text-right font-bold leading-snug ${plain ? "min-w-0 max-w-[62%]" : "flex-none"}`}>
         {value != null && (plain ? <span className="min-w-0">{value}</span> : value)}
@@ -80,7 +80,7 @@ export function Row({ label, sub, value, open, go, onClick, data, changed, onUnd
         {inner}
       </button>
       {changed && onUndo && (
-        <button type="button" data-setup-undo={data} onClick={onUndo} className={`-ml-1 flex-none pr-3.5 text-[13px] font-semibold underline decoration-1 underline-offset-[3px] ${FOCUS}`}>
+        <button type="button" data-setup-undo={data} onClick={onUndo} className={`-ml-1 flex-none pr-3.5 text-detail font-semibold underline decoration-1 underline-offset-[3px] ${FOCUS}`}>
           Undo
         </button>
       )}
@@ -125,7 +125,7 @@ export function Stepper({ value, onSet, step = 1, min = 0.5, max = 9999.5, unit,
         <b aria-live="polite" className="type-caption text-[34px] leading-none tabular-nums">
           {fmt(value)}
         </b>
-        {unit && <span className="text-[14px] font-bold text-muted-foreground">{unit}</span>}
+        {unit && <span className="text-body-small font-bold text-muted-foreground">{unit}</span>}
       </span>
       <button type="button" aria-label={`Raise: ${label}`} disabled={value + step > max} onClick={() => onSet(Math.min(max, value + step))} className={`grid size-11 place-items-center rounded-[10px] outline-[1.5px] -outline-offset-[1.5px] outline-edge disabled:opacity-35 ${FOCUS}`}>
         <Plus className="size-4" aria-hidden />
@@ -144,7 +144,7 @@ export function Pick({ items, value, onPick, label, data }: { items: { id: strin
           <button key={it.id} type="button" role="radio" aria-checked={on} data-option={it.id} onClick={() => onPick(it.id)} className={`flex min-h-[50px] w-full items-center gap-2.5 px-3 py-1.5 text-left ${FOCUS} ${on ? "bg-foreground/[0.1]" : ""}`}>
             <span aria-hidden className={`size-5 flex-none rounded-full ${on ? "shadow-[inset_0_0_0_6px_var(--color-foreground)]" : "shadow-[inset_0_0_0_2px_var(--color-edge)]"}`} />
             <b className="min-w-0 font-bold leading-snug">{it.name}</b>
-            {it.aside && <small className="ml-auto max-w-[36%] flex-none pl-2 text-right text-[13px] leading-snug text-muted-foreground">{it.aside}</small>}
+            {it.aside && <small className="ml-auto max-w-[36%] flex-none pl-2 text-right text-detail leading-snug text-muted-foreground">{it.aside}</small>}
           </button>
         );
       })}
@@ -183,7 +183,7 @@ function TypeIn({ placeholder, initial, onUse, data, label }: { placeholder: str
         className="min-h-11 min-w-0 flex-1 resize-none bg-transparent py-2.5 text-[15.5px] leading-snug outline-none [field-sizing:content] placeholder:text-muted-foreground"
       />
       {ok && (
-        <button type="submit" className={`nd-press h-9 flex-none rounded-[9px] px-3 text-[14px] font-extrabold ${PICKED} ${FOCUS}`}>
+        <button type="submit" className={`nd-press h-9 flex-none rounded-[9px] px-3 text-body-small font-extrabold ${PICKED} ${FOCUS}`}>
           Use it
         </button>
       )}
@@ -196,7 +196,7 @@ function TypeIn({ placeholder, initial, onUse, data, label }: { placeholder: str
 /** A question's kind, as the sheet names it with its icon (decision 18): the word comes first in its line so the icon is learned. */
 export function kindOfQuestion(q: Q): { word: string; icon: ReactNode } {
   const st = (q.settle ?? {}) as { take?: string; by?: string };
-  const glyph = (t: string) => <b className="type-caption text-[15px] leading-none tracking-[0.02em]">{t}</b>;
+  const glyph = (t: string) => <b className="type-caption text-row leading-none tracking-[0.02em]">{t}</b>;
   if (q.own && q.answer === "choice") return { word: "Your answers", icon: glyph("A/B") };
   if (q.answer === "person") return st.take === "most" ? { word: "Who does it most", icon: <Trophy className="size-5" aria-hidden /> } : { word: "Who", icon: <User className="size-5" aria-hidden /> };
   if (q.answer === "yesNo") return { word: "Yes or no", icon: glyph("Y/N") };
@@ -235,7 +235,7 @@ export function SettleLine({ by, lead, rest, alt, onAlt, data }: { by: "research
         <b className="font-bold">{lead}</b>
         {rest}
         {alt && onAlt && (
-          <button type="button" data-settle-alt onClick={onAlt} className={`mt-1.5 block min-h-8 text-left text-[14px] text-muted-foreground underline decoration-edge decoration-1 underline-offset-[3px] ${FOCUS}`}>
+          <button type="button" data-settle-alt onClick={onAlt} className={`mt-1.5 block min-h-8 text-left text-body-small text-muted-foreground underline decoration-edge decoration-1 underline-offset-[3px] ${FOCUS}`}>
             {alt}
           </button>
         )}
@@ -290,14 +290,14 @@ export function LastFive({ counts, line, input, label }: { counts: { ep: number;
       <div role="img" aria-label={`${last.map((c) => `${c.tag ? `Against ${c.tag}` : epOf(input, c.ep)} ${c.n}`).join(", ")}; the line ${line}`} className="relative flex h-[100px] items-end gap-1.5 pr-11">
         {last.map((c) => (
           <div key={c.ep} className="flex h-full min-w-0 flex-1 flex-col justify-end gap-1">
-            <i style={{ height: h(c.n) }} className={`relative z-[1] flex w-full justify-center rounded-t-[5px] pt-1 text-[13px] font-extrabold not-italic tabular-nums transition-[height] duration-300 ${c.n > line ? "bg-foreground/[0.42] text-foreground" : "bg-foreground/[0.08] text-muted-foreground"}`}>
+            <i style={{ height: h(c.n) }} className={`relative z-[1] flex w-full justify-center rounded-t-[5px] pt-1 text-detail font-extrabold not-italic tabular-nums transition-[height] duration-300 ${c.n > line ? "bg-foreground/[0.42] text-foreground" : "bg-foreground/[0.08] text-muted-foreground"}`}>
               {c.n}
             </i>
             <small className="h-4 text-center text-[11.5px] font-bold text-muted-foreground">{c.tag ?? epOf(input, c.ep, "tag")}</small>
           </div>
         ))}
         <div aria-hidden className="absolute left-0 right-11 z-0 border-t-2 border-dashed border-foreground/70 transition-[bottom] duration-300" style={{ bottom: 20 + h(line) }}>
-          <span className="absolute -right-11 -top-[10px] w-10 text-right text-[13px] font-extrabold leading-[18px] tabular-nums">{line}</span>
+          <span className="absolute -right-11 -top-[10px] w-10 text-right text-detail font-extrabold leading-[18px] tabular-nums">{line}</span>
         </div>
       </div>
     </div>
@@ -512,7 +512,7 @@ export function QuestionSetup(p: QuestionSetupProps) {
                 />
               )}
               {momentItems.length > 6 && (
-                <button type="button" data-setup-more-moments onClick={() => setAllMoments(!allMoments)} className={`flex min-h-11 w-full items-center gap-1 border-t border-border/70 px-3 text-[14px] font-semibold text-muted-foreground ${FOCUS}`}>
+                <button type="button" data-setup-more-moments onClick={() => setAllMoments(!allMoments)} className={`flex min-h-11 w-full items-center gap-1 border-t border-border/70 px-3 text-body-small font-semibold text-muted-foreground ${FOCUS}`}>
                   {allMoments ? "Fewer" : `${momentItems.length - 6} more of ${input.show}'s moments`}
                   <ChevronDown className={`size-4 transition-transform ${allMoments ? "rotate-180" : ""}`} aria-hidden />
                 </button>
@@ -529,12 +529,12 @@ export function QuestionSetup(p: QuestionSetupProps) {
             <Pick data="about" label="About" value={String(about.value ?? "all")} items={aboutItems} onPick={(id) => set("about", id)} />
             {people.length > 0 && (
               <>
-                <p className="mb-2 mt-3 text-[13px] font-semibold text-muted-foreground">Or one of them</p>
+                <p className="mb-2 mt-3 text-detail font-semibold text-muted-foreground">Or one of them</p>
                 <div className="flex flex-wrap gap-1.5">
                   {people.map((o) => {
                     const on = String(o[0]) === String(about.value);
                     return (
-                      <button key={String(o[0])} type="button" aria-pressed={on} data-option={String(o[0])} onClick={() => set("about", o[0])} className={`inline-flex min-h-10 items-center rounded-full px-3 text-[14px] font-semibold ${FOCUS} ${on ? PICKED : "bg-background"}`}>
+                      <button key={String(o[0])} type="button" aria-pressed={on} data-option={String(o[0])} onClick={() => set("about", o[0])} className={`inline-flex min-h-10 items-center rounded-full px-3 text-body-small font-semibold ${FOCUS} ${on ? PICKED : "bg-background"}`}>
                         {o[1]}
                       </button>
                     );
@@ -584,12 +584,12 @@ function AskedEpisodes({ episodes, more, each, input }: { episodes: number[]; mo
         {shown.map((e, i) => {
           const lit = each || i === 0;
           return (
-            <span key={e} className={`type-caption grid h-8 min-w-9 flex-1 place-items-center rounded-[7px] text-[15px] tabular-nums ${lit ? "bg-foreground/[0.28] text-foreground" : "bg-foreground/[0.06] text-muted-foreground"}`}>
+            <span key={e} className={`type-caption grid h-8 min-w-9 flex-1 place-items-center rounded-[7px] text-row tabular-nums ${lit ? "bg-foreground/[0.28] text-foreground" : "bg-foreground/[0.06] text-muted-foreground"}`}>
               {e}
             </span>
           );
         })}
-        {more && <span className={`type-caption grid h-8 flex-[2] place-items-center rounded-[7px] px-2 text-[15px] ${each ? "bg-foreground/[0.28] text-foreground" : "bg-foreground/[0.06] text-muted-foreground"}`}>Finale</span>}
+        {more && <span className={`type-caption grid h-8 flex-[2] place-items-center rounded-[7px] px-2 text-row ${each ? "bg-foreground/[0.28] text-foreground" : "bg-foreground/[0.06] text-muted-foreground"}`}>Finale</span>}
       </div>
       <p className="mt-2 text-[13.5px] text-muted-foreground">{each ? (more ? `Asked before each ${input.ep}, ${epOf(input, episodes[0])} to the finale` : `Asked before each of ${episodes.length} ${input.eps}`) : `Asked once, before ${epOf(input, episodes[0])}; settled when it's known`}</p>
     </div>
@@ -612,7 +612,7 @@ export function QuestionList({ asks, input, onOpen, staked, skip }: { asks: Q[];
               {kk.icon}
             </span>
             <span className="min-w-0 flex-1">
-              <b className="block text-[16px] font-bold leading-snug">{say(String(q.ask ?? ""), input.nouns, true)}</b>
+              <b className="block text-body font-bold leading-snug">{say(String(q.ask ?? ""), input.nouns, true)}</b>
               <small className="mt-0.5 block text-[13.5px] leading-snug text-muted-foreground">
                 <b className="font-bold text-foreground">{kk.word}</b> · {q.asked === "each" ? `each ${input.ep}` : "once"} · {staked && !Number(q.points) ? "staked" : `${Number(q.points ?? 0)} ${Number(q.points) === 1 ? "point" : "points"}`}
                 {couch ? " · the couch settles it" : ""}
@@ -670,7 +670,7 @@ export function AddQuestionBody({ gm, input, people, onOwn, onKind }: { gm: GM; 
             <span className="flex">
               {people.slice(0, 2).map((x, i) => (
                 <span key={x.name} className={`relative size-[34px] overflow-hidden rounded-full ${LIFTED} shadow-[0_0_0_2px_var(--color-secondary)] ${i ? "-ml-1.5" : ""}`}>
-                  <Face src={x.photo} name={x.name} loading="lazy" className="size-full object-cover object-[50%_18%] text-[13px]" />
+                  <Face src={x.photo} name={x.name} loading="lazy" className="size-full object-cover object-[50%_18%] text-detail" />
                 </span>
               ))}
             </span>
@@ -706,7 +706,7 @@ export function AddQuestionBody({ gm, input, people, onOwn, onKind }: { gm: GM; 
         className={`flex h-[52px] items-center gap-2.5 rounded-[12px] pl-3.5 pr-2 outline-[1.5px] -outline-offset-[1.5px] ${w ? "outline-foreground" : "outline-edge/70 focus-within:outline-foreground"}`}
       >
         <Plus className="size-5 flex-none text-muted-foreground" aria-hidden />
-        <input data-setup-own-q value={w} onChange={(e) => setW(e.target.value)} placeholder="Write your own question" aria-label="Write your own question" maxLength={199} enterKeyHint="next" className="h-full min-w-0 flex-1 bg-transparent text-[16px] outline-none placeholder:text-muted-foreground" />
+        <input data-setup-own-q value={w} onChange={(e) => setW(e.target.value)} placeholder="Write your own question" aria-label="Write your own question" maxLength={199} enterKeyHint="next" className="h-full min-w-0 flex-1 bg-transparent text-body outline-none placeholder:text-muted-foreground" />
         {ok && (
           <button type="submit" data-setup-own-next className={`nd-press h-[38px] flex-none rounded-[9px] px-3.5 text-[14.5px] font-extrabold ${PICKED} ${FOCUS}`}>
             Next
@@ -747,7 +747,7 @@ export function AddQuestionBody({ gm, input, people, onOwn, onKind }: { gm: GM; 
                       </span>
                       <span className="min-w-0 flex-1">
                         <b className="block font-bold leading-snug">{kd.name}</b>
-                        <small className="block text-[13px] text-muted-foreground">{kk.word} · {kd.asked === "each" ? `each ${input.ep}` : "once"}</small>
+                        <small className="block text-detail text-muted-foreground">{kk.word} · {kd.asked === "each" ? `each ${input.ep}` : "once"}</small>
                       </span>
                       <Plus className="size-4 flex-none text-muted-foreground" aria-hidden />
                     </button>
@@ -831,7 +831,7 @@ export function OwnQuestionBody({ draft, setDraft, input, alone, why }: { draft:
     <div data-setup-own className="flex flex-col">
       <PartLabel>The question</PartLabel>
       <label className={`flex h-[52px] items-center rounded-[12px] px-3.5 outline-[1.5px] -outline-offset-[1.5px] ${draft.words ? "outline-foreground" : "outline-edge/70 focus-within:outline-foreground"}`}>
-        <input data-setup-own-text value={draft.words} onChange={(e) => set({ words: e.target.value })} placeholder={input.sport ? "Does a fan run onto the field?" : "Does someone cry?"} aria-label="Your question" maxLength={199} className="h-full min-w-0 flex-1 bg-transparent text-[16px] outline-none placeholder:text-muted-foreground" />
+        <input data-setup-own-text value={draft.words} onChange={(e) => set({ words: e.target.value })} placeholder={input.sport ? "Does a fan run onto the field?" : "Does someone cry?"} aria-label="Your question" maxLength={199} className="h-full min-w-0 flex-1 bg-transparent text-body outline-none placeholder:text-muted-foreground" />
       </label>
       <div className="mt-[22px]">
         <PartLabel>Answered with</PartLabel>
@@ -855,7 +855,7 @@ export function OwnQuestionBody({ draft, setDraft, input, alone, why }: { draft:
           <Group data="own-answers" className="mt-2.5">
             {draft.options.map((o, i) => (
               <div key={i} className="flex min-h-[50px] items-center gap-2 px-3.5">
-                <span className="type-caption w-5 flex-none text-[15px] text-muted-foreground">{String.fromCharCode(65 + i)}</span>
+                <span className="type-caption w-5 flex-none text-row text-muted-foreground">{String.fromCharCode(65 + i)}</span>
                 <input data-setup-own-option={i} value={o} onChange={(e) => set({ options: draft.options.map((x, j) => (j === i ? e.target.value : x)) })} placeholder={i === 0 ? "Under 45 minutes" : i === 1 ? "Over 45 minutes" : "Another answer"} aria-label={`Answer ${i + 1}`} maxLength={60} className="h-11 min-w-0 flex-1 bg-transparent text-[15.5px] outline-none placeholder:text-muted-foreground" />
                 {draft.options.length > 2 && (
                   <button type="button" aria-label={`Take off answer ${i + 1}`} onClick={() => set({ options: draft.options.filter((_, j) => j !== i) })} className={`grid size-9 flex-none place-items-center text-muted-foreground ${FOCUS}`}>
@@ -910,7 +910,7 @@ export function OwnQuestionBody({ draft, setDraft, input, alone, why }: { draft:
         <Row control data="own-asked" label="Asked" value={<span className="block w-[228px]"><Seg data="own-asked" label="Asked" options={[["each", `Each ${input.ep}`], ["once", "Once"]]} value={draft.asked} onPick={(v) => set({ asked: v as OwnDraft["asked"] })} /></span>} />
         <Row control data="own-worth" label="Worth" value={<Stepper data="own-worth" label="Worth" value={draft.points} min={1} max={10} unit={draft.points === 1 ? "point" : "points"} onSet={(v) => set({ points: Math.round(v) })} />} />
       </Group>
-      {why && draft.words.trim().length >= 3 && <p data-setup-own-why className="mt-2.5 text-[14px] text-muted-foreground">{why}</p>}
+      {why && draft.words.trim().length >= 3 && <p data-setup-own-why className="mt-2.5 text-body-small text-muted-foreground">{why}</p>}
     </div>
   );
 }

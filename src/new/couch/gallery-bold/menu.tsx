@@ -55,7 +55,7 @@ export function SayIt({ value, onChange, onGo, tries, placeholder, label, fieldR
           enterKeyHint="go"
           placeholder={placeholder}
           aria-label={label}
-          className="h-full min-w-0 flex-1 bg-transparent text-[16px] outline-none placeholder:text-muted-foreground"
+          className="h-full min-w-0 flex-1 bg-transparent text-body outline-none placeholder:text-muted-foreground"
         />
         {on && (
           <>
@@ -72,7 +72,7 @@ export function SayIt({ value, onChange, onGo, tries, placeholder, label, fieldR
         <div className="-mx-4 mt-2 flex gap-1.5 overflow-x-auto px-4 [scrollbar-width:none]" data-gallery-tries>
           <span className="flex-none self-center pr-0.5 text-[13.5px] text-muted-foreground">Try</span>
           {tries.map((t) => (
-            <button key={t} type="button" data-gallery-try onClick={() => onChange(t)} className={`nd-press flex h-[34px] flex-none items-center whitespace-nowrap rounded-full bg-secondary px-3 text-[14px] font-semibold text-foreground/85 ${FOCUS}`}>
+            <button key={t} type="button" data-gallery-try onClick={() => onChange(t)} className={`nd-press flex h-[34px] flex-none items-center whitespace-nowrap rounded-full bg-secondary px-3 text-body-small font-semibold text-foreground/85 ${FOCUS}`}>
               {t}
             </button>
           ))}
@@ -126,7 +126,7 @@ export function MenuChips({ chips, value, onPick }: { chips: { id: string; name:
             aria-selected={on}
             data-gallery-chip={c.id}
             onClick={() => onPick(c.id)}
-            className={`nd-press flex h-[42px] flex-none items-center gap-1.5 whitespace-nowrap rounded-full px-4 text-[15px] font-bold ${FOCUS} ${on ? PICKED : "outline-[1.5px] -outline-offset-[1.5px] outline-edge/70"}`}
+            className={`nd-press flex h-[42px] flex-none items-center gap-1.5 whitespace-nowrap rounded-full px-4 text-row font-bold ${FOCUS} ${on ? PICKED : "outline-[1.5px] -outline-offset-[1.5px] outline-edge/70"}`}
           >
             {c.name}
             {c.n != null && <small className="text-[13.5px] font-semibold text-muted-foreground">{c.n}</small>}
@@ -141,7 +141,7 @@ export function MenuChips({ chips, value, onPick }: { chips: { id: string; name:
 
 /** A value a tap can change, drawn on the square (the whole square opens the game, where it changes). */
 export const Slot = ({ children, big = false }: { children: ReactNode; big?: boolean }) => (
-  <span className={`inline-flex flex-none items-center gap-0.5 whitespace-nowrap rounded-[8px] bg-foreground/[0.08] font-extrabold ${big ? "h-[52px] pl-3 pr-2 text-[30px] tabular-nums [font-stretch:62%]" : "h-[30px] pl-[9px] pr-1.5 text-[14px]"}`}>
+  <span className={`inline-flex flex-none items-center gap-0.5 whitespace-nowrap rounded-[8px] bg-foreground/[0.08] font-extrabold ${big ? "h-[52px] pl-3 pr-2 text-[30px] tabular-nums [font-stretch:62%]" : "h-[30px] pl-[9px] pr-1.5 text-body-small"}`}>
     {children}
     <ChevronDown className={`${big ? "size-4" : "size-[15px]"} text-muted-foreground`} aria-hidden />
   </span>
@@ -151,7 +151,7 @@ const Faces = ({ people }: { people: { name: string; photo: string | null }[] })
   <span className="flex" aria-hidden>
     {people.map((p, i) => (
       <span key={p.name} className={`relative size-[34px] flex-none overflow-hidden rounded-full bg-foreground/[0.08] shadow-[0_0_0_2px_var(--color-secondary)] ${i ? "-ml-1.5" : ""}`}>
-        <Face src={p.photo} name={p.name} loading="lazy" className="size-full object-cover object-[50%_18%] text-[13px]" />
+        <Face src={p.photo} name={p.name} loading="lazy" className="size-full object-cover object-[50%_18%] text-detail" />
       </span>
     ))}
   </span>
@@ -186,8 +186,8 @@ const Blocks = ({ words }: { words: string[] }) => (
 const QLines = ({ asks }: { asks: string[] }) => (
   <span className="flex min-w-0 flex-col gap-0.5" aria-hidden>
     {asks.slice(0, 3).map((a, i) => (
-      <span key={i} className="flex h-[22px] min-w-0 items-center gap-[7px] text-[13px] font-semibold text-muted-foreground">
-        <b className="grid size-[22px] flex-none place-items-center rounded-[6px] bg-foreground/[0.08] text-[13px] text-foreground">?</b>
+      <span key={i} className="flex h-[22px] min-w-0 items-center gap-[7px] text-detail font-semibold text-muted-foreground">
+        <b className="grid size-[22px] flex-none place-items-center rounded-[6px] bg-foreground/[0.08] text-detail text-foreground">?</b>
         <span className="truncate">{a.replace(/\?$/, "")}</span>
       </span>
     ))}
@@ -590,7 +590,7 @@ export function MenuBody(p: MenuProps) {
         ) : chip === "saved" ? (
           <>
             {!p.saved.length && (
-              <p data-gallery-saved-hint className="col-span-2 pb-1 text-[14px] leading-snug text-muted-foreground">
+              <p data-gallery-saved-hint className="col-span-2 pb-1 text-body-small leading-snug text-muted-foreground">
                 Tap the heart beside Start on any game to keep it here.{p.community.length ? ` Below, games made for ${input.label}.` : ""}
               </p>
             )}
@@ -598,7 +598,7 @@ export function MenuBody(p: MenuProps) {
               <MenuSquare key={r.s.key} id={r.base?.id ?? r.s.key} name={r.s.name} d={{ art: <Pictogram id={sport && r.base ? sportIcon(r.base.id) : r.base?.id ?? "sheet"} className="size-10" />, line: r.why ?? r.line, slots: [] }} onOpen={() => p.onSaved(r)} />
             ))}
             {p.community.map((c) => (
-              <MenuSquare key={`c${c.i}`} id={c.base?.id ?? `c${c.i}`} name={c.name} d={{ art: <Pictogram id={c.base?.id ?? "sheet"} className="size-10" />, line: c.hook || `Made for ${input.label}`, slots: c.badge ? [<span key="b" className="inline-flex h-[30px] items-center rounded-[8px] bg-foreground/[0.08] px-[9px] text-[14px] font-extrabold">{c.badge}</span>] : [] }} onOpen={() => p.onCommunity(c.i)} />
+              <MenuSquare key={`c${c.i}`} id={c.base?.id ?? `c${c.i}`} name={c.name} d={{ art: <Pictogram id={c.base?.id ?? "sheet"} className="size-10" />, line: c.hook || `Made for ${input.label}`, slots: c.badge ? [<span key="b" className="inline-flex h-[30px] items-center rounded-[8px] bg-foreground/[0.08] px-[9px] text-body-small font-extrabold">{c.badge}</span>] : [] }} onOpen={() => p.onCommunity(c.i)} />
             ))}
           </>
         ) : (
@@ -673,7 +673,7 @@ export function EveryBody(p: EveryProps) {
     <div data-gallery-every-list className="flex flex-col">
       <label className="flex h-[52px] items-center gap-2.5 rounded-[12px] px-3.5 outline-[1.5px] -outline-offset-[1.5px] outline-edge/70 focus-within:outline-foreground">
         <Sparkles className="size-5 flex-none text-muted-foreground" aria-hidden />
-        <input data-gallery-find value={p.q} onChange={(e) => p.setQ(e.target.value)} placeholder={sport ? "Find a game: pick'em, draft, props…" : "Find a game: lives, draft, bets…"} aria-label="Find a kind of game" className="h-full min-w-0 flex-1 bg-transparent text-[16px] outline-none placeholder:text-muted-foreground" />
+        <input data-gallery-find value={p.q} onChange={(e) => p.setQ(e.target.value)} placeholder={sport ? "Find a game: pick'em, draft, props…" : "Find a game: lives, draft, bets…"} aria-label="Find a kind of game" className="h-full min-w-0 flex-1 bg-transparent text-body outline-none placeholder:text-muted-foreground" />
         {p.q && (
           <button type="button" onClick={() => p.setQ("")} aria-label="Clear" className="grid size-9 flex-none place-items-center text-muted-foreground">
             <X className="size-4" aria-hidden />
@@ -682,12 +682,12 @@ export function EveryBody(p: EveryProps) {
       </label>
       {found && !shownCats.length && (
         <div data-gallery-every-none className="mt-5 flex flex-col gap-2">
-          <p className="text-[15px] text-muted-foreground">No kind of game by that name.</p>
+          <p className="text-row text-muted-foreground">No kind of game by that name.</p>
           <button type="button" data-gallery-every-say onClick={() => p.onSay(p.q)} className={`nd-press flex min-h-[56px] items-center gap-3 rounded-[12px] bg-secondary px-3.5 text-left ${FOCUS}`}>
             <Sparkles className="size-5 flex-none" aria-hidden />
             <span className="min-w-0 flex-1">
-              <b className="block text-[15px] font-bold">Say it instead</b>
-              <small className="block truncate text-[13px] text-muted-foreground">&ldquo;{p.q.trim()}&rdquo;: our AI sets it up</small>
+              <b className="block text-row font-bold">Say it instead</b>
+              <small className="block truncate text-detail text-muted-foreground">&ldquo;{p.q.trim()}&rdquo;: our AI sets it up</small>
             </span>
             <ChevronRight className="size-5 text-muted-foreground" aria-hidden />
           </button>
@@ -698,7 +698,7 @@ export function EveryBody(p: EveryProps) {
         const shown = open ? c.bases : c.bases.slice(0, PER);
         return (
           <section key={c.id} aria-labelledby={`every-${c.id}`} data-gallery-every-cat={c.id} className="mt-6">
-            <h3 id={`every-${c.id}`} className="mb-2.5 flex items-baseline justify-between text-[13px] font-extrabold uppercase tracking-[0.12em] text-muted-foreground">
+            <h3 id={`every-${c.id}`} className="mb-2.5 flex items-baseline justify-between text-detail font-extrabold uppercase tracking-[0.12em] text-muted-foreground">
               {c.name}
               <span className="tabular-nums tracking-normal">{c.bases.length}</span>
             </h3>
@@ -740,8 +740,8 @@ export function EveryBody(p: EveryProps) {
             <Shuffle className="size-5" aria-hidden />
           </span>
           <span className="min-w-0 flex-1">
-            <b className="block text-[15px] font-bold">Surprise me</b>
-            <small className="block text-[13px] text-muted-foreground">A game picked at random; change anything after</small>
+            <b className="block text-row font-bold">Surprise me</b>
+            <small className="block text-detail text-muted-foreground">A game picked at random; change anything after</small>
           </span>
           <ChevronRight className="size-5 text-muted-foreground" aria-hidden />
         </button>

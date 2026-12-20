@@ -139,8 +139,8 @@ function SwitchSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (o: 
             <div className="flex items-center gap-3">
               <FaceStack people={couch.members} />
               <span className="min-w-0 flex-1">
-                <b className="block truncate text-[16px] font-semibold">{couch.name}</b>
-                <small className="block truncate text-[13px] text-muted-foreground">
+                <b className="block truncate text-body font-semibold">{couch.name}</b>
+                <small className="block truncate text-detail text-muted-foreground">
                   {couch.members.length} {couch.members.length === 1 ? "person" : "people"}
                   {couch.yourRole === "owner" ? " · you own it" : ""}
                 </small>
@@ -151,7 +151,7 @@ function SwitchSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (o: 
               type="button"
               data-couch-settings
               onClick={() => openCouchSheet({ kind: "details", couchId: couch.id })}
-              className="nd-press mt-2 flex h-11 w-full items-center justify-between rounded-[3px] bg-card px-3 text-[15px] font-semibold outline-1 -outline-offset-1 outline-edge"
+              className="nd-press mt-2 flex h-11 w-full items-center justify-between rounded-[3px] bg-card px-3 text-row font-semibold outline-1 -outline-offset-1 outline-edge"
             >
               Couch settings
               <ChevronRight className="size-5 text-muted-foreground" aria-hidden />
@@ -176,8 +176,8 @@ function SwitchSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (o: 
             >
               <FaceStack people={c.members} />
               <span className="min-w-0 flex-1">
-                <b className="block truncate text-[16px] font-semibold">{c.name}</b>
-                <small className="block truncate text-[13px] text-muted-foreground">{couchLine(c)}</small>
+                <b className="block truncate text-body font-semibold">{c.name}</b>
+                <small className="block truncate text-detail text-muted-foreground">{couchLine(c)}</small>
               </span>
               <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
             </button>
@@ -261,7 +261,7 @@ function InviteSheet({ couchId, show, onOpenChange }: { couchId: string | null; 
       subtitle={show ? `They join ${couch?.name ?? "the couch"} too` : "Anyone with the code joins the couch"}
     >
       <InviteCode code={code} couchName={couch?.name ?? "the couch"} />
-      <p className="mt-3 text-[13px] leading-snug text-muted-foreground">
+      <p className="mt-3 text-detail leading-snug text-muted-foreground">
         {couch ? `${couch.members.length} on the couch so far. ` : ""}Each game decides who can play: open to everyone on the couch, or ask first.
       </p>
     </Sheet>
@@ -311,21 +311,21 @@ function DetailsSheet({ couchId, onOpenChange }: { couchId: string | null; onOpe
                 data-member={m.name}
               >
                 <Avatar id={m.userId} name={m.name} size={52} />
-                <span className="w-full truncate text-[13px]">{m.name}</span>
-                {m.role === "owner" && <small className="-mt-1 text-[11px] text-muted-foreground">Runs it</small>}
+                <span className="w-full truncate text-detail">{m.name}</span>
+                {m.role === "owner" && <small className="-mt-1 text-badge text-muted-foreground">Runs it</small>}
               </button>
             ))}
             <button type="button" data-invite-tile onClick={() => openCouchSheet({ kind: "invite", couchId: couch.id })} className="flex flex-col items-center gap-1 text-center">
               <span className="grid size-[52px] place-items-center rounded-[3px] outline-[1.5px] -outline-offset-[1.5px] outline-dashed outline-input">
                 <Plus className="size-5" aria-hidden />
               </span>
-              <span className="text-[13px]">Invite</span>
+              <span className="text-detail">Invite</span>
             </button>
           </div>
           <p className="type-label mb-2 mt-5 text-muted-foreground">Your invite code</p>
           <InviteCode code={code} couchName={couch.name} />
           {renewing === "ask" ? (
-            <div data-new-code="ask" className="mt-2 rounded-[3px] bg-background p-3 text-[13px] leading-snug">
+            <div data-new-code="ask" className="mt-2 rounded-[3px] bg-background p-3 text-detail leading-snug">
               {code} stops working, and anyone you sent it to needs the new one. Everyone already on the couch stays.
               <div className="mt-2.5 flex gap-2">
                 <Btn className="h-11 flex-1" onClick={() => setRenewing(null)}>
@@ -342,7 +342,7 @@ function DetailsSheet({ couchId, onOpenChange }: { couchId: string | null; onOpe
               data-new-code
               disabled={!code || renewing === "busy"}
               onClick={() => setRenewing("ask")}
-              className="mt-1.5 flex h-11 items-center gap-2 text-[14px] font-semibold text-muted-foreground disabled:opacity-50"
+              className="mt-1.5 flex h-11 items-center gap-2 text-body-small font-semibold text-muted-foreground disabled:opacity-50"
             >
               <RefreshCw className="size-4" aria-hidden />
               {renewing === "busy" ? "Making one…" : "Get a new code"}
@@ -363,7 +363,7 @@ function DetailsSheet({ couchId, onOpenChange }: { couchId: string | null; onOpe
                     <li key={s.seasonId} className="relative pb-3.5 last:pb-1">
                       <i className={`absolute -left-[29px] top-1 size-4 rounded-full border-2 ${now ? "border-foreground bg-foreground" : "border-input bg-card"}`} aria-hidden />
                       <b className="type-head block">{s.label}</b>
-                      <small className="block text-[13px] text-muted-foreground">
+                      <small className="block text-detail text-muted-foreground">
                         {now ? (s.status === "upcoming" ? "Coming up" : "Now") : "Finished"} · {games.map((g) => ownName(g)).filter((n, i, a) => a.indexOf(n) === i).join(", ")}
                       </small>
                     </li>
@@ -412,7 +412,7 @@ export function NewCouchSheet({ open, onOpenChange }: { open: boolean; onOpenCha
       {made ? (
         <div data-couch-made={made.name}>
           <InviteCode code={made.code} couchName={made.name} />
-          <p className="mt-3 text-[13px] leading-snug text-muted-foreground">Anyone with the code joins the couch. Each game decides who can play: open to everyone, or ask first.</p>
+          <p className="mt-3 text-detail leading-snug text-muted-foreground">Anyone with the code joins the couch. Each game decides who can play: open to everyone, or ask first.</p>
           <Btn tone="ink" wide className="mt-4" onClick={done}>
             Go to {made.name}
           </Btn>
@@ -436,7 +436,7 @@ export function NewCouchSheet({ open, onOpenChange }: { open: boolean; onOpenCha
           }}
         >
           <label className="block">
-            <span className="mb-1.5 block text-[14px] font-semibold">Name it</span>
+            <span className="mb-1.5 block text-body-small font-semibold">Name it</span>
             <input
               data-couch-name
               value={name}
@@ -444,10 +444,10 @@ export function NewCouchSheet({ open, onOpenChange }: { open: boolean; onOpenCha
               maxLength={40}
               placeholder="Couch Council"
               autoComplete="off"
-              className="h-[52px] w-full rounded-[3px] bg-background px-3.5 text-[16px] outline-1 -outline-offset-1 outline-input focus:outline-2 focus:outline-foreground"
+              className="h-[52px] w-full rounded-[3px] bg-background px-3.5 text-body outline-1 -outline-offset-1 outline-input focus:outline-2 focus:outline-foreground"
             />
           </label>
-          <p className="mt-3 text-[13px] leading-snug text-muted-foreground">You get a code to send. Anyone with it joins the couch; each game decides who can play.</p>
+          <p className="mt-3 text-detail leading-snug text-muted-foreground">You get a code to send. Anyone with it joins the couch; each game decides who can play.</p>
           <Btn type="submit" tone="must" wide className="mt-4" disabled={busy || !name.trim()}>
             {busy ? "Starting…" : "Start the couch"}
           </Btn>
@@ -544,7 +544,7 @@ export function JoinCouchSheet({ open, onOpenChange }: { open: boolean; onOpenCh
             />
           ))}
         </div>
-        <p role="status" className={`mt-3 min-h-5 text-center text-[14px] ${state?.ok === false ? "text-live" : "text-muted-foreground"}`}>
+        <p role="status" className={`mt-3 min-h-5 text-center text-body-small ${state?.ok === false ? "text-live" : "text-muted-foreground"}`}>
           {state?.line ?? ""}
         </p>
         <Btn type="submit" tone="must" wide className="mt-2" disabled={busy || code.length < CODE_LEN}>
@@ -646,17 +646,17 @@ function RenameCouchSheet({ couchId, onOpenChange }: { couchId: string | null; o
         }}
       >
         <label className="flex flex-col gap-1.5">
-          <span className="text-[14px] font-semibold">Its name</span>
+          <span className="text-body-small font-semibold">Its name</span>
           <input
             data-couch-rename
             value={value}
             onChange={(e) => setName(e.target.value)}
             maxLength={40}
-            className="h-[52px] w-full rounded-[3px] bg-background px-3.5 text-[16px] outline-1 -outline-offset-1 outline-input focus:outline-2 focus:outline-chyron-line"
+            className="h-[52px] w-full rounded-[3px] bg-background px-3.5 text-body outline-1 -outline-offset-1 outline-input focus:outline-2 focus:outline-chyron-line"
           />
         </label>
         {error && (
-          <p role="alert" className="text-[13px] font-semibold text-destructive">
+          <p role="alert" className="text-detail font-semibold text-destructive">
             {error}
           </p>
         )}
@@ -710,7 +710,7 @@ function HandOnSheet({ couchId, onOpenChange }: { couchId: string | null; onOpen
               className="nd-press flex min-h-[60px] w-full items-center gap-3 border-t border-border py-2 text-left first:border-t-0"
             >
               <Avatar id={m.userId} name={m.name} size={36} />
-              <b className="min-w-0 flex-1 truncate text-[15px] font-semibold">{m.name}</b>
+              <b className="min-w-0 flex-1 truncate text-row font-semibold">{m.name}</b>
               <i className={`grid size-5 flex-none place-items-center rounded-full border-2 ${to === m.userId ? "border-foreground" : "border-input"}`} aria-hidden>
                 {to === m.userId && <i className="size-2.5 rounded-full bg-foreground" />}
               </i>
@@ -718,7 +718,7 @@ function HandOnSheet({ couchId, onOpenChange }: { couchId: string | null; onOpen
           ))}
         </div>
         {asking && pick && couch ? (
-          <div data-hand-on-ask className="mt-3 rounded-[3px] bg-background p-3 text-[14px] leading-snug">
+          <div data-hand-on-ask className="mt-3 rounded-[3px] bg-background p-3 text-body-small leading-snug">
             <b className="font-semibold">Make {pick.name} the owner of {couch.name}?</b> {pick.name} can rename it, make new codes and hand it on. You stay on the
             couch, and whoever runs each game still does.
             <div className="mt-3 flex gap-2">
@@ -730,7 +730,7 @@ function HandOnSheet({ couchId, onOpenChange }: { couchId: string | null; onOpen
                 data-hand-on-go
                 disabled={busy}
                 onClick={hand}
-                className="nd-press flex h-12 flex-1 items-center justify-center rounded-[3px] bg-card px-2 text-center text-[15px] font-bold leading-tight outline-1 -outline-offset-1 outline-edge disabled:opacity-60"
+                className="nd-press flex h-12 flex-1 items-center justify-center rounded-[3px] bg-card px-2 text-center text-row font-bold leading-tight outline-1 -outline-offset-1 outline-edge disabled:opacity-60"
               >
                 {busy ? "Making them owner…" : "Make them the owner"}
               </button>
@@ -738,7 +738,7 @@ function HandOnSheet({ couchId, onOpenChange }: { couchId: string | null; onOpen
           </div>
         ) : (
           <>
-            <p className="mt-3 text-[13px] leading-snug text-muted-foreground">
+            <p className="mt-3 text-detail leading-snug text-muted-foreground">
               The owner renames the couch, makes new codes and can hand it on. You stay on it, and nothing changes in its games.
             </p>
             <Btn tone="ink" wide className="mt-3" data-hand-on-next disabled={!pick} onClick={() => setAsking(true)}>

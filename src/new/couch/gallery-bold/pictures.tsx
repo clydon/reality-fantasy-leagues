@@ -90,7 +90,7 @@ export function Letter({ p, size = 26, cut = false, className = "" }: { p: { id:
 function CastFace({ f, size = 34, className = "", bench = false }: { f: { name: string; photo: string | null } | undefined; size?: number; className?: string; bench?: boolean }) {
   return (
     <span className={`relative block flex-none overflow-hidden rounded-full ${RAISED} shadow-[0_0_0_2px_var(--color-secondary)] transition-[opacity,filter] duration-200 ${bench ? "opacity-35 grayscale" : ""} ${className}`} style={{ width: size, height: size }}>
-      <Face src={f?.photo ?? null} name={f?.name} loading="lazy" className="size-full object-cover object-[50%_18%] text-[13px]" />
+      <Face src={f?.photo ?? null} name={f?.name} loading="lazy" className="size-full object-cover object-[50%_18%] text-detail" />
     </span>
   );
 }
@@ -139,7 +139,7 @@ export function PicTeam({ each, plays, n, labels = null }: { each: number; plays
         {Array.from({ length: each }, (_, i) => (
           <span key={i} className={`${i ? (labels && labels.length === each ? "ml-1" : "-ml-1.5") : ""} ${pop(i)}`}>
             {labels && labels.length === each ? (
-              <span data-team-position={labels[i]} className="type-caption grid place-items-center rounded-[8px] bg-background text-[13px] tracking-[0.02em]" style={{ width: sz + 6, height: sz }}>
+              <span data-team-position={labels[i]} className="type-caption grid place-items-center rounded-[8px] bg-background text-detail tracking-[0.02em]" style={{ width: sz + 6, height: sz }}>
                 {labels[i]}
               </span>
             ) : (
@@ -195,7 +195,7 @@ export function PicCoop({ lives, saves }: { lives: number; saves: string }) {
           <Heart key={i} className={ph(i)} />
         ))}
       </div>
-      <div className="mt-2 flex items-center gap-0.5 text-[13px] font-bold text-muted-foreground">
+      <div className="mt-2 flex items-center gap-0.5 text-detail font-bold text-muted-foreground">
         {c.couch.slice(0, 6).map((p) => (
           <Letter key={p.id} p={p} size={26} />
         ))}
@@ -266,7 +266,7 @@ export function PicKnock({ at, every, out, oneLeft }: { at: string; every: numbe
                 <span key={p.id} className={`size-2.5 rounded-full ${j >= col.before - col.go ? "outline outline-2 -outline-offset-2 outline-live" : ""}`} style={{ background: j >= col.before - col.go ? "transparent" : seatColour(p) }} />
               ))}
             </div>
-            <b className="type-caption text-[14px] leading-none text-muted-foreground tabular-nums">{col.e}</b>
+            <b className="type-caption text-body-small leading-none text-muted-foreground tabular-nums">{col.e}</b>
           </div>
         ))}
       </div>
@@ -291,9 +291,9 @@ export function PicBracket({ playoffs }: { playoffs: number }) {
     playoffs === 0 ? (
       <div className="flex items-center gap-1.5">
         <Letter p={a} size={26} />
-        <span className="type-caption text-[15px] text-muted-foreground">vs</span>
+        <span className="type-caption text-row text-muted-foreground">vs</span>
         <Letter p={b} size={26} />
-        <span className="ml-2 text-[13px] text-muted-foreground">each week, no final</span>
+        <span className="ml-2 text-detail text-muted-foreground">each week, no final</span>
       </div>
     ) : playoffs === 2 ? (
       <div className="flex items-center">
@@ -340,7 +340,7 @@ export function PicStake({ most, odds }: { most: number; odds: string }) {
         {Array.from({ length: most }, (_, i) => (
           <i key={i} className={`size-[22px] flex-none rounded-full ${RAISED} shadow-[inset_0_0_0_3px_var(--color-edge)] ${pop(i)}`} />
         ))}
-        <span className="ml-2 text-[13px] font-bold text-muted-foreground">{odds === "even" ? "a right bet pays double" : "pays the couch's odds"}</span>
+        <span className="ml-2 text-detail font-bold text-muted-foreground">{odds === "even" ? "a right bet pays double" : "pays the couch's odds"}</span>
       </div>
     </Pic>
   );
@@ -429,7 +429,7 @@ export function PicDraftWay({ order, budget }: { order: string; budget: number }
       <div className="flex items-center gap-2.5">
         <CastFace f={faceAt(c, 0)} size={34} />
         <span className="type-caption text-[30px] leading-none tabular-nums">{Math.round(budget * 0.22)}</span>
-        <span className="text-[13px] font-bold text-muted-foreground">of {budget}: {me === "your" ? "your" : `${me}'s`} bid</span>
+        <span className="text-detail font-bold text-muted-foreground">of {budget}: {me === "your" ? "your" : `${me}'s`} bid</span>
       </div>
     ) : (
       <div className="grid gap-1.5">
@@ -536,7 +536,7 @@ export function PicKeepers({ each, cost }: { each: number; cost: string }) {
             </i>
           </span>
         ))}
-        <span className="ml-2 text-[13px] font-bold text-muted-foreground">from last season{c.people ? `'s ${c.people}` : ""}</span>
+        <span className="ml-2 text-detail font-bold text-muted-foreground">from last season{c.people ? `'s ${c.people}` : ""}</span>
       </div>
     </Pic>
   );
@@ -552,7 +552,7 @@ export function PicCaptain({ times }: { times: number }) {
       <div className="flex items-center">
         <span className="relative mr-2">
           <CastFace f={faceAt(c, 0)} size={44} className="shadow-[0_0_0_2px_var(--color-foreground)]" />
-          <b key={times} className="pic-pop type-caption absolute -right-2.5 -top-1.5 rounded-[6px] bg-foreground px-[5px] py-0.5 text-[14px] leading-none text-background">×{times}</b>
+          <b key={times} className="pic-pop type-caption absolute -right-2.5 -top-1.5 rounded-[6px] bg-foreground px-[5px] py-0.5 text-body-small leading-none text-background">×{times}</b>
         </span>
         <CastFace f={faceAt(c, 1)} size={34} />
         <CastFace f={faceAt(c, 2)} size={34} className="-ml-1.5" />
@@ -586,14 +586,14 @@ function Strip({ eps, mark, more = false, slim = false }: { eps: number[]; mark:
         const m = mark(e);
         return (
           <i key={e} data-hot={m ? "" : undefined} className={`relative flex min-w-0 flex-1 items-end rounded-[6px] pb-[5px] pl-1.5 not-italic transition-colors duration-200 ${slim ? "h-7" : "h-[46px]"} ${m ? "bg-foreground/[0.42]" : RAISED}`}>
-            <b className={`type-caption leading-none tabular-nums ${slim ? "text-[13px]" : "text-[17px]"}`}>{e}</b>
+            <b className={`type-caption leading-none tabular-nums ${slim ? "text-detail" : "text-[17px]"}`}>{e}</b>
             {m && m !== "•" && <em className="type-caption absolute right-[5px] top-1 text-[12px] not-italic leading-none">{m}</em>}
           </i>
         );
       })}
       {more && (
         <i className={`relative flex flex-[1.6] items-end rounded-[6px] bg-foreground/[0.42] pb-[5px] pl-1.5 not-italic ${slim ? "h-7" : "h-[46px]"}`}>
-          <b className="type-caption text-[13px] leading-none">Finale</b>
+          <b className="type-caption text-detail leading-none">Finale</b>
         </i>
       )}
     </div>
@@ -664,7 +664,7 @@ export function PicShare({ people: n }: { people: number }) {
             <Letter p={seat(c, i)} size={30} />
           </span>
         ))}
-        <span className="ml-2 text-[14px] font-bold text-muted-foreground">hold one team</span>
+        <span className="ml-2 text-body-small font-bold text-muted-foreground">hold one team</span>
       </div>
     </Pic>
   );
@@ -679,7 +679,7 @@ export function PicHandicap({ points, newTo }: { points: number; newTo: string }
       <div className="flex items-center">
         <Letter p={newcomer} size={34} />
         <b key={points} className="pic-pop type-caption mx-2.5 text-[24px] leading-none">+{points}</b>
-        <span className="text-[13px] font-bold text-muted-foreground">{an(c.ep)} while new to {newTo === "show" ? "the show" : "the couch"}</span>
+        <span className="text-detail font-bold text-muted-foreground">{an(c.ep)} while new to {newTo === "show" ? "the show" : "the couch"}</span>
       </div>
     </Pic>
   );
@@ -773,7 +773,7 @@ export function StageStrip({ split, names }: { split: number[]; names: string[] 
         ))}
         {c.more && (
           <i className={`flex h-[46px] flex-[1.6] items-end rounded-[6px] pb-[5px] pl-1.5 not-italic ${shades[Math.min(2, split.length)]}`}>
-            <b className="type-caption text-[13px] leading-none">Finale</b>
+            <b className="type-caption text-detail leading-none">Finale</b>
           </i>
         )}
       </div>
@@ -880,7 +880,7 @@ export function WinArt({ id, v }: { id: string; v: (k: string) => unknown }) {
       return (
         <span className="flex items-center gap-1.5">
           <Letter p={a} size={28} />
-          <span className="type-caption text-[15px] text-muted-foreground">vs</span>
+          <span className="type-caption text-row text-muted-foreground">vs</span>
           <Letter p={b} size={28} />
         </span>
       );
@@ -889,7 +889,7 @@ export function WinArt({ id, v }: { id: string; v: (k: string) => unknown }) {
       return (
         <div className={`relative mt-3 h-2.5 w-[120px] rounded-full ${RAISED}`}>
           <i className="absolute inset-y-0 left-0 rounded-full bg-foreground" style={{ width: `${Math.max(12, Math.min(88, (18 / to) * 100 * 2.4))}%` }} />
-          <b className="type-caption absolute -right-0.5 -top-[22px] text-[15px] tabular-nums">{to}</b>
+          <b className="type-caption absolute -right-0.5 -top-[22px] text-row tabular-nums">{to}</b>
         </div>
       );
     }
@@ -911,7 +911,7 @@ export function WinArt({ id, v }: { id: string; v: (k: string) => unknown }) {
               <Letter key={i} p={seat(c, i)} size={26} className={i ? "-ml-1" : ""} />
             ))}
           </span>
-          <span className="type-caption text-[14px] text-muted-foreground">vs show</span>
+          <span className="type-caption text-body-small text-muted-foreground">vs show</span>
         </span>
       );
     case "knockouts":

@@ -80,8 +80,8 @@ export function MatchupRow({ games, chosen, marks, onPick }: { games: MatchGame[
         className={`flex min-h-11 w-full items-center gap-2 text-left font-bold ${FOCUS}`}
       >
         <Marks g={chosen} marks={marks} />
-        <span className="min-w-0 truncate text-[16px]">{matchName(chosen, marks)}</span>
-        {chosen.at && <span className="flex-none text-[15px] font-medium text-muted-foreground">· {whenShort(chosen.at)}</span>}
+        <span className="min-w-0 truncate text-body">{matchName(chosen, marks)}</span>
+        {chosen.at && <span className="flex-none text-row font-medium text-muted-foreground">· {whenShort(chosen.at)}</span>}
         {many && <ChevronDown className={`ml-auto size-4 flex-none text-muted-foreground transition-transform ${open ? "rotate-180" : ""}`} aria-hidden />}
       </button>
       {open && (
@@ -100,7 +100,7 @@ export function MatchupRow({ games, chosen, marks, onPick }: { games: MatchGame[
               >
                 <Marks g={g} marks={marks} />
                 <b className="min-w-0 flex-1 truncate font-bold">{matchName(g, marks)}</b>
-                {g.at && <small className="flex-none text-[13px] text-muted-foreground">{whenShort(g.at)}</small>}
+                {g.at && <small className="flex-none text-detail text-muted-foreground">{whenShort(g.at)}</small>}
               </button>
             );
           })}
@@ -152,7 +152,7 @@ const Faces = ({ people }: { people: { name: string; photo: string | null }[] })
   <span className="flex" aria-hidden>
     {people.map((p, i) => (
       <span key={p.name} className={`relative size-[38px] flex-none overflow-hidden rounded-full bg-foreground/[0.08] shadow-[0_0_0_2px_var(--color-secondary)] ${i ? "-ml-2" : ""}`}>
-        <Face src={p.photo} name={p.name} loading="lazy" className="size-full object-cover object-[50%_18%] text-[13px]" />
+        <Face src={p.photo} name={p.name} loading="lazy" className="size-full object-cover object-[50%_18%] text-detail" />
       </span>
     ))}
   </span>
@@ -320,7 +320,7 @@ export function TeamSeasonSquares({ league, chosen, marks, onEvery }: { league: 
         <MenuSquare
           id="team-every"
           name={`Every ${m.short} game`}
-          d={{ art: <span className="flex items-center gap-2"><TeamMark abbr={m.abbr} color={m.color} size="sm" /><span className="text-[15px] font-semibold leading-tight text-muted-foreground">every game</span></span>, line: "Pick'em on each", slots: own ? [<ValueSlot key="l">{toGo} left</ValueSlot>] : [] }}
+          d={{ art: <span className="flex items-center gap-2"><TeamMark abbr={m.abbr} color={m.color} size="sm" /><span className="text-row font-semibold leading-tight text-muted-foreground">every game</span></span>, line: "Pick'em on each", slots: own ? [<ValueSlot key="l">{toGo} left</ValueSlot>] : [] }}
           onOpen={() => onEvery({ id: mine.id, short: m.short })}
         />
       )}
@@ -471,7 +471,7 @@ export function MakeSetup({ league, event, d, setD, input, onPlayer, foot, tells
               <Face src={p.headshot} name={p.name} className="size-full object-cover object-[50%_18%]" />
             </span>
             <span className="min-w-0 flex-1">
-              <b className="block truncate text-[16px] font-bold">{p.name}</b>
+              <b className="block truncate text-body font-bold">{p.name}</b>
               <span className="block truncate text-[13.5px] text-muted-foreground">{[p.position, sideName(p.team)].filter(Boolean).join(" · ")}</span>
             </span>
             <span className="flex flex-none items-center gap-0.5 text-[14.5px] font-semibold text-muted-foreground">
@@ -480,9 +480,9 @@ export function MakeSetup({ league, event, d, setD, input, onPlayer, foot, tells
           </button>
         )}
         {d.kind === "winner" && M.ordered.length === 2 && (
-          <div data-make-sides className="flex min-h-[60px] items-center gap-2.5 px-3.5 py-2 text-[16px] font-bold">
+          <div data-make-sides className="flex min-h-[60px] items-center gap-2.5 px-3.5 py-2 text-body font-bold">
             {sideMark(M.ordered[0])} {M.ordered[0].short}
-            <span className="text-[14px] font-semibold text-muted-foreground">at</span>
+            <span className="text-body-small font-semibold text-muted-foreground">at</span>
             {sideMark(M.ordered[1])} {M.ordered[1].short}
           </div>
         )}

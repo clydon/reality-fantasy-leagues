@@ -48,22 +48,22 @@ function Row({ v, on, ids, person, priced, known, tabIndex, onPick, onKey, refFo
       className={`${ROW} ${known ? "min-h-[96px]" : "min-h-[76px]"} py-2.5 ${on ? "bg-foreground/[0.08]" : v.why ? "" : "active:bg-foreground/[0.04]"}`}
     >
       <span className="min-w-0 flex-1">
-        <b id={`${ids}-${v.way}`} className={`block text-[15px] font-semibold leading-snug ${v.why ? "opacity-60" : ""}`}>
+        <b id={`${ids}-${v.way}`} className={`block text-row font-semibold leading-snug ${v.why ? "opacity-60" : ""}`}>
           {WAY_TITLE[v.way]}
         </b>
         <span id={`${ids}-${v.way}-d`} className="block">
-          <span className={`mt-0.5 block text-[13px] leading-snug text-muted-foreground ${v.why ? "opacity-60" : ""}`}>{wayAsks(v.way, priced)}</span>
+          <span className={`mt-0.5 block text-detail leading-snug text-muted-foreground ${v.why ? "opacity-60" : ""}`}>{wayAsks(v.way, priced)}</span>
           {v.why ? (
-            <span data-draft-third className="mt-0.5 line-clamp-2 block text-[13px] leading-snug text-muted-foreground">
+            <span data-draft-third className="mt-0.5 line-clamp-2 block text-detail leading-snug text-muted-foreground">
               {v.why}
             </span>
           ) : (
             <>
-              <span data-draft-share className="mt-0.5 block text-[13px] leading-snug text-muted-foreground">
+              <span data-draft-share className="mt-0.5 block text-detail leading-snug text-muted-foreground">
                 {cap(sharingWords(v.way, v.shared, person))}
               </span>
               {known && (
-                <span data-draft-third className={`mt-0.5 block text-[13px] leading-snug ${v.felt ? "text-foreground" : "text-muted-foreground"}`}>
+                <span data-draft-third className={`mt-0.5 block text-detail leading-snug ${v.felt ? "text-foreground" : "text-muted-foreground"}`}>
                   {v.effect ? cap(v.effect) : " "}
                 </span>
               )}
@@ -80,7 +80,7 @@ function Row({ v, on, ids, person, priced, known, tabIndex, onPick, onKey, refFo
 function Detail({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div>
-      <p className="mb-1.5 text-[15px] font-semibold leading-snug">{label}</p>
+      <p className="mb-1.5 text-row font-semibold leading-snug">{label}</p>
       {children}
     </div>
   );
@@ -210,7 +210,7 @@ export function DraftControl({ spec, pool, couch, person, people, controls, appl
 
   return (
     <div data-draft-control className="flex flex-col">
-      <p id={`${ids}-head`} className={asked ? "sr-only" : "text-[14px] font-semibold text-muted-foreground"}>
+      <p id={`${ids}-head`} className={asked ? "sr-only" : "text-body-small font-semibold text-muted-foreground"}>
         {heading}
       </p>
       <p data-draft-line aria-live="polite" className={`${asked ? "" : "mt-1"} text-[17px] font-semibold leading-snug`}>
@@ -219,7 +219,7 @@ export function DraftControl({ spec, pool, couch, person, people, controls, appl
           .map((part, i, all) => (i < all.length - 1 ? `${part} · ` : <span key={i} className="inline-block">{part}</span>))}
       </p>
       {known && (
-        <p data-draft-cast className="mt-2 text-[13px] leading-snug text-muted-foreground">
+        <p data-draft-cast className="mt-2 text-detail leading-snug text-muted-foreground">
           {pool} {people} still in for {couch} of you
         </p>
       )}
@@ -258,11 +258,11 @@ export function DraftControl({ spec, pool, couch, person, people, controls, appl
         {d.way === "draw" && (
           <Detail label={`Out of a hat: can two of you be dealt the same ${person}?`}>
             <ControlView k={hatShare} asked onSet={setHat} />
-            {hatAlone && !hatAlone.why && hatAlone.cuts !== null && <p className="mt-1.5 text-[13px] leading-snug text-foreground">Nobody shares: {hatAlone.effect}</p>}
+            {hatAlone && !hatAlone.why && hatAlone.cuts !== null && <p className="mt-1.5 text-detail leading-snug text-foreground">Nobody shares: {hatAlone.effect}</p>}
           </Detail>
         )}
-        {d.way === "snake" && <p className="text-[13px] leading-snug text-muted-foreground">By turns: the draft waits for whoever&apos;s away unless a clock is set in the draft room, and whoever runs the game can pick for them.</p>}
-        {d.way === "blind" && <p className="text-[13px] leading-snug text-muted-foreground">Everyone picks their own: revealed once everyone&apos;s locked in, and anyone can join later.</p>}
+        {d.way === "snake" && <p className="text-detail leading-snug text-muted-foreground">By turns: the draft waits for whoever&apos;s away unless a clock is set in the draft room, and whoever runs the game can pick for them.</p>}
+        {d.way === "blind" && <p className="text-detail leading-snug text-muted-foreground">Everyone picks their own: revealed once everyone&apos;s locked in, and anyone can join later.</p>}
       </div>
     </div>
   );

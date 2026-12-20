@@ -65,11 +65,11 @@ export function WhereSheet({ couchId, seasonId, onOpenChange }: { couchId: strin
           <Avatar id={m.userId} name={m.name} size={34} />
         </span>
         <span className="min-w-0 flex-1">
-          <b className="flex items-center gap-1.5 text-[15px] font-semibold">
+          <b className="flex items-center gap-1.5 text-row font-semibold">
             <span className="truncate">{m.name}</span>
             {m.you && <span className="type-caption rounded-[2px] bg-foreground px-1.5 py-px text-[10px] tracking-[0.05em] text-background">You</span>}
           </b>
-          <small className={`block text-[13px] ${line.now ? "font-semibold text-good" : "text-muted-foreground"}`}>{line.text}</small>
+          <small className={`block text-detail ${line.now ? "font-semibold text-good" : "text-muted-foreground"}`}>{line.text}</small>
         </span>
         <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
       </button>
@@ -85,7 +85,7 @@ export function WhereSheet({ couchId, seasonId, onOpenChange }: { couchId: strin
       {!s ? (
         // Tapped while the show's read is still on its way (or it failed): say so, never an empty sheet.
         isError ? (
-          <p data-where-sheet="error" className="py-4 text-[14px] text-muted-foreground">
+          <p data-where-sheet="error" className="py-4 text-body-small text-muted-foreground">
             Couldn&rsquo;t load where everyone is. Close this and try again in a moment.
           </p>
         ) : (
@@ -105,7 +105,7 @@ export function WhereSheet({ couchId, seasonId, onOpenChange }: { couchId: strin
               {quiet.map((m) => row(m, true))}
             </section>
           )}
-          <p className="mt-4 text-[13px] leading-snug text-muted-foreground">Tap anyone for everything they watch.</p>
+          <p className="mt-4 text-detail leading-snug text-muted-foreground">Tap anyone for everything they watch.</p>
         </div>
       )}
     </Sheet>

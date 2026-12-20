@@ -16,19 +16,19 @@ export function FoldedQuestion({ ask, answer, data, children }: { ask: string; a
   return (
     <>
       <div className="flex items-start justify-between gap-3">
-        <p className="min-w-0 flex-1 pt-2.5 text-[16px] font-semibold leading-snug">{ask}</p>
+        <p className="min-w-0 flex-1 pt-2.5 text-body font-semibold leading-snug">{ask}</p>
         <button
           type="button"
           data-describe-change={data}
           aria-expanded={open}
           aria-controls={id}
           onClick={() => setOpen((x) => !x)}
-          className={`nd-press h-11 flex-none rounded-[3px] bg-card px-3.5 text-[14px] font-semibold outline-1 -outline-offset-1 outline-input ${FOCUS}`}
+          className={`nd-press h-11 flex-none rounded-[3px] bg-card px-3.5 text-body-small font-semibold outline-1 -outline-offset-1 outline-input ${FOCUS}`}
         >
           {open ? "Done" : "Change"}
         </button>
       </div>
-      <div id={id}>{open ? <div className="mt-2.5">{children}</div> : <div data-describe-answer className="mt-1 text-[15px] leading-snug">{answer}</div>}</div>
+      <div id={id}>{open ? <div className="mt-2.5">{children}</div> : <div data-describe-answer className="mt-1 text-row leading-snug">{answer}</div>}</div>
     </>
   );
 }

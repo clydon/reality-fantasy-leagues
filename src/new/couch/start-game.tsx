@@ -183,8 +183,8 @@ function TeamRows({ t }: { t: FollowedTeam }) {
           <TeamMark abbr={t.abbreviation} color={t.color} size="md" team={teamKeyOf(t.league, t.id)} />
         </span>
         <span className="min-w-0 flex-1">
-          <b className="block truncate text-[16px] font-semibold">{words}</b>
-          <small className="block text-[13px] text-muted-foreground">{begun ? "On now" : when ? `Next game · ${when}` : "Next game"}</small>
+          <b className="block truncate text-body font-semibold">{words}</b>
+          <small className="block text-detail text-muted-foreground">{begun ? "On now" : when ? `Next game · ${when}` : "Next game"}</small>
         </span>
         <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
       </button>
@@ -196,7 +196,7 @@ function TeamRows({ t }: { t: FollowedTeam }) {
             close();
             openSports({ kind: "start", target: { kind: "team", league: t.league, team: t.id, teamName: t.short, when: { kind: "season" } } });
           }}
-          className="nd-press -mt-1 mb-1 flex min-h-11 w-full items-center gap-3 pl-[68px] text-left text-[14px] font-semibold text-muted-foreground"
+          className="nd-press -mt-1 mb-1 flex min-h-11 w-full items-center gap-3 pl-[68px] text-left text-body-small font-semibold text-muted-foreground"
         >
           <span className="min-w-0 flex-1 truncate">
             Every {t.short} game left · {left.length}
@@ -248,7 +248,7 @@ function OnNowSoon({ home, couch, onTeams, listed }: { home: Home; couch: Couch 
       <div className="flex items-baseline justify-between px-4">
         <SectionHead>{soon.length ? "On now & soon" : "Coming up"}</SectionHead>
         {onTeams && (
-          <button type="button" data-start-every-team onClick={onTeams} className="nd-press -my-2 flex min-h-11 items-center gap-0.5 text-[14px] font-semibold text-muted-foreground">
+          <button type="button" data-start-every-team onClick={onTeams} className="nd-press -my-2 flex min-h-11 items-center gap-0.5 text-body-small font-semibold text-muted-foreground">
             Every team
             <ChevronRight className="size-4" aria-hidden />
           </button>
@@ -268,7 +268,7 @@ function OnNowSoon({ home, couch, onTeams, listed }: { home: Home; couch: Couch 
               aria-label={`${g.sides.map((x) => x.short).join(" at ")}: ${on ? "on now, a game on the rest of it" : `${kickWords(g.at, now)}, start a game on it`}`}
               className="nd-press flex min-h-[148px] w-[208px] flex-none snap-start flex-col rounded-[16px] bg-secondary p-3.5 text-left transition-transform active:scale-[0.98]"
             >
-              <span className="flex min-h-5 items-center gap-1.5 text-[13px] font-bold">
+              <span className="flex min-h-5 items-center gap-1.5 text-detail font-bold">
                 {on ? (
                   <>
                     {bucket === "live" && <i className="size-[7px] flex-none animate-pulse rounded-full bg-live motion-reduce:animate-none" aria-hidden />}
@@ -284,7 +284,7 @@ function OnNowSoon({ home, couch, onTeams, listed }: { home: Home; couch: Couch 
                   <b className="truncate text-[17px] font-extrabold leading-tight">{x.short}</b>
                 </span>
               ))}
-              <span className="mt-auto flex items-center gap-0.5 pt-2.5 text-[13px] font-semibold text-muted-foreground">
+              <span className="mt-auto flex items-center gap-0.5 pt-2.5 text-detail font-semibold text-muted-foreground">
                 {on ? "A game on the rest of it" : "Start a game on it"}
                 <ChevronRight className="size-3.5" aria-hidden />
               </span>
@@ -306,7 +306,7 @@ function EveryTeam({ leagues }: { leagues: { league: string; name: string }[] })
       {leagues.length > 1 && (
         <div className="mb-3 flex gap-2 overflow-x-auto [scrollbar-width:none]">
           {leagues.map((l) => (
-            <button key={l.league} type="button" onClick={() => setLeague(l.league)} aria-pressed={l.league === league} className={`h-9 flex-none rounded-full px-3.5 text-[14px] font-bold ${l.league === league ? "bg-foreground/[0.12] outline outline-[1.5px] -outline-offset-[1.5px] outline-foreground" : "text-muted-foreground outline-1 -outline-offset-1 outline-edge"}`}>
+            <button key={l.league} type="button" onClick={() => setLeague(l.league)} aria-pressed={l.league === league} className={`h-9 flex-none rounded-full px-3.5 text-body-small font-bold ${l.league === league ? "bg-foreground/[0.12] outline outline-[1.5px] -outline-offset-[1.5px] outline-foreground" : "text-muted-foreground outline-1 -outline-offset-1 outline-edge"}`}>
               {l.name}
             </button>
           ))}
@@ -338,7 +338,7 @@ function ToNextGame({ league, team, onNone }: { league: string; team: { id: stri
     openGame(league, g.home === false && g.opponent ? { id: g.opponent.id, short: g.opponent.short } : team, g.id, begun);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [s]);
-  return <p className="mt-3 text-center text-[14px] text-muted-foreground">Finding their next game…</p>;
+  return <p className="mt-3 text-center text-body-small text-muted-foreground">Finding their next game…</p>;
 }
 
 /**
@@ -395,7 +395,7 @@ function JoinIn({ couchId, onListed, onReady }: { couchId: string; onListed: (ev
     <button key={g.leagueId} type="button" data-play-game={g.leagueId} onClick={onClick} className="nd-press flex min-h-[60px] w-full items-center gap-3 border-t border-border py-2 text-left first:border-t-0">
       {start}
       <span className="min-w-0 flex-1">
-        <b className="block truncate text-[16px] font-semibold">{playName(g, now)}</b>
+        <b className="block truncate text-body font-semibold">{playName(g, now)}</b>
         {who(g)}
       </span>
       <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
@@ -430,7 +430,7 @@ function JoinIn({ couchId, onListed, onReady }: { couchId: string; onListed: (ev
         ))}
         {shielded && !sportsOpen && (
           <button type="button" data-play-sports onClick={() => setSportsOpen(true)} className="nd-press flex min-h-[52px] w-full items-center gap-3 border-y border-border text-left">
-            <b className="flex-1 text-[16px] font-semibold">Sports</b>
+            <b className="flex-1 text-body font-semibold">Sports</b>
             <span className="text-[13.5px] text-muted-foreground">{matchups.length + longer.length}</span>
             <ChevronRight className="size-5 flex-none rotate-90 text-muted-foreground" aria-hidden />
           </button>
@@ -589,7 +589,7 @@ function YourGames({ couchId, games, seasons, now }: { couchId: string; games: J
       <button key={key} type="button" data-your-game={key} onClick={onClick} className={`nd-press flex min-h-[60px] items-center gap-3 py-2 text-left ${held ? "min-w-0 flex-1" : "w-full border-t border-border first:border-t-0"}`}>
         {start}
         <span className="min-w-0 flex-1">
-          <b className="block truncate text-[16px] font-semibold">{title}</b>
+          <b className="block truncate text-body font-semibold">{title}</b>
           <span className="mt-0.5 flex items-center gap-1.5 truncate text-[13.5px] text-muted-foreground">{line}</span>
         </span>
         {end}
@@ -635,7 +635,7 @@ function YourGames({ couchId, games, seasons, now }: { couchId: string; games: J
                     data-your-archive={x.seasonId}
                     aria-expanded={archive === x.seasonId}
                     onClick={() => setArchive((a) => (a === x.seasonId ? null : x.seasonId))}
-                    className="nd-press flex min-h-11 w-full items-center gap-1.5 border-t border-border text-left text-[14px] text-muted-foreground"
+                    className="nd-press flex min-h-11 w-full items-center gap-1.5 border-t border-border text-left text-body-small text-muted-foreground"
                   >
                     <span className="flex-1">
                       Archive · {x.archived.length} {x.archived.length === 1 ? "game" : "games"}
@@ -646,8 +646,8 @@ function YourGames({ couchId, games, seasons, now }: { couchId: string; games: J
                     x.archived.map((g) => (
                       <button key={g.leagueId} type="button" data-your-game={g.leagueId} data-your-archived="" onClick={() => open(g)} className="nd-press flex min-h-[52px] w-full items-center gap-3 border-t border-border py-1.5 pl-3 text-left">
                         <span className="min-w-0 flex-1">
-                          <b className="block truncate text-[15px] font-semibold text-muted-foreground">{playName(g, now)}</b>
-                          <span className="mt-0.5 block truncate text-[13px] text-muted-foreground">{glance.get(g.leagueId)?.line ?? "Archived"}</span>
+                          <b className="block truncate text-row font-semibold text-muted-foreground">{playName(g, now)}</b>
+                          <span className="mt-0.5 block truncate text-detail text-muted-foreground">{glance.get(g.leagueId)?.line ?? "Archived"}</span>
                         </span>
                         <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
                       </button>
@@ -690,7 +690,7 @@ function YourGames({ couchId, games, seasons, now }: { couchId: string; games: J
               )
             )}
             {sports.length > 3 && !more && (
-              <button type="button" data-your-more onClick={() => setMore(true)} className="nd-press flex h-11 w-full items-center gap-1 border-t border-border text-[14px] font-semibold text-muted-foreground">
+              <button type="button" data-your-more onClick={() => setMore(true)} className="nd-press flex h-11 w-full items-center gap-1 border-t border-border text-body-small font-semibold text-muted-foreground">
                 {sports.length - 3} more
                 <ChevronRight className="size-4 rotate-90" aria-hidden />
               </button>
@@ -760,8 +760,8 @@ function PickShowSheet({ open, couchId, practice, onOpenChange }: { open: boolea
       >
         <ShowArt seasonId={`pick-${s.seasonId}`} artUrl={s.show.artUrl} name={labelOf(s)} className="size-14 flex-none rounded-[3px] text-[14px]" />
         <span className="min-w-0 flex-1">
-          <b className="block truncate text-[16px] font-semibold">{s.show.name}</b>
-          <small className="block text-[13px] text-muted-foreground">
+          <b className="block truncate text-body font-semibold">{s.show.name}</b>
+          <small className="block text-detail text-muted-foreground">
             {[
               s.seasonNumber ? `Season ${s.seasonNumber}` : null,
               !ready ? "Make it a game" : null,
@@ -803,8 +803,8 @@ function PickShowSheet({ open, couchId, practice, onOpenChange }: { open: boolea
           >
             <ShowArt seasonId={`pick-${practiceShow.seasonId}`} artUrl={practiceShow.artUrl} name={practiceShow.label ?? ""} className="size-14 flex-none rounded-[3px] text-[14px]" />
             <span className="min-w-0 flex-1">
-              <b className="block truncate text-[16px] font-semibold">{practiceShow.label}</b>
-              <small className="block text-[13px] text-muted-foreground">The one you just added · practice</small>
+              <b className="block truncate text-body font-semibold">{practiceShow.label}</b>
+              <small className="block text-detail text-muted-foreground">The one you just added · practice</small>
             </span>
             <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
           </button>
