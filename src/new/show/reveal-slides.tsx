@@ -193,7 +193,7 @@ export function podiumsOf(play: GameView[] | null | undefined, n: number): Podiu
 }
 
 const titleOf = (p: Podium) => (p.you?.place === 1 ? (p.winners.length > 1 ? `You and ${p.winners.filter((w) => w !== "You").join(" and ")} tied` : "You won") : `${p.winners.join(" and ")} ${p.winners.length > 1 ? "tied" : "won"}`);
-const pts = (n: number, unit: Podium["unit"] = "points") => (unit === "run" ? `${n} in a row` : `${n} ${Math.abs(n) === 1 ? "point" : "points"}`);
+const pts = (n: number, unit: Podium["unit"] = "points") => (unit === "run" ? `${n} in a row` : `${n < 0 ? `−${-n}` : n} ${Math.abs(n) === 1 ? "point" : "points"}`);
 
 /** A game's decisive numbers in one line (the data lover's: the final total and the margin): "40 points, by 7 over Jordan", "Jordan
  *  won with 41 points · you 38". */

@@ -164,11 +164,16 @@ function BoardCard({ show, x, n, open, onToggle, openDoor, watcher, join }: { sh
   const whole = parent ?? g;
   const gl = glanceOf(g, { next: show.upNext?.number ?? null, watcher });
   const st = boardState(gl, (k) => epName(show.words, k, "short"));
-  const lead = glanceLead(gl, g);
+  // A game in stages (the catalog's `stages`: "2nd overall · the merge stage"): your place is the overall's, the stage being played
+  // named before its fact ("New draft · 2.5 points behind Riley"); its people and last night the stage's own.
+  const glAll = parent ? glanceOf(parent, { next: show.upNext?.number ?? null, watcher }) : null;
+  const overall = parent && glAll ? glanceLead(glAll, parent) : null;
+  const stageName = parent && g.name.startsWith(`${parent.name} · `) ? g.name.slice(parent.name.length + 3) : g.name;
+  const lead = overall ? { ...overall, fact: `${stageName} · ${overall.fact}` } : glanceLead(gl, g);
   const life = glanceLife(gl, whole, episodesOf(show));
   const played = g.plays.episodes.includes(n);
   const [attach, motion] = useOnce(`board:${whole.leagueId}`, n, played && gl.field.some((p) => (p.week ?? 0) !== 0));
-  const you = watcher ? null : gl.you;
+  const you = watcher ? null : (glAll ?? gl).you;
   const over = life.life === "end" || life.life === "archived";
   // The chip (your place, your finish once it's over; none before the start, in the draft, or watching) and the fact beside it: the
   // composer's, as the Games sheet's row says them.

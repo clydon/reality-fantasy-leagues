@@ -2,7 +2,8 @@ import StateLogic from "@/lib/game/state-logic.js";
 import { castawayPoints } from "@/lib/game/classic-view";
 import { tableOf, type TableRow } from "@/lib/game/game-view";
 import { compileGame } from "@/lib/game/game-page/compile";
-import { leadOf, leadWords, lifeWords, matchOf, roundName, type LifeState, type MatchIn, type ModuleId } from "@/lib/game/modules";
+import { cutSide, leadOf, leadWords, lifeWords, matchOf, roundName, type LifeState, type MatchIn, type ModuleId } from "@/lib/game/modules";
+import { nextCut } from "@/lib/game/game-twists";
 import { teamEpisodeBreakdown } from "@/lib/game/team-episode-breakdown";
 import { draftState, type LiveResult } from "@/lib/game/live-results";
 import type { LeagueState } from "@/lib/game/types";
@@ -216,8 +217,12 @@ function leadOfLive(draft: LeagueState, season: TableRow[], n: number): Pick<Liv
       match = { ...match, next: nameOf(tonight.opponent), round: tonight.round != null && mv.playoffs ? roundName(tonight.round, mv.playoffs.rounds) : null };
     }
   }
+  // A cut to come (a guillotine): your side of it after tonight's episode, as the page's plate says it ("At risk · 1 point from safe").
+  const rule = StateLogic.KnockoutLogic.parts(draft)?.cuts?.[0];
+  const cut = rule && seat && !outIds.has(seat) && nextCut(rule, StateLogic.GhostLogic.startFor(draft, seat) ?? 1, n - 1, StateLogic.endEpisode(draft) ?? StateLogic.lastEpisode(draft)) ? cutSide(season.map((r) => ({ value: r.total, you: r.you, out: outIds.has(r.playerId) })), rule.out) : null;
   const words = leadWords({
     lead: leadId,
+    cut,
     seats: season.map((r) => ({ name: r.name, place: r.place, value: r.record ? r.record.wins + r.record.ties / 2 : r.total, you: r.you, out: outIds.has(r.playerId), lives: r.lives ?? null, record: r.record ?? null })),
     raceTo: page.facts.raceTo,
     unit: page.main === "card" ? "lines" : page.rank === "worth" ? "worth" : "points",

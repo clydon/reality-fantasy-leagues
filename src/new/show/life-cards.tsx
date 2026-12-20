@@ -224,7 +224,8 @@ export function EndCard({ show, wg, gl, archived }: { show: ShowData; wg: GameVi
   const bests = gl.field.some((x) => (x.row.weeks ?? []).some((w) => w.total > 0));
   const ended = wg.to ?? wg.last ?? wg.through;
   const cards: { key: string; label: string; node: ReactNode }[] = [
-    { key: "podium", label: "Who won", node: <WinnerSlide p={p} inCard before={archived ? `Ended ${epName(show.words, ended, "long")}` : null} /> },
+    // A stage of a game in stages says it's the stage that's over, not the game ("Stage over after Ep 4 · you were 4th").
+    { key: "podium", label: "Who won", node: <WinnerSlide p={p} inCard before={wg.stageOf ? `Stage over after ${epName(show.words, ended, "short")}` : archived ? `Ended ${epName(show.words, ended, "long")}` : null} /> },
     ...(season ? [{ key: "line", label: "The season", node: <YourSeason show={show} wg={wg} gl={gl} who={season} inCard /> }] : []),
     ...(bests ? [{ key: "bests", label: "The season's bests", node: <SeasonBest show={show} wg={wg} gl={gl} champ={champ} inCard /> }] : []),
   ];

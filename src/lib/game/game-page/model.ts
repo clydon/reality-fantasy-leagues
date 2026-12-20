@@ -438,7 +438,7 @@ function couchOf(g: GameView, page: GamePage, ctx: PageContext): CouchM {
   const notes: string[] = [];
   const cut = page.facts.cut;
   const next = g.twists?.cut;
-  if (cut && !next) notes.push(`The cut${cut.every ? ` every ${plural(cut.every, E.toLowerCase())}` : cut.episode ? ` after ${epName(ctx.words, cut.episode)}` : cut.phase ? ` at ${cut.phase}` : ""}: ${cut.out === "half" ? "the bottom half go" : cut.out ? `the bottom ${cut.out} go` : "the bottom goes"}`);
+  if (cut && !next) notes.push(`The cut${cut.every ? ` every ${plural(cut.every, E.toLowerCase())}` : cut.episode ? ` after ${epName(ctx.words, cut.episode)}` : cut.phase ? ` at ${cut.phase}` : ""}: ${cut.out === "half" ? "the bottom half go" : cut.out && cut.out > 1 ? `the bottom ${cut.out} go` : "the bottom one goes"}`);
   // The next cut's line: above it stays in, below it goes when it comes (the knocked out are below already).
   const still = all.filter((s) => !s.out).length;
   const going = next ? (next.out === "half" ? Math.floor(still / 2) : next.out) : 0;
@@ -489,7 +489,7 @@ function previouslyOf(g: GameView, page: GamePage, phase: Phase, ctx: PageContex
 
 /** What's different about this game, a tag each: its twists from the spec (the state of each, a captain's or a bounty's, isn't in
  *  the view yet; How it plays says the rest), less any its short line already says. */
-function chipsOf(page: GamePage, line: string, twists?: GameView["twists"], words?: string): string[] {
+export function chipsOf(page: GamePage, line: string, twists?: GameView["twists"], words?: string): string[] {
   const f = page.facts;
   const out: string[] = [];
   const add = (cond: boolean, w: string) => cond && !out.includes(w) && out.push(w);

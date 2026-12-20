@@ -369,7 +369,9 @@ function lateFromOf(s: LeagueState, schedule: SeasonSchedule | undefined): numbe
 
 /** Every game on a couch with who may join it, in the couch's order. */
 async function couchGameList(viewer: SessionUser | null, couchId: string): Promise<JoinGame[]> {
-  const list = await games(viewer?.id ?? "", { couchIds: [couchId] });
+  // A stage of a game in stages is part of its game (joined with it, opened from its page's stages), never a game of its own on the
+  // couch: lane 3 part 4's redraft listed "Cut & Redraft · Guillotine" and "· New draft" as blank rows of Home's Games sheet.
+  const list = (await games(viewer?.id ?? "", { couchIds: [couchId] })).filter((g) => !g.stageOf);
   if (!list.length) return [];
   const ids = list.map((g) => g.leagueId);
   const seasonIds = [...new Set(list.map((g) => g.seasonId).filter((id): id is string => !!id))];

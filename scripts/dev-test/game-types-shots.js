@@ -39,7 +39,7 @@ const H = 844;
 const OUT = arg("out", path.join(".ui-atlas", "stories", "game-types"));
 const ALL = ["home", "games", "bell", "tonight", "board", "open-W1", "page-W1", "page-W2", "page-W3", "wa", "door-W1", "door-W2", "door-W3", "swipe", "reveal"];
 const VIEWS = arg("views", ALL.join(",")).split(",");
-const NAMES = { W1: "Lineup League", W2: "Pool Party", W3: "Couch Cup", W4: "Rivals", W5: "Best Ball Bash", W14: "Race to 50", W14b: "Secret Roles", W15: "Weeks Won", W17: "Guillotine", W18: "The Market", W20: "Tribe Lineup" };
+const NAMES = { W1: "Lineup League", W2: "Pool Party", W3: "Couch Cup", W4: "Rivals", W5: "Best Ball Bash", W14: "Race to 50", W14b: "Secret Roles", W15: "Weeks Won", W17: "Guillotine", W18: "The Market", W20: "Tribe Lineup", W17r: "Cut & Redraft", W17r1: "Cut & Redraft · Guillotine", W17r2: "Cut & Redraft · New draft" };
 /** Every witness a world can hold (a view of one the world hasn't made says "none"). */
 const WS = Object.keys(NAMES);
 

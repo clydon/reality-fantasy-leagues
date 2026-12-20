@@ -4,7 +4,7 @@ import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode }
 import { waitingWords } from "./waiting-words";
 import { BellRing, Bot as BotIcon, Check, ChevronLeft, ChevronRight, Heart, MoreHorizontal, Settings } from "lucide-react";
 import { epName } from "@/lib/game/show-words";
-import type { PageModel, StripM } from "@/lib/game/game-page/model";
+import { chipsOf, type PageModel, type StripM } from "@/lib/game/game-page/model";
 import { has } from "@/lib/game/game-page/compile";
 import type { GameView } from "@/lib/game/game-view";
 import { awardsOf, bestWords, firstName, glanceOf, num, ord, pickedOf, playsOf, plural, rec, recordWords, signed, tabsOf, type GlanceM, type GPerson, type TabKey } from "@/lib/game/glance";
@@ -215,6 +215,10 @@ const BAR_BTN = "nd-press relative inline-flex h-10 items-center rounded-[10px] 
 function LeagueHeader(p: LeagueProps & { gl: GlanceM; final: boolean; drafting: DraftGame | null; oneEp: boolean; lifeCard: "before" | "end" | "finale" | null }) {
   const { show, g, wg, m, gl } = p;
   const waiverNote = waiversNote(p);
+  // The tags under the line the header shows (a game in stages: the stage on now's), less what that line says. Filtered against the
+  // game's short line, which the header no longer shows, best ball lost "Best 2 count" (its short line said "best 2 count").
+  const line = playsLine(wg, gl, show.words.episode);
+  const chips = chipsOf(wg.page, line, wg.twists, show.words.episode).filter(scores);
   return (
     <header data-game-title className="relative overflow-hidden pb-1">
       <Backdrop art={p.art.src} colour={p.art.colour} position={p.art.position} />
@@ -242,7 +246,7 @@ function LeagueHeader(p: LeagueProps & { gl: GlanceM; final: boolean; drafting: 
         <GameTitleCard
           kicker={show.header ? kickerOf(show.header.show.name, show.header.seasonNumber) : ""}
           name={g.name}
-          line={playsLine(wg, gl, show.words.episode)}
+          line={line}
           steps={LEAGUE_STEPS}
           // The game's sentence while it hasn't scored for you yet (the spec's "until your first move").
           sentence={p.firstVisit && g.sentence ? g.sentence : null}
@@ -251,9 +255,9 @@ function LeagueHeader(p: LeagueProps & { gl: GlanceM; final: boolean; drafting: 
         {/* Before its first result, the rule it's played by as its pictures (round e2r, R3); else the twists' chips under the kind line. */}
         {p.firstVisit && !wg.over && p.lifeCard !== "before" && rulePicsOf(wg, p.roles ? { name: p.roles.roles.name, count: p.roles.roles.count } : null).length > 0 ? (
           <RulePics show={show} wg={wg} roles={p.roles ? { name: p.roles.roles.name, count: p.roles.roles.count } : null} onOpen={() => p.drill.open({ kind: "league-rules", waiverNote })} />
-        ) : m.chips.some(scores) && (
+        ) : chips.length > 0 && (
           <p data-game-chips className="relative -mt-1.5 flex flex-wrap gap-1.5 px-4 pb-1">
-            {m.chips.filter(scores).map((c) => (
+            {chips.map((c) => (
               <span key={c} className="type-caption rounded-[2px] bg-quiet-tag px-1.5 py-0.5 text-[11px] tracking-[0.06em] text-quiet-tag-foreground">
                 {c}
               </span>
@@ -2402,7 +2406,9 @@ function Ladder({ show, wg, gl, drill }: LeagueProps & { gl: GlanceM }) {
     // nothing; "No points" read as nobody scoring when the night netted 0): "2 behind · +0 in the finale · ▲1" (the unit is the row's
     // total beside it; "points behind" cut the move off at 390).
     if (gapOn && x.value < hiV) bits.push(`${num(hiV - x.value)} behind`);
-    if (x.week != null && v !== "record" && v !== "worth") bits.push(wg.over ? `${x.week ? signed(x.week) : "+0"} in the finale` : `${signed(x.week)} ${epName(show.words, gl.through, "short")}`);
+    // (A game that ended before the season did, a stage among them, names its last episode: "+4 in Ep 4", never "in the finale".)
+    const lastEp = wg.to ?? gl.through;
+    if (x.week != null && v !== "record" && v !== "worth") bits.push(wg.over ? `${x.week ? signed(x.week) : "+0"} ${lastEp >= episodesOf(show) ? "in the finale" : `in ${epName(show.words, lastEp, "short")}`}` : `${signed(x.week)} ${epName(show.words, gl.through, "short")}`);
     if (v === "record") bits.push(`${plural(x.total, "point")} for`);
     const mv = x.was != null ? x.was - x.place : 0;
     if (mv) bits.push(<span key="mv" className={mv > 0 ? "text-good" : "text-muted-foreground"}>{mv > 0 ? `▲${mv}` : `▼${-mv}`}</span>);

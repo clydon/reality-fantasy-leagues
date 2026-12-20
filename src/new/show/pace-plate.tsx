@@ -272,7 +272,9 @@ export const finishedIn = (g: GameView) => g.over && !g.catchUp && !!g.yourRole 
 
 /** Every own-pace game of yours here with a plate of its own (hasPacePlate), one plate each; and every game you've seen end. */
 export function OwnPacePlates({ show }: { show: ShowData }) {
-  const games = (show.play ?? []).filter((g) => hasPacePlate(g) || finishedIn(g));
+  // A stage of a game in stages that's over isn't a final: its game goes on to the next stage (lane 3 part 4: "Final · Cut & Redraft ·
+  // Guillotine · Jordan won" led Tonight while the game played its New draft).
+  const games = (show.play ?? []).filter((g) => !(g.stageOf && g.over) && (hasPacePlate(g) || finishedIn(g)));
   if (!games.length) return null;
   return (
     <section className="mt-4 flex flex-col gap-3 px-4">

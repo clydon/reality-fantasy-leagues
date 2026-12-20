@@ -124,7 +124,8 @@ export interface HubStanding {
 /** How a game is won, from its compiled page (the game-type plan's lead: modules.ts leadOf), for its words at a glance. */
 export function leadOfState(state: LeagueState): NonNullable<GameStanding["lead"]> {
   const page = compileGame(StateLogic.gameOf(state) as unknown as Record<string, unknown>);
-  return { module: leadOf(page), raceTo: page.facts.raceTo ?? null, unit: page.main === "card" ? "lines" : page.rank === "worth" ? "worth" : "points" };
+  const cut = StateLogic.KnockoutLogic.parts(state)?.cuts?.[0] ?? null;
+  return { module: leadOf(page), raceTo: page.facts.raceTo ?? null, unit: page.main === "card" ? "lines" : page.rank === "worth" ? "worth" : "points", ...(cut ? { cut: { at: { every: cut.at.every ?? null, episode: cut.at.episode ?? null, phase: cut.at.phase ?? null }, out: cut.out } } : {}) };
 }
 
 /** Who holds each seat of a game: its accounts, its first first. */

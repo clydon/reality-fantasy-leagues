@@ -51,7 +51,7 @@ const DB = process.env.AUTH_DATABASE_URL || "";
 const STATES = ["before", "draft", "mid", "final", "end", "archived"];
 const THROUGH = { before: 5, draft: 5, mid: 5, final: 12, end: 13, archived: 13 };
 /** The witnesses by their slug on the zt_nd couch. */
-const WITNESS = { W1: "zt-nd-lineup", W2: "zt-nd-pool", W3: "zt-nd-outlast", W4: "zt-nd-h2h", W5: "zt-nd-bestball", W14: "zt-nd-race", W14b: "zt-nd-roles", W15: "zt-nd-weeks", W17: "zt-nd-guillotine", W18: "zt-nd-market", W20: "zt-nd-tribes" };
+const WITNESS = { W1: "zt-nd-lineup", W2: "zt-nd-pool", W3: "zt-nd-outlast", W4: "zt-nd-h2h", W5: "zt-nd-bestball", W14: "zt-nd-race", W14b: "zt-nd-roles", W15: "zt-nd-weeks", W17: "zt-nd-guillotine", W18: "zt-nd-market", W20: "zt-nd-tribes", W17r: "zt-nd-stages", W17r1: "zt-nd-stage-cut", W17r2: "zt-nd-stage-redraft" };
 
 async function setState(pool, id, edit) {
   const { rows } = await pool.query("SELECT state, settings FROM leagues WHERE id = $1", [id]);
@@ -121,6 +121,74 @@ function settleAuction(s, spec, tag) {
   const at = new Date(Date.parse(s.episodes.find((e) => e.number === 1)?.airsAt ?? new Date().toISOString()) - 864e5).toISOString();
   s.draftLog.forEach((e) => (e.at = at));
   s.auction.at = at;
+}
+
+/** W17r (lane 3 part 4): a game in stages, made as the engine lab makes one (engine-lab.ts makeStages): the game's own league, its
+ *  spec the stages and the overall by points, and a league a stage tied to it (leagues.stage_of, stage_key) under the same seats.
+ *  The first stage (W17r1) a guillotine over Ep 1 to 4 (the bottom seat cut after Ep 2 and Ep 4); the second (W17r2) "New draft"
+ *  from Ep 5. Each stage is a snake draft of three each (one team each) with its own draft log, made the day before its first
+ *  episode aired from who was still in, the first two picks started every episode: the first stage's picks by a pre-season
+ *  favourite order (how many of Lineup League's blind drafts took them), the second's by points through Ep 4, in the first's order
+ *  turned round. The server reads the game's table from its stages (answer-points.ts stageWalk). Results through Ep 5 or later
+ *  (every state the pairwise witnesses are made in but the draft). */
+async function redraftStages(pool, through) {
+  const lineup = S.migrateLeagueState((await pool.query("SELECT state FROM leagues WHERE slug = 'zt-nd-lineup'")).rows[0].state);
+  const g = S.gameOf(lineup);
+  const draft = { get: { by: "draft", each: 3, order: "snake", own: "exclusive" }, count: { start: 2 }, extras: {} };
+  const STAGES = [
+    { id: "cut", name: "Guillotine", from: 1, to: 4, game: { ...g, ...draft, rank: { by: "standing", cut: [{ at: { every: 2 } }] }, span: { from: 1, to: 4 } } },
+    { id: "redraft", name: "New draft", from: 5, to: null, game: { ...g, ...draft, span: { from: 5 } } },
+  ];
+  const spec = { stages: STAGES.map(({ id, name, game }) => ({ id, name, game })), overall: { by: "points" } };
+  const people = ["alex", "riley", "jordan", "sam"];
+  const [W17r] = await nf.moreGames(pool, [{ slug: "zt-nd-stages", name: "Cut & Redraft", type: "pickem", players: people, commissioner: "alex" }]);
+  await setState(pool, W17r, (s) => {
+    const problems = S.setGame(s, spec, {});
+    if (problems.length) throw new Error(`W17r: ${JSON.stringify(problems)}`);
+  });
+  const ids = await nf.moreGames(pool, STAGES.map((st) => ({ slug: `zt-nd-stage-${st.id}`, name: `Cut & Redraft · ${st.name}`, type: "active-roster", players: people, commissioner: "alex" })));
+  for (const [i, st] of STAGES.entries()) {
+    await setState(pool, ids[i], (s) => {
+      const fav = new Map(s.castaways.map((c) => [c.id, s.players.filter((p) => S.originalDraftPicks(s, p.id).some((x) => x.id === c.id)).length]));
+      const problems = S.setGame(s, st.game, {});
+      if (problems.length) throw new Error(`W17r's ${st.name}: ${JSON.stringify(problems)}`);
+      // A stage's own league says it is one (makeStages), and the game's league is its parent.
+      s.settings.stageOf = W17r;
+      // Its draft: everyone's team let go, then a snake draft of three each from who was still in, logged as DraftLogic.pick logs
+      // one (state.draftLog), the first two picks still in started each episode of the stage.
+      const epOf = new Map(s.episodes.map((e) => [e.id, e.number]));
+      const outAt = (c) => (c.status === "eliminated" ? (epOf.get(c.exitEpisodeId) ?? null) : null);
+      const inAt = (c, n) => outAt(c) == null || outAt(c) >= n;
+      const rank = st.from === 1 ? fav : S.PriceLogic.points(s, st.from - 1);
+      for (const c of s.castaways) {
+        c.ownerIds = [];
+        for (const k of ["formerOwnerId", "acquiredVia", "replenishClaimed"]) delete c[k];
+      }
+      s.midSeason = { ...(s.midSeason || {}), log: [] };
+      const free = s.castaways.filter((c) => inAt(c, st.from)).sort((a, b) => (rank.get(b.id) ?? 0) - (rank.get(a.id) ?? 0) || a.name.localeCompare(b.name));
+      const order = s.players.map((p) => p.id);
+      if (i % 2) order.reverse();
+      s.draftOrder = order;
+      const first = s.episodes.find((e) => e.number === st.from);
+      const at = new Date(Date.parse(first?.airsAt ?? new Date().toISOString()) - 864e5).toISOString();
+      s.draftLog = [];
+      const team = Object.fromEntries(order.map((pid) => [pid, []]));
+      for (let r = 0; r < 3; r++)
+        for (const pid of r % 2 ? [...order].reverse() : order) {
+          const c = free.shift();
+          if (!c) continue;
+          c.ownerIds = [pid];
+          team[pid].push(c);
+          s.draftLog.push({ n: s.draftLog.length + 1, playerId: pid, castawayId: c.id, at });
+        }
+      s.draftPicksMade = s.draftLog.length;
+      for (const ep of s.episodes)
+        if (ep.number >= st.from && (st.to == null || ep.number <= st.to))
+          ep.lineups = Object.fromEntries(order.map((pid) => [pid, team[pid].filter((c) => inAt(c, ep.number)).slice(0, 2).map((c) => c.id)]));
+    });
+    await pool.query("UPDATE leagues SET stage_of = $2, stage_key = $3 WHERE id = $1", [ids[i], W17r, st.id]);
+  }
+  return { W17r, W17r1: ids[0], W17r2: ids[1] };
 }
 
 async function up(pool, { state = "mid", held = false, art = false, pairwise = false, bestBall = true } = {}) {
@@ -222,6 +290,7 @@ async function up(pool, { state = "mid", held = false, art = false, pairwise = f
       const first = [...s.episodes].sort((a, b) => a.number - b.number)[0];
       first.captains = Object.fromEntries(s.players.map((p) => [p.id, first.lineups?.[p.id]?.[0]]).filter(([, c]) => c));
     });
+    Object.assign(leagues, await redraftStages(pool, through));
   }
   // casey: on the couch, in none of its games (a watcher), watched as far as the others.
   await pool.query("INSERT INTO couch_members (couch_id, user_id, role) VALUES ($1, $2, 'member') ON CONFLICT DO NOTHING", [made.couchId, made.users.casey]);
