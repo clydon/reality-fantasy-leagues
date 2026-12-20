@@ -55,8 +55,9 @@ function LeagueRows({ league, art }: { league: string; art: string | null }) {
   const glance = glancesOf(res, now);
   const rows = res.seen.filter((x) => {
     if (x.r.asks ? !glance.has(x.r.leagueId) : x.r.players < 2) return false;
-    // A game by place with nothing scored yet that you hold (a season league still to draft): nothing to say of it here.
-    if (!x.r.asks && !x.r.over && x.held && !x.r.seats?.length) return false;
+    // A game by place with nothing scored yet (a season league still to draft, held or not): nothing to say of it here; its draft is
+    // the Games sheet's move (lane 6 part 2: alex's Home said "On now · nothing scored yet" before the draft).
+    if (!x.r.asks && !x.r.over && !x.r.seats?.length) return false;
     const begun = x.games.some((g) => !!g.at && Date.parse(g.at) <= now);
     return begun && (!x.r.over || (!!x.r.at && now - Date.parse(x.r.at) < KEEP_MS));
   });
