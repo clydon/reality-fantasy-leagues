@@ -424,11 +424,15 @@ me" and the reveal screen): 5 fail before (its loading frame among them), all pa
 `BASE=... node scripts/dev-test/check-moves-run.js` and `check-reveal-wait.js --path=pace`, then `--path=airing`, then `--path=steps`
 (lane 1 part 3: the one-at-a-time guard, sam two behind; 5 fail on the guard before its fix, all pass after).
 
-**Release 1's notes: behaviour changes so far (lanes 4 and 5 add theirs).** Migrations: 0485 (faces), 0486 (Hide names in Reddit
+**Release 1's notes: behaviour changes so far (lane 5 adds its own).** Migrations: 0485 (faces), 0486 (Hide names in Reddit
 comments); lane 4 adds none. Lane 4: a pool's streak counts nights, not picks (a night with two picks is one in a row); every game's
 standings say "down 1" for "▼1" and "Points" for "Pts"; a pool's night lands in the bell at your reveal ("Pool Party: Ori stayed");
 "All set" only where a game asks something of you (best ball and Outlast after its draft say where you stand instead); the season
 grid's next column is a tick, a ring for your own move and a dash, no DUE/SET; a co-op game's night in the bell and its reveal slide.
+Lane 4, done (session 38): a pool on lives says the place Standings says everywhere (lives, then points: the Games row and Tonight's
+card ranked by lives alone); a fresh-picks game's reveal slide says its place ("Still 2nd · 1 point behind Riley"), never a pool's
+"stayed · 5 in a row"; a two-pick night shows both faces; keys in words under a pool's season cells and the grid's next column; a
+pick game's head says the move while it's due ("Pick 2 for Ep 6").
 
 - **The general redesign** (the user's ask of 2026-12-18 11:58 PM; lane `redesign`, branch `redesign`, worktree rfl-redesign, port
   3027, database rfl_redesign). Session 1, the map of today, done 2026-12-19: [design-round/redesign-map.md](design-round/redesign-map.md)
@@ -692,6 +696,18 @@ grid's next column is a tick, a ring for your own move and a dash, no DUE/SET; a
   touched files, the unit files (125 of 126: the local database's round trip, as noted before), check-h2h.js and the walker's g and
   h pass. Not run: check-moves-run and check-reveal-wait (Tonight, the strip, the sheets and the reveal untouched). No long checks:
   nothing scores differently (screens, words and read-only views; the engine untouched).
+  **Session 38, 2026-12-20: lane 4, part 5, its last** (04906ab6 and the hand-off; BACKLOG 608 closed, 609 its leftovers; lane 4
+  done). The after frames on every state as alex, casey and sam (.ui-atlas/stories/game-types/l4-after/; W16 at mid under
+  l4-after-pairwise/; the pre-batch set l4-check/); the check (Impeccable critique 23/40 with the detector as its own sub-agent, clean
+  for the lane; PFD evaluate 66/100; a cold read) and its batch (a lives pool's place the engine's on every glance view, two picks two
+  faces, keys in words, the lives plate, the move said while due, "counts as a miss", fresh picks' reveal slide the table's change);
+  the catalog's lane 4 letters and FRAMES, `game-types-grid.js check` clean (lane 6's frames copied from rfl-sports-l6), the grid
+  republished (version 6), lane 4's story https://claude.ai/artifact/GMgdVQTw9BxnMKEmToL6Ui. decisions.md "Lane 4, part 5". tsc,
+  eslint on the touched files, the unit files (the local round trip in game-spec fails, as before), the scoring shapes (every read
+  the same), check-h2h, check-mini-stages, check-moves-run, check-reveal-wait (pace, airing, steps) and the walker's g and h pass.
+  **The long checks, once, on 04906ab6:** golden.js against 49b55b33~1 (the branch before lane 4): 118 games, 14,140 reads, every one
+  the same (Below Deck 11 and 12 can't start a game in this lane's database, as before); blind.js run --bots on The Challenge 41 (125 games, 124 played through) and Survivor 49 (166 games, 165 played through), each's one problem tracker game 35's computer player not answering trivia (BACKLOG 571, as before); season-forward's rehearsal
+  not run (it needs a production backup, which lives in the main folder: the main session's to run, as for lane 3).
   **Session 37, 2026-12-20: lane 4, part 4** (a730b00d, b3dfa311, the door's words and the docs; BACKLOG 608 current: only (d)
   left). The main session's "All set" rule (action-items.js asksOf, Home's plate and the game page), W6's world scoring, A19's rest
   ("Double points" on Scores' head, "2×" under the grid's Ep 1, "Finale counts double"), A20's rest (tick, ring, dash), A21 (fresh
