@@ -10,8 +10,9 @@
 //   D designed a recorded decision says how (decisions.md, BACKLOG, a round doc), not built
 //   M missing  neither
 //   - n/a      this view doesn't carry this module in this state, by design
-// Statuses as of 2026-12-19 (commit 8c5dd892), from the planning session's inventory of the code; a lane changes a letter only with
-// a frame that shows it (the `frames` list), never from the code alone.
+// Statuses as of 2026-12-19 (commit 8c5dd892), from the planning session's inventory of the code, then lane 1's after frames
+// (2026-12-20, part 7: game-types/after/<state>-<who>/); a lane changes a letter only with a frame that shows it (the `frames` list),
+// never from the code alone.
 
 const STATES = [
   { id: 'before', name: 'Before the start', say: 'Not started: joining, the rule, who is in. The draft not yet open.' },
@@ -58,8 +59,8 @@ const MODULES = [
     F: 'Standings: the line graph over the whole season (scrub an episode, the bars under it show that moment; at rest "now"), the bars, the season grid; a handicap is a head start on the line; reverse says "fewest wins" in the header',
     grandma: 'Your place and the gap in words; faces with names, no legend.',
     lover: 'Every episode\'s total and change on the line, the bars "now", the grid\'s per-episode points, points for and against.',
-    s: V('B-PPBP', 'M-PPP-', 'M-PPM-', 'M-BPM-', 'P-PPPP', 'M-PPM-', 'M-PMM-', '--PPP-'),
-    notes: ['Tonight\'s board says ties as "T2" and "T1" and rings you in yellow (the old mark), so its cells are partly built for every kind.', 'The line graph exists only on the Final tab (league-moments.tsx:541); Standings during the season has bars and the grid (BACKLOG 575 designs the line).', "The watch along's chip ranks a lineup game by tonight's points, not the season's (live-games.ts:104-113)."],
+    s: V('B-PPBB', 'B-BBB-', 'B-BB--', 'B-BB--', 'B-BBBB', 'B-BPB-', 'M-PMM-', '--BPB-'),
+    notes: ["Lane 1 (parts 1 to 7, 2026-12-20): Tonight's card (the place chip, the gap in words, your people), the watch along's chip, row and door, the Games row, Home's plate and champion plate, and the reveal's slide a game, built on every state (frames: game-types/after/<state>-<who>/).", "The season graph is RaceChart (src/new/sports/race-chart.tsx, canonical for shows and sports): the end card's second card and Tonight's opened ended card. Standings during the season still has bars and the grid: L2 draws the race over its rows (a row lighting its line).", "The finale's 'you win if ...' needs finale scenarios at a glance (BACKLOG 576 (i), (k)): the views say 'Finale next · 2 points behind Jordan'. The bell's lines have no frames (the witness world sends none)."],
   },
   {
     id: 'streak', group: 'lead', name: 'Streak ladder',
@@ -71,8 +72,8 @@ const MODULES = [
     F: 'Standings: the ladder (Best streak over its column) and the run chart for the season; the pick grid in Picks',
     grandma: '"5 in a row" and who\'s closest.',
     lover: 'Every run and where it broke, best streak against current, the picks that broke each.',
-    s: V('B-PPBP', 'M-PPP-', 'M-BPM-', 'M-PPM-', 'P-PPPP', 'M-PPM-', 'M-PMM-', '--BBB-'),
-    notes: ['No streak chart anywhere; the ladder and the pick grid are built (piece 6).'],
+    s: V('B-PPBB', 'B-BBB-', 'B-BB--', 'B-BB--', 'B-BBBB', 'B-BPB-', 'M-PMM-', '--BBB-'),
+    notes: ["No run chart anywhere yet (L4); the ladder and the pick grid are built (piece 6); every glance view says the run in words ('5 in a row · tied with Riley and Sam') since lane 1."],
   },
   {
     id: 'still-in', group: 'lead', name: 'Lives and still in',
@@ -190,7 +191,7 @@ const MODULES = [
     F: 'My team: Swap and Start in place with Undo; Best lately\'s swap; Your season',
     grandma: 'Faces with names; the yellow says who to start.',
     lover: 'Every player\'s points by episode, the spark, what the swap would have earned.',
-    s: V('B-BBPP', 'M-PPP-', 'M-BBM-', 'M-PPM-', 'P-PPPP', 'B-BBM-', 'P-PPM-', '--PPM-'),
+    s: V('B-BBPP', '--BB--', '--BB--', '--BB--', 'P-PPPP', 'B-BBM-', 'P-PPM-', '--BPM-'),
     notes: ['The reveal shows only the first game\'s lineup across all games (episode-view.ts:363-387, 538).'],
   },
   {
@@ -218,7 +219,7 @@ const MODULES = [
     on: ['base:outlast', 'main:team', 'family:classic-draft', 'dial:count=all', 'dial:score.by=place'],
     G: '"2 of 4 still in"', C: 'Your team\'s faces, out ones dimmed "Out Ep 5"', E: 'Each member\'s points or finish', F: 'My team with each member\'s season; Outlast\'s race to the end',
     grandma: 'Faces; who\'s still in.', lover: 'Each member\'s finish and points, how far each went.',
-    s: V('P-BBBP', 'M-PPP-', 'M-BBM-', 'M-PPM-', 'P-PPPP', 'M-PPM-', 'M-PPM-', '--BBB-'),
+    s: V('P-BBBP', '--BB--', '--BB--', '--BB--', 'P-PPPP', 'M-PPM-', 'M-PPM-', '--BBB-'),
   },
   {
     id: 'fresh-picks', group: 'yours', name: 'Fresh picks',
@@ -233,7 +234,7 @@ const MODULES = [
     on: ['base:pool', 'main:ladder', 'family:pickem', 'dial:score.means=staysIn'],
     G: 'Due: "Pick who stays · locks Wed 8:00 PM"; set: "Your pick: Danny"', C: 'Your pick\'s face and whether they stayed', E: 'Everyone\'s picks this episode (shown as made, or sealed)', F: 'My pick: the faces by tribe, used ones dimmed in place; Picks\' grid',
     grandma: 'Tap a face; it\'s saved.', lover: 'Who\'s safest, picks used and left, the couch\'s split.',
-    s: V('B-BBBP', 'M-PPP-', 'M-BBM-', 'M-PPM-', 'P-PPPP', 'B-BBM-', 'P-PPM-', '--BBB-'),
+    s: V('B-BBBP', '--BB--', '--BB--', '--BB--', 'P-PPPP', 'B-BBM-', 'P-PPM-', '--BBB-'),
   },
   {
     id: 'draft-board', group: 'yours', name: 'The draft board',
@@ -453,39 +454,40 @@ const MODULES = [
     on: [],
     G: '"Starts Ep 6 · 4 playing" · "Join from Ep 6"', C: 'The rule as pictures, who\'s in, Join', E: 'How it plays in three pictures', F: 'The page\'s first look: no places until it counts',
     grandma: 'What it is, who\'s in, one button.', lover: 'The scoring table one tap down.',
-    s: V('P-----', 'M-----', 'M-----', 'M-----', 'P-----', 'P-----', 'P-----', '------'),
-    notes: ['Only pools and lineup games hide places before the start; Tonight shows a place (and "0 of 0 still in") for a game not started.'],
+    s: V('B-----', 'B-----', 'B-----', 'B-----', 'B-----', 'P-----', 'P-----', '------'),
+    notes: ["Lane 1: no places before the start for any kind; the page's plate folds the before-the-start card ('Starts with Ep 6 · Wed 8:00 PM', who's in as faces: BeforeLine) and How it plays leads Rules; Tonight's card says 'Starts Ep 6 · 4 playing' with who's in; the watch along's chip says 'New' on a game's first night.", "Home's plate leads with the move, so a game's start isn't on it; the bell has no frame. The before world's Outlast (Couch Cup, its start set to Ep 6 on a game played through Ep 5) still counts the earlier episodes on the watch along's chip ('2nd', 'Carter Out Ep 5'): L3 checks whether an Outlast started late does."],
   },
   {
     id: 'draft-card', group: 'life', name: 'The draft card',
     on: [],
     G: '"Your turn" · "Draft Sun 7:00 PM"', C: 'The clock, whose turn, your next pick', E: 'The last picks', F: 'The Draft and Board tabs',
     grandma: 'It\'s your turn.', lover: 'Who\'s left, by projection.',
-    s: V('-B----', '-M----', '------', '------', '-P----', '-B----', '-P----', '------'),
+    s: V('-B----', '-M----', '------', '------', '-B----', '-B----', '-P----', '------'),
+    notes: ["The Games row and Home's plate say 'Your turn in the draft' (lane 1 part 4). Tonight's board isn't drawn while a season has no results (the draft world), so it has no frame there."],
   },
   {
     id: 'finale-card', group: 'life', name: 'The finale card',
     on: [],
     G: '"You win if Jenna wins"', C: 'What must happen for you to win, in one sentence with the faces it hangs on', E: 'Every scenario for everyone', F: 'The finale panel',
     grandma: 'One sentence: what you need.', lover: 'Every path to the win.',
-    s: V('---P--', '---M--', '---M--', '---M--', '---M--', '---P--', '---M--', '---B--'),
-    notes: ['FinalePanel (league-moments.tsx:63) on the page; no finale state on the plate, header, Tonight or the glance views.'],
+    s: V('---B--', '---P--', '---P--', '---P--', '---P--', '---P--', '---M--', '---B--'),
+    notes: ["The page's finale card says what it hangs on, no guess ('Still in for you: Ori, Sharonda, Mike': decisions.md, Lane 1 part 5). The glance views say 'Finale next · <the gap>'; 'you win if ...' at a glance waits on finale scenarios (BACKLOG 576 (i), (k)). Home's set plate shows only with no move due."],
   },
   {
     id: 'end-card', group: 'life', name: 'The win / end card',
     on: [],
     G: 'After your reveal only: "You won" · "You and Riley tied for 1st" · "Riley won · you were 2nd"', C: 'The podium (three faces), your finish, your season in one number', E: 'The season\'s line graph and its bests (best week, best pick, most left on the bench)', F: 'The Final tab',
     grandma: 'Who won and where you finished.', lover: 'The whole season\'s graph and records.',
-    s: V('----B-', '----P-', '----M-', '----M-', '----P-', '----M-', '----M-', '----P-'),
-    notes: ['No push, bell line or Home plate says a game ended or that you won; the reveal\'s "You won" shows only inside its table slide (reveal.tsx:474).'],
+    s: V('----B-', '----B-', '------', '------', '----B-', '----B-', '----M-', '----B-'),
+    notes: ["Lane 1: the page's end card is a three-card track (who won with the podium; your season with the race graph; the season's best) and Final takes Standings in; Tonight's card says 'You won' or 'Jordan won' with the podium and opens to the season's line; Home's champion plate until the next game on the show (closable); the reveal's game slides, a winner's slide and Your season. A watcher's end lines in the bell and the champion plate's watcher form need the hub to read couch games you don't play (BACKLOG 576 (l)); Your season's picture goes to L2 ((m)). No watch along once the season is over."],
   },
   {
     id: 'archived', group: 'life', name: 'The archived look-in',
     on: [],
     G: '"Ended Ep 12 · Riley won · you were 2nd"', C: 'The podium and your finish', E: 'The season graph', F: 'The Final page read-only, with the record',
     grandma: 'Who won, back then.', lover: 'The record kept whole.',
-    s: V('-----P', '------', '------', '------', '-----P', '------', '------', '------'),
-    notes: ['The same Final page; a watcher on an ended game gets Join (league-page.tsx:106, 171). Tonight doesn\'t filter archived games out.'],
+    s: V('-----B', '------', '------', '------', '-----B', '------', '------', '------'),
+    notes: ["Lane 1: the Final page read-only ('Ended Episode 13'), a watcher's look-in never Join; the Games sheet's Archive group; Tonight leaves archived games out by design."],
   },
 ];
 
@@ -515,19 +517,31 @@ const RULES = [
 
 // Real renders at 390 with real pictures that the grid shows (paths under .ui-atlas/stories; private, never committed).
 const FRAMES = [
-  { file: 'games-after3/g-alex/12-lineup-standings.png', view: 'page', state: 'mid', module: 'points-race', game: 'Lineup League (Weekly Lineup)', say: 'Standings: bars and the season grid, no line graph yet.' },
-  { file: 'games-after3/g-alex/10-lineup-scores.png', view: 'page', state: 'mid', module: 'bench-left', game: 'Lineup League', say: 'Scores: everyone\'s starters; only your bench ("Ori +2 on your bench").' },
-  { file: 'games-after3/g-alex/15-pool.png', view: 'page', state: 'mid', module: 'pool-pick', game: 'Pool Party (Survival Pool)', say: 'The pick as faces by tribe, used ones dimmed.' },
-  { file: 'games-after3/g-alex/04-lineup.png', view: 'page', state: 'mid', module: 'lineup', game: 'Lineup League', say: 'My team: Swap and Start in place.' },
-  { file: 'home-after/h-alex/10-show-down.png', view: 'tonight', state: 'mid', module: 'points-race', game: 'Couch Cup, Lineup League, Pool Party', say: 'Your games after Ep 5: a rail each and your place, but ties still read "T2" and "T1" and you are ringed in yellow (the old mark); the pool\'s row is the only one saying its kind ("Stayed").' },
-  { file: 'games-after3/g-alex/03-games-tab.png', view: 'games', state: 'mid', module: 'points-race', game: "Couch Cup (Outlast), the show's Games tab", say: 'The card\'s rail and "1st · 2 pts ahead of Jordan"; its kind still the old two words ("draft · how far yours go").' },
-  { file: 'wa-overview-after/l-alex/03-show3.png', view: 'wa', state: 'mid', module: 'team-roster', game: 'Couch Cup, Lineup League, Pool Party', say: 'Chips with places; the row "2 of 4 still in".' },
-  { file: 'wa-overview-after/l-alex/07-lineup-door.png', view: 'door', state: 'mid', module: 'points-race', game: 'Lineup League', say: 'The door: tonight\'s card ("1st of 4" still there).' },
-  { file: 'home-after/h-alex/04-games.png', view: 'games', state: 'mid', module: 'points-race', game: 'Your games', say: 'Rows: the move or faces and "Tied 2nd"; nothing says the kind.' },
-  { file: 'home-after/h-alex/01-home.png', view: 'home', state: 'mid', module: 'pool-pick', game: 'Couch Cup', say: 'The plate: the move first ("Replace Carter").' },
-  { file: 'home-after/h-alex/07-bell.png', view: 'bell', state: 'mid', module: 'before-start', game: 'Pick\'em', say: 'The bell: one generic line a notice.' },
-  { file: 'census/s-alex/07-reveal.png', view: 'reveal', state: 'mid', module: 'points-race', game: 'Every game', say: "The reveal's opener; each game's slide follows." },
-  { file: 'census/s-alex/19-matchup-final.png', view: 'page', state: 'end', module: 'slate', game: 'Bills at Chiefs (Call it)', say: 'A sports game at its final.' },
+  { file: "games-after3/g-alex/12-lineup-standings.png", view: "page", state: "mid", module: "points-race", game: "Lineup League (Weekly Lineup)", say: "Standings: bars and the season grid, no line graph yet (L2)." },
+  { file: "games-after3/g-alex/10-lineup-scores.png", view: "page", state: "mid", module: "bench-left", game: "Lineup League", say: "Scores: everyone's starters; only your bench (\"Ori +2 on your bench\")." },
+  { file: "games-after3/g-alex/15-pool.png", view: "page", state: "mid", module: "pool-pick", game: "Pool Party (Survival Pool)", say: "The pick as faces by tribe, used ones dimmed." },
+  { file: "game-types/after/before-alex/page-W1.png", view: "page", state: "before", module: "before-start", game: "Lineup League, as alex", say: "Before the start: the plate says \"Starts with Ep 6 · Wed 8:00 PM\" with who's in; the whole lineup in the first view." },
+  { file: "game-types/after/before-alex/board.png", view: "tonight", state: "before", module: "before-start", game: "All three, as alex", say: "Tonight's cards before the start: \"Starts Ep 6 · 4 playing\", who's in, no place." },
+  { file: "game-types/after/before-casey/board.png", view: "tonight", state: "before", module: "before-start", game: "All three, as casey (a watcher)", say: "A watcher's cards: Join where the place would be (Ask to join where the game asks)." },
+  { file: "game-types/after/mid-alex/board.png", view: "tonight", state: "mid", module: "points-race", game: "Couch Cup, Lineup League, Pool Party, as alex", say: "Tonight's cards: the place chip, the gap in words, your people; the dot on the two that need a move (a replacement and a pick)." },
+  { file: "game-types/after/mid-alex/open-W1.png", view: "tonight", state: "mid", module: "lineup", game: "Lineup League, opened", say: "Opened: who's set for Ep 6 (ticked faces), the standings after Ep 5, the episode's plays." },
+  { file: "game-types/after/mid-alex/wa.png", view: "wa", state: "mid", module: "team-roster", game: "The watch along, as alex", say: "Chips with places; the row one fact and your people tonight." },
+  { file: "game-types/after/mid-alex/door-W1.png", view: "door", state: "mid", module: "points-race", game: "Lineup League's door", say: "The door: the standings and compare, whole numbers (\"22\")." },
+  { file: "game-types/after/mid-alex/games.png", view: "games", state: "mid", module: "points-race", game: "Home's Games sheet", say: "A row a game: the move or the gap in words, the place chip." },
+  { file: "game-types/after/mid-alex/home.png", view: "home", state: "mid", module: "claims", game: "Couch Cup", say: "The plate: the move first (\"Replace Carter\")." },
+  { file: "game-types/after/mid-held-alex/home.png", view: "home", state: "mid", module: "points-race", game: "Every game, held", say: "Results held: \"Reveal the results · 4 games · every game at once\", nothing more." },
+  { file: "game-types/after/mid-held-alex/beats-4.png", view: "reveal", state: "mid", module: "points-race", game: "Lineup League's slide", say: "The reveal's slide a game: \"Still tied 2nd\", your starters, the ladder." },
+  { file: "game-types/after/mid-held-alex/beats-5.png", view: "reveal", state: "mid", module: "streak", game: "Pool Party's slide", say: "\"Ori survived · 5 in a row\"." },
+  { file: "game-types/after/final-alex/life-W1.png", view: "page", state: "final", module: "finale-card", game: "Lineup League", say: "The finale card: what it hangs on, no guess." },
+  { file: "game-types/after/final-alex/board.png", view: "tonight", state: "final", module: "finale-card", game: "All three, as alex", say: "\"Finale next · 6 points ahead of Jordan\"." },
+  { file: "game-types/after/end-alex/life-W1.png", view: "page", state: "end", module: "end-card", game: "Lineup League", say: "The end card: \"Jordan won\", the podium; Final's ladder in words." },
+  { file: "game-types/after/end-alex/life-W1-2.png", view: "page", state: "end", module: "points-race", game: "Lineup League", say: "Your season: the race graph (RaceChart), yours the white line." },
+  { file: "game-types/after/end-alex/board.png", view: "tonight", state: "end", module: "end-card", game: "All three, as alex", say: "\"You won\" with the podium." },
+  { file: "game-types/after/end-casey/board.png", view: "tonight", state: "end", module: "end-card", game: "All three, as casey", say: "A watcher keeps the ended games until they're archived: \"Alex won\"." },
+  { file: "game-types/after/end-alex/home.png", view: "home", state: "end", module: "end-card", game: "Couch Cup", say: "The champion plate: \"You won Couch Cup\", closable." },
+  { file: "game-types/after/archived-alex/page-W1.png", view: "page", state: "archived", module: "archived", game: "Lineup League", say: "Archived: \"Ended Episode 13\", read only." },
+  { file: "game-types/after/archived-alex/games.png", view: "games", state: "archived", module: "archived", game: "Home's Games sheet", say: "The Archive group: \"Archive · 3 games\"." },
+  { file: "census/s-alex/19-matchup-final.png", view: "page", state: "end", module: "slate", game: "Bills at Chiefs (Call it)", say: "A sports game at its final." },
 ];
 
 // The witness games the coverage plan shoots (docs/PLAN-game-types.md, "The coverage plan"): real games made through Start a game's
