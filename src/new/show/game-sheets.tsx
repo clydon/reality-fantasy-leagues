@@ -489,7 +489,8 @@ function personLine(g: GameView, r: TableRow): string {
   return `${ownName(g)} · ${place} of ${g.players} · ${totalWords(g, r)}`;
 }
 
-/** A row's total as the game counts it: "19 pts", "5–2", "best streak 4", "3 weeks won". */
+/** A row's total as the game counts it: "19 points", "5–2", "best streak 4", "3 weeks won" (lane 6 part 22: "points", the plain
+ *  word, never "pts": the main session, 2026-12-20). */
 export function totalWords(g: GameView, r: TableRow): string {
   const k = g.plays.kind;
   // A categories game keeps its ties ("21–15–0" beside "20–15–1": lane 6 part 13's check, one record form everywhere).
@@ -501,7 +502,7 @@ export function totalWords(g: GameView, r: TableRow): string {
   }
   // Roto (lane 6 part 13): roto points, worded whole, never "pts" (the cold read took a bare number in a roto game for a place).
   if (g.categories?.by === "roto") return `${fmt(r.total)} roto ${r.total === 1 ? "point" : "points"}`;
-  return `${fmt(r.total)} ${g.linePoints === null && (g.gameType === "weekly-calls" || g.gameType === "weekly-bingo") ? (g.gameType === "weekly-bingo" ? "lines" : "right") : r.total === 1 ? "pt" : "pts"}`;
+  return `${fmt(r.total)} ${g.linePoints === null && (g.gameType === "weekly-calls" || g.gameType === "weekly-bingo") ? (g.gameType === "weekly-bingo" ? "lines" : "right") : r.total === 1 ? "point" : "points"}`;
 }
 
 function episodeLine(g: GameView, n: number): string {

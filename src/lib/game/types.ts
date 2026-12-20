@@ -1432,6 +1432,8 @@ export interface MatchupRecord {
 
 export interface DraftTurn {
   isComplete: boolean;
+  /** Over because its game kicked off (rule 2 for a draft: DraftLogic.shut), with picks it didn't make. */
+  shut?: boolean;
   playerId?: string;
   personalPickNumber?: number;
   overallPickNumber?: number;

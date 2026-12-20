@@ -28,7 +28,8 @@ export interface DraftSoon {
 export function draftSoonOf(state: LeagueState, runnerIds?: string[] | null): DraftSoon | null {
   const kind = draftKindOf(state);
   // At your own pace too (E2's review): a draft is together first, so the strip says it on every tab, not only the game's pace plate.
-  if (!kind || state.settings.archivedAt || StateLogic.isDraftStarted(state)) return null;
+  // Rule 2 for a draft (lane 6 part 22): one shut at its game's kickoff never starts.
+  if (!kind || state.settings.archivedAt || StateLogic.isDraftStarted(state) || StateLogic.DraftLogic.shut(state)) return null;
   const runner = (runnerIds ?? []).map((id) => state.players.find((p) => p.id === id)).find((p) => !!p);
   const needs = draftNeeds(state);
   return {

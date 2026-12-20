@@ -89,6 +89,8 @@ export interface DraftGame extends GameRefIn {
   /** The draft's settings (the order, the start, the timer) are a Commissioner's. */
   commissioner: boolean;
   phase: DraftPhase;
+  /** Rule 2 for a draft (lane 6 part 22): the kickoff a one-game draft closed at, once it has (its picks left unmade stay empty). */
+  shut: string | null;
   scheduledAt: string | null;
   /** Before it starts (draftSoonOf): whether it's yours to start now, why it can't start yet, and who starts it. */
   startDue: boolean;
@@ -175,6 +177,8 @@ export function draftClock(state: LeagueState): DraftClock | null {
 }
 
 function phaseOf(state: LeagueState, kind: DraftKind): DraftPhase {
+  // Rule 2 for a draft (lane 6 part 22): shut at its game's kickoff, it's over, started or not.
+  if (StateLogic.DraftLogic.shut(state)) return "done";
   if (!StateLogic.isDraftStarted(state)) return "waiting";
   if (kind === "blind") return StateLogic.BlindDraftLogic.isRevealed(state) ? "done" : "live";
   if (kind === "draw") return StateLogic.DrawLogic.drawn(state) ? "done" : "live";
@@ -252,6 +256,7 @@ export function draftView(
     runs: role === "commissioner" || role === "admin",
     commissioner: role === "commissioner",
     phase,
+    shut: StateLogic.DraftLogic.shut(full) ? StateLogic.DraftLogic.shutsAt(full) : null,
     scheduledAt: full.settings.draftScheduledAt ?? null,
     ...((soon) => ({ startDue: !!soon?.startDue && role === "commissioner", waits: soon?.waits ?? null, runBy: soon?.runBy ?? null, late: soon?.late ?? null, startNeeds: soon?.needs ?? null }))(phase === "waiting" ? draftSoonOf(full, game.runnerIds) : null),
     castReady: view.castaways.some((c) => c.status === "active"),

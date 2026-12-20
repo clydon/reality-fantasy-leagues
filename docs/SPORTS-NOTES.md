@@ -51,6 +51,12 @@ still can't start a sports game.
   sets `revealFirst` (no "Reveal Episode 9 first" on a lineup: nobody goes home). Game settings' "How moves lock" offers no late
   moves for a sport. Only a league going back over a season as a whole (RevealLogic,
   `ep.shownGames`: air-times.ts `stampShownGames`) shows its weeks' games without their locks (`sportLock: "results"`).
+- **Rule 2 covers a one-game draft** (the main session, 2026-12-20, lane 6 part 22): a sport's game whose every move closes at its start
+  (`closes: 'start'`: the Game-night draft, a team's next few) takes no pick once its first game has kicked off (`DraftLogic.shutsAt`,
+  the start episode's `airsAt`, kept on a seat behind's copy). Shut, `DraftLogic.currentTurn` reads it over (`{ isComplete, shut }`):
+  nobody's on the clock, the bell drops the turn (notify-prefs.ts), a slot unfilled stays empty, a draft never started never starts
+  (draftSoonOf null), and the routes answer 409 "The game has kicked off: the draft closed then". The page says "You drafted 1 of 3
+  by kickoff"; the room "Closed at kickoff". A season's draft (lineups after it) isn't shut by a kickoff. No auto pick at the shut yet.
 - **A week counts as watched by time** (the user, 2026-12-12): each sport's `pace.hours` in src/lib/sports/defaults/*.json
   (football and soccer 48, baseball, basketball and hockey 24) after its last game's start (sports/pace.ts `paceFloor`; it also
   counts as watched once the next week starts: `pace.by`). The per-player honour window it once also set (`ep.honourShut`,

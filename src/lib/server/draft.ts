@@ -32,6 +32,8 @@ const first = (name: string | undefined) => (name ?? "someone").split(" ")[0];
 const nameOf = (s: LeagueState, playerId: string) => s.players.find((p) => p.id === playerId)?.name ?? "someone";
 const castName = (s: LeagueState, id: string) => first(s.castaways.find((c) => c.id === id)?.name);
 
+const SHUT = "The game has kicked off: the draft closed then";
+
 function requireCommissioner(a: DraftActor) {
   if (a.membership.role !== "commissioner") throw new HttpError(403, "Only a Commissioner changes the draft's settings");
 }
@@ -65,6 +67,8 @@ export async function pickInDraft(a: DraftActor, leagueId: string, castawayId: s
   const state = await withLeagueLock(
     leagueId,
     (s) => {
+      // Rule 2 for a draft (lane 6 part 22): a one-game draft takes no pick once its game has kicked off, for anyone.
+      if (StateLogic.DraftLogic.shut(s)) throw new HttpError(409, SHUT);
       if (!StateLogic.isDraftStarted(s)) throw new HttpError(400, "Draft hasn't started yet");
       const turn = StateLogic.currentDraftTurn(s);
       if (!turn || turn.isComplete || !turn.playerId) throw new HttpError(400, "Draft is not active");
@@ -130,6 +134,7 @@ export async function startDraft(a: DraftActor, leagueId: string): Promise<Leagu
       // Step A12 part 1: a draft that opens at its game's start (a later stage's) says why it isn't open yet.
       const waits = StateLogic.DraftLogic.waits(s);
       if (waits) throw new HttpError(409, waits);
+      if (StateLogic.DraftLogic.shut(s)) throw new HttpError(409, SHUT);
       StateLogic.forceStartDraft(s);
     },
     plainChange(a.user.id, "draft", "Started the draft", 2)

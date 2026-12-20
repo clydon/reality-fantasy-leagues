@@ -382,6 +382,11 @@ export function WeekBlock({ g, w, colour, note, move, reveal, news, onMatchup, o
           {note}
         </p>
       )}
+      {w.note && (
+        <p className="mt-2 type-body text-muted-foreground" data-week-note>
+          {w.note}
+        </p>
+      )}
       {reveal}
       {move}
       {w.last &&

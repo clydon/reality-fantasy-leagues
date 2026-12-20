@@ -6377,13 +6377,28 @@ class DraftLogic {
   // Anyone is on a team from the draft: a pick, a draw, a blind draft's reveal, an auction settled.
   static begun(state){ return (state.draftPicksMade || 0) > 0 || DrawLogic.drawn(state) || BlindDraftLogic.isRevealed(state) || AuctionLogic.settled(state); }
   static syncOrder(state){ return draftPiece(state).syncOrder(state); }
-  static currentTurn(state){ return draftPiece(state).currentTurn(state); }
+  // Rule 2 for a draft (the main session, 2026-12-20, lane 6 part 22): a sport's game whose every move closes at its start (a one-game
+  // draft, a team's next few: every pick counts, no lineup after it) takes no pick once its first game has kicked off, for everyone,
+  // whatever their pace: a pick made after then knows the action. The kickoff it shuts at (the start episode's airsAt, kept on a seat
+  // behind's copy: GhostLogic.kicksOff), else null. Shut, the draft is over (currentTurn): nobody's on the clock, a pick it didn't make
+  // stays empty, and someone joining after takes no turn in it.
+  static shutsAt(state){
+    if(!GhostLogic.kicksOff(state) || gameOf(state).closes !== 'start') return null;
+    const n = startEpisode(state) ?? 1;
+    const ep = (state.episodes || []).find(e => e.number === n);
+    return ep && ep.airsAt && Number.isFinite(Date.parse(ep.airsAt)) ? ep.airsAt : null;
+  }
+  static shut(state, now){ const at = DraftLogic.shutsAt(state); return !!at && (now || Date.now()) >= Date.parse(at); }
+  static currentTurn(state){
+    const turn = draftPiece(state).currentTurn(state);
+    return turn && !turn.isComplete && DraftLogic.shut(state) ? { isComplete: true, shut: true } : turn;
+  }
   static isStarted(state){ return !DraftLogic.waits(state) && draftPiece(state).isStarted(state); }
   // A10 part 4: keepers lock as the draft starts (a draw locks them itself, before it deals).
   static forceStart(state){ const out = draftPiece(state).forceStart(state); KeeperLogic.settle(state); return out; }
   static reorder(state, fromIdx, toIdx){ return draftPiece(state).reorder(state, fromIdx, toIdx); }
   static move(state, idx, delta){ return draftPiece(state).move(state, idx, delta); }
-  static pick(state, castawayId, opts){ if(DraftLogic.waits(state)) return; return draftPiece(state).pick(state, castawayId, opts); }
+  static pick(state, castawayId, opts){ if(DraftLogic.waits(state) || DraftLogic.shut(state)) return; return draftPiece(state).pick(state, castawayId, opts); }
   static undo(state, castawayId){ return draftPiece(state).undo(state, castawayId); }
 }
 

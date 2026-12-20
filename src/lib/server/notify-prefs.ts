@@ -4,6 +4,9 @@ import { pool, HttpError } from "./db";
 import { immediateOn, seenThroughAll } from "./guard";
 import { isUuid } from "./auth-helpers";
 import { seasonSchedules } from "./schedule";
+import { stampAirTimes } from "./air-times";
+import StateLogic from "@/lib/game/state-logic.js";
+import type { LeagueState } from "@/lib/game/types";
 
 // Notifications by moment, the settings and the bell (docs/PLAN-new-design.md step 15 part 2; the mock's settings.js "What we
 // notify you about", index.html notesSheet and show.js showMenu's Notifications):
@@ -324,9 +327,16 @@ export async function readNotes(userId: string): Promise<{ notes: Note[]; readAt
   // A draft's turn (push-events.ts notifyDraftTurn, `dturn:<league>:<pick>`): gone once that pick is made (lane 6 part 21: three
   // "Your turn in the draft" lines sat in New after every one of those turns had passed and one draft was done).
   const turns = rows.map((r) => /^dturn:([^:]+):(\d+)$/.exec(r.key ?? "")).filter((m): m is RegExpExecArray => !!m && isUuid(m[1]));
+  // Gone too once its game's kickoff closed the draft (rule 2 for a draft, lane 6 part 22: the pick was never made), read from the
+  // league with its air times stamped, as every read is.
   const made = turns.length
     ? new Map(
-        (await pool.query<{ id: string; made: number }>("SELECT id, COALESCE((state->>'draftPicksMade')::int, 0) AS made FROM leagues WHERE id = ANY($1::uuid[])", [[...new Set(turns.map((m) => m[1]))]])).rows.map((x) => [x.id, x.made])
+        await Promise.all(
+          (await pool.query<{ id: string; state: LeagueState }>("SELECT id, state FROM leagues WHERE id = ANY($1::uuid[])", [[...new Set(turns.map((m) => m[1]))]])).rows.map(async (x) => {
+            await stampAirTimes(pool, x.state, x.id);
+            return [x.id, StateLogic.DraftLogic.shut(x.state) ? Infinity : (x.state.draftPicksMade ?? 0)] as const;
+          })
+        )
       )
     : new Map<string, number>();
   const turnHolds = (key: string | null) => {

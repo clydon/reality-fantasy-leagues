@@ -400,6 +400,9 @@ export interface GameView extends GameRefIn {
   draftSoon: DraftSoon | null;
   /** Round e3n: a snake draft under way (its picks being made): nobody has a team yet, the draft is the move. */
   drafting: boolean;
+  /** Rule 2 for a draft (lane 6 part 22): a one-game draft its game's kickoff closed with picks unmade: when, and how many of yours
+   *  it made (`of` each team's size; `made` 0 for everyone: it never got going). Null for any other game, or one drafted in full. */
+  draftShut?: { at: string; mine: number; of: number; made: number } | null;
   /** It's over as far as you've seen: its season, or its span's last episode (StateLogic.gameOver). */
   over: boolean;
   /** At your own pace, a pool decided as far as you've watched but with seats still standing that haven't played to there (E3's pool,
@@ -674,6 +677,7 @@ export function gameView(game: GameRefIn, full: LeagueState, playerId: string | 
     // A draft that hasn't started (docs/design-round/draft-start-spec.md): the strip's "Waiting for Riley to start the draft".
     draftSoon: draftSoonOf(full, game.runnerIds),
     drafting,
+    draftShut: draftShutOf(full, seat ? me : null),
     table,
     you: table.find((r) => r.you) ?? null,
     ...((c) => (c ? { categories: c } : {}))(categoriesOf(view)),
@@ -1399,11 +1403,25 @@ function lineupOf(view: LeagueState, me: string, now?: number, whole?: LeagueSta
   };
 }
 
+/** Rule 2 for a draft (lane 6 part 22): a draft shut at its game's kickoff before every pick was made (GameView.draftShut). */
+function draftShutOf(state: LeagueState, me: string | null): GameView["draftShut"] {
+  const at = StateLogic.DraftLogic.shut(state) ? StateLogic.DraftLogic.shutsAt(state) : null;
+  if (!at) return null;
+  const s = state as LeagueState & { draftOrder?: string[]; draftPicksMade?: number };
+  const of = StateLogic.rosterSize(state);
+  const made = s.draftPicksMade ?? 0;
+  if (made >= (s.draftOrder?.length ?? 0) * of) return null;
+  const mine = me ? StateLogic.originalDraftPicks(state, me).length : 0;
+  return { at, mine, of, made };
+}
+
 /** Round e3n: a snake draft still to come or under way: no pick made and nobody with a team yet, or its picks made fewer than every
  *  seat's roster. */
 function draftingNow(state: LeagueState): boolean {
   const s = state as LeagueState & { draftOrder?: string[]; draftPicksMade?: number };
   if ((StateLogic.gameOf(state).get as { order?: string } | undefined)?.order !== "snake") return false;
+  // Rule 2 for a draft (lane 6 part 22): shut at its game's kickoff, it's over (draftShutOf says what it left).
+  if (StateLogic.DraftLogic.shut(state)) return false;
   if (!s.draftPicksMade) return !(state.castaways ?? []).some((c) => (c.ownerIds ?? []).length > 0);
   return !!s.draftOrder?.length && s.draftPicksMade < s.draftOrder.length * StateLogic.rosterSize(state);
 }
