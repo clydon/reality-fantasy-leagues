@@ -23,7 +23,8 @@ const FIELD_DIM = `color-mix(in oklab, var(--muted-foreground) 20%, ${GROUND})`;
 const LEADER = "var(--edge)";
 const BAND_FROM = 9;
 
-const num = (n: number) => (Math.round(n * 10) / 10).toLocaleString("en-US");
+const numOf = (n: number) => (Math.round(n * 10) / 10).toLocaleString("en-US");
+const num = numOf;
 
 /** Each line's stroke as the graph draws it: yours white, the lit in their colour, the leader a step up from the field (no second
  *  step when you lead), the field dimmer while one is lit; past 8 people a field line isn't drawn (it's the band). */
@@ -68,7 +69,7 @@ export function raceSentence(race: Race, unit: string): string {
   return `${head} You're ${tied}${above ? `, ${num(above.t - you.t)} behind ${above.l.name}` : ""}.`;
 }
 
-export function RaceChart({ race, caption, unit, top, xLabels, lit, onLit }: {
+export function RaceChart({ race, caption, unit, top, xLabels, lit, onLit, aside = null }: {
   race: Race;
   /** Names the measure ("Right picks, game by game"): the graph's only y label. */
   caption: string;
@@ -80,6 +81,8 @@ export function RaceChart({ race, caption, unit, top, xLabels, lit, onLit }: {
   xLabels: (ReactNode | null)[];
   lit: string | null;
   onLit: (id: string | null) => void;
+  /** A control on the caption's line, at its right (a season's Wins | Points). */
+  aside?: ReactNode;
 }) {
   const look = useLookOrNull();
   const box = useRef<HTMLDivElement>(null);
@@ -93,6 +96,8 @@ export function RaceChart({ race, caption, unit, top, xLabels, lit, onLit }: {
   }, []);
   const n = race.steps.length;
   const big = Math.max(0, ...race.lines.flatMap((l) => l.totals));
+  // Totals past 1,000 end whole (the check: "1,353.3" ran off the card); the rows below keep the tenths.
+  const num = (v: number) => (big >= 1000 ? Math.round(v).toLocaleString("en-US") : numOf(v));
   const pairs = race.lines.some((l, i) => race.lines.some((m, j) => j !== i && (m.totals.at(-1) ?? 0) === (l.totals.at(-1) ?? 0)));
   const gutter = (big >= 100 ? 64 : 56) + (pairs ? 22 : 0);
   const pw = Math.max(120, w - gutter);
@@ -158,10 +163,13 @@ export function RaceChart({ race, caption, unit, top, xLabels, lit, onLit }: {
     <figure data-race className="mt-3">
       {/* First draw: the lines left to right in 400 ms, yours 120 ms after; reduced motion, just there. */}
       <style>{`.race-draw{stroke-dasharray:1;stroke-dashoffset:1;animation:race-draw 400ms ease-out forwards}.race-draw-late{animation-delay:120ms}@keyframes race-draw{to{stroke-dashoffset:0}}@media (prefers-reduced-motion:reduce){.race-draw{animation:none;stroke-dashoffset:0}}`}</style>
-      <figcaption className="mb-2 text-[11px] font-bold uppercase tracking-[0.08em] text-muted-foreground">
-        {caption}
-        {levelAll && " · everyone level"}
-      </figcaption>
+      <div className="mb-2 flex min-h-8 items-center justify-between gap-2">
+        <figcaption className="text-[11px] font-bold uppercase tracking-[0.08em] text-muted-foreground">
+          {caption}
+          {levelAll && " · everyone level"}
+        </figcaption>
+        {aside}
+      </div>
       <div ref={box} className="relative" style={{ height: PLOT_H + xH }}>
         <svg role="img" aria-label={sentence} width={pw} height={PLOT_H} className="absolute left-0 top-0 overflow-visible" onClick={() => lit && onLit(null)}>
           <line x1={0} x2={pw} y1={floor} y2={floor} stroke="var(--border)" strokeWidth={1} />

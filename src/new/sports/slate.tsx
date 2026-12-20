@@ -266,7 +266,8 @@ export function SlatePage({ seasonId, leagueId, episode, q, inGame, weekLabel, c
   }
   // The fold holds what was final when the page drew (a game that finishes while it's open stays where it is: the check, rows moved).
   const [foldIds, setFoldIds] = useState<Set<string> | null>(null);
-  const seenNow = games.filter((g) => resultOf(g) !== null).map((g) => g.id);
+  // Final when it drew, shown or not: the shield's reads can land after the week's (the check: alex's finals unfolded when they did).
+  const seenNow = games.filter((g) => { const w = listed.get(g.id); return !!g.called || (!!w && (w.state === "post" || w.final)); }).map((g) => g.id);
   if (ready && foldIds === null) setFoldIds(new Set(seenNow));
   const seenFinals = games.filter((g) => foldIds?.has(g.id) && resultOf(g) !== null);
   const folding = !finalsOpen && seenFinals.length > 1 && seenFinals.length < games.length;
@@ -284,7 +285,7 @@ export function SlatePage({ seasonId, leagueId, episode, q, inGame, weekLabel, c
     const won = slateGames.find((g) => g.id === id)?.result ?? null;
     if (!w) return null;
     return (
-      <span key={id} className="flex flex-col items-center gap-0.5" title={w.sides.map((x) => x.short).join(" at ")}>
+      <span key={id} className="flex flex-col items-center gap-0.5 rounded-[3px] bg-secondary p-[2px]" title={w.sides.map((x) => x.short).join(" at ")}>
         {w.sides.map((x) => (
           <TeamMark key={x.id} abbr={x.abbreviation} color={x.color} size="xs" team={`team:${w.league}:${x.id}`} className={`!size-3 !rounded-[2px] !text-[0px] ${won && won !== "void" && won !== x.id ? "opacity-40" : ""}`} />
         ))}
@@ -422,8 +423,9 @@ function Standings({ table, look, finals, listed, games, graph, held, pickedOf, 
   const lookOf = useLookOrNull();
   const toneOf = graph ? raceTone(graph.race, lit, (id) => lookOf?.colour(id)) : null;
   if (held) {
-    // Who's in, you first then by name: nothing here is built from a result.
-    const inOrder = [...table].sort((a, b) => Number(b.you) - Number(a.you) || a.name.localeCompare(b.name));
+    // Who's in, by name with you in your place, no plate (the check: you first on a lifted row read as 1st): nothing here is built
+    // from a result.
+    const inOrder = [...table].sort((a, b) => a.name.localeCompare(b.name));
     return (
       <section data-slate-standings="held" className="mt-5">
         <h2 className="type-caption text-[24px]">Standings</h2>
@@ -431,7 +433,7 @@ function Standings({ table, look, finals, listed, games, graph, held, pickedOf, 
         <p className="mt-0.5 text-body-small text-muted-foreground">Who&rsquo;s in{allIn ? ` · all ${games.length} picks in` : ""} · places show once you show the scores</p>
         <ol className="mt-3 flex flex-col gap-2">
           {inOrder.map((r) => (
-            <li key={r.id} data-slate-standing={r.you ? "you" : r.id} className={`flex min-h-10 items-center gap-2.5 rounded-[3px] py-1 pl-1 pr-2 ${r.you ? "chosen" : ""}`}>
+            <li key={r.id} data-slate-standing={r.you ? "you" : r.id} className="flex min-h-10 items-center gap-2.5 rounded-[3px] py-1 pl-1 pr-2">
               <span className={`rounded-[3px] ${r.you ? "outline-[1.5px] outline-offset-1 outline-white" : ""}`}>
                 <Avatar id={r.id} name={r.name} size={24} />
               </span>

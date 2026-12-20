@@ -17,9 +17,9 @@ export function SeasonRace({ wg }: { wg: GameView }) {
   if (!r) return null;
   const byWins = r.h2h && !points;
   return (
-    <div data-season-race className="relative -mt-2 mb-4" style={{ ["--race-ground" as string]: "var(--card)" }}>
-      {r.h2h && (
-        <div role="group" aria-label="Plot" className="absolute -top-1 right-0 z-10 flex rounded-[3px] bg-background/60 p-0.5" data-race-by>
+    <div data-season-race className="-mt-2 mb-4" style={{ ["--race-ground" as string]: "var(--card)" }}>
+      <RaceChart race={r.race} caption={byWins ? "Wins, week by week" : r.race.lines.length === 1 ? "Your points, week by week" : "Points, week by week"} unit={byWins ? "Wins" : "Points"} top={r.top} xLabels={r.labels} lit={lit} onLit={setLit} aside={r.h2h ? (
+        <div role="group" aria-label="Plot" className="flex rounded-[3px] bg-background/60 p-0.5" data-race-by>
           {(["Wins", "Points"] as const).map((k) => {
             const on = (k === "Points") === points;
             return (
@@ -29,8 +29,7 @@ export function SeasonRace({ wg }: { wg: GameView }) {
             );
           })}
         </div>
-      )}
-      <RaceChart race={r.race} caption={byWins ? "Wins, week by week" : r.race.lines.length === 1 ? "Your points, week by week" : "Points, week by week"} unit={byWins ? "Wins" : "Points"} top={r.top} xLabels={r.labels} lit={lit} onLit={setLit} />
+      ) : null} />
     </div>
   );
 }
