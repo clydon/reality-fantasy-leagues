@@ -1648,6 +1648,8 @@ export interface CoopWalk {
   of: number;
   lost: { episode: number; question: string }[];
   result: "won" | "lost" | null;
+  /** Lane 4, A25: each night walked, its question, everyone's answer (`right` null: void) and whether the couch kept its lives. */
+  nights?: { episode: number; question: string | null; answers: { seat: string; answer: unknown; right: boolean | null }[]; saved: boolean }[];
 }
 /** A11 part 4: head to head's walk (MatchupLogic.walk), plain data: each regular-season episode's matchups (b null: nobody to
  *  play, the median's points or a bye's null; result null: it counts for nobody), the records, the playoffs' first round, the

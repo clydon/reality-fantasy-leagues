@@ -308,6 +308,8 @@ export interface RevealGame {
   lives?: { from: number; to: number; of: number; out: boolean; back: boolean };
   /** A pool's mulligan forgave tonight's wrong pick (A15: "your mulligan saved you"). */
   saved?: boolean;
+  /** Co-op (lane 4, A27): the couch's lives before and after the night, of how many, and whether someone saw it coming. */
+  coop?: { from: number; to: number; of: number; saved: boolean };
   /** A pool with lives: who else went out tonight (first names), how many are still standing after it, and whether this seat won by
    *  going out last (everyone out, nobody after it). */
   pool?: { out: string[]; standing: number; won?: boolean };
@@ -416,6 +418,22 @@ export function revealIn(game: GameRefIn, full: LeagueState, me: string, n: numb
     const title = !mine ? "No bets this time" : waits ? "Your bets wait" : mine.earned ? `${signed(Math.round(mine.earned * 10) / 10)} on your bets` : covered ? "Nothing lost" : "Your bets broke even";
     const said = bank <= 0 ? (bonus ? "Bank 0 · your bonus bets still play" : "Bank 0 · your bank is empty") : `Bank ${bank}`;
     part = { ...base, title, line: !bonus ? said : !mine ? `${bonus} bonus bets lapsed · ${said.replace(/^B/, "b")}` : !waits && covered ? `Your bonus bets covered ${Math.round(covered * 10) / 10} · ${said.replace(/^B/, "b")}` : said };
+  } else if (pieces.hasCoop && sheet?.now?.walk?.coop?.nights && StateLogic.inPlay(after, n)) {
+    // Co-op (lane 4, A27): the couch's night, the same for everyone: "Saved by Riley and you" or "The couch lost a life", its hearts.
+    const c = sheet.now.walk.coop;
+    const night = c.nights!.find((x) => x.episode === n);
+    if (night && night.answers.length) {
+      const lostBy = c.lost.filter((x) => x.episode <= n).length;
+      const to = Math.max(0, c.of - lostBy);
+      const firstOf = (id: string) => (id === me ? "you" : first(after.players.find((p) => p.id === id)?.name ?? "someone"));
+      const right = night.answers.filter((a) => a.right).map((a) => firstOf(a.seat));
+      part = {
+        ...base,
+        title: night.saved ? `Saved by ${names(right)}` : "The couch lost a life",
+        line: `${to} ${to === 1 ? "life" : "lives"} left`,
+        coop: { from: night.saved ? to : to + 1, to, of: c.of, saved: night.saved },
+      };
+    }
   } else if (pieces.hasQuestions && sheet && StateLogic.inPlay(after, n)) {
     const night = nightIn(game, after, me, ep, sheet?.nights);
     part = { ...base, title: night.big === "No sheet" ? "No sheet from you" : night.big === "Waiting" ? "Your sheet waits" : `${night.big} on your sheet`, line: night.line };

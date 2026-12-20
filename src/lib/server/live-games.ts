@@ -57,7 +57,8 @@ export type LiveGamePicture =
   /** `sealed`: someone else's pick for an episode whose lock hasn't passed by the real clock (l4-shape.md A4: one gate on every view,
    *  as Picks' "Picked"): picked, but not who. */
   | { kind: "picks"; livesOf?: number | null; /** Fresh picks scored by their moments (lane 4, A21): each pick's points tonight, never a
-     *  streak; `second` is the night's second pick. */ scored?: boolean; picks: { playerId: string; castaway: string | null; second?: string | null; streak: number; out: boolean; sealed?: boolean; lives?: number | null; runs?: boolean[]; /** Scored: each pick's points tonight, in the picks' order, and their sum. */ points?: number[]; total?: number }[] };
+     *  streak; `second` is the night's second pick. */ scored?: boolean; /** Co-op (lane 4, A27): tonight's answers (`castaway`: the answer,
+     *  sealed until the lock) and the couch's lives at your mark. */ coop?: { lives: number; of: number; question: string | null } | null; picks: { playerId: string; castaway: string | null; second?: string | null; streak: number; out: boolean; sealed?: boolean; lives?: number | null; runs?: boolean[]; /** Scored: each pick's points tonight, in the picks' order, and their sum. */ points?: number[]; total?: number }[] };
 
 export interface LiveGame {
   leagueId: string;
@@ -229,7 +230,7 @@ function pictureOf(draft: LeagueState, n: number, rows: TableRow[]): LiveGamePic
 }
 
 /** A game's lead and lifecycle words over the season as you've seen it, tonight's counted results in (the game-type plan's composer). */
-function leadOfLive(draft: LeagueState, season: TableRow[], n: number): Pick<LiveGame, "lead" | "life"> {
+function leadOfLive(draft: LeagueState, season: TableRow[], n: number, coop: { lives: number; result: "won" | "lost" | null } | null = null): Pick<LiveGame, "lead" | "life"> {
   const page = compileGame(StateLogic.gameOf(draft) as unknown as Record<string, unknown>);
   const leadId = leadOf(page);
   const outIds = new Set(season.filter((r) => r.outAt != null || r.lives === 0).map((r) => r.playerId));
@@ -259,6 +260,7 @@ function leadOfLive(draft: LeagueState, season: TableRow[], n: number): Pick<Liv
     unit: page.main === "card" ? "lines" : page.rank === "worth" ? "worth" : "points",
     match,
     live,
+    coop,
   });
   const lead = { module: leadId, line: words.line, chip: words.chip, fact: words.fact };
   const start = StateLogic.GhostLogic.startFor(draft, season.find((r) => r.you)?.playerId ?? "") || 1;
@@ -341,8 +343,28 @@ export async function liveGames(userId: string, seasonId: string, n: number, cou
     };
     const table = (with_: typeof counted): TableRow[] => ranked(draftState(view, n, with_, cast, postMerge)).rows;
     const drafted = draftState(view, n, counted, cast, postMerge);
-    const { rows, season, picture } = ranked(drafted);
-    const { lead, life } = leadOfLive(drafted, season, n);
+    const { rows, season, picture: shaped } = ranked(drafted);
+    // Co-op (lane 4, A27): the couch's lives at your mark (its answers walked as the page walks them) and tonight's answers, another's
+    // sealed until the episode's lock (A4's one gate), for the chip's hearts, the row's "Your answer" and the door's rows.
+    const walk = StateLogic.piecesOf(view).hasCoop ? StateLogic.AnswerLogic.walk(view, answersOf(l.id), StateLogic.AnswerLogic.facts(view)) : null;
+    const coop = walk?.coop ?? null;
+    const ask = coop ? ((StateLogic.gameOf(view).ask ?? []) as unknown as { id: string; ask?: string }[])[0] : undefined;
+    const tonightEp = drafted.episodes.find((e) => e.number === n);
+    const sealedNow = !!tonightEp?.airsAt && Date.parse(tonightEp.airsAt) > Date.now();
+    const picture: LiveGamePicture | null = coop
+      ? {
+          kind: "picks",
+          livesOf: null,
+          coop: { lives: coop.lives, of: coop.of, question: ask?.ask ?? null },
+          picks: season.map((r) => {
+            const a = ask ? answerRows.find((x) => x.league_id === l.id && x.player_id === r.playerId && x.question === ask.id && x.episode === n) : undefined;
+            if (a && !r.you && sealedNow) return { playerId: r.playerId, castaway: null, streak: 0, out: false, sealed: true };
+            const said = typeof a?.answer === "string" ? drafted.castaways.find((c) => c.id === a.answer) : undefined;
+            return { playerId: r.playerId, castaway: said?.name ?? null, streak: 0, out: false };
+          }),
+        }
+      : shaped;
+    const { lead, life } = leadOfLive(drafted, season, n, coop ? { lives: coop.lives, result: coop.result } : null);
     const rowOf = (r: TableRow): LiveGameRow => ({ playerId: r.playerId, userId: r.userId, name: r.name, color: view.players.find((p) => p.id === r.playerId)?.color ?? "#75708a", you: r.you, rank: r.rank, place: r.place, total: r.total });
     // What each result is worth to you (your first game's: the line's +1.5; every game's newest eight: the moment card's "LL +5"),
     // as the draft with it less the draft without it.

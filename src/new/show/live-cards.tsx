@@ -117,7 +117,7 @@ function Card({ game, sc, results, onFace, fold }: { game: Game; sc: ScoreIt | n
         <FoldButton onFold={fold.onFold} label={game.name} />
       </header>
       {picks && sc ? (
-        <Picks picks={picks} livesOf={pic?.kind === "picks" ? (pic.livesOf ?? null) : null} scored={pic?.kind === "picks" && !!pic.scored} rows={season} sc={sc} onFace={onFace} />
+        <Picks picks={picks} livesOf={pic?.kind === "picks" ? (pic.livesOf ?? null) : null} scored={pic?.kind === "picks" && !!pic.scored} coop={pic?.kind === "picks" ? (pic.coop ?? null) : null} rows={season} sc={sc} onFace={onFace} />
       ) : team && sc ? (
         <Teams teams={team} rows={windowOf(rows, 4)} sc={sc} results={results} onFace={onFace} name={game.name} />
       ) : (
@@ -326,12 +326,22 @@ function Teams({ teams, rows, sc, results, onFace, name }: { teams: Team[]; rows
 
 /** A pool's card (lane 4, l4-shape.md A14): a row a person in the season's order, tonight's pick as a face (sealed "Picked", none "Not
  *  yet"), then their last five nights as cells (kept filled, broken outlined) or their hearts. No "?" tiles, no bare numbers, no prose. */
-function Picks({ picks, livesOf, scored = false, rows, sc, onFace }: { picks: Extract<Picture, { kind: "picks" }>["picks"]; livesOf: number | null; /** Fresh picks (A21): each pick's points tonight, the night's sum on the right. */ scored?: boolean; rows: Row[]; sc: ScoreIt; onFace?: (name: string) => void }) {
+function Picks({ picks, livesOf, scored = false, coop = null, rows, sc, onFace }: { picks: Extract<Picture, { kind: "picks" }>["picks"]; livesOf: number | null; /** Fresh picks (A21): each pick's points tonight, the night's sum on the right. */ scored?: boolean; /** Co-op (A27): tonight's answers under the couch's hearts, nobody's own column. */ coop?: { lives: number; of: number; question: string | null } | null; rows: Row[]; sc: ScoreIt; onFace?: (name: string) => void }) {
   const by = new Map(picks.map((p) => [p.playerId, p]));
   const order = [...rows].sort((a, b) => a.place - b.place).filter((r) => by.has(r.playerId));
   return (
     <div className="mt-3">
-      <b className="text-detail text-muted-foreground">Tonight&apos;s picks</b>
+      {coop ? (
+        <div className="flex items-center justify-between gap-2">
+          <b className="min-w-0 truncate text-detail text-muted-foreground">{coop.question ?? "Tonight's answers"}</b>
+          <span className="flex flex-none items-center gap-1.5 text-detail text-muted-foreground">
+            <Hearts left={coop.lives} of={coop.of} size={12} />
+            {coop.lives} {coop.lives === 1 ? "life" : "lives"} left
+          </span>
+        </div>
+      ) : (
+        <b className="text-detail text-muted-foreground">Tonight&apos;s picks</b>
+      )}
       <ul className="mt-1.5 flex flex-col">
         {order.map((r) => {
           const p = by.get(r.playerId)!;
@@ -344,7 +354,9 @@ function Picks({ picks, livesOf, scored = false, rows, sc, onFace }: { picks: Ex
                 ? `${first(p.castaway)} and ${first(p.second)}`
                 : first(p.castaway)
             : p.sealed
-              ? "Picked · shows at the lock"
+              ? coop
+                ? "Answered · shows at the lock"
+                : "Picked · shows at the lock"
               : "Not yet";
           return (
             <li key={p.playerId} data-pick={r.name} data-out={p.out ? "1" : undefined} className={`grid min-h-12 grid-cols-[28px_minmax(0,1fr)_auto_auto] items-center gap-2.5 border-t border-border py-1.5 first:border-t-0 ${r.you ? "shadow-[inset_0_2px_0_var(--foreground)]" : ""}`}>
@@ -369,7 +381,7 @@ function Picks({ picks, livesOf, scored = false, rows, sc, onFace }: { picks: Ex
                 )}
               </button>
               <span className="flex w-[64px] justify-end">
-                {scored ? (
+                {coop ? null : scored ? (
                   <b className={`type-num text-num-row ${(p.total ?? 0) === 0 ? "text-muted-foreground" : ""}`}>{p.castaway ? signed(p.total ?? 0) : ""}</b>
                 ) : livesOf ? (
                   <Hearts left={Math.max(0, p.lives ?? livesOf)} of={livesOf} size={12} />

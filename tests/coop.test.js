@@ -69,10 +69,18 @@ function night(s, n, { banished = [], murdered = [], traitors = [], role = "Trai
 }
 /** Answers to one question at an episode: { player: cast index }. */
 const said = (s, question, n, by) => Object.entries(by).map(([playerId, i]) => ({ playerId, question, episode: n, answer: cid(s, i) }));
-/** The walk on the state as it is, and the state carrying it. */
+/** Co-op's lives and result without its nights (lane 4, A25: each night's answers, checked on their own). */
+const bare = (c) => {
+  if (!c) return c;
+  const { nights, ...rest } = c;
+  void nights;
+  return rest;
+};
+/** The walk on the state as it is, and the state carrying it; `n`, co-op's nights as episode, answers (seat and right) and saved. */
 const walked = (s, rows) => {
   const w = A.walk(s, rows, A.facts(s));
-  return { w, v: A.withWalk(s, w), c: w.coop };
+  const n = (w.coop?.nights ?? []).map((x) => [x.episode, x.answers.map((a) => [a.seat, a.right]), x.saved]);
+  return { w, v: A.withWalk(s, w), c: bare(w.coop), n };
 };
 
 test("co-op on a game of questions: its shape, defaults, words and settings; what's refused", () => {
@@ -147,6 +155,10 @@ test("s37: a Faithful banished whom none of you named costs the couch a life; a 
   r = walked(s, [...rows, ...said(s, "banished", 5, { bo: 6 })]);
   assert.deepEqual(r.c.lost, [{ episode: 5, question: "banished" }]);
   assert.equal(r.c.lives, 1);
+  // Each night's answers, who was right, and whether the couch kept its lives (A25): Ep 1 saved by ann; nights with nothing to see
+  // coming have no answers to grade; Ep 5 lost (bo wrong, ann and cy silent).
+  const settled = r.n.filter(([, answers]) => answers.length);
+  assert.deepEqual(settled, [[1, [["ann", true], ["bo", false]], true], [5, [["bo", false]], false]]);
   // Episode 6: Faithful player 6 banished and nobody answered at all: nobody saw it coming, the last life goes, lost by all.
   night(s, 6, { banished: [6] });
   r = walked(s, [...rows, ...said(s, "banished", 5, { bo: 6 })]);
@@ -270,7 +282,7 @@ test("won by all at its end with a life left: the span's last episode, or the se
   assert.equal(S.gameOver(r.v), true);
   // A viewer who has seen only Episode 1 sees it still playing, both lives.
   const behind = S.GhostLogic.viewFor(s, "cy", 1);
-  assert.deepEqual(A.walk(behind, rows, A.facts(behind)).coop, { lives: 2, of: 2, lost: [], result: null });
+  assert.deepEqual(bare(A.walk(behind, rows, A.facts(behind)).coop), { lives: 2, of: 2, lost: [], result: null });
   // A copy that hides anything drops the walk (it's that copy's to work out again).
   assert.equal(A.walkOf(S.GhostLogic.viewFor(r.v, "cy", 1)), null);
   // To the season's end: its finale (the winner's) in, a life left.
@@ -300,7 +312,7 @@ test("the Games tab's table: one shared place, the result on the view; the couch
   const view = GV.gameView({ leagueId: "l", name: "g", gameType: "questions", gameName: "Q", yourRole: "player" }, A.withWalk(s, w), "cy", null, () => null, { right, move: null, walk: w });
   assert.equal(view.over, true);
   assert.deepEqual(view.table.map((r) => [r.playerId, r.rank, r.place]), [["ann", "T1", 1], ["bo", "T1", 1], ["cy", "T1", 1]]);
-  assert.deepEqual(view.coop, { lives: 0, of: 1, lost: [{ episode: 1, question: "banished" }], result: "lost" });
+  assert.deepEqual(bare(view.coop), { lives: 0, of: 1, lost: [{ episode: 1, question: "banished" }], result: "lost" });
   // The couch's standings: power rankings, head to head and finishes are against each other, so a co-op game isn't in them; the
   // trophy shelf keeps it, everyone its winners when it was won, nobody when it was lost; it's no title.
   const { rankingsOf, headToHead, trophiesOf, yourNumbers } = jiti("../src/lib/game/couch-standings.ts");

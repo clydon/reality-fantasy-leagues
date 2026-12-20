@@ -435,6 +435,17 @@ export function YoursRow({ game, calls, sc, n, onFace, onDoor, onAnswer }: { gam
           />
         );
       });
+    } else if (sc && me && pic?.kind === "picks" && pic.coop) {
+      // Co-op (lane 4, A27): your answer tonight, then the couch's lives (the lead).
+      const mine = pic.picks.find((p) => p.playerId === me.playerId);
+      kicker = factOf(game);
+      people = mine?.castaway
+        ? [<Person key={mine.castaway} name={mine.castaway} sc={sc} tone="rest" second={<b className="text-badge font-bold uppercase tracking-[0.04em]">Your answer</b>} onOpen={() => onFace(mine.castaway!)} label={`${mine.castaway}, your answer. Opens their page.`} />]
+        : [
+            <span key="none" className="flex h-11 items-center text-detail text-muted-foreground">
+              {pic.coop.question ?? "Your answer"} · not answered
+            </span>,
+          ];
     } else if (sc && me && pic?.kind === "picks" && pic.scored) {
       // Fresh picks (lane 4, A21): your picks with their points tonight, as a lineup's starters; the lead over them.
       const mine = pic.picks.find((p) => p.playerId === me.playerId);

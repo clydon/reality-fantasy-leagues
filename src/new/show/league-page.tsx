@@ -2145,29 +2145,60 @@ function Schedule({ show, wg, gl }: { show: ShowData; wg: GameView; gl: GlanceM 
   );
 }
 
-/** Co-op's second tab: the couch's lives, and its nights (kept, or a life lost). */
+/** Co-op's second tab (lane 4, l4-shape.md A26): the rule once, the couch's lives, then a night a row, newest first: its question,
+ *  everyone's answer as their face with the answer under it (right in full ink, wrong faded), and what the night did ("Saved by Riley
+ *  and Sam", "Lost a life"). A night with nothing to answer for (nobody went home) says so. */
 function CouchTab({ show, wg }: LeagueProps & { gl: GlanceM }) {
   const c = wg.coop;
   if (!c) return null;
+  const seat = (id: string) => wg.table.find((r) => r.playerId === id);
+  const who = (id: string) => (seat(id)?.you ? "you" : firstName(seat(id)?.name ?? "someone"));
+  const answerOf = (a: unknown) => (typeof a === "string" ? (wg.cast.find((x) => x.id === a)?.name ?? null) : null);
+  const and = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}` : (xs[0] ?? ""));
+  const nights = [...(c.nights ?? [])].reverse();
   return (
-    <section data-results="couch" className="rounded-[14px] bg-card p-3.5">
-      <Hearts left={c.lives} of={c.of} size={40} />
-      <p className="mt-2.5 text-row text-muted-foreground">
-        <b className="text-foreground">{plural(c.lives, "life", "lives")} left</b> of {c.of} · the couch together
-      </p>
-      <p className="mb-1.5 mt-4 type-label text-muted-foreground">The couch&apos;s nights</p>
-      <div className="grid grid-cols-4 gap-1.5">
-        {wg.plays.episodes.map((e) => {
-          const lost = c.lost.some((x) => x.episode === e);
+    <section data-results="couch" className="rounded-[4px] bg-card p-3.5">
+      <p className="text-row text-muted-foreground">The couch keeps its lives if one of you is right.</p>
+      <div className="mt-3 flex items-center gap-3">
+        <Hearts left={c.lives} of={c.of} size={28} />
+        <p className="text-row text-muted-foreground">
+          <b className="text-foreground">{plural(c.lives, "life", "lives")} left</b> of {c.of}
+        </p>
+      </div>
+      <ol className="mt-3">
+        {nights.map((n) => {
+          const right = n.answers.filter((a) => a.right).map((a) => who(a.seat));
+          const word = !n.answers.length ? "Nobody went home" : n.saved ? `Saved by ${and(right)}` : "Lost a life";
           return (
-            <span key={e} data-couch-night={e} className={`grid gap-0.5 rounded-[8px] px-2 py-1.5 text-[12px] ${lost ? "bg-live/12 text-live" : "bg-secondary"}`}>
-              <b className="text-foreground">{epName(show.words, e, "short")}</b>
-              <small className="font-extrabold">{lost ? "−1 life" : "kept"}</small>
-            </span>
+            <li key={n.episode} data-couch-night={n.episode} className="border-t border-border py-2.5">
+              <div className="flex items-baseline justify-between gap-2">
+                <b className="min-w-0 truncate text-row">
+                  {epName(show.words, n.episode, "short")}
+                  {n.question && n.answers.length ? <span className="font-normal text-muted-foreground"> · {n.question}</span> : null}
+                </b>
+                <span className={`flex-none text-detail font-semibold ${n.saved ? "text-foreground" : "text-live"}`}>{word}</span>
+              </div>
+              {n.answers.length > 0 && (
+                <ul className="mt-2 flex flex-wrap gap-x-3 gap-y-2">
+                  {n.answers.map((a) => {
+                    const p = seat(a.seat);
+                    const said = answerOf(a.answer);
+                    return (
+                      <li key={a.seat} data-couch-answer={a.right ? "right" : "wrong"} className={`flex items-center gap-1.5 ${a.right ? "" : "opacity-45"}`} aria-label={`${p?.you ? "You" : (p?.name ?? "Someone")} said ${said ?? "something"}${a.right ? ", right" : ", wrong"}`}>
+                        <PersonTile id={p?.userId ?? a.seat} name={p?.name ?? ""} size={24} you={!!p?.you} />
+                        <span className="flex flex-col leading-tight">
+                          <b className="text-detail font-semibold">{p?.you ? "You" : firstName(p?.name ?? "")}</b>
+                          <span className="text-detail text-muted-foreground">{said ? firstName(said) : "—"}</span>
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </li>
           );
         })}
-      </div>
-      <p className="mt-3 text-detail text-muted-foreground">Each episode everyone answers. If nobody&apos;s right, the couch loses a life. Lose them all and the show wins.</p>
+      </ol>
     </section>
   );
 }

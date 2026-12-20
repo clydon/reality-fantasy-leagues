@@ -10184,13 +10184,26 @@ class AnswerLogic {
       // settle, having played at least one episode; lost by all where the last one went; else still playing. Everyone shares it,
       // each with the couch's lives.
       const result = ends !== null ? 'lost' : facts && facts.over && walkedAll && eps.length > 0 ? 'won' : null;
+      // Lane 4, A25: each night walked, its first settled question, everyone's answer and whether it was right (null: void), and whether
+      // the couch kept its lives, so the couch tab can show who saw it coming.
+      const coopNights = run.walked.map(x => {
+        const k = x.number;
+        const one = lifeNight(k, null).find(n => n.v.state === 'known');
+        const saved = !run.lost.some(l => l.episode === k);
+        if(!one) return { episode: k, question: null, answers: [], saved };
+        const answers = counted(k).map(p => {
+          const mine = one.list.find(a => a.playerId === p.id);
+          return mine ? { seat: p.id, answer: mine.answer, right: Spec.isRight(one.q, one.v, mine, one.list, one.fk) } : null;
+        }).filter(Boolean);
+        return { episode: k, question: one.q.ask || one.q.id, answers, saved };
+      });
       return {
         ends,
         out: {},
         lives: Object.fromEntries(everyone.map(p => [p.id, run.lives])),
         shared: everyone.map(p => p.id),
         totals,
-        coop: { lives: run.lives, of: parts.lives, lost: run.lost, result },
+        coop: { lives: run.lives, of: parts.lives, lost: run.lost, result, nights: coopNights },
       };
     }
     return {

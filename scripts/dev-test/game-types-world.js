@@ -15,7 +15,8 @@
 // objectives' card needs moments the fixture's picks don't score: a gap, BACKLOG) and W20 Tribe Lineup (Lineup League's lineup with a slot a tribe, a captain counted ×2, double
 // points on Ep 6 and two couch teams); lane 3 adds W14 Race to 50 (a race with a bounty), W14b Secret Roles (one Traitor, the top
 // scorer's twist), W17 Guillotine (the bottom seat cut every two episodes) and W18 The Market (an auction that trades, ranked by
-// worth). Off by default, so the other frames keep the witnesses they were taken with.
+// worth); lane 4 adds W16 Together (co-op: the couch's 3 lives against "Who goes home?", nobody right in Ep 3 and Ep 9). Off by
+// default, so the other frames keep the witnesses they were taken with.
 // --pools (lane 4, its tier-2 witnesses; off by default so other lanes' frames and check-moves-run's three due moves keep theirs): W6
 // Pick Two (Weekly Picks, two a night, the first and the finale double) and W7 Nine Lives (a pool on 3 lives, a mulligan, a buyback,
 // a second pick), every state but the draft; picks written by hand (handPicks).
@@ -54,7 +55,7 @@ const DB = process.env.AUTH_DATABASE_URL || "";
 const STATES = ["before", "draft", "mid", "final", "end", "archived"];
 const THROUGH = { before: 5, draft: 5, mid: 5, final: 12, end: 13, archived: 13 };
 /** The witnesses by their slug on the zt_nd couch. */
-const WITNESS = { W6: "zt-nd-picks", W7: "zt-nd-lives", W1: "zt-nd-lineup", W2: "zt-nd-pool", W3: "zt-nd-outlast", W4: "zt-nd-h2h", W5: "zt-nd-bestball", W14: "zt-nd-race", W14b: "zt-nd-roles", W15: "zt-nd-weeks", W17: "zt-nd-guillotine", W18: "zt-nd-market", W20: "zt-nd-tribes", W17r: "zt-nd-stages", W17r1: "zt-nd-stage-cut", W17r2: "zt-nd-stage-redraft" };
+const WITNESS = { W6: "zt-nd-picks", W7: "zt-nd-lives", W1: "zt-nd-lineup", W2: "zt-nd-pool", W3: "zt-nd-outlast", W4: "zt-nd-h2h", W5: "zt-nd-bestball", W14: "zt-nd-race", W14b: "zt-nd-roles", W15: "zt-nd-weeks", W17: "zt-nd-guillotine", W18: "zt-nd-market", W20: "zt-nd-tribes", W17r: "zt-nd-stages", W17r1: "zt-nd-stage-cut", W17r2: "zt-nd-stage-redraft", W16: "zt-nd-together" };
 
 async function setState(pool, id, edit) {
   const { rows } = await pool.query("SELECT state, settings FROM leagues WHERE id = $1", [id]);
@@ -412,6 +413,43 @@ async function up(pool, { state = "mid", held = false, art = false, pairwise = f
         for (const j of r % 2 ? [...order.keys()].reverse() : [...order.keys()])
           if (cols[j][r]) s.draftLog.push({ n: s.draftLog.length + 1, playerId: order[j], castawayId: cols[j][r], at });
     });
+  }
+  // W16 (lane 4, `--pairwise`): Together, the couch against the show (rank.by coop, 3 lives shared, a night saved when one of them is
+  // right): "Who goes home?" every episode. Answers as the answers route stores them (game_answers): through the latest results two of
+  // the four right most nights, nobody in Ep 3 and Ep 9 (a life each), and the next episode's in for riley and sam only (sealed for the
+  // others until it airs; alex's due).
+  if (pairwise && state !== "draft") {
+    const book = await require("../../db/rulebooks.js").seasonRulebook(pool, made.seasonId);
+    const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "..", "src") } });
+    const ctx = jiti("../../src/lib/game/question-choices.ts").contextOf({ blocks: book.blocks, aliases: book.aliases ?? null });
+    [leagues.W16] = await nf.moreGames(pool, [{ slug: "zt-nd-together", name: "Together", type: "pickem", players: ["alex", "riley", "jordan", "sam"], commissioner: "alex" }]);
+    const BOOT = { id: "boot", ask: "Who goes home?", answer: "person", points: 1, asked: "each", settle: { by: "results", take: "out" } };
+    let s16 = null;
+    await setState(pool, leagues.W16, (s) => {
+      for (const ep of s.episodes) delete ep.picks;
+      S.updateSettings(s, "leagueTypeId", "questions");
+      const problems = S.setGame(s, { ...S.gameOf(s), get: { by: "none" }, count: null, score: { by: "answers", lives: 3, saves: "one" }, rank: { by: "coop" }, ask: [BOOT] }, { ctx });
+      if (problems.length) throw new Error(`W16: ${JSON.stringify(problems)}`);
+      s16 = s;
+    });
+    const epOf = new Map(s16.episodes.map((e) => [e.id, e.number]));
+    const goes = (n) => s16.castaways.find((c) => c.status === "eliminated" && epOf.get(c.exitEpisodeId) === n) ?? null;
+    const still = (n) => s16.castaways.filter((c) => c.status !== "eliminated" || (epOf.get(c.exitEpisodeId) ?? 99) > n);
+    const who = ["alex", "riley", "jordan", "sam"];
+    const pid = (w) => s16.players.find((p) => p.name.toLowerCase() === w)?.id;
+    const answer = async (w, n, cid) =>
+      pool.query("INSERT INTO game_answers (league_id, player_id, question, episode, answer, answered_by, late, changes) VALUES ($1, $2, 'boot', $3, $4::jsonb, $5, 0, 0) ON CONFLICT DO NOTHING", [leagues.W16, pid(w), n, JSON.stringify(cid), made.users[w]]);
+    for (let n = 1; n <= through; n++) {
+      const out = goes(n);
+      const others = still(n).filter((c) => c.id !== out?.id);
+      for (const [k, w] of who.entries()) {
+        const right = n !== 3 && n !== 9 && (k === n % 4 || k === (n + 2) % 4);
+        await answer(w, n, right && out ? out.id : others[(n + k) % others.length].id);
+      }
+    }
+    if (THROUGH[state] < 13) for (const [k, w] of ["riley", "sam"].entries()) await answer(w, through + 1, still(through + 1)[k + 1].id);
+    // Its seats wear the couch's first names and faces, as every other witness's (real-pictures.js ran before it was made).
+    await rp.load(pool, made.couchId);
   }
   // W3's "Who wins?" called before the finale, as `moves` writes it through the answers route on the finale's eve (the route
   // refuses once it locks, so the end's are written as it stores them): alex said Linnea, riley Sharonda, the end card's two ways.

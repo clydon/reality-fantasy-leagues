@@ -376,6 +376,32 @@ export async function notifyPoolNight(userId: string, leagueId: string, seen: nu
   if (!r?.player_id || !r.state || (r.state.settings as { archivedAt?: string } | undefined)?.archivedAt) return;
   const state = StateLogic.migrateLeagueState(structuredClone(r.state));
   const pieces = StateLogic.piecesOf(state);
+  // Co-op (lane 4, A27): the couch's night, the same for everyone ("Together: the couch kept its lives" / "Saved by Riley and Sam";
+  // "the couch lost a life" / "1 left"); a night with nothing to answer for, nothing; the game's last night, its end notice.
+  if (pieces.hasCoop) {
+    if (!StateLogic.inPlay(state, seen) || (StateLogic.gameOver(state) && (StateLogic.lastEpisode(state) ?? seen) <= seen)) return;
+    const view = StateLogic.GhostLogic.viewFor(state, r.player_id, seen);
+    if (StateLogic.SpoilerLogic.latestWithResults(view) < seen) return;
+    const answers = (
+      await pool.query<{ player_id: string; question: string; episode: number; answer: unknown; late: number; changes: number }>("SELECT player_id, question, episode, answer, late, changes FROM game_answers WHERE league_id = $1", [leagueId])
+    ).rows.map((a) => ({ playerId: a.player_id, question: a.question, episode: a.episode, answer: a.answer, late: a.late, changes: a.changes }));
+    const c = StateLogic.AnswerLogic.walk(view, answers, StateLogic.AnswerLogic.facts(view))?.coop;
+    const night = c?.nights?.find((x) => x.episode === seen);
+    if (!c || !night || !night.answers.length) return;
+    const first = (id: string) => (id === r.player_id ? "you" : ((view.players ?? []).find((p) => p.id === id)?.name ?? "someone").split(" ")[0]);
+    const right = night.answers.filter((a) => a.right).map((a) => first(a.seat));
+    const and = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}` : (xs[0] ?? ""));
+    const [head, body] = night.saved ? ["the couch kept its lives", `Saved by ${and(right)}`] : ["the couch lost a life", `${c.lives} ${c.lives === 1 ? "life" : "lives"} left`];
+    const ls = await leagueSeason(leagueId);
+    await sendPush(
+      pool,
+      [userId],
+      "episodeResults",
+      { title: `${r.name}: ${head}`, body, next: ls.seasonId ? `/show/${ls.seasonId}/game/${leagueId}` : "/home", tag: `night-${leagueId}-${seen}`, key: `night:${leagueId}:${seen}`, seasonId: ls.seasonId },
+      { seasonId: ls.seasonId, push }
+    );
+    return;
+  }
   if (!pieces.hasWeeklyPicks || StateLogic.PickEmLogic.byMoments(state) || !StateLogic.inPlay(state, seen)) return;
   if (StateLogic.gameOver(state) && (StateLogic.lastEpisode(state) ?? seen) <= seen) return;
   const view = StateLogic.GhostLogic.viewFor(state, r.player_id, seen);

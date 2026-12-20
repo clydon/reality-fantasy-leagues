@@ -165,6 +165,34 @@ function peopleOf(show: ShowData, g: GameView, gl: GlanceM, n: number, life: Lif
     const night = [...gl.field].sort((a, b) => (b.week ?? 0) - (a.week ?? 0));
     return { chips: night.map((p) => person(p, pts(p.week ?? 0))), bench: [], label: night.map((p) => `${p.first} ${num(p.week ?? 0)}`).join(", ") };
   }
+  // Co-op (lane 4, A27): your answer for the next episode as the card's one chip ("Your answer"), else the question while it's due (the
+  // pool's empty square, A2); the couch's lives are the fact above.
+  if (g.coop && g.sheet && g.sheet.of === 1) {
+    const said = g.sheet.called ? g.cast.find((c) => c.name === g.sheet!.called) : undefined;
+    if (said) return { chips: [{ key: "answer", node: <Who face={<CastChipFace c={said} />} name={firstName(said.name)} second={<b className="text-badge font-bold uppercase tracking-[0.04em] text-foreground">Your answer</b>} /> }], bench: [], label: `Your answer: ${said.name}` };
+    if (gl.now.state === "due") {
+      const when = gl.now.locks ? `locks ${lockTime(Date.parse(gl.now.locks))}` : "";
+      const ask = g.sheet.ask ?? gl.now.title;
+      return {
+        chips: [
+          {
+            key: "answer",
+            node: (
+              <span data-board-next-pick className="flex h-11 min-w-0 items-center gap-1.5">
+                <i aria-hidden className="size-7 flex-none rounded-[2px] bg-secondary" />
+                <span className="flex min-w-0 flex-col leading-tight">
+                  <b className="block truncate text-detail font-semibold text-foreground">{ask}</b>
+                  {when && <span className="block truncate text-detail text-muted-foreground">{when}</span>}
+                </span>
+              </span>
+            ),
+          },
+        ],
+        bench: [],
+        label: [ask, when].filter(Boolean).join(" · "),
+      };
+    }
+  }
   const me = playsOf(gl, g, n).find((r) => r.person.you);
   const you = gl.you;
   if (!me || !you) return { chips: [], bench: [], label: "" };

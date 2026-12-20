@@ -72,6 +72,16 @@ export function GameSlide({ s, n }: { s: RevealSlide; n: number }) {
   const m = s.match ?? null;
   const big = m ? m.words : own ? own.title : (change?.words ?? g?.title ?? scored);
   const fact = m ? [change?.words, m.record].filter(Boolean).join(" · ") : own ? own.line : change ? change.fact : g?.line ? g.line : l?.soFar ? "So far · full scores to come" : "";
+  // Co-op (lane 4, A27): the couch's hearts, tonight's one emptying when nobody saw it coming, the night in words.
+  if (g?.coop)
+    return (
+      <div data-reveal-slide={s.leagueId} data-reveal-coop={g.coop.saved ? "saved" : "lost"}>
+        <Kicker id={s.leagueId} name={name} tail={`Episode ${n}`} />
+        <CoopNight c={g.coop} />
+        <Big lost={!g.coop.saved}>{g.title}</Big>
+        <p className="mt-2 text-body leading-snug text-muted-foreground">{g.line}</p>
+      </div>
+    );
   if (pool)
     return (
       <div data-reveal-slide={s.leagueId} data-reveal-pool={pool.lives ? "lives" : "run"}>
@@ -123,6 +133,19 @@ function Big({ lost, children }: { lost: boolean; children: React.ReactNode }) {
 
 /** A pool's night, yours first (A15): the pick's face at 120 px, "Ori stayed" (or "went home" in Live Red), then the run as cells with
  *  the new one filling ("6 in a row"), or the hearts with tonight's one emptying, and the night's words. Reduced motion: the end state. */
+function CoopNight({ c }: { c: NonNullable<NonNullable<RevealSlide["game"]>["coop"]> }) {
+  const [after, setAfter] = useState(false);
+  useEffect(() => {
+    const id = setTimeout(() => setAfter(true), 450);
+    return () => clearTimeout(id);
+  }, []);
+  return (
+    <div className="mb-3">
+      <Hearts left={after ? c.to : c.from} of={c.of} size={40} />
+    </div>
+  );
+}
+
 function PoolNight({ g, lost }: { g: NonNullable<RevealSlide["game"]>; lost: boolean }) {
   const [after, setAfter] = useState(false);
   useEffect(() => {
