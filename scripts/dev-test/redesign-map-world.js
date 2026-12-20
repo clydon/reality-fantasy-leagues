@@ -26,13 +26,15 @@
 //                Packers at Steelers, Bears at Lions and next week's Giants at Eagles with no couch game (games to find and join)
 //   the week     alex's Pick'em: riley, jordan and sam join; everyone picks every game before kickoff (each their own way)
 //   a season     a Season league on the slate (lineups, head to head) when the stand-in can hold one (--season; see the run's notes)
+//   squares      with --squares (lane 6 S5): Squares on Bills at Chiefs (played: every pay paid), Eagles at Jets (on) and Cowboys at
+//                Giants (to come: alex's move), alex's, riley, jordan and sam in, 22 squares each taken before kickoff
 //   casey        on the couch (Joanna's seat: Survivor and Below Deck, no team, no sports game), the hub opening on it
 // The people go by first names (real-pictures.js: user.name, seats and chat lines; their usernames stay zt_nd_alex, ...): never rename them through the profile route, which renames
 // the account's username (the sign-in and the zt key) and every seat and chat line with it.
 // Everything is made before its game starts; finals are played as results-world.js plays them (playFinals: the stand-in's final and
 // box, then kept as the hourly job keeps it). Nothing is written to a game's answers or results by hand.
 //
-//   node scripts/dev-test/redesign-map-world.js up [--out=.ui-atlas/redesign-map/world.json] [--season] [--shown=alex,...]
+//   node scripts/dev-test/redesign-map-world.js up [--out=.ui-atlas/redesign-map/world.json] [--season] [--squares] [--shown=alex,...]
 //        [--phase=today|before|over|tied|archived]   the football week's state (today, the default, is the list above): `before`
 //        nothing of the week begun and alex 3 picks short; `over` every game of the week final (home sides win; Jordan wins the
 //        Pick'em alone, alex 2nd); `tied` alex and Jordan level for 1st; `archived` `over` with the Pick'em and Bills at Chiefs'
@@ -213,6 +215,43 @@ async function up(pool, o = {}) {
     );
     if (phase === "before" && who === "alex") for (const g of open.slice(-3)) delete picks[g.id];
     await w.pick(who, picks);
+  }
+
+  // --squares (lane 6 part 14, S5): Squares on three of the couch's games, alex's start through Start a game's route (football's
+  // 'squares': a 10 by 10 picked, a point at each of the first three quarters' ends, two at the final), riley, jordan and sam joining;
+  // everyone takes squares before kickoff (each their own spread: the take route, PUT /api/leagues/<id>/squares). Bills at Chiefs is
+  // played below (its digits drawn at the lock, every pay paid from the stand-in's period scores), Eagles at Jets is on (nothing
+  // paid yet), Cowboys at Giants still to come (riley, jordan and sam have theirs; alex none yet: his move). Each of the first two
+  // has 22 squares each taken and 12 left nobody's (a pay on one pays nobody), dealt from a seeded shuffle so every run is the same.
+  if (o.squares) {
+    const deck = Array.from({ length: 100 }, (_, i) => i).sort((a, b) => mix(`sq${a}`) - mix(`sq${b}`));
+    const share = (i) => deck.slice(i * 22, i * 22 + 22).sort((a, b) => a - b);
+    const TAKE = { alex: share(0), riley: share(1), jordan: share(2), sam: share(3) };
+    // Bills at Chiefs' play log, its scores by quarter (Chiefs at home first: 3-7, 10-17, 17-20, 24-27 at the final): ESPN's drives'
+    // scoring plays, so its quarters' ends are read as a real final's are (a summary with no plays pays every quarter on the final).
+    const bk = w.espn.events.find((x) => x.id === BK);
+    const kick = Date.now() - 4 * HR;
+    const scoring = [[1, BUF, "Passing Touchdown", 0, 7], [1, KC, "Field Goal Good", 3, 7], [2, BUF, "Rushing Touchdown", 3, 14], [2, KC, "Passing Touchdown", 10, 14], [2, BUF, "Field Goal Good", 10, 17], [3, KC, "Rushing Touchdown", 17, 17], [3, BUF, "Field Goal Good", 17, 20], [4, BUF, "Passing Touchdown", 17, 27], [4, KC, "Passing Touchdown", 24, 27]];
+    if (bk) bk.drives = scoring.map(([q, team, type, home, away], i) => ({ id: `${BK}d${i}`, team: { id: team }, plays: [{ id: `${BK}p${i}`, text: type, type: { text: type }, period: { number: q }, homeScore: home, awayScore: away, wallclock: new Date(kick + ((q - 1) * 45 + 10 + i * 3) * 60_000).toISOString(), scoringPlay: true, start: { team: { id: team } } }] }));
+    for (const [key, event, home] of [["squaresBK", BK, KC], ["squaresEJ", EJ, J], ["squaresCG", CG, G]]) {
+      const r = await (await w.call("alex")).call("POST", `/api/sports/start?couch=${w.couch}`, { league: FB, team: home, games: [event], game: "squares", tell: false, another: true });
+      if (r.status !== 200) {
+        notes.push(`${key} didn't start: ${r.status} ${JSON.stringify(r.body).slice(0, 300)}`);
+        continue;
+      }
+      games[key] = { leagueId: r.body.leagueId, seasonId: r.body.seasonId, name: "Squares", event };
+      const { rows } = await pool.query("SELECT join_code FROM leagues WHERE id = $1", [r.body.leagueId]);
+      for (const who of ["riley", "jordan", "sam"]) {
+        const j = await (await w.call(who)).call("POST", "/api/leagues/join", { code: rows[0].join_code });
+        if (j.status !== 200) notes.push(`${who} didn't join ${key}: ${j.status} ${JSON.stringify(j.body).slice(0, 160)}`);
+      }
+      for (const [who, cells] of Object.entries(TAKE)) {
+        if (key === "squaresCG" && who === "alex") continue;
+        const seat = (await pool.query(`SELECT m.player_id FROM league_memberships m JOIN "user" u ON u.id = m.user_id WHERE m.league_id = $1 AND u.username = $2`, [r.body.leagueId, `zt_nd_${who}`])).rows[0]?.player_id;
+        const t = seat && (await (await w.call(who)).call("PUT", `/api/leagues/${r.body.leagueId}/squares`, { playerId: seat, cells }));
+        if (!t || t.status !== 200) notes.push(`${who}'s squares on ${key} didn't take: ${t ? `${t.status} ${JSON.stringify(t.body).slice(0, 160)}` : "no seat"}`);
+      }
+    }
   }
 
   // A season league on the slate (lineups, head to head), when the stand-in can hold one.
@@ -436,7 +475,7 @@ if (require.main === module) {
       await pool.end();
       return;
     }
-    const w = await up(pool, { season: args.includes("--season"), shown: arg("shown", "").split(",").filter(Boolean), phase: arg("phase", "today") });
+    const w = await up(pool, { season: args.includes("--season"), squares: args.includes("--squares"), shown: arg("shown", "").split(",").filter(Boolean), phase: arg("phase", "today") });
     const out = arg("out", path.join(".ui-atlas", "redesign-map", "world.json"));
     fs.mkdirSync(path.dirname(out), { recursive: true });
     const info = {

@@ -78,11 +78,14 @@ test("a week's Pick'em at its end: the end grammar, winner or tie, your place in
   assert.equal(held.line, "Week over · 1 result hidden");
 });
 
-test("a game by place only: held while any begun game is held; else the place grammar", () => {
+test("a game by place only: the standing through your mark, held or not; hidden only while nothing's scored through it", () => {
   const x = { events: ["a"], games: [G("a", { live: true })], picks: [], asks: false, over: false, players: 3, you: { points: 12, place: 1 }, seats: [{ name: "Alex", points: 12, place: 1, you: true }, { name: "Sam", points: 9, place: 2, you: false }], winners: [], held: () => true };
   assert.equal(shapeOf(x), "place");
-  assert.equal(sportGlance(x).line, "Score hidden");
+  // The seats are read at your mark, so a held game's row says what its page says (the main session, 2026-12-20).
+  assert.equal(sportGlance(x).line, "1st · 3 points ahead of Sam");
   assert.equal(sportGlance({ ...x, held: none }).line, "1st · 3 points ahead of Sam");
+  assert.equal(sportGlance({ ...x, seats: [] }).line, "Score hidden", "a held game on, nothing scored through your mark");
+  assert.equal(sportGlance({ ...x, seats: [], held: none }), null, "nothing scored, nothing held: the row's own words");
 });
 
 test("a game's other questions say their own answer, never the game's winner as theirs", () => {
@@ -156,8 +159,8 @@ test("a categories game: head to head's place and latest week in categories; rot
   for (const x of [w, sportGlance(cats({}, { week: { episode: 4, against: null, median: true, won: 2, lost: 7, tied: 0 } }))]) assert.ok(x.fact.length <= 38, `fits beside its chip at 390: ${x.fact}`);
   // A week by matchups: the record is weeks won.
   assert.equal(sportGlance(cats({}, { by: "matchups", records: [{ name: "Ann", place: 1, wins: 3, losses: 1, ties: 0, you: false }, { name: "Bo", place: 2, wins: 2, losses: 2, ties: 0, you: true }] })).watcher, "Ann leads · 3 wins, 1 loss");
-  // Held: a begun game you hold says only that.
-  assert.equal(sportGlance(cats({ held: () => true })).line, "Score hidden");
+  // Held: the standing through your mark, as the page says it.
+  assert.equal(sportGlance(cats({ held: () => true })).line, w.line);
   // Over: the end grammar, your record its fact beside an outright win.
   const won = sportGlance(cats({ over: true, winners: [{ name: "Bo", you: true }], seats: [{ name: "Bo", points: 0, place: 1, you: true }, { name: "Ann", points: 0, place: 2, you: false }] }));
   assert.equal(won.line, "You won · 20 categories won, 15 lost, 1 tied");

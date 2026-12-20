@@ -1,5 +1,5 @@
 // A couch's sports game named by what you do in it (src/lib/sports/play-name.ts; the redesign's piece 3): Who wins, This week's picks
-// (a past week's by its week), Build a team, Score grid, a team's games by the team; a show's game keeps its own name. No server.
+// (a past week's by its week), Build a team, Squares, a team's games by the team; a show's game keeps its own name. No server.
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the other tests */
 const test = require("node:test");
 const assert = require("node:assert/strict");
@@ -27,7 +27,7 @@ test("a week's sheet is this week's while its next lock is this week, else its w
 
 test("no jargon: a draft builds a team, squares are a score grid, a team's Pick'em is its games", () => {
   assert.equal(playName(g({ event: "1", gameName: "Game-night draft", name: "Draft" }), NOW), "Build a team");
-  assert.equal(playName(g({ event: "1", gameName: "Squares", name: "Squares" }), NOW), "Score grid");
+  assert.equal(playName(g({ event: "1", gameName: "Squares", name: "Squares" }), NOW), "Squares", "the gallery's and the page's name (lane 6 part 14)");
   assert.equal(playName(g({ on: { what: "Every Giants game" }, gameName: "Pick'em", name: "Alex's Pick'em" }), NOW), "Every Giants game");
 });
 

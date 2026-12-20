@@ -33,7 +33,7 @@ export function playName(g: Nameable, now = Date.now()): string {
   if (!g.sport) return g.name.trim() || g.gameName;
   const kind = (g.gameName || g.name).replace(/\s*·.*$/, "");
   if (/draft/i.test(kind)) return "Build a team";
-  if (/squares/i.test(kind)) return "Score grid";
+  if (/squares/i.test(kind)) return "Squares";
   if (/pick'?em/i.test(kind) && what && /^Every /.test(what)) return what;
   return kind;
 }

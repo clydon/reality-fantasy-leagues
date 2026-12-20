@@ -240,9 +240,13 @@ export function sportGlance(x: SportGlanceIn): SportGlance | null {
   const shape = shapeOf(x);
   if (shape === "call") return callWords(x);
   if (shape === "week") return weekWords(x);
-  // By place only: nothing to say before anything's scored (a league still to draft); held while any of its games you hold has begun.
-  if (!x.over && !(x.seats ?? []).length) return null;
-  if (x.events.some((e) => x.held(e) && x.games.find((g) => g.id === e && (g.final || g.live)))) return { shape, line: "Score hidden", chip: "Hidden", watcher: "Score hidden", fact: "Score hidden" };
+  // By place only. The seats are read through your mark (results.ts: the view at it), so a standing says nothing past it, and a row
+  // says it as the page one tap down does (the main session, 2026-12-20: roto Ann "1st of 3 · 23 roto points", not "Score hidden"; a
+  // mark only moves forward, unlike a week's holds that skip around). "Score hidden" only while a game you hold is on and nothing's
+  // scored through your mark; nothing to say before anything's scored (a league still to draft).
+  const seated = (x.seats ?? []).length > 0;
+  if (!seated && x.events.some((e) => x.held(e) && x.games.find((g) => g.id === e && (g.final || g.live)))) return { shape, line: "Score hidden", chip: "Hidden", watcher: "Score hidden", fact: "Score hidden" };
+  if (!x.over && !seated) return null;
   if (x.cats && x.cats.by !== "roto") return catsWords(x, x.cats);
   // Roto ranks by roto points (a category's rank earns them): "3rd · 4 roto points behind Cy", never bare points.
   return placeLead(x, "place", null, x.cats?.by === "roto" ? "roto" : undefined);

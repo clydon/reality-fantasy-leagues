@@ -11,6 +11,8 @@
 //   call-final  Bills at Chiefs' matchup (a Call it, final)               call-live  Eagles at Jets' matchup (a Call it, live)
 //   call-before Cowboys at Giants' matchup (a Call it, to come)           call-last  last week's Jets at Giants (a Call it, final)
 //   live        Eagles at Jets' watch along (the sports live view)
+//   page-S5-final, page-S5-live, page-S5-before   the Squares games' pages (redesign-map-world.js --squares): Bills at Chiefs (final),
+//               Eagles at Jets (live), Cowboys at Giants (to come)
 // Each frame: <out>/<label>/<who>/<view>.png (the first phone view) and <view>-whole.png for the long ones, plus shots.json (each
 // frame's words in the first view).
 //
@@ -107,6 +109,10 @@ const STEPS = {
   schedule: { whole: true, go: (p) => goto(p, `/league/${LEAGUE}/schedule`) },
   "page-S1": { whole: true, go: (p) => (page("week") ? goto(p, page("week")) : "none") },
   "page-S3": { whole: true, go: (p) => (page("season") ? goto(p, page("season")) : "none") },
+  // S5 (the redesign world's --squares): Squares on Bills at Chiefs (final), Eagles at Jets (live), Cowboys at Giants (to come).
+  "page-S5-final": { whole: true, go: (p) => (page("squaresBK") ? goto(p, page("squaresBK")) : "none") },
+  "page-S5-live": { whole: true, go: (p) => (page("squaresEJ") ? goto(p, page("squaresEJ")) : "none") },
+  "page-S5-before": { whole: true, go: (p) => (page("squaresCG") ? goto(p, page("squaresCG")) : "none") },
   // S4 (sports-cats-world.js): the viewer's game's page (--who=h2h:ann,roto:bo), and its Standings tab.
   "page-S4": { whole: true, go: (p) => (CURRENT && page(CURRENT) ? goto(p, page(CURRENT)) : "none") },
   // Its league's Games tab (the game's card there: its glance words).
