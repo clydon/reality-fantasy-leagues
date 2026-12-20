@@ -24,6 +24,8 @@ import { Face } from "./parts";
 import { useRevealAsk } from "./reveal";
 import { howWonWords, lastedWords, poolSeat, standingWords } from "@/lib/game/pool-words";
 import { PersonTile, useLook } from "./people-look";
+import { RaceChart } from "../sports/race-chart";
+import { seasonRace } from "@/lib/sports/race";
 import { bestLineup, howTheyWon, ledSince, slotsOf } from "./season-story";
 
 // The season's lifecycle on the league page (Lane B round 1, docs/design-round/game-page-lifecycle.md; show-games-build.md slice 4;
@@ -443,6 +445,8 @@ function Podium({ podium, onPerson }: { podium: [number, GPerson[], string][]; o
  *  nights marked); head to head's points each episode and where your playoff ended; a pool's picks as faces. */
 export function YourSeason({ show, wg, gl, who = null, inCard = false }: { show: ShowData; wg: GameView; gl: GlanceM; /** Whose season (a watcher's look-in: the winner's); yours by default. */ who?: GPerson | null; /** Inside the end card (lane 1 part 5): no box of its own. */ inCard?: boolean }) {
   const look = useLook();
+  // The line lit on the race graph (a face at a line's end lights it; again, off).
+  const [lit, setLit] = useState<string | null>(null);
   const you = who ?? gl.you!;
   const box = inCard ? "" : "mt-3 rounded-[14px] bg-card p-3.5";
   const whose = you.you ? "Your season" : `${you.first}'s season`;
@@ -553,6 +557,25 @@ export function YourSeason({ show, wg, gl, who = null, inCard = false }: { show:
   return (
     <section data-your-season className={box}>
       {head(N === 1 ? `${whose} · ${banked ? `bank ${num(you.value)}` : plural(you.value, "point")}` : `${whose} · ${placeWords(you)} of ${N} · ${banked ? `bank ${num(you.value)}` : plural(you.value, "point")}`, story)}
+      {/* Everyone's line behind yours (the user, 2026-12-20: "having some faded lines of other players ... could help the user track
+          there strength and compare at the same time"): the sports lane's race graph, one component for both sides (decisions.md "Lane
+          1, part 6"): yours the white line, the field grey, the leader a step stronger, a line's end its face and total, a face lighting
+          its line, ties spread, a band from 9. Only what the viewer has seen (wg is their copy). A bank keeps its own line: its axis
+          starts at the bank, the race graph's at 0. */}
+      {!banked ? (
+        <RaceChart
+          race={seasonRace(
+            gl.field.map((p) => ({ id: p.userId ?? p.playerId, name: p.you ? "You" : p.first, you: p.you })),
+            Object.fromEntries(gl.field.map((p, pi) => [p.userId ?? p.playerId, cum[pi].slice(1)])),
+            (i) => epName(show.words, i, "short"),
+          )}
+          caption="Points after each episode"
+          unit="Points"
+          xLabels={Array.from({ length: T }, (_, i) => (i === 0 || i === T - 1 || (i % 4 === 0 && T - 1 - i >= 2) ? epName(show.words, i + 1, "short") : null))}
+          lit={lit}
+          onLit={setLit}
+        />
+      ) : (
       <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label={`Your points after each episode: ${cum[yi].slice(1).map((v) => num(v)).join(", ")}`} className="mt-2 text-[11px]" data-season-graph="points">
         {[...new Set([hi, lo, ...(start && Math.abs(y(start) - y(hi)) > 12 && Math.abs(y(start) - y(lo)) > 12 ? [start] : [])])].map((v) => (
           <text key={v} x={L - 8} y={y(v) + 4} textAnchor="end" className="fill-muted-foreground">
@@ -574,6 +597,7 @@ export function YourSeason({ show, wg, gl, who = null, inCard = false }: { show:
           {num(endV)}
         </text>
       </svg>
+      )}
       {/* A seat that never moved its bank (it never bet, or every night came to nothing) has no best or worst night to mark. */}
       {flat ? (
         <p data-season-flat className="mt-1 text-[13px] text-muted-foreground">
