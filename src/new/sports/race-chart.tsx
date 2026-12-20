@@ -72,7 +72,6 @@ export function RaceChart({ race, caption, unit, top, xLabels, lit, onLit }: {
   const yTop = Math.max(1, top ?? big);
   const x = (i: number) => 2 + (i * (pw - 6)) / Math.max(1, n);
   const y = (v: number) => PAD + (1 - v / yTop) * (PLOT_H - PAD * 2);
-  const path = (t: number[]) => t.map((v, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join("");
 
   const you = race.lines.find((l) => l.you) ?? null;
   const leaders = leadersOf(race);
@@ -85,6 +84,17 @@ export function RaceChart({ race, caption, unit, top, xLabels, lit, onLit }: {
   const drawn = levelAll ? [] : band ? others.filter((l) => leaderIds.has(l.id) || l.id === lit) : others;
   const tone = (id: string) => (id === lit ? (look?.colour(id) ?? LEADER) : lit ? FIELD_DIM : leaderIds.has(id) ? LEADER : FIELD);
   const order = [...drawn].sort((a, b) => Number(a.id === lit) - Number(b.id === lit) || Number(leaderIds.has(a.id)) - Number(leaderIds.has(b.id)));
+  // Lines level at a point are spread 3.5 px apart there (the main session's note: two people tied all the way read as one line under
+  // two faces), yours kept exact, so two who took one path show as two lines; the start, where everyone is 0, stays one point.
+  const onPlot = [...(you ? [you] : []), ...drawn];
+  const SPREAD = [0, 3.5, -3.5, 7, -7];
+  const nudge = (id: string, i: number) => {
+    if (i === 0) return 0;
+    const v = onPlot.find((l) => l.id === id)?.totals[i];
+    const level = onPlot.filter((l) => l.totals[i] === v);
+    return level.length < 2 ? 0 : SPREAD[level.findIndex((l) => l.id === id) % SPREAD.length];
+  };
+  const path = (l: { id: string; totals: number[] }) => l.totals.map((v, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${(y(v) + nudge(l.id, i)).toFixed(1)}`).join("");
 
   // End labels: one a total (ties share), pushed apart; past the room, the least needed go (yours, the leader, the lit kept first).
   const labelled = levelAll ? race.lines : band ? race.lines.filter((l) => l.you || leaderIds.has(l.id) || l.id === lit || leaders.has(l.id)) : race.lines;
@@ -129,15 +139,15 @@ export function RaceChart({ race, caption, unit, top, xLabels, lit, onLit }: {
           {bandPath && <path d={bandPath} fill="var(--muted-foreground)" fillOpacity={0.1} />}
           {order.map((l) => (
             <g key={l.id} data-race-line={l.id} data-race-tone={l.id === lit ? "lit" : leaderIds.has(l.id) ? "leader" : "field"}>
-              {l.id === lit && <path d={path(l.totals)} fill="none" stroke="var(--background)" strokeWidth={4} strokeLinejoin="round" strokeLinecap="round" />}
-              <path d={path(l.totals)} fill="none" stroke={tone(l.id)} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" pathLength={1} className="race-draw" style={{ transition: "stroke 150ms" }} />
-              <circle cx={x(n)} cy={y(l.totals.at(-1) ?? 0)} r={2} fill={tone(l.id)} />
+              {l.id === lit && <path d={path(l)} fill="none" stroke="var(--background)" strokeWidth={4} strokeLinejoin="round" strokeLinecap="round" />}
+              <path d={path(l)} fill="none" stroke={tone(l.id)} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" pathLength={1} className="race-draw" style={{ transition: "stroke 150ms" }} />
+              <circle cx={x(n)} cy={y(l.totals.at(-1) ?? 0) + nudge(l.id, n)} r={2} fill={tone(l.id)} />
             </g>
           ))}
           {you && (
             <g data-race-line="you">
-              <path d={path(you.totals)} fill="none" stroke="var(--background)" strokeWidth={5} strokeLinejoin="round" strokeLinecap="round" />
-              <path d={path(you.totals)} fill="none" stroke="#fff" strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" pathLength={1} className="race-draw race-draw-late" />
+              <path d={path(you)} fill="none" stroke="var(--background)" strokeWidth={5} strokeLinejoin="round" strokeLinecap="round" />
+              <path d={path(you)} fill="none" stroke="#fff" strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" pathLength={1} className="race-draw race-draw-late" />
               <circle cx={x(n)} cy={y(mine)} r={2.5} fill="#fff" />
             </g>
           )}
@@ -161,7 +171,7 @@ export function RaceChart({ race, caption, unit, top, xLabels, lit, onLit }: {
               {moved && <span aria-hidden className="absolute -left-[5px] top-1/2 h-px w-[5px]" style={{ background: isYou ? "#fff" : FIELD }} />}
               <span className="flex items-center">
                 {faces.slice(0, 3).map((l, i) => (
-                  <span key={l.id} className={`rounded-[3px] ${i ? "-ml-[14px]" : ""} ${l.you ? "outline-[1.5px] outline-offset-1 outline-white" : ""}`} style={{ zIndex: 3 - i, ...(l.id === lit ? { outline: `1.5px solid ${look?.colour(l.id) ?? LEADER}`, outlineOffset: 1 } : {}) }}>
+                  <span key={l.id} className={`rounded-[3px] ${i ? "-ml-[10px]" : ""} ${l.you ? "outline-[1.5px] outline-offset-1 outline-white" : ""}`} style={{ zIndex: 3 - i, ...(l.id === lit ? { outline: `1.5px solid ${look?.colour(l.id) ?? LEADER}`, outlineOffset: 1 } : {}) }}>
                     <Avatar id={l.id} name={l.name} size={20} />
                   </span>
                 ))}
