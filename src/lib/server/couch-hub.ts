@@ -15,6 +15,7 @@ import { hiddenFromGroup } from "./late-join";
 import { gameName } from "./league-season";
 import { leagueStates } from "./league-states";
 import { gameStanding, movesOf, standingAt } from "./hub-standing";
+import { cardWords, leadOfFlags, leadWords, lifeOf, lifeWords, type LifeState } from "@/lib/game/modules";
 import { seasonMarks } from "./marks";
 import { seasonSchedules } from "./schedule";
 import { runItBack } from "./start-game";
@@ -58,6 +59,18 @@ export interface PlayingGame {
   ownPace: boolean;
   /** Step A11 part 3: a co-op game's result and lives (everyone shares its place, `rank`); null for any other game. */
   coop?: GameStanding["coop"];
+  /** Archived (step 10 part 2b): the Games sheet's Archive group. */
+  archived?: boolean;
+  /** Its words at a glance as Tonight's card says them (modules.ts cardWords; l1-views-shape.md §3, the Games sheet's row): where it is
+   *  in its life as you've seen it, your place or finish (null: no place to say), the fact beside it, and the archived line. */
+  life?: LifeState;
+  chip?: string | null;
+  fact?: string;
+  won?: boolean;
+  line?: string;
+  /** Once it's over, who won (Home's champion plate: their faces), and its show (the plate stays until the next game on it starts). */
+  winners?: { userId: string | null; name: string }[];
+  showId?: string;
 }
 
 export interface FeedItem {
@@ -131,7 +144,45 @@ export interface HubVia {
   where?: Map<string, string>;
 }
 
-export async function couchHub(user: SessionUser, couchId: string, opts: { providers?: SportsProvider[]; cards?: HubVia; quiet?: boolean } = {}): Promise<CouchHub> {
+/** A game's words at a glance for the one reading (the Games sheet's row), from its standing at their mark: the composer's lead over its
+ *  seats, its lifecycle, and the card's chip and fact (modules.ts cardWords, as Tonight's card says them). */
+export function glanceOfStanding(g: GameStanding, userId: string, archived: boolean, seasonLast: number | null): Pick<PlayingGame, "life" | "chip" | "fact" | "won" | "line" | "winners" | "showId"> {
+  const lead = g.lead ?? { module: leadOfFlags(g), raceTo: null, unit: "points" as const };
+  // A team two people share is one seat: its first row stands for it.
+  const seen = new Set<string>();
+  const rows = g.rows.filter((r) => {
+    const k = r.seat ?? `${r.userId}:${r.name}`;
+    if (seen.has(k)) return r.userId === userId;
+    seen.add(k);
+    return true;
+  });
+  const me = rows.find((r) => r.userId === userId) ?? null;
+  const words = leadWords({
+    lead: lead.module,
+    seats: rows.map((r) => ({ name: r.name, place: r.place, value: r.record ? r.record.wins + r.record.ties / 2 : r.total, you: r.userId === userId, out: !!r.out, lives: r.lives ?? null, record: r.record ?? null })),
+    raceTo: lead.raceTo,
+    coop: g.coop ? { lives: g.coop.lives, result: g.coop.result } : null,
+    unit: lead.unit,
+  });
+  const life = lifeOf({ archived, over: g.ended, from: g.from ?? null, through: g.through, last: g.span?.to ?? null }, seasonLast);
+  const top = rows.filter((r) => r.place === 1);
+  const lw = lifeWords({
+    life,
+    game: g.name,
+    starts: g.from ?? null,
+    playing: fieldOf(g.rows),
+    winners: top.map((r) => (r.userId === userId ? "You" : r.name)),
+    you: me ? { place: me.place, tied: rows.some((r) => r !== me && r.place === me.place), won: me.place === 1 } : null,
+    ended: g.span?.to ?? g.through,
+  });
+  // Before anything's scored, nobody has a place (no "Best 1st").
+  const placed = me && g.from != null && g.through >= g.from ? me : null;
+  const w = cardWords(words, { life, line: lw.line }, placed);
+  const over = life === "end" || life === "archived";
+  return { life, chip: w.chip, fact: w.fact, won: w.won, line: lw.line, showId: g.showId, ...(over ? { winners: top.map((r) => ({ userId: r.userId, name: r.name })) } : {}) };
+}
+
+export async function couchHub(user: SessionUser, couchId: string, opts:{ providers?: SportsProvider[]; cards?: HubVia; quiet?: boolean } = {}): Promise<CouchHub> {
   const sw = opts.quiet ? stopwatch("hub-shadow", Infinity) : stopwatch("hub");
   await requireCouch(user, couchId);
   const [members, everything] = await Promise.all([couchMembers([couchId]), games(user.id, { couchIds: [couchId] })]);
@@ -254,6 +305,8 @@ export async function couchHub(user: SessionUser, couchId: string, opts: { provi
         ended: g.ended,
         ownPace: g.ownPace,
         coop: g.coop ?? null,
+        archived: !!list.find((x) => x.leagueId === g.leagueId)?.archived,
+        ...glanceOfStanding(g, user.id, !!list.find((x) => x.leagueId === g.leagueId)?.archived, schedules.get(g.seasonId)?.episodeCount ?? null),
       };
     });
 

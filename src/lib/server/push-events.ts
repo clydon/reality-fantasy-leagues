@@ -18,7 +18,7 @@ import type { GameLabel } from "@/lib/game/show-words";
 import { sportsGameNames } from "./sports/game-names";
 import { games } from "./show-space";
 import { tableOf } from "@/lib/game/game-view";
-import { endWithGame, lifeWords } from "@/lib/game/modules";
+import { endNotice } from "@/lib/game/modules";
 
 // One function per pushable event, so each route's trigger is a single line and all the "who gets this, and what does it say"
 // decisions live together in one reviewable place.
@@ -143,9 +143,10 @@ export function notifyDraftTurn(leagueId: string, state: LeagueState, actorUserI
       userIds,
       seasonId: ls.seasonId,
       message: {
-        // BACKLOG 471, 11: which pick it is (a 3-round draft sent the same words three times: the review's "repeated").
-        title: turn.personalPickNumber ? `Your pick: round ${turn.personalPickNumber}` : "You're on the clock",
-        body: turn.overallPickNumber ? `Pick ${turn.overallPickNumber} in ${ls.leagueName}: it's your turn.` : `It's your turn to draft in ${ls.leagueName}.`,
+        // One grammar for the draft's turn in every view (l1-views-shape.md §5: the lock screen leads with the news); which pick it
+        // is in the body (BACKLOG 471, 11: a 3-round draft sent the same words three times), "pick 2 of 5" of your team's size.
+        title: "Your turn in the draft",
+        body: draftPickLine(ls.leagueName, turn.personalPickNumber ?? null, StateLogic.GhostLogic.teamSize(state)),
         url: link("/draft", leagueId),
         next: ls.seasonId ? `/show/${ls.seasonId}/draft?game=${leagueId}` : "/home",
         tag: `draft-${leagueId}`,
@@ -154,6 +155,10 @@ export function notifyDraftTurn(leagueId: string, state: LeagueState, actorUserI
     };
   });
 }
+
+/** "Couch Cup · pick 2 of 5": the draft's turn in its game, your pick of your team's size (a round where the size isn't known). */
+export const draftPickLine = (game: string, pick: number | null, of: number | null | undefined) =>
+  pick ? `${game} · ${of && of >= pick ? `pick ${pick} of ${of}` : `round ${pick}`}` : game;
 
 /** Whoever runs the game nudged the player on the clock (the draft room's Nudge): one push to them. False: no account. */
 export async function notifyDraftNudge(leagueId: string, playerId: string, byName: string): Promise<boolean> {
@@ -164,8 +169,8 @@ export async function notifyDraftNudge(leagueId: string, playerId: string, byNam
     userIds,
     seasonId: ls.seasonId,
     message: {
-      title: "You're on the clock",
-      body: `${byName} nudged you: it's your turn to draft in ${ls.leagueName}.`,
+      title: "Your turn in the draft",
+      body: `${ls.leagueName} · ${byName} nudged you`,
       url: link("/draft", leagueId),
       next: ls.seasonId ? `/show/${ls.seasonId}/draft?game=${leagueId}` : "/home",
       tag: `draft-${leagueId}`,
@@ -232,7 +237,8 @@ export function notifyEpisodeResults(leagueId: string, state: LeagueState, epId:
       const mine = ls.seasonId ? await gamesOnSeason(reader.userId, ls.seasonId) : 1;
       const safe = {
         title: `${epTag} ${kind === "final" ? "final results are ready" : "results are ready"}`,
-        body: `${ls.label}${mine > 1 ? ` · ${mine} games` : ""} · Reveal when you've watched.${waiver}`,
+        // The show, then how many games (l1-views-shape.md §5: "3 games · reveal when you've watched"): the title says no show.
+        body: `${ls.label}${mine > 1 ? ` · ${mine} games` : ""} · reveal when you've watched.${waiver}`,
       };
       const named = kind !== "final" && sees;
       const words = named
@@ -288,18 +294,17 @@ export async function notifyGameEnded(userId: string, leagueId: string, seen: nu
   if (!StateLogic.gameOver(state) || end == null || end > seen) return;
   const table = tableOf(StateLogic.spanView(state), r.player_id, () => null);
   const me = table.find((x) => x.you) ?? null;
-  const words = lifeWords({
-    life: "end",
-    game: r.name,
-    winners: table.filter((x) => x.place === 1).map((x) => (x.you ? "You" : x.name)),
-    you: me ? { place: me.place, tied: table.some((x) => x !== me && x.place === me.place), won: me.place === 1 } : null,
-  });
+  const words = endNotice(
+    r.name,
+    table.filter((x) => x.place === 1).map((x) => (x.you ? "You" : x.name)),
+    me ? { place: me.place, tied: table.some((x) => x !== me && x.place === me.place), won: me.place === 1 } : null
+  );
   const ls = await leagueSeason(leagueId);
   await sendPush(
     pool,
     [userId],
     "finalScores",
-    { title: endWithGame(r.name, words.line), body: `${ls.label} · The final standings`, next: ls.seasonId ? `/show/${ls.seasonId}/game/${leagueId}` : "/home", tag: `end-${leagueId}`, key: `end:${leagueId}`, seasonId: ls.seasonId },
+    { title: words.title, body: words.body, next: ls.seasonId ? `/show/${ls.seasonId}/game/${leagueId}` : "/home", tag: `end-${leagueId}`, key: `end:${leagueId}`, seasonId: ls.seasonId },
     { seasonId: ls.seasonId, push }
   );
 }

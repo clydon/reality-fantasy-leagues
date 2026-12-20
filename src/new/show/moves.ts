@@ -76,7 +76,7 @@ export function moveCard(m: Move, seasonId: string, twin: boolean, paced = false
         href: `${paths.showPage(seasonId, m.draft === "blind" ? "blind" : "draft")}?game=${m.leagueId}`,
       };
     case "draftTurn":
-      return { key, title: "Your turn to draft", line: m.leagueName, action: "Draft", href: `${paths.showPage(seasonId, "draft")}?game=${m.leagueId}` };
+      return { key, title: "Your turn in the draft", line: m.leagueName, action: "Draft", href: `${paths.showPage(seasonId, "draft")}?game=${m.leagueId}` };
     case "blindDraft":
       return { key, title: "Lock in your draft picks", line: `Pick in private, reveal together${which}`, action: "Pick my team", href: `${paths.showPage(seasonId, "blind")}?game=${m.leagueId}` };
     case "calls":

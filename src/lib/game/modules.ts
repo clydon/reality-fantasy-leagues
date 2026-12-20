@@ -420,11 +420,48 @@ export function lifeWords(x: LifeIn): { line: string; chip: string } {
   }
 }
 
+/**
+ * A game's chip and fact on a card or a row (Tonight's card, the Games sheet's row: l1-views-shape.md §1 and §3), by its lifecycle, so
+ * the two never say it two ways: before the start and in the draft the lifecycle's line and no place; mid-season your place and the
+ * lead's fact; the finale "Finale next · <fact>" (no finale scenarios reach a glance yet: the shape's A2); once it's over your finish as
+ * the chip (green when you won) and who won as the fact.
+ */
+export function cardWords(lead: Pick<LeadWords, "chip" | "fact">, life: { life: LifeState; line: string }, you: { place: number } | null): { chip: string | null; fact: string; won: boolean } {
+  const over = life.life === "end" || life.life === "archived";
+  const chip = !you || life.life === "before" || life.life === "draft" ? null : over ? ordinal(you.place) : lead.chip || null;
+  const fact =
+    life.life === "before" || life.life === "draft"
+      ? life.line
+      : life.life === "final"
+        ? lead.fact
+          ? `Finale next · ${lead.fact}`
+          : "Finale next"
+        : over
+          ? life.line.replace(/ · you were .*$/, "").replace(/^Ended Ep \d+ · /, "")
+          : lead.fact;
+  return { chip, fact, won: over && you?.place === 1 };
+}
+
+/** A lead for a game read without its page (a card kept before its lead was): from what its standing says of it. */
+export const leadOfFlags = (g: { matchups?: boolean; coop?: unknown; pool?: boolean }): ModuleId => (g.matchups ? "head-to-head" : g.coop ? "co-op" : g.pool ? "streak" : "points-race");
+
 /** "You won Lineup League" / "Lineup League: Riley won · you were 2nd": an end line with its game, for the bell and the push. */
 export function endWithGame(game: string, end: string): string {
   if (end === "You won") return `You won ${game}`;
   if (end.startsWith("You and ")) return `${game}: ${end}`;
   return `${game}: ${end}`;
+}
+
+/** A game's end as a push and a bell line (l1-views-shape.md §5: the lock screen cuts a title after a dozen letters, so the news
+ *  leads): "You won Lineup League" / "Final results"; "You and Riley tied" / "for 1st in Pool Party · final results"; "Riley won
+ *  Lineup League" / "You were 2nd · final results". */
+export function endNotice(game: string, winners: string[], you: { place: number; tied: boolean; won: boolean } | null): { title: string; body: string } {
+  const others = winners.filter((w) => w !== "You").map(first);
+  if (you?.won && winners.length > 1) return { title: `You and ${andList(others)} tied`, body: `for 1st in ${game} · final results` };
+  if (you?.won) return { title: `You won ${game}`, body: "Final results" };
+  const who = winners.length ? `${andList(others)} ${winners.length > 1 ? "tied" : "won"}` : "It's over";
+  const title = winners.length > 1 ? `${who} in ${game}` : winners.length ? `${who} ${game}` : `${game} is over`;
+  return { title, body: you ? `You were ${placeWords(you.place, you.tied).toLowerCase()} · final results` : "Final results" };
 }
 
 /** Before your reveal, nothing spoils: the bell, the push and Home say only this (the catalog's rule `held`). "Ep 6" at the glance

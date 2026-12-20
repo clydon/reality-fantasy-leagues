@@ -1,5 +1,5 @@
 import StateLogic from "@/lib/game/state-logic.js";
-import { episodesSeen, revealAcross, revealIn, seasonEpisodesSeen, type EpisodeSeen, type Happened, type OutFace, type RevealGame, type RevealPart, type RevealSheet, type RevealTable } from "@/lib/game/episode-view";
+import { episodesSeen, revealAcross, revealIn, seasonEpisodesSeen, type EpisodeSeen, type Happened, type OutFace, type RevealGame, type RevealPart, type RevealSheet, type RevealSlide, type RevealTable } from "@/lib/game/episode-view";
 import { publicMediaSrc } from "@/lib/game/selectors";
 import { asShown, plainHeadline, plainRecap } from "@/lib/game/recap-text";
 import { latestIn, resultsDueOf, stageAcross, stagedAcross, stagedOf, type Staged } from "@/lib/game/results-due";
@@ -420,6 +420,9 @@ export interface SeasonReveal {
   nights?: ArchivedGame[];
   /** The table that moves on the last beat: Weekly Lineup once final, else Survival Pool's streaks, else Outlast. */
   table: RevealTable | null;
+  /** A slide a game (episode-view.ts slidesOf): each game's own lineup, part and table, in the page's order. Absent on a reveal kept
+   *  from before (the reveal then draws its old beats). */
+  slides?: RevealSlide[];
   /** Another episode whose results are in past this one. */
   next: number | null;
   /** The morning update: your Weekly Lineup as it stood when you revealed this episode early (show_follows.early_night),
@@ -576,6 +579,7 @@ export async function revealSeason(user: SessionUser, seasonId: string, couchId:
     lineup: beats.lineup,
     games: beats.games,
     predictions: beats.predictions,
+    slides: beats.slides,
     nights,
     table,
     next: nextUp && stageAcross(states, nextUp) ? nextUp : null,

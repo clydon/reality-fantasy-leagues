@@ -203,7 +203,7 @@ export function moveHref(m: Move, seasonId: string): string {
  * Watch along only when there's something out to watch. The whole card opens the show (the user, 2026-10-30): the name's link
  * stretches over it, and the plate, a planned night and Watch along sit above it with their own taps.
  */
-export function UpNext({ home, show, couch }: { home: Home; show: HomeShow; couch: Couch | null }) {
+export function UpNext({ home, show, couch, hub }: { home: Home; show: HomeShow; couch: Couch | null; hub?: CouchHub }) {
   const up = show.upNext;
   const reveal = show.results?.reveal ?? null;
   const final = !reveal ? (show.results?.final ?? null) : null;
@@ -259,12 +259,15 @@ export function UpNext({ home, show, couch }: { home: Home; show: HomeShow; couc
     const then = waiting ? `then ${waiting} ${waiting === 1 ? "move" : "moves"}` : null;
     // Two or more behind: say so (Joanna, back after a week).
     const behind = show.seenThrough != null && show.latestAired - show.seenThrough >= 2 ? `You're ${show.latestAired - show.seenThrough} behind` : null;
-    const why = reveal.stage === "early" ? (finalWords ? midLine(finalWords) : "Final results later") : (behind ?? "Every game at once");
+    // How many games it reveals (l1-views-shape.md §4: "3 games · every game at once"); one game by its own name.
+    const yours = show.games.filter((g) => !g.archived);
+    const count = yours.length > 1 ? `${yours.length} games` : (yours[0] ? ownName(yours[0]) : null);
+    const why = reveal.stage === "early" ? (finalWords ? midLine(finalWords) : "Final results later") : (behind ?? (yours.length > 1 ? "every game at once" : null));
     plate = {
       tag: tagOf(reveal.episode),
       tone: "due",
       title: reveal.stage === "early" ? "Reveal the early results" : "Reveal the results",
-      line: [why, then].filter(Boolean).join(" · "),
+      line: [count, why, then].filter(Boolean).join(" · "),
       to: `${paths.show(show.seasonId, "tonight")}?page=reveal&ep=${reveal.episode}`,
     };
   } else if (move && card) {
@@ -285,7 +288,7 @@ export function UpNext({ home, show, couch }: { home: Home; show: HomeShow; couc
         move.kind === "draftStart"
           ? `${move.draftLate ? "It's set for after it airs" : "Nobody can pick until you do"} · ${move.leagueName}`
           : move.kind === "draftTurn"
-            ? `Your pick now · ${move.leagueName}`
+            ? move.leagueName
             : // "Couch Cup · Mon 8:00 PM": the game by its own name and the lock on one line (Home's round), the couch's count when
               // the lock is the airtime the head already says.
               [move.leagueName, todo, lock && lockAt != null ? `${move.kind === "pickup" ? "Due" : "Locks"} ${new Date(lockAt).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" })}` : null].filter(Boolean).join(" · "),
@@ -303,7 +306,17 @@ export function UpNext({ home, show, couch }: { home: Home; show: HomeShow; couc
     const own = show.games.length > 0 && show.games.every((g) => g.ownPace);
     // A sport's week locks player by player (round e3n's check: the strip said "until it airs").
     const setLine = progress ? `${progress.done} of ${progress.of} ${progress.label}` : null;
-    plate = { tag: tagOf(up.number), tone: "set", title: `All set for ${tagOf(up.number, "short")}`, line: own ? "Change anything until you start" : setLine, to: href };
+    // The finale (l1-views-shape.md §4): "All set for the finale", the game it hangs on with where you stand (the couch's hub read:
+    // "Couch Cup · 2 points ahead of Jordan"; "you win if ..." waits for finale scenarios at a glance, the shape's A2).
+    const finale = !game && show.episodeCount != null && up.number === show.episodeCount;
+    const atFinale = finale ? (hub?.games ?? []).find((g) => g.seasonId === show.seasonId && g.life === "final" && g.fact) : undefined;
+    plate = {
+      tag: tagOf(up.number),
+      tone: "set",
+      title: finale ? "All set for the finale" : `All set for ${tagOf(up.number, "short")}`,
+      line: own ? "Change anything until you start" : atFinale ? `${atFinale.name} · ${atFinale.fact!.replace(/^Finale next(?: · )?/, "") || "finale next"}` : setLine,
+      to: href,
+    };
   } else if (!playing && joinHere) {
     // In no game on the show and one of the couch's takes you (Home's round): the join, on its page (piece 3's JoinStart).
     plate = { tag: up ? tagOf(up.number) : "Join", tone: "due", title: `Join ${ownName(joinHere)}`, line: null, to: paths.gamePage(show.seasonId, joinHere.leagueId) };

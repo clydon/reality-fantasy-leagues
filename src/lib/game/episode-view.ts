@@ -539,5 +539,19 @@ export function revealAcross(parts: RevealPart[]) {
     games: parts.map((p) => p.game).filter((g) => !!g),
     predictions: parts.map((p) => p.predictions).filter((g) => !!g),
     table: mainRevealTable(parts),
+    slides: slidesOf(parts),
   };
+}
+
+/** A slide a game (l1-views-shape.md §6), in the page's order: its own lineup (never only the first game's), its part (a pool's pick, a
+ *  team's faces) and its own table. A stage gives way to its game in stages, whose table is the overall. */
+export interface RevealSlide {
+  leagueId: string;
+  lineup: RevealPart["lineup"];
+  game: RevealPart["game"];
+  table: RevealTable | null;
+}
+export function slidesOf(parts: RevealPart[]): RevealSlide[] {
+  const ids = new Set(parts.map((p) => p.leagueId));
+  return parts.filter((p) => !(p.stageOf && ids.has(p.stageOf))).map((p) => ({ leagueId: p.leagueId, lineup: p.lineup, game: p.game, table: p.table }));
 }

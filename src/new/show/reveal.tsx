@@ -32,6 +32,7 @@ import { Tally } from "../ui/tally";
 import { usePeopleLook } from "./people-look";
 import { stripState, useStripGo } from "./strip";
 import { endingWords, waitingWords } from "./waiting-words";
+import { GameSlide, hasSlides, podiumsOf, WinnerSlide, YourSeasonSlide, type Podium } from "./reveal-slides";
 import { finishWords, howWonWords, poolSeatsOf } from "@/lib/game/pool-words";
 
 // The one reveal (the mock's episode.js revealPlay, stages.js, share.js; docs/PLAN-new-design.md step 2): one
@@ -314,6 +315,7 @@ function Broadcast({ show, seasonId, n, replay, onClose }: { show: ShowData; sea
         error={error}
         replay={replay}
         endings={endingsOf(show.play, n)}
+        podiums={podiumsOf(show.play, n)}
         gifs={hasGifs ? { node: <GifsBeat target={gifTarget} />, action: <GifsAction target={gifTarget} /> } : undefined}
         art={show.header ? { seasonId, artUrl: show.header.show.backdropUrl || show.header.show.artUrl } : null}
         ending={ending}
@@ -430,6 +432,7 @@ function Beats({
   ending = null,
   toPlay = {},
   endings = [],
+  podiums = [],
   end,
   onClose,
   onLeftEarly,
@@ -450,6 +453,8 @@ function Beats({
   toPlay?: Record<string, number>;
   /** The games that ended with this episode (the finale), how each ended for you: the table beat's last words (BACKLOG 464). */
   endings?: Ending[];
+  /** The same games as the winner's slides draw them (reveal-slides.tsx podiumsOf). */
+  podiums?: Podium[];
   end: ReactNode;
   onClose: () => void;
   /** Left before its last beat was ever reached (BACKLOG 291): Tonight offers it again. */
@@ -474,12 +479,25 @@ function Beats({
         ...(r.out.length || r.lineup || r.games.length || r.predictions.length || r.table ? [{ key: "out", node: <VoteCards r={r} /> }] : []),
         ...(r.summary && r.out.length ? [{ key: "recap", node: <Recap r={r} /> }] : []),
         ...(gifs ? [{ key: "gifs", node: gifs.node, action: gifs.action }] : []),
-        ...(r.lineup ? [{ key: "lineup", node: <LineupBeat r={r} /> }] : []),
-        // Round 3: the night's one-episode games, ended tonight, one beat between them.
-        ...(r.nights?.length ? [{ key: "nights", node: <NightBeat r={r} /> }] : []),
-        // Each other game a beat of its own, in its own measure (never one list of everything else).
-        ...[...r.games, ...r.predictions].filter((g) => !nightIds.has(g.leagueId)).map((g) => ({ key: `game-${g.leagueId}-${g.gameType}`, node: <GameBeat g={g} /> })),
-        ...(r.table ? [{ key: "table", node: <TableBeat r={r} ending={ending} toPlay={toPlay} endings={endings} /> }] : []),
+        ...(hasSlides(r)
+          ? [
+              // Round 3: the night's one-episode games, ended tonight, one beat between them.
+              ...(r.nights?.length ? [{ key: "nights", node: <NightBeat r={r} /> }] : []),
+              // A slide a game, every game in the page's order, each with its own lineup and table (l1-views-shape.md §6).
+              ...r.slides!.filter((s) => !nightIds.has(s.leagueId) && (s.table || s.lineup || s.game)).map((s) => ({ key: `slide-${s.leagueId}`, node: <GameSlide s={s} n={r.episode} /> })),
+              ...r.predictions.map((g) => ({ key: `game-${g.leagueId}-${g.gameType}`, node: <GameBeat g={g} /> })),
+              // A season's end: a winner's slide a game (every kind), then your season when there's more than one.
+              ...podiums.map((p) => ({ key: `winner-${p.leagueId}`, node: <WinnerSlide p={p} /> })),
+              ...(podiums.length > 1 ? [{ key: "season", node: <YourSeasonSlide podiums={podiums} season={season ? `Season ${season}` : name} /> }] : []),
+            ]
+          : [
+              ...(r.lineup ? [{ key: "lineup", node: <LineupBeat r={r} /> }] : []),
+              // Round 3: the night's one-episode games, ended tonight, one beat between them.
+              ...(r.nights?.length ? [{ key: "nights", node: <NightBeat r={r} /> }] : []),
+              // Each other game a beat of its own, in its own measure (never one list of everything else).
+              ...[...r.games, ...r.predictions].filter((g) => !nightIds.has(g.leagueId)).map((g) => ({ key: `game-${g.leagueId}-${g.gameType}`, node: <GameBeat g={g} /> })),
+              ...(r.table ? [{ key: "table", node: <TableBeat r={r} ending={ending} toPlay={toPlay} endings={endings} /> }] : []),
+            ]),
       ]
     : [];
   const last = beats.length > 0 && k >= beats.length - 1;
@@ -571,7 +589,7 @@ function Beats({
           }
           if (!last) setK((x) => x + 1);
         }}
-        className={`flex min-h-0 flex-1 touch-pan-y flex-col overflow-hidden px-4 text-left ${opening ? "justify-end pb-6" : beats[at]?.key === "lineup" ? "justify-start pt-3" : "justify-center"}`}
+        className={`flex min-h-0 flex-1 touch-pan-y flex-col overflow-hidden px-4 text-left ${opening ? "justify-end pb-6" : beats[at]?.key === "lineup" || /^(slide|winner|season)/.test(beats[at]?.key ?? "") ? "justify-start pt-6" : "justify-center"}`}
       >
         {error ? (
           <p className="text-sm text-muted-foreground">{error}</p>
@@ -615,6 +633,8 @@ export function paceBeats(reveals: CatchUpReveal[]): SeasonReveal {
     games: reveals.flatMap((x) => (x.game ? [x.game] : [])),
     predictions: [],
     table: null,
+    // A slide a game, each with its own lineup (no table: the catch-up reveal doesn't carry one).
+    slides: reveals.map((x) => ({ leagueId: x.leagueId, lineup: x.lineup, game: x.game, table: null })),
     next: null,
     soFar: null,
     summary: null,
@@ -648,6 +668,7 @@ export function PaceRevealScreen({ show, reveals, end, onClose }: { show: ShowDa
           n={reveals[0].episode}
           r={paceBeats(reveals)}
           endings={endingsOf(show.play, Math.max(...reveals.map((x) => x.episode)))}
+          podiums={podiumsOf(show.play, Math.max(...reveals.map((x) => x.episode)))}
           error={null}
           art={show.header ? { seasonId: show.header.seasonId, artUrl: show.header.show.backdropUrl || show.header.show.artUrl } : null}
           end={end}

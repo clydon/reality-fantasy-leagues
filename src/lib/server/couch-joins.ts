@@ -318,6 +318,8 @@ export interface JoinGame {
   /** Everyone in it (a seat with an account), oldest seat first: Tonight's Join row shows them. */
   faces: { userId: string; name: string }[];
   ended: boolean;
+  /** Archived (step 10 part 2b): the Games sheet folds it into its show's Archive. */
+  archived?: boolean;
   /** A game over a span (step 6 of docs/PLAN-sports-data.md): its first and last episode; null to the season's end. */
   span: { from: number; to: number } | null;
   /** The episode it starts with: a game started after a span ended is its run back. Null while it waits for its phase (step A3
@@ -425,6 +427,7 @@ async function couchGameList(viewer: SessionUser | null, couchId: string): Promi
       // An archived game (step 10 part 2b) takes nobody new, as a season that's over doesn't. A game scored outside its state
       // (Weekly Calls, Weekly Bingo: step 12) is over once its season's last episode has aired.
       ended: gameOver(s, g.seasonId ? schedules.get(g.seasonId) : undefined) || g.archived,
+      ...(g.archived ? { archived: true } : {}),
       span: StateLogic.endEpisode(s) === null || StateLogic.startEpisode(s) === null ? null : { from: StateLogic.startEpisode(s) as number, to: StateLogic.endEpisode(s) as number },
       start: StateLogic.startEpisode(s),
       lockedDown: G.lockedDown(s),

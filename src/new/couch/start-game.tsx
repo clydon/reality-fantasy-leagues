@@ -22,7 +22,8 @@ import { MatchupRows } from "../sports/matchup-row";
 import { Faces } from "../ui/bars";
 import { joinable } from "./join-game";
 import { playName } from "@/lib/sports/play-name";
-import { ordinal, verbLine } from "../games";
+import { verbLine } from "../games";
+import { PlaceChip } from "../ui/place-chip";
 
 // Start a game (docs/PLAN-start-a-game-redo.md B1: the bold gallery, gallery-bold/, for every start), opened from anywhere signed in
 // with openStartGame:
@@ -473,17 +474,22 @@ const lockOf = (iso: string) => new Date(iso).toLocaleString("en-US", { weekday:
 
 /**
  * Your games (the couch's All games' You're playing, folded in: the census's second answer, Home's round, home-intent.md): shows
- * first, each under its art, a row a game by its own name with your place in white or the move it needs (the needs-you dot, the move
- * and its lock); then sports, a longer game a row each and the one-game games a row per matchup (organize by the game: never a row a
- * question), three and then More in place. Every row opens the game; nothing here is yellow.
+ * first, each under its art, a row a game by its own name with its fact and your place on the right (l1-views-shape.md §3: the
+ * composer's words, as Tonight's card says them), or the move it needs (the needs-you dot before the move and its lock) with the place
+ * still on the right; an ended game says who won with your finish ("1st" green when it's yours); archived games fold under the show
+ * into "Archive · 2 games". Then sports, a longer game a row each and the one-game games a row per matchup (organize by the game: never
+ * a row a question), three and then More in place. Every row opens the game; nothing here is yellow.
  */
 function YourGames({ couchId, games, seasons, now }: { couchId: string; games: JoinGame[]; seasons: { seasonId: string; name: string; artUrl: string | null }[]; now: number }) {
   const nav = useNav();
   const homeRead = useHome().data;
   const moves = homeRead?.moves ?? [];
-  const ranks = new Map((useCouchHub(couchId).data?.games ?? []).map((g) => [g.leagueId, g.rank]));
+  const hub = useCouchHub(couchId).data;
+  const glance = new Map((hub?.games ?? []).map((g) => [g.leagueId, g]));
   const [more, setMore] = useState(false);
-  const mine = games.filter((g) => g.you?.playing && !g.ended);
+  const [archive, setArchive] = useState<string | null>(null);
+  // A show's games stay once they're over (who won, your finish); archived ones fold into the show's Archive. A sport's leave when over.
+  const mine = games.filter((g) => g.you?.playing && (!g.sport || !g.ended));
   // Your moves in games this couch doesn't hold (another couch's, a solo one): a row each under its show, so the dots here are
   // exactly Home's (PFD R5, R18).
   const listed = new Set(mine.map((g) => g.leagueId));
@@ -496,10 +502,21 @@ function YourGames({ couchId, games, seasons, now }: { couchId: string; games: J
     if (!b.moves.some((x) => x.leagueId === m.leagueId)) b.moves.push(m);
     away.set(s.seasonId, b);
   }
+  // A season whose games are all over isn't among the couch read's seasons (those take joiners): yours still show under it, named from
+  // your home's shows, else the hub's.
+  const listedSeasons = new Set(seasons.map((x) => x.seasonId));
+  const finished = [...new Set(mine.filter((g) => !g.sport && g.seasonId && !listedSeasons.has(g.seasonId)).map((g) => g.seasonId!))].map((id) => {
+    const s = homeRead?.shows.find((x) => x.seasonId === id);
+    const h = (hub?.games ?? []).find((x) => x.seasonId === id);
+    return { seasonId: id, name: s ? `${s.show.name}${s.seasonNumber ? ` ${s.seasonNumber}` : ""}` : (h?.label ?? "Your show"), artUrl: s ? s.show.backdropUrl || s.show.artUrl : (h?.artUrl ?? null) };
+  });
   const shows = [
-    ...seasons.map((x) => ({ ...x, games: mine.filter((g) => !g.sport && g.seasonId === x.seasonId), away: away.get(x.seasonId)?.moves ?? [] })),
-    ...[...away.values()].filter((b) => !seasons.some((x) => x.seasonId === b.seasonId)).map((b) => ({ seasonId: b.seasonId, name: b.name, artUrl: b.artUrl, games: [] as JoinGame[], away: b.moves })),
-  ].filter((x) => x.games.length || x.away.length);
+    ...[...seasons, ...finished].map((x) => {
+      const here = mine.filter((g) => !g.sport && g.seasonId === x.seasonId);
+      return { ...x, games: here.filter((g) => !g.archived), archived: here.filter((g) => g.archived), away: away.get(x.seasonId)?.moves ?? [] };
+    }),
+    ...[...away.values()].filter((b) => !seasons.some((x) => x.seasonId === b.seasonId)).map((b) => ({ seasonId: b.seasonId, name: b.name, artUrl: b.artUrl, games: [] as JoinGame[], archived: [] as JoinGame[], away: b.moves })),
+  ].filter((x) => x.games.length || x.archived.length || x.away.length);
   // A matchup stays a day and a half past its start (the strip's 36 hours), a longer game while it has a lock ahead or just past.
   const fresh = (g: JoinGame) => !g.kickoff || Date.parse(g.kickoff) > now - 1.6 * DAY_MS;
   const sportLonger = mine.filter((g) => g.sport && !g.event && fresh(g));
@@ -523,14 +540,25 @@ function YourGames({ couchId, games, seasons, now }: { couchId: string; games: J
     close();
     if (g.seasonId) nav.push(paths.gamePage(g.seasonId, g.leagueId));
   };
-  const dot = <i data-your-due className="size-2.5 flex-none rounded-full bg-chyron-line" aria-label="Needs you" />;
-  const place = (rank: string | null | undefined) =>
-    rank ? (
-      <span className="flex flex-none flex-col items-end leading-none">
-        {rank.startsWith("T") && <small className="text-[11px] font-bold uppercase tracking-[0.06em] text-muted-foreground">tied</small>}
-        <b className="type-num text-[24px] text-foreground">{ordinal(Number(rank.replace(/^T/, "")))}</b>
-      </span>
-    ) : null;
+  // The needs-you dot goes before the move's words (the shape: the move is what the row says first).
+  const dot = <i data-your-due className="size-2 flex-none rounded-full bg-chyron-line" aria-label="Needs you" />;
+  const moveLine = (m: Move) => (
+    <>
+      {dot}
+      <span className="truncate font-semibold text-foreground">{[m.text, m.deadline ? `locks ${lockOf(m.deadline)}` : null].filter(Boolean).join(" · ")}</span>
+    </>
+  );
+  // Before the hub's read, a quiet block at the fact's size: never a guess.
+  const factLine = (leagueId: string) => {
+    const h = glance.get(leagueId);
+    if (!h?.fact) return hub ? null : <span aria-hidden className="block h-3 w-[150px] rounded-[2px] bg-secondary" />;
+    return <span className={`truncate ${h.won ? "font-semibold text-foreground" : ""}`}>{h.fact}</span>;
+  };
+  const chipOf = (leagueId: string) => {
+    if (!hub) return <PlaceChip form={null} />;
+    const h = glance.get(leagueId);
+    return h?.chip ? <PlaceChip form={h.chip} tone={h.won ? "good" : "ink"} /> : null;
+  };
   const row = (key: string, title: string, line: ReactNode, end: ReactNode, onClick: () => void, start?: ReactNode) => (
     <button key={key} type="button" data-your-game={key} onClick={onClick} className="nd-press flex min-h-[60px] w-full items-center gap-3 border-t border-border py-2 text-left first:border-t-0">
       {start}
@@ -557,21 +585,39 @@ function YourGames({ couchId, games, seasons, now }: { couchId: string; games: J
             <div>
               {x.games.map((g) => {
                 const m = moves.filter((v) => v.leagueId === g.leagueId).sort((a, b) => (a.deadline ? Date.parse(a.deadline) : Infinity) - (b.deadline ? Date.parse(b.deadline) : Infinity))[0];
-                const line = m ? (
-                  <span className="truncate text-foreground">{[m.text, m.deadline ? lockOf(m.deadline) : null].filter(Boolean).join(" · ")}</span>
-                ) : (
-                  <>
-                    {g.faces.length > 0 && <Faces marks={g.faces.map((f) => ({ userId: f.userId, name: f.name }))} size={20} max={5} />}
-                    <span className="truncate">{g.players} playing</span>
-                  </>
-                );
-                return row(g.leagueId, playName(g, now), line, m ? dot : place(ranks.get(g.leagueId)), () => open(g));
+                return row(g.leagueId, playName(g, now), m ? moveLine(m) : factLine(g.leagueId), chipOf(g.leagueId), () => open(g));
               })}
               {x.away.map((m) =>
-                row(m.leagueId, m.leagueName, <span className="truncate text-foreground">{[m.text, m.deadline ? lockOf(m.deadline) : null].filter(Boolean).join(" · ")}</span>, dot, () => {
+                row(m.leagueId, m.leagueName, moveLine(m), null, () => {
                   close();
                   nav.push(paths.gamePage(x.seasonId, m.leagueId));
                 })
+              )}
+              {x.archived.length > 0 && (
+                <>
+                  <button
+                    type="button"
+                    data-your-archive={x.seasonId}
+                    aria-expanded={archive === x.seasonId}
+                    onClick={() => setArchive((a) => (a === x.seasonId ? null : x.seasonId))}
+                    className="nd-press flex min-h-11 w-full items-center gap-1.5 border-t border-border text-left text-[14px] text-muted-foreground"
+                  >
+                    <span className="flex-1">
+                      Archive · {x.archived.length} {x.archived.length === 1 ? "game" : "games"}
+                    </span>
+                    <ChevronRight className={`size-5 flex-none transition-transform duration-200 ${archive === x.seasonId ? "rotate-90" : ""}`} aria-hidden />
+                  </button>
+                  {archive === x.seasonId &&
+                    x.archived.map((g) => (
+                      <button key={g.leagueId} type="button" data-your-game={g.leagueId} data-your-archived="" onClick={() => open(g)} className="nd-press flex min-h-[52px] w-full items-center gap-3 border-t border-border py-1.5 pl-3 text-left">
+                        <span className="min-w-0 flex-1">
+                          <b className="block truncate text-[15px] font-semibold text-muted-foreground">{playName(g, now)}</b>
+                          <span className="mt-0.5 block truncate text-[13px] text-muted-foreground">{glance.get(g.leagueId)?.line ?? "Archived"}</span>
+                        </span>
+                        <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
+                      </button>
+                    ))}
+                </>
               )}
             </div>
           </div>
@@ -583,8 +629,11 @@ function YourGames({ couchId, games, seasons, now }: { couchId: string; games: J
               row(
                 r.key,
                 r.title,
-                <span className="truncate">{r.line}</span>,
-                r.due ? dot : null,
+                <>
+                  {r.due && dot}
+                  <span className="truncate">{r.line}</span>
+                </>,
+                null,
                 () => open(r.first),
                 <ShowArt seasonId={`yours-s-${r.key}`} artUrl={(r.first.seasonId && seasons.find((x) => x.seasonId === r.first.seasonId)?.artUrl) || null} name={r.title} bare className="size-11 flex-none rounded-[3px]" />
               )

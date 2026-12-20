@@ -4,7 +4,9 @@ import type { AnswerLines, AnswerWalk } from "@/lib/game/state-logic.js";
 import { pointsPerLine } from "@/lib/game/bingo";
 import { stateMoves } from "@/lib/game/couch-moves";
 import type { GameStanding, StandingRow } from "@/lib/game/couch-standings";
+import { compileGame } from "@/lib/game/game-page/compile";
 import { tableOf } from "@/lib/game/game-view";
+import { leadOf } from "@/lib/game/modules";
 import { showWords } from "@/lib/game/show-words";
 import { spanName } from "@/lib/game/spans";
 import type { LeagueState } from "@/lib/game/types";
@@ -56,6 +58,10 @@ function standingOf(
     called: called.get(r.playerId) ?? 0,
     seat: r.playerId,
     ...(r.side ? { side: r.side.id } : {}),
+    // A game's words at a glance (the Games sheet's row: modules.ts leadWords).
+    ...(r.outAt != null || r.lives === 0 ? { out: true } : {}),
+    ...(r.lives !== undefined ? { lives: r.lives ?? null } : {}),
+    ...(r.record ? { record: { wins: r.record.wins, losses: r.record.losses, ties: r.record.ties } } : {}),
   })).flatMap((row) => {
     const on = usersOf(row.seat);
     return on.length > 1 ? on.map((u) => ({ ...row, userId: u })) : [row];
@@ -105,6 +111,14 @@ export interface HubStanding {
   pool: boolean;
   matchups: boolean;
   teams: boolean;
+  /** How it's won (GameStanding.lead). */
+  lead?: GameStanding["lead"];
+}
+
+/** How a game is won, from its compiled page (the game-type plan's lead: modules.ts leadOf), for its words at a glance. */
+export function leadOfState(state: LeagueState): NonNullable<GameStanding["lead"]> {
+  const page = compileGame(StateLogic.gameOf(state) as unknown as Record<string, unknown>);
+  return { module: leadOf(page), raceTo: page.facts.raceTo ?? null, unit: page.main === "card" ? "lines" : page.rank === "worth" ? "worth" : "points" };
 }
 
 /** Who holds each seat of a game: its accounts, its first first. */
@@ -147,6 +161,7 @@ export async function standingAt(
     pool: now.pool,
     matchups: now.matchups,
     teams: now.teams,
+    lead: leadOfState(state),
   };
 }
 
@@ -178,6 +193,7 @@ export function gameStanding(g: Game & { seasonId: string }, header: SeasonHeade
     ...(s.pool ? { pool: true } : {}),
     ...(s.matchups ? { matchups: true } : {}),
     ...(s.teams ? { teams: true } : {}),
+    ...(s.lead ? { lead: s.lead } : {}),
   };
 }
 

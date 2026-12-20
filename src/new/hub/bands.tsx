@@ -146,8 +146,9 @@ function NoGameYet({ show, on, couchId, children }: { show: HomeShow; on: boolea
 function ShowBand({ home, couch, show, due, hub, quiet = false }: { home: Home; couch: Couch | null; show: HomeShow; due: boolean; hub: CouchHub | undefined; quiet?: boolean }) {
   const total = Math.max(show.episodeCount ?? 0, show.latestAired, show.upNext?.number ?? 0, 1);
   const marks = marksOn(home, couch, show);
-  const ranked = (hub?.games ?? []).filter((g) => g.seasonId === show.seasonId && g.rank).map((g) => Number(g.rank!.replace(/^T/, "")));
-  const best = ranked.length ? Math.min(...ranked) : null;
+  // Your place only where you play one game here: with two or more it can't say which (l1-views-shape.md §4).
+  const here = (hub?.games ?? []).filter((g) => g.seasonId === show.seasonId && !g.archived);
+  const best = here.length === 1 && here[0].rank ? Number(here[0].rank.replace(/^T/, "")) : null;
   const ep = epOf(show);
   const at = (n: number) => Math.min(96, Math.max(4, (n / total) * 100));
   const byMark = new Map<number, typeof marks>();

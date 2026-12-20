@@ -5,7 +5,7 @@ import { Check, ChevronDown, ChevronRight, Heart } from "lucide-react";
 import { epName } from "@/lib/game/show-words";
 import { boardState, firstName, glanceOf, lineAt, num, playsOf, railLayout, rec, type GlanceM, type GPerson } from "@/lib/game/glance";
 import type { GameView } from "@/lib/game/game-view";
-import { glanceLead, glanceLife, ordinal, placeWords, type LifeState } from "@/lib/game/modules";
+import { cardWords, glanceLead, glanceLife, ordinal, placeWords, type LifeState } from "@/lib/game/modules";
 import { couches, useAfterCouch, type JoinGame } from "../data";
 import { toast } from "../ui/toast";
 import { NavLink, useNav } from "../nav";
@@ -169,20 +169,9 @@ function BoardCard({ show, x, n, open, onToggle, openDoor, watcher }: { show: Sh
   const [attach, motion] = useOnce(`board:${whole.leagueId}`, n, played && gl.field.some((p) => (p.week ?? 0) !== 0));
   const you = watcher ? null : gl.you;
   const over = life.life === "end" || life.life === "archived";
-  // The chip: your place (mid, the finale), your finish once it's over; none before the start, in the draft, or watching.
-  const chip = !you || life.life === "before" || life.life === "draft" ? null : over ? ordinal(you.place) : lead.chip;
-  const won = over && you?.place === 1;
-  // The fact: the lead's line less its place; the lifecycle's own words before the start, in the draft, at the finale and the end.
-  const fact =
-    life.life === "before" || life.life === "draft"
-      ? life.line
-      : life.life === "final"
-        ? `Finale next · ${lead.fact}`
-        : over
-          ? you
-            ? life.line.replace(/ · you were .*$/, "").replace(/^Ended Ep \d+ · /, "")
-            : life.line.replace(/^Ended Ep \d+ · /, "")
-          : lead.fact;
+  // The chip (your place, your finish once it's over; none before the start, in the draft, or watching) and the fact beside it: the
+  // composer's, as the Games sheet's row says them.
+  const { chip, fact, won } = cardWords(lead, life, you);
   const due = !watcher && st.due;
   const people = peopleOf(g, gl, n, life.life, watcher);
   const shownChips = people.chips.slice(0, 4);

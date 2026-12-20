@@ -7,6 +7,7 @@
 //   wa        the watch along's overview                          door-W1.. its door for each witness (the game's card)
 //   swipe     the overview's swipe try (?wa=swipe), one card a game, the next peeking
 //   reveal    the reveal (when one is waiting: --held), its first game slides
+//   beats     every beat of that reveal, a frame each (beats-1.png ...): the game slides, a season's winners and your season
 // Each frame: <out>/<label>/<state>-<who>/<view>.png (the first phone view) and <view>-whole.png for the long ones, plus shots.json
 // (each frame's words in the first view and any words over words). The draft state's views are draft-fixture's couch (zt_dr_).
 //
@@ -160,6 +161,23 @@ const STEPS = {
       await settle(p, 2500);
     },
   },
+  // Every beat of that reveal, one frame each (beats-1.png, beats-2.png, ...): the game slides, the winners' slides, your season.
+  // Saved by the step itself; the runner's own frame is the last beat.
+  beats: {
+    go: async (p, dir) => {
+      await goto(p, `${show}/tonight?page=reveal&ep=${WORLD.through}&watched=1`);
+      await settle(p, 2500);
+      let last = "";
+      for (let k = 1; k <= 14; k++) {
+        await p.waitForTimeout(1400);
+        const words = await p.evaluate(() => document.body.innerText).catch(() => "");
+        if (words === last) break;
+        last = words;
+        await p.screenshot({ path: path.join(dir, `beats-${k}.png`) });
+        await p.mouse.click(Math.round(W / 2), Math.round(H * 0.55));
+      }
+    },
+  },
 };
 
 (async () => {
@@ -186,7 +204,7 @@ const STEPS = {
       if (!step) continue;
       const t0 = Date.now();
       try {
-        const r = await step.go(p);
+        const r = await step.go(p, dir);
         if (r === "none") {
           record[`${who}/${view}`] = { none: true };
           continue;

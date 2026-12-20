@@ -9,6 +9,7 @@ import { CouchPages, MoreOnTheCouch } from "../hub/couch-pages";
 import { GuidePage, OnTvRow } from "../hub/guide";
 import { ProfileSheet } from "../hub/profile";
 import { Feed, GetGoing, nextShow, StatusLine, UpNext } from "../hub/sections";
+import { ChampionPlate, championOf } from "../hub/champion";
 import { SoloHub } from "../hub/solo-hub";
 import { YourSportGames } from "../hub/your-sport-games";
 import { LookProvider, usePeopleLook } from "../show/people-look";
@@ -112,10 +113,9 @@ export function HomeScreen() {
 // people with their marks on the next thing's show (On now folded into their faces and On TV's cards), then your shows.
 // Streaming moved into the guide (At your own pace).
 function FocusHub({ home, couch, hub }: { home: Home; couch: Couch | null; hub: CouchHub | undefined }) {
-  const up = nextShow(home);
   return (
     <>
-      {up ? <UpNext home={home} show={up} couch={couch} /> : <StatusLine home={home} />}
+      <Hero home={home} couch={couch} hub={hub} />
       <Middle home={home} couch={couch} hub={hub} />
       <Feed hub={hub} sports={home.shows.some((s) => s.show.kind === "sport")} />
       <MoreOnTheCouch home={home} hub={hub} />
@@ -139,11 +139,35 @@ function Middle({ home, couch, hub, after }: { home: Home; couch: Couch | null; 
   );
 }
 
-function GrowHub({ home, couch, hub, newCouch }: { home: Home; couch: Couch | null; hub: CouchHub | undefined; newCouch: boolean }) {
+/**
+ * The next thing, and a season's champions (hub/champion.tsx, l1-views-shape.md §4): after your reveal of a season's last episode its
+ * champion plate leads Home while nothing needs you (no results to reveal, no move due), the next thing under it; when something
+ * does, the next thing leads and the champions follow. The plate goes once a game on that show starts again or you close it.
+ */
+function Hero({ home, couch, hub }: { home: Home; couch: Couch | null; hub: CouchHub | undefined }) {
   const up = nextShow(home);
+  const champ = championOf(home, hub);
+  const next = up ? <UpNext home={home} show={up} couch={couch} hub={hub} /> : <StatusLine home={home} />;
+  if (!champ) return next;
+  const needsYou = home.moves.length > 0 || home.shows.some((s) => s.results?.reveal);
+  const plate = <ChampionPlate champ={champ} meId={home.user.id} />;
+  return needsYou ? (
+    <>
+      {next}
+      <div className="mt-3">{plate}</div>
+    </>
+  ) : (
+    <>
+      {plate}
+      {up && <div className="mt-3">{next}</div>}
+    </>
+  );
+}
+
+function GrowHub({ home, couch, hub, newCouch }: { home: Home; couch: Couch | null; hub: CouchHub | undefined; newCouch: boolean }) {
   return (
     <>
-      {up ? <UpNext home={home} show={up} couch={couch} /> : <StatusLine home={home} />}
+      <Hero home={home} couch={couch} hub={hub} />
       {/* A new couch's first steps, under its people (step 7's check: above, they pushed On TV and the faces out of view). */}
       <Middle home={home} couch={couch} hub={hub} after={newCouch ? <GetGoing home={home} couch={couch} /> : undefined} />
       <Feed hub={hub} sports={home.shows.some((s) => s.show.kind === "sport")} />

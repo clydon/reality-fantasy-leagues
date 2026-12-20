@@ -291,7 +291,7 @@ export interface CouchShow extends SeasonHeader {
 export interface Home {
   /** You: your face, and your Appearance (step 15 part 4); whether you've seen the first-time tour (docs/PLAN-first-time-tour.md);
    *  whether you share Where I am (What your couch sees), for your own person sheet. */
-  user: { id: string; name: string; colour: string | null; picture: number | null; theme: Theme; tourSeen?: boolean; shareWhere?: boolean; hubCouch?: string | null };
+  user: { id: string; name: string; colour: string | null; picture: number | null; theme: Theme; tourSeen?: boolean; shareWhere?: boolean; hubCouch?: string | null; champClosed?: string[] };
   couches: Couch[];
   shows: HomeShow[];
   /** The couches' shows you don't follow (step 10: The couch is watching); who watches each is in the couches' members. */
@@ -390,6 +390,23 @@ const homeUrl = () => `/api/me/home?tz=${encodeURIComponent(phoneTimeZone())}`;
 
 export function useHome() {
   return useQuery({ queryKey: HOME_KEY, queryFn: () => get<Home>(homeUrl()), staleTime: 60_000 });
+}
+
+/** Home's champion plate closed for a season (l1-views-shape.md §4; /api/me/champ), at once here and kept on the account; `open`
+ *  brings it back (the close's Undo). */
+export function useCloseChamp() {
+  const client = useQueryClient();
+  return useCallback(
+    (seasonId: string, open = false) => {
+      client.setQueryData<Home>(HOME_KEY, (h) => {
+        if (!h) return h;
+        const closed = (h.user.champClosed ?? []).filter((x) => x !== seasonId);
+        return { ...h, user: { ...h.user, champClosed: open ? closed : [seasonId, ...closed] } };
+      });
+      void fetch("/api/me/champ", { method: open ? "DELETE" : "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ seasonId }) }).catch(() => {});
+    },
+    [client]
+  );
 }
 
 /** The hub's couch (step 8): power rankings, the trophy shelf, its games, accolades, your numbers and the feed. Read

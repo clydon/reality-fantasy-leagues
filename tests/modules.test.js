@@ -111,3 +111,25 @@ test("the fact beside a chip says the place once: the tie with whom, then the ga
   assert.equal(M.leadWords({ lead: "race", seats: seats([["Alex", 3, 42, true]]), raceTo: 50 }).fact, "8 points to the finish");
   assert.equal(M.leadWords({ lead: "co-op", seats: [], coop: { lives: 2 } }).fact, "The couch has 2 lives left");
 });
+
+test("a card and a row say a game one way: the chip and the fact by its life (l1-views-shape.md §1, §3)", () => {
+  const lead = { chip: "2nd", fact: "Tied with Riley · 1 point behind Jordan" };
+  assert.deepEqual(M.cardWords(lead, { life: "mid", line: "" }, { place: 2 }), { chip: "2nd", fact: "Tied with Riley · 1 point behind Jordan", won: false });
+  assert.deepEqual(M.cardWords(lead, { life: "before", line: "Starts Ep 6 · 4 playing" }, { place: 1 }), { chip: null, fact: "Starts Ep 6 · 4 playing", won: false });
+  assert.equal(M.cardWords(lead, { life: "final", line: "Finale next" }, { place: 2 }).fact, "Finale next · Tied with Riley · 1 point behind Jordan");
+  assert.equal(M.cardWords({ chip: "1st", fact: "" }, { life: "final", line: "Finale next" }, { place: 1 }).fact, "Finale next");
+  assert.deepEqual(M.cardWords(lead, { life: "end", line: "You won" }, { place: 1 }), { chip: "1st", fact: "You won", won: true });
+  assert.deepEqual(M.cardWords(lead, { life: "end", line: "Riley won · you were 2nd" }, { place: 2 }), { chip: "2nd", fact: "Riley won", won: false });
+  // A watcher: no chip, who won.
+  assert.deepEqual(M.cardWords({ chip: "", fact: "Riley leads" }, { life: "archived", line: "Ended Ep 13 · Riley won" }, null), { chip: null, fact: "Riley won", won: false });
+});
+
+test("a game's end leads its push with the news, the game named once (l1-views-shape.md §5)", () => {
+  assert.deepEqual(M.endNotice("Lineup League", ["You"], { place: 1, tied: false, won: true }), { title: "You won Lineup League", body: "Final results" });
+  assert.deepEqual(M.endNotice("Pool Party", ["You", "Riley"], { place: 1, tied: true, won: true }), { title: "You and Riley tied", body: "for 1st in Pool Party · final results" });
+  assert.deepEqual(M.endNotice("Lineup League", ["Riley Chen"], { place: 2, tied: false, won: false }), { title: "Riley won Lineup League", body: "You were 2nd · final results" });
+  assert.deepEqual(M.endNotice("Couch Cup", ["Riley", "Sam"], { place: 3, tied: true, won: false }), { title: "Riley and Sam tied in Couch Cup", body: "You were tied 3rd · final results" });
+  assert.equal(M.leadOfFlags({ matchups: true }), "head-to-head");
+  assert.equal(M.leadOfFlags({ pool: true }), "streak");
+  assert.equal(M.leadOfFlags({}), "points-race");
+});

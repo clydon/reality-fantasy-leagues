@@ -944,6 +944,13 @@ html[data-nav="right"] .nd-dock {
   }
 }
 
+/* Home's champion plate (hub/champion.tsx; l1-views-shape.md §4): the title rises 8 px as it fades in, once. Its tag wipes in
+   (gp-tag-in), the faces roll in (roll-in) and your ring fades in last (nd-fade-in). Reduced motion: through motion-safe, none. */
+@keyframes champ-rise {
+  from { transform: translateY(8px); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+
 /* The strip settling from due to all set (strip.tsx; the design round's step 3, the user's B3): the tag's yellow drains once and
    the tick pops in. A moment, not a state: the quiet strip it leaves is the lasting "All set". */
 @keyframes nd-settle-tag {

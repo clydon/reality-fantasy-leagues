@@ -53,8 +53,9 @@ export function lensGamesFor(show: ShowData, name: string): GameView[] {
 export function placeOf(values: number[], v: number): { place: number; tied: boolean } {
   return { place: values.filter((x) => x > v).length + 1, tied: values.filter((x) => x === v).length > 1 };
 }
-/** "1st", "T2": a rank as the boards write it. */
-export const placeWord = (p: { place: number; tied: boolean }) => (p.tied ? `T${p.place}` : ordinal(p.place));
+/** "1st", "2nd": a rank as the boards write it, a tie the same place twice (never "T2": the cold read took "T1" for "Team 1"; lane 1
+ *  part 4, as Tonight's cards say a place). `tied` stays for a caller that says it in words. */
+export const placeWord = (p: { place: number; tied: boolean }) => ordinal(p.place);
 
 export function SheetCaption({ children, right }: { children: ReactNode; right?: ReactNode }) {
   return (
