@@ -581,7 +581,7 @@ export function TuneIn() {
           <span ref={seasonInRef} className="block" style={{ transform: "translateX(100%)" }}>
             <span
               ref={seasonRef}
-              className="type-caption block bg-[#0b0e15] py-[7px] pl-3 pr-[22px] text-[15px] leading-none tracking-[0.05em] text-white [clip-path:polygon(0_0,100%_0,calc(100%_-_9px)_100%,0_100%)]"
+              className="type-caption block bg-[#0b0e15] py-[7px] pl-3 pr-[22px] text-row leading-none tracking-[0.05em] text-white [clip-path:polygon(0_0,100%_0,calc(100%_-_9px)_100%,0_100%)]"
             >
               {line}
             </span>

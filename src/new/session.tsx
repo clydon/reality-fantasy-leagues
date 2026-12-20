@@ -73,7 +73,7 @@ function ViewingAs({ name, until }: { name: string; until: string | null }) {
     return () => clearInterval(t);
   }, [until, back]);
   return (
-    <div data-viewing-as={name} className="sticky top-0 z-[60] flex items-center justify-center gap-2 bg-[#3c6ea6] px-3 py-2 text-center text-[13px] text-white">
+    <div data-viewing-as={name} className="sticky top-0 z-[60] flex items-center justify-center gap-2 bg-[#3c6ea6] px-3 py-2 text-center text-detail text-white">
       <span>
         Viewing as <b>{name}</b>
         {left != null && <> · {left} min left</>}

@@ -191,11 +191,11 @@ export function ReadOnlyLayer() {
   return (
     <div data-read-only-bar={game.leagueId} role="status" className="sticky top-0 z-[60] flex h-11 items-center gap-2 bg-plate pl-3 pr-1 text-plate-foreground shadow-plate">
       <Eye className="size-[18px] flex-none" strokeWidth={2.2} aria-hidden />
-      <span className="min-w-0 flex-1 truncate text-[13px]">
-        <b className="type-caption align-[-1px] text-[15px]">Read-only</b> · {game.name} on {game.couch}
+      <span className="min-w-0 flex-1 truncate text-detail">
+        <b className="type-caption align-[-1px] text-row">Read-only</b> · {game.name} on {game.couch}
       </span>
       <button type="button" data-read-only-back onClick={() => leaveToDesk(nav, game)} className="h-11 flex-none px-1">
-        <span className="block rounded-[3px] bg-plate-foreground px-2.5 py-2 text-[13px] font-bold text-plate">Back to the desk</span>
+        <span className="block rounded-[3px] bg-plate-foreground px-2.5 py-2 text-detail font-bold text-plate">Back to the desk</span>
       </button>
     </div>
   );
@@ -225,12 +225,12 @@ export function ReadOnlyPanel({ game, kind }: { game: ReadOnlyGame; kind: "tonig
           <Icon className="size-5" aria-hidden />
         </span>
         <b className="type-caption block text-[24px]">{title}</b>
-        <p className="mt-2 text-[15px] leading-normal text-muted-foreground">{line}</p>
+        <p className="mt-2 text-row leading-normal text-muted-foreground">{line}</p>
         <button
           type="button"
           data-read-only-seats
           onClick={() => leaveToDesk(nav, game)}
-          className="mt-1 min-h-11 text-[15px] font-bold text-foreground underline decoration-input underline-offset-[3px]"
+          className="mt-1 min-h-11 text-row font-bold text-foreground underline decoration-input underline-offset-[3px]"
         >
           Its seats, on the desk
         </button>
