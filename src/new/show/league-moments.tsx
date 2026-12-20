@@ -1921,18 +1921,34 @@ export function OutlastStandings({ show, wg, gl, drill }: { show: ShowData; wg: 
   const cast = (id: string) => drill.open({ kind: "cast", id, episode: last });
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-3" data-outlast-standings>
+      {/* The last episode's departures shown, not told (lane 1 part 5, the main session's read: a paragraph of "went home, off Riley's
+          team"): each castaway's face, the winner first and lit with "Won it all", who went home greyed; under each, whose team they
+          were on as faces, or "nobody's". */}
       {last > 0 && (
-        <p className="text-[15px] leading-snug" data-outlast-night>
-          <b>{epName(show.words, last, "short")}:</b>{" "}
-          {/* (A double boot off the same teams is one line: "Maggie and Carter went home, both off your team".) */}
-          {/* The finale: the winner won it all, on whoever's team (never "went home, off your team": BACKLOG 464's family). */}
-          {boot.length
-            ? [
-                ...boot.filter((c) => c.won).map((c) => `${firstName(c.name)} won it all, ${whose(c.id).replace(/^off /, "on ")}`),
-                ...[...new Set(boot.filter((c) => !c.won).map((c) => whose(c.id)))].map((w) => { const xs = boot.filter((c) => !c.won && whose(c.id) === w); return `${andList(xs.map((c) => firstName(c.name)))} went home, ${xs.length === 2 ? "both " : xs.length > 2 ? "all " : ""}${w}`; }),
-              ].join(" · ")
-            : "nobody went home"}
-        </p>
+        <section data-outlast-night aria-label={`${epName(show.words, last, "long")}: ${boot.length ? boot.map((c) => `${firstName(c.name)} ${c.won ? "won it all" : "went home"}, ${whose(c.id).replace(/^off /, "on ")}`).join("; ") : "nobody went home"}`}>
+          <h3 className="mb-2 text-[11px] font-extrabold uppercase tracking-[0.08em] text-muted-foreground">{epName(show.words, last, "long")}</h3>
+          {boot.length ? (
+            <div aria-hidden className="flex flex-wrap gap-x-3 gap-y-3">
+              {[...boot.filter((c) => c.won), ...boot.filter((c) => !c.won)].map((c) => {
+                const owners = hit(c.id);
+                return (
+                  <button key={c.id} type="button" onClick={() => cast(c.id)} className="nd-press flex w-[64px] flex-col items-center gap-1 text-center">
+                    <span className="relative">
+                      <Face src={c.photo} name={c.name} out={!c.won} className={`size-12 rounded-[3px] object-cover object-[50%_18%] ${c.won ? "" : "grayscale"}`} />
+                    </span>
+                    <span className="w-full truncate text-[12.5px] font-semibold">{firstName(c.name)}</span>
+                    <span className={`text-[10.5px] font-extrabold uppercase leading-none tracking-[0.04em] ${c.won ? "text-good" : "text-live"}`}>{c.won ? "Won it all" : "Went home"}</span>
+                    <span className="flex min-h-[18px] items-center justify-center gap-0.5">
+                      {owners.length ? owners.slice(0, 3).map((o) => <PersonTile key={o.playerId} id={o.userId ?? o.playerId} name={o.name} size={18} you={o.you} bot={o.bot} />) : <span className="text-[11px] text-muted-foreground">nobody&apos;s</span>}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          ) : (
+            <p className="text-[15px] text-muted-foreground">Nobody went home</p>
+          )}
+        </section>
       )}
       <section className="rounded-[14px] bg-card px-3 py-1">
         {gl.byPlace.map((p) => {
@@ -1940,9 +1956,9 @@ export function OutlastStandings({ show, wg, gl, drill }: { show: ShowData; wg: 
           const inn = team.filter((c) => !c.left).length;
           const champ = team.find((c) => c.won);
           return (
-            <div key={p.playerId} data-outlast-row={p.you ? "you" : p.first} className={`-mx-3 border-t border-border px-3 py-2.5 first:border-t-0 ${p.you ? "bg-gradient-to-r from-chyron/15 to-transparent" : ""}`}>
-              <div className="grid grid-cols-[22px_30px_minmax(0,1fr)_auto] items-center gap-x-2.5">
-                <span className={`type-num text-center text-[19px] ${p.you ? "text-chyron-line" : "text-muted-foreground"}`}>{p.tied ? `T${p.place}` : p.place}</span>
+            <div key={p.playerId} data-outlast-row={p.you ? "you" : p.first} className={`-mx-3 border-t border-border px-3 py-2.5 first:border-t-0 ${p.you ? "chosen" : ""}`}>
+              <div className="grid grid-cols-[30px_30px_minmax(0,1fr)_auto] items-center gap-x-2.5">
+                <span className={`type-num text-center text-[17px] ${p.you ? "text-foreground" : "text-muted-foreground"}`}>{ord(p.place)}</span>
                 <PersonTile id={p.userId ?? p.playerId} name={p.name} size={30} you={p.you} bot={p.bot} />
                 <button type="button" onClick={() => (p.you ? drill.open({ kind: "person", playerId: p.playerId, episode: null }) : drill.open({ kind: "you-them", playerId: p.playerId }))} className="min-w-0 text-left">
                   <b className="block truncate text-[16px]">{p.you ? "You" : p.first}</b>

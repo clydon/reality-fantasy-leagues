@@ -15,6 +15,7 @@ import { PlaceChip } from "../ui/place-chip";
 import type { Door } from "./game-sheets";
 import { EpisodeGames } from "./game-week";
 import { NightPlays } from "./league-page";
+import { championsOf, SeasonBest, YourSeason } from "./league-moments";
 import { openEditor } from "./moves-list";
 import { useOnce } from "./night-once";
 import { Face } from "./parts";
@@ -226,6 +227,13 @@ function BoardCard({ show, x, n, open, onToggle, openDoor, watcher }: { show: Sh
       </button>
       {open && (
         <div data-board-night className="motion-safe:animate-[nd-fade-in_.2s_ease-out_both]">
+          {/* Over (lane 1 part 5, BACKLOG 576 (e)): the season on the line and its bests, as the page's end card has them. */}
+          {over && gl.field.length > 1 && (
+            <div data-board-season className="mb-4 grid gap-4">
+              {(gl.you ?? championsOf(g, gl).list[0]) && <YourSeason show={show} wg={g} gl={gl} who={gl.you ?? championsOf(g, gl).list[0]} inCard />}
+              <SeasonBest show={show} wg={g} gl={gl} champ={championsOf(g, gl).list[0] ?? null} inCard />
+            </div>
+          )}
           <BoardStandings show={show} g={g} gl={gl} n={n} over={over} openDoor={openDoor} watcher={watcher} />
           {played && !over && (
             <>

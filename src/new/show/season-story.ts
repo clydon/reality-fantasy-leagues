@@ -43,7 +43,7 @@ export function howTheyWon(wg: GameView, champ: TableRow, second: TableRow | nul
   const parts: string[] = [];
   const who = champ.you ? "You" : champ.name.split(" ")[0];
   if (o.tie) parts.push(`${who} tied for 1st`);
-  else if (second) parts.push(`${o.bot ? `${who}, the computer,` : who} won by ${plural(champ.total - second.total, "pt")}`);
+  else if (second) parts.push(`${o.bot ? `${who}, the computer,` : who} won by ${plural(champ.total - second.total, "point")}`);
   else parts.push(`${who} won`);
   const since = second ? ledSince(wg, champ.playerId) : null;
   if (since != null && since === wg.through) parts.push("took 1st in the finale");
@@ -62,10 +62,10 @@ export function finishLine(table: TableRow[], you: TableRow): string {
   const first = (r: TableRow) => r.name.split(" ")[0];
   if (!ahead) {
     if (behind && behind.total === you.total) return `Tied for 1st with ${first(behind)}`;
-    return behind ? `Won by ${plural(you.total - behind.total, "pt")} over ${first(behind)}` : "You won";
+    return behind ? `Won by ${plural(you.total - behind.total, "point")} over ${first(behind)}` : "You won";
   }
   const place = you.rank.startsWith("T") ? `tied ${ordinal(you.place)}` : ordinal(you.place);
-  return `Finished ${place} · ${plural(ahead.total - you.total, "pt")} behind ${first(ahead)}`;
+  return `Finished ${place} · ${plural(ahead.total - you.total, "point")} behind ${first(ahead)}`;
 }
 
 /**
