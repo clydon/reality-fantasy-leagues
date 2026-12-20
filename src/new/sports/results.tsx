@@ -27,7 +27,8 @@ import { sportGlance, type SportGlance } from "@/lib/sports/game-glance";
 import { teamKeyOf } from "@/lib/sports/team-badge";
 import type { LeagueNow } from "@/lib/sports/league-now";
 import { ShowButton, useGameScores, useHideSports, useHideSportsKnown, useNow } from "./scores";
-import { useLeagueGames } from "./sheets";
+import { useLeagueGames, useLeagueWeek } from "./sheets";
+import { eastDay as eastDayOf } from "@/lib/sports/hold";
 import { SportsLabel, TeamMark } from "./parts";
 import { useTableTeams } from "../screens/league-page";
 
@@ -135,19 +136,48 @@ export function useResults(league: string, lnow: LeagueNow | null, enabled = tru
 }
 type Results = ReturnType<typeof useResults>;
 
+/** A live game's score by side (the results read has scores only at the final). */
+export type LiveScores = Map<string, Map<string, number>>;
+
+/**
+ * The live scores of your games on now that you see (BACKLOG 590 (e): a shown live Call it said "under way"), from the league's week
+ * read (minutes old, as the strip's first draw): "You're winning · Eagles up 4". Asked only while one of your games is on and not
+ * held from you; a held game's score never reaches its words (glancesOf's `held` first).
+ */
+export function useLiveScores(league: string, res: Results, now: number): LiveScores {
+  const want = !!league && res.ready && res.seen.some((s) => s.r.events.some((e) => {
+    const g = res.byId.get(e);
+    return !!g && !g.final && !!g.at && Date.parse(g.at) <= now && !res.heldOf(e);
+  }));
+  const week = useLeagueWeek(league, eastDayOf(now, -1), eastDayOf(now, 0), want);
+  const out: LiveScores = new Map();
+  if (!want) return out;
+  for (const g of week.games) {
+    if (g.final || g.state !== "in") continue;
+    const sides = new Map(g.sides.filter((x) => x.score != null && Number.isFinite(Number(x.score))).map((x) => [x.id, Number(x.score)] as [string, number]));
+    if (sides.size === 2) out.set(g.id, sides);
+  }
+  return out;
+}
+
+/** glancesOf with the live scores of your games on now. */
+export function useGlances(league: string, res: Results, now: number): Map<string, SportGlance> {
+  return glancesOf(res, now, useLiveScores(league, res, now));
+}
+
 /**
  * Each of your games' glance words (lib/sports/game-glance.ts: your team, how it stands, Right or Wrong; a week's picked, right of
  * settled, then your place; held games never said), by game, from the same results read: the league's Games tab, Home's Games sheet
  * and the watch along say a game the same way (lane 6 of the game-type plan). Empty until the read and Hide sports scores are known.
  */
-export function glancesOf(res: Results, now: number): Map<string, SportGlance> {
+export function glancesOf(res: Results, now: number, live?: LiveScores): Map<string, SportGlance> {
   const out = new Map<string, SportGlance>();
   if (!res.ready) return out;
   for (const s of res.seen) {
     const games = s.r.events.map((id) => res.byId.get(id)).filter((g): g is ResultGame => !!g);
     const words = sportGlance({
       events: s.r.events,
-      games: games.map((g) => ({ id: g.id, final: g.final, live: !g.final && !!g.at && Date.parse(g.at) <= now, sides: g.sides })),
+      games: games.map((g) => ({ id: g.id, final: g.final, live: !g.final && !!g.at && Date.parse(g.at) <= now, sides: live?.has(g.id) && !g.final ? g.sides.map((x) => ({ ...x, score: live.get(g.id)!.get(x.id) ?? x.score })) : g.sides })),
       picks: s.r.picks,
       asks: s.r.asks,
       over: s.r.over,

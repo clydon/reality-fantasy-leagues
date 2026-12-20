@@ -5,13 +5,14 @@ import { ChevronRight } from "lucide-react";
 import type { Home } from "../data";
 import { NavLink } from "../nav";
 import { paths } from "../routes";
-import { glancesOf, placeWords, useResults } from "../sports/results";
+import { placeWords, useGlances, useResults } from "../sports/results";
 import { matchupWords, type SportGlance } from "@/lib/sports/game-glance";
 import { useNow } from "../sports/scores";
 import { useShown } from "../ui/loaded";
 import { HeldHead, HeldShow, SportRowMarks } from "../sports/glance-words";
 import { ShowArt } from "../ui/show-bar";
 import { ordinal } from "@/lib/sports/team-season";
+import { leagueName } from "@/lib/sports/matchup";
 
 // BACKLOG 471, 10 and 11 (round e3x's review: "The Home first view never mentions your Game-night draft"; at the final, "Home says
 // nothing of the game's result"): under the scores, each sports game of yours whose game is on or just over, by place: your place so
@@ -41,7 +42,7 @@ export function YourSportGames({ home }: { home: Home }) {
   return (
     <>
       {leagues.map((l) => (
-        <LeagueRows key={l} league={l} art={home.shows.find((s) => s.sportsLeague === l)?.show.artUrl ?? null} label={home.shows.find((s) => s.sportsLeague === l)?.show.name ?? "Sports"} />
+        <LeagueRows key={l} league={l} art={home.shows.find((s) => s.sportsLeague === l)?.show.artUrl ?? null} label={leagueName(l)} />
       ))}
     </>
   );
@@ -66,8 +67,8 @@ function LeagueRows({ league, art, label }: { league: string; art: string | null
   // strip, so they come in after the page rather than hold it (BACKLOG 475).
   const res = useResults(league, null, useShown());
   const now = useNow();
+  const glance = useGlances(league, res, now);
   if (!res.ready) return null;
-  const glance = glancesOf(res, now);
   const rows = res.seen.filter((x) => {
     if (x.r.asks ? !glance.has(x.r.leagueId) : x.r.players < 2) return false;
     // A game by place with nothing scored yet (a season league still to draft, held or not): nothing to say of it here; its draft is

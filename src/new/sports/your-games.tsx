@@ -20,7 +20,7 @@ import { teamKeyOf } from "@/lib/sports/team-badge";
 import type { LeagueNow } from "@/lib/sports/league-now";
 import { ordinal } from "@/lib/sports/team-season";
 import { begun, clockOf, dayOf, useGameScores, useNow, ShowButton } from "./scores";
-import { FinalScore, FinishedRow, Mark, PICKS_KEYS, PicksLine, YourPicksPage, glancesOf, rowName, rowsOn, useResults } from "./results";
+import { FinalScore, FinishedRow, Mark, PICKS_KEYS, PicksLine, YourPicksPage, rowName, rowsOn, useGlances, useResults } from "./results";
 import { usePushedPage } from "../ui/page";
 import { useLeagueGames, useLeagueWeek } from "./sheets";
 import { SportsLabel, TeamMark } from "./parts";
@@ -336,7 +336,7 @@ export function LongerGames({ rows, label = "Longer games", league, lnow }: { ro
   const { couch, meId, facesOf, botsOf } = useFaces();
   const now = useNow();
   const res = useResults(league ?? "", lnow ?? null);
-  const glance = glancesOf(res, now);
+  const glance = useGlances(league ?? "", res, now);
   if (!rows.length) return null;
   // A longer game's words (a week's picked, right of settled, your place: game-glance.ts), else its picks so far as far as you've
   // seen ("2 of 3 right so far"), from the results read: only its games open to you.
@@ -371,7 +371,7 @@ export function MatchupList({ league, lnow }: { league: string; lnow: LeagueNow 
   const res = useResults(league, lnow);
   const scores = useGameScores();
   const picks = usePushedPage("picks", PICKS_KEYS);
-  const glance = glancesOf(res, now);
+  const glance = useGlances(league, res, now);
   if (!ready) return rows.length ? <div aria-busy data-your-games-loading className="mt-6 h-[150px] animate-pulse rounded-[4px] bg-card" /> : null;
   if (!rows.length) return null;
   // BACKLOG 471, 10: a game of places (a draft) being played: your place so far, or Held while its score is (the review: "Live now"
@@ -379,7 +379,7 @@ export function MatchupList({ league, lnow }: { league: string; lnow: LeagueNow 
   const soFar = (r: Row): string | null => {
     const g = glance.get(r.leagueId);
     // Under its matchup's head, which says it's on: the pick alone, never "· score hidden" on every row (the check, l6-glance-critique.md).
-    if (g) return g.line.replace(/ · (score|result) hidden$/, "");
+    if (g) return g.line.replace(/ · (game )?(score|result) hidden$/, "");
     const x = res.ready ? res.seen.find((y) => y.r.leagueId === r.leagueId) : null;
     if (!x || x.r.asks || x.r.over) return null;
     if (x.held) return "Held";

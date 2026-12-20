@@ -3,7 +3,7 @@
 import type { ReactNode } from "react";
 import { PlaceChip } from "../ui/place-chip";
 import { ShowButton, useNow } from "./scores";
-import { glancesOf, useResults } from "./results";
+import { useGlances, useResults } from "./results";
 import { matchupWords, type SportGlance } from "@/lib/sports/game-glance";
 import { teamKeyOf } from "@/lib/sports/team-badge";
 import { TeamMark } from "./parts";
@@ -17,7 +17,7 @@ const sayChip = (chip: string) => /^(\d+(st|nd|rd|th)$|Tied|Won|Right|Wrong|Winn
 
 export function SportGlanceLine({ league, leagueId, fallback }: { league: string; leagueId: string; fallback: ReactNode }) {
   const now = useNow();
-  const g = glancesOf(useResults(league, null), now).get(leagueId);
+  const g = useGlances(league, useResults(league, null), now).get(leagueId);
   if (!g) return <>{fallback}</>;
   return <span className={`truncate ${g.outcome === "right" || g.chip === "Won" ? "font-semibold text-foreground" : ""}`}>{g.chip && sayChip(g.chip) ? g.fact : g.line}</span>;
 }
@@ -25,7 +25,7 @@ export function SportGlanceLine({ league, leagueId, fallback }: { league: string
 /** Several of your picks on one matchup, as one line ("5 picks · game score hidden", "3 of 5 right"). */
 export function SportMatchupLine({ league, leagueIds, fallback }: { league: string; leagueIds: string[]; fallback: ReactNode }) {
   const now = useNow();
-  const all = glancesOf(useResults(league, null), now);
+  const all = useGlances(league, useResults(league, null), now);
   const words = leagueIds.map((id) => all.get(id)).filter((g): g is SportGlance => !!g);
   return words.length ? <span className="truncate">{matchupWords(words)}</span> : <>{fallback}</>;
 }
@@ -104,7 +104,7 @@ export function HeldHead({ league, leagueIds, label, className = "" }: { league:
 
 export function SportGlanceChip({ league, leagueId }: { league: string; leagueId: string }) {
   const now = useNow();
-  const g = glancesOf(useResults(league, null), now).get(leagueId);
+  const g = useGlances(league, useResults(league, null), now).get(leagueId);
   if (!g?.chip || !sayChip(g.chip)) return null;
   return <PlaceChip form={g.chip} tone={g.outcome === "right" || g.chip === "Won" ? "good" : "ink"} />;
 }
