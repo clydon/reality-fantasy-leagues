@@ -312,10 +312,24 @@ function placeWeeks(view: LeagueState, eps: LeagueState["episodes"]): CastWeeks 
 export function statWeeksOf(view: LeagueState, playerId: string): import("./game-view").LineupWeek[] {
   const team = view.castaways.filter((c) => c.ownerIds.includes(playerId)).map((c) => c.id);
   const latest = StateLogic.SpoilerLogic.latestWithResults(view);
+  const whole = !!StateLogic.ActiveRosterLogic.bestOf(view) || StateLogic.StatsLogic.wholeTeam(view);
   return view.episodes
     .filter((ep) => ep.number <= latest && StateLogic.inPlay(view, ep.number) && StateLogic.episodeHasResults(ep) && !ep.resultsHidden && !!ep.statLines)
     .sort((a, b) => a.number - b.number)
     .map((ep) => {
+      // A whole team (best ball's best n, or a draft where everyone counts: lane 6 part 20): the engine's own count, each line
+      // counted or not ("started" is who counted, "bench" who just missed), never a lineup nobody sets.
+      if (whole) {
+        const sc = StateLogic.ActiveRosterLogic.episodeScore(view, ep, playerId) as { total: number; lines: { castawayId: string; points: number; counted: boolean }[] };
+        const line = (l: { castawayId: string; points: number }) => ({ id: l.castawayId, points: StateLogic.roundPoints(l.points) });
+        return {
+          episode: ep.number,
+          total: StateLogic.roundPoints(sc.total),
+          predictions: 0,
+          started: sc.lines.filter((l) => l.counted).map((l) => ({ ...line(l), why: [] as string[] })).sort((a, b) => b.points - a.points),
+          bench: sc.lines.filter((l) => !l.counted).map(line).sort((a, b) => b.points - a.points),
+        };
+      }
       const started = StateLogic.activeRosterLineupFor(view, ep.id, playerId);
       const pts = (id: string) => StateLogic.roundPoints(StateLogic.StatsLogic.lineOf(view, ep, id)?.points ?? 0);
       const st = started.map((id) => ({ id, points: pts(id), why: [] as string[] })).sort((a, b) => b.points - a.points);

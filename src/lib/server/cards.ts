@@ -80,7 +80,8 @@ export function homeMark(seat: { playerId: string | null; marked: number | null;
 // 11: a sports result's `h2h.final` (lane 6 part 16: the championship named in the week's push).
 // 12: rule 2 (lane 6 part 18): a sports lineup's `honour` gone, a seat behind's `sportLock` its kickoffs and its week never `toPlay`.
 // 13: rule 2 for picks (lane 6 part 19): a sport's game never says "Reveal Episode N first" (revealFirst), its picks close at kickoff.
-export const CARDS_FORMAT = 13;
+// 14: a sport's whole team (best ball, a game-night draft) by the engine's count (lane 6 part 20: each week's counted and missed).
+export const CARDS_FORMAT = 14;
 
 /** What made the cards and marks this server makes: the build's hash of the code (scripts/cards-engine.js, put in CARDS_ENGINE by
  *  next.config.ts at the build; under `next dev`, when the server started, so an edit to the engine keeps older cards until a restart).

@@ -411,6 +411,8 @@ export interface GameView extends GameRefIn {
   categories?: CategoriesView;
   /** Lane 6 S5: a squares game's board, digits and pays as far as you've seen; absent for any other game. */
   squares?: SquaresView;
+  /** Lane 6 S6: best ball's n (each week's best n of a team count, nobody set); absent for any other game. */
+  best?: number;
   /** Everyone on the table, when `table` is a public pool's top and you (else table.length). */
   players: number;
   rules: string[];
@@ -676,6 +678,7 @@ export function gameView(game: GameRefIn, full: LeagueState, playerId: string | 
     you: table.find((r) => r.you) ?? null,
     ...((c) => (c ? { categories: c } : {}))(categoriesOf(view)),
     ...((q) => (q ? { squares: q } : {}))(squaresOf(view, full, me)),
+    ...((n) => (n ? { best: n } : {}))(StateLogic.ActiveRosterLogic.bestOf(view)),
     players: everyone.length,
     rules: gameRules(view, undefined, game.newMoments),
     page: compileGame(StateLogic.gameOf(view) as unknown as Record<string, unknown>),
