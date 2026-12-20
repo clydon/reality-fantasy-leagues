@@ -270,7 +270,7 @@ export function CallCard(p: {
                 onClick={() => void answer(o.value)}
                 style={nudge?.value === o.value ? { animation: "nd-nudge 180ms cubic-bezier(.2,.8,.3,1)" } : undefined}
                 onAnimationEnd={() => setNudge(null)}
-                className={`nd-press relative flex items-center text-left disabled:opacity-100 ${open ? `min-h-12 gap-2 rounded-[6px] px-2.5 text-[15px] font-bold ${across ? "justify-center" : ""}` : `h-7 gap-1 rounded-[4px] text-[13.5px] font-semibold ${side ? "pl-0.5 pr-1.5" : "px-1.5"}`} ${
+                className={`nd-press relative flex items-center text-left disabled:opacity-100 ${open ? `min-h-12 gap-2 rounded-[6px] px-2.5 text-row font-bold ${across ? "justify-center" : ""}` : `h-7 gap-1 rounded-[4px] text-[13.5px] font-semibold ${side ? "pl-0.5 pr-1.5" : "px-1.5"}`} ${
                   on ? "bg-foreground text-background" : won ? (open ? "bg-secondary" : "text-good") + " outline-[1.5px] -outline-offset-[1.5px] outline-good" : open ? "outline-1 -outline-offset-1 outline-edge" : ""
                 } ${!open && !on && !won ? "text-muted-foreground" : ""}`}
               >
@@ -292,19 +292,19 @@ export function CallCard(p: {
         </div>
         {asking && open ? (
           <div ref={askRef} data-call-delete-ask className={`${p.strip ? "mt-auto pt-2.5" : "mt-2"} flex flex-wrap items-center gap-2`}>
-            <span className="min-w-0 flex-[1_1_100%] text-[13px] leading-snug">
+            <span className="min-w-0 flex-[1_1_100%] text-detail leading-snug">
               <b>Delete this call?</b> {others > 0 ? `${others} ${others === 1 ? "has" : "have"} answered. ` : "Nobody else has answered. "}
               <span className="text-muted-foreground">It goes for everyone.</span>
             </span>
-            <button type="button" onClick={() => setAsking(false)} className="nd-press ml-auto h-11 rounded-full bg-secondary px-4 text-[14px] font-bold">
+            <button type="button" onClick={() => setAsking(false)} className="nd-press ml-auto h-11 rounded-full bg-secondary px-4 text-body-small font-bold">
               Keep it
             </button>
-            <button type="button" data-call-delete disabled={deleting} onClick={() => void remove()} className="nd-press h-11 rounded-full bg-live px-4 text-[14px] font-bold text-live-foreground disabled:opacity-60">
+            <button type="button" data-call-delete disabled={deleting} onClick={() => void remove()} className="nd-press h-11 rounded-full bg-live px-4 text-body-small font-bold text-live-foreground disabled:opacity-60">
               {deleting ? "Deleting…" : "Delete"}
             </button>
           </div>
         ) : (
-          <p data-call-foot aria-live="polite" className={`${p.strip ? "mt-auto pt-2.5" : "mt-2"} text-[13px] ${right && mine && right.includes(mine) ? "font-bold text-good" : "text-muted-foreground"}`}>
+          <p data-call-foot aria-live="polite" className={`${p.strip ? "mt-auto pt-2.5" : "mt-2"} text-detail ${right && mine && right.includes(mine) ? "font-bold text-good" : "text-muted-foreground"}`}>
             {foot}
           </p>
         )}
@@ -345,7 +345,7 @@ export function CallFace(p: {
           const side = p.sides.find((x) => x.id === o.value) ?? null;
           const across = !!side && p.options.length === 3;
           const on = p.mine === o.value;
-          const cls = `relative flex min-h-12 items-center gap-2 rounded-[6px] px-2.5 text-[15px] font-bold ${across ? "justify-center" : ""} ${on ? "bg-foreground text-background" : "outline-1 -outline-offset-1 outline-edge"}`;
+          const cls = `relative flex min-h-12 items-center gap-2 rounded-[6px] px-2.5 text-row font-bold ${across ? "justify-center" : ""} ${on ? "bg-foreground text-background" : "outline-1 -outline-offset-1 outline-edge"}`;
           const inner = (
             <>
               {side && <TeamMark abbr={side.abbr ?? null} color={side.color ?? null} size="sm" team={`team:${p.league}:${side.id}`} />}
@@ -363,7 +363,7 @@ export function CallFace(p: {
           );
         })}
       </div>
-      {p.foot && <div className="mt-2.5 text-[13px] text-muted-foreground">{p.foot}</div>}
+      {p.foot && <div className="mt-2.5 text-detail text-muted-foreground">{p.foot}</div>}
     </div>
   );
 }
@@ -372,7 +372,7 @@ export function CallFace(p: {
 export function CallTally({ rows }: { rows: { name: string; you: boolean; points: number }[] }) {
   if (!rows.length) return null;
   return (
-    <p data-call-tally className="mx-3 mb-2 truncate text-[13px] text-muted-foreground">
+    <p data-call-tally className="mx-3 mb-2 truncate text-detail text-muted-foreground">
       <b className="font-bold text-foreground">Calls tonight:</b> {rows.map((r) => `${r.you ? "You" : r.name} ${r.points}`).join(" · ")}
     </p>
   );
@@ -452,10 +452,10 @@ export function CallsRow(p: { couchId: string | null; league: string; event: str
         <MessageCircleQuestion className="size-[18px]" />
       </span>
       <span className="min-w-0 flex-1">
-        <span className={`block truncate text-[16px] font-semibold ${fresh ? "text-chyron-line" : ""}`}>{title}</span>
-        <span className="mt-[3px] block truncate text-[13px] text-muted-foreground">{line}</span>
+        <span className={`block truncate text-body font-semibold ${fresh ? "text-chyron-line" : ""}`}>{title}</span>
+        <span className="mt-[3px] block truncate text-detail text-muted-foreground">{line}</span>
       </span>
-      <span className="flex flex-none items-center gap-0.5 text-[14px] font-bold">
+      <span className="flex flex-none items-center gap-0.5 text-body-small font-bold">
         {fresh ? "Call it" : "Open"}
         <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
       </span>

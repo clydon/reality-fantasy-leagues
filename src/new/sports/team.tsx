@@ -70,13 +70,13 @@ export function CouchGameRow({ c, started, spans, move, joinBelow, onOpen, onJoi
         ))}
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-[16px] font-semibold">{couchName(c)}</span>
-        <span className="mt-[3px] block truncate text-[13px] text-muted-foreground">
+        <span className="block truncate text-body font-semibold">{couchName(c)}</span>
+        <span className="mt-[3px] block truncate text-detail text-muted-foreground">
           {playing ? "You're in" : who}
           {spans ? " · this game counts in it" : ""}
         </span>
       </span>
-      {action && <span className="flex flex-none items-center gap-0.5 text-[14px] font-bold">{action}<ChevronRight className="size-4 text-muted-foreground" aria-hidden /></span>}
+      {action && <span className="flex flex-none items-center gap-0.5 text-body-small font-bold">{action}<ChevronRight className="size-4 text-muted-foreground" aria-hidden /></span>}
     </button>
   );
 }

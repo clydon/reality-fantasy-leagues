@@ -268,7 +268,7 @@ function Diamond({ spot, lines, people }: { spot: Extract<Spot, { sport: "baseba
           </span>
         </span>
       </div>
-      <div className="min-w-0 text-right text-[13px] leading-[1.45]">
+      <div className="min-w-0 text-right text-detail leading-[1.45]">
         {pitcher && (
           <p className="truncate">
             <span className="text-muted-foreground">Pitching</span> {lastName(pitcher.name)} · {pc}
@@ -406,7 +406,7 @@ function Rink({ sides, plays, lines, people }: { sides: Side[]; plays: Play[]; l
     <section data-sport-strip="hockey" aria-label={on ? `${on.short} power play` : "Even strength"} className="mx-4 mt-2">
       <div className="flex min-h-7 items-center justify-between gap-2 text-[13.5px]">
         {on ? (
-          <span data-sport-power-play={on.abbr ?? on.id} className="type-caption flex h-6 items-center rounded-[4px] px-2 text-[15px] leading-none text-white" style={{ background: hex(on) }}>
+          <span data-sport-power-play={on.abbr ?? on.id} className="type-caption flex h-6 items-center rounded-[4px] px-2 text-row leading-none text-white" style={{ background: hex(on) }}>
             {on.abbr ?? on.short} power play
           </span>
         ) : (

@@ -130,7 +130,7 @@ export function RivalryCard(p: {
       <div className="flex items-center gap-2">
         <Swords className="size-4 flex-none text-muted-foreground" aria-hidden />
         <h2 className="type-head">{p.heading ?? "This week’s rivalry"}</h2>
-        <span data-rivalry-status className="ml-auto flex items-center gap-1.5 text-[13px] font-semibold text-muted-foreground">
+        <span data-rivalry-status className="ml-auto flex items-center gap-1.5 text-detail font-semibold text-muted-foreground">
           {live && <i className="size-[7px] rounded-full bg-live motion-safe:animate-pulse" aria-hidden />}
           <span className={live ? "text-foreground" : undefined}>{status}</span>
         </span>
@@ -175,21 +175,21 @@ export function RivalryCard(p: {
           {q.isLoading ? (
             <div className="h-12 animate-pulse rounded-[4px] bg-secondary" />
           ) : q.isError ? (
-            <button type="button" onClick={() => void q.refetch()} className="nd-press flex h-11 w-full items-center justify-center rounded-[4px] text-[14px] font-semibold outline-1 -outline-offset-1 outline-edge">
+            <button type="button" onClick={() => void q.refetch()} className="nd-press flex h-11 w-full items-center justify-center rounded-[4px] text-body-small font-semibold outline-1 -outline-offset-1 outline-edge">
               Couldn&rsquo;t load sides · Try again
             </button>
           ) : meFan && otherFan ? (
             mine?.side ? (
               <div className="flex items-center justify-between gap-3">
-                <p className="min-w-0 text-[13px] text-muted-foreground">{sent ? `${otherFan.name} gets one notification` : otherCall ? "Both calls are in" : `Waiting on ${otherFan.name}’s call`}</p>
-                <button type="button" data-rivalry-change onClick={() => setSheet(true)} className="nd-press inline-flex h-11 flex-none items-center text-[14px] font-semibold underline underline-offset-[3px] focus-visible:outline-2 focus-visible:outline-foreground">
+                <p className="min-w-0 text-detail text-muted-foreground">{sent ? `${otherFan.name} gets one notification` : otherCall ? "Both calls are in" : `Waiting on ${otherFan.name}’s call`}</p>
+                <button type="button" data-rivalry-change onClick={() => setSheet(true)} className="nd-press inline-flex h-11 flex-none items-center text-body-small font-semibold underline underline-offset-[3px] focus-visible:outline-2 focus-visible:outline-foreground">
                   Change your call
                 </button>
               </div>
             ) : (
               <>
                 {otherCall && (
-                  <p data-rivalry-challenged className="mb-2 text-[14px] font-semibold">
+                  <p data-rivalry-challenged className="mb-2 text-body-small font-semibold">
                     {otherFan.name} called {short(otherCall.side)}. Your call?
                   </p>
                 )}
@@ -198,7 +198,7 @@ export function RivalryCard(p: {
             )
           ) : (
             <>
-              <p className="mb-2 text-[13px] text-muted-foreground">Pick a side · everyone sees it · change it until kickoff</p>
+              <p className="mb-2 text-detail text-muted-foreground">Pick a side · everyone sees it · change it until kickoff</p>
               <div className="grid grid-cols-2 gap-2" role="group" aria-label="Pick a side">
                 {([r.away, r.home] as const).map((id, i) => {
                   const on = shownSide === id;
@@ -210,7 +210,7 @@ export function RivalryCard(p: {
                       aria-pressed={on}
                       disabled={!!pending}
                       onClick={() => void save(on ? null : id)}
-                      className={`nd-press flex h-12 min-w-0 items-center justify-center gap-2 rounded-[4px] px-2 text-[15px] font-bold transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground ${on ? "bg-secondary" : "outline-1 -outline-offset-1 outline-edge"}`}
+                      className={`nd-press flex h-12 min-w-0 items-center justify-center gap-2 rounded-[4px] px-2 text-row font-bold transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground ${on ? "bg-secondary" : "outline-1 -outline-offset-1 outline-edge"}`}
                     >
                       {on ? <Check className="size-4 flex-none" strokeWidth={2.5} aria-hidden /> : <TeamMark abbr={team(id)?.abbreviation ?? short(id).slice(0, 3)} color={team(id)?.color} size="xs" team={team(id) && teamKeyOf(league, id)} />}
                       <span className="truncate">{on ? `With ${r.fans[i].id === meId ? "you" : r.fans[i].name}` : short(id)}</span>
@@ -219,14 +219,14 @@ export function RivalryCard(p: {
                 })}
               </div>
               {failed && (
-                <p role="alert" className="mt-2 text-[13px] font-semibold">
+                <p role="alert" className="mt-2 text-detail font-semibold">
                   Didn&rsquo;t save · Try again
                 </p>
               )}
             </>
           )}
           {meFan && failed && (
-            <p role="alert" className="mt-2 text-[13px] font-semibold">
+            <p role="alert" className="mt-2 text-detail font-semibold">
               Didn&rsquo;t save · Try again
             </p>
           )}
@@ -234,7 +234,7 @@ export function RivalryCard(p: {
       )}
 
       {open && p.record && (final || !begun) && p.record.w + p.record.l + p.record.t > 0 && (
-        <p data-rivalry-record className="mt-2 text-[13px] text-muted-foreground">
+        <p data-rivalry-record className="mt-2 text-detail text-muted-foreground">
           {recordLine(p.record, meId)}
         </p>
       )}
@@ -244,12 +244,12 @@ export function RivalryCard(p: {
           type="button"
           data-rivalry-more
           onClick={() => openSports({ kind: "game", league, team: r.home, game: r.id })}
-          className="nd-press inline-flex h-11 items-center text-[13px] font-bold underline underline-offset-[3px] focus-visible:outline-2 focus-visible:outline-foreground"
+          className="nd-press inline-flex h-11 items-center text-detail font-bold underline underline-offset-[3px] focus-visible:outline-2 focus-visible:outline-foreground"
         >
           Other games on it
         </button>
         {!begun && !postponed && couchId && !meFan && !q.isLoading && !q.isError && (
-          <button type="button" data-rivalry-margin onClick={() => setSheet(true)} className="nd-press inline-flex h-11 min-w-0 items-center truncate text-[13px] font-semibold text-muted-foreground underline underline-offset-[3px] focus-visible:outline-2 focus-visible:outline-foreground">
+          <button type="button" data-rivalry-margin onClick={() => setSheet(true)} className="nd-press inline-flex h-11 min-w-0 items-center truncate text-detail font-semibold text-muted-foreground underline underline-offset-[3px] focus-visible:outline-2 focus-visible:outline-foreground">
             {mine?.margin != null && mine.side ? `Your margin: ${mine.margin} · Change` : "Add a margin"}
           </button>
         )}
@@ -345,10 +345,10 @@ function Side(p: {
       <TeamMark abbr={p.t?.abbreviation ?? p.t?.short.slice(0, 3)} color={p.t?.color} size="sm" team={p.t && teamKeyOf(p.league, p.t.id)} />
       <span className="min-w-0 flex-1">
         <span className="flex items-baseline gap-2">
-          <span className="min-w-0 flex-1 truncate text-[16px] font-bold leading-tight">{p.t?.short}</span>
+          <span className="min-w-0 flex-1 truncate text-body font-bold leading-tight">{p.t?.short}</span>
           {p.score != null && <span className="type-num flex-none text-[24px] leading-none">{p.score}</span>}
         </span>
-        <span className="mt-1 flex min-w-0 items-center gap-1.5 text-[13px] text-muted-foreground">
+        <span className="mt-1 flex min-w-0 items-center gap-1.5 text-detail text-muted-foreground">
           <Avatar id={p.fan.id} name={p.fan.name} size={18} />
           <span className="min-w-0 flex-1 truncate">
             {p.name}
@@ -382,7 +382,7 @@ function SidesLine({ away, home, fans, meId, won, names }: { away: RivalryPick[]
         <i className={`h-full ${share >= 0.5 ? "bg-foreground" : "bg-transparent"}`} style={{ width: `${share * 100}%` }} />
         <i className={`h-full ${share < 0.5 ? "bg-foreground" : "bg-transparent"}`} style={{ width: `${(1 - share) * 100}%` }} />
       </div>
-      <div className="mt-1 flex justify-between gap-3 text-[13px] text-muted-foreground">
+      <div className="mt-1 flex justify-between gap-3 text-detail text-muted-foreground">
         {([away, home] as const).map((xs, i) => (
           <span key={i} data-sides-right={won?.[i] && xs.length ? "" : undefined} className={`flex min-w-0 items-center gap-1 ${won?.[i] && xs.length ? "font-semibold text-foreground" : ""}`}>
             {won?.[i] && xs.length > 0 && <Check className="size-3.5 flex-none text-good" strokeWidth={3} aria-label="right" />}
@@ -403,8 +403,8 @@ function CallButton({ yellow, line, onClick }: { yellow: boolean; line: string; 
       onClick={onClick}
       className={`nd-press flex min-h-14 w-full flex-col items-start justify-center gap-0.5 rounded-[4px] px-3.5 py-2 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground ${yellow ? "bg-chyron text-chyron-foreground" : "outline-1 -outline-offset-1 outline-edge"}`}
     >
-      <span className={yellow ? "text-[17px] font-bold" : "text-[15px] font-bold"}>Make your call</span>
-      <span className={`text-[13px] ${yellow ? "font-semibold" : "text-muted-foreground"}`}>{line}</span>
+      <span className={yellow ? "text-[17px] font-bold" : "text-row font-bold"}>Make your call</span>
+      <span className={`text-detail ${yellow ? "font-semibold" : "text-muted-foreground"}`}>{line}</span>
     </button>
   );
 }
@@ -435,7 +435,7 @@ function CallSheet(p: {
   return (
     <Sheet open={p.open} onOpenChange={p.onOpenChange} title="Your call" subtitle={`${p.away?.short ?? ""} at ${p.home?.short ?? ""} · ${p.when}`}>
       <div data-call-sheet className="pb-2">
-        <p className="mb-2 text-[13px] font-semibold text-muted-foreground">Who wins</p>
+        <p className="mb-2 text-detail font-semibold text-muted-foreground">Who wins</p>
         <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Who wins">
           {teams.map((t) => {
             const on = side === t.id;
@@ -450,13 +450,13 @@ function CallSheet(p: {
                 className={`nd-press flex h-16 min-w-0 items-center gap-2.5 rounded-[4px] bg-secondary px-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground ${on ? "outline-2 -outline-offset-2 outline-foreground" : "outline-1 -outline-offset-1 outline-border"}`}
               >
                 <TeamMark abbr={t.abbreviation ?? t.short.slice(0, 3)} color={t.color} size="sm" team={teamKeyOf(p.league, t.id)} />
-                <b className="min-w-0 flex-1 truncate text-[16px] font-semibold">{t.short}</b>
+                <b className="min-w-0 flex-1 truncate text-body font-semibold">{t.short}</b>
                 {on && <Check className="size-5 flex-none" strokeWidth={3} aria-hidden />}
               </button>
             );
           })}
         </div>
-        <p className="mb-2 mt-5 text-[13px] font-semibold text-muted-foreground">By how many</p>
+        <p className="mb-2 mt-5 text-detail font-semibold text-muted-foreground">By how many</p>
         <div className="flex items-center gap-3" data-call-margin={margin}>
           <button type="button" aria-label="One fewer" disabled={margin <= MARGIN_MIN} onClick={() => step(-1)} className="nd-press grid size-12 flex-none place-items-center rounded-[4px] outline-1 -outline-offset-1 outline-edge disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-foreground">
             <Minus className="size-5" aria-hidden />
@@ -468,7 +468,7 @@ function CallSheet(p: {
             <Plus className="size-5" aria-hidden />
           </button>
         </div>
-        {p.other && <p className="mt-4 text-[14px] text-muted-foreground">{p.other}</p>}
+        {p.other && <p className="mt-4 text-body-small text-muted-foreground">{p.other}</p>}
         <button
           type="button"
           data-call-send
@@ -484,14 +484,14 @@ function CallSheet(p: {
           className="nd-press mt-4 flex min-h-16 w-full flex-col items-start justify-center gap-1 rounded-[4px] bg-chyron px-3.5 py-2.5 text-left text-chyron-foreground disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground"
         >
           <span className="text-[17px] font-bold">{busy ? "Saving…" : p.again ? "Save your call" : "Make your call"}</span>
-          <span className="text-[13px] font-semibold">
+          <span className="text-detail font-semibold">
             {side ? `${teams.find((t) => t.id === side)?.short} by ${margin}` : "Pick who wins"}
             {p.tells ? ` · ${p.tells} gets one notification` : ""}
           </span>
         </button>
-        <p className="mt-2 text-[13px] text-muted-foreground">{failed ? "Didn’t save · Try again" : "Sides are public; margins stay hidden until kickoff."}</p>
+        <p className="mt-2 text-detail text-muted-foreground">{failed ? "Didn’t save · Try again" : "Sides are public; margins stay hidden until kickoff."}</p>
         {p.challenged && (
-          <button type="button" data-call-pass onClick={p.onPass} className="nd-press mt-1 inline-flex h-11 items-center text-[14px] font-semibold focus-visible:outline-2 focus-visible:outline-foreground">
+          <button type="button" data-call-pass onClick={p.onPass} className="nd-press mt-1 inline-flex h-11 items-center text-body-small font-semibold focus-visible:outline-2 focus-visible:outline-foreground">
             Not this time
           </button>
         )}

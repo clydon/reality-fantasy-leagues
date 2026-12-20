@@ -122,7 +122,7 @@ function MakeGame({ target, onClose }: { target: MakeTarget; onClose: () => void
       foot={
         view === "setup" && d ? (
           <div data-make-foot data-toast-floor className="flex flex-col gap-2">
-            <p data-make-said aria-live="polite" className={`${d.kind === "call" && !moved ? "hidden" : "min-h-[60px]"} text-[14px] leading-snug text-muted-foreground`}>
+            <p data-make-said aria-live="polite" className={`${d.kind === "call" && !moved ? "hidden" : "min-h-[60px]"} text-body-small leading-snug text-muted-foreground`}>
               {moved && <b className="block font-semibold text-chyron-line">{moved}</b>}
               {d.kind !== "call" && (
                 <>
@@ -142,7 +142,7 @@ function MakeGame({ target, onClose }: { target: MakeTarget; onClose: () => void
     >
       <div data-make-game={event} data-make-view={view} className="flex min-h-full flex-col pb-2">
         {at.status === "post" ? (
-          <p className="text-[15px] text-muted-foreground">This game is over: nothing left to make a game on.</p>
+          <p className="text-row text-muted-foreground">This game is over: nothing left to make a game on.</p>
         ) : view === "menu" ? (
           <Menu chip={chip} setChip={setChip} squares={shown} onOpen={(s, slot) => open(s.d, slot === "player" ? "player" : "setup")} slotText={(s, slot) => slotText(s.d, slot)} tile={(s, slot) => tileOf(s.d, slot)} loading={!game} />
         ) : view === "setup" && d && d.kind === "call" ? (
@@ -229,7 +229,7 @@ function Menu({
     <>
       <div role="tablist" aria-label="Kinds of game" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">
         {CHIPS.map((c) => (
-          <button key={c.id} type="button" role="tab" aria-selected={chip === c.id} data-make-chip={c.id} onClick={() => setChip(c.id)} className={`nd-press h-11 flex-none rounded-full px-4 text-[15px] font-semibold ${chip === c.id ? "bg-foreground text-background" : "outline-1 -outline-offset-1 outline-edge"}`}>
+          <button key={c.id} type="button" role="tab" aria-selected={chip === c.id} data-make-chip={c.id} onClick={() => setChip(c.id)} className={`nd-press h-11 flex-none rounded-full px-4 text-row font-semibold ${chip === c.id ? "bg-foreground text-background" : "outline-1 -outline-offset-1 outline-edge"}`}>
             {c.label}
           </button>
         ))}
@@ -270,7 +270,7 @@ function Menu({
                 <button type="button" aria-label={`${s.title}: set it up`} onClick={() => onOpen(s)} className="absolute inset-0 rounded-[12px] focus-visible:outline-2 focus-visible:outline-foreground" />
                 <div className="flex min-h-[60px] items-center gap-2">{s.artLast ? [...tiles.map(slotBtn), art] : [art, ...tiles.map(slotBtn)]}</div>
                 <b className="pointer-events-none mt-2.5 text-[17px] font-bold leading-tight">{s.title}</b>
-                {s.sub && <span className="pointer-events-none mt-1 text-[13px] leading-snug text-muted-foreground">{s.sub}</span>}
+                {s.sub && <span className="pointer-events-none mt-1 text-detail leading-snug text-muted-foreground">{s.sub}</span>}
                 {s.slots.includes("part") && (
                   <span className="mt-auto pt-2.5">
                     <button
@@ -278,7 +278,7 @@ function Menu({
                       data-make-slot="part"
                       aria-label={`When: ${slotText(s, "part")}. Change`}
                       onClick={() => onOpen(s, "part")}
-                      className="nd-press relative z-10 inline-flex h-9 max-w-full items-center gap-0.5 rounded-[6px] bg-foreground/[.08] px-2.5 text-[14px] font-bold"
+                      className="nd-press relative z-10 inline-flex h-9 max-w-full items-center gap-0.5 rounded-[6px] bg-foreground/[.08] px-2.5 text-body-small font-bold"
                     >
                       <span className="truncate">{slotText(s, "part")}</span>
                       <ChevronDown className="size-3.5 flex-none text-muted-foreground" aria-hidden />
@@ -292,11 +292,11 @@ function Menu({
       )}
       {/* Said once, quietly, under the squares: the ▾ itself is the cue (the line above the grid read as instructions, 348 d). */}
       {!loading && chip !== "call" && squares.some((s) => s.slots.length) && (
-        <p data-make-hint className="mt-4 flex items-center justify-center gap-1 text-[13px] text-muted-foreground">
+        <p data-make-hint className="mt-4 flex items-center justify-center gap-1 text-detail text-muted-foreground">
           Change anything with a <ChevronDown className="size-3.5" aria-label="▾" />
         </p>
       )}
-      {!loading && chip === "call" && <p data-make-hint className="mt-4 text-center text-[13px] text-muted-foreground">One question on what happens next: everyone answers it in a tap.</p>}
+      {!loading && chip === "call" && <p data-make-hint className="mt-4 text-center text-detail text-muted-foreground">One question on what happens next: everyone answers it in a tap.</p>}
     </>
   );
 }
@@ -350,7 +350,7 @@ function TwoSides({ sides }: { sides: SideLike[] }) {
 }
 function TeamBadge({ s }: { s: SideLike }) {
   return (
-    <span className="type-caption grid h-11 min-w-11 place-items-center rounded-[4px] px-1.5 text-[16px] text-white" style={{ background: s.color ? `#${s.color.replace(/^#/, "")}` : "#333" }}>
+    <span className="type-caption grid h-11 min-w-11 place-items-center rounded-[4px] px-1.5 text-body text-white" style={{ background: s.color ? `#${s.color.replace(/^#/, "")}` : "#333" }}>
       {s.abbr ?? s.short.slice(0, 3).toUpperCase()}
     </span>
   );
@@ -360,7 +360,7 @@ function TeamBadge({ s }: { s: SideLike }) {
 // The setup: controls, not a sentence (round 3).
 
 function Label({ children }: { children: React.ReactNode }) {
-  return <h3 className="mt-5 mb-2 text-[13px] font-extrabold uppercase tracking-[.08em] text-muted-foreground first:mt-1">{children}</h3>;
+  return <h3 className="mt-5 mb-2 text-detail font-extrabold uppercase tracking-[.08em] text-muted-foreground first:mt-1">{children}</h3>;
 }
 
 function Setup({
@@ -429,11 +429,11 @@ function Setup({
                 onClick={() => setD({ ...d, how: id })}
                 className={`nd-press flex min-h-[76px] flex-col items-start justify-center gap-1 rounded-[8px] px-3 py-2.5 text-left ${d.how === id ? "bg-foreground text-background" : "outline-1 -outline-offset-1 outline-edge"}`}
               >
-                <span className="flex items-center gap-1.5 text-[15px] font-bold">
+                <span className="flex items-center gap-1.5 text-row font-bold">
                   <Glyph name={icon} className="size-4" />
                   {title}
                 </span>
-                <span className={`text-[13px] leading-snug ${d.how === id ? "text-background/75" : "text-muted-foreground"}`}>{line}</span>
+                <span className={`text-detail leading-snug ${d.how === id ? "text-background/75" : "text-muted-foreground"}`}>{line}</span>
               </button>
             ))}
           </div>
@@ -449,7 +449,7 @@ function Setup({
                 <Face src={player?.headshot ?? null} name={player?.name ?? "?"} className="size-12 flex-none rounded-[8px] bg-secondary" />
                 <span className="min-w-0 flex-1">
                   <b className="block truncate text-[18px]">{player?.name ?? "Choose a player"}</b>
-                  <span className="text-[14px] text-muted-foreground">
+                  <span className="text-body-small text-muted-foreground">
                     {player ? `${player.position ?? ""}${player.position ? " · " : ""}${sides.find((s) => s.id === player.team)?.short ?? ""} · ` : ""}
                     <span className="font-semibold text-foreground underline underline-offset-[3px]">change</span>
                   </span>
@@ -469,7 +469,7 @@ function Setup({
               <Plus className="size-5" aria-hidden />
             </StepButton>
           </div>
-          {d.stat !== "score" && player?.avg[d.stat] != null && <p className="mt-2 text-[14px] text-muted-foreground">Averages {player.avg[d.stat]} a game</p>}
+          {d.stat !== "score" && player?.avg[d.stat] != null && <p className="mt-2 text-body-small text-muted-foreground">Averages {player.avg[d.stat]} a game</p>}
         </>
       )}
       {d.kind === "most" && (
@@ -477,7 +477,7 @@ function Setup({
           <Label>Most of</Label>
           <div role="radiogroup" aria-label="Most of" className="flex flex-wrap gap-2">
             {MG.amountsOf(league).map((a) => (
-              <button key={a.key} type="button" role="radio" aria-checked={d.stat === a.key} onClick={() => setD({ ...d, stat: a.key })} className={`nd-press h-11 rounded-full px-4 text-[15px] font-semibold ${d.stat === a.key ? "bg-foreground text-background" : "outline-1 -outline-offset-1 outline-edge"}`}>
+              <button key={a.key} type="button" role="radio" aria-checked={d.stat === a.key} onClick={() => setD({ ...d, stat: a.key })} className={`nd-press h-11 rounded-full px-4 text-row font-semibold ${d.stat === a.key ? "bg-foreground text-background" : "outline-1 -outline-offset-1 outline-edge"}`}>
                 {a.plural.replace(/^./, (x) => x.toUpperCase())}
               </button>
             ))}
@@ -493,7 +493,7 @@ function Setup({
       <Timeline league={league} choices={choices} at={at} partId={d.partId} onPick={(id) => setD({ ...d, partId: id, line: d.kind === "ou" ? null : d.line })} />
       <div role="radiogroup" aria-label="When" className="mt-3 flex flex-wrap gap-2">
         {choices.map((c) => (
-          <button key={c.id} type="button" role="radio" aria-checked={d.partId === c.id} data-make-part={c.id} onClick={() => setD({ ...d, partId: c.id, line: d.kind === "ou" ? null : d.line })} className={`nd-press h-11 rounded-full px-4 text-[15px] font-semibold ${d.partId === c.id ? "bg-foreground text-background" : "outline-1 -outline-offset-1 outline-edge"}`}>
+          <button key={c.id} type="button" role="radio" aria-checked={d.partId === c.id} data-make-part={c.id} onClick={() => setD({ ...d, partId: c.id, line: d.kind === "ou" ? null : d.line })} className={`nd-press h-11 rounded-full px-4 text-row font-semibold ${d.partId === c.id ? "bg-foreground text-background" : "outline-1 -outline-offset-1 outline-edge"}`}>
             {c.label}
           </button>
         ))}
@@ -512,7 +512,7 @@ function Tile({ on, onClick, label, children, data, radio = true }: { on: boolea
       className={`nd-press flex h-[88px] w-[84px] flex-none flex-col items-center justify-center gap-1.5 rounded-[8px] px-1 text-center ${on ? "bg-foreground text-background" : "outline-1 -outline-offset-1 outline-edge"}`}
     >
       {children}
-      <span className="w-full truncate text-[13px] font-semibold">{label}</span>
+      <span className="w-full truncate text-detail font-semibold">{label}</span>
     </button>
   );
 }
@@ -570,7 +570,7 @@ function Timeline({ league, choices, at, partId, onPick }: { league: string; cho
               </button>
               {showNow && (
                 <span aria-hidden className="absolute -right-[5px] -top-6 bottom-0 flex w-0.5 flex-col items-center bg-foreground">
-                  <span className="-mt-0.5 text-[11px] font-extrabold uppercase tracking-[.08em]">Now</span>
+                  <span className="-mt-0.5 text-badge font-extrabold uppercase tracking-[.08em]">Now</span>
                 </span>
               )}
             </div>
@@ -578,7 +578,7 @@ function Timeline({ league, choices, at, partId, onPick }: { league: string; cho
         })}
       </div>
       {at.status !== "pre" && !at.between && fam !== "baseball" && (
-        <span aria-hidden className="absolute top-0 text-[11px] font-extrabold uppercase tracking-[.08em]" style={{ left: `calc(${((at.period - 0.5) / reg) * 100}% - 14px)` }}>
+        <span aria-hidden className="absolute top-0 text-badge font-extrabold uppercase tracking-[.08em]" style={{ left: `calc(${((at.period - 0.5) / reg) * 100}% - 14px)` }}>
           Now
         </span>
       )}
@@ -599,9 +599,9 @@ function StatsList({ league, d, midGame, onPick }: { league: string; d: Draft; m
     <div data-make-stats>
       <label className="flex h-12 items-center gap-2 rounded-[6px] px-3 outline-1 -outline-offset-1 outline-edge">
         <Search className="size-4 text-muted-foreground" aria-hidden />
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={`Find a stat · ${rows.length} in all`} className="h-full flex-1 bg-transparent text-[16px] outline-none placeholder:text-muted-foreground" />
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={`Find a stat · ${rows.length} in all`} className="h-full flex-1 bg-transparent text-body outline-none placeholder:text-muted-foreground" />
       </label>
-      <p className="mt-3 text-[14px] leading-snug text-muted-foreground">
+      <p className="mt-3 text-body-small leading-snug text-muted-foreground">
         Most likely first, from {MG.freqGames(league)} recent games.{midGame ? " Only what the live feed tracks, so the game is decided the moment its part ends." : ""}
       </p>
       {tiers.map((t) => {
@@ -609,7 +609,7 @@ function StatsList({ league, d, midGame, onPick }: { league: string; d: Draft; m
         if (!here.length) return null;
         return (
           <section key={t} data-make-tier={t}>
-            <h3 className="mt-5 mb-1 flex justify-between text-[13px] font-extrabold uppercase tracking-[.08em] text-muted-foreground">
+            <h3 className="mt-5 mb-1 flex justify-between text-detail font-extrabold uppercase tracking-[.08em] text-muted-foreground">
               {MG.TIER_WORDS[t]} <span className="tabular-nums">{here.length}</span>
             </h3>
             <ul>
@@ -617,12 +617,12 @@ function StatsList({ league, d, midGame, onPick }: { league: string; d: Draft; m
                 <li key={r.key}>
                   <button type="button" data-make-stat={r.key} aria-pressed={d.stat === r.key} onClick={() => onPick(r.key)} className="nd-press flex min-h-[56px] w-full items-center gap-3 border-b border-border py-2 text-left">
                     <span className="min-w-0 flex-1">
-                      <b className={`block truncate text-[16px] ${d.stat === r.key ? "font-extrabold" : "font-semibold"}`}>{r.label}</b>
+                      <b className={`block truncate text-body ${d.stat === r.key ? "font-extrabold" : "font-semibold"}`}>{r.label}</b>
                       <span aria-hidden className="mt-1.5 block h-1 rounded-full bg-secondary">
                         <span className="block h-1 rounded-full bg-muted-foreground" style={{ width: `${Math.max(3, Math.round((Math.log10(r.perGame + 1) / Math.log10(max + 1)) * 100))}%` }} />
                       </span>
                     </span>
-                    <span className="flex-none text-right text-[13px] text-muted-foreground">
+                    <span className="flex-none text-right text-detail text-muted-foreground">
                       <b className="type-caption text-[18px] text-foreground tabular-nums">{r.perGame >= 10 ? Math.round(r.perGame) : r.perGame.toFixed(1)}</b> a game
                       {r.share < 0.95 && <span className="block">in {Math.round(r.share * 100)}% of games</span>}
                     </span>
@@ -635,7 +635,7 @@ function StatsList({ league, d, midGame, onPick }: { league: string; d: Draft; m
         );
       })}
       {left.length > 0 && (
-        <p data-make-left className="mt-5 text-[13px] leading-snug text-muted-foreground">
+        <p data-make-left className="mt-5 text-detail leading-snug text-muted-foreground">
           Left out of a game made mid-game: {left.map((r) => r.label.toLowerCase()).join(", ")}. The live feed doesn&rsquo;t carry them all as they happen, so they count only in a game made before the start.
         </p>
       )}
@@ -696,11 +696,11 @@ function After({
   if (d.kind === "pool" && d.how === "draft") {
     return (
       <div data-make-after="draft">
-        <p className="text-[15px] leading-snug">{said.sentence}</p>
-        <p className="mt-1 text-[14px] text-muted-foreground">{said.how}</p>
+        <p className="text-row leading-snug">{said.sentence}</p>
+        <p className="mt-1 text-body-small text-muted-foreground">{said.how}</p>
         <button type="button" data-make-room onClick={onRoom} className="nd-press mt-4 flex min-h-16 w-full flex-col items-start justify-center gap-1 rounded-[4px] bg-chyron px-3.5 py-2.5 text-left text-chyron-foreground">
           <span className="type-caption text-[22px]">Open the draft room</span>
-          <span className="text-[13px] font-semibold">Start the draft when everyone&rsquo;s in</span>
+          <span className="text-detail font-semibold">Start the draft when everyone&rsquo;s in</span>
         </button>
       </div>
     );
@@ -826,7 +826,7 @@ function YourPick({ league, r, d, said, couchId, players, sides, at, onDone }: {
   const until = closesAt.replace(/^at /i, "");
   return (
     <div data-make-after="pick" className="flex flex-1 flex-col">
-      <p className="text-[14px] leading-snug text-muted-foreground">
+      <p className="text-body-small leading-snug text-muted-foreground">
         {said.sentence.replace(/^Each of us picks \d+ \w+ /, "").replace(/^to /, "To ").replace(/\.$/, "")} · {said.closes.toLowerCase()}
       </p>
       {!cast.length ? (
@@ -843,7 +843,7 @@ function YourPick({ league, r, d, said, couchId, players, sides, at, onDone }: {
       <div data-make-pick-foot data-toast-floor className="sticky bottom-0 -mx-4 mt-auto flex items-center gap-3 border-t border-border bg-background px-4 pb-1 pt-3">
         <span className="min-w-0 flex-1" aria-live="polite">
           <b className="type-caption block truncate text-[20px]">{names.length ? names.join(", ") : need === 1 ? "Tap a player" : `Pick ${need}`}</b>
-          <span className="text-[13px] text-muted-foreground">{closed ? "Picks closed" : full ? `Yours · changes until ${until}` : `${mine.length} of ${need} · closes ${closesAt}`}</span>
+          <span className="text-detail text-muted-foreground">{closed ? "Picks closed" : full ? `Yours · changes until ${until}` : `${mine.length} of ${need} · closes ${closesAt}`}</span>
         </span>
         <button
           type="button"
@@ -860,11 +860,11 @@ function YourPick({ league, r, d, said, couchId, players, sides, at, onDone }: {
 
 /** A call's setup: the card it makes, as everyone will get it (348 c: a preview, nothing to change: Start it). */
 function CallSetup({ league, call, sides, when }: { league: string; call: MG.CallChoice | null; sides: SideLike[]; when: string }) {
-  if (!call) return <p className="text-[15px] text-muted-foreground">That call has gone by: the game moved on. Back to choose another.</p>;
+  if (!call) return <p className="text-row text-muted-foreground">That call has gone by: the game moved on. Back to choose another.</p>;
   return (
     <div data-make-call-setup={call.id}>
       <CallFace league={league} ask={call.ask} options={MG.callOptions(call.id, sides)} sides={sides} head="Your call" when={when} />
-      <p className="mt-3 text-[14px] leading-snug text-muted-foreground">
+      <p className="mt-3 text-body-small leading-snug text-muted-foreground">
         In the game&rsquo;s chat for everyone · closes {call.closes} · settled the moment it plays out
       </p>
     </div>
@@ -942,7 +942,7 @@ function YourCall({ league, r, d, ask, said, sides, players, at, when, onDone }:
   };
   const ordered = [...sides].sort((a, b) => Number(a.home) - Number(b.home));
   const back = answered && (
-    <button type="button" onClick={onDone} className="nd-press mt-5 inline-flex h-11 items-center gap-1 text-[15px] font-semibold">
+    <button type="button" onClick={onDone} className="nd-press mt-5 inline-flex h-11 items-center gap-1 text-row font-semibold">
       Back to the game <ChevronRight className="size-4" aria-hidden />
     </button>
   );
@@ -957,7 +957,7 @@ function YourCall({ league, r, d, ask, said, sides, players, at, when, onDone }:
     return (
       <div data-make-after="call">
         <p className="type-caption text-[24px] leading-tight">{said.sentence}</p>
-        <p className="mt-1 text-[14px] text-muted-foreground">{said.closes}</p>
+        <p className="mt-1 text-body-small text-muted-foreground">{said.closes}</p>
         {!view ? (
           <div aria-busy aria-label="Loading the players" className="mt-3 flex flex-col gap-1.5">
             {[0, 1, 2, 3, 4].map((i) => (

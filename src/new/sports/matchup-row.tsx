@@ -50,7 +50,7 @@ export function MatchupRows({ items, onOpen, show = 3, data = "find" }: { items:
         );
       })}
       {rest > 0 && (
-        <button type="button" data-find-more onClick={() => setAll(true)} className="nd-press flex min-h-11 items-center text-[14px] font-semibold text-muted-foreground">
+        <button type="button" data-find-more onClick={() => setAll(true)} className="nd-press flex min-h-11 items-center text-body-small font-semibold text-muted-foreground">
           {rest} more {rest === 1 ? "matchup" : "matchups"}
         </button>
       )}
@@ -105,7 +105,7 @@ export function PlayGameRow({ g, now, onClick, start, under }: { g: JoinGame; no
     <button type="button" data-play-game={g.leagueId} onClick={onClick} className="nd-press flex min-h-[60px] w-full items-center gap-3 border-t border-border py-2 text-left first:border-t-0">
       {start}
       <span className="min-w-0 flex-1">
-        <b className="block truncate text-[16px] font-semibold">{playName(g, now)}</b>
+        <b className="block truncate text-body font-semibold">{playName(g, now)}</b>
         {under ?? <PlayingLine g={g} />}
       </span>
       <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />

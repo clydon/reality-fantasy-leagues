@@ -251,13 +251,13 @@ export function PlayersCard({
             );
           })}
           {!hurt.length && !now.played.length && (
-            <p className="pt-1 text-[14px] leading-snug text-muted-foreground">
+            <p className="pt-1 text-body-small leading-snug text-muted-foreground">
               {filter === "status" ? "Nobody's on the injury report, and nobody's played yet. Who's in comes in here as the game reaches you." : `Nobody from ${sideOf(filter)?.short ?? "this team"} is on the report or has played yet.`}
             </p>
           )}
         </div>
       ) : !chip || !col || !s ? (
-        <p className="pt-2 text-[14px] text-muted-foreground">This sport&apos;s numbers aren&apos;t here yet.</p>
+        <p className="pt-2 text-body-small text-muted-foreground">This sport&apos;s numbers aren&apos;t here yet.</p>
       ) : (
         <div data-players-stats className="pt-1">
           <TableChips
@@ -301,7 +301,7 @@ export function PlayersCard({
             {!onGame && spanTable?.held && <p data-held className="mb-2 rounded-[6px] bg-secondary px-3 py-2.5 text-[13.5px]">{spanTable.held.line}</p>}
             {!onGame && <SpanFilling filling={spanTable?.filling} />}
             {!onGame && !spanTable && (span ? spanQ.isError : seasonQ.isError) ? (
-              <p className="py-3 text-[14px] text-muted-foreground">The season&apos;s numbers can&apos;t be read right now. This game&apos;s are still here: choose This game in When.</p>
+              <p className="py-3 text-body-small text-muted-foreground">The season&apos;s numbers can&apos;t be read right now. This game&apos;s are still here: choose This game in When.</p>
             ) : !onGame && !spanTable ? (
               <div aria-busy className="flex flex-col gap-1.5">
                 {[0, 1, 2].map((i) => (
@@ -311,7 +311,7 @@ export function PlayersCard({
             ) : (
               <StatsTableView table={table} chip={chip} rows={statRows} sort={s} onSort={setSort} sport ground="bg-card" restLabel={(n) => (onGame ? `Nothing here yet · ${n}` : `Not enough to rank · ${n}`)} onOpen={(r) => open(r.id, r)} data="players-table" />
             )}
-            {onGame && !gameRows.length && <p className="pt-2 text-[14px] text-muted-foreground">Nobody&apos;s played yet: the numbers come in as the game reaches you.</p>}
+            {onGame && !gameRows.length && <p className="pt-2 text-body-small text-muted-foreground">Nobody&apos;s played yet: the numbers come in as the game reaches you.</p>}
           </div>
         </div>
       )}

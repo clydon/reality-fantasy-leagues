@@ -52,10 +52,10 @@ export function LapTag({ className = "" }: { className?: string }) {
 /** The result a lap wears, in a line: the team's xs mark, "Giants 24–17 Bears", the numbers in the number type. */
 export function LapResultLine({ r, league, after }: { r: LapResult; league: string; after?: string }) {
   return (
-    <span data-lap-result className="flex min-w-0 items-center gap-1.5 text-[13px] text-muted-foreground">
+    <span data-lap-result className="flex min-w-0 items-center gap-1.5 text-detail text-muted-foreground">
       <TeamMark abbr={r.team.abbreviation ?? r.team.short.slice(0, 3)} color={r.team.color} size="xs" team={teamKeyOf(league, r.team.id)} />
       <span className="min-w-0 truncate">
-        <span className="font-semibold text-foreground">{r.team.short}</span> <span className="type-num text-[14px] text-foreground">{r.score[0]}–{r.score[1]}</span> {r.opponent.short}
+        <span className="font-semibold text-foreground">{r.team.short}</span> <span className="type-num text-body-small text-foreground">{r.score[0]}–{r.score[1]}</span> {r.opponent.short}
         {after ? ` · ${after}` : ""}
       </span>
     </span>
@@ -98,7 +98,7 @@ export function LapRow(p: { lap: OpenLap; laps: Lap[]; meId: string; standalone?
           <Pictogram id="heart" className="size-[22px]" />
         </span>
         <span className="min-w-0 flex-1">
-          <b className="block text-[15px] leading-tight">React to the win</b>
+          <b className="block text-row leading-tight">React to the win</b>
           <small className="mt-0.5 block truncate text-[12.5px] text-muted-foreground">
             {p.standalone ? `${lap.team.short} won ${lap.score[0]}–${lap.score[1]} · ` : ""}
             {others}Post a GIF to the couch
@@ -147,7 +147,7 @@ export function LapCard(p: { lap: OpenLap | null; laps: Lap[]; league: string; c
               {lap.score[0]}–{lap.score[1]}
             </span>
           </div>
-          <p className="mt-1 truncate text-[13px] leading-4 text-muted-foreground">
+          <p className="mt-1 truncate text-detail leading-4 text-muted-foreground">
             {againstWords(lap, p.fansOf, p.meId)}
             {lap.called && <span className="font-semibold text-foreground"> · You called it</span>}
           </p>
@@ -155,18 +155,18 @@ export function LapCard(p: { lap: OpenLap | null; laps: Lap[]; league: string; c
             <Btn tone="ink" data-lap-take className="h-11! flex-1" onClick={() => setSheetLap(lap)}>
               React to the win
             </Btn>
-            <button type="button" data-lap-skip onClick={() => void skip()} className="nd-press inline-flex h-11 flex-none items-center px-2 text-[14px] font-semibold text-muted-foreground focus-visible:outline-2 focus-visible:outline-foreground">
+            <button type="button" data-lap-skip onClick={() => void skip()} className="nd-press inline-flex h-11 flex-none items-center px-2 text-body-small font-semibold text-muted-foreground focus-visible:outline-2 focus-visible:outline-foreground">
               Not this time
             </button>
           </div>
           {coFans.length > 0 && (
-            <p data-lap-cofans className="mt-1 flex items-center gap-1.5 text-[13px] text-muted-foreground">
+            <p data-lap-cofans className="mt-1 flex items-center gap-1.5 text-detail text-muted-foreground">
               <Avatar id={coFans[0].userId} name={coFans[0].name} size={16} />
               {coFans.length === 1 ? `${coFans[0].name} took one` : `${coFans[0].name} and ${coFans.length - 1} more took one`}
             </p>
           )}
           {failed && (
-            <p role="alert" className="mt-1 text-[13px] font-semibold">
+            <p role="alert" className="mt-1 text-detail font-semibold">
               Didn&rsquo;t save · Try again
             </p>
           )}
@@ -204,14 +204,14 @@ export function LapPrompt({ lap, league, couchId, gifs }: { lap: OpenLap | null;
     <>
     <div data-lap-prompt={quiet ? "quiet" : "ask"} className="mt-3">
       {quiet ? (
-        <button type="button" data-lap-take onClick={() => setSheetLap(lap)} className="nd-press inline-flex h-11 items-center gap-1.5 text-[14px] font-semibold underline underline-offset-[3px] focus-visible:outline-2 focus-visible:outline-foreground">
+        <button type="button" data-lap-take onClick={() => setSheetLap(lap)} className="nd-press inline-flex h-11 items-center gap-1.5 text-body-small font-semibold underline underline-offset-[3px] focus-visible:outline-2 focus-visible:outline-foreground">
           <Smile className="size-4" aria-hidden />
           React to the win
         </button>
       ) : (
         // Flush on the sheet (a panel on the sheet's own ground read as a stray indent: the check).
         <div>
-          <p className="text-[15px]">
+          <p className="text-row">
             <b className="font-semibold">{lap.team.short} won</b>
             {lap.called && <span className="text-muted-foreground"> · You called it</span>}
           </p>
@@ -219,12 +219,12 @@ export function LapPrompt({ lap, league, couchId, gifs }: { lap: OpenLap | null;
             <Btn tone="ink" data-lap-take className="h-11! flex-1" onClick={() => setSheetLap(lap)}>
               React to the win
             </Btn>
-            <button type="button" data-lap-skip onClick={() => void skip()} className="nd-press inline-flex h-11 flex-none items-center px-2 text-[14px] font-semibold text-muted-foreground focus-visible:outline-2 focus-visible:outline-foreground">
+            <button type="button" data-lap-skip onClick={() => void skip()} className="nd-press inline-flex h-11 flex-none items-center px-2 text-body-small font-semibold text-muted-foreground focus-visible:outline-2 focus-visible:outline-foreground">
               Not this time
             </button>
           </div>
           {failed && (
-            <p role="alert" className="mt-1 text-[13px] font-semibold">
+            <p role="alert" className="mt-1 text-detail font-semibold">
               Didn&rsquo;t save · Try again
             </p>
           )}
@@ -310,12 +310,12 @@ function LapSheetBody({ lap, league, couchId, gifs, onClose }: { lap: OpenLap | 
                 className="h-12 w-full rounded-[3px] border border-input bg-background px-3 text-base outline-0 focus-visible:border-foreground"
               />
             </label>
-            <p className="mt-2 text-[13px] text-muted-foreground">To the {leagueName(league)} room and On the couch · waits for anyone hiding scores</p>
+            <p className="mt-2 text-detail text-muted-foreground">To the {leagueName(league)} room and On the couch · waits for anyone hiding scores</p>
             <Btn tone="must" wide data-lap-post className="mt-3" disabled={saving || (!gif && !line.trim())} onClick={() => void post()}>
               {saving ? "Posting…" : "Post it"}
             </Btn>
             {failed && (
-              <p role="alert" className="mt-2 text-[13px] font-semibold">
+              <p role="alert" className="mt-2 text-detail font-semibold">
                 {failed}
               </p>
             )}
@@ -324,13 +324,13 @@ function LapSheetBody({ lap, league, couchId, gifs, onClose }: { lap: OpenLap | 
           <>
             <LapPreview r={lap} league={league} gif={gif} line={line.trim() || null} />
             <div className="mt-2 flex items-center justify-between">
-              <span className="text-[13px] text-muted-foreground">Posted · in the room&rsquo;s {lap.home === false ? `${lap.team.short} at ${lap.opponent.short}` : `${lap.opponent.short} at ${lap.team.short}`} thread</span>
+              <span className="text-detail text-muted-foreground">Posted · in the room&rsquo;s {lap.home === false ? `${lap.team.short} at ${lap.opponent.short}` : `${lap.opponent.short} at ${lap.team.short}`} thread</span>
               <button type="button" data-lap-back disabled={saving} onClick={() => void back()} className="nd-press inline-flex h-11 flex-none items-center px-1 text-sm font-semibold underline underline-offset-[3px]">
                 Take it back
               </button>
             </div>
             {failed && (
-              <p role="alert" className="text-[13px] font-semibold">
+              <p role="alert" className="text-detail font-semibold">
                 {failed}
               </p>
             )}
@@ -354,7 +354,7 @@ function LapPreview({ r, league, gif, line }: { r: LapResult; league: string; gi
         <LapResultLine r={r} league={league} />
       </div>
       {gif && <GifTile gif={gif} you wide />}
-      {line && <p className="px-1 pt-2 text-[15px]">{line}</p>}
+      {line && <p className="px-1 pt-2 text-row">{line}</p>}
     </div>
   );
 }
@@ -374,9 +374,9 @@ export function VictoryLaps({ laps, meId }: { laps: Lap[]; meId: string }) {
             {l.gif ? (
               <GifTile gif={l.gif} name={l.name} you={l.userId === meId} wide={laps.length === 1} />
             ) : (
-              <span className="type-caption flex h-6 items-center bg-plate px-2 text-[14px] text-plate-foreground">{l.userId === meId ? "You" : l.name}</span>
+              <span className="type-caption flex h-6 items-center bg-plate px-2 text-body-small text-plate-foreground">{l.userId === meId ? "You" : l.name}</span>
             )}
-            {l.line && <p className="mt-1 text-[13px] leading-snug">{l.line}</p>}
+            {l.line && <p className="mt-1 text-detail leading-snug">{l.line}</p>}
           </div>
         ))}
       </div>

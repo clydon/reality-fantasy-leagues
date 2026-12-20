@@ -382,8 +382,8 @@ export function FinishedRow({ s, sides, name, faces, meId, from }: { s: Seen; si
       className="nd-press flex min-h-16 scroll-mt-28 items-center gap-3 border-t border-border py-2 first:border-t-0 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground"
     >
       <span className="min-w-0 flex-1">
-        <small className="block truncate text-[16px] font-semibold leading-tight">{name}</small>
-        <span className="mt-1 flex min-w-0 items-center gap-2 text-[16px] font-semibold leading-tight">
+        <small className="block truncate text-body font-semibold leading-tight">{name}</small>
+        <span className="mt-1 flex min-w-0 items-center gap-2 text-body font-semibold leading-tight">
           {s.r.players > 1 && faces && faces.length > 1 && !s.held && <People faces={faces.map((f) => ({ id: f.userId, name: f.name }))} you={{ id: meId, in: true }} />}
           {/* Held, the line is your pick, never read as the result (part 4's critique: "Who wins · Chiefs" under Results, Bills won). */}
           {s.held && <span className="flex-none font-normal text-muted-foreground">Your pick:</span>}
@@ -402,18 +402,18 @@ export function FinalScore({ g, held, league }: { g: ResultGame | null; held: { 
     return (
       <span className="flex flex-none items-center gap-2">
         {/* An unseen final says so; a held one, Show alone (one form: scores.tsx ShowButton). */}
-        {(held.unseen || !g) && <small className="text-[13px] text-muted-foreground">{held.unseen ? "Not seen" : "Hidden"}</small>}
+        {(held.unseen || !g) && <small className="text-detail text-muted-foreground">{held.unseen ? "Not seen" : "Hidden"}</small>}
         {g && <ShowButton ids={[g.id]} league={league} name={g.sides.length === 2 ? `${g.sides[0].short} at ${g.sides[1].short}` : null} className="-my-1.5" data={{ "data-result-show": g.id }} />}
       </span>
     );
   const [a, b] = g?.sides ?? [];
-  if (!g?.final || a?.score == null || b?.score == null) return <small className="flex-none text-[13px] text-muted-foreground">Final</small>;
+  if (!g?.final || a?.score == null || b?.score == null) return <small className="flex-none text-detail text-muted-foreground">Final</small>;
   return (
     <span className="flex flex-none items-baseline gap-1.5" aria-label={`Final: ${a.short} ${a.score}, ${b.short} ${b.score}`}>
       <b className={`type-num text-[19px] leading-none ${a.winner ? "" : "text-muted-foreground"}`}>{a.score}</b>
-      <span className="text-[13px] text-muted-foreground">–</span>
+      <span className="text-detail text-muted-foreground">–</span>
       <b className={`type-num text-[19px] leading-none ${b.winner ? "" : "text-muted-foreground"}`}>{b.score}</b>
-      <small className="type-caption ml-1 text-[13px] tracking-[0.04em] text-muted-foreground">Final</small>
+      <small className="type-caption ml-1 text-detail tracking-[0.04em] text-muted-foreground">Final</small>
     </span>
   );
 }
@@ -438,12 +438,12 @@ export function PicksLine({ league, lnow, onOpen }: { league: string; lnow: Leag
       className="nd-press mt-4 flex min-h-[64px] w-full items-center gap-3 rounded-[8px] bg-card px-3.5 py-2.5 text-left focus-visible:outline-2 focus-visible:outline-foreground"
     >
       <span className="min-w-0 flex-1">
-        <b className="block text-[16px] font-semibold leading-tight">Your picks</b>
-        <span className="mt-1 block truncate text-[14px] leading-snug text-muted-foreground">
+        <b className="block text-body font-semibold leading-tight">Your picks</b>
+        <span className="mt-1 block truncate text-body-small leading-snug text-muted-foreground">
           <b className="font-semibold text-foreground">{`${all.right} of ${all.decided} right`}</b>
           {" this season"}
         </span>
-        {more && <span className="mt-0.5 block truncate text-[13px] leading-snug text-muted-foreground">{more}</span>}
+        {more && <span className="mt-0.5 block truncate text-detail leading-snug text-muted-foreground">{more}</span>}
       </span>
       <WeekBars weeks={weeks} height={30} />
       <ChevronRight className="size-4 flex-none text-muted-foreground" aria-hidden />
@@ -536,8 +536,8 @@ function PicksBody({ league, lnow }: { league: string; lnow: LeagueNow | null })
   if (res.error)
     return (
       <div className="px-4 pt-6" data-picks-error>
-        <p className="text-[15px]">Your picks didn&rsquo;t load.</p>
-        <button type="button" onClick={() => res.refetch()} className="nd-press mt-3 grid h-11 place-items-center rounded-[4px] px-4 text-[15px] font-bold outline-[1.5px] -outline-offset-[1.5px] outline-input">
+        <p className="text-row">Your picks didn&rsquo;t load.</p>
+        <button type="button" onClick={() => res.refetch()} className="nd-press mt-3 grid h-11 place-items-center rounded-[4px] px-4 text-row font-bold outline-[1.5px] -outline-offset-[1.5px] outline-input">
           Try again
         </button>
       </div>
@@ -609,17 +609,17 @@ function PicksBody({ league, lnow }: { league: string; lnow: LeagueNow | null })
     <div data-your-picks className="pb-16">
       <section data-picks-head className="px-4 pt-4">
         {allHeld && hidden ? (
-          <p className="text-[15px] leading-snug">Your results are hidden while Hide sports scores is on. A game whose score you show on the Games tab counts here.</p>
+          <p className="text-row leading-snug">Your results are hidden while Hide sports scores is on. A game whose score you show on the Games tab counts here.</p>
         ) : t.decided === 0 ? (
-          <p className="text-[15px] text-muted-foreground">Nothing settled yet, as far as you&rsquo;ve seen.</p>
+          <p className="text-row text-muted-foreground">Nothing settled yet, as far as you&rsquo;ve seen.</p>
         ) : (
           <>
             <p className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
               {t.decided >= RATE_FROM && <b className="type-num text-[44px] leading-none">{t.rate}%</b>}
-              <span className="text-[16px] font-semibold">{`${t.decided >= RATE_FROM ? "right · " : ""}${t.right} of ${t.decided}${t.decided >= RATE_FROM ? "" : " right so far"}`}</span>
+              <span className="text-body font-semibold">{`${t.decided >= RATE_FROM ? "right · " : ""}${t.right} of ${t.decided}${t.decided >= RATE_FROM ? "" : " right so far"}`}</span>
             </p>
             {(t.run >= 3 || t.missed > 0 || res.heldCount > 0) && (
-              <p className="mt-1.5 text-[14px] text-muted-foreground">
+              <p className="mt-1.5 text-body-small text-muted-foreground">
                 {[t.run >= 3 ? `${t.run} right in a row` : null, t.missed > 0 ? `${t.missed} missed` : null, res.heldCount > 0 ? `${res.heldCount} held` : null].filter(Boolean).join(" · ")}
               </p>
             )}
@@ -629,7 +629,7 @@ function PicksBody({ league, lnow }: { league: string; lnow: LeagueNow | null })
 
       {weeks.length > 1 && (
         <section data-picks-weeks className="px-4">
-          <SportsLabel aside={<span className="text-[13px] text-muted-foreground">How often you were right</span>}>By week</SportsLabel>
+          <SportsLabel aside={<span className="text-detail text-muted-foreground">How often you were right</span>}>By week</SportsLabel>
           <WeekChart weeks={weeks} on={filter?.by === "week" ? filter.key : null} onPick={(w) => choose({ by: "week", key: w.key, label: w.label })} />
         </section>
       )}
@@ -639,7 +639,7 @@ function PicksBody({ league, lnow }: { league: string; lnow: LeagueNow | null })
           <SportsLabel>By kind</SportsLabel>
           <div className="flex flex-col">
             {kinds.map((k) => (
-              <SplitRow key={k.k} data={`kind:${k.k}`} name={k.k} on={filter?.by === "kind" && filter.key === k.k} label={<span className="truncate text-[15px] font-semibold">{k.k}</span>} right={k.right} wrong={k.wrong} onClick={() => choose({ by: "kind", key: k.k, label: k.k })} />
+              <SplitRow key={k.k} data={`kind:${k.k}`} name={k.k} on={filter?.by === "kind" && filter.key === k.k} label={<span className="truncate text-row font-semibold">{k.k}</span>} right={k.right} wrong={k.wrong} onClick={() => choose({ by: "kind", key: k.k, label: k.k })} />
             ))}
           </div>
         </section>
@@ -647,7 +647,7 @@ function PicksBody({ league, lnow }: { league: string; lnow: LeagueNow | null })
 
       {byTeam.length > 0 && (
         <section data-picks-teams className="px-4">
-          <SportsLabel aside={<span className="text-[13px] text-muted-foreground">When you pick them</span>}>Your teams</SportsLabel>
+          <SportsLabel aside={<span className="text-detail text-muted-foreground">When you pick them</span>}>Your teams</SportsLabel>
           <div className="flex flex-col">
             {teamsShown.map((k) => {
               const side = res.sides.get(k.k);
@@ -661,8 +661,8 @@ function PicksBody({ league, lnow }: { league: string; lnow: LeagueNow | null })
                     <span className="flex min-w-0 items-center gap-2">
                       <TeamMark abbr={side?.abbreviation ?? side?.short.slice(0, 3)} color={side?.color} size="xs" team={teamKeyOf(league, k.k)} />
                       <span className="min-w-0">
-                        <span className="block truncate text-[15px] font-semibold leading-tight">{side?.short ?? k.k}</span>
-                        {mine.has(k.k) && <small className="block text-[13px] leading-tight text-muted-foreground">Your team</small>}
+                        <span className="block truncate text-row font-semibold leading-tight">{side?.short ?? k.k}</span>
+                        {mine.has(k.k) && <small className="block text-detail leading-tight text-muted-foreground">Your team</small>}
                       </span>
                     </span>
                   }
@@ -673,7 +673,7 @@ function PicksBody({ league, lnow }: { league: string; lnow: LeagueNow | null })
               );
             })}
             {teamsShown.length < byTeam.length && (
-              <button type="button" data-picks-teams-all onClick={() => setAllTeams(true)} className="nd-press flex min-h-11 items-center gap-1 text-[14px] font-semibold text-muted-foreground">
+              <button type="button" data-picks-teams-all onClick={() => setAllTeams(true)} className="nd-press flex min-h-11 items-center gap-1 text-body-small font-semibold text-muted-foreground">
                 {`All ${byTeam.length} teams`} <ChevronRight className="size-4" aria-hidden />
               </button>
             )}
@@ -684,7 +684,7 @@ function PicksBody({ league, lnow }: { league: string; lnow: LeagueNow | null })
       {shared.length > 0 && (
         <section data-picks-couch className="px-4">
           <SportsLabel>Against the couch</SportsLabel>
-          <p className="text-[15px]">
+          <p className="text-row">
             {shared.length === 1
               ? `You ${sharedWon ? "won" : "didn’t win"} the one game you played with the couch${people.size ? ":" : "."}`
               : `You won ${sharedWon} of the ${shared.length} games you played with the couch${people.size ? ":" : "."}`}
@@ -694,8 +694,8 @@ function PicksBody({ league, lnow }: { league: string; lnow: LeagueNow | null })
               {[...people.values()].map((p) => (
                 <div key={p.id} data-picks-person={p.name} className="flex min-h-12 items-center gap-2.5 border-t border-border first:border-t-0">
                   <Avatar id={p.id} name={p.name} size={26} />
-                  <span className="min-w-0 flex-1 truncate text-[15px] font-semibold">{first(p.name)}</span>
-                  <span className="text-[14px] text-muted-foreground">{`won ${p.them}${p.level ? ` · tied with you ${p.level}` : ""}`}</span>
+                  <span className="min-w-0 flex-1 truncate text-row font-semibold">{first(p.name)}</span>
+                  <span className="text-body-small text-muted-foreground">{`won ${p.them}${p.level ? ` · tied with you ${p.level}` : ""}`}</span>
                 </div>
               ))}
             </div>
@@ -708,9 +708,9 @@ function PicksBody({ league, lnow }: { league: string; lnow: LeagueNow | null })
           <SportsLabel
             aside={
               filter ? (
-                <button type="button" data-picks-clear aria-label={`Clear the filter: ${filter.label}`} onClick={() => setFilter(null)} className="nd-press -my-2 flex h-11 items-center gap-1.5 text-[14px]">
+                <button type="button" data-picks-clear aria-label={`Clear the filter: ${filter.label}`} onClick={() => setFilter(null)} className="nd-press -my-2 flex h-11 items-center gap-1.5 text-body-small">
                   <span className="font-semibold">{filter.label}</span>
-                  <span className="rounded-[3px] px-1.5 py-0.5 text-[13px] font-semibold text-muted-foreground outline-1 -outline-offset-1 outline-edge">Clear</span>
+                  <span className="rounded-[3px] px-1.5 py-0.5 text-detail font-semibold text-muted-foreground outline-1 -outline-offset-1 outline-edge">Clear</span>
                 </button>
               ) : null
             }
@@ -720,12 +720,12 @@ function PicksBody({ league, lnow }: { league: string; lnow: LeagueNow | null })
           <p className="sr-only" aria-live="polite">
             {filter ? `Showing ${filter.label}` : "Showing every result"}
           </p>
-          {!matchups.length && <p className="text-[14px] text-muted-foreground">Nothing here yet.</p>}
+          {!matchups.length && <p className="text-body-small text-muted-foreground">Nothing here yet.</p>}
           {shownWeeks.map((g) => (
             <WeekResults key={g.w.key} w={g.w} items={g.items} res={res} meId={meId} league={league} count={keepPick} />
           ))}
           {!filter && ordered.length > shownWeeks.length && (
-            <button type="button" data-picks-more onClick={() => setWeeksShown((n) => n + 4)} className="nd-press mt-4 grid h-12 w-full place-items-center rounded-[4px] text-[15px] font-bold outline-[1.5px] -outline-offset-[1.5px] outline-input">
+            <button type="button" data-picks-more onClick={() => setWeeksShown((n) => n + 4)} className="nd-press mt-4 grid h-12 w-full place-items-center rounded-[4px] text-row font-bold outline-[1.5px] -outline-offset-[1.5px] outline-input">
               Earlier weeks
             </button>
           )}
@@ -745,7 +745,7 @@ function WeekResults({ w, items, res, meId, league, count }: { w: Week; items: {
     <div data-picks-week={w.label} className="mt-2">
       <h3 className="flex items-baseline justify-between gap-2 pb-1 pt-3">
         <b className="type-caption text-[19px] font-black italic tracking-[0.03em]">{w.label}</b>
-        {t.decided > 0 && <small className="text-[13px] text-muted-foreground">{`${t.right} of ${t.decided} right`}</small>}
+        {t.decided > 0 && <small className="text-detail text-muted-foreground">{`${t.right} of ${t.decided} right`}</small>}
       </h3>
       {heads.map(({ g, id, rows }) => {
         const s0 = g ? scores({ id: g.id, at: g.at, state: g.final ? "post" : g.at && Date.parse(g.at) <= now ? "in" : "pre", final: g.final }) : null;
@@ -760,7 +760,7 @@ function WeekResults({ w, items, res, meId, league, count }: { w: Week; items: {
                   <TeamMark abbr={b.abbreviation ?? b.short.slice(0, 3)} color={b.color} size="xs" team={teamKeyOf(league, b.id)} />
                 </span>
               )}
-              <b className="min-w-0 flex-1 truncate text-[16px] font-bold">{a && b ? `${a.short} at ${b.short}` : "A game"}</b>
+              <b className="min-w-0 flex-1 truncate text-body font-bold">{a && b ? `${a.short} at ${b.short}` : "A game"}</b>
               <FinalScore g={g} held={held} league={league} />
             </div>
             {rows.map((s) => (
@@ -796,13 +796,13 @@ function WeekChart({ weeks, on, onPick }: { weeks: ReturnType<typeof byWeek>; on
             onClick={() => onPick(w.w)}
             className={`nd-press flex min-w-[52px] max-w-[64px] flex-1 flex-col items-center gap-1.5 rounded-[4px] px-1 pb-1.5 pt-1.5 ${sel ? "bg-foreground/10 outline-1 -outline-offset-1 outline-foreground" : ""}`}
           >
-            <span className="type-num whitespace-nowrap text-[13px] leading-none text-muted-foreground">
+            <span className="type-num whitespace-nowrap text-detail leading-none text-muted-foreground">
               <b className="text-foreground">{w.right}</b> of {n}
             </span>
             <span className="flex w-full max-w-[26px] flex-col justify-end overflow-hidden rounded-[3px] bg-edge" style={{ height: H }}>
               <i className="block bg-good" style={{ height: `${(w.right / Math.max(1, n)) * 100}%` }} />
             </span>
-            <span className="whitespace-nowrap text-[13px] leading-none text-muted-foreground">{w.w.short}</span>
+            <span className="whitespace-nowrap text-detail leading-none text-muted-foreground">{w.w.short}</span>
           </button>
         );
       })}
@@ -829,7 +829,7 @@ function SplitRow({ data, name, label, right, wrong, on, onClick }: { data: stri
       </span>
       <span className="text-right">
         <b className="type-num block whitespace-nowrap text-[19px] leading-none">{`${right} of ${n}`}</b>
-        {n >= RATE_FROM && <small className="mt-1 block text-[13px] leading-none text-muted-foreground">{`${Math.round((right / n) * 100)}%`}</small>}
+        {n >= RATE_FROM && <small className="mt-1 block text-detail leading-none text-muted-foreground">{`${Math.round((right / n) * 100)}%`}</small>}
       </span>
     </button>
   );

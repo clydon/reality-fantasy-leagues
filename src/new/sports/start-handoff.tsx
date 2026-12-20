@@ -68,7 +68,7 @@ export function SportStartHandoff({ target, onOpenChange, onBack }: { target: Sp
       <div data-sport-handoff={error ? "error" : "adding"} className="flex flex-col gap-3 pb-2">
         {error ? (
           <>
-            <p className="text-[15px] leading-snug">{error}</p>
+            <p className="text-row leading-snug">{error}</p>
             {onBack && (
               <Btn tone="ink" wide onClick={onBack}>
                 Back
@@ -77,7 +77,7 @@ export function SportStartHandoff({ target, onOpenChange, onBack }: { target: Sp
           </>
         ) : (
           <>
-            <p className="text-[15px] leading-snug text-muted-foreground">Getting {name}&rsquo;s games&hellip;</p>
+            <p className="text-row leading-snug text-muted-foreground">Getting {name}&rsquo;s games&hellip;</p>
             <div aria-busy className="h-40 animate-pulse rounded-[4px] bg-secondary" />
           </>
         )}

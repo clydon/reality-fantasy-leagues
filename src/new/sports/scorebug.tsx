@@ -161,7 +161,7 @@ export function Scorebug({
           <i className="size-1.5 flex-none animate-pulse rounded-full bg-live motion-reduce:animate-none" aria-hidden />
           {period.short}
         </b>
-        {clock?.display && !clock.half && <span className="type-num text-[14px] font-bold leading-tight">{clock.display}</span>}
+        {clock?.display && !clock.half && <span className="type-num text-body-small font-bold leading-tight">{clock.display}</span>}
         {down && <small className={small}>{down}</small>}
       </>
     );
@@ -170,14 +170,14 @@ export function Scorebug({
     // Hidden: only that it started, and when (hide.ts). Watching it as if live says so instead.
     status = (
       <>
-        <b className="type-caption text-[15px] leading-none text-muted-foreground">{s.recording ? "Watching" : "Started"}</b>
+        <b className="type-caption text-row leading-none text-muted-foreground">{s.recording ? "Watching" : "Started"}</b>
         <span className="type-num text-[12.5px] font-bold leading-tight">{!g.at ? "" : today || grouped ? time : dayOf(g.at, now).replace(/,.*/, "")}</span>
       </>
     );
     said = s.when;
   } else if (bucket === "called") {
     // Postponed or canceled: never played, so saying so gives nothing away (hide.ts).
-    status = <b className="type-caption text-[14px] leading-none text-muted-foreground">{g.called === "canceled" ? "Canceled" : "Postponed"}</b>;
+    status = <b className="type-caption text-body-small leading-none text-muted-foreground">{g.called === "canceled" ? "Canceled" : "Postponed"}</b>;
     said = g.called === "canceled" ? "canceled" : "postponed";
   } else if (final) {
     status = (
@@ -192,7 +192,7 @@ export function Scorebug({
       <>
         <b className="type-num whitespace-nowrap text-[17px] font-extrabold leading-none">
           {hm || "TBD"}
-          {ampm && <span className={`ml-0.5 font-bold ${wide ? "text-[12px]" : "text-[11px]"}`}>{ampm}</span>}
+          {ampm && <span className={`ml-0.5 font-bold ${wide ? "text-[12px]" : "text-badge"}`}>{ampm}</span>}
         </b>
         {g.network && <small className={small}>{g.network}</small>}
         {g.line && (
@@ -207,7 +207,7 @@ export function Scorebug({
     status = (
       <>
         <b className="type-caption text-[17px] leading-none">{day ? dayOf(g.at!, now).replace(/,.*/, "") : "TBD"}</b>
-        {day && <span className="type-num whitespace-nowrap text-[13px] font-bold leading-tight">{day.toLocaleDateString([], { month: "short", day: "numeric" })}</span>}
+        {day && <span className="type-num whitespace-nowrap text-detail font-bold leading-tight">{day.toLocaleDateString([], { month: "short", day: "numeric" })}</span>}
         {time && <small className={small}>{time}</small>}
       </>
     );
@@ -269,7 +269,7 @@ export function Scorebug({
         {nums ? (
           <b className={`type-num min-w-6 flex-none text-right text-[26px] leading-none ${down_ ? "text-muted-foreground" : ""}`}>{nums[i]}</b>
         ) : records && x.record ? (
-          <span className="type-num flex-none text-[13px] font-semibold text-muted-foreground">{x.record}</span>
+          <span className="type-num flex-none text-detail font-semibold text-muted-foreground">{x.record}</span>
         ) : null}
       </span>
     );

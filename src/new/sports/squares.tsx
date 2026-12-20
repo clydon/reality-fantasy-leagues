@@ -176,7 +176,7 @@ function Board({ g, v, seasonId, league, ev }: { g: GameView; v: View; seasonId:
         {lead}
       </b>
       {when && (
-        <p className="mt-0.5 inline-flex items-center gap-1.5 px-0.5 text-[13px] text-muted-foreground">
+        <p className="mt-0.5 inline-flex items-center gap-1.5 px-0.5 text-detail text-muted-foreground">
           {live && <i aria-hidden className="size-[7px] rounded-full bg-live" />}
           {held && <Eye aria-hidden className="size-3.5" />}
           {when}
@@ -206,12 +206,12 @@ function Board({ g, v, seasonId, league, ev }: { g: GameView; v: View; seasonId:
                 {paid || nobody ? (
                   <span className="flex items-baseline justify-between gap-1">
                     <b className="type-num text-[17px] leading-none">{p.score ? digits(p.score as [number, number]) : "–"}</b>
-                    {paid && <span className="truncate text-[13px] font-semibold text-good">{`+${p.points}`}</span>}
+                    {paid && <span className="truncate text-detail font-semibold text-good">{`+${p.points}`}</span>}
                   </span>
                 ) : (
                   <b className="type-num text-[17px] leading-none text-muted-foreground">–</b>
                 )}
-                <span className={`truncate text-[13px] leading-tight ${yours ? "font-semibold" : "text-muted-foreground"}`}>{paid ? (p.seat === me ? "You" : seats.get(p.seat ?? "")?.name ?? "") : nobody ? "Nobody's" : plural(p.points, "point")}</span>
+                <span className={`truncate text-detail leading-tight ${yours ? "font-semibold" : "text-muted-foreground"}`}>{paid ? (p.seat === me ? "You" : seats.get(p.seat ?? "")?.name ?? "") : nobody ? "Nobody's" : plural(p.points, "point")}</span>
               </li>
             );
           })}
@@ -220,7 +220,7 @@ function Board({ g, v, seasonId, league, ev }: { g: GameView; v: View; seasonId:
 
       {/* Which side is which: a mark and an arrow each (the board's axes are the two scores' last digits). */}
       {across && down && (
-        <p className="mt-3 flex items-center gap-3 px-0.5 text-[13px] text-muted-foreground" data-squares-axes>
+        <p className="mt-3 flex items-center gap-3 px-0.5 text-detail text-muted-foreground" data-squares-axes>
           <span className="inline-flex items-center gap-1.5">
             <TeamMark abbr={across.abbr} color={across.color} size="xs" team={`team:${league}:${across.id}`} />
             {across.short}
@@ -238,18 +238,18 @@ function Board({ g, v, seasonId, league, ev }: { g: GameView; v: View; seasonId:
         <div aria-hidden />
         {v.digits ? (
           Array.from({ length: v.grid }, (_, i) => (
-            <div key={`c${i}`} role="columnheader" className="type-num grid h-6 place-items-center text-[14px] text-muted-foreground" aria-label={`${across?.short ?? "Top"} ${v.digits!.cols[i].join(" or ")}`}>
+            <div key={`c${i}`} role="columnheader" className="type-num grid h-6 place-items-center text-body-small text-muted-foreground" aria-label={`${across?.short ?? "Top"} ${v.digits!.cols[i].join(" or ")}`}>
               {v.digits!.cols[i].join("")}
             </div>
           ))
         ) : (
-          <div role="columnheader" className="grid h-6 items-center text-[13px] text-muted-foreground" style={{ gridColumn: `span ${v.grid}` }}>
+          <div role="columnheader" className="grid h-6 items-center text-detail text-muted-foreground" style={{ gridColumn: `span ${v.grid}` }}>
             Digits drawn at kickoff
           </div>
         )}
         {Array.from({ length: v.grid }, (_, r) => (
           <Row key={`r${r}`}>
-            <div role="rowheader" className="type-num grid place-items-center text-[14px] text-muted-foreground" aria-label={`${down?.short ?? "Side"} ${v.digits ? v.digits.rows[r].join(" or ") : "not drawn yet"}`}>
+            <div role="rowheader" className="type-num grid place-items-center text-body-small text-muted-foreground" aria-label={`${down?.short ?? "Side"} ${v.digits ? v.digits.rows[r].join(" or ") : "not drawn yet"}`}>
               {v.digits ? v.digits.rows[r].join("") : ""}
             </div>
             {Array.from({ length: v.grid }, (_, k) => {
@@ -285,32 +285,32 @@ function Board({ g, v, seasonId, league, ev }: { g: GameView; v: View; seasonId:
 
       {v.open && (
         <div className="mt-3 flex items-center justify-between gap-3" data-squares-take>
-          <span className="text-[13px] text-muted-foreground">{`${plural(open, "square")} open${v.each != null ? ` · ${v.each} each at most` : ""}`}</span>
+          <span className="text-detail text-muted-foreground">{`${plural(open, "square")} open${v.each != null ? ` · ${v.each} each at most` : ""}`}</span>
           {changed ? (
             <button
               type="button"
               disabled={saving}
               onClick={() => void save()}
-              className="nd-press inline-flex h-11 flex-none items-center rounded-[4px] bg-chyron px-4 text-[15px] font-bold text-chyron-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground"
+              className="nd-press inline-flex h-11 flex-none items-center rounded-[4px] bg-chyron px-4 text-row font-bold text-chyron-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground"
             >
               {saving ? "Saving…" : draft && draft.size === 0 ? "Give them back" : `Take ${plural(draft?.size ?? 0, "square")}`}
             </button>
           ) : (
-            <span className="text-[13px] text-muted-foreground">{picked.size ? "Tap one to change" : "Tap the open ones"}</span>
+            <span className="text-detail text-muted-foreground">{picked.size ? "Tap one to change" : "Tap the open ones"}</span>
           )}
         </div>
       )}
 
       {/* Who has what: the squares game's standings (points once anything's paid; held, their squares only). */}
-      {anyPaid && <p className="mt-3 text-right text-[13px] text-muted-foreground">Points</p>}
+      {anyPaid && <p className="mt-3 text-right text-detail text-muted-foreground">Points</p>}
       <ul className={`${anyPaid ? "mt-0.5" : "mt-3"} divide-y divide-border/60`} data-squares-people>
         {people.map((s) => (
-          <li key={s.id} className="flex items-center gap-2.5 py-2 text-[15px]">
+          <li key={s.id} className="flex items-center gap-2.5 py-2 text-row">
             <span className={`grid size-6 flex-none place-items-center rounded-[3px] text-[12px] font-bold ${s.you ? "bg-foreground/[0.18] shadow-[inset_0_0_0_1.5px_var(--color-foreground)]" : "bg-foreground/[0.06] text-muted-foreground"}`} aria-hidden>
               {s.short}
             </span>
             <span className={`min-w-0 flex-1 truncate ${s.you ? "font-semibold" : ""}`}>{s.name}</span>
-            <span className="text-[13px] text-muted-foreground">{now?.seat === s.id ? <b className="font-semibold text-live">On the score now · </b> : null}{plural(s.held, "square")}</span>
+            <span className="text-detail text-muted-foreground">{now?.seat === s.id ? <b className="font-semibold text-live">On the score now · </b> : null}{plural(s.held, "square")}</span>
             {anyPaid && <b className="type-num w-10 text-right text-[17px] leading-none">{s.points}</b>}
           </li>
         ))}
@@ -337,7 +337,7 @@ export function SquaresPlate({ g }: { g: GameView }) {
   return (
     <div className="mx-4 mt-3 flex items-center gap-2.5" data-squares-plate>
       <Faces marks={marks} size={26} max={6} />
-      <span className="text-[15px] text-muted-foreground">{`${g.players} playing`}</span>
+      <span className="text-row text-muted-foreground">{`${g.players} playing`}</span>
     </div>
   );
 }

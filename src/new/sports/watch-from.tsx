@@ -125,7 +125,7 @@ export function WatchFrom(p: {
     <>
       <section data-watch-from data-watch-held={p.held || undefined} className="mx-4 mt-4 flex flex-col">
         <h2 className="type-caption text-[28px] leading-none">Watch from</h2>
-        <p className="mt-2 text-[14px] leading-snug text-muted-foreground">Nothing about the game shows until you start.</p>
+        <p className="mt-2 text-body-small leading-snug text-muted-foreground">Nothing about the game shows until you start.</p>
         <div className="mt-3 rounded-[8px] bg-card p-3.5">
           <div role="radiogroup" aria-label={baseball ? "Inning" : "Period"} className={`grid gap-2 ${baseball ? "grid-cols-5" : count > 4 ? "grid-cols-5" : count === 3 ? "grid-cols-3" : count === 2 ? "grid-cols-2" : "grid-cols-4"}`}>
             {Array.from({ length: count }, (_, i) => i + 1).map((n) => (
@@ -141,14 +141,14 @@ export function WatchFrom(p: {
                   setText("");
                   setWhy(null);
                 }}
-                className={`h-11 rounded-[4px] text-[15px] font-bold disabled:opacity-35 ${per === n ? "bg-plate text-plate-foreground" : "outline-1 -outline-offset-1 outline-edge"}`}
+                className={`h-11 rounded-[4px] text-row font-bold disabled:opacity-35 ${per === n ? "bg-plate text-plate-foreground" : "outline-1 -outline-offset-1 outline-edge"}`}
               >
                 {baseball ? n : periodOf(p.league, n, false, null).short}
               </button>
             ))}
           </div>
           {baseball ? (
-            <p className="mt-3 text-[13px] leading-snug text-muted-foreground">{per === 1 ? "From the first pitch, on your own clock." : `Held just before the top of the ${ordinal(per)}: tap at its first pitch.`}</p>
+            <p className="mt-3 text-detail leading-snug text-muted-foreground">{per === 1 ? "From the first pitch, on your own clock." : `Held just before the top of the ${ordinal(per)}: tap at its first pitch.`}</p>
           ) : (
             <form
               className="mt-3 flex items-center gap-3.5"
@@ -174,14 +174,14 @@ export function WatchFrom(p: {
                 className="type-num h-16 w-[148px] flex-none rounded-[6px] bg-background text-center outline-[1.5px] -outline-offset-[1.5px] outline-edge placeholder:text-foreground focus:outline-foreground"
               />
               <span className="min-w-0">
-                <b className="block text-[15px]">Game clock</b>
-                <small className="mt-0.5 block text-[13px] leading-snug text-muted-foreground">Type the one on your screen, or keep the {sportId === "hockey" ? "period" : sportId === "soccer" ? "half" : "quarter"}&rsquo;s start</small>
+                <b className="block text-row">Game clock</b>
+                <small className="mt-0.5 block text-detail leading-snug text-muted-foreground">Type the one on your screen, or keep the {sportId === "hockey" ? "period" : sportId === "soccer" ? "half" : "quarter"}&rsquo;s start</small>
               </span>
             </form>
           )}
         </div>
         {why && (
-          <p role="alert" data-watch-why className="mt-2 text-[13px] text-muted-foreground">
+          <p role="alert" data-watch-why className="mt-2 text-detail text-muted-foreground">
             {why}
           </p>
         )}
@@ -190,8 +190,8 @@ export function WatchFrom(p: {
           {asking ? (
             <div ref={ask} role="group" aria-label={`${other.ask}. Show it, or Not yet`} data-watch-ask={other.key} className="flex min-h-14 items-center gap-2 rounded-[4px] py-1.5 pl-3.5 pr-1.5 outline-[1.5px] -outline-offset-[1.5px] outline-foreground">
               <span className="min-w-0 flex-1">
-                <b className="block text-[15px]">{other.ask}</b>
-                <small className="block text-[13px] text-muted-foreground">{other.title}</small>
+                <b className="block text-row">{other.ask}</b>
+                <small className="block text-detail text-muted-foreground">{other.title}</small>
               </span>
               <button type="button" data-watch-show onClick={p.onLive} className="nd-press h-11 rounded-[4px] bg-plate px-3.5 text-[14.5px] font-bold text-plate-foreground">
                 Show it
@@ -210,7 +210,7 @@ export function WatchFrom(p: {
               <span className="grid size-8 flex-none place-items-center rounded-[4px] outline-[1.5px] -outline-offset-[1.5px] outline-edge">{other.icon}</span>
               <span className="min-w-0 flex-1">
                 <b className="block text-[15.5px]">{other.title}</b>
-                <small className="mt-0.5 block text-[13px] text-muted-foreground">{other.line}</small>
+                <small className="mt-0.5 block text-detail text-muted-foreground">{other.line}</small>
               </span>
               <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
             </button>
@@ -222,7 +222,7 @@ export function WatchFrom(p: {
           <h3 className="type-label text-muted-foreground">Waiting at their moments</h3>
           <ul className="mt-1">
             {w.lines > 0 && (
-              <li className="flex min-h-11 items-center gap-2.5 border-b border-border text-[15px] last:border-b-0">
+              <li className="flex min-h-11 items-center gap-2.5 border-b border-border text-row last:border-b-0">
                 <span className="flex">
                   {w.faces.slice(0, 3).map((f) => (
                     <span key={f.id} className="-ml-1 rounded-[4px] ring-2 ring-background first:ml-0">
@@ -231,23 +231,23 @@ export function WatchFrom(p: {
                   ))}
                 </span>
                 The couch
-                <em className="ml-auto text-[13px] not-italic text-muted-foreground">
+                <em className="ml-auto text-detail not-italic text-muted-foreground">
                   {w.lines} {w.lines === 1 ? "line" : "lines"}
                 </em>
               </li>
             )}
             {w.subs.length > 0 && (
-              <li className="flex min-h-11 items-center gap-2.5 border-b border-border text-[15px] last:border-b-0">
-                <span className="flex-none rounded-[3px] bg-[#ff4500] px-1.5 py-px text-[11px] font-bold text-white">reddit</span>
+              <li className="flex min-h-11 items-center gap-2.5 border-b border-border text-row last:border-b-0">
+                <span className="flex-none rounded-[3px] bg-[#ff4500] px-1.5 py-px text-badge font-bold text-white">reddit</span>
                 <span className="min-w-0 truncate">{w.subs.map((s) => `r/${s}`).join(" and ")}</span>
-                <em className="ml-auto flex-none text-[13px] not-italic text-muted-foreground">game threads</em>
+                <em className="ml-auto flex-none text-detail not-italic text-muted-foreground">game threads</em>
               </li>
             )}
             {w.games > 0 && (
-              <li className="flex min-h-11 items-center gap-2.5 border-b border-border text-[15px] last:border-b-0">
+              <li className="flex min-h-11 items-center gap-2.5 border-b border-border text-row last:border-b-0">
                 <Gamepad2 className="size-5 flex-none text-muted-foreground" aria-hidden />
                 {w.games === 1 ? "Your game on it" : `Your ${w.games} games on it`}
-                <em className="ml-auto text-[13px] not-italic text-muted-foreground">{p.over ? "how it went" : "its table"}</em>
+                <em className="ml-auto text-detail not-italic text-muted-foreground">{p.over ? "how it went" : "its table"}</em>
               </li>
             )}
           </ul>
@@ -269,7 +269,7 @@ export function WelcomeBack(p: { open: boolean; awayMs: number; back: string; ca
       <div data-welcome-back className="pb-1">
         <PlayPlate data="welcome-back" title="Back where you left off" line={`${p.back} · your clock starts from there`} onClick={p.onBack} />
         <MoreAction data="welcome-carry" title={p.carry.title} line={p.carry.line} onClick={p.onCarry} />
-        <p className="mt-3 text-[13px] text-muted-foreground">Close carries on, as if you&rsquo;d kept watching.</p>
+        <p className="mt-3 text-detail text-muted-foreground">Close carries on, as if you&rsquo;d kept watching.</p>
       </div>
     </Sheet>
   );
@@ -385,7 +385,7 @@ export function Recap(p: {
     <section data-recap className="mt-3">
       <div className="mx-4">
         <h2 className="type-caption text-[30px] leading-none">{head}</h2>
-        <p className="mt-1.5 text-[14px] text-muted-foreground">
+        <p className="mt-1.5 text-body-small text-muted-foreground">
           Final · {scores.length} {scores.length === 1 ? "score" : "scores"}
         </p>
       </div>
@@ -402,9 +402,9 @@ export function Recap(p: {
                 </span>
                 <span className="min-w-0 flex-1">
                   <b className="block truncate text-[15.5px]">{g.name}</b>
-                  <small className="mt-0.5 block truncate text-[13px] text-muted-foreground">{top && !top.you ? `Top: ${top.name}` : `${g.players} ${g.players === 1 ? "player" : "players"}`}</small>
+                  <small className="mt-0.5 block truncate text-detail text-muted-foreground">{top && !top.you ? `Top: ${top.name}` : `${g.players} ${g.players === 1 ? "player" : "players"}`}</small>
                 </span>
-                {g.you && <span className={`flex-none text-[13px] font-bold ${won ? "text-good" : "text-muted-foreground"}`}>{won ? "You're 1st" : `You: ${ordinal(g.you.place)} of ${g.players}`}</span>}
+                {g.you && <span className={`flex-none text-detail font-bold ${won ? "text-good" : "text-muted-foreground"}`}>{won ? "You're 1st" : `You: ${ordinal(g.you.place)} of ${g.players}`}</span>}
               </div>
             );
           })}
@@ -423,7 +423,7 @@ export function Recap(p: {
               </span>
               <span className="min-w-0 flex-1">
                 <b className="block truncate text-[15.5px]">{c.runners[0] ? `${c.runners[0]}'s ${(c.gameName || c.name).replace(/\s*·\s*(Game|Week|Episode)\s*\d+.*$/i, "")}` : c.name}</b>
-                <small className="mt-0.5 block truncate text-[13px] text-muted-foreground">
+                <small className="mt-0.5 block truncate text-detail text-muted-foreground">
                   {c.players} {c.players === 1 ? "player" : "players"} · you weren&rsquo;t in it
                 </small>
               </span>
@@ -441,7 +441,7 @@ export function Recap(p: {
             ["scores", "Scores"],
           ] as const
         ).map(([k, t]) => (
-          <button key={k} type="button" role="radio" aria-checked={only === k} data-recap-only={k} onClick={() => setOnly(k)} className={`h-9 whitespace-nowrap rounded-full px-3 text-[14px] font-bold ${only === k ? "bg-plate text-plate-foreground" : "outline-1 -outline-offset-1 outline-edge"}`}>
+          <button key={k} type="button" role="radio" aria-checked={only === k} data-recap-only={k} onClick={() => setOnly(k)} className={`h-9 whitespace-nowrap rounded-full px-3 text-body-small font-bold ${only === k ? "bg-plate text-plate-foreground" : "outline-1 -outline-offset-1 outline-edge"}`}>
             {t}
           </button>
         ))}
@@ -453,7 +453,7 @@ export function Recap(p: {
           return (
             <li key={it.id}>
               {stop && (
-                <p data-recap-stopped className="my-3 flex items-center gap-2.5 text-[13px] font-bold before:h-px before:flex-1 before:bg-edge after:h-px after:flex-1 after:bg-edge">
+                <p data-recap-stopped className="my-3 flex items-center gap-2.5 text-detail font-bold before:h-px before:flex-1 before:bg-edge after:h-px after:flex-1 after:bg-edge">
                   You stopped here <span className="font-normal text-muted-foreground">· since you left</span>
                 </p>
               )}
@@ -469,7 +469,7 @@ export function Recap(p: {
                 {it.kind === "score" && it.play ? (
                   <span className={`flex min-h-12 items-center gap-2.5 rounded-[8px] bg-secondary py-2 pl-2.5 pr-3 ${open ? "outline-[1.5px] outline-foreground" : ""}`}>
                     {sideOf(it.by) && <TeamMark abbr={sideOf(it.by)!.abbr} color={sideOf(it.by)!.color} size="sm" team={`team:${p.league}:${it.by}`} />}
-                    <span className="line-clamp-2 min-w-0 flex-1 text-[14px] leading-snug">{shortPlay(it.play.text ?? "")}</span>
+                    <span className="line-clamp-2 min-w-0 flex-1 text-body-small leading-snug">{shortPlay(it.play.text ?? "")}</span>
                     <span className="type-num flex-none text-[20px] tabular-nums">
                       {it.play.score[a.id] ?? 0}–{it.play.score[b.id] ?? 0}
                     </span>
@@ -502,7 +502,7 @@ export function Recap(p: {
             </li>
           );
         })}
-        {!items.length && <li className="py-3 text-[14px] text-muted-foreground">Nothing here yet.</li>}
+        {!items.length && <li className="py-3 text-body-small text-muted-foreground">Nothing here yet.</li>}
       </ol>
     </section>
   );

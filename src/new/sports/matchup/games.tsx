@@ -32,7 +32,7 @@ export function StartRow({ league, leagueName, event, moment }: { league: string
       <Gamepad2 className="size-5 flex-none text-muted-foreground" aria-hidden />
       {/* What it starts, said (the cold read: "start what?"): a longer game for the couch on this one. */}
       <span className="min-w-0 flex-1">
-        <b className="block text-[16px] font-semibold">Start a game on this one</b>
+        <b className="block text-body font-semibold">Start a game on this one</b>
         <span className="block truncate text-detail text-muted-foreground">Your own for the couch: pick a few, a draft, squares</span>
       </span>
       <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
@@ -125,7 +125,7 @@ export function MatchupGames({ g, league, event, moment, held, games, couchId, w
           const body = (
             <>
               <span className="min-w-0 flex-1">
-                <b className="block truncate text-[16px] font-semibold">{name}</b>
+                <b className="block truncate text-body font-semibold">{name}</b>
                 <span className="mt-0.5 block truncate text-body-small text-muted-foreground">{line}</span>
               </span>
               {end}

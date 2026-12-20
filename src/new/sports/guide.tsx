@@ -48,12 +48,12 @@ export function SportsGuide({ couchId }: { couchId: string | null }) {
   return (
     <div data-sports-guide>
       {hidden && (
-        <p className="mb-1 px-4 text-[13px] text-muted-foreground" data-scores-hidden>
+        <p className="mb-1 px-4 text-detail text-muted-foreground" data-scores-hidden>
           Scores hidden: a game that&rsquo;s begun says only when it started.
         </p>
       )}
-      {week.isLoading && <p className="px-4 py-6 text-[14px] text-muted-foreground">Loading this week&rsquo;s games…</p>}
-      {week.error && <p className="px-4 py-6 text-[14px] text-muted-foreground">Couldn&rsquo;t load this week&rsquo;s games. Try again in a minute.</p>}
+      {week.isLoading && <p className="px-4 py-6 text-body-small text-muted-foreground">Loading this week&rsquo;s games…</p>}
+      {week.error && <p className="px-4 py-6 text-body-small text-muted-foreground">Couldn&rsquo;t load this week&rsquo;s games. Try again in a minute.</p>}
       {/* The guide's week (the design round's step 7): the same seven cells as the TV guide's, then the chosen day full width. */}
       {days.length > 0 && (
         <div role="tablist" aria-label="This week's games" className="mx-4 mt-3 grid grid-cols-7 gap-1">
@@ -72,7 +72,7 @@ export function SportsGuide({ couchId }: { couchId: string | null }) {
                 onClick={() => setSel(i)}
                 className={`nd-press flex min-h-[74px] flex-col items-center gap-1 rounded-[3px] pb-1.5 pt-2 ${on ? "chosen" : "bg-card"}`}
               >
-                <span className={`type-caption text-[13px] tracking-[0.04em] ${on ? "" : i === 0 ? "text-chyron-line" : "text-muted-foreground"}`}>{i === 0 ? "Today" : DAY[date.getDay()]}</span>
+                <span className={`type-caption text-detail tracking-[0.04em] ${on ? "" : i === 0 ? "text-chyron-line" : "text-muted-foreground"}`}>{i === 0 ? "Today" : DAY[date.getDay()]}</span>
                 <span className="type-num text-[19px] leading-none">{date.getDate()}</span>
                 <span className="flex h-3 items-center gap-[2px]" aria-hidden>
                   {live && <i className="mr-[2px] size-1.5 animate-pulse rounded-full bg-live motion-reduce:animate-none" />}
@@ -100,17 +100,17 @@ export function SportsGuide({ couchId }: { couchId: string | null }) {
               onClick={() => setLeague({ day: day.label, label: l.name, league: l.league, games: l.games })}
               className="nd-press flex min-h-12 w-full items-center justify-between gap-2 rounded-[4px] border border-border bg-card px-3 text-left"
             >
-              <span className="min-w-0 text-[15px] font-bold leading-tight">{l.name}</span>
-              <span className="flex-none text-[13px] text-muted-foreground">
+              <span className="min-w-0 text-row font-bold leading-tight">{l.name}</span>
+              <span className="flex-none text-detail text-muted-foreground">
                 {l.games.length} {l.games.length === 1 ? "game" : "games"}
               </span>
             </button>
           ))}
-          {!day.mine.length && !day.leagues.length && !week.isLoading && <p className="text-[15px] text-muted-foreground">No games</p>}
+          {!day.mine.length && !day.leagues.length && !week.isLoading && <p className="text-row text-muted-foreground">No games</p>}
         </div>
       )}
       {!teams.length && !week.isLoading && (
-        <p className="px-4 pt-1 text-[13px] leading-snug text-muted-foreground" data-sports-guide-note>
+        <p className="px-4 pt-1 text-detail leading-snug text-muted-foreground" data-sports-guide-note>
           Your couch&rsquo;s teams lead each day once someone follows one.{" "}
           <button type="button" className="font-bold text-foreground underline underline-offset-[3px]" onClick={() => openWatching({ kind: "add" })}>
             Find a team

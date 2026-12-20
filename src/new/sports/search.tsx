@@ -124,7 +124,7 @@ function CardHead({ start, title, sub, onOpen, action, data }: { start: ReactNod
             <b className="type-head truncate">{title}</b>
             <ChevronRight className="size-4 flex-none text-muted-foreground" aria-hidden />
           </span>
-          <small className="mt-1 flex min-w-0 items-center gap-1.5 text-[13px] text-muted-foreground">{typeof sub === "string" ? <span className="truncate">{sub}</span> : sub}</small>
+          <small className="mt-1 flex min-w-0 items-center gap-1.5 text-detail text-muted-foreground">{typeof sub === "string" ? <span className="truncate">{sub}</span> : sub}</small>
         </span>
       </button>
       {action}
@@ -141,7 +141,7 @@ function PickToggle({ on, onClick, label }: { on: boolean; onClick: () => void; 
       aria-label={`${on ? "Picked" : "Pick"} ${label}`}
       data-search-pick
       onClick={onClick}
-      className={`nd-press inline-flex min-h-11 min-w-[6.5rem] flex-none items-center justify-center gap-1 rounded-full px-3.5 text-[14px] font-bold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground ${on ? "bg-secondary text-foreground" : "outline-1 -outline-offset-1 outline-edge"}`}
+      className={`nd-press inline-flex min-h-11 min-w-[6.5rem] flex-none items-center justify-center gap-1 rounded-full px-3.5 text-body-small font-bold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground ${on ? "bg-secondary text-foreground" : "outline-1 -outline-offset-1 outline-edge"}`}
     >
       {on && <Check className="size-4 flex-none" strokeWidth={2.5} aria-hidden />}
       {on ? "Picked" : "Pick"}
@@ -218,7 +218,7 @@ function TeamCard({ t, onOpen, onGame, pick }: { t: Hit; onOpen: (p: TeamPick) =
           <GameBug g={g} s={s} now={now} onOpened={onGame} />
         </div>
       ) : (
-        <p className="mt-2 text-[13px] text-muted-foreground">{s ? "No games coming up" : "Their games didn’t load"}</p>
+        <p className="mt-2 text-detail text-muted-foreground">{s ? "No games coming up" : "Their games didn’t load"}</p>
       )}
     </section>
   );
@@ -306,7 +306,7 @@ const markOf = (league: string, name: string) => {
   const initials = name.split(/\s+/).filter((w) => /^[A-Za-z]/.test(w)).map((w) => w[0]).join("");
   return (initials.length >= 2 ? initials : name).slice(0, 4).toUpperCase();
 };
-const LeagueTile = ({ league, name }: { league: string; name: string }) => <span className="type-caption grid size-10 flex-none place-items-center rounded-[3px] bg-secondary text-[14px]">{markOf(league, name)}</span>;
+const LeagueTile = ({ league, name }: { league: string; name: string }) => <span className="type-caption grid size-10 flex-none place-items-center rounded-[3px] bg-secondary text-body-small">{markOf(league, name)}</span>;
 
 function LeagueCard({ l, onOpen, pick }: { l: League; onOpen: (p: TeamPick) => void; pick?: Picking }) {
   const n = useLeaguesNow([l.league])[0]?.data;
@@ -340,7 +340,7 @@ function LeagueCouchLine({ league }: { league: string }) {
   const others = followers.filter((f) => f.id !== me).length;
   const you = followers.some((f) => f.id === me);
   return (
-    <p data-search-couch className="mt-2 flex items-center gap-2 text-[13px] text-muted-foreground">
+    <p data-search-couch className="mt-2 flex items-center gap-2 text-detail text-muted-foreground">
       <FollowFaces who={followers} />
       <span>{you ? (others ? `You and ${others} on the couch follow it` : "You follow it") : `${others} on the couch follow${others === 1 ? "s" : ""} it`}</span>
     </p>
@@ -354,7 +354,7 @@ function Row({ start, title, sub, onClick, data, end, pressable = true }: { star
     <>
       {start}
       <span className="min-w-0 flex-1">
-        <b className="block truncate text-[16px]">{title}</b>
+        <b className="block truncate text-body">{title}</b>
         <small className="flex min-w-0 items-center gap-1.5 truncate text-[12px] text-muted-foreground">{sub}</small>
       </span>
     </>
@@ -384,7 +384,7 @@ export function SportsRows({ ranked, onOpen, pick, loading, failed, retry }: { r
   const any = teams.length || ranked.folded.length || ranked.leagues.length || ranked.tours.length;
   if (failed)
     return (
-      <p data-sports-failed className="mt-5 flex items-center gap-2 text-[14px] text-muted-foreground">
+      <p data-sports-failed className="mt-5 flex items-center gap-2 text-body-small text-muted-foreground">
         Teams didn’t load.
         <button type="button" onClick={retry} className="nd-press min-h-11 font-semibold text-foreground underline underline-offset-[3px]">
           Try again
@@ -393,7 +393,7 @@ export function SportsRows({ ranked, onOpen, pick, loading, failed, retry }: { r
     );
   if (!any)
     return loading ? (
-      <p data-sports-looking aria-live="polite" className="mt-5 flex min-h-11 items-center text-[14px] text-muted-foreground">
+      <p data-sports-looking aria-live="polite" className="mt-5 flex min-h-11 items-center text-body-small text-muted-foreground">
         Looking for teams…
       </p>
     ) : null;
@@ -415,13 +415,13 @@ export function SportsRows({ ranked, onOpen, pick, loading, failed, retry }: { r
         );
       })}
       {!open && ranked.folded.length > 0 && (
-        <button type="button" data-sports-more onClick={() => setOpen(true)} className="nd-press flex min-h-12 w-full items-center gap-1 border-b border-border text-left text-[14px] font-semibold text-muted-foreground">
+        <button type="button" data-sports-more onClick={() => setOpen(true)} className="nd-press flex min-h-12 w-full items-center gap-1 border-b border-border text-left text-body-small font-semibold text-muted-foreground">
           More college teams · {ranked.folded.length}
           <ChevronRight className="size-4 rotate-90" aria-hidden />
         </button>
       )}
       {open && ranked.folded.length > 0 && (
-        <button type="button" data-sports-fewer onClick={() => setOpen(false)} className="nd-press flex min-h-12 w-full items-center gap-1 border-b border-border text-left text-[14px] font-semibold text-muted-foreground">
+        <button type="button" data-sports-fewer onClick={() => setOpen(false)} className="nd-press flex min-h-12 w-full items-center gap-1 border-b border-border text-left text-body-small font-semibold text-muted-foreground">
           Fewer teams
           <ChevronRight className="size-4 -rotate-90" aria-hidden />
         </button>
@@ -434,7 +434,7 @@ export function SportsRows({ ranked, onOpen, pick, loading, failed, retry }: { r
         <>
           {/* Said once for them all (the check's C5): nothing in the app opens a tour yet. */}
           <Group label="Tours" data="tours" />
-          <p className="-mt-0.5 mb-1 text-[13px] text-muted-foreground">Their own pages and games come later.</p>
+          <p className="-mt-0.5 mb-1 text-detail text-muted-foreground">Their own pages and games come later.</p>
         </>
       )}
       {ranked.tours.slice(0, 3).map((l) => (

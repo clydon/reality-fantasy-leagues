@@ -208,7 +208,7 @@ export function SportsYoursRow({ id, kicker, answers, league, waiting, door, onD
     ...(waiting
       ? [
           <button key="answer" type="button" data-wa-call-answer={waiting.id} onClick={() => onAnswer(waiting.id)} aria-label={`Answer: ${waiting.ask}`} className="nd-press relative flex h-11 flex-none items-center">
-            <span className="flex h-8 items-center gap-1.5 rounded-[2px] px-2.5 text-[14px] font-bold outline-1 -outline-offset-1 outline-edge">
+            <span className="flex h-8 items-center gap-1.5 rounded-[2px] px-2.5 text-body-small font-bold outline-1 -outline-offset-1 outline-edge">
               <i aria-hidden className="size-2 rounded-full bg-chyron-line" />
               Answer
             </span>

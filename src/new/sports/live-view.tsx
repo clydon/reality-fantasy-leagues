@@ -93,7 +93,7 @@ export function SportLiveForEpisode({ seasonId, episode, onClose }: { seasonId: 
     return (
       <Layer label="Live">
         <div className="flex flex-1 flex-col items-center justify-center gap-4 px-6 text-center">
-          <p className="text-[15px] text-muted-foreground">No game to watch along with here.</p>
+          <p className="text-row text-muted-foreground">No game to watch along with here.</p>
           <button type="button" onClick={onClose} className="h-11 rounded-[4px] px-4 font-bold outline-1 -outline-offset-1 outline-border">
             Back
           </button>
@@ -443,7 +443,7 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
     return (
       <Layer label="Live">
         <div className="flex flex-1 flex-col items-center justify-center gap-4 px-6 text-center">
-          <p className="text-[15px] text-muted-foreground">This sport doesn&rsquo;t have a live view yet.</p>
+          <p className="text-row text-muted-foreground">This sport doesn&rsquo;t have a live view yet.</p>
           <button type="button" onClick={onClose} className="h-11 rounded-[4px] px-4 font-bold outline-1 -outline-offset-1 outline-border">
             Back
           </button>
@@ -583,13 +583,13 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
               <div className="mx-4 flex items-baseline justify-between">
                 <h2 className="type-label text-muted-foreground">{all ? "Every play" : "The scores"}</h2>
                 {seenPlays.length > 0 && (
-                  <button type="button" data-sport-all aria-pressed={all} onClick={() => setAll((x) => !x)} className="-my-2 h-11 px-1 text-[14px] font-semibold underline underline-offset-[3px]">
+                  <button type="button" data-sport-all aria-pressed={all} onClick={() => setAll((x) => !x)} className="-my-2 h-11 px-1 text-body-small font-semibold underline underline-offset-[3px]">
                     {all ? "Just the scores" : "Every play"}
                   </button>
                 )}
               </div>
               {!started || !seenPlays.length ? (
-                <p className="mx-4 mt-3 text-[14px] leading-snug text-muted-foreground">Nothing yet: the plays come in here as the game reaches you.</p>
+                <p className="mx-4 mt-3 text-body-small leading-snug text-muted-foreground">Nothing yet: the plays come in here as the game reaches you.</p>
               ) : sportId === "football" ? (
                 // Football's own: the yards first, then the type, under each drive (play-log.tsx; the user, 2026-12-06).
                 <FootballLog plays={seenPlays} sides={sides} league={league} scoresOnly={!all} live={!atEnd} />
@@ -606,7 +606,7 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
                   ))}
                 </ol>
               ) : (
-                <p className="mx-4 mt-3 text-[14px] leading-snug text-muted-foreground">No score yet.{last?.text ? ` Latest: ${playWords(last.text)}` : ""}</p>
+                <p className="mx-4 mt-3 text-body-small leading-snug text-muted-foreground">No score yet.{last?.text ? ` Latest: ${playWords(last.text)}` : ""}</p>
               )}
             </section>
             </>
@@ -767,7 +767,7 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
         </div>
         <div className="min-w-0 text-right">
           <b data-sport-where className="type-caption block whitespace-nowrap text-[17px] leading-tight">{where}</b>
-          <small data-sport-clock={clock?.mode ?? "none"} className="flex items-center justify-end gap-1.5 whitespace-nowrap text-[13px] text-muted-foreground">
+          <small data-sport-clock={clock?.mode ?? "none"} className="flex items-center justify-end gap-1.5 whitespace-nowrap text-detail text-muted-foreground">
             {clock?.mode === "live" && !atEnd && started && <RefreshDot dot="bg-live" ring="text-live" askedAt={game.askedAt} nextAt={game.nextAt} />}
             {clock?.mode === "synced" && <RefreshDot dot={clock.running ? "bg-good" : "bg-muted-foreground"} ring={clock.running ? "text-good" : "text-muted-foreground"} askedAt={game.askedAt} nextAt={game.nextAt} />}
             {stateWord}
@@ -848,7 +848,7 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
             onLive={goLive}
           />
         ) : away ? (
-          <p data-sport-held className="mx-4 mt-24 text-center text-[14px] text-muted-foreground">
+          <p data-sport-held className="mx-4 mt-24 text-center text-body-small text-muted-foreground">
             The game is held while you choose
           </p>
         ) : (
@@ -906,7 +906,7 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
                 className="nd-press mx-3 mb-2 flex h-14 flex-none flex-col items-center justify-center rounded-[4px] bg-chyron text-chyron-foreground"
               >
                 <span className="text-[17px] font-bold leading-none">Tap at its first pitch</span>
-                <small className="text-[13px] font-semibold opacity-80">{halfName(pitch.inning, pitch.half)}</small>
+                <small className="text-detail font-semibold opacity-80">{halfName(pitch.inning, pitch.half)}</small>
               </button>
             )
           }
@@ -978,10 +978,10 @@ function BarDoor({ id, label, count, open, onOpen }: { id: string; label: string
       data-sport-door={id}
       aria-expanded={open}
       onClick={onOpen}
-      className="nd-press relative flex h-8 flex-none items-center gap-1 text-[13px] font-bold text-muted-foreground after:absolute after:-inset-x-1 after:-inset-y-1.5 after:content-['']"
+      className="nd-press relative flex h-8 flex-none items-center gap-1 text-detail font-bold text-muted-foreground after:absolute after:-inset-x-1 after:-inset-y-1.5 after:content-['']"
     >
       {label}
-      {count > 0 && <span className="type-num text-[15px] text-foreground">{count}</span>}
+      {count > 0 && <span className="type-num text-row text-foreground">{count}</span>}
       <ChevronRight className={`size-4 transition-transform ${open ? "rotate-90" : ""}`} aria-hidden />
     </button>
   );
@@ -1054,12 +1054,12 @@ function SyncSheet(p: {
       <div data-sport-sync-sheet className="flex flex-col gap-3 pb-1">
         {p.baseball ? (
           <div className="flex flex-col gap-1.5">
-            <p className="text-[14px] text-muted-foreground">Pick the one coming up on your screen, then tap at its first pitch.</p>
+            <p className="text-body-small text-muted-foreground">Pick the one coming up on your screen, then tap at its first pitch.</p>
             {[...halves]
               .reverse()
               .slice(0, 9)
               .map((h) => (
-                <button key={`${h.inning}${h.half}`} type="button" data-sport-half={`${h.half}-${h.inning}`} onClick={() => p.onHalf(h.inning, h.half)} className="nd-press flex h-12 items-center rounded-[4px] bg-card px-3.5 text-[15px] font-semibold">
+                <button key={`${h.inning}${h.half}`} type="button" data-sport-half={`${h.half}-${h.inning}`} onClick={() => p.onHalf(h.inning, h.half)} className="nd-press flex h-12 items-center rounded-[4px] bg-card px-3.5 text-row font-semibold">
                   {halfName(h.inning, h.half)}
                 </button>
               ))}
@@ -1076,7 +1076,7 @@ function SyncSheet(p: {
                   data-sport-period={n}
                   disabled={!periods.includes(n)}
                   onClick={() => setPeriod(n)}
-                  className={`h-11 min-w-12 rounded-[4px] px-3 text-[15px] font-bold disabled:opacity-35 ${shownPeriod === n ? "bg-plate text-plate-foreground" : "outline-1 -outline-offset-1 outline-border"}`}
+                  className={`h-11 min-w-12 rounded-[4px] px-3 text-row font-bold disabled:opacity-35 ${shownPeriod === n ? "bg-plate text-plate-foreground" : "outline-1 -outline-offset-1 outline-border"}`}
                 >
                   {periodOf(p.league, n, false, null).short}
                 </button>
@@ -1102,12 +1102,12 @@ function SyncSheet(p: {
                 aria-label="The clock on your screen"
                 className="type-num h-12 w-28 rounded-[4px] bg-card px-3 text-center text-[22px] outline-1 -outline-offset-1 outline-border"
               />
-              <button type="submit" data-sport-clock-set disabled={!/^\d{1,2}:\d{2}$/.test(text.trim())} className="h-12 flex-1 rounded-[4px] bg-plate text-[16px] font-bold text-plate-foreground disabled:opacity-50">
+              <button type="submit" data-sport-clock-set disabled={!/^\d{1,2}:\d{2}$/.test(text.trim())} className="h-12 flex-1 rounded-[4px] bg-plate text-body font-bold text-plate-foreground disabled:opacity-50">
                 I&rsquo;m here
               </button>
             </form>
             {why && (
-              <p data-sport-sync-why className="text-[13px] text-muted-foreground">
+              <p data-sport-sync-why className="text-detail text-muted-foreground">
                 {why}
               </p>
             )}
@@ -1115,10 +1115,10 @@ function SyncSheet(p: {
         )}
         {skipAsk && behindNow ? (
           <div data-sport-live-ask className="mt-1 flex flex-wrap items-center gap-2">
-            <span className="min-w-0 flex-[1_1_100%] text-[14px] leading-snug">
+            <span className="min-w-0 flex-[1_1_100%] text-body-small leading-snug">
               <b>Skip to live?</b> <span className="text-muted-foreground">You&rsquo;ll see everything that&rsquo;s happened since your clock{p.hidden ? ", the score too" : ""}.</span>
             </span>
-            <button type="button" data-sport-live-stay onClick={() => setSkipAsk(false)} className="nd-press ml-auto h-11 rounded-full bg-secondary px-4 text-[14px] font-bold">
+            <button type="button" data-sport-live-stay onClick={() => setSkipAsk(false)} className="nd-press ml-auto h-11 rounded-full bg-secondary px-4 text-body-small font-bold">
               Stay
             </button>
             <button
@@ -1128,7 +1128,7 @@ function SyncSheet(p: {
                 setSkipAsk(false);
                 p.onLive();
               }}
-              className="nd-press h-11 rounded-full bg-foreground px-4 text-[14px] font-bold text-background"
+              className="nd-press h-11 rounded-full bg-foreground px-4 text-body-small font-bold text-background"
             >
               Skip to live
             </button>
@@ -1136,17 +1136,17 @@ function SyncSheet(p: {
         ) : (
         <div className="mt-1 flex gap-2">
           {p.onStart && (
-            <button type="button" data-sport-from-start onClick={p.onStart} className="h-11 flex-1 rounded-[4px] text-[14px] font-bold outline-1 -outline-offset-1 outline-border">
+            <button type="button" data-sport-from-start onClick={p.onStart} className="h-11 flex-1 rounded-[4px] text-body-small font-bold outline-1 -outline-offset-1 outline-border">
               From the start
             </button>
           )}
           {p.onPause && (
-            <button type="button" data-sport-pause onClick={p.onPause} className="h-11 flex-1 rounded-[4px] text-[14px] font-bold outline-1 -outline-offset-1 outline-border">
+            <button type="button" data-sport-pause onClick={p.onPause} className="h-11 flex-1 rounded-[4px] text-body-small font-bold outline-1 -outline-offset-1 outline-border">
               {p.clock?.mode === "synced" && p.clock.running ? "Pause" : "Play"}
             </button>
           )}
           {p.clock?.mode !== "live" && (
-            <button type="button" data-sport-live onClick={() => (behindNow ? setSkipAsk(true) : p.onLive())} className="h-11 flex-1 rounded-[4px] text-[14px] font-bold outline-1 -outline-offset-1 outline-border">
+            <button type="button" data-sport-live onClick={() => (behindNow ? setSkipAsk(true) : p.onLive())} className="h-11 flex-1 rounded-[4px] text-body-small font-bold outline-1 -outline-offset-1 outline-border">
               Skip to live
             </button>
           )}
@@ -1217,7 +1217,7 @@ export function SideSwitch({ subs, hidden, onToggle }: { subs: string[]; hidden:
             data-reddit-side={s}
             aria-pressed={on}
             onClick={() => onToggle(s)}
-            className={`nd-press h-9 rounded-full px-3 text-[13px] font-semibold ${on ? "bg-foreground text-background" : "text-muted-foreground outline-1 -outline-offset-1 outline-edge line-through"}`}
+            className={`nd-press h-9 rounded-full px-3 text-detail font-semibold ${on ? "bg-foreground text-background" : "text-muted-foreground outline-1 -outline-offset-1 outline-edge line-through"}`}
           >
             r/{s}
           </button>
@@ -1246,7 +1246,7 @@ export function SwearSwitch() {
           setBusy(false);
         }
       }}
-      className="flex h-11 items-center gap-1 self-start text-[13px] text-muted-foreground"
+      className="flex h-11 items-center gap-1 self-start text-detail text-muted-foreground"
     >
       Swearing {shown ? "shown" : "hidden"} · <span className="font-semibold text-foreground underline underline-offset-[3px]">{shown ? "Hide it" : "Show it"}</span>
     </button>
@@ -1384,14 +1384,14 @@ const playWords = (t: string) =>
 function PlayLine({ league, p, side, scored, line }: { league: string; p: Play; side: Side | null; scored: boolean; line?: string }) {
   return (
     <li data-sport-play={p.id} data-scored={scored || undefined} className="mx-4 grid grid-cols-[56px_1fr] gap-3 border-b border-border py-3 last:border-b-0">
-      <span className="type-num pt-0.5 text-[13px] text-muted-foreground">{whenOf(league, p)}</span>
+      <span className="type-num pt-0.5 text-detail text-muted-foreground">{whenOf(league, p)}</span>
       <span className="flex min-w-0 items-start gap-2.5">
         {side && <TeamMark abbr={side.abbr} color={side.color} size="xs" />}
         <span className="min-w-0">
-          <span title={p.text} className={`line-clamp-3 text-[15px] leading-snug ${scored ? "font-bold" : ""}`}>
+          <span title={p.text} className={`line-clamp-3 text-row leading-snug ${scored ? "font-bold" : ""}`}>
             {playWords(p.text)}
           </span>
-          {line && <small className="mt-0.5 block text-[13px] text-muted-foreground">{line}</small>}
+          {line && <small className="mt-0.5 block text-detail text-muted-foreground">{line}</small>}
         </span>
       </span>
     </li>
@@ -1524,12 +1524,12 @@ function YourGames({ league, event, sides, on, held, couchId, moment, beat, stam
               </span>
             </div>
             {held ? (
-              <p data-sport-card-held className="mt-1 text-[14px] leading-snug text-muted-foreground">
+              <p data-sport-card-held className="mt-1 text-body-small leading-snug text-muted-foreground">
                 {pick ? `Your call: ${pick.short}. ` : ""}Its table waits until the game&rsquo;s reached you.
               </p>
             ) : (
               g.you && (
-                <p className="mt-1 text-[14px] text-muted-foreground">
+                <p className="mt-1 text-body-small text-muted-foreground">
                   <b className="text-foreground">{ordinalOf(g.you.place)}</b> of {g.players}
                   {pick ? ` · your call: ${pick.short}` : ""}
                 </p>
@@ -1537,7 +1537,7 @@ function YourGames({ league, event, sides, on, held, couchId, moment, beat, stam
             )}
             <ol className={`mt-2.5 ${held ? "hidden" : ""}`}>
               {near.map((r) => (
-                <li key={r.playerId} className={`flex items-center gap-2.5 py-1.5 text-[15px] ${r.you ? "font-bold" : ""}`}>
+                <li key={r.playerId} className={`flex items-center gap-2.5 py-1.5 text-row ${r.you ? "font-bold" : ""}`}>
                   <span className="type-num w-6 text-muted-foreground">{r.rank}</span>
                   <Avatar id={r.userId ?? r.playerId} name={r.name} size={24} />
                   <span className="min-w-0 flex-1 truncate">{r.you ? "You" : r.name}</span>
@@ -1708,7 +1708,7 @@ function LiveChat(p: {
       />
       <ChatPane chat={chat} split={null} paused={p.paused} attrs={{ "data-sport-chat": true }}>
         {!items.length && (
-          <li data-sport-chat-empty className="px-1 pb-1 text-[14px] leading-snug text-muted-foreground">
+          <li data-sport-chat-empty className="px-1 pb-1 text-body-small leading-snug text-muted-foreground">
             {p.couchId ? "Your couch's messages and Reddit's game threads show here as the game reaches you." : "Reddit's game threads show here as the game reaches you."}
             {p.live && !subs.length && p.reddit?.subs[0] && !off && (
               <a
@@ -1773,7 +1773,7 @@ function LiveChat(p: {
           {!off && p.eventAt && <RedditThreads threads={p.reddit?.threads ?? []} pick={redditPick} game />}
           {!off && subs.length > 1 && (
             <div className="flex min-h-[52px] items-center justify-between gap-3">
-              <b className="text-[15px] font-semibold">Whose threads</b>
+              <b className="text-row font-semibold">Whose threads</b>
               <SideSwitch subs={subs} hidden={hiddenSides} onToggle={(s) => toggleSide(s, subs)} />
             </div>
           )}
@@ -1801,7 +1801,7 @@ function LiveChat(p: {
           placeholder={!p.couchId ? "Chat's for a couch's games" : p.where ? `Chat at ${p.where}…` : "Chat about the game…"}
           maxLength={500}
           aria-label="Chat"
-          className="h-11 min-w-0 rounded-full bg-card px-4 text-[16px] outline-none placeholder:text-muted-foreground focus:outline-1 focus:outline-foreground disabled:opacity-60"
+          className="h-11 min-w-0 rounded-full bg-card px-4 text-body outline-none placeholder:text-muted-foreground focus:outline-1 focus:outline-foreground disabled:opacity-60"
         />
         {/* Make a game at your moment (docs/PLAN-make-a-game.md step 4: the live view's door; its calls come with step 5). */}
         <button type="button" data-live-calls data-make-door={p.event} aria-label="Make a game on this" onClick={() => (setPanel(null), openMakeGame({ league: p.league, event: p.event }))} className="nd-press grid size-11 place-items-center rounded-full bg-card text-foreground">

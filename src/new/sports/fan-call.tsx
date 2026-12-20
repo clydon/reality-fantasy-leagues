@@ -130,7 +130,7 @@ export function CallsCard(p: {
         <h2 className="type-head">{p.couchId ? <>This week&rsquo;s calls</> : "Your calls"}</h2>
       </div>
       {p.failed ? (
-        <button type="button" onClick={p.retry} className="nd-press my-2 flex h-11 w-full items-center justify-center rounded-[4px] text-[14px] font-semibold outline-1 -outline-offset-1 outline-edge">
+        <button type="button" onClick={p.retry} className="nd-press my-2 flex h-11 w-full items-center justify-center rounded-[4px] text-body-small font-semibold outline-1 -outline-offset-1 outline-edge">
           {p.couchId ? "Couldn’t load calls · Try again" : "Couldn’t load your calls · Try again"}
         </button>
       ) : (
@@ -141,7 +141,7 @@ export function CallsCard(p: {
         </div>
       )}
       {!all && p.entries.length > 3 && (
-        <button type="button" data-calls-more onClick={() => setAll(true)} className="nd-press inline-flex h-11 items-center text-[13px] font-bold underline underline-offset-[3px] focus-visible:outline-2 focus-visible:outline-foreground">
+        <button type="button" data-calls-more onClick={() => setAll(true)} className="nd-press inline-flex h-11 items-center text-detail font-bold underline underline-offset-[3px] focus-visible:outline-2 focus-visible:outline-foreground">
           +{p.entries.length - 3} more {p.entries.length - 3 === 1 ? "call" : "calls"}
         </button>
       )}
@@ -224,7 +224,7 @@ export function CallRow(p: {
       <div className="flex min-h-6 items-center gap-2">
         {/* Solo: it's only ever you (no face: the shape's). */}
         {!solo && <Avatar id={fan.id} name={fan.name} size={20} />}
-        <p className="min-w-0 flex-1 truncate text-[15px] leading-tight">
+        <p className="min-w-0 flex-1 truncate text-row leading-tight">
           {theCall ? (
             <>
               <b className="font-bold">{nm(fan)}</b> called <b className="font-bold">{teamById(theCall.side).short}</b>
@@ -234,8 +234,8 @@ export function CallRow(p: {
           )}
         </p>
         {record && (
-          <span data-call-record className="flex-none text-[13px] text-muted-foreground">
-            {fan.id === meId ? "your calls" : "calls"} <span className="type-num text-[14px] text-foreground">{record}</span>
+          <span data-call-record className="flex-none text-detail text-muted-foreground">
+            {fan.id === meId ? "your calls" : "calls"} <span className="type-num text-body-small text-foreground">{record}</span>
           </span>
         )}
       </div>
@@ -246,7 +246,7 @@ export function CallRow(p: {
           data-call-game
           onClick={() => openSports({ kind: "game", league, team: m.home.id, game: m.id })}
           aria-label={`Open ${m.away.short} at ${m.home.short}`}
-          className="nd-press -mx-1 mt-1 flex min-h-9 w-[calc(100%+8px)] items-center gap-2 rounded-[3px] px-1 text-left text-[13px] text-muted-foreground focus-visible:outline-2 focus-visible:outline-foreground"
+          className="nd-press -mx-1 mt-1 flex min-h-9 w-[calc(100%+8px)] items-center gap-2 rounded-[3px] px-1 text-left text-detail text-muted-foreground focus-visible:outline-2 focus-visible:outline-foreground"
         >
           <TeamMark abbr={team.abbreviation ?? team.short.slice(0, 3)} color={team.color} size="xs" team={teamKeyOf(league, team.id)} />
           <span className="min-w-0 flex-1 truncate">
@@ -256,12 +256,12 @@ export function CallRow(p: {
           <span data-call-status className={`flex flex-none items-center gap-1.5 font-semibold ${live ? "text-foreground" : ""}`}>
             {live && <i className="size-[7px] rounded-full bg-live motion-safe:animate-pulse" aria-hidden />}
             {status}
-            {scoreWords && <span className="type-num text-[14px]">{teamScoreFirst(m, team.id) ?? scoreWords}</span>}
+            {scoreWords && <span className="type-num text-body-small">{teamScoreFirst(m, team.id) ?? scoreWords}</span>}
           </span>
         </button>
       )}
       {p.bare && s.started && !final && p.watchers.length > 0 && (
-        <div className="mt-1 flex items-center gap-2 text-[13px] text-muted-foreground">
+        <div className="mt-1 flex items-center gap-2 text-detail text-muted-foreground">
           <Watchers xs={p.watchers} />
           {watchWords(p.watchers, meId)}
         </div>
@@ -293,7 +293,7 @@ export function CallRow(p: {
                       aria-pressed={on}
                       disabled={!!pending}
                       onClick={() => void save(t.id)}
-                      className={`nd-press flex h-12 min-w-0 items-center justify-center gap-2 rounded-[4px] px-2 text-[15px] font-bold transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground ${yellow ? "bg-chyron text-chyron-foreground" : on ? "bg-secondary" : "outline-1 -outline-offset-1 outline-edge"}`}
+                      className={`nd-press flex h-12 min-w-0 items-center justify-center gap-2 rounded-[4px] px-2 text-row font-bold transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground ${yellow ? "bg-chyron text-chyron-foreground" : on ? "bg-secondary" : "outline-1 -outline-offset-1 outline-edge"}`}
                     >
                       {on ? <Check className="size-4 flex-none" strokeWidth={2.5} aria-hidden /> : <TeamMark abbr={t.abbreviation ?? t.short.slice(0, 3)} color={t.color} size="xs" team={teamKeyOf(league, t.id)} />}
                       <span className="truncate">{t.short} win</span>
@@ -301,15 +301,15 @@ export function CallRow(p: {
                   );
                 })}
               </div>
-              <p className="mt-1.5 text-[13px] text-muted-foreground">
+              <p className="mt-1.5 text-detail text-muted-foreground">
                 {solo ? (firstEver ? "Your record starts here · change it until kickoff" : "Change it until kickoff") : changing ? "Change it until someone backs or fades it" : "The couch can back or fade it · one tap"}
               </p>
             </>
           ) : iCalled ? (
             <div className="flex min-h-11 items-center justify-between gap-3">
-              <p className="min-w-0 text-[13px] text-muted-foreground">{solo ? "Yours alone until kickoff" : backed ? "It’s backed: your call stands" : "Nobody’s backed or faded it yet"}</p>
+              <p className="min-w-0 text-detail text-muted-foreground">{solo ? "Yours alone until kickoff" : backed ? "It’s backed: your call stands" : "Nobody’s backed or faded it yet"}</p>
               {!backed && (
-                <button type="button" data-call-change onClick={() => setChanging(true)} className="nd-press inline-flex h-11 flex-none items-center text-[14px] font-semibold underline underline-offset-[3px] focus-visible:outline-2 focus-visible:outline-foreground">
+                <button type="button" data-call-change onClick={() => setChanging(true)} className="nd-press inline-flex h-11 flex-none items-center text-body-small font-semibold underline underline-offset-[3px] focus-visible:outline-2 focus-visible:outline-foreground">
                   Change
                 </button>
               )}
@@ -331,7 +331,7 @@ export function CallRow(p: {
                     aria-pressed={on}
                     disabled={!!pending}
                     onClick={() => void save(on ? null : side)}
-                    className={`nd-press flex h-12 min-w-0 items-center justify-center gap-2 rounded-[4px] px-2 text-[15px] font-bold transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground ${on ? "bg-secondary" : "outline-1 -outline-offset-1 outline-edge"}`}
+                    className={`nd-press flex h-12 min-w-0 items-center justify-center gap-2 rounded-[4px] px-2 text-row font-bold transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground ${on ? "bg-secondary" : "outline-1 -outline-offset-1 outline-edge"}`}
                   >
                     {on ? <Check className="size-4 flex-none" strokeWidth={2.5} aria-hidden /> : <TeamMark abbr={t.abbreviation ?? t.short.slice(0, 3)} color={t.color} size="xs" team={teamKeyOf(league, t.id)} />}
                     <span className="truncate">
@@ -344,7 +344,7 @@ export function CallRow(p: {
             </div>
           )}
           {failed && (
-            <p role="alert" className="mt-2 text-[13px] font-semibold">
+            <p role="alert" className="mt-2 text-detail font-semibold">
               {failed}
             </p>
           )}
@@ -374,7 +374,7 @@ function BackingLine({ back, fade, won }: { back: CallPick[]; fade: CallPick[]; 
         <i className={`h-full ${share >= 0.5 ? "bg-foreground" : "bg-transparent"}`} style={{ width: `${share * 100}%` }} />
         <i className={`h-full ${share < 0.5 ? "bg-foreground" : "bg-transparent"}`} style={{ width: `${(1 - share) * 100}%` }} />
       </div>
-      <div className="mt-1 flex justify-between gap-3 text-[13px] text-muted-foreground">
+      <div className="mt-1 flex justify-between gap-3 text-detail text-muted-foreground">
         {([["back", back], ["fade", fade]] as const).map(([k, xs]) => (
           <span key={k} className={`flex min-w-0 items-center gap-1 ${won === k && xs.length ? "font-semibold text-foreground" : ""}`}>
             {won === k && xs.length > 0 && <Check className="size-3.5 flex-none text-good" strokeWidth={3} aria-label="right" />}
@@ -427,17 +427,17 @@ export function WatchingRow({ league, game, couchId, meId }: { league: string; g
         data-watching-toggle
         aria-pressed={on}
         onClick={() => void toggle()}
-        className={`nd-press inline-flex h-11 flex-none items-center gap-1.5 rounded-[4px] px-3.5 text-[14px] font-semibold transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground ${on ? "bg-secondary" : "outline-1 -outline-offset-1 outline-edge"}`}
+        className={`nd-press inline-flex h-11 flex-none items-center gap-1.5 rounded-[4px] px-3.5 text-body-small font-semibold transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground ${on ? "bg-secondary" : "outline-1 -outline-offset-1 outline-edge"}`}
       >
         {on ? <Check className="size-4" strokeWidth={2.5} aria-hidden /> : <Tv className="size-4" aria-hidden />}
         {on ? "Watching" : "I’m watching"}
       </button>
-      <span className="flex min-w-0 flex-1 items-center gap-2 text-[13px] text-muted-foreground">
+      <span className="flex min-w-0 flex-1 items-center gap-2 text-detail text-muted-foreground">
         {others.length > 0 && <FaceStack xs={others} size={22} />}
         <span className="min-w-0">{others.length ? watchWords(on ? [...others, { game, userId: meId, name: "You" }] : others, meId) : on ? "The couch sees you're watching" : "Tells the couch you're on it"}</span>
       </span>
       {failed && (
-        <p role="alert" className="w-full text-[13px] font-semibold">
+        <p role="alert" className="w-full text-detail font-semibold">
           Didn&rsquo;t save · Try again
         </p>
       )}
@@ -488,39 +488,39 @@ export function FanCard(p: {
     <section data-fan-card={fan.id} aria-label={`${you ? "Your" : `${fan.name}'s`} calls on the ${p.team.short}`} className="mt-3 rounded-[4px] bg-card px-3.5 py-3">
       <div className="flex items-center gap-2">
         {!p.solo && <Avatar id={fan.id} name={fan.name} size={24} />}
-        <p className="min-w-0 flex-1 truncate text-[14px]">
+        <p className="min-w-0 flex-1 truncate text-body-small">
           <b className="font-semibold">{p.solo ? `Your calls on the ${p.team.short}` : you ? "Your team on the couch" : `${fan.name}’s team on the couch`}</b>
           {since && <span className="text-muted-foreground"> · {since}</span>}
         </p>
       </div>
       {!made ? (
-        p.solo ? null : <p className="mt-2 text-[13px] text-muted-foreground">{you ? "No calls yet. Call their next game below: the couch can back or fade it." : `No calls from ${fan.name} yet this season.`}</p>
+        p.solo ? null : <p className="mt-2 text-detail text-muted-foreground">{you ? "No calls yet. Call their next game below: the couch can back or fade it." : `No calls from ${fan.name} yet this season.`}</p>
       ) : p.told ? (
         <>
           <div className="mt-2.5 flex items-center gap-3">
             <span className="flex flex-none flex-col">
-              <span className="text-[13px] text-muted-foreground">{p.solo ? "This season" : you ? "Your calls" : "Calls"}</span>
+              <span className="text-detail text-muted-foreground">{p.solo ? "This season" : you ? "Your calls" : "Calls"}</span>
               <span data-fan-record className="type-num text-[28px] leading-none">{recWords ?? "–"}</span>
             </span>
             <CallTicks ticks={ticks} />
           </div>
           {!p.solo && (backW || fadeW) && (
-            <p data-fan-couch className="mt-2.5 text-[13px] text-muted-foreground">
+            <p data-fan-couch className="mt-2.5 text-detail text-muted-foreground">
               {[backW ? `Backing ${you ? "you" : fan.name} ${backW}` : null, fadeW ? `fading ${you ? "you" : "them"} ${fadeW}` : null].filter(Boolean).join(" · ")}
             </p>
           )}
           {others.map(({ f, r }) => (
-            <p key={f.id} className="mt-1 text-[13px] text-muted-foreground">
+            <p key={f.id} className="mt-1 text-detail text-muted-foreground">
               {f.id === meId ? "Your calls" : `${f.name}’s calls`} <span className="type-num text-foreground">{r}</span>
             </p>
           ))}
         </>
       ) : (
         <div className="mt-2 flex items-center justify-between gap-3">
-          <p className="text-[13px] text-muted-foreground">
+          <p className="text-detail text-muted-foreground">
             {made} {made === 1 ? "call" : "calls"} this season · results hidden
           </p>
-          <button type="button" onClick={p.onShow} className="nd-press inline-flex h-11 flex-none items-center rounded-[3px] px-3 text-[13px] font-semibold outline-1 -outline-offset-1 outline-edge focus-visible:outline-2 focus-visible:outline-foreground">
+          <button type="button" onClick={p.onShow} className="nd-press inline-flex h-11 flex-none items-center rounded-[3px] px-3 text-detail font-semibold outline-1 -outline-offset-1 outline-edge focus-visible:outline-2 focus-visible:outline-foreground">
             Show the season
           </button>
         </div>

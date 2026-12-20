@@ -252,10 +252,10 @@ export function SlatePage({ seasonId, leagueId, episode, q, inGame, weekLabel, c
           {(filled ?? leaning).slice(0, 5).map((x) => (
             <TeamMark key={x.g.id} abbr={x.team.abbreviation} color={x.team.color} size="xs" team={`team:${x.g.league ?? ""}:${x.side}`} />
           ))}
-          {(filled ?? leaning).length > 5 && <span className="ml-0.5 text-[13px] font-semibold text-muted-foreground">+{(filled ?? leaning).length - 5}</span>}
+          {(filled ?? leaning).length > 5 && <span className="ml-0.5 text-detail font-semibold text-muted-foreground">+{(filled ?? leaning).length - 5}</span>}
         </span>
       </span>
-      <span className="flex-none text-[13px] font-semibold text-muted-foreground">{gamesWord((filled ?? leaning).length)}</span>
+      <span className="flex-none text-detail font-semibold text-muted-foreground">{gamesWord((filled ?? leaning).length)}</span>
     </button>
   );
   const mine = table.find((r) => r.you) ?? null;
@@ -453,8 +453,8 @@ function Standings({ table, look, finals, listed, games, graph, held, pickedOf, 
               <span className={`rounded-[3px] ${r.you ? "outline-[1.5px] outline-offset-1 outline-white" : ""}`}>
                 <Avatar id={r.id} name={r.name} size={24} />
               </span>
-              <span className={`min-w-0 flex-1 truncate text-[15px] ${r.you ? "font-bold" : "font-semibold"}`}>{r.name}</span>
-              {counts && <span className="text-[14px] text-muted-foreground">{pickedOf(r.id)} of {games.length}</span>}
+              <span className={`min-w-0 flex-1 truncate text-row ${r.you ? "font-bold" : "font-semibold"}`}>{r.name}</span>
+              {counts && <span className="text-body-small text-muted-foreground">{pickedOf(r.id)} of {games.length}</span>}
             </li>
           ))}
         </ol>
@@ -484,7 +484,7 @@ function Standings({ table, look, finals, listed, games, graph, held, pickedOf, 
             <span className={`rounded-[3px] ${r.you ? "outline-[1.5px] outline-offset-1 outline-white" : lit === r.id ? "outline-2 outline-offset-1" : ""}`} style={lit === r.id && !r.you ? { outlineColor: lookOf?.colour(r.id) ?? "currentColor" } : undefined}>
               <Avatar id={r.id} name={r.name} size={24} />
             </span>
-            <span className={`truncate text-[15px] ${r.you ? "font-bold" : "font-semibold"}`}>{r.name}</span>
+            <span className={`truncate text-row ${r.you ? "font-bold" : "font-semibold"}`}>{r.name}</span>
             {graph && <span aria-hidden />}
             <span className={`h-2.5 overflow-hidden rounded-[2px] bg-secondary ${graph ? "hidden" : ""}`} aria-hidden>
               <span className={`block h-full origin-left transition-transform duration-500 ease-out motion-reduce:transition-none [clip-path:polygon(0_0,100%_0,calc(100%-4px)_100%,0_100%)] ${r.you ? "bg-white" : lit === r.id ? "" : "bg-muted-foreground/70"}`} style={{ transform: `scaleX(${r.points / top})`, ...(lit === r.id && !r.you ? { background: lookOf?.colour(r.id) } : {}) }} />
@@ -622,18 +622,18 @@ export function SlateRow({ g, w, pick, pickers, canPick, started, held, result, 
   const bug = (
     <Bug {...(canPick ? { type: "button" as const, onClick: onOpen, "aria-label": `${name}: the game` } : {})} data-slate-bug className={`absolute bottom-0 left-1/2 top-2 z-[2] flex w-16 -translate-x-1/2 flex-col items-center justify-center bg-[rgba(6,8,12,.86)] text-center [clip-path:polygon(6px_0,calc(100%-6px)_0,100%_100%,0_100%)] ${canPick ? "nd-press" : "pointer-events-none"}`}>
       {g.called ? (
-        <b className="text-[11px] font-bold uppercase tracking-[0.08em]">Postponed</b>
+        <b className="text-badge font-bold uppercase tracking-[0.08em]">Postponed</b>
       ) : held ? (
         <>
-          <b className="text-[11px] font-bold uppercase tracking-[0.08em] text-muted-foreground">Hidden</b>
-          {g.startsAt && <b className="type-num text-[14px]">{clockOf(g.startsAt)}</b>}
+          <b className="text-badge font-bold uppercase tracking-[0.08em] text-muted-foreground">Hidden</b>
+          {g.startsAt && <b className="type-num text-body-small">{clockOf(g.startsAt)}</b>}
         </>
       ) : started && w ? (
         <>
           <b className="type-num whitespace-nowrap text-[18px]">
             {w.sides[0]?.score ?? 0}-{w.sides[1]?.score ?? 0}
           </b>
-          <b className={`inline-flex items-center gap-1 whitespace-nowrap text-[11px] font-bold uppercase tracking-[0.04em] ${live ? "text-live" : ""}`}>
+          <b className={`inline-flex items-center gap-1 whitespace-nowrap text-badge font-bold uppercase tracking-[0.04em] ${live ? "text-live" : ""}`}>
             {live && <i aria-hidden className="size-1.5 flex-none animate-pulse rounded-full bg-live motion-reduce:animate-none" />}
             {final ? (result === "void" ? "Tie" : "Final") : live ? (w.clock?.display ?? "Live") : "Started"}
           </b>
@@ -641,9 +641,9 @@ export function SlateRow({ g, w, pick, pickers, canPick, started, held, result, 
       ) : (
         <>
           {/* A row to find a game by (Play, search, the team pane: `bare`): its day over its time, no network. */}
-          {bare && g.startsAt && <b className="text-[11px] font-bold uppercase tracking-[0.06em] text-muted-foreground">{bugDay(g.startsAt)}</b>}
-          <b className="type-num text-[15px]">{g.startsAt ? clockOf(g.startsAt) : "TBD"}</b>
-          {!bare && w?.network && <span className="text-[11px] font-semibold text-muted-foreground">{w.network}</span>}
+          {bare && g.startsAt && <b className="text-badge font-bold uppercase tracking-[0.06em] text-muted-foreground">{bugDay(g.startsAt)}</b>}
+          <b className="type-num text-row">{g.startsAt ? clockOf(g.startsAt) : "TBD"}</b>
+          {!bare && w?.network && <span className="text-badge font-semibold text-muted-foreground">{w.network}</span>}
         </>
       )}
     </Bug>

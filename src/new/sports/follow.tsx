@@ -23,7 +23,7 @@ export function FollowToggle({ on, onClick, label, disabled, data, named }: { on
       data-follow-toggle={data ?? ""}
       disabled={disabled}
       onClick={onClick}
-      className={`nd-press inline-flex min-h-11 min-w-[7.5rem] flex-none items-center justify-center gap-1 rounded-full px-3.5 text-[14px] font-bold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground disabled:opacity-60 ${on ? "bg-secondary text-foreground" : "outline-1 -outline-offset-1 outline-edge"}`}
+      className={`nd-press inline-flex min-h-11 min-w-[7.5rem] flex-none items-center justify-center gap-1 rounded-full px-3.5 text-body-small font-bold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground disabled:opacity-60 ${on ? "bg-secondary text-foreground" : "outline-1 -outline-offset-1 outline-edge"}`}
     >
       {on && <Check className="size-4 flex-none" strokeWidth={2.5} aria-hidden />}
       {/* `named`: says what it follows ("Follow the Cowboys"), where another Follow is on screen (the league's, on a team's

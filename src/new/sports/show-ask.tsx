@@ -58,7 +58,7 @@ export function ShowAsk() {
   return (
     <Sheet open onOpenChange={(o) => !o && ask.done("no")} title={ask.week ? `Show all of ${ask.week}?` : "Watching it live?"}>
       <div data-show-ask={ask.id} className="flex flex-col gap-2">
-        <p className="text-[15px] leading-normal text-muted-foreground">
+        <p className="text-row leading-normal text-muted-foreground">
           {/* Lane 6 part 9 (the main session's call): a week's Show covers its games still to come, each as it plays. */}
           {ask.week ? `Games still to come included, each as it plays. It counts ${ask.week} as watched in ${listOf(names)}: your points count as they play.` : <>Showing {what} counts {ask.n > 1 ? "them" : "it"} as watched in {listOf(names)}: your points count as {ask.n > 1 ? "they play" : "it plays"}.</>}
           {first ? ` Your ${first.name} ${MOVE[first.open!].noun} locks when you do.` : ""}

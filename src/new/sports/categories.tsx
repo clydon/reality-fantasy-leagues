@@ -41,8 +41,8 @@ function Strip({ cells }: { cells: { key: string; short: string; tone: "yours" |
           data-cat-tone={c.tone}
           className={`flex h-12 flex-col items-center justify-center rounded-[3px] border-t-[3px] bg-secondary px-0.5 ${c.tone === "yours" ? "border-foreground text-foreground" : c.tone === "tie" ? "border-transparent text-muted-foreground" : "border-edge text-muted-foreground"}`}
         >
-          {c.top != null && <b className="type-num text-[15px] leading-none">{c.top}</b>}
-          <span className={`whitespace-nowrap font-semibold leading-none ${c.top != null ? "mt-1 text-[11px]" : "text-[13px]"}`}>{c.short}</span>
+          {c.top != null && <b className="type-num text-row leading-none">{c.top}</b>}
+          <span className={`whitespace-nowrap font-semibold leading-none ${c.top != null ? "mt-1 text-badge" : "text-detail"}`}>{c.short}</span>
         </li>
       ))}
     </ol>
@@ -52,7 +52,7 @@ function Strip({ cells }: { cells: { key: string; short: string; tone: "yours" |
 /** The card's one tap down ("Every category"), in place. */
 function More({ open, onToggle, label }: { open: boolean; onToggle: () => void; label: string }) {
   return (
-    <button type="button" aria-expanded={open} onClick={onToggle} data-cat-more className="nd-press mt-2 flex min-h-11 w-full items-center gap-1.5 text-left text-[14px] font-semibold">
+    <button type="button" aria-expanded={open} onClick={onToggle} data-cat-more className="nd-press mt-2 flex min-h-11 w-full items-center gap-1.5 text-left text-body-small font-semibold">
       <span className="flex-1">{label}</span>
       <ChevronRight className={`size-5 flex-none text-muted-foreground transition-transform duration-200 ${open ? "rotate-90" : ""}`} aria-hidden />
     </button>
@@ -75,7 +75,7 @@ function HeadToHead({ g, v, league, words }: { g: GameView; v: CategoriesView; l
   const stats = Object.fromEntries(v.stats.map((k) => [k, statOf(league, k, v)]));
   return (
     <section data-categories="h2h" className="mx-4 mt-4 rounded-[8px] bg-card px-3.5 pb-1 pt-3">
-      <p className="text-[13px] text-muted-foreground">{`${epName(words, latest, "long")}, category by category`}</p>
+      <p className="text-detail text-muted-foreground">{`${epName(words, latest, "long")}, category by category`}</p>
       <b className="mt-0.5 block text-[18px] font-semibold leading-snug" data-cat-lead>
         {lead}
       </b>
@@ -90,7 +90,7 @@ function HeadToHead({ g, v, league, words }: { g: GameView; v: CategoriesView; l
       <More open={open} onToggle={() => setOpen((o) => !o)} label="Every category" />
       {open && (
         <div data-cat-bars className="pb-2">
-          <div className="flex justify-between pb-1 text-[13px] font-semibold text-muted-foreground">
+          <div className="flex justify-between pb-1 text-detail font-semibold text-muted-foreground">
             <span>You</span>
             <span>{them.replace(/^the /, "The ")}</span>
           </div>
@@ -107,12 +107,12 @@ function HeadToHead({ g, v, league, words }: { g: GameView; v: CategoriesView; l
               return (
                 <li key={c.stat} className="border-t border-border py-2" data-cat-row={c.stat}>
                   <div className="flex items-baseline justify-between gap-2">
-                    <b className={`type-num w-14 text-[16px] leading-none ${c.won === "us" ? "" : "text-muted-foreground"}`}>{catValue(c.us, s.rate, c.stat)}</b>
-                    <span className="min-w-0 flex-1 truncate text-center text-[13px] text-muted-foreground">
+                    <b className={`type-num w-14 text-body leading-none ${c.won === "us" ? "" : "text-muted-foreground"}`}>{catValue(c.us, s.rate, c.stat)}</b>
+                    <span className="min-w-0 flex-1 truncate text-center text-detail text-muted-foreground">
                       {s.label}
                       {lower ? " · lower wins" : ""}
                     </span>
-                    <b className={`type-num w-14 text-right text-[16px] leading-none ${c.won === "them" ? "" : "text-muted-foreground"}`}>{catValue(c.them, s.rate, c.stat)}</b>
+                    <b className={`type-num w-14 text-right text-body leading-none ${c.won === "them" ? "" : "text-muted-foreground"}`}>{catValue(c.them, s.rate, c.stat)}</b>
                   </div>
                   <div className="mt-1.5 flex h-1.5 gap-[3px]" aria-hidden>
                     <span className="flex flex-1 justify-end">
@@ -154,7 +154,7 @@ function Roto({ g, v, league }: { g: GameView; v: CategoriesView; league: string
   const order = [mine, ...rows.filter((r) => r.playerId !== me)];
   return (
     <section data-categories="roto" className="mx-4 mt-4 rounded-[8px] bg-card px-3.5 pb-1 pt-3">
-      <p className="text-[13px] text-muted-foreground">{"Roto, the season so far · your place in each category"}</p>
+      <p className="text-detail text-muted-foreground">{"Roto, the season so far · your place in each category"}</p>
       <b className="mt-0.5 block text-[18px] font-semibold leading-snug" data-cat-lead>
         {lead}
       </b>
@@ -172,7 +172,7 @@ function Roto({ g, v, league }: { g: GameView; v: CategoriesView; league: string
         <div data-cat-table className="-mx-3.5 overflow-x-auto px-3.5 pb-2">
           <table className="w-full min-w-max border-collapse text-left">
             <thead>
-              <tr className="text-[13px] text-muted-foreground">
+              <tr className="text-detail text-muted-foreground">
                 <th className="py-1 pr-2 font-semibold">Category</th>
                 {order.map((r) => (
                   <th key={r.playerId} className={`px-1.5 py-1 text-right font-semibold ${r.playerId === me ? "text-foreground underline decoration-foreground decoration-2 underline-offset-[6px]" : ""}`}>
@@ -186,13 +186,13 @@ function Roto({ g, v, league }: { g: GameView; v: CategoriesView; league: string
                 const best = Math.max(...order.map((r) => r.points[k] ?? 0));
                 return (
                   <tr key={k} className="border-t border-border" data-cat-row={k}>
-                    <th scope="row" className="py-1.5 pr-2 text-[14px] font-semibold">
+                    <th scope="row" className="py-1.5 pr-2 text-body-small font-semibold">
                       {stats[k].short}
                       {v.better[k] === "lower" && <small className="block text-[12px] font-normal text-muted-foreground">lower wins</small>}
                     </th>
                     {order.map((r) => (
                       <td key={r.playerId} className="px-1.5 py-1.5 text-right">
-                        <b className={`type-num block text-[16px] leading-none ${(r.points[k] ?? 0) === best ? "" : "font-normal text-muted-foreground"}`}>{catValue(r.values[k], stats[k].rate, k)}</b>
+                        <b className={`type-num block text-body leading-none ${(r.points[k] ?? 0) === best ? "" : "font-normal text-muted-foreground"}`}>{catValue(r.values[k], stats[k].rate, k)}</b>
                         <small className="mt-0.5 block text-[12px] leading-none text-muted-foreground">{`${pts(r.points[k] ?? 0)} ${(r.points[k] ?? 0) === 1 ? "point" : "points"}`}</small>
                       </td>
                     ))}
@@ -200,7 +200,7 @@ function Roto({ g, v, league }: { g: GameView; v: CategoriesView; league: string
                 );
               })}
               <tr className="border-t-2 border-foreground/40" data-cat-total>
-                <th scope="row" className="py-2 pr-2 text-[14px] font-bold">
+                <th scope="row" className="py-2 pr-2 text-body-small font-bold">
                   Roto points
                 </th>
                 {order.map((r) => (

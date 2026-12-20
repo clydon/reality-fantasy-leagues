@@ -92,7 +92,7 @@ export function LiveTabs({ on, onTab }: { on: "plays" | "stats"; onTab: (t: "pla
             aria-selected={t === on}
             data-live-tab={t}
             onClick={() => onTab(t)}
-            className={`nd-press type-caption h-11 flex-1 rounded-[2px] px-2.5 text-[16px] font-black italic ${t === on ? "chosen" : "text-muted-foreground"}`}
+            className={`nd-press type-caption h-11 flex-1 rounded-[2px] px-2.5 text-body font-black italic ${t === on ? "chosen" : "text-muted-foreground"}`}
           >
             {t === "plays" ? "Plays" : "Stats"}
           </button>

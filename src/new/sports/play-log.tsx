@@ -46,14 +46,14 @@ function DriveHead({ d, side, live }: { d: LogDrive; side: Side | null; live: bo
       {side && <TeamMark abbr={side.abbr} color={side.color} size="xs" />}
       <span className="type-caption text-[19px]">{side?.abbr ?? ""}</span>
       {live ? (
-        <span className="flex items-center gap-1.5 text-[14px] font-bold">
+        <span className="flex items-center gap-1.5 text-body-small font-bold">
           <span aria-hidden className="size-2 rounded-full bg-live" />
           On the field
         </span>
       ) : (
-        d.result && <span className={`text-[14px] font-bold ${good ? "text-good" : lost ? "text-live" : "text-muted-foreground"}`}>{d.result}</span>
+        d.result && <span className={`text-body-small font-bold ${good ? "text-good" : lost ? "text-live" : "text-muted-foreground"}`}>{d.result}</span>
       )}
-      <span className="ml-auto whitespace-nowrap text-[13px] text-muted-foreground">
+      <span className="ml-auto whitespace-nowrap text-detail text-muted-foreground">
         {d.plays} play{d.plays === 1 ? "" : "s"}
         {d.yards != null && ` · ${d.yards} yd${Math.abs(d.yards) === 1 ? "" : "s"}`}
         {d.secs ? ` · ${mmss(d.secs)}` : ""}
@@ -93,31 +93,31 @@ function PlayRow({ r, league, sides }: { r: LogPlay; league: string; sides: Side
         {r.icon && <span className="sr-only">{r.type}</span>}
       </span>
       <span className="min-w-0">
-        <span className="block text-[16px] font-bold leading-[1.15]">
+        <span className="block text-body font-bold leading-[1.15]">
           {r.type === "Penalty" && <Flag aria-hidden className="mr-1 inline size-3.5 align-[-1px]" />}
           {r.type}
-          {r.note && <small className={`ml-1.5 text-[13px] tracking-[.03em] ${r.noteBad ? (plate ? "text-[#c02a34]" : "text-live") : r.note === "good" ? (plate ? "text-[#0b7568]" : "text-good") : muted}`}>{r.note}</small>}
-          {r.firstDown && <small className={`ml-1.5 text-[13px] tracking-[.03em] ${plate ? "text-[#0b7568]" : "text-good"}`}>1st down</small>}
-          {plate && <span className="tag-cut ml-1.5 inline-block bg-good py-[3px] pl-[7px] pr-3 align-[2px] text-[13px] tracking-[.04em] text-good-foreground [--tag-slant:6px]">{word}</span>}
+          {r.note && <small className={`ml-1.5 text-detail tracking-[.03em] ${r.noteBad ? (plate ? "text-[#c02a34]" : "text-live") : r.note === "good" ? (plate ? "text-[#0b7568]" : "text-good") : muted}`}>{r.note}</small>}
+          {r.firstDown && <small className={`ml-1.5 text-detail tracking-[.03em] ${plate ? "text-[#0b7568]" : "text-good"}`}>1st down</small>}
+          {plate && <span className="tag-cut ml-1.5 inline-block bg-good py-[3px] pl-[7px] pr-3 align-[2px] text-detail tracking-[.04em] text-good-foreground [--tag-slant:6px]">{word}</span>}
         </span>
-        <span className={`mt-0.5 block text-[14px] leading-[1.3] ${muted}`}>
+        <span className={`mt-0.5 block text-body-small leading-[1.3] ${muted}`}>
           {r.who}
           {r.after && ` · ${r.after}`}
           {r.xp && ` · extra point ${r.xp}`}
         </span>
         {r.flag && (
-          <span className={`mt-1 flex items-start gap-1.5 text-[13px] leading-snug ${muted}`}>
+          <span className={`mt-1 flex items-start gap-1.5 text-detail leading-snug ${muted}`}>
             <Flag aria-hidden className="mt-0.5 size-3.5 flex-none" />
             {r.flag}
           </span>
         )}
       </span>
-      <span className={`whitespace-nowrap text-right text-[13px] leading-[1.35] ${muted}`}>
+      <span className={`whitespace-nowrap text-right text-detail leading-[1.35] ${muted}`}>
         {plate ? (
           <Score r={r} sides={sides} />
         ) : (
           <>
-            {r.dd && <b className="block text-[14px] font-bold text-foreground">{r.dd}</b>}
+            {r.dd && <b className="block text-body-small font-bold text-foreground">{r.dd}</b>}
             {whenOf(league, r.play)}
           </>
         )}
@@ -135,7 +135,7 @@ const Rows = memo(function Rows({ drives, league, sides, scoresOnly, live }: { d
   const newest = [...drives].reverse();
   if (scoresOnly) {
     const scores = newest.flatMap((d) => [...d.rows].reverse()).filter((r): r is LogPlay => r.kind === "play" && !!r.scored);
-    if (!scores.length) return <p className="mx-4 mt-3 text-[14px] leading-snug text-muted-foreground">No score yet.</p>;
+    if (!scores.length) return <p className="mx-4 mt-3 text-body-small leading-snug text-muted-foreground">No score yet.</p>;
     return (
       <ol className="mt-1">
         {scores.map((r) => (

@@ -188,7 +188,7 @@ export function StakeHead({ m }: { m: Matchup }) {
   };
   if (!m.mine.length) return null;
   return (
-    <div data-stake-head={m.event} className="flex min-h-11 items-center gap-2.5 border-b border-border bg-foreground/[0.06] px-3.5 py-1.5 text-[14px]">
+    <div data-stake-head={m.event} className="flex min-h-11 items-center gap-2.5 border-b border-border bg-foreground/[0.06] px-3.5 py-1.5 text-body-small">
       <Gamepad2 className="size-[18px] flex-none" aria-hidden />
       <span className="min-w-0 flex-1 leading-snug">
         <span className="text-muted-foreground">You&rsquo;re playing </span>
@@ -255,7 +255,7 @@ function MatchupHead({ m, league, final, held = false }: { m: Matchup; league: s
         </span>
       )}
       <b className="type-head min-w-0 flex-1 truncate">{m.title}</b>
-      {final ?? <small className={`flex-none text-[13px] ${m.live ? "font-semibold text-foreground" : "text-muted-foreground"}`}>
+      {final ?? <small className={`flex-none text-detail ${m.live ? "font-semibold text-foreground" : "text-muted-foreground"}`}>
         {m.live ? (
           <span className="inline-flex items-center gap-1.5">
             <i aria-hidden className="size-[7px] rounded-full bg-live" />
@@ -296,7 +296,7 @@ function GameRow({ r, name, meId, faces, couch, now, matchup = false, so = null,
       second={
         <>
           {alone ? (
-            <small className="flex-none text-[13px] font-semibold text-muted-foreground">{bots ? `You and ${bots === 1 ? "a computer player" : `${bots} computer players`} ·` : "Just you ·"}</small>
+            <small className="flex-none text-detail font-semibold text-muted-foreground">{bots ? `You and ${bots === 1 ? "a computer player" : `${bots} computer players`} ·` : "Just you ·"}</small>
           ) : (
             faces && faces.length > 0 && <People faces={faces.map((f) => ({ id: f.userId, name: f.name }))} you={{ id: meId, in: true }} />
           )}
@@ -304,7 +304,7 @@ function GameRow({ r, name, meId, faces, couch, now, matchup = false, so = null,
           {r.move ? (
             // The move in ink (the strip is its yellow: the One Chyron Rule), its time after it, in chyron-line only inside a day
             // (DESIGN.md, Up next: "Under 24 hours the time is in chyron-line in the list").
-            <small className="min-w-0 truncate text-[13px] font-semibold text-foreground">
+            <small className="min-w-0 truncate text-detail font-semibold text-foreground">
               {/* A week's picks short, its count kept beside a time ("Pick 3 more · Wed 1:00 PM": lane 6 part 12). */}
               {moveWords(r.move.text)}
               {by && <span className={soon ? "text-chyron-line" : "font-normal text-muted-foreground"}>{` · ${dayOf(by)} ${clockOf(by)}`}</span>}
@@ -312,7 +312,7 @@ function GameRow({ r, name, meId, faces, couch, now, matchup = false, so = null,
           ) : (
             // A game's own words where it has them (lib/sports/game-glance.ts: "Your pick: Eagles · score held", "Tied 2nd · 1 point
             // behind Jordan"), else its time.
-            <small className={`min-w-0 truncate text-[13px] ${live || so ? "font-semibold text-foreground" : "text-muted-foreground"}`}>
+            <small className={`min-w-0 truncate text-detail ${live || so ? "font-semibold text-foreground" : "text-muted-foreground"}`}>
               {so ?? when}
             </small>
           )}
@@ -462,7 +462,7 @@ export function MatchupList({ league, lnow }: { league: string; lnow: LeagueNow 
           <SportsLabel
             aside={
               earlier > 0 ? (
-                <button type="button" data-your-games-all-results onClick={() => picks.showWith({ to: "results" })} className="nd-press -my-2 flex h-11 items-center gap-0.5 text-[14px] font-semibold text-muted-foreground focus-visible:outline-2 focus-visible:outline-foreground">
+                <button type="button" data-your-games-all-results onClick={() => picks.showWith({ to: "results" })} className="nd-press -my-2 flex h-11 items-center gap-0.5 text-body-small font-semibold text-muted-foreground focus-visible:outline-2 focus-visible:outline-foreground">
                   All results <ChevronRight className="size-4" aria-hidden />
                 </button>
               ) : null

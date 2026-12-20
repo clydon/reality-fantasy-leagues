@@ -154,7 +154,7 @@ export function StatsPanel(p: StatsPanelProps) {
           {[a, h].map((s, i) => (
             <span key={s.id} className={`flex items-center gap-1.5 ${i ? "flex-row-reverse" : ""}`}>
               <TeamMark abbr={s.abbreviation} color={s.color} size="xs" team={`team:${p.league}:${s.id}`} />
-              <b className="type-caption text-[14px] text-muted-foreground">{s.short}</b>
+              <b className="type-caption text-body-small text-muted-foreground">{s.short}</b>
             </span>
           ))}
         </div>
@@ -228,7 +228,7 @@ export function StatsPanel(p: StatsPanelProps) {
                 <TeamMark abbr={s.abbreviation} color={s.color} size="xs" team={`team:${p.league}:${s.id}`} />
                 {/* The name over "players": a long name ("Commanders") keeps its door whole at 390. */}
                 <span className="min-w-0 flex-1 leading-tight">
-                  <b className="block truncate text-[15px] font-bold">{s.short}</b>
+                  <b className="block truncate text-row font-bold">{s.short}</b>
                   <span className="block text-[12.5px] text-muted-foreground">players</span>
                 </span>
                 <ChevronRight className="size-4 flex-none text-muted-foreground" aria-hidden />
@@ -248,16 +248,16 @@ const SEVERE = (code: string) => code === "O" || code === "IR" || code === "PUP"
 function PlayerRow({ p }: { p: MatchupPlayer }) {
   return (
     <li data-team-player={p.id} className="flex min-h-14 items-center gap-3 border-b border-border py-2">
-      <Face src={p.photo} name={p.name} className="size-10 flex-none rounded-full bg-secondary object-cover object-top text-[15px]" />
+      <Face src={p.photo} name={p.name} className="size-10 flex-none rounded-full bg-secondary object-cover object-top text-row" />
       <span className="min-w-0 flex-1">
-        <b className="block truncate text-[15px] font-semibold">
+        <b className="block truncate text-row font-semibold">
           {surname(p.name)}
           {p.jersey ? <span className="type-num ml-1 font-normal text-muted-foreground">#{p.jersey}</span> : null}
         </b>
         <span className="block text-detail text-muted-foreground">{p.position ?? ""}</span>
       </span>
       {p.code && (
-        <span className={`type-caption flex-none rounded-[2px] px-1.5 py-0.5 text-[11px] ${SEVERE(p.code) ? "bg-live text-live-foreground" : "bg-quiet-tag text-quiet-tag-foreground"}`}>{STATUS[p.code] ?? p.status ?? p.code}</span>
+        <span className={`type-caption flex-none rounded-[2px] px-1.5 py-0.5 text-badge ${SEVERE(p.code) ? "bg-live text-live-foreground" : "bg-quiet-tag text-quiet-tag-foreground"}`}>{STATUS[p.code] ?? p.status ?? p.code}</span>
       )}
     </li>
   );

@@ -35,7 +35,7 @@ function CallPageBody({ c, call, couchId, onBack }: { c: JoinGame; call: NonNull
       {held ? (
         <div data-call-held className="mx-4 mt-5 rounded-[10px] bg-card p-4 outline-1 -outline-offset-1 outline-edge">
           <p className="type-head">{call.text}</p>
-          <p className="mt-2 text-[14px] leading-snug text-muted-foreground">How it went is hidden until you&rsquo;re there in the watch along.</p>
+          <p className="mt-2 text-body-small leading-snug text-muted-foreground">How it went is hidden until you&rsquo;re there in the watch along.</p>
         </div>
       ) : (
         <div className="mx-4 mt-5">
@@ -53,7 +53,7 @@ function CallFrame({ onBack, kicker, title, children }: { onBack: () => void; ki
   return (
     <div data-call-page className="pb-10">
       <div className="flex h-14 items-center px-2.5">
-        <button type="button" onClick={onBack} data-game-back className="nd-press flex h-11 items-center gap-0.5 rounded-[3px] pl-1 pr-2 text-[15px] font-semibold">
+        <button type="button" onClick={onBack} data-game-back className="nd-press flex h-11 items-center gap-0.5 rounded-[3px] pl-1 pr-2 text-row font-semibold">
           <ChevronLeft className="size-5" aria-hidden />
           Back
         </button>
@@ -62,7 +62,7 @@ function CallFrame({ onBack, kicker, title, children }: { onBack: () => void; ki
         <p className="type-kicker text-muted-foreground">{kicker}</p>
         <h1 className="type-caption mt-1 text-[40px] leading-[0.95]">{title}</h1>
       </header>
-      {children ?? <p className="mx-4 mt-6 text-[15px] leading-snug text-muted-foreground">It goes in the game&rsquo;s chat in a few seconds, as a card everyone answers there.</p>}
+      {children ?? <p className="mx-4 mt-6 text-row leading-snug text-muted-foreground">It goes in the game&rsquo;s chat in a few seconds, as a card everyone answers there.</p>}
     </div>
   );
 }

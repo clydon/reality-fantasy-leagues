@@ -79,7 +79,7 @@ function GameCardOf({ league, event, onShown }: { league: string; event: string;
               await showScore(event, league);
               onShown();
             }}
-            className="nd-press -my-1 inline-flex h-11 items-center gap-1.5 rounded-[3px] px-3 text-[14px] font-semibold outline-1 -outline-offset-1 outline-edge disabled:opacity-60"
+            className="nd-press -my-1 inline-flex h-11 items-center gap-1.5 rounded-[3px] px-3 text-body-small font-semibold outline-1 -outline-offset-1 outline-edge disabled:opacity-60"
           >
             <Eye className="size-4" aria-hidden /> {showing ? "Showing…" : "Show the score"}
           </button>
@@ -160,7 +160,7 @@ function PicksOf({ seasonId, leagueId, league, event, q, refetch, part }: { seas
         <section data-sport-result className="mx-4 mt-5 flex items-center gap-3 rounded-[8px] bg-secondary p-3.5">
           <b className={`type-num text-[30px] ${youRight ? "text-good" : "text-muted-foreground"}`}>{youRight ? `+${q.points}` : "0"}</b>
           <span className="min-w-0">
-            <b className="block text-[16px]">
+            <b className="block text-body">
               {winner ? `${winner.short} won ${Math.max(...sides.map((s) => score(s.id)))}–${Math.min(...sides.map((s) => score(s.id)))}` : `It was ${options.find((o) => right.includes(o.value))?.label ?? right[0]}`}
               {mine ? (youRight ? ": you called it" : `: you had ${options.find((o) => o.value === mine)?.label ?? mine}`) : ""}
             </b>
@@ -174,7 +174,7 @@ function PicksOf({ seasonId, leagueId, league, event, q, refetch, part }: { seas
         <section data-sport-held className="mx-4 mt-5 flex items-center gap-3 rounded-[8px] bg-card p-3.5">
           <Eye className="size-5 text-muted-foreground" aria-hidden />
           <span>
-            <b className="block text-[16px]">How it went is hidden</b>
+            <b className="block text-body">How it went is hidden</b>
             <small className="mt-0.5 block text-[13.5px] text-muted-foreground">Watch along from where you are, or show the score on the game&rsquo;s card</small>
           </span>
         </section>
@@ -182,7 +182,7 @@ function PicksOf({ seasonId, leagueId, league, event, q, refetch, part }: { seas
       {picks && <section data-sport-picks className="mx-4 mt-6">
         <div className="flex items-baseline justify-between">
           <h2 className="type-label text-muted-foreground">{open ? "Your pick" : "The couch's picks"}</h2>
-          <span className="inline-flex items-center gap-1 text-[13px] font-semibold text-muted-foreground">
+          <span className="inline-flex items-center gap-1 text-detail font-semibold text-muted-foreground">
             {open ? (closes ? `Change it until ${closes}` : "Change it until it starts") : right ? null : (
               <>
                 <Lock className="size-[13px]" aria-hidden />
@@ -209,21 +209,21 @@ function PicksOf({ seasonId, leagueId, league, event, q, refetch, part }: { seas
                   won ? "outline-2 -outline-offset-2 outline-good" : on ? "outline-2 -outline-offset-2 outline-foreground" : "outline-1 -outline-offset-1 outline-edge"
                 } ${right && !won ? "opacity-60" : ""}`}
               >
-                {on && <span className="absolute -top-[9px] left-2.5 rounded-[3px] bg-foreground px-1.5 py-px text-[11px] font-extrabold tracking-[.04em] text-background">YOU</span>}
+                {on && <span className="absolute -top-[9px] left-2.5 rounded-[3px] bg-foreground px-1.5 py-px text-badge font-extrabold tracking-[.04em] text-background">YOU</span>}
                 <span className="flex items-center gap-2">
                   {o.side && <TeamMark abbr={o.side.abbr} color={o.side.color} size="sm" team={`team:${league}:${o.side.id}`} />}
-                  <b className="min-w-0 flex-1 truncate text-[16px] font-bold">{o.label}</b>
+                  <b className="min-w-0 flex-1 truncate text-body font-bold">{o.label}</b>
                   {won && <Check className="size-5 flex-none text-good" aria-label="What happened" />}
                 </span>
                 <span className="flex flex-wrap gap-1.5">
                   {faces.map((p) => (
-                    <span key={`${p.userId}-${p.name}`} className="inline-flex items-center gap-1 text-[13px] font-semibold">
+                    <span key={`${p.userId}-${p.name}`} className="inline-flex items-center gap-1 text-detail font-semibold">
                       <Avatar id={p.userId ?? p.name} name={p.name} size={20} />
                       {p.you ? "You" : p.name}
                     </span>
                   ))}
                 </span>
-                <span className="mt-auto text-[13px] text-muted-foreground">
+                <span className="mt-auto text-detail text-muted-foreground">
                   {open ? (on ? "Your pick: tap again to take it back" : "Tap to pick") : `${faces.length} ${faces.length === 1 ? "pick" : "picks"}`}
                 </span>
               </button>

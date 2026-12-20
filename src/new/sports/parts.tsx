@@ -35,7 +35,7 @@ function TeamMarkOrPicture({ team, size = "md", className = "", ...rest }: Param
 }
 
 function OwnMark({ abbr, color, size = "md", className = "" }: { abbr: string | null | undefined; color: string | null | undefined; size?: "xs" | "sm" | "md" | "lg"; className?: string }) {
-  const s = size === "xs" ? "size-[26px] rounded-[3px] text-[11px] !shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--foreground)_32%,transparent)]" : size === "sm" ? "size-[30px] rounded-[4px] text-[11px]" : size === "lg" ? "size-16 rounded-[10px] text-[22px]" : "size-10 rounded-[6px] text-[14px]";
+  const s = size === "xs" ? "size-[26px] rounded-[3px] text-badge !shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--foreground)_32%,transparent)]" : size === "sm" ? "size-[30px] rounded-[4px] text-badge" : size === "lg" ? "size-16 rounded-[10px] text-[22px]" : "size-10 rounded-[6px] text-body-small";
   return (
     <span
       aria-hidden
@@ -60,7 +60,7 @@ export function TeamPlate({ league, id, name, abbr, color, sub, action }: { leag
       <TeamMark abbr={abbr ?? name.slice(0, 3)} color={color} size="md" team={teamKeyOf(league, id)} />
       <span className="min-w-0 flex-1">
         <h2 className="type-caption truncate text-[26px] leading-none text-white [text-shadow:0_1px_2px_rgba(0,0,0,.5)]">{name}</h2>
-        {sub && <span className="type-num mt-1 block truncate text-[13px] text-white/75">{sub}</span>}
+        {sub && <span className="type-num mt-1 block truncate text-detail text-white/75">{sub}</span>}
       </span>
       {action}
     </div>
@@ -93,8 +93,8 @@ export function MoreAction({ title, line, onClick, data }: { title: string; line
       onClick={onClick}
       className="nd-press mt-2 flex min-h-14 w-full flex-col items-start justify-center gap-[3px] rounded-[4px] px-3.5 py-2 text-left outline-1 -outline-offset-1 outline-edge"
     >
-      <span className="text-[15px] font-bold">{title}</span>
-      <span className="text-[13px] text-muted-foreground">{line}</span>
+      <span className="text-row font-bold">{title}</span>
+      <span className="text-detail text-muted-foreground">{line}</span>
     </button>
   );
 }
@@ -115,8 +115,8 @@ export function OpenRow({ title, line, onClick, data, start }: { title: ReactNod
     <button type="button" data-open-row={data ?? ""} onClick={onClick} className="nd-press flex min-h-[60px] w-full items-center gap-3 border-b border-border py-2 text-left">
       {start}
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-[16px] font-semibold">{title}</span>
-        {line && <span className="mt-[3px] block truncate text-[13px] text-muted-foreground">{line}</span>}
+        <span className="block truncate text-body font-semibold">{title}</span>
+        {line && <span className="mt-[3px] block truncate text-detail text-muted-foreground">{line}</span>}
       </span>
       <ChevronRight className="size-4 flex-none text-muted-foreground" aria-hidden />
     </button>
@@ -142,17 +142,17 @@ export function GameRow({ g, league, onClick }: { g: TeamGame; league: string; o
     <div className="flex items-center border-b border-border" data-game-row={g.id}>
       <button type="button" onClick={onClick} className="nd-press flex min-h-[58px] min-w-0 flex-1 items-center gap-2.5 py-1.5 text-left">
         <span className="flex w-[84px] flex-none flex-col gap-0.5">
-          <span className="text-[13px] font-bold">{g.at ? dayOf(g.at) : "To be set"}</span>
+          <span className="text-detail font-bold">{g.at ? dayOf(g.at) : "To be set"}</span>
           <span className="text-[12px] text-muted-foreground">{s.started && !s.open ? s.when : s.started ? s.when : g.at ? clockOf(g.at) : ""}</span>
         </span>
         <TeamMark abbr={g.opponent?.abbreviation ?? g.opponent?.short.slice(0, 3)} color={g.opponent?.color} size="sm" team={g.opponent && teamKeyOf(league, g.opponent.id)} />
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-[16px] font-semibold">
+          <span className="block truncate text-body font-semibold">
             {g.home === false ? "at" : "vs"} {g.opponent?.short ?? "To be decided"}
           </span>
-          {g.note && <span className="mt-0.5 block truncate text-[13px] text-muted-foreground">{g.note}</span>}
+          {g.note && <span className="mt-0.5 block truncate text-detail text-muted-foreground">{g.note}</span>}
         </span>
-        {result && <span className={`flex-none text-[13px] font-bold tabular-nums ${g.result === "W" ? "text-(--nd-good)" : "text-muted-foreground"}`}>{result}</span>}
+        {result && <span className={`flex-none text-detail font-bold tabular-nums ${g.result === "W" ? "text-(--nd-good)" : "text-muted-foreground"}`}>{result}</span>}
       </button>
       {s.started && !s.open && <ShowScore id={g.id} league={league} className="ml-2" />}
     </div>
@@ -179,14 +179,14 @@ export function WeekRow({ g, onClick, showLeague }: { g: WeekRowGame; onClick: (
           <TeamMark abbr={b.abbreviation ?? b.short.slice(0, 3)} color={b.color} size="sm" team={teamKeyOf(g.league, b.id)} />
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-[15px] font-semibold">
+          <span className="block truncate text-row font-semibold">
             {a.short} at {b.short}
           </span>
           <span className="mt-0.5 block truncate text-[12.5px] text-muted-foreground">
             {[showLeague ? g.leagueName : null, s.started ? s.when : g.at ? clockOf(g.at) : "Time to be set", g.note].filter(Boolean).join(" · ")}
           </span>
         </span>
-        {score && <span className="flex-none text-[13px] font-bold tabular-nums">{score}</span>}
+        {score && <span className="flex-none text-detail font-bold tabular-nums">{score}</span>}
       </button>
       {s.started && !s.open && <ShowScore id={g.id} league={g.league} name={`${a.short} at ${b.short}`} className="ml-2" />}
     </div>

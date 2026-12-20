@@ -65,7 +65,7 @@ function QuietRow({ title, line, onClick, data }: { title: string; line: string;
     <button type="button" data-matchup-quiet={data} onClick={onClick} className="nd-press flex min-h-[56px] w-full items-center gap-3 border-b border-border px-4 py-2 text-left">
       <Play className="size-5 flex-none text-muted-foreground" aria-hidden />
       <span className="min-w-0 flex-1">
-        <b className="block text-[16px] font-semibold">{title}</b>
+        <b className="block text-body font-semibold">{title}</b>
         <span className="block truncate text-body-small text-muted-foreground">{line}</span>
       </span>
       <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />

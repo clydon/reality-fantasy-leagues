@@ -11,7 +11,7 @@ function Player({ p, right }: { p: Leader | null; right?: boolean }) {
   if (!p) return <span className={`text-detail text-muted-foreground ${right ? "text-right" : ""}`}>–</span>;
   return (
     <span data-leader={p.id} className={`flex min-w-0 items-start gap-2 ${right ? "flex-row-reverse text-right" : ""}`}>
-      <Face src={p.photo} name={p.name} className="size-10 flex-none rounded-[3px] bg-secondary object-cover object-top text-[15px]" />
+      <Face src={p.photo} name={p.name} className="size-10 flex-none rounded-[3px] bg-secondary object-cover object-top text-row" />
       <span className="min-w-0">
         <b className="block truncate text-body-small font-semibold">
           {p.name}

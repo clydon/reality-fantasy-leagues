@@ -37,7 +37,7 @@ export function MatchupPanel({ league, event, away, home, id, shown, onShow }: {
       {q.isPending ? (
         <div aria-busy className="h-[232px] animate-pulse rounded-[3px] bg-foreground/[0.05]" />
       ) : !q.data ? (
-        <button type="button" data-matchup-retry onClick={() => void q.refetch()} className="nd-press flex h-11 w-full items-center justify-center rounded-[3px] text-[14px] font-semibold outline-1 -outline-offset-1 outline-edge">
+        <button type="button" data-matchup-retry onClick={() => void q.refetch()} className="nd-press flex h-11 w-full items-center justify-center rounded-[3px] text-body-small font-semibold outline-1 -outline-offset-1 outline-edge">
           Couldn&rsquo;t load the matchup · Try again
         </button>
       ) : (
@@ -70,8 +70,8 @@ export function MatchupFold({ league, g }: { league: string; g: WeekGame }) {
         className="nd-press flex min-h-12 w-full items-center justify-between gap-2 rounded-[3px] pl-2 pr-1 text-left"
       >
         <span className="min-w-0">
-          <b className="block text-[15px] font-semibold">Matchup</b>
-          <small className="block truncate text-[13px] text-muted-foreground">The odds, records, last games, who&rsquo;s hurt</small>
+          <b className="block text-row font-semibold">Matchup</b>
+          <small className="block truncate text-detail text-muted-foreground">The odds, records, last games, who&rsquo;s hurt</small>
         </span>
         <ChevronDown className={`size-5 flex-none transition-transform duration-200 motion-reduce:transition-none ${open ? "rotate-180" : ""}`} aria-hidden />
       </button>
@@ -89,7 +89,7 @@ function Body({ m, league, away, home, shown, onShow }: { m: PickMatchup; league
   const total = line?.total != null ? `total ${line.total}` : null;
   const where = (s: MatchupSide) => s.where?.record ?? "–";
   return (
-    <div className="text-[13px]">
+    <div className="text-detail">
       <p data-matchup-line className="mb-2 flex flex-wrap items-center justify-center gap-x-1.5 gap-y-1 text-center">
         <span className="text-muted-foreground">The odds</span>
         {fav && mark(fav)}
@@ -112,7 +112,7 @@ function Body({ m, league, away, home, shown, onShow }: { m: PickMatchup; league
       ) : (
         <div data-matchup-held className="flex items-center justify-between gap-3 rounded-[3px] bg-foreground/[0.05] px-3 py-2">
           <span className="text-muted-foreground">Records and results are hidden</span>
-          <button type="button" data-matchup-show onClick={onShow} className="nd-press inline-flex h-11 flex-none items-center rounded-[3px] px-3 text-[13px] font-semibold outline-1 -outline-offset-1 outline-edge">
+          <button type="button" data-matchup-show onClick={onShow} className="nd-press inline-flex h-11 flex-none items-center rounded-[3px] px-3 text-detail font-semibold outline-1 -outline-offset-1 outline-edge">
             Show records
           </button>
         </div>
@@ -137,9 +137,9 @@ function Compare({ label, a, b, win }: { label: string; a: string; b: string; wi
   const tone = (i: 0 | 1) => (win === null ? "text-foreground" : win === i ? "font-semibold text-foreground" : "text-muted-foreground");
   return (
     <>
-      <span className={`type-num text-right text-[15px] tabular-nums ${tone(0)}`}>{a}</span>
+      <span className={`type-num text-right text-row tabular-nums ${tone(0)}`}>{a}</span>
       <span className="text-center text-[12px] text-muted-foreground">{label}</span>
-      <span className={`type-num text-[15px] tabular-nums ${tone(1)}`}>{b}</span>
+      <span className={`type-num text-row tabular-nums ${tone(1)}`}>{b}</span>
     </>
   );
 }
@@ -204,7 +204,7 @@ function Hurt({ a, b, sides, league }: { a: MatchupSide; b: MatchupSide; sides: 
     <div key={side.id} className="min-w-0">
       <p className="mb-1.5 flex items-center gap-1.5">
         <TeamMark abbr={side.abbreviation} color={side.color} size="xs" team={`team:${league}:${side.id}`} />
-        <b className="text-[15px] font-bold">{side.short}</b>
+        <b className="text-row font-bold">{side.short}</b>
         {s.rosterKnown && !s.hurt.length && <span className="text-muted-foreground">· nobody listed</span>}
         {!s.rosterKnown && <span className="text-muted-foreground">· not listed</span>}
       </p>
@@ -225,7 +225,7 @@ function Hurt({ a, b, sides, league }: { a: MatchupSide; b: MatchupSide; sides: 
         {team(b, sides[1])}
       </div>
       {more && (
-        <button type="button" data-matchup-hurt-more onClick={() => setAll((x) => !x)} className="nd-press mx-auto flex min-h-11 items-center gap-1 px-2 text-[13px] font-semibold">
+        <button type="button" data-matchup-hurt-more onClick={() => setAll((x) => !x)} className="nd-press mx-auto flex min-h-11 items-center gap-1 px-2 text-detail font-semibold">
           {all ? "Fewer" : `${a.hurt.length + b.hurt.length - Math.min(a.hurt.length, HURT_SHOWN) - Math.min(b.hurt.length, HURT_SHOWN)} more`}
           <ChevronDown className={`size-3.5 transition-transform duration-200 motion-reduce:transition-none ${all ? "rotate-180" : ""}`} aria-hidden />
         </button>

@@ -243,9 +243,9 @@ export function RaceChart({ race, caption, unit, top, floor: lo = 0, xLabels, li
                     <Avatar id={l.id} name={l.name} size={20} />
                   </span>
                 ))}
-                {faces.length > 3 && <span className="ml-0.5 text-[11px] font-semibold text-muted-foreground">+{faces.length - 3}</span>}
+                {faces.length > 3 && <span className="ml-0.5 text-badge font-semibold text-muted-foreground">+{faces.length - 3}</span>}
               </span>
-              <b className={`type-num leading-none ${isYou ? "text-[17px] text-white" : isLit ? "text-[15px] text-foreground" : "text-[15px] text-muted-foreground"}`}>{num(t)}</b>
+              <b className={`type-num leading-none ${isYou ? "text-[17px] text-white" : isLit ? "text-row text-foreground" : "text-row text-muted-foreground"}`}>{num(t)}</b>
             </button>
           );
         })}

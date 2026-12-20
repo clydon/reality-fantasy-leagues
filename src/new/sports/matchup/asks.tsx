@@ -73,7 +73,7 @@ function AnswerLabel({ a, value, label, sides, number, sub, team, letters = true
         )}
         <span className="min-w-0">
           <span className="flex min-w-0 items-baseline gap-1">
-            <span className="type-caption truncate text-[16px] leading-none">{label}</span>
+            <span className="type-caption truncate text-body leading-none">{label}</span>
             {x?.jersey ? <span className="flex-none text-detail leading-none text-muted-foreground tabular-nums">#{x.jersey}</span> : null}
           </span>
           {/* Their team (its letters; the ring is its colour) and the number that matters now (the cold read: which team?). */}
@@ -244,11 +244,11 @@ function AskRow({ a, g, league, event, moment, held, couchId, meId, proj, player
     <div data-ask-row={a.id} data-ask-mine={mine ?? undefined} className="pb-7 pt-6">
       <div className="flex min-h-9 items-center gap-2">
         <span className="min-w-0 flex-1">
-          <b data-ask-question className="block text-[16px] font-semibold leading-tight">{a.ask}</b>
+          <b data-ask-question className="block text-body font-semibold leading-tight">{a.ask}</b>
           {projLine && <span data-ask-projected className="mt-1 block text-body-small text-muted-foreground tabular-nums">{projLine}</span>}
         </span>
         {open && mine ? (
-          <button type="button" data-ask-takeback onClick={() => void answer(null)} disabled={saving} className="nd-press relative inline-flex h-8 flex-none items-center rounded-[2px] px-2.5 text-[14px] font-bold italic tracking-[0.03em] outline-1 -outline-offset-1 outline-edge after:absolute after:-inset-1.5 disabled:opacity-50">
+          <button type="button" data-ask-takeback onClick={() => void answer(null)} disabled={saving} className="nd-press relative inline-flex h-8 flex-none items-center rounded-[2px] px-2.5 text-body-small font-bold italic tracking-[0.03em] outline-1 -outline-offset-1 outline-edge after:absolute after:-inset-1.5 disabled:opacity-50">
             Take back
           </button>
         ) : you ? (

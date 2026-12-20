@@ -70,7 +70,7 @@ type Tab = "open" | "locked" | "final" | "right";
  *  hero). */
 function YourTab({ tab, away }: { tab: Tab; away: boolean }) {
   return (
-    <span data-matchup-yours={tab} className={`pt-tab-out pointer-events-none absolute top-[3px] z-[2] inline-flex items-center gap-1 whitespace-nowrap bg-background px-2 text-[11px] font-bold uppercase leading-[18px] tracking-[0.08em] text-foreground ${away ? "right-1" : "left-3"}`}>
+    <span data-matchup-yours={tab} className={`pt-tab-out pointer-events-none absolute top-[3px] z-[2] inline-flex items-center gap-1 whitespace-nowrap bg-background px-2 text-badge font-bold uppercase leading-[18px] tracking-[0.08em] text-foreground ${away ? "right-1" : "left-3"}`}>
       {tab === "locked" && <Lock aria-hidden className="size-2.5 stroke-[3]" />}
       {tab === "right" && <Check aria-label="Right" className="size-3 stroke-[3.5] text-good" />}
       Your pick
@@ -112,7 +112,7 @@ function Side({ t, side, league, faces, recordShown, state, mine, ball, busy, ta
           {t.name}
           {state === "won" && <Check className="ml-1 inline size-6 -translate-y-0.5 stroke-[3.5] text-white" aria-label="Won" />}
         </span>
-        <span className="mt-1.5 h-4 text-[13px] font-semibold tabular-nums text-white/75">
+        <span className="mt-1.5 h-4 text-detail font-semibold tabular-nums text-white/75">
           {recordShown && t.record ? <span className="motion-safe:animate-[nd-fade-in_300ms_ease-out_both]">{recordWords(t.record, league)}</span> : null}
         </span>
       </span>
@@ -162,9 +162,9 @@ function Middle({ g, league, moment, held }: { g: MatchupGame; league: string; m
   if (moment === "pre" || held)
     return (
       <span data-matchup-when={held ? "held" : "pre"} className={`flex flex-col items-center gap-0.5 text-center ${frame}`}>
-        <b className="text-[11px] font-bold uppercase tracking-[0.12em] text-muted-foreground">{held ? "Started" : g.at ? dayOf(g.at) : "Time to be set"}</b>
+        <b className="text-badge font-bold uppercase tracking-[0.12em] text-muted-foreground">{held ? "Started" : g.at ? dayOf(g.at) : "Time to be set"}</b>
         {g.at && <b className="type-num text-[22px]">{clockOf(g.at)}</b>}
-        {!held && g.network && <span className="text-[11px] font-semibold text-muted-foreground">{g.network}</span>}
+        {!held && g.network && <span className="text-badge font-semibold text-muted-foreground">{g.network}</span>}
       </span>
     );
   const [a, h] = g.sides;
@@ -216,7 +216,7 @@ export function Where({ names, saving, onTakeBack }: { names: string[]; saving: 
           </>
         )}
       </span>
-      <button type="button" data-matchup-takeback onClick={onTakeBack} disabled={saving} className="nd-press relative inline-flex h-8 flex-none items-center rounded-[2px] px-2.5 text-[14px] font-bold tracking-[0.03em] outline-1 -outline-offset-1 outline-edge after:absolute after:-inset-1.5 disabled:opacity-50">
+      <button type="button" data-matchup-takeback onClick={onTakeBack} disabled={saving} className="nd-press relative inline-flex h-8 flex-none items-center rounded-[2px] px-2.5 text-body-small font-bold tracking-[0.03em] outline-1 -outline-offset-1 outline-edge after:absolute after:-inset-1.5 disabled:opacity-50">
         Take back
       </button>
     </div>
