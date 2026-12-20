@@ -59,7 +59,7 @@ function Held({ on, league, ids, children }: { on: boolean; league: string; ids:
 }
 
 /** The live dot goes only beside words that say a game is on, never beside a tally (red reads as a loss: the main session). */
-const ON_WORDS = /under way|on now|winning|losing|^tied at| up d+$/i;
+const ON_WORDS = /under way|on now|winning|losing|^tied at| up \d+$/i;
 
 function LeagueRows({ league, art }: { league: string; art: string | null }) {
   // Asked once the page is on screen (ui/loaded.tsx): the league's results are the hub's slowest read, and these rows sit under the
