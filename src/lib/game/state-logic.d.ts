@@ -1683,6 +1683,9 @@ export interface MatchupView {
   next: MatchupGame | null;
   last: (MatchupGame & { points: number | null; against: number | null; result: "win" | "loss" | "tie" | null }) | null;
   playoffs: { from: number; rounds: number; teams: number; seeds: string[] | null; bracket: { episode: number; played: boolean; games: MatchupRound["games"] }[]; champion: string | null } | null;
+  /** Lane 2: the seat's regular season week by week (its opponent, a bye or the median; once played, both sides' points and the
+   *  result), as far as this copy has it. */
+  schedule: { episode: number; opponent: string | null; stand: "median" | "bye" | null; played: boolean; points: number | null; against: number | null; result: "win" | "loss" | "tie" | null }[];
 }
 
 /** A11 part 5: a team of players as it stands (TeamLogic.standings): its points (summed or the mean, episode by episode, of its

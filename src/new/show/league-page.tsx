@@ -1829,18 +1829,21 @@ function MatchupTab(p: LeagueProps & { gl: GlanceM }) {
     ) : (
       <span className="flex min-h-9 items-center text-[12.5px] text-muted-foreground">No one left to start</span>
     );
-  const result = l?.result === "win" ? "You won it" : l?.result === "loss" ? "You lost it" : l?.result === "tie" ? "A tie" : "";
+  // The week in words, in the ink (lane 2, l2-shape.md §D: "You lost it" in grey was the page's quietest thing).
+  const gap = me && them ? num(Math.abs(me.total - them.total)) : "";
+  const result = l?.result === "win" ? `You won by ${gap}` : l?.result === "loss" ? `${them?.person.first ?? "They"} won by ${gap}` : l?.result === "tie" ? "Tied" : "";
+  const benchLine = (r: typeof me) => (r && r.bench.some((x) => x.pts !== 0) ? `${benchWords(r.bench, (id) => firstName(castOf(id)?.name))} on the bench` : null);
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
       {l && me && them ? (
         <section data-results="matchup" className="rounded-[14px] bg-card p-3.5">
-          <EpHead show={show} ep={l.episode} eps={[l.episode]} onStep={() => {}} title={`${epName(show.words, l.episode, "short")}: you vs ${them.person.first}`} />
+          <EpHead show={show} ep={l.episode} eps={[l.episode]} onStep={() => {}} title={`${epName(show.words, l.episode, "short")} · You and ${them.person.first}`} />
           <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
             <span className="flex items-center gap-2">
               <PersonTile id={me.person.userId ?? me.person.playerId} name={me.person.name} size={34} you />
               <b className="type-num text-[24px]">{signed(me.total)}</b>
             </span>
-            <span className={`text-[13px] font-extrabold ${l.result === "win" ? "text-good" : "text-muted-foreground"}`}>{result}</span>
+            <span data-matchup-result className={`text-center text-[15px] font-bold leading-tight ${l.result === "win" ? "text-good" : "text-foreground"}`}>{result}</span>
             <span className="flex items-center justify-end gap-2">
               <b className="type-num text-[24px]">{signed(them.total)}</b>
               <PersonTile id={them.person.userId ?? them.person.playerId} name={them.person.name} size={34} bot={them.person.bot} />
@@ -1853,6 +1856,13 @@ function MatchupTab(p: LeagueProps & { gl: GlanceM }) {
                 {slot(b[i])}
               </div>
             ))}
+            {/* Both benches, each under its side (lane 2: head to head's E, "both lineups side by side with their benches"). */}
+            {(benchLine(me) || benchLine(them)) && (
+              <div data-matchup-bench className="grid grid-cols-2 gap-2 border-t border-border py-1.5 text-[12.5px] text-muted-foreground">
+                <span>{benchLine(me) ?? "Nothing on the bench"}</span>
+                <span>{benchLine(them) ?? "Nothing on the bench"}</span>
+              </div>
+            )}
           </div>
           <button type="button" data-versus-open onClick={() => drill.open({ kind: "you-them", playerId: them.person.playerId })} className="mt-1 inline-flex min-h-11 items-center gap-0.5 text-[13.5px] font-bold">
             The whole season between you and {them.person.first}
@@ -1874,10 +1884,11 @@ function MatchupTab(p: LeagueProps & { gl: GlanceM }) {
       )}
       {/* The other matchups (today's WeekGames), under your pair. */}
       <WeekGames g={wg} words={show.words} onOpen={(pid, ep) => drill.open({ kind: "matchup", playerId: pid, episode: ep })} />
+      {wg.matchups?.schedule?.length ? <Schedule show={show} wg={wg} gl={gl} /> : null}
       {gl.now.opponent && (
         <Panel>
           <b className="type-head block">
-            {epName(show.words, gl.now.ep, "short")}: you vs {gl.now.opponent}
+            {epName(show.words, gl.now.ep, "short")} · You and {gl.now.opponent}
           </b>
           <small className="text-[13.5px] text-muted-foreground">
             {gl.now.state === "set" ? "Your lineup's set" : gl.now.title} · {gl.now.opponent}&apos;s shows when it locks
@@ -1885,6 +1896,87 @@ function MatchupTab(p: LeagueProps & { gl: GlanceM }) {
         </Panel>
       )}
     </div>
+  );
+}
+
+/** Your schedule (lane 2, l2-shape.md §D; the user, 2026-12-19: "it seems like we missing head to head and other variations"): every
+ *  regular-season week a row (the episode, who you play or that you sit out, the result in words once you've seen it, "Next" for the
+ *  one to come), then the playoffs: its weeks, who's in once seeded, a bracket of pairs as it's played. Your own copy only. */
+function Schedule({ show, wg, gl }: { show: ShowData; wg: GameView; gl: GlanceM }) {
+  const m = wg.matchups!;
+  const who = (pid: string | null) => (pid ? (gl.field.find((x) => x.playerId === pid) ?? null) : null);
+  const next = m.next?.episode ?? null;
+  const po = m.playoffs;
+  const words = (w: (typeof m.schedule)[number]) => {
+    const gap = w.points != null && w.against != null ? num(Math.abs(w.points - w.against)) : "";
+    if (w.result === "win") return w.stand === "median" ? `Beat the middle by ${gap}` : `Won by ${gap}`;
+    if (w.result === "loss") return w.stand === "median" ? `Under the middle by ${gap}` : `Lost by ${gap}`;
+    if (w.result === "tie") return "Tied";
+    if (w.played) return w.stand === "bye" ? "" : "No result";
+    return w.episode === next ? "Next" : "";
+  };
+  const youOut = !!po?.seeds && !!gl.you && !po.seeds.includes(gl.you.playerId);
+  return (
+    <section data-schedule aria-label="Your schedule">
+      <h3 className="type-label mb-1.5 px-1 text-muted-foreground">Your schedule</h3>
+      <div className="rounded-[4px] bg-card">
+        {m.schedule.map((w) => {
+          const o = who(w.opponent);
+          const isNext = w.episode === next;
+          return (
+            <div key={w.episode} data-schedule-week={w.episode} className={`grid min-h-[48px] grid-cols-[48px_28px_minmax(0,1fr)_auto] items-center gap-x-2.5 border-b border-border px-3 py-1.5 last:border-b-0 ${isNext ? "chosen" : ""}`}>
+              <span className="type-num text-[16px] text-muted-foreground">{epName(show.words, w.episode, "short")}</span>
+              {o ? <PersonTile id={o.userId ?? o.playerId} name={o.name} size={28} bot={o.bot} /> : <span />}
+              <span className="min-w-0 truncate text-[15px] font-semibold">
+                {o ? o.first : <span className="font-normal text-muted-foreground">{w.stand === "bye" ? "You sit out" : "The middle of everyone"}</span>}
+              </span>
+              <span className={`text-right text-[13.5px] ${w.result === "win" ? "font-semibold text-good" : isNext ? "font-semibold text-foreground" : "text-muted-foreground"}`}>{words(w)}</span>
+            </div>
+          );
+        })}
+        {po && (
+          <>
+            <p className="type-label border-b border-border px-3 pb-1.5 pt-3 text-muted-foreground">Playoffs · top {po.teams}</p>
+            {Array.from({ length: po.rounds }, (_, i) => {
+              const ep = po.from + i;
+              const round = po.bracket.find((r) => r.episode === ep) ?? null;
+              const name = i === po.rounds - 1 ? "Final" : i === po.rounds - 2 ? "Semifinal" : `Round ${i + 1}`;
+              const mine = round?.games.find((g) => g.a === gl.you?.playerId || g.b === gl.you?.playerId) ?? null;
+              const opp = mine ? who(mine.a === gl.you?.playerId ? mine.b : mine.a) : null;
+              const line = mine ? (opp ? `You and ${opp.first}` : "You sit it out") : youOut ? "You're out" : po.seeds ? "" : `Top ${po.teams} go in`;
+              return (
+                <div key={ep} data-schedule-playoff={ep} className="border-b border-border px-3 py-2 last:border-b-0">
+                  <span className="flex items-baseline justify-between gap-3">
+                    <b className="text-[15px] font-semibold">
+                      {epName(show.words, ep, "short")} · {name}
+                    </b>
+                    <span className="text-[13.5px] text-muted-foreground">{line}</span>
+                  </span>
+                  {round && round.games.length > 0 && (
+                    <ul className="mt-1.5 grid gap-1">
+                      {round.games.map((g, k) => {
+                        const A = who(g.a);
+                        const B = who(g.b);
+                        const won = (x: string | null) => !!x && g.winner === x;
+                        return (
+                          <li key={k} className="flex items-center gap-2 text-[13.5px]">
+                            {A && <PersonTile id={A.userId ?? A.playerId} name={A.name} size={22} bot={A.bot} you={A.you} />}
+                            <span className={won(g.a) ? "font-semibold text-foreground" : "text-muted-foreground"}>{A?.you ? "You" : (A?.first ?? "")}</span>
+                            <span className="text-muted-foreground">and</span>
+                            {B && <PersonTile id={B.userId ?? B.playerId} name={B.name} size={22} bot={B.bot} you={B.you} />}
+                            <span className={won(g.b) ? "font-semibold text-foreground" : "text-muted-foreground"}>{B ? (B.you ? "You" : B.first) : "a bye"}</span>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                </div>
+              );
+            })}
+          </>
+        )}
+      </div>
+    </section>
   );
 }
 
@@ -1951,7 +2043,7 @@ function StandingsTab(p: LeagueProps & { gl: GlanceM; /** Inside Final under the
           <span className="type-label leading-tight text-muted-foreground">
             {epName(show.words, gl.now.ep, "short")}
             <br />
-            vs
+            next
           </span>
           <button type="button" onClick={() => drill.open({ kind: "you-them", playerId: opp.playerId })} className="grid justify-items-center gap-1">
             <PersonTile id={opp.userId ?? opp.playerId} name={opp.name} size={44} bot={opp.bot} />

@@ -1743,7 +1743,27 @@ class MatchupLogic {
       bracket: w.rounds.map(r => ({ episode: r.number, played: r.played, games: r.games.map(g => ({ ...g })) })),
       champion: w.champion,
     };
-    return { record, next, last, playoffs, side: TeamLogic.on(state) ? playerId : null };
+    // Lane 2 (docs/design-round/l2-shape.md §D): the seat's regular season week by week, its opponent (or a bye, or the median), and
+    // once played its points, the other side's and the result; the weeks to come from the schedule as it stands. Only this copy's.
+    const schedule = [];
+    if(playerId !== null && start !== null){
+      const pf = MatchupLogic.playoffsFrom(state, parts);
+      const to = pf !== null ? pf - 1 : (lastEpisode(state) ?? Math.max(start, ...(state.episodes || []).map(ep => ep.number)));
+      for(let k = start; k <= Math.min(to, start + 39); k++){
+        const week = w.weeks.find(x => x.number === k);
+        const g = week && week.games.find(x => x.a === playerId || x.b === playerId);
+        if(g){
+          const mine = g.a === playerId;
+          const opponent = mine ? g.b : g.a;
+          const result = g.result === null ? null : g.result === 'tie' ? 'tie' : (g.result === 'a') === mine ? 'win' : 'loss';
+          schedule.push({ episode: k, opponent, stand: opponent === null ? parts.odd : null, played: true, points: mine ? g.aPoints : g.bPoints, against: mine ? g.bPoints : g.aPoints, result });
+        } else {
+          const at = MatchupLogic.gameAt(state, w, parts, playerId, k);
+          if(at) schedule.push({ episode: k, opponent: at.opponent, stand: at.stand, played: false, points: null, against: null, result: null });
+        }
+      }
+    }
+    return { record, next, last, playoffs, side: TeamLogic.on(state) ? playerId : null, schedule };
   }
   // On every write (db.ts withLeagueLock): keeps when each seat joined the schedule (state.matchupSeats: the first time, everyone
   // there from their own start; after that, a seat new to it, or caught up, from the first episode still to play, never one
