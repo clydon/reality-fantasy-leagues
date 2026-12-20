@@ -475,11 +475,24 @@ Newest first. The plan or archive section named holds the detail.
   573 (what's left). No long checks ran: screens and words (the guide's and the strip's reads, names); nothing scores differently.
   Unit suite: 3208 of 3214 before the naming tests were updated; after, the known spec round trip and two gameplay-matrix gate tests that
   pass alone (a timing flake under the full run).
-  **First, next session: the watch along's layout pick** (BACKLOG 572, once the user picks A, B or C; with 489's five), then Settings.
-  **The order from here** (the user, 2:45 PM, relayed; redesign-map.md "The order of the pieces"): Home (piece 4, built in session 14);
-  the watch along's pick (BACKLOG 572); then Settings restructured against the grandma bar (the census's verdicts overruled); then game pages by game
-  type, most popular first (5a folds in); then 5b-5e; then a small homogeneity pass on Start a game (its structure kept); then the
-  sports season lineup.
+  **Session 15, 2026-12-19: Your settings (piece 5), restructured against the grandma bar.** The watch along's pick hadn't come (no
+  comment on its story, BACKLOG 572 still waiting), so Settings went first. It is one page of the controls themselves, grouped by what
+  people come to do, each preset to the likely answer: You (the name as typed), Notifications (the plate, the one yellow, "This phone
+  gets nothing"; else On this phone; the kinds and Couch chat only once a phone gets them), Spoilers (Straight away and Live ask first),
+  Appearance, Your couch(es) (the sharing switch, its line naming who sees it; each couch a door), Your shows (its own heading; a page of
+  shows only), Watch along, Account (Forgot it?; the older design asks first), Help, Sign out (quiet, asks first). The old pages'
+  addresses land on their group. 98 words to 61 (Alex), 94 to 57 (Casey). Check: critique 18 to 29/40, PFD 48 to 73, a cold read; one
+  batch (a tick in every on switch, equal asks, Results are ready, Couch chat three across). The story:
+  https://claude.ai/artifact/R1fjD6CEN7QWRX6of9jdaP. decisions.md "Piece 5"; redesign-map.md "Piece 5, Your settings"; BACKLOG 574 (what's
+  left, and the user's five choices made one way each). Tools: the walker's route `u`; `home-slow.js --path=` films any page.
+  Checks: check-new-settings.js brought to the page (171 pass); **check-new-notify.js brought to the page but not run**: it needs push
+  keys, which this lane keeps blank (the main session's to run). Unit suite 3213 of 3214 (the known spec round trip on a league in this
+  lane's database). No long checks ran: screens and words (the moments' titles are words); nothing scores differently. The redesign world
+  was taken down for check-new-settings.js (it brings new-fixture's couch up and down): bring it up again.
+  **First, next session: the watch along's layout pick** if it has come (BACKLOG 572, with 489's five); else game pages.
+  **The order from here** (the user, 2:45 PM, relayed; redesign-map.md "The order of the pieces"): game pages by game type, most
+  popular first (5a folds in); then 5b-5e; then a small homogeneity pass on Start a game (its structure kept); then the sports season
+  lineup. The watch along's pick goes first whenever it comes.
   Noticed and left alone: the unit suite's game-spec round trip fails on a league in this lane's local database with settings fields
   the spec doesn't list (there at HEAD too); the dev scripts' `require` lint errors (outside the app's lint).
 

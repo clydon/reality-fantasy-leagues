@@ -170,7 +170,7 @@ export function SettingsScreen() {
           </Panel>
         </div>
         {/* Room at the foot, so a link to Account lands it under the bar (PFD R11). */}
-        {at === "account" && <div aria-hidden className="h-[140px]" />}
+        {at === "account" && <div aria-hidden className="h-[220px]" />}
       </Loaded>
 
       <PushedPage open={yours.open} onClose={yours.close} title="Your shows" back="Your settings">

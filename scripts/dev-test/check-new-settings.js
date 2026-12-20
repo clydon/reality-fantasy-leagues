@@ -341,7 +341,8 @@ function check(ok, what, detail = "") {
       check((await pg.locator('[data-choice-row="sports-scores"]').count()) === 0, "no Sports scores: he follows no sport");
       check((await pg.locator('[data-choice^="theme-"]').count()) === 3 && (await pg.locator("[data-fold]").count()) === 0, "Appearance: its three choices on the page, no fold");
       const share = await pg.locator('[data-setting="share-where"]').innerText();
-      check((await pg.locator('[data-setting="share-where"]').getAttribute("aria-checked")) === "true" && /sees/.test(share), "Your couches: Share how far you've watched, on, its line naming who sees what", share);
+      const shareOn = await pg.locator('[data-setting="share-where"]').getAttribute("aria-checked");
+      check(shareOn === "true" && /\bsees? you've watched\b/.test(share), "Your couches: Share how far you've watched, on, its line naming who sees what", `${shareOn} · ${share}`);
       check(/you run it/i.test(await pg.locator('[data-yours-couch="ZT Survivor 51"]').innerText()) && (await pg.locator('[data-yours-couch="ZT Extra"]').count()) === 1, "his two couches on the page, ZT Survivor 51 his to run");
       check(/ZT Survivor 51/.test(await pg.locator('[data-group="yours"]').innerText()), "Your shows: the door, naming his shows", await pg.locator('[data-group="yours"]').innerText());
       const account = await pg.locator("[data-settings-account]").innerText();
@@ -380,6 +381,7 @@ function check(ok, what, detail = "") {
       await pg.locator('[data-ask="hide-warn"] [data-ask-go]').click();
       check(await a.toasted(/Results show straight away/), "Show them: the toast says what it means");
       check((await immediate()) === true, "saved: he sees results straight away");
+      await pg.waitForTimeout(800);
       await pg.locator("[role=status] button", { hasText: /undo/i }).click();
       await pg.waitForFunction(() => document.querySelector('[data-choice="hide-on"]')?.getAttribute("aria-checked") === "true", null, { timeout: 15000 });
       check((await immediate()) === false, "Undo: results wait again");
@@ -425,6 +427,7 @@ function check(ok, what, detail = "") {
       check(await a.toasted(/Saved: your colour/), "the colour: saved");
       await pg.waitForFunction((c) => getComputedStyle(document.querySelector("[data-me-card] [data-face]")).backgroundColor === c, rgb, { timeout: 15000 }).catch(() => {});
       check((await pg.locator("[data-me-card] [data-face]").evaluate((e) => getComputedStyle(e).backgroundColor)) === rgb, "his face on the me card takes it at once");
+      await pg.waitForTimeout(800);
       await pg.locator("[role=status] button", { hasText: /undo/i }).click();
       await pg.waitForFunction((h) => document.querySelector(`[data-colour="${h}"]`)?.getAttribute("aria-checked") === "false", hex, { timeout: 15000 }).catch(() => {});
       check((await pool.query("SELECT colour FROM user_settings WHERE user_id = $1", [A])).rows[0].colour === null, "Undo: back to his id's colour");
@@ -521,6 +524,7 @@ function check(ok, what, detail = "") {
       await a.sheet.getByRole("button", { name: /Save the name/ }).click();
       check(await a.toasted(/Renamed: ZT Couch Council/), "renamed");
       check((await couchName()) === "ZT Couch Council", "saved for everyone");
+      await pg.waitForTimeout(800);
       await pg.locator("[role=status] button", { hasText: /undo/i }).click();
       await pg.waitForFunction(() => !!document.querySelector('[data-yours-couch="ZT Survivor 51"]'), null, { timeout: 15000 }).catch(() => {});
       check((await couchName()) === "ZT Survivor 51", "Undo: its old name back");
@@ -603,9 +607,9 @@ function check(ok, what, detail = "") {
 
       // ---------- riley: alex's face on the couch ----------
       const rr = await browse("riley");
-      await rr.pg.goto(`${BASE}/settings?page=yours`, { waitUntil: "load" });
+      await rr.pg.goto(`${BASE}/settings?page=privacy`, { waitUntil: "load" });
       await rr.pg.locator('[data-yours-couch="ZT Survivor 51"]').waitFor({ timeout: 30000 });
-      check(!/you run it/.test(await rr.pg.locator('[data-yours-couch="ZT Survivor 51"]').innerText()), "riley's map: the couch, not his to run");
+      check(!/you run it/.test(await rr.pg.locator('[data-yours-couch="ZT Survivor 51"]').innerText()), "riley's Your couches: the couch, not his to run");
       await rr.pg.locator('[data-yours-couch="ZT Survivor 51"]').click();
       await rr.pg.locator("[data-couch-details]").waitFor();
       const face = rr.pg.locator('[data-member="zt_nd_alexz"] [data-face]');

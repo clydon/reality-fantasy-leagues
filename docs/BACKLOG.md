@@ -2348,6 +2348,18 @@ in BACKLOG 569's long checks and left alone: nothing in that step touches answer
 (blind.js's E1d check: a kind it answers, Spec.botAnswers). Whether trivia is a kind bots answer (bots.ts runBots), or the check
 expects what bots don't do. Who takes it: the bots/E1 work. [S · bots]
 
+**574. Your settings: what piece 5 left** (the redesign lane, session 15, 2026-12-19; the story: https://claude.ai/artifact/R1fjD6CEN7QWRX6of9jdaP; docs/design-round/settings-*.md).
+(1) The user's choices, built one way each (decisions.md "Piece 5"): the notification kinds hidden until a phone gets them (Round 1 drew
+them off, "Chosen"); Couch chat said short (All · Skip spoilers · Never); the asks' two buttons equal; Your shows under its own heading;
+the name your couch sees stays the sign-in name. (2) A show set to show results straight away (the season read's `you.results`) isn't
+listed under Spoilers: the home read doesn't carry it. (3) Not shot: held games, notifications on for this phone (a real subscription),
+someone on no couch, the iPhone and blocked plates, a phone's "Add to your Home Screen", light mode. (4) Focus back on the control when an
+ask closes; arrow keys across a Segmented choice; `truncate` on choice labels at large text sizes. (5) Your phones names an unknown user
+agent "A device"; "Signed in on 2" worries someone with one phone. (6) Same as phone, on a computer ("Same as this device"). (7) The cold
+read's words still to weigh: couch, watch along, "your moves lock", "You run it". (8) scripts/dev-test/story-settings.js (settings Round
+0's capture) still drives the old pages: retire it, the walker's route u replaces it. (9) `text-[#121018]` in sheets.tsx's faces, for
+the chyron ink token. [S · redesign]
+
 **573. Home: what piece 4 left** (the redesign lane, session 14, 2026-12-19; the story: https://claude.ai/artifact/JigwZAKpfswNUCfRZRCfby; docs/design-round/home-*.md).
 (1) Ticked faces on the hero's plate for who's done the move, and on All set (PFD R15; the home read needs who did each move); (2) the
 strip's due line as its own 44 px target opening the picks (R16); (3) the Scores sheet by day (Today, Tomorrow, later); (4) the guide:
