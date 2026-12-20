@@ -2256,6 +2256,20 @@ seat on the server); the show side's `YourSeason` draws yours in your colour, th
 Home, the tab and the sheet ("Start the draft", "Live now", "NFL 2026"); the league card's "1 of 6 this week" against Home's count
 ("All your picks"?); the outlook line's reason ("Sam picked the same as you in every game left"); the finals folded whenever the
 graph shows; the league tab's ✗ marks over "you 3rd" on two results rows; a tap hint, if the user wants one.
+**Part 3 (2026-12-20, d2455ffe to the hand-off):** the season graph on a real render (E3's taped NFL season, head to head, Week 9: inside
+the season card, Wins | Points); a week's place mid-week on the glances (results.ts counts right picks over settled finals); the main
+session's notes (logos a step, swatches, "You", the opponent's lineup all week: lockedMatchup `open`, shows too). Left, in order:
+**the type pass** (lane 1's roles not on `redesign` yet); (a) the bell and push (push-events.ts and the hourly sports job: one push
+at a Call it's final, one at a week's last final; held lines by default, user_settings.hide_sports_scores and sports_shown decide);
+(b); (d) with the fixture's clock (the tape run's restore shifts times by minutes: "Tue 11:02 PM"; a whole-day shift in
+run-checkpoint would keep real slots); (e); (f); a points-only season's graph on a render (the tape run is head to head); **Hide
+starters until the episode starts** as a control in the new Start a game and the game's Settings (only classic setup has it:
+teams-draft-section.tsx); (g) S3 to S9. The check's leftovers (l6-p3-critique.md, -pfd-eval.md, -cold-read.md): the season grid's
+"Dashed:" key with no dashed cell, a seat behind's week drawn as settled Ls and "Beat Fan" as final (game-page-parts.tsx SeasonGrid,
+shared); a lit season line lighting its grid row; surnames under the 18 lineup faces; the outlook's reason for "can't finish 1st";
+one status word for a season league (part 2's); the field's lines and swatches all one grey (a tile colour at 45%? the user's);
+the W-L grid opening at Week 5 with no sign it scrolls. tests/game-week.test.js fails before this lane's change (jiti can't parse
+moves-run-store.tsx: lane 1's).
 
 **558. ✅ Built 2026-12-19 (the redesign lane, session 9: docs/design-round/join-shape.md, join-cold-read.md; JoinStart in join-game.tsx, in place on the game's page, Undo whole). A show game's join sheet, redone** (piece 3's verdict, the main session's catch, 2026-12-19). Joining a show game from Games
 opens src/new/couch/join-game.tsx's sheet on top of Games (a sheet on a sheet loses the way back), a sentence on each choice and a

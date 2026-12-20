@@ -374,9 +374,15 @@ league's Games tab, Home's Games sheet and Home's sports rows (lib/sports/game-g
 the story https://claude.ai/artifact/2AYNbDxUNJY6MVRxQEjDQt; decisions.md "Lane 6, part 1". Part 2 done (2026-12-20, e92b9ae9 to the
 hand-off): the race graph (everyone's lines faded behind your white one; the Pick'em page and a sport's season page), the held
 Pick'em standings, one name and one shield word a game, Home's sports rows; the story https://claude.ai/artifact/TSv51xt6zbTWDZxv89pwcT;
-decisions.md "Lane 6 (sports), part 2"; what's left is BACKLOG 590 (its part 2 note: the type pass first, once lane 1's roles are in
-DESIGN.md on `redesign`). The grid's html
+decisions.md "Lane 6 (sports), part 2". Part 3 done (2026-12-20, d2455ffe to the hand-off): the season graph on E3's taped NFL season,
+the main session's seven notes, Home's mid-week place, one check and its batch; the story https://claude.ai/artifact/U4psoazAByuBWzefdn6BfQ;
+decisions.md "Lane 6 (sports), part 3"; what's left is BACKLOG 590 (its part 3 note: the type pass first, once lane 1's roles are in
+DESIGN.md on `redesign`; then the bell and push). The grid's html
 and its republish need the redesign folder's frames: the main session runs `node scripts/game-types-grid.js html` after the merge.
+
+**Behaviour changes the release notes must say** (the main session, 2026-12-20): a head-to-head lineup game (a show's Weekly Lineup
+and a sport's fantasy league) shows your opponent's starters as set all week, before airtime or kickoff, unless the game's maker
+turned on hiding them until the lock (settings.hideStartersUntilLock; lane 6 part 3, week-view.ts lockedMatchup `open`).
 
 **Before the redesign ships: the release checklist (must pass).** The user, 2026-12-19 ~11:47 PM (relayed): "As long as the fix is
 included (or we ensure the bug doesn't exist in the redesign)". Each is a reusable check in scripts/dev-test that fails on master's

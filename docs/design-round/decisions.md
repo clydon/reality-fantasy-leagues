@@ -3152,3 +3152,22 @@ From [l1-views-shape.md](l1-views-shape.md) §3 to §6; decided in the session l
   "up 4"; "game score hidden".
 - Held back: no new display-caps titles before lane 1's type roles (the held Standings keeps its heading).
 - Left: BACKLOG 590's part 2 note. Rests on: the four l6-graph docs; the story https://claude.ai/artifact/TSv51xt6zbTWDZxv89pwcT.
+
+## 2026-12-20 · Lane 6 (sports), part 3: the season graph on a real season; your opponent's lineup all week
+- Decided by: the main session's seven notes on part 2's and this part's frames (relayed 2026-12-20); the build on E3's taped 2025 NFL
+  season (nfl-couch-own, Week 9) and the redesign world's football week; one check (Impeccable 28/40, PFD 69/100, a cold read with 13
+  misses: l6-p3-critique.md, -pfd-eval.md, -cold-read.md) and one batch. The type pass waits: lane 1's roles aren't on `redesign` yet.
+- What: the season race inside the season's card under its heading (SeasonGrid's `chart` slot), its ground the card's; the floor
+  drawn 6 px under the data; head to head's Wins | Points (points for) on the caption's line; totals past 1,000 whole on the graph.
+  The Pick'em race: each step its game's two logos in a capsule, away over home, the loser faded; a 20 px run of each person's line
+  by their total (raceTone, RaceSwatch); "You" set like the other names; the held "Who's in" by name, no plate; the finals fold from
+  what was final when the page drew. The results read counts a week's right picks seat by seat over its settled finals while the
+  engine hasn't scored the week, so Home says the page's place ("4th · 1 point behind Jordan"). **A head-to-head week's card shows
+  the opponent's starters before the lock** (week-view.ts lockedMatchup `open`), faces with positions under their name, unless the
+  game's settings.hideStartersUntilLock is on (off by default): shows' Weekly Lineup too. A sport's last result drops "Fan hasn't
+  caught up yet".
+- Why: the user's "Don't hide picks until kickoff" (piece 1) and "picks shown as made" (the main session accepted the shared change);
+  every fantasy app shows the opponent's lineup all week; the check's P1s (the switch over the leader, the white line as the axis).
+- Made one way, the user's to overturn: the swatch by the total, not before the name (before it read as a dash, with an end dot as
+  an arrow); the fold counts a hidden final as final; Points rounds past 1,000 on the graph only.
+- Left: BACKLOG 590's part 3 note. Rests on: the three l6-p3 docs; the story https://claude.ai/artifact/U4psoazAByuBWzefdn6BfQ.
