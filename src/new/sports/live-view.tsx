@@ -481,7 +481,7 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
         ? "On now"
         : "Your clock"
     : away
-      ? "Held"
+      ? "Hidden"
       : game.asOf == null
       ? ""
       : atEnd

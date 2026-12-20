@@ -15,7 +15,7 @@ import { joinable, JoinButton } from "../couch/join-game";
 import { NavLink } from "../nav";
 import { paths } from "../routes";
 import { LaunchRow, People } from "../show/whats-on";
-import { sportsListName } from "@/lib/sports/game-title";
+import { sportsGameName } from "@/lib/sports/play-name";
 import { teamKeyOf } from "@/lib/sports/team-badge";
 import type { LeagueNow } from "@/lib/sports/league-now";
 import { ordinal } from "@/lib/sports/team-season";
@@ -61,7 +61,8 @@ const isLive = (g: WeekGame, now: number) => begun(g, now) && g.state !== "post"
 const isOver = (g: WeekGame, now: number) => begun(g, now) && (g.state === "post" || g.final);
 const called = (g: WeekGame) => !!g.called && g.called !== "suspended";
 const matchupWords = (name: string) => (name.includes(" · ") ? name.slice(name.indexOf(" · ") + 3) : name);
-const matchupKind = (j: JoinGame) => sportsListName(j.name, j.on).split(" · ")[0];
+const joinName = (j: JoinGame) => sportsGameName({ name: j.name, on: j.on, kickoff: j.kickoff ?? null, event: j.event ?? null });
+const matchupKind = (j: JoinGame) => joinName(j).split(" · ")[0];
 
 /** A team's game this week: on now, else its next, else its last (league-page.tsx's weekGameOf, for a matchup). */
 function teamGame(team: string, games: WeekGame[], now: number): WeekGame | null {
@@ -96,7 +97,7 @@ export function useMatchups(league: string, lnow: LeagueNow | null) {
   const rows: Row[] = yours.map(({ g, seasonId }) => {
     const m = moveOf(g.leagueId);
     const t = (mine?.times ?? []).find((x) => x.leagueId === g.leagueId);
-    const name = sportsListName(g.name, g.on ?? null);
+    const name = sportsGameName({ name: g.name, gameName: g.gameName, on: g.on ?? null, kickoff: t?.next ?? null, event: t?.event ?? null }, now);
     const pick = t?.event ? ((mine?.games ?? []).find((x) => x.event === t.event && x.leagueId === g.leagueId)?.pick ?? null) : null;
     return {
       leagueId: g.leagueId,
@@ -136,7 +137,7 @@ export function useMatchups(league: string, lnow: LeagueNow | null) {
   }
   // The couch's games on one matchup with someone in them besides their maker (one person's games fold into Playing alone, on the
   // Games tab only).
-  for (const j of toJoin.shared) if (j.event) get(j.event, matchupWords(sportsListName(j.name, j.on)), j.kickoff ?? null).join.push(j);
+  for (const j of toJoin.shared) if (j.event) get(j.event, matchupWords(joinName(j)), j.kickoff ?? null).join.push(j);
   for (const m of groups.values()) {
     if (m.g) {
       m.live = isLive(m.g, now);
@@ -478,7 +479,7 @@ export function JoinByMatchup({ league, lnow, games, row }: { league: string; ln
       return {
         event,
         g,
-        title: g ? `${g.sides[0].short} at ${g.sides[1].short}` : matchupWords(sportsListName(js[0].name, js[0].on)),
+        title: g ? `${g.sides[0].short} at ${g.sides[1].short}` : matchupWords(joinName(js[0])),
         at: g?.at ?? js[0].kickoff ?? null,
         live: !!g && isLive(g, now),
         over: !!g && isOver(g, now),
@@ -497,7 +498,7 @@ export function JoinByMatchup({ league, lnow, games, row }: { league: string; ln
           {m.join.map((j) => row(j, matchupKind(j)))}
         </div>
       ))}
-      {other.map((j) => row(j, sportsListName(j.name, j.on)))}
+      {other.map((j) => row(j, joinName(j)))}
     </>
   );
 }

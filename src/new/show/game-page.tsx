@@ -12,6 +12,7 @@ import { CallPage } from "../sports/call-page";
 import { sportsTitle } from "@/lib/sports/game-title";
 import { SportGameCard, SportHowItPlays, SportPicks, sportOneQuestion } from "../sports/sport-game-page";
 import { SlatePage, slateQuestion } from "../sports/slate";
+import { SeasonRace } from "../sports/season-race";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { ChevronRight } from "lucide-react";
@@ -330,7 +331,7 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
   // Round e3x: nothing counted for you yet while a result waits for you to show it: the table and your team say so, never a 0 each.
   // BACKLOG 471, 10: its one game under way and not counted for you (its score held: the spoiler shield), never a 0 each: at your
   // own pace its points come with its result, else from Show the score (the game's card, above) on.
-  const liveHeld = sportOne && begunOne && wg.early == null && !wg.over && wg.through < (wg.from ?? 1) ? "Held: show the score to count the points as it goes." : null;
+  const liveHeld = sportOne && begunOne && wg.early == null && !wg.over && wg.through < (wg.from ?? 1) ? "Hidden: show the score to count the points as it goes." : null;
   const heldWords = revealEp !== null && wg.through < (wg.from ?? 1) && revealEp >= (wg.from ?? 1) ? `Hidden until you show ${epName(show.words, revealEp, "short")}'s results.` : liveHeld;
   // Round e3b, the reveal (docs/design-round/e3b-reveal-spec.md): at your own pace your move for the episode comes before its reveal.
   // While it's undone the move is the card's primary and the reveal asks first (PaceAsk: have you started it?); once it's in, the
@@ -521,7 +522,7 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
                     ? { ...week, state: finalLine(wg) }
                     : // BACKLOG 471: held for you (its score, or its result at your own pace), never "nothing counted yet".
                       heldWords && week.kind === "standing" && /nothing counted yet/.test(week.state)
-                      ? { ...week, state: `${wg.players} playing · ${liveHeld ? "score held" : "result held"}` }
+                      ? { ...week, state: `${wg.players} playing · ${liveHeld ? "score hidden" : "result hidden"}` }
                       : week
               }
               colour={week.tone === "out" ? null : colour}
@@ -571,6 +572,8 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
       {wg.over && wg.to !== null && <AgainRow show={show} g={wg} />}
       {/* One game between two: the card above is the whole of it, so no grid of one column. Round 3: nor a one-episode game once it's
           over (its card says how it ended). */}
+      {/* Lane 6 part 2: a sport's season race week by week, yours white over the field (sports/season-race.tsx). */}
+      {sportLeague && !oneGame(wg) && <SeasonRace wg={wg} />}
       {!(oneGame(wg) && wg.plays.kind === "result" && wg.players <= 2) && !(oneGame(wg) && wg.over) && <SeasonGrid g={wg} m={wm} words={show.words} due={!!wmove?.due} drill={drill} held={heldWords} />}
       {wg.bot && <AgainstTheBot g={wg} />}
       {(m.hero.lives || m.hero.notes.length > 0) && <Notes hero={m.hero} />}

@@ -22,14 +22,14 @@ test("a Call it: your team before kickoff, held while live, Right or Wrong at th
   assert.equal(sportGlance(call(BK, "kc")).line, "Your pick: Chiefs");
   assert.equal(sportGlance(call(BK, "kc")).chip, "Chiefs");
   const live = { ...BK, live: true };
-  assert.equal(sportGlance(call(live, "kc", { held: () => true })).line, "Your pick: Chiefs · score hidden");
+  assert.equal(sportGlance(call(live, "kc", { held: () => true })).line, "Your pick: Chiefs · game score hidden");
   assert.equal(sportGlance(call(live, "kc")).line, "Your pick: Chiefs · under way");
   const scored = { ...live, sides: [{ id: "buf", short: "Bills", score: 3 }, { id: "kc", short: "Chiefs", score: 10 }] };
   assert.equal(sportGlance(call(scored, "kc")).line, "You're winning · Chiefs up 7");
   assert.equal(sportGlance(call(scored, "kc")).chip, "Winning");
   assert.equal(sportGlance(call(scored, "buf")).line, "You're losing · Chiefs up 7");
   // Final: held says nothing of it; shown says Right or Wrong with the score, winner first.
-  assert.equal(sportGlance(call(finalBK, "kc", { outcome: "right", held: () => true })).line, "Your pick: Chiefs · result hidden");
+  assert.equal(sportGlance(call(finalBK, "kc", { outcome: "right", held: () => true })).line, "Your pick: Chiefs · game score hidden");
   const right = sportGlance(call(finalBK, "kc", { outcome: "right" }));
   assert.deepEqual([right.line, right.chip, right.outcome], ["You were right · Chiefs won by 3", "Right", "right"]);
   const wrong = sportGlance(call(finalBK, "buf", { outcome: "wrong" }));
@@ -89,7 +89,7 @@ test("a game's other questions say their own answer, never the game's winner as 
   const total = (outcome, more = {}) => ({ ...call(finalBK, null, more), picks: [{ q: "total", answer: "overUnder", event: "bk", mine: "over", line: 41.5, outcome }] });
   assert.equal(sportGlance(total("waiting", { games: [BK] })).line, "Your pick: Over 41.5");
   assert.equal(sportGlance(total("right")).line, "You were right · Over 41.5");
-  assert.equal(sportGlance(total("right", { held: () => true })).line, "Your pick: Over 41.5 · result hidden");
+  assert.equal(sportGlance(total("right", { held: () => true })).line, "Your pick: Over 41.5 · game score hidden");
   const half = { ...call(finalBK, null), picks: [{ q: "part.half1", answer: "side", event: "bk", mine: "buf", outcome: "right" }] };
   assert.equal(sportGlance(half).line, "You were right · Bills", "a half's winner isn't the game's");
 });
@@ -97,8 +97,8 @@ test("a game's other questions say their own answer, never the game's winner as 
 test("a matchup's several picks say one line: hidden, under way, or right of settled", () => {
   const w = (line, outcome) => ({ shape: "call", line, chip: "", watcher: line, fact: line, outcome });
   assert.equal(matchupWords([w("Your pick: Eagles")]), "Your pick: Eagles");
-  assert.equal(matchupWords([w("Your pick: Eagles · score hidden"), w("Your pick: Over 41.5 · score hidden")]), "2 picks · score hidden");
-  assert.equal(matchupWords([w("Your pick: Chiefs · result hidden"), w("Your pick: Under 44.5 · result hidden")]), "2 picks · results hidden");
+  assert.equal(matchupWords([w("Your pick: Eagles · game score hidden"), w("Your pick: Over 41.5 · game score hidden")]), "2 picks · game score hidden");
+  assert.equal(matchupWords([w("Your pick: Chiefs · game score hidden"), w("Your pick: Under 44.5 · game score hidden")]), "2 picks · game score hidden");
   assert.equal(matchupWords([w("You were right · Chiefs won by 3", "right"), w("You were wrong · Over 44.5", "wrong"), w("Your pick: Smith · final")]), "1 of 2 right · 1 to go");
   assert.equal(matchupWords([w("Your pick: Eagles"), w("Your pick: Over 41.5")]), "2 picks in");
 });

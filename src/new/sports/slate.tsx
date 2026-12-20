@@ -17,6 +17,8 @@ import { Check, ChevronRight, TrendingUp } from "lucide-react";
 import { answersApi, couches, gameAdmin, useAfterAnswers, useAfterCouch, useCouchGames, type GameQuestions, type QuestionView, type WeekGame } from "../data";
 import { Btn } from "../ui/parts";
 import { chanceFromLine, outlook, tally, type Outlook, type SlateGame, type SlatePerson } from "@/lib/sports/slate-standings";
+import { pickemRace, type Race } from "@/lib/sports/race";
+import { RaceChart } from "./race-chart";
 import { favoriteOf } from "@/lib/sports/week-pick";
 import { useNav } from "../nav";
 import { paths } from "../routes";
@@ -28,6 +30,10 @@ import { HalfLogo, blendOf } from "./team-half";
 import { TeamMark } from "./parts";
 import { recordWords } from "./team-field";
 import { useListedGames } from "./week-picks";
+import { useLookOrNull } from "../show/people-look";
+
+/** A place as the composer's grammar says it: 1st, 2nd ("T1" was a code: l6-glance-spec.md). */
+const ordinalPlace = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? "th" : (["th", "st", "nd", "rd"][n % 10] ?? "th")}`;
 
 type Q = QuestionView;
 type QGame = NonNullable<Q["games"]>[number];
@@ -268,7 +274,18 @@ export function SlatePage({ seasonId, leagueId, episode, q, inGame, weekLabel, c
   // Started games whose score is held from you (a final you haven't seen, or every score while you hold them).
   const heldGames = games.map((g) => listed.get(g.id)).filter((w): w is WeekGame => !!w && (w.state !== "pre" || (!!w.at && Date.parse(w.at) <= now)) && !scoreOf(w).open);
   const [askShow, setAskShow] = useState(false);
-  const standings = ready && anyStarted && people.length > 0 ? <Standings table={table} look={look} finals={finals} total={games.length} listed={listed} games={games} /> : null;
+  // The race game by game (lane 6 part 2, l6-graph-shape.md): the finals seen, in start order, from the 2nd on; nothing while any is
+  // hidden (a graph of the seen games alone would rewrite itself on Show).
+  const race = pickemRace(people, slateGames, (id) => id);
+  const raceDays = race.steps.map((id) => {
+    const at = games.find((g) => g.id === id)?.startsAt;
+    return at ? new Date(at).toLocaleDateString("en-US", { weekday: "short" }) : "";
+  });
+  const oneDay = new Set(raceDays).size <= 1;
+  const raceLabels = raceDays.map((d, i) => (oneDay ? (i === 0 ? "1" : i === raceDays.length - 1 ? String(i + 1) : null) : i === 0 || d !== raceDays[i - 1] ? d : null));
+  const graph = heldGames.length === 0 && people.length > 1 && race.steps.length >= 2 ? { race, labels: raceLabels, top: race.steps.length } : null;
+  const pickedOf = (id: string) => games.filter((g) => people.find((p) => p.id === id)?.picks[g.id]).length;
+  const standings = ready && anyStarted && people.length > 0 ? <Standings table={table} look={heldGames.length ? null : look} finals={finals} total={games.length} listed={listed} games={games} graph={graph} held={heldGames.length > 0} pickedOf={pickedOf} /> : null;
 
   return (
     <div data-slate className="px-4">
@@ -319,12 +336,12 @@ export function SlatePage({ seasonId, leagueId, episode, q, inGame, weekLabel, c
                   Show scores
                 </button>
                 <button type="button" onClick={() => setAskShow(false)} className="nd-press inline-flex h-11 items-center px-1 font-semibold text-muted-foreground">
-                  Keep held
+                  Keep hidden
                 </button>
               </>
             ) : (
               <>
-                <span className="text-muted-foreground">Scores held</span>
+                <span className="text-muted-foreground">Scores hidden</span>
                 <button type="button" data-slate-show-ask onClick={() => setAskShow(true)} className="nd-press inline-flex h-11 items-center font-semibold underline underline-offset-[3px]">
                   Show scores
                 </button>
@@ -386,26 +403,62 @@ export function SlatePage({ seasonId, leagueId, episode, q, inGame, weekLabel, c
   );
 }
 
-/** The standings: what must happen for you to win, then the race (this week's points so far, a bar a person). */
-function Standings({ table, look, finals, listed, games }: { table: ReturnType<typeof tally>; look: Outlook | null; finals: number; total: number; listed: Map<string, WeekGame>; games: QGame[] }) {
+/** The standings: what must happen for you to win, the race game by game (yours white, the field faded: RaceChart), then a row a
+ *  person (this week's points so far, a bar each; a row lights its person's line). While any result is hidden, who's in and how many
+ *  each picked: no places, no zeros (l6-glance-spec.md, BACKLOG 590 (c)). */
+function Standings({ table, look, finals, listed, games, graph, held, pickedOf }: { table: ReturnType<typeof tally>; look: Outlook | null; finals: number; total: number; listed: Map<string, WeekGame>; games: QGame[]; graph: { race: Race; labels: (string | null)[]; top: number } | null; held: boolean; pickedOf: (id: string) => number }) {
   const top = Math.max(1, ...table.map((r) => r.points));
   const shown = table.length > 8 ? [...table.slice(0, 5), ...table.slice(5).filter((r) => r.you)] : table;
+  const [lit, setLit] = useState<string | null>(null);
+  const lookOf = useLookOrNull();
+  if (held) {
+    // Who's in, you first then by name: nothing here is built from a result.
+    const inOrder = [...table].sort((a, b) => Number(b.you) - Number(a.you) || a.name.localeCompare(b.name));
+    return (
+      <section data-slate-standings="held" className="mt-5">
+        <h2 className="type-caption text-[24px]">Who&rsquo;s in</h2>
+        <ol className="mt-3 flex flex-col gap-2">
+          {inOrder.map((r) => (
+            <li key={r.id} data-slate-standing={r.you ? "you" : r.id} className={`flex min-h-10 items-center gap-2.5 rounded-[3px] py-1 pl-1 pr-2 ${r.you ? "chosen" : ""}`}>
+              <span className={`rounded-[3px] ${r.you ? "outline-[1.5px] outline-offset-1 outline-white" : ""}`}>
+                <Avatar id={r.id} name={r.name} size={24} />
+              </span>
+              <span className={`min-w-0 flex-1 truncate text-[15px] ${r.you ? "font-bold uppercase tracking-[0.04em]" : "font-semibold"}`}>{r.name}</span>
+              <span className="text-[14px] text-muted-foreground">{pickedOf(r.id)} picked</span>
+            </li>
+          ))}
+        </ol>
+        <p className="mt-1.5 text-detail text-muted-foreground">Places show once you show the scores</p>
+      </section>
+    );
+  }
   return (
     <section data-slate-standings className="mt-5">
       <h2 className="type-caption text-[24px]">Standings</h2>
       {look && <OutlookLine look={look} listed={listed} games={games} people={table.length} />}
+      {graph && <RaceChart race={graph.race} caption="Right picks, game by game" unit="Right picks" top={graph.top} xLabels={graph.labels} lit={lit} onLit={setLit} />}
       <ol className="mt-3 flex flex-col gap-2">
         {shown.map((r) => (
-          <li key={r.id} data-slate-standing={r.you ? "you" : r.id} className={`grid grid-cols-[34px_24px_minmax(0,72px)_1fr_auto] items-center gap-2 rounded-[3px] py-1 pr-2 ${r.you ? "chosen" : ""}`}>
-            <span className="type-num text-right text-[18px] text-muted-foreground">{r.tied ? `T${r.place}` : r.place}</span>
+          <li key={r.id} data-slate-standing={r.you ? "you" : r.id} className={`relative rounded-[3px] ${r.you ? "chosen" : ""}`}>
+            {lit === r.id && <span aria-hidden className="absolute inset-y-0 left-0 w-[3px] rounded-l-[3px]" style={{ background: lookOf?.colour(r.id) }} />}
+            <button
+              type="button"
+              disabled={!graph}
+              aria-pressed={graph && !r.you ? lit === r.id : undefined}
+              aria-label={graph && !r.you ? `Show ${r.name}'s line` : undefined}
+              onClick={() => setLit((x) => (r.you || x === r.id ? null : r.id))}
+              className="grid min-h-11 w-full grid-cols-[34px_24px_minmax(0,72px)_1fr_auto] items-center gap-2 py-1 pr-2 text-left disabled:cursor-default"
+            >
+            <span className="type-num text-right text-[18px] text-muted-foreground">{ordinalPlace(r.place)}</span>
             <span className={`rounded-[3px] ${r.you ? "outline-[1.5px] outline-offset-1 outline-white" : ""}`}>
               <Avatar id={r.id} name={r.name} size={24} />
             </span>
             <span className={`truncate text-[15px] ${r.you ? "font-bold uppercase tracking-[0.04em]" : "font-semibold"}`}>{r.name}</span>
             <span className="h-2.5 overflow-hidden rounded-[2px] bg-secondary" aria-hidden>
-              <span className={`block h-full origin-left transition-transform duration-500 ease-out motion-reduce:transition-none [clip-path:polygon(0_0,100%_0,calc(100%-4px)_100%,0_100%)] ${r.you ? "bg-white" : "bg-muted-foreground/70"}`} style={{ transform: `scaleX(${r.points / top})` }} />
+              <span className={`block h-full origin-left transition-transform duration-500 ease-out motion-reduce:transition-none [clip-path:polygon(0_0,100%_0,calc(100%-4px)_100%,0_100%)] ${r.you ? "bg-white" : lit === r.id ? "" : "bg-muted-foreground/70"}`} style={{ transform: `scaleX(${r.points / top})`, ...(lit === r.id && !r.you ? { background: lookOf?.colour(r.id) } : {}) }} />
             </span>
             <b className="type-num min-w-6 text-right text-[20px]">{r.points}</b>
+            </button>
           </li>
         ))}
       </ol>
@@ -540,7 +593,7 @@ export function SlateRow({ g, w, pick, pickers, canPick, started, held, result, 
         <b className="text-[11px] font-bold uppercase tracking-[0.08em]">Postponed</b>
       ) : held ? (
         <>
-          <b className="text-[11px] font-bold uppercase tracking-[0.08em] text-muted-foreground">Held</b>
+          <b className="text-[11px] font-bold uppercase tracking-[0.08em] text-muted-foreground">Hidden</b>
           {g.startsAt && <b className="type-num text-[14px]">{clockOf(g.startsAt)}</b>}
         </>
       ) : started && w ? (

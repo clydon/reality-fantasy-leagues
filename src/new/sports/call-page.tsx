@@ -35,7 +35,7 @@ function CallPageBody({ c, call, couchId, onBack }: { c: JoinGame; call: NonNull
       {held ? (
         <div data-call-held className="mx-4 mt-5 rounded-[10px] bg-card p-4 outline-1 -outline-offset-1 outline-edge">
           <p className="type-caption text-[22px] leading-tight">{call.text}</p>
-          <p className="mt-2 text-[14px] leading-snug text-muted-foreground">How it went is held until you&rsquo;re there in the watch along.</p>
+          <p className="mt-2 text-[14px] leading-snug text-muted-foreground">How it went is hidden until you&rsquo;re there in the watch along.</p>
         </div>
       ) : (
         <div className="mx-4 mt-5">

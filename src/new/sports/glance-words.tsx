@@ -9,7 +9,7 @@ import { teamKeyOf } from "@/lib/sports/team-badge";
 import { TeamMark } from "./parts";
 
 // A sports game's glance on a row outside its league (Home's Games sheet: lane 6, docs/design-round/l6-glance-spec.md): its line in
-// lib/sports/game-glance.ts's words ("Your pick: Eagles · score hidden", "Tied 2nd · 1 point behind Jordan") and its chip once it
+// lib/sports/game-glance.ts's words ("Your pick: Eagles · game score hidden", "Tied 2nd · 1 point behind Jordan") and its chip once it
 // says a place or a result ("2nd", "Right", "Won"), the way a show's row carries its fact and PlaceChip. Each asks its league's results
 // (one read a league, shared by every row on it); until that's in, the row's own words stand.
 
@@ -22,7 +22,7 @@ export function SportGlanceLine({ league, leagueId, fallback }: { league: string
   return <span className={`truncate ${g.outcome === "right" || g.chip === "Won" ? "font-semibold text-foreground" : ""}`}>{g.chip && sayChip(g.chip) ? g.fact : g.line}</span>;
 }
 
-/** Several of your picks on one matchup, as one line ("5 picks · score hidden", "3 of 5 right"). */
+/** Several of your picks on one matchup, as one line ("5 picks · game score hidden", "3 of 5 right"). */
 export function SportMatchupLine({ league, leagueIds, fallback }: { league: string; leagueIds: string[]; fallback: ReactNode }) {
   const now = useNow();
   const all = glancesOf(useResults(league, null), now);

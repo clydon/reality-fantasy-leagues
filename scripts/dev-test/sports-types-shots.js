@@ -6,6 +6,7 @@
 //   bell        the bell's lines                                           league     the league's Games tab (your games' cards)
 //   schedule    the league's Schedule tab (this week's slate)
 //   page-S1     the week's Pick'em page (the slate)                       page-S3    the Season league's page
+//   page-S1-lit the Pick'em page, a standings row tapped (its race line lit)
 //   call-final  Bills at Chiefs' matchup (a Call it, final)               call-live  Eagles at Jets' matchup (a Call it, live)
 //   call-before Cowboys at Giants' matchup (a Call it, to come)           call-last  last week's Jets at Giants (a Call it, final)
 //   live        Eagles at Jets' watch along (the sports live view)
@@ -72,6 +73,17 @@ const STEPS = {
   schedule: { whole: true, go: (p) => goto(p, `/league/${LEAGUE}/schedule`) },
   "page-S1": { whole: true, go: (p) => (page("week") ? goto(p, page("week")) : "none") },
   "page-S3": { whole: true, go: (p) => (page("season") ? goto(p, page("season")) : "none") },
+  // The race graph with a standings row tapped (lane 6 part 2): its person's line lit in their colour; the standings in view.
+  "page-S1-lit": {
+    go: async (p) => {
+      if (!page("week")) return "none";
+      await goto(p, page("week"));
+      const row = p.locator("[data-slate-standing]:not([data-slate-standing=you]) button").last();
+      if (!(await tap(row))) return "none";
+      await p.locator("[data-race]").first().scrollIntoViewIfNeeded().catch(() => {});
+      await settle(p, 800);
+    },
+  },
   "call-final": { whole: true, go: (p) => goto(p, matchup("BK")) },
   "call-live": { whole: true, go: (p) => goto(p, matchup("EJ")) },
   "call-before": { whole: true, go: (p) => goto(p, matchup("CG")) },

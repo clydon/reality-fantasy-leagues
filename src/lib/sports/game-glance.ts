@@ -11,7 +11,8 @@ import { surname } from "./matchup-game";
 //           nothing you've seen is held, the end grammar when the week is over
 //   place   a game by place only (a draft, squares): your place and the gap
 // Nothing here says a result built from a game the viewer holds (the spoiler shield: sports are held by default): a held game is
-// "score hidden" or "result hidden" (the glance's one shield word: l6-glance-first-view.md), and a week says neither a tally nor a
+// "game score hidden", live or final alike (the glance's one shield word: l6-glance-first-view.md; the cold read took a bare "score
+// hidden" for its own points, and "score" beside "results" on Home looked like two states: the main session, 2026-12-20), and a week says neither a tally nor a
 // place while any begun game of it is hidden (a place from the seen games alone would jump when an earlier one is shown). Pure: no React, no fetching; tests/sports-game-glance.test.js.
 
 export type GlanceShape = "call" | "week" | "place";
@@ -87,7 +88,7 @@ function callWords(x: SportGlanceIn): SportGlance | null {
   const yours = `Your pick: ${team}`;
   const begun = !!g && (g.final || !!g.live);
   if (!g || !begun) return { ...same(yours), chip: team };
-  if (event && x.held(event)) return { ...same(`${yours} · ${g.final ? "result" : "score"} hidden`), chip: team };
+  if (event && x.held(event)) return { ...same(`${yours} · game score hidden`), chip: team };
   if (g.final) {
     const winner = g.sides.find((s) => s.winner) ?? (g.sides[0]?.score != null && g.sides[1]?.score != null ? [...g.sides].sort((a, b) => (b.score ?? 0) - (a.score ?? 0))[0] : null);
     const tied = g.sides.length === 2 && g.sides[0].score != null && g.sides[0].score === g.sides[1].score;
@@ -166,14 +167,13 @@ function weekWords(x: SportGlanceIn): SportGlance | null {
 }
 
 /**
- * Several of your one-game picks on one matchup as one row (Home: "5 picks · score hidden", "3 of 5 right"), so a game night's picks
+ * Several of your one-game picks on one matchup as one row (Home: "5 picks · game score hidden", "3 of 5 right"), so a game night's picks
  * don't each take a row: their own words when there's one, else how many and how they went as far as you've seen.
  */
 export function matchupWords(xs: SportGlance[]): string {
   if (xs.length === 1) return xs[0].line;
   const picks = `${xs.length} picks`;
-  const hidden = xs.find((x) => / (score|result) hidden$/.test(x.line));
-  if (hidden) return `${picks} · ${/result hidden$/.test(hidden.line) ? "results" : "score"} hidden`;
+  if (xs.some((x) => / score hidden$/.test(x.line))) return `${picks} · game score hidden`;
   const settled = xs.filter((x) => x.outcome);
   if (!settled.length) return xs.some((x) => /under way$|winning|losing|^Tied at/i.test(x.line)) ? `${picks} · under way` : `${picks} in`;
   const right = settled.filter((x) => x.outcome === "right").length;

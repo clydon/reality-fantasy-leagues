@@ -22,7 +22,7 @@ import { paths } from "../routes";
 import { PushedPage } from "../ui/page";
 import { Avatar } from "../ui/bars";
 import { People } from "../show/whats-on";
-import { sportsListName } from "@/lib/sports/game-title";
+import { sportsGameName } from "@/lib/sports/play-name";
 import { sportGlance, type SportGlance } from "@/lib/sports/game-glance";
 import { teamKeyOf } from "@/lib/sports/team-badge";
 import type { LeagueNow } from "@/lib/sports/league-now";
@@ -96,13 +96,15 @@ export function useResults(league: string, lnow: LeagueNow | null, enabled = tru
   const { yours } = useLeagueGames(league);
   return useMemo(() => {
     const byId = new Map((q.data?.games ?? []).map((g) => [g.id, g]));
+    // Its next lock (a game of its not yet begun), for "This week's picks" against "Week 12 picks" (play-name.ts, the Games sheet's rule).
+    const nextOf = (r: SportResult) => r.events.map((e) => byId.get(e)?.at ?? null).filter((at): at is string => !!at && Date.parse(at) > now).sort()[0] ?? null;
     const kindOf = (r: SportResult) => {
       const ref = yours.find((y) => y.g.leagueId === r.leagueId)?.g;
-      return sportsListName(ref?.name ?? r.name, ref?.on ?? null).split(" · ")[0];
+      return sportsGameName({ name: ref?.name ?? r.name, on: ref?.on ?? null, kickoff: nextOf(r) }, now).split(" · ")[0];
     };
     const nameOf = (r: SportResult) => {
       const ref = yours.find((y) => y.g.leagueId === r.leagueId)?.g;
-      return sportsListName(ref?.name ?? r.name, ref?.on ?? null);
+      return sportsGameName({ name: ref?.name ?? r.name, on: ref?.on ?? null, kickoff: nextOf(r) }, now);
     };
     const heldOf = (id: string | null) => {
       if (!known) return true;
@@ -233,7 +235,7 @@ export function Mark({ outcome, size = 18 }: { outcome: SportPick["outcome"] | "
     );
   const Icon = outcome === "held" ? EyeOff : outcome === "waiting" ? Clock : Minus;
   return (
-    <span role="img" aria-label={outcome === "held" ? "result held" : outcome === "waiting" ? "settling" : "no result"} className="grid flex-none place-items-center text-muted-foreground" style={box}>
+    <span role="img" aria-label={outcome === "held" ? "result hidden" : outcome === "waiting" ? "settling" : "no result"} className="grid flex-none place-items-center text-muted-foreground" style={box}>
       <Icon style={{ width: size - 2, height: size - 2 }} aria-hidden />
     </span>
   );
@@ -277,7 +279,7 @@ export function outcomeOf(s: Seen, sides: Map<string, Side>): { line: ReactNode;
           </span>
         ),
         mark: <Mark outcome="held" />,
-        label: `You picked ${what}: held`,
+        label: `You picked ${what}: hidden`,
       };
     const tail = p.outcome === "off" ? (p.answer === "overUnder" ? "Push" : "Called off") : p.outcome === "waiting" ? "Settling" : p.outcome === "right" && p.points ? pts(p.points) : null;
     return {

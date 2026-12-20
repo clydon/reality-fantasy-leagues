@@ -173,7 +173,7 @@ function PicksOf({ seasonId, leagueId, league, event, q, refetch, part }: { seas
         <section data-sport-held className="mx-4 mt-5 flex items-center gap-3 rounded-[8px] bg-card p-3.5">
           <Eye className="size-5 text-muted-foreground" aria-hidden />
           <span>
-            <b className="block text-[16px]">How it went is held</b>
+            <b className="block text-[16px]">How it went is hidden</b>
             <small className="mt-0.5 block text-[13.5px] text-muted-foreground">Watch along from where you are, or show the score on the game&rsquo;s card</small>
           </span>
         </section>

@@ -32,7 +32,7 @@
 // Everything is made before its game starts; finals are played as results-world.js plays them (playFinals: the stand-in's final and
 // box, then kept as the hourly job keeps it). Nothing is written to a game's answers or results by hand.
 //
-//   node scripts/dev-test/redesign-map-world.js up [--out=.ui-atlas/redesign-map/world.json] [--season]
+//   node scripts/dev-test/redesign-map-world.js up [--out=.ui-atlas/redesign-map/world.json] [--season] [--shown=alex,...]
 //        leaves the stand-in ESPN running until Ctrl+C (the browser's requests carry its x-gys-sports header: the file says it)
 //   node scripts/dev-test/redesign-map-world.js down      the sports world's rows and the Below Deck follows (new-fixture's couch
 //        stays: `node scripts/dev-test/new-fixture.js down` takes it)
@@ -241,6 +241,16 @@ async function up(pool, o = {}) {
   const hub = await (await w.call("casey")).call("PUT", "/api/me/profile", { hubCouch: w.couch });
   if (hub.status !== 200) notes.push(`casey's hub couch didn't take: ${hub.status}`);
 
+  // --shown=alex,riley: these people show every begun game of the football week (the real route, as their Show scores does), so
+  // their pages count it: the Pick'em's race graph and places (lane 6 part 2). Everyone else holds them, the default.
+  for (const who of o.shown ?? []) {
+    const c = await w.call(who);
+    for (const e of w.espn.events.filter((x) => x.league === FB && x.state && x.state !== "pre")) {
+      const r = await c.call("POST", "/api/sports/shown", { league: FB, event: e.id });
+      if (r.status !== 200) notes.push(`${who} didn't show ${e.id}: ${r.status}`);
+    }
+  }
+
   const downAll = w.down;
   return {
     ...w,
@@ -383,7 +393,7 @@ if (require.main === module) {
       await pool.end();
       return;
     }
-    const w = await up(pool, { season: args.includes("--season") });
+    const w = await up(pool, { season: args.includes("--season"), shown: arg("shown", "").split(",").filter(Boolean) });
     const out = arg("out", path.join(".ui-atlas", "redesign-map", "world.json"));
     fs.mkdirSync(path.dirname(out), { recursive: true });
     const info = {

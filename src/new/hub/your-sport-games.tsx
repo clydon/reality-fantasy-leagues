@@ -8,6 +8,8 @@ import { glancesOf, placeWords, useResults } from "../sports/results";
 import { matchupWords, type SportGlance } from "@/lib/sports/game-glance";
 import { useNow } from "../sports/scores";
 import { useShown } from "../ui/loaded";
+import { SportRowMarks } from "../sports/glance-words";
+import { ShowArt } from "../ui/show-bar";
 import { ordinal } from "@/lib/sports/team-season";
 
 // BACKLOG 471, 10 and 11 (round e3x's review: "The Home first view never mentions your Game-night draft"; at the final, "Home says
@@ -68,12 +70,14 @@ function LeagueRows({ league }: { league: string }) {
     const g = res.byId.get(event);
     const title = g && g.sides.length === 2 ? `${g.sides.find((s) => !s.home)?.short ?? g.sides[0].short} at ${g.sides.find((s) => s.home)?.short ?? g.sides[1].short}` : xs[0].name;
     const words = xs.map((x) => glance.get(x.r.leagueId)).filter((w): w is SportGlance => !!w);
-    return { event, title, words: matchupWords(words), live: !!g && !g.final && !!g.at && Date.parse(g.at) <= now && !xs[0].held };
+    return { event, title, ids: xs.map((x) => x.r.leagueId), words: matchupWords(words), live: !!g && !g.final && !!g.at && Date.parse(g.at) <= now && !xs[0].held };
   });
   return (
     <section data-your-sport-games={league} aria-label="Your games" className="mx-4 mt-2 overflow-hidden rounded-[4px] bg-card">
       {matchups.map((m) => (
         <NavLink key={m.event} href={paths.matchup(league, m.event)} data-your-sport-matchup={m.event} className="nd-press flex min-h-14 items-center gap-3 border-t border-border px-3.5 py-2 first:border-t-0">
+          {/* The game's two logos, as the Games sheet's row draws the same game (one game, one look: the main session's critique). */}
+          <SportRowMarks league={league} leagueIds={m.ids} fallback={<ShowArt seasonId={`home-s-${m.event}`} artUrl={null} name={m.title ?? ""} bare className="size-11 flex-none rounded-[3px]" />} />
           <span className="min-w-0 flex-1">
             <b className="block truncate text-[15px] font-semibold">{m.title}</b>
             <small className={`block truncate text-[13px] ${/hidden$/.test(m.words) ? "text-muted-foreground" : "text-foreground"}`}>
@@ -89,7 +93,7 @@ function LeagueRows({ league }: { league: string }) {
         const words = gl
           ? gl.line
           : x.held
-          ? "Held · its score shows it"
+          ? "Game score hidden"
           : x.r.over
             ? (placeWords(x.r) ?? "Over")
             : x.r.you.place != null
@@ -103,6 +107,7 @@ function LeagueRows({ league }: { league: string }) {
             data-your-sport-game={x.r.leagueId}
             className="nd-press flex min-h-14 items-center gap-3 border-t border-border px-3.5 py-2 first:border-t-0"
           >
+            <SportRowMarks league={league} leagueIds={[x.r.leagueId]} fallback={<ShowArt seasonId={`home-s-${x.r.leagueId}`} artUrl={null} name={x.name ?? ""} bare className="size-11 flex-none rounded-[3px]" />} />
             <span className="min-w-0 flex-1">
               <b className="block truncate text-[15px] font-semibold">{x.name}</b>
               <small className={`block truncate text-[13px] ${won ? "font-semibold text-good" : x.held ? "text-muted-foreground" : "text-foreground"}`}>
