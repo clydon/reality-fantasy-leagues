@@ -246,10 +246,18 @@ export function thisWeek(g: GameView, c: WeekContext): WeekCard | null {
     } else if (live) {
       // Lane 6 part 8 (l6-p6-s3-shape.md's live state lines): who leads and by how much, and how many of yours are still to play.
       const lead = live.you - (live.them ?? 0);
-      const toPlay = (g.lineup?.episode === live.episode ? g.lineup.starters : []).filter((id) => ["pre", "live", "held"].includes(live.players[id]?.state ?? "")).length;
-      const n = g.lineup?.episode === live.episode ? g.lineup.starters.length : 0;
-      const head = Math.abs(lead) < 0.05 ? "Level" : lead > 0 ? `You lead by ${fmt(lead)}` : `${them?.name ?? "They"} ${them?.name === "You" ? "lead" : "leads"} by ${fmt(-lead)}`;
-      state = toPlay ? `${head} · ${toPlay} of your ${n} still to play` : `${lead > 0 ? `You're up ${fmt(live.you)} to ${fmt(live.them ?? 0)}` : lead < 0 ? `You're down ${fmt(live.you)} to ${fmt(live.them ?? 0)}` : head} · final once the box scores are in`;
+      // The part 8 check: one decimal as the score shows it ("39.0"); who's on now apart from who's still to come (a game kicked off
+      // isn't "still to play"), one by surname; and an opponent with nobody left, said (the cold read's first miss: no word for it).
+      const mine = g.lineup?.episode === live.episode ? g.lineup.starters : [];
+      const stateOf = (id: string) => live.players[id]?.state ?? "";
+      const on = mine.filter((id) => stateOf(id) === "live" || stateOf(id) === "held");
+      const toCome = mine.filter((id) => stateOf(id) === "pre").length;
+      const theirsLeft = Object.entries(live.players).some(([id, p]) => !mine.includes(id) && ["pre", "live", "held"].includes(p.state));
+      const d1 = (x: number) => x.toFixed(1).replace("-", "\u2212");
+      const head = Math.abs(lead) < 0.05 ? "Level" : lead > 0 ? `You lead by ${d1(lead)}` : `${them?.name ?? "They"} ${them?.name === "You" ? "lead" : "leads"} by ${d1(-lead)}`;
+      const surname = (id: string) => (g.cast.find((x) => x.id === id)?.name ?? "").split(" ").slice(1).join(" ") || "1 of yours";
+      const parts = [on.length === 1 ? `${surname(on[0])} on now` : on.length ? `${on.length} of yours on now` : null, toCome ? `${toCome} of yours to come` : null, them && !theirsLeft && (on.length || toCome) ? `${them.name}'s all played` : null].filter(Boolean);
+      state = parts.length ? [head, ...parts].join(" · ") : `${lead > 0 ? `You're up ${d1(live.you)} to ${d1(live.them ?? 0)}` : lead < 0 ? `You're down ${d1(live.you)} to ${d1(live.them ?? 0)}` : head} · final once the box scores are in`;
       tone = "live";
     } else if (c.move && c.move.kind !== "lineup" && c.move.kind !== "pick") {
       state = "";

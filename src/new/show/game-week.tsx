@@ -63,7 +63,6 @@ function Side({ g, s, faces, small, compact = false, proj = null, points = null 
           week's games are on. "–" for a side whose starters are hidden. */}
       {proj && (
         <span className="mt-1 text-[13px] leading-none text-muted-foreground" data-week-proj={proj.value ?? "hidden"}>
-          {proj.of ? "of " : ""}
           <span className={`type-num ${proj.of ? "text-[12px]" : "text-[20px]"}`}>{proj.value === null ? "–" : proj1(proj.value)}</span> proj
         </span>
       )}
@@ -167,7 +166,9 @@ const proj1 = (n: number) => n.toFixed(1).replace("-", "−");
 /** A side's projected total for the week the projections are for (each starter's at this game's table), or null. */
 function projTotal(g: GameView, ids: string[] | "hidden" | null, n: number | null): number | null {
   if (!Array.isArray(ids) || !ids.length || n === null || g.projFor !== n) return null;
-  const xs = ids.map((id) => faceIn(g, id)?.projected).filter((x): x is number => x != null);
+  // A starter with no game this week projects nothing (the part 8 check: a bye's projection counted in the side's total).
+  const bye = (id: string) => g.weekLive?.players[id]?.state === "bye" || !!g.lineup?.games?.[id]?.bye;
+  const xs = ids.filter((id) => !bye(id)).map((id) => faceIn(g, id)?.projected).filter((x): x is number => x != null);
   return xs.length ? Math.round(xs.reduce((t, x) => t + x, 0) * 10) / 10 : null;
 }
 
@@ -848,6 +849,8 @@ export function MatchupTitle(g: GameView, pid: string, n: number, words: ShowDat
   } else if (sportWeek(g) && n > g.through && (g.revealFirst === n || (!!g.catchUp && n <= g.catchUp.latest)))
     // Lane 6 part 6 (the shape's sublines): a week played but held at your own pace isn't pending.
     subtitle = `${pair} · ${epName(words, n, "short")}'s results are held for you`;
+  // Lane 6 part 8 (the check: Fan's held sheet said "final once the box scores are in"): a week under way, held for you.
+  else if (sportWeek(g) && m.a?.you && g.weekBegun?.episode === n && g.weekLive?.episode !== n) subtitle = `${pair} · under way · scores hidden`;
   else if (m.lockA && sportWeek(g) && m.a?.you && g.lineup?.games && g.lineup.episode === n) {
     const ids = m.lockA;
     // Lane 6 part 8: a week counted as it's played says what's still on (a game kicked off isn't over).
@@ -922,7 +925,7 @@ export function MatchupBody({ g, pid, n, words, sport, league = null, onFace, on
       {total !== null && <b className="type-num mt-1.5 text-[34px] leading-none">{sport ? proj1(total) : fmt(total)}</b>}
       {total !== null && proj !== null && toCome && (
         <span className="mt-1 text-[12px] leading-none text-muted-foreground" data-matchup-proj={proj}>
-          of <span className="type-num">{proj1(proj)}</span> proj
+          <span className="type-num">{proj1(proj)}</span> proj
         </span>
       )}
       {total === null && proj !== null && (
@@ -956,7 +959,7 @@ export function MatchupBody({ g, pid, n, words, sport, league = null, onFace, on
   // Lane 6 part 7 (the part 6 check's P2 3): a week held for you shows from here by the page's own Show (its asks first).
   const weekShow = useWeekShow(sport ? g.leagueId : null, n);
   // A sport's sheet never says a season figure in a week (a held viewer's would run past their mark): projected, or nothing.
-  const lensWord = sport ? (projHere && !m.played ? "projected" : null) : "season pts";
+  const lensWord = sport ? (projHere && !counted ? "projected" : null) : "season pts";
   return (
     <div className="pb-3" data-matchup-sheet={`${pid}:${n}`}>
       <div className="grid grid-cols-[1fr_auto_1fr] items-start gap-2" data-matchup-head>
@@ -969,6 +972,12 @@ export function MatchupBody({ g, pid, n, words, sport, league = null, onFace, on
           {A.short > 0 ? `${g.lineup.slots - A.short} of ${g.lineup.slots} set · set your lineup` : "Change your lineup"}
           <ChevronRight className="size-4" aria-hidden />
         </button>
+      )}
+      {/* Lane 6 part 8: a week under way held for you: its one Show, as on the page. */}
+      {sport && league && !live && !m.played && m.a?.you && g.weekBegun?.episode === n && (
+        <div className="mt-2 flex justify-center">
+          <ShowButton ids={g.weekBegun.events} league={league} data={{ "data-matchup-week-show": String(n) }} />
+        </div>
       )}
       {weekShow && !m.played && (
         <Btn tone={weekShow.moveDue ? "optional" : "must"} wide className="mt-3" data-matchup-show={n} onClick={weekShow.go}>
@@ -1517,7 +1526,10 @@ function PairRow({ g, p, max, played, onCompare, proj = false, lens = "actual", 
   const waits = (l: Line | null) => lens === "actual" && ["pre", "bye", "held"].includes(stOf(l)?.state ?? "");
   const valueOf = (l: Line | null) => (lens === "proj" ? projOf(l) : played && l && !waits(l) ? l.points : null);
   const va = valueOf(p.a), vb = valueOf(p.b);
-  const win = va !== null && vb !== null && p.a && p.b ? (va > vb ? "a" : vb > va ? "b" : null) : null;
+  // A bye scores nothing: the side that played wins the pair (the part 8 check: Taylor's 48.1 read as a loss beside a BYE).
+  const cmp = (l: Line | null, v: number | null) => (v === null && lens === "actual" && stOf(l)?.state === "bye" ? 0 : v);
+  const ca = cmp(p.a, va), cb = cmp(p.b, vb);
+  const win = ca !== null && cb !== null && p.a && p.b ? (ca > cb ? "a" : cb > ca ? "b" : null) : null;
   const numbers = lens === "proj" ? proj : played;
   // Lane 6 part 7 (the part 6 check's P1: Diggs "rec yds · receptions" against Collins "rec yds · rec TDs"): both sides' lines on the
   // same stats, the three that score most between the two, so the pair reads across.
@@ -1563,7 +1575,7 @@ function PairRow({ g, p, max, played, onCompare, proj = false, lens = "actual", 
             {lens === "actual" && st?.state === "live" && <i aria-label="playing now" data-pair-live className="size-1.5 rounded-full bg-live" />}
             <b className={`type-num text-[17px] ${lens === "proj" ? `text-muted-foreground ${strong ? "" : "font-normal"}` : strong ? "text-foreground" : "font-normal text-muted-foreground"}`}>{v === null ? "–" : lens === "proj" || league ? proj1(v) : signed(r1(v))}</b>
           </span>
-          {lens === "actual" && st?.state === "live" && pr !== null && <span className="mt-0.5 text-[12px] text-muted-foreground">of {proj1(pr)}</span>}
+          {lens === "actual" && st?.state === "live" && pr !== null && <span className="mt-0.5 text-[12px] text-muted-foreground">{proj1(pr)} proj</span>}
         </span>
       ) : null;
     return (
