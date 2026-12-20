@@ -947,6 +947,11 @@ lossless rename (step 1's second half) and their place in the ratchet. [M · des
   comments come from people who've seen the end). Could be offered once you've finished the episode. [S]
 - **606. At "All", a huge thread's history keeps its newest 1,500;** nothing loads earlier ones yet (Top N a minute covers the whole
   thread). [S]
+- **Noticed, not lane R's (for the main session):** `npm test` on `redesign-reddit` (3a697f63 plus lane R, which touched no engine
+  file) has 17 failures, all outside lane R's files: tests/sequence-agree.test.js (12 "every read as before the sequence"),
+  "nothing in scoring reads a league type" (src/lib/game/modules.ts), "every league in the local database round-trips" and the
+  episode-research-apply, match-season and night-order files (local-database tests). Likely from the redesign branch or this lane's
+  database copy; check on `redesign` before the merge.
 
 ### Faces
 
