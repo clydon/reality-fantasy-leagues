@@ -2934,3 +2934,36 @@ census's keep verdict overruled. The round: [settings-intent.md](settings-intent
 - **Shared parts:** one switch look everywhere (on: the knob right with a tick, on the ink at 40%; never a white bar), Segmented and
   ui/parts' Chip on the `chosen` lift, PageSection's heading italic, sheets' Close and Back and the toast's Undo at 44 px.
 - **Kept as it is, the user's to change:** the name your couch sees is your sign-in name (a free name would change every seat).
+
+## 2026-12-19 · Piece 6: a game's page by type, Weekly Lineup and Survival Pool first
+
+The user (2:45 PM, relayed): "make sure all game (or at the bare minimum the most popular game types) are well respected in the UI (meaning
+each tab and visual card in the game's view is intuitive and contain the proper game details a player would desire)". The most played
+show game types: Weekly Lineup (production's real three leagues hold one of each of Weekly Lineup, Survival Pool and Outlast; this lane's
+database, fixtures only, holds 12 lineup games with 43 seats, 9 pools with 31, 3 Outlasts with 8), then Survival Pool, then Outlast. The
+round (Intent games-intent.md, PFD games-pfd.md, Impeccable games-shape.md) took the first two; Outlast and the draft board are next.
+
+- **The header** says the game in a newcomer's words ("Start 3 each episode · most points wins", "Pick who stays each episode · longest
+  streak wins", "· 3 lives · last one standing"); other kinds keep their two words until their round. Its chips keep only what changes an
+  episode's points (Captain, ×2, the cut, bounties): "Blind draft" and "Waivers" are history or shown where they're owed.
+- **The plate is the one home for your place:** "Tied 2nd · 21 pts · 1 pt to catch Jordan", "Tied 1st · best streak 5 · with Riley and
+  Sam"; no "of 4"; Standings no longer repeats it.
+- **A pool's face is the pick:** everyone still in, four across under their tribe, in the cast's order; a tap saves at once and the toast's
+  Undo puts back what was there (a pick cleared whole: `moves.unpick`); used ones stay in place, dimmed, "Used Ep 3"; yours is the chosen
+  lift with "Your pick", and the head names it. No rule, sort line, Pick/Stats toggle, "0×", "3 more" or Choose who stays. A blind pick, a
+  second pick or several a week keep the button.
+- **A lineup's Swap and Start work in place:** the first tap lifts a row (Cancel), the other side reads Bench or Start, the second tap saves,
+  Undo in the toast. Due with a full lineup shown, the one yellow says who starts ("Start Jelly, Eric and Cristian"); set, Best lately's swap
+  is one outlined button while it's better ("Start Ori, bench Cristian · more points lately"). Presets and stats is gone; a captain, blind
+  backups or group slots keep the sheet (Edit lineup).
+- **Your season** is one door under the move (a spark and "+1 Ep 5"; a pool's last pick ticked or crossed), in place of the recap row and
+  Week by week.
+- **Scores:** one tag, the one the rows can't say ("Only one · Sam started Jenna +4.5"); a chevron for "vs you"; your row says why only for
+  who scored and "Bench · Ori +2"; no foot sentence. **Standings:** no legend under the grid, You in white; a pool's ladder without its
+  ticks, "Best streak" over the column, "Run ended Ep 5" where it differs.
+- **Prime Time leftovers fixed here:** night tags never yellow or red (the quiet tag), the stat table's chips and the YOU plate off white
+  (the chosen lift; the ink's top rule), small actions 32 px in a 44 px target, the due dot only off its own tab, square corners.
+- **The user's three choices, made one way each (theirs to overturn):** the pool's faces in tribe order with nothing under them (not
+  safest first with a number); others' benches one tap down in You and them (not under every row); the lineup's suggestion on (not
+  none). Shape's three: an in-place swap while due saves at once (built), the used face stays disabled (no toast), the due head says
+  "Locks" (built) rather than "Due".

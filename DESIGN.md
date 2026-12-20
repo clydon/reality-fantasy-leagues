@@ -261,6 +261,9 @@ While a game is on, the screen's one yellow (`screen.tsx`): full width less the 
 - **Cast photos:** 44px squares at 2px corners with the tribe's colour as a 3px edge along the foot (gone once they've left; the photo greys instead).
 - **Standings:** your row carries the ink's 2px top rule over a fading lift of the ink; your place number and your bar segment are white, everyone else's muted.
 - **Panels** (a due move, the draft): the card at 4px corners with a Control Edge ring; the button inside holds the yellow.
+- **A pool's pick** (piece 6): everyone still in as faces, four across under their tribe (a 3px tribe edge along each photo's foot), in the cast's order so nothing jumps; a tap saves, Undo in the toast; used ones dimmed and grey in place with "Used Ep 3"; yours the `chosen` lift with "Your pick" in white caps, and the head names it.
+- **A lineup's moves in place** (piece 6): Swap, Start, Bench and Cancel are small actions at a fixed 76px so the spark column never moves; a lifted row is the `chosen` lift, its button Cancel, the other side's ringed in the ink at 1.5px. Best lately's swap is one outlined button sized to its words, never yellow.
+- **No legends:** a grid, a ladder or a table says nothing in a sentence under it; the plate is the one home for your place, and no tab repeats it.
 
 ### Plates and tags
 `CaptionPlate` (classic's, re-exported): a tag cut on the forward slant, then the plate. On Night the plate is the lifted surface (#1e2534), on Studio white. Tags: chyron (now, yours to do), live (out), good (safe, won), quiet (informational, `bg-quiet-tag`). Plates are for single moments, never list items. Small caps chips (a game's twists) are the quiet tag at 2px corners.
@@ -293,7 +296,7 @@ Bottom sheets on the panel with 14px top corners, a 26px caps title with one mut
 A result someone hasn't chosen to see never draws: a game says "Started" and its time; a covered score is a still hatch of Raised and Panel (`held-hatch`), never a shimmer. Never blur a real face or name.
 
 ### Open items (not yet in Prime Time)
-- **You in yellow:** some show screens still mark you in `chyron-line` (the board's dot and your goal line, `show/board.tsx`; your place in two tables, `league-moments.tsx`; "You" in the tile list, `game-page-parts.tsx`; your row chip on the hub, `hub/sections.tsx`). Convert each to the white mark as its piece comes up.
+- **You in yellow:** some show screens still mark you in `chyron-line` (the board's dot and your goal line, `show/board.tsx`; your place in two tables, `league-moments.tsx`; your row chip on the hub, `hub/sections.tsx`). Convert each to the white mark as its piece comes up.
 - **Studio:** Lower Third's light values; its own design step.
 - **Older corners:** panels and sheets elsewhere in the new design still carry 12 to 14px corners; square them as their piece comes up.
 - **Colour transitions:** the hero's field and an answer's lift transition their background colour; the game card's way (a lit layer fading in by opacity) is the rule's form.

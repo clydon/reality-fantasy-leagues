@@ -577,3 +577,10 @@ settings-pfd.md, settings-shape.md, settings-critique.md (18 to 29/40), settings
 see HANDOFF's session 15 (frames in `.ui-atlas/stories/settings-before`, `settings-after`, `settings-slow`; its spec
 `.ui-atlas/stories/settings-story.json`). Tools: the walker's route `u` (Your settings from Home's gear as alex and casey: each group, the
 asks, another phone getting notifications), `home-slow.js --path=/settings` (any page's slow filmstrip). What's left: BACKLOG 574.
+
+## Piece 6, a game's page by type (session 16, 2026-12-19)
+
+Built for Weekly Lineup and Survival Pool, the most played (decisions.md "Piece 6"). The round's docs: games-intent.md, games-pfd.md,
+games-shape.md. Frames: `.ui-atlas/stories/games-before`, `games-after` (route g, alex and casey), `games-slow-before`, `games-slow-after`.
+The check, its batch and the story wait on the next session after the watch along's new round (BACKLOG 575, 572). Then Outlast and the
+draft board (the census's 5a), then 5b to 5e as the order says.

@@ -2348,6 +2348,17 @@ in BACKLOG 569's long checks and left alone: nothing in that step touches answer
 (blind.js's E1d check: a kind it answers, Spec.botAnswers). Whether trivia is a kind bots answer (bots.ts runBots), or the check
 expects what bots don't do. Who takes it: the bots/E1 work. [S · bots]
 
+**575. A game's page by type: what piece 6 left** (the redesign lane, session 16, 2026-12-19; docs/design-round/games-intent.md,
+-pfd.md, -shape.md; decisions.md "Piece 6"; built in ba3a016f). (1) **Not run yet: the round's check** (Impeccable critique, PFD
+evaluate, a cold read, as subagents) on the after frames (`.ui-atlas/stories/games-after/g-alex`, `g-casey`; the before in
+`games-before`; the slow filmstrips `games-slow-before`, `games-slow-after`), its one batch, and **the story** at 390 with real pictures:
+the session handed off for the watch along's new round (572) at two thirds of its context. Re-shoot with the walker's route g first.
+(2) Built later in the spec: the pool's Castaways opening on a Picks chip (Yours, Picked, the pool's lead number); Picks' next episode as
+its own page (each face, Picked or Not yet, Nudge); You and them opening at the door's episode with both benches; the pool's castaway
+sheet's foot "Pick Danny for Ep 6". (3) Shape's motion (the pick's lift fading in, the swap's rows trading places by FLIP, the toast's
+overshoot ease replaced) and its white blocks elsewhere (CAPT on a face, the ×N badge). (4) Then Outlast and the draft board (the census's
+5a), the next most played. [M · redesign]
+
 **574. Your settings: what piece 5 left** (the redesign lane, session 15, 2026-12-19; the story: https://claude.ai/artifact/R1fjD6CEN7QWRX6of9jdaP; docs/design-round/settings-*.md).
 (1) The user's choices, built one way each (decisions.md "Piece 5"): the notification kinds hidden until a phone gets them (Round 1 drew
 them off, "Chosen"); Couch chat said short (All · Skip spoilers · Never); the asks' two buttons equal; Your shows under its own heading;
@@ -2380,7 +2391,7 @@ and sports watch alongs behind a dev-only switch (src/new/watch-layout.tsx, the 
 shot; off in production): A the dock (your games as chips with your place, then the newest moment as a line, over a chat with about
 two thirds of the phone), B the stream (the chips as a ribbon, a moment as a card in the chat), C tabs (Chat, Tonight, Games; sports
 Chat, Plays, Stats). All three checks pick A (docs/design-round/wa-layout-*.md; redesign-map.md "The watch along's layout round"; the story: https://claude.ai/artifact/1ehjqmnbzMzAieJMx2rzF9).
-**Waiting on the user's pick.** The session after Home applies it: the pick becomes the only code (the switch, the cap, the other two and
+**The user answered (2026-12-19 ~8:35 PM, relayed by the main session): none of A, B or C.** "with sports it's very important that the field components are always shown. There a a number of game types where we need a quick reference up (show what our picks were, our lineup, predictions, etc) That's why I leant with the split view. With shows it's also very important to have the cast quick reference component. I'm not sure any of the mocks are able to achieve the overview-with chat mentality". So: keep the split, an overview always on top (sports: the field; shows: the cast quick reference; both: your picks, lineup and predictions on it) and the chat below with its weight. The main session's proposal to test (not take): one reference carrying every game as marks (starters ringed in the game's colour, the pool pick tagged, a prediction a badge), your place in each game one compact line, a draggable split remembered per person (the reference and about two thirds chat at 390), Score it from a face; keep the Reddit marks, the sub's tag once, a scored moment as a card in the chat. A new round (Intent, PFD, Impeccable, one check) on the real show and sports watch alongs at 1, 3 and 6 games, a busy Reddit thread, a lineup game and a predictions game; then the A/B/C switch out, 489 folded in if it fits, the story. Before that answer: The session after Home applies it: the pick becomes the only code (the switch, the cap, the other two and
 today's seam taken out; DESIGN.md's Watch along says the layout), then what the check left: (1) a waiting call and a change shot in motion
 (R5 and the change's light can't be judged from stills; route l has neither); (2) a moment's card saying what it did to your games;
 (3) the game's card in the sheet still in Lower Third shapes (your row yellow: 568); (4) ~~gameMark's gold and red-pink marks (a second

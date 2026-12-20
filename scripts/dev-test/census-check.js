@@ -20,7 +20,7 @@ const read = (f) => {
     return null;
   }
 };
-// The page's kind line: the line under the title ("Lineup · points").
+// The page's kind line: the line under the title ("Lineup · points"; since piece 6 a lineup's and a pool's are in a newcomer's words, "Start 3 each episode · most points wins").
 const kindOf = (txt) => (txt ?? "").split("\n").map((l) => l.trim()).find((l) => /^[A-Z][a-z]+( [a-z]+)? · /.test(l)) ?? "";
 
 // [id, what it means, test(words, ctx) -> the matched words or null]
@@ -28,8 +28,8 @@ const RULES = [
   ["broken-value", "a value that never rendered (undefined, NaN, null, an object)", (t) => t.match(/\b(undefined|NaN)\b|\[object Object\]|(^|\s)null(\s|$)/)?.[0]],
   ["hyphen-minus", "a hyphen where a minus belongs", (t) => t.match(/(^|[\s(·])-\d+(\.\d+)?/m)?.[0]],
   ["repeated-phrase", "the same words twice in a row", (t) => t.match(/\b([A-Z][a-z]+(?: [a-z]+){1,3}) · \1\b/)?.[0]],
-  ["no-lineup-leftover", "\"No lineup\" in a game that has no lineups", (t, c) => (!/^Lineup/.test(c.kind) && /No lineup/.test(t) ? "No lineup" : null)],
-  ["lineup-words", "a lineup's words in a game that has no lineups", (t, c) => (!/^Lineup/.test(c.kind) && c.surface !== "castaways" ? t.match(/your lineup|Edit lineup|Starting · \d|Set your lineup/)?.[0] : null)],
+  ["no-lineup-leftover", "\"No lineup\" in a game that has no lineups", (t, c) => (!/^(Lineup|Start d)/.test(c.kind) && /No lineup/.test(t) ? "No lineup" : null)],
+  ["lineup-words", "a lineup's words in a game that has no lineups", (t, c) => (!/^(Lineup|Start d)/.test(c.kind) && c.surface !== "castaways" ? t.match(/your lineup|Edit lineup|Starting · \d|Set your lineup/)?.[0] : null)],
   ["moment-points-on-place", "points per episode by moments on a game scored by how long they last", (t, c) => (/how far yours go|first out/.test(c.kind) ? t.match(/Pts\/ep/)?.[0] : null)],
   ["nothing-counted", "\"Nothing counted yet\" after episodes have counted", (t, c) => (c.through > 0 && /Nothing counted yet/.test(t) ? "Nothing counted yet" : null)],
   ["empty-tab", "a tab with almost nothing on it", (t, c) => (c.surface.startsWith("league:") && t.replace(c.header, "").trim().length < 60 ? `${t.trim().length} characters` : null)],

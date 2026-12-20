@@ -489,7 +489,18 @@ Newest first. The plan or archive section named holds the detail.
   keys, which this lane keeps blank (the main session's to run). Unit suite 3213 of 3214 (the known spec round trip on a league in this
   lane's database). No long checks ran: screens and words (the moments' titles are words); nothing scores differently. The redesign world
   was taken down for check-new-settings.js (it brings new-fixture's couch up and down): bring it up again.
-  **First, next session: the watch along's layout pick** if it has come (BACKLOG 572, with 489's five); else game pages.
+  **Session 16, 2026-12-19: a game's page by type (piece 6), Weekly Lineup and Survival Pool, built; check and story not run.** The
+  most played first (production's three real leagues: one Weekly Lineup, one Survival Pool, one Outlast; this lane's fixtures 12/9/3).
+  The round: games-intent.md, games-pfd.md, games-shape.md (subagents); decisions.md "Piece 6". Built (ba3a016f): the header in a
+  newcomer's words and only scoring chips; the plate the one home for your place ("Tied 2nd"); a pool's face is the pick (saved on the tap,
+  Undo, used ones dimmed in place, by tribe); a lineup's Swap and Start in place with Undo, due "Start Jelly, Eric and Cristian", Best
+  lately's swap as one button; Your season; Scores' one tag; Standings without its legend or ticks; Prime Time's leftovers on these pages.
+  Tools: the walker's route `g` (as alex and casey; the swap and the pick undone), `home-slow.js --path` now holds every read, census-check
+  reads the new kind words. Words in the first view (alex): Scores 113 to 71, Standings 120 to 95, the pool 84 to 61, its Standings 82 to 68; the lineup 88 to 98 (the suggestion row: over PFD's 80, for the check). **Not run:
+  the check, its batch and the story** (BACKLOG 575): the main session relayed the user's watch-along answer mid-session (BACKLOG 572: none
+  of A, B or C; keep the split with an always-there reference), and that round needs a fresh session. No long checks ran: screens and
+  words (a pick saved on the tap uses the same route); nothing scores differently. Unit: glance, pool-parts, create-explain 24 of 24.
+  **First, next session: the watch along's new round (BACKLOG 572's answer), then piece 6's check, batch and story (575).**
   **The order from here** (the user, 2:45 PM, relayed; redesign-map.md "The order of the pieces"): game pages by game type, most
   popular first (5a folds in); then 5b-5e; then a small homogeneity pass on Start a game (its structure kept); then the sports season
   lineup. The watch along's pick goes first whenever it comes.
