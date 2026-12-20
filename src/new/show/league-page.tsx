@@ -430,7 +430,9 @@ function YourLine({ show, wg, gl, week }: LeagueProps & { gl: GlanceM }) {
   const said = new Set(String(bold ?? "").split(" · "));
   // A name is never broken at its hyphen ("Drive-" / "by": E3's bots run): a non-breaking hyphen.
   rest = rest.replace(/-/g, "‑");
-  const stateLine = state ? state.split(" · ").filter((x) => !said.has(x)).join(" · ").replace(/-/g, "‑") : state;
+  // A bye is the news on its own page (lane 2 part 3's critique: "Lineups locked · results when they're in" hid "you sit out Ep 6").
+  const bye = /you sit out/.test(rest);
+  const stateLine = state && !bye ? state.split(" · ").filter((x) => !said.has(x)).join(" · ").replace(/-/g, "‑") : null;
   const lineKey = `${String(bold)}|${rest}|${stateLine ?? ""}`;
   useLayoutEffect(() => {
     const el = lineRef.current;
@@ -751,7 +753,12 @@ function MineHead({ title, lock, due = false, x2 = false, times = 1, dot = false
         {/* A move due with no yellow button of its own (a pool's faces are the pick): the 8px dot is its present mark (games-shape §2). */}
         {dot && <i aria-hidden data-head-due className="mr-2 inline-block size-2 rounded-full bg-chyron-line align-[0.12em]" />}
         {title}
-        {(x2 || times > 1) && <X2 times={times > 1 ? times : 2} />}
+        {(x2 || times > 1) && (
+          <>
+            {" "}
+            <X2 times={times > 1 ? times : 2} />
+          </>
+        )}
       </b>
       {lock && <span className={`flex-none whitespace-nowrap text-[13px] font-bold ${due ? "text-foreground" : "text-muted-foreground"}`}>{lock}</span>}
     </div>
@@ -880,7 +887,8 @@ function LineupEntry(p: LeagueProps) {
             {isNew.has(c.id) && <span data-new className="ml-2 rounded-[3px] bg-good/20 px-1.5 py-0.5 align-[2px] text-[11px] font-extrabold uppercase tracking-[0.06em] text-good">New</span>}
           </button>
             {/* The season's points only: the last episode is the spark's last bar and Your season's (PFD 3: My team over its 80 words). */}
-          <small className="block truncate text-[13.5px] text-muted-foreground">
+          {/* Two lines at most, never an ellipsis over the episode's split (the captain's "Captain · 7.5 points · +2 Ep 5" at 390). */}
+          <small className="line-clamp-2 block text-[13.5px] text-muted-foreground">
             {wg.twists?.captain?.castawayId === c.id && !c.left && <span className="font-semibold text-foreground">Captain · </span>}
             {c.left ? `Went home ${epName(show.words, c.out ?? wg.through, "short")}` : !scored ? `Plays ${epName(show.words, L.episode, "short")}` : <SplitLine total={c.points ?? 0} weeks={scoringWeeks(cw, c.id)} words={show.words} />}
           </small>
@@ -2249,7 +2257,12 @@ function BenchSeason({ show, wg, gl }: { show: ShowData; wg: GameView; gl: Glanc
  *  could just do the math yourself"; yours is the line above); the spec's lines (the cut, the
  *  playoffs). Tap anyone for you and them. */
 function Ladder({ show, wg, gl, drill }: LeagueProps & { gl: GlanceM }) {
-  const rows = gl.byPlace;
+  // Couch teams (lane 2 part 3's critique: "You" 1st and Riley 3rd on the same 28.5): the teams' rows above say the team's place, so
+  // everyone's own ladder ranks by their own points.
+  const own = wg.teams?.set && wg.teams.teams.length > 1;
+  const rows = own
+    ? [...gl.byPlace].sort((a, b) => b.value - a.value).map((x, _, all) => ({ ...x, place: all.findIndex((y) => y.value === x.value) + 1, tied: all.filter((y) => y.value === x.value).length > 1 }))
+    : gl.byPlace;
   // Everyone out (round e3p): the last to go won, so they sit above the Out line, undimmed; the rest go under it.
   const allOut = gl.design.value === "streak" && !!poolOf(wg, show) && rows.length > 0 && rows.every((x) => x.out);
   const stillIn = allOut ? rows.filter((x) => x.place === 1) : rows.filter((x) => !x.out);
@@ -2498,7 +2511,7 @@ function Ladder({ show, wg, gl, drill }: LeagueProps & { gl: GlanceM }) {
         <div className="px-3.5 pb-2" data-standings-race>
           <RaceChart
             race={race.race}
-            caption={race.h2h ? "Wins after each episode" : banked ? "Bank after each episode" : "Points after each episode"}
+            caption={race.h2h ? "Wins after each episode · a tie counts half" : banked ? "Bank after each episode" : "Points after each episode"}
             unit={race.h2h ? "Wins" : "Points"}
             top={race.top}
             floor={raceFloor}

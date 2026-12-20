@@ -351,7 +351,9 @@ const STEPS = {
     console.log(`[game-types-shots] ${LABEL} ${WORLD.state} ${who}: ${dir}`);
   }
   const file = path.join(OUT, LABEL, `${WORLD.state}${WORLD.held ? "-held" : ""}-shots.json`);
-  fs.writeFileSync(file, JSON.stringify(record, null, 2));
+  // Merged into what's there, so a run per person (or per view) keeps the others' words.
+  const kept = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : {};
+  fs.writeFileSync(file, JSON.stringify({ ...kept, ...record }, null, 2));
 })().catch((e) => {
   console.error(e);
   process.exit(1);

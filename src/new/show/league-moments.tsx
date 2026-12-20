@@ -109,7 +109,7 @@ export function FinalePanel({ show, wg, gl, picks, onPlayer }: { show: ShowData;
 /** The episode's multiplier on a move's head (an episode that counts more: the finale's, or one the game names), said in words once
  *  on the episode ("Double points": lane 2, l2-shape.md §G) as a quiet tag, never a white block (no-white-blocks). */
 export const X2 = ({ times = 2 }: { times?: number }) => (
-  <span data-x2 className="ml-1.5 inline-grid h-[22px] place-items-center whitespace-nowrap rounded-[3px] bg-secondary px-1.5 align-[2px] text-[13px] font-semibold text-foreground">
+  <span data-x2 className="inline-grid h-[22px] place-items-center whitespace-nowrap rounded-[3px] bg-secondary px-1.5 align-[2px] text-[13px] font-semibold text-foreground">
     {times === 2 ? "Double points" : times === 3 ? "Triple points" : `×${num(times)} points`}
   </span>
 );

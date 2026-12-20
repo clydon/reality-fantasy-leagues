@@ -537,6 +537,8 @@ function WindowHead({ week, show }: { week: WaiverWeek; show: ShowData }) {
     week.stage === "open" && week.replace.length ? `${week.replace.length} to replace` : null,
     swaps ? `You may swap ${swaps} ${swaps === 1 ? "player" : "players"} for anyone free` : null,
     week.stage === "open" && !week.shared && pos > 0 ? `You're ${ordinal(pos)} in line of ${week.order.length}` : null,
+    // The user's third question in the first view (lane 2 part 3's cold read found it only at Who's free, below the fold).
+    week.stage === "open" ? (week.shared ? "anyone can have anyone" : "one team each") : null,
   ].filter(Boolean);
   // Now, when claims run, and the next episode, spaced by time; the open stretch in Good, the rest a hairline.
   const end = air != null && due != null && air > due ? air : null;

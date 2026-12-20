@@ -3302,3 +3302,42 @@ as alex and riley). Decided in the session loop, the user's to overturn on lane 
 8. **Left for part 3** (BACKLOG 577 (d) to (h)), plus: the claim sheet doesn't yet show the holders' faces (the page does); the
    main session's two notes for the check (the race swatch beside the total as a 20 px run of the line, as the sports lane did; the
    lineup row's "Ep 5 0" words checked and the person's sheet found from the row).
+
+## 2026-12-20 · Lane 2, part 3: the finale's push, the marks, W15 and W20, couch teams, the claim sheet
+
+BACKLOG 577 (d) to (k), built and looked at on W1 to W4 in every state (as alex, casey and sam; riley in the final for the playoffs)
+and W15 and W20 at mid-season. Decided in the session loop, the user's to overturn on lane 2's story:
+
+1. **The finale says only what's certain.** The engine has no finale scenarios (nothing bounds what one episode can score), so no
+   view says "you win if Jenna wins", "nobody can catch you" or "you can't catch Jordan": the glance keeps "Finale next · 2 points
+   behind Jordan" (first views never guess). The engine step that would say them is BACKLOG 578.1. The finale push is new: "Finale
+   next in Lineup League" / "2nd · 2 points behind Jordan" (head to head "Final · Jordan next"), once, after your reveal of the
+   episode before it (push-events.ts notifyFinaleNext, as the end notice is said); someone out of it (out of the playoffs, out of a
+   pool) is told nothing. game-types-world.js `notices` writes the bell's real lines through the reveal route, so the bell has frames.
+2. **Head to head's plate in the playoffs says the round:** "Final · Jordan next · 3 wins, 2 losses, 4 ties"; out of them "Out of the
+   playoffs · 2 wins, 3 losses, 3 ties" (it said "2nd · Jordan next" and "5th · Out of the playoffs").
+3. **Double points is said once, in words, on the episode:** the white "×2" block (a white block) is a quiet "Double points" tag on
+   the episode's head (the finale's too); the header's rule chip "×2 EP 6" stays (it's the game's rule). Scores' why says what a line
+   was multiplied by ("Jelly +9 (×2)", a captain's or the episode's) and "only you" on a start nobody else made, unless the episode's
+   line already says it ("Only you started Jenna").
+4. **The lineup row speaks Standings' grammar with a sign on every row:** "8.5 points · +1 Ep 5", "+0 Ep 5" (for "nothing in Ep 5",
+   which ran past the row at 390), "+4 −1 Ep 5"; the main session asked for "+1 in Ep 5", and "+1 Ep 5" is how Standings and Your
+   season already say it. The line wraps to two rather than cutting the split ("Captain · 7.5 points · +2 Ep 5").
+5. **A tribe slot's colour is the face's 3 px foot** (it already was: no change); the empty group slot's dashed box stays
+   (no-dashed-styling: kept unless the user asks).
+6. **Couch teams speak of your team, never a teammate as the one to beat** (W20 found the plate saying "1 point behind Jordan" with
+   Jordan on your team): the plate and every glance "1st with Jordan · 0.5 points ahead of Riley and Sam" (modules.ts leadWords'
+   `teams`, from each seat's `side`; the hub's rows carry `sidePoints`); Standings opens on a row a team (its faces together, "You
+   and Jordan", the team's points, yours with the white rule) over everyone's own ladder.
+7. **Episodes won in the show's word, the gap a bare count:** "Tied 2nd · 3 episodes won · 1 behind Jordan" (it said "1 episode won
+   behind Jordan"); the Games row said "21 weeks won" (the hub read points as weeks): the hub's rows carry `weeks`, the chip is the
+   place as every lead's. A card kept before `weeks` and `sidePoints` existed reads as before until it's made again (no real game is
+   won by weeks or teams; no CARDS_FORMAT bump).
+8. **W15 is a lineup won by episodes won**, not the plan's pick with a card of objectives: the fixture's picks score nothing on a
+   card (BACKLOG 578.2), so objectives' ticks wait for lane 5's witnesses. W20 is Lineup League with a slot a tribe, a captain ×2,
+   double points on the next episode and two couch teams. Both are game-types-world.js `--pairwise`, off by default so the other
+   frames keep the four witnesses they were taken with.
+9. **The race swatch moves beside each row's total, a 20 px run of the line** (the main session's note; race-chart.tsx changed in
+   place exactly as the sports lane's e7806f52, so the two branches merge clean).
+10. **The claim sheet shows what Who's free shows:** the holders' faces on each photo (a shared game) and, in an exclusive game, the
+    taken greyed with whose at the list's foot ("Taken · one team each"); "points" for "pts" across the waiver page.
