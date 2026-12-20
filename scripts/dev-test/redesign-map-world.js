@@ -28,6 +28,8 @@
 //   a season     a Season league on the slate (lineups, head to head) when the stand-in can hold one (--season; see the run's notes)
 //   squares      with --squares (lane 6 S5): Squares on Bills at Chiefs (played: every pay paid), Eagles at Jets (on) and Cowboys at
 //                Giants (to come: alex's move), alex's, riley, jordan and sam in, 22 squares each taken before kickoff
+//   night        with --night (lane 6 part 21, S6): the Game-night draft on Eagles at Jets (drafted, live) and Cowboys at Giants
+//                (alex on the clock; another not started)
 //   late         with --late (lane 6 part 19): jordan in Eagles at Jets' Call it with no pick (joined by its code before kickoff)
 //   casey        on the couch (Joanna's seat: Survivor and Below Deck, no team, no sports game), the hub opening on it
 // The people go by first names (real-pictures.js: user.name, seats and chat lines; their usernames stay zt_nd_alex, ...): never rename them through the profile route, which renames
@@ -35,7 +37,7 @@
 // Everything is made before its game starts; finals are played as results-world.js plays them (playFinals: the stand-in's final and
 // box, then kept as the hourly job keeps it). Nothing is written to a game's answers or results by hand.
 //
-//   node scripts/dev-test/redesign-map-world.js up [--out=.ui-atlas/redesign-map/world.json] [--season] [--squares] [--late] [--shown=alex,...]
+//   node scripts/dev-test/redesign-map-world.js up [--out=.ui-atlas/redesign-map/world.json] [--season] [--squares] [--night] [--late] [--shown=alex,...]
 //        [--phase=today|before|over|tied|archived]   the football week's state (today, the default, is the list above): `before`
 //        nothing of the week begun and alex 3 picks short; `over` every game of the week final (home sides win; Jordan wins the
 //        Pick'em alone, alex 2nd); `tied` alex and Jordan level for 1st; `archived` `over` with the Pick'em and Bills at Chiefs'
@@ -261,6 +263,61 @@ async function up(pool, o = {}) {
         const seat = (await pool.query(`SELECT m.player_id FROM league_memberships m JOIN "user" u ON u.id = m.user_id WHERE m.league_id = $1 AND u.username = $2`, [r.body.leagueId, `zt_nd_${who}`])).rows[0]?.player_id;
         const t = seat && (await (await w.call(who)).call("PUT", `/api/leagues/${r.body.leagueId}/squares`, { playerId: seat, cells }));
         if (!t || t.status !== 200) notes.push(`${who}'s squares on ${key} didn't take: ${t ? `${t.status} ${JSON.stringify(t.body).slice(0, 160)}` : "no seat"}`);
+      }
+    }
+  }
+
+  // --night (lane 6 part 21, S6): the Game-night draft (football's 'short': three each, a snake, every one scores) through Start a
+  // game's route, its draft through the draft route (Start, then each turn's pick: the first player left in the pool's own order):
+  //   nightEJ   Eagles at Jets: alex's, riley and sam in, drafted before kickoff, on once the game's begun (its live view's chip, row
+  //             and door; the page mid-game)
+  //   nightCG   Cowboys at Giants (tomorrow): alex's, jordan and sam in, the draft started and on alex's turn (on the clock)
+  //   nightCGb  Cowboys at Giants: jordan's, alex and sam in, the draft not started (before)
+  if (o.night) {
+    for (const [key, event, home, maker, others, stop] of [
+      ["nightEJ", EJ, J, "alex", ["riley", "sam"], null],
+      ["nightCG", CG, G, "alex", ["jordan", "sam"], "alex"],
+      ["nightCGb", CG, G, "jordan", ["alex", "sam"], "start"],
+    ]) {
+      const r = await (await w.call(maker)).call("POST", `/api/sports/start?couch=${w.couch}`, { league: FB, team: home, games: [event], game: "short", tell: false, another: true });
+      if (r.status !== 200) {
+        notes.push(`${key} didn't start: ${r.status} ${JSON.stringify(r.body).slice(0, 300)}`);
+        continue;
+      }
+      const { leagueId, seasonId } = r.body;
+      games[key] = { leagueId, seasonId, name: "A draft", event };
+      const { rows } = await pool.query("SELECT join_code FROM leagues WHERE id = $1", [leagueId]);
+      for (const who of others) {
+        const j = await (await w.call(who)).call("POST", "/api/leagues/join", { code: rows[0].join_code });
+        if (j.status !== 200) notes.push(`${who} didn't join ${key}: ${j.status} ${JSON.stringify(j.body).slice(0, 160)}`);
+      }
+      if (stop === "start") continue;
+      const st = await (await w.call(maker)).call("POST", `/api/seasons/${seasonId}/draft`, { leagueId, action: "start" });
+      if (st.status !== 200) {
+        notes.push(`${key}'s draft didn't start: ${st.status} ${JSON.stringify(st.body).slice(0, 200)}`);
+        continue;
+      }
+      const seats = new Map((await pool.query(`SELECT m.player_id, u.username FROM league_memberships m JOIN "user" u ON u.id = m.user_id WHERE m.league_id = $1`, [leagueId])).rows.map((x) => [x.player_id, x.username.replace(/^zt_nd_/, "")]));
+      for (let i = 0; i < 30; i++) {
+        const d = await (await w.call(maker)).call("GET", `/api/seasons/${seasonId}/draft?couch=${w.couch}`);
+        const g = (d.body.games ?? []).find((x) => x.leagueId === leagueId);
+        if (!g || g.phase !== "live") break;
+        const who = seats.get(g.turns[g.made]);
+        if (!who || who === stop) break;
+        const taken = new Set(Object.keys(g.owners ?? {}).filter((id) => (g.owners[id] ?? []).length));
+        const left = [...g.cast].filter((f) => !taken.has(f.id)).sort((a, b) => (a.rank ?? 999) - (b.rank ?? 999));
+        let ok = false;
+        for (const f of left.slice(0, 5)) {
+          const pk = await (await w.call(who)).call("POST", `/api/seasons/${seasonId}/draft`, { leagueId, action: "pick", castawayId: f.id, n: g.made + 1 });
+          if (pk.status === 200) {
+            ok = true;
+            break;
+          }
+        }
+        if (!ok) {
+          notes.push(`${key}: ${who}'s pick ${g.made + 1} didn't take`);
+          break;
+        }
       }
     }
   }
@@ -496,7 +553,7 @@ if (require.main === module) {
       await pool.end();
       return;
     }
-    const w = await up(pool, { season: args.includes("--season"), squares: args.includes("--squares"), late: args.includes("--late"), shown: arg("shown", "").split(",").filter(Boolean), phase: arg("phase", "today"), quarter: Number(arg("quarter", 0)) || 0 });
+    const w = await up(pool, { season: args.includes("--season"), squares: args.includes("--squares"), night: args.includes("--night"), late: args.includes("--late"), shown: arg("shown", "").split(",").filter(Boolean), phase: arg("phase", "today"), quarter: Number(arg("quarter", 0)) || 0 });
     const out = arg("out", path.join(".ui-atlas", "redesign-map", "world.json"));
     fs.mkdirSync(path.dirname(out), { recursive: true });
     const info = {
@@ -506,7 +563,7 @@ if (require.main === module) {
       couch: w.couch,
       belowDeck: w.belowDeck,
       events: w.events,
-      games: Object.fromEntries(Object.entries(w.games).map(([k, g]) => [k, { leagueId: g.leagueId, seasonId: g.seasonId, name: g.name ?? g.season ?? null }])),
+      games: Object.fromEntries(Object.entries(w.games).map(([k, g]) => [k, { leagueId: g.leagueId, seasonId: g.seasonId, name: g.name ?? g.season ?? null, ...(g.event ? { event: g.event } : {}) }])),
       people: Object.fromEntries(PEOPLE.map((p) => [p, `zt_nd_${p}`])),
       password: "zt-pass-12345",
       notes: w.notes,
