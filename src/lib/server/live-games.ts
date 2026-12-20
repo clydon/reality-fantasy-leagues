@@ -70,6 +70,9 @@ export interface LiveGame {
   life: { state: LifeState; line: string; chip: string } | null;
   /** The season's places (a lineup game's; the others' `rows` are the season's already). */
   season: LiveGameRow[];
+  /** Lane 3 part 3 (season-calls): your season call made ("Who wins?": the person, and whether they're out in the draft of
+   *  tonight), so the finale's row says it; null without one made. */
+  call?: { name: string; out: boolean } | null;
 }
 
 /** What reaches the live view about your games: each card, and your points from each result (your first game's), by its id. */
@@ -304,9 +307,14 @@ export async function liveGames(userId: string, seasonId: string, n: number, cou
       if (i === 0) yours[r.id] = v;
       (moved[r.id] ??= {})[l.id] = v;
     }
+    // Your season call (the once-asked "Who wins?" settled by who wins), as you made it.
+    const once = ((StateLogic.gameOf(view).ask ?? []) as unknown as { id: string; asked?: string; answer?: string; settle?: { take?: string } }[]).find((q) => q.asked === "once" && q.answer === "person" && q.settle?.take === "winner");
+    const said = once ? answerRows.find((a) => a.league_id === l.id && a.player_id === l.player_id && a.question === once.id)?.answer : undefined;
+    const callee = typeof said === "string" ? drafted.castaways.find((c) => c.id === said) : undefined;
     return {
       leagueId: l.id,
       name: l.name,
+      call: callee ? { name: callee.name, out: callee.status !== "active" } : null,
       measure: picture?.kind === "lineup" ? "tonight" : measureOf(view),
       picture,
       rows: rows.map(rowOf),

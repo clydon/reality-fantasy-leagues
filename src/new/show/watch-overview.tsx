@@ -454,6 +454,9 @@ export function YoursRow({ game, calls, sc, n, onFace, onDoor, onAnswer, cap, ca
       kicker = factOf(game);
     }
   }
+  // The finale's made call (lane 3 part 3, season-calls): the row says it while the finale plays ("Your winner: Linnea · still in").
+  // (Made only on the finale's eve, so it's said until the game ends; the live read's life is null while an episode airs.)
+  if (game?.call && game.life?.state !== "end" && game.life?.state !== "archived") kicker = [`Your winner: ${game.call.name.split(" ")[0]} · ${game.call.out ? "out" : "still in"}`, game.life ? null : game.lead.fact].filter(Boolean).join(" · ");
   // A swipe card (layout B) holds what fits with no sideways scroll of its own: three people, then "+2" opening the door.
   const over = cap != null && people.length > cap ? people.length - cap : 0;
   if (over) people = [...people.slice(0, cap), <button key="more" type="button" onClick={onDoor} className="nd-press flex h-11 flex-none items-center"><span className="rounded-[2px] bg-background/60 px-1.5 py-[3px] text-[10.5px] font-extrabold uppercase text-muted-foreground">+{over}</span></button>];

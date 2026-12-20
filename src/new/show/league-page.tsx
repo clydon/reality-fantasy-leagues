@@ -1086,6 +1086,8 @@ function TeamEntry({ show, wg, drill }: LeagueProps) {
   const weeks = bestN ? (wg.you?.weeks ?? []) : [];
   const bw = bestN ? bestWords(bestN, weeks[weeks.length - 1], (id) => wg.cast.find((c) => c.id === id)?.name ?? "") : null;
   const countedIn = (id: string) => weeks.filter((w) => w.started.some((x) => x.id === id && x.points !== 0)).length;
+  // Of the episodes they were yours (a replacement's from the week they came in).
+  const heldFor = (id: string) => weeks.filter((w) => w.started.some((x) => x.id === id) || w.bench.some((x) => x.id === id)).length;
   // The finale call, while it isn't yours to make yet (it opens once you've seen the episode before the finale): not open, not made.
   const finaleQ = wg.page.questions.find((q) => q.lock === "finale" && q.section === "once");
   const callBefore = finaleQ && !wg.over && !wg.cast.some((c) => c.won) && !(wg.sheet && wg.sheet.of > 0) && wg.through < episodesOf(show) - 1 ? { ask: finaleQ.ask, points: finaleQ.points ?? 0 } : null;
@@ -1100,7 +1102,7 @@ function TeamEntry({ show, wg, drill }: LeagueProps) {
         </button>
         <small className="text-[12.5px] text-muted-foreground">
           {/* "points", never "pts" (the plan's batch, rule 7; lane 3 on Your team). */}
-          {c.won ? `Won it all${outlast ? ` · ${plural(c.points ?? 0, "point")}` : ""}` : c.left ? `Went home ${epName(show.words, c.out ?? wg.through, "short")}${outlast && c.place ? ` · ${ord(c.place)} · ${plural(c.points ?? 0, "point")}` : ""}` : outlast ? `${plural(c.points ?? 0, "point")} · still in` : bw && weeks.length ? `${plural(c.points ?? 0, "point")} · counted ${countedIn(c.id)} of ${weeks.length}` : `${plural(c.points ?? 0, "point")} this season`}
+          {c.won ? `Won it all${outlast ? ` · ${plural(c.points ?? 0, "point")}` : ""}` : c.left ? `Went home ${epName(show.words, c.out ?? wg.through, "short")}${outlast && c.place ? ` · ${ord(c.place)} · ${plural(c.points ?? 0, "point")}` : ""}` : outlast ? `${plural(c.points ?? 0, "point")} · still in` : bw && weeks.length ? `${plural(c.points ?? 0, "point")} · counted ${countedIn(c.id)} of ${heldFor(c.id)}` : `${plural(c.points ?? 0, "point")} this season`}
         </small>
       </span>
       {/* (An Outlast's weeks are a point a boot while they're in: a flat line, so no sparkline.) */}
