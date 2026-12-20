@@ -1,0 +1,251 @@
+"use client";
+
+import { Check, ChevronRight } from "lucide-react";
+import { useSeasonsGames, type LiveGames } from "../data";
+import type { Play, Stats } from "@/lib/sports/sport";
+import { Face } from "../show/parts";
+import { gapWords } from "../show/watch-overview";
+import { TeamMark } from "./parts";
+import type { Side } from "./live-strip";
+import type { MatchupAsk, MatchupModel } from "./matchup/model";
+
+// The sports twin of the watch along's Yours panel (docs/design-round/wa-overview-shape.md, "The sports twin"; the show's is
+// src/new/show/watch-overview.tsx, whose GameChips and YoursPanel this feeds): a chip for each of your games on this matchup with your
+// place (the week's Pick'em "1st"), the Calls chip for the couch's calls on this game (the Call it, the total, a half, a leader), and
+// under them the chosen one's row, an answer chip each, with how it stands at your moment ("Up 4", "10 so far", "88 yds · 1st"), a
+// green tick once it came true, faded once it didn't. Everything here is read at your moment (the live view's plays, score and stat
+// lines up to it); where how it stands can't be read there, the second line is left out rather than guessed.
+
+type Game = LiveGames["games"][number];
+
+/**
+ * Your games on this matchup as the overview's chips read them (a show's game shape: its table, you in it): the couch's games it
+ * counts in that you play, the calls aside (they're the Calls chip). The places are the server's live tables, so behind live on your
+ * own clock (`held`) nobody is you: the chip says "–" and the kicker says no gap. `poll`: asked again every 30 s while it's on.
+ */
+export function useYourMatchupGames(model: MatchupModel, held: boolean, poll: boolean): Game[] {
+  const mine = model.games.filter((g) => g.you.playing && g.kind !== "call" && g.kind !== "rivalry");
+  const reads = useSeasonsGames([...new Set(mine.map((g) => g.seasonId))], poll ? 30_000 : false);
+  const views = reads.flatMap((r) => r.data?.games ?? []);
+  return mine.map((g) => {
+    const v = views.find((x) => x.leagueId === g.leagueId);
+    return {
+      leagueId: g.leagueId,
+      name: v?.name ?? g.join.name,
+      measure: "pts",
+      picture: null,
+      rows: (v?.table ?? []).map((r) => ({ playerId: r.playerId, name: r.name, color: "", you: r.you && !held, rank: r.rank, place: r.place, total: r.total })),
+    };
+  });
+}
+
+/** The game at your moment, as the answers read it: the sides, the score, the plays you've reached, each person's stat line. */
+export type AtMoment = {
+  sides: Side[];
+  score: Record<string, number>;
+  plays: Play[];
+  lines: Record<string, Stats>;
+  /** Under way at your moment (a play reached, or live once it's begun). */
+  started: boolean;
+  /** Over at your moment (the final reached). */
+  over: boolean;
+  /** The period you're in (live: the scoreboard's), and whether it's the half's break. */
+  period: number | null;
+  halftime: boolean;
+};
+
+/** One answer of yours in the row. `mark`: a team's (its TeamMark) or a leader's headshot; none for a total. */
+export type Answer = {
+  key: string;
+  label: string;
+  /** How it stands at your moment; null where that can't be read (before it begins). */
+  second: string | null;
+  state: "right" | "wrong" | null;
+  mark: { team: Side } | { photo: string | null; name: string } | null;
+  aria: string;
+  /** What a tap opens: the plays, or the stats (a leader's numbers). */
+  opens: "plays" | "stats";
+};
+
+const ord = (x: number) => `${x}${x % 100 >= 11 && x % 100 <= 13 ? "th" : (["th", "st", "nd", "rd"][x % 10] ?? "th")}`;
+const lead = (d: number) => (d > 0 ? `Up ${d}` : d < 0 ? `Down ${-d}` : "Level");
+const said = (state: Answer["state"]) => (state === "right" ? ", right" : state === "wrong" ? ", wrong" : "");
+
+/** Each side's score after the last play you've reached in or before a period (zeros before any). */
+function scoreThrough(plays: Play[], sides: Side[], period: number): Record<string, number> {
+  for (let i = plays.length - 1; i >= 0; i--) {
+    const p = plays[i];
+    if (!p.final && p.period <= period && Object.keys(p.score).length) return p.score;
+  }
+  return Object.fromEntries(sides.map((s) => [s.id, 0]));
+}
+
+/** A side to win: "NYJ to win", how it stands ("Up 4", "Down 4", "Level"); right or wrong once it's over (a tie, neither). */
+export function teamAnswer(key: string, side: Side, at: AtMoment): Answer {
+  const other = at.sides.find((s) => s.id !== side.id);
+  const d = (at.score[side.id] ?? 0) - (other ? (at.score[other.id] ?? 0) : 0);
+  const state = at.over && d !== 0 ? (d > 0 ? "right" : "wrong") : null;
+  const second = at.started ? lead(d) : null;
+  return { key, label: `${side.abbr ?? side.short} to win`, second, state, mark: { team: side }, opens: "plays", aria: `${side.name} to win${second ? `, ${second.toLowerCase()}` : ""}${said(state)}` };
+}
+
+/** The total: "Over 41.5", "10 so far"; over is right the moment the total passes the line, under only at the end. */
+function totalAnswer(key: string, answer: string, line: number, at: AtMoment): Answer {
+  const total = at.sides.reduce((n, s) => n + (at.score[s.id] ?? 0), 0);
+  const over = answer === "over";
+  const state = total > line ? (over ? "right" : "wrong") : at.over ? (over ? "wrong" : "right") : null;
+  const second = at.started ? (at.over ? `${total} in all` : `${total} so far`) : null;
+  return { key, label: `${over ? "Over" : "Under"} ${line}`, second, state, mark: null, opens: "plays", aria: `${over ? "Over" : "Under"} ${line} points${second ? `, ${second}` : ""}${said(state)}` };
+}
+
+/** A part (the 1st half): "PHI 1st half", how that side stands in it ("Up 4"); settled once the part is over at your moment (a part
+ *  tied: nobody's right). Before it begins, no second line. */
+function partAnswer(key: string, side: Side, a: MatchupAsk, at: AtMoment): Answer {
+  const [from, to] = a.periods!;
+  const label = `${side.abbr ?? side.short} ${a.make.words.label.toLowerCase()}`;
+  const begun = at.started && at.period != null && at.period >= from;
+  const ended = a.toEnd
+    ? at.over
+    : at.over || (at.period != null && at.period > to) || (at.halftime && at.period === to) || at.plays.some((p) => !p.final && p.period >= to && /^end/.test(p.kind));
+  if (!begun) return { key, label, second: null, state: null, mark: { team: side }, opens: "plays", aria: `${side.name}, ${a.make.words.label.toLowerCase()}` };
+  const base = from > 1 ? scoreThrough(at.plays, at.sides, from - 1) : Object.fromEntries(at.sides.map((s) => [s.id, 0]));
+  const now = ended && !a.toEnd ? scoreThrough(at.plays, at.sides, to) : at.score;
+  const other = at.sides.find((s) => s.id !== side.id);
+  const d = (now[side.id] ?? 0) - (base[side.id] ?? 0) - (other ? (now[other.id] ?? 0) - (base[other.id] ?? 0) : 0);
+  const state = ended ? (d > 0 ? "right" : "wrong") : null;
+  return { key, label, second: lead(d), state, mark: { team: side }, opens: "plays", aria: `${side.name}, ${a.make.words.label.toLowerCase()}, ${lead(d).toLowerCase()}${said(state)}` };
+}
+
+/** A leader: "Hurts #1", their number so far and where it ranks ("88 yds · 1st"); at the end, the engine's verdict where the couch's
+ *  read has it, else the lines at your moment. */
+function leaderAnswer(key: string, value: string, a: MatchupAsk, at: AtMoment): Answer {
+  const x = a.answers.find((v) => v.value === value);
+  const name = x?.label ?? "";
+  const label = x?.jersey ? `${name} #${x.jersey}` : name;
+  const stat = a.make.stat;
+  const unit = /YDS$/.test(stat) ? "yds" : "";
+  const id = value.replace(/^[a-z]+:/, "");
+  const v = at.lines[id]?.[stat] ?? 0;
+  const all = Object.values(at.lines).map((l) => l[stat] ?? 0);
+  const best = Math.max(0, ...all);
+  const rank = 1 + all.filter((n) => n > v).length;
+  const tied = all.filter((n) => n === v).length > 1;
+  // No stat line read at your moment at all (the plays you've reached carry none): unknown, never "0 yds".
+  const read = Object.keys(at.lines).length > 0;
+  const second = at.started && read ? [`${v.toLocaleString("en-US")}${unit ? ` ${unit}` : ""}`, v > 0 ? `${tied ? "T" : ""}${tied ? rank : ord(rank)}` : null].filter(Boolean).join(" · ") : null;
+  const verdict = a.game?.result?.right ?? null;
+  const state = !at.over ? null : verdict ? (verdict.length ? (verdict.includes(value) ? "right" : "wrong") : null) : best > 0 ? (v === best ? "right" : "wrong") : null;
+  return { key, label, second, state, mark: { photo: x?.photo ?? null, name }, opens: "stats", aria: `${a.ask.replace(/\?$/, "")}: ${name}${x?.jersey ? `, number ${x.jersey}` : ""}${second ? `, ${second}` : ""}${said(state)}` };
+}
+
+/** Your answers in a game on this matchup: its pick of who wins, where it asks (a week's Pick'em, a pick). */
+export function gameAnswers(model: MatchupModel, leagueId: string, at: AtMoment): Answer[] {
+  const g = model.games.find((x) => x.leagueId === leagueId);
+  const side = g?.you.pick ? at.sides.find((s) => s.id === g.you.pick) : null;
+  return side ? [teamAnswer(`g:${leagueId}`, side, at)] : [];
+}
+
+/** Your calls on this game: the couch's Call it (or a rivalry's side), then each question on it you answered (the total, a part, a
+ *  leader), in the matchup screen's order. */
+export function callAnswers(model: MatchupModel, at: AtMoment): Answer[] {
+  const out: Answer[] = [];
+  for (const g of model.games) {
+    if ((g.kind !== "call" && g.kind !== "rivalry") || !g.you.playing || !g.you.pick) continue;
+    const side = at.sides.find((s) => s.id === g.you.pick);
+    if (side) out.push(teamAnswer(`g:${g.leagueId}`, side, at));
+  }
+  for (const a of model.asks) {
+    const mine = a.game?.answers.find((x) => x.userId === model.meId)?.answer;
+    if (!mine) continue;
+    const key = `a:${a.id}`;
+    if (a.id === "total" && a.line != null) out.push(totalAnswer(key, mine, a.line, at));
+    else if (a.shape === "side" && a.periods) {
+      const side = at.sides.find((s) => s.id === mine);
+      if (side) out.push(partAnswer(key, side, a, at));
+    } else if (a.shape === "person") out.push(leaderAnswer(key, mine, a, at));
+  }
+  return out;
+}
+
+/** The sides you picked to win in any of your games here (the header's white underline). */
+export function pickedSides(model: MatchupModel): Set<string> {
+  return new Set(model.games.flatMap((g) => (g.you.playing && g.you.pick ? [g.you.pick] : [])));
+}
+
+/** A game's kicker: its one fact (where you stand against the nearest seat), never its name or the place (the chip has both). */
+export function gameKicker(g: Game): string {
+  const gap = gapWords(g);
+  return gap ? gap.charAt(0).toUpperCase() + gap.slice(1) : `${g.rows.length} playing`;
+}
+
+function AnswerChip({ a, league, onOpen }: { a: Answer; league: string; onOpen: () => void }) {
+  return (
+    <button type="button" data-wa-answer={a.key} data-wa-answer-state={a.state ?? undefined} aria-label={a.aria} onClick={onOpen} className={`nd-press flex h-11 min-w-[104px] max-w-[150px] flex-none items-center gap-1.5 pr-1 text-left ${a.state === "wrong" ? "opacity-55" : ""}`}>
+      {a.mark && "team" in a.mark ? (
+        <TeamMark abbr={a.mark.team.abbr} color={a.mark.team.color} size="xs" team={`team:${league}:${a.mark.team.id}`} className="!size-7" />
+      ) : a.mark ? (
+        <Face src={a.mark.photo} name={a.mark.name} aria-hidden alt="" className="size-7 flex-none rounded-full bg-secondary text-[12px]" />
+      ) : null}
+      <span className="flex min-w-0 flex-col leading-tight">
+        <b className="block truncate text-[12.5px] font-semibold">{a.label}</b>
+        {(a.second || a.state === "right") && (
+          <span className="flex min-w-0 items-center gap-1 text-[12px] tabular-nums text-muted-foreground">
+            {a.state === "right" && <Check className="size-3 flex-none text-good" strokeWidth={3} aria-hidden />}
+            <span className="truncate">{a.second}</span>
+          </span>
+        )}
+      </span>
+    </button>
+  );
+}
+
+/**
+ * Row 2 for a sport: the kicker (the chosen game's name and one fact, or your calls and how many came true), then an answer chip each
+ * (about 110 px; the rest scroll), led by Answer while a call waits on you; the door at the end opens the game's cards in the top.
+ */
+export function SportsYoursRow({ id, kicker, answers, league, waiting, door, onDoor, onOpen, onAnswer }: { id: string; kicker: string; answers: Answer[]; league: string; waiting: { id: string; ask: string } | null; door: string; onDoor: () => void; onOpen: (a: Answer) => void; onAnswer: (id: string) => void }) {
+  const items = [
+    ...(waiting
+      ? [
+          <button key="answer" type="button" data-wa-call-answer={waiting.id} onClick={() => onAnswer(waiting.id)} aria-label={`Answer: ${waiting.ask}`} className="nd-press relative flex h-11 flex-none items-center">
+            <span className="flex h-8 items-center gap-1.5 rounded-[2px] px-2.5 text-[12.5px] font-bold uppercase italic tracking-[0.03em] outline-1 -outline-offset-1 outline-edge">
+              <i aria-hidden className="size-2 rounded-full bg-chyron-line" />
+              Answer
+            </span>
+          </button>,
+        ]
+      : []),
+    ...answers.map((a) => <AnswerChip key={a.key} a={a} league={league} onOpen={() => onOpen(a)} />),
+  ];
+  return (
+    <div data-wa-row={id} role="tabpanel" aria-label={kicker} className="relative flex h-[52px] items-stretch">
+      <div className="flex min-w-0 flex-1 flex-col justify-center pl-3">
+        <small className="block truncate text-[11px] font-extrabold uppercase leading-none tracking-[0.08em] text-muted-foreground">{kicker}</small>
+        {items.length > 0 && (
+          <div className="-mb-1.5 -mt-0.5 flex min-w-0 gap-2 overflow-x-auto pr-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" style={{ maskImage: "linear-gradient(to right, #000 calc(100% - 16px), transparent)", WebkitMaskImage: "linear-gradient(to right, #000 calc(100% - 16px), transparent)" }}>
+            {items}
+          </div>
+        )}
+      </div>
+      <button type="button" data-wa-door={id} aria-label={door} onClick={onDoor} className="nd-press grid w-11 flex-none place-items-center text-muted-foreground">
+        <ChevronRight className="size-4" aria-hidden />
+      </button>
+    </div>
+  );
+}
+
+/** The Yours panel's height held while your games are read (wordless blocks at the chips' and the row's sizes; never a guessed place). */
+export function YoursLoading() {
+  return (
+    <section data-wa-yours-loading aria-busy aria-label="Yours" className="mx-4 flex h-[101px] flex-none flex-col overflow-hidden rounded-[4px] bg-card">
+      <span className="flex h-12 flex-none items-center gap-2 px-3">
+        <i className="h-8 flex-1 rounded-[2px] bg-secondary" />
+        <i className="h-8 w-11 flex-none rounded-[2px] bg-secondary" />
+      </span>
+      <span className="flex flex-1 items-center gap-2 border-t border-border px-3">
+        <i className="h-7 w-[110px] rounded-[2px] bg-secondary" />
+        <i className="h-7 w-[110px] rounded-[2px] bg-secondary" />
+      </span>
+    </section>
+  );
+}

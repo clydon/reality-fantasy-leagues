@@ -31,11 +31,24 @@ function markColours(away: Side, home: Side): [string, string] {
 const lastName = (n: string | undefined) => (n ? (n.trim().split(/\s+/).slice(-1)[0] ?? n) : "");
 const ordinal = (n: number) => `${n}${["th", "st", "nd", "rd"][n] ?? "th"}`;
 
-/** The strip for the plays you've reached; null when their sport has none (or nothing's happened yet). */
-export function SpotStrip({ sides, plays, lines, people, onField }: { sides: Side[]; plays: Play[]; lines: Record<string, Stats>; people: Record<string, Person>; onField?: (s: FieldState | null) => void }) {
+/** The sports that draw a strip (each one's own Spot). */
+const STRIP_SPORTS = new Set(["football", "baseball", "basketball", "hockey"]);
+
+/**
+ * The strip for the plays you've reached; null when their sport has none. `rest` (the watch along's overview, wa-overview-shape.md
+ * A3): before the first play, the sport's strip at rest at its own height (football's empty field), its head saying `words` (the
+ * kickoff's time), so nothing moves when play starts.
+ */
+export function SpotStrip({ sides, plays, lines, people, onField, rest }: { sides: Side[]; plays: Play[]; lines: Record<string, Stats>; people: Record<string, Person>; onField?: (s: FieldState | null) => void; rest?: { sport: string; words: string | null } | null }) {
   let spot: Spot | undefined;
   for (let i = plays.length - 1; i >= 0 && !spot; i--) if (!plays[i].final) spot = plays[i].spot;
-  if (!spot || sides.length !== 2) return null;
+  if (sides.length !== 2) return null;
+  if (!spot) {
+    if (!rest || !STRIP_SPORTS.has(rest.sport)) return null;
+    // Football's field, its turf drawn and nothing on it (the same Field the first play draws on, so it never remounts).
+    if (rest.sport === "football") return <Field sides={sides} plays={plays} people={people} onField={onField} rest={rest.words} />;
+    return <StripRest sport={rest.sport} words={rest.words} />;
+  }
   if (spot.sport === "football") return <Field sides={sides} plays={plays} people={people} onField={onField} />;
   if (spot.sport === "baseball") return <Diamond spot={spot} lines={lines} people={people} />;
   if (spot.sport === "basketball") return <Court sides={sides} plays={plays} ball={spot.ball} />;
@@ -68,7 +81,7 @@ const typeWords = (kind: string) => {
   return w.charAt(0).toUpperCase() + w.slice(1);
 };
 
-function Field({ sides, plays, people, onField }: { sides: Side[]; plays: Play[]; people: Record<string, Person>; onField?: (s: FieldState | null) => void }) {
+function Field({ sides, plays, people, onField, rest = null }: { sides: Side[]; plays: Play[]; people: Record<string, Person>; onField?: (s: FieldState | null) => void; rest?: string | null }) {
   const snaps = plays.filter((p) => !p.final && p.spot?.sport === "football" && p.kind !== "replaced");
   const i = snaps.length - 1;
   const play = snaps[i];
@@ -139,18 +152,26 @@ function Field({ sides, plays, people, onField }: { sides: Side[]; plays: Play[]
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once per play
   }, [input]);
   const replay = () => input && player.current?.show(input.p, input.game, { animate: true });
-  if (!spot || sides.length !== 2) return null;
-  const off = sides.find((s) => s.id === spot.ball) ?? null;
-  const flag = spot.flag ?? null;
+  // Before the first play: the turf at rest (the player draws it), the head saying when it starts.
+  const resting = !spot && rest !== null;
+  useEffect(() => {
+    if (!resting || !player.current) return;
+    player.current.rest({ sides: sides.map((s) => ({ ...s, abbr: s.abbr ?? s.short, color: s.color && /^[0-9a-f]{6}$/i.test(s.color) ? s.color : "4a4558" })) });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on the sides' looks, not the array's identity
+  }, [resting, sideKey]);
+  if (sides.length !== 2 || (!spot && !resting)) return null;
+  const off = spot ? (sides.find((s) => s.id === spot.ball) ?? null) : null;
+  const flag = spot?.flag ?? null;
   const by = flag ? (sides.find((s) => s.id === flag.team) ?? null) : null;
-  const where = spot.yardLine != null ? spotWords(spot.yardLine, sides) : null;
-  const snap = snapWords(spot, sides);
+  const where = spot?.yardLine != null ? spotWords(spot.yardLine, sides) : null;
+  const snap = spot ? snapWords(spot, sides) : null;
   const flagSays = flag
     ? `. Flag: ${flag.call === "offsetting" ? "offsetting fouls" : `${flag.foul} on ${flag.name ? `${(flag.person && people[flag.person]?.name) || flag.name}${by ? `, ${by.name}` : ""}` : `the ${by?.name ?? "team"}`}, ${flag.call === "declined" ? "declined" : flag.yards != null ? `${flag.yards} yards` : "accepted"}`}`
     : "";
   return (
-    <section ref={rootRef} data-sport-strip="football" aria-label={`${off?.short ?? "The"} ball${snap ? `, ${snap.replace(" & ", " and ")}` : where ? ` at ${where}` : ""}${flagSays}`} className="fp mx-4 mt-2">
+    <section ref={rootRef} data-sport-strip="football" data-sport-strip-rest={resting || undefined} aria-label={resting ? (rest ?? "The field") : `${off?.short ?? "The"} ball${snap ? `, ${snap.replace(" & ", " and ")}` : where ? ` at ${where}` : ""}${flagSays}`} className="fp mx-4 mt-2">
       <div className="fp-head">
+        {resting && <b className="fp-dd text-muted-foreground">{rest}</b>}
         <span className="fp-snap" data-fp-snap />
         <span className="fp-result off" data-fp-result aria-hidden>
           <span className="fp-l1 type-caption" data-fp-l1 />
@@ -160,17 +181,22 @@ function Field({ sides, plays, people, onField }: { sides: Side[]; plays: Play[]
       <div
         ref={boxRef}
         data-fp-field
-        role="button"
-        tabIndex={0}
-        aria-label="Replay the last play"
-        onClick={replay}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" || e.key === " ") {
-            e.preventDefault();
-            replay();
-          }
-        }}
-        className="fp-field"
+        // At rest there's no play to replay: the field is only a picture.
+        {...(resting
+          ? { "aria-hidden": true }
+          : {
+              role: "button",
+              tabIndex: 0,
+              "aria-label": "Replay the last play",
+              onClick: replay,
+              onKeyDown: (e: React.KeyboardEvent) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  replay();
+                }
+              },
+            })}
+        className={`fp-field ${resting ? "cursor-default" : ""}`}
         style={{ height: 96 * k }}
       >
         <div className="fp-inner" style={{ transform: `scale(${k})` }}>
@@ -182,6 +208,25 @@ function Field({ sides, plays, people, onField }: { sides: Side[]; plays: Play[]
         </span>
       </div>
       <p className="sr-only" aria-live="polite" data-fp-live />
+    </section>
+  );
+}
+
+/** The diamond's, court's or rink's strip before the first play: its head saying when it starts, its body empty at its own height
+ *  (each one's drawn size below), so the overview never changes height when play starts. */
+function StripRest({ sport, words }: { sport: string; words: string | null }) {
+  if (sport === "baseball")
+    return (
+      <section data-sport-strip={sport} data-sport-strip-rest aria-label={words ?? "The diamond"} className="mx-4 mt-2 flex h-[76px] items-center rounded-[8px] bg-card px-3">
+        <b className="type-caption text-[17px] leading-none text-muted-foreground">{words}</b>
+      </section>
+    );
+  return (
+    <section data-sport-strip={sport} data-sport-strip-rest aria-label={words ?? (sport === "hockey" ? "The rink" : "The court")} className="mx-4 mt-2">
+      <div className="flex min-h-7 items-center text-[13.5px]">
+        <b className="type-caption text-[17px] leading-none text-muted-foreground">{words}</b>
+      </div>
+      <div aria-hidden className={`mt-1.5 h-[46px] overflow-hidden ${sport === "hockey" ? "rounded-[23px] bg-[#1c2731]" : "rounded-[4px] bg-[#2a2219]"}`} />
     </section>
   );
 }

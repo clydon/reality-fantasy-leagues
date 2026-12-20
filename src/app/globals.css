@@ -754,6 +754,12 @@
 }
 /* The game card's count when a call changes it (docs/design-round/sports-polish-card-journey.md): the new number rolls up into
    place; the card never moves around it. */
+/* The watch along's overview (wa-overview-shape.md): a change's "+1.5" rising out of its chip and fading. */
+@keyframes wa-rise {
+  0% { transform: translateY(0); opacity: 0; }
+  15% { opacity: 1; }
+  100% { transform: translateY(-14px); opacity: 0; }
+}
 @keyframes count-roll {
   0% { transform: translateY(55%); opacity: 0; }
   100% { transform: translateY(0); opacity: 1; }

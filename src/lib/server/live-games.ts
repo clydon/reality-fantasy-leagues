@@ -63,6 +63,9 @@ export interface LiveGame {
 export interface LiveGames {
   games: LiveGame[];
   yours: Record<string, number>;
+  /** Each result's worth to you in each of your games it moved (the watch along's moment card: "LL +5"), by result id, then league
+   *  id; only each game's newest eight results you can count, so a long night's read stays cheap. */
+  moved: Record<string, Record<string, number>>;
 }
 
 /** The results you can count, as the rules take them: uncovered (yours, or opened) and counting. */
@@ -162,7 +165,7 @@ function pictureOf(draft: LeagueState, n: number, rows: TableRow[]): LiveGamePic
 }
 
 export async function liveGames(userId: string, seasonId: string, n: number, couchId: string | null, seen: LiveSeen[]): Promise<LiveGames> {
-  if (!couchId) return { games: [], yours: {} };
+  if (!couchId) return { games: [], yours: {}, moved: {} };
   const [{ rows: leagues }, { rows: cast }, { rows: merged }] = await Promise.all([
     pool.query<{ id: string; name: string; player_id: string }>(
       `SELECT l.id, l.name, m.player_id
@@ -178,7 +181,7 @@ export async function liveGames(userId: string, seasonId: string, n: number, cou
       [seasonId, n]
     ),
   ]);
-  if (!leagues.length) return { games: [], yours: {} };
+  if (!leagues.length) return { games: [], yours: {}, moved: {} };
   const states = await statesOf(leagues.map((l) => l.id));
   const counted = countable(seen);
   // A game of questions ranks by its graded answers (round e3b: a bank's rows read "1st · 0.0", every seat level on nothing).
@@ -189,6 +192,7 @@ export async function liveGames(userId: string, seasonId: string, n: number, cou
   const answersOf = (id: string) => answerRows.filter((a) => a.league_id === id).map((a) => ({ playerId: a.player_id, question: a.question, episode: a.episode, answer: a.answer, late: a.late, changes: a.changes }));
   const postMerge = !!merged[0]?.post_merge;
   const yours: Record<string, number> = {};
+  const moved: Record<string, Record<string, number>> = {};
   const games = leagues.map((l, i): LiveGame => {
     const state = StateLogic.migrateLeagueState(structuredClone(states.get(l.id)));
     // As you've seen it: through the episode before this one (tonight's research, if it's in, stays out of your copy).
@@ -203,14 +207,16 @@ export async function liveGames(userId: string, seasonId: string, n: number, cou
     };
     const table = (with_: typeof counted): TableRow[] => ranked(draftState(view, n, with_, cast, postMerge)).rows;
     const { rows, picture } = ranked(draftState(view, n, counted, cast, postMerge));
-    // Your first game: what each result is worth to you (the line's +1.5), as the draft with it less the draft without it.
-    if (i === 0) {
-      const mine = (t: TableRow[]) => t.find((r) => r.you)?.total ?? 0;
-      const all = mine(rows);
-      for (const r of counted) {
-        const d = all - mine(table(counted.filter((x) => x.id !== r.id)));
-        if (d) yours[r.id] = Math.round(d * 100) / 100;
-      }
+    // What each result is worth to you (your first game's: the line's +1.5; every game's newest eight: the moment card's "LL +5"),
+    // as the draft with it less the draft without it.
+    const mine = (t: TableRow[]) => t.find((r) => r.you)?.total ?? 0;
+    const all = mine(rows);
+    for (const r of i === 0 ? counted : counted.slice(-8)) {
+      const d = all - mine(table(counted.filter((x) => x.id !== r.id)));
+      if (!d) continue;
+      const v = Math.round(d * 100) / 100;
+      if (i === 0) yours[r.id] = v;
+      (moved[r.id] ??= {})[l.id] = v;
     }
     return {
       leagueId: l.id,
@@ -220,7 +226,7 @@ export async function liveGames(userId: string, seasonId: string, n: number, cou
       rows: rows.map((r) => ({ playerId: r.playerId, name: r.name, color: view.players.find((p) => p.id === r.playerId)?.color ?? "#75708a", you: r.you, rank: r.rank, place: r.place, total: r.total })),
     };
   });
-  return { games, yours };
+  return { games, yours, moved };
 }
 
 /** What locks when you start an episode (Round 2k's start sheet): each of your couch games on the season with a move for it, and what you've set. */

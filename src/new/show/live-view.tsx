@@ -279,7 +279,7 @@ export function ScorePill({ sc, results, opensAt, onScore, waiting = 0, next: na
       aria-label={`Score it${nextName && !opensAt ? `, next: ${nextName}` : ""}${waiting ? `, ${waiting} ${waiting === 1 ? "call" : "calls"} to score` : ""}`}
       className="nd-press relative flex h-11 w-[98px] flex-none flex-col justify-center rounded-[12px] bg-chyron px-2.5 text-left text-chyron-foreground disabled:bg-card disabled:text-muted-foreground"
     >
-      {waiting > 0 && <i data-score-waiting aria-hidden className="absolute -right-1.5 -top-1.5 grid h-[20px] min-w-[20px] place-items-center rounded-full bg-live px-1 text-[11.5px] font-extrabold not-italic text-white shadow-[0_0_0_2px_var(--color-background)]">{waiting}</i>}
+      {waiting > 0 && <i data-score-waiting aria-hidden className="absolute -right-1.5 -top-1.5 grid h-[20px] min-w-[20px] place-items-center rounded-full bg-secondary px-1 text-[11.5px] font-extrabold not-italic text-foreground outline-1 -outline-offset-1 outline-edge shadow-[0_0_0_2px_var(--color-background)]">{waiting}</i>}
       <span className="type-caption block text-[19px] leading-[.95]">Score it</span>
       <small data-score-next className="block truncate text-[11px] font-bold leading-[1.15]">{opensAt ? `opens ${opensAt}` : nextName ? `next: ${nextName}` : "what happened?"}</small>
     </button>

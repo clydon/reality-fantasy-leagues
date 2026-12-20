@@ -17,7 +17,7 @@ import { useNav } from "../nav";
 import { paths } from "../routes";
 import { Layer } from "../ui/live-layer";
 import { Avatar } from "../ui/bars";
-import { ChatFilterPanel, ChatPane, CouchPlate, FilterSwitch, MyBubble, RedditChatLine, RedditPaceRow, RedditThreads, Seam, useRedditPace, type RedditPaceValue, useChatScroll, useRedditOff, useSplit } from "../ui/live-chat";
+import { ChatFilterPanel, ChatPane, CouchPlate, FilterSwitch, MyBubble, RedditChatLine, RedditPaceRow, RedditThreads, Seam, useRedditPace, type RedditPaceValue, useChatScroll, useRedditOff, useStopLayout, useStops } from "../ui/live-chat";
 import { FoldButton, FoldCard, FoldGroup, FoldMark, JustNow, gameMark, useFolds, type FoldChange, type FoldLineProps } from "../ui/fold";
 import { usePushedPage } from "../ui/page";
 import { Sheet } from "../ui/sheet";
@@ -34,8 +34,10 @@ import { openMakeGame } from "./make-open";
 import { periodOf } from "./scorebug";
 import { noteSeen, showScore, useGameScore, useHideSports, useHideSportsKnown, useSeenGame, useShownScores } from "./scores";
 import { LiveTabs, WatchStats } from "./watch-stats";
-import { useWaLayout, WaLayoutSwitch } from "../watch-layout";
-import { Dock, WaTabs } from "../show/wa-dock";
+import { useMe } from "../session";
+import { GameChips, lensOf, useLens, YoursPanel } from "../show/watch-overview";
+import { useMatchupModel } from "./matchup/model";
+import { callAnswers, gameAnswers, gameKicker, pickedSides, SportsYoursRow, useYourMatchupGames, YoursLoading, type AtMoment } from "./watch-yours";
 
 // A sport's live view (docs/PLAN-live-view.md slice 1; the design: Round 2m, .impeccable/mocks/casual-r2g/sports.part.js, decisions.md
 // 2026-11-28 "Sports during a live game"): the same live view as a show's, with the game as its clock. Across the top the score and
@@ -50,6 +52,8 @@ import { Dock, WaTabs } from "../show/wa-dock";
 // back 15 minutes or more after leaving it with the clock running, Welcome back; at the end, the recap.
 
 const noop = () => () => {};
+/** The overview's chips' changes: none yet for a sport (a show's rise out of its chip reads its results: watch-overview.tsx). */
+const NO_CHANGES: Record<string, never> = {};
 
 /** Opening a game's live view from anywhere (over the page you're on; Back closes it). */
 export function useOpenSportLive() {
@@ -272,7 +276,6 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
   const yourPick = (useMySportsGames().data?.games ?? []).find((g) => g.league === league && g.event === event)?.pick ?? null;
   const yourSide = yourPick ? (sides.find((s) => [s.id, s.name, s.short, s.abbr].includes(yourPick))?.id ?? null) : null;
   const dueCalls = useGameCalls(couch?.id ?? null, league, event, false, null);
-  const callDue = tab === "stats" && dueCalls.calls.some((g) => !g.you?.playing && g.call!.at <= m && (dueCalls.stateOf(g.leagueId) ?? "open") === "open");
   // View team stats, kept open across Plays and Stats for the visit (Intent section 5).
   const statsFold = useState(false);
   const [sync, setSync] = useState(false);
@@ -289,38 +292,47 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
   const key = clockKey(league, event);
   // Opened to answer a call (BACKLOG 308: the game's Calls row, the score not held): live, unless you've a clock of your own on it.
   const [kept, setKept] = useState<GameClock | null>(() => readClock(key) ?? (openLive && !hidden ? live() : null));
-  const sp = useSplit();
+  // The split as the overview's stops (docs/design-round/wa-overview-shape.md): compact, the reference (the whole overview, the
+  // default) or open; kept per person on this phone for sports. A door (the bar's Plays and Stats, the row's door, a call) widens it
+  // for one look.
+  const sp = useStops("sport", useMe().id ?? null);
   const widen = sp.widen;
-  // The layout round (docs/design-round/wa-layout-shape.md; development only): today's split, A the dock, B the stream, C tabs.
-  const layout = useWaLayout();
-  const [waSheet, setWaSheet] = useState(false);
-  const [waTab, setWaTab] = useState<"chat" | "plays" | "stats">("chat");
-  const yourGames = useYourSportsGames(league, event, layout !== "today");
-  const layoutRef = useRef(layout);
-  useEffect(() => {
-    layoutRef.current = layout;
-  });
+  // The overview: your games and calls on this matchup (the matchup screen's model), the chosen chip kept per game on this phone; the
+  // pinned overview and its row, measured for the stops; the part a door opened.
+  const model = useMatchupModel(league, event);
+  const [lensKept, setLens] = useLens(`${league}:${event}`);
+  const topRef = useRef<HTMLDivElement>(null);
+  const overRef = useRef<HTMLDivElement>(null);
+  const rowRef = useRef<HTMLDivElement>(null);
+  const [deep, setDeep] = useState<{ part: "plays" | "stats"; focus: string | null } | null>(null);
+  /** A part of the top brought into view just under the pinned overview, once a door's widening has laid out: the first of `sels`
+   *  there is, else the game's part. */
+  const scrollUnder = useCallback((sels: string[]) => {
+    window.setTimeout(() => {
+      const t = topRef.current;
+      if (!t) return;
+      const el = sels.map((x) => t.querySelector<HTMLElement>(x)).find(Boolean) ?? t.querySelector<HTMLElement>("[data-wa-part]");
+      if (el) t.scrollTo({ top: Math.max(0, el.getBoundingClientRect().top - t.getBoundingClientRect().top + t.scrollTop - (overRef.current?.offsetHeight ?? 0) - 6), behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    }, 60);
+  }, []);
   // A call's line in the chat brings its card in the top into view (348 e: one card to answer, the top's; YourGames opens it): the
-  // game's pane opened to at least half if the chat had been dragged up over it, then the card scrolled to.
+  // split opened for the look, then the card scrolled to under the overview.
   useEffect(() => {
     const show = (e: Event) => {
       const id = (e as CustomEvent<string>).detail;
       // A call's card lives in Plays: the one thing that switches the tab, and the person asked for it.
       setTab("plays");
-      if (layoutRef.current === "dock" || layoutRef.current === "stream") setWaSheet(true);
-      if (layoutRef.current === "tabs") setWaTab("plays");
-      widen(0.5);
-      requestAnimationFrame(() => {
-        const el = document.querySelector<HTMLElement>(`[data-strip-call="${CSS.escape(id)}"]`);
-        el?.scrollIntoView({ block: "nearest", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
-      });
+      widen(0.8);
+      scrollUnder([`[data-strip-call="${CSS.escape(id)}"]`]);
     };
     window.addEventListener(SHOW_CALL, show);
     return () => window.removeEventListener(SHOW_CALL, show);
-  }, [widen]);
+  }, [widen, scrollUnder]);
   // No clock of yours on the game yet: Watch from, held (BACKLOG 306, the user's answer 3: a game that's on too, the first time in).
   // A game that hasn't begun has nothing to hold.
   const clock: GameClock | null = kept ?? (game?.status === "pre" ? live() : null);
+  // Your games on this matchup with your place in each (the overview's chips); behind live, their tables wait for your moment.
+  const yourGames = useYourMatchupGames(model, clock?.mode === "synced", clock?.mode === "live" && game?.status === "in");
   // The score held for you here (hidden, watching it as if live, or a final you haven't seen): Go live and Skip to the end ask first.
   // Its start: ESPN's, else its first play's (a summary without a date still says when it began).
   const startedAt = game?.startsAt ?? game?.plays.map(playMoment).find((x): x is number => x != null) ?? null;
@@ -540,7 +552,7 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
   })();
   const pitch = waitHalf ?? nextHalf;
 
-  // The game's body (Stats, or your games and the plays), drawn where the layout puts it (today: the top pane; A and B: a sheet; C: a tab).
+  // The game's body (Stats, or your games and the plays), under the pinned overview in the top: a door's look away.
   const gameBody = !clock ? null : (
     <>
             {tab === "stats" ? (
@@ -601,74 +613,97 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
             )}
     </>
   );
-  const laidOut = layout !== "today" && !!clock && !away;
-  // A and B's doors: Plays and Stats, then each of your games on it as a chip with your place (live; behind, its table waits for you).
-  const due = dueCalls.calls.some((g) => !g.you?.playing && g.call!.at <= m && (dueCalls.stateOf(g.leagueId) ?? "open") === "open");
-  const doors = (small: boolean) => (
-    <div className={`flex [&>*+*]:border-l [&>*+*]:border-border ${small ? "h-9" : "h-11"}`}>
-      {(["plays", "stats"] as const).map((d) => (
-        <button
-          key={d}
-          type="button"
-          data-wa-door={d}
-          onClick={() => {
-            setTab(d);
-            setWaSheet(true);
-          }}
-          className="nd-press flex min-w-0 flex-1 items-center justify-center gap-1.5 text-[13px] font-bold uppercase tracking-[0.04em]"
-        >
-          {d === "plays" ? "Plays" : "Stats"}
-          {d === "plays" && seenPlays.length > 0 && <span className="type-num text-[15px] normal-case text-muted-foreground">{seenPlays.length}</span>}
-          {d === "plays" && due && <i aria-label="A call waits on you" className="size-2 rounded-full bg-chyron-line" />}
-        </button>
-      ))}
-      {yourGames.map((g) => {
-        const { letters, color } = gameMark(g.leagueId, g.name);
-        const placed = g.you && clock?.mode === "live";
-        return (
-          <button
-            key={g.leagueId}
-            type="button"
-            data-wa-chip={g.leagueId}
-            aria-label={`${g.name}${placed ? `: ${ordinalOf(g.you!.place)} of ${g.players}` : ""}`}
-            onClick={() => {
-              setTab("plays");
-              setWaSheet(true);
-            }}
-            className="nd-press flex flex-1 items-center justify-center gap-1.5 px-2"
-          >
-            <span aria-hidden className="grid size-[22px] flex-none place-items-center rounded-[2px] text-[10px] font-extrabold text-[#121018]" style={{ background: color }}>
-              {letters}
-            </span>
-            <b className={`type-num text-[19px] leading-none ${placed ? "" : "text-muted-foreground"}`}>{placed ? ordinalOf(g.you!.place) : "–"}</b>
-          </button>
-        );
-      })}
-    </div>
-  );
-  // B: what scored, as cards in the stream at its moment.
-  const moments = laidOut && layout === "stream"
-    ? scores.map(({ play, by }) => {
-        const s2 = side(by);
-        return {
-          id: play.id,
-          at: playMoment(play) ?? 0,
-          el: (
-            <div className="grid grid-cols-[auto_1fr] items-center gap-2.5 rounded-[4px] bg-plate px-2.5 py-2">
-              {s2 && <TeamMark abbr={s2.abbr} color={s2.color} size="sm" />}
-              <span className="min-w-0">
-                <span className="block text-[11px] font-bold uppercase tracking-[0.08em] text-muted-foreground">{lead(play.score)}</span>
-                <b className="line-clamp-2 text-[14.5px] font-semibold leading-snug">{playWords(play.text)}</b>
-              </span>
-            </div>
-          ),
-        };
-      })
-    : [];
+  // The overview (wa-overview-shape.md, "The sports twin"), pinned at the top's head while you watch: the Yours panel (a chip a game of
+  // yours here with your place, the Calls chip for the couch's calls on it, the chosen one's answers with how each stands at your
+  // moment) over the field, never hidden at any stop. Plays · Stats sit under it, a door's look away.
+  const overviewOn = !!clock && !away;
+  const at: AtMoment = {
+    sides,
+    score,
+    plays: seenPlays,
+    lines: st.lines,
+    started: started && (clock?.mode === "live" || seenPlays.some((p) => !p.final)),
+    over: atEnd,
+    period: sit?.status === "in" && sit.period != null ? sit.period : (last?.period ?? null),
+    halftime: !!sit?.half,
+  };
+  const yourCalls = callAnswers(model, at);
+  // A call just made on the game that you're not in yet (YourGames' three minutes, at your moment): the Calls chip's dot, and Answer
+  // leads its row.
+  const hereT = clock?.mode === "live" ? now : m;
+  const waitingCall = dueCalls.calls.find((g) => !g.you?.playing && g.call!.at <= hereT && hereT - g.call!.at < 3 * 60_000 && (dueCalls.stateOf(g.leagueId) ?? "open") === "open") ?? null;
+  const decided = yourCalls.filter((a) => a.state);
+  const right = decided.filter((a) => a.state === "right").length;
+  const hasCalls = yourCalls.length > 0 || !!waitingCall;
+  const lensIds = [...yourGames.map((g) => g.leagueId), ...(hasCalls ? ["calls"] : [])];
+  const chosen = lensOf(lensKept, lensIds);
+  const chosenGame = yourGames.find((g) => g.leagueId === chosen) ?? null;
+  const picked = pickedSides(model);
+  const stopText = sp.stop === "compact" ? "Chat largest" : sp.stop === "reference" ? "Overview" : "Overview open";
+  const playsCount = seenPlays.filter((p) => !p.final && p.text).length;
+  // A door's look into the top (the bar's Plays and Stats, the row's door, an answer): the split opened for that one look (never kept),
+  // the part scrolled in under the pinned overview (`focus`: a game's card, or "calls"); the same door again, or a drag, puts the kept
+  // stop back.
+  const lookInto = (part: "plays" | "stats", focus: string | null = null) => {
+    if (deep?.part === part && deep.focus === focus && sp.looking) {
+      setDeep(null);
+      sp.unwiden();
+      return;
+    }
+    setTab(part);
+    setDeep({ part, focus });
+    widen(0.8);
+    scrollUnder(focus === "calls" ? ["[data-sport-cards]"] : focus ? [`[data-sport-card="${CSS.escape(focus)}"]`, `[data-sport-line="${CSS.escape(focus)}"]`, "[data-sport-cards]"] : ['[data-wa-part="game"]']);
+  };
+  // Answer, for a call waiting on you: its card in the strip (Plays), opened and brought into view.
+  const answerCall = (id: string) => {
+    if (showCall(id)) return;
+    setTab("plays");
+    widen(0.8);
+    window.setTimeout(() => showCall(id), 80);
+  };
+  const yoursEl =
+    !model.ready && model.couchId ? (
+      <YoursLoading />
+    ) : lensIds.length > 0 ? (
+      <YoursPanel
+        rowRef={rowRef}
+        chips={<GameChips games={yourGames} calls={hasCalls ? { right, decided: decided.length } : null} chosen={chosen} onChoose={setLens} fresh={NO_CHANGES} waiting={!!waitingCall} />}
+        row={
+          sp.stop === "compact" ? null : chosen === "calls" ? (
+            <SportsYoursRow
+              id="calls"
+              kicker={decided.length ? `Your calls · ${right} of ${decided.length} right` : "Your calls"}
+              answers={yourCalls}
+              league={league}
+              waiting={waitingCall ? { id: waitingCall.leagueId, ask: waitingCall.call!.text } : null}
+              door="Open your calls"
+              onDoor={() => lookInto("plays", "calls")}
+              onOpen={(a) => lookInto(a.opens, a.opens === "plays" ? "calls" : null)}
+              onAnswer={answerCall}
+            />
+          ) : chosenGame ? (
+            <SportsYoursRow
+              id={chosenGame.leagueId}
+              kicker={gameKicker(chosenGame)}
+              answers={gameAnswers(model, chosenGame.leagueId, at)}
+              league={league}
+              waiting={null}
+              door={`Open ${chosenGame.name}`}
+              onDoor={() => lookInto("plays", chosenGame.leagueId)}
+              onOpen={(a) => lookInto(a.opens, a.opens === "plays" ? chosenGame.leagueId : null)}
+              onAnswer={answerCall}
+            />
+          ) : null
+        }
+        said={null}
+      />
+    ) : null;
+  // Before the first play the strip holds its height at rest, its head saying when it starts (A3).
+  const restWords = started ? null : game.startsAt ? `${sportId === "football" ? "Kickoff" : "Starts"} ${new Date(game.startsAt).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}` : null;
 
   return (
     <Layer label={`Live: ${name}`}>
-      {clock && <WaLayoutSwitch />}
       {/* The top (Round 2m): the two sides and their scores on your clock, where the game is, and which clock you're on. */}
       <header data-sport-live-top data-sport-moment={Number.isFinite(m) ? Math.round(m) : undefined} className="grid grid-cols-[44px_1fr_auto_44px] items-center gap-2 px-4 pt-2.5">
         <button type="button" aria-label="Close" onClick={onClose} className="grid size-11 place-items-center rounded-full bg-card">
@@ -681,7 +716,18 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
             const theirs = field?.hold?.[sides[1 - i]?.id ?? ""] ?? score[sides[1 - i]?.id ?? ""] ?? 0;
             // Three digits (basketball's) set a size smaller, so they never run into the marks.
             const wide = Math.max(mine, theirs) >= 100;
-            const plain = <TeamMark abbr={s.abbr} color={s.color} size="sm" team={`team:${league}:${s.id}`} />;
+            // Your pick on a score strip (DESIGN.md): a side you picked to win in any of your games here wears a 2 px white underline
+            // under its mark, green once it came true at your moment (both sides when your games picked both).
+            const came = atEnd && (score[s.id] ?? 0) > (score[sides[1 - i]?.id ?? ""] ?? 0);
+            const team = <TeamMark abbr={s.abbr} color={s.color} size="sm" team={`team:${league}:${s.id}`} />;
+            const plain = picked.has(s.id) ? (
+              <span className="relative inline-grid flex-none">
+                {team}
+                <i aria-hidden data-sport-yours={came ? "right" : "picked"} className={`absolute inset-x-0 -bottom-1 h-[2px] ${came ? "bg-good" : "bg-foreground"}`} />
+              </span>
+            ) : (
+              team
+            );
             // Football: the ball under the side that has it, a yellow flag on a side flagged on the play you're at.
             const mark = !field ? (
               plain
@@ -732,64 +778,43 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
         </button>
       </header>
 
-      {/* The game so far on your clock, each score a pin in the colour of the side that scored. */}
-      <div className="relative mx-4 mt-3 h-4" aria-hidden data-sport-bar>
-        <span className="absolute inset-x-0 top-[7px] h-[3px] rounded-sm bg-card" />
-        <span className="absolute left-0 top-[7px] h-[3px] rounded-sm bg-edge" style={{ width: `${bar * 100}%` }} />
-        {Array.from({ length: reg - 1 }, (_, i) => (
-          <span key={i} className="absolute top-[5px] h-[7px] w-px bg-white/25" style={{ left: `${((i + 1) / reg) * 100}%` }} />
-        ))}
-        {/* A pin a score, where scores are few (not basketball's, a basket a minute). */}
-        {sportId !== "basketball" && !away && scores.map(({ play, by }) => (
-          <span
-            key={play.id}
-            data-pin={side(by)?.abbr ?? ""}
-            className="absolute top-[3.5px] -ml-[5px] size-2.5 rounded-full shadow-[0_0_0_1.5px_rgba(255,255,255,.75)]"
-            style={{ left: `${progressOf(sportId, reg, game.plays, play) * 100}%`, background: side(by)?.color ? `#${side(by)!.color}` : "var(--foreground)" }}
-          />
-        ))}
-        {!atEnd && scoresOpen && <span className="absolute top-0 -ml-px h-[17px] w-[3px] rounded-sm bg-foreground" style={{ left: `${bar * 100}%` }} />}
+      {/* The bar row: the game so far on your clock, each score a pin in the colour of the side that scored; while you watch, its doors
+          at the end, Plays and Stats, each opening the top for one look. */}
+      <div className={overviewOn ? "mx-4 mt-1 flex h-8 flex-none items-center gap-3" : "contents"}>
+        <div className={`relative h-4 ${overviewOn ? "min-w-0 flex-1" : "mx-4 mt-3"}`} aria-hidden data-sport-bar>
+          <span className="absolute inset-x-0 top-[7px] h-[3px] rounded-sm bg-card" />
+          <span className="absolute left-0 top-[7px] h-[3px] rounded-sm bg-edge" style={{ width: `${bar * 100}%` }} />
+          {Array.from({ length: reg - 1 }, (_, i) => (
+            <span key={i} className="absolute top-[5px] h-[7px] w-px bg-white/25" style={{ left: `${((i + 1) / reg) * 100}%` }} />
+          ))}
+          {/* A pin a score, where scores are few (not basketball's, a basket a minute). */}
+          {sportId !== "basketball" && !away && scores.map(({ play, by }) => (
+            <span
+              key={play.id}
+              data-pin={side(by)?.abbr ?? ""}
+              className="absolute top-[3.5px] -ml-[5px] size-2.5 rounded-full shadow-[0_0_0_1.5px_rgba(255,255,255,.75)]"
+              style={{ left: `${progressOf(sportId, reg, game.plays, play) * 100}%`, background: side(by)?.color ? `#${side(by)!.color}` : "var(--foreground)" }}
+            />
+          ))}
+          {!atEnd && scoresOpen && <span className="absolute top-0 -ml-px h-[17px] w-[3px] rounded-sm bg-foreground" style={{ left: `${bar * 100}%` }} />}
+        </div>
+        {overviewOn && (
+          <>
+            <BarDoor id="plays" label="Plays" count={playsCount} open={deep?.part === "plays" && sp.looking} onOpen={() => lookInto("plays")} />
+            <BarDoor id="stats" label="Stats" count={0} open={deep?.part === "stats" && sp.looking} onOpen={() => lookInto("stats")} />
+          </>
+        )}
       </div>
 
-      {/* Where the game stands at your moment: the field, the diamond, the court or the rink (live-strip.tsx). */}
-      {/* Kept mounted on Stats (the score bar's possession reads it), out of sight: the numbers take the pane (stats-panel-pfd.md R1). */}
-      {scoresOpen && !atEnd && (
-        <div className={(!laidOut && tab === "stats") || (laidOut && layout === "stream") || (laidOut && layout === "tabs" && waTab !== "plays") ? "hidden" : undefined}>
-          <SpotStrip sides={sides} plays={seenPlays} lines={st.lines} people={game.people} onField={setField} />
-        </div>
-      )}
-
-
-      {/* The layout round's three (wa-layout-shape.md): A's dock, B's doors over the stream, C's tabs, in place of today's top pane. */}
-      {laidOut && layout === "dock" && <Dock top={doors(false)} />}
-      {laidOut && layout === "stream" && (
-        <div data-wa-ribbon className="mx-4 mt-2 flex-none overflow-hidden rounded-[4px] bg-card">
-          {doors(true)}
-        </div>
-      )}
-      {laidOut && layout === "tabs" && (
-        <WaTabs
-          tabs={[
-            { id: "chat", label: "Chat" },
-            { id: "plays", label: "Plays", value: seenPlays.length ? String(seenPlays.length) : null, dot: callDue },
-            { id: "stats", label: "Stats" },
-          ]}
-          on={waTab}
-          onTab={(t) => {
-            setWaTab(t);
-            if (t !== "chat") setTab(t);
-          }}
-        />
-      )}
-
-      {/* The split (60/40 until you drag the seam): the game on top, the chat below. Before you've chosen how you're watching, the
-          choice alone. Its last line fades at the seam rather than being cut. */}
-      {(!laidOut || (layout === "tabs" && waTab !== "chat")) && (
+      {/* The split: on top the overview, pinned at its own height so the seam never cuts a row (Yours, then the field); Plays · Stats
+          scroll under it once a door or a drag opens the split; the chat under the seam with about two thirds of the phone. Before
+          you've chosen how you're watching, the choice alone. */}
       <div
+        key={overviewOn ? "overview" : "plain"}
+        ref={topRef}
         data-sport-top
         data-live-top
-        style={clock && !laidOut ? { flex: `${sp.split} 1 0` } : undefined}
-        className={`relative mt-2 min-h-0 overflow-y-auto ${clock && !laidOut ? "pb-7 [mask-image:linear-gradient(#000_calc(100%-28px),transparent)]" : "flex-1 pb-3"}`}
+        className={overviewOn ? "relative min-h-0 pt-1.5" : "relative mt-2 min-h-0 flex-1 overflow-y-auto pb-3"}
       >
         {!clock ? (
           // Watch from (BACKLOG 306, round 2: "just give them the time picker up front and set to start-of-game by default"): the game
@@ -828,30 +853,26 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
           </p>
         ) : (
           <>
-            {!laidOut && <LiveTabs on={tab} onTab={setTab} due={callDue} />}
-            {gameBody}
+            <div ref={overRef} data-wa-overview className="sticky top-0 z-[3] flex flex-col gap-1.5 bg-background pb-1.5">
+              {yoursEl}
+              {/* Where the game stands at your moment: the field, the diamond, the court or the rink (live-strip.tsx), at rest before
+                  the first play. */}
+              <div className="[&>section]:mt-0">
+                <SpotStrip sides={sides} plays={seenPlays} lines={st.lines} people={game.people} onField={setField} rest={{ sport: sportId, words: restWords }} />
+              </div>
+            </div>
+            <div data-wa-part="game" className="pb-4">
+              <LiveTabs on={tab} onTab={setTab} />
+              {gameBody}
+            </div>
           </>
         )}
       </div>
-      )}
-      {laidOut && (layout === "dock" || layout === "stream") && (
-        <Sheet open={waSheet} onOpenChange={setWaSheet} title={name}>
-          <div data-wa-sheet={tab} className="-mx-4 pb-4">
-            <LiveTabs on={tab} onTab={setTab} due={callDue} />
-            {layout === "stream" && tab === "plays" && scoresOpen && !atEnd && <SpotStrip sides={sides} plays={seenPlays} lines={st.lines} people={game.people} onField={setField} />}
-            {gameBody}
-          </div>
-        </Sheet>
-      )}
 
       {clock && !away && (
         <LiveChat
           sides={sides}
-          split={laidOut ? 0 : sp.split}
-          seam={!laidOut}
-          hidden={laidOut && layout === "tabs" && waTab !== "chat"}
-          moments={moments}
-          onSplit={sp.keep}
+          overview={{ stops: sp, top: topRef, over: overRef, row: rowRef, text: stopText, onDrag: () => setDeep(null) }}
           league={league}
           event={event}
           eventAt={game.startsAt ? new Date(game.startsAt).toISOString() : null}
@@ -945,6 +966,24 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
         onPause={clock?.mode === "synced" ? () => setClock(clock.running ? pause(clock, Date.now()) : resume(clock, Date.now())) : null}
       />
     </Layer>
+  );
+}
+
+/** A door at the bar row's end (wa-overview-shape.md: "Plays 12", "Stats"): 13 px bold muted, its count in the ink, a chevron that turns
+ *  while its look is open; 32 px tall in a 44 px target. */
+function BarDoor({ id, label, count, open, onOpen }: { id: string; label: string; count: number; open: boolean; onOpen: () => void }) {
+  return (
+    <button
+      type="button"
+      data-sport-door={id}
+      aria-expanded={open}
+      onClick={onOpen}
+      className="nd-press relative flex h-8 flex-none items-center gap-1 text-[13px] font-bold text-muted-foreground after:absolute after:-inset-x-1 after:-inset-y-1.5 after:content-['']"
+    >
+      {label}
+      {count > 0 && <span className="type-num text-[15px] text-foreground">{count}</span>}
+      <ChevronRight className={`size-4 transition-transform ${open ? "rotate-90" : ""}`} aria-hidden />
+    </button>
   );
 }
 
@@ -1529,14 +1568,6 @@ function YourGames({ league, event, sides, on, held, couchId, moment, beat, stam
   );
 }
 
-/** Your games on this game with your place in each (YourGames' own reads, so nothing more is asked): the layout round's chips. */
-function useYourSportsGames(league: string, event: string, on: boolean) {
-  const mine = (useMySportsGames().data?.games ?? []).filter((g) => g.league === league && g.event === event);
-  const reads = useSeasonsGames([...new Set(mine.map((g) => g.seasonId))], on ? 30_000 : false);
-  const leagues = new Set(mine.map((g) => g.leagueId));
-  return reads.flatMap((r) => r.data?.games ?? []).filter((g) => leagues.has(g.leagueId));
-}
-
 /** The Players card's id in the fold stack. */
 const PLAYERS = "players";
 const ordinalOf = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? "th" : (["th", "st", "nd", "rd"][n % 10] ?? "th")}`;
@@ -1547,8 +1578,7 @@ const saidAtMoment = new Map<string, number>();
 
 type ChatItem =
   | { kind: "couch"; id: string; at: number; name: string; userId: string | null; text: string; mine: boolean; fresh: boolean; call: string | null }
-  | { kind: "reddit"; id: string; at: number; c: RedditComment; fresh: boolean }
-  | { kind: "moment"; id: string; at: number; el: React.ReactNode };
+  | { kind: "reddit"; id: string; at: number; c: RedditComment; fresh: boolean };
 
 /**
  * The chat under the game (the user, 2026-11-29: "instead of React it's Chat"): the couch's messages, always on, each on a plate
@@ -1577,13 +1607,9 @@ function LiveChat(p: {
   above?: React.ReactNode;
   /** The game's sides, for a call's card (step 5). */
   sides: Side[];
-  /** The game's share of the screen above the chat, and a new share kept. */
-  split: number;
-  onSplit: (v: number) => void;
-  /** The layout round (wa-layout-shape.md): no seam (A, B, C), out of sight behind another tab (C), and B's moments in the stream. */
-  seam?: boolean;
-  hidden?: boolean;
-  moments?: { id: string; at: number; el: React.ReactNode }[];
+  /** The overview's split (wa-overview-shape.md): its stops, the top and its pinned overview and people row (measured, so the seam
+   *  never cuts a row), the seam's words for where it is, and a drag (which ends a door's look). */
+  overview: { stops: ReturnType<typeof useStops>; top: React.RefObject<HTMLDivElement | null>; over: React.RefObject<HTMLDivElement | null>; row: React.RefObject<HTMLDivElement | null>; text: string; onDrag: () => void };
 }) {
   const room = useLeagueRoom(p.league, p.couchId).data;
   // A thread pasted for the game (/api/reddit/pick): the same teams and start the threads are read by.
@@ -1635,11 +1661,13 @@ function LiveChat(p: {
   }
   // Reddit's too: one said while you were live is out of sight once you've set your place earlier in the game.
   if (!off) for (const c of said) if (!hiddenSides.includes(c.sub) && (p.live || c.at <= p.moment)) items.push({ kind: "reddit", id: c.id, at: c.at, c, fresh: true });
-  for (const x of p.moments ?? []) items.push({ kind: "moment", id: x.id, at: x.at, el: x.el });
   items.sort((a, b) => a.at - b.at);
 
   // Held at the bottom while you're there; read back and it stays put, with a way down when something new comes.
   const chat = useChatScroll(items.length);
+  // The top sized from its stop: the overview's own measured height (without its people row at compact), or open's share.
+  const sp = p.overview.stops;
+  const lay = useStopLayout({ top: p.overview.top, pane: chat.pane, over: p.overview.over, row: p.overview.row, stop: sp.stop, nonce: sp.nonce, pad: 6, on: true });
 
   const send = async () => {
     const t = draft.trim();
@@ -1663,9 +1691,22 @@ function LiveChat(p: {
 
   return (
     <>
-      {p.seam !== false && <Seam split={p.split} onKeep={p.onSplit} chat={chat} />}
-      <div className={p.hidden ? "hidden" : "contents"}>
-      <ChatPane chat={chat} split={p.split} paused={p.paused} attrs={{ "data-sport-chat": true }}>
+      <Seam
+        split={typeof sp.stop === "number" ? sp.stop : 0.3}
+        onKeep={(v, px) => {
+          p.overview.onDrag();
+          sp.keep(lay.settle(v, px));
+        }}
+        chat={chat}
+        stops={{
+          text: p.overview.text,
+          reset: () => sp.keep("reference"),
+          step: (dir) => sp.keep(dir < 0 ? (sp.stop === "reference" ? "compact" : typeof sp.stop === "number" ? "reference" : "compact") : sp.stop === "compact" ? "reference" : 0.6),
+          home: () => sp.keep("compact"),
+          end: () => sp.keep(0.8),
+        }}
+      />
+      <ChatPane chat={chat} split={null} paused={p.paused} attrs={{ "data-sport-chat": true }}>
         {!items.length && (
           <li data-sport-chat-empty className="px-1 pb-1 text-[14px] leading-snug text-muted-foreground">
             {p.couchId ? "Your couch's messages and Reddit's game threads show here as the game reaches you." : "Reddit's game threads show here as the game reaches you."}
@@ -1687,13 +1728,6 @@ function LiveChat(p: {
           const when = p.stamp(it.at) ?? "Pre";
           const before = items[i - 1];
           if (it.kind === "reddit") return <RedditChatLine key={`r:${it.id}`} c={it.c} when={when} text={text} fresh={it.fresh} run={before?.kind === "reddit" && before.c.sub === it.c.sub} />;
-          if (it.kind === "moment")
-            return (
-              <li key={`m:${it.id}`} data-chat-moment className="grid grid-cols-[50px_1fr] gap-2">
-                <span className="type-num pt-[3px] text-[12px] text-muted-foreground">{when}</span>
-                {it.el}
-              </li>
-            );
           // A call (step 5): its line, at the game's time it was made.
           if (it.call) {
             return (
@@ -1711,7 +1745,6 @@ function LiveChat(p: {
           );
         })}
       </ChatPane>
-      </div>
 
       {p.above}
       <CallTally rows={tally} />

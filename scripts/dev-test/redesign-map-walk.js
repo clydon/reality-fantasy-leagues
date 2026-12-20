@@ -34,10 +34,11 @@
 //   w  the show watch along (as alex; it moves the couch's Survivor schedule and puts it back in its last step): the start before the
 //      next episode airs, aired (what starting locks), on air, back in one you'd started, a planned night together; watching (the
 //      split, Score it), a rewatch picked up at 40:00, the end of each
-//   l  the watch along's layout round (docs/design-round/wa-layout-shape.md; as alex; --layouts=today,dock,stream,tabs): each layout
-//      (the dev-only gys_wa cookie) at one, three and six games (three more of the couch's games for alex, taken out after; gys_wa_games
-//      caps them), a game opened, tonight's moments, a moment being scored and landing, the sports watch along live and its stats; a
-//      busy stand-in Reddit thread on the episode and the game (fake-reddit.js; r/zt_survivor set on the show and put back)
+//   l  the watch along's overview (docs/design-round/wa-overview-shape.md; as alex): at one, three and six games (three more of the
+//      couch's games for alex; the others archived for a shot; all put back after), tonight's calls (alex's, and riley's waiting on
+//      him), a game's card opened from its door, Tonight, the split at compact, a moment being scored and landing, the sports watch
+//      along live, its plays and its stats; a busy stand-in Reddit thread on the episode and the game (fake-reddit.js; r/zt_survivor
+//      set on the show and put back)
 //   h  Home (piece 4): Home first view and the whole, the Games sheet, the couch's All games (its old address), the guide, the bell,
 //      Scores, a show's Tonight, Games and Episodes (where a game is named); walk it as alex and casey
 //   u  Your settings (piece 5, restructured against the grandma bar): from Home's gear, the first view and the whole, then each
@@ -491,7 +492,6 @@ async function layoutSetup(c, undo = false) {
     await pool.end();
   }
 }
-const layoutCookie = (c, name, value) => c.p.context().addCookies([{ name, value: String(value), url: BASE }]);
 /** Alex's results from the route (the moment scored), taken back so each layout's frames start from the same night. */
 async function layoutTakeBack() {
   const sid = SHOW_GAMES.seasonId;
@@ -499,7 +499,66 @@ async function layoutTakeBack() {
   const r = await WATCH.as.alex.call("GET", `/api/seasons/${sid}/watch/${WATCH.ep}${q()}&at=${6 * 3600_000}&since=-1&open=1&rv=`);
   for (const x of r.body?.results || []) if (x.mine && !keep.has(x.id)) await WATCH.as.alex.call("DELETE", `/api/seasons/${sid}/watch/${WATCH.ep}/results/${encodeURIComponent(x.id)}${q()}`);
 }
-const LAYOUTS = arg("layouts", "today,dock,stream,tabs").split(",");
+/** Route l: only these of alex's show games on the couch (the others archived for the shot: live-games.ts reads only games not
+ *  archived), or all of them again (null). A game archived before the route stays archived. */
+async function onlyGames(slugs) {
+  const DB = process.env.AUTH_DATABASE_URL || "";
+  if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(DB)) throw new Error("a local database only");
+  const { Pool } = require("pg");
+  const pool = new Pool({ connectionString: DB });
+  try {
+    const all = ["zt-nd-outlast", "zt-nd-lineup", "zt-nd-pool", ...LAYOUT.extra.map((x) => x[0])];
+    if (!LAYOUT.archived) LAYOUT.archived = (await pool.query("SELECT slug FROM leagues WHERE slug = ANY($1::text[]) AND COALESCE(settings->>'archivedAt', '') <> ''", [all])).rows.map((r) => r.slug);
+    const mine = all.filter((x) => !LAYOUT.archived.includes(x));
+    // leagues.settings is the state's (a generated column, migration 0477): archive in the state.
+    await pool.query("UPDATE leagues SET state = state #- '{settings,archivedAt}', updated_at = now() WHERE slug = ANY($1::text[])", [mine]);
+    if (slugs) await pool.query("UPDATE leagues SET state = jsonb_set(state, '{settings,archivedAt}', to_jsonb(now()::text)), updated_at = now() WHERE slug = ANY($1::text[])", [mine.filter((x) => !slugs.includes(x))]);
+  } finally {
+    await pool.end();
+  }
+}
+/** Route l: tonight's calls, through the real routes: alex's at 13:00 (who goes home, his answer the first offered), riley's at
+ *  13:30 waiting on him (who wins the reward), each open five minutes; `undo` deletes both. */
+async function nightCalls(undo = false) {
+  const sid = SHOW_GAMES.seasonId;
+  const n = WATCH.ep;
+  const as = WATCH.as;
+  const base = `/api/seasons/${sid}/watch/${n}/calls${q()}`;
+  if (undo) {
+    const DB = process.env.AUTH_DATABASE_URL || "";
+    if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(DB) || !LAYOUT.calls?.length) return;
+    const { Pool } = require("pg");
+    const pool = new Pool({ connectionString: DB });
+    try {
+      await pool.query("DELETE FROM show_calls WHERE id = ANY($1::uuid[])", [LAYOUT.calls]);
+    } finally {
+      await pool.end();
+    }
+    LAYOUT.calls = [];
+    return;
+  }
+  LAYOUT.calls = [];
+  const offers = (await as.alex.call("GET", `${base}&at=${13 * 60_000}`)).body?.offers ?? [];
+  const leaves = offers.find((o) => /^leaves:/.test(o.id)) ?? offers.find((o) => o.id !== "own");
+  if (leaves) {
+    // Open for five minutes (the longest a call runs), so both are open when the walk comes back in at 14:00.
+    const r = await as.alex.call("POST", base, { offer: leaves.id, at: 13 * 60_000, span: 5, answer: leaves.options?.[0] });
+    if (r.body?.id) {
+      LAYOUT.calls.push(r.body.id);
+      // His own answer, as the call's card takes it (the make's answer doesn't always land: the walk read "Answer" on his own call).
+      const a = await as.alex.call("POST", `/api/seasons/${sid}/watch/${n}/calls/${r.body.id}${q()}`, { answer: leaves.options?.[0], at: 13 * 60_000 + 20_000 });
+      if (a.status !== 200) console.log(`  alex's answer: ${a.status} ${JSON.stringify(a.body).slice(0, 160)}`);
+    } else console.log(`  alex's call: ${r.status} ${JSON.stringify(r.body).slice(0, 160)}`);
+  }
+  const rOffers = (await as.riley.call("GET", `${base}&at=${13 * 60_000 + 30_000}`)).body?.offers ?? [];
+  const wins = rOffers.find((o) => /^wins:/.test(o.id) && o.id !== leaves?.id) ?? rOffers.find((o) => o.id !== "own" && o.id !== leaves?.id);
+  if (wins) {
+    const r = await as.riley.call("POST", base, { offer: wins.id, at: 13 * 60_000 + 30_000, span: 5, answer: wins.options?.[1] ?? wins.options?.[0] });
+    if (r.body?.id) LAYOUT.calls.push(r.body.id);
+    else console.log(`  riley's call: ${r.status} ${JSON.stringify(r.body).slice(0, 160)}`);
+  }
+  console.log(`  calls made: ${LAYOUT.calls.length} (${leaves?.id ?? "none"}, ${wins?.id ?? "none"})`);
+}
 /** The chat's share of the phone's height (its list's visible box), logged for the round's comparison. */
 async function chatShare(c, tag) {
   const pct = await c.p.evaluate(() => {
@@ -510,25 +569,28 @@ async function chatShare(c, tag) {
   });
   console.log(`  chat share ${tag}: ${pct ?? "?"}%`);
 }
+const SHOW3 = ["zt-nd-outlast", "zt-nd-lineup", "zt-nd-pool"];
 const layoutSteps = [
-  { id: "setup", say: "(Six games for alex, the night's lines and Immunity, Reddit's busy thread, the episode aired an hour ago)", do: async (c) => { await showGames(c); const r = await c.p.request.get(`${BASE}/api/seasons/${SHOW_GAMES.seasonId}/watch${q(c)}`, { headers: WORLD.headers }); WATCH.ep = (await r.json().catch(() => ({}))).episode || 6; await airedAgo(AIRED_MIN); await layoutSetup(c); await nightIn(); await c.goto(`/show/${SHOW_GAMES.seasonId}/tonight`); await c.p.evaluate(() => localStorage.setItem("gys-reddit-pace", "all")); await layoutCookie(c, "gys_wa_shot", 1); } },
-  ...LAYOUTS.flatMap((L) => [
-    { id: `${L}-show1`, say: `${L}: one game, back in at 14:00 (the couch's lines, Reddit's thread, alex's Immunity behind him)`, do: async (c) => { await layoutCookie(c, "gys_wa", L); await layoutCookie(c, "gys_wa_games", 1); await backInAt(c, 14); await c.p.waitForTimeout(9000); await chatShare(c, `${L} show1`); } },
-    { id: `${L}-show3`, say: `${L}: three games`, do: async (c) => { await layoutCookie(c, "gys_wa_games", 3); await backInAt(c, 14); await c.p.waitForTimeout(9000); await chatShare(c, `${L} show3`); } },
-    { id: `${L}-show6`, say: `${L}: six games`, do: async (c) => { await layoutCookie(c, "gys_wa_games", 0); await backInAt(c, 14); await c.p.waitForTimeout(9000); await chatShare(c, `${L} show6`); } },
-    { id: `${L}-open`, say: `${L}: open a game (today: its fold line; A and B: its chip; C: Games)`, do: async (c) => { const loc = L === "today" ? "[data-live-stack] [data-fold]:not([data-cast-fold]) button" : L === "tabs" ? "[data-wa-tab=games]" : "[data-wa-chip]:not([data-wa-chip=cast])"; await c.tap(c.p.locator(loc).first()); await c.p.waitForTimeout(1200); } },
-    ...(L === "dock" || L === "tabs" ? [{ id: `${L}-tonight`, say: `${L}: tonight's moments (A: the moment's row; C: Tonight)`, do: async (c) => { await c.p.keyboard.press("Escape").catch(() => {}); await c.p.waitForTimeout(600); await c.tap(c.p.locator(L === "tabs" ? "[data-wa-tab=tonight]" : "[data-wa-moment]").first()); await c.p.waitForTimeout(1200); } }] : []),
-    { id: `${L}-scoring`, say: `${L}: a moment being scored (Score it, "<someone> won reward")`, do: async (c) => { await c.p.keyboard.press("Escape").catch(() => {}); if (L === "tabs") await c.tap(c.p.locator("[data-wa-tab=chat]").first()); await c.tap(c.p.locator("[data-score-it]").first()); await typeIt(c, `${(await castNames(c))[3]} won reward`); } },
-    { id: `${L}-scored`, say: `${L}: Score it tapped (the moment lands)`, do: async (c) => { await c.tap(c.p.locator("[data-read-score]").first()); await c.p.waitForTimeout(2500); } },
-    { id: `${L}-sports`, say: `${L}: the sports watch along on Eagles at Jets, live (its game threads)`, do: async (c) => { await layoutTakeBack(); await watchAlong(c, null); await c.p.waitForTimeout(9000); await chatShare(c, `${L} sports`); } },
-    { id: `${L}-stats`, say: `${L}: its stats (today: the Stats tab; A and B: the Stats door; C: Stats)`, do: async (c) => { await c.tap(c.p.locator(L === "today" ? "[data-live-tab=stats]" : L === "tabs" ? "[data-wa-tab=stats]" : "[data-wa-door=stats]").first()); await c.p.waitForTimeout(1500); } },
-  ]),
-  { id: "put-back", say: "(Put it all back as the world had it)", do: async (c) => { await layoutCookie(c, "gys_wa", "today"); await layoutCookie(c, "gys_wa_games", 0); await layoutTakeBack().catch(() => {}); await nightIn(true); await layoutSetup(c, true); await airedAgo(null); await c.p.evaluate((k) => localStorage.removeItem(k), `gys-watch:${SHOW_GAMES.seasonId}:${WATCH.ep}`).catch(() => {}); await LAYOUT.reddit?.close(); } },
+  { id: "setup", say: "(Six games for alex, the night's lines, Immunity and calls, Reddit's busy thread, the episode aired an hour ago)", do: async (c) => { await showGames(c); const r = await c.p.request.get(`${BASE}/api/seasons/${SHOW_GAMES.seasonId}/watch${q(c)}`, { headers: WORLD.headers }); WATCH.ep = (await r.json().catch(() => ({}))).episode || 6; await airedAgo(AIRED_MIN); await layoutSetup(c); await nightIn(); await nightCalls(); await c.goto(`/show/${SHOW_GAMES.seasonId}/tonight`); await c.p.evaluate(() => localStorage.setItem("gys-reddit-pace", "all")); } },
+  { id: "show1", say: "One game (Lineup League), back in at 14:00: the overview (your place, your starters, the cast), the chat under it", do: async (c) => { await onlyGames(["zt-nd-lineup"]); await backInAt(c, 14); await c.p.waitForTimeout(9000); await chatShare(c, "show1"); } },
+  { id: "show3", say: "Three games (Couch Cup, Lineup League, Pool Party) and tonight's calls", do: async (c) => { await onlyGames(SHOW3); await backInAt(c, 14); await c.p.waitForTimeout(9000); await chatShare(c, "show3"); } },
+  { id: "show6", say: "Six games", do: async (c) => { await onlyGames(null); await backInAt(c, 14); await c.p.waitForTimeout(9000); await chatShare(c, "show6"); } },
+  { id: "pool", say: "Pool Party's chip: your pick", do: async (c) => { await c.tap(c.p.locator('[data-wa-chip][aria-label^="Pool Party"]').first()); await c.p.waitForTimeout(800); } },
+  { id: "calls", say: "The Calls chip: your call, and riley's waiting on you (Answer)", do: async (c) => { await c.tap(c.p.locator("[data-wa-chip=calls]").first()); await c.p.waitForTimeout(800); } },
+  { id: "lineup-door", say: "Lineup League's chip, then its door: the game's card in the top, the split opened for the look", do: async (c) => { await c.tap(c.p.locator('[data-wa-chip][aria-label^="Lineup League"]').first()); await c.p.waitForTimeout(500); await c.tap(c.p.locator("[data-wa-door]").first()); await c.p.waitForTimeout(1500); } },
+  { id: "tonight", say: "The bar's Tonight: tonight's moments in the top", do: async (c) => { await c.tap(c.p.locator("[data-wa-door]").first()); await c.p.waitForTimeout(600); await c.tap(c.p.locator("[data-wa-tonight]").first()); await c.p.waitForTimeout(1500); } },
+  { id: "compact", say: "The split at compact (the people row folds; the chat largest)", do: async (c) => { await c.tap(c.p.locator("[data-wa-tonight]").first()); await c.p.waitForTimeout(600); await c.p.locator("[role=separator]").first().focus(); await c.p.keyboard.press("Home"); await c.p.evaluate(() => document.activeElement?.blur()); await c.p.waitForTimeout(800); await chatShare(c, "compact"); } },
+  { id: "scoring", say: "A moment being scored (Score it, \"<someone> won reward\")", do: async (c) => { await c.p.locator("[role=separator]").first().focus(); await c.p.keyboard.press("ArrowDown"); await c.p.waitForTimeout(400); await c.tap(c.p.locator("[data-score-it]").first()); await typeIt(c, `${(await castNames(c))[3]} won reward`); } },
+  { id: "scored", say: "Score it tapped: the moment lands (a card in the chat, the chips it moved)", do: async (c) => { await c.tap(c.p.locator("[data-read-score]").first()); await c.p.waitForTimeout(2500); } },
+  { id: "sports", say: "The sports watch along on Eagles at Jets, live (its game threads)", do: async (c) => { await layoutTakeBack(); await watchAlong(c, null); await c.p.waitForTimeout(9000); await chatShare(c, "sports"); } },
+  { id: "plays", say: "Its plays (the bar's Plays)", do: async (c) => { await c.tap(c.p.getByRole("button", { name: /^Plays/ }).first()); await c.p.waitForTimeout(1500); } },
+  { id: "stats", say: "Its stats (the bar's Stats)", do: async (c) => { await c.tap(c.p.getByRole("button", { name: /^Stats/ }).first()); await c.p.waitForTimeout(1500); } },
+  { id: "put-back", say: "(Put it all back as the world had it)", do: async (c) => { await onlyGames(null).catch((e) => console.log(`  games not put back: ${e.message}`)); await layoutTakeBack().catch(() => {}); await nightCalls(true).catch(() => {}); await nightIn(true); await layoutSetup(c, true); await airedAgo(null); await c.p.evaluate((k) => localStorage.removeItem(k), `gys-watch:${SHOW_GAMES.seasonId}:${WATCH.ep}`).catch(() => {}); await LAYOUT.reddit?.close(); } },
 ];
 
 const ROUTES = {
   l: {
-    title: "The watch along's layout round: today, A the dock, B the stream, C tabs, each at one, three and six games, a game opened, a moment scored, sports and its stats",
+    title: "The watch along's overview: one, three and six games, a pool pick, tonight's calls, a game's card, Tonight, compact, a moment scored, sports, its plays and its stats",
     steps: layoutSteps,
   },
   w: {
@@ -721,7 +783,7 @@ const ROUTES = {
       { id: "lineup-down", say: "Look down it", do: (c) => c.scroll(700) },
       { id: "lineup-lift", say: "Tap Start on the last bench row (piece 6: it lifts, every starter reads Bench; before, the lineup sheet)", do: (c) => c.tap(c.p.locator("[data-lineup-act=Start]:visible").last()) },
       { id: "lineup-swap", say: "Tap Bench on the last starter: saved, the toast says the swap", do: async (c) => { const b = c.p.locator("[data-lineup-act=Bench]:visible").last(); if (await b.count()) { await c.tap(b); await c.p.waitForTimeout(600); } } },
-      { id: "lineup-undo", say: "Tap the toast's Undo, past its half-second guard: the lineup as it was", do: async (c) => { const u = c.p.getByRole("button", { name: /^Undo$/ }).last(); if (await u.count()) await c.tap(u); else await c.p.keyboard.press("Escape"); } },
+      { id: "lineup-undo", say: "Tap the toast's Undo (Back to Cristian), past its half-second guard: the lineup as it was", do: async (c) => { const u = c.p.getByRole("button", { name: /^(Undo|Back to .+|Put it back)$/ }).last(); if (await u.count()) await c.tap(u); else await c.p.keyboard.press("Escape"); } },
       { id: "lineup-door", say: "Tap the first castaway on your team", do: (c) => c.tap(c.p.locator("[data-cast-name]:visible").first()) },
       { id: "lineup-scores", say: "Close it, then Scores", do: (c) => gameTab(c, /Scores|Matchup/) },
       { id: "lineup-person", say: "Tap someone else's row", do: (c) => c.tap(c.p.locator("button[data-box-row]:visible").first()) },

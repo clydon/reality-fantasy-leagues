@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Check, ChevronUp, X } from "lucide-react";
 import type { RedditComment } from "@/lib/server/reddit";
 import type { ThreadInUse, useRedditPick } from "../data";
@@ -16,48 +16,108 @@ import { useSheetHistory } from "./sheet-history";
 
 // ---- the split ----
 
-/** The split between the night and the chat (the user, 2026-11-29: "we should have the adjustable split"): the top's share of the
- *  two, 60% unless you've dragged it, kept on this phone for every game and episode. Never below 20% either way. */
-const SPLIT_KEY = "gys-live-split";
-export const SPLIT_DEFAULT = 0.6;
+/** The open stop's share of the top, never below 20% either way (the user, 2026-11-29: "we should have the adjustable split"). */
 export const clampSplit = (x: number) => Math.min(0.8, Math.max(0.2, x));
 
-function readSplit(): number {
+// ---- the overview's stops (docs/design-round/wa-overview-shape.md) ----
+
+/** Where the split settles: compact (Yours' chips and the reference; the people row folds away), the reference (the whole overview,
+ *  the default: the seam never cuts a row) or open (a share of the two, the top scrolling under its pinned overview). */
+export type Stop = "compact" | "reference" | number;
+
+function readStop(key: string): Stop {
   try {
-    const v = Number(localStorage.getItem(SPLIT_KEY));
-    return v > 0 && v < 1 ? clampSplit(v) : SPLIT_DEFAULT;
+    const v = localStorage.getItem(key);
+    if (v === "compact" || v === "reference") return v;
+    const x = Number(v);
+    return v && x > 0 && x < 1 ? clampSplit(x) : "reference";
   } catch {
-    return SPLIT_DEFAULT;
+    return "reference";
   }
 }
 
-function writeSplit(v: number) {
-  try {
-    if (v === SPLIT_DEFAULT) localStorage.removeItem(SPLIT_KEY);
-    else localStorage.setItem(SPLIT_KEY, String(v));
-  } catch {
-    // A private window: the split lasts the visit.
-  }
-}
-
-/** The split's share and a setter that keeps it (rounded, clamped). `widen` opens the top to at least a share (a call's line in the
- *  chat bringing its card into view), without keeping it. */
-export function useSplit() {
-  const [split, setSplit] = useState(readSplit);
-  const keep = (v: number) => {
-    const x = Math.round(clampSplit(v) * 100) / 100;
-    setSplit(x);
-    writeSplit(x);
+/**
+ * The split as stops, kept per person on this phone and per kind (a show's watch along, a sport's live view): missing, the
+ * reference (the old 60/40 share isn't read: it would open everyone open). `widen` opens it for one look (a door: the bar's Tonight,
+ * a game's card, the cast card, a call), never kept; `unwiden` puts the kept stop back; `nonce` changes with every keep, so the top's
+ * size is applied again after a drag set it by hand.
+ */
+export function useStops(kind: "show" | "sport", userId: string | null) {
+  const key = `gys-live-split:${userId ?? "you"}:${kind}`;
+  const [st, setSt] = useState(() => ({ key, stop: readStop(key), nonce: 0 }));
+  if (st.key !== key) setSt({ key, stop: readStop(key), nonce: st.nonce + 1 });
+  const [look, setLook] = useState<number | null>(null);
+  const keep = (s: Stop) => {
+    const v: Stop = typeof s === "number" ? Math.round(clampSplit(s) * 100) / 100 : s;
+    setSt((x) => ({ ...x, stop: v, nonce: x.nonce + 1 }));
+    setLook(null);
+    try {
+      if (v === "reference") localStorage.removeItem(key);
+      else localStorage.setItem(key, String(v));
+    } catch {
+      // A private window: the split lasts the visit.
+    }
   };
-  const widen = useCallback((min: number) => setSplit((x) => Math.max(x, min)), []);
-  return { split, keep, widen };
+  const widen = useCallback((min: number) => setLook((x) => Math.max(x ?? 0, min)), []);
+  const unwiden = useCallback(() => setLook(null), []);
+  return { stop: (look ?? st.stop) as Stop, kept: st.stop, looking: look != null, keep, widen, unwiden, nonce: st.nonce };
+}
+
+/** The top and the chat sized for a stop: a fixed stop's measured height (the chat takes the rest), or open's share of the two. */
+function sizeTop(t: HTMLElement | null, c: HTMLElement | null, stop: Stop, px: number) {
+  if (!t || !c) return;
+  if (typeof stop === "number") {
+    t.style.flex = `${stop} 1 0`;
+    t.style.height = "";
+    t.style.overflowY = "auto";
+    c.style.flex = `${1 - stop} 1 0`;
+    return;
+  }
+  t.style.flex = "0 0 auto";
+  t.style.height = px ? `${px}px` : "";
+  t.style.overflowY = "hidden";
+  c.style.flex = "1 1 0";
+  t.scrollTop = 0;
+}
+
+/**
+ * The overview's measured heights and the top's size from its stop: the top is the overview's own height at the reference (and
+ * without its people row at compact), so no row is ever cut on any phone; open, a share. Applied by hand, as the seam's drag sets it.
+ * `over`: the pinned overview; `row`: its people row's block (gone at compact); `pad`: the top's own padding above the overview.
+ */
+export function useStopLayout({ top, pane, over, row, stop, nonce, pad, on }: { top: React.RefObject<HTMLElement | null>; pane: React.RefObject<HTMLElement | null>; over: React.RefObject<HTMLElement | null>; row: React.RefObject<HTMLElement | null>; stop: Stop; nonce: number; pad: number; on: boolean }) {
+  const [h, setH] = useState({ over: 0, row: 0, kept: 0 });
+  useLayoutEffect(() => {
+    const o = over.current;
+    if (!on || !o) return;
+    const measure = () => {
+      const r = row.current?.offsetHeight ?? 0;
+      setH((x) => (x.over === o.offsetHeight && x.row === r ? x : { over: o.offsetHeight, row: r, kept: r || x.kept }));
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(o);
+    return () => ro.disconnect();
+  }, [on, over, row]);
+  const refH = h.over ? h.over + pad + (h.row ? 0 : h.kept) : 0;
+  const compactH = h.over ? h.over + pad - h.row : 0;
+  useLayoutEffect(() => {
+    if (on) sizeTop(top.current, pane.current, stop, stop === "compact" ? compactH : refH);
+  }, [on, stop, refH, compactH, nonce, top, pane]);
+  /** Where a drag let go settles: within 24 px of compact or the reference, that stop; past the reference, open where it is. */
+  const settle = (share: number, px: number): Stop => {
+    if (!refH || px <= compactH + 24) return "compact";
+    if (px <= refH + 24) return px - compactH < (refH - compactH) / 2 ? "compact" : "reference";
+    return share;
+  };
+  return { refH, compactH, settle };
 }
 
 /**
  * Dragging the seam between the night and the chat: the two panes follow the finger directly (no render a frame), and the share is
  * kept when it lifts. The top is the seam's sibling ([data-live-top]); reading the newest, the chat stays at the newest.
  */
-function useSeamDrag(seam: React.RefObject<HTMLDivElement | null>, pane: React.RefObject<HTMLDivElement | null>, list: React.RefObject<HTMLOListElement | null>, onDone: (v: number) => void) {
+function useSeamDrag(seam: React.RefObject<HTMLDivElement | null>, pane: React.RefObject<HTMLDivElement | null>, list: React.RefObject<HTMLOListElement | null>, onDone: (v: number, px: number) => void) {
   const done = useRef(onDone);
   useEffect(() => {
     done.current = onDone;
@@ -102,7 +162,7 @@ function useSeamDrag(seam: React.RefObject<HTMLDivElement | null>, pane: React.R
       show(v);
     };
     const up = () => {
-      if (v != null && v >= 0) done.current(v);
+      if (v != null && v >= 0) done.current(v, top()?.getBoundingClientRect().height ?? 0);
       v = null;
     };
     el.addEventListener("pointerdown", down);
@@ -151,7 +211,7 @@ export function useChatScroll(count: number) {
  * filter, "Couch · r/survivor") it's 30px tall, the line and handle on its top edge and the chip inside it, so no chat line ever
  * sits under the chip (the main session's W1 review; the mock's .seam.tall).
  */
-export function Seam({ split, onKeep, chat, chip }: { split: number; onKeep: (v: number) => void; chat: ReturnType<typeof useChatScroll>; chip?: React.ReactNode }) {
+export function Seam({ split, onKeep, chat, chip, stops }: { split: number; onKeep: (v: number, px: number) => void; chat: ReturnType<typeof useChatScroll>; chip?: React.ReactNode; stops?: { reset: () => void; step: (dir: -1 | 1) => void; home: () => void; end: () => void; text: string } }) {
   const seam = useRef<HTMLDivElement>(null);
   useSeamDrag(seam, chat.pane, chat.list, onKeep);
   return (
@@ -162,19 +222,28 @@ export function Seam({ split, onKeep, chat, chip }: { split: number; onKeep: (v:
       aria-valuemin={20}
       aria-valuemax={80}
       aria-valuenow={Math.round(split * 100)}
+      aria-valuetext={stops?.text}
       tabIndex={0}
       ref={seam}
-      data-live-split={Math.round(split * 100)}
-      onDoubleClick={(e) => !(e.target as HTMLElement).closest("button") && onKeep(SPLIT_DEFAULT)}
+      data-live-split={stops ? stops.text : Math.round(split * 100)}
+      onDoubleClick={(e) => !(e.target as HTMLElement).closest("button") && (stops ? stops.reset() : onKeep(0.6, 0))}
       onKeyDown={(e) => {
         if (e.target !== e.currentTarget) return;
+        if (stops) {
+          const act = e.key === "ArrowUp" ? () => stops.step(-1) : e.key === "ArrowDown" ? () => stops.step(1) : e.key === "Home" ? stops.home : e.key === "End" ? stops.end : null;
+          if (act) {
+            e.preventDefault();
+            act();
+          }
+          return;
+        }
         const step = e.key === "ArrowUp" ? -0.05 : e.key === "ArrowDown" ? 0.05 : null;
         if (step != null) {
           e.preventDefault();
-          onKeep(split + step);
+          onKeep(split + step, 0);
         } else if (e.key === "Home" || e.key === "End") {
           e.preventDefault();
-          onKeep(e.key === "Home" ? 0.2 : 0.8);
+          onKeep(e.key === "Home" ? 0.2 : 0.8, 0);
         }
       }}
       className={`group relative z-[5] flex flex-none cursor-row-resize touch-none select-none justify-center focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground ${chip ? "-mt-3 h-[42px] items-start pt-[10px]" : "-my-3 h-[25px] items-center"}`}
@@ -188,13 +257,14 @@ export function Seam({ split, onKeep, chat, chip }: { split: number; onKeep: (v:
 
 /** The chat's pane: its list, held at the newest, fading in at the top, and New messages when you've read back. The list's own
  *  data attributes (the checks' handles) come through `attrs`. Setting where you are hides it (it could be ahead of your screen). */
-export function ChatPane({ chat, split, paused, children, over, attrs }: { chat: ReturnType<typeof useChatScroll>; split: number; paused?: boolean; children: React.ReactNode; over?: React.ReactNode; attrs?: Record<string, string | boolean | undefined> }) {
+export function ChatPane({ chat, split, paused, children, over, attrs }: { chat: ReturnType<typeof useChatScroll>; split: number | null; paused?: boolean; children: React.ReactNode; over?: React.ReactNode; attrs?: Record<string, string | boolean | undefined> }) {
   const { pane, list, onScroll, missed, down } = chat;
+  // With the overview's stops (split null) its size is set by hand (useStopLayout), as the seam's drag sets it.
   return (
-    <div ref={pane} style={{ flex: `${1 - split} 1 0` }} className="relative flex min-h-0 flex-col">
+    <div ref={pane} style={split == null ? { flex: "1 1 0" } : { flex: `${1 - split} 1 0` }} className="relative flex min-h-0 flex-col">
       <ol ref={list} {...attrs} aria-label="Chat" aria-live="polite" onScroll={onScroll} className={`flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-3 pb-2 pt-3 [mask-image:linear-gradient(transparent,#000_24px)] ${paused ? "invisible" : ""}`}>
-        {/* Short of a full pane, the newest still sit just above the input. */}
-        <li aria-hidden className="mt-auto" />
+        {/* Short of a full pane, the run starts under the seam (the overview round: lines held at the foot left an empty band that read
+            as broken under the field); full, it keeps to the newest as it scrolls. */}
         {children}
       </ol>
       {missed > 0 && (
@@ -375,7 +445,7 @@ export function ChatCallLine({ by, ask, status, onClick, attrs }: { by: { userId
         <span className="block truncate text-[12.5px] font-semibold text-muted-foreground">{by.mine ? "Your call" : `${by.name}'s call`}</span>
       </span>
       <span
-        className={`flex flex-none items-center gap-1 text-[13px] font-bold ${status.mark === "ask" ? "text-chyron-line" : status.mark === "won" ? "text-good" : status.mark === "mine" ? "rounded-[4px] bg-foreground px-1.5 py-0.5 text-background" : "text-muted-foreground"}`}
+        className={`flex flex-none items-center gap-1 text-[13px] font-bold ${status.mark === "ask" ? "rounded-[2px] px-1.5 py-0.5 text-foreground outline-1 -outline-offset-1 outline-edge" : status.mark === "won" ? "text-good" : status.mark === "mine" ? "rounded-[4px] bg-foreground px-1.5 py-0.5 text-background" : "text-muted-foreground"}`}
       >
         {status.mark === "won" && <Check className="size-3.5 stroke-[3]" aria-label="You called it" />}
         {status.text}

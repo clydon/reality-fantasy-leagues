@@ -77,10 +77,12 @@ function teamsOf(sides: Side[], lines: [number[], number[]], score: Record<strin
   }) as [PanelTeam, PanelTeam];
 }
 
-/** Plays · Stats, pinned at the top of the watch along's top pane (the game page's connected strip): Plays opens first, every time. */
-export function LiveTabs({ on, onTab, due = false }: { on: "plays" | "stats"; onTab: (t: "plays" | "stats") => void; due?: boolean }) {
+/** Plays · Stats, under the watch along's overview in its top pane (the game page's connected strip): Plays opens first, every time. */
+export function LiveTabs({ on, onTab }: { on: "plays" | "stats"; onTab: (t: "plays" | "stats") => void }) {
+  // Under the watch along's pinned overview (wa-overview-shape.md), so it scrolls with the game: the bar's Plays and Stats doors are
+  // always in view, and a call waiting on you is the overview's Calls chip's dot.
   return (
-    <div className="sticky top-0 z-10 bg-background px-4 pb-2 pt-1">
+    <div className="bg-background px-4 pb-2 pt-1">
       <div role="tablist" aria-label="The game" className="flex gap-1 rounded-[3px] bg-card p-[3px]">
         {(["plays", "stats"] as const).map((t) => (
           <button
@@ -93,8 +95,6 @@ export function LiveTabs({ on, onTab, due = false }: { on: "plays" | "stats"; on
             className={`nd-press type-caption h-11 flex-1 rounded-[2px] px-2.5 text-[16px] font-black italic ${t === on ? "chosen" : "text-muted-foreground"}`}
           >
             {t === "plays" ? "Plays" : "Stats"}
-            {/* A call waiting on you while you're on Stats: the game page's due dot, on Plays (BACKLOG 566). */}
-            {t === "plays" && due && t !== on && <i data-live-tab-due aria-label="A call waits on you" className="ml-1.5 inline-block size-2 translate-y-[-2px] rounded-full bg-chyron-line align-middle" />}
           </button>
         ))}
       </div>

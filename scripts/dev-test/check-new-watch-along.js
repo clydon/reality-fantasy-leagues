@@ -901,12 +901,14 @@ const MIN = 60_000;
       const join = xp.locator('[data-start="join-live"]');
       await join.waitFor({ timeout: 10_000 });
       const joinText = await join.innerText();
-      const fromAir = /About (\d+):(\d\d) in, from airtime/.exec(joinText);
+      // The start says it in minutes since the Prime Time start (session 11: "Join live · 8 min in"), a touch behind airtime.
+      const fromAir = /Join live · (\d+) min in/.exec(joinText);
       const airedSecs = Number((await pool.query("SELECT extract(epoch FROM now() - ((premiere_date + 35 + air_time) AT TIME ZONE air_tz)) AS s FROM show_seasons WHERE id = $1", [sid])).rows[0].s);
-      const shownSecs = fromAir ? Number(fromAir[1]) * 60 + Number(fromAir[2]) : -1;
-      check(shownSecs > 0.6 * airedSecs && shownSecs < airedSecs && /Join live · (\d+ min in|just started)/.test(joinText), "on air with nobody live on the couch: Join the live airing, from airtime, a touch behind", `${joinText} (${Math.round(airedSecs)}s since airtime)`);
+      const shownSecs = fromAir ? Number(fromAir[1]) * 60 : /just started/.test(joinText) ? 0 : -1;
+      check(shownSecs >= 0 && shownSecs > 0.6 * airedSecs - 60 && shownSecs <= airedSecs, "on air with nobody live on the couch: Join the live airing, from airtime, a touch behind", `${joinText} (${Math.round(airedSecs)}s since airtime)`);
       await X1.shot("join-live");
-      await xp.locator('[data-start="live"]').click();
+      // The yellow way in is the join itself (the start's one button since session 11).
+      await join.click();
       await xp.locator("[data-watch-start]").waitFor({ state: "detached", timeout: 5000 });
       check((await xp.locator("[data-watch-ad]").count()) === 1, "Live on TV: an Ad break button");
       await xp.locator("[data-watch-ad]").click();

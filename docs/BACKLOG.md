@@ -525,7 +525,7 @@ used to stop: (1) Close doesn't see the watch along's screen hold released withi
 holds it (the return bar? Tonight's load?) or whether the release comes later; (2) and (3) others' marks on the watching bar
 (`[data-who]`, riley's on sam's and sam's on riley's) aren't drawn by today's bar: decide whether "who's on now" marks come back on the
 bar (part 2's design) or the check reads the near line only; (4) the live start reads "Join live · 8 min in" where it parses m:ss; (5) it
-waits for `[data-start="live"]`, gone: the together and live airing parts after it haven't run) (found 2026-12-18 with PLAN-settle-once step 4a; the same on
+waits for `[data-start="live"]`, gone: the together and live airing parts after it haven't run) ((4) and (5) brought to today's start in the redesign's session 17: minutes in, the join itself starts; not run again this session: it takes new-fixture's couch down and up under the redesign world the overview's walks needed; the overview round changed the screens it reads, so its next run is the one that says what's left) (found 2026-12-18 with PLAN-settle-once step 4a; the same on
 master's code). Its API half passes. Its browser half fails three checks on both: the end screen's "Reveal your scores first, no React with a
 GIF yet" (the end now offers Reveal Episode 4 and How was it?), "the screen let go" on Close (`window.__wake` has no "released"), and it stops
 at part 2's `[data-watch-left]`, gone since ad883994 (Rounds 2n and 2k), so watching together, the live airing and solo never run. Tonight's
@@ -2348,16 +2348,23 @@ in BACKLOG 569's long checks and left alone: nothing in that step touches answer
 (blind.js's E1d check: a kind it answers, Spec.botAnswers). Whether trivia is a kind bots answer (bots.ts runBots), or the check
 expects what bots don't do. Who takes it: the bots/E1 work. [S · bots]
 
-**575. A game's page by type: what piece 6 left** (the redesign lane, session 16, 2026-12-19; docs/design-round/games-intent.md,
--pfd.md, -shape.md; decisions.md "Piece 6"; built in ba3a016f). (1) **Not run yet: the round's check** (Impeccable critique, PFD
-evaluate, a cold read, as subagents) on the after frames (`.ui-atlas/stories/games-after/g-alex`, `g-casey`; the before in
-`games-before`; the slow filmstrips `games-slow-before`, `games-slow-after`), its one batch, and **the story** at 390 with real pictures:
-the session handed off for the watch along's new round (572) at two thirds of its context. Re-shoot with the walker's route g first.
-(2) Built later in the spec: the pool's Castaways opening on a Picks chip (Yours, Picked, the pool's lead number); Picks' next episode as
-its own page (each face, Picked or Not yet, Nudge); You and them opening at the door's episode with both benches; the pool's castaway
-sheet's foot "Pick Danny for Ep 6". (3) Shape's motion (the pick's lift fading in, the swap's rows trading places by FLIP, the toast's
-overshoot ease replaced) and its white blocks elsewhere (CAPT on a face, the ×N badge). (4) Then Outlast and the draft board (the census's
-5a), the next most played. [M · redesign]
+**575. A game's page by type: what piece 6 left** (the redesign lane, sessions 16 and 17, 2026-12-19; docs/design-round/games-intent.md,
+-pfd.md, -shape.md; decisions.md "Piece 6"; built in ba3a016f; the check and its batch in f1d292e3: games-critique.md 20 to 28/40,
+games-pfd-eval.md 43 to 64/100, games-cold-read.md, games-batch.md). (1) **The user's review (2026-12-19 ~9:50 PM, relayed):** "it seems
+like we missing head to head and other variations ... in standing i feel a line graph might be either a better representation or a good
+additional component. Sometimes we want to know who we left on the bench, or what other players left on their bench. I feel like we are
+missing that holistic view and really thinking of the perspective of each game type and it's modifiers." So: Standings where points
+decide gets a running-total line graph (one line a person in their colour, you in white; the bars stay as "now"); Scores shows everyone's
+bench an episode ("Riley left 6 on the bench: Ori +4, Devin +2"); head to head, captains and other dials, drafts, the peeks (Tonight's
+card, the watch along's overview, the Games row) and the lifecycle (before start, the final, the win card, archived) wait on **the
+game-type planning session** (the user approved it 2026-12-19 ~10:05 PM: "Make sure the 'every view' is stressed as well ... it's just as
+important in the other smaller glance views. Expanders are totally acceptable btw"; its brief: .session-loop/notes.md's first block),
+which carries these. (2) Built later in the spec: the pool's Castaways opening on a Picks chip; Picks' next episode as its own page;
+You and them opening at the door's episode with both benches; the pool's castaway sheet's foot "Pick Danny for Ep 6". (3) Shape's motion
+(the pick's lift fading in, the swap's rows trading places by FLIP) and its white blocks elsewhere (CAPT on a face, the ×N badge). (4) Not
+shot: a due lineup (its one yellow), a pool of 18+ or on lives, a captain, 7+ Scores rows, a used face's tap, a failed save, light mode,
+large text; Pool Standings' first view is 87 words against 70 (the grid's names). (5) Then Outlast and the draft board (the census's
+5a). [M · redesign]
 
 **574. Your settings: what piece 5 left** (the redesign lane, session 15, 2026-12-19; the story: https://claude.ai/artifact/R1fjD6CEN7QWRX6of9jdaP; docs/design-round/settings-*.md).
 (1) The user's choices, built one way each (decisions.md "Piece 5"): the notification kinds hidden until a phone gets them (Round 1 drew
@@ -2385,20 +2392,22 @@ re-cases a name; (13) check-new-episode-games.js's two "Commercial break" steps 
 walkthrough.js's All games steps ([data-playing]) to the sheet's [data-your-game]; (14) the strip's tomorrow rule has a unit test but no
 frame (the world's "tomorrow" game drifts with the run's date).
 
-**572. The watch along's layout: the user's pick, then the other two out** (the redesign lane, session 13, 2026-12-19; the main
-session's 4:45 PM ask: "the Reddit chat ... takes up a lot of the space from the scoring feed"). Three layouts built on the real show
-and sports watch alongs behind a dev-only switch (src/new/watch-layout.tsx, the `gys_wa` cookie; `gys_wa_games` caps the games for a
-shot; off in production): A the dock (your games as chips with your place, then the newest moment as a line, over a chat with about
-two thirds of the phone), B the stream (the chips as a ribbon, a moment as a card in the chat), C tabs (Chat, Tonight, Games; sports
-Chat, Plays, Stats). All three checks pick A (docs/design-round/wa-layout-*.md; redesign-map.md "The watch along's layout round"; the story: https://claude.ai/artifact/1ehjqmnbzMzAieJMx2rzF9).
-**The user answered (2026-12-19 ~8:35 PM, relayed by the main session): none of A, B or C.** "with sports it's very important that the field components are always shown. There a a number of game types where we need a quick reference up (show what our picks were, our lineup, predictions, etc) That's why I leant with the split view. With shows it's also very important to have the cast quick reference component. I'm not sure any of the mocks are able to achieve the overview-with chat mentality". So: keep the split, an overview always on top (sports: the field; shows: the cast quick reference; both: your picks, lineup and predictions on it) and the chat below with its weight. The main session's proposal to test (not take): one reference carrying every game as marks (starters ringed in the game's colour, the pool pick tagged, a prediction a badge), your place in each game one compact line, a draggable split remembered per person (the reference and about two thirds chat at 390), Score it from a face; keep the Reddit marks, the sub's tag once, a scored moment as a card in the chat. A new round (Intent, PFD, Impeccable, one check) on the real show and sports watch alongs at 1, 3 and 6 games, a busy Reddit thread, a lineup game and a predictions game; then the A/B/C switch out, 489 folded in if it fits, the story. Before that answer: The session after Home applies it: the pick becomes the only code (the switch, the cap, the other two and
-today's seam taken out; DESIGN.md's Watch along says the layout), then what the check left: (1) a waiting call and a change shot in motion
-(R5 and the change's light can't be judged from stills; route l has neither); (2) a moment's card saying what it did to your games;
-(3) the game's card in the sheet still in Lower Third shapes (your row yellow: 568); (4) ~~gameMark's gold and red-pink marks (a second
-yellow and Live Red)~~ settled in Home's session 14 (six content hues, src/new/ui/fold.tsx); (5) sports: C has no place for your games, a quiet chat's empty space, the stand-in's
-comments stamped "Pre"; (6) the chat filter's own 36 px row; (7) C's Tonight is one row over space; (8) no live region for a chip's
-change, C's tabs without tabpanels or arrow keys. Built with it, in every layout: each Reddit comment's mark opens it on Reddit to upvote
-or reply (no login, voting or posting through Reddit's API), the sub's tag once per run, quieter. [M · redesign]
+**572. The watch along's overview: what's left** (the redesign lane, session 17, 2026-12-19; the user's answer ~8:35 PM: "with sports
+it's very important that the field components are always shown ... a quick reference up (show what our picks were, our lineup,
+predictions, etc) ... With shows it's also very important to have the cast quick reference component"). **Built** (docs/design-round/
+wa-overview-intent.md, -pfd.md, -shape.md, -critique.md, -pfd-eval.md, -cold-read.md; decisions.md "The watch along's overview"; DESIGN.md
+Watch along): the split kept, an overview pinned on top (Yours: a chip a game with your place, the Calls chip pinned, the chosen game's
+people; then the cast rail, or the field), the chat under the seam with about two thirds of the room; the split's stops kept per person
+and kind; Tonight's door (sports: Plays and Stats); a scored moment as a card saying the games it moved. The A/B/C switch, the games cap
+and today's top pane are gone (watch-layout.tsx, wa-dock.tsx deleted). Left: (1) the person sheet's "Yours in Lineup League (starting)"
+line and "Score it for Aaliyah" (Score it from a face); (2) head to head's opponent line on the row (the live games read carries no
+matchup); (3) a change behind the chips' fade at 8 games (the green pip), and the slow glance's quiet dot (PFD's gap, the user's call);
+(4) going home played on the rail (the card still plays it); (5) sports: the "+1.5" on its chips, live calls you're in as answer chips,
+a lineup or draft's players on the row, your player underlined in the field's result line, the scoring play as a card in the chat,
+"Your games didn't load"; (6) a door settling on a row's edge (it opens to 80% now); (7) the header's clock ("15:21 · Your clock" read as
+3:21 PM), the bar's dot read as a playhead, Score it's and the game button's places differing between shows and sports (the cold read,
+outside this round); (8) a tribe call still open after its stage is scored (scoring Reward doesn't close "Who wins Reward?").
+[M · redesign]
 
 **545. A team's own total on the matchup screen ("Giants score more than 23?")** (the redesign lane, 2026-12-19, session 4: More
 ways to play left it out). The engine settles a game's total and its margin, never one side's score (answers.js standingIn's `final`

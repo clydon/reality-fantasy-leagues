@@ -113,7 +113,7 @@ function Card({ game, sc, results, onFace, fold }: { game: Game; sc: ScoreIt | n
         <b className="min-w-0 truncate text-[15.5px]">{game.name}</b>
         {fold.just && <JustNow />}
         <span className="ml-auto flex flex-none items-center gap-1 rounded-[4px] px-2 py-[3px] text-[11.5px] font-bold uppercase tracking-[0.12em] text-muted-foreground outline-[1.5px] -outline-offset-[1.5px] outline-dashed outline-muted-foreground/60" title="A draft from tonight's results you can see. Research's results replace it.">
-          Draft
+          Early
           <Info className="size-3.5" aria-hidden />
         </span>
         <FoldButton onFold={fold.onFold} label={game.name} />
@@ -141,11 +141,11 @@ function Card({ game, sc, results, onFace, fold }: { game: Game; sc: ScoreIt | n
             data-you={r.you ? "1" : undefined}
             data-vs={vs?.playerId === r.playerId ? "1" : undefined}
             onClick={near && !r.you ? () => setVsId(r.playerId) : undefined}
-            className={`absolute inset-x-0 grid items-center gap-2 rounded-[6px] px-2 transition-[top] duration-[450ms] ease-[cubic-bezier(.22,1,.36,1)] motion-reduce:transition-none ${pic?.kind === "team" ? "grid-cols-[34px_24px_1fr_48px_40px]" : "grid-cols-[34px_24px_1fr_70px_44px]"} ${r.you ? "z-[1] bg-chyron text-chyron-foreground" : vs?.playerId === r.playerId ? "cursor-pointer outline-2 -outline-offset-2 outline-foreground" : near ? "cursor-pointer border-b border-border" : "border-b border-border"}`}
+            className={`absolute inset-x-0 grid items-center gap-2 rounded-[6px] px-2 transition-[top] duration-[450ms] ease-[cubic-bezier(.22,1,.36,1)] motion-reduce:transition-none ${pic?.kind === "team" ? "grid-cols-[34px_24px_1fr_48px_40px]" : "grid-cols-[34px_24px_1fr_70px_44px]"} ${r.you ? "z-[1] chosen" : vs?.playerId === r.playerId ? "cursor-pointer outline-2 -outline-offset-2 outline-foreground" : near ? "cursor-pointer border-b border-border" : "border-b border-border"}`}
             style={{ top: i * ROW, height: ROW - (r.you ? 4 : 0), marginTop: r.you ? 2 : 0 }}
           >
-            <span className={`type-num text-right text-[20px] ${r.you ? "" : "text-muted-foreground"}`}>{r.rank}</span>
-            <span className="grid size-6 place-items-center rounded-[4px] text-[12px] font-extrabold text-[#121018]" style={{ background: r.you ? "#121018" : r.color, color: r.you ? "#ffc531" : undefined }}>
+            <span className={`type-num text-right text-[20px] ${r.you ? "" : "text-muted-foreground"}`}>{`${r.place}${ord(r.place)}`}</span>
+            <span className="grid size-6 place-items-center rounded-[4px] text-[12px] font-extrabold text-[#121018]" style={{ background: r.you ? "var(--secondary)" : r.color, color: r.you ? "var(--foreground)" : undefined, boxShadow: r.you ? "inset 0 0 0 1.5px var(--foreground)" : undefined }}>
               {r.you ? "Y" : r.name[0]?.toUpperCase()}
             </span>
             <span className={`flex min-w-0 items-center gap-1.5 text-[15px] ${r.you ? "font-extrabold" : ""}`}>
@@ -155,9 +155,9 @@ function Card({ game, sc, results, onFace, fold }: { game: Game; sc: ScoreIt | n
             {pic?.kind === "team" ? (
               <span className={`text-right text-[14px] font-bold ${r.you ? "" : "text-muted-foreground"}`}>{pic.players.find((p) => p.playerId === r.playerId)?.in ?? 0} in</span>
             ) : (
-            <span className={`h-2 overflow-hidden rounded-full ${r.you ? "bg-[#121018]/20" : "bg-secondary"}`}>
+            <span className={`h-2 overflow-hidden rounded-full ${r.you ? "bg-foreground/20" : "bg-secondary"}`}>
               <i
-                className={`block h-full rounded-full transition-[width] duration-[600ms] ease-[cubic-bezier(.22,1,.36,1)] motion-reduce:transition-none ${r.you ? "bg-[#121018]" : "bg-muted-foreground/70"}`}
+                className={`block h-full rounded-full transition-[width] duration-[600ms] ease-[cubic-bezier(.22,1,.36,1)] motion-reduce:transition-none ${r.you ? "bg-foreground" : "bg-muted-foreground/70"}`}
                 style={{ width: `${(Math.max(0, r.total) / max) * 100}%`, transitionDelay: moving ? "450ms" : "0ms" }}
               />
             </span>
@@ -208,8 +208,8 @@ function Compare({ pic, me, vs, sc, onFace }: { pic: Picture; me: Row; vs: Row; 
     <div data-compare={vs.name} className="mt-3">
       <div className="flex items-baseline justify-between gap-2">
         <span className="flex items-baseline gap-2">
-          <b className="text-[15px] text-chyron">Yours</b>
-          <span className="type-num text-[34px] leading-none text-chyron">{pts(total(mine), whole)}</span>
+          <b className="text-[15px]">Yours</b>
+          <span className="type-num text-[34px] leading-none">{pts(total(mine), whole)}</span>
         </span>
         <span className="text-[15px] font-bold text-muted-foreground">vs</span>
         <span className="flex items-baseline gap-2">
@@ -264,11 +264,11 @@ function Teams({ teams, rows, sc, results, onFace, name }: { teams: Team[]; rows
             data-row={r.name}
             data-you={r.you ? "1" : undefined}
             aria-label={`${r.rank}, ${r.you ? "you" : r.name}, ${fmt(r.total)} points, ${t.in} of ${t.team.length} still in`}
-            className={`rounded-[8px] px-2 pb-2 pt-1.5 ${r.you ? "bg-chyron text-chyron-foreground" : "bg-secondary/60"}`}
+            className={`rounded-[8px] px-2 pb-2 pt-1.5 ${r.you ? "chosen" : "bg-secondary/60"}`}
           >
             <div className="grid grid-cols-[26px_24px_1fr_auto] items-center gap-2">
-              <span className={`type-num text-right text-[20px] ${r.you ? "" : "text-muted-foreground"}`}>{r.rank}</span>
-              <span className="grid size-6 place-items-center rounded-[4px] text-[12px] font-extrabold text-[#121018]" style={{ background: r.you ? "#121018" : r.color, color: r.you ? "#ffc531" : undefined }}>
+              <span className={`type-num text-right text-[20px] ${r.you ? "" : "text-muted-foreground"}`}>{`${r.place}${ord(r.place)}`}</span>
+              <span className="grid size-6 place-items-center rounded-[4px] text-[12px] font-extrabold text-[#121018]" style={{ background: r.you ? "var(--secondary)" : r.color, color: r.you ? "var(--foreground)" : undefined, boxShadow: r.you ? "inset 0 0 0 1.5px var(--foreground)" : undefined }}>
                 {r.you ? "Y" : r.name[0]?.toUpperCase()}
               </span>
               <b className={`truncate text-[15px] ${r.you ? "font-extrabold" : "font-semibold"}`}>{r.you ? "You" : r.name}</b>
@@ -305,7 +305,7 @@ function Teams({ teams, rows, sc, results, onFace, name }: { teams: Team[]; rows
                         ) : out ? (
                           <small className={`block truncate text-[11.5px] leading-[17px] ${r.you ? "opacity-70" : "text-muted-foreground"}`}>Ep {f.outEp}</small>
                         ) : tag ? (
-                          <small className={`block max-w-full truncate rounded-[3px] px-1 text-[11px] font-bold leading-[17px] animate-in fade-in slide-in-from-bottom-1 duration-300 motion-reduce:animate-none ${r.you ? "bg-[#121018] text-chyron" : "bg-foreground text-background"}`}>{tag}</small>
+                          <small className={`block max-w-full truncate rounded-[3px] px-1 text-[11px] font-bold leading-[17px] animate-in fade-in slide-in-from-bottom-1 duration-300 motion-reduce:animate-none bg-quiet-tag uppercase text-muted-foreground`}>{tag}</small>
                         ) : null}
                       </span>
                     </button>
@@ -331,7 +331,7 @@ function Picks({ picks, rows, sc, onFace }: { picks: Extract<Picture, { kind: "p
           if (!r) return null;
           return (
             <li key={p.playerId} data-pick={r.name} data-out={p.out ? "1" : undefined}>
-              <button type="button" disabled={!p.castaway || !onFace} onClick={p.castaway && onFace ? () => onFace(p.castaway!) : undefined} className={`nd-press grid w-full grid-cols-[48px_1fr_auto] items-center gap-3 rounded-[8px] p-2 text-left ${r.you ? "bg-chyron text-chyron-foreground" : "bg-secondary"}`}>
+              <button type="button" disabled={!p.castaway || !onFace} onClick={p.castaway && onFace ? () => onFace(p.castaway!) : undefined} className={`nd-press grid w-full grid-cols-[48px_1fr_auto] items-center gap-3 rounded-[8px] p-2 text-left ${r.you ? "chosen" : "bg-secondary"}`}>
               {p.castaway ? <CastFace name={p.castaway} sc={sc} size={48} /> : <span className="grid size-12 place-items-center rounded-[4px] bg-background/30 text-[13px] font-bold">?</span>}
               <span className="min-w-0">
                 <b className={`type-caption block truncate text-[20px] ${p.out ? "line-through" : ""}`}>{p.castaway ? firstOf(sc, p.castaway) : "No pick"}</b>
@@ -460,7 +460,7 @@ export type StackCall = { id: string; line: FoldLineProps; waiting: boolean; cha
  * moment's, and folded they're a line each), then your games, each a fold line that opens to its card (four or more behind one line: FoldGroup). `night`: the season and episode, for what you open or fold yourself. `show`: the chat's call line asking for its card (a new
  * `n` each time): it opens and comes into view.
  */
-export function LiveStack({ night, n, games: all, sc, cast = null, calls, after, show, focus, lead = null, flat = false }: { night: string; n: number; games: LiveGames["games"]; sc: ScoreIt | null; cast?: { results: LiveSeen[]; onOpen: (name: string) => void; seasonId: string; couchId: string | null; at: string } | null; calls: StackCall[]; after?: React.ReactNode; show?: { id: string; n: number } | null; focus?: string | null; lead?: string | null; flat?: boolean }) {
+export function LiveStack({ night, n, games: all, sc, cast = null, calls, after, show, focus, lead = null, flat = false, deeper = false, tail = null }: { night: string; n: number; games: LiveGames["games"]; sc: ScoreIt | null; cast?: { results: LiveSeen[]; onOpen: (name: string) => void; seasonId: string; couchId: string | null; at: string } | null; calls: StackCall[]; after?: React.ReactNode; show?: { id: string; n: number } | null; focus?: string | null; lead?: string | null; flat?: boolean; /** Under the overview: what comes before the cast card (Tonight's feed). */ tail?: React.ReactNode; /** Under the watch along's overview (wa-overview-shape.md): the rail lives above, so the cast card comes last, a line when folded, never opening by itself. */ deeper?: boolean }) {
   // A game opened on its own (the layout round's sheet): its card first, the rest as lines after it.
   const games = lead ? [...all.filter((g) => g.leagueId === lead), ...all.filter((g) => g.leagueId !== lead)] : all;
   const changes = useGameChanges(games, sc);
@@ -469,8 +469,8 @@ export function LiveStack({ night, n, games: all, sc, cast = null, calls, after,
   const gameItems: FoldItem[] = games.map((g) => ({ id: `g:${g.leagueId}`, change: changes.get(g.leagueId) ?? null }));
   const callItems: FoldItem[] = calls.map((c) => ({ id: `c:${c.id}`, waiting: c.waiting, change: c.change }));
   // The cast card first, open for a watcher with no games; someone going home (once you've seen it) is its change: it opens itself.
-  const castItem: FoldItem | null = castId ? { id: castId, first: !games.length, change: going ? { key: `out:${going.names.join(",")}` } : null } : null;
-  const items: FoldItem[] = [...(castItem ? [castItem] : []), ...callItems, ...gameItems];
+  const castItem: FoldItem | null = castId ? { id: castId, first: !games.length && !deeper, change: going && !deeper ? { key: `out:${going.names.join(",")}` } : null } : null;
+  const items: FoldItem[] = deeper ? [...callItems, ...gameItems, ...(castItem ? [castItem] : [])] : [...(castItem ? [castItem] : []), ...callItems, ...gameItems];
   const folds = useFolds(night, items);
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -501,16 +501,26 @@ export function LiveStack({ night, n, games: all, sc, cast = null, calls, after,
       {(f) => <Card game={g} sc={sc} results={cast?.results ?? []} onFace={cast ? cast.onOpen : undefined} fold={{ onFold: f.fold, just: f.just }} />}
     </FoldCard>
   ) }));
+  const castEl = castId ? (
+    <FoldCard
+      id={castId}
+      folds={folds}
+      {...(deeper
+        ? { line: { mark: sc!.cast[0] ? <CastFace name={sc!.cast[0].name} sc={sc!} size={30} /> : <FoldMark color="var(--secondary)">{(sc!.words.people[0] ?? "C").toUpperCase()}</FoldMark>, name: sc!.words.people.charAt(0).toUpperCase() + sc!.words.people.slice(1), fact: "Faces · Stats", place: null } }
+        : { folded: (open: () => void) => <CastRail sc={sc!} results={cast!.results} n={n} onOpen={cast!.onOpen} onCard={open} /> })}
+      attrs={{ "data-cast-fold": "" }}
+    >
+      {(f) => <CastCard sc={sc!} results={cast!.results} n={n} at={cast!.at} seasonId={cast!.seasonId} couchId={cast!.couchId} onOpen={cast!.onOpen} onFold={f.fold} just={f.just} going={going} />}
+    </FoldCard>
+  ) : null;
   return (
     <div ref={box} data-live-stack className="mx-4 mt-3 flex flex-col gap-1.5">
-      {castId && (
-        <FoldCard id={castId} folds={folds} folded={(open) => <CastRail sc={sc!} results={cast!.results} n={n} onOpen={cast!.onOpen} onCard={open} />} attrs={{ "data-cast-fold": "" }}>
-          {(f) => <CastCard sc={sc!} results={cast!.results} n={n} at={cast!.at} seasonId={cast!.seasonId} couchId={cast!.couchId} onOpen={cast!.onOpen} onFold={f.fold} just={f.just} going={going} />}
-        </FoldCard>
-      )}
+      {!deeper && castEl}
       {callEls}
       {flat ? gameEls.map((g) => g.el) : <FoldGroup folds={folds} items={gameEls} />}
       {after}
+      {deeper && tail}
+      {deeper && castEl}
     </div>
   );
 }

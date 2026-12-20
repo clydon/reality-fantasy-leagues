@@ -83,6 +83,38 @@ function Face({ p, sc, n, size, onOpen, lift = false, did = null }: { p: Person;
   const first = firstOf(sc, p.name);
   const out = p.out != null;
   const rail = size === "rail";
+  if (rail)
+    return (
+      <button
+        type="button"
+        data-cast-face={p.name}
+        data-out={out ? (p.out === n ? "tonight" : "1") : undefined}
+        onClick={() => onOpen(p.name)}
+        aria-label={`${p.name}${out ? (p.out === n ? ", out tonight" : `, out in episode ${p.out}`) : ""}${did ? `, ${did} tonight` : ""}`}
+        className="nd-press flex w-full flex-col items-center gap-[3px] text-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground"
+      >
+        <span className={`relative block size-[46px] overflow-hidden rounded-[2px] bg-secondary ${out ? "grayscale" : ""}`}>
+          {p.photo ? (
+            // eslint-disable-next-line @next/next/no-img-element -- the season's own cast photo
+            <img src={p.photo} alt="" loading="lazy" draggable={false} className="size-full object-cover" />
+          ) : (
+            <b className="type-caption grid size-full place-items-center text-[20px] text-muted-foreground">{first[0]}</b>
+          )}
+          {!out && p.color && <i aria-hidden className="absolute inset-x-0 bottom-0 h-[3px]" style={{ background: p.color }} />}
+          {out && <i aria-hidden className="absolute inset-0 bg-card/55" />}
+        </span>
+        <b className={`block w-full truncate text-[12.5px] font-semibold leading-tight ${out ? "text-muted-foreground" : ""}`}>{first}</b>
+        <span className="flex h-[14px] max-w-full items-center justify-center">
+          {p.out === n ? (
+            <b data-cast-ep className="out-wipe text-[10.5px] font-extrabold uppercase tracking-[0.06em] text-live">Out</b>
+          ) : out ? (
+            <small data-cast-ep className="text-[11px] font-bold text-muted-foreground">Ep {p.out}</small>
+          ) : did ? (
+            <small data-cast-did className="-mx-1 block max-w-[58px] truncate rounded-[2px] bg-quiet-tag px-0.5 text-[10px] font-extrabold uppercase leading-[14px] tracking-[0.01em] text-muted-foreground motion-safe:animate-[chat-in_.3s_cubic-bezier(.16,1,.3,1)_both] [--rise:4px]">{did}</small>
+          ) : null}
+        </span>
+      </button>
+    );
   return (
     <button
       type="button"
@@ -108,7 +140,7 @@ function Face({ p, sc, n, size, onOpen, lift = false, did = null }: { p: Person;
           Ep {p.out}
         </small>
       ) : did ? (
-        <small className="mx-auto -mt-0.5 block max-w-full truncate rounded-[3px] bg-foreground px-1.5 text-[11.5px] font-bold leading-[17px] text-background">{did}</small>
+        <small className="mx-auto -mt-0.5 block max-w-full truncate rounded-[2px] bg-quiet-tag px-1.5 text-[11px] font-extrabold uppercase leading-[17px] tracking-[0.04em] text-muted-foreground">{did}</small>
       ) : null}
     </button>
   );
@@ -116,24 +148,24 @@ function Face({ p, sc, n, size, onOpen, lift = false, did = null }: { p: Person;
 
 /** Folded: the rail. A face opens that person's sheet; the round button at its end opens the card. */
 export function CastRail({ sc, results, n, onOpen, onCard }: { sc: ScoreIt; results: LiveSeen[]; n: number; onOpen: (name: string) => void; onCard: () => void }) {
-  const { left } = tonightOf(results, sc);
+  const { left, did } = tonightOf(results, sc);
   const { groups, out } = peopleOf(sc, left, n);
   const people = cap(sc.words.people);
   return (
-    <div data-cast-rail className="relative rounded-[12px] bg-card">
+    <div data-cast-rail className="relative rounded-[4px] bg-card">
       <ul
         aria-label={people}
-        className="flex gap-2 overflow-x-auto overscroll-x-contain py-2.5 pl-3 pr-16 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        className="flex gap-1.5 overflow-x-auto overscroll-x-contain py-2 pl-2.5 pr-14 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         style={{ maskImage: "linear-gradient(to right, #000 calc(100% - 76px), transparent calc(100% - 24px))", WebkitMaskImage: "linear-gradient(to right, #000 calc(100% - 76px), transparent calc(100% - 24px))" }}
       >
         {groups.flatMap((g) => g.people).map((p) => (
-          <li key={p.name} className="w-[54px] flex-none">
-            <Face p={p} sc={sc} n={n} size="rail" onOpen={onOpen} />
+          <li key={p.name} className="w-[50px] flex-none">
+            <Face p={p} sc={sc} n={n} size="rail" onOpen={onOpen} did={did.get(p.name) ?? null} />
           </li>
         ))}
         {out.length > 0 && <li aria-hidden data-cast-divider className="mx-1 my-1 w-px flex-none self-stretch bg-border" />}
         {out.map((p) => (
-          <li key={p.name} className="w-[54px] flex-none">
+          <li key={p.name} className="w-[50px] flex-none">
             <Face p={p} sc={sc} n={n} size="rail" onOpen={onOpen} />
           </li>
         ))}
@@ -144,7 +176,7 @@ export function CastRail({ sc, results, n, onOpen, onCard }: { sc: ScoreIt; resu
         aria-expanded={false}
         aria-label={`Open the ${sc.words.people} card`}
         onClick={onCard}
-        className="nd-press absolute right-2.5 top-[22px] grid size-10 place-items-center rounded-full bg-secondary text-foreground shadow-[0_2px_10px_rgba(0,0,0,.45)] outline-1 -outline-offset-1 outline-edge focus-visible:outline-2 focus-visible:outline-foreground"
+        className="nd-press absolute right-2 top-2 grid h-[46px] w-10 place-items-center rounded-[3px] bg-secondary text-foreground outline-1 -outline-offset-1 outline-edge focus-visible:outline-2 focus-visible:outline-foreground"
       >
         <ChevronDown className="size-5" aria-hidden />
       </button>

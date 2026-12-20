@@ -2967,3 +2967,32 @@ round (Intent games-intent.md, PFD games-pfd.md, Impeccable games-shape.md) took
   safest first with a number); others' benches one tap down in You and them (not under every row); the lineup's suggestion on (not
   none). Shape's three: an in-place swap while due saves at once (built), the used face stays disabled (no toast), the due head says
   "Locks" (built) rather than "Due".
+
+## 2026-12-19 · The watch along's overview (BACKLOG 572)
+
+The user (~8:35 PM, relayed), on the layout round's A, B and C: none of them. "with sports it's very important that the field components
+are always shown. There a a number of game types where we need a quick reference up (show what our picks were, our lineup, predictions,
+etc) That's why I leant with the split view. With shows it's also very important to have the cast quick reference component."
+
+- **The pick: T, "yours over the cast"** (wa-overview-intent.md), tested against the main session's proposal (P: every game's marks on
+  the cast's faces) and a lens (L: the chosen game's people at the head of the rail). P stops meaning anything by 6 games (12 to 16
+  marks on 13 faces, six hues needing a key) and breaks the user's 2026-12-02 "don't mark players at all"; L pushes the face book off
+  its own rail. T keeps both "very important" things whole: Yours (a chip a game with your place, the Calls chip pinned, the chosen
+  game's people) over an unmarked cast rail; sports' field in the rail's place.
+- **The split stays and opens at the overview's own height** (never a cut row): three stops (compact, the overview, open), kept per
+  person and kind; a door opens its part for one look. The chat gets about two thirds of what's between the bar and the foot (51% of
+  the phone at 1, 3 and 6 games against today's 30%; 58% at compact).
+- **From the check** (critique 22 to 28/40, PFD 51 to 69/100, the cold read) **and the main session's read, one batch:** chips say a
+  word of the game's name and your place, never two letters ("codes she has to learn"); a tie is "1st" on the chip and "Tied with
+  Jordan" on the row ("T1" read as Team 1); the row says one short fact, the chip names the game; your bench tonight after your
+  starters, dimmed; the row in the cast's order all night; the Calls chip's line empty until a call is decided, every waiting call an
+  Answer, the Calls chip inside the chips' tablist; a change's "+1.5" beside the place for its 8 s (the green rule under a chip read as
+  a second tab chosen); the call's countdown ring and Score it's count no longer yellow or red; the chat's Answer outlined in the ink;
+  the card's "Draft" is "Early", its places "1st", your row the `chosen` lift (its yellow You gone: BACKLOG 568's card); "Scored by
+  you"; "Out Ep 5"; the rail fits "REWARD"; Tonight before the cast card; a door opens to 80%; a short chat run starts under the seam.
+- **Made one way each (the user's to overturn):** compact folds the people row and keeps the cast or field (not the other way); both
+  sports sides underlined when your games picked both (alex: the Eagles in Call it, the Jets in Pick'em); the Calls chip counts your
+  right calls; the chosen chip kept per season on the phone; the old 60/40 share not carried over.
+- **For the user:** a quiet dot staying on a changed chip until the panel is next touched (the slow glance), and a buzz of its own for a
+  change that moved you; Yours as a lower third over the foot instead of on top; the moment card as the one slanted Prime Time graphic in
+  the chat.

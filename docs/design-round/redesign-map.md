@@ -584,3 +584,20 @@ Built for Weekly Lineup and Survival Pool, the most played (decisions.md "Piece 
 games-shape.md. Frames: `.ui-atlas/stories/games-before`, `games-after` (route g, alex and casey), `games-slow-before`, `games-slow-after`.
 The check, its batch and the story wait on the next session after the watch along's new round (BACKLOG 575, 572). Then Outlast and the
 draft board (the census's 5a), then 5b to 5e as the order says.
+
+## The watch along's overview (session 17, 2026-12-19; BACKLOG 572)
+
+The user's answer to the layout round (none of A, B or C; keep the split with an overview always up). The round, once each: Intent
+([wa-overview-intent.md](wa-overview-intent.md)), PFD ([wa-overview-pfd.md](wa-overview-pfd.md)), Impeccable
+([wa-overview-shape.md](wa-overview-shape.md)), the build, the check (Impeccable [22 to 28/40](wa-overview-critique.md); PFD
+[51 to 69/100](wa-overview-pfd-eval.md); the [cold read](wa-overview-cold-read.md)), one batch, one confirming walk. decisions.md "The
+watch along's overview"; DESIGN.md "Watch along". Frames: `.ui-atlas/stories/wa-overview-before`, `wa-overview-after`,
+`wa-overview-slow`.
+
+- **Built:** src/new/show/watch-overview.tsx (GameChips, YoursRow, YoursPanel, useLens, useChipChanges, MomentCard), src/new/sports/
+  watch-yours.tsx (sports' chips and answer row), src/new/ui/live-chat.tsx (useStops, useStopLayout, the Seam's stops), the cast rail
+  in Prime Time (live-cast-card.tsx), the stack under the overview (live-cards.tsx `deeper`, `tail`), live-games.ts's `moved` (what
+  each result moved in each game). The A/B/C switch, the games cap and today's top pane are gone (watch-layout.tsx, wa-dock.tsx).
+- **Tools:** the walker's route `l` rewritten (one, three and six games by archiving the others in the state, alex's and riley's calls,
+  a pool's chip, the Calls chip, a game's door, Tonight, compact, a moment scored, sports live, Plays and Stats; all put back).
+- **What's left:** BACKLOG 572.

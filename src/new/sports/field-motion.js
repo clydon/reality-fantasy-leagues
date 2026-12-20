@@ -894,5 +894,13 @@ export function createFieldPlayer(root, opts = {}) {
     };
     raf = requestAnimationFrame(tick);
   }
-  return { show, destroy: () => cancelAnimationFrame(raf) };
+  /** The field at rest before the first play (wa-overview-shape.md A3): the turf and the end zones, nothing on it, so the strip holds
+   *  its height and nothing moves when play starts. The first play draws the field again, whole. */
+  function rest(g) {
+    cancelAnimationFrame(raf);
+    const p = turf($("[data-fp-svg]"), g, teamLook(g));
+    for (const k of ["los", "losGhost", "arrow", "ltg", "shadow", "ball"]) p[k].setAttribute("opacity", 0);
+    gameKey = "";
+  }
+  return { show, rest, destroy: () => cancelAnimationFrame(raf) };
 }

@@ -783,7 +783,7 @@ export function GameButton({ onClick, left, of, bar = false }: { onClick: () => 
       </svg>
       {left != null && (
         <svg viewBox={`0 0 ${box} ${box}`} className="pointer-events-none absolute inset-0 size-full -rotate-90 motion-reduce:hidden" aria-hidden>
-          <circle cx={box / 2} cy={box / 2} r={r} fill="none" stroke="var(--color-chyron)" strokeWidth="2.5" strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - Math.min(1, left / of))} />
+          <circle cx={box / 2} cy={box / 2} r={r} fill="none" stroke="var(--color-muted-foreground)" strokeWidth="2.5" strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - Math.min(1, left / of))} />
         </svg>
       )}
     </button>
