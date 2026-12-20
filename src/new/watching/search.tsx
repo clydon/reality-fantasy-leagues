@@ -96,7 +96,7 @@ const PILL: Record<RowState, [string, string]> = {
 
 export function StatePill({ state }: { state: RowState }) {
   const [text, cls] = PILL[state];
-  return <span className={`type-caption flex-none whitespace-nowrap rounded-[2px] px-[7px] py-[3px] text-[11px] tracking-[0.05em] ${cls}`}>{text}</span>;
+  return <span className={`type-caption flex-none whitespace-nowrap rounded-[2px] px-[7px] py-[3px] text-badge tracking-[0.05em] ${cls}`}>{text}</span>;
 }
 
 /** The rows, each a tap: its art, name, one line, and where it stands (or `picked` instead, in first run). `ringed`: the row the
@@ -116,11 +116,11 @@ export function SearchRows({ rows, onPick, picked, ringed, quietNew }: { rows: S
         >
           <ShowArt seasonId={`search-${r.key}`} artUrl={r.art} name={r.title[0]} position={r.position} className="size-12 flex-none rounded-[3px] text-[22px]" />
           <span className="min-w-0 flex-1">
-            <b className="block truncate text-[16px]">{r.title}</b>
+            <b className="block truncate text-body">{r.title}</b>
             <small className="block truncate text-[12px] text-muted-foreground">{r.sub}</small>
           </span>
           {picked ? (
-            picked.has(r.key) && <span className="type-caption flex-none rounded-[2px] bg-chyron px-[7px] py-[3px] text-[11px] tracking-[0.05em] text-chyron-foreground">Picked</span>
+            picked.has(r.key) && <span className="type-caption flex-none rounded-[2px] bg-chyron px-[7px] py-[3px] text-badge tracking-[0.05em] text-chyron-foreground">Picked</span>
           ) : (
             !(quietNew && r.state === "new") && <StatePill state={r.state} />
           )}
@@ -143,7 +143,7 @@ export function AddNewBlock({ q, any, onPick }: { q: string; any: boolean; onPic
         <Plus className="size-5" aria-hidden />
       </span>
       <span className="min-w-0 flex-1">
-        <b className="block text-[16px] [overflow-wrap:anywhere]">Add &ldquo;{q.trim()}&rdquo; as a new show</b>
+        <b className="block text-body [overflow-wrap:anywhere]">Add &ldquo;{q.trim()}&rdquo; as a new show</b>
         <small className="block text-[12.5px] leading-snug text-muted-foreground">{any ? "Not one of these? " : ""}Added by name; its episodes come later</small>
       </span>
     </button>
@@ -154,7 +154,7 @@ export function AddNewBlock({ q, any, onPick }: { q: string; any: boolean; onPic
 export function SearchNote({ loading, unavailable }: { loading: boolean; unavailable: boolean }) {
   if (!loading && !unavailable) return null;
   return (
-    <p className="mt-3 text-[13px] text-muted-foreground" data-search-note>
+    <p className="mt-3 text-detail text-muted-foreground" data-search-note>
       {loading ? "Looking in the TV listings…" : "The TV listings aren't answering right now, so these are the shows already here."}
     </p>
   );
@@ -210,13 +210,13 @@ export function ShowGroups({ rows, limit, onMore, onFewer, onPick, picked, ringe
       {shownListed.length > 0 && <GroupLabel>From the TV listings</GroupLabel>}
       <SearchRows rows={shownListed} onPick={onPick} picked={picked} ringed={ringed} quietNew />
       {hidden > 0 && (
-        <button type="button" data-more-shows onClick={onMore} className="nd-press flex min-h-12 w-full items-center gap-1 border-b border-border text-left text-[14px] font-semibold text-muted-foreground">
+        <button type="button" data-more-shows onClick={onMore} className="nd-press flex min-h-12 w-full items-center gap-1 border-b border-border text-left text-body-small font-semibold text-muted-foreground">
           More shows · {hidden}
           <ChevronDown className="size-4" aria-hidden />
         </button>
       )}
       {hidden === 0 && onFewer && (
-        <button type="button" data-fewer-shows onClick={onFewer} className="nd-press flex min-h-12 w-full items-center gap-1 border-b border-border text-left text-[14px] font-semibold text-muted-foreground">
+        <button type="button" data-fewer-shows onClick={onFewer} className="nd-press flex min-h-12 w-full items-center gap-1 border-b border-border text-left text-body-small font-semibold text-muted-foreground">
           Fewer shows
           <ChevronDown className="size-4 rotate-180" aria-hidden />
         </button>
@@ -225,7 +225,7 @@ export function ShowGroups({ rows, limit, onMore, onFewer, onPick, picked, ringe
   );
 }
 
-const GroupLabel = ({ children }: { children: React.ReactNode }) => <p className="type-caption mb-0 mt-5 text-[14px] tracking-[0.04em] text-muted-foreground">{children}</p>;
+const GroupLabel = ({ children }: { children: React.ReactNode }) => <p className="type-caption mb-0 mt-5 text-body-small tracking-[0.04em] text-muted-foreground">{children}</p>;
 
 /** All · Shows · Sports: text tabs under the field, the chosen one in ink with an ink rule (B1's chosen-chip rule: never yellow). */
 export function ScopeSwitch<S extends string>({ scope, onScope, scopes = [["all", "All"], ["shows", "Shows"], ["sports", "Sports"]] as [S, string][] }: { scope: S; onScope: (s: S) => void; scopes?: [S, string][] }) {
@@ -238,7 +238,7 @@ export function ScopeSwitch<S extends string>({ scope, onScope, scopes = [["all"
           aria-pressed={scope === k}
           data-search-scope={k}
           onClick={() => onScope(k)}
-          className={`nd-press relative h-11 px-3.5 text-[15px] first:pl-1 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground ${scope === k ? "font-bold text-foreground after:absolute after:inset-x-3.5 after:bottom-[-1px] after:h-0.5 after:bg-foreground first:after:left-1" : "font-semibold text-muted-foreground"}`}
+          className={`nd-press relative h-11 px-3.5 text-row first:pl-1 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground ${scope === k ? "font-bold text-foreground after:absolute after:inset-x-3.5 after:bottom-[-1px] after:h-0.5 after:bg-foreground first:after:left-1" : "font-semibold text-muted-foreground"}`}
         >
           {label}
         </button>

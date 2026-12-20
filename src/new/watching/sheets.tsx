@@ -554,7 +554,7 @@ function AddShowSheet({ open, practice, scope: firstScope, onOpenChange }: { ope
         {practice && !yoursDone && step?.kind !== "demoed" && <PracticeStrip />}
         {step?.kind === "practiced" &&
           (step.demo ? (
-            <p data-practice-added className="text-[15px] font-semibold leading-snug">
+            <p data-practice-added className="text-row font-semibold leading-snug">
               {said(step.label)} added, for practice
             </p>
           ) : (
@@ -576,7 +576,7 @@ function AddShowSheet({ open, practice, scope: firstScope, onOpenChange }: { ope
         )}
         {step?.kind === "ready" && <AddedReady seasonId={step.seasonId} onDone={() => onOpenChange(false)} />}
         {step && step.kind !== "practiced" && step.kind !== "demoed" && step.kind !== "ready" && (
-          <button type="button" onClick={() => setStep(null)} className="-ml-1 mb-2 flex h-10 items-center gap-1 text-[14px] font-semibold text-muted-foreground">
+          <button type="button" onClick={() => setStep(null)} className="-ml-1 mb-2 flex h-10 items-center gap-1 text-body-small font-semibold text-muted-foreground">
             <ChevronLeft className="size-4" aria-hidden /> Back to search
           </button>
         )}
@@ -595,7 +595,7 @@ function AddShowSheet({ open, practice, scope: firstScope, onOpenChange }: { ope
                 placeholder={scope === "shows" ? "Search or add a show" : scope === "sports" ? "Teams, leagues" : "Shows, teams, leagues"}
                 aria-label={scope === "shows" ? "Search or add a show" : scope === "sports" ? "Search teams and leagues" : "Search shows, teams and leagues"}
                 autoComplete="off"
-                className="h-full flex-1 bg-transparent text-[16px] outline-none"
+                className="h-full flex-1 bg-transparent text-body outline-none"
               />
             </label>
             {!practice && <ScopeSwitch scope={scope} onScope={setScope} />}
@@ -621,7 +621,7 @@ function AddShowSheet({ open, practice, scope: firstScope, onOpenChange }: { ope
                     </>
                   ) : (
                     (scope === "shows" || !couchFollows.length) && (
-                      <p className="mt-4 text-[14px] leading-normal text-muted-foreground">
+                      <p className="mt-4 text-body-small leading-normal text-muted-foreground">
                         {scope === "shows" ? <>Type any show: what&rsquo;s here, and everything in the TV listings.</> : "Type any show, team or league."}
                       </p>
                     )
@@ -657,7 +657,7 @@ function AddShowSheet({ open, practice, scope: firstScope, onOpenChange }: { ope
                 )}
                 {folded && search.unavailable && <SearchNote loading={false} unavailable />}
                 {scope === "sports" && !teams.loading && !teams.failed && !!teams.data && !ranked.card && !ranked.teams.length && !ranked.leagues.length && !ranked.tours.length && (
-                  <p data-sports-none className="mt-5 text-[14px] text-muted-foreground">
+                  <p data-sports-none className="mt-5 text-body-small text-muted-foreground">
                     No team or league by that name.
                   </p>
                 )}
@@ -701,7 +701,7 @@ function AddShowSheet({ open, practice, scope: firstScope, onOpenChange }: { ope
         )}
         {step?.kind === "name" && (
           <div data-add-name>
-            <p className="text-[14px] leading-normal text-muted-foreground">
+            <p className="text-body-small leading-normal text-muted-foreground">
               It isn&rsquo;t in the TV listings, so it&rsquo;s added by its name: its episodes and air times come later. It isn&rsquo;t a game yet: anyone on the couch can make it one.
             </p>
             <Btn
@@ -735,7 +735,7 @@ function ShowsFold({ n, q, loading, onOpen }: { n: number; q: string; loading: b
   if (!n) return null;
   const name = q.trim().replace(/\s+/g, " ");
   return (
-    <button type="button" data-shows-fold={n} aria-expanded={false} onClick={onOpen} className="nd-press mt-3 flex min-h-12 w-full items-center gap-1 border-y border-border text-left text-[14px] font-semibold text-muted-foreground">
+    <button type="button" data-shows-fold={n} aria-expanded={false} onClick={onOpen} className="nd-press mt-3 flex min-h-12 w-full items-center gap-1 border-y border-border text-left text-body-small font-semibold text-muted-foreground">
       <span className="min-w-0 truncate">
         {n} {n === 1 ? "show" : "shows"} named {name.charAt(0).toUpperCase() + name.slice(1)}
       </span>
@@ -771,7 +771,7 @@ function ListingWhere({
   onSave: (seen: number, priv: boolean, episodes: boolean, season: number | null) => void;
 }) {
   const { data, error } = useListingSeason(hit.tvmazeId, season);
-  if (error) return <p className="text-[14px] text-live">{(error as Error).message}</p>;
+  if (error) return <p className="text-body-small text-live">{(error as Error).message}</p>;
   if (!data) return <div aria-busy className="h-[150px] animate-pulse rounded-[4px] bg-background" />;
   const shown = data.season;
   // A season just picked: the last one's answer stays in view (dimmed) while this one's read.

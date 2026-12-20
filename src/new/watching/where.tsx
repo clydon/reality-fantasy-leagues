@@ -135,7 +135,7 @@ export function EpisodeLedger({
   const here = (
     <div data-ledger-here={seen} className="flex items-center gap-2 py-1.5" aria-hidden>
       <i className="h-[2px] flex-1 bg-chyron-line" />
-      <span className="type-caption text-[13px] tracking-[0.04em] text-chyron-line">{seen > 0 ? `You're here · through ${nameOf(s, seen, "short")}` : "You're here · not started"}</span>
+      <span className="type-caption text-detail tracking-[0.04em] text-chyron-line">{seen > 0 ? `You're here · through ${nameOf(s, seen, "short")}` : "You're here · not started"}</span>
       <i className="h-[2px] w-4 bg-chyron-line" />
     </div>
   );
@@ -167,7 +167,7 @@ export function EpisodeLedger({
                 </span>
               )}
               <span className="min-w-0 flex-1">
-                <b className={`block truncate text-[15px] font-semibold ${isSeen ? "" : "text-muted-foreground"}`}>
+                <b className={`block truncate text-row font-semibold ${isSeen ? "" : "text-muted-foreground"}`}>
                   {title ?? (out.length ? `${out.map((c) => c.name.split(" ")[0]).join(" and ")} out` : (dayOf(e?.airAt) ?? nameOf(s, n)))}
                 </b>
                 <small className="block text-[12.5px] text-muted-foreground">
@@ -188,13 +188,13 @@ export function EpisodeLedger({
         <div data-ledger-next={s.next.number} className="flex min-h-12 items-center gap-3 border-t border-border py-1.5 opacity-(--nd-dim)">
           <span className="type-num w-7 flex-none text-[22px] text-muted-foreground">{s.next.number}</span>
           <span className="min-w-0 flex-1">
-            <b className="block text-[15px] font-semibold text-foreground/85">Next</b>
+            <b className="block text-row font-semibold text-foreground/85">Next</b>
             <small className="block text-[12.5px] text-foreground/85">{dayOf(s.next.airAt) ?? "Date to come"}</small>
           </span>
         </div>
       )}
       {toAir > (s.next && s.next.number > aired ? 1 : 0) && (
-        <p className="border-t border-border py-2.5 text-[13px] text-muted-foreground">
+        <p className="border-t border-border py-2.5 text-detail text-muted-foreground">
           + {toAir - (s.next && s.next.number > aired ? 1 : 0)} still to air
         </p>
       )}
@@ -261,7 +261,7 @@ export function WhereAsk({
     return (
       <div data-where-plays data-where-ledger>
         <EpisodeLedger s={s} seen={start} named={start} episodes={episodes} fixed />
-        <p className="mt-3 text-[14px] leading-normal text-muted-foreground">
+        <p className="mt-3 text-body-small leading-normal text-muted-foreground">
           You play {s.show}, so where you are moves as you reveal each {(s.episodeWord ?? "Episode").toLowerCase()}. Nothing past it shows, here or in your games.
         </p>
         {s.reveal != null && onReveal && (
@@ -276,7 +276,7 @@ export function WhereAsk({
     return (
       <div data-where-plays>
         <WhereRow s={s} seen={start} onChange={() => {}} fixed />
-        <p className="mt-3 text-[14px] leading-normal text-muted-foreground">
+        <p className="mt-3 text-body-small leading-normal text-muted-foreground">
           You play {s.show}, so where you are moves as you reveal each episode on Tonight. Nothing past it shows, here or in your games.
         </p>
       </div>
@@ -290,7 +290,7 @@ export function WhereAsk({
           <WhereRow s={s} seen={start} onChange={() => {}} fixed line="On your list" />
         </div>
         {pick && pick.seasons.length > 1 && <SeasonPicker pick={pick} />}
-        <p className="mt-3 text-[14px] leading-normal text-muted-foreground">
+        <p className="mt-3 text-body-small leading-normal text-muted-foreground">
           {s.label} is already on your list{pick && pick.seasons.length > 1 ? ": pick another season to add that one" : ""}. Where you are in it is on its show page.
         </p>
         <Btn tone="must" wide className="mt-4" data-where-save disabled>
@@ -317,7 +317,7 @@ export function WhereAsk({
         </Btn>
       )}
       {canLive && (
-        <p data-where-airs={keepUp} className="mt-3 text-[13px] leading-normal text-muted-foreground">
+        <p data-where-airs={keepUp} className="mt-3 text-detail leading-normal text-muted-foreground">
           {keepUp === "auto"
             ? `Each new ${word} counts as watched as it airs.`
             : keepUp === "off" && ledger
@@ -349,7 +349,7 @@ export function WhereAsk({
           />
         </div>
       )}
-      <p className="mt-2 text-[13px] leading-normal text-muted-foreground">Nothing past where you are shows: results, stats, the couch&rsquo;s chat. Change it any time.</p>
+      <p className="mt-2 text-detail leading-normal text-muted-foreground">Nothing past where you are shows: results, stats, the couch&rsquo;s chat. Change it any time.</p>
       {/* On a show's page, Save holds the yellow only once it would change something (step 4's check: no "due" colour on a no-op). */}
       <Btn tone={ledger && seen === start ? "optional" : "must"} wide className="mt-4" data-where-save disabled={busy || reading} onClick={() => onSave(seen, !!couch && priv, !!lookUp && lookAll)}>
         {busy ? "Saving…" : ledger ? `${cta} · ${seen > 0 ? `through ${nameOf(s, seen, "short")}` : "not started"}` : cta}
@@ -365,13 +365,13 @@ function SeasonPicker({ pick }: { pick: SeasonPick }) {
       data-where-season={pick.number}
       className="mt-2 flex min-h-12 items-center gap-2.5 rounded-[4px] bg-background px-3 outline-1 -outline-offset-1 outline-input focus-within:outline-2 focus-within:outline-chyron"
     >
-      <span className="flex-none text-[14px] font-semibold">Season</span>
+      <span className="flex-none text-body-small font-semibold">Season</span>
       <select
         data-where-season-pick
         aria-label="Which season"
         value={pick.number}
         onChange={(e) => pick.onPick(Number(e.target.value))}
-        className="min-w-0 flex-1 cursor-pointer appearance-none truncate bg-transparent py-2.5 text-[15px] font-semibold outline-none"
+        className="min-w-0 flex-1 cursor-pointer appearance-none truncate bg-transparent py-2.5 text-row font-semibold outline-none"
       >
         {pick.seasons.map((c) => (
           <option key={c.number} value={c.number}>
