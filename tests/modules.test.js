@@ -105,7 +105,7 @@ test("the lifecycle's words, and nothing spoils before your reveal", () => {
 
 test("the fact beside a chip says the place once: the tie with whom, then the gap", () => {
   const w = M.leadWords({ lead: "points-race", seats: seats([["Jordan", 1, 22], ["Alex", 2, 21, true], ["Riley", 2, 21]]) });
-  assert.equal(w.fact, "Tied with Riley · 1 point behind Jordan");
+  assert.equal(w.fact, "1 point behind Jordan · tied with Riley");
   assert.equal(M.leadWords({ lead: "points-race", seats: seats([["Alex", 1, 25, true], ["Jordan", 2, 23]]) }).fact, "2 points ahead of Jordan");
   assert.equal(M.leadWords({ lead: "streak", seats: seats([["Alex", 1, 5, true], ["Riley", 1, 5], ["Sam", 1, 5]]) }).fact, "5 in a row · tied with Riley and Sam");
   assert.equal(M.leadWords({ lead: "race", seats: seats([["Alex", 3, 42, true]]), raceTo: 50 }).fact, "8 points to the finish");
@@ -113,10 +113,10 @@ test("the fact beside a chip says the place once: the tie with whom, then the ga
 });
 
 test("a card and a row say a game one way: the chip and the fact by its life (l1-views-shape.md §1, §3)", () => {
-  const lead = { chip: "2nd", fact: "Tied with Riley · 1 point behind Jordan" };
-  assert.deepEqual(M.cardWords(lead, { life: "mid", line: "" }, { place: 2 }), { chip: "2nd", fact: "Tied with Riley · 1 point behind Jordan", won: false });
+  const lead = { chip: "2nd", fact: "1 point behind Jordan · tied with Riley" };
+  assert.deepEqual(M.cardWords(lead, { life: "mid", line: "" }, { place: 2 }), { chip: "2nd", fact: "1 point behind Jordan · tied with Riley", won: false });
   assert.deepEqual(M.cardWords(lead, { life: "before", line: "Starts Ep 6 · 4 playing" }, { place: 1 }), { chip: null, fact: "Starts Ep 6 · 4 playing", won: false });
-  assert.equal(M.cardWords(lead, { life: "final", line: "Finale next" }, { place: 2 }).fact, "Finale next · Tied with Riley · 1 point behind Jordan");
+  assert.equal(M.cardWords(lead, { life: "final", line: "Finale next" }, { place: 2 }).fact, "Finale next · 1 point behind Jordan");
   assert.equal(M.cardWords({ chip: "1st", fact: "" }, { life: "final", line: "Finale next" }, { place: 1 }).fact, "Finale next");
   assert.deepEqual(M.cardWords(lead, { life: "end", line: "You won" }, { place: 1 }), { chip: "1st", fact: "You won", won: true });
   assert.deepEqual(M.cardWords(lead, { life: "end", line: "Riley won · you were 2nd" }, { place: 2 }), { chip: "2nd", fact: "Riley won", won: false });

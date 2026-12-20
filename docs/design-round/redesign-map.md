@@ -197,8 +197,10 @@ need a small pass on that to make sure the look is homogeneous."):
    survival, L5 predictions, bets and party, L6 sports. **Lane 1 so far:** part 1 (6e5f271b: the composer, the tools, the watch along's
    top), part 2 (a3d26108: the two release checks), part 3 (2026-12-20: the step-through guard's wait, Tonight's card, the Games tab
    card's words; decisions.md "Lane 1, part 3"), part 4 (ecb53ad4: the Games sheet row, Home's plates and the champion plate, the
-   draft and end pushes, a reveal slide a game with the winners' slides and Your season; decisions.md "Lane 1, part 4"); part 5 takes
-   the page's lifecycle cards, the finale push and a watcher's end lines, the check and the story (BACKLOG 576).
+   draft and end pushes, a reveal slide a game with the winners' slides and Your season; decisions.md "Lane 1, part 4"), part 5
+   (b84e9a01 to its hand-off: the page's lifecycle cards, part 4's leftovers in reach; decisions.md "Lane 1, part 5"); part 6 takes
+   the type system across every redesigned screen, the before and after story, the season graph's faded lines, then the check, the
+   after frames, the grid and the story (BACKLOG 576).
 7. **The census's 5b to 5e**: a person's sheet, Tonight's second screen, the couch's All games (folded into Home by then: what's left
    of it), getting a show ready; then the repaints batch (white chosen toggles, kind names, legends).
 8. **Start a game: a small homogeneity pass**, so its look matches Prime Time; the create-a-game process was just refactored, so its

@@ -3112,3 +3112,41 @@ From [l1-views-shape.md](l1-views-shape.md) §3 to §6; decided in the session l
    a ladder (the catch-up read carries no table). The plan's three end slides a game stay on the page's end card (the shape's choice 2).
 7. **A tie is the place twice on every board** ("1st", "1st"; cast-sheet.tsx placeWord), never "T1" (the cold read took it for
    "Team 1"; the main session's catch on Tonight's season so far).
+
+## 2026-12-20 · Lane 1, part 5: the game page's lifecycle cards
+
+From [l1-views-shape.md](l1-views-shape.md) §7, its open choices settled in [l1-lifecycle-shape.md](l1-lifecycle-shape.md); decided in
+the session loop, the user's to overturn on the renders:
+
+1. **The lifecycle card takes the lead's place** (the plan's precedence): before the start, at the end and archived the card replaces
+   the plate's line, so nothing is said twice; the finale keeps the plate's line and its card adds what it hangs on.
+2. **Before the start:** "Starts Episode 6" with its time, who's in as faces (you first), how it plays in Start a game's three
+   pictures (explain.js `beatsOf`, carried on the read as `how`). **No yellow button where the first tab draws the move in place** (one
+   yellow a screen). Standings is **Who's in** for every kind. **The user's question (2:13 AM and later, relayed): the card's type
+   "feels a bit incohesive", and "What are we calling this circled section, what is its purpose?"**: part 6's Intent step justifies
+   each part or cuts it (the main session's recommendation: fold it into the plate, "Starts with Ep 6 · Wed 8:00 PM" with the faces
+   as one small row, the pictures to Rules).
+3. **The finale card says what it hangs on, never a guess at who wins:** your people still in as faces, a pool's finale pick, a
+   watcher's cast still in. No finale scenarios reach the page (BACKLOG 576 (i)), so the door "Every way it can end" waits for them.
+4. **The end card** is a sideways track of three cards (who won and your finish over the podium, the season on the line, the season's
+   bests), the next peeking, dots under. **Final takes Standings in** once it's over (how they won, the final standings, your season
+   picks): no tab repeats another. A game of one keeps today's Final.
+5. **Archived:** the same card read-only ("Ended Episode 13"), no Play again, the gear and Leave gone. **A watcher on an ended or
+   archived game** gets the look-in, never Join; the archived page is read for a watcher too (couchOthers' `only`: the main session's
+   catch, it said "This game isn't one of yours here").
+6. **No live start at the finale where it can't matter** (the main session's catch): on the page, a game ranked over the season (co-op
+   aside) offers no "Start at Ep 13"; catching up from Ep 1, if it's offered, is the one yellow; else "It's down to the finale: too
+   late to join this one". The other join doors (Tonight's Join row, the Games sheet, the invite page) need the season's last episode
+   on JoinGame: BACKLOG 576.
+7. **A glance row's fact fits one line at 390:** the gap first, then the tie ("1 point behind Jordan · tied with Riley"; two or more
+   named while it keeps to 40 letters, else "tied with 2 others"); the finale row "Finale next · 1 point behind Jordan"; the Games
+   row's move "Your pick · locks Wed 8:00 PM" (the main session's read: both rows ran past 390).
+8. **Each of a show's games on its own colour** (fold.tsx markGames, up to six), Tonight's opened ended card draws the season's line
+   and bests, Outlast's last episode as faces (the winner first, who went home greyed, whose team as faces or "nobody's"), Outlast's
+   standings mark yours white and a tie as the place, and the end lines say "points".
+9. **The type system goes to part 6, app-wide** (the user, 2:25 AM, relayed: "Yes double back in everything then send me the before
+   and after and keep going"). Its lane-1-scoped analysis is in [l1-type-intent.md](l1-type-intent.md), [-pfd.md](l1-type-pfd.md) and
+   [-shape.md](l1-type-shape.md) (caps for the page's frame and its big moments, normal width inside a card; a card title is 17 px
+   bold sentence case; new `type-kicker`, `type-head`, `type-label`): part 6 widens it to every screen the branch touched.
+10. **The season graph's faded lines** (the user's suggestion, 2:25 AM: "having some faded lines of other players (or something
+   similar) could help the user track there strength and compare at the same time"): part 6, through the dataviz skill.

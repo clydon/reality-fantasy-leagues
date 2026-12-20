@@ -581,7 +581,16 @@ me" and the reveal screen): 5 fail before (its loading frame among them), all pa
   "Lane 1, part 4". check-moves-run, check-reveal-wait (pace, airing, steps), the six unit files and the walker's g and h pass; route
   l's two sports live steps aren't taken on today's world (outside the diff, BACKLOG 576 (n)). No long checks: nothing scores
   differently. **The release needs migration 0484** (a column on user_settings).
-  **First, next session: lane 1, part 5** (BACKLOG 576's left for part 5: the page's lifecycle cards, then the check, the after
+  **Session 23, 2026-12-20: lane 1, part 5** (b84e9a01, 7f3f8311 and the hand-off; BACKLOG 576 says what's left). The game page's
+  lifecycle cards (src/new/show/life-cards.tsx: before the start with Who's in for every kind, the finale's card, the end card's
+  three-card track with Final taking Standings in, archived read-only, a watcher's look-in, never Join; design-round/
+  l1-lifecycle-shape.md), no live start at the finale where it can't matter (the page), a glance row's fact on one line, each game its
+  own colour, Tonight's opened ended card with the season's line, Outlast's last episode as faces. The read carries `how` (Start a
+  game's beats). decisions.md "Lane 1, part 5". check-moves-run, check-reveal-wait (pace, airing, steps), the six unit files and the
+  walker's g and h pass; route l's 13 and 14 still not taken (BACKLOG 576 (n)). No long checks: nothing scores differently (screens,
+  words and a read's extra field).
+  **First, next session: lane 1, part 6** (BACKLOG 576's left for part 6: the type system across every redesigned screen, the user's
+  ask, with the before and after story; the before-start card's purpose; the season graph's faded lines; then the check, the after
   frames, the grid and the story), then L2.
   **The order from here:** the plan's lanes L1 to L6 (they take piece 6's rest, 5a and 5b's person sheet); then 5c-5e; then the small
   homogeneity pass on Start a game; the sports season lineup is lane 6's.

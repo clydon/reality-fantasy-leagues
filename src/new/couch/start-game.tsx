@@ -540,12 +540,15 @@ function YourGames({ couchId, games, seasons, now }: { couchId: string; games: J
     close();
     if (g.seasonId) nav.push(paths.gamePage(g.seasonId, g.leagueId));
   };
+  // A move at the row's size (the main session's read: "Make your episode 6 pick · locks Wed 8…" ran past 390): the episode is the
+  // lock's to say; the verb and the thing, then when it locks, on one line.
+  const MOVE_SHORT: Record<string, string> = { pick: "Your pick", lineup: "Set your lineup", draftTurn: "Your turn in the draft", blindDraft: "Lock in your draft" };
   // The needs-you dot goes before the move's words (the shape: the move is what the row says first).
   const dot = <i data-your-due className="size-2 flex-none rounded-full bg-chyron-line" aria-label="Needs you" />;
   const moveLine = (m: Move) => (
     <>
       {dot}
-      <span className="truncate font-semibold text-foreground">{[m.text, m.deadline ? `locks ${lockOf(m.deadline)}` : null].filter(Boolean).join(" · ")}</span>
+      <span className="truncate font-semibold text-foreground">{[MOVE_SHORT[m.kind] ?? m.text, m.deadline ? `locks ${lockOf(m.deadline)}` : null].filter(Boolean).join(" · ")}</span>
     </>
   );
   // Before the hub's read, a quiet block at the fact's size: never a guess.

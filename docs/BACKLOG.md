@@ -2410,6 +2410,35 @@ Stats) not taken on 12-20's world ("alex's answer: 400"), outside this part's di
 drifted with the date; (o) the slides' game squares can share a colour (gameMark: Lineup League and Pool Party both teal on one
 world); (p) the champion plate's tag on its art and the reveal's slides want the critique's eye (no check ran yet on part 4's
 screens). Then close or move BACKLOG 572, 573 and 575's glance leftovers and this item.
+**Part 5 (session 23, 2026-12-20, b84e9a01 and 7f3f8311, then its hand-off): the lifecycle cards and (e), (o) done** (decisions.md "Lane 1,
+part 5"; l1-lifecycle-shape.md): before the start's card and Who's in for every kind; the finale card (what it hangs on, no guess);
+the end card's three-card track and Final taking Standings in; archived read-only; a watcher's look-in on an ended or archived game
+(the archived page read for a watcher too); no live start at the finale where it can't matter, on the page; a glance row's fact on one
+line (the gap first); each game its own colour; Tonight's opened ended card with the season's line and bests; Outlast's last episode
+as faces; "points" in the end lines. game-types-shots.js gains life-W1..3. Frames so far: .ui-atlas/stories/game-types/wip5/ (before,
+final, end and archived, alex and casey). check-moves-run, check-reveal-wait (pace, airing, steps), the six unit files, the walker's
+g and h pass; route l's steps 13 and 14 still not taken (as in part 4: (n), outside the diff; not yet compared against master's
+world). **Left for part 6, in order:** (q) **the type system across every screen the redesign touched** (the user, 2026-12-20 2:13
+and 2:25 AM, relayed: "'Starts Episode 6' has a different font and feels a bit incohesive ... double back in everything then send me
+the before and after and keep going"): Intent, then PFD, then Impeccable (typeset, then critique) over Tonight, Home and its Games
+sheet, the game pages (every tab, the lifecycle cards), the reveal, the watch along (overview, chips, chat, stats panel), Settings,
+Score it and Start a game's gallery as one set; the roles in DESIGN.md (page title, section head, card title, row, control, label);
+one batch; the lane-1-scoped analysis to start from: l1-type-intent.md, -pfd.md, -shape.md (24 changes in 9 files; its open
+choices: Tonight's game name leaving caps, the move buttons at Btn's 15 px); the sports lane's cards need the same rule (31 caps card
+titles at six sizes: the main session passes it on); (r) **the before-start card's purpose** (the user: "What are we calling this
+circled section, what is its purpose?"): justify each part or cut it (the pictures repeat the plate's line, the faces the Who's in
+tab, about 227 px above the move, "Starts Episode 6" read as the airing); the main session recommends folding it into the plate;
+(s) **the before and after story** of the type pass, frame by frame at 390 with real pictures, its link to the main session; (t)
+**the season graph's faded lines** (the user's suggestion: "faded lines of other players ... could help the user track there
+strength and compare"): each other line ending in its owner's face and total, labels nudged apart, the leader a step stronger, a
+row or label lighting its line, yours the one solid line; through the dataviz skill, on every running-total graph, a choice
+recorded for kinds without one; (u) Final's ladder: "0 Ep 13" under each name says nothing, and bars from 0 make 62 and 60 look the
+same; (v) the other join doors (Tonight's Join row, the Games sheet, the invite page) still offer a live start at the finale: JoinGame
+needs the season's last episode (couch-joins.ts) for JoinStart's `lateFrom`; then the check (Impeccable critique, PFD evaluate, a
+cold read) over every view lane 1 touched, one batch, the after frames on every state as alex, casey and sam (board, beats and life
+among the views), the catalog's letters and FRAMES, the grid republished, the story; plus (f), (h), (j), (k), (l), (n) above and (m)'s
+reveal picture, which goes to L2 (its seed has the reveal's line stepping). Then close or move BACKLOG 572, 573 and 575's glance
+leftovers and this item.
 
 **575. A game's page by type: what piece 6 left** (the redesign lane, sessions 16 and 17, 2026-12-19; docs/design-round/games-intent.md,
 -pfd.md, -shape.md; decisions.md "Piece 6"; built in ba3a016f; the check and its batch in f1d292e3: games-critique.md 20 to 28/40,

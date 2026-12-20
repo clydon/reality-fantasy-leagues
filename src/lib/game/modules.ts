@@ -246,6 +246,17 @@ const record = (r: Seat["record"]) => {
 };
 const andList = (xs: string[]) => (xs.length <= 1 ? xs.join("") : xs.length === 2 ? `${xs[0]} and ${xs[1]}` : `${xs[0]} and ${xs.length - 1} more`);
 
+/** The most letters a glance row's fact holds on one line at 390 beside its chip (13.5 px, Inter). */
+export const FACT_ROOM = 40;
+/** "<lead> · tied with Riley" / "· tied with Riley and Sam" / "· tied with 2 others" when the names would pass FACT_ROOM. */
+function tieAfter(lead: string | null, names: string[]): string {
+  if (!names.length) return lead ?? "";
+  const named = `tied with ${andList(names)}`;
+  const counted = `tied with ${names.length} others`;
+  const join = (t: string) => (lead ? `${lead} · ${t}` : t.charAt(0).toUpperCase() + t.slice(1));
+  return names.length === 1 || join(named).length <= FACT_ROOM ? join(named) : join(counted);
+}
+
 export interface LeadWords {
   /** G: the glance line, one grammar for every lead: [place in words] · [gap with its unit] [behind or ahead of] [name]. */
   line: string;
@@ -298,14 +309,15 @@ function leadForms(x: LeadIn): Omit<LeadWords, "fact"> & { fact?: string } {
     const down = below(s);
     return down ? `${head} · ${gapUnit(s.value - down.value)} ahead of ${first(down.name)}` : head;
   };
-  // Beside a chip that says the place: the tie with whom, then the gap ("Tied with Riley · 1 point behind Jordan").
+  // Beside a chip that says the place: the gap first, then the tie with whom ("1 point behind Jordan · tied with Riley"), so a glance
+  // row holds it on one line at 390 (the main session's read: "Tied with Riley and Sam · 1 point behind Jo…"); two or more tied are
+  // named while the fact keeps to FACT_ROOM letters, else counted ("tied with 2 others").
   const gapFact = (s: Seat, gapUnit: (n: number) => string) => {
     const ties = tiedWith(s);
-    const tie = ties.length ? `Tied with ${andList(ties.map((t) => first(t.name)))}` : null;
     const up = next(s);
     const down = below(s);
     const gap = up ? `${gapUnit(up.value - s.value)} behind ${first(up.name)}` : !ties.length && down ? `${gapUnit(s.value - down.value)} ahead of ${first(down.name)}` : null;
-    const words = [tie, gap].filter(Boolean).join(" · ");
+    const words = tieAfter(gap, ties.map((t) => first(t.name)));
     return words ? words.charAt(0).toUpperCase() + words.slice(1) : "";
   };
   const chipPlace = (s: Seat) => ordinal(s.place);
@@ -323,7 +335,7 @@ function leadForms(x: LeadIn): Omit<LeadWords, "fact"> & { fact?: string } {
       if (!you) return { line: watcher, chip: leader ? run(leader.value) : "", watcher };
       if (you.out) return { line: `Out · your run ended at ${n1(you.value)}`, chip: "Out", watcher, fact: `Your run ended at ${n1(you.value)}` };
       const ties = tiedWith(you);
-      return { line: `${placeWords(you.place, ties.length > 0)} · ${run(you.value)}`, chip: chipPlace(you), watcher, fact: `${run(you.value)}${ties.length ? ` · tied with ${andList(ties.map((t) => first(t.name)))}` : ""}` };
+      return { line: `${placeWords(you.place, ties.length > 0)} · ${run(you.value)}`, chip: chipPlace(you), watcher, fact: tieAfter(run(you.value), ties.map((t) => first(t.name))) };
     }
     case "still-in": {
       const lives = (n: number | null | undefined) => `${n ?? 0} ${n === 1 ? "life" : "lives"}`;
@@ -434,7 +446,7 @@ export function cardWords(lead: Pick<LeadWords, "chip" | "fact">, life: { life: 
       ? life.line
       : life.life === "final"
         ? lead.fact
-          ? `Finale next · ${lead.fact}`
+          ? `Finale next · ${lead.fact.split(" · ")[0]}`
           : "Finale next"
         : over
           ? life.line.replace(/ · you were .*$/, "").replace(/^Ended Ep \d+ · /, "")
