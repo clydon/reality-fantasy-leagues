@@ -202,7 +202,10 @@ export function SlatePage({ seasonId, leagueId, episode, q, inGame, weekLabel, c
 
   // Your line's numbers.
   const openGames = games.filter(open);
-  const nextLock = openGames.map((g) => g.startsAt).filter((x): x is string => !!x).sort()[0] ?? null;
+  // With picks left, the lock that matters is the first of those (the part 11 check: "next locks Today" named a game already picked,
+  // while the Games sheet said Wed): one deadline for the one move, as answers.ts's `due` gives the sheet and the push.
+  const unpicked = openGames.filter((g) => !sideOf(value[g.id]));
+  const nextLock = (unpicked.length ? unpicked : openGames).map((g) => g.startsAt).filter((x): x is string => !!x).sort()[0] ?? null;
   // Pick the likely winners (piece 3, docs/design-round/piece3-intent.md §6; ESPN's autofill made visible): each open game you haven't
   // picked whose line favours a side, that side, shown as its mark before the tap. A toss-up (even, or no line) gets none and stays yours.
   const leaning = openGames
@@ -337,11 +340,12 @@ export function SlatePage({ seasonId, leagueId, episode, q, inGame, weekLabel, c
                 <span className="text-[17px] font-semibold text-foreground">{toCome > heldGames.length ? `${gamesWord(toCome - heldGames.length)} to come` : `${weekLabel} over`}</span>
               ) : (
                 <span>
-                  <b className="type-num text-[22px] text-foreground">{right}</b> right of {finals} · {toCome ? `${gamesWord(toCome)} to come` : `${weekLabel} over`}
+                  {/* Over, the standings under it say so ("It's over: you won the week"): the tally alone here (the part 11 PFD: "over" twice). */}
+                  <b className="type-num text-[22px] text-foreground">{right}</b> right of {finals}{toCome ? ` · ${gamesWord(toCome)} to come` : ""}
                 </span>
               )
             )}
-            {nextLock && <span>· next locks {dayOf(nextLock)} {clockOf(nextLock)}</span>}
+            {nextLock && (unpicked.length ? <span className="font-semibold text-foreground">· {unpicked.length} left, first locks {dayOf(nextLock)} {clockOf(nextLock)}</span> : <span>· next locks {dayOf(nextLock)} {clockOf(nextLock)}</span>)}
             {!anyStarted && <span>· +1 for each right</span>}
           </p>
         )}
@@ -360,7 +364,7 @@ export function SlatePage({ seasonId, leagueId, episode, q, inGame, weekLabel, c
               </>
             ) : (
               <>
-                <span className="text-muted-foreground">{heldGames.length === 1 ? "1 score hidden" : `${heldGames.length} scores hidden`}</span>
+                <span className="text-muted-foreground">{heldGames.length === 1 ? "1 result hidden" : `${heldGames.length} results hidden`}</span>
                 <button type="button" data-slate-show-ask onClick={() => setAskShow(true)} className="nd-press inline-flex h-11 items-center font-semibold underline underline-offset-[3px]">
                   Show scores
                 </button>

@@ -298,6 +298,7 @@ function GameRow({ r, name, meId, faces, couch, now, matchup = false, so = null,
           ) : (
             faces && faces.length > 0 && <People faces={faces.map((f) => ({ id: f.userId, name: f.name }))} you={{ id: meId, in: true }} />
           )}
+          {r.move && <i data-your-due className="size-2 flex-none rounded-full bg-chyron-line" aria-label="Needs you" />}
           {r.move ? (
             // The move in ink (the strip is its yellow: the One Chyron Rule), its time after it, in chyron-line only inside a day
             // (DESIGN.md, Up next: "Under 24 hours the time is in chyron-line in the list").
@@ -401,7 +402,11 @@ export function MatchupList({ league, lnow }: { league: string; lnow: LeagueNow 
         </div>
       ));
   const liveB = block(live);
-  const comingB = block(coming);
+  // Your moves first (the part 11 check: alex's due Call it and "3 to go" sat under ten rows already settled): a matchup with a move of
+  // yours due leads Coming up, and a longer game with one leads the tab as Your move.
+  const dueOn = (m: Matchup) => m.mine.some((r) => !!r.move);
+  const comingB = block([...coming].sort((a, b) => Number(dueOn(b)) - Number(dueOn(a))));
+  const dueLonger = longer.filter((r) => !!r.move);
   // Results (docs/design-round/sports-results-first-view.md): the newest game day's finished matchups, open, each head its final and
   // each game its outcome; the days before are on Your picks (All results).
   const dayOfM = (m: Matchup) => (m.at ? new Date(m.at).toLocaleDateString("en-CA", { timeZone: "America/New_York" }) : "");
@@ -435,6 +440,7 @@ export function MatchupList({ league, lnow }: { league: string; lnow: LeagueNow 
     <section data-your-games={rows.length} className="mt-2">
       <PicksLine league={league} lnow={lnow} onOpen={() => picks.show()} />
       <YourPicksPage league={league} lnow={lnow} open={picks.open} onClose={picks.close} />
+      <LongerGames rows={dueLonger} label="Your move" league={league} lnow={lnow} />
       {(liveB.length > 0 || comingB.length > 0 || doneB.length > 0) && <SportsLabel>Your games here</SportsLabel>}
       {liveB.length > 0 && (
         <>
@@ -448,7 +454,7 @@ export function MatchupList({ league, lnow }: { league: string; lnow: LeagueNow 
           {comingB}
         </>
       )}
-      <LongerGames rows={longer} league={league} lnow={lnow} />
+      <LongerGames rows={longer.filter((r) => !r.move)} league={league} lnow={lnow} />
       {doneB.length > 0 && (
         <section data-your-games-results={doneB.length}>
           <SportsLabel
