@@ -497,8 +497,20 @@ export function chipsOf(page: GamePage, line: string, twists?: GameView["twists"
   // Which episode multiplies, from the view once it knows it; else what the spec says (the finale, from a phase).
   const t = f.times;
   const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
-  add(has(page, "event", "times") && !twists?.times, t ? `×${t.times} ${t.finale ? "the finale" : t.episode ? `${(words ?? "Episode").slice(0, 2)} ${t.episode}` : t.phase ? `from ${cap(t.phase)}` : "some episodes"}` : "Points multiply");
-  add(!!twists?.times, `×${twists?.times?.times} ${(words ?? "Episode").slice(0, 2)} ${twists?.times?.episode}`);
+  // Said once, in words (lane 4, A19: "Ep 1 and the finale count double", never "×2 EP 1"), every stretch the spec multiplies.
+  const ep = (n: number) => `${(words ?? "Episode").slice(0, 2)} ${n}`;
+  const where = (x: NonNullable<typeof t>) => (x.finale ? "the finale" : x.episode ? ep(x.episode) : x.phase ? `from ${cap(x.phase)}` : "some episodes");
+  const all = t?.all?.length ? t.all : t ? [t] : [];
+  const same = all.length > 0 && all.every((x) => x.times === all[0].times);
+  if (has(page, "event", "times") && all.length && same) {
+    const ws = all.map(where);
+    const list = ws.length > 1 ? `${ws.slice(0, -1).join(", ")} and ${ws.at(-1)}` : ws[0];
+    const by = ({ 2: "double", 3: "triple" } as Record<number, string>)[all[0].times] ?? `×${all[0].times}`;
+    add(true, list.startsWith("from") ? `Points count ${by} ${list}` : `${cap(list)} ${ws.length > 1 ? "count" : "counts"} ${by}`);
+  } else {
+    add(has(page, "event", "times") && !twists?.times, t ? `×${t.times} ${where(t)}` : "Points multiply");
+    add(!!twists?.times, `×${twists?.times?.times} ${ep(twists?.times?.episode ?? 0)}`);
+  }
   // What a bounty does, not its name (lane 3 part 5: "Bounties" went unexplained in the cold read).
   add(has(page, "badge", "bounty"), f.bounty?.points ? `Vote-outs take ${Math.round(f.bounty.points * 10) / 10}` : "Bounties");
   add(has(page, "badge", "role"), "Secret roles");

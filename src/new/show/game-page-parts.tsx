@@ -614,7 +614,7 @@ export function SeasonGrid({ g, m, words, due, drill, tiles = false, onPerson, h
   // "of 118.4" under a total only where the total is that week's points (a one-week game): never under a record ("8-1 of 113.3") or a
   // season's points (lane 6 part 10's cold read).
   const projDuring = projected && g.early != null && g.last != null && g.early === g.last && g.from === g.last && p.kind !== "result";
-  const unit = projBefore ? "Proj" : m.couch.unit === "Points" ? "Pts" : p.kind === "result" && g.table.some((r) => r.record?.ties) ? "W-L-T" : m.couch.unit;
+  const unit = projBefore ? "Proj" : m.couch.unit === "Points" ? "Points" : p.kind === "result" && g.table.some((r) => r.record?.ties) ? "W-L-T" : m.couch.unit;
   const lives = p.lives;
   // The night's best is outlined only where it stands out: fewer than half the rows share it (PFD 8: 13 of 20 squares were ringed).
   const lone = new Set(eps.filter((n) => {

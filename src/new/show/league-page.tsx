@@ -335,7 +335,7 @@ function playsLine(wg: GameView, gl: GlanceM, episode: string): string {
 
 /** A chip the header keeps: a twist that changes what an episode scores. How the game was set up (the draft, waivers, no repeats)
  *  is history or shows where it's owed (games-intent.md §4: "Blind draft · Waivers" meant nothing to a newcomer). */
-const scores = (c: string) => /^(Captain|×|Points multiply|Bounties|The cut|Top scorer|Secret roles|Head starts|Best (ones|\d+) count|Beat the bot|Rollovers|Late joiners)/.test(c);
+const scores = (c: string) => /^(Captain|×|Points multiply|Points count|Bounties|The cut|Top scorer|Secret roles|Head starts|Best (ones|\d+) count|Beat the bot|Rollovers|Late joiners)/.test(c) || / counts? (double|triple|×\d)/.test(c);
 
 /** Your line, as ESPN's team header: your place, your total in the game's unit, the nearest goal; head to head your record and who's
  *  next; co-op the couch's lives. Once the game's over (or you're out, or the lineups have locked), the state's own line. */
@@ -1345,7 +1345,7 @@ function RecapLine({ show, wg, gl, news, second, onTab }: LeagueProps & { gl: Gl
         : gl.design.last === "lives"
           ? L.words
           : `${L.words}${L.unit ? ` ${L.unit === "pts" || L.unit === "pt" ? (/^[+−-]?1$/.test(L.words) ? "point" : "points") : L.unit}` : ""}`;
-  const where = wasOut || gl.design.measure === "hearts" || !gl.you ? "" : ` · ${gl.design.value === "record" ? rec(gl.you.record) : gl.you.tied ? `tied ${ord(gl.you.place)}` : ord(gl.you.place)}${L.moved ? ` ${L.moved > 0 ? "▲" : "▼"}${Math.abs(L.moved)}` : ""}`;
+  const where = wasOut || gl.design.measure === "hearts" || !gl.you ? "" : ` · ${gl.design.value === "record" ? rec(gl.you.record) : gl.you.tied ? `tied ${ord(gl.you.place)}` : ord(gl.you.place)}${L.moved ? ` · ${L.moved > 0 ? "up" : "down"} ${Math.abs(L.moved)}` : ""}`;
   const whose = second === "picks" ? "picks" : second === "answers" || second === "couch" ? (wg.page.facts.bank != null ? "bets" : "answers") : second === "matchup" ? "matchups" : "scores";
   return (
     <button type="button" data-recap onClick={() => onTab(second)} className="nd-press mt-3 flex w-full items-center justify-between gap-2.5 rounded-[12px] bg-card px-3.5 py-3 text-left">
@@ -2575,7 +2575,8 @@ function Ladder({ show, wg, gl, drill }: LeagueProps & { gl: GlanceM }) {
   const race =
     // A market ranks by worth (lane 3 part 3, W18): its plays are points, so no points race over it (one number a fact; worth by
     // episode isn't in the read yet: BACKLOG 579).
-    !wg.over && !pool && !fin && v !== "worth" && gl.field.length > 1 && (v === "record" || (bars && (lo >= 0 || banked)))
+    // Points that go below zero race too (lane 4, A20: W6's −3 and −6 had bars and no race), the floor at the lowest line.
+    !wg.over && !pool && !fin && v !== "worth" && gl.field.length > 1 && (v === "record" || bars)
       ? seasonRaceOf({
           episodes: Array.from({ length: Math.max(0, wg.through - firstEp + 1) }, (_, i) => firstEp + i),
           rows: wg.plays.rows as Parameters<typeof seasonRaceOf>[0]["rows"],
@@ -2590,7 +2591,7 @@ function Ladder({ show, wg, gl, drill }: LeagueProps & { gl: GlanceM }) {
       const start = row ? row.total - (l.totals.at(-1) ?? 0) : 0;
       return { ...l, totals: l.totals.map((t) => t + start) };
     });
-  const raceFloor = race && banked && !race.h2h ? Math.min(...race.race.lines.flatMap((l) => l.totals)) : 0;
+  const raceFloor = race && !race.h2h && banked ? Math.min(...race.race.lines.flatMap((l) => l.totals)) : race && !race.h2h && lo < 0 ? Math.min(0, ...race.race.lines.flatMap((l) => l.totals)) : 0;
   const toneOf = race ? raceTone(race.race, lit, (id) => look.colour(id)) : null;
   // A friend's Nudge (BACKLOG 321): a pool's lives on Picks' next episode (lane 4, l4-shape.md A3), off its ladder.
   const { nudgeable: canNudge, nudgeChip } = useNudge(show, wg);
@@ -2674,10 +2675,11 @@ function Ladder({ show, wg, gl, drill }: LeagueProps & { gl: GlanceM }) {
     if (gapOn && x.value < hiV) bits.push(`${num(hiV - x.value)} behind`);
     // (A game that ended before the season did, a stage among them, names its last episode: "+4 in Ep 4", never "in the finale".)
     const lastEp = wg.to ?? gl.through;
-    if (x.week != null && v !== "record" && v !== "worth") bits.push(wg.over ? `${x.week ? signed(x.week) : "+0"} ${lastEp >= episodesOf(show) ? "in the finale" : `in ${epName(show.words, lastEp, "short")}`}` : `${signed(x.week)} ${epName(show.words, gl.through, "short")}`);
+    if (x.week != null && v !== "record" && v !== "worth") bits.push(wg.over ? `${x.week ? signed(x.week) : "+0"} ${lastEp >= episodesOf(show) ? "in the finale" : `in ${epName(show.words, lastEp, "short")}`}` : `${x.week ? signed(x.week) : "+0"} ${epName(show.words, gl.through, "short")}`);
     if (v === "record") bits.push(`${plural(x.total, "point")} for`);
     const mv = x.was != null ? x.was - x.place : 0;
-    if (mv) bits.push(<span key="mv" className={mv > 0 ? "text-good" : "text-muted-foreground"}>{mv > 0 ? `▲${mv}` : `▼${-mv}`}</span>);
+    // In words, never a glyph (lane 4, A20: "−3 Ep 5 · down 1").
+    if (mv) bits.push(<span key="mv" className={mv > 0 ? "text-good" : "text-muted-foreground"}>{mv > 0 ? `up ${mv}` : `down ${-mv}`}</span>);
     return bits.flatMap((b, i) => (i ? [" · ", b] : [b]));
   };
   const unit = gl.unit;

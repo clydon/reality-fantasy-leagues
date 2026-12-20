@@ -92,7 +92,7 @@ export interface PageFacts {
   teams: number | null;
   playoffs: number | null;
   /** The first window whose points multiply (score.times): by how much, and when (an episode, from a phase, the finale). */
-  times: { times: number; episode: number | null; phase: string | null; finale: boolean } | null;
+  times: { times: number; episode: number | null; phase: string | null; finale: boolean; all?: { times: number; episode: number | null; phase: string | null; finale: boolean }[] } | null;
   /** What scores (score.by: moments, survive, place, answers...), for the kind's words ("how far yours go"); null when unsaid. */
   scoreBy?: string | null;
   /** An Outlast in reverse (score.reverse): the earlier yours go home, the more they score. */
@@ -309,10 +309,13 @@ export function compileGame(spec: Obj): GamePage {
 
 /** The first window a spec's points multiply in (score.times: a list, or one). */
 function timesOf(t: unknown): PageFacts["times"] {
-  const w = (Array.isArray(t) ? t[0] : t) as Obj | undefined;
-  if (!isObj(w) || num(w.times) === null) return null;
-  const from = isObj(w.from) ? w.from : {};
-  return { times: num(w.times)!, episode: num(w.episode) ?? num(from.episode), phase: typeof w.phase === "string" ? w.phase : typeof from.phase === "string" ? from.phase : null, finale: !!w.finale };
+  const one = (w: Obj) => {
+    const from = isObj(w.from) ? w.from : {};
+    return { times: num(w.times)!, episode: num(w.episode) ?? num(from.episode), phase: typeof w.phase === "string" ? w.phase : typeof from.phase === "string" ? from.phase : null, finale: !!w.finale };
+  };
+  // Every multiplied stretch the spec names (lane 4, A19: "Ep 1 and the finale count double"), the first kept as before.
+  const all = (Array.isArray(t) ? t : [t]).filter((w): w is Obj => isObj(w) && num(w.times) !== null).map(one);
+  return all.length ? { ...all[0], all } : null;
 }
 
 /** Whether a page has a place ("badge", "captain"). */
