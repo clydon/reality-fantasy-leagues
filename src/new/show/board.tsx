@@ -459,10 +459,14 @@ export function JoinChip({ couchId, g, from, onJoin }: { couchId: string; g: Joi
   };
   const CHIP = "nd-press inline-flex h-9 flex-none items-center gap-1.5 whitespace-nowrap rounded-full bg-secondary px-3 text-[14px] font-extrabold disabled:opacity-60";
   if (g.you?.playing || g.ended || g.mode === "locked") return null;
+  // Down to the finale (JoinGame.lateFrom, lane 1 part 7): no live start can matter, so never "Join from Ep 13". A shared game still
+  // takes someone catching up from its start (the sheet offers it); a game of its own teams is too late, so no way in is offered.
+  const late = !g.ownPace && g.lateFrom != null && g.underway && g.latest + 1 >= g.lateFrom;
+  if (late && !g.shared) return null;
   if (g.mode === "open" || g.you?.letIn)
     return (
       <button type="button" data-card-join={g.leagueId} onClick={() => onJoin(g)} className={CHIP}>
-        {from ? `Join from ${from}` : "Join"}
+        {from && !late ? `Join from ${from}` : "Join"}
       </button>
     );
   if (g.you?.asked)

@@ -685,7 +685,7 @@ export function SeasonGrid({ g, m, words, due, drill, tiles = false, onPerson, h
           </div>
         </div>
         {/* The totals, pinned. */}
-        <div className={`${p.kind === "result" ? "w-[52px]" : projected ? "w-[48px]" : "w-[40px]"} flex-none`}>
+        <div className={`${unit.length > 4 ? "w-[60px]" : p.kind === "result" ? "w-[52px]" : projected ? "w-[48px]" : "w-[40px]"} flex-none`}>
           <div className="type-label flex h-[26px] items-center justify-end text-muted-foreground">{unit}</div>
           {rows.map((s, i) => (
             <div key={s.playerId}>
