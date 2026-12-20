@@ -41,7 +41,7 @@ const SORTS: [GameSort, string][] = [
 ];
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-const TAG = "type-caption ml-1.5 inline-block rounded-[2px] px-1.5 pb-0.5 pt-[3px] align-[2px] text-[11px] not-italic leading-none tracking-[0.06em]";
+const TAG = "type-caption ml-1.5 inline-block rounded-[2px] px-1.5 pb-0.5 pt-[3px] align-[2px] text-badge not-italic leading-none tracking-[0.06em]";
 const STATE_TAG: Partial<Record<GameRow["state"], [string, string]>> = {
   nobody: ["Nobody runs it", "bg-chyron text-chyron-foreground"],
   ended: ["Ended", "text-foreground outline-1 -outline-offset-1 outline-foreground"],
@@ -100,7 +100,7 @@ function OpenRow({ g, open }: { g: DeskGame; open: GameOpen }) {
         </span>
         <span className="min-w-0 flex-1">
           <b className="block text-[17px] font-semibold">Open {g.name}</b>
-          <small className="mt-0.5 block text-[14px] leading-snug text-muted-foreground">{line}</small>
+          <small className="mt-0.5 block text-body-small leading-snug text-muted-foreground">{line}</small>
         </span>
         <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
       </button>
@@ -185,11 +185,11 @@ export function GameListRow({ g, found, code }: { g: GameRow; found?: boolean; c
       <NavLink href={paths.deskItem("game", g.id)} data-desk-item={found ? "game" : undefined} className="nd-press flex min-h-[66px] min-w-0 flex-1 items-center gap-3 py-2.5">
         <IconLead icon={Trophy} />
         <span className="min-w-0 flex-1">
-          <b className="line-clamp-2 block text-[16px] font-semibold leading-snug [overflow-wrap:anywhere]">
+          <b className="line-clamp-2 block text-body font-semibold leading-snug [overflow-wrap:anywhere]">
             {g.name}
             {tag && <i className={`${TAG} ${tag[1]}`}>{tag[0]}</i>}
           </b>
-          <small className="mt-[3px] line-clamp-2 block text-[13px] leading-snug text-muted-foreground [overflow-wrap:anywhere]">{line}</small>
+          <small className="mt-[3px] line-clamp-2 block text-detail leading-snug text-muted-foreground [overflow-wrap:anywhere]">{line}</small>
         </span>
       </NavLink>
       {/* A game on a deleted couch comes back with its couch, from Couches › Deleted. */}
@@ -259,16 +259,16 @@ export function GamesPage() {
               data-games-filter={k}
               aria-pressed={f === k}
               onClick={() => setF(k)}
-              className={`inline-flex h-11 items-center gap-1.5 rounded-[2px] px-3.5 text-[15px] font-semibold transition-colors ${f === k ? "bg-foreground text-background" : "bg-secondary"}`}
+              className={`inline-flex h-11 items-center gap-1.5 rounded-[2px] px-3.5 text-row font-semibold transition-colors ${f === k ? "bg-foreground text-background" : "bg-secondary"}`}
             >
               {label}
-              <span className={`type-num text-[15px] ${f === k ? "" : "text-muted-foreground"}`}>{counts ? counts[k] : ""}</span>
+              <span className={`type-num text-row ${f === k ? "" : "text-muted-foreground"}`}>{counts ? counts[k] : ""}</span>
             </button>
           ))}
         </div>
-        <div className="mt-1 flex min-h-11 items-center justify-between text-[13px] text-muted-foreground">
+        <div className="mt-1 flex min-h-11 items-center justify-between text-detail text-muted-foreground">
           <span data-games-count>{list.data ? plural(total, "game") : ""}</span>
-          <label className="relative flex h-11 cursor-pointer items-center gap-1.5 rounded-[3px] pl-2 text-[14px] font-bold text-foreground focus-within:outline-3 focus-within:outline-chyron">
+          <label className="relative flex h-11 cursor-pointer items-center gap-1.5 rounded-[3px] pl-2 text-body-small font-bold text-foreground focus-within:outline-3 focus-within:outline-chyron">
             <ArrowDownUp className="size-4 text-muted-foreground" aria-hidden />
             {SORTS.find(([k]) => k === sort)?.[1]}
             <select data-games-sort aria-label="Sort" value={sort} onChange={(e) => setSort(e.target.value as GameSort)} className="absolute inset-0 w-full cursor-pointer text-base opacity-0">
@@ -294,7 +294,7 @@ export function GamesPage() {
             {term && code && /\d/.test(code) ? (
               <>
                 <b className="type-caption text-[22px]">No game has the code {code}</b>
-                <small className="max-w-[300px] text-[14px] leading-snug text-muted-foreground">
+                <small className="max-w-[300px] text-body-small leading-snug text-muted-foreground">
                   {codeWhy(code)} A deleted game&apos;s code still finds it here for 30 days.
                 </small>
               </>
@@ -302,7 +302,7 @@ export function GamesPage() {
               <>
                 <b className="type-caption text-[22px]">Nothing matches &ldquo;{term}&rdquo;</b>
                 {f !== "all" && (
-                  <button type="button" data-games-playing onClick={() => setF("all")} className="text-[14px] font-bold underline decoration-input underline-offset-[3px]">
+                  <button type="button" data-games-playing onClick={() => setF("all")} className="text-body-small font-bold underline decoration-input underline-offset-[3px]">
                     Search playing games
                   </button>
                 )}
@@ -318,7 +318,7 @@ export function GamesPage() {
             data-games-more
             disabled={list.isFetchingNextPage}
             onClick={() => list.fetchNextPage()}
-            className="nd-press mt-3.5 flex h-12 w-full items-center justify-center gap-1.5 rounded-[3px] bg-card text-[14px] font-bold outline-1 -outline-offset-1 outline-input"
+            className="nd-press mt-3.5 flex h-12 w-full items-center justify-center gap-1.5 rounded-[3px] bg-card text-body-small font-bold outline-1 -outline-offset-1 outline-input"
           >
             Show {Math.min(25, left)} more <span className="font-normal text-muted-foreground">· {left} left</span>
           </button>
@@ -403,7 +403,7 @@ export function GamePage({ id }: { id: string }) {
         <section className="mt-5 px-4">
           <div data-game-deleted className="rounded-[4px] bg-card p-3.5 outline-1 -outline-offset-1 outline-input">
             <b className="block text-[17px]">Deleted</b>
-            <small className="mt-1 block text-[14px] leading-snug text-muted-foreground">
+            <small className="mt-1 block text-body-small leading-snug text-muted-foreground">
               {(() => {
                 const n = noteOf(g)!;
                 return n[0].toUpperCase() + n.slice(1);
@@ -429,7 +429,7 @@ export function GamePage({ id }: { id: string }) {
         <section className="mt-5 px-4">
           <div data-game-nobody className="rounded-[4px] bg-card p-3.5 outline-1 -outline-offset-1 outline-input">
             <b className="block text-[17px]">Nobody runs it</b>
-            <small className="mt-1 block text-[14px] leading-snug text-muted-foreground">Its Commissioner left. Hand it to someone who plays.</small>
+            <small className="mt-1 block text-body-small leading-snug text-muted-foreground">Its Commissioner left. Hand it to someone who plays.</small>
             <Btn data-game-hand wide className="mt-3 h-12" onClick={() => setSheet("hand")}>
               Hand it on
             </Btn>
@@ -490,7 +490,7 @@ export function GamePage({ id }: { id: string }) {
               Copy
             </Btn>
           </div>
-          <p data-game-code-note className="mt-2.5 text-[14px] leading-snug text-muted-foreground">
+          <p data-game-code-note className="mt-2.5 text-body-small leading-snug text-muted-foreground">
             {live ? `Anyone with it can join ${g.couch.name}, then ${g.name}.` : `The game's over: the code still leads to ${g.couch.name}, and lets nobody into ${g.name}.`} Find › Games finds the
             game by it.
           </p>

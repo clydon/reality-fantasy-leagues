@@ -25,7 +25,7 @@ export function ActSheet({ open, onClose, p }: { open: boolean; onClose: () => v
         <Says>For an hour you&apos;re {p.name}: anything you do is done as them. It&apos;s in History.</Says>
         <ul className="mb-[18px] mt-3.5 flex flex-col gap-2.5">
           {points.map(([Icon, t]) => (
-            <li key={t} className="flex items-start gap-2.5 text-[14px] leading-snug text-muted-foreground">
+            <li key={t} className="flex items-start gap-2.5 text-body-small leading-snug text-muted-foreground">
               <Icon className="mt-px size-[18px] flex-none text-foreground" aria-hidden />
               <span>{t}</span>
             </li>

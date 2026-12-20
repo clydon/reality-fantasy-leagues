@@ -59,7 +59,7 @@ export function LetInButton({ p, className = "" }: { p: { id: string; name: stri
         await letIn(p);
         setBusy(false);
       }}
-      className={`nd-press h-11 flex-none rounded-[3px] bg-card px-[15px] text-[14px] font-extrabold outline-1 -outline-offset-1 outline-input disabled:opacity-60 ${className}`}
+      className={`nd-press h-11 flex-none rounded-[3px] bg-card px-[15px] text-body-small font-extrabold outline-1 -outline-offset-1 outline-input disabled:opacity-60 ${className}`}
     >
       Let in
     </button>
@@ -141,17 +141,17 @@ export function PeoplePage() {
               data-people-filter={k}
               aria-pressed={f === k}
               onClick={() => setFilter(k)}
-              className={`relative inline-flex h-11 items-center gap-1.5 rounded-[2px] px-3.5 text-[15px] font-semibold transition-colors ${f === k ? "bg-foreground text-background" : "bg-secondary"}`}
+              className={`relative inline-flex h-11 items-center gap-1.5 rounded-[2px] px-3.5 text-row font-semibold transition-colors ${f === k ? "bg-foreground text-background" : "bg-secondary"}`}
             >
               {label}
-              <span className={`type-num text-[15px] ${f === k ? "" : "text-muted-foreground"}`}>{counts ? counts[k] : ""}</span>
+              <span className={`type-num text-row ${f === k ? "" : "text-muted-foreground"}`}>{counts ? counts[k] : ""}</span>
               {k === "waiting" && (counts?.waiting ?? 0) > 0 && <i className="absolute right-1.5 top-1.5 size-[7px] rounded-full bg-chyron" aria-hidden />}
             </button>
           ))}
         </div>
-        <div className="mt-1 flex min-h-11 items-center justify-between text-[13px] text-muted-foreground">
+        <div className="mt-1 flex min-h-11 items-center justify-between text-detail text-muted-foreground">
           <span data-people-count>{list.data ? plural(total, "person", "people") : ""}</span>
-          <label className="relative flex h-11 cursor-pointer items-center gap-1.5 rounded-[3px] pl-2 text-[14px] font-bold text-foreground focus-within:outline-3 focus-within:outline-chyron">
+          <label className="relative flex h-11 cursor-pointer items-center gap-1.5 rounded-[3px] pl-2 text-body-small font-bold text-foreground focus-within:outline-3 focus-within:outline-chyron">
             <ArrowDownUp className="size-4 text-muted-foreground" aria-hidden />
             {SORTS.find(([k]) => k === sort)?.[1]}
             <select data-people-sort aria-label="Sort" value={sort} onChange={(e) => setSort(e.target.value as PeopleSort)} className="absolute inset-0 w-full cursor-pointer text-base opacity-0">
@@ -176,9 +176,9 @@ export function PeoplePage() {
             {term ? (
               <>
                 <b className="type-caption text-[22px]">Nobody matches &ldquo;{term}&rdquo;</b>
-                <small className="max-w-[290px] text-[14px] leading-snug text-muted-foreground">Search looks at names, usernames and emails{AMONG[f] ? ` among ${AMONG[f]}` : ""}.</small>
+                <small className="max-w-[290px] text-body-small leading-snug text-muted-foreground">Search looks at names, usernames and emails{AMONG[f] ? ` among ${AMONG[f]}` : ""}.</small>
                 {f !== "all" && (
-                  <button type="button" data-people-everyone onClick={() => setFilter("all")} className="text-[14px] font-bold underline decoration-input underline-offset-[3px]">
+                  <button type="button" data-people-everyone onClick={() => setFilter("all")} className="text-body-small font-bold underline decoration-input underline-offset-[3px]">
                     Search everyone
                   </button>
                 )}
@@ -186,7 +186,7 @@ export function PeoplePage() {
             ) : f === "waiting" ? (
               <>
                 <b className="type-caption text-[22px]">Nobody&apos;s waiting</b>
-                <small className="max-w-[290px] text-[14px] leading-snug text-muted-foreground">Who gets in decides who waits: strangers who sign up wait here for you.</small>
+                <small className="max-w-[290px] text-body-small leading-snug text-muted-foreground">Who gets in decides who waits: strangers who sign up wait here for you.</small>
               </>
             ) : (
               <b className="type-caption text-[22px]">Nobody here</b>
@@ -199,7 +199,7 @@ export function PeoplePage() {
             data-people-more
             disabled={list.isFetchingNextPage}
             onClick={() => list.fetchNextPage()}
-            className="nd-press mt-3.5 flex h-12 w-full items-center justify-center gap-1.5 rounded-[3px] bg-card text-[14px] font-bold outline-1 -outline-offset-1 outline-input"
+            className="nd-press mt-3.5 flex h-12 w-full items-center justify-center gap-1.5 rounded-[3px] bg-card text-body-small font-bold outline-1 -outline-offset-1 outline-input"
           >
             Show {Math.min(25, left)} more <span className="font-normal text-muted-foreground">· {left} left</span>
           </button>
@@ -223,11 +223,11 @@ function PersonListRow({ p, term }: { p: PersonRow; term: string }) {
     >
       <Avatar id={p.id} name={p.name} size={40} colour={colourOf(p.id, p.colour)} />
       <span className="min-w-0 flex-1">
-        <b className="line-clamp-2 block text-[16px] font-semibold leading-snug [overflow-wrap:anywhere]">
+        <b className="line-clamp-2 block text-body font-semibold leading-snug [overflow-wrap:anywhere]">
           {p.name}
           <PersonTags p={p} />
         </b>
-        <small className="mt-[3px] line-clamp-2 block text-[13px] leading-snug text-muted-foreground [overflow-wrap:anywhere]">
+        <small className="mt-[3px] line-clamp-2 block text-detail leading-snug text-muted-foreground [overflow-wrap:anywhere]">
           {p.waiting ? (
             <>
               {p.asked ? <>{p.asked.shows.join(", ")} · </> : null}Signed up {agoOf(p.joinedAt)}
@@ -350,18 +350,18 @@ export function PersonPage({ id }: { id: string }) {
         <Section>
           <StatePanel data="waiting" title="Waiting to get in" line={`Made an account ${dateOf(p.joinedAt)}. Until you let them in, they see "You're on the list".`}>
             {p.asked ? (
-              <dl data-person-asked className="mt-3 grid gap-2 border-t border-border pt-3 text-[15px] leading-snug">
+              <dl data-person-asked className="mt-3 grid gap-2 border-t border-border pt-3 text-row leading-snug">
                 <div>
-                  <dt className="text-[13px] text-muted-foreground">They&rsquo;d make a game of</dt>
+                  <dt className="text-detail text-muted-foreground">They&rsquo;d make a game of</dt>
                   <dd className="font-semibold [overflow-wrap:anywhere]">{p.asked.shows.join(", ")}</dd>
                 </div>
                 <div>
-                  <dt className="text-[13px] text-muted-foreground">Heard about us</dt>
+                  <dt className="text-detail text-muted-foreground">Heard about us</dt>
                   <dd className="font-semibold [overflow-wrap:anywhere]">{heardLabel(p.asked.heard, p.asked.heardOther)}</dd>
                 </div>
               </dl>
             ) : (
-              <p className="mt-3 border-t border-border pt-3 text-[14px] leading-snug text-muted-foreground">They haven&rsquo;t said which shows they&rsquo;d make a game of yet.</p>
+              <p className="mt-3 border-t border-border pt-3 text-body-small leading-snug text-muted-foreground">They haven&rsquo;t said which shows they&rsquo;d make a game of yet.</p>
             )}
             <Btn
               data-person-let-in
@@ -377,7 +377,7 @@ export function PersonPage({ id }: { id: string }) {
             >
               Let {p.name} in
             </Btn>
-            <small className="mt-2.5 block text-[13px] leading-snug text-muted-foreground">Not someone you know? Leave them waiting, or delete the account at the bottom of this page.</small>
+            <small className="mt-2.5 block text-detail leading-snug text-muted-foreground">Not someone you know? Leave them waiting, or delete the account at the bottom of this page.</small>
           </StatePanel>
         </Section>
       )}
@@ -395,8 +395,8 @@ export function PersonPage({ id }: { id: string }) {
               <Eye className="size-5" aria-hidden />
             </span>
             <span className="min-w-0 flex-1">
-              <b className="block text-[16px] text-muted-foreground">{p.you ? "Act as them" : `Act as ${p.name}`}</b>
-              <small className="mt-0.5 block text-[13px] leading-snug text-muted-foreground">{actOff}</small>
+              <b className="block text-body text-muted-foreground">{p.you ? "Act as them" : `Act as ${p.name}`}</b>
+              <small className="mt-0.5 block text-detail leading-snug text-muted-foreground">{actOff}</small>
             </span>
           </div>
         ) : (
@@ -410,8 +410,8 @@ export function PersonPage({ id }: { id: string }) {
               <Eye className="size-5" aria-hidden />
             </span>
             <span className="min-w-0 flex-1">
-              <b className="block text-[16px]">Act as {p.name}</b>
-              <small className="mt-0.5 block text-[13px] leading-snug text-muted-foreground">See and use the app as they do, for an hour</small>
+              <b className="block text-body">Act as {p.name}</b>
+              <small className="mt-0.5 block text-detail leading-snug text-muted-foreground">See and use the app as they do, for an hour</small>
             </span>
             <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
           </button>
@@ -483,13 +483,13 @@ export function PersonPage({ id }: { id: string }) {
                       className="nd-press ml-[52px] flex min-h-[54px] w-[calc(100%-52px)] items-center gap-2.5 border-t border-border py-2 text-left"
                     >
                       <span className="min-w-0 flex-1">
-                        <b className="block truncate text-[15px] font-semibold">{g.name}</b>
+                        <b className="block truncate text-row font-semibold">{g.name}</b>
                         <small className="block truncate text-[12.5px] text-muted-foreground">
                           {g.game}
                           {g.season ? ` · ${g.season}` : ""}
                         </small>
                       </span>
-                      <span className={`whitespace-nowrap text-[13px] font-semibold ${g.role === "member" ? "text-muted-foreground" : ""}`}>{ROLE_TITLE[g.role]}</span>
+                      <span className={`whitespace-nowrap text-detail font-semibold ${g.role === "member" ? "text-muted-foreground" : ""}`}>{ROLE_TITLE[g.role]}</span>
                       <Ellipsis className="size-[18px] flex-none text-muted-foreground" aria-hidden />
                     </button>
                   ))}
@@ -498,7 +498,7 @@ export function PersonPage({ id }: { id: string }) {
                       type="button"
                       data-person-unfold={c.name}
                       onClick={() => setUnfolded((u) => [...u, key])}
-                      className="ml-[52px] flex min-h-[54px] w-[calc(100%-52px)] items-center border-t border-border text-left text-[14px] font-bold underline decoration-input underline-offset-[3px]"
+                      className="ml-[52px] flex min-h-[54px] w-[calc(100%-52px)] items-center border-t border-border text-left text-body-small font-bold underline decoration-input underline-offset-[3px]"
                     >
                       {c.games.length - 2} more on {c.name}
                     </button>
@@ -508,7 +508,7 @@ export function PersonPage({ id }: { id: string }) {
             })}
           </div>
         ) : (
-          <p className="rounded-[4px] bg-card p-3.5 text-[14px] leading-snug text-muted-foreground">
+          <p className="rounded-[4px] bg-card p-3.5 text-body-small leading-snug text-muted-foreground">
             {p.waiting ? "Not on a couch yet. Once they're in, they join one with a code or start their own." : "Not on a couch. They can join one with a code or start their own."}
           </p>
         )}
@@ -592,7 +592,7 @@ function StatePanel({ data, title, line, children }: { data: string; title: stri
   return (
     <div data-person-state={data} className="rounded-[4px] bg-card p-3.5 outline-1 -outline-offset-1 outline-input">
       <b className="block text-[17px]">{title}</b>
-      <small className="mt-1 block text-[14px] leading-snug text-muted-foreground">{line}</small>
+      <small className="mt-1 block text-body-small leading-snug text-muted-foreground">{line}</small>
       {children}
     </div>
   );
@@ -718,7 +718,7 @@ function PasswordSheet({ open, onClose, p }: { open: boolean; onClose: () => voi
       <div data-password-sheet>
         {password ? (
           <>
-            <p className="text-[14px] leading-snug text-muted-foreground">Give it to {p.name} yourself, by text or in person. It isn&apos;t shown again; they can change it in Your settings.</p>
+            <p className="text-body-small leading-snug text-muted-foreground">Give it to {p.name} yourself, by text or in person. It isn&apos;t shown again; they can change it in Your settings.</p>
             <div className="mt-3 flex items-center gap-2.5 rounded-[3px] bg-plate py-2.5 pl-3.5 pr-2.5 text-plate-foreground shadow-plate">
               <b data-temp-password className="type-caption min-w-0 flex-1 text-[26px] tabular-nums tracking-[0.05em] [overflow-wrap:anywhere]">
                 {password}
@@ -734,7 +734,7 @@ function PasswordSheet({ open, onClose, p }: { open: boolean; onClose: () => voi
                     toast.quiet("Couldn't copy: select it instead");
                   }
                 }}
-                className="nd-press flex h-11 flex-none items-center gap-1.5 rounded-[3px] bg-plate-foreground px-3.5 text-[15px] font-bold text-plate"
+                className="nd-press flex h-11 flex-none items-center gap-1.5 rounded-[3px] bg-plate-foreground px-3.5 text-row font-bold text-plate"
               >
                 <Copy className="size-4" aria-hidden />
                 Copy
@@ -919,17 +919,17 @@ function DeleteSheet({
     <div data-delete-sheet>
       <ul data-delete-says className="flex flex-col gap-2 rounded-[3px] bg-background px-3.5 py-3">
         {lines.map((l) => (
-          <li key={l} className="relative pl-4 text-[15px] leading-normal before:absolute before:left-0 before:top-[.6em] before:size-1.5 before:rounded-[1px] before:bg-live">
+          <li key={l} className="relative pl-4 text-row leading-normal before:absolute before:left-0 before:top-[.6em] before:size-1.5 before:rounded-[1px] before:bg-live">
             {l}
           </li>
         ))}
       </ul>
       {runs.length > 0 && (
         <div data-delete-runs className="mt-2.5 rounded-[3px] bg-card px-3.5 py-3 shadow-[inset_0_0_0_1.5px_var(--color-chyron)]">
-          <b className="block text-[15px]">
+          <b className="block text-row">
             Nobody else runs {runCouch ? `${andList(runs.map((r) => r.name))} on ${runCouch}` : andList(runs.map((r) => (r.couch ? `${r.name} on ${r.couch}` : r.name)))}
           </b>
-          <small className="mt-1 block text-[13px] leading-snug text-muted-foreground">
+          <small className="mt-1 block text-detail leading-snug text-muted-foreground">
             {toInbox
               ? `Hand ${them} on first, or ${runCouch ? `${runCouch} comes` : `${them} come`} to your Inbox with nobody running ${them}.`
               : `Hand ${them} on first, or nobody runs ${them}.`}
@@ -940,7 +940,7 @@ function DeleteSheet({
         </div>
       )}
       {ok.length > 0 && (
-        <p data-delete-handed className="mt-2.5 flex items-start gap-2 rounded-[3px] bg-background px-3.5 py-3 text-[14px] leading-normal">
+        <p data-delete-handed className="mt-2.5 flex items-start gap-2 rounded-[3px] bg-background px-3.5 py-3 text-body-small leading-normal">
           <Check className="mt-px size-[18px] flex-none text-good" strokeWidth={2.6} aria-hidden />
           <span>
             {ok.map((h) => `${h.name} runs ${andList(h.games.map(nameOf))}`).join("; ")}

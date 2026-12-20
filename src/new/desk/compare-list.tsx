@@ -49,9 +49,9 @@ function Line({ on, round, what, tag, plain, face, onClick, name, k }: { /** Who
       {face && <Face src={face.src} name={face.name} className={`size-14 flex-none rounded-[4px] text-[20px] motion-safe:transition-opacity ${on ? "" : "opacity-50 grayscale"}`} />}
       <span className={`min-w-0 flex-1 motion-safe:transition-opacity ${plain && !on ? "opacity-55" : ""}`}>
         {face && <b className="type-caption block text-[17px] leading-tight tracking-[0.02em]">{face.name}</b>}
-        <span className={`block leading-snug ${plain ? "text-[15px]" : face ? "mt-0.5 text-[15px]" : "text-[16px] font-bold"}`}>{plain ? what : <Words gone={!on}>{what}</Words>}</span>
+        <span className={`block leading-snug ${plain ? "text-row" : face ? "mt-0.5 text-row" : "text-body font-bold"}`}>{plain ? what : <Words gone={!on}>{what}</Words>}</span>
       </span>
-      {tag && <span aria-hidden className={`type-caption flex-none rounded-[3px] px-1.5 py-0.5 text-[13px] tracking-[0.05em] ${tag === "New" ? "bg-foreground/25" : "bg-background text-muted-foreground"}`}>{tag}</span>}
+      {tag && <span aria-hidden className={`type-caption flex-none rounded-[3px] px-1.5 py-0.5 text-detail tracking-[0.05em] ${tag === "New" ? "bg-foreground/25" : "bg-background text-muted-foreground"}`}>{tag}</span>}
       <span aria-hidden className={`grid size-7 flex-none place-items-center outline-2 -outline-offset-2 ${round ? "rounded-full" : "rounded-[4px]"} ${on ? "bg-foreground/10 outline-foreground/80" : "outline-foreground/50"}`}>
         {on && (round ? <i className="size-3.5 rounded-full bg-foreground" /> : <Check className="size-5" strokeWidth={3.5} />)}
       </span>
@@ -135,8 +135,8 @@ export function CompareList({
   if (hide)
     return (
       <div data-check-hidden className="pt-1">
-        <p className="text-[16px]">You haven&apos;t watched this yet.</p>
-        <button type="button" data-check-show-names onClick={onShowNames} className="nd-press mt-4 flex min-h-[52px] w-full items-center justify-center rounded-[3px] px-4 text-[15px] font-bold outline-1 -outline-offset-1 outline-input">
+        <p className="text-body">You haven&apos;t watched this yet.</p>
+        <button type="button" data-check-show-names onClick={onShowNames} className="nd-press mt-4 flex min-h-[52px] w-full items-center justify-center rounded-[3px] px-4 text-row font-bold outline-1 -outline-offset-1 outline-input">
           Show me anyway
         </button>
       </div>
@@ -243,10 +243,10 @@ function Rows({ list, photo, stands, setStands }: { list: CompareMoment[]; photo
             <button type="button" data-bunch-open aria-label={`Show each of the ${ms.length}`} onClick={() => setOpen((o) => [...o, what])} className="nd-press flex min-h-[56px] w-full items-center gap-2 px-3 pb-3 text-left">
               <span className={`flex gap-1.5 ${ms.some(stands) ? "" : "opacity-50 grayscale"}`}>
                 {ms.slice(0, 5).map((m) => (
-                  <Face key={m.key} src={photo(m.name)} name={m.name} className="size-10 rounded-[3px] text-[15px]" />
+                  <Face key={m.key} src={photo(m.name)} name={m.name} className="size-10 rounded-[3px] text-row" />
                 ))}
               </span>
-              {ms.length > 5 && <b className="text-[15px]">+{ms.length - 5}</b>}
+              {ms.length > 5 && <b className="text-row">+{ms.length - 5}</b>}
               <ChevronDown aria-hidden className="ml-auto size-5 flex-none text-muted-foreground" />
             </button>
           </div>

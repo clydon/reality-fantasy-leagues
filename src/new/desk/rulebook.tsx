@@ -124,27 +124,27 @@ export function RulebookPage({ id }: { id: string }) {
           )}
           <span className="min-w-0">
             <b className="type-caption block text-[26px] leading-none">{page.season?.name ?? page.name}</b>
-            <small className="block text-[14px] text-muted-foreground">
+            <small className="block text-body-small text-muted-foreground">
               {page.kindLabel} · version {page.version}
               {page.edited ? " · edited" : ""}
             </small>
           </span>
         </div>
-        <p className="mt-2.5 text-[14px] leading-snug text-muted-foreground">{page.reach.line}</p>
+        <p className="mt-2.5 text-body-small leading-snug text-muted-foreground">{page.reach.line}</p>
         {page.lineage.length > 0 && (
-          <p data-lineage className="mt-1 text-[13px] leading-snug text-muted-foreground">
+          <p data-lineage className="mt-1 text-detail leading-snug text-muted-foreground">
             From {page.lineage.join(" › ")}
           </p>
         )}
-        {page.made?.review === "reviewed" && <p className="mt-1 text-[13px] leading-snug text-muted-foreground">{page.made.line}</p>}
+        {page.made?.review === "reviewed" && <p className="mt-1 text-detail leading-snug text-muted-foreground">{page.made.line}</p>}
       </Section>
 
       {page.made && page.made.review !== "reviewed" && (
         <Section>
           <div data-made={page.made.review} className="rounded-[4px] bg-card p-3.5">
             <Tag tone={page.made.review === "checked" ? "good" : "must"}>{page.made.review === "checked" ? "Checked" : "New"}</Tag>
-            <b className="mt-2 block text-[16px]">A player made it</b>
-            <small className="block text-[13px] leading-snug text-muted-foreground">
+            <b className="mt-2 block text-body">A player made it</b>
+            <small className="block text-detail leading-snug text-muted-foreground">
               {page.made.line}
               {page.made.couches.length ? ` (${page.made.couches.join(", ")})` : ""}. Every couch on the season plays by it. Take it over and it&apos;s the desk&apos;s: How it works stops calling it new. Whoever made it stays its first maker.
             </small>
@@ -167,8 +167,8 @@ export function RulebookPage({ id }: { id: string }) {
               className="nd-press flex min-h-[64px] w-full items-center gap-3 rounded-[4px] bg-card p-3.5 text-left"
             >
               <span className="min-w-0 flex-1">
-                <b className="block text-[16px]">A starting point for new shows</b>
-                <small className="block text-[13px] leading-snug text-muted-foreground">
+                <b className="block text-body">A starting point for new shows</b>
+                <small className="block text-detail leading-snug text-muted-foreground">
                   {page.library.template
                     ? `Make it a game starts from it for ${page.library.shows.length ? `shows like ${page.library.shows.slice(0, 3).join(", ")}` : `a show called ${page.name}`}${page.kind === "series" || page.kind === "talk" ? `, and for any new ${page.kindLabel.replace(/^An? /, "").toLowerCase()} while it's the newest` : ""}. New show lists it.`
                     : "A draft: not offered to new shows yet."}
@@ -178,7 +178,7 @@ export function RulebookPage({ id }: { id: string }) {
                 <i className={`absolute top-[3px] size-6 rounded-full ${page.library.template ? "left-[25px] bg-background" : "left-[3px] bg-muted-foreground"}`} />
               </span>
             </button>
-            <p className="mt-2 text-[13px] leading-snug text-muted-foreground">
+            <p className="mt-2 text-detail leading-snug text-muted-foreground">
               {page.library.shape ? `The ${page.library.shape} shape. ` : ""}
               {page.library.seasons ? `${page.library.seasons} ${page.library.seasons === 1 ? "rulebook was" : "rulebooks were"} made from it.` : "Nothing's been made from it yet."}
             </p>
@@ -190,7 +190,7 @@ export function RulebookPage({ id }: { id: string }) {
                   await post({ action: "delete" }, `Deleted ${page.name} from the library`);
                   nav.push(paths.desk("library"));
                 }}
-                className="mt-2 flex min-h-11 items-center text-[15px] font-semibold text-destructive"
+                className="mt-2 flex min-h-11 items-center text-row font-semibold text-destructive"
               >
                 Delete it from the library
               </button>
@@ -207,15 +207,15 @@ export function RulebookPage({ id }: { id: string }) {
                 {g.fits ? g.soon ? <Clock className="size-3.5" aria-hidden /> : <Check className="size-3.5" strokeWidth={3} aria-hidden /> : <X className="size-3.5" strokeWidth={3} aria-hidden />}
               </span>
               <span className="min-w-0 flex-1">
-                <b className={`block text-[15px] ${g.fits ? "" : "text-muted-foreground"}`}>{g.name}</b>
-                <small className="block text-[13px] leading-snug text-muted-foreground">
+                <b className={`block text-row ${g.fits ? "" : "text-muted-foreground"}`}>{g.name}</b>
+                <small className="block text-detail leading-snug text-muted-foreground">
                   {g.fits ? (g.soon ? `Fits · comes with episode games (step ${g.soon})` : "Fits: Start a game offers it") : `Doesn't fit: needs ${g.needs}`}
                 </small>
               </span>
             </li>
           ))}
         </ul>
-        {page.shapes.length > 0 && page.ownerKind === "season" && <p data-shapes className="mt-2 text-[13px] leading-snug text-muted-foreground">Plays like the library&apos;s {page.shapes.join(", ")} shape.</p>}
+        {page.shapes.length > 0 && page.ownerKind === "season" && <p data-shapes className="mt-2 text-detail leading-snug text-muted-foreground">Plays like the library&apos;s {page.shapes.join(", ")} shape.</p>}
       </Section>
 
       {page.season && (
@@ -230,8 +230,8 @@ export function RulebookPage({ id }: { id: string }) {
             className="nd-press flex min-h-[64px] w-full items-center gap-3 rounded-[4px] bg-card p-3.5 text-left disabled:opacity-80"
           >
             <span className="min-w-0 flex-1">
-              <b className="block text-[16px]">Leagues play by it</b>
-              <small className="block text-[13px] leading-snug text-muted-foreground">
+              <b className="block text-body">Leagues play by it</b>
+              <small className="block text-detail leading-snug text-muted-foreground">
                 {page.season.everywhere
                   ? "Rulebooks are on for every season."
                   : live
@@ -252,8 +252,8 @@ export function RulebookPage({ id }: { id: string }) {
           <Section key={p.id}>
             <div data-confirm-phase={p.id} className="rounded-[4px] bg-card p-3.5">
               <Tag tone="must">Confirm</Tag>
-              <b className="mt-2 block text-[16px]">When did {p.name} start?</b>
-              <small className="block text-[13px] text-muted-foreground">Its segments wait until it&apos;s set. Never guessed: research flags it, you confirm it.</small>
+              <b className="mt-2 block text-body">When did {p.name} start?</b>
+              <small className="block text-detail text-muted-foreground">Its segments wait until it&apos;s set. Never guessed: research flags it, you confirm it.</small>
               <div className="mt-2.5 flex flex-wrap gap-1.5">
                 {Array.from({ length: Math.max(1, page.season?.aired ?? 1) }, (_, i) => i + 1).map((n) => (
                   <Chip key={n} data-phase-episode={n} className="h-11" onClick={() => post({ action: "phase", phaseId: p.id, episode: n }, `${p.name} started in Episode ${n}`)}>
@@ -272,10 +272,10 @@ export function RulebookPage({ id }: { id: string }) {
             <button key={p.block} type="button" data-part={p.block} onClick={() => setEditing({ block: p.block })} className="nd-press flex min-h-[64px] w-full items-center gap-3 border-t border-border py-2 text-left first:border-t-0">
               <span className="min-w-0 flex-1">
                 <small className="block text-[12.5px] text-muted-foreground">{p.label}</small>
-                <b className="block text-[15px] font-semibold leading-snug">{p.summary}</b>
+                <b className="block text-row font-semibold leading-snug">{p.summary}</b>
               </span>
               {changed && <i className="size-2.5 flex-none rounded-full bg-chyron-line" aria-label="Changed" />}
-              <span className="text-[14px] font-bold text-chyron-line">Edit</span>
+              <span className="text-body-small font-bold text-chyron-line">Edit</span>
             </button>
           );
         })}
@@ -305,11 +305,11 @@ export function RulebookPage({ id }: { id: string }) {
         <Section title="Something new?" aside={page.notices.length}>
           {page.notices.map((n) => (
             <div key={n.id} data-notice={n.id} className="border-t border-border py-2.5 first:border-t-0">
-              <b className="block text-[15px]">&ldquo;{n.note}&rdquo;</b>
-              <small className="block text-[13px] text-muted-foreground">
+              <b className="block text-row">&ldquo;{n.note}&rdquo;</b>
+              <small className="block text-detail text-muted-foreground">
                 Episode {n.episode} · {n.line ?? "The couches split"} · {n.yes} say it&apos;s new, {n.no} say it isn&apos;t
               </small>
-              <p className="mt-1 text-[13px] leading-snug text-muted-foreground">Add it with an edit above (The show changed from Episode {n.episode}), or Check for changes; then mark it.</p>
+              <p className="mt-1 text-detail leading-snug text-muted-foreground">Add it with an edit above (The show changed from Episode {n.episode}), or Check for changes; then mark it.</p>
               <div className="mt-2 flex gap-2">
                 <Btn data-notice-added className="h-10 flex-1" onClick={() => post({ action: "notice", notice: n.id, status: "added" }, "Marked added")}>
                   It&apos;s in now
@@ -326,8 +326,8 @@ export function RulebookPage({ id }: { id: string }) {
         <Section title="Suggested fixes" aside={page.suggestions.length}>
           {page.suggestions.map((s) => (
             <div key={s.id} data-suggestion={s.id} className="border-t border-border py-2.5 first:border-t-0">
-              <b className="block text-[15px]">&ldquo;{s.note}&rdquo;</b>
-              <small className="block text-[13px] text-muted-foreground">
+              <b className="block text-row">&ldquo;{s.note}&rdquo;</b>
+              <small className="block text-detail text-muted-foreground">
                 {s.who} · {s.about} · {airTime(Date.parse(s.at))}
               </small>
               <div className="mt-2 flex gap-2">
@@ -355,16 +355,16 @@ export function RulebookPage({ id }: { id: string }) {
       <Section title="Timeline" aside="Not spoiler-safe">
         <div data-timeline>
           <div className="border-t border-border py-2.5 first:border-t-0">
-            <b className="block text-[15px]">In force from the premiere</b>
-            <small className="text-[13px] text-muted-foreground">{page.edits.some((e) => e.kind === "fix") ? "With every fix folded in" : "As it was made"}</small>
+            <b className="block text-row">In force from the premiere</b>
+            <small className="text-detail text-muted-foreground">{page.edits.some((e) => e.kind === "fix") ? "With every fix folded in" : "As it was made"}</small>
           </div>
           {page.edits
             .filter((e) => e.status === "in_force")
             .map((e) => (
               <div key={e.id} data-edit={e.fromEpisode} className="border-t border-border py-2.5">
-                <b className="block text-[15px]">Episode {e.fromEpisode} · The show changed</b>
+                <b className="block text-row">Episode {e.fromEpisode} · The show changed</b>
                 {e.lines.map((l) => (
-                  <small key={l} className="block text-[13px] text-muted-foreground">
+                  <small key={l} className="block text-detail text-muted-foreground">
                     {l}
                   </small>
                 ))}
@@ -392,11 +392,11 @@ export function RulebookPage({ id }: { id: string }) {
 
       {ops.length > 0 && (
         <div data-unsaved={ops.length} className="nd-fixed-x fixed bottom-0 z-30 border-t border-border bg-background/96 px-4 pb-[calc(env(safe-area-inset-bottom,0px)+12px)] pt-3 backdrop-blur-md">
-          <b className="block text-[15px]">
+          <b className="block text-row">
             {ops.length} unsaved {ops.length === 1 ? "change" : "changes"}
           </b>
-          <small className="block truncate text-[13px] text-muted-foreground">{lines.slice(0, 2).join(" · ")}</small>
-          {problems.length > 0 && <small data-problems className="mt-0.5 block text-[13px] text-destructive">{problems[0].message}</small>}
+          <small className="block truncate text-detail text-muted-foreground">{lines.slice(0, 2).join(" · ")}</small>
+          {problems.length > 0 && <small data-problems className="mt-0.5 block text-detail text-destructive">{problems[0].message}</small>}
           <div className="mt-2 flex gap-2">
             <Btn data-discard className="h-12 w-[34%]" onClick={() => setDraft(clone(page.now))}>
               Discard
@@ -563,9 +563,9 @@ function ResearchSheet({
       <div data-research-sheet={kind}>
         {a ? (
           <div data-research-answer={a.id} data-research-through={a.through ?? "all"} className="rounded-[4px] bg-background p-3">
-            <b className="block text-[16px]">{a.title}</b>
+            <b className="block text-body">{a.title}</b>
             {a.problems.map((m) => (
-              <small key={m} className="block text-[13px] text-destructive">
+              <small key={m} className="block text-detail text-destructive">
                 {m}
               </small>
             ))}
@@ -573,18 +573,18 @@ function ResearchSheet({
               <ScoresPicks a={a} declined={dropped} onToggle={toggle} />
             ) : (
               a.lines.map((l) => (
-                <small key={l} data-change-line className="block text-[13px]">
+                <small key={l} data-change-line className="block text-detail">
                   {l}
                 </small>
               ))
             )}
             {a.warnings.length > 0 && (
-              <small className="mt-1 block text-[13px] text-muted-foreground">
+              <small className="mt-1 block text-detail text-muted-foreground">
                 {a.warnings.slice(0, 3).join(" · ")}
                 {a.warnings.length > 3 ? ` · and ${a.warnings.length - 3} more` : ""}
               </small>
             )}
-            {a.leftOut.length > 0 && <small className="mt-1 block text-[13px] text-muted-foreground">Didn&apos;t fit: {a.leftOut.join(" · ")}</small>}
+            {a.leftOut.length > 0 && <small className="mt-1 block text-detail text-muted-foreground">Didn&apos;t fit: {a.leftOut.join(" · ")}</small>}
             <div className="mt-3 flex gap-2">
               <Btn data-research-put-away className="w-[34%]" disabled={busy} onClick={() => void run(() => onPutAway(a, picksOf(true)))}>
                 Put away
@@ -598,8 +598,8 @@ function ResearchSheet({
           <div data-research-asking className="flex items-center gap-3 rounded-[4px] bg-background p-3" aria-live="polite">
             <span className="size-[26px] flex-none animate-spin rounded-full border-[3px] border-border border-t-foreground motion-reduce:animate-none" aria-hidden />
             <span className="min-w-0 flex-1">
-              <b className="block text-[15px]">{st.asking}</b>
-              <small className="block text-[13px] text-muted-foreground">You can close this: it carries on, and its answer shows here.</small>
+              <b className="block text-row">{st.asking}</b>
+              <small className="block text-detail text-muted-foreground">You can close this: it carries on, and its answer shows here.</small>
             </span>
           </div>
         ) : (
@@ -607,7 +607,7 @@ function ResearchSheet({
             {kind === "check" && (
               <div className="mb-4 rounded-[4px] bg-background p-3">
                 <Stepper data="through" label="Up to episode" value={through ?? page.research.through.max ?? 1} min={1} max={page.research.through.max ?? 99} onChange={onThrough} />
-                <small className="mt-1.5 block text-[13px] leading-snug text-muted-foreground">
+                <small className="mt-1.5 block text-detail leading-snug text-muted-foreground">
                   {through && (!page.research.through.max || through < page.research.through.max)
                     ? `Research reads up to Episode ${through} only, so nothing later is given away.`
                     : "The whole season: anything that happens in it can be in the answer."}
@@ -619,20 +619,20 @@ function ResearchSheet({
                 <Btn data-research-ask tone="must" wide disabled={busy} onClick={() => void run(onAsk)}>
                   Ask our bot
                 </Btn>
-                <small className="mt-1.5 block text-[13px] leading-snug text-muted-foreground">ChatGPT searches the web and answers in a form we read. What it would change shows here first; nothing changes until you save.</small>
+                <small className="mt-1.5 block text-detail leading-snug text-muted-foreground">ChatGPT searches the web and answers in a form we read. What it would change shows here first; nothing changes until you save.</small>
               </>
             ) : (
-              <small className="block text-[13px] leading-snug text-muted-foreground">Our bot asks about a season&apos;s rulebook. For this one, ask an AI yourself and paste its answer.</small>
+              <small className="block text-detail leading-snug text-muted-foreground">Our bot asks about a season&apos;s rulebook. For this one, ask an AI yourself and paste its answer.</small>
             )}
             <Btn data-research-paste wide className="mt-3" onClick={onPaste}>
               Paste it
             </Btn>
-            <small className="mt-1.5 block text-[13px] leading-snug text-muted-foreground">Ask an AI yourself, paste its answer, and look it over.</small>
+            <small className="mt-1.5 block text-detail leading-snug text-muted-foreground">Ask an AI yourself, paste its answer, and look it over.</small>
           </>
         )}
         {kind === "scores" && (
           // The same line whatever is or isn't held, so its being here says nothing (docs/PLAN-rulebook-research.md, spoilers).
-          <small data-research-held-line className="mt-4 block text-[13px] leading-snug text-muted-foreground">
+          <small data-research-held-line className="mt-4 block text-detail leading-snug text-muted-foreground">
             {page.research.mark
               ? `Research reads the whole season. Anything the show introduces after Episode ${page.research.mark}, where you are, shows up here as you get there.`
               : "Research reads the whole season, and you've no Where I am mark on it, so nothing is held back."}
@@ -669,7 +669,7 @@ function ScoresPicks({ a, declined, onToggle }: { a: RulebookAnswerCard; decline
     );
   };
   const head = (left: string) => (
-    <div className="mt-2 flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.06em] text-muted-foreground first:mt-0">
+    <div className="mt-2 flex items-center gap-2 text-badge font-bold uppercase tracking-[0.06em] text-muted-foreground first:mt-0">
       <span className="min-w-0 flex-1">{left}</span>
       <span className="w-10 text-right">Now</span>
       <span className="w-10 text-right">New</span>
@@ -684,7 +684,7 @@ function ScoresPicks({ a, declined, onToggle }: { a: RulebookAnswerCard; decline
         return (
           <div key={m.id} data-score-added={m.id} data-declined={on ? undefined : ""} className={`flex min-h-11 items-center gap-2 border-t border-border py-1.5 ${on ? "" : "opacity-60"}`}>
             <span className="min-w-0 flex-1">
-              <b className="block text-[14px] leading-snug">{m.label}</b>
+              <b className="block text-body-small leading-snug">{m.label}</b>
               <small className="block text-[12px] leading-snug text-muted-foreground">
                 {rungWords(m.rung)}
                 {m.rarity ? ` · ${rungWords(m.rarity)}` : ""}
@@ -693,8 +693,8 @@ function ScoresPicks({ a, declined, onToggle }: { a: RulebookAnswerCard; decline
                 {m.why ? ` · ${m.why}` : ""}
               </small>
             </span>
-            <span className="w-10 text-right text-[14px] text-muted-foreground">—</span>
-            <b className="type-num w-10 text-right text-[16px]">{m.points}</b>
+            <span className="w-10 text-right text-body-small text-muted-foreground">—</span>
+            <b className="type-num w-10 text-right text-body">{m.points}</b>
             {pick(m.id, m.label)}
           </div>
         );
@@ -705,7 +705,7 @@ function ScoresPicks({ a, declined, onToggle }: { a: RulebookAnswerCard; decline
         return (
           <div key={r.id} data-score-row={r.id} data-same={r.changed ? undefined : ""} data-declined={r.changed && !on ? "" : undefined} className={`flex min-h-11 items-center gap-2 border-t border-border py-1.5 ${r.changed && !on ? "opacity-60" : ""}`}>
             <span className="min-w-0 flex-1">
-              <b className={`block text-[14px] leading-snug ${r.changed ? "" : "font-normal text-muted-foreground"}`}>{r.label}</b>
+              <b className={`block text-body-small leading-snug ${r.changed ? "" : "font-normal text-muted-foreground"}`}>{r.label}</b>
               {r.changed && r.rung && (
                 <small className="block text-[12px] leading-snug text-muted-foreground">
                   {r.drop ? "not about one person · drop it" : rungWords(r.rung)}
@@ -715,16 +715,16 @@ function ScoresPicks({ a, declined, onToggle }: { a: RulebookAnswerCard; decline
                 </small>
               )}
             </span>
-            <span className="type-num w-10 text-right text-[14px] text-muted-foreground" title={r.beforeWord}>
+            <span className="type-num w-10 text-right text-body-small text-muted-foreground" title={r.beforeWord}>
               {r.before}
             </span>
-            <b data-drop={r.drop ? "" : undefined} className={`w-10 text-right ${r.drop ? "text-[12px] font-bold uppercase tracking-[0.04em]" : `type-num text-[16px] ${r.changed ? "" : "font-normal text-muted-foreground"}`}`}>{r.drop ? "drop" : r.changed ? r.after : "·"}</b>
+            <b data-drop={r.drop ? "" : undefined} className={`w-10 text-right ${r.drop ? "text-[12px] font-bold uppercase tracking-[0.04em]" : `type-num text-body ${r.changed ? "" : "font-normal text-muted-foreground"}`}`}>{r.drop ? "drop" : r.changed ? r.after : "·"}</b>
             {r.changed ? pick(r.id, r.label) : <span className="w-9" aria-hidden />}
           </div>
         );
       })}
       {(a.skipped ?? []).map((x) => (
-        <small key={x.label} className="mt-1 block text-[13px] text-muted-foreground">
+        <small key={x.label} className="mt-1 block text-detail text-muted-foreground">
           Left out: {x.label} ({x.why})
         </small>
       ))}
@@ -867,7 +867,7 @@ function Footer({ onClose, onDone, done = "Done", onRemove, disabled }: { onClos
   return (
     <>
       {onRemove && (
-        <button type="button" data-remove onClick={onRemove} className="mt-5 flex min-h-11 items-center text-[15px] font-semibold text-destructive">
+        <button type="button" data-remove onClick={onRemove} className="mt-5 flex min-h-11 items-center text-row font-semibold text-destructive">
           ✕ Remove
         </button>
       )}
@@ -908,8 +908,8 @@ function ListSheet({
         {[...items, ...(extra ? [extra] : [])].map((i) => (
           <button key={i.id} type="button" data-item={i.id} onClick={() => onOpen(i.id)} className="nd-press flex min-h-[60px] w-full items-center gap-3 border-t border-border py-2 text-left first:border-t-0">
             <span className="min-w-0 flex-1">
-              <b className="block text-[15px]">{i.title}</b>
-              <small className="block text-[13px] text-muted-foreground">{i.line}</small>
+              <b className="block text-row">{i.title}</b>
+              <small className="block text-detail text-muted-foreground">{i.line}</small>
             </span>
             <ChevronRight className="size-5 text-muted-foreground" aria-hidden />
           </button>
@@ -1033,8 +1033,8 @@ function PropertiesEditor({ props, setProps, problems }: { props: PropDraft[]; s
     setProps(props.map((p, j) => (j === i ? { ...p, ...patch } : patch.main ? { ...p, main: false } : p)));
   return (
     <div data-question="properties" className="mt-6 border-t border-border pt-4">
-      <b className="block text-[15px]">{q.properties}</b>
-      <small className="mt-1 block text-[13px] leading-snug text-muted-foreground">
+      <b className="block text-row">{q.properties}</b>
+      <small className="mt-1 block text-detail leading-snug text-muted-foreground">
         Only what the show itself bills or splits them by: a department and a job, veteran or rookie. Never ethnicity, religion, sexuality, health or age; a secret role is a twist.
       </small>
       {props.map((p, i) => {
@@ -1075,7 +1075,7 @@ function PropertiesEditor({ props, setProps, problems }: { props: PropDraft[]; s
                 type="button"
                 data-remove-property
                 onClick={() => setProps(props.filter((_, j) => j !== i).map((x) => (x.of === keyOfProp(p) ? { ...x, of: "" } : x)))}
-                className="ml-auto min-h-11 text-[15px] font-semibold text-destructive"
+                className="ml-auto min-h-11 text-row font-semibold text-destructive"
               >
                 ✕ Remove
               </button>
@@ -1084,7 +1084,7 @@ function PropertiesEditor({ props, setProps, problems }: { props: PropDraft[]; s
         );
       })}
       {problems.map((m) => (
-        <small key={m} data-property-problem className="mt-2 block text-[13px] text-destructive">
+        <small key={m} data-property-problem className="mt-2 block text-detail text-destructive">
           {m}
         </small>
       ))}
@@ -1154,8 +1154,8 @@ function SegmentSheet({ draft, id, onDone, onClose }: { draft: RulebookBlocks; i
         {item.often === "onePhase" && <Choice data="phase" label={q.phase} value={str(item.phase)} options={opts("phase", draft)} onChange={(v) => set("phase", v)} />}
         {built.length > 0 && (
           <div className="mt-4">
-            <b className="block text-[15px]">{q.moments}</b>
-            <small className="block text-[13px] text-muted-foreground">Built from the answers above. Switch off anything this show doesn&apos;t do.</small>
+            <b className="block text-row">{q.moments}</b>
+            <small className="block text-detail text-muted-foreground">Built from the answers above. Switch off anything this show doesn&apos;t do.</small>
             {built.map((m) => {
               const isOff = off.includes(m.id);
               return (
@@ -1171,8 +1171,8 @@ function SegmentSheet({ draft, id, onDone, onClose }: { draft: RulebookBlocks; i
                   }}
                   className="flex min-h-12 w-full items-center gap-3 border-t border-border text-left first:border-t-0"
                 >
-                  <span className={`min-w-0 flex-1 text-[15px] ${isOff ? "text-muted-foreground line-through" : ""}`}>{m.label}</span>
-                  <span className={`text-[13px] font-bold ${isOff ? "text-muted-foreground" : "text-good"}`}>{isOff ? "Off" : "On"}</span>
+                  <span className={`min-w-0 flex-1 text-row ${isOff ? "text-muted-foreground line-through" : ""}`}>{m.label}</span>
+                  <span className={`text-detail font-bold ${isOff ? "text-muted-foreground" : "text-good"}`}>{isOff ? "Off" : "On"}</span>
                 </button>
               );
             })}
@@ -1258,7 +1258,7 @@ function TwistSheet({ draft, id, onDone, onClose }: { draft: RulebookBlocks; id:
               )
             )}
             {type === "advantage" && item.gotBy === "wonAt" && <Choice data="wonAt" label={q.wonAt} value={str(item.wonAt)} options={opts("wonAt", draft)} onChange={(v) => set("wonAt", v)} />}
-            {type === "advantage" && <small className="mt-2 block text-[13px] text-muted-foreground">This only decides what&apos;s worth scoring. Nothing is simulated: research reports what actually happened.</small>}
+            {type === "advantage" && <small className="mt-2 block text-detail text-muted-foreground">This only decides what&apos;s worth scoring. Nothing is simulated: research reports what actually happened.</small>}
           </>
         )}
         <Footer onClose={onClose} disabled={!type || !str(item.name).trim()} onDone={() => onDone(save())} onRemove={isNew ? undefined : () => onDone(remove())} />
@@ -1344,7 +1344,7 @@ function PointsSheet({ draft, title, onDone, onCustom, onClose }: { draft: Ruleb
                 label={
                   m.custom ? (
                     <button type="button" data-edit-moment onClick={() => onCustom(m.id)} className="flex min-h-11 w-full flex-col items-start justify-center text-left">
-                      <b className="text-[15px]">{m.label}</b>
+                      <b className="text-row">{m.label}</b>
                       <span className="mt-0.5 flex items-center gap-0.5 text-[12px] font-bold text-muted-foreground">
                         added · edit
                         <ChevronRight className="size-3.5" aria-hidden />
@@ -1423,14 +1423,14 @@ function SaveSheet({ page, lines, onClose, onSave }: { page: DeskRulebook; lines
           ["show_changed", "The show changed", "From one episode on. Earlier episodes keep their scores."],
         ] as const).map(([k, t, d]) => (
           <button key={k} type="button" data-kind={k} aria-pressed={kind === k} onClick={() => setKind(k)} className={`nd-press rounded-[3px] p-3.5 text-left ${kind === k ? "outline-2 -outline-offset-2 outline-foreground" : "bg-background"}`}>
-            <b className="block text-[16px]">{t}</b>
-            <small className="text-[13px] leading-snug text-muted-foreground">{d}</small>
+            <b className="block text-body">{t}</b>
+            <small className="text-detail leading-snug text-muted-foreground">{d}</small>
           </button>
         ))}
       </div>
       {kind === "show_changed" && <Stepper data="from" label="From episode" value={from} min={earliest} max={page.season?.episodeCount ?? 99} onChange={setFrom} />}
       <Text data="summary" label="In a sentence · optional" value={summary} onChange={setSummary} placeholder="A new advantage, Block a Vote" />
-      <p data-impact className="mt-3 rounded-[3px] bg-background p-3 text-[14px] leading-snug">
+      <p data-impact className="mt-3 rounded-[3px] bg-background p-3 text-body-small leading-snug">
         {live
           ? kind === "fix"
             ? `Reaches every league that follows it (${reach}), from the premiere: each one's scores are worked out again.`
@@ -1471,26 +1471,26 @@ function PlaySheet({ id, onClose }: { id: string; onClose: () => void }) {
   return (
     <Sheet open onOpenChange={(o) => !o && onClose()} title="How the scoring is playing" subtitle={p ? (p.through ? `Up to Episode ${p.through} · ${p.people} people · read-only` : "Read-only") : "Reading the results…"}>
       <div data-play-sheet>
-        {q.error && <p className="text-[13px] text-destructive">{(q.error as Error).message}</p>}
+        {q.error && <p className="text-detail text-destructive">{(q.error as Error).message}</p>}
         {!p && !q.error && <div aria-busy className="h-32 animate-pulse rounded-[3px] bg-background" />}
         {p && (
           <>
             {p.notes.length > 0 && (
               <div data-play-notes className="mb-3 rounded-[4px] bg-background p-3">
                 {p.notes.map((n) => (
-                  <p key={n} className="text-[14px] leading-snug [&+&]:mt-1.5">
+                  <p key={n} className="text-body-small leading-snug [&+&]:mt-1.5">
                     {n}
                   </p>
                 ))}
               </div>
             )}
             {p.ties && (
-              <small className="mb-2 block text-[13px] text-muted-foreground">
+              <small className="mb-2 block text-detail text-muted-foreground">
                 Each week about {Math.round(p.ties.tied)} of {Math.round(p.ties.people)} people share a total with someone.
               </small>
             )}
             {p.moments.length > 0 && (
-              <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.06em] text-muted-foreground">
+              <div className="flex items-center gap-2 text-badge font-bold uppercase tracking-[0.06em] text-muted-foreground">
                 <span className="min-w-0 flex-1">Moment</span>
                 <span className="w-10 text-right">Times</span>
                 <span className="w-12 text-right">Points</span>
@@ -1498,14 +1498,14 @@ function PlaySheet({ id, onClose }: { id: string; onClose: () => void }) {
               </div>
             )}
             {p.moments.map((m) => (
-              <div key={m.id} data-play-moment={m.id} className="flex min-h-9 items-center gap-2 border-t border-border py-1 text-[14px]">
+              <div key={m.id} data-play-moment={m.id} className="flex min-h-9 items-center gap-2 border-t border-border py-1 text-body-small">
                 <span className="min-w-0 flex-1 truncate">{m.label}</span>
                 <span className="type-num w-10 text-right text-muted-foreground">{m.times}</span>
                 <b className="type-num w-12 text-right">{m.points}</b>
                 <span className="type-num w-10 text-right text-muted-foreground">{Math.round(m.share * 100)}%</span>
               </div>
             ))}
-            <small className="mt-3 block text-[13px] leading-snug text-muted-foreground">What happened never moves a value in play. What stands out here is for next season&apos;s starting point, by hand.</small>
+            <small className="mt-3 block text-detail leading-snug text-muted-foreground">What happened never moves a value in play. What stands out here is for next season&apos;s starting point, by hand.</small>
           </>
         )}
       </div>

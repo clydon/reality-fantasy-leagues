@@ -13,8 +13,8 @@ import { useChangeToast } from "./parts";
 // saved), and the TV listing (linked: its times and dates, Find another listing, Unlink it; searched: TVmaze, what it fills,
 // Use this listing). Server: src/lib/server/desk-schedule.ts.
 
-const NOTE = "mt-3 text-[13px] leading-snug text-muted-foreground";
-const LINK = "inline-flex min-h-11 items-center text-[14px] font-bold underline decoration-input underline-offset-[3px]";
+const NOTE = "mt-3 text-detail leading-snug text-muted-foreground";
+const LINK = "inline-flex min-h-11 items-center text-body-small font-bold underline decoration-input underline-offset-[3px]";
 const INPUT = "h-12 w-full rounded-[4px] bg-background px-3 text-base outline-1 -outline-offset-1 outline-input [color-scheme:dark] focus:outline-2 focus:outline-chyron";
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 type Icon = ComponentType<{ className?: string; "aria-hidden"?: boolean }>;
@@ -54,7 +54,7 @@ function Points({ items, data }: { items: [Icon, string][]; data?: string }) {
   return (
     <ul data-points={data} className="my-3.5 flex flex-col gap-2.5">
       {items.map(([I, t]) => (
-        <li key={t} className="flex items-start gap-2.5 text-[14px] leading-normal text-muted-foreground">
+        <li key={t} className="flex items-start gap-2.5 text-body-small leading-normal text-muted-foreground">
           <I className="mt-px size-[18px] flex-none text-foreground" aria-hidden />
           <span>{t}</span>
         </li>
@@ -66,8 +66,8 @@ function Points({ items, data }: { items: [Icon, string][]; data?: string }) {
 function Warn({ title, line, data }: { title: string; line: string; data: string }) {
   return (
     <div data-warn={data} className="mt-2.5 rounded-[3px] bg-card px-3.5 py-3 shadow-[inset_0_0_0_1.5px_var(--color-chyron)]">
-      <b className="block text-[15px]">{title}</b>
-      <small className="mt-1 block text-[13px] leading-snug text-muted-foreground">{line}</small>
+      <b className="block text-row">{title}</b>
+      <small className="mt-1 block text-detail leading-snug text-muted-foreground">{line}</small>
     </div>
   );
 }
@@ -76,7 +76,7 @@ function SubHead({ title, aside }: { title: string; aside?: ReactNode }) {
   return (
     <div className="mb-1 mt-5 flex items-baseline justify-between gap-3">
       <h3 className="type-caption text-[18px] text-muted-foreground">{title}</h3>
-      {aside != null && <span className="text-[13px] text-muted-foreground">{aside}</span>}
+      {aside != null && <span className="text-detail text-muted-foreground">{aside}</span>}
     </div>
   );
 }
@@ -127,23 +127,23 @@ export function WhenSheet({ open, onClose, s }: { open: boolean; onClose: () => 
             aria-checked={f.how === k}
             data-when-how={k}
             onClick={() => set({ how: k })}
-            className={`h-11 flex-1 rounded-[2px] text-[14px] font-bold ${f.how === k ? "bg-foreground text-background" : "text-muted-foreground"}`}
+            className={`h-11 flex-1 rounded-[2px] text-body-small font-bold ${f.how === k ? "bg-foreground text-background" : "text-muted-foreground"}`}
           >
             {t}
           </button>
         ))}
       </div>
       <label className="mt-3.5 block">
-        <span className="mb-1.5 block text-[13px] font-bold text-muted-foreground">{drop ? "Every episode drops on" : "First episode"}</span>
+        <span className="mb-1.5 block text-detail font-bold text-muted-foreground">{drop ? "Every episode drops on" : "First episode"}</span>
         <input data-when-premiere type="date" value={f.premiere} onChange={(e) => set({ premiere: e.target.value })} className={INPUT} />
       </label>
       <div className="mt-3.5 grid grid-cols-2 gap-2.5">
         <label className="block">
-          <span className="mb-1.5 block text-[13px] font-bold text-muted-foreground">At</span>
+          <span className="mb-1.5 block text-detail font-bold text-muted-foreground">At</span>
           <input data-when-time type="time" value={f.time} onChange={(e) => e.target.value && set({ time: e.target.value })} className={INPUT} />
         </label>
         <label className="block">
-          <span className="mb-1.5 block text-[13px] font-bold text-muted-foreground">Time zone</span>
+          <span className="mb-1.5 block text-detail font-bold text-muted-foreground">Time zone</span>
           <select data-when-tz value={f.tz} onChange={(e) => set({ tz: e.target.value })} className={INPUT}>
             {s.zones.map(([v, l]) => (
               <option key={v} value={v}>
@@ -153,7 +153,7 @@ export function WhenSheet({ open, onClose, s }: { open: boolean; onClose: () => 
           </select>
         </label>
       </div>
-      <p data-when-summary className="mt-3.5 rounded-[3px] bg-background px-3.5 py-3 text-[14px] leading-normal">
+      <p data-when-summary className="mt-3.5 rounded-[3px] bg-background px-3.5 py-3 text-body-small leading-normal">
         {!f.premiere ? (drop ? "Pick the day they drop." : "Pick the day the first episode aired, or airs.") : (plan.error ?? p?.summary ?? " ")}
       </p>
       {f.premiere && p && !plan.error && (
@@ -169,8 +169,8 @@ export function WhenSheet({ open, onClose, s }: { open: boolean; onClose: () => 
                 <div key={r.number} data-when-move={r.number} className="flex min-h-[62px] items-center gap-3 border-t border-border">
                   <span className="type-num grid size-10 flex-none place-items-center rounded-[3px] bg-secondary text-[20px]">{r.number}</span>
                   <span className="min-w-0 flex-1">
-                    <b className="block text-[15px] font-semibold">{r.title}</b>
-                    <small className="mt-[3px] flex flex-wrap items-center gap-[5px] text-[14px] text-muted-foreground">
+                    <b className="block text-row font-semibold">{r.title}</b>
+                    <small className="mt-[3px] flex flex-wrap items-center gap-[5px] text-body-small text-muted-foreground">
                       {r.from && (
                         <>
                           <s className="decoration-[1.5px]">{r.from}</s>
@@ -188,7 +188,7 @@ export function WhenSheet({ open, onClose, s }: { open: boolean; onClose: () => 
                 </p>
               )}
               {p.more > 0 && (
-                <p data-when-more className="border-t border-border pb-0.5 pt-2.5 text-[13px] text-muted-foreground">
+                <p data-when-more className="border-t border-border pb-0.5 pt-2.5 text-detail text-muted-foreground">
                   and {p.more} more, the same way
                 </p>
               )}
@@ -250,8 +250,8 @@ export function CountSheet({ open, onClose, s }: { open: boolean; onClose: () =>
     <Sheet open={open} onOpenChange={(o) => !o && shut()} title="Episodes" subtitle={s.name}>
       <div className="flex min-h-16 items-center gap-3">
         <span className="min-w-0 flex-1">
-          <b className="block text-[16px]">How many</b>
-          <small data-count-finale className="mt-0.5 block text-[13px] leading-snug text-muted-foreground">
+          <b className="block text-body">How many</b>
+          <small data-count-finale className="mt-0.5 block text-detail leading-snug text-muted-foreground">
             {p?.finale ?? " "}
           </small>
         </span>
@@ -278,7 +278,7 @@ export function CountSheet({ open, onClose, s }: { open: boolean; onClose: () =>
               <SubHead title="What's cleared" />
               <ul data-count-cleared className="mt-0.5 flex flex-col gap-2 rounded-[3px] bg-background px-3.5 py-3">
                 {p.cleared.map((l) => (
-                  <li key={l} className="relative pl-4 text-[15px] leading-normal before:absolute before:left-0 before:top-[.6em] before:size-1.5 before:rounded-[1px] before:bg-live">
+                  <li key={l} className="relative pl-4 text-row leading-normal before:absolute before:left-0 before:top-[.6em] before:size-1.5 before:rounded-[1px] before:bg-live">
                     {l}
                   </li>
                 ))}
@@ -322,7 +322,7 @@ export function ListingSheet({ open, onClose, s, search, onByHand }: { open: boo
           </span>
           <span className="min-w-0 flex-1">
             <b className="block text-[17px]">{l.name}</b>
-            <small className="mt-0.5 block text-[13px] text-muted-foreground">{l.network ? `${l.network} · on TVmaze` : "On TVmaze"}</small>
+            <small className="mt-0.5 block text-detail text-muted-foreground">{l.network ? `${l.network} · on TVmaze` : "On TVmaze"}</small>
           </span>
         </div>
         <Points
@@ -397,7 +397,7 @@ function FindListing({ s, onDone, onByHand, save }: { s: DeskSetup; onDone: () =
         {term.length >= 2 && found.data && !hits.length && (
           <div data-listing-empty className="flex flex-col items-center gap-2 rounded-[4px] bg-background px-4 py-7 text-center">
             <b className="type-caption text-[22px]">{found.data.unavailable ? "TV listings aren't answering" : `Nothing in the listings for "${term}"`}</b>
-            <small className="max-w-[290px] text-[14px] leading-snug text-muted-foreground">
+            <small className="max-w-[290px] text-body-small leading-snug text-muted-foreground">
               {found.data.unavailable ? "Try again in a minute, or set its times by hand." : "Some shows aren't in TVmaze. Set its times by hand instead."}
             </small>
             <button type="button" data-listing-hand onClick={onByHand} className={LINK}>
@@ -417,15 +417,15 @@ function FindListing({ s, onDone, onByHand, save }: { s: DeskSetup; onDone: () =
               onClick={() => (h.off ? toast.quiet(h.off) : setPick(h.tvmazeId))}
               className={`nd-press rounded-[3px] p-3.5 text-left ${on ? "bg-foreground text-background outline-2 -outline-offset-2 outline-chyron" : "bg-background"} ${h.off ? "text-muted-foreground opacity-70" : ""}`}
             >
-              <b className="block text-[16px]">
+              <b className="block text-body">
                 {h.name}
                 {h.network && (
-                  <i className={`type-caption ml-1.5 inline-block rounded-[2px] px-1.5 pb-0.5 pt-[3px] align-[2px] text-[11px] not-italic leading-none tracking-[0.06em] ${on ? "bg-background text-foreground" : "bg-secondary"}`}>
+                  <i className={`type-caption ml-1.5 inline-block rounded-[2px] px-1.5 pb-0.5 pt-[3px] align-[2px] text-badge not-italic leading-none tracking-[0.06em] ${on ? "bg-background text-foreground" : "bg-secondary"}`}>
                     {h.network}
                   </i>
                 )}
               </b>
-              <small className={`text-[13px] leading-snug ${on ? "text-background/80" : "text-muted-foreground"}`}>{h.line}</small>
+              <small className={`text-detail leading-snug ${on ? "text-background/80" : "text-muted-foreground"}`}>{h.line}</small>
             </button>
           );
         })}

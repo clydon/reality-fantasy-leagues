@@ -42,9 +42,9 @@ const STATUS_WORD = { upcoming: "Upcoming", airing: "Airing", completed: "Ended"
 type Status = keyof typeof STATUS_WORD;
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-const TAG = "type-caption ml-1.5 inline-block rounded-[2px] px-1.5 pb-0.5 pt-[3px] align-[2px] text-[11px] not-italic leading-none tracking-[0.06em]";
-const NOTE = "mt-2.5 text-[13px] leading-snug text-muted-foreground";
-const LINK = "inline-flex min-h-11 items-center text-[14px] font-bold underline decoration-input underline-offset-[3px]";
+const TAG = "type-caption ml-1.5 inline-block rounded-[2px] px-1.5 pb-0.5 pt-[3px] align-[2px] text-badge not-italic leading-none tracking-[0.06em]";
+const NOTE = "mt-2.5 text-detail leading-snug text-muted-foreground";
+const LINK = "inline-flex min-h-11 items-center text-body-small font-bold underline decoration-input underline-offset-[3px]";
 const seasonWord = (kind: string | null, n: number) => (kind === "sport" ? `${n} season` : `Season ${n}`);
 
 /** A show's art in a row or the lower third: its poster, else a TV in a square. */
@@ -126,11 +126,11 @@ export function ShowListRow({ x, found }: { x: ShowRow; found?: boolean }) {
       <NavLink href={paths.deskItem("show", x.id)} data-desk-item={found ? "show" : undefined} className="nd-press flex min-h-[66px] min-w-0 flex-1 items-center gap-3 py-2.5">
         <ArtLead url={x.art} />
         <span className="min-w-0 flex-1">
-          <b className="line-clamp-2 block text-[16px] font-semibold leading-snug [overflow-wrap:anywhere]">
+          <b className="line-clamp-2 block text-body font-semibold leading-snug [overflow-wrap:anywhere]">
             {x.name}
             {tag && <i className={`${TAG} ${tag[1]}`}>{tag[0]}</i>}
           </b>
-          <small className="mt-[3px] line-clamp-2 block text-[13px] leading-snug text-muted-foreground">{lineOf(x, found)}</small>
+          <small className="mt-[3px] line-clamp-2 block text-detail leading-snug text-muted-foreground">{lineOf(x, found)}</small>
         </span>
       </NavLink>
       {x.archived && (
@@ -197,16 +197,16 @@ export function ShowsPage() {
               data-shows-filter={k}
               aria-pressed={f === k}
               onClick={() => setF(k)}
-              className={`inline-flex h-11 items-center gap-1.5 rounded-[2px] px-3.5 text-[15px] font-semibold transition-colors ${f === k ? "bg-foreground text-background" : "bg-secondary"}`}
+              className={`inline-flex h-11 items-center gap-1.5 rounded-[2px] px-3.5 text-row font-semibold transition-colors ${f === k ? "bg-foreground text-background" : "bg-secondary"}`}
             >
               {label}
-              <span className={`type-num text-[15px] ${f === k ? "" : "text-muted-foreground"}`}>{counts ? counts[k] : ""}</span>
+              <span className={`type-num text-row ${f === k ? "" : "text-muted-foreground"}`}>{counts ? counts[k] : ""}</span>
             </button>
           ))}
         </div>
-        <div className="mt-1 flex min-h-11 items-center justify-between text-[13px] text-muted-foreground">
+        <div className="mt-1 flex min-h-11 items-center justify-between text-detail text-muted-foreground">
           <span data-shows-count>{list.data ? plural(total, "show") : ""}</span>
-          <label className="relative flex h-11 cursor-pointer items-center gap-1.5 rounded-[3px] pl-2 text-[14px] font-bold text-foreground focus-within:outline-3 focus-within:outline-chyron">
+          <label className="relative flex h-11 cursor-pointer items-center gap-1.5 rounded-[3px] pl-2 text-body-small font-bold text-foreground focus-within:outline-3 focus-within:outline-chyron">
             <ArrowDownUp className="size-4 text-muted-foreground" aria-hidden />
             {SORTS.find(([k]) => k === sort)?.[1]}
             <select data-shows-sort aria-label="Sort" value={sort} onChange={(e) => setSort(e.target.value as ShowSort)} className="absolute inset-0 w-full cursor-pointer text-base opacity-0">
@@ -232,7 +232,7 @@ export function ShowsPage() {
               <>
                 <b className="type-caption text-[22px]">Nothing matches &ldquo;{term}&rdquo;</b>
                 {f !== "all" && (
-                  <button type="button" data-shows-all onClick={() => setF("all")} className="text-[14px] font-bold underline decoration-input underline-offset-[3px]">
+                  <button type="button" data-shows-all onClick={() => setF("all")} className="text-body-small font-bold underline decoration-input underline-offset-[3px]">
                     Search all shows
                   </button>
                 )}
@@ -248,7 +248,7 @@ export function ShowsPage() {
             data-shows-more
             disabled={list.isFetchingNextPage}
             onClick={() => list.fetchNextPage()}
-            className="nd-press mt-3.5 flex h-12 w-full items-center justify-center gap-1.5 rounded-[3px] bg-card text-[14px] font-bold outline-1 -outline-offset-1 outline-input"
+            className="nd-press mt-3.5 flex h-12 w-full items-center justify-center gap-1.5 rounded-[3px] bg-card text-body-small font-bold outline-1 -outline-offset-1 outline-input"
           >
             Show {Math.min(25, left)} more <span className="font-normal text-muted-foreground">· {left} left</span>
           </button>
@@ -326,7 +326,7 @@ export function ShowPage({ id }: { id: string }) {
         <section className="mt-5 px-4">
           <div data-show-archived className="rounded-[4px] p-3.5 outline-1 -outline-offset-1 outline-input">
             <b className="block text-[17px]">Archived</b>
-            <small className="mt-1 block text-[14px] leading-snug text-muted-foreground">
+            <small className="mt-1 block text-body-small leading-snug text-muted-foreground">
               Out of everyone&apos;s search, Add a show and the TV listings since {dateOf(s.archivedAt ?? new Date().toISOString())}. Anyone following it keeps it
               {playing ? `, and its ${plural(playing, "game")} ${playing === 1 ? "plays" : "play"} on` : ""}. While it&apos;s archived, adding &ldquo;{s.name}&rdquo; by name makes a new show.
             </small>
@@ -343,7 +343,7 @@ export function ShowPage({ id }: { id: string }) {
           <section className="mt-5 px-4">
             <div data-show-review className="rounded-[4px] p-3.5 outline-1 -outline-offset-1 outline-input">
               <b className="block text-[17px]">Added by name: not in the TV listings</b>
-              <small className="mt-1 block text-[14px] leading-snug text-muted-foreground">
+              <small className="mt-1 block text-body-small leading-snug text-muted-foreground">
                 It&apos;s in everyone&apos;s search with no schedule. Keep it if it&apos;s a real show; archive it if it isn&apos;t (anyone following it keeps it).
               </small>
               <div className="mt-3 flex gap-2">
@@ -430,7 +430,7 @@ const ADD_STATUS: [Status, string][] = [
 
 /** One thing that comes with it (the mock's .dk-pts). */
 const Point = ({ icon: Icon, children }: { icon: typeof Check; children: ReactNode }) => (
-  <li className="flex gap-2.5 text-[15px] leading-snug text-muted-foreground">
+  <li className="flex gap-2.5 text-row leading-snug text-muted-foreground">
     <Icon className="mt-0.5 size-[18px] flex-none text-foreground" aria-hidden />
     <span>{children}</span>
   </li>
@@ -494,7 +494,7 @@ function AddSeasonSheet({ open, onClose, s }: { open: boolean; onClose: () => vo
       <div data-add-season className="flex items-center gap-3">
         <span className="min-w-0 flex-1">
           <b className="block text-[17px]">{sport ? "Year" : "Season"}</b>
-          <small data-add-season-line className={`block text-[14px] leading-snug ${dup ? "font-bold text-live" : "text-muted-foreground"}`}>
+          <small data-add-season-line className={`block text-body-small leading-snug ${dup ? "font-bold text-live" : "text-muted-foreground"}`}>
             {dup ? `${word} is here already` : n === top + 1 ? "The next one" : n > top ? "Later than the next one" : "An earlier one"}
           </small>
         </span>
@@ -509,7 +509,7 @@ function AddSeasonSheet({ open, onClose, s }: { open: boolean; onClose: () => vo
         </button>
       </div>
       <div className="mt-5">
-        <span className="mb-1.5 block text-[13px] font-bold text-muted-foreground">Status</span>
+        <span className="mb-1.5 block text-detail font-bold text-muted-foreground">Status</span>
         <div role="radiogroup" aria-label="Status" className="grid grid-cols-3 gap-1 rounded-[4px] p-1 outline-1 -outline-offset-1 outline-input">
           {ADD_STATUS.map(([k]) => (
             <button
@@ -519,13 +519,13 @@ function AddSeasonSheet({ open, onClose, s }: { open: boolean; onClose: () => vo
               aria-checked={status === k}
               data-add-status={k}
               onClick={() => setStatus(k)}
-              className={`h-11 rounded-[3px] text-[15px] font-bold transition-colors ${status === k ? "bg-foreground text-background" : "text-muted-foreground"}`}
+              className={`h-11 rounded-[3px] text-row font-bold transition-colors ${status === k ? "bg-foreground text-background" : "text-muted-foreground"}`}
             >
               {STATUS_WORD[k]}
             </button>
           ))}
         </div>
-        <small data-add-status-line className="mt-1.5 block text-[13px] leading-snug text-muted-foreground">
+        <small data-add-status-line className="mt-1.5 block text-detail leading-snug text-muted-foreground">
           {ADD_STATUS.find(([k]) => k === status)?.[1]}
         </small>
       </div>
@@ -544,7 +544,7 @@ function AddSeasonSheet({ open, onClose, s }: { open: boolean; onClose: () => vo
         <Point icon={Check}>Results from sources that agree, like every season.</Point>
       </ul>
       {error && (
-        <p role="alert" className="mt-3 text-[14px] text-live">
+        <p role="alert" className="mt-3 text-body-small text-live">
           {error}
         </p>
       )}
@@ -589,7 +589,7 @@ function WordsSheet({ open, onClose, s, change }: { open: boolean; onClose: () =
       <div className="mt-3.5">
         <Field data="word-episode" label="Each episode is a" value={w.episode} maxLength={40} onChange={set("episode")} />
       </div>
-      <p data-words-sample className="mt-3.5 rounded-[3px] bg-background p-3 text-[16px] leading-snug">
+      <p data-words-sample className="mt-3.5 rounded-[3px] bg-background p-3 text-body leading-snug">
         {sample}
       </p>
       <p className={NOTE}>Used everywhere in the app, and each season&apos;s rulebook takes them too: its How it works, stats and research questions.</p>
@@ -692,12 +692,12 @@ export function ShowDeleteRow({ s }: { s: DeskShow }) {
               <Archive className="size-[18px]" aria-hidden />
               Archive it instead
             </Btn>
-            <p className="mt-1.5 text-center text-[13px] leading-snug text-muted-foreground">Out of everyone&apos;s search; its games play on, and anyone following it keeps it.</p>
+            <p className="mt-1.5 text-center text-detail leading-snug text-muted-foreground">Out of everyone&apos;s search; its games play on, and anyone following it keeps it.</p>
           </>
         )}
         <div className="mb-1 mt-5 flex items-baseline justify-between">
           <h3 className="type-caption text-[17px] tracking-[0.04em] text-muted-foreground">In the way</h3>
-          <span className="text-[13px] text-muted-foreground">{plural(d.games, "game")}</span>
+          <span className="text-detail text-muted-foreground">{plural(d.games, "game")}</span>
         </div>
         <div data-show-blockers className="border-b border-border">
           {/* A game alone, or the games of a season that's gone (no season page to list them: the user, 2026-11-01, World
@@ -816,14 +816,14 @@ export function SitesPage({ id }: { id: string }) {
       <ShowThird s={s} tag="Research" detail={sites.own ? `${plural(sites.list.length, "site")}, its own` : "Our usual sites"} />
       <Facts>The sites our bot&apos;s research looks at first, for every season of {s.name}, and the copy-and-paste brief too.</Facts>
       <Section title="Research sites" aside={sites.own ? plural(sites.list.length, "site") : "Our usual"}>
-        <p className="-mt-1 mb-2 text-[13px] leading-snug text-muted-foreground">Research asks the AI to look here first, for every season.</p>
+        <p className="-mt-1 mb-2 text-detail leading-snug text-muted-foreground">Research asks the AI to look here first, for every season.</p>
         <div data-sites className="border-b border-border">
           {sites.list.map((x) => (
             <div key={x.host} data-site={x.host} className="flex min-h-[62px] items-center gap-3 border-t border-border py-2.5 first:border-t-0">
               <IconLead icon={Globe} />
               <span className="min-w-0 flex-1">
-                <b className="block truncate text-[16px] font-semibold leading-snug">{x.host}</b>
-                <small className="mt-0.5 block text-[13px] leading-snug text-muted-foreground">{words[x.from]}</small>
+                <b className="block truncate text-body font-semibold leading-snug">{x.host}</b>
+                <small className="mt-0.5 block text-detail leading-snug text-muted-foreground">{words[x.from]}</small>
               </span>
               <button
                 type="button"

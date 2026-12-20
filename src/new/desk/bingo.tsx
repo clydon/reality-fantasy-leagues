@@ -31,7 +31,7 @@ const TIERS: [Tier, string][] = [
   ["maybe", "Maybe"],
   ["longshot", "Long shot"],
 ];
-const NOTE = "mt-3 text-[13px] leading-snug text-muted-foreground";
+const NOTE = "mt-3 text-detail leading-snug text-muted-foreground";
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const bankOf = (raw: string | null): Bank | null => (raw === "season" ? "season" : raw && /^[1-9][0-9]{0,3}$/.test(raw) ? Number(raw) : null);
 /** "Episode 6", "the season". */
@@ -113,14 +113,14 @@ export function BingoPage({ id }: { id: string }) {
           {d.bank ? (
             <BankPanel bank={d.bank} aired={d.panel.aired} onSquare={(s) => setSheet({ k: "square", id: s.id })} onWrite={() => setSheet({ k: "now" })} onPaste={() => setSheet({ k: "paste" })} />
           ) : d.panel.aired ? (
-            <p data-bank-none className="mt-1 rounded-[4px] bg-card p-3.5 text-[14px] leading-snug text-muted-foreground">
+            <p data-bank-none className="mt-1 rounded-[4px] bg-card p-3.5 text-body-small leading-snug text-muted-foreground">
               {d.panel.empty?.line}
             </p>
           ) : (
             <>
               <div data-bank-empty className="mt-1 rounded-[4px] bg-card p-3.5">
                 <b className="type-caption block text-[18px]">{d.panel.empty?.title}</b>
-                <small className="mt-1 block text-[14px] leading-snug text-muted-foreground">{d.panel.empty?.line}</small>
+                <small className="mt-1 block text-body-small leading-snug text-muted-foreground">{d.panel.empty?.line}</small>
               </div>
               <WriteOrPaste write="Write them now" onWrite={() => setSheet({ k: "now" })} onPaste={() => setSheet({ k: "paste" })} />
             </>
@@ -172,7 +172,7 @@ function SubHead({ title, aside }: { title: string; aside?: string }) {
   return (
     <div className="mb-2 mt-5 flex items-baseline justify-between gap-3">
       <h2 className="type-caption text-[18px] tracking-[0.04em] text-muted-foreground">{title}</h2>
-      {aside != null && <span className="text-right text-[13px] text-muted-foreground">{aside}</span>}
+      {aside != null && <span className="text-right text-detail text-muted-foreground">{aside}</span>}
     </div>
   );
 }
@@ -197,12 +197,12 @@ function Strip({ strip, sel, onPick }: { strip: DeskBingo["strip"]; sel: Bank; o
             aria-selected={chosen}
             data-bank-chip={String(x.bank)}
             onClick={() => onPick(x.bank)}
-            className={`nd-press inline-flex h-11 flex-none snap-start items-center gap-2 whitespace-nowrap rounded-[2px] px-3.5 text-[15px] font-semibold ${
+            className={`nd-press inline-flex h-11 flex-none snap-start items-center gap-2 whitespace-nowrap rounded-[2px] px-3.5 text-row font-semibold ${
               chosen ? "bg-foreground text-background" : has ? "bg-secondary" : "text-muted-foreground outline-1 -outline-offset-1 outline-input"
             }`}
           >
             {x.bank === "season" ? "The season's" : `Ep ${x.bank}`}
-            {has && <span className={`type-num text-[16px] ${chosen ? "" : "text-muted-foreground"}`}>{x.squares}</span>}
+            {has && <span className={`type-num text-body ${chosen ? "" : "text-muted-foreground"}`}>{x.squares}</span>}
           </button>
         );
       })}
@@ -246,9 +246,9 @@ function BankPanel({ bank, aired, onSquare, onWrite, onPaste }: { bank: DeskBing
         onClick={() => onSquare(s)}
         className={`nd-press flex min-h-[66px] flex-col items-start justify-between gap-2 rounded-[3px] px-3 py-[11px] text-left outline-1 -outline-offset-1 ${s.state === "live" ? "bg-card outline-input" : "outline-border"}`}
       >
-        <span className={`text-[14px] font-semibold leading-[1.35] ${s.state === "live" ? "" : "text-muted-foreground"}`}>{s.label}</span>
+        <span className={`text-body-small font-semibold leading-[1.35] ${s.state === "live" ? "" : "text-muted-foreground"}`}>{s.label}</span>
         {t && (
-          <i className={`type-caption rounded-[2px] px-1.5 pb-0.5 pt-[3px] text-[11px] not-italic leading-none tracking-[0.06em] outline-1 -outline-offset-1 ${t.strong ? "outline-foreground" : "text-muted-foreground outline-input"}`}>
+          <i className={`type-caption rounded-[2px] px-1.5 pb-0.5 pt-[3px] text-badge not-italic leading-none tracking-[0.06em] outline-1 -outline-offset-1 ${t.strong ? "outline-foreground" : "text-muted-foreground outline-input"}`}>
             {t.text}
           </i>
         )}
@@ -257,7 +257,7 @@ function BankPanel({ bank, aired, onSquare, onWrite, onPaste }: { bank: DeskBing
   };
   return (
     <div data-bank>
-      <p data-bank-line className="-mt-0.5 text-[13px] leading-[1.55] text-muted-foreground">
+      <p data-bank-line className="-mt-0.5 text-detail leading-[1.55] text-muted-foreground">
         {bank.by} · {bank.at}
         <br />
         {bank.check}
@@ -313,7 +313,7 @@ function SquareSheet({ sq, bank, title, onClose, done, id }: { sq: BankSquare | 
         <div className="type-caption mb-1 mt-0.5 rounded-[3px] bg-plate px-[18px] py-6 text-center text-[27px] leading-[1.05] text-plate-foreground shadow-plate [text-wrap:balance]">{sq.label}</div>
         <ul data-points className="mt-3 flex flex-col gap-3">
           {points.map(([Icon, t], k) => (
-            <li key={k} className="flex gap-3 text-[15px] leading-snug">
+            <li key={k} className="flex gap-3 text-row leading-snug">
               <Icon className="mt-0.5 size-5 flex-none" aria-hidden />
               <span>{t}</span>
             </li>
@@ -328,7 +328,7 @@ function SquareSheet({ sq, bank, title, onClose, done, id }: { sq: BankSquare | 
                   <Avatar id={f.id} name={f.name} size={32} />
                   <span className="min-w-0 flex-1">
                     <b className="block text-[14.5px] font-semibold">{f.name}</b>
-                    <small className="block text-[13px] text-muted-foreground">
+                    <small className="block text-detail text-muted-foreground">
                       Flagged {agoOf(f.at)}
                       {f.overruled ? " · overruled" : ""}
                     </small>

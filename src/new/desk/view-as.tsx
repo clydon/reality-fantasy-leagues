@@ -52,8 +52,8 @@ export function ViewAsButton() {
               className="nd-press flex min-h-[64px] items-center gap-3 rounded-[3px] bg-background px-3.5 py-2.5 text-left disabled:opacity-55"
             >
               <span className="min-w-0 flex-1">
-                <b className="block text-[16px]">{title}</b>
-                <small className="block text-[13px] leading-snug text-muted-foreground">{line}</small>
+                <b className="block text-body">{title}</b>
+                <small className="block text-detail leading-snug text-muted-foreground">{line}</small>
               </span>
               <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
             </button>
@@ -83,8 +83,8 @@ export function BackToAdminRow({ as }: { as: ViewAs }) {
         <Eye className="size-[18px]" aria-hidden />
       </span>
       <span className="min-w-0 flex-1">
-        <b className="block text-[15px]">Admin</b>
-        <small className="block text-[13px] text-muted-foreground">Viewing as a {as}: back to you</small>
+        <b className="block text-row">Admin</b>
+        <small className="block text-detail text-muted-foreground">Viewing as a {as}: back to you</small>
       </span>
       <ChevronRight className="size-5 text-muted-foreground" aria-hidden />
     </button>

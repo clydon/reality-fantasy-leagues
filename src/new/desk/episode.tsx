@@ -25,8 +25,8 @@ import { ResultsCheck } from "./results-check";
 // it adds said first) and Ask our bot (Research's Run now), Trivia (Take it out, or Write trivia now), Bingo (a row to
 // the season's bank on its squares, part 4c), History, and Clear its results last. Server: src/lib/server/desk-episode.ts.
 
-const NOTE = "mt-3 text-[13px] leading-snug text-muted-foreground";
-const LINK = "inline-flex min-h-11 items-center text-[14px] font-bold underline decoration-input underline-offset-[3px]";
+const NOTE = "mt-3 text-detail leading-snug text-muted-foreground";
+const LINK = "inline-flex min-h-11 items-center text-body-small font-bold underline decoration-input underline-offset-[3px]";
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 /** "all 15 games", "its one game", or with none playing it, "every game". */
 const allGames = (g: number) => (g > 1 ? `all ${g} games` : g ? "its one game" : "every game");
@@ -120,8 +120,8 @@ export function EpisodePage({ id, n }: { id: string; n: number }) {
       ) : (
         <Section>
           <div data-not-aired className="rounded-[4px] bg-card p-3.5">
-            <b className="block text-[16px]">Hasn&apos;t aired</b>
-            <small className="mt-0.5 block text-[14px] leading-snug text-muted-foreground">
+            <b className="block text-body">Hasn&apos;t aired</b>
+            <small className="mt-0.5 block text-body-small leading-snug text-muted-foreground">
               Results come in after it ends{e.endsAt ? ` at ${e.endsAt}` : ""}: couches&apos; answers, and whatever our bot&apos;s schedule asks.
               {e.finalAt ? ` Players get who went home then, and their final results ${e.finalAt.when}.` : ""}
             </small>
@@ -133,14 +133,14 @@ export function EpisodePage({ id, n }: { id: string; n: number }) {
         <Section title="Results">
           <ResultsCheck path={path} e={e} hide={hide} onShowNames={() => setHide(false)} after={after} />
           {e.finalAt && (
-            <p data-final-at className="pb-2 text-[13px] leading-snug text-muted-foreground">
+            <p data-final-at className="pb-2 text-detail leading-snug text-muted-foreground">
               Players&apos; final results {e.finalAt.passed ? "were due" : "are due"} {e.finalAt.when}: their push, and &ldquo;Final results are in&rdquo;, with what&apos;s in by then.
             </p>
           )}
           <button type="button" role="switch" aria-checked={hide} data-hide-names={hide ? "on" : "off"} onClick={() => setHide(!hide)} className="nd-press flex min-h-[60px] w-full items-center gap-3 text-left">
             <span className="min-w-0 flex-1">
-              <b className="block text-[16px]">Hide names</b>
-              <small className="block text-[13px] leading-snug text-muted-foreground">
+              <b className="block text-body">Hide names</b>
+              <small className="block text-detail leading-snug text-muted-foreground">
                 {hide ? (e.seen ? "Counts only: accept without seeing who did what" : `On: you haven't seen Episode ${n} yet. Counts only`) : e.seen ? `You've seen Episode ${n}` : `Shown, though you haven't seen Episode ${n}`}
               </small>
             </span>
@@ -159,11 +159,11 @@ export function EpisodePage({ id, n }: { id: string; n: number }) {
             }
           />
           {!waiting.length ? (
-            <p className="rounded-[4px] bg-card p-3.5 text-[14px] text-muted-foreground">Nothing waiting.</p>
+            <p className="rounded-[4px] bg-card p-3.5 text-body-small text-muted-foreground">Nothing waiting.</p>
           ) : hide ? (
             <div data-waiting-count className="flex items-center gap-4 rounded-[4px] bg-card p-3.5">
               <b className="type-num text-[44px] leading-none">{waiting.length}</b>
-              <span className="text-[14px] leading-snug">
+              <span className="text-body-small leading-snug">
                 {[sure.length && `${sure.length} waiting for a second look`, waiting.length - sure.length && `${waiting.length - sure.length} not in the cast: say who, with names shown`]
                   .filter(Boolean)
                   .map((t) => (
@@ -188,7 +188,7 @@ export function EpisodePage({ id, n }: { id: string; n: number }) {
             <>
               <SubHead title="Disputed" aside={disputed.length} />
               {hide ? (
-                <p className="rounded-[4px] bg-card p-3.5 text-[14px] text-muted-foreground">{plural(disputed.length, "result")}: the sources split.</p>
+                <p className="rounded-[4px] bg-card p-3.5 text-body-small text-muted-foreground">{plural(disputed.length, "result")}: the sources split.</p>
               ) : (
                 <div data-disputed className="border-b border-border">
                   {disputed.map((f) => (
@@ -204,7 +204,7 @@ export function EpisodePage({ id, n }: { id: string; n: number }) {
           {e.holdingsCheck.length > 0 && !hide && (
             <>
               <SubHead title="Holdings check" aside={e.holdingsCheck.length} />
-              <ul data-holdings-check className="flex flex-col gap-2 rounded-[4px] bg-card p-3.5 text-[14px] leading-snug">
+              <ul data-holdings-check className="flex flex-col gap-2 rounded-[4px] bg-card p-3.5 text-body-small leading-snug">
                 {e.holdingsCheck.map((line) => (
                   <li key={line}>{line}</li>
                 ))}
@@ -218,7 +218,7 @@ export function EpisodePage({ id, n }: { id: string; n: number }) {
 
           <SubHead title="In every game" aside={plural(inGames.length, "result")} />
           {hide ? (
-            <p className="rounded-[4px] bg-card p-3.5 text-[14px] text-muted-foreground">
+            <p className="rounded-[4px] bg-card p-3.5 text-body-small text-muted-foreground">
               {plural(inGames.length, "result")} in every game on {e.season.name}, from {plural(e.answers.length, "answer")}.
             </p>
           ) : order.length ? (
@@ -228,7 +228,7 @@ export function EpisodePage({ id, n }: { id: string; n: number }) {
               ))}
             </div>
           ) : (
-            <p className="rounded-[4px] bg-card p-3.5 text-[14px] text-muted-foreground">Nothing yet.</p>
+            <p className="rounded-[4px] bg-card p-3.5 text-body-small text-muted-foreground">Nothing yet.</p>
           )}
           {gone.length > 0 && !hide && (
             <button type="button" data-gone onClick={() => setSheet({ k: "group", label: null })} className={`${LINK} mt-1`}>
@@ -237,8 +237,8 @@ export function EpisodePage({ id, n }: { id: string; n: number }) {
           )}
           {e.apart.length > 0 && (
             <div data-apart className="mt-4 rounded-[4px] bg-card p-3.5">
-              <b className="block text-[16px]">{e.apart.length === 1 ? "A game doesn't match" : `${e.apart.length} games don't match`}</b>
-              <ul className="mt-1 flex flex-col gap-0.5 text-[14px] leading-snug text-muted-foreground">
+              <b className="block text-body">{e.apart.length === 1 ? "A game doesn't match" : `${e.apart.length} games don't match`}</b>
+              <ul className="mt-1 flex flex-col gap-0.5 text-body-small leading-snug text-muted-foreground">
                 {e.apart.map((g) => (
                   <li key={g.leagueId} data-apart-game={g.name}>
                     {g.name}
@@ -278,7 +278,7 @@ export function EpisodePage({ id, n }: { id: string; n: number }) {
       {e.aired && (
         <Section title="Trivia" aside={e.trivia.length ? `${triviaIn} of ${e.trivia.length} asked` : undefined}>
           {e.trivia.length && hide ? (
-            <p data-trivia-count className="rounded-[4px] bg-card p-3.5 text-[14px] text-muted-foreground">
+            <p data-trivia-count className="rounded-[4px] bg-card p-3.5 text-body-small text-muted-foreground">
               {plural(e.trivia.length, "question")} written after it, {triviaIn} asked. Shown with names.
             </p>
           ) : e.trivia.length ? (
@@ -291,13 +291,13 @@ export function EpisodePage({ id, n }: { id: string; n: number }) {
                   lead={<IconLead icon={CircleHelp} />}
                   title={t.question}
                   line={t.out ? `Out: ${t.out}` : `${t.answer} · passed its check`}
-                  end={t.out ? <span className="type-caption rounded-[2px] bg-secondary px-1.5 py-0.5 text-[11px] tracking-[0.06em]">Out</span> : undefined}
+                  end={t.out ? <span className="type-caption rounded-[2px] bg-secondary px-1.5 py-0.5 text-badge tracking-[0.06em]">Out</span> : undefined}
                 />
               ))}
             </div>
           ) : (
             <>
-              <p data-trivia-none className="rounded-[4px] bg-card p-3.5 text-[14px] leading-snug text-muted-foreground">
+              <p data-trivia-none className="rounded-[4px] bg-card p-3.5 text-body-small leading-snug text-muted-foreground">
                 None written about it: {e.triviaOn ? "its trivia run comes a day before the next episode" : `trivia isn't in ${e.season.name}'s schedule`}. Its counted questions still play.
               </p>
               <button type="button" data-write-trivia onClick={() => setSheet({ k: "now", kind: "trivia" })} className={`${LINK} mt-1`}>
@@ -375,7 +375,7 @@ export function EpisodePage({ id, n }: { id: string; n: number }) {
         subtitle="This can't be undone"
         consequence=""
         body={
-          <ul data-clear className="flex list-disc flex-col gap-2 rounded-[3px] bg-background p-3 pl-7 text-[16px] leading-normal">
+          <ul data-clear className="flex list-disc flex-col gap-2 rounded-[3px] bg-background p-3 pl-7 text-body leading-normal">
             <li>
               Its {plural(e.answers.length, "answer")} and {plural(e.facts.length, "result")} go, the ones you accepted too.
             </li>
@@ -416,7 +416,7 @@ export function EpisodePage({ id, n }: { id: string; n: number }) {
         subtitle="This can't be undone"
         consequence=""
         body={
-          <ul data-match-sheet className="flex list-disc flex-col gap-2 rounded-[3px] bg-background p-3 pl-7 text-[16px] leading-normal">
+          <ul data-match-sheet className="flex list-disc flex-col gap-2 rounded-[3px] bg-background p-3 pl-7 text-body leading-normal">
             {e.apart.map((g) => (
               <li key={g.leagueId}>
                 <b>{g.name}</b>
@@ -464,7 +464,7 @@ function SubHead({ title, aside }: { title: string; aside?: ReactNode }) {
   return (
     <div className="mb-2 mt-6 flex items-baseline justify-between gap-3">
       <h3 className="type-caption text-[19px] tracking-[0.04em] text-muted-foreground">{title}</h3>
-      {aside != null && <span className="text-[13px] text-muted-foreground">{aside}</span>}
+      {aside != null && <span className="text-detail text-muted-foreground">{aside}</span>}
     </div>
   );
 }
@@ -481,13 +481,13 @@ function FactFace({ f, size = 40 }: { f: Pick<EpisodeFact, "photo" | "name" | "u
 
 /** A result waiting or disputed (the mock's rsQRow): its face, what and why, and ✕ ✓, Who? or Decide. */
 function QueueRow({ f, onOpen, onWho, onYes, onNo }: { f: EpisodeFact; onOpen: () => void; onWho?: () => void; onYes?: () => void; onNo?: () => void }) {
-  const act = "nd-press grid h-11 flex-none place-items-center rounded-[3px] bg-card px-3 text-[15px] font-bold outline-1 -outline-offset-1 outline-input";
+  const act = "nd-press grid h-11 flex-none place-items-center rounded-[3px] bg-card px-3 text-row font-bold outline-1 -outline-offset-1 outline-input";
   return (
     <div data-fact-row={f.id} data-fact-state={f.state} className="flex min-h-[74px] items-center gap-3 border-t border-border py-2.5">
       <FactFace f={f} />
       <button type="button" data-fact-open onClick={onOpen} className="min-w-0 flex-1 text-left">
-        <b className="block text-[16px] font-semibold leading-snug">{shown(f)}</b>
-        <small className="mt-0.5 block text-[13px] leading-snug text-muted-foreground">{f.why}</small>
+        <b className="block text-body font-semibold leading-snug">{shown(f)}</b>
+        <small className="mt-0.5 block text-detail leading-snug text-muted-foreground">{f.why}</small>
       </button>
       {f.state === "disputed" ? (
         <NavLink href={paths.deskItem("fact", f.id)} data-decide className={act}>
@@ -527,11 +527,11 @@ function GroupRow({ label, facts, onClick }: { label: string; facts: EpisodeFact
         ))}
       </span>
       <span className="min-w-0 flex-1">
-        <b className="block text-[16px] font-semibold leading-snug">
+        <b className="block text-body font-semibold leading-snug">
           {label}
-          {facts.length > 1 && <span className="type-num ml-1.5 text-[15px] text-muted-foreground">{facts.length}</span>}
+          {facts.length > 1 && <span className="type-num ml-1.5 text-row text-muted-foreground">{facts.length}</span>}
         </b>
-        <small className="mt-0.5 block text-[13px] leading-snug text-muted-foreground">
+        <small className="mt-0.5 block text-detail leading-snug text-muted-foreground">
           {who} · {canon ? `${canon.decidedBy ?? "an admin"} decided` : least >= 2 ? `${least} sources agree` : "1 source"}
         </small>
       </span>
@@ -570,8 +570,8 @@ export function MovesSheet({ open, onClose, title, subtitle, lines, cta, undoNot
               return (
                 <div key={i} data-move={l.change} className="flex min-h-12 items-center gap-2.5 rounded-[3px] bg-background p-2.5">
                   {l.swatch ? <span className="mx-2 h-7 w-3 flex-none rounded-[2px]" style={{ background: l.swatch }} aria-hidden /> : l.face ? <Face src={l.face.photo} name={l.face.name} className="size-7 flex-none rounded-[3px]" /> : Icon ? <Icon className="size-6 flex-none" aria-hidden /> : <span className="size-7 flex-none" />}
-                  <span className="min-w-0 flex-1 text-[15px] font-semibold leading-snug">{l.label}</span>
-                  <span className="text-right text-[13px] font-bold text-muted-foreground">{l.change}</span>
+                  <span className="min-w-0 flex-1 text-row font-semibold leading-snug">{l.label}</span>
+                  <span className="text-right text-detail font-bold text-muted-foreground">{l.change}</span>
                 </div>
               );
             })}
@@ -618,7 +618,7 @@ function FactSheet({
       <div data-fact-sheet={f.id}>
         <div className="flex items-center gap-3">
           {!hide && <FactFace f={f} size={56} />}
-          <b className="min-w-0 flex-1 text-[16px] leading-snug">{f.state === "live" ? `In ${allGames(e.games)} and the shared stats.` : `${f.why}.`}</b>
+          <b className="min-w-0 flex-1 text-body leading-snug">{f.state === "live" ? `In ${allGames(e.games)} and the shared stats.` : `${f.why}.`}</b>
         </div>
         <SubHead title="Says it happened" aside={says.length} />
         {says.length ? (
@@ -626,17 +626,17 @@ function FactSheet({
             <div key={a.id} className="flex min-h-12 items-center gap-3 border-t border-border py-2 first:border-t-0">
               <AnswerLead a={a} size={32} />
               <span className="min-w-0 flex-1">
-                <b className="block text-[15px] font-semibold">{a.title}</b>
-                <small className="block text-[13px] text-muted-foreground">{a.line.split(" · ").pop()}</small>
+                <b className="block text-row font-semibold">{a.title}</b>
+                <small className="block text-detail text-muted-foreground">{a.line.split(" · ").pop()}</small>
               </span>
             </div>
           ))
         ) : (
-          <p className="text-[14px] text-muted-foreground">No source now.</p>
+          <p className="text-body-small text-muted-foreground">No source now.</p>
         )}
         <div className="mt-4">
           {f.state === "disputed" ? (
-            <NavLink href={paths.deskItem("fact", f.id)} data-decide-it onClick={onClose} className="nd-press flex h-[52px] w-full items-center justify-center rounded-[3px] bg-card text-[15px] font-bold outline-1 -outline-offset-1 outline-input">
+            <NavLink href={paths.deskItem("fact", f.id)} data-decide-it onClick={onClose} className="nd-press flex h-[52px] w-full items-center justify-center rounded-[3px] bg-card text-row font-bold outline-1 -outline-offset-1 outline-input">
               Decide it
             </NavLink>
           ) : f.state === "wait" && f.unknown ? (
@@ -735,7 +735,7 @@ function CorrectSheet({ e, f, onClose, decide }: { e: DeskEpisode; f: EpisodeFac
   const label = options.find(([v]) => v === value)?.[1] ?? f.label;
   return (
     <Sheet open onOpenChange={(o) => !o && shut()} title="Correct it" subtitle={`Episode ${e.n} · ${shown(f)}`}>
-      <p className="mb-2 text-[14px] font-bold text-muted-foreground">Who was it?</p>
+      <p className="mb-2 text-body-small font-bold text-muted-foreground">Who was it?</p>
       <div role="radiogroup" aria-label="Who was it?" className="grid grid-cols-4 gap-2">
         {e.choices.cast.map((c) => (
           <button
@@ -748,14 +748,14 @@ function CorrectSheet({ e, f, onClose, decide }: { e: DeskEpisode; f: EpisodeFac
             className={`nd-press flex flex-col overflow-hidden rounded-[3px] bg-card text-left ${c.name === name ? "outline-2 -outline-offset-2 outline-chyron" : ""}`}
           >
             <Face src={c.photo} name={c.name} className="aspect-square w-full text-xl" />
-            <span className="truncate px-1.5 py-1 text-center text-[13px] font-semibold">{c.name.split(" ")[0]}</span>
+            <span className="truncate px-1.5 py-1 text-center text-detail font-semibold">{c.name.split(" ")[0]}</span>
           </button>
         ))}
       </div>
       {options.length > 0 && (
         <label className="mt-4 block">
-          <span className="mb-1.5 block text-[14px] font-bold text-muted-foreground">{f.kind === "group" ? "Moved to" : "What happened"}</span>
-          <select data-what value={value} onChange={(ev) => setWhat(ev.target.value)} className="h-12 w-full rounded-[3px] bg-background px-3 text-[16px] outline-1 -outline-offset-1 outline-input">
+          <span className="mb-1.5 block text-body-small font-bold text-muted-foreground">{f.kind === "group" ? "Moved to" : "What happened"}</span>
+          <select data-what value={value} onChange={(ev) => setWhat(ev.target.value)} className="h-12 w-full rounded-[3px] bg-background px-3 text-body outline-1 -outline-offset-1 outline-input">
             {options.map(([v, l]) => (
               <option key={v} value={v}>
                 {l}
@@ -820,13 +820,13 @@ function AnswerSheet({ e, a, hide, onClose, onTake }: { e: DeskEpisode; a: Episo
   return (
     <Sheet open onOpenChange={(o) => !o && onClose()} title={a.title} subtitle={`Episode ${e.n} · ${a.line.split(" · ").pop()}`}>
       <ul data-answer-sheet={a.id} className="flex flex-col gap-3">
-        <li className="flex gap-3 text-[15px] leading-snug">
+        <li className="flex gap-3 text-row leading-snug">
           <Check className="mt-0.5 size-5 flex-none" aria-hidden />
           <span>
             {plural(a.mine.length, "result")}: {a.mine.length - a.only.length} with another source agreeing{a.only.length ? `, ${a.only.length} only it reported` : ""}.
           </span>
         </li>
-        <li className="flex gap-3 text-[15px] leading-snug">
+        <li className="flex gap-3 text-row leading-snug">
           {a.kind === "bot" ? <Zap className="mt-0.5 size-5 flex-none" aria-hidden /> : <Users className="mt-0.5 size-5 flex-none" aria-hidden />}
           <span>{a.detail}</span>
         </li>
@@ -838,8 +838,8 @@ function AnswerSheet({ e, a, hide, onClose, onTake }: { e: DeskEpisode; a: Episo
             <div key={f.id} className="flex min-h-12 items-center gap-3 border-t border-border py-2 first:border-t-0">
               <FactFace f={f} size={32} />
               <span className="min-w-0 flex-1">
-                <b className="block text-[15px] font-semibold">{shown(f)}</b>
-                <small className="block text-[13px] text-muted-foreground">{f.state === "live" || f.state === "canon" ? "In every game" : "Not in the games yet"}</small>
+                <b className="block text-row font-semibold">{shown(f)}</b>
+                <small className="block text-detail text-muted-foreground">{f.state === "live" || f.state === "canon" ? "In every game" : "Not in the games yet"}</small>
               </span>
             </div>
           ))}
@@ -907,22 +907,22 @@ function CatchUpHeld({ path, held, hide, after }: { path: string; held: NonNulla
     <>
       <SubHead title="Would change scores" aside={plural(held.games.length, "game")} />
       <div data-catchup-held className="rounded-[4px] bg-card p-3.5">
-        <p className="text-[14px] leading-snug">Our bot asked this episode again for the catch-up. Its answer would change scores.</p>
+        <p className="text-body-small leading-snug">Our bot asked this episode again for the catch-up. Its answer would change scores.</p>
         {!hide && held.changes.length > 0 && (
           <>
-            <p className="mt-3 text-[13px] font-bold uppercase tracking-wide text-muted-foreground">What changes</p>
-            <ul data-catchup-changes className="mt-1 flex flex-col gap-1 text-[14px] leading-snug">
+            <p className="mt-3 text-detail font-bold uppercase tracking-wide text-muted-foreground">What changes</p>
+            <ul data-catchup-changes className="mt-1 flex flex-col gap-1 text-body-small leading-snug">
               {held.changes.map((c) => (
                 <li key={c}>{c}</li>
               ))}
             </ul>
           </>
         )}
-        {!hide && <p className="mt-3 text-[13px] font-bold uppercase tracking-wide text-muted-foreground">Totals</p>}
+        {!hide && <p className="mt-3 text-detail font-bold uppercase tracking-wide text-muted-foreground">Totals</p>}
         {hide ? (
-          <p className="mt-2 text-[14px] text-muted-foreground">{plural(held.games.length, "game")} (names hidden until you&apos;ve seen it)</p>
+          <p className="mt-2 text-body-small text-muted-foreground">{plural(held.games.length, "game")} (names hidden until you&apos;ve seen it)</p>
         ) : (
-          <ul className="mt-1 flex flex-col gap-1.5 text-[14px] leading-snug">
+          <ul className="mt-1 flex flex-col gap-1.5 text-body-small leading-snug">
             {held.games.map((g) => (
               <li key={g.name}>
                 <span className="font-bold">{g.name}</span> · {g.line}
@@ -999,19 +999,19 @@ function TriviaSheet({ path, e, t, hide, onClose, done }: { path: string; e: Des
       </div>
       <ul className="mt-4 flex flex-col gap-3">
         {t.out ? (
-          <li className="flex gap-3 text-[15px] leading-snug">
+          <li className="flex gap-3 text-row leading-snug">
             <X className="mt-0.5 size-5 flex-none" aria-hidden />
             <span>Out: {t.out}.</span>
           </li>
         ) : (
           <>
-            <li className="flex gap-3 text-[15px] leading-snug">
+            <li className="flex gap-3 text-row leading-snug">
               <Check className="mt-0.5 size-5 flex-none" aria-hidden />
               <span>
                 {hide ? "" : `The answer: ${t.answer}. `}Its check found a page saying so, one right answer, nothing past Episode {e.n}.
               </span>
             </li>
-            <li className="flex gap-3 text-[15px] leading-snug">
+            <li className="flex gap-3 text-row leading-snug">
               <CircleHelp className="mt-0.5 size-5 flex-none" aria-hidden />
               <span>Two &quot;Wrong?&quot; flags from players take it out for everyone.</span>
             </li>

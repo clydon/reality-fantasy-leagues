@@ -21,7 +21,7 @@ import { DeleteRow, DeskHeader, DeskRow, Facts, Field, FieldRow, IconLead, Lates
 // (their games listed, Override their name offered), otherwise a hold (out of the cast and every game). The old
 // /desk/castaway/<id> sends here. Server: src/lib/server/desk-cast.ts.
 
-const NOTE = "mt-2.5 text-[13px] leading-snug text-muted-foreground";
+const NOTE = "mt-2.5 text-detail leading-snug text-muted-foreground";
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 const Loading = () => <div aria-busy className="mx-4 mt-6 h-64 animate-pulse rounded-[4px] bg-card" />;
@@ -141,12 +141,12 @@ export function CastawayPage({ seasonId, id }: { seasonId: string; id: string })
       {!c.remove.ok && (
         <Sheet open={sheet === "remove"} onOpenChange={(o) => !o && close()} title={`${c.first} stays in the cast`} subtitle="Remove is for someone listed by mistake">
           <div data-remove-refused>
-            <p className="rounded-[3px] bg-background p-3.5 text-[16px] leading-snug">{c.remove.why}</p>
+            <p className="rounded-[3px] bg-background p-3.5 text-body leading-snug">{c.remove.why}</p>
             {c.remove.games.length > 0 && (
               <>
                 <div className="mt-4 mb-1 flex items-baseline justify-between gap-3">
                   <h3 className="type-caption text-[17px] text-muted-foreground">{c.remove.games.some((g) => g.teams) ? "Their teams" : "Their games"}</h3>
-                  <span className="text-[13px] text-muted-foreground">{plural(c.remove.games.length, "game")}</span>
+                  <span className="text-detail text-muted-foreground">{plural(c.remove.games.length, "game")}</span>
                 </div>
                 <div className="border-b border-border">
                   {c.remove.games.map((g) => (
@@ -169,7 +169,7 @@ export function CastawayPage({ seasonId, id }: { seasonId: string; id: string })
           subtitle="This can't be undone"
           consequence={null}
           body={
-            <ul data-remove-cons className="flex flex-col gap-3 rounded-[3px] bg-background p-3.5 text-[16px] leading-snug">
+            <ul data-remove-cons className="flex flex-col gap-3 rounded-[3px] bg-background p-3.5 text-body leading-snug">
               <li className="flex gap-3">
                 <i className="mt-2 size-2 flex-none rounded-[1px] bg-live" aria-hidden />
                 <span>
@@ -273,11 +273,11 @@ function PhotoSheet({ open, onClose, c, path, onSave }: { open: boolean; onClose
       {c.photo && (
         <div data-photo-now className="mb-3.5 flex items-center gap-3.5 rounded-[3px] bg-background p-3">
           <Face src={c.photo} name={c.name} className="size-[72px] flex-none rounded-[3px]" />
-          <span className="text-[15px] leading-snug">{c.photoFrom}. A link replaces it.</span>
+          <span className="text-row leading-snug">{c.photoFrom}. A link replaces it.</span>
         </div>
       )}
       <Field data="cast-photo" label="A link to the photo" type="url" inputMode="url" placeholder="https://" value={link} onChange={(e) => setLink(e.target.value)} error={s.error} />
-      <button type="button" data-photo-look disabled={looking} onClick={() => void look()} className="nd-press mt-3 h-11 text-[16px] font-bold underline decoration-1 underline-offset-4 disabled:opacity-60">
+      <button type="button" data-photo-look disabled={looking} onClick={() => void look()} className="nd-press mt-3 h-11 text-body font-bold underline decoration-1 underline-offset-4 disabled:opacity-60">
         {looking ? "Looking…" : "Look on TMDB and TVmaze"}
       </button>
       <div className="mt-1.5 grid grid-cols-2 gap-2">
@@ -308,13 +308,13 @@ function PropsSheet({ open, onClose, c, onSave }: { open: boolean; onClose: () =
   const [v, setV] = useState<Record<string, string>>({ ...c.props });
   const s = useSave(onClose);
   const set = (k: string, x: string) => setV((o) => ({ ...o, [k]: x }));
-  const chip = (on: boolean) => `nd-press flex h-11 items-center rounded-[3px] px-3.5 text-[15px] font-bold ${on ? "bg-foreground text-background" : "bg-background outline-1 -outline-offset-1 outline-input"}`;
+  const chip = (on: boolean) => `nd-press flex h-11 items-center rounded-[3px] px-3.5 text-row font-bold ${on ? "bg-foreground text-background" : "bg-background outline-1 -outline-offset-1 outline-input"}`;
   return (
     <Sheet open={open} onOpenChange={(o) => !o && onClose()} title={`Override · ${listWords(c.properties.map((p) => p.name.toLowerCase()))}`} subtitle={c.reach}>
       <div data-props-pick className="flex flex-col gap-4">
         {c.properties.map((p) => (
           <div key={p.key} data-prop={p.key}>
-            <b className="block text-[15px]">{p.name}</b>
+            <b className="block text-row">{p.name}</b>
             {p.values ? (
               <div className="mt-2 flex flex-wrap gap-2">
                 {[...p.values, ""].map((x) => (
@@ -331,7 +331,7 @@ function PropsSheet({ open, onClose, c, onSave }: { open: boolean; onClose: () =
       </div>
       <p className={NOTE}>Only what the show itself bills them as. Every game on the season reads these.</p>
       {s.error && (
-        <p role="alert" className="mt-2 text-[13px] text-live">
+        <p role="alert" className="mt-2 text-detail text-live">
           {s.error}
         </p>
       )}
@@ -355,7 +355,7 @@ function BioSheet({ open, onClose, c, onSave }: { open: boolean; onClose: () => 
   const s = useSave(onClose);
   const field = (k: keyof typeof b, label: string, placeholder: string) => (
     <label key={k} className="flex flex-col gap-1.5">
-      <b className="text-[15px]">{label}</b>
+      <b className="text-row">{label}</b>
       <input data-bio={k} value={b[k]} placeholder={placeholder} inputMode={k === "age" ? "numeric" : undefined} onChange={(e) => setB((o) => ({ ...o, [k]: e.target.value }))} className="h-12 w-full rounded-[3px] bg-background px-3 text-base outline-1 -outline-offset-1 outline-input" />
     </label>
   );
@@ -371,7 +371,7 @@ function BioSheet({ open, onClose, c, onSave }: { open: boolean; onClose: () => 
       </div>
       <p className={NOTE}>Only what the show bills. Never ethnicity, religion, sexuality or health.</p>
       {s.error && (
-        <p role="alert" className="mt-2 text-[13px] text-live">
+        <p role="alert" className="mt-2 text-detail text-live">
           {s.error}
         </p>
       )}
@@ -398,7 +398,7 @@ function GroupSheet({ open, onClose, c, onSave }: { open: boolean; onClose: () =
             data-pick-group={v ?? ""}
             aria-pressed={g === v}
             onClick={() => setG(v)}
-            className={`nd-press flex h-11 items-center gap-2 rounded-[3px] px-3.5 text-[15px] font-bold ${g === v ? "bg-foreground text-background" : "bg-background outline-1 -outline-offset-1 outline-input"}`}
+            className={`nd-press flex h-11 items-center gap-2 rounded-[3px] px-3.5 text-row font-bold ${g === v ? "bg-foreground text-background" : "bg-background outline-1 -outline-offset-1 outline-input"}`}
           >
             {color && <i className="size-3 rounded-[2px]" style={{ background: color }} aria-hidden />}
             {label}
@@ -407,7 +407,7 @@ function GroupSheet({ open, onClose, c, onSave }: { open: boolean; onClose: () =
       </div>
       <p className={NOTE}>The {T.group} they started in. A swap&apos;s come from results.</p>
       {s.error && (
-        <p role="alert" className="mt-2 text-[13px] text-live">
+        <p role="alert" className="mt-2 text-detail text-live">
           {s.error}
         </p>
       )}

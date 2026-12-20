@@ -63,14 +63,14 @@ const A_ROLE: Record<SeatRole, string> = { commissioner: "a Commissioner", admin
 export const andList = (a: string[]) => (a.length <= 1 ? (a[0] ?? "") : `${a.slice(0, -1).join(", ")} and ${a[a.length - 1]}`);
 
 /** One line of what a hold does (the mock's .dk-cons). */
-export const CON = "relative pl-4 text-[15px] leading-normal before:absolute before:left-0 before:top-[.6em] before:size-1.5 before:rounded-[1px] before:bg-live";
+export const CON = "relative pl-4 text-row leading-normal before:absolute before:left-0 before:top-[.6em] before:size-1.5 before:rounded-[1px] before:bg-live";
 
 /** A sheet's small heading (the mock's .dk-sub). */
 export function SubHead({ children, aside }: { children: ReactNode; aside?: ReactNode }) {
   return (
     <div className="mb-2 mt-[22px] flex items-baseline justify-between gap-3 first:mt-1">
       <h2 className="type-caption text-[17px] tracking-[0.04em] text-muted-foreground">{children}</h2>
-      {aside != null && <span className="text-[13px] text-muted-foreground">{aside}</span>}
+      {aside != null && <span className="text-detail text-muted-foreground">{aside}</span>}
     </div>
   );
 }
@@ -103,8 +103,8 @@ function SheetRow({
         <Icon className="size-5" aria-hidden />
       </span>
       <span className="min-w-0 flex-1">
-        <b className={`block text-[16px] font-semibold leading-snug ${dim ? "text-muted-foreground" : tone === "live" ? "text-live" : ""}`}>{title}</b>
-        <small className="mt-0.5 block text-[13px] leading-snug text-muted-foreground">{line}</small>
+        <b className={`block text-body font-semibold leading-snug ${dim ? "text-muted-foreground" : tone === "live" ? "text-live" : ""}`}>{title}</b>
+        <small className="mt-0.5 block text-detail leading-snug text-muted-foreground">{line}</small>
       </span>
       {(href || chev) && <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />}
     </>
@@ -200,7 +200,7 @@ export function SeatSheet({ seat, open, onClose, onHandOn }: { seat: DeskSeat | 
             </div>
           )}
           {seat.alone && (
-            <div data-seat-alone className="mb-2.5 mt-2.5 rounded-[3px] bg-background p-3.5 text-[14px] leading-normal">
+            <div data-seat-alone className="mb-2.5 mt-2.5 rounded-[3px] bg-background p-3.5 text-body-small leading-normal">
               {seat.others ? (
                 <>
                   <p>
@@ -236,8 +236,8 @@ export function SeatSheet({ seat, open, onClose, onHandOn }: { seat: DeskSeat | 
                   }}
                   className={`mb-2 flex w-full flex-col rounded-[4px] p-3 text-left ${on ? "bg-plate text-plate-foreground outline-[3px] -outline-offset-[3px] outline-chyron-line" : "bg-secondary/60"} ${blocked ? "opacity-50" : ""}`}
                 >
-                  <b className="block text-[16px]">{title}</b>
-                  <small className={`block text-[13px] leading-snug ${on ? "text-plate-muted" : "text-muted-foreground"}`}>{line}</small>
+                  <b className="block text-body">{title}</b>
+                  <small className={`block text-detail leading-snug ${on ? "text-plate-muted" : "text-muted-foreground"}`}>{line}</small>
                 </button>
               );
             })}
@@ -431,8 +431,8 @@ export function LinkSheet({ open, onClose, leagueId, game, couch, target }: { op
                     >
                       <Avatar id={c.id} name={c.name} size={40} colour={colourOf(c.id, c.colour)} />
                       <span className="min-w-0 flex-1">
-                        <b className="block text-[16px] [overflow-wrap:anywhere]">{c.name}</b>
-                        <small className={`mt-0.5 block text-[13px] leading-snug ${on ? "text-plate-muted" : "text-muted-foreground"}`}>
+                        <b className="block text-body [overflow-wrap:anywhere]">{c.name}</b>
+                        <small className={`mt-0.5 block text-detail leading-snug ${on ? "text-plate-muted" : "text-muted-foreground"}`}>
                           {line}
                           {ok ? ` · ${c.activeAt ? `active ${agoOf(c.activeAt)}` : "not active yet"}` : ""}
                         </small>
@@ -442,7 +442,7 @@ export function LinkSheet({ open, onClose, leagueId, game, couch, target }: { op
                   );
                 })
               ) : (
-                <p data-link-none className="rounded-[3px] bg-background p-3.5 text-[14px] leading-snug text-muted-foreground">
+                <p data-link-none className="rounded-[3px] bg-background p-3.5 text-body-small leading-snug text-muted-foreground">
                   {data.searched ? <>Nobody&apos;s called &ldquo;{term}&rdquo;. Try their email.</> : `Everyone on ${couch ?? "its couch"} has a seat. Search for someone else.`}
                 </p>
               )}
@@ -464,7 +464,7 @@ export function LinkSheet({ open, onClose, leagueId, game, couch, target }: { op
                     aria-disabled={off || undefined}
                     data-link-role={k}
                     onClick={() => (off ? toast.quiet(stays === "seat" ? `${seatName}'s seat runs ${game}: it stays Commissioner` : `${u} runs ${game} alone: they stay Commissioner`) : setRole(k))}
-                    className={`h-11 flex-1 rounded-[2px] text-[14px] font-bold ${role === k ? "bg-foreground text-background" : "text-muted-foreground"} ${off ? "opacity-50" : ""}`}
+                    className={`h-11 flex-1 rounded-[2px] text-body-small font-bold ${role === k ? "bg-foreground text-background" : "text-muted-foreground"} ${off ? "opacity-50" : ""}`}
                   >
                     {ROLE_TITLE[k]}
                   </button>
@@ -472,11 +472,11 @@ export function LinkSheet({ open, onClose, leagueId, game, couch, target }: { op
               })}
             </div>
             {stays && (
-              <p className="mt-2 text-[14px] leading-snug text-muted-foreground">
+              <p className="mt-2 text-body-small leading-snug text-muted-foreground">
                 {stays === "seat" ? <>It&apos;s the seat that runs {game}, so it stays Commissioner.</> : <>{u} runs {game} alone, so they stay Commissioner.</>}
               </p>
             )}
-            <p data-link-summary className="mt-3.5 rounded-[3px] bg-background p-3.5 text-[15px] leading-normal">
+            <p data-link-summary className="mt-3.5 rounded-[3px] bg-background p-3.5 text-row leading-normal">
               {lines.join(" ")}
             </p>
             <Btn
@@ -615,7 +615,7 @@ function OutSeatSheet({ g, o, onClose }: { g: SeatsGame; o: SeatOut; onClose: ()
           {couch}
         </Says>
         {o.accountGone ? (
-          <p data-out-gone className="mt-3 text-[14px] leading-snug text-muted-foreground">
+          <p data-out-gone className="mt-3 text-body-small leading-snug text-muted-foreground">
             Their account was deleted, so the seat can&apos;t be theirs again.
           </p>
         ) : (
@@ -629,7 +629,7 @@ function OutSeatSheet({ g, o, onClose }: { g: SeatsGame; o: SeatOut; onClose: ()
             >
               Put {o.person ? name : "the seat"} back in {g.name}
             </Btn>
-            <p className="mt-2 text-center text-[13px] leading-normal text-muted-foreground">
+            <p className="mt-2 text-center text-detail leading-normal text-muted-foreground">
               {o.person
                 ? `They sign in to it again as ${A_ROLE[o.role]}, with its team and points${o.onCouch || !g.couch ? "" : `, and rejoin ${g.couch.name}`}. They're told.`
                 : "It waits for an account again."}
@@ -648,7 +648,7 @@ function OutSeatSheet({ g, o, onClose }: { g: SeatsGame; o: SeatOut; onClose: ()
           </div>
         )}
         {o.stays && o.playerId && (
-          <button type="button" data-out-erase onClick={() => setErasing(true)} className="nd-press mt-3 flex h-12 w-full items-center gap-2.5 border-t border-border pt-3 text-left text-[15px] font-semibold text-live">
+          <button type="button" data-out-erase onClick={() => setErasing(true)} className="nd-press mt-3 flex h-12 w-full items-center gap-2.5 border-t border-border pt-3 text-left text-row font-semibold text-live">
             <Trash2 className="size-5" aria-hidden />
             Erase the seat
           </button>
@@ -719,16 +719,16 @@ export function GameSeatsSection({ g, seats }: { g: SeatsGame; seats: GameSeats 
           >
             <Avatar id={s.person.id} name={s.person.name} size={40} colour={colourOf(s.person.id, s.person.colour)} />
             <span className="min-w-0 flex-1">
-              <b className="block text-[16px] font-semibold leading-snug [overflow-wrap:anywhere]">
+              <b className="block text-body font-semibold leading-snug [overflow-wrap:anywhere]">
                 {s.person.name}
                 <PersonTags p={s.person} />
               </b>
-              <small className="mt-0.5 block text-[13px] leading-snug text-muted-foreground">
+              <small className="mt-0.5 block text-detail leading-snug text-muted-foreground">
                 {activeLine(s.person.activeAt)}
                 {s.seatName ? ` · plays as ${s.seatName}` : ""}
               </small>
             </span>
-            <span className={`whitespace-nowrap text-[14px] font-semibold ${s.role === "member" ? "text-muted-foreground" : ""}`}>{ROLE_TITLE[s.role]}</span>
+            <span className={`whitespace-nowrap text-body-small font-semibold ${s.role === "member" ? "text-muted-foreground" : ""}`}>{ROLE_TITLE[s.role]}</span>
             <Ellipsis className="size-[18px] flex-none text-muted-foreground" aria-hidden />
           </button>
         ))}
@@ -741,8 +741,8 @@ export function GameSeatsSection({ g, seats }: { g: SeatsGame; seats: GameSeats 
                   <User className="size-5" aria-hidden />
                 </span>
                 <span className="min-w-0 flex-1">
-                  <b className="block text-[16px] font-semibold leading-snug [overflow-wrap:anywhere]">{e.name}&apos;s seat</b>
-                  <small className="mt-0.5 block text-[13px] leading-snug text-muted-foreground">{why ? `${why} · nobody signed in` : "Nobody signed in"}</small>
+                  <b className="block text-body font-semibold leading-snug [overflow-wrap:anywhere]">{e.name}&apos;s seat</b>
+                  <small className="mt-0.5 block text-detail leading-snug text-muted-foreground">{why ? `${why} · nobody signed in` : "Nobody signed in"}</small>
                 </span>
               </button>
               {!seats.noLink && (
@@ -759,18 +759,18 @@ export function GameSeatsSection({ g, seats }: { g: SeatsGame; seats: GameSeats 
               <Bot className="size-5" aria-hidden />
             </span>
             <span className="min-w-0 flex-1">
-              <b className="block text-[16px] font-semibold leading-snug [overflow-wrap:anywhere]">{c.name}</b>
-              <small className="mt-0.5 block text-[13px] leading-snug text-muted-foreground">Computer player · {c.level} · plays on its own</small>
+              <b className="block text-body font-semibold leading-snug [overflow-wrap:anywhere]">{c.name}</b>
+              <small className="mt-0.5 block text-detail leading-snug text-muted-foreground">Computer player · {c.level} · plays on its own</small>
             </span>
           </div>
         ))}
-        {!seats.in.length && !seats.empty.length && !seats.computer.length && <p className="py-3 text-[14px] text-muted-foreground">Nobody plays it yet.</p>}
+        {!seats.in.length && !seats.empty.length && !seats.computer.length && <p className="py-3 text-body-small text-muted-foreground">Nobody plays it yet.</p>}
       </div>
       {seats.out.length > 0 && (
         <>
           <div className="mb-1 mt-[18px] flex items-baseline justify-between gap-3">
             <h2 className="type-caption text-[17px] tracking-[0.04em] text-muted-foreground">Out of it</h2>
-            {seats.out.some((o) => o.stays) && <span className="text-[13px] text-muted-foreground">Their teams stay in the standings</span>}
+            {seats.out.some((o) => o.stays) && <span className="text-detail text-muted-foreground">Their teams stay in the standings</span>}
           </div>
           <div data-game-out className="border-y border-border">
             {seats.out.map((o) => {
@@ -793,8 +793,8 @@ export function GameSeatsSection({ g, seats }: { g: SeatsGame; seats: GameSeats 
                     </span>
                   )}
                   <span className="min-w-0 flex-1">
-                    <b className="block text-[16px] font-semibold leading-snug text-muted-foreground [overflow-wrap:anywhere]">{name}</b>
-                    <small className="mt-0.5 block text-[13px] leading-snug text-muted-foreground">{outLine(o)}</small>
+                    <b className="block text-body font-semibold leading-snug text-muted-foreground [overflow-wrap:anywhere]">{name}</b>
+                    <small className="mt-0.5 block text-detail leading-snug text-muted-foreground">{outLine(o)}</small>
                   </span>
                   <Ellipsis className="size-[18px] flex-none text-muted-foreground" aria-hidden />
                 </button>
@@ -803,7 +803,7 @@ export function GameSeatsSection({ g, seats }: { g: SeatsGame; seats: GameSeats 
           </div>
         </>
       )}
-      <p className="mt-2.5 text-[14px] leading-snug text-muted-foreground">A seat is a place in the game, with its team, picks and scores. One account signs in to it.</p>
+      <p className="mt-2.5 text-body-small leading-snug text-muted-foreground">A seat is a place in the game, with its team, picks and scores. One account signs in to it.</p>
       <SeatSheet
         key={open?.kind === "in" ? `${open.seat.user.id}` : "none"}
         seat={open?.kind === "in" ? open.seat : null}
@@ -869,7 +869,7 @@ export function HandOnSheet({
       {q.data ? (
         <HandOnBody key={ids.join()} data={q.data} from={from} deleting={deleting} manyCouches={couches.length > 1} onClose={onClose} onDone={onDone} />
       ) : q.error ? (
-        <p className="text-[14px] text-muted-foreground">{(q.error as Error).message}</p>
+        <p className="text-body-small text-muted-foreground">{(q.error as Error).message}</p>
       ) : (
         <div aria-busy className="h-56 animate-pulse rounded-[3px] bg-background" />
       )}
@@ -927,7 +927,7 @@ function HandOnBody({
   };
   if (!games.length)
     return (
-      <p data-hand-on-nobody className="rounded-[3px] bg-background p-3.5 text-[14px] leading-normal">
+      <p data-hand-on-nobody className="rounded-[3px] bg-background p-3.5 text-body-small leading-normal">
         Nobody else who plays {many ? "them" : "it"} can sign in now: there&apos;s nobody to hand {many ? "them" : "it"} to.
       </p>
     );
@@ -936,7 +936,7 @@ function HandOnBody({
       <div className="flex flex-wrap gap-1.5">
         {data.games.map((g) => (
           <span key={g.leagueId} className="flex flex-col gap-0.5 rounded-[3px] bg-background px-2.5 py-2">
-            <b className="text-[14px]">{g.name}</b>
+            <b className="text-body-small">{g.name}</b>
             <small className="text-[12px] text-muted-foreground">{seasonLine(g)}</small>
           </span>
         ))}
@@ -961,15 +961,15 @@ function HandOnBody({
                 >
                   <Avatar id={c.id} name={c.name} size={40} colour={colourOf(c.id, c.colour)} />
                   <span className="min-w-0 flex-1">
-                    <b className="block text-[16px] [overflow-wrap:anywhere]">
+                    <b className="block text-body [overflow-wrap:anywhere]">
                       {c.name}
                       {all && c.id === full[0]?.id && (
-                        <i className={`type-caption ml-1.5 inline-block rounded-[2px] px-1.5 pb-0.5 pt-[3px] align-[2px] text-[11px] not-italic leading-none tracking-[0.06em] ${on ? "bg-plate-foreground text-plate" : "bg-foreground text-background"}`}>
+                        <i className={`type-caption ml-1.5 inline-block rounded-[2px] px-1.5 pb-0.5 pt-[3px] align-[2px] text-badge not-italic leading-none tracking-[0.06em] ${on ? "bg-plate-foreground text-plate" : "bg-foreground text-background"}`}>
                           Most active
                         </i>
                       )}
                     </b>
-                    <small className={`mt-0.5 block text-[13px] leading-snug ${on ? "text-plate-muted" : "text-muted-foreground"}`}>
+                    <small className={`mt-0.5 block text-detail leading-snug ${on ? "text-plate-muted" : "text-muted-foreground"}`}>
                       {all ? (many ? `Plays all ${games.length}` : "Plays it") : `Plays ${andList(games.filter((g) => plays(c, g)).map((g) => g.name))} only`} · {active(c)}
                     </small>
                   </span>
@@ -979,7 +979,7 @@ function HandOnBody({
             })}
           </div>
           {many && (
-            <button type="button" data-hand-each onClick={() => setMode("each")} className="mt-2 inline-flex min-h-11 items-center text-[15px] font-bold underline decoration-input underline-offset-[3px]">
+            <button type="button" data-hand-each onClick={() => setMode("each")} className="mt-2 inline-flex min-h-11 items-center text-row font-bold underline decoration-input underline-offset-[3px]">
               Different people for different games
             </button>
           )}
@@ -988,8 +988,8 @@ function HandOnBody({
         <>
           {games.map((g) => (
             <div key={g.leagueId} data-hand-game={g.name} className="mt-3 border-t border-border pt-3">
-              <b className="block text-[16px]">{g.name}</b>
-              <small className="mb-2.5 mt-0.5 block text-[13px] text-muted-foreground">{seasonLine(g)}</small>
+              <b className="block text-body">{g.name}</b>
+              <small className="mb-2.5 mt-0.5 block text-detail text-muted-foreground">{seasonLine(g)}</small>
               <div className="flex flex-wrap gap-1.5">
                 {candidates
                   .filter((c) => plays(c, g))
@@ -1002,7 +1002,7 @@ function HandOnBody({
                         aria-pressed={on}
                         data-hand-per={`${g.name}:${c.name}`}
                         onClick={() => setPer((p) => ({ ...p, [g.leagueId]: c.id }))}
-                        className={`flex h-11 items-center gap-2 rounded-[3px] pl-2.5 pr-3 text-[15px] font-semibold ${on ? "bg-plate text-plate-foreground" : "bg-secondary/60"}`}
+                        className={`flex h-11 items-center gap-2 rounded-[3px] pl-2.5 pr-3 text-row font-semibold ${on ? "bg-plate text-plate-foreground" : "bg-secondary/60"}`}
                       >
                         <Avatar id={c.id} name={c.name} size={24} colour={colourOf(c.id, c.colour)} />
                         {c.name}
@@ -1013,13 +1013,13 @@ function HandOnBody({
             </div>
           ))}
           {full.length > 0 && (
-            <button type="button" data-hand-same onClick={() => setMode("same")} className="mt-3 inline-flex min-h-11 items-center text-[15px] font-bold underline decoration-input underline-offset-[3px]">
+            <button type="button" data-hand-same onClick={() => setMode("same")} className="mt-3 inline-flex min-h-11 items-center text-row font-bold underline decoration-input underline-offset-[3px]">
               One person for all {games.length}
             </button>
           )}
         </>
       )}
-      <p data-hand-note className="mb-3 mt-3.5 text-[14px] leading-normal text-muted-foreground">
+      <p data-hand-note className="mb-3 mt-3.5 text-body-small leading-normal text-muted-foreground">
         {who.length ? andList(who) : "They"} {who.length > 1 ? "are each told and become" : "is told and becomes"} Commissioner.
         {from ? ` ${from.name} stays one too${deleting ? " until the account goes" : ""}.` : ""} Undo from the toast, or from History.
       </p>

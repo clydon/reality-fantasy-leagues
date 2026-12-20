@@ -30,8 +30,8 @@ const STATUS: [DeskSetup["status"], string, string][] = [
 const STATUS_WORD = Object.fromEntries(STATUS.map(([k, w]) => [k, w])) as Record<DeskSetup["status"], string>;
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const allEpisodes = (s: DeskSetup) => (s.count ? `All ${s.count} episodes` : "Every episode so far");
-const NOTE = "mt-3 text-[13px] leading-snug text-muted-foreground";
-const LINK = "inline-flex min-h-11 items-center text-[14px] font-bold underline decoration-input underline-offset-[3px]";
+const NOTE = "mt-3 text-detail leading-snug text-muted-foreground";
+const LINK = "inline-flex min-h-11 items-center text-body-small font-bold underline decoration-input underline-offset-[3px]";
 
 /** A Setup change: every desk read moves on, then its toast with Undo. */
 function useSetupChange(id: string) {
@@ -73,7 +73,7 @@ export function SetupPage({ id }: { id: string }) {
         <section className="mt-5 px-4">
           <div data-setup-none className="rounded-[4px] bg-card p-3.5 outline-1 -outline-offset-1 outline-input">
             <b className="block text-[17px]">No schedule yet</b>
-            <small className="mt-1 block text-[14px] leading-snug text-muted-foreground">
+            <small className="mt-1 block text-body-small leading-snug text-muted-foreground">
               Nothing knows when it airs: no reminders, no guide card, no Coming up, and no research until it has one. The TV listings usually have it.
             </small>
             <Btn data-setup-find tone="must" wide className="mt-3.5" onClick={() => setSheet("find")}>
@@ -97,7 +97,7 @@ export function SetupPage({ id }: { id: string }) {
           <div data-setup-rundown className="border-t border-border">
             {s.rundown.map((r, i) =>
               r.kind === "gap" ? (
-                <p key={`gap-${i}`} className="border-b border-border py-3 pl-[70px] text-[14px] text-muted-foreground">
+                <p key={`gap-${i}`} className="border-b border-border py-3 pl-[70px] text-body-small text-muted-foreground">
                   {r.text}
                 </p>
               ) : (
@@ -106,12 +106,12 @@ export function SetupPage({ id }: { id: string }) {
                     <small className={`type-caption text-[12px] tracking-[0.06em] ${r.today ? "text-foreground" : "text-muted-foreground"}`}>{r.day}</small>
                     <b className="type-num whitespace-nowrap text-[24px] leading-none">
                       {r.hm}
-                      <i className="ml-0.5 text-[11px] font-bold not-italic text-muted-foreground">{r.ap}</i>
+                      <i className="ml-0.5 text-badge font-bold not-italic text-muted-foreground">{r.ap}</i>
                     </b>
                   </span>
                   <span className="min-w-0 flex-1">
-                    <b className="block text-[16px] font-semibold leading-snug">{r.title}</b>
-                    <small className="mt-px block text-[13px] text-muted-foreground">{r.date}</small>
+                    <b className="block text-body font-semibold leading-snug">{r.title}</b>
+                    <small className="mt-px block text-detail text-muted-foreground">{r.date}</small>
                   </span>
                 </div>
               )
@@ -149,13 +149,13 @@ export function SetupPage({ id }: { id: string }) {
             <div key={e.number} data-setup-episode={e.number} className={`flex min-h-12 items-center gap-3 border-t border-border py-2 first:border-t-0 ${e.aired ? "text-muted-foreground" : ""}`}>
               <span className="type-num w-8 text-[22px] text-muted-foreground">{e.number}</span>
               <span className="min-w-0 flex-1">
-                <b className="block text-[15px] font-semibold">{e.date}</b>
-                <small className="block text-[13px] text-muted-foreground">
+                <b className="block text-row font-semibold">{e.date}</b>
+                <small className="block text-detail text-muted-foreground">
                   {e.time}
                   {e.finale ? " · the finale" : ""}
                 </small>
               </span>
-              {e.aired ? <i className="type-caption rounded-[2px] bg-secondary px-1.5 pb-0.5 pt-[3px] text-[11px] not-italic leading-none tracking-[0.06em]">Aired</i> : e.tonight ? <i className="type-caption rounded-[2px] bg-chyron px-1.5 pb-0.5 pt-[3px] text-[11px] not-italic leading-none tracking-[0.06em] text-chyron-foreground">Tonight</i> : null}
+              {e.aired ? <i className="type-caption rounded-[2px] bg-secondary px-1.5 pb-0.5 pt-[3px] text-badge not-italic leading-none tracking-[0.06em]">Aired</i> : e.tonight ? <i className="type-caption rounded-[2px] bg-chyron px-1.5 pb-0.5 pt-[3px] text-badge not-italic leading-none tracking-[0.06em] text-chyron-foreground">Tonight</i> : null}
             </div>
           ))}
         </div>
@@ -295,7 +295,7 @@ function StatusSheet({ open, onClose, s }: { open: boolean; onClose: () => void;
           <button type="button" data-setup-status-back onClick={() => go({ statusBack: true })} className={`${LINK} mt-2`}>
             Back to its listing&apos;s dates
           </button>
-          <p className="text-[13px] leading-snug text-muted-foreground">They&apos;d make it {STATUS_WORD[s.byDates ?? s.status]}.</p>
+          <p className="text-detail leading-snug text-muted-foreground">They&apos;d make it {STATUS_WORD[s.byDates ?? s.status]}.</p>
         </>
       )}
     </Sheet>
@@ -350,12 +350,12 @@ export function SeasonDeleteRow({ id, del, showId }: { id: string; del: SeasonDe
     <>
       <DeleteRow data="season" title={`Delete ${del.name}`} line={del.line} onClick={() => setOpen(true)} />
       <Sheet open={open && blocked} onOpenChange={setOpen} title={`${del.name} can't go yet`} subtitle="Not yet">
-        <p data-season-blocked className="text-[16px] leading-snug">
+        <p data-season-blocked className="text-body leading-snug">
           {plural(del.games.length, "game")} {del.games.length === 1 ? "plays" : "play"} it. Delete or move them first, then the season.
         </p>
         <div className="mb-1 mt-4 flex items-baseline justify-between">
           <h3 className="type-caption text-[18px]">In the way</h3>
-          <span className="text-[13px] text-muted-foreground">{plural(del.games.length, "game")}</span>
+          <span className="text-detail text-muted-foreground">{plural(del.games.length, "game")}</span>
         </div>
         <div className="border-b border-border">
           {del.games.slice(0, 6).map((g) => (
@@ -379,7 +379,7 @@ export function SeasonDeleteRow({ id, del, showId }: { id: string; del: SeasonDe
         subtitle="This can't be undone"
         consequence=""
         body={
-          <ul data-season-delete className="flex list-disc flex-col gap-2 rounded-[3px] bg-background p-3 pl-7 text-[16px] leading-normal">
+          <ul data-season-delete className="flex list-disc flex-col gap-2 rounded-[3px] bg-background p-3 pl-7 text-body leading-normal">
             <li>Its episodes, cast and results go.</li>
             {del.pool != null && <li>Its public pool goes with it{del.pool ? `, and the ${plural(del.pool, "person", "people")} playing it` : ""}.</li>}
             {del.practice > 0 && <li>{plural(del.practice, "practice game")} on it {del.practice === 1 ? "goes" : "go"} too.</li>}

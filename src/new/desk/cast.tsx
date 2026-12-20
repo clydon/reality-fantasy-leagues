@@ -27,7 +27,7 @@ import { SeasonDeleteRow } from "./setup";
 // quiet link, or a button where it's named like a secret role; secret-role groups go out together, tier 2 with what moves said
 // first and Undo from History), and Hold them until Episode 1 (tier 1, Undo); each face opens the castaway's page (castaway.tsx).
 
-const NOTE = "mt-2.5 text-[13px] leading-snug text-muted-foreground";
+const NOTE = "mt-2.5 text-detail leading-snug text-muted-foreground";
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const firstOf = (name: string) => name.split(" ")[0];
 
@@ -160,7 +160,7 @@ export function CastPage({ id }: { id: string }) {
         <Section>
           <div data-cast-review className="rounded-[4px] bg-card p-4 outline-1 -outline-offset-1 outline-input">
             <b className="block text-[18px] font-semibold leading-snug">{review.title}</b>
-            <small className="mt-1 block text-[15px] leading-snug text-muted-foreground">{review.line}</small>
+            <small className="mt-1 block text-row leading-snug text-muted-foreground">{review.line}</small>
             <Btn data-cast-see tone="must" wide className="mt-4" onClick={openDiff}>
               See what changed
             </Btn>
@@ -171,7 +171,7 @@ export function CastPage({ id }: { id: string }) {
         <Section>
           <div data-cast-none className="rounded-[4px] bg-card p-4 outline-1 -outline-offset-1 outline-input">
             <b className="block text-[18px] font-semibold leading-snug">No cast yet</b>
-            <small className="mt-1 block text-[15px] leading-snug text-muted-foreground">Nothing to draft or pick from until it has one. Our bot looks it up, or you paste it.</small>
+            <small className="mt-1 block text-row leading-snug text-muted-foreground">Nothing to draft or pick from until it has one. Our bot looks it up, or you paste it.</small>
             <Btn data-cast-ask tone="must" wide className="mt-4" disabled={busy || !!d.asking} onClick={() => void ask()}>
               Ask our bot for it
             </Btn>
@@ -204,8 +204,8 @@ export function CastPage({ id }: { id: string }) {
               <div key={g.name} data-group={g.name} className="flex min-h-[64px] items-center gap-3 border-t border-border py-2.5 first:border-t-0">
                 <span className="h-10 w-3 flex-none rounded-[2px]" style={{ background: g.color ?? "var(--input)" }} aria-hidden />
                 <span className="min-w-0 flex-1">
-                  <b className="block text-[16px] font-semibold">{g.name}</b>
-                  <small className="block text-[14px] leading-snug text-muted-foreground">
+                  <b className="block text-body font-semibold">{g.name}</b>
+                  <small className="block text-body-small leading-snug text-muted-foreground">
                     {g.people} start in it{g.secretRole ? " · named like a secret role, so it gives the role away" : ""}
                   </small>
                 </span>
@@ -214,7 +214,7 @@ export function CastPage({ id }: { id: string }) {
                     Not a {T.group}
                   </Btn>
                 ) : (
-                  <button type="button" data-clear-group={g.name} onClick={() => void notGroup(g.name)} className="nd-press h-11 flex-none px-1 text-[14px] font-bold underline decoration-1 underline-offset-4">
+                  <button type="button" data-clear-group={g.name} onClick={() => void notGroup(g.name)} className="nd-press h-11 flex-none px-1 text-body-small font-bold underline decoration-1 underline-offset-4">
                     Not a {T.group}
                   </button>
                 )}
@@ -348,7 +348,7 @@ function CastGrid({ d, secret }: { d: DeskCast; secret: boolean }) {
             <div className="mb-2 flex items-baseline gap-2">
               {color && <i className="inline-block size-3.5 self-center rounded-[2px]" style={{ background: color }} aria-hidden />}
               <b className="type-caption text-[22px] leading-none">{name}</b>
-              <small className="text-[14px] text-muted-foreground">{L.length}</small>
+              <small className="text-body-small text-muted-foreground">{L.length}</small>
             </div>
             <div className="grid grid-cols-4 gap-2">
               {L.map((c) => (
@@ -362,7 +362,7 @@ function CastGrid({ d, secret }: { d: DeskCast; secret: boolean }) {
                   <Face src={c.photo} name={c.name} className={`aspect-square w-full text-xl ${c.out ? "grayscale" : ""}`} />
                   <span className="px-1.5 py-1">
                     <b className="type-caption block truncate text-[12px]">{firstOf(c.name)}</b>
-                    <small data-castaway-line className="block truncate text-[11px] text-plate-muted">
+                    <small data-castaway-line className="block truncate text-badge text-plate-muted">
                       {c.out ? `Out · Ep ${c.out}` : c.locked ? "Locked" : (mainValue(c.props, d.properties) ?? "Still in")}
                     </small>
                   </span>
@@ -390,7 +390,7 @@ function DiffSheet({ open, onClose, d, picks, setPicks, onSend }: { open: boolea
           aria-checked={pick(c) === v}
           data-pick={v}
           onClick={() => setPicks({ ...picks, [c.key]: v as CastPicks[string] })}
-          className={`h-11 flex-1 rounded-[2px] text-[14px] font-bold ${pick(c) === v ? "bg-foreground text-background" : "text-muted-foreground"}`}
+          className={`h-11 flex-1 rounded-[2px] text-body-small font-bold ${pick(c) === v ? "bg-foreground text-background" : "text-muted-foreground"}`}
         >
           {t}
         </button>
@@ -402,8 +402,8 @@ function DiffSheet({ open, onClose, d, picks, setPicks, onSend }: { open: boolea
       <div className="flex items-center gap-3">
         <Face src={photo} name={c.k === "add" ? c.name : c.k === "spell" ? c.from : c.name} className="size-11 flex-none rounded-[3px] text-base" />
         <span className="min-w-0 flex-1">
-          <b className="block text-[16px] font-semibold leading-snug">{title}</b>
-          <small className="block text-[14px] leading-snug text-muted-foreground">{line}</small>
+          <b className="block text-body font-semibold leading-snug">{title}</b>
+          <small className="block text-body-small leading-snug text-muted-foreground">{line}</small>
         </span>
       </div>
     );
@@ -464,8 +464,8 @@ function DiffSheet({ open, onClose, d, picks, setPicks, onSend }: { open: boolea
           <Face src={photo} name={c.name} className="size-11 flex-none rounded-[3px] text-base opacity-50" />
           <Face src={c.to} name={c.name} className="size-11 flex-none rounded-[3px] text-base" />
           <span className="min-w-0 flex-1">
-            <b className="block text-[16px] font-semibold leading-snug">{`This season's photo of ${firstOf(c.name)}`}</b>
-            <small className="block text-[14px] leading-snug text-muted-foreground">{c.from ? "In place of the TV listing's" : "They had none"}</small>
+            <b className="block text-body font-semibold leading-snug">{`This season's photo of ${firstOf(c.name)}`}</b>
+            <small className="block text-body-small leading-snug text-muted-foreground">{c.from ? "In place of the TV listing's" : "They had none"}</small>
           </span>
         </div>
       );
@@ -476,7 +476,7 @@ function DiffSheet({ open, onClose, d, picks, setPicks, onSend }: { open: boolea
     <Sheet open={open} onOpenChange={(o) => !o && onClose()} title="What changed" subtitle={`${d.name} · ${r.from}`}>
       <div data-cast-diff className="flex flex-col">
         {r.first && (
-          <p data-cast-first className="mb-3 text-[15px] leading-snug">
+          <p data-cast-first className="mb-3 text-row leading-snug">
             {d.games ? `Everyone in it joins its ${plural(d.games, "game")}.` : "It's sent to the first game made on it."}
           </p>
         )}
@@ -486,7 +486,7 @@ function DiffSheet({ open, onClose, d, picks, setPicks, onSend }: { open: boolea
           </div>
         ))}
         <ul className="mt-4 flex flex-col gap-3">
-          <li className="flex gap-3 text-[15px] leading-snug">
+          <li className="flex gap-3 text-row leading-snug">
             <Lock className="mt-0.5 size-5 flex-none" aria-hidden />
             <span>Sending never takes anyone out of a game. Someone the answer no longer lists shows here, to remove from their page.</span>
           </li>

@@ -19,7 +19,7 @@ import { useDeskTrail } from "./trail";
 
 /** The small tags beside a name (the mock's .dk-t): You or Site admin, Waiting, Can't sign in. */
 export function PersonTags({ p }: { p: Pick<PersonRow, "you" | "admin" | "waiting" | "stopped"> }) {
-  const tag = "type-caption ml-1.5 inline-block rounded-[2px] px-1.5 pb-0.5 pt-[3px] align-[2px] text-[11px] not-italic leading-none tracking-[0.06em]";
+  const tag = "type-caption ml-1.5 inline-block rounded-[2px] px-1.5 pb-0.5 pt-[3px] align-[2px] text-badge not-italic leading-none tracking-[0.06em]";
   return (
     <>
       {(p.you || p.admin) && <i className={`${tag} bg-foreground text-background`}>{p.you ? "You" : "Site admin"}</i>}
@@ -32,7 +32,7 @@ export function PersonTags({ p }: { p: Pick<PersonRow, "you" | "admin" | "waitin
 /** What a sheet says first (the mock's .cons). */
 export function Says({ children, data }: { children: ReactNode; data?: string }) {
   return (
-    <p data-says={data} className="rounded-[3px] bg-background p-3 text-[16px] leading-normal">
+    <p data-says={data} className="rounded-[3px] bg-background p-3 text-body leading-normal">
       {children}
     </p>
   );
@@ -122,7 +122,7 @@ export function DeskHeader({
         type="button"
         data-desk-back={to.label}
         onClick={() => nav.back(to.href, (p) => p === to.path)}
-        className="flex h-14 min-w-0 max-w-full items-center gap-0.5 justify-self-start rounded-[3px] pl-1 pr-2.5 text-[15px] font-semibold"
+        className="flex h-14 min-w-0 max-w-full items-center gap-0.5 justify-self-start rounded-[3px] pl-1 pr-2.5 text-row font-semibold"
       >
         <ChevronLeft className="size-5 flex-none" aria-hidden />
         <span className="truncate">{to.label}</span>
@@ -158,8 +158,8 @@ export function ItemRow({ href, tag, tone, title, line, data }: { href: string; 
     <NavLink href={href} data-desk-item={data} className="nd-press flex min-h-[64px] items-center gap-3 border-t border-border py-2.5 first:border-t-0">
       {tag && <Tag tone={tone}>{tag}</Tag>}
       <span className="min-w-0 flex-1">
-        <b className="block text-[16px] font-semibold leading-snug">{title}</b>
-        {line && <small className="mt-0.5 block text-[13px] leading-snug text-muted-foreground">{line}</small>}
+        <b className="block text-body font-semibold leading-snug">{title}</b>
+        {line && <small className="mt-0.5 block text-detail leading-snug text-muted-foreground">{line}</small>}
       </span>
       <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
     </NavLink>
@@ -181,12 +181,12 @@ export function LowerThird({ lead, tag, tone = "quiet", title, detail }: { lead?
     <section data-lower-third={tag} className="mt-4 flex items-center gap-2.5 px-4">
       {lead}
       <div className="flex min-h-16 min-w-0 flex-1 items-stretch overflow-hidden rounded-[3px] bg-plate text-plate-foreground shadow-plate">
-        <span className={`type-caption tag-cut flex flex-none items-center whitespace-nowrap pl-[11px] pr-6 text-[14px] tracking-[0.04em] ${LT_TONE[tone]}`}>{tag}</span>
+        <span className={`type-caption tag-cut flex flex-none items-center whitespace-nowrap pl-[11px] pr-6 text-body-small tracking-[0.04em] ${LT_TONE[tone]}`}>{tag}</span>
         <span className="tag-tuck flex min-w-0 flex-1 flex-col justify-center gap-[3px] py-2 pl-5 pr-2.5">
           <b data-lower-third-name className="type-caption truncate text-[24px] leading-none">
             {title}
           </b>
-          {detail && <small className="truncate text-[13px] text-plate-muted">{detail}</small>}
+          {detail && <small className="truncate text-detail text-plate-muted">{detail}</small>}
         </span>
       </div>
     </section>
@@ -196,7 +196,7 @@ export function LowerThird({ lead, tag, tone = "quiet", title, detail }: { lead?
 /** The line of facts under the lower third (joined, active, how many). */
 export function Facts({ children }: { children: ReactNode }) {
   return (
-    <p data-facts className="mt-2.5 px-4 text-[13px] leading-snug text-muted-foreground">
+    <p data-facts className="mt-2.5 px-4 text-detail leading-snug text-muted-foreground">
       {children}
     </p>
   );
@@ -240,11 +240,11 @@ export function DeskRow({
     <>
       {lead}
       <span className="min-w-0 flex-1">
-        <b className="line-clamp-2 block text-[16px] font-semibold leading-snug">
+        <b className="line-clamp-2 block text-body font-semibold leading-snug">
           {title}
           {dot && <i data-off={dot === "need" ? "need" : ""} className="ml-2 inline-block size-2 rounded-full bg-chyron align-[2px]" aria-label={dot === "need" ? "Needs you" : "Changed from recommended"} />}
         </b>
-        {line && <small className="mt-0.5 block text-[13px] leading-snug text-muted-foreground">{line}</small>}
+        {line && <small className="mt-0.5 block text-detail leading-snug text-muted-foreground">{line}</small>}
       </span>
       {end}
       {(href || onClick) && <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />}
@@ -277,7 +277,7 @@ export function LatestHistory({ lines, emptyLine }: { lines: DeskLine[]; emptyLi
       title="History"
       aside={
         lines.length > 3 ? (
-          <button type="button" data-history-all onClick={() => setAll(true)} className="text-[14px] font-bold text-foreground underline decoration-input underline-offset-[3px]">
+          <button type="button" data-history-all onClick={() => setAll(true)} className="text-body-small font-bold text-foreground underline decoration-input underline-offset-[3px]">
             All {lines.length}
           </button>
         ) : undefined
@@ -299,8 +299,8 @@ export function DeleteRow({ title, line, onClick, off, data }: { title: string; 
         <Trash2 className="size-5" aria-hidden />
       </span>
       <span className="min-w-0 flex-1">
-        <b className={`block text-[16px] font-bold ${off ? "text-muted-foreground" : "text-live"}`}>{title}</b>
-        <small className="mt-0.5 block text-[13px] leading-snug text-muted-foreground">{line}</small>
+        <b className={`block text-body font-bold ${off ? "text-muted-foreground" : "text-live"}`}>{title}</b>
+        <small className="mt-0.5 block text-detail leading-snug text-muted-foreground">{line}</small>
       </span>
       {!off && <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />}
     </>
@@ -324,11 +324,11 @@ export function ChoiceCard({ on, title, line, recommended, onClick, attrs, dim }
   // `dim`: there, but not a choice (it says why when tapped).
   return (
     <button type="button" {...attrs} aria-pressed={on} aria-disabled={dim || undefined} onClick={onClick} className={`nd-press rounded-[3px] p-3.5 text-left ${on ? "outline-2 -outline-offset-2 outline-foreground" : "bg-background"} ${dim ? "opacity-55" : ""}`}>
-      <b className="block text-[16px]">
+      <b className="block text-body">
         {title}
         {recommended && <Recommended className="ml-1.5" />}
       </b>
-      {line && <small className="text-[13px] leading-snug text-muted-foreground">{line}</small>}
+      {line && <small className="text-detail leading-snug text-muted-foreground">{line}</small>}
     </button>
   );
 }
@@ -337,7 +337,7 @@ export function ChoiceCard({ on, title, line, recommended, onClick, attrs, dim }
 export function Field({ label, hint, error, data, ...input }: { label: ReactNode; hint?: string; error?: string | null; data: string } & Omit<ComponentProps<"input">, "className">) {
   return (
     <label className="mt-3.5 block first:mt-0">
-      <span className="mb-1.5 block text-[13px] font-bold text-muted-foreground">{label}</span>
+      <span className="mb-1.5 block text-detail font-bold text-muted-foreground">{label}</span>
       <input
         data-field-input={data}
         aria-invalid={error ? true : undefined}
@@ -347,7 +347,7 @@ export function Field({ label, hint, error, data, ...input }: { label: ReactNode
         className="h-12 w-full rounded-[4px] bg-background px-3 text-base outline-1 -outline-offset-1 outline-input placeholder:text-muted-foreground focus:outline-2 focus:outline-chyron aria-invalid:outline-live"
       />
       {error ? (
-        <em role="alert" data-field-error={data} className="mt-1.5 block text-[13px] not-italic text-live">
+        <em role="alert" data-field-error={data} className="mt-1.5 block text-detail not-italic text-live">
           {error}
         </em>
       ) : (
@@ -365,7 +365,7 @@ export function Section({ title, aside, children, className = "" }: { title?: Re
       {title && (
         <div className="mb-2.5 flex items-baseline justify-between gap-3">
           <h2 className="type-caption text-[24px]">{title}</h2>
-          {aside != null && <span className="text-[13px] text-muted-foreground">{aside}</span>}
+          {aside != null && <span className="text-detail text-muted-foreground">{aside}</span>}
         </div>
       )}
       {children}
@@ -379,10 +379,10 @@ export function FieldRow({ label, value, onOverride, data }: { label: string; va
     <div data-field={data} className="flex min-h-[60px] items-center gap-3 border-t border-border py-2 first:border-t-0">
       <span className="min-w-0 flex-1">
         <small className="block text-[12.5px] text-muted-foreground">{label}</small>
-        <b className="block text-[15px] font-semibold leading-snug">{value}</b>
+        <b className="block text-row font-semibold leading-snug">{value}</b>
       </span>
       {onOverride && (
-        <button type="button" data-override={data} onClick={onOverride} className="nd-press h-11 rounded-[3px] px-3 text-[14px] font-bold text-chyron-line">
+        <button type="button" data-override={data} onClick={onOverride} className="nd-press h-11 rounded-[3px] px-3 text-body-small font-bold text-chyron-line">
           Override
         </button>
       )}
@@ -395,8 +395,8 @@ export function LockRow({ locked, on, off, onChange }: { locked: boolean; on: st
   return (
     <button type="button" role="switch" aria-checked={locked} data-lock={locked ? "on" : "off"} onClick={() => onChange(!locked)} className="nd-press flex min-h-[64px] w-full items-center gap-3 rounded-[4px] bg-card p-3.5 text-left">
       <span className="min-w-0 flex-1">
-        <b className="block text-[16px]">Lock</b>
-        <small className="block text-[13px] leading-snug text-muted-foreground">{locked ? on : off}</small>
+        <b className="block text-body">Lock</b>
+        <small className="block text-detail leading-snug text-muted-foreground">{locked ? on : off}</small>
       </span>
       <span className={`relative h-[30px] w-[52px] flex-none rounded-full transition-colors ${locked ? "bg-foreground" : "bg-secondary"}`}>
         <i className={`absolute top-[3px] size-6 rounded-full transition-[left] ${locked ? "left-[25px] bg-background" : "left-[3px] bg-muted-foreground"}`} />
@@ -419,8 +419,8 @@ export function SwitchRow({ on, title, line, onChange, data, disabled }: { on: b
       className="nd-press flex min-h-[64px] w-full items-center gap-3 rounded-[4px] bg-card p-3.5 text-left disabled:opacity-60"
     >
       <span className="min-w-0 flex-1">
-        <b className="block text-[16px]">{title}</b>
-        <small className="block text-[13px] leading-snug text-muted-foreground">{line}</small>
+        <b className="block text-body">{title}</b>
+        <small className="block text-detail leading-snug text-muted-foreground">{line}</small>
       </span>
       <span className={`relative h-[30px] w-[52px] flex-none rounded-full transition-colors ${on ? "bg-foreground" : "bg-secondary"}`}>
         <i className={`absolute top-[3px] size-6 rounded-full transition-[left] ${on ? "left-[25px] bg-background" : "left-[3px] bg-muted-foreground"}`} />
@@ -433,13 +433,13 @@ export function SwitchRow({ on, title, line, onChange, data, disabled }: { on: b
 export function History({ lines, emptyLine = "Nothing yet." }: { lines: DeskLine[]; emptyLine?: string }) {
   const after = useAfterDesk();
   const [busy, setBusy] = useState<string | null>(null);
-  if (!lines.length) return <p className="text-[14px] text-muted-foreground">{emptyLine}</p>;
+  if (!lines.length) return <p className="text-body-small text-muted-foreground">{emptyLine}</p>;
   return (
     <div data-history>
       {lines.map((l, i) => (
         <div key={l.id ?? `${l.at}-${i}`} data-history-line={l.id ?? undefined} className="flex min-h-12 items-center gap-3 border-t border-border py-2 first:border-t-0">
           <span className={`min-w-0 flex-1 ${l.undone ? "opacity-(--nd-dim)" : ""}`}>
-            <span className={`block text-[14px] leading-snug ${l.undone ? "line-through" : ""}`}>{l.text}</span>
+            <span className={`block text-body-small leading-snug ${l.undone ? "line-through" : ""}`}>{l.text}</span>
             <small className={`block text-[12px] ${l.undone ? "text-foreground/85" : "text-muted-foreground"}`}>
               {[l.who, airTime(Date.parse(l.at)), l.undone ? "undone" : null].filter(Boolean).join(" · ")}
             </small>
@@ -497,7 +497,7 @@ export function OverrideSheet({
   return (
     <Sheet open={open} onOpenChange={(o) => !o && onClose()} title={`Override · ${title}`} subtitle={`Reaches: ${reach}`}>
       <label className="flex flex-col gap-1.5">
-        <span className="type-caption text-[13px] text-muted-foreground">{label}</span>
+        <span className="type-caption text-detail text-muted-foreground">{label}</span>
         <input data-override-input value={text} onChange={(e) => setText(e.target.value)} className="h-12 rounded-[3px] bg-background px-3 text-base outline-1 -outline-offset-1 outline-input" />
       </label>
       {choices && choices.length > 0 && (
@@ -509,7 +509,7 @@ export function OverrideSheet({
           ))}
         </div>
       )}
-      <p className="mt-3 text-[13px] leading-snug text-muted-foreground">Saved as an admin override: it wins over couch edits and research, and it&apos;s in the history with undo.</p>
+      <p className="mt-3 text-detail leading-snug text-muted-foreground">Saved as an admin override: it wins over couch edits and research, and it&apos;s in the history with undo.</p>
       {error && (
         <p role="alert" className="mt-2 text-sm text-destructive">
           {error}
@@ -547,7 +547,7 @@ export function Choice({ label, value, options, onChange, data }: { label: strin
   const help = options.find((o) => o[0] === value)?.[2];
   return (
     <div data-question={data} className="mt-4 first:mt-0">
-      <b className="block text-[15px]">{label}</b>
+      <b className="block text-row">{label}</b>
       <div className="mt-2 flex flex-wrap gap-1.5">
         {options.map(([v, l]) => (
           <Chip key={v} data-answer={v} on={v === value} onClick={() => onChange(v)} className="h-11">
@@ -555,7 +555,7 @@ export function Choice({ label, value, options, onChange, data }: { label: strin
           </Chip>
         ))}
       </div>
-      {help && <small className="mt-1.5 block text-[13px] leading-snug text-muted-foreground">{help}</small>}
+      {help && <small className="mt-1.5 block text-detail leading-snug text-muted-foreground">{help}</small>}
     </div>
   );
 }
@@ -564,7 +564,7 @@ export function Choice({ label, value, options, onChange, data }: { label: strin
 export function Multi({ label, value, options, onChange, data }: { label: string; value: string[]; options: [string, string, string][]; onChange: (v: string[]) => void; data?: string }) {
   return (
     <div data-question={data} className="mt-4 first:mt-0">
-      <b className="block text-[15px]">{label}</b>
+      <b className="block text-row">{label}</b>
       <div className="mt-2 flex flex-wrap gap-1.5">
         {options.map(([v, l]) => (
           <Chip key={v} data-answer={v} on={value.includes(v)} onClick={() => onChange(value.includes(v) ? value.filter((x) => x !== v) : [...value, v])} className="h-11">
@@ -581,7 +581,7 @@ export function Text({ label, value, onChange, placeholder, data, multiline }: {
   const cls = "w-full rounded-[3px] bg-background px-3 text-base outline-1 -outline-offset-1 outline-input";
   return (
     <label data-question={data} className="mt-4 flex flex-col gap-1.5 first:mt-0">
-      <b className="text-[15px]">{label}</b>
+      <b className="text-row">{label}</b>
       {multiline ? (
         <textarea data-text={data} rows={2} value={value} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} className={`${cls} py-2.5`} />
       ) : (
@@ -596,7 +596,7 @@ export function Stepper({ label, value, onChange, min = 0, max = 999, step = 1, 
   const set = (v: number) => onChange(Math.max(min, Math.min(max, Math.round(v / step) * step)));
   return (
     <div data-question={data} className="mt-4 flex items-center gap-3 first:mt-0">
-      {typeof label === "string" ? <b className="min-w-0 flex-1 text-[15px]">{label}</b> : <div className="min-w-0 flex-1">{label}</div>}
+      {typeof label === "string" ? <b className="min-w-0 flex-1 text-row">{label}</b> : <div className="min-w-0 flex-1">{label}</div>}
       <button type="button" aria-label="Less" data-step="-1" onClick={() => set(value - step)} className="grid size-11 place-items-center rounded-[3px] bg-secondary">
         <Minus className="size-4" aria-hidden />
       </button>

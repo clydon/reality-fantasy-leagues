@@ -99,7 +99,7 @@ function DeskTabs({ tab }: { tab: Tab }) {
             replace
             data-desk-tab={k}
             aria-current={k === tab ? "page" : undefined}
-            className={`nd-press flex h-12 items-center justify-center gap-2 rounded-[3px] text-[16px] font-bold ${k === tab ? "bg-foreground text-background" : "bg-card text-muted-foreground"}`}
+            className={`nd-press flex h-12 items-center justify-center gap-2 rounded-[3px] text-body font-bold ${k === tab ? "bg-foreground text-background" : "bg-card text-muted-foreground"}`}
           >
             {label}
             {k === "inbox" && n > 0 && <i className="grid size-6 place-items-center rounded-full bg-live text-[12px] not-italic text-live-foreground">{n}</i>}
@@ -145,8 +145,8 @@ function InboxRow({ item }: { item: InboxItem }) {
         {tag}
       </Tag>
       <span className="min-w-0 flex-1">
-        <b className="block text-[16px] font-semibold leading-snug">{item.title}</b>
-        <small className="mt-0.5 block text-[13px] leading-snug text-muted-foreground">
+        <b className="block text-body font-semibold leading-snug">{item.title}</b>
+        <small className="mt-0.5 block text-detail leading-snug text-muted-foreground">
           {item.line}
           {item.at ? ` · ${agoOf(item.at)}` : ""}
         </small>
@@ -176,8 +176,8 @@ function InboxAddRow({ item, add, tag, tone }: { item: InboxItem; add: NonNullab
           {tag}
         </Tag>
         <span className="min-w-0 flex-1">
-          <b className="block text-[16px] font-semibold leading-snug">{item.title}</b>
-          <small className="mt-0.5 block text-[13px] leading-snug text-muted-foreground">{item.line}</small>
+          <b className="block text-body font-semibold leading-snug">{item.title}</b>
+          <small className="mt-0.5 block text-detail leading-snug text-muted-foreground">{item.line}</small>
         </span>
       </NavLink>
       <Btn
@@ -230,12 +230,12 @@ function WeekRow({ c }: { c: ComingUp }) {
         <small className={`type-caption text-[12px] tracking-[0.06em] ${w.today ? "text-foreground" : "text-muted-foreground"}`}>{w.day}</small>
         <b className="type-num whitespace-nowrap text-[24px] leading-none">
           {w.hm}
-          <i className="ml-0.5 text-[11px] font-bold not-italic text-muted-foreground">{w.ap}</i>
+          <i className="ml-0.5 text-badge font-bold not-italic text-muted-foreground">{w.ap}</i>
         </b>
       </span>
       <span className="min-w-0 flex-1">
-        <b className="block text-[16px] font-semibold leading-snug">{c.season}</b>
-        <small className="mt-px block text-[13px] text-muted-foreground">{c.title ?? `Episode ${c.episode}`}</small>
+        <b className="block text-body font-semibold leading-snug">{c.season}</b>
+        <small className="mt-px block text-detail text-muted-foreground">{c.title ?? `Episode ${c.episode}`}</small>
         <em data-week-how={c.how} className="mt-1 flex items-center gap-1.5 text-[12.5px] not-italic text-muted-foreground">
           <Icon className="size-3.5 flex-none" aria-hidden />
           {c.line}
@@ -268,7 +268,7 @@ function InboxTab({ data, loading }: { data: Inbox | undefined; loading: boolean
           <div data-inbox-empty className="flex flex-col items-center rounded-[4px] bg-card px-4 py-8 text-center">
             <Check className="size-8 text-good" strokeWidth={2.6} aria-hidden />
             <b className="type-caption mt-2 text-[22px]">Nothing needs you</b>
-            <small className="text-[14px] text-muted-foreground">The couches are handling it.</small>
+            <small className="text-body-small text-muted-foreground">The couches are handling it.</small>
           </div>
         )}
       </Section>
@@ -280,15 +280,15 @@ function InboxTab({ data, loading }: { data: Inbox | undefined; loading: boolean
             ))}
           </div>
         ) : (
-          <p data-coming-none className="rounded-[4px] bg-card p-3.5 text-[14px] text-muted-foreground">Nothing airs this week.</p>
+          <p data-coming-none className="rounded-[4px] bg-card p-3.5 text-body-small text-muted-foreground">Nothing airs this week.</p>
         )}
         {!allWeek && data.coming.length > WEEK_SHOWN && (
-          <button type="button" data-week-all onClick={() => setAllWeek(true)} className="mt-1 inline-flex min-h-11 items-center text-[15px] font-bold underline decoration-input underline-offset-[3px]">
+          <button type="button" data-week-all onClick={() => setAllWeek(true)} className="mt-1 inline-flex min-h-11 items-center text-row font-bold underline decoration-input underline-offset-[3px]">
             All {data.coming.length} this week
           </button>
         )}
         {none.length > 0 && (
-          <p data-coming-unscheduled className="mt-2.5 text-[13px] leading-snug text-muted-foreground">
+          <p data-coming-unscheduled className="mt-2.5 text-detail leading-snug text-muted-foreground">
             {andList(none)} {none.length > 1 ? "have" : "has"} no schedule, so {none.length > 1 ? "they aren't" : "it isn't"} here.
           </p>
         )}
@@ -305,11 +305,11 @@ function InboxTab({ data, loading }: { data: Inbox | undefined; loading: boolean
           ).map(([n, l]) => (
             <div key={l} className="rounded-[4px] bg-card p-3.5">
               <b className="type-num block text-[34px] leading-none">{n}</b>
-              <small className="mt-1.5 block text-[14px] leading-snug text-muted-foreground">{l}</small>
+              <small className="mt-1.5 block text-body-small leading-snug text-muted-foreground">{l}</small>
             </div>
           ))}
         </div>
-        <p className="mt-3 text-[14px] leading-relaxed text-muted-foreground">Results settle on their own: when answers disagree, our bot looks again and what most answers say stands. Only what it can&apos;t settle comes here.</p>
+        <p className="mt-3 text-body-small leading-relaxed text-muted-foreground">Results settle on their own: when answers disagree, our bot looks again and what most answers say stands. Only what it can&apos;t settle comes here.</p>
       </Section>
     </>
   );
@@ -347,7 +347,7 @@ function SubHead({ title, aside }: { title: string; aside?: ReactNode }) {
   return (
     <div className="mb-2 mt-5 flex items-baseline justify-between gap-3 first:mt-3.5">
       <h2 className="type-caption text-[17px] tracking-[0.04em] text-muted-foreground">{title}</h2>
-      {aside != null && <span className="text-[13px] text-muted-foreground">{aside}</span>}
+      {aside != null && <span className="text-detail text-muted-foreground">{aside}</span>}
     </div>
   );
 }
@@ -375,7 +375,7 @@ function FindTab() {
         <Search className="size-5 flex-none text-muted-foreground" aria-hidden />
         <input data-find type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="A show, season, castaway, couch or person" aria-label="Find anything" autoComplete="off" className="h-full min-w-0 flex-1 bg-transparent text-base outline-none" />
       </label>
-      <p className="mb-1 mt-2 text-[13px] leading-snug text-muted-foreground">Everything can be changed from its page. Changes show their reach before you save, and every one is in its history.</p>
+      <p className="mb-1 mt-2 text-detail leading-snug text-muted-foreground">Everything can be changed from its page. Changes show their reach before you save, and every one is in its history.</p>
       {q.trim() === "" ? (
         <>
           <SubHead title="Browse" />
@@ -421,8 +421,8 @@ function FindTab() {
             <NavLink href={paths.desk("library")} data-desk-library-link className="nd-press flex min-h-[62px] w-full items-center gap-3 border-t border-border py-2.5 text-left">
               <IconLead icon={BookOpen} />
               <span className="min-w-0 flex-1">
-                <b className="block text-[16px] font-semibold leading-snug">Library</b>
-                <small className="mt-0.5 block text-[13px] leading-snug text-muted-foreground">
+                <b className="block text-body font-semibold leading-snug">Library</b>
+                <small className="mt-0.5 block text-detail leading-snug text-muted-foreground">
                   {b ? (
                     <>
                       {plural(b.library.templates, "starting point", "starting points")} · {b.library.inUse} in use
@@ -442,7 +442,7 @@ function FindTab() {
               line={b ? <>{b.reports.open ? <Worth>{b.reports.open} open</Worth> : "None open"} · {b.reports.done} done</> : " "}
             />
           </div>
-          <p className="mt-2.5 text-[13px] leading-snug text-muted-foreground">Seasons, episodes, castaways and results are inside their show. The search finds them all.</p>
+          <p className="mt-2.5 text-detail leading-snug text-muted-foreground">Seasons, episodes, castaways and results are inside their show. The search finds them all.</p>
           {recent.length > 0 && (
             <>
               <SubHead title="Recently opened" />
@@ -463,16 +463,16 @@ function FindTab() {
                 <NavLink key={p.id} href={paths.deskItem("person", p.id)} data-desk-item="person" className="nd-press flex min-h-[64px] items-center gap-3 border-t border-border py-2.5 first:border-t-0">
                   <Avatar id={p.id} name={p.name} size={40} colour={colourOf(p.id, p.colour)} />
                   <span className="min-w-0 flex-1">
-                    <b className="block text-[16px] font-semibold leading-snug">
+                    <b className="block text-body font-semibold leading-snug">
                       {p.name}
                       <PersonTags p={p} />
                     </b>
-                    <small className="mt-0.5 block truncate text-[13px] leading-snug text-muted-foreground">Person · {p.email ?? "no email"}</small>
+                    <small className="mt-0.5 block truncate text-detail leading-snug text-muted-foreground">Person · {p.email ?? "no email"}</small>
                   </span>
                 </NavLink>
               ))}
               {people && people.total > people.people.length && (
-                <NavLink href={paths.deskPeople({ q: term })} data-find-all-people className="flex min-h-12 items-center border-t border-border text-[14px] font-bold underline decoration-input underline-offset-[3px]">
+                <NavLink href={paths.deskPeople({ q: term })} data-find-all-people className="flex min-h-12 items-center border-t border-border text-body-small font-bold underline decoration-input underline-offset-[3px]">
                   All {people.total} people matching &ldquo;{term}&rdquo;
                 </NavLink>
               )}
@@ -480,7 +480,7 @@ function FindTab() {
                 <CouchListRow key={c.id} c={c} found />
               ))}
               {couches && couches.total > couches.couches.length && (
-                <NavLink href={paths.deskCouches({ q: term })} data-find-all-couches className="flex min-h-12 items-center border-t border-border text-[14px] font-bold underline decoration-input underline-offset-[3px]">
+                <NavLink href={paths.deskCouches({ q: term })} data-find-all-couches className="flex min-h-12 items-center border-t border-border text-body-small font-bold underline decoration-input underline-offset-[3px]">
                   All {couches.total} couches matching &ldquo;{term}&rdquo;
                 </NavLink>
               )}
@@ -488,7 +488,7 @@ function FindTab() {
                 <GameListRow key={g.id} g={g} found code={games.code} />
               ))}
               {games && games.total > games.games.length && (
-                <NavLink href={paths.deskGames({ q: term })} data-find-all-games className="flex min-h-12 items-center border-t border-border text-[14px] font-bold underline decoration-input underline-offset-[3px]">
+                <NavLink href={paths.deskGames({ q: term })} data-find-all-games className="flex min-h-12 items-center border-t border-border text-body-small font-bold underline decoration-input underline-offset-[3px]">
                   All {games.total} games matching &ldquo;{term}&rdquo;
                 </NavLink>
               )}
@@ -496,7 +496,7 @@ function FindTab() {
                 <ShowListRow key={x.id} x={x} found />
               ))}
               {shows && shows.total > shows.shows.length && (
-                <NavLink href={paths.deskShows({ q: term })} data-find-all-shows className="flex min-h-12 items-center border-t border-border text-[14px] font-bold underline decoration-input underline-offset-[3px]">
+                <NavLink href={paths.deskShows({ q: term })} data-find-all-shows className="flex min-h-12 items-center border-t border-border text-body-small font-bold underline decoration-input underline-offset-[3px]">
                   All {shows.total} shows matching &ldquo;{term}&rdquo;
                 </NavLink>
               )}
@@ -507,11 +507,11 @@ function FindTab() {
                 <ReportListRow key={r.id} r={r} found />
               ))}
               {reports && reports.total > reports.reports.length && (
-                <NavLink href={paths.deskReports({ q: term })} data-find-all-reports className="flex min-h-12 items-center border-t border-border text-[14px] font-bold underline decoration-input underline-offset-[3px]">
+                <NavLink href={paths.deskReports({ q: term })} data-find-all-reports className="flex min-h-12 items-center border-t border-border text-body-small font-bold underline decoration-input underline-offset-[3px]">
                   All {reports.total} reports matching &ldquo;{term}&rdquo;
                 </NavLink>
               )}
-              {found.data && !found.data.found.length && !people?.total && !reports?.total && !games?.total && !couches?.total && !shows?.total && <p className="mt-3 text-[14px] text-muted-foreground">Nothing matches.</p>}
+              {found.data && !found.data.found.length && !people?.total && !reports?.total && !games?.total && !couches?.total && !shows?.total && <p className="mt-3 text-body-small text-muted-foreground">Nothing matches.</p>}
             </>
           )}
         </div>
@@ -546,14 +546,14 @@ function PreviewMonthBar({ month }: { month: DeskSettings["previews"]["month"] }
   const head = (
     <div className="mb-3 flex items-baseline justify-between gap-3 border-b border-border pb-2">
       <h3 className="type-caption text-[19px] text-muted-foreground">This month</h3>
-      <span className="text-[13px] text-muted-foreground">Starts again {next}</span>
+      <span className="text-detail text-muted-foreground">Starts again {next}</span>
     </div>
   );
   if (!month)
     return (
       <div data-previews-month="none" className="mt-5">
         {head}
-        <p className="text-[15px] leading-snug text-muted-foreground">The preview service isn&apos;t answering, so this month&apos;s count can&apos;t be read.</p>
+        <p className="text-row leading-snug text-muted-foreground">The preview service isn&apos;t answering, so this month&apos;s count can&apos;t be read.</p>
       </div>
     );
   const share = month.budgetMs ? month.cpuMs / month.budgetMs : 0, pct = Math.min(100, Math.round(share * 100));
@@ -564,7 +564,7 @@ function PreviewMonthBar({ month }: { month: DeskSettings["previews"]["month"] }
       <span className="block h-2 overflow-hidden rounded-[1px] bg-background" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label="This month's preview budget used">
         <span className={`block h-full ${share >= 0.8 ? "bg-chyron" : "bg-foreground"}`} style={{ width: month.previews ? `max(6px, ${pct}%)` : 0 }} />
       </span>
-      <p className="mt-2 text-[15px] leading-snug">
+      <p className="mt-2 text-row leading-snug">
         {share >= 1 ? (
           <>Full: new previews wait for {next} · {plural(month.previews, "preview", "previews")}</>
         ) : (
@@ -588,7 +588,7 @@ const AI_LINE: Record<DeskSettings["botAi"], string> = { chatgpt: "ChatGPT, sign
 function SetSection({ title, line, children }: { title: string; line: string; children: ReactNode }) {
   return (
     <Section title={title}>
-      <p className="-mt-1 mb-2 text-[13px] leading-snug text-muted-foreground">{line}</p>
+      <p className="-mt-1 mb-2 text-detail leading-snug text-muted-foreground">{line}</p>
       <div className="border-b border-border">{children}</div>
     </Section>
   );
@@ -605,7 +605,7 @@ function WaitingList({ open, onClose }: { open: boolean; onClose: () => void }) 
     <div data-signups-waiting className="mt-4">
       <div className="mb-1 flex items-baseline justify-between gap-3 border-b border-border pb-2">
         <h3 className="type-caption text-[20px] text-muted-foreground">Waiting</h3>
-        <span className="text-[13px] text-muted-foreground">{total || ""}</span>
+        <span className="text-detail text-muted-foreground">{total || ""}</span>
       </div>
       {people.length ? (
         people.map((p) => (
@@ -613,13 +613,13 @@ function WaitingList({ open, onClose }: { open: boolean; onClose: () => void }) 
             <NavLink href={paths.deskItem("person", p.id)} onClick={onClose} className="nd-press flex min-h-[62px] min-w-0 flex-1 items-center gap-3 py-2">
               <Avatar id={p.id} name={p.name} size={36} colour={colourOf(p.id, p.colour)} />
               <span className="min-w-0 flex-1">
-                <b className="block truncate text-[16px] font-semibold">{p.name}</b>
+                <b className="block truncate text-body font-semibold">{p.name}</b>
                 {p.asked && (
-                  <small data-waiting-asked className="block text-[14px] leading-snug [overflow-wrap:anywhere]">
+                  <small data-waiting-asked className="block text-body-small leading-snug [overflow-wrap:anywhere]">
                     {p.asked.shows.join(", ")}
                   </small>
                 )}
-                <small className="block truncate text-[13px] text-muted-foreground">
+                <small className="block truncate text-detail text-muted-foreground">
                   {p.asked ? <>{heardLabel(p.asked.heard, p.asked.heardOther)} · </> : null}Signed up {agoOf(p.joinedAt)}
                 </small>
               </span>
@@ -628,10 +628,10 @@ function WaitingList({ open, onClose }: { open: boolean; onClose: () => void }) 
           </div>
         ))
       ) : (
-        <p className="py-3 text-[14px] text-muted-foreground">Nobody&apos;s waiting.</p>
+        <p className="py-3 text-body-small text-muted-foreground">Nobody&apos;s waiting.</p>
       )}
       {total > people.length && (
-        <NavLink href={paths.deskPeople({ f: "waiting" })} data-signups-all onClick={onClose} className="mt-1 inline-flex min-h-11 items-center text-[14px] font-bold underline decoration-input underline-offset-[3px]">
+        <NavLink href={paths.deskPeople({ f: "waiting" })} data-signups-all onClick={onClose} className="mt-1 inline-flex min-h-11 items-center text-body-small font-bold underline decoration-input underline-offset-[3px]">
           All {total} waiting, in People
         </NavLink>
       )}
@@ -655,13 +655,13 @@ function AskedTally({ open }: { open: boolean }) {
     <div data-asked-tally className="mt-6">
       <div className="mb-1 flex items-baseline justify-between gap-3 border-b border-border pb-2">
         <h3 className="type-caption text-[20px] text-muted-foreground">They&rsquo;d make a game of</h3>
-        <span className="text-[13px] text-muted-foreground">{plural(answered, "answer", "answers")}</span>
+        <span className="text-detail text-muted-foreground">{plural(answered, "answer", "answers")}</span>
       </div>
       {shown.map((s) => (
         <TallyRow key={s.name} data={s.name} name={s.name} n={s.n} of={shows[0].n} note={s.n > s.waiting ? `${s.n - s.waiting} let in` : null} />
       ))}
       {shows.length > shown.length && (
-        <button type="button" data-asked-all onClick={() => setAll(true)} className="mt-1 inline-flex min-h-11 items-center text-[14px] font-bold underline decoration-input underline-offset-[3px]">
+        <button type="button" data-asked-all onClick={() => setAll(true)} className="mt-1 inline-flex min-h-11 items-center text-body-small font-bold underline decoration-input underline-offset-[3px]">
           {plural(shows.length - shown.length, "more show", "more shows")}
         </button>
       )}
@@ -680,8 +680,8 @@ function TallyRow({ data, name, n, of, note }: { data: string; name: string; n: 
   return (
     <div data-tally-row={data} className="border-b border-border py-2.5">
       <div className="flex items-baseline gap-3">
-        <span className="min-w-0 flex-1 text-[15px] font-semibold leading-snug [overflow-wrap:anywhere]">{name}</span>
-        {note && <span className="text-[13px] text-muted-foreground">{note}</span>}
+        <span className="min-w-0 flex-1 text-row font-semibold leading-snug [overflow-wrap:anywhere]">{name}</span>
+        {note && <span className="text-detail text-muted-foreground">{note}</span>}
         <b className="type-num w-7 text-right text-[17px]">{n}</b>
       </div>
       <div className="mt-1.5 h-1.5 rounded-full bg-secondary" aria-hidden>
@@ -693,7 +693,7 @@ function TallyRow({ data, name, n, of, note }: { data: string; name: string; n: 
 
 function ResetLink({ onClick }: { onClick: () => void }) {
   return (
-    <button type="button" data-reset-recommended onClick={onClick} className="mt-2 inline-flex min-h-11 items-center text-[14px] font-bold underline decoration-input underline-offset-[3px]">
+    <button type="button" data-reset-recommended onClick={onClick} className="mt-2 inline-flex min-h-11 items-center text-body-small font-bold underline decoration-input underline-offset-[3px]">
       Reset to recommended
     </button>
   );
@@ -821,7 +821,7 @@ function SettingsTab() {
           ))}
         </div>
         {s.signups.mode !== "invites" && <ResetLink onClick={() => put({ signups: "invites" }, "Who gets in: invites let people in")} />}
-        <p className="mt-3 text-[13px] leading-snug text-muted-foreground">Changing this never lets in anyone already waiting.</p>
+        <p className="mt-3 text-detail leading-snug text-muted-foreground">Changing this never lets in anyone already waiting.</p>
         <WaitingList open={sheet === "signups"} onClose={close} />
         <AskedTally open={sheet === "signups"} />
       </Sheet>
@@ -833,7 +833,7 @@ function SettingsTab() {
         </div>
         <PreviewMonthBar month={pv.month} />
         {pv.share && (
-          <p data-previews-share className="mt-2 text-[13px] leading-snug text-muted-foreground">
+          <p data-previews-share className="mt-2 text-detail leading-snug text-muted-foreground">
             This week&apos;s share: {pv.share.each} each, from {plural(pv.share.previewsLeft, "preview", "previews")} left this month, about{" "}
             {plural(Math.max(pv.share.people, 1), "person", "people")} previewing and {pv.share.weeksLeft < 1.5 ? "about a week" : `${Math.round(pv.share.weeksLeft)} weeks`} to go.
             Each person&apos;s is fixed when their week starts.
@@ -851,7 +851,7 @@ function SettingsTab() {
           ))}
         </div>
         {s.confirmAt !== 2 && <ResetLink onClick={() => put({ confirmAt: 2 }, "Sources to confirm a result: 2 that agree")} />}
-        <p className="mt-3 text-[13px] text-muted-foreground">Every shared result is settled again with the new number.</p>
+        <p className="mt-3 text-detail text-muted-foreground">Every shared result is settled again with the new number.</p>
       </Sheet>
       <Sheet open={sheet === "tiebreak"} onOpenChange={(o) => !o && close()} title="When answers disagree" subtitle="A split, a flag, or a late answer that needs a second look">
         <div className="flex flex-col gap-2">
@@ -862,7 +862,7 @@ function SettingsTab() {
             <ChoiceCard key={String(v)} attrs={{ "data-tiebreak": String(v) }} on={s.tiebreak.on === v} title={disputed(v)} line={d} onClick={() => v !== s.tiebreak.on && put({ tiebreak: v }, `When answers disagree: ${disputed(v).toLowerCase()}`)} />
           ))}
         </div>
-        <p data-tiebreak-reach className="mt-3 text-[13px] leading-snug text-muted-foreground">
+        <p data-tiebreak-reach className="mt-3 text-detail leading-snug text-muted-foreground">
           {s.tiebreak.reach.length ? `It reaches every season with shared results. Airing now: ${s.tiebreak.reach.join(", ")}.` : "It reaches every season with shared results. Nothing is airing now."}
         </p>
       </Sheet>
@@ -878,12 +878,12 @@ function SettingsTab() {
         {!s.newCouchesAnyone && <ResetLink onClick={() => put({ newCouchesAnyone: true }, "New couches: anyone on the couch")} />}
       </Sheet>
       <Sheet open={sheet === "autopilot"} onOpenChange={(o) => !o && close()} title="Autopilot" subtitle="The bot's schedule, season by season">
-        <p className="mb-2 text-[13px] leading-snug text-muted-foreground">Couches see &ldquo;Autopilot · On for this season&rdquo; while it checks results. Each season&apos;s Research and the bot changes it.</p>
+        <p className="mb-2 text-detail leading-snug text-muted-foreground">Couches see &ldquo;Autopilot · On for this season&rdquo; while it checks results. Each season&apos;s Research and the bot changes it.</p>
         <div data-autopilot>
           {s.autopilot.length ? (
             s.autopilot.map((a) => <ItemRow key={a.id} data="season" href={paths.deskSeasonPage(a.id, "research")} tag="On" title={a.name} line={a.line} />)
           ) : (
-            <p className="rounded-[4px] bg-background p-3.5 text-[14px] text-muted-foreground">No season&apos;s bot is on. Switch one on from its page (Find › a season).</p>
+            <p className="rounded-[4px] bg-background p-3.5 text-body-small text-muted-foreground">No season&apos;s bot is on. Switch one on from its page (Find › a season).</p>
           )}
         </div>
       </Sheet>
@@ -895,7 +895,7 @@ function SettingsTab() {
           <ChoiceCard attrs={{ "data-bot-ai": "gemini" }} dim on={false} title="Gemini" line="Can't do the research prompts yet." onClick={() => toast.quiet("Gemini can't do the research prompts yet")} />
         </div>
         {s.botAi !== "chatgpt" && <ResetLink onClick={() => put({ botAi: "chatgpt" }, "Our bot asks ChatGPT from its next question")} />}
-        <p className="mt-3 text-[13px] leading-snug text-muted-foreground">It asks for who went home, full results, the schedule check, trivia, bingo squares, a season&apos;s cast and Make it a game.</p>
+        <p className="mt-3 text-detail leading-snug text-muted-foreground">It asks for who went home, full results, the schedule check, trivia, bingo squares, a season&apos;s cast and Make it a game.</p>
       </Sheet>
       <RulebooksSheet open={sheet === "rulebooks"} onClose={close} rb={rb} />
       <Sheet open={sheet === "history"} onOpenChange={(o) => !o && close()} title="Settings history" subtitle="Every change here, newest first">

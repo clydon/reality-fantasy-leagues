@@ -110,41 +110,41 @@ function WhichShow({ onPick }: { onPick: (p: Picked) => void }) {
         <Search className="size-5 text-muted-foreground" aria-hidden />
         <input data-new-show-q value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search shows and TV listings" aria-label="Which show?" autoFocus className="h-full min-w-0 flex-1 bg-transparent text-base outline-none" />
       </label>
-      <p className="mt-2 text-[13px] leading-snug text-muted-foreground">One that&apos;s here already, one from the TV listings (it comes with its schedule), or just its name.</p>
+      <p className="mt-2 text-detail leading-snug text-muted-foreground">One that&apos;s here already, one from the TV listings (it comes with its schedule), or just its name.</p>
       {term.length >= 2 && (
         <div aria-busy={busy || undefined}>
           {shows.length > 0 && (
             <>
-              <p className="mt-4 text-[13px] font-semibold text-muted-foreground">Here already</p>
+              <p className="mt-4 text-detail font-semibold text-muted-foreground">Here already</p>
               {shows.map((s) => (
                 <button key={s.id} type="button" data-new-show-here={s.id} onClick={() => setShowId(s.id)} className="nd-press flex min-h-[60px] w-full items-center gap-3 border-t border-border py-2 text-left first:border-t-0">
                   <span className="min-w-0 flex-1">
-                    <b className="block text-[16px] font-semibold">{s.name}</b>
-                    <small className="block text-[13px] text-muted-foreground">{[s.kind ? "A game" : "Not a game yet", s.season].filter(Boolean).join(" · ")}</small>
+                    <b className="block text-body font-semibold">{s.name}</b>
+                    <small className="block text-detail text-muted-foreground">{[s.kind ? "A game" : "Not a game yet", s.season].filter(Boolean).join(" · ")}</small>
                   </span>
                   <ChevronRight className="size-5 text-muted-foreground" aria-hidden />
                 </button>
               ))}
             </>
           )}
-          <p className="mt-4 text-[13px] font-semibold text-muted-foreground">TV listings</p>
-          {listings.data?.unavailable && <p className="text-[14px] text-muted-foreground">TV listings aren&apos;t answering right now.</p>}
+          <p className="mt-4 text-detail font-semibold text-muted-foreground">TV listings</p>
+          {listings.data?.unavailable && <p className="text-body-small text-muted-foreground">TV listings aren&apos;t answering right now.</p>}
           {(listings.data?.hits ?? []).map((h) => (
             <button key={h.tvmazeId} type="button" disabled={busy} data-new-show-listing={h.tvmazeId} onClick={() => add({ listing: h.tvmazeId })} className="nd-press flex min-h-[60px] w-full items-center gap-3 border-t border-border py-2 text-left first:border-t-0 disabled:opacity-60">
               <Tv className="size-5 flex-none text-muted-foreground" aria-hidden />
               <span className="min-w-0 flex-1">
-                <b className="block text-[16px] font-semibold">{h.name}</b>
-                <small className="block text-[13px] text-muted-foreground">{[h.type, h.network, h.year].filter(Boolean).join(" · ")}</small>
+                <b className="block text-body font-semibold">{h.name}</b>
+                <small className="block text-detail text-muted-foreground">{[h.type, h.network, h.year].filter(Boolean).join(" · ")}</small>
               </span>
               <Plus className="size-5 text-muted-foreground" aria-hidden />
             </button>
           ))}
-          {listings.data && !listings.data.hits.length && !listings.data.unavailable && <p className="text-[14px] text-muted-foreground">Nothing in the listings by that name.</p>}
+          {listings.data && !listings.data.hits.length && !listings.data.unavailable && <p className="text-body-small text-muted-foreground">Nothing in the listings by that name.</p>}
           <button type="button" disabled={busy} data-new-show-name onClick={() => add({ name: q.trim() })} className="nd-press mt-3 flex min-h-[56px] w-full items-center gap-3 rounded-[3px] bg-card px-3 text-left disabled:opacity-60">
             <Plus className="size-5 flex-none" aria-hidden />
             <span className="min-w-0 flex-1">
-              <b className="block text-[15px] font-semibold">Add &lsquo;{q.trim()}&rsquo; by name</b>
-              <small className="block text-[13px] text-muted-foreground">No schedule: it&apos;s only a name until the listings have it</small>
+              <b className="block text-row font-semibold">Add &lsquo;{q.trim()}&rsquo; by name</b>
+              <small className="block text-detail text-muted-foreground">No schedule: it&apos;s only a name until the listings have it</small>
             </span>
           </button>
         </div>
@@ -178,28 +178,28 @@ function SeasonsOf({ showId, onBack, onPick }: { showId: string; onBack: () => v
   };
   return (
     <Section title={s?.name ?? "Its seasons"}>
-      <button type="button" onClick={onBack} className="mb-2 flex min-h-11 items-center gap-1 text-[15px] font-semibold">
+      <button type="button" onClick={onBack} className="mb-2 flex min-h-11 items-center gap-1 text-row font-semibold">
         <ChevronLeft className="size-5" aria-hidden /> Another show
       </button>
       {!s ? (
         <div aria-busy className="h-32 animate-pulse rounded-[4px] bg-card" />
       ) : (
         <>
-          <p className="mb-2 text-[14px] leading-snug text-muted-foreground">{s.setUp ? "A game already: a new season starts as last season's rulebook." : "Not a game yet: pick the season to set up."}</p>
+          <p className="mb-2 text-body-small leading-snug text-muted-foreground">{s.setUp ? "A game already: a new season starts as last season's rulebook." : "Not a game yet: pick the season to set up."}</p>
           {s.seasons.map((x) =>
             s.setUp ? (
               <button key={x.id} type="button" data-new-show-season={x.id} disabled={!x.rulebookId} onClick={() => x.rulebookId && nav.push(paths.deskItem("rulebook", x.rulebookId))} className="nd-press flex min-h-[60px] w-full items-center gap-3 border-t border-border py-2 text-left first:border-t-0">
                 <span className="min-w-0 flex-1">
-                  <b className="block text-[16px] font-semibold">{x.name}</b>
-                  <small className="block text-[13px] text-muted-foreground">{x.rulebookId ? "Its rulebook" : "No rulebook of its own"}</small>
+                  <b className="block text-body font-semibold">{x.name}</b>
+                  <small className="block text-detail text-muted-foreground">{x.rulebookId ? "Its rulebook" : "No rulebook of its own"}</small>
                 </span>
                 <ChevronRight className="size-5 text-muted-foreground" aria-hidden />
               </button>
             ) : (
               <button key={x.id} type="button" data-new-show-season={x.id} onClick={() => onPick({ seasonId: x.id, showId, label: x.name, kind: (s.kind as RulebookKind | null) ?? null })} className="nd-press flex min-h-[60px] w-full items-center gap-3 border-t border-border py-2 text-left first:border-t-0">
                 <span className="min-w-0 flex-1">
-                  <b className="block text-[16px] font-semibold">{x.name}</b>
-                  <small className="block text-[13px] text-muted-foreground">{x.status ?? "upcoming"} · set it up</small>
+                  <b className="block text-body font-semibold">{x.name}</b>
+                  <small className="block text-detail text-muted-foreground">{x.status ?? "upcoming"} · set it up</small>
                 </span>
                 <ChevronRight className="size-5 text-muted-foreground" aria-hidden />
               </button>
@@ -207,7 +207,7 @@ function SeasonsOf({ showId, onBack, onPick }: { showId: string; onBack: () => v
           )}
           <button type="button" disabled={busy} data-new-season onClick={newSeason} className="nd-press mt-3 flex min-h-[56px] w-full items-center gap-3 rounded-[3px] bg-card px-3 text-left disabled:opacity-60">
             <Plus className="size-5 flex-none" aria-hidden />
-            <b className="text-[15px] font-semibold">New season {Math.max(0, ...s.seasons.map((x) => x.number)) + 1}</b>
+            <b className="text-row font-semibold">New season {Math.max(0, ...s.seasons.map((x) => x.number)) + 1}</b>
           </button>
         </>
       )}
@@ -247,26 +247,26 @@ function HowToStart({ picked, onBack }: { picked: Picked; onBack: () => void }) 
   };
   return (
     <Section title="How do you want to start?">
-      <button type="button" onClick={onBack} className="mb-1 flex min-h-11 items-center gap-1 text-[15px] font-semibold">
+      <button type="button" onClick={onBack} className="mb-1 flex min-h-11 items-center gap-1 text-row font-semibold">
         <ChevronLeft className="size-5" aria-hidden /> {picked.label}
       </button>
-      <p className="mb-3 text-[14px] leading-snug text-muted-foreground">Either way you check what it found before it&apos;s a game: the kind, the cast, each episode, what scores.</p>
+      <p className="mb-3 text-body-small leading-snug text-muted-foreground">Either way you check what it found before it&apos;s a game: the kind, the cast, each episode, what scores.</p>
       <button type="button" data-new-show-ask disabled={!!busy} onClick={ask} className="nd-press flex min-h-[72px] w-full items-center gap-3 rounded-[4px] bg-plate p-3.5 text-left text-plate-foreground shadow-plate disabled:opacity-70">
         <Sparkles className="size-6 flex-none" aria-hidden />
         <span className="min-w-0 flex-1">
           <b className="block text-[17px]">{busy === "ask" ? "Asking…" : "Ask ChatGPT for me"}</b>
-          <small className="block text-[13px] leading-snug opacity-80">Free. Our bot asks how it works, starting from the nearest rulebook, then who&apos;s in it.</small>
+          <small className="block text-detail leading-snug opacity-80">Free. Our bot asks how it works, starting from the nearest rulebook, then who&apos;s in it.</small>
         </span>
       </button>
       <button type="button" data-new-show-paste disabled={!!busy} onClick={() => nav.push(makePage(picked.seasonId))} className="nd-press mt-2 flex min-h-[64px] w-full items-center gap-3 border-b border-border pb-2 text-left">
         <Copy className="size-5 flex-none text-muted-foreground" aria-hidden />
         <span className="min-w-0 flex-1">
-          <b className="block text-[15px] font-semibold">Copy and paste it yourself</b>
-          <small className="block text-[13px] text-muted-foreground">Any AI chat that searches the web</small>
+          <b className="block text-row font-semibold">Copy and paste it yourself</b>
+          <small className="block text-detail text-muted-foreground">Any AI chat that searches the web</small>
         </span>
       </button>
-      <p className="mt-5 text-[13px] font-semibold text-muted-foreground">Or start from a starting point</p>
-      <p className="text-[13px] leading-snug text-muted-foreground">Its rulebook, named for {picked.label}; then who&apos;s in it, from ChatGPT, a paste or the TV listing.</p>
+      <p className="mt-5 text-detail font-semibold text-muted-foreground">Or start from a starting point</p>
+      <p className="text-detail leading-snug text-muted-foreground">Its rulebook, named for {picked.label}; then who&apos;s in it, from ChatGPT, a paste or the TV listing.</p>
       <div data-new-show-templates className="mt-2 flex flex-col gap-2">
         {!lib.data && <div aria-busy className="h-24 animate-pulse rounded-[4px] bg-card" />}
         {ordered.map((t) => {
@@ -275,8 +275,8 @@ function HowToStart({ picked, onBack }: { picked: Picked; onBack: () => void }) 
             <button key={t.id} type="button" data-new-show-template={t.id} disabled={!!busy} onClick={() => fromTemplate(t)} className="nd-press flex min-h-[64px] w-full items-center gap-3 rounded-[4px] bg-card p-3 text-left disabled:opacity-60">
               <Icon className="size-5 flex-none text-muted-foreground" aria-hidden />
               <span className="min-w-0 flex-1">
-                <b className="block text-[15px] font-semibold">{busy === t.id ? "Starting…" : t.name}</b>
-                <small className="block truncate text-[13px] text-muted-foreground">{t.like.length ? `Plays like ${t.like.slice(0, 3).join(", ")}` : t.tags.join(" · ")}</small>
+                <b className="block text-row font-semibold">{busy === t.id ? "Starting…" : t.name}</b>
+                <small className="block truncate text-detail text-muted-foreground">{t.like.length ? `Plays like ${t.like.slice(0, 3).join(", ")}` : t.tags.join(" · ")}</small>
               </span>
               <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
             </button>

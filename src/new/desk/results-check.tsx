@@ -386,21 +386,21 @@ export function ResultsCheck({
         ) : (
           <>
             {note ? (
-              <p role="alert" className="pb-2.5 text-[14px] leading-snug">
+              <p role="alert" className="pb-2.5 text-body-small leading-snug">
                 {note}
               </p>
             ) : data?.finalPassed ? (
               <button type="button" role="switch" aria-checked={tell} data-tell={tell ? "on" : "off"} onClick={() => setTell(!tell)} className={`nd-press block min-h-[60px] w-full pb-1 text-left ${again && !saves ? "invisible" : ""}`}>
                 <span className="flex items-center justify-between gap-3">
-                  <b className="text-[16px]">Tell players</b>
+                  <b className="text-body">Tell players</b>
                   <Switch on={tell} />
                 </span>
-                {!again && <small className="block h-[18px] truncate text-[13px] leading-[18px] text-muted-foreground">{tell ? `Everyone who has seen Episode ${n} gets one notice.` : "Nobody is told. Each game's History still shows it."}</small>}
+                {!again && <small className="block h-[18px] truncate text-detail leading-[18px] text-muted-foreground">{tell ? `Everyone who has seen Episode ${n} gets one notice.` : "Nobody is told. Each game's History still shows it."}</small>}
               </button>
             ) : again ? null : (
-              <p className="pb-2.5 text-[13px] leading-snug text-muted-foreground">Final results aren&apos;t out yet. Players just see the right ones.</p>
+              <p className="pb-2.5 text-detail leading-snug text-muted-foreground">Final results aren&apos;t out yet. Players just see the right ones.</p>
             )}
-            <p className="h-5 text-[13px] leading-5 text-muted-foreground">
+            <p className="h-5 text-detail leading-5 text-muted-foreground">
               {!again && (!changes.length || unticked) && <span data-check-count>{changes.length ? `${changes.length} of ${offered} chosen` : "Nothing chosen."}</span>}
             </p>
             <Btn tone="must" wide disabled={!canSend || !armed} data-check-correct onClick={() => void (again && !saves ? keep() : send())} className={armed ? "" : "disabled:bg-chyron disabled:text-chyron-foreground"}>
@@ -416,7 +416,7 @@ export function ResultsCheck({
       {!again && <div data-check-row={corrected ? "corrected" : waiting ? "waiting" : (data?.state ?? "idle")} className="mb-4 flex min-h-[84px] items-center gap-3 rounded-[4px] bg-card p-3.5">
         <span className="min-w-0 flex-1">
           <b className="type-caption block text-[19px] tracking-[0.02em]">{waiting && !corrected && (missed > 0 || wrong > 0) ? <Tally missed={missed} wrong={wrong} small /> : row.title}</b>
-          <small className="mt-0.5 block text-[13px] leading-snug text-muted-foreground">
+          <small className="mt-0.5 block text-detail leading-snug text-muted-foreground">
             {row.line}
             {corrected && last?.undoable && last.id && (
               <>
@@ -444,7 +444,7 @@ export function ResultsCheck({
           </Btn>
         }
       >
-        <p className="pb-2 text-[15px] leading-snug">Players were told about the correction, so they get one more notice saying their results changed again.</p>
+        <p className="pb-2 text-row leading-snug">Players were told about the correction, so they get one more notice saying their results changed again.</p>
       </Sheet>
 
       <Sheet open={open} onOpenChange={setOpen} tall title={<span data-check-title>{title}</span>} subtitle={subtitle} back={back} foot={foot}>
@@ -479,7 +479,7 @@ export function ResultsCheck({
                   <li key={p.name}>
                     <button type="button" data-who={p.name} onClick={() => setLevel({ k: "person", name: p.name, from: "who" })} className="nd-press flex h-[112px] w-full flex-col items-center gap-2 rounded-[4px] bg-secondary px-2 pt-3 text-center">
                       <Face src={p.photo} name={p.name} className="size-14 flex-none rounded-[3px]" />
-                      <b className="line-clamp-2 text-[14px] leading-tight">{p.name}</b>
+                      <b className="line-clamp-2 text-body-small leading-tight">{p.name}</b>
                     </button>
                   </li>
                 ))}
@@ -488,15 +488,15 @@ export function ResultsCheck({
           ) : (
             <>
               {state !== "nothing" && !again && <SourcesLine names={sources} data={data} lit={state !== "checking" && !!data} />}
-              {state === "problem" && <p className="pt-4 text-[15px] leading-snug">{problem === "offline" ? "No connection. Nothing was changed." : again ? (note ?? "Couldn't compare it. Nothing was changed.") : "The sources didn't answer. Nothing was changed."}</p>}
-              {state === "checking" && again === "bot" && <p className="pt-1 text-[15px] leading-snug text-muted-foreground">About 3 minutes. Keep this open.</p>}
-              {state === "not-yet" && <p className="pt-4 text-[15px] leading-snug">The sources don&apos;t have Episode {n}. They usually do a few hours after it airs.</p>}
+              {state === "problem" && <p className="pt-4 text-row leading-snug">{problem === "offline" ? "No connection. Nothing was changed." : again ? (note ?? "Couldn't compare it. Nothing was changed.") : "The sources didn't answer. Nothing was changed."}</p>}
+              {state === "checking" && again === "bot" && <p className="pt-1 text-row leading-snug text-muted-foreground">About 3 minutes. Keep this open.</p>}
+              {state === "not-yet" && <p className="pt-4 text-row leading-snug">The sources don&apos;t have Episode {n}. They usually do a few hours after it airs.</p>}
               {state === "nothing" && (
                 <div className="flex flex-col items-center gap-3 pb-2 pt-10 text-center">
                   <span aria-hidden className="grid size-16 place-items-center rounded-full bg-secondary">
                     <Check className="size-8" strokeWidth={2.5} />
                   </span>
-                  <p className="max-w-[30ch] text-[15px] leading-snug">
+                  <p className="max-w-[30ch] text-row leading-snug">
                     {again ? null : `Episode ${n} matches ${andList(found.map((s) => named(s.name)))}.`}
                   </p>
                 </div>
@@ -520,7 +520,7 @@ export function ResultsCheck({
                   <Hidden missed={missed} wrong={wrong} alone={alone.length} onShowNames={onShowNames} />
                 ) : (
                   <>
-                    {state === "found" && (missed > 0 || wrong > 0) && <p className="pb-2.5 pt-3 text-[13px] text-muted-foreground">Missed goes in. Wrong comes out.</p>}
+                    {state === "found" && (missed > 0 || wrong > 0) && <p className="pb-2.5 pt-3 text-detail text-muted-foreground">Missed goes in. Wrong comes out.</p>}
                     <div className="flex flex-col gap-2.5">
                       {peopleListed.map((p) => {
                         const rows = [...agreed.filter((m) => !m.soft), ...byHand].filter((m) => lower(m.name) === lower(p.name)).sort((a, b) => Number(b.mark === "wrong") - Number(a.mark === "wrong"));
@@ -546,7 +546,7 @@ export function ResultsCheck({
                     {fromAi.length > 0 && (
                       <>
                         <div className="flex min-h-11 items-end justify-between gap-3 pb-2 pt-4">
-                          <h3 className="type-caption text-[15px] tracking-[0.05em] text-muted-foreground">From the AI alone</h3>
+                          <h3 className="type-caption text-row tracking-[0.05em] text-muted-foreground">From the AI alone</h3>
                           <button
                             type="button"
                             data-check-ai-all
@@ -558,7 +558,7 @@ export function ResultsCheck({
                                 return next;
                               });
                             }}
-                            className="nd-press -my-2 inline-flex min-h-11 items-center text-[14px] font-bold underline decoration-input underline-offset-[3px]"
+                            className="nd-press -my-2 inline-flex min-h-11 items-center text-body-small font-bold underline decoration-input underline-offset-[3px]"
                           >
                             {fromAi.every((m) => wantOf(m) !== m.inGames) ? "Untick all" : "Tick all"}
                           </button>
@@ -572,7 +572,7 @@ export function ResultsCheck({
                     )}
                     {alone.length > 0 && (
                       <>
-                        <h3 className="type-caption pb-2 pt-6 text-[15px] tracking-[0.05em] text-muted-foreground">Left alone</h3>
+                        <h3 className="type-caption pb-2 pt-6 text-row tracking-[0.05em] text-muted-foreground">Left alone</h3>
                         <section data-check-alone className="overflow-hidden rounded-[4px] bg-secondary">
                           {alone.map((m) => (
                             <TickRow key={m.key} m={m} on={wantOf(m) !== m.inGames} total={own.length} onClick={() => flip(m)} withName why={whyAlone(m, own.length)} />
@@ -580,15 +580,15 @@ export function ResultsCheck({
                         </section>
                       </>
                     )}
-                    <p className="pb-1 pt-5 text-[13px] leading-snug text-muted-foreground">Everything else matches, or the sources don&apos;t say.</p>
+                    <p className="pb-1 pt-5 text-detail leading-snug text-muted-foreground">Everything else matches, or the sources don&apos;t say.</p>
                   </>
                 ))}
-              {state === "none" && <p className="pt-1 text-[15px] leading-snug">{e.season.name} has no sources of its own to check against.</p>}
+              {state === "none" && <p className="pt-1 text-row leading-snug">{e.season.name} has no sources of its own to check against.</p>}
               {state !== "checking" && !!data && (data.uncovered > 0 || data.ai.state !== "off") && (
                 <AiPanel ai={data.ai} asking={asking} look={look} carried={carried} uncovered={data.uncovered} whole={!own.length} found={fromAi.length} onAsk={() => void askAi()} onYourself={() => void askYourself()} />
               )}
               {state !== "checking" && !hide && !!data && !(again && state === "nothing") && (
-                <button type="button" data-check-yourself onClick={() => setLevel({ k: "who" })} className={`nd-press mt-2 flex min-h-[52px] w-full items-center justify-between gap-3 border-t border-border text-left text-[15px] ${state === "nothing" ? "font-medium text-muted-foreground" : "font-bold"}`}>
+                <button type="button" data-check-yourself onClick={() => setLevel({ k: "who" })} className={`nd-press mt-2 flex min-h-[52px] w-full items-center justify-between gap-3 border-t border-border text-left text-row ${state === "nothing" ? "font-medium text-muted-foreground" : "font-bold"}`}>
                   {again ? "Change something else" : "Change something yourself"}
                   <ChevronRight aria-hidden className="size-5 flex-none text-muted-foreground" />
                 </button>
@@ -652,7 +652,7 @@ function Mark({ m, on }: { m: Moment; on: boolean }) {
   return (
     <span
       data-mark={kind}
-      className={`type-caption inline-flex h-[22px] w-[84px] flex-none items-center justify-center gap-1 rounded-[3px] text-[13px] tracking-[0.05em] ${
+      className={`type-caption inline-flex h-[22px] w-[84px] flex-none items-center justify-center gap-1 rounded-[3px] text-detail tracking-[0.05em] ${
         kind === "wrong" ? "bg-foreground text-background" : kind === "missed" ? "outline-[1.5px] -outline-offset-[1.5px] outline-foreground/70" : "bg-background text-muted-foreground"
       }`}
     >
@@ -684,8 +684,8 @@ function TickRow({ m, on, total, onClick, withName, why }: { m: Moment; on: bool
       <span className={`flex min-w-0 flex-1 items-center gap-3 motion-safe:transition-opacity ${on ? "" : "opacity-60"}`}>
         <Mark m={m} on={on} />
         <span className="min-w-0 flex-1">
-          <b className="block text-[16px] leading-tight">{withName ? `${m.name} · ${short(m.label)}` : short(m.label)}</b>
-          {extras.length > 0 && <small className="mt-0.5 block text-[13px] leading-snug text-muted-foreground">{extras.join(" · ")}</small>}
+          <b className="block text-body leading-tight">{withName ? `${m.name} · ${short(m.label)}` : short(m.label)}</b>
+          {extras.length > 0 && <small className="mt-0.5 block text-detail leading-snug text-muted-foreground">{extras.join(" · ")}</small>}
         </span>
       </span>
       <span aria-hidden className={`grid size-6 flex-none place-items-center rounded-[3px] outline-[1.5px] -outline-offset-[1.5px] ${on ? "bg-foreground/10 outline-foreground/70" : "outline-foreground/50"}`}>
@@ -710,7 +710,7 @@ function SourcesLine({ names, data, lit }: { names: string[]; data: Checked | nu
   const some = lit && data ? data.sources.some((s) => s.has) : false;
   const ordered = [...names].sort((x, y) => Number(/^[a-z]/.test(x)) - Number(/^[a-z]/.test(y)));
   return (
-    <p data-check-sources className="text-[13px] leading-snug text-muted-foreground">
+    <p data-check-sources className="text-detail leading-snug text-muted-foreground">
       Against{" "}
       {ordered.map((s, i) => {
         const has = !!data && data.sources.find((x) => x.name === s)?.has !== false;
@@ -799,15 +799,15 @@ function AiPanel({
     <div data-check-ai={asking ? "asking" : waiting ? "waiting" : ai.state} className="mt-5 min-h-[132px] rounded-[4px] bg-secondary p-3">
       <div className="flex items-start gap-3">
         <span className="min-w-0 flex-1">
-          <b className="block text-[16px] leading-tight">{title}</b>
-          <small className="mt-1 block text-[13px] leading-snug text-muted-foreground">{line}</small>
+          <b className="block text-body leading-tight">{title}</b>
+          <small className="mt-1 block text-detail leading-snug text-muted-foreground">{line}</small>
         </span>
         {(asking || (waiting && !carried?.refused)) && <span aria-hidden className="mt-0.5 size-5 flex-none animate-spin rounded-full border-[2.5px] border-current border-t-transparent motion-reduce:animate-none" />}
       </div>
       {!asking && !done && (
         <div className="mt-3 flex gap-2">
           {waiting && carried?.link && !carried.refused ? (
-            <a data-check-open-chatgpt href={carried.link} target="_blank" rel="noopener noreferrer" className="nd-press flex h-11 flex-1 items-center justify-center rounded-[3px] bg-card px-3 text-[14px] font-bold outline-1 -outline-offset-1 outline-input">
+            <a data-check-open-chatgpt href={carried.link} target="_blank" rel="noopener noreferrer" className="nd-press flex h-11 flex-1 items-center justify-center rounded-[3px] bg-card px-3 text-body-small font-bold outline-1 -outline-offset-1 outline-input">
               Open ChatGPT again
             </a>
           ) : (
@@ -837,7 +837,7 @@ function Hidden({ missed, wrong, alone, onShowNames }: { missed: number; wrong: 
   ];
   return (
     <>
-      <p className="pb-2.5 pt-3 text-[13px] text-muted-foreground">Missed goes in. Wrong comes out.</p>
+      <p className="pb-2.5 pt-3 text-detail text-muted-foreground">Missed goes in. Wrong comes out.</p>
       <section data-check-hidden className="overflow-hidden rounded-[4px] bg-secondary">
         {rows
           .filter(([, c]) => c > 0)
@@ -846,15 +846,15 @@ function Hidden({ missed, wrong, alone, onShowNames }: { missed: number; wrong: 
               <i aria-hidden className={`grid size-[26px] flex-none place-items-center rounded-[3px] ${label === "Wrong" ? "bg-foreground text-background" : label === "Missed" ? "outline-[1.5px] -outline-offset-[1.5px] outline-foreground/70" : "bg-background"}`}>
                 {icon}
               </i>
-              <b className="flex-1 text-[16px]">{label}</b>
+              <b className="flex-1 text-body">{label}</b>
               <span className="type-num type-caption text-[26px]">{c}</span>
             </div>
           ))}
       </section>
-      <button type="button" data-check-show-names onClick={onShowNames} className="mt-3 inline-flex min-h-11 items-center text-[14px] font-bold underline decoration-input underline-offset-[3px]">
+      <button type="button" data-check-show-names onClick={onShowNames} className="mt-3 inline-flex min-h-11 items-center text-body-small font-bold underline decoration-input underline-offset-[3px]">
         Show names
       </button>
-      <p className="text-[13px] leading-snug text-muted-foreground">Show names to change one yourself.</p>
+      <p className="text-detail leading-snug text-muted-foreground">Show names to change one yourself.</p>
     </>
   );
 }
@@ -911,7 +911,7 @@ function PersonLevel({
     <>
       <div className="flex items-center gap-3 pb-3">
         <Face src={photo} name={name} className="size-14 flex-none rounded-[3px]" />
-        {!again && <p className="text-[13px] leading-snug text-muted-foreground">Nothing changes until you correct the episode.</p>}
+        {!again && <p className="text-detail leading-snug text-muted-foreground">Nothing changes until you correct the episode.</p>}
       </div>
       {top.length > 0 ? (
         <section data-check-moments className="overflow-hidden rounded-[4px] bg-secondary">
@@ -936,11 +936,11 @@ function PersonLevel({
                       <Mark m={m} on />
                     </span>
                   )}
-                  <b className={`block text-[16px] leading-tight ${again && !on ? "text-muted-foreground line-through decoration-foreground/70 decoration-2" : ""}`}>
+                  <b className={`block text-body leading-tight ${again && !on ? "text-muted-foreground line-through decoration-foreground/70 decoration-2" : ""}`}>
                     {m.label}
                     {m.units != null && m.units > 1 ? ` · ${m.units} votes` : ""}
                   </b>
-                  <small className="mt-0.5 block text-[13px] leading-snug text-muted-foreground">
+                  <small className="mt-0.5 block text-detail leading-snug text-muted-foreground">
                     {!again && on !== m.inGames ? `${m.inGames ? "Comes out" : "Goes in"}. ` : ""}
                     {again ? (m.inGames ? "Old" : "New") : said(m)}
                     {m.theirUnits != null ? ` The sources count ${m.theirUnits}; the games have ${m.units}.` : ""}
@@ -953,9 +953,9 @@ function PersonLevel({
           })}
         </section>
       ) : (
-        <p className="rounded-[4px] bg-secondary p-3.5 text-[14px] text-muted-foreground">Nothing in the games for {name.split(" ")[0]} in this episode.</p>
+        <p className="rounded-[4px] bg-secondary p-3.5 text-body-small text-muted-foreground">Nothing in the games for {name.split(" ")[0]} in this episode.</p>
       )}
-      <button type="button" aria-expanded={adding} data-add-moment onClick={() => setAdding(!adding)} className="nd-press mt-3 flex min-h-[52px] w-full items-center gap-2.5 text-left text-[15px] font-bold">
+      <button type="button" aria-expanded={adding} data-add-moment onClick={() => setAdding(!adding)} className="nd-press mt-3 flex min-h-[52px] w-full items-center gap-2.5 text-left text-row font-bold">
         <Plus aria-hidden className="size-5" />
         Add a moment
       </button>
@@ -966,9 +966,9 @@ function PersonLevel({
             const on = !!mine && wantOf(mine);
             return (
               <button key={ev.id} type="button" role="switch" aria-checked={on} data-add={ev.id} onClick={() => (mine ? flip(mine) : add(ev))} className={`nd-press flex min-h-[52px] w-full items-center gap-3 px-3 py-2 text-left ${i ? "border-t border-background/70" : ""}`}>
-                <span className="min-w-0 flex-1 text-[15px] leading-tight">
+                <span className="min-w-0 flex-1 text-row leading-tight">
                   {ev.label}
-                  {on && <small className="block text-[13px] text-muted-foreground">Added by you</small>}
+                  {on && <small className="block text-detail text-muted-foreground">Added by you</small>}
                 </span>
                 <Switch on={on} />
               </button>

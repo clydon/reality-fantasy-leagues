@@ -30,8 +30,8 @@ const USE: Record<ArtFrameKey, [string, number][]> = {
   ],
 };
 const WORD: Record<ArtFrameKey, string> = { header: "Header", cards: "Cards" };
-const NOTE = "mt-2.5 text-[13px] leading-snug text-muted-foreground";
-const LINK = "inline-flex min-h-11 items-center text-[14px] font-bold underline decoration-input underline-offset-[3px]";
+const NOTE = "mt-2.5 text-detail leading-snug text-muted-foreground";
+const LINK = "inline-flex min-h-11 items-center text-body-small font-bold underline decoration-input underline-offset-[3px]";
 const bare = (url: string) => url.replace(/^https?:\/\/(www\.)?/, "");
 const hostOf = (url: string) => {
   try {
@@ -123,7 +123,7 @@ export function ArtPage({ id }: { id: string }) {
     return (
       <Section title={WORD[k]} aside={k === "header" ? "On its own page" : "Posters and the guide"}>
         <Crops k={k} url={d.url} frame={d.frame} name={s.name} />
-        {k === "header" && !a.header.url && a.cards.url && <p className="mb-1 text-[13px] leading-snug text-muted-foreground">No header of its own yet: its page and Up next show its cards&apos; art.</p>}
+        {k === "header" && !a.header.url && a.cards.url && <p className="mb-1 text-detail leading-snug text-muted-foreground">No header of its own yet: its page and Up next show its cards&apos; art.</p>}
         <div className="border-b border-border">
           <DeskRow data={`art-${k}-source`} onClick={() => setSheet({ k, what: "source" })} lead={<IconLead icon={ImageIcon} />} title="Where it's from" line={sourceLine(s, k)} />
           {a[k].url && (
@@ -148,7 +148,7 @@ export function ArtPage({ id }: { id: string }) {
         <section className="mt-5 px-4">
           <div data-art-off-panel className="rounded-[4px] p-3.5 outline-1 -outline-offset-1 outline-input">
             <b className="block text-[17px]">No art or photos</b>
-            <small className="mt-1 block text-[14px] leading-snug text-muted-foreground">
+            <small className="mt-1 block text-body-small leading-snug text-muted-foreground">
               Everywhere shows {s.name}&apos;s name on a plain card, and its cast without photos. Nothing is looked for.
             </small>
             <Btn data-art-on wide className="mt-3" disabled={busy} onClick={() => void go({ off: false })}>
@@ -174,7 +174,7 @@ export function ArtPage({ id }: { id: string }) {
               line={a.off ? "Off" : x.cast ? `${x.with} of ${x.cast} have photos · ${sport ? "Wikipedia" : "TMDB and TVmaze"}` : "No cast yet"}
             />
           ))}
-          {!s.art.photos.length && <p className="py-3 text-[14px] text-muted-foreground">No seasons yet.</p>}
+          {!s.art.photos.length && <p className="py-3 text-body-small text-muted-foreground">No seasons yet.</p>}
         </div>
         {!a.off && (
           <>
@@ -316,7 +316,7 @@ function SourceSheet({
               </p>
             </div>
           ) : bad ? (
-            <p data-art-link-bad className="mt-2.5 text-[14px] font-semibold leading-snug text-live">
+            <p data-art-link-bad className="mt-2.5 text-body-small font-semibold leading-snug text-live">
               That doesn&apos;t look like an image&apos;s address. It ends in .jpg, .png or .webp: copy the image&apos;s address, not its page&apos;s.
             </p>
           ) : url ? (
@@ -347,7 +347,7 @@ function SourceSheet({
 }
 
 const Point = ({ icon: Icon, children }: { icon: typeof Lock; children: ReactNode }) => (
-  <li className="flex gap-2.5 text-[15px] leading-snug text-muted-foreground">
+  <li className="flex gap-2.5 text-row leading-snug text-muted-foreground">
     <Icon className="mt-0.5 size-[18px] flex-none text-foreground" aria-hidden />
     <span>{children}</span>
   </li>
@@ -422,7 +422,7 @@ function FrameSheet({ open, k, s, onClose, go }: { open: boolean; k: ArtFrameKey
       </div>
       <p className={NOTE}>Drag the window to what every crop should keep: faces, the title. Arrow keys move it too.</p>
       <div className="mt-4">
-        <span className="mb-1.5 block text-[14px] font-semibold text-muted-foreground">Zoom</span>
+        <span className="mb-1.5 block text-body-small font-semibold text-muted-foreground">Zoom</span>
         <div className="flex gap-[3px] rounded-[3px] bg-background p-[3px] outline-1 -outline-offset-1 outline-input" role="radiogroup" aria-label="Zoom">
           {ZOOMS.map((z) => (
             <button
@@ -432,7 +432,7 @@ function FrameSheet({ open, k, s, onClose, go }: { open: boolean; k: ArtFrameKey
               aria-checked={f.zoom === z}
               data-zoom={z}
               onClick={() => setDraft({ ...f, zoom: z })}
-              className={`h-11 flex-1 rounded-[2px] text-[15px] font-bold ${f.zoom === z ? "bg-foreground text-background" : "text-muted-foreground"}`}
+              className={`h-11 flex-1 rounded-[2px] text-row font-bold ${f.zoom === z ? "bg-foreground text-background" : "text-muted-foreground"}`}
             >
               {z}×
             </button>
@@ -496,7 +496,7 @@ function ChooseArt({ show, k, go, onClose }: { show: DeskShow; k: ArtFrameKey; g
       {!c ? (
         <div aria-busy className="h-48 animate-pulse rounded-[4px] bg-card" />
       ) : !c.linked ? (
-        <p className="text-[15px] leading-snug text-muted-foreground">TMDB doesn&apos;t know this show, so there&apos;s nothing to choose from.</p>
+        <p className="text-row leading-snug text-muted-foreground">TMDB doesn&apos;t know this show, so there&apos;s nothing to choose from.</p>
       ) : (
         <div data-choose-art={k} className="flex flex-col gap-5">
           {k === "header" ? (
@@ -536,8 +536,8 @@ function ChooseArt({ show, k, go, onClose }: { show: DeskShow; k: ArtFrameKey; g
 function Group({ title, line, children }: { title: string; line: string; children: ReactNode }) {
   return (
     <section>
-      <b className="block text-[16px]">{title}</b>
-      <small className="mb-2 block text-[13px] leading-snug text-muted-foreground">{line}</small>
+      <b className="block text-body">{title}</b>
+      <small className="mb-2 block text-detail leading-snug text-muted-foreground">{line}</small>
       {children}
     </section>
   );

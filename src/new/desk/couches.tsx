@@ -30,7 +30,7 @@ const SORTS: [CouchSort, string][] = [
 ];
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-const TAG = "type-caption ml-1.5 inline-block rounded-[2px] px-1.5 pb-0.5 pt-[3px] align-[2px] text-[11px] not-italic leading-none tracking-[0.06em]";
+const TAG = "type-caption ml-1.5 inline-block rounded-[2px] px-1.5 pb-0.5 pt-[3px] align-[2px] text-badge not-italic leading-none tracking-[0.06em]";
 
 /** "Deleted by quinn Oct 29 · until Nov 28" (the mock's c.note). */
 export const deletedNote = (d: { at: string; by: string | null; until: string }) => `Deleted${d.by ? ` by ${d.by}` : ""} ${dateOf(d.at)} · until ${dateOf(d.until)}`;
@@ -75,11 +75,11 @@ export function CouchListRow({ c, found }: { c: CouchRow; found?: boolean }) {
       <NavLink href={paths.deskItem("couch", c.id)} data-desk-item={found ? "couch" : undefined} className="nd-press flex min-h-[66px] min-w-0 flex-1 items-center gap-3 py-2.5">
         <IconLead icon={Users} />
         <span className="min-w-0 flex-1">
-          <b className="line-clamp-2 block text-[16px] font-semibold leading-snug [overflow-wrap:anywhere]">
+          <b className="line-clamp-2 block text-body font-semibold leading-snug [overflow-wrap:anywhere]">
             {c.name}
             {tag && <i className={`${TAG} ${tag[1]}`}>{tag[0]}</i>}
           </b>
-          <small className="mt-[3px] line-clamp-2 block text-[13px] leading-snug text-muted-foreground [overflow-wrap:anywhere]">{line}</small>
+          <small className="mt-[3px] line-clamp-2 block text-detail leading-snug text-muted-foreground [overflow-wrap:anywhere]">{line}</small>
         </span>
       </NavLink>
       {c.deleted && (
@@ -147,16 +147,16 @@ export function CouchesPage() {
               data-couches-filter={k}
               aria-pressed={f === k}
               onClick={() => setF(k)}
-              className={`inline-flex h-11 items-center gap-1.5 rounded-[2px] px-3.5 text-[15px] font-semibold transition-colors ${f === k ? "bg-foreground text-background" : "bg-secondary"}`}
+              className={`inline-flex h-11 items-center gap-1.5 rounded-[2px] px-3.5 text-row font-semibold transition-colors ${f === k ? "bg-foreground text-background" : "bg-secondary"}`}
             >
               {label}
-              <span className={`type-num text-[15px] ${f === k ? "" : "text-muted-foreground"}`}>{counts ? counts[k] : ""}</span>
+              <span className={`type-num text-row ${f === k ? "" : "text-muted-foreground"}`}>{counts ? counts[k] : ""}</span>
             </button>
           ))}
         </div>
-        <div className="mt-1 flex min-h-11 items-center justify-between text-[13px] text-muted-foreground">
+        <div className="mt-1 flex min-h-11 items-center justify-between text-detail text-muted-foreground">
           <span data-couches-count>{list.data ? plural(total, "couch", "couches") : ""}</span>
-          <label className="relative flex h-11 cursor-pointer items-center gap-1.5 rounded-[3px] pl-2 text-[14px] font-bold text-foreground focus-within:outline-3 focus-within:outline-chyron">
+          <label className="relative flex h-11 cursor-pointer items-center gap-1.5 rounded-[3px] pl-2 text-body-small font-bold text-foreground focus-within:outline-3 focus-within:outline-chyron">
             <ArrowDownUp className="size-4 text-muted-foreground" aria-hidden />
             {SORTS.find(([k]) => k === sort)?.[1]}
             <select data-couches-sort aria-label="Sort" value={sort} onChange={(e) => setSort(e.target.value as CouchSort)} className="absolute inset-0 w-full cursor-pointer text-base opacity-0">
@@ -182,7 +182,7 @@ export function CouchesPage() {
               <>
                 <b className="type-caption text-[22px]">Nothing matches &ldquo;{term}&rdquo;</b>
                 {f !== "all" && (
-                  <button type="button" data-couches-all onClick={() => setF("all")} className="text-[14px] font-bold underline decoration-input underline-offset-[3px]">
+                  <button type="button" data-couches-all onClick={() => setF("all")} className="text-body-small font-bold underline decoration-input underline-offset-[3px]">
                     Search all couches
                   </button>
                 )}
@@ -198,7 +198,7 @@ export function CouchesPage() {
             data-couches-more
             disabled={list.isFetchingNextPage}
             onClick={() => list.fetchNextPage()}
-            className="nd-press mt-3.5 flex h-12 w-full items-center justify-center gap-1.5 rounded-[3px] bg-card text-[14px] font-bold outline-1 -outline-offset-1 outline-input"
+            className="nd-press mt-3.5 flex h-12 w-full items-center justify-center gap-1.5 rounded-[3px] bg-card text-body-small font-bold outline-1 -outline-offset-1 outline-input"
           >
             Show {Math.min(25, left)} more <span className="font-normal text-muted-foreground">· {left} left</span>
           </button>

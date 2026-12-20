@@ -27,7 +27,7 @@ function SubHead({ title, aside }: { title: string; aside?: string }) {
   return (
     <div className="mb-1 mt-5 flex items-baseline justify-between gap-3">
       <h2 className="type-caption text-[18px] tracking-[0.04em] text-muted-foreground">{title}</h2>
-      {aside != null && <span className="text-right text-[13px] text-muted-foreground">{aside}</span>}
+      {aside != null && <span className="text-right text-detail text-muted-foreground">{aside}</span>}
     </div>
   );
 }
@@ -36,7 +36,7 @@ function Points({ items }: { items: [typeof Check, string][] }) {
   return (
     <ul className="my-4 flex flex-col gap-2.5">
       {items.map(([Icon, t]) => (
-        <li key={t} className="flex gap-2.5 text-[14px] leading-snug text-muted-foreground">
+        <li key={t} className="flex gap-2.5 text-body-small leading-snug text-muted-foreground">
           <Icon className="mt-px size-[18px] flex-none text-foreground" aria-hidden />
           <span>{t}</span>
         </li>
@@ -53,7 +53,7 @@ function Running({ c }: { c: FlagCheck }) {
       <span className="block h-1.5 overflow-hidden rounded-[3px] bg-secondary" role="progressbar" aria-valuemin={0} aria-valuemax={c.total || 1} aria-valuenow={c.done} aria-label="Checking every league">
         <i className="block h-full bg-foreground transition-[width] duration-500 motion-reduce:transition-none" style={{ width: `${pct}%` }} />
       </span>
-      <small className="mt-2.5 block text-[13px] text-muted-foreground">
+      <small className="mt-2.5 block text-detail text-muted-foreground">
         Checking every league and season, each on its own, rolled back{c.total ? ` · ${c.done} of ${c.total}` : ""}
       </small>
     </div>
@@ -71,11 +71,11 @@ function Tally({ c, onSwitch, onAgain, busy }: { c: FlagCheck; onSwitch: () => v
       <div className="mb-1.5 grid grid-cols-2 gap-0.5 overflow-hidden rounded-[4px]">
         <div className="bg-background px-3.5 py-3">
           <b data-flag-same className="type-num block text-[32px] leading-none">{same}</b>
-          <small className="mt-1.5 block text-[13px] leading-snug text-muted-foreground">score exactly the same</small>
+          <small className="mt-1.5 block text-detail leading-snug text-muted-foreground">score exactly the same</small>
         </div>
         <div className="bg-background px-3.5 py-3">
           <b data-flag-stay className="type-num block text-[32px] leading-none">{stay.length}</b>
-          <small className="mt-1.5 block text-[13px] leading-snug text-muted-foreground">stay on their show&apos;s built-in rules</small>
+          <small className="mt-1.5 block text-detail leading-snug text-muted-foreground">stay on their show&apos;s built-in rules</small>
         </div>
       </div>
       <div data-flag-stays>
@@ -118,7 +118,7 @@ function Tally({ c, onSwitch, onAgain, busy }: { c: FlagCheck; onSwitch: () => v
             </Btn>
           ) : (
             <>
-              <p className="mb-3 text-[13px] leading-snug text-muted-foreground">That check is over 15 minutes old: check again before it goes on.</p>
+              <p className="mb-3 text-detail leading-snug text-muted-foreground">That check is over 15 minutes old: check again before it goes on.</p>
               <Btn data-flag-again wide onClick={onAgain}>
                 Check again
               </Btn>
@@ -127,7 +127,7 @@ function Tally({ c, onSwitch, onAgain, busy }: { c: FlagCheck; onSwitch: () => v
         </>
       ) : (
         <>
-          <p data-flag-held className="my-4 text-[14px] leading-snug text-muted-foreground">
+          <p data-flag-held className="my-4 text-body-small leading-snug text-muted-foreground">
             It stays off while a game would score differently or a season&apos;s research reads something else: fix its rulebook, then check again.
           </p>
           <Btn data-flag-again wide onClick={onAgain}>
@@ -175,7 +175,7 @@ export function RulebooksSheet({ open, onClose, rb }: { open: boolean; onClose: 
   const shown = c && (c.state === "running" || c.state === "done") ? c : null;
   return (
     <Sheet open={open} onOpenChange={(o) => !o && onClose()} title="Games on their rulebook" subtitle="Season by season, or every season at once">
-      <p className="mb-2 text-[13px] leading-snug text-muted-foreground">
+      <p className="mb-2 text-detail leading-snug text-muted-foreground">
         {rb.everywhere ? "Every season's games play by its rulebook." : "Off, games play by their show's built-in rules. A season can go first from its rulebook's page."}
       </p>
       <div data-rulebooks-seasons>
@@ -184,7 +184,7 @@ export function RulebooksSheet({ open, onClose, rb }: { open: boolean; onClose: 
         ))}
       </div>
       <SubHead title="Every season at once" aside={rb.everywhere ? `On · ${plural(rb.leagues, "league")}` : "Off"} />
-      <p className="mb-3 text-[13px] leading-snug text-muted-foreground">
+      <p className="mb-3 text-detail leading-snug text-muted-foreground">
         Every league scores from its season&apos;s rulebook, and research reads it too.
         {rb.everywhere ? "" : " Before it goes on, every league is checked: each has to score exactly as it does now."}
       </p>
@@ -208,13 +208,13 @@ export function RulebooksSheet({ open, onClose, rb }: { open: boolean; onClose: 
           <Tally c={shown} busy={busy} onSwitch={() => void flip(true)} onAgain={() => void start()} />
         ) : (
           <>
-            {c?.state === "failed" && <p className="mb-3 text-[13px] leading-snug text-live">The last check stopped: {c.error}</p>}
-            {c?.state === "stopped" && <p className="mb-3 text-[13px] leading-snug text-live">The last check stopped before it finished.</p>}
+            {c?.state === "failed" && <p className="mb-3 text-detail leading-snug text-live">The last check stopped: {c.error}</p>}
+            {c?.state === "stopped" && <p className="mb-3 text-detail leading-snug text-live">The last check stopped before it finished.</p>}
             <Btn data-flag-check wide disabled={!q.data} onClick={() => void start()}>
               <Check className="size-5" aria-hidden />
               Check every league
             </Btn>
-            <p className="mt-2 text-center text-[13px] text-muted-foreground">Writes nothing · about a minute</p>
+            <p className="mt-2 text-center text-detail text-muted-foreground">Writes nothing · about a minute</p>
           </>
         )}
       </div>
