@@ -676,7 +676,7 @@ export function SeasonBest({ show, wg, gl, champ, inCard = false }: { show: Show
   return (
     <section data-season-best className={inCard ? "" : "mt-5"}>
       {/* The end card's third card titles itself as its siblings do (a card title); in the Final tab it's a group's label. */}
-      <h3 className={inCard ? "type-head mb-2.5" : "type-label mb-2 text-muted-foreground"}>The season&apos;s best</h3>
+      <h2 className={inCard ? "type-head mb-2.5" : "type-label mb-2 text-muted-foreground"}>The season&apos;s best</h2>
       {out.slice(0, 3).map(([tone, tag, text]) => (
         <p key={tag} className="mb-2 flex items-baseline gap-2.5 text-[15px]">
           <span className={`flex-none rounded-[4px] px-2 py-0.5 text-[11.5px] font-extrabold uppercase tracking-[0.06em] ${tone === "good" ? "bg-good/20 text-good" : "bg-secondary text-muted-foreground"}`}>{tag}</span>
@@ -2247,7 +2247,7 @@ export function KeptBoard({ show, wg, gl, drill }: { show: ShowData; wg: GameVie
   const grid = { gridTemplateColumns: `${rounded ? "30px " : ""}repeat(${seats.length}, ${col})` };
   return (
     <section data-kept-board aria-label="The draft board" className="rounded-[14px] bg-card px-3 py-3">
-      <h3 className="text-[17px] font-bold leading-tight">{auction ? "The auction" : b.dealt ? "The draft board · dealt at random" : "The draft board"}</h3>
+      <h2 className="text-[17px] font-bold leading-tight">{auction ? "The auction" : b.dealt ? "The draft board · dealt at random" : "The draft board"}</h2>
       <p data-drafted-best className="mt-0.5 text-[14.5px] leading-snug text-muted-foreground">
         {verdict}
         {!b.logged && " · picks shown in no particular order"}

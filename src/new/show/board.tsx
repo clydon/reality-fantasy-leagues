@@ -78,8 +78,9 @@ export function GameBoard({ show, games, n, open, watcher = false, join }: { sho
  *  after its hairline; an out one stays in place, greyed under the panel's scrim. */
 function Who({ face, name, second, bench = false, out = false }: { face: ReactNode; name: string; second: ReactNode; bench?: boolean; out?: boolean }) {
   return (
-    <span className={`flex h-11 flex-none items-center gap-1.5 ${bench ? "opacity-55" : ""}`}>
-      <span className={`relative flex-none ${out ? "grayscale" : ""}`}>
+    <span className={`flex h-11 flex-none items-center gap-1.5 ${bench ? "text-muted-foreground" : ""}`}>
+      {/* A bench chip dims its face only; its words stay readable (the detector, lane 3 part 5: 3.1:1 under the wrapper's fade). */}
+      <span className={`relative flex-none ${out ? "grayscale" : ""} ${bench ? "opacity-55" : ""}`}>
         {face}
         {out && <i aria-hidden className="absolute inset-0 rounded-[2px] bg-card/55" />}
       </span>

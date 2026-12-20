@@ -580,10 +580,12 @@ const WITNESSES = [
   { id: 'S4', tier: 2, lane: 'L6', base: 'categories, roto', name: 'NBA categories and MLB roto', why: 'Sports only', modules: ['categories'] },
   { id: 'S5', tier: 2, lane: 'L6', base: 'squares', name: 'NFL squares', why: 'Sports, one game', modules: ['squares'] },
   { id: 'W13', tier: 3, lane: 'L5', base: 'confidence', name: 'Confidence with a spread', why: 'Pairwise', modules: ['stakes'] },
-  { id: 'W14', tier: 3, lane: 'L3', base: 'race + twist + traitors + bounty', name: 'Race to 100, top twist, secret roles, bounty', why: 'Pairwise', modules: ['race', 'events'] },
+  { id: 'W14', tier: 3, lane: 'L3', base: 'race + bounty', name: 'Race to 50 with a bounty', why: 'Pairwise (the engine refuses roles and the top twist beside a race: W14b)', modules: ['race', 'events'] },
+  { id: 'W14b', tier: 3, lane: 'L3', base: 'traitors + twist', name: 'Secret Roles: one Traitor, the top scorer picks a twist', why: 'Pairwise', modules: ['events', 'multipliers'] },
   { id: 'W15', tier: 3, lane: 'L2', base: 'objectives + teams + reverse', name: 'Weeks won, couch teams, objectives, lowest wins', why: 'Pairwise', modules: ['weeks-won', 'teams', 'objectives'] },
   { id: 'W16', tier: 3, lane: 'L4', base: 'coop', name: 'Together (co-op)', why: 'Pairwise', modules: ['co-op'] },
-  { id: 'W17', tier: 3, lane: 'L3', base: 'guillotine + redraft', name: 'Guillotine with the cut, then a redraft stage', why: 'Pairwise', modules: ['cut-line', 'still-in', 'stages', 'draft-board'] },
+  { id: 'W17', tier: 3, lane: 'L3', base: 'guillotine', name: 'Guillotine: the bottom seat cut every two episodes', why: 'Pairwise', modules: ['cut-line', 'still-in'] },
+  { id: 'W17r', tier: 3, lane: 'L3', base: 'guillotine + redraft', name: 'Cut & Redraft: a guillotine over Ep 1 to 4, then a New draft from Ep 5 (W17r1, W17r2 its stages)', why: 'Pairwise', modules: ['stages', 'cut-line', 'draft-board'] },
   { id: 'W18', tier: 3, lane: 'L3', base: 'market', name: 'Market (worth)', why: 'Pairwise', modules: ['worth'] },
   { id: 'W19', tier: 3, lane: 'L5', base: 'bingotrivia', name: 'Bingo then trivia, in stages', why: 'Pairwise', modules: ['stages', 'trivia', 'bingo'] },
   { id: 'W20', tier: 3, lane: 'L2', base: 'fantasy + group-slot + captain', name: 'Lineup with tribe slots and a captain', why: 'Pairwise', modules: ['group-slots', 'captain', 'lineup'] },
@@ -598,7 +600,7 @@ const WITNESSES = [
 // peeking at the edge, a pager or dots, arrows; never a hidden gesture. verdict: 'yes' (worth building), 'try' (the lane builds it
 // beside today's and the check picks), 'keep' (already sideways; keep its peek), 'no' (and why).
 const SWIPE = [
-  { view: 'wa', where: "The watch along's overview: one card a game", verdict: 'try', why: "The chips stay as its pager (each chip the lead's chip: \"2nd\", \"Up 3\", \"2 lives\"), tapped or swiped, and the card under them swipes between your games with the next one peeking; Calls stays pinned. A pager of dots would hide your other games' standing, which is the overview's whole job. Lane 1 builds it beside today's chips and row, and the user picks on real renders." },
+  { view: 'wa', where: "The watch along's overview: one card a game", verdict: 'no', why: "Settled by the user (2026-12-20, \"I'd take all your recs\"): layout A, the chips over one row for the chosen game. The swipe pager (layout B, tried behind ?wa=swipe) was taken out." },
   { view: 'wa', where: 'The cast rail and the field', verdict: 'keep', why: 'Already sideways; a cut-off face at the edge says there is more. Keep the peek at every count.' },
   { view: 'page', where: "Scores' episode and head to head's weeks", verdict: 'yes', why: "The ‹ Ep 5 › arrows make it plain; a swipe moving between episodes or weeks is what the arrows promise. The data lover pages a season quickly." },
   { view: 'page', where: 'The pill tabs', verdict: 'no', why: 'The season grid, the cast rail and the line graph scroll sideways inside the tabs; a page swipe would fight them, and fantasy apps keep tabs as taps.' },

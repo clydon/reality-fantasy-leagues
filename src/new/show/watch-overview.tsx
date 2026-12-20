@@ -157,7 +157,7 @@ export function GameChips({ games, calls, chosen, onChoose, fresh, waiting }: { 
     const foot = unseen.has(g.leagueId) && !on ? <i aria-hidden data-wa-unseen className="absolute right-1 top-1 size-1.5 rounded-full bg-good" /> : null;
     const roll = ch ? "motion-safe:animate-[count-roll_.2s_cubic-bezier(.16,1,.3,1)_both]" : "";
     const numeral = form.word ? (
-      <b key={ch?.key ?? "at-rest"} className={`type-caption leading-none ${roll} ${form.tone === "good" ? "text-good" : form.tone === "muted" ? "text-muted-foreground" : ""} text-[15px]`}>
+      <b key={ch?.key ?? "at-rest"} className={`type-caption whitespace-nowrap leading-none ${roll} ${form.tone === "good" ? "text-good" : form.tone === "muted" ? "text-muted-foreground" : ""} text-[15px]`}>
         {form.word}
       </b>
     ) : (
@@ -196,7 +196,7 @@ export function GameChips({ games, calls, chosen, onChoose, fresh, waiting }: { 
         data-wa-chip={g.leagueId}
         aria-label={label}
         onClick={() => onChoose(g.leagueId)}
-        className={`nd-press relative flex h-12 min-w-11 flex-1 basis-0 snap-start flex-col items-center justify-center gap-[3px] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground ${on ? "chosen" : ""}`}
+        className={`nd-press relative flex h-12 min-w-11 flex-1 shrink-0 basis-auto snap-start flex-col px-1.5 items-center justify-center gap-[3px] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground ${on ? "chosen" : ""}`}
       >
         <Tag id={g.leagueId} name={g.name} on={on} square />
         {numeral}
@@ -205,6 +205,7 @@ export function GameChips({ games, calls, chosen, onChoose, fresh, waiting }: { 
       </button>
     );
   };
+  // Each chip at least its word's width (lane 3 part 5: at eleven games "GUILLOTINE" ran into the next chip); few fill the row.
   const callsOn = chosen === "calls";
   return (
     <div className="flex min-w-0" role={wide && !calls ? undefined : "tablist"} aria-label="Your games" onKeyDown={key}>

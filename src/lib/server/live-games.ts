@@ -11,6 +11,7 @@ import { publicMediaSrc } from "@/lib/game/selectors";
 import { colourInName } from "@/lib/game/group-colour.js";
 import type { RulebookBlocks } from "@/lib/game/formats/rulebook-schema";
 import { pool } from "./db";
+import { stageWalk } from "./answer-points";
 import { groupColors } from "./desk-cast";
 import { groupsAt, scoreBook } from "./live-results";
 import { LEAGUE_SEASON_JOIN } from "./league-season";
@@ -271,6 +272,18 @@ export async function liveGames(userId: string, seasonId: string, n: number, cou
   ]);
   if (!leagues.length) return { games: [], yours: {}, moved: {} };
   const states = await statesOf(leagues.map((l) => l.id));
+  // A game in stages is one game here (lane 3 part 5: the watch along listed it and each stage, its own chip "1st · tied" off its own
+  // empty table): its stages are left out, and the game reads its overall through the stages' walk at your mark, as its page does.
+  // (Tonight's live points in its current stage don't move the overall until results: BACKLOG 579.)
+  const stageIds = new Set(leagues.filter((l) => (states.get(l.id) as LeagueState | undefined)?.settings?.stageOf).map((l) => l.id));
+  for (const id of stageIds) leagues.splice(leagues.findIndex((l) => l.id === id), 1);
+  const walks = new Map(
+    await Promise.all(
+      leagues
+        .filter((l) => StateLogic.StageLogic.on(StateLogic.migrateLeagueState(structuredClone(states.get(l.id)))))
+        .map(async (l) => [l.id, await stageWalk(l.id, StateLogic.migrateLeagueState(structuredClone(states.get(l.id))), { userId })] as const)
+    )
+  );
   // Each seat's account, for faces (a computer player has none).
   const { rows: seats } = await pool.query<{ league_id: string; player_id: string; user_id: string | null }>("SELECT league_id, player_id, user_id FROM league_memberships WHERE league_id = ANY($1::uuid[])", [leagues.map((l) => l.id)]);
   const userOf = (leagueId: string) => (pid: string) => seats.find((s) => s.league_id === leagueId && s.player_id === pid)?.user_id ?? null;
@@ -285,7 +298,7 @@ export async function liveGames(userId: string, seasonId: string, n: number, cou
   const yours: Record<string, number> = {};
   const moved: Record<string, Record<string, number>> = {};
   const games = leagues.map((l, i): LiveGame => {
-    const state = StateLogic.migrateLeagueState(structuredClone(states.get(l.id)));
+    const state = StateLogic.StageLogic.withWalk(StateLogic.migrateLeagueState(structuredClone(states.get(l.id))), walks.get(l.id) ?? null);
     // As you've seen it: through the episode before this one (tonight's research, if it's in, stays out of your copy).
     const view = StateLogic.GhostLogic.viewFor(state, l.player_id, n - 1);
     // A lineup is the night's (Round 2i's card): its table ranks tonight's lineups; the rest rank the season. The same for the

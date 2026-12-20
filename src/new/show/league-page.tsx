@@ -917,7 +917,7 @@ function LineupEntry(p: LeagueProps) {
   const isNew = new Set(p.waivers?.stage === "processed" ? (p.waivers.run?.moves ?? []).filter((m) => m.you && m.add).map((m) => m.add!.id) : []);
   const row = (c: NonNullable<ReturnType<typeof castOf>>, btn: string | null) => {
     return (
-      <div key={c.id} data-lineup-row={c.id} data-lifted={lift === c.id || undefined} className={`grid grid-cols-[44px_minmax(0,1fr)_auto_auto] items-center gap-x-2.5 border-t border-border py-2 ${c.left ? "opacity-45" : ""} ${lift === c.id ? "chosen -mx-2 px-2" : ""}`}>
+      <div key={c.id} data-lineup-row={c.id} data-lifted={lift === c.id || undefined} className={`grid grid-cols-[44px_minmax(0,1fr)_auto_auto] items-center gap-x-2.5 border-t border-border py-2 ${c.left ? "text-muted-foreground [&>*:first-child]:opacity-45" : ""} ${lift === c.id ? "chosen -mx-2 px-2" : ""}`}>
         <button type="button" aria-label={c.name} onClick={() => drill.open({ kind: "cast", id: c.id })} className="nd-press">
           <span className="relative block">
             <Face src={c.photo} name={c.name} className={`size-11 rounded-[2px] text-[16px] ${c.left ? "grayscale" : ""}`} />
@@ -1148,7 +1148,7 @@ function TeamEntry({ show, wg, drill }: LeagueProps) {
   const finaleQ = wg.page.questions.find((q) => q.lock === "finale" && q.section === "once");
   const callBefore = finaleQ && !wg.over && !wg.cast.some((c) => c.won) && !(wg.sheet && wg.sheet.of > 0) && wg.through < episodesOf(show) - 1 ? { ask: finaleQ.ask, points: finaleQ.points ?? 0 } : null;
   const row = (c: (typeof team)[number]) => (
-    <div key={c.id} className={`grid grid-cols-[44px_minmax(0,1fr)_auto] items-center gap-x-2.5 border-t border-border py-2 ${c.left && !c.won ? "opacity-45" : ""}`}>
+    <div key={c.id} className={`grid grid-cols-[44px_minmax(0,1fr)_auto] items-center gap-x-2.5 border-t border-border py-2 ${c.left && !c.won ? "text-muted-foreground [&>*:first-child]:opacity-45" : ""}`}>
       <button type="button" aria-label={c.name} onClick={() => drill.open({ kind: "cast", id: c.id })}>
         <Face src={c.photo} name={c.name} className={`size-11 rounded-[8px] text-[16px] ${c.left && !c.won ? "grayscale" : ""}`} />
       </button>
@@ -2018,7 +2018,7 @@ function Schedule({ show, wg, gl }: { show: ShowData; wg: GameView; gl: GlanceM 
   const youOut = !!po?.seeds && !!gl.you && !po.seeds.includes(gl.you.playerId);
   return (
     <section data-schedule aria-label="Your schedule">
-      <h3 className="type-label mb-1.5 px-1 text-muted-foreground">Your schedule</h3>
+      <h2 className="type-label mb-1.5 px-1 text-muted-foreground">Your schedule</h2>
       <div className="rounded-[4px] bg-card">
         {m.schedule.map((w) => {
           const o = who(w.opponent);
@@ -2297,7 +2297,7 @@ function BenchSeason({ show, wg, gl }: { show: ShowData; wg: GameView; gl: Glanc
   if (!rows.some((r) => r.weeks.length || r.left)) return null;
   return (
     <section data-bench-season aria-label="Left on the bench">
-      <h3 className="type-label mb-1.5 px-1 text-muted-foreground">Left on the bench</h3>
+      <h2 className="type-label mb-1.5 px-1 text-muted-foreground">Left on the bench</h2>
       <div className="rounded-[4px] bg-card">
         {rows.map(({ x, left, weeks }) => {
           const isOpen = open === x.playerId;
@@ -2550,7 +2550,7 @@ function Ladder({ show, wg, gl, drill }: LeagueProps & { gl: GlanceM }) {
         )}
       </>
     );
-    const cls = `relative grid w-full grid-cols-[26px_34px_minmax(0,1fr)_auto] items-center gap-x-2.5 px-3 py-[7px] text-left ${x.you ? "shadow-[inset_0_2px_0_var(--foreground)] bg-[linear-gradient(90deg,color-mix(in_srgb,var(--foreground)_12%,transparent),transparent_70%)]" : isLit ? "bg-[color-mix(in_srgb,var(--foreground)_8%,transparent)]" : ""} ${x.out && !(allOut && x.place === 1) ? "opacity-55" : ""}`;
+    const cls = `relative grid w-full grid-cols-[26px_34px_minmax(0,1fr)_auto] items-center gap-x-2.5 px-3 py-[7px] text-left ${x.you ? "shadow-[inset_0_2px_0_var(--foreground)] bg-[linear-gradient(90deg,color-mix(in_srgb,var(--foreground)_12%,transparent),transparent_70%)]" : isLit ? "bg-[color-mix(in_srgb,var(--foreground)_8%,transparent)]" : ""} ${x.out && !(allOut && x.place === 1) ? "text-muted-foreground [&>*:nth-child(2)]:opacity-55" : ""}`;
     if (race && !x.you)
       return (
         <div key={x.playerId} data-rung={x.first} data-lit={isLit || undefined} className={cls}>
