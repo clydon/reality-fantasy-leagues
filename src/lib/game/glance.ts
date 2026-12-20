@@ -2,6 +2,7 @@ import type { MainBlock } from "./game-page/grammar";
 import type { GamePage } from "./game-page/compile";
 import type { RowPick } from "./game-plays";
 import type { GameView, TableRow } from "./game-view";
+import { matchOf } from "./match-words";
 
 // Every game's glance, generated (docs/design-round/game-glance.md, round 2; game-compare.md, round 3; the league page,
 // game-page-league.md). Every game the engine makes resolves to a main block (game-page/grammar.ts mainOf); GLANCE says, per main
@@ -342,11 +343,11 @@ export function glanceOf(g: GameView, ctx: GlanceCtx = {}): GlanceM {
     standing = `${ord(you.place)} · ${num(Math.max(0, to - you.value))} to go`;
     goal = leader && leader !== you ? `${leader.first} needs ${num(Math.max(0, to - leader.value))}` : "nearest to the finish";
   } else if (design.goal === "opponent") {
-    const n = g.matchups?.next?.opponent ?? null;
-    // Lane 2 (l2-shape.md §D): the place and who's next in words; the record in words is the plate's second part, never "0–2–2".
-    const nx = g.matchups?.next ?? null;
-    standing = ord(you.place);
-    goal = n ? `${field.find((p) => p.playerId === n)?.first ?? "Someone"} next` : nx && nx.stand === "bye" ? `you sit out Ep ${nx.episode}` : "";
+    // Lane 2 (l2-shape.md §D): the place (or the playoffs' round) and who's next in words; the record in words is the plate's second
+    // part, never "0–2–2". Out of the playoffs says so alone.
+    const m = matchOf(g.matchups, you.playerId, (id) => field.find((p) => p.playerId === id)?.first ?? "Someone");
+    standing = m?.out ? "Out of the playoffs" : (m?.round ?? ord(you.place));
+    goal = m?.out ? "" : m?.next ? `${m.next} next` : m?.bye ? `you sit out Ep ${m.bye}` : "";
   } else if (design.goal === "streak") {
     const best = Math.max(...field.map((p) => p.value));
     standing = you.value === best ? `Best streak · ${num(you.value)} in a row` : `${num(you.value)} in a row`;

@@ -6,7 +6,7 @@ import { stateMoves } from "@/lib/game/couch-moves";
 import type { GameStanding, StandingRow } from "@/lib/game/couch-standings";
 import { compileGame } from "@/lib/game/game-page/compile";
 import { tableOf } from "@/lib/game/game-view";
-import { leadOf } from "@/lib/game/modules";
+import { leadOf, matchOf } from "@/lib/game/modules";
 import { showWords } from "@/lib/game/show-words";
 import { spanName } from "@/lib/game/spans";
 import type { LeagueState } from "@/lib/game/types";
@@ -34,7 +34,7 @@ function standingOf(
   calls?: { right: (p: string) => number; through: number; ended: boolean; walk?: AnswerWalk | null },
   usersOf: (p: string) => string[] = () => [],
   lines: AnswerLines | null = null
-): { rows: StandingRow[]; through: number; ended: boolean; coop: GameStanding["coop"]; matchups: boolean; teams: boolean; pool: boolean } {
+): { rows: StandingRow[]; through: number; ended: boolean; coop: GameStanding["coop"]; matchups: boolean; teams: boolean; pool: boolean; match: GameStanding["match"] } {
   // Step A11 part 2b: a game of questions' walk on your copy (answer-points.ts answerStanding): who's out, ranked as it ranks.
   const seenView = StateLogic.GhostLogic.viewFor(state, playerId, mark);
   const view = calls?.walk ? StateLogic.AnswerLogic.withWalk(seenView, calls.walk) : lines ? StateLogic.AnswerLogic.withLines(seenView, lines) : seenView;
@@ -76,7 +76,9 @@ function standingOf(
   const matchups = StateLogic.MatchupLogic.on(view);
   // Step A11 part 5: teams of players rank by their teams (its points, or its record), so no margin in anyone's own points.
   const teams = StateLogic.TeamLogic.on(view);
-  return { rows, through: calls ? calls.through : end === null ? seen : Math.min(seen, end), ended: calls ? calls.ended : StateLogic.gameOver(view), coop, matchups, teams, pool };
+  // Lane 2: head to head as the seat stands on its copy (who's next or a bye, the playoffs' round, the last game), for its words.
+  const match = matchups && playerId ? matchOf(StateLogic.MatchupLogic.view(view, playerId), playerId, (id) => table.find((r) => r.playerId === id)?.name ?? null) : null;
+  return { rows, through: calls ? calls.through : end === null ? seen : Math.min(seen, end), ended: calls ? calls.ended : StateLogic.gameOver(view), coop, matchups, teams, pool, match };
 }
 
 /** A Weekly Calls game's right calls, or a Weekly Bingo game's lines (at its points per line), through `through`, by player (on its
@@ -111,6 +113,7 @@ export interface HubStanding {
   pool: boolean;
   matchups: boolean;
   teams: boolean;
+  match?: GameStanding["match"];
   /** How it's won (GameStanding.lead). */
   lead?: GameStanding["lead"];
 }
@@ -161,6 +164,7 @@ export async function standingAt(
     pool: now.pool,
     matchups: now.matchups,
     teams: now.teams,
+    ...(now.match ? { match: now.match } : {}),
     lead: leadOfState(state),
   };
 }
@@ -194,6 +198,7 @@ export function gameStanding(g: Game & { seasonId: string }, header: SeasonHeade
     ...(s.matchups ? { matchups: true } : {}),
     ...(s.teams ? { teams: true } : {}),
     ...(s.lead ? { lead: s.lead } : {}),
+    ...(s.match ? { match: s.match } : {}),
   };
 }
 

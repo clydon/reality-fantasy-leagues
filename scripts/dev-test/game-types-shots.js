@@ -6,6 +6,7 @@
 //   board     Tonight's game cards closed, scrolled to (a watcher's: the couch's games)
 //   wa        the watch along's overview                          door-W1.. its door for each witness (the game's card)
 //   swipe     the overview's swipe try (?wa=swipe), one card a game, the next peeking
+//   chip-W1.. the overview with that witness's chip opened (its row: the fact, your people), before its door
 //   cast-W1   the person's sheet from W1's (or W4's) first lineup row, scrolled to the game's split (For, No points, Against)
 //   tabs-W1.. every tab of the witness's game page, a whole-page frame each (tabs-W1-standings.png ...)
 //   reveal    the reveal (when one is waiting: --held), its first game slides
@@ -212,6 +213,21 @@ const STEPS = {
   ),
   wa: { go: (p) => watchIn(p) },
   swipe: { go: (p) => watchIn(p, "&wa=swipe") },
+  // The overview with one game's chip opened (its row: the fact and your people), before its door.
+  ...Object.fromEntries(
+    ["W1", "W2", "W3", "W4"].map((w) => [
+      `chip-${w}`,
+      {
+        go: async (p) => {
+          await watchIn(p);
+          const chip = p.locator(`[data-wa-chip][aria-label^="${NAMES[w]}"]`).first();
+          if (!(await chip.count())) return "none";
+          await tap(chip);
+          await p.waitForTimeout(700);
+        },
+      },
+    ])
+  ),
   ...Object.fromEntries(
     ["W1", "W2", "W3", "W4"].map((w) => [
       `door-${w}`,
@@ -244,6 +260,8 @@ const STEPS = {
       let last = "";
       for (let k = 1; k <= 14; k++) {
         await p.waitForTimeout(1400);
+        // Your season's race draws an episode at a time (up to 2.4 s): its frame once it's whole.
+        if (await p.locator("[data-reveal-race]").count()) await p.waitForTimeout(1400);
         const words = await p.evaluate(() => document.body.innerText).catch(() => "");
         if (words === last) break;
         last = words;

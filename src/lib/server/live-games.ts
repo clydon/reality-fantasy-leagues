@@ -2,7 +2,7 @@ import StateLogic from "@/lib/game/state-logic.js";
 import { castawayPoints } from "@/lib/game/classic-view";
 import { tableOf, type TableRow } from "@/lib/game/game-view";
 import { compileGame } from "@/lib/game/game-page/compile";
-import { leadOf, leadWords, lifeWords, type LifeState, type ModuleId } from "@/lib/game/modules";
+import { leadOf, leadWords, lifeWords, matchOf, roundName, type LifeState, type MatchIn, type ModuleId } from "@/lib/game/modules";
 import { teamEpisodeBreakdown } from "@/lib/game/team-episode-breakdown";
 import { draftState, type LiveResult } from "@/lib/game/live-results";
 import type { LeagueState } from "@/lib/game/types";
@@ -182,11 +182,28 @@ function leadOfLive(draft: LeagueState, season: TableRow[], n: number): Pick<Liv
   const page = compileGame(StateLogic.gameOf(draft) as unknown as Record<string, unknown>);
   const leadId = leadOf(page);
   const outIds = new Set(season.filter((r) => r.outAt != null || r.lives === 0).map((r) => r.playerId));
+  // Head to head (BACKLOG 572.2, l2-shape.md §D): tonight's matchup at your moment, its score as counted so far ("Riley · up 3").
+  const seat = season.find((r) => r.you)?.playerId ?? null;
+  const mv = seat && StateLogic.MatchupLogic.on(draft) ? StateLogic.MatchupLogic.view(draft, seat) : null;
+  const nameOf = (id: string) => season.find((r) => r.playerId === id)?.name ?? null;
+  let match: MatchIn | null = null;
+  let live: { you: number; them: number } | null = null;
+  if (mv) {
+    const played = mv.last && mv.last.episode === n ? mv.last : null;
+    const tonight = played ?? (mv.next && mv.next.episode === n ? mv.next : null);
+    match = matchOf(mv, seat, nameOf);
+    if (tonight?.opponent && match) {
+      live = { you: played?.points ?? 0, them: played?.against ?? 0 };
+      match = { ...match, next: nameOf(tonight.opponent), round: tonight.round != null && mv.playoffs ? roundName(tonight.round, mv.playoffs.rounds) : null };
+    }
+  }
   const words = leadWords({
     lead: leadId,
     seats: season.map((r) => ({ name: r.name, place: r.place, value: r.record ? r.record.wins + r.record.ties / 2 : r.total, you: r.you, out: outIds.has(r.playerId), lives: r.lives ?? null, record: r.record ?? null })),
     raceTo: page.facts.raceTo,
     unit: page.main === "card" ? "lines" : page.rank === "worth" ? "worth" : "points",
+    match,
+    live,
   });
   const lead = { module: leadId, line: words.line, chip: words.chip, fact: words.fact };
   const start = StateLogic.GhostLogic.startFor(draft, season.find((r) => r.you)?.playerId ?? "") || 1;

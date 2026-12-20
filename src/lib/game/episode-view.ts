@@ -5,6 +5,8 @@ import { castawayEpisodeStats } from "./active-roster-rows";
 import { secretEvents } from "./cast-stats";
 import { episodeRecapWins, tribeAtEpisode } from "./episode-recap";
 import { gameView, type GameCalls, type GameRefIn, type TableRow, type UserOf } from "./game-view";
+import { rec, recordWords } from "./glance";
+import { matchLastWords, matchOf } from "./modules";
 import { signed } from "./lineup-view";
 import { isBetSettled, isKnockedOut, publicMediaSrc } from "./selectors";
 import { teamEpisodeBreakdown } from "./team-episode-breakdown";
@@ -319,7 +321,9 @@ export interface RevealGame {
 export interface RevealTable {
   leagueId: string;
   gameName: string;
-  rows: { playerId: string; userId: string | null; name: string; you: boolean; before: { place: number; rank: string; total: number }; after: { place: number; rank: string; total: number } }[];
+  rows: { playerId: string; userId: string | null; name: string; you: boolean; before: { place: number; rank: string; total: number }; after: { place: number; rank: string; total: number };
+    /** Head to head ranks by record: its number after the episode ("2–0–2"), said in place of the points. */
+    record?: string | null }[];
 }
 
 export interface RevealPart {
@@ -337,6 +341,8 @@ export interface RevealPart {
   game: RevealGame | null;
   predictions: RevealGame | null;
   table: RevealTable;
+  /** Lane 2 (l2-shape.md §D): head to head's game this episode in words ("You lost to Riley by 2"), its result, and your record after. */
+  match?: { words: string; result: "win" | "loss" | "tie" | null; record: string } | null;
 }
 
 /**
@@ -500,7 +506,16 @@ export function revealIn(game: GameRefIn, full: LeagueState, me: string, n: numb
   const predictions: RevealGame | null = calls ? { ...base, gameName: "Predictions", gameType: "predictions", title: calls.big.replace(/^(\d+) of (\d+)/, "$1 of $2 right"), line: calls.line } : null;
 
   const was = gameView(game, full, me, n - 1, userOf, sheet?.was ?? undefined).table;
-  const now = gameView(game, full, me, n, userOf, sheet?.now ?? undefined).table;
+  const nowView = gameView(game, full, me, n, userOf, sheet?.now ?? undefined);
+  const now = nowView.table;
+  // Head to head: this episode's game for you, said as its result (a week you sat out says so).
+  let match: RevealPart["match"] = null;
+  const mv = nowView.matchups;
+  if (mv?.last && mv.last.episode === n) {
+    const m = matchOf(mv, me, (id) => now.find((r) => r.playerId === id)?.name ?? null);
+    const words = matchLastWords(m) ?? (m?.last && !m.last.vs ? `You sat out Episode ${n}` : null);
+    if (words) match = { words, result: m?.last?.result ?? null, record: recordWords(now.find((r) => r.you)?.record ?? null) };
+  }
   const at = (rows: TableRow[], id: string) => rows.find((r) => r.playerId === id);
   const table: RevealTable = {
     leagueId: game.leagueId,
@@ -508,13 +523,13 @@ export function revealIn(game: GameRefIn, full: LeagueState, me: string, n: numb
     gameName: StateLogic.StageLogic.on(full) ? "Overall" : game.name || game.gameName,
     rows: now.map((r) => {
       const b = at(was, r.playerId) ?? r;
-      return { playerId: r.playerId, userId: r.userId, name: r.name, you: r.you, before: { place: b.place, rank: b.rank, total: b.total }, after: { place: r.place, rank: r.rank, total: r.total } };
+      return { playerId: r.playerId, userId: r.userId, name: r.name, you: r.you, before: { place: b.place, rank: b.rank, total: b.total }, after: { place: r.place, rank: r.rank, total: r.total }, ...(r.record ? { record: rec(r.record) } : {}) };
     }),
   };
 
   const team = new Set(at(now, me)?.team ?? []);
   const out = outsOf(after, ep).map((o) => (team.has(o.id) ? { ...o, mine: true } : o));
-  return { leagueId: game.leagueId, stageOf: game.stageOf ?? null, gameType: game.gameType, scores: pieces.scores, stage, out, happened: happenedIn(after, ep), lineup, game: part, predictions, table };
+  return { leagueId: game.leagueId, stageOf: game.stageOf ?? null, gameType: game.gameType, scores: pieces.scores, stage, out, happened: happenedIn(after, ep), lineup, game: part, predictions, table, match };
 }
 
 /** The reveal's main table across every game's part: a lineup's final table first, else a pool's, a placement game's, an early lineup's.
@@ -550,8 +565,9 @@ export interface RevealSlide {
   lineup: RevealPart["lineup"];
   game: RevealPart["game"];
   table: RevealTable | null;
+  match?: RevealPart["match"];
 }
 export function slidesOf(parts: RevealPart[]): RevealSlide[] {
   const ids = new Set(parts.map((p) => p.leagueId));
-  return parts.filter((p) => !(p.stageOf && ids.has(p.stageOf))).map((p) => ({ leagueId: p.leagueId, lineup: p.lineup, game: p.game, table: p.table }));
+  return parts.filter((p) => !(p.stageOf && ids.has(p.stageOf))).map((p) => ({ leagueId: p.leagueId, lineup: p.lineup, game: p.game, table: p.table, match: p.match ?? null }));
 }

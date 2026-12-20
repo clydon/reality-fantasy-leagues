@@ -80,12 +80,52 @@ test("each lead's chip form and watcher's form", () => {
   assert.equal(lives.chip, "2 lives");
   assert.equal(lives.watcher, "2 still in · Riley has 3 lives");
   const h2h = M.leadWords({ lead: "head-to-head", seats: seats([["Jordan", 1, 4, false, { record: { wins: 4, losses: 1, ties: 0 } }], ["Alex", 3, 3, true, { record: { wins: 3, losses: 2, ties: 0 } }]]), next: "Riley", live: { you: 12, them: 9 } });
-  assert.equal(h2h.line, "Beating Riley by 3 points this week");
+  assert.equal(h2h.line, "Riley · up 3");
   assert.equal(h2h.chip, "Up 3");
+  assert.equal(h2h.fact, "Playing Riley");
   assert.equal(h2h.watcher, "Jordan leads · 4 wins, 1 loss");
   const between = M.leadWords({ lead: "head-to-head", seats: seats([["Alex", 3, 3, true, { record: { wins: 3, losses: 2, ties: 0 } }]]), next: "Riley", result: "win" });
   assert.equal(between.line, "3rd · Riley next");
   assert.equal(between.chip, "Won");
+  assert.equal(between.fact, "3rd · Riley next");
+});
+
+test("head to head in names: a bye, the playoffs, out of them, and the last game said", () => {
+  const you = seats([["Alex", 5, 0, true, { record: { wins: 0, losses: 2, ties: 2 } }]]);
+  const names = { r: "Riley Stone", j: "Jordan", a: "Alex" };
+  const nm = (id) => names[id] ?? null;
+  const po = { rounds: 2, seeds: null, champion: null };
+  // A bye next, after a loss: the chip says the loss, the line the place and the episode you sit out.
+  const bye = M.matchOf({ next: { episode: 6, round: null, opponent: null, stand: "bye" }, last: { episode: 5, round: null, opponent: "r", points: 7, against: 9, result: "loss" }, playoffs: po }, "a", nm);
+  assert.deepEqual([bye.bye, bye.next, bye.out], [6, null, false]);
+  const w = M.leadWords({ lead: "head-to-head", seats: you, match: bye });
+  assert.equal(w.line, "5th · you sit out Ep 6");
+  // The chip column asks one question: the place; the fact says the news and what's next.
+  assert.equal(w.chip, "5th");
+  assert.equal(w.fact, "Riley won by 2 · you sit out Ep 6");
+  assert.equal(M.matchLastWords(bye), "You lost to Riley by 2");
+  // A median week is no bye.
+  assert.equal(M.matchOf({ next: { episode: 6, round: null, opponent: null, stand: "median" }, last: null, playoffs: null }, "a", nm).bye, null);
+  // The playoffs: the round leads in place of the place.
+  const semi = M.matchOf({ next: { episode: 12, round: 1, opponent: "j", stand: null }, last: { episode: 11, round: null, opponent: "r", points: 10, against: 7, result: "win" }, playoffs: { rounds: 2, seeds: ["j", "a", "r", "x"], champion: null } }, "a", nm);
+  assert.equal(M.leadWords({ lead: "head-to-head", seats: you, match: semi }).line, "Semifinal · Jordan next");
+  assert.equal(M.leadWords({ lead: "head-to-head", seats: you, match: semi }).fact, "Semifinal · Jordan next");
+  // A playoff tie goes to the better seed: said as the tiebreak, never "by 0".
+  const seed = M.matchOf({ next: null, last: { episode: 12, round: 1, opponent: "j", points: 6, against: 6, result: "loss" }, playoffs: { rounds: 2, seeds: ["j", "a"], champion: null } }, "a", nm);
+  assert.equal(M.matchLastWords(seed), "Semifinal · you lost to Jordan on the tiebreak");
+  assert.equal(M.leadWords({ lead: "head-to-head", seats: you, match: seed }).fact, "Jordan won on the tiebreak"); // beside its "Out" chip, within the row's room
+  assert.equal(M.matchLastWords(semi), "You beat Riley by 3");
+  // Not seeded, or beaten in the bracket: out of the playoffs.
+  const unseeded = M.matchOf({ next: null, last: { episode: 11, round: null, opponent: "r", points: 7, against: 7, result: "tie" }, playoffs: { rounds: 2, seeds: ["j", "r", "x", "y"], champion: null } }, "a", nm);
+  assert.equal(unseeded.out, true);
+  assert.equal(M.leadWords({ lead: "head-to-head", seats: you, match: unseeded }).line, "Out of the playoffs");
+  assert.equal(M.leadWords({ lead: "head-to-head", seats: you, match: unseeded }).chip, "Out");
+  assert.equal(M.matchLastWords(unseeded), "You and Riley tied");
+  const beaten = M.matchOf({ next: null, last: { episode: 12, round: 1, opponent: "j", points: 4, against: 8, result: "loss" }, playoffs: { rounds: 2, seeds: ["j", "a", "r", "x"], champion: null } }, "a", nm);
+  assert.equal(beaten.out, true);
+  assert.equal(M.matchLastWords(beaten), "Semifinal · you lost to Jordan by 4");
+  assert.equal(M.roundName(3, 3), "Final");
+  assert.equal(M.roundName(1, 3), "Quarterfinal");
   assert.equal(M.leadWords({ lead: "co-op", seats: [], coop: { lives: 2 } }).line, "The couch has 2 lives left");
   assert.equal(M.leadWords({ lead: "race", seats: seats([["Alex", 3, 42, true]]), raceTo: 50 }).line, "3rd · 8 points to the finish");
 });

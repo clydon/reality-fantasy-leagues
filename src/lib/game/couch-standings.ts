@@ -9,7 +9,7 @@
 // played (placePoints), so a Survival Pool and an Outlast weigh the same. A game counts once an episode of it has scored as far
 // as you've seen; a running game counts where it stands, a finished one where it ended.
 
-import type { ModuleId } from "./modules";
+import type { MatchIn, ModuleId } from "./modules";
 
 export interface StandingRow {
   /** Null for a computer player or anyone without an account: they take up places but aren't ranked. */
@@ -84,6 +84,9 @@ export interface GameStanding {
   /** Step A11 part 5: a game played in teams of players: its places are its teams' (every member shares their team's), so its plaque
    *  gives no margin in anyone's own points; its winners are the winning team's members, each credited. */
   teams?: boolean;
+  /** Lane 2: head to head as the reader's seat stands (modules.ts matchOf): who's next or the episode they sit out, the playoffs'
+   *  round, out of them, the last game. Absent on a card made before it was kept (the row says the record then). */
+  match?: MatchIn | null;
 }
 
 export interface Person {

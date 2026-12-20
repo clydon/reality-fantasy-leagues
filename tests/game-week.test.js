@@ -62,7 +62,8 @@ test("the playoffs: out of them is said as such, never OUT; you lead, the final 
   const { w } = card("show-playoffs");
   assert.equal(w.tone, "out");
   assert.equal(w.you.name, "You");
-  assert.match(w.state, /missed the playoffs/);
+  // Lane 2 (l2-shape.md §D): "Out of the playoffs", the record in words.
+  assert.match(w.state, /^Out of the playoffs · .* · \d+ wins?, /);
   assert.doesNotMatch(w.state, /\bOUT\b/);
   assert.match(w.label, /The final/);
   assert.match(w.last.line, /The final · \w+ \(1\) vs \w+ \(2\)/);

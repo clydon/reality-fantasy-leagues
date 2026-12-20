@@ -162,6 +162,7 @@ export function glanceOfStanding(g: GameStanding, userId: string, archived: bool
     seats: rows.map((r) => ({ name: r.name, place: r.place, value: r.record ? r.record.wins + r.record.ties / 2 : r.total, you: r.userId === userId, out: !!r.out, lives: r.lives ?? null, record: r.record ?? null })),
     raceTo: lead.raceTo,
     coop: g.coop ? { lives: g.coop.lives, result: g.coop.result } : null,
+    match: g.match ?? null,
     unit: lead.unit,
   });
   const life = lifeOf({ archived, over: g.ended, from: g.from ?? null, through: g.through, last: g.span?.to ?? null }, seasonLast);
