@@ -3498,6 +3498,34 @@ From [l1-views-shape.md](l1-views-shape.md) §3 to §6; decided in the session l
   "AT" logo over the art in the redesign world (its pictures weren't loaded); a show's own-pace matchup waiting on a late move still
   counts on the hub (hub-standing.ts has no seats' marks), the page's record without it.
 
+## 2026-12-20 · Lane 6 (sports), part 19: rule 2 for a sport's picks, the mid-week lineup gate, Home's Squares
+
+- Decided by: the main session (2026-12-20, ~2:30 PM, notes.md): rule 2 covers sports games of picks; a pick missed at the lock is no
+  pick. Unit cases first (tests/sports-hook.test.js "rule 2 for picks", "never waits on a reveal"); frames at 390 on the redesign
+  world (`--late`: jordan in Eagles at Jets' Call it with no pick, joined by its code before kickoff), the taped NFL season at
+  `ep9-day` (Fan and Tinkerer, Monday night still to come) and sports-cats-world.js (Ann, head to head); the story
+  https://claude.ai/artifact/Wix36YwZCFW5MrEwmt9au1.
+- **The engine's switch widens**: `GhostLogic.kicksOff` is a stats lineup, Squares, or a game whose questions a sport's games settle
+  (`AnswerLogic.onSports`). `AnswerLogic.ownWeek` is false for it, so a seat behind's pick closes on the game's clock (`closed`,
+  `lateEpisode`); answers.ts doesn't hold it as catching up ("Catch up first") or say "until you start watching". Proved on the
+  route: Jordan's pick 40 minutes after kickoff read `open` on the old code, `closed` now.
+- **A missed pick says so** (impeccable clarify): "No pick" once its game has begun, "No pick · Eagles won by 7" once shown, held
+  "No pick · game score hidden"; a matchup's folded row doesn't count it, and beside your squares it leads ("No pick · 22 squares").
+  It replaced "Live now" on the Games tab (an open door it wasn't) and a row Home dropped.
+- **A sport's lineup never waits on a reveal** (found by the mid-week shot): every seat's Week 9 sheet said "Reveal Episode 9 first ·
+  Who went home decides who you can start", a show's gate, so nobody could move the Monday night player. game-view.ts `revealFirst`
+  is never set for a `kicksOff` game. Cards format 13.
+- **Home's Squares joins its matchup's row before a pay** ("Eagles at Jets · 5 picks · 22 squares"; it said "5 picks" while holding
+  22) and on someone else's square says your count; held, "game score hidden" stays last.
+- **A held head-to-head row names its week** ("2nd through Week 3"; the Games sheet's fact "Through Week 3"), never that week's result
+  under a later hidden week (part 15's PFD finding 3). The week is the read's own (`cats.week`, `h2h.episode`), "Week" as the pushes
+  say it (game-pushes.ts weekName).
+- How it plays says "halftime" for the middle period's end (the tiles' Half). Game settings for a sport: "How moves lock · At kickoff"
+  over when results show, no late-move choice; Start a game's pace lines "every move locks at kickoff".
+- Noticed, left: the lineup sheet's head "PTS THIS SEASON" over projected numbers ("proj"); Game settings' lock row "WK 9'S LINEUPS ·
+  Locked at kickoff" said twice, "Wk" a code (and the change list's "Wk 9's lineups locked"); race-chart's floor number not rendered
+  (no bank season on this machine: the E3 `bank` base was never run here).
+
 ## 2026-12-20 · Lane 1, part 5: the game page's lifecycle cards
 
 From [l1-views-shape.md](l1-views-shape.md) §7, its open choices settled in [l1-lifecycle-shape.md](l1-lifecycle-shape.md); decided in
