@@ -545,7 +545,14 @@ export function lifeWords(x: LifeIn): { line: string; chip: string } {
  * lead's fact; the finale "Finale next · <fact>" (no finale scenarios reach a glance yet: the shape's A2); once it's over your finish as
  * the chip (green when you won) and who won as the fact.
  */
-export function cardWords(lead: Pick<LeadWords, "chip" | "fact">, life: { life: LifeState; line: string }, you: { place: number } | null): { chip: string | null; fact: string; won: boolean } {
+/** What the finale's points multiply by, when the spec says (lane 4, A19: W6's finale counts double), else null. */
+export function finaleTimesOf(facts: { times?: { times: number; finale: boolean; all?: { times: number; finale: boolean }[] } | null }): number | null {
+  const t = facts.times;
+  const w = t ? (t.all ?? [t]).find((x) => x.finale && x.times !== 1) : null;
+  return w ? w.times : null;
+}
+
+export function cardWords(lead: Pick<LeadWords, "chip" | "fact">, life: { life: LifeState; line: string }, you: { place: number } | null, finaleTimes: number | null = null): { chip: string | null; fact: string; won: boolean } {
   const over = life.life === "end" || life.life === "archived";
   const chip = !you || life.life === "before" || life.life === "draft" ? null : over ? ordinal(you.place) : lead.chip || null;
   const fact =
@@ -555,9 +562,9 @@ export function cardWords(lead: Pick<LeadWords, "chip" | "fact">, life: { life: 
         ? // Head to head's own next (out of the playoffs, the final and whom) says it; "Finale next" would say it twice or wrongly.
           /^Out of|\bnext\b/i.test(lead.fact)
           ? lead.fact
-          : lead.fact
-            ? `Finale next · ${lead.fact.split(" · ")[0]}`
-            : "Finale next"
+          : // The finale's one mark first (lane 4, A19's "first in the mark order"): it counts double. "Tonight" only fits the night
+            // itself, and the final state runs from the episode before: "Finale counts double" holds all week.
+            [finaleTimes ? `Finale counts ${finaleTimes === 2 ? "double" : finaleTimes === 3 ? "triple" : `${finaleTimes}×`}` : "Finale next", lead.fact ? lead.fact.split(" · ")[0] : null].filter(Boolean).join(" · ")
         : over
           ? life.line.replace(/ · you were .*$/, "").replace(/^Ended Ep \d+ · /, "")
           : lead.fact;

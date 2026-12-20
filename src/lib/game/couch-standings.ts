@@ -90,7 +90,7 @@ export interface GameStanding {
   matchups?: boolean;
   /** How it's won, for its words at a glance (modules.ts leadOf, from its compiled page: the game-type plan's lead), its race's finish
    *  and the unit its values count in. Absent on a card made before it was kept: the read falls back to its flags. */
-  lead?: { module: ModuleId; raceTo: number | null; unit: "points" | "lines" | "worth"; /** Its first cut rule (rank.cut), for your side of the next cut (lane 3 part 4: "At risk" on the Games row as on the page). Absent on a card kept before it. */ cut?: CutRule | null } | null;
+  lead?: { module: ModuleId; raceTo: number | null; unit: "points" | "lines" | "worth"; /** Its first cut rule (rank.cut), for your side of the next cut (lane 3 part 4: "At risk" on the Games row as on the page). Absent on a card kept before it. */ cut?: CutRule | null; /** Lane 4, A19: what the finale's points multiply by, when it isn't 1 (the card's "Finale counts double"). */ finaleTimes?: number | null } | null;
   /** Step A11 part 5: a game played in teams of players: its places are its teams' (every member shares their team's), so its plaque
    *  gives no margin in anyone's own points; its winners are the winning team's members, each credited. */
   teams?: boolean;

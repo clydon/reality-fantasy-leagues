@@ -228,6 +228,12 @@ export function draftSoonOf(h: HomeRead, g: Game): { draftSoon: DraftSoon | null
   return { draftSoon: g.yourRole === "commissioner" && list.draftSoon ? list.draftSoonStamped : list.draftSoon };
 }
 
+/** The home's gameOut's `asks` for one of your games (action-items.js asksOf), when its card says. */
+export function asksOfGame(h: HomeRead, g: Game): { asks: "each" | "finale" | null } | Record<string, never> {
+  const list = onSeason(h, g);
+  return list && list.asks !== undefined ? { asks: list.asks } : {};
+}
+
 /** The home's live: a game you're not catching up in. */
 export const liveOf = (h: HomeRead, g: Game) => {
   const list = onSeason(h, g);

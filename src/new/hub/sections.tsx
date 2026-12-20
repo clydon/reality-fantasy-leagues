@@ -311,7 +311,18 @@ export function UpNext({ home, show, couch, hub }: { home: Home; show: HomeShow;
     // "Couch Cup · 2 points ahead of Jordan"; "you win if ..." waits for finale scenarios at a glance, the shape's A2).
     const finale = !game && show.episodeCount != null && up.number === show.episodeCount;
     const atFinale = finale ? (hub?.games ?? []).find((g) => g.seasonId === show.seasonId && g.life === "final" && g.fact) : undefined;
-    plate = {
+    // "All set" only where a move exists and is made (the main session, 2026-12-20): a game that asks nothing this episode (best ball,
+    // Outlast after its draft, Out of a hat) says where you stand instead, "2nd · 4 points behind Jordan", as its card does.
+    const yours = show.games.filter((g) => !g.archived && g.yourRole);
+    const asks = yours.some((g) => g.asks === undefined || g.asks === "each" || (g.asks === "finale" && finale));
+    const stand = asks ? undefined : (hub?.games ?? []).find((g) => g.seasonId === show.seasonId && !g.archived && (g.chip || g.fact));
+    plate = !asks ? {
+      tag: tagOf(up.number),
+      tone: "set",
+      title: stand ? [stand.chip, stand.fact].filter(Boolean).join(" · ") : `${tagOf(up.number, "short")} next`,
+      line: stand ? stand.name : yours[0] ? ownName(yours[0]) : null,
+      to: href,
+    } : {
       tag: tagOf(up.number),
       tone: "set",
       title: finale ? "All set for the finale" : `All set for ${tagOf(up.number, "short")}`,

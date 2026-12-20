@@ -6,7 +6,7 @@ import { Hearts } from "../ui/hearts";
 import { epName } from "@/lib/game/show-words";
 import { boardState, firstName, glanceOf, lineAt, num, playsOf, railLayout, rec, type GlanceM, type GPerson } from "@/lib/game/glance";
 import type { GameView } from "@/lib/game/game-view";
-import { cardWords, glanceLead, glanceLife, ordinal, placeWords, type LifeState } from "@/lib/game/modules";
+import { cardWords, finaleTimesOf, glanceLead, glanceLife, ordinal, placeWords, type LifeState } from "@/lib/game/modules";
 import { lockTime } from "../clock";
 import { couches, useAfterCouch, type JoinGame } from "../data";
 import { toast } from "../ui/toast";
@@ -95,6 +95,19 @@ function CastChipFace({ c }: { c: GameView["cast"][number] | undefined }) {
   );
 }
 
+/** Two or more castaways' faces overlapping, as one chip's face (fresh picks: a night's two). */
+function PairFaces({ cs }: { cs: (GameView["cast"][number] | undefined)[] }) {
+  return (
+    <span className="flex -space-x-2.5">
+      {cs.map((c, i) => (
+        <span key={c?.id ?? i} className="rounded-[3px] ring-2 ring-background">
+          <CastChipFace c={c} />
+        </span>
+      ))}
+    </span>
+  );
+}
+
 const pts = (v: number) => <b className={`type-num text-detail ${v > 0 ? "" : "text-muted-foreground"}`}>{v > 0 ? `+${num(v)}` : v < 0 ? `−${num(-v)}` : "0"}</b>;
 
 /** A pool's next pick as a people-line chip (l4-shape.md A2): set, the castaway's face with "Your pick"; due, an empty square on
@@ -102,6 +115,11 @@ const pts = (v: number) => <b className={`type-num text-detail ${v > 0 ? "" : "t
 function nextPick(g: GameView, gl: GlanceM, castOf: (id: string) => GameView["cast"][number] | undefined): { chip: { key: string; node: JSX.Element }; label: string } | null {
   const P = g.pick!;
   const chosen = P.picks.length ? P.picks : P.pick ? [P.pick] : [];
+  // Two or more set (fresh picks, lane 4 A21): their faces as one pair, "Your picks".
+  if (chosen.length > 1) {
+    const cs = chosen.map(castOf);
+    return { chip: { key: "next", node: <Who face={<PairFaces cs={cs} />} name={cs.map((c) => firstName(c?.name)).join(", ")} second={<b className="text-badge font-bold uppercase tracking-[0.04em] text-foreground">Your picks</b>} /> }, label: `Your picks: ${cs.map((c) => firstName(c?.name)).join(" and ")}` };
+  }
   if (chosen.length) {
     const c = castOf(chosen[0]);
     return { chip: { key: "next", node: <Who face={<CastChipFace c={c} />} name={firstName(c?.name)} second={<b className="text-badge font-bold uppercase tracking-[0.04em] text-foreground">Your pick</b>} /> }, label: gl.now.title };
@@ -153,6 +171,15 @@ function peopleOf(show: ShowData, g: GameView, gl: GlanceM, n: number, life: Lif
   // A pool's pick, a lineup's starters: what each did that episode.
   if (me.plays.length) {
     const pool = gl.design.value === "streak" || gl.design.last === "night";
+    // Fresh picks (lane 4, A21) with the next pick open or set: last night as one pair with its points ("Ep 5 · +4"), then the next
+    // pick (the pool's shape, A2), so the move shows beside what the last one scored.
+    const fresh = !pool && gl.main === "picks" && me.plays.length > 1 && g.pick && g.pick.episode > n ? nextPick(g, gl, castOf) : null;
+    if (fresh) {
+      const cs = me.plays.map((x) => castOf(x.id));
+      const sum = me.plays.reduce((t, x) => t + x.pts, 0);
+      const pair = { key: "last", node: <Who face={<PairFaces cs={cs} />} name={epName(show.words, n, "short")} second={pts(sum)} /> };
+      return { chips: [pair, fresh.chip], bench: [], label: `Your ${epName(show.words, n, "short")} picks: ${me.plays.map((x) => `${firstName(castOf(x.id)?.name)} ${num(x.pts)}`).join(", ")}. ${fresh.label}` };
+    }
     const pick = (id: string) => you.picks.find((k) => k.episode === n && k.castawayId === id);
     const chips = me.plays.map((x) => {
       const c = castOf(x.id);
@@ -205,7 +232,7 @@ function BoardCard({ show, x, n, open, onToggle, openDoor, watcher, join }: { sh
   const over = life.life === "end" || life.life === "archived";
   // The chip (your place, your finish once it's over; none before the start, in the draft, or watching) and the fact beside it: the
   // composer's, as the Games sheet's row says them.
-  const { chip, fact, won } = cardWords(lead, life, you);
+  const { chip, fact, won } = cardWords(lead, life, you, finaleTimesOf(whole.page.facts));
   // Due: the game's own move, or a replacement it owes you (a waiver claim: BACKLOG 576 (j)), the strip's yellow on the card.
   const due = !watcher && (st.due || show.moves.some((m) => m.kind === "pickup" && m.leagueId === whole.leagueId));
   // Who's set for the next episode (BACKLOG 573 (1)): the game's own read of each seat's move, shown in the opened card.

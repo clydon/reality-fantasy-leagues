@@ -182,7 +182,7 @@ export function glanceOfStanding(g: GameStanding, userId: string, archived: bool
   });
   // Before anything's scored, nobody has a place (no "Best 1st").
   const placed = me && g.from != null && g.through >= g.from ? me : null;
-  const w = cardWords(words, { life, line: lw.line }, placed);
+  const w = cardWords(words, { life, line: lw.line }, placed, lead.finaleTimes ?? null);
   const over = life === "end" || life === "archived";
   return { life, chip: w.chip, fact: w.fact, won: w.won, line: lw.line, showId: g.showId, ...(over ? { winners: top.map((r) => ({ userId: r.userId, name: r.name })) } : {}) };
 }

@@ -47,6 +47,9 @@ export function draftLate(state: LeagueState): number | null;
 /** The game's draft as the draft room runs it (turn-based, blind, a draw, an auction), or null. */
 export function draftKindOf(state: LeagueState): DraftKindOf | null;
 
+/** Whether it asks you something an episode ("each"), only at the finale, or never (best ball, Outlast after its draft). */
+export function asksOf(state: LeagueState): "each" | "finale" | null;
+
 /** `seenThrough`: the player's results-seen mark, which a late joiner catching up needs for their own week's alerts. */
 /** `opts.commissioner`: add the commissioner's own to-do, an aired episode's results to fill in. */
 export function actionItems(

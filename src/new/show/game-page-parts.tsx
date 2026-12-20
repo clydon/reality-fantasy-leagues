@@ -1,8 +1,9 @@
 "use client";
 
+import { timesWords } from "@/lib/game/game-plays";
 import { epName } from "@/lib/game/show-words";
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { ChevronDown, ChevronLeft, ChevronRight, Clock, Heart, Hourglass, Minus, MoreHorizontal, Settings } from "lucide-react";
+import { Check, ChevronDown, ChevronLeft, ChevronRight, Clock, Heart, Hourglass, Minus, MoreHorizontal, Settings } from "lucide-react";
 import { LATE_SET, LateMark } from "./lineup-sheet";
 import { useQueryClient } from "@tanstack/react-query";
 import { chooseTwist, setGroupSlot, useGameQuestions, type GameView, type LeagueTwist } from "../data";
@@ -574,6 +575,11 @@ export function SeasonGrid({ g, m, words, due, drill, tiles = false, onPerson, h
   const many = cols > (every ? 5 : tiles ? 6 : VISIBLE + 1);
   // The tiles fill the room exactly, so a scrolled grid never shows a sliver of a column at its edge.
   const [room, setRoom] = useState<number | null>(null);
+  // An episode whose points multiply (lane 4, A19): its column head says so under its number, so the head grows a line. "Double" at
+  // 11 px is about 36 px, past a 30 px column, so the grid says "2×" (its aria the words); the page's header and Scores' head say it
+  // in words.
+  const times = !tiles && p.times && eps.some((n) => p.times![n]) ? p.times : null;
+  const HH = times ? "h-[40px]" : "h-[26px]";
   const shown = Math.min(cols, every ? 5 : 6);
   const tileW = room ? (room - 3 * (shown - 1)) / shown : 34;
   const tmpl = many ? `repeat(${cols}, ${tiles ? tileW : 30}px)` : `repeat(${cols}, minmax(0, 1fr))`;
@@ -635,7 +641,7 @@ export function SeasonGrid({ g, m, words, due, drill, tiles = false, onPerson, h
         {/* The names, pinned. */}
         {/* Names whole (round e3r §4: "Drive-…", "Forge…" at 390 while the cells had room): the column fits the longest first name. */}
         <div className="flex-none" style={{ width: Math.min(108, Math.max(tiles ? 80 : 84, 30 + 8.4 * Math.max(...rows.map((s) => (s.you ? 3 : s.name.split(" ")[0].length))))) }}>
-          <div className="h-[26px]" />
+          <div className={HH} />
           {rows.map((s, i) => (
             <div key={s.playerId}>
               {cutAt(i) && <CutRow label={cutLabel ?? "The cut"} />}
@@ -657,14 +663,15 @@ export function SeasonGrid({ g, m, words, due, drill, tiles = false, onPerson, h
         {/* The episodes: the latest seven in view, earlier ones a scroll away. */}
         <div ref={scroller} className={`min-w-0 flex-1 ${many ? "overflow-x-auto [scrollbar-width:none]" : ""}`}>
           <div style={{ width: many ? "max-content" : undefined }}>
-            <div className="grid h-[26px]" style={{ gridTemplateColumns: tmpl, columnGap: tiles ? 3 : undefined }}>
+            <div className={`grid ${HH}`} style={{ gridTemplateColumns: tmpl, columnGap: tiles ? 3 : undefined }}>
               {eps.map((n) => (
-                <button key={n} type="button" data-door-episode={n} aria-label={epName(words, n)} onClick={() => drill.open({ kind: "episode", episode: n })} className={tiles ? `grid h-[26px] place-items-center whitespace-nowrap text-badge font-extrabold ${n === latest ? "text-foreground" : "text-muted-foreground"}` : `type-caption grid h-[26px] place-items-center rounded-t-[3px] text-detail ${n === latest ? "bg-secondary/60 text-foreground" : "text-muted-foreground"}`}>
+                <button key={n} type="button" data-door-episode={n} aria-label={`${epName(words, n)}${times?.[n] ? `, ${timesWords(times[n]).toLowerCase()}` : ""}`} onClick={() => drill.open({ kind: "episode", episode: n })} className={tiles ? `grid h-[26px] place-items-center whitespace-nowrap text-badge font-extrabold ${n === latest ? "text-foreground" : "text-muted-foreground"}` : `type-caption grid ${HH} content-center justify-items-center rounded-t-[3px] text-detail ${n === latest ? "bg-secondary/60 text-foreground" : "text-muted-foreground"}`}>
                   {/* Bare numbers once the row is busy (round e3r check: "Ep 10Ep 11" ran together at 390). */}
                   {epName(words, n, tiles && eps.length < 5 ? "short" : "col")}
+                  {times?.[n] ? <span data-col-times className="text-badge font-extrabold not-italic text-foreground" aria-hidden>{`${times[n]}×`}</span> : null}
                 </button>
               ))}
-              {p.next && <span className={tiles ? "grid h-[26px] place-items-center whitespace-nowrap text-badge font-extrabold text-muted-foreground" : "type-caption grid h-[26px] place-items-center text-detail text-muted-foreground"}>{epName(words, p.next.episode, tiles ? "short" : "col")}</span>}
+              {p.next && <span className={tiles ? "grid h-[26px] place-items-center whitespace-nowrap text-badge font-extrabold text-muted-foreground" : `type-caption grid ${HH} place-items-center text-detail text-muted-foreground`}>{epName(words, p.next.episode, tiles ? "short" : "col")}</span>}
             </div>
             {rows.map((s, i) => {
               const sq = p.rows[s.playerId] ?? [];
@@ -696,7 +703,7 @@ export function SeasonGrid({ g, m, words, due, drill, tiles = false, onPerson, h
         </div>
         {/* The totals, pinned. */}
         {!every && <div className={`${unit.length > 4 ? "w-[60px]" : p.kind === "result" ? "w-[52px]" : projected ? "w-[48px]" : "w-[40px]"} flex-none`}>
-          <div className="type-label flex h-[26px] items-center justify-end text-muted-foreground">{unit}</div>
+          <div className={`type-label flex ${HH} items-center justify-end text-muted-foreground`}>{unit}</div>
           {rows.map((s, i) => (
             <div key={s.playerId}>
               {cutAt(i) && <CutRow />}
@@ -935,14 +942,11 @@ export function AgainstTheBot({ g }: { g: GameView }) {
 
 /** The next episode: yours Due (white, never yellow: the strip above is the one yellow), Set, or –; anyone else's Set or –. */
 export function NextCell({ set, you, due }: { set: boolean | null | undefined; you: boolean; due: boolean }) {
-  if (you && due && !set) return <NextTag due>Due</NextTag>;
+  // Lane 4, A20: marks, not "DUE" and "SET" boxes (caps codes; words don't fit the 30 px column): a tick once it's in (a tick means one
+  // thing everywhere: done), an open ring for your own still to make, a dash for someone else's not in yet.
+  if (you && due && !set) return <i data-next="due" role="img" aria-label="Your move, not made yet" className="block size-[14px] rounded-full shadow-[inset_0_0_0_2px_var(--foreground)]" />;
   if (set === undefined || set === null) return null;
-  return set ? <NextTag>Set</NextTag> : <span className="text-detail text-muted-foreground">–</span>;
-}
-
-function NextTag({ due, children }: { due?: boolean; children: ReactNode }) {
-  // A solid chip (round e3r §4: dashed boxes read as placeholders): Set on a quiet teal, Due outlined in the ink.
-  return <i className={`type-kicker grid size-[26px] place-items-center rounded-[3px] not-italic ${due ? "text-foreground shadow-[inset_0_0_0_1.5px_var(--foreground)]" : "bg-secondary text-foreground"}`}>{children}</i>;
+  return set ? <Check data-next="set" role="img" aria-label="In" className="size-4 text-foreground" strokeWidth={3} /> : <span data-next="not" aria-label="Not yet" className="text-detail text-muted-foreground">–</span>;
 }
 
 // ---------- You ----------

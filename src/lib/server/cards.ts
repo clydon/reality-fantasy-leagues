@@ -1,5 +1,5 @@
 import StateLogic from "@/lib/game/state-logic.js";
-import { actionItems, resultsDueAt, runnerItems, type ActionItem } from "@/lib/game/action-items.js";
+import { actionItems, asksOf, resultsDueAt, runnerItems, type ActionItem } from "@/lib/game/action-items.js";
 import { commissionerItems, type CommissionerItem } from "@/lib/game/commissioner-items";
 import { copyState } from "@/lib/game/copy-state.js";
 import { draftSoonOf, type DraftSoon } from "@/lib/game/draft-soon";
@@ -116,6 +116,8 @@ export interface HomeList {
   runner: ActionItem[];
   /** Whether it plays Weekly Calls. */
   calls: boolean;
+  /** Whether it asks you something an episode (action-items.js asksOf): Home says "All set" only where it does. Absent on an older card. */
+  asks?: "each" | "finale" | null;
   /** A sheet of questions: whether it keeps answers, a draft's finale predictions, and whether its questions are a fan's own calls. */
   sheet: { keeps: boolean; finale: boolean; call: boolean };
   /** Its sheet's move on Home (answers.ts homeSheetOf; null: none) at mark `at` (gameQuestions', ALL: everything), for a seat one account
@@ -1323,6 +1325,7 @@ export async function homeList(
     runner: runnerItems(s1),
     // What today's Weekly Calls, sheet and still-asking reads take of a state, by their own readers (BACKLOG 506).
     calls: hasCalls(s0),
+    asks: asksOf(s0),
     sheet: { keeps: keepsAnswers(s0), finale: finaleOn(s0), call: askedAsCalls(s0) },
     ...(sheetMove !== undefined ? { sheetMove } : {}),
     ask: { over: asked.over(), ownPace: asked.ownPace(), replay: asked.replay(), lj: player ? asked.late(player) : null },

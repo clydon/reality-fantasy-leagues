@@ -54,6 +54,15 @@ function draftKindOf(state) {
   return get.own === "shared" ? "blind" : "snake";
 }
 
+// Whether a game asks you something an episode (the main session, 2026-12-20: a game with no possible move never says "All set"):
+// "each" (a lineup to set, a pick, questions, calls, a card, group slots), "finale" (only the finale's call: Outlast's "Who wins?"),
+// or null (best ball, Outlast after its draft, Out of a hat: nothing of yours to set, so its plate says where you stand).
+function asksOf(state) {
+  const p = StateLogic.piecesOf(state);
+  if (p.hasActiveRoster || p.hasWeeklyPicks || p.hasCalls || p.hasQuestions || p.hasDraftQuestions || p.hasBingo || p.hasGroupSlots) return "each";
+  return p.supportsFinalePredictions ? "finale" : null;
+}
+
 // A draft that waits for whoever runs the game (docs/design-round/draft-start-spec.md). One with a time set starts by itself then
 // (state-logic.js draftTimeCame); one without doesn't start until its Commissioner presses Start, and until then nobody can pick.
 // Theirs to start while it could: not started, no time set, not a later stage's draft still waiting on the results before it
@@ -331,4 +340,4 @@ function liveItems(state, playerId) {
   return items;
 }
 
-module.exports = { actionItems, runnerItems, draftStartDue, draftNeeds, draftLate, draftKindOf, resultsDueEpisode, resultsDueBy, resultsDueAt, resultsHref, waiversHref, dueAt, byDue };
+module.exports = { actionItems, runnerItems, draftStartDue, draftNeeds, draftLate, draftKindOf, asksOf, resultsDueEpisode, resultsDueBy, resultsDueAt, resultsHref, waiversHref, dueAt, byDue };

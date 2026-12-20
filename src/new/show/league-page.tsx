@@ -7,6 +7,7 @@ import { Hearts } from "../ui/hearts";
 import { epName } from "@/lib/game/show-words";
 import { chipsOf, type PageModel, type StripM } from "@/lib/game/game-page/model";
 import { has } from "@/lib/game/game-page/compile";
+import { timesWords } from "@/lib/game/game-plays";
 import type { GameView } from "@/lib/game/game-view";
 import { awardsOf, bestWords, firstName, glanceOf, num, ord, pickedOf, playsOf, plural, rec, recordWords, signed, tabsOf, type GlanceM, type GPerson, type TabKey } from "@/lib/game/glance";
 import { lockTime } from "../clock";
@@ -1366,7 +1367,7 @@ function RecapLine({ show, wg, gl, news, second, onTab }: LeagueProps & { gl: Gl
 
 // ---------- everyone's results ----------
 
-function EpHead({ show, ep, eps, onStep, title, chip, merge = false, lock = null }: { show: ShowData; ep: number; eps: number[]; onStep: (n: number) => void; title?: string; chip?: string | null; /** The first episode after the merge (lane 3, §F). */ merge?: boolean; /** An episode not played yet: when it locks, where Final sits. */ lock?: string | null }) {
+function EpHead({ show, ep, eps, onStep, title, chip, merge = false, times = null, lock = null }: { show: ShowData; ep: number; eps: number[]; onStep: (n: number) => void; title?: string; chip?: string | null; /** The first episode after the merge (lane 3, §F). */ merge?: boolean; /** Its points multiplied (lane 4, A19): "Double points", a quiet tag as the merge's. */ times?: string | null; /** An episode not played yet: when it locks, where Final sits. */ lock?: string | null }) {
   const at = eps.indexOf(ep);
   const early = show.episodes?.episodes.find((e) => e.number === ep)?.stage === "early";
   return (
@@ -1382,7 +1383,8 @@ function EpHead({ show, ep, eps, onStep, title, chip, merge = false, lock = null
       {chip && <span data-ep-twist className="type-num inline-flex h-[24px] min-w-0 items-center truncate whitespace-nowrap rounded-[4px] bg-secondary px-[7px] text-num-row font-black">{chip}</span>}
       {/* The season's turn, a quiet tag on its episode (lane 3, l3-shape.md §F), in the tag style of "Double points". */}
       {merge && <span data-ep-merge className="ml-auto inline-grid h-[22px] flex-none place-items-center whitespace-nowrap rounded-[3px] bg-secondary px-1.5 text-detail font-semibold text-foreground">Merge</span>}
-      {lock != null ? <span data-ep-lock className="ml-auto flex-none text-detail text-muted-foreground">{lock}</span> : <span className={`type-caption ${merge ? "" : "ml-auto "}inline-flex h-[22px] flex-none items-center rounded-[4px] px-2 text-[12px] tracking-[0.04em] ${early ? "text-muted-foreground shadow-[inset_0_0_0_1.5px_var(--edge)]" : "bg-secondary text-foreground"}`}>{early ? "Early" : "Final"}</span>}
+      {times && <span data-ep-times className={`${merge ? "" : "ml-auto "}inline-grid h-[22px] flex-none place-items-center whitespace-nowrap rounded-[3px] bg-secondary px-1.5 text-detail font-semibold text-foreground`}>{times}</span>}
+      {lock != null ? <span data-ep-lock className="ml-auto flex-none text-detail text-muted-foreground">{lock}</span> : <span className={`type-caption ${merge || times ? "" : "ml-auto "}inline-flex h-[22px] flex-none items-center rounded-[4px] px-2 text-[12px] tracking-[0.04em] ${early ? "text-muted-foreground shadow-[inset_0_0_0_1.5px_var(--edge)]" : "bg-secondary text-foreground"}`}>{early ? "Early" : "Final"}</span>}
     </div>
   );
 }
@@ -1424,7 +1426,7 @@ function ResultsTab(p: LeagueProps & { gl: GlanceM; kind: "scores" | "picks" | "
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
       <section data-results={p.kind} className="rounded-[4px] bg-card p-3.5">
-        <EpHead show={show} ep={ep} eps={eps} onStep={setEp} lock={ep === ahead ? lockWords(p) || "Not locked yet" : null} title={ep === ahead ? epName(show.words, ep, "short") : p.kind === "picks" ? `${epName(show.words, ep, "short")}: who picked whom` : p.kind === "answers" ? `${epName(show.words, ep, "short")}: ${wg.page.facts.bank != null ? "answers and stakes" : "who said what"}` : undefined} chip={chip} merge={wg.merge === ep} />
+        <EpHead show={show} ep={ep} eps={eps} onStep={setEp} lock={ep === ahead ? lockWords(p) || "Not locked yet" : null} title={ep === ahead ? epName(show.words, ep, "short") : p.kind === "picks" ? `${epName(show.words, ep, "short")}: who picked whom` : p.kind === "answers" ? `${epName(show.words, ep, "short")}: ${wg.page.facts.bank != null ? "answers and stakes" : "who said what"}` : undefined} chip={chip} merge={wg.merge === ep} times={!chip && wg.plays.times?.[ep] ? timesWords(wg.plays.times[ep]) : null} />
         {ep === ahead ? <NextPicks {...p} ep={ep} onMine={p.onMine} /> : p.kind === "picks" ? <PickedBody {...p} ep={ep} /> : p.kind === "answers" ? <SaidBody {...p} ep={ep} /> : outlastOf(wg) ? <OutlastNight show={show} wg={wg} gl={gl} ep={ep} drill={p.drill} /> : gl.main === "card" && show.header ? <BingoNight key={ep} target={{ seasonId: show.header.seasonId, couchId: show.couch?.id ?? null, episode: ep, label: wg.name, solo: !show.couch }} nameOf={(uid, n) => { const r = wg.table.find((x) => x.userId === uid); return r ? r.name.split(" ")[0] : n; }} /> : <BoxBody {...p} ep={ep} />}
       </section>
       {/* A pool's every pick, the face grid that was Standings' (lane 4, l4-shape.md A7). */}

@@ -91,6 +91,9 @@ export interface GamePlays {
   lives: { of: number; after: Record<number, number> } | null;
   /** Each person's squares, by player id, one a column. */
   rows: Record<string, Square[]>;
+  /** What an episode's points multiply by, where it isn't 1 (lane 4, A19: Ep 1 doubled says "Double points" on its head), by episode,
+   *  over the played columns and the next; the finale's only once its results are in (the engine knows it then). Absent: none. */
+  times?: Record<number, number>;
 }
 
 type Obj = Record<string, unknown>;
@@ -128,6 +131,11 @@ export interface PlaysIn {
   /** The next episode's moves in, by player (a lineup, a pick: weekProgress; a game of questions: the server's), else null. */
   next?: { episode: number; set: Record<string, boolean | null> } | null;
   coop?: CoopWalk | null;
+}
+
+/** An episode's multiplier in words, on its head and its column ("Double points", "Triple points", "Half points", "1.5× points"). */
+export function timesWords(t: number): string {
+  return t === 2 ? "Double points" : t === 3 ? "Triple points" : t === 0.5 ? "Half points" : `${t}× points`;
 }
 
 export function playsOf(view: LeagueState, i: PlaysIn): GamePlays {
@@ -232,7 +240,12 @@ export function playsOf(view: LeagueState, i: PlaysIn): GamePlays {
   });
 
   const target = isObj(spec.rank) && isObj(spec.rank.race) && typeof spec.rank.race.to === "number" ? spec.rank.race.to : null;
-  return { kind, blocks, episodes, next: i.next ?? null, target, lives, rows };
+  const times: Record<number, number> = {};
+  for (const n of [...episodes, ...(i.next ? [i.next.episode] : [])]) {
+    const t = StateLogic.ActiveRosterLogic.timesFor(view, n) as number;
+    if (t !== 1) times[n] = t;
+  }
+  return { kind, blocks, episodes, next: i.next ?? null, target, lives, rows, ...(Object.keys(times).length ? { times } : {}) };
 }
 
 const round = (n: number) => Math.round(n * 100) / 100;

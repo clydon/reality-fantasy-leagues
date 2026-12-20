@@ -435,6 +435,21 @@ export function YoursRow({ game, calls, sc, n, onFace, onDoor, onAnswer }: { gam
           />
         );
       });
+    } else if (sc && me && pic?.kind === "picks" && pic.scored) {
+      // Fresh picks (lane 4, A21): your picks with their points tonight, as a lineup's starters; the lead over them.
+      const mine = pic.picks.find((p) => p.playerId === me.playerId);
+      kicker = factOf(game);
+      const names = mine ? [mine.castaway, mine.second].filter((x): x is string => !!x) : [];
+      people = names.length
+        ? names.map((name, i) => {
+            const v = mine?.points?.[i] ?? 0;
+            return <Person key={name} name={name} sc={sc} second={<b className={`type-num text-detail font-normal ${v ? "" : "text-muted-foreground"}`}>{v > 0 ? `+${num(v)}` : num(v)}</b>} onOpen={() => onFace(name)} label={`${name}, your pick, ${num(v)} points tonight. Opens their page.`} />;
+          })
+        : [
+            <span key="none" className="flex h-11 items-center text-detail text-muted-foreground">
+              No picks for Ep {n}
+            </span>,
+          ];
     } else if (sc && me && pic?.kind === "picks") {
       const mine = pic.picks.find((p) => p.playerId === me.playerId);
       const best = Math.max(0, ...pic.picks.filter((p) => p.playerId !== me.playerId).map((p) => p.streak));

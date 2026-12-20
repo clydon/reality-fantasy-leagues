@@ -6,7 +6,7 @@ import { stateMoves } from "@/lib/game/couch-moves";
 import type { GameStanding, StandingRow } from "@/lib/game/couch-standings";
 import { compileGame } from "@/lib/game/game-page/compile";
 import { tableOf } from "@/lib/game/game-view";
-import { leadOf, matchOf } from "@/lib/game/modules";
+import { finaleTimesOf, leadOf, matchOf } from "@/lib/game/modules";
 import { showWords } from "@/lib/game/show-words";
 import { spanName } from "@/lib/game/spans";
 import type { LeagueState } from "@/lib/game/types";
@@ -125,7 +125,7 @@ export interface HubStanding {
 export function leadOfState(state: LeagueState): NonNullable<GameStanding["lead"]> {
   const page = compileGame(StateLogic.gameOf(state) as unknown as Record<string, unknown>);
   const cut = StateLogic.KnockoutLogic.parts(state)?.cuts?.[0] ?? null;
-  return { module: leadOf(page), raceTo: page.facts.raceTo ?? null, unit: page.main === "card" ? "lines" : page.rank === "worth" ? "worth" : "points", ...(cut ? { cut: { at: { every: cut.at.every ?? null, episode: cut.at.episode ?? null, phase: cut.at.phase ?? null }, out: cut.out } } : {}) };
+  return { module: leadOf(page), raceTo: page.facts.raceTo ?? null, unit: page.main === "card" ? "lines" : page.rank === "worth" ? "worth" : "points", ...(finaleTimesOf(page.facts) ? { finaleTimes: finaleTimesOf(page.facts) } : {}), ...(cut ? { cut: { at: { every: cut.at.every ?? null, episode: cut.at.episode ?? null, phase: cut.at.phase ?? null }, out: cut.out } } : {}) };
 }
 
 /** Who holds each seat of a game: its accounts, its first first. */

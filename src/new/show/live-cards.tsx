@@ -108,16 +108,16 @@ function Card({ game, sc, results, onFace, fold }: { game: Game; sc: ScoreIt | n
         <b className="min-w-0 truncate text-row">{game.name}</b>
         {fold.just && <JustNow />}
         {/* A pool's picks are settled by who goes home, never early or final (A14: the tag goes). */}
-        {!picks && (
+        {(!picks || (pic?.kind === "picks" && pic.scored)) && (
           <span className="ml-auto flex flex-none items-center rounded-[2px] bg-secondary px-1.5 py-[2px] text-[10.5px] font-extrabold uppercase tracking-[0.08em] text-muted-foreground">
             Early
           </span>
         )}
-        {picks && <span className="ml-auto" />}
+        {picks && !(pic?.kind === "picks" && pic.scored) && <span className="ml-auto" />}
         <FoldButton onFold={fold.onFold} label={game.name} />
       </header>
       {picks && sc ? (
-        <Picks picks={picks} livesOf={pic?.kind === "picks" ? (pic.livesOf ?? null) : null} rows={season} sc={sc} onFace={onFace} />
+        <Picks picks={picks} livesOf={pic?.kind === "picks" ? (pic.livesOf ?? null) : null} scored={pic?.kind === "picks" && !!pic.scored} rows={season} sc={sc} onFace={onFace} />
       ) : team && sc ? (
         <Teams teams={team} rows={windowOf(rows, 4)} sc={sc} results={results} onFace={onFace} name={game.name} />
       ) : (
@@ -326,7 +326,7 @@ function Teams({ teams, rows, sc, results, onFace, name }: { teams: Team[]; rows
 
 /** A pool's card (lane 4, l4-shape.md A14): a row a person in the season's order, tonight's pick as a face (sealed "Picked", none "Not
  *  yet"), then their last five nights as cells (kept filled, broken outlined) or their hearts. No "?" tiles, no bare numbers, no prose. */
-function Picks({ picks, livesOf, rows, sc, onFace }: { picks: Extract<Picture, { kind: "picks" }>["picks"]; livesOf: number | null; rows: Row[]; sc: ScoreIt; onFace?: (name: string) => void }) {
+function Picks({ picks, livesOf, scored = false, rows, sc, onFace }: { picks: Extract<Picture, { kind: "picks" }>["picks"]; livesOf: number | null; /** Fresh picks (A21): each pick's points tonight, the night's sum on the right. */ scored?: boolean; rows: Row[]; sc: ScoreIt; onFace?: (name: string) => void }) {
   const by = new Map(picks.map((p) => [p.playerId, p]));
   const order = [...rows].sort((a, b) => a.place - b.place).filter((r) => by.has(r.playerId));
   return (
@@ -336,7 +336,16 @@ function Picks({ picks, livesOf, rows, sc, onFace }: { picks: Extract<Picture, {
         {order.map((r) => {
           const p = by.get(r.playerId)!;
           const first = (n: string) => firstOf(sc, n);
-          const what = p.castaway ? (p.second ? `${first(p.castaway)} and ${first(p.second)}` : first(p.castaway)) : p.sealed ? "Picked · shows at the lock" : "Not yet";
+          const signed = (v: number) => (v > 0 ? `+${num(v)}` : v < 0 ? `−${num(-v)}` : "0");
+          const what = p.castaway
+            ? scored
+              ? [p.castaway, p.second].filter((x): x is string => !!x).map((c, i) => `${first(c)} ${signed(p.points?.[i] ?? 0)}`).join(" · ")
+              : p.second
+                ? `${first(p.castaway)} and ${first(p.second)}`
+                : first(p.castaway)
+            : p.sealed
+              ? "Picked · shows at the lock"
+              : "Not yet";
           return (
             <li key={p.playerId} data-pick={r.name} data-out={p.out ? "1" : undefined} className={`grid min-h-12 grid-cols-[28px_minmax(0,1fr)_auto_auto] items-center gap-2.5 border-t border-border py-1.5 first:border-t-0 ${r.you ? "shadow-[inset_0_2px_0_var(--foreground)]" : ""}`}>
               <Avatar id={r.userId ?? r.playerId} name={r.name} size={28} />
@@ -346,10 +355,23 @@ function Picks({ picks, livesOf, rows, sc, onFace }: { picks: Extract<Picture, {
               </span>
               <button type="button" disabled={!p.castaway || !onFace} onClick={p.castaway && onFace ? () => onFace(p.castaway!) : undefined} aria-label={p.castaway ? `${p.castaway}, ${r.you ? "your" : `${r.name}'s`} pick` : undefined} className={`nd-press relative grid ${p.out ? "grayscale" : ""}`}>
                 {/* Sealed (A4) or none: a quiet square, never a "?". */}
-                {p.castaway ? <CastFace name={p.castaway} sc={sc} size={32} /> : <span aria-hidden className="size-8 rounded-[4px] bg-background/40" />}
+                {p.castaway ? (
+                  scored && p.second ? (
+                    <span className="flex -space-x-2">
+                      <CastFace name={p.castaway} sc={sc} size={28} />
+                      <CastFace name={p.second} sc={sc} size={28} />
+                    </span>
+                  ) : (
+                    <CastFace name={p.castaway} sc={sc} size={32} />
+                  )
+                ) : (
+                  <span aria-hidden className="size-8 rounded-[4px] bg-background/40" />
+                )}
               </button>
               <span className="flex w-[64px] justify-end">
-                {livesOf ? (
+                {scored ? (
+                  <b className={`type-num text-num-row ${(p.total ?? 0) === 0 ? "text-muted-foreground" : ""}`}>{p.castaway ? signed(p.total ?? 0) : ""}</b>
+                ) : livesOf ? (
                   <Hearts left={Math.max(0, p.lives ?? livesOf)} of={livesOf} size={12} />
                 ) : (
                   <span className="flex gap-[3px]" aria-label={`last ${p.runs?.length ?? 0} nights: ${(p.runs ?? []).filter(Boolean).length} kept`}>
@@ -382,7 +404,7 @@ export function gameLine(g: Game, sc: ScoreIt | null, n: number): FoldLineProps 
         : `All ${team.team.length} out`
       : pick
         ? pick.castaway
-          ? `You picked ${firstOf(sc!, pick.castaway)} for Ep ${n}`
+          ? `You picked ${firstOf(sc!, pick.castaway)}${pick.second ? ` and ${firstOf(sc!, pick.second)}` : ""} for Ep ${n}`
           : `No pick for Ep ${n}`
         : `${g.rows.length} playing`;
   const { letters, color } = gameMark(g.leagueId, g.name);
@@ -422,6 +444,16 @@ function changeOf(was: Game, now: Game, sc: ScoreIt | null): FoldChange | null {
     const up = team.find((f) => f.points > (before.get(f.name)?.points ?? 0));
     if (gone) line = `${firstOf(sc, gone.name)} went home`;
     else if (up) line = `${firstOf(sc, up.name)} +${num(up.points - (before.get(up.name)?.points ?? 0))}`;
+  } else if (sc && pa?.kind === "picks" && pb?.kind === "picks" && pb.scored) {
+    // Fresh picks (A21): the pick that scored, as a lineup's face says it ("Jelly +2").
+    const was = pa.picks.find((x) => x.playerId === a.playerId)?.points ?? [];
+    const p = pb.picks.find((x) => x.playerId === b.playerId);
+    const i = (p?.points ?? []).findIndex((v, k) => v !== (was[k] ?? 0));
+    const who = i === 0 ? p?.castaway : i === 1 ? p?.second : null;
+    if (p && who) {
+      const d = Math.round(((p.points?.[i] ?? 0) - (was[i] ?? 0)) * 10) / 10;
+      line = `${firstOf(sc, who)} ${d > 0 ? "+" : ""}${num(d)}`;
+    }
   } else if (sc && pa?.kind === "picks" && pb?.kind === "picks") {
     const p = pb.picks.find((x) => x.playerId === b.playerId);
     if (p?.out && !pa.picks.find((x) => x.playerId === a.playerId)?.out) line = `${p.castaway ? firstOf(sc, p.castaway) : "Your pick"} went home · your streak ends`;

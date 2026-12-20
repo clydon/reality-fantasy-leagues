@@ -201,17 +201,24 @@ async function redraftStages(pool, through) {
  *  latest exit still in that the seat hasn't picked yet (a repeat only once everyone still in is used). `more` picks that many more a
  *  night the same way (Weekly Picks' two), `second` a second pick (a pool's), wrong on the seat's `wrongSecond` episodes. The episode
  *  after the latest results gets picks from `ahead` (sealed until it locks; alex's is left to make). */
-function handPicks(s, through, plan, { more = 0, second = false, ahead = [] } = {}) {
+function handPicks(s, through, plan, { more = 0, second = false, ahead = [], scored = false } = {}) {
   const epOf = new Map(s.episodes.map((e) => [e.id, e.number]));
   const exit = (c) => (c.status === "eliminated" ? (epOf.get(c.exitEpisodeId) ?? 99) : 99);
   const cast = [...s.castaways].sort((a, b) => exit(a) - exit(b) || a.name.localeCompare(b.name));
   for (const ep of s.episodes) delete ep.picks;
-  for (const [who, p] of Object.entries(plan)) {
+  // `scored` (W6, a picks game scored by moments): each person leans to who scored that night, each from a different place in the
+  // list, so the four don't hold the same two and the race isn't flat.
+  const pts = (id, n) => (s.episodes.find((e) => e.number === n)?.scoringEvents ?? []).filter((e) => e.castawayId === id).length;
+  for (const [k, [who, p]] of Object.entries(plan).entries()) {
     const pid = s.players.find((x) => x.name.toLowerCase() === who)?.id;
     if (!pid) continue;
     const used = new Set();
     const best = (n, not) => {
-      const live = cast.filter((c) => exit(c) > n && !not.includes(c.id)).reverse();
+      let live = cast.filter((c) => exit(c) > n && !not.includes(c.id)).reverse();
+      if (scored) {
+        live = [...live].sort((a, b) => pts(b.id, n) - pts(a.id, n));
+        live = [...live.slice(k % 3), ...live.slice(0, k % 3)];
+      }
       const c = live.find((x) => !used.has(x.id)) ?? live[0];
       if (c) used.add(c.id);
       return c?.id;
@@ -231,7 +238,7 @@ function handPicks(s, through, plan, { more = 0, second = false, ahead = [] } = 
     }
   }
 }
-
+
 async function up(pool, { state = "mid", held = false, art = false, pairwise = false, bestBall = true, pools = false } = {}) {
   if (!STATES.includes(state)) throw new Error(`--state is one of ${STATES.join(", ")}`);
   await down(pool);
@@ -294,7 +301,16 @@ async function up(pool, { state = "mid", held = false, art = false, pairwise = f
       const g = S.gameOf(s);
       const problems = S.setGame(s, { ...g, get: { by: "pick", each: 2 }, count: { pick: true }, score: { by: "moments", points, times: [{ times: 2, episode: 1 }, { times: 2, finale: true }] }, rank: { by: "total" } }, {});
       if (problems.length) throw new Error(`W6: ${JSON.stringify(problems)}`);
-      handPicks(s, through, { alex: {}, riley: {}, jordan: { wrong: [3] }, sam: { wrong: [2, 5] } }, { more: 1, ahead: ["riley", "jordan"] });
+      // A picks game's build carries no scored moments (only the lineup's does), so its picks scored 0 most nights (lane 4, part 3):
+      // the season's own moments, as Lineup League has them (the season's accepted results are its), by castaway name.
+      const L = S.migrateLeagueState(lineup);
+      const idOf = new Map(s.castaways.map((c) => [c.name, c.id]));
+      const nameOf = new Map(L.castaways.map((c) => [c.id, c.name]));
+      for (const ep of s.episodes) {
+        const from = L.episodes.find((e) => e.number === ep.number);
+        if (from?.scoringEvents?.length) ep.scoringEvents = from.scoringEvents.map((e) => ({ ...e, castawayId: idOf.get(nameOf.get(e.castawayId)) })).filter((e) => e.castawayId);
+      }
+      handPicks(s, through, { alex: {}, riley: {}, jordan: { wrong: [3] }, sam: { wrong: [2, 5] } }, { more: 1, ahead: ["riley", "jordan"], scored: true });
     });
     await setState(pool, leagues.W7, (s) => {
       const g = S.gameOf(s);

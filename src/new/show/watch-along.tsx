@@ -2711,6 +2711,10 @@ function EndPanel({ show, episode: n, info, games, onBack, onKeepWatching }: { s
       const pic = g.picture;
       if (!me) return null;
       const mark = gameMark(g.leagueId, g.name);
+      if (pic?.kind === "picks" && pic.scored) {
+        const t = pic.picks.find((x) => x.playerId === me.playerId)?.total ?? 0;
+        return { id: g.leagueId, mark, name: g.name, line: `${t > 0 ? "+" : ""}${t} tonight`, big: `${me.place}${ord(me.place)}`, small: `of ${g.rows.length}` };
+      }
       if (pic?.kind === "picks") {
         const mine = pic.picks.find((x) => x.playerId === me.playerId);
         const line = mine?.castaway ? `${mine.castaway.split(" ")[0]} ${mine.out ? "went home" : "survived"}` : "No pick tonight";

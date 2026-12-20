@@ -167,6 +167,9 @@ export interface GameRef {
   start?: number | null;
   /** Your own games on the home: its draft before it starts (draft-soon.ts), for the hub's plate. */
   draftSoon?: DraftSoon | null;
+  /** Your own games: whether it asks you something an episode ("each"), only at the finale, or never (best ball, Outlast after its
+   *  draft): Home's plate says "All set" only where a move exists and is made. Absent: not known (said as before). */
+  asks?: "each" | "finale" | null;
 }
 
 export interface SeasonHeader {

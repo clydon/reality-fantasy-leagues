@@ -56,7 +56,8 @@ export type LiveGamePicture =
   | { kind: "team"; players: { playerId: string; in: number; team: (LiveGameFace & { outEp: number | null; counts?: boolean })[]; best?: { of: number; tonight: number } }[] }
   /** `sealed`: someone else's pick for an episode whose lock hasn't passed by the real clock (l4-shape.md A4: one gate on every view,
    *  as Picks' "Picked"): picked, but not who. */
-  | { kind: "picks"; livesOf?: number | null; picks: { playerId: string; castaway: string | null; second?: string | null; streak: number; out: boolean; sealed?: boolean; lives?: number | null; runs?: boolean[] }[] };
+  | { kind: "picks"; livesOf?: number | null; /** Fresh picks scored by their moments (lane 4, A21): each pick's points tonight, never a
+     *  streak; `second` is the night's second pick. */ scored?: boolean; picks: { playerId: string; castaway: string | null; second?: string | null; streak: number; out: boolean; sealed?: boolean; lives?: number | null; runs?: boolean[]; /** Scored: each pick's points tonight, in the picks' order, and their sum. */ points?: number[]; total?: number }[] };
 
 export interface LiveGame {
   leagueId: string;
@@ -152,6 +153,24 @@ function pictureOf(draft: LeagueState, n: number, rows: TableRow[]): LiveGamePic
           return { name: l.c.name, points: l.points, sub: why?.label ?? "nothing yet", ...(why?.type ? { event: why.type } : {}) };
         };
         return { playerId: r.playerId, total: b.total, faces: b.started.map(face), bench: b.benched.map(face) };
+      }),
+    };
+  }
+  // Fresh picks (lane 4, A21): everyone's picks tonight with each one's points at your mark, another's sealed until the lock (A4's one
+  // gate), so the watch along's row, its door and the nights list say what a picks game has, never "N playing".
+  if (pieces.hasWeeklyPicks && StateLogic.PickEmLogic.byMoments(draft)) {
+    if (!ep) return null;
+    return {
+      kind: "picks",
+      scored: true,
+      livesOf: null,
+      picks: rows.map((r) => {
+        const pick = StateLogic.pickEmPickFor(draft, ep.id, r.playerId) as { castawayId: string; more?: string[] } | null;
+        if (pick && !r.you && ep.airsAt && Date.parse(ep.airsAt) > Date.now()) return { playerId: r.playerId, castaway: null, streak: 0, out: false, sealed: true };
+        const ids = pick ? [pick.castawayId, ...(pick.more ?? [])] : [];
+        const score = ids.length ? StateLogic.ActiveRosterLogic.episodeScore(draft, ep, r.playerId) : null;
+        const of = (id: string) => score?.lines.find((l) => l.castawayId === id)?.points ?? 0;
+        return { playerId: r.playerId, castaway: ids[0] ? nameOf(ids[0]) : null, second: ids[1] ? nameOf(ids[1]) : null, streak: 0, out: false, points: ids.map(of), total: score?.total ?? 0 };
       }),
     };
   }
