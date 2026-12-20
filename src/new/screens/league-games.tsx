@@ -72,19 +72,19 @@ export function LeagueGames({ league, name, lnow }: { league: string; name: stri
         // last and quiet.
         <>
           {off || pre ? (
-            <p data-games-off className="mt-6 text-[14px] text-muted-foreground">
+            <p data-games-off className="mt-6 text-body-small text-muted-foreground">
               Nothing to start until the season does.
             </p>
           ) : (
             <YourTeam league={league} teams={teams.filter((t) => t.followers.some((f) => f.id === meId))} meId={meId} />
           )}
           <div data-games-solo className="mt-4">
-            {!rows.length && <p className="text-[14px] leading-snug text-muted-foreground">You don’t play a game in {name} yet.</p>}
+            {!rows.length && <p className="text-body-small leading-snug text-muted-foreground">You don’t play a game in {name} yet.</p>}
             <CouchLine />
           </div>
         </>
       ) : off ? (
-        <p data-games-off className="mt-6 text-[14px] text-muted-foreground">
+        <p data-games-off className="mt-6 text-body-small text-muted-foreground">
           Nothing to start until the season does.
         </p>
       ) : (
@@ -93,7 +93,7 @@ export function LeagueGames({ league, name, lnow }: { league: string; name: stri
           <StartTiles league={league} name={name} lnow={lnow} teams={teams} meId={meId} pre={pre} />
           {!pre && <Rivals league={league} teams={teams} meId={meId} />}
           {/* The sheet itself (B5, BACKLOG 436): its own Every kind of game is then the one, a tap in. */}
-          <button type="button" data-games-every onClick={() => openSports({ kind: "start", target: { kind: "slate", league, leagueName: name } })} className="nd-press mt-3 flex h-11 items-center gap-1 text-[14px] font-semibold text-muted-foreground focus-visible:outline-2 focus-visible:outline-foreground">
+          <button type="button" data-games-every onClick={() => openSports({ kind: "start", target: { kind: "slate", league, leagueName: name } })} className="nd-press mt-3 flex h-11 items-center gap-1 text-body-small font-semibold text-muted-foreground focus-visible:outline-2 focus-visible:outline-foreground">
             Start a game <ChevronRight className="size-4" aria-hidden />
           </button>
           <JoinGameSheet couchId={couch.id} game={joining} onOpenChange={(o) => !o && setJoining(null)} />
@@ -125,7 +125,7 @@ function WithTheCouch({ league, lnow, couchId, onJoin }: { league: string; lnow:
       second={
         <>
           <People faces={g.faces.map((f) => ({ id: f.userId, name: f.name }))} />
-          <small className="min-w-0 truncate text-[13px] text-muted-foreground">{g.faces.length === 1 ? `${g.faces[0].name} alone` : `${g.faces.length} playing${g.underway ? " · under way" : ""}`}</small>
+          <small className="min-w-0 truncate text-detail text-muted-foreground">{g.faces.length === 1 ? `${g.faces[0].name} alone` : `${g.faces.length} playing${g.underway ? " · under way" : ""}`}</small>
         </>
       }
       right={<JoinButton couchId={couchId} g={g} onJoin={onJoin} />}
@@ -133,11 +133,11 @@ function WithTheCouch({ league, lnow, couchId, onJoin }: { league: string; lnow:
   );
   return (
     <section data-games-couch>
-      <SportsLabel aside={shared.length > 0 ? <span className="text-[13px] text-muted-foreground">{`${shared.length} to join`}</span> : null}>With the couch</SportsLabel>
+      <SportsLabel aside={shared.length > 0 ? <span className="text-detail text-muted-foreground">{`${shared.length} to join`}</span> : null}>With the couch</SportsLabel>
       <div data-games-join className="flex flex-col">
         <JoinByMatchup league={league} lnow={lnow} games={shown} row={row} />
         {shown.length < shared.length && (
-          <button type="button" data-games-join-fold onClick={() => setAll(true)} className="nd-press flex min-h-12 items-center gap-1.5 border-t border-border text-left text-[14px] font-semibold focus-visible:outline-2 focus-visible:outline-foreground">
+          <button type="button" data-games-join-fold onClick={() => setAll(true)} className="nd-press flex min-h-12 items-center gap-1.5 border-t border-border text-left text-body-small font-semibold focus-visible:outline-2 focus-visible:outline-foreground">
             {`${shared.length - shown.length} more to join`} <ChevronDown className="size-4" aria-hidden />
           </button>
         )}
@@ -148,7 +148,7 @@ function WithTheCouch({ league, lnow, couchId, onJoin }: { league: string; lnow:
               data-games-alone={solo.length}
               aria-expanded={alone}
               onClick={() => setAlone((a) => !a)}
-              className={`nd-press flex min-h-12 items-center gap-1.5 text-left text-[14px] font-semibold text-muted-foreground focus-visible:outline-2 focus-visible:outline-foreground ${shown.length ? "border-t border-border" : ""}`}
+              className={`nd-press flex min-h-12 items-center gap-1.5 text-left text-body-small font-semibold text-muted-foreground focus-visible:outline-2 focus-visible:outline-foreground ${shown.length ? "border-t border-border" : ""}`}
             >
               {`Playing alone · ${solo.length}`}
               <ChevronDown className={`size-4 transition-transform motion-reduce:transition-none ${alone ? "rotate-180" : ""}`} aria-hidden />
@@ -227,7 +227,7 @@ function StartTiles({ league, name, lnow, teams, meId, pre = false }: { league: 
     <>
       {onNow.length > 0 && (
         <section data-games-on-now>
-          <SportsLabel aside={<span className="text-[13px] font-semibold text-muted-foreground">{`${onNow.length} ${onNow.length === 1 ? "game" : "games"} on`}</span>}>Make one on a live game</SportsLabel>
+          <SportsLabel aside={<span className="text-detail font-semibold text-muted-foreground">{`${onNow.length} ${onNow.length === 1 ? "game" : "games"} on`}</span>}>Make one on a live game</SportsLabel>
           <GameTiles count={onNow.length}>
             {onNow.map((g) => (
               <GameTile key={g.id} data={`on-now-${g.id}`} icon="calls" colors={[g.sides[0]?.color, g.sides[1]?.color]} name={`${g.sides[0]?.short ?? "?"} at ${g.sides[1]?.short ?? "?"}`} line="Make a game on the rest of it" length="On now" onClick={() => openMakeGame({ league, event: g.id })} />
@@ -239,7 +239,7 @@ function StartTiles({ league, name, lnow, teams, meId, pre = false }: { league: 
         <section data-games-next={next.g.id}>
           <SportsLabel
             aside={
-              <span className="flex items-center gap-1.5 text-[13px] font-semibold text-muted-foreground">
+              <span className="flex items-center gap-1.5 text-detail font-semibold text-muted-foreground">
                 <TeamMark abbr={next.g.sides[0].abbreviation ?? next.g.sides[0].short.slice(0, 3)} color={next.g.sides[0].color} size="xs" />
                 <TeamMark abbr={next.g.sides[1].abbreviation ?? next.g.sides[1].short.slice(0, 3)} color={next.g.sides[1].color} size="xs" />
                 {next.g.at ? `${dayOf(next.g.at)}${next.g.tbd ? "" : ` ${clockOf(next.g.at)}`}` : ""}
@@ -249,11 +249,11 @@ function StartTiles({ league, name, lnow, teams, meId, pre = false }: { league: 
             {yourNext ? "Next game" : "A game"}
           </SportsLabel>
           <div className="-mt-1 mb-2 flex items-center justify-between gap-2">
-            <span data-games-next-name className="min-w-0 truncate text-[14px] font-semibold">
+            <span data-games-next-name className="min-w-0 truncate text-body-small font-semibold">
               {next.g.sides[0].short} at {next.g.sides[1].short}
             </span>
             {upcoming.length > 1 && (
-              <button type="button" data-games-change onClick={() => setChoosing(true)} className="nd-press -my-2 flex h-11 flex-none items-center gap-0.5 text-[14px] font-semibold underline underline-offset-[3px] focus-visible:outline-2 focus-visible:outline-foreground">
+              <button type="button" data-games-change onClick={() => setChoosing(true)} className="nd-press -my-2 flex h-11 flex-none items-center gap-0.5 text-body-small font-semibold underline underline-offset-[3px] focus-visible:outline-2 focus-visible:outline-foreground">
                 Change
               </button>
             )}
@@ -264,12 +264,12 @@ function StartTiles({ league, name, lnow, teams, meId, pre = false }: { league: 
       <ChooseGame open={choosing} onOpenChange={setChoosing} games={upcoming} chosen={next?.g.id ?? null} onChoose={(id) => (setPickedId(id), setChoosing(false))} />
       {weekTiles.length > 0 && (
         <section data-games-week>
-          <SportsLabel aside={<span className="text-[13px] font-semibold text-muted-foreground">{`${left} ${left === 1 ? "game" : "games"} to come`}</span>}>This week</SportsLabel>
+          <SportsLabel aside={<span className="text-detail font-semibold text-muted-foreground">{`${left} ${left === 1 ? "game" : "games"} to come`}</span>}>This week</SportsLabel>
           <GameTiles count={weekTiles.length}>{weekTiles}</GameTiles>
         </section>
       )}
       <section data-games-season>
-        <SportsLabel aside={pre && lnow?.back ? <span className="text-[13px] font-semibold text-muted-foreground">{`Starts ${shortDay(lnow.back)}`}</span> : undefined}>{pre ? "The season to come" : "The season"}</SportsLabel>
+        <SportsLabel aside={pre && lnow?.back ? <span className="text-detail font-semibold text-muted-foreground">{`Starts ${shortDay(lnow.back)}`}</span> : undefined}>{pre ? "The season to come" : "The season"}</SportsLabel>
         <GameTiles count={seasonTiles.length}>{seasonTiles}</GameTiles>
       </section>
       {team && <SeasonCallSheet open={calling} onOpenChange={setCalling} league={league} team={{ id: team.id, short: team.short, abbreviation: team.abbreviation, color: team.color }} record={hide ? null : record} left={toGo} />}
@@ -315,7 +315,7 @@ function Rivals({ league, teams, meId }: { league: string; teams: Team[]; meId: 
         })}
       </ul>
       {shown.length < coming.length && (
-        <button type="button" data-games-rivals-all onClick={() => setAll(true)} className="nd-press mt-1 flex h-11 items-center gap-1 text-[14px] font-semibold focus-visible:outline-2 focus-visible:outline-foreground">
+        <button type="button" data-games-rivals-all onClick={() => setAll(true)} className="nd-press mt-1 flex h-11 items-center gap-1 text-body-small font-semibold focus-visible:outline-2 focus-visible:outline-foreground">
           All {coming.length} <ChevronRight className="size-4" aria-hidden />
         </button>
       )}
@@ -342,10 +342,10 @@ function RivalRow({ r, teams, meId, league, game }: { r: Rivalry; teams: Team[];
         <TeamMark abbr={b?.abbreviation ?? b?.short.slice(0, 3)} color={b?.color} size="xs" team={b && teamKeyOf(league, b.id)} />
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-[15px] font-semibold">
+        <span className="block truncate text-row font-semibold">
           {a?.short} at {b?.short}
         </span>
-        <span className="mt-0.5 block truncate text-[13px] text-muted-foreground">{`${people} · ${when}`}</span>
+        <span className="mt-0.5 block truncate text-detail text-muted-foreground">{`${people} · ${when}`}</span>
       </span>
       {game && game.seasonId ? (
         // The couch's rivalry on this meeting: yours to open, or to join by picking a side on its page.
@@ -353,7 +353,7 @@ function RivalRow({ r, teams, meId, league, game }: { r: Rivalry; teams: Team[];
           href={paths.gamePage(game.seasonId, game.leagueId)}
           data-games-rival-open={r.id}
           aria-label={`${game.you?.playing ? "Open" : "Join"} the rivalry on ${a?.short ?? ""} at ${b?.short ?? ""}`}
-          className="nd-press -mr-1 flex h-11 flex-none items-center gap-0.5 rounded-[3px] pl-2 pr-1 text-[14px] font-semibold focus-visible:outline-2 focus-visible:outline-foreground"
+          className="nd-press -mr-1 flex h-11 flex-none items-center gap-0.5 rounded-[3px] pl-2 pr-1 text-body-small font-semibold focus-visible:outline-2 focus-visible:outline-foreground"
         >
           {game.you?.playing ? "Open" : "Join"}
           <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
@@ -364,7 +364,7 @@ function RivalRow({ r, teams, meId, league, game }: { r: Rivalry; teams: Team[];
           data-games-rival-start={r.id}
           aria-label={`Start a game on ${a?.short ?? ""} at ${b?.short ?? ""}`}
           onClick={() => side && openSports(startOn(league, side.id, side.short, { kind: "games", games: [r.id] }))}
-          className="nd-press -mr-1 flex h-11 flex-none items-center gap-0.5 rounded-[3px] pl-2 pr-1 text-[14px] font-semibold focus-visible:outline-2 focus-visible:outline-foreground"
+          className="nd-press -mr-1 flex h-11 flex-none items-center gap-0.5 rounded-[3px] pl-2 pr-1 text-body-small font-semibold focus-visible:outline-2 focus-visible:outline-foreground"
         >
           Start
           <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
@@ -385,7 +385,7 @@ function EveryMeeting({ r, teams, meId, league, left }: { r: Rivalry; teams: Tea
       type="button"
       data-games-meetings={`${mine}-${other}`}
       onClick={() => t && openSports(startOn(league, t.id, t.short, { kind: "meetings", against: other }))}
-      className="nd-press flex min-h-11 w-full items-center gap-1 border-b border-border pl-[68px] text-left text-[14px] font-semibold focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground"
+      className="nd-press flex min-h-11 w-full items-center gap-1 border-b border-border pl-[68px] text-left text-body-small font-semibold focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground"
     >
       <span className="min-w-0 truncate">{`Every ${t?.short ?? ""}–${o?.short ?? ""} game · ${left} left`}</span>
       <ChevronRight className="size-4 flex-none text-muted-foreground" aria-hidden />
@@ -411,8 +411,8 @@ function YourTeam({ league, teams, meId }: { league: string; teams: Team[]; meId
           >
             <TeamMark abbr={t.abbreviation ?? t.short.slice(0, 3)} color={t.color} size="sm" team={teamKeyOf(league, t.id)} />
             <span className="min-w-0 flex-1">
-              <span className="block truncate text-[16px] font-semibold">{`Every ${t.short} game`}</span>
-              <span className="mt-[3px] block truncate text-[13px] text-muted-foreground">The rest of the season · Pick&rsquo;em on its games, or a draft of its players</span>
+              <span className="block truncate text-body font-semibold">{`Every ${t.short} game`}</span>
+              <span className="mt-[3px] block truncate text-detail text-muted-foreground">The rest of the season · Pick&rsquo;em on its games, or a draft of its players</span>
             </span>
             <ChevronRight className="size-4 flex-none text-muted-foreground" aria-hidden />
           </button>
@@ -446,10 +446,10 @@ function ChooseGame({ open, onOpenChange, games, chosen, onChoose }: { open: boo
                     <TeamMark abbr={g.sides[0].abbreviation ?? g.sides[0].short.slice(0, 3)} color={g.sides[0].color} size="xs" />
                     <TeamMark abbr={g.sides[1].abbreviation ?? g.sides[1].short.slice(0, 3)} color={g.sides[1].color} size="xs" />
                   </span>
-                  <span className={`min-w-0 flex-1 truncate text-[15px] ${g.id === chosen ? "font-bold" : "font-semibold"}`}>
+                  <span className={`min-w-0 flex-1 truncate text-row ${g.id === chosen ? "font-bold" : "font-semibold"}`}>
                     {g.sides[0].short} at {g.sides[1].short}
                   </span>
-                  <span className="flex-none text-[13px] text-muted-foreground">{g.tbd ? "TBD" : clockOf(g.at!)}</span>
+                  <span className="flex-none text-detail text-muted-foreground">{g.tbd ? "TBD" : clockOf(g.at!)}</span>
                   {g.id === chosen && <Check className="size-4 flex-none" aria-hidden />}
                 </button>
               ))}

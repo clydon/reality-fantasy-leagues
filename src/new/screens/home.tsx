@@ -181,7 +181,7 @@ function HomeSkeleton() {
   return (
     <div aria-busy className="px-4 pt-2">
       {/* Said, not only drawn: a slow first read (a cold start) reads as loading, never as an empty hub. */}
-      <p role="status" data-home-loading className="flex h-11 items-center gap-2.5 text-[14px] font-semibold text-muted-foreground">
+      <p role="status" data-home-loading className="flex h-11 items-center gap-2.5 text-body-small font-semibold text-muted-foreground">
         <span className="size-4 flex-none animate-spin rounded-full border-2 border-border border-t-foreground motion-reduce:animate-none" aria-hidden />
         Loading your couch…
       </p>

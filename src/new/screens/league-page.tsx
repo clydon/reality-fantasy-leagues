@@ -144,7 +144,7 @@ export function LeagueFrame({ league, children }: { league: string; children: Re
           <button
             type="button"
             onClick={() => nav.back(paths.home, undefined, undefined, (p) => p.startsWith(`/league/${league}/`))}
-            className="flex h-11 items-center gap-0.5 rounded-[3px] pl-1 pr-2.5 text-[15px] font-semibold focus-visible:outline-2 focus-visible:outline-foreground"
+            className="flex h-11 items-center gap-0.5 rounded-[3px] pl-1 pr-2.5 text-row font-semibold focus-visible:outline-2 focus-visible:outline-foreground"
           >
             <ChevronLeft className="size-5" aria-hidden />
             Home
@@ -214,7 +214,7 @@ function LeagueTabBar({ league, current }: { league: string; current: LeagueTab 
               </span>
             )}
             {t === "chat" && !on && unread > 0 && (
-              <span data-room-badge className="absolute left-[calc(50%+5px)] top-[7px] grid h-[18px] min-w-[18px] place-items-center rounded-[9px] bg-live px-[5px] text-[11px] font-extrabold text-live-foreground">
+              <span data-room-badge className="absolute left-[calc(50%+5px)] top-[7px] grid h-[18px] min-w-[18px] place-items-center rounded-[9px] bg-live px-[5px] text-badge font-extrabold text-live-foreground">
                 {unread}
               </span>
             )}
@@ -382,14 +382,14 @@ export function MoveStrip({ league }: { league: string }) {
         onClick={() => nav.push(m.href)}
         className="nd-press flex min-h-[58px] w-full items-stretch overflow-hidden rounded-[3px] bg-plate text-left text-plate-foreground shadow-plate focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground"
       >
-        <span className="type-caption -mr-[13px] flex flex-none items-center whitespace-nowrap bg-chyron py-0 pl-[11px] pr-[22px] text-[15px] tracking-[0.04em] text-chyron-foreground [clip-path:polygon(0_0,100%_0,calc(100%_-_13px)_100%,0_100%)]">
+        <span className="type-caption -mr-[13px] flex flex-none items-center whitespace-nowrap bg-chyron py-0 pl-[11px] pr-[22px] text-row tracking-[0.04em] text-chyron-foreground [clip-path:polygon(0_0,100%_0,calc(100%_-_13px)_100%,0_100%)]">
           Your move
         </span>
         <span className="flex min-w-0 flex-1 flex-col justify-center gap-[3px] py-2 pl-5 pr-1">
           {/* The move on its own ("Fill in your sheet"), its count on the small line with the game ("Predictions · Game 12 · 1
               question"): a count after the move broke the line wherever it wrapped (BACKLOG 254 j). */}
-          <b className="line-clamp-2 text-[16px] font-bold leading-tight [text-wrap:balance]">{m.text.replace(/ \(([^)]+)\)$/, "")}</b>
-          <small className="truncate text-[14px] leading-tight text-plate-muted">
+          <b className="line-clamp-2 text-body font-bold leading-tight [text-wrap:balance]">{m.text.replace(/ \(([^)]+)\)$/, "")}</b>
+          <small className="truncate text-body-small leading-tight text-plate-muted">
             {/* The count first: a truncation then cuts the game's name, never how much there is to do. */}
             {[/ \(([^)]+)\)$/.exec(m.text)?.[1], m.leagueName, moves.length > 1 ? `+${moves.length - 1} more` : null].filter(Boolean).join(" · ")}
           </small>

@@ -179,7 +179,7 @@ export function LeagueChat({ league, name, lnow }: { league: string; name: strin
   if (!couch && home) {
     return (
       <div data-league-chat-solo className="pt-6">
-        <p className="text-[15px] leading-snug">Chat is for a couch: your friends talking about {name}.</p>
+        <p className="text-row leading-snug">Chat is for a couch: your friends talking about {name}.</p>
         <p className="mt-1 flex gap-4">
           <button type="button" onClick={() => openCouchSheet({ kind: "new" })} className="nd-press inline-flex h-11 items-center font-semibold underline underline-offset-[3px] focus-visible:outline-2 focus-visible:outline-foreground">
             Start a couch
@@ -255,7 +255,7 @@ export function LeagueChat({ league, name, lnow }: { league: string; name: strin
                 data-thread={e ?? "all"}
                 aria-pressed={on}
                 onClick={() => pick(e)}
-                className={`nd-press flex h-11 flex-none items-center gap-1.5 rounded-[4px] px-3 text-[14px] font-semibold outline-1 -outline-offset-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground ${on ? "bg-foreground text-background outline-foreground" : "text-muted-foreground outline-edge"}`}
+                className={`nd-press flex h-11 flex-none items-center gap-1.5 rounded-[4px] px-3 text-body-small font-semibold outline-1 -outline-offset-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground ${on ? "bg-foreground text-background outline-foreground" : "text-muted-foreground outline-edge"}`}
               >
                 {live && <i className="size-[7px] flex-none rounded-full bg-live" aria-hidden />}
                 {e ? t?.name : "All"}
@@ -265,7 +265,7 @@ export function LeagueChat({ league, name, lnow }: { league: string; name: strin
             );
           })}
           {rest.length > 0 && (
-            <button type="button" data-threads-more onClick={() => setMore3(true)} className="nd-press flex h-11 flex-none items-center rounded-[4px] px-3 text-[14px] font-semibold text-muted-foreground outline-1 -outline-offset-1 outline-edge focus-visible:outline-2 focus-visible:outline-foreground">
+            <button type="button" data-threads-more onClick={() => setMore3(true)} className="nd-press flex h-11 flex-none items-center rounded-[4px] px-3 text-body-small font-semibold text-muted-foreground outline-1 -outline-offset-1 outline-edge focus-visible:outline-2 focus-visible:outline-foreground">
               +{rest.length}
             </button>
           )}
@@ -283,13 +283,13 @@ export function LeagueChat({ league, name, lnow }: { league: string; name: strin
       {messages.length === 0 && (
         <div data-league-chat-empty className="py-14 text-center">
           <p className="type-caption text-[22px]">No messages yet</p>
-          <p className="mt-1.5 text-[15px] text-muted-foreground">{picked ? `Say something about ${picked.name}.` : `Say something to the couch about ${name}.`}</p>
+          <p className="mt-1.5 text-row text-muted-foreground">{picked ? `Say something about ${picked.name}.` : `Say something to the couch about ${name}.`}</p>
         </div>
       )}
       {itemsOf(messages, held).map((item, i, items) => {
         if (item.kind === "day") {
           return (
-            <div key={item.key} data-day role="separator" className="mb-1.5 mt-4 flex items-center gap-2.5 text-[13px] text-muted-foreground before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border">
+            <div key={item.key} data-day role="separator" className="mb-1.5 mt-4 flex items-center gap-2.5 text-detail text-muted-foreground before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border">
               {item.label}
             </div>
           );
@@ -299,15 +299,15 @@ export function LeagueChat({ league, name, lnow }: { league: string; name: strin
           const label = t?.name ?? item.lines[0].eventName ?? "a game";
           const n = item.lines.length;
           return (
-            <div key={item.key} data-room-fold={item.event} className="mt-2 flex items-center gap-2 rounded-[4px] border border-dashed border-input py-1.5 pl-3 pr-1.5 text-[13px] text-muted-foreground">
+            <div key={item.key} data-room-fold={item.event} className="mt-2 flex items-center gap-2 rounded-[4px] border border-dashed border-input py-1.5 pl-3 pr-1.5 text-detail text-muted-foreground">
               <Eye className="size-4 flex-none" aria-hidden />
               <span className="min-w-0 flex-1">
-                <b className="block text-[14px] font-semibold leading-tight text-foreground">
+                <b className="block text-body-small font-semibold leading-tight text-foreground">
                   {n} {n === 1 ? "message" : "messages"} in {label} since it started
                 </b>
                 <span className="mt-0.5 block truncate">From {names([...new Set(item.lines.map((l) => l.name))])}</span>
               </span>
-              <button type="button" data-room-fold-show onClick={() => showScore(item.event, league)} className="nd-press flex h-11 flex-none items-center rounded-[4px] px-3 text-[14px] font-semibold text-foreground outline-1 -outline-offset-1 outline-edge focus-visible:outline-2 focus-visible:outline-foreground">
+              <button type="button" data-room-fold-show onClick={() => showScore(item.event, league)} className="nd-press flex h-11 flex-none items-center rounded-[4px] px-3 text-body-small font-semibold text-foreground outline-1 -outline-offset-1 outline-edge focus-visible:outline-2 focus-visible:outline-foreground">
                 Show the score
               </button>
             </div>
@@ -340,7 +340,7 @@ export function LeagueChat({ league, name, lnow }: { league: string; name: strin
           above={
             picked ? null : about ? (
               <div data-about={about.event} className="mb-2 flex items-center">
-                <span className="flex h-8 items-center gap-1 rounded-[4px] pl-2.5 text-[13px] font-semibold outline-1 -outline-offset-1 outline-edge">
+                <span className="flex h-8 items-center gap-1 rounded-[4px] pl-2.5 text-detail font-semibold outline-1 -outline-offset-1 outline-edge">
                   About {about.name}
                   <button type="button" data-about-drop aria-label={`Post to the room, not about ${about.name}`} onClick={() => setDropped(about.event)} className="nd-press -my-1.5 grid size-11 place-items-center focus-visible:outline-2 focus-visible:outline-foreground">
                     <X className="size-4" aria-hidden />
@@ -349,7 +349,7 @@ export function LeagueChat({ league, name, lnow }: { league: string; name: strin
               </div>
             ) : liveCouch ? (
               <div className="mb-1 flex">
-                <button type="button" data-about-add onClick={() => setDropped(null)} className="nd-press -ml-1 flex h-11 items-center gap-1 px-1 text-[13px] font-semibold text-muted-foreground focus-visible:outline-2 focus-visible:outline-foreground">
+                <button type="button" data-about-add onClick={() => setDropped(null)} className="nd-press -ml-1 flex h-11 items-center gap-1 px-1 text-detail font-semibold text-muted-foreground focus-visible:outline-2 focus-visible:outline-foreground">
                   <Plus className="size-4" aria-hidden /> About {liveCouch.name}
                 </button>
               </div>
@@ -378,7 +378,7 @@ export function LeagueChat({ league, name, lnow }: { league: string; name: strin
         <ul className="flex flex-col pb-2">
           {rest.map((t) => (
             <li key={t.event}>
-              <button type="button" data-thread-row={t.event} onClick={() => pick(t.event)} className="nd-press flex min-h-12 w-full items-center gap-2 border-b border-border text-left text-[15px] font-semibold">
+              <button type="button" data-thread-row={t.event} onClick={() => pick(t.event)} className="nd-press flex min-h-12 w-full items-center gap-2 border-b border-border text-left text-row font-semibold">
                 {t.live && !hiddenGame(t.event) && <i className="size-[7px] rounded-full bg-live" aria-hidden />}
                 {t.name}
               </button>

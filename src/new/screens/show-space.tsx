@@ -450,7 +450,7 @@ function CouchLine({ show }: { show: ShowData }) {
 /** The couch line's own words (and, without the numbered line under it, its faces). */
 function CouchText({ show, faces, watchers, games }: { show: ShowData; faces: ShowData["people"]; watchers: ShowData["people"]; games: number }) {
   return (
-    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 px-2 pt-2.5 text-[13px] font-semibold" data-couch-line>
+    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 px-2 pt-2.5 text-detail font-semibold" data-couch-line>
       {faces && faces.length > 0 && (
         <span className="flex">
           {faces.slice(0, 6).map((p, i) => (
@@ -470,12 +470,12 @@ function CouchText({ show, faces, watchers, games }: { show: ShowData; faces: Sh
               : (show.couch?.name ?? "Your couch")
             : `${show.couch?.name ?? "Your couch"} · ${games} ${games === 1 ? "game" : "games"}`}
       {show.streaming && (
-        <span data-streaming className="type-caption rounded-[2px] px-[7px] py-[2px] text-[11px] tracking-[0.05em] outline-1 -outline-offset-1 outline-dashed outline-white/60">
+        <span data-streaming className="type-caption rounded-[2px] px-[7px] py-[2px] text-badge tracking-[0.05em] outline-1 -outline-offset-1 outline-dashed outline-white/60">
           Streaming
         </span>
       )}
       {!show.ready && (
-        <span data-not-a-game className="type-caption rounded-[2px] px-[7px] py-[2px] text-[11px] tracking-[0.05em] outline-1 -outline-offset-1 outline-dashed outline-white/60">
+        <span data-not-a-game className="type-caption rounded-[2px] px-[7px] py-[2px] text-badge tracking-[0.05em] outline-1 -outline-offset-1 outline-dashed outline-white/60">
           Not a game yet
         </span>
       )}
@@ -520,12 +520,12 @@ function WhereLine({ known, quiet, pace, couchId, seasonId }: { known: Where[]; 
         ))}
         {all.length > shown.length && (
           <span className="flex w-6 flex-col items-center gap-1">
-            <span className="type-num grid size-6 place-items-center rounded-[3px] bg-white/15 text-[11px]">+{all.length - shown.length}</span>
+            <span className="type-num grid size-6 place-items-center rounded-[3px] bg-white/15 text-badge">+{all.length - shown.length}</span>
           </span>
         )}
       </span>
       <span className="min-w-0 flex-1">
-        <b className="block truncate text-[14px] font-semibold">{top}</b>
+        <b className="block truncate text-body-small font-semibold">{top}</b>
         {under && <small className="block truncate text-[12.5px] text-white/85">{under}</small>}
       </span>
       <ChevronRight className="size-5 flex-none text-white/85" aria-hidden />
@@ -753,7 +753,7 @@ function TabError() {
   return (
     <div role="alert" data-tab-error className="px-4 pt-8">
       <b className="type-caption block text-[24px]">Couldn&rsquo;t load this show</b>
-      <p className="mt-2 text-[15px] leading-snug text-muted-foreground">Check your connection, then try again.</p>
+      <p className="mt-2 text-row leading-snug text-muted-foreground">Check your connection, then try again.</p>
       <button
         type="button"
         disabled={busy}

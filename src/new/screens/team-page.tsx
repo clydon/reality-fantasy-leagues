@@ -71,11 +71,11 @@ export function TeamPageScreen({ league, team, against }: { league: string; team
             <div className="mt-6 h-28 animate-pulse rounded-[4px] bg-card" />
           </div>
         ) : !s ? (
-          <div data-team-page-failed className="mt-10 text-[15px] text-muted-foreground">
+          <div data-team-page-failed className="mt-10 text-row text-muted-foreground">
             {sched.error ? (
               <>
                 <p>Their season didn’t load.</p>
-                <button type="button" onClick={() => void sched.refetch()} className="nd-press mt-2 inline-flex h-11 items-center rounded-[3px] px-3.5 text-[14px] font-semibold text-foreground outline-1 -outline-offset-1 outline-edge">
+                <button type="button" onClick={() => void sched.refetch()} className="nd-press mt-2 inline-flex h-11 items-center rounded-[3px] px-3.5 text-body-small font-semibold text-foreground outline-1 -outline-offset-1 outline-edge">
                   Try again
                 </button>
               </>
@@ -101,7 +101,7 @@ function TeamBar({ league, team, s, onBack }: { league: string; team: string; s:
   const f = useTeamFollow(league, team, s && { short: s.team.short, leagueName: s.leagueName });
   return (
     <header data-team-bar className="dark sticky top-[var(--nd-top,0px)] z-20 flex h-[calc(56px+env(safe-area-inset-top,0px))] items-center gap-1.5 bg-[linear-gradient(135deg,#1a2030,#080a10)] px-2 pt-[env(safe-area-inset-top,0px)] text-foreground">
-      <button type="button" data-team-back onClick={onBack} className="flex h-11 items-center gap-0.5 rounded-[3px] pl-1 pr-2.5 text-[15px] font-semibold focus-visible:outline-2 focus-visible:outline-foreground">
+      <button type="button" data-team-back onClick={onBack} className="flex h-11 items-center gap-0.5 rounded-[3px] pl-1 pr-2.5 text-row font-semibold focus-visible:outline-2 focus-visible:outline-foreground">
         <ChevronLeft className="size-5" aria-hidden />
         Back
       </button>
@@ -127,7 +127,7 @@ export function TeamSchedulePane({ league, team, against, onAll }: { league: str
   return (
     <div data-team-schedule={team}>
       <div className="mt-3 flex items-center">
-        <button type="button" data-schedule-all onClick={onAll} className="nd-press -ml-1 flex h-11 items-center gap-0.5 rounded-[3px] px-1 text-[14px] font-semibold">
+        <button type="button" data-schedule-all onClick={onAll} className="nd-press -ml-1 flex h-11 items-center gap-0.5 rounded-[3px] px-1 text-body-small font-semibold">
           <ChevronLeft className="size-4" aria-hidden />
           Every team
         </button>
@@ -142,7 +142,7 @@ export function TeamSchedulePane({ league, team, against, onAll }: { league: str
           <div className="mt-2 h-[60px] animate-pulse rounded-[2px] bg-card" />
         </div>
       ) : !s ? (
-        <p className="mt-6 text-[15px] text-muted-foreground">{sched.error ? "Their season didn’t load." : "No such team here."}</p>
+        <p className="mt-6 text-row text-muted-foreground">{sched.error ? "Their season didn’t load." : "No such team here."}</p>
       ) : (
         <TeamPageBody league={league} team={team} s={s} against={against} pane />
       )}
@@ -265,11 +265,11 @@ function TeamPageBody({ league, team, s, against: firstAgainst, pane = false }: 
   const heldSeason = known && playedAny && !told;
   const season = (
     <section data-team-season className={heldSeason ? "mt-6" : undefined}>
-        {!heldSeason && <SportsLabel aside={told && record ? <span className="type-num text-[14px] font-bold">{[record, streak].filter(Boolean).join(" · ")}</span> : null}>The season</SportsLabel>}
+        {!heldSeason && <SportsLabel aside={told && record ? <span className="type-num text-body-small font-bold">{[record, streak].filter(Boolean).join(" · ")}</span> : null}>The season</SportsLabel>}
         {!known ? (
           <div className="h-24 animate-pulse rounded-[4px] bg-card" />
         ) : !playedAny ? (
-          <p data-season-ahead className="text-[14px] text-muted-foreground">
+          <p data-season-ahead className="text-body-small text-muted-foreground">
             {(() => {
               const first = games.find((g) => !g.calledOff && g.at);
               const n = games.filter((g) => !g.calledOff && g.stage !== "post").length;
@@ -282,14 +282,14 @@ function TeamPageBody({ league, team, s, against: firstAgainst, pane = false }: 
           <div data-season-hidden>
             <span aria-hidden className="held-hatch block h-16 rounded-[4px]" />
             <div className="mt-2 flex items-center justify-between gap-3">
-              <p className="min-w-0 text-[14px] text-muted-foreground">
+              <p className="min-w-0 text-body-small text-muted-foreground">
                 {strip.filter((i) => i.kind === "game" && i.result).length || "No"} games played. Results are hidden.
               </p>
               <button
                 type="button"
                 data-show-season
                 onClick={() => showScore(seasonKey(league, team))}
-                className="nd-press inline-flex h-11 flex-none items-center rounded-[3px] px-3.5 text-[14px] font-semibold outline-1 -outline-offset-1 outline-edge focus-visible:outline-2 focus-visible:outline-foreground"
+                className="nd-press inline-flex h-11 flex-none items-center rounded-[3px] px-3.5 text-body-small font-semibold outline-1 -outline-offset-1 outline-edge focus-visible:outline-2 focus-visible:outline-foreground"
               >
                 Show the season
               </button>
@@ -320,7 +320,7 @@ function TeamPageBody({ league, team, s, against: firstAgainst, pane = false }: 
           ) : (
             <>
           <FollowFaces who={f.followers} />
-          <span className="min-w-0 flex-1 text-[13px] leading-snug text-muted-foreground">
+          <span className="min-w-0 flex-1 text-detail leading-snug text-muted-foreground">
             {/* Short when it's only you: the bar's Following already says it (the critique); the line names the others. */}
             {followLine && (
               <span data-team-follow-line className={isMine ? "font-semibold text-foreground" : undefined}>
@@ -332,7 +332,7 @@ function TeamPageBody({ league, team, s, against: firstAgainst, pane = false }: 
                 type="button"
                 data-make-my-team
                 onClick={() => void makeMine()}
-                className="nd-press -my-1 flex min-h-11 items-center text-[13px] font-bold text-foreground underline underline-offset-[3px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground"
+                className="nd-press -my-1 flex min-h-11 items-center text-detail font-bold text-foreground underline underline-offset-[3px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground"
               >
                 Make the {s.team.short} your team
               </button>
@@ -372,7 +372,7 @@ function TeamPageBody({ league, team, s, against: firstAgainst, pane = false }: 
       {live || next ? (
         <TeamPlay league={league} s={s} live={live} next={next} left={left} onStart={onStart} onReady={playDone} />
       ) : (
-        <p data-team-over className="mt-5 text-[14px] text-muted-foreground">
+        <p data-team-over className="mt-5 text-body-small text-muted-foreground">
           {lastGame?.at ? `Season over · their last game ${weekday(lastGame.at)}, ${shortDate(lastGame.at)}` : "No games listed for them yet."}
         </p>
       )}
@@ -499,7 +499,7 @@ function TeamPlay({ league, s, live, next, left, onStart, onReady }: { league: s
             <MatchupRows data="team-next" items={[teamGameMatchup(league, team, next, nextWho.picks)]} onOpen={open} />
           ) : (
             // A game whose opponent isn't set yet (a playoff to be decided): its day, and nothing to open.
-            <p className="text-[14px] text-muted-foreground">{next.at ? `${dayOf(next.at)} · opponent to be decided` : "Opponent to be decided"}</p>
+            <p className="text-body-small text-muted-foreground">{next.at ? `${dayOf(next.at)} · opponent to be decided` : "Opponent to be decided"}</p>
           )}
         </div>
       )}
@@ -516,7 +516,7 @@ function TeamPlay({ league, s, live, next, left, onStart, onReady }: { league: s
                 x.you.playing && x.you.pick && shortOf(x.you.pick) ? (
                   <span className="mt-0.5 flex items-center gap-1.5 text-[13.5px] font-semibold">
                     <TeamMark abbr={shortOf(x.you.pick)!.slice(0, 3)} color={x.you.pick === s.team.id ? s.team.color : next?.opponent?.color} size="xs" team={teamKeyOf(league, x.you.pick)} />
-                    <span className="type-caption text-[11px] tracking-[0.08em]">Your pick</span>
+                    <span className="type-caption text-badge tracking-[0.08em]">Your pick</span>
                     <span className="truncate">{shortOf(x.you.pick)}</span>
                   </span>
                 ) : undefined
@@ -599,7 +599,7 @@ function SeasonStrip({ items, streak, daily, liveId }: { items: StripItem[]; str
         ) : null,
       )}
       {months.map((m) => (
-        <span key={m.label + m.x} aria-hidden className="absolute bottom-0 -translate-x-1/2 text-[11px] font-semibold text-muted-foreground" style={{ left: pct(Math.min(Math.max(m.x, 12), W - 12)) }}>
+        <span key={m.label + m.x} aria-hidden className="absolute bottom-0 -translate-x-1/2 text-badge font-semibold text-muted-foreground" style={{ left: pct(Math.min(Math.max(m.x, 12), W - 12)) }}>
           {m.label}
         </span>
       ))}
@@ -706,7 +706,7 @@ function Schedule(props: {
             onClick={() => setOpenMonths((o) => new Set(o.has(k) ? [...o].filter((x) => x !== k) : [...o, k]))}
             className="nd-press flex min-h-[52px] w-full items-center gap-3 border-b border-border text-left"
           >
-            <span className="type-caption flex-1 text-[15px] tracking-[0.04em]">
+            <span className="type-caption flex-1 text-row tracking-[0.04em]">
               {monthName(k)} <span className="font-normal text-muted-foreground">· {n}</span>
             </span>
             <ChevronDown className={`size-4 text-muted-foreground transition-transform ${open ? "rotate-180" : ""}`} aria-hidden />
@@ -722,7 +722,7 @@ function Schedule(props: {
             it.kind === "bye" ? (
               <div key={`bye-${it.label}`} data-sched-bye className="flex h-11 items-center gap-3 border-b border-border">
                 <span className="w-14 flex-none text-[12px] font-semibold text-muted-foreground">{it.label}</span>
-                <span className="text-[14px] text-muted-foreground">Bye</span>
+                <span className="text-body-small text-muted-foreground">Bye</span>
               </div>
             ) : (
               <div key={it.g.id}>
@@ -736,7 +736,7 @@ function Schedule(props: {
                       type="button"
                       data-series-row={run.games.join(",")}
                       onClick={() => openSports({ kind: "series", league, team: props.team, games: run.games })}
-                      className="nd-press flex min-h-11 w-full items-center gap-2 text-left text-[13px] font-semibold text-muted-foreground"
+                      className="nd-press flex min-h-11 w-full items-center gap-2 text-left text-detail font-semibold text-muted-foreground"
                     >
                       <i aria-hidden className="h-[4px] w-6 flex-none rounded-full" style={{ background: teamBg(it.g.opponent?.color) }} />
                       <span className="min-w-0 flex-1 truncate">
@@ -780,7 +780,7 @@ function Schedule(props: {
                   aria-pressed={view === v}
                   data-sched-view={v}
                   onClick={() => setView(v)}
-                  className={`nd-press px-3.5 text-[13px] font-semibold ${view === v ? "bg-secondary text-foreground shadow-[inset_0_0_0_1px_var(--foreground)]" : "text-muted-foreground"}`}
+                  className={`nd-press px-3.5 text-detail font-semibold ${view === v ? "bg-secondary text-foreground shadow-[inset_0_0_0_1px_var(--foreground)]" : "text-muted-foreground"}`}
                 >
                   {v === "list" ? "List" : "Month"}
                 </button>
@@ -824,7 +824,7 @@ function Schedule(props: {
           {before.length > 0 && (
             <>
               <button type="button" data-sched-earlier aria-expanded={earlier} onClick={() => setEarlier(!earlier)} className="nd-press mt-2 flex min-h-[52px] w-full items-center gap-3 border-b border-border text-left">
-                <span className="flex-1 text-[15px] font-semibold">
+                <span className="flex-1 text-row font-semibold">
                   Earlier <span className="font-normal text-muted-foreground">· {span} · {earlierCount} {earlierCount === 1 ? "game" : "games"}</span>
                 </span>
                 <ChevronDown className={`size-4 text-muted-foreground transition-transform ${earlier ? "rotate-180" : ""}`} aria-hidden />
@@ -833,7 +833,7 @@ function Schedule(props: {
             </>
           )}
           {after.map((k, i) => monthBlock(k, daily && !against && i >= 2 && months.get(k)!.length > 0))}
-          {!items.length && against && <p className="mt-3 text-[14px] text-muted-foreground">No games against them this season.</p>}
+          {!items.length && against && <p className="mt-3 text-body-small text-muted-foreground">No games against them this season.</p>}
         </>
       )}
     </section>
@@ -844,7 +844,7 @@ function Chip({ on, onClick, data, children }: { on: boolean; onClick: () => voi
   return (
     // A 36 px chip in a 44 px target.
     <button type="button" aria-pressed={on} data-against-chip={data} onClick={onClick} className="nd-press flex h-11 flex-none items-center focus-visible:outline-none [&:focus-visible>span]:shadow-[0_0_0_2px_var(--background),0_0_0_4px_var(--foreground)]">
-      <span className={`inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-[4px] px-3 text-[14px] font-semibold ${on ? "chosen" : "outline-1 -outline-offset-1 outline-edge"}`}>{children}</span>
+      <span className={`inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-[4px] px-3 text-body-small font-semibold ${on ? "chosen" : "outline-1 -outline-offset-1 outline-edge"}`}>{children}</span>
     </button>
   );
 }
@@ -857,7 +857,7 @@ function RunLine({ run, now, games, canStart, onStart }: { run: Run; now: number
   });
   const Icon = run.home ? House : Plane;
   return (
-    <div data-sched-run={run.home ? "home" : "away"} className="mt-2 flex min-h-10 items-center gap-2 text-[13px] font-semibold text-muted-foreground">
+    <div data-sched-run={run.home ? "home" : "away"} className="mt-2 flex min-h-10 items-center gap-2 text-detail font-semibold text-muted-foreground">
       <Icon className="size-[15px] flex-none" aria-hidden />
       <span className="min-w-0 flex-1 py-1 leading-snug">
         {run.home ? "Homestand" : "Road trip"} · {run.games.length} games · {shortDate(run.from)}–{eastMonth(run.from) === eastMonth(run.to) ? Number(eastDay(run.to).slice(8, 10)) : shortDate(run.to)}
@@ -907,23 +907,23 @@ function SchedRow({
   // above it does; never a game being watched as if live).
   const open = !recorded && (sc.open || (told && !live));
   const status = g.calledOff ? (
-    <span className="text-[13px] font-semibold text-muted-foreground">Postponed</span>
+    <span className="text-detail font-semibold text-muted-foreground">Postponed</span>
   ) : !sc.started ? (
-    <span className="type-num text-[14px] font-bold">{g.at ? timeOf(g.at, g.tbd) : "TBD"}</span>
+    <span className="type-num text-body-small font-bold">{g.at ? timeOf(g.at, g.tbd) : "TBD"}</span>
   ) : !open ? (
-    <span className="text-[13px] font-semibold text-muted-foreground">{live ? "Started" : "Played"}</span>
+    <span className="text-detail font-semibold text-muted-foreground">{live ? "Started" : "Played"}</span>
   ) : live ? (
     <>
       <span className="flex items-center gap-1 text-[12px] font-extrabold text-live">
         <i aria-hidden className="size-1.5 rounded-full bg-live" />
         Live
       </span>
-      {g.score && <span className="type-num text-[15px] font-bold">{g.score[0]}–{g.score[1]}</span>}
+      {g.score && <span className="type-num text-row font-bold">{g.score[0]}–{g.score[1]}</span>}
     </>
   ) : (
     <>
-      <span className={`text-[13px] font-extrabold ${g.result === "W" ? "text-(--nd-good)" : "text-muted-foreground"}`}>{g.result ?? "Final"}</span>
-      {g.score && <span className="type-num text-[15px] font-bold">{g.score[0]}–{g.score[1]}</span>}
+      <span className={`text-detail font-extrabold ${g.result === "W" ? "text-(--nd-good)" : "text-muted-foreground"}`}>{g.result ?? "Final"}</span>
+      {g.score && <span className="type-num text-row font-bold">{g.score[0]}–{g.score[1]}</span>}
     </>
   );
   const later = place && place.i > 1;
@@ -943,12 +943,12 @@ function SchedRow({
       >
         {week ? (
           <span data-sched-week={week} className="flex w-[64px] flex-none flex-col justify-center gap-0.5">
-            <span className="type-caption text-[14px] tracking-[0.03em]">{week}</span>
+            <span className="type-caption text-body-small tracking-[0.03em]">{week}</span>
             <span className={`text-[12px] ${g.at && dayOf(g.at) === "Today" ? "font-bold text-foreground" : "text-muted-foreground"}`}>{g.at ? (dayOf(g.at) === "Today" ? "Today" : `${weekday(g.at)} ${shortDate(g.at)}`) : "TBD"}</span>
           </span>
         ) : (
           <span className="flex w-[50px] flex-none flex-col justify-center gap-0.5">
-            <span className={`text-[13px] font-bold ${g.at && dayOf(g.at) === "Today" ? "text-foreground" : ""}`}>{g.at ? (dayOf(g.at) === "Today" ? "Today" : weekday(g.at)) : "TBD"}</span>
+            <span className={`text-detail font-bold ${g.at && dayOf(g.at) === "Today" ? "text-foreground" : ""}`}>{g.at ? (dayOf(g.at) === "Today" ? "Today" : weekday(g.at)) : "TBD"}</span>
             <span className="text-[12px] text-muted-foreground">{g.at ? shortDate(g.at) : ""}</span>
           </span>
         )}
@@ -956,7 +956,7 @@ function SchedRow({
           {later ? <i aria-hidden className="absolute -top-px bottom-1/2 left-[14px] w-px bg-muted-foreground/50" /> : <TeamMark abbr={g.opponent?.abbreviation ?? g.opponent?.short.slice(0, 3)} color={g.opponent?.color} size="sm" team={g.opponent && teamKeyOf(league, g.opponent.id)} />}
         </span>
         <span className="flex min-w-0 flex-1 flex-col justify-center py-1.5">
-          <span className={`truncate text-[16px] font-semibold ${later ? "text-muted-foreground" : ""}`}>{later ? `Game ${place.i} of ${place.n}` : versus(g)}</span>
+          <span className={`truncate text-body font-semibold ${later ? "text-muted-foreground" : ""}`}>{later ? `Game ${place.i} of ${place.n}` : versus(g)}</span>
           {extra && (
             <span className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[12.5px] text-muted-foreground">
               {!later && rivals.length > 0 && (
@@ -984,7 +984,7 @@ function SchedRow({
         <NavLink
           href={`${paths.league(league, "chat")}?thread=${encodeURIComponent(g.id)}`}
           data-row-thread={g.id}
-          className="nd-press -mt-2 ml-[60px] inline-flex h-11 items-center gap-1.5 px-1 text-[13px] font-semibold text-muted-foreground focus-visible:outline-2 focus-visible:outline-foreground"
+          className="nd-press -mt-2 ml-[60px] inline-flex h-11 items-center gap-1.5 px-1 text-detail font-semibold text-muted-foreground focus-visible:outline-2 focus-visible:outline-foreground"
         >
           <MessageCircle className="size-4" aria-hidden />
           {talk} {talk === 1 ? "message" : "messages"}
@@ -1022,7 +1022,7 @@ function MonthView({ games, series, league, focus, now, told, recorded, onGame, 
           <ChevronLeft className="size-5" aria-hidden />
         </button>
         <span className="text-center">
-          <span className="type-caption block text-[16px] tracking-[0.04em]">
+          <span className="type-caption block text-body tracking-[0.04em]">
             {monthName(m)} {y}
           </span>
           <span className="block text-[12px] text-muted-foreground">Filled: home · Outlined: away</span>
@@ -1031,7 +1031,7 @@ function MonthView({ games, series, league, focus, now, told, recorded, onGame, 
           <ChevronRight className="size-5" aria-hidden />
         </button>
       </div>
-      <div className="mt-1 grid grid-cols-7 gap-1 text-center text-[11px] font-semibold text-muted-foreground">
+      <div className="mt-1 grid grid-cols-7 gap-1 text-center text-badge font-semibold text-muted-foreground">
         {["S", "M", "T", "W", "T", "F", "S"].map((d, k) => (
           <span key={k}>{d}</span>
         ))}
@@ -1045,7 +1045,7 @@ function MonthView({ games, series, league, focus, now, told, recorded, onGame, 
           if (!g)
             return (
               <span key={d} className={`relative aspect-[4/5] rounded-[4px] ${isToday ? "shadow-[inset_0_0_0_2px_var(--foreground)]" : ""}`}>
-                <span className="absolute left-1.5 top-0.5 text-[11px] leading-3 text-muted-foreground/70">{d}</span>
+                <span className="absolute left-1.5 top-0.5 text-badge leading-3 text-muted-foreground/70">{d}</span>
               </span>
             );
           // A series (two games or more against one opponent in a row) as a band: its ends rounded, the gap between days bridged.
@@ -1071,9 +1071,9 @@ function MonthCell({ g, d, league, today, told, recorded, band, onOpen }: { g: G
       onClick={onOpen}
       className={`nd-press relative flex aspect-[4/5] flex-col items-center justify-end gap-0.5 rounded-[4px] pb-1 ${away ? "outline-1 -outline-offset-1 outline-edge" : "bg-secondary"} ${today ? "shadow-[inset_0_0_0_2px_var(--foreground)]" : ""} ${g.calledOff ? "opacity-50" : ""}`}
     >
-      <span className="absolute left-1.5 top-0.5 text-[11px] leading-3 text-muted-foreground">{d}</span>
+      <span className="absolute left-1.5 top-0.5 text-badge leading-3 text-muted-foreground">{d}</span>
       <TeamMark abbr={g.opponent?.abbreviation ?? g.opponent?.short.slice(0, 3)} color={g.opponent?.color} size="xs" team={g.opponent && teamKeyOf(league, g.opponent.id)} />
-      <span className={`h-3 text-[11px] font-extrabold leading-3 ${g.result === "W" ? "text-(--nd-good)" : "text-muted-foreground"}`}>{open ? g.result : ""}</span>
+      <span className={`h-3 text-badge font-extrabold leading-3 ${g.result === "W" ? "text-(--nd-good)" : "text-muted-foreground"}`}>{open ? g.result : ""}</span>
       {band && (
         <i
           aria-hidden
@@ -1093,7 +1093,7 @@ const SOLO_BOTS = 3;
 /** C4: a solo fan's way to friends, last and quiet (the solo play is the page, not a consolation). */
 export function CouchLine() {
   return (
-    <p data-couch-line className="mt-3 text-[13px] leading-snug text-muted-foreground">
+    <p data-couch-line className="mt-3 text-detail leading-snug text-muted-foreground">
       Play with friends:{" "}
       <button type="button" onClick={() => openCouchSheet({ kind: "new" })} className="nd-press inline-flex h-11 items-center font-semibold text-foreground underline underline-offset-[3px] focus-visible:outline-2 focus-visible:outline-foreground">
         Start a couch

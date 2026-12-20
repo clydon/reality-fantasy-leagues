@@ -91,7 +91,7 @@ export function LeagueScores(p: { league: string; name: string; lnow: LeagueNow 
             replace
             aria-current={view === v ? "page" : undefined}
             data-schedule-pill={v}
-            className={`nd-press grid h-11 flex-none place-items-center rounded-full px-4 text-[14px] font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground ${view === v ? "chosen" : "text-muted-foreground outline-1 -outline-offset-1 outline-edge"}`}
+            className={`nd-press grid h-11 flex-none place-items-center rounded-full px-4 text-body-small font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground ${view === v ? "chosen" : "text-muted-foreground outline-1 -outline-offset-1 outline-edge"}`}
           >
             {label}
           </NavLink>
@@ -118,7 +118,7 @@ function LeagueSchedule({ league, name, lnow, loading }: { league: string; name:
   // Off-season: the bar already says when it's back, so the tab says only what isn't here (the check: the line said twice).
   if (!lnow.on)
     return (
-      <p data-scores-off className="mt-5 text-[15px] text-muted-foreground">
+      <p data-scores-off className="mt-5 text-row text-muted-foreground">
         No {name} games until the season starts.
       </p>
     );
@@ -167,7 +167,7 @@ function Switcher({ steps, chosen, byDay, onChoose, away }: { steps: Step[]; cho
               onClick={() => onChoose(s.key)}
               className={`relative flex h-14 flex-none snap-start flex-col items-center justify-center gap-[3px] rounded-[3px] focus-visible:outline-none focus-visible:shadow-[inset_0_0_0_2px_var(--foreground)] ${byDay ? "w-14" : "min-w-[78px] px-2.5"} ${on ? "text-foreground" : "text-muted-foreground"}`}
             >
-              <span className="type-caption whitespace-nowrap text-[15px] leading-none tracking-[0.03em]">{s.label}</span>
+              <span className="type-caption whitespace-nowrap text-row leading-none tracking-[0.03em]">{s.label}</span>
               {/* Now's chip says so, lit only while chosen (the check: two chips looked chosen). */}
               <span className={`whitespace-nowrap text-[12px] leading-none ${s.now ? "font-bold" : ""}`}>{s.now ? (byDay ? "Today" : "This week") : s.sub}</span>
               {on && <i aria-hidden className="absolute inset-x-3 bottom-0 h-[3px] rounded-t-[2px] bg-foreground" />}
@@ -180,7 +180,7 @@ function Switcher({ steps, chosen, byDay, onChoose, away }: { steps: Step[]; cho
           type="button"
           data-scores-now
           onClick={() => onChoose(null)}
-          className="nd-press flex flex-none items-center gap-0.5 border-l border-border pl-3 pr-3 text-[14px] font-semibold focus-visible:outline-none focus-visible:shadow-[inset_0_0_0_2px_var(--foreground)]"
+          className="nd-press flex flex-none items-center gap-0.5 border-l border-border pl-3 pr-3 text-body-small font-semibold focus-visible:outline-none focus-visible:shadow-[inset_0_0_0_2px_var(--foreground)]"
         >
           {byDay ? "Today" : "This week"}
           <ChevronRight className="size-4" aria-hidden />
@@ -264,7 +264,7 @@ function ScoresList({ league, lnow, step, next, onNext, byDay, today, now, filte
           href={`${paths.league(league, "chat")}?thread=${encodeURIComponent(g.id)}`}
           replace
           data-row-thread={g.id}
-          className="nd-press -mt-1 mb-1 ml-1 inline-flex h-11 items-center gap-1.5 px-1 text-[13px] font-semibold text-muted-foreground focus-visible:outline-2 focus-visible:outline-foreground"
+          className="nd-press -mt-1 mb-1 ml-1 inline-flex h-11 items-center gap-1.5 px-1 text-detail font-semibold text-muted-foreground focus-visible:outline-2 focus-visible:outline-foreground"
         >
           <MessageCircle className="size-4" aria-hidden />
           {talk[g.id]} {talk[g.id] === 1 ? "message" : "messages"} in its thread
@@ -306,14 +306,14 @@ function ScoresList({ league, lnow, step, next, onNext, byDay, today, now, filte
       {!known || (week.loading && !games.length) ? (
         <RowsLoading />
       ) : week.error && !games.length ? (
-        <p data-scores-failed className="mt-5 flex flex-wrap items-center gap-x-2 text-[14px] text-muted-foreground">
+        <p data-scores-failed className="mt-5 flex flex-wrap items-center gap-x-2 text-body-small text-muted-foreground">
           {byDay ? "This day's games didn't load." : `${step.label}'s games didn't load.`}
           <button type="button" onClick={() => void week.refetch()} className="nd-press inline-flex h-11 items-center font-semibold text-foreground underline underline-offset-[3px]">
             Try again
           </button>
         </p>
       ) : !games.length ? (
-        <p data-scores-empty className="mt-5 flex flex-wrap items-center gap-x-2 text-[14px] text-muted-foreground">
+        <p data-scores-empty className="mt-5 flex flex-wrap items-center gap-x-2 text-body-small text-muted-foreground">
           {step.to < today ? `No games ${byDay ? "on " : "in "}${label}.` : `No games listed for ${label} yet.`}
           {next && (
             <button type="button" data-scores-next onClick={() => onNext(next.key)} className="nd-press inline-flex h-11 items-center gap-0.5 font-semibold text-foreground focus-visible:outline-2 focus-visible:outline-foreground">
@@ -335,7 +335,7 @@ function ScoresList({ league, lnow, step, next, onNext, byDay, today, now, filte
                 data-filter={f}
                 aria-pressed={filter === f}
                 onClick={() => setFilter(f)}
-                className={`nd-press h-11 flex-none rounded-full px-4 text-[14px] font-semibold ${filter === f ? "chosen" : "outline-1 -outline-offset-1 outline-edge text-muted-foreground"}`}
+                className={`nd-press h-11 flex-none rounded-full px-4 text-body-small font-semibold ${filter === f ? "chosen" : "outline-1 -outline-offset-1 outline-edge text-muted-foreground"}`}
               >
                 {f === "all" ? "All" : f === "yours" ? "Your teams" : "Couch’s"}
               </button>
@@ -351,7 +351,7 @@ function ScoresList({ league, lnow, step, next, onNext, byDay, today, now, filte
                 aria-pressed={!!inGroup}
                 aria-haspopup="dialog"
                 onClick={() => setPicking(true)}
-                className={`nd-press inline-flex h-11 flex-none items-center gap-1 rounded-full pl-4 pr-3 text-[14px] font-semibold ${inGroup ? "chosen" : "outline-1 -outline-offset-1 outline-edge text-muted-foreground"}`}
+                className={`nd-press inline-flex h-11 flex-none items-center gap-1 rounded-full pl-4 pr-3 text-body-small font-semibold ${inGroup ? "chosen" : "outline-1 -outline-offset-1 outline-edge text-muted-foreground"}`}
               >
                 {groupName ?? picker.word}
                 <ChevronDown className="size-4" aria-hidden />
@@ -405,7 +405,7 @@ function ScoresList({ league, lnow, step, next, onNext, byDay, today, now, filte
             );
           })()}
           {!games.some(keep) && (
-            <p data-schedule-none className="mt-4 text-[14px] text-muted-foreground">
+            <p data-schedule-none className="mt-4 text-body-small text-muted-foreground">
               {inGroup ? `No ${groupName ?? "team of theirs"} games` : filter === "yours" ? "None of your teams play" : "None of the couch’s teams play"} {byDay ? "this day" : "this week"}.
             </p>
           )}
@@ -469,7 +469,7 @@ function PickRow({ on, data, strong, onClick, children }: { on: boolean; data: s
       data-pick={data}
       aria-pressed={on}
       onClick={onClick}
-      className={`nd-press flex h-11 w-full items-center justify-between gap-3 text-left text-[15px] focus-visible:outline-2 focus-visible:outline-foreground ${strong ? "font-bold" : "font-semibold"}`}
+      className={`nd-press flex h-11 w-full items-center justify-between gap-3 text-left text-row focus-visible:outline-2 focus-visible:outline-foreground ${strong ? "font-bold" : "font-semibold"}`}
     >
       <span className="truncate">{children}</span>
       {on && <Check className="size-4 flex-none" aria-hidden />}

@@ -117,7 +117,7 @@ function GamesYouRun({ seasonId, show }: { seasonId: string; show: ShowData }) {
     <div data-games-you-run className="pb-12">
       {jobs.length > 0 && (
         <section data-runner-jobs className="mt-5 px-4">
-          <p className="type-caption pb-1 text-[13px] tracking-[0.05em] text-muted-foreground">Needs you</p>
+          <p className="type-caption pb-1 text-detail tracking-[0.05em] text-muted-foreground">Needs you</p>
           <div className="rounded-[10px] bg-card px-3.5">
             {jobs.map((n) => (
               <JobRow key={`${n.id}-${n.leagueId ?? ""}-${n.request?.id ?? ""}`} seasonId={seasonId} couchId={couchId} need={n} />

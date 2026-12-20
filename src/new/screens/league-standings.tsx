@@ -108,7 +108,7 @@ export function LeagueStandings({ league, name, lnow, compact = false, heading =
     return (
       <>
       {heading && <SportsLabel>Standings</SportsLabel>}
-      <p data-standings-failed className="mt-6 flex items-center gap-2 text-[14px] text-muted-foreground">
+      <p data-standings-failed className="mt-6 flex items-center gap-2 text-body-small text-muted-foreground">
         Standings didn&rsquo;t load.
         <button type="button" onClick={() => void q.refetch()} className="nd-press inline-flex h-11 items-center font-semibold text-foreground underline underline-offset-[3px] focus-visible:outline-2 focus-visible:outline-foreground">
           Try again
@@ -144,7 +144,7 @@ export function LeagueStandings({ league, name, lnow, compact = false, heading =
                   if (r && (r.bottom > window.innerHeight - 80 || r.top < 0)) window.scrollBy({ top: r.top - window.innerHeight / 2, behavior: "smooth" });
                 }, 60);
               }}
-              className={`nd-press rounded-[3px] text-[14px] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground ${view === v ? "bg-foreground font-bold text-background dark:bg-secondary dark:text-foreground dark:outline-1 dark:-outline-offset-1 dark:outline-foreground" : "font-semibold text-muted-foreground"}`}
+              className={`nd-press rounded-[3px] text-body-small focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground ${view === v ? "bg-foreground font-bold text-background dark:bg-secondary dark:text-foreground dark:outline-1 dark:-outline-offset-1 dark:outline-foreground" : "font-semibold text-muted-foreground"}`}
             >
               {words[v]}
             </button>
@@ -152,7 +152,7 @@ export function LeagueStandings({ league, name, lnow, compact = false, heading =
         </div>
       )}
       {lnow && !lnow.on && s.season && (
-        <p data-standings-final className="mt-3 text-[13px] font-semibold text-muted-foreground">
+        <p data-standings-final className="mt-3 text-detail font-semibold text-muted-foreground">
           Final standings · {s.season}
         </p>
       )}
@@ -160,7 +160,7 @@ export function LeagueStandings({ league, name, lnow, compact = false, heading =
         <section data-standings-hidden className="mt-1">
           <SportsLabel>{groups[0].name}</SportsLabel>
           <div className="rounded-[4px] bg-card px-3.5 py-3.5">
-            <p className="text-[15px] leading-snug">
+            <p className="text-row leading-snug">
               {heldGames.length
                 ? heldLine(heldGames, "The standings")
                 : `You’re watching ${recordingName ?? "a game"} as if live. The standings would give it away.`}
@@ -169,7 +169,7 @@ export function LeagueStandings({ league, name, lnow, compact = false, heading =
               type="button"
               data-show-standings
               onClick={() => (heldGames.length ? setAsking(true) : showScore(shownKey(league)))}
-              className="nd-press mt-3 inline-flex h-11 items-center gap-1.5 rounded-[4px] px-3.5 text-[14px] font-semibold outline-1 -outline-offset-1 outline-edge focus-visible:outline-2 focus-visible:outline-foreground"
+              className="nd-press mt-3 inline-flex h-11 items-center gap-1.5 rounded-[4px] px-3.5 text-body-small font-semibold outline-1 -outline-offset-1 outline-edge focus-visible:outline-2 focus-visible:outline-foreground"
             >
               <Eye className="size-4" aria-hidden /> {heldGames.length ? (heldGames.length === 1 ? "Show it" : "Show them") : "Show anyway"}
             </button>
@@ -191,7 +191,7 @@ export function LeagueStandings({ league, name, lnow, compact = false, heading =
                 if (all) document.querySelector("[data-standings]")?.scrollIntoView({ block: "start" });
                 setAll((a) => !a);
               }}
-              className="nd-press mt-2 flex min-h-11 w-full items-center justify-center gap-1 border-t border-border text-[15px] font-semibold text-muted-foreground focus-visible:outline-2 focus-visible:outline-foreground"
+              className="nd-press mt-2 flex min-h-11 w-full items-center justify-center gap-1 border-t border-border text-row font-semibold text-muted-foreground focus-visible:outline-2 focus-visible:outline-foreground"
             >
               {all ? "Fewer standings" : "All standings"}
               <ChevronDown className={`size-4 transition-transform motion-reduce:transition-none ${all ? "rotate-180" : ""}`} aria-hidden />
@@ -200,7 +200,7 @@ export function LeagueStandings({ league, name, lnow, compact = false, heading =
           {notes.length > 0 && (
             <ul data-standings-notes className="mt-4 flex flex-col gap-1.5">
               {notes.map((n) => (
-                <li key={n.text} className="flex items-center gap-2 text-[13px] text-muted-foreground">
+                <li key={n.text} className="flex items-center gap-2 text-detail text-muted-foreground">
                   <Swatch color={n.color} />
                   {n.text}
                 </li>
@@ -327,7 +327,7 @@ function Row(p: {
         style={{ gridTemplateColumns: p.grid }}
       >
         {/* The group's first in bold foreground, never yellow (yellow is a move: the One Chyron Rule). */}
-        <span className={`type-num flex items-center justify-center gap-1 text-[15px] ${p.first ? "font-bold text-foreground" : "text-muted-foreground"}`}>
+        <span className={`type-num flex items-center justify-center gap-1 text-row ${p.first ? "font-bold text-foreground" : "text-muted-foreground"}`}>
           {p.notes && (e.note ? <Swatch color={e.note.color} /> : <i className="size-2 flex-none" aria-hidden />)}
           {place ?? ""}
         </span>
@@ -335,7 +335,7 @@ function Row(p: {
         {/* The name alone on its line (the user's call on the story: a face beside it cut it to "Cow…"); the couch's faces and what
             qualifies the team on the line under it. */}
         <span className="min-w-0 py-1">
-          <span className={`block truncate text-[16px] font-bold ${out ? "text-muted-foreground" : ""}`}>{e.short}</span>
+          <span className={`block truncate text-body font-bold ${out ? "text-muted-foreground" : ""}`}>{e.short}</span>
           {(fans.length > 0 || under) && (
             <span className="mt-1 flex min-w-0 items-center gap-2">
               {fans.length > 0 && <Faces marks={fans.map((f) => ({ userId: f.id, name: f.name, you: f.id === p.meId }))} size={18} max={3} ground={yours ? "var(--secondary)" : "var(--background)"} />}
@@ -345,7 +345,7 @@ function Row(p: {
         </span>
         {/* The sport's deciding numbers in ink, the rest muted (the check: soccer's P was bold, its PTS grey). */}
         {p.columns.map((c) => (
-          <span key={c.key} className={`type-num text-right leading-none ${c.strong ? "text-[16px] text-foreground" : "text-[15px] text-muted-foreground"}`}>
+          <span key={c.key} className={`type-num text-right leading-none ${c.strong ? "text-body text-foreground" : "text-row text-muted-foreground"}`}>
             {value(c)}
           </span>
         ))}
@@ -353,9 +353,9 @@ function Row(p: {
       </button>
       {p.open && (
         <div data-standings-splits={e.team} className="px-2 pb-1.5" style={{ paddingLeft: `calc(${p.notes ? 30 : 22}px + 38px + 8px)` }}>
-          {e.note && <p className="mb-1 text-[13px] text-muted-foreground">{e.note.text}</p>}
+          {e.note && <p className="mb-1 text-detail text-muted-foreground">{e.note.text}</p>}
           {splits.length > 0 && (
-            <p className="flex flex-wrap gap-x-3 gap-y-1 text-[13px] text-muted-foreground">
+            <p className="flex flex-wrap gap-x-3 gap-y-1 text-detail text-muted-foreground">
               {splits.map((x) => (
                 <span key={x.label} className="whitespace-nowrap">
                   {x.label} <span className="type-num font-semibold text-foreground">{x.value}</span>
@@ -367,7 +367,7 @@ function Row(p: {
             type="button"
             data-standings-team={e.team}
             onClick={() => openSports({ kind: "team", league: p.league, team: e.team })}
-            className="nd-press -ml-1 flex h-11 items-center gap-1 rounded-[3px] px-1 text-[14px] font-semibold focus-visible:outline-2 focus-visible:outline-foreground"
+            className="nd-press -ml-1 flex h-11 items-center gap-1 rounded-[3px] px-1 text-body-small font-semibold focus-visible:outline-2 focus-visible:outline-foreground"
           >
             Open the {e.short} <ChevronRight className="size-4" aria-hidden />
           </button>
@@ -387,7 +387,7 @@ function TeamList({ league, name, fansOf, meId }: { league: string; name: string
   if (q.isLoading) return <Skeleton />;
   if (!teams.length)
     return (
-      <p data-standings-none className="mt-6 text-[14px] leading-snug text-muted-foreground">
+      <p data-standings-none className="mt-6 text-body-small leading-snug text-muted-foreground">
         ESPN lists no teams for {name} yet.
       </p>
     );
@@ -407,7 +407,7 @@ function TeamList({ league, name, fansOf, meId }: { league: string; name: string
               className="nd-press flex min-h-12 w-full items-center gap-2.5 rounded-[3px] px-2 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground"
             >
               <TeamMark abbr={t.abbreviation ?? t.short.slice(0, 3)} color={t.color} size="xs" team={`team:${league}:${t.id}`} />
-              <span className="min-w-0 flex-1 truncate text-[15px] font-semibold">{t.name}</span>
+              <span className="min-w-0 flex-1 truncate text-row font-semibold">{t.name}</span>
               {fans.length > 0 && <Faces marks={fans.map((f) => ({ userId: f.id, name: f.name, you: f.id === meId }))} size={18} max={3} ground={yours ? "var(--secondary)" : "var(--background)"} />}
               <ChevronRight className="size-4 flex-none text-muted-foreground" aria-hidden />
             </button>
@@ -459,17 +459,17 @@ export function PlayoffPicture({ league, name }: { league: string; name: string 
   }, [league, s, byTeam, meId]);
   if (!known || q.isLoading) return <Skeleton />;
   if (q.isError || !parts.length)
-    return <p data-picture-none className="mt-6 text-[14px] text-muted-foreground">{q.isError ? "The playoff picture didn\u2019t load." : `No playoff picture for ${name} yet.`}</p>;
+    return <p data-picture-none className="mt-6 text-body-small text-muted-foreground">{q.isError ? "The playoff picture didn\u2019t load." : `No playoff picture for ${name} yet.`}</p>;
   if (held)
     return (
       <section data-picture-hidden className="mt-4">
         <div className="rounded-[4px] bg-card px-3.5 py-3.5">
-          <p className="text-[15px] leading-snug">{heldGames.length ? heldLine(heldGames, "The playoff picture") : "You’re watching a game as if live. The playoff picture would give it away."}</p>
+          <p className="text-row leading-snug">{heldGames.length ? heldLine(heldGames, "The playoff picture") : "You’re watching a game as if live. The playoff picture would give it away."}</p>
           <button
             type="button"
             data-show-standings
             onClick={() => (heldGames.length ? setAsking(true) : showScore(shownKey(league)))}
-            className="nd-press mt-3 inline-flex h-11 items-center gap-1.5 rounded-[4px] px-3.5 text-[14px] font-semibold outline-1 -outline-offset-1 outline-edge focus-visible:outline-2 focus-visible:outline-foreground"
+            className="nd-press mt-3 inline-flex h-11 items-center gap-1.5 rounded-[4px] px-3.5 text-body-small font-semibold outline-1 -outline-offset-1 outline-edge focus-visible:outline-2 focus-visible:outline-foreground"
           >
             <Eye className="size-4" aria-hidden /> {heldGames.length ? (heldGames.length === 1 ? "Show it" : "Show them") : "Show anyway"}
           </button>
@@ -495,17 +495,17 @@ export function PlayoffPicture({ league, name }: { league: string; name: string 
           <span className={`type-num text-center text-[19px] leading-none ${what === "in" ? "text-foreground" : "text-muted-foreground"}`}>{what === "in" ? r.seed : ""}</span>
           <TeamMark abbr={r.e.abbreviation ?? r.e.short.slice(0, 3)} color={r.e.color} size="sm" team={teamKeyOf(league, r.e.team)} />
           <span className="min-w-0">
-            <span className={`block truncate text-[16px] font-bold ${what === "out" ? "text-muted-foreground" : ""}`}>{r.e.short}</span>
+            <span className={`block truncate text-body font-bold ${what === "out" ? "text-muted-foreground" : ""}`}>{r.e.short}</span>
             {(under || back || fans.length > 0) && (
               <span className="mt-1 flex min-w-0 items-center gap-2">
                 {fans.length > 0 && <Faces marks={fans.map((f) => ({ userId: f.id, name: f.name, you: f.id === meId }))} size={18} max={3} ground={yours ? "var(--secondary)" : "var(--background)"} />}
                 {(under || back) && (
-                  <small className={`truncate text-[13px] ${r.clinched && r.clinched !== "Eliminated" ? "font-semibold text-good" : "text-muted-foreground"}`}>{under || back}</small>
+                  <small className={`truncate text-detail ${r.clinched && r.clinched !== "Eliminated" ? "font-semibold text-good" : "text-muted-foreground"}`}>{under || back}</small>
                 )}
               </span>
             )}
           </span>
-          <span className="type-num text-right text-[15px] text-muted-foreground">{r.e.record ?? ""}</span>
+          <span className="type-num text-right text-row text-muted-foreground">{r.e.record ?? ""}</span>
         </button>
       </li>
     );
@@ -513,13 +513,13 @@ export function PlayoffPicture({ league, name }: { league: string; name: string 
   const block = (label: string, rows: PictureRow[], what: "in" | "hunt" | "out", data: string) =>
     rows.length > 0 && (
       <div data-picture-block={data} className="mt-3">
-        <p className="type-caption pb-1 text-[13px] tracking-[0.05em] text-muted-foreground">{label}</p>
+        <p className="type-caption pb-1 text-detail tracking-[0.05em] text-muted-foreground">{label}</p>
         <ol>{rows.map((r) => row(r, what))}</ol>
       </div>
     );
   return (
     <div data-picture className="pb-4">
-      <p className="mt-4 text-[14px] text-muted-foreground">If the season ended today</p>
+      <p className="mt-4 text-body-small text-muted-foreground">If the season ended today</p>
       {parts.map((p) => (
         <section key={p.id} data-picture-part={p.id} className="mt-2">
           <SportsLabel>{p.name}</SportsLabel>
@@ -534,7 +534,7 @@ export function PlayoffPicture({ league, name }: { league: string; name: string 
                 data-picture-out={p.out.length}
                 aria-expanded={outOpen.has(p.id)}
                 onClick={() => setOutOpen((o) => new Set(o.has(p.id) ? [...o].filter((x) => x !== p.id) : [...o, p.id]))}
-                className="nd-press mt-2 flex min-h-11 w-full items-center gap-1 text-[14px] font-semibold text-muted-foreground focus-visible:outline-2 focus-visible:outline-foreground"
+                className="nd-press mt-2 flex min-h-11 w-full items-center gap-1 text-body-small font-semibold text-muted-foreground focus-visible:outline-2 focus-visible:outline-foreground"
               >
                 {`Eliminated · ${p.out.length}`}
                 <ChevronDown className={`size-4 transition-transform motion-reduce:transition-none ${outOpen.has(p.id) ? "rotate-180" : ""}`} aria-hidden />
@@ -545,7 +545,7 @@ export function PlayoffPicture({ league, name }: { league: string; name: string 
         </section>
       ))}
       {s && (
-        <p data-picture-asof className="mt-4 text-[13px] text-muted-foreground">
+        <p data-picture-asof className="mt-4 text-detail text-muted-foreground">
           From ESPN · as of {clockOf(s.asOf)}
         </p>
       )}
