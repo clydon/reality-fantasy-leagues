@@ -2996,3 +2996,21 @@ etc) That's why I leant with the split view. With shows it's also very important
 - **For the user:** a quiet dot staying on a changed chip until the panel is next touched (the slow glance), and a buzz of its own for a
   change that moved you; Yours as a lower third over the foot instead of on top; the moment card as the one slanted Prime Time graphic in
   the chat.
+
+## 2026-12-19 · The watch along's overview: the user's answers, and sideways swipes
+
+The user (~11:00 PM, relayed by the main session), on the overview's two open questions: "dot yes, no buzz, keep people at the top.
+Still open to changes because I'm not entirely sold on the top layout because its a bit cluttered. Tho we can move along for now"
+
+- **A changed chip keeps a quiet dot** until you next look at the overview (the slow glance).
+- **No buzz** when a change moves your place.
+- **Your people stay in the overview at the top**, not as a lower third above the chat box.
+- **The top is "a bit cluttered"**: the game-type plan's lane 1 (docs/PLAN-game-types.md) takes its decluttering, judged with both
+  benchmarks and the catalog's glance sizes (the chip is the lead's glance and nothing else; the row one fact and your people).
+
+The user (~11:05 PM, relayed): "keep going. Also keep in mind I'm open to horizontal swipe scrolling if it's clear that that ability is
+there. Only if you conclude it's a valuable option". Swiping is allowed where it earns its place and is plain to see (the next card
+peeking, a pager or dots, arrows), never a hidden gesture. The verdicts by place are the catalog's `SWIPE` (game-types-catalog.md,
+"Sideways swiping, by place"): try one card a game on the watch along's overview (the chips and the people row as one row, the next
+game peeking, a pager), yes on Scores' episodes and head to head's weeks and on the win or end card, keep the cast rail, the field, the
+score strip and the reveal as they are, no on the tabs, Home's hero, the Games sheet, Tonight and the bell.

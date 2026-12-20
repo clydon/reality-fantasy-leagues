@@ -530,6 +530,23 @@ The game before it starts, at the draft, in its finale, at the end, and archived
 
 Dial values that change no module (they say themselves in Rules and the move's own control): `dial:get.fallback=miss`, `dial:get.fallback=skip`, `dial:card.fallback=spec`, `dial:card.fallback=void`, `dial:closes=start`, `dial:pool.where=stillIn`, `dial:pool.where=teams`, `dial:pool.where=positions`, `dial:pool.where=group`, `dial:pool.where=props`, `dial:ask.from=cast`, `dial:ask.from=team`, `dial:ask.fallback=void`, `dial:ask.fallback=carry-on`, `dial:ask.closes=start`, `dial:ask.settle.tie=none`, `dial:ask.settle.tie=all`, `dial:rank.ties=all`, `dial:rank.ties=split`, `dial:rank.ties=none`, `dial:score.means=scores`.
 
+## Sideways swiping, by place
+
+The user, 2026-12-19 ~11:05 PM (relayed): "I'm open to horizontal swipe scrolling if it's clear that that ability is there. Only if you conclude it's a valuable option." Only where it's plain to see (the next card peeking, a pager or dots, arrows).
+
+- **The watch along's overview: one card a game:** try. Merges the chips and the people row into one card a game (the game's word, your place, one fact, your people), the next game's card peeking 24px, a pager of game marks under it; Calls stays pinned at the end. Two rows become one, which is the decluttering the user asked for. Lane 1 builds it beside today's chips and the check picks.
+- **The cast rail and the field:** keep. Already sideways; a cut-off face at the edge says there is more. Keep the peek at every count.
+- **Scores' episode and head to head's weeks:** yes. The ‹ Ep 5 › arrows make it plain; a swipe moving between episodes or weeks is what the arrows promise. The data lover pages a season quickly.
+- **The pill tabs:** no. The season grid, the cast rail and the line graph scroll sideways inside the tabs; a page swipe would fight them, and fantasy apps keep tabs as taps.
+- **The win or end card:** yes. Three cards with dots (the podium, your season on the line graph, the season's bests): a story-like moment, one at a time, motion-rich (the user picks motion over calm when close).
+- **The reveal's slides:** keep. Already paged with its progress marks; a swipe is the same as a tap.
+- **Home's hero plate:** no. A carousel hides the second move; the plate says the first and "Also Pool Party and 1 more" opens the rest.
+- **Home's score strip:** keep. Already sideways with a game peeking.
+- **The Games sheet's rows and matchups:** no. A list scans faster than pages when you have many games; the strip already pages matchups.
+- **Tonight's cards:** no. Stacked so every game shows at once; opening in place is the expander.
+- **The watch along's door:** no. One game's card; swiping to the next game is the overview's job.
+- **The bell:** no. A list of lines.
+
 ## Status by view and state
 
 Counts of modules a view carries in a state: built / partly / designed / missing (n/a left out).

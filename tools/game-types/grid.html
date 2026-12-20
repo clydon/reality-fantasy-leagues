@@ -1,0 +1,312 @@
+<title>Game Types Grid</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:ital,wdth,wght@0,62..125,400..900;1,62..125,400..900&display=swap">
+<style>
+/* Layout: a broadcast rundown sheet. Summary bars first, then the module-by-view grid (its own sideways scroll), then the catalog. */
+:root {
+  --bg: #0b0e15; --rail: #080a10; --panel: #131824; --raised: #1a2030; --line: #212839; --edge: #6b778f;
+  --ink: #f3f6fb; --muted: #9aa4b8; --yours: #ffffff;
+  --built: #3fd69b; --partly: #5089c9; --designed: #a76bb0; --missing: #f2804b; --na: #2c3448;
+  --display: "Archivo", "Arial Narrow", system-ui, sans-serif;
+  --body: "Archivo", system-ui, -apple-system, "Segoe UI", sans-serif;
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) {
+  --bg: #ecebf1; --rail: #e1dfe8; --panel: #f8f7fb; --raised: #e1dfe8; --line: #d6d3de; --edge: #7a748a;
+  --ink: #16141d; --muted: #5d586b; --yours: #16141d;
+  --built: #0f8a5f; --partly: #2d65a3; --designed: #7d4a87; --missing: #b9541f; --na: #c9c5d3; color-scheme: light } }
+:root[data-theme="light"] {
+  --bg: #ecebf1; --rail: #e1dfe8; --panel: #f8f7fb; --raised: #e1dfe8; --line: #d6d3de; --edge: #7a748a;
+  --ink: #16141d; --muted: #5d586b; --yours: #16141d;
+  --built: #0f8a5f; --partly: #2d65a3; --designed: #7d4a87; --missing: #b9541f; --na: #c9c5d3; color-scheme: light }
+:root[data-theme="dark"] {
+  --bg: #0b0e15; --rail: #080a10; --panel: #131824; --raised: #1a2030; --line: #212839; --edge: #6b778f;
+  --ink: #f3f6fb; --muted: #9aa4b8; --yours: #ffffff;
+  --built: #3fd69b; --partly: #5089c9; --designed: #a76bb0; --missing: #f2804b; --na: #2c3448; color-scheme: dark }
+
+* { box-sizing: border-box }
+body { background: var(--bg); color: var(--ink); font-family: var(--body); font-size: 15px; line-height: 1.5; margin: 0 }
+.wrap { max-width: 1100px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 20px 56px; display: grid; gap: 34px }
+h1, h2, h3 { font-family: var(--display); font-stretch: 75%; font-weight: 900; font-style: italic; text-transform: uppercase; letter-spacing: .01em; line-height: 1.02; margin: 0; text-wrap: balance }
+h1 { font-size: clamp(34px, 9vw, 56px) }
+h2 { font-size: 26px }
+h3 { font-size: 18px }
+.eyebrow { font-family: var(--display); font-stretch: 80%; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; font-size: 12px; color: var(--muted) }
+p { margin: 0; max-width: 68ch }
+.muted { color: var(--muted) }
+.num { font-family: var(--display); font-style: italic; font-weight: 800; font-variant-numeric: tabular-nums }
+section { display: grid; gap: 14px; min-width: 0 }
+header.top { display: grid; gap: 10px; border-top: 3px solid var(--ink); padding-top: 14px }
+header.top p { font-size: 16px }
+
+/* Status marks: form as well as colour */
+.mk { width: 22px; height: 22px; border-radius: 2px; display: inline-grid; place-items: center; flex: none; font: 800 11px/1 var(--display) }
+.mk.B { background: var(--built) }
+.mk.P { background: linear-gradient(135deg, var(--partly) 50%, transparent 50%); box-shadow: inset 0 0 0 2px var(--partly) }
+.mk.D { box-shadow: inset 0 0 0 2px var(--designed); background: repeating-linear-gradient(135deg, transparent 0 4px, color-mix(in srgb, var(--designed) 35%, transparent) 4px 6px) }
+.mk.M { box-shadow: inset 0 0 0 2px var(--missing); color: var(--missing) }
+.mk.M::after { content: "✕" }
+.mk.na { background: transparent }
+.mk.na::after { content: ""; width: 4px; height: 4px; border-radius: 50%; background: var(--na) }
+.legend { display: flex; flex-wrap: wrap; gap: 8px 16px; font-size: 13px; color: var(--muted) }
+.legend span { display: inline-flex; align-items: center; gap: 6px }
+
+/* Controls */
+.controls { display: grid; gap: 10px; position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--bg); padding-block: 10px; border-bottom: 1px solid var(--line) }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--bg) }
+.seg { display: flex; gap: 3px; padding: 3px; background: var(--panel); border-radius: 3px; overflow-x: auto; scrollbar-width: none }
+.seg button { flex: 1 0 auto; min-height: 40px; padding: 0 12px; border: 0; border-radius: 2px; background: transparent; color: var(--muted); font: italic 800 13px var(--display); font-stretch: 80%; text-transform: uppercase; letter-spacing: .03em; cursor: pointer }
+.seg button[aria-pressed="true"] { color: var(--ink); background: color-mix(in srgb, var(--ink) 13%, transparent); box-shadow: inset 0 2px 0 var(--ink) }
+.seg button:focus-visible, .cellbtn:focus-visible, summary:focus-visible, .chip:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px }
+.chips { display: flex; gap: 6px; flex-wrap: wrap }
+.chip { min-height: 32px; padding: 0 10px; border: 1px solid var(--edge); border-radius: 2px; background: transparent; color: var(--muted); font: 700 12.5px var(--display); text-transform: uppercase; letter-spacing: .03em; cursor: pointer }
+.chip[aria-pressed="true"] { color: var(--ink); border-color: var(--ink); background: color-mix(in srgb, var(--ink) 10%, transparent) }
+
+/* Summary bars */
+.bars { display: grid; gap: 8px; background: var(--panel); padding: 14px; border-radius: 3px }
+.bar { display: grid; grid-template-columns: minmax(0, 150px) 1fr auto; gap: 10px; align-items: center; font-size: 13px }
+.bar .name { font-weight: 700; overflow-wrap: anywhere }
+.track { display: flex; height: 12px; gap: 2px; min-width: 0 }
+.track i { display: block; height: 100%; transform: skewX(-14deg) }
+.track .B { background: var(--built) } .track .P { background: var(--partly) } .track .D { background: var(--designed) } .track .M { background: var(--missing) }
+.bar .cnt { font-size: 12px; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums }
+.bar.none .track { background: var(--raised); opacity: .5 }
+
+/* The grid */
+.gridbox { overflow-x: auto; border: 1px solid var(--line); border-radius: 3px; background: var(--panel) }
+table.grid { border-collapse: collapse; width: 100%; min-width: 600px; font-size: 13px }
+.grid th, .grid td { border-bottom: 1px solid var(--line); padding: 0; text-align: center }
+.grid thead th { font: italic 800 11px/1.15 var(--display); font-stretch: 80%; text-transform: uppercase; letter-spacing: .03em; color: var(--muted); padding: 10px 4px; vertical-align: bottom; background: var(--panel) }
+.grid th.mod { text-align: left; position: sticky; left: 0; background: var(--panel); z-index: 1; padding: 8px 10px; min-width: 148px; max-width: 170px; font: 700 13px/1.25 var(--body); box-shadow: 1px 0 0 var(--line) }
+.grid thead th.mod { z-index: 2 }
+.grid tr.grp th { text-align: left; padding: 14px 10px 6px; font: italic 900 14px var(--display); font-stretch: 75%; text-transform: uppercase; color: var(--ink); background: var(--raised); position: sticky; left: 0 }
+.cellbtn { width: 100%; min-height: 44px; display: grid; place-items: center; background: transparent; border: 0; cursor: pointer; padding: 0 }
+.cellbtn[aria-expanded="true"] { background: color-mix(in srgb, var(--ink) 12%, transparent); box-shadow: inset 0 2px 0 var(--ink) }
+tr.hidden { display: none }
+
+/* The cell's detail */
+.detail { background: var(--raised); border-radius: 3px; padding: 14px; display: grid; gap: 8px; border-top: 3px solid var(--ink) }
+.detail .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap }
+.detail dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; font-size: 14px }
+.detail dt { font: italic 800 13px var(--display); color: var(--muted) }
+.detail dd { margin: 0; min-width: 0 }
+
+/* Catalog */
+details.mod { background: var(--panel); border-radius: 3px; border: 1px solid var(--line) }
+details.mod summary { cursor: pointer; padding: 12px 14px; list-style: none; display: flex; justify-content: space-between; gap: 10px; align-items: baseline; min-height: 44px }
+details.mod summary::-webkit-details-marker { display: none }
+details.mod summary .nm { font-weight: 800 }
+details.mod summary .g { color: var(--muted); font-size: 13px; text-align: right }
+details.mod .body { padding: 0 14px 14px; display: grid; gap: 8px; font-size: 14px }
+.sizes { display: grid; grid-template-columns: 30px 1fr; gap: 6px 10px }
+.sizes b { font: italic 900 15px var(--display); color: var(--muted) }
+.tags { display: flex; flex-wrap: wrap; gap: 4px }
+.tags code { font-size: 11.5px; background: var(--raised); padding: 2px 5px; border-radius: 2px; color: var(--muted); overflow-wrap: anywhere }
+.catgrid { display: grid; gap: 8px }
+.grouphead { display: grid; gap: 4px; margin-top: 8px }
+
+/* Frames */
+.frames { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 14px }
+figure { margin: 0; display: grid; gap: 6px; align-content: start }
+figure img { width: 100%; border-radius: 3px; border: 1px solid var(--line); display: block; background: var(--panel) }
+figcaption { font-size: 12.5px; display: grid; gap: 2px }
+figcaption .where { font: italic 800 12px var(--display); text-transform: uppercase; letter-spacing: .03em; color: var(--muted); display: flex; gap: 6px; align-items: center }
+
+/* Lists */
+.list { display: grid; gap: 0; background: var(--panel); border-radius: 3px; border: 1px solid var(--line) }
+.list > div { padding: 12px 14px; border-bottom: 1px solid var(--line); display: grid; gap: 4px; font-size: 14px }
+.list > div:last-child { border-bottom: 0 }
+.verdict { font: italic 900 12px var(--display); text-transform: uppercase; letter-spacing: .05em; padding: 2px 6px; border-radius: 2px; justify-self: start; transform: skewX(-8deg) }
+.v-yes { background: var(--built); color: #04281a } .v-try { background: var(--partly); color: #fff } .v-keep { background: var(--raised); color: var(--ink) } .v-no { box-shadow: inset 0 0 0 1px var(--edge); color: var(--muted) }
+.lanes { counter-reset: lane }
+.tierrow { display: flex; gap: 8px; flex-wrap: wrap; align-items: baseline }
+.tier { font: italic 900 12px var(--display); color: var(--muted); text-transform: uppercase }
+footer { color: var(--muted); font-size: 13px; border-top: 1px solid var(--line); padding-top: 14px }
+@media (prefers-reduced-motion: no-preference) { .cellbtn, .chip, .seg button { transition: background-color .15s ease-out } }
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <div class="eyebrow">The game-type plan · 19 Dec 2026 · the redesign branch at ce999bde</div>
+    <h1>Game types, every view</h1>
+    <p>47 modules, the parts every kind of game is drawn from, against the 8 places a game shows up, in each of its 6 stages. Each square says whether that module is built there today. Tap one to see what it should show.</p>
+  </header>
+
+  <section aria-labelledby="sum-h">
+    <h2 id="sum-h">Where we stand</h2>
+    <div class="controls" id="controls">
+      <div class="seg" role="group" aria-label="Lifecycle state" id="states"></div>
+      <div class="chips" role="group" aria-label="Groups" id="groups"></div>
+      <div class="legend" id="legend"></div>
+    </div>
+    <p class="muted" id="statesay"></p>
+    <div class="bars" id="bars" aria-label="Modules by status, a view each"></div>
+  </section>
+
+  <section aria-labelledby="grid-h">
+    <h2 id="grid-h">The grid</h2>
+    <p class="muted">Modules down, views across. The table scrolls sideways; the module names stay put.</p>
+    <div class="gridbox"><table class="grid" id="grid"></table></div>
+    <div class="detail" id="detail" hidden aria-live="polite"></div>
+  </section>
+
+  <section aria-labelledby="fr-h">
+    <h2 id="fr-h">On the phone today</h2>
+    <p class="muted">Real renders at 390 from the redesign branch, with the couch's real pictures. Each frame is one cell of the grid.</p>
+    <div class="frames" id="frames"></div>
+  </section>
+
+  <section aria-labelledby="cat-h">
+    <h2 id="cat-h">The catalog</h2>
+    <p class="muted">Each module at four sizes. <b>G</b> the glance line (a chip, the plate, the bell). <b>C</b> the card (Tonight, the Games row, the watch along's row). <b>E</b> the expander, one tap down. <b>F</b> the full tab.</p>
+    <div class="catgrid" id="catalog"></div>
+  </section>
+
+  <section aria-labelledby="sw-h">
+    <h2 id="sw-h">Sideways swiping</h2>
+    <p class="muted">Only where you can see it's there: the next card peeking, dots, arrows.</p>
+    <div class="list" id="swipe"></div>
+  </section>
+
+  <section aria-labelledby="ln-h">
+    <h2 id="ln-h">The lanes and their games</h2>
+    <p class="muted">Each lane shoots its witness games on every view. Tier 1 is every view in every state; tier 2 the page in every state and the glance views mid-season and at the end; tier 3 every view mid-season.</p>
+    <div class="list lanes" id="lanes"></div>
+  </section>
+
+  <footer>Made by <code>node scripts/game-types-grid.js html</code> from tools/game-types/catalog.cjs. A square changes only with a frame that shows it.</footer>
+</div>
+
+<script>
+const DATA = /*DATA*/null;
+const $ = (s) => document.querySelector(s);
+const h = (tag, attrs = {}, ...kids) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(attrs)) { if (k === 'class') e.className = v; else if (k === 'text') e.textContent = v; else e.setAttribute(k, v); } for (const k of kids) if (k != null) e.append(k); return e; };
+const NAMES = { B: 'Built', P: 'Partly built', D: 'Designed', M: 'Missing', '-': 'Not here' };
+const mark = (c) => { const e = h('span', { class: 'mk ' + (c === '-' ? 'na' : c), 'aria-hidden': 'true' }); return e; };
+const sizeOf = { page: 'F', tonight: 'C', wa: 'G', door: 'E', games: 'C', home: 'G', bell: 'G', reveal: 'C' };
+let state = 2, group = 'all', open = null;
+try { const s = localStorage.getItem('gtg-state'); if (s != null && DATA.states[+s]) state = +s; } catch (e) {}
+
+function controls() {
+  const st = $('#states');
+  DATA.states.forEach((s, i) => { const b = h('button', { type: 'button', 'aria-pressed': String(i === state), text: s.name }); b.onclick = () => { state = i; try { localStorage.setItem('gtg-state', i); } catch (e) {} render(); }; st.append(b); });
+  const gr = $('#groups');
+  [{ id: 'all', name: 'All' }, ...DATA.groups].forEach((g) => { const b = h('button', { type: 'button', class: 'chip', 'aria-pressed': String(g.id === group), text: g.name }); b.onclick = () => { group = g.id; render(); }; gr.append(b); });
+  const lg = $('#legend');
+  for (const c of ['B', 'P', 'D', 'M', '-']) lg.append(h('span', {}, mark(c), NAMES[c]));
+}
+
+function render() {
+  [...$('#states').children].forEach((b, i) => b.setAttribute('aria-pressed', String(i === state)));
+  [...$('#groups').children].forEach((b, i) => b.setAttribute('aria-pressed', String(['all', ...DATA.groups.map((g) => g.id)][i] === group)));
+  $('#statesay').textContent = DATA.states[state].say;
+  // Bars
+  const bars = $('#bars'); bars.replaceChildren();
+  const mods = DATA.modules.filter((m) => group === 'all' || m.group === group);
+  for (const v of DATA.views) {
+    const c = { B: 0, P: 0, D: 0, M: 0 };
+    for (const m of mods) { const x = m.s[v.id][state]; if (x !== '-') c[x]++; }
+    const n = c.B + c.P + c.D + c.M;
+    const track = h('div', { class: 'track', role: 'img', 'aria-label': n ? `${c.B} built, ${c.P} partly, ${c.D} designed, ${c.M} missing` : 'Not shown in this state' });
+    for (const k of ['B', 'P', 'D', 'M']) if (c[k]) track.append(h('i', { class: k, style: `flex:${c[k]}` }));
+    bars.append(h('div', { class: 'bar' + (n ? '' : ' none') }, h('span', { class: 'name', text: v.name }), track, h('span', { class: 'cnt', text: n ? `${c.B + c.P} of ${n} built` : '—' })));
+  }
+  // Grid
+  const t = $('#grid'); t.replaceChildren();
+  const head = h('tr', {}, h('th', { class: 'mod', scope: 'col', text: 'Module' }));
+  for (const v of DATA.views) head.append(h('th', { scope: 'col', text: v.name }));
+  t.append(h('thead', {}, head));
+  const tb = h('tbody');
+  for (const g of DATA.groups) {
+    if (group !== 'all' && g.id !== group) continue;
+    tb.append(h('tr', { class: 'grp' }, h('th', { colspan: String(DATA.views.length + 1), scope: 'colgroup', text: g.name })));
+    for (const m of DATA.modules.filter((x) => x.group === g.id)) {
+      const tr = h('tr', {}, h('th', { class: 'mod', scope: 'row', text: m.name }));
+      for (const v of DATA.views) {
+        const c = m.s[v.id][state];
+        const key = m.id + '|' + v.id;
+        const b = h('button', { type: 'button', class: 'cellbtn', 'aria-expanded': String(open === key), 'aria-label': `${m.name} on ${v.name}: ${NAMES[c]}` }, mark(c));
+        b.onclick = () => { open = open === key ? null : key; render(); if (open) $('#detail').scrollIntoView({ block: 'nearest' }); };
+        tr.append(h('td', {}, b));
+      }
+      tb.append(tr);
+    }
+  }
+  t.append(tb);
+  detail();
+}
+
+function detail() {
+  const d = $('#detail');
+  if (!open) { d.hidden = true; return; }
+  const [mid, vid] = open.split('|');
+  const m = DATA.modules.find((x) => x.id === mid), v = DATA.views.find((x) => x.id === vid);
+  const c = m.s[vid][state], size = sizeOf[vid];
+  const sizes = { G: m.G, C: m.C, E: m.E, F: m.F };
+  const shows = vid === 'tonight' || vid === 'reveal' ? [['C', m.C], ['E', m.E]] : vid === 'wa' || vid === 'home' ? [['G', m.G], ['C', m.C]] : [[size, sizes[size]]];
+  const dl = h('dl');
+  dl.append(h('dt', { text: 'Status' }), h('dd', { text: `${NAMES[c]} · ${DATA.states[state].name}` }));
+  for (const [k, txt] of shows) dl.append(h('dt', { text: k }), h('dd', { text: txt }));
+  dl.append(h('dt', { text: 'Grandma' }), h('dd', { text: m.grandma }), h('dt', { text: 'Data lover' }), h('dd', { text: m.lover }));
+  if (m.notes.length) dl.append(h('dt', { text: 'Today' }), h('dd', { text: m.notes.join(' ') }));
+  const fr = DATA.frames.filter((f) => f.view === vid && f.module === mid);
+  d.replaceChildren(h('div', { class: 'row' }, mark(c), h('h3', { text: `${m.name} · ${v.name}` })), h('p', { class: 'muted', text: v.say }), dl);
+  for (const f of fr) d.append(h('figure', {}, h('img', { src: f.img, alt: `${v.name}: ${f.say}`, loading: 'lazy', style: 'max-width:260px' }), h('figcaption', { text: f.say })));
+  d.hidden = false;
+}
+
+function catalog() {
+  const box = $('#catalog');
+  for (const g of DATA.groups) {
+    box.append(h('div', { class: 'grouphead' }, h('h3', { text: g.name }), h('p', { class: 'muted', text: g.say })));
+    for (const m of DATA.modules.filter((x) => x.group === g.id)) {
+      const sz = h('div', { class: 'sizes' });
+      for (const k of ['G', 'C', 'E', 'F']) sz.append(h('b', { text: k }), h('span', { text: m[k] }));
+      const tags = h('div', { class: 'tags' }); for (const t of m.on) tags.append(h('code', { text: t }));
+      box.append(h('details', { class: 'mod' },
+        h('summary', {}, h('span', { class: 'nm', text: m.name }), h('span', { class: 'g', text: m.G })),
+        h('div', { class: 'body' }, sz,
+          h('p', {}, h('b', { text: 'Grandma: ' }), m.grandma), h('p', {}, h('b', { text: 'Data lover: ' }), m.lover),
+          ...(m.notes.length ? [h('p', { class: 'muted', text: 'Today: ' + m.notes.join(' ') })] : []),
+          ...(m.on.length ? [tags] : []))));
+    }
+  }
+}
+
+function frames() {
+  const box = $('#frames');
+  for (const f of DATA.frames) {
+    const m = DATA.modules.find((x) => x.id === f.module), v = DATA.views.find((x) => x.id === f.view);
+    const si = DATA.states.findIndex((s) => s.id === f.state);
+    const c = m.s[f.view][si];
+    box.append(h('figure', {}, h('img', { src: f.img, alt: `${v.name}, ${f.game}: ${f.say}`, loading: 'lazy' }),
+      h('figcaption', {}, h('span', { class: 'where' }, mark(c), `${v.name} · ${DATA.states[si].name}`), h('b', { text: f.game }), h('span', { class: 'muted', text: f.say }))));
+  }
+}
+
+function swipe() {
+  const box = $('#swipe');
+  for (const s of DATA.swipe) box.append(h('div', {}, h('span', { class: 'verdict v-' + s.verdict, text: { yes: 'Worth it', try: 'Try it', keep: 'Keep', no: 'No' }[s.verdict] }), h('b', { text: s.where }), h('span', { class: 'muted', text: s.why })));
+}
+
+function lanes() {
+  const L = [
+    ['L1', 'Glance views and lifecycle cards', 'The frame every lane builds on: the composer, the four sizes, all 8 views in all 6 states, the end and archived cards, the watch along declutter. Proven on the couch\'s three games.'],
+    ['L2', 'Lineups and head to head', 'The line graph, everyone\'s bench, head to head\'s schedule and playoffs, captain, slots, teams.'],
+    ['L3', 'Drafts and seasons', 'Outlast first: the draft board kept after the draft, auctions, waivers, stages, secret roles, the market.'],
+    ['L4', 'Pools and survival', 'The streak chart, the lives timeline, extras, fresh picks everywhere, co-op.'],
+    ['L5', 'Predictions, bets and party', 'Answers against results everywhere, calls, stakes, payoffs, bets, bingo on the watch along.'],
+    ['L6', 'Sports', 'The slate and Call it on every glance view, the Season league for the data lover, categories, squares.'],
+  ];
+  const box = $('#lanes');
+  for (const [id, name, say] of L) {
+    const ws = DATA.witnesses.filter((w) => w.lane === id);
+    const row = h('div', {}, h('h3', { text: `${id} · ${name}` }), h('span', { class: 'muted', text: say }));
+    for (const t of [1, 2, 3]) { const these = ws.filter((w) => w.tier === t); if (these.length) row.append(h('div', { class: 'tierrow' }, h('span', { class: 'tier', text: 'Tier ' + t }), h('span', { text: these.map((w) => `${w.id} ${w.name}`).join(' · ') }))); }
+    box.append(row);
+  }
+}
+
+controls(); render(); catalog(); frames(); swipe(); lanes();
+</script>

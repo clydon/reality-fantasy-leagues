@@ -488,7 +488,8 @@ const FRAMES = [
   { file: 'games-after3/g-alex/10-lineup-scores.png', view: 'page', state: 'mid', module: 'bench-left', game: 'Lineup League', say: 'Scores: everyone\'s starters; only your bench ("Ori +2 on your bench").' },
   { file: 'games-after3/g-alex/15-pool.png', view: 'page', state: 'mid', module: 'pool-pick', game: 'Pool Party (Survival Pool)', say: 'The pick as faces by tribe, used ones dimmed.' },
   { file: 'games-after3/g-alex/04-lineup.png', view: 'page', state: 'mid', module: 'lineup', game: 'Lineup League', say: 'My team: Swap and Start in place.' },
-  { file: 'games-after3/g-alex/03-games-tab.png', view: 'tonight', state: 'mid', module: 'points-race', game: 'Couch Cup (Outlast)', say: "The card's rail; its kind words still the old two (\"draft · how far yours go\")." },
+  { file: 'home-after/h-alex/10-show-down.png', view: 'tonight', state: 'mid', module: 'points-race', game: 'Couch Cup, Lineup League, Pool Party', say: 'Your games after Ep 5: a rail each and your place, but ties still read "T2" and "T1" and you are ringed in yellow (the old mark); the pool\'s row is the only one saying its kind ("Stayed").' },
+  { file: 'games-after3/g-alex/03-games-tab.png', view: 'games', state: 'mid', module: 'points-race', game: "Couch Cup (Outlast), the show's Games tab", say: 'The card\'s rail and "1st · 2 pts ahead of Jordan"; its kind still the old two words ("draft · how far yours go").' },
   { file: 'wa-overview-after/l-alex/03-show3.png', view: 'wa', state: 'mid', module: 'team-roster', game: 'Couch Cup, Lineup League, Pool Party', say: 'Chips with places; the row "2 of 4 still in".' },
   { file: 'wa-overview-after/l-alex/07-lineup-door.png', view: 'door', state: 'mid', module: 'points-race', game: 'Lineup League', say: 'The door: tonight\'s card ("1st of 4" still there).' },
   { file: 'home-after/h-alex/04-games.png', view: 'games', state: 'mid', module: 'points-race', game: 'Your games', say: 'Rows: the move or faces and "Tied 2nd"; nothing says the kind.' },
@@ -534,4 +535,23 @@ const WITNESSES = [
   { id: 'S9', tier: 3, lane: 'L6', base: 'season (golf)', name: 'Golf season by place', why: 'Pairwise', modules: ['points-race', 'point-why'] },
 ];
 
-module.exports = { STATES, VIEWS, GROUPS, MODULES, RULES_ONLY, RULES, FRAMES, WITNESSES };
+// Sideways swiping, judged per place (the user, 2026-12-19 ~11:05 PM, relayed: "I'm open to horizontal swipe scrolling if it's clear
+// that that ability is there. Only if you conclude it's a valuable option"). Only where the ability is plain to see: the next card
+// peeking at the edge, a pager or dots, arrows; never a hidden gesture. verdict: 'yes' (worth building), 'try' (the lane builds it
+// beside today's and the check picks), 'keep' (already sideways; keep its peek), 'no' (and why).
+const SWIPE = [
+  { view: 'wa', where: "The watch along's overview: one card a game", verdict: 'try', why: "Merges the chips and the people row into one card a game (the game's word, your place, one fact, your people), the next game's card peeking 24px, a pager of game marks under it; Calls stays pinned at the end. Two rows become one, which is the decluttering the user asked for. Lane 1 builds it beside today's chips and the check picks." },
+  { view: 'wa', where: 'The cast rail and the field', verdict: 'keep', why: 'Already sideways; a cut-off face at the edge says there is more. Keep the peek at every count.' },
+  { view: 'page', where: "Scores' episode and head to head's weeks", verdict: 'yes', why: "The ‹ Ep 5 › arrows make it plain; a swipe moving between episodes or weeks is what the arrows promise. The data lover pages a season quickly." },
+  { view: 'page', where: 'The pill tabs', verdict: 'no', why: 'The season grid, the cast rail and the line graph scroll sideways inside the tabs; a page swipe would fight them, and fantasy apps keep tabs as taps.' },
+  { view: 'end', where: 'The win or end card', verdict: 'yes', why: 'Three cards with dots (the podium, your season on the line graph, the season\'s bests): a story-like moment, one at a time, motion-rich (the user picks motion over calm when close).' },
+  { view: 'reveal', where: "The reveal's slides", verdict: 'keep', why: 'Already paged with its progress marks; a swipe is the same as a tap.' },
+  { view: 'home', where: "Home's hero plate", verdict: 'no', why: 'A carousel hides the second move; the plate says the first and "Also Pool Party and 1 more" opens the rest.' },
+  { view: 'home', where: "Home's score strip", verdict: 'keep', why: 'Already sideways with a game peeking.' },
+  { view: 'games', where: "The Games sheet's rows and matchups", verdict: 'no', why: 'A list scans faster than pages when you have many games; the strip already pages matchups.' },
+  { view: 'tonight', where: "Tonight's cards", verdict: 'no', why: 'Stacked so every game shows at once; opening in place is the expander.' },
+  { view: 'door', where: "The watch along's door", verdict: 'no', why: "One game's card; swiping to the next game is the overview's job." },
+  { view: 'bell', where: 'The bell', verdict: 'no', why: 'A list of lines.' },
+];
+
+module.exports = { STATES, VIEWS, GROUPS, MODULES, RULES_ONLY, RULES, FRAMES, WITNESSES, SWIPE };

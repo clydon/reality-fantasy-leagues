@@ -2401,7 +2401,7 @@ people; then the cast rail, or the field), the chat under the seam with about tw
 and kind; Tonight's door (sports: Plays and Stats); a scored moment as a card saying the games it moved. The A/B/C switch, the games cap
 and today's top pane are gone (watch-layout.tsx, wa-dock.tsx deleted). Left: (1) the person sheet's "Yours in Lineup League (starting)"
 line and "Score it for Aaliyah" (Score it from a face); (2) head to head's opponent line on the row (the live games read carries no
-matchup); (3) a change behind the chips' fade at 8 games (the green pip), and the slow glance's quiet dot (PFD's gap, the user's call);
+matchup); (3) a change behind the chips' fade at 8 games (the green pip), and the slow glance's quiet dot: **the user, ~11:00 PM: "dot yes, no buzz, keep people at the top"** (decisions.md, "the user's answers, and sideways swipes"), so a changed chip keeps a quiet dot until you next look, nothing buzzes, your people stay at the top; the top's clutter ("I'm not entirely sold on the top layout because its a bit cluttered") and one card a game with a swipe go to the game-type plan's lane 1 (docs/PLAN-game-types.md);
 (4) going home played on the rail (the card still plays it); (5) sports: the "+1.5" on its chips, live calls you're in as answer chips,
 a lineup or draft's players on the row, your player underlined in the field's result line, the scoring play as a card in the chat,
 "Your games didn't load"; (6) a door settling on a row's edge (it opens to 80% now); (7) the header's clock ("15:21 · Your clock" read as

@@ -121,6 +121,12 @@ function md() {
   out.push("");
   out.push(`Dial values that change no module (they say themselves in Rules and the move's own control): ${C.RULES_ONLY.map((x) => `\`${x}\``).join(", ")}.`);
   out.push("");
+  out.push("## Sideways swiping, by place");
+  out.push("");
+  out.push("The user, 2026-12-19 ~11:05 PM (relayed): \"I'm open to horizontal swipe scrolling if it's clear that that ability is there. Only if you conclude it's a valuable option.\" Only where it's plain to see (the next card peeking, a pager or dots, arrows).");
+  out.push("");
+  for (const x of C.SWIPE) out.push(`- **${x.where}:** ${x.verdict}. ${x.why}`);
+  out.push("");
   out.push("## Status by view and state");
   out.push("");
   out.push("Counts of modules a view carries in a state: built / partly / designed / missing (n/a left out).");
@@ -146,6 +152,7 @@ function html() {
     states: C.STATES, views: C.VIEWS, groups: C.GROUPS, status: STATUS, rules: C.RULES,
     modules: C.MODULES.map((m) => ({ id: m.id, group: m.group, name: m.name, G: m.G, C: m.C, E: m.E, F: m.F, grandma: m.grandma, lover: m.lover, on: m.on, s: m.s, notes: m.notes || [] })),
     witnesses: C.WITNESSES,
+    swipe: C.SWIPE,
     frames: frames.map(({ img, view, state, module, game, say }) => ({ img, view, state, module, game, say })),
     counts: counts(),
   };
