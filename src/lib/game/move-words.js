@@ -4,13 +4,14 @@
 
 /**
  * What a game asks of you for an episode's pick, from its spec's shape: several fresh picks ("Pick 2"), a pool's pick with a second
- * beside it ("Pick who stays and a second"), a pool's one ("Pick who stays"), or a pick scored some other way ("Make your pick").
+ * beside it ("Pick 2 who stay": both must stay; "Pick who stays and a second" cut on the Games row at 390), a pool's one ("Pick who
+ * stays"), or a pick scored some other way ("Make your pick").
  * `each` the spec's get.each; `second` whether the pool has a second pick (get.second); `stays` whether a pick scores by staying in
  * (a pool: get.by "pick" not scored by moments).
  */
 function pickAsk({ each = 1, second = false, stays = false } = {}) {
   if (each > 1) return `Pick ${each}`;
-  if (second) return "Pick who stays and a second";
+  if (second) return "Pick 2 who stay";
   return stays ? "Pick who stays" : "Make your pick";
 }
 

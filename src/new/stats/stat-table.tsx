@@ -253,7 +253,7 @@ export function StatTable({
         key: "picks",
         label: "Picks",
         cols: [
-          { id: "yours", short: "Yours", head: "Your pick", label: "When you last picked them", digits: 0, better: "higher", get: (r) => (r.id ? (mine.get(r.id) ?? null) : null), text: (v) => `Ep ${v}`, mine: (r) => !!open && r.id === open.pick },
+          { id: "yours", short: "Yours", head: "Yours", label: "When you last picked them", digits: 0, better: "higher", get: (r) => (r.id ? (mine.get(r.id) ?? null) : null), text: (v) => (open && v === open.episode ? `For Ep ${v}` : `Used Ep ${v}`), mine: (r) => !!open && r.id === open.pick },
           { id: "picked", short: "Picked", head: "Picked", label: "Times the couch picked them, as far as you've seen", digits: 0, better: "higher", get: (r) => (r.id ? count.get(r.id) || null : null) },
         ],
       });

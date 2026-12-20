@@ -346,6 +346,22 @@ export function glanceOf(g: GameView, ctx: GlanceCtx = {}): GlanceM {
   } else if (design.goal === "alive") {
     standing = you.out ? "Out" : "Still in";
     goal = you.out ? "" : `${plural(you.lives ?? 0, "life", "lives")} left`;
+    // A pool on lives with others still in (lane 4, part 3: Tonight's card said "Still in · 3 lives left" beside its "3 lives" chip):
+    // the place by lives and the gap in lives, as the page's plate says it (pool-words.ts livesWords).
+    const alive = field.filter((p) => !p.out);
+    if (!you.out && you.lives != null && alive.length > 1) {
+      const lv = (p: GPerson) => p.lives ?? 0;
+      const ties = alive.filter((p) => p !== you && lv(p) === lv(you));
+      const ahead = alive.filter((p) => lv(p) > lv(you)).sort((a, b) => lv(a) - lv(b));
+      const behind = alive.filter((p) => lv(p) < lv(you)).sort((a, b) => lv(b) - lv(a));
+      const place = ord(ahead.length + 1);
+      standing = ties.length ? `Tied ${place} with ${ties.length > 2 ? plural(ties.length, "other") : ties.map(nameOf).join(" and ")}` : place;
+      goal = ahead[0] ? `${plural(lv(ahead[0]) - lv(you), "life", "lives")} behind ${ahead[0].first}` : behind[0] ? `${plural(lv(you) - lv(behind[0]), "life", "lives")} ahead of ${behind[0].first}` : `${plural(lv(you), "life", "lives")} left`;
+    }
+    // An extra only while it can save you (A11): a mulligan unspent; on your last life, a buyback unspent.
+    const pl = g.twists?.pool;
+    const extra = you.out || !pl ? null : (pl.mulligans ?? 0) > 0 ? "mulligan ready" : you.lives === 1 && (pl.buybacks?.left ?? 0) > 0 ? `buyback ready · ${plural(pl.buybacks!.cost, "point")}` : null;
+    if (extra) goal = [goal, extra].filter(Boolean).join(" · ");
   } else if (design.goal === "target") {
     const to = facts.raceTo ?? 0;
     standing = `${ord(you.place)} · ${num(Math.max(0, to - you.value))} to go`;
@@ -662,19 +678,24 @@ export function awardsOf(g: GameView, rows: PlayRow[]): Award[] {
 }
 
 /** A pool's night: who picked whom, grouped by castaway, stayed or went home; who has no decided pick for it. */
-export function pickedOf(gl: GlanceM, ep: number): { groups: { id: string; ok: boolean | null; people: GPerson[] }[]; none: GPerson[] } {
-  const groups = new Map<string, { id: string; ok: boolean | null; people: GPerson[] }>();
+export function pickedOf(gl: GlanceM, ep: number): { groups: { id: string; ok: boolean | null; people: GPerson[]; also: string[] }[]; none: GPerson[] } {
+  const groups = new Map<string, { id: string; ok: boolean | null; people: GPerson[]; also: string[] }>();
   const none: GPerson[] = [];
+  const into = (id: string, ok: boolean | null, p: GPerson, also: boolean) => {
+    const grp = groups.get(id) ?? { id, ok, people: [], also: [] };
+    grp.people.push(p);
+    if (also) grp.also.push(p.playerId);
+    groups.set(id, grp);
+  };
   for (const p of gl.byPlace) {
     const pk = p.picks.find((x) => x.episode === ep && x.castawayId);
     if (!pk || !pk.castawayId) {
       none.push(p);
       continue;
     }
-    const ok = pk.second && !pk.second.void && pk.second.correct === false ? false : pk.correct;
-    const grp = groups.get(pk.castawayId) ?? { id: pk.castawayId, ok, people: [] };
-    grp.people.push(p);
-    groups.set(pk.castawayId, grp);
+    // Each castaway's own fate; a second pick that counted sits under its castaway too, "also" (lane 4, part 3: A12).
+    into(pk.castawayId, pk.correct, p, false);
+    if (pk.second && !pk.second.void) into(pk.second.id, pk.second.correct, p, true);
   }
   return { groups: [...groups.values()].sort((a, b) => (a.ok === b.ok ? b.people.length - a.people.length : a.ok === false ? -1 : 1)), none };
 }

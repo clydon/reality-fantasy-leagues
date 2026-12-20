@@ -1,7 +1,8 @@
 "use client";
 
 import { useLayoutEffect, useRef, useState, type JSX, type ReactNode } from "react";
-import { Check, ChevronDown, ChevronRight, Heart } from "lucide-react";
+import { Check, ChevronDown, ChevronRight } from "lucide-react";
+import { Hearts } from "../ui/hearts";
 import { epName } from "@/lib/game/show-words";
 import { boardState, firstName, glanceOf, lineAt, num, playsOf, railLayout, rec, type GlanceM, type GPerson } from "@/lib/game/glance";
 import type { GameView } from "@/lib/game/game-view";
@@ -31,15 +32,6 @@ import { startRun } from "./moves-run-store";
 // reduced motion shows it as it ends.
 
 type Opener = (d: Door) => void;
-function Hearts({ left, of, size }: { left: number; of: number; size: number }) {
-  return (
-    <span className="flex items-center gap-1" aria-label={`${left} of ${of} lives left`}>
-      {Array.from({ length: of }, (_, i) => (
-        <Heart key={i} style={{ width: size, height: size }} className={i < left ? "fill-foreground text-foreground" : "text-edge"} aria-hidden />
-      ))}
-    </span>
-  );
-}
 
 // ---------- Tonight's board ----------
 

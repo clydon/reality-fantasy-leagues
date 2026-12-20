@@ -2,7 +2,8 @@
 
 import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { waitingWords } from "./waiting-words";
-import { BellRing, Bot as BotIcon, Check, ChevronLeft, ChevronRight, Heart, MoreHorizontal, Settings } from "lucide-react";
+import { BellRing, Bot as BotIcon, Check, ChevronLeft, ChevronRight, MoreHorizontal, Settings } from "lucide-react";
+import { Hearts } from "../ui/hearts";
 import { epName } from "@/lib/game/show-words";
 import { chipsOf, type PageModel, type StripM } from "@/lib/game/game-page/model";
 import { has } from "@/lib/game/game-page/compile";
@@ -505,16 +506,6 @@ function WaitingLine({ show, wg }: { show: ShowData; wg: GameView }) {
         {rest ? ` · ${rest}` : null}
       </span>
     </div>
-  );
-}
-
-function Hearts({ left, of, size = 20 }: { left: number; of: number; size?: number }) {
-  return (
-    <span className="flex flex-none items-center gap-1" aria-label={`${left} of ${of} lives left`} data-hearts>
-      {Array.from({ length: of }, (_, i) => (
-        <Heart key={i} style={{ width: size, height: size }} className={i < left ? "fill-foreground text-foreground" : "text-edge"} aria-hidden />
-      ))}
-    </span>
   );
 }
 
@@ -1440,7 +1431,7 @@ function ResultsTab(p: LeagueProps & { gl: GlanceM; kind: "scores" | "picks" | "
       {p.kind === "picks" && wg.page.main === "ladder" && gl.field.length > 1 && (
         <section data-every-pick className="rounded-[4px] bg-card p-3.5">
           <h3 className="type-head mb-2">Every pick</h3>
-          <SeasonGrid g={wg} m={p.wm} words={show.words} due={gl.now.state === "due"} drill={p.drill} tiles onPerson={(pid) => (pid === gl.you?.playerId ? p.drill.open({ kind: "person", playerId: pid, episode: null }) : p.drill.open({ kind: "you-them", playerId: pid }))} />
+          <SeasonGrid g={wg} m={p.wm} words={show.words} due={gl.now.state === "due"} drill={p.drill} tiles every onPerson={(pid) => (pid === gl.you?.playerId ? p.drill.open({ kind: "person", playerId: pid, episode: null }) : p.drill.open({ kind: "you-them", playerId: pid }))} />
         </section>
       )}
     </div>
@@ -1599,7 +1590,20 @@ function PickedBody({ show, wg, gl, drill, ep, compact = false }: PlaysProps) {
   // "Your, Jordan's and Alex's streaks ended: Carter, Maggie and Danny went home" (one list of whose, one of who).
   const and = (xs: string[]) => (xs.length <= 1 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
   const whose = out.flatMap((x) => x.people.map((q) => (q.you ? "Your" : `${q.first}'s`)));
-  const story = out.length ? `${and(whose.map((w, i) => (i && w === "Your" ? "your" : w)))} streak${whose.length > 1 ? "s" : ""} ended: ${and(out.map((x) => firstName(castOf(x.id)?.name)))} went home` : "Everyone who picked stayed in";
+  const streaks = out.length ? `${and(whose.map((w, i) => (i && w === "Your" ? "your" : w)))} streak${whose.length > 1 ? "s" : ""} ended: ${and(out.map((x) => firstName(castOf(x.id)?.name)))} went home` : "Everyone who picked stayed in";
+  // A pool on lives says the night with what it cost (A12): "Carter went home · Riley lost a life · Jordan's lives ran out, bought back
+  // in for 2 points"; a mulligan that saved someone says so.
+  const costs = wg.table.flatMap((r) => {
+    const k = r.picks.find((x) => x.episode === ep);
+    if (!k) return [];
+    const who = r.you ? "You" : firstName(r.name);
+    if (typeof k.boughtBack === "number") return [`${r.you ? "Your" : `${who}'s`} lives ran out, bought back in for ${plural(k.boughtBack, "point")}`];
+    if (k.lifeLost) return [k.lives === 0 ? `${r.you ? "Your" : `${who}'s`} lives ran out` : `${who} lost a life`];
+    if (k.forgiven) return [`${r.you ? "Your" : `${who}'s`} mulligan saved ${r.you ? "you" : "them"}`];
+    return [];
+  });
+  const lives = !!poolOf(wg, show)?.livesOf;
+  const story = lives && out.length ? [`${and(out.map((x) => firstName(castOf(x.id)?.name)))} went home`, ...costs].join(" · ") : lives && !out.length ? "Everyone who picked stayed in" : streaks;
   const next = wg.plays.next?.set ? Object.values(wg.plays.next.set).filter(Boolean).length : 0;
   return (
     <>
@@ -1613,20 +1617,21 @@ function PickedBody({ show, wg, gl, drill, ep, compact = false }: PlaysProps) {
             </button>
             <span className="min-w-0">
               <b className="block text-row">{firstName(c?.name)}</b>
-              <small className={`text-detail font-bold ${x.ok ? "text-good" : x.ok === false ? "text-live" : "text-muted-foreground"}`}>{x.ok ? "Stayed ✓" : x.ok === false ? "Went home ✕" : "Not decided yet"}</small>
+              <small className={`text-detail font-bold ${x.ok ? "text-good" : x.ok === false ? "text-live" : "text-muted-foreground"}`}>{x.ok ? "Stayed" : x.ok === false ? "Went home" : "Not decided yet"}</small>
             </span>
             {/* Each picker's face with their first name under it, yours "You" (PFD 1, 9: whose faces?). */}
             <span className="flex flex-wrap justify-end gap-x-1.5 gap-y-1">
+              {/* A second pick (A12) under its castaway: the face with "also" after the name. */}
               {x.people.map((q) =>
                 q.you ? (
                   <span key={q.playerId} data-picker="you" className="grid justify-items-center gap-1 pt-1">
                     <PersonTile id={q.userId ?? q.playerId} name={q.name} size={28} you />
-                    <small className="type-kicker text-foreground">You</small>
+                    <small className="type-kicker text-foreground">{x.also.includes(q.playerId) ? "You also" : "You"}</small>
                   </span>
                 ) : (
                   <button key={q.playerId} type="button" data-picker={q.first} aria-label={`You and ${q.first}`} onClick={() => drill.open({ kind: "you-them", playerId: q.playerId })} className="nd-press grid min-w-11 justify-items-center gap-1 pt-1">
                     <PersonTile id={q.userId ?? q.playerId} name={q.name} size={28} bot={isBotSeatId(wg, q.playerId)} />
-                    <small className="type-kicker text-muted-foreground">{q.first}</small>
+                    <small className="type-kicker text-muted-foreground">{x.also.includes(q.playerId) ? `${q.first} also` : q.first}</small>
                   </button>
                 )
               )}
@@ -2339,6 +2344,7 @@ function PoolRuns({ show, wg, gl, drill }: { show: ShowData; wg: GameView; gl: G
   if (!eps.length) return null;
   const rows = [...gl.field].sort((a, b) => a.place - b.place);
   const cell = 18;
+  // Each cell's tap fills its pitch (20 by 24, no dead gaps between cells): a 44 px target can't fit 13 columns at 390 (A7).
   return (
     <section data-pool-runs={of ? "lives" : "run"} className="rounded-[4px] bg-card p-3.5">
       <h3 className="type-head mb-2.5">{of ? "Lives, episode by episode" : "Every episode"}</h3>
@@ -2391,15 +2397,15 @@ function PoolRuns({ show, wg, gl, drill }: { show: ShowData; wg: GameView; gl: G
                   if (of) {
                     const left = Math.max(0, Math.min(of, typeof k.lives === "number" ? k.lives : of));
                     return (
-                      <button key={n} type="button" aria-label={label} title={label} onClick={open} className="relative flex items-end self-center overflow-hidden rounded-[2px]" style={{ height: cell, boxShadow: `inset 0 0 0 1px ${k.forgiven ? (q.you ? "var(--foreground)" : "var(--muted-foreground)") : "var(--edge)"}` }}>
-                        <i className="block w-full" style={{ height: (left / of) * cell, background: ink, ...(k.forgiven ? { outline: "1.5px solid var(--card)", outlineOffset: -4 } : {}) }} />
+                      <button key={n} type="button" aria-label={label} title={label} onClick={open} className="relative flex items-end self-center rounded-[2px] before:absolute before:-inset-x-px before:-inset-y-[4px]" style={{ height: cell, boxShadow: `inset 0 0 0 1px ${k.forgiven ? (q.you ? "var(--foreground)" : "var(--muted-foreground)") : "var(--edge)"}` }}>
+                        <i className="block w-full rounded-b-[2px]" style={{ height: (left / of) * cell, background: ink, ...(k.forgiven ? { outline: "1.5px solid var(--card)", outlineOffset: -4 } : {}) }} />
                       </button>
                     );
                   }
                   const on = kept(n);
                   const inBest = !!best && n >= best[0] && n <= best[1] && best[1] > best[0];
                   return (
-                    <button key={n} type="button" aria-label={label} title={label} onClick={open} className="relative self-center rounded-[2px]" style={{ height: cell, background: on ? (n >= now ? lit : ink) : "transparent", boxShadow: on ? undefined : "inset 0 0 0 1px var(--edge)", ...(on && k.forgiven ? { outline: "1.5px solid var(--card)", outlineOffset: -4 } : {}) }}>
+                    <button key={n} type="button" aria-label={label} title={label} onClick={open} className="relative self-center rounded-[2px] before:absolute before:-inset-x-px before:-inset-y-[4px]" style={{ height: cell, background: on ? (n >= now ? lit : ink) : "transparent", boxShadow: on ? undefined : "inset 0 0 0 1px var(--edge)", ...(on && k.forgiven ? { outline: "1.5px solid var(--card)", outlineOffset: -4 } : {}) }}>
                       {inBest && <i className="absolute inset-x-0 -bottom-1 block h-0.5" style={{ background: q.you ? "var(--foreground)" : lit }} />}
                     </button>
                   );
@@ -2622,7 +2628,24 @@ function Ladder({ show, wg, gl, drill }: LeagueProps & { gl: GlanceM }) {
       let run = 0;
       for (let i = seen.length - 1; i >= 0 && seen[i].correct; i--) run++;
       const ended = seen.at(-1)?.correct === false ? seen.at(-1)!.episode : null;
-      const line = v === "streak" ? (ended != null && x.value > 0 ? `Run ended ${epName(show.words, ended, "short")}` : run > 0 && run < x.value ? `Now ${run} in a row` : null) : null;
+      // The best run's span (A7: "Best 4 · Ep 1 to 4 · ended Ep 5"): the longest unbroken run of right nights, its first and last.
+      let best: { n: number; from: number; to: number } | null = null;
+      for (let i = 0, n = 0; i < seen.length; i++) {
+        n = seen[i].correct ? n + 1 : 0;
+        if (n && (!best || n >= best.n)) best = { n, from: seen[i - n + 1].episode, to: seen[i].episode };
+      }
+      const ep = (n: number) => epName(show.words, n, "short");
+      const span = best && best.n > 1 ? `${ep(best.from)} to ${best.to}` : best ? ep(best.from) : "";
+      const line =
+        v === "streak"
+          ? ended != null && x.value > 0
+            ? [`Best ${x.value}`, span, `ended ${ep(ended)}`].filter(Boolean).join(" · ")
+            : run > 0 && run < x.value
+              ? `Now ${run} in a row · best ${x.value}${span ? `, ${span}` : ""}`
+              : run > 0
+                ? `${run} in a row now`
+                : null
+          : null;
       if (!line && x.lives == null) return null;
       return (
         <span className="mt-0.5 inline-flex items-center gap-2 text-detail text-muted-foreground">

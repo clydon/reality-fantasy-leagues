@@ -322,6 +322,32 @@ function MovesBody({
     }
   }
 
+  // A pool's second pick saved on the tap too (lane 4, part 3: the page's "Choose who stays" button goes), Undo in the toast.
+  async function secondNow(g: GameView, id: string | null) {
+    const p = g.pick!;
+    const was = seconds[g.leagueId] ?? p.second?.id ?? null;
+    if (id === was || saving) return;
+    const name = (cid: string) => castName(faceIn(g, cid), g);
+    setSaving(true);
+    setSeconds((x) => ({ ...x, [g.leagueId]: id }));
+    try {
+      await write.second(g.leagueId, p.epId, g.playerId, id);
+      await after();
+      toast(id ? `${name(id)} also stays · ${epName(show.words, p.episode, "short")}` : "Second pick taken out", {
+        label: "Undo",
+        undo: () => {
+          setSeconds((x) => ({ ...x, [g.leagueId]: was }));
+          void write.second(g.leagueId, p.epId, g.playerId, was).then(after, (e) => toast.quiet(`Not undone: ${(e as Error).message}`));
+        },
+      });
+    } catch (e) {
+      setSeconds((x) => ({ ...x, [g.leagueId]: was }));
+      toast.quiet(`Not saved: ${(e as Error).message}`);
+    } finally {
+      setSaving(false);
+    }
+  }
+
   async function save() {
     const jobs: (() => Promise<void>)[] = [];
     const kinds = new Set<string>();
@@ -448,7 +474,7 @@ function MovesBody({
           g={g}
           where={place}
           chosen={picks[g.leagueId] ?? []}
-          pieces={{ second: seconds[g.leagueId] ?? null, onSecond: (id) => setSeconds((x) => ({ ...x, [g.leagueId]: id })) }}
+          pieces={{ second: seconds[g.leagueId] ?? null, onSecond: (id) => (place === "page" && !sport && tapSaves(g) ? void secondNow(g, id) : setSeconds((x) => ({ ...x, [g.leagueId]: id }))) }}
           seasonId={seasonId}
           couchId={show.couch?.id ?? null}
           league={sport ? (show.header?.sportsLeague ?? null) : null}
@@ -636,8 +662,8 @@ function MovesBody({
 }
 
 /** A pick the game's page saves on the tap (piece 6: a face tapped is the pick, Undo in the toast): one castaway an episode, not blind
- *  (its backups go with it) and no second pick beside it. Anything else keeps the button below. */
-const tapSaves = (g: GameView) => !!g.pick && g.pick.each === 1 && !g.pick.blind && !g.pick.second;
+ *  (its backups go with it); a pool's second pick saves on its own tap too (lane 4, part 3). Anything else keeps the button below. */
+const tapSaves = (g: GameView) => !!g.pick && g.pick.each === 1 && !g.pick.blind;
 
 /** A pick made in place: its button says the move ("Pick Linnea", "Pick Linnea and Rob"), lit once there's a change to save; nothing
  *  chosen yet, it says what to choose; saved and unchanged, it says so. Saving never locks: airtime does. */
@@ -1550,6 +1576,8 @@ function PoolPanel({ g, chosen, onPick, pieces, seasonId, couchId, league = null
     if (place === "first") {
       if (id === pieces!.second) return toast.quiet("That's your second pick: take it out there first");
       onPick(id);
+      // The first set, the next tap fills the second (the slot a tap fills moves on, as a form's next field).
+      if (!pieces!.second) setPlace("second");
       return;
     }
     if (id === firstId) return toast.quiet("That's your pick: a second pick is someone else");

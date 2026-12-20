@@ -2,6 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Avatar } from "../ui/bars";
+import { Hearts } from "../ui/hearts";
 import type { LiveGames, LiveSeen, ScoreIt } from "../data";
 import { FoldButton, FoldCard, FoldGroup, FoldMark, JustNow, gameMark, useFolds, type FoldChange, type FoldItem, type FoldLineProps } from "../ui/fold";
 import { CastFace, firstOf, segmentOfEvent } from "./live-view";
@@ -106,13 +107,17 @@ function Card({ game, sc, results, onFace, fold }: { game: Game; sc: ScoreIt | n
       <header className="flex items-center gap-2">
         <b className="min-w-0 truncate text-row">{game.name}</b>
         {fold.just && <JustNow />}
-        <span className="ml-auto flex flex-none items-center rounded-[2px] bg-secondary px-1.5 py-[2px] text-[10.5px] font-extrabold uppercase tracking-[0.08em] text-muted-foreground">
-          Early
-        </span>
+        {/* A pool's picks are settled by who goes home, never early or final (A14: the tag goes). */}
+        {!picks && (
+          <span className="ml-auto flex flex-none items-center rounded-[2px] bg-secondary px-1.5 py-[2px] text-[10.5px] font-extrabold uppercase tracking-[0.08em] text-muted-foreground">
+            Early
+          </span>
+        )}
+        {picks && <span className="ml-auto" />}
         <FoldButton onFold={fold.onFold} label={game.name} />
       </header>
       {picks && sc ? (
-        <Picks picks={picks} rows={rows} sc={sc} onFace={onFace} />
+        <Picks picks={picks} livesOf={pic?.kind === "picks" ? (pic.livesOf ?? null) : null} rows={season} sc={sc} onFace={onFace} />
       ) : team && sc ? (
         <Teams teams={team} rows={windowOf(rows, 4)} sc={sc} results={results} onFace={onFace} name={game.name} />
       ) : (
@@ -319,34 +324,45 @@ function Teams({ teams, rows, sc, results, onFace, name }: { teams: Team[]; rows
   );
 }
 
-/** A Survival Pool's card (Round 2h, the user: by tonight's picks): each pick's face and name, whose it is, and their streak. */
-function Picks({ picks, rows, sc, onFace }: { picks: Extract<Picture, { kind: "picks" }>["picks"]; rows: Row[]; sc: ScoreIt; onFace?: (name: string) => void }) {
+/** A pool's card (lane 4, l4-shape.md A14): a row a person in the season's order, tonight's pick as a face (sealed "Picked", none "Not
+ *  yet"), then their last five nights as cells (kept filled, broken outlined) or their hearts. No "?" tiles, no bare numbers, no prose. */
+function Picks({ picks, livesOf, rows, sc, onFace }: { picks: Extract<Picture, { kind: "picks" }>["picks"]; livesOf: number | null; rows: Row[]; sc: ScoreIt; onFace?: (name: string) => void }) {
+  const by = new Map(picks.map((p) => [p.playerId, p]));
+  const order = [...rows].sort((a, b) => a.place - b.place).filter((r) => by.has(r.playerId));
   return (
     <div className="mt-3">
       <b className="text-detail text-muted-foreground">Tonight&apos;s picks</b>
-      <ul className="mt-2 flex flex-col gap-1.5">
-        {picks.map((p) => {
-          const r = rows.find((x) => x.playerId === p.playerId);
-          if (!r) return null;
+      <ul className="mt-1.5 flex flex-col">
+        {order.map((r) => {
+          const p = by.get(r.playerId)!;
+          const first = (n: string) => firstOf(sc, n);
+          const what = p.castaway ? (p.second ? `${first(p.castaway)} and ${first(p.second)}` : first(p.castaway)) : p.sealed ? "Picked · shows at the lock" : "Not yet";
           return (
-            <li key={p.playerId} data-pick={r.name} data-out={p.out ? "1" : undefined}>
-              <button type="button" disabled={!p.castaway || !onFace} onClick={p.castaway && onFace ? () => onFace(p.castaway!) : undefined} className={`nd-press grid w-full grid-cols-[48px_1fr_auto] items-center gap-3 rounded-[8px] p-2 text-left ${r.you ? "chosen" : "bg-secondary"}`}>
-              {/* Sealed (A4) or none: a quiet square, never a "?". */}
-              {p.castaway ? <CastFace name={p.castaway} sc={sc} size={48} /> : <span aria-hidden className="size-12 rounded-[4px] bg-background/30" />}
+            <li key={p.playerId} data-pick={r.name} data-out={p.out ? "1" : undefined} className={`grid min-h-12 grid-cols-[28px_minmax(0,1fr)_auto_auto] items-center gap-2.5 border-t border-border py-1.5 first:border-t-0 ${r.you ? "shadow-[inset_0_2px_0_var(--foreground)]" : ""}`}>
+              <Avatar id={r.userId ?? r.playerId} name={r.name} size={28} />
               <span className="min-w-0">
-                <b className={`type-caption block truncate text-[20px] ${p.out ? "line-through" : ""}`}>{p.castaway ? firstOf(sc, p.castaway) : p.sealed ? "Picked" : "No pick"}</b>
-                <small className={`block truncate text-body-small ${r.you ? "" : "text-muted-foreground"}`}>{p.out ? `out · ${r.you ? "your" : `${r.name}'s`} streak ends` : p.sealed ? `${r.name}'s · shows at the lock` : r.you ? "your pick" : `${r.name}'s pick`}</small>
+                <b className={`block truncate text-row ${r.you ? "font-extrabold" : "font-semibold"}`}>{r.you ? "You" : r.name}</b>
+                <small className={`block truncate text-detail ${p.out ? "font-semibold text-live" : "text-muted-foreground"}`}>{p.out ? `${what} · went home` : what}</small>
               </span>
-              <span className={`flex items-center gap-1.5 rounded-full py-1 pl-1 pr-2.5 ${r.you ? "bg-[#121018]/15" : "bg-background/40"}`}>
-                <Avatar id={r.userId ?? r.playerId} name={r.name} size={24} />
-                <b className="text-body tabular-nums">{p.out ? 0 : p.streak}</b>
-              </span>
+              <button type="button" disabled={!p.castaway || !onFace} onClick={p.castaway && onFace ? () => onFace(p.castaway!) : undefined} aria-label={p.castaway ? `${p.castaway}, ${r.you ? "your" : `${r.name}'s`} pick` : undefined} className={`nd-press relative grid ${p.out ? "grayscale" : ""}`}>
+                {/* Sealed (A4) or none: a quiet square, never a "?". */}
+                {p.castaway ? <CastFace name={p.castaway} sc={sc} size={32} /> : <span aria-hidden className="size-8 rounded-[4px] bg-background/40" />}
               </button>
+              <span className="flex w-[64px] justify-end">
+                {livesOf ? (
+                  <Hearts left={Math.max(0, p.lives ?? livesOf)} of={livesOf} size={12} />
+                ) : (
+                  <span className="flex gap-[3px]" aria-label={`last ${p.runs?.length ?? 0} nights: ${(p.runs ?? []).filter(Boolean).length} kept`}>
+                    {(p.runs ?? []).map((k, i) => (
+                      <i key={i} aria-hidden className="block size-[10px] rounded-[1px]" style={k ? { background: r.you ? "var(--foreground)" : "color-mix(in oklab, var(--foreground) 60%, transparent)" } : { boxShadow: "inset 0 0 0 1px var(--edge)" }} />
+                    ))}
+                  </span>
+                )}
+              </span>
             </li>
           );
         })}
       </ul>
-      <p className="mt-3 text-detail text-muted-foreground">Streaks still going grow by 1 at the end</p>
     </div>
   );
 }

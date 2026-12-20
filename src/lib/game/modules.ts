@@ -375,6 +375,17 @@ function leadForms(x: LeadIn): Omit<LeadWords, "fact"> & { fact?: string } {
         if (x.cut.going) return { line: m ? `At risk · ${m} from safe` : "At risk", chip: "At risk", watcher, fact: m ? `${m} from safe` : "At risk" };
         return { line: `${placeWords(you.place, tiedWith(you).length > 0)} · safe${m ? ` · ${m} above the cut` : ""}`, chip: chipPlace(you), watcher, fact: m ? `Safe · ${m} above the cut` : "Safe" };
       }
+      // A pool on lives with others still in (lane 4, part 3): the place by lives and the gap in lives, as the page's plate and Tonight's
+      // card say it ("Tied 1st with Sam · 1 life ahead of Riley"); the chip keeps the lives (hearts on the watch along).
+      if (you.lives != null && live.length > 1) {
+        const lv = (s: Seat) => s.lives ?? 0;
+        const ties = live.filter((s) => s !== you && lv(s) === lv(you));
+        const ahead = live.filter((s) => lv(s) > lv(you)).sort((a, b) => lv(a) - lv(b));
+        const behind = live.filter((s) => lv(s) < lv(you)).sort((a, b) => lv(b) - lv(a));
+        const place = `${ties.length ? "Tied " : ""}${ordinal(ahead.length + 1)}${ties.length ? ` with ${ties.length > 2 ? `${ties.length} others` : ties.map((t) => first(t.name)).join(" and ")}` : ""}`;
+        const gap = ahead[0] ? `${lives(lv(ahead[0]) - lv(you))} behind ${first(ahead[0].name)}` : behind[0] ? `${lives(lv(you) - lv(behind[0]))} ahead of ${first(behind[0].name)}` : `${lives(you.lives)} left`;
+        return { line: `${place} · ${gap}`, chip: lives(you.lives), watcher, fact: `${place} · ${gap}` };
+      }
       return { line: you.lives != null ? `Still in · ${lives(you.lives)} left` : `Still in · ${left} left`, chip: you.lives != null ? lives(you.lives) : "In", watcher };
     }
     case "head-to-head": {

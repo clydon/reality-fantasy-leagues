@@ -370,9 +370,10 @@ function CastLevel({ show, seasonId, g, d, sheet, go, onLens, onWeek, onFlag }: 
   // A pool's castaway sheet ends on the move (piece 6, BACKLOG 575.2): "Pick Danny for Ep 6" while your pick is open and they're yours
   // to pick; not when they already are.
   const pickId = g && face ? face.id : null;
-  const canPick = !!(g && pickId && g.page.main === "ladder" && g.pick?.open && g.pick.available.includes(pickId) && g.pick.pick !== pickId);
+  const pool = !!(g && pickId && g.page.main === "ladder" && g.pick?.open);
+  const canPick = pool && g!.pick!.available.includes(pickId!) && g!.pick!.pick !== pickId && g!.pick!.second?.id !== pickId;
   return (
-    <Sheet {...sheet} open={sheet.open && !!name} foot={canPick ? <PickFoot show={show} g={g!} id={pickId!} /> : undefined} title={c?.name ?? name} subtitle={through ? `${show.header?.show.name ?? ""} · up to ${epName(show.words, through, "short")}` : (show.header?.show.name ?? undefined)}>
+    <Sheet {...sheet} open={sheet.open && !!name} foot={canPick ? <PickFoot show={show} g={g!} id={pickId!} /> : pool ? <PickedFoot show={show} g={g!} id={pickId!} /> : undefined} title={c?.name ?? name} subtitle={through ? `${show.header?.show.name ?? ""} · up to ${epName(show.words, through, "short")}` : (show.header?.show.name ?? undefined)}>
       {!stats.data ? (
         <Waiting />
       ) : c ? (
@@ -801,6 +802,9 @@ function PickFoot({ show, g, id }: { show: ShowData; g: GameView; id: string }) 
   const name = (cid: string) => castName(faceIn(g, cid), g);
   const ep = epName(show.words, p.episode, "short");
   const was = p.picks[0] ?? p.pick ?? null;
+  // A pool with a second pick, the first set (A6): the yellow is "Danny also stays", making them the pick instead the quiet one.
+  const asSecond = !!p.second && !!was;
+  const wasSecond = p.second?.id ?? null;
   const save = async () => {
     if (saving) return;
     setSaving(true);
@@ -817,10 +821,59 @@ function PickFoot({ show, g, id }: { show: ShowData; g: GameView; id: string }) 
       setSaving(false);
     }
   };
+  const saveSecond = async () => {
+    if (saving) return;
+    setSaving(true);
+    try {
+      await write.second(g.leagueId, p.epId, g.playerId, id);
+      await after();
+      toast(`${name(id)} also stays · ${ep}`, {
+        label: "Undo",
+        undo: () => void write.second(g.leagueId, p.epId, g.playerId, wasSecond).then(after, (e) => toast.quiet(`Not undone: ${(e as Error).message}`)),
+      });
+    } catch (e) {
+      toast.quiet(`Not saved: ${(e as Error).message}`);
+    } finally {
+      setSaving(false);
+    }
+  };
+  if (asSecond)
+    return (
+      <div className="grid gap-1.5">
+        <Btn tone="must" wide data-cast-second={id} disabled={saving} onClick={saveSecond}>
+          {saving ? "Saving…" : `${name(id)} also stays · ${ep}`}
+        </Btn>
+        <Btn wide data-cast-pick={id} disabled={saving} onClick={save}>
+          Make {name(id)} your pick instead
+        </Btn>
+      </div>
+    );
   return (
     <Btn tone="must" wide data-cast-pick={id} disabled={saving} onClick={save}>
       {saving ? "Saving…" : `Pick ${name(id)} for ${ep}`}
     </Btn>
+  );
+}
+
+/** The foot when they can't be your pick (A5, A6): yours already ("Your Ep 6 pick"), used ("Used Ep 4 · back once you've used
+ *  everyone", or "· can't be picked again"), or out. One quiet line; the move is on My pick. */
+function PickedFoot({ show, g, id }: { show: ShowData; g: GameView; id: string }) {
+  const p = g.pick!;
+  const ep = epName(show.words, p.episode, "short");
+  const used = p.blocked.find((b) => b.id === id);
+  const line =
+    p.pick === id
+      ? `Your ${ep} pick`
+      : p.second?.id === id
+        ? `Also stays · your ${ep} second pick`
+        : used
+          ? `Used ${epName(show.words, used.episode, "short")} · ${used.reason === "cycle" ? "back once you've used everyone" : used.reason === "used" ? "can't be picked again" : `not for ${ep}`}`
+          : null;
+  if (!line) return null;
+  return (
+    <p data-cast-picked={id} className="type-small py-2 text-center text-muted-foreground">
+      {line}
+    </p>
   );
 }
 

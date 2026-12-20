@@ -56,7 +56,7 @@ export type LiveGamePicture =
   | { kind: "team"; players: { playerId: string; in: number; team: (LiveGameFace & { outEp: number | null; counts?: boolean })[]; best?: { of: number; tonight: number } }[] }
   /** `sealed`: someone else's pick for an episode whose lock hasn't passed by the real clock (l4-shape.md A4: one gate on every view,
    *  as Picks' "Picked"): picked, but not who. */
-  | { kind: "picks"; picks: { playerId: string; castaway: string | null; streak: number; out: boolean; sealed?: boolean }[] };
+  | { kind: "picks"; livesOf?: number | null; picks: { playerId: string; castaway: string | null; second?: string | null; streak: number; out: boolean; sealed?: boolean; lives?: number | null; runs?: boolean[] }[] };
 
 export interface LiveGame {
   leagueId: string;
@@ -157,16 +157,22 @@ function pictureOf(draft: LeagueState, n: number, rows: TableRow[]): LiveGamePic
   }
   if (pieces.hasWeeklyPicks && !StateLogic.PickEmLogic.byMoments(draft)) {
     if (!ep) return null;
+    const livesOf = StateLogic.PickEmLogic.parts(draft)?.lives ?? null;
     return {
       kind: "picks",
+      livesOf: typeof livesOf === "number" && Number.isInteger(livesOf) && livesOf > 0 ? livesOf : null,
       picks: rows.map((r) => {
-        const pick = StateLogic.pickEmPickFor(draft, ep.id, r.playerId);
+        const pick = StateLogic.pickEmPickFor(draft, ep.id, r.playerId) as { castawayId: string; second?: string } | null;
+        // The door's row a person (lane 4, A14): the last five decided nights before tonight, kept or broken, and the lives left.
+        const runs = r.picks.filter((k) => k.episode < n && k.correct !== null).slice(-5).map((k) => (k.correct === true || !!k.forgiven || !!k.skipped) && !k.lifeLost);
+        const mine = { runs, lives: r.lives ?? null };
         // One sealed gate (A4): another's pick shows once the episode's lock has passed by the real clock (watching on your own clock
         // before it airs, it's only "Picked").
-        if (pick && !r.you && ep.airsAt && Date.parse(ep.airsAt) > Date.now()) return { playerId: r.playerId, castaway: null, streak: r.week ?? 0, out: false, sealed: true };
+        if (pick && !r.you && ep.airsAt && Date.parse(ep.airsAt) > Date.now()) return { playerId: r.playerId, castaway: null, streak: r.week ?? 0, out: false, sealed: true, ...mine };
         // A pick who went home in the draft of tonight: their streak breaks (Round 2's Survival Pool card).
-        const out = !!pick && draft.castaways.find((c) => c.id === pick.castawayId)?.status !== "active";
-        return { playerId: r.playerId, castaway: pick ? nameOf(pick.castawayId) : null, streak: r.week ?? 0, out };
+        const gone = (id: string | undefined) => !!id && draft.castaways.find((c) => c.id === id)?.status !== "active";
+        const out = !!pick && (gone(pick.castawayId) || gone(pick.second));
+        return { playerId: r.playerId, castaway: pick ? nameOf(pick.castawayId) : null, second: pick?.second ? nameOf(pick.second) : null, streak: r.week ?? 0, out, ...mine };
       }),
     };
   }

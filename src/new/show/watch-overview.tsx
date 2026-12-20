@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Check, ChevronRight } from "lucide-react";
 import type { LiveGames, LiveSeen, ScoreIt } from "../data";
 import { FoldMark, gameMark } from "../ui/fold";
+import { Hearts } from "../ui/hearts";
 import { CastFace, firstOf, whatOf } from "./live-view";
 import { useGameChanges } from "./live-cards";
 
@@ -156,7 +157,13 @@ export function GameChips({ games, calls, chosen, onChoose, fresh, waiting }: { 
     // A change you haven't looked at keeps a quiet dot until you choose its chip (the user: "dot yes, no buzz").
     const foot = unseen.has(g.leagueId) && !on ? <i aria-hidden data-wa-unseen className="absolute right-1 top-1 size-1.5 rounded-full bg-good" /> : null;
     const roll = ch ? "motion-safe:animate-[count-roll_.2s_cubic-bezier(.16,1,.3,1)_both]" : "";
-    const numeral = form.word ? (
+    // A pool on lives (A13): its hearts, up to four; past four the number ("5 lives").
+    const hearts = !form.word && /^li(fe|ves)$/.test(form.unit) && Number(form.num) >= 1 && Number(form.num) <= 4 ? Number(form.num) : null;
+    const numeral = hearts ? (
+      <b key={ch?.key ?? "at-rest"} data-wa-hearts className={`flex items-center leading-none ${roll}`}>
+        <Hearts left={hearts} of={hearts} size={wide ? 12 : 10} />
+      </b>
+    ) : form.word ? (
       <b key={ch?.key ?? "at-rest"} className={`type-caption whitespace-nowrap leading-none ${roll} ${form.tone === "good" ? "text-good" : form.tone === "muted" ? "text-muted-foreground" : ""} text-row`}>
         {form.word}
       </b>

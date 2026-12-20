@@ -76,7 +76,13 @@ test("each lead's chip form and watcher's form", () => {
   const streak = M.leadWords({ lead: "streak", seats: seats([["Riley", 1, 6], ["Alex", 2, 5, true]]) });
   assert.deepEqual(streak, { line: "2nd · 5 in a row", chip: "2nd", watcher: "Riley leads · 6 in a row", fact: "5 in a row" });
   const lives = M.leadWords({ lead: "still-in", seats: seats([["Riley", 1, 3, false, { lives: 3 }], ["Alex", 2, 2, true, { lives: 2 }], ["Sam", 3, 0, false, { lives: 0, out: true }]]) });
-  assert.equal(lives.line, "Still in · 2 lives left");
+  // Lane 4, part 3: the place by lives and the gap in lives, as the plate says it, never "Still in" beside a lives chip.
+  assert.equal(lives.line, "2nd · 1 life behind Riley");
+  assert.equal(lives.fact, "2nd · 1 life behind Riley");
+  const tied = M.leadWords({ lead: "still-in", seats: seats([["Alex", 1, 3, true, { lives: 3 }], ["Sam", 1, 3, false, { lives: 3 }], ["Riley", 3, 2, false, { lives: 2 }]]) });
+  assert.equal(tied.line, "Tied 1st with Sam · 1 life ahead of Riley");
+  const alone = M.leadWords({ lead: "still-in", seats: seats([["Alex", 1, 2, true, { lives: 2 }], ["Sam", 2, 0, false, { lives: 0, out: true }]]) });
+  assert.equal(alone.line, "Still in · 2 lives left");
   assert.equal(lives.chip, "2 lives");
   assert.equal(lives.watcher, "2 still in · Riley has 3 lives");
   const h2h = M.leadWords({ lead: "head-to-head", seats: seats([["Jordan", 1, 4, false, { record: { wins: 4, losses: 1, ties: 0 } }], ["Alex", 3, 3, true, { record: { wins: 3, losses: 2, ties: 0 } }]]), next: "Riley", live: { you: 12, them: 9 } });
