@@ -28,7 +28,7 @@ test("a Call it: held by default, then right or wrong with the score and who had
   assert.deepEqual(right.held, { title: "Eagles at Jets is over", body: "Your pick's result is waiting" });
   assert.deepEqual(right.result, { title: "You were right: Eagles won", body: "24 to 17 · Riley and Sam had the Jets" });
   const wrong = finalPush({ ...call("nyj", "wrong"), others: [{ name: "Alex", mine: "phi" }] });
-  assert.deepEqual(wrong.result, { title: "You were wrong: Eagles won", body: "24 to 17 · Alex had them" });
+  assert.deepEqual(wrong.result, { title: "You were wrong: Eagles won", body: "24 to 17 · Alex had the Eagles" });
   assert.equal(finalPush({ ...call("phi", "right"), others: [] }).result.body, "24 to 17", "nobody on the other side: the score alone");
 });
 
@@ -64,4 +64,23 @@ test("a week: held by default; won, tied and lost in the composer's words, the t
 test("no push words ever say a code or 'pts'", () => {
   const lines = [finalPush(call("phi", "right")), finalPush({ shape: "week", week: "Week 12 picks", right: 5, of: 7, seats: seats4 })].flatMap((x) => [x.result, x.held]);
   for (const l of lines) assert.doesNotMatch(`${l.title} ${l.body}`, /\bT\d|\bpts\b/);
+});
+
+// Before the locks (BACKLOG 590 (a)'s rest): the spec's three lines, in the reader's zone.
+const { picksOpenPush, pickLeftPush, callDuePush, lockWords } = jiti("../src/lib/sports/game-push.ts");
+const NOW = new Date("2026-11-24T15:00:00Z"); // Tue 10:00 AM in New York
+
+test("a lock: its time the same day, else its weekday too", () => {
+  assert.equal(lockWords(new Date("2026-11-25T01:20:00Z"), NOW), "8:20 PM", "Tue 8:20 PM in New York: the same day");
+  assert.equal(lockWords(new Date("2026-11-27T01:15:00Z"), NOW), "Thu 8:15 PM");
+  assert.equal(lockWords(new Date("2026-11-25T01:20:00Z"), NOW, "America/Los_Angeles"), "5:20 PM", "the reader's own zone");
+});
+
+test("picks open, one pick left, a Call it due: the spec's words", () => {
+  assert.deepEqual(picksOpenPush({ week: "Week 12 picks", games: 7, firstLock: new Date("2026-11-27T01:15:00Z"), now: NOW }), { title: "Week 12 picks are open", body: "7 games, first locks Thu 8:15 PM" });
+  const sun = new Date("2026-11-29T18:00:00Z");
+  assert.deepEqual(pickLeftPush({ week: "Week 12 picks", left: 1, lock: sun, soonest: ["Steelers at Packers"], now: NOW }), { title: "1 pick left · Sun 1:00 PM", body: "Week 12 picks: Steelers at Packers" });
+  assert.deepEqual(pickLeftPush({ week: "Week 12 picks", left: 3, lock: sun, soonest: ["Steelers at Packers", "Bears at Lions"], now: NOW }), { title: "3 picks left · first locks Sun 1:00 PM", body: "Week 12 picks: Steelers at Packers and Bears at Lions" });
+  assert.deepEqual(callDuePush({ ask: "Who wins?", game: "Eagles at Jets", picked: ["Riley", "Sam"], lock: new Date("2026-11-25T01:20:00Z"), now: NOW }), { title: "Who wins Eagles at Jets?", body: "Riley and Sam picked · locks 8:20 PM" });
+  assert.equal(callDuePush({ ask: "Who wins?", game: "Eagles at Jets", picked: [], lock: new Date("2026-11-25T01:20:00Z"), now: NOW }).body, "locks 8:20 PM", "nobody's picked: the lock alone");
 });

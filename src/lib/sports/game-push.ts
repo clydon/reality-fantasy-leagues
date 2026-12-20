@@ -63,7 +63,7 @@ function callPush(x: FinalPushIn): { result: PushLine; held: PushLine } | null {
       })()
     : (() => {
         const them = others.filter((o) => o.mine && winner && o.mine === winner.id).map((o) => o.name);
-        return them.length ? `${names(them)} had them` : null;
+        return them.length && winner ? `${names(them)} had the ${winner.short}` : null;
       })();
   return {
     result: { title: `You were ${right ? "right" : "wrong"}: ${winner ? `${winner.short} won` : matchup}`, body: [score, said].filter(Boolean).join(" · ") || matchup },
@@ -97,4 +97,34 @@ function weekPush(x: FinalPushIn): { result: PushLine; held: PushLine } | null {
 /** The result and the held line for one person at a game's final; null when there's nothing to say yet (not settled, no pick). */
 export function finalPush(x: FinalPushIn): { result: PushLine; held: PushLine } | null {
   return x.shape === "call" ? callPush(x) : weekPush(x);
+}
+
+// ---------- before the locks: picks open, a pick left, a Call it due (BACKLOG 590 (a)'s rest; the spec's table) ----------
+
+/** "8:20 PM" the same day in `tz`, else "Thu 8:15 PM". */
+export function lockWords(at: Date, now: Date, tz = "America/New_York"): string {
+  const day = (d: Date) => d.toLocaleDateString("en-CA", { timeZone: tz });
+  const time = at.toLocaleTimeString("en-US", { timeZone: tz, hour: "numeric", minute: "2-digit" });
+  return day(at) === day(now) ? time : `${at.toLocaleDateString("en-US", { timeZone: tz, weekday: "short" })} ${time}`;
+}
+
+/** A week's picks open, none of yours made: "Week 12 picks are open · 7 games, first locks Thu 8:15 PM". */
+export function picksOpenPush(x: { week: string; games: number; firstLock: Date; now: Date; tz?: string }): PushLine {
+  return { title: `${x.week} are open`, body: `${x.games} ${x.games === 1 ? "game" : "games"}, first locks ${lockWords(x.firstLock, x.now, x.tz)}` };
+}
+
+/**
+ * Picks still to make with the next lock near: "1 pick left · Sun 1:00 PM" over "Week 12 picks: Steelers at Packers". `soonest`: the
+ * games that lock first (at `lock`), named; more past two counted.
+ */
+export function pickLeftPush(x: { week: string; left: number; lock: Date; soonest: string[]; now: Date; tz?: string }): PushLine {
+  const when = lockWords(x.lock, x.now, x.tz);
+  const named = x.soonest.length <= 2 ? andList(x.soonest) : `${x.soonest.slice(0, 2).join(", ")} and ${x.soonest.length - 2} more`;
+  return { title: `${x.left} ${x.left === 1 ? "pick" : "picks"} left · ${x.left > x.soonest.length ? "first locks " : ""}${when}`, body: `${x.week}: ${named}` };
+}
+
+/** A Call it with your pick still to make: "Who wins Eagles at Jets?" over "Riley and Sam picked · locks 8:20 PM". */
+export function callDuePush(x: { ask: string; game: string; picked: string[]; lock: Date; now: Date; tz?: string }): PushLine {
+  const ask = x.ask.replace(/\?\s*$/, "");
+  return { title: `${ask} ${x.game}?`, body: [x.picked.length ? `${names(x.picked)} picked` : null, `locks ${lockWords(x.lock, x.now, x.tz)}`].filter(Boolean).join(" · ") };
 }

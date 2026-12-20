@@ -3,7 +3,12 @@
 // sender is handed a stand-in that prints each reader's words (the push, and the bell's line behind it when held).
 //
 //   node scripts/dev-test/sports-push-check.js [--world=.ui-atlas/redesign-map/world.json] [--games=callBK,callLast,week]
-//        [--now=<ISO>] [--send]
+//        [--now=<ISO>] [--send] [--picks]
+//
+// --picks: the pushes before the locks instead (pick-pushes.ts pushSportsPicks: a week's picks open, a pick left, a Call it due),
+// with --games=callCG,week by default. Every seat of the world's has picked (riley, jordan and sam every game; alex isn't on Cowboys at
+// Giants): --join=alex joins him to it through the real route (POST /api/leagues/join, BASE=http://localhost:3028 by default), his
+// pick left to make, a world variant `down` takes away with the rest. Move --now to within two hours of its kickoff.
 //
 // Needs redesign-map-world.js up (its games; its stand-in ESPN, world.json's x-gys-sports, for the teams' short names) and the lane's
 // database (.env.local). --now: the job's clock (default now; a final more than 12 hours before it is
@@ -18,7 +23,8 @@ const jiti = require("jiti")(__filename, { alias: { "@db": path.join(__dirname, 
 
 const arg = (k, d) => (process.argv.find((a) => a.startsWith(`--${k}=`)) || "").split("=").slice(1).join("=") || d;
 const WORLD = JSON.parse(fs.readFileSync(arg("world", ".ui-atlas/redesign-map/world.json"), "utf8"));
-const KEYS = arg("games", "callBK,callLast,callEJ,week").split(",");
+const PICKS = process.argv.includes("--picks");
+const KEYS = arg("games", PICKS ? "callCG,week" : "callBK,callLast,callEJ,week").split(",");
 
 (async () => {
   const { pushSportsFinals } = jiti("../../src/lib/server/sports/game-pushes.ts");
@@ -38,7 +44,19 @@ const KEYS = arg("games", "callBK,callLast,callEJ,week").split(",");
     return { sent: 0, removed: 0, kept: userIds.length };
   };
   const now = arg("now", "") ? new Date(arg("now", "")) : new Date();
-  const out = await pushSportsFinals({ now, only, providers, ...(process.argv.includes("--send") ? {} : { send }) });
+  for (const who of arg("join", "").split(",").filter(Boolean)) {
+    const { api } = require("./browser");
+    const me = await api({ user: WORLD.people[who], pass: WORLD.password, headers: WORLD.headers ?? {} });
+    for (const k of KEYS) {
+      const { rows } = await pool.query("SELECT join_code FROM leagues WHERE id = $1", [WORLD.games[k]?.leagueId]);
+      if (!rows[0]?.join_code) continue;
+      const j = await me.call("POST", "/api/leagues/join", { code: rows[0].join_code });
+      console.log(`${who} joins ${k}: ${j.status}${j.status === 200 ? "" : ` ${JSON.stringify(j.body).slice(0, 120)}`}`);
+    }
+  }
+  const out = PICKS
+    ? await jiti("../../src/lib/server/sports/pick-pushes.ts").pushSportsPicks({ now, only, providers, ...(process.argv.includes("--send") ? {} : { send }) })
+    : await pushSportsFinals({ now, only, providers, ...(process.argv.includes("--send") ? {} : { send }) });
   console.log(`games told: ${out.games}, notices: ${out.told}`);
   await pool.end();
 })().catch((e) => {

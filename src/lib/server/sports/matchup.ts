@@ -364,6 +364,13 @@ export async function refreshSportsEvents(opts: { providers?: SportsProvider[]; 
   } catch (e) {
     errors.push(`final pushes: ${(e as Error).message.slice(0, 160)}`);
   }
+  // And before the locks: a week's picks open, a pick left, a Call it due (pick-pushes.ts: loaded here for the same reason).
+  try {
+    const { pushSportsPicks } = await import("./pick-pushes");
+    await pushSportsPicks({ now, providers });
+  } catch (e) {
+    errors.push(`pick pushes: ${(e as Error).message.slice(0, 160)}`);
+  }
   return { days: Math.min(days.size, MAX_DAYS), stored, finals, corrected, errors };
 }
 
