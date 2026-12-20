@@ -44,6 +44,9 @@
 //      thing a person comes to change, tapped from the page as they'd tap it (notifications, when results show, who sees what, the
 //      look, your shows and couches, your account, your phones, your name and picture, a problem to report); walk it as alex and
 //      casey. A step finds its row by the `[data-group=<id>]` both designs keep, else by its words
+//   g  a game's pages by game type, the most played first (piece 6): the Lineup League's tabs (your team, Scores, Standings,
+//      Castaways) and the doors in them (a castaway, someone else's row), then Pool Party's (your pick, a face tapped, Picks,
+//      Standings, Castaways); walk it as alex (in both) and casey (in neither: each game's Join)
 //   t  the stats panel: a game's numbers before kickoff (the chance, projected, the season a game), live and final, each opened by
 //      View team stats; a team's roster; the watch along's Stats tab live and on your own clock half way through the plays (--scores=shown)
 require("dotenv").config({ path: ".env.local", quiet: true });
@@ -147,6 +150,19 @@ async function showGames(c) {
   SHOW_GAMES.seasonId = (SHOW_GAMES.pool || SHOW_GAMES.lineup).seasonId;
   return SHOW_GAMES;
 }
+/** Route g: a game opened from the show's Games tab by its name (its row, or the first link or button that names it). */
+async function gameFrom(c, name) {
+  await c.tap(c.p.locator("main a, main button").filter({ hasText: name }).first());
+  await c.p.waitForTimeout(2500);
+}
+
+/** Route g: a sheet closed (Escape), then the game page's tab by its name. */
+async function gameTab(c, name) {
+  await c.p.keyboard.press("Escape").catch(() => {});
+  await c.p.waitForTimeout(500);
+  await c.tap(c.p.getByRole("tab", { name }).or(c.p.locator("[role=tablist] button, nav button").filter({ hasText: name })).first());
+}
+
 /** Route u: Your settings opened from Home's gear (so a step's taps count from Home). */
 async function settingsHome(c) {
   await c.home();
@@ -693,6 +709,32 @@ const ROUTES = {
       { id: "sign-out", say: "Keep them hidden, then Sign out (it asks first)", do: async (c) => { const keep = c.p.locator("[data-ask-keep]").first(); if (await keep.count()) await c.tap(keep); await c.tap(c.p.locator("[data-sign-out]").first()); } },
       { id: "other-phone", say: "Another phone gets the notifications: the kinds and Couch chat (a zt push row, taken out after)", do: async (c) => { await otherPhone(true); await settingsRow(c, "notifications", /^Notifications/); } },
       { id: "other-phone-down", say: "Look down from there", do: async (c) => { await c.scroll(600); await otherPhone(false); } },
+    ],
+  },
+  g: {
+    title: "A game's pages by game type, the most played first: the Lineup League (Weekly Lineup) and Pool Party (Survival Pool), each tab and the doors in it",
+    steps: [
+      { id: "home", say: "Open the app", do: (c) => c.home() },
+      { id: "show", say: "Tap ZT Survivor 51 in Your shows", do: async (c) => { await c.tap(c.p.locator("[data-band]").filter({ hasText: /Survivor/ }).first()); await c.p.waitForTimeout(6000); } },
+      { id: "games-tab", say: "Tap Games", do: (c) => c.tap(c.p.locator("nav a, nav button, [role=tab]").filter({ hasText: /^Games$/ }).first()) },
+      { id: "lineup", say: "Tap the Lineup League (its first tab)", do: (c) => gameFrom(c, /Lineup League/) },
+      { id: "lineup-down", say: "Look down it", do: (c) => c.scroll(700) },
+      { id: "lineup-lift", say: "Tap Start on the last bench row (piece 6: it lifts, every starter reads Bench; before, the lineup sheet)", do: (c) => c.tap(c.p.locator("[data-lineup-act=Start]:visible").last()) },
+      { id: "lineup-swap", say: "Tap Bench on the last starter: saved, the toast says the swap", do: async (c) => { const b = c.p.locator("[data-lineup-act=Bench]:visible").last(); if (await b.count()) { await c.tap(b); await c.p.waitForTimeout(600); } } },
+      { id: "lineup-undo", say: "Tap the toast's Undo, past its half-second guard: the lineup as it was", do: async (c) => { const u = c.p.getByRole("button", { name: /^Undo$/ }).last(); if (await u.count()) await c.tap(u); else await c.p.keyboard.press("Escape"); } },
+      { id: "lineup-door", say: "Tap the first castaway on your team", do: (c) => c.tap(c.p.locator("[data-cast-name]:visible").first()) },
+      { id: "lineup-scores", say: "Close it, then Scores", do: (c) => gameTab(c, /Scores|Matchup/) },
+      { id: "lineup-person", say: "Tap someone else's row", do: (c) => c.tap(c.p.locator("button[data-box-row]:visible").first()) },
+      { id: "lineup-standings", say: "Close it, then Standings", do: (c) => gameTab(c, /Standings/) },
+      { id: "lineup-standings-down", say: "Look down Standings", do: (c) => c.scroll(700) },
+      { id: "lineup-castaways", say: "Castaways", do: (c) => gameTab(c, /Castaways/) },
+      { id: "pool", say: "Back to Games, then Pool Party (its first tab)", do: async (c) => { await c.goto(`/show/${(await showGames(c)).seasonId}/games`); await gameFrom(c, /Pool Party/); } },
+      { id: "pool-down", say: "Look down it", do: (c) => c.scroll(700) },
+      { id: "pool-face", say: "Tap a castaway's face (the pick, saved at once since piece 6; before it, a face chosen for the button)", do: async (c) => { await c.tap(c.p.locator("[data-pick]:visible:not([disabled])").nth(1)); await c.p.waitForTimeout(600); } },
+      { id: "pool-undo", say: "Tap the toast's Undo (Take it back), past its half-second guard: the pick as it was", do: async (c) => { const u = c.p.getByRole("button", { name: /^(Take it back|Back to .+|Undo)$/ }).last(); if (await u.count()) await c.tap(u); } },
+      { id: "pool-picks", say: "Close it, then Picks", do: (c) => gameTab(c, /Picks/) },
+      { id: "pool-standings", say: "Standings", do: (c) => gameTab(c, /Standings/) },
+      { id: "pool-castaways", say: "Castaways", do: (c) => gameTab(c, /Castaways/) },
     ],
   },
   // The redesign's piece 1, after (docs/design-round/matchup-spec.md): the one matchup screen every door opens.

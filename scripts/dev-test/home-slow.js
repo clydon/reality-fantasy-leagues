@@ -6,7 +6,7 @@
 //   node scripts/dev-test/home-slow.js [--who=alex] [--hold=12000] [--out=.ui-atlas/stories/home-slow]
 //        [--world=.ui-atlas/redesign-map/world.json] [--path=/settings]
 //
-// `--path` films that page alone the same way (Your settings' round, piece 5: its profile, phones and home reads held), as
+// `--path` films that page alone the same way, every read it makes held (Your settings' round, piece 5; a game's page, piece 6), as
 // <out>/<who>/page-at-<s>s.png and page-loaded.png.
 //
 // Needs the app at BASE and redesign-map-world.js up (its stand-in ESPN's header and the zt_nd people). Reads only; writes
@@ -22,8 +22,9 @@ const WHO = arg("who", "alex");
 const HOLD = Number(arg("hold", "12000"));
 const OUT = path.join(arg("out", path.join(".ui-atlas", "stories", "home-slow")), WHO);
 const WORLD = JSON.parse(fs.readFileSync(arg("world", path.join(".ui-atlas", "redesign-map", "world.json")), "utf8"));
-const HELD = /\/api\/(home|couches\/|sports\/|me\/)/;
 const PATH = arg("path", "");
+// A page filmed alone holds every read it makes (a game's page reads its season's and league's too); Home holds its own.
+const HELD = PATH ? /\/api\// : /\/api\/(home|couches\/|sports\/|me\/)/;
 
 const words = (p) =>
   p.evaluate(() => {

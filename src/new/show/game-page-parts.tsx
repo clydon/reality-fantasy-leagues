@@ -549,28 +549,6 @@ function provisionalKey(g: GameView, words: ShowData["words"]): string | null {
   return `Dashed: ${parts.join("; ")}, and can change those ${move} until then.`;
 }
 
-function keyLine(g: GameView, words: ShowData["words"]): string {
-  // Once it's over there are no next ones (E3: the finished grid still said they stay hidden).
-  const k = g.over || g.waitingOn ? keyWords(g).replace(/ The next ones stay hidden until (they lock|they're decided)\./, "") : keyWords(g);
-  return k.replaceAll("episode", words.episode.toLowerCase());
-}
-
-function keyWords(g: GameView): string {
-  const p = g.plays;
-  // Round e3x: a game of one game (a Game-night draft) has no squares to explain: its points are the game's.
-  if (g.last != null && g.from === g.last) return "Each total is that team's points in the game.";
-  if (p.kind === "staged") return "Each stage keeps its own season on its own page. This is the overall, by points.";
-  if (g.players <= 1 && p.kind === "pick") return "Each square is that episode's pick.";
-  if (g.players <= 1 && p.kind !== "result") return "Each square is that episode's points. The next ones stay hidden until they lock.";
-  if (p.kind === "pick") return "Each square is that episode's pick. The next ones stay hidden until they're decided.";
-  if (p.kind === "result") return "Won or lost each week, against who the schedule set. A square opens that matchup.";
-  if (p.kind === "race") return `Each square is the running total, climbing to ${num(p.target ?? 0)}.`;
-  if (p.kind === "won") return "Each square is that episode's points; a teal one won the week.";
-  if (p.blocks.includes("boots")) return "Each square is how many of their team were still in after it; a red dot, one went home.";
-  if (p.kind === "lives") return "Each square is that episode's points; the couch's lives run along the foot.";
-  return "Each square is that episode's points; the week's best is outlined. The next ones stay hidden until they lock.";
-}
-
 /** The league's table as the season grid, framed in its panel (the user's pick, C): a row a person, a column an episode, a square by
  *  kind, the next episode only Set, Due or –; your row lit; every name, square and episode a door. */
 export function SeasonGrid({ g, m, words, due, drill, tiles = false, onPerson, held = null }: { g: GameView; m: PageModel; words: ShowData["words"]; due: boolean; drill: DrillState; tiles?: boolean; onPerson?: (playerId: string) => void; held?: string | null }) {
@@ -652,7 +630,7 @@ export function SeasonGrid({ g, m, words, due, drill, tiles = false, onPerson, h
                 className={`nd-press flex ${RH} items-center gap-1.5 ${line} text-left ${s.you && !tiles ? "-ml-2 w-[calc(100%+8px)] rounded-l-[3px] bg-secondary pl-2" : "w-full"}`}
               >
                 <Avatar id={s.userId ?? s.playerId} name={s.name} size={20} colour={look?.colour(s.userId ?? s.playerId)} />
-                <span className={`min-w-0 truncate text-[14px] ${tiles ? "font-bold" : "font-semibold"} ${s.out && p.kind !== "result" ? "text-muted-foreground" : tiles && s.you ? "text-chyron-line" : ""}`}>{s.you ? "You" : s.name.split(" ")[0]}</span>
+                <span className={`min-w-0 truncate text-[14px] ${tiles ? "font-bold" : "font-semibold"} ${s.out && p.kind !== "result" ? "text-muted-foreground" : tiles && s.you ? "text-foreground font-extrabold" : ""}`}>{s.you ? "You" : s.name.split(" ")[0]}</span>
               </button>
             </div>
           ))}
@@ -734,7 +712,7 @@ export function SeasonGrid({ g, m, words, due, drill, tiles = false, onPerson, h
         </button>
       )}
       <p className="mt-2.5 text-[13px] leading-[1.4] text-muted-foreground">
-        {held ? held : projBefore ? "Projected points: each player's projected stats at this game's scoring." : g.early != null && g.last != null && g.early === g.last ? `Points so far, as the plays come in: the final box score settles them.${projDuring ? " Under each, what they were projected." : ""}` : eps.length || p.kind === "staged" ? keyLine(g, words) : m.phase === "before" ? `It fills in from the first ${words.episode.toLowerCase()} with results, as far as you've watched.` : "Nothing counted yet, as far as you've watched."}
+        {held ? held : projBefore ? "Projected points: each player's projected stats at this game's scoring." : g.early != null && g.last != null && g.early === g.last ? `Points so far, as the plays come in: the final box score settles them.${projDuring ? " Under each, what they were projected." : ""}` : eps.length || p.kind === "staged" ? null : m.phase === "before" ? `It fills in from the first ${words.episode.toLowerCase()} with results, as far as you've watched.` : "Nothing counted yet, as far as you've watched."}
         {[m.couch.note, m.couch.players > all.length ? `${m.couch.players} playing` : null].filter(Boolean).map((x) => ` ${x}.`)}
         {provisionalKey(g, words) && (
           <span data-provisional-key className="mt-1 block">

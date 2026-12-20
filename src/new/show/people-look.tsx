@@ -118,12 +118,13 @@ export function PersonTile({ id, name, size = 30, you = false, out = false, bot 
   );
 }
 
-/** A player nameplate: their colour as an angled tag with their initial, then their first name in condensed caps; yours YOU. */
+/** A player nameplate: their colour as an angled tag with their initial, then their first name in condensed caps; yours YOU, the plate
+ *  everyone's is with the ink's rule along its top (Yours Is White; never a white block: piece 6). */
 export function NamePlate({ id, name, you = false }: { id: string; name: string; you?: boolean }) {
   const look = useLook();
   if (you)
     return (
-      <span data-plate="you" className="type-caption inline-flex h-[18px] flex-none items-center rounded-[2px] bg-foreground px-1.5 text-[11.5px] leading-[18px] tracking-[0.04em] text-background">
+      <span data-plate="you" className="type-caption inline-flex h-[18px] flex-none items-center rounded-[2px] bg-secondary px-1.5 text-[11.5px] leading-[18px] tracking-[0.04em] text-foreground shadow-[inset_0_2px_0_var(--foreground)]">
         You
       </span>
     );

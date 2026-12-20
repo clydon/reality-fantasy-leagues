@@ -525,7 +525,7 @@ export function CalmChoices<T extends string>({ label, data, value, options, onP
             aria-checked={value === o.id}
             {...{ [`data-${data}`]: o.id }}
             onClick={() => onPick(o.id)}
-            className={`nd-press relative inline-flex h-9 flex-none items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-[14px] font-semibold after:absolute after:inset-x-0 after:-inset-y-[4px] ${value === o.id ? "bg-foreground text-background" : "text-foreground outline-1 -outline-offset-1 outline-edge"}`}
+            className={`nd-press relative inline-flex h-9 flex-none items-center gap-1.5 whitespace-nowrap rounded-[3px] px-3 text-[14px] font-semibold after:absolute after:inset-x-0 after:-inset-y-[4px] ${value === o.id ? "chosen text-foreground" : "text-foreground outline-1 -outline-offset-1 outline-edge"}`}
           >
             {o.label}
           </button>
@@ -548,7 +548,7 @@ function ChipRow({ chips, value, pad, onPick }: { chips: Chip[]; value: string; 
   return (
     <div ref={row} role="tablist" aria-label="What's counted" className="flex gap-1.5 overflow-x-auto py-[5px] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" style={{ marginLeft: -pad, marginRight: -pad, paddingLeft: pad, paddingRight: pad }}>
       {chips.map((c) => (
-        <button key={c.key} type="button" role="tab" aria-selected={c.key === value} data-stat-chip={c.key} onClick={() => c.key !== value && onPick(c.key)} className={`relative h-[34px] flex-none whitespace-nowrap rounded-full px-3.5 text-[15px] font-semibold after:absolute after:inset-x-0 after:-inset-y-[5px] ${c.key === value ? "bg-foreground text-background" : "bg-secondary text-foreground"}`}>
+        <button key={c.key} type="button" role="tab" aria-selected={c.key === value} data-stat-chip={c.key} onClick={() => c.key !== value && onPick(c.key)} className={`relative h-[34px] flex-none whitespace-nowrap rounded-[3px] px-3.5 text-[15px] font-semibold after:absolute after:inset-x-0 after:-inset-y-[5px] ${c.key === value ? "chosen text-foreground" : "bg-secondary text-foreground"}`}>
           {c.label}
         </button>
       ))}
@@ -596,7 +596,7 @@ function SpanPanel({ span, seen, latest, turns, pad, onPick, presets, tonight = 
       </p>
       <div className="mt-2 flex gap-1.5 overflow-x-auto py-[5px] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" style={{ marginLeft: -pad, marginRight: -pad, paddingLeft: pad, paddingRight: pad }}>
         {(presets ?? presetsOf(seen, turns)).map(([w, x, y]) => (
-          <button key={w} type="button" data-span-preset={w} onClick={() => onPick([x, y], false)} className={`relative h-[34px] flex-none whitespace-nowrap rounded-full px-3 text-[15px] font-semibold after:absolute after:inset-x-0 after:-inset-y-[5px] ${x === a && y === b ? "bg-foreground text-background" : "bg-secondary text-foreground"}`}>
+          <button key={w} type="button" data-span-preset={w} onClick={() => onPick([x, y], false)} className={`relative h-[34px] flex-none whitespace-nowrap rounded-[3px] px-3 text-[15px] font-semibold after:absolute after:inset-x-0 after:-inset-y-[5px] ${x === a && y === b ? "chosen text-foreground" : "bg-secondary text-foreground"}`}>
             {w}
           </button>
         ))}

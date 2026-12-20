@@ -295,6 +295,31 @@ function MovesBody({
     return false;
   };
 
+  // The game's page: a face tapped is the pick, saved at once, and the toast's Undo puts back what was there (piece 6, games-intent.md).
+  async function pickNow(g: GameView, id: string) {
+    const p = g.pick!;
+    const was = p.picks[0] ?? p.pick ?? null;
+    if (id === was || saving) return;
+    const name = (cid: string) => castName(faceIn(g, cid), g);
+    const ep = epName(show.words, p.episode, "short");
+    setSaving(true);
+    setPicks((x) => ({ ...x, [g.leagueId]: [id] }));
+    try {
+      await write.pick(g.leagueId, p.epId, g.playerId, id);
+      await after();
+      toast(`${name(id)}'s your ${ep} pick`, {
+        label: was ? `Back to ${name(was)}` : "Take it back",
+        undo: () => void (was ? write.pick(g.leagueId, p.epId, g.playerId, was) : write.unpick(g.leagueId, p.epId, g.playerId)).then(after, (e) => toast.quiet(`Not undone: ${(e as Error).message}`)),
+      });
+      askAfterSave(["pick"]);
+    } catch (e) {
+      setPicks((x) => ({ ...x, [g.leagueId]: was ? [was] : [] }));
+      toast.quiet(`Not saved: ${(e as Error).message}`);
+    } finally {
+      setSaving(false);
+    }
+  }
+
   async function save() {
     const jobs: (() => Promise<void>)[] = [];
     const kinds = new Set<string>();
@@ -422,7 +447,9 @@ function MovesBody({
           couchId={show.couch?.id ?? null}
           league={sport ? (show.header?.sportsLeague ?? null) : null}
           onPick={(id) =>
-            setPicks((x) => {
+            place === "page" && !sport && tapSaves(g)
+              ? void pickNow(g, id)
+              : setPicks((x) => {
               const now = x[g.leagueId] ?? [], each = g.pick?.each ?? 1;
               if (each === 1) return { ...x, [g.leagueId]: [id] };
               if (now.includes(id)) return { ...x, [g.leagueId]: now.filter((c) => c !== id) };
@@ -561,7 +588,7 @@ function MovesBody({
       </div>
 
       {/* The started gate up, the moves locked in, or nothing here that can change: no Save. */}
-      {!(gated || lockedIn || !editable) && place === "page" && <PlaceSave play={play} picks={picks} seconds={seconds} saving={saving} onSave={save} />}
+      {!(gated || lockedIn || !editable) && place === "page" && !(play.length === 1 && show.header?.show.kind !== "sport" && tapSaves(play[0])) && <PlaceSave play={play} picks={picks} seconds={seconds} saving={saving} onSave={save} />}
       {!(gated || lockedIn || !editable) && place === "sheet" && (
       <div data-moves-save data-toast-floor className="sticky bottom-0 z-[2] -mx-4 mt-1.5 bg-card px-4 pb-1 pt-2 shadow-[0_24px_0_0_var(--card)] before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-5 before:bg-gradient-to-t before:from-card before:to-transparent">
       {tabs.some((t) => t.kind !== "outlast" || (t.leagueId && pickup(t.leagueId))) && (
@@ -601,6 +628,10 @@ function MovesBody({
     </RevealFirstAsk.Provider>
   );
 }
+
+/** A pick the game's page saves on the tap (piece 6: a face tapped is the pick, Undo in the toast): one castaway an episode, not blind
+ *  (its backups go with it) and no second pick beside it. Anything else keeps the button below. */
+const tapSaves = (g: GameView) => !!g.pick && g.pick.each === 1 && !g.pick.blind && !g.pick.second;
 
 /** A pick made in place: its button says the move ("Pick Linnea", "Pick Linnea and Rob"), lit once there's a change to save; nothing
  *  chosen yet, it says what to choose; saved and unchanged, it says so. Saving never locks: airtime does. */
@@ -1202,6 +1233,20 @@ function lastFive(g: GameView, id: string): (number | null)[] {
   return cw.episodes.slice(Math.max(0, n - 5)).map((_, k) => cw.points[id]?.[Math.max(0, n - 5) + k] ?? null);
 }
 const lately = (g: GameView, id: string) => lastFive(g, id).reduce<number>((s, x) => s + (x ?? 0), 0);
+/** A castaway's points over their last five episodes (Best lately's measure), for the game page's suggestion (piece 6). */
+export const latelyOf = lately;
+/** Best lately: who's still in with the most points over the last five, as many as the lineup starts (the sheet's preset, and the game
+ *  page's "Start Ori, bench Cristian": piece 6). */
+export function bestLately(g: GameView): string[] {
+  const l = g.lineup;
+  if (!l) return [];
+  return l.roster
+    .map((id) => faceIn(g, id))
+    .filter((c) => !!c && !c.left)
+    .sort((a, b) => lately(g, b!.id) - lately(g, a!.id))
+    .slice(0, l.slots)
+    .map((c) => c!.id);
+}
 
 /** Who the sheet puts in for starters who went home: the best still in on the bench (by the last five), up to the lineup's need. */
 function fillFor(g: GameView): string[] {
@@ -1555,6 +1600,8 @@ function PoolPanel({ g, chosen, onPick, pieces, seasonId, couchId, league = null
           onToggle={tap}
           poolName={`${g.name} · Ep ${p.episode}`}
         />
+      ) : where === "page" && tapSaves(g) ? (
+        <PageFaces g={g} choices={choices} blocked={blocked} chosen={chosen} onTap={tap} />
       ) : (
       <ShowPick
         seasonId={seasonId}
@@ -1608,6 +1655,67 @@ function PoolPanel({ g, chosen, onPick, pieces, seasonId, couchId, league = null
 }
 
 /** Round 5 (B2): what a pool still allows, for the pick sheet's line: lives, mulligans and buy-backs left (only the parts it has). */
+/**
+ * The game page's pick (piece 6, games-intent.md "Survival Pool, My pick"; the census's 5a): everyone still in as faces, four across under
+ * their tribe (one group after the merge, unheaded), in the cast's order so nothing ever jumps. A face tapped is the pick; whoever you've
+ * used stays in place, dimmed, "Used Ep 3" on it; yours is the grey lift with "Your pick". No rule, sort or toggle: the numbers live on
+ * Castaways, the rule behind Rules.
+ */
+function PageFaces({ g, choices, blocked, chosen, onTap }: { g: GameView; choices: GameView["cast"]; blocked: Map<string, { reason?: string; episode: number }>; chosen: string[]; onTap: (id: string) => void }) {
+  const groups: { name: string | null; colour: string | null; cast: GameView["cast"] }[] = [];
+  for (const c of choices) {
+    const name = c.tribe?.name ?? null;
+    const at = groups.find((x) => x.name === name);
+    if (at) at.cast.push(c);
+    else groups.push({ name, colour: c.tribe?.colour ?? null, cast: [c] });
+  }
+  const headed = groups.length > 1;
+  return (
+    <div data-page-faces className="grid gap-3">
+      {groups.map((grp) => (
+        <div key={grp.name ?? "all"}>
+          {headed && grp.name && (
+            <p className="type-caption mb-1.5 flex items-center gap-1.5 text-[12px] tracking-[0.06em] text-muted-foreground">
+              <i className="inline-block h-2.5 w-[3px] rounded-[1px]" style={{ background: grp.colour ?? "var(--muted-foreground)" }} aria-hidden />
+              {grp.name}
+            </p>
+          )}
+          <div className="grid grid-cols-4 gap-x-2 gap-y-2.5">
+            {grp.cast.map((c) => {
+              const no = blocked.get(c.id);
+              const on = chosen.includes(c.id);
+              const used = no ? (no.reason === "backToBack" ? "Last time" : `Used Ep ${no.episode}`) : null;
+              return (
+                <button
+                  key={c.id}
+                  type="button"
+                  data-pick={c.id}
+                  data-answer-face={c.id}
+                  data-answer-name={c.name}
+                  disabled={!!no}
+                  onClick={() => onTap(c.id)}
+                  aria-pressed={on}
+                  aria-label={`${c.name}${on ? ", your pick" : used ? `, ${used.toLowerCase()}` : ""}`}
+                  className={`nd-press grid justify-items-center gap-1 rounded-[3px] px-1 pb-1.5 pt-1.5 text-center ${on ? "chosen" : ""}`}
+                >
+                  <span className={`relative block w-full overflow-hidden rounded-[2px] ${used ? "opacity-35 grayscale" : ""}`}>
+                    <Face src={c.photo} name={c.name} className="aspect-square w-full rounded-[2px] text-[22px]" />
+                    {c.tribe?.colour && <i className="absolute inset-x-0 bottom-0 h-[3px]" style={{ background: c.tribe.colour }} aria-hidden />}
+                  </span>
+                  <b className={`max-w-full truncate text-[13.5px] font-bold ${used ? "text-muted-foreground" : ""}`}>{castName(c, g)}</b>
+                  {(on || used) && (
+                    <small className={`-mt-1 max-w-full truncate text-[11px] font-extrabold uppercase tracking-[0.04em] ${on ? "text-foreground" : "text-muted-foreground"}`}>{on ? "Your pick" : used}</small>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function poolParts(g: GameView): ReactNode {
   const t = g.twists?.pool;
   if (!t) return null;
