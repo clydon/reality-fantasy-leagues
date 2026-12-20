@@ -440,12 +440,13 @@ function Standings({ table, look, finals, listed, games, graph, held, pickedOf, 
   if (held) {
     // Who's in, by name with you in your place, no plate (the check: you first on a lifted row read as 1st): nothing here is built
     // from a result.
-    const inOrder = [...table].sort((a, b) => a.name.localeCompare(b.name));
+    // You first, then by name (the check: a list under "Standings" with you last read as a ranking).
+    const inOrder = [...table].sort((a, b) => Number(b.you) - Number(a.you) || a.name.localeCompare(b.name));
     return (
       <section data-slate-standings="held" className="mt-5">
-        <h2 className="type-caption text-[24px]">Standings</h2>
-        {/* No new display-caps title until lane 1's type roles land: the section keeps its name, who's in said under it. */}
-        <p className="mt-0.5 text-body-small text-muted-foreground">Who&rsquo;s in{allIn ? " · everyone’s picks are in" : ""} · places show once you show the scores</p>
+        <h2 className="type-caption text-[24px]">Who&rsquo;s in</h2>
+        {/* Not "Standings" while held: nothing here is in order of a result (part 12's check). */}
+        <p className="mt-0.5 text-body-small text-muted-foreground">{allIn ? "Everyone’s picks are in · places" : "Places"} show once you show the scores</p>
         <ol className="mt-3 flex flex-col gap-2">
           {inOrder.map((r) => (
             <li key={r.id} data-slate-standing={r.you ? "you" : r.id} className="flex min-h-10 items-center gap-2.5 rounded-[3px] py-1 pl-1 pr-2">

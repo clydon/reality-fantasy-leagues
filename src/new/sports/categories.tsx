@@ -14,6 +14,9 @@ import { catValue, weekFor, type CategoriesView } from "@/lib/sports/categories-
 import type { GameView } from "../data";
 import { first } from "../show/moves";
 import { ordinal } from "@/lib/sports/team-season";
+import { epName } from "@/lib/game/show-words";
+
+type Words = Parameters<typeof epName>[0];
 
 type Stat = { short: string; label: string; rate: boolean };
 
@@ -57,7 +60,7 @@ function More({ open, onToggle, label }: { open: boolean; onToggle: () => void; 
 }
 
 /** Head to head: your latest week's categories against whom you played. */
-function HeadToHead({ g, v, league }: { g: GameView; v: CategoriesView; league: string }) {
+function HeadToHead({ g, v, league, words }: { g: GameView; v: CategoriesView; league: string; words: Words }) {
   const [open, setOpen] = useState(false);
   const me = g.you?.playerId ?? g.playerId;
   const latest = Math.max(0, ...(v.weeks ?? []).filter((w) => w.a === me || w.b === me).map((w) => w.episode));
@@ -67,11 +70,12 @@ function HeadToHead({ g, v, league }: { g: GameView; v: CategoriesView; league: 
   const them = opp ? first(opp.name) : week.median ? "the others' middle" : "nobody";
   const n = week.cats.length;
   const tieWords = week.tied ? ` · ${week.tied} tied` : "";
-  const lead = `You took ${week.won} of ${n} against ${them}${tieWords}`;
+  // The plate over it says the result ("Beat Cy · 8 of 9 categories": the check's P1, said twice); the card says which categories.
+  const lead = `${week.won} of ${n} yours against ${them}${tieWords}`;
   const stats = Object.fromEntries(v.stats.map((k) => [k, statOf(league, k, v)]));
   return (
     <section data-categories="h2h" className="mx-4 mt-4 rounded-[8px] bg-card px-3.5 pb-1 pt-3">
-      <p className="text-[13px] text-muted-foreground">{`Week ${latest} · categories`}</p>
+      <p className="text-[13px] text-muted-foreground">{`${epName(words, latest, "long")}, category by category`}</p>
       <b className="mt-0.5 block text-[18px] font-semibold leading-snug" data-cat-lead>
         {lead}
       </b>
@@ -93,8 +97,13 @@ function HeadToHead({ g, v, league }: { g: GameView; v: CategoriesView; league: 
           <ul>
             {week.cats.map((c) => {
               const s = stats[c.stat];
-              const max = Math.max(Math.abs(c.us ?? 0), Math.abs(c.them ?? 0)) || 1;
               const lower = v.better[c.stat] === "lower";
+              // Each bar is how good a side's value is, so the taker's is the longer: a lower-wins value against the smaller one.
+              const len = (x: number | null) => {
+                const a = Math.abs(c.us ?? 0), b = Math.abs(c.them ?? 0), y = Math.abs(x ?? 0);
+                if (!lower) return y / (Math.max(a, b) || 1);
+                return y ? Math.min(a || y, b || y) / y : 1;
+              };
               return (
                 <li key={c.stat} className="border-t border-border py-2" data-cat-row={c.stat}>
                   <div className="flex items-baseline justify-between gap-2">
@@ -107,10 +116,10 @@ function HeadToHead({ g, v, league }: { g: GameView; v: CategoriesView; league: 
                   </div>
                   <div className="mt-1.5 flex h-1.5 gap-[3px]" aria-hidden>
                     <span className="flex flex-1 justify-end">
-                      <i className={`block h-full rounded-l-[2px] ${c.won === "us" ? "bg-foreground" : "bg-edge"}`} style={{ width: `${(Math.abs(c.us ?? 0) / max) * 100}%` }} />
+                      <i className={`block h-full rounded-l-[2px] ${c.won === "us" ? "bg-foreground" : "bg-edge"}`} style={{ width: `${len(c.us) * 100}%` }} />
                     </span>
                     <span className="flex flex-1">
-                      <i className={`block h-full rounded-r-[2px] ${c.won === "them" ? "bg-foreground" : "bg-edge"}`} style={{ width: `${(Math.abs(c.them ?? 0) / max) * 100}%` }} />
+                      <i className={`block h-full rounded-r-[2px] ${c.won === "them" ? "bg-foreground" : "bg-edge"}`} style={{ width: `${len(c.them) * 100}%` }} />
                     </span>
                   </div>
                 </li>
@@ -132,17 +141,20 @@ function Roto({ g, v, league }: { g: GameView; v: CategoriesView; league: string
   if (!mine || !rows.length) return null;
   const n = rows.length;
   const nameOf = (id: string) => (id === me ? "You" : first(g.table.find((r) => r.playerId === id)?.name ?? "?"));
-  const place = 1 + rows.filter((r) => r.total > mine.total).length;
-  const tied = rows.filter((r) => r.playerId !== me && r.total === mine.total);
-  const ahead = rows.filter((r) => r.total > mine.total).sort((a, b) => a.total - b.total)[0];
-  const gap = tied.length ? `tied with ${tied.map((r) => nameOf(r.playerId)).join(" and ")}` : ahead ? `${pts(Math.round((ahead.total - mine.total) * 10) / 10)} behind ${nameOf(ahead.playerId)}` : n > 1 ? `${pts(Math.round((mine.total - Math.max(...rows.filter((r) => r.playerId !== me).map((r) => r.total))) * 10) / 10)} ahead` : null;
-  const lead = [`${tied.length ? "Tied " : ""}${ordinal(place)}`, `${pts(mine.total)} roto points`, gap].filter(Boolean).join(" · ");
+  // The head over it says your place and points; the card says where they come from: your place in each category (the check: a
+  // cell's roto points, "1", read as 1st when it meant last), the leader named.
+  const top = Math.max(...rows.map((r) => r.total));
+  const leaders = rows.filter((r) => r.total === top);
+  const lead = leaders.some((r) => r.playerId === me) ? (leaders.length > 1 ? `You share the lead with ${pts(top)} roto points` : `You lead with ${pts(top)} roto points`) : `${leaders.map((r) => nameOf(r.playerId)).join(" and ")} ${leaders.length > 1 ? "lead" : "leads"} with ${pts(top)} · you have ${pts(mine.total)}`;
+  /** Your place in a category: one more than everyone with more of its roto points (a shared place says so). */
+  const placeIn = (k: string) => 1 + rows.filter((r) => (r.points[k] ?? 0) > (mine.points[k] ?? 0)).length;
+  const sharedIn = (k: string) => rows.some((r) => r.playerId !== me && (r.points[k] ?? 0) === (mine.points[k] ?? 0));
   const stats = Object.fromEntries(v.stats.map((k) => [k, statOf(league, k, v)]));
   // You first, then everyone by their total.
   const order = [mine, ...rows.filter((r) => r.playerId !== me)];
   return (
     <section data-categories="roto" className="mx-4 mt-4 rounded-[8px] bg-card px-3.5 pb-1 pt-3">
-      <p className="text-[13px] text-muted-foreground">{`Roto · ${v.stats.length} categories · ${n} best in each`}</p>
+      <p className="text-[13px] text-muted-foreground">{"Roto, the season so far · your place in each category"}</p>
       <b className="mt-0.5 block text-[18px] font-semibold leading-snug" data-cat-lead>
         {lead}
       </b>
@@ -150,9 +162,9 @@ function Roto({ g, v, league }: { g: GameView; v: CategoriesView; league: string
         cells={v.stats.map((k) => ({
           key: k,
           short: stats[k].short,
-          top: pts(mine.points[k] ?? 0),
-          tone: (mine.points[k] ?? 0) >= n ? "yours" : (mine.points[k] ?? 0) > n - 1 ? "tie" : "theirs",
-          aria: `${stats[k].label}: ${pts(mine.points[k] ?? 0)} roto points, ${catValue(mine.values[k], stats[k].rate, k)}`,
+          top: ordinal(placeIn(k)),
+          tone: placeIn(k) === 1 ? "yours" : "theirs",
+          aria: `${stats[k].label}: ${sharedIn(k) ? "tied " : ""}${ordinal(placeIn(k))} of ${n}, ${pts(mine.points[k] ?? 0)} roto points, ${catValue(mine.values[k], stats[k].rate, k)}`,
         }))}
       />
       <More open={open} onToggle={() => setOpen((o) => !o)} label="Every category" />
@@ -163,7 +175,7 @@ function Roto({ g, v, league }: { g: GameView; v: CategoriesView; league: string
               <tr className="text-[13px] text-muted-foreground">
                 <th className="py-1 pr-2 font-semibold">Category</th>
                 {order.map((r) => (
-                  <th key={r.playerId} className={`px-1.5 py-1 text-right font-semibold ${r.playerId === me ? "text-foreground" : ""}`}>
+                  <th key={r.playerId} className={`px-1.5 py-1 text-right font-semibold ${r.playerId === me ? "text-foreground underline decoration-foreground decoration-2 underline-offset-[6px]" : ""}`}>
                     {nameOf(r.playerId)}
                   </th>
                 ))}
@@ -206,8 +218,8 @@ function Roto({ g, v, league }: { g: GameView; v: CategoriesView; league: string
 }
 
 /** The categories card on a sport's game page: head to head's week or roto's table; nothing for any other game. */
-export function CategoriesCard({ g, league }: { g: GameView; league: string }) {
+export function CategoriesCard({ g, league, words }: { g: GameView; league: string; words: Words }) {
   const v = g.categories;
   if (!v) return null;
-  return v.by === "roto" ? <Roto g={g} v={v} league={league} /> : <HeadToHead g={g} v={v} league={league} />;
+  return v.by === "roto" ? <Roto g={g} v={v} league={league} /> : <HeadToHead g={g} v={v} league={league} words={words} />;
 }

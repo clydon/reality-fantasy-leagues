@@ -303,8 +303,8 @@ export function WeekBlock({ g, w, colour, note, move, reveal, news, onMatchup, o
           ) : (
             <div className="flex min-w-0 flex-col items-center text-center">
               <span className="type-caption grid size-14 place-items-center rounded-[3px] border border-dashed border-edge text-[15px] text-muted-foreground">–</span>
-              <b className="type-caption mt-2 text-[22px] leading-[.95] text-muted-foreground">{w.stand === "median" ? "The middle score" : "A bye"}</b>
-              <span className="mt-1 text-[13px] leading-snug text-muted-foreground">{w.stand === "median" ? "Odd one out: beat the others' middle score" : "Nobody to play"}</span>
+              <b className="type-caption mt-2 text-[22px] leading-[.95] text-muted-foreground">{w.stand === "median" ? (g.categories ? "The others' middle" : "The middle score") : "A bye"}</b>
+              <span className="mt-1 text-[13px] leading-snug text-muted-foreground">{w.stand === "median" ? (g.categories ? "Odd one out: beat the others' middle in each category" : "Odd one out: beat the others' middle score") : "Nobody to play"}</span>
             </div>
           )}
         </button>

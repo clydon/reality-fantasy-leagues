@@ -549,7 +549,7 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
         )}
       </header>
       {/* Lane 6 S4: a sport's categories game, how its categories stand (sports/categories.tsx); held, nothing of them. */}
-      {wg.categories && !heldWords && <CategoriesCard g={wg} league={sportLeague ?? ""} />}
+      {wg.categories && !heldWords && <CategoriesCard g={wg} league={sportLeague ?? ""} words={show.words} />}
       {sportQ && sportLeague && (
         <>
           <SportPicks seasonId={seasonId} leagueId={g.leagueId} league={sportLeague} q={sportQ} refetch={() => void asksQ.refetch()} part={sportQ.verdict?.state === "known" ? "picks" : "all"} />

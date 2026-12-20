@@ -110,8 +110,8 @@ const MODULES = [
     F: 'The categories table (units, which way is better, rates), roto\'s ranks a category and their sum',
     grandma: '"You\'re winning 5 of 9."',
     lover: 'Every category\'s value, unit and margin; roto points by category.',
-    s: V('M-PMMM', 'M-DMM-', 'M-MMM-', 'M-MMM-', 'M-PMMM', 'M-MMM-', 'M-MMM-', '--MMM-'),
-    notes: ['Drawn as a plain W–L pair (game-page/model.ts); NIGHT_ROWS designs it but no frame has seen it.'],
+    s: V('M-BMMM', 'M-DMM-', 'M-MMM-', 'M-MMM-', 'M-PMMM', 'M-MMM-', 'M-MMM-', '--MMM-'),
+    notes: [`Lane 6 part 12 (S4): the page's categories card (sports/categories.tsx): head to head's "You took 8 of 9 against Cy" over the strip, Every category's two-sided bars; roto's place and roto points over your points by category, Every category's table. The glance views (G "Winning 5 of 9") are next.`],
   },
   {
     id: 'weeks-won', group: 'lead', name: 'Weeks won',
@@ -535,6 +535,9 @@ const FRAMES = [
   { file: 'game-types-sports/after/alex/games.png', view: 'games', state: 'mid', module: 'slate', game: `S1 This week's picks, Bills at Chiefs`, say: `Logos for the stadium photo; "3 results hidden"; a matchup's picks as "5 picks · results hidden"; a due row its move.` },
   { file: 'game-types-sports/after/alex/games.png', view: 'games', state: 'mid', module: 'live-line', game: `S2 Bills at Chiefs`, say: `The matchup's picks in one line.` },
   { file: 'game-types-sports/after/alex/home-whole.png', view: 'home', state: 'mid', module: 'live-line', game: `S2 Eagles at Jets, Bills at Chiefs`, say: `Home's sports rows: one a matchup ("5 picks · score hidden"), the week a row.` },
+  // Lane 6 part 12 (S4): sports-cats-world.js (the explorer's runtime on the real routes), sports-types-shots.js --label=s4-after.
+  { file: 'game-types-sports/s4-after/h2h-bo/page-S4-open.png', view: 'page', state: 'mid', module: 'categories', game: 'S4 NBA head to head by categories (bo, caught up)', say: `"You took 8 of 9 against Cy" over the strip (a white rule over yours); Every category as two-sided bars, "lower wins" on TO.` },
+  { file: 'game-types-sports/s4-after/roto-bo/page-S4-open.png', view: 'page', state: 'mid', module: 'categories', game: 'S4 MLB roto (bo)', say: `"3rd · 17 roto points · 4 behind Cy" over your points by category; Every category as everyone's table with the points each value earned.` },
 ];
 
 // The witness games the coverage plan shoots (docs/PLAN-game-types.md, "The coverage plan"): real games made through Start a game's
