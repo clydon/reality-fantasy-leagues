@@ -574,8 +574,15 @@ me" and the reveal screen): 5 fail before (its loading frame among them), all pa
   shared PlaceChip: the name and your place, the fact, your people; the rail, "T2", the column heads and the yellow ring gone; every
   state), the Games tab card's words, archived games off Tonight. decisions.md "Lane 1, part 3". check-moves-run, check-reveal-wait
   (pace, airing, steps), the six unit files and the walker's g, l and h pass. No long checks: nothing scores differently.
-  **First, next session: lane 1, part 4** (BACKLOG 576's left for part 4: the Games sheet row, Home, the bell and push, the reveal, the
-  page's lifecycle cards, the check and the story), then L2.
+  **Session 22, 2026-12-20: lane 1, part 4** (ecb53ad4; BACKLOG 576 says what's left). The Games sheet row (the fact and place
+  chip from the hub, shared with Tonight's card: modules.ts cardWords; ended rows, the Archive group), Home (the held count, the
+  finale's set plate, the champion plate closed on the account: migration 0484, /api/me/champ), "Your turn in the draft" and the end
+  push, a reveal slide a game with the winners' slides and Your season (reveal-slides.tsx), boards' ties "1st" twice. decisions.md
+  "Lane 1, part 4". check-moves-run, check-reveal-wait (pace, airing, steps), the six unit files and the walker's g and h pass; route
+  l's two sports live steps aren't taken on today's world (outside the diff, BACKLOG 576 (n)). No long checks: nothing scores
+  differently. **The release needs migration 0484** (a column on user_settings).
+  **First, next session: lane 1, part 5** (BACKLOG 576's left for part 5: the page's lifecycle cards, then the check, the after
+  frames, the grid and the story), then L2.
   **The order from here:** the plan's lanes L1 to L6 (they take piece 6's rest, 5a and 5b's person sheet); then 5c-5e; then the small
   homogeneity pass on Start a game; the sports season lineup is lane 6's.
   Noticed and left alone: the unit suite's game-spec round trip fails on a league in this lane's local database with settings fields

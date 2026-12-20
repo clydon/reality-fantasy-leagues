@@ -3080,3 +3080,35 @@ to ask), the user's to overturn on the renders:
 3. **The Games tab card** loses its two-word kind and its yellow goal: the lead's line in the ink ("Tied 2nd · 1 point behind Jordan");
    head to head's Versus says "Tied 2nd", never "T2". Its due chip still starts a moves run.
 4. **Archived games are off Tonight** (night.tsx YourNight).
+
+## 2026-12-20 · Lane 1, part 4: the Games sheet row, Home, the bell and push, and the reveal
+
+From [l1-views-shape.md](l1-views-shape.md) §3 to §6; decided in the session loop (no way to ask), the user's to overturn on the renders:
+
+1. **The Games sheet row says a game as Tonight's card does** (start-game.tsx YourGames): one shared rule, modules.ts `cardWords`, for
+   both, fed on the sheet by the couch's hub read (couch-hub.ts `glanceOfStanding`: the composer's lead over the game's seats at your
+   mark). The hub's standing now keeps each game's lead (from its compiled page) and each seat's lives, record and out; a card kept from
+   before them falls back to the game's flags (head to head, co-op, a pool's streak, else points), so no card format change and no
+   remaking every card at the release. A due move keeps the place chip on the right, the dot before its words. A show's ended games stay
+   on the sheet ("You won", "Jordan won" with your finish); archived ones fold into "Archive · N games" under their show; a season whose
+   games are all over is listed from your home's shows (the couch's games read lists only seasons that take joiners).
+2. **The champion plate leads Home when nothing needs you** (hub/champion.tsx): with results to reveal or a move due, the next thing
+   leads and the champions follow under it. It shows once every game of yours on the season is over at your mark, none archived, and no
+   game on that show plays in another season; closing it is kept on the account (migration 0484, `user_settings.champ_closed`, the last
+   50 seasons), with Undo. A watcher's form ("RILEY WON LINEUP LEAGUE") waits: the hub's games are only the ones you play.
+3. **Home's held plate counts every game of yours on the season** ("4 games · every game at once"), the same count the push says, so
+   a game on another couch counts too; one game is said by its name. **The finale's set plate** says the game and where you stand
+   ("Couch Cup · 2 points ahead of Jordan"), the shape's A2 fallback until finale scenarios reach a glance.
+4. **One draft grammar:** "Your turn in the draft" on the push, the nudge, the strip and Home (moves.ts's "Your turn to draft" went);
+   the push's body says which pick ("Couch Cup · pick 2 of 5", the BACKLOG 471 fix kept). **The held push keeps the show** before the
+   count ("Survivor 51 · 3 games · reveal when you've watched"): the title names no show.
+5. **The finale push and a watcher's end lines wait for part 5:** the push's whole content is "you win if ..." (the finale scenarios
+   at a glance, BACKLOG 576 (i)); a watcher's lines need the reveal of a show you only watch to reach the couch's games.
+6. **The reveal draws a slide a game** (reveal-slides.tsx) in place of the first game's lineup, the other games' beats and one table:
+   each game's own lineup, part and ladder; the change in words ("Still tied 2nd", "Ori survived", "You lost Carter" in Live Red); the
+   slides start at the top (pt-6), not centred. At a season's end a winner's slide a game for every kind (the podium, "You won" green),
+   then **"Your season" with each game's decisive numbers** ("You won · 40 points, by 7 over Jordan"; the main session's read of the
+   frames) when more than one game ended. A reveal read kept from before draws the old beats; an own-pace reveal draws slides without
+   a ladder (the catch-up read carries no table). The plan's three end slides a game stay on the page's end card (the shape's choice 2).
+7. **A tie is the place twice on every board** ("1st", "1st"; cast-sheet.tsx placeWord), never "T1" (the cold read took it for
+   "Team 1"; the main session's catch on Tonight's season so far).

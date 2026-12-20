@@ -2391,6 +2391,25 @@ read leaves over games out); (g) the opened card's plays still rank "1", "2" (Bo
 (the shape's Join where the chip would be: joining is in the episode block today); (i) the finale's "you win if ..." needs finale
 scenarios on the glance (the card says "Finale next · <fact>"); (j) Couch Cup's due replacement isn't the card's dot (boardState reads
 the game's own move, not a waiver claim).
+**Part 4 (session 22, 2026-12-20, ecb53ad4): the Games sheet row, Home, the bell and push, the reveal done** (decisions.md "Lane 1,
+part 4"): the row's fact and chip from the hub (modules.ts cardWords, shared with Tonight's card), ended rows and the Archive group;
+Home's held count, the finale's set plate, the champion plate (closed on the account: migration 0484); "Your turn in the draft"
+everywhere, the end push with the news first; a reveal slide a game with the winners' slides and Your season (game-types-shots.js
+gains `beats`); boards' ties "1st" twice. Frames so far: .ui-atlas/stories/game-types/wip4/ (end-alex, end-casey, mid-held-alex,
+end-held-alex beats). **Left for part 5, in order:** (5) the game page's lifecycle cards (league-page.tsx: before the start's card and
+"Who's in" for every kind; the finale card under the plate; the end card first, its three-card track; the archived branch; a watcher's
+look-in on an ended game, never Join); then the check (Impeccable critique, PFD evaluate, a cold read), one batch, the after frames on
+every state as alex, casey and sam (with `board` and `beats`), the catalog's letters and FRAMES, the grid republished, the story; plus
+(b), (c), (d), (e) to (j) above and: (k) the finale push ("Finale tonight", gated on the reader's mark at the episode before) and the
+finale's "you win if ..." on Home's set plate and Tonight's card, both waiting on (i)'s finale scenarios at a glance; (l) a watcher's
+end lines in the bell and the champion plate's watcher form ("RILEY WON LINEUP LEAGUE"): the hub's games are only the ones you play,
+and the reveal of a show you only watch doesn't reach the couch's games; (m) "Your season" and the winner's slide carry no line chart
+or run chart (the main session: "the race needs its picture too"): the page's end card's second card, or a picture on the slide, the
+check's call, and the slide's empty space under the list; (n) the walker's route l steps 13 and 14 (a sports game's live Plays and
+Stats) not taken on 12-20's world ("alex's answer: 400"), outside this part's diff: look first whether the world's sports fixture
+drifted with the date; (o) the slides' game squares can share a colour (gameMark: Lineup League and Pool Party both teal on one
+world); (p) the champion plate's tag on its art and the reveal's slides want the critique's eye (no check ran yet on part 4's
+screens). Then close or move BACKLOG 572, 573 and 575's glance leftovers and this item.
 
 **575. A game's page by type: what piece 6 left** (the redesign lane, sessions 16 and 17, 2026-12-19; docs/design-round/games-intent.md,
 -pfd.md, -shape.md; decisions.md "Piece 6"; built in ba3a016f; the check and its batch in f1d292e3: games-critique.md 20 to 28/40,
