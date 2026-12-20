@@ -66,6 +66,15 @@ export function categoriesOf(view: LeagueState): CategoriesView | null {
   return { ...base, weeks };
 }
 
+/** A seat's latest week played, turned to them (weekFor), or null before any. */
+export function latestFor(v: CategoriesView, playerId: string): (NonNullable<ReturnType<typeof weekFor>> & { episode: number }) | null {
+  const eps = (v.weeks ?? []).filter((x) => x.a === playerId || x.b === playerId).map((x) => x.episode);
+  if (!eps.length) return null;
+  const episode = Math.max(...eps);
+  const w = weekFor(v, playerId, episode);
+  return w ? { ...w, episode } : null;
+}
+
 /** One seat's game in a week, turned to them: each category theirs first ("us"), whom they played, and how many they took. */
 export function weekFor(v: CategoriesView, playerId: string, episode: number): { against: string | null; median: boolean; cats: { stat: string; us: number | null; them: number | null; won: "us" | "them" | null }[]; won: number; lost: number; tied: number } | null {
   const g = (v.weeks ?? []).find((x) => x.episode === episode && (x.a === playerId || x.b === playerId));

@@ -109,6 +109,8 @@ const STEPS = {
   "page-S3": { whole: true, go: (p) => (page("season") ? goto(p, page("season")) : "none") },
   // S4 (sports-cats-world.js): the viewer's game's page (--who=h2h:ann,roto:bo), and its Standings tab.
   "page-S4": { whole: true, go: (p) => (CURRENT && page(CURRENT) ? goto(p, page(CURRENT)) : "none") },
+  // Its league's Games tab (the game's card there: its glance words).
+  "league-S4": { whole: true, go: (p) => (CURRENT && game(CURRENT)?.league ? goto(p, `/league/${game(CURRENT).league}/games`) : "none") },
   // The categories card opened (Every category), scrolled to the top of the view.
   "page-S4-open": { go: async (p) => (CURRENT && page(CURRENT) ? (await goto(p, page(CURRENT)), (await tap(p.locator("[data-cat-more]").first())) ? (await p.evaluate(() => { document.querySelector("[data-categories]")?.scrollIntoView({ block: "start", behavior: "instant" }); window.scrollBy({ top: -60, behavior: "instant" }); }), settle(p, 800)) : "none") : "none") },
   "standings-S4": { whole: true, go: async (p) => (CURRENT && page(CURRENT) ? (await goto(p, page(CURRENT)), (await tap(p.getByRole("tab", { name: /Standings/i }).first())) ? settle(p, 1500) : "none") : "none") },

@@ -122,14 +122,15 @@ export function scoreWords(a: number, b: number | null): string {
 }
 const first = (name: string) => name.split(" ")[0];
 
-/** A record as the table says it: wins, losses, and ties only when there are some. */
-export function recordWords(r: TableRow["record"]): string | null {
+/** A record as the table says it: wins, losses, and ties only when there are some (`ties`: always, where a tie is a usual result:
+ *  a categories game's, so "21–15–0" beside "20–15–1", never "21–15": lane 6 part 13). */
+export function recordWords(r: TableRow["record"], ties = false): string | null {
   if (!r) return null;
-  return `${r.wins}–${r.losses}${r.ties ? `–${r.ties}` : ""}`;
+  return `${r.wins}–${r.losses}${r.ties || ties ? `–${r.ties}` : ""}`;
 }
 
-function sideOfRow(r: TableRow): WeekSide {
-  return { playerId: r.playerId, userId: r.userId, name: r.you ? "You" : first(r.name), record: recordWords(r.record), seed: r.record?.seed ?? null };
+function sideOfRow(r: TableRow, ties = false): WeekSide {
+  return { playerId: r.playerId, userId: r.userId, name: r.you ? "You" : first(r.name), record: recordWords(r.record, ties), seed: r.record?.seed ?? null };
 }
 
 /** A one-game game (a team's next game: a span of one week): its page leads with the game and its result, never a season's words
@@ -140,7 +141,8 @@ export function thisWeek(g: GameView, c: WeekContext): WeekCard | null {
   const me = g.you;
   if (!me) return null;
   const single = oneGame(g);
-  const sideOf = (r: TableRow): WeekSide => (single ? { ...sideOfRow(r), record: null, seed: null } : sideOfRow(r));
+  const cats = g.categories?.by === "categories";
+  const sideOf = (r: TableRow): WeekSide => (single ? { ...sideOfRow(r), record: null, seed: null } : sideOfRow(r, cats));
   const you = sideOf(me);
   const W = c.words;
   const row = (id: string | null | undefined) => (id ? (g.table.find((r) => r.playerId === id) ?? null) : null);
@@ -148,7 +150,7 @@ export function thisWeek(g: GameView, c: WeekContext): WeekCard | null {
   const solo = g.players <= 1 || g.solo === "practice";
   // A game of questions is on its sheet's episode (a one-week game plays that week, not the show's next: BACKLOG 382).
   const nextEp = g.lineup?.episode ?? g.pick?.episode ?? g.sheet?.episode ?? c.next?.number ?? null;
-  const when = c.underWay ?? (c.next && c.next.number === nextEp && c.next.when ? `${c.sport ? "First kickoff" : "Airs"} ${c.next.when}` : null);
+  const when = c.underWay ?? (c.next && c.next.number === nextEp && c.next.when ? `${c.sport ? "First game" : "Airs"} ${c.next.when}` : null);
   // Round e3n: a sport's last round is the championship; a show's, the final.
   const FINAL = c.sport ? "The championship" : "The final";
   const due = !!c.move?.due;
@@ -397,7 +399,7 @@ export function thisWeek(g: GameView, c: WeekContext): WeekCard | null {
 
 function lastLine(g: GameView, l: NonNullable<NonNullable<GameView["matchups"]>["last"]>, W: WeekContext["words"]): WeekCard["last"] {
   const opp = g.table.find((r) => r.playerId === l.opponent);
-  const who = opp ? first(opp.name) : l.stand === "median" ? "the middle score" : "a bye";
+  const who = opp ? first(opp.name) : l.stand === "median" ? (g.categories ? "the others' middle" : "the middle score") : "a bye";
   if (l.result === null) return { episode: l.episode, line: `${epName(W, l.episode, "tag")} · Counted for nobody · records unchanged`, result: "quiet" };
   // Lane 6 part 7 (the part 6 cold read's first miss: "Beat Fan" beside Fan's held week): at their own pace an opponent who hasn't
   // played the week yet can still change that lineup, so it's a lead, not a result, and never the win's colour.
@@ -406,8 +408,8 @@ function lastLine(g: GameView, l: NonNullable<NonNullable<GameView["matchups"]>[
     return { episode: l.episode, line: `${epName(W, l.episode, "tag")} · ${lead} · ${scoreWords(l.points ?? 0, l.against)}`, result: "quiet", open: who };
   }
   const verb = l.result === "win" ? `Beat ${who}` : l.result === "loss" ? `Lost to ${who}` : `Tied ${who}`;
-  // A categories game's score is the categories each side took (lane 6 S4: "Beat Cy · 8-1" read as a score): "6 of 9 categories".
-  const n = g.categories?.stats.length;
-  const score = n ? `${l.points ?? 0} of ${n} categories` : scoreWords(l.points ?? 0, l.against);
-  return { episode: l.episode, line: `${epName(W, l.episode, "tag")} · ${verb} · ${score}`, result: l.result };
+  // A categories game's plate says the verdict alone: the categories card under it opens on the same week and says how many ("You
+  // took 8 of 9 against Cy" over its strip), so the plate's "8 of 9 categories" said it twice (lane 6 part 12's check, P1).
+  if (g.categories) return { episode: l.episode, line: `${epName(W, l.episode, "tag")} · ${verb}`, result: l.result };
+  return { episode: l.episode, line: `${epName(W, l.episode, "tag")} · ${verb} · ${scoreWords(l.points ?? 0, l.against)}`, result: l.result };
 }

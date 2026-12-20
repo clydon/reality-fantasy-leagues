@@ -491,6 +491,8 @@ export function totalWords(g: GameView, r: TableRow): string {
     const w = g.weeksWon[r.playerId] ?? 0;
     return `${fmt(w)} ${w === 1 ? "week" : "weeks"} won`;
   }
+  // Roto (lane 6 part 13): roto points, worded whole, never "pts" (the cold read took a bare number in a roto game for a place).
+  if (g.categories?.by === "roto") return `${fmt(r.total)} roto ${r.total === 1 ? "point" : "points"}`;
   return `${fmt(r.total)} ${g.linePoints === null && (g.gameType === "weekly-calls" || g.gameType === "weekly-bingo") ? (g.gameType === "weekly-bingo" ? "lines" : "right") : r.total === 1 ? "pt" : "pts"}`;
 }
 

@@ -133,3 +133,34 @@ test("a week's picks move is short enough for its lock: Pick 3 more, Make your 7
   assert.equal(moveWords("Make your picks (1 game)"), "Make your pick");
   assert.equal(moveWords("Fill in your sheet (4 questions)"), "Fill in your sheet · 4 questions");
 });
+
+// Lane 6 part 13 (S4): a categories game says categories, never points: head to head its place and your latest week, roto in roto points.
+const cats = (more = {}, c = {}) => ({
+  events: ["w1", "w2"], games: [{ id: "w1", final: true, sides: [] }, { id: "w2", final: true, sides: [] }], picks: [], asks: false, over: false, players: 3,
+  you: { points: 0, place: 2 }, seats: [{ name: "Ann", points: 0, place: 1, you: false }, { name: "Bo", points: 0, place: 2, you: true }, { name: "Cy", points: 0, place: 3, you: false }],
+  winners: [{ name: "Ann", you: false }], held: none,
+  cats: { by: "categories", n: 9, week: { episode: 4, against: "Cy Chen", median: false, won: 8, lost: 1, tied: 0 }, records: [
+    { name: "Ann", place: 1, wins: 21, losses: 15, ties: 0, you: false }, { name: "Bo", place: 2, wins: 20, losses: 15, ties: 1, you: true }, { name: "Cy", place: 3, wins: 16, losses: 18, ties: 2, you: false }], ...c },
+  ...more,
+});
+
+test("a categories game: head to head's place and latest week in categories; roto in roto points; held says neither", () => {
+  const w = sportGlance(cats());
+  assert.deepEqual([w.line, w.chip, w.fact, w.watcher], ["2nd · beat Cy, 8 of 9 categories", "2nd", "Beat Cy, 8 of 9 categories", "Ann leads · 21 categories won, 15 lost"]);
+  assert.equal(sportGlance(cats({}, { week: { episode: 4, against: "Cy", median: false, won: 2, lost: 7, tied: 0 } })).line, "2nd · lost to Cy, 2 of 9 categories");
+  assert.equal(sportGlance(cats({}, { week: { episode: 4, against: "Cy", median: false, won: 4, lost: 4, tied: 1 } })).line, "2nd · tied Cy, 4 of 9 each");
+  assert.equal(sportGlance(cats({}, { week: { episode: 4, against: null, median: true, won: 7, lost: 2, tied: 0 } })).line, "2nd · beat the others' middle, 7 of 9 categories");
+  assert.equal(sportGlance(cats({}, { week: null })), null, "before a week is scored: the row's own words");
+  assert.doesNotMatch(JSON.stringify(w), /point/, "never points");
+  // A week by matchups: the record is weeks won.
+  assert.equal(sportGlance(cats({}, { by: "matchups", records: [{ name: "Ann", place: 1, wins: 3, losses: 1, ties: 0, you: false }, { name: "Bo", place: 2, wins: 2, losses: 2, ties: 0, you: true }] })).watcher, "Ann leads · 3 wins, 1 loss");
+  // Held: a begun game you hold says only that.
+  assert.equal(sportGlance(cats({ held: () => true })).line, "Score hidden");
+  // Over: the end grammar, your record its fact beside an outright win.
+  const won = sportGlance(cats({ over: true, winners: [{ name: "Bo", you: true }], seats: [{ name: "Bo", points: 0, place: 1, you: true }, { name: "Ann", points: 0, place: 2, you: false }] }));
+  assert.equal(won.line, "You won · 20 categories won, 15 lost, 1 tied");
+  assert.equal(sportGlance(cats({ over: true })).line, "Ann won · you were 2nd");
+  // Roto: the composer's place and gap in roto points.
+  const roto = sportGlance(cats({ you: { points: 17, place: 3 }, seats: [{ name: "Ann", points: 22, place: 1, you: false }, { name: "Cy", points: 21, place: 2, you: false }, { name: "Bo", points: 17, place: 3, you: true }] }, { by: "roto", n: 10, week: undefined, records: undefined }));
+  assert.deepEqual([roto.line, roto.chip, roto.watcher], ["3rd · 4 roto points behind Cy", "3rd", "Ann leads · 1 roto point ahead of Cy"]);
+});

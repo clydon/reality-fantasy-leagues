@@ -224,8 +224,8 @@ export interface LeadIn {
   result?: "win" | "loss" | "tie" | null;
   /** The couch's shared lives (co-op). */
   coop?: { lives: number; result?: "won" | "lost" | null } | null;
-  /** A bingo game's values are lines; a bank's are its own number. */
-  unit?: "points" | "lines" | "worth";
+  /** A bingo game's values are lines; a bank's are its own number; roto's are roto points (lane 6 S4). */
+  unit?: "points" | "lines" | "worth" | "roto";
 }
 
 export const ordinal = (n: number) => `${n}${["th", "st", "nd", "rd"][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10] ?? "th"}`;
@@ -234,7 +234,7 @@ const first = (s: string) => String(s ?? "").split(" ")[0];
 /** "1 point", "2.5 points", "1 line" (always the word, never "pts"). */
 export function amountOf(n: number, unit: LeadIn["unit"] = "points"): string {
   if (unit === "worth") return n1(n);
-  const one = unit === "lines" ? "line" : "point";
+  const one = unit === "lines" ? "line" : unit === "roto" ? "roto point" : "point";
   return `${n1(n)} ${Math.abs(n) === 1 ? one : `${one}s`}`;
 }
 /** "Tied 2nd" / "2nd": a place in words (never "T2"). */

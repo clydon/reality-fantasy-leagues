@@ -74,7 +74,8 @@ export function homeMark(seat: { playerId: string | null; marked: number | null;
  */
 // 6: a sports result's `seats` (lane 6, 2026-12-20: the glance words' gap to the person ahead).
 // 7: a sports categories game's `categories` on its view (lane 6 S4, 2026-12-20: each category's values).
-export const CARDS_FORMAT = 7;
+// 8: a sports result's `cats` and head to head scored by records (lane 6 part 13: a categories game's glance words).
+export const CARDS_FORMAT = 8;
 
 /** What made the cards and marks this server makes: the build's hash of the code (scripts/cards-engine.js, put in CARDS_ENGINE by
  *  next.config.ts at the build; under `next dev`, when the server started, so an edit to the engine keeps older cards until a restart).

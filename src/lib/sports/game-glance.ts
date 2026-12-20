@@ -9,7 +9,8 @@ import { surname } from "./matchup-game";
 //           or Wrong at the final
 //   week    a week of games, a pick each (a week's Pick'em): picked before the first lock, then right of settled, your place once
 //           nothing you've seen is held, the end grammar when the week is over
-//   place   a game by place only (a draft, squares): your place and the gap
+//   place   a game by place only (a draft, squares): your place and the gap; a categories game (lane 6 S4) in categories, never
+//           points: head to head your place and your latest week ("2nd · beat Cy, 8 of 9 categories"), roto in roto points
 // Nothing here says a result built from a game the viewer holds (the spoiler shield: sports are held by default): a held game is
 // "game score hidden", live or final alike (the glance's one shield word: l6-glance-first-view.md; the cold read took a bare "score
 // hidden" for its own points, and "score" beside "results" on Home looked like two states: the main session, 2026-12-20), and a week says neither a tally nor a
@@ -27,6 +28,15 @@ export interface GlanceGame {
   sides: { id: string; short: string; score: number | null; winner?: boolean | null }[];
 }
 
+/** A categories game's facts (lane 6 S4; results.ts catsOf): how many categories; head to head's latest week of yours (null before
+ *  one; `against` a name, null where you played the others' middle) and everyone's record in them, best first. */
+export interface GlanceCats {
+  by: "categories" | "matchups" | "roto";
+  n: number;
+  week?: { episode: number; against: string | null; median: boolean; won: number; lost: number; tied: number } | null;
+  records?: { name: string; place: number; wins: number; losses: number; ties: number; you: boolean; champion?: boolean }[];
+}
+
 export interface SportGlanceIn {
   /** Its games, in the order they start. */
   events: string[];
@@ -42,6 +52,7 @@ export interface SportGlanceIn {
   winners: { name: string; you: boolean }[];
   /** Whether the viewer holds a game's score (the shield; a game not yet started is never held). */
   held: (event: string) => boolean;
+  cats?: GlanceCats;
 }
 
 export interface SportGlance extends LeadWords {
@@ -124,7 +135,7 @@ function callWords(x: SportGlanceIn): SportGlance | null {
 }
 
 /** A place race's words from everyone's totals, or the end grammar once it's over. */
-function placeLead(x: SportGlanceIn, shape: GlanceShape, fact: string | null): SportGlance | null {
+function placeLead(x: SportGlanceIn, shape: GlanceShape, fact: string | null, unit?: "roto"): SportGlance | null {
   const seats = x.seats ?? [];
   if (x.over && x.winners.length) {
     const you = seats.find((s) => s.you) ?? (x.you.place != null ? { place: x.you.place, points: x.you.points } : null);
@@ -141,8 +152,41 @@ function placeLead(x: SportGlanceIn, shape: GlanceShape, fact: string | null): S
     return { shape, line: withFact, chip, watcher: line, fact: won && x.winners.length === 1 && fact ? fact : line };
   }
   if (!seats.length || x.you.place == null) return null;
-  const w = leadWords({ lead: "points-race", seats: seats.map((s) => ({ name: s.name, place: s.place, value: s.points, you: s.you })) });
+  const w = leadWords({ lead: "points-race", unit, seats: seats.map((s) => ({ name: s.name, place: s.place, value: s.points, you: s.you })) });
   return { shape, ...w };
+}
+
+const first = (name: string) => name.split(" ")[0];
+/** A record in a categories game's own unit: "21 categories won, 15 lost, 1 tied"; by matchups "3 wins, 1 loss". */
+function recordWords(c: GlanceCats, r: { wins: number; losses: number; ties: number }): string {
+  if (c.by === "categories") return `${r.wins} categories won, ${r.losses} lost${r.ties ? `, ${r.ties} tied` : ""}`;
+  const n = (k: number, one: string, many: string) => `${k} ${k === 1 ? one : many}`;
+  return [n(r.wins, "win", "wins"), n(r.losses, "loss", "losses"), r.ties ? n(r.ties, "tie", "ties") : ""].filter(Boolean).join(", ");
+}
+
+/**
+ * Head to head by categories (lane 6 S4): your place, then your latest week in categories ("2nd · beat Cy, 8 of 9 categories"; "lost to
+ * Cy, 2 of 9 categories"; "tied Cy, 4 of 9 each"; the others' middle as the page says it); the chip your place, as every lead's (a list
+ * sets it big beside the fact: "2nd" · "Beat Cy, 8 of 9 categories"); a watcher
+ * who leads and their record in categories. The end grammar once it's over (the champion, with playoffs). A week is scored once its
+ * lines are in, so the latest is the last one played (a week under way says nothing yet).
+ */
+function catsWords(x: SportGlanceIn, c: GlanceCats): SportGlance | null {
+  const records = c.records ?? [];
+  const leaders = records.filter((r) => r.place === 1);
+  const watcher = leaders.length ? `${leaders.map((r) => first(r.name)).join(" and ")} ${leaders.length > 1 ? "lead" : "leads"} · ${recordWords(c, leaders[0])}` : "";
+  const you = records.find((r) => r.you);
+  if (x.over && x.winners.length) {
+    const end = placeLead(x, "place", you ? recordWords(c, you) : null);
+    return end ? { ...end, watcher: end.watcher || watcher } : null;
+  }
+  const w = c.week;
+  if (!w || !you) return null;
+  const them = w.median || !w.against ? "the others' middle" : first(w.against);
+  const of = `${w.won} of ${c.n}`;
+  const result = w.won > w.lost ? `beat ${them}, ${of} categories` : w.won < w.lost ? `lost to ${them}, ${of} categories` : `tied ${them}, ${of} each`;
+  const place = placeWords(you.place, records.filter((r) => r.place === you.place).length > 1);
+  return { shape: "place", line: `${place} · ${result}`, chip: ordinal(you.place), watcher: watcher || `${place} · ${result}`, fact: result.charAt(0).toUpperCase() + result.slice(1) };
 }
 
 /** A week of picks: picked, then right of settled, then the place once nothing seen is held, then the end. */
@@ -196,7 +240,9 @@ export function sportGlance(x: SportGlanceIn): SportGlance | null {
   // By place only: nothing to say before anything's scored (a league still to draft); held while any of its games you hold has begun.
   if (!x.over && !(x.seats ?? []).length) return null;
   if (x.events.some((e) => x.held(e) && x.games.find((g) => g.id === e && (g.final || g.live)))) return { shape, line: "Score hidden", chip: "Hidden", watcher: "Score hidden", fact: "Score hidden" };
-  return placeLead(x, "place", null);
+  if (x.cats && x.cats.by !== "roto") return catsWords(x, x.cats);
+  // Roto ranks by roto points (a category's rank earns them): "3rd · 4 roto points behind Cy", never bare points.
+  return placeLead(x, "place", null, x.cats?.by === "roto" ? "roto" : undefined);
 }
 
 /**

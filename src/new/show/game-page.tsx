@@ -591,7 +591,7 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
           <YourTeam held={!!heldWords} league={sportLeague} g={wg} words={show.words} onFace={(id) => drill.open({ kind: "cast", id })} onSheet={() => drill.open({ kind: "person", playerId: wg.you!.playerId, episode: null })} />
           {wg.castWeeks && (
             <div className="mx-4 mt-1" data-door-table>
-              <Row title={`Everyone in this game · ${wg.cast.length}`} detail={`Their points each ${show.words.episode.toLowerCase()} at this game's scoring, and who has them`} onClick={() => drill.open({ kind: "table" })} />
+              <Row title={`Everyone in this game · ${wg.cast.length}`} detail={wg.categories ? `Their stats each ${show.words.episode.toLowerCase()} in this game's categories, and who has them` : `Their points each ${show.words.episode.toLowerCase()} at this game's scoring, and who has them`} onClick={() => drill.open({ kind: "table" })} />
             </div>
           )}
         </>

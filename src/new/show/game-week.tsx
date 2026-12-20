@@ -49,7 +49,7 @@ function Side({ g, s, faces, small, compact = false, proj = null, points = null 
     <div className="flex min-w-0 flex-col items-center text-center" data-week-side={s.playerId}>
       <Avatar id={s.userId ?? s.playerId} name={s.name} size={compact ? 44 : 56} />
       <b className={`type-caption mt-2 max-w-full leading-[.95] [overflow-wrap:anywhere] ${compact ? "text-[22px]" : "text-[26px]"}`}>{s.name}</b>
-      <span className={`type-num mt-1 text-muted-foreground ${compact ? "text-[14px]" : "text-[15px]"}`} data-week-record>
+      <span className={`type-num mt-1 text-muted-foreground ${compact ? "text-[14px]" : "text-[15px]"}`} data-week-record aria-label={g.categories?.by === "categories" && s.record ? `${s.record.split("–").map((n, i) => `${n} ${["categories won", "lost", "tied"][i]}`).join(", ")}` : undefined}>
         {s.record ?? ""}
         {s.seed !== null && <span className="ml-1.5 tracking-[0.04em]">· Seed {s.seed}</span>}
       </span>
