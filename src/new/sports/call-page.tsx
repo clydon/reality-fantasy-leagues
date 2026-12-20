@@ -34,8 +34,8 @@ function CallPageBody({ c, call, couchId, onBack }: { c: JoinGame; call: NonNull
     <CallFrame onBack={onBack} kicker={`${call.eventName ?? "The game"} · ${dayOf(made)} ${clockOf(made)}`} title={mine ? "Your call" : `${call.by}'s call`}>
       {held ? (
         <div data-call-held className="mx-4 mt-5 rounded-[10px] bg-card p-4 outline-1 -outline-offset-1 outline-edge">
-          <p className="type-caption text-[22px] leading-tight">{call.text}</p>
-          <p className="mt-2 text-[14px] leading-snug text-muted-foreground">How it went is held until you&rsquo;re there in the watch along.</p>
+          <p className="type-head">{call.text}</p>
+          <p className="mt-2 text-[14px] leading-snug text-muted-foreground">How it went is hidden until you&rsquo;re there in the watch along.</p>
         </div>
       ) : (
         <div className="mx-4 mt-5">
@@ -59,7 +59,7 @@ function CallFrame({ onBack, kicker, title, children }: { onBack: () => void; ki
         </button>
       </div>
       <header className="mx-4 mt-2">
-        <p className="type-caption text-[13px] tracking-[0.06em] text-muted-foreground">{kicker}</p>
+        <p className="type-kicker text-muted-foreground">{kicker}</p>
         <h1 className="type-caption mt-1 text-[40px] leading-[0.95]">{title}</h1>
       </header>
       {children ?? <p className="mx-4 mt-6 text-[15px] leading-snug text-muted-foreground">It goes in the game&rsquo;s chat in a few seconds, as a card everyone answers there.</p>}

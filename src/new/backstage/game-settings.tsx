@@ -273,6 +273,8 @@ function GameSettingsBody({ seasonId, couchId, show, g, write, line, siblings }:
   const toggle = (id: string) => setOpen(open === id ? null : id);
   const can = g.commissioner && !g.lockedDown && !g.span.over;
   const E = show.words.episode;
+  // A sport's game says a sport's words (lane 6 part 6, the check's P1: "goes home" in an NFL game's Settings).
+  const sport = !!show.header?.sportsLeague;
   // Why a line can't change: a Game admin's lines keep their own detail (the title card says why, once); a Commissioner's say why.
   const why = g.lockedDown ? "Frozen for the season" : g.span.over ? "It's over" : null;
   const frozen: string | true | null = !g.commissioner ? true : why;
@@ -300,7 +302,7 @@ function GameSettingsBody({ seasonId, couchId, show, g, write, line, siblings }:
       <TitleCard name={g.name} kicker={kicker} art={art} aka={[]} sentence={role} />
       {g.lock && !g.span.over && (
         <div className="mt-3">
-          <LockRow seasonId={seasonId} couchId={couchId} g={g} lock={g.lock} word={show.words.ep} />
+          <LockRow seasonId={seasonId} couchId={couchId} g={g} lock={g.lock} word={show.words.ep} sport={sport} />
         </div>
       )}
       {(jobs.length > 0 || window_) && (
@@ -320,7 +322,7 @@ function GameSettingsBody({ seasonId, couchId, show, g, write, line, siblings }:
         </SettingLine>
         {L && (
           <SettingLine id="lineup" icon="team" label="Who scores each week" value={`${L.starters} of your ${L.starters + L.bench} · ${L.bench} on the bench${L.fill !== null ? " · fills an empty slot" : ""}`} changed={L.starters !== L.rec.starters} fixed={frozen} open={open === "lineup"} onToggle={() => toggle("lineup")}>
-            <LineupControl g={g} can={can} write={write} compact />
+            <LineupControl g={g} can={can} write={write} compact word={E} />
             {/* Settings Round 3b (BACKLOG 165): an empty slot fills from the bench, from the next episode still open. */}
             <div data-bench-fill={L.fill !== null ? "on" : "off"} className="pb-2">
               <SwitchRow
@@ -328,10 +330,23 @@ function GameSettingsBody({ seasonId, couchId, show, g, write, line, siblings }:
                 on={L.fill !== null}
                 disabled={!can}
                 title="Fill an empty slot from the bench"
-                line={L.fill !== null ? `When a starter goes home and nobody changes the lineup, the first on the bench starts. Since ${E} ${L.fill}.` : `When a starter goes home and nobody changes the lineup, the first on the bench starts. From the next ${E.toLowerCase()} on.`}
+                line={`${sport ? "When a starter can't play (out, or on a bye) and nobody changes the lineup" : "When a starter goes home and nobody changes the lineup"}, the first on the bench starts. ${L.fill === null ? `From the next ${E.toLowerCase()} on.` : L.fill > (sp.from ?? 0) ? `Since ${E} ${L.fill}.` : ""}`.trim()}
                 onChange={(to) => void write(g, { set: { benchFill: to }, text: `${g.name}: ${to ? "an empty slot fills from the bench" : "an empty slot stays empty"}` }, to ? "Saved: an empty slot fills from the bench" : "Saved: an empty slot stays empty")}
               />
             </div>
+            {/* Lane 6 part 5 (classic setup alone had it): the others see that you've set a lineup, not who, till it locks. */}
+            {L.hide !== null && (
+              <div data-hide-starters={L.hide ? "on" : "off"} className="pb-2">
+                <SwitchRow
+                  data="hide-starters"
+                  on={L.hide}
+                  disabled={!can}
+                  title={L.kickoff ? "Hide starters until kickoff" : `Hide starters until the ${E.toLowerCase()} starts`}
+                  line={L.hide ? "Others see that you've set your lineup, not who's in it." : "Others see your starters as soon as you set them."}
+                  onChange={(to) => void write(g, { set: { hideStartersUntilLock: to }, text: `${g.name}: ${to ? "starters hidden until they lock" : "starters shown as they're set"}` }, to ? "Saved: starters hidden until they lock" : "Saved: starters shown as they're set")}
+                />
+              </div>
+            )}
           </SettingLine>
         )}
         {g.team && (
@@ -352,7 +367,7 @@ function GameSettingsBody({ seasonId, couchId, show, g, write, line, siblings }:
         </SettingLine>
         {/* One control for replacements (C32), opened in place (Round 3a, the user's pick): the week, then how waivers run. */}
         {g.waivers && (
-          <SettingLine id="waivers" icon="swap" label="Replacing people who leave" value={waivers ? waiverRuleValue(waivers) : g.waivers} open={open === "waivers"} onToggle={() => toggle("waivers")}>
+          <SettingLine id="waivers" icon="swap" label="Replacing people who leave" value={waivers ? waiverRuleValue(waivers, show.words, sport) : g.waivers} open={open === "waivers"} onToggle={() => toggle("waivers")}>
             {waivers ? <WaiverRule seasonId={seasonId} couchId={couchId} g={waivers} /> : <div aria-busy className="mb-2 h-24 animate-pulse rounded-[3px] bg-secondary" />}
           </SettingLine>
         )}

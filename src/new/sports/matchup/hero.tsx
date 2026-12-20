@@ -216,7 +216,7 @@ export function Where({ names, saving, onTakeBack }: { names: string[]; saving: 
           </>
         )}
       </span>
-      <button type="button" data-matchup-takeback onClick={onTakeBack} disabled={saving} className="nd-press relative inline-flex h-8 flex-none items-center rounded-[2px] px-2.5 text-[12.5px] font-bold uppercase italic tracking-[0.03em] outline-1 -outline-offset-1 outline-edge after:absolute after:-inset-1.5 disabled:opacity-50">
+      <button type="button" data-matchup-takeback onClick={onTakeBack} disabled={saving} className="nd-press relative inline-flex h-8 flex-none items-center rounded-[2px] px-2.5 text-[14px] font-bold tracking-[0.03em] outline-1 -outline-offset-1 outline-edge after:absolute after:-inset-1.5 disabled:opacity-50">
         Take back
       </button>
     </div>

@@ -287,7 +287,7 @@ function Level({ level, drill, crumb, plain, ...ctx }: Ctx & { level: Level; dri
         subtitle={t.subtitle}
         stepper={eps.length > 1 ? { prev: at > 0 ? `${epName(show.words, eps[at - 1], "tag")}` : null, next: at >= 0 && at < eps.length - 1 ? `${epName(show.words, eps[at + 1], "tag")}` : null, onStep: step } : undefined}
       >
-        <MatchupBody key={`${d.playerId}:${d.episode}`} g={wg} pid={d.playerId} n={d.episode} words={show.words} sport={sport} onFace={(id, holder) => go.open({ kind: "cast", id, episode: d.episode, ...(holder ? { holder } : {}) })} onCompare={(a, b) => go.open({ kind: "compare", a, b, episode: d.episode })} onPerson={(playerId) => go.open({ kind: "person", playerId, episode: d.episode })} />
+        <MatchupBody key={`${d.playerId}:${d.episode}`} g={wg} pid={d.playerId} n={d.episode} words={show.words} sport={sport} league={show.header?.sportsLeague ?? null} onFace={(id, holder) => go.open({ kind: "cast", id, episode: d.episode, ...(holder ? { holder } : {}) })} onCompare={(a, b) => go.open({ kind: "compare", a, b, episode: d.episode })} onPerson={(playerId) => go.open({ kind: "person", playerId, episode: d.episode })} />
       </Sheet>
     );
   }
@@ -485,12 +485,15 @@ function personLine(g: GameView, r: TableRow): string {
 /** A row's total as the game counts it: "19 pts", "5–2", "best streak 4", "3 weeks won". */
 export function totalWords(g: GameView, r: TableRow): string {
   const k = g.plays.kind;
-  if (k === "result" && r.record) return `${r.record.wins}–${r.record.losses}${r.record.ties ? `–${r.record.ties}` : ""}`;
+  // A categories game keeps its ties ("21–15–0" beside "20–15–1": lane 6 part 13's check, one record form everywhere).
+  if (k === "result" && r.record) return `${r.record.wins}–${r.record.losses}${r.record.ties || g.categories?.by === "categories" ? `–${r.record.ties}` : ""}`;
   if (k === "pick") return `best streak ${r.total}`;
   if (k === "won" && g.weeksWon) {
     const w = g.weeksWon[r.playerId] ?? 0;
     return `${fmt(w)} ${w === 1 ? "week" : "weeks"} won`;
   }
+  // Roto (lane 6 part 13): roto points, worded whole, never "pts" (the cold read took a bare number in a roto game for a place).
+  if (g.categories?.by === "roto") return `${fmt(r.total)} roto ${r.total === 1 ? "point" : "points"}`;
   return `${fmt(r.total)} ${g.linePoints === null && (g.gameType === "weekly-calls" || g.gameType === "weekly-bingo") ? (g.gameType === "weekly-bingo" ? "lines" : "right") : r.total === 1 ? "pt" : "pts"}`;
 }
 

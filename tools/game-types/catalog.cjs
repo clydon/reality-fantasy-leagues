@@ -99,20 +99,20 @@ const MODULES = [
     grandma: '"You\'re playing Riley this week, and you\'re winning."',
     lover: 'Points for and against, the schedule ahead, the playoff picture, each slot\'s duel.',
     s: V('M-BBBB', 'M-BBB-', 'M-BBB-', 'M-PMM-', 'M-BPBB', 'M-PPP-', 'M-MBM-', '--BBB-'),
-    notes: ['Built: this week\'s opponent, W–L, the Matchup tab (league-page.tsx:869, 1738). Missing: the season schedule, a bracket, the watch along\'s opponent line (BACKLOG 572.2), W/L in the reveal.'],
+    notes: ['Lane 6 part 16 (S3): the bell\'s week result witnessed on the taped season (sports-push-check.js --run=nfl-couch-own): held "Week 17\'s result is ready", shown "Week 17 · You won the championship" over "Fantasy football · beat Forgetter · 156.6 to 116.3"; a playoff round "playoffs round 1", never the seed\'s place (results\' h2h.final). Own pace: a seat behind the week is never told it (BACKLOG 590\'s part 16 note).', 'Built: this week\'s opponent, W–L, the Matchup tab (league-page.tsx:869, 1738). Missing: the season schedule, a bracket, the watch along\'s opponent line (BACKLOG 572.2), W/L in the reveal.'],
   },
   {
     id: 'categories', group: 'lead', name: 'Categories and roto',
     on: ['main:categories', 'rank:categories', 'rank:roto', 'dial:rank.by=categories', 'dial:rank.by=roto'],
-    G: '"Winning 5 of 9 against Riley" · roto "2nd · 41.5 roto points"',
-    chip: '"5 of 9" · roto "2nd"', watcher: '"Riley leads · 6 wins, 2 losses"',
+    G: '"2nd · beat Cy · took 8 of 9" (live, once a live week is scored: "Winning 5 of 9 against Riley") · roto "3rd · 4 roto points behind Cy"',
+    chip: '"2nd" (the place; the fact beside it "Beat Cy · took 8 of 9") · roto "3rd"', watcher: '"Ann leads · 21 categories won, 15 lost" · roto "Ann leads · 1 roto point ahead of Cy"',
     C: 'A strip of the categories, a cell each: won, lost or tied, yours white',
     E: 'A two-sided bar a category (the shared split bar), each side\'s number at its end',
     F: 'The categories table (units, which way is better, rates), roto\'s ranks a category and their sum',
     grandma: '"You\'re winning 5 of 9."',
     lover: 'Every category\'s value, unit and margin; roto points by category.',
-    s: V('M-PMMM', 'M-DMM-', 'M-MMM-', 'M-MMM-', 'M-PMMM', 'M-MMM-', 'M-MMM-', '--MMM-'),
-    notes: ['Drawn as a plain W–L pair (game-page/model.ts); NIGHT_ROWS designs it but no frame has seen it.'],
+    s: V('B-BMMM', 'M-DMM-', 'M-MMM-', 'M-MMM-', 'B-BMMM', 'M-BMM-', 'M-BBB-', '--MMM-'),
+    notes: [`Lane 6 part 15 (S3, S4): the bell's week result (game-push.ts weekResultPush, game-pushes.ts tellWeek from the hourly job): "Week 4 · You beat Cy" over "Couch Cup · you took 8 of 9 categories · you're 2nd", roto "Week 4 · You're 3rd", the last week "Couch Cup is over", held "Week 4's result is ready"; witnessed on S4's world, the end unit-tested; S3's by points unit-tested (the redesign world's season league never drafts).`, `Lane 6 part 13 (S4): the glance views (game-glance.ts catsWords; results.ts catsOf): Home's Games sheet row and sports row, the league's Games tab card say "2nd · beat Cy · took 8 of 9" and roto "3rd · 4 roto points behind Cy"; the page before anything's played (no record, no empty rows). The bell's week-result line for a season game is designed (l6-p13-s4-glance-shape.md), not built (S3's too); the end and archived aren't reachable in the bench world (unit-tested).`, `Lane 6 part 12 (S4): the page's categories card (sports/categories.tsx): head to head's "You took 8 of 9 against Cy" over the strip, Every category's two-sided bars; roto's place and roto points over your points by category, Every category's table. The glance views (G "Winning 5 of 9") are next.`],
   },
   {
     id: 'weeks-won', group: 'lead', name: 'Weeks won',
@@ -327,7 +327,7 @@ const MODULES = [
     on: ['dial:ask.answer=overUnder', 'dial:ask.answer=number', 'dial:ask.answer=order', 'dial:ask.answer=side', 'dial:ask.settle=final', 'dial:ask.settle=stat', 'dial:ask.settle=legs'],
     G: '"Over 41.5 · 10 so far"', C: 'The answer chip with its standing at your moment', E: 'Progress toward the line', F: 'Each answer and its settle',
     grandma: 'Winning or not, so far.', lover: 'The number against the line, the pace.',
-    s: V('--PPPM', '--MM--', '--BB--', '--MM--', '--MM--', '--MM--', '--MM--', '--MM--'),
+    s: V('--PPPM', '--BM--', '--BB--', '--MM--', '--BM--', '--BM--', '--MM--', '--MM--'),
     notes: ['Built on the sports watch along only (sports/watch-yours.tsx:84-168).'],
   },
   {
@@ -335,7 +335,8 @@ const MODULES = [
     on: ['main:slate', 'dial:closes=daily', 'dial:closes=weekly', 'dial:closes=game'],
     G: '"5 of 8 picked · next locks 1:00 PM"', C: 'Matchup heads with your pick', E: 'The week\'s slate, results as they land', F: 'Piece 2\'s slate: heads, the couch\'s picks, standings, what must happen',
     grandma: 'Tap who wins.', lover: 'Each game\'s split, projections, the week\'s math.',
-    s: V('B-BBBM', '--DD--', '--PP--', '--MM--', 'P-PPMM', 'B-BBM-', 'P-PPM-', '--MM--'),
+    s: V('B-BBBM', '--BD--', '--PP--', '--MM--', 'P-BPMM', 'B-BBM-', 'P-PPM-', '--MM--'),
+    notes: [`Lane 6: a sport's Tonight is its league's Games tab (a sport has no Tonight: night.tsx leaves one-game games out); its rows, Home's Games sheet and Home's sports rows say a week in lib/sports/game-glance.ts's words ("3 results hidden", "Tied 2nd · 1 point behind Jordan", "You won · 5 of 7 right").`],
   },
   {
     id: 'bank', group: 'answers', name: 'Bets (a bank)',
@@ -380,7 +381,8 @@ const MODULES = [
     on: ['main:board', 'family:squares', 'dial:get.by=squares', 'dial:score.by=squares'],
     G: '"Your square 7–3 · pays at halftime"', C: 'Your squares\' digits', E: 'The grid with the period\'s winner', F: 'The board: digits, owners, payouts a period',
     grandma: 'Your numbers, and when they pay.', lover: 'Every square\'s odds from the score.',
-    s: V('M-MMMM', '--DD--', '--MM--', '--MM--', 'M-MMMM', '--MM--', '--MM--', '--MM--'),
+    s: V('B-BMBM', '--DD--', '--MM--', '--MM--', 'B-BMMM', '--MM--', '--BB--', '--MM--'),
+    notes: [`Lane 6 part 15 (S5): the live glance "On your square · 7–3" (beside a matchup's picks "· on your square"; never counted as a pick); the bell: the final to everyone ("Bills at Chiefs · You won 3 points", held "Bills at Chiefs is over"), a pay to its winner who sees the score ("Bills at Chiefs · Your square won the half", within the hour: unwitnessed mid-game); the plate "Take squares · the score's last digits win" with faces in one row.`, `Lane 6 part 14 (S5, sports): the page's board (sports/squares.tsx): taking squares before kickoff, the digits, the pays as tiles, the live square, who has what; held, the board and no points. The Games row's move "Take your squares" and "6 squares · digits at kickoff". The live glance ("Your square 7–3 · pays at halftime") and the bell are left (BACKLOG 590).`],
   },
   {
     id: 'events', group: 'moments', name: 'What changed this season',
@@ -571,6 +573,27 @@ const FRAMES = [
   { file: "game-types/l3-after-call/final-alex/life-W3.png", view: "page", state: "final", module: "season-calls", game: "Couch Cup, the call made", say: "\"Your winner: Linnea · still in\" on the finale card." },
   { file: "game-types/l3-after/end-alex/life-W3.png", view: "page", state: "end", module: "end-card", game: "Couch Cup", say: "The end card's headline italic, like every broadcast cap." },
   { file: "census/s-alex/19-matchup-final.png", view: "page", state: "end", module: "slate", game: "Bills at Chiefs (Call it)", say: "A sports game at its final." },
+  // Lane 6 (sports), 2026-12-20: redesign-map-world.js's football week, sports-types-shots.js --label=after.
+  { file: 'game-types-sports/after/alex/league-whole.png', view: 'tonight', state: 'mid', module: 'live-line', game: `S2 Call it, Eagles at Jets (the league's Games tab)`, say: `Each pick says itself and stands held: "Your pick: Eagles · score hidden", "Your pick: Over 41.5 · score hidden"; "Live now" gone.` },
+  { file: 'game-types-sports/after/alex/league-whole.png', view: 'tonight', state: 'mid', module: 'slate', game: `S1 Pick'em · Week 12`, say: `The week's line: "2 results hidden" (no tally or place while one is held).` },
+  { file: 'game-types-sports/after/alex/games.png', view: 'games', state: 'mid', module: 'slate', game: `S1 This week's picks, Bills at Chiefs`, say: `Logos for the stadium photo; "3 results hidden"; a matchup's picks as "5 picks · results hidden"; a due row its move.` },
+  { file: 'game-types-sports/after/alex/games.png', view: 'games', state: 'mid', module: 'live-line', game: `S2 Bills at Chiefs`, say: `The matchup's picks in one line.` },
+  { file: 'game-types-sports/after/alex/home-whole.png', view: 'home', state: 'mid', module: 'live-line', game: `S2 Eagles at Jets, Bills at Chiefs`, say: `Home's sports rows: one a matchup ("5 picks · score hidden"), the week a row.` },
+  // Lane 6 part 12 (S4): sports-cats-world.js (the explorer's runtime on the real routes), sports-types-shots.js --label=s4-after.
+  { file: 'game-types-sports/s4-after/h2h-bo/page-S4-open.png', view: 'page', state: 'mid', module: 'categories', game: 'S4 NBA head to head by categories (bo, caught up)', say: `"You took 8 of 9 against Cy" over the strip (a white rule over yours); Every category as two-sided bars, "lower wins" on TO.` },
+  { file: 'game-types-sports/s4-after/roto-bo/page-S4-open.png', view: 'page', state: 'mid', module: 'categories', game: 'S4 MLB roto (bo)', say: `"3rd · 17 roto points · 4 behind Cy" over your points by category; Every category as everyone's table with the points each value earned.` },
+  // Lane 6 part 13 (S4's glances): sports-cats-world.js (--shown=bo, a world before anything's played with --completed=0 --link=...).
+  { file: 'game-types-sports/p13-batch/h2h-bo/games.png', view: 'games', state: 'mid', module: 'categories', game: 'S4 NBA head to head by categories (bo, scores shown)', say: `"2nd" set big beside "Beat Cy · took 8 of 9".` },
+  { file: 'game-types-sports/p13-batch/roto-bo/games.png', view: 'games', state: 'mid', module: 'categories', game: 'S4 MLB roto (bo, scores shown)', say: `"3rd" beside "4 roto points behind Cy".` },
+  { file: 'game-types-sports/p13-batch/h2h-bo/home.png', view: 'home', state: 'mid', module: 'categories', game: 'S4 NBA head to head by categories (bo)', say: `Home's sports row: "2nd · beat Cy · took 8 of 9".` },
+  { file: 'game-types-sports/p13-batch-before/h2h-bo/games.png', view: 'games', state: 'before', module: 'categories', game: 'S4 NBA head to head, nothing played (bo)', say: `"Set your lineup · locks Mon 9:12 AM".` },
+  { file: 'game-types-sports/p13-batch-before/h2h-bo/page-S4.png', view: 'page', state: 'before', module: 'categories', game: 'S4 NBA head to head, nothing played (bo)', say: `The head without a record, the lineup move; no empty lineup rows.` },
+  // Lane 6 part 14 (S5): redesign-map-world.js --squares, sports-types-shots.js --label=p14-batch.
+  { file: 'game-types-sports/p14-batch/alex/page-S5-before.png', view: 'page', state: 'before', module: 'squares', game: 'S5 NFL squares, Cowboys at Giants to come (alex, none yet)', say: `"Take your squares · Locks at kickoff", the pays, the board to tap.` },
+  { file: 'game-types-sports/p14-batch/riley/page-S5-live-whole.png', view: 'page', state: 'mid', module: 'squares', game: 'S5 NFL squares, Eagles at Jets live (riley, shown)', say: `"On Sam's square · 7–3", the live square filled red.` },
+  { file: 'game-types-sports/p14-batch/alex/page-S5-final-whole.png', view: 'page', state: 'mid', module: 'squares', game: 'S5 NFL squares, Bills at Chiefs final (alex, held)', say: `"Your 22 squares · The points show with the score", the board and digits.` },
+  { file: 'game-types-sports/p14-batch-shown/alex/page-S5-final-whole.png', view: 'page', state: 'end', module: 'squares', game: 'S5 NFL squares, Bills at Chiefs final (alex, shown)', say: `"You won the half · 1 point", the Half tile under the white rule.` },
+  { file: 'game-types-sports/p14-batch/alex/games.png', view: 'games', state: 'before', module: 'squares', game: 'S5 NFL squares (alex, none yet)', say: `"Take your squares · locks Wed 1:00 PM" with the needs-you dot.` },
 ];
 
 // The witness games the coverage plan shoots (docs/PLAN-game-types.md, "The coverage plan"): real games made through Start a game's

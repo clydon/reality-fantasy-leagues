@@ -17,6 +17,8 @@ import { Check, ChevronRight, TrendingUp } from "lucide-react";
 import { answersApi, couches, gameAdmin, useAfterAnswers, useAfterCouch, useCouchGames, type GameQuestions, type QuestionView, type WeekGame } from "../data";
 import { Btn } from "../ui/parts";
 import { chanceFromLine, outlook, tally, type Outlook, type SlateGame, type SlatePerson } from "@/lib/sports/slate-standings";
+import { pickemRace, type Race } from "@/lib/sports/race";
+import { RaceChart } from "./race-chart";
 import { favoriteOf } from "@/lib/sports/week-pick";
 import { useNav } from "../nav";
 import { paths } from "../routes";
@@ -28,6 +30,10 @@ import { HalfLogo, blendOf } from "./team-half";
 import { TeamMark } from "./parts";
 import { recordWords } from "./team-field";
 import { useListedGames } from "./week-picks";
+import { useLookOrNull } from "../show/people-look";
+
+/** A place as the composer's grammar says it: 1st, 2nd ("T1" was a code: l6-glance-spec.md). */
+const ordinalPlace = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? "th" : (["th", "st", "nd", "rd"][n % 10] ?? "th")}`;
 
 type Q = QuestionView;
 type QGame = NonNullable<Q["games"]>[number];
@@ -65,9 +71,12 @@ export function SlatePage({ seasonId, leagueId, episode, q, inGame, weekLabel, c
   const afterCouch = useAfterCouch();
   const client = useQueryClient();
   const joinable = useCouchGames(!inGame ? couchId : null).data?.games.find((x) => x.leagueId === leagueId) ?? null;
-  const canJoin = !inGame && !!couchId && !!joinable && !joinable.ended && !joinable.lockedDown && !joinable.you?.playing && (joinable.mode === "open" || !!joinable.you?.letIn);
-  const [joining, setJoining] = useState(false);
   const started = (g: QGame) => g.started || (!!g.startsAt && !listed.get(g.id)?.tbd && Date.parse(g.startsAt) <= now);
+  // Lane 6 part 11: never Join on a week with no game left to pick (the week over offered casey a Join that picks nothing).
+  const anyOpen = games.some((g) => !started(g) && !g.called);
+  const weekDone = games.length > 0 && games.every((g) => { const w = listed.get(g.id); return !!g.called || (!!w && (w.state === "post" || !!w.final)); });
+  const canJoin = !inGame && !!couchId && !!joinable && !joinable.ended && !joinable.lockedDown && !joinable.you?.playing && (joinable.mode === "open" || !!joinable.you?.letIn) && anyOpen;
+  const [joining, setJoining] = useState(false);
   const open = (g: QGame) => (inGame || canJoin) && !started(g) && !g.called;
 
   // Each game's result as you've seen it: a final you haven't seen is still to come (useGameScore's test, the strip's and Home's).
@@ -193,7 +202,10 @@ export function SlatePage({ seasonId, leagueId, episode, q, inGame, weekLabel, c
 
   // Your line's numbers.
   const openGames = games.filter(open);
-  const nextLock = openGames.map((g) => g.startsAt).filter((x): x is string => !!x).sort()[0] ?? null;
+  // With picks left, the lock that matters is the first of those (the part 11 check: "next locks Today" named a game already picked,
+  // while the Games sheet said Wed): one deadline for the one move, as answers.ts's `due` gives the sheet and the push.
+  const unpicked = openGames.filter((g) => !sideOf(value[g.id]));
+  const nextLock = (unpicked.length ? unpicked : openGames).map((g) => g.startsAt).filter((x): x is string => !!x).sort()[0] ?? null;
   // Pick the likely winners (piece 3, docs/design-round/piece3-intent.md §6; ESPN's autofill made visible): each open game you haven't
   // picked whose line favours a side, that side, shown as its mark before the tap. A toss-up (even, or no line) gets none and stays yours.
   const leaning = openGames
@@ -233,7 +245,7 @@ export function SlatePage({ seasonId, leagueId, episode, q, inGame, weekLabel, c
       <span className="min-w-0 flex-1">
         <span className="flex items-center gap-1.5">
           {filled ? <Check className="size-4 flex-none stroke-[3]" aria-hidden /> : <TrendingUp className="size-4 flex-none" aria-hidden />}
-          <span className="type-caption text-[18px] leading-tight">{filled ? "Likely winners picked" : inGame ? "Pick the likely winners" : "Join with the likely winners"}</span>
+          <span className="text-[17px] font-bold leading-tight">{filled ? "Likely winners picked" : inGame ? "Pick the likely winners" : "Join with the likely winners"}</span>
         </span>
         {/* What it picks, before the tap: each likely winner's mark in start order, five then "+N". */}
         <span className="mt-1.5 flex items-center gap-1" aria-label={(filled ?? leaning).map((x) => x.team.short).join(", ")}>
@@ -260,7 +272,8 @@ export function SlatePage({ seasonId, leagueId, episode, q, inGame, weekLabel, c
   }
   // The fold holds what was final when the page drew (a game that finishes while it's open stays where it is: the check, rows moved).
   const [foldIds, setFoldIds] = useState<Set<string> | null>(null);
-  const seenNow = games.filter((g) => resultOf(g) !== null).map((g) => g.id);
+  // Final when it drew, shown or not: the shield's reads can land after the week's (the check: alex's finals unfolded when they did).
+  const seenNow = games.filter((g) => { const w = listed.get(g.id); return !!g.called || (!!w && (w.state === "post" || w.final)); }).map((g) => g.id);
   if (ready && foldIds === null) setFoldIds(new Set(seenNow));
   const seenFinals = games.filter((g) => foldIds?.has(g.id) && resultOf(g) !== null);
   const folding = !finalsOpen && seenFinals.length > 1 && seenFinals.length < games.length;
@@ -268,7 +281,30 @@ export function SlatePage({ seasonId, leagueId, episode, q, inGame, weekLabel, c
   // Started games whose score is held from you (a final you haven't seen, or every score while you hold them).
   const heldGames = games.map((g) => listed.get(g.id)).filter((w): w is WeekGame => !!w && (w.state !== "pre" || (!!w.at && Date.parse(w.at) <= now)) && !scoreOf(w).open);
   const [askShow, setAskShow] = useState(false);
-  const standings = ready && anyStarted && people.length > 0 ? <Standings table={table} look={look} finals={finals} total={games.length} listed={listed} games={games} /> : null;
+  // The race game by game (lane 6 part 2, l6-graph-shape.md): the finals seen, in start order, from the 2nd on; nothing while any is
+  // hidden (a graph of the seen games alone would rewrite itself on Show).
+  const race = pickemRace(people, slateGames, (id) => id);
+  // Each step is a game: its two logos under it, away over home, the loser faded (the main session, part 2: "Final 1 ... 2" told
+  // nobody which game moved them). A tie or a called-off game keeps both.
+  const raceLabels = race.steps.map((id) => {
+    const w = listed.get(id);
+    const won = slateGames.find((g) => g.id === id)?.result ?? null;
+    if (!w) return null;
+    return (
+      <span key={id} className="flex flex-col items-center gap-0.5 rounded-[3px] bg-secondary p-[2px]" title={w.sides.map((x) => x.short).join(" at ")}>
+        {w.sides.map((x) => (
+          <TeamMark key={x.id} abbr={x.abbreviation} color={x.color} size="xs" team={`team:${w.league}:${x.id}`} className={`!size-3 !rounded-[2px] !text-[0px] ${won && won !== "void" && won !== x.id ? "opacity-40" : ""}`} />
+        ))}
+      </span>
+    );
+  });
+  const graph = heldGames.length === 0 && people.length > 1 && race.steps.length >= 2 ? { race, labels: raceLabels, top: race.steps.length } : null;
+  const pickedOf = (id: string) => games.filter((g) => people.find((p) => p.id === id)?.picks[g.id]).length;
+  // Who's picked what is news only while a game is still to start (a finished week's "all 7 picks in" asked whose, and "7 of 7" on
+  // every row said nothing: part 11's cold read).
+  const toPick = games.some((g) => !started(g));
+  const allIn = toPick && people.every((p) => pickedOf(p.id) === games.length);
+  const standings = ready && anyStarted && people.length > 0 ? <Standings table={table} look={heldGames.length ? null : look} finals={finals} total={games.length} listed={listed} games={games} graph={graph} held={heldGames.length > 0} pickedOf={pickedOf} allIn={allIn} counts={toPick && !allIn} /> : null;
 
   return (
     <div data-slate className="px-4">
@@ -285,8 +321,8 @@ export function SlatePage({ seasonId, leagueId, episode, q, inGame, weekLabel, c
               ))}
             </span>
             <p className="min-w-0 flex-1 text-body-small text-muted-foreground">
-              <b className="block text-[17px] font-semibold leading-tight text-foreground">You&rsquo;re not playing</b>
-              {playingWords(q.people.map((p) => first(p.name)))}
+              <b className="block text-[17px] font-semibold leading-tight text-foreground">{weekDone ? `${weekLabel} is over` : "You’re not playing"}</b>
+              {playingWords(q.people.map((p) => first(p.name)), weekDone)}
             </p>
             {canJoin && (
               <Btn tone="must" data-slate-join className="h-11 flex-none px-5" disabled={joining} onClick={() => void join()}>
@@ -301,11 +337,18 @@ export function SlatePage({ seasonId, leagueId, episode, q, inGame, weekLabel, c
                 <b className="type-num text-[22px] text-foreground">{games.filter((g) => sideOf(value[g.id])).length}</b> of <b className="type-num text-foreground">{games.length}</b> picked
               </span>
             ) : (
-              <span>
-                <b className="type-num text-[22px] text-foreground">{right}</b> right of {finals} · {toCome ? `${gamesWord(toCome)} to come` : `${weekLabel} over`}
-              </span>
+              // While any begun game is held: no tally (it would move on Show) and never a held final counted "to come" (lane 6 part 11:
+              // "0 right of 0 · 7 games to come" on a week that was over); the held row under it carries the count.
+              heldGames.length ? (
+                <span className="text-[17px] font-semibold text-foreground">{toCome > heldGames.length ? `${gamesWord(toCome - heldGames.length)} to come` : `${weekLabel} over`}</span>
+              ) : (
+                <span>
+                  {/* Over, the standings under it say so ("It's over: you won the week"): the tally alone here (the part 11 PFD: "over" twice). */}
+                  <b className="type-num text-[22px] text-foreground">{right}</b> right of {finals}{toCome ? ` · ${gamesWord(toCome)} to come` : ""}
+                </span>
+              )
             )}
-            {nextLock && <span>· next locks {dayOf(nextLock)} {clockOf(nextLock)}</span>}
+            {nextLock && (unpicked.length ? <span className="font-semibold text-foreground">· {unpicked.length} left, first locks {dayOf(nextLock)} {clockOf(nextLock)}</span> : <span>· next locks {dayOf(nextLock)} {clockOf(nextLock)}</span>)}
             {!anyStarted && <span>· +1 for each right</span>}
           </p>
         )}
@@ -319,12 +362,12 @@ export function SlatePage({ seasonId, leagueId, episode, q, inGame, weekLabel, c
                   Show scores
                 </button>
                 <button type="button" onClick={() => setAskShow(false)} className="nd-press inline-flex h-11 items-center px-1 font-semibold text-muted-foreground">
-                  Keep held
+                  Keep hidden
                 </button>
               </>
             ) : (
               <>
-                <span className="text-muted-foreground">Scores held</span>
+                <span className="text-muted-foreground">{heldGames.length === 1 ? "1 result hidden" : `${heldGames.length} results hidden`}</span>
                 <button type="button" data-slate-show-ask onClick={() => setAskShow(true)} className="nd-press inline-flex h-11 items-center font-semibold underline underline-offset-[3px]">
                   Show scores
                 </button>
@@ -355,7 +398,7 @@ export function SlatePage({ seasonId, leagueId, episode, q, inGame, weekLabel, c
         {!ready && <div data-wait className="mt-3 h-[100svh] animate-pulse rounded-[4px] bg-card motion-reduce:animate-none" aria-label="Loading the week's games" />}
         {ready && shownDays.map(([day, list]) => (
           <div key={day} data-slate-day={day} className="mt-3">
-            <h3 className="mb-1.5 text-[12px] font-bold uppercase tracking-[0.08em] text-muted-foreground">{day}</h3>
+            <h3 className="mb-1.5 type-label text-muted-foreground">{day}</h3>
             <div className="flex flex-col gap-[3px] overflow-hidden rounded-[4px]">
               {list.map((g) => {
                 const w = listed.get(g.id) ?? null;
@@ -386,26 +429,68 @@ export function SlatePage({ seasonId, leagueId, episode, q, inGame, weekLabel, c
   );
 }
 
-/** The standings: what must happen for you to win, then the race (this week's points so far, a bar a person). */
-function Standings({ table, look, finals, listed, games }: { table: ReturnType<typeof tally>; look: Outlook | null; finals: number; total: number; listed: Map<string, WeekGame>; games: QGame[] }) {
+/** The standings: what must happen for you to win, the race game by game (yours white, the field faded: RaceChart), then a row a
+ *  person (this week's points so far, a bar each; a row lights its person's line). While any result is hidden, who's in and how many
+ *  each picked: no places, no zeros (l6-glance-spec.md, BACKLOG 590 (c)). */
+function Standings({ table, look, finals, listed, games, graph, held, pickedOf, allIn, counts }: { table: ReturnType<typeof tally>; look: Outlook | null; finals: number; total: number; listed: Map<string, WeekGame>; games: QGame[]; graph: { race: Race; labels: (React.ReactNode | null)[]; top: number } | null; held: boolean; pickedOf: (id: string) => number; allIn: boolean; counts: boolean }) {
   const top = Math.max(1, ...table.map((r) => r.points));
   const shown = table.length > 8 ? [...table.slice(0, 5), ...table.slice(5).filter((r) => r.you)] : table;
+  const [lit, setLit] = useState<string | null>(null);
+  const lookOf = useLookOrNull();
+  if (held) {
+    // Who's in, by name with you in your place, no plate (the check: you first on a lifted row read as 1st): nothing here is built
+    // from a result.
+    // You first, then by name (the check: a list under "Standings" with you last read as a ranking).
+    const inOrder = [...table].sort((a, b) => Number(b.you) - Number(a.you) || a.name.localeCompare(b.name));
+    return (
+      <section data-slate-standings="held" className="mt-5">
+        <h2 className="type-caption text-[24px]">Who&rsquo;s in</h2>
+        {/* Not "Standings" while held: nothing here is in order of a result (part 12's check). */}
+        <p className="mt-0.5 text-body-small text-muted-foreground">{allIn ? "Everyone’s picks are in · places" : "Places"} show once you show the scores</p>
+        <ol className="mt-3 flex flex-col gap-2">
+          {inOrder.map((r) => (
+            <li key={r.id} data-slate-standing={r.you ? "you" : r.id} className="flex min-h-10 items-center gap-2.5 rounded-[3px] py-1 pl-1 pr-2">
+              <span className={`rounded-[3px] ${r.you ? "outline-[1.5px] outline-offset-1 outline-white" : ""}`}>
+                <Avatar id={r.id} name={r.name} size={24} />
+              </span>
+              <span className={`min-w-0 flex-1 truncate text-[15px] ${r.you ? "font-bold" : "font-semibold"}`}>{r.name}</span>
+              {counts && <span className="text-[14px] text-muted-foreground">{pickedOf(r.id)} of {games.length}</span>}
+            </li>
+          ))}
+        </ol>
+      </section>
+    );
+  }
   return (
     <section data-slate-standings className="mt-5">
       <h2 className="type-caption text-[24px]">Standings</h2>
       {look && <OutlookLine look={look} listed={listed} games={games} people={table.length} />}
+      {graph && <RaceChart race={graph.race} caption="Right picks, game by game" unit="Right picks" top={graph.top} xLabels={graph.labels} lit={lit} onLit={setLit} />}
       <ol className="mt-3 flex flex-col gap-2">
         {shown.map((r) => (
-          <li key={r.id} data-slate-standing={r.you ? "you" : r.id} className={`grid grid-cols-[34px_24px_minmax(0,72px)_1fr_auto] items-center gap-2 rounded-[3px] py-1 pr-2 ${r.you ? "chosen" : ""}`}>
-            <span className="type-num text-right text-[18px] text-muted-foreground">{r.tied ? `T${r.place}` : r.place}</span>
-            <span className={`rounded-[3px] ${r.you ? "outline-[1.5px] outline-offset-1 outline-white" : ""}`}>
+          <li key={r.id} data-slate-standing={r.you ? "you" : r.id} className={`relative rounded-[3px] ${r.you ? "chosen" : ""}`}>
+            {lit === r.id && <span aria-hidden className="absolute inset-y-0 left-0 w-[3px] rounded-l-[3px]" style={{ background: lookOf?.colour(r.id) }} />}
+            <button
+              type="button"
+              disabled={!graph}
+              aria-pressed={graph && !r.you ? lit === r.id : undefined}
+              aria-label={graph && !r.you ? `Show ${r.name}'s line` : undefined}
+              onClick={() => setLit((x) => (r.you || x === r.id ? null : r.id))}
+              className="nd-press grid min-h-11 w-full grid-cols-[34px_24px_minmax(0,72px)_1fr_auto] items-center gap-2 rounded-[3px] py-1 pr-2 text-left disabled:cursor-default"
+            >
+            <span className="type-num text-right text-[18px] text-muted-foreground">{ordinalPlace(r.place)}</span>
+            {/* The face carries the row's link to its line, as each line ends in its face (lane 6 part 10, both lanes: a swatch beside a
+                total read as a minus sign, "— 21"); a lit row rings its face in the couch colour. */}
+            <span className={`rounded-[3px] ${r.you ? "outline-[1.5px] outline-offset-1 outline-white" : lit === r.id ? "outline-2 outline-offset-1" : ""}`} style={lit === r.id && !r.you ? { outlineColor: lookOf?.colour(r.id) ?? "currentColor" } : undefined}>
               <Avatar id={r.id} name={r.name} size={24} />
             </span>
-            <span className={`truncate text-[15px] ${r.you ? "font-bold uppercase tracking-[0.04em]" : "font-semibold"}`}>{r.name}</span>
-            <span className="h-2.5 overflow-hidden rounded-[2px] bg-secondary" aria-hidden>
-              <span className={`block h-full origin-left transition-transform duration-500 ease-out motion-reduce:transition-none [clip-path:polygon(0_0,100%_0,calc(100%-4px)_100%,0_100%)] ${r.you ? "bg-white" : "bg-muted-foreground/70"}`} style={{ transform: `scaleX(${r.points / top})` }} />
+            <span className={`truncate text-[15px] ${r.you ? "font-bold" : "font-semibold"}`}>{r.name}</span>
+            {graph && <span aria-hidden />}
+            <span className={`h-2.5 overflow-hidden rounded-[2px] bg-secondary ${graph ? "hidden" : ""}`} aria-hidden>
+              <span className={`block h-full origin-left transition-transform duration-500 ease-out motion-reduce:transition-none [clip-path:polygon(0_0,100%_0,calc(100%-4px)_100%,0_100%)] ${r.you ? "bg-white" : lit === r.id ? "" : "bg-muted-foreground/70"}`} style={{ transform: `scaleX(${r.points / top})`, ...(lit === r.id && !r.you ? { background: lookOf?.colour(r.id) } : {}) }} />
             </span>
             <b className="type-num min-w-6 text-right text-[20px]">{r.points}</b>
+            </button>
           </li>
         ))}
       </ol>
@@ -540,7 +625,7 @@ export function SlateRow({ g, w, pick, pickers, canPick, started, held, result, 
         <b className="text-[11px] font-bold uppercase tracking-[0.08em]">Postponed</b>
       ) : held ? (
         <>
-          <b className="text-[11px] font-bold uppercase tracking-[0.08em] text-muted-foreground">Held</b>
+          <b className="text-[11px] font-bold uppercase tracking-[0.08em] text-muted-foreground">Hidden</b>
           {g.startsAt && <b className="type-num text-[14px]">{clockOf(g.startsAt)}</b>}
         </>
       ) : started && w ? (
@@ -630,8 +715,8 @@ const gamesWord = (n: number) => `${n} ${n === 1 ? "game" : "games"}`;
 const andWords = (names: string[]) => (names.length < 2 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`);
 
 /** Who's playing, said short: "Riley and Sam are playing", "Riley, Sam and 3 more are playing", "Nobody's playing yet". */
-function playingWords(names: string[]): string {
-  if (!names.length) return "Nobody's playing yet";
+function playingWords(names: string[], done = false): string {
+  if (!names.length) return done ? "Nobody played" : "Nobody's playing yet";
   const said = names.length <= 3 ? andWords(names) : `${names.slice(0, 2).join(", ")} and ${names.length - 2} more`;
-  return `${said} ${names.length === 1 ? "is" : "are"} playing`;
+  return done ? `${said} played` : `${said} ${names.length === 1 ? "is" : "are"} playing`;
 }

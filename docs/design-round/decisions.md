@@ -3113,6 +3113,366 @@ From [l1-views-shape.md](l1-views-shape.md) §3 to §6; decided in the session l
 7. **A tie is the place twice on every board** ("1st", "1st"; cast-sheet.tsx placeWord), never "T1" (the cold read took it for
    "Team 1"; the main session's catch on Tonight's season so far).
 
+## 2026-12-20 · Lane 6 (sports), part 1: a Pick'em and a Call it say where you stand on the glance views
+- Decided by: the round's skills (Intent's spec l6-glance-spec.md, PFD's first view l6-glance-first-view.md), the build, one check
+  (Impeccable 22/40, PFD 57/100, a cold read with 14 misses: l6-glance-critique.md, -pfd-eval.md, -cold-read.md) and one batch; the
+  main session's read of the Games sheet (no doubled "3 hidden", logos not a stadium photo, the move on a due row).
+- What: one words function for a sports game (lib/sports/game-glance.ts `sportGlance`: a Call it says your pick, "score hidden" or
+  "result hidden" while you hide it, "You're winning · Eagles up 4" live, "You were right · Eagles won by 7" at the final; a week says
+  "5 of 7 picked", "3 results hidden" while any begun game is hidden, then the composer's place grammar, then the end grammar), on the
+  league's Games tab (a sport's Tonight: the pick out of the row's name; under a matchup's head the pick alone), Home's Games sheet (one
+  game's two logos, the move when due, a matchup's picks in one line, due then on now first) and Home's sports rows (question games
+  included, folded a row a matchup); the watch along's kicker never "N playing". A sports result carries everyone's `seats` (the gap to
+  the person ahead), CARDS_FORMAT 6.
+- Why: the spec's table and PFD's verdicts; the spoiler shield (a place from the seen games alone would jump when an earlier one is shown).
+- Made one way, the user's to overturn: no place or tally while anything it rests on is hidden; "hidden" as the glance's shield word
+  ahead of BACKLOG 556 (the pages still say "Scores held"); "up 4" without "points"; "score hidden" on a pick (the cold read read it as
+  "my points"); a week's row keeps its art until a league mark exists.
+- Left: BACKLOG 590. Rests on: the five l6-glance docs; the story https://claude.ai/artifact/2AYNbDxUNJY6MVRxQEjDQt.
+
+## 2026-12-20 · Lane 6 (sports), part 2: everyone's lines behind yours; one name and one shield word a game
+- Decided by: the user's suggestion (relayed, 2:25 AM: "having some faded lines of other players (or something similar) could help the
+  user track there strength and compare at the same time"); one round (l6-graph-shape.md: Intent, PFD solve, Impeccable shape; the
+  dataviz skill's emphasis form); the build; one check (Impeccable 27/40, PFD 67/100, a cold read with 11 misses: l6-graph-critique.md,
+  -pfd-eval.md, -cold-read.md) and one batch; the main session's picks on part 1's four choices and its notes on the frames.
+- What: a race graph (src/new/sports/race-chart.tsx; lib/sports/race.ts, tests/sports-race.test.js): everyone's running total, yours
+  the one white line over a casing, the field one solid grey, the leader a step stronger, each line ending in its face and total (ties
+  share a label, faces side by side; labels pushed apart), lines level at a point spread 3.5 px (inward at the floor and the top), a
+  band from 9 people; a standings row lights its person's line in their couch colour. On the week's Pick'em page inside Standings
+  ("Right picks, game by game", from the 2nd final), the rows' bars gone while it shows; on a sport's season page above the grid
+  (points week by week; head to head, wins). While anything is hidden: no graph, and the Pick'em's Standings says who's in ("all 7
+  picks in", else "5 of 7" a row), no places, no zeros. One name a game on every list (play-name.ts `sportsGameName`); "hidden" the
+  shield's one word on the pages too; "game score hidden" live or final; Home's sports rows with logos (else the league's art), the
+  live dot only beside words that say a game is on, "1 settling" under a final, a game by place with nothing scored off Home.
+- Why: the spec's job (how the race got here and how big the gaps are; the rows are the table); a graph of the seen games alone would
+  rewrite itself on Show (the glance spec's rejected "place from the seen games"); opacity stacks tied lines into a false leader.
+- Made one way, the user's to overturn: a lit line in the person's couch colour (the main session agreed); head to head plots wins;
+  a band from 9; no "tap a name" hint (no explaining; rows answer a press); white for yours where the show side's `YourSeason` uses your
+  colour (the main session's to raise). The main session's picks on part 1: no place while anything is hidden; "hidden" everywhere;
+  "up 4"; "game score hidden".
+- Held back: no new display-caps titles before lane 1's type roles (the held Standings keeps its heading).
+- Left: BACKLOG 590's part 2 note. Rests on: the four l6-graph docs; the story https://claude.ai/artifact/TSv51xt6zbTWDZxv89pwcT.
+
+## 2026-12-20 · Lane 6 (sports), part 3: the season graph on a real season; your opponent's lineup all week
+- Decided by: the main session's seven notes on part 2's and this part's frames (relayed 2026-12-20); the build on E3's taped 2025 NFL
+  season (nfl-couch-own, Week 9) and the redesign world's football week; one check (Impeccable 28/40, PFD 69/100, a cold read with 13
+  misses: l6-p3-critique.md, -pfd-eval.md, -cold-read.md) and one batch. The type pass waits: lane 1's roles aren't on `redesign` yet.
+- What: the season race inside the season's card under its heading (SeasonGrid's `chart` slot), its ground the card's; the floor
+  drawn 6 px under the data; head to head's Wins | Points (points for) on the caption's line; totals past 1,000 whole on the graph.
+  The Pick'em race: each step its game's two logos in a capsule, away over home, the loser faded; a 20 px run of each person's line
+  by their total (raceTone, RaceSwatch); "You" set like the other names; the held "Who's in" by name, no plate; the finals fold from
+  what was final when the page drew. The results read counts a week's right picks seat by seat over its settled finals while the
+  engine hasn't scored the week, so Home says the page's place ("4th · 1 point behind Jordan"). **A head-to-head week's card shows
+  the opponent's starters before the lock** (week-view.ts lockedMatchup `open`), faces with positions under their name, unless the
+  game's settings.hideStartersUntilLock is on (off by default): shows' Weekly Lineup too. A sport's last result drops "Fan hasn't
+  caught up yet".
+- Why: the user's "Don't hide picks until kickoff" (piece 1) and "picks shown as made" (the main session accepted the shared change);
+  every fantasy app shows the opponent's lineup all week; the check's P1s (the switch over the leader, the white line as the axis).
+- Made one way, the user's to overturn: the swatch by the total, not before the name (before it read as a dash, with an end dot as
+  an arrow); the fold counts a hidden final as final; Points rounds past 1,000 on the graph only.
+- Left: BACKLOG 590's part 3 note. Rests on: the three l6-p3 docs; the story https://claude.ai/artifact/U4psoazAByuBWzefdn6BfQ.
+
+## 2026-12-20 · Lane 6 (sports), part 4: the push at a game's end, Show in a held row
+- Decided by: BACKLOG 590 (a) and (b) and l6-glance-spec.md's table; the main session's three notes on part 3's season frames and two on
+  the race graph (lane 1's cold read); the build on the redesign world (alex, holding) and E3's taped NFL season; one check (Impeccable
+  26/40, PFD 69/100, a cold read with 25 misses: l6-p4-critique.md, -pfd-eval.md, -cold-read.md) and one batch.
+- What: one push and one bell line at a Call it's final and at a week's last final, from the hourly sports job (matchup.ts
+  refreshSportsEvents, game-pushes.ts pushSportsFinals), a game graded whole (results.ts resultForGame, every final counted), once,
+  within 12 hours. The held line by default ("Bills at Chiefs is over · Your pick's result is waiting", "Results ready: Week 12
+  picks · Your result is waiting"); the result for someone who sees sports scores or has shown every game it rests on ("You were
+  right: Giants won · 23 to 20 · Riley had the Jets", "You won Week 12 picks · 5 of 7 right · Jordan 2nd"); the bell turns a held
+  line into the result once those games are shown (push-core's pushSafe, notify-prefs.ts readNotes' safe.events), no second push.
+  Show in a held row's slot ("Show score" a game, "Show results" a week; asked first, every held game of the row at once; the row's
+  chevron after it; not while a move is due) on the league's longer games, Home's Games sheet and Home's sports rows. A held Results
+  row says "Your pick:". Your team: Points and On bench columns, no key sentence, the stat line in two lines. The race graph: elbow
+  leaders to a pushed label, the top number gone when the leader's label says it.
+- Why: the spec's table (one push a week, one at the final, never per score); the no-explaining rule (the spec's held body "it stays
+  hidden till you show it" cut; Your team's sentence gone); the check's P1s (a bare Show read as "open it"; a held pick read as the
+  result; "Started 0" read as zero starts).
+- Made one way, the user's to overturn: the held body without the shield's explanation; Show asked once for a week (on its first
+  game); a held Home row drops "· game score hidden" beside Show score; the bench figure lit when it beat the start; rows under a
+  matchup's head keep their head's say (no Show each).
+- Not done: the type pass. Merging `redesign` into `redesign-sports` was refused in the lane's permission mode (and applying lane 1's
+  globals.css hunk by hand with it); not worked around. Its before frames are shot at 1746edea (.ui-atlas/stories/game-types-sports/
+  type-before, type-before-tape).
+- Left: BACKLOG 590's part 4 note. Rests on: the three l6-p4 docs; the story https://claude.ai/artifact/Bbm1HfB2kJJs2qryi1xpxz.
+
+## 2026-12-20 · Lane 6 (sports), part 5: one form of Show, the pushes before the locks, live scores, Hide starters
+- Decided by: BACKLOG 590's part 4 note and the check's leftovers (l6-p4-critique.md, -pfd-eval.md, -cold-read.md); the spec's push
+  table (l6-glance-spec.md); one Impeccable shape of the Show control; one check (Impeccable 29/40, PFD 74/100, a cold read with 30
+  misses: l6-p5-critique.md, -pfd-eval.md, -cold-read.md) and one batch. The type pass still waits on the merge (notes.md: no word).
+- What: one Show everywhere a score is held (scores.tsx ShowButton: the eye and "Show score" / "Show all", a 36 px outline in a 44
+  px target, asked first, then a toast with Hide again; the Scores strip's eye its compact form); a block holding several held rows
+  gets one head ("NFL · 3 scores hidden · Show all", HeldHead) and its rows keep their chevrons (Home's sports card, the Games sheet);
+  a live matchup's head carries Show once; the Results list's held rows lose the eye-off mark. The bell's sports final is a flag
+  (sportsFinal), never a trophy. Pushes before the locks (pick-pushes.ts, from the hourly job): picks open, a pick left, a Call it
+  due, each a reminder, once, gone from the bell when its lock passes. Live scores in the glances ("You're winning · Eagles up 4";
+  a matchup's row "5 picks · Eagles lead by 4"). Hide starters until kickoff (a show's: until the episode starts) in Start a game's
+  More rules and a game's Settings, off by default.
+- Why: the check's "one act, four forms" and three stacked Show buttons; a mis-tap's easy undo (the user's rule); "You were wrong"
+  under a trophy; the spec's picks-open and one-pick-left lines (db/reminders.js never reminded a sports week's picks); "under way"
+  after Show said nothing.
+- Made one way, the user's to overturn: Show all without a number (the head or the row says how many: "Show all 3" read as rows);
+  the picks-open push waits for 9 AM to 9 PM in the East unless the first lock is within 12 hours; a pick-left push in the two hours
+  before the next unpicked game; a block's head only when it holds two held rows or more.
+- Left: BACKLOG 590's part 5 note. Rests on: the three l6-p5 docs; the story https://claude.ai/artifact/P9Q8smDyCBx1PBppAvLg6D.
+
+## 2026-12-20 · Lane 6 (sports), part 6: S3's week as one named table, projections in the matchup sheet, Settings in football words
+- Decided by: BACKLOG 590's part 5 note and its (g) S3; one Intent → PFD → Impeccable shape (docs/design-round/l6-p6-s3-shape.md);
+  one check (Impeccable 29/40, PFD 75/100, a cold read with 37 misses: l6-p6-critique.md, -pfd-eval.md, -cold-read.md) and one batch.
+  The type pass still waits on the merge (notes.md: no word).
+- What: a sport's head-to-head week on the game's page reads as one table, slot by slot, each starter's face, surname and #number
+  (game-week.tsx PairStrip; a show's lineups of four or fewer keep their faces), under smaller heads with each side's projected total
+  ("117.7 proj", muted) and the state line's "You're set · projected to lose by 16.6"; a row under it opens the sheet ("Each player's
+  projection ›"). The matchup sheet's rows carry each player's projection (muted, the pair's higher in bold) and his number and projected
+  stat line ("#17 · 246 pass yds · 2 pass TDs"), Projected | Actual once the projections' week is played (Segmented), a tick at the
+  projection on Actual's bar, green once passed; its subline in a sport's words ("each starter locks at his game's kickoff", "N of your 9
+  still to play", "Wk 9's results are held for you"). Data: CastFace.projStats (StatsLogic.projectedLine, display only) and
+  GameView.projFor (the week the projections are for: shown on no other). Settings: the lock row at kickoff, the bench line's "can't play
+  (out, or on a bye)" and no "Since" before the game's start, "Changes start with Week 12", "No replacements" without a window. The
+  bell's join line by the game's one name (sportsGameName); a fourth face, not "+1"; a live total pick's running points ("31 so far");
+  the game's sentence never cut inside a bracket; an athlete's #number on Your team.
+- Why: the before frames' 18 unnamed faces (the surname-and-number rule), the sheet empty before kickoff, BACKLOG 472's "scroll thru
+  projected individual stats, then toggle actual", the check's P1 (TV words in an NFL game's Settings), the main session's two notes.
+- Made one way, the user's to overturn: no per-player points on the page's table once played (the shape's option A; B puts a 15 px number
+  at each row's end); a projection muted everywhere (PFD R1 over the shape's "full ink"); the switch drawn only once the week's played.
+- Left: BACKLOG 590's part 6 note. Rests on: l6-p6-s3-shape.md and the three check docs; the story
+  https://claude.ai/artifact/6NLbaSgUZeVDajHqvmhsvn.
+
+## 2026-12-20 · Lane 6 (sports), part 7: the part 6 check's leftovers on S3's sheet and page
+- Decided by: BACKLOG 590's part 6 note and the main session's four notes on part 6's frames (the white Show plate, the two
+  explaining lines, "Tap a pair", the cut stat line); one check (Impeccable 31/40, PFD 78/100, a cold read with 29 misses:
+  l6-p7-critique.md, -pfd-eval.md, -cold-read.md) and one batch. The type pass still waits on the merge (notes.md: no word).
+- What: a player's line in a box score's words in the sport's order ("246 pass yds · 2 pass TD · 0.7 INT", "1 FG 40-49";
+  lib/sports/box-words.ts, tests/sports-box-words.test.js), both sides of a pair on the three stats that score most between them;
+  a played week's Actual rows carry that week's line (CastFace.statsOf), "No stats" for a starter without one; names in condensed
+  caps on the sheet; a chevron under each slot for the "Tap a pair" sentence; the Projected label sticky; the bench by lens
+  (projected, or no number: never a season figure in a week); the held week's sheet has the page's own Show
+  (sports/week-show.ts); the page's held Show is the reveal's yellow (plain while the move's due), its explaining line gone, "Set Wk
+  9's lineup" for "Not seen the scores yet? Change your lineup"; a week an opponent still plays at their own pace is a lead, not a
+  result ("Ahead of Fan · Not final: Fan can still change theirs" on the plate and the sheet; no W chip); a sport's sheet in one
+  decimal without a plus; the played bench muted; Change your lineup in the sheet while any starter is still to play.
+  sports-types-shots.js frames a sheet whole by its own scroll (matchup-S3-last: a played week's sheet).
+- Why: the part 6 check's P1s and P2s, the cold read's first miss ("Beat Fan" beside Fan's held week), the main session's notes.
+- Made one way, the user's to overturn: "Set Wk 9's lineup" as a link rather than the lineup's swaps in place (the table above is
+  the held week's; swaps there would read as last week's); records still count a week an opponent can change (the engine's table:
+  BACKLOG 590's part 7 note); "No stats" without the reason (a bye or out isn't in the view for a past week).
+- Left: BACKLOG 590's part 7 note. Rests on: the three check docs; the story https://claude.ai/artifact/YNzyjc71WcpF2xXsifJPxy.
+
+## 2026-12-20 · Lane 6 (sports), part 8: S3's live week
+- Decided by: the shape (l6-p6-s3-shape.md's live state) and one check (Impeccable 29/40, PFD 76/100, a cold read with 22 misses:
+  l6-p8-critique.md, -pfd-eval.md, -cold-read.md) and one batch. The type pass still waits on the merge (notes.md: no word).
+- What: the data first. The tape's mid-week view had no lines because the shield held them (every zt seat hides sports scores; at
+  own pace "Sports scores on" isn't enough, only a Show locks a seat in live: guard.ts seenThrough). Now the stamp carries a week in
+  progress's game states (score.ts stampOf `states`, StatsLogic.stamp `statGameStates`, dropped past a mark like the lines), and the
+  view has `weekLive` (both sides' points so far, each starter's game: pre with its kickoff, live, final, bye, held for a game begun
+  after you showed the week) and `weekBegun` (a week under way held for you, its begun games for one Show: game-view.ts). The block:
+  points at score size with "113.3 proj" under, LIVE with the dot or "Next kickoff Mon 8:15 PM" in the tag row, a live dot in the
+  centre and on a playing starter's face, "You lead by 39.0 · Jacobs on now · Forgetter's all played"; held: "Under way · 2 of
+  your 9 still to play · scores hidden" and Show all. The sheet: Actual by default once counted, the kickoff in the number's place,
+  points with a dot and "15.3 proj" under while live, BYE (the pair goes to the side that played; a bye projects nothing in a
+  side's total), a hatch for a held game; its held subline "under way · scores hidden" with the same Show. The Show's ask for several
+  games says how many and names the game whose lineup locks (show-ask.tsx). "Change your lineup" goes once the lineup is locked (a
+  bye on the bench isn't a game to play). tests/sports-week-live.test.js.
+- Made one way, the user's to overturn: no per-player points in the block (the shape's A, still open); "113.3 proj" without "of"
+  (the check: "185.5 of 113.3" read as a fraction); "on now" apart from "to come"; a held game inside a shown week is a hatch, its
+  Show under the state line.
+- Not possible from the data: a projection frozen at kickoff. Sleeper's weekly read is the latest (kept six hours), and once a week
+  ends the read moves to the next week, so a played week has no tick. Freezing needs a kept copy per week at its first kickoff (a
+  table and the hourly job): BACKLOG 590's part 8 note.
+- Left: BACKLOG 590's part 8 note. Rests on: the three check docs; the story https://claude.ai/artifact/RjLNbYtcZgDMaAXcfdPM5V.
+
+## 2026-12-20 · Lane 6 (sports), part 9: each starter's points on the page, clinched said, a week's Show names the week
+- Decided by: the main session's two calls (2026-12-20, relayed to the lane) and one check (Impeccable 30/40, PFD 77/100, a cold
+  read with 21 misses: l6-p9-critique.md, -pfd-eval.md, -cold-read.md) and one batch. The type pass still waits on the merge.
+- The main session's calls: (1) a week's Show covers that week's games that kick off after the tap ("show me this week"); a single
+  game's Show covers only that game. Built as game-view.ts weekBegunOf `later` (the week's games still to kick off), remembered
+  with the Show (sports_shown, never locked in ahead: the lock-in goes with a begun game), so guard.ts shownBegun counts them as
+  they begin; the button "Show Wk 10", the ask "Show all of Wk 10?" / "Games still to come included, each as it plays". (2) The
+  page's paired table carries each starter's points once his game has started (a red dot while on), his projection before kickoff
+  ("15.3 proj", upright and light), "Bye" for a bye: the standard fantasy matchup view; the sheet keeps the stat lines.
+- Made one way, the user's to overturn: "You've clinched it" when the other side has all played and your lead is more than 10
+  points a man of yours still to play (a bad game's worst); "you need 12.5 more" / "Forgetter needs 8.1 more" when one side's
+  done; a pair's lower number muted on the page; one bar colour a side on the sheet (white yours, grey-violet theirs, no opacity by
+  who won); under way, the sheet's top line is who's on now (a tap scrolls to his pair) with the lineup's door beside it while a
+  game of yours is still open; a game of yours begun but held is "Broncos D/ST hidden", never "on now".
+- Starters kept secret (hideStartersUntilLock): each of theirs shows at his own kickoff (week-view.ts lockedMatchup `hidden`, a
+  count; weekLive names none of theirs before kickoff, `theirsHidden`), the rest hatched and said; no projected total from the few
+  shown, no bench on the sheet (it would hold the starters still to come).
+- A week's projections are kept as it kicked off (projections.ts sleeperWeek's kept copy, sports_cache with no expiry, from the
+  first read after its first kickoff). A played week's tick still needs projections per week in the view.
+- The redesign world's football games sit at real kickoff slots (league-story-world.js pre/post/todayPre; a live game keeps its
+  minutes). scripts/dev-test/sports-week-moment.js: a taped run's week at a moment, seats' week shown.
+- Left: BACKLOG 590's part 9 note. Rests on: the three check docs; the story https://claude.ai/artifact/9aXvDGwVuen8Miq4PYghG7.
+
+## 2026-12-20 · Lane 6 (sports), part 10: grey means one thing, a projection never a score, the held row's eye-slash, one lineup rule
+- Decided by: part 9's leftovers, the main session's note on part 9's secret frame, one check (Impeccable 31/40, PFD 80/100, a cold
+  read with 20 misses: l6-p10-critique.md, -pfd-eval.md, -cold-read.md) and one batch. The type pass still waits on the merge.
+- Grey (muted) is one thing on the week's page and sheet: a pair's lower number once both men's games are over (final or bye).
+  While either is on or to come, the higher is bold and the lower regular, in full ink (page and sheet one rule).
+- A projection is upright plain figures and the word "proj" (heads, the page's table, the sheet's Projected lens, the bench); the
+  italic score face (type-num, type-score) is for points scored. A man to come: his projection on the page, his kickoff with the
+  projection under it on the sheet.
+- A held score in a week that counts: the shield's eye-slash in his points slot (page and sheet), the line names him, and the
+  Show names whose score it shows ("Show Broncos D/ST"; two or more, "Show N hidden"). The secret line drops "X has N to come"
+  while the lock line says it.
+- The page's table puts the jersey number under the surname in plain figures (names were cut for it; "#17 20.3" read as two
+  scores). The sheet's bench a step smaller (13 px) than its starters.
+- One rule for "Change your lineup", page and sheet: game-week.tsx `lineupChangeable` (not locked, and a player of yours whose
+  game is still to come). Verified on the tape: Fan's lineup wasn't marked locked but every game of his had kicked off (his page
+  offered a dead door; the sheet was right).
+- The season table's projected total skips a holding with no game that week (game-view.ts projectedOf), as the head does.
+- Your team's stat line names its week ("Wk 9: 4 SACK"): a week under way mixes this week's lines with last week's (checked: a
+  held viewer's lines stop at their mark, no spoiler).
+- The race chart's row swatch is retired for both lanes (the main session asked one fix: beside a total it read as a minus
+  sign, "— 21"; an end dot had read as an arrow before): the row's face carries the link, as each line ends in its face, and a
+  lit row rings its face in the couch colour (slate.tsx Standings; RaceSwatch kept exported, unused). Lane 3 and the merge follow.
+- Left: BACKLOG 590's part 10 note. Rests on: the three check docs; the story https://claude.ai/artifact/EEm3V1FtJybMRbDv2h68XS.
+
+## 2026-12-20 · Lane 6 (sports), part 11: the week's other states, one deadline, your move first
+- Decided by: the states the redesign world couldn't reach, shot at 390 (redesign-map-world.js --phase=before|over|tied|archived,
+  kickoffs at real slots), the spec they were held to (l6-glance-spec.md), one check (Impeccable 28/40, PFD 76/100, a cold read
+  with 22 misses: l6-p11-critique.md, -pfd-eval.md, -cold-read.md) and one batch. The type pass still waits on the merge.
+- One deadline for picks left: the lock of your first unpicked game (answers.ts SheetMove.games.due; the Games sheet, the league
+  row, the push and the page's "3 left, first locks Wed 1:00 PM" agree), never the week's first kickoff you've already picked.
+- Your move first on the league's Games tab: a longer game with a move leads as "Your move", a matchup with one leads Coming up, and
+  each due row carries the yellow dot the Games sheet uses.
+- A held week never counts its hidden finals "to come": "Week 12 over" (or "N games to come") with "7 results hidden · Show scores"
+  under it, no tally. One word for the count everywhere: "results hidden".
+- No Join on a week with no game left to pick: the not-playing head says "Week 12 is over · Alex, Jordan and 2 more played".
+- A finished week is named by its week ("Week 12 picks": play-name.ts `over`); the pushes take the week from the game's name (a
+  sport's episode word is "Game": "Jordan won Game 12 picks"); a tie for 1st says so ("Alex and Jordan tied for 1st · Week 12 picks ·
+  You were 3rd").
+- A settled pick's result row is the pick and its mark; the couch's places beside it crowded the pick out and the mark says how it
+  went. A finished plate is the tally; the standings under it say it's over.
+- Home's read says a game is archived (the Games tab listed an archived Call it as a longer game "All set"). The couch's games to
+  join come soonest first.
+- casey's watcher line on Home is not built: Home is the couch's hub, shielded from sports, and casey holds scores by default; the
+  week's page is where a watcher sees how it stands (after Show).
+- Part 10's leftovers: no week's projection under a season's points or a record (Your team, the season table: only in a one-week
+  game), no next column for the week being played ("SET" for everyone said nothing), "On now" yours first with theirs a count.
+- Projected stats stay fractional ("1.5 pass TD"): a projection is an average, as the fantasy apps show it.
+- Left: BACKLOG 590's part 11 note. Rests on: the three check docs; the story https://claude.ai/artifact/4AGHtAPNSLAxso91bKZrB3.
+
+## 2026-12-20 · Lane 6 (sports), part 12: categories and roto on the page, the main session's two calls
+- Decided by: the main session's two calls (notes.md, 8:25 AM), part 11's leftovers, S4 shaped at 390 (l6-p12-s4-shape.md) on the
+  explorer's runtime on the real routes (sports-cats-world.js), one check (Impeccable 27/40, PFD 78/100, a cold read with 29 misses:
+  l6-p12-critique.md, -pfd-eval.md, -cold-read.md) and one batch. The type pass still waits on the merge.
+- A finished sports game keeps its row on Home's Games sheet, its result or "results hidden", until it's archived, the over ones last.
+  "Over" is the schedule's (every game final: couch-joins.ts `played`), never the viewer's results, so a held week stays too.
+- Archiving hides a game from lists, never from your record: the results read keeps archived games, flagged, and "Your picks this
+  season" counts them.
+- A week's picks move is "Pick 3 more" / "Make your 7 picks" on every row (game-glance.ts moveWords).
+- A held result in the bell has its own icon (an eye shut) and says "hidden"; a matchup's held lines fold into one ("4 results hidden").
+- A categories game shows its categories, never points: head to head's card is the categories of your latest week (a strip, a white
+  rule over yours, a grey over theirs, a tie none; Every category as two-sided bars, the taker's longer, "lower wins" said); the plate
+  over it says the result ("Beat Cy · 8 of 9 categories"). Roto's card is your place in each category (not its roto points: a "1" read
+  as first) under who leads, then everyone's table, values with the points each earned. Your team has no Points column; roto has no
+  season grid (it has no weeks).
+- Values as a box score says them: a share ".456", another rate "2.31" / "0.85", a count whole, a middle to a tenth.
+- A held Pick'em's list is "Who's in", you first; "Standings" only once places can show.
+- The 1st-half question's "Settling" on the redesign world is the fixture's (no play log), left: BACKLOG 590's part 12 note.
+- Left: BACKLOG 590's part 12 note. Rests on: the three check docs; the story https://claude.ai/artifact/6f48kzEehsn1THYrQTEfRx.
+
+## 2026-12-20 · Lane 6 (sports), part 13: a categories game at a glance
+- Decided by: part 12's leftovers, S4's glances shaped at 390 (l6-p13-s4-glance-shape.md) on the explorer's runtime on the real routes
+  (sports-cats-world.js, its show now linked to its league), one check (Impeccable 28/40, PFD 79/100, a cold read with 22 misses:
+  l6-p13-critique.md, -pfd-eval.md, -cold-read.md) and one batch. The type pass still waits on the merge.
+- A categories game's glance speaks categories, never points: head to head "2nd · beat Cy · took 8 of 9" ("lost to Ann · took 3 of
+  9", "beat the middle · took 7 of 9"); "took" so a count after "lost to" is yours; a fact keeps to 38 characters beside its chip, so
+  "categories" is the page's word. The chip is the place, as every lead's (the catalog's "5 of 9" would be set big as a score). A
+  watcher's: "Ann leads · 21 categories won, 15 lost". Roto: "3rd · 4 roto points behind Cy" (modules.ts unit "roto").
+- The results read scores head to head by records (a categories game has no points) and carries `cats` (results.ts catsOf: your
+  latest week, everyone's record); a playoff champion is the winner. Cards format 8.
+- The page: the plate over the categories card says the verdict alone ("Beat Cy"), the card the count ("You took 8 of 9 against Cy");
+  a categories record keeps its ties everywhere ("21–15–0"), none before anything's played; roto's head in roto points; a leader's
+  head says by how much ("4 ahead of Cy"); "First game" for every sport; "the others' middle"; no empty lineup rows; a sport's
+  lineup move "Set your lineup" (a show's "episode 1" and its empty count left the row, so its lock isn't cut).
+- The bell's week result for a season-long sports game (S3's and S4's) is designed ("Week 4 · Beat Cy · took 8 of 9"), not built.
+- Left for the user (a named choice): a held glance against its page (Ann's row "Score hidden", her page her standing through her mark).
+- Left: BACKLOG 590's part 13 note. Rests on: the four round docs; the story https://claude.ai/artifact/8WnHL4fZ3QTSS5k6UtRfDS.
+
+## 2026-12-20 · Lane 6 (sports), part 14: Squares
+- Decided by: the main session's call on part 13's choice; S5 shaped at 390 (l6-p14-s5-shape.md: Intent, PFD, Impeccable shape) on the
+  redesign world's --squares, one check (Impeccable 27/40, PFD 75/100, a cold read with 26 misses: l6-p14-critique.md, -pfd-eval.md,
+  -cold-read.md) and one batch. The type pass still waits on the merge.
+- A held Games row says your standing through your mark, as the page does; "Score hidden" only while a held game is on and nothing's
+  scored through your mark.
+- Squares is one card, the board: a lead that answers the state ("Take your squares", "On Sam's square · 7–3", "You won the half · 1
+  point", "Sam won 3 points · none for you"), the pays as tiles (tag, the score's last digits, whose, the points; yours under the white
+  rule; "Not won"), the two teams' marks with arrows, the grid (open squares the raised tappable tiles, taken ones an initial on the dark
+  field, yours your initial in a white ring, a paid square green with its holder's initial, the live square filled red), who has what.
+- Every digit pair in the scoreboard's order, away first (the engine's rows are the home side's; the screen says it the scoreboard's
+  way). Points, never "pays" in words. While squares are open the board comes before the game's card and its Watch along.
+- The board and its digits are no spoiler; a held game's tiles say only what each pay is worth, and the card says the hold once.
+- The move is the engine's (action items, kind `squares`), so the Games row, the strip and the reminders carry it; a tap on a taken
+  square says whose; Take, then Undo. The game's name is "Squares" everywhere.
+- Left: BACKLOG 590's part 14 note. Rests on: the four round docs; the story https://claude.ai/artifact/Ba7y8oifmWvwurJoWvNfiG.
+
+## 2026-12-20 · Lane 6 (sports), part 15: a season game's week in the bell, Squares live
+- Decided by: the S4 bell and S5's pushes, glance and plate shaped at 390 (l6-p15-week-push-shape.md: Intent, PFD, Impeccable shape) on
+  sports-cats-world.js and the redesign world's --squares; one check (Impeccable 28/40, PFD 80/100, a cold read with 34 misses:
+  l6-p15-critique.md, -pfd-eval.md, -cold-read.md) and one batch. The type pass still waits on the merge.
+- A season-long sports game by place (S3, S4) tells its latest week from the hourly job, once its last game is final, once a seat: the
+  verdict said as done with the week first ("Week 4 · You beat Cy"; the middle "Top half"/"Bottom half"; roto "Week 4 · You're 3rd"),
+  the body the game's name, the number pair and the place ("Couch Cup · you took 8 of 9 categories · you're 2nd"; by points "112.4 to
+  98.2"). Held: "Week 4's result is ready", turned into the result once the week's games are shown. A bye or a week not scored says nothing.
+- Squares' pushes: the final to everyone playing, held as every final ("Bills at Chiefs · You won 3 points" over "Squares · the 3rd quarter
+  and the final"; held "Bills at Chiefs is over"); a pay while the game's on only to its winner who sees the score ("Bills at Chiefs ·
+  Your square won the half"), since a push to the winner alone says they won. Within the hour (the job is hourly).
+- Sports results in the bell wear the flag, never a trophy (the week's and Squares' keys join sportsdone's).
+- A glance row says the live square in the page's words ("On your square · 7–3", away first; held, never); beside a matchup's picks only
+  your own square ("· on your square"); a Squares game is never counted as a pick. Once squares lock, a square nobody holds is
+  "nobody's square" ("open" is a square you can take).
+- Squares' plate: "Take squares · the score's last digits win", who's playing as one small row of faces (no YOU block: no opponent);
+  "Locks at kickoff, Wed 1:00 PM"; a finished game's board first with "Final · Bills 27, Chiefs 24" under its lead.
+- Results carry `h2h` (a season game's latest week by points) and a squares board (digits, holders, pays settled); cards format 10.
+- Left: BACKLOG 590's part 15 note. Rests on: the four round docs; the story https://claude.ai/artifact/WSVMHJdPNDjKg9nTfwv72s.
+
+## 2026-12-20 · Lane 6 (sports), part 16: S3's week push witnessed, the championship named
+- Decided by: the taped season's Week 17 (sports-push-check.js --run=nfl-couch-own, sports-types-shots.js --views=bell for Tinkerer
+  and Forgetter, held and shown) against the page one tap down; the words through Impeccable clarify. No story: one bell line changed.
+- A season game's week in the playoffs says its round as the page does: the championship is the title ("Week 17 · You won the
+  championship" over "Fantasy football · beat Forgetter · 156.6 to 116.3"; "You lost the championship" over "lost to Tinkerer"),
+  an earlier round "playoffs round 1" in the body, and never the place (a seed beside a playoff result read as the result). Results'
+  `h2h.final`; cards format 11.
+- The main session's rule 2 (sports lineups lock at kickoff for everyone; own pace and the shield only hide results) is mapped, not
+  built: an engine change (the viewer copy keeps a sports week's locks), first in the next part. BACKLOG 590's part 16 note.
+- Left: BACKLOG 590's part 16 note (rule 2, the type pass, a mid-game Squares pay for a player hiding scores, a seat behind told its
+  week, the leftovers, S6 to S9).
+
+## 2026-12-20 · Lane 6 (sports), part 17: the type pass
+
+- Decided by: DESIGN.md's Typography roles (lane 1's type-intent, -pfd and -shape, merged into `redesign-sports` at c717da6b) applied
+  rank by rank; Impeccable typeset over real renders at 390 (redesign-map-world.js --season --squares as alex; the taped NFL season at
+  Week 17 as Tinkerer and Fan), the detector clean on src/new/sports (a floor: it can't read Tailwind sizes). The main session's order
+  for this session overrode the seed's: the type pass first, rule 2 after the main session's named-styles step. The story:
+  https://claude.ai/artifact/6MAeinJoMtvqAWv9JPSxtk (five pairs from this session's renders, the same world and moment either side;
+  1746edea's type-before frames are an older state of both worlds, so they aren't paired).
+- **A game's name in a list is the card title** (`type-head`) everywhere: LaunchRow (show/whats-on.tsx: the league's Games tab, the
+  show Games tab's rows too), the matchup's head (your-games.tsx MatchupHead), search's hits. **A game named by its kind under a
+  matchup's head is a row** (16/600, LaunchRow `kind`; Results' rows the same) so "Eagles at Jets" leads "Who wins" under it.
+- **Group labels one setting** (`type-label`): SportsLabel in ink (a page's group: Your move, Your games here, Results, With the
+  couch), GroupLabel muted (a group inside it: Live now, Coming up, Longer games); day heads, stats groups, Watch from's, the live
+  view's, the lineup sheet's and the season grid's labels; the race chart's caption; its axis says "Wk 5", not caps.
+- **Read, not announced:** a question (Call it cards and page), a team door ("Cowboys players"), a player's name (the matchup sheet
+  and the paired table: "J. Allen"; a long surname wraps, never cut: "C. McCaffrey"), a seat's name over its score in the sheet, the
+  week plate's line (its score never breaks at the dash: a word joiner), the play log's play types and downs (its drive head keeps
+  the team's code), "Post a side bet". **The season's panel title** is a card title, never a section head inside a panel.
+- **Buttons in sentence case:** Take back (hero, asks), the watch along's Answer chip, the yellow plates (Make your call, Pick the
+  likely winners, Tap at its first pitch, Watch from kickoff, Play this week's games) at 17/700. **Watch along keeps its caps** on
+  every page (PlayPlate `caps`), as the matchup sets it (DESIGN.md: a feature's control, as the tabs).
+- **Headlines italic** (one caps style): "You won it", a rivalry's, a fan call's and a season call's result, a lap's "Eagles won", a
+  results week's head on the ground.
+- Kept: team names on their field and on the chance bars, page and sheet titles, section heads on the ground (More picks, Your team,
+  Week 12, Standings), tabs, tags (FINAL, CHAMP, Hidden, YOUR PICK), answers on a field (YES, NO), the score bug, the live strip.
+- Found and fixed: race-chart.tsx drew the floor's number (lane 2's `floor`, a bank game) under its line, in the steps' row, where
+  it met the first step's label on a long season (x(1) about 19 px at 17 steps, the label centred there); it now sits over its line
+  as the top's number does. Reasoned from the chart's geometry, not seen on a bank game's render (no bank season in this lane's
+  worlds): the main session's merge back should look at one.
+- Noticed, left: lineup-sheet.tsx 186 calls Date.now in render (eslint react-hooks/purity, the same at HEAD); the redesign world's
+  Season league (no draft yet) says "Week 12: waiting on Alex's lineup." once per seat in one run-on line under its table.
+
 ## 2026-12-20 · Lane 1, part 5: the game page's lifecycle cards
 
 From [l1-views-shape.md](l1-views-shape.md) §7, its open choices settled in [l1-lifecycle-shape.md](l1-lifecycle-shape.md); decided in

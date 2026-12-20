@@ -3,6 +3,7 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { Eye } from "lucide-react";
 import { useProfile, useSportsHeld, useSportsRecordings } from "../data";
+import { toast } from "../ui/toast";
 import { agedOut } from "@/lib/sports/hold";
 import { FRESH_MS } from "@/lib/sports/strip";
 import { useLeftPlaces, type Left } from "./place";
@@ -29,7 +30,7 @@ function read(): Set<string> {
 
 /** BACKLOG 471: who asks before a score is shown (sports/show-ask.tsx, mounted with the shell): your games at your own pace that
  *  showing it would lock in. Null until it's mounted (a page without it shows at once). */
-let asker: ((id: string, league: string) => Promise<"show" | "lock" | "no">) | null = null;
+let asker: ((id: string, league: string, n?: number, week?: string | null) => Promise<"show" | "lock" | "no">) | null = null;
 export function setShowAsker(f: typeof asker) {
   asker = f;
 }
@@ -59,6 +60,20 @@ export async function showScore(id: string, league?: string, o: { asked?: boolea
     () => undefined,
     () => undefined
   );
+}
+
+/** Several games' scores at once (a held row's Show: a week's hidden results, glance-words.tsx HeldShow), asked once, on the first:
+ *  "no" shows none; "lock" shows them all and counts them watched. */
+export async function showScores(ids: string[], league?: string, o: { later?: string[]; week?: string | null } = {}): Promise<boolean> {
+  if (!ids.length) return false;
+  // How many it shows, for the ask's words (lane 6 part 8: a week's Show named one of its games); a week's, by its name.
+  const said = asker && league ? await asker(ids[0], league, ids.length, o.week ?? null).catch(() => "show" as const) : "show";
+  if (said === "no") return false;
+  for (const id of ids) await showScore(id, league, { asked: true, lockIn: said === "lock" });
+  // Lane 6 part 9 (the main session's call): a week's Show covers its games still to kick off, shown as they play (never locked in
+  // ahead: the lock-in goes with a game begun).
+  for (const id of o.later ?? []) await showScore(id, league, { asked: true });
+  return true;
 }
 
 // The games you've shown, from your account (the spoiler shield, BACKLOG 427: GET /api/sports/held), into this visit's: a reveal on
@@ -288,19 +303,46 @@ function gameScoreOf(g: GameMoment | null, { hidden, shownSet, seen, places, rec
   return { ...w, ...none };
 }
 
-/** Show the score: the one button that lets a hidden game's score out, for the visit. */
-export function ShowScore({ id, league, className = "" }: { id: string; league?: string; className?: string }) {
+/**
+ * Show (lane 6 part 5: one form everywhere a score is held, l6-p4-critique.md's "one act, four forms"): the eye and its outcome in
+ * words, "Show score" for one game and "Show all" for several (how many is the row's or the head's to say: the check read a
+ * number on the button as rows), a 36 px outline in a 44 px target. Asked first where it would lock
+ * a game of yours in (showScores), then a toast with Hide again (a mis-tap has an easy undo: the user's rule). `name`: the game's,
+ * for the toast ("Bills at Chiefs shown"). The Scores strip's tile draws the same eye in the same outline, its compact form.
+ */
+export function ShowButton({ ids, league, name, className = "", data, week = null, later = [], what = null }: { ids: string[]; league?: string; name?: string | null; className?: string; data?: Record<string, string>; /** A week's Show (lane 6 part 9): its name ("Wk 10") on the button, the ask and the toast; `later`, its games still to kick off. */ week?: string | null; later?: string[]; /** The button's words when they name what's held ("Show Broncos D/ST": lane 6 part 10). */ what?: string | null }) {
+  const [busy, setBusy] = useState(false);
+  if (!ids.length) return null;
+  const many = ids.length > 1;
   return (
     <button
       type="button"
-      data-show-score={id}
+      {...data}
+      data-show-button={ids.length}
+      disabled={busy}
       onClick={(e) => {
         e.stopPropagation();
-        void showScore(id, league);
+        e.preventDefault();
+        setBusy(true);
+        void showScores(ids, league, { later, week })
+          .then((shown) => {
+            if (!shown) return;
+            toast(week ? `${week} shown, games to come too` : many ? `${ids.length} scores shown` : `${name ?? "Score"} shown`, { undo: () => [...ids, ...later].forEach((id) => unshowScore(id, league)), label: "Hide again" });
+          })
+          .finally(() => setBusy(false));
       }}
-      className={`nd-press inline-flex h-11 items-center gap-1.5 rounded-[3px] px-3 text-detail font-semibold outline-1 -outline-offset-1 outline-edge ${className}`}
+      className={`nd-press group inline-flex h-11 flex-none items-center disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-foreground ${className}`}
     >
-      <Eye className="size-4" aria-hidden /> Show the score
+      <span className="inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-[3px] px-2.5 text-[13.5px] font-bold outline-1 -outline-offset-1 outline-edge">
+        <Eye className="size-4" aria-hidden />
+        {/* A week's says which (the part 8 check: "Show all" read as every score on the account). */}
+        {what ?? (week ? `Show ${week}` : many ? "Show all" : "Show score")}
+      </span>
     </button>
   );
+}
+
+/** Show the score on a game's own row (the team's schedule, a day's games): the one ShowButton for one game. */
+export function ShowScore({ id, league, name, className = "" }: { id: string; league?: string; name?: string | null; className?: string }) {
+  return <ShowButton ids={[id]} league={league} name={name} className={className} data={{ "data-show-score": id }} />;
 }

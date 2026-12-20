@@ -33,5 +33,5 @@ export function showGames(games: WeekGame[], league: string) {
   if (!games.length) return;
   games.forEach((g) => showScore(g.id, league));
   const one = games.length === 1;
-  toast(one ? `${gameName(games[0])} shown` : `${games.length} games shown`, { undo: () => games.forEach((g) => unshowScore(g.id, league)), label: one ? "Hide again" : "Undo" });
+  toast(one ? `${gameName(games[0])} shown` : `${games.length} games shown`, { undo: () => games.forEach((g) => unshowScore(g.id, league)), label: "Hide again" });
 }

@@ -171,10 +171,11 @@ export function pickedSides(model: MatchupModel): Set<string> {
   return new Set(model.games.flatMap((g) => (g.you.playing && g.you.pick ? [g.you.pick] : [])));
 }
 
-/** A game's kicker: its one fact (where you stand against the nearest seat), never its name or the place (the chip has both). */
+/** A game's kicker: its one fact (where you stand against the nearest seat), never its name or the place (the chip has both). With
+ *  no gap (everyone level), the lead's own fact ("Tied with Jordan and 2 more"), never "N playing" (lane 6: l6-glance-spec.md). */
 export function gameKicker(g: Game): string {
-  const gap = gapWords(g);
-  return gap ? gap.charAt(0).toUpperCase() + gap.slice(1) : `${g.rows.length} playing`;
+  const gap = gapWords(g) || g.lead?.fact || "";
+  return gap ? gap.charAt(0).toUpperCase() + gap.slice(1) : "Nothing scored yet";
 }
 
 function AnswerChip({ a, league, onOpen }: { a: Answer; league: string; onOpen: () => void }) {
@@ -207,7 +208,7 @@ export function SportsYoursRow({ id, kicker, answers, league, waiting, door, onD
     ...(waiting
       ? [
           <button key="answer" type="button" data-wa-call-answer={waiting.id} onClick={() => onAnswer(waiting.id)} aria-label={`Answer: ${waiting.ask}`} className="nd-press relative flex h-11 flex-none items-center">
-            <span className="flex h-8 items-center gap-1.5 rounded-[2px] px-2.5 text-[12.5px] font-bold uppercase italic tracking-[0.03em] outline-1 -outline-offset-1 outline-edge">
+            <span className="flex h-8 items-center gap-1.5 rounded-[2px] px-2.5 text-[14px] font-bold outline-1 -outline-offset-1 outline-edge">
               <i aria-hidden className="size-2 rounded-full bg-chyron-line" />
               Answer
             </span>
@@ -219,7 +220,7 @@ export function SportsYoursRow({ id, kicker, answers, league, waiting, door, onD
   return (
     <div data-wa-row={id} role="tabpanel" aria-label={kicker} className="relative flex h-[52px] items-stretch">
       <div className="flex min-w-0 flex-1 flex-col justify-center pl-3">
-        <small className="block truncate text-[11px] font-extrabold uppercase leading-none tracking-[0.08em] text-muted-foreground">{kicker}</small>
+        <small className="type-label block truncate text-muted-foreground">{kicker}</small>
         {items.length > 0 && (
           <div className="-mb-1.5 -mt-0.5 flex min-w-0 gap-2 overflow-x-auto pr-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" style={{ maskImage: "linear-gradient(to right, #000 calc(100% - 16px), transparent)", WebkitMaskImage: "linear-gradient(to right, #000 calc(100% - 16px), transparent)" }}>
             {items}

@@ -15,18 +15,20 @@
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
-import { Check, ChevronRight, Clock, EyeOff, Eye, Minus, X } from "lucide-react";
+import { Check, ChevronRight, Clock, EyeOff, Minus, X } from "lucide-react";
 import { useSportsResults, type ResultGame, type SportPick, type SportResult } from "../data";
 import { NavLink } from "../nav";
 import { paths } from "../routes";
 import { PushedPage } from "../ui/page";
 import { Avatar } from "../ui/bars";
 import { People } from "../show/whats-on";
-import { sportsListName } from "@/lib/sports/game-title";
+import { sportsGameName } from "@/lib/sports/play-name";
+import { listedAndRecord, sportGlance, type SportGlance } from "@/lib/sports/game-glance";
 import { teamKeyOf } from "@/lib/sports/team-badge";
 import type { LeagueNow } from "@/lib/sports/league-now";
-import { showScore, useGameScores, useHideSports, useHideSportsKnown, useNow } from "./scores";
-import { useLeagueGames } from "./sheets";
+import { ShowButton, useGameScores, useHideSports, useHideSportsKnown, useNow } from "./scores";
+import { useLeagueGames, useLeagueWeek } from "./sheets";
+import { eastDay as eastDayOf } from "@/lib/sports/hold";
 import { SportsLabel, TeamMark } from "./parts";
 import { useTableTeams } from "../screens/league-page";
 
@@ -95,13 +97,15 @@ export function useResults(league: string, lnow: LeagueNow | null, enabled = tru
   const { yours } = useLeagueGames(league);
   return useMemo(() => {
     const byId = new Map((q.data?.games ?? []).map((g) => [g.id, g]));
+    // Its next lock (a game of its not yet begun), for "This week's picks" against "Week 12 picks" (play-name.ts, the Games sheet's rule).
+    const nextOf = (r: SportResult) => r.events.map((e) => byId.get(e)?.at ?? null).filter((at): at is string => !!at && Date.parse(at) > now).sort()[0] ?? null;
     const kindOf = (r: SportResult) => {
       const ref = yours.find((y) => y.g.leagueId === r.leagueId)?.g;
-      return sportsListName(ref?.name ?? r.name, ref?.on ?? null).split(" · ")[0];
+      return sportsGameName({ name: ref?.name ?? r.name, on: ref?.on ?? null, kickoff: nextOf(r) }, now).split(" · ")[0];
     };
     const nameOf = (r: SportResult) => {
       const ref = yours.find((y) => y.g.leagueId === r.leagueId)?.g;
-      return sportsListName(ref?.name ?? r.name, ref?.on ?? null);
+      return sportsGameName({ name: ref?.name ?? r.name, on: ref?.on ?? null, kickoff: nextOf(r) }, now);
     };
     const heldOf = (id: string | null) => {
       if (!known) return true;
@@ -110,13 +114,15 @@ export function useResults(league: string, lnow: LeagueNow | null, enabled = tru
       const s = scores({ id: g.id, at: g.at, state: g.final ? "post" : g.at && Date.parse(g.at) <= now ? "in" : "pre", final: g.final });
       return s.started && !s.open;
     };
-    const seen: Seen[] = (q.data?.results ?? []).map((r) => {
+    const every: Seen[] = (q.data?.results ?? []).map((r) => {
       const games = r.events.map((id) => byId.get(id)).filter((g): g is ResultGame => !!g);
       return { r, games, held: games.some((g) => heldOf(g.id)), done: games.length > 0 && games.every((g) => g.final), kind: kindOf(r), name: nameOf(r) };
     });
+    // An archived game is off every list but stays in your record: `seen` lists, `counted` keeps it.
+    const { listed: seen, record } = listedAndRecord(every);
     // The picks the record counts: each one's game open to you (a week's Pick'em counts its games one by one).
     const counted: Counted[] = [];
-    for (const s of seen) {
+    for (const s of record) {
       for (const p of s.r.picks) {
         if (heldOf(p.event)) continue;
         const game = p.event ? (byId.get(p.event) ?? null) : null;
@@ -131,6 +137,64 @@ export function useResults(league: string, lnow: LeagueNow | null, enabled = tru
   }, [q.data, q.isError, q.refetch, scores, known, now, yours, lnow]);
 }
 type Results = ReturnType<typeof useResults>;
+
+/** A live game's score by side (the results read has scores only at the final). */
+export type LiveScores = Map<string, Map<string, number>>;
+
+/**
+ * The live scores of your games on now that you see (BACKLOG 590 (e): a shown live Call it said "under way"), from the league's week
+ * read (minutes old, as the strip's first draw): "You're winning · Eagles up 4". Asked only while one of your games is on and not
+ * held from you; a held game's score never reaches its words (glancesOf's `held` first).
+ */
+export function useLiveScores(league: string, res: Results, now: number): LiveScores {
+  const want = !!league && res.ready && res.seen.some((s) => s.r.events.some((e) => {
+    const g = res.byId.get(e);
+    return !!g && !g.final && !!g.at && Date.parse(g.at) <= now && !res.heldOf(e);
+  }));
+  const week = useLeagueWeek(league, eastDayOf(now, -1), eastDayOf(now, 0), want);
+  const out: LiveScores = new Map();
+  if (!want) return out;
+  for (const g of week.games) {
+    if (g.final || g.state !== "in") continue;
+    const sides = new Map(g.sides.filter((x) => x.score != null && Number.isFinite(Number(x.score))).map((x) => [x.id, Number(x.score)] as [string, number]));
+    if (sides.size === 2) out.set(g.id, sides);
+  }
+  return out;
+}
+
+/** glancesOf with the live scores of your games on now. */
+export function useGlances(league: string, res: Results, now: number): Map<string, SportGlance> {
+  return glancesOf(res, now, useLiveScores(league, res, now));
+}
+
+/**
+ * Each of your games' glance words (lib/sports/game-glance.ts: your team, how it stands, Right or Wrong; a week's picked, right of
+ * settled, then your place; held games never said), by game, from the same results read: the league's Games tab, Home's Games sheet
+ * and the watch along say a game the same way (lane 6 of the game-type plan). Empty until the read and Hide sports scores are known.
+ */
+export function glancesOf(res: Results, now: number, live?: LiveScores): Map<string, SportGlance> {
+  const out = new Map<string, SportGlance>();
+  if (!res.ready) return out;
+  for (const s of res.seen) {
+    const games = s.r.events.map((id) => res.byId.get(id)).filter((g): g is ResultGame => !!g);
+    const words = sportGlance({
+      events: s.r.events,
+      games: games.map((g) => ({ id: g.id, final: g.final, live: !g.final && !!g.at && Date.parse(g.at) <= now, sides: live?.has(g.id) && !g.final ? g.sides.map((x) => ({ ...x, score: live.get(g.id)!.get(x.id) ?? x.score })) : g.sides })),
+      picks: s.r.picks,
+      asks: s.r.asks,
+      over: s.r.over,
+      players: s.r.players,
+      you: s.r.you,
+      seats: s.r.seats,
+      winners: s.r.winners,
+      held: (e) => res.heldOf(e),
+      cats: s.r.cats,
+      squares: s.r.squares,
+    });
+    if (words) out.set(s.r.leagueId, words);
+  }
+  return out;
+}
 
 /**
  * The rows a finished matchup shows: each of your games on it alone, and each game over several (a week's Pick'em) as its pick on
@@ -205,7 +269,7 @@ export function Mark({ outcome, size = 18 }: { outcome: SportPick["outcome"] | "
     );
   const Icon = outcome === "held" ? EyeOff : outcome === "waiting" ? Clock : Minus;
   return (
-    <span role="img" aria-label={outcome === "held" ? "result held" : outcome === "waiting" ? "settling" : "no result"} className="grid flex-none place-items-center text-muted-foreground" style={box}>
+    <span role="img" aria-label={outcome === "held" ? "result hidden" : outcome === "waiting" ? "settling" : "no result"} className="grid flex-none place-items-center text-muted-foreground" style={box}>
       <Icon style={{ width: size - 2, height: size - 2 }} aria-hidden />
     </span>
   );
@@ -229,8 +293,9 @@ export function outcomeOf(s: Seen, sides: Map<string, Side>): { line: ReactNode;
   const won = r.winners.some((w) => w.you) && !r.level;
   const placeEl = place && (
     <>
-      <span className="text-muted-foreground">·</span>
-      <span className={`flex-none ${won ? "font-semibold text-good" : "text-muted-foreground"}`}>{place}</span>
+      <span className="flex-none text-muted-foreground">·</span>
+      {/* The place gives way, never the pick (lane 6 part 11: "Riley and Sam won · you 3rd" pushed "Over 41.5" out of the row). */}
+      <span className={`min-w-0 shrink-[3] truncate ${won ? "font-semibold text-good" : "text-muted-foreground"}`}>{place}</span>
     </>
   );
   if (!r.asks) return { line: place ? <span className={won ? "text-good" : ""}>{place}</span> : <span className="text-muted-foreground">{pts(r.you.points)} pts</span>, mark: null, label: place ?? "" };
@@ -248,8 +313,8 @@ export function outcomeOf(s: Seen, sides: Map<string, Side>): { line: ReactNode;
             <span className="truncate">{what}</span>
           </span>
         ),
-        mark: <Mark outcome="held" />,
-        label: `You picked ${what}: held`,
+        mark: null,
+        label: `You picked ${what}: result hidden`,
       };
     const tail = p.outcome === "off" ? (p.answer === "overUnder" ? "Push" : "Called off") : p.outcome === "waiting" ? "Settling" : p.outcome === "right" && p.points ? pts(p.points) : null;
     return {
@@ -263,7 +328,9 @@ export function outcomeOf(s: Seen, sides: Map<string, Side>): { line: ReactNode;
               <span className={`flex-none ${p.outcome === "right" ? "text-good" : "text-muted-foreground"}`}>{tail}</span>
             </>
           )}
-          {placeEl}
+          {/* Settled, the mark says how it went: the couch's places beside it ("Riley and Sam won · you 3rd" on a yes-or-no call)
+              crowded the pick out and added nothing (the part 11 check); the game's page has them. */}
+          {p.outcome !== "right" && p.outcome !== "wrong" && placeEl}
         </span>
       ),
       mark: <Mark outcome={p.outcome} />,
@@ -315,9 +382,11 @@ export function FinishedRow({ s, sides, name, faces, meId, from }: { s: Seen; si
       className="nd-press flex min-h-16 scroll-mt-28 items-center gap-3 border-t border-border py-2 first:border-t-0 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground"
     >
       <span className="min-w-0 flex-1">
-        <small className="type-caption block truncate text-[13px] tracking-[0.05em] text-muted-foreground">{name}</small>
+        <small className="block truncate text-[16px] font-semibold leading-tight">{name}</small>
         <span className="mt-1 flex min-w-0 items-center gap-2 text-[16px] font-semibold leading-tight">
           {s.r.players > 1 && faces && faces.length > 1 && !s.held && <People faces={faces.map((f) => ({ id: f.userId, name: f.name }))} you={{ id: meId, in: true }} />}
+          {/* Held, the line is your pick, never read as the result (part 4's critique: "Who wins · Chiefs" under Results, Bills won). */}
+          {s.held && <span className="flex-none font-normal text-muted-foreground">Your pick:</span>}
           {o.line}
         </span>
       </span>
@@ -332,21 +401,9 @@ export function FinalScore({ g, held, league }: { g: ResultGame | null; held: { 
   if (held)
     return (
       <span className="flex flex-none items-center gap-2">
-        <small className="text-[13px] text-muted-foreground">{held.unseen ? "Not seen" : "Hidden"}</small>
-        {g && (
-          <button
-            type="button"
-            data-result-show={g.id}
-            aria-label={`Show the score${held.unseen ? ": a final you haven't seen" : ""}`}
-            onClick={() => showScore(g.id, league)}
-            className="nd-press -my-1.5 -mr-1 inline-flex h-11 items-center px-1 focus-visible:outline-2 focus-visible:outline-foreground"
-          >
-            <span className="inline-flex h-8 items-center gap-1 rounded-[3px] px-2.5 text-[13px] font-semibold outline-1 -outline-offset-1 outline-edge">
-              <Eye className="size-3.5" aria-hidden />
-              Show
-            </span>
-          </button>
-        )}
+        {/* An unseen final says so; a held one, Show alone (one form: scores.tsx ShowButton). */}
+        {(held.unseen || !g) && <small className="text-[13px] text-muted-foreground">{held.unseen ? "Not seen" : "Hidden"}</small>}
+        {g && <ShowButton ids={[g.id]} league={league} name={g.sides.length === 2 ? `${g.sides[0].short} at ${g.sides[1].short}` : null} className="-my-1.5" data={{ "data-result-show": g.id }} />}
       </span>
     );
   const [a, b] = g?.sides ?? [];
@@ -687,7 +744,7 @@ function WeekResults({ w, items, res, meId, league, count }: { w: Week; items: {
   return (
     <div data-picks-week={w.label} className="mt-2">
       <h3 className="flex items-baseline justify-between gap-2 pb-1 pt-3">
-        <b className="type-caption text-[19px] tracking-[0.03em]">{w.label}</b>
+        <b className="type-caption text-[19px] font-black italic tracking-[0.03em]">{w.label}</b>
         {t.decided > 0 && <small className="text-[13px] text-muted-foreground">{`${t.right} of ${t.decided} right`}</small>}
       </h3>
       {heads.map(({ g, id, rows }) => {

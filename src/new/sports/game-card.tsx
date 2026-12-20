@@ -108,7 +108,7 @@ export function GameCard({
           </span>
         )}
         {/* The eye says the score's held; it's part of the top line, so a tap on it opens the same sheet. */}
-        <span data-card-eye className="grid size-8 flex-none place-items-center rounded-[4px] text-foreground outline-[1.5px] -outline-offset-[1.5px] outline-edge" aria-label="Score held">
+        <span data-card-eye className="grid size-8 flex-none place-items-center rounded-[4px] text-foreground outline-[1.5px] -outline-offset-[1.5px] outline-edge" aria-label="Score hidden">
           <Eye className="size-4" aria-hidden />
         </span>
       </>
@@ -156,7 +156,7 @@ export function GameCard({
     >
       {onOpen && hidden && shield?.onWatch ? (
         <div className="-mx-1 -mt-1.5 mb-0.5 flex min-h-11 items-center gap-2">
-          <button type="button" data-card-open onClick={onOpen} aria-label={`${g.sides[0].short} at ${g.sides[1].short}: the game, its score held`} className="nd-press flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-[3px] px-1 text-left text-detail text-muted-foreground">
+          <button type="button" data-card-open onClick={onOpen} aria-label={`${g.sides[0].short} at ${g.sides[1].short}: the game, its score hidden`} className="nd-press flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-[3px] px-1 text-left text-detail text-muted-foreground">
             <span aria-live="polite" className="min-w-0 flex-1 truncate">
               {top}
             </span>
@@ -172,7 +172,7 @@ export function GameCard({
           </button>
         </div>
       ) : onOpen ? (
-        <button type="button" data-card-open onClick={onOpen} aria-label={`${g.sides[0].short} at ${g.sides[1].short}: the game${hidden ? ", its score held" : ""}`} className="nd-press -mx-1 -mt-1.5 mb-0.5 flex min-h-11 w-[calc(100%+8px)] items-center justify-between gap-2 rounded-[3px] px-1 text-left text-detail text-muted-foreground">
+        <button type="button" data-card-open onClick={onOpen} aria-label={`${g.sides[0].short} at ${g.sides[1].short}: the game${hidden ? ", its score hidden" : ""}`} className="nd-press -mx-1 -mt-1.5 mb-0.5 flex min-h-11 w-[calc(100%+8px)] items-center justify-between gap-2 rounded-[3px] px-1 text-left text-detail text-muted-foreground">
           <span aria-live="polite" className="flex min-w-0 flex-1 items-center justify-between gap-2">
             {top}
           </span>
@@ -188,7 +188,7 @@ export function GameCard({
           beside it, never inside. */}
       <div className="relative">
         {hidden && shield && <HeldCover name={`${g.sides[0].short} at ${g.sides[1].short}`} onShow={shield.onShow} className="absolute bottom-1.5 right-0 top-1.5 z-[2] w-[58px]" />}
-        <Wrap onOpen={onOpen} label={`${g.sides[0].short} at ${g.sides[1].short}: the game${hidden ? ", its score held" : ""}`}>
+        <Wrap onOpen={onOpen} label={`${g.sides[0].short} at ${g.sides[1].short}: the game${hidden ? ", its score hidden" : ""}`}>
           {g.sides.map((x, i) => {
             const lost = final && !hidden && x.winner === false;
             const yours = mine === x.id;

@@ -129,14 +129,14 @@ export function RivalryCard(p: {
     >
       <div className="flex items-center gap-2">
         <Swords className="size-4 flex-none text-muted-foreground" aria-hidden />
-        <h2 className="type-caption text-[17px] tracking-[0.03em]">{p.heading ?? "This week’s rivalry"}</h2>
+        <h2 className="type-head">{p.heading ?? "This week’s rivalry"}</h2>
         <span data-rivalry-status className="ml-auto flex items-center gap-1.5 text-[13px] font-semibold text-muted-foreground">
           {live && <i className="size-[7px] rounded-full bg-live motion-safe:animate-pulse" aria-hidden />}
           <span className={live ? "text-foreground" : undefined}>{status}</span>
         </span>
       </div>
       {resultLine && (
-        <p data-rivalry-result className="type-caption mt-2 text-[19px] leading-tight tracking-[0.01em] [text-wrap:balance]">
+        <p data-rivalry-result className="type-caption mt-2 text-[19px] italic leading-tight tracking-[0.01em] [text-wrap:balance]">
           {resultLine}
         </p>
       )}
@@ -403,7 +403,7 @@ function CallButton({ yellow, line, onClick }: { yellow: boolean; line: string; 
       onClick={onClick}
       className={`nd-press flex min-h-14 w-full flex-col items-start justify-center gap-0.5 rounded-[4px] px-3.5 py-2 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground ${yellow ? "bg-chyron text-chyron-foreground" : "outline-1 -outline-offset-1 outline-edge"}`}
     >
-      <span className={yellow ? "type-caption text-[20px]" : "text-[15px] font-bold"}>Make your call</span>
+      <span className={yellow ? "text-[17px] font-bold" : "text-[15px] font-bold"}>Make your call</span>
       <span className={`text-[13px] ${yellow ? "font-semibold" : "text-muted-foreground"}`}>{line}</span>
     </button>
   );
@@ -483,7 +483,7 @@ function CallSheet(p: {
           }}
           className="nd-press mt-4 flex min-h-16 w-full flex-col items-start justify-center gap-1 rounded-[4px] bg-chyron px-3.5 py-2.5 text-left text-chyron-foreground disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground"
         >
-          <span className="type-caption text-[22px]">{busy ? "Saving…" : p.again ? "Save your call" : "Make your call"}</span>
+          <span className="text-[17px] font-bold">{busy ? "Saving…" : p.again ? "Save your call" : "Make your call"}</span>
           <span className="text-[13px] font-semibold">
             {side ? `${teams.find((t) => t.id === side)?.short} by ${margin}` : "Pick who wins"}
             {p.tells ? ` · ${p.tells} gets one notification` : ""}

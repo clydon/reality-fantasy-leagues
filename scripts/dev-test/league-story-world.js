@@ -11,6 +11,27 @@ const D = 24 * HR;
 const at = (ms) => new Date(Math.round((now + ms) / 60_000) * 60_000).toISOString();
 const endOfDay = new Date(new Date(now).setHours(22, 30, 0, 0)).getTime() - now;
 const today = (ms) => at(Math.max(10 * 60_000, Math.min(ms, endOfDay)));
+// Lane 6 part 9 (BACKLOG 590's (d): "next locks Tue 7:43 AM" read as a bug): football's games at real kickoff slots, 1:00, 4:25 and
+// 8:20 PM on this machine's clock. `pre`: the first slot at or after now + ms (a game to come); `post`: the last at or before (a
+// final); `todayPre`: today's next slot, or today's clamped time when no slot is left today. A game being played keeps `at`.
+const SLOTS = [[13, 0], [16, 25], [20, 20]];
+function slotFrom(t, dir) {
+  for (let k = 0; k < 4; k++) {
+    const day = new Date(t);
+    day.setDate(day.getDate() + dir * k);
+    const c = SLOTS.map(([h, m]) => new Date(day).setHours(h, m, 0, 0));
+    const pick = dir > 0 ? c.find((x) => x >= t) : [...c].reverse().find((x) => x <= t);
+    if (pick !== undefined) return pick;
+  }
+  return t;
+}
+const pre = (ms) => new Date(slotFrom(now + ms, 1)).toISOString();
+const post = (ms) => new Date(slotFrom(now + ms, -1)).toISOString();
+const todayPre = (ms) => {
+  const t = now + Math.max(10 * 60_000, Math.min(ms, endOfDay));
+  const s = slotFrom(t, 1);
+  return s <= now + endOfDay ? new Date(s).toISOString() : at(t - now);
+};
 const TEAMS = [
   ...world.TEAMS,
   { id: "9305", name: "ZT Bears", short: "Bears", location: "ZT Chicago", abbreviation: "ZCHI", league: FB, color: "0b162a" },
@@ -51,32 +72,32 @@ const weekAt = (i) => (i - 12) * 7 * D - 1 * D;
 function footballFor(n, mid) {
   const id = (k) => `96${n}${String(k).padStart(2, "0")}`;
   let k = 0;
-  const past = SEASON.flatMap((games, w) => games.map(([away, home, a, h]) => ({ league: FB, id: id(++k), at: at(weekAt(w + 1)), home, away, state: "post", score: [h, a] })));
+  const past = SEASON.flatMap((games, w) => games.map(([away, home, a, h]) => ({ league: FB, id: id(++k), at: post(weekAt(w + 1)), home, away, state: "post", score: [h, a] })));
   const thisWeek = mid
     ? [
-        { league: FB, id: id(50), at: at(2 * D + 2 * HR), home: J, away: E, state: "pre", network: "FOX", odds: { details: "ZPHI -2.5", spread: -2.5, overUnder: 43.5 } },
-        { league: FB, id: id(51), at: at(3 * D), home: G, away: C, state: "pre", network: "CBS" },
-        { league: FB, id: id(52), at: at(3 * D + 3 * HR), home: L, away: B, state: "pre", network: "NBC" },
+        { league: FB, id: id(50), at: pre(2 * D + 2 * HR), home: J, away: E, state: "pre", network: "FOX", odds: { details: "ZPHI -2.5", spread: -2.5, overUnder: 43.5 } },
+        { league: FB, id: id(51), at: pre(3 * D), home: G, away: C, state: "pre", network: "CBS" },
+        { league: FB, id: id(52), at: pre(3 * D + 3 * HR), home: L, away: B, state: "pre", network: "NBC" },
       ]
     : [
         { league: FB, id: id(50), at: at(-1.6 * HR), home: J, away: E, state: "in", score: [10, 14], network: "FOX", clock: { period: 3, display: "6:41", detail: "6:41 - 3rd", possession: E, down: "2nd & 7" } },
-        { league: FB, id: id(51), at: today(1.5 * HR), home: G, away: C, state: "pre", network: "CBS", odds: { details: "ZNYG -3", spread: -3 } },
-        { league: FB, id: id(52), at: today(4.5 * HR), home: L, away: B, state: "pre", network: "NBC" },
+        { league: FB, id: id(51), at: todayPre(1.5 * HR), home: G, away: C, state: "pre", network: "CBS", odds: { details: "ZNYG -3", spread: -3 } },
+        { league: FB, id: id(52), at: todayPre(4.5 * HR), home: L, away: B, state: "pre", network: "NBC" },
       ];
   // The rest of the league's Week 12: a Thursday final, a 1 PM game on, a late game and Monday's; Week 11's finals of theirs.
   const others = [
-    { league: FB, id: id(70), at: at(Math.max(-2.6 * D, -3 * D + 14 * HR)), home: KC, away: BUF, state: "post", score: [27, 24], network: "Prime Video" },
+    { league: FB, id: id(70), at: post(Math.max(-2.6 * D, -3 * D + 14 * HR)), home: KC, away: BUF, state: "post", score: [27, 24], network: "Prime Video" },
     { league: FB, id: id(71), at: at(-1.5 * HR), home: BAL, away: CIN, state: "in", score: [17, 13], network: "CBS", clock: { period: 3, display: "2:15", detail: "2:15 - 3rd", possession: CIN, down: "3rd & 4" } },
-    { league: FB, id: id(72), at: today(2.5 * HR), home: SF, away: LAR, state: "pre", network: "FOX", odds: { details: "ZSF -6.5", spread: -6.5 } },
-    { league: FB, id: id(73), at: at(1 * D + 3 * HR), home: GB, away: PIT, state: "pre", network: "ESPN", odds: { details: "ZGB -2", spread: -2 } },
-    { league: FB, id: id(74), at: at(weekAt(11) + 1 * HR), home: SF, away: BUF, state: "post", score: [20, 23] },
-    { league: FB, id: id(75), at: at(weekAt(11) + 4 * HR), home: CIN, away: GB, state: "post", score: [31, 30] },
+    { league: FB, id: id(72), at: todayPre(2.5 * HR), home: SF, away: LAR, state: "pre", network: "FOX", odds: { details: "ZSF -6.5", spread: -6.5 } },
+    { league: FB, id: id(73), at: pre(1 * D + 3 * HR), home: GB, away: PIT, state: "pre", network: "ESPN", odds: { details: "ZGB -2", spread: -2 } },
+    { league: FB, id: id(74), at: post(weekAt(11) + 1 * HR), home: SF, away: BUF, state: "post", score: [20, 23] },
+    { league: FB, id: id(75), at: post(weekAt(11) + 4 * HR), home: CIN, away: GB, state: "post", score: [31, 30] },
   ];
   const later = [
-    { league: FB, id: id(60), at: at(7 * D), home: E, away: G, state: "pre" },
-    { league: FB, id: id(61), at: at(7 * D + 3 * HR), home: C, away: J, state: "pre" },
-    { league: FB, id: id(62), at: at(14 * D), home: C, away: E, state: "pre" },
-    { league: FB, id: id(63), at: at(14 * D + 3 * HR), home: J, away: G, state: "pre" },
+    { league: FB, id: id(60), at: pre(7 * D), home: E, away: G, state: "pre" },
+    { league: FB, id: id(61), at: pre(7 * D + 3 * HR), home: C, away: J, state: "pre" },
+    { league: FB, id: id(62), at: pre(14 * D), home: C, away: E, state: "pre" },
+    { league: FB, id: id(63), at: pre(14 * D + 3 * HR), home: J, away: G, state: "pre" },
   ];
   return [...past, ...thisWeek, ...(mid ? [] : others), ...later];
 }
@@ -127,4 +148,4 @@ const realId = (file, abbr) => {
 };
 
 
-module.exports = { now, at, today, HR, D, endOfDay, TEAMS, SEASON, weekAt, footballFor, WORLD_N, eventsFor, pickemGame, COUCH, STANDINGS, REAL, realId, E, C, G, J, B, L, BUF, KC, BAL, SF, GB, LAR, CIN, PIT, FB, BB, MB };
+module.exports = { now, at, today, pre, post, todayPre, HR, D, endOfDay, TEAMS, SEASON, weekAt, footballFor, WORLD_N, eventsFor, pickemGame, COUCH, STANDINGS, REAL, realId, E, C, G, J, B, L, BUF, KC, BAL, SF, GB, LAR, CIN, PIT, FB, BB, MB };

@@ -16,6 +16,8 @@ import { useLookOrNull } from "../show/people-look";
 const PLOT_H = 120;
 const PAD = 8;
 const PITCH = 22;
+/** The run between the plot's end and the end labels, for a leader to a label pushed off its line's end. */
+const LEAD = 8;
 // The ground it sits on: the page by default, a card when it sits in one (--race-ground), so the field mixes into what is behind it.
 const GROUND = "var(--race-ground, var(--background))";
 const FIELD = `color-mix(in oklab, var(--muted-foreground) 32%, ${GROUND})`;
@@ -23,7 +25,8 @@ const FIELD_DIM = `color-mix(in oklab, var(--muted-foreground) 20%, ${GROUND})`;
 const LEADER = "var(--edge)";
 const BAND_FROM = 9;
 
-const num = (n: number) => (Math.round(n * 10) / 10).toLocaleString("en-US");
+const numOf = (n: number) => (Math.round(n * 10) / 10).toLocaleString("en-US");
+const num = numOf;
 
 /** Each line's stroke as the graph draws it: yours white, the lit in their colour, the leader a step up from the field (no second
  *  step when you lead), the field dimmer while one is lit; past 8 people a field line isn't drawn (it's the band). */
@@ -41,7 +44,8 @@ export function raceTone(race: Race, lit: string | null, colour: (id: string) =>
   };
 }
 
-/** A row's 20 px piece of its person's line (the main session, part 2's check: rows didn't say they light a line). */
+/** A row's 20 px piece of its person's line (the main session, part 2's check: rows didn't say they light a line). Retired in lane 6
+ *  part 10 for both lanes (beside a total it read as a minus sign): a row's face carries the link, ringed in the couch colour when lit. */
 export function RaceSwatch({ tone }: { tone: { stroke: string; width: number; drawn: boolean } }) {
   // A short run of the line, set by the row's total (before the name it read as a dash, "1st — Riley"; with an end dot, an arrow).
   return <span aria-hidden data-race-swatch className="block h-0 w-5 rounded-full transition-[border-color] duration-150 motion-reduce:transition-none" style={{ borderTop: `${tone.width}px solid ${tone.drawn ? tone.stroke : "transparent"}` }} />;
@@ -68,7 +72,7 @@ export function raceSentence(race: Race, unit: string): string {
   return `${head} You're ${tied}${above ? `, ${num(above.t - you.t)} behind ${above.l.name}` : ""}.`;
 }
 
-export function RaceChart({ race, caption, unit, top, floor: lo = 0, xLabels, lit, onLit }: {
+export function RaceChart({ race, caption, unit, top, floor: lo = 0, xLabels, lit, onLit, aside = null }: {
   race: Race;
   /** Names the measure ("Right picks, game by game"): the graph's only y label. */
   caption: string;
@@ -83,6 +87,8 @@ export function RaceChart({ race, caption, unit, top, floor: lo = 0, xLabels, li
   xLabels: (ReactNode | null)[];
   lit: string | null;
   onLit: (id: string | null) => void;
+  /** A control on the caption's line, at its right (a season's Wins | Points). */
+  aside?: ReactNode;
 }) {
   const look = useLookOrNull();
   const box = useRef<HTMLDivElement>(null);
@@ -96,8 +102,11 @@ export function RaceChart({ race, caption, unit, top, floor: lo = 0, xLabels, li
   }, []);
   const n = race.steps.length;
   const big = Math.max(0, ...race.lines.flatMap((l) => l.totals));
+  // Totals past 1,000 end whole (the check: "1,353.3" ran off the card); the rows below keep the tenths.
+  const num = (v: number) => (big >= 1000 ? Math.round(v).toLocaleString("en-US") : numOf(v));
   const pairs = race.lines.some((l, i) => race.lines.some((m, j) => j !== i && (m.totals.at(-1) ?? 0) === (l.totals.at(-1) ?? 0)));
-  const gutter = (big >= 100 ? 64 : 56) + (pairs ? 22 : 0);
+  // The labels sit LEAD px past the plot, room for a leader's run (a steep one read as the line dropping at its end).
+  const gutter = (big >= 100 ? 64 : 56) + (pairs ? 22 : 0) + LEAD;
   const pw = Math.max(120, w - gutter);
   const yTop = Math.max(lo + 1, top ?? big);
   const x = (i: number) => 2 + (i * (pw - 6)) / Math.max(1, n);
@@ -162,19 +171,27 @@ export function RaceChart({ race, caption, unit, top, floor: lo = 0, xLabels, li
     <figure data-race className="mt-3">
       {/* First draw: the lines left to right in 400 ms, yours 120 ms after; reduced motion, just there. */}
       <style>{`.race-draw{stroke-dasharray:1;stroke-dashoffset:1;animation:race-draw 400ms ease-out forwards}.race-draw-late{animation-delay:120ms}@keyframes race-draw{to{stroke-dashoffset:0}}@media (prefers-reduced-motion:reduce){.race-draw{animation:none;stroke-dashoffset:0}}`}</style>
-      <figcaption className="mb-2 text-[11px] font-bold uppercase tracking-[0.08em] text-muted-foreground">
-        {caption}
-        {levelAll && " · everyone level"}
-      </figcaption>
+      <div className="mb-2 flex min-h-8 items-center justify-between gap-2">
+        <figcaption className="type-label text-muted-foreground">
+          {caption}
+          {levelAll && " · everyone level"}
+        </figcaption>
+        {aside}
+      </div>
       <div ref={box} className="relative" style={{ height: PLOT_H + xH }}>
         <svg role="img" aria-label={sentence} width={pw} height={PLOT_H} className="absolute left-0 top-0 overflow-visible" onClick={() => lit && onLit(null)}>
           <line x1={0} x2={pw} y1={floor} y2={floor} stroke="var(--border)" strokeWidth={1} />
           <line x1={0} x2={pw} y1={y(yTop)} y2={y(yTop)} stroke="var(--border)" strokeWidth={1} />
-          <text x={0} y={y(yTop) - 3} className="type-num fill-muted-foreground" fontSize={11}>
-            {num(yTop)}
-          </text>
+          {/* The scale's one number, unless the leader's label already says it (the main session's note: "1,231" twice). */}
+          {!(top == null && kept.some(([t]) => t === yTop)) && (
+            <text x={0} y={y(yTop) - 3} className="type-num fill-muted-foreground" fontSize={11}>
+              {num(yTop)}
+            </text>
+          )}
           {lo !== 0 && (
-            <text x={0} y={floor + 12} className="type-num fill-muted-foreground" fontSize={11}>
+            // Over its line, as the top's number sits over its gridline: under it, it shared the steps' row and met the first step's
+            // label on a long season (x(1) about 19 px at 17 steps; the main session's note, part 17).
+            <text x={0} y={floor - 3} className="type-num fill-muted-foreground" fontSize={11}>
               {num(lo)}
             </text>
           )}
@@ -186,6 +203,16 @@ export function RaceChart({ race, caption, unit, top, floor: lo = 0, xLabels, li
               <circle cx={x(n)} cy={y(l.totals.at(-1) ?? 0) + nudge(l.id, n)} r={2} fill={tone(l.id)} />
             </g>
           ))}
+          {/* A label pushed off its line's end is tied back to it: a 1 px leader in the line's own tone from the end point to the label
+              (lane 1's cold read: at 60 and 62 the nudged labels couldn't be told apart). */}
+          {kept.map(([t, ls], k) => {
+            if (Math.abs(ys[k] - y(t)) <= 3) return null;
+            const isYou = ls.some((l) => l.you);
+            const first = ls.find((l) => l.id === lit) ?? ls[0];
+            const ink = isYou ? "#fff" : drawn.some((l) => l.id === first.id) ? tone(first.id) : FIELD;
+            // An elbow: flat out of the end point, down the gutter, then into the label (part 4's check: a straight run read as a crash).
+            return <path key={`lead-${t}`} data-race-leader d={`M${(x(n) + 4).toFixed(1)},${y(t).toFixed(1)}H${(pw + LEAD / 2).toFixed(1)}V${ys[k].toFixed(1)}H${(pw + LEAD + 2).toFixed(1)}`} fill="none" stroke={ink} strokeOpacity={0.55} strokeWidth={1} strokeLinecap="round" strokeLinejoin="round" />;
+          })}
           {you && (
             <g data-race-line="you">
               <path d={path(you)} fill="none" stroke={GROUND} strokeWidth={5} strokeLinejoin="round" strokeLinecap="round" />
@@ -196,7 +223,6 @@ export function RaceChart({ race, caption, unit, top, floor: lo = 0, xLabels, li
         </svg>
         {/* The ends: a face (stacked where totals tie) and the total, by its line, a leader line where it was moved. */}
         {kept.map(([t, ls], k) => {
-          const moved = Math.abs(ys[k] - y(t)) > 3;
           const faces = [...ls].sort((a, b) => Number(b.you) - Number(a.you) || Number(b.id === lit) - Number(a.id === lit));
           const isYou = ls.some((l) => l.you);
           const isLit = ls.some((l) => l.id === lit);
@@ -209,9 +235,8 @@ export function RaceChart({ race, caption, unit, top, floor: lo = 0, xLabels, li
               aria-label={`${ls.map((l) => l.name).join(", ")}: ${num(t)}`}
               aria-pressed={isYou ? undefined : isLit}
               className="nd-press absolute flex h-[22px] items-center gap-1 rounded-[3px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
-              style={{ left: pw + 4, top: ys[k] - 11 }}
+              style={{ left: pw + LEAD + 4, top: ys[k] - 11 }}
             >
-              {moved && <span aria-hidden className="absolute -left-[5px] top-1/2 h-px w-[5px]" style={{ background: isYou ? "#fff" : FIELD }} />}
               <span className="flex items-center">
                 {faces.slice(0, 3).map((l, i) => (
                   <span key={l.id} className={`rounded-[3px] ${i ? (faces.length === 2 ? "ml-0.5" : "-ml-[10px]") : ""} ${l.you ? "outline-[1.5px] outline-offset-1 outline-white" : ""}`} style={{ zIndex: 3 - i, ...(l.id === lit ? { outline: `1.5px solid ${look?.colour(l.id) ?? LEADER}`, outlineOffset: 1 } : {}) }}>
@@ -227,7 +252,7 @@ export function RaceChart({ race, caption, unit, top, floor: lo = 0, xLabels, li
         {/* The steps' labels: a few, 11 px caps, the ones the caller named. */}
         {xLabels.map((s, i) =>
           s === null ? null : typeof s === "string" ? (
-            <span key={i} aria-hidden className="absolute text-[11px] font-bold uppercase tracking-[0.06em] text-muted-foreground" style={{ top: PLOT_H + 2, left: x(i + 1), transform: i + 1 === n ? "translateX(-100%)" : "translateX(-50%)" }}>
+            <span key={i} aria-hidden className="absolute text-[12px] font-semibold text-muted-foreground" style={{ top: PLOT_H + 2, left: x(i + 1), transform: i + 1 === n ? "translateX(-100%)" : "translateX(-50%)" }}>
               {s}
             </span>
           ) : (

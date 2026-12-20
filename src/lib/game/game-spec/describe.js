@@ -1529,8 +1529,8 @@ function squaresRules(s, w) {
     ? `Before it starts, everyone is dealt ${sq.each ? say(sq.each) : 'the same number of'} squares at random on a grid ${grid}${sq.each ? '' : ': as many as go round evenly'}.`
     : `Before it starts, take your squares on a grid ${grid}: ${sq.each ? `up to ${say(sq.each)} each` : 'as many as you like'}, first come, first served.`);
   out.push(sq.grid === 10
-    ? "Then the digits 0 to 9 are drawn at random onto the rows (the first team's score) and the columns (the other's), so nobody picks a good number."
-    : "Then the digits 0 to 9 are drawn at random onto the rows (the first team's score) and the columns (the other's), two to a row and two to a column, so nobody picks a good number.");
+    ? "Then the digits 0 to 9 are drawn at random onto the rows (the home side's score) and the columns (the away side's), so nobody picks a good number."
+    : "Then the digits 0 to 9 are drawn at random onto the rows (the home side's score) and the columns (the away side's), two to a row and two to a column, so nobody picks a good number.");
   out.push(squaresPayPhrase(sq, w).replace(/^The square/, 'Each time, the square'));
   if (sq.pays.some((p) => p.at === 'final')) out.push('The final score counts overtime.');
   out.push(sq.empty === 'next' ? 'A square nobody holds rolls its points on to the next pay.' : 'A square nobody holds pays nobody.');

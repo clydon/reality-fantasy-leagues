@@ -481,7 +481,7 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
         ? "On now"
         : "Your clock"
     : away
-      ? "Held"
+      ? "Hidden"
       : game.asOf == null
       ? ""
       : atEnd
@@ -581,7 +581,7 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
             {/* The plays (Round 2m's feed): what changed the score as lines, newest first; every play one tap away. */}
             <section data-sport-feed className="mt-4">
               <div className="mx-4 flex items-baseline justify-between">
-                <h2 className="text-[12.5px] font-bold uppercase tracking-[.08em] text-muted-foreground">{all ? "Every play" : "The scores"}</h2>
+                <h2 className="type-label text-muted-foreground">{all ? "Every play" : "The scores"}</h2>
                 {seenPlays.length > 0 && (
                   <button type="button" data-sport-all aria-pressed={all} onClick={() => setAll((x) => !x)} className="-my-2 h-11 px-1 text-[14px] font-semibold underline underline-offset-[3px]">
                     {all ? "Just the scores" : "Every play"}
@@ -905,7 +905,7 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
                 }}
                 className="nd-press mx-3 mb-2 flex h-14 flex-none flex-col items-center justify-center rounded-[4px] bg-chyron text-chyron-foreground"
               >
-                <span className="type-caption text-[19px] leading-none">Tap at its first pitch</span>
+                <span className="text-[17px] font-bold leading-none">Tap at its first pitch</span>
                 <small className="text-[13px] font-semibold opacity-80">{halfName(pitch.inning, pitch.half)}</small>
               </button>
             )
@@ -1513,7 +1513,7 @@ function YourGames({ league, event, sides, on, held, couchId, moment, beat, stam
               <button type="button" data-sport-card-open aria-label={`Open ${g.name}`} onClick={() => nav.push(paths.gamePage(seasonOf(g.leagueId)!, g.leagueId))} className="absolute inset-0 rounded-[12px] focus-visible:outline-2 focus-visible:outline-foreground" />
             )}
             <div className="pointer-events-none relative flex items-center gap-2">
-              <b className="type-caption min-w-0 truncate text-[19px]">{g.name}</b>
+              <b className="type-head min-w-0 truncate">{g.name}</b>
               {f.just && <JustNow />}
               <span className="ml-auto flex flex-none items-center gap-1">
                 {on && <small className="text-[12px] font-bold uppercase tracking-[.08em] text-live">Live</small>}

@@ -72,7 +72,13 @@ export function homeMark(seat: { playerId: string | null; marked: number | null;
  * Bumped by hand when a fix changes what old cards say (as compare-totals.js is used): every card and kept mark (marks.ts) is made
  * again, final ones too. Kept and compared on its own: a final card is served to Home whatever engine made it, never whatever format.
  */
-export const CARDS_FORMAT = 5;
+// 6: a sports result's `seats` (lane 6, 2026-12-20: the glance words' gap to the person ahead).
+// 7: a sports categories game's `categories` on its view (lane 6 S4, 2026-12-20: each category's values).
+// 8: a sports result's `cats` and head to head scored by records (lane 6 part 13: a categories game's glance words).
+// 9: a sports squares game's `squares` on its view (lane 6 S5: the board, its digits and pays).
+// 10: a sports result's `h2h` (a season game's latest week) and a squares game's board (lane 6 part 15: the week's push, the live square).
+// 11: a sports result's `h2h.final` (lane 6 part 16: the championship named in the week's push).
+export const CARDS_FORMAT = 11;
 
 /** What made the cards and marks this server makes: the build's hash of the code (scripts/cards-engine.js, put in CARDS_ENGINE by
  *  next.config.ts at the build; under `next dev`, when the server started, so an edit to the engine keeps older cards until a restart).

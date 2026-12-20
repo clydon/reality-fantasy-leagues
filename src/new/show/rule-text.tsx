@@ -3,6 +3,9 @@
 import { useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { sportOf } from "@/lib/sports";
+import { statWords } from "@/lib/sports/box-words";
+
+export { statWords };
 
 // A game's rule as a person reads it (the user, 2026-12-12, on a sport's How it plays: "the points section might need either a
 // collapsible section or popup ... it's impossible to read"): the engine's "Points come from their stats: 2 a 2PT, -1 an INT, 10 a
@@ -27,35 +30,6 @@ export function sportLine(text: string, league: string | null, oneGame: boolean)
   return oneGame ? t.replace(/^All season\b/, "One game").replace(/,? all season(?=[.,])/g, "").replace(/ each game\b/g, "") : t;
 }
 
-/** A stat's noun for more than one: its head word made plural, the one before a qualifier ("interceptions thrown", "yds lost to a
- *  sack", "field goals from 40-49 yards", "tackles for loss"), else the last ("pass TDs", "carries"). */
-function plural(noun: string): string {
-  const words = noun.split(" ");
-  const q = words.findIndex((x, i) => i > 0 && /^(thrown|taken|lost|recovered|defended|made|missed|attempted|allowed|from|for|inside|to)$/.test(x));
-  const at = q > 0 ? q - 1 : words.length - 1;
-  const w = words[at];
-  words[at] = /^[A-Z]+$/.test(w) || w === "yd" ? `${w}s` : /[^aeiou]y$/.test(w) ? `${w.slice(0, -1)}ies` : /(s|x|ch|sh)$/.test(w) ? `${w}es` : `${w}s`;
-  return words.join(" ");
-}
-
-/** BACKLOG 471, 10: a player's stats in a game as the couch says them, the sport's own nouns shortened ("118 pass yds · 1 pass TD ·
- *  4 receptions"); a stat the sport doesn't know keeps its key. */
-export function statWords(stats: { key: string; value: number }[], league: string | null): string {
-  const sport = league ? sportOf(league) : null;
-  const short = (noun: string, n: number) => {
-    const w = noun.replace(/\bpassing\b/, "pass").replace(/\brushing\b/, "rush").replace(/\breceiving\b/, "rec").replace(/\btouchdown\b/, "TD").replace(/\byard\b/, "yd");
-    return n === 1 ? w : plural(w);
-  };
-  return stats
-    .map((x) => {
-      const def = sport?.stat(x.key);
-      const n = Math.round(x.value * 10) / 10;
-      // A game's bracket (a team defense's "game allowing 14 to 20"): what it is, never "1 game".
-      const bracket = def && n === 1 ? /^game (.+)$/.exec(def.noun) : null;
-      return bracket ? bracket[1] : `${n} ${def ? short(def.noun, n) : x.key}`;
-    })
-    .join(" · ");
-}
 
 /** A rule in a sport's words (or as written for a show). */
 export function sportRule(text: string, league: string | null): string {

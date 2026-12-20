@@ -33,7 +33,7 @@ import { shortDay, useTableTeams, type Team } from "./league-page";
 import { rivalriesOf, type Fan, type Rivalry } from "@/lib/sports/couch-table";
 import type { LeagueNow } from "@/lib/sports/league-now";
 import { teamKeyOf } from "@/lib/sports/team-badge";
-import { sportsListName } from "@/lib/sports/game-title";
+import { sportsGameName } from "@/lib/sports/play-name";
 import { openMakeGame } from "../sports/make-open";
 
 const RIVALS_SHOWN = 3;
@@ -116,11 +116,12 @@ function WithTheCouch({ league, lnow, couchId, onJoin }: { league: string; lnow:
   if (!toJoin.length) return null;
   const shown = all || shared.length <= JOIN_SHOWN + 1 ? shared : shared.slice(0, JOIN_SHOWN);
   // By matchup (round 22c): under each game's head, its games by their kind; a game over several matchups by its whole name.
-  const row = (g: JoinGame, name = sportsListName(g.name, g.on)) => (
+  const row = (g: JoinGame, name = sportsGameName({ name: g.name, on: g.on, kickoff: g.kickoff ?? null, event: g.event ?? null }), kind = false) => (
     <LaunchRow
       key={g.leagueId}
       data={{ "data-join-row": g.leagueId }}
       name={name}
+      kind={kind}
       second={
         <>
           <People faces={g.faces.map((f) => ({ id: f.userId, name: f.name }))} />

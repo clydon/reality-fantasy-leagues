@@ -64,6 +64,12 @@ export function gameWords(state: LeagueState, castaway = StateLogic.formatOf(sta
     .replace(/\s+([:,.])/g, "$1")
     .replace(/:\s*\./, ".");
   // Two lines at a phone's width, cut where a clause ends, never mid-word.
-  if (first.length > 110) first = `${first.slice(0, 110).replace(/[,:;]?\s+\S*$/, "").replace(/[,:;]$/, "")}.`;
+  if (first.length > 110) {
+    let cut = first.slice(0, 110).replace(/[,:;]?\s+\S*$/, "").replace(/[,:;]$/, "");
+    // Never inside a bracket left open (lane 6 part 6: "starts 9 each week (1 QB, 2 WR, 2 RB, 1 TE, 1."): before it instead.
+    const open = cut.lastIndexOf("(");
+    if (open > 0 && cut.indexOf(")", open) < 0) cut = cut.slice(0, open).replace(/[,:;]?\s+$/, "");
+    first = `${cut}.`;
+  }
   return { short, sentence: first.charAt(0).toUpperCase() + first.slice(1) };
 }

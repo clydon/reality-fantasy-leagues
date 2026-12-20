@@ -1,0 +1,343 @@
+"use client";
+
+// A squares game on its page (lane 6 of the game-type plan, S5: the `squares` module; docs/design-round/l6-p14-s5-shape.md). One card,
+// the board: a lead line that answers the state ("Take your squares", "On Riley's square · 3–7", "You won the half · 1 point"), the
+// pays as tiles (a quarter's end, the half, the final: the score's last digits then, whose square, its points), the grid (your squares
+// lit with the white rule, each paid square its pay's tag, the square the score is on now ringed live) and who has what.
+// Before kickoff the grid is the control: tap squares, one Take button, Undo after. The board and its digits are nobody's spoiler; a
+// held game's pays and live square stay hidden as its score does (sports/scores.tsx useGameScore).
+import { useState } from "react";
+import { ArrowDown, ArrowRight, Eye } from "lucide-react";
+import { sportOf } from "@/lib/sports";
+import { cellOf } from "@/lib/sports/squares-view";
+import type { SquaresPay } from "@/lib/game/sequence/squares";
+import { takeSquares, useAfterSquares, useEpisodeGames, type GameView } from "../data";
+import { toast } from "../ui/toast";
+import { useLiveGame, useSides } from "./live-view";
+import { TeamMark } from "./parts";
+import { Faces } from "../ui/bars";
+import { clockOf, dayOf, useGameScore } from "./scores";
+import type { Side } from "./live-strip";
+
+type View = NonNullable<GameView["squares"]>;
+type Seat = { id: string; name: string; short: string; you: boolean; points: number };
+
+const first = (name: string) => name.split(/\s+/)[0] ?? name;
+const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+/** A pay's tag ("Q1", "Half", "Q3", "Final") and its words ("the 1st quarter", "the half", "the final"), the sport's own period. */
+function payNames(league: string): (at: SquaresPay["at"]) => { tag: string; words: string; when: string } {
+  const p = (sportOf(league) as unknown as { periods?: { word?: string; regulation?: number } } | null)?.periods;
+  const word = p?.word ?? "period";
+  const reg = p?.regulation ?? 4;
+  const nth = (n: number) => `${n}${n % 10 === 1 && n !== 11 ? "st" : n % 10 === 2 && n !== 12 ? "nd" : n % 10 === 3 && n !== 13 ? "rd" : "th"}`;
+  return (at) => {
+    if (at === "final") return { tag: "Final", words: "the final", when: "the final" };
+    if (at === "half" || (reg % 2 === 0 && at === reg / 2 && reg > 2)) return { tag: "Half", words: "the half", when: "halftime" };
+    return { tag: `${word[0].toUpperCase()}${at}`, words: `the ${nth(at)} ${word}`, when: `the end of the ${nth(at)} ${word}` };
+  };
+}
+
+/** Each seat's short name on the board: its first letter, two where two seats share one. */
+function seatsOf(g: GameView): Map<string, Seat> {
+  // Your own squares carry your initial too (the white rule says they're yours); "You" is the name beside it.
+  const rows = g.table.map((r) => ({ id: r.playerId, real: first(r.name), name: r.you ? "You" : first(r.name), you: r.you, points: r.total }));
+  const key = (r: { real: string }) => r.real[0]?.toUpperCase() ?? "?";
+  const firsts = new Map<string, number>();
+  for (const r of rows) firsts.set(key(r), (firsts.get(key(r)) ?? 0) + 1);
+  return new Map(rows.map(({ real, ...r }) => [r.id, { ...r, short: (firsts.get(key({ real })) ?? 0) > 1 ? real.slice(0, 2) : key({ real }) }]));
+}
+
+export function SquaresBoard({ g, seasonId, league }: { g: GameView; seasonId: string; league: string }) {
+  const ev = useEpisodeGames(seasonId, g.squares?.episode ?? null).data?.games.find((x) => x.league === league) ?? null;
+  if (!g.squares) return null;
+  if (!ev) return <div aria-busy className="mx-4 mt-4 h-[460px] animate-pulse rounded-[8px] bg-card motion-reduce:animate-none" />;
+  return <Board g={g} v={g.squares} seasonId={seasonId} league={league} ev={ev} />;
+}
+
+function Board({ g, v, seasonId, league, ev }: { g: GameView; v: View; seasonId: string; league: string; ev: { event: string } }) {
+  const game = useLiveGame(league, ev.event);
+  const sides = useSides(league, game);
+  const at = game?.startsAt != null ? new Date(game.startsAt).toISOString() : null;
+  const sc = useGameScore(game ? { id: ev.event, at, state: game.status, final: game.status === "post" } : null);
+  const after = useAfterSquares();
+  const [draft, setDraft] = useState<Set<number> | null>(null);
+  const [saving, setSaving] = useState(false);
+  const names = payNames(league);
+  const seats = seatsOf(g);
+  const me = g.playerId;
+  // The sides: down the side the first's last digit (the engine's: ESPN's first, the home side), across the top the other's.
+  const down: Side | null = sides.find((s) => s.id === v.rows) ?? sides.find((s) => s.home) ?? null;
+  const across: Side | null = sides.find((s) => s.id === v.cols) ?? sides.find((s) => s !== down) ?? null;
+  const held = sc.started && !sc.open;
+  const live = !held && game?.status === "in";
+  const n = v.grid * v.grid;
+  const mine = new Set(v.mine);
+  const picked = draft ?? mine;
+  const changed = draft !== null && (draft.size !== mine.size || [...draft].some((c) => !mine.has(c)));
+  const others = (c: number) => (v.holders[c] && v.holders[c] !== me ? v.holders[c] : null);
+  const open = Array.from({ length: n }, (_, c) => c).filter((c) => !others(c) && !picked.has(c)).length;
+
+  // The score now (live, shown): the scoreboard's while it's on, as the game's card says it.
+  let now: { cell: number; score: [number, number]; seat: string | null } | null = null;
+  if (live && game && v.digits && down && across) {
+    const st = game.stateAt(Infinity);
+    const score = game.situation?.status === "in" ? { ...st.score, ...game.situation.scores } : st.score;
+    const s: [number, number] = [score[down.id] ?? 0, score[across.id] ?? 0];
+    const cell = cellOf(v.digits, s[0], s[1]);
+    now = { cell, score: s, seat: v.holders[cell] ?? null };
+  }
+  const pays = held ? [] : v.pays;
+  // Each settled pay's square: its tag, green where it paid someone, muted where nobody had it.
+  const paidTo = new Map<number, { tag: string; paid: boolean }>();
+  for (const p of pays) {
+    if (p.cell == null || (p.state !== "paid" && p.state !== "empty")) continue;
+    const was = paidTo.get(p.cell);
+    paidTo.set(p.cell, { tag: was ? `${was.tag}+` : names(p.at).tag, paid: (was?.paid ?? false) || p.state === "paid" });
+  }
+  const mineWon = pays.filter((p) => p.state === "paid" && p.seat === me);
+  const settled = pays.filter((p) => p.state === "paid" || p.state === "empty" || p.state === "void");
+  const nextPay = pays.find((p) => p.state === "waiting");
+  const over = game?.status === "post" && !held;
+  const kick = at ? `${dayOf(at)} ${clockOf(at)}` : null;
+  // "Open" is a square you can take before the lock; after it, a square nobody holds is nobody's (part 15's check).
+  const whose = (seat: string | null) => (!seat ? "nobody's square" : seat === me ? "your square" : `${seats.get(seat)?.name ?? "someone"}'s square`);
+  // A pair of digits in the scoreboard's order, the away side first (across the top), then the home side (down the side).
+  const digits = (s: [number, number] | null) => (s ? `${s[1] % 10}–${s[0] % 10}` : "");
+
+  // Over and shown: the score people talk about, under the lead (the board comes first, so the scoreboard is a screen down).
+  const fin = over && game && down && across ? game.stateAt(Infinity).score : null;
+  const finalLine = fin ? `Final · ${across!.short} ${fin[across!.id] ?? 0}, ${down!.short} ${fin[down!.id] ?? 0}` : null;
+  // The lead: the one sentence that answers the state; the line under it, when.
+  let lead: string;
+  let when: string | null;
+  const next = nextPay ? `a square wins at ${names(nextPay.at).when}` : null;
+  const leader = [...seats.values()].sort((a, b) => b.points - a.points)[0];
+  if (v.open) {
+    lead = picked.size ? `You have ${plural(picked.size, "square")}` : "Take your squares";
+    when = kick ? `Locks at kickoff, ${kick}` : "Locks at kickoff";
+  } else if (held) {
+    lead = mine.size ? `Your ${plural(mine.size, "square")}` : "You have no squares";
+    when = "The points show with the score";
+  } else if (now) {
+    lead = `On ${whose(now.seat)} · ${digits(now.score)}`;
+    when = next ? `Live · ${next}` : "Live";
+  } else if (mineWon.length) {
+    const pts = mineWon.reduce((t, p) => t + p.points, 0);
+    lead = mineWon.length === 1 ? `You won ${names(mineWon[0].at).words} · ${plural(pts, "point")}` : `You won ${plural(pts, "point")} · ${mineWon.map((p) => names(p.at).tag).join(", ")}`;
+    when = over ? finalLine : next ? `Next, ${next}` : null;
+  } else if (settled.length) {
+    lead = over && leader && leader.points > 0 ? `${leader.name} won ${plural(leader.points, "point")} · none for you` : "No points for you yet";
+    when = over ? finalLine : next ? `Next, ${next}` : null;
+  } else {
+    lead = mine.size ? `Your ${plural(mine.size, "square")}` : "You have no squares";
+    when = v.digits ? `Digits drawn${kick && !game?.status?.match(/in|post/) ? ` · kickoff ${kick}` : ""}` : null;
+  }
+
+  const tap = (c: number) => {
+    const theirs = others(c);
+    if (theirs) return void toast.quiet(`${seats.get(theirs)?.name ?? "Someone"}'s square`);
+    if (!v.open || saving) return;
+    const next = new Set(picked);
+    if (next.has(c)) next.delete(c);
+    else if (v.each != null && next.size >= v.each) return void toast.quiet(`Take ${v.each} at most`);
+    else next.add(c);
+    setDraft(next);
+  };
+  const save = async () => {
+    if (!changed || saving || !draft) return;
+    const was = [...mine];
+    const cells = [...draft].sort((a, b) => a - b);
+    setSaving(true);
+    try {
+      await takeSquares(g.leagueId, me, cells);
+      await after(seasonId);
+      setDraft(null);
+      toast(cells.length ? `You have ${plural(cells.length, "square")}` : "Squares given back", {
+        undo: () => void takeSquares(g.leagueId, me, was).then(() => after(seasonId), (e: Error) => toast.quiet(e.message)),
+      });
+    } catch (e) {
+      // Taken meanwhile: the board reads again so the square shows as theirs.
+      toast.quiet((e as Error).message);
+      await after(seasonId);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const people = [...seats.values()]
+    .map((s) => ({ ...s, held: v.open && s.id === me ? picked.size : Object.values(v.holders).filter((h) => h === s.id).length }))
+    .sort((a, b) => (v.open ? Number(b.you) - Number(a.you) : 0) || (held ? 0 : b.points - a.points) || b.held - a.held);
+  const anyPaid = !held && settled.length > 0;
+
+  return (
+    <section data-squares={v.open ? "open" : held ? "held" : live ? "live" : over ? "final" : "locked"} className="mx-4 mt-4 rounded-[8px] bg-card px-3 pb-3 pt-3">
+      <b className="block px-0.5 text-[18px] font-semibold leading-snug" data-squares-lead>
+        {lead}
+      </b>
+      {when && (
+        <p className="mt-0.5 inline-flex items-center gap-1.5 px-0.5 text-[13px] text-muted-foreground">
+          {live && <i aria-hidden className="size-[7px] rounded-full bg-live" />}
+          {held && <Eye aria-hidden className="size-3.5" />}
+          {when}
+        </p>
+      )}
+
+      {/* The pays: the game in its beats, yours under the white rule. Held: hidden, as the score is. */}
+      {v.pays.length > 0 && (
+        <ol className="mt-3 grid gap-[3px]" style={{ gridTemplateColumns: `repeat(${Math.min(v.pays.length, 5)}, minmax(0, 1fr))` }} data-squares-pays>
+          {v.pays.map((p, i) => {
+            const nm = names(p.at);
+            const yours = !held && p.state === "paid" && p.seat === me;
+            const paid = !held && p.state === "paid";
+            const nobody = !held && (p.state === "empty" || p.state === "void");
+            const next = !held && live && p === nextPay;
+            return (
+              <li
+                key={i}
+                data-pay={nm.tag}
+                aria-label={held ? `${nm.tag}: ${plural(p.points, "point")}, shown with the score` : paid ? `${nm.tag}: ${digits(p.score as [number, number])}, ${whose(p.seat)}, ${plural(p.points, "point")}` : nobody ? `${nm.tag}: nobody's square, ${plural(p.points, "point")} unpaid` : `${nm.tag}: ${plural(p.points, "point")}, still to come`}
+                className={`flex min-h-[64px] flex-col justify-between rounded-b-[4px] px-2 pb-1.5 pt-1 ${yours ? "border-t-2 border-foreground bg-foreground/[0.12]" : "border-t-2 border-transparent bg-secondary"}`}
+              >
+                <span className="flex items-center justify-between gap-1">
+                  <span className="type-label text-muted-foreground">{nm.tag}</span>
+                  {next && <i aria-hidden className="size-[6px] rounded-full bg-live" />}
+                </span>
+                {paid || nobody ? (
+                  <span className="flex items-baseline justify-between gap-1">
+                    <b className="type-num text-[17px] leading-none">{p.score ? digits(p.score as [number, number]) : "–"}</b>
+                    {paid && <span className="truncate text-[13px] font-semibold text-good">{`+${p.points}`}</span>}
+                  </span>
+                ) : (
+                  <b className="type-num text-[17px] leading-none text-muted-foreground">–</b>
+                )}
+                <span className={`truncate text-[13px] leading-tight ${yours ? "font-semibold" : "text-muted-foreground"}`}>{paid ? (p.seat === me ? "You" : seats.get(p.seat ?? "")?.name ?? "") : nobody ? "Nobody's" : plural(p.points, "point")}</span>
+              </li>
+            );
+          })}
+        </ol>
+      )}
+
+      {/* Which side is which: a mark and an arrow each (the board's axes are the two scores' last digits). */}
+      {across && down && (
+        <p className="mt-3 flex items-center gap-3 px-0.5 text-[13px] text-muted-foreground" data-squares-axes>
+          <span className="inline-flex items-center gap-1.5">
+            <TeamMark abbr={across.abbr} color={across.color} size="xs" team={`team:${league}:${across.id}`} />
+            {across.short}
+            <ArrowRight aria-label="across the top" className="size-3.5" />
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <TeamMark abbr={down.abbr} color={down.color} size="xs" team={`team:${league}:${down.id}`} />
+            {down.short}
+            <ArrowDown aria-label="down the side" className="size-3.5" />
+          </span>
+        </p>
+      )}
+      {/* The grid: the second side's digits across the top, the first side's down the left. */}
+      <div className="mt-2 grid gap-[2px]" style={{ gridTemplateColumns: `22px repeat(${v.grid}, minmax(0, 1fr))` }} data-squares-grid role="grid" aria-label={`The board: ${across?.short ?? "the away side"} across the top, ${down?.short ?? "the home side"} down the side`}>
+        <div aria-hidden />
+        {v.digits ? (
+          Array.from({ length: v.grid }, (_, i) => (
+            <div key={`c${i}`} role="columnheader" className="type-num grid h-6 place-items-center text-[14px] text-muted-foreground" aria-label={`${across?.short ?? "Top"} ${v.digits!.cols[i].join(" or ")}`}>
+              {v.digits!.cols[i].join("")}
+            </div>
+          ))
+        ) : (
+          <div role="columnheader" className="grid h-6 items-center text-[13px] text-muted-foreground" style={{ gridColumn: `span ${v.grid}` }}>
+            Digits drawn at kickoff
+          </div>
+        )}
+        {Array.from({ length: v.grid }, (_, r) => (
+          <Row key={`r${r}`}>
+            <div role="rowheader" className="type-num grid place-items-center text-[14px] text-muted-foreground" aria-label={`${down?.short ?? "Side"} ${v.digits ? v.digits.rows[r].join(" or ") : "not drawn yet"}`}>
+              {v.digits ? v.digits.rows[r].join("") : ""}
+            </div>
+            {Array.from({ length: v.grid }, (_, k) => {
+              const c = r * v.grid + k;
+              const theirs = others(c);
+              const yours = picked.has(c);
+              const tag = paidTo.get(c);
+              const ring = now?.cell === c;
+              const who = yours ? "yours" : theirs ? `${seats.get(theirs)?.name ?? "someone"}'s` : "open";
+              return (
+                <button
+                  key={c}
+                  type="button"
+                  role="gridcell"
+                  data-cell={c}
+                  data-mine={yours || undefined}
+                  data-taken={theirs ? "" : undefined}
+                  aria-selected={yours}
+                  aria-label={`${v.digits ? `${down?.short ?? ""} ${v.digits.rows[r].join(" or ")}, ${across?.short ?? ""} ${v.digits.cols[k].join(" or ")}` : `Row ${r + 1}, column ${k + 1}`}: ${who}${tag ? (tag.paid ? `, won ${tag.tag}` : `, ${tag.tag}'s square, nobody's`) : ""}`}
+                  onClick={() => tap(c)}
+                  className={`relative grid aspect-square min-w-0 place-items-center rounded-[3px] text-[12px] leading-none transition-colors duration-100 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-foreground disabled:cursor-default ${
+                    ring ? "bg-live/30 font-bold text-foreground outline-[2.5px] -outline-offset-[2.5px] outline-live" : tag?.paid ? `bg-good/30 font-bold text-good ${yours ? "shadow-[inset_0_0_0_1.5px_var(--color-foreground)]" : ""}` : tag ? "bg-background text-[10px] font-semibold text-muted-foreground" : yours ? "bg-foreground/[0.18] font-bold text-foreground shadow-[inset_0_0_0_1.5px_var(--color-foreground)]" : theirs ? "bg-background text-muted-foreground" : v.open ? "nd-press cursor-pointer bg-foreground/[0.11]" : "bg-background"
+                  }`}
+                >
+                  {/* A paid square keeps whose it was (the tiles say which pay); nobody's says its pay. */}
+                  {tag && !tag.paid ? tag.tag : yours ? seats.get(me)?.short : theirs ? seats.get(theirs)?.short : ""}
+                </button>
+              );
+            })}
+          </Row>
+        ))}
+      </div>
+
+      {v.open && (
+        <div className="mt-3 flex items-center justify-between gap-3" data-squares-take>
+          <span className="text-[13px] text-muted-foreground">{`${plural(open, "square")} open${v.each != null ? ` · ${v.each} each at most` : ""}`}</span>
+          {changed ? (
+            <button
+              type="button"
+              disabled={saving}
+              onClick={() => void save()}
+              className="nd-press inline-flex h-11 flex-none items-center rounded-[4px] bg-chyron px-4 text-[15px] font-bold text-chyron-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground"
+            >
+              {saving ? "Saving…" : draft && draft.size === 0 ? "Give them back" : `Take ${plural(draft?.size ?? 0, "square")}`}
+            </button>
+          ) : (
+            <span className="text-[13px] text-muted-foreground">{picked.size ? "Tap one to change" : "Tap the open ones"}</span>
+          )}
+        </div>
+      )}
+
+      {/* Who has what: the squares game's standings (points once anything's paid; held, their squares only). */}
+      {anyPaid && <p className="mt-3 text-right text-[13px] text-muted-foreground">Points</p>}
+      <ul className={`${anyPaid ? "mt-0.5" : "mt-3"} divide-y divide-border/60`} data-squares-people>
+        {people.map((s) => (
+          <li key={s.id} className="flex items-center gap-2.5 py-2 text-[15px]">
+            <span className={`grid size-6 flex-none place-items-center rounded-[3px] text-[12px] font-bold ${s.you ? "bg-foreground/[0.18] shadow-[inset_0_0_0_1.5px_var(--color-foreground)]" : "bg-foreground/[0.06] text-muted-foreground"}`} aria-hidden>
+              {s.short}
+            </span>
+            <span className={`min-w-0 flex-1 truncate ${s.you ? "font-semibold" : ""}`}>{s.name}</span>
+            <span className="text-[13px] text-muted-foreground">{now?.seat === s.id ? <b className="font-semibold text-live">On the score now · </b> : null}{plural(s.held, "square")}</span>
+            {anyPaid && <b className="type-num w-10 text-right text-[17px] leading-none">{s.points}</b>}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** A row of the grid: its cells sit in the grid's own columns. */
+function Row({ children }: { children: React.ReactNode }) {
+  return <div className="contents">{children}</div>;
+}
+
+/** The plate's rule for squares in the few words every game's plate says (the main session's note on part 14: the board under it shows
+ *  the rest): "Take squares · the score's last digits win"; dealt, "Squares dealt · ...". */
+export function squaresRule(v: View): string {
+  return `${v.take === "deal" ? "Squares dealt" : "Take squares"} · the score's last digits win`;
+}
+
+/** The plate over a squares page: who's playing, faces in one small row and the count (no opponent, so not head to head's big
+ *  YOU block; the board's lead under it says how it stands, so the plate never says "nothing counted yet"). */
+export function SquaresPlate({ g }: { g: GameView }) {
+  const marks = [...g.table].sort((a, b) => Number(b.you) - Number(a.you)).map((r) => ({ userId: r.userId ?? r.playerId, name: r.name, you: r.you }));
+  return (
+    <div className="mx-4 mt-3 flex items-center gap-2.5" data-squares-plate>
+      <Faces marks={marks} size={26} max={6} />
+      <span className="text-[15px] text-muted-foreground">{`${g.players} playing`}</span>
+    </div>
+  );
+}

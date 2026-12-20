@@ -2222,6 +2222,21 @@ export function useGamePoints(leagueId: string, enabled: boolean) {
 export const setGroupSlot = (leagueId: string, epId: string, playerId: string, slot: number, groupId: string | null) =>
   sendJson<unknown>(`/api/leagues/${leagueId}/episodes/${epId}/group-slots/${playerId}`, "PUT", { slot, groupId });
 
+/** Take (or change) a seat's squares in a squares game (PUT /api/leagues/[id]/squares: lane 6 S5), before its lock; [] gives them
+ *  back. Then the games and the home read again (the move goes, the board shows them). */
+export const takeSquares = (leagueId: string, playerId: string, cells: number[]) => sendJson<unknown>(`/api/leagues/${leagueId}/squares`, "PUT", { playerId, cells });
+
+export function useAfterSquares() {
+  const client = useQueryClient();
+  return useCallback(
+    async (seasonId: string) => {
+      await client.invalidateQueries({ queryKey: ["new-design", "games", seasonId] });
+      void client.invalidateQueries({ queryKey: HOME_KEY });
+    },
+    [client]
+  );
+}
+
 /** Choose the twist for the open episode (POST /api/leagues/[id]/twist), while you're its chooser. */
 export const chooseTwist = (leagueId: string, twist: string) => post<{ ok: true; episode: number; twist: string }>(`/api/leagues/${leagueId}/twist`, { twist });
 

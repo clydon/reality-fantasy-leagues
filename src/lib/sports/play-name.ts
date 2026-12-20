@@ -14,6 +14,9 @@ export interface Nameable {
   name: string;
   /** Its next lock. */
   kickoff?: string | null;
+  /** Over (as far as you've seen): a week is named by its week then, however recent its kickoff (lane 6 part 11: "This week's
+   *  picks · Jordan won" on the Games sheet beside the page's "Week 12 picks"). */
+  over?: boolean;
 }
 
 const DAY = 86_400_000;
@@ -24,13 +27,25 @@ export function playName(g: Nameable, now = Date.now()): string {
   // A week's sheet: this week's while its next lock is within the week, else its week's.
   if (g.sport && !g.event && what && /^Week \d+$/.test(what)) {
     const at = g.kickoff ? Date.parse(g.kickoff) : NaN;
-    return Number.isFinite(at) && at - now < 7 * DAY && at - now > -4 * DAY ? "This week's picks" : `${what} picks`;
+    return !g.over && Number.isFinite(at) && at - now < 7 * DAY && at - now > -4 * DAY ? "This week's picks" : `${what} picks`;
   }
   // A show's game by its own name ("Lineup League"), never its kind ("Weekly Lineup"): one name a game (the census's first answer).
   if (!g.sport) return g.name.trim() || g.gameName;
   const kind = (g.gameName || g.name).replace(/\s*·.*$/, "");
   if (/draft/i.test(kind)) return "Build a team";
-  if (/squares/i.test(kind)) return "Score grid";
+  if (/squares/i.test(kind)) return "Squares";
   if (/pick'?em/i.test(kind) && what && /^Every /.test(what)) return what;
   return kind;
+}
+
+/** A sports game's name in any list from its name and what it's on (Home's rows, the league's Games tab, the results): playName's one
+ *  name, so a week reads "This week's picks" (or "Week 12 picks") on every surface, never "Pick'em · Week 12" beside it (lane 6 part
+ *  2; the main session's critique of part 1's frames). A one-game game keeps its matchup after the name ("Who wins · Eagles at Jets"),
+ *  which the matchup groups read off. `kickoff`: its next lock, where the list knows it. */
+export function sportsGameName(g: { name: string; gameName?: string; on: { what: string } | null; kickoff?: string | null; event?: string | null }, now = Date.now()): string {
+  const kind = g.name.replace(/\s*·.*$/, "");
+  const what = g.on?.what ?? null;
+  const name = playName({ picked: /^call it$/i.test(kind) ? "call" : null, sport: true, event: g.event ?? null, on: g.on, gameName: g.gameName ?? kind, name: g.name, kickoff: g.kickoff ?? null }, now);
+  if (!what || /^Week \d+$/.test(what) || name === what) return name;
+  return `${name} · ${what}`;
 }

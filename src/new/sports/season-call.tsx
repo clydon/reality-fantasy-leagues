@@ -97,7 +97,7 @@ export function SeasonCallRow(p: {
           <span data-season-called className="type-num text-[22px] leading-none">{p.told ? recordWords(st.called) : `${p.call.wins} of ${st.count}`}</span>
         </span>
         {st.settled && p.told ? (
-          <span data-season-verdict className="type-caption flex-none text-[19px] leading-tight tracking-[0.01em]">
+          <span data-season-verdict className="type-caption flex-none text-[19px] italic leading-tight tracking-[0.01em]">
             {st.off === 0 ? "Spot on" : `Off by ${Math.abs(st.off ?? 0)}`}
           </span>
         ) : null}

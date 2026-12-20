@@ -1,4 +1,6 @@
 import { draftSoonOf, type DraftSoon } from "./draft-soon";
+import { categoriesOf, type CategoriesView } from "../sports/categories-view";
+import { squaresOf, type SquaresView } from "../sports/squares-view";
 import type { Castaway, LeagueState, ScoreRow } from "./types";
 import StateLogic from "./state-logic.js";
 import * as Spec from "./game-spec/index.js";
@@ -51,9 +53,25 @@ export interface CastFace {
   /** BACKLOG 471, 10: a sport's player's newest counted game at this game's table, its stats that scored most first (up to three),
    *  a game being played's so far: "118 pass yds · 1 pass TD" beside their points. Absent for a show, or before their first line. */
   stats?: { key: string; value: number; points: number }[];
+  /** Lane 6 part 7: the episode `stats` is from. */
+  statsOf?: number;
   /** BACKLOG 471: their projected points for their next game (or the one being played) at this game's table, and its game's episode;
    *  absent when nobody projects them (server/sports/projections.ts). */
   projected?: number;
+  /** Lane 6 part 6 (BACKLOG 472's Projected / Actual): their projected line's stats that score most (up to six: a pair shows the
+   *  three that score most between them, lane 6 part 7), as `stats`. */
+  projStats?: { key: string; value: number; points: number }[];
+}
+
+/** Lane 6 part 8: a week being played, as a matchup shows it: each side's points so far, each starter's game and points. */
+export interface WeekLive {
+  episode: number;
+  you: number;
+  them: number | null;
+  /** By cast id, both sides' starters: "pre" (to come at `at`), "live", "final", "bye" (no game this week); points null until his game starts. */
+  players: Record<string, { state: "pre" | "live" | "final" | "bye" | "held"; at: string | null; points: number | null }>;
+  /** Theirs still to kick off and kept secret (settings.hideStartersUntilLock: lane 6 part 9), by count only. */
+  theirsHidden?: number;
 }
 
 export interface TableRow {
@@ -259,8 +277,10 @@ export interface SheetMove {
   points?: number | null;
   called?: string | null;
   /** A question about each game of the episode (a slate's week): its first game's start and its last's, for the strip ("Under way ·
-   *  last game Mon 8:15 PM": BACKLOG 382), and the next of them still to start (null once none is); absent otherwise. */
-  games?: { first: string; last: string; next: string | null } | null;
+   *  last game Mon 8:15 PM": BACKLOG 382), and the next of them still to start (null once none is); absent otherwise. `due`: the
+   *  next still to start without your pick (lane 6 part 11: "Pick 3 more" locks when the first of those three does, not the week's
+   *  first game you've picked). */
+  games?: { first: string; last: string; next: string | null; due?: string | null } | null;
   /** A question about each game of the episode: its games still to pick from (not started, not called off) and how many of them
    *  have your pick. The sheet is done when every one has (one pick of seven isn't the week picked: the user, 2026-12-06). */
   picks?: { of: number; picked: number } | null;
@@ -389,6 +409,10 @@ export interface GameView extends GameRefIn {
   waitingOn?: { leaders: string[]; seats: { name: string; from: number; to: number }[] } | null;
   table: TableRow[];
   you: TableRow | null;
+  /** Lane 6 S4: a sport's categories game, each category's values (head to head's weeks, roto's ranks); absent for any other game. */
+  categories?: CategoriesView;
+  /** Lane 6 S5: a squares game's board, digits and pays as far as you've seen; absent for any other game. */
+  squares?: SquaresView;
   /** Everyone on the table, when `table` is a public pool's top and you (else table.length). */
   players: number;
   rules: string[];
@@ -408,6 +432,8 @@ export interface GameView extends GameRefIn {
   /** U1 step 2b: each person's plays by episode (game-plays.ts), for the season grid and the person sheet. */
   plays: GamePlays;
   cast: CastFace[];
+  /** Lane 6 part 6: the week a sport's projections (each CastFace's `projected`) are for, so a matchup shows them only on it. */
+  projFor?: number | null;
   lineup: LineupMove | null;
   /** A seat behind in a game played together whose own week has locked while a later episode's lineup is still open (E3, BACKLOG 448:
    *  "Ep 6 · Locked" hid the Ep 8 move): that episode, when it locks, and whether any lineup stands for it. Spoiler-safe: never who's in
@@ -501,7 +527,11 @@ export interface GameView extends GameRefIn {
   /** The design round's step 2 (week-view.ts): the side bets the game's page shows (null: side bets are off), and both sides of
    *  your matchup once its episode's lineups have locked, before its results (null otherwise). Optional: older readers omit them. */
   bets?: SideBets | null;
-  locked?: { episode: number; mine: string[]; theirs: string[] | null } | null;
+  locked?: { episode: number; mine: string[]; theirs: string[] | null; open?: boolean; hidden?: number } | null;
+  /** Lane 6 part 8: your matchup's week while it's played and counted for you (weekLiveOf); null otherwise. */
+  weekLive?: WeekLive | null;
+  /** Lane 6 part 8: your matchup's week begun but held for you, its games begun (weekBegunOf); null otherwise. */
+  weekBegun?: { episode: number; events: string[]; later?: string[] } | null;
   /** Step 2b: the league's games for the week about to be played (week-view.ts leagueWeek); null outside head to head. */
   games?: { episode: number; games: WeekGame[] } | null;
   /** Step 2c: every player's points each week at this game's scoring (week-view.ts castWeeks); null before any results. */
@@ -646,6 +676,8 @@ export function gameView(game: GameRefIn, full: LeagueState, playerId: string | 
     drafting,
     table,
     you: table.find((r) => r.you) ?? null,
+    ...((c) => (c ? { categories: c } : {}))(categoriesOf(view)),
+    ...((q) => (q ? { squares: q } : {}))(squaresOf(view, full, me)),
     players: everyone.length,
     rules: gameRules(view, undefined, game.newMoments),
     page: compileGame(StateLogic.gameOf(view) as unknown as Record<string, unknown>),
@@ -656,6 +688,7 @@ export function gameView(game: GameRefIn, full: LeagueState, playerId: string | 
     // A game that needs no people (a Pick'em, an over/under: Spec.needsPeople) sends none: an NFL game's was 834 of its 837 KB, every
     // player of the league for a game that never names one (docs/PLAN-settle-once.md step 1).
     cast: people ? castOf(view) : [],
+    ...(people ? { projFor: Object.values((view as { castProjections?: Record<string, { episode: number }> }).castProjections ?? {})[0]?.episode ?? null } : {}),
     plays,
     twists: twistsOf(view, me, next, new Map(everyone.map((r) => [r.playerId, r.team])), end ?? Math.max(0, ...(full.episodes ?? []).map((e) => e.number))),
     // The season's last episode played by this seat: nothing left to set (e3f's check: "No one left to start · Fill it in Waivers" on
@@ -696,6 +729,8 @@ export function gameView(game: GameRefIn, full: LeagueState, playerId: string | 
     merge: [...view.episodes].sort((a, b) => a.number - b.number).find((e) => (e as { postMerge?: boolean }).postMerge && e.number <= through)?.number ?? null,
     bets: reads ? sideBetsOf(view, me, new Map(everyone.map((r) => [r.playerId, r.name])), through, now) : null,
     locked: seat && pieces.hasActiveRoster ? lockedMatchup(view, me, matchups?.next, now) : null,
+    weekLive: seat && pieces.hasActiveRoster ? weekLiveOf(view, me, matchups?.next ?? null, now) : null,
+    weekBegun: seat && pieces.hasActiveRoster ? weekBegunOf(view, matchups?.next ?? null, now) : null,
     castWeeks: reads && people ? castWeeks(view) : null,
     card: cardDays(view, pick?.episode ?? null),
     games: matchups && pieces.hasActiveRoster && !isPublic ? leagueWeek(view, everyone.map((r) => r.playerId), nextIn?.set ?? null, now) : null,
@@ -813,10 +848,16 @@ export function tableOf(view: LeagueState, me: string, userOf: UserOf, right: (p
   // times), from each holding's projected line at this game's table.
   const proj = (view as { castProjections?: Record<string, { episode: number }> }).castProjections;
   const projEp = proj ? view.episodes.find((e) => e.number === Object.values(proj)[0]?.episode) : undefined;
+  // Lane 6 part 10 (the part 9 check: the table's "of 126.6" against the head's "97.6 proj"): a holding with no game that week (a
+  // bye) projects nothing, as the matchup's head counts it.
+  type WeekGames = { gameStarts?: Record<string, unknown>; holdingGames?: Record<string, string[]>; shownGames?: { gameStarts?: Record<string, unknown>; holdingGames?: Record<string, string[]> } };
+  const wk = projEp as (typeof projEp & WeekGames) | undefined;
+  const held = wk ? (wk.gameStarts && Object.keys(wk.gameStarts).length ? wk : wk.shownGames) : undefined;
+  const idle = (id: string) => !!held?.gameStarts && Object.keys(held.gameStarts).length > 0 && !held.holdingGames?.[id]?.length;
   const projectedOf = (pid: string): number | null => {
     if (!proj || !projEp) return null;
     const A = StateLogic.ActiveRosterLogic;
-    const ids = StateLogic.StatsLogic.wholeTeam(view) ? A.teamFor(view, projEp, pid) : pieces.hasActiveRoster ? StateLogic.activeRosterLineupFor(view, projEp.id, pid) : [];
+    const ids = (StateLogic.StatsLogic.wholeTeam(view) ? A.teamFor(view, projEp, pid) : pieces.hasActiveRoster ? StateLogic.activeRosterLineupFor(view, projEp.id, pid) : []).filter((id) => !idle(id));
     const cap = A.captainTimes(view) ? A.captainFor(view, projEp.id, pid) : null;
     let sum = 0;
     let any = false;
@@ -1022,6 +1063,63 @@ function athletePoints(view: LeagueState): Map<string, number> {
   return out;
 }
 
+/** Lane 6 part 8 (S3's live week, l6-p6-s3-shape.md): your matchup's week while it's played and counted for you (its lines early:
+ *  a held copy never has them), each starter's game (to come with its kickoff, live, final; a bye) and points so far, both sides'. */
+function weekLiveOf(view: LeagueState, me: string, next: { episode: number; opponent: string | null } | null, now?: number): WeekLive | null {
+  if (!next || !StateLogic.StatsLogic.on(view)) return null;
+  const ep = view.episodes.find((e) => e.number === next.episode);
+  if (!ep || !(ep.statEarly === true && !!ep.statLines)) return null;
+  const e = ep as typeof ep & { shownGames?: { gameStarts?: Record<string, { at: string }>; holdingGames?: Record<string, string[]> } };
+  const starts = e.gameStarts ?? e.shownGames?.gameStarts ?? {};
+  const holding = e.holdingGames ?? e.shownGames?.holdingGames ?? {};
+  const states = e.statGameStates ?? {};
+  const players: WeekLive["players"] = {};
+  // Lane 6 part 9: a game keeping starters secret till they lock names none of theirs before his kickoff, only how many.
+  const secret = !!view.settings?.hideStartersUntilLock;
+  let theirsHidden = 0;
+  const side = (pid: string) => {
+    let total = 0;
+    for (const id of StateLogic.activeRosterLineupFor(view, ep.id, pid) as string[]) {
+      const event = (holding[id] ?? [])[0] ?? null;
+      const st = event ? states[event] : null;
+      const at = event ? (starts[event]?.at ?? null) : null;
+      // Kicked off but not counted for you (a game begun after you showed the week, its score still hidden): "held", no points.
+      const begun = !!at && Date.parse(at) <= (now ?? Date.now());
+      if (secret && pid !== me && !begun) {
+        theirsHidden++;
+        continue;
+      }
+      const state: WeekLive["players"][string]["state"] = !event ? "bye" : st === "final" || st === "off" ? "final" : st === "in" ? "live" : begun ? "held" : "pre";
+      const none = state === "pre" || state === "bye" || state === "held";
+      const line = none ? null : (StateLogic.StatsLogic.lineOf(view, ep, id) as { points: number } | null);
+      const points = none ? null : StateLogic.roundPoints(line?.points ?? 0);
+      players[id] = { state, at, points };
+      total += points ?? 0;
+    }
+    return StateLogic.roundPoints(total);
+  };
+  const you = side(me);
+  const them = next.opponent ? side(next.opponent) : null;
+  return { episode: ep.number, you, them, players, ...(theirsHidden ? { theirsHidden } : {}) };
+}
+
+/** Lane 6 part 8: your matchup's week once its first game has kicked off while it isn't counted for you (held: the spoiler shield,
+ *  or your own pace), its games begun by id (a kickoff passed is no spoiler), for one Show of the week. Null otherwise. */
+function weekBegunOf(view: LeagueState, next: { episode: number } | null, now?: number): { episode: number; events: string[]; later: string[] } | null {
+  if (!next || !StateLogic.StatsLogic.on(view)) return null;
+  const ep = view.episodes.find((e) => e.number === next.episode);
+  if (!ep || (ep.statEarly !== true && StateLogic.episodeHasResults(ep))) return null;
+  const e = ep as typeof ep & { shownGames?: { gameStarts?: Record<string, { at: string }> } };
+  const starts = e.gameStarts ?? e.shownGames?.gameStarts ?? {};
+  const t = now ?? Date.now();
+  // Counted for you (the week shown), only its games begun since and not counted: each still held.
+  const counted = ep.statEarly === true ? (ep.statGameStates ?? {}) : {};
+  const events = Object.entries(starts).filter(([id, g]) => !!g?.at && Date.parse(g.at) <= t && !["in", "final", "off"].includes(counted[id] ?? "")).map(([id]) => id);
+  // Lane 6 part 9 (the main session's call): a week's Show is "show me this week": it covers the games still to kick off too.
+  const later = Object.entries(starts).filter(([, g]) => !!g?.at && Date.parse(g.at) > t).map(([id]) => id);
+  return events.length ? { episode: ep.number, events, later } : null;
+}
+
 /** The episode a sport's game counts so far (its lines early, a game being played), as this copy has it, else null. */
 function earlyOf(view: LeagueState): number | null {
   if (!StateLogic.StatsLogic.on(view)) return null;
@@ -1030,8 +1128,10 @@ function earlyOf(view: LeagueState): number | null {
 }
 
 /** Each player's newest counted line at the game's table (early or final), its parts that scored most first, up to three. */
-function athleteLines(view: LeagueState): Map<string, { key: string; value: number; points: number }[]> {
-  const out = new Map<string, { key: string; value: number; points: number }[]>();
+function athleteLines(view: LeagueState): Map<string, { key: string; value: number; points: number }[]> & { ep?: Map<string, number> } {
+  const out: Map<string, { key: string; value: number; points: number }[]> & { ep?: Map<string, number> } = new Map();
+  // Lane 6 part 7: which week each line is from (a matchup sheet says a played week's line only on that week).
+  out.ep = new Map();
   const eps = view.episodes.filter((e) => !!e.statLines && StateLogic.inPlay(view, e.number)).sort((a, b) => b.number - a.number);
   for (const c of view.castaways) {
     for (const ep of eps) {
@@ -1039,6 +1139,7 @@ function athleteLines(view: LeagueState): Map<string, { key: string; value: numb
       if (!line) continue;
       const parts = line.parts.filter((x) => x.points && x.value).sort((a, b) => Math.abs(b.points) - Math.abs(a.points)).slice(0, 3);
       if (parts.length) out.set(c.id, parts.map((x) => ({ key: x.stat, value: x.value, points: StateLogic.roundPoints(x.points) })));
+      if (parts.length) out.ep!.set(c.id, ep.number);
       break;
     }
   }
@@ -1053,6 +1154,11 @@ export function castOf(view: LeagueState): CastFace[] {
   const stats = StateLogic.StatsLogic.on(view) ? athletePoints(view) : null;
   const lines = stats ? athleteLines(view) : null;
   const projected = (id: string) => (stats ? StateLogic.StatsLogic.projectedPoints(view, id) : null);
+  const projParts = (id: string) => {
+    const line = StateLogic.StatsLogic.projectedLine(view, id);
+    const parts = (line?.parts ?? []).filter((x) => x.points && x.value).sort((a, b) => Math.abs(b.points) - Math.abs(a.points)).slice(0, 6);
+    return parts.length ? { projStats: parts.map((x) => ({ key: x.stat, value: x.value >= 10 ? Math.round(x.value) : Math.round(x.value * 10) / 10, points: StateLogic.roundPoints(x.points) })) } : {};
+  };
   const episode = new Map(view.episodes.map((e) => [e.id, e.number]));
   const tribes = new Map((view.tribes || []).map((t) => [t.id, t]));
   // Best ball has no lineups but scores by moments, as a lineup does (lane 3 part 2: its cast read each still-in castaway's Outlast
@@ -1084,8 +1190,8 @@ export function castOf(view: LeagueState): CastFace[] {
       place: left && c.placementOrder ? view.castaways.length - c.placementOrder + 1 : null,
       // Round e3x: a sport's stats first (a draft where everyone counts read a show's place points: "1" beside each player).
       points: stats ? (stats.get(c.id) ?? 0) : outlast ? castawayPoints(view, c) : moments ? castawayEventStats(view, c.id).total : null,
-      ...(lines?.get(c.id) ? { stats: lines.get(c.id) } : {}),
-      ...(projected(c.id) !== null ? { projected: projected(c.id)! } : {}),
+      ...(lines?.get(c.id) ? { stats: lines.get(c.id), statsOf: lines.ep?.get(c.id) } : {}),
+      ...(projected(c.id) !== null ? { projected: projected(c.id)!, ...projParts(c.id) } : {}),
     };
   });
 }

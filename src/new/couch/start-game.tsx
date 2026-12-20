@@ -19,9 +19,11 @@ import type { Bug } from "../sports/scorebug";
 import { teamKeyOf } from "@/lib/sports/team-badge";
 import { useNow } from "../sports/scores";
 import { MatchupRows } from "../sports/matchup-row";
+import { HeldHead, HeldShow, SportGlanceChip, SportGlanceLine, SportMatchupLine, SportRowMarks, useHeldRows } from "../sports/glance-words";
 import { Faces } from "../ui/bars";
 import { joinable } from "./join-game";
 import { playName } from "@/lib/sports/play-name";
+import { moveWords } from "@/lib/sports/game-glance";
 import { verbLine } from "../games";
 import { PlaceChip } from "../ui/place-chip";
 
@@ -488,8 +490,9 @@ function YourGames({ couchId, games, seasons, now }: { couchId: string; games: J
   const glance = new Map((hub?.games ?? []).map((g) => [g.leagueId, g]));
   const [more, setMore] = useState(false);
   const [archive, setArchive] = useState<string | null>(null);
-  // A show's games stay once they're over (who won, your finish); archived ones fold into the show's Archive. A sport's leave when over.
-  const mine = games.filter((g) => g.you?.playing && (!g.sport || !g.ended));
+  // A game stays once it's over, saying how it ended, until it's archived (the main session, 2026-12-20: one rule for shows and
+  // sports); a show's archived ones fold into its Archive, a sport's leave.
+  const mine = games.filter((g) => g.you?.playing && (!g.sport || !g.archived));
   // Your moves in games this couch doesn't hold (another couch's, a solo one): a row each under its show, so the dots here are
   // exactly Home's (PFD R5, R18).
   const listed = new Set(mine.map((g) => g.leagueId));
@@ -517,14 +520,18 @@ function YourGames({ couchId, games, seasons, now }: { couchId: string; games: J
     }),
     ...[...away.values()].filter((b) => !seasons.some((x) => x.seasonId === b.seasonId)).map((b) => ({ seasonId: b.seasonId, name: b.name, artUrl: b.artUrl, games: [] as JoinGame[], archived: [] as JoinGame[], away: b.moves })),
   ].filter((x) => x.games.length || x.archived.length || x.away.length);
-  // A matchup stays a day and a half past its start (the strip's 36 hours), a longer game while it has a lock ahead or just past.
-  const fresh = (g: JoinGame) => !g.kickoff || Date.parse(g.kickoff) > now - 1.6 * DAY_MS;
+  // A matchup stays a day and a half past its start (the strip's 36 hours), a longer game while it has a lock ahead or just past; one
+  // that's over stays with its result until it's archived.
+  const over = (g: JoinGame) => !!g.ended || !!g.played;
+  const fresh = (g: JoinGame) => over(g) || !g.kickoff || Date.parse(g.kickoff) > now - 1.6 * DAY_MS;
   const sportLonger = mine.filter((g) => g.sport && !g.event && fresh(g));
   const byEvent = new Map<string, JoinGame[]>();
   for (const g of mine.filter((x) => x.sport && x.event && fresh(x))) byEvent.set(g.event!, [...(byEvent.get(g.event!) ?? []), g]);
   const at = (g: JoinGame) => (g.kickoff ? Date.parse(g.kickoff) : Infinity);
-  const sports: { key: string; title: string; line: string; first: JoinGame; due: boolean }[] = [
-    ...sportLonger.map((g) => ({ key: g.leagueId, title: playName(g, now), line: g.on?.what ?? "", first: g, due: moves.some((m) => m.leagueId === g.leagueId) })),
+  // A sports game's league (its season's), for its glance words (lane 6: sports/glance-words.tsx); a row of one game only.
+  const leagueOf = (g: JoinGame) => homeRead?.shows.find((s) => s.games.some((x) => x.leagueId === g.leagueId))?.sportsLeague ?? null;
+  const sportRows: { key: string; title: string; line: string; first: JoinGame; due: boolean; one?: boolean; all?: string[] }[] = [
+    ...sportLonger.map((g) => ({ key: g.leagueId, title: playName({ ...g, over: !!glance.get(g.leagueId)?.ended || !!g.played }, now), line: g.on?.what ?? "", first: g, due: moves.some((m) => m.leagueId === g.leagueId), one: true })),
     ...[...byEvent.values()]
       .sort((a, b) => Math.min(...a.map(at)) - Math.min(...b.map(at)))
       .map((xs) => ({
@@ -533,8 +540,22 @@ function YourGames({ couchId, games, seasons, now }: { couchId: string; games: J
         line: xs.length > 1 ? `Your ${xs.length} picks` : playName(xs[0], now),
         first: xs[0],
         due: xs.some((g) => moves.some((m) => m.leagueId === g.leagueId)),
+        one: xs.length === 1,
+        all: xs.map((g) => g.leagueId),
       })),
   ];
+  // Due first, then a game on now (begun within four hours), then the rest as they were (the check: the live game sat under "1 more"),
+  // the ones over last.
+  const onNow = (g: JoinGame) => !!g.kickoff && Date.parse(g.kickoff) <= now && Date.parse(g.kickoff) > now - 4 * 3_600_000;
+  const overRow = (r: (typeof sportRows)[number]) => (r.all ? r.all.every((id) => { const g = games.find((x) => x.leagueId === id); return !!g && over(g); }) : over(r.first));
+  const rank = (r: (typeof sportRows)[number]) => (r.due ? 0 : onNow(r.first) ? 1 : overRow(r) ? 3 : 2);
+  const sports = sportRows.map((r, i) => ({ r, i })).sort((a, b) => rank(a.r) - rank(b.r) || a.i - b.i).map((x) => x.r);
+  // Several held rows on one league's games: one Show all over them (part 4's check), the rows their chevrons. Rows of two leagues
+  // (rare) each keep their own.
+  const sportLeagues = [...new Set(sports.map((r) => leagueOf(r.first)).filter((l): l is string => !!l))];
+  const oneLeague = sportLeagues.length === 1 ? sportLeagues[0] : null;
+  const heldRows = useHeldRows(oneLeague, sports.map((r) => (r.due ? [] : (r.all ?? [r.first.leagueId]))));
+  const heldHead = !!oneLeague && heldRows.filter(Boolean).length > 1;
   if (!shows.length && !sports.length) return null;
   const open = (g: JoinGame) => {
     close();
@@ -548,7 +569,7 @@ function YourGames({ couchId, games, seasons, now }: { couchId: string; games: J
   const moveLine = (m: Move) => (
     <>
       {dot}
-      <span className="truncate font-semibold text-foreground">{[MOVE_SHORT[m.kind] ?? m.text, m.deadline ? `locks ${lockOf(m.deadline)}` : null].filter(Boolean).join(" · ")}</span>
+      <span className="truncate font-semibold text-foreground">{[MOVE_SHORT[m.kind] ?? moveWords(m.text), m.deadline ? `locks ${lockOf(m.deadline)}` : null].filter(Boolean).join(" · ")}</span>
     </>
   );
   // Before the hub's read, a quiet block at the fact's size: never a guess.
@@ -562,17 +583,28 @@ function YourGames({ couchId, games, seasons, now }: { couchId: string; games: J
     const h = glance.get(leagueId);
     return h?.chip ? <PlaceChip form={h.chip} tone={h.won ? "good" : "ink"} /> : null;
   };
-  const row = (key: string, title: string, line: ReactNode, end: ReactNode, onClick: () => void, start?: ReactNode) => (
-    <button key={key} type="button" data-your-game={key} onClick={onClick} className="nd-press flex min-h-[60px] w-full items-center gap-3 border-t border-border py-2 text-left first:border-t-0">
-      {start}
-      <span className="min-w-0 flex-1">
-        <b className="block truncate text-[16px] font-semibold">{title}</b>
-        <span className="mt-0.5 flex items-center gap-1.5 truncate text-[13.5px] text-muted-foreground">{line}</span>
-      </span>
-      {end}
-      <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
-    </button>
-  );
+  const row = (key: string, title: string, line: ReactNode, end: ReactNode, onClick: () => void, start?: ReactNode, held?: { league: string; ids: string[] }) => {
+    const chevron = <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />;
+    const main = (
+      <button key={key} type="button" data-your-game={key} onClick={onClick} className={`nd-press flex min-h-[60px] items-center gap-3 py-2 text-left ${held ? "min-w-0 flex-1" : "w-full border-t border-border first:border-t-0"}`}>
+        {start}
+        <span className="min-w-0 flex-1">
+          <b className="block truncate text-[16px] font-semibold">{title}</b>
+          <span className="mt-0.5 flex items-center gap-1.5 truncate text-[13.5px] text-muted-foreground">{line}</span>
+        </span>
+        {end}
+        {!held && chevron}
+      </button>
+    );
+    if (!held) return main;
+    // A sports row its results are held on: Show where its chevron goes (lane 6, BACKLOG 590 (b)), beside the row, never in it.
+    return (
+      <div key={key} className="flex items-center gap-2 border-t border-border first:border-t-0">
+        {main}
+        <HeldShow league={held.league} leagueIds={held.ids} fallback={<button type="button" tabIndex={-1} aria-hidden onClick={onClick} className="nd-press flex h-[60px] items-center">{chevron}</button>} />
+      </div>
+    );
+  };
   const shown = more ? sports : sports.slice(0, 3);
   return (
     <section data-your-games className="pb-1">
@@ -628,17 +660,33 @@ function YourGames({ couchId, games, seasons, now }: { couchId: string; games: J
         {sports.length > 0 && (
           <div data-your-sports>
             {shows.length > 0 && <SectionHead>Sports</SectionHead>}
+            {heldHead && <HeldHead league={oneLeague!} leagueIds={sports.filter((r) => !r.due).flatMap((r) => r.all ?? [r.first.leagueId])} />}
             {shown.map((r) =>
               row(
                 r.key,
                 r.title,
                 <>
-                  {r.due && dot}
-                  <span className="truncate">{r.line}</span>
+                  {r.due && !moves.some((m) => (r.all ?? [r.first.leagueId]).includes(m.leagueId)) && dot}
+                  {r.due && moves.find((m) => (r.all ?? [r.first.leagueId]).includes(m.leagueId)) ? (
+                    // The move when it's due (the plan's precedence: the move first), as a show's row says it.
+                    moveLine(moves.find((m) => (r.all ?? [r.first.leagueId]).includes(m.leagueId))!)
+                  ) : r.one && !r.due && leagueOf(r.first) ? (
+                    <SportGlanceLine league={leagueOf(r.first)!} leagueId={r.first.leagueId} quiet={heldHead} fallback={<span className="truncate">{r.line}</span>} />
+                  ) : !r.due && r.all && r.all.length > 1 && leagueOf(r.first) ? (
+                    <SportMatchupLine league={leagueOf(r.first)!} leagueIds={r.all} quiet={heldHead} fallback={<span className="truncate">{r.line}</span>} />
+                  ) : (
+                    <span className="truncate">{r.line}</span>
+                  )}
                 </>,
-                null,
+                r.one && !r.due && leagueOf(r.first) ? <SportGlanceChip league={leagueOf(r.first)!} leagueId={r.first.leagueId} /> : null,
                 () => open(r.first),
-                <ShowArt seasonId={`yours-s-${r.key}`} artUrl={(r.first.seasonId && seasons.find((x) => x.seasonId === r.first.seasonId)?.artUrl) || null} name={r.title} bare className="size-11 flex-none rounded-[3px]" />
+                leagueOf(r.first) ? (
+                  <SportRowMarks league={leagueOf(r.first)!} leagueIds={r.all ?? [r.first.leagueId]} fallback={<ShowArt seasonId={`yours-s-${r.key}`} artUrl={(r.first.seasonId && seasons.find((x) => x.seasonId === r.first.seasonId)?.artUrl) || null} name={r.title} bare className="size-11 flex-none rounded-[3px]" />} />
+                ) : (
+                  <ShowArt seasonId={`yours-s-${r.key}`} artUrl={(r.first.seasonId && seasons.find((x) => x.seasonId === r.first.seasonId)?.artUrl) || null} name={r.title} bare className="size-11 flex-none rounded-[3px]" />
+                ),
+                // Held: Show where the chevron goes (not while a move is due: the move leads).
+                leagueOf(r.first) && !r.due && !heldHead ? { league: leagueOf(r.first)!, ids: r.all ?? [r.first.leagueId] } : undefined
               )
             )}
             {sports.length > 3 && !more && (

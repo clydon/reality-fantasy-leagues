@@ -29,12 +29,31 @@ export const projects = (league: string) => league === "football/nfl" || /^footb
 /** Sleeper's projected rows for an NFL week (the tape's file under E3's tape), or null. A check's stand-in league (`football/zt-`:
  *  the real teams and players under other ids, its weeks not the NFL's) reads the recorded week of its number, else the latest
  *  recorded, and never asks Sleeper. */
-export async function sleeperWeek(season: string, week: number, league = "football/nfl"): Promise<SleeperRow[] | null> {
+export async function sleeperWeek(season: string, week: number, league = "football/nfl", begun = false): Promise<SleeperRow[] | null> {
   const standIn = /^football\/zt-/.test(league);
   if (sportsTape() || standIn) {
     const files = fs.existsSync(TAPE_DIR) ? fs.readdirSync(TAPE_DIR).filter((f) => /^sleeper-nfl-\d{4}-\d+\.json$/.test(f)).sort() : [];
     const file = files.find((f) => new RegExp(`^sleeper-nfl-\\d{4}-${week}\\.json$`).test(f)) ?? (standIn ? files[files.length - 1] : undefined);
     return file ? (JSON.parse(fs.readFileSync(path.join(TAPE_DIR, file), "utf8")) as SleeperRow[]) : null;
+  }
+  // Lane 6 part 9 (the part 6 check: Sleeper's line moves mid-game): once the week has kicked off, the projection it kicked off with,
+  // kept for good from the first read after its first kickoff (a slimmed week, about the size of a few box scores), so a tick says
+  // "did he reach what he was projected", never a number revised as he plays.
+  if (begun) {
+    const fkey = `sleeper:frozen:nfl:${season}:${week}`;
+    const mem = MEMORY.get(fkey);
+    if (mem) return mem.rows;
+    const rows = await cached(
+      fkey,
+      async () => {
+        const r = await sleeperWeek(season, week, league);
+        if (!r) throw new Error("no projections to keep");
+        return r;
+      },
+      () => null
+    ).catch(() => null);
+    if (rows) MEMORY.set(fkey, { at: Date.now(), rows });
+    return rows;
   }
   // Kept in this function's memory too: a hub's read readies several football games, each asking for the same week.
   const key = `sleeper:proj2:nfl:${season}:${week}`;
@@ -58,14 +77,15 @@ const MEMORY = new Map<string, { at: number; rows: SleeperRow[] }>();
 const MEMORY_MS = 10 * 60_000;
 
 /** Sleeper's rows for the NFL week a game at `at` is in (the league's own weeks: leagueNow), or null. */
-export async function gameWeekRows(league: string, at: Date | null, providers: SportsProvider[] = sportsProviders()): Promise<SleeperRow[] | null> {
+export async function gameWeekRows(league: string, at: Date | null, providers: SportsProvider[] = sportsProviders(), begun = false): Promise<SleeperRow[] | null> {
   if (!projects(league) || !at) return null;
   const now = await leagueNow(league, { providers }).catch(() => null);
   const day = eastDay(at);
   const wk = now ? now.weeks.find((w) => w.from <= day && day <= w.to) : null;
   const week = wk ? Number(/(\d+)/.exec(wk.label)?.[1]) : NaN;
-  if (!Number.isInteger(week)) return null;
-  return sleeperWeek(now?.season ?? String(new Date().getUTCFullYear()), week, league);
+  // A check's stand-in league whose restored weeks don't line up with the clock (E3's tape moves times): its latest recorded week.
+  if (!Number.isInteger(week)) return /^football\/zt-/.test(league) ? sleeperWeek(now?.season ?? "", 0, league) : null;
+  return sleeperWeek(now?.season ?? String(new Date().getUTCFullYear()), week, league, begun);
 }
 
 /** The East's day of a time ("2026-12-14"). */
@@ -96,7 +116,9 @@ export async function stampProjections<S extends LeagueState>(state: S, db: Db =
     const these = games.filter((g) => Number(g.episode) === n);
     const league = String(these[0].league);
     if (!projects(league) || !sportOf(league)) return state;
-    const rows = await gameWeekRows(league, these[0].at ? new Date(these[0].at) : null);
+    // A week under way reads the projections it kicked off with (sleeperWeek's kept copy).
+    const begun = these.some((g) => !!g.at && new Date(g.at).getTime() <= Date.now());
+    const rows = await gameWeekRows(league, these[0].at ? new Date(these[0].at) : null, sportsProviders(), begun);
     if (!rows?.length) return state;
     // Each person's team's abbreviation, from the games' own sides ("Buffalo Bills" is BUF).
     const abbr = new Map<string, string>();

@@ -202,6 +202,8 @@ export interface Episode {
   statLines?: Record<string, Record<string, number>>;
   /** A game being played counted so far (StatsLogic.stamp's `early`): its lines provisional, never its results. Stamped, never stored. */
   statEarly?: boolean;
+  /** Lane 6 part 8: a week in progress, each of its games' state by event id ("pre", "in", "final", "off"). Stamped, never stored. */
+  statGameStates?: Record<string, string>;
   statBouts?: Record<string, import("./sequence/stats").StatBout[]>;
   /** L3 part 2c: a game reading a sport's games (scored by their stats, or asking a question one settles), once this episode's game
    *  is final and kept: its results are in. Stamped as statLines are (StateLogic.StatsLogic.stamp), never stored. */

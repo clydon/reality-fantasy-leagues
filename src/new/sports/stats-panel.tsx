@@ -191,7 +191,7 @@ export function StatsPanel(p: StatsPanelProps) {
                     const rows = rest.filter((r) => (r.group === "lead" ? "offense" : r.group) === g.key);
                     return rows.length ? (
                       <div key={g.key} data-stats-group={g.key} className="mt-4">
-                        <h3 className="type-caption text-[15px] text-muted-foreground">{g.label}</h3>
+                        <h3 className="type-label text-muted-foreground">{g.label}</h3>
                         {rows.map((r) => (
                           <Row key={r.key} r={r} colours={colours} sub={sub(r)} names={names} />
                         ))}
@@ -228,7 +228,7 @@ export function StatsPanel(p: StatsPanelProps) {
                 <TeamMark abbr={s.abbreviation} color={s.color} size="xs" team={`team:${p.league}:${s.id}`} />
                 {/* The name over "players": a long name ("Commanders") keeps its door whole at 390. */}
                 <span className="min-w-0 flex-1 leading-tight">
-                  <b className="type-caption block truncate text-[15px]">{s.short}</b>
+                  <b className="block truncate text-[15px] font-bold">{s.short}</b>
                   <span className="block text-[12.5px] text-muted-foreground">players</span>
                 </span>
                 <ChevronRight className="size-4 flex-none text-muted-foreground" aria-hidden />
@@ -291,14 +291,14 @@ export function TeamSheet({ league, team, side, onClose }: { league: string; tea
           <>
             {hurt.length > 0 && (
               <>
-                <h3 className="type-caption mt-1 text-[15px] text-muted-foreground">Hurt</h3>
+                <h3 className="type-label mt-1 text-muted-foreground">Hurt</h3>
                 <ul>{hurt.map((p) => <PlayerRow key={p.id} p={p} />)}</ul>
               </>
             )}
             {/* Everyone else under their position (the roster's own order: the sport's positions first), a real roster being ~53. */}
             {[...new Set(well.map((p) => p.position ?? ""))].map((pos) => (
               <div key={pos || "other"}>
-                <h3 className="type-caption mt-5 text-[15px] text-muted-foreground">{pos || "Others"}</h3>
+                <h3 className="type-label mt-5 text-muted-foreground">{pos || "Others"}</h3>
                 <ul>{well.filter((p) => (p.position ?? "") === pos).map((p) => <PlayerRow key={p.id} p={p} />)}</ul>
               </div>
             ))}

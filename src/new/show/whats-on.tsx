@@ -496,11 +496,12 @@ export function startWords(g: JoinGame, E: string, names?: Record<number, GameLa
   return [ask ?? `${g.faces.length} in`, where].join(" · ");
 }
 
-/** Who's in, as small faces overlapping, the first three and "+n". */
+/** Who's in, as small faces overlapping: four, or the first three and "+n" in a face's tile (a fourth face rather than "+1": the
+ *  cold read took "Who wins? · +1" for a point, lane 6 part 6). */
 export function People({ faces: given, you }: { faces: { id: string; name: string; bot?: boolean }[]; you?: { id: string; in: boolean } | null }) {
   // You first, always (round e3x's review: your own plate folded into "+1" in the Forgetter's stack).
   const faces = you ? [...given.filter((f) => f.id === you.id), ...given.filter((f) => f.id !== you.id)] : given;
-  const shown = faces.slice(0, 3);
+  const shown = faces.slice(0, faces.length > 4 ? 3 : 4);
   // One colour each and two letters where two share one, within the stack (BACKLOG 471, 12: two blues, two F's).
   const own = usePeopleLook(faces);
   // A page's own look when it has one (Home's couch, a game's table): the same colours as its other faces; else the stack's.
@@ -521,23 +522,24 @@ export function People({ faces: given, you }: { faces: { id: string; name: strin
           </span>
         );
       })}
-      {faces.length > 3 && <small className="type-num ml-1 text-[13px] text-muted-foreground">+{faces.length - 3}</small>}
+      {faces.length > shown.length && <small className="type-num -ml-1.5 grid h-[22px] min-w-[22px] place-items-center rounded-[4px] bg-secondary px-1 text-[11px] font-bold text-muted-foreground ring-2 ring-background">+{faces.length - shown.length}</small>}
     </span>
     </LookProvider>
   );
 }
 
 /**
- * A row of the Games tab (the shape's two forms share it): the name in caps (and a game's length) on the first line, faces and a few
+ * A row of the Games tab (the shape's two forms share it): the game's name, a card title (and a game's length), on the first line, faces and a few
  * words on the second, its button or measure on the right. `href` makes the name a link to the game's page (a row with a button);
- * `whole` makes the entire row that link, with a chevron (a longer game's row).
+ * `whole` makes the entire row that link, with a chevron (a longer game's row). `kind`: a game named by its kind under a matchup's head
+ * ("Who wins" under Eagles at Jets), a row's name (16/600) so the head leads its group.
  */
-export function LaunchRow({ data, dot, name, length, href, whole, second, right }: { data: Record<string, string | undefined>; dot?: string; name: string; length?: string | null; href?: string | null; whole?: boolean; second: ReactNode; right?: ReactNode }) {
+export function LaunchRow({ data, dot, name, length, href, whole, second, right, kind = false }: { data: Record<string, string | undefined>; dot?: string; name: string; length?: string | null; href?: string | null; whole?: boolean; second: ReactNode; right?: ReactNode; kind?: boolean }) {
   const head = (
     <span className="flex min-w-0 max-w-full flex-wrap items-baseline gap-x-2 gap-y-1">
       <span className="flex min-w-0 max-w-full items-center gap-2">
         {dot && <i className="size-2 flex-none rounded-full" style={{ background: dot }} aria-hidden />}
-        <b className="type-caption min-w-0 truncate text-[19px] leading-none" data-launch-name>
+        <b className={`min-w-0 truncate ${kind ? "text-[16px] font-semibold leading-tight" : "type-head"}`} data-launch-name>
           {name}
         </b>
       </span>

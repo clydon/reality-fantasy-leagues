@@ -1,0 +1,199 @@
+// A sports game's glance words (src/lib/sports/game-glance.ts; lane 6 of the game-type plan, docs/PLAN-game-types.md): a Call it says
+// your team, how it stands and Right or Wrong; a week's Pick'em says picked, right of settled, then a place in the composer's grammar;
+// nothing says a result from a game the viewer holds (the spoiler shield); no codes ("T1"), "points" never "pts". Pure: no database.
+// Run with `npm test`.
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const path = require("path");
+const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
+const { sportGlance, shapeOf, matchupWords, listedAndRecord } = jiti("../src/lib/sports/game-glance.ts");
+
+const BK = { id: "bk", final: false, sides: [{ id: "buf", short: "Bills", score: null }, { id: "kc", short: "Chiefs", score: null }] };
+const finalBK = { ...BK, final: true, sides: [{ id: "buf", short: "Bills", score: 24, winner: false }, { id: "kc", short: "Chiefs", score: 27, winner: true }] };
+const none = () => false;
+const call = (game, pick, more = {}) => ({
+  events: ["bk"], games: [game], picks: pick ? [{ answer: "side", event: "bk", mine: pick, outcome: more.outcome ?? "waiting" }] : [],
+  asks: true, over: false, players: 4, you: { points: 0, place: null }, seats: [], winners: [], held: none, ...more,
+});
+
+test("a Call it: your team before kickoff, held while live, Right or Wrong at the final as seen", () => {
+  assert.equal(shapeOf(call(BK, "kc")), "call");
+  assert.equal(sportGlance(call(BK, null)), null, "no pick: the move says it");
+  assert.equal(sportGlance(call(BK, "kc")).line, "Your pick: Chiefs");
+  assert.equal(sportGlance(call(BK, "kc")).chip, "Chiefs");
+  const live = { ...BK, live: true };
+  assert.equal(sportGlance(call(live, "kc", { held: () => true })).line, "Your pick: Chiefs · game score hidden");
+  assert.equal(sportGlance(call(live, "kc")).line, "Your pick: Chiefs · under way");
+  const scored = { ...live, sides: [{ id: "buf", short: "Bills", score: 3 }, { id: "kc", short: "Chiefs", score: 10 }] };
+  assert.equal(sportGlance(call(scored, "kc")).line, "You're winning · Chiefs up 7");
+  assert.equal(sportGlance(call(scored, "kc")).chip, "Winning");
+  assert.equal(sportGlance(call(scored, "buf")).line, "You're losing · Chiefs up 7");
+  // Final: held says nothing of it; shown says Right or Wrong with the score, winner first.
+  assert.equal(sportGlance(call(finalBK, "kc", { outcome: "right", held: () => true })).line, "Your pick: Chiefs · game score hidden");
+  const right = sportGlance(call(finalBK, "kc", { outcome: "right" }));
+  assert.deepEqual([right.line, right.chip, right.outcome], ["You were right · Chiefs won by 3", "Right", "right"]);
+  const wrong = sportGlance(call(finalBK, "buf", { outcome: "wrong" }));
+  assert.deepEqual([wrong.line, wrong.chip, wrong.outcome], ["You were wrong · Chiefs won by 3", "Wrong", "wrong"]);
+});
+
+const week = (games, picks, more = {}) => ({
+  events: games.map((g) => g.id), games, picks: picks.map(([event, mine, outcome = "waiting"]) => ({ answer: "side", event, mine, outcome })),
+  asks: true, over: false, players: 4, you: { points: 0, place: null }, seats: [], winners: [], held: none, ...more,
+});
+const G = (id, s = {}) => ({ id, final: false, sides: [{ id: `${id}a`, short: "Away", score: null }, { id: `${id}h`, short: "Home", score: null }], ...s });
+
+test("a week's Pick'em: picked, then right of settled, then a place in words, then the end", () => {
+  const before = week([G("a"), G("b"), G("c")], [["a", "aa"], ["b", "bh"]]);
+  assert.equal(shapeOf(before), "week");
+  assert.equal(sportGlance(before).line, "2 of 3 picked");
+  assert.equal(sportGlance(week([G("a"), G("b")], [["a", "aa"], ["b", "bh"]])).line, "All 2 picked");
+  // Two finals held: no place, no tally (nothing seen).
+  const games = [G("a", { final: true }), G("b", { final: true }), G("c")];
+  const picks = [["a", "aa", "right"], ["b", "bh", "wrong"], ["c", "ca"]];
+  assert.equal(sportGlance(week(games, picks, { held: (e) => e !== "c" })).line, "2 results hidden");
+  // One shown, one held: the tally of what's seen, and what's held; never a place.
+  const one = sportGlance(week(games, picks, { held: (e) => e === "b", seats: [{ name: "Jordan", points: 2, place: 1, you: false }, { name: "Alex", points: 1, place: 2, you: true }] }));
+  assert.equal(one.line, "1 result hidden", "no tally or place while one is hidden");
+  // Nothing held: the place in the composer's grammar, the tally its fact.
+  const seats = [{ name: "Jordan", points: 2, place: 1, you: false }, { name: "Alex", points: 1, place: 2, you: true }, { name: "Riley", points: 1, place: 2, you: false }];
+  const shown = sportGlance(week(games, picks, { seats, you: { points: 1, place: 2 } }));
+  assert.equal(shown.line, "Tied 2nd · 1 point behind Jordan");
+  assert.equal(shown.chip, "2nd");
+  // Lane 1 part 5 (decisions.md): a glance row's fact fits one line at 390, the gap first, then the tie.
+  assert.equal(shown.fact, "1 point behind Jordan · tied with Riley", "beside the chip, the gap and the tie");
+  assert.doesNotMatch(shown.line, /\bT\d|pts/);
+});
+
+test("a week's Pick'em at its end: the end grammar, winner or tie, your place in words", () => {
+  const games = [G("a", { final: true }), G("b", { final: true })];
+  const picks = [["a", "aa", "right"], ["b", "bh", "right"]];
+  const won = sportGlance(week(games, picks, { over: true, winners: [{ name: "Alex", you: true }], seats: [{ name: "Alex", points: 2, place: 1, you: true }, { name: "Riley", points: 1, place: 2, you: false }], you: { points: 2, place: 1 } }));
+  assert.equal(won.line, "You won · 2 of 2 right");
+  assert.equal(won.chip, "Won");
+  const tied = sportGlance(week(games, picks, { over: true, winners: [{ name: "Alex", you: true }, { name: "Riley Q", you: false }], seats: [{ name: "Alex", points: 2, place: 1, you: true }, { name: "Riley Q", points: 2, place: 1, you: false }], you: { points: 2, place: 1 } }));
+  assert.equal(tied.line, "You and Riley tied for 1st");
+  const lost = sportGlance(week(games, [["a", "aa", "wrong"], ["b", "bh", "right"]], { over: true, winners: [{ name: "Jordan", you: false }], seats: [{ name: "Jordan", points: 2, place: 1, you: false }, { name: "Alex", points: 1, place: 2, you: true }], you: { points: 1, place: 2 } }));
+  assert.equal(lost.line, "Jordan won · you were 2nd");
+  // Over but a final still held: nothing of who won.
+  const held = sportGlance(week(games, picks, { over: true, held: (e) => e === "b", winners: [{ name: "Alex", you: true }] }));
+  assert.equal(held.line, "Week over · 1 result hidden");
+});
+
+test("a game by place only: the standing through your mark, held or not; hidden only while nothing's scored through it", () => {
+  const x = { events: ["a"], games: [G("a", { live: true })], picks: [], asks: false, over: false, players: 3, you: { points: 12, place: 1 }, seats: [{ name: "Alex", points: 12, place: 1, you: true }, { name: "Sam", points: 9, place: 2, you: false }], winners: [], held: () => true };
+  assert.equal(shapeOf(x), "place");
+  // The seats are read at your mark, so a held game's row says what its page says (the main session, 2026-12-20).
+  assert.equal(sportGlance(x).line, "1st · 3 points ahead of Sam");
+  assert.equal(sportGlance({ ...x, held: none }).line, "1st · 3 points ahead of Sam");
+  assert.equal(sportGlance({ ...x, seats: [] }).line, "Score hidden", "a held game on, nothing scored through your mark");
+  assert.equal(sportGlance({ ...x, seats: [], held: none }), null, "nothing scored, nothing held: the row's own words");
+});
+
+test("squares before a pay: your squares and the lock; none, the row's move; after a pay, the place grammar", () => {
+  const x = { events: ["a"], games: [G("a")], picks: [], asks: false, over: false, players: 4, you: { points: 0, place: null }, seats: [], winners: [], held: none, squares: { mine: 6, drawn: false } };
+  assert.equal(sportGlance(x).line, "6 squares · digits at kickoff");
+  assert.equal(sportGlance({ ...x, squares: { mine: 1, drawn: true } }).line, "1 square · digits drawn");
+  assert.equal(sportGlance({ ...x, squares: { mine: 0, drawn: false } }), null, "none yet: the row's move says it");
+  const paid = { ...x, games: [G("a", { live: true })], seats: [{ name: "Sam", points: 3, place: 1, you: false }, { name: "Alex", points: 1, place: 2, you: true }], you: { points: 1, place: 2 } };
+  assert.equal(sportGlance(paid).line, "2nd · 2 points behind Sam");
+});
+
+test("a game's other questions say their own answer, never the game's winner as theirs", () => {
+  const total = (outcome, more = {}) => ({ ...call(finalBK, null, more), picks: [{ q: "total", answer: "overUnder", event: "bk", mine: "over", line: 41.5, outcome }] });
+  assert.equal(sportGlance(total("waiting", { games: [BK] })).line, "Your pick: Over 41.5");
+  assert.equal(sportGlance(total("right")).line, "You were right · Over 41.5");
+  assert.equal(sportGlance(total("right", { held: () => true })).line, "Your pick: Over 41.5 · game score hidden");
+  const half = { ...call(finalBK, null), picks: [{ q: "part.half1", answer: "side", event: "bk", mine: "buf", outcome: "right" }] };
+  assert.equal(sportGlance(half).line, "You were right · Bills", "a half's winner isn't the game's");
+});
+
+test("a matchup's several picks say one line: hidden, under way, or right of settled", () => {
+  const w = (line, outcome) => ({ shape: "call", line, chip: "", watcher: line, fact: line, outcome });
+  assert.equal(matchupWords([w("Your pick: Eagles")]), "Your pick: Eagles");
+  assert.equal(matchupWords([w("You're winning · Eagles up 4"), w("Your pick: Over 41.5 · under way")]), "2 picks · Eagles lead by 4", "on and shown: the game as your pick reads it");
+  assert.equal(matchupWords([w("Your pick: Over 41.5 · under way"), w("Your pick: Smith · under way")]), "2 picks · under way");
+  assert.equal(matchupWords([w("Your pick: Eagles · game score hidden"), w("Your pick: Over 41.5 · game score hidden")]), "2 picks · game score hidden");
+  assert.equal(matchupWords([w("Your pick: Chiefs · game score hidden"), w("Your pick: Under 44.5 · game score hidden")]), "2 picks · game score hidden");
+  assert.equal(matchupWords([w("You were right · Chiefs won by 3", "right"), w("You were wrong · Over 44.5", "wrong"), w("Your pick: Smith · final")]), "1 of 2 right · 1 to go");
+  assert.equal(matchupWords([w("Your pick: Eagles"), w("Your pick: Over 41.5")]), "2 picks in");
+});
+
+test("a live total pick says its running points once shown, never while held (lane 6 part 6)", () => {
+  const scored = { ...BK, live: true, sides: [{ id: "buf", short: "Bills", score: 13 }, { id: "kc", short: "Chiefs", score: 18 }] };
+  const total = (more = {}) => ({ ...call(scored, null, more), picks: [{ answer: "overUnder", event: "bk", mine: "over", line: 41.5, q: "total", outcome: "waiting" }] });
+  assert.equal(sportGlance(total()).line, "Your pick: Over 41.5 · 31 so far");
+  assert.equal(sportGlance(total({ held: () => true })).line, "Your pick: Over 41.5 · game score hidden");
+  const partPick = { ...call(scored, null), picks: [{ answer: "side", event: "bk", mine: "kc", q: "part.h1", outcome: "waiting" }] };
+  assert.equal(sportGlance(partPick).line, "Your pick: Chiefs · under way", "a half's or a stat's standing isn't in the glance's score");
+});
+
+test("an archived game leaves the lists but stays in the record: 8 of 16 never becomes 3 of 8", () => {
+  const pick = (outcome) => ({ outcome });
+  const week = (id, outcomes, archived) => ({ r: { leagueId: id, picks: outcomes.map(pick), ...(archived ? { archived: true } : {}) } });
+  // Week 11 archived (5 of 8 right), Week 12 still listed (3 of 8 right).
+  const every = [week("wk11", ["right", "right", "right", "right", "right", "wrong", "wrong", "wrong"], true), week("wk12", ["right", "right", "right", "wrong", "wrong", "wrong", "wrong", "wrong"], false)];
+  const { listed, record } = listedAndRecord(every);
+  assert.deepEqual(listed.map((s) => s.r.leagueId), ["wk12"]);
+  const picks = record.flatMap((s) => s.r.picks);
+  assert.equal(picks.filter((p) => p.outcome === "right").length, 8);
+  assert.equal(picks.length, 16);
+});
+
+test("a week's picks move is short enough for its lock: Pick 3 more, Make your 7 picks", () => {
+  const { moveWords } = jiti("../src/lib/sports/game-glance.ts");
+  assert.equal(moveWords("Finish your picks (3 to go)"), "Pick 3 more");
+  assert.equal(moveWords("Make your picks (7 games)"), "Make your 7 picks");
+  assert.equal(moveWords("Set your episode 1 lineup (10 empty slots)"), "Set your lineup");
+  assert.equal(moveWords("Make your picks (1 game)"), "Make your pick");
+  assert.equal(moveWords("Fill in your sheet (4 questions)"), "Fill in your sheet · 4 questions");
+});
+
+// Lane 6 part 13 (S4): a categories game says categories, never points: head to head its place and your latest week, roto in roto points.
+const cats = (more = {}, c = {}) => ({
+  events: ["w1", "w2"], games: [{ id: "w1", final: true, sides: [] }, { id: "w2", final: true, sides: [] }], picks: [], asks: false, over: false, players: 3,
+  you: { points: 0, place: 2 }, seats: [{ name: "Ann", points: 0, place: 1, you: false }, { name: "Bo", points: 0, place: 2, you: true }, { name: "Cy", points: 0, place: 3, you: false }],
+  winners: [{ name: "Ann", you: false }], held: none,
+  cats: { by: "categories", n: 9, week: { episode: 4, against: "Cy Chen", median: false, won: 8, lost: 1, tied: 0 }, records: [
+    { name: "Ann", place: 1, wins: 21, losses: 15, ties: 0, you: false }, { name: "Bo", place: 2, wins: 20, losses: 15, ties: 1, you: true }, { name: "Cy", place: 3, wins: 16, losses: 18, ties: 2, you: false }], ...c },
+  ...more,
+});
+
+test("a categories game: head to head's place and latest week in categories; roto in roto points; held says neither", () => {
+  const w = sportGlance(cats());
+  assert.deepEqual([w.line, w.chip, w.fact, w.watcher], ["2nd · beat Cy · took 8 of 9", "2nd", "Beat Cy · took 8 of 9", "Ann leads · 21 categories won, 15 lost"]);
+  assert.equal(sportGlance(cats({}, { week: { episode: 4, against: "Cy", median: false, won: 2, lost: 7, tied: 0 } })).line, "2nd · lost to Cy · took 2 of 9");
+  assert.equal(sportGlance(cats({}, { week: { episode: 4, against: "Cy", median: false, won: 4, lost: 4, tied: 1 } })).line, "2nd · tied Cy · took 4 of 9");
+  assert.equal(sportGlance(cats({}, { week: { episode: 4, against: null, median: true, won: 7, lost: 2, tied: 0 } })).line, "2nd · beat the middle · took 7 of 9");
+  assert.equal(sportGlance(cats({}, { week: null })), null, "before a week is scored: the row's own words");
+  assert.doesNotMatch(JSON.stringify(w), /point/, "never points");
+  for (const x of [w, sportGlance(cats({}, { week: { episode: 4, against: null, median: true, won: 2, lost: 7, tied: 0 } }))]) assert.ok(x.fact.length <= 38, `fits beside its chip at 390: ${x.fact}`);
+  // A week by matchups: the record is weeks won.
+  assert.equal(sportGlance(cats({}, { by: "matchups", records: [{ name: "Ann", place: 1, wins: 3, losses: 1, ties: 0, you: false }, { name: "Bo", place: 2, wins: 2, losses: 2, ties: 0, you: true }] })).watcher, "Ann leads · 3 wins, 1 loss");
+  // Held: the standing through your mark, as the page says it.
+  assert.equal(sportGlance(cats({ held: () => true })).line, w.line);
+  // Over: the end grammar, your record its fact beside an outright win.
+  const won = sportGlance(cats({ over: true, winners: [{ name: "Bo", you: true }], seats: [{ name: "Bo", points: 0, place: 1, you: true }, { name: "Ann", points: 0, place: 2, you: false }] }));
+  assert.equal(won.line, "You won · 20 categories won, 15 lost, 1 tied");
+  assert.equal(sportGlance(cats({ over: true })).line, "Ann won · you were 2nd");
+  // Roto: the composer's place and gap in roto points.
+  const roto = sportGlance(cats({ you: { points: 17, place: 3 }, seats: [{ name: "Ann", points: 22, place: 1, you: false }, { name: "Cy", points: 21, place: 2, you: false }, { name: "Bo", points: 17, place: 3, you: true }] }, { by: "roto", n: 10, week: undefined, records: undefined }));
+  assert.deepEqual([roto.line, roto.chip, roto.watcher], ["3rd · 4 roto points behind Cy", "3rd", "Ann leads · 1 roto point ahead of Cy"]);
+});
+
+test("squares while the game's on and shown: the square the score is on, away first; held, never (lane 6 part 15)", () => {
+  // Rows are the home side's (KC) digit, columns the away side's (BUF); away first on screen.
+  const digits = { rows: [[0], [1], [2], [3], [4], [5], [6], [7], [8], [9]], cols: [[0], [1], [2], [3], [4], [5], [6], [7], [8], [9]] };
+  const live = { id: "a", final: false, live: true, sides: [{ id: "buf", short: "Bills", score: 17 }, { id: "kc", short: "Chiefs", score: 13 }] };
+  const x = { events: ["a"], games: [live], picks: [], asks: false, over: false, players: 4, you: { points: 0, place: null }, seats: [], winners: [], held: none, squares: { mine: 6, drawn: true, board: { rows: "kc", digits, holders: { 37: "you", 38: "Sam" } } } };
+  assert.equal(sportGlance(x).line, "On your square · 7–3", "row 3 (KC 13), column 7 (BUF 17): square 37");
+  assert.equal(sportGlance({ ...x, games: [{ ...live, sides: [{ ...live.sides[0], score: 18 }, live.sides[1]] }] }).line, "On Sam's square · 8–3");
+  assert.equal(sportGlance({ ...x, games: [{ ...live, sides: [{ ...live.sides[0], score: 10 }, live.sides[1]] }] }).line, "On nobody's square · 0–3");
+  assert.equal(sportGlance({ ...x, held: () => true }).line, "6 squares · digits drawn", "held: the live square waits as the score does");
+  // On a matchup's row its Squares isn't a pick.
+  const call = { shape: "call", line: "You're winning · Bills up 4", chip: "Winning", watcher: "", fact: "", outcome: null };
+  const sq = { shape: "place", line: "6 squares · digits drawn", chip: "", watcher: "", fact: "" };
+  assert.equal(matchupWords([call, call, sq]), "2 picks · Bills lead by 4 · 6 squares");
+  assert.equal(matchupWords([call, call, { ...sq, line: "On nobody's square · 7–3" }]), "2 picks · Bills lead by 4", "someone else's or an open square: the page's");
+  assert.equal(matchupWords([{ ...sq, line: "On Sam's square · 7–3" }]), "On Sam's square · 7–3", "alone: the whole line");
+  assert.equal(matchupWords([call, { ...sq, line: "On your square · 7–3" }]), "You're winning · Bills up 4 · on your square");
+});

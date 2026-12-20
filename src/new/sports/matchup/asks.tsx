@@ -248,7 +248,7 @@ function AskRow({ a, g, league, event, moment, held, couchId, meId, proj, player
           {projLine && <span data-ask-projected className="mt-1 block text-body-small text-muted-foreground tabular-nums">{projLine}</span>}
         </span>
         {open && mine ? (
-          <button type="button" data-ask-takeback onClick={() => void answer(null)} disabled={saving} className="nd-press relative inline-flex h-8 flex-none items-center rounded-[2px] px-2.5 text-[12.5px] font-bold uppercase italic tracking-[0.03em] outline-1 -outline-offset-1 outline-edge after:absolute after:-inset-1.5 disabled:opacity-50">
+          <button type="button" data-ask-takeback onClick={() => void answer(null)} disabled={saving} className="nd-press relative inline-flex h-8 flex-none items-center rounded-[2px] px-2.5 text-[14px] font-bold italic tracking-[0.03em] outline-1 -outline-offset-1 outline-edge after:absolute after:-inset-1.5 disabled:opacity-50">
             Take back
           </button>
         ) : you ? (

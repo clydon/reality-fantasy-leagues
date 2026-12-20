@@ -127,7 +127,7 @@ export function CallsCard(p: {
     <section data-calls-card={p.entries.length} data-calls-solo={p.couchId ? undefined : ""} aria-label={p.couchId ? "This week's calls" : "Your calls"} className="mt-4 rounded-[4px] bg-card px-3.5 pb-1 pt-3">
       <div className="flex items-center gap-2">
         <Megaphone className="size-4 flex-none text-muted-foreground" aria-hidden />
-        <h2 className="type-caption text-[17px] tracking-[0.03em]">{p.couchId ? <>This week&rsquo;s calls</> : "Your calls"}</h2>
+        <h2 className="type-head">{p.couchId ? <>This week&rsquo;s calls</> : "Your calls"}</h2>
       </div>
       {p.failed ? (
         <button type="button" onClick={p.retry} className="nd-press my-2 flex h-11 w-full items-center justify-center rounded-[4px] text-[14px] font-semibold outline-1 -outline-offset-1 outline-edge">
@@ -267,7 +267,7 @@ export function CallRow(p: {
         </div>
       )}
       {verdict && theCall && (
-        <p data-call-result className="type-caption mt-1.5 text-[19px] leading-tight tracking-[0.01em]">
+        <p data-call-result className="type-caption mt-1.5 text-[19px] italic leading-tight tracking-[0.01em]">
           {verdict === "tie" ? "A tie: no call settled" : `${nm(theCall.userId === fan.id ? fan : { id: theCall.userId, name: theCall.name })} ${verdict === "right" ? "called it" : "missed it"}`}
         </p>
       )}

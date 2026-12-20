@@ -348,5 +348,7 @@ function gameOut(g: Game, state?: LeagueState) {
   return {
     leagueId: g.leagueId, name: g.name, gameType: g.gameType, gameName: g.gameName, couchId: g.couchId, seasonId: g.seasonId, groupId: g.groupId, yourRole: g.yourRole, solo: g.solo, span: g.span, start: g.start, on: g.on,
     ...(state ? { draftSoon: draftSoonOf(state, g.runnerIds) } : {}),
+    // An archived game says so (lane 6 part 11: the league's Games tab, which leaves them out, listed an archived Call it as a longer game).
+    ...(g.archived ? { archived: true } : {}),
   };
 }

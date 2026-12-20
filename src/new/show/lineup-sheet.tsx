@@ -101,7 +101,7 @@ export function LineupSheet({ g, r, week, onWeek, words, onClose, onFace, openEp
   return (
     <div data-lineup-sheet={r.playerId}>
       <div className="flex items-baseline justify-between gap-2">
-        <p className="type-caption text-[14px] tracking-[0.02em] text-muted-foreground">Week by week</p>
+        <p className="type-label text-muted-foreground">Week by week</p>
         {totals.length > 0 && (
           <small data-week-avg className="text-[13px] text-muted-foreground">
             {fmt(avg)} a week · best {signed(best)} ({epName(words, r.weeks[totals.indexOf(best)].episode, "tag")})
@@ -221,14 +221,14 @@ function WeekPane({ g, r, it, next, words, onClose, onFace: face, openEpisode }:
         <p className="mt-3.5 text-[15px] leading-snug">{note}</p>
         {faces.length > 0 && outAfter == null && (
           <>
-            <p className="type-caption mb-2 mt-4 text-[14px] tracking-[0.02em] text-muted-foreground">{caption}</p>
+            <p className="type-label mb-2 mt-4 text-muted-foreground">{caption}</p>
             <div className="flex flex-wrap gap-2">
               {faces.map((id) => {
                 const c = faceIn(g, id);
                 return (
                   <span key={id} className="w-[62px]">
                     <Face src={c?.photo ?? null} name={c?.name} draggable={false} out={c?.knocked} className="size-[62px] rounded-[3px] text-2xl" />
-                    <small className="type-caption mt-1.5 block truncate text-[14px]">{castName(c, g)}</small>
+                    <small className="mt-1.5 block truncate text-[13px] font-semibold">{castName(c, g)}</small>
                   </span>
                 );
               })}
@@ -280,7 +280,7 @@ function WeekPane({ g, r, it, next, words, onClose, onFace: face, openEpisode }:
         </div>
         <b className="type-num flex-none text-[34px]">{signed(w.total)}</b>
       </div>
-      <p className="type-caption mb-2 mt-[18px] text-[14px] tracking-[0.02em] text-muted-foreground">Started</p>
+      <p className="type-label mb-2 mt-[18px] text-muted-foreground">Started</p>
       {w.started.length === 0 && <p className="text-sm text-muted-foreground">Nobody started this week.</p>}
       {/* Cells to the top: a card is a button, and a button stretched to the row's height centres what's in it, so a starter with
           a shorter line under the name (none, for a 0) sat lower than the rest (the user, 2026-11-22; check-lineup-week-cards.js). */}
@@ -295,7 +295,7 @@ function WeekPane({ g, r, it, next, words, onClose, onFace: face, openEpisode }:
                 {captain && <span className="type-caption absolute left-1.5 top-1.5 rounded-[2px] bg-foreground px-1.5 py-0.5 text-[11px] tracking-[0.06em] text-background">Captain ×{cap!.times}</span>}
               </span>
               <div className="mt-[7px] flex items-baseline justify-between gap-1.5">
-                <b className="type-caption min-w-0 truncate text-[17px]">{castName(c, g)}</b>
+                <b className="min-w-0 truncate text-[16px] font-semibold">{castName(c, g)}</b>
                 <b className="type-num flex-none text-[19px]">{signed(s.points)}</b>
               </div>
               {/* What scored most: a rulebook's labels run long ("Voted with the majority (voted for who went home)"). */}
@@ -326,7 +326,7 @@ function WeekPane({ g, r, it, next, words, onClose, onFace: face, openEpisode }:
       {w.bench.length > 0 && (
         <>
           <div className="mb-1 mt-[22px] flex items-baseline justify-between">
-            <p className="type-caption text-[14px] tracking-[0.02em] text-muted-foreground">Bench</p>
+            <p className="type-label text-muted-foreground">Bench</p>
             <small className="text-[12px] text-muted-foreground">Scored, didn&apos;t count</small>
           </div>
           {w.bench.map((s) => {
@@ -373,7 +373,7 @@ function SeasonTeam({ g, r, words, onFace }: { g: GameView; r: TableRow; words: 
   return (
     <>
       <div className="mb-1 mt-[26px] flex items-baseline justify-between">
-        <p className="type-caption text-[14px] tracking-[0.02em] text-muted-foreground">The team</p>
+        <p className="type-label text-muted-foreground">The team</p>
         <small className="text-[12px] text-muted-foreground">{r.you ? "Points for you" : `Points for ${r.name}`}</small>
       </div>
       {rows.map(({ id, c, earned, gone, line }) => (

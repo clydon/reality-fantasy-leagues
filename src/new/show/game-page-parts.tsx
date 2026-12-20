@@ -553,11 +553,13 @@ function provisionalKey(g: GameView, words: ShowData["words"]): string | null {
 
 /** The league's table as the season grid, framed in its panel (the user's pick, C): a row a person, a column an episode, a square by
  *  kind, the next episode only Set, Due or –; your row lit; every name, square and episode a door. */
-export function SeasonGrid({ g, m, words, due, drill, tiles = false, onPerson, held = null }: { g: GameView; m: PageModel; words: ShowData["words"]; due: boolean; drill: DrillState; tiles?: boolean; onPerson?: (playerId: string) => void; held?: string | null }) {
+export function SeasonGrid({ g, m, words, due, drill, tiles = false, onPerson, held = null, chart = null }: { g: GameView; m: PageModel; words: ShowData["words"]; due: boolean; drill: DrillState; tiles?: boolean; onPerson?: (playerId: string) => void; held?: string | null; chart?: ReactNode }) {
   // `tiles`: the league page's repaint (round 1's "the season grid's repaint", the mock's sgrid): a tile a square, the night's best in
   // bone, the latest five in view, your name in the chyron line rather than a lit row, in standings order (the caller's), a name opening
   // you and them (`onPerson`). Today's page keeps its own look.
-  const p = g.plays;
+  // A week being played has no next column: its lineups locked at kickoff, "Set" for everyone said nothing (lane 6 part 10's cold
+  // read: "SET" while live); the table's totals carry it.
+  const p = g.early != null && g.plays.next?.episode === g.early ? { ...g.plays, next: null } : g.plays;
   const all = [...m.couch.podium, ...m.couch.rows];
   const [open, setOpen] = useState(false);
   const big = all.length > BIG;
@@ -605,7 +607,9 @@ export function SeasonGrid({ g, m, words, due, drill, tiles = false, onPerson, h
   // points (PROJ, quiet); while it's played, its points so far with the projection under; after, the points alone.
   const projected = !held && g.table.some((r) => r.projected != null);
   const projBefore = projected && m.phase === "before" && g.early == null;
-  const projDuring = projected && g.early != null;
+  // "of 118.4" under a total only where the total is that week's points (a one-week game): never under a record ("8-1 of 113.3") or a
+  // season's points (lane 6 part 10's cold read).
+  const projDuring = projected && g.early != null && g.last != null && g.early === g.last && g.from === g.last && p.kind !== "result";
   const unit = projBefore ? "Proj" : m.couch.unit === "Points" ? "Pts" : p.kind === "result" && g.table.some((r) => r.record?.ties) ? "W-L-T" : m.couch.unit;
   const lives = p.lives;
   // The night's best is outlined only where it stands out: fewer than half the rows share it (PFD 8: 13 of 20 squares were ringed).
@@ -617,9 +621,11 @@ export function SeasonGrid({ g, m, words, due, drill, tiles = false, onPerson, h
     <section className={tiles ? "rounded-[14px] bg-card px-3.5 pb-3 pt-3" : "mx-2 mt-6 rounded-[14px] bg-card px-4 pb-3.5 pt-4"} data-game-couch={m.couch.unit} data-game-grid={p.kind} data-grid-look={tiles ? "tiles" : "page"}>
       {!tiles && (
         <div className="mb-2.5 flex items-baseline justify-between gap-2">
-          <h2 className="type-caption text-[24px]">{g.last != null && g.from === g.last ? "Standings" : "The season"}</h2>
+          <h2 className="type-head">{g.last != null && g.from === g.last ? "Standings" : "The season"}</h2>
         </div>
       )}
+      {/* A sport's race week by week under the heading, over the grid it draws (lane 6 part 3: sports/season-race.tsx). */}
+      {chart}
       {m.couch.teams && <p className="mb-2 text-[13px] text-muted-foreground">{m.couch.teams}</p>}
       <div ref={box} className="flex">
         {/* The names, pinned. */}
@@ -769,7 +775,7 @@ export function SeasonGrid({ g, m, words, due, drill, tiles = false, onPerson, h
 /** The next cut's line across the grid, in each of its three columns: the label on the names' side. */
 export function CutRow({ label }: { label?: string }) {
   return (
-    <div aria-hidden={!label} data-game-cut={label ? "" : undefined} className="type-caption flex h-[18px] items-center gap-1.5 whitespace-nowrap text-[11px] tracking-[0.06em] text-muted-foreground after:flex-1 after:border-t after:border-dashed after:border-edge after:content-['']">
+    <div aria-hidden={!label} data-game-cut={label ? "" : undefined} className="type-label flex h-[18px] items-center gap-1.5 whitespace-nowrap text-muted-foreground after:flex-1 after:border-t after:border-dashed after:border-edge after:content-['']">
       {/* (The label runs past the names into the squares' column: its backing stops that column's dashes at it.) */}
       {label ? <span className="relative z-[1] bg-card pr-1.5">{label}</span> : null}
     </div>

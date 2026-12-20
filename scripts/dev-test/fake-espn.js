@@ -364,8 +364,12 @@ async function start(opts = {}) {
       };
       // A game on: the current drive's last play (football's down and distance: its end, as ESPN writes it).
       const drive = e.clock?.down ? { current: { team: rawTeam(teamOf(e.clock.possession, e.league)), plays: [{ id: `${e.id}1`, text: e.clock.play ?? undefined, end: { shortDownDistanceText: e.clock.down, downDistanceText: `${e.clock.down} at midfield`, team: { id: e.clock.possession } } }] } } : null;
+      // A game's play log when its fixture gives one (`drives`: ESPN's finished drives, each { id, team: { id }, plays: [{ id, text,
+      // type: { text }, period: { number }, awayScore, homeScore, wallclock, scoringPlay }] }): a quarter's end is read from it
+      // (squares' pays, a half's winner), as ESPN's is. A game on keeps its current drive after them.
+      const drives = e.drives ? { previous: e.drives, ...(drive ? drive : {}) } : drive;
       // Without its box: the header (score, status, who has the ball) and that drive.
-      if (!e.box) return send(200, { header, ...(teams ? { boxscore: { teams } } : {}), ...more, ...(drive ? { drives: drive } : {}) });
+      if (!e.box) return send(200, { header, ...(teams ? { boxscore: { teams } } : {}), ...more, ...(drives ? { drives } : {}) });
       // A table's name where ESPN puts it: football's as `name` ("passing", "rushing": what football.ts's final reads; the recorded
       // NFL season's box scores, espn-snapshot.js), baseball's as `type` ("batting", "pitching").
       const named = m[1] === "football" ? "name" : "type";
@@ -373,7 +377,7 @@ async function start(opts = {}) {
         team: rawTeam(teamOf(id, e.league)),
         statistics: (t.tables || [t]).map((x) => ({ [named]: x.name, labels: x.labels, ...(x.keys ? { keys: x.keys } : {}), athletes: x.rows.map((r) => ({ starter: true, athlete: { id: r.id, displayName: r.name, ...(r.jersey ? { jersey: r.jersey } : {}), ...(r.headshot ? { headshot: { href: r.headshot } } : {}), position: { displayName: r.position } }, stats: r.stats })) })),
       }));
-      return send(200, { header, boxscore: { players, ...(teams ? { teams } : {}) }, ...more, ...(drive ? { drives: drive } : {}) });
+      return send(200, { header, boxscore: { players, ...(teams ? { teams } : {}) }, ...more, ...(drives ? { drives } : {}) });
     }
     if ((m = u.pathname.match(/^\/apis\/common\/v3\/sports\/([^/]+)\/([^/]+)\/statistics\/byathlete$/))) {
       const page = espn.leaders[`${m[1]}/${m[2]}`];

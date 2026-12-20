@@ -1,0 +1,84 @@
+// Dev-only, dry: what the push at a sports game of picks' final says to each player (lane 6, BACKLOG 590 (a);
+// src/lib/server/sports/game-pushes.ts pushSportsFinals), on redesign-map-world.js's football week. Nothing is sent or kept: the
+// sender is handed a stand-in that prints each reader's words (the push, and the bell's line behind it when held).
+//
+//   node scripts/dev-test/sports-push-check.js [--world=.ui-atlas/redesign-map/world.json] [--games=callBK,callLast,week]
+//        [--now=<ISO>] [--send] [--picks]
+//
+// --picks: the pushes before the locks instead (pick-pushes.ts pushSportsPicks: a week's picks open, a pick left, a Call it due),
+// with --games=callCG,week by default. Every seat of the world's has picked (riley, jordan and sam every game; alex isn't on Cowboys at
+// Giants): --join=alex joins him to it through the real route (POST /api/leagues/join, BASE=http://localhost:3028 by default), his
+// pick left to make, a world variant `down` takes away with the rest. Move --now to within two hours of its kickoff.
+//
+// Needs redesign-map-world.js up (its games; its stand-in ESPN, world.json's x-gys-sports, for the teams' short names) and the lane's
+// database (.env.local). --now: the job's clock (default now; a final more than 12 hours before it is
+// never told). Reads only, unless --send: then the real sender keeps each notice in the zt players' bells (pushed to no device while
+// the lane's VAPID keys are blank), so the bell's line can be shot (sports-types-shots.js --views=bell); redesign-map-world.js down
+// takes them away with the players. zt rows only.
+//
+// A season-long game's week (lane 6 part 15, S3 and S4: the latest week whose games all went final in the window, game-pushes.ts
+// tellWeek): S4 on sports-cats-world.js's world, `--world=.ui-atlas/sports-cats/world.json --games=h2h,roto` (its finals are kept when
+// it's brought up, so the job's clock is now); S3 on the redesign world's season league, `--season` there and `--games=season`.
+// S3 witnessed on a taped season (lane 6 part 16: the redesign world's season league never drafts, so no week scores there):
+// --run=<an E3 run> (.ui-atlas/e2e/play/<run>/run.json; its sports league as `season`, its seats' usernames as people), read through the
+// tape (SPORTS_TAPE_URL, http://127.0.0.1:3139 unless set: sports-tape.js status shows its moment), e.g.
+//   node scripts/dev-test/sports-push-check.js --run=nfl-couch-own --games=season [--send]
+/* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the rest of the test bank */
+require("dotenv").config({ path: ".env.local", quiet: true });
+const fs = require("fs");
+const path = require("path");
+const jiti = require("jiti")(__filename, { alias: { "@db": path.join(__dirname, "..", "..", "db"), "@": path.join(__dirname, "..", "..", "src") } });
+
+const arg = (k, d) => (process.argv.find((a) => a.startsWith(`--${k}=`)) || "").split("=").slice(1).join("=") || d;
+const RUN = arg("run", "");
+if (RUN) process.env.SPORTS_TAPE_URL ||= "http://127.0.0.1:3139";
+const WORLD = RUN ? runWorld(RUN) : JSON.parse(fs.readFileSync(arg("world", ".ui-atlas/redesign-map/world.json"), "utf8"));
+/** An E3 run as a world: its sports league as the game `season`, its seats by label (no stand-in header: the tape answers). */
+function runWorld(run) {
+  const r = JSON.parse(fs.readFileSync(path.join(".ui-atlas/e2e/play", run, "run.json"), "utf8"));
+  const leagueId = JSON.stringify(r).match(/"leagueId":\s*"([^"]+)"/)?.[1];
+  return { games: { season: { leagueId } }, people: Object.fromEntries((r.seats ?? []).map((s) => [s.label, s.username])), password: "zt-pass-12345", headers: {} };
+}
+const PICKS = process.argv.includes("--picks");
+const KEYS = arg("games", PICKS ? "callCG,week" : "callBK,callLast,callEJ,week").split(",");
+
+(async () => {
+  const { pushSportsFinals } = jiti("../../src/lib/server/sports/game-pushes.ts");
+  const { pool } = jiti("../../src/lib/server/db.ts");
+  const { sportsProviders } = jiti("../../src/lib/server/sports/index.ts");
+  // The world's stand-in ESPN (its teams' short names), never the real one.
+  const providers = sportsProviders({ base: WORLD.headers?.["x-gys-sports"] });
+  const only = KEYS.map((k) => WORLD.games[k]?.leagueId).filter(Boolean);
+  const names = new Map((await pool.query(`SELECT id, username FROM "user" WHERE username LIKE 'zt\\_%' OR username LIKE '%\\_ztgb%'`)).rows.map((r) => [r.id, r.username]));
+  const send = async (_pool, userIds, type, message) => {
+    for (const id of userIds) {
+      const w = await message({ userId: id, ui: "new", tz: null, chat: "all" });
+      if (!w) continue;
+      const pushed = w.pushSafe && w.safe ? w.safe : w;
+      console.log(`${names.get(id) ?? id} [${type}] push: ${pushed.title} · ${pushed.body}${w.pushSafe ? `\n    bell once shown: ${w.title} · ${w.body}` : ""}   (${w.key})`);
+    }
+    return { sent: 0, removed: 0, kept: userIds.length };
+  };
+  const now = arg("now", "") ? new Date(arg("now", "")) : new Date();
+  for (const who of arg("join", "").split(",").filter(Boolean)) {
+    const { api } = require("./browser");
+    const me = await api({ user: WORLD.people[who], pass: WORLD.password, headers: WORLD.headers ?? {} });
+    for (const k of KEYS) {
+      const { rows } = await pool.query("SELECT join_code FROM leagues WHERE id = $1", [WORLD.games[k]?.leagueId]);
+      if (!rows[0]?.join_code) continue;
+      const j = await me.call("POST", "/api/leagues/join", { code: rows[0].join_code });
+      console.log(`${who} joins ${k}: ${j.status}${j.status === 200 ? "" : ` ${JSON.stringify(j.body).slice(0, 120)}`}`);
+    }
+  }
+  // --pays: Squares' pays while a game is on (game-pushes.ts pushSquaresPays), with --games=squaresEJ (the live one).
+  const out = process.argv.includes("--pays")
+    ? await jiti("../../src/lib/server/sports/game-pushes.ts").pushSquaresPays({ now, only, providers, ...(process.argv.includes("--send") ? {} : { send }) })
+    : PICKS
+    ? await jiti("../../src/lib/server/sports/pick-pushes.ts").pushSportsPicks({ now, only, providers, ...(process.argv.includes("--send") ? {} : { send }) })
+    : await pushSportsFinals({ now, only, providers, ...(process.argv.includes("--send") ? {} : { send }) });
+  console.log(`games told: ${out.games}, notices: ${out.told}`);
+  await pool.end();
+})().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});

@@ -19,7 +19,7 @@ export interface WeekSide {
   seed: number | null;
 }
 
-export type WeekTone = "due" | "set" | "locked" | "early" | "behind" | "waiting" | "out" | "over" | "plain";
+export type WeekTone = "due" | "set" | "locked" | "early" | "behind" | "waiting" | "out" | "over" | "plain" | "live";
 
 export interface WeekCard {
   kind: "matchup" | "standing" | "solo";
@@ -37,8 +37,10 @@ export interface WeekCard {
   /** Your starters (cast ids) to show as faces; theirs once the lineups lock ("hidden" before; null when there's no opponent). */
   mine: string[] | null;
   theirs: string[] | "hidden" | null;
+  /** Theirs kept secret till each kicks off (lane 6 part 9: hideStartersUntilLock), by count: drawn hatched. */
+  theirsHidden?: number;
   /** Last week in a line, once it's in and you've seen it: "Ep 3 · Lost to Bo · 0–3". */
-  last: { episode: number; line: string; result: "win" | "loss" | "tie" | "quiet" | "final"; playerId?: string } | null;
+  last: { episode: number; line: string; result: "win" | "loss" | "tie" | "quiet" | "final"; playerId?: string; /** Who can still change it (their own pace). */ open?: string } | null;
   /** The season's champion, once there is one. */
   champion: WeekSide | null;
   /** Round e3n: the hero's display line in place of "You" (a sport's seat out of the championship, or its season over and not won:
@@ -58,7 +60,7 @@ export interface WeekContext {
   /** Your viewing mark on this show. */
   seen: number | null;
   /** Both sides' starters once the week's lineups have locked (week-view.ts lockedMatchup). */
-  locked: { episode: number; mine: string[]; theirs: string[] | null } | null;
+  locked: { episode: number; mine: string[]; theirs: string[] | null; open?: boolean; hidden?: number } | null;
   /** The show's next episode to reveal (early or final results in, past your mark), and the latest that's aired: own pace keeps a
    *  game's copy at your mark, so what's waiting is the show's to say (season-episodes.ts). */
   reveal: { episode: number; stage: "early" | "final" } | null;
@@ -76,20 +78,62 @@ export interface WeekContext {
 const fmt = (n: number) => String(Math.round(n * 10) / 10).replace("-", "\u2212");
 
 /** A score: "6–2"; "−3 to 0" when either side is below zero (a dash between a minus and a number reads as one). */
+/** A week being played, in words (lane 6 part 8's live state lines, part 9's): who leads and by how much, who's on now (one by
+ *  surname) apart from who's still to come, an opponent all played; and once it's settled in all but the box scores, said: "You've
+ *  clinched it" (they've all played and no one of yours left could lose the lead: 10 points a man, more than a bad game takes),
+ *  "You need 12.5 more" (they've all played, you trail). The page's state line and the sheet's subline say the same. */
+export function liveWords(g: GameView, live: NonNullable<GameView["weekLive"]>, themName: string | null): string {
+  const lead = live.you - (live.them ?? 0);
+  const mine = g.lineup?.episode === live.episode ? g.lineup.starters : [];
+  const stateOf = (id: string) => live.players[id]?.state ?? "";
+  // A game begun but still held for you (kicked off after you showed the week) isn't "on now": it's said as hidden (the part 9 check).
+  const on = mine.filter((id) => stateOf(id) === "live");
+  const held = mine.filter((id) => stateOf(id) === "held");
+  const comers = mine.filter((id) => stateOf(id) === "pre");
+  const toCome = comers.length;
+  const left = on.length + toCome + held.length;
+  const theirs = Object.entries(live.players).filter(([id]) => !mine.includes(id));
+  const theirsLeft = theirs.filter(([, p]) => ["pre", "live", "held"].includes(p.state)).length + (live.theirsHidden ?? 0);
+  // Theirs still to kick off (a man of theirs playing is in the score already).
+  const theirsToCome = theirs.filter(([, p]) => p.state === "pre").length + (live.theirsHidden ?? 0);
+  const d1 = (x: number) => x.toFixed(1).replace("-", "−");
+  const who = themName ?? "They";
+  const lead1 = Math.abs(lead) < 0.05 ? "Level" : lead > 0 ? `You lead by ${d1(lead)}` : `${who} ${who === "You" ? "lead" : "leads"} by ${d1(-lead)}`;
+  const surname = (id: string) => {
+    const name = g.cast.find((x) => x.id === id)?.name ?? "";
+    return /D\/ST$/.test(name) ? name.split(" ").slice(-2).join(" ") : name.split(" ").slice(1).join(" ") || "1 of yours";
+  };
+  // Several on and several to come in one part ("6 of yours on now, 2 to come": the part 9 check's long line).
+  const both = on.length > 1 && comers.length > 1;
+  const onWords = on.length === 1 ? `${surname(on[0])} on now` : on.length ? `${on.length} of yours on now${both ? `, ${comers.length} to come` : ""}` : null;
+  // One to come by name, as one on now (the part 9 cold read: "1 of yours to come" never said Jacobs).
+  const comeWords = [both ? null : toCome === 1 ? `${surname(comers[0])} to come` : toCome ? `${toCome} of yours to come` : null, held.length === 1 ? `${surname(held[0])} hidden` : held.length ? `${held.length} of yours hidden` : null].filter(Boolean).join(" · ") || null;
+  if (!left && !theirsLeft) return `${lead > 0 ? `You're up ${d1(live.you)} to ${d1(live.them ?? 0)}` : lead < 0 ? `You're down ${d1(live.you)} to ${d1(live.them ?? 0)}` : lead1} · final once the box scores are in`;
+  if (themName && !theirsLeft && lead > 10 * left) return ["You've clinched it", `up ${d1(lead)}`, onWords, comeWords].filter(Boolean).join(" · ");
+  if (themName && !theirsLeft && lead <= 0) return [lead1, `you need ${d1(-lead + 0.1)} more`, onWords, comeWords].filter(Boolean).join(" · ");
+  if (themName && !left && theirsLeft && lead < 0 && -lead > 10 * theirsLeft) return `${who} ${who === "You" ? "have" : "has"} clinched it · down ${d1(-lead)} · you're all played`;
+  if (themName && !left && theirsLeft) return [lead1, "you're all played", lead > 0 ? `${who} ${who === "You" ? "need" : "needs"} ${d1(lead + 0.1)} more` : null].filter(Boolean).join(" · ");
+  // Theirs still to play, said too (the cold read: "You lead by 93.2" said nothing of Forgetter's six to come).
+  return [lead1, onWords, comeWords, themName && !theirsLeft ? `${themName}'s all played` : themName && theirsToCome && !live.theirsHidden ? `${themName} has ${theirsToCome} to come` : null].filter(Boolean).join(" · ");
+}
+
 export function scoreWords(a: number, b: number | null): string {
   if (b === null) return fmt(a);
   return a < 0 || b < 0 ? `${fmt(a)} to ${fmt(b)}` : `${fmt(a)}–${fmt(b)}`;
 }
 const first = (name: string) => name.split(" ")[0];
 
-/** A record as the table says it: wins, losses, and ties only when there are some. */
-export function recordWords(r: TableRow["record"]): string | null {
+/** A record as the table says it: wins, losses, and ties only when there are some (`ties`: always, where a tie is a usual result:
+ *  a categories game's, so "21–15–0" beside "20–15–1", never "21–15": lane 6 part 13). */
+export function recordWords(r: TableRow["record"], ties = false): string | null {
   if (!r) return null;
-  return `${r.wins}–${r.losses}${r.ties ? `–${r.ties}` : ""}`;
+  return `${r.wins}–${r.losses}${r.ties || ties ? `–${r.ties}` : ""}`;
 }
 
-function sideOfRow(r: TableRow): WeekSide {
-  return { playerId: r.playerId, userId: r.userId, name: r.you ? "You" : first(r.name), record: recordWords(r.record), seed: r.record?.seed ?? null };
+function sideOfRow(r: TableRow, ties = false): WeekSide {
+  // No record before anything's played (lane 6 part 13: "0–0–0" under both faces before the first week said nothing).
+  const played = !!r.record && r.record.wins + r.record.losses + r.record.ties > 0;
+  return { playerId: r.playerId, userId: r.userId, name: r.you ? "You" : first(r.name), record: played ? recordWords(r.record, ties) : null, seed: r.record?.seed ?? null };
 }
 
 /** A one-game game (a team's next game: a span of one week): its page leads with the game and its result, never a season's words
@@ -100,7 +144,8 @@ export function thisWeek(g: GameView, c: WeekContext): WeekCard | null {
   const me = g.you;
   if (!me) return null;
   const single = oneGame(g);
-  const sideOf = (r: TableRow): WeekSide => (single ? { ...sideOfRow(r), record: null, seed: null } : sideOfRow(r));
+  const cats = g.categories?.by === "categories";
+  const sideOf = (r: TableRow): WeekSide => (single ? { ...sideOfRow(r), record: null, seed: null } : sideOfRow(r, cats));
   const you = sideOf(me);
   const W = c.words;
   const row = (id: string | null | undefined) => (id ? (g.table.find((r) => r.playerId === id) ?? null) : null);
@@ -108,7 +153,7 @@ export function thisWeek(g: GameView, c: WeekContext): WeekCard | null {
   const solo = g.players <= 1 || g.solo === "practice";
   // A game of questions is on its sheet's episode (a one-week game plays that week, not the show's next: BACKLOG 382).
   const nextEp = g.lineup?.episode ?? g.pick?.episode ?? g.sheet?.episode ?? c.next?.number ?? null;
-  const when = c.underWay ?? (c.next && c.next.number === nextEp && c.next.when ? `${c.sport ? "First kickoff" : "Airs"} ${c.next.when}` : null);
+  const when = c.underWay ?? (c.next && c.next.number === nextEp && c.next.when ? `${c.sport ? "First game" : "Airs"} ${c.next.when}` : null);
   // Round e3n: a sport's last round is the championship; a show's, the final.
   const FINAL = c.sport ? "The championship" : "The final";
   const due = !!c.move?.due;
@@ -230,16 +275,23 @@ export function thisWeek(g: GameView, c: WeekContext): WeekCard | null {
         episode: null,
       };
     }
-    const lock = c.locked && next && c.locked.episode === next.episode ? c.locked : null;
-    const theirsBefore = next?.opponent ? "hidden" : null;
+    // Both lineups as they stand (`open`: before the lock, the game showing starters once set), or as they locked.
+    const both = c.locked && next && c.locked.episode === next.episode ? c.locked : null;
+    const lock = both && !both.open ? both : null;
+    const theirsBefore = both?.open ? both.theirs : next?.opponent ? "hidden" : null;
     const mine = lock ? lock.mine : g.lineup && g.lineup.episode === next?.episode ? g.lineup.starters : null;
     let state: string;
     let tone: WeekTone;
+    // Lane 6 part 8: the week being played and counted for you (never in a held copy: weekLive is null there).
+    const live = !behind && g.weekLive && next && g.weekLive.episode === next.episode ? g.weekLive : null;
     if (behind) {
       const w = waitingEp as number;
       const more = latest > w && !early ? `${epName(W, w, "tag")} ${latest === w + 1 ? "and" : "to"} ${latest} are` : `${epName(W, w, "tag")}'s ${early ? "early results are" : "results are"}`;
       state = `You're up to ${epName(W, w - 1, "tag")}. ${more} waiting for you.`;
       tone = early ? "early" : "behind";
+    } else if (live) {
+      state = liveWords(g, live, them?.name ?? null);
+      tone = "live";
     } else if (c.move && c.move.kind !== "lineup" && c.move.kind !== "pick") {
       state = "";
       tone = due ? "due" : "waiting";
@@ -259,18 +311,28 @@ export function thisWeek(g: GameView, c: WeekContext): WeekCard | null {
       state = `${g.lineup.starters.length - byes.length} of ${g.lineup.slots} play · ${byes.join(" and ")} ${byes.length === 1 ? "is" : "are"} on a bye`;
       tone = "due";
     } else if (g.lineup?.set) {
-      state = opp ? `You're set · ${them?.name}'s ${c.sport ? "starters show as each game kicks off" : "shows when it locks"}` : "You're set";
+      state = opp && !both?.open ? `You're set · ${them?.name}'s ${c.sport ? "starters show as each game kicks off" : "shows when it locks"}` : "You're set";
       tone = "set";
     } else {
       state = "";
       tone = "plain";
+    }
+    // Lane 6 part 8: a week under way but held for you (its scores hidden, or your own pace): that it's under way and how many of
+    // yours are still to play (kickoffs, no spoiler); the page puts the week's Show under it.
+    const begun = !behind && !live && c.sport && g.weekBegun && next && g.weekBegun.episode === next.episode && g.lineup?.episode === next.episode && g.lineup.games ? g.lineup : null;
+    if (begun && tone === "set") {
+      const toPlay = begun.starters.filter((id) => !begun.games![id]?.locked).length;
+      // Lane 6 part 9 (the part 8 cold read: "scores hidden" beside last week's shown score): which week's.
+      const held = `${epName(W, next!.episode, "short")}'s scores hidden`;
+      state = toPlay ? `Under way · ${toPlay} of your ${begun.starters.length} still to play · ${held}` : `Under way · ${held}`;
     }
     // The championship: what decides it, said once (Round e3n).
     if (roundName === FINAL && c.sport && !behind) state = state ? `Most points wins the title · ${state}` : "Most points wins the title";
     // Last week's opponent hasn't watched it yet (own pace): you may see your result; say they haven't.
     const lastOpp = m.last ? row(m.last.opponent) : null;
     const lastBehind = !behind && lastOpp && m.last && g.pace?.others.some((o) => o.name === lastOpp.name && o.week !== null && o.week <= m.last!.episode);
-    if (lastBehind && last) last.line += c.sport ? ` · ${first(lastOpp!.name)} hasn't caught up yet` : ` · ${first(lastOpp!.name)} hasn't watched it yet`;
+    // A sport's says nothing: it changes nothing for you (the main session, lane 6 part 3: "cryptic for grandma").
+    if (lastBehind && last && !c.sport) last.line += ` · ${first(lastOpp!.name)} hasn't watched it yet`;
     return {
       kind: "matchup",
       label,
@@ -279,9 +341,10 @@ export function thisWeek(g: GameView, c: WeekContext): WeekCard | null {
       stand: next?.stand ?? null,
       state,
       tone,
-      score: null,
+      score: live ? { you: fmt(live.you), them: live.them === null ? "–" : fmt(live.them), early: true } : null,
       mine,
       theirs: lock ? (lock.theirs ?? null) : theirsBefore,
+      ...(both?.open && both.hidden ? { theirsHidden: both.hidden } : {}),
       last: behind ? null : last,
       champion: null,
       episode: next?.episode ?? null,
@@ -312,6 +375,8 @@ export function thisWeek(g: GameView, c: WeekContext): WeekCard | null {
   // The gap in what the game ranks by: weeks won, or points.
   const count = (r: TableRow) => (g.weeksWon ? (g.weeksWon[r.playerId] ?? 0) : r.total);
   const gap = above && g.plays.kind !== "result" ? count(above) - count(me) : null;
+  // In front by how much, to whom (the check: a bare "in front" had no distance).
+  const below = me.place === 1 && g.plays.kind !== "result" ? ([...g.table].filter((r) => !r.you && count(r) < count(me)).sort((a, b) => count(b) - count(a))[0] ?? null) : null;
   const gapWords = (n: number) => (g.weeksWon ? `${fmt(n)} ${n === 1 ? "week" : "weeks"}` : fmt(n));
   const place = me.rank.startsWith("T") ? `Tied ${ordinal(Number(me.rank.slice(1)))}` : ordinal(me.place);
   return {
@@ -326,7 +391,7 @@ export function thisWeek(g: GameView, c: WeekContext): WeekCard | null {
     state:
       g.from === null || (g.through < g.from && !(g.early != null && g.early >= g.from))
         ? `${g.players} playing · nothing counted yet`
-        : g.twists?.outAfter != null ? `${place} of ${g.players} · ${total} · out` : `${place} of ${g.players} · ${total}${g.early != null ? " so far" : ""}${gap && gap > 0 ? ` · ${gapWords(gap)} behind ${first(above!.name)}` : me.place === 1 && !me.rank.startsWith("T") ? " · in front" : ""}`,
+        : g.twists?.outAfter != null ? `${place} of ${g.players} · ${total} · out` : `${place} of ${g.players} · ${total}${g.early != null ? " so far" : ""}${gap && gap > 0 ? ` · ${gapWords(gap)} behind ${first(above!.name)}` : me.place === 1 && !me.rank.startsWith("T") ? (below ? ` · ${gapWords(count(me) - count(below))} ahead of ${first(below.name)}` : " · in front") : ""}`,
     tone: g.over ? "over" : due ? "due" : behind ? "behind" : "plain",
     score: null,
     mine: g.lineup?.starters ?? null,
@@ -339,8 +404,17 @@ export function thisWeek(g: GameView, c: WeekContext): WeekCard | null {
 
 function lastLine(g: GameView, l: NonNullable<NonNullable<GameView["matchups"]>["last"]>, W: WeekContext["words"]): WeekCard["last"] {
   const opp = g.table.find((r) => r.playerId === l.opponent);
-  const who = opp ? first(opp.name) : l.stand === "median" ? "the middle score" : "a bye";
+  const who = opp ? first(opp.name) : l.stand === "median" ? (g.categories ? "the others' middle" : "the middle score") : "a bye";
   if (l.result === null) return { episode: l.episode, line: `${epName(W, l.episode, "tag")} · Counted for nobody · records unchanged`, result: "quiet" };
+  // Lane 6 part 7 (the part 6 cold read's first miss: "Beat Fan" beside Fan's held week): at their own pace an opponent who hasn't
+  // played the week yet can still change that lineup, so it's a lead, not a result, and never the win's colour.
+  if (opp?.toPlay?.includes(l.episode)) {
+    const lead = l.result === "win" ? `Ahead of ${who}` : l.result === "loss" ? `Behind ${who}` : `Level with ${who}`;
+    return { episode: l.episode, line: `${epName(W, l.episode, "tag")} · ${lead} · ${scoreWords(l.points ?? 0, l.against)}`, result: "quiet", open: who };
+  }
   const verb = l.result === "win" ? `Beat ${who}` : l.result === "loss" ? `Lost to ${who}` : `Tied ${who}`;
+  // A categories game's plate says the verdict alone: the categories card under it opens on the same week and says how many ("You
+  // took 8 of 9 against Cy" over its strip), so the plate's "8 of 9 categories" said it twice (lane 6 part 12's check, P1).
+  if (g.categories) return { episode: l.episode, line: `${epName(W, l.episode, "tag")} · ${verb}`, result: l.result };
   return { episode: l.episode, line: `${epName(W, l.episode, "tag")} · ${verb} · ${scoreWords(l.points ?? 0, l.against)}`, result: l.result };
 }

@@ -1264,6 +1264,8 @@ export function summaryOf(g: GameQuestions, finale: boolean, skip: Set<string> =
   const weekOf = open.flatMap((q) => q.games ?? []).filter((x) => !x.called);
   const starts = weekOf.map((x) => (x.startsAt ? Date.parse(x.startsAt) : NaN)).filter(Number.isFinite);
   const toCome = weekOf.filter((x) => !x.started && x.startsAt).map((x) => Date.parse(x.startsAt!));
+  const mineOf = (q: QuestionView) => (q.mine && typeof q.mine === "object" && !Array.isArray(q.mine) ? (q.mine as Record<string, unknown>) : {});
+  const unpicked = open.flatMap((q) => (q.each === "game" ? (q.games ?? []).filter((x) => !x.called && !x.started && x.startsAt && !hasPick(mineOf(q)[x.id])).map((x) => Date.parse(x.startsAt!)) : []));
   return {
     episode: g.episode,
     of: open.length,
@@ -1274,7 +1276,7 @@ export function summaryOf(g: GameQuestions, finale: boolean, skip: Set<string> =
     ask: open.length === 1 ? open[0].ask : null,
     points: open.length === 1 ? open[0].points : null,
     called: open.length === 1 && typeof open[0].mine === "string" ? (g.cast.find((c) => c.id === open[0].mine)?.name ?? null) : null,
-    ...(starts.length ? { games: { first: new Date(Math.min(...starts)).toISOString(), last: new Date(Math.max(...starts)).toISOString(), next: toCome.length ? new Date(Math.min(...toCome)).toISOString() : null } } : {}),
+    ...(starts.length ? { games: { first: new Date(Math.min(...starts)).toISOString(), last: new Date(Math.max(...starts)).toISOString(), next: toCome.length ? new Date(Math.min(...toCome)).toISOString() : null, due: unpicked.length ? new Date(Math.min(...unpicked)).toISOString() : null } } : {}),
     ...(picks ? { picks } : {}),
   };
 }
@@ -1381,8 +1383,8 @@ export async function sheetMoves<G extends SheetGame>(user: SessionUser, games: 
       leagueName: g.name,
       ...(m.episode !== null ? { episode: m.episode } : {}),
       // A week's picks: the next game's kickoff (its pick locks then), not the week's last (the hub said "Locks Wed" an hour before
-      // Sunday's first game: the design check, 2026-12-06).
-      ...(m.picks && m.games?.next ? { deadline: m.games.next, nextLock: true } : { deadline: m.closesAt }),
+      // Sunday's first game: the design check, 2026-12-06); of those, the first you haven't picked (lane 6 part 11).
+      ...(m.picks && m.games?.next ? { deadline: m.games.due ?? m.games.next, nextLock: true } : { deadline: m.closesAt }),
       who: "you" as const,
     });
   }
