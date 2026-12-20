@@ -148,7 +148,7 @@ export function RulebookPage({ id }: { id: string }) {
               {page.made.line}
               {page.made.couches.length ? ` (${page.made.couches.join(", ")})` : ""}. Every couch on the season plays by it. Take it over and it&apos;s the desk&apos;s: How it works stops calling it new. Whoever made it stays its first maker.
             </small>
-            <Btn data-take-over tone="must" wide className="mt-2.5 h-11 text-[15px]" onClick={() => post({ action: "takeOver" }, "Taken over: it's the desk's now")}>
+            <Btn data-take-over tone="must" wide className="mt-2.5 h-11" onClick={() => post({ action: "takeOver" }, "Taken over: it's the desk's now")}>
               Take it over
             </Btn>
           </div>
@@ -311,10 +311,10 @@ export function RulebookPage({ id }: { id: string }) {
               </small>
               <p className="mt-1 text-[13px] leading-snug text-muted-foreground">Add it with an edit above (The show changed from Episode {n.episode}), or Check for changes; then mark it.</p>
               <div className="mt-2 flex gap-2">
-                <Btn data-notice-added className="h-10 flex-1 text-[14px]" onClick={() => post({ action: "notice", notice: n.id, status: "added" }, "Marked added")}>
+                <Btn data-notice-added className="h-10 flex-1" onClick={() => post({ action: "notice", notice: n.id, status: "added" }, "Marked added")}>
                   It&apos;s in now
                 </Btn>
-                <Btn data-notice-not-new className="h-10 flex-1 text-[14px]" onClick={() => post({ action: "notice", notice: n.id, status: "not_new" }, "Put away: not new")}>
+                <Btn data-notice-not-new className="h-10 flex-1" onClick={() => post({ action: "notice", notice: n.id, status: "not_new" }, "Put away: not new")}>
                   Not new
                 </Btn>
               </div>
@@ -331,10 +331,10 @@ export function RulebookPage({ id }: { id: string }) {
                 {s.who} · {s.about} · {airTime(Date.parse(s.at))}
               </small>
               <div className="mt-2 flex gap-2">
-                <Btn data-suggestion-done className="h-10 flex-1 text-[14px]" onClick={() => post({ action: "suggestion", suggestion: s.id, status: "done" }, "Marked fixed")}>
+                <Btn data-suggestion-done className="h-10 flex-1" onClick={() => post({ action: "suggestion", suggestion: s.id, status: "done" }, "Marked fixed")}>
                   Fixed it
                 </Btn>
-                <Btn className="h-10 flex-1 text-[14px]" onClick={() => post({ action: "suggestion", suggestion: s.id, status: "dismissed" }, "Dismissed")}>
+                <Btn className="h-10 flex-1" onClick={() => post({ action: "suggestion", suggestion: s.id, status: "dismissed" }, "Dismissed")}>
                   Dismiss
                 </Btn>
               </div>

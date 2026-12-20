@@ -50,10 +50,10 @@ export function ShowChangeCard({ seasonId, couchId, episode, seasonName }: { sea
           <Body c={c} episode={episode} seasonName={seasonName} />
           {c.status === "open" && (
             <div className="mt-2.5 flex gap-2">
-              <Btn data-show-change-new className="h-11 flex-1 text-[15px]" disabled={busy} aria-pressed={c.yours === true} onClick={() => answer(true)}>
+              <Btn data-show-change-new className="h-11 flex-1" disabled={busy} aria-pressed={c.yours === true} onClick={() => answer(true)}>
                 It&apos;s new
               </Btn>
-              <Btn data-show-change-not className="h-11 flex-1 text-[15px]" disabled={busy} aria-pressed={c.yours === false} onClick={() => answer(false)}>
+              <Btn data-show-change-not className="h-11 flex-1" disabled={busy} aria-pressed={c.yours === false} onClick={() => answer(false)}>
                 Not new
               </Btn>
             </div>

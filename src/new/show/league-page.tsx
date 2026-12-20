@@ -177,7 +177,7 @@ export function LeaguePage(p: LeagueProps) {
               data-league-tab-button={t.key}
               onClick={() => setTab(t.key)}
               // 36px drawn, a 44px target (the 4px above and below are the strip's own padding: piece 6's critique).
-              className={`nd-press type-caption relative h-9 flex-auto whitespace-nowrap rounded-[2px] px-2.5 text-[16px] font-black italic before:absolute before:-inset-y-1 before:inset-x-0 before:content-[''] ${t.key === on ? "bg-foreground/[0.14] text-foreground shadow-[inset_0_2px_0_var(--foreground)]" : "text-muted-foreground"}`}
+              className={`nd-press type-tab relative h-9 flex-auto whitespace-nowrap rounded-[2px] px-2.5 before:absolute before:-inset-y-1 before:inset-x-0 before:content-[''] ${t.key === on ? "bg-foreground/[0.14] text-foreground shadow-[inset_0_2px_0_var(--foreground)]" : "text-muted-foreground"}`}
             >
               {t.label}
               {/* Only while another tab is open: on its own tab the move's panel holds the yellow (piece 6: one yellow a screen). */}

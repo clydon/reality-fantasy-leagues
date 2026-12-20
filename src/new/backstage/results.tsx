@@ -452,7 +452,7 @@ function FullCard({
             </small>
           </span>
           {f.undoable && (
-            <Btn data-undo={f.batch} className="h-10 px-3 text-[14px]" onClick={() => onUndo(f.batch)}>
+            <Btn data-undo={f.batch} className="h-10 px-3" onClick={() => onUndo(f.batch)}>
               Undo
             </Btn>
           )}

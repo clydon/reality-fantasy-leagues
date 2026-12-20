@@ -78,8 +78,8 @@ export function PlayPlate({ title, line, onClick, disabled, data, caps = false }
       onClick={onClick}
       className="nd-press mt-3.5 flex min-h-16 w-full flex-col items-start justify-center gap-1 rounded-[4px] bg-chyron px-3.5 py-2.5 text-left text-chyron-foreground disabled:opacity-60"
     >
-      <span className={caps ? "type-caption text-[20px] leading-tight" : "text-[17px] font-bold leading-tight"}>{title}</span>
-      <span className="text-[13px] font-semibold">{line}</span>
+      <span className={caps ? "type-caption text-[20px] leading-tight" : "type-head"}>{title}</span>
+      <span className="type-sub font-semibold leading-[inherit]">{line}</span>
     </button>
   );
 }

@@ -50,7 +50,7 @@ export function CouchMomentsCard({ seasonId, couchId, episode }: { seasonId: str
               </small>
             )}
           </span>
-          <Btn data-couch-answer={m.id} className="h-10 flex-none px-3 text-[14px]" onClick={() => setAnswering(m)}>
+          <Btn data-couch-answer={m.id} className="h-10 flex-none px-3" onClick={() => setAnswering(m)}>
             {m.yours ? "Change" : "Answer"}
           </Btn>
         </div>

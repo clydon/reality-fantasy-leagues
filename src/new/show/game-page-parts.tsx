@@ -37,7 +37,7 @@ export function TopBar({ onBack, show, game, onMenu, onManage }: { onBack: () =>
       </button>
       <span className="min-w-0 text-center" data-game-name>
         {game && <small className="block truncate text-[11px] font-semibold uppercase tracking-[0.06em] text-foreground/70">{show}</small>}
-        {(game ?? show) && <b className="type-caption block truncate text-[20px] leading-[1.05]">{game ?? show}</b>}
+        {(game ?? show) && <b className="type-bar-title block truncate leading-[1.05]">{game ?? show}</b>}
       </span>
       {onMenu ? (
         <span className="flex items-center">
@@ -177,7 +177,7 @@ export function Plate({
       </span>
       <span className={`tag-tuck flex min-w-0 flex-1 flex-col justify-center py-2 pl-[26px] pr-3 ${enter ? "gp-plate-in" : ""}`}>
         <b className="type-head [overflow-wrap:anywhere]">{title}</b>
-        {line && <span className={`mt-[3px] text-[13px] leading-[1.3] ${dim ? "text-muted-foreground" : "text-plate-muted"}`}>{line}</span>}
+        {line && <span className={`type-sub mt-[3px] ${dim ? "text-muted-foreground" : "text-plate-muted"}`}>{line}</span>}
       </span>
       {photo !== undefined && (photo ? <Face src={photo} className="w-11 flex-none self-stretch" /> : null)}
       {right != null && <span className="type-num flex-none self-center pl-1.5 pr-3.5 text-[22px]">{right}</span>}

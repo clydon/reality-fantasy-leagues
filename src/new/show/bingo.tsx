@@ -311,7 +311,7 @@ function FlagSquares({ target, b }: { target: BingoTarget; b: EpisodeBingo }) {
             return (
               <li key={s.key} data-flag-square={s.key} className="flex min-h-[48px] items-center gap-3 border-t border-border py-1.5">
                 <span className="min-w-0 flex-1 text-[14px] leading-snug">{s.label}</span>
-                <Btn className="h-10 px-3 text-[14px]" disabled={busy === s.key} onClick={() => void flag(s.key, !on)} data-flag={on ? "on" : "off"}>
+                <Btn className="h-10 px-3" disabled={busy === s.key} onClick={() => void flag(s.key, !on)} data-flag={on ? "on" : "off"}>
                   {on ? "Flagged · Undo" : "Flag"}
                 </Btn>
               </li>

@@ -194,7 +194,7 @@ export function GameListRow({ g, found, code }: { g: GameRow; found?: boolean; c
       </NavLink>
       {/* A game on a deleted couch comes back with its couch, from Couches › Deleted. */}
       {g.state === "deleted" && !g.deleted?.couch && (
-        <Btn data-game-restore={g.id} className="h-11 flex-none px-3.5 text-[15px]" disabled={busy} onClick={() => void restore(g.id)}>
+        <Btn data-game-restore={g.id} className="h-11 flex-none px-3.5" disabled={busy} onClick={() => void restore(g.id)}>
           Restore
         </Btn>
       )}
@@ -478,7 +478,7 @@ export function GamePage({ id }: { id: string }) {
             </b>
             <Btn
               data-game-copy
-              className="h-11 flex-none gap-1.5 px-3.5 text-[15px]"
+              className="h-11 flex-none gap-1.5 px-3.5"
               onClick={() =>
                 navigator.clipboard
                   ?.writeText(g.code)

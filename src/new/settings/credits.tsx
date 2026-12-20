@@ -52,7 +52,7 @@ export function CreditsSheet({ open, onOpenChange, onReport }: { open: boolean; 
         <section data-credit="rights">
           <b className="block text-[15px] text-foreground">The shows&apos; own</b>
           <p>Shows&apos; art and cast photos belong to their networks and studios. Game Your Show isn&apos;t connected with any of them. Something you want taken down? Tell us and it&apos;s gone.</p>
-          <Btn data-credits-report className="mt-2.5 h-11 text-[15px]" onClick={onReport}>
+          <Btn data-credits-report className="mt-2.5 h-11" onClick={onReport}>
             Ask for something to come down
           </Btn>
         </section>

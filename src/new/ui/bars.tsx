@@ -176,7 +176,7 @@ export function PageHeader({
         <ChevronLeft className="size-5" aria-hidden />
         {back.label}
       </button>
-      <h1 className="type-caption text-[20px]">{title}</h1>
+      <h1 className="type-bar-title">{title}</h1>
       <div className="justify-self-end">{right}</div>
     </header>
   );

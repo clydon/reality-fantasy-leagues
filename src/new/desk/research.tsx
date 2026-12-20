@@ -233,7 +233,7 @@ export function ResearchPage({ id }: { id: string }) {
                       </em>
                     )}
                   </span>
-                  <Btn data-add-missing={`${m.kind}@${m.after}`} className="h-11 px-4 text-[15px]" onClick={() => add(m)}>
+                  <Btn data-add-missing={`${m.kind}@${m.after}`} className="h-11 px-4" onClick={() => add(m)}>
                     Add
                   </Btn>
                 </div>

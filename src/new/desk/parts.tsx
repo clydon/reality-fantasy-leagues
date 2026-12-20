@@ -447,7 +447,7 @@ export function History({ lines, emptyLine = "Nothing yet." }: { lines: DeskLine
           {l.undoable && l.id && (
             <Btn
               data-undo-desk={l.id}
-              className="h-10 px-3 text-[14px]"
+              className="h-10 px-3"
               disabled={busy === l.id}
               onClick={async () => {
                 setBusy(l.id);

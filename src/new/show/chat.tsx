@@ -255,7 +255,7 @@ export function Chat({ seasonId, show }: { seasonId: string; show: ShowData }) {
     <div data-chat className="px-4 pb-4 pt-1">
       {more && (
         <div className="flex justify-center pb-1 pt-3">
-          <Btn data-earlier className="h-10 px-4 text-[14px]" disabled={reading} onClick={earlier}>
+          <Btn data-earlier className="h-10 px-4" disabled={reading} onClick={earlier}>
             {reading ? "Loading…" : "Earlier messages"}
           </Btn>
         </div>
@@ -471,7 +471,7 @@ function Fold({
       </div>
       {/* The safe way first, full width; reading them anyway is a quiet link that says what it risks (the critique's P1). */}
       {reveal && (
-        <Btn wide data-fold-reveal className="mt-2.5 h-11 text-[15px] text-foreground" onClick={() => onReveal(reveal)}>
+        <Btn wide data-fold-reveal className="mt-2.5 h-11 text-foreground" onClick={() => onReveal(reveal)}>
           Reveal {epName(W, reveal, "tag")}
         </Btn>
       )}

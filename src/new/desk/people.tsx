@@ -934,7 +934,7 @@ function DeleteSheet({
               ? `Hand ${them} on first, or ${runCouch ? `${runCouch} comes` : `${them} come`} to your Inbox with nobody running ${them}.`
               : `Hand ${them} on first, or nobody runs ${them}.`}
           </small>
-          <Btn data-delete-hand-on wide className="mt-2.5 h-11 text-[15px]" onClick={() => onHandOn(runs.map((r) => ({ leagueId: r.leagueId, name: r.name, couch: r.couch })))}>
+          <Btn data-delete-hand-on wide className="mt-2.5 h-11" onClick={() => onHandOn(runs.map((r) => ({ leagueId: r.leagueId, name: r.name, couch: r.couch })))}>
             Hand {them} on
           </Btn>
         </div>

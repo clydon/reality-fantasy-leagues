@@ -116,14 +116,14 @@ export function Sheet({
                   <ChevronLeft className="size-5" aria-hidden />
                 </button>
                 <div className="min-w-0 [overflow-wrap:anywhere]">
-                  <Dialog.Title className="type-caption text-[26px]">{title}</Dialog.Title>
-                  {subtitle && <Dialog.Description className="mt-[5px] text-[13px] font-medium text-muted-foreground">{subtitle}</Dialog.Description>}
+                  <Dialog.Title className="type-sheet-title">{title}</Dialog.Title>
+                  {subtitle && <Dialog.Description className="type-sub mt-[5px] font-medium leading-[inherit] text-muted-foreground">{subtitle}</Dialog.Description>}
                 </div>
               </div>
             ) : (
               <div ref={head} className="min-w-0 [overflow-wrap:anywhere]">
-                <Dialog.Title className="type-caption text-[26px]">{title}</Dialog.Title>
-                {subtitle && <Dialog.Description className="mt-[5px] text-[13px] font-medium text-muted-foreground">{subtitle}</Dialog.Description>}
+                <Dialog.Title className="type-sheet-title">{title}</Dialog.Title>
+                {subtitle && <Dialog.Description className="type-sub mt-[5px] font-medium leading-[inherit] text-muted-foreground">{subtitle}</Dialog.Description>}
               </div>
             )}
             <div className="flex flex-none items-center">

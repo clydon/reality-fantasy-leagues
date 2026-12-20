@@ -83,7 +83,7 @@ export function CouchListRow({ c, found }: { c: CouchRow; found?: boolean }) {
         </span>
       </NavLink>
       {c.deleted && (
-        <Btn data-couch-restore={c.id} className="h-11 flex-none px-3.5 text-[15px]" disabled={busy} onClick={() => void restore(c.id)}>
+        <Btn data-couch-restore={c.id} className="h-11 flex-none px-3.5" disabled={busy} onClick={() => void restore(c.id)}>
           Restore
         </Btn>
       )}

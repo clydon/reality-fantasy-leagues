@@ -210,7 +210,7 @@ export function CastPage({ id }: { id: string }) {
                   </small>
                 </span>
                 {g.secretRole ? (
-                  <Btn data-clear-group={g.name} className="h-11 flex-none px-3 text-[14px]" onClick={() => void notGroup(g.name)}>
+                  <Btn data-clear-group={g.name} className="h-11 flex-none px-3" onClick={() => void notGroup(g.name)}>
                     Not a {T.group}
                   </Btn>
                 ) : (

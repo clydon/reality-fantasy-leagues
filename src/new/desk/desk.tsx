@@ -182,7 +182,7 @@ function InboxAddRow({ item, add, tag, tone }: { item: InboxItem; add: NonNullab
       </NavLink>
       <Btn
         data-inbox-add={`${add.seasonId}:${add.kind}`}
-        className="h-11 flex-none px-4 text-[15px]"
+        className="h-11 flex-none px-4"
         disabled={busy}
         onClick={async () => {
           setBusy(true);

@@ -134,7 +134,7 @@ export function ShowListRow({ x, found }: { x: ShowRow; found?: boolean }) {
         </span>
       </NavLink>
       {x.archived && (
-        <Btn data-show-restore={x.id} className="h-11 flex-none px-3.5 text-[15px]" disabled={busy} onClick={() => void restore(x.id)}>
+        <Btn data-show-restore={x.id} className="h-11 flex-none px-3.5" disabled={busy} onClick={() => void restore(x.id)}>
           Restore
         </Btn>
       )}
@@ -349,7 +349,7 @@ export function ShowPage({ id }: { id: string }) {
               <div className="mt-3 flex gap-2">
                 <Btn
                   data-show-fine
-                  className="h-11 flex-1 text-[15px]"
+                  className="h-11 flex-1"
                   onClick={async () => {
                     try {
                       await deskSend(`/shows/${id}`, { action: "reviewed" });
@@ -362,7 +362,7 @@ export function ShowPage({ id }: { id: string }) {
                 >
                   Looks fine
                 </Btn>
-                <Btn data-show-archive className="h-11 flex-1 text-[15px]" onClick={() => void change({ archive: true }).catch(() => {})}>
+                <Btn data-show-archive className="h-11 flex-1" onClick={() => void change({ archive: true }).catch(() => {})}>
                   Archive
                 </Btn>
               </div>

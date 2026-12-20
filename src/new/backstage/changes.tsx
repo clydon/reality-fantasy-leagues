@@ -60,7 +60,7 @@ export function ChangesPage({ seasonId, show }: { seasonId: string; show: ShowDa
                 {l.undone && <small className="block text-[12px] text-foreground/85">Undone by {l.undone.by ?? "someone"} · {airTime(Date.parse(l.undone.at))}</small>}
               </span>
               {l.undoable && (
-                <Btn data-undo={l.batch} className="h-10 flex-none px-3 text-[14px]" onClick={() => undo(l)}>
+                <Btn data-undo={l.batch} className="h-10 flex-none px-3" onClick={() => undo(l)}>
                   Undo
                 </Btn>
               )}

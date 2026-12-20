@@ -316,12 +316,12 @@ function Updates({ seasonId, couchId, ours, done }: { seasonId: string; couchId:
               </small>
               {u.status === "ask" && ours.canChange && (
                 <span className="mt-2 flex gap-2">
-                  <Btn data-update-take className="h-10 flex-1 text-[14px]" onClick={() => setTaking(u)}>
+                  <Btn data-update-take className="h-10 flex-1" onClick={() => setTaking(u)}>
                     Add it
                   </Btn>
                   <Btn
                     data-update-skip
-                    className="h-10 flex-1 text-[14px]"
+                    className="h-10 flex-1"
                     onClick={async () => {
                       try {
                         const r = await ourRules.update(seasonId, couchId, u.id, false);

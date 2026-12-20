@@ -160,7 +160,7 @@ function ProposedCard({ p }: { p: ProposedShape }) {
       </small>
       <small data-proposed-status className="mt-1 block text-[13px] leading-snug">{status}</small>
       {earned && (
-        <Btn data-earn tone="must" wide disabled={busy} className="mt-2.5 h-11 text-[15px]" onClick={earn}>
+        <Btn data-earn tone="must" wide disabled={busy} className="mt-2.5 h-11" onClick={earn}>
           <BookOpen className="size-4" aria-hidden /> Make it a template
         </Btn>
       )}

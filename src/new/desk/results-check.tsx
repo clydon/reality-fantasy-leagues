@@ -428,7 +428,7 @@ export function ResultsCheck({
             )}
           </small>
         </span>
-        <Btn tone={waiting && !corrected ? "ink" : "optional"} data-check-open onClick={() => openSheet(row.fresh)} className="h-11 flex-none px-3.5 text-[14px]">
+        <Btn tone={waiting && !corrected ? "ink" : "optional"} data-check-open onClick={() => openSheet(row.fresh)} className="h-11 flex-none px-3.5">
           {row.act}
         </Btn>
       </div>}
@@ -813,11 +813,11 @@ function AiPanel({
           ) : (
             <>
               {ai.can && !waiting && (
-                <Btn data-check-ask-ai onClick={onAsk} className="h-11 flex-1 bg-card px-3 text-[14px]">
+                <Btn data-check-ask-ai onClick={onAsk} className="h-11 flex-1 bg-card px-3">
                   {failed ? "Try our bot again" : one ? "Our bot, once more" : "Ask our bot"}
                 </Btn>
               )}
-              <Btn data-check-ask-yourself onClick={onYourself} className="h-11 flex-1 bg-card px-3 text-[14px]">
+              <Btn data-check-ask-yourself onClick={onYourself} className="h-11 flex-1 bg-card px-3">
                 {waiting ? "Ask again" : "Ask ChatGPT yourself"}
               </Btn>
             </>

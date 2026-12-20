@@ -162,12 +162,12 @@ export function Corrections({ seasonId, couchId, corrections }: { seasonId: stri
                       <b>House ruling{c.ruling.by ? ` (${c.ruling.by})` : ""}</b> {c.change === "added" ? "It doesn't count in your games." : "The old result still counts in your games."} Your players see this ruling on Episode {c.episode}.
                     </span>
                   </p>
-                  <Btn data-drop-ruling className="mt-2.5 h-10 px-3 text-[14px]" onClick={() => drop(c)}>
+                  <Btn data-drop-ruling className="mt-2.5 h-10 px-3" onClick={() => drop(c)}>
                     Drop the ruling
                   </Btn>
                 </>
               ) : c.keepable === false ? null : (
-                <Btn data-keep-old className="mt-2.5 h-10 px-3 text-[14px]" onClick={() => setKeeping(c)}>
+                <Btn data-keep-old className="mt-2.5 h-10 px-3" onClick={() => setKeeping(c)}>
                   {c.change === "added" ? "Don't count it in our games" : "Keep our old result"}
                 </Btn>
               )}

@@ -931,7 +931,7 @@ function OpenWeek({ seasonId, show, week }: { seasonId: string; show: ShowData; 
                       going ? (
                         <span className="type-label w-[88px] flex-none text-center text-muted-foreground">Going</span>
                       ) : !out && left > 0 ? (
-                        <Btn data-swap={f.name} className="h-10 min-w-[88px] flex-none px-3 text-[14px]" onClick={() => setPicking(f.id)}>
+                        <Btn data-swap={f.name} className="h-10 min-w-[88px] flex-none px-3" onClick={() => setPicking(f.id)}>
                           Drop
                         </Btn>
                       ) : (
@@ -1457,7 +1457,7 @@ function FreeAgencySheet({ open, onOpenChange, week, pick = null }: { open: bool
                     </small>
                   </span>
                   {can && (
-                    <Btn data-fa-add={f.name} className="h-10 px-3 text-[14px]" onClick={() => setAdd(f)}>
+                    <Btn data-fa-add={f.name} className="h-10 px-3" onClick={() => setAdd(f)}>
                       Add
                     </Btn>
                   )}

@@ -21,12 +21,21 @@
   --text-body: 16px;
 }
 
+/* The two layers' faces (DESIGN.md, Typography: the broadcast layer names and frames, the reading layer says). One line each changes
+   a layer's face everywhere: --font-display for the condensed caps (titles, section heads, tabs, kickers, tags, numbers), --font-body
+   for everything read (card titles, subtitles, rows, buttons, body; the page's default face). Both Archivo today (next/font's
+   --font-archivo, set on <html>). Plain custom properties, so the roles below and the theme's font-sans read them at run time. */
+:root {
+  --font-display: var(--font-archivo);
+  --font-body: var(--font-archivo);
+}
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-archivo);
+  --font-sans: var(--font-body);
   --font-mono: var(--font-plex-mono);
-  --font-heading: var(--font-archivo);
+  --font-heading: var(--font-display);
   /* The caption-plate vocabulary (Lower Third's, kept by Prime Time). Chyron is the "this is happening
      now" accent (alerts, your turn, the current tab); plate is the caption bar names and moments sit on
      (white on Studio, a lifted surface on Night); live is the elimination red. chyron-line is the chyron as
@@ -307,7 +316,16 @@
   background: repeating-linear-gradient(135deg, var(--secondary) 0 6px, var(--card) 6px 12px);
 }
 
+/* ---- Type roles: one class per role, carrying its whole look (DESIGN.md, Typography; docs/design-round/named-styles-inventory.md).
+   Change a role here and every place set with it follows: a title's face is its font-family line (or --font-display above, for every
+   cap at once), a subtitle's size its font-size line. A utility written beside a role wins over it (a role sets several properties,
+   so Tailwind emits it before the single-property utilities): a size beside a role is that place's own, listed in the inventory for
+   the scale's decision (docs/PLAN-design-system.md, step 2). The sizes here are today's dominant ones, so nothing moved. The roles
+   set no colour: a muted line takes the surface's muted colour beside it.
+
+   The broadcast layer: condensed caps, on a picture or the ground. A name, a tag or a mark on a fill (sized where it's set): */
 @utility type-caption {
+  font-family: var(--font-display);
   font-stretch: 62%;
   font-weight: 800;
   text-transform: uppercase;
@@ -317,6 +335,7 @@
 /* Type roles (DESIGN.md, Typography; docs/design-round/type-shape.md): the broadcast layer (on a picture or the ground) is condensed
    caps; the reading layer (inside a card, a sheet or a row) is normal width, and a sentence is never caps. A card's title: */
 @utility type-head {
+  font-family: var(--font-body);
   font-size: 17px;
   font-weight: 700;
   line-height: 1.25;
@@ -324,6 +343,7 @@
 /* A group's name inside a card ("Starting", "Bench", "Standings after Episode 5"): the reading layer's small caps; the caller sets the
    colour (muted). */
 @utility type-label {
+  font-family: var(--font-body);
   font-size: 12px;
   font-weight: 800;
   text-transform: uppercase;
@@ -332,12 +352,101 @@
 }
 /* A kicker over a display line (the title card's, a reveal slide's): the broadcast layer's small caps. */
 @utility type-kicker {
+  font-family: var(--font-display);
   font-stretch: 62%;
   font-weight: 800;
   font-size: 11px;
   text-transform: uppercase;
   letter-spacing: 0.08em;
   line-height: 1;
+}
+/* A page's title on its art (a game's name over the show's: show/game-title.tsx): the caps' italic black, wrapped, never cut off. Its
+   size steps down by measured lines (ui/title-card.ts: 48, 40, 34) and is set on the element; 48 here is the first step. */
+@utility type-title {
+  font-family: var(--font-display);
+  font-size: 48px;
+  font-stretch: 62%;
+  font-weight: 900;
+  font-style: italic;
+  text-transform: uppercase;
+  letter-spacing: 0.01em;
+  word-spacing: 0.14em;
+  line-height: 0.86;
+}
+/* A sheet's title (ui/sheet.tsx). */
+@utility type-sheet-title {
+  font-family: var(--font-display);
+  font-size: 26px;
+  font-stretch: 62%;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.01em;
+  line-height: 1;
+}
+/* A top bar's title (ui/bars.tsx PageHeader; the game page's bar). */
+@utility type-bar-title {
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-stretch: 62%;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.01em;
+  line-height: 1;
+}
+/* A section's head on the ground ("Your shows", "Stats": ui/parts.tsx SectionHead): italic black on a page; in a sheet (portalled
+   outside the page's .nd) it has been upright 800, kept as it is until the scale's decision. */
+@utility type-section {
+  font-family: var(--font-display);
+  font-size: 24px;
+  font-stretch: 62%;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.01em;
+  line-height: 1;
+  .nd &:is(h2) {
+    font-style: italic;
+    font-weight: 900;
+  }
+}
+/* A page's tab (the game page's tab strip: show/league-page.tsx). */
+@utility type-tab {
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-stretch: 62%;
+  font-weight: 900;
+  font-style: italic;
+  text-transform: uppercase;
+  letter-spacing: 0.01em;
+  line-height: 1;
+}
+/* The reading layer: normal width, sentence case, inside a card, a sheet's list or a row. (type-head and type-label are above.)
+   A subtitle: the line under a title (a plate's or a card's line, "Start 3 each episode · most points wins"; a sheet's). */
+@utility type-sub {
+  font-family: var(--font-body);
+  font-size: 13px;
+  line-height: 1.3;
+}
+/* A row's name (ui/parts.tsx RowBody). */
+@utility type-row {
+  font-family: var(--font-body);
+  font-size: 15px;
+  font-weight: 600;
+}
+/* The small muted line: a row's second line, a stat's label, a note (the caller sets the muted colour). */
+@utility type-small {
+  font-family: var(--font-body);
+  font-size: 13px;
+}
+/* Body text: a sentence or a paragraph. */
+@utility type-body {
+  font-family: var(--font-body);
+  font-size: 16px;
+}
+/* A button's label (ui/parts.tsx Btn): bold sentence case, the fill says button. */
+@utility type-button {
+  font-family: var(--font-body);
+  font-size: 15px;
+  font-weight: 700;
 }
 /* The caption tag's angled end, and the piece that tucks under it (caption-plate.tsx, the alert
    strip, the sidebar's league plate, the tour host, the front door's show roll). The slant is a
@@ -362,6 +471,7 @@
 }
 /* Scores and ranks: condensed, tabular, so columns of numbers line up; italic, as a broadcast package sets its figures (Prime Time). */
 @utility type-num {
+  font-family: var(--font-display);
   font-stretch: 62%;
   font-weight: 800;
   font-style: italic;
@@ -371,6 +481,7 @@
 /* The score bug's numerals (Prime Time): Archivo's wide italic black, for the one big number a screen leads with (a score, a kickoff, a
    total). Never in a column or a grid's square: type-num is for those. */
 @utility type-score {
+  font-family: var(--font-display);
   font-stretch: 125%;
   font-weight: 900;
   font-style: italic;

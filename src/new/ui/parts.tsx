@@ -25,7 +25,7 @@ const BTN = {
 };
 
 const btnClass = (tone: keyof typeof BTN, wide?: boolean) =>
-  `nd-press flex h-[52px] items-center justify-center gap-2 rounded-[3px] px-4 text-center text-[15px] font-bold hover:brightness-110 ${BTN[tone]} ${wide ? "w-full" : ""}`;
+  `nd-press flex h-[52px] items-center justify-center gap-2 rounded-[3px] px-4 text-center type-button hover:brightness-110 ${BTN[tone]} ${wide ? "w-full" : ""}`;
 
 export function Btn({ tone = "optional", wide, className = "", ...props }: ComponentProps<"button"> & { tone?: keyof typeof BTN; wide?: boolean }) {
   return (
@@ -46,7 +46,7 @@ export function BtnLink({ tone = "optional", wide, className = "", ...props }: C
 export function SectionHead({ title, aside, flush, className = "" }: { title: ReactNode; aside?: ReactNode; flush?: boolean; className?: string }) {
   return (
     <div className={`mb-3 flex items-baseline justify-between gap-3 ${flush ? "" : "px-4"} ${className}`}>
-      <h2 className="type-caption text-[24px]">{title}</h2>
+      <h2 className="type-section">{title}</h2>
       {aside && <span className="text-[13px] text-muted-foreground">{aside}</span>}
     </div>
   );
@@ -63,8 +63,8 @@ function RowBody({ icon: Icon, iconClass = "bg-secondary", title, detail, end, d
         </span>
       )}
       <span className="min-w-0 flex-1">
-        <b className="block text-[15px] font-semibold">{title}</b>
-        {detail && <small className="mt-0.5 block text-[13px] text-muted-foreground">{detail}</small>}
+        <b className="type-row block">{title}</b>
+        {detail && <small className="type-small mt-0.5 block text-muted-foreground">{detail}</small>}
       </span>
       {end}
       {dot && <i className="size-2.5 flex-none rounded-full bg-chyron-line" aria-label="Needs you" />}

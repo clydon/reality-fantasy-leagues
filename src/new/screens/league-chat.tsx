@@ -273,7 +273,7 @@ export function LeagueChat({ league, name, lnow }: { league: string; name: strin
       )}
       {more && (
         <div className="flex justify-center pb-1 pt-3">
-          <Btn data-earlier className="h-11 px-4 text-[14px]" disabled={reading} onClick={earlier}>
+          <Btn data-earlier className="h-11 px-4" disabled={reading} onClick={earlier}>
             {reading ? "Loading…" : "Earlier messages"}
           </Btn>
         </div>

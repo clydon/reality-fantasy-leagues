@@ -206,7 +206,7 @@ export function SeatSheet({ seat, open, onClose, onHandOn }: { seat: DeskSeat | 
                   <p>
                     {u} runs {seat.game} alone. Hand it on first, so the game always has a Commissioner.
                   </p>
-                  <Btn data-seat-hand-on wide className="mt-2.5 h-11 text-[15px]" onClick={() => onHandOn(seat)}>
+                  <Btn data-seat-hand-on wide className="mt-2.5 h-11" onClick={() => onHandOn(seat)}>
                     Hand it on
                   </Btn>
                 </>
@@ -746,7 +746,7 @@ export function GameSeatsSection({ g, seats }: { g: SeatsGame; seats: GameSeats 
                 </span>
               </button>
               {!seats.noLink && (
-                <Btn data-seat-link={e.name} className="h-11 flex-none px-3.5 text-[15px]" onClick={() => setOpen({ kind: "empty", e, first: "link" })}>
+                <Btn data-seat-link={e.name} className="h-11 flex-none px-3.5" onClick={() => setOpen({ kind: "empty", e, first: "link" })}>
                   Link
                 </Btn>
               )}
