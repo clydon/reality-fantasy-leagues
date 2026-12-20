@@ -4031,3 +4031,28 @@ https://claude.ai/artifact/662LDUbHeSgx5RA4EgbnwR.
 6. **Hide names:** Settings › Watch along, "Hide names in Reddit comments", "Cast and players · tap one to see it", off by default
    (migration 0486, renumbered from 0485: faces took 0485). The cast comes with the thread's read (names only, everyone the season had: nothing says who's still in); a
    sport's players by surname. An everyday word as a name only with a capital; one letter off for names of five letters or more.
+
+## 2026-12-20 · Release 1's unit tests: the 21 failures, each intended (release prep, step 1)
+
+On `release-prep` (from `redesign` at f651d90e); the table is docs/design-round/release1-tests.md. Decided in the session loop, the
+user's to overturn:
+
+1. **The lanes' read moves are kept and recorded:** head to head's schedule (b8635515, 216 reads) and a pool's streak by nights
+   (702bf05a, 38 reads) go into tests/fixtures/scoring-shapes.json with the header naming them; every other read equals origin/master's
+   engine, and no production league's totals move (prod-2026-12-20, 78 leagues). The schedule gets a unit case of its own
+   (tests/matchups.test.js "your schedule"), since the record was its only check.
+2. **The bench's two pool replays take the lanes' reads:** a streak by nights (702bf05a) and a night's lives on its row (721b2648).
+3. **The pieces check sets aside a page's main block** (`page.main === "stages"`, modules.ts leadOf) as it already set aside a spec's
+   own `by`: "stages" is a main block's name as well as a league type's. modules.ts stays as it is (reading `page.stages` instead
+   would change leadOf's input, and its own caller doesn't carry it).
+4. **Tests and scripts that load season-decisions.ts name `@db`:** push-events.ts reads hub-standing.ts since lane 2 part 3
+   (4def03dc), which reaches db/. The import stays; the three test files and two dev checks were the only loaders without it.
+5. **The scoring shapes' `--ref` exports src/lib/sports too** where the ref has it (game-view.ts reads two sports views from there).
+6. **The merge with redesign-sports waits for the main session** (the session loop refuses a merge). Worked out without making it:
+   two one-hunk UI conflicts (keep both), one test of the sports lane's to change for rule 2 (the patch is in release1-tests.md), the
+   record holding and no totals moving.
+7. **Left to the user:** a night with one right and one wrong pick still counts toward a pool's best run (right picks first).
+
+Checks: the full suite 3,283 tests, 0 fail (9 skipped, no .env.local); tsc clean but for Next's generated route types, which this
+folder never generates; compare-totals on prod-2026-12-20, no league moves (this branch and the would-be merge). No long checks: no
+engine code changed.
