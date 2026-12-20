@@ -3281,3 +3281,26 @@ From [l1-views-shape.md](l1-views-shape.md) §3 to §6; decided in the session l
   ends the read moves to the next week, so a played week has no tick. Freezing needs a kept copy per week at its first kickoff (a
   table and the hourly job): BACKLOG 590's part 8 note.
 - Left: BACKLOG 590's part 8 note. Rests on: the three check docs; the story https://claude.ai/artifact/RjLNbYtcZgDMaAXcfdPM5V.
+
+## 2026-12-20 · Lane 6 (sports), part 9: each starter's points on the page, clinched said, a week's Show names the week
+- Decided by: the main session's two calls (2026-12-20, relayed to the lane) and one check (Impeccable 30/40, PFD 77/100, a cold
+  read with 21 misses: l6-p9-critique.md, -pfd-eval.md, -cold-read.md) and one batch. The type pass still waits on the merge.
+- The main session's calls: (1) a week's Show covers that week's games that kick off after the tap ("show me this week"); a single
+  game's Show covers only that game. Built as game-view.ts weekBegunOf `later` (the week's games still to kick off), remembered
+  with the Show (sports_shown, never locked in ahead: the lock-in goes with a begun game), so guard.ts shownBegun counts them as
+  they begin; the button "Show Wk 10", the ask "Show all of Wk 10?" / "Games still to come included, each as it plays". (2) The
+  page's paired table carries each starter's points once his game has started (a red dot while on), his projection before kickoff
+  ("15.3 proj", upright and light), "Bye" for a bye: the standard fantasy matchup view; the sheet keeps the stat lines.
+- Made one way, the user's to overturn: "You've clinched it" when the other side has all played and your lead is more than 10
+  points a man of yours still to play (a bad game's worst); "you need 12.5 more" / "Forgetter needs 8.1 more" when one side's
+  done; a pair's lower number muted on the page; one bar colour a side on the sheet (white yours, grey-violet theirs, no opacity by
+  who won); under way, the sheet's top line is who's on now (a tap scrolls to his pair) with the lineup's door beside it while a
+  game of yours is still open; a game of yours begun but held is "Broncos D/ST hidden", never "on now".
+- Starters kept secret (hideStartersUntilLock): each of theirs shows at his own kickoff (week-view.ts lockedMatchup `hidden`, a
+  count; weekLive names none of theirs before kickoff, `theirsHidden`), the rest hatched and said; no projected total from the few
+  shown, no bench on the sheet (it would hold the starters still to come).
+- A week's projections are kept as it kicked off (projections.ts sleeperWeek's kept copy, sports_cache with no expiry, from the
+  first read after its first kickoff). A played week's tick still needs projections per week in the view.
+- The redesign world's football games sit at real kickoff slots (league-story-world.js pre/post/todayPre; a live game keeps its
+  minutes). scripts/dev-test/sports-week-moment.js: a taped run's week at a moment, seats' week shown.
+- Left: BACKLOG 590's part 9 note. Rests on: the three check docs; the story https://claude.ai/artifact/9aXvDGwVuen8Miq4PYghG7.

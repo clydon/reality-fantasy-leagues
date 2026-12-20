@@ -2326,6 +2326,21 @@ points (by design: the three that score most), no word for a week clinched; reco
 (the engine's table: the main session's call); the hidden-starters hatch on a render (turn it on at ep10-moves) and a hidden
 starter appearing at his own kickoff (lockedMatchup hides the whole side until the week's lock); (d) the world's other states with
 kickoffs at real slots; a week's final push and a pick-left push on a render; (f); then S4 to S9.
+**Part 9 (2026-12-20, c44f5731 to the hand-off):** the main session's two calls (a week's Show covers its games still to kick off:
+"Show Wk 10"; each starter's points on the page's table, the projection before kickoff); clinched and "you need" in the live line;
+who's on now at the sheet's top (a tap scrolls to his pair) with the lineup's door beside it; one bar colour a side; the compare
+from a live pair with the week so far; secret starters shown at their own kickoff; a week's projections kept from its first
+kickoff; the redesign world's football at real slots; one check (30/40, 77/100, 21 misses) and its batch. Left, in order: **the
+type pass** (still waiting on the merge of `redesign`); a played week's tick (projections per week in the view: castProjections is
+the next week's only; the kept copy now exists to read); records that count a week an opponent can still change (the engine's
+table: the main session's call); the check's leftovers (l6-p9-critique.md, -pfd-eval.md, -cold-read.md): muted grey meaning three
+things (a pair's lower, a projection, the sheet's live numbers drawn light), Fan's held page offering "Change your lineup" while
+the sheet doesn't (own pace's move list against the clock's someOpen), the bench in Projected louder than the starters, crowded
+rows (a number beside a points figure, "C. MCCAFF…"), a stat line's three parts not adding to the points (by design: the three
+that score most), the season table's "of 126.6" against the head's "97.6 proj"; the tape's live points equal a game's final (its
+stamp: a game being played has no box score on the tape); (d)'s rest on the redesign world (real slots built, unshot: before the
+first lock, the week over won/tied/lost, archived, casey's watcher line); a week's final push and a pick-left push on a render;
+(f); then S4 (categories and roto), S5 (squares), S6 to S9.
 
 **558. ✅ Built 2026-12-19 (the redesign lane, session 9: docs/design-round/join-shape.md, join-cold-read.md; JoinStart in join-game.tsx, in place on the game's page, Undo whole). A show game's join sheet, redone** (piece 3's verdict, the main session's catch, 2026-12-19). Joining a show game from Games
 opens src/new/couch/join-game.tsx's sheet on top of Games (a sheet on a sheet loses the way back), a sentence on each choice and a
