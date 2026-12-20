@@ -3304,3 +3304,27 @@ From [l1-views-shape.md](l1-views-shape.md) §3 to §6; decided in the session l
 - The redesign world's football games sit at real kickoff slots (league-story-world.js pre/post/todayPre; a live game keeps its
   minutes). scripts/dev-test/sports-week-moment.js: a taped run's week at a moment, seats' week shown.
 - Left: BACKLOG 590's part 9 note. Rests on: the three check docs; the story https://claude.ai/artifact/9aXvDGwVuen8Miq4PYghG7.
+
+## 2026-12-20 · Lane 6 (sports), part 10: grey means one thing, a projection never a score, the held row's eye-slash, one lineup rule
+- Decided by: part 9's leftovers, the main session's note on part 9's secret frame, one check (Impeccable 31/40, PFD 80/100, a cold
+  read with 20 misses: l6-p10-critique.md, -pfd-eval.md, -cold-read.md) and one batch. The type pass still waits on the merge.
+- Grey (muted) is one thing on the week's page and sheet: a pair's lower number once both men's games are over (final or bye).
+  While either is on or to come, the higher is bold and the lower regular, in full ink (page and sheet one rule).
+- A projection is upright plain figures and the word "proj" (heads, the page's table, the sheet's Projected lens, the bench); the
+  italic score face (type-num, type-score) is for points scored. A man to come: his projection on the page, his kickoff with the
+  projection under it on the sheet.
+- A held score in a week that counts: the shield's eye-slash in his points slot (page and sheet), the line names him, and the
+  Show names whose score it shows ("Show Broncos D/ST"; two or more, "Show N hidden"). The secret line drops "X has N to come"
+  while the lock line says it.
+- The page's table puts the jersey number under the surname in plain figures (names were cut for it; "#17 20.3" read as two
+  scores). The sheet's bench a step smaller (13 px) than its starters.
+- One rule for "Change your lineup", page and sheet: game-week.tsx `lineupChangeable` (not locked, and a player of yours whose
+  game is still to come). Verified on the tape: Fan's lineup wasn't marked locked but every game of his had kicked off (his page
+  offered a dead door; the sheet was right).
+- The season table's projected total skips a holding with no game that week (game-view.ts projectedOf), as the head does.
+- Your team's stat line names its week ("Wk 9: 4 SACK"): a week under way mixes this week's lines with last week's (checked: a
+  held viewer's lines stop at their mark, no spoiler).
+- The race chart's row swatch is retired for both lanes (the main session asked one fix: beside a total it read as a minus
+  sign, "— 21"; an end dot had read as an arrow before): the row's face carries the link, as each line ends in its face, and a
+  lit row rings its face in the couch colour (slate.tsx Standings; RaceSwatch kept exported, unused). Lane 3 and the merge follow.
+- Left: BACKLOG 590's part 10 note. Rests on: the three check docs; the story https://claude.ai/artifact/EEm3V1FtJybMRbDv2h68XS.

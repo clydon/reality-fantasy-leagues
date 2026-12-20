@@ -2341,6 +2341,20 @@ that score most), the season table's "of 126.6" against the head's "97.6 proj"; 
 stamp: a game being played has no box score on the tape); (d)'s rest on the redesign world (real slots built, unshot: before the
 first lock, the week over won/tied/lost, archived, casey's watcher line); a week's final push and a pick-left push on a render;
 (f); then S4 (categories and roto), S5 (squares), S6 to S9.
+**Part 10 (2026-12-20, 268c735e to the hand-off):** part 9's leftovers (grey a settled pair's lower alone, projections in upright
+plain figures, the jersey number under the name, a quieter bench, one lineup rule for page and sheet, the table's projection
+without byes), the main session's eye-slash in a held row (and its Show named, "Show Broncos D/ST"), Your team's stat line by its
+week, the race chart's swatch retired for both lanes (the face carries the link); one check (31/40, 80/100, 20 misses) and its
+batch. Left, in order: **the type pass** (still waiting on the merge of `redesign`); a played week's tick (projections per week in
+the view: a server read of sports_cache 'sleeper:frozen:nfl:<season>:<week>' for the week the sheet opens, and a field beside
+`projected`; not small); records that count a week an opponent can still change (the main session's call); the check's leftovers
+(l6-p10-critique.md, -pfd-eval.md, -cold-read.md): Your team's "39.2 of 11.7 proj" (season points over a week's projection), nine
+red dots in a busy Sunday, the season table's "SET" while live and "of" under a record, "On now" mixing both sides, unexplained
+"SET" / "Locked" / "Both set", the bars' key, a hidden opponent's rows without a chevron, fractional projected stats ("1.5 pass
+TD"), the sheet's subtitles wrapping a word; the tape run's held Broncos D/ST after a week's Show (week-moment posts its later games
+too: check why one game stays held); (d)'s rest on the redesign world (real slots built, unshot: redesign-map-world.js needs world
+variants for before the first lock, the week over won/tied/lost, archived, and casey's watcher line); a week's final push and a
+pick-left push on a render; (f); then S4 (categories and roto), S5 (squares), S6 to S9.
 
 **558. ✅ Built 2026-12-19 (the redesign lane, session 9: docs/design-round/join-shape.md, join-cold-read.md; JoinStart in join-game.tsx, in place on the game's page, Undo whole). A show game's join sheet, redone** (piece 3's verdict, the main session's catch, 2026-12-19). Joining a show game from Games
 opens src/new/couch/join-game.tsx's sheet on top of Games (a sheet on a sheet loses the way back), a sentence on each choice and a
