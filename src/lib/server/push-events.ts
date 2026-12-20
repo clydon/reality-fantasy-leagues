@@ -362,6 +362,54 @@ export async function notifyFinaleNext(userId: string, leagueId: string, seen: n
   );
 }
 
+/**
+ * A pool's night, said once to one person at their reveal of it (lane 4, l4-shape.md A16), the bell only (they've just seen it; whoever
+ * sees results straight away already has the results push): "Pool Party: Ori stayed" / "6 in a row", "Nine Lives: you lost a life" /
+ * "2 left", "Nine Lives: your mulligan saved you". Nothing on a night with no pick, or the game's last night (its end notice says it).
+ */
+export async function notifyPoolNight(userId: string, leagueId: string, seen: number, push: boolean): Promise<void> {
+  const { rows } = await pool.query<{ state: LeagueState; name: string; player_id: string | null }>(
+    "SELECT l.state, l.name, m.player_id FROM leagues l JOIN league_memberships m ON m.league_id = l.id AND m.user_id = $2 WHERE l.id = $1",
+    [leagueId, userId]
+  );
+  const r = rows[0];
+  if (!r?.player_id || !r.state || (r.state.settings as { archivedAt?: string } | undefined)?.archivedAt) return;
+  const state = StateLogic.migrateLeagueState(structuredClone(r.state));
+  const pieces = StateLogic.piecesOf(state);
+  if (!pieces.hasWeeklyPicks || StateLogic.PickEmLogic.byMoments(state) || !StateLogic.inPlay(state, seen)) return;
+  if (StateLogic.gameOver(state) && (StateLogic.lastEpisode(state) ?? seen) <= seen) return;
+  const view = StateLogic.GhostLogic.viewFor(state, r.player_id, seen);
+  if (StateLogic.SpoilerLogic.latestWithResults(view) < seen) return;
+  const me = tableOf(view, r.player_id, () => null).find((x) => x.you);
+  const k = me?.picks.find((x) => x.episode === seen);
+  if (!me || !k || !k.castawayId || k.correct === null) return;
+  const who = (view.castaways ?? []).find((c) => c.id === k.castawayId)?.name?.split(" ")[0] ?? "Your pick";
+  const lives = (n: number) => `${n} ${n === 1 ? "life" : "lives"}`;
+  let head: string, body: string;
+  if (me.lives != null) {
+    if (typeof k.boughtBack === "number") [head, body] = ["your lives ran out", `bought back in · −${k.boughtBack} ${k.boughtBack === 1 ? "point" : "points"}`];
+    else if (k.forgiven) [head, body] = ["your mulligan saved you", `${who} went home · ${lives(me.lives)} left`];
+    else if (k.lifeLost) [head, body] = me.lives === 0 ? ["your lives ran out", `${who} went home`] : ["you lost a life", `${who} went home · ${me.lives} left`];
+    else [head, body] = [`${who} stayed`, `${lives(me.lives)} left`];
+  } else {
+    // The run tonight: nights kept in a row up to this one (a pool's streak counts nights: Seq.poolNight).
+    let run = 0;
+    for (const x of [...me.picks].filter((p) => p.episode <= seen && p.correct !== null).reverse()) {
+      if ((x.correct || x.forgiven || x.skipped) && !x.lifeLost) run++;
+      else break;
+    }
+    [head, body] = k.correct ? [`${who} stayed`, `${run} in a row`] : [`${who} went home`, "your run starts again"];
+  }
+  const ls = await leagueSeason(leagueId);
+  await sendPush(
+    pool,
+    [userId],
+    "episodeResults",
+    { title: `${r.name}: ${head}`, body, next: ls.seasonId ? `/show/${ls.seasonId}/game/${leagueId}` : "/home", tag: `night-${leagueId}-${seen}`, key: `night:${leagueId}:${seen}`, seasonId: ls.seasonId },
+    { seasonId: ls.seasonId, push }
+  );
+}
+
 // ---------- waivers ----------
 
 /**

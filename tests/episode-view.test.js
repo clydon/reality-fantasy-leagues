@@ -75,7 +75,7 @@ test("the pool's reveal: your pick and the streak it leaves you on", () => {
   const r = revealIn(ref("pickem"), state, ann(state), CURSOR, userOf);
   assert.ok(r.game, "the pool's part");
   assert.ok(r.game.streak && r.game.streak.to >= 0);
-  assert.ok(/survived|went home|No pick/.test(r.game.title), r.game.title);
+  assert.ok(/stayed|went home|No pick/.test(r.game.title), r.game.title);
 });
 
 // The reveal's plates (the user, 2026-11-19: "Missing some name plates"): everyone it names comes with a face and the tribe they were
@@ -124,7 +124,7 @@ test("the reveal's plates: faces and the tribe each was in for the episode, the 
   const p = revealIn(ref("pickem"), pool, ann(pool), CURSOR, userOf).game;
   if (p.faces) {
     assert.equal(p.faces.length, 1);
-    assert.equal(p.faces[0].fate, /survived/.test(p.title) ? "in" : "out");
+    assert.equal(p.faces[0].fate, /stayed/.test(p.title) ? "in" : "out");
   } else assert.equal(p.title, "No pick");
 });
 

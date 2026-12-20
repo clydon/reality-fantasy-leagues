@@ -306,6 +306,8 @@ export interface RevealGame {
   streak?: { from: number; to: number };
   /** A pool with lives (round e3p): lives before and after the night, of how many, and whether it put them out or they bought back. */
   lives?: { from: number; to: number; of: number; out: boolean; back: boolean };
+  /** A pool's mulligan forgave tonight's wrong pick (A15: "your mulligan saved you"). */
+  saved?: boolean;
   /** A pool with lives: who else went out tonight (first names), how many are still standing after it, and whether this seat won by
    *  going out last (everyone out, nobody after it). */
   pool?: { out: string[]; standing: number; won?: boolean };
@@ -326,7 +328,9 @@ export interface RevealTable {
   gameName: string;
   rows: { playerId: string; userId: string | null; name: string; you: boolean; before: { place: number; rank: string; total: number }; after: { place: number; rank: string; total: number };
     /** Head to head ranks by record: its number after the episode ("2–0–2"), said in place of the points. */
-    record?: string | null }[];
+    record?: string | null;
+    /** A pool on lives (A15): lives before and after the episode, drawn as hearts in place of the totals. */
+    lives?: { before: number; after: number; of: number } | null }[];
 }
 
 export interface RevealPart {
@@ -416,6 +420,18 @@ export function revealIn(game: GameRefIn, full: LeagueState, me: string, n: numb
     const night = nightIn(game, after, me, ep, sheet?.nights);
     part = { ...base, title: night.big === "No sheet" ? "No sheet from you" : night.big === "Waiting" ? "Your sheet waits" : `${night.big} on your sheet`, line: night.line };
   }
+  // A pool on lives, the night in words (A15): "3 lives left", "You lost a life · 2 left", "Your mulligan saved you", "Your lives ran
+  // out · bought back in · −2 points".
+  const livesLine = (l: { to: number; out: boolean }, row: { forgiven?: boolean; lifeLost?: boolean; boughtBack?: number; out?: boolean }) =>
+    typeof row.boughtBack === "number"
+      ? `Your lives ran out · bought back in · −${row.boughtBack} ${row.boughtBack === 1 ? "point" : "points"}`
+      : row.forgiven
+        ? "Your mulligan saved you"
+        : l.out
+          ? "Your lives ran out"
+          : row.lifeLost
+            ? `You lost a life · ${l.to} left`
+            : `${l.to} ${l.to === 1 ? "life" : "lives"} left`;
   if (pieces.hasWeeklyPicks && StateLogic.inPlay(after, n)) {
     const rows = StateLogic.pickEmHistory(after, me).rows;
     const row = rows.find((r) => r.episode === n);
@@ -443,9 +459,11 @@ export function revealIn(game: GameRefIn, full: LeagueState, me: string, n: numb
       const poolNews = lives ? { out: field.filter((x) => x.p.id !== me && x.h.rows.some((r: { episode: number; out?: boolean }) => r.episode === n && r.out)).map((x) => first(x.p.name)), standing, won: lastOut } : undefined;
       part = {
         ...base,
-        title: !c ? (chose ? "No pick stood" : "No pick") : row.correct ? (row.leftAnyway ? "Your pick is safe" : `${first(c.name)} survived`) : `${first(c.name)} went home`,
-        line: row.leftAnyway && c ? `${row.leftAnyway}, which doesn't count here · ${streakLine}` : stood ? (c ? `${stood} · ${streakLine}` : `${first(chose!.name)} and your backups had all gone`) : streakLine,
+        // A15 (lane 4): "Ori stayed", the game's word for keeping a pick; a pool on lives says the night with what it cost.
+        title: !c ? (chose ? "No pick stood" : "No pick") : row.correct ? (row.leftAnyway ? "Your pick is safe" : `${first(c.name)} stayed`) : `${first(c.name)} went home`,
+        line: row.leftAnyway && c ? `${row.leftAnyway}, which doesn't count here · ${streakLine}` : stood ? (c ? `${stood} · ${streakLine}` : `${first(chose!.name)} and your backups had all gone`) : lives ? livesLine(lives, row) : streakLine,
         streak: { from: before, to: row.streak },
+        ...(row.forgiven ? { saved: true } : {}),
         ...(lives ? { lives, pool: poolNews } : {}),
         ...(c ? { faces: [{ ...faceIn(after, c, n), fate: row.correct ? ("in" as const) : ("out" as const) }] } : {}),
         ...(row.leftAnyway ? { safe: row.leftAnyway } : {}),
@@ -526,7 +544,9 @@ export function revealIn(game: GameRefIn, full: LeagueState, me: string, n: numb
     gameName: StateLogic.StageLogic.on(full) ? "Overall" : game.name || game.gameName,
     rows: now.map((r) => {
       const b = at(was, r.playerId) ?? r;
-      return { playerId: r.playerId, userId: r.userId, name: r.name, you: r.you, before: { place: b.place, rank: b.rank, total: b.total }, after: { place: r.place, rank: r.rank, total: r.total }, ...(r.record ? { record: rec(r.record) } : {}) };
+      const livesOf = StateLogic.PickEmLogic.parts(full)?.lives ?? null;
+      const lives = typeof livesOf === "number" && livesOf > 0 && r.lives != null ? { before: b.lives ?? livesOf, after: r.lives, of: livesOf } : null;
+      return { playerId: r.playerId, userId: r.userId, name: r.name, you: r.you, before: { place: b.place, rank: b.rank, total: b.total }, after: { place: r.place, rank: r.rank, total: r.total }, ...(r.record ? { record: rec(r.record) } : {}), ...(lives ? { lives } : {}) };
     }),
   };
 

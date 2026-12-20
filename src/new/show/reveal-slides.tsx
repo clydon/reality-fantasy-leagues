@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Heart } from "lucide-react";
+import { Hearts } from "../ui/hearts";
 import type { RevealSlide } from "@/lib/game/episode-view";
 import type { GameView } from "@/lib/game/game-view";
 import { leadOf, leadWords, ordinal, placeWords } from "@/lib/game/modules";
@@ -60,7 +62,9 @@ export function GameSlide({ s, n }: { s: RevealSlide; n: number }) {
   const change = s.table ? changeOf(s.table) : null;
   // A pool's pick or a team's night says it in the game's own words; a lineup's, by the table.
   const own = g && (g.streak || g.faces?.length) ? g : null;
-  const lost = !!own?.faces?.some((f) => f.fate === "out" && !g?.streak) || (!!g?.streak && g.streak.to === 0 && g.streak.from > 0);
+  const lost = !!own?.faces?.some((f) => f.fate === "out" && !g?.streak) || (!!g?.streak && g.streak.to === 0 && g.streak.from > 0 && !g.saved);
+  // A pool's night (A15): the pick's face big, then the run filling or a heart emptying, before the ladder.
+  const pool = !s.lineup && own?.streak ? own : null;
   // A lineup with no table to say a place from (an own-pace reveal): its episode's points.
   const l = s.lineup;
   const scored = l ? `${signed(l.total)} ${Math.abs(l.total) === 1 ? "point" : "points"}` : "";
@@ -68,12 +72,18 @@ export function GameSlide({ s, n }: { s: RevealSlide; n: number }) {
   const m = s.match ?? null;
   const big = m ? m.words : own ? own.title : (change?.words ?? g?.title ?? scored);
   const fact = m ? [change?.words, m.record].filter(Boolean).join(" · ") : own ? own.line : change ? change.fact : g?.line ? g.line : l?.soFar ? "So far · full scores to come" : "";
+  if (pool)
+    return (
+      <div data-reveal-slide={s.leagueId} data-reveal-pool={pool.lives ? "lives" : "run"}>
+        <Kicker id={s.leagueId} name={name} tail={`Episode ${n}`} />
+        <PoolNight g={pool} lost={lost} />
+        {s.table && s.table.rows.length > 1 && <Ladder t={s.table} />}
+      </div>
+    );
   return (
     <div data-reveal-slide={s.leagueId}>
       <Kicker id={s.leagueId} name={name} tail={`Episode ${n}`} />
-      <b data-reveal-change className={`type-caption block text-[40px] italic leading-[0.95] [text-wrap:balance] ${lost ? "text-live" : ""}`}>
-        {big}
-      </b>
+      <Big lost={lost}>{big}</Big>
       {fact && <p className="mt-2 text-[17px] leading-snug text-muted-foreground">{fact}</p>}
       {s.lineup && s.lineup.starters.length > 0 && (
         <div data-reveal-yours className="mt-4 flex flex-wrap gap-x-3 gap-y-2">
@@ -98,6 +108,57 @@ export function GameSlide({ s, n }: { s: RevealSlide; n: number }) {
         </div>
       )}
       {s.table && s.table.rows.length > 1 && <Ladder t={s.table} />}
+    </div>
+  );
+}
+
+/** The slide's change, big: "UP TO 2ND", "Danny stayed", Outlast's "You lost Ori" (Live Red when it cost you). */
+function Big({ lost, children }: { lost: boolean; children: React.ReactNode }) {
+  return (
+    <b data-reveal-change className={`type-caption block text-[40px] italic leading-[0.95] [text-wrap:balance] ${lost ? "text-live" : ""}`}>
+      {children}
+    </b>
+  );
+}
+
+/** A pool's night, yours first (A15): the pick's face at 120 px, "Ori stayed" (or "went home" in Live Red), then the run as cells with
+ *  the new one filling ("6 in a row"), or the hearts with tonight's one emptying, and the night's words. Reduced motion: the end state. */
+function PoolNight({ g, lost }: { g: NonNullable<RevealSlide["game"]>; lost: boolean }) {
+  const [after, setAfter] = useState(false);
+  useEffect(() => {
+    const id = setTimeout(() => setAfter(true), 450);
+    return () => clearTimeout(id);
+  }, []);
+  const f = g.faces?.[0] ?? null;
+  const st = g.streak!;
+  const lv = g.lives ?? null;
+  const cells = Math.min(13, st.to);
+  return (
+    <div className="grid justify-items-start gap-3">
+      {f && <Face src={f.photo} name={f.name} className={`size-30 rounded-[4px] text-num-lead ${f.fate === "out" ? "grayscale" : ""}`} />}
+      <Big lost={lost}>{g.title}</Big>
+      {lv ? (
+        <span data-reveal-hearts className="flex items-center gap-2" aria-label={`${lv.to} of ${lv.of} lives left`}>
+          {Array.from({ length: lv.of }, (_, i) => {
+            const full = i < (after ? lv.to : lv.from);
+            return <Heart key={i} aria-hidden className={`size-10 transition-[fill,color,transform] duration-300 motion-reduce:transition-none ${full ? "fill-foreground text-foreground" : "text-edge"} ${!full && i < lv.from && after ? "scale-90" : ""}`} />;
+          })}
+        </span>
+      ) : st.to > 0 ? (
+        <span className="grid gap-2">
+          <span data-reveal-run className="flex flex-wrap gap-[3px]" aria-hidden>
+            {Array.from({ length: cells }, (_, i) => {
+              const fresh = i === cells - 1 && st.to > st.from;
+              return <i key={i} className={`block size-[18px] rounded-[2px] bg-foreground transition-[opacity,transform] duration-300 motion-reduce:transition-none ${fresh && !after ? "scale-50 opacity-0" : ""}`} />;
+            })}
+          </span>
+          <span className="flex items-baseline gap-2">
+            <b className="type-score text-num-lead">{st.to}</b>
+            <span className="text-body text-muted-foreground">in a row</span>
+          </span>
+        </span>
+      ) : null}
+      {(lv || st.to === 0) && g.line && <p className="text-body leading-snug text-muted-foreground">{g.line}</p>}
     </div>
   );
 }
@@ -131,8 +192,15 @@ function Ladder({ t }: { t: NonNullable<RevealSlide["table"]> }) {
             <Avatar id={x.userId ?? x.playerId} name={x.name} size={24} colour={look.colour(x.userId ?? x.playerId)} />
             <b className="min-w-0 flex-1 truncate text-row font-semibold">{x.you ? "You" : first(x.name)}</b>
             {/* Head to head ranks by record, so the record is its number (points would contradict the order). */}
-            {d !== 0 && !x.record && <small className="type-num text-detail text-muted-foreground">{signed(d)}</small>}
-            <span className={`type-num text-right ${x.record ? "text-[17px]" : "w-10 text-[19px]"}`}>{x.record ?? at.total}</span>
+            {/* A pool on lives: its hearts, tonight's change in them, never a streak's number (A15). */}
+            {x.lives ? (
+              <Hearts left={moved ? x.lives.after : x.lives.before} of={x.lives.of} size={14} />
+            ) : (
+              <>
+                {d !== 0 && !x.record && <small className="type-num text-detail text-muted-foreground">{signed(d)}</small>}
+                <span className={`type-num text-right ${x.record ? "text-[17px]" : "w-10 text-[19px]"}`}>{x.record ?? at.total}</span>
+              </>
+            )}
           </div>
         );
       })}
