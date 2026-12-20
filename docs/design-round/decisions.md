@@ -3418,3 +3418,32 @@ and the final. The shape is l3-shape.md "A part 2" (A7 to A12). Decided in the s
     "Your claims are in" over a card saying "Your claim's in: Maggie" when two are in (one named); best ball's watch-along row says
     "2 of 3 still in" (lane 2's `best-ball` module, "Your best 2 scored 14 points", isn't built); the `$34 left` budget glance while an
     auction is on has no witness (W5 isn't in the draft state's couch).
+
+## 2026-12-20 · Lane 3, part 3: best ball counted, the pairwise witnesses, the cut said plainly, the market's one number
+
+Built and looked at as alex at mid-season (W5, W14, W14b, W17, W18 behind `--pairwise`) and the final (W3's call, W5). The shape is
+l3-shape.md "A part 3" (A13 to A18). Decided in the session loop, the user's to overturn on lane 3's story:
+
+1. **Best ball says who counted (A13, the catalog's `best-ball`):** its glance "Ep 5: your best 2 scored 4 points" with "Danny and
+   Maggie counted" under it ("Ep 5: none of yours scored" on a blank night), on My team's head and the glance's move line; each
+   castaway's row "1.5 points · counted 2 of 5" (of the episodes they were yours); the watch along's faces carry tonight's points, the
+   counting ones "+3 counts" in the good colour and the rest dimmed, its line "Your best 2 · 3 points so far" (before any, "Your best 2
+   count tonight"). The word "counts", not a tick (a tick means one thing everywhere).
+2. **W14 is two games (A14):** the engine refuses a race beside secret roles or the top twist (a seat past the line, or knocked out,
+   would still score or choose). W14 "Race to 50" (a race, about where a good lineup ends the season, with a bounty) and W14b "Secret
+   Roles" (one Traitor, 2 points each time someone a Faithful holds goes home, revealed at the end; the top scorer's twist). The
+   bounty needs research's who-voted-for-whom, which the fixture has none of, so "Bounty on Jenna" has no witness yet.
+3. **A cut said as safe or not (A15, cut-line's "Safe or not"):** the plate "At risk · 1 point from safe" (it was "2nd · 1 point to
+   climb" for the seat the next cut takes) and "2nd · safe · 3 points above the cut"; Standings' divider over those already gone
+   "Already cut" (two lines said "Cut"). A seat knocked out (a cut, a race, one left) is out on every view: the table's `outAt`
+   (the Games sheet read "Still in · 4 left" with two cut).
+4. **A race says yours first (A16):** "Tied 2nd · 29 to go · Jordan needs 28" (it said only the leader's).
+5. **A market's one number is worth, in its money (A17):** "2nd · worth $106 · $74 behind Riley"; no points race over it, no "+1 Ep 5"
+   beside a worth, no "Left on the bench" (points don't decide it). Worth over time (the catalog's E and F: prices over time) needs a
+   worth series in the read: not built (BACKLOG 579).
+6. **The made call on the chip row (A18):** while the finale plays, the row says "Your winner: Linnea · still in" before the lead's
+   fact (the live read's `call`).
+7. **Noticed, left:** the redraft stage (W17's second half) needs a game in stages (a parent league and a league a stage, through the
+   engine lab), which the world doesn't make yet; the guillotine's Games row still leads with "Still in · 2 left" (still-in's words
+   have no cut: "At risk" is the page's); the race has no line graph with the finish (its bars carry the finish); best ball's header
+   tag "Best 2 count" didn't draw on W5's page at mid-season.

@@ -2356,25 +2356,31 @@ call on its eve and the merge tag. **Part 2 built** (session 30; decisions.md "L
 Bash in the world (on by default, every state but the draft; `bestBall: false` for check-moves-run), the board's auction form, best
 ball as a moments game (cast points, reveal, no bench left, kind and tag), the waivers page's own points, the made call on the finale
 card, the world's `moves` command and the end's answers, TwoWay's lift, "2.9 an episode", no race swatch, the strip's long titles.
+**Part 3 built** (session 31; decisions.md "Lane 3, part 3"; l3-shape.md "A part 3"): best ball's counted module (the glance's "Ep 5:
+your best 2 scored 4 points", the watch along's "+3 counts", My team's head and "counted 2 of 5"); W14 Race to 50 (a bounty), W14b
+Secret Roles (roles and the top twist: the engine refuses them beside a race), W17 Guillotine and W18 The Market behind `--pairwise`;
+the cut as "At risk · 1 point from safe" and knocked-out seats out on every view (TableRow.outAt); the race's own distance first; a
+market's worth in dollars with no points race, deltas or bench beside it; the made call on the watch along's chip row.
 Left, in order:
-1. ~~W5~~ (done in part 2). Its leftovers: "$34 left" while an auction is on has no witness (W5 isn't on the draft state's couch:
-   draft-fixture.js would need an auction game); the W5 cold read of the three waiver questions runs with the check (6). Best ball's
-   watch-along row and glance still say Outlast's "2 of 3 still in": lane 2's `best-ball` module ("Your best 2 scored 14 points",
-   counted ticks) isn't built; build it here with W5 as its witness.
-2. **W14, W17, W18 behind `--pairwise`** (the shots tool already names them: "Race to 100", "Guillotine", "The Market") (as lane 2's W15 and W20): W14 race to 100 with the top twist, secret roles and a bounty
-   (`events`: roles revealed at the end, "Bounty on Jenna", the top twist's line); W17 a guillotine with the cut then a redraft stage
-   (`still-in`, `cut-line`, `stages`, the board a draft each with a two-way switch); W18 the market (`worth`: "2nd · worth 12.5
-   coins", holdings, prices over time).
-3. ~~The season call~~ (done in part 2: due, it's the move once the waivers are in; made, "Your winner: Linnea · still in" on the
-   finale card; after, the end card). Left: the made call on the watch along's chip row during the finale.
-4. ~~The finale call's sheet~~ (done in part 2: TwoWay's chosen lift everywhere; "2.9 an episode"). Left: for an Outlast's winner
-   call, "Still in · 6 points" may say more than points an episode (the server's lead, lib/stats/lead.ts).
-5. **BACKLOG 578.4 and 578.5** where they meet these modules (the empty group slot's "All set"; the castaway sheet's quiet episodes).
-6. **The check and its batch** (Impeccable critique with its detector as two isolated sub-agents, PFD evaluate, a cold read with the
-   three waiver questions on W5), the after frames on every state as alex, casey and sam (shoot the page views before the watch
-   along's: its shot starts the next episode airing), the catalog's letters and FRAMES, `node scripts/game-types-grid.js check`, md
-   and html, the grid republished, lane 3's story at 390 naming the decisions to overturn. Also weigh in the check: the Games row's "Replace Aaliyah and Alexis · locks Tue …" (one line; "Replace 2"?), My
-   team's two yellow asks for one waiver move, "Your claims are in" over one named claim. [L3 · redesign]
+1. **The redraft stage (W17's second half, `stages` and a board a draft each):** the world makes no game in stages yet. It needs a
+   parent league and a league a stage (the engine lab's makeStages, as check-mini-stages.js starts one through `/api/desk/lab`), the
+   first a guillotine to a phase, the second "New draft" with its own draft log, both at mid-season. Then shoot `stages`' plate
+   ("2nd overall · the merge stage") and the board under each stage.
+2. **Witness gaps to say in the story, not build:** "Bounty on Jenna" (the fixture has no who-voted-for-whom: research's votes);
+   worth over time (the catalog's E and F for `worth`: a worth series by episode in the read, an engine-view step); the race's line
+   graph with the finish; "$34 left" while an auction is on (W5 isn't on the draft state's couch); the guillotine's Games row says
+   still-in's "Still in · 2 left" (no cut in leadWords: "At risk" is the page's); W5's header tag "Best 2 count" didn't draw at
+   mid-season (look why).
+3. For an Outlast's winner call, "Still in · 6 points" may say more than points an episode (the server's lead, lib/stats/lead.ts).
+4. **BACKLOG 578.4 and 578.5** where they meet these modules (the empty group slot's "All set"; the castaway sheet's quiet episodes).
+5. **The check and its batch** (Impeccable critique with its detector as two isolated sub-agents, PFD evaluate, a cold read with the
+   three waiver questions on W5), the after frames on every state as alex, casey and sam (`--label=l3-after`; the page views before
+   the watch along's: its shot starts the next episode airing; the pairwise witnesses at mid-season with `--pairwise`; in the final
+   `game-types-world.js moves` and again `--call=Linnea`), the catalog's letters and FRAMES, `node scripts/game-types-grid.js check`,
+   md and html, the grid republished, lane 3's story at 390 naming the decisions to overturn (parts 1 to 3). Weigh in the check: the
+   Games row's "Replace Aaliyah and Alexis · locks Tue …" (one line; "Replace 2"?), My team's two yellow asks for one waiver move
+   (the Replace strip over "Replace Carter" in the card: seen again on W5 at mid-season), "Your claims are in" over one named claim;
+   part 3's frames are .ui-atlas/stories/game-types/l3p3-wip/. [L3 · redesign]
 
 **578. Lane 2's leftovers** (the redesign lane, session 28, 2026-12-20; decisions.md "Lane 2, part 3"; lane 2's story). Each with who
 takes it:

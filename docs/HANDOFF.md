@@ -651,6 +651,16 @@ me" and the reveal screen): 5 fail before (its loading frame among them), all pa
   touched files, the unit files (125 of 126: the local database's round trip, as noted before), check-h2h.js and the walker's g and
   h pass. Not run: check-moves-run and check-reveal-wait (Tonight, the strip, the sheets and the reveal untouched). No long checks:
   nothing scores differently (screens, words and read-only views; the engine untouched).
+  **Session 31, 2026-12-20: lane 3, part 3** (24721fe7, 707f9a4d, the hand-off; BACKLOG 579 says what's left). Best ball's counted
+  module (glance.ts bestWords: "Ep 5: your best 2 scored 4 points" on My team and the glance's move line; the watch along's faces with
+  tonight's points, "+3 counts"; each castaway's "counted 2 of 5"). W14 Race to 50 (a bounty), W14b Secret Roles (roles and the top
+  twist, which the engine refuses beside a race), W17 Guillotine and W18 The Market behind `--pairwise` (game-types-world.js
+  settleAuction shared with W5). The cut in words ("At risk · 1 point from safe", "Already cut") and a knocked-out seat out on every view
+  (game-view.ts TableRow.outAt: the Games sheet counted the cut as still in). The race's own distance first. A market's worth in dollars
+  with no points race, "+1 Ep 5" or bench beside it. The made call on the watch along's chip row while the finale plays (live-games.ts
+  `call`). decisions.md "Lane 3, part 3"; l3-shape.md "A part 3". tsc, eslint on the touched files, the unit files (the local
+  database's round trip fails, as before), check-h2h.js, the walker's g and h, check-moves-run.js and check-reveal-wait.js (pace,
+  airing, steps) pass. No long checks: nothing scores differently (the engine untouched; reads and words).
   **Session 30, 2026-12-20: lane 3, part 2** (84a210ae to the hand-off; BACKLOG 579 says what's left). W5 Best Ball Bash in
   game-types-world.js (an auction of $100 the engine settles, pick 3, the best 2 count, waivers one team each run every week; on by
   default, `bestBall: false` for check-moves-run's three moves) and the world's `moves` command (alex's claims and "Who wins?" through
@@ -663,7 +673,8 @@ me" and the reveal screen): 5 fail before (its loading frame among them), all pa
   titles wrap. decisions.md "Lane 3, part 2"; l3-shape.md "A part 2". tsc, eslint on the touched files, the unit files (137 of 138:
   the local database's round trip, as before), check-h2h.js, the walker's g and h, check-moves-run.js and check-reveal-wait.js (pace,
   airing, steps) pass. No long checks: nothing scores differently (the engine untouched; read-only views and words).
-  **First, next session: L3, part 3** (BACKLOG 579; the session loop's hand-off carries the whole prompt).
+  **First, next session: L3, part 4** (BACKLOG 579; the session loop's hand-off carries the whole prompt).
+  **Before that (done): L3, part 3.**
   **Before that (done): L3, part 2.**
   **Before that (done): L3, part 1.**
   **Before that (done): L2, part 3** (BACKLOG 577 (d) to (k)).

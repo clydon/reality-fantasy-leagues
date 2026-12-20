@@ -219,8 +219,12 @@ need a small pass on that to make sure the look is homogeneous."):
    world (an auction the engine settles, pick 3, best 2, waivers run each week); the board's auction form ("The auction", bought best,
    "for $45", Best buy); best ball read as a moments game (its cast's points, its reveal, no bench left, "Auction · points", "Best 2
    count"); the waivers page's points the game's own; the made call on the finale card ("Your winner: Linnea · still in"); TwoWay's
-   chosen lift; "2.9 an episode"; no race swatch; the strip's long titles wrap; the world's `moves`. Part 3: W14, W17, W18, 578.4
-   and 578.5, the check, the after frames, the grid, lane 3's story (BACKLOG 579).
+   chosen lift; "2.9 an episode"; no race swatch; the strip's long titles wrap; the world's `moves`.
+   **Lane 3, part 3** (24721fe7, 707f9a4d; decisions.md "Lane 3, part 3"; l3-shape.md "A part 3"): best ball's counted module on the
+   glance, the watch along and My team; W14 Race to 50, W14b Secret Roles, W17 Guillotine, W18 The Market behind `--pairwise`; the
+   cut as "At risk" / "safe" and knocked-out seats out on every view; the race's own distance; the market's worth in dollars and no
+   points beside it; the made call on the chip row. Part 4: the redraft stage, 578.4 and 578.5, the check, the after frames, the
+   grid, lane 3's story (BACKLOG 579).
    **Lane 2, part 2** (4e2b8471, 7188d3fe; decisions.md "Lane 2, part 2"): head to head on every glance view and the reveal, Your
    season's race, waivers' three questions on the page. Part 3: BACKLOG 577 (d) to (k).
    **Lane 2 (lineups and head to head), part 1** (db54d43f, b8635515; decisions.md "Lane 2, part 1"; BACKLOG 577): the round

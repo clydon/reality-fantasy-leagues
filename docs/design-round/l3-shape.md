@@ -121,3 +121,22 @@ and W3's call. Shape decisions (A7 to A12, the user's to overturn on lane 3's st
 Left for part 3: W14, W17, W18 (pairwise), the call on the watch along's chip row, best ball's counted ticks (lane 2's `best-ball`
 module: "Your best 2 scored 14 points"; its watch-along row still says Outlast's "2 of 3 still in"), the check and its batch, the
 frames, the catalog and grid, the story.
+
+## A part 3 (2026-12-20): best ball counted, the pairwise witnesses, the cut, the market, the call live
+
+Built in part 3 (decisions.md "Lane 3, part 3"; A13 to A18, the user's to overturn on lane 3's story):
+
+- **best-ball (A13):** G "Ep 5: your best 2 scored 4 points" / "Danny and Maggie counted" (glance.ts bestWords, re-exported by
+  modules.ts); C the watch along's faces with tonight's points, "+3 counts" in `text-good` on the counting ones, the rest at 60%;
+  F My team's head line and each row's "counted 2 of 5". No tick glyph: the word.
+- **The pairwise witnesses (A14):** W14 Race to 50 (race + bounty), W14b Secret Roles (roles + top twist), W17 Guillotine (rank by
+  standing, a cut every 2), W18 The Market (an auction of $100 for three that trades, rank by worth), all through S.setGame on a
+  copy of Lineup League, the auction shared with W5 (settleAuction).
+- **cut-line (A15):** the plate's bold is the standing in words ("At risk" / "2nd · safe"), its rest the margin ("1 point from
+  safe" / "3 points above the cut"); "Already cut" over the gone; knocked-out seats carry `outAt`.
+- **race (A16):** "29 to go · Jordan needs 28".
+- **worth (A17):** dollars wherever worth is a number; no points race, deltas or bench on a worth game.
+- **season-calls live (A18):** "Your winner: Linnea · still in" leads the chip row's line once made, until the game ends.
+
+Left for part 4: the redraft stage (a game in stages in the world), 578.4 and 578.5, the check and its batch, the after frames on every
+state, the catalog's letters, the grid, lane 3's story.
