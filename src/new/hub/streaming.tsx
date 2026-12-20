@@ -101,7 +101,7 @@ function Tag({ item }: { item: RailItem }) {
               ? ["You finished it", "text-muted-foreground"]
               : [t.text, "text-muted-foreground"];
   return (
-    <span data-rail-tag={t.kind} className={`type-caption self-start truncate text-[11px] tracking-[0.04em] ${tone}`}>
+    <span data-rail-tag={t.kind} className={`type-caption self-start truncate text-badge tracking-[0.04em] ${tone}`}>
       {text}
     </span>
   );
@@ -142,7 +142,7 @@ function Chip({ item, wide, onAdd }: { item: RailItem; wide?: boolean; onAdd: (i
                 ))}
               </span>
             )}
-            <small data-rail-who={item.who.kind} className={`truncate text-[11px] ${faces.length ? "ml-1" : ""} ${item.who.kind === "on" ? "font-semibold text-good" : "text-muted-foreground"}`}>
+            <small data-rail-who={item.who.kind} className={`truncate text-badge ${faces.length ? "ml-1" : ""} ${item.who.kind === "on" ? "font-semibold text-good" : "text-muted-foreground"}`}>
               {whoLine(item.who)}
             </small>
           </span>
@@ -209,7 +209,7 @@ export function StreamingRail({ home, couch }: { home: Home; couch: Couch | null
       <div className="flex items-baseline justify-between px-4 pb-2 pt-3">
         <h2 className="type-caption text-[17px]">{title}</h2>
         {items.length > RAIL_FEW ? (
-          <button type="button" data-rail-all onClick={() => setAll(true)} className="h-7 text-[13px] font-bold text-chyron-line">
+          <button type="button" data-rail-all onClick={() => setAll(true)} className="h-7 text-detail font-bold text-chyron-line">
             See all {items.length}
           </button>
         ) : (

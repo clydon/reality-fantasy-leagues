@@ -103,8 +103,8 @@ function LeagueRows({ league, art }: { league: string; art: string | null }) {
           {/* The game's two logos, as the Games sheet's row draws the same game (one game, one look: the main session's critique). */}
           <SportRowMarks league={league} leagueIds={m.ids} fallback={<ShowArt seasonId={`home-s-${m.event}`} artUrl={art} name={m.title ?? ""} bare className="size-11 flex-none rounded-[3px]" />} />
           <span className="min-w-0 flex-1">
-            <b className="block truncate text-[15px] font-semibold">{m.title}</b>
-            <small className={`block truncate text-[13px] ${/hidden$/.test(m.words) ? "text-muted-foreground" : "text-foreground"}`}>
+            <b className="block truncate text-row font-semibold">{m.title}</b>
+            <small className={`block truncate text-detail ${/hidden$/.test(m.words) ? "text-muted-foreground" : "text-foreground"}`}>
               {m.live && ON_WORDS.test(m.words) && <i aria-hidden className="mr-1.5 inline-block size-[7px] rounded-full bg-live align-middle" />}
               {/* Held, Show score beside it says so: the line keeps its room for the picks. */}
               {m.held ? m.words.replace(/ · game score hidden$/, "") : m.words}
@@ -135,8 +135,8 @@ function LeagueRows({ league, art }: { league: string; art: string | null }) {
           >
             <SportRowMarks league={league} leagueIds={[x.r.leagueId]} fallback={<ShowArt seasonId={`home-s-${x.r.leagueId}`} artUrl={art} name={x.name ?? ""} bare className="size-11 flex-none rounded-[3px]" />} />
             <span className="min-w-0 flex-1">
-              <b className="block truncate text-[15px] font-semibold">{x.name}</b>
-              <small className={`block truncate text-[13px] ${won ? "font-semibold text-good" : x.held ? "text-muted-foreground" : "text-foreground"}`}>
+              <b className="block truncate text-row font-semibold">{x.name}</b>
+              <small className={`block truncate text-detail ${won ? "font-semibold text-good" : x.held ? "text-muted-foreground" : "text-foreground"}`}>
                 {!x.r.over && !x.held && ON_WORDS.test(words) && <i aria-hidden className="mr-1.5 inline-block size-[7px] rounded-full bg-live align-middle" />}
                 {words}
               </small>

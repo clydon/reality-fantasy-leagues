@@ -174,16 +174,16 @@ function ShowBand({ home, couch, show, due, hub, quiet = false }: { home: Home; 
       <span className="flex items-start gap-2 px-3 pt-2.5">
         <span className="min-w-0 flex-1">
           <b className="type-caption block truncate text-[22px] leading-none">{nameOf(show)}</b>
-          {when && <span className={`mt-1 block text-[13px] font-semibold ${show.upNext?.live ? "text-live" : "text-white/75"}`}>{when}</span>}
+          {when && <span className={`mt-1 block text-detail font-semibold ${show.upNext?.live ? "text-live" : "text-white/75"}`}>{when}</span>}
         </span>
         {/* One the first-time tour's practice added (tour/practice-shows.ts): here for the tour, not saved. */}
         {show.seasonId.startsWith("tour-") && (
-          <span data-practice-tag className="type-caption flex-none bg-quiet-tag py-1 pl-2 pr-3 text-[13px] text-quiet-tag-foreground [clip-path:polygon(0_0,100%_0,calc(100%_-_7px)_100%,0_100%)]">
+          <span data-practice-tag className="type-caption flex-none bg-quiet-tag py-1 pl-2 pr-3 text-detail text-quiet-tag-foreground [clip-path:polygon(0_0,100%_0,calc(100%_-_7px)_100%,0_100%)]">
             Practice
           </span>
         )}
         {best != null && (
-          <span className="type-caption flex-none bg-plate py-1 pl-2 pr-3 text-[13px] text-plate-foreground [clip-path:polygon(0_0,100%_0,calc(100%_-_7px)_100%,0_100%)]">
+          <span className="type-caption flex-none bg-plate py-1 pl-2 pr-3 text-detail text-plate-foreground [clip-path:polygon(0_0,100%_0,calc(100%_-_7px)_100%,0_100%)]">
             {ordinal(best)}
           </span>
         )}
@@ -235,7 +235,7 @@ function ShowBand({ home, couch, show, due, hub, quiet = false }: { home: Home; 
                     <Avatar id={p.userId} name={p.name} size={24} />
                   </span>
                 ))}
-                {more > 0 && <span className="type-num -ml-1 grid size-6 place-items-center rounded-[3px] bg-[rgba(16,14,21,.85)] text-[11px] font-bold">+{more}</span>}
+                {more > 0 && <span className="type-num -ml-1 grid size-6 place-items-center rounded-[3px] bg-[rgba(16,14,21,.85)] text-badge font-bold">+{more}</span>}
               </span>
               <small
                 aria-hidden

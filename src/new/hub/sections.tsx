@@ -374,7 +374,7 @@ export function UpNext({ home, show, couch, hub }: { home: Home; show: HomeShow;
       <div className="flex flex-1 flex-col gap-2.5 p-3.5">
         <div className="flex items-center gap-2">
           <span
-            className={`type-caption flex items-center gap-1.5 py-[5px] pl-[9px] pr-[18px] text-[13px] tracking-[0.06em] [clip-path:polygon(0_0,100%_0,calc(100%_-_9px)_100%,0_100%)] ${
+            className={`type-caption flex items-center gap-1.5 py-[5px] pl-[9px] pr-[18px] text-detail tracking-[0.06em] [clip-path:polygon(0_0,100%_0,calc(100%_-_9px)_100%,0_100%)] ${
               live ? "bg-live text-live-foreground" : "bg-secondary text-foreground"
             }`}
           >
@@ -382,7 +382,7 @@ export function UpNext({ home, show, couch, hub }: { home: Home; show: HomeShow;
             {reveal ? "Results are in" : live ? "On now" : "Up next"}
           </span>
           {/* One episode in the hero (PFD R1): the plate's own when it names one. */}
-          <span className="text-[13px] font-semibold text-white [text-shadow:0_1px_6px_rgba(0,0,0,.6)]">{[season, plate && /\d/.test(plate.tag) ? null : head].filter(Boolean).join(" · ")}</span>
+          <span className="text-detail font-semibold text-white [text-shadow:0_1px_6px_rgba(0,0,0,.6)]">{[season, plate && /\d/.test(plate.tag) ? null : head].filter(Boolean).join(" · ")}</span>
         </div>
         {game ? (
           <h2 className="type-caption mt-auto text-[26px] [text-shadow:0_2px_20px_rgba(0,0,0,.5)]">
@@ -421,7 +421,7 @@ export function UpNext({ home, show, couch, hub }: { home: Home; show: HomeShow;
             }`}
           >
             <span
-              className={`type-caption -mr-[13px] flex items-center gap-1.5 whitespace-nowrap py-0 pl-[11px] pr-[22px] text-[15px] tracking-[0.04em] [clip-path:polygon(0_0,100%_0,calc(100%_-_13px)_100%,0_100%)] ${
+              className={`type-caption -mr-[13px] flex items-center gap-1.5 whitespace-nowrap py-0 pl-[11px] pr-[22px] text-row tracking-[0.04em] [clip-path:polygon(0_0,100%_0,calc(100%_-_13px)_100%,0_100%)] ${
                 plate.tone === "due" ? "bg-chyron text-chyron-foreground" : plate.tone === "good" ? "bg-good text-good-foreground" : "bg-secondary text-foreground"
               }`}
             >
@@ -430,10 +430,10 @@ export function UpNext({ home, show, couch, hub }: { home: Home; show: HomeShow;
               {plate.tag}
             </span>
             <span className="flex min-w-0 flex-1 flex-col justify-center gap-[3px] py-[7px] pl-5 pr-1">
-              <b data-upnext-title className="text-[16px] font-bold leading-tight">
+              <b data-upnext-title className="text-body font-bold leading-tight">
                 {plate.title}
               </b>
-              {plate.line && <small className={`text-[14px] leading-tight ${plate.tone === "set" || plate.tone === "soon" ? "text-white/70" : "text-plate-muted"}`}>{plate.line}</small>}
+              {plate.line && <small className={`text-body-small leading-tight ${plate.tone === "set" || plate.tone === "soon" ? "text-white/70" : "text-plate-muted"}`}>{plate.line}</small>}
             </span>
             <span className="grid flex-none place-items-center px-2.5">
               <ChevronRight className="size-5" aria-hidden />
@@ -451,7 +451,7 @@ export function UpNext({ home, show, couch, hub }: { home: Home; show: HomeShow;
               <NavLink
                 href={moreTo}
                 data-upnext-more={more}
-                className="relative z-[1] flex min-h-11 min-w-0 items-center gap-1.5 text-[15px] font-semibold text-white [text-shadow:0_1px_6px_rgba(0,0,0,.6)]"
+                className="relative z-[1] flex min-h-11 min-w-0 items-center gap-1.5 text-row font-semibold text-white [text-shadow:0_1px_6px_rgba(0,0,0,.6)]"
               >
                 <i className="size-[7px] flex-none rounded-full bg-chyron-line" aria-hidden />
                 <span className="truncate">{moreWords}</span>
@@ -464,7 +464,7 @@ export function UpNext({ home, show, couch, hub }: { home: Home; show: HomeShow;
               <NavLink
                 href={paths.watch(show.seasonId)}
                 data-upnext-watch
-                className="relative z-[1] flex h-11 flex-none items-center gap-1.5 whitespace-nowrap rounded-[3px] bg-[rgba(16,14,21,.7)] px-3 text-[15px] font-bold text-white outline-1 -outline-offset-1 outline-white/25 backdrop-blur-sm"
+                className="relative z-[1] flex h-11 flex-none items-center gap-1.5 whitespace-nowrap rounded-[3px] bg-[rgba(16,14,21,.7)] px-3 text-row font-bold text-white outline-1 -outline-offset-1 outline-white/25 backdrop-blur-sm"
               >
                 <Tv className="size-4" aria-hidden />
                 Watch along
@@ -508,7 +508,7 @@ function PlannedNight({ plan, me, names }: { plan: WatchPlan; me: string; names?
     <div data-upnext-plan={plan.id} data-plan-you={plan.you ?? "none"} className="flex min-h-12 items-center gap-2.5 rounded-[3px] bg-[rgba(16,14,21,.72)] py-1.5 pl-3 pr-1.5 outline-1 -outline-offset-1 outline-good/50 backdrop-blur-sm">
       <Tv className="size-4 flex-none text-good" aria-hidden />
       <span className="min-w-0 flex-1">
-        <b className="block text-[13px] font-bold text-white">
+        <b className="block text-detail font-bold text-white">
           Watch along · {going} going
         </b>
         <small className="block truncate text-xs text-white/75">
@@ -521,7 +521,7 @@ function PlannedNight({ plan, me, names }: { plan: WatchPlan; me: string; names?
         data-upnext-join={yours ? "open" : "join"}
         disabled={busy}
         onClick={() => void join()}
-        className="nd-press h-9 flex-none rounded-[3px] bg-good px-3.5 text-[13px] font-bold text-good-foreground disabled:opacity-50"
+        className="nd-press h-9 flex-none rounded-[3px] bg-good px-3.5 text-detail font-bold text-good-foreground disabled:opacity-50"
       >
         {yours ? "Open" : "Join"}
       </button>
@@ -611,7 +611,7 @@ function Poster({ show, due, places }: { show: HomeShow; due: boolean; places: P
               <NavLink key={p.leagueId} href={paths.show(show.seasonId, "games")} className="flex min-h-11 items-center justify-between gap-2 border-t border-border">
                 <span className="min-w-0">
                   <span className="block truncate text-sm font-semibold">{p.name || p.gameName}</span>
-                  <small className="block truncate text-[11px] text-muted-foreground">
+                  <small className="block truncate text-badge text-muted-foreground">
                     {p.of} playing
                   </small>
                 </span>
@@ -657,7 +657,7 @@ export function FinishedFold({ n, open, onToggle }: { n: number; open: boolean; 
       data-finished-fold={n}
       aria-expanded={open}
       onClick={onToggle}
-      className="nd-press mx-4 flex min-h-11 w-[calc(100%-32px)] items-center justify-between border-y border-border text-left text-[15px] font-semibold"
+      className="nd-press mx-4 flex min-h-11 w-[calc(100%-32px)] items-center justify-between border-y border-border text-left text-row font-semibold"
     >
       <span>
         Finished <span className="font-normal text-muted-foreground">· {n} {n === 1 ? "season" : "seasons"}</span>
@@ -711,7 +711,7 @@ export function YourShows({ home, hub, couch = null }: { home: Home; hub: CouchH
             <Plus className="size-6" aria-hidden />
           </span>
           <b className="type-caption text-[22px] text-foreground">Add a show or team</b>
-          <small className="text-[13px] leading-snug">Tell the couch what you&rsquo;re watching.</small>
+          <small className="text-detail leading-snug">Tell the couch what you&rsquo;re watching.</small>
         </button>
       </div>
       {finished.length > 0 && (
@@ -805,7 +805,7 @@ function FeedRow({ e }: { e: FeedItem }) {
               // eslint-disable-next-line @next/next/no-img-element -- a GIF from KLIPY's own hosts (0156)
               <img src={e.gif.url} alt={e.gif.title || "GIF"} data-feed-gif className="mt-[5px] block max-h-[120px] w-[150px] rounded-[3px] object-cover" style={{ aspectRatio: `${e.gif.w} / ${e.gif.h}` }} />
             ) : (
-              <span className="mt-[5px] block break-words rounded-[3px] bg-card px-2.5 py-2 text-[15px]">{e.text}</span>
+              <span className="mt-[5px] block break-words rounded-[3px] bg-card px-2.5 py-2 text-row">{e.text}</span>
             )}
             <span className="mt-0.5 block text-xs text-muted-foreground">{e.label}</span>
             {!!e.reactions?.length && (
@@ -813,7 +813,7 @@ function FeedRow({ e }: { e: FeedItem }) {
                 {e.reactions.map((r) => (
                   <span
                     key={r.emoji}
-                    className={`flex h-[30px] items-center gap-1 rounded-[3px] px-2 text-[13px] font-bold ${r.mine ? "bg-chyron-line/10 outline-1 -outline-offset-1 outline-chyron-line" : "bg-card"}`}
+                    className={`flex h-[30px] items-center gap-1 rounded-[3px] px-2 text-detail font-bold ${r.mine ? "bg-chyron-line/10 outline-1 -outline-offset-1 outline-chyron-line" : "bg-card"}`}
                   >
                     <span aria-hidden>{r.emoji}</span>
                     {r.n}
@@ -947,7 +947,7 @@ export function Feed({ hub, sports = false }: { hub: CouchHub | undefined; sport
                     data-watching-more
                     aria-expanded={allWatching}
                     onClick={() => setAllWatching((a) => !a)}
-                    className="nd-press flex min-h-11 items-center gap-1 pl-[44px] text-[14px] font-semibold text-muted-foreground"
+                    className="nd-press flex min-h-11 items-center gap-1 pl-[44px] text-body-small font-semibold text-muted-foreground"
                   >
                     {allWatching ? "Fewer" : `${now.length - WATCHING_FEW} more watching`}
                     <ChevronDown className={`size-4 transition-transform motion-reduce:transition-none ${allWatching ? "rotate-180" : ""}`} aria-hidden />
@@ -966,7 +966,7 @@ export function Feed({ hub, sports = false }: { hub: CouchHub | undefined; sport
                 data-feed-more
                 aria-expanded={all}
                 onClick={() => setAll((a) => !a)}
-                className="nd-press flex min-h-11 items-center justify-center gap-1 text-[15px] font-semibold text-muted-foreground"
+                className="nd-press flex min-h-11 items-center justify-center gap-1 text-row font-semibold text-muted-foreground"
               >
                 {all ? "Show less" : `Show ${feed.length - FEED_FEW} more`}
                 <ChevronDown className={`size-4 transition-transform motion-reduce:transition-none ${all ? "rotate-180" : ""}`} aria-hidden />
@@ -1037,8 +1037,8 @@ function GoStep({ n, title, line, onClick }: { n: number; title: string; line: s
     <button type="button" data-go-step={n} onClick={onClick} className="nd-press flex min-h-[60px] w-full items-center gap-3 border-t border-border py-2.5 text-left">
       <span className="type-num grid size-10 flex-none place-items-center rounded-[3px] bg-secondary text-[20px] text-foreground">{n}</span>
       <span className="min-w-0 flex-1">
-        <b className="block text-[16px] font-semibold">{title}</b>
-        <small className="block text-[13px] leading-snug text-muted-foreground">{line}</small>
+        <b className="block text-body font-semibold">{title}</b>
+        <small className="block text-detail leading-snug text-muted-foreground">{line}</small>
       </span>
       <ChevronRight className="size-5 flex-none" aria-hidden />
     </button>
@@ -1056,7 +1056,7 @@ export function GetGoing({ home, couch }: { home: Home; couch: Couch | null }) {
   return (
     <section className="mx-4 mt-6" data-get-going>
       <h2 className="type-caption text-[24px]">Get the couch going</h2>
-      {couch && <small className="block text-[13px] text-muted-foreground">A new couch · {couch.name}</small>}
+      {couch && <small className="block text-detail text-muted-foreground">A new couch · {couch.name}</small>}
       <div className="mt-2 border-b border-border">
         <GoStep n={1} title="Start a game" line={startLine} onClick={() => openStartGame({ seasonId: next?.seasonId ?? null, couchId: couch?.id ?? null })} />
         <GoStep n={2} title="Add the other shows you watch" line="The couch sees what everyone's watching. That's where games start." onClick={() => openWatching({ kind: "add" })} />

@@ -27,7 +27,7 @@ export function SoloHub({ home }: { home: Home }) {
   const up = nextShow(home);
   return (
     <div data-solo-hub>
-      <p className="mx-4 mb-3 mt-1 text-[15px] leading-snug text-muted-foreground" data-solo-hello>
+      <p className="mx-4 mb-3 mt-1 text-row leading-snug text-muted-foreground" data-solo-hello>
         <b className="text-foreground">Welcome, {home.user.name}.</b> Your shows, spoiler-safe, ready when you are.
       </p>
       {/* The design round's step 7: the next thing (the status line folded into it), then On TV, then Watching solo. */}
@@ -50,8 +50,8 @@ export function SoloHub({ home }: { home: Home }) {
           ))}
         </span>
         <span className="min-w-0 flex-1">
-          <b className="block text-[16px] font-semibold">Watching solo</b>
-          <small className="block text-[13px] leading-snug text-muted-foreground">Start a couch and play these with friends</small>
+          <b className="block text-body font-semibold">Watching solo</b>
+          <small className="block text-detail leading-snug text-muted-foreground">Start a couch and play these with friends</small>
         </span>
         <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
       </button>
@@ -115,8 +115,8 @@ function OnYourOwn({ home }: { home: Home }) {
           <NavLink href={paths.watch(watch.seasonId)} className={`${tile} nd-press`} data-solo-watch={watch.seasonId}>
             {pic(Tv, "var(--good)")}
             <span className="p-3">
-              <b className="block text-[15px] font-semibold">Watch along</b>
-              <small className="block text-[13px] leading-snug text-muted-foreground">Pause, rewind, react, a GIF for it after</small>
+              <b className="block text-row font-semibold">Watch along</b>
+              <small className="block text-detail leading-snug text-muted-foreground">Pause, rewind, react, a GIF for it after</small>
             </span>
           </NavLink>
         )}
@@ -124,8 +124,8 @@ function OnYourOwn({ home }: { home: Home }) {
           <button type="button" className={`${tile} nd-press`} data-solo-trivia={round.showId} onClick={() => openTrivia({ seasonId: round.seasonId, couchId: null })}>
             {pic(CircleQuestionMark, "var(--chyron)")}
             <span className="p-3">
-              <b className="block text-[15px] font-semibold">{round.title}</b>
-              <small className="block text-[13px] leading-snug text-muted-foreground">{round.played ? `You got ${round.played.score} of ${round.played.of} this week` : round.line}</small>
+              <b className="block text-row font-semibold">{round.title}</b>
+              <small className="block text-detail leading-snug text-muted-foreground">{round.played ? `You got ${round.played.score} of ${round.played.of} this week` : round.line}</small>
             </span>
           </button>
         )}
@@ -133,8 +133,8 @@ function OnYourOwn({ home }: { home: Home }) {
           <NavLink href={paths.show(first.seasonId, "cast")} className={`${tile} nd-press`} data-solo-cast>
             {pic(Users, "#8f84d8")}
             <span className="p-3">
-              <b className="block text-[15px] font-semibold">Who&apos;s scoring</b>
-              <small className="block text-[13px] leading-snug text-muted-foreground">The cast, ranked up to your episode</small>
+              <b className="block text-row font-semibold">Who&apos;s scoring</b>
+              <small className="block text-detail leading-snug text-muted-foreground">The cast, ranked up to your episode</small>
             </span>
           </NavLink>
         )}
@@ -165,7 +165,7 @@ function BetterWithFriends() {
           >
             <span>
               <b className="type-caption block text-[20px]">{name}</b>
-              <small className="block text-[13px] text-muted-foreground">{GAME_STYLE[name].line}</small>
+              <small className="block text-detail text-muted-foreground">{GAME_STYLE[name].line}</small>
             </span>
           </button>
         ))}
@@ -178,7 +178,7 @@ function BetterWithFriends() {
       <Sheet open={!!shown} onOpenChange={(o) => !o && setShown(null)} title={g ?? ""} subtitle={g ? GAME_STYLE[g].line : undefined}>
         {g && (
           <div className="mt-2 pb-2">
-            <p className="text-[15px] leading-snug">{FRIENDS[g]}</p>
+            <p className="text-row leading-snug">{FRIENDS[g]}</p>
             <Btn tone="ink" wide className="mt-4" onClick={() => (setShown(null), openCouchSheet({ kind: "new" }))}>
               Start a couch
             </Btn>

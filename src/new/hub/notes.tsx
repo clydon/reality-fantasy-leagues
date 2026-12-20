@@ -113,8 +113,8 @@ function NoteRow({ note, now, fresh, onOpen }: { note: Note; now: number; fresh:
         <Icon className="size-[18px]" aria-hidden />
       </span>
       <span className="min-w-0 flex-1">
-        <b className={`block text-[15px] font-semibold leading-snug ${fresh ? "" : "text-foreground/80"}`}>{note.title}</b>
-        <small className="mt-0.5 block text-[13px] leading-snug text-muted-foreground">{note.body}</small>
+        <b className={`block text-row font-semibold leading-snug ${fresh ? "" : "text-foreground/80"}`}>{note.title}</b>
+        <small className="mt-0.5 block text-detail leading-snug text-muted-foreground">{note.body}</small>
       </span>
       <span className="flex-none pt-0.5 text-[12px] tabular-nums text-muted-foreground">{ago(note.at, now)}</span>
     </button>
@@ -125,7 +125,7 @@ function Band({ label, notes, now, fresh, onGo }: { label: string; notes: Note[]
   if (!notes.length) return null;
   return (
     <section data-notes-band={fresh ? "new" : "earlier"} className="[&+&]:mt-5">
-      <h3 className="type-caption mb-0.5 text-[13px] tracking-[0.06em] text-muted-foreground">{label}</h3>
+      <h3 className="type-caption mb-0.5 text-detail tracking-[0.06em] text-muted-foreground">{label}</h3>
       {folded(notes).map((n) => (
         <NoteRow key={n.id} note={n} now={now} fresh={fresh} onOpen={() => onGo(n.link)} />
       ))}
@@ -141,8 +141,8 @@ function PhoneFoot({ open }: { open: boolean }) {
   return (
     <div data-notes-phone={phone} className="mt-5 flex items-center gap-3 border-t border-border pt-3">
       <BellOff className="size-[18px] flex-none text-muted-foreground" aria-hidden />
-      <span className="min-w-0 flex-1 text-[13px] leading-snug text-muted-foreground">
-        <b className="block text-[14px] font-semibold text-foreground">{phone === "blocked" ? "Blocked on this phone" : "Off on this phone"}</b>
+      <span className="min-w-0 flex-1 text-detail leading-snug text-muted-foreground">
+        <b className="block text-body-small font-semibold text-foreground">{phone === "blocked" ? "Blocked on this phone" : "Off on this phone"}</b>
         {phone === "install" ? "On iPhone, add Game Your Show to your Home Screen first." : phone === "blocked" ? "Allow notifications in your browser's settings." : "Everything still lands here."}
       </span>
       {phone === "off" && (
@@ -186,14 +186,14 @@ function NotesSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (open
     <Sheet open={open} onOpenChange={onOpenChange} title="Notifications" subtitle={!data ? "…" : !fresh.length && list.length ? "Nothing new" : undefined}>
       <div data-notes-sheet>
         {data && !list.length && (
-          <p className="py-8 text-center text-[14px] leading-snug text-muted-foreground" data-notes-empty>
+          <p className="py-8 text-center text-body-small leading-snug text-muted-foreground" data-notes-empty>
             Nothing yet. Reminders, results and your couch&rsquo;s activity land here.
           </p>
         )}
         <Band label="New" notes={fresh} now={now} fresh onGo={go} />
         <Band label="Earlier" notes={earlier} now={now} fresh={false} onGo={go} />
         {notes.isError && (
-          <p className="py-6 text-center text-[14px] text-muted-foreground">
+          <p className="py-6 text-center text-body-small text-muted-foreground">
             Couldn&rsquo;t load them.{" "}
             <button type="button" className="font-bold text-foreground underline underline-offset-4" onClick={() => void notes.refetch()}>
               Try again
@@ -206,7 +206,7 @@ function NotesSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (open
           type="button"
           data-notes-settings
           onClick={() => go("/settings?page=notifications")}
-          className="mt-4 flex min-h-11 items-center text-[13px] font-semibold text-muted-foreground underline underline-offset-[3px]"
+          className="mt-4 flex min-h-11 items-center text-detail font-semibold text-muted-foreground underline underline-offset-[3px]"
         >
           Notification settings
         </button>

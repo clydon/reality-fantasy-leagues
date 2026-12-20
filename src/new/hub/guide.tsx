@@ -89,7 +89,7 @@ function OnTvSwitch({ on }: { on: OnTv }) {
     ["sports", "Sports"],
     ["all", "All TV"],
   ];
-  const choice = "nd-press h-11 flex-auto rounded-[2px] px-2 text-[15px] font-semibold transition-colors";
+  const choice = "nd-press h-11 flex-auto rounded-[2px] px-2 text-row font-semibold transition-colors";
   return (
     <div role="radiogroup" aria-label="What the guide shows" data-guide-tv={on} className="flex flex-1 gap-[2px] rounded-[3px] p-[2px] outline-1 -outline-offset-1 outline-border">
       {choices.map(([id, label]) => (
@@ -270,7 +270,7 @@ function CardBody({ c, now, me, noTime = false }: { c: GuideCard; now: number; m
       <span aria-hidden className="absolute inset-0 -z-[1] bg-[linear-gradient(180deg,rgba(10,8,14,.15)_0%,rgba(10,8,14,.55)_48%,rgba(10,8,14,.92)_100%)]" />
       {(!noTime || c.live || quiet) && (
         <span
-          className={`absolute left-2 top-[7px] flex items-center gap-[5px] rounded-[2px] px-1.5 py-[3px] text-[13px] font-extrabold backdrop-blur-sm ${
+          className={`absolute left-2 top-[7px] flex items-center gap-[5px] rounded-[2px] px-1.5 py-[3px] text-detail font-extrabold backdrop-blur-sm ${
             c.live ? "bg-live text-live-foreground" : "bg-[rgba(10,8,14,.72)]"
           }`}
         >
@@ -294,7 +294,7 @@ function CardBody({ c, now, me, noTime = false }: { c: GuideCard; now: number; m
       )}
       {/* One the first-time tour's practice added (tour/practice-shows.ts): here for the tour, not saved. */}
       {c.key.startsWith("tour-") && (
-        <span data-practice-tag className="type-caption mb-1 self-start bg-quiet-tag py-[3px] pl-1.5 pr-2.5 text-[11px] tracking-[0.06em] text-quiet-tag-foreground [clip-path:polygon(0_0,100%_0,calc(100%_-_6px)_100%,0_100%)]">
+        <span data-practice-tag className="type-caption mb-1 self-start bg-quiet-tag py-[3px] pl-1.5 pr-2.5 text-badge tracking-[0.06em] text-quiet-tag-foreground [clip-path:polygon(0_0,100%_0,calc(100%_-_6px)_100%,0_100%)]">
           Practice
         </span>
       )}
@@ -305,7 +305,7 @@ function CardBody({ c, now, me, noTime = false }: { c: GuideCard; now: number; m
         </span>
       )}
       <span className="type-caption line-clamp-2 text-[17px] leading-[.95] [text-shadow:0_1px_8px_rgba(0,0,0,.5)]">{c.name}</span>
-      <span className="mt-1 flex items-center justify-between gap-1 text-[13px] font-semibold opacity-90">
+      <span className="mt-1 flex items-center justify-between gap-1 text-detail font-semibold opacity-90">
         <span className="truncate">{own ? planWho(c.plan!, me) : c.at < now && !c.live && !c.drop && !quiet && !c.line ? `${episodeLine(c)} · aired` : episodeLine(c)}</span>
         <Faces faces={c.faces} />
       </span>
@@ -349,12 +349,12 @@ function NextUpCard({ c, evening, today = true, onCouch }: { c: GuideCard; eveni
     <>
       <GuideArt id={`guide-next-${c.key}`} c={c} className="[filter:saturate(.5)_brightness(.7)]" />
       <span aria-hidden className="absolute inset-0 -z-[1] bg-[linear-gradient(180deg,rgba(10,8,14,.3)_0%,rgba(10,8,14,.92)_100%)]" />
-      <span className="absolute left-2 top-[7px] rounded-[2px] bg-[rgba(10,8,14,.72)] px-1.5 py-[3px] text-[13px] font-extrabold backdrop-blur-sm">
+      <span className="absolute left-2 top-[7px] rounded-[2px] bg-[rgba(10,8,14,.72)] px-1.5 py-[3px] text-detail font-extrabold backdrop-blur-sm">
         {today ? `Nothing ${evening ? "tonight" : "today"}` : "Nothing on"}
       </span>
-      <span className="type-caption text-[11px] tracking-[0.06em] text-white/70">Next up</span>
+      <span className="type-caption text-badge tracking-[0.06em] text-white/70">Next up</span>
       <span className="type-caption line-clamp-2 text-[17px] leading-[.95]">{c.name}</span>
-      <span className="mt-1 truncate text-[13px] font-semibold opacity-90">{airTime(c.at)}</span>
+      <span className="mt-1 truncate text-detail font-semibold opacity-90">{airTime(c.at)}</span>
     </>
   );
   const cls = `${CARD} h-[104px]`;
@@ -414,7 +414,7 @@ function AlsoOn({ day, label, onOpen, onMore }: { day: AlsoOnDay; label: string;
           type="button"
           data-also-more={day.offset}
           onClick={onMore}
-          className="nd-press flex h-11 items-center justify-center rounded-[3px] text-[13px] font-semibold text-muted-foreground outline-1 -outline-offset-1 outline-dashed outline-border"
+          className="nd-press flex h-11 items-center justify-center rounded-[3px] text-detail font-semibold text-muted-foreground outline-1 -outline-offset-1 outline-dashed outline-border"
         >
           {more} more on TV
         </button>
@@ -467,7 +467,7 @@ function WeekCells({ week, day, onDay, highlight }: { week: GuideDay[]; day: num
               onClick={() => onDay(d.offset)}
               className={`nd-press relative flex min-h-[74px] flex-col items-center gap-1 rounded-[3px] pb-1.5 pt-2 transition-colors duration-200 ${on ? "text-foreground" : ""}`}
             >
-              <span className={`type-caption text-[13px] tracking-[0.04em] ${on ? "" : d.offset === 0 ? "text-chyron-line" : "text-muted-foreground"}`}>{cellLabel(d)}</span>
+              <span className={`type-caption text-detail tracking-[0.04em] ${on ? "" : d.offset === 0 ? "text-chyron-line" : "text-muted-foreground"}`}>{cellLabel(d)}</span>
               <span className="type-num text-[19px] leading-none">{date.getDate()}</span>
               <span className="flex h-3 items-center gap-[2px]" aria-hidden>
                 {live && <i className="mr-[2px] size-1.5 rounded-full bg-live" />}
@@ -541,7 +541,7 @@ function DayRundown({
   }, []);
   const fade = more && above ? "linear-gradient(180deg, transparent 0%, #000 14%, #000 72%, transparent 100%)" : more ? "linear-gradient(180deg, #000 72%, transparent 100%)" : above ? "linear-gradient(180deg, transparent 0%, #000 14%)" : null;
   const nowLine = (
-    <div data-guide-now className="type-caption flex h-4 items-center gap-2 text-[13px] tracking-[0.06em] text-chyron-line after:h-0.5 after:flex-1 after:bg-chyron-line">
+    <div data-guide-now className="type-caption flex h-4 items-center gap-2 text-detail tracking-[0.06em] text-chyron-line after:h-0.5 after:flex-1 after:bg-chyron-line">
       Now {timeOf(now)}
     </div>
   );
@@ -550,7 +550,7 @@ function DayRundown({
     <div data-guide-day={d.offset} className="mt-5 px-4" style={{ minHeight: "calc(max(232px, 100svh - 470px) + 52px)" }}>
       <h2 className="type-caption mb-3 flex items-baseline gap-2 text-[24px]">
         {title}
-        <span className="text-[14px] font-semibold normal-case tracking-normal text-muted-foreground [font-stretch:100%]">
+        <span className="text-body-small font-semibold normal-case tracking-normal text-muted-foreground [font-stretch:100%]">
           {DAY[date.getDay()]} {MON[date.getMonth()]} {date.getDate()}
         </span>
       </h2>
@@ -569,7 +569,7 @@ function DayRundown({
             <div key={cards[0].key} className="contents">
               {d.nowAt === k && nowLine}
               <div data-guide-slot className="grid flex-none grid-cols-[58px_1fr] items-start gap-2">
-                <span className={`type-caption pt-1 text-[15px] leading-tight ${live ? "text-live" : cards[0].at < now ? "text-muted-foreground" : ""}`}>
+                <span className={`type-caption pt-1 text-row leading-tight ${live ? "text-live" : cards[0].at < now ? "text-muted-foreground" : ""}`}>
                   {timeOf(cards[0].at).replace(":00", "")}
                 </span>
                 <div className={`flex min-w-0 gap-2 ${cards.length > 2 ? "flex-wrap" : ""}`} data-guide-same={cards.length > 1 || undefined}>
@@ -591,7 +591,7 @@ function DayRundown({
               <NextUpCard c={next} evening={evening && d.offset === 0} today={d.offset === 0} onCouch={onCouch} />
             </>
           ) : (
-            !onTv && <div className="grid h-14 place-items-center rounded-[3px] border border-dashed border-border text-[13px] text-muted-foreground">Nothing on</div>
+            !onTv && <div className="grid h-14 place-items-center rounded-[3px] border border-dashed border-border text-detail text-muted-foreground">Nothing on</div>
           ))}
         {also && <AlsoOn day={also} label={d.slots.length ? "Also on" : "On TV"} onOpen={onListing} onMore={() => onMore(d)} />}
       </div>
@@ -638,7 +638,7 @@ function MiniCard({ c, offset, now, along, onOpen }: { c: GuideCard; offset: num
       <GuideArt id={`ontv-${c.key}`} c={c} bare />
       <span aria-hidden className="absolute inset-0 -z-[1] bg-[linear-gradient(180deg,rgba(10,8,14,.1)_0%,rgba(10,8,14,.5)_45%,rgba(10,8,14,.92)_100%)]" />
       <span
-        className={`absolute left-1.5 top-1.5 flex items-center gap-1 rounded-[2px] px-1.5 py-[2px] text-[13px] font-extrabold backdrop-blur-sm ${live ? "bg-live text-live-foreground" : "bg-[rgba(10,8,14,.72)]"}`}
+        className={`absolute left-1.5 top-1.5 flex items-center gap-1 rounded-[2px] px-1.5 py-[2px] text-detail font-extrabold backdrop-blur-sm ${live ? "bg-live text-live-foreground" : "bg-[rgba(10,8,14,.72)]"}`}
       >
         {live && <i className="size-1.5 animate-pulse rounded-full bg-current motion-reduce:animate-none" aria-hidden />}
         {when}
@@ -654,11 +654,11 @@ function MiniCard({ c, offset, now, along, onOpen }: { c: GuideCard; offset: num
       )}
       {/* One the first-time tour's practice added: here for the tour, not saved. */}
       {c.key.startsWith("tour-") && (
-        <span data-practice-tag className="type-caption mb-1 self-start bg-quiet-tag py-[2px] pl-1.5 pr-2.5 text-[11px] tracking-[0.06em] text-quiet-tag-foreground [clip-path:polygon(0_0,100%_0,calc(100%_-_6px)_100%,0_100%)]">
+        <span data-practice-tag className="type-caption mb-1 self-start bg-quiet-tag py-[2px] pl-1.5 pr-2.5 text-badge tracking-[0.06em] text-quiet-tag-foreground [clip-path:polygon(0_0,100%_0,calc(100%_-_6px)_100%,0_100%)]">
           Practice
         </span>
       )}
-      <span className="type-caption truncate text-[15px] leading-[.95] [text-shadow:0_1px_8px_rgba(0,0,0,.5)]">{c.name}</span>
+      <span className="type-caption truncate text-row leading-[.95] [text-shadow:0_1px_8px_rgba(0,0,0,.5)]">{c.name}</span>
     </>
   );
   return practice ? (
@@ -707,7 +707,7 @@ export function OnTvRow({ home: read, couch }: { home: Home; couch: Couch | null
           </span>
           {/* The way into the full guide (the user, 2026-11-15: grey "Guide >" too subtle, a white plate too loud): the system's
               secondary control, an outline at the control edge's 3:1 with bone words and an arrow. The white plate stays the move's. */}
-          <span className="flex h-8 w-fit items-center gap-1 rounded-[3px] px-2 text-[14px] font-semibold text-foreground outline-1 -outline-offset-1 outline-edge">
+          <span className="flex h-8 w-fit items-center gap-1 rounded-[3px] px-2 text-body-small font-semibold text-foreground outline-1 -outline-offset-1 outline-edge">
             Guide
             <ArrowRight className="size-3.5" aria-hidden />
           </span>
@@ -737,14 +737,14 @@ export function OnTvRow({ home: read, couch }: { home: Home; couch: Couch | null
               className="nd-press flex h-[72px] w-[104px] flex-none flex-col items-start justify-center gap-1 rounded-[3px] px-2.5 text-left outline-1 -outline-offset-1 outline-edge"
             >
               <span className="type-caption text-[17px] leading-none">The whole week</span>
-              <span className="flex items-center gap-1 text-[13px] font-semibold text-foreground">
+              <span className="flex items-center gap-1 text-detail font-semibold text-foreground">
                 Guide
                 <ArrowRight className="size-3.5" aria-hidden />
               </span>
             </button>
           </div>
         ) : (
-          <button type="button" onClick={() => page.show()} className="flex min-w-0 flex-1 items-center px-3 text-left text-[14px] leading-snug text-muted-foreground">
+          <button type="button" onClick={() => page.show()} className="flex min-w-0 flex-1 items-center px-3 text-left text-body-small leading-snug text-muted-foreground">
             Nothing of yours on this week. See what&rsquo;s on TV
           </button>
         )}
@@ -768,7 +768,7 @@ export function GuidePage({ home, couch }: { home: Home; couch: Couch | null }) 
           type="button"
           data-guide-add
           onClick={() => openWatching({ kind: "add", scope: "shows" })}
-          className="nd-press flex h-11 flex-none items-center gap-1 rounded-[3px] px-3 text-[15px] font-semibold text-foreground outline-1 -outline-offset-1 outline-input"
+          className="nd-press flex h-11 flex-none items-center gap-1 rounded-[3px] px-3 text-row font-semibold text-foreground outline-1 -outline-offset-1 outline-input"
         >
           <Plus className="size-4" aria-hidden />
           Add a show
@@ -848,7 +848,7 @@ function GuideBody({ home: read, couch }: { home: Home; couch: Couch | null }) {
         <StreamingRail home={home} couch={couch} />
         {hidden.length > 0 && (
           <div className="px-4 pt-4">
-            <button type="button" data-guide-hidden onClick={() => setHiddenOpen(true)} className="flex h-10 items-center gap-1.5 text-[14px] font-bold text-foreground underline-offset-2 hover:underline">
+            <button type="button" data-guide-hidden onClick={() => setHiddenOpen(true)} className="flex h-10 items-center gap-1.5 text-body-small font-bold text-foreground underline-offset-2 hover:underline">
               <EyeOff className="size-4" aria-hidden />
               {hidden.length} hidden
             </button>
@@ -903,7 +903,7 @@ function CouchShowSheet({ home, couch, card, onOpenChange }: { home: Home; couch
               </>
             )}
           </div>
-          <p className="mb-3 text-[15px] leading-snug text-muted-foreground">
+          <p className="mb-3 text-row leading-snug text-muted-foreground">
             {who.length ? `${namesOf(who)} ${who.length === 1 ? "watches" : "watch"} it.` : "Someone on the couch watches it."} Add it to your shows and the couch sees you do.
           </p>
           {plans.length > 0 && (
@@ -1010,7 +1010,7 @@ function ListingSheet({ l, couchId, onOpenChange }: { l: AlsoOnItem | null; couc
             <span aria-hidden className="absolute inset-0 -z-[1] bg-[linear-gradient(180deg,rgba(16,14,21,.05),rgba(16,14,21,.85))]" />
             <b className="type-caption text-[26px] text-white">{c.name}</b>
           </div>
-          <p className="mb-3 text-[15px] leading-snug text-muted-foreground">
+          <p className="mb-3 text-row leading-snug text-muted-foreground">
             {couch ? <>Nobody on the couch watches it yet. Add it to your shows and they&rsquo;ll see you do.</> : <>Add it to your shows and it joins your guide.</>}
           </p>
           <div className="flex flex-col gap-2.5">
@@ -1077,8 +1077,8 @@ function EveningSheet({ day, also, now, onOpenChange }: { day: GuideDay | null; 
           <div key={l.key} data-evening-row={l.key} data-tvmaze={l.tvmazeId} className="flex min-h-[64px] items-center gap-3 border-b border-border py-1.5">
             <ListingArt l={l} className="h-[54px] w-10 flex-none rounded-[3px]" />
             <span className="min-w-0 flex-1">
-              <b className="block truncate text-[15px]">{l.name}</b>
-              <span className="block truncate text-[13px] text-muted-foreground">
+              <b className="block truncate text-row">{l.name}</b>
+              <span className="block truncate text-detail text-muted-foreground">
                 {listingTime(l)} · {listingLine(l)}
               </span>
             </span>
@@ -1125,7 +1125,7 @@ function HiddenSheet({ open, onOpenChange, hidden }: { open: boolean; onOpenChan
           const key = h.showId ?? `tv:${h.tvmazeId}`;
           return (
             <div key={key} data-hidden-row={h.name} className="flex min-h-[58px] items-center gap-3 border-b border-border">
-              <b className="min-w-0 flex-1 truncate text-[15px]">{h.name}</b>
+              <b className="min-w-0 flex-1 truncate text-row">{h.name}</b>
               <button
                 type="button"
                 disabled={busy === key}

@@ -160,7 +160,7 @@ function BigHero({ big, label, line }: { big: ReactNode; label: string; line: Re
       <b className="type-num flex-none text-[112px] leading-[.78] tracking-[-0.01em]">{big}</b>
       <div>
         <span className="type-label block text-muted-foreground">{label}</span>
-        <p className="mt-1.5 max-w-[28ch] text-[15px] leading-snug">{line}</p>
+        <p className="mt-1.5 max-w-[28ch] text-row leading-snug">{line}</p>
       </div>
     </section>
   );
@@ -168,7 +168,7 @@ function BigHero({ big, label, line }: { big: ReactNode; label: string; line: Re
 
 function SpoilerSafe() {
   return (
-    <div className="mx-3 mt-3.5 flex items-center gap-2 rounded-[3px] bg-good/10 px-3 py-[9px] text-[13px]">
+    <div className="mx-3 mt-3.5 flex items-center gap-2 rounded-[3px] bg-good/10 px-3 py-[9px] text-detail">
       <ShieldCheck className="size-[15px] flex-none text-good" aria-hidden />
       <span>
         <b className="text-good">Spoiler-safe</b> · up to where you are in each show
@@ -192,7 +192,7 @@ function Empty({ icon: Icon, title, line }: { icon: LucideIcon; title: string; l
       <Icon className="mt-0.5 size-6 flex-none text-muted-foreground" aria-hidden />
       <span>
         <b className="block text-base">{title}</b>
-        <small className="mt-0.5 block text-[13px] leading-snug text-muted-foreground">{line}</small>
+        <small className="mt-0.5 block text-detail leading-snug text-muted-foreground">{line}</small>
       </span>
     </div>
   );
@@ -228,7 +228,7 @@ function RankList({ rows, me, couchId = null }: { rows: RankRow[]; me: string; c
             <span className={`type-num w-7 text-[22px] ${row.place === 1 || mine ? "" : "text-muted-foreground"}`}>{row.rank}</span>
             <Avatar id={row.userId} name={row.name} size={30} />
             <span className="min-w-0 flex-1">
-              <span className="flex items-center gap-1.5 text-[15px] font-semibold">
+              <span className="flex items-center gap-1.5 text-row font-semibold">
                 <span className="truncate">{row.name}</span>
                 {mine && <span className="type-caption rounded-[2px] bg-plate-foreground px-1.5 py-0.5 text-[10px] text-plate">You</span>}
                 {row.move && (
@@ -270,7 +270,7 @@ function HowYouEarn() {
       {TIERS.map(({ points, ways }) => (
         <div key={points} data-earn={points} className="flex gap-3 border-t border-border py-3">
           <b className="type-num w-8 flex-none text-[26px] leading-none">{points}</b>
-          <ul className="min-w-0 flex-1 space-y-1 text-[15px] leading-snug">
+          <ul className="min-w-0 flex-1 space-y-1 text-row leading-snug">
             {ways.map((w) => (
               <li key={w.kind}>
                 {w.says}
@@ -347,7 +347,7 @@ function RankingsPage({ hub, me, couchId = null }: { hub: CouchHub | undefined; 
             >
               <Avatar id={h.userId} name={h.name} size={30} />
               <span className="min-w-0 flex-1">
-                <b className="block truncate text-[15px]">{h.name}</b>
+                <b className="block truncate text-row">{h.name}</b>
                 <small className="block text-[12.5px] text-muted-foreground">
                   in {h.games} {h.games === 1 ? "game" : "games"}
                   {h.tied ? ` · ${h.tied} level` : ""}
@@ -362,7 +362,7 @@ function RankingsPage({ hub, me, couchId = null }: { hub: CouchHub | undefined; 
         </div>
       ) : (
         <>
-          <p className="mx-3 mb-1 mt-2.5 text-[13px] leading-snug text-muted-foreground" data-rank-explainer>
+          <p className="mx-3 mb-1 mt-2.5 text-detail leading-snug text-muted-foreground" data-rank-explainer>
             Points for joining in, not for winning.
           </p>
           <RankList rows={rows} me={me} couchId={couchId} />
@@ -407,13 +407,13 @@ function StatCard({
     >
       {photo}
       <span className="absolute left-2.5 top-2.5 flex items-center gap-1.5 rounded-[3px] bg-[rgba(16,14,21,.75)] py-1 pl-1 pr-2 text-xs font-bold">{chip}</span>
-      <span className="type-caption absolute bottom-[86px] left-0 max-w-[92%] bg-secondary py-[7px] pl-3 pr-[22px] text-[15px] tracking-[0.05em] [clip-path:polygon(0_0,100%_0,calc(100%_-_12px)_100%,0_100%)]">
+      <span className="type-caption absolute bottom-[86px] left-0 max-w-[92%] bg-secondary py-[7px] pl-3 pr-[22px] text-row tracking-[0.05em] [clip-path:polygon(0_0,100%_0,calc(100%_-_12px)_100%,0_100%)]">
         {stat}
       </span>
       <span className="absolute inset-x-0 bottom-0 flex min-h-[86px] items-end gap-3 bg-plate px-3.5 py-2.5 text-plate-foreground">
         <span className="min-w-0 flex-1">
           <b className="type-caption block truncate text-[32px] leading-none">{who}</b>
-          <small className="mt-1 block text-[13px] text-plate-muted">{line}</small>
+          <small className="mt-1 block text-detail text-plate-muted">{line}</small>
         </span>
         {n != null && <span className="type-num text-[64px] leading-[.8]">{n}</span>}
       </span>
@@ -562,7 +562,7 @@ function ByTheNumbers({ shows, couch, accolades }: { shows: HomeShow[]; couch: C
                   <Pair two={top.map((r) => r.c)} face={(c) => <Face src={c.photo} name={c.first} className="block size-[38px]" />} />
                 )}
                 <span className="min-w-0 flex-1">
-                  <b className="block text-[15px] leading-snug">{st.name}</b>
+                  <b className="block text-row leading-snug">{st.name}</b>
                   <small className="block text-[12.5px] leading-snug text-muted-foreground" data-numbers-who>
                     {top.length === 1 ? `${top[0].c.first} leads` : `${joinNames(top.map((r) => r.c.first))} lead`}
                   </small>
@@ -576,7 +576,7 @@ function ByTheNumbers({ shows, couch, accolades }: { shows: HomeShow[]; couch: C
                 type="button"
                 data-numbers-more={unnamed}
                 onClick={() => page.openAt(null, s.seasonId)}
-                className="flex min-h-12 w-full items-center gap-3 border-t border-border text-left text-[13px] text-muted-foreground"
+                className="flex min-h-12 w-full items-center gap-3 border-t border-border text-left text-detail text-muted-foreground"
               >
                 <span className="min-w-0 flex-1">
                   {unnamed} more {unnamed === 1 ? "stat" : "stats"} with no clear lead yet
@@ -603,7 +603,7 @@ function ByTheNumbers({ shows, couch, accolades }: { shows: HomeShow[]; couch: C
                 </span>
               )}
               <span className="min-w-0 flex-1">
-                <b className="block text-[15px] leading-snug">{a.stat}</b>
+                <b className="block text-row leading-snug">{a.stat}</b>
                 <small className="block text-[12.5px] text-muted-foreground">
                   {a.who} · {a.line}
                 </small>
@@ -746,7 +746,7 @@ function ShowRecap({ s, shows, couch, onPick }: { s: HomeShow; shows: HomeShow[]
                   {(groups.length > 1 || g.colour) && (
                     <span className="mb-1.5 flex items-center gap-2">
                       {g.colour && <i className="size-2.5 rounded-[2px]" style={{ background: g.colour }} aria-hidden />}
-                      <b className="type-caption text-[15px]">{g.name}</b>
+                      <b className="type-caption text-row">{g.name}</b>
                       <small className="text-xs text-muted-foreground">{g.people.length}</small>
                     </span>
                   )}
@@ -754,7 +754,7 @@ function ShowRecap({ s, shows, couch, onPick }: { s: HomeShow; shows: HomeShow[]
                     {g.people.map((c) => (
                       <button key={c.name} type="button" data-door-cast={c.name} onClick={() => drill.open({ kind: "cast", name: c.name })} className="nd-press flex min-w-0 flex-col items-center gap-1">
                         <Face src={c.photo} name={c.name} className="aspect-square w-full rounded-[3px] text-[18px]" />
-                        <small className="w-full truncate text-center text-[11px]">{c.first}</small>
+                        <small className="w-full truncate text-center text-badge">{c.first}</small>
                       </button>
                     ))}
                   </div>
@@ -771,11 +771,11 @@ function ShowRecap({ s, shows, couch, onPick }: { s: HomeShow; shows: HomeShow[]
                 {!!r.out?.length && (
                   <span className="flex flex-none">
                     {r.out.map((o) => (
-                      <Face key={o.id} src={o.photo} name={o.name} className="size-9 rounded-[3px] text-[14px] [filter:grayscale(1)]" />
+                      <Face key={o.id} src={o.photo} name={o.name} className="size-9 rounded-[3px] text-body-small [filter:grayscale(1)]" />
                     ))}
                   </span>
                 )}
-                <span className="min-w-0 flex-1 text-[15px]">{lineOf(r)}</span>
+                <span className="min-w-0 flex-1 text-row">{lineOf(r)}</span>
                 <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
               </button>
             ))}
@@ -783,7 +783,7 @@ function ShowRecap({ s, shows, couch, onPick }: { s: HomeShow; shows: HomeShow[]
           <NavLink
             href={paths.watch(s.seasonId)}
             data-po-watch
-            className="nd-press mx-3 mt-6 flex h-12 items-center justify-center gap-2 rounded-[3px] text-[15px] font-bold outline-1 -outline-offset-1 outline-input"
+            className="nd-press mx-3 mt-6 flex h-12 items-center justify-center gap-2 rounded-[3px] text-row font-bold outline-1 -outline-offset-1 outline-input"
           >
             <Tv className="size-5" aria-hidden />
             Watch along · Episode {last.number + 1}
@@ -831,12 +831,12 @@ function TrophyShelf({ hub, me, couchId }: { hub: CouchHub | undefined; me: stri
                 <b className="type-caption text-base">{p.label}</b>
                 {/* A game over a span says which (step 6 of docs/PLAN-sports-data.md). */}
                 {p.span && (
-                  <b data-plaque-span className="text-[13px] font-semibold">
+                  <b data-plaque-span className="text-detail font-semibold">
                     {p.span}
                   </b>
                 )}
                 <small className="text-[12.5px] text-muted-foreground">{plaqueLine(p, me)}</small>
-                {p.ranItBack && <span className="type-caption mt-1 self-start rounded-[2px] bg-secondary px-[7px] py-[3px] text-[11px] tracking-[0.06em]">Ran it back</span>}
+                {p.ranItBack && <span className="type-caption mt-1 self-start rounded-[2px] bg-secondary px-[7px] py-[3px] text-badge tracking-[0.06em]">Ran it back</span>}
               </div>
             );
           })}
@@ -859,7 +859,7 @@ function TrophyShelf({ hub, me, couchId }: { hub: CouchHub | undefined; me: stri
                   <RotateCcw className="size-[18px]" aria-hidden />
                 </span>
                 <span className="min-w-0 flex-1">
-                  <b className="block text-[15px]">{a.label}</b>
+                  <b className="block text-row">{a.label}</b>
                   <small className="block text-[12.5px] text-muted-foreground">{p ? `${p.name || p.gameName} again, after ${p.label}${p.span ? ` · ${p.span}` : ""}` : "The same game again"}</small>
                 </span>
                 <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
@@ -879,7 +879,7 @@ function TrophyShelf({ hub, me, couchId }: { hub: CouchHub | undefined; me: stri
                   <Icon className="size-[18px]" aria-hidden />
                 </span>
                 <span className="min-w-0 flex-1">
-                  <b className="block text-[15px]">{r.title}</b>
+                  <b className="block text-row">{r.title}</b>
                   <small className="block text-[12.5px] text-muted-foreground">
                     {r.who.name} · {r.line}
                   </small>

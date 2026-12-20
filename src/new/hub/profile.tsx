@@ -55,7 +55,7 @@ function YourNumbers({ hub, close }: { hub: CouchHub | undefined; close: () => v
           </NavLink>
         </>
       ) : (
-        <p className="mt-3 text-[13px] leading-snug text-muted-foreground">Your numbers fill in as the couch plays: every game you play counts, as far as you&apos;ve seen.</p>
+        <p className="mt-3 text-detail leading-snug text-muted-foreground">Your numbers fill in as the couch plays: every game you play counts, as far as you&apos;ve seen.</p>
       )}
       <div className="mt-2 flex flex-col">
         {y.place && (
@@ -112,7 +112,7 @@ export function ProfileSheet({ open, onOpenChange, me, couch, hub }: { open: boo
         >
           <FaceStack people={couch.members} size={24} />
           <span className="min-w-0 flex-1">
-            <b className="block truncate text-[15px] font-semibold">{couch.name}</b>
+            <b className="block truncate text-row font-semibold">{couch.name}</b>
             <small className="block truncate text-[12.5px] text-muted-foreground">{couchLine(couch)}</small>
           </span>
           <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
@@ -129,7 +129,7 @@ export function ProfileSheet({ open, onOpenChange, me, couch, hub }: { open: boo
           className="nd-press mb-3.5 flex min-h-12 w-full items-center gap-2.5 rounded-[3px] bg-secondary px-3 py-2 text-left"
         >
           <span className="min-w-0 flex-1">
-            <b className="block text-[15px] font-semibold">No couch yet</b>
+            <b className="block text-row font-semibold">No couch yet</b>
             <small className="block text-[12.5px] text-muted-foreground">Start one for your people, or join one with a code</small>
           </span>
           <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
@@ -142,8 +142,8 @@ export function ProfileSheet({ open, onOpenChange, me, couch, hub }: { open: boo
             <KeyRound className="size-[18px]" aria-hidden />
           </span>
           <span className="min-w-0 flex-1">
-            <b className="block text-[15px]">Site admin</b>
-            <small className="block text-[13px] text-muted-foreground">{inbox.data ? (needs ? `${needs} need${needs === 1 ? "s" : ""} you` : "Nothing needs you") : "To do, search and the site's settings"}</small>
+            <b className="block text-row">Site admin</b>
+            <small className="block text-detail text-muted-foreground">{inbox.data ? (needs ? `${needs} need${needs === 1 ? "s" : ""} you` : "Nothing needs you") : "To do, search and the site's settings"}</small>
           </span>
           <ChevronRight className="size-5 text-muted-foreground" aria-hidden />
         </NavLink>

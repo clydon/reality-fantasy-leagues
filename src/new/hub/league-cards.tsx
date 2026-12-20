@@ -266,7 +266,7 @@ export function LeagueCard({ card, preview }: { card: LeagueCardData; preview?: 
           <TeamMark abbr={t.abbreviation ?? t.short} color={t.color} size="xs" team={teamKeyOf(t.league, t.id)} />
         </span>
       ))}
-      {more > 0 && <span className="type-num pl-0.5 text-[13px] font-bold text-white/75 [text-shadow:0_1px_4px_rgba(0,0,0,.8)]">+{more}</span>}
+      {more > 0 && <span className="type-num pl-0.5 text-detail font-bold text-white/75 [text-shadow:0_1px_4px_rgba(0,0,0,.8)]">+{more}</span>}
     </>
   );
 
@@ -280,16 +280,16 @@ export function LeagueCard({ card, preview }: { card: LeagueCardData; preview?: 
           {/* A long name ("NCAA Men's Basketball") gives way before the week does its share (A2's check: it overflowed). */}
           <span className="flex min-w-0 items-baseline gap-2">
             <b className="type-caption min-w-0 shrink truncate text-[22px] leading-none">{name}</b>
-            {week && <span className="type-caption min-w-0 shrink-[4] truncate text-[15px] leading-none tracking-[0.02em] text-white/60">{week}</span>}
+            {week && <span className="type-caption min-w-0 shrink-[4] truncate text-row leading-none tracking-[0.02em] text-white/60">{week}</span>}
           </span>
           {words && (
-            <span data-league-line className="mt-1 block truncate text-[13px] font-semibold text-white/75">
+            <span data-league-line className="mt-1 block truncate text-detail font-semibold text-white/75">
               {words}
             </span>
           )}
         </span>
         {best != null && (
-          <span data-league-best className="type-caption flex-none bg-plate py-1 pl-2 pr-3 text-[13px] text-plate-foreground [clip-path:polygon(0_0,100%_0,calc(100%_-_7px)_100%,0_100%)]">
+          <span data-league-best className="type-caption flex-none bg-plate py-1 pl-2 pr-3 text-detail text-plate-foreground [clip-path:polygon(0_0,100%_0,calc(100%_-_7px)_100%,0_100%)]">
             Best {ordinal(best)}
           </span>
         )}

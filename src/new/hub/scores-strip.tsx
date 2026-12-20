@@ -132,7 +132,7 @@ export function ScoresStrip({ home, couch }: { home: Home; couch: Couch | null }
           Scores
           <ChevronRight className="size-4 flex-none" strokeWidth={2.6} aria-hidden />
         </span>
-        <span className="flex flex-col whitespace-nowrap text-[13px] font-semibold leading-[1.2] text-muted-foreground">
+        <span className="flex flex-col whitespace-nowrap text-detail font-semibold leading-[1.2] text-muted-foreground">
           {live > 0 && (
             <span data-scores-live className="flex items-center gap-1 font-bold text-foreground">
               <i className="size-[7px] flex-none animate-pulse rounded-full bg-live motion-reduce:animate-none" aria-hidden />
@@ -193,7 +193,7 @@ function AllScores({ open, onOpenChange, bugs, around, meId, now, total, live }:
               </div>
             )}
             {leagueOf(l) && (
-              <NavLink href={paths.league(leagueOf(l)!, "schedule")} onClick={() => onOpenChange(false)} data-scores-schedule={l} className="nd-press mt-1 flex h-11 items-center gap-1 text-[14px] font-semibold">
+              <NavLink href={paths.league(leagueOf(l)!, "schedule")} onClick={() => onOpenChange(false)} data-scores-schedule={l} className="nd-press mt-1 flex h-11 items-center gap-1 text-body-small font-semibold">
                 {l}&rsquo;s whole schedule <ChevronRight className="size-4" aria-hidden />
               </NavLink>
             )}

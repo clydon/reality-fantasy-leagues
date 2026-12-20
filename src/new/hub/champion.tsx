@@ -76,7 +76,7 @@ export function ChampionPlate({ champ, meId }: { champ: Champ; meId: string }) {
       <span aria-hidden className="absolute inset-0 -z-[1] bg-[linear-gradient(180deg,rgba(16,14,21,.45)_0%,rgba(16,14,21,.78)_42%,rgba(16,14,21,.96)_100%)]" />
       <div className="flex flex-col gap-3 p-3.5 pr-2">
         <div className="flex items-start gap-2">
-          <span className="gp-tag-in type-caption mt-1 bg-secondary py-[5px] pl-[9px] pr-[18px] text-[13px] tracking-[0.06em] text-foreground [clip-path:polygon(0_0,100%_0,calc(100%_-_9px)_100%,0_100%)]">{champ.season}</span>
+          <span className="gp-tag-in type-caption mt-1 bg-secondary py-[5px] pl-[9px] pr-[18px] text-detail tracking-[0.06em] text-foreground [clip-path:polygon(0_0,100%_0,calc(100%_-_9px)_100%,0_100%)]">{champ.season}</span>
           <span className="flex-1" />
           <button
             type="button"
@@ -119,7 +119,7 @@ export function ChampionPlate({ champ, meId }: { champ: Champ; meId: string }) {
             })}
           </span>
           {shown.length > 0 && (
-            <span className="flex flex-col gap-1 text-[14px] leading-snug">
+            <span className="flex flex-col gap-1 text-body-small leading-snug">
               {shown.map((g) => (
                 <span key={g.leagueId} data-champion-line className="truncate">
                   <b className="font-semibold">{g.name}</b>
