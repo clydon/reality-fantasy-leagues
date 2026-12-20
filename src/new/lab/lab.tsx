@@ -167,7 +167,7 @@ export function EngineLab() {
           {verdict.waits.length > 0 && <List title="What it waits for (specWaitsFor)" items={verdict.waits.map((w) => `${w.at || "the spec"}: ${w.problem}${w.step ? ` (${w.step})` : ""}`)} data="waits" />}
           {verdict.describe && (
             <>
-              <p data-lab-sentence className="rounded-[3px] bg-card p-3 text-[15px] leading-snug">
+              <p data-lab-sentence className="rounded-[3px] bg-card p-3 text-row leading-snug">
                 {verdict.describe.sentence}
               </p>
               <List title="How it works" items={verdict.describe.rules} data="rules" />
