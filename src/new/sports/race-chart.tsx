@@ -44,7 +44,8 @@ export function raceTone(race: Race, lit: string | null, colour: (id: string) =>
   };
 }
 
-/** A row's 20 px piece of its person's line (the main session, part 2's check: rows didn't say they light a line). */
+/** A row's 20 px piece of its person's line (the main session, part 2's check: rows didn't say they light a line). Retired in lane 6
+ *  part 10 for both lanes (beside a total it read as a minus sign): a row's face carries the link, ringed in the couch colour when lit. */
 export function RaceSwatch({ tone }: { tone: { stroke: string; width: number; drawn: boolean } }) {
   // A short run of the line, set by the row's total (before the name it read as a dash, "1st — Riley"; with an end dot, an arrow).
   return <span aria-hidden data-race-swatch className="block h-0 w-5 rounded-full transition-[border-color] duration-150 motion-reduce:transition-none" style={{ borderTop: `${tone.width}px solid ${tone.drawn ? tone.stroke : "transparent"}` }} />;

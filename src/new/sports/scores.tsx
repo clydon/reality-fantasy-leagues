@@ -310,7 +310,7 @@ function gameScoreOf(g: GameMoment | null, { hidden, shownSet, seen, places, rec
  * a game of yours in (showScores), then a toast with Hide again (a mis-tap has an easy undo: the user's rule). `name`: the game's,
  * for the toast ("Bills at Chiefs shown"). The Scores strip's tile draws the same eye in the same outline, its compact form.
  */
-export function ShowButton({ ids, league, name, className = "", data, week = null, later = [] }: { ids: string[]; league?: string; name?: string | null; className?: string; data?: Record<string, string>; /** A week's Show (lane 6 part 9): its name ("Wk 10") on the button, the ask and the toast; `later`, its games still to kick off. */ week?: string | null; later?: string[] }) {
+export function ShowButton({ ids, league, name, className = "", data, week = null, later = [], what = null }: { ids: string[]; league?: string; name?: string | null; className?: string; data?: Record<string, string>; /** A week's Show (lane 6 part 9): its name ("Wk 10") on the button, the ask and the toast; `later`, its games still to kick off. */ week?: string | null; later?: string[]; /** The button's words when they name what's held ("Show Broncos D/ST": lane 6 part 10). */ what?: string | null }) {
   const [busy, setBusy] = useState(false);
   if (!ids.length) return null;
   const many = ids.length > 1;
@@ -336,7 +336,7 @@ export function ShowButton({ ids, league, name, className = "", data, week = nul
       <span className="inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-[3px] px-2.5 text-[13.5px] font-bold outline-1 -outline-offset-1 outline-edge">
         <Eye className="size-4" aria-hidden />
         {/* A week's says which (the part 8 check: "Show all" read as every score on the account). */}
-        {week ? `Show ${week}` : many ? "Show all" : "Show score"}
+        {what ?? (week ? `Show ${week}` : many ? "Show all" : "Show score")}
       </span>
     </button>
   );

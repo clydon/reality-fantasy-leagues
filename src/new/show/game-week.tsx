@@ -122,11 +122,13 @@ function PairStrip({ g, mine, theirs, live = null, hidden = 0 }: { g: GameView; 
   const pairs = (pairLines(g, mine.map(blank), (shown ? theirs : mine).map(blank), false) ?? []).map((p) => (shown ? p : { ...p, b: null }));
   // Lane 6 part 10 (the part 9 check: muted grey meant three things): muted is one thing, a settled pair's lower number. A pair with
   // a man still playing, to come or hidden has no verdict yet: both full ink (a bye counts nothing).
+  // The part 10 check: one weight rule with the sheet, the pair's higher bold even while it's played, the lower regular.
   const scoreOf = (l: Line | null) => {
     const st = l ? live?.[l.id] : null;
-    return !st ? null : st.state === "final" ? (st.points ?? 0) : st.state === "bye" ? 0 : null;
+    return !st ? null : st.state === "live" || st.state === "final" ? (st.points ?? 0) : st.state === "bye" ? 0 : null;
   };
-  const half = (l: Line | null, end: boolean, lower = false) => {
+  const settledOf = (l: Line | null) => ["final", "bye"].includes((l ? live?.[l.id]?.state : null) ?? "");
+  const half = (l: Line | null, end: boolean, lower = false, settled = false) => {
     if (!l)
       return (theirs === "hidden" || hidden > 0) && end ? (
         <span className="flex items-center justify-between gap-1.5" aria-hidden>
@@ -152,7 +154,7 @@ function PairStrip({ g, mine, theirs, live = null, hidden = 0 }: { g: GameView; 
     const num = !st ? null : st.state === "live" || st.state === "final" ? (
       <span className="flex flex-none items-center gap-1" data-week-pair-points={st.state}>
         {st.state === "live" && <i aria-label="playing now" data-week-live-dot className="size-1.5 rounded-full bg-live" />}
-        <b className={`type-num text-[15px] leading-none ${lower ? "font-normal text-muted-foreground" : ""}`}>{proj1(st.points ?? 0)}</b>
+        <b className={`type-num text-[15px] leading-none ${lower ? (settled ? "font-normal text-muted-foreground" : "font-normal") : ""}`}>{proj1(st.points ?? 0)}</b>
       </span>
     ) : st.state === "pre" ? (
       // A projection never reads as a score: upright plain figures in ink and its word (lane 6 part 10: muted is a settled pair's
@@ -181,11 +183,12 @@ function PairStrip({ g, mine, theirs, live = null, hidden = 0 }: { g: GameView; 
       {pairs.map((p, i) => {
         const a = scoreOf(p.a), b = scoreOf(p.b);
         const both = a !== null && b !== null && a !== b;
+        const done = settledOf(p.a) && settledOf(p.b);
         return (
           <div key={`${p.slot}-${i}`} className="grid min-h-9 grid-cols-[1fr_44px_1fr] items-center gap-1.5 border-t border-border/60 py-0.5" data-week-pair={p.slot}>
-            {half(p.a, false, both && a! < b!)}
+            {half(p.a, false, both && a! < b!, done)}
             <span className="type-caption text-center text-[12px] tracking-[0.04em] text-muted-foreground">{p.slot}</span>
-            {half(p.b, true, both && b! < a!)}
+            {half(p.b, true, both && b! < a!, done)}
           </div>
         );
       })}
@@ -257,6 +260,8 @@ export function WeekBlock({ g, w, colour, note, move, reveal, news, onMatchup, o
   // Begun and held for you: the whole week (not shown yet), or a game kicked off since you showed it.
   // Lane 6 part 9: while the week counts for you, only a game of a starter's still held asks for a Show.
   const begunHeld = paired && g.weekBegun && g.weekBegun.episode === w.episode && (!live || Object.values(live.players).some((x) => x.state === "held")) ? g.weekBegun : null;
+  // The part 10 check: in a week that counts, the Show names whose score it shows ("Show Broncos D/ST"), never the whole week.
+  const heldNames = live ? (w.mine ?? []).filter((id) => live.players[id]?.state === "held").map((id) => castName(faceIn(g, id), g)) : [];
   const sportTag = anyLive ? "Live" : nextKick !== null && (live || begunHeld) ? `Next kickoff ${airTime(nextKick)}` : null;
   const [tag, ...rest0] = w.label.split(" · ");
   const rest = sportTag ? [sportTag] : rest0;
@@ -351,7 +356,7 @@ export function WeekBlock({ g, w, colour, note, move, reveal, news, onMatchup, o
           {/* Lane 6 part 6: set, the week ahead as projected ("You're set · projected to win by 14.2"). */}
           {projOn && !w.score && pYou !== null && pThem !== null && /^You're set\b/.test(w.state) && (pYou === pThem ? " · projected even" : ` · projected to ${pYou > pThem ? "win" : "lose"} by ${proj1(Math.abs(pYou - pThem))}`)}
           {/* Lane 6 part 8: a week under way but held for you: its one Show (asked first: it counts the week as watched for you). */}
-          {begunHeld && league && <ShowButton ids={begunHeld.events} later={begunHeld.later} week={epName(words, begunHeld.episode, "short")} league={league} data={{ "data-week-show": String(begunHeld.episode) }} />}
+          {begunHeld && league && <ShowButton ids={begunHeld.events} later={begunHeld.later} week={epName(words, begunHeld.episode, "short")} what={heldNames.length === 1 ? `Show ${heldNames[0]}` : heldNames.length ? `Show ${heldNames.length} hidden` : null} league={league} data={{ "data-week-show": String(begunHeld.episode) }} />}
         </p>
       )}
       {note && (
@@ -784,6 +789,8 @@ export function YourTeam({ g, words, onFace, onSheet, held = false, league = nul
                   {/* BACKLOG 471, 10: a sport's player's newest game, what scored (a game being played: so far). */}
                   {!held && yours && league && c.stats?.length ? (
                     <small className="line-clamp-2 text-[13px] text-foreground/85" data-team-stats={id}>
+                      {/* Its week named (the part 10 cold read: a week under way mixes this week's lines with last week's). */}
+                      {c.statsOf != null && <span className="text-muted-foreground">{`${epName(words, c.statsOf, "short")}: `}</span>}
                       {statWords(c.stats, league)}
                     </small>
                   ) : null}
@@ -1679,6 +1686,12 @@ function PairRow({ g, p, max, played, onCompare, proj = false, lens = "actual", 
         <span className="flex flex-none flex-col items-center leading-none text-muted-foreground" data-pair-kick={st.at ?? ""}>
           {st.at && <span className="type-caption text-[11px] tracking-[0.06em]">{dayOf(Date.parse(st.at))}</span>}
           <span className="type-num mt-0.5 text-[12px]">{st.at ? timeOf(Date.parse(st.at)) : "–"}</span>
+          {/* His projection under his kickoff, as the page's table has it (the part 10 check: a projection there, a kickoff here). */}
+          {pr !== null && (
+            <span className="mt-1 text-[11px]" data-pair-kick-proj={pr}>
+              <span className="tabular-nums text-foreground/90">{proj1(pr)}</span> proj
+            </span>
+          )}
         </span>
       ) : lens === "actual" && st?.state === "bye" ? (
         <span className="type-caption flex-none rounded-[2px] bg-quiet-tag px-1.5 py-0.5 text-[11px] tracking-[0.06em] text-quiet-tag-foreground" data-pair-bye>

@@ -18,7 +18,7 @@ import { answersApi, couches, gameAdmin, useAfterAnswers, useAfterCouch, useCouc
 import { Btn } from "../ui/parts";
 import { chanceFromLine, outlook, tally, type Outlook, type SlateGame, type SlatePerson } from "@/lib/sports/slate-standings";
 import { pickemRace, type Race } from "@/lib/sports/race";
-import { RaceChart, RaceSwatch, raceTone } from "./race-chart";
+import { RaceChart } from "./race-chart";
 import { favoriteOf } from "@/lib/sports/week-pick";
 import { useNav } from "../nav";
 import { paths } from "../routes";
@@ -421,7 +421,6 @@ function Standings({ table, look, finals, listed, games, graph, held, pickedOf, 
   const shown = table.length > 8 ? [...table.slice(0, 5), ...table.slice(5).filter((r) => r.you)] : table;
   const [lit, setLit] = useState<string | null>(null);
   const lookOf = useLookOrNull();
-  const toneOf = graph ? raceTone(graph.race, lit, (id) => lookOf?.colour(id)) : null;
   if (held) {
     // Who's in, by name with you in your place, no plate (the check: you first on a lifted row read as 1st): nothing here is built
     // from a result.
@@ -463,12 +462,13 @@ function Standings({ table, look, finals, listed, games, graph, held, pickedOf, 
               className="nd-press grid min-h-11 w-full grid-cols-[34px_24px_minmax(0,72px)_1fr_auto] items-center gap-2 rounded-[3px] py-1 pr-2 text-left disabled:cursor-default"
             >
             <span className="type-num text-right text-[18px] text-muted-foreground">{ordinalPlace(r.place)}</span>
-            <span className={`rounded-[3px] ${r.you ? "outline-[1.5px] outline-offset-1 outline-white" : ""}`}>
+            {/* The face carries the row's link to its line, as each line ends in its face (lane 6 part 10, both lanes: a swatch beside a
+                total read as a minus sign, "— 21"); a lit row rings its face in the couch colour. */}
+            <span className={`rounded-[3px] ${r.you ? "outline-[1.5px] outline-offset-1 outline-white" : lit === r.id ? "outline-2 outline-offset-1" : ""}`} style={lit === r.id && !r.you ? { outlineColor: lookOf?.colour(r.id) ?? "currentColor" } : undefined}>
               <Avatar id={r.id} name={r.name} size={24} />
             </span>
             <span className={`truncate text-[15px] ${r.you ? "font-bold" : "font-semibold"}`}>{r.name}</span>
-            {/* While the graph shows: the row's piece of its person's line by the total, as each line ends at its total above. */}
-            {toneOf && <span className="flex justify-end"><RaceSwatch tone={toneOf(r.id)} /></span>}
+            {graph && <span aria-hidden />}
             <span className={`h-2.5 overflow-hidden rounded-[2px] bg-secondary ${graph ? "hidden" : ""}`} aria-hidden>
               <span className={`block h-full origin-left transition-transform duration-500 ease-out motion-reduce:transition-none [clip-path:polygon(0_0,100%_0,calc(100%-4px)_100%,0_100%)] ${r.you ? "bg-white" : lit === r.id ? "" : "bg-muted-foreground/70"}`} style={{ transform: `scaleX(${r.points / top})`, ...(lit === r.id && !r.you ? { background: lookOf?.colour(r.id) } : {}) }} />
             </span>

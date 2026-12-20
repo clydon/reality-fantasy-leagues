@@ -113,7 +113,7 @@ export function liveWords(g: GameView, live: NonNullable<GameView["weekLive"]>, 
   if (themName && !left && theirsLeft && lead < 0 && -lead > 10 * theirsLeft) return `${who} ${who === "You" ? "have" : "has"} clinched it · down ${d1(-lead)} · you're all played`;
   if (themName && !left && theirsLeft) return [lead1, "you're all played", lead > 0 ? `${who} ${who === "You" ? "need" : "needs"} ${d1(lead + 0.1)} more` : null].filter(Boolean).join(" · ");
   // Theirs still to play, said too (the cold read: "You lead by 93.2" said nothing of Forgetter's six to come).
-  return [lead1, onWords, comeWords, themName && !theirsLeft ? `${themName}'s all played` : themName && theirsToCome ? `${themName} has ${theirsToCome} to come` : null].filter(Boolean).join(" · ");
+  return [lead1, onWords, comeWords, themName && !theirsLeft ? `${themName}'s all played` : themName && theirsToCome && !live.theirsHidden ? `${themName} has ${theirsToCome} to come` : null].filter(Boolean).join(" · ");
 }
 
 export function scoreWords(a: number, b: number | null): string {
