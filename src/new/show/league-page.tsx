@@ -1183,6 +1183,12 @@ function TeamEntry({ show, wg, drill }: LeagueProps) {
           <p className="mb-1 mt-1 text-[13.5px] text-muted-foreground">Nothing to set each episode.</p>
         )
       )}
+      {/* The sparks' column named once, as the lineup's is (lane 3 part 5). */}
+      {!outlast && inn.some((c) => series(c.id).length > 0) && (
+        <p data-spark-head className="mb-1.5 mt-1 text-right text-[12px] font-semibold text-muted-foreground">
+          {((n) => (n === 1 ? `Last ${show.words.episode.toLowerCase()}` : `Last ${n} ${show.words.episode.toLowerCase()}s`))(Math.min(5, series(inn[0]?.id ?? "").length) || 5)}
+        </p>
+      )}
       {inn.map(row)}
       {gone.length > 0 && <GoneList>{gone.map(row)}</GoneList>}
       {/* The finale call before it opens (round e3o: a seat that couldn't make it yet was never told it existed): one quiet line. */}

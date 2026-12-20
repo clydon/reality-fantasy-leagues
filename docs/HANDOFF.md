@@ -660,7 +660,8 @@ me" and the reveal screen): 5 fail before (its loading frame among them), all pa
   along, read through its stages' walk (it listed the game and each stage, "1st · tied"); chips at least their word's width. The
   main session's two: the watch along's top is layout A (layout B and `?wa=swipe` out), headlines italic (DESIGN.md). The after
   frames on every state (.ui-atlas/stories/game-types/l3-after/, l3-after-pairwise/, l3-after-move/, l3-after-call/), the catalog's
-  letters, witnesses W14b and W17r and FRAMES, the grid republished, lane 3's story. decisions.md "Lane 3, part 5"; l3-shape.md "A
+  letters, witnesses W14b and W17r and FRAMES, the grid republished (version 4), lane 3's story
+  (https://claude.ai/artifact/PKYLvGoHu3TgBrdSxBdFne). decisions.md "Lane 3, part 5"; l3-shape.md "A
   part 5". tsc, eslint on the touched files, the unit files (the local database's round trip, as before), check-h2h.js,
   check-mini-stages.js, the walker's g and h, check-moves-run.js and check-reveal-wait.js (pace, airing, steps) pass. No long checks:
   nothing scores differently (reads, words and views; the engine untouched).

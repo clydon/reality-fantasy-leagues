@@ -136,7 +136,7 @@ const MODULES = [
     F: 'Standings with the finish marked, the pace each needs',
     grandma: 'How far to the finish.',
     lover: 'Pace a week, episodes left, who can still get there.',
-    s: V('M-PPPP', 'M-PPP-', 'M-MMM-', 'M-PMM-', 'M-PPPP', 'M-MMM-', 'M-MMM-', '--MMM-'),
+    s: V('M-BBPP', 'M-BBP-', 'M-PPM-', 'M-PMM-', 'M-BBPP', 'M-PPM-', 'M-MMM-', '--MMM-'),
   },
   {
     id: 'co-op', group: 'lead', name: 'Together (co-op)',
@@ -156,7 +156,7 @@ const MODULES = [
     on: ['main:worth', 'rank:worth', 'dial:rank.by=worth'],
     G: '"2nd · worth 12.5 coins" (the market\'s own currency)', chip: '"2nd"', watcher: '"Jordan leads · worth 15 coins"', C: 'Your worth and its change, your top holding', E: 'Holdings with prices and cash', F: 'The market: holdings, prices over time, trades',
     grandma: 'One number and whether it went up.', lover: 'Prices over time, every trade.',
-    s: V('M-PMMM', 'M-PMM-', 'M-MMM-', 'M-MMM-', 'M-PMMM', 'M-MMM-', 'M-MMM-', '--MMM-'),
+    s: V('M-BBMM', 'M-PPM-', 'M-PPM-', 'M-MMM-', 'M-PPMM', 'M-MMM-', 'M-MMM-', '--MMM-'),
   },
   {
     id: 'objectives', group: 'lead', name: 'Objectives',
@@ -170,7 +170,7 @@ const MODULES = [
     on: ['main:stages', 'family:stages', 'dial:score.by=stages', 'dial:overall.by=points', 'dial:overall.by=places', 'dial:overall.by=wins', 'dial:get.groups.fallback=next-stage', 'dial:ask.fallback=next-stage'],
     G: '"2nd overall · the merge stage"', chip: '"2nd"', watcher: '"Jordan leads overall · the merge stage"', C: 'A stage track (done, now, next) and your overall place', E: 'The stage\'s standings beside the overall', F: 'Each stage\'s page and the overall standings',
     grandma: 'Which part of the game you\'re in.', lover: 'Each stage\'s result and how it fed the overall.',
-    s: V('M-BPBP', 'M-PPP-', 'M-MMM-', 'M-PMM-', 'M-PPPP', 'M-PMM-', 'M-MMM-', '--PMM-'),
+    s: V('M-BBBP', 'M-BBP-', 'M-BBM-', 'M-PMM-', 'M-BBPP', 'M-PMM-', 'M-MMM-', '--PMM-'),
   },
   {
     id: 'teams', group: 'lead', name: 'Couch teams',
@@ -211,7 +211,7 @@ const MODULES = [
     on: ['base:best-ball', 'dial:count=best'],
     G: '"Your best 3 scored 14 points"', C: 'Your roster\'s faces, the counted ones ticked, the rest dimmed', E: 'Who counted and who just missed', F: 'The roster with each episode\'s counted marks',
     grandma: 'Ticks on who counted.', lover: 'The margin by which each missed, counted rate over the season.',
-    s: V('M-PPPP', 'M-PPP-', 'M-PPM-', 'M-PPM-', 'M-PPPP', 'M-PPM-', 'M-PPM-', '--PPM-'),
+    s: V('M-BBBP', 'M-BBP-', 'M-BBM-', 'M-PPM-', 'M-BPPP', 'M-PPM-', 'M-PPM-', '--BPM-'),
     notes: ['badge:counted is a spec-only placement in the matrix: nothing draws "counted".'],
   },
   {
@@ -219,7 +219,7 @@ const MODULES = [
     on: ['base:outlast', 'main:team', 'family:classic-draft', 'dial:count=all', 'dial:score.by=place'],
     G: '"2 of 4 still in"', C: 'Your team\'s faces, out ones dimmed "Out Ep 5"', E: 'Each member\'s points or finish', F: 'My team with each member\'s season; Outlast\'s race to the end',
     grandma: 'Faces; who\'s still in.', lover: 'Each member\'s finish and points, how far each went.',
-    s: V('P-BBBP', '--BB--', '--BB--', '--BB--', 'P-PPPP', 'M-PPM-', 'M-PPM-', '--BBB-'),
+    s: V('B-BBBB', '--BB--', '--BB--', '--BB--', 'P-BBBP', 'M-PPM-', 'M-PPM-', '--BBB-'),
   },
   {
     id: 'fresh-picks', group: 'yours', name: 'Fresh picks',
@@ -244,7 +244,7 @@ const MODULES = [
     E: 'The round so far and who\'s left',
     F: 'The board (rounds by people) kept after the draft, with how each pick has done since; the room; keepers marked',
     grandma: 'Whose turn it is, and your team so far.', lover: 'Every pick by round and how it has scored since: who drafted best.',
-    s: V('BBMMMM', 'MM----', '------', '------', 'PP----', 'BB----', 'PP----', '------'),
+    s: V('BBBBBB', 'MM----', '------', '------', 'PP----', 'BB----', 'PP----', '------'),
     notes: ['The board exists only while a snake draft is on (league-moments.tsx:1061, 1295); nothing after the draft; Tonight has no draft guard.'],
   },
   {
@@ -252,7 +252,7 @@ const MODULES = [
     on: ['twist:auction', 'dial:get.order=auction', 'dial:get.budget.gone=zero', 'dial:get.budget.gone=last', 'dial:get.budget.fallback=fill', 'dial:get.budget.fallback=short', 'dial:get.budget.left=cash', 'dial:get.budget.left=lost', 'dial:get.budget.left=bids'],
     G: '"$34 left"', C: 'The budget bar beside your column', E: 'What each player cost', F: 'The board with prices; value for money since',
     grandma: 'Money left.', lover: 'Price against points.',
-    s: V('-PPPPM', '------', '------', '------', '-M----', '-M----', '------', '------'),
+    s: V('-PBBBP', '------', '------', '------', '-M----', '-M----', '------', '------'),
   },
   {
     id: 'claims', group: 'yours', name: 'Waivers (claims)',
@@ -265,7 +265,7 @@ const MODULES = [
     E: 'Who you can pick, shown not explained: exclusive, taken players greyed with their owner\'s face on them; shared, several faces on one player ("anyone can pick anyone"); everyone\'s claims after they run: who got whom',
     F: 'Waivers: the window, the order, the free players by the rule (exclusive or shared), every claim and result',
     grandma: 'Is it open and until when; can I replace who went home; is a player free or taken. Seen, not read.', lover: 'The order, every claim, what each bid, the window\'s every date.',
-    s: V('--BBMM', '--MM--', '------', '------', '--PP--', '--BB--', '--PP--', '--MM--'),
+    s: V('--BBPP', '--BB--', '------', '------', '--BB--', '--BB--', '--PP--', '--MM--'),
     test: ['Is a window open, and until when?', 'Can I replace someone who went home (how many owed, how many claims left)?', 'Is the pool shared or exclusive (taken players greyed with their owner\'s face; shared: several faces on one player)?'],
     notes: ['Today\'s Tonight row ("Add/drop window open · Couch Cup · 1 add/drop you haven\'t used · optional · until Tue 8:00 PM") answers the first question in a sentence and leaves the other two unanswered. The rule comes from the game\'s spec (private claims; a replacement owed to every holder), never one game\'s words. The waiver pages go to L2 and L3.'],
   },
@@ -356,7 +356,7 @@ const MODULES = [
     on: ['twist:finale-picks', 'twist:boot-call', 'dial:ask.asked=once', 'dial:ask.closes=finale'],
     G: '"Your winner: Jenna · still in"', C: 'The call, alive or busted', E: 'Everyone\'s calls', F: 'Season picks',
     grandma: 'Your winner, still in.', lover: 'Every call\'s odds as the season narrows.',
-    s: V('B-BBPM', '--MP--', '--MM--', '--MM--', '--MM--', 'B-PB--', 'P-MP--', '--MB--'),
+    s: V('B-BBBM', '--MB--', '--MB--', '--MM--', '--MP--', 'B-PB--', 'P-MP--', '--MB--'),
   },
   {
     id: 'trivia', group: 'answers', name: 'Trivia',
@@ -417,7 +417,7 @@ const MODULES = [
     on: ['dial:rank.cut.at=every', 'dial:rank.cut.at=episode', 'dial:rank.cut.at=phase', 'dial:rank.cut.tie=keep', 'dial:rank.cut.tie=all', 'dial:rank.cut.quiet=cut', 'dial:rank.cut.quiet=skip'],
     G: '"Above the cut by 3"', C: 'The cut on the rail', E: 'The cut on the line graph', F: 'The ladder\'s cut and playoff lines',
     grandma: 'Safe or not.', lover: 'Who can still make it.',
-    s: V('--BBBP', '--PPP-', '--MMM-', '--MMM-', '--PPPP', '--MMM-', '--MMM-', '--MMM-'),
+    s: V('--BBBP', '--BBP-', '--BBM-', '--PMM-', '--BBPP', '--PPM-', '--MMM-', '--MMM-'),
   },
   {
     id: 'group-slots', group: 'marks', name: 'Group slots',
@@ -554,6 +554,22 @@ const FRAMES = [
   { file: "game-types/l2-after-pairwise/mid-alex/tabs-W20-mine.png", view: "page", state: "mid", module: "captain", game: "W20 Tribe Lineup", say: "The captain's ×2 tag and \"Captain\" in the row; \"Double points\" said once on the episode; each face's tribe foot." },
   { file: "game-types/l2-after-pairwise/mid-alex/tabs-W20-standings.png", view: "page", state: "mid", module: "teams", game: "W20 Tribe Lineup", say: "Couch teams: a row a team with its faces; the plate \"1st with Jordan · 0.5 points ahead of Riley and Sam\"." },
   { file: "game-types/l2-after-pairwise/mid-alex/tabs-W15-standings.png", view: "page", state: "mid", module: "weeks-won", game: "W15 Weeks Won", say: "\"Tied 2nd · 3 episodes won · 1 behind Jordan\"; the grid's won episodes in green." },
+  { file: "game-types/l3-after/mid-alex/tabs-W3-standings.png", view: "page", state: "mid", module: "draft-board", game: "Couch Cup (Outlast)", say: "Standings: the race, the season grid with its key, then the draft board: each pick's points since, \"Sam's picks earned most\"." },
+  { file: "game-types/l3-after/mid-alex/page-W3.png", view: "page", state: "mid", module: "team-roster", game: "Couch Cup", say: "My team: \"2 still in · +2 each time someone goes home\", your team as held, the finale call's place." },
+  { file: "game-types/l3-after/mid-alex/tabs-W5-mine.png", view: "page", state: "mid", module: "best-ball", game: "Best Ball Bash (auction, best 2)", say: "\"Ep 5: your best 2 scored 4 points\", each castaway \"counted 2 of 5\", the sparks named \"Last 5 episodes\"." },
+  { file: "game-types/l3-after/mid-alex/tabs-W5-standings.png", view: "page", state: "mid", module: "budget", game: "Best Ball Bash", say: "The auction: \"Riley's buys earned most · 10 points for $45\", prices, \"from buys\", Best buy." },
+  { file: "game-types/l3-after/mid-alex/waivers-W5.png", view: "page", state: "mid", module: "claims", game: "Best Ball Bash's waivers", say: "Back names the game; the game's own points (Jelly 6, as My team says); \"No claim? Mike comes in\"." },
+  { file: "game-types/l3-after/mid-alex/claim-W5.png", view: "page", state: "mid", module: "claims", game: "Best Ball Bash's claim sheet", say: "Two free: no slider or dropdowns, \"9 taken · one team each\" folded, \"Claim Mike\"." },
+  { file: "game-types/l3-after/mid-alex/chip-W5.png", view: "wa", state: "mid", module: "best-ball", game: "Best Ball Bash's chip", say: "Tonight's points on each face, \"+3 counts\" for your best 2." },
+  { file: "game-types/l3-after/mid-alex/chip-W3.png", view: "wa", state: "mid", module: "team-roster", game: "Couch Cup's chip", say: "Your team as held, \"Still in\" or \"Out Ep 5\" under each face." },
+  { file: "game-types/l3-after-pairwise/mid-alex/page-W14.png", view: "page", state: "mid", module: "race", game: "W14 Race to 50", say: "\"Tied 2nd · 29 to go · Jordan needs 28\"; the bounty's tag \"Vote-outs take 2\"." },
+  { file: "game-types/l3-after-pairwise/mid-alex/page-W17.png", view: "page", state: "mid", module: "cut-line", game: "W17 Guillotine", say: "\"At risk · 1 point from safe · cut after Ep 6\"; \"Already cut\" over those gone." },
+  { file: "game-types/l3-after-pairwise/mid-alex/page-W18.png", view: "page", state: "mid", module: "worth", game: "W18 The Market", say: "\"2nd · worth $106 · $74 behind Riley\"; a row \"$44 · down $9 in Ep 5\"." },
+  { file: "game-types/l3-after-pairwise/mid-alex/tabs-W17r-standings.png", view: "page", state: "mid", module: "stages", game: "W17r Cut & Redraft", say: "The overall: each bar the total, the stages in words (\"Guillotine −4 · New draft +6\")." },
+  { file: "game-types/l3-after-pairwise/mid-alex/page-W17r1.png", view: "page", state: "mid", module: "stages", game: "W17r's first stage", say: "\"A stage of Cut & Redraft · 4th overall\", the rail with this stage lit, \"Stage over after Ep 4\"." },
+  { file: "game-types/l3-after-pairwise/mid-alex/chip-W17r.png", view: "wa", state: "mid", module: "stages", game: "W17r on the watch along", say: "One chip, the overall's \"4th · 2.5 points behind Riley\"; eleven games' words whole." },
+  { file: "game-types/l3-after-call/final-alex/life-W3.png", view: "page", state: "final", module: "season-calls", game: "Couch Cup, the call made", say: "\"Your winner: Linnea · still in\" on the finale card." },
+  { file: "game-types/l3-after/end-alex/life-W3.png", view: "page", state: "end", module: "end-card", game: "Couch Cup", say: "The end card's headline italic, like every broadcast cap." },
   { file: "census/s-alex/19-matchup-final.png", view: "page", state: "end", module: "slate", game: "Bills at Chiefs (Call it)", say: "A sports game at its final." },
 ];
 
