@@ -915,6 +915,27 @@ everyone starts with the points of those already out. Done when each DN entry is
   episode doesn't have, so it could never pay out. Categories and slates are refused there; squares likely should be too. For the
   engine session (Noticed, not fixed: branch tonight-night).
 
+### Faces
+
+**600. Everyone gets a face by default, unique on their couch** (the user, 2026-12-20, M: "start assigning users random avatars
+(and allow them to upload their own or pick from the bunch as long as no one else on the couch has the same) it makes user's
+squares more identifiable"). Today someone without an uploaded picture is a coloured square with an initial (src/new/show/people-look.tsx
+PersonTile; src/lib/people.ts colourOf and the couch's colour rule: whoever didn't choose a colour takes the next one nobody there has).
+- **The source: DiceBear** (MIT library), generated in the app from a seed (npm `@dicebear/core` and the style packages): no outside
+  calls, no limits, nothing about anyone leaves the app. Each style's art has its own licence, checked against dicebear.com/licenses
+  and the package's own metadata (9.4.3, 2026-12-20). The people styles with no credit needed (CC0): Notionists, Lorelei, Open Peeps.
+  With a credit line (CC BY 4.0): Adventurer, Micah, Personas, Big Smile. The sample sheet, each style on the couch colours at 30, 46
+  and 80 px with a Squares corner: https://claude.ai/artifact/79ZZj2h5baqEQk9BNhH5nn. **The user picks the style there first.**
+- **By default:** a face seeded by the person's id, drawn on their couch colour, so at Squares' 30 px the colour still says who it is.
+- **To change it:** the profile offers a grid of faces in the chosen style, Upload (it exists: pictureUrl) and "Use my initial". A face
+  someone else on one of your couches already wears shows as taken, with whose it is (the waiver claim sheet's pattern).
+- **Unique on a couch:** random seeds don't repeat in practice. A face you pick that another member of a couch wears is refused there,
+  as colours are.
+- **Kept small:** store the style and the seed, never an image. Draw the SVG wherever PersonTile does, cached.
+- **Never** a real-photo bank (randomuser.me) or AI-made faces: real or realistic people with unclear rights, and odd beside the cast.
+- Designed the usual way (Intent, then PFD, then Impeccable, at 390). Check it on the Squares board, standings rows, Tonight's faces,
+  the watch along's people and the reveal's plates.
+
 ### Engine and rules
 
 **325. Co-op counts a behind player's answer once they catch up** (the user, 2026-12-01, Lane B round 1's call 3). Today a co-op
