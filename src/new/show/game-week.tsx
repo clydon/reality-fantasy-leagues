@@ -860,7 +860,9 @@ export function MatchupBody({ g, pid, n, words, sport, league = null, onFace, on
   const max = Math.max(1, ...all.map((l) => Math.abs(l.points)));
   const neg = all.some((l) => l.points < 0);
   const name = (r: TableRow | null) => (r ? (r.you ? "You" : first(r.name)) : "");
-  const res = m.played && m.sq?.result ? m.sq.result : null;
+  // Lane 6 part 7 (the check's P1): while a side still plays the week at its own pace it's a lead, never a W (the subline says so).
+  const pending = [m.a, m.b].some((x) => x && !x.you && x.toPlay?.includes(n));
+  const res = m.played && m.sq?.result && !pending ? m.sq.result : null;
   // Lane 6 part 6: before the week's played, each side's projected total under its record (muted, "proj").
   const projSide = (x: SideLines) => (projHere && !m.played && x.starters?.length ? projTotal(g, x.starters.map((l) => l.id), n) : null);
   const headBody = (r: TableRow, total: number | null, proj: number | null = null) => (
@@ -869,7 +871,7 @@ export function MatchupBody({ g, pid, n, words, sport, league = null, onFace, on
       <b className="type-caption mt-1.5 max-w-full truncate text-[20px] leading-none">{name(r)}</b>
       {/* A one-game game's record says nothing the score doesn't. */}
       <span className="type-num mt-1 text-[13px] text-muted-foreground">{oneGame(g) ? "" : (recordWords(r.record) ?? "")}</span>
-      {total !== null && <b className="type-num mt-1.5 text-[34px] leading-none">{fmt(total)}</b>}
+      {total !== null && <b className="type-num mt-1.5 text-[34px] leading-none">{sport ? proj1(total) : fmt(total)}</b>}
       {total === null && proj !== null && (
         <span className="mt-1 text-[13px] leading-none text-muted-foreground" data-matchup-proj={proj}>
           <span className="type-num text-[20px]">{proj1(proj)}</span> proj
@@ -894,7 +896,8 @@ export function MatchupBody({ g, pid, n, words, sport, league = null, onFace, on
         {total !== null ? <b className="type-num mt-1.5 text-[34px] leading-none">{fmt(total)}</b> : <span className="mt-1 text-[13px] text-muted-foreground">{m.stand === "median" ? "known when results are in" : "nobody to play"}</span>}
       </div>
     );
-  const yours = m.a?.you && !m.played && !m.lockA && g.lineup?.episode === n;
+  const someOpen = !!g.lineup?.games && Object.values(g.lineup.games).some((x) => !x.locked);
+  const yours = m.a?.you && !m.played && (!m.lockA || (sport && someOpen)) && g.lineup?.episode === n;
   const pairs = A.starters?.length && B.starters?.length && !A.team && !B.team ? pairLines(g, A.starters, B.starters, m.played) : null;
   // Lane 6 part 7 (the part 6 check's P2 3): a week held for you shows from here by the page's own Show (its asks first).
   const weekShow = useWeekShow(sport ? g.leagueId : null, n);
@@ -1016,7 +1019,7 @@ function Column({ g, who, total, lines: given, max, neg, played, dim, noBars, la
                     <Face src={c?.photo ?? null} name={c?.name} out={c?.knocked} className="size-7 flex-none rounded-[2px] text-[12px]" />
                     <span className={`min-w-0 flex-1 truncate ${caps ? "type-caption text-[15px]" : "text-[14px] font-semibold"}`}>{castName(c, g)}</span>
                     {(slots.get(l.id) ?? c?.role) && <span className="text-[11px] font-bold tracking-[0.04em] text-muted-foreground">{slots.get(l.id) ?? slotWord(c?.role)}</span>}
-                    {played ? <b className={`type-num text-[17px] ${l.points > 0 ? "text-good" : "text-muted-foreground"}`}>{signed(l.points)}</b> : lens === "projected" ? <span className="type-num text-[14px] text-muted-foreground" data-column-proj>{c?.projected != null ? proj1(c.projected) : "–"}</span> : lens ? <span className="type-num text-[14px] text-muted-foreground">{fmt(c?.points ?? 0)}</span> : null}
+                    {played ? <b className={`type-num text-[17px] ${caps ? (dim ? "font-normal text-muted-foreground" : "") : l.points > 0 ? "text-good" : "text-muted-foreground"}`}>{caps ? proj1(l.points) : signed(l.points)}</b> : lens === "projected" ? <span className="type-num text-[14px] text-muted-foreground" data-column-proj>{c?.projected != null ? proj1(c.projected) : "–"}</span> : lens ? <span className="type-num text-[14px] text-muted-foreground">{fmt(c?.points ?? 0)}</span> : null}
                   </span>
                   {played && !noBars && (
                     <span className="relative mt-1 block h-1.5 w-full" aria-hidden>
@@ -1481,12 +1484,13 @@ function PairRow({ g, p, max, played, onCompare, proj = false, lens = "actual", 
     // A stat of the pair's he has no figure for is left out, never said as 0 (his line lists only what scored most).
     const own = statsIn(l.id) ?? [];
     const mine = pairKeys.map((key) => own.find((x) => x.key === key)).filter((x): x is NonNullable<typeof x> => !!x);
-    const line = league && mine.length ? statWords(mine, league) : lens === "actual" && played && l.why.length ? l.why.join(" · ") : null;
+    // A starter with no line that week says so (the check's P1: a bare "0" read as broken); why (a bye, out) isn't in the view.
+    const line = league && mine.length ? statWords(mine, league) : lens === "actual" && played && l.why.length ? l.why.join(" · ") : league && lens === "actual" && played && l.points === 0 && week !== null ? "No stats" : null;
     return (
       <span className={`flex min-w-0 flex-col ${end ? "items-start" : "items-end"}`}>
         <span className={`flex w-full min-w-0 items-center gap-1.5 ${end ? "" : "flex-row-reverse"}`}>
           {/* A projection is never drawn as a score (the check, PFD R1): muted, the pair's higher by weight alone. */}
-          {numbers && <b className={`type-num flex-none text-[17px] ${lens === "proj" ? `text-muted-foreground ${strong ? "" : "font-normal"}` : strong ? "text-foreground" : "font-normal text-muted-foreground"}`}>{v === null ? "–" : lens === "proj" ? proj1(v) : signed(r1(v))}</b>}
+          {numbers && <b className={`type-num flex-none text-[17px] ${lens === "proj" ? `text-muted-foreground ${strong ? "" : "font-normal"}` : strong ? "text-foreground" : "font-normal text-muted-foreground"}`}>{v === null ? "–" : lens === "proj" || league ? proj1(v) : signed(r1(v))}</b>}
           <span className={`min-w-0 flex-1 ${end ? "text-left" : "text-right"}`}>
             {/* Condensed caps say who, as on the page's table (the part 6 check: "J. ALLEN" there, "J. Allen" here). */}
             <span className={`type-caption block truncate text-[15px] leading-tight ${strong || !numbers || lens === "proj" ? "" : "text-muted-foreground"}`}>{castName(c, g)}</span>
