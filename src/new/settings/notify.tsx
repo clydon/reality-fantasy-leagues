@@ -13,17 +13,18 @@ import { useMe } from "../session";
 import { useNow } from "../ui/bars";
 import { toast } from "../ui/toast";
 import { muteEnd, usePhones } from "./api";
-import { Group, Override, Panel, StackChoice, SwitchRow } from "./controls";
+import { ChoiceRow, Group, Override, Panel, SwitchRow } from "./controls";
 import { canBuzz, setBuzzOn, useBuzzOn } from "../show/buzz";
 
 // Notifications on Your settings (piece 5, docs/design-round/settings-intent.md and -pfd.md; settings Round 1 before it): one group.
 //   - The plate, the page's one yellow, only while nothing reaches you (this phone's off and no other phone of yours gets them) and
-//     you haven't said Not now here: the state in three words ("Off on this phone"), the step on an iPhone, and the button that
-//     works on this phone (Turn on notifications, or Show me how). Turned on, it becomes On this phone, on, in its place (R17).
+//     you haven't said No thanks here: the state ("This phone gets nothing"), the step on an iPhone, and the button that works on
+//     this phone (Turn on notifications, or Show me how). Turned on, it becomes On this phone, on, in its place (R17).
 //   - Otherwise On this phone, a switch (or, where a switch can't work, the step).
-//   - Once a phone of yours gets them: the kinds in their own panel (so they never read as On this phone's children, and never
-//     drawn off while chosen: nothing reads as on and off at once), a show set its own way under them; then Couch chat, a couch's
-//     own under it. Invites always come, and the page doesn't say so: not a setting.
+//   - Once a phone of yours gets them: the kinds in their own panel (never drawn off while chosen: nothing reads as on and off at
+//     once), a show set its own way under them; while this phone is off, the panel says which phone gets them, set apart, so an off
+//     switch over on switches reads as this phone's alone (the check's first finding). Then Couch chat, three across (Skip spoilers
+//     short for Skip possible spoilers, so it fits), a couch's own under it. Invites always come, unsaid: not a setting.
 // Each change applies at once, with Undo in the toast.
 
 type Save = (body: Parameters<typeof profileApi.save>[0], said: string, undo?: Parameters<typeof profileApi.save>[0]) => Promise<void>;
@@ -117,8 +118,8 @@ function usePhoneToggle(state: PhoneState, setState: (s: PhoneState) => void) {
 
 /** The plate's words: the state in three, and on an iPhone or a blocking browser the step (PFD R10, R12). */
 const PLATE: Partial<Record<PhoneState, { title: string; step?: string; button: string }>> = {
-  off: { title: "Off on this phone", button: "Turn on notifications" },
-  install: { title: "Off on this phone", step: "Needs the app on your Home Screen", button: "Show me how" },
+  off: { title: "This phone gets nothing", button: "Turn on notifications" },
+  install: { title: "This phone gets nothing", step: "Needs the app on your Home Screen", button: "Show me how" },
   blocked: { title: "Blocked on this phone", step: "Allow them in your browser's settings", button: "Show me how" },
 };
 
@@ -140,9 +141,9 @@ function PhonePlate({
   const w = PLATE[state] ?? PLATE.off!;
   return (
     <div data-phone={state} data-phone-plate className="rounded-[4px] bg-plate px-3.5 pb-2.5 pt-3 text-plate-foreground shadow-plate">
-      <b className="type-caption block text-[24px] leading-none">{w.title}</b>
+      <b className="block text-[17px] font-bold leading-tight">{w.title}</b>
       {w.step && <p className="mt-1.5 text-[14px] leading-snug text-plate-muted">{w.step}</p>}
-      <div className="mt-3 flex items-center gap-1">
+      <div className="mt-3 flex items-center gap-3">
         <button
           type="button"
           data-phone-toggle={state === "off" ? "" : undefined}
@@ -154,8 +155,9 @@ function PhonePlate({
         >
           {busy ? "…" : w.button}
         </button>
+        {/* It stops asking on this phone for good (the cold read: "Not now" read as "later"); On this phone stays the way back. */}
         <button type="button" data-phone-not-now onClick={quiet} className="h-11 px-3.5 text-[14px] font-semibold text-plate-foreground underline underline-offset-[3px]">
-          Not now
+          No thanks
         </button>
       </div>
     </div>
@@ -163,12 +165,8 @@ function PhonePlate({
 }
 
 /** On this phone: a switch where one can work, else the step (Add it to your Home Screen, allow them) or the fact. */
-function ThisPhone({ devices, state, setState, onInstall, onAllow }: { devices: number; state: PhoneState; setState: (s: PhoneState) => void; onInstall: () => void; onAllow: () => void }) {
+function ThisPhone({ state, setState, onInstall, onAllow }: { state: PhoneState; setState: (s: PhoneState) => void; onInstall: () => void; onAllow: () => void }) {
   const { busy, toggle } = usePhoneToggle(state, setState);
-  const others = state === "on" ? devices - 1 : devices;
-  // Off here while another phone gets them: name it (PFD R13), so an off switch over the kinds reads as this phone's alone.
-  const phones = usePhones(state === "off" && others > 0);
-  const other = phones.data?.notify.find((r) => !r.here)?.name;
   if (state === "on" || state === "off") {
     return (
       <div data-phone={state}>
@@ -177,7 +175,6 @@ function ThisPhone({ devices, state, setState, onInstall, onAllow }: { devices: 
           on={state === "on"}
           disabled={busy}
           title="On this phone"
-          line={state === "off" && others > 0 ? (others > 1 ? `Your other ${others} phones get them` : `${other ?? "Your other phone"} gets them`) : undefined}
           onChange={() => void toggle()}
         />
       </div>
@@ -204,9 +201,11 @@ function ThisPhone({ devices, state, setState, onInstall, onAllow }: { devices: 
 
 /** The kinds a switch covers (Couch chat is its own choice; invites always come). Solo: no couch, so no couch kinds. */
 const kindsOf = (solo: boolean) => MOMENTS.filter((m) => m.id !== "chat" && !m.fixed && (!solo || m.id !== "couch"));
-/** The one kind a reader could misread: the notification says nothing past what you've watched (PFD R1). */
-const KIND_LINE: Partial<Record<MomentId, string>> = { results: "Spoiler-free until you've watched" };
+/** A kind's line, only where it could be misread (none since "Results are ready" said itself apart from Spoilers' Episode results). */
+const KIND_LINE: Partial<Record<MomentId, string>> = {};
 const CHAT_TITLE = (c: ChatMode) => CHAT_CHOICES.find((x) => x.id === c)!.title;
+/** Couch chat's choices side by side, said short so three fit at 390 (All, as a phone's own settings say it; the toast says each whole). */
+const CHAT_SHORT: Partial<Record<ChatMode, string>> = { all: "All", quiet: "Skip spoilers" };
 
 /** One line for what a show's own setting leaves you with: "Muted until Thu, Nov 27", "Results off here". */
 function showState(muted: string | null, off: MomentId[], now: number) {
@@ -249,17 +248,28 @@ export function NotificationsGroup({
   const chat = (notify?.chat ?? "quiet") as ChatMode;
   const shows = notify?.elsewhere.shows ?? [];
   const couches = notify?.elsewhere.couches ?? [];
+  // Off here while another phone gets them: which one, said at the kinds' head (PFD R13).
+  const others = phone === "on" ? (notify?.devices ?? 0) - 1 : (notify?.devices ?? 0);
+  const elsewhere = reached && phone !== "on";
+  const phones = usePhones(elsewhere && others > 0);
+  const named = phones.data?.notify.find((r) => !r.here)?.name;
+  const gets = others > 1 ? `Your other ${others} phones get these` : `${named && named !== "A device" ? named : "Your other phone"} gets these`;
   return (
     <Group id="notifications" title="Notifications">
       {plate ? (
         <PhonePlate state={phone} setState={setPhone} onInstall={onInstall} onAllow={onAllow} quiet={quiet} />
       ) : (
         <Panel data="this-phone-panel">
-          <ThisPhone devices={notify?.devices ?? 0} state={phone} setState={setPhone} onInstall={onInstall} onAllow={onAllow} />
+          <ThisPhone state={phone} setState={setPhone} onInstall={onInstall} onAllow={onAllow} />
         </Panel>
       )}
       {reached && (
-        <Panel data="settings-kinds">
+        <Panel data="settings-kinds" className={elsewhere ? "mt-4" : ""}>
+          {elsewhere && (
+            <b data-kinds-to className="flex min-h-10 items-end pb-1 text-[13px] font-semibold text-muted-foreground">
+              {phones.data || others < 1 ? gets : "\u00a0"}
+            </b>
+          )}
           {kindsOf(solo).map((m) => {
             const on = notify?.moments[m.id as Exclude<MomentId, "chat">] ?? true;
             return (
@@ -291,12 +301,13 @@ export function NotificationsGroup({
       )}
       {reached && !solo && (
         <Panel data="settings-chat">
-          <b className="flex min-h-11 items-end pb-1.5 text-[15px] font-semibold">Couch chat</b>
-          <StackChoice
+          <ChoiceRow<ChatMode>
+            data="couch-chat"
+            title="Couch chat"
             label="Couch chat"
-            options={CHAT_CHOICES.map((c) => ({ id: c.id as ChatMode, title: c.title }))}
+            options={CHAT_CHOICES.map((c) => ({ id: c.id as ChatMode, title: CHAT_SHORT[c.id as ChatMode] ?? c.title }))}
             value={chat}
-            data={(id) => `chat-${id}`}
+            attrs={(id) => ({ "data-choice": `chat-${id}` })}
             onPick={(id) => p && void save({ notify: { chat: id } }, `Couch chat: ${CHAT_TITLE(id)}`, { notify: { chat } })}
           />
           {couches.map((c) => (

@@ -26,7 +26,7 @@ const MOMENTS = [
   },
   {
     id: "results",
-    title: "Results",
+    title: "Results are ready",
     line: "Who went home soon after the episode, then the final scores at noon the next day",
     types: ["episodeResults", "finalScores", "betResult", "flagSettled", "researchDone", "resultsChanged"],
     perShow: true,

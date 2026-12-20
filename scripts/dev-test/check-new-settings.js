@@ -330,10 +330,10 @@ function check(ok, what, detail = "") {
       check(/Your settings/.test(await pg.locator("header h1").first().textContent()), "the page is Your settings");
       // Piece 5's shape: the groups themselves, in the order people worry.
       const groups = await pg.locator("[data-settings] [data-section]").evaluateAll((els) => els.map((e) => e.getAttribute("data-section")));
-      check(groups.join("|") === "notifications|results|appearance|privacy|watch|account|help", "the groups: Notifications, Spoilers, Appearance, Your couches, Watch along, Account, Help", groups.join("|"));
+      check(groups.join("|") === "notifications|results|appearance|privacy|shows|watch|account|help", "the groups: Notifications, Spoilers, Appearance, Your couches, Your shows, Watch along, Account, Help", groups.join("|"));
       // Nothing reaches him (this phone off, no other phone of his): the plate, and no kinds under it (nothing reads as on and off at once).
       check((await pg.locator("[data-phone-plate][data-phone=off]").count()) === 1, "nothing reaches him: the plate");
-      check(/^Off on this phone/i.test(await pg.locator("[data-phone-plate]").innerText()), "the plate says the state in three words", await pg.locator("[data-phone-plate]").innerText());
+      check(/^This phone gets nothing/i.test(await pg.locator("[data-phone-plate]").innerText()), "the plate says the state: This phone gets nothing", await pg.locator("[data-phone-plate]").innerText());
       check((await pg.locator("[data-settings-kinds], [data-settings-chat]").count()) === 0, "no kinds and no Couch chat while nothing reaches him");
       const yellow = await pg.locator("[data-settings] .bg-chyron:visible").count();
       check(yellow === 1, "one yellow on the page: the plate's button", String(yellow));
@@ -346,8 +346,8 @@ function check(ok, what, detail = "") {
       check(/ZT Survivor 51/.test(await pg.locator('[data-group="yours"]').innerText()), "Your shows: the door, naming his shows", await pg.locator('[data-group="yours"]').innerText());
       const account = await pg.locator("[data-settings-account]").innerText();
       check(
-        /Change password/.test(account) && /Your phones and computers/.test(account) && /Install the app|Add to your Home Screen/.test(account) && /Switch to the classic design/.test(account) && !/Site admin|December 16/.test(account),
-        "Account: Change password, Your phones and computers, Install the app, the classic design (no date; no Site admin: he isn't one)",
+        /Change password/.test(account) && /Your phones and computers/.test(account) && /Install the app|Add to your Home Screen/.test(account) && /Switch to the older design/.test(account) && !/Site admin|December 16/.test(account),
+        "Account: Change password, Your phones and computers, Install the app, the older design (no date; no Site admin: he isn't one)",
         account
       );
       const help = await pg.locator("[data-settings-help]").innerText();

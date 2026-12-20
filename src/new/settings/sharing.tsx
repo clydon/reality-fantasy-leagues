@@ -21,7 +21,16 @@ type Save = (body: Parameters<typeof profileApi.save>[0], said: string, undo?: P
 /** The show someone on your couch would see you on: the newest show of yours you've started and haven't hidden. */
 const seenOn = (shows: HomeShow[]) => shows.find((s) => s.show.kind !== "sport" && !s.private && s.following && (s.seenThrough ?? 0) > 0);
 
-export function CouchGroup({ p, home, save, viewer }: { p: Profile | undefined; home: Home | undefined; save: Save; viewer: string | null }) {
+/** Who sees it, by name: "Casey", "Casey and Riley", "Casey, Riley and 3 more" (everyone on your couches but you). */
+function whoSees(home: Home | undefined, me: string) {
+  const names = [...new Map((home?.couches ?? []).flatMap((c) => c.members).filter((m) => m.userId !== me).map((m) => [m.userId, m.name])).values()];
+  if (!names.length) return null;
+  if (names.length === 1) return { who: names[0], verb: "sees" };
+  if (names.length === 2) return { who: `${names[0]} and ${names[1]}`, verb: "see" };
+  return { who: `${names[0]}, ${names[1]} and ${names.length - 2} more`, verb: "see" };
+}
+
+export function CouchGroup({ p, home, save, me }: { p: Profile | undefined; home: Home | undefined; save: Save; me: string }) {
   const couches = home?.couches ?? [];
   const many = couches.length > 1;
   const on = p?.sharing.on.where ?? SHARE_DEFAULT.where;
@@ -45,8 +54,9 @@ export function CouchGroup({ p, home, save, viewer }: { p: Profile | undefined; 
     );
   }
   const show = seenOn(home?.shows ?? []);
-  const who = viewer ?? (many ? "Your couches" : "Your couch");
-  const sees = viewer ? "sees" : many ? "see" : "sees";
+  const named = whoSees(home, me);
+  const who = named?.who ?? (many ? "Your couches" : "Your couch");
+  const sees = named?.verb ?? (many ? "see" : "sees");
   const line = on
     ? show
       ? `${who} ${sees} you've watched Ep ${show.seenThrough} of ${plain(show)}`

@@ -106,7 +106,7 @@ export function Sheet({
             )}
             {back ? (
               <div className="flex min-w-0 items-center gap-1">
-                <button type="button" aria-label={back.label} data-sheet-back onClick={back.onClick} className="-ml-2.5 grid size-10 flex-none place-items-center rounded-[3px] hover:bg-secondary">
+                <button type="button" aria-label={back.label} data-sheet-back onClick={back.onClick} className="-ml-2.5 grid size-11 flex-none place-items-center rounded-[3px] hover:bg-secondary">
                   <ChevronLeft className="size-5" aria-hidden />
                 </button>
                 <div className="min-w-0 [overflow-wrap:anywhere]">
@@ -132,7 +132,7 @@ export function Sheet({
                   <span aria-hidden className="mx-1 h-5 w-px bg-border" />
                 </>
               )}
-              <Dialog.Close aria-label="Close" className="grid size-10 flex-none place-items-center rounded-[3px] hover:bg-secondary">
+              <Dialog.Close aria-label="Close" className="grid size-11 flex-none place-items-center rounded-[3px] hover:bg-secondary">
                 <X className="size-5" aria-hidden />
               </Dialog.Close>
             </div>

@@ -189,6 +189,7 @@ need a small pass on that to make sure the look is homogeneous."):
    sports rows in sports words (fixes 8); **one name per game** swept across every screen that names one (Games, Tonight, the strip,
    the bell, cards and rows); **the couch's All games folded into Home's Games**, its address redirecting (the census's three answers).
 5. **Settings, restructured against the grandma bar**: the user says it fails it; the census's keep and repaint verdicts are overruled.
+   **Built in session 15** ("Piece 5, Your settings" below).
 6. **Game pages by game type, the most popular first**: each tab and card intuitive and holding the details a player wants. The
    census's 5a (a show game's page: Pool, Draft/Outlast, the draft board; the Lineup page the benchmark) folds into this.
 7. **The census's 5b to 5e**: a person's sheet, Tonight's second screen, the couch's All games (folded into Home by then: what's left
@@ -568,3 +569,11 @@ gameMark's palette. The round's docs: home-intent.md, home-pfd.md, home-shape.md
 64), home-cold-read.md; decisions.md "Piece 4". The story: https://claude.ai/artifact/JigwZAKpfswNUCfRZRCfby (frames in `.ui-atlas/stories/home-before`, `home-after`,
 `home-slow`; its spec `.ui-atlas/stories/home-story.json`). Tools: the walker's route `h` (Home and the screens that name a game, as
 alex and casey), `scripts/dev-test/home-slow.js` (Home's slow filmstrip). What's left: BACKLOG 573.
+
+## Piece 5, Your settings (session 15, 2026-12-19)
+
+Built: one page of live controls grouped by what people come to do (decisions.md "Piece 5"). The round's docs: settings-intent.md,
+settings-pfd.md, settings-shape.md, settings-critique.md (18 to 29/40), settings-pfd-eval.md (48 to 73), settings-cold-read.md. The story:
+see HANDOFF's session 15 (frames in `.ui-atlas/stories/settings-before`, `settings-after`, `settings-slow`; its spec
+`.ui-atlas/stories/settings-story.json`). Tools: the walker's route `u` (Your settings from Home's gear as alex and casey: each group, the
+asks, another phone getting notifications), `home-slow.js --path=/settings` (any page's slow filmstrip). What's left: BACKLOG 574.

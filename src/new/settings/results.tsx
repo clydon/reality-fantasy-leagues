@@ -44,7 +44,7 @@ export function SpoilersGroup({ p, save, sports }: { p: Profile | undefined; sav
           <Ask
             data="hide-warn"
             title="Show results before you've watched?"
-            line="Who went home shows everywhere as soon as it's known. Games at your own pace still wait."
+            line="Each episode's results show as soon as they're known."
             keep="Keep them hidden"
             go="Show them"
             onKeep={() => setAsking(null)}

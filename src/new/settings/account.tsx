@@ -2,7 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { AtSign, Download, KeyRound, MonitorSmartphone, ShieldCheck, Smartphone } from "lucide-react";
+import { AtSign, Download, KeyRound, LogOut, MonitorSmartphone, ShieldCheck, Smartphone } from "lucide-react";
 import { authClient } from "@/lib/auth-client";
 import { useInstallPrompt } from "@/lib/use-install-prompt";
 import { switchDesign, type Profile } from "../data";
@@ -41,6 +41,7 @@ export function AccountGroup({ p, onPassword, onPhones, onInstall }: { p: Profil
   const me = useMe();
   const [linking, setLinking] = useState(false);
   const [switching, setSwitching] = useState(false);
+  const [asking, setAsking] = useState(false);
   const { standalone } = useInstallPrompt();
   const phones = usePhones(!!p);
   const googleOnly = !!p && !p.account.password && p.account.google.linked;
@@ -76,22 +77,29 @@ export function AccountGroup({ p, onPassword, onPhones, onInstall }: { p: Profil
           onClick={onPhones}
         />
         {!standalone && <Door data="install" icon={Download} title={computer ? "Install the app" : "Add to your Home Screen"} onClick={onInstall} />}
-        <Door
-          data="classic"
-          icon={MonitorSmartphone}
-          title={switching ? "Switching…" : "Switch to the classic design"}
-          value="Bingo, Weekly Calls and questions aren't there"
-          onClick={async () => {
-            if (switching) return;
-            setSwitching(true);
-            try {
-              await switchDesign("classic");
-            } catch {
-              setSwitching(false);
-              toast.quiet("Couldn't switch. Try again.");
-            }
-          }}
-        />
+        {/* The whole app changes on it: it asks first (the check: a thumb slip did it). */}
+        <Door data="classic" icon={MonitorSmartphone} title={switching ? "Switching…" : "Switch to the older design"} onClick={() => setAsking(true)} />
+        {asking && (
+          <Ask
+            data="classic"
+            title="Switch to the older design?"
+            line="Bingo and Weekly Calls aren't in it."
+            keep="Stay here"
+            go="Switch"
+            busy={switching}
+            onKeep={() => setAsking(false)}
+            onGo={async () => {
+              if (switching) return;
+              setSwitching(true);
+              try {
+                await switchDesign("classic");
+              } catch {
+                setSwitching(false);
+                toast.quiet("Couldn't switch. Try again.");
+              }
+            }}
+          />
+        )}
         {me.isSuperAdmin && <Door data="desk" icon={ShieldCheck} title="Site admin" href={paths.desk()} />}
       </Panel>
     </Group>
@@ -174,9 +182,7 @@ export function PhonesPage({ open }: { open: boolean }) {
                 onGo={signOut}
               />
             ) : (
-              <button type="button" data-sign-out-others onClick={() => setAsking("others")} className="nd-press flex min-h-[52px] w-full items-center border-t border-border text-left text-[15px] font-semibold">
-                Sign out everywhere else
-              </button>
+              <Door data="sign-out-others" icon={LogOut} title="Sign out everywhere else" chevron={false} onClick={() => setAsking("others")} />
             ))}
         </Panel>
       </PageSection>

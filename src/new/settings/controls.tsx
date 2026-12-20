@@ -1,16 +1,16 @@
 "use client";
 
-import { useId, useState, type ReactNode } from "react";
-import { ChevronDown, ChevronRight, type LucideIcon } from "lucide-react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { Check, ChevronDown, ChevronRight, type LucideIcon } from "lucide-react";
 import { NavLink } from "../nav";
-import { Btn } from "../ui/parts";
 import { Recommended } from "../ui/recommended";
 
 // Settings' controls (step 15 part 1; settings Round 1; piece 5, docs/design-round/settings-shape.md), shared with a show's
 // settings page, its Notifications sheet, a couch's chat row and a game's settings. Your settings is one page of these, each group a
 // heading over one connected panel (GroupHead, Panel), and every row in a panel one of three forms, and only these:
-//   - a switch (SwitchRow): on or off, applied at once. It reads on by two cues, the knob at the right in the ink on a track of the
-//     ink at 34%, and never as a white bar (five on switches in a column read as knobs, not a white block);
+//   - a switch (SwitchRow): on or off, applied at once. It reads on by three cues, the knob at the right, a tick in it (a tick means
+//     on, as everywhere: the cold read couldn't tell on from off without it), and a track of the ink at 40%; never a white bar (five
+//     on switches in a column read as knobs, not a white block);
 //   - a choice (ChoiceRow: two or three side by side; StackChoice: three stacked when a name is long): the chosen part is the
 //     `chosen` lift, the rest muted;
 //   - a door (Door): a row with a right chevron, opening a page or a sheet.
@@ -52,7 +52,7 @@ export function SwitchRow({
     >
       <span className="min-w-0 flex-1">
         <b className="block text-[15px] font-semibold">{title}</b>
-        {line && <small className="mt-0.5 block text-[13px] leading-snug text-muted-foreground">{line}</small>}
+        {line && <small className="mt-0.5 block text-[13px] leading-snug text-pretty text-muted-foreground">{line}</small>}
       </span>
       <Switch on={shown} faint={still} />
     </button>
@@ -65,9 +65,11 @@ export function Switch({ on, faint }: { on: boolean; faint?: boolean }) {
     <span
       aria-hidden
       data-switch={on ? "on" : "off"}
-      className={`relative h-[30px] w-[52px] flex-none rounded-full transition-colors ${faint ? "opacity-45" : ""} ${on ? "bg-[color-mix(in_oklab,var(--foreground)_34%,transparent)]" : "bg-secondary shadow-[inset_0_0_0_1px_var(--edge)]"}`}
+      className={`relative h-[30px] w-[52px] flex-none rounded-full transition-colors ${faint ? "opacity-45" : ""} ${on ? "bg-[color-mix(in_oklab,var(--foreground)_40%,transparent)]" : "bg-secondary shadow-[inset_0_0_0_1px_var(--edge)]"}`}
     >
-      <i className={`absolute top-[3px] size-6 rounded-full transition-[left] ${on ? "left-[25px] bg-foreground" : "left-[3px] bg-muted-foreground"}`} />
+      <i className={`absolute top-[3px] grid size-6 place-items-center rounded-full transition-[left] ${on ? "left-[25px] bg-foreground text-background" : "left-[3px] bg-muted-foreground"}`}>
+        {on && <Check className="size-3.5" strokeWidth={3.5} />}
+      </i>
     </span>
   );
 }
@@ -177,7 +179,7 @@ export function ResetLink({ label, onClick, data }: { label: string; onClick: ()
 export function PageSection({ title, line, children, data, className = "" }: { title: string; line?: ReactNode; children: ReactNode; data?: string; className?: string }) {
   return (
     <section {...(data ? { [`data-${data}`]: "" } : {})} className={`mt-6 px-4 first:mt-4 ${className}`}>
-      <h4 className="type-caption text-[19px]">{title}</h4>
+      <h4 className="type-caption text-[19px] font-black italic">{title}</h4>
       {line && <p className="mt-1 text-[13px] leading-snug text-muted-foreground">{line}</p>}
       <div className="mt-1.5">{children}</div>
     </section>
@@ -353,7 +355,8 @@ export function Override({ lead, name, state, href, onClick, data }: { lead?: Re
 }
 
 /** What Undo can't take back, asked in place under its control: the question, a line on what happens, and two equal buttons, the
- *  keeping one first (ink), the other outlined (red words when it's leaving: Sign out). Neither is yellow. */
+ *  keeping one first, both outlined (the check: an ink keep button was a white block that outshone the plate's yellow); the other's
+ *  words red when it's leaving (Sign out). Neither is yellow. */
 export function Ask({
   title,
   line,
@@ -375,20 +378,28 @@ export function Ask({
   danger?: boolean;
   data: string;
 }) {
+  const box = useRef<HTMLDivElement>(null);
+  const head = useRef<HTMLElement>(null);
+  useEffect(() => {
+    box.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    head.current?.focus({ preventScroll: true });
+  }, []);
   return (
-    <div data-ask={data} role="group" aria-label={title} className="nd-unfold border-t border-border pb-3.5 pt-3">
-      <b className="block text-[15px] font-semibold">{title}</b>
+    <div ref={box} data-ask={data} role="group" aria-label={title} className="nd-unfold scroll-mb-4 border-t border-border pb-3.5 pt-3">
+      <b ref={head} tabIndex={-1} className="block text-[15px] font-semibold outline-none">
+        {title}
+      </b>
       {line && <p className="mt-1 text-[14px] leading-snug text-muted-foreground">{line}</p>}
       <div className="mt-3 flex gap-2">
-        <Btn tone="ink" className="h-11 flex-1" data-ask-keep onClick={onKeep}>
+        <button type="button" data-ask-keep onClick={onKeep} className="nd-press flex h-11 flex-1 items-center justify-center rounded-[3px] bg-secondary text-[15px] font-bold outline-1 -outline-offset-1 outline-edge">
           {keep}
-        </Btn>
+        </button>
         <button
           type="button"
           data-ask-go
           disabled={busy}
           onClick={onGo}
-          className={`nd-press flex h-11 flex-1 items-center justify-center rounded-[3px] bg-card text-[15px] font-bold outline-1 -outline-offset-1 outline-edge disabled:opacity-60 ${danger ? "text-live" : ""}`}
+          className={`nd-press flex h-11 flex-1 items-center justify-center rounded-[3px] bg-secondary text-[15px] font-bold outline-1 -outline-offset-1 outline-edge disabled:opacity-60 ${danger ? "text-live" : ""}`}
         >
           {busy ? "…" : go}
         </button>

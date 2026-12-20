@@ -563,7 +563,8 @@ async function person(pool, who, role = null) {
       };
       await notifyPage();
       check((await pg.locator(`${N} [data-phone=off]`).count()) === 1 && (await pg.locator("[data-phone-plate]").count()) === 0, "On this phone: off, and no plate (his other phone gets them)");
-      check(/gets them/.test(await pg.locator(`${N} [data-phone]`).innerText()), "its line: his other phone gets them", await pg.locator(`${N} [data-phone]`).innerText());
+      await pg.waitForFunction(() => /gets these/.test(document.querySelector("[data-kinds-to]")?.textContent || ""), null, { timeout: 10000 }).catch(() => {});
+      check(/gets these/.test(await pg.locator("[data-kinds-to]").innerText()), "the kinds' head: his other phone gets these", await pg.locator("[data-kinds-to]").innerText());
       const switches = await pg.locator("[data-settings-kinds] [data-setting]").evaluateAll((els) => els.map((e) => `${e.getAttribute("data-setting")}:${e.getAttribute("aria-checked")}`));
       check(
         switches.join() === "moment-lineup:true,moment-results:true,moment-couch:true",
@@ -610,7 +611,7 @@ async function person(pool, who, role = null) {
       await pool.query("DELETE FROM push_subscriptions WHERE endpoint = $1", [other.endpoint]);
       await notifyPage();
       await pg.locator("[data-phone-plate][data-phone=off]").waitFor({ timeout: 15000 }).catch(() => {});
-      check(/Off on this phone/i.test((await pg.locator("[data-phone-plate]").textContent().catch(() => "")) || ""), "nothing reaches him: the plate, Off on this phone, with Turn on notifications");
+      check(/This phone gets nothing/i.test((await pg.locator("[data-phone-plate]").textContent().catch(() => "")) || ""), "nothing reaches him: the plate, This phone gets nothing, with Turn on notifications");
       check((await pg.locator("[data-settings-kinds], [data-settings-chat]").count()) === 0, "and no kinds or Couch chat under it");
       const top = await pg.locator(`${N} h2`).evaluate((h) => Math.round(h.getBoundingClientRect().top));
       check(top >= 56 && top <= 80, "?page=notifications: the group under the bar", String(top));
@@ -626,13 +627,13 @@ async function person(pool, who, role = null) {
       await notifyPage();
       await pg.locator(`${N} [data-setting=this-phone]`).click();
       await pg.locator("[data-phone-plate][data-phone=off]").waitFor({ timeout: 10000 });
-      // Not now: his choice, on this device; the plate goes, On this phone (off) takes its place, still after a reload.
+      // No thanks: his choice, on this device; the plate goes, On this phone (off) takes its place, still after a reload.
       await pg.locator("[data-phone-not-now]").click();
       await pg.locator("[data-phone-plate]").waitFor({ state: "detached", timeout: 5000 });
       await pg.reload({ waitUntil: "load" });
       await pg.locator(`${N} [data-phone]`).first().waitFor({ timeout: 15000 });
       await pg.waitForTimeout(600);
-      check((await pg.locator("[data-phone-plate]").count()) === 0 && (await pg.locator(`${N} [data-phone=off]`).count()) === 1, "Not now: no plate, and On this phone reads off, still after a reload");
+      check((await pg.locator("[data-phone-plate]").count()) === 0 && (await pg.locator(`${N} [data-phone=off]`).count()) === 1, "No thanks: no plate, and On this phone reads off, still after a reload");
       await shot("settings-not-now");
       await pool.query("INSERT INTO push_subscriptions (user_id, endpoint, p256dh, auth, user_agent) VALUES ($1, $2, $3, $4, 'zt notify check')", [U.alex, other.endpoint, other.p256dh, other.auth]);
 

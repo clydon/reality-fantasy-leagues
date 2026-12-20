@@ -4,7 +4,7 @@ import { useLayoutEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Compass, LibraryBig, LifeBuoy, LogOut, Tv } from "lucide-react";
 import { logOutTo } from "@/lib/auth-client";
-import { profileApi, useAfterProfile, useCurrentCouch, useHome, useProfile, type Profile } from "../data";
+import { profileApi, useAfterProfile, useHome, useProfile, type Profile } from "../data";
 import { openCouchSheet } from "../couch/couch-sheets";
 import { useNav } from "../nav";
 import { paths } from "../routes";
@@ -53,7 +53,6 @@ export function SettingsScreen() {
   const { data: home } = useHome();
   const { data: p } = useProfile();
   const after = useAfterProfile();
-  const current = useCurrentCouch(home);
   const [phone, setPhone] = usePhone();
   const [sheet, setSheet] = useState<Sheet>(null);
   const [signingOut, setSigningOut] = useState(false);
@@ -76,7 +75,6 @@ export function SettingsScreen() {
 
   const solo = !!home && !home.couches.length;
   const sports = !!home?.shows.some((s) => s.show.kind === "sport" && (s.following || s.games.length));
-  const viewer = current?.members.find((m) => m.userId !== me.id)?.name ?? null;
   const name = p?.name ?? me.name;
   const swearing = p?.redditSwearing === true;
   const googleOnly = !!p && !p.account.password && p.account.google.linked;
@@ -112,13 +110,14 @@ export function SettingsScreen() {
         />
         <SpoilersGroup p={p} save={save} sports={sports} />
         <AppearanceGroup p={p} />
-        <CouchGroup p={p} home={home} save={save} viewer={viewer} />
+        <CouchGroup p={p} home={home} save={save} me={me.id} />
 
-        <div className="mt-2 px-4">
+        {/* Its own heading, so it never reads as one of the couches (the check); the door says the shows, not the heading again. */}
+        <Group id="shows" title="Your shows">
           <Panel>
-            <Door data="yours" icon={Tv} title="Your shows" value={yoursValue(home)} onClick={yours.show} />
+            <Door data="yours" icon={Tv} title={yoursValue(home)} onClick={yours.show} />
           </Panel>
-        </div>
+        </Group>
 
         <Group id="watch" title="Watch along">
           <Panel data="settings-watch">
@@ -155,7 +154,8 @@ export function SettingsScreen() {
             phone's notifications off too: BACKLOG 237). */}
         <div className="mt-7 px-4">
           <Panel data="settings-sign-out">
-            {signingOut ? (
+            <Door data="sign-out" icon={LogOut} title={<span data-sign-out>Sign out</span>} chevron={false} onClick={() => setSigningOut(true)} />
+            {signingOut && (
               <Ask
                 data="sign-out"
                 title="Sign out of this phone?"
@@ -166,8 +166,6 @@ export function SettingsScreen() {
                 onKeep={() => setSigningOut(false)}
                 onGo={() => logOutTo(paths.welcome)}
               />
-            ) : (
-              <Door data="sign-out" icon={LogOut} title={<span data-sign-out>Sign out</span>} chevron={false} onClick={() => setSigningOut(true)} />
             )}
           </Panel>
         </div>
@@ -214,7 +212,7 @@ function SettingsSkeleton() {
       <div className="mt-5 h-[19px] w-36 rounded-[3px] bg-card" />
       <div className="mt-2 h-[112px] rounded-[4px] bg-card" />
       <div className="mt-7 h-[19px] w-28 rounded-[3px] bg-card" />
-      <div className="mt-2 h-[190px] rounded-[4px] bg-card" />
+      <div className="mt-2 h-[204px] rounded-[4px] bg-card" />
       <div className="mt-7 h-[19px] w-32 rounded-[3px] bg-card" />
       <div className="mt-2 h-[68px] rounded-[4px] bg-card" />
     </div>

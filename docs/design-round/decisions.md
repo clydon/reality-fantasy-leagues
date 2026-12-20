@@ -2901,3 +2901,36 @@ batch); the [cold read](home-cold-read.md). The story: https://claude.ai/artifac
 - **The strip** carries every game you play tomorrow (strip.ts); its lead tile keeps its game count (the user's own earlier ask, over the
   spec's "no counts"). **The guide's sports** say the matchup over its week, a league's week the league ("NFL · Week 12").
 - **gameMark's palette**: six content hues, no gold (a second yellow) and no red-pink (Live's) (BACKLOG 572 (4)).
+
+## 2026-12-19 · Piece 5: Your settings, restructured against the grandma bar
+
+The user (2:45 PM, relayed): "user settings also isn't very intuitive nor passes the grandma who can't open a pdf benchmark"; the
+census's keep verdict overruled. The round: [settings-intent.md](settings-intent.md), [settings-pfd.md](settings-pfd.md),
+[settings-shape.md](settings-shape.md); the check: Impeccable's [critique](settings-critique.md) 18/40 before, 29/40 after; PFD's
+[evaluation](settings-pfd-eval.md) 48 before, 73 after (both scored before the batch); the [cold read](settings-cold-read.md).
+- **One page of the controls themselves**, grouped by what people come to do, each preset to the likely answer: You, Notifications,
+  Spoilers, Appearance, Your couch(es), Your shows, Watch along, Account, Help, Sign out. Only lists (your shows, your phones) and typing
+  (a name, a password, a report) open a page or a sheet. The When results show, Privacy, Notifications and Your account pages are gone;
+  their addresses (`?page=notifications|results|privacy|account`, `?open=appearance`) paint the page with that group under the bar.
+  Seven pages became one scroll: Alex's first view 98 words to 57, Casey's 94 to 59.
+- **Notifications:** the plate, the one yellow, while nothing reaches you: "This phone gets nothing", Turn on notifications, No thanks
+  (it never asks again on this phone; the cold read read "Not now" as "later"). Else On this phone, a switch. The kinds and Couch chat
+  show only once a phone of yours gets them, so nothing reads as on and off at once (**reverses Round 1's "drawn off, Chosen"**: the
+  user's to overturn); while this phone is off, the kinds' panel says which phone gets them, set apart. "Results" is "Results are
+  ready" (one name in moments.js: the show's sheet says it too), so it never reads as Spoilers' Episode results. The couch kind is "New
+  games, watch alongs and polls". Couch chat sits three across, **Skip possible spoilers said "Skip spoilers"** so it fits (the toast
+  says it whole; the critique's choice 1, the user's to overturn). Invites always come, unsaid.
+- **Spoilers:** Episode results and Sports scores, After you've watched preset; Straight away asks first, and **Live now asks too** (a
+  live score can't be unseen either). Held games: two, then "N more held".
+- **Your couch:** "Share how far you've watched", its line the outcome by name ("Casey and Riley see you've watched Ep 5 of Survivor
+  51"); hidden shows under it; each couch a door to its sheet (Leave lives there); no couch: Start a couch or join one.
+- **Your shows** has its own heading over one door titled by the shows (the critique's choice 4: under Your couches it read as a
+  couch); its page lists shows only, TV first, sports under their head, each line what's set there; games are gone from it.
+- **Asks** (Straight away, Live, Sign out, Remove picture, the older design, another phone's Turn off, Sign out everywhere else): in
+  place under the control, two equal outlined buttons, the keeping one first, scrolled into view and focused (the critique's choice 2,
+  PFD R18). **Sign out** is quiet and last, and asks. **Switch to the older design** asks (the critique: a thumb slip changed the app).
+- **Account:** Change password gains **Forgot it?** (the account's own email gets Better Auth's reset link; else it asks the site
+  admin through Report a problem's route): no backend change. The classic design row lost its passed "Until December 16".
+- **Shared parts:** one switch look everywhere (on: the knob right with a tick, on the ink at 40%; never a white bar), Segmented and
+  ui/parts' Chip on the `chosen` lift, PageSection's heading italic, sheets' Close and Back and the toast's Undo at 44 px.
+- **Kept as it is, the user's to change:** the name your couch sees is your sign-in name (a free name would change every seat).

@@ -265,6 +265,16 @@ While a game is on, the screen's one yellow (`screen.tsx`): full width less the 
 ### Plates and tags
 `CaptionPlate` (classic's, re-exported): a tag cut on the forward slant, then the plate. On Night the plate is the lifted surface (#1e2534), on Studio white. Tags: chyron (now, yours to do), live (out), good (safe, won), quiet (informational, `bg-quiet-tag`). Plates are for single moments, never list items. Small caps chips (a game's twists) are the quiet tag at 2px corners.
 
+### Switches, choices and asks
+`src/new/settings/controls.tsx`, Your settings' grammar and every settings page's: a group is a 19px italic caps heading over one
+connected panel (Night Panel, hairlines, no shadow), and a row in it is one of three forms. A **switch** (52 by 30): on, the knob at the
+right with a tick in it, on a track of the ink at 40%; off, the knob at the left in muted on Night Raised with the Control Edge ring.
+Never a white bar. A **choice** of two or three sits side by side on Night Raised, the chosen one the `chosen` lift (Segmented). A
+**door** is a row with a right chevron. An override (a show or a couch set its own way) is a door indented under the control it
+overrides, with no control of its own. What Undo can't take back **asks** in place under its control: the question, one line, two equal
+outlined 44px buttons, the keeping one first, the other's words red only when it's leaving (Sign out); it scrolls into view and takes
+focus.
+
 ### Buttons
 `Btn` (`src/new/ui/parts.tsx`), 52px, 3px corners, 15px bold, a 0.98 press: **must** (Chyron Yellow, the one yellow), **optional** (the panel with a Field Line outline), **ink** (a strong action that isn't a duty), **danger** (Live Red, only to clear something for good). **Small action**: 32px tall in a 44px target, 2px corners, a Control Edge outline, 12.5px italic caps ("Take back").
 

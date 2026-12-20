@@ -7,11 +7,11 @@ import { changePassword, requestPasswordReset } from "@/lib/auth-client";
 import { colourOf, PALETTE, pictureUrl } from "@/lib/people";
 import { profileApi, useAfterProfile, useProfile, type Profile } from "../data";
 import { useMe } from "../session";
-import { Btn, Chip } from "../ui/parts";
+import { Btn } from "../ui/parts";
 import { Sheet } from "../ui/sheet";
 import { toast } from "../ui/toast";
 import { Field } from "../welcome/account";
-import { Ask } from "./controls";
+import { Ask, Segmented } from "./controls";
 
 // Settings' sheets (docs/PLAN-new-design.md step 15 part 1; the mock's settings.js and its profile's Edit): your profile (your
 // name, colour and picture), Change password, Report a problem, How each game works.
@@ -155,7 +155,7 @@ export function ProfileSheet({ open, onOpenChange }: { open: boolean; onOpenChan
               {busy === "picture" ? "Saving…" : p?.picture != null ? "Change picture" : "Add a picture"}
             </Btn>
             {p?.picture != null && (
-              <button type="button" data-picture-remove disabled={busy === "picture" || removing} onClick={() => setRemoving(true)} className="flex h-9 items-center gap-2 text-[14px] font-semibold text-muted-foreground">
+              <button type="button" data-picture-remove disabled={busy === "picture" || removing} onClick={() => setRemoving(true)} className="flex h-11 items-center gap-2 text-[14px] font-semibold text-muted-foreground">
                 <Trash2 className="size-4" aria-hidden />
                 Remove it
               </button>
@@ -345,14 +345,17 @@ export function ReportSheet({ open, onOpenChange }: { open: boolean; onOpenChang
   return (
     <Sheet open={open} onOpenChange={onOpenChange} title="Report a problem" subtitle="Goes straight to us">
       <div data-report-sheet className="flex flex-col gap-3">
-        <div className="flex gap-2">
-          <Chip on={type === "issue"} data-report-type="issue" onClick={() => setType("issue")}>
-            Something&apos;s wrong
-          </Chip>
-          <Chip on={type === "feature"} data-report-type="feature" onClick={() => setType("feature")}>
-            An idea
-          </Chip>
-        </div>
+        {/* One connected choice at 44px (the check: two separate 36px tiles). */}
+        <Segmented<"issue" | "feature">
+          label="What it is"
+          options={[
+            { id: "issue", title: "Something's wrong" },
+            { id: "feature", title: "An idea" },
+          ]}
+          value={type}
+          onPick={setType}
+          attrs={(id) => ({ "data-report-type": id })}
+        />
         <label className="block">
           <span className="sr-only">What happened</span>
           <textarea

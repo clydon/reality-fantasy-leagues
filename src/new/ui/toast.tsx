@@ -107,7 +107,7 @@ export function ToastHost() {
           {current?.undo && (
             <button
               type="button"
-              className="h-7 shrink-0 rounded-[3px] bg-plate-foreground px-2.5 text-[13px] font-extrabold text-plate"
+              className="relative h-7 shrink-0 rounded-[3px] bg-plate-foreground px-2.5 text-[13px] font-extrabold text-plate before:absolute before:-inset-x-1 before:-inset-y-2 before:content-['']"
               onClick={() => {
                 if (Date.now() - roseAt < UNDO_GUARD_MS) return;
                 current.undo?.();

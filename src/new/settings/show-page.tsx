@@ -15,7 +15,7 @@ import { Btn } from "../ui/parts";
 import { ShowArt } from "../ui/show-bar";
 import { toast } from "../ui/toast";
 import { muteEnd } from "./api";
-import { Choice, Fold } from "./controls";
+import { Choice, Fold, Switch } from "./controls";
 import { epName } from "@/lib/game/show-words";
 
 // A show's settings for you (settings Round 2; docs/design-round/settings-r2-spec.md, -first-view.md, -shape.md): the page behind
@@ -52,9 +52,7 @@ function IconSwitch({ on, icon, title, line, onChange, data }: { on: boolean; ic
         <b className="block text-[15px] font-semibold">{title}</b>
         <small className="mt-0.5 block text-[13px] leading-snug text-muted-foreground">{keepLast(line)}</small>
       </span>
-      <span aria-hidden className={`relative h-[30px] w-[52px] flex-none rounded-full transition-colors ${on ? "bg-foreground" : "bg-secondary shadow-[inset_0_0_0_1px_var(--edge)]"}`}>
-        <i className={`absolute top-[3px] size-6 rounded-full transition-[left] ${on ? "left-[25px] bg-background" : "left-[3px] bg-muted-foreground"}`} />
-      </span>
+      <Switch on={on} />
     </button>
   );
 }
