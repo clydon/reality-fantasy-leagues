@@ -85,7 +85,7 @@ export function StartScreen({ step, way, error }: { step: number; way: WayIn; er
             <i key={i} className={`h-1 flex-1 rounded-full ${i < step ? "bg-chyron-line" : "bg-secondary"}`} />
           ))}
         </div>
-        <span className="pr-1.5 text-[13px] font-semibold text-muted-foreground">
+        <span className="pr-1.5 text-detail font-semibold text-muted-foreground">
           {step} of {START_STEPS}
         </span>
       </header>
@@ -102,7 +102,7 @@ function Heading({ step }: { step: number }) {
   return (
     <>
       <h1 className="type-caption mt-3 whitespace-pre-line text-[46px] leading-[.9]">{s.title}</h1>
-      <p className="mt-2.5 text-[15px] leading-[1.45] text-muted-foreground">{s.line}</p>
+      <p className="mt-2.5 text-row leading-[1.45] text-muted-foreground">{s.line}</p>
     </>
   );
 }
@@ -173,7 +173,7 @@ function PickShows({
         type="button"
         data-search-shows
         onClick={() => setSearching(true)}
-        className="mt-[18px] flex h-[50px] w-full items-center gap-2.5 rounded-[3px] bg-card px-3.5 text-left text-[15px] text-muted-foreground outline-1 -outline-offset-1 outline-input"
+        className="mt-[18px] flex h-[50px] w-full items-center gap-2.5 rounded-[3px] bg-card px-3.5 text-left text-row text-muted-foreground outline-1 -outline-offset-1 outline-input"
       >
         <Search className="size-[18px]" aria-hidden />
         Search shows and teams
@@ -324,22 +324,22 @@ function SearchSheet({
     <Sheet open={open} onOpenChange={onOpenChange} title="Find a show or team" subtitle="Shows, teams and leagues." tall>
       <label className="flex h-[50px] items-center gap-2.5 rounded-[3px] bg-background px-3 outline-2 -outline-offset-2 outline-chyron-line">
         <Search className="size-[18px] text-muted-foreground" aria-hidden />
-        <input ref={input} data-search-input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Shows, teams, leagues" autoComplete="off" aria-label="Search shows, teams and leagues" className="h-full flex-1 bg-transparent text-[16px] outline-none" />
+        <input ref={input} data-search-input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Shows, teams, leagues" autoComplete="off" aria-label="Search shows, teams and leagues" className="h-full flex-1 bg-transparent text-body outline-none" />
       </label>
       {!t ? (
         <>
-          <p className="type-caption mb-1 mt-4 text-[13px] tracking-[0.06em] text-muted-foreground">On now and coming up</p>
+          <p className="type-caption mb-1 mt-4 text-detail tracking-[0.06em] text-muted-foreground">On now and coming up</p>
           <div className="mt-1" data-search-results>
             {wall.map((s) => (
               <button key={s.seasonId} type="button" data-hit={s.label} onClick={() => onPick(s)} className="nd-press flex min-h-16 w-full items-center gap-3 border-b border-border text-left">
                 <ShowArt seasonId={`search-${s.seasonId}`} artUrl={s.artUrl} name={s.show[0]} position={s.artPosition} className="size-12 flex-none rounded-[3px] text-[22px]" />
                 <span className="min-w-0 flex-1">
-                  <b className="block truncate text-[16px]">{s.label}</b>
+                  <b className="block truncate text-body">{s.label}</b>
                   <small className="text-[12px] text-muted-foreground">
                     {s.season} · {status(s)}
                   </small>
                 </span>
-                {picked.has(s.seasonId) && <span className="type-caption flex-none rounded-[2px] bg-chyron px-[7px] py-[3px] text-[11px] tracking-[0.05em] text-chyron-foreground">Picked</span>}
+                {picked.has(s.seasonId) && <span className="type-caption flex-none rounded-[2px] bg-chyron px-[7px] py-[3px] text-badge tracking-[0.05em] text-chyron-foreground">Picked</span>}
               </button>
             ))}
           </div>
@@ -480,7 +480,7 @@ function SaveShows({ way, chosen, byId, picks, error }: { way: WayIn; chosen: st
                 <ShowArt key={s.seasonId} seasonId={`why-${s.seasonId}`} artUrl={s.artUrl} name={s.show[0]} position={s.artPosition} className="-mr-2 h-10 w-[30px] rounded-[2px] text-[14px] shadow-[0_0_0_2px_var(--card)]" />
               ))}
             </span>
-            <small className="ml-2 text-[13px] leading-snug text-muted-foreground">
+            <small className="ml-2 text-detail leading-snug text-muted-foreground">
               <b className="text-foreground">
                 {n} show{n > 1 ? "s" : ""}
               </b>{" "}
@@ -489,7 +489,7 @@ function SaveShows({ way, chosen, byId, picks, error }: { way: WayIn; chosen: st
           </div>
         )}
         {error && (
-          <p role="alert" className="text-[14px] font-semibold text-live">
+          <p role="alert" className="text-body-small font-semibold text-live">
             Couldn&rsquo;t sign in with Google. Try again, or make an account below.
           </p>
         )}
@@ -519,7 +519,7 @@ function SaveShows({ way, chosen, byId, picks, error }: { way: WayIn; chosen: st
             />
           </>
         )}
-        <p className="mt-1 text-center text-[13px] leading-normal text-muted-foreground">
+        <p className="mt-1 text-center text-detail leading-normal text-muted-foreground">
           Already have an account?{" "}
           <a href={paths.signin(next)} className="font-bold text-foreground underline underline-offset-[3px]">
             Sign in
@@ -545,7 +545,7 @@ function Choice({ icon: Icon, title, line, quiet, onClick, ...rest }: { icon: ty
       </span>
       <span>
         <b className="block text-[17px]">{title}</b>
-        <small className="text-[13px] leading-[1.4] text-muted-foreground">{line}</small>
+        <small className="text-detail leading-[1.4] text-muted-foreground">{line}</small>
       </span>
     </button>
   );
@@ -585,11 +585,11 @@ function YourPeople({ way, picks, byId, loaded, catalogReady }: { way: WayIn; pi
           after={
             <div className="mt-6 flex flex-col items-start">
               {invitesLetIn(way.signups) && (
-                <button type="button" data-choice="join" onClick={() => setSheet("join")} className="min-h-11 text-[14px] leading-snug text-muted-foreground">
+                <button type="button" data-choice="join" onClick={() => setSheet("join")} className="min-h-11 text-body-small leading-snug text-muted-foreground">
                   Got an invite code? <span className="font-bold text-foreground underline underline-offset-[3px]">Join a friend&rsquo;s couch</span>
                 </button>
               )}
-              <button type="button" onClick={() => logOutTo(paths.welcome)} className="min-h-11 text-[14px] font-bold underline underline-offset-[3px]">
+              <button type="button" onClick={() => logOutTo(paths.welcome)} className="min-h-11 text-body-small font-bold underline underline-offset-[3px]">
                 Sign out
               </button>
             </div>
@@ -602,11 +602,11 @@ function YourPeople({ way, picks, byId, loaded, catalogReady }: { way: WayIn; pi
             <br />
             the list
           </h1>
-          <p className="mt-2.5 text-[15px] leading-[1.45] text-muted-foreground">
+          <p className="mt-2.5 text-row leading-[1.45] text-muted-foreground">
             We&rsquo;re letting people in a few at a time. Your shows are saved, and where you are in each.
           </p>
           {answers && (
-            <p data-asked className="mt-4 rounded-[4px] bg-card px-3.5 py-3 text-[15px] leading-[1.45]">
+            <p data-asked className="mt-4 rounded-[4px] bg-card px-3.5 py-3 text-row leading-[1.45]">
               <span className="text-muted-foreground">You&rsquo;d make a game of </span>
               <b>{listOf(answers.shows)}</b>.{" "}
               <button type="button" data-asked-change onClick={() => setChanging(true)} className="-my-2 inline-flex min-h-11 items-center font-bold underline underline-offset-[3px]">
@@ -616,13 +616,13 @@ function YourPeople({ way, picks, byId, loaded, catalogReady }: { way: WayIn; pi
           )}
           {invitesLetIn(way.signups) ? (
             <>
-              <p className="mt-5 text-[15px] leading-[1.45]">Got an invite code from a friend? It lets you straight in.</p>
+              <p className="mt-5 text-row leading-[1.45]">Got an invite code from a friend? It lets you straight in.</p>
               <div className="mt-4">
                 <Choice icon={KeyRound} title="Join a friend's couch" line="Type the code they sent" data-choice="join" onClick={() => setSheet("join")} />
               </div>
             </>
           ) : (
-            <p className="mt-5 text-[15px] leading-[1.45]">Once you&rsquo;re in, signing in takes you straight to your shows.</p>
+            <p className="mt-5 text-row leading-[1.45]">Once you&rsquo;re in, signing in takes you straight to your shows.</p>
           )}
           <Btn wide className="mt-3" onClick={() => logOutTo(paths.welcome)}>
             Sign out
@@ -723,11 +723,11 @@ function EarlyAccessQuestions({ suggested, initial, onSaved, after }: { suggeste
         <br />
         the list
       </h1>
-      <p className="mt-2.5 text-[15px] leading-[1.45] text-muted-foreground">Two quick questions, so your shows are ready when you get in.</p>
+      <p className="mt-2.5 text-row leading-[1.45] text-muted-foreground">Two quick questions, so your shows are ready when you get in.</p>
 
       <fieldset className="mt-7">
         <legend className="text-[17px] font-semibold leading-snug">Which shows would you make a game of?</legend>
-        <p className="mt-1 text-[14px] leading-snug text-muted-foreground">
+        <p className="mt-1 text-body-small leading-snug text-muted-foreground">
           {known.length ? "The ones you follow are picked. Add any others, sports too." : "Any shows or sports, as many as you like."}
         </p>
         {known.length > 0 && (
@@ -742,7 +742,7 @@ function EarlyAccessQuestions({ suggested, initial, onSaved, after }: { suggeste
                   data-ea-show={name}
                   disabled={!on && full}
                   onClick={() => toggle(name)}
-                  className={`flex min-h-11 max-w-full items-center gap-1.5 rounded-[3px] py-2 pr-3.5 pl-2.5 text-left text-[15px] font-semibold leading-tight transition-colors duration-150 focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-chyron-line disabled:opacity-50 ${on ? PICKED : "bg-secondary text-muted-foreground outline-1 -outline-offset-1 outline-input"}`}
+                  className={`flex min-h-11 max-w-full items-center gap-1.5 rounded-[3px] py-2 pr-3.5 pl-2.5 text-left text-row font-semibold leading-tight transition-colors duration-150 focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-chyron-line disabled:opacity-50 ${on ? PICKED : "bg-secondary text-muted-foreground outline-1 -outline-offset-1 outline-input"}`}
                 >
                   {on ? <Check className="size-4 flex-none" strokeWidth={3} aria-hidden /> : <Plus className="size-4 flex-none" aria-hidden />}
                   <span className="min-w-0 break-words">{name}</span>
@@ -773,7 +773,7 @@ function EarlyAccessQuestions({ suggested, initial, onSaved, after }: { suggeste
             enterKeyHint="done"
             className="h-12 min-w-0 flex-1 rounded-[4px] border border-input bg-card px-3 text-base text-foreground placeholder:text-muted-foreground focus:border-chyron-line focus:shadow-[0_0_0_3px_var(--focus-halo)] focus:outline-none disabled:opacity-60"
           />
-          <button type="submit" data-ea-add-go disabled={!typed.trim() || full} className="nd-press h-12 flex-none rounded-[3px] bg-card px-4 text-[15px] font-bold outline-1 -outline-offset-1 outline-input disabled:text-muted-foreground disabled:opacity-60">
+          <button type="submit" data-ea-add-go disabled={!typed.trim() || full} className="nd-press h-12 flex-none rounded-[3px] bg-card px-4 text-row font-bold outline-1 -outline-offset-1 outline-input disabled:text-muted-foreground disabled:opacity-60">
             Add
           </button>
         </form>
@@ -785,7 +785,7 @@ function EarlyAccessQuestions({ suggested, initial, onSaved, after }: { suggeste
           {HEARD.map((h) => {
             const on = heard === h.key;
             return (
-              <label key={h.key} data-ea-heard={h.key} className={`${ROW} min-h-[52px] cursor-pointer py-2.5 text-[15px] has-[:focus-visible]:outline has-[:focus-visible]:outline-[3px] has-[:focus-visible]:-outline-offset-[3px] has-[:focus-visible]:outline-chyron-line ${on ? "bg-foreground/[0.08] font-semibold" : "active:bg-foreground/[0.04]"}`}>
+              <label key={h.key} data-ea-heard={h.key} className={`${ROW} min-h-[52px] cursor-pointer py-2.5 text-row has-[:focus-visible]:outline has-[:focus-visible]:outline-[3px] has-[:focus-visible]:-outline-offset-[3px] has-[:focus-visible]:outline-chyron-line ${on ? "bg-foreground/[0.08] font-semibold" : "active:bg-foreground/[0.04]"}`}>
                 <input
                   type="radio"
                   name="ea-heard"
@@ -805,7 +805,7 @@ function EarlyAccessQuestions({ suggested, initial, onSaved, after }: { suggeste
         </div>
         {heard === "other" && (
           <div className="mt-3">
-            <label htmlFor="ea-other" className="mb-1.5 block text-[13px] font-semibold">
+            <label htmlFor="ea-other" className="mb-1.5 block text-detail font-semibold">
               Where? <span className="font-normal text-muted-foreground">If you remember</span>
             </label>
             <input
@@ -827,12 +827,12 @@ function EarlyAccessQuestions({ suggested, initial, onSaved, after }: { suggeste
 
       <Foot>
         {error ? (
-          <p role="alert" className="mb-2 text-[14px] font-semibold text-live">
+          <p role="alert" className="mb-2 text-body-small font-semibold text-live">
             {error}
           </p>
         ) : (
           missing && (
-            <p data-ea-missing className="mb-2 text-center text-[13px] leading-snug text-muted-foreground">
+            <p data-ea-missing className="mb-2 text-center text-detail leading-snug text-muted-foreground">
               {missing}
             </p>
           )

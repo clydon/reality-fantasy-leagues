@@ -50,10 +50,10 @@ export function SignInScreen({ way, next, error }: { way: WayIn; next: string | 
         <br />
         back
       </h1>
-      <p className="mt-2.5 text-[15px] leading-[1.45] text-muted-foreground">Your couch is waiting.</p>
+      <p className="mt-2.5 text-row leading-[1.45] text-muted-foreground">Your couch is waiting.</p>
       {way.me ? (
         <div className="mt-6 flex flex-col gap-2.5" data-signed-in>
-          <p className="text-[15px] leading-snug">
+          <p className="text-row leading-snug">
             You&rsquo;re signed in as <b>{way.me.name}</b>.
           </p>
           <Btn tone="ink" wide onClick={() => arrive()}>
@@ -113,13 +113,13 @@ export function SignInScreen({ way, next, error }: { way: WayIn; next: string | 
               required
               {...invalid}
               aside={
-                <button type="button" data-forgot onClick={() => setForgot(true)} className="text-[13px] font-semibold text-muted-foreground underline-offset-2 hover:underline">
+                <button type="button" data-forgot onClick={() => setForgot(true)} className="text-detail font-semibold text-muted-foreground underline-offset-2 hover:underline">
                   Forgot password?
                 </button>
               }
             />
             {problem && (
-              <p id="signin-error" role="alert" className="text-[14px] font-semibold text-live">
+              <p id="signin-error" role="alert" className="text-body-small font-semibold text-live">
                 {problem}
               </p>
             )}
@@ -127,7 +127,7 @@ export function SignInScreen({ way, next, error }: { way: WayIn; next: string | 
               {busy ? "Signing in…" : "Sign in"}
             </Btn>
           </form>
-          <p className="mt-1 text-center text-[13px] leading-normal text-muted-foreground">
+          <p className="mt-1 text-center text-detail leading-normal text-muted-foreground">
             New here?{" "}
             <NavLink href={paths.start(1)} className="font-bold text-foreground underline underline-offset-[3px]">
               Start free
@@ -149,13 +149,13 @@ function ForgotSheet({ open, onOpenChange, reset }: { open: boolean; onOpenChang
     <Sheet open={open} onOpenChange={onOpenChange} title="Reset your password" subtitle={reset === "off" ? "By email, once it's set up" : "We'll email you a link"}>
       <div className="flex flex-col gap-3" data-forgot-sheet={reset}>
         {reset === "off" ? (
-          <p className="text-[15px] leading-snug" data-reset-off>
+          <p className="text-row leading-snug" data-reset-off>
             Password resets go by email, and this server can&rsquo;t send email yet. Ask the site admin for a temporary password.
           </p>
         ) : sent ? (
-          <p className="text-[15px] leading-snug" role="status" data-reset-sent>
+          <p className="text-row leading-snug" role="status" data-reset-sent>
             If an account uses <b className="break-all">{sent}</b>, a link to set a new password is on its way. It can take a minute or two.
-            {reset === "console" && <span className="mt-2 block text-[13px] text-muted-foreground">Local dev, with no email set up: the link is in the server&rsquo;s console.</span>}
+            {reset === "console" && <span className="mt-2 block text-detail text-muted-foreground">Local dev, with no email set up: the link is in the server&rsquo;s console.</span>}
           </p>
         ) : (
           <form
@@ -176,7 +176,7 @@ function ForgotSheet({ open, onOpenChange, reset }: { open: boolean; onOpenChang
             </Btn>
           </form>
         )}
-        <p className="text-[13px] leading-snug text-muted-foreground">Made your account with only a username? There&rsquo;s no email to send to: ask the site admin for a temporary password.</p>
+        <p className="text-detail leading-snug text-muted-foreground">Made your account with only a username? There&rsquo;s no email to send to: ask the site admin for a temporary password.</p>
         {sent && (
           <Btn wide onClick={() => onOpenChange(false)}>
             Done

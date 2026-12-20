@@ -65,7 +65,7 @@ export function InviteWayIn({ code, inv, way, welcome }: { code: string; inv: Co
     return (
       <div className="rounded-[4px] bg-card p-4" data-waiting>
         <b className="type-caption block text-[26px]">You&rsquo;re on the list</b>
-        <p className="mt-2 text-[15px] leading-snug text-muted-foreground">
+        <p className="mt-2 text-row leading-snug text-muted-foreground">
           We&rsquo;re letting people in a few at a time, and your shows are saved. Once you&rsquo;re in, open this invite again to join {name}.
         </p>
         <Btn wide className="mt-3" onClick={() => logOutTo(paths.welcome)}>
@@ -77,12 +77,12 @@ export function InviteWayIn({ code, inv, way, welcome }: { code: string; inv: Co
 
   return (
     <div data-invite-way-in>
-      <p className="text-[15px] leading-snug text-muted-foreground">You&rsquo;re invited to {name}: its chat, its TV guide, its watch alongs. Each game decides who can play.</p>
+      <p className="text-row leading-snug text-muted-foreground">You&rsquo;re invited to {name}: its chat, its TV guide, its watch alongs. Each game decides who can play.</p>
       <Btn tone="must" wide className="mt-3" data-join-couch disabled={busy} onClick={() => setPhase(signedIn ? "where" : "account")}>
         {busy ? "Joining…" : `Join ${name}`}
       </Btn>
       {!signedIn && (
-        <p className="mt-3 text-center text-[13px] text-muted-foreground">
+        <p className="mt-3 text-center text-detail text-muted-foreground">
           Already have an account?{" "}
           <a href={paths.signin(paths.join(code))} className="font-bold text-foreground underline underline-offset-[3px]">
             Sign in
@@ -135,7 +135,7 @@ export function InviteWayIn({ code, inv, way, welcome }: { code: string; inv: Co
               />
             );
           })}
-          {!inv.seasons.length && <p className="text-[15px] text-muted-foreground">{name} isn&rsquo;t playing anything right now.</p>}
+          {!inv.seasons.length && <p className="text-row text-muted-foreground">{name} isn&rsquo;t playing anything right now.</p>}
           <Btn tone="must" wide className="mt-4" data-where-go disabled={busy} onClick={join}>
             {busy ? "Joining…" : "Continue"}
           </Btn>

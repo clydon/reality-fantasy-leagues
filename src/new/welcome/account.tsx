@@ -47,7 +47,7 @@ export function GoogleButton({ callbackURL, newUserCallbackURL, errorCallbackURL
 /** "or use email" between the provider and the form. */
 export function OrLine({ children = "or use email" }: { children?: ReactNode }) {
   return (
-    <div className="my-1 flex items-center gap-2.5 text-[13px] text-muted-foreground" aria-hidden>
+    <div className="my-1 flex items-center gap-2.5 text-detail text-muted-foreground" aria-hidden>
       <i className="h-px flex-1 bg-border" />
       {children}
       <i className="h-px flex-1 bg-border" />
@@ -60,7 +60,7 @@ export function Field({ label, aside, hint, id, ...input }: ComponentProps<"inpu
   return (
     <div className="flex flex-col gap-1.5">
       <div className="flex items-baseline justify-between gap-3">
-        <label htmlFor={id} className="text-[14px] font-semibold">
+        <label htmlFor={id} className="text-body-small font-semibold">
           {label}
           {hint && <span className="ml-1.5 font-normal text-muted-foreground">{hint}</span>}
         </label>
@@ -69,7 +69,7 @@ export function Field({ label, aside, hint, id, ...input }: ComponentProps<"inpu
       <input
         id={id}
         {...input}
-        className="h-[52px] w-full rounded-[3px] bg-background px-3.5 text-[16px] outline-1 -outline-offset-1 outline-input placeholder:text-muted-foreground/70 focus:outline-2 focus:outline-chyron-line aria-[invalid=true]:outline-live"
+        className="h-[52px] w-full rounded-[3px] bg-background px-3.5 text-body outline-1 -outline-offset-1 outline-input placeholder:text-muted-foreground/70 focus:outline-2 focus:outline-chyron-line aria-[invalid=true]:outline-live"
       />
     </div>
   );
@@ -143,7 +143,7 @@ export function AccountForm({ callbackURL, cta = "Create account", onMade }: { c
       <Field id="acct-email" label="Email" hint="(optional, for resetting your password)" type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" placeholder="you@example.com" />
       <Field id="acct-password" label="Password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" placeholder="At least 8 characters" {...invalid} />
       {error && (
-        <p id="acct-error" role="alert" className="text-[14px] font-semibold text-live">
+        <p id="acct-error" role="alert" className="text-body-small font-semibold text-live">
           {error}
         </p>
       )}
@@ -159,7 +159,7 @@ export function CheckEmail({ email, line }: { email: string; line: string }) {
   return (
     <div className="flex items-start gap-3 rounded-[4px] bg-card p-3.5" data-check-email role="status">
       <MailCheck className="mt-0.5 size-6 flex-none text-good" aria-hidden />
-      <p className="text-[15px] leading-snug">
+      <p className="text-row leading-snug">
         Check <b className="break-all">{email}</b> for a link to confirm it. {line}
       </p>
     </div>
@@ -189,9 +189,9 @@ export function UsernameSheet({ open, email, onDone }: { open: boolean; email: s
         }}
       >
         <Field id="pick-username" label="Username" value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="username" autoCapitalize="none" spellCheck={false} maxLength={20} aria-invalid={!!error} />
-        <p className="text-[13px] leading-snug text-muted-foreground">This is the name your couch sees.</p>
+        <p className="text-detail leading-snug text-muted-foreground">This is the name your couch sees.</p>
         {error && (
-          <p role="alert" className="text-[14px] font-semibold text-live">
+          <p role="alert" className="text-body-small font-semibold text-live">
             {error}
           </p>
         )}
