@@ -387,7 +387,9 @@ and its republish need the redesign folder's frames: the main session runs `node
 and a sport's fantasy league) shows your opponent's starters as set all week, before airtime or kickoff, unless the game's maker
 turned on hiding them until the lock (settings.hideStartersUntilLock; lane 6 part 3, week-view.ts lockedMatchup `open`). New pushes: one when
 a sports Call it ends and one when a week's picks end, held by default ("Bills at Chiefs is over · Your pick's result is waiting"),
-the result for someone who sees sports scores (lane 6 part 4, sports/game-pushes.ts, from the hourly sports job).
+the result for someone who sees sports scores (lane 6 part 4, sports/game-pushes.ts, from the hourly sports job). And reminders before a sports game
+of picks locks: a week's picks open, a pick left, a Call it not yet picked (lane 6 part 5, sports/pick-pushes.ts, the person's Reminders
+switch). Hide starters is now a switch in a game's Settings and Start a game.
 
 **Before the redesign ships: the release checklist (must pass).** The user, 2026-12-19 ~11:47 PM (relayed): "As long as the fix is
 included (or we ensure the bug doesn't exist in the redesign)". Each is a reusable check in scripts/dev-test that fails on master's
