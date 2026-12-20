@@ -380,7 +380,8 @@ const MODULES = [
     on: ['main:board', 'family:squares', 'dial:get.by=squares', 'dial:score.by=squares'],
     G: '"Your square 7–3 · pays at halftime"', C: 'Your squares\' digits', E: 'The grid with the period\'s winner', F: 'The board: digits, owners, payouts a period',
     grandma: 'Your numbers, and when they pay.', lover: 'Every square\'s odds from the score.',
-    s: V('M-MMMM', '--DD--', '--MM--', '--MM--', 'M-MMMM', '--MM--', '--MM--', '--MM--'),
+    s: V('B-BMBM', '--DD--', '--MM--', '--MM--', 'B-MMMM', '--MM--', '--MM--', '--MM--'),
+    notes: [`Lane 6 part 14 (S5, sports): the page's board (sports/squares.tsx): taking squares before kickoff, the digits, the pays as tiles, the live square, who has what; held, the board and no points. The Games row's move "Take your squares" and "6 squares · digits at kickoff". The live glance ("Your square 7–3 · pays at halftime") and the bell are left (BACKLOG 590).`],
   },
   {
     id: 'events', group: 'moments', name: 'What changed this season',
@@ -544,6 +545,12 @@ const FRAMES = [
   { file: 'game-types-sports/p13-batch/h2h-bo/home.png', view: 'home', state: 'mid', module: 'categories', game: 'S4 NBA head to head by categories (bo)', say: `Home's sports row: "2nd · beat Cy · took 8 of 9".` },
   { file: 'game-types-sports/p13-batch-before/h2h-bo/games.png', view: 'games', state: 'before', module: 'categories', game: 'S4 NBA head to head, nothing played (bo)', say: `"Set your lineup · locks Mon 9:12 AM".` },
   { file: 'game-types-sports/p13-batch-before/h2h-bo/page-S4.png', view: 'page', state: 'before', module: 'categories', game: 'S4 NBA head to head, nothing played (bo)', say: `The head without a record, the lineup move; no empty lineup rows.` },
+  // Lane 6 part 14 (S5): redesign-map-world.js --squares, sports-types-shots.js --label=p14-batch.
+  { file: 'game-types-sports/p14-batch/alex/page-S5-before.png', view: 'page', state: 'before', module: 'squares', game: 'S5 NFL squares, Cowboys at Giants to come (alex, none yet)', say: `"Take your squares · Locks at kickoff", the pays, the board to tap.` },
+  { file: 'game-types-sports/p14-batch/riley/page-S5-live-whole.png', view: 'page', state: 'mid', module: 'squares', game: 'S5 NFL squares, Eagles at Jets live (riley, shown)', say: `"On Sam's square · 7–3", the live square filled red.` },
+  { file: 'game-types-sports/p14-batch/alex/page-S5-final-whole.png', view: 'page', state: 'mid', module: 'squares', game: 'S5 NFL squares, Bills at Chiefs final (alex, held)', say: `"Your 22 squares · The points show with the score", the board and digits.` },
+  { file: 'game-types-sports/p14-batch-shown/alex/page-S5-final-whole.png', view: 'page', state: 'end', module: 'squares', game: 'S5 NFL squares, Bills at Chiefs final (alex, shown)', say: `"You won the half · 1 point", the Half tile under the white rule.` },
+  { file: 'game-types-sports/p14-batch/alex/games.png', view: 'games', state: 'before', module: 'squares', game: 'S5 NFL squares (alex, none yet)', say: `"Take your squares · locks Wed 1:00 PM" with the needs-you dot.` },
 ];
 
 // The witness games the coverage plan shoots (docs/PLAN-game-types.md, "The coverage plan"): real games made through Start a game's

@@ -2404,6 +2404,22 @@ lineup's letter tiles without names, "Show all" on one row, "Nothing of yours on
 How it plays' "contestant", the plate's caps sentence (the type pass); then **S5 (squares)**: the engine has SquaresLogic and the take
 route (api/leagues/[id]/squares) but no game-view field, page, move UI or glance; the explorer has no squares adapter (make one on the
 redesign world's football week through Start a game's matchup route, or add a bench adapter); then S6 to S9.
+**Part 14 (2026-12-20, b7c004a5 to the hand-off):** part 13's named choice, as the main session decided it: a held Games row says your
+standing through your mark (game-glance.ts: "Score hidden" only while nothing's scored through it). S5 Squares: the witness
+(redesign-map-world.js --squares: Squares on Bills at Chiefs final, Eagles at Jets live, Cowboys at Giants to come; fake-espn.js serves a
+play log, `drives`, so a final's quarters are read as ESPN's are); the game view's `squares` (lib/sports/squares-view.ts: the board and
+digits from the game as it stands, the pays off your copy; cards format 9); the page's board (sports/squares.tsx, first while squares
+are open); the move "Take your squares" (action-items.js kind `squares`, the hub's words); the Games row "6 squares · digits at
+kickoff" (results.ts `squares`); "Squares" everywhere ("Score grid" gone); How it plays names the home and away sides; check-squares.js;
+one check (27/40, 75/100, 26 misses) and its batch. Left, in order: **the bell's week result for a season-long sports game** (S3 and
+S4, designed in l6-p13-s4-glance-shape.md; game-pushes.ts tells only games of picks; lazy-import the engine's reads in the hourly job);
+**S5's live glance and bell** (the catalog's G "Your square 7–3 · pays at halftime" needs the digits and holders in the results read,
+and a push at a pay: "Your square won the half"); S5's leftovers (l6-p14-*.md): the plate over a squares page says "4 playing ·
+nothing counted yet" (say the board's lead), the matchup row "Eagles at Jets · 6 picks" doesn't count squares, How it plays' "period"
+for a quarter (describe.js has no sport word), 30px cells under the 44px target (named in the shape), a team schedule's Squares (a
+board a game) unwitnessed; pre-existing and seen again: a team season's game count said as the NFL's week ("NFL WEEK 3", "Game 12"),
+"Reveal" beside "Show the score" and two yellows on a held page, "you T3 of 4"; then the type pass (still waiting on the merge); then
+S6 to S9.
 
 **558. ✅ Built 2026-12-19 (the redesign lane, session 9: docs/design-round/join-shape.md, join-cold-read.md; JoinStart in join-game.tsx, in place on the game's page, Undo whole). A show game's join sheet, redone** (piece 3's verdict, the main session's catch, 2026-12-19). Joining a show game from Games
 opens src/new/couch/join-game.tsx's sheet on top of Games (a sheet on a sheet loses the way back), a sentence on each choice and a

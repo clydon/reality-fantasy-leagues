@@ -3391,3 +3391,20 @@ From [l1-views-shape.md](l1-views-shape.md) §3 to §6; decided in the session l
 - The bell's week result for a season-long sports game (S3's and S4's) is designed ("Week 4 · Beat Cy · took 8 of 9"), not built.
 - Left for the user (a named choice): a held glance against its page (Ann's row "Score hidden", her page her standing through her mark).
 - Left: BACKLOG 590's part 13 note. Rests on: the four round docs; the story https://claude.ai/artifact/8WnHL4fZ3QTSS5k6UtRfDS.
+
+## 2026-12-20 · Lane 6 (sports), part 14: Squares
+- Decided by: the main session's call on part 13's choice; S5 shaped at 390 (l6-p14-s5-shape.md: Intent, PFD, Impeccable shape) on the
+  redesign world's --squares, one check (Impeccable 27/40, PFD 75/100, a cold read with 26 misses: l6-p14-critique.md, -pfd-eval.md,
+  -cold-read.md) and one batch. The type pass still waits on the merge.
+- A held Games row says your standing through your mark, as the page does; "Score hidden" only while a held game is on and nothing's
+  scored through your mark.
+- Squares is one card, the board: a lead that answers the state ("Take your squares", "On Sam's square · 7–3", "You won the half · 1
+  point", "Sam won 3 points · none for you"), the pays as tiles (tag, the score's last digits, whose, the points; yours under the white
+  rule; "Not won"), the two teams' marks with arrows, the grid (open squares the raised tappable tiles, taken ones an initial on the dark
+  field, yours your initial in a white ring, a paid square green with its holder's initial, the live square filled red), who has what.
+- Every digit pair in the scoreboard's order, away first (the engine's rows are the home side's; the screen says it the scoreboard's
+  way). Points, never "pays" in words. While squares are open the board comes before the game's card and its Watch along.
+- The board and its digits are no spoiler; a held game's tiles say only what each pay is worth, and the card says the hold once.
+- The move is the engine's (action items, kind `squares`), so the Games row, the strip and the reminders carry it; a tap on a taken
+  square says whose; Take, then Undo. The game's name is "Squares" everywhere.
+- Left: BACKLOG 590's part 14 note. Rests on: the four round docs; the story https://claude.ai/artifact/Ba7y8oifmWvwurJoWvNfiG.
