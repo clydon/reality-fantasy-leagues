@@ -707,7 +707,9 @@ export function gameView(game: GameRefIn, full: LeagueState, playerId: string | 
     progress,
     // Playing at your own pace with the aired episode still open to you: its results don't stand in the way of its own move.
     // Set without spoilers: the seat chose to set it without revealing, so no "Reveal Ep N first" stands in its way.
-    revealFirst: hidden.length && !catchingUp && seat && !late && !blind && !pick?.blind ? hidden[0].number : null,
+    // A sport's game never (rule 2, lane 6 part 19: nobody goes home, so a reveal decides nothing about who can start, and its moves
+    // lock at kickoff for everyone; the mid-week sheet said "Reveal Episode 9 first" to every seat).
+    revealFirst: hidden.length && !catchingUp && seat && !late && !blind && !pick?.blind && !StateLogic.GhostLogic.kicksOff(full) ? hidden[0].number : null,
     blocked: seat ? (() => { const ep = StateLogic.currentEpisode(view); return ep ? StateLogic.KnockoutLogic.moveProblem(view, me, ep.number) : null; })() : null,
     catchingUp,
     catchUp,

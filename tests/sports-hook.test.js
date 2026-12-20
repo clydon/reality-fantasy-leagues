@@ -680,6 +680,16 @@ test("rule 2: no late window for a sport's lineup, at any pace; a show's own-pac
   assert.equal(show.episodes[0].airsAt, undefined);
 });
 
+test("rule 2: a sport's lineup never waits on a reveal (no 'Reveal Episode 1 first': nobody goes home, kickoffs lock it)", () => {
+  // Lane 6 part 19's mid-week shot: every seat's Week 9 sheet said "Reveal Episode 9 first · Who went home decides who you can start".
+  const { gameView } = jiti("../src/lib/game/game-view.ts");
+  const { s, x, z } = eachGameLineup();
+  S.StatsLogic.stamp(s, { lines: { 1: { [x]: { PTS: 13 }, [z]: { PTS: 25 } } }, byGame: { 1: { g1: { [x]: { PTS: 10 }, [z]: { PTS: 5 } }, g2: { [x]: { PTS: 3 }, [z]: { PTS: 20 } } } }, finals: [1] });
+  const ref = { leagueId: "l", name: "Sport", gameType: "custom", gameName: "Sport", yourRole: "member" };
+  const g = gameView(ref, s, "ann", 0, (p) => `user-${p}`);
+  assert.equal(g.revealFirst, null, "Week 1's results hidden from her don't stand in the way of her lineup");
+});
+
 test("rule 2 for picks: a sport's pick locks at kickoff for everyone, at any pace; a show's own-pace question still waits", () => {
   // The main session, 2026-12-20: rule 2 covers a sports game of picks (a Pick'em, a Call it): it locks at its game's kickoff for
   // everyone, whatever their pace; own pace and the shield only hide results; a pick missed at the lock counts as no pick.
