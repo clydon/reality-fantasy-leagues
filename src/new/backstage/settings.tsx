@@ -147,7 +147,7 @@ export function SheetQuestions({ seasonId, couchId, g, q }: { seasonId: string; 
 
 /** How a Weekly Lineup works: who scores each week and the bench (its steppers), from the next episode on. Backstage's Game settings
  *  and a game's own settings (Round 4: game-settings.tsx). */
-export function LineupControl({ g, can, write, compact }: { g: GameSettings; can: boolean; write: (g: GameSettings, body: Parameters<typeof gameAdmin.settings>[3], said: string) => Promise<void>; compact?: boolean }) {
+export function LineupControl({ g, can, write, compact, word = "Episode" }: { g: GameSettings; can: boolean; write: (g: GameSettings, body: Parameters<typeof gameAdmin.settings>[3], said: string) => Promise<void>; compact?: boolean; word?: string }) {
   const L = g.lineup!;
   const lineupChanged = L.starters !== L.rec.starters || (!g.draftStarted && L.bench !== L.rec.bench);
   return (
@@ -205,7 +205,7 @@ export function LineupControl({ g, can, write, compact }: { g: GameSettings; can
       </div>
       <p className="mt-2 flex items-center gap-1.5 text-[13px] text-muted-foreground">
         <CalendarDays className="size-4" aria-hidden />
-        {g.from ? `Changes start with Episode ${g.from}.` : "Changes start with the next episode."} Nobody loses points already scored.
+        {g.from ? `Changes start with ${word} ${g.from}.` : `Changes start with the next ${word.toLowerCase()}.`} Nobody loses points already scored.
       </p>
     </div>
   );

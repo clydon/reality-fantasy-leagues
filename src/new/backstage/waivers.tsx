@@ -4,6 +4,7 @@ import { useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, ChevronRight, Clock, Users, Zap, type LucideIcon } from "lucide-react";
 import { airTime, lockTime } from "../clock";
+import { inShowWords, type ShowWords } from "@/lib/game/show-words";
 import { backstage, gameAdmin, type WaiverAdminGame, type WaiverWeek } from "../data";
 import { Pictogram } from "../couch/gallery-bold/icons";
 import { Choice } from "../manage/choice";
@@ -166,9 +167,13 @@ function Caption({ children, className = "" }: { children: ReactNode; className?
 
 /** Replacing people who leave's value on Manage this game: when they're replaced, then how windows come (one name per fact: the
  *  check's finding 2, so "every 3 episodes" is on the line, not only on a page behind it). */
-export function waiverRuleValue(g: WaiverAdminGame): string {
+export function waiverRuleValue(g: WaiverAdminGame, words?: Pick<ShowWords, "episode" | "episodes">, sport = false): string {
   const rule = RULES.find(([k]) => k === g.settings.replaceRule)?.[1] ?? "";
-  return [rule, schedule(g.settings.windows), g.start.name ? `starts with ${g.start.name}` : null].filter(Boolean).join(" · ");
+  // No replacements has no windows to time (lane 6 part 6, the cold read: "No replacements · a window every episode" contradicted
+  // itself); a sport's in its own words ("a window every week", "is out" for "goes home").
+  const line = [rule, g.settings.replaceRule === "never" ? null : schedule(g.settings.windows), g.start.name ? `starts with ${g.start.name}` : null].filter(Boolean).join(" · ");
+  const said = words ? inShowWords(line, words) : line;
+  return sport ? said.replace(/\bgoes home\b/g, "is out") : said;
 }
 
 /** An open waiver window as a job on Manage this game (settings Round 3a, the user's pick on the check's second choice: the week on

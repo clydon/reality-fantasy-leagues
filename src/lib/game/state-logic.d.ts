@@ -644,6 +644,8 @@ declare const StateLogic: {
     stampedKeys(): string[];
     /** A player's projected points for their next game at this game's table, or null (BACKLOG 471). */
     projectedPoints(state: LeagueState, castawayId: string): number | null;
+    /** Their projected line scored at this game's table (lane 6 part 6), or null. Display only. */
+    projectedLine(state: LeagueState, castawayId: string): import("./sequence/stats").Scored | null;
     /** L3 part 2d: a game ranked by a sport's categories, its parts (head to head by each, by most, or roto), or null. */
     categories(state: LeagueState): import("./game-spec").CategoryParts | null;
     /** Who of a seat's counts in an episode: its starters then, or its whole team. */

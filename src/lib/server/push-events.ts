@@ -16,6 +16,7 @@ import { clock, nudgeMessage, resultsLine, sendWindow, type WindowSnapshot } fro
 import { epName, showWords } from "@/lib/game/show-words";
 import type { GameLabel } from "@/lib/game/show-words";
 import { sportsGameNames } from "./sports/game-names";
+import { sportsGameName } from "@/lib/sports/play-name";
 import { games } from "./show-space";
 import { tableOf } from "@/lib/game/game-view";
 import { endNotice } from "@/lib/game/modules";
@@ -570,6 +571,8 @@ export function notifyMemberJoined(leagueId: string, joinerUserId: string, joine
     const userIds = await leagueMemberUserIds(leagueId, joinerUserId);
     if (!userIds.length) return null;
     const ls = await leagueSeason(leagueId);
+    // A sports game by the one name every list gives it ("Week 12 picks", never "Pick'em · Week 12": the main session, lane 6 part 6).
+    const gameName = ls.sport ? sportsGameName({ name: ls.leagueName, on: / · (.+)$/.test(ls.leagueName) ? { what: ls.leagueName.replace(/^.* · /, "") } : null }) : ls.leagueName;
     // BACKLOG 471 (the e3x review: three "joined" notices to the maker in a minute): everyone who joined today, but the reader, in one
     // notice that gathers (push-core.js keep's fold): "Fan, Drive-by and Forgetter joined Game-night draft."
     if (!returning) {
@@ -591,7 +594,7 @@ export function notifyMemberJoined(leagueId: string, joinerUserId: string, joine
           if (!names.length) return null;
           return {
             title: names.length === 1 ? "New league member" : "New league members",
-            body: `${andList(names)} joined ${ls.leagueName}.`,
+            body: `${andList(names)} joined ${gameName}.`,
             url: link("/setup/players", leagueId),
             next: ls.seasonId ? `/show/${ls.seasonId}/games` : "/home",
             tag: `joined-${leagueId}`,
@@ -607,7 +610,7 @@ export function notifyMemberJoined(leagueId: string, joinerUserId: string, joine
       seasonId: ls.seasonId,
       message: {
         title: returning ? "Welcome back" : "New league member",
-        body: `${joinerName} ${returning ? "rejoined" : "joined"} ${ls.leagueName}.`,
+        body: `${joinerName} ${returning ? "rejoined" : "joined"} ${gameName}.`,
         url: link("/setup/players", leagueId),
         next: ls.seasonId ? `/show/${ls.seasonId}/games` : "/home",
         tag: `joined-${leagueId}`,

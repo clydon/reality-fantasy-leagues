@@ -495,11 +495,12 @@ export function startWords(g: JoinGame, E: string, names?: Record<number, GameLa
   return [ask ?? `${g.faces.length} in`, where].join(" · ");
 }
 
-/** Who's in, as small faces overlapping, the first three and "+n". */
+/** Who's in, as small faces overlapping: four, or the first three and "+n" in a face's tile (a fourth face rather than "+1": the
+ *  cold read took "Who wins? · +1" for a point, lane 6 part 6). */
 export function People({ faces: given, you }: { faces: { id: string; name: string; bot?: boolean }[]; you?: { id: string; in: boolean } | null }) {
   // You first, always (round e3x's review: your own plate folded into "+1" in the Forgetter's stack).
   const faces = you ? [...given.filter((f) => f.id === you.id), ...given.filter((f) => f.id !== you.id)] : given;
-  const shown = faces.slice(0, 3);
+  const shown = faces.slice(0, faces.length > 4 ? 3 : 4);
   // One colour each and two letters where two share one, within the stack (BACKLOG 471, 12: two blues, two F's).
   const own = usePeopleLook(faces);
   // A page's own look when it has one (Home's couch, a game's table): the same colours as its other faces; else the stack's.
@@ -520,7 +521,7 @@ export function People({ faces: given, you }: { faces: { id: string; name: strin
           </span>
         );
       })}
-      {faces.length > 3 && <small className="type-num ml-1 text-[13px] text-muted-foreground">+{faces.length - 3}</small>}
+      {faces.length > shown.length && <small className="type-num -ml-1.5 grid h-[22px] min-w-[22px] place-items-center rounded-[4px] bg-secondary px-1 text-[11px] font-bold text-muted-foreground ring-2 ring-background">+{faces.length - shown.length}</small>}
     </span>
     </LookProvider>
   );

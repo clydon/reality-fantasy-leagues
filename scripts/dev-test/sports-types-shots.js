@@ -98,6 +98,9 @@ const STEPS = {
   schedule: { whole: true, go: (p) => goto(p, `/league/${LEAGUE}/schedule`) },
   "page-S1": { whole: true, go: (p) => (page("week") ? goto(p, page("week")) : "none") },
   "page-S3": { whole: true, go: (p) => (page("season") ? goto(p, page("season")) : "none") },
+  // The Season league's head to head opened from its page (lane 6 part 6: the lineups side by side), and its Settings (the gear).
+  "matchup-S3": { whole: true, go: async (p) => (page("season") ? (await goto(p, page("season")), (await tap(p.locator("[data-open-matchup]").first())) ? settle(p, 2000) : "none") : "none") },
+  "settings-S3": { whole: true, go: async (p) => (page("season") ? (await goto(p, `${page("season")}?page=game-settings&game=${game("season").leagueId}`), settle(p, 2500)) : "none") },
   // A season's page scrolled to its race graph, and with a row tapped (its person's line lit).
   season: { whole: true, go: async (p) => (await goto(p, page("season")), (await toRace(p)) ? settle(p, 600) : "none") },
   // A head-to-head season's graph switched to Points (points for, its tie-break).

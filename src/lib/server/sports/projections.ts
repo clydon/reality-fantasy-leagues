@@ -64,7 +64,8 @@ export async function gameWeekRows(league: string, at: Date | null, providers: S
   const day = eastDay(at);
   const wk = now ? now.weeks.find((w) => w.from <= day && day <= w.to) : null;
   const week = wk ? Number(/(\d+)/.exec(wk.label)?.[1]) : NaN;
-  if (!Number.isInteger(week)) return null;
+  // A check's stand-in league whose restored weeks don't line up with the clock (E3's tape moves times): its latest recorded week.
+  if (!Number.isInteger(week)) return /^football\/zt-/.test(league) ? sleeperWeek(now?.season ?? "", 0, league) : null;
   return sleeperWeek(now?.season ?? String(new Date().getUTCFullYear()), week, league);
 }
 

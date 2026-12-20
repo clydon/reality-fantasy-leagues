@@ -4300,6 +4300,14 @@ class StatsLogic {
     const groups = state.statGroups || {};
     return Stats.cents(Stats.statLine(playedGame(state).score, pr.stats, { group: groups[castawayId] || null }).points);
   }
+  // Their projected line's parts at this game's table, as lineOf gives a real line's (lane 6 part 6: "245 pass yds · 1.8 pass TD"
+  // under a projection, the user's Yahoo-style switch, BACKLOG 472), else null. Display only.
+  static projectedLine(state, castawayId){
+    const pr = state.castProjections && state.castProjections[castawayId];
+    if(!pr || !pr.stats) return null;
+    const groups = state.statGroups || {};
+    return Stats.statLine(playedGame(state).score, pr.stats, { group: groups[castawayId] || null });
+  }
   // L3 part 2d: a game ranked by a sport's categories (Spec.categoryParts: head to head by each, by most, or roto), or null.
   static categories(state){
     const g = playedGame(state);

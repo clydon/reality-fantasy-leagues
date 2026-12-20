@@ -287,7 +287,7 @@ function Level({ level, drill, crumb, plain, ...ctx }: Ctx & { level: Level; dri
         subtitle={t.subtitle}
         stepper={eps.length > 1 ? { prev: at > 0 ? `${epName(show.words, eps[at - 1], "tag")}` : null, next: at >= 0 && at < eps.length - 1 ? `${epName(show.words, eps[at + 1], "tag")}` : null, onStep: step } : undefined}
       >
-        <MatchupBody key={`${d.playerId}:${d.episode}`} g={wg} pid={d.playerId} n={d.episode} words={show.words} sport={sport} onFace={(id, holder) => go.open({ kind: "cast", id, episode: d.episode, ...(holder ? { holder } : {}) })} onCompare={(a, b) => go.open({ kind: "compare", a, b, episode: d.episode })} onPerson={(playerId) => go.open({ kind: "person", playerId, episode: d.episode })} />
+        <MatchupBody key={`${d.playerId}:${d.episode}`} g={wg} pid={d.playerId} n={d.episode} words={show.words} sport={sport} league={show.header?.sportsLeague ?? null} onFace={(id, holder) => go.open({ kind: "cast", id, episode: d.episode, ...(holder ? { holder } : {}) })} onCompare={(a, b) => go.open({ kind: "compare", a, b, episode: d.episode })} onPerson={(playerId) => go.open({ kind: "person", playerId, episode: d.episode })} />
       </Sheet>
     );
   }

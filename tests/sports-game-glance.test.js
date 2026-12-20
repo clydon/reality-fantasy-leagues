@@ -104,3 +104,12 @@ test("a matchup's several picks say one line: hidden, under way, or right of set
   assert.equal(matchupWords([w("You were right · Chiefs won by 3", "right"), w("You were wrong · Over 44.5", "wrong"), w("Your pick: Smith · final")]), "1 of 2 right · 1 to go");
   assert.equal(matchupWords([w("Your pick: Eagles"), w("Your pick: Over 41.5")]), "2 picks in");
 });
+
+test("a live total pick says its running points once shown, never while held (lane 6 part 6)", () => {
+  const scored = { ...BK, live: true, sides: [{ id: "buf", short: "Bills", score: 13 }, { id: "kc", short: "Chiefs", score: 18 }] };
+  const total = (more = {}) => ({ ...call(scored, null, more), picks: [{ answer: "overUnder", event: "bk", mine: "over", line: 41.5, q: "total", outcome: "waiting" }] });
+  assert.equal(sportGlance(total()).line, "Your pick: Over 41.5 · 31 so far");
+  assert.equal(sportGlance(total({ held: () => true })).line, "Your pick: Over 41.5 · game score hidden");
+  const partPick = { ...call(scored, null), picks: [{ answer: "side", event: "bk", mine: "kc", q: "part.h1", outcome: "waiting" }] };
+  assert.equal(sportGlance(partPick).line, "Your pick: Chiefs · under way", "a half's or a stat's standing isn't in the glance's score");
+});

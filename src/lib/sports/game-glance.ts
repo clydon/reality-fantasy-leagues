@@ -109,7 +109,12 @@ function callWords(x: SportGlanceIn): SportGlance | null {
     return { ...same(`You were ${right ? "right" : "wrong"} · ${result}`), chip: right ? "Right" : "Wrong", outcome: right ? "right" : "wrong" };
   }
   // Under way and shown: how your side stands, where the caller has the live score.
-  if (!side) return { ...same(`${yours} · under way`), chip: team };
+  if (!side) {
+    // The total's running points (lane 6 part 6, the check: "under way" after Show said nothing): "Over 41.5 · 31 so far".
+    const [a, b] = g.sides;
+    if (pick.q === "total" && a?.score != null && b?.score != null) return { ...same(`${yours} · ${a.score + b.score} so far`), chip: team };
+    return { ...same(`${yours} · under way`), chip: team };
+  }
   const mine = g.sides.find((s) => s.id === pick.mine);
   const them = g.sides.find((s) => s.id !== pick.mine);
   if (mine?.score == null || them?.score == null) return { ...same(`${yours} · under way`), chip: team };

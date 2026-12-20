@@ -53,6 +53,8 @@ export interface CastFace {
   /** BACKLOG 471: their projected points for their next game (or the one being played) at this game's table, and its game's episode;
    *  absent when nobody projects them (server/sports/projections.ts). */
   projected?: number;
+  /** Lane 6 part 6 (BACKLOG 472's Projected / Actual): their projected line's stats that score most (up to three), as `stats`. */
+  projStats?: { key: string; value: number; points: number }[];
 }
 
 export interface TableRow {
@@ -402,6 +404,8 @@ export interface GameView extends GameRefIn {
   /** U1 step 2b: each person's plays by episode (game-plays.ts), for the season grid and the person sheet. */
   plays: GamePlays;
   cast: CastFace[];
+  /** Lane 6 part 6: the week a sport's projections (each CastFace's `projected`) are for, so a matchup shows them only on it. */
+  projFor?: number | null;
   lineup: LineupMove | null;
   /** A seat behind in a game played together whose own week has locked while a later episode's lineup is still open (E3, BACKLOG 448:
    *  "Ep 6 · Locked" hid the Ep 8 move): that episode, when it locks, and whether any lineup stands for it. Spoiler-safe: never who's in
@@ -638,6 +642,7 @@ export function gameView(game: GameRefIn, full: LeagueState, playerId: string | 
     // A game that needs no people (a Pick'em, an over/under: Spec.needsPeople) sends none: an NFL game's was 834 of its 837 KB, every
     // player of the league for a game that never names one (docs/PLAN-settle-once.md step 1).
     cast: people ? castOf(view) : [],
+    ...(people ? { projFor: Object.values((view as { castProjections?: Record<string, { episode: number }> }).castProjections ?? {})[0]?.episode ?? null } : {}),
     plays,
     twists: twistsOf(view, me, next, new Map(everyone.map((r) => [r.playerId, r.team])), end ?? Math.max(0, ...(full.episodes ?? []).map((e) => e.number))),
     // The season's last episode played by this seat: nothing left to set (e3f's check: "No one left to start · Fill it in Waivers" on
@@ -978,6 +983,11 @@ export function castOf(view: LeagueState): CastFace[] {
   const stats = StateLogic.StatsLogic.on(view) ? athletePoints(view) : null;
   const lines = stats ? athleteLines(view) : null;
   const projected = (id: string) => (stats ? StateLogic.StatsLogic.projectedPoints(view, id) : null);
+  const projParts = (id: string) => {
+    const line = StateLogic.StatsLogic.projectedLine(view, id);
+    const parts = (line?.parts ?? []).filter((x) => x.points && x.value).sort((a, b) => Math.abs(b.points) - Math.abs(a.points)).slice(0, 3);
+    return parts.length ? { projStats: parts.map((x) => ({ key: x.stat, value: x.value >= 10 ? Math.round(x.value) : Math.round(x.value * 10) / 10, points: StateLogic.roundPoints(x.points) })) } : {};
+  };
   const episode = new Map(view.episodes.map((e) => [e.id, e.number]));
   const tribes = new Map((view.tribes || []).map((t) => [t.id, t]));
   const outlast = pieces.hasRoster && !pieces.hasActiveRoster;
@@ -1007,7 +1017,7 @@ export function castOf(view: LeagueState): CastFace[] {
       // Round e3x: a sport's stats first (a draft where everyone counts read a show's place points: "1" beside each player).
       points: stats ? (stats.get(c.id) ?? 0) : outlast ? castawayPoints(view, c) : pieces.hasActiveRoster ? castawayEventStats(view, c.id).total : null,
       ...(lines?.get(c.id) ? { stats: lines.get(c.id) } : {}),
-      ...(projected(c.id) !== null ? { projected: projected(c.id)! } : {}),
+      ...(projected(c.id) !== null ? { projected: projected(c.id)!, ...projParts(c.id) } : {}),
     };
   });
 }
