@@ -45,7 +45,7 @@ function TopBar({ league, week, onBack }: { league: string; week: string | null;
 function WatchPlate({ watching, onWatch, held }: { watching: { userId: string; name: string }[]; onWatch: () => void; held: boolean }) {
   const who = watching.map((w) => w.name);
   // What it is before who's in it (the cold read: the play triangle said video; it's the plays as they happen and the couch's chat).
-  const line = held ? "At your own pace · the score stays held" : who.length ? `Plays and chat · ${who.slice(0, 2).join(" and ")}${who.length > 2 ? ` +${who.length - 2}` : ""} ${who.length === 1 ? "is" : "are"} in` : "Every play as it happens, and the couch's chat";
+  const line = held ? "At your own pace · the score stays hidden" : who.length ? `Plays and chat · ${who.slice(0, 2).join(" and ")}${who.length > 2 ? ` +${who.length - 2}` : ""} ${who.length === 1 ? "is" : "are"} in` : "Every play as it happens, and the couch's chat";
   // One line high (the check: live, the yellow outweighed the score), who's watching beside the words; cut on the seam's slant.
   return (
     <button type="button" data-matchup-watch onClick={onWatch} className="nd-press mx-4 mt-5 flex min-h-[52px] w-[calc(100%-32px)] items-center gap-3 bg-chyron py-2 pl-3.5 pr-6 text-left text-chyron-foreground [clip-path:polygon(0_0,100%_0,calc(100%-12px)_100%,0_100%)]">

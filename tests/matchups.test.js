@@ -251,6 +251,38 @@ test("results still early wait; a corrected result works it out again; a viewer 
   assert.deepEqual(record(behind), { di: "1-0-0", bo: "0-0-1", cy: "0-0-1", ann: "0-1-0" });
 });
 
+test("your schedule: each regular-season week's opponent (a bye or the median), both sides' points and the result once played, only as far as your copy has it", () => {
+  // Lane 2 part 1 (MatchupLogic.view's schedule, l2-shape.md §D); proven here by hand, recorded in tests/fixtures/scoring-shapes.json.
+  const { gameView } = jiti("../src/lib/game/game-view.ts");
+  const ref = { leagueId: "l", name: "L", gameType: "active-roster", gameName: "Weekly Lineup", yourRole: null };
+  const schedule = (s, who) => gameView(ref, s, who, null, () => null).matchups.schedule;
+  const week = (episode, opponent, points = null, against = null, result = null, stand = null) => ({ episode, opponent, stand, played: points !== null, points, against, result });
+  // The playoffs from Episode 5: the regular season is 1 to 4, played through 3.
+  const s = league(h2h({ playoffs: { teams: 2, from: 5 } }));
+  points(s, 1, { ann: 5, di: 2, bo: 3, cy: 3 });
+  points(s, 2, { ann: 2, cy: 3, di: 5 });
+  points(s, 3, { ann: 3, bo: 2, cy: 5, di: 5 });
+  assert.deepEqual(schedule(s, "ann"), [week(1, "di", 5, 2, "win"), week(2, "cy", 2, 3, "loss"), week(3, "bo", 3, 2, "win"), week(4, "di")]);
+  // Each game the same from the other side; the weeks won and lost are the record's.
+  assert.deepEqual(schedule(s, "di"), [week(1, "ann", 2, 5, "loss"), week(2, "bo", 5, 0, "win"), week(3, "cy", 5, 5, "tie"), week(4, "ann")]);
+  for (const p of PLAYERS) {
+    const by = (r) => schedule(s, p).filter((w) => w.result === r).length;
+    assert.equal(`${by("win")}-${by("loss")}-${by("tie")}`, record(s)[p], p);
+  }
+  // A viewer behind: the weeks they haven't seen are still to play, their opponents known.
+  assert.deepEqual(schedule(S.SpoilerLogic.viewThrough(s, 1), "ann"), [week(1, "di", 5, 2, "win"), week(2, "cy"), week(3, "bo"), week(4, "di")]);
+  // An odd number: the week left out says the bye or the median, played or to come. No playoffs: every episode the season has (10).
+  const three = ["ann", "bo", "cy"];
+  const bye = league(h2h({ odd: "bye" }), three);
+  points(bye, 1, { ann: 3, bo: 5, cy: 2 });
+  assert.equal(schedule(bye, "ann").length, 10);
+  assert.deepEqual(schedule(bye, "ann").slice(0, 2), [week(1, null, 3, null, null, "bye"), week(2, "cy")]);
+  const median = league(h2h(), three);
+  points(median, 1, { ann: 3, bo: 5, cy: 2 });
+  assert.deepEqual(schedule(median, "ann")[0], week(1, null, 3, 3.5, "loss", "median"));
+  assert.deepEqual(schedule(median, "bo")[1], week(2, null, null, null, null, "median"));
+});
+
 test("the playoffs: the top seeds over the game's last episodes; a tie to the better seed; the champion first; over at the final", () => {
   // Episodes 1 to 6, the top four over 5 and 6.
   const s = league(h2h({ playoffs: { teams: 4 } }, { span: { from: 1, to: 6 } }));

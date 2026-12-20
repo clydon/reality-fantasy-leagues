@@ -190,6 +190,7 @@ export function glancesOf(res: Results, now: number, live?: LiveScores): Map<str
       held: (e) => res.heldOf(e),
       cats: s.r.cats,
       squares: s.r.squares,
+      week: s.r.h2h?.episode ?? null,
     });
     if (words) out.set(s.r.leagueId, words);
   }
@@ -429,7 +430,7 @@ export function PicksLine({ league, lnow, onOpen }: { league: string; lnow: Leag
   const thisWeek = weekOf(new Date().toISOString(), lnow);
   const t = tally(res.counted.filter((c) => c.week.key === thisWeek.key), []);
   const weeks = byWeek(res.counted).slice(-6);
-  const more = [t.decided > 0 && t.decided < all.decided ? `${t.right} of ${t.decided} this week` : null, res.heldCount ? `${res.heldCount} held` : null].filter(Boolean).join(" · ");
+  const more = [t.decided > 0 && t.decided < all.decided ? `${t.right} of ${t.decided} this week` : null, res.heldCount ? `${res.heldCount} hidden` : null].filter(Boolean).join(" · ");
   return (
     <button
       type="button"
@@ -620,7 +621,7 @@ function PicksBody({ league, lnow }: { league: string; lnow: LeagueNow | null })
             </p>
             {(t.run >= 3 || t.missed > 0 || res.heldCount > 0) && (
               <p className="mt-1.5 text-detail text-muted-foreground">
-                {[t.run >= 3 ? `${t.run} right in a row` : null, t.missed > 0 ? `${t.missed} missed` : null, res.heldCount > 0 ? `${res.heldCount} held` : null].filter(Boolean).join(" · ")}
+                {[t.run >= 3 ? `${t.run} right in a row` : null, t.missed > 0 ? `${t.missed} missed` : null, res.heldCount > 0 ? `${res.heldCount} hidden` : null].filter(Boolean).join(" · ")}
               </p>
             )}
           </>

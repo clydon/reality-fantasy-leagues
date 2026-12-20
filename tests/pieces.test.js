@@ -231,8 +231,9 @@ const STILL = {
 const TYPE_IDS = "classic-draft|active-roster|pickem|weekly-calls|weekly-bingo|questions|stages";
 const COMPARED = new RegExp(`[!=]==\\s*["'](${TYPE_IDS})["']|["'](${TYPE_IDS})["']\\s*[!=]==`);
 const code = (text) => text.split(/\r?\n/).filter((l) => !/^\s*(\/\/|\*|\/\*)/.test(l));
-// A spec's own part compared (score.by === 'stages', by('get') === 'none') is the spec, not a league type.
-const named = (l) => COMPARED.test(l.replace(/(\.by|by\(["']\w+["']\))\s*[!=]==\s*["'][\w-]+["']/g, ""));
+// A spec's own part compared (score.by === 'stages', by('get') === 'none') is the spec, not a league type; nor is the game page's
+// main block (page.main === 'stages': game-page/compile.ts's, "stages" exactly when the spec has stages; release 1's test pass).
+const named = (l) => COMPARED.test(l.replace(/(\.by|by\(["']\w+["']\)|\.main)\s*[!=]==\s*["'][\w-]+["']/g, ""));
 // R1 part 2: nor a type id written into a SQL filter on the stored type (`->>'leagueTypeId', '') NOT IN ('weekly-calls', ...)`), on
 // one line or across several of one query (nothing between them ends it: a backtick or a semicolon). A filter by ids passed in
 // (the desk's search by a game's name) reads the stored type as the screens do: R3's.

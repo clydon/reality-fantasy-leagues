@@ -11,6 +11,8 @@
 //   call-final  Bills at Chiefs' matchup (a Call it, final)               call-live  Eagles at Jets' matchup (a Call it, live)
 //   call-before Cowboys at Giants' matchup (a Call it, to come)           call-last  last week's Jets at Giants (a Call it, final)
 //   live        Eagles at Jets' watch along (the sports live view)
+//   lineup      the Season league's lineup sheet (Change your lineup), with --run= a taped seat's at its checkpoint
+//   page-<key>  any game's page by its key in world.json (page-callEJ: Eagles at Jets' Call it; page-week: the Pick'em)
 //   page-S5-final, page-S5-live, page-S5-before   the Squares games' pages (redesign-map-world.js --squares): Bills at Chiefs (final),
 //               Eagles at Jets (live), Cowboys at Giants (to come)
 // Each frame: <out>/<label>/<who>/<view>.png (the first phone view) and <view>-whole.png for the long ones, plus shots.json (each
@@ -128,6 +130,17 @@ const STEPS = {
   "settings-S3": { whole: true, go: async (p) => (page("season") ? (await goto(p, `${page("season")}?page=game-settings&game=${game("season").leagueId}`), settle(p, 8000)) : "none") },
   // A season's page scrolled to its race graph, and with a row tapped (its person's line lit).
   season: { whole: true, go: async (p) => (await goto(p, page("season")), (await toRace(p)) ? settle(p, 600) : "none") },
+  // The Season league's lineup sheet (lane 6 part 19: a seat behind mid-week, each kicked-off player locked), from the page's Change
+  // your lineup, as e2e-play.js's look opens it; "none" when there's no lineup to change.
+  lineup: {
+    sheet: true,
+    go: async (p) => {
+      await goto(p, page("season"));
+      if (!(await tap(p.locator("[data-week-change]:visible, [data-matchup-change]:visible").first()))) return "none";
+      await p.locator("[role=dialog] [data-starter]").first().waitFor({ timeout: 8000 }).catch(() => {});
+      return settle(p, 1200);
+    },
+  },
   // A head-to-head season's graph switched to Points (points for, its tie-break).
   "season-points": { go: async (p) => (await goto(p, page("season")), (await toRace(p)) && (await tap(p.locator("[data-race-by] button").last())) ? settle(p, 800) : "none") },
   "season-lit": {
@@ -200,7 +213,8 @@ async function sheetWhole(p, file) {
     await p.addInitScript(() => document.addEventListener("DOMContentLoaded", () => document.head.append(Object.assign(document.createElement("style"), { textContent: "nextjs-portal{display:none!important}" }))));
     try {
       for (const v of views) {
-        const step = STEPS[v];
+        // page-<key>: any world game's page by its key in world.json (lane 6 part 19: page-callEJ, a Call it's own page).
+        const step = STEPS[v] ?? (v.startsWith("page-") && game(v.slice(5)) ? { whole: true, go: (q) => goto(q, page(v.slice(5))) } : undefined);
         if (!step) throw new Error(`no view ${v}: ${Object.keys(STEPS).join(", ")}`);
         // a view's go may answer "none" straight away (no Season league in the world), not a promise
         const r = await Promise.resolve().then(() => step.go(p)).catch((e) => `error: ${e.message.split("\n")[0]}`);

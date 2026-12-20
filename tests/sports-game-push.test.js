@@ -104,6 +104,9 @@ test("a season-long game's week (lane 6 part 15): by categories, by points, roto
   assert.equal(h2h({ result: null }), null, "a week not scored (or a bye) says nothing");
   assert.equal(weekResultPush({ ...base, tied: true, h2h: { against: "Cy", median: false, round: null, result: "tie", points: 100, theirs: 100 } }).result.body, "Couch Cup · 100 to 100 · you're tied 2nd");
   assert.deepEqual(weekResultPush({ ...base, standing: "3rd · 4 roto points behind Cy" }).result, { title: "Week 4 · You're 3rd", body: "Couch Cup · 4 roto points behind Cy" });
+  // Best ball's week (lane 6 S6): what counted before the gap; a whole team "your team".
+  assert.deepEqual(weekResultPush({ ...base, standing: "1st · 126.9 points ahead of Bo", points: { points: 192.2, best: 9 } }).result, { title: "Week 4 · You're 1st", body: "Couch Cup · your best 9 scored 192.2 · 126.9 points ahead of Bo" });
+  assert.equal(weekResultPush({ ...base, standing: "2nd · 4 points behind Cy", points: { points: 31, best: null } }).result.body, "Couch Cup · your team scored 31 · 4 points behind Cy");
   const end = weekResultPush({ ...base, over: true, standing: "You won · 20 categories won, 15 lost, 1 tied" });
   assert.deepEqual(end, { result: { title: "Couch Cup is over", body: "You won · 20 categories won, 15 lost, 1 tied" }, held: { title: "Couch Cup's result is ready", body: "Your result is hidden" } });
 });

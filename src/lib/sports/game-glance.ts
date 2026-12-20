@@ -64,12 +64,17 @@ export interface SportGlanceIn {
   held: (event: string) => boolean;
   cats?: GlanceCats;
   squares?: GlanceSquares;
+  /** Head to head by points: the latest week of yours its standing is read through (results' `h2h.episode`); a categories game's is
+   *  `cats.week`. */
+  week?: number | null;
 }
 
 export interface SportGlance extends LeadWords {
   shape: GlanceShape;
   /** The words say a settled result the viewer has seen (a view may colour Right green, Wrong red). */
   outcome?: "right" | "wrong" | null;
+  /** Squares: how many are yours ("22 squares"), for a matchup's row beside picks while the score is on someone else's square. */
+  mine?: string;
 }
 
 /** What a game is played on: one game with your side on it, a week of games, or places only. */
@@ -99,13 +104,36 @@ function answerOf(p: SportGlanceIn["picks"][number], g: GlanceGame | undefined):
   return null;
 }
 
-/** A one-game pick: your side, then how it stands at your moment, then the result. Null with no pick of yours (the move says it). */
+/** The winner of a shown final and by how much ("Eagles won by 7"), "Tied 20–20", or null. */
+function finalWords(g: GlanceGame): string | null {
+  const [a, b] = g.sides;
+  if (a?.score == null || b?.score == null) return null;
+  if (a.score === b.score) return `Tied ${a.score}–${b.score}`;
+  const [w, l] = a.score > b.score ? [a, b] : [b, a];
+  return `${w.short} won by ${w.score! - l.score!}`;
+}
+
+/**
+ * A one-game pick you didn't make before kickoff (rule 2, lane 6 part 19: it locked at kickoff for everyone, so a pick missed then is
+ * no pick): "No pick" once the game has begun, never "Live now" (it read as a door still open), with the result once you've seen it
+ * ("No pick · Eagles won by 7"); held, "No pick · game score hidden". Before kickoff, null: the move says it.
+ */
+function missed(x: SportGlanceIn, g: GlanceGame | undefined): SportGlance | null {
+  if (!g || !(g.final || g.live)) return null;
+  const done = g.final && !x.held(g.id) ? finalWords(g) : null;
+  const line = x.held(g.id) ? "No pick · game score hidden" : done ? `No pick · ${done}` : "No pick";
+  return { ...same(line), chip: "No pick" };
+}
+
+/** A one-game pick: your side, then how it stands at your moment, then the result. Null with no pick of yours before kickoff (the move
+ *  says it); after it, "No pick" (missed). */
 function callWords(x: SportGlanceIn): SportGlance | null {
   const pick = x.picks.find((p) => p.answer === "side" && p.mine) ?? x.picks.find((p) => p.mine) ?? null;
   const event = pick?.event ?? x.events[0] ?? null;
   const g = x.games.find((y) => y.id === event);
   const team = pick ? answerOf(pick, g) : null;
-  if (!pick || !team) return null;
+  if (!pick) return missed(x, g);
+  if (!team) return null;
   const side = pick.answer === "side" && wholeGame(pick.q) && !!teamOf(g, pick.mine);
   const yours = `Your pick: ${team}`;
   const begun = !!g && (g.final || !!g.live);
@@ -236,12 +264,22 @@ function weekWords(x: SportGlanceIn): SportGlance | null {
 export function matchupWords(all: SportGlance[]): string {
   // A game by place on the matchup (Squares) isn't a pick (lane 6 part 15: "Eagles at Jets · 6 picks" counted its Squares): the picks
   // counted, then its own words, short ("6 squares", "On your square · 7–3").
-  const xs = all.filter((x) => x.shape !== "place");
-  const rest = all.filter((x) => x.shape === "place").map((x) => x.line.replace(/^(\d+ squares?) · .*$/, "$1")).filter(Boolean);
-  // Beside the picks, which already say the score, a live square is said only when it's yours ("· on your square"); someone else's
-  // or an open one is the page's ("open square" beside picks read as nothing).
-  const beside = rest.map((w) => (/^On your square /.test(w) ? "on your square" : /^On /.test(w) ? "" : w)).filter(Boolean);
-  if (rest.length) return xs.length ? [xs.length === 1 ? xs[0].line : matchupWords(xs), ...beside].join(" · ") : rest.join(" · ");
+  // A missed pick (rule 2: "No pick") isn't one either: said alone when there's nothing else.
+  const xs = all.filter((x) => x.shape !== "place" && x.chip !== "No pick");
+  if (!xs.length && !all.some((x) => x.shape === "place")) return all[0]?.line ?? "";
+  const places = all.filter((x) => x.shape === "place");
+  const rest = places.map((x) => x.line.replace(/^(\d+ squares?) · .*$/, "$1")).filter(Boolean);
+  // Beside the picks, which already say the score, a live square is said only when it's yours ("· on your square"); on someone else's
+  // or an open one, your count ("· 22 squares": part 15's check, "5 picks" while holding 22 said nothing of them), never whose.
+  const beside = places.map((x, i) => (/^On your square /.test(rest[i] ?? "") ? "on your square" : /^On /.test(rest[i] ?? "") ? (x.mine ?? "") : (rest[i] ?? ""))).filter(Boolean);
+  if (rest.length) {
+    // A missed pick beside your squares leads ("No pick · 22 squares").
+    if (!xs.length) return [...(all.some((x) => x.chip === "No pick") ? ["No pick"] : []), ...rest].join(" · ");
+    // Held, "game score hidden" stays last (Home drops it beside its Show).
+    const picks = xs.length === 1 ? xs[0].line : matchupWords(xs);
+    const hidden = / · game score hidden$/.test(picks);
+    return [picks.replace(/ · game score hidden$/, ""), ...beside, ...(hidden ? ["game score hidden"] : [])].join(" · ");
+  }
   if (xs.length === 1) return xs[0].line;
   const picks = `${xs.length} picks`;
   if (xs.some((x) => / score hidden$/.test(x.line))) return `${picks} · game score hidden`;
@@ -283,7 +321,8 @@ export function sportGlance(x: SportGlanceIn): SportGlance | null {
   const seated = (x.seats ?? []).length > 0;
   // Squares while the game's on and shown (lane 6 part 15): the square the score is on, the page's lead ("On your square · 7–3", away first).
   const sq = x.squares?.board ? squareNow(x.squares.board, x.games.find((g) => g.live && !x.held(g.id))) : null;
-  if (sq) return { shape, line: sq, chip: "Live", watcher: sq, fact: sq };
+  const count = x.squares ? `${x.squares.mine} ${x.squares.mine === 1 ? "square" : "squares"}` : undefined;
+  if (sq) return { shape, line: sq, chip: "Live", watcher: sq, fact: sq, mine: x.squares!.mine ? count : undefined };
   // Squares before a pay (lane 6 S5): your squares and the lock ("6 squares · digits at kickoff"); none yet is the row's move.
   if (x.squares && !seated && !x.over && x.squares.mine > 0) {
     const line = `${x.squares.mine} ${x.squares.mine === 1 ? "square" : "squares"} · ${x.squares.drawn ? "digits drawn" : "digits at kickoff"}`;
@@ -291,9 +330,24 @@ export function sportGlance(x: SportGlanceIn): SportGlance | null {
   }
   if (!seated && x.events.some((e) => x.held(e) && x.games.find((g) => g.id === e && (g.final || g.live)))) return { shape, line: "Score hidden", chip: "Hidden", watcher: "Score hidden", fact: "Score hidden" };
   if (!x.over && !seated) return null;
-  if (x.cats && x.cats.by !== "roto") return catsWords(x, x.cats);
+  const words = x.cats && x.cats.by !== "roto" ? catsWords(x, x.cats) : placeLead(x, "place", null, x.cats?.by === "roto" ? "roto" : undefined);
   // Roto ranks by roto points (a category's rank earns them): "3rd · 4 roto points behind Cy", never bare points.
-  return placeLead(x, "place", null, x.cats?.by === "roto" ? "roto" : undefined);
+  return words && !x.over ? throughWeek(x, words) : words;
+}
+
+/**
+ * Head to head with a later week you hide (lane 6 part 19; part 15's PFD finding 3: Home's "1st · lost to the middle · took 3 of 9"
+ * under the bell's "Week 4's result is hidden" read as Week 4 leaking): the standing names the week it's read through, "2nd through
+ * Week 3", and the week's result is the page's, one tap down. The chip keeps the place; a game without weeks is unchanged.
+ */
+function throughWeek(x: SportGlanceIn, w: SportGlance): SportGlance {
+  const week = x.cats?.week?.episode ?? x.week ?? null;
+  if (week == null || !x.games.some((g) => (g.final || g.live) && x.held(g.id))) return w;
+  const all = x.cats?.records?.map((r) => ({ place: r.place, you: r.you })) ?? x.seats ?? [];
+  const me = all.find((r) => r.you);
+  if (!me) return w;
+  const place = placeWords(me.place, all.filter((r) => r.place === me.place).length > 1);
+  return { ...w, line: `${place} through Week ${week}`, fact: `Through Week ${week}` };
 }
 
 /**

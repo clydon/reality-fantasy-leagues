@@ -735,6 +735,13 @@ export function YourTeam({ g, words, onFace, onSheet, held = false, league = nul
   // Two labelled columns, Started and Bench, once anyone's bench scored (the main session's note on part 3: "0" beside "158.5 on the
   // bench" read as two unrelated numbers); the heads say what each is, so no sentence explains it.
   const benchCol = lineup && !prices && ids.some((id) => (benched.get(id) ?? 0) !== 0);
+  // Best ball (lane 6 S6): nobody sets a lineup, the week's best n count by themselves, so the columns are what counted and what just
+  // missed, a tick on whoever counted in the latest week, and each player's weeks counted (the data lover's counted rate).
+  const best = g.best && lineup ? g.best : null;
+  const lastWeek = best ? r.weeks[r.weeks.length - 1] : null;
+  const countedLast = new Set(lastWeek?.started.map((x) => x.id) ?? []);
+  const weeksCounted = new Map<string, number>();
+  if (best) for (const w of r.weeks) for (const x of w.started) weeksCounted.set(x.id, (weeksCounted.get(x.id) ?? 0) + 1);
   return (
     <section className="mt-8 px-4" data-your-team data-game-you>
       <div className="mb-1 flex items-baseline justify-between gap-3">
@@ -752,8 +759,8 @@ export function YourTeam({ g, words, onFace, onSheet, held = false, league = nul
       )}
       {(lineup || benchCol) && !held && !cats && (
         <div aria-hidden className="flex justify-end gap-2 pb-1.5 pt-1 text-[12px] font-extrabold uppercase leading-[1.2] tracking-[0.06em] text-muted-foreground" data-team-heads>
-          <span className="w-16 text-right">Points</span>
-          {benchCol && <span className="w-[4.5rem] whitespace-nowrap text-right">On bench</span>}
+          <span className="w-16 text-right">{best ? "Counted" : "Points"}</span>
+          {benchCol && <span className="w-[4.5rem] whitespace-nowrap text-right">{best ? "Missed" : "On bench"}</span>}
         </div>
       )}
       <ul>
@@ -765,7 +772,8 @@ export function YourTeam({ g, words, onFace, onSheet, held = false, league = nul
           const isCap = !c.left && !!g.twists?.captain && (!!g.lineup || !!cap) && g.twists.captain.castawayId === id;
           // A whole team's captain says it beside the name (C) and under the points; a lineup's in the line, as before.
           const captain = isCap && !cap ? `Captain ×${g.twists!.captain!.times}` : null;
-          const line = !yours ? "No longer on your team" : c.left ? (c.out ? `Out · ${epName(words, c.out, "tag")}` : "Out") : [captain, c.role, c.tribe?.name].filter(Boolean).join(" · ") || "Still in";
+          const rate = best && yours && r.weeks.length ? `counted ${weeksCounted.get(id) ?? 0} of ${r.weeks.length}` : null;
+          const line = !yours ? "No longer on your team" : c.left ? (c.out ? `Out · ${epName(words, c.out, "tag")}` : "Out") : [captain, c.role, c.tribe?.name, rate].filter(Boolean).join(" · ") || "Still in";
           // A whole team's captain: their points as they count (times the captain's multiplier).
           const points = lineup ? (counted.get(id) ?? 0) : (c.points ?? 0) * (isCap && cap ? cap.times : 1);
           // Before kickoff, anyone else on your team can be made captain in one tap (nothing's scored yet: the tap takes the points' place).
@@ -781,7 +789,14 @@ export function YourTeam({ g, words, onFace, onSheet, held = false, league = nul
           return (
             <li key={id} className="flex items-center gap-2 border-t border-border">
               <button type="button" data-door-cast={id} onClick={() => onFace(id)} className="nd-press flex min-h-14 min-w-0 flex-1 items-center gap-3 py-1.5 text-left">
-                <Face src={c.photo} name={c.name} out={c.knocked || !yours} className="size-10 flex-none rounded-[2px] text-row" />
+                <span className="relative flex-none">
+                  <Face src={c.photo} name={c.name} out={c.knocked || !yours} className="size-10 flex-none rounded-[2px] text-row" />
+                  {best && !held && countedLast.has(id) && (
+                    <i data-team-counted={lastWeek!.episode} className="absolute -bottom-1 -right-1 grid size-[18px] place-items-center rounded-full bg-good not-italic text-good-foreground ring-2 ring-background">
+                      <Check className="size-3" strokeWidth={3.5} aria-label={`Counted in ${epName(words, lastWeek!.episode, "short")}`} />
+                    </i>
+                  )}
+                </span>
                 <span className="min-w-0 flex-1">
                   <b className={`flex min-w-0 items-center gap-1.5 text-row font-semibold ${c.knocked || !yours ? "text-muted-foreground" : ""}`}>
                     <span className="truncate">{c.name}</span>
@@ -822,8 +837,8 @@ export function YourTeam({ g, words, onFace, onSheet, held = false, league = nul
                 )}
                 {benchCol && !offer && !cats && (
                   // What they scored while you sat them: lit when it beat what they scored as a starter (a call that cost you).
-                  <span className={`type-num w-[4.5rem] flex-none text-right text-num-row leading-none ${bench > points && !held ? "text-foreground" : "text-muted-foreground"}`} data-team-bench={held ? "held" : bench} aria-label={held ? undefined : `${fmt(bench)} on the bench`}>
-                    {held ? "–" : fmt(bench)}
+                  <span className={`type-num w-[4.5rem] flex-none text-right text-num-row leading-none ${bench > points && !held && !best ? "text-foreground" : "text-muted-foreground"}`} data-team-bench={held ? "held" : bench} aria-label={held ? undefined : best ? `${fmt(bench)} that didn't count` : `${fmt(bench)} on the bench`}>
+                    {held ? "–" : best && bench === 0 ? "" : fmt(bench)}
                   </span>
                 )}
               </button>
@@ -914,7 +929,7 @@ export function MatchupTitle(g: GameView, pid: string, n: number, words: ShowDat
       : `${pair} · ${verb === "a tie" ? "a tie" : `${verb} by ${by}`}`;
   } else if (sportWeek(g) && n > g.through && (g.revealFirst === n || (!!g.catchUp && n <= g.catchUp.latest)))
     // Lane 6 part 6 (the shape's sublines): a week played but held at your own pace isn't pending.
-    subtitle = `${pair} · ${epName(words, n, "short")}'s results are held for you`;
+    subtitle = `${pair} · ${epName(words, n, "short")}'s results are hidden`;
   // Lane 6 part 8 (the check: Fan's held sheet said "final once the box scores are in"): a week under way, held for you.
   else if (sportWeek(g) && m.a?.you && g.weekBegun?.episode === n && g.weekLive?.episode !== n) subtitle = `${pair} · under way · scores hidden`;
   else if (m.lockA && sportWeek(g) && m.a?.you && g.lineup?.games && g.lineup.episode === n) {

@@ -146,6 +146,27 @@ function liveFor(state: LeagueState, seat: Seat, seen: number): boolean {
   return liveAt(state, seat.playerId, markFor(state, seat, seen));
 }
 
+/**
+ * Lane 6 part 16's find (BACKLOG 590): a Squares game pays as its game goes (a quarter's end, the half), but a player hiding sports
+ * scores reads it at their mark, with no game being played counted (liveFor), so the one who taps Show on its game (sports_shown, the
+ * shield's Show the score: the only one a pay is told to, game-pushes.ts tellSquares) read no live score and no pay, on the page or in
+ * the push. Its one game shown (every game of its episode, and there's one), it reads as everything: a Squares game rests on that
+ * game alone. Not at its own pace (a seat's mark there is its game's), nor a late joiner's seat. One query, only for such a game.
+ */
+async function shownSquares(userId: string, seasonId: string, state: LeagueState, seat: Seat, seen: number): Promise<boolean> {
+  if (!StateLogic.SquaresLogic.on(state) || StateLogic.GhostLogic.ownPace(state) || lateOf(state, seat.playerId) || markFor(state, seat, seen) === null) return false;
+  const ep = StateLogic.startEpisode(state);
+  if (ep === null) return false;
+  const { rows } = await pool.query(
+    `SELECT count(*)::int AS games,
+            count(*) FILTER (WHERE EXISTS (SELECT 1 FROM sports_shown s WHERE s.user_id = $1 AND s.event_id = e.event_id))::int AS shown
+       FROM season_events e WHERE e.season_id = $2 AND e.episode = $3`,
+    [userId, seasonId, ep]
+  );
+  const r = rows[0] as { games: number; shown: number } | undefined;
+  return !!r && r.games > 0 && r.shown === r.games;
+}
+
 /** liveFor at a seat's mark there (null: everything), worked out already: a card's making's too (sports/results.ts sportCard). */
 export function liveAt(state: LeagueState, playerId: string, mark: number | null): boolean {
   const lj = StateLogic.GhostLogic.lateJoinOf(state, playerId) as { catchingUp?: boolean } | null;
@@ -289,7 +310,9 @@ async function readHere(
       if (!seat || !state || !keep(state, markFor(state, seat, seen), g.leagueId)) return null;
       try {
         // Once a request (request-once.ts): the screen's parts that read your games in full read each once.
-        const live = liveFor(state, seat, seen);
+        // Lane 6 part 18: a Squares game whose game you've shown reads as everything, its game counted as it goes (shownSquares).
+        const shown = !liveFor(state, seat, seen) && (!!g.seasonId && (await shownSquares(user.id, g.seasonId, state, seat, seen)));
+        const live = shown || liveFor(state, seat, seen);
         const { ready, walked, answers } = await once(`here:${user.id}:${g.leagueId}:${live ? 1 : 0}`, async () => {
           const ready = await readyLeague(g.leagueId, state, { live });
           return { ready, ...(await standingHere(g.leagueId, ready, user.id).then((r) => ({ walked: r.state, answers: r.answers }))) };
@@ -299,7 +322,7 @@ async function readHere(
           ref: refOf(g),
           state: walked,
           playerId: seat.playerId,
-          mark: markFor(ready, seat, seen),
+          mark: shown ? null : markFor(ready, seat, seen),
           userOf: (p) => users.get(g.leagueId)?.get(p) ?? null,
           marks: marks.get(g.leagueId),
           marked: seat.marked,

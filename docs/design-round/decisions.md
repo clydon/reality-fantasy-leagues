@@ -3473,6 +3473,75 @@ From [l1-views-shape.md](l1-views-shape.md) §3 to §6; decided in the session l
 - Noticed, left: lineup-sheet.tsx 186 calls Date.now in render (eslint react-hooks/purity, the same at HEAD); the redesign world's
   Season league (no draft yet) says "Week 12: waiting on Alex's lineup." once per seat in one run-on line under its table.
 
+## 2026-12-20 · Lane 6 (sports), part 18: rule 2, a seat behind told its week, Squares paying while it's on
+
+- Decided by: the user's rule 2 (2026-12-20 10:40 AM, the main session's recommendation: a sports lineup locks at each player's
+  kickoff for everyone, whether or not they've watched; own pace and the shield only hide results; shows keep their own-pace
+  lineups), built as part 16's map said; unit cases first (tests/sports-hook.test.js "rule 2"); the screens it reaches at 390 on the
+  taped NFL season (sports-types-shots.js --run=nfl-couch-own, Fan and Tinkerer at Week 17's end) against part 17's frames of the same
+  moment; the pushes through sports-push-check.js on the taped season and on redesign-map-world.js --squares --quarter=2.
+- **The engine's switch is GhostLogic.kicksOff** (a game scored by a sport's stats). A seat behind's copy keeps its week's locks
+  (rewindTo: kickoffs, the day's or week's lock, a hand lock), no late window opens (lateWindow null, lateCopy never reopens), each
+  set keeps its time (applyAs keeps `lineupsAt`). The per-player honour window (`honourShut`, `LineupMove.honour`, the dock's "locks
+  2 days after his game") is gone; `pace.hours` still says when a week counts as watched. Pick'em and other sports games of picks are
+  left as they were (the rule names lineups): BACKLOG 590's part 18 note asks the main session.
+- **Nobody still plays a sports week** (game-view.ts toPlayOf): no "Not final: Fan can still change theirs", no waiting square, and the
+  record on the page is the hub's. Fan's page at Week 17's end (behind, every game kicked off) lost "Change your lineup".
+- **A seat behind is told its week** (tellWeek): held, its bell turned into the result once its season mark passes the week (`spoils`),
+  never by showing a game. Fan and Drive-by now get "Fantasy football's result is ready", the bell "Tinkerer won · you were 4th".
+- **Squares pay while the game is on**: the stats stamp gave Squares only finals' scores, so no quarter paid before the final for
+  anyone; a game being played now carries its live score and the periods it has finished (score.ts). A player hiding scores who
+  showed the game reads it live (season-games.ts shownSquares): the page's Q1 tile "7–3 +1 You", the push "Your square won the 1st
+  quarter"; hidden, nothing.
+- How it plays names the sport's periods ("the end of the first quarter"): the stamp carries their word (`statPeriodWords`).
+- Left alone: the 2nd quarter's end reads "the end of the second quarter" in How it plays where the tiles say Half; the hero's empty
+  "AT" logo over the art in the redesign world (its pictures weren't loaded); a show's own-pace matchup waiting on a late move still
+  counts on the hub (hub-standing.ts has no seats' marks), the page's record without it.
+
+## 2026-12-20 · Lane 6 (sports), part 19: rule 2 for a sport's picks, the mid-week lineup gate, Home's Squares
+
+- Decided by: the main session (2026-12-20, ~2:30 PM, notes.md): rule 2 covers sports games of picks; a pick missed at the lock is no
+  pick. Unit cases first (tests/sports-hook.test.js "rule 2 for picks", "never waits on a reveal"); frames at 390 on the redesign
+  world (`--late`: jordan in Eagles at Jets' Call it with no pick, joined by its code before kickoff), the taped NFL season at
+  `ep9-day` (Fan and Tinkerer, Monday night still to come) and sports-cats-world.js (Ann, head to head); the story
+  https://claude.ai/artifact/Wix36YwZCFW5MrEwmt9au1.
+- **The engine's switch widens**: `GhostLogic.kicksOff` is a stats lineup, Squares, or a game whose questions a sport's games settle
+  (`AnswerLogic.onSports`). `AnswerLogic.ownWeek` is false for it, so a seat behind's pick closes on the game's clock (`closed`,
+  `lateEpisode`); answers.ts doesn't hold it as catching up ("Catch up first") or say "until you start watching". Proved on the
+  route: Jordan's pick 40 minutes after kickoff read `open` on the old code, `closed` now.
+- **A missed pick says so** (impeccable clarify): "No pick" once its game has begun, "No pick · Eagles won by 7" once shown, held
+  "No pick · game score hidden"; a matchup's folded row doesn't count it, and beside your squares it leads ("No pick · 22 squares").
+  It replaced "Live now" on the Games tab (an open door it wasn't) and a row Home dropped.
+- **A sport's lineup never waits on a reveal** (found by the mid-week shot): every seat's Week 9 sheet said "Reveal Episode 9 first ·
+  Who went home decides who you can start", a show's gate, so nobody could move the Monday night player. game-view.ts `revealFirst`
+  is never set for a `kicksOff` game. Cards format 13.
+- **Home's Squares joins its matchup's row before a pay** ("Eagles at Jets · 5 picks · 22 squares"; it said "5 picks" while holding
+  22) and on someone else's square says your count; held, "game score hidden" stays last.
+- **A held head-to-head row names its week** ("2nd through Week 3"; the Games sheet's fact "Through Week 3"), never that week's result
+  under a later hidden week (part 15's PFD finding 3). The week is the read's own (`cats.week`, `h2h.episode`), "Week" as the pushes
+  say it (game-pushes.ts weekName).
+- How it plays says "halftime" for the middle period's end (the tiles' Half). Game settings for a sport: "How moves lock · At kickoff"
+  over when results show, no late-move choice; Start a game's pace lines "every move locks at kickoff".
+- Noticed, left: the lineup sheet's head "PTS THIS SEASON" over projected numbers ("proj"); Game settings' lock row "WK 9'S LINEUPS ·
+  Locked at kickoff" said twice, "Wk" a code (and the change list's "Wk 9's lineups locked"); race-chart's floor number not rendered
+  (no bank season on this machine: the E3 `bank` base was never run here).
+
+## 2026-12-20 · Lane 6 (sports), part 20: S6's best ball, what counted
+
+- Decided in the session (impeccable shape for the table, clarify for the bell's words); frames at 390 on the explorer's world
+  (sports-cats-world.js `--games=bb`, Ann and Bo); the story https://claude.ai/artifact/K1XQ9GVjjDcxwdA2rDHu4Z.
+- **A sport's whole team reads the engine's count**: best ball (count.best) and a draft where everyone counts had their weeks read as a
+  lineup nobody set, so every point sat "On bench" and the season grid was zeros. week-view.ts `statWeeksOf` takes `episodeScore`'s
+  lines: `started` who counted, `bench` who just missed. Unit case in gameplay-explorer-sports.test.js. Cards format 14.
+- **Best ball's Your team**: the heads Counted | Missed (no bench in best ball), a green tick on the face of whoever counted in the latest
+  week (its label "Counted in Wk 4"), "counted 3 of 4" beside the position (the data lover's counted rate), a blank Missed for one who
+  always counted, and Missed never lit (nobody chose it). GameView `best` (ActiveRosterLogic.bestOf) says it's best ball.
+- **The week in the bell for a points game with no matchup**: "Week 4 · You're 2nd" over "Best Ball · your best 9 scored 175.7 · 126.9
+  points behind Ann" (a whole team: "your team scored"); held: "Week 4's result is ready · Best Ball · your result is hidden". The sports
+  result's `week` (results.ts), read by tellWeek.
+- Noticed, left (BACKLOG 590's part 20 note): Home's "All set for Wk 5" for a game with no move (a cross-lane call); the Games row's
+  line cut behind Show all; the bench's "contestant"; a stale card's "Reveal Wk 4".
+
 ## 2026-12-20 · Lane 1, part 5: the game page's lifecycle cards
 
 From [l1-views-shape.md](l1-views-shape.md) §7, its open choices settled in [l1-lifecycle-shape.md](l1-lifecycle-shape.md); decided in
@@ -4148,3 +4217,27 @@ the session loop, the user's to overturn on lane 4's story:
 Checks: tsc, eslint on the touched files (lineup-sheet.tsx's Date.now error predates), the unit files with coop.test.js (the local
 round trip in game-spec fails, as before), check-moves-run, check-reveal-wait (pace, airing, steps), check-h2h, check-mini-stages, the
 walker's g and h. Left for part 5 (BACKLOG 608 (d)): the check, the after frames, the grid, the story, the long checks.
+## 2026-12-20 · Release 1's unit tests: the 21 failures, each intended (release prep, step 1)
+
+On `release-prep` (from `redesign` at f651d90e); the table is docs/design-round/release1-tests.md. Decided in the session loop, the
+user's to overturn:
+
+1. **The lanes' read moves are kept and recorded:** head to head's schedule (b8635515, 216 reads) and a pool's streak by nights
+   (702bf05a, 38 reads) go into tests/fixtures/scoring-shapes.json with the header naming them; every other read equals origin/master's
+   engine, and no production league's totals move (prod-2026-12-20, 78 leagues). The schedule gets a unit case of its own
+   (tests/matchups.test.js "your schedule"), since the record was its only check.
+2. **The bench's two pool replays take the lanes' reads:** a streak by nights (702bf05a) and a night's lives on its row (721b2648).
+3. **The pieces check sets aside a page's main block** (`page.main === "stages"`, modules.ts leadOf) as it already set aside a spec's
+   own `by`: "stages" is a main block's name as well as a league type's. modules.ts stays as it is (reading `page.stages` instead
+   would change leadOf's input, and its own caller doesn't carry it).
+4. **Tests and scripts that load season-decisions.ts name `@db`:** push-events.ts reads hub-standing.ts since lane 2 part 3
+   (4def03dc), which reaches db/. The import stays; the three test files and two dev checks were the only loaders without it.
+5. **The scoring shapes' `--ref` exports src/lib/sports too** where the ref has it (game-view.ts reads two sports views from there).
+6. **The merge with redesign-sports waits for the main session** (the session loop refuses a merge). Worked out without making it:
+   two one-hunk UI conflicts (keep both), one test of the sports lane's to change for rule 2 (the patch is in release1-tests.md), the
+   record holding and no totals moving.
+7. **Left to the user:** a night with one right and one wrong pick still counts toward a pool's best run (right picks first).
+
+Checks: the full suite 3,283 tests, 0 fail (9 skipped, no .env.local); tsc clean but for Next's generated route types, which this
+folder never generates; compare-totals on prod-2026-12-20, no league moves (this branch and the would-be merge). No long checks: no
+engine code changed.

@@ -46,8 +46,9 @@ const KEYS = arg("games", PICKS ? "callCG,week" : "callBK,callLast,callEJ,week")
   const { pushSportsFinals } = jiti("../../src/lib/server/sports/game-pushes.ts");
   const { pool } = jiti("../../src/lib/server/db.ts");
   const { sportsProviders } = jiti("../../src/lib/server/sports/index.ts");
-  // The world's stand-in ESPN (its teams' short names), never the real one.
+  // The world's stand-in ESPN (its teams' short names, and a game on's live lines: live-lines.ts), never the real one.
   const providers = sportsProviders({ base: WORLD.headers?.["x-gys-sports"] });
+  if (WORLD.headers?.["x-gys-sports"]) jiti("../../src/lib/server/sports/live-lines.ts").setLiveBase(WORLD.headers["x-gys-sports"]);
   const only = KEYS.map((k) => WORLD.games[k]?.leagueId).filter(Boolean);
   const names = new Map((await pool.query(`SELECT id, username FROM "user" WHERE username LIKE 'zt\\_%' OR username LIKE '%\\_ztgb%'`)).rows.map((r) => [r.id, r.username]));
   const send = async (_pool, userIds, type, message) => {

@@ -4214,7 +4214,7 @@ function roundPoints(n){ return Seq.round(n); }
 // docs/PLAN-sports-ready.md step 1.1, part 2: a slate's week in progress, its games final so far (`ep.statEarly`: its lines are the
 // games final so far, its results early: EpisodeLogic.resultsStage), so a table moves as each game ends while head to head, a
 // race and a cut wait for the week's last game, as they wait on a show's early results.
-const STAMPED = { episode: ['statLines', 'statBouts', 'gameFinal', 'gameScore', 'squareDigits', 'statGames', 'statEarly', 'statGameStates'], state: ['statGroups', 'statDefs', 'statPeriods', 'statTeams'] };
+const STAMPED = { episode: ['statLines', 'statBouts', 'gameFinal', 'gameScore', 'squareDigits', 'statGames', 'statEarly', 'statGameStates'], state: ['statGroups', 'statDefs', 'statPeriods', 'statPeriodWords', 'statTeams'] };
 // The settles a sport's game answers (L1 part 4b).
 const SPORTS_SETTLES = ['final', 'stat'];
 class StatsLogic {
@@ -4300,6 +4300,8 @@ class StatsLogic {
     if(o && o.teams && typeof o.teams === 'object') state.statTeams = only(o.teams);
     if(o && o.defs && typeof o.defs === 'object') state.statDefs = o.defs;
     if(o && Number.isInteger(o.periods) && o.periods > 0) state.statPeriods = o.periods;
+    // Lane 6 part 18: their word ("quarter"), for How it plays.
+    if(o && o.periodWords && typeof o.periodWords.word === 'string') state.statPeriodWords = { word: o.periodWords.word, plural: o.periodWords.plural || o.periodWords.word + 's' };
     return state;
   }
   // Takes the stamp off, in place.
@@ -4314,7 +4316,7 @@ class StatsLogic {
   // season's properties, read from the season's cast on every read, never saved.
   // Step 1.5 (docs/PLAN-sports-ready.md): a sport's player's injury (state.castInjuries, cast-props.ts) and each week's teams on a
   // bye (ep.byeTeams, air-times.ts), stamped per read too.
-  static stampedKeys(){ return [...STAMPED.episode, ...STAMPED.state, 'gameStarts', 'holdingGames', 'gameTeams', 'shownGames', 'castProps', 'castPropDefs', 'castInjuries', 'castEligible', 'castNumbers', 'byeTeams', 'playingTeams', 'paceFloor', 'paceHours', 'honourShut', 'seasonLast', 'castValues', 'castProjections']; }
+  static stampedKeys(){ return [...STAMPED.episode, ...STAMPED.state, 'gameStarts', 'holdingGames', 'gameTeams', 'shownGames', 'castProps', 'castPropDefs', 'castInjuries', 'castEligible', 'castNumbers', 'byeTeams', 'playingTeams', 'paceFloor', 'paceHours', 'seasonLast', 'castValues', 'castProjections']; }
   // A player's projected points for their next game at this game's table (BACKLOG 471, the user 2026-12-13: server/sports/projections.ts
   // stamps `castProjections`, a projected stat line each), else null (nobody projected them). Scored as a real line is (statLine).
   static projectedPoints(state, castawayId){
@@ -5008,13 +5010,6 @@ class ActiveRosterLogic {
     if(unslotted) return unslotted;
     // L8 part 1's engine items: a lineup locking at each game's start never moves anyone whose game has started today, in or out
     // (impeccable clarify: who, why, and when it frees up).
-    // BACKLOG 469 (d): a seat behind, a player whose game started longer ago than the honour window (rewindTo's ep.honourShut).
-    if(Array.isArray(ep.honourShut) && ep.honourShut.length){
-      const had = ActiveRosterLogic.lineupFor(state, epId, playerId);
-      const moved = [...had.filter(id => !ids.includes(id)), ...ids.filter(id => !had.includes(id))];
-      const shut = moved.find(id => ep.honourShut.includes(id));
-      if(shut) return Core.getCastaway(state, shut).name + "'s game was too long ago to change: he stays " + (had.includes(shut) ? 'in' : 'out of') + ' your lineup';
-    }
     if(ActiveRosterLogic.eachGame(state, ep)){
       const had = ActiveRosterLogic.lineupFor(state, epId, playerId);
       const moved = [...had.filter(id => !ids.includes(id)), ...ids.filter(id => !had.includes(id))];
@@ -9835,7 +9830,13 @@ class AnswerLogic {
   }
   // Whether a seat answers by its own mark (closed, lateEpisode): one catching up in a game at your own pace, a computer player too
   // (bot-logic.js catchUpAnswers). A late joiner catching up in a live game still answers once they're on the live episode.
-  static ownWeek(state, playerId){ return GhostLogic.ownPace(state) && GhostLogic.isCatchingUp(state, playerId); }
+  // Never in a sport's game (rule 2, GhostLogic.kicksOff): its picks close at kickoff for everyone, so a seat behind answers the game's
+  // week on the game's clock, as a live seat does.
+  static ownWeek(state, playerId){ return GhostLogic.ownPace(state) && GhostLogic.isCatchingUp(state, playerId) && !GhostLogic.kicksOff(state); }
+  // Whether a game's questions are settled by a sport's games (a game's final or a stat in it, or one asked of each game): rule 2's.
+  static onSports(state){
+    return AnswerLogic.questions(state).some(q => !!q && (q.each === 'game' || (!!q.settle && (q.settle.by === 'final' || q.settle.by === 'stat'))));
+  }
   // The episode a question asked each episode is answered for now: this week's (currentEpisodeNumber: the one picks and
   // lineups are for), or null (waiting for its phase, past its end).
   static episodeNow(state){ return currentEpisodeNumber(state); }
@@ -10985,6 +10986,7 @@ class GhostLogic {
   // between an episode airing and its results arriving, when settlePace has it catching up again). Their move runs on a copy where the episode is still open (lateCopy, through applyAs), and the
   // episode remembers it was set late (ep.lateSet), the couch's quiet marker.
   static playsOwnPace(state, playerId){
+    // (A sport's game plays live for its moves whatever the pace, its lineups and its picks: kicksOff, below; lateWindow never opens for it.)
     const p = Core.getPlayer(state, playerId);
     return !!p && GhostLogic.pace(state) !== 'strict' && !p.disabled && !p.automated && !isGhost(p) && !GhostLogic.isCatchingUp(state, playerId);
   }
@@ -10993,6 +10995,7 @@ class GhostLogic {
   // the next one hasn't aired. { episode, epId, until: the next episode's air time or null } or null. At your own pace nothing
   // closes it but their watching it (the game waits): no `until`, and an episode past the game's span airing doesn't end it.
   static lateWindow(state, playerId, mark, now){
+    if(GhostLogic.kicksOff(state)) return null;
     if(!GhostLogic.playsOwnPace(state, playerId) || typeof mark !== 'number' || !Number.isFinite(mark)) return null;
     const t = now || Date.now();
     const aired = (state.episodes || []).filter(e => inPlay(state, e.number) && hasAired(e, t)).sort((a,b) => b.number - a.number)[0];
@@ -11041,6 +11044,13 @@ class GhostLogic {
     const ep = (state.episodes || []).find(e => e.number === mark + 1);
     return ep && ep.lockedIn && ep.lockedIn[playerId] ? ep.number : null;
   }
+  // Rule 2 (the user, 2026-12-20, BACKLOG 590): a sport's lineup locks at each player's kickoff for everyone, whether or not they've
+  // watched. Own pace and the spoiler shield only hide its results: a seat behind's copy keeps its week's locks (rewindTo), a late
+  // move gets no window (lateWindow) and nothing reopens the week (lateCopy, applyAs). A show's game keeps its own-pace lineups.
+  // Its picks too (the main session, 2026-12-20, lane 6 part 19): a Pick'em, a Call it, Pick a few or Squares closes at its game's
+  // start for everyone, whatever their pace (AnswerLogic.ownWeek steps aside: closed and lateEpisode read the game's clock); a pick
+  // missed at the lock is no pick, as anyone's.
+  static kicksOff(state){ return StatsLogic.on(state) || SquaresLogic.on(state) || AnswerLogic.onSports(state); }
   // The league as it stood going into episode `n`, with `n` still open: what a late move is checked against (its results hidden,
   // as they would be at airtime; who's on whose team as it is, since waivers and trades keep their times).
   static lateCopy(state, n){
@@ -11048,7 +11058,7 @@ class GhostLogic {
     delete s.answerWalk;
     delete s.answerLines;
     const ep = s.episodes.find(e => e.number === n);
-    if(ep){ ep.openPastAir = true; ep.lineupsLocked = false; }
+    if(ep && !GhostLogic.kicksOff(s)){ ep.openPastAir = true; ep.lineupsLocked = false; }
     return s;
   }
   // Whether a seat has made its own move for an episode: a lineup set for it (not one carried in) or a pick.
@@ -11158,23 +11168,19 @@ class GhostLogic {
     // their week -- its pointer would say how far the season has run.
     if(s.settings) s.settings.revealedThroughEpisode = null;
     s.episodes = s.episodes.filter(ep => ep.number <= now);
+    // Rule 2 (kicksOff): a sport's lineup keeps its week's locks in their copy (its kickoffs, its day's or week's lock, a hand lock),
+    // so it locks at each player's kickoff as everyone's does; only its results wait for them. It replaced the honour window
+    // (BACKLOG 469 d: a player shut the sport's hours after his game) and the week played as one lineup until its results (step 2.6).
+    const kicks = GhostLogic.kicksOff(s);
     s.episodes.forEach(ep => {
       if(ep.number < now) return;
-      delete ep.airsAt;
-      // BACKLOG 469 (d), the user 2026-12-12: the honour window is limited. A player whose own game started the sport's hours ago
-      // (s.paceHours: sports/pace.ts) is shut for them, in or out as he stands (validateLineup), the rest still open.
-      const hours = Number.isFinite(s.paceHours) && s.paceHours > 0 ? s.paceHours : null;
-      if(hours !== null && ep.gameStarts && ep.holdingGames){
-        const cut = Date.now() - hours * 3600000;
-        const shut = Object.keys(ep.holdingGames).filter(id => (ep.holdingGames[id] || []).some(e => { const g = ep.gameStarts[e]; return !!g && Date.parse(g.at) <= cut; }));
-        if(shut.length) ep.honourShut = shut;
+      if(!kicks){
+        delete ep.airsAt;
+        delete ep.locksAt;
+        delete ep.gameStarts;
+        delete ep.holdingGames;
+        ep.lineupsLocked = false;
       }
-      // A sport's stamped locks too (its week's or day's lock, each game's start: air-times.ts), or a week played long ago would lock
-      // game by game in their copy (docs/PLAN-sports-ready.md step 2.6): they lock when their results are revealed, as one lineup.
-      delete ep.locksAt;
-      delete ep.gameStarts;
-      delete ep.holdingGames;
-      ep.lineupsLocked = false;
       // A title can give the episode away ("The Blindside"); the number is enough.
       ep.title = null; ep.airDate = null;
     });
@@ -11213,9 +11219,12 @@ class GhostLogic {
     if(vEp.lineups && Object.prototype.hasOwnProperty.call(vEp.lineups, playerId)){
       ep.lineups = ep.lineups || {};
       ep.lineups[playerId] = vEp.lineups[playerId];
-      // Their copy plays the week as one lineup (no game-by-game locks in it: rewindTo, lateCopy), so one set there is the week's: a
-      // set the week's games had timed before it (ep.lineupsAt, read first by lineupAt) would otherwise outrank it (step 2.6).
-      if(JSON.stringify(ep.lineups[playerId]) !== lineupBefore && ep.lineupsAt && ep.lineupsAt[playerId]) delete ep.lineupsAt[playerId];
+      // A sport's copy keeps the week's kickoffs (rule 2: kicksOff), so its sets keep their times, as a live seat's (ep.lineupsAt: each
+      // game counts for whoever was in when it started). A show's copy plays the week as one lineup (no game-by-game locks in it:
+      // rewindTo, lateCopy), so one set there is the week's: a set timed before it would otherwise outrank it (step 2.6).
+      if(GhostLogic.kicksOff(state)){
+        if(vEp.lineupsAt && vEp.lineupsAt[playerId]){ ep.lineupsAt = ep.lineupsAt || {}; ep.lineupsAt[playerId] = vEp.lineupsAt[playerId]; }
+      } else if(JSON.stringify(ep.lineups[playerId]) !== lineupBefore && ep.lineupsAt && ep.lineupsAt[playerId]) delete ep.lineupsAt[playerId];
       // BACKLOG 469 (h): set on their copy, so no longer the one their draft filled.
       if(ep.draftFilled && ep.draftFilled[playerId] && !(vEp.draftFilled && vEp.draftFilled[playerId])) delete ep.draftFilled[playerId];
     }

@@ -9,8 +9,8 @@
 //   hours  the honour window's limit (BACKLOG 469 d, the user 2026-12-12: "No one is legitimately behind a full week in football.
 //         In baseball no one is legitimately behind over 24 hours"): an episode counts as watched once its last game started that
 //         long ago, whatever comes next, so a season's last week closes too (nothing starts after it). Football's 48, baseball's,
-//         basketball's and hockey's 24 (the sport's defaults' `pace.hours`). A player's own game shuts that long after its start
-//         for a seat behind (GhostLogic.rewindTo's ep.honourShut).
+//         basketball's and hockey's 24 (the sport's defaults' `pace.hours`). A seat behind's players lock at their kickoffs as
+//         everyone's do (rule 2, 2026-12-20: GhostLogic.kicksOff); the window only says when its week counts as watched.
 // Pure: the server reads the starts (air-times.ts stampSportLocks) and stamps the floor on the state (state.paceFloor, never saved).
 import * as Air from "@/lib/game/air-schedule.js";
 import { LOCK_ZONE } from "./locks";

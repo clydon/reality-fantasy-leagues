@@ -1051,14 +1051,15 @@ test("a pool's second pick: beside the first, it counts on a night two go home (
     const s = R.open(def(fallback));
     try {
       assert.deepEqual(s.export().preparation.notes || [], [], 'a second pick is connected: no note');
-      // Night 1: only Ann's second goes home. Void: nothing counts but the firsts (both right). Counts: Ann's wrong second resets her.
+      // Night 1: only Ann's second goes home. Void: nothing counts but the firsts (both right). Counts: Ann's wrong second resets her;
+      // Bo's two right are one night (a streak counts nights, the main session's call of 2026-12-20: the run and the best run, 1).
       let t = night(s, 1, (a, b) => [b]);
-      assert.deepEqual(t, fallback === 'void' ? { p1: [1, 1], p2: [1, 1] } : { p1: [1, 0], p2: [2, 2] }, fallback + ' night 1');
+      assert.deepEqual(t, fallback === 'void' ? { p1: [1, 1], p2: [1, 1] } : { p1: [1, 0], p2: [1, 1] }, fallback + ' night 1');
       // Night 2: two go home, Ann's first and someone nobody picked: both seconds count. Ann's wrong first resets her; Bo's two right.
       const left = s.snapshot().contexts.show.participants.map(x => x.id);
       t = night(s, 2, (a, b, c, d) => [a, left.find(id => ![a, b, c, d].includes(id) && !s.snapshot().contexts.show.facts.some(f => (f.data.events || []).some(e => e.castawayId === id)))]);
       assert.equal(t.p1[1], 0, fallback + ': a wrong first resets the streak, the right second counted first');
-      assert.equal(t.p2[1], fallback === 'void' ? 3 : 4, fallback + ': both of Bo\'s picks right on a double night');
+      assert.deepEqual(t.p2, [2, 2], fallback + ': both of Bo\'s picks right on a double night, the streak one night more');
       const exported = s.export(), replay = R.resume(exported); try { assert.equal(replay.hash(), exported.stateHash); } finally { replay.dispose(); }
     } finally { s.dispose(); }
   }
@@ -1126,9 +1127,10 @@ test("a pool that never repeats: a night you've used everyone still in is skippe
     night(4, null, c(2));
     const row = g => s.project(g, 'p1').game.table.find(r => r.playerId === 'p1'), pool = g => s.project(g, 'p1').game.twists.pool;
     const night4 = g => s.project(g, 'p1').game.table.find(r => r.playerId === 'p1').picks.find(p => p.episode === 4);
-    // (Round 5, B2: a row carries its night beyond right or wrong, game-plays.ts PickNight.)
-    assert.deepEqual(night4('skip'), { episode: 4, castawayId: null, correct: null, skipped: true }, 'skipped: nothing counts');
-    assert.deepEqual(night4('miss'), { episode: 4, castawayId: null, correct: false, lifeLost: true }, 'a miss, a life lost');
+    // (Round 5, B2: a row carries its night beyond right or wrong, game-plays.ts PickNight; lane 4 part 1, with lives the lives left
+    // after it, RowPick.lives.)
+    assert.deepEqual(night4('skip'), { episode: 4, castawayId: null, correct: null, skipped: true, lives: 2 }, 'skipped: nothing counts');
+    assert.deepEqual(night4('miss'), { episode: 4, castawayId: null, correct: false, lifeLost: true, lives: 1 }, 'a miss, a life lost');
     assert.deepEqual([pool('skip').lives, row('skip').week], [2, 3], 'skip: both lives, the streak of 3 holds');
     assert.deepEqual([pool('miss').lives, row('miss').week], [1, 0], 'miss: a life lost, the streak reset');
     const exported = s.export(), replay = R.resume(exported); try { assert.equal(replay.hash(), exported.stateHash); } finally { replay.dispose(); }

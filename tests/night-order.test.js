@@ -6,7 +6,8 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("path");
-const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
+// "@db": season-decisions.ts reaches db/ through push-events.ts and hub-standing.ts (answer-points.ts, @db/format-timeline.js).
+const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src"), "@db": path.join(__dirname, "..", "db") } });
 const StateLogic = require("../src/lib/game/state-logic.js");
 const { syncLeagueDecisions } = jiti("../src/lib/server/season-decisions.ts");
 

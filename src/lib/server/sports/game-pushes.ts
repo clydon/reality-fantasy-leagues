@@ -22,7 +22,8 @@ import type { SportsProvider } from "./types";
 // is final and graded: each player hears their own result if they see sports scores (user_settings.hide_sports_scores off, or the
 // season's own choice) or have shown every game it rests on (sports_shown), else the held line ("Results ready: Week 12 picks"),
 // which their bell turns into the result once they show those games (notify-prefs.ts readNotes, the notice's `safe.events`); a
-// second push never comes (the key). Watchers and anyone catching up hear nothing. Only games whose last final is within LOOK_MS,
+// second push never comes (the key). Watchers and anyone catching up hear nothing (but a season game's seat behind at
+// its own pace: tellWeek). Only games whose last final is within LOOK_MS,
 // so a job that was down tells that day's games and never an old one.
 
 const LOOK_MS = 12 * 3_600_000;
@@ -182,6 +183,9 @@ const weekName = (term: unknown, n: number) => `${typeof term === "string" && te
  * last LOOK_MS, told once to each player whose own read has scored it (a seat whose latest week is an earlier one, or a bye, hears nothing
  * this run; the engine scores a week once its lines are in). Held as a final is: the result for someone who sees sports scores or has
  * shown every game of the week, else "Week 4's result is ready", which the bell turns into the result once they show them.
+ * A seat behind at its own pace is told too (rule 2, 2026-12-20: its lineup locked at each kickoff as everyone's, so its week is the
+ * box score's; part 16 found Fan and Drive-by told nothing): its read is the whole game's, always held, and its bell turns into the
+ * result once its mark passes the week (the notice's `spoils`), whatever it sees elsewhere on the season.
  */
 async function tellWeek(o: { r: Record<string, unknown>; state: LeagueState; from: number; to: number | null; now: number; db: Queryable; send: typeof sendPush }): Promise<{ games: number; told: number }> {
   const { r, state, from, to, now, db, send } = o;
@@ -204,7 +208,9 @@ async function tellWeek(o: { r: Record<string, unknown>; state: LeagueState; fro
         AND NOT EXISTS (SELECT 1 FROM notifications n WHERE n.user_id = m.user_id AND n.key = $2)`,
     [r.league_id, key]
   );
-  const seats = members.filter((m) => !leftOutOfBroadcasts(state, m.player_id));
+  const G = StateLogic.GhostLogic;
+  const behind = (pid: string) => G.ownPace(state) && G.isCatchingUp(state, pid) && !G.isGhost(StateLogic.getPlayer(state, pid));
+  const seats = members.filter((m) => behind(m.player_id) || !leftOutOfBroadcasts(state, m.player_id));
   if (!seats.length) return { games: 0, told: 0 };
   const words = new Map<string, PushMessage>();
   const week = weekName(r.episode_term, ep);
@@ -214,7 +220,7 @@ async function tellWeek(o: { r: Record<string, unknown>; state: LeagueState; fro
     const res = got.result;
     const cw = res.cats && res.cats.by !== "roto" ? (res.cats.week ?? null) : null;
     // This week scored in their read: head to head's latest week is this one (roto's table has no week: its standing is as of now).
-    const scored = res.cats?.by === "roto" || (cw ? cw.episode === ep : res.h2h ? res.h2h.episode === ep : false);
+    const scored = res.cats?.by === "roto" || (cw ? cw.episode === ep : res.h2h ? res.h2h.episode === ep : res.week ? res.week.episode === ep : false);
     if (!scored && !res.over) continue;
     const seatsNow = res.seats ?? [];
     const me = seatsNow.find((s) => s.you);
@@ -228,18 +234,17 @@ async function tellWeek(o: { r: Record<string, unknown>; state: LeagueState; fro
       place: me?.place ?? res.you.place,
       tied: !!me && seatsNow.filter((s) => s.place === me.place).length > 1,
       standing: glance?.line ?? null,
+      points: res.week && res.week.episode === ep ? res.week : null,
     });
     if (!said) continue;
+    const base = { ...said.result, next: `/show/${r.season_id}/game/${r.league_id}`, tag: `sportsweek-${r.league_id}-${ep}`, key, seasonId: r.season_id as string };
+    if (behind(m.player_id)) {
+      words.set(m.user_id, { ...base, spoils: ep, safe: said.held, pushSafe: true });
+      continue;
+    }
     const shown = await db.query("SELECT event_id FROM sports_shown WHERE user_id = $1 AND event_id = ANY($2::text[])", [m.user_id, ids]);
     const sees = (await immediateOn(m.user_id, r.season_id as string, db)) || shown.rows.length === ids.length;
-    words.set(m.user_id, {
-      ...said.result,
-      next: `/show/${r.season_id}/game/${r.league_id}`,
-      tag: `sportsweek-${r.league_id}-${ep}`,
-      key,
-      seasonId: r.season_id as string,
-      ...(sees ? {} : { safe: { ...said.held, events: ids }, pushSafe: true }),
-    });
+    words.set(m.user_id, { ...base, ...(sees ? {} : { safe: { ...said.held, events: ids }, pushSafe: true }) });
   }
   if (!words.size) return { games: 0, told: 0 };
   const out = await send(pool, [...words.keys()], "finalScores", (reader) => words.get(reader.userId) ?? null, { seasonId: r.season_id as string });

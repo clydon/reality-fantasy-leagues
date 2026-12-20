@@ -78,7 +78,10 @@ export function homeMark(seat: { playerId: string | null; marked: number | null;
 // 9: a sports squares game's `squares` on its view (lane 6 S5: the board, its digits and pays).
 // 10: a sports result's `h2h` (a season game's latest week) and a squares game's board (lane 6 part 15: the week's push, the live square).
 // 11: a sports result's `h2h.final` (lane 6 part 16: the championship named in the week's push).
-export const CARDS_FORMAT = 11;
+// 12: rule 2 (lane 6 part 18): a sports lineup's `honour` gone, a seat behind's `sportLock` its kickoffs and its week never `toPlay`.
+// 13: rule 2 for picks (lane 6 part 19): a sport's game never says "Reveal Episode N first" (revealFirst), its picks close at kickoff.
+// 14: a sport's whole team (best ball, a game-night draft) by the engine's count (lane 6 part 20: each week's counted and missed).
+export const CARDS_FORMAT = 14;
 
 /** What made the cards and marks this server makes: the build's hash of the code (scripts/cards-engine.js, put in CARDS_ENGINE by
  *  next.config.ts at the build; under `next dev`, when the server started, so an edit to the engine keeps older cards until a restart).
@@ -1415,8 +1418,8 @@ export async function seasonClocks(seasonIds: string[], db: Queryable = pool, no
  * as the engine works them out, so a card's next moment never passes one (the fourth review's):
  *   - the season's next game's start (a card isn't kept while a sports game is on);
  *   - at your own pace (sports/pace.ts paceFloor, stamped by air-times.ts stampPaceFloor; league-read.ts settles a seat behind it):
- *     each episode's first start, and its last plus the sport's honour window (state.paceHours); and a player's own game's start plus
- *     that window, when it shuts for a seat behind (GhostLogic.rewindTo's honourShut);
+ *     each episode's first start, and its last plus the sport's honour window (state.paceHours); a seat behind's players lock at their
+ *     kickoffs as everyone's do (rule 2: GhostLogic.kicksOff), at the season's next game's start above;
  *   - an episode with no end of its own ends an hour after it airs (hasEnded), and its results are its runner's at their turn
  *     (action-items.js resultsDueAt: the end, or our bot's turn after it where research answers);
  *   - a twist's choice and a host's card close hours before an episode airs (TwistLogic, HostLogic closesAt);
@@ -1444,7 +1447,6 @@ export function clockMoments(s: LeagueState, clock?: SeasonClock): number[] {
     if (twist !== null) out.push(twist);
     const host = hosts ? StateLogic.HostLogic.closesAt(s, ep.number) : null;
     if (host !== null) out.push(host);
-    if (hours !== null && ep.gameStarts) for (const g of Object.values(ep.gameStarts) as { at?: string }[]) if (g?.at) out.push(Date.parse(g.at) + hours);
   }
   const W = StateLogic.WaiverLogic;
   const week = W.enabled(s) ? W.current(s) : null;

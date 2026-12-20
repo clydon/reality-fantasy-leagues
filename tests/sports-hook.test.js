@@ -632,6 +632,109 @@ test("a lineup locking at each game's start: each holding locks at its own game 
   assert.equal(saved.lineupsAt.ann.length, 2);
 });
 
+// Rule 2 (the user, 2026-12-20; BACKLOG 590): a sport's lineup locks at each player's kickoff for everyone, whether or not they've
+// watched. A seat behind at its own pace (its copy at its mark: GhostLogic.viewFor, rewindTo) keeps the week's kickoffs, so it locks
+// game by game as a live seat does, and its sets keep their times (applyAs); no late window opens for it (lateWindow, lateCopy).
+test("rule 2: a seat behind locks at each player's kickoff, its copy and its moves as a live seat's; only its results wait", () => {
+  const { s, e, x, y, z } = eachGameLineup();
+  const A = S.ActiveRosterLogic, Gh = S.GhostLogic;
+  s.settings.ownPace = true;
+  s.players.find((p) => p.id === "ann").lateJoin = { startEpisode: 1, catchingUp: true, seenThrough: 0 };
+  assert.equal(Gh.kicksOff(s), true);
+  const view = Gh.viewFor(s, "ann", 0);
+  const v = view.episodes.find((x) => x.number === 1);
+  assert.deepEqual(Object.keys(v.gameStarts), ["g1", "g2"], "its copy keeps the week's kickoffs");
+  assert.deepEqual(v.holdingGames, e.holdingGames);
+  assert.equal(v.airsAt, e.airsAt);
+  assert.equal(A.eachGame(view, v), true, "game by game, as a live seat's");
+  // Before any kickoff, then Tuesday (Monday's day over): two sets, each with its time, as a live seat's.
+  const set = (ids, t) => Gh.applyAs(s, "ann", 0, e.id, (w) => (A.setLineup(w, e.id, "ann", ids, t) ? null : "refused"));
+  assert.equal(set([x, z], MON - 22 * H), null);
+  // Monday night: x and z have kicked off, so neither moves, watched or not.
+  assert.equal(A.validateLineup(Gh.viewFor(s, "ann", 0), e.id, "ann", [x, y], MON + H), `${s.castaways[2].name}'s game has started: they stay in your lineup until the day's over`);
+  assert.equal(set([x, y], MON + H), "refused");
+  assert.equal(set([x, y], MON + 14 * H), null);
+  assert.deepEqual(e.lineupsAt.ann.map((l) => l.ids), [[x, z], [x, y]], "each set kept with its time");
+  // Wednesday's game started: the whole week is locked for the seat behind too.
+  assert.equal(set([z, y], MON + 49 * H), "refused");
+  assert.equal(A.isLineupLocked(Gh.viewFor(s, "ann", 0), e.id, MON + 49 * H), true);
+  // Scored as a live seat's: Monday's x and z, Wednesday's x and y.
+  S.StatsLogic.stamp(s, { lines: { 1: { [x]: { PTS: 13 }, [y]: { PTS: 7 }, [z]: { PTS: 25 } } }, byGame: { 1: { g1: { [x]: { PTS: 10 }, [z]: { PTS: 5 } }, g2: { [x]: { PTS: 3 }, [y]: { PTS: 7 }, [z]: { PTS: 20 } } } }, finals: [1] });
+  assert.equal(score(s, "ann"), 10 + 5 + 3 + 7);
+});
+
+test("rule 2: no late window for a sport's lineup, at any pace; a show's own-pace copy still plays its week as one lineup", () => {
+  const { s, e } = eachGameLineup();
+  const Gh = S.GhostLogic;
+  // Live pace, a seat that hasn't watched Week 1 (mark 0) after it aired: nothing reopens it.
+  assert.equal(Gh.lateWindow(s, "ann", 0, MON + H), null);
+  const late = Gh.lateCopy(s, 1).episodes.find((x) => x.number === 1);
+  assert.equal(late.openPastAir, undefined);
+  assert.deepEqual(Object.keys(late.gameStarts), ["g1", "g2"]);
+  assert.equal(Gh.lateWaiting(s, new Map([["ann", 0]]), MON + H).length, 0, "nobody waited on");
+  // A game that isn't a sport's lineup game: its copy drops the stamps and plays the week as one lineup, as before.
+  const show = { settings: {}, episodes: [{ ...e, lineups: {} }] };
+  assert.equal(Gh.kicksOff(show), false);
+  Gh.rewindTo(show, 0);
+  assert.equal(show.episodes[0].gameStarts, undefined);
+  assert.equal(show.episodes[0].airsAt, undefined);
+});
+
+test("rule 2: a sport's lineup never waits on a reveal (no 'Reveal Episode 1 first': nobody goes home, kickoffs lock it)", () => {
+  // Lane 6 part 19's mid-week shot: every seat's Week 9 sheet said "Reveal Episode 9 first · Who went home decides who you can start".
+  const { gameView } = jiti("../src/lib/game/game-view.ts");
+  const { s, x, z } = eachGameLineup();
+  S.StatsLogic.stamp(s, { lines: { 1: { [x]: { PTS: 13 }, [z]: { PTS: 25 } } }, byGame: { 1: { g1: { [x]: { PTS: 10 }, [z]: { PTS: 5 } }, g2: { [x]: { PTS: 3 }, [z]: { PTS: 20 } } } }, finals: [1] });
+  const ref = { leagueId: "l", name: "Sport", gameType: "custom", gameName: "Sport", yourRole: "member" };
+  const g = gameView(ref, s, "ann", 0, (p) => `user-${p}`);
+  assert.equal(g.revealFirst, null, "Week 1's results hidden from her don't stand in the way of her lineup");
+});
+
+test("rule 2 for picks: a sport's pick locks at kickoff for everyone, at any pace; a show's own-pace question still waits", () => {
+  // The main session, 2026-12-20: rule 2 covers a sports game of picks (a Pick'em, a Call it): it locks at its game's kickoff for
+  // everyone, whatever their pace; own pace and the shield only hide results; a pick missed at the lock counts as no pick.
+  const Gh = S.GhostLogic, A = S.AnswerLogic;
+  const s = league(defaultsFor("basketball").specs.pickem.spec);
+  const q = A.questions(s)[0];
+  assert.equal(Gh.kicksOff(s), true, "a game whose questions a sport's games settle");
+  ep(s, 1).airsAt = new Date(MON).toISOString();
+  ep(s, 2).airsAt = new Date(MON + 7 * 24 * H).toISOString();
+  const closed = (mark, now, player = "ann") => A.closed(s, q, 1, { now, mark, player });
+  // Live pace (the default), a seat that hasn't watched Week 1: no late window, closed at kickoff as everyone's.
+  assert.equal(closed(0, MON - H), false, "open before kickoff");
+  assert.equal(closed(0, MON + H), true, "closed at kickoff, watched or not");
+  assert.equal(Gh.lateWindow(s, "ann", 0, MON + H), null);
+  assert.equal(A.lateEpisode(s, 0, { now: MON + H, player: "ann" }), A.episodeNow(s), "the game's week, not one reopened for her");
+  // Own pace, a seat catching up (mark 0): the same lock, never "until you start watching".
+  s.settings.ownPace = true;
+  s.players.find((p) => p.id === "ann").lateJoin = { startEpisode: 1, catchingUp: true, seenThrough: 0 };
+  assert.equal(Gh.isCatchingUp(s, "ann"), true);
+  assert.equal(A.ownWeek(s, "ann"), false, "it doesn't answer by its own mark");
+  assert.equal(closed(0, MON - H), false);
+  assert.equal(closed(0, MON + H), true, "closed at kickoff for the seat behind too");
+  assert.equal(closed(0, MON + 30 * 24 * H), true);
+  assert.equal(A.lateEpisode(s, 0, { now: MON - H, player: "ann" }), A.episodeNow(s));
+  // Its copy keeps the week's kickoff, so its sheet says locked as everyone's does.
+  assert.equal(Gh.viewFor(s, "ann", 0).episodes.find((e) => e.number === 1).airsAt, ep(s, 1).airsAt);
+  // A stat's pick (Pick a few) and Squares are a sport's picks too.
+  assert.equal(Gh.kicksOff(league(defaultsFor("basketball").specs.pickAFew.spec)), true);
+  assert.equal(Gh.kicksOff(league(SQUARES)), true);
+  // A show's game of questions at its own pace still waits for a seat to watch (AnswerLogic.ownWeek).
+  const show = S.defaultState();
+  ["A", "B", "C"].forEach((n) => S.addCastaway(show, n));
+  show.players = [{ id: "ann", name: "ann", color: "#000" }];
+  S.updateSettings(show, "setupComplete", true);
+  const OUT = { id: "out", ask: "Who goes home?", answer: "person", points: 2, asked: "each", settle: { by: "results", take: "out" } };
+  assert.deepEqual(S.setGame(show, { spec: 1, span: { from: 1, to: null }, get: { by: "none" }, score: { by: "answers" }, ask: [OUT] }, { ctx: { moments: [], results: true, roles: [] } }), []);
+  assert.equal(Gh.kicksOff(show), false);
+  show.settings.ownPace = true;
+  S.ensureEpisodeNumber(show, 1, false);
+  show.players[0].lateJoin = { startEpisode: 1, catchingUp: true, seenThrough: 0 };
+  assert.equal(A.ownWeek(show, "ann"), true);
+  show.episodes[0].airsAt = new Date(MON).toISOString();
+  assert.equal(A.closed(show, A.questions(show)[0], 1, { now: MON + H, mark: 0, player: "ann" }), false, "open until she watches it");
+});
+
 test("a lineup locking at each game's start: a lineup set before it, a game with no start, categories game by game, no games stamped", () => {
   const cats = base({ closes: "game", score: { by: "stats", categories: ["PTS", "REB"] }, rank: { by: "categories" } });
   const { s, e, x, y, z } = eachGameLineup(cats);
