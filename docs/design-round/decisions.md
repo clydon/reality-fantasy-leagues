@@ -3917,5 +3917,5 @@ https://claude.ai/artifact/662LDUbHeSgx5RA4EgbnwR.
 5. **One cover for both spoiler tags and names:** the spoiler shield's held hatch with its edge, the words' width, unreadable, a tap
    shows that one with a faint fill left. The check's one fix added the edge (the hatch alone was faint on the chat's ground).
 6. **Hide names:** Settings › Watch along, "Hide names in Reddit comments", "Cast and players · tap one to see it", off by default
-   (migration 0485). The cast comes with the thread's read (names only, everyone the season had: nothing says who's still in); a
+   (migration 0486, renumbered from 0485: faces took 0485). The cast comes with the thread's read (names only, everyone the season had: nothing says who's still in); a
    sport's players by surname. An everyday word as a name only with a capital; one letter off for names of five letters or more.
