@@ -130,6 +130,7 @@ test("a week's picks move is short enough for its lock: Pick 3 more, Make your 7
   const { moveWords } = jiti("../src/lib/sports/game-glance.ts");
   assert.equal(moveWords("Finish your picks (3 to go)"), "Pick 3 more");
   assert.equal(moveWords("Make your picks (7 games)"), "Make your 7 picks");
+  assert.equal(moveWords("Set your episode 1 lineup (10 empty slots)"), "Set your lineup · 10 empty slots");
   assert.equal(moveWords("Make your picks (1 game)"), "Make your pick");
   assert.equal(moveWords("Fill in your sheet (4 questions)"), "Fill in your sheet · 4 questions");
 });

@@ -30,6 +30,8 @@ import { liveWords, oneGame, recordWords, scoreWords, type WeekCard, type WeekSi
 // why of a week). Lower Third: faces and condensed numbers over the show's art, one plate for the move only while it's due.
 
 const fmt = (n: number) => String(Math.round(n * 10) / 10).replace("-", "−");
+/** Who the odd one out plays: the others' middle score, or in a categories game the others' middle in each category (no score). */
+const middleOf = (g: GameView, cap = true) => (g.categories ? `${cap ? "T" : "t"}he others' middle` : `${cap ? "T" : "t"}he middle score`);
 
 /** Ink for a tag on a colour read from the show's art: plate ink on a light one, white on a dark one. */
 export function inkOn(colour: string): string {
@@ -331,13 +333,13 @@ export function WeekBlock({ g, w, colour, note, move, reveal, news, onMatchup, o
           </span>
         </button>
       )}
-      {!paired && !small && w.kind === "matchup" && w.mine && (
+      {!paired && !small && w.kind === "matchup" && w.mine && w.mine.length > 0 && (
         // A sport's lineup: yours by position, theirs under it the same way once the game shows it (lane 6 part 3, the main session:
         // every fantasy app shows your opponent's lineup all week), each row under its owner's name; else theirs in one line.
         <div className="mt-3" data-week-rows>
-          {w.them && Array.isArray(w.theirs) && <p className="mb-1 text-[11px] font-bold uppercase tracking-[0.06em] text-muted-foreground">You</p>}
+          {w.them && Array.isArray(w.theirs) && w.theirs.length > 0 && <p className="mb-1 text-[11px] font-bold uppercase tracking-[0.06em] text-muted-foreground">You</p>}
           <Starters g={g} faces={w.mine} />
-          {w.them && Array.isArray(w.theirs) ? (
+          {w.them && Array.isArray(w.theirs) && w.theirs.length > 0 ? (
             <div data-week-theirs>
               <p className="mb-1 mt-2.5 text-[11px] font-bold uppercase tracking-[0.06em] text-muted-foreground">{w.them.name}</p>
               <Starters g={g} faces={w.theirs} />
@@ -892,7 +894,7 @@ const sportWeek = (g: GameView) => !!(g.lineup?.games || g.lineup?.eachGame);
 export function MatchupTitle(g: GameView, pid: string, n: number, words: ShowData["words"]): { title: string; subtitle: string } {
   const m = matchupOf(g, pid, n);
   const an = m.a ? (m.a.you ? "You" : first(m.a.name)) : "";
-  const bn = m.b ? (m.b.you ? "you" : first(m.b.name)) : m.stand === "median" ? "the middle score" : "a bye";
+  const bn = m.b ? (m.b.you ? "you" : first(m.b.name)) : m.stand === "median" ? middleOf(g, false) : "a bye";
   // The last round of the playoffs is named (round e3n's check: the championship's sheet was titled "Wk 17").
   const po = g.matchups?.playoffs;
   const last = !!po && po.bracket.at(-1)?.episode === n;
@@ -1016,7 +1018,7 @@ export function MatchupBody({ g, pid, n, words, sport, league = null, onFace, on
     ) : (
       <div className="flex min-w-0 flex-col items-center text-center">
         <span className="type-caption grid size-11 place-items-center rounded-[3px] border border-dashed border-edge text-muted-foreground">–</span>
-        <b className="type-caption mt-1.5 text-[18px] leading-none text-muted-foreground">{m.stand === "median" ? "The middle score" : "A bye"}</b>
+        <b className="type-caption mt-1.5 text-[18px] leading-none text-muted-foreground">{m.stand === "median" ? middleOf(g) : "A bye"}</b>
         {total !== null ? <b className="type-num mt-1.5 text-[34px] leading-none">{fmt(total)}</b> : <span className="mt-1 text-[13px] text-muted-foreground">{m.stand === "median" ? "known when results are in" : "nobody to play"}</span>}
       </div>
     );
@@ -1253,7 +1255,7 @@ export function WeekGames({ g, words, onOpen, behind = false }: { g: GameView; w
         </span>
       </span>
     ) : (
-      <span className={`text-[13px] text-muted-foreground ${end ? "text-right" : ""}`}>The middle score</span>
+      <span className={`text-[13px] text-muted-foreground ${end ? "text-right" : ""}`}>{middleOf(g)}</span>
     );
   const status = (x: (typeof others)[number]) => {
     if (x.locked) return "Locked";
@@ -1312,7 +1314,7 @@ export function EpisodeGames({ g, episode, onOpen, unit = "week" }: { g: GameVie
             <b className="truncate text-[15px] font-semibold">{x.a.you ? "You" : first(x.a.name)}</b>
           </span>
           <span className="type-num text-[17px]">{scoreWords(x.us, x.them)}</span>
-          <b className="truncate text-right text-[15px] font-semibold">{x.b ? (x.b.you ? "You" : first(x.b.name)) : x.median ? "The middle score" : "A bye"}</b>
+          <b className="truncate text-right text-[15px] font-semibold">{x.b ? (x.b.you ? "You" : first(x.b.name)) : x.median ? middleOf(g) : "A bye"}</b>
           <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
         </button>
       ))}

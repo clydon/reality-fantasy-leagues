@@ -263,5 +263,7 @@ export function moveWords(text: string): string {
   if (left) return `Pick ${left[1]} more`;
   const all = /^Make your picks \((\d+) games?\)$/.exec(text);
   if (all) return all[1] === "1" ? "Make your pick" : `Make your ${all[1]} picks`;
-  return text.replace(/ \(([^)]+)\)$/, " · $1");
+  // A lineup's move names a show's episode (action-items.js: "Set your episode 1 lineup"); a sport's row says its lock beside it, so
+  // the lineup alone (lane 6 part 13: "episode" in a basketball game's row).
+  return text.replace(/^Set your episode \d+ lineup/, "Set your lineup").replace(/ \(([^)]+)\)$/, " · $1");
 }

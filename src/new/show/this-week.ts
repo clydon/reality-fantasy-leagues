@@ -130,7 +130,9 @@ export function recordWords(r: TableRow["record"], ties = false): string | null 
 }
 
 function sideOfRow(r: TableRow, ties = false): WeekSide {
-  return { playerId: r.playerId, userId: r.userId, name: r.you ? "You" : first(r.name), record: recordWords(r.record, ties), seed: r.record?.seed ?? null };
+  // No record before anything's played (lane 6 part 13: "0–0–0" under both faces before the first week said nothing).
+  const played = !!r.record && r.record.wins + r.record.losses + r.record.ties > 0;
+  return { playerId: r.playerId, userId: r.userId, name: r.you ? "You" : first(r.name), record: played ? recordWords(r.record, ties) : null, seed: r.record?.seed ?? null };
 }
 
 /** A one-game game (a team's next game: a span of one week): its page leads with the game and its result, never a season's words
