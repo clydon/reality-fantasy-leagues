@@ -855,7 +855,10 @@ function OpenWeek({ seasonId, show, week }: { seasonId: string; show: ShowData; 
   const bars = (f: WaiverFace) => (anyPoints ? <WeekBars values={pts.weeks(f.name)} max={max} /> : null);
   const pointsLine = (f: WaiverFace) => [role(f.name), f.group?.name, `${Math.round(pts.points(f) * 10) / 10} points`].filter(Boolean).join(" · ");
   // The game page's words (round e3r check: two phrasings of one promise).
-  const fallback = week.fallback ? `No claim by ${until ?? "then"}? The free castaway with the most points comes in.` : `No claim by ${until ?? "then"}? ${week.replace.filter((id) => !(spots.get(id) ?? []).length).length > 1 ? "The spots stay empty." : "The spot stays empty."}`;
+  // Who comes in with no claim, shown rather than the rule (the main session, lane 2 part 3: "Grandma reads who she'd get, not how
+  // it's chosen"): today's free castaway with the most points, the one the fallback would take now.
+  const comesIn = week.fallback ? ([...week.free].sort((a, b) => b.points - a.points)[0] ?? null) : null;
+  const fallback = comesIn ? `No claim? ${first(nm(comesIn.name))} comes in${until ? ` ${until}` : ""}` : week.fallback ? `No claim by ${until ?? "then"}? The free castaway with the most points comes in.` : `No claim by ${until ?? "then"}? ${week.replace.filter((id) => !(spots.get(id) ?? []).length).length > 1 ? "The spots stay empty." : "The spot stays empty."}`;
 
   return (
     <>
@@ -879,8 +882,8 @@ function OpenWeek({ seasonId, show, week }: { seasonId: string; show: ShowData; 
         )}
         {open.length > 0 && (
           <p data-wv-fallback className="flex items-start gap-2 px-1 pt-1 text-[14px] leading-snug text-muted-foreground">
-            <Zap className="mt-0.5 size-4 flex-none" aria-hidden />
-            {fallback}
+            {comesIn ? <Face src={comesIn.photo} name={comesIn.name} className="size-6 flex-none rounded-[2px]" /> : <Zap className="mt-0.5 size-4 flex-none" aria-hidden />}
+            <span className="self-center">{fallback}</span>
           </p>
         )}
         {/* Owed a replacement in an add/drop window (round e3m): the window is said too, not left to the Drop buttons below. */}
@@ -1259,7 +1262,7 @@ function PickSheet({
                       <b className="block truncate text-[15px]">{f.name}</b>
                       {k === 0 && <span className="type-caption mr-1.5 inline-block rounded-[2px] bg-secondary px-1 text-[11px] text-foreground">Your pick</span>}
                       {k > 0 && <span className="type-caption mr-1.5 inline-block rounded-[2px] px-1 text-[11px] outline-1 -outline-offset-1 outline-input">Backup</span>}
-                      {f.tag ? <small className="block truncate text-[12.5px] font-semibold text-good">{f.tag}</small> : <small className="block text-[12.5px] text-muted-foreground">{[role(f.name), f.group?.name].filter(Boolean).join(" · ")}</small>}
+                      {f.tag ? <small className="line-clamp-2 block text-[12.5px] font-semibold text-good">{f.tag}</small> : <small className="block text-[12.5px] text-muted-foreground">{[role(f.name), f.group?.name].filter(Boolean).join(" · ")}</small>}
                       {stat !== "points" && (
                         <span className="mt-1 block h-1 rounded-[2px] bg-border">
                           <i className="block h-1 rounded-[2px] bg-foreground" style={{ width: `${Math.max(4, (v / max) * 100)}%` }} />
