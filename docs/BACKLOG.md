@@ -931,6 +931,23 @@ lossless rename (step 1's second half) and their place in the ratchet. [M · des
 - **Noticed, not this step's:** `npm run lint` has one older error, react-hooks/purity in src/new/show/lineup-sheet.tsx 186 (an
   impure call during render), and four warnings (unused ItemRow, `first`; two location.assign). For whoever next touches those files.
 
+### Reddit in the watch along (lane R, 2026-12-20: docs/design-round/reddit-chat-shape.md, decisions.md "Lane R")
+
+- **602. "Show swearing" beside "Hide names":** two switches next to each other in Settings › Watch along whose sense runs opposite
+  ways (on shows swearing, on hides names). The user asked for the setting to hide names; renaming the swearing one ("Hide swearing",
+  on by default) is the user's call. [S · words]
+- **603. Production's desk has no subreddit for any show** (the 12-20 backup: Survivor's too, though BACKLOG 454 said to set it). Since
+  lane R, none set means found by the show's name, so nothing is needed; after the release, read one Survivor and one Traitors
+  episode's /api/reddit/episode on production to confirm, and set the desk only where the found one is wrong. [S · desk, main session]
+- **604. Sports: names covered, not rendered in a check.** The sports chat covers its players' surnames with Hide names (type checked,
+  the matcher unit tested), but check-reddit-covers.js is a show's; a sports game with a stand-in thread would prove it. The sports
+  chat also has no "thread up to your mark" (the ask was the show's watch along; a game thread follows the game clock): offer it if
+  the user wants it. [S · check; M · build]
+- **605. A show with only post-episode threads** (a streaming drop: The Traitors USA's double episodes) finds none, on purpose (its
+  comments come from people who've seen the end). Could be offered once you've finished the episode. [S]
+- **606. At "All", a huge thread's history keeps its newest 1,500;** nothing loads earlier ones yet (Top N a minute covers the whole
+  thread). [S]
+
 ### Faces
 
 **600. Everyone gets a face by default, unique on their couch** (the user, 2026-12-20, M: "start assigning users random avatars

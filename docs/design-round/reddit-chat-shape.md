@@ -33,9 +33,8 @@ the assumptions are marked **(assumed)** for the user's review.
 - **Opening, still reading:** a busy thread watched days later is read in order from Reddit (500, then 100 a request). The top 500
   by votes come first (one ask), so the chat opens full and fills in behind. While the rest is read, one quiet muted line heads the
   chat: "Earlier comments coming in" (type-small, muted, no spinner). It goes when they're in. **(assumed)**
-- **The thread's start:** the first line of the history is a quiet note at the thread's own first comment: "r/TheTraitors ·
-  thread opens" style is NOT added: the chat's top is simply its first comment (no explaining line). **(decided: fewer words)**
-- **Covers:** inline `button`, held-hatch, radius 2px, the word's width (text kept transparent, never readable underneath, not
+- **The thread's start:** the chat's top is simply the thread's first comment, with no "thread opens" note (fewer words).
+- **Covers:** inline `button`, held-hatch with the shield's edge (the check's one fix), radius 2px, the word's width (text kept transparent, never readable underneath, not
   selectable); tap target grown with an invisible inset so a short name is still 24px+ tall to the finger; `aria-label` "Spoiler,
   tap to show" / "Name hidden, tap to show"; Enter and Space work. A tap shows that cover only.
 - **The setting:** Settings › Watch along, beside the swearing switch: **"Hide names in Reddit comments"**, its line "Cast and
@@ -43,8 +42,8 @@ the assumptions are marked **(assumed)** for the user's review.
   comments", with Undo (the swearing switch's pattern). **(assumed)** "names", not "player names": on a show they're the cast (each
   show's own word), in sports the players; the line says both.
 - **Which names:** the season's cast (still in and gone), each by full name, first name, surname, a nickname in quotes or brackets,
-  a possessive ("Kirby's"), and a near miss of one letter for names of five letters or more (a common misspelling: "Kirbie" isn't
-  one, "Kriby" is); a name that is also an everyday word (Will, Grace, Hunter) only when capitalized. Sports: each player in the game
+  a possessive ("Kirby's"), and a near miss of one letter for names of five letters or more (a typo or a common misspelling:
+  "Kriby", "Aailyah"); a name that is also an everyday word (Will, Grace, Hunter) only when capitalized. Sports: each player in the game
   by surname (and full name), the same rules.
 - **Named styles:** no new hand-typed sizes; the cover inherits the comment's size.
 
