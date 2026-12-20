@@ -47,4 +47,5 @@ const noHandTypedSize = {
   },
 };
 
-export default { meta: { name: "design-system" }, rules: { "no-hand-typed-size": noHandTypedSize } };
+const designSystem = { meta: { name: "design-system" }, rules: { "no-hand-typed-size": noHandTypedSize } };
+export default designSystem;

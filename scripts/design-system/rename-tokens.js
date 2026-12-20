@@ -86,7 +86,7 @@ async function loadOrder(bases) {
   if (missing.length) throw new Error(`Tailwind emitted no rule for ${missing.join(", ")}`);
 }
 /** The winning px among bases on one element (the one Tailwind emits last). */
-const winner = (bases, px) => bases.reduce((w, b, i) => (w == null || ORDER[b] > ORDER[bases[w]] ? i : w), null) ?? null;
+const winner = (bases) => bases.reduce((w, b, i) => (w == null || ORDER[b] > ORDER[bases[w]] ? i : w), null) ?? null;
 
 // ---- Class expressions: every way the class string of one element can come out, as alternatives (arrays of tokens).
 const PASS = "@pass";
