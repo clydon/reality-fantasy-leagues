@@ -2282,6 +2282,21 @@ wrong"), a way to hide a game again, the race labels' couch colours against grey
 (d) with real kickoff slots; (e) a live score in the results read ("under way" after Show today); "Hide starters until kickoff" (sports; "until the episode starts" for shows) as a
 control in the new Start a game and Settings; (f); (g) S3 to S9.
 **Part 5 (2026-12-20, b2be2439 to the hand-off):** one form of Show everywhere a score is held (scores.tsx ShowButton: the eye and "Show score" / "Show all N", asked first, a toast with Hide again; the Scores strip's eye its compact form); several held rows in a block share one head (glance-words.tsx HeldHead: "NFL · scores hidden · Show all 3"; Home's sports card, the Games sheet); a live matchup's head carries Show once; the Results list's held rows lose the eye-off mark; a flag in the bell for a sports game's end (sportsFinal); (a)'s rest: picks open, a pick left and a Call it due (pick-pushes.ts, from the hourly job; db/reminders.js never reminded a sports week's picks); (e) live scores in the glances ("You're winning · Eagles up 4", "5 picks · Eagles up 4"); Hide starters until kickoff / until the episode starts in Start a game's More rules and the game's Settings. Left, in order: **the type pass** (still waiting on the merge of `redesign`: the user's call); the check's leftovers (l6-p5-critique.md, -pfd-eval.md, -cold-read.md); (d) the world's other states with kickoffs at real slots (its times are now ± hours: "locks 4:48 AM"); a week's final push and a pick-left push on a render (the world's seats have every pick in: sports-push-check.js --picks --join=alex makes one Call it due); Settings' sports words ("Changes start with Episode 12", "a window every episode" on a Season league); (f); (g) S3 (head to head and lineups with stat lines and projections, BACKLOG 472; names under its lineup faces; its rule line cut mid-word), then S4 to S9.
+**Part 6 (2026-12-20, 3de2b2ba to the hand-off):** S3's week as one table with surnames and numbers (PairStrip), projected totals
+and the state line's projection, the matchup sheet's projected rows and stat lines (Projected | Actual and the tick once a week with
+projections is played), its sublines in a sport's words; Settings' football words (the lock at kickoff, the bench line, the waivers
+line, "Changes start with Week"); the main session's two notes (the bell's join name, "+1"); a live total's running points; the game's
+sentence cut before an open bracket. Left, in order: **the type pass** (still waiting on the merge of `redesign`: the user's call); the
+check's leftovers (l6-p6-critique.md, -pfd-eval.md, -cold-read.md): the sheet's Show in a held week, the bench's "season pts" (a lens
+label; check a held viewer's bench counts only through their mark), a sticky "Projected" label, stat words in one vocabulary ("rec",
+"INT"), names in condensed caps on the sheet, the sheet's whole frame (sports-types-shots.js scrolls the page, not the sheet), "Show Wk
+9's results" saying what it shows, the Week 9 plate's "Beat Fan" beside Fan's held week, the frozen-at-kickoff projection (Sleeper's line
+may move mid-game; today's read is the latest); the Actual lens, the tick, live dots and the hidden hatch on a render (the taped season's
+projections move to the next week as one ends: a mid-week checkpoint or a world with a season league played); the opponent's kickoff in
+the sheet (LineupMove.games is yours only); (d) the world's other states with kickoffs at real slots (its games are timed from now:
+league-story-world.js `at`/`today`; a slot clock means a whole-day shift); a week's final push and a pick-left push on a render; a live
+call's half and stat-leader standing (not in the glance's score); (f); then S4 to S9. tests/game-spec.test.js's "every league in the
+local database" fails on the tape run's league (a settings field the spec doesn't know): before this part, not this lane's code.
 
 **558. ✅ Built 2026-12-19 (the redesign lane, session 9: docs/design-round/join-shape.md, join-cold-read.md; JoinStart in join-game.tsx, in place on the game's page, Undo whole). A show game's join sheet, redone** (piece 3's verdict, the main session's catch, 2026-12-19). Joining a show game from Games
 opens src/new/couch/join-game.tsx's sheet on top of Games (a sheet on a sheet loses the way back), a sentence on each choice and a

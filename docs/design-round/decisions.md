@@ -3216,3 +3216,25 @@ From [l1-views-shape.md](l1-views-shape.md) §3 to §6; decided in the session l
   the picks-open push waits for 9 AM to 9 PM in the East unless the first lock is within 12 hours; a pick-left push in the two hours
   before the next unpicked game; a block's head only when it holds two held rows or more.
 - Left: BACKLOG 590's part 5 note. Rests on: the three l6-p5 docs; the story https://claude.ai/artifact/P9Q8smDyCBx1PBppAvLg6D.
+
+## 2026-12-20 · Lane 6 (sports), part 6: S3's week as one named table, projections in the matchup sheet, Settings in football words
+- Decided by: BACKLOG 590's part 5 note and its (g) S3; one Intent → PFD → Impeccable shape (docs/design-round/l6-p6-s3-shape.md);
+  one check (Impeccable 29/40, PFD 75/100, a cold read with 37 misses: l6-p6-critique.md, -pfd-eval.md, -cold-read.md) and one batch.
+  The type pass still waits on the merge (notes.md: no word).
+- What: a sport's head-to-head week on the game's page reads as one table, slot by slot, each starter's face, surname and #number
+  (game-week.tsx PairStrip; a show's lineups of four or fewer keep their faces), under smaller heads with each side's projected total
+  ("117.7 proj", muted) and the state line's "You're set · projected to lose by 16.6"; a row under it opens the sheet ("Each player's
+  projection ›"). The matchup sheet's rows carry each player's projection (muted, the pair's higher in bold) and his number and projected
+  stat line ("#17 · 246 pass yds · 2 pass TDs"), Projected | Actual once the projections' week is played (Segmented), a tick at the
+  projection on Actual's bar, green once passed; its subline in a sport's words ("each starter locks at his game's kickoff", "N of your 9
+  still to play", "Wk 9's results are held for you"). Data: CastFace.projStats (StatsLogic.projectedLine, display only) and
+  GameView.projFor (the week the projections are for: shown on no other). Settings: the lock row at kickoff, the bench line's "can't play
+  (out, or on a bye)" and no "Since" before the game's start, "Changes start with Week 12", "No replacements" without a window. The
+  bell's join line by the game's one name (sportsGameName); a fourth face, not "+1"; a live total pick's running points ("31 so far");
+  the game's sentence never cut inside a bracket; an athlete's #number on Your team.
+- Why: the before frames' 18 unnamed faces (the surname-and-number rule), the sheet empty before kickoff, BACKLOG 472's "scroll thru
+  projected individual stats, then toggle actual", the check's P1 (TV words in an NFL game's Settings), the main session's two notes.
+- Made one way, the user's to overturn: no per-player points on the page's table once played (the shape's option A; B puts a 15 px number
+  at each row's end); a projection muted everywhere (PFD R1 over the shape's "full ink"); the switch drawn only once the week's played.
+- Left: BACKLOG 590's part 6 note. Rests on: l6-p6-s3-shape.md and the three check docs; the story
+  https://claude.ai/artifact/6NLbaSgUZeVDajHqvmhsvn.
