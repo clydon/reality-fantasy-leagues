@@ -589,9 +589,18 @@ me" and the reveal screen): 5 fail before (its loading frame among them), all pa
   game's beats). decisions.md "Lane 1, part 5". check-moves-run, check-reveal-wait (pace, airing, steps), the six unit files and the
   walker's g and h pass; route l's 13 and 14 still not taken (BACKLOG 576 (n)). No long checks: nothing scores differently (screens,
   words and a read's extra field).
-  **First, next session: lane 1, part 6** (BACKLOG 576's left for part 6: the type system across every redesigned screen, the user's
-  ask, with the before and after story; the before-start card's purpose; the season graph's faded lines; then the check, the after
-  frames, the grid and the story), then L2.
+  **Session 24, 2026-12-20: lane 1, part 6** (b1b72857, 36fe218e and the hand-off; BACKLOG 576 says what's left). One type system
+  across every screen the branch touched (two layers: the broadcast caps on pictures and the ground, normal width inside a card, a
+  sentence never caps; DESIGN.md's Typography roles; `type-head`, `type-label`, `type-kicker`; design-round/type-intent.md, -pfd.md,
+  -shape.md, -check.md; the type story https://claude.ai/artifact/VsPtMTYPYukrk2fG4nHwBR), the before-the-start card folded into the
+  plate (BeforeLine; How it plays leads Rules), the season graph is the sports lane's race graph (src/new/sports/race-chart.tsx and
+  src/lib/sports/race.ts, copied unchanged from redesign-sports d2c9e776: canonical for both sides; the winner's line lit at the end),
+  Final's ladder (the gap in words, "+0 in the finale"), every join door's finale start (`JoinGame.lateFrom`), the check (Impeccable
+  24 to 31/40, PFD 55 to 71, a cold read) and its batch. decisions.md "Lane 1, part 6". check-moves-run, check-reveal-wait (pace,
+  airing, steps), the six unit files and sports-race pass; the walker's g, h and l as reported in the hand-off. No long checks:
+  nothing scores differently (screens and words).
+  **First, next session: lane 1, part 7** (BACKLOG 576's left for part 7: the after frames on every state, the catalog's letters and
+  FRAMES, the grid republished, lane 1's story), then L2.
   **The order from here:** the plan's lanes L1 to L6 (they take piece 6's rest, 5a and 5b's person sheet); then 5c-5e; then the small
   homogeneity pass on Start a game; the sports season lineup is lane 6's.
   Noticed and left alone: the unit suite's game-spec round trip fails on a league in this lane's local database with settings fields

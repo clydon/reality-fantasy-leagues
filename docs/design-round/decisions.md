@@ -3190,9 +3190,16 @@ on the story:
    open the person), so a line's face is the tap there, as on the sports season page; a standings row lighting its line and the row's
    line swatch (the main session's note) belong where the graph sits on Standings above its rows: L2's `points-race`. The pool keeps
    its picks as faces and head to head its points each episode (no running total to race: L4's run chart and L2's matchup).
-6. **Final's ladder** (BACKLOG 576 (u)): "0 Ep 13" says "No points in the finale" (or "+3 in the finale"); bars from 0 made 62 and 60
-   look the same, so a points race marks each total on the leader's last stretch (the leader at its right end; the stretch the
-   field's spread and a quarter, at least 10), where a gap reads as a gap. A race to a finish line keeps its bars.
+6. **Final's ladder** (BACKLOG 576 (u)): "0 Ep 13" says "+0 in the finale" (or "+3 in the finale"); bars from 0 made 62 and 60 look
+   the same, so once a points race is over each row says its gap in words ("2 behind") and draws no bar: the race graph above
+   draws the season. (A mark on the leader's last stretch was tried first; the check's cold read took it for a slider on a scale that
+   doesn't start at 0, which it was.) A race to a finish line, and Standings during the season, keep their bars (L2's `points-race`
+   redraws Standings).
 7. **Every join door ends live starts at the finale** (BACKLOG 576 (v)): `JoinGame.lateFrom` (couch-joins.ts: the game's last
    episode, ranked over the season, co-op aside, longer than one episode) reaches JoinStart from the join sheet (Tonight's Join row,
    the Games sheet, the invite page), as the page's own did.
+8. **The check** ([type-check.md](type-check.md): Impeccable 24 to 31 of 40, PFD 55 to 71, a cold read with five major misses) and its
+   batch: at the end the winner's line starts lit in their colour (a face unlights it), Final's gap in words, "+0 in the finale". Left
+   with their owners: the race graph's label placement and its caption's setting (the sports lane: the file is canonical there), the
+   board's dot for a due replacement (576 (j)), the waivers' words (L2), the watch along's (572). Kept and named for the user: the
+   upright headline beside the italic title (Prime Time's own rule).

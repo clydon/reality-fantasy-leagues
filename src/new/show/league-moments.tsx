@@ -445,8 +445,13 @@ function Podium({ podium, onPerson }: { podium: [number, GPerson[], string][]; o
  *  nights marked); head to head's points each episode and where your playoff ended; a pool's picks as faces. */
 export function YourSeason({ show, wg, gl, who = null, inCard = false }: { show: ShowData; wg: GameView; gl: GlanceM; /** Whose season (a watcher's look-in: the winner's); yours by default. */ who?: GPerson | null; /** Inside the end card (lane 1 part 5): no box of its own. */ inCard?: boolean }) {
   const look = useLook();
-  // The line lit on the race graph (a face at a line's end lights it; again, off).
-  const [lit, setLit] = useState<string | null>(null);
+  // The line lit on the race graph (a face at a line's end lights it; again, off). At the end the winner's starts lit in their colour:
+  // the check's cold read couldn't find it under yours, and a watcher's graph had no line lit at all.
+  const [lit, setLit] = useState<string | null>(() => {
+    if (!wg.over) return null;
+    const top = [...gl.field].sort((a, b) => b.value - a.value)[0];
+    return top && !top.you ? (top.userId ?? top.playerId) : null;
+  });
   const you = who ?? gl.you!;
   const box = inCard ? "" : "mt-3 rounded-[14px] bg-card p-3.5";
   const whose = you.you ? "Your season" : `${you.first}'s season`;

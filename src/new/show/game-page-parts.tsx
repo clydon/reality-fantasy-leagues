@@ -530,7 +530,9 @@ const BIG = 8;
 const num = (n: number) => (Number.isInteger(n) || Number.isInteger(n * 4) ? String(n) : String(Math.round(n * 10) / 10)).replace(/^-/, "−");
 
 /** What a square holds, in a line under the grid. */
-/** Round e3f: whose squares are dashed and why: "Dashed: Fan still plays Ep 12 and 13, and can change those lineups until then." */
+/** Round e3f: whose squares are outlined (not settled) and why: "Outlined: Fan still plays Ep 12 and 13, and can change those lineups
+ *  until then." (Lane 1 part 6, the main session's catch: the key said "Dashed" where a head to head grid drew nothing dashed, and the
+ *  user dislikes dashes: a hollow outline, every kind.) */
 /** A projected total as the column says it: to one place, a dash for nobody projected. */
 const fmtProj = (n: number | null | undefined) => (n == null ? "–" : String(Math.round(n * 10) / 10));
 
@@ -546,7 +548,7 @@ function provisionalKey(g: GameView, words: ShowData["words"]): string | null {
   // Outlast review: "can change those lineups" on a game without lineups).
   if (!g.lineup && !g.pick) return `Not settled yet: ${parts.join("; ")}.`;
   const move = g.plays.kind === "pick" ? "picks" : "lineups";
-  return `Dashed: ${parts.join("; ")}, and can change those ${move} until then.`;
+  return `Outlined: ${parts.join("; ")}, and can change those ${move} until then.`;
 }
 
 /** The league's table as the season grid, framed in its panel (the user's pick, C): a row a person, a column an episode, a square by
@@ -775,6 +777,8 @@ function Tile({ g, x, lone = true }: { g: GameView; x: Square; lone?: boolean })
   }
   if (k === "result") {
     if (!x.result) return quiet;
+    // A week its seat hasn't played yet (behind): unplayed, a hollow square, never a settled W or L (the main session's catch).
+    if (x.provisional) return <b data-provisional aria-label="not played yet" className={`${base} shadow-[inset_0_0_0_1.5px_var(--edge)]`} />;
     if (x.waiting) return <b data-waiting className={`${base} border border-dashed border-edge text-muted-foreground`}>…</b>;
     return <b className={`${base} ${x.result.r === "W" ? "bg-good text-good-foreground" : "bg-secondary text-foreground"}`}>{x.result.r}</b>;
   }
@@ -790,8 +794,8 @@ function Tile({ g, x, lone = true }: { g: GameView; x: Square; lone?: boolean })
   if (x.points === null) return quiet;
   const v = k === "race" ? (x.total ?? 0) : x.points;
   const words = k === "race" ? num(v) : v > 0 ? `+${num(v)}` : v < 0 ? `−${num(-v)}` : "0";
-  // Round e3f: an episode its seat still has to play: the figure as its lineup stands, in a dashed outline, muted: not settled.
-  if (x.provisional) return <b data-provisional className={`${base} ${words.length > 4 ? "text-[11px]" : ""} border border-dashed border-edge text-muted-foreground`}>{words}</b>;
+  // Round e3f: an episode its seat still has to play: the figure as its lineup stands, in a hollow outline, muted: not settled.
+  if (x.provisional) return <b data-provisional className={`${base} ${words.length > 4 ? "text-[11px]" : ""} shadow-[inset_0_0_0_1.5px_var(--edge)] text-muted-foreground`}>{words}</b>;
   // The night's best on the grey lift with a bone edge, never a white plate (round e3r check); a long number a step smaller to fit.
   return <b className={`${base} ${words.length > 4 ? "text-[11px]" : ""} ${x.won ? "bg-good text-good-foreground" : x.best && lone ? "bg-foreground/15 font-black text-foreground shadow-[inset_0_0_0_1.5px_var(--foreground)]" : v < 0 ? "bg-secondary text-muted-foreground" : "bg-secondary text-foreground"}`}>{words}</b>;
 }
@@ -817,7 +821,7 @@ function Cell({ g, x }: { g: GameView; x: Square }) {
   }
   if (x.points === null) return <span className="text-[13px] text-muted-foreground">–</span>;
   const v = k === "race" ? (x.total ?? 0) : x.points;
-  if (x.provisional) return <b data-provisional className="type-num rounded-[2px] border border-dashed border-edge px-1 text-[16px] text-muted-foreground">{num(v)}</b>;
+  if (x.provisional) return <b data-provisional className="type-num rounded-[2px] px-1 text-[16px] text-muted-foreground shadow-[inset_0_0_0_1.5px_var(--edge)]">{num(v)}</b>;
   return <b className={`type-num text-[16px] ${x.won ? "rounded-[2px] bg-good px-1 text-good-foreground" : x.best ? "text-foreground" : "text-muted-foreground"}`}>{num(v)}</b>;
 }
 

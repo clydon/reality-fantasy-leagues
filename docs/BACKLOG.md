@@ -2439,6 +2439,22 @@ cold read) over every view lane 1 touched, one batch, the after frames on every 
 among the views), the catalog's letters and FRAMES, the grid republished, the story; plus (f), (h), (j), (k), (l), (n) above and (m)'s
 reveal picture, which goes to L2 (its seed has the reveal's line stepping). Then close or move BACKLOG 572, 573 and 575's glance
 leftovers and this item.
+**Part 6 (session 24, 2026-12-20, b1b72857 and 36fe218e, then its hand-off): (q) to (v) and the check done** (decisions.md "Lane 1,
+part 6"; design-round/type-intent.md, -pfd.md, -shape.md, -check.md; the type story https://claude.ai/artifact/VsPtMTYPYukrk2fG4nHwBR):
+one type system, two layers (broadcast caps on pictures and the ground; normal width inside a card, a sentence never caps), the roles in
+DESIGN.md, `type-head`, `type-label`, `type-kicker`; the before-the-start card folded into the plate (BeforeLine, the pictures to Rules);
+the season graph is the sports lane's race graph (canonical: src/new/sports/race-chart.tsx, src/lib/sports/race.ts); Final's ladder;
+`JoinGame.lateFrom` at every join door. check-moves-run, check-reveal-wait (pace, airing, steps), the six unit files and sports-race pass.
+**Left for part 7, in order:** (w) the after frames on every state (before, draft, mid, final, end, archived, and held mid and end) as
+alex, casey and sam with every view (board, beats and life among them), the catalog's letters and FRAMES only with frames (the
+lifecycle modules' letters and notes are stale: before-start, finale-card, end-card, archived), `node scripts/game-types-grid.js check`,
+`md`, `html`, the grid republished; (x) lane 1's story (before and after on the same frames; Tonight's cards closed and opened; the watch
+along's A and B for the user's pick; the reveal's game slide for each witness and the season's end slides; the champion plate; the
+page's lifecycle cards; the moves run's sheets and the reveal wait's filmstrips; the open items); plus (f), (h), (j), (k), (l), (n) above
+and BACKLOG 573 (1) and (8) (the glance views' ticked faces and the strip's move grammar). Then close this item. To L2: a standings row
+lighting its line and the row's line swatch (where the graph sits over its rows: `points-race` on Standings), the reveal's Your season
+picture ((m)), RaceChart for a bank (a floor on the sports file). To the sports lane: the type rule on its cards (31 caps card titles at
+six sizes) and RaceChart's caption and step labels to `type-label`.
 
 **575. A game's page by type: what piece 6 left** (the redesign lane, sessions 16 and 17, 2026-12-19; docs/design-round/games-intent.md,
 -pfd.md, -shape.md; decisions.md "Piece 6"; built in ba3a016f; the check and its batch in f1d292e3: games-critique.md 20 to 28/40,
@@ -2459,6 +2475,7 @@ large text; Pool Standings' first view is 87 words against 70 (the grid's names)
 5a). (6) **Planned** (session 18): the game-type plan (docs/PLAN-game-types.md) carries (1), (2), (4) and (5) into its lanes: the line
 graph and everyone's bench in L2, Outlast and the draft board in L3, the pool's leftovers in L4, the peeks and lifecycle in L1; (3)
 goes with the lane that builds each part. [M · redesign]
+Lane 1 (parts 1 to 6, BACKLOG 576) built (6)'s share for L1: the peeks and the lifecycle cards; the rest is in L2 to L4's seeds.
 
 **574. Your settings: what piece 5 left** (the redesign lane, session 15, 2026-12-19; the story: https://claude.ai/artifact/R1fjD6CEN7QWRX6of9jdaP; docs/design-round/settings-*.md).
 (1) The user's choices, built one way each (decisions.md "Piece 5"): the notification kinds hidden until a phone gets them (Round 1 drew
@@ -2485,6 +2502,8 @@ strip's fields at rest under On TV (R2); (11) the Faces count tile at six player
 re-cases a name; (13) check-new-episode-games.js's two "Commercial break" steps (This week only's cards) need moving to the show's tabs;
 walkthrough.js's All games steps ([data-playing]) to the sheet's [data-your-game]; (14) the strip's tomorrow rule has a unit test but no
 frame (the world's "tomorrow" game drifts with the run's date).
+Lane 1 part 6: (1) and (8) (the glance views' ticked faces and the strip's move grammar) moved to BACKLOG 576's part 7; the rest stay
+with Home.
 
 **572. The watch along's overview: what's left** (the redesign lane, session 17, 2026-12-19; the user's answer ~8:35 PM: "with sports
 it's very important that the field components are always shown ... a quick reference up (show what our picks were, our lineup,
@@ -2501,7 +2520,8 @@ a lineup or draft's players on the row, your player underlined in the field's re
 "Your games didn't load"; (6) a door settling on a row's edge (it opens to 80% now); (7) the header's clock ("15:21 · Your clock" read as
 3:21 PM), the bar's dot read as a playhead, Score it's and the game button's places differing between shows and sports (the cold read,
 outside this round); (8) a tribe call still open after its stage is scored (scoring Reward doesn't close "Who wins Reward?").
-[M · redesign]
+Lane 1 part 6 moved its glance leftovers: (2) to L2 (head to head's opponent on the row), (5) to L6; the check's cold read adds the
+"COUCH" chip beside the "Couch" filter and "2 of 4 still in" against the page's "2 of 3". The rest stay here (the watch along's own round). [M · redesign]
 
 **545. A team's own total on the matchup screen ("Giants score more than 23?")** (the redesign lane, 2026-12-19, session 4: More
 ways to play left it out). The engine settles a game's total and its margin, never one side's score (answers.js standingIn's `final`

@@ -4,7 +4,7 @@ import { useSyncExternalStore } from "react";
 import { glanceOf } from "@/lib/game/glance";
 import type { ShowData } from "../screens/show-space";
 import { toast } from "../ui/toast";
-import { isRequired } from "./moves";
+import { isRequired, onMovesClosed } from "./moves";
 
 // The moves run (the user, 2026-12-19, a production report: "when I complete a pending game action from the tonight screen, I complete my
 // picks, save, and then land on the game page rather than back on the tonight... sometimes I want to rapidly answer all pending games and
@@ -106,6 +106,8 @@ export function runClosed(which: "moves" | "questions" | "pickup") {
   if (!run.saved) return setRun(null);
   advance();
 }
+// A moves sheet closing is a step closing (moves.ts calls this; it can't import the store: tests load it with jiti).
+onMovesClosed(runClosed);
 
 function advance() {
   if (!run) return;

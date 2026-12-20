@@ -1997,6 +1997,8 @@ function Ladder({ show, wg, gl, drill }: LeagueProps & { gl: GlanceM }) {
   // A survival pool (round e3p): ordered by standing, so each row shows what orders it: hearts while in, when they went out.
   const pool = v === "streak" ? poolOf(wg, show) : null;
   const maxWon = Math.max(0, ...gl.field.map((x) => x.value));
+  // A points race that's over: the gap in words on each row, no bar (the race graph above draws the season).
+  const gapOn = !!wg.over && bars && !fin && lo >= 0 && gl.field.length > 1;
   // A friend's Nudge (BACKLOG 321; move-nudge.ts): on the row of someone whose move isn't in, by the app's own to-do (someone behind
   // on results has catching up to do first), for anyone on the couch, playing or watching; the app's reminder with your name, once
   // an episode, only they see it.
@@ -2057,20 +2059,18 @@ function Ladder({ show, wg, gl, drill }: LeagueProps & { gl: GlanceM }) {
     // Round e3f: still to play at their own pace: their total can still move (its squares are dashed on the grid).
     const left = wg.table.find((r) => r.playerId === x.playerId)?.toPlay?.length ?? 0;
     if (left && !x.you) bits.push(<span key="left" data-to-play={left} className="text-foreground">{left} to play</span>);
-    // The last episode's points ("0 Ep 13" said nothing: BACKLOG 576 (u)): once it's over, "+3 in the finale" or "No points in the finale".
-    if (x.week != null && v !== "record") bits.push(wg.over ? `${x.week ? signed(x.week) : "No points"} in the finale` : `${signed(x.week)} ${epName(show.words, gl.through, "short")}`);
+    // Once it's over, the gap to the winner in words first (BACKLOG 576 (u): bars from 0 made 62 and 60 look the same, and the check's
+    // cold read took a mark on a shortened track for a slider that stretched the gaps), then the finale's points ("0 Ep 13" said
+    // nothing; "No points" read as nobody scoring when the night netted 0): "2 behind · +0 in the finale · ▲1" (the unit is the row's
+    // total beside it; "points behind" cut the move off at 390).
+    if (gapOn && x.value < hiV) bits.push(`${num(hiV - x.value)} behind`);
+    if (x.week != null && v !== "record") bits.push(wg.over ? `${x.week ? signed(x.week) : "+0"} in the finale` : `${signed(x.week)} ${epName(show.words, gl.through, "short")}`);
     if (v === "record") bits.push(`${num(x.total)} pts for`);
     const mv = x.was != null ? x.was - x.place : 0;
     if (mv) bits.push(<span key="mv" className={mv > 0 ? "text-good" : "text-muted-foreground"}>{mv > 0 ? `▲${mv}` : `▼${-mv}`}</span>);
     return bits.flatMap((b, i) => (i ? [" · ", b] : [b]));
   };
   const unit = gl.unit;
-  // A race of points (BACKLOG 576 (u)): bars from 0 made 62 and 60 look the same, so each total is a mark on the leader's last stretch,
-  // the leader at its right end, the stretch the field's spread and a quarter (at least 10), where a gap reads as a gap.
-  const gapOn = bars && !fin && lo >= 0 && gl.field.length > 1;
-  const lowV = Math.min(...gl.field.map((x) => x.value));
-  const stretch = Math.max(10, (hiV - lowV) * 1.25);
-  const gapAt = (val: number) => 6 + 88 * (1 - Math.min(1, (hiV - val) / stretch));
   const rung = (x: GPerson) => {
     const w = bars ? Math.max(0, (x.value / span) * 100) : null;
     const lw = x.week != null && x.week > 0 && w != null ? Math.min(w, (x.week / span) * 100) : 0;
@@ -2130,11 +2130,7 @@ function Ladder({ show, wg, gl, drill }: LeagueProps & { gl: GlanceM }) {
           </span>
         ) : (
           w != null &&
-          (gapOn ? (
-            <span aria-hidden data-ladder-gap className="relative col-[3/5] mt-1.5 h-[3px] rounded-full bg-border">
-              <i className={`absolute top-1/2 size-[9px] -translate-x-1/2 -translate-y-1/2 rounded-full ${x.you ? "bg-foreground" : "bg-muted-foreground"}`} style={{ left: `${gapAt(x.value)}%` }} />
-            </span>
-          ) : (
+          (gapOn ? null : (
             <span aria-hidden className="col-[3/5] mt-1 flex h-[5px] overflow-hidden rounded-[3px] bg-border">
               <i className="block h-full bg-edge" style={{ width: `${w - lw}%` }} />
               <i className={`block h-full ${x.you ? "bg-foreground" : "bg-muted-foreground"}`} style={{ width: `${lw}%` }} />
