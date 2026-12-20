@@ -915,6 +915,22 @@ everyone starts with the points of those already out. Done when each DN entry is
   episode doesn't have, so it could never pay out. Categories and slates are refused there; squares likely should be too. For the
   engine session (Noticed, not fixed: branch tonight-night).
 
+### The type scale (docs/PLAN-design-system.md step 2; the named-styles step, 2026-12-20)
+
+**601. The type scale's decisions, then its visible slices** (the user's to decide; the specimen, each option a real frame at 390:
+https://claude.ai/artifact/Kumqh9wTSP2VmAkBUNtk4y; docs/design-round/named-styles-inventory.md "The scale's decisions"). Twelve
+places where one role is set several ways today, each with a recommendation: the subtitle (13 or 14.5; rec. 14), the small muted
+line (12.5/13/13.5/14; rec. 13), a row's name (15 or 16; rec. 15), caps in a sheet (upright or italic; rec. italic), the bar title (20
+or DESIGN.md's 22; rec. 20), the gallery's title card (rec. italic 900), the kicker's one setting, small buttons (rec. 15), numbers
+by slot (15/22/26), body 16, line heights in the reading roles, and the game table's long number. Once picked: DESIGN.md, the roles'
+values in globals.css, then plan step 8's slices (each a screenshot story). Also left from the plan: radius and control heights'
+lossless rename (step 1's second half) and their place in the ratchet. [M · design + code]
+- **Two latent bugs the rename found, left as they are until then:** the game table's long number never shrinks (`text-[11px]`
+  beside the square's `text-[12.5px]`, which always wins: src/new/show/game-page-parts.tsx 824, 826); ShowArt's fallback name is
+  always 30px, so five callers' 11, 14 or 15px never apply (src/new/ui/show-bar.tsx 51 and its callers).
+- **Noticed, not this step's:** `npm run lint` has one older error, react-hooks/purity in src/new/show/lineup-sheet.tsx 186 (an
+  impure call during render), and four warnings (unused ItemRow, `first`; two location.assign). For whoever next touches those files.
+
 ### Faces
 
 **600. Everyone gets a face by default, unique on their couch** (the user, 2026-12-20, M: "start assigning users random avatars

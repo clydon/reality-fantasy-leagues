@@ -218,6 +218,27 @@ sheet's list or a row is normal width, and a sentence is never set in caps. A pa
 
 **The 16px Field Rule.** On phones every text field is 16px, whatever its size class, so iOS never zooms on focus (global, unlayered in `globals.css`; never override it).
 
+### Named styles (the roles in code)
+Every role above is one class in `src/app/globals.css` (`@utility type-*`), carrying its whole look: size, weight, line height, case,
+width and its face through a variable (the named-styles step, 2026-12-20; docs/design-round/named-styles-inventory.md). New text
+uses a role, or a named size step (`text-badge` 11, `text-detail` 13, `text-body-small` 14, `text-row` 15, `text-body` 16) where no
+role fits; a hand-typed `text-[Npx]` in src/new fails the lint unless the file already had it (the style ratchet,
+scripts/design-system/style-baseline.json).
+
+| Layer | Role | Class |
+|---|---|---|
+| Broadcast (`--font-display`) | Page title on art · Sheet title · Bar title · Section head · Tab · Kicker · Name or tag · Number · Score | `type-title` · `type-sheet-title` · `type-bar-title` · `type-section` · `type-tab` · `type-kicker` · `type-caption` · `type-num` · `type-score` |
+| Reading (`--font-body`) | Card title · Subtitle · Row's name · The small line · Body · Group label · Button | `type-head` · `type-sub` · `type-row` · `type-small` · `type-body` · `type-label` · `type-button` |
+
+- **Change a layer's face:** one line, `--font-display` or `--font-body` in globals.css's `:root` (both `var(--font-archivo)`; lines
+  29 and 30 on 2026-12-20).
+- **Change one role** (the titles' face, the subtitles' size): its own line in its `@utility` (`font-family` in `type-title`, line
+  366; `font-size` in `type-sub`, line 426).
+- **A utility beside a role wins over it** (a role sets several properties, so it's emitted first): write a size beside a role only
+  where that place truly differs, and say why. The places that differ today are the scale's open decisions (PLAN-design-system.md
+  step 2).
+- The roles set no colour: a muted line takes its surface's muted colour beside it (`text-muted-foreground`, `text-plate-muted`).
+
 ## Layout
 
 The new design is a phone column: `.nd` is 390px wide (`--nd-col`), centred on a desktop with the Desktop Backdrop and a hairline either side (`--nd-edge`, from 760px). Fixed pieces (the tab bar, sheets, toasts, pushed pages) stay inside it with `.nd-fixed-x` (`--nd-inset`); `--nd-glass` (the ground at .95) sits under what floats over a scrolling page. Designed and checked at 390 by 844 first.

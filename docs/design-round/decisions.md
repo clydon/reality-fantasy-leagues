@@ -3872,3 +3872,28 @@ loop, the user's to overturn on lane 3's story:
 11. **Headlines are italic (the user, 2026-12-20):** "JORDAN WON", "UP TO 2ND", "YOUR SEASON", "NOBODY WENT HOME", "FINAL SCORES ARE
     IN", "LAST TIME ON" and the champion plate's title, like every other broadcast cap (DESIGN.md Typography, Headline). A name on a
     picture stays upright.
+
+## 2026-12-20 · Named styles: the roles in one file, the lossless rename, the ratchet
+
+The user asked whether a title's or subtitle's font could be changed in one place ("partly" was the honest answer) and approved the
+fix ("I'd take all your recs"). docs/design-round/named-styles-inventory.md has the roles, counts and decisions; the specimen of the
+open ones: https://claude.ai/artifact/Kumqh9wTSP2VmAkBUNtk4y.
+
+1. **A role is a class carrying its whole look**, its face through `--font-display` (the broadcast layer) or `--font-body` (the
+   reading layer). Sizes are literal in the role, not a step's variable, so a subtitle's size changes without moving every 13px text.
+   New roles: type-title, -sheet-title, -bar-title, -section, -tab, -sub, -row, -small, -body, -button; the existing ones gained the
+   family. No role sets a colour.
+2. **A utility beside a role wins over it** (Tailwind emits a multi-property utility first). That is the rule for a place that
+   differs; the places that differ today are the scale's decisions, the user's.
+3. **Nothing moved, by construction where possible:** today's dominant value is each role's value; a place that inherited a line
+   height keeps it with `leading-[inherit]`; Btn's callers whose size never applied lost it; a section head stays upright in a sheet
+   (the nested `.nd` rule) until the user decides.
+4. **The rename refuses to change a winner:** Tailwind sorts every hand-typed size before every named one, and the named ones by name
+   (badge, body, body-small, detail, row), so where two sizes meet on one element the rename could flip it. rename-tokens.js reads
+   every class expression and component pass-through and leaves such a line hand-typed (7 places, two of them latent bugs, listed).
+5. **The pixel check runs from a fresh world per side** (pixel-diff.js): a world shot twice in a row drifts (a watch session the
+   first run starts, a clock, a live bar's 64px), so each side is world down, up, every view. What still differs is the world's own
+   (faces resampled, a person's colour, a deadline set from the world's start, the watch clock), sorted by size of region and looked
+   at; one real change was found (Btn and text-sm) and fixed.
+6. **The ratchet is ESLint's own suppressions file** (style-baseline.json), not a custom counter: a file's count up fails, down fails
+   until pruned, a new file starts at zero.

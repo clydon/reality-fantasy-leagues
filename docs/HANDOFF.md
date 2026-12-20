@@ -722,8 +722,19 @@ me" and the reveal screen): 5 fail before (its loading frame among them), all pa
   titles wrap. decisions.md "Lane 3, part 2"; l3-shape.md "A part 2". tsc, eslint on the touched files, the unit files (137 of 138:
   the local database's round trip, as before), check-h2h.js, the walker's g and h, check-moves-run.js and check-reveal-wait.js (pace,
   airing, steps) pass. No long checks: nothing scores differently (the engine untouched; read-only views and words).
-  **First, next session: the main session's merges and the named-styles step (docs/PLAN-design-system.md), then L4, pools and
-  survival** (docs/PLAN-game-types.md "L4"; the session loop's hand-off carries L4's seed).
+  **Next: Faces (BACKLOG 600, the user's pick: Open Peeps), which hands on to L4, pools and survival** (docs/PLAN-game-types.md
+  "L4"; the session loop's hand-off carries the faces seed, the main session's change of 2026-12-20).
+  **Before that (done): the named-styles step** (2026-12-20, a1918f05 to the hand-off; docs/PLAN-design-system.md steps 1 and 3 for
+  text; docs/design-round/named-styles-inventory.md; decisions.md "Named styles"). Every text role is one `@utility type-*` in
+  globals.css carrying its whole look, its face through `--font-display` / `--font-body`; the shared components set titles,
+  subtitles, card titles, rows and buttons with them; 3,694 hand-typed sizes renamed to their steps (src/new 5,297 → 1,558), a
+  folder a commit; `npm run lint` fails on a new hand-typed size (the ratchet, scripts/design-system/style-baseline.json; after
+  taking sizes out, `npm run lint:styles-prune`). DESIGN.md Typography, "Named styles", says which line changes what. The pixel
+  check (scripts/dev-test/pixel-diff.js, each side from a fresh world) found one real change, Btn with text-sm, fixed. The scale's
+  twelve decisions wait on the user: BACKLOG 601, the specimen https://claude.ai/artifact/Kumqh9wTSP2VmAkBUNtk4y. tsc clean;
+  the unit tests 3,243 of 3,260 (the 17 that fail fail the same on 28913439: matchup sequences, the no-league-type rule, the local
+  database's round trip); lint clean but lineup-sheet.tsx's older purity error (BACKLOG 601); no long checks (nothing scores
+  differently).
   **Before that (done): L3, part 5, lane 3's last.**
   **Before that (done): L3, part 4.**
   **Before that (done): L3, part 3.**

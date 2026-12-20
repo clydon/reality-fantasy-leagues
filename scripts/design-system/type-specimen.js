@@ -32,7 +32,7 @@ const DECISIONS = [
     { id: "13", label: "Every subtitle 13px", css: ".type-sub{font-size:13px!important}" },
     { id: "14", label: "Every subtitle 14px", css: ".type-sub{font-size:14px!important}" },
   ] },
-  { id: "small", title: "The small muted line: 12.5, 13, 13.5 and 14px today", page: "tonight", scroll: "[data-game-card], [data-tonight-games]", options: [
+  { id: "small", title: "The small muted line: 12.5, 13, 13.5 and 14px today", page: "W1", options: [
     { id: "today", label: "Today: four sizes", css: "" },
     { id: "13", label: "One size: 13px", css: `${SMALL}{font-size:13px!important}` },
     { id: "14", label: "One size: 14px", css: `${SMALL}{font-size:14px!important}` },
@@ -42,7 +42,7 @@ const DECISIONS = [
     { id: "15", label: "Every row's name 15px", css: `${ROWNAME}{font-size:15px!important}` },
     { id: "16", label: "Every row's name 16px", css: `${ROWNAME}{font-size:16px!important}` },
   ] },
-  { id: "sheet", title: "Caps in a sheet: upright (today) or italic like the page's", page: "W1", tap: "[data-game-menu-open]", options: [
+  { id: "sheet", title: "Caps in a sheet: upright (today) or italic like the page's", page: "W1", tap: "[data-game-rules]", options: [
     { id: "today", label: "Today: a sheet's title and heads upright 800", css: "" },
     { id: "italic", label: "Italic 900, as on a page", css: "[role=dialog] .type-sheet-title,[role=dialog] h2.type-section,[role=dialog] h2.type-caption{font-style:italic!important;font-weight:900!important}" },
   ] },

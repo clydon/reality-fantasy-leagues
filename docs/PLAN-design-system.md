@@ -1,7 +1,12 @@
 # Design system: one place for every style, parts Claude can find, a structure that holds
 
-**Status (2026-12-07):** a plan, approved to write by the user; not started past its proof (step 0, committed on branch
-`design-system-proof`; the user isn't working on it next). Each step below is its own session-sized piece with its own commit; nothing here is a rewrite.
+**Status (2026-12-20):** steps 1 (text sizes) and 3 (the text-size ratchet) done on `redesign`, with named roles (the user approved
+the named-styles step 2026-12-20: "I'd take all your recs"; docs/design-round/named-styles-inventory.md): every text role is one
+class in globals.css carrying its whole look and its face through `--font-display` / `--font-body`; the shared components set their
+titles, subtitles, card titles, rows and buttons with them; 3,694 hand-typed sizes renamed to their steps (5,297 → 1,558 in src/new),
+pixel-identical; a new hand-typed size fails the lint. Step 2 (the scale) waits on the user with its specimen. Radius and control
+heights (the rest of step 1) and steps 4 to 10 are still to do. Each step below is its own session-sized piece with its own commit;
+nothing here is a rewrite.
 
 ## Why (the user, 2026-12-07)
 
@@ -89,6 +94,11 @@ dominate (radius 2/3/4/6 px; the 40/44/52 px control heights), and the same rena
   Plus `tsc`, `eslint`, `npm test`.
 - **User sees:** nothing on screen; a short note with the counts moved.
 - **Size:** one session (type), one more (radius and heights). In slices by folder, each its own commit.
+- **Done for type (2026-12-20):** `scripts/design-system/rename-tokens.js` (dry run by default; it also finds every element where
+  two sizes meet and the rename would change which wins, since Tailwind emits every hand-typed size before every named one and the
+  named ones by name: those stay hand-typed, 7 places, listed in the inventory). The shared components moved onto named roles first
+  (the roles: DESIGN.md, Typography, "Named styles"). Checked with `scripts/dev-test/pixel-diff.js` on the game-types and
+  redesign-map worlds' frames, before and after. Radius and heights not started.
 
 ### 2. Name the rest of the scale (a decision for the user, no code yet)
 
@@ -107,6 +117,10 @@ truly one-off (a chart's geometry).
 
 - **Check:** the gate (`npm run lint`) on the branch; a deliberate violation in a scratch file fails it.
 - **Size:** one session. **User sees:** nothing.
+- **Done for text sizes (2026-12-20):** the rule is `design-system/no-hand-typed-size` (`scripts/design-system/eslint-plugin.mjs`,
+  naming the step or role to use); the baseline is ESLint's own suppressions file, `scripts/design-system/style-baseline.json`, read
+  by `npm run lint`. A file's count rising fails; a count going down fails too until `npm run lint:styles-prune` lowers the baseline
+  (commit it with the change), so it only ever goes down. Radii, heights, spacing and colours are still to add.
 
 ### 4. Post-change requirements (the user's idea) and their check
 
