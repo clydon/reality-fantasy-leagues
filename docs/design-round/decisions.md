@@ -3373,3 +3373,21 @@ From [l1-views-shape.md](l1-views-shape.md) §3 to §6; decided in the session l
 - A held Pick'em's list is "Who's in", you first; "Standings" only once places can show.
 - The 1st-half question's "Settling" on the redesign world is the fixture's (no play log), left: BACKLOG 590's part 12 note.
 - Left: BACKLOG 590's part 12 note. Rests on: the three check docs; the story https://claude.ai/artifact/6f48kzEehsn1THYrQTEfRx.
+
+## 2026-12-20 · Lane 6 (sports), part 13: a categories game at a glance
+- Decided by: part 12's leftovers, S4's glances shaped at 390 (l6-p13-s4-glance-shape.md) on the explorer's runtime on the real routes
+  (sports-cats-world.js, its show now linked to its league), one check (Impeccable 28/40, PFD 79/100, a cold read with 22 misses:
+  l6-p13-critique.md, -pfd-eval.md, -cold-read.md) and one batch. The type pass still waits on the merge.
+- A categories game's glance speaks categories, never points: head to head "2nd · beat Cy · took 8 of 9" ("lost to Ann · took 3 of
+  9", "beat the middle · took 7 of 9"); "took" so a count after "lost to" is yours; a fact keeps to 38 characters beside its chip, so
+  "categories" is the page's word. The chip is the place, as every lead's (the catalog's "5 of 9" would be set big as a score). A
+  watcher's: "Ann leads · 21 categories won, 15 lost". Roto: "3rd · 4 roto points behind Cy" (modules.ts unit "roto").
+- The results read scores head to head by records (a categories game has no points) and carries `cats` (results.ts catsOf: your
+  latest week, everyone's record); a playoff champion is the winner. Cards format 8.
+- The page: the plate over the categories card says the verdict alone ("Beat Cy"), the card the count ("You took 8 of 9 against Cy");
+  a categories record keeps its ties everywhere ("21–15–0"), none before anything's played; roto's head in roto points; a leader's
+  head says by how much ("4 ahead of Cy"); "First game" for every sport; "the others' middle"; no empty lineup rows; a sport's
+  lineup move "Set your lineup" (a show's "episode 1" and its empty count left the row, so its lock isn't cut).
+- The bell's week result for a season-long sports game (S3's and S4's) is designed ("Week 4 · Beat Cy · took 8 of 9"), not built.
+- Left for the user (a named choice): a held glance against its page (Ann's row "Score hidden", her page her standing through her mark).
+- Left: BACKLOG 590's part 13 note. Rests on: the four round docs; the story https://claude.ai/artifact/8WnHL4fZ3QTSS5k6UtRfDS.

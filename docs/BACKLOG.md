@@ -2389,6 +2389,21 @@ so the tally fix is unit-tested, not shot; "Pick 3 more" unshot (the before phas
 half?") stays "Settling" on the redesign world because its fake finals carry no play log (a part is scored from plays; real ESPN finals
 have them: a final kept without plays would stay "Settling" for good, worth a fallback to the period scores, an engine read: the long
 checks then); (f); then S5 (squares), S6 to S9.
+**Part 13 (2026-12-20, 4df9ff2a to the hand-off):** S4's glance views: Home's Games sheet row and sports row and the league's Games tab
+say a categories game in categories ("2nd · beat Cy · took 8 of 9"; roto "3rd · 4 roto points behind Cy"; game-glance.ts catsWords,
+results.ts catsOf, cards format 8); the page before anything's played; part 12's S4 leftovers (the plate's verdict alone, ties kept,
+roto points, "First game", the others' middle, Everyone's row in stats); sports-cats-world.js links its show to its league (--link,
+--shown, --events, --out); one check (28/40, 79/100, 22 misses) and its batch. Left, in order: **the type pass** (still waiting on the
+merge); **the user's call**: a held glance against its page (roto Ann: row "Score hidden", page "1st of 3 · 23 roto points" through
+her mark, "Reveal G 4"; recommended: the glance says the standing through the mark); **the bell's week result for a season-long sports
+game** (S3 and S4: designed "Week 4 · Beat Cy · took 8 of 9", held "Week 4's result is ready"; needs a push at a week's last final in
+the hourly job: game-pushes.ts tells only games of picks); S4's end and archived (the bench world's game reads a week past its last
+game, so unreached: unit-tested); a live week's categories (the catalog's "Winning 5 of 9"); the check's leftovers (l6-p13-*.md):
+"G 5" beside "Week 9" (the bench world's week word "Game"; real seasons say Week), Ann's ten lineup rows over the card (R2), the
+lineup's letter tiles without names, "Show all" on one row, "Nothing of yours on this week" on Home while a team plays (the strip's),
+How it plays' "contestant", the plate's caps sentence (the type pass); then **S5 (squares)**: the engine has SquaresLogic and the take
+route (api/leagues/[id]/squares) but no game-view field, page, move UI or glance; the explorer has no squares adapter (make one on the
+redesign world's football week through Start a game's matchup route, or add a bench adapter); then S6 to S9.
 
 **558. ✅ Built 2026-12-19 (the redesign lane, session 9: docs/design-round/join-shape.md, join-cold-read.md; JoinStart in join-game.tsx, in place on the game's page, Undo whole). A show game's join sheet, redone** (piece 3's verdict, the main session's catch, 2026-12-19). Joining a show game from Games
 opens src/new/couch/join-game.tsx's sheet on top of Games (a sheet on a sheet loses the way back), a sentence on each choice and a

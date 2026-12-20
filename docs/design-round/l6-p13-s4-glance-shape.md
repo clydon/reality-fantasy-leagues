@@ -17,14 +17,15 @@ row said nothing (the results read scored head to head by points, all 0, so "not
 - **R1:** one line in the glance grammar every game speaks: the place first, then one fact ("2nd · …").
 - **R2:** the fact is the last week played, in categories, with whom: what the person last felt (A: the season record is the page's).
 - **R3:** at most one number pair: "8 of 9", never "8–1" (part 12's cold read took it for a score).
-- **R4:** the unit always said: "categories", "roto points".
+- **R4:** the unit said where there's room: roto points always; "categories" on the page (a glance row keeps to 38 characters).
 - **R5:** held says neither a place nor a week (a begun game you hold: "Score hidden").
 
 ## The design (Impeccable shape)
 
-- **Head to head by categories:** line "2nd · beat Cy · took 8 of 9" (after the check: "took", so a count after "lost to" is yours); "lost to Cy, 2 of 9 categories"; "tied Cy, 4 of 9 each";
-  "beat the others' middle, 7 of 9 categories". Chip: the place ("2nd"), as every lead's, so Home's Games sheet sets it big beside
-  the fact "Beat Cy, 8 of 9 categories" (the catalog's chip "5 of 9" read as a score set big). Watcher: "Ann leads · 21 categories
+- **Head to head by categories** (as built after the check's batch): line "2nd · beat Cy · took 8 of 9"; "lost to Ann · took 3 of 9"
+  ("took": after "lost to" a bare count read as the losses); "tied Cy · took 4 of 9"; "beat the middle · took 7 of 9". A fact fits
+  beside its chip at 390 (38 characters), so the unit "categories" is the page's to say. Chip: the place ("2nd"), as every lead's, so
+  Home's Games sheet sets it big beside "Beat Cy · took 8 of 9" (the catalog's chip "5 of 9" would read as a score set big). Watcher: "Ann leads · 21 categories
   won, 15 lost". By matchups: "Ann leads · 3 wins, 1 loss". The end: the composer's end grammar, your record its fact beside an
   outright win ("You won · 20 categories won, 15 lost, 1 tied"); with playoffs the champion wins.
 - **Roto:** the composer's place and gap in roto points: "3rd · 4 roto points behind Cy"; watcher "Ann leads · 1 roto point ahead
