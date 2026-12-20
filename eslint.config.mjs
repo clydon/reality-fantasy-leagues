@@ -1,6 +1,7 @@
 import { defineConfig, globalIgnores } from "eslint/config";
 import nextVitals from "eslint-config-next/core-web-vitals";
 import nextTs from "eslint-config-next/typescript";
+import designSystem from "./scripts/design-system/eslint-plugin.mjs";
 
 const eslintConfig = defineConfig([
   ...nextVitals,
@@ -16,6 +17,13 @@ const eslintConfig = defineConfig([
     // the Next.js app bundle -- same category as the above, not this app's TS/ESM code.
     "db/**",
   ]),
+  // The style ratchet (docs/PLAN-design-system.md, step 3): no new hand-typed text size in src/new. Today's count per file is the
+  // baseline in scripts/design-system/style-baseline.json (`npm run lint` reads it); a file's count may only go down.
+  {
+    files: ["src/new/**/*.{ts,tsx}"],
+    plugins: { "design-system": designSystem },
+    rules: { "design-system/no-hand-typed-size": "error" },
+  },
 ]);
 
 export default eslintConfig;
