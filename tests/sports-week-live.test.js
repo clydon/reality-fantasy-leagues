@@ -109,3 +109,8 @@ test("starters kept secret till the lock: each of theirs shows at his own kickof
   // Before any of theirs has kicked off: nothing of theirs.
   assert.equal(lockedMatchup(view, "a", { episode: 10, opponent: "b" }, Date.parse("2026-12-20T12:00:00Z")), null);
 });
+
+test("a game of yours begun but still held for you is hidden, not on now (lane 6 part 9's check)", () => {
+  const w = thisWeek(game({ cast: [{ id: "z", name: "Broncos D/ST" }], weekLive: { episode: 10, you: 30, them: 12, players: players({ state: "held", at: null, points: null }) } }), ctx);
+  assert.equal(w.state, "You've clinched it · up 18.0 · Broncos D/ST hidden");
+});

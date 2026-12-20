@@ -85,23 +85,35 @@ export function liveWords(g: GameView, live: NonNullable<GameView["weekLive"]>, 
   const lead = live.you - (live.them ?? 0);
   const mine = g.lineup?.episode === live.episode ? g.lineup.starters : [];
   const stateOf = (id: string) => live.players[id]?.state ?? "";
-  const on = mine.filter((id) => stateOf(id) === "live" || stateOf(id) === "held");
-  const toCome = mine.filter((id) => stateOf(id) === "pre").length;
-  const left = on.length + toCome;
+  // A game begun but still held for you (kicked off after you showed the week) isn't "on now": it's said as hidden (the part 9 check).
+  const on = mine.filter((id) => stateOf(id) === "live");
+  const held = mine.filter((id) => stateOf(id) === "held");
+  const comers = mine.filter((id) => stateOf(id) === "pre");
+  const toCome = comers.length;
+  const left = on.length + toCome + held.length;
   const theirs = Object.entries(live.players).filter(([id]) => !mine.includes(id));
   const theirsLeft = theirs.filter(([, p]) => ["pre", "live", "held"].includes(p.state)).length + (live.theirsHidden ?? 0);
+  // Theirs still to kick off (a man of theirs playing is in the score already).
+  const theirsToCome = theirs.filter(([, p]) => p.state === "pre").length + (live.theirsHidden ?? 0);
   const d1 = (x: number) => x.toFixed(1).replace("-", "−");
   const who = themName ?? "They";
   const lead1 = Math.abs(lead) < 0.05 ? "Level" : lead > 0 ? `You lead by ${d1(lead)}` : `${who} ${who === "You" ? "lead" : "leads"} by ${d1(-lead)}`;
-  const surname = (id: string) => (g.cast.find((x) => x.id === id)?.name ?? "").split(" ").slice(1).join(" ") || "1 of yours";
-  const onWords = on.length === 1 ? `${surname(on[0])} on now` : on.length ? `${on.length} of yours on now` : null;
-  const comeWords = toCome ? `${toCome} of yours to come` : null;
+  const surname = (id: string) => {
+    const name = g.cast.find((x) => x.id === id)?.name ?? "";
+    return /D\/ST$/.test(name) ? name.split(" ").slice(-2).join(" ") : name.split(" ").slice(1).join(" ") || "1 of yours";
+  };
+  // Several on and several to come in one part ("6 of yours on now, 2 to come": the part 9 check's long line).
+  const both = on.length > 1 && comers.length > 1;
+  const onWords = on.length === 1 ? `${surname(on[0])} on now` : on.length ? `${on.length} of yours on now${both ? `, ${comers.length} to come` : ""}` : null;
+  // One to come by name, as one on now (the part 9 cold read: "1 of yours to come" never said Jacobs).
+  const comeWords = [both ? null : toCome === 1 ? `${surname(comers[0])} to come` : toCome ? `${toCome} of yours to come` : null, held.length === 1 ? `${surname(held[0])} hidden` : held.length ? `${held.length} of yours hidden` : null].filter(Boolean).join(" · ") || null;
   if (!left && !theirsLeft) return `${lead > 0 ? `You're up ${d1(live.you)} to ${d1(live.them ?? 0)}` : lead < 0 ? `You're down ${d1(live.you)} to ${d1(live.them ?? 0)}` : lead1} · final once the box scores are in`;
   if (themName && !theirsLeft && lead > 10 * left) return ["You've clinched it", `up ${d1(lead)}`, onWords, comeWords].filter(Boolean).join(" · ");
   if (themName && !theirsLeft && lead <= 0) return [lead1, `you need ${d1(-lead + 0.1)} more`, onWords, comeWords].filter(Boolean).join(" · ");
   if (themName && !left && theirsLeft && lead < 0 && -lead > 10 * theirsLeft) return `${who} ${who === "You" ? "have" : "has"} clinched it · down ${d1(-lead)} · you're all played`;
   if (themName && !left && theirsLeft) return [lead1, "you're all played", lead > 0 ? `${who} ${who === "You" ? "need" : "needs"} ${d1(lead + 0.1)} more` : null].filter(Boolean).join(" · ");
-  return [lead1, onWords, comeWords, themName && !theirsLeft ? `${themName}'s all played` : null].filter(Boolean).join(" · ");
+  // Theirs still to play, said too (the cold read: "You lead by 93.2" said nothing of Forgetter's six to come).
+  return [lead1, onWords, comeWords, themName && !theirsLeft ? `${themName}'s all played` : themName && theirsToCome ? `${themName} has ${theirsToCome} to come` : null].filter(Boolean).join(" · ");
 }
 
 export function scoreWords(a: number, b: number | null): string {
