@@ -64,7 +64,15 @@
 // (2026-12-11, the user: level on points, whose best castaway finished highest) moved 2 reads, outlast-reverse at mark 4 as nobody
 // and as bo: cy and ann level on 35, cy's best (13, out earliest) now ahead of ann's, where they were in the order they joined. Each
 // row's `best` is left out of the reads (bare): no total moves. Proven by hand in tests/classic-live-scoring.test.js; `--diff
-// --ref=511f72e5` lists them:
+// --ref=511f72e5` lists them. Release 1's test pass (2026-12-20, docs/design-round/release1-tests.md) recorded two reads the
+// redesign's lanes moved on purpose; no total, place, points or series moves in either. Head to head's schedule (lane 2 part 1,
+// b8635515: MatchupLogic.view's, each regular-season week's opponent, a bye or the median, and once played both sides' points and
+// the result, from the viewer's copy) moved 216 reads, the 12 week shapes played head to head at every mark as nobody and as bo:
+// week.views[].schedule, null before. Proven by hand in tests/matchups.test.js ("your schedule"); `--diff --ref=b8635515~1` lists
+// them. A pool's streak counting nights, not picks (lane 4 part 2, 702bf05a: Seq.poolNight, the main session's call) moved 38 reads
+// of pool-second, pool-second-counts and pool-total: the run and the best run (rows' currentStreak and longestStreak, the week's
+// rows' streak) one less from the night two picks were right. Proven by hand in tests/sequence-week.test.js and
+// tests/pool-parts.test.js; `--diff --ref=702bf05a~1` lists them:
 //   node tests/fixtures/scoring-shapes.js --write [--ref=<git ref>]      the record, from this tree's engine (or the ref's)
 //   node tests/fixtures/scoring-shapes.js --print <shape> <seat|-> <mark|-|all> [--ref=<git ref>]   one read, in full
 //   node tests/fixtures/scoring-shapes.js --diff [<shape>] [--ref=d5222e68]   where this tree's reads part from the ref's (the
@@ -1045,13 +1053,17 @@ function gameView(root = path.join(__dirname, "..", "..")) {
   builtOn(jiti(path.join(root, "src/lib/game/game-spec/index.js")));
   return jiti(path.join(root, "src/lib/game/game-view.ts"));
 }
-/** A git ref's engine (its src/lib/game, exported into a temp folder): { ...engine, done() } to take the folder out. */
+/** A git ref's engine (its src/lib/game, exported into a temp folder): { ...engine, done() } to take the folder out. With its
+ *  src/lib/sports where the ref has one: game-view.ts reads a sport's categories and squares views from there (Lane 6 part 12 on). */
 function engineAt(ref) {
   const os = require("os");
   const { execFileSync } = require("child_process");
+  const cwd = path.join(__dirname, "..", "..");
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "rfl-shapes-"));
   const tar = path.join(dir, "game.tar");
-  fs.writeFileSync(tar, execFileSync("git", ["archive", "--format=tar", ref, "src/lib/game"], { cwd: path.join(__dirname, "..", ".."), maxBuffer: 1 << 28 }));
+  const has = (p) => { try { execFileSync("git", ["cat-file", "-e", `${ref}:${p}`], { cwd, stdio: "ignore" }); return true; } catch { return false; } };
+  const paths = ["src/lib/game", "src/lib/sports"].filter((p) => p === "src/lib/game" || has(p));
+  fs.writeFileSync(tar, execFileSync("git", ["archive", "--format=tar", ref, ...paths], { cwd, maxBuffer: 1 << 28 }));
   execFileSync("tar", ["-xf", "game.tar"], { cwd: dir });
   return { ...engine(dir), done: () => fs.rmSync(dir, { recursive: true, force: true }) };
 }
