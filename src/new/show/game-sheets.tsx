@@ -6,7 +6,9 @@ import { epName } from "@/lib/game/show-words";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import dynamic from "next/dynamic";
 import { Bot, Check, RotateCcw, ShieldCheck, X } from "lucide-react";
-import { useEpisodeBingo, useEpisodeCalls, useGameQuestions, useRoster, useSeasonStats, type GameView, type QuestionFace, type TableRow } from "../data";
+import { moves as write, useAfterSave, useEpisodeBingo, useEpisodeCalls, useGameQuestions, useRoster, useSeasonStats, type GameView, type QuestionFace, type TableRow } from "../data";
+import { Btn } from "../ui/parts";
+import { toast } from "../ui/toast";
 import { NavLink } from "../nav";
 import { paths } from "../routes";
 import type { ShowData } from "../screens/show-space";
@@ -365,8 +367,12 @@ function CastLevel({ show, seasonId, g, d, sheet, go, onLens, onWeek, onFlag }: 
   const firsts = all.filter((x) => same(x.first, name));
   const c = all.find((x) => same(x.name, name)) ?? (firsts.length === 1 ? firsts[0] : null);
   const through = stats.data?.through ?? g?.through ?? 0;
+  // A pool's castaway sheet ends on the move (piece 6, BACKLOG 575.2): "Pick Danny for Ep 6" while your pick is open and they're yours
+  // to pick; not when they already are.
+  const pickId = g && face ? face.id : null;
+  const canPick = !!(g && pickId && g.page.main === "ladder" && g.pick?.open && g.pick.available.includes(pickId) && g.pick.pick !== pickId);
   return (
-    <Sheet {...sheet} open={sheet.open && !!name} title={c?.name ?? name} subtitle={through ? `${show.header?.show.name ?? ""} · up to ${epName(show.words, through, "short")}` : (show.header?.show.name ?? undefined)}>
+    <Sheet {...sheet} open={sheet.open && !!name} foot={canPick ? <PickFoot show={show} g={g!} id={pickId!} /> : undefined} title={c?.name ?? name} subtitle={through ? `${show.header?.show.name ?? ""} · up to ${epName(show.words, through, "short")}` : (show.header?.show.name ?? undefined)}>
       {!stats.data ? (
         <Waiting />
       ) : c ? (
@@ -786,6 +792,38 @@ const Caption = ({ children, right }: { children: ReactNode; right?: ReactNode }
 );
 
 /** A castaway's row in a block: their face and name open them in this game. */
+/** The castaway sheet's foot in a pool: the pick in one tap, saved at once, the toast's Undo putting back what was there (dock.tsx
+ *  pickNow's words). */
+function PickFoot({ show, g, id }: { show: ShowData; g: GameView; id: string }) {
+  const after = useAfterSave();
+  const [saving, setSaving] = useState(false);
+  const p = g.pick!;
+  const name = (cid: string) => castName(faceIn(g, cid), g);
+  const ep = epName(show.words, p.episode, "short");
+  const was = p.picks[0] ?? p.pick ?? null;
+  const save = async () => {
+    if (saving) return;
+    setSaving(true);
+    try {
+      await write.pick(g.leagueId, p.epId, g.playerId, id);
+      await after();
+      toast(`${name(id)}'s your ${ep} pick`, {
+        label: was ? `Back to ${name(was)}` : "Take it back",
+        undo: () => void (was ? write.pick(g.leagueId, p.epId, g.playerId, was) : write.unpick(g.leagueId, p.epId, g.playerId)).then(after, (e) => toast.quiet(`Not undone: ${(e as Error).message}`)),
+      });
+    } catch (e) {
+      toast.quiet(`Not saved: ${(e as Error).message}`);
+    } finally {
+      setSaving(false);
+    }
+  };
+  return (
+    <Btn tone="must" wide data-cast-pick={id} disabled={saving} onClick={save}>
+      {saving ? "Saving…" : `Pick ${name(id)} for ${ep}`}
+    </Btn>
+  );
+}
+
 function CastRow({ g, id, line, end, dim, go, at }: { g: GameView; id: string; line?: ReactNode; end?: ReactNode; dim?: boolean; go: Drill; at?: { episode: number; holder: string } }) {
   const c = faceIn(g, id);
   return (

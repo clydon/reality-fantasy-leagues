@@ -196,7 +196,7 @@ export function LeaguePage(p: LeagueProps) {
         {on === "board" && drafting && <DraftBoardTab d={drafting} onCast={(name) => p.drill.open({ kind: "cast", name, lens: null })} />}
         {on === "mine" && !drafting && (final ? <FinalTab show={show} wg={wg} gl={gl} drill={p.drill} again={wg.to !== null && !archived && !p.watcher ? <AgainRow show={show} g={wg} /> : null} recap={oneEp ? <RecapLine {...p} gl={gl} second={tabs[1]?.key ?? "scores"} onTab={setTab} /> : null} standings={endCard ? <StandingsTab {...p} gl={gl} atEnd /> : null} /> : p.watcher ? <JoinTab {...p} gl={gl} faces={!before} /> : <MineTab {...p} gl={gl} second={tabs[1]?.key ?? "standings"} onTab={setTab} />)}
         {/* At a stage's draft its own episodes haven't started: Scores is the stage just played. */}
-        {(on === "scores" || on === "picks" || on === "answers") && (counted && !wg.plays.episodes.length ? <ResultsTab {...p} wg={p.stageDone[p.stageDone.length - 1]} gl={glanceOf(p.stageDone[p.stageDone.length - 1], { next: null })} kind={on} /> : <ResultsTab {...p} gl={gl} kind={on} />)}
+        {(on === "scores" || on === "picks" || on === "answers") && (counted && !wg.plays.episodes.length ? <ResultsTab {...p} wg={p.stageDone[p.stageDone.length - 1]} gl={glanceOf(p.stageDone[p.stageDone.length - 1], { next: null })} kind={on} /> : <ResultsTab {...p} gl={gl} kind={on} onMine={() => setTab("mine")} />)}
         {on === "matchup" && <MatchupTab {...p} gl={gl} />}
         {on === "couch" && <CouchTab {...p} gl={gl} />}
         {on === "standings" && (before ? <WhoIsInTab show={show} wg={wg} onPerson={(id) => p.drill.open({ kind: "you-them", playerId: id })} /> : p.g.plays.kind === "staged" ? <StagedStandings show={show} g={p.g} drill={p.drill} /> : <StandingsTab {...p} gl={gl} />)}
@@ -1371,7 +1371,7 @@ function RecapLine({ show, wg, gl, news, second, onTab }: LeagueProps & { gl: Gl
 
 // ---------- everyone's results ----------
 
-function EpHead({ show, ep, eps, onStep, title, chip, merge = false }: { show: ShowData; ep: number; eps: number[]; onStep: (n: number) => void; title?: string; chip?: string | null; /** The first episode after the merge (lane 3, §F). */ merge?: boolean }) {
+function EpHead({ show, ep, eps, onStep, title, chip, merge = false, lock = null }: { show: ShowData; ep: number; eps: number[]; onStep: (n: number) => void; title?: string; chip?: string | null; /** The first episode after the merge (lane 3, §F). */ merge?: boolean; /** An episode not played yet: when it locks, where Final sits. */ lock?: string | null }) {
   const at = eps.indexOf(ep);
   const early = show.episodes?.episodes.find((e) => e.number === ep)?.stage === "early";
   return (
@@ -1387,7 +1387,7 @@ function EpHead({ show, ep, eps, onStep, title, chip, merge = false }: { show: S
       {chip && <span data-ep-twist className="type-num inline-flex h-[24px] min-w-0 items-center truncate whitespace-nowrap rounded-[4px] bg-secondary px-[7px] text-num-row font-black">{chip}</span>}
       {/* The season's turn, a quiet tag on its episode (lane 3, l3-shape.md §F), in the tag style of "Double points". */}
       {merge && <span data-ep-merge className="ml-auto inline-grid h-[22px] flex-none place-items-center whitespace-nowrap rounded-[3px] bg-secondary px-1.5 text-detail font-semibold text-foreground">Merge</span>}
-      <span className={`type-caption ${merge ? "" : "ml-auto "}inline-flex h-[22px] flex-none items-center rounded-[4px] px-2 text-[12px] tracking-[0.04em] ${early ? "text-muted-foreground shadow-[inset_0_0_0_1.5px_var(--edge)]" : "bg-secondary text-foreground"}`}>{early ? "Early" : "Final"}</span>
+      {lock != null ? <span data-ep-lock className="ml-auto flex-none text-detail text-muted-foreground">{lock}</span> : <span className={`type-caption ${merge ? "" : "ml-auto "}inline-flex h-[22px] flex-none items-center rounded-[4px] px-2 text-[12px] tracking-[0.04em] ${early ? "text-muted-foreground shadow-[inset_0_0_0_1.5px_var(--edge)]" : "bg-secondary text-foreground"}`}>{early ? "Early" : "Final"}</span>}
     </div>
   );
 }
@@ -1410,9 +1410,12 @@ function Awards({ list }: { list: { tag: string; tone: string; text: string }[] 
   );
 }
 
-function ResultsTab(p: LeagueProps & { gl: GlanceM; kind: "scores" | "picks" | "answers" }) {
+function ResultsTab(p: LeagueProps & { gl: GlanceM; kind: "scores" | "picks" | "answers"; /** Your own "Not yet" on the next episode's page opens My pick. */ onMine?: () => void }) {
   const { show, wg, gl } = p;
-  const eps = wg.plays.episodes;
+  // A pool's Picks steps one past the last result: the next episode, its own page (piece 6 shape §4, BACKLOG 575.2): who has picked,
+  // sealed until it locks.
+  const ahead = p.kind === "picks" && wg.plays.next && !wg.plays.episodes.includes(wg.plays.next.episode) ? wg.plays.next.episode : null;
+  const eps = ahead != null ? [...wg.plays.episodes, ahead] : wg.plays.episodes;
   const [ep, setEp] = useState(gl.through);
   const tp = p.kind === "scores" ? p.twist?.played.find((x) => x.episode === ep && x.twist) : null;
   const chip = tp ? `${tp.name ?? "A twist"} · ${tp.by ? `${tp.by.name}'s twist` : "nobody chose"}` : null;
@@ -1425,8 +1428,8 @@ function ResultsTab(p: LeagueProps & { gl: GlanceM; kind: "scores" | "picks" | "
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
       <section data-results={p.kind} className="rounded-[4px] bg-card p-3.5">
-        <EpHead show={show} ep={ep} eps={eps} onStep={setEp} title={p.kind === "picks" ? `${epName(show.words, ep, "short")}: who picked whom` : p.kind === "answers" ? `${epName(show.words, ep, "short")}: ${wg.page.facts.bank != null ? "answers and stakes" : "who said what"}` : undefined} chip={chip} merge={wg.merge === ep} />
-        {p.kind === "picks" ? <PickedBody {...p} ep={ep} /> : p.kind === "answers" ? <SaidBody {...p} ep={ep} /> : outlastOf(wg) ? <OutlastNight show={show} wg={wg} gl={gl} ep={ep} drill={p.drill} /> : gl.main === "card" && show.header ? <BingoNight key={ep} target={{ seasonId: show.header.seasonId, couchId: show.couch?.id ?? null, episode: ep, label: wg.name, solo: !show.couch }} nameOf={(uid, n) => { const r = wg.table.find((x) => x.userId === uid); return r ? r.name.split(" ")[0] : n; }} /> : <BoxBody {...p} ep={ep} />}
+        <EpHead show={show} ep={ep} eps={eps} onStep={setEp} lock={ep === ahead ? lockWords(p) || "Not locked yet" : null} title={ep === ahead ? epName(show.words, ep, "short") : p.kind === "picks" ? `${epName(show.words, ep, "short")}: who picked whom` : p.kind === "answers" ? `${epName(show.words, ep, "short")}: ${wg.page.facts.bank != null ? "answers and stakes" : "who said what"}` : undefined} chip={chip} merge={wg.merge === ep} />
+        {ep === ahead ? <NextPicks {...p} ep={ep} onMine={p.onMine} /> : p.kind === "picks" ? <PickedBody {...p} ep={ep} /> : p.kind === "answers" ? <SaidBody {...p} ep={ep} /> : outlastOf(wg) ? <OutlastNight show={show} wg={wg} gl={gl} ep={ep} drill={p.drill} /> : gl.main === "card" && show.header ? <BingoNight key={ep} target={{ seasonId: show.header.seasonId, couchId: show.couch?.id ?? null, episode: ep, label: wg.name, solo: !show.couch }} nameOf={(uid, n) => { const r = wg.table.find((x) => x.userId === uid); return r ? r.name.split(" ")[0] : n; }} /> : <BoxBody {...p} ep={ep} />}
       </section>
     </div>
   );
@@ -1626,6 +1629,38 @@ function PickedBody({ show, wg, gl, drill, ep, compact = false }: PlaysProps) {
         </p>
       )}
     </>
+  );
+}
+
+/** The next episode's own page in a pool's Picks (piece 6 shape §4): who has picked, in the ladder's order, sealed until it locks. Your
+ *  own "Not yet" is a door to My pick (no yellow: the tab's dot carries it). */
+function NextPicks({ wg, gl, ep, onMine }: PlaysProps & { onMine?: () => void }) {
+  const set = wg.plays.next?.set ?? {};
+  const rows = [...gl.field].sort((a, b) => a.place - b.place);
+  return (
+    <div data-next-picks={ep} className="nd-nudge-in-r">
+      <p className="mb-1 text-detail text-muted-foreground">Picks show when it locks</p>
+      {rows.map((q) => {
+        const picked = !!set[q.playerId];
+        const body = (
+          <>
+            <PersonTile id={q.userId ?? q.playerId} name={q.name} size={34} you={q.you} bot={q.bot} />
+            <b className="min-w-0 truncate text-body">{q.you ? "You" : q.first}</b>
+            <span className={`ml-auto text-body-small ${picked ? "font-semibold text-foreground" : "text-muted-foreground"}`}>{picked ? "Picked" : "Not yet"}</span>
+          </>
+        );
+        return q.you && !picked && onMine ? (
+          <button key={q.playerId} type="button" data-next-pick="you" onClick={onMine} className="nd-press flex min-h-14 w-full items-center gap-2.5 border-t border-border text-left shadow-[inset_0_2px_0_var(--foreground)]">
+            {body}
+            <ChevronRight className="size-4 flex-none text-muted-foreground" aria-hidden />
+          </button>
+        ) : (
+          <div key={q.playerId} data-next-pick={q.you ? "you" : q.first} className={`flex min-h-14 items-center gap-2.5 border-t border-border ${q.you ? "shadow-[inset_0_2px_0_var(--foreground)]" : ""}`}>
+            {body}
+          </div>
+        );
+      })}
+    </div>
   );
 }
 

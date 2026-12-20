@@ -16,6 +16,9 @@
 // points on Ep 6 and two couch teams); lane 3 adds W14 Race to 50 (a race with a bounty), W14b Secret Roles (one Traitor, the top
 // scorer's twist), W17 Guillotine (the bottom seat cut every two episodes) and W18 The Market (an auction that trades, ranked by
 // worth). Off by default, so the other frames keep the witnesses they were taken with.
+// --pools (lane 4, its tier-2 witnesses; off by default so other lanes' frames and check-moves-run's three due moves keep theirs): W6
+// Pick Two (Weekly Picks, two a night, the first and the finale double) and W7 Nine Lives (a pool on 3 lives, a mulligan, a buyback,
+// a second pick), every state but the draft; picks written by hand (handPicks).
 // --held: alex one episode short of the latest results (the bell, the push and Home must say only "Episode N results are ready").
 // Real pictures (the user, 2026-12-19): real-pictures.js's made-up profile pictures, first names, the couch's league art and the
 // show's art (new-fixture's cast already wears the mock's real photos; --art dresses the show in the real Survivor's art). Local
@@ -51,7 +54,7 @@ const DB = process.env.AUTH_DATABASE_URL || "";
 const STATES = ["before", "draft", "mid", "final", "end", "archived"];
 const THROUGH = { before: 5, draft: 5, mid: 5, final: 12, end: 13, archived: 13 };
 /** The witnesses by their slug on the zt_nd couch. */
-const WITNESS = { W1: "zt-nd-lineup", W2: "zt-nd-pool", W3: "zt-nd-outlast", W4: "zt-nd-h2h", W5: "zt-nd-bestball", W14: "zt-nd-race", W14b: "zt-nd-roles", W15: "zt-nd-weeks", W17: "zt-nd-guillotine", W18: "zt-nd-market", W20: "zt-nd-tribes", W17r: "zt-nd-stages", W17r1: "zt-nd-stage-cut", W17r2: "zt-nd-stage-redraft" };
+const WITNESS = { W6: "zt-nd-picks", W7: "zt-nd-lives", W1: "zt-nd-lineup", W2: "zt-nd-pool", W3: "zt-nd-outlast", W4: "zt-nd-h2h", W5: "zt-nd-bestball", W14: "zt-nd-race", W14b: "zt-nd-roles", W15: "zt-nd-weeks", W17: "zt-nd-guillotine", W18: "zt-nd-market", W20: "zt-nd-tribes", W17r: "zt-nd-stages", W17r1: "zt-nd-stage-cut", W17r2: "zt-nd-stage-redraft" };
 
 async function setState(pool, id, edit) {
   const { rows } = await pool.query("SELECT state, settings FROM leagues WHERE id = $1", [id]);
@@ -193,7 +196,43 @@ async function redraftStages(pool, through) {
   return { W17r, W17r1: ids[0], W17r2: ids[1] };
 }
 
-async function up(pool, { state = "mid", held = false, art = false, pairwise = false, bestBall = true } = {}) {
+/** Lane 4's pools (`--pools`): each seat's pick an episode written by hand, so a season tells: `wrong` the episodes a seat picks the
+ *  castaway who goes home that night (the fixture's cast leaves in order, cast[i] in Ep i+1), every other episode the castaway with the
+ *  latest exit still in that the seat hasn't picked yet (a repeat only once everyone still in is used). `more` picks that many more a
+ *  night the same way (Weekly Picks' two), `second` a second pick (a pool's), wrong on the seat's `wrongSecond` episodes. The episode
+ *  after the latest results gets picks from `ahead` (sealed until it locks; alex's is left to make). */
+function handPicks(s, through, plan, { more = 0, second = false, ahead = [] } = {}) {
+  const epOf = new Map(s.episodes.map((e) => [e.id, e.number]));
+  const exit = (c) => (c.status === "eliminated" ? (epOf.get(c.exitEpisodeId) ?? 99) : 99);
+  const cast = [...s.castaways].sort((a, b) => exit(a) - exit(b) || a.name.localeCompare(b.name));
+  for (const ep of s.episodes) delete ep.picks;
+  for (const [who, p] of Object.entries(plan)) {
+    const pid = s.players.find((x) => x.name.toLowerCase() === who)?.id;
+    if (!pid) continue;
+    const used = new Set();
+    const best = (n, not) => {
+      const live = cast.filter((c) => exit(c) > n && !not.includes(c.id)).reverse();
+      const c = live.find((x) => !used.has(x.id)) ?? live[0];
+      if (c) used.add(c.id);
+      return c?.id;
+    };
+    const goes = (n) => cast.find((c) => exit(c) === n)?.id;
+    for (const ep of [...s.episodes].sort((a, b) => a.number - b.number)) {
+      const n = ep.number;
+      if (n > through + 1 || (n === through + 1 && !ahead.includes(who))) continue;
+      const first = (p.wrong ?? []).includes(n) && n <= through ? goes(n) : best(n, []);
+      if (!first) continue;
+      const pick = { playerId: pid, castawayId: first };
+      const extra = [];
+      for (let k = 0; k < more; k++) extra.push(best(n, [first, ...extra]));
+      if (extra.filter(Boolean).length) pick.more = extra.filter(Boolean);
+      if (second) pick.second = (p.wrongSecond ?? []).includes(n) && n <= through ? (goes(n) === first ? best(n, [first]) : goes(n)) : best(n, [first]);
+      (ep.picks = ep.picks || []).push(pick);
+    }
+  }
+}
+
+async function up(pool, { state = "mid", held = false, art = false, pairwise = false, bestBall = true, pools = false } = {}) {
   if (!STATES.includes(state)) throw new Error(`--state is one of ${STATES.join(", ")}`);
   await down(pool);
   const through = THROUGH[state];
@@ -238,6 +277,30 @@ async function up(pool, { state = "mid", held = false, art = false, pairwise = f
           s.midSeason.log.push({ at: new Date((Number.isFinite(aired) ? aired : Date.now()) + 864e5).toISOString(), id: `zt_w5_tx_${s.midSeason.log.length}`, type: "replenish", episode: e, playerId: pid, addedCastawayId: free.id, droppedCastawayId: lost.id });
         }
       }
+    });
+  }
+  // Lane 4 (`--pools`, every state but the draft): W6 Weekly Picks (two a night scored by their moments, the first episode and the
+  // finale count double) and W7 Lives Pool (pick who stays, 3 lives, one mulligan, one buyback for 2 points, a second pick that
+  // counts every night; ranked by who's still standing). Picks by hand (handPicks), so mid-season has a mulligan spent (alex, sam),
+  // a life lost (riley), a buyback (jordan: three lives gone by Ep 5, back in from Ep 6) and sealed picks for Ep 6 (riley, sam).
+  if (pools && state !== "draft") {
+    const lineup = (await pool.query("SELECT state FROM leagues WHERE id = $1", [leagues.W1])).rows[0].state;
+    const points = S.gameOf(S.migrateLeagueState(lineup)).score.points;
+    [leagues.W6, leagues.W7] = await nf.moreGames(pool, [
+      { slug: "zt-nd-picks", name: "Pick Two", type: "pickem", players: ["alex", "riley", "jordan", "sam"], commissioner: "alex" },
+      { slug: "zt-nd-lives", name: "Nine Lives", type: "pickem", players: ["alex", "riley", "jordan", "sam"], commissioner: "alex" },
+    ]);
+    await setState(pool, leagues.W6, (s) => {
+      const g = S.gameOf(s);
+      const problems = S.setGame(s, { ...g, get: { by: "pick", each: 2 }, count: { pick: true }, score: { by: "moments", points, times: [{ times: 2, episode: 1 }, { times: 2, finale: true }] }, rank: { by: "total" } }, {});
+      if (problems.length) throw new Error(`W6: ${JSON.stringify(problems)}`);
+      handPicks(s, through, { alex: {}, riley: {}, jordan: { wrong: [3] }, sam: { wrong: [2, 5] } }, { more: 1, ahead: ["riley", "jordan"] });
+    });
+    await setState(pool, leagues.W7, (s) => {
+      const g = S.gameOf(s);
+      const problems = S.setGame(s, { ...g, get: { ...g.get, second: { fallback: "counts" } }, score: { ...g.score, lives: 3, mulligans: 1, buyback: { times: 1, before: null, cost: 2 } }, rank: { by: "standing" } }, {});
+      if (problems.length) throw new Error(`W7: ${JSON.stringify(problems)}`);
+      handPicks(s, through, { alex: { wrong: [4, 10] }, riley: { wrong: [2, 5, 9], wrongSecond: [11] }, jordan: { wrong: [1, 3, 4, 5, 8] }, sam: { wrong: [3, 7], wrongSecond: [6, 12] } }, { second: true, ahead: ["riley", "sam"] });
     });
   }
   if (pairwise && state !== "draft") {
@@ -463,7 +526,7 @@ if (require.main === module) {
   const cmd = args[0];
   (async () => {
     if (cmd === "up") {
-      const w = await up(pool, { state: arg("state", "mid"), held: args.includes("--held"), art: args.includes("--art"), pairwise: args.includes("--pairwise") });
+      const w = await up(pool, { state: arg("state", "mid"), held: args.includes("--held"), art: args.includes("--art"), pairwise: args.includes("--pairwise"), pools: args.includes("--pools") });
       const out = arg("out", path.join(".ui-atlas", "game-types", "world.json"));
       fs.mkdirSync(path.dirname(out), { recursive: true });
       const save = { ...w, login: undefined };

@@ -53,6 +53,10 @@ interface Col {
   better: "higher" | "lower";
   per?: unknown;
   get: (r: Row) => number | null;
+  /** The cell in words ("Ep 3") where a bare number wouldn't read. */
+  text?: (v: number) => string;
+  /** Your open pick's row: in the ink, with the yours rule under it. */
+  mine?: (r: Row) => boolean;
 }
 interface Chip {
   key: string;
@@ -231,6 +235,29 @@ export function StatTable({
   const chips: Chip[] = useMemo(() => {
     if (!d) return [];
     const out: Chip[] = [];
+    // A pool's Picks chip first (piece 6 shape §3, BACKLOG 575.2): when you last picked each castaway (your open pick in the ink),
+    // and how often the couch has picked them, as far as you've seen. A pool's castaways are read by who's safe to pick, not points.
+    if (game?.page.main === "ladder") {
+      const me = game.table.find((r) => r.you);
+      const open = game.pick?.open && game.pick.pick ? game.pick : null;
+      const mine = new Map<string, number>();
+      const take = (id: string | null | undefined, ep: number) => id && mine.set(id, Math.max(mine.get(id) ?? 0, ep));
+      for (const pk of me?.picks ?? []) {
+        take(pk.castawayId, pk.episode);
+        if (pk.second && !pk.second.void) take(pk.second.id, pk.episode);
+      }
+      if (open) take(open.pick, open.episode);
+      const count = new Map<string, number>();
+      for (const r of game.table) for (const pk of r.picks) if (pk.castawayId && pk.correct !== null) count.set(pk.castawayId, (count.get(pk.castawayId) ?? 0) + 1);
+      out.push({
+        key: "picks",
+        label: "Picks",
+        cols: [
+          { id: "yours", short: "Yours", head: "Your pick", label: "When you last picked them", digits: 0, better: "higher", get: (r) => (r.id ? (mine.get(r.id) ?? null) : null), text: (v) => `Ep ${v}`, mine: (r) => !!open && r.id === open.pick },
+          { id: "picked", short: "Picked", head: "Picked", label: "Times the couch picked them, as far as you've seen", digits: 0, better: "higher", get: (r) => (r.id ? count.get(r.id) || null : null) },
+        ],
+      });
+    }
     const cw = game?.castWeeks;
     const scores = !!cw && !["ladder", "ballot", "together", "card", "slate"].includes(game!.page.main);
     if (scores) {
@@ -357,9 +384,10 @@ export function StatTable({
         </span>
         {cols2.map((c) => {
           const val = c.get(x);
+          const yours = !!c.mine?.(x);
           return (
-            <span key={c.id} role="cell" className={`type-num pr-1.5 text-right text-num-row ${!val || dim ? "text-muted-foreground" : ""}`}>
-              {fmt(c, val)}
+            <span key={c.id} role="cell" data-yours={yours || undefined} className={`type-num pr-1.5 text-right text-num-row ${yours ? "text-foreground underline decoration-2 underline-offset-4" : !val || dim ? "text-muted-foreground" : ""}`}>
+              {val != null && c.text ? c.text(val) : fmt(c, val)}
             </span>
           );
         })}
