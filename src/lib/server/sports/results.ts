@@ -84,6 +84,22 @@ export interface SportResult {
   cats?: GlanceCats;
   /** A squares game (lane 6 S5): your squares and whether the digits are drawn; absent for any other game. */
   squares?: GlanceSquares;
+  /** Head to head by points (lane 6 S3): your latest week played (whom, each side's points, how it went; `against` null for the others'
+   *  middle or a bye), as far as you've seen; absent for any other game. The week's result push reads it (game-pushes.ts). */
+  h2h?: WeekGame | null;
+}
+
+/** One seat's latest head-to-head week by points (MatchupView.last), turned to them. */
+export interface WeekGame {
+  episode: number;
+  against: string | null;
+  median: boolean;
+  bye: boolean;
+  /** A playoff round's number (1 the first), null in the regular season. */
+  round: number | null;
+  result: "win" | "loss" | "tie" | null;
+  points: number | null;
+  theirs: number | null;
 }
 
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
@@ -172,6 +188,7 @@ export interface SportPart {
   asks: boolean;
   cats?: GlanceCats;
   squares?: GlanceSquares;
+  h2h?: WeekGame | null;
 }
 
 /** One game's result at the seat and mark `h` reads it at, from its view there (`g`). */
@@ -256,15 +273,44 @@ function catsOf(g: GameView): GlanceCats | undefined {
   return { by: v.by, n, week, records };
 }
 
+/** A squares game's glance facts (lane 6 S5): your squares, and once the digits are drawn the board (each square's holder by first name,
+ *  yours "you"; the side whose last digit picks the row), so a row can say the square the live score is on. */
+function squaresOf(g: GameView, v: NonNullable<GameView["squares"]>): GlanceSquares {
+  if (!v.digits) return { mine: v.mine.length, drawn: false };
+  const names = new Map(g.table.map((r) => [r.playerId, r.you ? "you" : r.name.split(" ")[0]]));
+  const holders = Object.fromEntries(Object.entries(v.holders).map(([c, seat]) => [c, names.get(seat) ?? "someone"]));
+  // A pay's score is the rows' side's then the columns' (the home side's first); said away first, as the scoreboard does.
+  const paid = v.pays
+    .filter((p) => (p.state === "paid" || p.state === "empty") && p.score)
+    .map((p) => ({ at: p.at, points: p.points, who: p.state === "paid" && p.seat ? (names.get(p.seat) ?? "someone") : null, digits: `${p.score![1] % 10}–${p.score![0] % 10}` }));
+  return { mine: v.mine.length, drawn: true, board: { rows: v.rows, digits: v.digits, holders }, paid };
+}
+
 function partOf(h: { state: LeagueState }, g: GameView, table: GameView["table"], picks: SportPart["picks"], asks: boolean, scored: boolean): SportPart {
   // Head to head with playoffs: its champion wins, whatever the regular season's record.
   const champion = table.filter((r) => r.record?.champion);
   const top = champion.length ? champion : table.filter((r) => r.place === 1);
   const you = table.find((r) => r.you) ?? null;
   const cats = catsOf(g);
+  // Head to head by points: the latest week played (a categories game's week is its `cats`).
+  const last = !cats && g.matchups ? g.matchups.last : undefined;
+  const h2h: WeekGame | null | undefined =
+    last === undefined
+      ? undefined
+      : last && {
+          episode: last.episode,
+          against: last.opponent ? (table.find((r) => r.playerId === last.opponent)?.name ?? null) : null,
+          median: last.stand === "median",
+          bye: last.stand === "bye",
+          round: last.round,
+          result: last.result,
+          points: last.points,
+          theirs: last.against,
+        };
   return {
     ...(cats ? { cats } : {}),
-    ...(g.squares ? { squares: { mine: g.squares.mine.length, drawn: !!g.squares.digits } } : {}),
+    ...(h2h !== undefined ? { h2h } : {}),
+    ...(g.squares ? { squares: squaresOf(g, g.squares) } : {}),
     from: StateLogic.startEpisode(h.state) ?? 1,
     to: StateLogic.endEpisode(h.state) ?? null,
     over: g.over,
@@ -301,6 +347,7 @@ export function resultFrom(p: SportPart, game: { leagueId: string; name: string 
     asks: p.asks,
     ...(p.cats ? { cats: p.cats } : {}),
     ...(p.squares ? { squares: p.squares } : {}),
+    ...(p.h2h !== undefined ? { h2h: p.h2h } : {}),
   };
 }
 

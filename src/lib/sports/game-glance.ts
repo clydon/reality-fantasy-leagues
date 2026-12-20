@@ -41,6 +41,10 @@ export interface GlanceCats {
 export interface GlanceSquares {
   mine: number;
   drawn: boolean;
+  /** Once drawn: the side whose last digit picks the row (null: the home side's), the digits, each square's holder ("you" for yours). */
+  board?: { rows: string | null; digits: { rows: number[][]; cols: number[][] }; holders: Record<string, string> };
+  /** Each pay settled through your mark: when, its points, whose ("you", a first name, null for nobody's), the digits away first. */
+  paid?: { at: number | "half" | "final"; points: number; who: string | null; digits: string }[];
 }
 
 export interface SportGlanceIn {
@@ -229,7 +233,15 @@ function weekWords(x: SportGlanceIn): SportGlance | null {
  * Several of your one-game picks on one matchup as one row (Home: "5 picks · game score hidden", "3 of 5 right"), so a game night's picks
  * don't each take a row: their own words when there's one, else how many and how they went as far as you've seen.
  */
-export function matchupWords(xs: SportGlance[]): string {
+export function matchupWords(all: SportGlance[]): string {
+  // A game by place on the matchup (Squares) isn't a pick (lane 6 part 15: "Eagles at Jets · 6 picks" counted its Squares): the picks
+  // counted, then its own words, short ("6 squares", "On your square · 7–3").
+  const xs = all.filter((x) => x.shape !== "place");
+  const rest = all.filter((x) => x.shape === "place").map((x) => x.line.replace(/^(\d+ squares?) · .*$/, "$1")).filter(Boolean);
+  // Beside the picks, which already say the score, a live square is said only when it's yours ("· on your square"); someone else's
+  // or an open one is the page's ("open square" beside picks read as nothing).
+  const beside = rest.map((w) => (/^On your square /.test(w) ? "on your square" : /^On /.test(w) ? "" : w)).filter(Boolean);
+  if (rest.length) return xs.length ? [xs.length === 1 ? xs[0].line : matchupWords(xs), ...beside].join(" · ") : rest.join(" · ");
   if (xs.length === 1) return xs[0].line;
   const picks = `${xs.length} picks`;
   if (xs.some((x) => / score hidden$/.test(x.line))) return `${picks} · game score hidden`;
@@ -242,6 +254,23 @@ export function matchupWords(xs: SportGlance[]): string {
   return `${right} of ${settled.length} right${settled.length < xs.length ? ` · ${xs.length - settled.length} to go` : ""}`;
 }
 
+/** The square a live game's score is on: "On your square · 7–3", "On Sam's square · 7–3", "On an open square · 7–3" (the page's lead;
+ *  the digits in the scoreboard's order, away first). Null without both scores. */
+function squareNow(b: NonNullable<GlanceSquares["board"]>, g: GlanceGame | undefined): string | null {
+  if (!g || g.sides.length !== 2) return null;
+  const away = g.sides[0];
+  const home = g.sides[1];
+  if (away.score == null || home.score == null) return null;
+  const down = b.rows ? g.sides.find((s) => s.id === b.rows) ?? home : home;
+  const across = down === away ? home : away;
+  const r = b.digits.rows.findIndex((d) => d.includes(down.score! % 10));
+  const c = b.digits.cols.findIndex((d) => d.includes(across.score! % 10));
+  if (r < 0 || c < 0) return null;
+  const who = b.holders[String(r * b.digits.cols.length + c)];
+  const whose = !who ? "an open square" : who === "you" ? "your square" : `${who}'s square`;
+  return `On ${whose} · ${away.score % 10}–${home.score % 10}`;
+}
+
 /** A sports game's glance words for you, or null where the row's own words (the move, a time) say it all. */
 export function sportGlance(x: SportGlanceIn): SportGlance | null {
   const shape = shapeOf(x);
@@ -252,6 +281,9 @@ export function sportGlance(x: SportGlanceIn): SportGlance | null {
   // mark only moves forward, unlike a week's holds that skip around). "Score hidden" only while a game you hold is on and nothing's
   // scored through your mark; nothing to say before anything's scored (a league still to draft).
   const seated = (x.seats ?? []).length > 0;
+  // Squares while the game's on and shown (lane 6 part 15): the square the score is on, the page's lead ("On your square · 7–3", away first).
+  const sq = x.squares?.board ? squareNow(x.squares.board, x.games.find((g) => g.live && !x.held(g.id))) : null;
+  if (sq) return { shape, line: sq, chip: "Live", watcher: sq, fact: sq };
   // Squares before a pay (lane 6 S5): your squares and the lock ("6 squares · digits at kickoff"); none yet is the row's move.
   if (x.squares && !seated && !x.over && x.squares.mine > 0) {
     const line = `${x.squares.mine} ${x.squares.mine === 1 ? "square" : "squares"} · ${x.squares.drawn ? "digits drawn" : "digits at kickoff"}`;

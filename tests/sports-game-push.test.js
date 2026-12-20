@@ -84,3 +84,38 @@ test("picks open, one pick left, a Call it due: the spec's words", () => {
   assert.deepEqual(callDuePush({ ask: "Who wins?", game: "Eagles at Jets", picked: ["Riley", "Sam"], lock: new Date("2026-11-25T01:20:00Z"), now: NOW }), { title: "Who wins Eagles at Jets?", body: "Riley and Sam picked · locks 8:20 PM" });
   assert.equal(callDuePush({ ask: "Who wins?", game: "Eagles at Jets", picked: [], lock: new Date("2026-11-25T01:20:00Z"), now: NOW }).body, "locks 8:20 PM", "nobody's picked: the lock alone");
 });
+
+test("a season-long game's week (lane 6 part 15): by categories, by points, roto, the end, held", () => {
+  const { weekResultPush } = jiti("../src/lib/sports/game-push.ts");
+  const base = { week: "Week 4", name: "Couch Cup", over: false, place: 2, tied: false, standing: "2nd · 4 behind Ann" };
+  const cats = (won, lost, more = {}) => weekResultPush({ ...base, cats: { against: "Cy Young", median: false, won, lost, n: 9, ...more } });
+  assert.deepEqual(cats(8, 1).result, { title: "Week 4 · Beat Cy", body: "Couch Cup · you took 8 of 9 categories · you're 2nd" });
+  assert.deepEqual(cats(3, 6).result.title, "Week 4 · Lost to Cy");
+  assert.deepEqual(cats(4, 4).result.title, "Week 4 · Tied Cy");
+  assert.deepEqual(cats(7, 2, { against: null, median: true }).result.title, "Week 4 · Beat the others' middle");
+  assert.deepEqual(cats(8, 1).held, { title: "Week 4's result is ready", body: "Couch Cup · your result is hidden" });
+  const h2h = (more) => weekResultPush({ ...base, h2h: { against: "Cy", median: false, round: null, result: "win", points: 112.4, theirs: 98.2, ...more } });
+  assert.deepEqual(h2h({}).result, { title: "Week 4 · Beat Cy", body: "Couch Cup · 112.4 to 98.2 · you're 2nd" });
+  assert.equal(h2h({ result: "loss", points: 98, theirs: 112 }).result.body, "Couch Cup · 98 to 112 · you're 2nd", "whole points whole");
+  assert.equal(h2h({ round: 1 }).result.body, "Couch Cup · playoffs · 112.4 to 98.2 · you're 2nd");
+  assert.equal(h2h({ result: null }), null, "a week not scored (or a bye) says nothing");
+  assert.equal(weekResultPush({ ...base, tied: true, h2h: { against: "Cy", median: false, round: null, result: "tie", points: 100, theirs: 100 } }).result.body, "Couch Cup · 100 to 100 · you're tied 2nd");
+  assert.deepEqual(weekResultPush({ ...base, standing: "3rd · 4 roto points behind Cy" }).result, { title: "Week 4 is in", body: "Couch Cup · 3rd · 4 roto points behind Cy" });
+  const end = weekResultPush({ ...base, over: true, standing: "You won · 20 categories won, 15 lost, 1 tied" });
+  assert.deepEqual(end, { result: { title: "Couch Cup is over", body: "You won · 20 categories won, 15 lost, 1 tied" }, held: { title: "Couch Cup's result is ready", body: "Your result is hidden" } });
+});
+
+test("squares: a pay to its winner, the final to everyone (lane 6 part 15)", () => {
+  const { payWords, squaresPayPush, squaresEndPush } = jiti("../src/lib/sports/game-push.ts");
+  assert.equal(payWords(1, "quarter"), "the 1st quarter");
+  assert.equal(payWords(2, "quarter"), "the half", "football's 2nd quarter ends the half");
+  assert.equal(payWords("half", "quarter"), "the half");
+  assert.equal(payWords(3, "quarter"), "the 3rd quarter");
+  assert.equal(payWords("final"), "the final");
+  assert.deepEqual(squaresPayPush({ game: "Bills at Chiefs", at: "the half", digits: "7–3", points: 1 }), { title: "Your square won the half", body: "Bills at Chiefs · 7–3 · 1 point" });
+  const end = (won, leader) => squaresEndPush({ game: "Bills at Chiefs", name: "Squares", won, leader });
+  assert.deepEqual(end([{ at: "the half", points: 1 }, { at: "the final", points: 2 }], null).result, { title: "You won 3 points in Squares", body: "Bills at Chiefs · the half and the final" });
+  assert.deepEqual(end([], { name: "Sam Lee", points: 3 }).result, { title: "Sam won 3 points in Squares", body: "Bills at Chiefs · none for you" });
+  assert.deepEqual(end([], null).result, { title: "Squares is over", body: "Bills at Chiefs · no square won" });
+  assert.deepEqual(end([], null).held, { title: "Bills at Chiefs is over", body: "Squares · your result is hidden" });
+});

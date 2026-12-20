@@ -15,6 +15,7 @@ import { takeSquares, useAfterSquares, useEpisodeGames, type GameView } from "..
 import { toast } from "../ui/toast";
 import { useLiveGame, useSides } from "./live-view";
 import { TeamMark } from "./parts";
+import { Faces } from "../ui/bars";
 import { clockOf, dayOf, useGameScore } from "./scores";
 import type { Side } from "./live-strip";
 
@@ -317,4 +318,22 @@ function Board({ g, v, seasonId, league, ev }: { g: GameView; v: View; seasonId:
 /** A row of the grid: its cells sit in the grid's own columns. */
 function Row({ children }: { children: React.ReactNode }) {
   return <div className="contents">{children}</div>;
+}
+
+/** The plate's rule for squares in the few words every game's plate says (the main session's note on part 14: the board under it shows
+ *  the rest): "Take squares · the score's last digits win"; dealt, "Squares dealt · ...". */
+export function squaresRule(v: View): string {
+  return `${v.take === "deal" ? "Squares dealt" : "Take squares"} · the score's last digits win`;
+}
+
+/** The plate over a squares page: who's playing, faces in one small row and the count (no opponent, so not head to head's big
+ *  YOU block; the board's lead under it says how it stands, so the plate never says "nothing counted yet"). */
+export function SquaresPlate({ g }: { g: GameView }) {
+  const marks = [...g.table].sort((a, b) => Number(b.you) - Number(a.you)).map((r) => ({ userId: r.userId ?? r.playerId, name: r.name, you: r.you }));
+  return (
+    <div className="mx-4 mt-3 flex items-center gap-2.5" data-squares-plate>
+      <Faces marks={marks} size={26} max={6} />
+      <span className="text-[15px] text-muted-foreground">{`${g.players} playing`}</span>
+    </div>
+  );
 }

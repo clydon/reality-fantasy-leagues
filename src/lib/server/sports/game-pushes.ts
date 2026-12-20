@@ -7,7 +7,9 @@ import { LEAGUE_SEASON_JOIN } from "../league-season";
 import { sendPush, type PushMessage } from "../push-core";
 import { leftOutOfBroadcasts } from "../push-targets";
 import { keepsAnswers } from "../answer-points";
-import { finalPush, type FinalPushIn } from "@/lib/sports/game-push";
+import { finalPush, payWords, squaresEndPush, squaresPayPush, weekResultPush, type FinalPushIn } from "@/lib/sports/game-push";
+import { sportOf } from "@/lib/sports";
+import { sportGlance } from "@/lib/sports/game-glance";
 import { surname } from "@/lib/sports/matchup-game";
 import { shortOf } from "@/lib/sports/teams";
 import { sportsProviders } from "./index";
@@ -62,6 +64,7 @@ export async function pushSportsFinals(opts: { now?: Date; only?: string[]; prov
   );
   let games = 0;
   let told = 0;
+  const squareTeams = teamsOf(opts.providers);
   const teams = new Map<string, Promise<Map<string, { short: string; abbreviation: string | null; color: string | null }>>>();
   const listed = (league: string) => {
     if (!teams.has(league))
@@ -78,10 +81,28 @@ export async function pushSportsFinals(opts: { now?: Date; only?: string[]; prov
   };
   for (const r of rows) {
     const state = r.state as LeagueState;
-    if (!keepsAnswers(state) || !StateLogic.piecesOf(state).hasQuestions) continue;
     const from = StateLogic.startEpisode(state) ?? 1;
     const to = StateLogic.endEpisode(state);
-    // One week (or one game): a season-long game's weeks are its season page's.
+    const asks = keepsAnswers(state) && !!StateLogic.piecesOf(state).hasQuestions;
+    // A season-long game by place (head to head, roto: lane 6 part 15) is told its latest week; a season-long game of picks' weeks
+    // are its season page's.
+    if (!asks && (to == null || to !== from)) {
+      const w = await tellWeek({ r, state, from, to, now, db, send });
+      games += w.games;
+      told += w.told;
+      continue;
+    }
+    if (!asks) {
+      // Squares (one game): its final line (tellSquares).
+      if (!StateLogic.SquaresLogic.on(state)) continue;
+      const { rows: sq } = await db.query("SELECT event_id FROM season_events WHERE season_id = $1 AND episode = $2", [r.season_id, from]);
+      if (!sq.length) continue;
+      const w = await tellSquares({ r, state, ep: from, ids: sq.map((e) => e.event_id as string), final: true, db, send, teams: squareTeams });
+      games += w.games;
+      told += w.told;
+      continue;
+    }
+    // One week (or one game).
     if (to == null || to !== from) continue;
     const { rows: evs } = await db.query(
       `SELECT e.event_id, COALESCE(f.final, false) AS final, f.final_at FROM season_events e
@@ -149,6 +170,190 @@ export async function pushSportsFinals(opts: { now?: Date; only?: string[]; prov
     if (!words.size) continue;
     const out = await send(pool, [...words.keys()], "finalScores", (reader) => words.get(reader.userId) ?? null, { seasonId: r.season_id });
     told += out.kept;
+  }
+  return { games, told };
+}
+
+/** A game's week as it names it: "Week 4" (a sport's episode word "Game" says Week, as the picks' pushes do). */
+const weekName = (term: unknown, n: number) => `${typeof term === "string" && term && term !== "Game" ? term : "Week"} ${n}`;
+
+/**
+ * A season-long game by place (S3 head to head by points, S4 by categories or roto): its latest week whose every game went final in the
+ * last LOOK_MS, told once to each player whose own read has scored it (a seat whose latest week is an earlier one, or a bye, hears nothing
+ * this run; the engine scores a week once its lines are in). Held as a final is: the result for someone who sees sports scores or has
+ * shown every game of the week, else "Week 4's result is ready", which the bell turns into the result once they show them.
+ */
+async function tellWeek(o: { r: Record<string, unknown>; state: LeagueState; from: number; to: number | null; now: number; db: Queryable; send: typeof sendPush }): Promise<{ games: number; told: number }> {
+  const { r, state, from, to, now, db, send } = o;
+  const { rows: eps } = await db.query(
+    `SELECT e.episode, bool_and(COALESCE(f.final, false)) AS final, max(f.final_at) AS last, array_agg(e.event_id) AS ids FROM season_events e
+       LEFT JOIN sports_events f ON f.provider = e.provider AND f.league = e.league AND f.event_id = e.event_id
+      WHERE e.season_id = $1 AND e.episode >= $2 AND ($3::int IS NULL OR e.episode <= $3)
+      GROUP BY e.episode ORDER BY e.episode DESC`,
+    [r.season_id, from, to]
+  );
+  // The latest week done within the window (a job that was down tells only its latest, never a run of old ones).
+  const done = eps.find((e) => e.final && e.last && new Date(e.last).getTime() > now - LOOK_MS && new Date(e.last).getTime() <= now);
+  if (!done) return { games: 0, told: 0 };
+  const ep = Number(done.episode);
+  const ids = (done.ids as string[]).filter(Boolean);
+  const key = `sportsweek:${r.league_id}:${ep}`;
+  const { rows: members } = await db.query(
+    `SELECT m.user_id, m.player_id, u.name FROM league_memberships m JOIN "user" u ON u.id = m.user_id
+      WHERE m.league_id = $1 AND m.player_id IS NOT NULL
+        AND NOT EXISTS (SELECT 1 FROM notifications n WHERE n.user_id = m.user_id AND n.key = $2)`,
+    [r.league_id, key]
+  );
+  const seats = members.filter((m) => !leftOutOfBroadcasts(state, m.player_id));
+  if (!seats.length) return { games: 0, told: 0 };
+  const words = new Map<string, PushMessage>();
+  const week = weekName(r.episode_term, ep);
+  for (const m of seats) {
+    const got = await resultForGame({ id: m.user_id, name: m.name } as SessionUser, r.season_id as string, r.league_id as string).catch((e) => (console.error(`[sports-push] ${r.league_id}:`, e), null));
+    if (!got) continue;
+    const res = got.result;
+    const cw = res.cats && res.cats.by !== "roto" ? (res.cats.week ?? null) : null;
+    // This week scored in their read: head to head's latest week is this one (roto's table has no week: its standing is as of now).
+    const scored = res.cats?.by === "roto" || (cw ? cw.episode === ep : res.h2h ? res.h2h.episode === ep : false);
+    if (!scored && !res.over) continue;
+    const seatsNow = res.seats ?? [];
+    const me = seatsNow.find((s) => s.you);
+    const glance = sportGlance({ events: res.events, games: [], picks: [], asks: false, over: res.over, players: res.players, you: res.you, seats: seatsNow, winners: res.winners, held: () => false, cats: res.cats });
+    const said = weekResultPush({
+      week,
+      name: res.name,
+      over: res.over,
+      h2h: res.h2h && !res.h2h.bye ? res.h2h : null,
+      cats: cw ? { against: cw.against, median: cw.median, won: cw.won, lost: cw.lost, n: res.cats!.n } : null,
+      place: me?.place ?? res.you.place,
+      tied: !!me && seatsNow.filter((s) => s.place === me.place).length > 1,
+      standing: glance?.line ?? null,
+    });
+    if (!said) continue;
+    const shown = await db.query("SELECT event_id FROM sports_shown WHERE user_id = $1 AND event_id = ANY($2::text[])", [m.user_id, ids]);
+    const sees = (await immediateOn(m.user_id, r.season_id as string, db)) || shown.rows.length === ids.length;
+    words.set(m.user_id, {
+      ...said.result,
+      next: `/show/${r.season_id}/game/${r.league_id}`,
+      tag: `sportsweek-${r.league_id}-${ep}`,
+      key,
+      seasonId: r.season_id as string,
+      ...(sees ? {} : { safe: { ...said.held, events: ids }, pushSafe: true }),
+    });
+  }
+  if (!words.size) return { games: 0, told: 0 };
+  const out = await send(pool, [...words.keys()], "finalScores", (reader) => words.get(reader.userId) ?? null, { seasonId: r.season_id as string });
+  return { games: 1, told: out.kept };
+}
+
+type Teams = Map<string, { short: string; abbreviation: string | null; color: string | null }>;
+
+/** A league's teams by id (their short names), once a run. */
+function teamsOf(providers: SportsProvider[] | undefined) {
+  const cache = new Map<string, Promise<Teams>>();
+  return (league: string) => {
+    if (!cache.has(league))
+      cache.set(
+        league,
+        (async () => {
+          const out: Teams = new Map();
+          const p = (providers ?? sportsProviders())[0];
+          for (const t of (await p?.teams(league).catch(() => null))?.teams ?? []) out.set(t.id, { short: shortOf(t), abbreviation: t.abbreviation, color: t.color ?? null });
+          return out;
+        })()
+      );
+    return cache.get(league)!;
+  };
+}
+
+/** A sport's period word and regulation periods ("quarter", 4), for a pay's words. */
+function periodsOf(league: string): { word: string; regulation: number } {
+  const p = (sportOf(league) as unknown as { periods?: { word?: string; regulation?: number } } | null)?.periods;
+  return { word: p?.word ?? "period", regulation: p?.regulation ?? 4 };
+}
+
+/**
+ * Squares (lane 6 part 15, S5). `final`: at its game's final, one line to everyone playing, held as a final is ("You won 3 points in
+ * Squares", held "Bills at Chiefs is over"). Else, while it's on: each pay settled, to its winner alone and only while they see the
+ * score (told to them alone, a held winner's push would itself say they'd won); the final's pay is the final line's.
+ */
+async function tellSquares(o: { r: Record<string, unknown>; state: LeagueState; ep: number; ids: string[]; final: boolean; db: Queryable; send: typeof sendPush; teams: (league: string) => Promise<Teams> }): Promise<{ games: number; told: number }> {
+  const { r, state, ep, ids, db, send } = o;
+  const { rows: members } = await db.query(
+    `SELECT m.user_id, m.player_id, u.name FROM league_memberships m JOIN "user" u ON u.id = m.user_id WHERE m.league_id = $1 AND m.player_id IS NOT NULL`,
+    [r.league_id]
+  );
+  const seats = members.filter((m) => !leftOutOfBroadcasts(state, m.player_id));
+  if (!seats.length) return { games: 0, told: 0 };
+  const names = await o.teams(r.league as string);
+  const per = periodsOf(r.league as string);
+  const words = new Map<string, PushMessage>();
+  for (const m of seats) {
+    const got = await resultForGame({ id: m.user_id, name: m.name } as SessionUser, r.season_id as string, r.league_id as string).catch((e) => (console.error(`[sports-push] ${r.league_id}:`, e), null));
+    const paid = got?.result.squares?.paid;
+    if (!got || !paid) continue;
+    const g = gameOf(ids[0], got.events.at.get(ids[0]) ?? null, got.events.raw.get(ids[0]), names);
+    const game = g.sides.length === 2 ? `${g.sides[0].short} at ${g.sides[1].short}` : (r.league_name as string);
+    const sees = async () => {
+      const shown = await db.query("SELECT event_id FROM sports_shown WHERE user_id = $1 AND event_id = ANY($2::text[])", [m.user_id, ids]);
+      return (await immediateOn(m.user_id, r.season_id as string, db)) || shown.rows.length === ids.length;
+    };
+    const base = { next: `/show/${r.season_id}/game/${r.league_id}`, seasonId: r.season_id as string };
+    if (o.final) {
+      // Every pay settled (the final's too) before the final line; else the next run.
+      if (!paid.some((p) => p.at === "final")) continue;
+      const key = `sportssq:${r.league_id}:${ep}:end`;
+      if ((await db.query("SELECT 1 FROM notifications WHERE user_id = $1 AND key = $2", [m.user_id, key])).rows.length) continue;
+      const won = paid.filter((p) => p.who === "you").map((p) => ({ at: payWords(p.at, per.word, per.regulation), points: p.points }));
+      const seatsNow = got.result.seats ?? [];
+      const top = seatsNow.find((s) => s.place === 1 && !s.you) ?? null;
+      // The game's own name ("Squares"), its league name's head ("Squares · Bills at Chiefs, Week 12" says the matchup again).
+      const said = squaresEndPush({ game, name: got.result.name.split(" · ")[0] || "Squares", won, leader: top ? { name: top.name, points: top.points } : null });
+      words.set(m.user_id, { ...said.result, ...base, tag: `sportssq-${r.league_id}-${ep}`, key, ...((await sees()) ? {} : { safe: { ...said.held, events: ids }, pushSafe: true }) });
+      continue;
+    }
+    // While it's on: the latest pay of theirs not told yet, and only while they see the score.
+    const mine = paid.filter((p) => p.who === "you" && p.at !== "final");
+    if (!mine.length || !(await sees())) continue;
+    const p = mine[mine.length - 1];
+    const key = `sportssq:${r.league_id}:${ep}:${p.at}`;
+    if ((await db.query("SELECT 1 FROM notifications WHERE user_id = $1 AND key = $2", [m.user_id, key])).rows.length) continue;
+    words.set(m.user_id, { ...squaresPayPush({ game, at: payWords(p.at, per.word, per.regulation), digits: p.digits, points: p.points }), ...base, tag: `sportssq-${r.league_id}-${ep}-${p.at}`, key });
+  }
+  if (!words.size) return { games: 0, told: 0 };
+  const out = await send(pool, [...words.keys()], "finalScores", (reader) => words.get(reader.userId) ?? null, { seasonId: r.season_id as string });
+  return { games: 1, told: out.kept };
+}
+
+/**
+ * Squares' pays while a game is on (lane 6 part 15): from the hourly sports job, each squares game whose game began within the last
+ * LOOK_MS and isn't final yet (the final's line is pushSportsFinals'). The job runs hourly, so a pay is told within the hour.
+ */
+export async function pushSquaresPays(opts: { now?: Date; only?: string[]; providers?: SportsProvider[]; db?: Queryable; send?: typeof sendPush } = {}): Promise<{ games: number; told: number }> {
+  const db = opts.db ?? pool;
+  const now = (opts.now ?? new Date()).getTime();
+  const send = opts.send ?? sendPush;
+  const { rows } = await db.query(
+    `SELECT l.id AS league_id, l.name AS league_name, l.state, ss.id AS season_id, regexp_replace(s.sports_league, '^[a-z]+:', '') AS league
+       FROM leagues l ${LEAGUE_SEASON_JOIN}
+      WHERE s.kind = 'sport' AND l.deleted_at IS NULL AND l.settings->>'archivedAt' IS NULL
+        AND ($2::uuid[] IS NULL OR l.id = ANY($2::uuid[]))
+        AND EXISTS (SELECT 1 FROM season_events e JOIN sports_events f ON f.provider = e.provider AND f.league = e.league AND f.event_id = e.event_id
+                     WHERE e.season_id = ss.id AND NOT COALESCE(f.final, false) AND f.starts_at <= to_timestamp($1 / 1000.0) AND f.starts_at > to_timestamp($1 / 1000.0) - make_interval(secs => $3))`,
+    [now, opts.only ?? null, LOOK_MS / 1000]
+  );
+  const teams = teamsOf(opts.providers);
+  let games = 0;
+  let told = 0;
+  for (const r of rows) {
+    const state = r.state as LeagueState;
+    if (!StateLogic.SquaresLogic.on(state)) continue;
+    const ep = StateLogic.startEpisode(state) ?? 1;
+    const { rows: evs } = await db.query("SELECT event_id FROM season_events WHERE season_id = $1 AND episode = $2", [r.season_id, ep]);
+    if (!evs.length) continue;
+    const w = await tellSquares({ r, state, ep, ids: evs.map((e) => e.event_id as string), final: false, db, send, teams });
+    games += w.games;
+    told += w.told;
   }
   return { games, told };
 }

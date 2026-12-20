@@ -15,6 +15,10 @@
 // never told). Reads only, unless --send: then the real sender keeps each notice in the zt players' bells (pushed to no device while
 // the lane's VAPID keys are blank), so the bell's line can be shot (sports-types-shots.js --views=bell); redesign-map-world.js down
 // takes them away with the players. zt rows only.
+//
+// A season-long game's week (lane 6 part 15, S3 and S4: the latest week whose games all went final in the window, game-pushes.ts
+// tellWeek): S4 on sports-cats-world.js's world, `--world=.ui-atlas/sports-cats/world.json --games=h2h,roto` (its finals are kept when
+// it's brought up, so the job's clock is now); S3 on the redesign world's season league, `--season` there and `--games=season`.
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the rest of the test bank */
 require("dotenv").config({ path: ".env.local", quiet: true });
 const fs = require("fs");
@@ -33,7 +37,7 @@ const KEYS = arg("games", PICKS ? "callCG,week" : "callBK,callLast,callEJ,week")
   // The world's stand-in ESPN (its teams' short names), never the real one.
   const providers = sportsProviders({ base: WORLD.headers?.["x-gys-sports"] });
   const only = KEYS.map((k) => WORLD.games[k]?.leagueId).filter(Boolean);
-  const names = new Map((await pool.query(`SELECT id, username FROM "user" WHERE username LIKE 'zt\\_%'`)).rows.map((r) => [r.id, r.username]));
+  const names = new Map((await pool.query(`SELECT id, username FROM "user" WHERE username LIKE 'zt\\_%' OR username LIKE '%\\_ztgb%'`)).rows.map((r) => [r.id, r.username]));
   const send = async (_pool, userIds, type, message) => {
     for (const id of userIds) {
       const w = await message({ userId: id, ui: "new", tz: null, chat: "all" });
@@ -54,7 +58,10 @@ const KEYS = arg("games", PICKS ? "callCG,week" : "callBK,callLast,callEJ,week")
       console.log(`${who} joins ${k}: ${j.status}${j.status === 200 ? "" : ` ${JSON.stringify(j.body).slice(0, 120)}`}`);
     }
   }
-  const out = PICKS
+  // --pays: Squares' pays while a game is on (game-pushes.ts pushSquaresPays), with --games=squaresEJ (the live one).
+  const out = process.argv.includes("--pays")
+    ? await jiti("../../src/lib/server/sports/game-pushes.ts").pushSquaresPays({ now, only, providers, ...(process.argv.includes("--send") ? {} : { send }) })
+    : PICKS
     ? await jiti("../../src/lib/server/sports/pick-pushes.ts").pushSportsPicks({ now, only, providers, ...(process.argv.includes("--send") ? {} : { send }) })
     : await pushSportsFinals({ now, only, providers, ...(process.argv.includes("--send") ? {} : { send }) });
   console.log(`games told: ${out.games}, notices: ${out.told}`);

@@ -10,7 +10,7 @@ import { RuleText, sportLine } from "./rule-text";
 import { useWithRoles } from "../sports/faces";
 import { CallPage } from "../sports/call-page";
 import { CategoriesCard } from "../sports/categories";
-import { SquaresBoard } from "../sports/squares";
+import { SquaresBoard, SquaresPlate, squaresRule } from "../sports/squares";
 import { sportsTitle } from "@/lib/sports/game-title";
 import { SportGameCard, SportHowItPlays, SportPicks, sportOneQuestion } from "../sports/sport-game-page";
 import { SlatePage, slateQuestion } from "../sports/slate";
@@ -500,7 +500,7 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
           // A week's Pick'em: its own name, the week said once, by the slate's heading (PFD: one week label a first view).
           // Named by what you do (piece 3, lib/sports/play-name.ts): This week's picks while a game's still open, else its week's.
           name={slateQ || slatePending ? (slateQ?.games?.some((x) => !x.started) ? "This week's picks" : `${g.name.match(/(Week|Wk)\s*\d+/i)?.[0] ?? "The week"}'s picks`.replace(/^(Week|Wk) (\d+)'s/i, "Week $2")) : sportTitle ? sportTitle.title : g.name}
-          sentence={slateQ || slatePending ? null : sportTitle?.label ? `${sportTitle.label}${firstVisit && g.sentence ? ` · ${g.sentence}` : ""}` : firstVisit && g.sentence && !introDone ? sportLine(inShowWords(g.sentence, show.words), sportLeague, sportOne) : null}
+          sentence={slateQ || slatePending ? null : sportTitle?.label ? `${sportTitle.label}${firstVisit && g.sentence ? ` · ${g.sentence}` : ""}` : firstVisit && g.sentence && !introDone ? (wg.squares ? squaresRule(wg.squares) : sportLine(inShowWords(g.sentence, show.words), sportLeague, sportOne)) : null}
           onAway={setAway}
         />
         {m.hero.stages && <Stages stages={m.hero.stages} seasonId={seasonId} />}
@@ -520,7 +520,10 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
           </>
         ) : slateQ || slatePending ? null : (
         <div className="relative mt-2">
-          {week ? (
+          {/* Squares (lane 6 part 15): who's playing in one small row; the board under it says how it stands. */}
+          {week && wg.squares ? (
+            <SquaresPlate g={wg} />
+          ) : week ? (
             <WeekBlock
               g={wg}
               w={
@@ -546,8 +549,9 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
           ) : (
             <Strip strip={strip} g={wg} show={show} className="mx-4" />
           )}
-          {/* Squares still being taken: the board (the move) before the game's card and its watch along (that starts at kickoff). */}
-          {wg.squares?.open && sportLeague && <SquaresBoard g={wg} seasonId={seasonId} league={sportLeague} />}
+          {/* Squares still being taken: the board (the move) before the game's card and its watch along (that starts at kickoff); over,
+              the board is the result (lane 6 part 15: "You won the final" sat under the scoreboard). */}
+          {(wg.squares?.open || (wg.squares && wg.over)) && sportLeague && <SquaresBoard g={wg} seasonId={seasonId} league={sportLeague} />}
           {sportOne && sportLeague && <SportGameCard seasonId={seasonId} episode={g.from} league={sportLeague} onShown={() => void afterReveal()} />}
         </div>
         )}
@@ -556,7 +560,7 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
       {wg.categories && !heldWords && <CategoriesCard g={wg} league={sportLeague ?? ""} words={show.words} />}
       {/* Lane 6 S5: a squares game's board (sports/squares.tsx): take squares, the digits, the pays, who has what. It's the game's
           standings too, so the season grid and your sheet stay off. */}
-      {wg.squares && !wg.squares.open && sportLeague && <SquaresBoard g={wg} seasonId={seasonId} league={sportLeague} />}
+      {wg.squares && !wg.squares.open && !wg.over && sportLeague && <SquaresBoard g={wg} seasonId={seasonId} league={sportLeague} />}
       {sportQ && sportLeague && (
         <>
           <SportPicks seasonId={seasonId} leagueId={g.leagueId} league={sportLeague} q={sportQ} refetch={() => void asksQ.refetch()} part={sportQ.verdict?.state === "known" ? "picks" : "all"} />
