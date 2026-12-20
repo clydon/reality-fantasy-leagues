@@ -3,6 +3,8 @@
 import { bySlots, slotsFor, slotWord } from "./slot-words";
 import { statWords } from "@/lib/sports/box-words";
 import { useWeekShow } from "../sports/week-show";
+import { ShowButton } from "../sports/scores";
+import { airTime, dayOf, timeOf } from "../clock";
 import { epName } from "@/lib/game/show-words";
 import { matchSlots } from "@/lib/lineup-slots";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
@@ -42,7 +44,7 @@ export function inkOn(colour: string): string {
 
 /** One side of the matchup, centred toward the other so the two read as one figure: their face, name and record (and their seed),
  *  and (a show's few) their starters under them. */
-function Side({ g, s, faces, small, compact = false, proj = null }: { g: GameView; s: WeekSide; faces: string[] | "hidden" | null; small: boolean; compact?: boolean; proj?: { value: number | null; of: boolean } | null }) {
+function Side({ g, s, faces, small, compact = false, proj = null, points = null }: { g: GameView; s: WeekSide; faces: string[] | "hidden" | null; small: boolean; compact?: boolean; proj?: { value: number | null; of: boolean } | null; points?: string | null }) {
   return (
     <div className="flex min-w-0 flex-col items-center text-center" data-week-side={s.playerId}>
       <Avatar id={s.userId ?? s.playerId} name={s.name} size={compact ? 44 : 56} />
@@ -51,12 +53,18 @@ function Side({ g, s, faces, small, compact = false, proj = null }: { g: GameVie
         {s.record ?? ""}
         {s.seed !== null && <span className="ml-1.5 tracking-[0.04em]">· Seed {s.seed}</span>}
       </span>
+      {/* Lane 6 part 8: the week being played, its points so far in the score bug's size (the shape's live state). */}
+      {points !== null && (
+        <b className="type-score mt-1 text-[30px] leading-none" data-week-points={points}>
+          {points}
+        </b>
+      )}
       {/* Lane 6 part 6 (l6-p6-s3-shape.md): the side's projected total, muted and worded "proj", never a score's size; "of" once the
           week's games are on. "–" for a side whose starters are hidden. */}
       {proj && (
         <span className="mt-1 text-[13px] leading-none text-muted-foreground" data-week-proj={proj.value ?? "hidden"}>
           {proj.of ? "of " : ""}
-          <span className={`type-num ${proj.of ? "" : "text-[20px]"}`}>{proj.value === null ? "–" : proj1(proj.value)}</span> proj
+          <span className={`type-num ${proj.of ? "text-[12px]" : "text-[20px]"}`}>{proj.value === null ? "–" : proj1(proj.value)}</span> proj
         </span>
       )}
       {small && faces && <Starters g={g} faces={faces} count={s.name === "You" ? (g.lineup?.slots ?? undefined) : undefined} className="mt-2.5 justify-center" />}
@@ -109,7 +117,7 @@ function Starters({ g, faces, count, className = "" }: { g: GameView; faces: str
 /** Lane 6 part 6 (l6-p6-s3-shape.md, the block): a sport's two lineups read across, slot by slot, each starter's face, surname and
  *  number, the slot between (the before frames' two strips of 18 unnamed faces couldn't be read QB against QB). Theirs hidden until
  *  kickoff: a hatched place each, no name and no time (a kickoff would name his team). No numbers: the sheet has them. */
-function PairStrip({ g, mine, theirs }: { g: GameView; mine: string[]; theirs: string[] | "hidden" | null }) {
+function PairStrip({ g, mine, theirs, live = null }: { g: GameView; mine: string[]; theirs: string[] | "hidden" | null; live?: NonNullable<GameView["weekLive"]>["players"] | null }) {
   const blank = (id: string): Line => ({ id, points: 0, why: [] });
   const shown = Array.isArray(theirs);
   const pairs = (pairLines(g, mine.map(blank), (shown ? theirs : mine).map(blank), false) ?? []).map((p) => (shown ? p : { ...p, b: null }));
@@ -124,7 +132,14 @@ function PairStrip({ g, mine, theirs }: { g: GameView; mine: string[]; theirs: s
         <span className={`text-[13px] text-muted-foreground ${end ? "text-left" : "text-right"}`}>–</span>
       );
     const c = faceIn(g, l.id);
-    const face = <Face src={c?.photo ?? null} name={c?.name} out={c?.knocked} className="size-6 flex-none rounded-[2px] text-[11px]" />;
+    // Lane 6 part 8: a 6 px live dot on the face's outer top corner while his game is on (only in a week counted for you).
+    const on = live?.[l.id]?.state === "live";
+    const face = (
+      <span className="relative block">
+        <Face src={c?.photo ?? null} name={c?.name} out={c?.knocked} className="size-6 flex-none rounded-[2px] text-[11px]" />
+        {on && <i aria-label="playing now" data-week-live-dot className={`absolute -top-0.5 size-1.5 rounded-full bg-live ${end ? "-right-0.5" : "-left-0.5"}`} />}
+      </span>
+    );
     const name = (
       <span className={`flex min-w-0 flex-1 items-baseline gap-1 ${end ? "" : "justify-end"}`}>
         <b className="type-caption truncate text-[15px] leading-none">{castName(c, g)}</b>
@@ -178,7 +193,7 @@ function NewsPlate({ last, onOpen, words }: { last: NonNullable<WeekCard["last"]
 }
 
 /** This week: the matchup over the show's art (or your place and gap), its one state line, the move while it's due, last week. */
-export function WeekBlock({ g, w, colour, note, move, reveal, news, onMatchup, onLast, words }: { g: GameView; w: WeekCard; colour: string | null; note?: string | null; move: ReactNode; reveal: ReactNode; news?: boolean; onMatchup: (episode: number | null) => void; onLast: (episode: number, playerId?: string) => void; words: ShowData["words"] }) {
+export function WeekBlock({ g, w, colour, note, move, reveal, news, onMatchup, onLast, words, league = null }: { g: GameView; w: WeekCard; colour: string | null; note?: string | null; move: ReactNode; reveal: ReactNode; news?: boolean; onMatchup: (episode: number | null) => void; onLast: (episode: number, playerId?: string) => void; words: ShowData["words"]; league?: string | null }) {
   const small = (g.lineup?.slots ?? 2) <= 4;
   // A sport's lineup of five or more reads as one paired table under smaller heads (lane 6 part 6).
   const paired = !small && w.kind === "matchup" && !!w.mine && !!w.them && w.mine.some((id) => !!faceIn(g, id)?.role);
@@ -187,7 +202,19 @@ export function WeekBlock({ g, w, colour, note, move, reveal, news, onMatchup, o
   const projOn = paired && (pYou !== null || pThem !== null) && w.tone !== "behind" && w.tone !== "early";
   const projOf = (v: number | null) => (projOn ? { value: v, of: !!w.score } : null);
   const champion = w.champion;
-  const [tag, ...rest] = w.label.split(" · ");
+  // When the page opened, read once (a kickoff already past is never "next").
+  const [openedAt] = useState(() => Date.now());
+  // Lane 6 part 8 (the shape's live state): the week counted as it's played, its points a side and each starter's game.
+  const live = paired && g.weekLive && g.weekLive.episode === w.episode ? g.weekLive : null;
+  const anyLive = !!live && Object.values(live.players).some((x) => x.state === "live");
+  // The tag row's words for a sport's week under way: LIVE while a game of the matchup is on, else its next kickoff.
+  const kicks = paired ? [...Object.values(live?.players ?? {}).map((x) => (x.state === "pre" ? x.at : null)), ...(!live && g.lineup?.games && g.lineup.episode === w.episode ? Object.values(g.lineup.games).map((x) => (!x.locked ? x.at : null)) : [])] : [];
+  const nextKick = kicks.filter((x): x is string => !!x).map((x) => Date.parse(x)).filter((t) => t > openedAt).sort((a, b) => a - b)[0] ?? null;
+  // Begun and held for you: the whole week (not shown yet), or a game kicked off since you showed it.
+  const begunHeld = paired && g.weekBegun && g.weekBegun.episode === w.episode ? g.weekBegun : null;
+  const sportTag = anyLive ? "Live" : nextKick !== null && (live || begunHeld) ? `Next kickoff ${airTime(nextKick)}` : null;
+  const [tag, ...rest0] = w.label.split(" · ");
+  const rest = sportTag ? [sportTag] : rest0;
   const label = w.them ? `Open the matchup: you, ${w.you.record ?? ""}, against ${w.them.name}, ${w.them.record ?? ""}` : "Open your week";
   return (
     <section className="relative px-4 pb-1" data-week-card data-week-tone={w.tone} data-week-kind={w.kind}>
@@ -197,7 +224,10 @@ export function WeekBlock({ g, w, colour, note, move, reveal, news, onMatchup, o
             {tag}
           </span>
         )}
-        <span className="type-caption truncate text-[15px] tracking-[0.06em] text-foreground/85">{rest.join(" · ")}</span>
+        <span className="type-caption flex min-w-0 items-center gap-1.5 truncate text-[15px] tracking-[0.06em] text-foreground/85" data-week-tag-words>
+          {anyLive && <i className="size-1.5 flex-none rounded-full bg-live" aria-hidden />}
+          {rest.join(" · ")}
+        </span>
       </p>
       {champion ? (
         <button type="button" data-open-matchup onClick={() => onMatchup(w.episode)} className="nd-press mt-3 flex w-full items-center gap-3 text-left">
@@ -209,10 +239,17 @@ export function WeekBlock({ g, w, colour, note, move, reveal, news, onMatchup, o
         </button>
       ) : w.kind === "matchup" ? (
         <button type="button" data-open-matchup onClick={() => onMatchup(w.episode)} aria-label={label} className="nd-press mx-auto mt-3 grid w-full max-w-[340px] grid-cols-[1fr_auto_1fr] items-start gap-1">
-          <Side g={g} s={w.you} faces={w.mine} small={small} compact={paired} proj={projOf(pYou)} />
-          <span className="type-caption mt-[18px] text-[19px] tracking-[0.06em] text-foreground/70">{w.score ? `${w.score.you}–${w.score.them}` : "vs"}</span>
+          <Side g={g} s={w.you} faces={w.mine} small={small} compact={paired} proj={projOf(pYou)} points={live ? (w.score?.you ?? null) : null} />
+          {/* The centre: "vs", or a live dot while a game of the matchup is on (the score bug's grammar: each side's number under it). */}
+          {live ? (
+            <span className="mt-[18px] flex h-[19px] items-center justify-center" data-week-centre={anyLive ? "live" : "vs"}>
+              {anyLive ? <i aria-label="Live" className="size-1.5 rounded-full bg-live" /> : <span className="type-caption text-[19px] tracking-[0.06em] text-foreground/70">vs</span>}
+            </span>
+          ) : (
+            <span className="type-caption mt-[18px] text-[19px] tracking-[0.06em] text-foreground/70">{w.score ? `${w.score.you}–${w.score.them}` : "vs"}</span>
+          )}
           {w.them ? (
-            <Side g={g} s={w.them} faces={w.theirs} small={small} compact={paired} proj={projOf(pThem)} />
+            <Side g={g} s={w.them} faces={w.theirs} small={small} compact={paired} proj={projOf(pThem)} points={live ? (w.score?.them ?? null) : null} />
           ) : (
             <div className="flex min-w-0 flex-col items-center text-center">
               <span className="type-caption grid size-14 place-items-center rounded-[3px] border border-dashed border-edge text-[15px] text-muted-foreground">–</span>
@@ -229,10 +266,10 @@ export function WeekBlock({ g, w, colour, note, move, reveal, news, onMatchup, o
       )}
       {paired && (
         <button type="button" onClick={() => onMatchup(w.episode)} aria-label={label} className="nd-press block w-full text-left">
-          <PairStrip g={g} mine={w.mine!} theirs={w.theirs} />
+          <PairStrip g={g} mine={w.mine!} theirs={w.theirs} live={live?.players ?? null} />
           {/* The table opens the sheet, said (the check's P1: it read as static beside last week's chevron). */}
           <span className="flex min-h-11 items-center justify-between border-t border-border/60 text-[15px] font-semibold" data-week-pairs-door>
-            {projOn ? "Each player's projection" : "Each player's week"}
+            {live ? "Each player's points" : projOn ? "Each player's projection" : "Each player's week"}
             <ChevronRight className="size-4 flex-none text-muted-foreground" aria-hidden />
           </span>
         </button>
@@ -257,10 +294,12 @@ export function WeekBlock({ g, w, colour, note, move, reveal, news, onMatchup, o
         </div>
       )}
       {w.state && (
-        <p className="mt-3 text-[15px] leading-snug text-foreground/90" data-week-state>
+        <p className={`mt-3 text-[15px] leading-snug text-foreground/90 ${begunHeld && league ? "flex items-center justify-between gap-3" : ""}`} data-week-state>
           {!small && w.them ? w.state.replace(/ · [^·]*'s (shows when it locks|starters show as each game kicks off)$/, "") : w.state}
           {/* Lane 6 part 6: set, the week ahead as projected ("You're set · projected to win by 14.2"). */}
           {projOn && !w.score && pYou !== null && pThem !== null && /^You're set\b/.test(w.state) && (pYou === pThem ? " · projected even" : ` · projected to ${pYou > pThem ? "win" : "lose"} by ${proj1(Math.abs(pYou - pThem))}`)}
+          {/* Lane 6 part 8: a week under way but held for you: its one Show (asked first: it counts the week as watched for you). */}
+          {begunHeld && league && <ShowButton ids={begunHeld.events} league={league} data={{ "data-week-show": String(begunHeld.episode) }} />}
         </p>
       )}
       {note && (
@@ -811,7 +850,10 @@ export function MatchupTitle(g: GameView, pid: string, n: number, words: ShowDat
     subtitle = `${pair} · ${epName(words, n, "short")}'s results are held for you`;
   else if (m.lockA && sportWeek(g) && m.a?.you && g.lineup?.games && g.lineup.episode === n) {
     const ids = m.lockA;
-    const toPlay = ids.filter((id) => !g.lineup!.games![id]?.locked).length;
+    // Lane 6 part 8: a week counted as it's played says what's still on (a game kicked off isn't over).
+    const lv = g.weekLive?.episode === n ? g.weekLive : null;
+    const on = lv ? ids.filter((id) => lv.players[id]?.state === "live" || lv.players[id]?.state === "held").length : 0;
+    const toPlay = ids.filter((id) => !g.lineup!.games![id]?.locked).length + on;
     subtitle = toPlay === ids.length ? `${pair} · each starter locks at his game's kickoff` : toPlay ? `${pair} · ${toPlay} of your ${ids.length} still to play` : `${pair} · final once the box scores are in`;
   } else if (m.lockA) subtitle = `${pair} · locked, results when they're in`;
   else subtitle = `${pair} · ${g.lineup?.games || g.lineup?.eachGame ? "each player locks at his kickoff" : "lineups lock when it airs"}`;
@@ -853,9 +895,13 @@ export function MatchupBody({ g, pid, n, words, sport, league = null, onFace, on
   // Lane 6 part 6 (BACKLOG 472, the user: "scroll thru projected individual stats, then toggle actual"): this week's projections,
   // Actual by default once it's played; no switch before (Actual would be all dashes) or in a week held for you.
   const projHere = g.projFor === n && g.cast.some((c) => c.projected != null);
-  const [lens, setLens] = useState<"proj" | "actual">(m.played ? "actual" : "proj");
-  const A = sideLines(g, m.a, m.wa, m.lockA, n, m.played, m.sq?.result?.us ?? m.sq?.points ?? null);
-  const B = sideLines(g, m.b, m.wb, m.lockB, n, m.played, m.sq?.result?.them ?? null);
+  // Lane 6 part 8 (the shape's live state): your week being played and counted for you, each starter's game and points so far.
+  const live = sport && m.a?.you && !m.played && g.weekLive?.episode === n ? g.weekLive : null;
+  const counted = m.played || !!live;
+  const [lens, setLens] = useState<"proj" | "actual">(counted ? "actual" : "proj");
+  const withLive = (x: SideLines, total: number | null): SideLines => (live && x.starters ? { ...x, starters: x.starters.map((l) => ({ ...l, points: live.players[l.id]?.points ?? 0 })), total } : x);
+  const A = withLive(sideLines(g, m.a, m.wa, m.lockA, n, m.played, m.sq?.result?.us ?? m.sq?.points ?? null), live?.you ?? null);
+  const B = withLive(sideLines(g, m.b, m.wb, m.lockB, n, m.played, m.sq?.result?.them ?? null), live?.them ?? null);
   const all = [A, B].flatMap((s) => [...(s.starters ?? []), ...(s.bench ?? [])]);
   const max = Math.max(1, ...all.map((l) => Math.abs(l.points)));
   const neg = all.some((l) => l.points < 0);
@@ -865,6 +911,8 @@ export function MatchupBody({ g, pid, n, words, sport, league = null, onFace, on
   const res = m.played && m.sq?.result && !pending ? m.sq.result : null;
   // Lane 6 part 6: before the week's played, each side's projected total under its record (muted, "proj").
   const projSide = (x: SideLines) => (projHere && !m.played && x.starters?.length ? projTotal(g, x.starters.map((l) => l.id), n) : null);
+  // Played so far: "of 118.4 proj" under the points while any starter is still to play.
+  const toCome = !!live && Object.values(live.players).some((x) => x.state === "pre" || x.state === "live");
   const headBody = (r: TableRow, total: number | null, proj: number | null = null) => (
     <>
       <Avatar id={r.userId ?? r.playerId} name={r.name} size={44} />
@@ -872,6 +920,11 @@ export function MatchupBody({ g, pid, n, words, sport, league = null, onFace, on
       {/* A one-game game's record says nothing the score doesn't. */}
       <span className="type-num mt-1 text-[13px] text-muted-foreground">{oneGame(g) ? "" : (recordWords(r.record) ?? "")}</span>
       {total !== null && <b className="type-num mt-1.5 text-[34px] leading-none">{sport ? proj1(total) : fmt(total)}</b>}
+      {total !== null && proj !== null && toCome && (
+        <span className="mt-1 text-[12px] leading-none text-muted-foreground" data-matchup-proj={proj}>
+          of <span className="type-num">{proj1(proj)}</span> proj
+        </span>
+      )}
       {total === null && proj !== null && (
         <span className="mt-1 text-[13px] leading-none text-muted-foreground" data-matchup-proj={proj}>
           <span className="type-num text-[20px]">{proj1(proj)}</span> proj
@@ -896,9 +949,10 @@ export function MatchupBody({ g, pid, n, words, sport, league = null, onFace, on
         {total !== null ? <b className="type-num mt-1.5 text-[34px] leading-none">{fmt(total)}</b> : <span className="mt-1 text-[13px] text-muted-foreground">{m.stand === "median" ? "known when results are in" : "nobody to play"}</span>}
       </div>
     );
-  const someOpen = !!g.lineup?.games && Object.values(g.lineup.games).some((x) => !x.locked);
+  // A bye on the bench is no game to play (lane 6 part 8: "Change your lineup" stayed with every game kicked off and the lineup locked).
+  const someOpen = !!g.lineup?.games && !g.lineup.locked && Object.values(g.lineup.games).some((x) => !x.locked && !x.bye);
   const yours = m.a?.you && !m.played && (!m.lockA || (sport && someOpen)) && g.lineup?.episode === n;
-  const pairs = A.starters?.length && B.starters?.length && !A.team && !B.team ? pairLines(g, A.starters, B.starters, m.played) : null;
+  const pairs = A.starters?.length && B.starters?.length && !A.team && !B.team ? pairLines(g, A.starters, B.starters, counted) : null;
   // Lane 6 part 7 (the part 6 check's P2 3): a week held for you shows from here by the page's own Show (its asks first).
   const weekShow = useWeekShow(sport ? g.leagueId : null, n);
   // A sport's sheet never says a season figure in a week (a held viewer's would run past their mark): projected, or nothing.
@@ -907,7 +961,7 @@ export function MatchupBody({ g, pid, n, words, sport, league = null, onFace, on
     <div className="pb-3" data-matchup-sheet={`${pid}:${n}`}>
       <div className="grid grid-cols-[1fr_auto_1fr] items-start gap-2" data-matchup-head>
         {head(m.a, m.sq?.result?.us ?? A.total, projSide(A))}
-        <span className="mt-3 flex justify-center">{res ? <ResultSquare r={res.r === "W" ? "win" : res.r === "L" ? "loss" : "tie"} /> : <span className="type-caption text-[15px] tracking-[0.06em] text-muted-foreground">vs</span>}</span>
+        <span className="mt-3 flex justify-center">{res ? <ResultSquare r={res.r === "W" ? "win" : res.r === "L" ? "loss" : "tie"} /> : live && Object.values(live.players).some((x) => x.state === "live") ? <i aria-label="Live" data-matchup-live className="mt-1.5 size-1.5 rounded-full bg-live" /> : <span className="type-caption text-[15px] tracking-[0.06em] text-muted-foreground">vs</span>}</span>
         {head(m.b, m.sq?.result?.them ?? B.total, projSide(B))}
       </div>
       {yours && g.lineup && (
@@ -922,7 +976,7 @@ export function MatchupBody({ g, pid, n, words, sport, league = null, onFace, on
         </Btn>
       )}
       {pairs ? (
-        <PairedLineups g={g} pairs={pairs} a={A.starters!} b={B.starters!} played={m.played} onCompare={onCompare} proj={projHere} lens={m.played ? lens : "proj"} onLens={m.played && projHere ? setLens : undefined} league={league} week={n} />
+        <PairedLineups g={g} pairs={pairs} a={A.starters!} b={B.starters!} played={counted} onCompare={onCompare} proj={projHere} lens={counted ? lens : "proj"} onLens={counted && projHere ? setLens : undefined} league={league} week={n} live={live?.players ?? null} />
       ) : (
       <div className="mt-2 grid grid-cols-2 gap-3">
         <Column g={g} who={null} total={null} lines={A.team ?? A.starters} max={max} neg={neg} played={m.played} collapse={!!A.team} slotted={!A.team} label={A.team ? sport ? "Their team" : "Their team · season pts" : m.played ? "Starting" : lensWord ? `Starting · ${lensWord}` : "Starting"} lens={lensWord} caps={!!sport} onFace={(id) => onFace(id, m.a?.playerId)} />
@@ -1454,11 +1508,14 @@ const THEIRS = "#8f8aa3";
 /** One pair, read across from the slot in the middle. Each side's bar starts at a zero line set in from the slot and grows
  *  outward for points, on one scale; a negative is a short outline pointing back toward the slot. The higher number is bold, the
  *  lower muted. A Flex row says each player's own position. */
-function PairRow({ g, p, max, played, onCompare, proj = false, lens = "actual", league = null, week = null }: { g: GameView; p: Pair; max: number; played: boolean; onCompare: (a: string, b: string) => void; proj?: boolean; lens?: "proj" | "actual"; league?: string | null; week?: number | null }) {
+function PairRow({ g, p, max, played, onCompare, proj = false, lens = "actual", league = null, week = null, live = null }: { g: GameView; p: Pair; max: number; played: boolean; onCompare: (a: string, b: string) => void; proj?: boolean; lens?: "proj" | "actual"; league?: string | null; week?: number | null; live?: WeekLivePlayers | null }) {
   // Lane 6 part 6 (l6-p6-s3-shape.md): the number and the stat line by the lens, Projected or Actual; Actual's bar carries a tick at
   // the player's projection (did he reach it, without reading), green once he passed it.
   const projOf = (l: Line | null) => (proj && l ? (faceIn(g, l.id)?.projected ?? null) : null);
-  const valueOf = (l: Line | null) => (lens === "proj" ? projOf(l) : played && l ? l.points : null);
+  // Lane 6 part 8: a week being played, each starter's game: to come (his kickoff in the number's place), live, final, a bye.
+  const stOf = (l: Line | null) => (l && live ? (live[l.id] ?? null) : null);
+  const waits = (l: Line | null) => lens === "actual" && ["pre", "bye", "held"].includes(stOf(l)?.state ?? "");
+  const valueOf = (l: Line | null) => (lens === "proj" ? projOf(l) : played && l && !waits(l) ? l.points : null);
   const va = valueOf(p.a), vb = valueOf(p.b);
   const win = va !== null && vb !== null && p.a && p.b ? (va > vb ? "a" : vb > va ? "b" : null) : null;
   const numbers = lens === "proj" ? proj : played;
@@ -1485,12 +1542,35 @@ function PairRow({ g, p, max, played, onCompare, proj = false, lens = "actual", 
     const own = statsIn(l.id) ?? [];
     const mine = pairKeys.map((key) => own.find((x) => x.key === key)).filter((x): x is NonNullable<typeof x> => !!x);
     // A starter with no line that week says so (the check's P1: a bare "0" read as broken); why (a bye, out) isn't in the view.
-    const line = league && mine.length ? statWords(mine, league) : lens === "actual" && played && l.why.length ? l.why.join(" · ") : league && lens === "actual" && played && l.points === 0 && week !== null ? "No stats" : null;
+    const st = stOf(l);
+    const line = league && mine.length ? statWords(mine, league) : lens === "actual" && played && l.why.length ? l.why.join(" · ") : league && lens === "actual" && played && !waits(l) && l.points === 0 && week !== null ? (st?.state === "live" ? null : "No stats") : null;
+    // Actual, his game still to come: its kickoff, muted ("SUN" over "1:00 PM"); no game this week: a quiet BYE.
+    const num =
+      lens === "actual" && st?.state === "held" ? (
+        <span className="held-hatch h-2.5 w-10 flex-none rounded-[1px]" aria-label="score hidden" data-pair-held />
+      ) : lens === "actual" && st?.state === "pre" ? (
+        <span className="flex flex-none flex-col items-center leading-none text-muted-foreground" data-pair-kick={st.at ?? ""}>
+          {st.at && <span className="type-caption text-[11px] tracking-[0.06em]">{dayOf(Date.parse(st.at))}</span>}
+          <span className="type-num mt-0.5 text-[12px]">{st.at ? timeOf(Date.parse(st.at)) : "–"}</span>
+        </span>
+      ) : lens === "actual" && st?.state === "bye" ? (
+        <span className="type-caption flex-none rounded-[2px] bg-quiet-tag px-1.5 py-0.5 text-[11px] tracking-[0.06em] text-quiet-tag-foreground" data-pair-bye>
+          Bye
+        </span>
+      ) : numbers ? (
+        <span className={`flex flex-none flex-col leading-none ${end ? "items-start" : "items-end"}`}>
+          <span className="flex items-center gap-1">
+            {lens === "actual" && st?.state === "live" && <i aria-label="playing now" data-pair-live className="size-1.5 rounded-full bg-live" />}
+            <b className={`type-num text-[17px] ${lens === "proj" ? `text-muted-foreground ${strong ? "" : "font-normal"}` : strong ? "text-foreground" : "font-normal text-muted-foreground"}`}>{v === null ? "–" : lens === "proj" || league ? proj1(v) : signed(r1(v))}</b>
+          </span>
+          {lens === "actual" && st?.state === "live" && pr !== null && <span className="mt-0.5 text-[12px] text-muted-foreground">of {proj1(pr)}</span>}
+        </span>
+      ) : null;
     return (
       <span className={`flex min-w-0 flex-col ${end ? "items-start" : "items-end"}`}>
         <span className={`flex w-full min-w-0 items-center gap-1.5 ${end ? "" : "flex-row-reverse"}`}>
           {/* A projection is never drawn as a score (the check, PFD R1): muted, the pair's higher by weight alone. */}
-          {numbers && <b className={`type-num flex-none text-[17px] ${lens === "proj" ? `text-muted-foreground ${strong ? "" : "font-normal"}` : strong ? "text-foreground" : "font-normal text-muted-foreground"}`}>{v === null ? "–" : lens === "proj" || league ? proj1(v) : signed(r1(v))}</b>}
+          {num}
           <span className={`min-w-0 flex-1 ${end ? "text-left" : "text-right"}`}>
             {/* Condensed caps say who, as on the page's table (the part 6 check: "J. ALLEN" there, "J. Allen" here). */}
             <span className={`type-caption block truncate text-[15px] leading-tight ${strong || !numbers || lens === "proj" ? "" : "text-muted-foreground"}`}>{castName(c, g)}</span>
@@ -1509,12 +1589,12 @@ function PairRow({ g, p, max, played, onCompare, proj = false, lens = "actual", 
             ))}
           </span>
         )}
-        {played && lens === "actual" && (
+        {played && lens === "actual" && !waits(l) && (
           <span className={`relative mt-1 flex h-1.5 w-full ${end ? "" : "justify-end"}`} aria-hidden>
             {l.points > 0 && <span className="h-full rounded-[1px]" style={{ width: `${Math.max(3, w)}%`, background: k === "a" ? YOURS : THEIRS, opacity: strong ? 1 : 0.55 }} />}
             {l.points < 0 && <span className={`h-full rounded-[1px] border border-muted-foreground ${end ? "" : "ml-auto"}`} style={{ width: `${Math.max(6, w / 3)}%` }} />}
             {pr !== null && pr > 0 && (
-              <span data-pair-tick={l.points >= pr ? "passed" : "short"} className={`absolute -top-1 h-3.5 w-0.5 ${l.points >= pr ? "bg-good" : "bg-edge"}`} style={{ [end ? "left" : "right"]: `${Math.min(100, (pr / max) * 100)}%` }} />
+              <span data-pair-tick={l.points >= pr ? "passed" : "short"} className={`absolute -top-1 h-3.5 w-0.5 ${l.points >= pr && st?.state !== "live" ? "bg-good" : "bg-edge"}`} style={{ [end ? "left" : "right"]: `${Math.min(100, (pr / max) * 100)}%` }} />
             )}
           </span>
         )}
@@ -1537,7 +1617,9 @@ function PairRow({ g, p, max, played, onCompare, proj = false, lens = "actual", 
 }
 
 /** Two lineups read across, slot by slot (null pairing: a show before it's scored, two plain lists instead, by the caller). */
-export function PairedLineups({ g, pairs, a, b, played, onCompare, proj = false, lens = "actual", onLens, league = null, week = null }: { g: GameView; pairs: Pair[]; a: Line[]; b: Line[]; played: boolean; onCompare: (a: string, b: string) => void; proj?: boolean; lens?: "proj" | "actual"; onLens?: (to: "proj" | "actual") => void; league?: string | null; week?: number | null }) {
+type WeekLivePlayers = NonNullable<GameView["weekLive"]>["players"];
+
+export function PairedLineups({ g, pairs, a, b, played, onCompare, proj = false, lens = "actual", onLens, league = null, week = null, live = null }: { g: GameView; pairs: Pair[]; a: Line[]; b: Line[]; played: boolean; onCompare: (a: string, b: string) => void; proj?: boolean; lens?: "proj" | "actual"; onLens?: (to: "proj" | "actual") => void; league?: string | null; week?: number | null; live?: WeekLivePlayers | null }) {
   // One scale for the bars and the projection ticks on them.
   const projs = proj ? [...a, ...b].map((l) => faceIn(g, l.id)?.projected ?? 0) : [];
   const max = Math.max(1, ...[...a, ...b].map((l) => Math.abs(l.points)), ...(played ? projs : []));
@@ -1556,7 +1638,7 @@ export function PairedLineups({ g, pairs, a, b, played, onCompare, proj = false,
         <p className="type-caption sticky top-0 z-10 bg-card py-1.5 text-center text-[12px] tracking-[0.08em] text-muted-foreground" data-pair-lens="proj">Projected</p>
       ) : null}
       {pairs.map((p, i) => (
-        <PairRow key={`${p.slot}-${i}`} g={g} p={p} max={max} played={played} onCompare={onCompare} proj={proj} lens={lens} league={league} week={week} />
+        <PairRow key={`${p.slot}-${i}`} g={g} p={p} max={max} played={played} onCompare={onCompare} proj={proj} lens={lens} league={league} week={week} live={live} />
       ))}
     </div>
   );

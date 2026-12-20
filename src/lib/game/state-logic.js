@@ -4194,7 +4194,7 @@ function roundPoints(n){ return Seq.round(n); }
 // docs/PLAN-sports-ready.md step 1.1, part 2: a slate's week in progress, its games final so far (`ep.statEarly`: its lines are the
 // games final so far, its results early: EpisodeLogic.resultsStage), so a table moves as each game ends while head to head, a
 // race and a cut wait for the week's last game, as they wait on a show's early results.
-const STAMPED = { episode: ['statLines', 'statBouts', 'gameFinal', 'gameScore', 'squareDigits', 'statGames', 'statEarly'], state: ['statGroups', 'statDefs', 'statPeriods', 'statTeams'] };
+const STAMPED = { episode: ['statLines', 'statBouts', 'gameFinal', 'gameScore', 'squareDigits', 'statGames', 'statEarly', 'statGameStates'], state: ['statGroups', 'statDefs', 'statPeriods', 'statTeams'] };
 // The settles a sport's game answers (L1 part 4b).
 const SPORTS_SETTLES = ['final', 'stat'];
 class StatsLogic {
@@ -4259,7 +4259,10 @@ class StatsLogic {
     const early = new Set((o && o.early) || []);
     const games = (o && o.games) || {};
     const digits = (o && o.digits) || {};
+    // Lane 6 part 8: a week in progress, each of its games' state by event id ('pre', 'in', 'final', 'off'), for a matchup's words.
+    const states = (o && o.states) || {};
     (state.episodes || []).forEach(ep => {
+      if(states[ep.number] && typeof states[ep.number] === 'object') ep.statGameStates = states[ep.number];
       if(finals.has(ep.number)) ep.gameFinal = true;
       if(games[ep.number] && typeof games[ep.number] === 'object') ep.gameScore = games[ep.number];
       if(digits[ep.number] && typeof digits[ep.number] === 'object') ep.squareDigits = digits[ep.number];
@@ -10550,7 +10553,7 @@ class SpoilerLogic {
       if(s.secretRoles && s.secretRoles.at === ep.number) delete s.secretRoles;
       delete ep.resultsStage; delete ep.noExit;
       // L3 part 2: a sport's stat lines and its game's final (StatsLogic.stamp).
-      delete ep.statLines; delete ep.statBouts; delete ep.gameFinal; delete ep.gameScore; delete ep.statGames; delete ep.statEarly;
+      delete ep.statLines; delete ep.statBouts; delete ep.gameFinal; delete ep.gameScore; delete ep.statGames; delete ep.statEarly; delete ep.statGameStates;
       ep.postMerge = visible ? !!visible.postMerge : false;
       (ep.bets || []).forEach(b => { (b.predictions || []).forEach(p => { p.correct = null; }); delete b.ai; delete b.settledBy; });
       ep.resultsHidden = true;
@@ -11066,7 +11069,7 @@ class GhostLogic {
     const s = out === state ? JSON.parse(JSON.stringify(state)) : out;
     delete s.answerWalk;
     delete s.answerLines;
-    s.episodes.forEach(ep => { if(past.has(ep.number)){ delete ep.statLines; delete ep.statBouts; delete ep.statGames; delete ep.statEarly; } });
+    s.episodes.forEach(ep => { if(past.has(ep.number)){ delete ep.statLines; delete ep.statBouts; delete ep.statGames; delete ep.statEarly; delete ep.statGameStates; } });
     return s;
   }
   static viewAt(state, viewerId, seenThrough, opts){

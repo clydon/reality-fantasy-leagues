@@ -18,7 +18,7 @@ export interface WeekSide {
   seed: number | null;
 }
 
-export type WeekTone = "due" | "set" | "locked" | "early" | "behind" | "waiting" | "out" | "over" | "plain";
+export type WeekTone = "due" | "set" | "locked" | "early" | "behind" | "waiting" | "out" | "over" | "plain" | "live";
 
 export interface WeekCard {
   kind: "matchup" | "standing" | "solo";
@@ -236,11 +236,21 @@ export function thisWeek(g: GameView, c: WeekContext): WeekCard | null {
     const mine = lock ? lock.mine : g.lineup && g.lineup.episode === next?.episode ? g.lineup.starters : null;
     let state: string;
     let tone: WeekTone;
+    // Lane 6 part 8: the week being played and counted for you (never in a held copy: weekLive is null there).
+    const live = !behind && g.weekLive && next && g.weekLive.episode === next.episode ? g.weekLive : null;
     if (behind) {
       const w = waitingEp as number;
       const more = latest > w && !early ? `${epName(W, w, "tag")} ${latest === w + 1 ? "and" : "to"} ${latest} are` : `${epName(W, w, "tag")}'s ${early ? "early results are" : "results are"}`;
       state = `You're up to ${epName(W, w - 1, "tag")}. ${more} waiting for you.`;
       tone = early ? "early" : "behind";
+    } else if (live) {
+      // Lane 6 part 8 (l6-p6-s3-shape.md's live state lines): who leads and by how much, and how many of yours are still to play.
+      const lead = live.you - (live.them ?? 0);
+      const toPlay = (g.lineup?.episode === live.episode ? g.lineup.starters : []).filter((id) => ["pre", "live", "held"].includes(live.players[id]?.state ?? "")).length;
+      const n = g.lineup?.episode === live.episode ? g.lineup.starters.length : 0;
+      const head = Math.abs(lead) < 0.05 ? "Level" : lead > 0 ? `You lead by ${fmt(lead)}` : `${them?.name ?? "They"} ${them?.name === "You" ? "lead" : "leads"} by ${fmt(-lead)}`;
+      state = toPlay ? `${head} · ${toPlay} of your ${n} still to play` : `${lead > 0 ? `You're up ${fmt(live.you)} to ${fmt(live.them ?? 0)}` : lead < 0 ? `You're down ${fmt(live.you)} to ${fmt(live.them ?? 0)}` : head} · final once the box scores are in`;
+      tone = "live";
     } else if (c.move && c.move.kind !== "lineup" && c.move.kind !== "pick") {
       state = "";
       tone = due ? "due" : "waiting";
@@ -266,6 +276,13 @@ export function thisWeek(g: GameView, c: WeekContext): WeekCard | null {
       state = "";
       tone = "plain";
     }
+    // Lane 6 part 8: a week under way but held for you (its scores hidden, or your own pace): that it's under way and how many of
+    // yours are still to play (kickoffs, no spoiler); the page puts the week's Show under it.
+    const begun = !behind && !live && c.sport && g.weekBegun && next && g.weekBegun.episode === next.episode && g.lineup?.episode === next.episode && g.lineup.games ? g.lineup : null;
+    if (begun && tone === "set") {
+      const toPlay = begun.starters.filter((id) => !begun.games![id]?.locked).length;
+      state = toPlay ? `Under way · ${toPlay} of your ${begun.starters.length} still to play · scores hidden` : "Under way · scores hidden";
+    }
     // The championship: what decides it, said once (Round e3n).
     if (roundName === FINAL && c.sport && !behind) state = state ? `Most points wins the title · ${state}` : "Most points wins the title";
     // Last week's opponent hasn't watched it yet (own pace): you may see your result; say they haven't.
@@ -281,7 +298,7 @@ export function thisWeek(g: GameView, c: WeekContext): WeekCard | null {
       stand: next?.stand ?? null,
       state,
       tone,
-      score: null,
+      score: live ? { you: fmt(live.you), them: live.them === null ? "–" : fmt(live.them), early: true } : null,
       mine,
       theirs: lock ? (lock.theirs ?? null) : theirsBefore,
       last: behind ? null : last,

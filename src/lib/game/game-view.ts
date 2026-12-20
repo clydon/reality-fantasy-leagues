@@ -60,6 +60,15 @@ export interface CastFace {
   projStats?: { key: string; value: number; points: number }[];
 }
 
+/** Lane 6 part 8: a week being played, as a matchup shows it: each side's points so far, each starter's game and points. */
+export interface WeekLive {
+  episode: number;
+  you: number;
+  them: number | null;
+  /** By cast id, both sides' starters: "pre" (to come at `at`), "live", "final", "bye" (no game this week); points null until his game starts. */
+  players: Record<string, { state: "pre" | "live" | "final" | "bye" | "held"; at: string | null; points: number | null }>;
+}
+
 export interface TableRow {
   playerId: string;
   userId: string | null;
@@ -492,6 +501,10 @@ export interface GameView extends GameRefIn {
    *  your matchup once its episode's lineups have locked, before its results (null otherwise). Optional: older readers omit them. */
   bets?: SideBets | null;
   locked?: { episode: number; mine: string[]; theirs: string[] | null } | null;
+  /** Lane 6 part 8: your matchup's week while it's played and counted for you (weekLiveOf); null otherwise. */
+  weekLive?: WeekLive | null;
+  /** Lane 6 part 8: your matchup's week begun but held for you, its games begun (weekBegunOf); null otherwise. */
+  weekBegun?: { episode: number; events: string[] } | null;
   /** Step 2b: the league's games for the week about to be played (week-view.ts leagueWeek); null outside head to head. */
   games?: { episode: number; games: WeekGame[] } | null;
   /** Step 2c: every player's points each week at this game's scoring (week-view.ts castWeeks); null before any results. */
@@ -683,6 +696,8 @@ export function gameView(game: GameRefIn, full: LeagueState, playerId: string | 
     prices: pricesOf(view),
     bets: reads ? sideBetsOf(view, me, new Map(everyone.map((r) => [r.playerId, r.name])), through, now) : null,
     locked: seat && pieces.hasActiveRoster ? lockedMatchup(view, me, matchups?.next, now) : null,
+    weekLive: seat && pieces.hasActiveRoster ? weekLiveOf(view, me, matchups?.next ?? null, now) : null,
+    weekBegun: seat && pieces.hasActiveRoster ? weekBegunOf(view, matchups?.next ?? null, now) : null,
     castWeeks: reads && people ? castWeeks(view) : null,
     card: cardDays(view, pick?.episode ?? null),
     games: matchups && pieces.hasActiveRoster && !isPublic ? leagueWeek(view, everyone.map((r) => r.playerId), nextIn?.set ?? null, now) : null,
@@ -953,6 +968,52 @@ function athletePoints(view: LeagueState): Map<string, number> {
     for (const m of StateLogic.StatsLogic.scored(view, ep) ?? []) out.set(m.castawayId, StateLogic.roundPoints((out.get(m.castawayId) ?? 0) + m.points));
   }
   return out;
+}
+
+/** Lane 6 part 8 (S3's live week, l6-p6-s3-shape.md): your matchup's week while it's played and counted for you (its lines early:
+ *  a held copy never has them), each starter's game (to come with its kickoff, live, final; a bye) and points so far, both sides'. */
+function weekLiveOf(view: LeagueState, me: string, next: { episode: number; opponent: string | null } | null, now?: number): WeekLive | null {
+  if (!next || !StateLogic.StatsLogic.on(view)) return null;
+  const ep = view.episodes.find((e) => e.number === next.episode);
+  if (!ep || !(ep.statEarly === true && !!ep.statLines)) return null;
+  const e = ep as typeof ep & { shownGames?: { gameStarts?: Record<string, { at: string }>; holdingGames?: Record<string, string[]> } };
+  const starts = e.gameStarts ?? e.shownGames?.gameStarts ?? {};
+  const holding = e.holdingGames ?? e.shownGames?.holdingGames ?? {};
+  const states = e.statGameStates ?? {};
+  const players: WeekLive["players"] = {};
+  const side = (pid: string) => {
+    let total = 0;
+    for (const id of StateLogic.activeRosterLineupFor(view, ep.id, pid) as string[]) {
+      const event = (holding[id] ?? [])[0] ?? null;
+      const st = event ? states[event] : null;
+      const at = event ? (starts[event]?.at ?? null) : null;
+      // Kicked off but not counted for you (a game begun after you showed the week, its score still hidden): "held", no points.
+      const begun = !!at && Date.parse(at) <= (now ?? Date.now());
+      const state: WeekLive["players"][string]["state"] = !event ? "bye" : st === "final" || st === "off" ? "final" : st === "in" ? "live" : begun ? "held" : "pre";
+      const none = state === "pre" || state === "bye" || state === "held";
+      const line = none ? null : (StateLogic.StatsLogic.lineOf(view, ep, id) as { points: number } | null);
+      const points = none ? null : StateLogic.roundPoints(line?.points ?? 0);
+      players[id] = { state, at, points };
+      total += points ?? 0;
+    }
+    return StateLogic.roundPoints(total);
+  };
+  return { episode: ep.number, you: side(me), them: next.opponent ? side(next.opponent) : null, players };
+}
+
+/** Lane 6 part 8: your matchup's week once its first game has kicked off while it isn't counted for you (held: the spoiler shield,
+ *  or your own pace), its games begun by id (a kickoff passed is no spoiler), for one Show of the week. Null otherwise. */
+function weekBegunOf(view: LeagueState, next: { episode: number } | null, now?: number): { episode: number; events: string[] } | null {
+  if (!next || !StateLogic.StatsLogic.on(view)) return null;
+  const ep = view.episodes.find((e) => e.number === next.episode);
+  if (!ep || (ep.statEarly !== true && StateLogic.episodeHasResults(ep))) return null;
+  const e = ep as typeof ep & { shownGames?: { gameStarts?: Record<string, { at: string }> } };
+  const starts = e.gameStarts ?? e.shownGames?.gameStarts ?? {};
+  const t = now ?? Date.now();
+  // Counted for you (the week shown), only its games begun since and not counted: each still held.
+  const counted = ep.statEarly === true ? (ep.statGameStates ?? {}) : {};
+  const events = Object.entries(starts).filter(([id, g]) => !!g?.at && Date.parse(g.at) <= t && !["in", "final", "off"].includes(counted[id] ?? "")).map(([id]) => id);
+  return events.length ? { episode: ep.number, events } : null;
 }
 
 /** The episode a sport's game counts so far (its lines early, a game being played), as this copy has it, else null. */

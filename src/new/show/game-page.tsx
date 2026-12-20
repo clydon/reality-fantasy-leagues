@@ -536,6 +536,7 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
               move={moveDue && movePart ? <>{movePart}{reveal}</> : movePart}
               reveal={moveDue && movePart ? null : reveal}
               words={show.words}
+              league={sportLeague}
               onMatchup={(n) => (week.kind === "matchup" && n !== null ? drill.open({ kind: "matchup", playerId: wg.playerId, episode: n }) : wg.you && drill.open({ kind: "person", playerId: wg.you.playerId, episode: n }))}
               onLast={(n, pid) => drill.open({ kind: "matchup", playerId: pid ?? wg.playerId, episode: n })}
             />

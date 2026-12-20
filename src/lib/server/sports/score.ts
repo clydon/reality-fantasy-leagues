@@ -424,7 +424,7 @@ export async function sidesFor(state: LeagueState, episode: number, games?: Map<
 /** A final game's score as the squares read it (StatsLogic.stamp's `o.games`). */
 type GameScore = Pick<SportsGameFacts, "status" | "sides" | "periods">;
 /** What a stamp writes (StateLogic.StatsLogic.stamp's `o`). */
-type Stamp = { lines: Record<number, Record<string, Stats>>; early: number[]; bouts: Record<number, Record<string, StatBout[]>>; groups: Record<string, string>; teamIds: Record<string, string>; finals: number[]; defs: CategoryDefs; games: Record<number, GameScore>; periods: number | null; byGame: Record<number, Record<string, Record<string, Stats>>> };
+type Stamp = { lines: Record<number, Record<string, Stats>>; early: number[]; states: Record<number, Record<string, string>>; bouts: Record<number, Record<string, StatBout[]>>; groups: Record<string, string>; teamIds: Record<string, string>; finals: number[]; defs: CategoryDefs; games: Record<number, GameScore>; periods: number | null; byGame: Record<number, Record<string, Record<string, Stats>>> };
 // The league poll reads every 15 s (league-read.ts readyLeague), and a season's kept finals are big (everyone's counts, a game an
 // episode): each server instance keeps the last stamp it worked out for a league, with a fingerprint of what it read (32 bytes: the
 // season's kept finals, its games called off, its cast's provider ids and positions, the league's castaways), and reads the finals again only when it moves.
@@ -456,7 +456,10 @@ function stampOf(g: LeagueGames): Stamp {
   const lines = Object.fromEntries([...g.lines]);
   const early = [...g.lines.keys()].filter((n) => (g.slate.has(n) ? !g.done.has(n) : g.live.has(n)));
   const byGame = Object.fromEntries([...g.byGame].map(([n, m]) => [n, Object.fromEntries(m)]));
-  return { lines, early, bouts: Object.fromEntries(g.bouts), groups: g.groups, teamIds: g.teamIds, finals: [...finals, ...g.done], defs: g.defs, games, periods: g.periods, byGame };
+  // Lane 6 part 8 (S3's live week): a week in progress, each of its games' state (pre, in, final, off), so a matchup says each
+  // starter's to come, live or final. Only for a copy that counts the week (a held one's games all read pre: gamesFrom's mark).
+  const states = Object.fromEntries(early.filter((n) => g.slate.has(n)).map((n) => [n, Object.fromEntries([...g.slate.get(n)!].map(([event, f]) => [event, f.status]))]));
+  return { lines, early, states, bouts: Object.fromEntries(g.bouts), groups: g.groups, teamIds: g.teamIds, finals: [...finals, ...g.done], defs: g.defs, games, periods: g.periods, byGame };
 }
 
 /** A season's fingerprint (its finals, links, cast and, for a part of a game, its kept plays), as it stands now. Games read side by
