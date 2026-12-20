@@ -816,10 +816,16 @@ export function tableOf(view: LeagueState, me: string, userOf: UserOf, right: (p
   // times), from each holding's projected line at this game's table.
   const proj = (view as { castProjections?: Record<string, { episode: number }> }).castProjections;
   const projEp = proj ? view.episodes.find((e) => e.number === Object.values(proj)[0]?.episode) : undefined;
+  // Lane 6 part 10 (the part 9 check: the table's "of 126.6" against the head's "97.6 proj"): a holding with no game that week (a
+  // bye) projects nothing, as the matchup's head counts it.
+  type WeekGames = { gameStarts?: Record<string, unknown>; holdingGames?: Record<string, string[]>; shownGames?: { gameStarts?: Record<string, unknown>; holdingGames?: Record<string, string[]> } };
+  const wk = projEp as (typeof projEp & WeekGames) | undefined;
+  const held = wk ? (wk.gameStarts && Object.keys(wk.gameStarts).length ? wk : wk.shownGames) : undefined;
+  const idle = (id: string) => !!held?.gameStarts && Object.keys(held.gameStarts).length > 0 && !held.holdingGames?.[id]?.length;
   const projectedOf = (pid: string): number | null => {
     if (!proj || !projEp) return null;
     const A = StateLogic.ActiveRosterLogic;
-    const ids = StateLogic.StatsLogic.wholeTeam(view) ? A.teamFor(view, projEp, pid) : pieces.hasActiveRoster ? StateLogic.activeRosterLineupFor(view, projEp.id, pid) : [];
+    const ids = (StateLogic.StatsLogic.wholeTeam(view) ? A.teamFor(view, projEp, pid) : pieces.hasActiveRoster ? StateLogic.activeRosterLineupFor(view, projEp.id, pid) : []).filter((id) => !idle(id));
     const cap = A.captainTimes(view) ? A.captainFor(view, projEp.id, pid) : null;
     let sum = 0;
     let any = false;

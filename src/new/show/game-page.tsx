@@ -37,7 +37,7 @@ import { GameTitleCard } from "./game-title";
 import { kickerOf } from "../ui/title-card";
 import { playsWaivers } from "./waivers";
 import { yourMove } from "./your-move";
-import { SideBetsRow, waiverLine, WeekBlock, WeekGames, YourTeam } from "./game-week";
+import { lineupChangeable, SideBetsRow, waiverLine, WeekBlock, WeekGames, YourTeam } from "./game-week";
 import { oneGame, thisWeek } from "./this-week";
 import { AgainRow, finalLine } from "./whats-on";
 import { GameSettingsPage, useGameSettingsPage } from "../backstage/game-settings";
@@ -278,7 +278,7 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
   // Out of the championship, a lineup still open is still yours to change: its week counts in your points (BACKLOG 469 i, the user
   // 2026-12-12: Week 17 kept for the seats out of it). Only a season that's over has nothing to change.
   const over = week?.tone === "over";
-  const lineupOpen = !!week && !over && !!wg.lineup && !wg.lineup.locked && !strip.due;
+  const lineupOpen = !!week && !over && lineupChangeable(wg.lineup) && !strip.due;
   const changeButton = (
     <button
       type="button"
@@ -297,7 +297,7 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
   );
   const movePart =
     week && lineupMove && !strip.due ? (
-      over || !wmove || !("tab" in wmove.go) || wg.lineup?.locked ? plain(null) : plain(
+      over || !wmove || !("tab" in wmove.go) || (!!wg.lineup && !lineupChangeable(wg.lineup)) ? plain(null) : plain(
         <button
           type="button"
           data-week-change
