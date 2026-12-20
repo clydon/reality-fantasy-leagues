@@ -3171,3 +3171,28 @@ From [l1-views-shape.md](l1-views-shape.md) §3 to §6; decided in the session l
 - Made one way, the user's to overturn: the swatch by the total, not before the name (before it read as a dash, with an end dot as
   an arrow); the fold counts a hidden final as final; Points rounds past 1,000 on the graph only.
 - Left: BACKLOG 590's part 3 note. Rests on: the three l6-p3 docs; the story https://claude.ai/artifact/U4psoazAByuBWzefdn6BfQ.
+
+## 2026-12-20 · Lane 6 (sports), part 4: the push at a game's end, Show in a held row
+- Decided by: BACKLOG 590 (a) and (b) and l6-glance-spec.md's table; the main session's three notes on part 3's season frames and two on
+  the race graph (lane 1's cold read); the build on the redesign world (alex, holding) and E3's taped NFL season; one check (Impeccable
+  26/40, PFD 69/100, a cold read with 25 misses: l6-p4-critique.md, -pfd-eval.md, -cold-read.md) and one batch.
+- What: one push and one bell line at a Call it's final and at a week's last final, from the hourly sports job (matchup.ts
+  refreshSportsEvents, game-pushes.ts pushSportsFinals), a game graded whole (results.ts resultForGame, every final counted), once,
+  within 12 hours. The held line by default ("Bills at Chiefs is over · Your pick's result is waiting", "Results ready: Week 12
+  picks · Your result is waiting"); the result for someone who sees sports scores or has shown every game it rests on ("You were
+  right: Giants won · 23 to 20 · Riley had the Jets", "You won Week 12 picks · 5 of 7 right · Jordan 2nd"); the bell turns a held
+  line into the result once those games are shown (push-core's pushSafe, notify-prefs.ts readNotes' safe.events), no second push.
+  Show in a held row's slot ("Show score" a game, "Show results" a week; asked first, every held game of the row at once; the row's
+  chevron after it; not while a move is due) on the league's longer games, Home's Games sheet and Home's sports rows. A held Results
+  row says "Your pick:". Your team: Points and On bench columns, no key sentence, the stat line in two lines. The race graph: elbow
+  leaders to a pushed label, the top number gone when the leader's label says it.
+- Why: the spec's table (one push a week, one at the final, never per score); the no-explaining rule (the spec's held body "it stays
+  hidden till you show it" cut; Your team's sentence gone); the check's P1s (a bare Show read as "open it"; a held pick read as the
+  result; "Started 0" read as zero starts).
+- Made one way, the user's to overturn: the held body without the shield's explanation; Show asked once for a week (on its first
+  game); a held Home row drops "· game score hidden" beside Show score; the bench figure lit when it beat the start; rows under a
+  matchup's head keep their head's say (no Show each).
+- Not done: the type pass. Merging `redesign` into `redesign-sports` was refused in the lane's permission mode (and applying lane 1's
+  globals.css hunk by hand with it); not worked around. Its before frames are shot at 1746edea (.ui-atlas/stories/game-types-sports/
+  type-before, type-before-tape).
+- Left: BACKLOG 590's part 4 note. Rests on: the three l6-p4 docs; the story https://claude.ai/artifact/Bbm1HfB2kJJs2qryi1xpxz.

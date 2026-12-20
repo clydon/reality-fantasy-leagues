@@ -377,12 +377,17 @@ Pick'em standings, one name and one shield word a game, Home's sports rows; the 
 decisions.md "Lane 6 (sports), part 2". Part 3 done (2026-12-20, d2455ffe to the hand-off): the season graph on E3's taped NFL season,
 the main session's seven notes, Home's mid-week place, one check and its batch; the story https://claude.ai/artifact/U4psoazAByuBWzefdn6BfQ;
 decisions.md "Lane 6 (sports), part 3"; what's left is BACKLOG 590 (its part 3 note: the type pass first, once lane 1's roles are in
-DESIGN.md on `redesign`; then the bell and push). The grid's html
+DESIGN.md on `redesign`; then the bell and push). Part 4 done (2026-12-20, 7f248ffe to the hand-off): the push and the bell's
+line at a Call it's and a week's final (held by default, the result once shown), Show in a held row, the main session's season
+notes, one check and its batch; the story https://claude.ai/artifact/Bbm1HfB2kJJs2qryi1xpxz; decisions.md "Lane 6 (sports), part 4";
+the type pass waits on the merge of `redesign` (refused in the lane's permission mode). What's left: BACKLOG 590's part 4 note. The grid's html
 and its republish need the redesign folder's frames: the main session runs `node scripts/game-types-grid.js html` after the merge.
 
 **Behaviour changes the release notes must say** (the main session, 2026-12-20): a head-to-head lineup game (a show's Weekly Lineup
 and a sport's fantasy league) shows your opponent's starters as set all week, before airtime or kickoff, unless the game's maker
-turned on hiding them until the lock (settings.hideStartersUntilLock; lane 6 part 3, week-view.ts lockedMatchup `open`).
+turned on hiding them until the lock (settings.hideStartersUntilLock; lane 6 part 3, week-view.ts lockedMatchup `open`). New pushes: one when
+a sports Call it ends and one when a week's picks end, held by default ("Bills at Chiefs is over · Your pick's result is waiting"),
+the result for someone who sees sports scores (lane 6 part 4, sports/game-pushes.ts, from the hourly sports job).
 
 **Before the redesign ships: the release checklist (must pass).** The user, 2026-12-19 ~11:47 PM (relayed): "As long as the fix is
 included (or we ensure the bug doesn't exist in the redesign)". Each is a reusable check in scripts/dev-test that fails on master's
