@@ -140,3 +140,27 @@ Built in part 3 (decisions.md "Lane 3, part 3"; A13 to A18, the user's to overtu
 
 Left for part 4: the redraft stage (a game in stages in the world), 578.4 and 578.5, the check and its batch, the after frames on every
 state, the catalog's letters, the grid, lane 3's story.
+
+## A part 4 (2026-12-20): the redraft stage, a stage's end, the cut on every view, the empty slot
+
+Built in part 4 (decisions.md "Lane 3, part 4"; A19 to A24, the user's to overturn on lane 3's story):
+
+- **stages, witnessed (A19):** W17r Cut & Redraft in game-types-world.js `--pairwise` (redraftStages): the game's league and a league a
+  stage tied to it, as the engine lab makes them; a guillotine over Ep 1 to 4, then "New draft" from Ep 5, each stage a snake draft of
+  three with its own log, so each stage's page carries its own board. The plate "New draft · 4th overall · 2.5 points behind Riley",
+  the stage track (Guillotine "you 4th · −4", New draft "1 of 9 played · 1st so far"), Standings' overall by stage.
+- **A stage's end isn't the game's (A20):** a finished stage shows no next cut (game-twists.ts nextCut: none past the game's own last
+  episode), names its last episode ("+4 in Ep 4", never "in the finale"), offers no Again, and its end card says "Stage over after Ep
+  4 · you were 4th · −4 points"; Tonight shows no "Final" card for it (its game goes on).
+- **A stage is never a game of its own (A21):** the Games sheet lists the game, not its stages (couch-joins.ts couchGameList drops
+  `stageOf`); Tonight's card for a game in stages leads with the overall, the stage named first: "New draft · 2.5 points behind Riley",
+  the chip the overall's place (the catalog's G "2nd overall · the merge stage").
+- **cut-line on every view (A22):** the Games row, Tonight's card and the watch along say the page's "At risk · 1 point from safe" /
+  "2nd · safe · 3 points above the cut" (modules.ts cutSide over the seats, the next cut from the hub's kept cut rule: hub-standing.ts
+  leadOfState `cut`), never still-in's "Still in · 2 left". The header's tags are the stage on now's.
+- **The header's tags against the line it shows (A23):** a tag is dropped only when the line on screen says it (best ball's "Best 2
+  count" was dropped against the game's short line, which the header no longer shows).
+- **An empty group slot (A24, BACKLOG 578.4):** when the show has a group to pick, the slot is a move ("1 to do" on the lineup card, its
+  chooser drawn whatever the strip leads with); when it has none (after the merge), the row says so: "No tribe · No tribes to pick now
+  · it scores nothing", the slot named in the show's word ("Tribe slot"). The castaway's sheet lists every episode they played, a quiet
+  one "Nothing scored" (BACKLOG 578.5).

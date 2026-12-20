@@ -151,6 +151,13 @@ test("what leads a pick comes from the spec and the rulebook: danger for who sta
   const lineup = L.leadOfMove({ get: { by: "draft", each: 4, order: "snake", own: "exclusive" }, score: { by: "moments", points: null }, count: { start: 3 } }, { ...ctx, game: "Survivor Draft" });
   assert.equal(lineup.col.id, "points/part");
   assert.match(lineup.col.label, /Points an episode · Survivor Draft/);
+  // Who wins, in a game scored by who lasts (lane 3 part 4, an Outlast): its points a part are everyone's still in alike, so the show's
+  // big wins lead, never "points an episode".
+  const winner = { answer: "person", settle: { by: "results", take: "winner" } };
+  assert.equal(L.leadOfQuestion(winner, { ...ctx, game: "Couch Cup" }).col.id, "points/part", "a points game: its own points lead");
+  const outlast = L.leadOfQuestion(winner, { ...ctx, game: "Couch Cup", byPlace: true });
+  assert.equal(outlast.kind, "table");
+  assert.notEqual(outlast.col.id, "points/part", "an Outlast: not its own points");
 });
 
 test("a sport's pick leads on what its game counts, in the chip's own words", () => {
