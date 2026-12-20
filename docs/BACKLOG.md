@@ -2369,7 +2369,32 @@ in BACKLOG 569's long checks and left alone: nothing in that step touches answer
 (blind.js's E1d check: a kind it answers, Spec.botAnswers). Whether trivia is a kind bots answer (bots.ts runBots), or the check
 expects what bots don't do. Who takes it: the bots/E1 work. [S · bots]
 
-**579. Lane 3 (drafts and seasons): what part 1 left** (the redesign lane, session 29, 2026-12-20; docs/PLAN-game-types.md "L3";
+**580. Lane 3's leftovers** (the redesign lane, session 33, 2026-12-20; decisions.md "Lane 3, part 5"; lane 3's story). Each with who
+takes it:
+1. **Witness gaps** (said in lane 3's story, not built): "Bounty on Jenna" (the fixture has no who-voted-for-whom, so the bounty's
+   votes never fire); worth over time (a market's prices by episode need a worth series in the read); the race's line graph with the
+   finish line (its bars carry the finish); "$34 left" while an auction is on (W5 isn't on the draft state's couch); Home's and the
+   bell's cut words from cards kept before part 4 (they fall back to still-in's until made again). [L3 follow-up, with the fixture]
+2. **A game in stages on the watch along** reads its overall through the stages' walk at your mark, so tonight's live points in its
+   current stage don't move its chip until results (live-games.ts). The current stage's live table added to the overall would. [L3
+   follow-up or the watch along's owner]
+3. **The detector on Home** (lane 3 part 5's run): the On TV reel with two cards runs its second 6 px past the panel's clip into the
+   fade (reads as more to scroll); Your shows' episode tick "13" white at 55% over art (3.6:1). [L1, the glance views / Home]
+4. **A market still in points in two places:** its Castaways tab and Your season ("+1 Ep 5"); the lineup rows say dollars now. [L3
+   follow-up]
+5. **kindOf's "a cut every 2 episodes"** says "episodes" whatever the show calls them (kindOf has no words). [the named-styles step or
+   whoever next touches glance.ts]
+6. **Standings rows' "▲1" / "▼1"** are glyphs (the craft floor bans glyphs for icons; the market rows now say "up $4" in words). [the
+   named-styles step]
+7. **The world's auctions keep no lineups** (part 4), so W18's alex has nobody starting and Tonight shows "Episode 5's lineup slipped
+   by" for every frame at mid-season. Real (alex never set one), but it reads as the fixture's. [game-types-world.js, the next lane
+   that shoots mid-season]
+8. **An Outlast before its start** shows each castaway's points from episodes before the game's first ("Eric Macksoud · 1 point ·
+   still in" on Couch Cup, which starts with Ep 6): game-view.ts castawayPoints isn't cut at the game's span as castawayEventStats
+   is. (The recap card "Ep 5: 0 points · T2" before the start is fixed: none before the game's own first episode.) [L3 follow-up]
+[L3 · redesign]
+
+**579. ✅ Done 2026-12-20 (lane 3, parts 1 to 5; what was left moved to 580). Lane 3 (drafts and seasons): what part 1 left** (the redesign lane, session 29, 2026-12-20; docs/PLAN-game-types.md "L3";
 the round docs/design-round/l3-intent.md, -pfd.md, -shape.md; decisions.md "Lane 3, part 1"; before frames
 .ui-atlas/stories/game-types/l3-before/mid-alex/ and lane 1's after/<state>-alex/page-W3*, part 1's l3-wip/<state>-alex/). Part 1
 built W3 Outlast's draft board kept, the race, one rule sentence, the grid's points, Scores' split, the watch along's team, the finale

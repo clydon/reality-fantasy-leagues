@@ -229,6 +229,12 @@ need a small pass on that to make sure the look is homogeneous."):
    stages in the world (a guillotine, then a New draft, each its own board); a finished stage never a final, a next cut or Again; stages
    off the Games sheet, the overall on Tonight's card and the stage's page; the cut's "At risk" on every view; 578.4 and 578.5; an
    Outlast's winner call by big wins; the check and its batch. Part 5: the batch's rest, the after frames, the grid, the story.
+   **Lane 3, part 5** (beb19c2d to the hand-off; decisions.md "Lane 3, part 5"; l3-shape.md "A part 5"): the check's batch done (one
+   number for a castaway in a moments game, the overall's bars the totals, a stage's rail on its page, a market in dollars, the claim
+   sheet distilled, the grid's key, one tag for one deadline, the race's chip the place), the detector's findings, a game in stages one
+   chip on the watch along; the main session's two (the watch along's top is layout A; headlines italic); the after frames on every
+   state, the catalog and grid, lane 3's story. **Lane 3 is done**; L4 (pools and survival) is next, after the main session's merges
+   and the named-styles step.
    **Lane 2, part 2** (4e2b8471, 7188d3fe; decisions.md "Lane 2, part 2"): head to head on every glance view and the reveal, Your
    season's race, waivers' three questions on the page. Part 3: BACKLOG 577 (d) to (k).
    **Lane 2 (lineups and head to head), part 1** (db54d43f, b8635515; decisions.md "Lane 2, part 1"; BACKLOG 577): the round

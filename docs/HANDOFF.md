@@ -651,6 +651,19 @@ me" and the reveal screen): 5 fail before (its loading frame among them), all pa
   touched files, the unit files (125 of 126: the local database's round trip, as noted before), check-h2h.js and the walker's g and
   h pass. Not run: check-moves-run and check-reveal-wait (Tonight, the strip, the sheets and the reveal untouched). No long checks:
   nothing scores differently (screens, words and read-only views; the engine untouched).
+  **Session 33, 2026-12-20: lane 3, part 5, its last** (beb19c2d to the hand-off; BACKLOG 579 closed, 580 its leftovers). The check's
+  batch done: a moments game's own points on its waivers page, claim sheet and castaway sheet (Jelly 6, not the season stats' 7.5 at
+  another game's table); the overall's bars the totals from a zero line, the stages in words; a stage's page with the game's rail; a
+  market in dollars; the claim sheet distilled for four or fewer free ("Claim Mike"); waivers' Back names the game; the grid's key
+  and the sparks' label; one tag for one deadline; the race's chip the place, "a cut every 2 episodes", "Vote-outs take 2". The
+  detector's findings (faded rows dim their faces, not their words; section titles h2). A game in stages is one chip on the watch
+  along, read through its stages' walk (it listed the game and each stage, "1st · tied"); chips at least their word's width. The
+  main session's two: the watch along's top is layout A (layout B and `?wa=swipe` out), headlines italic (DESIGN.md). The after
+  frames on every state (.ui-atlas/stories/game-types/l3-after/, l3-after-pairwise/, l3-after-move/, l3-after-call/), the catalog's
+  letters, witnesses W14b and W17r and FRAMES, the grid republished, lane 3's story. decisions.md "Lane 3, part 5"; l3-shape.md "A
+  part 5". tsc, eslint on the touched files, the unit files (the local database's round trip, as before), check-h2h.js,
+  check-mini-stages.js, the walker's g and h, check-moves-run.js and check-reveal-wait.js (pace, airing, steps) pass. No long checks:
+  nothing scores differently (reads, words and views; the engine untouched).
   **Session 32, 2026-12-20: lane 3, part 4** (940087c9 to the hand-off; BACKLOG 579 says what's left). W17r Cut & Redraft in
   game-types-world.js `--pairwise` (redraftStages: a game in stages as the engine lab makes one, a guillotine over Ep 1 to 4 then a
   New draft from Ep 5, each stage its own snake draft and board). A finished stage never shows a next cut (game-twists.ts nextCut),
@@ -685,7 +698,9 @@ me" and the reveal screen): 5 fail before (its loading frame among them), all pa
   titles wrap. decisions.md "Lane 3, part 2"; l3-shape.md "A part 2". tsc, eslint on the touched files, the unit files (137 of 138:
   the local database's round trip, as before), check-h2h.js, the walker's g and h, check-moves-run.js and check-reveal-wait.js (pace,
   airing, steps) pass. No long checks: nothing scores differently (the engine untouched; read-only views and words).
-  **First, next session: L3, part 5** (BACKLOG 579; the session loop's hand-off carries the whole prompt).
+  **First, next session: the main session's merges and the named-styles step (docs/PLAN-design-system.md), then L4, pools and
+  survival** (docs/PLAN-game-types.md "L4"; the session loop's hand-off carries L4's seed).
+  **Before that (done): L3, part 5, lane 3's last.**
   **Before that (done): L3, part 4.**
   **Before that (done): L3, part 3.**
   **Before that (done): L3, part 2.**

@@ -1329,7 +1329,8 @@ function RecapLine({ show, wg, gl, news, second, onTab }: LeagueProps & { gl: Gl
   // A bank (round e3b, R4): the night in the bank's terms, what the bets did and the bank after, or that there were none.
   const bankQ = useGameQuestions(show.header?.seasonId ?? null, wg.leagueId, null, wg.page.facts.bank != null && !!gl.you);
   const night = bankQ.data?.bank?.nights.find((x) => x.episode === L.ep) ?? null;
-  if (L.ep < 1 || (!gl.you && gl.design.measure !== "hearts")) return null;
+  // Nothing before the game's own start (lane 3 part 5: "Ep 5: 0 points · T1" on a game that starts with Ep 6).
+  if (L.ep < 1 || L.ep < (wg.from ?? 1) || (!gl.you && gl.design.measure !== "hearts")) return null;
   // Out of a pool before this episode (round e3p): it wasn't your night at all, never "your pick went home" and no place.
   const poolMe = gl.you ? poolOf(wg, show)?.by.get(gl.you.playerId) : null;
   const wasOut = !!poolMe && poolMe.out != null && poolMe.out < L.ep;
@@ -1343,7 +1344,7 @@ function RecapLine({ show, wg, gl, news, second, onTab }: LeagueProps & { gl: Gl
         : gl.design.last === "lives"
           ? L.words
           : `${L.words}${L.unit ? ` ${L.unit === "pts" || L.unit === "pt" ? (/^[+−-]?1$/.test(L.words) ? "point" : "points") : L.unit}` : ""}`;
-  const where = wasOut || gl.design.measure === "hearts" || !gl.you ? "" : ` · ${gl.design.value === "record" ? rec(gl.you.record) : gl.you.tied ? `T${gl.you.place}` : ord(gl.you.place)}${L.moved ? ` ${L.moved > 0 ? "▲" : "▼"}${Math.abs(L.moved)}` : ""}`;
+  const where = wasOut || gl.design.measure === "hearts" || !gl.you ? "" : ` · ${gl.design.value === "record" ? rec(gl.you.record) : gl.you.tied ? `tied ${ord(gl.you.place)}` : ord(gl.you.place)}${L.moved ? ` ${L.moved > 0 ? "▲" : "▼"}${Math.abs(L.moved)}` : ""}`;
   const whose = second === "picks" ? "picks" : second === "answers" || second === "couch" ? (wg.page.facts.bank != null ? "bets" : "answers") : second === "matchup" ? "matchups" : "scores";
   return (
     <button type="button" data-recap onClick={() => onTab(second)} className="nd-press mt-3 flex w-full items-center justify-between gap-2.5 rounded-[12px] bg-card px-3.5 py-3 text-left">
