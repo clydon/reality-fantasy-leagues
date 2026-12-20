@@ -914,7 +914,7 @@ export function MatchupTitle(g: GameView, pid: string, n: number, words: ShowDat
       : `${pair} · ${verb === "a tie" ? "a tie" : `${verb} by ${by}`}`;
   } else if (sportWeek(g) && n > g.through && (g.revealFirst === n || (!!g.catchUp && n <= g.catchUp.latest)))
     // Lane 6 part 6 (the shape's sublines): a week played but held at your own pace isn't pending.
-    subtitle = `${pair} · ${epName(words, n, "short")}'s results are held for you`;
+    subtitle = `${pair} · ${epName(words, n, "short")}'s results are hidden`;
   // Lane 6 part 8 (the check: Fan's held sheet said "final once the box scores are in"): a week under way, held for you.
   else if (sportWeek(g) && m.a?.you && g.weekBegun?.episode === n && g.weekLive?.episode !== n) subtitle = `${pair} · under way · scores hidden`;
   else if (m.lockA && sportWeek(g) && m.a?.you && g.lineup?.games && g.lineup.episode === n) {

@@ -388,7 +388,7 @@ export function MatchupList({ league, lnow }: { league: string; lnow: LeagueNow 
     if (g) return g.line.replace(/ · (game )?(score|result) hidden$/, "");
     const x = res.ready ? res.seen.find((y) => y.r.leagueId === r.leagueId) : null;
     if (!x || x.r.asks || x.r.over) return null;
-    if (x.held) return "Held";
+    if (x.held) return "Hidden";
     return x.r.you.place != null ? `${ordinal(x.r.you.place)} of ${x.r.players} · ${Math.round(x.r.you.points * 10) / 10} so far` : null;
   };
   const block = (ms: typeof live) =>

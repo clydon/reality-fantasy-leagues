@@ -59,7 +59,7 @@ function GameCardOf({ league, event, onShown }: { league: string; event: string;
   const over = game.status === "post";
   const score = (id: string) => scoreOf(game)[id] ?? 0;
   const lead = over ? [...sides].sort((a, b) => score(b.id) - score(a.id))[0]?.id : null;
-  const top = held ? "Score held" : over ? "Final" : game.status === "in" ? `Live${game.detail ? ` · ${game.detail}` : ""}` : at ? `${dayOf(at)} ${clockOf(at)}` : "Not set yet";
+  const top = held ? "Score hidden" : over ? "Final" : game.status === "in" ? `Live${game.detail ? ` · ${game.detail}` : ""}` : at ? `${dayOf(at)} ${clockOf(at)}` : "Not set yet";
   return (
     <div data-sport-game-card={event} className="relative mx-4 mt-4 overflow-hidden rounded-[10px] bg-card">
       <div className="flex items-center justify-between px-3.5 pt-2.5 text-[13.5px]">
@@ -89,14 +89,14 @@ function GameCardOf({ league, event, onShown }: { league: string; event: string;
         <div key={s.id} className={`flex min-h-14 items-center gap-3 px-3.5 ${i ? "border-t border-border" : ""} ${over && !held && lead && lead !== s.id ? "text-muted-foreground" : ""}`}>
           <TeamMark abbr={s.abbr} color={s.color} size="md" team={`team:${league}:${s.id}`} />
           <b className="min-w-0 flex-1 truncate text-[17px] font-bold">{s.short}</b>
-          {sc.started && <b className="type-num w-12 text-right text-[34px]">{held ? <i className="inline-block h-[3px] w-4 rounded-sm bg-muted-foreground align-middle" aria-label="held" /> : score(s.id)}</b>}
+          {sc.started && <b className="type-num w-12 text-right text-[34px]">{held ? <i className="inline-block h-[3px] w-4 rounded-sm bg-muted-foreground align-middle" aria-label="hidden" /> : score(s.id)}</b>}
         </div>
       ))}
       <PlayPlate
         data="sport-game-live"
         caps
         title={over && !held ? "The watch along" : "Watch along"}
-        line={over && !held ? "The couch's chat, Reddit's best, how your games went" : held ? "From where you are: the score stays held" : game.status === "in" ? "The plays and the couch's chat, live" : "The plays and the couch's chat, from kickoff"}
+        line={over && !held ? "The couch's chat, Reddit's best, how your games went" : held ? "From where you are: the score stays hidden" : game.status === "in" ? "The plays and the couch's chat, live" : "The plays and the couch's chat, from kickoff"}
         onClick={() => openLive(league, event)}
       />
     </div>

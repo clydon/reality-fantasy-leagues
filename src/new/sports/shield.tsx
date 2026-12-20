@@ -24,7 +24,7 @@ export function ShieldRow({ held, showing, onShowAll, onHide, trailing }: { held
       </span>
       <span className="min-w-0 flex-1 leading-tight">
         <b className="block truncate text-body-small font-bold">{showing ? "Scores showing" : "Scores hidden"}</b>
-        <small className="block truncate text-detail text-muted-foreground">{showing ? "Live, as they happen" : held ? `${held} held` : "Nothing held right now"}</small>
+        <small className="block truncate text-detail text-muted-foreground">{showing ? "Live, as they happen" : held ? `${held} hidden` : "Nothing hidden right now"}</small>
       </span>
       {showing ? (
         <button type="button" data-shield-hide onClick={onHide} className={btn}>
@@ -137,7 +137,7 @@ export function HeldCover({ name, onShow, className = "relative" }: { name: stri
 export function ShowAllSheet({ open, onOpenChange, names, onShow }: { open: boolean; onOpenChange: (o: boolean) => void; names: string[]; onShow: () => void }) {
   const n = names.length;
   return (
-    <Sheet open={open} onOpenChange={onOpenChange} title={`Show all ${n} held ${n === 1 ? "score" : "scores"}?`} subtitle="Records and standings move with them.">
+    <Sheet open={open} onOpenChange={onOpenChange} title={`Show all ${n} hidden ${n === 1 ? "score" : "scores"}?`} subtitle="Records and standings move with them.">
       <div data-show-all-ask className="flex flex-col gap-2.5 pb-1">
         <p className="text-body-small leading-snug text-muted-foreground">{names.join(" · ")}</p>
         <Btn

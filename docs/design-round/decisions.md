@@ -3473,6 +3473,31 @@ From [l1-views-shape.md](l1-views-shape.md) §3 to §6; decided in the session l
 - Noticed, left: lineup-sheet.tsx 186 calls Date.now in render (eslint react-hooks/purity, the same at HEAD); the redesign world's
   Season league (no draft yet) says "Week 12: waiting on Alex's lineup." once per seat in one run-on line under its table.
 
+## 2026-12-20 · Lane 6 (sports), part 18: rule 2, a seat behind told its week, Squares paying while it's on
+
+- Decided by: the user's rule 2 (2026-12-20 10:40 AM, the main session's recommendation: a sports lineup locks at each player's
+  kickoff for everyone, whether or not they've watched; own pace and the shield only hide results; shows keep their own-pace
+  lineups), built as part 16's map said; unit cases first (tests/sports-hook.test.js "rule 2"); the screens it reaches at 390 on the
+  taped NFL season (sports-types-shots.js --run=nfl-couch-own, Fan and Tinkerer at Week 17's end) against part 17's frames of the same
+  moment; the pushes through sports-push-check.js on the taped season and on redesign-map-world.js --squares --quarter=2.
+- **The engine's switch is GhostLogic.kicksOff** (a game scored by a sport's stats). A seat behind's copy keeps its week's locks
+  (rewindTo: kickoffs, the day's or week's lock, a hand lock), no late window opens (lateWindow null, lateCopy never reopens), each
+  set keeps its time (applyAs keeps `lineupsAt`). The per-player honour window (`honourShut`, `LineupMove.honour`, the dock's "locks
+  2 days after his game") is gone; `pace.hours` still says when a week counts as watched. Pick'em and other sports games of picks are
+  left as they were (the rule names lineups): BACKLOG 590's part 18 note asks the main session.
+- **Nobody still plays a sports week** (game-view.ts toPlayOf): no "Not final: Fan can still change theirs", no waiting square, and the
+  record on the page is the hub's. Fan's page at Week 17's end (behind, every game kicked off) lost "Change your lineup".
+- **A seat behind is told its week** (tellWeek): held, its bell turned into the result once its season mark passes the week (`spoils`),
+  never by showing a game. Fan and Drive-by now get "Fantasy football's result is ready", the bell "Tinkerer won · you were 4th".
+- **Squares pay while the game is on**: the stats stamp gave Squares only finals' scores, so no quarter paid before the final for
+  anyone; a game being played now carries its live score and the periods it has finished (score.ts). A player hiding scores who
+  showed the game reads it live (season-games.ts shownSquares): the page's Q1 tile "7–3 +1 You", the push "Your square won the 1st
+  quarter"; hidden, nothing.
+- How it plays names the sport's periods ("the end of the first quarter"): the stamp carries their word (`statPeriodWords`).
+- Left alone: the 2nd quarter's end reads "the end of the second quarter" in How it plays where the tiles say Half; the hero's empty
+  "AT" logo over the art in the redesign world (its pictures weren't loaded); a show's own-pace matchup waiting on a late move still
+  counts on the hub (hub-standing.ts has no seats' marks), the page's record without it.
+
 ## 2026-12-20 · Lane 1, part 5: the game page's lifecycle cards
 
 From [l1-views-shape.md](l1-views-shape.md) §7, its open choices settled in [l1-lifecycle-shape.md](l1-lifecycle-shape.md); decided in

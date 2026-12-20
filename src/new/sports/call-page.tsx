@@ -43,7 +43,7 @@ function CallPageBody({ c, call, couchId, onBack }: { c: JoinGame; call: NonNull
         </div>
       )}
       <div className="mx-4 mt-6">
-        <PlayPlate data="call-page-live" title="Open the watch along" line={held ? "Where you are: the score stays held" : "The call's card is in its chat"} onClick={() => openLive(call.league, call.event)} />
+        <PlayPlate data="call-page-live" title="Open the watch along" line={held ? "Where you are: the score stays hidden" : "The call's card is in its chat"} onClick={() => openLive(call.league, call.event)} />
       </div>
     </CallFrame>
   );
