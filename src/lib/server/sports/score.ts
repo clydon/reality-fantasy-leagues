@@ -235,7 +235,10 @@ function gamesFrom(state: LeagueState, data: SeasonRows, o: { mark?: number | nu
     if (status !== "final") {
       // L3 part 3b: a game called off says why (postponed: its makeup, when there is one, a game of its own; cancelled).
       const called = status === "off" && (r.called === "postponed" || r.called === "canceled") ? { called: r.called as "postponed" | "canceled" } : {};
-      setGame(n, event, { status, sides: status === "pre" ? teams.map((id) => ({ id, score: 0 })) : known, lines: {}, teams: {}, ...called });
+      // Lane 6 part 18: a game being played, its score and the periods it has finished as the live feed has them (Squares pays at a
+      // quarter's end while it's on: TeamSport.periodScores, finished periods only), never the row's hourly score.
+      const now = live && !live.kind ? { sides: live.sides.map((x) => ({ id: x.id, score: x.score })), ...(live.periods?.length ? { periods: live.periods } : {}) } : null;
+      setGame(n, event, { status, sides: status === "pre" ? teams.map((id) => ({ id, score: 0 })) : (now?.sides ?? known), ...(now?.periods ? { periods: now.periods } : {}), lines: {}, teams: {}, ...called });
       if (!live) continue;
       out.live.add(n);
     }
@@ -448,7 +451,10 @@ function stampOf(g: LeagueGames): Stamp {
   const finals = [...g.games].filter(([, f]) => f.status === "final" || f.status === "off").map(([n]) => n);
   // L3 part 2e: each final game's score, for squares (its sides and each period's end); a called-off one's its status alone (its
   // squares pay nobody: payScore's 'off').
-  const games = Object.fromEntries(finals.map((n) => { const f = g.games.get(n)!; return [n, { status: f.status, sides: f.sides, ...(f.periods ? { periods: f.periods } : {}) }]; }));
+  // Lane 6 part 18: a game being played too (its score and finished periods so far: squares' pays while it's on), only for a copy that
+  // counts it (a read with live lines: gamesFrom's `live`).
+  const scored = [...finals, ...[...g.live].filter((n) => !finals.includes(n) && g.games.get(n)?.status === "in")];
+  const games = Object.fromEntries(scored.map((n) => { const f = g.games.get(n)!; return [n, { status: f.status, sides: f.sides, ...(f.periods ? { periods: f.periods } : {}) }]; }));
   // L3 part 2f: a slate's episode's lines, the week's and each game's (a table scored game by game: byGame). Step 1.1, part 2
   // (docs/PLAN-sports-ready.md): a week in progress too, its games final so far, its results early (StatsLogic.stamp's `early`),
   // so a table moves as each game ends; it's final, and head to head, a race or a cut is decided, once every game in it is over.

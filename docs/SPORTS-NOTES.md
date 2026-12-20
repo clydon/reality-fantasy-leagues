@@ -37,13 +37,19 @@ still can't start a sports game.
   games on the state (air-times.ts `stampSportLocks`: `ep.gameStarts`, `ep.holdingGames`); stamped keys are never saved
   (`StatsLogic.stampedKeys`, stripped by db.ts's replacer). A lineup set mid-week counts from the next game to start
   (`ep.lineupsAt`, `ActiveRosterLogic.lineupAt`).
-- **Own pace, a seat behind.** Its copy (`GhostLogic.viewFor` → `rewindTo`) drops the week's game stamps, so its week plays as one
-  lineup until it shows the results; the sheet still shows each player's game from the whole game (game-view.ts `shownGamesOf`).
-  A whole league catching up gets `ep.shownGames` instead (air-times.ts `stampShownGames`).
-- **The honour window is limited by time** (the user, 2026-12-12): each sport's `pace.hours` in src/lib/sports/defaults/*.json
-  (football and soccer 48, baseball, basketball and hockey 24). A week counts as watched that long after its last game's start
-  (sports/pace.ts `paceFloor`; it also counts as watched once the next week starts: `pace.by`), and a seat behind can't move a
-  player whose own game started longer ago (`rewindTo`'s `ep.honourShut`, `validateLineup`; `LineupMove.honour` for the sheet).
+- **Rule 2: a sports lineup locks at each player's kickoff for everyone** (the user, 2026-12-20), watched or not. Own pace and the
+  spoiler shield only hide results; a show's game keeps its own-pace lineups. The engine's switch is `GhostLogic.kicksOff` (a game
+  scored by a sport's stats): a seat behind's copy (`viewFor` → `rewindTo`) keeps the week's stamps (`gameStarts`, `holdingGames`,
+  `locksAt`, `airsAt`, a hand lock), `lateWindow` never opens for it (no late copy, no "waiting on"), and `applyAs` keeps each set's
+  time (`ep.lineupsAt`). So nobody "still plays" a sports week (game-view.ts `toPlayOf`): no "Not final: Fan can still change
+  theirs", and a record reads the same on the game page and the hub. Only a league going back over a season as a whole (RevealLogic,
+  `ep.shownGames`: air-times.ts `stampShownGames`) shows its weeks' games without their locks (`sportLock: "results"`).
+- **A week counts as watched by time** (the user, 2026-12-12): each sport's `pace.hours` in src/lib/sports/defaults/*.json
+  (football and soccer 48, baseball, basketball and hockey 24) after its last game's start (sports/pace.ts `paceFloor`; it also
+  counts as watched once the next week starts: `pace.by`). The per-player honour window it once also set (`ep.honourShut`,
+  `LineupMove.honour`) went with rule 2.
+- **A seat behind is told its week** (game-pushes.ts `tellWeek`): its read is the whole game's, always held, its bell turned into
+  the result once its season mark passes the week (the notice's `spoils`), not by `safe.events` (showing a game isn't its reveal).
 - **The sheet's lock words come from the server**: `LineupMove.sportLock` is `kickoff` or `results`. Don't infer them from
   `games` or `eachGame`: a week's games can be unlisted (the preseason), and then the sheet fell back to a show's tile sheet and
   said "change it until you show its results".
