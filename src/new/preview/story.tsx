@@ -137,7 +137,7 @@ function cardOf(p: Preview, m: Moment, t: ReturnType<typeof typical>): Card {
 // ---- Parts ----
 /** "App bug", a solid tag (the app's own dashes mean "not yet"). */
 function BugTag({ small }: { small?: boolean }) {
-  return <span className={`type-caption inline-flex flex-none items-center rounded-[2px] bg-foreground px-1.5 tracking-[0.04em] text-background ${small ? "h-[18px] text-[11px]" : "h-5 text-[13px]"}`}>App bug</span>;
+  return <span className={`type-caption inline-flex flex-none items-center rounded-[2px] bg-foreground px-1.5 tracking-[0.04em] text-background ${small ? "h-[18px] text-badge" : "h-5 text-detail"}`}>App bug</span>;
 }
 /** "Typical": a tick for each made-up season, filled where it happened, and the sentence, its count first. */
 function CheckLine({ c }: { c: Check }) {
@@ -148,7 +148,7 @@ function CheckLine({ c }: { c: Check }) {
           <span key={i} className="h-1.5 flex-1 rounded-[1px]" style={{ background: i < c.n ? "var(--foreground)" : "color-mix(in oklab, var(--foreground) 16%, transparent)" }} />
         ))}
       </div>
-      <p className="text-[15px] leading-snug">
+      <p className="text-row leading-snug">
         {c.flag && <b className="font-semibold">Check: </b>}
         <b className="type-num font-semibold">
           {c.n} of {c.of}
@@ -161,7 +161,7 @@ function CheckLine({ c }: { c: Check }) {
 /** An app bug, said plainly: the screen's own words quoted, and what the season says instead. */
 function BugLine({ bug }: { bug: Bug }) {
   return (
-    <p className="flex items-start gap-2 text-[15px] leading-snug" data-bug={bug.kind}>
+    <p className="flex items-start gap-2 text-row leading-snug" data-bug={bug.kind}>
       <BugTag />
       <span className="min-w-0">{bug.text.replace(/^App bug: /, "").replace(/^\w/, (c) => c.toUpperCase())}</span>
     </p>
@@ -340,7 +340,7 @@ function Pending({ ended = false }: { ended?: boolean }) {
           <span className="block h-full w-1/2 animate-[nd-live-sweep_1.1s_ease-in-out_infinite] rounded-full bg-foreground/70 motion-reduce:animate-none" />
         </span>
       )}
-      <span className="text-[13px] leading-snug text-muted-foreground">{ended ? "This moment couldn’t be made" : "Getting this moment ready"}</span>
+      <span className="text-detail leading-snug text-muted-foreground">{ended ? "This moment couldn’t be made" : "Getting this moment ready"}</span>
     </span>
   );
 }
@@ -351,7 +351,7 @@ function Phone({ p, screen, onOpen }: { p: Preview; screen: Screen | undefined; 
   const size = { "--sw": "min(calc((100cqh - 26px) * 390 / 844), calc(100cqw - 12px))", width: "calc(var(--sw) + 12px)", height: "calc(var(--sw) * 844 / 390 + 26px)" } as CSSProperties;
   if (!screen)
     return (
-      <div style={size} className="grid place-items-center rounded-[30px] bg-card px-6 text-center text-[15px] text-muted-foreground outline-1 -outline-offset-1 outline-input">
+      <div style={size} className="grid place-items-center rounded-[30px] bg-card px-6 text-center text-row text-muted-foreground outline-1 -outline-offset-1 outline-input">
         No screen for this moment
       </div>
     );
@@ -360,7 +360,7 @@ function Phone({ p, screen, onOpen }: { p: Preview; screen: Screen | undefined; 
   if (live)
     return (
       <div data-phone={screen.id} data-live style={size} className="flex flex-none flex-col rounded-[30px] bg-[#0b0a10] px-[6px] pb-[6px] outline-1 -outline-offset-1 outline-[color-mix(in_oklab,var(--foreground)_32%,transparent)]">
-        <span className="type-caption flex h-5 flex-none items-center justify-center text-[11px] tracking-[0.14em] text-[#a9a4b8]">Made-up season · live</span>
+        <span className="type-caption flex h-5 flex-none items-center justify-center text-badge tracking-[0.14em] text-[#a9a4b8]">Made-up season · live</span>
         <span className="relative block overflow-hidden rounded-[24px]" style={{ width: "var(--sw)", height: "calc(var(--sw) * 844 / 390)" }}>
           {screen.path ? <LiveScreen screen={screen} className="size-full" /> : <Pending ended={!!p.complete} />}
         </span>
@@ -368,7 +368,7 @@ function Phone({ p, screen, onOpen }: { p: Preview; screen: Screen | undefined; 
     );
   return (
     <button type="button" onClick={onOpen} data-phone={screen.file} aria-label={`${screen.name}, the real screen: open it at full size`} style={size} className="nd-press flex flex-none flex-col rounded-[30px] bg-[#0b0a10] px-[6px] pb-[6px] outline-1 -outline-offset-1 outline-[color-mix(in_oklab,var(--foreground)_32%,transparent)]">
-      <span className="type-caption flex h-5 flex-none items-center justify-center text-[11px] tracking-[0.14em] text-[#a9a4b8]">Made-up season</span>
+      <span className="type-caption flex h-5 flex-none items-center justify-center text-badge tracking-[0.14em] text-[#a9a4b8]">Made-up season</span>
       <span className="relative block overflow-hidden rounded-[24px]" style={{ width: "var(--sw)", height: "calc(var(--sw) * 844 / 390)" }}>
         {/* eslint-disable-next-line @next/next/no-img-element -- a dev-only shot of the app's own screen */}
         <img src={src(p, screen)} alt={screen.what} draggable={false} className="absolute inset-0 size-full bg-card object-cover" />
@@ -402,9 +402,9 @@ function FullScreen({ p, screen, onClose }: { p: Preview; screen: Screen; onClos
         </div>
       </div>
       <div className="flex flex-none items-center gap-3 border-t border-[rgba(244,242,248,.14)] px-4 pt-2 pb-[max(10px,env(safe-area-inset-bottom,0px))] text-[#f4f2f8]">
-        <span className="type-caption flex-none text-[13px] tracking-[0.06em]">Made-up season</span>
-        <span className="min-w-0 flex-1 truncate text-[13px] text-[#a9a4b8]">{screen.name}, the real screen</span>
-        <button type="button" onClick={onClose} className="nd-press inline-flex h-11 flex-none items-center gap-1.5 rounded-[3px] bg-[#f4f2f8] pl-3 pr-4 text-[15px] font-bold text-[#0b0e15]" autoFocus>
+        <span className="type-caption flex-none text-detail tracking-[0.06em]">Made-up season</span>
+        <span className="min-w-0 flex-1 truncate text-detail text-[#a9a4b8]">{screen.name}, the real screen</span>
+        <button type="button" onClick={onClose} className="nd-press inline-flex h-11 flex-none items-center gap-1.5 rounded-[3px] bg-[#f4f2f8] pl-3 pr-4 text-row font-bold text-[#0b0e15]" autoFocus>
           <X className="size-5" aria-hidden />
           Back
         </button>
@@ -473,7 +473,7 @@ function Story({ p }: { p: Preview }) {
       <div className="fixed inset-0 grid place-items-center bg-background px-8 text-center text-foreground" data-preview-story data-missing>
         <p className="flex flex-col gap-2">
           <span className="type-caption text-[26px] leading-[0.92]">No {missing.replace(/^The /, "").toLowerCase()}</span>
-          <span className="text-[15px] text-muted-foreground">{p.game.name} hasn’t one: its story goes straight on.</span>
+          <span className="text-row text-muted-foreground">{p.game.name} hasn’t one: its story goes straight on.</span>
         </p>
       </div>
     );
@@ -508,8 +508,8 @@ function Story({ p }: { p: Preview }) {
           })}
         </nav>
         <div className="flex h-11 items-center gap-3 px-4">
-          <span className="type-caption inline-flex h-7 flex-none items-center bg-secondary pl-2.5 pr-5 text-[15px] tracking-[0.04em] [clip-path:polygon(0_0,100%_0,calc(100%-9px)_100%,0_100%)]">Made-up season</span>
-          <span className="min-w-0 flex-1 truncate text-[13px] text-muted-foreground" data-moment-name>
+          <span className="type-caption inline-flex h-7 flex-none items-center bg-secondary pl-2.5 pr-5 text-row tracking-[0.04em] [clip-path:polygon(0_0,100%_0,calc(100%-9px)_100%,0_100%)]">Made-up season</span>
+          <span className="min-w-0 flex-1 truncate text-detail text-muted-foreground" data-moment-name>
             {nameOf(m)}
           </span>
           {!embed && (
@@ -526,7 +526,7 @@ function Story({ p }: { p: Preview }) {
                 {card.title}
               </h1>
               {card.line && (
-                <p className="line-clamp-2 text-[15px] leading-snug text-muted-foreground" data-line>
+                <p className="line-clamp-2 text-row leading-snug text-muted-foreground" data-line>
                   {card.line}
                 </p>
               )}
@@ -547,16 +547,16 @@ function Story({ p }: { p: Preview }) {
                     aria-selected={s === at}
                     data-screen={s.id}
                     onClick={() => { setTab(null); setScreen(i); }}
-                    className={`nd-press type-caption flex h-9 min-w-0 flex-none items-center gap-1.5 rounded-[3px] px-2 text-[15px] tracking-[0.04em] ${s === at ? "bg-foreground text-background" : "text-muted-foreground"}`}
+                    className={`nd-press type-caption flex h-9 min-w-0 flex-none items-center gap-1.5 rounded-[3px] px-2 text-row tracking-[0.04em] ${s === at ? "bg-foreground text-background" : "text-muted-foreground"}`}
                   >
                     {s.name}
-                    {s.bugs.length > 0 && <span className="rounded-[2px] border border-current px-1 text-[11px] leading-[15px]">Bug</span>}
+                    {s.bugs.length > 0 && <span className="rounded-[2px] border border-current px-1 text-badge leading-[15px]">Bug</span>}
                   </button>
                 </Fragment>
               ))}
             </div>
             {at && (
-              <button type="button" onClick={() => setFull(true)} data-full aria-label={`${at.name} at full size`} className="nd-press -mb-px -mr-2 inline-flex h-11 flex-none items-center gap-1.5 px-2 text-[13px] font-semibold text-muted-foreground">
+              <button type="button" onClick={() => setFull(true)} data-full aria-label={`${at.name} at full size`} className="nd-press -mb-px -mr-2 inline-flex h-11 flex-none items-center gap-1.5 px-2 text-detail font-semibold text-muted-foreground">
                 <Maximize2 className="size-4" aria-hidden />
                 {screens.length < 3 && "Full size"}
               </button>

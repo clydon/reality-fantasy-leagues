@@ -27,7 +27,7 @@ export interface SheetItem {
 const ORDER: MomentKind[] = ["game", "draft", "week", "after", "stage", "out", "finale"];
 
 function BugTag() {
-  return <span className="type-caption inline-flex h-5 flex-none items-center rounded-[2px] bg-foreground px-1.5 text-[13px] tracking-[0.04em] text-background">App bug</span>;
+  return <span className="type-caption inline-flex h-5 flex-none items-center rounded-[2px] bg-foreground px-1.5 text-detail tracking-[0.04em] text-background">App bug</span>;
 }
 
 export function PreviewSheet({ items }: { items: SheetItem[] }) {
@@ -42,12 +42,12 @@ export function PreviewSheet({ items }: { items: SheetItem[] }) {
     <div className="fixed inset-0 z-50 overflow-auto bg-background text-foreground" data-preview-sheet>
       <header className="flex flex-col gap-3 px-[max(16px,env(safe-area-inset-left,0px))] pb-5 pt-6 sm:px-8">
         <h1 className="type-caption text-[44px] leading-[0.9]">Previews</h1>
-        <p className="text-[15px] text-muted-foreground" data-sheet-summary>
+        <p className="text-row text-muted-foreground" data-sheet-summary>
           {items.length} games · {screens} real screens · {bugs ? `${bugs} app bug${bugs === 1 ? "" : "s"}` : "no app bugs"}
         </p>
         <div role="radiogroup" aria-label="Show every phone at" className="flex flex-wrap gap-1">
           {(["story", ...kinds] as const).map((k) => (
-            <button key={k} type="button" role="radio" aria-checked={moment === k} data-sheet-moment={k} onClick={() => { setMoment(k); setStep(0); }} className={`nd-press type-caption h-11 rounded-[3px] px-3 text-[15px] tracking-[0.04em] ${moment === k ? "bg-foreground text-background" : "bg-secondary text-muted-foreground"}`}>
+            <button key={k} type="button" role="radio" aria-checked={moment === k} data-sheet-moment={k} onClick={() => { setMoment(k); setStep(0); }} className={`nd-press type-caption h-11 rounded-[3px] px-3 text-row tracking-[0.04em] ${moment === k ? "bg-foreground text-background" : "bg-secondary text-muted-foreground"}`}>
               {k === "story" ? "Each story" : MOMENT_NAMES[k]}
             </button>
           ))}
@@ -58,7 +58,7 @@ export function PreviewSheet({ items }: { items: SheetItem[] }) {
             {STEPS.slice(0, deepest).map((label, i) => (
               <Fragment key={label}>
                 {i > 0 && <ChevronRight className="size-4 flex-none text-muted-foreground" aria-hidden />}
-                <button type="button" role="radio" aria-checked={step === i} data-sheet-step={i + 1} onClick={() => setStep(i)} className={`nd-press type-caption h-11 rounded-[3px] px-2.5 text-[15px] tracking-[0.04em] ${step === i ? "bg-foreground text-background" : "text-muted-foreground"}`}>
+                <button type="button" role="radio" aria-checked={step === i} data-sheet-step={i + 1} onClick={() => setStep(i)} className={`nd-press type-caption h-11 rounded-[3px] px-2.5 text-row tracking-[0.04em] ${step === i ? "bg-foreground text-background" : "text-muted-foreground"}`}>
                   {label}
                 </button>
               </Fragment>
@@ -71,12 +71,12 @@ export function PreviewSheet({ items }: { items: SheetItem[] }) {
           <div key={it.id} className="contents" data-sheet-game={it.id}>
             <div className="flex flex-col gap-1 self-end">
               <h2 className="type-caption text-[22px] leading-[0.95]">{it.name}</h2>
-              <p className="text-[13px] text-muted-foreground">{[it.who, ...it.has].join(" · ")}</p>
+              <p className="text-detail text-muted-foreground">{[it.who, ...it.has].join(" · ")}</p>
             </div>
             <div className="flex flex-col gap-2" data-sheet-bugs={it.bugs.length}>
               {it.bugs.length ? (
                 it.bugs.map((b, i) => (
-                  <p key={i} className="flex items-start gap-2 text-[15px] leading-snug">
+                  <p key={i} className="flex items-start gap-2 text-row leading-snug">
                     <BugTag />
                     <span className="min-w-0">
                       {b.text.replace(/^App bug: /, "").replace(/^\w/, (c) => c.toUpperCase())} <span className="text-muted-foreground">({b.moment}, {b.screen})</span>
@@ -84,7 +84,7 @@ export function PreviewSheet({ items }: { items: SheetItem[] }) {
                   </p>
                 ))
               ) : (
-                <p className="text-[15px] text-muted-foreground">No app bugs</p>
+                <p className="text-row text-muted-foreground">No app bugs</p>
               )}
             </div>
             <iframe key={`${moment}-${step}`} src={`/start/preview-story?preview=${it.id}&embed=1${moment === "story" ? "" : `&moment=${moment}&screen=${step + 1}`}`} title={`${it.name}: its preview`} className="h-[760px] w-full flex-none overflow-hidden rounded-[14px] border border-border bg-background" />

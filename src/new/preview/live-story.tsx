@@ -36,7 +36,7 @@ interface FrameProps {
   actions: ReactNode;
 }
 
-const TAG = "type-caption inline-flex h-7 w-fit items-center bg-secondary pl-2.5 pr-5 text-[15px] tracking-[0.04em] [clip-path:polygon(0_0,100%_0,calc(100%-9px)_100%,0_100%)]";
+const TAG = "type-caption inline-flex h-7 w-fit items-center bg-secondary pl-2.5 pr-5 text-row tracking-[0.04em] [clip-path:polygon(0_0,100%_0,calc(100%-9px)_100%,0_100%)]";
 
 /** The wait's frame: what's being made (or why it isn't), and the way on at the foot. Its block sits at a fixed height, so nothing
  *  moves when a line arrives or the wait becomes a refusal (first-view R1). */
@@ -57,7 +57,7 @@ export function PreviewFrame({ state, title, line, after, actions }: FrameProps)
           <h1 ref={head} tabIndex={-1} className="type-caption text-[26px] leading-[0.95] outline-none [text-wrap:balance]" data-frame-title>
             {title}
           </h1>
-          <div className="max-w-[34ch] text-[15px] leading-snug text-muted-foreground" data-frame-line>
+          <div className="max-w-[34ch] text-row leading-snug text-muted-foreground" data-frame-line>
             {line}
           </div>
           {state === "working" && (
@@ -80,7 +80,7 @@ export function PreviewFrame({ state, title, line, after, actions }: FrameProps)
 /** A quiet way out at the foot (Back to the game; a second choice under a refusal's first). */
 function Quiet({ children, onClick }: { children: ReactNode; onClick: () => void }) {
   return (
-    <button type="button" onClick={onClick} className="nd-press flex h-12 items-center justify-center text-[15px] font-bold underline decoration-input underline-offset-[3px]" data-frame-quiet>
+    <button type="button" onClick={onClick} className="nd-press flex h-12 items-center justify-center text-row font-bold underline decoration-input underline-offset-[3px]" data-frame-quiet>
       {children}
     </button>
   );
@@ -215,7 +215,7 @@ export function LiveStory({ game, name, back, ask }: { game: string; name?: stri
         title: `Playing a season of ${name ?? NAMES[game] ?? "this game"}`,
         line: <p>On the app&apos;s real screens, with every move but yours made by the computer players. Real up to where you&apos;ve watched; made up after that.</p>,
         after: slow ? (
-          <p className="text-[15px] leading-snug text-muted-foreground" data-frame-slow>
+          <p className="text-row leading-snug text-muted-foreground" data-frame-slow>
             Still going: a long season takes up to half a minute.
           </p>
         ) : null,
