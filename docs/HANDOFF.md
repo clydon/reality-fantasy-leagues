@@ -651,6 +651,18 @@ me" and the reveal screen): 5 fail before (its loading frame among them), all pa
   touched files, the unit files (125 of 126: the local database's round trip, as noted before), check-h2h.js and the walker's g and
   h pass. Not run: check-moves-run and check-reveal-wait (Tonight, the strip, the sheets and the reveal untouched). No long checks:
   nothing scores differently (screens, words and read-only views; the engine untouched).
+  **Session 32, 2026-12-20: lane 3, part 4** (940087c9 to the hand-off; BACKLOG 579 says what's left). W17r Cut & Redraft in
+  game-types-world.js `--pairwise` (redraftStages: a game in stages as the engine lab makes one, a guillotine over Ep 1 to 4 then a
+  New draft from Ep 5, each stage its own snake draft and board). A finished stage never shows a next cut (game-twists.ts nextCut),
+  "in the finale", Again or a Final card; stages are off the Games sheet (couch-joins.ts); Tonight's card for a game in stages and
+  the stage's own page say the overall. The cut's "At risk · 1 point from safe · cut after Ep 6" on the Games row, Tonight and the
+  watch along (modules.ts cutSide, the hub's lead keeps the cut rule). Best ball's line "Your best 2 count each episode". 578.4 (no
+  tribe after the merge: said so; an open slot "1 to do") and 578.5 ("Nothing scored" rows). An Outlast's winner call by big wins
+  (lead.ts byPlace). The check (critique 21/36, PFD 51 to 74, the cold read sure on the three waiver questions) and the first half of
+  its batch (one ask on My team, "Claims close", the board's verdict a fact and its feet "from picks", an Outlast's rows their count).
+  decisions.md "Lane 3, part 4"; l3-shape.md "A part 4". tsc, eslint on the touched files, the unit files (141 of 142: the local
+  database's round trip, as before) pass; the quick checks' results are in the session's final message. No long checks: nothing scores
+  differently (the engine's scoring untouched; reads, words and the world).
   **Session 31, 2026-12-20: lane 3, part 3** (24721fe7, 707f9a4d, the hand-off; BACKLOG 579 says what's left). Best ball's counted
   module (glance.ts bestWords: "Ep 5: your best 2 scored 4 points" on My team and the glance's move line; the watch along's faces with
   tonight's points, "+3 counts"; each castaway's "counted 2 of 5"). W14 Race to 50 (a bounty), W14b Secret Roles (roles and the top
@@ -673,7 +685,8 @@ me" and the reveal screen): 5 fail before (its loading frame among them), all pa
   titles wrap. decisions.md "Lane 3, part 2"; l3-shape.md "A part 2". tsc, eslint on the touched files, the unit files (137 of 138:
   the local database's round trip, as before), check-h2h.js, the walker's g and h, check-moves-run.js and check-reveal-wait.js (pace,
   airing, steps) pass. No long checks: nothing scores differently (the engine untouched; read-only views and words).
-  **First, next session: L3, part 4** (BACKLOG 579; the session loop's hand-off carries the whole prompt).
+  **First, next session: L3, part 5** (BACKLOG 579; the session loop's hand-off carries the whole prompt).
+  **Before that (done): L3, part 4.**
   **Before that (done): L3, part 3.**
   **Before that (done): L3, part 2.**
   **Before that (done): L3, part 1.**

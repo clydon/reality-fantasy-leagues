@@ -3447,3 +3447,41 @@ l3-shape.md "A part 3" (A13 to A18). Decided in the session loop, the user's to 
    engine lab), which the world doesn't make yet; the guillotine's Games row still leads with "Still in · 2 left" (still-in's words
    have no cut: "At risk" is the page's); the race has no line graph with the finish (its bars carry the finish); best ball's header
    tag "Best 2 count" didn't draw on W5's page at mid-season.
+
+## 2026-12-20 · Lane 3, part 4: the redraft stage, a stage's end, the cut on every view, the check's batch
+
+Built and looked at as alex at mid-season (W5, W17, W17r and its two stages, W20, W3) behind `--pairwise`. The shape is l3-shape.md
+"A part 4" (A19 to A24). Decided in the session loop, the user's to overturn on lane 3's story:
+
+1. **The redraft stage is witnessed (A19):** W17r Cut & Redraft (game-types-world.js redraftStages), a game in stages made as the
+   engine lab makes one: a guillotine over Ep 1 to 4, then "New draft" from Ep 5, each stage a snake draft of three with its own log
+   and board. Numbered spans, not "to the merge": the fixture's merge is Ep 6, so at mid-season a phase split would show a New draft
+   with nothing played; numbers give the overall a scored second stage.
+2. **A stage's end isn't the game's (A20):** a finished stage shows no next cut (game-twists.ts nextCut: none past the game's own last
+   episode; this also fixes any guillotine whose game ends before the season), "+4 in Ep 4" not "in the finale", no Again, "Stage
+   over after Ep 4 · you were 4th · −4 points" on its end card, and no "Final" card on Tonight.
+3. **A stage is never a game of its own (A21):** the Games sheet drops stage leagues (they showed as blank rows); Tonight's card for a
+   game in stages leads with the overall, the stage named first ("New draft · 2.5 points behind Riley", chip 4th); a stage's own page
+   says "A stage of Cut & Redraft · 4th overall", a tap back to it.
+4. **The cut on every view (A22):** the Games row, Tonight's card and the watch along say the page's "At risk · 1 point from safe"
+   (modules.ts cutSide; the hub's lead keeps the cut rule, hub-standing.ts; a card kept before falls back to still-in's words until
+   it's made again); at risk names when: "· cut after Ep 6".
+5. **The header's tags against its own line (A23):** best ball's "Best 2 count" was dropped against a short line the header no longer
+   shows. Best ball's line now says how it scores: "Your best 2 count each episode · most points wins".
+6. **An empty group slot (A24, BACKLOG 578.4):** a move while the show has a group to pick ("1 to do", its chooser drawn whatever
+   the strip leads with); after the merge "No tribe · No tribes to pick now · it scores nothing", in the show's word ("Tribe slot").
+   The castaway's sheet lists every episode they played, a quiet one "Nothing scored" (578.5).
+7. **An Outlast's "Who wins?" leads with the show's big wins** (lead.ts byPlace): its own points an episode are everyone's still in
+   alike, so "2.9 an episode" said nothing.
+8. **The check** (Impeccable critique A 21/36 with the detector B as isolated sub-agents, PFD evaluate 51 to 74, a cold read that
+   answered the three waiver questions "sure": open until Tue 8:00 PM; replace Carter with Mike or Sharonda; exclusive, from "Taken ·
+   one team each" and the greyed owners) and its batch: one ask for a replacement on My team (the strip isn't drawn over the waiver
+   card), "Claims close" on the card as on the strip; the board's verdict a fact ("Sam's picks earned most · 16 points", "Riley's buys
+   earned most · 10 points for $45": "drafted best" beside 4th place read as a judgement against the standings) and its feet "from
+   picks" / "from buys" (it said "points" under 7 where the standing was 14); an Outlast's rows say their count ("2 still in"), the rule
+   once under them; the world's auctions keep no lineups (the critique's P0, "Eric on your bench", was the fixture's leftover lineups).
+9. **Left for part 5 (BACKLOG 579):** a best-ball castaway's points differ between My team and Castaways (6, castawayEventStats) and
+   the waivers page (7.5, PriceLogic.points); the overall's bars by stage (a loss drawn as length; a zero line or "Guillotine −4 · New
+   draft +6"); the Market's rows in dollars; the claim sheet with four or fewer free (two cards, "Claim Mike"); waivers' Back and its
+   clipped game chip; the grids' key (boxed cells, red dots); the sparklines' label; the stage page's track; then the after frames,
+   the catalog, the grid and the story.

@@ -2361,26 +2361,33 @@ your best 2 scored 4 points", the watch along's "+3 counts", My team's head and 
 Secret Roles (roles and the top twist: the engine refuses them beside a race), W17 Guillotine and W18 The Market behind `--pairwise`;
 the cut as "At risk · 1 point from safe" and knocked-out seats out on every view (TableRow.outAt); the race's own distance first; a
 market's worth in dollars with no points race, deltas or bench beside it; the made call on the watch along's chip row.
+**Part 4 built** (session 32; decisions.md "Lane 3, part 4"; l3-shape.md "A part 4"): W17r Cut & Redraft in the world (`--pairwise`:
+a guillotine over Ep 1 to 4, then a New draft from Ep 5, each stage its own snake draft and board), a finished stage never a final, a
+next cut, "in the finale" or Again; stages off the Games sheet; the overall on Tonight's card and the stage's page; the cut's "At risk"
+on the Games row, Tonight and the watch along; best ball's line and tag; 578.4 and 578.5; an Outlast's winner call by big wins; the
+check (critique 21/36, PFD 51 to 74, the cold read sure on all three waiver questions) and the first half of its batch.
 Left, in order:
-1. **The redraft stage (W17's second half, `stages` and a board a draft each):** the world makes no game in stages yet. It needs a
-   parent league and a league a stage (the engine lab's makeStages, as check-mini-stages.js starts one through `/api/desk/lab`), the
-   first a guillotine to a phase, the second "New draft" with its own draft log, both at mid-season. Then shoot `stages`' plate
-   ("2nd overall · the merge stage") and the board under each stage.
-2. **Witness gaps to say in the story, not build:** "Bounty on Jenna" (the fixture has no who-voted-for-whom: research's votes);
-   worth over time (the catalog's E and F for `worth`: a worth series by episode in the read, an engine-view step); the race's line
-   graph with the finish; "$34 left" while an auction is on (W5 isn't on the draft state's couch); the guillotine's Games row says
-   still-in's "Still in · 2 left" (no cut in leadWords: "At risk" is the page's); W5's header tag "Best 2 count" didn't draw at
-   mid-season (look why).
-3. For an Outlast's winner call, "Still in · 6 points" may say more than points an episode (the server's lead, lib/stats/lead.ts).
-4. **BACKLOG 578.4 and 578.5** where they meet these modules (the empty group slot's "All set"; the castaway sheet's quiet episodes).
-5. **The check and its batch** (Impeccable critique with its detector as two isolated sub-agents, PFD evaluate, a cold read with the
-   three waiver questions on W5), the after frames on every state as alex, casey and sam (`--label=l3-after`; the page views before
-   the watch along's: its shot starts the next episode airing; the pairwise witnesses at mid-season with `--pairwise`; in the final
-   `game-types-world.js moves` and again `--call=Linnea`), the catalog's letters and FRAMES, `node scripts/game-types-grid.js check`,
-   md and html, the grid republished, lane 3's story at 390 naming the decisions to overturn (parts 1 to 3). Weigh in the check: the
-   Games row's "Replace Aaliyah and Alexis · locks Tue …" (one line; "Replace 2"?), My team's two yellow asks for one waiver move
-   (the Replace strip over "Replace Carter" in the card: seen again on W5 at mid-season), "Your claims are in" over one named claim;
-   part 3's frames are .ui-atlas/stories/game-types/l3p3-wip/. [L3 · redesign]
+1. **The rest of the check's batch:** (a) a best-ball castaway's points: My team and Castaways say 6 (game-view.ts castOf,
+   castawayEventStats) where the waivers page says 7.5 (PriceLogic.points) for Jelly in W5: one number, the game's table (find which
+   is right; W20's castawayEventStats says 7.5 for the same table); (b) the overall's bars by stage (StagedStandings: a stage's loss
+   drawn as hatched length makes alex's 2 as long as Riley's 4.5: a zero line, or "Guillotine −4 · New draft +6" with the total, and
+   no footnote); (c) the Market's rows in dollars ("$38 · ▲$4 Ep 5", not points and "+0 Ep 5"), "Mike (no one's)" not "the free
+   castaway" in a money game; (d) the claim sheet with four or fewer free: two cards and "Claim Mike", no slider or dropdowns (its
+   slider label clips under the title), Taken folded to "9 taken"; (e) waivers' Back says "ZT Survivor" and the game chip clips ("Best
+   Ball Ba"); (f) a key under the season grids (boxed cells: top that episode; red dots: lost a castaway) and a label on My team's
+   sparklines; (g) the stage page's own track (the stage lit) and the overall plate's units ("Guillotine · −4 points · 4th"); (h)
+   Home's "TUE" and Tonight's "EP 5" tags for one waiver deadline, Tonight's strip at three lines; (i) the race's sub-line ("29 to
+   go" over "29 points to the finish" on the Games row), "Bounties" unexplained, "a cut every 2" with no noun; (j) the detector's
+   findings (reviewer B ran on the live pages; it may have been cut short when the world came down for the quick checks: run it again).
+2. **The after frames** on every state as alex, casey and sam (`--label=l3-after`; page views before the watch along's; the pairwise
+   witnesses W14, W14b, W17, W18 and W17r with its stages at mid-season; in the final `game-types-world.js moves` and again
+   `--call=Linnea`), the catalog's letters and FRAMES (tools/game-types/catalog.cjs; add W14b and W17r), `node
+   scripts/game-types-grid.js check`, md and html, the grid republished, lane 3's story at 390 naming the decisions to overturn
+   (parts 1 to 4) and the witness gaps (the bounty's votes, worth over time, the race's graph, "$34 left", Home's and the bell's cut
+   words from old cards).
+3. **Witness gaps to say in the story, not build:** "Bounty on Jenna" (no who-voted-for-whom in the fixture); worth over time; the
+   race's line graph with the finish; "$34 left" while an auction is on (W5 isn't on the draft state's couch).
+[L3 · redesign]
 
 **578. Lane 2's leftovers** (the redesign lane, session 28, 2026-12-20; decisions.md "Lane 2, part 3"; lane 2's story). Each with who
 takes it:
@@ -2393,9 +2400,9 @@ takes it:
 3. **A bye on Rivals' My team** still shows "Ep 6 · your lineup · Locked" with three starters and the watch along's chip "Cristian 0 ·
    Eric 0 · Jelly 0" for an episode that doesn't count for you (the critique's first issue; the plate now says the bye): "You sit out
    Ep 6 · Next: Ada, Ep 7" in the lineup card's place. [L2 follow-up, or L6 with the Season league's bye]
-4. **A group slot left empty says "All set"** over "No group yet · Choose one above · no group, it scores nothing" (W20): "1 to do",
+4. ✅ Done (lane 3 part 4: after the merge there was no tribe to pick; it says so, and an open slot is "1 to do"). **A group slot left empty says "All set"** over "No group yet · Choose one above · no group, it scores nothing" (W20): "1 to do",
    the slot named in the game's word ("Tribe") with its own Pick button. [L3 with the draft board's slots]
-5. **The castaway's sheet lists only the episodes they scored in** (the cold read: Ep 3 and Ep 5 missing, so "+0 Ep 5" can't be
+5. ✅ Done (lane 3 part 4: "Nothing scored" rows). **The castaway's sheet lists only the episodes they scored in** (the cold read: Ep 3 and Ep 5 missing, so "+0 Ep 5" can't be
    checked there): a "nothing" row for each episode they played. [L3 or L4, the person sheet]
 6. **Standings by the game's rule** (the critique's question): head to head and weeks won still show "Left on the bench" in points;
    head to head's record column ("Won · lost · tied" over "2–0–2", A4) and "points for". Whether Standings is composed from the win

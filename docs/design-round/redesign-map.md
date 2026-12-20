@@ -225,6 +225,10 @@ need a small pass on that to make sure the look is homogeneous."):
    cut as "At risk" / "safe" and knocked-out seats out on every view; the race's own distance; the market's worth in dollars and no
    points beside it; the made call on the chip row. Part 4: the redraft stage, 578.4 and 578.5, the check, the after frames, the
    grid, lane 3's story (BACKLOG 579).
+   **Lane 3, part 4** (940087c9 to 859c7bf0; decisions.md "Lane 3, part 4"; l3-shape.md "A part 4"): W17r Cut & Redraft, a game in
+   stages in the world (a guillotine, then a New draft, each its own board); a finished stage never a final, a next cut or Again; stages
+   off the Games sheet, the overall on Tonight's card and the stage's page; the cut's "At risk" on every view; 578.4 and 578.5; an
+   Outlast's winner call by big wins; the check and its batch. Part 5: the batch's rest, the after frames, the grid, the story.
    **Lane 2, part 2** (4e2b8471, 7188d3fe; decisions.md "Lane 2, part 2"): head to head on every glance view and the reveal, Your
    season's race, waivers' three questions on the page. Part 3: BACKLOG 577 (d) to (k).
    **Lane 2 (lineups and head to head), part 1** (db54d43f, b8635515; decisions.md "Lane 2, part 1"; BACKLOG 577): the round
