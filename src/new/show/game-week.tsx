@@ -332,6 +332,21 @@ export function WeekBlock({ g, w, colour, note, move, reveal, news, onMatchup, o
           })}
         </ul>
       )}
+      {/* Lane 6 part 22 (S7): a question of several picks, your picks as named faces; once settled, each one's points or a dash. */}
+      {!!w.picks?.length && (
+        <ul className="mt-3 flex gap-3" data-week-picks="answers" aria-label="Your picks">
+          {w.picks.map((p) => {
+            const c = faceIn(g, p.id);
+            return (
+              <li key={p.id} data-pick-right={p.right === null ? "" : String(p.right)} className={`flex w-16 flex-col items-center gap-1 text-center ${p.right === false ? "opacity-60" : ""}`}>
+                <Face src={c?.photo ?? p.photo} name={c?.name ?? p.name} className="size-10 rounded-[2px] text-detail" />
+                <span className="w-full truncate text-detail font-semibold">{c ? castName(c, g) : p.name}</span>
+                {p.right !== null && <b className={`type-num text-num-row leading-none ${p.right ? "text-good" : "text-muted-foreground"}`}>{p.right ? `+${p.points}` : "–"}</b>}
+              </li>
+            );
+          })}
+        </ul>
+      )}
       {paired && (
         <button type="button" onClick={() => onMatchup(w.episode)} aria-label={label} className="nd-press block w-full text-left">
           <PairStrip g={g} mine={w.mine!} theirs={w.theirs} live={live?.players ?? null} hidden={w.theirsHidden ?? 0} />

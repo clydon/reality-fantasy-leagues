@@ -12,6 +12,8 @@ const base = { from: 12, to: 12, names, season: "49ers, 2026 season", league: "N
 test("one game, its name built: the game and the league's week, then its question, the kind under it", () => {
   assert.deepEqual(sportsTitle({ ...base, name: "Pick'em · Cardinals at 49ers, Week 12" }), { kicker: "Cardinals at 49ers · NFL Week 12", title: "Who wins?", label: "Pick'em" });
   assert.deepEqual(sportsTitle({ ...base, name: "Over/under · 2nd half · Cardinals at 49ers, Week 12", ask: "Over or under 47.5 points in the 2nd half?" }).label, "Over/under · 2nd half");
+  // Lane 6 part 22: a question of several picks is how you play: the kind titles it, the question under it.
+  assert.deepEqual(sportsTitle({ ...base, name: "Pick a few · Cardinals at 49ers, Week 12", ask: "Pick three: who has the most receiving yards?", pick: 3 }), { kicker: "Cardinals at 49ers · NFL Week 12", title: "Pick a few", label: "Pick three: who has the most receiving yards?" });
 });
 
 test("a name someone gave is the title, whatever it's on", () => {

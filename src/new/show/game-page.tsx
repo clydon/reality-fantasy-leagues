@@ -252,8 +252,23 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
         season: show.header.show.name,
         league: leagueNow?.leagueName ?? sportLeague.split("/").pop()!.toUpperCase(),
         ask: asks?.length === 1 ? asks[0].ask : null,
+        pick: asks?.length === 1 ? asks[0].pick : null,
       })
     : null;
+  // Lane 6 part 22 (S7): a question of several picks under the kind's title says what each is worth, once (never the rules' "Everyone
+  // answers one question: ... (pick 3)").
+  // Its own picks as named faces in the card, right or not once settled as far as you've seen (fresh picks' card size).
+  const picksRow = (() => {
+    const q = asks?.length === 1 && (asks[0].pick ?? 1) > 1 ? asks[0] : null;
+    const ids = q && Array.isArray(q.mine) ? (q.mine as unknown[]).filter((x): x is string => typeof x === "string") : [];
+    if (!q || !ids.length) return null;
+    const known = q.verdict?.state === "known" ? q.verdict.right : null;
+    return ids.map((id) => {
+      const f = q.faces?.find((x) => x.id === id);
+      return { id, name: f?.name ?? "someone", photo: f?.photo ?? null, right: known ? known.includes(id) : null, points: q.points };
+    });
+  })();
+  const severalPicks = asks?.length === 1 && (asks[0].pick ?? 1) > 1 ? `${asks[0].points} ${asks[0].points === 1 ? "point" : "points"} for each one right.` : null;
   // A one-game sports game of one question (a side, over/under, yes/no, a choice): its page is the game (sports/sport-game-page.tsx).
   const sportQ = sportTitle && sportLeague && singleGame ? sportOneQuestion(asks) : null;
   // BACKLOG 471, 10: a sport's draft on one game (the Game-night draft): the game itself under your place, its score and clock live
@@ -501,7 +516,7 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
           // A week's Pick'em: its own name, the week said once, by the slate's heading (PFD: one week label a first view).
           // Named by what you do (piece 3, lib/sports/play-name.ts): This week's picks while a game's still open, else its week's.
           name={slateQ || slatePending ? (slateQ?.games?.some((x) => !x.started) ? "This week's picks" : `${g.name.match(/(Week|Wk)\s*\d+/i)?.[0] ?? "The week"}'s picks`.replace(/^(Week|Wk) (\d+)'s/i, "Week $2")) : sportTitle ? sportTitle.title : g.name}
-          sentence={slateQ || slatePending ? null : sportTitle?.label ? `${sportTitle.label}${firstVisit && g.sentence ? ` · ${g.sentence}` : ""}` : firstVisit && g.sentence && !introDone ? (wg.squares ? squaresRule(wg.squares) : sportLine(inShowWords(g.sentence, show.words), sportLeague, sportOne)) : null}
+          sentence={slateQ || slatePending ? null : sportTitle?.label && severalPicks ? `${sportTitle.label} ${severalPicks}` : sportTitle?.label ? `${sportTitle.label}${firstVisit && g.sentence ? ` · ${g.sentence}` : ""}` : firstVisit && g.sentence && !introDone ? (wg.squares ? squaresRule(wg.squares) : sportLine(inShowWords(g.sentence, show.words), sportLeague, sportOne)) : null}
           onAway={setAway}
         />
         {m.hero.stages && <Stages stages={m.hero.stages} seasonId={seasonId} />}
@@ -531,11 +546,13 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
                 strip.due && week.tone === "due"
                   ? { ...week, state: "" }
                   : wg.over && week.kind === "standing"
-                    ? { ...week, state: finalLine(wg) }
+                    ? { ...week, state: finalLine(wg), ...(picksRow ? { picks: picksRow } : {}) }
                     : // BACKLOG 471: held for you (its score, or its result at your own pace), never "nothing counted yet".
                       heldWords && week.kind === "standing" && /nothing counted yet/.test(week.state)
-                      ? { ...week, state: `${wg.players} playing · ${liveHeld ? "score hidden" : "result hidden"}` }
-                      : week
+                      ? { ...week, state: `${wg.players} playing · ${liveHeld ? "score hidden" : "result hidden"}`, ...(picksRow ? { picks: picksRow } : {}) }
+                      : picksRow
+                        ? { ...week, picks: picksRow }
+                        : week
               }
               colour={week.tone === "out" ? null : colour}
               note={waiverLine(waivers?.find((w) => w.leagueId === wg.leagueId), wg, when, show.words, wmove?.kind === "waivers" && strip.due)}

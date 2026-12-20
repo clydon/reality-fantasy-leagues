@@ -964,7 +964,9 @@ export function YouSection({ g, m, show, seasonId, drill }: { g: GameView; m: Pa
         <div className="min-w-0">
           <b className="type-caption block text-[28px] leading-none">You</b>
           <small className="mt-1 block text-detail text-muted-foreground">
-            {place} of {g.players} · {totalWords(g, r)}
+            {/* Lane 6 part 22: nothing counted as far as you've seen (a result hidden, a game to come): who's playing, never "Tied 1st
+                of 3 · 0 points" over a table of dashes. */}
+            {g.plays.episodes.length || g.early != null ? `${place} of ${g.players} · ${totalWords(g, r)}` : `${g.players} playing`}
           </small>
         </div>
         <button type="button" data-door-you onClick={() => drill.open({ kind: "person", playerId: r.playerId, episode })} className="ml-auto inline-flex min-h-11 flex-none items-center gap-0.5 text-body-small font-semibold">

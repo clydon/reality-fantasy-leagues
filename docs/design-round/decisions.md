@@ -3542,6 +3542,18 @@ From [l1-views-shape.md](l1-views-shape.md) §3 to §6; decided in the session l
 - Noticed, left (BACKLOG 590's part 20 note): Home's "All set for Wk 5" for a game with no move (a cross-lane call); the Games row's
   line cut behind Show all; the bench's "contestant"; a stale card's "Reveal Wk 4".
 
+## 2026-12-20 · Lane 6 (sports), part 22: a draft its kickoff closes; S7 Pick a few on the page
+
+- **Rule 2 for a draft** (the main session's call, 4:45 PM): a sport's game whose every move closes at its start takes no pick after its
+  game kicks off, whatever the pace; an unfilled slot stays empty; the page says "You drafted 1 of 3 by kickoff" once, under the card.
+- **"points", never "pts"** in the shared total words (game-sheets.tsx totalWords, whats-on.tsx) and the week card's fallback.
+- **Pick a few's title is its kind** (Intent: the question is how you play, a sentence; DESIGN.md: never a sentence in caps): "Pick a
+  few", the question once under it with what each is worth ("3 points for each one right"); a one-answer question keeps titling its game.
+- **Your picks are the card** (fresh picks at C: the faces you picked and what they got): three named faces under You; once shown, each
+  "+3" in the good colour or a faded dash. No place until something counts as far as you've seen ("3 playing").
+- Frames at 390 on the redesign world (`--few`); the story https://claude.ai/artifact/GAma7fXqbFFu4rT8NNRgdP. The watch along's views for
+  Pick a few, its Games row and its bell line are part 23's.
+
 ## 2026-12-20 · Lane 6 (sports), part 21: S6's game-night draft on the watch along
 
 - Decided in the session (Intent, PFD, impeccable shape for the row and door; clarify for the words); frames at 390 on the redesign

@@ -763,7 +763,8 @@ function blockLine(g: GameView, r: TableRow, n: number, s: Square | null): strin
   const mine = s?.points ?? 0;
   const above = of.filter((p) => p > mine).length;
   const tied = of.filter((p) => p === mine).length > 1;
-  return `${tied ? "Tied " : ""}${ordinal(above + 1)} of ${g.table.length} that ${g.plays.kind === "won" ? "week" : "episode"}${s?.won ? " · won it" : ""}`;
+  // A one-game game's one episode is the game: no "that episode" (lane 6 part 22: a sport's game said "Tied 1st of 3 that episode").
+  return `${tied ? "Tied " : ""}${ordinal(above + 1)} of ${g.table.length}${oneGame(g) ? "" : ` that ${g.plays.kind === "won" ? "week" : "episode"}`}${s?.won ? " · won it" : ""}`;
 }
 
 type BlockProps = { kind: string; g: GameView; show: ShowData; seasonId: string; r: TableRow; n: number; s: Square | null; go: Drill };
