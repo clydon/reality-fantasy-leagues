@@ -1251,7 +1251,7 @@ export function WeekGames({ g, words, onOpen, behind = false }: { g: GameView; w
         <Avatar id={r.userId ?? r.playerId} name={r.name} size={26} />
         <span className="min-w-0">
           <b className="block truncate text-[15px] font-semibold leading-tight">{first(r.name)}</b>
-          <span className="type-num block text-[13px] text-muted-foreground">{recordWords(r.record) ?? ""}</span>
+          <span className="type-num block text-[13px] text-muted-foreground">{recordWords(r.record, g.categories?.by === "categories") ?? ""}</span>
         </span>
       </span>
     ) : (

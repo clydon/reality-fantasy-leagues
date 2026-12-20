@@ -71,7 +71,7 @@ function HeadToHead({ g, v, league, words }: { g: GameView; v: CategoriesView; l
   const n = week.cats.length;
   const tieWords = week.tied ? ` · ${week.tied} tied` : "";
   // The plate over it says the result ("Beat Cy · 8 of 9 categories": the check's P1, said twice); the card says which categories.
-  const lead = `${week.won} of ${n} yours against ${them}${tieWords}`;
+  const lead = `You took ${week.won} of ${n} against ${them}${tieWords}`;
   const stats = Object.fromEntries(v.stats.map((k) => [k, statOf(league, k, v)]));
   return (
     <section data-categories="h2h" className="mx-4 mt-4 rounded-[8px] bg-card px-3.5 pb-1 pt-3">
@@ -145,7 +145,7 @@ function Roto({ g, v, league }: { g: GameView; v: CategoriesView; league: string
   // cell's roto points, "1", read as 1st when it meant last), the leader named.
   const top = Math.max(...rows.map((r) => r.total));
   const leaders = rows.filter((r) => r.total === top);
-  const lead = leaders.some((r) => r.playerId === me) ? (leaders.length > 1 ? `You share the lead with ${pts(top)} roto points` : `You lead with ${pts(top)} roto points`) : `${leaders.map((r) => nameOf(r.playerId)).join(" and ")} ${leaders.length > 1 ? "lead" : "leads"} with ${pts(top)} · you have ${pts(mine.total)}`;
+  const lead = leaders.some((r) => r.playerId === me) ? (leaders.length > 1 ? `You share the lead with ${pts(top)} roto points` : `You lead with ${pts(top)} roto points`) : `${leaders.map((r) => nameOf(r.playerId)).join(" and ")} ${leaders.length > 1 ? "lead" : "leads"} with ${pts(top)} roto points`;
   /** Your place in a category: one more than everyone with more of its roto points (a shared place says so). */
   const placeIn = (k: string) => 1 + rows.filter((r) => (r.points[k] ?? 0) > (mine.points[k] ?? 0)).length;
   const sharedIn = (k: string) => rows.some((r) => r.playerId !== me && (r.points[k] ?? 0) === (mine.points[k] ?? 0));

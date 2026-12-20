@@ -130,7 +130,7 @@ test("a week's picks move is short enough for its lock: Pick 3 more, Make your 7
   const { moveWords } = jiti("../src/lib/sports/game-glance.ts");
   assert.equal(moveWords("Finish your picks (3 to go)"), "Pick 3 more");
   assert.equal(moveWords("Make your picks (7 games)"), "Make your 7 picks");
-  assert.equal(moveWords("Set your episode 1 lineup (10 empty slots)"), "Set your lineup · 10 empty slots");
+  assert.equal(moveWords("Set your episode 1 lineup (10 empty slots)"), "Set your lineup");
   assert.equal(moveWords("Make your picks (1 game)"), "Make your pick");
   assert.equal(moveWords("Fill in your sheet (4 questions)"), "Fill in your sheet · 4 questions");
 });
@@ -147,12 +147,13 @@ const cats = (more = {}, c = {}) => ({
 
 test("a categories game: head to head's place and latest week in categories; roto in roto points; held says neither", () => {
   const w = sportGlance(cats());
-  assert.deepEqual([w.line, w.chip, w.fact, w.watcher], ["2nd · beat Cy, 8 of 9 categories", "2nd", "Beat Cy, 8 of 9 categories", "Ann leads · 21 categories won, 15 lost"]);
-  assert.equal(sportGlance(cats({}, { week: { episode: 4, against: "Cy", median: false, won: 2, lost: 7, tied: 0 } })).line, "2nd · lost to Cy, 2 of 9 categories");
-  assert.equal(sportGlance(cats({}, { week: { episode: 4, against: "Cy", median: false, won: 4, lost: 4, tied: 1 } })).line, "2nd · tied Cy, 4 of 9 each");
-  assert.equal(sportGlance(cats({}, { week: { episode: 4, against: null, median: true, won: 7, lost: 2, tied: 0 } })).line, "2nd · beat the others' middle, 7 of 9 categories");
+  assert.deepEqual([w.line, w.chip, w.fact, w.watcher], ["2nd · beat Cy · took 8 of 9", "2nd", "Beat Cy · took 8 of 9", "Ann leads · 21 categories won, 15 lost"]);
+  assert.equal(sportGlance(cats({}, { week: { episode: 4, against: "Cy", median: false, won: 2, lost: 7, tied: 0 } })).line, "2nd · lost to Cy · took 2 of 9");
+  assert.equal(sportGlance(cats({}, { week: { episode: 4, against: "Cy", median: false, won: 4, lost: 4, tied: 1 } })).line, "2nd · tied Cy · took 4 of 9");
+  assert.equal(sportGlance(cats({}, { week: { episode: 4, against: null, median: true, won: 7, lost: 2, tied: 0 } })).line, "2nd · beat the middle · took 7 of 9");
   assert.equal(sportGlance(cats({}, { week: null })), null, "before a week is scored: the row's own words");
   assert.doesNotMatch(JSON.stringify(w), /point/, "never points");
+  for (const x of [w, sportGlance(cats({}, { week: { episode: 4, against: null, median: true, won: 2, lost: 7, tied: 0 } }))]) assert.ok(x.fact.length <= 38, `fits beside its chip at 390: ${x.fact}`);
   // A week by matchups: the record is weeks won.
   assert.equal(sportGlance(cats({}, { by: "matchups", records: [{ name: "Ann", place: 1, wins: 3, losses: 1, ties: 0, you: false }, { name: "Bo", place: 2, wins: 2, losses: 2, ties: 0, you: true }] })).watcher, "Ann leads · 3 wins, 1 loss");
   // Held: a begun game you hold says only that.

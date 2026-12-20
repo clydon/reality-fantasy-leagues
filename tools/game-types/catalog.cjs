@@ -103,15 +103,15 @@ const MODULES = [
   {
     id: 'categories', group: 'lead', name: 'Categories and roto',
     on: ['main:categories', 'rank:categories', 'rank:roto', 'dial:rank.by=categories', 'dial:rank.by=roto'],
-    G: '"Winning 5 of 9 against Riley" · roto "2nd · 41.5 roto points"',
-    chip: '"5 of 9" · roto "2nd"', watcher: '"Riley leads · 6 wins, 2 losses"',
+    G: '"2nd · beat Cy · took 8 of 9" (live, once a live week is scored: "Winning 5 of 9 against Riley") · roto "3rd · 4 roto points behind Cy"',
+    chip: '"2nd" (the place; the fact beside it "Beat Cy · took 8 of 9") · roto "3rd"', watcher: '"Ann leads · 21 categories won, 15 lost" · roto "Ann leads · 1 roto point ahead of Cy"',
     C: 'A strip of the categories, a cell each: won, lost or tied, yours white',
     E: 'A two-sided bar a category (the shared split bar), each side\'s number at its end',
     F: 'The categories table (units, which way is better, rates), roto\'s ranks a category and their sum',
     grandma: '"You\'re winning 5 of 9."',
     lover: 'Every category\'s value, unit and margin; roto points by category.',
-    s: V('M-BMMM', 'M-DMM-', 'M-MMM-', 'M-MMM-', 'M-PMMM', 'M-MMM-', 'M-MMM-', '--MMM-'),
-    notes: [`Lane 6 part 12 (S4): the page's categories card (sports/categories.tsx): head to head's "You took 8 of 9 against Cy" over the strip, Every category's two-sided bars; roto's place and roto points over your points by category, Every category's table. The glance views (G "Winning 5 of 9") are next.`],
+    s: V('B-BMMM', 'M-DMM-', 'M-MMM-', 'M-MMM-', 'B-BMMM', 'M-BMM-', 'M-DMM-', '--MMM-'),
+    notes: [`Lane 6 part 13 (S4): the glance views (game-glance.ts catsWords; results.ts catsOf): Home's Games sheet row and sports row, the league's Games tab card say "2nd · beat Cy · took 8 of 9" and roto "3rd · 4 roto points behind Cy"; the page before anything's played (no record, no empty rows). The bell's week-result line for a season game is designed (l6-p13-s4-glance-shape.md), not built (S3's too); the end and archived aren't reachable in the bench world (unit-tested).`, `Lane 6 part 12 (S4): the page's categories card (sports/categories.tsx): head to head's "You took 8 of 9 against Cy" over the strip, Every category's two-sided bars; roto's place and roto points over your points by category, Every category's table. The glance views (G "Winning 5 of 9") are next.`],
   },
   {
     id: 'weeks-won', group: 'lead', name: 'Weeks won',
@@ -538,6 +538,12 @@ const FRAMES = [
   // Lane 6 part 12 (S4): sports-cats-world.js (the explorer's runtime on the real routes), sports-types-shots.js --label=s4-after.
   { file: 'game-types-sports/s4-after/h2h-bo/page-S4-open.png', view: 'page', state: 'mid', module: 'categories', game: 'S4 NBA head to head by categories (bo, caught up)', say: `"You took 8 of 9 against Cy" over the strip (a white rule over yours); Every category as two-sided bars, "lower wins" on TO.` },
   { file: 'game-types-sports/s4-after/roto-bo/page-S4-open.png', view: 'page', state: 'mid', module: 'categories', game: 'S4 MLB roto (bo)', say: `"3rd · 17 roto points · 4 behind Cy" over your points by category; Every category as everyone's table with the points each value earned.` },
+  // Lane 6 part 13 (S4's glances): sports-cats-world.js (--shown=bo, a world before anything's played with --completed=0 --link=...).
+  { file: 'game-types-sports/p13-batch/h2h-bo/games.png', view: 'games', state: 'mid', module: 'categories', game: 'S4 NBA head to head by categories (bo, scores shown)', say: `"2nd" set big beside "Beat Cy · took 8 of 9".` },
+  { file: 'game-types-sports/p13-batch/roto-bo/games.png', view: 'games', state: 'mid', module: 'categories', game: 'S4 MLB roto (bo, scores shown)', say: `"3rd" beside "4 roto points behind Cy".` },
+  { file: 'game-types-sports/p13-batch/h2h-bo/home.png', view: 'home', state: 'mid', module: 'categories', game: 'S4 NBA head to head by categories (bo)', say: `Home's sports row: "2nd · beat Cy · took 8 of 9".` },
+  { file: 'game-types-sports/p13-batch-before/h2h-bo/games.png', view: 'games', state: 'before', module: 'categories', game: 'S4 NBA head to head, nothing played (bo)', say: `"Set your lineup · locks Mon 9:12 AM".` },
+  { file: 'game-types-sports/p13-batch-before/h2h-bo/page-S4.png', view: 'page', state: 'before', module: 'categories', game: 'S4 NBA head to head, nothing played (bo)', say: `The head without a record, the lineup move; no empty lineup rows.` },
 ];
 
 // The witness games the coverage plan shoots (docs/PLAN-game-types.md, "The coverage plan"): real games made through Start a game's

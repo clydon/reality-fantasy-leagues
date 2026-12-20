@@ -374,6 +374,8 @@ export function thisWeek(g: GameView, c: WeekContext): WeekCard | null {
   // The gap in what the game ranks by: weeks won, or points.
   const count = (r: TableRow) => (g.weeksWon ? (g.weeksWon[r.playerId] ?? 0) : r.total);
   const gap = above && g.plays.kind !== "result" ? count(above) - count(me) : null;
+  // In front by how much, to whom (the check: a bare "in front" had no distance).
+  const below = me.place === 1 && g.plays.kind !== "result" ? ([...g.table].filter((r) => !r.you && count(r) < count(me)).sort((a, b) => count(b) - count(a))[0] ?? null) : null;
   const gapWords = (n: number) => (g.weeksWon ? `${fmt(n)} ${n === 1 ? "week" : "weeks"}` : fmt(n));
   const place = me.rank.startsWith("T") ? `Tied ${ordinal(Number(me.rank.slice(1)))}` : ordinal(me.place);
   return {
@@ -388,7 +390,7 @@ export function thisWeek(g: GameView, c: WeekContext): WeekCard | null {
     state:
       g.from === null || (g.through < g.from && !(g.early != null && g.early >= g.from))
         ? `${g.players} playing · nothing counted yet`
-        : g.twists?.outAfter != null ? `${place} of ${g.players} · ${total} · out` : `${place} of ${g.players} · ${total}${g.early != null ? " so far" : ""}${gap && gap > 0 ? ` · ${gapWords(gap)} behind ${first(above!.name)}` : me.place === 1 && !me.rank.startsWith("T") ? " · in front" : ""}`,
+        : g.twists?.outAfter != null ? `${place} of ${g.players} · ${total} · out` : `${place} of ${g.players} · ${total}${g.early != null ? " so far" : ""}${gap && gap > 0 ? ` · ${gapWords(gap)} behind ${first(above!.name)}` : me.place === 1 && !me.rank.startsWith("T") ? (below ? ` · ${gapWords(count(me) - count(below))} ahead of ${first(below.name)}` : " · in front") : ""}`,
     tone: g.over ? "over" : due ? "due" : behind ? "behind" : "plain",
     score: null,
     mine: g.lineup?.starters ?? null,

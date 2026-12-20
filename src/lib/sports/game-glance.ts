@@ -10,7 +10,7 @@ import { surname } from "./matchup-game";
 //   week    a week of games, a pick each (a week's Pick'em): picked before the first lock, then right of settled, your place once
 //           nothing you've seen is held, the end grammar when the week is over
 //   place   a game by place only (a draft, squares): your place and the gap; a categories game (lane 6 S4) in categories, never
-//           points: head to head your place and your latest week ("2nd · beat Cy, 8 of 9 categories"), roto in roto points
+//           points: head to head your place and your latest week ("2nd · beat Cy · took 8 of 9"), roto in roto points
 // Nothing here says a result built from a game the viewer holds (the spoiler shield: sports are held by default): a held game is
 // "game score hidden", live or final alike (the glance's one shield word: l6-glance-first-view.md; the cold read took a bare "score
 // hidden" for its own points, and "score" beside "results" on Home looked like two states: the main session, 2026-12-20), and a week says neither a tally nor a
@@ -165,8 +165,8 @@ function recordWords(c: GlanceCats, r: { wins: number; losses: number; ties: num
 }
 
 /**
- * Head to head by categories (lane 6 S4): your place, then your latest week in categories ("2nd · beat Cy, 8 of 9 categories"; "lost to
- * Cy, 2 of 9 categories"; "tied Cy, 4 of 9 each"; the others' middle as the page says it); the chip your place, as every lead's (a list
+ * Head to head by categories (lane 6 S4): your place, then your latest week in categories ("2nd · beat Cy · took 8 of 9"; "lost to Cy
+ * · took 2 of 9"; "tied Cy · took 4 of 9"; "beat the middle · took 7 of 9"); the chip your place, as every lead's (a list
  * sets it big beside the fact: "2nd" · "Beat Cy, 8 of 9 categories"); a watcher
  * who leads and their record in categories. The end grammar once it's over (the champion, with playoffs). A week is scored once its
  * lines are in, so the latest is the last one played (a week under way says nothing yet).
@@ -182,9 +182,12 @@ function catsWords(x: SportGlanceIn, c: GlanceCats): SportGlance | null {
   }
   const w = c.week;
   if (!w || !you) return null;
-  const them = w.median || !w.against ? "the others' middle" : first(w.against);
-  const of = `${w.won} of ${c.n}`;
-  const result = w.won > w.lost ? `beat ${them}, ${of} categories` : w.won < w.lost ? `lost to ${them}, ${of} categories` : `tied ${them}, ${of} each`;
+  // The count is yours, said with "took" (the check: after "lost to Ann" a bare "3 of 9" read as three lost), and the row fits beside its
+  // chip at 390 (38 characters: "categories" was cut on the odd one out's, so the unit is the page's to say; the odd one out plays "the
+  // middle" here, "the others' middle" on the page, where there's room).
+  const them = w.median || !w.against ? "the middle" : first(w.against);
+  const took = `took ${w.won} of ${c.n}`;
+  const result = w.won > w.lost ? `beat ${them} · ${took}` : w.won < w.lost ? `lost to ${them} · ${took}` : `tied ${them} · ${took}`;
   const place = placeWords(you.place, records.filter((r) => r.place === you.place).length > 1);
   return { shape: "place", line: `${place} · ${result}`, chip: ordinal(you.place), watcher: watcher || `${place} · ${result}`, fact: result.charAt(0).toUpperCase() + result.slice(1) };
 }
@@ -265,5 +268,7 @@ export function moveWords(text: string): string {
   if (all) return all[1] === "1" ? "Make your pick" : `Make your ${all[1]} picks`;
   // A lineup's move names a show's episode (action-items.js: "Set your episode 1 lineup"); a sport's row says its lock beside it, so
   // the lineup alone (lane 6 part 13: "episode" in a basketball game's row).
-  return text.replace(/^Set your episode \d+ lineup/, "Set your lineup").replace(/ \(([^)]+)\)$/, " · $1");
+  // Its empty count left to the lineup itself, so the lock beside it isn't cut ("Set your lineup · 10 empty slots · locks …").
+  if (/^Set your episode \d+ lineup/.test(text)) return "Set your lineup";
+  return text.replace(/ \(([^)]+)\)$/, " · $1");
 }

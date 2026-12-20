@@ -485,7 +485,8 @@ function personLine(g: GameView, r: TableRow): string {
 /** A row's total as the game counts it: "19 pts", "5–2", "best streak 4", "3 weeks won". */
 export function totalWords(g: GameView, r: TableRow): string {
   const k = g.plays.kind;
-  if (k === "result" && r.record) return `${r.record.wins}–${r.record.losses}${r.record.ties ? `–${r.record.ties}` : ""}`;
+  // A categories game keeps its ties ("21–15–0" beside "20–15–1": lane 6 part 13's check, one record form everywhere).
+  if (k === "result" && r.record) return `${r.record.wins}–${r.record.losses}${r.record.ties || g.categories?.by === "categories" ? `–${r.record.ties}` : ""}`;
   if (k === "pick") return `best streak ${r.total}`;
   if (k === "won" && g.weeksWon) {
     const w = g.weeksWon[r.playerId] ?? 0;
