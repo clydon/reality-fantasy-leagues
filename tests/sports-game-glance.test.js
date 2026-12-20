@@ -186,13 +186,13 @@ test("squares while the game's on and shown: the square the score is on, away fi
   const x = { events: ["a"], games: [live], picks: [], asks: false, over: false, players: 4, you: { points: 0, place: null }, seats: [], winners: [], held: none, squares: { mine: 6, drawn: true, board: { rows: "kc", digits, holders: { 37: "you", 38: "Sam" } } } };
   assert.equal(sportGlance(x).line, "On your square · 7–3", "row 3 (KC 13), column 7 (BUF 17): square 37");
   assert.equal(sportGlance({ ...x, games: [{ ...live, sides: [{ ...live.sides[0], score: 18 }, live.sides[1]] }] }).line, "On Sam's square · 8–3");
-  assert.equal(sportGlance({ ...x, games: [{ ...live, sides: [{ ...live.sides[0], score: 10 }, live.sides[1]] }] }).line, "On an open square · 0–3");
+  assert.equal(sportGlance({ ...x, games: [{ ...live, sides: [{ ...live.sides[0], score: 10 }, live.sides[1]] }] }).line, "On nobody's square · 0–3");
   assert.equal(sportGlance({ ...x, held: () => true }).line, "6 squares · digits drawn", "held: the live square waits as the score does");
   // On a matchup's row its Squares isn't a pick.
   const call = { shape: "call", line: "You're winning · Bills up 4", chip: "Winning", watcher: "", fact: "", outcome: null };
   const sq = { shape: "place", line: "6 squares · digits drawn", chip: "", watcher: "", fact: "" };
   assert.equal(matchupWords([call, call, sq]), "2 picks · Bills lead by 4 · 6 squares");
-  assert.equal(matchupWords([call, call, { ...sq, line: "On an open square · 7–3" }]), "2 picks · Bills lead by 4", "someone else's or an open square: the page's");
+  assert.equal(matchupWords([call, call, { ...sq, line: "On nobody's square · 7–3" }]), "2 picks · Bills lead by 4", "someone else's or an open square: the page's");
   assert.equal(matchupWords([{ ...sq, line: "On Sam's square · 7–3" }]), "On Sam's square · 7–3", "alone: the whole line");
   assert.equal(matchupWords([call, { ...sq, line: "On your square · 7–3" }]), "You're winning · Bills up 4 · on your square");
 });

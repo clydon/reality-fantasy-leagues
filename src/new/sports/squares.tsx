@@ -100,10 +100,14 @@ function Board({ g, v, seasonId, league, ev }: { g: GameView; v: View; seasonId:
   const nextPay = pays.find((p) => p.state === "waiting");
   const over = game?.status === "post" && !held;
   const kick = at ? `${dayOf(at)} ${clockOf(at)}` : null;
-  const whose = (seat: string | null) => (!seat ? "an open square" : seat === me ? "your square" : `${seats.get(seat)?.name ?? "someone"}'s square`);
+  // "Open" is a square you can take before the lock; after it, a square nobody holds is nobody's (part 15's check).
+  const whose = (seat: string | null) => (!seat ? "nobody's square" : seat === me ? "your square" : `${seats.get(seat)?.name ?? "someone"}'s square`);
   // A pair of digits in the scoreboard's order, the away side first (across the top), then the home side (down the side).
   const digits = (s: [number, number] | null) => (s ? `${s[1] % 10}–${s[0] % 10}` : "");
 
+  // Over and shown: the score people talk about, under the lead (the board comes first, so the scoreboard is a screen down).
+  const fin = over && game && down && across ? game.stateAt(Infinity).score : null;
+  const finalLine = fin ? `Final · ${across!.short} ${fin[across!.id] ?? 0}, ${down!.short} ${fin[down!.id] ?? 0}` : null;
   // The lead: the one sentence that answers the state; the line under it, when.
   let lead: string;
   let when: string | null;
@@ -111,7 +115,7 @@ function Board({ g, v, seasonId, league, ev }: { g: GameView; v: View; seasonId:
   const leader = [...seats.values()].sort((a, b) => b.points - a.points)[0];
   if (v.open) {
     lead = picked.size ? `You have ${plural(picked.size, "square")}` : "Take your squares";
-    when = "Locks at kickoff";
+    when = kick ? `Locks at kickoff, ${kick}` : "Locks at kickoff";
   } else if (held) {
     lead = mine.size ? `Your ${plural(mine.size, "square")}` : "You have no squares";
     when = "The points show with the score";
@@ -121,10 +125,10 @@ function Board({ g, v, seasonId, league, ev }: { g: GameView; v: View; seasonId:
   } else if (mineWon.length) {
     const pts = mineWon.reduce((t, p) => t + p.points, 0);
     lead = mineWon.length === 1 ? `You won ${names(mineWon[0].at).words} · ${plural(pts, "point")}` : `You won ${plural(pts, "point")} · ${mineWon.map((p) => names(p.at).tag).join(", ")}`;
-    when = over ? null : next ? `Next, ${next}` : null;
+    when = over ? finalLine : next ? `Next, ${next}` : null;
   } else if (settled.length) {
     lead = over && leader && leader.points > 0 ? `${leader.name} won ${plural(leader.points, "point")} · none for you` : "No points for you yet";
-    when = over ? null : next ? `Next, ${next}` : null;
+    when = over ? finalLine : next ? `Next, ${next}` : null;
   } else {
     lead = mine.size ? `Your ${plural(mine.size, "square")}` : "You have no squares";
     when = v.digits ? `Digits drawn${kick && !game?.status?.match(/in|post/) ? ` · kickoff ${kick}` : ""}` : null;
@@ -207,7 +211,7 @@ function Board({ g, v, seasonId, league, ev }: { g: GameView; v: View; seasonId:
                 ) : (
                   <b className="type-num text-[17px] leading-none text-muted-foreground">–</b>
                 )}
-                <span className={`truncate text-[13px] leading-tight ${yours ? "font-semibold" : "text-muted-foreground"}`}>{paid ? (p.seat === me ? "You" : seats.get(p.seat ?? "")?.name ?? "") : nobody ? "Not won" : plural(p.points, "point")}</span>
+                <span className={`truncate text-[13px] leading-tight ${yours ? "font-semibold" : "text-muted-foreground"}`}>{paid ? (p.seat === me ? "You" : seats.get(p.seat ?? "")?.name ?? "") : nobody ? "Nobody's" : plural(p.points, "point")}</span>
               </li>
             );
           })}

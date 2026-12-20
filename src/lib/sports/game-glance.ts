@@ -267,7 +267,7 @@ function squareNow(b: NonNullable<GlanceSquares["board"]>, g: GlanceGame | undef
   const c = b.digits.cols.findIndex((d) => d.includes(across.score! % 10));
   if (r < 0 || c < 0) return null;
   const who = b.holders[String(r * b.digits.cols.length + c)];
-  const whose = !who ? "an open square" : who === "you" ? "your square" : `${who}'s square`;
+  const whose = !who ? "nobody's square" : who === "you" ? "your square" : `${who}'s square`;
   return `On ${whose} · ${away.score % 10}–${home.score % 10}`;
 }
 

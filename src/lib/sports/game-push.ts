@@ -162,8 +162,12 @@ export function weekResultPush(x: WeekPushIn): { result: PushLine; held: PushLin
   const held = x.over ? { title: `${x.name}'s result is ready`, body: "Your result is hidden" } : { title: `${x.week}'s result is ready`, body: `${x.name} · your result is hidden` };
   const body = (...xs: (string | null)[]) => [x.name, ...xs].filter(Boolean).join(" · ");
   if (x.over) return x.standing ? { result: { title: `${x.name} is over`, body: x.standing }, held } : null;
-  const them = (g: { against: string | null; median: boolean }) => (g.median || !g.against ? "the others' middle" : g.against.split(" ")[0]);
-  const verdict = (r: "win" | "loss" | "tie", g: { against: string | null; median: boolean }) => (r === "win" ? `Beat ${them(g)}` : r === "loss" ? `Lost to ${them(g)}` : `Tied ${them(g)}`);
+  // Said as done ("You beat Cy": "Beat Cy" read as an order, part 15's cold read); against the others' middle, the half you finished in.
+  const verdict = (r: "win" | "loss" | "tie", g: { against: string | null; median: boolean }) => {
+    if (g.median || !g.against) return r === "win" ? "Top half" : r === "loss" ? "Bottom half" : "Right in the middle";
+    const them = g.against.split(" ")[0];
+    return r === "win" ? `You beat ${them}` : r === "loss" ? `You lost to ${them}` : `You tied ${them}`;
+  };
   if (x.cats) {
     const c = x.cats;
     const r = c.won > c.lost ? "win" : c.won < c.lost ? "loss" : "tie";
@@ -175,7 +179,11 @@ export function weekResultPush(x: WeekPushIn): { result: PushLine; held: PushLin
     const score = h.theirs != null ? `${pts(h.points)} to ${pts(h.theirs)}` : `${pts(h.points)} points`;
     return { result: { title: `${x.week} · ${verdict(h.result, h)}`, body: body(h.round != null ? "playoffs" : null, score, place) }, held };
   }
-  return x.standing ? { result: { title: `${x.week} is in`, body: body(x.standing) }, held } : null;
+  // Roto (no matchup): the place is the verdict ("Week 4 · You're 3rd" over "Couch Cup · 4 roto points behind Cy").
+  if (!x.standing) return null;
+  const [head, ...rest] = x.standing.split(" · ");
+  const placed = /^(Tied )?\d+(st|nd|rd|th)$/.test(head);
+  return { result: { title: placed ? `${x.week} · You're ${head.replace(/^Tied/, "tied")}` : `${x.week} is in`, body: placed ? body(...rest) : body(x.standing) }, held };
 }
 
 // ---------- Squares (lane 6 part 15, S5: docs/design-round/l6-p15-week-push-shape.md) ----------
@@ -192,7 +200,7 @@ export function payWords(at: number | "half" | "final", word = "period", regulat
  * square won the half" over "Bills at Chiefs · 7–3 · 1 point".
  */
 export function squaresPayPush(x: { game: string; at: string; digits: string; points: number }): PushLine {
-  return { title: `Your square won ${x.at}`, body: `${x.game} · ${x.digits} · ${x.points} ${x.points === 1 ? "point" : "points"}` };
+  return { title: `${x.game} · Your square won ${x.at}`, body: `Squares · ${x.digits} · ${x.points} ${x.points === 1 ? "point" : "points"}` };
 }
 
 /**
@@ -205,8 +213,8 @@ export function squaresEndPush(x: { game: string; name: string; won: { at: strin
   const pts = (n: number) => `${n} ${n === 1 ? "point" : "points"}`;
   if (x.won.length) {
     const total = x.won.reduce((t, p) => t + p.points, 0);
-    return { result: { title: `You won ${pts(total)} in ${x.name}`, body: `${x.game} · ${andList(x.won.map((p) => p.at))}` }, held };
+    return { result: { title: `${x.game} · You won ${pts(total)}`, body: `${x.name} · ${andList(x.won.map((p) => p.at))}` }, held };
   }
-  if (x.leader && x.leader.points > 0) return { result: { title: `${x.leader.name.split(" ")[0]} won ${pts(x.leader.points)} in ${x.name}`, body: `${x.game} · none for you` }, held };
-  return { result: { title: `${x.name} is over`, body: `${x.game} · no square won` }, held };
+  if (x.leader && x.leader.points > 0) return { result: { title: `${x.game} · ${x.leader.name.split(" ")[0]} won ${pts(x.leader.points)}`, body: `${x.name} · none for you` }, held };
+  return { result: { title: `${x.game} is over`, body: `${x.name} · no square won` }, held };
 }
