@@ -53,7 +53,7 @@ function Held({ on, league, ids, children }: { on: boolean; league: string; ids:
   return (
     <div className="flex items-center gap-2 border-t border-border pr-3.5 first:border-t-0">
       {children}
-      <HeldShow league={league} leagueIds={ids} />
+      <HeldShow league={league} leagueIds={ids} fallback={<ChevronRight className="size-4 flex-none text-muted-foreground" aria-hidden />} />
     </div>
   );
 }
@@ -101,7 +101,8 @@ function LeagueRows({ league, art }: { league: string; art: string | null }) {
             <b className="block truncate text-[15px] font-semibold">{m.title}</b>
             <small className={`block truncate text-[13px] ${/hidden$/.test(m.words) ? "text-muted-foreground" : "text-foreground"}`}>
               {m.live && ON_WORDS.test(m.words) && <i aria-hidden className="mr-1.5 inline-block size-[7px] rounded-full bg-live align-middle" />}
-              {m.words}
+              {/* Held, Show score beside it says so: the line keeps its room for the picks. */}
+              {m.held ? m.words.replace(/ · game score hidden$/, "") : m.words}
             </small>
           </span>
           {!m.held && <ChevronRight className="size-4 flex-none text-muted-foreground" aria-hidden />}

@@ -198,7 +198,8 @@ export function RaceChart({ race, caption, unit, top, xLabels, lit, onLit, aside
             const isYou = ls.some((l) => l.you);
             const first = ls.find((l) => l.id === lit) ?? ls[0];
             const ink = isYou ? "#fff" : drawn.some((l) => l.id === first.id) ? tone(first.id) : FIELD;
-            return <line key={`lead-${t}`} data-race-leader x1={x(n) + 4} y1={y(t)} x2={pw + LEAD + 2} y2={ys[k]} stroke={ink} strokeOpacity={0.55} strokeWidth={1} strokeLinecap="round" />;
+            // An elbow: flat out of the end point, down the gutter, then into the label (part 4's check: a straight run read as a crash).
+            return <path key={`lead-${t}`} data-race-leader d={`M${(x(n) + 4).toFixed(1)},${y(t).toFixed(1)}H${(pw + LEAD / 2).toFixed(1)}V${ys[k].toFixed(1)}H${(pw + LEAD + 2).toFixed(1)}`} fill="none" stroke={ink} strokeOpacity={0.55} strokeWidth={1} strokeLinecap="round" strokeLinejoin="round" />;
           })}
           {you && (
             <g data-race-line="you">

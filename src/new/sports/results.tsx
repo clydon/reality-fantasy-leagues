@@ -348,6 +348,8 @@ export function FinishedRow({ s, sides, name, faces, meId, from }: { s: Seen; si
         <small className="type-caption block truncate text-[13px] tracking-[0.05em] text-muted-foreground">{name}</small>
         <span className="mt-1 flex min-w-0 items-center gap-2 text-[16px] font-semibold leading-tight">
           {s.r.players > 1 && faces && faces.length > 1 && !s.held && <People faces={faces.map((f) => ({ id: f.userId, name: f.name }))} you={{ id: meId, in: true }} />}
+          {/* Held, the line is your pick, never read as the result (part 4's critique: "Who wins · Chiefs" under Results, Bills won). */}
+          {s.held && <span className="flex-none font-normal text-muted-foreground">Your pick:</span>}
           {o.line}
         </span>
       </span>

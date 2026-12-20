@@ -573,8 +573,8 @@ export function YourTeam({ g, words, onFace, onSheet, held = false, league = nul
       )}
       {(lineup || benchCol) && !held && (
         <div aria-hidden className="flex justify-end gap-2 pb-1.5 pt-1 text-[12px] font-extrabold uppercase leading-[1.2] tracking-[0.06em] text-muted-foreground" data-team-heads>
-          <span className="w-16 text-right">Started</span>
-          {benchCol && <span className="w-14 text-right">Bench</span>}
+          <span className="w-16 text-right">Points</span>
+          {benchCol && <span className="w-[4.5rem] whitespace-nowrap text-right">On bench</span>}
         </div>
       )}
       <ul>
@@ -612,7 +612,7 @@ export function YourTeam({ g, words, onFace, onSheet, held = false, league = nul
                   <small className="block text-[13px] text-muted-foreground">{offer && proj !== null ? `${line} · proj ${fmt(proj)}` : line}</small>
                   {/* BACKLOG 471, 10: a sport's player's newest game, what scored (a game being played: so far). */}
                   {!held && yours && league && c.stats?.length ? (
-                    <small className="line-clamp-2 block text-[13px] text-foreground/85" data-team-stats={id}>
+                    <small className="line-clamp-2 text-[13px] text-foreground/85" data-team-stats={id}>
                       {statWords(c.stats, league)}
                     </small>
                   ) : null}
@@ -636,8 +636,8 @@ export function YourTeam({ g, words, onFace, onSheet, held = false, league = nul
                 )}
                 {benchCol && !offer && (
                   // What they scored while you sat them: lit when it beat what they scored as a starter (a call that cost you).
-                  <span className={`type-num w-14 flex-none text-right text-[17px] leading-none ${bench > points && !held ? "text-foreground" : "text-muted-foreground"}`} data-team-bench={held ? "held" : bench} aria-label={held || !bench ? undefined : `${fmt(bench)} on the bench`}>
-                    {held ? "–" : bench ? fmt(bench) : null}
+                  <span className={`type-num w-[4.5rem] flex-none text-right text-[15px] leading-none ${bench > points && !held ? "text-foreground" : "text-muted-foreground"}`} data-team-bench={held ? "held" : bench} aria-label={held ? undefined : `${fmt(bench)} on the bench`}>
+                    {held ? "–" : fmt(bench)}
                   </span>
                 )}
               </button>

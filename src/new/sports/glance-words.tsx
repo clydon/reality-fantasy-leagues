@@ -54,8 +54,8 @@ export function SportRowMarks({ league, leagueIds, fallback }: { league: string;
 /**
  * A held row's Show (lane 6, BACKLOG 590 (b); the spec's "3 results hidden · Show"): every begun game of these games you're holding,
  * shown at once, asked first as the matchup's Show the score asks (scores.tsx showScores: a game at your own pace it would lock in).
- * `fallback` when nothing of them is held (the row's chevron, as its own way in). A button of its own, beside the row's link, never
- * inside it.
+ * `fallback`: the row's chevron, as its own way in, after the button or alone when nothing is held. A button of its own, beside the
+ * row's link, never inside it.
  */
 export function HeldShow({ league, leagueIds, fallback = null }: { league: string; leagueIds: string[]; fallback?: ReactNode }) {
   const res = useResults(league, null);
@@ -63,7 +63,9 @@ export function HeldShow({ league, leagueIds, fallback = null }: { league: strin
   if (!res.ready) return <>{fallback}</>;
   const ids = [...new Set(res.seen.filter((s) => leagueIds.includes(s.r.leagueId)).flatMap((s) => s.r.events))].filter((e) => res.heldOf(e));
   if (!ids.length) return <>{fallback}</>;
+  // Says its outcome (part 4's check: a bare "Show" where the chevron was read as "open it"); the row's chevron stays after it.
   return (
+    <>
     <button
       type="button"
       data-held-show={leagueIds.join(",")}
@@ -72,10 +74,13 @@ export function HeldShow({ league, leagueIds, fallback = null }: { league: strin
         setBusy(true);
         void showScores(ids, league).finally(() => setBusy(false));
       }}
-      className="nd-press inline-flex h-11 flex-none items-center rounded-[3px] px-3.5 text-[14px] font-bold outline-1 -outline-offset-1 outline-edge disabled:opacity-60"
+      className="nd-press group inline-flex h-11 flex-none items-center disabled:opacity-60"
     >
-      Show
+      {/* A 44 px target, its outline 36 px: a row's small control, so the row's own line keeps its room. */}
+      <span className="inline-flex h-9 items-center whitespace-nowrap rounded-[3px] px-2.5 text-[13.5px] font-bold outline-1 -outline-offset-1 outline-edge">{ids.length === 1 ? "Show score" : "Show results"}</span>
     </button>
+    {fallback}
+    </>
   );
 }
 
