@@ -2225,6 +2225,24 @@ the line said once: record · chance; the matchup has the room): the user's to o
 game) for the most questions; MLB and NHL have no free player source (a total only, from the line). A team's own total (BACKLOG 545)
 would take the projected score straight from the line. Home's scoreboard rows and the schedule cards show no projection yet. [S-M · redesign]
 
+**590. The game-type plan's lane 6 (sports): what its first part left** (the sports lane, rfl-sports-l6, branch `redesign-sports`,
+2026-12-20; numbered high so lane 1's new items and this merge as a union; docs/PLAN-game-types.md lane 6; the round
+docs/design-round/l6-glance-spec.md, -first-view.md, -critique.md, -pfd-eval.md, -cold-read.md; frames .ui-atlas/stories/game-types-sports/).
+Built in part 1: a sports game's glance words (lib/sports/game-glance.ts `sportGlance`, `matchupWords`; tests/sports-game-glance.test.js)
+on the league's Games tab (a sport's Tonight), Home's Games sheet (logos, the move when due, a matchup's picks as one line) and Home's
+sports rows (one-game picks folded a row a matchup; question games no longer left out); the watch along's kicker never "N playing";
+`seats` on a sports result (CARDS_FORMAT 6). Left, in order: (a) **the bell and push** for a Pick'em and a Call it (the spec's table: picks
+open, one pick left, "Results ready: Week 12 picks" while held, the result only with the shield off); (b) **Show in a held row's slot**
+(asks first, as the matchup's Show the score); (c) **the Pick'em page while held**: Standings as who's in with "7 picked" each, no
+"T1" and no zeros (the spec's verdict on the page); (d) the states the world doesn't reach: a week before its first lock, the week over
+(won, tied, lost), archived; and casey's watcher line on Home (spec: "Jordan leads · 1 point ahead of Alex"); a world variant
+(BACKLOG 554's ask too); (e) a live score in the results read, so a shown live Call it says "You're winning · Eagles up 4" off the
+matchup (it says "under way" today); (f) the watch along frame (the shots script's tap into it is flaky); (g) S3 Season league
+(head to head and lineups with stat lines and projections: BACKLOG 472's direction), its rule line cut mid-word on its page ("(1 QB, 2
+WR, 2 RB, 1 TE, 1."); S4 categories and roto, S5 squares, S6 to S9; (h) the league's mark for a season league's row before its draft (it
+keeps the stadium art); (i) the user's three choices in l6-glance-first-view.md (no place while anything's hidden, "hidden" as the glance
+word ahead of BACKLOG 556, "up 4" without "points"). [L · sports lane]
+
 **558. ✅ Built 2026-12-19 (the redesign lane, session 9: docs/design-round/join-shape.md, join-cold-read.md; JoinStart in join-game.tsx, in place on the game's page, Undo whole). A show game's join sheet, redone** (piece 3's verdict, the main session's catch, 2026-12-19). Joining a show game from Games
 opens src/new/couch/join-game.tsx's sheet on top of Games (a sheet on a sheet loses the way back), a sentence on each choice and a
 footnote on the honor system (70 words). Two short choices that say their outcome ("Start at Ep 6", "Catch up from Ep 1"), who's in

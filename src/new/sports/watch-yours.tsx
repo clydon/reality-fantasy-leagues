@@ -171,10 +171,11 @@ export function pickedSides(model: MatchupModel): Set<string> {
   return new Set(model.games.flatMap((g) => (g.you.playing && g.you.pick ? [g.you.pick] : [])));
 }
 
-/** A game's kicker: its one fact (where you stand against the nearest seat), never its name or the place (the chip has both). */
+/** A game's kicker: its one fact (where you stand against the nearest seat), never its name or the place (the chip has both). With
+ *  no gap (everyone level), the lead's own fact ("Tied with Jordan and 2 more"), never "N playing" (lane 6: l6-glance-spec.md). */
 export function gameKicker(g: Game): string {
-  const gap = gapWords(g);
-  return gap ? gap.charAt(0).toUpperCase() + gap.slice(1) : `${g.rows.length} playing`;
+  const gap = gapWords(g) || g.lead?.fact || "";
+  return gap ? gap.charAt(0).toUpperCase() + gap.slice(1) : "Nothing scored yet";
 }
 
 function AnswerChip({ a, league, onOpen }: { a: Answer; league: string; onOpen: () => void }) {

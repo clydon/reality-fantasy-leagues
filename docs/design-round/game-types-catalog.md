@@ -328,7 +328,7 @@ Questions, calls, bets and their payoffs.
 - **F:** Each answer and its settle
 - **Grandma:** Winning or not, so far. **Data lover:** The number against the line, the pace.
 - **Turned on by:** `dial:ask.answer=overUnder`, `dial:ask.answer=number`, `dial:ask.answer=order`, `dial:ask.answer=side`, `dial:ask.settle=final`, `dial:ask.settle=stat`, `dial:ask.settle=legs`
-- **Status** (before, draft, mid, final, end, archived): Game page `--PPPM`; Tonight's card `--MM--`; Watch along: chip + row `--BB--`; Watch along: its door `--MM--`; Games sheet row `--MM--`; Home plate + strip `--MM--`; Bell + push `--MM--`; Reveal's game slide `--MM--`
+- **Status** (before, draft, mid, final, end, archived): Game page `--PPPM`; Tonight's card `--BM--`; Watch along: chip + row `--BB--`; Watch along: its door `--MM--`; Games sheet row `--BM--`; Home plate + strip `--BM--`; Bell + push `--MM--`; Reveal's game slide `--MM--`
 - Built on the sports watch along only (sports/watch-yours.tsx:84-168).
 
 ### A slate of games (`slate`)
@@ -339,7 +339,8 @@ Questions, calls, bets and their payoffs.
 - **F:** Piece 2's slate: heads, the couch's picks, standings, what must happen
 - **Grandma:** Tap who wins. **Data lover:** Each game's split, projections, the week's math.
 - **Turned on by:** `main:slate`, `dial:closes=daily`, `dial:closes=weekly`, `dial:closes=game`
-- **Status** (before, draft, mid, final, end, archived): Game page `B-BBBM`; Tonight's card `--DD--`; Watch along: chip + row `--PP--`; Watch along: its door `--MM--`; Games sheet row `P-PPMM`; Home plate + strip `B-BBM-`; Bell + push `P-PPM-`; Reveal's game slide `--MM--`
+- **Status** (before, draft, mid, final, end, archived): Game page `B-BBBM`; Tonight's card `--BD--`; Watch along: chip + row `--PP--`; Watch along: its door `--MM--`; Games sheet row `P-BPMM`; Home plate + strip `B-BBM-`; Bell + push `P-PPM-`; Reveal's game slide `--MM--`
+- Lane 6: a sport's Tonight is its league's Games tab (a sport has no Tonight: night.tsx leaves one-game games out); its rows, Home's Games sheet and Home's sports rows say a week in lib/sports/game-glance.ts's words ("3 results hidden", "Tied 2nd · 1 point behind Jordan", "You won · 5 of 7 right").
 
 ### Bets (a bank) (`bank`)
 
@@ -584,10 +585,10 @@ Counts of modules a view carries in a state: built / partly / designed / missing
 | View | Before the start | The draft | Mid-season | The final | Won / ended | Archived |
 |---|---|---|---|---|---|---|
 | Game page | 12 / 5 / 0 / 12 | 2 / 1 / 0 / 0 | 16 / 22 / 1 / 4 | 15 / 20 / 1 / 8 | 11 / 17 / 0 / 15 | 0 / 17 / 0 / 26 |
-| Tonight's card | 0 / 0 / 0 / 20 | 0 / 0 / 0 / 2 | 0 / 22 / 3 / 16 | 0 / 21 / 2 / 19 | 0 / 16 / 0 / 5 | — |
+| Tonight's card | 0 / 0 / 0 / 20 | 0 / 0 / 0 / 2 | 2 / 22 / 2 / 15 | 0 / 21 / 2 / 19 | 0 / 16 / 0 / 5 | — |
 | Watch along: chip + row | 0 / 0 / 0 / 19 | — | 7 / 5 / 0 / 26 | 5 / 7 / 0 / 27 | 0 / 0 / 0 / 22 | — |
 | Watch along: its door | 0 / 0 / 0 / 19 | — | 2 / 15 / 0 / 22 | 1 / 11 / 0 / 28 | 0 / 0 / 0 / 22 | — |
-| Games sheet row | 0 / 11 / 0 / 11 | 0 / 2 / 0 / 1 | 0 / 23 / 0 / 11 | 0 / 20 / 0 / 15 | 0 / 16 / 0 / 8 | 0 / 17 / 0 / 7 |
-| Home plate + strip | 7 / 1 / 0 / 14 | 2 / 0 / 0 / 1 | 7 / 13 / 0 / 17 | 8 / 11 / 0 / 19 | 0 / 0 / 0 / 22 | — |
+| Games sheet row | 0 / 11 / 0 / 11 | 0 / 2 / 0 / 1 | 2 / 22 / 0 / 10 | 0 / 20 / 0 / 15 | 0 / 16 / 0 / 8 | 0 / 17 / 0 / 7 |
+| Home plate + strip | 7 / 1 / 0 / 14 | 2 / 0 / 0 / 1 | 8 / 13 / 0 / 16 | 8 / 11 / 0 / 19 | 0 / 0 / 0 / 22 | — |
 | Bell + push | 0 / 8 / 0 / 14 | 0 / 2 / 0 / 0 | 0 / 13 / 0 / 22 | 0 / 11 / 0 / 25 | 0 / 0 / 0 / 22 | — |
 | Reveal's game slide | — | — | 5 / 7 / 0 / 28 | 7 / 6 / 0 / 28 | 3 / 3 / 0 / 15 | — |

@@ -20,7 +20,7 @@ import { teamKeyOf } from "@/lib/sports/team-badge";
 import type { LeagueNow } from "@/lib/sports/league-now";
 import { ordinal } from "@/lib/sports/team-season";
 import { begun, clockOf, dayOf, useGameScores, useNow } from "./scores";
-import { FinalScore, FinishedRow, Mark, PICKS_KEYS, PicksLine, YourPicksPage, rowName, rowsOn, useResults } from "./results";
+import { FinalScore, FinishedRow, Mark, PICKS_KEYS, PicksLine, YourPicksPage, glancesOf, rowName, rowsOn, useResults } from "./results";
 import { usePushedPage } from "../ui/page";
 import { useLeagueGames, useLeagueWeek } from "./sheets";
 import { SportsLabel, TeamMark } from "./parts";
@@ -298,9 +298,10 @@ function GameRow({ r, name, meId, faces, couch, now, matchup = false, so = null,
               {by && <span className={soon ? "text-chyron-line" : "font-normal text-muted-foreground"}>{` · ${dayOf(by)} ${clockOf(by)}`}</span>}
             </small>
           ) : (
-            <small className={`min-w-0 truncate text-[13px] ${live ? "font-semibold text-foreground" : "text-muted-foreground"}`}>
-              {so && <b className="font-semibold text-foreground">{`${so} · `}</b>}
-              {when}
+            // A game's own words where it has them (lib/sports/game-glance.ts: "Your pick: Eagles · score held", "Tied 2nd · 1 point
+            // behind Jordan"), else its time.
+            <small className={`min-w-0 truncate text-[13px] ${live || so ? "font-semibold text-foreground" : "text-muted-foreground"}`}>
+              {so ?? when}
             </small>
           )}
         </>
@@ -329,10 +330,14 @@ export function LongerGames({ rows, label = "Longer games", league, lnow }: { ro
   const { couch, meId, facesOf, botsOf } = useFaces();
   const now = useNow();
   const res = useResults(league ?? "", lnow ?? null);
+  const glance = glancesOf(res, now);
   if (!rows.length) return null;
-  // A longer game's picks so far, as far as you've seen ("2 of 3 right so far"), from the results read: only its games open to you.
+  // A longer game's words (a week's picked, right of settled, your place: game-glance.ts), else its picks so far as far as you've
+  // seen ("2 of 3 right so far"), from the results read: only its games open to you.
   const soFar = (leagueId: string) => {
     if (!league || !res.ready) return null;
+    const g = glance.get(leagueId);
+    if (g) return g.line;
     const c = res.counted.filter((x) => x.r.leagueId === leagueId && (x.p.outcome === "right" || x.p.outcome === "wrong"));
     return c.length ? `${c.filter((x) => x.p.outcome === "right").length} of ${c.length} right so far` : null;
   };
@@ -360,28 +365,33 @@ export function MatchupList({ league, lnow }: { league: string; lnow: LeagueNow 
   const res = useResults(league, lnow);
   const scores = useGameScores();
   const picks = usePushedPage("picks", PICKS_KEYS);
+  const glance = glancesOf(res, now);
   if (!ready) return rows.length ? <div aria-busy data-your-games-loading className="mt-6 h-[150px] animate-pulse rounded-[4px] bg-card" /> : null;
   if (!rows.length) return null;
   // BACKLOG 471, 10: a game of places (a draft) being played: your place so far, or Held while its score is (the review: "Live now"
   // alone, so you had to open the game to learn anything). A game of picks keeps its own words.
   const soFar = (r: Row): string | null => {
+    const g = glance.get(r.leagueId);
+    // Under its matchup's head, which says it's on: the pick alone, never "· score hidden" on every row (the check, l6-glance-critique.md).
+    if (g) return g.line.replace(/ · (score|result) hidden$/, "");
     const x = res.ready ? res.seen.find((y) => y.r.leagueId === r.leagueId) : null;
     if (!x || x.r.asks || x.r.over) return null;
     if (x.held) return "Held";
     return x.r.you.place != null ? `${ordinal(x.r.you.place)} of ${x.r.players} · ${Math.round(x.r.you.points * 10) / 10} so far` : null;
   };
-  const block = (ms: typeof live, on = false) =>
+  const block = (ms: typeof live) =>
     ms
       .filter((m) => m.mine.length)
       .map((m) => (
         <div key={m.event} data-matchup={m.event} className="flex flex-col">
           <MatchupHead m={m} league={league} />
           {m.mine.map((r) => (
-            <GameRow key={r.leagueId} r={r} name={stakeWords(r, m.g)} meId={meId} faces={couch ? facesOf.get(r.leagueId) : undefined} bots={botsOf.get(r.leagueId) ?? 0} couch={couch} now={now} matchup so={on ? soFar(r) : null} />
+            // The pick is said in the row's line (game-glance.ts: "Your pick: Eagles"), so the name is the game's alone.
+            <GameRow key={r.leagueId} r={r} name={glance.has(r.leagueId) ? r.kind : stakeWords(r, m.g)} meId={meId} faces={couch ? facesOf.get(r.leagueId) : undefined} bots={botsOf.get(r.leagueId) ?? 0} couch={couch} now={now} matchup so={soFar(r)} />
           ))}
         </div>
       ));
-  const liveB = block(live, true);
+  const liveB = block(live);
   const comingB = block(coming);
   // Results (docs/design-round/sports-results-first-view.md): the newest game day's finished matchups, open, each head its final and
   // each game its outcome; the days before are on Your picks (All results).

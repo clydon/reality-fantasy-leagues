@@ -23,6 +23,7 @@ import { PushedPage } from "../ui/page";
 import { Avatar } from "../ui/bars";
 import { People } from "../show/whats-on";
 import { sportsListName } from "@/lib/sports/game-title";
+import { sportGlance, type SportGlance } from "@/lib/sports/game-glance";
 import { teamKeyOf } from "@/lib/sports/team-badge";
 import type { LeagueNow } from "@/lib/sports/league-now";
 import { showScore, useGameScores, useHideSports, useHideSportsKnown, useNow } from "./scores";
@@ -131,6 +132,33 @@ export function useResults(league: string, lnow: LeagueNow | null, enabled = tru
   }, [q.data, q.isError, q.refetch, scores, known, now, yours, lnow]);
 }
 type Results = ReturnType<typeof useResults>;
+
+/**
+ * Each of your games' glance words (lib/sports/game-glance.ts: your team, how it stands, Right or Wrong; a week's picked, right of
+ * settled, then your place; held games never said), by game, from the same results read: the league's Games tab, Home's Games sheet
+ * and the watch along say a game the same way (lane 6 of the game-type plan). Empty until the read and Hide sports scores are known.
+ */
+export function glancesOf(res: Results, now: number): Map<string, SportGlance> {
+  const out = new Map<string, SportGlance>();
+  if (!res.ready) return out;
+  for (const s of res.seen) {
+    const games = s.r.events.map((id) => res.byId.get(id)).filter((g): g is ResultGame => !!g);
+    const words = sportGlance({
+      events: s.r.events,
+      games: games.map((g) => ({ id: g.id, final: g.final, live: !g.final && !!g.at && Date.parse(g.at) <= now, sides: g.sides })),
+      picks: s.r.picks,
+      asks: s.r.asks,
+      over: s.r.over,
+      players: s.r.players,
+      you: s.r.you,
+      seats: s.r.seats,
+      winners: s.r.winners,
+      held: (e) => res.heldOf(e),
+    });
+    if (words) out.set(s.r.leagueId, words);
+  }
+  return out;
+}
 
 /**
  * The rows a finished matchup shows: each of your games on it alone, and each game over several (a week's Pick'em) as its pick on

@@ -19,6 +19,7 @@ import type { Bug } from "../sports/scorebug";
 import { teamKeyOf } from "@/lib/sports/team-badge";
 import { useNow } from "../sports/scores";
 import { MatchupRows } from "../sports/matchup-row";
+import { SportGlanceChip, SportGlanceLine, SportMatchupLine, SportRowMarks } from "../sports/glance-words";
 import { Faces } from "../ui/bars";
 import { joinable } from "./join-game";
 import { playName } from "@/lib/sports/play-name";
@@ -523,8 +524,10 @@ function YourGames({ couchId, games, seasons, now }: { couchId: string; games: J
   const byEvent = new Map<string, JoinGame[]>();
   for (const g of mine.filter((x) => x.sport && x.event && fresh(x))) byEvent.set(g.event!, [...(byEvent.get(g.event!) ?? []), g]);
   const at = (g: JoinGame) => (g.kickoff ? Date.parse(g.kickoff) : Infinity);
-  const sports: { key: string; title: string; line: string; first: JoinGame; due: boolean }[] = [
-    ...sportLonger.map((g) => ({ key: g.leagueId, title: playName(g, now), line: g.on?.what ?? "", first: g, due: moves.some((m) => m.leagueId === g.leagueId) })),
+  // A sports game's league (its season's), for its glance words (lane 6: sports/glance-words.tsx); a row of one game only.
+  const leagueOf = (g: JoinGame) => homeRead?.shows.find((s) => s.games.some((x) => x.leagueId === g.leagueId))?.sportsLeague ?? null;
+  const sportRows: { key: string; title: string; line: string; first: JoinGame; due: boolean; one?: boolean; all?: string[] }[] = [
+    ...sportLonger.map((g) => ({ key: g.leagueId, title: playName(g, now), line: g.on?.what ?? "", first: g, due: moves.some((m) => m.leagueId === g.leagueId), one: true })),
     ...[...byEvent.values()]
       .sort((a, b) => Math.min(...a.map(at)) - Math.min(...b.map(at)))
       .map((xs) => ({
@@ -533,8 +536,14 @@ function YourGames({ couchId, games, seasons, now }: { couchId: string; games: J
         line: xs.length > 1 ? `Your ${xs.length} picks` : playName(xs[0], now),
         first: xs[0],
         due: xs.some((g) => moves.some((m) => m.leagueId === g.leagueId)),
+        one: xs.length === 1,
+        all: xs.map((g) => g.leagueId),
       })),
   ];
+  // Due first, then a game on now (begun within four hours), then the rest as they were (the check: the live game sat under "1 more").
+  const onNow = (g: JoinGame) => !!g.kickoff && Date.parse(g.kickoff) <= now && Date.parse(g.kickoff) > now - 4 * 3_600_000;
+  const rank = (r: (typeof sportRows)[number]) => (r.due ? 0 : onNow(r.first) ? 1 : 2);
+  const sports = sportRows.map((r, i) => ({ r, i })).sort((a, b) => rank(a.r) - rank(b.r) || a.i - b.i).map((x) => x.r);
   if (!shows.length && !sports.length) return null;
   const open = (g: JoinGame) => {
     close();
@@ -630,12 +639,25 @@ function YourGames({ couchId, games, seasons, now }: { couchId: string; games: J
                 r.key,
                 r.title,
                 <>
-                  {r.due && dot}
-                  <span className="truncate">{r.line}</span>
+                  {r.due && !moves.some((m) => (r.all ?? [r.first.leagueId]).includes(m.leagueId)) && dot}
+                  {r.due && moves.find((m) => (r.all ?? [r.first.leagueId]).includes(m.leagueId)) ? (
+                    // The move when it's due (the plan's precedence: the move first), as a show's row says it.
+                    moveLine(moves.find((m) => (r.all ?? [r.first.leagueId]).includes(m.leagueId))!)
+                  ) : r.one && !r.due && leagueOf(r.first) ? (
+                    <SportGlanceLine league={leagueOf(r.first)!} leagueId={r.first.leagueId} fallback={<span className="truncate">{r.line}</span>} />
+                  ) : !r.due && r.all && r.all.length > 1 && leagueOf(r.first) ? (
+                    <SportMatchupLine league={leagueOf(r.first)!} leagueIds={r.all} fallback={<span className="truncate">{r.line}</span>} />
+                  ) : (
+                    <span className="truncate">{r.line}</span>
+                  )}
                 </>,
-                null,
+                r.one && !r.due && leagueOf(r.first) ? <SportGlanceChip league={leagueOf(r.first)!} leagueId={r.first.leagueId} /> : null,
                 () => open(r.first),
-                <ShowArt seasonId={`yours-s-${r.key}`} artUrl={(r.first.seasonId && seasons.find((x) => x.seasonId === r.first.seasonId)?.artUrl) || null} name={r.title} bare className="size-11 flex-none rounded-[3px]" />
+                leagueOf(r.first) ? (
+                  <SportRowMarks league={leagueOf(r.first)!} leagueIds={r.all ?? [r.first.leagueId]} fallback={<ShowArt seasonId={`yours-s-${r.key}`} artUrl={(r.first.seasonId && seasons.find((x) => x.seasonId === r.first.seasonId)?.artUrl) || null} name={r.title} bare className="size-11 flex-none rounded-[3px]" />} />
+                ) : (
+                  <ShowArt seasonId={`yours-s-${r.key}`} artUrl={(r.first.seasonId && seasons.find((x) => x.seasonId === r.first.seasonId)?.artUrl) || null} name={r.title} bare className="size-11 flex-none rounded-[3px]" />
+                )
               )
             )}
             {sports.length > 3 && !more && (

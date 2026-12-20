@@ -1,0 +1,121 @@
+// Dev-only: every view a sports game appears in, at phone size, for lane 6 of the game-type plan (docs/PLAN-game-types.md; the
+// sports witnesses S1 to S9 in tools/game-types/catalog.cjs), as game-types-shots.js does for the show witnesses. On
+// redesign-map-world.js's football week (its world.json: alex's week Pick'em, the couch's Call its last week, final tonight, live and
+// to come, and with --season a Season league), real teams, players and logos through real-pictures.js:
+//   home        Home's first view (the plate, the strip, the scoreboard)   games      Home's Games sheet (each game's row)
+//   bell        the bell's lines                                           league     the league's Games tab (your games' cards)
+//   schedule    the league's Schedule tab (this week's slate)
+//   page-S1     the week's Pick'em page (the slate)                       page-S3    the Season league's page
+//   call-final  Bills at Chiefs' matchup (a Call it, final)               call-live  Eagles at Jets' matchup (a Call it, live)
+//   call-before Cowboys at Giants' matchup (a Call it, to come)           call-last  last week's Jets at Giants (a Call it, final)
+//   live        Eagles at Jets' watch along (the sports live view)
+// Each frame: <out>/<label>/<who>/<view>.png (the first phone view) and <view>-whole.png for the long ones, plus shots.json (each
+// frame's words in the first view).
+//
+//   node scripts/dev-test/sports-types-shots.js --label=before|after [--who=alex,casey] [--views=home,games,...]
+//        [--world=.ui-atlas/redesign-map/world.json] [--out=.ui-atlas/stories/game-types-sports] [--width=390]
+//
+// Needs redesign-map-world.js up (its stand-in ESPN running: the browser carries its x-gys-sports header) and the app at BASE (the
+// lane's). Reads only: it taps open a sheet or a fold and never makes a move. zt people only; frames are private (.ui-atlas is
+// ignored), never committed.
+require("dotenv").config({ path: ".env.local", quiet: true });
+const fs = require("fs");
+const path = require("path");
+const { open, BASE } = require("./browser");
+
+const arg = (k, d) => (process.argv.find((a) => a.startsWith(`--${k}=`)) || "").split("=").slice(1).join("=") || d;
+const LABEL = arg("label", "before");
+const WHO = arg("who", "alex").split(",");
+const WIDTH = Number(arg("width", 390));
+const OUT = arg("out", ".ui-atlas/stories/game-types-sports");
+const WORLD = JSON.parse(fs.readFileSync(arg("world", ".ui-atlas/redesign-map/world.json"), "utf8"));
+const LEAGUE = arg("league", "football/zt-scf");
+const settle = (p, ms) => p.waitForTimeout(ms);
+
+async function goto(p, url) {
+  await p.goto(BASE + url, { waitUntil: "load" });
+  await p.locator("main, [data-game-page], [data-top-start]").first().waitFor({ timeout: 8000 }).catch(() => {});
+  // Past any wait's own words and skeletons (Home's "Loading your couch…", a sheet's grey blocks).
+  await p.waitForFunction(() => !/Loading/.test(document.body.innerText) && !document.querySelector("[aria-busy=true]"), null, { timeout: 15000 }).catch(() => {});
+  await settle(p, 2000);
+}
+async function tap(loc) {
+  if (!(await loc.count())) return false;
+  return loc.click({ timeout: 4000 }).then(() => true, () => false);
+}
+const firstView = (p) =>
+  p.evaluate(() => {
+    const out = [];
+    const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for (let n = w.nextNode(); n; n = w.nextNode()) {
+      const t = n.textContent.replace(/\s+/g, " ").trim();
+      const el = n.parentElement;
+      if (!t || !el || el.closest("[aria-hidden=true],.sr-only")) continue;
+      if (el.checkVisibility && !el.checkVisibility()) continue;
+      const r = document.createRange();
+      r.selectNodeContents(n);
+      const b = r.getBoundingClientRect();
+      if (b.width && b.height && b.bottom > 0 && b.top < innerHeight) out.push(t);
+    }
+    return out.join(" · ");
+  });
+
+const game = (k) => WORLD.games[k];
+const page = (k) => (game(k) ? `/show/${game(k).seasonId}/game/${game(k).leagueId}` : null);
+const matchup = (e) => `/league/${LEAGUE}/game/${WORLD.events[e]}`;
+
+const STEPS = {
+  home: { whole: true, go: (p) => goto(p, "/home") },
+  games: { go: async (p) => (await goto(p, "/home"), (await tap(p.locator("[data-top-start]").first())) ? settle(p, 2500) : "none") },
+  bell: { go: async (p) => (await goto(p, "/home"), (await tap(p.locator("[data-bell]").first())) ? settle(p, 1500) : "none") },
+  league: { whole: true, go: (p) => goto(p, `/league/${LEAGUE}/games`) },
+  schedule: { whole: true, go: (p) => goto(p, `/league/${LEAGUE}/schedule`) },
+  "page-S1": { whole: true, go: (p) => (page("week") ? goto(p, page("week")) : "none") },
+  "page-S3": { whole: true, go: (p) => (page("season") ? goto(p, page("season")) : "none") },
+  "call-final": { whole: true, go: (p) => goto(p, matchup("BK")) },
+  "call-live": { whole: true, go: (p) => goto(p, matchup("EJ")) },
+  "call-before": { whole: true, go: (p) => goto(p, matchup("CG")) },
+  "call-last": { whole: true, go: (p) => goto(p, matchup("LAST")) },
+  live: {
+    go: async (p) => {
+      await goto(p, matchup("EJ"));
+      if (!(await tap(p.locator("[data-matchup-watch]").first()))) return "none";
+      await settle(p, 3000);
+      // Held at your own pace, it asks where you are first: start from the kickoff (a read only: no score is shown to anyone else).
+      await tap(p.getByText(/^Watch from kickoff$/i).first());
+      await settle(p, 5000);
+    },
+  },
+};
+
+(async () => {
+  const views = arg("views", Object.keys(STEPS).join(",")).split(",");
+  const record = {};
+  for (const who of WHO) {
+    const dir = path.join(OUT, LABEL, who);
+    fs.mkdirSync(dir, { recursive: true });
+    const { page: p, close } = await open({ user: `zt_nd_${who}`, pass: WORLD.password, width: WIDTH, height: 844, headers: WORLD.headers });
+    try {
+      for (const v of views) {
+        const step = STEPS[v];
+        if (!step) throw new Error(`no view ${v}: ${Object.keys(STEPS).join(", ")}`);
+        const r = await step.go(p).catch((e) => `error: ${e.message.split("\n")[0]}`);
+        if (r === "none" || (typeof r === "string" && r.startsWith("error"))) {
+          record[`${who}/${v}`] = r;
+          console.log(`${who}/${v}: ${r}`);
+          continue;
+        }
+        await p.screenshot({ path: path.join(dir, `${v}.png`) });
+        if (step.whole) await p.screenshot({ path: path.join(dir, `${v}-whole.png`), fullPage: true });
+        record[`${who}/${v}`] = await firstView(p);
+        console.log(`${who}/${v}: ${record[`${who}/${v}`].slice(0, 160)}`);
+      }
+    } finally {
+      await close();
+    }
+  }
+  fs.writeFileSync(path.join(OUT, LABEL, "shots.json"), JSON.stringify(record, null, 1));
+})().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});

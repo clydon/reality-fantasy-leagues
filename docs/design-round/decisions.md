@@ -3112,3 +3112,20 @@ From [l1-views-shape.md](l1-views-shape.md) §3 to §6; decided in the session l
    a ladder (the catch-up read carries no table). The plan's three end slides a game stay on the page's end card (the shape's choice 2).
 7. **A tie is the place twice on every board** ("1st", "1st"; cast-sheet.tsx placeWord), never "T1" (the cold read took it for
    "Team 1"; the main session's catch on Tonight's season so far).
+
+## 2026-12-20 · Lane 6 (sports), part 1: a Pick'em and a Call it say where you stand on the glance views
+- Decided by: the round's skills (Intent's spec l6-glance-spec.md, PFD's first view l6-glance-first-view.md), the build, one check
+  (Impeccable 22/40, PFD 57/100, a cold read with 14 misses: l6-glance-critique.md, -pfd-eval.md, -cold-read.md) and one batch; the
+  main session's read of the Games sheet (no doubled "3 hidden", logos not a stadium photo, the move on a due row).
+- What: one words function for a sports game (lib/sports/game-glance.ts `sportGlance`: a Call it says your pick, "score hidden" or
+  "result hidden" while you hide it, "You're winning · Eagles up 4" live, "You were right · Eagles won by 7" at the final; a week says
+  "5 of 7 picked", "3 results hidden" while any begun game is hidden, then the composer's place grammar, then the end grammar), on the
+  league's Games tab (a sport's Tonight: the pick out of the row's name; under a matchup's head the pick alone), Home's Games sheet (one
+  game's two logos, the move when due, a matchup's picks in one line, due then on now first) and Home's sports rows (question games
+  included, folded a row a matchup); the watch along's kicker never "N playing". A sports result carries everyone's `seats` (the gap to
+  the person ahead), CARDS_FORMAT 6.
+- Why: the spec's table and PFD's verdicts; the spoiler shield (a place from the seen games alone would jump when an earlier one is shown).
+- Made one way, the user's to overturn: no place or tally while anything it rests on is hidden; "hidden" as the glance's shield word
+  ahead of BACKLOG 556 (the pages still say "Scores held"); "up 4" without "points"; "score hidden" on a pick (the cold read read it as
+  "my points"); a week's row keeps its art until a league mark exists.
+- Left: BACKLOG 590. Rests on: the five l6-glance docs; the story https://claude.ai/artifact/2AYNbDxUNJY6MVRxQEjDQt.

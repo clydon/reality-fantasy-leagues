@@ -67,6 +67,9 @@ export interface SportResult {
   you: { points: number; place: number | null; rank: string | null };
   /** Who's first (ties share it), when more than one plays. */
   winners: { id: string; name: string; you: boolean; bot: boolean }[];
+  /** Everyone's total and place, best first (lane 6's glance words: the gap to the person ahead, who leads), once anything has
+   *  scored; at most 30. */
+  seats?: { name: string; points: number; place: number; you: boolean }[];
   /** Everyone level (nobody won outright). */
   level: boolean;
   picks: SportPick[];
@@ -153,6 +156,7 @@ export interface SportPart {
   you: SportResult["you"];
   /** Who's first, each with their seat: the read puts its own account on a seat it shares (season-games.ts seatsIn's userOf). */
   winners: (SportResult["winners"][number] & { seat: string })[];
+  seats: NonNullable<SportResult["seats"]>;
   level: boolean;
   /** Your answers, each with the episode it's for, whose game the read names from its season; null for a question about each game,
    *  which names its own. */
@@ -204,6 +208,7 @@ export async function sportPart(h: { leagueId: string; state: LeagueState; playe
     players: g.players,
     you: { points: g.you?.total ?? 0, place: g.players > 1 && scored ? (g.you?.place ?? null) : null, rank: g.players > 1 && scored ? (g.you?.rank ?? null) : null },
     winners: g.players > 1 && scored ? top.map((r) => ({ id: r.userId ?? r.playerId, name: r.name, you: r.you, bot: !!r.bot, seat: r.playerId })) : [],
+    seats: g.players > 1 && scored ? [...g.table].sort((a, b) => a.place - b.place).slice(0, 30).map((r) => ({ name: r.name, points: r.total, place: r.place, you: !!r.you })) : [],
     level: g.players > 1 && scored && top.length === g.table.length,
     picks,
     asks,
@@ -227,6 +232,7 @@ export function resultFrom(p: SportPart, game: { leagueId: string; name: string 
     players: p.players,
     you: p.you,
     winners: p.winners.map((w) => ({ id: idOf(w), name: w.name, you: w.you, bot: w.bot })),
+    seats: p.seats ?? [],
     level: p.level,
     picks: p.picks.map((x) => ({ q: x.q, answer: x.answer, event: x.episode === null ? x.event : (one ?? events.byEp.get(x.episode)?.[0] ?? null), mine: x.mine, name: x.name, line: x.line, outcome: x.outcome, points: x.points })),
     asks: p.asks,

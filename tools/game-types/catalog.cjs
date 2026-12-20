@@ -326,7 +326,7 @@ const MODULES = [
     on: ['dial:ask.answer=overUnder', 'dial:ask.answer=number', 'dial:ask.answer=order', 'dial:ask.answer=side', 'dial:ask.settle=final', 'dial:ask.settle=stat', 'dial:ask.settle=legs'],
     G: '"Over 41.5 · 10 so far"', C: 'The answer chip with its standing at your moment', E: 'Progress toward the line', F: 'Each answer and its settle',
     grandma: 'Winning or not, so far.', lover: 'The number against the line, the pace.',
-    s: V('--PPPM', '--MM--', '--BB--', '--MM--', '--MM--', '--MM--', '--MM--', '--MM--'),
+    s: V('--PPPM', '--BM--', '--BB--', '--MM--', '--BM--', '--BM--', '--MM--', '--MM--'),
     notes: ['Built on the sports watch along only (sports/watch-yours.tsx:84-168).'],
   },
   {
@@ -334,7 +334,8 @@ const MODULES = [
     on: ['main:slate', 'dial:closes=daily', 'dial:closes=weekly', 'dial:closes=game'],
     G: '"5 of 8 picked · next locks 1:00 PM"', C: 'Matchup heads with your pick', E: 'The week\'s slate, results as they land', F: 'Piece 2\'s slate: heads, the couch\'s picks, standings, what must happen',
     grandma: 'Tap who wins.', lover: 'Each game\'s split, projections, the week\'s math.',
-    s: V('B-BBBM', '--DD--', '--PP--', '--MM--', 'P-PPMM', 'B-BBM-', 'P-PPM-', '--MM--'),
+    s: V('B-BBBM', '--BD--', '--PP--', '--MM--', 'P-BPMM', 'B-BBM-', 'P-PPM-', '--MM--'),
+    notes: [`Lane 6: a sport's Tonight is its league's Games tab (a sport has no Tonight: night.tsx leaves one-game games out); its rows, Home's Games sheet and Home's sports rows say a week in lib/sports/game-glance.ts's words ("3 results hidden", "Tied 2nd · 1 point behind Jordan", "You won · 5 of 7 right").`],
   },
   {
     id: 'bank', group: 'answers', name: 'Bets (a bank)',
@@ -528,6 +529,12 @@ const FRAMES = [
   { file: 'home-after/h-alex/07-bell.png', view: 'bell', state: 'mid', module: 'before-start', game: 'Pick\'em', say: 'The bell: one generic line a notice.' },
   { file: 'census/s-alex/07-reveal.png', view: 'reveal', state: 'mid', module: 'points-race', game: 'Every game', say: "The reveal's opener; each game's slide follows." },
   { file: 'census/s-alex/19-matchup-final.png', view: 'page', state: 'end', module: 'slate', game: 'Bills at Chiefs (Call it)', say: 'A sports game at its final.' },
+  // Lane 6 (sports), 2026-12-20: redesign-map-world.js's football week, sports-types-shots.js --label=after.
+  { file: 'game-types-sports/after/alex/league-whole.png', view: 'tonight', state: 'mid', module: 'live-line', game: `S2 Call it, Eagles at Jets (the league's Games tab)`, say: `Each pick says itself and stands held: "Your pick: Eagles · score hidden", "Your pick: Over 41.5 · score hidden"; "Live now" gone.` },
+  { file: 'game-types-sports/after/alex/league-whole.png', view: 'tonight', state: 'mid', module: 'slate', game: `S1 Pick'em · Week 12`, say: `The week's line: "2 results hidden" (no tally or place while one is held).` },
+  { file: 'game-types-sports/after/alex/games.png', view: 'games', state: 'mid', module: 'slate', game: `S1 This week's picks, Bills at Chiefs`, say: `Logos for the stadium photo; "3 results hidden"; a matchup's picks as "5 picks · results hidden"; a due row its move.` },
+  { file: 'game-types-sports/after/alex/games.png', view: 'games', state: 'mid', module: 'live-line', game: `S2 Bills at Chiefs`, say: `The matchup's picks in one line.` },
+  { file: 'game-types-sports/after/alex/home-whole.png', view: 'home', state: 'mid', module: 'live-line', game: `S2 Eagles at Jets, Bills at Chiefs`, say: `Home's sports rows: one a matchup ("5 picks · score hidden"), the week a row.` },
 ];
 
 // The witness games the coverage plan shoots (docs/PLAN-game-types.md, "The coverage plan"): real games made through Start a game's
