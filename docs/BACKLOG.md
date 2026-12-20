@@ -2355,6 +2355,20 @@ TD"), the sheet's subtitles wrapping a word; the tape run's held Broncos D/ST af
 too: check why one game stays held); (d)'s rest on the redesign world (real slots built, unshot: redesign-map-world.js needs world
 variants for before the first lock, the week over won/tied/lost, archived, and casey's watcher line); a week's final push and a
 pick-left push on a render; (f); then S4 (categories and roto), S5 (squares), S6 to S9.
+**Part 11 (2026-12-20, 28d4b24e to the hand-off):** (d) done: redesign-map-world.js --phase=before|over|tied|archived (pickem-week-world
+at real kickoff slots), each shot at 390 with the pushes on a render; one deadline for picks left (your first unpicked game's lock),
+your move first on the league's tab, a held week's plate, no Join on a finished week, the week's name once over and in the pushes, a
+tie for 1st, a settled result row, Home's archived flag, joins soonest first; part 10's leftovers (no week projection under season
+points or a record, no next column while that week is played, On now yours first); one check (28/40, 76/100, 22 misses) and its
+batch. Left, in order: **the type pass** (still waiting on the merge); a played week's tick (part 10's note); records that count a
+week an opponent can still change (the main session's call); the main session's calls: a finished sports game leaves Home's Games
+sheet and casey's tab (the spec gave both a result row; the sheet's rule says a sport's leave when over), archiving takes a game's
+picks out of "Your picks this season" (8 of 16 to 3 of 8: results.ts's rule); "Settling" for days on Eagles at Jets' 1st-half
+question once final (the world's part.h1 never settles: check the settle step's read of the quarter lines); sam's held bell (four
+"waiting" lines, no Show, one flag icon for right, wrong and held); "On now" by side unverified on a render (a moment with both
+sides on); "Your move"'s lock cut at 390 ("Wed 1:0…"); a held finished week's "all 7 picks in"; part 10's carried (nine red dots,
+"SET" / "Locked" / "Both set" unexplained, the bars' key, a hidden opponent's rows without a chevron, the sheet's subtitles
+wrapping, the tape's held Broncos D/ST); (f); then S4 (categories and roto), S5 (squares), S6 to S9.
 
 **558. ✅ Built 2026-12-19 (the redesign lane, session 9: docs/design-round/join-shape.md, join-cold-read.md; JoinStart in join-game.tsx, in place on the game's page, Undo whole). A show game's join sheet, redone** (piece 3's verdict, the main session's catch, 2026-12-19). Joining a show game from Games
 opens src/new/couch/join-game.tsx's sheet on top of Games (a sheet on a sheet loses the way back), a sentence on each choice and a

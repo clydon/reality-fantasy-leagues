@@ -3328,3 +3328,28 @@ From [l1-views-shape.md](l1-views-shape.md) §3 to §6; decided in the session l
   sign, "— 21"; an end dot had read as an arrow before): the row's face carries the link, as each line ends in its face, and a
   lit row rings its face in the couch colour (slate.tsx Standings; RaceSwatch kept exported, unused). Lane 3 and the merge follow.
 - Left: BACKLOG 590's part 10 note. Rests on: the three check docs; the story https://claude.ai/artifact/EEm3V1FtJybMRbDv2h68XS.
+
+## 2026-12-20 · Lane 6 (sports), part 11: the week's other states, one deadline, your move first
+- Decided by: the states the redesign world couldn't reach, shot at 390 (redesign-map-world.js --phase=before|over|tied|archived,
+  kickoffs at real slots), the spec they were held to (l6-glance-spec.md), one check (Impeccable 28/40, PFD 76/100, a cold read
+  with 22 misses: l6-p11-critique.md, -pfd-eval.md, -cold-read.md) and one batch. The type pass still waits on the merge.
+- One deadline for picks left: the lock of your first unpicked game (answers.ts SheetMove.games.due; the Games sheet, the league
+  row, the push and the page's "3 left, first locks Wed 1:00 PM" agree), never the week's first kickoff you've already picked.
+- Your move first on the league's Games tab: a longer game with a move leads as "Your move", a matchup with one leads Coming up, and
+  each due row carries the yellow dot the Games sheet uses.
+- A held week never counts its hidden finals "to come": "Week 12 over" (or "N games to come") with "7 results hidden · Show scores"
+  under it, no tally. One word for the count everywhere: "results hidden".
+- No Join on a week with no game left to pick: the not-playing head says "Week 12 is over · Alex, Jordan and 2 more played".
+- A finished week is named by its week ("Week 12 picks": play-name.ts `over`); the pushes take the week from the game's name (a
+  sport's episode word is "Game": "Jordan won Game 12 picks"); a tie for 1st says so ("Alex and Jordan tied for 1st · Week 12 picks ·
+  You were 3rd").
+- A settled pick's result row is the pick and its mark; the couch's places beside it crowded the pick out and the mark says how it
+  went. A finished plate is the tally; the standings under it say it's over.
+- Home's read says a game is archived (the Games tab listed an archived Call it as a longer game "All set"). The couch's games to
+  join come soonest first.
+- casey's watcher line on Home is not built: Home is the couch's hub, shielded from sports, and casey holds scores by default; the
+  week's page is where a watcher sees how it stands (after Show).
+- Part 10's leftovers: no week's projection under a season's points or a record (Your team, the season table: only in a one-week
+  game), no next column for the week being played ("SET" for everyone said nothing), "On now" yours first with theirs a count.
+- Projected stats stay fractional ("1.5 pass TD"): a projection is an average, as the fantasy apps show it.
+- Left: BACKLOG 590's part 11 note. Rests on: the three check docs; the story https://claude.ai/artifact/4AGHtAPNSLAxso91bKZrB3.
