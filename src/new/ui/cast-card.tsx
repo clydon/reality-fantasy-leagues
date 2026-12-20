@@ -40,7 +40,7 @@ export function CastShell({
     <section {...data} data-cast-card={side} aria-label={title} className="rounded-[12px] bg-card px-4 pb-4 pt-3">
       <header className="flex min-h-10 items-center gap-2">
         <span className="flex min-w-0 flex-1 items-baseline gap-2">
-          <b className="truncate text-[16px]">{title}</b>
+          <b className="truncate text-body">{title}</b>
           {/* It opened itself: "Just now" says why, in the count's place (the header has room for one). */}
           {just ? (
             <JustNow />

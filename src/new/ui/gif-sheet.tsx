@@ -56,7 +56,7 @@ export function GifPicker({ active, onPick, placeholder = "Search GIFs", initial
           ))}
         </div>
       )}
-      <p className="mt-2.5 text-center text-[11px] font-semibold text-muted-foreground">Powered by KLIPY</p>
+      <p className="mt-2.5 text-center text-badge font-semibold text-muted-foreground">Powered by KLIPY</p>
     </>
   );
 }

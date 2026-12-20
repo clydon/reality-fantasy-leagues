@@ -98,7 +98,7 @@ export function Sheet({
           <div data-sheet-handle className="flex-none cursor-grab pb-1.5 pt-2.5" style={{ touchAction: "none" }} aria-hidden>
             <i className="mx-auto block h-1 w-10 rounded-full bg-input" />
           </div>
-          {crumb && <nav aria-label="Back to" data-sheet-crumb className="flex-none truncate px-4 pb-1.5 pt-0.5 text-[13px] text-muted-foreground">{crumb}</nav>}
+          {crumb && <nav aria-label="Back to" data-sheet-crumb className="flex-none truncate px-4 pb-1.5 pt-0.5 text-detail text-muted-foreground">{crumb}</nav>}
           <div
             {...(stepper ? step.handlers : {})}
             className={`relative flex flex-none items-center justify-between gap-3 px-4 pb-2.5 pt-1 ${stepper ? "touch-pan-y overflow-x-clip" : ""}`}
@@ -106,8 +106,8 @@ export function Sheet({
             {stepper && (
               // Who's next, coming in at the edge on the subtitle's line as the header moves.
               <div ref={ghosts} aria-hidden className="pointer-events-none absolute inset-x-4 bottom-3 flex justify-between">
-                <span className="type-caption max-w-[45%] truncate text-[13px] tracking-[0.04em] text-muted-foreground opacity-0">‹ {stepper.prev}</span>
-                <span className="type-caption max-w-[45%] truncate text-[13px] tracking-[0.04em] text-muted-foreground opacity-0">{stepper.next} ›</span>
+                <span className="type-caption max-w-[45%] truncate text-detail tracking-[0.04em] text-muted-foreground opacity-0">‹ {stepper.prev}</span>
+                <span className="type-caption max-w-[45%] truncate text-detail tracking-[0.04em] text-muted-foreground opacity-0">{stepper.next} ›</span>
               </div>
             )}
             {back ? (

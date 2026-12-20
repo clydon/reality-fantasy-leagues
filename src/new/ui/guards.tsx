@@ -61,9 +61,9 @@ export function GuardSheet({
               ) : (
                 <Avatar id={l.face.userId ?? l.face.name} name={l.face.name} size={28} />
               )}
-              <span className="min-w-0 flex-1 text-[15px] font-semibold">{l.label}</span>
+              <span className="min-w-0 flex-1 text-row font-semibold">{l.label}</span>
               {l.change && (
-                <span className={`text-right text-[13px] font-bold ${l.dir === "up" ? "text-good" : "text-muted-foreground"}`}>{l.change}</span>
+                <span className={`text-right text-detail font-bold ${l.dir === "up" ? "text-good" : "text-muted-foreground"}`}>{l.change}</span>
               )}
             </div>
           ))
@@ -74,7 +74,7 @@ export function GuardSheet({
           </p>
         )}
       </div>
-      <p className="mt-3 flex items-center gap-1.5 text-[13px] text-muted-foreground">
+      <p className="mt-3 flex items-center gap-1.5 text-detail text-muted-foreground">
         <RotateCcw className="size-[15px] flex-none" aria-hidden />
         {undoNote}
       </p>
@@ -192,18 +192,18 @@ export function HoldSheet({
         ) : consequence === null ? (
           <div aria-busy className="h-16 animate-pulse rounded-[3px] bg-background" />
         ) : (
-          <p className="text-[16px] leading-snug">{consequence}</p>
+          <p className="text-body leading-snug">{consequence}</p>
         )}
         {alt && (
           <>
             <Btn wide className="mt-3.5" onClick={alt.onClick}>
               {alt.label}
             </Btn>
-            <p className="mt-1.5 text-center text-[13px] text-muted-foreground">{alt.line}</p>
+            <p className="mt-1.5 text-center text-detail text-muted-foreground">{alt.line}</p>
           </>
         )}
         {problem ? (
-          <p role="alert" data-guard-problem className="mt-4 flex items-start gap-2 rounded-[3px] bg-background p-3 text-[15px] font-semibold">
+          <p role="alert" data-guard-problem className="mt-4 flex items-start gap-2 rounded-[3px] bg-background p-3 text-row font-semibold">
             <TriangleAlert className="mt-0.5 size-[18px] flex-none text-chyron-line" aria-hidden />
             {problem}
           </p>
@@ -233,7 +233,7 @@ export function HoldSheet({
               }}
               onKeyUp={stop}
               onContextMenu={(e) => e.preventDefault()}
-              className="relative mt-4 flex h-14 w-full touch-none select-none items-center justify-center overflow-hidden rounded-[3px] bg-live/15 text-[16px] font-extrabold text-foreground outline-1 -outline-offset-1 outline-live/60 [-webkit-touch-callout:none] disabled:opacity-60"
+              className="relative mt-4 flex h-14 w-full touch-none select-none items-center justify-center overflow-hidden rounded-[3px] bg-live/15 text-body font-extrabold text-foreground outline-1 -outline-offset-1 outline-live/60 [-webkit-touch-callout:none] disabled:opacity-60"
             >
               <span
                 aria-hidden
@@ -242,14 +242,14 @@ export function HoldSheet({
               />
               <span className="relative">{busy ? "One moment…" : holding ? "Keep holding…" : `Hold to ${cta}`}</span>
             </button>
-            <p role="status" className="text-center text-[13px] font-semibold">
+            <p role="status" className="text-center text-detail font-semibold">
               {hint && !busy && (
                 <span data-hold-hint className="mt-2 block">
                   Keep it held down until the bar fills, about 1½ seconds
                 </span>
               )}
             </p>
-            {restore && <p className="mt-2 text-center text-[13px] text-muted-foreground">{restore}</p>}
+            {restore && <p className="mt-2 text-center text-detail text-muted-foreground">{restore}</p>}
           </>
         )}
         {error && (

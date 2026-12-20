@@ -14,7 +14,7 @@ export type TallyItem =
   | { kind: "streak"; n: number }
   | { kind: "number"; value: string; unit: string };
 
-const SIZE = { sm: { glyph: "size-3", num: "text-[13px]", unit: "text-[11px]" }, md: { glyph: "size-4", num: "text-[16px]", unit: "text-[12px]" }, lg: { glyph: "size-7", num: "text-[30px]", unit: "text-[13px]" } } as const;
+const SIZE = { sm: { glyph: "size-3", num: "text-detail", unit: "text-badge" }, md: { glyph: "size-4", num: "text-body", unit: "text-[12px]" }, lg: { glyph: "size-7", num: "text-[30px]", unit: "text-detail" } } as const;
 
 /** One sentence for a screen reader: "1 of 2 lives left, buyback used in Ep 5, 4 in a row". */
 export function tallyWords(items: TallyItem[]): string {

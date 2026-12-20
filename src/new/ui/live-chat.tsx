@@ -268,7 +268,7 @@ export function ChatPane({ chat, split, paused, children, over, attrs }: { chat:
         {children}
       </ol>
       {missed > 0 && (
-        <button type="button" data-chat-new onClick={down} className="nd-press absolute bottom-2 left-1/2 h-9 -translate-x-1/2 rounded-full bg-plate px-3.5 text-[13px] font-bold text-plate-foreground shadow-lg">
+        <button type="button" data-chat-new onClick={down} className="nd-press absolute bottom-2 left-1/2 h-9 -translate-x-1/2 rounded-full bg-plate px-3.5 text-detail font-bold text-plate-foreground shadow-lg">
           New messages
         </button>
       )}
@@ -353,7 +353,7 @@ export function RedditChatLine({ c, when, text, fresh, run = false }: { c: Reddi
       </span>
       <span className="min-w-0 text-[14.5px] leading-[1.35] [overflow-wrap:anywhere]">
         {!run && (
-          <span data-reddit-sub className="mb-0.5 flex items-center gap-1 text-[11px] font-bold text-muted-foreground">
+          <span data-reddit-sub className="mb-0.5 flex items-center gap-1 text-badge font-bold text-muted-foreground">
             <i aria-hidden className="size-1.5 rounded-full bg-[#ff4500]" />
             r/{c.sub}
           </span>
@@ -406,7 +406,7 @@ export function ChatNote({ when, name, mine, children, ...rest }: { when: string
   return (
     <li {...rest} className={`${GRID} items-center`}>
       <Stamp when={when} />
-      <span className="flex min-w-0 items-baseline gap-2 text-[14px] leading-snug">
+      <span className="flex min-w-0 items-baseline gap-2 text-body-small leading-snug">
         <span className="flex-none rounded-[2px] bg-quiet-tag px-1.5 py-px text-[10.5px] font-bold uppercase tracking-[0.08em] text-quiet-tag-foreground">Note</span>
         <span className="min-w-0 [overflow-wrap:anywhere]">
           <b className="font-semibold">{children}</b>
@@ -445,7 +445,7 @@ export function ChatCallLine({ by, ask, status, onClick, attrs }: { by: { userId
         <span className="block truncate text-[12.5px] font-semibold text-muted-foreground">{by.mine ? "Your call" : `${by.name}'s call`}</span>
       </span>
       <span
-        className={`flex flex-none items-center gap-1 text-[13px] font-bold ${status.mark === "ask" ? "rounded-[2px] px-1.5 py-0.5 text-foreground outline-1 -outline-offset-1 outline-edge" : status.mark === "won" ? "text-good" : status.mark === "mine" ? "rounded-[4px] bg-foreground px-1.5 py-0.5 text-background" : "text-muted-foreground"}`}
+        className={`flex flex-none items-center gap-1 text-detail font-bold ${status.mark === "ask" ? "rounded-[2px] px-1.5 py-0.5 text-foreground outline-1 -outline-offset-1 outline-edge" : status.mark === "won" ? "text-good" : status.mark === "mine" ? "rounded-[4px] bg-foreground px-1.5 py-0.5 text-background" : "text-muted-foreground"}`}
       >
         {status.mark === "won" && <Check className="size-3.5 stroke-[3]" aria-label="You called it" />}
         {status.text}
@@ -482,7 +482,7 @@ export function FilterSwitch({ data, label, line, on, busy, onToggle }: { data: 
   return (
     <button type="button" role="switch" aria-checked={on} data-chat-switch={data} disabled={busy} onClick={onToggle} className="flex min-h-[52px] w-full items-center justify-between gap-3 border-b border-border text-left last:border-b-0">
       <span className="min-w-0">
-        <b className="block text-[15px] font-semibold">{label}</b>
+        <b className="block text-row font-semibold">{label}</b>
         <small className="block text-[12.5px] text-muted-foreground">{line}</small>
       </span>
       <span aria-hidden className={`relative h-[26px] w-11 flex-none rounded-full transition-colors ${on ? "bg-good" : "bg-edge"}`}>
@@ -536,7 +536,7 @@ export function RedditPaceRow() {
   const [pace, setPace] = useRedditPace();
   return (
     <div data-reddit-pace className="border-b border-border py-2.5 last:border-b-0">
-      <b className="block text-[15px] font-semibold">Reddit&apos;s pace</b>
+      <b className="block text-row font-semibold">Reddit&apos;s pace</b>
       <small className="block text-[12.5px] text-muted-foreground">{pace === "all" ? "Every comment" : `The ${pace} most upvoted each minute`} · a minute behind, once the votes are in</small>
       <div role="radiogroup" aria-label="Reddit's pace" className="mt-2 grid grid-cols-4 gap-1 rounded-full bg-background p-1">
         {PACES.map((v) => (
@@ -547,7 +547,7 @@ export function RedditPaceRow() {
             aria-checked={pace === v}
             data-reddit-pace-option={v}
             onClick={() => setPace(v)}
-            className={`nd-press h-9 rounded-full text-[13px] font-bold transition-colors ${pace === v ? "bg-secondary text-foreground" : "text-muted-foreground"}`}
+            className={`nd-press h-9 rounded-full text-detail font-bold transition-colors ${pace === v ? "bg-secondary text-foreground" : "text-muted-foreground"}`}
           >
             {v === "all" ? "All" : `Top ${v}`}
           </button>
@@ -606,7 +606,7 @@ export function RedditThreads({ threads, pick, game }: { threads: ThreadInUse[];
       {threads.map((t) => (
         <div key={t.id} data-reddit-thread={t.sub} className="flex min-h-[52px] items-center justify-between gap-3">
           <span className="min-w-0">
-            <b className="block text-[14px] font-semibold">
+            <b className="block text-body-small font-semibold">
               r/{t.sub}
               {t.pasted && <span className="font-normal text-muted-foreground"> · pasted</span>}
             </b>
@@ -622,9 +622,9 @@ export function RedditThreads({ threads, pick, game }: { threads: ThreadInUse[];
         </div>
       ))}
       {undo && (
-        <div role="status" className="flex min-h-11 items-center justify-between gap-3 text-[13px] text-muted-foreground">
+        <div role="status" className="flex min-h-11 items-center justify-between gap-3 text-detail text-muted-foreground">
           <span className="min-w-0 truncate">r/{undo.sub}&apos;s pasted thread put back</span>
-          <button type="button" data-reddit-undo disabled={busy} onClick={() => add(undo.url)} className="nd-press relative h-8 flex-none rounded-full px-2 text-[13px] font-bold text-foreground before:absolute before:-inset-1.5 before:content-['']">
+          <button type="button" data-reddit-undo disabled={busy} onClick={() => add(undo.url)} className="nd-press relative h-8 flex-none rounded-full px-2 text-detail font-bold text-foreground before:absolute before:-inset-1.5 before:content-['']">
             Undo
           </button>
         </div>
@@ -656,9 +656,9 @@ export function RedditThreads({ threads, pick, game }: { threads: ThreadInUse[];
           aria-label={game ? "A team's Reddit game thread link" : "The episode's Reddit thread link"}
           autoComplete="off"
           enterKeyHint="go"
-          className="h-11 min-w-0 flex-1 rounded-[10px] border border-input bg-background px-3 text-[16px] outline-none placeholder:text-muted-foreground focus:border-foreground disabled:opacity-60"
+          className="h-11 min-w-0 flex-1 rounded-[10px] border border-input bg-background px-3 text-body outline-none placeholder:text-muted-foreground focus:border-foreground disabled:opacity-60"
         />
-        <button type="submit" disabled={busy || !link.trim()} className="nd-press h-11 flex-none rounded-[10px] bg-secondary px-4 text-[14px] font-bold disabled:opacity-50">
+        <button type="submit" disabled={busy || !link.trim()} className="nd-press h-11 flex-none rounded-[10px] bg-secondary px-4 text-body-small font-bold disabled:opacity-50">
           {busy ? "Checking…" : "Add"}
         </button>
       </form>

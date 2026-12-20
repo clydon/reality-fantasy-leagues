@@ -43,7 +43,7 @@ export function Preview({ id, children, tag = true, className = "" }: { id: Prev
       {children ?? (
         <div className="px-4 pb-5 pr-20 pt-4">
           <b className="type-caption block text-[19px]">{entry.title}</b>
-          <p className="mt-1.5 text-[13px] leading-snug text-muted-foreground">{entry.line}</p>
+          <p className="mt-1.5 text-detail leading-snug text-muted-foreground">{entry.line}</p>
         </div>
       )}
     </div>

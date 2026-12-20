@@ -152,7 +152,7 @@ function CountUp({ from, to, n, fmt }: { from: number; to: number; n: number; fm
 /** A card's mark: two letters on its colour, or an icon. */
 export function FoldMark({ color, children }: { color: string; children: React.ReactNode }) {
   return (
-    <span aria-hidden className="grid size-[30px] flex-none place-items-center rounded-[3px] text-[13px] font-extrabold text-[#121018] [&_svg]:size-[17px] [&_svg]:stroke-[2.4]" style={{ background: color }}>
+    <span aria-hidden className="grid size-[30px] flex-none place-items-center rounded-[3px] text-detail font-extrabold text-[#121018] [&_svg]:size-[17px] [&_svg]:stroke-[2.4]" style={{ background: color }}>
       {children}
     </span>
   );
@@ -318,7 +318,7 @@ function FoldLine({ mark, name, fact, place, right, said, open = false, onOpen }
       {moving && <i key={`s${said.n}`} aria-hidden className="pointer-events-none absolute inset-0 animate-[fold-sweep_.9s_cubic-bezier(.3,.1,.2,1)_forwards] bg-[linear-gradient(100deg,transparent_0_35%,rgba(255,197,49,.38)_50%,transparent_65%_100%)]" />}
       {mark}
       <span className="min-w-0 flex-1">
-        <b className="block truncate text-[15px] font-bold leading-tight">{name}</b>
+        <b className="block truncate text-row font-bold leading-tight">{name}</b>
         {text && <small data-fold-fact className="block truncate text-[12.5px] text-muted-foreground">{text}</small>}
       </span>
       <span className="flex flex-none items-center gap-1 text-right">
@@ -330,7 +330,7 @@ function FoldLine({ mark, name, fact, place, right, said, open = false, onOpen }
           <span data-fold-place className="flex flex-col items-end">
             <b className="type-num text-[22px] leading-none">{place.big}</b>
             {place.small && (
-              <small className="type-num text-[11px] text-muted-foreground">
+              <small className="type-num text-badge text-muted-foreground">
                 {said && place.fmt && said.from != null && said.to != null ? <CountUp from={said.from} to={said.to} n={said.n} fmt={place.fmt} /> : place.small}
               </small>
             )}
@@ -363,7 +363,7 @@ export function callLine({ by, ask, status, said, more, state }: { by: { name: s
     name: ask,
     fact: [by.mine ? "Your call" : `${by.name}'s call`, said ? `you said ${said}` : more].filter(Boolean).join(" · "),
     right: (
-      <span data-fold-status={shown.mark ?? ""} className={`flex max-w-[110px] items-center gap-1 text-[14px] font-bold ${shown.mark === "won" ? "text-good" : shown.mark === "ask" ? "text-chyron-line" : shown.mark === "mine" ? "rounded-[4px] bg-foreground px-1.5 py-0.5 text-background" : "text-muted-foreground"}`}>
+      <span data-fold-status={shown.mark ?? ""} className={`flex max-w-[110px] items-center gap-1 text-body-small font-bold ${shown.mark === "won" ? "text-good" : shown.mark === "ask" ? "text-chyron-line" : shown.mark === "mine" ? "rounded-[4px] bg-foreground px-1.5 py-0.5 text-background" : "text-muted-foreground"}`}>
         {shown.mark === "won" && <Check className="size-3.5 flex-none stroke-[3]" aria-label="You called it" />}
         <span className="truncate">{shown.text}</span>
       </span>

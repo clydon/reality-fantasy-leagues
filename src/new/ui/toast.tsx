@@ -109,7 +109,7 @@ export function ToastHost() {
           {current?.undo && (
             <button
               type="button"
-              className="relative h-7 shrink-0 rounded-[3px] bg-plate-foreground px-2.5 text-[13px] font-extrabold text-plate before:absolute before:-inset-x-1 before:-inset-y-2 before:content-[''] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-plate-foreground"
+              className="relative h-7 shrink-0 rounded-[3px] bg-plate-foreground px-2.5 text-detail font-extrabold text-plate before:absolute before:-inset-x-1 before:-inset-y-2 before:content-[''] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-plate-foreground"
               // Held while focused (piece 6's critique: it left under a screen reader reaching it), then gone a moment after.
               onFocus={() => clearTimeout(hideTimer)}
               onBlur={() => {

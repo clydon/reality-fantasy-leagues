@@ -125,7 +125,7 @@ export function ShowBar({
         <button
           type="button"
           onClick={back.onClick}
-          className="flex h-10 items-center gap-0.5 rounded-[3px] bg-[rgba(16,14,21,.45)] pl-1 pr-2.5 text-[15px] font-semibold backdrop-blur-sm"
+          className="flex h-10 items-center gap-0.5 rounded-[3px] bg-[rgba(16,14,21,.45)] pl-1 pr-2.5 text-row font-semibold backdrop-blur-sm"
         >
           <ChevronLeft className="size-5" aria-hidden />
           {back.label}
@@ -142,7 +142,7 @@ export function ShowBar({
           <h1 className="type-caption mt-auto px-2 pt-6 text-[40px] leading-[.9] [text-shadow:0_2px_20px_rgba(0,0,0,.5)]">
             {show.name.replace(/^The /, "")}
             {show.seasonNumber && (
-              <small className="mt-1.5 block text-[15px] font-semibold normal-case tracking-normal opacity-90 [font-stretch:100%]">Season {show.seasonNumber}</small>
+              <small className="mt-1.5 block text-row font-semibold normal-case tracking-normal opacity-90 [font-stretch:100%]">Season {show.seasonNumber}</small>
             )}
           </h1>
           {below}
@@ -211,7 +211,7 @@ export function TabBar({
             {/* Unseen, not gone: the tab keeps its name for a screen reader. */}
             <span className={labels === null ? "opacity-0" : undefined}>{label}</span>
             {!!badge && (
-              <span className="absolute left-[calc(50%+5px)] top-[7px] grid h-[18px] min-w-[18px] place-items-center rounded-[9px] bg-live px-[5px] text-[11px] font-extrabold text-live-foreground">
+              <span className="absolute left-[calc(50%+5px)] top-[7px] grid h-[18px] min-w-[18px] place-items-center rounded-[9px] bg-live px-[5px] text-badge font-extrabold text-live-foreground">
                 {badge}
               </span>
             )}

@@ -47,7 +47,7 @@ export function SectionHead({ title, aside, flush, className = "" }: { title: Re
   return (
     <div className={`mb-3 flex items-baseline justify-between gap-3 ${flush ? "" : "px-4"} ${className}`}>
       <h2 className="type-section">{title}</h2>
-      {aside && <span className="text-[13px] text-muted-foreground">{aside}</span>}
+      {aside && <span className="text-detail text-muted-foreground">{aside}</span>}
     </div>
   );
 }

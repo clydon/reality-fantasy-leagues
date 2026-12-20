@@ -53,7 +53,7 @@ export function PlayerPlate({ name, photo, position, colour, tag, i = 0 }: { nam
         {tag && <FateTag tone={tag.tone}>{tag.text}</FateTag>}
       </div>
       <div className="nd-strip relative flex h-[26px] items-center gap-1 overflow-hidden rounded-b-[3px] bg-plate pl-1.5 pr-[17px] text-plate-foreground">
-        <b className="type-caption truncate text-[14px] leading-none">{surname(name)}</b>
+        <b className="type-caption truncate text-body-small leading-none">{surname(name)}</b>
         {position && <span className="type-caption flex-none text-[11.5px] leading-none text-plate-muted">{position}</span>}
         <Wedge colour={colour ? teamBg(colour) : null} />
       </div>

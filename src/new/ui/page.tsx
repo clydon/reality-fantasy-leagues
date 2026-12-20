@@ -97,7 +97,7 @@ export function PushedPage({ open, onClose, title, back = "Back", end, children 
       }`}
     >
       <div className="sticky top-0 z-[3] flex h-14 items-center gap-1.5 border-b border-border bg-background/90 px-2.5 backdrop-blur-md">
-        <button type="button" onClick={onClose} className="flex h-11 items-center gap-0.5 rounded-[3px] pl-1 pr-2.5 text-[15px] font-semibold hover:bg-card">
+        <button type="button" onClick={onClose} className="flex h-11 items-center gap-0.5 rounded-[3px] pl-1 pr-2.5 text-row font-semibold hover:bg-card">
           <ChevronLeft className="size-5" aria-hidden />
           {back}
         </button>

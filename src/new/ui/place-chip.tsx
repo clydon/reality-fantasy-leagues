@@ -23,7 +23,7 @@ export function PlaceChip({ form, tone = "ink", roll = false }: { form: string |
         {m[1]}
         {m[2] ?? ""}
       </b>
-      {m[3] && <small className="text-[11px] font-bold text-muted-foreground">{m[3]}</small>}
+      {m[3] && <small className="text-badge font-bold text-muted-foreground">{m[3]}</small>}
     </span>
   );
 }

@@ -71,7 +71,7 @@ export function Faces({ marks, ground = "var(--background)", size = 22, max = 4 
       ))}
       {marks.length > shown.length && (
         <span
-          className={`type-num -ml-1.5 grid place-items-center rounded-[3px] px-1 text-[11px] ${ground === "var(--secondary)" ? "bg-card" : "bg-secondary"}`}
+          className={`type-num -ml-1.5 grid place-items-center rounded-[3px] px-1 text-badge ${ground === "var(--secondary)" ? "bg-card" : "bg-secondary"}`}
           style={{ height: size, minWidth: size, boxShadow: `0 0 0 2px ${ground}` }}
         >
           +{marks.length - shown.length}
@@ -122,7 +122,7 @@ export function TopBar({ me, onProfile, bell, couch, onStart }: { me: { id: stri
             data-hub-couch={couch.name}
             onClick={couch.onClick}
             aria-label={`${couch.name}: your couches`}
-            className="relative -mb-1 flex h-7 max-w-[210px] items-center gap-0.5 text-[13px] font-semibold text-muted-foreground before:absolute before:inset-x-0 before:-inset-y-2 before:content-['']"
+            className="relative -mb-1 flex h-7 max-w-[210px] items-center gap-0.5 text-detail font-semibold text-muted-foreground before:absolute before:inset-x-0 before:-inset-y-2 before:content-['']"
           >
             <span className="truncate">{couch.name}</span>
             <ChevronDown className="size-4 flex-none" aria-hidden />
@@ -137,7 +137,7 @@ export function TopBar({ me, onProfile, bell, couch, onStart }: { me: { id: stri
             (Home's "+ Add a show or team" teaches + as add); quiet, never yellow, no dot or count (joining is never due). */}
         {onStart && (
           <button type="button" data-top-start onClick={onStart} className="nd-press flex h-11 items-center rounded-[3px] pr-1">
-            <span className="flex h-9 items-center rounded-[3px] px-2.5 text-[15px] font-bold outline-1 -outline-offset-1 outline-edge">Games</span>
+            <span className="flex h-9 items-center rounded-[3px] px-2.5 text-row font-bold outline-1 -outline-offset-1 outline-edge">Games</span>
           </button>
         )}
         {bell}
@@ -171,7 +171,7 @@ export function PageHeader({
       <button
         type="button"
         onClick={() => nav.back(back.parent, back.accepts)}
-        className="flex h-14 items-center gap-0.5 justify-self-start rounded-[3px] pl-1 pr-2.5 text-[15px] font-semibold"
+        className="flex h-14 items-center gap-0.5 justify-self-start rounded-[3px] pl-1 pr-2.5 text-row font-semibold"
       >
         <ChevronLeft className="size-5" aria-hidden />
         {back.label}
