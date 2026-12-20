@@ -183,7 +183,7 @@ function AddSheet({ seasonId, couchId, game, onClose }: { seasonId: string; couc
   return (
     <Sheet open onOpenChange={(o) => !o && onClose()} title="Add a computer player" subtitle={game.name || game.gameName}>
       <div data-bot-add-sheet className="flex flex-col gap-3 pb-2">
-        <p className="type-caption text-[13px] text-muted-foreground">How sharp it plays</p>
+        <p className="type-label text-muted-foreground">How sharp it plays</p>
         <LevelChoice value={level} onChange={setLevel} data="data-bot-add-level" />
         <Btn tone="must" wide data-bot-add-go disabled={busy} onClick={add}>
           {busy ? "Adding…" : "Add it"}
@@ -210,7 +210,7 @@ function BotSheet({ seasonId, couchId, game, bot, onClose, onOut }: { seasonId: 
   return (
     <Sheet open onOpenChange={(o) => !o && onClose()} title={bot.name} subtitle={`Computer player · ${game.name || game.gameName}`}>
       <div data-bot-sheet className="flex flex-col gap-3 pb-2">
-        <p className="type-caption text-[13px] text-muted-foreground">How sharp it plays</p>
+        <p className="type-label text-muted-foreground">How sharp it plays</p>
         <LevelChoice value={bot.level} onChange={set} data="data-bot-level" />
         <button
           type="button"

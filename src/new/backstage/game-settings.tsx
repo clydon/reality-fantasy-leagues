@@ -199,7 +199,7 @@ function SettingLine({
       </span>
       <span className="min-w-0 flex-1">
         <span className="flex items-center gap-2">
-          <span className="type-caption text-[13px] tracking-[0.05em] text-muted-foreground">{label}</span>
+          <span className="type-label text-muted-foreground">{label}</span>
           {changed && <em className="type-caption rounded-[2px] bg-quiet-tag px-1.5 text-[11px] not-italic tracking-[0.05em] text-quiet-tag-foreground">Changed</em>}
         </span>
         <b className="block text-[16px] font-semibold leading-snug">{head}</b>
@@ -256,7 +256,7 @@ function PaceCards({ seasonId, couchId, g, can, why, word }: { seasonId: string;
       <Choice data="pace-own" title="At your own pace" line="Your move locks when you start watching. Nobody's cut off." chosen={own} why="Chosen when a game starts, so it can't change now." />
       {!own && (
         <div className="mt-2" data-settings="late">
-          <p className="type-caption pb-1.5 text-[13px] tracking-[0.05em] text-muted-foreground">Late moves</p>
+          <p className="type-label pb-1.5 text-muted-foreground">Late moves</p>
           <div className="flex flex-col gap-2">
             <Choice data="late-honour" title="On the honor system" recommended line={`Open after the ${ep} airs until you've watched it, or the next one airs.`} chosen={g.pace.mode === "live"} why={can ? null : why} onPick={() => void set("live")} />
             <Choice data="late-none" title="None" line={`Everything locks when the ${ep} airs.`} chosen={g.pace.mode === "strict"} why={can ? null : why} onPick={() => void set("strict")} />
@@ -406,7 +406,7 @@ function listOf(names: string[]): string {
 }
 
 function Label({ children }: { children: ReactNode }) {
-  return <p className="type-caption mt-7 pb-1 text-[13px] tracking-[0.05em] text-muted-foreground">{children}</p>;
+  return <p className="type-label mt-7 pb-1 text-muted-foreground">{children}</p>;
 }
 
 /** Team size, a real control until the draft starts (C40): the server takes it (settingsWrite's teamSize). */

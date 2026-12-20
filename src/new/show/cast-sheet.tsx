@@ -60,7 +60,7 @@ export const placeWord = (p: { place: number; tied: boolean }) => ordinal(p.plac
 export function SheetCaption({ children, right }: { children: ReactNode; right?: ReactNode }) {
   return (
     <div className="mb-2 mt-5 flex items-baseline justify-between gap-2">
-      <p className="type-caption text-[14px] tracking-[0.02em] text-muted-foreground">{children}</p>
+      <p className="type-label text-muted-foreground">{children}</p>
       {right && <small className="text-right text-[13px] text-muted-foreground">{right}</small>}
     </div>
   );
@@ -212,7 +212,7 @@ function gameHeadline(g: GameView, name: string): string {
 function ChartHead({ left, right }: { left: ReactNode; right: ReactNode }) {
   return (
     <p className="mb-1 mt-4 flex items-baseline justify-between gap-2">
-      <span className="type-caption text-[14px] tracking-[0.02em] text-muted-foreground">{left}</span>
+      <span className="type-label text-muted-foreground">{left}</span>
       <span className="text-right text-[13px] text-muted-foreground" data-chart-head>
         {right}
       </span>

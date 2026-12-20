@@ -57,7 +57,7 @@ export function ClaimFor({ seasonId, couchId, game, who, onClose }: { seasonId: 
           <p className="py-4 text-sm text-muted-foreground">{who?.name} has nobody to replace this week, and no add/drops.</p>
         ) : (
           <>
-            <p className="type-caption mb-2 text-[13px] tracking-[0.06em] text-muted-foreground">{week.replace.length ? "Who goes" : "Drop"}</p>
+            <p className="type-label mb-2 text-muted-foreground">{week.replace.length ? "Who goes" : "Drop"}</p>
             <div className="flex flex-wrap gap-1.5">
               {spots.map((id) => (
                 <button
@@ -72,7 +72,7 @@ export function ClaimFor({ seasonId, couchId, game, who, onClose }: { seasonId: 
                 </button>
               ))}
             </div>
-            <p className="type-caption mb-1 mt-5 text-[13px] tracking-[0.06em] text-muted-foreground">Who comes in</p>
+            <p className="type-label mb-1 mt-5 text-muted-foreground">Who comes in</p>
             <ul className="max-h-[42dvh] overflow-y-auto">
               {week.free.map((f) => (
                 <li key={f.id}>
@@ -161,7 +161,7 @@ function useUndoBatch(seasonId: string, couchId: string) {
 
 /** A small label inside an opened line, as How moves lock's "Late moves". */
 function Caption({ children, className = "" }: { children: ReactNode; className?: string }) {
-  return <p className={`type-caption pb-1.5 text-[13px] tracking-[0.05em] text-muted-foreground ${className}`}>{children}</p>;
+  return <p className={`type-label pb-1.5 text-muted-foreground ${className}`}>{children}</p>;
 }
 
 /** Replacing people who leave's value on Manage this game: when they're replaced, then how windows come (one name per fact: the

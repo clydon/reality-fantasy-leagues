@@ -443,7 +443,7 @@ function TeamPageBody({ league, team, s, against: firstAgainst, pane = false }: 
 
 /** A heading in the team's play part: condensed caps, quiet (the rows carry it: PFD R7). */
 const PlayHead = ({ children, first = false }: { children: string; first?: boolean }) => (
-  <h3 className={`type-caption mb-2 text-[15px] tracking-[0.04em] text-muted-foreground ${first ? "mt-4" : "mt-6"}`}>{children}</h3>
+  <h3 className={`type-label mb-2 text-muted-foreground ${first ? "mt-4" : "mt-6"}`}>{children}</h3>
 );
 
 /**
@@ -712,7 +712,7 @@ function Schedule(props: {
             <ChevronDown className={`size-4 text-muted-foreground transition-transform ${open ? "rotate-180" : ""}`} aria-hidden />
           </button>
         ) : (
-          <h3 className="type-caption mb-1 mt-5 flex items-baseline justify-between text-[14px] tracking-[0.05em] text-muted-foreground">
+          <h3 className="type-label mb-1 mt-5 flex items-baseline justify-between text-muted-foreground">
             {k === "~" ? "To be set" : monthName(k)}
             <span className="font-sans text-[12px] font-semibold normal-case tracking-normal">{n} {n === 1 ? "game" : "games"}</span>
           </h3>

@@ -808,7 +808,7 @@ function OpenWeek({ seasonId, show, week }: { seasonId: string; show: ShowData; 
                     onOpen={() => setLooking(f)}
                     action={
                       going ? (
-                        <span className="type-caption w-[88px] flex-none text-center text-[13px] tracking-[0.06em] text-muted-foreground">Going</span>
+                        <span className="type-label w-[88px] flex-none text-center text-muted-foreground">Going</span>
                       ) : !out && left > 0 ? (
                         <Btn data-swap={f.name} className="h-10 min-w-[88px] flex-none px-3 text-[14px]" onClick={() => setPicking(f.id)}>
                           Drop
@@ -1349,7 +1349,7 @@ export function WaiversHowBody({ how }: { how: WaiverWeek["how"] }) {
   const L = how.lanes;
   const lane = (name: string, on: boolean[]) => (
     <div className="flex items-center gap-1">
-      <span className="type-caption w-16 flex-none text-[13px] text-muted-foreground">{name}</span>
+      <span className="type-label w-16 flex-none text-muted-foreground">{name}</span>
       {L.episodes.map((n, i) => (
         <i key={n} className={`h-5 flex-1 rounded-[2px] ${on[i] ? "bg-good" : "bg-secondary"} ${n <= L.now ? "opacity-50" : ""} ${n === L.now ? "outline-2 outline-foreground" : ""}`} />
       ))}
@@ -1420,7 +1420,7 @@ export function WaiverRunScreen({ seasonId, weeks }: { seasonId: string; weeks: 
 }
 
 function Kick({ children }: { children: ReactNode }) {
-  return <span className="type-caption mb-3 block text-[15px] tracking-[0.06em] text-muted-foreground">{children}</span>;
+  return <span className="type-label mb-3 block text-muted-foreground">{children}</span>;
 }
 
 function RunBeats({ week, onSeen, onClose }: { week: WaiverWeek; onSeen: () => void; onClose: () => void }) {
@@ -1520,7 +1520,7 @@ function RunBeats({ week, onSeen, onClose }: { week: WaiverWeek; onSeen: () => v
   return (
     <>
       <div className="flex h-14 flex-none items-center justify-between px-4 pt-[env(safe-area-inset-top,0px)]">
-        <span className="type-caption text-[15px] tracking-[0.04em] text-muted-foreground">Waivers</span>
+        <span className="type-label text-muted-foreground">Waivers</span>
         {!last ? (
           <button type="button" onClick={() => setK(beats.length - 1)} className="h-11 px-2 text-[15px] font-bold">
             Skip

@@ -1873,7 +1873,7 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
         {(() => {
           const tonight = (
             <div data-wa-part="tonight" className={overviewOn ? "-mx-4 pb-2" : "pb-4"}>
-              {sc && phase === "on" && !preAir && <h2 className="mx-4 mt-4 text-[12.5px] font-bold uppercase tracking-[.08em] text-muted-foreground">Tonight</h2>}
+              {sc && phase === "on" && !preAir && <h2 className="mx-4 mt-4 type-label text-muted-foreground">Tonight</h2>}
               {feedEl}
             </div>
           );
@@ -2389,7 +2389,7 @@ function StartPanel({ show, episode: n, saved, runtimeMs, onStart, onCarry, onSe
           : null;
   const locksPanel = (above: boolean) => (
         <section data-start-locks={above ? "above" : "below"} className={above ? "mb-4" : "mt-5"}>
-          <p className="flex items-center gap-1.5 text-[12px] font-bold uppercase tracking-[0.08em] text-muted-foreground">
+          <p className="flex items-center gap-1.5 type-label text-muted-foreground">
             <Lock className="size-3.5" aria-hidden />
             Locks when you start
           </p>
@@ -2417,7 +2417,7 @@ function StartPanel({ show, episode: n, saved, runtimeMs, onStart, onCarry, onSe
                 <a
                   href={paths.game(header.seasonId, l.leagueId, n)}
                   data-lock-change
-                  className="nd-press relative inline-flex h-8 flex-none items-center rounded-[2px] px-2.5 text-[12.5px] font-bold uppercase italic tracking-[0.03em] outline-1 -outline-offset-1 outline-edge after:absolute after:-inset-1.5"
+                  className="nd-press relative inline-flex h-8 flex-none items-center rounded-[2px] px-2.5 text-[14px] font-bold outline-1 -outline-offset-1 outline-edge after:absolute after:-inset-1.5"
                 >
                   {l.set.length ? "Change" : "Set it"}
                 </a>

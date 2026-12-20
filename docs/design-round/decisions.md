@@ -3150,3 +3150,49 @@ the session loop, the user's to overturn on the renders:
    bold sentence case; new `type-kicker`, `type-head`, `type-label`): part 6 widens it to every screen the branch touched.
 10. **The season graph's faded lines** (the user's suggestion, 2:25 AM: "having some faded lines of other players (or something
    similar) could help the user track there strength and compare at the same time"): part 6, through the dataviz skill.
+
+## 2026-12-20 · Lane 1, part 6: one type system across the redesign; the before-the-start card folded; the season graph
+
+From the user's ask (2:13 and 2:25 AM, relayed: "'Starts Episode 6' has a different font and feels a bit incohesive ... double back in
+everything then send me the before and after and keep going") and question ("What are we calling this circled section, what is its
+purpose?"). Intent ([type-intent.md](type-intent.md)), PFD ([type-pfd.md](type-pfd.md): 55 of 100 before), Impeccable typeset
+([type-shape.md](type-shape.md)) over every screen the branch touched, as one set; decided in the session loop, the user's to overturn
+on the story:
+
+1. **Two layers.** The broadcast layer names and frames (on a picture or the ground: the title over the art, a name on a picture,
+   section heads, the tabs, tags, kickers, one Headline a slide or card) in the condensed caps; the reading layer says (everything
+   inside a card, a sheet's list or a row) in normal width, and a sentence is never caps. Three voices a view: the caps, the reading
+   width, the italic figures. Written into DESIGN.md's Typography (page title, kicker, name on a picture, section head, tab, tag,
+   headline; card title, row, label, button; number). New utilities: `type-head` (a card's title, 17/700), `type-label` (a group's
+   label, normal-width small caps 12/800 at 0.06em), `type-kicker` (condensed 11 px at 0.08em).
+2. **One batch:** every card's title `type-head` (the lifecycle cards, the move plate's "Replace Carter" that was "REPLACE CARTER", the
+   strip's "Before you watch", Tonight's and the Games tab's game names, the join panel's game, Score it's read card, a couch's season
+   card, the end card's second and third cards, the waiver and draft panels); 111 group labels in 16 settings and two widths to
+   `type-label`; one kicker; every button in the reading layer (Swap, Start, Cancel, Fix and Join's small buttons at 14/700 sentence
+   case; the move and claim buttons at 15/700; Join's start choices and Start a game's How it plays buttons at 17/700). Kept: Watch
+   along and Score it in caps (a feature's name on its control, as the tabs), Settings' and Start a game's section heads on their
+   ground, the Up next plate, Score it's moment tiles (answers on a field), every tag and chip.
+3. **Tonight's game names leave caps** (Intent over Impeccable: a card's title; the Games sheet names the same game in sentence case
+   a tap away). It reverses part 3's approved line, so the story names it for the user.
+4. **The before-the-start card** (its name: the before-the-start card, `BeforeCard`; its purpose: in the place a started game says
+   where you stand, that nothing counts yet, when it starts and who's in) **folds into the plate**, as the main session recommended:
+   "Starts with Ep 6" over "Wed 8:00 PM", who's in as one row of faces, the plate a door to Who's in (`BeforeLine`). The three
+   pictures repeated the line under the title, so they lead the Rules sheet now ("How it plays"). The whole lineup is in the first
+   view. A draft room's yellow on the card had no caller, so it went with it.
+5. **The season graph is the sports lane's race graph** (src/new/sports/race-chart.tsx and src/lib/sports/race.ts, copied unchanged
+   from redesign-sports d2c9e776 with its test; **canonical for both sides**: a change goes there, never a twin). The show's
+   `YourSeason` draws a points game's race with it (episodes on the axis): yours the one white line (white is yours: no longer your
+   colour), the field faded grey, the leader a step stronger, each line ending in its face and total (ties share one label, faces side
+   by side; labels pushed apart), lines level at a point spread 3.5 px, a band from 9 people, a face lighting its line in that person's
+   couch colour and again undoing it, only what the viewer has seen. **A bank game keeps its own line:** its axis starts at the bank and
+   RaceChart's at 0 (a `floor` on RaceChart, in the sports lane's file, would bring it in). **Rows:** on lane 1's surfaces the graph
+   and the standings aren't one view (the end card's season card above the Final tab's ladder; Tonight's opened ended card, whose rows
+   open the person), so a line's face is the tap there, as on the sports season page; a standings row lighting its line and the row's
+   line swatch (the main session's note) belong where the graph sits on Standings above its rows: L2's `points-race`. The pool keeps
+   its picks as faces and head to head its points each episode (no running total to race: L4's run chart and L2's matchup).
+6. **Final's ladder** (BACKLOG 576 (u)): "0 Ep 13" says "No points in the finale" (or "+3 in the finale"); bars from 0 made 62 and 60
+   look the same, so a points race marks each total on the leader's last stretch (the leader at its right end; the stretch the
+   field's spread and a quarter, at least 10), where a gap reads as a gap. A race to a finish line keeps its bars.
+7. **Every join door ends live starts at the finale** (BACKLOG 576 (v)): `JoinGame.lateFrom` (couch-joins.ts: the game's last
+   episode, ranked over the season, co-op aside, longer than one episode) reaches JoinStart from the join sheet (Tonight's Join row,
+   the Games sheet, the invite page), as the page's own did.

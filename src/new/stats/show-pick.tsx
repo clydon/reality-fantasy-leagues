@@ -234,7 +234,7 @@ export function PersonSheet({ d, c, lead, open, onClose, foot, back = "Your pick
             </div>
           </div>
           <section className="pt-6">
-            <h3 className="flex items-baseline justify-between text-[12.5px] font-bold uppercase tracking-[0.08em] text-muted-foreground">
+            <h3 className="flex items-baseline justify-between type-label text-muted-foreground">
               <span>Each episode</span>
               <em className="text-[13px] font-semibold normal-case not-italic tracking-normal">through Ep {d.through}</em>
             </h3>
@@ -254,7 +254,7 @@ export function PersonSheet({ d, c, lead, open, onClose, foot, back = "Your pick
           </section>
           {row && (
             <section className="pt-6">
-              <h3 className="flex items-baseline justify-between text-[12.5px] font-bold uppercase tracking-[0.08em] text-muted-foreground">
+              <h3 className="flex items-baseline justify-between type-label text-muted-foreground">
                 <span>Their number</span>
                 <em className="text-[13px] font-semibold normal-case not-italic tracking-normal">of {ranked.length} still in</em>
               </h3>

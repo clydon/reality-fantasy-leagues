@@ -153,13 +153,13 @@ export function MovesListSheet({ show }: { show: ShowData }) {
       <div data-moves-list className="pb-1">
         {due.length > 0 && (
           <>
-            <p className="mb-1 mt-1 text-[12px] font-extrabold uppercase tracking-[0.06em] text-muted-foreground">To do</p>
+            <p className="mb-1 mt-1 type-label text-muted-foreground">To do</p>
             <div>{due.map(row)}</div>
           </>
         )}
         {set.length > 0 && (
           <>
-            <p className="mb-1 mt-4 text-[12px] font-extrabold uppercase tracking-[0.06em] text-muted-foreground">Set</p>
+            <p className="mb-1 mt-4 type-label text-muted-foreground">Set</p>
             <div>{set.map(row)}</div>
           </>
         )}

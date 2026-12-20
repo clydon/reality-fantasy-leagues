@@ -7,6 +7,7 @@ import type { GameView } from "@/lib/game/game-view";
 import { useGamePoints } from "../data";
 import type { ShowData } from "../screens/show-space";
 import { usePushedPage } from "../ui/page";
+import { HowItPlaysPictures, threeBeats } from "./life-cards";
 import { Face } from "./parts";
 import { PersonTile, useLook } from "./people-look";
 
@@ -70,7 +71,7 @@ export function VersusBody({ g, show, playerId, onTheirs, onCast }: { g: GameVie
       </div>
       {gl.design.value === "streak" ? (
         <>
-          <p className="mb-1.5 mt-2 text-[12px] font-extrabold uppercase tracking-[0.06em] text-muted-foreground">Every pick, episode by episode</p>
+          <p className="mb-1.5 mt-2 type-label text-muted-foreground">Every pick, episode by episode</p>
           <p className="mt-2 flex items-center gap-2 text-[14px] font-bold"><PersonTile id={you.userId ?? you.playerId} name={you.name} size={22} you /> You · best streak {num(you.value)}</p>
           {pickStrip(you)}
           <p className="mt-4 flex items-center gap-2 text-[14px] font-bold"><PersonTile id={them.userId ?? them.playerId} name={them.name} size={22} bot={them.bot} /> {them.first} · best streak {num(them.value)}</p>
@@ -111,7 +112,7 @@ export function VersusBody({ g, show, playerId, onTheirs, onCast }: { g: GameVie
           </p>
           {me && th && (me.played || th.played) && (
             <>
-              <p className="mb-1.5 mt-4 text-[12px] font-extrabold uppercase tracking-[0.06em] text-muted-foreground">{epName(show.words, ep, "short")}, side by side</p>
+              <p className="mb-1.5 mt-4 type-label text-muted-foreground">{epName(show.words, ep, "short")}, side by side</p>
               <div className="grid grid-cols-2 gap-3">
                 {[
                   { r: me, who: "You" },
@@ -162,16 +163,23 @@ export function LeagueRulesBody({ g, show, rules, waiverNote }: { g: GameView; s
   const groups = points.data?.groups ?? null;
   return (
     <div data-league-rules className="grid gap-3 pb-2">
+      {/* How it plays first (part 6: the before-the-start card's pictures moved here), Start a game's own drawings. */}
+      {threeBeats(g).length > 0 && (
+        <section className="rounded-[14px] bg-background p-3.5">
+          <h3 className="type-head">How it plays</h3>
+          <HowItPlaysPictures wg={g} />
+        </section>
+      )}
       {(points.isPending || (groups && groups.length > 0)) && (
         <section className="rounded-[14px] bg-background p-3.5">
-          <h3 className="text-[17px] font-bold">How it scores</h3>
+          <h3 className="type-head">How it scores</h3>
           <p className="mt-0.5 text-[13.5px] text-muted-foreground">{g.lineup ? "Your starters score what they do." : "Yours score what they do."} Every moment and its points:</p>
           {points.isPending ? (
             <div aria-busy className="mt-3 h-40 animate-pulse rounded-[6px] bg-secondary/60" />
           ) : (
             groups!.map((grp) => (
               <div key={grp.id} data-points-group={grp.label}>
-                <p className="mb-1.5 mt-4 text-[12px] font-extrabold uppercase tracking-[0.06em] text-muted-foreground">{grp.label}</p>
+                <p className="mb-1.5 mt-4 type-label text-muted-foreground">{grp.label}</p>
                 {grp.items.map((x) => (
                   <p key={x.id} className="flex justify-between gap-3 border-t border-border py-[7px] text-[14.5px]">
                     <span>{x.label}</span>

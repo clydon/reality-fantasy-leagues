@@ -133,7 +133,7 @@ export function SeenItCard({ show, play = false }: { show: ShowData; play?: bool
       {busy && play && <div data-reveal-block aria-hidden className="fixed inset-0 -z-[1] bg-[var(--scrim)] opacity-60" />}
       <div className="flex flex-col gap-2 rounded-[4px] bg-card p-4 outline-1 -outline-offset-1 outline-border">
         {!play && (
-          <span className="type-caption flex items-center gap-1.5 text-[12px] tracking-[0.05em] text-muted-foreground">
+          <span className="type-label flex items-center gap-1.5 text-muted-foreground">
             <Radio className="size-4" aria-hidden />
             Live
           </span>

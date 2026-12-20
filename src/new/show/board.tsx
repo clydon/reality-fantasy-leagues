@@ -195,7 +195,7 @@ function BoardCard({ show, x, n, open, onToggle, openDoor, watcher }: { show: Sh
       >
         <span className="flex items-center gap-2">
           {due && <i aria-hidden data-board-due className="size-2 flex-none rounded-full bg-chyron-line" />}
-          <b className="type-caption min-w-0 flex-1 truncate text-[15.5px] leading-tight">{name}</b>
+          <b className="type-head min-w-0 flex-1 truncate">{name}</b>
           {chip && <PlaceChip form={chip} tone={won ? "good" : "ink"} roll={motion === "play"} />}
         </span>
         <small data-board-fact className={`mt-0.5 block truncate text-[13.5px] ${life.life === "draft" && /^Your turn/.test(fact) ? "font-semibold text-foreground" : "text-muted-foreground"}`}>
@@ -237,7 +237,7 @@ function BoardCard({ show, x, n, open, onToggle, openDoor, watcher }: { show: Sh
           <BoardStandings show={show} g={g} gl={gl} n={n} over={over} openDoor={openDoor} watcher={watcher} />
           {played && !over && (
             <>
-              <h3 className="mb-1 mt-4 text-[11px] font-extrabold uppercase tracking-[0.08em] text-muted-foreground">{epName(show.words, n, "long")}</h3>
+              <h3 className="mb-1 mt-4 type-label text-muted-foreground">{epName(show.words, n, "long")}</h3>
               {gl.design.compare === "pair" && g.plays.kind === "result" ? (
                 <EpisodeGames g={g} episode={n} unit={show.words.episode.toLowerCase()} onOpen={(pid) => openDoor({ kind: "matchup", playerId: pid, episode: n, game: g.leagueId })} />
               ) : (
@@ -266,7 +266,7 @@ function BoardStandings({ show, g, gl, n, over, openDoor, watcher }: { show: Sho
   const streak = gl.design.value === "streak";
   return (
     <section data-board-standings>
-      <h3 className="mb-1 text-[11px] font-extrabold uppercase tracking-[0.08em] text-muted-foreground">{over ? "Final standings" : `Standings after ${epName(show.words, n, "long")}`}</h3>
+      <h3 className="mb-1 type-label text-muted-foreground">{over ? "Final standings" : `Standings after ${epName(show.words, n, "long")}`}</h3>
       {rows.map((p) => {
         const me = p.you && !watcher;
         return (
@@ -383,7 +383,7 @@ export function GameCard({ show, g, name, watcher = false, action = null }: { sh
     <article data-game-card={g.leagueId} className="mb-3 rounded-[14px] bg-card px-3.5 pb-3 pt-3.5">
       <NavLink href={paths.gamePage(show.header?.seasonId ?? "", g.leagueId)} data-card-open={g.leagueId} className="nd-press block">
         <span className="flex items-baseline gap-2">
-          <b className="type-caption min-w-0 truncate text-[22px] leading-tight">{name}</b>
+          <b className="type-head min-w-0 truncate">{name}</b>
           <ChevronRight className="ml-auto size-5 flex-none self-center text-muted-foreground" aria-hidden />
         </span>
         <div ref={box} className="mx-0.5 mt-2.5">
@@ -495,7 +495,7 @@ function Versus({ gl, show }: { gl: GlanceM; show: ShowData }) {
           </small>
         </span>
       </span>
-      <span className="type-caption text-[13px] text-muted-foreground">{epName(show.words, gl.now.ep, "short")}</span>
+      <span className="type-label text-muted-foreground">{epName(show.words, gl.now.ep, "short")}</span>
       <span className="flex min-w-0 items-center justify-end gap-2 text-right">
         <span className="min-w-0">
           <b className="block text-[15px]">{firstName(opp.name)}</b>

@@ -613,7 +613,7 @@ function EachGame({ q, value, onValue }: Props) {
       )}
       {days.map(([day, list]) => (
         <section key={day} data-answer-day={day}>
-          <h3 className="type-caption mb-1.5 mt-4 text-[13px] tracking-[0.05em] text-muted-foreground">{day}</h3>
+          <h3 className="type-label mb-1.5 mt-4 text-muted-foreground">{day}</h3>
           <div className="overflow-hidden rounded-[4px] bg-card">
             {list.map((g) => (
               <EachGameRow
@@ -895,7 +895,7 @@ function Bracket({ q, value, onValue }: Props) {
     <div data-answer-bracket>
       {rounds.map((r) => (
         <div key={r.k} className="mt-3 first:mt-0">
-          <p className="type-caption mb-1.5 text-[14px] tracking-[0.04em] text-muted-foreground">{name(r.k)}</p>
+          <p className="type-label mb-1.5 text-muted-foreground">{name(r.k)}</p>
           {r.matches.length === 0 && <p className="text-[13px] text-muted-foreground">Pick the round before first</p>}
           <div className="flex flex-col gap-1.5">
             {r.matches.map((m, i) => (
@@ -1037,7 +1037,7 @@ function Stake({ q, stake, disabled, onStake, pays, split = 0 }: { q: QuestionVi
   return (
     <div className={`mt-3 ${disabled ? "opacity-60" : ""}`} data-answer-stake>
       <div className="flex items-baseline justify-between gap-3">
-        <p className="text-[12px] font-extrabold uppercase tracking-[0.06em] text-muted-foreground">
+        <p className="type-label text-muted-foreground">
           Stake · up to {most}
           {pays != null && !q.bonusBets ? ` · pays ×${pays + 1}` : ""}
         </p>

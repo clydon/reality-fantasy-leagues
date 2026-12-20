@@ -484,7 +484,7 @@ export function ScoreItSheet({ sc, open, results, onClose, act, top }: { sc: Sco
         </div>
         {!!anyTime.length && (
           <div>
-            <span className="text-[12px] font-bold uppercase tracking-[0.05em] text-muted-foreground">Any time</span>
+            <span className="type-label text-muted-foreground">Any time</span>
             <div className="mt-1.5 flex flex-wrap gap-2">
               {anyTime.map((e) => (
                 <button key={e.key} type="button" data-tile={e.key} onClick={() => void tap(e)} className="h-9 rounded-full bg-secondary px-3.5 text-[13.5px] font-semibold">

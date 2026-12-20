@@ -1045,14 +1045,14 @@ function SportLineup({ g, roster, starters, onStarters, stuck, ls, games }: { g:
   // `of`: the slot a choice would fill, so its line doesn't say the position twice (its kickoff was cut off: "Tu…").
   const Options = ({ title, items, back, onPick }: { title: string; items: { id: string | null; key: string; slot: string; verb: string; label?: string; of?: string }[]; back?: { label: string; onPick: () => void }; onPick: (id: string | null) => void }) => (
     <div data-swap-list className="-mx-2 mb-2 rounded-b-[6px] bg-secondary/55 px-2 pb-1.5 pt-1">
-      <p className="px-0.5 pb-1 pt-0.5 text-[12px] font-extrabold uppercase tracking-[0.06em] text-muted-foreground">{title}</p>
+      <p className="px-0.5 pb-1 pt-0.5 type-label text-muted-foreground">{title}</p>
       {items.length === 0 && <p className="pb-2 pl-0.5 text-[14px] text-muted-foreground">Nobody on your bench plays it.</p>}
       {items.map((x) => {
         const c = x.id ? face(x.id) : null;
         const l = x.id ? line(x.id, x.of ?? x.slot) : null;
         return (
           <button key={x.key} type="button" data-swap-to={x.id ?? ""} onClick={() => onPick(x.id)} className="nd-press grid min-h-12 w-full grid-cols-[40px_32px_minmax(0,1fr)_auto] items-center gap-x-2.5 border-t border-border/70 py-1 text-left">
-            <span className="type-caption text-center text-[12px] text-muted-foreground">{x.slot}</span>
+            <span className="type-label text-center text-muted-foreground">{x.slot}</span>
             {c ? <Face src={c.photo} name={c.name} className="size-8 rounded-[3px] text-[12px]" /> : <span aria-hidden className="size-8 rounded-[3px] bg-background/40" />}
             <span className="min-w-0">
               <b className="block truncate text-[14.5px] font-semibold">
@@ -1087,7 +1087,7 @@ function SportLineup({ g, roster, starters, onStarters, stuck, ls, games }: { g:
   );
   return (
     <div data-sport-lineup className="mt-3">
-      <div className="flex items-baseline justify-between pb-1 text-[12px] font-extrabold uppercase tracking-[0.06em] text-muted-foreground">
+      <div className="flex items-baseline justify-between pb-1 type-label text-muted-foreground">
         <span>Starters · tap to swap</span>
         <span>Pts this season</span>
       </div>
@@ -1109,7 +1109,7 @@ function SportLineup({ g, roster, starters, onStarters, stuck, ls, games }: { g:
           </div>
         );
       })}
-      <div className="flex items-baseline justify-between pb-1 pt-4 text-[12px] font-extrabold uppercase tracking-[0.06em] text-muted-foreground">
+      <div className="flex items-baseline justify-between pb-1 pt-4 type-label text-muted-foreground">
         <span>Bench</span>
         <span>{bench.length}</span>
       </div>
@@ -1148,7 +1148,7 @@ function BackupRows({ g, order, onOrder }: { g: GameView; order: string[]; onOrd
   const ord = ["1st", "2nd", "3rd", "4th", "5th", "6th", "7th", "8th"];
   return (
     <div data-backups className="mt-4">
-      <p className="text-[12px] font-extrabold uppercase tracking-[0.06em] text-muted-foreground">If someone&rsquo;s gone</p>
+      <p className="type-label text-muted-foreground">If someone&rsquo;s gone</p>
       <p className="mb-1.5 mt-0.5 text-[13px] leading-snug text-muted-foreground">The first here who&rsquo;s still in takes their spot. Tap to make someone first.</p>
       {order.map((id, i) => {
         const c = faceIn(g, id);
@@ -1190,7 +1190,7 @@ function PickBackupRows({ g, pick, order, onOrder }: { g: GameView; pick: string
   const ord = ["1st", "2nd", "3rd"];
   return (
     <div data-pick-backups className="mt-4">
-      <p className="text-[12px] font-extrabold uppercase tracking-[0.06em] text-muted-foreground">If {castName(faceIn(g, pick), g) || "they"}&rsquo;s gone</p>
+      <p className="type-label text-muted-foreground">If {castName(faceIn(g, pick), g) || "they"}&rsquo;s gone</p>
       <p className="mb-1.5 mt-0.5 text-[13px] leading-snug text-muted-foreground">The first here who&rsquo;s still in stands instead. Tap to make someone first.</p>
       {shown.map((id, i) => {
         const c = faceIn(g, id);
@@ -1329,7 +1329,7 @@ function LineupRows({ g, starters, onStarters, toggle, stuck, filled, slotOf, se
           );
         })}
       </div>
-      <p className="mb-1.5 mt-4 text-[12px] font-extrabold uppercase tracking-[0.06em] text-muted-foreground">
+      <p className="mb-1.5 mt-4 type-label text-muted-foreground">
         Your {roster.length}
         {scored ? " · last 5 episodes" : ""}
       </p>
@@ -1386,7 +1386,7 @@ function CaptainRow({ g, starters, times, captain, onCaptain }: { g: GameView; s
   return (
     <div data-captain-row className="mt-3.5 border-t border-border pt-3">
       <div className="flex items-baseline justify-between gap-2">
-        <p className="type-caption text-[14px] tracking-[0.02em] text-muted-foreground">Captain ×{times}</p>
+        <p className="type-label text-muted-foreground">Captain ×{times}</p>
         <small className="text-[13px] text-muted-foreground">{captain ? `${castName(faceIn(g, captain), g)} scores ${times === 2 ? "double" : `×${times}`}` : starters.length ? "No captain: pick one of your starters" : "Start someone first"}</small>
       </div>
       {captain && <p className="mt-1 text-[13px] text-muted-foreground">Carries to the next one unless you change it or bench them.</p>}
@@ -1681,7 +1681,7 @@ function PageFaces({ g, choices, blocked, chosen, onTap }: { g: GameView; choice
       {groups.map((grp) => (
         <div key={grp.name ?? "all"}>
           {headed && grp.name && (
-            <p className="type-caption mb-1.5 flex items-center gap-1.5 text-[12px] tracking-[0.06em] text-muted-foreground">
+            <p className="type-label mb-1.5 flex items-center gap-1.5 text-muted-foreground">
               <i className="inline-block h-2.5 w-[3px] rounded-[1px]" style={{ background: grp.colour ?? "var(--muted-foreground)" }} aria-hidden />
               {grp.name}
             </p>
@@ -1788,7 +1788,7 @@ function PredictPanel({ play, guesses, onGuess }: { play: GameView[]; guesses: R
     <>
       {withCalls.map((g) => (
         <div key={g.leagueId}>
-          {withCalls.length > 1 && <p className="type-caption mb-2 mt-1 text-[13px] tracking-[0.04em] text-muted-foreground">{g.name}</p>}
+          {withCalls.length > 1 && <p className="type-label mb-2 mt-1 text-muted-foreground">{g.name}</p>}
           {g.predictions.map((q) => {
             const key = guessKey(g, q.betId);
             return (

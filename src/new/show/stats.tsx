@@ -132,7 +132,7 @@ export function StatsCard({ seasonId, show }: { seasonId: string; show: ShowData
         <div className="grid grid-cols-2 gap-3.5">
           {two.map((s) => (
             <div key={s.key} className="min-w-0">
-              <span className="type-caption mb-1 line-clamp-2 block min-h-[34px] text-[13px] leading-tight text-muted-foreground">{s.name}</span>
+              <span className="type-label mb-1 line-clamp-2 block min-h-[29px] text-muted-foreground">{s.name}</span>
               <StatRows d={d} statKey={s.key} onCast={(name) => drill.open({ kind: "cast", name, lens: null })} />
             </div>
           ))}

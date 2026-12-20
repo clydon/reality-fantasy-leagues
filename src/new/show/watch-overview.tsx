@@ -369,7 +369,7 @@ export function YoursRow({ game, calls, sc, n, onFace, onDoor, onAnswer, cap, ca
       ));
       if (mine?.bench.length)
         people.push(
-          <span key="bench" aria-hidden className="flex h-11 flex-none items-center border-l border-border pl-2 text-[10.5px] font-extrabold uppercase tracking-[0.06em] text-muted-foreground">
+          <span key="bench" aria-hidden className="flex h-11 flex-none items-center border-l border-border pl-2 type-label text-muted-foreground">
             Bench
           </span>,
           ...[...mine.bench].sort((a, b) => castAt(a.name) - castAt(b.name)).map((f) => (
@@ -565,7 +565,7 @@ export function MomentCard({ r, sc, when, moved, onTap }: { r: LiveSeen; sc: Sco
           <span aria-hidden className="w-0" />
         )}
         <span className="min-w-0">
-          <span className="flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-[0.08em] text-muted-foreground">
+          <span className="flex items-center gap-1.5 type-label text-muted-foreground">
             <span className="type-num text-[12px] font-normal normal-case tracking-normal">{when}</span>
             {(out || s.stage) && <span className={`truncate ${out ? "text-live" : ""}`}>{out ? "Out" : s.stage}</span>}
           </span>

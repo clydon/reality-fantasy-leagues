@@ -20,7 +20,7 @@ import { ownName } from "../games";
 
 function GroupHead({ title, count }: { title: ReactNode; count: number }) {
   return (
-    <h3 className="type-caption flex items-center justify-between pb-2 text-[14px] tracking-[0.04em] text-muted-foreground">
+    <h3 className="type-label flex items-center justify-between pb-2 text-muted-foreground">
       <span>{title}</span>
       <span>{count}</span>
     </h3>

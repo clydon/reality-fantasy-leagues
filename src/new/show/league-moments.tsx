@@ -72,7 +72,7 @@ export function FinalePanel({ show, wg, gl, picks, onPlayer }: { show: ShowData;
   return (
     <section data-mine-panel="finale" data-due={due ? "yes" : "no"} className={`rounded-[4px] bg-card p-3.5 ${due ? "shadow-[inset_0_0_0_2px_var(--chyron-line)]" : "shadow-[inset_0_0_0_1.5px_var(--edge)]"}`}>
       <div className="flex items-baseline justify-between gap-2.5">
-        <b className="min-w-0 text-[17px]">
+        <b className="type-head min-w-0">
           {epName(show.words, ep, "short")} · the finale <X2 />
         </b>
         {locks && <span className={`flex-none whitespace-nowrap text-[13px] font-bold ${due ? "text-chyron-line" : "text-muted-foreground"}`}>Locks {lockTime(Date.parse(locks))}</span>}
@@ -356,7 +356,7 @@ export function SoloSeason({ show, wg }: { show: ShowData; wg: GameView }) {
   const top = Math.max(1, ...(y?.weeks ?? []).map((w) => Math.max(w.best, w.got)));
   return (
     <section data-solo-season className="rounded-[14px] bg-card p-3.5">
-      <p className="type-caption text-[14px] tracking-[0.04em] text-muted-foreground">Your season · {wg.name}</p>
+      <p className="type-label text-muted-foreground">Your season · {wg.name}</p>
       <div className="mt-3 flex items-end gap-3">
         <b className="type-num text-[72px] leading-[0.9]">{num(you.total)}</b>
         <span className="pb-1 text-[15px] leading-tight text-muted-foreground">
@@ -456,7 +456,7 @@ export function YourSeason({ show, wg, gl, who = null, inCard = false }: { show:
   const epW = (i: number) => (i + 1 === T && wg.over ? "the finale" : epName(show.words, i + 1, "short"));
   const head = (b: ReactNode, line?: ReactNode) => (
     <>
-      <b className="block text-[17px]">{b}</b>
+      <b className="type-head block">{b}</b>
       {line && <p className="mt-1 text-[13.5px] text-muted-foreground">{line}</p>}
     </>
   );
@@ -637,7 +637,8 @@ export function SeasonBest({ show, wg, gl, champ, inCard = false }: { show: Show
   if (!out.length) return null;
   return (
     <section data-season-best className={inCard ? "" : "mt-5"}>
-      <p className="mb-2 text-[12px] font-extrabold uppercase tracking-[0.06em] text-muted-foreground">The season&apos;s best</p>
+      {/* The end card's third card titles itself as its siblings do (a card title); in the Final tab it's a group's label. */}
+      <h3 className={inCard ? "type-head mb-2.5" : "type-label mb-2 text-muted-foreground"}>The season&apos;s best</h3>
       {out.slice(0, 3).map(([tone, tag, text]) => (
         <p key={tag} className="mb-2 flex items-baseline gap-2.5 text-[15px]">
           <span className={`flex-none rounded-[4px] px-2 py-0.5 text-[11.5px] font-extrabold uppercase tracking-[0.06em] ${tone === "good" ? "bg-good/20 text-good" : "bg-secondary text-muted-foreground"}`}>{tag}</span>
@@ -658,7 +659,7 @@ export function YourSeasonPicks({ show, wg }: { show: ShowData; wg: GameView }) 
   const finalists = new Set(rightOf(settled.find((x) => (x.pick ?? 1) > 1)?.verdict));
   return (
     <section data-season-picks className="mt-4">
-      <p className="mb-1.5 text-[12px] font-extrabold uppercase tracking-[0.06em] text-muted-foreground">Your season picks</p>
+      <p className="mb-1.5 type-label text-muted-foreground">Your season picks</p>
       {settled.map((x) => {
         const ids = ([] as unknown[]).concat(x.mine).filter((a): a is string => typeof a === "string");
         const right = new Set(rightOf(x.verdict));
@@ -745,7 +746,7 @@ function WaiverBlockIn({ show, wg, wk, onClaim, onRun, reveal }: { show: ShowDat
     <div className="flex items-center gap-2.5">
       {f && <Face src={f.photo} name={f.name} out={grey} className={`size-11 flex-none rounded-[8px] ${grey ? "grayscale" : ""}`} />}
       <span className="min-w-0">
-        <b className="block text-[17px] leading-tight">{title}</b>
+        <b className="type-head block">{title}</b>
         <small className="text-[13.5px] text-muted-foreground">{line}</small>
       </span>
     </div>
@@ -779,7 +780,7 @@ function WaiverBlockIn({ show, wg, wk, onClaim, onRun, reveal }: { show: ShowDat
           "calm",
           <>
             {missed}
-            <b data-waiver-window={wk.window.swaps} className="block text-[17px] leading-tight">
+            <b data-waiver-window={wk.window.swaps} className="type-head block">
               Add/drop window open · until <span className="whitespace-nowrap">{when(wk.closes)}</span>
             </b>
             <small className="mt-0.5 block text-[13.5px] leading-snug text-muted-foreground">
@@ -811,7 +812,7 @@ function WaiverBlockIn({ show, wg, wk, onClaim, onRun, reveal }: { show: ShowDat
       "calm",
       <>
         {missed}
-        <b data-waiver-so-far={wk.soFar} className="block text-[17px] leading-tight">
+        <b data-waiver-so-far={wk.soFar} className="type-head block">
           {plural(wk.soFar, "spot")} to fill so far
         </b>
         <small className="mt-0.5 block text-[13.5px] leading-snug text-muted-foreground">
@@ -911,18 +912,18 @@ function WaiverBlockIn({ show, wg, wk, onClaim, onRun, reveal }: { show: ShowDat
             ))}
           </span>
           <span className="min-w-0">
-            <b data-waiver-owed={owed.length} className="block text-[17px] leading-tight">
+            <b data-waiver-owed={owed.length} className="type-head block">
               {plural(owed.length, "spot")} to fill
             </b>
             <small className="text-[13.5px] text-muted-foreground">{L2 && stillIn != null ? `You're down to ${stillIn} of ${L2.slots} starters` : `${andNames(latest.map((f) => firstName(f.name)))} went home`}</small>
           </span>
         </div>
         {owed.length > 1 ? (
-          <NavLink href={`${paths.showPage(seasonId, "waivers")}?game=${wg.leagueId}`} data-waiver-claim className={`nd-press mt-3 flex h-[50px] w-full items-center justify-center rounded-[10px] text-[17px] font-extrabold ${btn}`}>
+          <NavLink href={`${paths.showPage(seasonId, "waivers")}?game=${wg.leagueId}`} data-waiver-claim className={`nd-press mt-3 flex h-[50px] w-full items-center justify-center rounded-[10px] text-[15px] font-bold ${btn}`}>
             Fill {owed.length} spots
           </NavLink>
         ) : (
-          <button type="button" data-waiver-claim onClick={onClaim} className={`nd-press mt-3 flex h-[50px] w-full items-center justify-center rounded-[10px] text-[17px] font-extrabold ${btn}`}>
+          <button type="button" data-waiver-claim onClick={onClaim} className={`nd-press mt-3 flex h-[50px] w-full items-center justify-center rounded-[10px] text-[15px] font-bold ${btn}`}>
             Fill the spot
           </button>
         )}
@@ -943,7 +944,7 @@ function WaiverBlockIn({ show, wg, wk, onClaim, onRun, reveal }: { show: ShowDat
             ))}
           </span>
           <span className="min-w-0">
-            <b data-waiver-owed={owed.length} className="block text-[17px] leading-tight">{owed.length} owed · {andNames(owed.map((f) => firstName(f.name)))}</b>
+            <b data-waiver-owed={owed.length} className="type-head block">{owed.length} owed · {andNames(owed.map((f) => firstName(f.name)))}</b>
             <small className="text-[13.5px] text-muted-foreground">
               {new Set(owed.map((f) => f.out)).size === 1 ? `${owed.length === 2 ? "Both" : "All"} went home in ${ep(owed[0].out ?? wg.through)}` : owed.map((f) => `${firstName(f.name)} ${ep(f.out ?? wg.through)}`).join(" · ")}
             </small>
@@ -953,11 +954,11 @@ function WaiverBlockIn({ show, wg, wk, onClaim, onRun, reveal }: { show: ShowDat
         head(out, `${firstName(out.name)} went home in ${ep(out.out ?? wg.through)}`, "You're owed a replacement", true)
       )}
       {owed.length > 1 ? (
-        <NavLink href={`${paths.showPage(seasonId, "waivers")}?game=${wg.leagueId}`} data-waiver-claim className={`nd-press mt-3 flex h-[50px] w-full items-center justify-center rounded-[10px] text-[17px] font-extrabold ${btn}`}>
+        <NavLink href={`${paths.showPage(seasonId, "waivers")}?game=${wg.leagueId}`} data-waiver-claim className={`nd-press mt-3 flex h-[50px] w-full items-center justify-center rounded-[10px] text-[15px] font-bold ${btn}`}>
           Replace all {owed.length}
         </NavLink>
       ) : (
-        <button type="button" data-waiver-claim onClick={onClaim} className={`nd-press mt-3 flex h-[50px] w-full items-center justify-center rounded-[10px] text-[17px] font-extrabold ${btn}`}>
+        <button type="button" data-waiver-claim onClick={onClaim} className={`nd-press mt-3 flex h-[50px] w-full items-center justify-center rounded-[10px] text-[15px] font-bold ${btn}`}>
           Replace {firstName(out.name)}
         </button>
       )}
@@ -1061,7 +1062,7 @@ export function RunSheet({ show, wk, open, onClose }: { show: ShowData; wk: Waiv
         {run.moves.map(line)}
         {run.freeAgency.length > 0 && (
           <>
-            <p className="mb-1 mt-4 text-[12px] font-extrabold uppercase tracking-[0.06em] text-muted-foreground">Free agency since</p>
+            <p className="mb-1 mt-4 type-label text-muted-foreground">Free agency since</p>
             {run.freeAgency.map(line)}
           </>
         )}
@@ -1174,7 +1175,7 @@ export function SnakeDraftTab({ show, wg, d }: { show: ShowData; wg: GameView; d
     <div data-draft-tab="snake">
       <section data-mine-panel="draft" data-due={up ? "yes" : "no"} className={`rounded-[4px] bg-card p-3.5 ${up ? "shadow-[inset_0_0_0_2px_var(--chyron-line)]" : "shadow-[inset_0_0_0_1.5px_var(--edge)]"}`}>
         <div className="flex items-baseline justify-between gap-2.5">
-          <b className="min-w-0 text-[19px]">{up ? `You're up · pick ${clock!.n} of ${total}` : clock ? `${firstName(seat(clock.playerId)?.name)} is picking` : "Drafting"}</b>
+          <b className="type-head min-w-0">{up ? `You're up · pick ${clock!.n} of ${total}` : clock ? `${firstName(seat(clock.playerId)?.name)} is picking` : "Drafting"}</b>
           <span className="flex-none text-[13px] font-bold text-muted-foreground">{d.timer ? `${Math.round(d.timer / 60)} min a pick` : "No timer"}</span>
         </div>
         {order.length > 0 && (
@@ -1201,7 +1202,7 @@ export function SnakeDraftTab({ show, wg, d }: { show: ShowData; wg: GameView; d
             {lastPick ? <span className="text-muted-foreground"> · last, {lastPick.playerId === me ? "you" : firstName(seat(lastPick.playerId)?.name)} took {firstName(face(lastPick.castawayId)?.name)}</span> : null}
           </p>
         )}
-        <p className="mb-2 mt-3.5 text-[12px] font-extrabold uppercase tracking-[0.06em] text-muted-foreground">Your team</p>
+        <p className="mb-2 mt-3.5 type-label text-muted-foreground">Your team</p>
         <div className="flex gap-3">
           {myPicks.map((n, i) => {
             const id = mine[i] ?? null;
@@ -1223,7 +1224,7 @@ export function SnakeDraftTab({ show, wg, d }: { show: ShowData; wg: GameView; d
           </p>
         )}
         {up && (
-          <button type="button" data-draft-pick disabled={!pick || busy} onClick={draft} className="nd-press mt-3 flex h-[50px] w-full items-center justify-center rounded-[10px] bg-chyron text-[17px] font-extrabold text-chyron-foreground disabled:bg-secondary disabled:text-muted-foreground">
+          <button type="button" data-draft-pick disabled={!pick || busy} onClick={draft} className="nd-press mt-3 flex h-[50px] w-full items-center justify-center rounded-[10px] bg-chyron text-[15px] font-bold text-chyron-foreground disabled:bg-secondary disabled:text-muted-foreground">
             {busy ? "Drafting…" : pick ? `Draft ${firstName(face(pick)?.name)}` : "Choose who to draft"}
           </button>
         )}
@@ -1417,7 +1418,7 @@ export function BlindDraftTab({ show, wg, d, prev = null }: { show: ShowData; wg
           {prev && !locked ? `${stageName(prev)} is done: your team there stays as it was. ` : ""}
           {locked ? "Locked in. You can change it until everyone is in." : "Anyone can be on more than one team. Change it until everyone's in."}
         </p>
-        <p className="mb-2 mt-3.5 text-[12px] font-extrabold uppercase tracking-[0.06em] text-muted-foreground">
+        <p className="mb-2 mt-3.5 type-label text-muted-foreground">
           Your {here ? `${here} ` : ""}team · {now.length} of {d.size}
         </p>
         <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${Math.min(5, d.size)}, minmax(0,1fr))` }}>
@@ -1713,7 +1714,7 @@ export function PairSlotPanel({ show, wg }: { show: ShowData; wg: GameView }) {
   return (
     <section data-mine-panel="pair-slot" data-due="yes" className="mb-3 rounded-[4px] bg-card p-3.5 shadow-[inset_0_0_0_2px_var(--chyron-line)]">
       <div className="flex items-baseline justify-between gap-2.5">
-        <b className="min-w-0 text-[17px]">
+        <b className="type-head min-w-0">
           {epName(show.words, ep, "short")} · your {word} slot
         </b>
         {locks && <span className="flex-none whitespace-nowrap text-[13px] font-bold text-chyron-line">Locks {lockTime(Date.parse(locks))}</span>}
@@ -1840,7 +1841,7 @@ export function SlotRows({ wg }: { wg: GameView }) {
   const word = offered.length && offered.every((x) => x.size === 2) ? "pair" : "group";
   return (
     <>
-      <p className="mb-1.5 mt-4 text-[12px] font-extrabold uppercase tracking-[0.06em] text-muted-foreground">{word === "pair" ? "Pair slot" : "Group slot"}{slots.length > 1 ? "s" : ""}</p>
+      <p className="mb-1.5 mt-4 type-label text-muted-foreground">{word === "pair" ? "Pair slot" : "Group slot"}{slots.length > 1 ? "s" : ""}</p>
       {slots.map((x) => {
         const held = x.status === "held" || x.status === "waiting";
         const members = x.members.length ? x.members : (offered.find((o) => o.id === x.groupId)?.members ?? []);
@@ -1926,7 +1927,7 @@ export function OutlastStandings({ show, wg, gl, drill }: { show: ShowData; wg: 
           were on as faces, or "nobody's". */}
       {last > 0 && (
         <section data-outlast-night aria-label={`${epName(show.words, last, "long")}: ${boot.length ? boot.map((c) => `${firstName(c.name)} ${c.won ? "won it all" : "went home"}, ${whose(c.id).replace(/^off /, "on ")}`).join("; ") : "nobody went home"}`}>
-          <h3 className="mb-2 text-[11px] font-extrabold uppercase tracking-[0.08em] text-muted-foreground">{epName(show.words, last, "long")}</h3>
+          <h3 className="mb-2 type-label text-muted-foreground">{epName(show.words, last, "long")}</h3>
           {boot.length ? (
             <div aria-hidden className="flex flex-wrap gap-x-3 gap-y-3">
               {[...boot.filter((c) => c.won), ...boot.filter((c) => !c.won)].map((c) => {

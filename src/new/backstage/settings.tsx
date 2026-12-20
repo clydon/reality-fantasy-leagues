@@ -108,7 +108,7 @@ export function SheetQuestions({ seasonId, couchId, g, q }: { seasonId: string; 
   return (
     <div data-settings="questions" className="mb-5">
       <div className="mb-1 flex items-baseline justify-between">
-        <h3 className="type-caption text-[15px] tracking-[0.04em] text-muted-foreground">The questions</h3>
+        <h3 className="type-label text-muted-foreground">The questions</h3>
         <span className="text-[13px] text-muted-foreground">{on.length} on</span>
       </div>
       <small className="mb-1.5 block text-[13px] leading-snug text-muted-foreground">
@@ -153,7 +153,7 @@ export function LineupControl({ g, can, write, compact }: { g: GameSettings; can
   return (
     <div data-settings="lineup" className={compact ? "mb-2" : "mb-5"}>
       <div className={`mb-2 flex items-baseline justify-between ${compact && !(lineupChanged && can) ? "hidden" : ""}`}>
-        <h3 className={`type-caption text-[15px] tracking-[0.04em] text-muted-foreground ${compact ? "invisible" : ""}`}>How Weekly Lineup works</h3>
+        <h3 className={`type-label text-muted-foreground ${compact ? "invisible" : ""}`}>How Weekly Lineup works</h3>
         {lineupChanged && can && (
           <button type="button" data-reset="lineup" onClick={() => write(g, { reset: "lineup" }, `Back to recommended: ${L.rec.starters} score each week`)} className="text-[14px] font-bold">
             Reset to recommended
@@ -217,7 +217,7 @@ export function JoinControl({ g, can, write, compact }: { g: GameSettings; can: 
   return (
   <div data-settings="joining" className={compact ? "mb-1" : "mb-5"}>
     <div className="mb-2 flex items-baseline justify-between">
-      <h3 className={`type-caption text-[15px] tracking-[0.04em] text-muted-foreground ${compact ? "invisible" : ""}`}>
+      <h3 className={`type-label text-muted-foreground ${compact ? "invisible" : ""}`}>
         Who can join
         <Dot on={joinChanged} />
       </h3>
@@ -343,7 +343,7 @@ export function LockRow({ seasonId, couchId, g, lock, word }: { seasonId: string
         <span className="min-w-0 flex-1">
           {/* Changed by hand, named with the page's quiet tag (the check's fix: a tint here read as the house yellow). */}
           <span className="flex items-center gap-2">
-            <span className="type-caption text-[13px] tracking-[0.05em] text-muted-foreground">
+            <span className="type-label text-muted-foreground">
               {ep}&rsquo;s {what}
             </span>
             {unusual && <em data-lock-by-hand className="type-caption rounded-[2px] bg-quiet-tag px-1.5 text-[11px] not-italic tracking-[0.05em] text-quiet-tag-foreground">By hand</em>}
@@ -427,7 +427,7 @@ export function HowLong({
   const startValue = sp.phase ? `phase:${sp.phase.id}` : String(sp.from);
   return (
     <div data-settings="span" className={compact ? "mb-2" : "mb-5"}>
-      {!compact && <h3 className="type-caption mb-2 text-[15px] tracking-[0.04em] text-muted-foreground">How long</h3>}
+      {!compact && <h3 className="type-label mb-2 text-muted-foreground">How long</h3>}
       <div className="rounded-[3px] bg-background p-2.5">
         <b data-span-now className="block text-[15px]">
           {sp.over ? `Final · ${now}` : now}

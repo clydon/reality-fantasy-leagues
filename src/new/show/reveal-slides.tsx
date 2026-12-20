@@ -21,7 +21,7 @@ const first = (s: string) => String(s ?? "").split(" ")[0];
 function Kicker({ id, name, tail }: { id: string; name: string; tail: string }) {
   const { color } = gameMark(id, name);
   return (
-    <span className="mb-3 flex items-center gap-2 text-[11px] font-extrabold uppercase tracking-[0.08em] text-muted-foreground">
+    <span className="type-kicker mb-3 flex items-center gap-2 text-muted-foreground">
       <i aria-hidden className="size-2 flex-none rounded-[1px]" style={{ background: color }} />
       <span className="truncate">
         {name} · {tail}
@@ -66,7 +66,7 @@ export function GameSlide({ s, n }: { s: RevealSlide; n: number }) {
   return (
     <div data-reveal-slide={s.leagueId}>
       <Kicker id={s.leagueId} name={name} tail={`Episode ${n}`} />
-      <b data-reveal-change className={`type-caption block text-[40px] leading-[0.95] ${lost ? "text-live" : ""}`}>
+      <b data-reveal-change className={`type-caption block text-[40px] leading-[0.95] [text-wrap:balance] ${lost ? "text-live" : ""}`}>
         {big}
       </b>
       {fact && <p className="mt-2 text-[17px] leading-snug text-muted-foreground">{fact}</p>}
@@ -75,7 +75,7 @@ export function GameSlide({ s, n }: { s: RevealSlide; n: number }) {
           {s.lineup.starters.map((x) => (
             <span key={x.name} className="flex w-[64px] flex-col items-center gap-1">
               <Face src={x.photo} name={x.name} className="size-11 rounded-[3px]" />
-              <span className="w-full truncate text-center text-[12.5px] font-semibold">{first(x.name)}</span>
+              <span className="w-full truncate text-center text-[13px] font-semibold">{first(x.name)}</span>
               <b className={`type-num text-[17px] leading-none ${x.points > 0 ? "text-foreground" : "text-muted-foreground"}`}>{signed(x.points)}</b>
             </span>
           ))}
@@ -86,7 +86,7 @@ export function GameSlide({ s, n }: { s: RevealSlide; n: number }) {
           {own.faces.slice(0, 6).map((f) => (
             <span key={f.name} className={`flex w-[64px] flex-col items-center gap-1 ${f.fate === "gone" ? "opacity-55" : ""}`}>
               <Face src={f.photo} name={f.name} className={`size-11 rounded-[3px] ${f.fate === "out" || f.fate === "gone" ? "grayscale" : ""}`} />
-              <span className="w-full truncate text-center text-[12.5px] font-semibold">{first(f.name)}</span>
+              <span className="w-full truncate text-center text-[13px] font-semibold">{first(f.name)}</span>
               <small className={`text-[11px] font-bold uppercase ${f.fate === "out" ? "text-live" : "text-muted-foreground"}`}>{f.fate === "out" ? "Out" : f.fate === "won" ? "Won" : f.fate === "gone" ? `Out Ep ${f.outEp ?? "?"}` : "In"}</small>
             </span>
           ))}
@@ -230,8 +230,8 @@ export function WinnerSlide({ p, inCard = false, before = null }: { p: Podium; /
 export function YourSeasonSlide({ podiums, season }: { podiums: Podium[]; season: string }) {
   return (
     <div data-reveal-season>
-      <span className="type-caption mb-3 block text-[15px] tracking-[0.06em] text-muted-foreground">{season}</span>
-      <b className="type-caption block text-[40px] leading-[0.95]">Your season</b>
+      <span className="type-kicker mb-3 block text-muted-foreground">{season}</span>
+      <b className="type-caption block text-[40px] leading-[0.95] [text-wrap:balance]">Your season</b>
       <div className="mt-5 flex flex-col">
         {podiums.map((p, i) => {
           const won = p.you?.place === 1;

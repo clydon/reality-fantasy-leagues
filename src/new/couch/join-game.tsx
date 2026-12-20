@@ -123,7 +123,7 @@ export function JoinGameRow({ couchId, g, strong, onJoin }: { couchId: string; g
     <div data-join-game={g.gameName} data-league={g.leagueId} className="border-t border-border py-3.5 first:border-t-0">
       <div className="flex items-center gap-2.5">
         <i className="size-3 flex-none rounded-full" style={{ background: gameColour(g.gameName) }} aria-hidden />
-        <b className="type-caption flex-1 text-[20px]">{ownName(g)}</b>
+        <b className="type-head flex-1">{ownName(g)}</b>
         <span className="rounded-[2px] bg-secondary px-2 py-0.5 text-[12px] font-semibold text-muted-foreground">{g.shared ? "Shared" : "Exclusive"}</span>
       </div>
       <p className="mt-1.5 text-[14px] leading-snug text-muted-foreground">{joinLine(g)}</p>
@@ -299,7 +299,7 @@ function StartButton({ data, label, under, must, tag, disabled, onClick }: { dat
       className={`nd-press flex min-h-[56px] w-full items-center gap-3 rounded-[3px] px-4 text-left disabled:opacity-60 ${must ? "bg-chyron text-chyron-foreground" : "bg-card outline-1 -outline-offset-1 outline-input"}`}
     >
       <span className="min-w-0 flex-1">
-        <b className="type-caption block truncate text-[20px] leading-none">{label}</b>
+        <b className="block truncate text-[17px] font-bold leading-tight">{label}</b>
         {under && <small className={`mt-1 block text-[13px] leading-tight ${must ? "text-chyron-foreground/80" : "text-muted-foreground"}`}>{under}</small>}
       </span>
       {tag && (
@@ -393,7 +393,7 @@ export function JoinStart({ couchId, game, inPlace, onJoined, noPlaying = false,
               type="button"
               data-ask-takeback
               disabled={busy}
-              className="nd-press relative inline-flex h-8 flex-none items-center rounded-[2px] px-2.5 text-[12.5px] font-bold uppercase italic tracking-[0.03em] outline-1 -outline-offset-1 outline-edge after:absolute after:-inset-1.5 disabled:opacity-50"
+              className="nd-press relative inline-flex h-8 flex-none items-center rounded-[2px] px-2.5 text-[14px] font-bold outline-1 -outline-offset-1 outline-edge after:absolute after:-inset-1.5 disabled:opacity-50"
               onClick={() =>
                 run(async () => {
                   await couches.withdraw(couchId, game.leagueId);
@@ -441,7 +441,7 @@ export function JoinStart({ couchId, game, inPlace, onJoined, noPlaying = false,
             <ChevronLeft className="size-5" aria-hidden />
             Back
           </button>
-          <b className="type-caption flex-1 text-right text-[22px] leading-none">
+          <b className="type-head flex-1 text-right">
             Pick {o.team} <span className="text-muted-foreground">· from {epShort(game, start)}</span>
           </b>
         </div>
@@ -472,7 +472,7 @@ export function JoinStart({ couchId, game, inPlace, onJoined, noPlaying = false,
                     </span>
                   )}
                   <span className="block px-1.5 pb-1.5 pt-1">
-                    <b className="type-caption block truncate text-[14px]">{first(c.name)}</b>
+                    <b className="block truncate text-[13px] font-semibold">{first(c.name)}</b>
                     {c.tribe && <small className="block truncate text-[11px] text-plate-muted">{c.tribe.name}</small>}
                   </span>
                 </button>
@@ -549,7 +549,7 @@ export function JoinStart({ couchId, game, inPlace, onJoined, noPlaying = false,
 export function JoinGameSheet({ couchId, game, onOpenChange }: { couchId: string; game: JoinGame | null; onOpenChange: (o: boolean) => void }) {
   return (
     <Sheet open={!!game} onOpenChange={onOpenChange} title={game ? `Join ${game.sport ? joinName(game) : game.name}` : "Join"}>
-      {game && <JoinStart key={game.leagueId} couchId={couchId} game={game} onJoined={() => onOpenChange(false)} />}
+      {game && <JoinStart key={game.leagueId} couchId={couchId} game={game} onJoined={() => onOpenChange(false)} lateFrom={game.lateFrom ?? null} />}
     </Sheet>
   );
 }
@@ -599,7 +599,7 @@ export function CatchUpResult({ done }: { done: CatchUpReveal }) {
           {done.out.map((o) => (
             <div key={o.id} className="w-24 overflow-hidden rounded-[3px] bg-plate text-plate-foreground">
               <Face src={o.photo} name={o.name} out className="aspect-[4/4.2] w-full text-[28px]" />
-              <b className="type-caption block truncate px-1.5 py-1 text-[14px]">{first(o.name)} out</b>
+              <b className="block truncate px-1.5 py-1 text-[13px] font-semibold">{first(o.name)} out</b>
             </div>
           ))}
         </div>

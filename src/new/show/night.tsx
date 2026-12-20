@@ -405,7 +405,7 @@ function Row({ attach, data, open, opens, onToggle, name, dot, length, second, r
           <span className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
             <span className="flex min-w-0 max-w-full items-center gap-2">
               <i className="size-2 flex-none rounded-full" style={{ background: dot }} aria-hidden />
-              <b className="type-caption min-w-0 truncate text-[19px] leading-none" data-night-name>
+              <b className="type-head min-w-0 truncate" data-night-name>
                 {name}
               </b>
             </span>
@@ -647,7 +647,7 @@ export function EpisodeExtras({ show, n }: { show: ShowData; n: number }) {
   const bingoWords = cards.length ? (firstLine ? `${firstLine === "you" ? "You" : firstLine} got bingo` : hit.length ? `${hit.length} ${hit.length === 1 ? "moment" : "moments"} hit` : "No bingo") : null;
   const triviaWords = playedTrivia ? `trivia ${t!.played!.score}/${t!.played!.of}` : theirs.length ? "trivia to play" : null;
   const summary = [bingoWords, triviaWords].filter(Boolean).join(" · ");
-  const label = (s: string) => <p className="type-caption mb-1.5 mt-3 text-[13px] tracking-[0.06em] text-muted-foreground first:mt-0">{s}</p>;
+  const label = (s: string) => <p className="type-label mb-1.5 mt-3 text-muted-foreground first:mt-0">{s}</p>;
   return (
     <div data-episode-extras={open ? "open" : "closed"} className="border-t border-border">
       <button type="button" data-episode-extras-toggle onClick={() => setOpen(!open)} aria-expanded={open} className="nd-press flex min-h-12 w-full items-center gap-2 text-left">
@@ -737,7 +737,7 @@ export function EpisodeExtras({ show, n }: { show: ShowData; n: number }) {
 // ---------- the section ----------
 
 /** A group's label inside the section: "One-episode games", "Longer games". */
-const GroupLabel = ({ children }: { children: ReactNode }) => <p className="type-caption pb-1.5 text-[13px] tracking-[0.06em] text-muted-foreground">{children}</p>;
+const GroupLabel = ({ children }: { children: ReactNode }) => <p className="type-label pb-1.5 text-muted-foreground">{children}</p>;
 
 /** Block 4: the night in two groups, the shortest first (the user, 2026-11-21): the one-episode games that played it, each led by who
  *  won, and the longer games, soonest to end first, each led by its name and length. Someone who only watches has none of it (bingo
@@ -782,7 +782,7 @@ export function YourNight({ show, open, inChapter = false }: { show: ShowData; o
       className={inChapter ? "!mt-[22px]" : ""}
     >
       {inChapter && (
-        <p className="mb-2 flex items-center justify-between gap-2 text-[12px] font-bold uppercase tracking-[.08em] text-muted-foreground">
+        <p className="mb-2 flex items-center justify-between gap-2 type-label text-muted-foreground">
           Your games after {epName(show.words, n, "short")}
           <Stamp words={early ? "Early" : behind ? "Your pace" : "Final"} quiet={early || behind} />
         </p>
@@ -860,7 +860,7 @@ export function CouchGames({ show, open }: { show: ShowData; open: (d: Door) => 
     const behind = n < show.latestAired;
     return (
       <section data-couch-games={n} className="mt-[22px] px-4">
-        <p className="mb-2 flex items-center justify-between gap-2 text-[12px] font-bold uppercase tracking-[.08em] text-muted-foreground">
+        <p className="mb-2 flex items-center justify-between gap-2 type-label text-muted-foreground">
           The couch&rsquo;s games after {epName(show.words, n, "short")}
           <Stamp words={early ? "Early" : behind ? "Your pace" : "Final"} quiet={early || behind} />
         </p>
@@ -873,7 +873,7 @@ export function CouchGames({ show, open }: { show: ShowData; open: (d: Door) => 
   const joinable = new Set((joins.data?.games ?? []).filter((j) => j.seasonId === seasonId && !j.ended && !j.you?.playing && (j.mode === "open" || (j.mode === "ask" && !!j.you?.letIn))).map((j) => j.leagueId));
   return (
     <section data-couch-games={n} className="mt-[22px] px-4">
-      <p className="mb-1 text-[12px] font-bold uppercase tracking-[.08em] text-muted-foreground">The couch&rsquo;s games</p>
+      <p className="mb-1 type-label text-muted-foreground">The couch&rsquo;s games</p>
       {games.map((g) => {
         const counted = countedYet(g);
         const news = g.through === n && g.plays.episodes.includes(n) && counted ? couchNews(g, n) : null;
@@ -899,7 +899,7 @@ export function CouchGames({ show, open }: { show: ShowData; open: (d: Door) => 
             right={
               lead.length > 0 && (
                 <span className="flex flex-col items-end leading-none">
-                  <b className="type-caption whitespace-nowrap text-[19px]">{lead.length === 1 ? first(lead[0].name) : `${lead.length} tied`}</b>
+                  <b className="whitespace-nowrap text-[16px] font-bold">{lead.length === 1 ? first(lead[0].name) : `${lead.length} tied`}</b>
                   <small className="mt-1 text-[12px] text-muted-foreground">{lead.length === 1 ? "leads" : "for first"}</small>
                 </span>
               )

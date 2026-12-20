@@ -36,7 +36,7 @@ import { StatTable } from "../stats/stat-table";
 import type { DraftGame } from "@/lib/game/draft-view";
 import { oneGame } from "./this-week";
 import { RulePics, rulePicsOf, WhoIsIn } from "./first-look";
-import { BeforeCard, EndCard, FinaleCard, WhoIsInTab } from "./life-cards";
+import { BeforeLine, EndCard, FinaleCard, WhoIsInTab } from "./life-cards";
 import { glanceLife } from "@/lib/game/modules";
 import { CardStrip, OutlastNight, OutlastStandings, outlastOf, BountyPanel, PairSlotPanel, SlotRows, TwistLater, RoleLine, episodeTimes, OneEpLine, BotSeason, botTally, StagedStandings, StageLine, BlindDraftTab, DraftBoardTab, DraftLine, draftOn, DraftRoomLink, SnakeDraftTab, championsOf, ClaimSheet, FinalePanel, FinalLine, FinalTab, finaleNext, RunSheet, useFinalePicks, WaiverBlock, X2, SoloSeason, YourSeasonPicks } from "./league-moments";
 
@@ -151,11 +151,8 @@ export function LeaguePage(p: LeagueProps) {
     <div data-league-page={wg.leagueId} data-league-tab={on}>
       <LeagueHeader {...p} gl={gl} final={final} drafting={drafting} oneEp={oneEp} lifeCard={lifeCard} />
       {behind && <BehindAlert {...p} gl={gl} />}
-      {lifeCard === "before" && (
-        <div className="mx-4 mt-3">
-          <BeforeCard show={show} wg={wg} onRules={() => p.drill.open({ kind: "league-rules", waiverNote: waiversNote(p) })} />
-        </div>
-      )}
+      {/* Before the start (part 6: the card folded into the plate, type-intent.md): when it starts and who's in, a door to Who's in. */}
+      {lifeCard === "before" && <BeforeLine show={show} wg={wg} onWho={() => setTab("standings")} />}
       {lifeCard === "finale" && (
         <div className="mx-4 mt-3">
           <FinaleCard show={show} wg={wg} gl={gl} />
@@ -539,7 +536,7 @@ function JoinTab({ show, g, wg, gl, faces = true }: LeagueProps & { gl: GlanceM;
           <div aria-busy className="h-[178px] animate-pulse rounded-[3px] bg-secondary" />
         ) : (
           <>
-            <b className="block text-[17px]">{gl.now.title}</b>
+            <b className="type-head block">{gl.now.title}</b>
             <small className="mt-0.5 block text-[13.5px] leading-snug text-muted-foreground">{gl.now.sub}</small>
           </>
         )}
@@ -597,14 +594,14 @@ function MineTab(p: LeagueProps & { gl: GlanceM; second: TabKey; onTab: (t: TabK
     bankV && !bankV.bonus && bankV.balance <= 0 && bankV.onLine <= 0 && !wg.over && n.state !== "out" ? (
       // R4: an empty bank said with what it means, and nothing asked of it (the game's rule: at zero it plays on, with nothing to stake).
       <Panel data="bank-empty">
-        <b className="block text-[17px]">Your bank is empty</b>
+        <b className="type-head block">Your bank is empty</b>
         <small className="text-[13.5px] text-muted-foreground">With nothing to stake you sit out the rest of the season on 0.</small>
       </Panel>
     ) : n.state === "out" && poolOf(wg, show) ? (
       <PoolOutCard {...p} gl={gl} />
     ) : n.state === "out" ? (
       <Panel>
-        <b className="block text-[17px]">{n.title}</b>
+        <b className="type-head block">{n.title}</b>
         <small className="text-[13.5px] text-muted-foreground">{n.sub}</small>
       </Panel>
     ) : n.editor === "lineup" && wg.lineup ? (
@@ -641,19 +638,19 @@ function MineTab(p: LeagueProps & { gl: GlanceM; second: TabKey; onTab: (t: TabK
       <TeamEntry {...p} />
     ) : n.title ? (
       <Panel>
-        <b className="block text-[17px]">{n.title}</b>
+        <b className="type-head block">{n.title}</b>
         {n.sub && <small className="text-[13.5px] text-muted-foreground">{n.sub}</small>}
       </Panel>
     ) : !wg.over && wg.waitingOn ? (
       // Round e3b: your last episode played, the end waiting on others at their own pace: never "your first move opens".
       <Panel data="season-done">
-        <b className="block text-[17px]">Your season&apos;s done</b>
+        <b className="type-head block">Your season&apos;s done</b>
         <small className="text-[13.5px] text-muted-foreground">{[bankV ? `Bank ${num(bankV.balance)}` : null, waitingWords(show.words, wg)?.rest ?? null].filter(Boolean).join(" · ")}</small>
       </Panel>
     ) : !wg.over ? (
       // Nothing to set yet (round e2r: never a blank tab): what comes first, and when.
       <Panel data="first">
-        <b className="block text-[17px]">{firstOf(wg, show).title}</b>
+        <b className="type-head block">{firstOf(wg, show).title}</b>
         <small className="text-[13.5px] text-muted-foreground">{firstOf(wg, show).line}</small>
       </Panel>
     ) : null;
@@ -738,7 +735,7 @@ function Panel({ children, due = false, data }: { children: ReactNode; due?: boo
 function MineHead({ title, lock, due = false, x2 = false, times = 1, dot = false }: { title: string; lock: ReactNode; due?: boolean; x2?: boolean; times?: number; dot?: boolean }) {
   return (
     <div className="flex items-baseline justify-between gap-2.5">
-      <b className="min-w-0 text-[17px]">
+      <b className="type-head min-w-0">
         {/* A move due with no yellow button of its own (a pool's faces are the pick): the 8px dot is its present mark (games-shape §2). */}
         {dot && <i aria-hidden data-head-due className="mr-2 inline-block size-2 rounded-full bg-chyron-line align-[0.12em]" />}
         {title}
@@ -866,17 +863,17 @@ function LineupEntry(p: LeagueProps) {
           </span>
         </button>
         <span className="min-w-0">
-          <button type="button" data-cast-name onClick={() => drill.open({ kind: "cast", id: c.id })} className="block max-w-full truncate text-left text-[15.5px] font-bold">
+          <button type="button" data-cast-name onClick={() => drill.open({ kind: "cast", id: c.id })} className="block max-w-full truncate text-left text-[16px] font-semibold">
             {c.name}
             {isNew.has(c.id) && <span data-new className="ml-2 rounded-[3px] bg-good/20 px-1.5 py-0.5 align-[2px] text-[11px] font-extrabold uppercase tracking-[0.06em] text-good">New</span>}
           </button>
             {/* The season's points only: the last episode is the spark's last bar and Your season's (PFD 3: My team over its 80 words). */}
-          <small className="text-[12.5px] text-muted-foreground">{c.left ? `Went home ${epName(show.words, c.out ?? wg.through, "short")}` : !scored ? `Plays ${epName(show.words, L.episode, "short")}` : plural(c.points ?? 0, "pt")}</small>
+          <small className="text-[13.5px] text-muted-foreground">{c.left ? `Went home ${epName(show.words, c.out ?? wg.through, "short")}` : !scored ? `Plays ${epName(show.words, L.episode, "short")}` : plural(c.points ?? 0, "pt")}</small>
         </span>
         {c.left ? <span /> : <Spark points={series(c.id).slice(-5)} />}
         {btn && editable ? (
           <button type="button" data-lineup-act={btn} disabled={busy} aria-label={inPlace ? said1(c.id, btn) : undefined} aria-pressed={inPlace ? lift === c.id : undefined} onClick={() => act(c.id)} className="nd-press grid h-11 w-[76px] place-items-center rounded-[2px] focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-foreground">
-            <span className={`grid h-8 w-full place-items-center rounded-[2px] text-[12.5px] font-extrabold uppercase italic tracking-[0.04em] ${lift && btn !== "Cancel" ? "outline-[1.5px] -outline-offset-[1.5px] outline-foreground" : "outline-1 -outline-offset-1 outline-edge"}`}>{btn}</span>
+            <span className={`grid h-8 w-full place-items-center rounded-[2px] text-[14px] font-bold ${lift && btn !== "Cancel" ? "outline-[1.5px] -outline-offset-[1.5px] outline-foreground" : "outline-1 -outline-offset-1 outline-edge"}`}>{btn}</span>
           </button>
         ) : (
           <span />
@@ -923,7 +920,7 @@ function LineupEntry(p: LeagueProps) {
           {chooser} scored most in {epName(show.words, tw.next!.episode - 1, "short")} and chooses for everyone{tw.next!.closesAt ? ` · no choice by ${lockTime(Date.parse(tw.next!.closesAt))}, no twist` : ""}
         </p>
       )}
-      <p className="mb-1.5 mt-1.5 text-[12px] font-extrabold uppercase tracking-[0.06em] text-muted-foreground">
+      <p className="mb-1.5 mt-1.5 type-label text-muted-foreground">
         Starting{starters.length < L.slots ? ` · ${starters.length} of ${L.slots}` : ""}
         {L.carried && editable ? " · your last lineup carries over" : ""}
       </p>
@@ -945,7 +942,7 @@ function LineupEntry(p: LeagueProps) {
           </span>
           {editable ? (
             <button type="button" data-lineup-act="Start" onClick={edit} className="nd-press grid h-11 place-items-center">
-              <span className="grid h-8 place-items-center rounded-[2px] bg-secondary px-3 text-[12px] font-extrabold uppercase italic tracking-[0.04em]">{bench[i] ? `Start ${firstName(bench[i].name)}` : "Start"}</span>
+              <span className="grid h-8 place-items-center rounded-[2px] bg-secondary px-3 text-[14px] font-bold">{bench[i] ? `Start ${firstName(bench[i].name)}` : "Start"}</span>
             </button>
           ) : (
             <span />
@@ -984,7 +981,7 @@ function LineupEntry(p: LeagueProps) {
         })()}
       {bench.length > 0 && (
         <>
-          <p className="mb-1.5 mt-4 text-[12px] font-extrabold uppercase tracking-[0.06em] text-muted-foreground">Bench</p>
+          <p className="mb-1.5 mt-4 type-label text-muted-foreground">Bench</p>
           {bench.map((c) => row(c, word(c.id, "bench")))}
         </>
       )}
@@ -1010,7 +1007,7 @@ function LineupEntry(p: LeagueProps) {
           sheet stays for what the card can't do in place (a captain, blind backups, group slots) and a lineup that isn't full. */}
       {editable && inPlace && n.state === "due" && starters.length === L.slots ? (
         // One yellow a screen (piece 6's critique, P1): a replacement owed holds it (Waivers' Replace), so this one is grey then.
-        <button type="button" data-edit-lineup="save" disabled={busy} onClick={() => void setStarters(L.starters, `${and(L.starters.map(nameOf))} start`, null)} className={`nd-press mt-3.5 flex min-h-[52px] w-full items-center justify-center rounded-[3px] px-4 text-center text-[16px] font-extrabold leading-tight ${owesNow ? "bg-secondary text-foreground" : "bg-chyron text-chyron-foreground"}`}>
+        <button type="button" data-edit-lineup="save" disabled={busy} onClick={() => void setStarters(L.starters, `${and(L.starters.map(nameOf))} start`, null)} className={`nd-press mt-3.5 flex min-h-[52px] w-full items-center justify-center rounded-[3px] px-4 text-center text-[15px] font-bold leading-tight ${owesNow ? "bg-secondary text-foreground" : "bg-chyron text-chyron-foreground"}`}>
           Start {and(L.starters.map(nameOf))}
         </button>
       ) : editable && inPlace && n.state !== "due" ? (
@@ -1022,7 +1019,7 @@ function LineupEntry(p: LeagueProps) {
         )
       ) : (
         editable && (
-          <button type="button" data-edit-lineup onClick={edit} className={`nd-press mt-3.5 flex h-[50px] w-full items-center justify-center rounded-[3px] text-[16px] font-extrabold ${n.state === "due" && (fillable > 0 || !owesNow) ? "bg-chyron text-chyron-foreground" : "bg-secondary text-foreground"}`}>
+          <button type="button" data-edit-lineup onClick={edit} className={`nd-press mt-3.5 flex h-[50px] w-full items-center justify-center rounded-[3px] text-[15px] font-bold ${n.state === "due" && (fillable > 0 || !owesNow) ? "bg-chyron text-chyron-foreground" : "bg-secondary text-foreground"}`}>
             {n.state === "due" ? "Set your lineup" : "Edit lineup"}
           </button>
         )
@@ -1037,7 +1034,7 @@ function LineupEntry(p: LeagueProps) {
 function GoneList({ children }: { children: ReactNode }) {
   return (
     <div data-gone-list>
-      <p className="mb-1.5 mt-4 text-[12px] font-extrabold uppercase tracking-[0.06em] text-muted-foreground">Went home</p>
+      <p className="mb-1.5 mt-4 type-label text-muted-foreground">Went home</p>
       {children}
     </div>
   );
@@ -1066,7 +1063,7 @@ function TeamEntry({ show, wg, drill }: LeagueProps) {
         <Face src={c.photo} name={c.name} className={`size-11 rounded-[8px] text-[16px] ${c.left && !c.won ? "grayscale" : ""}`} />
       </button>
       <span className="min-w-0">
-        <button type="button" data-cast-name onClick={() => drill.open({ kind: "cast", id: c.id })} className="block max-w-full truncate text-left text-[15.5px] font-bold">
+        <button type="button" data-cast-name onClick={() => drill.open({ kind: "cast", id: c.id })} className="block max-w-full truncate text-left text-[16px] font-semibold">
           {c.name}
         </button>
         <small className="text-[12.5px] text-muted-foreground">
@@ -1136,7 +1133,7 @@ function PickEntry(p: LeagueProps) {
       {!pool && used > 0 && <p className="mt-2 text-[13.5px] text-muted-foreground">{used} used this time round</p>}
       {!pool && gl.design.value === "streak" && you && you.picks.length > 0 && (
         <>
-          <p className="mb-1.5 mt-4 text-[12px] font-extrabold uppercase tracking-[0.06em] text-muted-foreground">Your picks so far</p>
+          <p className="mb-1.5 mt-4 type-label text-muted-foreground">Your picks so far</p>
           <div className="grid grid-cols-8 gap-1">
             {you.picks.filter((k) => k.correct !== null).slice(-8).map((k) => {
               const c = wg.cast.find((x) => x.id === k.castawayId);
@@ -1169,7 +1166,7 @@ function PoolOutCard({ show, wg, gl, drill }: LeagueProps & { gl: GlanceM }) {
       </small>
       {standing.length > 0 && (
         <>
-          <p className="mb-1 mt-3.5 text-[12px] font-extrabold uppercase tracking-[0.06em] text-muted-foreground">Still standing</p>
+          <p className="mb-1 mt-3.5 type-label text-muted-foreground">Still standing</p>
           {standing.map((x) => (
             <button key={x.playerId} type="button" data-still-standing={x.name} onClick={() => drill.open({ kind: "you-them", playerId: x.playerId })} className="nd-press grid w-full grid-cols-[34px_minmax(0,1fr)_auto] items-center gap-x-2.5 border-t border-border py-2 text-left">
               <PersonTile id={wg.table.find((r) => r.playerId === x.playerId)?.userId ?? x.playerId} name={x.name} size={34} bot={x.bot} />
@@ -1834,7 +1831,7 @@ function MatchupTab(p: LeagueProps & { gl: GlanceM }) {
       <WeekGames g={wg} words={show.words} onOpen={(pid, ep) => drill.open({ kind: "matchup", playerId: pid, episode: ep })} />
       {gl.now.opponent && (
         <Panel>
-          <b className="block text-[17px]">
+          <b className="type-head block">
             {epName(show.words, gl.now.ep, "short")}: you vs {gl.now.opponent}
           </b>
           <small className="text-[13.5px] text-muted-foreground">
@@ -1856,7 +1853,7 @@ function CouchTab({ show, wg }: LeagueProps & { gl: GlanceM }) {
       <p className="mt-2.5 text-[15px] text-muted-foreground">
         <b className="text-foreground">{plural(c.lives, "life", "lives")} left</b> of {c.of} · the couch together
       </p>
-      <p className="mb-1.5 mt-4 text-[12px] font-extrabold uppercase tracking-[0.06em] text-muted-foreground">The couch&apos;s nights</p>
+      <p className="mb-1.5 mt-4 type-label text-muted-foreground">The couch&apos;s nights</p>
       <div className="grid grid-cols-4 gap-1.5">
         {wg.plays.episodes.map((e) => {
           const lost = c.lost.some((x) => x.episode === e);
@@ -1906,7 +1903,7 @@ function StandingsTab(p: LeagueProps & { gl: GlanceM; /** Inside Final under the
             <b>You</b>
             <small className="text-[13px] text-muted-foreground">{rec(gl.you.record)}</small>
           </span>
-          <span className="type-caption text-[13px] leading-tight text-muted-foreground">
+          <span className="type-label leading-tight text-muted-foreground">
             {epName(show.words, gl.now.ep, "short")}
             <br />
             vs

@@ -612,7 +612,7 @@ function AddShowSheet({ open, practice, scope: firstScope, onOpenChange }: { ope
                   {scope === "all" && couchFollows.length > suggestions.length && <CouchFollows teams={couchFollows} onOpen={pickTeam} />}
                   {suggestions.length ? (
                     <>
-                    {!practice && <p className="type-caption mb-1 mt-5 text-[14px] tracking-[0.04em] text-muted-foreground">Shows to add</p>}
+                    {!practice && <p className="type-label mb-1 mt-5 text-muted-foreground">Shows to add</p>}
                     <div className="mt-3 grid grid-cols-2 gap-2.5" data-suggestions>
                       {suggestions.map((x) => (
                         <SuggestionCard key={x.key} title={x.title} sub={x.sub} art={x.art} position={x.position} on={mine.has(x.key)} onClick={() => pickSeason(x.s, x.ready)} />

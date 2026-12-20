@@ -107,7 +107,7 @@ export function PlayerSheet({
           </div>
 
           <section data-form className="pt-6">
-            <h3 className="flex items-baseline justify-between gap-2 text-[12.5px] font-bold uppercase tracking-[0.08em] text-muted-foreground">
+            <h3 className="flex items-baseline justify-between gap-2 type-label text-muted-foreground">
               <span>Last {Math.min(FORM, last.length) || FORM} games</span>
               <em className="text-[13px] font-semibold normal-case not-italic tracking-normal">
                 {col.label.replace(/ a game$/i, "")}
@@ -148,7 +148,7 @@ export function PlayerSheet({
 
           {line.length > 0 && (
             <section className="pt-6">
-              <h3 className="flex items-baseline justify-between text-[12.5px] font-bold uppercase tracking-[0.08em] text-muted-foreground">
+              <h3 className="flex items-baseline justify-between type-label text-muted-foreground">
                 <span>This season</span>
                 <em className="text-[13px] font-semibold normal-case not-italic tracking-normal">
                   {row.games} {row.games === 1 ? "game" : "games"}
@@ -167,7 +167,7 @@ export function PlayerSheet({
 
           {games.length > 0 && (
             <section className="pt-6">
-              <h3 className="flex items-baseline justify-between text-[12.5px] font-bold uppercase tracking-[0.08em] text-muted-foreground">
+              <h3 className="flex items-baseline justify-between type-label text-muted-foreground">
                 <span>Every game</span>
                 <em className="text-[13px] font-semibold normal-case not-italic tracking-normal">newest first</em>
               </h3>

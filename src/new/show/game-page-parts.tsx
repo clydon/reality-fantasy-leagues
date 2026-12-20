@@ -139,7 +139,8 @@ const TONE: Record<Tone, string> = {
   you: "bg-foreground text-background",
 };
 
-/** A caption plate: an angled tag in its tone, the title in condensed caps, a line under it; a face or a number on its end. */
+/** A caption plate: an angled tag in its tone, the title (a card title: a move is a sentence, never caps), a line under it; a face or
+ *  a number on its end. */
 export function Plate({
   tag,
   tone,
@@ -169,14 +170,13 @@ export function Plate({
   className?: string;
 }) {
   const h = size === "md" ? "min-h-[60px]" : size === "sm" ? "min-h-[52px]" : "min-h-11";
-  const t = size === "md" ? "text-[22px]" : size === "sm" ? "text-[19px]" : "text-[17px]";
   return (
     <div className={`flex ${h} overflow-hidden rounded-[3px] ${dim ? "bg-card text-muted-foreground" : "bg-plate text-plate-foreground shadow-plate"} ${className}`}>
       <span className={`tag-cut ${enter ? "gp-tag-in" : ""} type-caption flex flex-none items-center whitespace-nowrap py-1 pl-3 pr-[26px] text-[14px] tracking-[0.04em] ${TONE[tone]}`} style={tagStyle}>
         {tag}
       </span>
       <span className={`tag-tuck flex min-w-0 flex-1 flex-col justify-center py-2 pl-[26px] pr-3 ${enter ? "gp-plate-in" : ""}`}>
-        <b className={`type-caption ${t} [overflow-wrap:anywhere]`}>{title}</b>
+        <b className="type-head [overflow-wrap:anywhere]">{title}</b>
         {line && <span className={`mt-[3px] text-[13px] leading-[1.3] ${dim ? "text-muted-foreground" : "text-plate-muted"}`}>{line}</span>}
       </span>
       {photo !== undefined && (photo ? <Face src={photo} className="w-11 flex-none self-stretch" /> : null)}
@@ -684,7 +684,7 @@ export function SeasonGrid({ g, m, words, due, drill, tiles = false, onPerson, h
         </div>
         {/* The totals, pinned. */}
         <div className={`${p.kind === "result" ? "w-[52px]" : projected ? "w-[48px]" : "w-[40px]"} flex-none`}>
-          <div className="type-caption flex h-[26px] items-center justify-end text-[13px] text-muted-foreground">{unit}</div>
+          <div className="type-label flex h-[26px] items-center justify-end text-muted-foreground">{unit}</div>
           {rows.map((s, i) => (
             <div key={s.playerId}>
               {cutAt(i) && <CutRow />}

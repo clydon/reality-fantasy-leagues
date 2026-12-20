@@ -26,7 +26,7 @@ export function GameTitleCard({ kicker, name, sentence, onAway, line, steps }: {
   }, [onAway]);
   return (
     <hgroup data-game-card className="relative px-4 pb-3 pt-1">
-      <p data-game-kicker className="type-caption truncate text-[11px] tracking-[0.08em] text-foreground">
+      <p data-game-kicker className="type-kicker truncate text-foreground">
         {kicker}
       </p>
       <h1 ref={ref} data-game-card-name className="type-caption mt-1 break-words font-black italic leading-[0.86] [word-spacing:0.14em]" style={{ fontSize: size }}>

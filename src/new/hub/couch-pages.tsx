@@ -159,7 +159,7 @@ function BigHero({ big, label, line }: { big: ReactNode; label: string; line: Re
     <section className="flex items-end gap-3.5 px-3 pb-1.5 pt-5" data-hero>
       <b className="type-num flex-none text-[112px] leading-[.78] tracking-[-0.01em]">{big}</b>
       <div>
-        <span className="type-caption block text-sm tracking-[0.06em] text-muted-foreground">{label}</span>
+        <span className="type-label block text-muted-foreground">{label}</span>
         <p className="mt-1.5 max-w-[28ch] text-[15px] leading-snug">{line}</p>
       </div>
     </section>

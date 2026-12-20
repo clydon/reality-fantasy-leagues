@@ -95,7 +95,7 @@ export function HowItPlays({ items, index, onIndex, onClose, people, group }: { 
             // Too small a couch, with computer players to make up the count (round e2r, R5): the need, then the way in.
             <div data-how-way-in>
               <p data-how-why className="mb-2 text-center text-[14.5px] leading-snug text-muted-foreground">{why?.line}</p>
-              <button type="button" data-how-setup onClick={item.setUp.go} className="nd-press type-caption flex h-[52px] w-full items-center justify-center gap-1 rounded-[12px] bg-chyron px-4 text-[20px] text-chyron-foreground hover:brightness-110">
+              <button type="button" data-how-setup onClick={item.setUp.go} className="nd-press flex h-[52px] w-full items-center justify-center gap-1 rounded-[12px] bg-chyron px-4 text-[17px] font-bold text-chyron-foreground hover:brightness-110">
                 <span className="truncate">{item.setUp.label}</span>
                 <ArrowRight className="size-5 flex-none" aria-hidden />
               </button>
@@ -106,7 +106,7 @@ export function HowItPlays({ items, index, onIndex, onClose, people, group }: { 
               {why?.line}
             </p>
           ) : (
-            <button type="button" data-how-setup onClick={item.setUp.go} className="nd-press type-caption flex h-[52px] w-full items-center justify-center gap-1 rounded-[12px] bg-chyron px-4 text-[20px] text-chyron-foreground hover:brightness-110">
+            <button type="button" data-how-setup onClick={item.setUp.go} className="nd-press flex h-[52px] w-full items-center justify-center gap-1 rounded-[12px] bg-chyron px-4 text-[17px] font-bold text-chyron-foreground hover:brightness-110">
               <span className="truncate">{item.setUp.label}</span>
               <ArrowRight className="size-5 flex-none" aria-hidden />
             </button>
@@ -142,7 +142,7 @@ export function HowItPlays({ items, index, onIndex, onClose, people, group }: { 
                             <Draw b={beat} faces={faces} />
                           </span>
                         )}
-                        <h3 className="type-caption text-[17px] tracking-[0.05em] text-muted-foreground">{r.head(item.glance!.part, item.glance!.one)}</h3>
+                        <h3 className="type-label text-muted-foreground">{r.head(item.glance!.part, item.glance!.one)}</h3>
                       </div>
                       <div className={`flex flex-col gap-2 ${r.id === "odd" ? "text-[14.5px] text-muted-foreground" : "text-[15px]"} leading-[1.45]`}>
                         {rules.map((x, i) => (

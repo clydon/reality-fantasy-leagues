@@ -547,7 +547,7 @@ export function NightPlate({ s, settled, seasonId, lockable = true }: { s: Strip
         <div className="flex min-h-[60px] items-stretch">
           <StripTag s={s} />
           <span className="flex min-w-0 flex-1 flex-col justify-center gap-1 py-2 pl-5 pr-2">
-            <b className="type-caption text-[19px] leading-none tracking-[0.01em]">Before you watch</b>
+            <b className="type-head">Before you watch</b>
             <small className={`text-[13px] leading-tight ${muted}`}>{unset.length ? `${unset.length} to set` : groups.length && groups.every((g) => g.locked) ? "Locked" : "All set"}</small>
           </span>
           {/* "I made my picks, I'm about to watch" (the user): the honour system as one deliberate tap, where the moves are. */}

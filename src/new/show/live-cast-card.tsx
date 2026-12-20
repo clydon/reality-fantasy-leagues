@@ -305,7 +305,7 @@ export function CastCard({
             ))}
             {out.length > 0 && (
               <div data-cast-group="out" className="mt-3">
-                <h3 className="type-caption mb-1.5 flex items-center gap-2 py-1 text-[14px] tracking-[0.06em] text-muted-foreground">
+                <h3 className="type-label mb-1.5 flex items-center gap-2 py-1 text-muted-foreground">
                   <i aria-hidden className="size-2.5 rounded-[2px] bg-muted-foreground" />
                   OUT
                 </h3>

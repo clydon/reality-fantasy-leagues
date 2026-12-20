@@ -453,7 +453,7 @@ function CountsSheet({ seasonId, couchId, ours, onClose, done }: { seasonId: str
       <div data-counts-sheet>
         {groups.map((g) => (
           <div key={g.group} className="mb-2">
-            <p className="type-caption border-b border-border pb-1.5 pt-2 text-[13px] tracking-[0.04em] text-muted-foreground">{g.group}</p>
+            <p className="type-label border-b border-border pb-1.5 pt-2 text-muted-foreground">{g.group}</p>
             {g.items.map((m) => {
               const counts = !off.has(m.id);
               return (
@@ -499,7 +499,7 @@ function AddMomentSheet({ seasonId, couchId, onClose, done }: { seasonId: string
     <Sheet open onOpenChange={(o) => !o && onClose()} title="Add a moment" subtitle="Something anyone watching could see happen">
       <div data-add-sheet>
         <label className="flex flex-col gap-1.5">
-          <span className="type-caption text-[13px] tracking-[0.04em] text-muted-foreground">What happens?</span>
+          <span className="type-label text-muted-foreground">What happens?</span>
           <input
             data-moment-label
             value={label}
@@ -508,7 +508,7 @@ function AddMomentSheet({ seasonId, couchId, onClose, done }: { seasonId: string
             className="h-12 rounded-[3px] bg-background px-3 text-base outline-1 -outline-offset-1 outline-input"
           />
         </label>
-        <p className="type-caption mb-1.5 mt-4 text-[13px] tracking-[0.04em] text-muted-foreground">Counted</p>
+        <p className="type-label mb-1.5 mt-4 text-muted-foreground">Counted</p>
         <div className="grid grid-cols-2 gap-2">
           {(
             [
@@ -583,7 +583,7 @@ function GamePoints({ g, seasonId, couchId, canChange, done }: { g: GameRules; s
         <>
           {g.points.map((grp) => (
             <div key={grp.id} className="mb-4">
-              <span className="type-caption block border-b border-border pb-1.5 text-[14px] tracking-[0.04em] text-muted-foreground">{grp.label}</span>
+              <span className="type-label block border-b border-border pb-1.5 text-muted-foreground">{grp.label}</span>
               {grp.items
                 .filter((i) => i.points !== undefined)
                 .map((i) => {
