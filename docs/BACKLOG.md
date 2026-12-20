@@ -2348,6 +2348,38 @@ in BACKLOG 569's long checks and left alone: nothing in that step touches answer
 (blind.js's E1d check: a kind it answers, Spec.botAnswers). Whether trivia is a kind bots answer (bots.ts runBots), or the check
 expects what bots don't do. Who takes it: the bots/E1 work. [S · bots]
 
+**577. The game-type plan's lane 2 (lineups and head to head): what part 1 left** (the redesign lane, session 26, 2026-12-20;
+docs/PLAN-game-types.md; the round docs/design-round/l2-intent.md, -pfd.md, -shape.md; decisions.md "Lane 2, part 1"; the before
+frames .ui-atlas/stories/game-types/l2-before/mid-alex/, the part's frames l2-wip/mid-alex/). **Built in part 1** (db54d43f,
+b8635515): the race over Standings' rows (RaceChart with a `floor` for a bank; a row's swatch; a row lighting its line, its face opening
+you and them, "You and Riley" under a lit row; no bar from 0; head to head's race in wins), everyone's bench on Scores and "Left on the
+bench" on Standings (each episode the best lineup differed), a player's scoring split by its sign in the game (src/lib/game/
+player-scoring.ts: the lineup row's "7.5 points · Ep 5 +4 −1" and its signed chart, `ScoreSpark`, for every spark; the person's sheet's
+For, No points and Against with the season's sums; against in Ember, never red), the plate in the lead's grammar ("Tied 2nd · 1 point
+behind Jordan"; "5th · you sit out Ep 6 · 0 wins, 2 losses, 2 ties"), "points" for "pts" in the goal words, the captain's "×2" tag
+and "Captain" in its line (no white block), head to head's schedule (MatchupLogic.view `schedule`, read only) and Matchup ("Riley won by
+2" in the ink, both benches, "You and Riley", the other games' "and" and records in words, Your schedule with the playoffs and the
+bracket), W4 Rivals in game-types-world.js (every state but the draft), shots' `tabs-W*` and `cast-W*`. Left, in this order:
+(a) **head to head on the glance views:** the chip ("Up 3", "Won", "Lost"), the watch along's row naming the opponent while it plays
+("Riley · up 3": BACKLOG 572.2; the games read carries no matchup), Tonight's card and the Games row in the one grammar ("3rd · Riley
+next"), W or L and "You lost to Riley by 2" on the reveal's game slide; the playoffs' plate ("Semifinal · Jordan next", "Out of the
+playoffs"); (b) **the reveal's Your season slide** with the race (576 (m): the first points game's RaceChart at the slide's width)
+and the reveal's line stepping; (c) **waivers' three questions** (l2-shape.md §E: the window on the episode timeline with "Open until
+Tue 8:00 PM", "Carter went home: pick a replacement · 1 to replace · 2 claims left", taken players greyed with the owner's face or
+shared faces stacked; the words: "You may swap 1 player for anyone free", "You're 1st in line of 4", "2 points each time one of yours
+outlasts a vote", "close" for the deadline and "run" for the process); (d) **the finale** (576 (i), (k)): "Finale · you win if Jenna
+wins" at a glance and the finale push, and the witness world writing real notices so the bell's lines get frames; (e) **the marks:**
+double points said once on the episode and "+9 (×2)" in the why, a slot's tribe colour, "Only you have Jenna"; (f) **W15 and W20
+pairwise** (weeks won's crowns, couch teams' totals with faces, objectives' ticks, a race's finish on the graph; tribe slots and a
+captain); (g) the after frames on every state as alex, casey and sam for W1 and W4 (`game-types-shots.js --label=after ...
+--views=...,tabs-W1,tabs-W4,cast-W1`), the catalog's letters and FRAMES from them, `node scripts/game-types-grid.js check`, `md`,
+`html`, the grid republished at its URL; (h) the check (Impeccable critique, PFD evaluate, a cold read) and one batch; lane 2's story
+at 390 with real pictures (story-build.py; .ui-atlas/stories/lane1-story.json is a model): before l2-before/, after the frames of (g).
+Noticed in part 1 and left: the race swatch reads as a dash before a name at 14 px (the sports lane's canonical part: judge it in the
+check, change it in race-chart.tsx only); `rec()` drops a zero tie ("2–0") where Standings' column head says "Won · lost · tied"; the
+season grid's "PLAYOFFS" rule is dashed (no-dashed-styling: kept unless the user asks); a bank's race on Standings is untested on a
+real bank game. [L · redesign]
+
 **576. ✅ Done 2026-12-20 (lane 1, parts 1 to 7; what was left moved to L2, L3, Home's 573 and the sports lane: see part 7). The game-type plan's lane 1: what part 1 left** (the redesign lane, session 19, 2026-12-19; docs/PLAN-game-types.md; the round
 docs/design-round/l1-views-intent.md, -pfd.md, -shape.md; the before frames .ui-atlas/stories/game-types/before/<state>-<who>/, all six
 states and the held end, as alex, casey and sam). Built in part 1: the composer (src/lib/game/modules.ts: 48 modules at four sizes,

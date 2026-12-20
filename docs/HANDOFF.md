@@ -609,7 +609,17 @@ me" and the reveal screen): 5 fail before (its loading frame among them), all pa
   decisions.md "Lane 1, part 7". check-moves-run (now `--frames=<dir>` for a story) and check-reveal-wait (pace, airing, steps) pass,
   the unit files pass, the walker's g and h pass; route l's 13 and 14 aren't a regression (the sports live view opens on Watch from;
   to the sports lane). No long checks: nothing scores differently (screens, words and a read's `over`).
-  **First, next session: L2, lineups and head to head** (docs/PLAN-game-types.md's seed, plus the user's player-scoring module and the
+  **Session 26, 2026-12-20: lane 2, part 1** (db54d43f, b8635515 and the hand-off; BACKLOG 577 says what's left). The round
+  (design-round/l2-intent.md, -pfd.md, -shape.md); the race over Standings' rows (RaceChart, canonical, gains `floor` for a bank; a
+  row's swatch lights its line; no bar from 0; head to head's race in wins); everyone's bench on Scores and Left on the bench on
+  Standings; a player's scoring split by its sign in the game (src/lib/game/player-scoring.ts, tests/player-scoring.test.js; the lineup
+  row's "+4 −1" and its signed chart, `ScoreSpark`, now every spark; the person's sheet's For, No points and Against; Ember, never red);
+  the plate in the lead's grammar ("points", "behind"); the captain's "×2" tag; head to head's schedule (MatchupLogic.view `schedule`)
+  and Matchup in words. W4 Rivals in game-types-world.js; game-types-shots.js gains `tabs-W*` and `cast-W*`. decisions.md "Lane 2, part
+  1". tsc, the unit files (93), check-h2h.js and the walker's g and h (see the hand-off) pass. No long checks: nothing scores
+  differently (screens, words and a read-only schedule on the engine's view).
+  **First, next session: L2, part 2** (BACKLOG 577 (a) to (h); the session loop's hand-off carries the whole prompt).
+  **Before that (done): L2, lineups and head to head** (docs/PLAN-game-types.md's seed, plus the user's player-scoring module and the
   waiver pages' three questions: the session loop's hand-off carries the whole prompt).
   **The order from here:** the plan's lanes L1 to L6 (they take piece 6's rest, 5a and 5b's person sheet); then 5c-5e; then the small
   homogeneity pass on Start a game; the sports season lineup is lane 6's.

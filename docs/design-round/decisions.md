@@ -3233,3 +3233,37 @@ the user's to overturn on the story (https://claude.ai/artifact/JUJNoyx3K1xhMgYu
    watch-from.tsx. The walker's step goes to the sports lane.
 9. **Kept and named for the user:** the upright headline beside the italic title; Tonight's names out of caps; the watch along's A
    or B (the story's section 3: we lean A).
+
+## 2026-12-20 · Lane 2, part 1: the race over Standings, everyone's bench, a player's scoring split, head to head's schedule
+
+Lane 2's first part (BACKLOG 577): the design round (l2-intent.md, l2-pfd.md, l2-shape.md) and four of its sets, built and looked at
+on W1 Lineup League and W4 Rivals (head to head, five with a computer player) at 390 as alex. Decided in the session loop, the user's
+to overturn on lane 2's story:
+
+1. **The bar goes where the race leads** (overturns the plan's "the bars stay under the graph as now"). PFD's R3 and R4: a bar from 0
+   made 22 and 21 the same length and was louder than the line; the graph says the gap and the plate says it in words. Each row keeps
+   its total and its week ("+1 Ep 5 · ▲1") and gains its line's swatch (`RaceSwatch`). Without the race (one episode seen) the bar
+   stays. Rejected: a bar from the lowest total (a cut axis, misread as shares).
+2. **A row lights its line; its face opens you and them.** The user's own words (2026-12-20): a standings row, or a line's label,
+   lights that person's line. So the row's tap lights (aria-pressed), the 34 px face (a 44 px target) opens the sheet, and a lit row
+   shows "You and Riley ›". Rejected: the row opening the sheet as before (the sheet would cover the line it lit).
+3. **The plate is the lead's line:** "Tied 2nd · 1 point behind Jordan" (the total is Standings' and the race's: with it the plate
+   wrapped at 390); head to head "5th · Riley next · 0 wins, 2 losses, 2 ties" (a bye: "you sit out Ep 6"). "points" for "pts" and
+   "behind" for "to catch" in the goal words everywhere they come from (glance.ts).
+4. **Everyone's bench on Scores** under each row ("Danny +0.5 on the bench", the most first, three then "+1 more"), only when the
+   bench scored; **Left on the bench** on Standings: a row a person, "Could have had 6 more", opening each episode the best differed
+   ("Ep 4 · Ori +2 sat for Cristian 0"). The best lineup is the top N by points of who started and who sat; slots and a captain aside.
+5. **A player's scoring splits by its points in this game**, never by the moment's name (player-scoring.ts on castWeeks): the lineup
+   row "7.5 points · Ep 5 +4 −1" ("nothing in Ep 5" for a 0, never "Ep 5 0"), every spark a signed chart (for above a hairline, against
+   below, 0 a dot, one scale for every row so rows compare), the person's sheet's For, No points and Against under the season's sums.
+   **Against is Ember (chart-1), never red:** the Red Is For Leaving Rule (losing points isn't leaving); the catalog's "red minus" goes.
+6. **The captain is a "×2" quiet tag on the face's corner and "Captain" in the row's line** (no white "CAPT" block: BACKLOG 575.3).
+7. **Head to head's schedule** is the engine's (MatchupLogic.view gains `schedule`, read only, from the viewer's copy; check-h2h.js
+   passes): Matchup lists every week (the opponent's face, "Won by 3", "Tied", "Lost by 2", "Next" lifted, "You sit out"), then the
+   playoffs' rounds and the bracket as it's played. The result is said in the ink ("Riley won by 2"), both benches sit under their
+   sides, "You and Riley" replaces "you vs Riley", the other games read "Riley and Ada" with their records in words.
+8. **A bank's race starts at its bank** (RaceChart gains `floor`, its number written on the floor's line): the canonical component
+   changed in place for both sides, never a twin.
+9. **Left for part 2** (BACKLOG 577 (a) to (h)): head to head on the glance views and the reveal, the reveal's Your season race, the
+   waivers' three questions, the finale's lines and the bell's frames, the marks, W15 and W20, the after frames and the catalog's
+   letters (they change only with frames: this part's are work in progress), the check and its batch, lane 2's story.

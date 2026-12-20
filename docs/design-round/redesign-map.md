@@ -204,6 +204,9 @@ need a small pass on that to make sure the look is homogeneous."):
    and its batch; decisions.md "Lane 1, part 6"; the type story https://claude.ai/artifact/VsPtMTYPYukrk2fG4nHwBR); part 7 (0296f8b0
    to its hand-off: the leftovers in reach, the after frames on every state, the catalog's letters, the grid republished, lane 1's
    story https://claude.ai/artifact/JUJNoyx3K1xhMgYucjnSLF; decisions.md "Lane 1, part 7"). **Lane 1 is done**; L2 is next.
+   **Lane 2 (lineups and head to head), part 1** (db54d43f, b8635515; decisions.md "Lane 2, part 1"; BACKLOG 577): the round
+   (l2-intent, -pfd, -shape), the race over Standings' rows, everyone's bench and Left on the bench, a player's scoring split by sign,
+   the plate in the lead's grammar, head to head's schedule and Matchup. Part 2 takes 577 (a) to (h).
 7. **The census's 5b to 5e**: a person's sheet, Tonight's second screen, the couch's All games (folded into Home by then: what's left
    of it), getting a show ready; then the repaints batch (white chosen toggles, kind names, legends).
 8. **Start a game: a small homogeneity pass**, so its look matches Prime Time; the create-a-game process was just refactored, so its
