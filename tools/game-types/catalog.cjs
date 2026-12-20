@@ -98,7 +98,7 @@ const MODULES = [
     grandma: '"You\'re playing Riley this week, and you\'re winning."',
     lover: 'Points for and against, the schedule ahead, the playoff picture, each slot\'s duel.',
     s: V('M-PPPP', 'M-PPP-', 'M-MMM-', 'M-PMM-', 'M-PPPP', 'M-PMM-', 'M-MMM-', '--MMM-'),
-    notes: ['Built: this week\'s opponent, W–L, the Matchup tab (league-page.tsx:869, 1738). Missing: the season schedule, a bracket, the watch along\'s opponent line (BACKLOG 572.2), W/L in the reveal.'],
+    notes: ['Lane 6 part 16 (S3): the bell\'s week result witnessed on the taped season (sports-push-check.js --run=nfl-couch-own): held "Week 17\'s result is ready", shown "Week 17 · You won the championship" over "Fantasy football · beat Forgetter · 156.6 to 116.3"; a playoff round "playoffs round 1", never the seed\'s place (results\' h2h.final). Own pace: a seat behind the week is never told it (BACKLOG 590\'s part 16 note).', 'Built: this week\'s opponent, W–L, the Matchup tab (league-page.tsx:869, 1738). Missing: the season schedule, a bracket, the watch along\'s opponent line (BACKLOG 572.2), W/L in the reveal.'],
   },
   {
     id: 'categories', group: 'lead', name: 'Categories and roto',

@@ -97,6 +97,8 @@ export interface WeekGame {
   bye: boolean;
   /** A playoff round's number (1 the first), null in the regular season. */
   round: number | null;
+  /** The playoffs' last round: the championship (lane 6 part 16: the page's "The championship"). */
+  final?: boolean;
   result: "win" | "loss" | "tie" | null;
   points: number | null;
   theirs: number | null;
@@ -303,6 +305,7 @@ function partOf(h: { state: LeagueState }, g: GameView, table: GameView["table"]
           median: last.stand === "median",
           bye: last.stand === "bye",
           round: last.round,
+          final: last.round != null && !!g.matchups?.playoffs && last.round >= g.matchups.playoffs.rounds,
           result: last.result,
           points: last.points,
           theirs: last.against,

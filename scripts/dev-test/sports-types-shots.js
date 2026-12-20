@@ -104,7 +104,8 @@ const STEPS = {
   // Home's sports rows alone (lane 6 part 2): the section scrolled into view; the frame is the phone's view around it.
   "home-sports": { go: async (p) => (await goto(p, "/home"), (await p.locator("[data-your-sport-games]").count()) ? p.locator("[data-your-sport-games]").first().scrollIntoViewIfNeeded().then(() => settle(p, 600)) : "none") },
   games: { go: async (p) => (await goto(p, "/home"), (await tap(p.locator("[data-top-start]").first())) ? settle(p, 2500) : "none") },
-  bell: { go: async (p) => (await goto(p, "/home"), (await tap(p.locator("[data-bell]").first())) ? settle(p, 1500) : "none") },
+  // The bell's list once it's read (its subtitle "…" while the list loads: a cold route takes seconds).
+  bell: { go: async (p) => (await goto(p, "/home"), (await tap(p.locator("[data-bell]").first())) ? p.waitForFunction(() => !/Notifications\s*…/i.test(document.body.innerText), null, { timeout: 20000 }).catch(() => {}).then(() => settle(p, 1200)) : "none") },
   league: { whole: true, go: (p) => goto(p, `/league/${LEAGUE}/games`) },
   schedule: { whole: true, go: (p) => goto(p, `/league/${LEAGUE}/schedule`) },
   "page-S1": { whole: true, go: (p) => (page("week") ? goto(p, page("week")) : "none") },

@@ -19,6 +19,10 @@
 // A season-long game's week (lane 6 part 15, S3 and S4: the latest week whose games all went final in the window, game-pushes.ts
 // tellWeek): S4 on sports-cats-world.js's world, `--world=.ui-atlas/sports-cats/world.json --games=h2h,roto` (its finals are kept when
 // it's brought up, so the job's clock is now); S3 on the redesign world's season league, `--season` there and `--games=season`.
+// S3 witnessed on a taped season (lane 6 part 16: the redesign world's season league never drafts, so no week scores there):
+// --run=<an E3 run> (.ui-atlas/e2e/play/<run>/run.json; its sports league as `season`, its seats' usernames as people), read through the
+// tape (SPORTS_TAPE_URL, http://127.0.0.1:3139 unless set: sports-tape.js status shows its moment), e.g.
+//   node scripts/dev-test/sports-push-check.js --run=nfl-couch-own --games=season [--send]
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the rest of the test bank */
 require("dotenv").config({ path: ".env.local", quiet: true });
 const fs = require("fs");
@@ -26,7 +30,15 @@ const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@db": path.join(__dirname, "..", "..", "db"), "@": path.join(__dirname, "..", "..", "src") } });
 
 const arg = (k, d) => (process.argv.find((a) => a.startsWith(`--${k}=`)) || "").split("=").slice(1).join("=") || d;
-const WORLD = JSON.parse(fs.readFileSync(arg("world", ".ui-atlas/redesign-map/world.json"), "utf8"));
+const RUN = arg("run", "");
+if (RUN) process.env.SPORTS_TAPE_URL ||= "http://127.0.0.1:3139";
+const WORLD = RUN ? runWorld(RUN) : JSON.parse(fs.readFileSync(arg("world", ".ui-atlas/redesign-map/world.json"), "utf8"));
+/** An E3 run as a world: its sports league as the game `season`, its seats by label (no stand-in header: the tape answers). */
+function runWorld(run) {
+  const r = JSON.parse(fs.readFileSync(path.join(".ui-atlas/e2e/play", run, "run.json"), "utf8"));
+  const leagueId = JSON.stringify(r).match(/"leagueId":\s*"([^"]+)"/)?.[1];
+  return { games: { season: { leagueId } }, people: Object.fromEntries((r.seats ?? []).map((s) => [s.label, s.username])), password: "zt-pass-12345", headers: {} };
+}
 const PICKS = process.argv.includes("--picks");
 const KEYS = arg("games", PICKS ? "callCG,week" : "callBK,callLast,callEJ,week").split(",");
 

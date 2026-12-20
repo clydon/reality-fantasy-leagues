@@ -138,7 +138,7 @@ export interface WeekPushIn {
   name: string;
   over: boolean;
   /** Head to head by points: your week (whom, each side's points, how it went). */
-  h2h?: { against: string | null; median: boolean; round: number | null; result: "win" | "loss" | "tie" | null; points: number | null; theirs: number | null } | null;
+  h2h?: { against: string | null; median: boolean; round: number | null; final?: boolean; result: "win" | "loss" | "tie" | null; points: number | null; theirs: number | null } | null;
   /** Head to head by categories: your week's count, of how many. */
   cats?: { against: string | null; median: boolean; won: number; lost: number; n: number } | null;
   /** Your place after it (null: alone, or nothing scored), and whether you share it. */
@@ -177,7 +177,12 @@ export function weekResultPush(x: WeekPushIn): { result: PushLine; held: PushLin
     const h = x.h2h;
     if (!h.result || h.points == null) return null;
     const score = h.theirs != null ? `${pts(h.points)} to ${pts(h.theirs)}` : `${pts(h.points)} points`;
-    return { result: { title: `${x.week} · ${verdict(h.result, h)}`, body: body(h.round != null ? "playoffs" : null, score, place) }, held };
+    // The playoffs, as the page names them (lane 6 part 16: Week 17's "playoffs · you're 1st" where the page said "The championship ·
+    // You won it"): the championship's result is the title, a round's number in the body, and never the place (a seed, not a result).
+    const them = h.against?.split(" ")[0] ?? null;
+    if (h.final && h.result !== "tie")
+      return { result: { title: `${x.week} · You ${h.result === "win" ? "won" : "lost"} the championship`, body: body(them ? `${h.result === "win" ? "beat" : "lost to"} ${them}` : null, score) }, held };
+    return { result: { title: `${x.week} · ${verdict(h.result, h)}`, body: h.round != null ? body(`playoffs round ${h.round}`, score) : body(score, place) }, held };
   }
   // Roto (no matchup): the place is the verdict ("Week 4 · You're 3rd" over "Couch Cup · 4 roto points behind Cy").
   if (!x.standing) return null;

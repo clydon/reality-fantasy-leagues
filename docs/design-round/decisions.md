@@ -3428,3 +3428,15 @@ From [l1-views-shape.md](l1-views-shape.md) §3 to §6; decided in the session l
   "Locks at kickoff, Wed 1:00 PM"; a finished game's board first with "Final · Bills 27, Chiefs 24" under its lead.
 - Results carry `h2h` (a season game's latest week by points) and a squares board (digits, holders, pays settled); cards format 10.
 - Left: BACKLOG 590's part 15 note. Rests on: the four round docs; the story https://claude.ai/artifact/WSVMHJdPNDjKg9nTfwv72s.
+
+## 2026-12-20 · Lane 6 (sports), part 16: S3's week push witnessed, the championship named
+- Decided by: the taped season's Week 17 (sports-push-check.js --run=nfl-couch-own, sports-types-shots.js --views=bell for Tinkerer
+  and Forgetter, held and shown) against the page one tap down; the words through Impeccable clarify. No story: one bell line changed.
+- A season game's week in the playoffs says its round as the page does: the championship is the title ("Week 17 · You won the
+  championship" over "Fantasy football · beat Forgetter · 156.6 to 116.3"; "You lost the championship" over "lost to Tinkerer"),
+  an earlier round "playoffs round 1" in the body, and never the place (a seed beside a playoff result read as the result). Results'
+  `h2h.final`; cards format 11.
+- The main session's rule 2 (sports lineups lock at kickoff for everyone; own pace and the shield only hide results) is mapped, not
+  built: an engine change (the viewer copy keeps a sports week's locks), first in the next part. BACKLOG 590's part 16 note.
+- Left: BACKLOG 590's part 16 note (rule 2, the type pass, a mid-game Squares pay for a player hiding scores, a seat behind told its
+  week, the leftovers, S6 to S9).

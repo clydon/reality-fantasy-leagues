@@ -97,7 +97,10 @@ test("a season-long game's week (lane 6 part 15): by categories, by points, roto
   const h2h = (more) => weekResultPush({ ...base, h2h: { against: "Cy", median: false, round: null, result: "win", points: 112.4, theirs: 98.2, ...more } });
   assert.deepEqual(h2h({}).result, { title: "Week 4 · You beat Cy", body: "Couch Cup · 112.4 to 98.2 · you're 2nd" });
   assert.equal(h2h({ result: "loss", points: 98, theirs: 112 }).result.body, "Couch Cup · 98 to 112 · you're 2nd", "whole points whole");
-  assert.equal(h2h({ round: 1 }).result.body, "Couch Cup · playoffs · 112.4 to 98.2 · you're 2nd");
+  // The playoffs as the page names them (lane 6 part 16): a round's number, never the seed's place; the championship's result the title.
+  assert.equal(h2h({ round: 1 }).result.body, "Couch Cup · playoffs round 1 · 112.4 to 98.2");
+  assert.deepEqual(h2h({ round: 2, final: true }).result, { title: "Week 4 · You won the championship", body: "Couch Cup · beat Cy · 112.4 to 98.2" });
+  assert.deepEqual(h2h({ round: 2, final: true, result: "loss", points: 98.2, theirs: 112.4 }).result, { title: "Week 4 · You lost the championship", body: "Couch Cup · lost to Cy · 98.2 to 112.4" });
   assert.equal(h2h({ result: null }), null, "a week not scored (or a bye) says nothing");
   assert.equal(weekResultPush({ ...base, tied: true, h2h: { against: "Cy", median: false, round: null, result: "tie", points: 100, theirs: 100 } }).result.body, "Couch Cup · 100 to 100 · you're tied 2nd");
   assert.deepEqual(weekResultPush({ ...base, standing: "3rd · 4 roto points behind Cy" }).result, { title: "Week 4 · You're 3rd", body: "Couch Cup · 4 roto points behind Cy" });

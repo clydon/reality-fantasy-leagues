@@ -39,6 +39,9 @@
 //        nothing of the week begun and alex 3 picks short; `over` every game of the week final (home sides win; Jordan wins the
 //        Pick'em alone, alex 2nd); `tied` alex and Jordan level for 1st; `archived` `over` with the Pick'em and Bills at Chiefs'
 //        Call it archived by alex. Pass --shown for the results' words (held otherwise, the default)
+//        [--quarter=2|3|4]   (lane 6 part 16: a Squares pay while a game's on) Eagles at Jets in that quarter, its play log through
+//        the quarters before (Eagles 7, Jets 3 at the 1st's end; Jets 10-7 at the half; 17-14 after the 3rd), so each quarter's end
+//        is read as a real game's is: sports-push-check.js --pays --games=squaresEJ tells the pay to a winner who sees the score
 //        leaves the stand-in ESPN running until Ctrl+C (the browser's requests carry its x-gys-sports header: the file says it)
 //   node scripts/dev-test/redesign-map-world.js down      the sports world's rows and the Below Deck follows (new-fixture's couch
 //        stays: `node scripts/dev-test/new-fixture.js down` takes it)
@@ -280,7 +283,17 @@ async function up(pool, o = {}) {
     ...(phase === "today" ? [[BK, [24, 27], 4 * HR], [CB, [23, 20], 3.5 * HR]] : []),
     ...(ended ? byKickoff.map((g) => { const i = open.indexOf(g); return [g.id, SCORES[i % SCORES.length], AGO[byKickoff.indexOf(g) % AGO.length]]; }) : []),
   ]);
-  if (phase === "today") await w.kickoff(EJ, 40);
+  if (phase === "today") await w.kickoff(EJ, o.quarter ? 40 + (o.quarter - 1) * 35 : 40);
+  if (phase === "today" && o.quarter > 1) {
+    // Eagles at Jets in its o.quarter'th quarter (Jets at home first, as the stand-in's score is): its scoring plays so far.
+    const ej = w.espn.events.find((x) => x.id === EJ);
+    const kick = Date.parse(ej.at);
+    const plays = [[1, E, "Passing Touchdown", 0, 7], [1, J, "Field Goal Good", 3, 7], [2, J, "Rushing Touchdown", 10, 7], [3, E, "Passing Touchdown", 10, 14], [3, J, "Passing Touchdown", 17, 14], [4, E, "Field Goal Good", 17, 17]].filter(([q]) => q <= o.quarter);
+    const last = plays[plays.length - 1];
+    ej.drives = plays.map(([q, team, type, home, away], i) => ({ id: `${EJ}d${i}`, team: { id: team }, plays: [{ id: `${EJ}p${i}`, text: type, type: { text: type }, period: { number: q }, homeScore: home, awayScore: away, wallclock: new Date(kick + ((q - 1) * 35 + 8 + i * 3) * 60_000).toISOString(), scoringPlay: true, start: { team: { id: team } } }] }));
+    Object.assign(ej, { score: [last[3], last[4]], clock: { period: o.quarter, display: "8:40", detail: `8:40 - ${["", "1st", "2nd", "3rd", "4th"][o.quarter]}` } });
+    await pool.query("DELETE FROM sports_cache WHERE key LIKE 'zt-standin:%'");
+  }
   // The week's episode airs at its first game (as the hourly job keeps a slate's week): playFinals moves a lone game's episode only,
   // so a week played to its end otherwise kept its first kickoff to come, and the couch's lists still offered it to join.
   await pool.query(
@@ -475,7 +488,7 @@ if (require.main === module) {
       await pool.end();
       return;
     }
-    const w = await up(pool, { season: args.includes("--season"), squares: args.includes("--squares"), shown: arg("shown", "").split(",").filter(Boolean), phase: arg("phase", "today") });
+    const w = await up(pool, { season: args.includes("--season"), squares: args.includes("--squares"), shown: arg("shown", "").split(",").filter(Boolean), phase: arg("phase", "today"), quarter: Number(arg("quarter", 0)) || 0 });
     const out = arg("out", path.join(".ui-atlas", "redesign-map", "world.json"));
     fs.mkdirSync(path.dirname(out), { recursive: true });
     const info = {
