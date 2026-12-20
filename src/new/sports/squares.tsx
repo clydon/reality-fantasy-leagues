@@ -25,24 +25,26 @@ const first = (name: string) => name.split(/\s+/)[0] ?? name;
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 /** A pay's tag ("Q1", "Half", "Q3", "Final") and its words ("the 1st quarter", "the half", "the final"), the sport's own period. */
-function payNames(league: string): (at: SquaresPay["at"]) => { tag: string; words: string } {
+function payNames(league: string): (at: SquaresPay["at"]) => { tag: string; words: string; when: string } {
   const p = (sportOf(league) as unknown as { periods?: { word?: string; regulation?: number } } | null)?.periods;
   const word = p?.word ?? "period";
   const reg = p?.regulation ?? 4;
   const nth = (n: number) => `${n}${n % 10 === 1 && n !== 11 ? "st" : n % 10 === 2 && n !== 12 ? "nd" : n % 10 === 3 && n !== 13 ? "rd" : "th"}`;
   return (at) => {
-    if (at === "final") return { tag: "Final", words: "the final" };
-    if (at === "half" || (reg % 2 === 0 && at === reg / 2 && reg > 2)) return { tag: "Half", words: "the half" };
-    return { tag: `${word[0].toUpperCase()}${at}`, words: `the ${nth(at)} ${word}` };
+    if (at === "final") return { tag: "Final", words: "the final", when: "the final" };
+    if (at === "half" || (reg % 2 === 0 && at === reg / 2 && reg > 2)) return { tag: "Half", words: "the half", when: "halftime" };
+    return { tag: `${word[0].toUpperCase()}${at}`, words: `the ${nth(at)} ${word}`, when: `the end of the ${nth(at)} ${word}` };
   };
 }
 
 /** Each seat's short name on the board: its first letter, two where two seats share one. */
 function seatsOf(g: GameView): Map<string, Seat> {
-  const rows = g.table.map((r) => ({ id: r.playerId, name: r.you ? "You" : first(r.name), you: r.you, points: r.total }));
+  // Your own squares carry your initial too (the white rule says they're yours); "You" is the name beside it.
+  const rows = g.table.map((r) => ({ id: r.playerId, real: first(r.name), name: r.you ? "You" : first(r.name), you: r.you, points: r.total }));
+  const key = (r: { real: string }) => r.real[0]?.toUpperCase() ?? "?";
   const firsts = new Map<string, number>();
-  for (const r of rows) firsts.set(r.name[0]?.toUpperCase() ?? "?", (firsts.get(r.name[0]?.toUpperCase() ?? "?") ?? 0) + 1);
-  return new Map(rows.map((r) => [r.id, { ...r, short: (firsts.get(r.name[0]?.toUpperCase() ?? "?") ?? 0) > 1 ? r.name.slice(0, 2) : r.name[0]?.toUpperCase() ?? "?" }]));
+  for (const r of rows) firsts.set(key(r), (firsts.get(key(r)) ?? 0) + 1);
+  return new Map(rows.map(({ real, ...r }) => [r.id, { ...r, short: (firsts.get(key({ real })) ?? 0) > 1 ? real.slice(0, 2) : key({ real }) }]));
 }
 
 export function SquaresBoard({ g, seasonId, league }: { g: GameView; seasonId: string; league: string }) {
@@ -98,34 +100,39 @@ function Board({ g, v, seasonId, league, ev }: { g: GameView; v: View; seasonId:
   const over = game?.status === "post" && !held;
   const kick = at ? `${dayOf(at)} ${clockOf(at)}` : null;
   const whose = (seat: string | null) => (!seat ? "an open square" : seat === me ? "your square" : `${seats.get(seat)?.name ?? "someone"}'s square`);
-  const digits = (s: [number, number] | null) => (s ? `${s[0] % 10}–${s[1] % 10}` : "");
+  // A pair of digits in the scoreboard's order, the away side first (across the top), then the home side (down the side).
+  const digits = (s: [number, number] | null) => (s ? `${s[1] % 10}–${s[0] % 10}` : "");
 
   // The lead: the one sentence that answers the state; the line under it, when.
   let lead: string;
   let when: string | null;
+  const next = nextPay ? `a square wins at ${names(nextPay.at).when}` : null;
+  const leader = [...seats.values()].sort((a, b) => b.points - a.points)[0];
   if (v.open) {
     lead = picked.size ? `You have ${plural(picked.size, "square")}` : "Take your squares";
-    when = kick ? `Locks at kickoff · ${kick}` : "Locks at kickoff";
+    when = "Locks at kickoff";
   } else if (held) {
     lead = mine.size ? `Your ${plural(mine.size, "square")}` : "You have no squares";
-    when = "Score hidden · the pays show with it";
+    when = "The points show with the score";
   } else if (now) {
     lead = `On ${whose(now.seat)} · ${digits(now.score)}`;
-    when = nextPay ? `Live · pays at ${names(nextPay.at).words}` : "Live";
+    when = next ? `Live · ${next}` : "Live";
   } else if (mineWon.length) {
     const pts = mineWon.reduce((t, p) => t + p.points, 0);
-    lead = mineWon.length === 1 ? `You won ${names(mineWon[0].at).words} · ${plural(pts, "point")}` : `You won ${mineWon.length} pays · ${plural(pts, "point")}`;
-    when = over ? "Final" : nextPay ? `Next pay at ${names(nextPay.at).words}` : null;
+    lead = mineWon.length === 1 ? `You won ${names(mineWon[0].at).words} · ${plural(pts, "point")}` : `You won ${plural(pts, "point")} · ${mineWon.map((p) => names(p.at).tag).join(", ")}`;
+    when = over ? null : next ? `Next, ${next}` : null;
   } else if (settled.length) {
-    lead = over ? "No pays for you" : "No pays for you yet";
-    when = over ? "Final" : nextPay ? `Next pay at ${names(nextPay.at).words}` : null;
+    lead = over && leader && leader.points > 0 ? `${leader.name} won ${plural(leader.points, "point")} · none for you` : "No points for you yet";
+    when = over ? null : next ? `Next, ${next}` : null;
   } else {
     lead = mine.size ? `Your ${plural(mine.size, "square")}` : "You have no squares";
     when = v.digits ? `Digits drawn${kick && !game?.status?.match(/in|post/) ? ` · kickoff ${kick}` : ""}` : null;
   }
 
   const tap = (c: number) => {
-    if (!v.open || saving || others(c)) return;
+    const theirs = others(c);
+    if (theirs) return void toast.quiet(`${seats.get(theirs)?.name ?? "Someone"}'s square`);
+    if (!v.open || saving) return;
     const next = new Set(picked);
     if (next.has(c)) next.delete(c);
     else if (v.each != null && next.size >= v.each) return void toast.quiet(`Take ${v.each} at most`);
@@ -155,7 +162,7 @@ function Board({ g, v, seasonId, league, ev }: { g: GameView; v: View; seasonId:
 
   const people = [...seats.values()]
     .map((s) => ({ ...s, held: v.open && s.id === me ? picked.size : Object.values(v.holders).filter((h) => h === s.id).length }))
-    .sort((a, b) => (held ? 0 : b.points - a.points) || b.held - a.held);
+    .sort((a, b) => (v.open ? Number(b.you) - Number(a.you) : 0) || (held ? 0 : b.points - a.points) || b.held - a.held);
   const anyPaid = !held && settled.length > 0;
 
   return (
@@ -172,7 +179,7 @@ function Board({ g, v, seasonId, league, ev }: { g: GameView; v: View; seasonId:
       )}
 
       {/* The pays: the game in its beats, yours under the white rule. Held: hidden, as the score is. */}
-      {!v.open && v.digits && (
+      {v.pays.length > 0 && (
         <ol className="mt-3 grid gap-[3px]" style={{ gridTemplateColumns: `repeat(${Math.min(v.pays.length, 5)}, minmax(0, 1fr))` }} data-squares-pays>
           {v.pays.map((p, i) => {
             const nm = names(p.at);
@@ -184,24 +191,22 @@ function Board({ g, v, seasonId, league, ev }: { g: GameView; v: View; seasonId:
               <li
                 key={i}
                 data-pay={nm.tag}
-                aria-label={held ? `${nm.tag}: hidden` : paid ? `${nm.tag}: ${digits(p.score as [number, number])}, ${whose(p.seat)}, ${plural(p.points, "point")}` : nobody ? `${nm.tag}: nobody's square, ${plural(p.points, "point")} unpaid` : `${nm.tag}: ${plural(p.points, "point")}, still to come`}
-                className={`flex min-h-[64px] flex-col justify-between rounded-[4px] px-2 pb-1.5 pt-1 ${yours ? "border-t-2 border-foreground bg-foreground/[0.12]" : "border-t-2 border-transparent bg-secondary"}`}
+                aria-label={held ? `${nm.tag}: ${plural(p.points, "point")}, shown with the score` : paid ? `${nm.tag}: ${digits(p.score as [number, number])}, ${whose(p.seat)}, ${plural(p.points, "point")}` : nobody ? `${nm.tag}: nobody's square, ${plural(p.points, "point")} unpaid` : `${nm.tag}: ${plural(p.points, "point")}, still to come`}
+                className={`flex min-h-[64px] flex-col justify-between rounded-b-[4px] px-2 pb-1.5 pt-1 ${yours ? "border-t-2 border-foreground bg-foreground/[0.12]" : "border-t-2 border-transparent bg-secondary"}`}
               >
                 <span className="flex items-center justify-between gap-1">
                   <span className="type-caption text-[13px] tracking-wide text-muted-foreground">{nm.tag}</span>
                   {next && <i aria-hidden className="size-[6px] rounded-full bg-live" />}
                 </span>
-                {held ? (
-                  <Eye aria-hidden className="size-4 text-muted-foreground" />
-                ) : paid || nobody ? (
+                {paid || nobody ? (
                   <span className="flex items-baseline justify-between gap-1">
                     <b className="type-num text-[17px] leading-none">{p.score ? digits(p.score as [number, number]) : "–"}</b>
-                    <span className={`truncate text-[13px] ${paid ? "font-semibold text-good" : "text-muted-foreground"}`}>{paid ? `+${p.points}` : "0"}</span>
+                    {paid && <span className="truncate text-[13px] font-semibold text-good">{`+${p.points}`}</span>}
                   </span>
                 ) : (
                   <b className="type-num text-[17px] leading-none text-muted-foreground">–</b>
                 )}
-                <span className={`truncate text-[13px] leading-tight ${yours ? "font-semibold" : "text-muted-foreground"}`}>{held ? "Hidden" : paid ? (p.seat === me ? "You" : seats.get(p.seat ?? "")?.name ?? "") : nobody ? "No one" : `${plural(p.points, "pt")}`}</span>
+                <span className={`truncate text-[13px] leading-tight ${yours ? "font-semibold" : "text-muted-foreground"}`}>{paid ? (p.seat === me ? "You" : seats.get(p.seat ?? "")?.name ?? "") : nobody ? "Not won" : plural(p.points, "point")}</span>
               </li>
             );
           })}
@@ -212,29 +217,35 @@ function Board({ g, v, seasonId, league, ev }: { g: GameView; v: View; seasonId:
       {across && down && (
         <p className="mt-3 flex items-center gap-3 px-0.5 text-[13px] text-muted-foreground" data-squares-axes>
           <span className="inline-flex items-center gap-1.5">
-            <TeamMark abbr={down.abbr} color={down.color} size="xs" team={`team:${league}:${down.id}`} />
-            {down.short}
-            <ArrowDown aria-label="down the side" className="size-3.5" />
-          </span>
-          <span className="inline-flex items-center gap-1.5">
             <TeamMark abbr={across.abbr} color={across.color} size="xs" team={`team:${league}:${across.id}`} />
             {across.short}
             <ArrowRight aria-label="across the top" className="size-3.5" />
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <TeamMark abbr={down.abbr} color={down.color} size="xs" team={`team:${league}:${down.id}`} />
+            {down.short}
+            <ArrowDown aria-label="down the side" className="size-3.5" />
           </span>
         </p>
       )}
       {/* The grid: the second side's digits across the top, the first side's down the left. */}
       <div className="mt-2 grid gap-[2px]" style={{ gridTemplateColumns: `22px repeat(${v.grid}, minmax(0, 1fr))` }} data-squares-grid role="grid" aria-label={`The board: ${across?.short ?? "the away side"} across the top, ${down?.short ?? "the home side"} down the side`}>
         <div aria-hidden />
-        {Array.from({ length: v.grid }, (_, i) => (
-          <div key={`c${i}`} role="columnheader" className="type-num grid h-6 place-items-center text-[14px] text-muted-foreground" aria-label={`${across?.short ?? "Top"} ${v.digits ? v.digits.cols[i].join(" or ") : "not drawn yet"}`}>
-            {v.digits ? v.digits.cols[i].join("") : "?"}
+        {v.digits ? (
+          Array.from({ length: v.grid }, (_, i) => (
+            <div key={`c${i}`} role="columnheader" className="type-num grid h-6 place-items-center text-[14px] text-muted-foreground" aria-label={`${across?.short ?? "Top"} ${v.digits!.cols[i].join(" or ")}`}>
+              {v.digits!.cols[i].join("")}
+            </div>
+          ))
+        ) : (
+          <div role="columnheader" className="grid h-6 items-center text-[13px] text-muted-foreground" style={{ gridColumn: `span ${v.grid}` }}>
+            Digits drawn at kickoff
           </div>
-        ))}
+        )}
         {Array.from({ length: v.grid }, (_, r) => (
           <Row key={`r${r}`}>
             <div role="rowheader" className="type-num grid place-items-center text-[14px] text-muted-foreground" aria-label={`${down?.short ?? "Side"} ${v.digits ? v.digits.rows[r].join(" or ") : "not drawn yet"}`}>
-              {v.digits ? v.digits.rows[r].join("") : "?"}
+              {v.digits ? v.digits.rows[r].join("") : ""}
             </div>
             {Array.from({ length: v.grid }, (_, k) => {
               const c = r * v.grid + k;
@@ -250,15 +261,16 @@ function Board({ g, v, seasonId, league, ev }: { g: GameView; v: View; seasonId:
                   role="gridcell"
                   data-cell={c}
                   data-mine={yours || undefined}
-                  disabled={!v.open || !!theirs || saving}
+                  data-taken={theirs ? "" : undefined}
                   aria-selected={yours}
                   aria-label={`${v.digits ? `${down?.short ?? ""} ${v.digits.rows[r].join(" or ")}, ${across?.short ?? ""} ${v.digits.cols[k].join(" or ")}` : `Row ${r + 1}, column ${k + 1}`}: ${who}${tag ? (tag.paid ? `, won ${tag.tag}` : `, ${tag.tag}'s square, nobody's`) : ""}`}
                   onClick={() => tap(c)}
                   className={`relative grid aspect-square min-w-0 place-items-center rounded-[3px] text-[12px] leading-none transition-colors duration-100 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-foreground disabled:cursor-default ${
-                    tag?.paid ? "bg-good/25 font-bold text-good" : tag ? "bg-background font-semibold text-muted-foreground shadow-[inset_0_0_0_1px_var(--color-edge)]" : yours ? "bg-foreground/[0.18] font-bold text-foreground shadow-[inset_0_0_0_1.5px_var(--color-foreground)]" : theirs ? "bg-foreground/[0.06] text-muted-foreground" : "bg-background"
-                  } ${ring ? "outline-2 outline-offset-0 outline-live" : ""} ${v.open && !theirs ? "nd-press cursor-pointer" : ""}`}
+                    ring ? "bg-live/30 font-bold text-foreground outline-[2.5px] -outline-offset-[2.5px] outline-live" : tag?.paid ? `bg-good/30 font-bold text-good ${yours ? "shadow-[inset_0_0_0_1.5px_var(--color-foreground)]" : ""}` : tag ? "bg-background text-[10px] font-semibold text-muted-foreground" : yours ? "bg-foreground/[0.18] font-bold text-foreground shadow-[inset_0_0_0_1.5px_var(--color-foreground)]" : theirs ? "bg-background text-muted-foreground" : v.open ? "nd-press cursor-pointer bg-foreground/[0.11]" : "bg-background"
+                  }`}
                 >
-                  {tag?.tag ?? (yours ? seats.get(me)?.short ?? "Y" : theirs ? seats.get(theirs)?.short : "")}
+                  {/* A paid square keeps whose it was (the tiles say which pay); nobody's says its pay. */}
+                  {tag && !tag.paid ? tag.tag : yours ? seats.get(me)?.short : theirs ? seats.get(theirs)?.short : ""}
                 </button>
               );
             })}
@@ -269,26 +281,31 @@ function Board({ g, v, seasonId, league, ev }: { g: GameView; v: View; seasonId:
       {v.open && (
         <div className="mt-3 flex items-center justify-between gap-3" data-squares-take>
           <span className="text-[13px] text-muted-foreground">{`${plural(open, "square")} open${v.each != null ? ` · ${v.each} each at most` : ""}`}</span>
-          <button
-            type="button"
-            disabled={!changed || saving}
-            onClick={() => void save()}
-            className={`nd-press inline-flex h-11 flex-none items-center rounded-[4px] px-4 text-[15px] font-bold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground ${changed ? "bg-chyron text-chyron-foreground" : "bg-secondary text-muted-foreground"}`}
-          >
-            {saving ? "Saving…" : !changed ? (picked.size ? "Tap to change" : "Tap squares to take") : draft && draft.size === 0 ? "Give them back" : `Take ${plural(draft?.size ?? 0, "square")}`}
-          </button>
+          {changed ? (
+            <button
+              type="button"
+              disabled={saving}
+              onClick={() => void save()}
+              className="nd-press inline-flex h-11 flex-none items-center rounded-[4px] bg-chyron px-4 text-[15px] font-bold text-chyron-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground"
+            >
+              {saving ? "Saving…" : draft && draft.size === 0 ? "Give them back" : `Take ${plural(draft?.size ?? 0, "square")}`}
+            </button>
+          ) : (
+            <span className="text-[13px] text-muted-foreground">{picked.size ? "Tap one to change" : "Tap the open ones"}</span>
+          )}
         </div>
       )}
 
       {/* Who has what: the squares game's standings (points once anything's paid; held, their squares only). */}
-      <ul className="mt-3 divide-y divide-border/60" data-squares-people>
+      {anyPaid && <p className="mt-3 text-right text-[13px] text-muted-foreground">Points</p>}
+      <ul className={`${anyPaid ? "mt-0.5" : "mt-3"} divide-y divide-border/60`} data-squares-people>
         {people.map((s) => (
           <li key={s.id} className="flex items-center gap-2.5 py-2 text-[15px]">
             <span className={`grid size-6 flex-none place-items-center rounded-[3px] text-[12px] font-bold ${s.you ? "bg-foreground/[0.18] shadow-[inset_0_0_0_1.5px_var(--color-foreground)]" : "bg-foreground/[0.06] text-muted-foreground"}`} aria-hidden>
               {s.short}
             </span>
             <span className={`min-w-0 flex-1 truncate ${s.you ? "font-semibold" : ""}`}>{s.name}</span>
-            <span className="text-[13px] text-muted-foreground">{plural(s.held, "square")}</span>
+            <span className="text-[13px] text-muted-foreground">{now?.seat === s.id ? <b className="font-semibold text-live">On the score now · </b> : null}{plural(s.held, "square")}</span>
             {anyPaid && <b className="type-num w-10 text-right text-[17px] leading-none">{s.points}</b>}
           </li>
         ))}

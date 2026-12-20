@@ -334,7 +334,8 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
   // Round e3x: nothing counted for you yet while a result waits for you to show it: the table and your team say so, never a 0 each.
   // BACKLOG 471, 10: its one game under way and not counted for you (its score held: the spoiler shield), never a 0 each: at your
   // own pace its points come with its result, else from Show the score (the game's card, above) on.
-  const liveHeld = sportOne && begunOne && wg.early == null && !wg.over && wg.through < (wg.from ?? 1) ? "Hidden: show the score to count the points as it goes." : null;
+  // A squares game's board holds its own pays and live square by the score's hold (sports/squares.tsx): never "score hidden" over it.
+  const liveHeld = sportOne && begunOne && !wg.squares && wg.early == null && !wg.over && wg.through < (wg.from ?? 1) ? "Hidden: show the score to count the points as it goes." : null;
   const heldWords = revealEp !== null && wg.through < (wg.from ?? 1) && revealEp >= (wg.from ?? 1) ? `Hidden until you show ${epName(show.words, revealEp, "short")}'s results.` : liveHeld;
   // Round e3b, the reveal (docs/design-round/e3b-reveal-spec.md): at your own pace your move for the episode comes before its reveal.
   // While it's undone the move is the card's primary and the reveal asks first (PaceAsk: have you started it?); once it's in, the
@@ -545,6 +546,8 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
           ) : (
             <Strip strip={strip} g={wg} show={show} className="mx-4" />
           )}
+          {/* Squares still being taken: the board (the move) before the game's card and its watch along (that starts at kickoff). */}
+          {wg.squares?.open && sportLeague && <SquaresBoard g={wg} seasonId={seasonId} league={sportLeague} />}
           {sportOne && sportLeague && <SportGameCard seasonId={seasonId} episode={g.from} league={sportLeague} onShown={() => void afterReveal()} />}
         </div>
         )}
@@ -553,7 +556,7 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
       {wg.categories && !heldWords && <CategoriesCard g={wg} league={sportLeague ?? ""} words={show.words} />}
       {/* Lane 6 S5: a squares game's board (sports/squares.tsx): take squares, the digits, the pays, who has what. It's the game's
           standings too, so the season grid and your sheet stay off. */}
-      {wg.squares && sportLeague && <SquaresBoard g={wg} seasonId={seasonId} league={sportLeague} />}
+      {wg.squares && !wg.squares.open && sportLeague && <SquaresBoard g={wg} seasonId={seasonId} league={sportLeague} />}
       {sportQ && sportLeague && (
         <>
           <SportPicks seasonId={seasonId} leagueId={g.leagueId} league={sportLeague} q={sportQ} refetch={() => void asksQ.refetch()} part={sportQ.verdict?.state === "known" ? "picks" : "all"} />

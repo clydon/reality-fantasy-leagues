@@ -1,6 +1,6 @@
 // Dev-only: a squares game's take move through the page (lane 6 S5: src/new/sports/squares.tsx), on the redesign world's --squares
 // (redesign-map-world.js: Cowboys at Giants still to come, alex with no squares). As alex at 390: the Games sheet's row asks "Take
-// your squares"; on the game's page, tap three open squares, Take; the board shows them as his and the row's move is gone; a square
+// your squares"; on the game's page, a tap on a taken square says whose; tap three open squares, Take; the board shows them as his and the row's move is gone; a square
 // someone holds can't be tapped; then they're given back (the route, as Undo does) so the world is as it was.
 //
 //   BASE=http://localhost:3028 node scripts/dev-test/check-squares.js [--world=.ui-atlas/redesign-map/world.json] [--who=alex]
@@ -37,9 +37,13 @@ const check = (ok, what) => (ok ? console.log(`ok   ${what}`) : (fails.push(what
     await page.goto(`${process.env.BASE || "http://localhost:3000"}/show/${g.seasonId}/game/${g.leagueId}`, { waitUntil: "networkidle" });
     await page.locator("[data-squares-grid]").waitFor({ timeout: 20000 });
     check((await page.locator("[data-squares-lead]").innerText()) === "Take your squares", "the board's lead asks");
-    const free = page.locator("[data-squares-grid] button[data-cell]:not([disabled])");
-    const taken = page.locator("[data-squares-grid] button[data-cell][disabled]");
-    check((await taken.count()) === 66, `66 squares held by others can't be tapped (${await taken.count()})`);
+    const free = page.locator('[data-squares-grid] button[data-cell]:not([data-taken]):not([data-mine])');
+    const taken = page.locator('[data-squares-grid] button[data-cell][data-taken]');
+    check((await taken.count()) === 66, `66 squares held by others can't be taken (${await taken.count()})`);
+    // A tap on one answers whose it is, and takes nothing.
+    await taken.first().click();
+    await page.waitForTimeout(400);
+    check(/'s square/.test(await page.locator("body").innerText()), "a tap on a taken square says whose");
     const cells = [];
     for (let i = 0; i < 3; i++) {
       const b = free.nth(i * 3);
