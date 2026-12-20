@@ -307,7 +307,7 @@ function Cover({ text, kind }: { text: string; kind: "spoiler" | "name" }) {
         setShown(true);
       }}
       aria-label={kind === "spoiler" ? "Spoiler, tap to show" : "Name hidden, tap to show"}
-      className="held-hatch relative inline rounded-[2px] px-0.5 align-baseline text-transparent select-none [box-decoration-break:clone] after:absolute after:-inset-y-1.5 after:inset-x-0 after:content-['']"
+      className="held-hatch relative inline rounded-[2px] px-0.5 align-baseline outline-1 -outline-offset-1 outline-edge text-transparent select-none [box-decoration-break:clone] after:absolute after:-inset-y-1.5 after:inset-x-0 after:content-['']"
     >
       <span aria-hidden>{text}</span>
     </button>

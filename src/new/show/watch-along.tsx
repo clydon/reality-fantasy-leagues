@@ -1508,8 +1508,8 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
   const heldCount = heldAt == null ? 0 : allTalk.length - talk.length;
   const chat = useChatScroll(talk.length);
   const redditText = useRedditText();
-  // Hide names (Settings): the season's cast, still in and gone, covered in Reddit's comments.
-  const nameCover = useNameCover([...(sc?.cast ?? []), ...(sc?.gone ?? [])].map((x) => x.name));
+  // Hide names (Settings): the season's cast (everyone it's had, read with the thread) covered in Reddit's comments.
+  const nameCover = useNameCover(reddit?.names ?? histRead.data?.names ?? []);
   const subs = [...new Set((reddit?.threads ?? []).map((t) => t.sub))];
   // Reddit's episode thread a comment at a time, never past your moment (the sports view's pacer).
   useRedditPacer({

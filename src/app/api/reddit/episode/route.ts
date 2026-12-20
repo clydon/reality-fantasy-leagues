@@ -68,6 +68,9 @@ export const GET = apiRoute(async (req) => {
   const posted = found.find((t) => !!t && threads.some((x) => x.id === t.id))?.at;
   const at = posted != null && posted < airAt - 3 * 3_600_000 ? posted : airAt;
   const subsNow = [...new Set([...threads.map((t) => t.sub), ...subs])];
+  // The season's cast by name, for Hide names (Settings): names alone, everyone the season has had, so nothing says who's still in.
+  const { rows: castRows } = await pool.query("SELECT name FROM season_cast WHERE season_id = $1 ORDER BY name", [season]);
+  const names = castRows.map((r) => r.name as string);
   // Opening at a mark (`upto`): every comment up to it at their pace, from the thread's start (historyComments). Asked again while
   // it's still `filling` (a short edge life then), and kept at the edge once it's whole.
   const hist = historyOf(q);
@@ -75,11 +78,11 @@ export const GET = apiRoute(async (req) => {
     const reads = await Promise.all(threads.map((t) => historyComments(t, hist.upto, hist.pace, base)));
     const history = reads.flatMap((r) => r.list).sort((a, b) => a.at - b.at);
     const filling = reads.some((r) => r.filling);
-    return NextResponse.json({ threads, history, filling, subs: subsNow, airAt: at }, { headers: { "Cache-Control": filling ? "public, s-maxage=3" : "public, s-maxage=300, stale-while-revalidate=600" } });
+    return NextResponse.json({ threads, history, filling, subs: subsNow, airAt: at, names }, { headers: { "Cache-Control": filling ? "public, s-maxage=3" : "public, s-maxage=300, stale-while-revalidate=600" } });
   }
   // Behind live (`from`, `to`): the kept copy around their place in the episode (migration 0461), else the newest.
   const win = windowOf(q);
   const lists = await Promise.all(threads.map((t) => (win ? windowComments(t, win.from, win.to, base, 10) : newestComments(t, base))));
   const comments = lists.flat().sort((a, b) => a.at - b.at);
-  return NextResponse.json({ threads, comments, subs: subsNow, airAt: at }, { headers: { "Cache-Control": "public, s-maxage=20, stale-while-revalidate=60" } });
+  return NextResponse.json({ threads, comments, subs: subsNow, airAt: at, names }, { headers: { "Cache-Control": "public, s-maxage=20, stale-while-revalidate=60" } });
 });

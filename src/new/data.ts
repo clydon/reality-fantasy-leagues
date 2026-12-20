@@ -3205,7 +3205,7 @@ export function useRedditHistory(seasonId: string | null, n: number, upto: numbe
   return useQuery({
     queryKey: ["new-design", "reddit-history", seasonId, n, upto, pace],
     queryFn: () =>
-      get<{ threads: ThreadInUse[]; history: import("@/lib/server/reddit").RedditComment[]; filling: boolean; subs: string[]; airAt: number | null }>(
+      get<{ threads: ThreadInUse[]; history: import("@/lib/server/reddit").RedditComment[]; filling: boolean; subs: string[]; airAt: number | null; names?: string[] }>(
         `/api/reddit/episode?season=${seasonId}&n=${n}&upto=${upto}&pace=${pace}${seasonId ? pickedV({ season: seasonId, n }) : ""}`
       ),
     placeholderData: keepPreviousData,
@@ -3223,7 +3223,7 @@ export function useRedditEpisode(seasonId: string | null, n: number, on: boolean
   return useQuery({
     queryKey: ["new-design", "reddit-episode", seasonId, n, win?.from ?? null],
     queryFn: () =>
-      get<{ threads: ThreadInUse[]; comments: import("@/lib/server/reddit").RedditComment[]; subs: string[]; airAt: number | null }>(
+      get<{ threads: ThreadInUse[]; comments: import("@/lib/server/reddit").RedditComment[]; subs: string[]; airAt: number | null; names?: string[] }>(
         `/api/reddit/episode?season=${seasonId}&n=${n}${win ? `&from=${win.from}&to=${win.to}` : ""}${seasonId ? pickedV({ season: seasonId, n }) : ""}`
       ),
     placeholderData: keepPreviousData,
