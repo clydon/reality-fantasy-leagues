@@ -424,6 +424,12 @@ me" and the reveal screen): 5 fail before (its loading frame among them), all pa
 `BASE=... node scripts/dev-test/check-moves-run.js` and `check-reveal-wait.js --path=pace`, then `--path=airing`, then `--path=steps`
 (lane 1 part 3: the one-at-a-time guard, sam two behind; 5 fail on the guard before its fix, all pass after).
 
+**Release 1's notes: behaviour changes so far (lanes 4 and 5 add theirs).** Migrations: 0485 (faces), 0486 (Hide names in Reddit
+comments); lane 4 adds none. Lane 4: a pool's streak counts nights, not picks (a night with two picks is one in a row); every game's
+standings say "down 1" for "▼1" and "Points" for "Pts"; a pool's night lands in the bell at your reveal ("Pool Party: Ori stayed");
+"All set" only where a game asks something of you (best ball and Outlast after its draft say where you stand instead); the season
+grid's next column is a tick, a ring for your own move and a dash, no DUE/SET; a co-op game's night in the bell and its reveal slide.
+
 - **The general redesign** (the user's ask of 2026-12-18 11:58 PM; lane `redesign`, branch `redesign`, worktree rfl-redesign, port
   3027, database rfl_redesign). Session 1, the map of today, done 2026-12-19: [design-round/redesign-map.md](design-round/redesign-map.md)
   (each route walked at 390, the three questions and a verdict a screen, the plainly wrong sports bits with file and line, the data
@@ -686,6 +692,14 @@ me" and the reveal screen): 5 fail before (its loading frame among them), all pa
   touched files, the unit files (125 of 126: the local database's round trip, as noted before), check-h2h.js and the walker's g and
   h pass. Not run: check-moves-run and check-reveal-wait (Tonight, the strip, the sheets and the reveal untouched). No long checks:
   nothing scores differently (screens, words and read-only views; the engine untouched).
+  **Session 37, 2026-12-20: lane 4, part 4** (a730b00d, b3dfa311, the door's words and the docs; BACKLOG 608 current: only (d)
+  left). The main session's "All set" rule (action-items.js asksOf, Home's plate and the game page), W6's world scoring, A19's rest
+  ("Double points" on Scores' head, "2×" under the grid's Ep 1, "Finale counts double"), A20's rest (tick, ring, dash), A21 (fresh
+  picks on Tonight's card, the watch along's row, the door, the fold line), A22 (one source once the world has moments), W16 Together
+  (the co-op walk's nights in state-logic.js, The couch tab a night a row, the chip's hearts, the row, the door, the card, the bell, the
+  reveal's slide), (c) settled as words. tsc, eslint on the touched files, the unit files with coop.test.js (the local round trip, as
+  before), check-moves-run, check-reveal-wait (pace, airing, steps), check-h2h, check-mini-stages and the walker's g and h pass. No
+  long checks yet (lane 4's end, part 5). decisions.md "Lane 4, part 4".
   **Session 36, 2026-12-20: lane 4, part 3** (1ef62a40, 3b4a0a55, f651d90e, a787cd46 and the docs; BACKLOG 608 current). Part 2's
   leftovers ("Pick 2 who stay", a second pick saved on its tap, the castaway sheet's set and used feet), A6 and A7's rests (Yours "Used
   Ep N", the best run's span, Every pick without glyphs or cut names), A11 to A18 on every glance view (lives as a place and a gap,

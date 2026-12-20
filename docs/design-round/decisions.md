@@ -4092,3 +4092,59 @@ to overturn on lane 4's story:
 Checks: tsc, eslint on the touched files, the unit files (the local round trip in game-spec fails, as before), check-h2h,
 check-mini-stages, check-moves-run, check-reveal-wait (pace, airing, steps), the walker's g and h. No long checks yet: they run once at
 lane 4's end.
+
+## 2026-12-20 · Lane 4, part 4: W6's rest, W16 Together, "All set" only where a move exists
+
+Built from l4-shape.md A19 to A27 and the main session's "All set" rule, looked at as alex on W6 Pick Two and W16 Together
+(.ui-atlas/stories/game-types/l4p4-wip/, l4p4-wip2/, l4p4-w16/, l4p4-w16b/). Commits a730b00d, b3dfa311 and the door's words. Decided in
+the session loop, the user's to overturn on lane 4's story:
+
+1. **"All set" only where a move exists and is made** (the main session's rule, 2026-12-20). One read, action-items.js `asksOf`:
+   "each" (a lineup, a pick, questions, calls, a card, group slots), "finale" (only the finale's call: Outlast's "Who wins?") or null
+   (best ball, Outlast after its draft, Out of a hat). The home read carries it on each of your games (GameRef.asks; cards.ts keeps it
+   on the card, absent on an older card: said as before). Home's plate for a show whose games ask nothing this episode says where you
+   stand, as the card does ("2nd · 4 points behind Jordan", the game's name under it); the game page's last fallback is "Next: Episode
+   6" / "Airs Wed 8:00 PM", never "All set · Nothing to do before Ep 6". Shows and sports alike.
+2. **W6's world scores** (BACKLOG 608 (a)): a picks game's build carried no moments (only the lineup's does), so its picks scored 0
+   most nights. The world copies the season's moments (Lineup League's, which are the season's accepted results) onto W6 by name,
+   and each person's picks lean to who scored that night, from a different place in the list, so the race isn't flat.
+3. **A19's rest.** The plays read carries each episode's multiplier (game-plays.ts `times`, the engine's timesFor, the finale's only
+   once its results are in). Scores' head says "Double points" (a quiet tag, as the merge's; a played twist's chip wins the place).
+   The season grid says **"2×"** under Ep 1's number, with "double points" in its label: "Double" at 11 px is about 36 px, past a 30 px
+   column. The finale's mark is **"Finale counts double"** on the card's fact (Tonight's card, the Games row, Home), first: the shape's
+   "Double points tonight" is only true on the night, and the final state runs from the episode before. Each number's why ("6 points
+   · 3 doubled") is the castaway sheet's existing "Double points this episode" line.
+4. **A20's rest: the grid's next column is marks, not caps.** A tick once it's in (a tick means one thing everywhere: done), an open
+   ring for your own still to make, a dash for someone else's not in. No "DUE" or "SET" boxes; words don't fit 30 px.
+5. **A21, fresh picks on the glance views.** Tonight's card with the next pick open or set: last night as one pair of faces, "Ep 5 ·
+   +4", beside the next pick (the pool's shape, A2): the due square "Pick 2 · locks Wed 8:00 PM", or the two faces "Your picks". The
+   live read carries a picks game's picks (the "picks" picture, `scored`): each pick's points tonight at your mark, another's sealed
+   until the lock. The watch along's row: your two faces with their points; the door: a row a person, both faces, "Jelly +3 · Eric 0",
+   the night's sum on the right, the "Early" tag back (points are early, then final); the fold line "You picked Jelly and Eric for Ep
+   6"; the nights list "+4 tonight".
+6. **A22, one number a castaway**: the two numbers differed because the world's picks game had no moments of its own (Castaways read
+   the league's events, My picks the season's stats). With the season's moments in the league, both read the same (Eric 1.7 an
+   episode in each), as a real league's do (its events are the season's results). No code change.
+7. **W16 Together (A24 to A27).** In game-types-world.js behind `--pairwise`: 3 lives, "Who goes home?" each episode, a night saved
+   when one of you is right; nobody right in Ep 3 and Ep 9. **The co-op walk carries each night** (state-logic.js, CoopWalk.nights:
+   its question, everyone's answer, right or not, saved or not; a read added beside the lives, nothing scores differently; coop tests
+   updated and a case added). **The couch tab** is the rule once ("The couch keeps its lives if one of you is right"), the hearts and
+   "2 lives left of 3", then a night a row, newest first: the question, each answer as the person's face with the castaway under it
+   (right in full ink, wrong at 45%), and the night's word, "Saved by Riley and Sam" or "Lost a life". **Every glance view**: the chip
+   is the couch's hearts; the row "The couch has 2 lives left" over your answer ("Your answer", or "Who goes home? · not answered");
+   the door the question with the hearts, then everyone's answer, sealed until the lock ("Answered · shows at the lock"); Tonight's
+   card your answer, or the question with its lock while it's due; the bell "Together: the couch kept its lives" / "Saved by Riley and
+   you", "Together: the couch lost a life" / "1 life left", at your reveal; the reveal's slide the hearts at 40 px with tonight's one
+   emptying, "Saved by Riley and you" or "The couch lost a life". Kept: the tab names ("My answer", "The couch": the shape's "Tonight"
+   and "Castaways" tabs weren't needed), the plate's "2 lives left of 3, the couch together", "1 point if you're right" (a right answer
+   does score; the end's "right 7 of 9" counts them).
+8. **(c), the door's empty pick as the move's button: not built.** The door lives in the watch along, and starting to watch locks your
+   pick (live or at your own pace), so your empty square there is never an open move. Your own row now says so ("No pick", "Not
+   answered"), never "Not yet"; others keep "Not yet". Tonight's card staying one toggle stands (parts 1 and 2).
+9. **Noticed:** W16's people were lowercase ("riley") because the world made the game after real-pictures.js named everyone; it runs
+   again after W16 now. This was the cause of the main session's "2 points ahead of jordan" (2026-12-20 ~2:20 PM): a world's names,
+   not a glance line lowercasing.
+
+Checks: tsc, eslint on the touched files (lineup-sheet.tsx's Date.now error predates), the unit files with coop.test.js (the local
+round trip in game-spec fails, as before), check-moves-run, check-reveal-wait (pace, airing, steps), check-h2h, check-mini-stages, the
+walker's g and h. Left for part 5 (BACKLOG 608 (d)): the check, the after frames, the grid, the story, the long checks.

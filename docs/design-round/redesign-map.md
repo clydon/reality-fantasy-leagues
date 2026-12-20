@@ -249,6 +249,10 @@ need a small pass on that to make sure the look is homogeneous."):
    views first-class (lives as a place and a gap everywhere, hearts on the chip, the door a row a person, the reveal's pool slide, the
    bell's pool line, the finale's stake, "Last one standing"), W6's A19 and A20. Part 4: W6's rest, W16, the check, the frames, the
    grid, the story, the long checks (BACKLOG 608 (a) to (d)).
+   **Lane 4, part 4** (session 37; a730b00d, b3dfa311 and the door's words; decisions.md "Lane 4, part 4"): "All set" only where a move
+   exists (asksOf), W6's world scoring, A19's and A20's rests, A21 (fresh picks on every glance view), A22, W16 Together (A24 to A27:
+   the co-op walk's nights, The couch tab, the chip, row, door, card, bell and reveal); (c) settled as words. Part 5: the check, the
+   after frames, the grid, the story, the long checks (BACKLOG 608 (d)).
    **Lane 2, part 2** (4e2b8471, 7188d3fe; decisions.md "Lane 2, part 2"): head to head on every glance view and the reveal, Your
    season's race, waivers' three questions on the page. Part 3: BACKLOG 577 (d) to (k).
    **Lane 2 (lineups and head to head), part 1** (db54d43f, b8635515; decisions.md "Lane 2, part 1"; BACKLOG 577): the round

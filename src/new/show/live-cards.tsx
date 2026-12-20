@@ -357,7 +357,12 @@ function Picks({ picks, livesOf, scored = false, coop = null, rows, sc, onFace }
               ? coop
                 ? "Answered · shows at the lock"
                 : "Picked · shows at the lock"
-              : "Not yet";
+              : // Yours: you've started watching, so it's locked (A14's last line: the empty square isn't a move here), never "Not yet".
+                r.you
+                ? coop
+                  ? "Not answered"
+                  : "No pick"
+                : "Not yet";
           return (
             <li key={p.playerId} data-pick={r.name} data-out={p.out ? "1" : undefined} className={`grid min-h-12 grid-cols-[28px_minmax(0,1fr)_auto_auto] items-center gap-2.5 border-t border-border py-1.5 first:border-t-0 ${r.you ? "shadow-[inset_0_2px_0_var(--foreground)]" : ""}`}>
               <Avatar id={r.userId ?? r.playerId} name={r.name} size={28} />
