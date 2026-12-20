@@ -202,7 +202,8 @@ async function sheetWhole(p, file) {
       for (const v of views) {
         const step = STEPS[v];
         if (!step) throw new Error(`no view ${v}: ${Object.keys(STEPS).join(", ")}`);
-        const r = await step.go(p).catch((e) => `error: ${e.message.split("\n")[0]}`);
+        // a view's go may answer "none" straight away (no Season league in the world), not a promise
+        const r = await Promise.resolve().then(() => step.go(p)).catch((e) => `error: ${e.message.split("\n")[0]}`);
         if (r === "none" || (typeof r === "string" && r.startsWith("error"))) {
           record[`${who}/${v}`] = r;
           console.log(`${who}/${v}: ${r}`);
