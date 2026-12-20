@@ -386,7 +386,8 @@ Status (2026-12-20, lane 1 part 2): **both built and passing on `redesign`.** ch
 before the fix, all pass after. check-reveal-wait.js `--path=pace` (the user's own-pace reveal): 6 fail before (no motion, nothing kept
 awake, a failure closing the ask, Tonight bare between the ask and the cards), all pass after; `--path=airing` (Tonight's "Seen it, show
 me" and the reveal screen): 5 fail before (its loading frame among them), all pass after. Run both before a release:
-`BASE=... node scripts/dev-test/check-moves-run.js` and `check-reveal-wait.js --path=pace` then `--path=airing`.
+`BASE=... node scripts/dev-test/check-moves-run.js` and `check-reveal-wait.js --path=pace`, then `--path=airing`, then `--path=steps`
+(lane 1 part 3: the one-at-a-time guard, sam two behind; 5 fail on the guard before its fix, all pass after).
 
 - **The general redesign** (the user's ask of 2026-12-18 11:58 PM; lane `redesign`, branch `redesign`, worktree rfl-redesign, port
   3027, database rfl_redesign). Session 1, the map of today, done 2026-12-19: [design-round/redesign-map.md](design-round/redesign-map.md)
@@ -568,7 +569,13 @@ me" and the reveal screen): 5 fail before (its loading frame among them), all pa
   on Tonight) and Reveal's wait (the sweep, the blocked ask, the reveal drawn under it before the ask goes; reveal-prefetch.ts). The watch
   along's layout B settle, the compare's face group, the rail's chevron. The shape: design-round/l1-release-shape.md. check-reveal-asks.js
   passes; the six unit files pass. No long checks: nothing scores differently (sheets, the reveal's order of drawing, words).
-  **First, next session: lane 1, part 3** (BACKLOG 576's 3 to 5 and part 2's leftovers), then L2.
+  **Session 21, 2026-12-20: lane 1, part 3** (BACKLOG 576 says what's left). The step-through guard's wait (sam's "Seen Ep 4": the
+  reveal written while the guard waits, `check-reveal-wait.js --path=steps`), Tonight's card to the shape (board.tsx BoardCard, the
+  shared PlaceChip: the name and your place, the fact, your people; the rail, "T2", the column heads and the yellow ring gone; every
+  state), the Games tab card's words, archived games off Tonight. decisions.md "Lane 1, part 3". check-moves-run, check-reveal-wait
+  (pace, airing, steps), the six unit files and the walker's g, l and h pass. No long checks: nothing scores differently.
+  **First, next session: lane 1, part 4** (BACKLOG 576's left for part 4: the Games sheet row, Home, the bell and push, the reveal, the
+  page's lifecycle cards, the check and the story), then L2.
   **The order from here:** the plan's lanes L1 to L6 (they take piece 6's rest, 5a and 5b's person sheet); then 5c-5e; then the small
   homogeneity pass on Start a game; the sports season lineup is lane 6's.
   Noticed and left alone: the unit suite's game-spec round trip fails on a league in this lane's local database with settings fields

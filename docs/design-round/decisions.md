@@ -3052,3 +3052,31 @@ overturn on the renders:
    last card); the door's "Compare with someone: tap their row" is a "COMPARE WITH" face group, preset to the person just above you (1st:
    the one below), the rows no longer tappable; the cast rail's boxed opener is a plain 16 px chevron over the rail's fade, the rail's
    height its target.
+
+## 2026-12-20 · Lane 1, part 3: the step-through guard's wait, and Tonight's card
+
+From [l1-views-shape.md](l1-views-shape.md) §1 and [l1-release-shape.md](l1-release-shape.md) §2; decided in the session loop (no way
+to ask), the user's to overturn on the renders:
+
+1. **The one-at-a-time guard waits like every other reveal ask** (step-through.tsx StepGuard; part 2's leftover (a)): playing, its Yes
+   (and the picker's Reveal in turn and Skip) writes the reveal while the guard waits (reveal-prefetch.ts), the pressed button sweeping
+   (reveal-ask.tsx BusyYes, which gains `off` for the guard's other reveal buttons), Not yet, Up to, Back and the X blocked, scrim, swipe
+   and Back ignored, the screen kept awake; the reveal opens on its first card and the guard goes under it 340 ms later. A failure is said
+   in the guard, the pressed button "Try again". A show you only watch keeps its old way (the mark moves first, with Undo). The release
+   check gains `check-reveal-wait.js --path=steps` (sam two behind; 5 fail on the old guard, all pass).
+2. **Tonight's card** (board.tsx `BoardCard`, replacing the grid row): the shape's 112 px card, built as specified, with these calls:
+   - **Before the start stays on the board,** not moved to an Up next: Tonight has no list of games under its episode block, and a
+     card with no place ("Starts Ep 6 · 4 playing", who's in) says it plainly where people look for their games. The user's to move.
+   - **The finale line is "Finale next · <the lead's fact>"** ("Finale next · 6 points ahead of Jordan"): the composer can't say "you
+     win if Jenna wins" yet (no finale scenarios reach the glance: the shape's A2 fallback), so the fact keeps where you stand.
+   - **The draft folds the people line** (66 px): "your picks so far" needs the draft's picks on the games read; it says the draft's
+     line alone until lane 3's draft board brings them.
+   - **A game of questions folds it too** (no people for that kind: its family lane fills it, "4 of 6 right").
+   - **A watcher's pool shows each run as a count** ("5", or "Out"), longest first: "+5" read as points.
+   - **The opened card:** the standings after the episode (you, the leader, your neighbours, up to six, "All 8" as a door), each row
+     opening that person at the episode; the episode's plays as the page draws them (their places still "1", "2": BoxBody's, lane 2's);
+     the door. An ended game opens to its final standings and the door; the season's line and bests wait for the end card (part 4).
+   - **The due move** is a needs-you dot before the name (the move itself is the strip's: one yellow a screen).
+3. **The Games tab card** loses its two-word kind and its yellow goal: the lead's line in the ink ("Tied 2nd · 1 point behind Jordan");
+   head to head's Versus says "Tied 2nd", never "T2". Its due chip still starts a moves run.
+4. **Archived games are off Tonight** (night.tsx YourNight).

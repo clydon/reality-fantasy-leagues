@@ -2379,6 +2379,18 @@ multi-episode guard (step-through.tsx StepGuard, sam's "Seen Ep 4") still opens 
 wait; (b) the run's sheets and the reveal's wait in the story (the filmstrip frames: .ui-atlas/stories/reveal-wait/<path>/); (c) a run
 in the episode night's window (NightPlate's own taps) and a sport's strip aren't runs yet; (d) the run's "Saved · N still to do" counts
 skipped steps, not a step saved but still short (a lineup saved 2 of 3).
+**Part 3 (session 21, 2026-12-20): (a) and 3 done** (decisions.md "Lane 1, part 3"): the guard's wait (check-reveal-wait.js
+--path=steps: 5 fail before, all pass), Tonight's card (board.tsx BoardCard, src/new/ui/place-chip.tsx; every state shot as alex,
+casey and sam in .ui-atlas/stories/game-types/wip/), the Games tab card's kind word and yellow goal gone, archived games off Tonight;
+game-types-shots.js gains `board` (the cards closed). **Left for part 4, in order:** 4 and 5 above (the Games sheet row and its
+Archive group; Home's held plate, finale and champion plate; the bell and push; the reveal's slide a game and "You won" for every kind;
+the page's lifecycle cards; then the check, one batch, the after frames on every state with `board` among the views, the catalog's
+letters and FRAMES, the grid republished, the story), plus (b) to (d) above and: (e) the opened card of an ended game is its final
+standings only (the season's line and bests wait for the end card); (f) a watcher on an ended game sees no Tonight card (CouchGames'
+read leaves over games out); (g) the opened card's plays still rank "1", "2" (BoxBody: lane 2); (h) Tonight's watcher card has no Join
+(the shape's Join where the chip would be: joining is in the episode block today); (i) the finale's "you win if ..." needs finale
+scenarios on the glance (the card says "Finale next · <fact>"); (j) Couch Cup's due replacement isn't the card's dot (boardState reads
+the game's own move, not a waiver claim).
 
 **575. A game's page by type: what piece 6 left** (the redesign lane, sessions 16 and 17, 2026-12-19; docs/design-round/games-intent.md,
 -pfd.md, -shape.md; decisions.md "Piece 6"; built in ba3a016f; the check and its batch in f1d292e3: games-critique.md 20 to 28/40,
