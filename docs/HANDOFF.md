@@ -680,6 +680,18 @@ me" and the reveal screen): 5 fail before (its loading frame among them), all pa
   touched files, the unit files (125 of 126: the local database's round trip, as noted before), check-h2h.js and the walker's g and
   h pass. Not run: check-moves-run and check-reveal-wait (Tonight, the strip, the sheets and the reveal untouched). No long checks:
   nothing scores differently (screens, words and read-only views; the engine untouched).
+  **Session 34, 2026-12-20: the type scale (BACKLOG 601), then lane 4, part 1** (7e442cba to the hand-off; BACKLOG 601 closed, 607
+  added, 608 lane 4's). The user's "take your recommendations on all 12": the scale applied (apply-scale.js; subtitles 14, one small
+  line 13, names 15, a sheet's caps italic, kickers one setting, numbers 15/22/26, body 16/1.45), the pixel check (33 frames, all
+  moved), the story https://claude.ai/artifact/KzjDndoKtCrZqBQmMSFfih. Lane 4: the round (design-round/l4-intent.md, -pfd.md,
+  -shape.md: A1 to A27), W6 Pick Two and W7 Nine Lives in game-types-world.js (`--pools`, picks by hand), before frames
+  (.ui-atlas/stories/game-types/l4-before/mid-alex/), 575.2's three (Picks' next episode as its own page, Castaways' Picks chip, the
+  castaway sheet's "Pick Danny for Ep 6"), the run chart and the lives rows (PoolRuns; RowPick.lives), the face grid moved to Picks as
+  "Every pick", Nine Lives' plate and ladder by hearts. decisions.md "The type scale" and "Lane 4, part 1". tsc, eslint on the touched
+  files, the unit files (141 of 142: the local database's round trip, as before), check-h2h.js, check-mini-stages.js and the walker's
+  g and h pass. Not run: check-moves-run and check-reveal-wait (Tonight, the strip, the sheets and the reveal untouched; the castaway
+  sheet's foot is a new button, not a change to the moves run). No long checks: nothing scores differently (words, views, a read's
+  field; the engine untouched).
   **Session 33, 2026-12-20: lane 3, part 5, its last** (beb19c2d to the hand-off; BACKLOG 579 closed, 580 its leftovers). The check's
   batch done: a moments game's own points on its waivers page, claim sheet and castaway sheet (Jelly 6, not the season stats' 7.5 at
   another game's table); the overall's bars the totals from a zero line, the stages in words; a stage's page with the game's rail; a

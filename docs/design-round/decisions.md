@@ -3938,3 +3938,32 @@ record), the ratchet pruned. The story: https://claude.ai/artifact/KzjDndoKtCrZq
 4. **The pixel check** (pixel-diff.js, threshold 8; before and after each on a fresh mid-season world, 33 frames as alex): all moved,
    10 changed height (Tonight 26 px shorter, the waivers page and claim sheet 52 px shorter, W1's Standings 6 px taller). The first
    before frame of Tonight was shot while it loaded (a cold compile): re-shot on the old code before comparing.
+
+## 2026-12-20 · Lane 4, part 1: the round, W6 and W7, the pool's three leftovers, a season a row a person, hearts first
+
+The round (l4-intent.md, l4-pfd.md, l4-shape.md, run by a sub-agent through intent:organize and journey, perception-first-design:solve
+and impeccable shape on the before frames), built and looked at as alex at mid-season on W2 Pool Party and W7 Nine Lives. Decided in
+the session loop, the user's to overturn on lane 4's story:
+
+1. **Two new witnesses behind `--pools`** (game-types-world.js), not on by default: W6 Pick Two (Weekly Picks, two a night by moments,
+   the first episode and the finale double) and W7 Nine Lives (3 lives, one mulligan, one buyback for 2 points, a second pick that
+   counts every night, last one standing). Off by default so other lanes' frames and check-moves-run's three due moves keep theirs.
+   Picks are written by hand (handPicks) so mid-season tells: alex's mulligan in Ep 4, riley's life in Ep 5, jordan bought back after
+   losing three by Ep 5, riley's and sam's Ep 6 picks sealed.
+2. **Picks steps one past the last result** to the next episode's own page (piece 6's shape §4): "Ep 6 · Locks Wed 8:00 PM", "Picks
+   show when it locks", each person "Picked" or "Not yet", your "Not yet" a door to My pick. It still opens on the last result (A3's
+   "opens on the next episode while picks are open" and Nudge's move are left).
+3. **A pool's Castaways opens on Picks** (when you last picked each, "Ep 5", your open pick underlined; how often the couch picked
+   them on decided nights), and **the castaway sheet's foot is the pick**, one yellow "Pick Danny for Ep 6", saved at once with the
+   toast's Undo, as My pick saves.
+4. **A pool's season is a row a person under its ladder** (PoolRuns): without lives the run chart (a cell an episode, the break an
+   outlined gap, the best run underlined, yours in the ink, others' runs now brighter than their past); with lives, each night's lives
+   as a bar (PFD's rows over Intent's stepped lines), a mulligan's night ringed. Cells are 18 px buttons opening that night's castaway
+   (the 44 px target is left). The read carries each night's lives (RowPick.lives, from the engine's history).
+5. **The face grid moves to Picks** as "Every pick" (Standings has the run chart now); its glyphs are left for the next part.
+6. **Nine Lives leads with hearts:** the plate "Tied 1st with Sam", the hearts, "9 points", "1 life ahead of Riley" (pool-words.ts
+   livesWords), no streak. **The points stay on the plate** against the shape's "no points": the user asked on 2026-12-10 for the
+   pool's balance to show; they read "points", never "pts". The ladder's line says the latest thing ("Mulligan used Ep 4", "Lost a life
+   Ep 5 · mulligan used Ep 2", "Bought back in Ep 5 · −2 points"), points only to split a tie.
+7. **Noticed, left (BACKLOG 608):** the ladder's Nudge truncates Nine Lives' lines (A3 moves Nudge to Picks); Nine Lives' run counts
+   picks, so "9 in a row" after 5 episodes (the shape's named choice B); a W6 row on the watch along says only "Tied with Riley" (A21).

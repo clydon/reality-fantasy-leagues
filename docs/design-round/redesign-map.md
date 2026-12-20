@@ -235,6 +235,10 @@ need a small pass on that to make sure the look is homogeneous."):
    chip on the watch along; the main session's two (the watch along's top is layout A; headlines italic); the after frames on every
    state, the catalog and grid, lane 3's story. **Lane 3 is done**; L4 (pools and survival) is next, after the main session's merges
    and the named-styles step.
+   **Lane 4 (pools and survival), part 1** (session 34; decisions.md "Lane 4, part 1"; l4-shape.md A1 to A27; BACKLOG 608): the round,
+   W6 and W7 in the world (`--pools`), 575.2's three (Picks' next episode, Castaways' Picks chip, the castaway sheet's pick), the run
+   chart and the lives rows under a pool's ladder, the face grid moved to Picks, Nine Lives by hearts. Part 2: A1, A2, A3's rest, A4,
+   A5 (every view's move and pick, the sealed gate, used), then A10 to A18, W6 (A19 to A23), W16 (A24 to A27), the check, the story.
    **Lane 2, part 2** (4e2b8471, 7188d3fe; decisions.md "Lane 2, part 2"): head to head on every glance view and the reveal, Your
    season's race, waivers' three questions on the page. Part 3: BACKLOG 577 (d) to (k).
    **Lane 2 (lineups and head to head), part 1** (db54d43f, b8635515; decisions.md "Lane 2, part 1"; BACKLOG 577): the round
