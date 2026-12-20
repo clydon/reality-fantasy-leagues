@@ -50,10 +50,13 @@ export interface CastFace {
   /** BACKLOG 471, 10: a sport's player's newest counted game at this game's table, its stats that scored most first (up to three),
    *  a game being played's so far: "118 pass yds · 1 pass TD" beside their points. Absent for a show, or before their first line. */
   stats?: { key: string; value: number; points: number }[];
+  /** Lane 6 part 7: the episode `stats` is from. */
+  statsOf?: number;
   /** BACKLOG 471: their projected points for their next game (or the one being played) at this game's table, and its game's episode;
    *  absent when nobody projects them (server/sports/projections.ts). */
   projected?: number;
-  /** Lane 6 part 6 (BACKLOG 472's Projected / Actual): their projected line's stats that score most (up to three), as `stats`. */
+  /** Lane 6 part 6 (BACKLOG 472's Projected / Actual): their projected line's stats that score most (up to six: a pair shows the
+   *  three that score most between them, lane 6 part 7), as `stats`. */
   projStats?: { key: string; value: number; points: number }[];
 }
 
@@ -960,8 +963,10 @@ function earlyOf(view: LeagueState): number | null {
 }
 
 /** Each player's newest counted line at the game's table (early or final), its parts that scored most first, up to three. */
-function athleteLines(view: LeagueState): Map<string, { key: string; value: number; points: number }[]> {
-  const out = new Map<string, { key: string; value: number; points: number }[]>();
+function athleteLines(view: LeagueState): Map<string, { key: string; value: number; points: number }[]> & { ep?: Map<string, number> } {
+  const out: Map<string, { key: string; value: number; points: number }[]> & { ep?: Map<string, number> } = new Map();
+  // Lane 6 part 7: which week each line is from (a matchup sheet says a played week's line only on that week).
+  out.ep = new Map();
   const eps = view.episodes.filter((e) => !!e.statLines && StateLogic.inPlay(view, e.number)).sort((a, b) => b.number - a.number);
   for (const c of view.castaways) {
     for (const ep of eps) {
@@ -969,6 +974,7 @@ function athleteLines(view: LeagueState): Map<string, { key: string; value: numb
       if (!line) continue;
       const parts = line.parts.filter((x) => x.points && x.value).sort((a, b) => Math.abs(b.points) - Math.abs(a.points)).slice(0, 3);
       if (parts.length) out.set(c.id, parts.map((x) => ({ key: x.stat, value: x.value, points: StateLogic.roundPoints(x.points) })));
+      if (parts.length) out.ep!.set(c.id, ep.number);
       break;
     }
   }
@@ -985,7 +991,7 @@ export function castOf(view: LeagueState): CastFace[] {
   const projected = (id: string) => (stats ? StateLogic.StatsLogic.projectedPoints(view, id) : null);
   const projParts = (id: string) => {
     const line = StateLogic.StatsLogic.projectedLine(view, id);
-    const parts = (line?.parts ?? []).filter((x) => x.points && x.value).sort((a, b) => Math.abs(b.points) - Math.abs(a.points)).slice(0, 3);
+    const parts = (line?.parts ?? []).filter((x) => x.points && x.value).sort((a, b) => Math.abs(b.points) - Math.abs(a.points)).slice(0, 6);
     return parts.length ? { projStats: parts.map((x) => ({ key: x.stat, value: x.value >= 10 ? Math.round(x.value) : Math.round(x.value * 10) / 10, points: StateLogic.roundPoints(x.points) })) } : {};
   };
   const episode = new Map(view.episodes.map((e) => [e.id, e.number]));
@@ -1016,7 +1022,7 @@ export function castOf(view: LeagueState): CastFace[] {
       place: left && c.placementOrder ? view.castaways.length - c.placementOrder + 1 : null,
       // Round e3x: a sport's stats first (a draft where everyone counts read a show's place points: "1" beside each player).
       points: stats ? (stats.get(c.id) ?? 0) : outlast ? castawayPoints(view, c) : pieces.hasActiveRoster ? castawayEventStats(view, c.id).total : null,
-      ...(lines?.get(c.id) ? { stats: lines.get(c.id) } : {}),
+      ...(lines?.get(c.id) ? { stats: lines.get(c.id), statsOf: lines.ep?.get(c.id) } : {}),
       ...(projected(c.id) !== null ? { projected: projected(c.id)!, ...projParts(c.id) } : {}),
     };
   });

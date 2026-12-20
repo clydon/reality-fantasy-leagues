@@ -37,7 +37,7 @@ export interface WeekCard {
   mine: string[] | null;
   theirs: string[] | "hidden" | null;
   /** Last week in a line, once it's in and you've seen it: "Ep 3 · Lost to Bo · 0–3". */
-  last: { episode: number; line: string; result: "win" | "loss" | "tie" | "quiet" | "final"; playerId?: string } | null;
+  last: { episode: number; line: string; result: "win" | "loss" | "tie" | "quiet" | "final"; playerId?: string; /** Who can still change it (their own pace). */ open?: string } | null;
   /** The season's champion, once there is one. */
   champion: WeekSide | null;
   /** Round e3n: the hero's display line in place of "You" (a sport's seat out of the championship, or its season over and not won:
@@ -343,6 +343,12 @@ function lastLine(g: GameView, l: NonNullable<NonNullable<GameView["matchups"]>[
   const opp = g.table.find((r) => r.playerId === l.opponent);
   const who = opp ? first(opp.name) : l.stand === "median" ? "the middle score" : "a bye";
   if (l.result === null) return { episode: l.episode, line: `${epName(W, l.episode, "tag")} · Counted for nobody · records unchanged`, result: "quiet" };
+  // Lane 6 part 7 (the part 6 cold read's first miss: "Beat Fan" beside Fan's held week): at their own pace an opponent who hasn't
+  // played the week yet can still change that lineup, so it's a lead, not a result, and never the win's colour.
+  if (opp?.toPlay?.includes(l.episode)) {
+    const lead = l.result === "win" ? `Ahead of ${who}` : l.result === "loss" ? `Behind ${who}` : `Level with ${who}`;
+    return { episode: l.episode, line: `${epName(W, l.episode, "tag")} · ${lead} · ${scoreWords(l.points ?? 0, l.against)}`, result: "quiet", open: who };
+  }
   const verb = l.result === "win" ? `Beat ${who}` : l.result === "loss" ? `Lost to ${who}` : `Tied ${who}`;
   return { episode: l.episode, line: `${epName(W, l.episode, "tag")} · ${verb} · ${scoreWords(l.points ?? 0, l.against)}`, result: l.result };
 }

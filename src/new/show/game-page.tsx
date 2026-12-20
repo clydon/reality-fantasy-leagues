@@ -13,6 +13,7 @@ import { sportsTitle } from "@/lib/sports/game-title";
 import { SportGameCard, SportHowItPlays, SportPicks, sportOneQuestion } from "../sports/sport-game-page";
 import { SlatePage, slateQuestion } from "../sports/slate";
 import { SeasonRace } from "../sports/season-race";
+import { useRegisterWeekShow } from "../sports/week-show";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { ChevronRight } from "lucide-react";
@@ -270,7 +271,8 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
   // a lineup that's set, one plain line to change it.
   const lineupMove = wmove?.kind === "lineup" || wmove?.kind === "pick";
   // A set lineup still open, said as one plain line to change it (its words behind or early: not seen the results yet).
-  const changeWords = week?.tone === "behind" || week?.tone === "early" ? (sportLeague ? "Not seen the scores yet? Change your lineup" : "Not watched it yet? Change your lineup") : "Change your lineup";
+  // A sport's says which week it changes, never a question (lane 6 part 7, the main session: the page above is the held week's).
+  const changeWords = week?.tone === "behind" || week?.tone === "early" ? (sportLeague ? (wg.lineup ? `Set ${epName(show.words, wg.lineup.episode, "short")}'s lineup` : "Change your lineup") : "Not watched it yet? Change your lineup") : "Change your lineup";
   // BACKLOG 469's listed item (found again by the preseason's runs, 2026-12-12): optional add/drops open took the line's place, so a
   // set lineup opened only from the matchup. Both are said: the lineup's line first, the add/drops' under it.
   // Out of the championship, a lineup still open is still yours to change: its week counts in your points (BACKLOG 469 i, the user
@@ -366,15 +368,19 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
       setRevealing(false);
     }
   };
+  const showWeek = () => (paced ? setAsking(moveDue ? "move" : "watched") : revealEp !== null && airAsk.ask(revealEp));
+  // Lane 6 part 7: the matchup sheet of the held week shows it through this same Show (sports/week-show.ts).
+  useRegisterWeekShow(sportLeague ? wg.leagueId : null, sportLeague && week && (week.tone === "behind" || week.tone === "early") && revealEp !== null ? { episode: revealEp, moveDue, go: showWeek } : null);
   // A sport's week at your own pace (round e3n, carried in from e3b): its results are shown, not watched (a week is a dozen games),
   // and while the lineup is undone it comes first, the reveal plain under it.
   const reveal =
     week && (week.tone === "behind" || week.tone === "early") && revealEp !== null ? (
       <div className="mt-3" data-week-reveal>
-        <Btn tone={moveDue ? "optional" : "ink"} wide disabled={revealing} onClick={() => (paced ? setAsking(moveDue ? "move" : "watched") : airAsk.ask(revealEp))}>
+        {/* Lane 6 part 7 (the main session: no white plates): the reveal's own button, the yellow unless your move comes first. */}
+        <Btn tone={moveDue ? "optional" : sportLeague ? "must" : "ink"} wide disabled={revealing} onClick={showWeek}>
           {revealing ? (sportLeague ? "Showing…" : "Revealing…") : paced ? (sportLeague ? `Show ${epShort}'s results` : `I've watched ${epShort} · Reveal`) : week.tone === "early" ? `Reveal ${epShort}'s early results` : `Reveal ${epShort}`}
         </Btn>
-        <p className="mt-1.5 text-[13px] text-muted-foreground">{paced ? "Results for this game, at your own pace." : `One reveal for every game you play on ${show.header?.show.name ?? "this show"}.`}</p>
+        {!(sportLeague && paced) && <p className="mt-1.5 text-[13px] text-muted-foreground">{paced ? "Results for this game, at your own pace." : `One reveal for every game you play on ${show.header?.show.name ?? "this show"}.`}</p>}
       </div>
     ) : null;
   // Manage this game (settings Round 3a): the bar's gear, for whoever runs it.

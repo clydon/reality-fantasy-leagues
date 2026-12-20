@@ -6,6 +6,7 @@
 //   bell        the bell's lines                                           league     the league's Games tab (your games' cards)
 //   schedule    the league's Schedule tab (this week's slate)
 //   page-S1     the week's Pick'em page (the slate)                       page-S3    the Season league's page
+//   matchup-S3  the Season league's matchup sheet (whole: its own scroll)  matchup-S3-last  last week's (a played week's lens)
 //   page-S1-lit the Pick'em page, a standings row tapped (its race line lit)
 //   call-final  Bills at Chiefs' matchup (a Call it, final)               call-live  Eagles at Jets' matchup (a Call it, live)
 //   call-before Cowboys at Giants' matchup (a Call it, to come)           call-last  last week's Jets at Giants (a Call it, final)
@@ -99,7 +100,9 @@ const STEPS = {
   "page-S1": { whole: true, go: (p) => (page("week") ? goto(p, page("week")) : "none") },
   "page-S3": { whole: true, go: (p) => (page("season") ? goto(p, page("season")) : "none") },
   // The Season league's head to head opened from its page (lane 6 part 6: the lineups side by side), and its Settings (the gear).
-  "matchup-S3": { whole: true, go: async (p) => (page("season") ? (await goto(p, page("season")), (await tap(p.locator("[data-open-matchup]").first())) ? settle(p, 2000) : "none") : "none") },
+  "matchup-S3": { whole: true, sheet: true, go: async (p) => (page("season") ? (await goto(p, page("season")), (await tap(p.locator("[data-open-matchup]").first())) ? settle(p, 2000) : "none") : "none") },
+  // Last week's head to head (the page's last-week plate): a played week's sheet, Projected | Actual.
+  "matchup-S3-last": { whole: true, sheet: true, go: async (p) => (page("season") ? (await goto(p, page("season")), (await tap(p.locator("[data-open-last]").first())) ? settle(p, 2000) : "none") : "none") },
   "settings-S3": { whole: true, go: async (p) => (page("season") ? (await goto(p, `${page("season")}?page=game-settings&game=${game("season").leagueId}`), settle(p, 8000)) : "none") },
   // A season's page scrolled to its race graph, and with a row tapped (its person's line lit).
   season: { whole: true, go: async (p) => (await goto(p, page("season")), (await toRace(p)) ? settle(p, 600) : "none") },
@@ -141,6 +144,27 @@ const STEPS = {
   },
 };
 
+/** A sheet's whole frame (lane 6 part 7: the page's full-page shot showed the page behind it): the open sheet's own scroller let out
+ *  to its full height, the phone made that tall, then put back. */
+async function sheetWhole(p, file) {
+  const extra = await p.evaluate(() => {
+    const d = [...document.querySelectorAll("[role=dialog]")].at(-1);
+    if (!d) return 0;
+    const sc = [...d.querySelectorAll("*")].find((e) => getComputedStyle(e).overflowY === "auto" && e.scrollHeight > e.clientHeight);
+    if (!sc) return 0;
+    const more = sc.scrollHeight - sc.clientHeight;
+    d.style.maxHeight = "none";
+    d.style.height = "auto";
+    sc.style.overflow = "visible";
+    return more;
+  });
+  const size = p.viewportSize();
+  await p.setViewportSize({ width: size.width, height: size.height + extra });
+  await settle(p, 600);
+  await p.screenshot({ path: file });
+  await p.setViewportSize(size);
+}
+
 (async () => {
   const views = arg("views", Object.keys(STEPS).join(",")).split(",");
   const record = {};
@@ -162,7 +186,8 @@ const STEPS = {
           continue;
         }
         await p.screenshot({ path: path.join(dir, `${v}.png`) });
-        if (step.whole) await p.screenshot({ path: path.join(dir, `${v}-whole.png`), fullPage: true });
+        if (step.sheet) await sheetWhole(p, path.join(dir, `${v}-whole.png`));
+        else if (step.whole) await p.screenshot({ path: path.join(dir, `${v}-whole.png`), fullPage: true });
         record[`${who}/${v}`] = await firstView(p);
         console.log(`${who}/${v}: ${record[`${who}/${v}`].slice(0, 160)}`);
       }
