@@ -933,7 +933,10 @@ lossless rename (step 1's second half) and their place in the ratchet. [M · des
 
 ### Faces
 
-**600. Everyone gets a face by default, unique on their couch** (the user, 2026-12-20, M: "start assigning users random avatars
+**600. Everyone gets a face by default, unique on their couch: built on `redesign` (2026-12-20), with migration 0485; the story
+https://claude.ai/artifact/7whn8ampbC1ZYjUD8kLtyq; decisions.md "Faces for everyone".** What's left: the reveal's plates and the chat
+draw the faces (Avatar) but weren't shot; the bell and the push carry no faces (words only); TinyFace (16-18 px) keeps initials by
+decision. The original entry follows. (The user, 2026-12-20, M: "start assigning users random avatars
 (and allow them to upload their own or pick from the bunch as long as no one else on the couch has the same) it makes user's
 squares more identifiable"). Today someone without an uploaded picture is a coloured square with an initial (src/new/show/people-look.tsx
 PersonTile; src/lib/people.ts colourOf and the couch's colour rule: whoever didn't choose a colour takes the next one nobody there has).

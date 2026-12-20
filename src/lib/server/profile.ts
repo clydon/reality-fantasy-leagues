@@ -3,6 +3,7 @@ import StateLogic from "@/lib/game/state-logic.js";
 import { auth } from "@/lib/auth";
 import { realEmail } from "@/lib/no-email";
 import { isPaletteColour, paletteColour } from "@/lib/people";
+import { isFaceChoice } from "@/lib/faces";
 import { DEFAULT_THEME, isTheme, type Theme } from "@/lib/appearance";
 import { sharingFrom, SHARE_SWITCHES, type ShareSwitch, type Sharing } from "@/lib/sharing";
 import { USERNAME_RULE } from "@/lib/usernames";
@@ -31,6 +32,10 @@ export interface Profile {
   colour: string | null;
   /** Your picture's version (when it was saved, ms), else null. */
   picture: number | null;
+  /** Your face (src/lib/faces.ts, BACKLOG 600): null for the one your id makes, "initial", or one of the bunch. */
+  face: string | null;
+  /** The bunch's faces someone else on one of your couches wears, with whose (the picker shows them taken). */
+  taken: { face: string; userId: string; name: string }[];
   /** Results wait for you to reveal them (user_settings.show_results_immediately turned round). */
   hideScores: boolean;
   /** Sports scores too (user_settings.hide_sports_scores, U1's sports slice): a sports game that's begun says only when it started
@@ -60,9 +65,9 @@ export interface Profile {
 
 /** Your profile and settings (GET /api/me/profile). */
 export async function readProfile(user: SessionUser): Promise<Profile> {
-  const [{ rows }, { rows: first }, notify] = await Promise.all([
+  const [{ rows }, { rows: first }, notify, { rows: taken }] = await Promise.all([
     pool.query(
-      `SELECT u.username, u.name, u.email, s.colour, s.theme, COALESCE(s.show_results_immediately, false) AS immediate, COALESCE(s.hide_sports_scores, true) AS sports_hidden, COALESCE(s.reddit_swearing, false) AS reddit_swearing,
+      `SELECT u.username, u.name, u.email, s.colour, s.face, s.theme, COALESCE(s.show_results_immediately, false) AS immediate, COALESCE(s.hide_sports_scores, true) AS sports_hidden, COALESCE(s.reddit_swearing, false) AS reddit_swearing,
               (EXTRACT(EPOCH FROM p.updated_at) * 1000)::bigint AS picture,
               EXISTS (SELECT 1 FROM account a WHERE a."userId" = u.id AND a."providerId" = 'credential') AS password,
               EXISTS (SELECT 1 FROM account a WHERE a."userId" = u.id AND a."providerId" = 'google') AS google
@@ -77,6 +82,15 @@ export async function readProfile(user: SessionUser): Promise<Profile> {
       [user.id]
     ),
     readNotify(user.id),
+    pool.query(
+      `SELECT DISTINCT ON (s.face) s.face, b.user_id, left(split_part(COALESCE(NULLIF(trim(u.name), ''), u.username), ' ', 1), 15) AS name
+         FROM couch_members a JOIN couches c ON c.id = a.couch_id AND c.deleted_at IS NULL
+         JOIN couch_members b ON b.couch_id = a.couch_id AND b.user_id <> a.user_id
+         JOIN user_settings s ON s.user_id = b.user_id JOIN "user" u ON u.id = b.user_id
+        WHERE a.user_id = $1 AND s.face LIKE 'openPeeps:%'
+        ORDER BY s.face, b.user_id`,
+      [user.id]
+    ),
   ]);
   const r = rows[0];
   if (!r) throw new HttpError(404, "No such account");
@@ -85,6 +99,8 @@ export async function readProfile(user: SessionUser): Promise<Profile> {
     name,
     colour: paletteColour(r.colour),
     picture: r.picture == null ? null : Number(r.picture),
+    face: (r.face as string | null) ?? null,
+    taken: taken.map((t) => ({ face: t.face as string, userId: t.user_id as string, name: t.name as string })),
     hideScores: !r.immediate,
     hideSportsScores: !!r.sports_hidden,
     redditSwearing: !!r.reddit_swearing,
@@ -152,7 +168,7 @@ function mayChange(session: Session) {
  */
 export async function saveSettings(
   session: Session,
-  body: { colour?: unknown; hideScores?: unknown; hideSportsScores?: unknown; redditSwearing?: unknown; notify?: unknown; sharing?: unknown; theme?: unknown; hubCouch?: unknown }
+  body: { colour?: unknown; face?: unknown; hideScores?: unknown; hideSportsScores?: unknown; redditSwearing?: unknown; notify?: unknown; sharing?: unknown; theme?: unknown; hubCouch?: unknown }
 ): Promise<void> {
   mayChange(session);
   if (body.notify !== undefined) {
@@ -166,6 +182,25 @@ export async function saveSettings(
     if (body.colour !== null && !isPaletteColour(body.colour)) throw new HttpError(400, "Pick one of the colours");
     args.push(body.colour);
     sets.push(`colour = $${args.length}`);
+  }
+  if ("face" in body) {
+    if (!isFaceChoice(body.face)) throw new HttpError(400, "Pick one of the faces, or your initial");
+    // One face each on a couch (BACKLOG 600): one of the bunch someone else on one of your couches wears is theirs.
+    if (typeof body.face === "string" && body.face !== "initial") {
+      const { rows } = await pool.query(
+        `SELECT left(split_part(COALESCE(NULLIF(trim(u.name), ''), u.username), ' ', 1), 15) AS name
+           FROM couch_members a JOIN couches c ON c.id = a.couch_id AND c.deleted_at IS NULL
+           JOIN couch_members b ON b.couch_id = a.couch_id AND b.user_id <> a.user_id
+           JOIN user_settings s ON s.user_id = b.user_id JOIN "user" u ON u.id = b.user_id
+          WHERE a.user_id = $1 AND s.face = $2 LIMIT 1`,
+        [session.user.id, body.face]
+      );
+      if (rows.length) throw new HttpError(409, `${rows[0].name} wears that face on your couch. Pick another.`);
+    }
+    args.push(body.face);
+    sets.push(`face = $${args.length}`);
+    // Your face is the one you picked: a picture you'd uploaded goes (the picker says so before you save).
+    await pool.query("DELETE FROM user_pictures WHERE user_id = $1", [session.user.id]);
   }
   if ("hideScores" in body) {
     if (typeof body.hideScores !== "boolean") throw new HttpError(400, "hideScores must be true or false");

@@ -16,11 +16,13 @@ import { toast } from "../ui/toast";
 import { useLiveGame, useSides } from "./live-view";
 import { TeamMark } from "./parts";
 import { Faces } from "../ui/bars";
+import { LookProvider, PersonFill, PersonTile, usePeopleLook } from "../show/people-look";
 import { clockOf, dayOf, useGameScore } from "./scores";
 import type { Side } from "./live-strip";
 
 type View = NonNullable<GameView["squares"]>;
-type Seat = { id: string; name: string; short: string; you: boolean; points: number };
+/** `face`: whose face the seat wears (its account, else the seat: BACKLOG 600); `real`: its first name, for its letter. */
+type Seat = { id: string; name: string; short: string; you: boolean; points: number; face: string; real: string };
 
 const first = (name: string) => name.split(/\s+/)[0] ?? name;
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -41,11 +43,11 @@ function payNames(league: string): (at: SquaresPay["at"]) => { tag: string; word
 /** Each seat's short name on the board: its first letter, two where two seats share one. */
 function seatsOf(g: GameView): Map<string, Seat> {
   // Your own squares carry your initial too (the white rule says they're yours); "You" is the name beside it.
-  const rows = g.table.map((r) => ({ id: r.playerId, real: first(r.name), name: r.you ? "You" : first(r.name), you: r.you, points: r.total }));
+  const rows = g.table.map((r) => ({ id: r.playerId, face: r.userId ?? r.playerId, real: first(r.name), name: r.you ? "You" : first(r.name), you: r.you, points: r.total }));
   const key = (r: { real: string }) => r.real[0]?.toUpperCase() ?? "?";
   const firsts = new Map<string, number>();
   for (const r of rows) firsts.set(key(r), (firsts.get(key(r)) ?? 0) + 1);
-  return new Map(rows.map(({ real, ...r }) => [r.id, { ...r, short: (firsts.get(key({ real })) ?? 0) > 1 ? real.slice(0, 2) : key({ real }) }]));
+  return new Map(rows.map((r) => [r.id, { ...r, short: (firsts.get(key(r)) ?? 0) > 1 ? r.real.slice(0, 2) : key(r) }]));
 }
 
 export function SquaresBoard({ g, seasonId, league }: { g: GameView; seasonId: string; league: string }) {
@@ -65,6 +67,8 @@ function Board({ g, v, seasonId, league, ev }: { g: GameView; v: View; seasonId:
   const [saving, setSaving] = useState(false);
   const names = payNames(league);
   const seats = seatsOf(g);
+  // Everyone's face on their colour, one each on the board (BACKLOG 600: "it makes user's squares more identifiable").
+  const look = usePeopleLook([...seats.values()].map((s) => ({ id: s.face, name: s.real })));
   const me = g.playerId;
   // The sides: down the side the first's last digit (the engine's: ESPN's first, the home side), across the top the other's.
   const down: Side | null = sides.find((s) => s.id === v.rows) ?? sides.find((s) => s.home) ?? null;
@@ -171,6 +175,7 @@ function Board({ g, v, seasonId, league, ev }: { g: GameView; v: View; seasonId:
   const anyPaid = !held && settled.length > 0;
 
   return (
+    <LookProvider look={look}>
     <section data-squares={v.open ? "open" : held ? "held" : live ? "live" : over ? "final" : "locked"} className="mx-4 mt-4 rounded-[8px] bg-card px-3 pb-3 pt-3">
       <b className="block px-0.5 text-[18px] font-semibold leading-snug" data-squares-lead>
         {lead}
@@ -259,6 +264,9 @@ function Board({ g, v, seasonId, league, ev }: { g: GameView; v: View; seasonId:
               const tag = paidTo.get(c);
               const ring = now?.cell === c;
               const who = yours ? "yours" : theirs ? `${seats.get(theirs)?.name ?? "someone"}'s` : "open";
+              // Whose face fills it: the holder's, unless it's a pay nobody had (its tag says the pay).
+              const face = (yours ? seats.get(me ?? "") : theirs ? seats.get(theirs) : null) ?? null;
+              const drawn = face && !(tag && !tag.paid) ? face : null;
               return (
                 <button
                   key={c}
@@ -270,12 +278,24 @@ function Board({ g, v, seasonId, league, ev }: { g: GameView; v: View; seasonId:
                   aria-selected={yours}
                   aria-label={`${v.digits ? `${down?.short ?? ""} ${v.digits.rows[r].join(" or ")}, ${across?.short ?? ""} ${v.digits.cols[k].join(" or ")}` : `Row ${r + 1}, column ${k + 1}`}: ${who}${tag ? (tag.paid ? `, won ${tag.tag}` : `, ${tag.tag}'s square, nobody's`) : ""}`}
                   onClick={() => tap(c)}
-                  className={`relative grid aspect-square min-w-0 place-items-center rounded-[3px] text-[12px] leading-none transition-colors duration-100 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-foreground disabled:cursor-default ${
-                    ring ? "bg-live/30 font-bold text-foreground outline-[2.5px] -outline-offset-[2.5px] outline-live" : tag?.paid ? `bg-good/30 font-bold text-good ${yours ? "shadow-[inset_0_0_0_1.5px_var(--color-foreground)]" : ""}` : tag ? "bg-background text-[10px] font-semibold text-muted-foreground" : yours ? "bg-foreground/[0.18] font-bold text-foreground shadow-[inset_0_0_0_1.5px_var(--color-foreground)]" : theirs ? "bg-background text-muted-foreground" : v.open ? "nd-press cursor-pointer bg-foreground/[0.11]" : "bg-background"
+                  className={`relative grid aspect-square min-w-0 place-items-center overflow-hidden rounded-[3px] text-[12px] leading-none transition-colors duration-100 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-foreground disabled:cursor-default ${
+                    drawn
+                      ? // A face fills it; the live square and a paid one ring it (outlines paint over the face), yours keeps its white rule.
+                        `${v.open ? "nd-press cursor-pointer" : ""} ${ring ? "outline-[2.5px] -outline-offset-[2.5px] outline-live" : tag?.paid ? "outline-[2.5px] -outline-offset-[2.5px] outline-good" : ""}`
+                      : ring ? "bg-live/30 font-bold text-foreground outline-[2.5px] -outline-offset-[2.5px] outline-live" : tag?.paid ? `bg-good/30 font-bold text-good ${yours ? "shadow-[inset_0_0_0_1.5px_var(--color-foreground)]" : ""}` : tag ? "bg-background text-[10px] font-semibold text-muted-foreground" : yours ? "bg-foreground/[0.18] font-bold text-foreground shadow-[inset_0_0_0_1.5px_var(--color-foreground)]" : theirs ? "bg-background text-muted-foreground" : v.open ? "nd-press cursor-pointer bg-foreground/[0.11]" : "bg-background"
                   }`}
                 >
                   {/* A paid square keeps whose it was (the tiles say which pay); nobody's says its pay. */}
-                  {tag && !tag.paid ? tag.tag : yours ? seats.get(me)?.short : theirs ? seats.get(theirs)?.short : ""}
+                  {drawn ? (
+                    <>
+                      <PersonFill id={drawn.face} name={drawn.real} />
+                      {yours && <i aria-hidden className="absolute inset-0 rounded-[3px] shadow-[inset_0_0_0_2px_var(--color-foreground)]" />}
+                    </>
+                  ) : tag && !tag.paid ? (
+                    tag.tag
+                  ) : (
+                    ""
+                  )}
                 </button>
               );
             })}
@@ -306,9 +326,7 @@ function Board({ g, v, seasonId, league, ev }: { g: GameView; v: View; seasonId:
       <ul className={`${anyPaid ? "mt-0.5" : "mt-3"} divide-y divide-border/60`} data-squares-people>
         {people.map((s) => (
           <li key={s.id} className="flex items-center gap-2.5 py-2 text-row">
-            <span className={`grid size-6 flex-none place-items-center rounded-[3px] text-[12px] font-bold ${s.you ? "bg-foreground/[0.18] shadow-[inset_0_0_0_1.5px_var(--color-foreground)]" : "bg-foreground/[0.06] text-muted-foreground"}`} aria-hidden>
-              {s.short}
-            </span>
+            <PersonTile id={s.face} name={s.real} size={24} you={s.you} />
             <span className={`min-w-0 flex-1 truncate ${s.you ? "font-semibold" : ""}`}>{s.name}</span>
             <span className="text-detail text-muted-foreground">{now?.seat === s.id ? <b className="font-semibold text-live">On the score now · </b> : null}{plural(s.held, "square")}</span>
             {anyPaid && <b className="type-num w-10 text-right text-[17px] leading-none">{s.points}</b>}
@@ -316,6 +334,7 @@ function Board({ g, v, seasonId, league, ev }: { g: GameView; v: View; seasonId:
         ))}
       </ul>
     </section>
+    </LookProvider>
   );
 }
 

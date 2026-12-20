@@ -2,9 +2,11 @@
 
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Check, ImagePlus, Trash2 } from "lucide-react";
+import { Check, ImagePlus, Shuffle, Trash2 } from "lucide-react";
 import { changePassword, requestPasswordReset } from "@/lib/auth-client";
 import { colourOf, PALETTE, pictureUrl } from "@/lib/people";
+import { BUNCH, BUNCH_PAGE, bunchFace, faceSeed } from "@/lib/faces";
+import { faceUri } from "../ui/face-art";
 import { profileApi, useAfterProfile, useProfile, type Profile } from "../data";
 import { useMe } from "../session";
 import { Btn } from "../ui/parts";
@@ -14,24 +16,92 @@ import { Field } from "../welcome/account";
 import { Ask, Segmented } from "./controls";
 
 // Settings' sheets (docs/PLAN-new-design.md step 15 part 1; the mock's settings.js and its profile's Edit): your profile (your
-// name, colour and picture), Change password, Report a problem, How each game works.
+// name, face, colour and picture), Change password, Report a problem, How each game works.
 
-/** Your face as the profile has it: your picture, else your initial on your colour. */
-function BigFace({ me, p, size }: { me: { id: string; name: string }; p: Profile | undefined; size: number }) {
-  const name = p?.name ?? me.name;
+/** A face as you'd wear it: `pick` (a face choice, src/lib/faces.ts) drawn on your colour; your picture when `picture` is set. */
+function FaceTile({ id, name, colour, pick, picture, size, round = 4 }: { id: string; name: string; colour: string; pick: string | null; picture?: number | null; size: number; round?: number }) {
+  const seed = picture != null ? null : faceSeed(id, pick);
   return (
     <span
-      data-profile-face={p?.picture != null ? "picture" : "initial"}
-      className="type-num relative grid flex-none place-items-center overflow-hidden rounded-[4px] text-[#121018]"
-      style={{ width: size, height: size, fontSize: Math.round(size * 0.46), background: colourOf(me.id, p?.colour) }}
+      data-profile-face={picture != null ? "picture" : seed ? "art" : "initial"}
+      className="type-num relative grid flex-none place-items-center overflow-hidden text-[#121018]"
+      style={{ width: size, height: size, borderRadius: round, fontSize: Math.round(size * 0.46), background: colour }}
       aria-hidden
     >
-      {name.slice(0, 1).toUpperCase()}
-      {p?.picture != null && (
+      {!seed && name.slice(0, 1).toUpperCase()}
+      {seed && (
+        // eslint-disable-next-line @next/next/no-img-element -- a face drawn here from its seed (a data URL), nothing fetched
+        <img src={faceUri(seed)} alt="" draggable={false} className="absolute inset-0 size-full" />
+      )}
+      {picture != null && (
         // eslint-disable-next-line @next/next/no-img-element -- your own small picture, kept by the browser (?v=)
-        <img src={pictureUrl(me.id, p.picture)} alt="" className="absolute inset-0 size-full object-cover" />
+        <img src={pictureUrl(id, picture)} alt="" className="absolute inset-0 size-full object-cover" />
       )}
     </span>
+  );
+}
+
+/** The page of the bunch a face is on (its first page when it isn't one of the bunch). */
+const pageOf = (face: string | null) => {
+  const i = face?.startsWith("openPeeps:") ? BUNCH.indexOf(face.slice(10)) : -1;
+  return i < 0 ? 0 : Math.floor(i / BUNCH_PAGE);
+};
+const PAGES = Math.ceil(BUNCH.length / BUNCH_PAGE);
+
+/**
+ * Your face (BACKLOG 600; the user, 2026-12-20: "pick from the bunch as long as no one else on the couch has the same"): the face your
+ * id made you first, your initial, then a page of the bunch, "More faces" for the next. A face someone else on one of your couches
+ * wears is theirs: dimmed, with their name, and a tap says whose. A tap only tries one on (the big face and the foot show it as your
+ * couch will see it); Wear it saves, Keep mine puts yours back.
+ */
+function FacePicker({ me, name, colour, current, hasPicture, taken, trying, onTry }: { me: string; name: string; colour: string; current: string | null; hasPicture: boolean; taken: Profile["taken"]; trying: string | null | undefined; onTry: (face: string | null) => void }) {
+  const [page, setPage] = useState(() => pageOf(current));
+  const whose = new Map(taken.map((t) => [t.face, t.name]));
+  const shown = trying !== undefined ? trying : hasPicture ? "picture" : current;
+  const tiles: { face: string | null; label: string; caption?: string }[] = [
+    { face: null, label: "The face made for you", caption: "Original" },
+    { face: "initial", label: `Your initial, ${name.slice(0, 1).toUpperCase()}`, caption: "Initial" },
+    ...BUNCH.slice(page * BUNCH_PAGE, page * BUNCH_PAGE + BUNCH_PAGE).map((s, i) => ({ face: bunchFace(s), label: `Face ${page * BUNCH_PAGE + i + 1}` })),
+  ];
+  return (
+    <div data-face-picker>
+      <div role="radiogroup" aria-label="Your face" className="grid grid-cols-5 gap-2">
+        {tiles.map((t) => {
+          const on = shown === t.face;
+          const theirs = t.face ? whose.get(t.face) : undefined;
+          return (
+            <button
+              key={t.face ?? "own"}
+              type="button"
+              role="radio"
+              aria-checked={on}
+              aria-disabled={theirs ? true : undefined}
+              aria-label={theirs ? `${t.label}: ${theirs} wears it` : t.label}
+              data-face-choice={t.face ?? "own"}
+              data-taken={theirs ? "" : undefined}
+              onClick={() => (theirs ? toast.quiet(`${theirs} wears that face on your couch`) : onTry(t.face))}
+              className={`nd-press relative aspect-square overflow-hidden rounded-[4px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground ${on ? "outline-2 outline-offset-2 outline-foreground" : ""}`}
+            >
+              <span className={theirs ? "opacity-35 grayscale" : ""}>
+                <FaceTile id={me} name={name} colour={colour} pick={t.face} size={64} round={0} />
+              </span>
+              {(t.caption || theirs) && (
+                <span className={`absolute inset-x-0 bottom-0 truncate px-1 py-0.5 text-center text-badge font-semibold ${theirs ? "bg-background/85 text-foreground" : "bg-background/70 text-foreground"}`}>{theirs ?? t.caption}</span>
+              )}
+              {on && (
+                <span aria-hidden className="absolute right-1 top-1 grid size-[18px] place-items-center rounded-full bg-foreground text-background">
+                  <Check className="size-3" strokeWidth={3.5} />
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </div>
+      <Btn className="mt-3 h-11 w-full" data-face-more onClick={() => setPage((page + 1) % PAGES)}>
+        <Shuffle className="size-4" aria-hidden />
+        More faces
+      </Btn>
+    </div>
   );
 }
 
@@ -70,7 +140,9 @@ export function ProfileSheet({ open, onOpenChange }: { open: boolean; onOpenChan
   const after = useAfterProfile();
   const router = useRouter();
   const [draft, setDraft] = useState<string | null>(null);
-  const [busy, setBusy] = useState<"name" | "colour" | "picture" | null>(null);
+  const [busy, setBusy] = useState<"name" | "colour" | "picture" | "face" | null>(null);
+  // A face being tried on (undefined: none): shown on the big face and the foot until Wear it or Keep mine.
+  const [trying, setTrying] = useState<string | null | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
   const [removing, setRemoving] = useState(false);
   const file = useRef<HTMLInputElement>(null);
@@ -112,6 +184,25 @@ export function ProfileSheet({ open, onOpenChange }: { open: boolean; onOpenChan
     }
   };
 
+  const tryFace = (face: string | null) => setTrying(p && face === p.face && p.picture == null ? undefined : face);
+
+  const wearFace = async () => {
+    if (!p || trying === undefined || busy) return;
+    const was = p.face;
+    const hadPicture = p.picture != null;
+    setBusy("face");
+    try {
+      await after(await profileApi.save({ face: trying }));
+      setTrying(undefined);
+      // Undo puts the face back; a picture that went can't come back (the foot said so before Wear it).
+      toast("Saved: your face", hadPicture ? {} : { undo: async () => void (await after(await profileApi.save({ face: was }))) });
+    } catch (e) {
+      toast.quiet((e as Error).message);
+    } finally {
+      setBusy(null);
+    }
+  };
+
   const choosePicture = async (f: File | undefined) => {
     if (!f) return;
     setBusy("picture");
@@ -134,7 +225,7 @@ export function ProfileSheet({ open, onOpenChange }: { open: boolean; onOpenChan
     try {
       await profileApi.removePicture();
       await after();
-      toast("Picture removed: your initial's back");
+      toast("Picture removed: your face is back");
     } catch (e) {
       toast.quiet((e as Error).message);
     } finally {
@@ -143,16 +234,49 @@ export function ProfileSheet({ open, onOpenChange }: { open: boolean; onOpenChan
   };
 
   const chosen = p ? colourOf(me.id, p.colour) : null;
+  const shownName = p?.name ?? me.name;
+  const colour = colourOf(me.id, p?.colour);
+  // The face shown: the one being tried on, else yours (your picture over it).
+  const pick = trying !== undefined ? trying : (p?.face ?? null);
+  const picture = trying !== undefined ? null : (p?.picture ?? null);
+  const foot =
+    trying !== undefined && p ? (
+      <div data-face-foot className="flex flex-col gap-2.5">
+        {/* As the couch will see it: a Squares tile's 30 px and a row's 46, then the two ways on. */}
+        <div className="flex items-center gap-2.5">
+          <FaceTile id={me.id} name={shownName} colour={colour} pick={trying} size={30} round={7} />
+          <FaceTile id={me.id} name={shownName} colour={colour} pick={trying} size={46} round={4} />
+          <span className="min-w-0 flex-1 text-body-small leading-snug text-muted-foreground">{p.picture != null ? "How your couch sees you. Your picture goes." : "How your couch sees you"}</span>
+        </div>
+        <div className="grid grid-cols-2 gap-2">
+          <Btn className="h-11" data-face-keep onClick={() => setTrying(undefined)}>
+            Keep mine
+          </Btn>
+          <Btn tone="ink" className="h-11" data-face-wear disabled={busy === "face"} onClick={() => void wearFace()}>
+            {busy === "face" ? "Saving…" : "Wear it"}
+          </Btn>
+        </div>
+      </div>
+    ) : undefined;
   return (
-    <Sheet open={open} onOpenChange={onOpenChange} title="Your profile" subtitle="What your couch sees of you">
+    <Sheet
+      open={open}
+      onOpenChange={(o) => {
+        if (!o) setTrying(undefined);
+        onOpenChange(o);
+      }}
+      title="Your profile"
+      subtitle="What your couch sees of you"
+      foot={foot}
+    >
       <div data-profile-sheet className="flex flex-col">
         <div className="flex items-center gap-4">
-          <BigFace me={me} p={p} size={88} />
+          <FaceTile id={me.id} name={shownName} colour={colour} pick={pick} picture={picture} size={88} />
           <div className="flex min-w-0 flex-1 flex-col gap-2">
             <input ref={file} type="file" accept="image/*" className="sr-only" data-picture-input onChange={(e) => choosePicture(e.target.files?.[0])} tabIndex={-1} aria-hidden />
             <Btn className="h-11 justify-start" data-picture-choose disabled={!p || busy === "picture"} onClick={() => file.current?.click()}>
               <ImagePlus className="size-5" aria-hidden />
-              {busy === "picture" ? "Saving…" : p?.picture != null ? "Change picture" : "Add a picture"}
+              {busy === "picture" ? "Saving…" : p?.picture != null ? "Change picture" : "Upload a picture"}
             </Btn>
             {p?.picture != null && (
               <button type="button" data-picture-remove disabled={busy === "picture" || removing} onClick={() => setRemoving(true)} className="flex h-11 items-center gap-2 text-body-small font-semibold text-muted-foreground">
@@ -165,7 +289,7 @@ export function ProfileSheet({ open, onOpenChange }: { open: boolean; onOpenChan
         {/* Undo can't bring a removed picture back: it asks first, in place. */}
         {removing && (
           <div className="mt-3">
-            <Ask data="picture-remove" title="Remove your picture?" line="Your initial shows instead." keep="Keep it" go="Remove it" onKeep={() => setRemoving(false)} onGo={() => void removePicture()} />
+            <Ask data="picture-remove" title="Remove your picture?" line="Your face shows instead." keep="Keep it" go="Remove it" onKeep={() => setRemoving(false)} onGo={() => void removePicture()} />
           </div>
         )}
 
@@ -198,6 +322,13 @@ export function ProfileSheet({ open, onOpenChange }: { open: boolean; onOpenChan
             </Btn>
           )}
         </div>
+
+        <p className="mb-2 mt-5 text-body-small font-semibold">Your face</p>
+        {p ? (
+          <FacePicker me={me.id} name={shownName} colour={colour} current={p.face} hasPicture={p.picture != null} taken={p.taken} trying={trying} onTry={tryFace} />
+        ) : (
+          <div aria-busy className="h-[360px] animate-pulse rounded-[4px] bg-card motion-reduce:animate-none" />
+        )}
 
         <p className="mb-2 mt-5 text-body-small font-semibold">Your colour</p>
                 <div role="radiogroup" aria-label="Your colour" className="grid grid-cols-6 gap-2">

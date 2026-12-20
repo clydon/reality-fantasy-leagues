@@ -329,7 +329,7 @@ focus.
 Bottom sheets on the panel with 14px top corners, a 26px caps title with one muted line, rising 380ms; they close with a swipe down. Destructive actions go last, in red text.
 
 ### Faces and marks
-- **The couch:** a square at 3px in the person's colour with their initial (`type-num`) or picture (`Avatar`, `PersonTile`), always beside their name; yours ringed in the ink.
+- **The couch:** a square at 3px in the person's colour wearing their face (Open Peeps, drawn from their id or the bunch face they chose: src/lib/faces.ts), their picture, or their initial (`type-num`) where they chose it or the tile is under 20px (`Avatar`, `PersonTile`, `PersonFill`), always beside their name; yours ringed in the ink. The colour shows around the head, so a 30px tile still says who it is.
 - **Athletes:** a round headshot, surname and jersey number, never a first name.
 - **Teams:** the couch's own picture for the team when there is one, else our mark: the city's short code on the team's colour with its corner cut (`TeamMark`). Never a league's logo.
 

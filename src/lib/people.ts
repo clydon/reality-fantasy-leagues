@@ -47,10 +47,12 @@ export function colourOf(id: string, chosen?: string | null): string {
 /** Where a picture is read from: its version (when it was saved, in ms) keeps a browser's copy right for good. */
 export const pictureUrl = (userId: string, version: number) => `/api/people/${encodeURIComponent(userId)}/picture?v=${version}`;
 
-/** A face as the screens draw it: their name, chosen colour (null: from their id) and picture version (null: none). */
+/** A face as the screens draw it: their name, chosen colour (null: from their id), picture version (null: none) and face (src/lib/
+ *  faces.ts: null for the one their id makes, "initial", or one of the bunch). */
 export interface Face {
   userId: string;
   name: string;
   colour: string | null;
   picture: number | null;
+  face?: string | null;
 }

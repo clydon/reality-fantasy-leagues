@@ -271,6 +271,8 @@ export interface Couch {
     joinedAt: string;
     colour: string | null;
     picture: number | null;
+    /** The face they chose (src/lib/faces.ts): null for the one their id makes. */
+    face?: string | null;
     watching: string[];
     at?: Record<string, number>;
     /** The shows they share where they're behind the latest episode and haven't been on since it aired (the design round's
@@ -291,7 +293,7 @@ export interface CouchShow extends SeasonHeader {
 export interface Home {
   /** You: your face, and your Appearance (step 15 part 4); whether you've seen the first-time tour (docs/PLAN-first-time-tour.md);
    *  whether you share Where I am (What your couch sees), for your own person sheet. */
-  user: { id: string; name: string; colour: string | null; picture: number | null; theme: Theme; tourSeen?: boolean; shareWhere?: boolean; hubCouch?: string | null; champClosed?: string[] };
+  user: { id: string; name: string; colour: string | null; picture: number | null; face?: string | null; theme: Theme; tourSeen?: boolean; shareWhere?: boolean; hubCouch?: string | null; champClosed?: string[] };
   couches: Couch[];
   shows: HomeShow[];
   /** The couches' shows you don't follow (step 10: The couch is watching); who watches each is in the couches' members. */
@@ -1513,23 +1515,24 @@ export function usePerson(userId: string): PersonFace | null {
 
 /** Everyone's face the home read has (you, and everyone on your couches), by user id, without reading it: one colour each on the
  *  league page (show/people-look.tsx). */
-export function useFaces(): Map<string, { colour: string | null; picture: number | null }> {
+export function useFaces(): Map<string, HomeFace> {
   const { data } = useQuery({ queryKey: HOME_KEY, queryFn: () => get<Home>(homeUrl()), enabled: false, select: facesOf });
   return data ?? NO_FACES;
 }
-const NO_FACES = new Map<string, { colour: string | null; picture: number | null }>();
-function facesOf(h: Home): Map<string, { colour: string | null; picture: number | null }> {
-  const m = new Map<string, { colour: string | null; picture: number | null }>();
-  m.set(h.user.id, { colour: h.user.colour ?? null, picture: h.user.picture ?? null });
-  for (const c of h.couches) for (const x of c.members) if (!m.has(x.userId)) m.set(x.userId, { colour: x.colour ?? null, picture: x.picture ?? null });
+type HomeFace = { colour: string | null; picture: number | null; face: string | null };
+const NO_FACES = new Map<string, HomeFace>();
+function facesOf(h: Home): Map<string, HomeFace> {
+  const m = new Map<string, HomeFace>();
+  m.set(h.user.id, { colour: h.user.colour ?? null, picture: h.user.picture ?? null, face: h.user.face ?? null });
+  for (const c of h.couches) for (const x of c.members) if (!m.has(x.userId)) m.set(x.userId, { colour: x.colour ?? null, picture: x.picture ?? null, face: x.face ?? null });
   return m;
 }
 
 function faceIn(h: Home, userId: string): PersonFace | null {
-  if (h.user.id === userId) return { userId, name: h.user.name, colour: h.user.colour ?? null, picture: h.user.picture ?? null };
+  if (h.user.id === userId) return { userId, name: h.user.name, colour: h.user.colour ?? null, picture: h.user.picture ?? null, face: h.user.face ?? null };
   for (const c of h.couches) {
     const m = c.members.find((x) => x.userId === userId);
-    if (m) return { userId, name: m.name, colour: m.colour ?? null, picture: m.picture ?? null };
+    if (m) return { userId, name: m.name, colour: m.colour ?? null, picture: m.picture ?? null, face: m.face ?? null };
   }
   return null;
 }
@@ -1558,6 +1561,7 @@ export const profileApi = {
   save: (body: {
     name?: string;
     colour?: string | null;
+    face?: string | null;
     hideScores?: boolean;
     hideSportsScores?: boolean;
     redditSwearing?: boolean;

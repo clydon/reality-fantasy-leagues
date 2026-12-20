@@ -3,8 +3,10 @@
 import { createContext, useContext, useMemo, type ReactNode } from "react";
 import { Bot } from "lucide-react";
 import { colourOf, paletteColour, PALETTE, pictureUrl } from "@/lib/people";
+import { distinctFaces, faceSeed } from "@/lib/faces";
 import { useFaces } from "../data";
 import { isBotSeat } from "../ui/bot-seats";
+import { faceUri } from "../ui/face-art";
 
 // How the couch's people look on the league page (docs/design-round/game-compare.md, "Noticed": people's colours collided across a
 // couch, Jordan and Conor both orange; the mock gives each person one colour in every game): each person's own colour (the one they
@@ -20,6 +22,8 @@ import { isBotSeat } from "../ui/bot-seats";
 export interface Look {
   colour: (id: string) => string;
   picture: (id: string) => string | null;
+  /** The seed their face is drawn from (src/lib/faces.ts: one face each here, as colours), or null where their initial shows. */
+  face: (id: string) => string | null;
   /** Their letter on a face: two where two here share the first ("Fa", "Fo": BACKLOG 471, 12), else the first. */
   initial: (id: string, name: string) => string;
 }
@@ -56,6 +60,8 @@ export function usePeopleLook(seats: (string | { id: string; name: string })[]):
       colours.set(id, pick);
       taken.add(pick);
     }
+    // One face each here (BACKLOG 600): a face someone earlier in the sorted list wears goes back to the one the next one's id makes.
+    const faceOf = distinctFaces(people.map((id) => ({ id, face: faces.get(id)?.face })));
     // Two letters where two share the first, while those two letters tell them apart.
     const nameOf = new Map(names ? names.split("|").map((x) => [x.slice(0, x.indexOf("=")), x.slice(x.indexOf("=") + 1)] as [string, string]) : []);
     const byLetter = new Map<string, string[]>();
@@ -72,6 +78,7 @@ export function usePeopleLook(seats: (string | { id: string; name: string })[]):
     return {
       initial: (id: string, name: string) => letters.get(id) ?? firstLetter(name),
       colour: (id: string) => colours.get(id) ?? colourOf(id, faces.get(id)?.colour),
+      face: (id: string) => faceSeed(id, faceOf.has(id) ? faceOf.get(id) : faces.get(id)?.face),
       picture: (id: string) => {
         const p = faces.get(id)?.picture;
         return p != null ? pictureUrl(id, p) : null;
@@ -86,20 +93,37 @@ export function LookProvider({ look, children }: { look: Look; children: ReactNo
   return <LookContext.Provider value={look}>{children}</LookContext.Provider>;
 }
 export function useLook(): Look {
-  return useContext(LookContext) ?? FALLBACK;
+  const ctx = useContext(LookContext);
+  const faces = useFaces();
+  // Outside a page's look: each one's own colour, picture and face as the home read has them (a stranger: their id's).
+  return useMemo(
+    () =>
+      ctx ?? {
+        ...FALLBACK,
+        colour: (id: string) => colourOf(id, faces.get(id)?.colour),
+        picture: (id: string) => {
+          const p = faces.get(id)?.picture;
+          return p != null ? pictureUrl(id, p) : null;
+        },
+        face: (id: string) => faceSeed(id, faces.get(id)?.face),
+      },
+    [ctx, faces]
+  );
 }
 /** The page's look when there is one (the league page), else null: a part today's page shares keeps its own colours there. */
 export function useLookOrNull(): Look | null {
   return useContext(LookContext);
 }
-const FALLBACK: Look = { colour: (id) => colourOf(id), picture: () => null, initial: (_id, name) => firstLetter(name) };
+const FALLBACK: Look = { colour: (id) => colourOf(id), picture: () => null, face: (id) => faceSeed(id, null), initial: (_id, name) => firstLetter(name) };
 
-/** A person on the couch as the mock's square tile: their colour, their initial or picture; yours ringed in the ink (Prime Time: you are white, as on the matchup; the page's
+/** A person on the couch as the mock's square tile: their face (BACKLOG 600) on their colour, their picture, or their initial where they
+ *  chose it; yours ringed in the ink (Prime Time: you are white, as on the matchup; the page's
  *  "you"); out, quiet. Always beside their name (a face never stands alone): the tile itself is hidden from screen readers. */
 export function PersonTile({ id, name, size = 30, you = false, out = false, bot = false }: { id: string; name: string; size?: number; you?: boolean; out?: boolean; bot?: boolean }) {
   const look = useLook();
   const robot = bot || isBotSeat(id);
   const pic = robot ? null : look.picture(id);
+  const seed = robot || pic ? null : look.face(id);
   const letter = look.initial(id, name);
   return (
     <span
@@ -109,10 +133,38 @@ export function PersonTile({ id, name, size = 30, you = false, out = false, bot 
       style={{ width: size, height: size, fontSize: Math.round(size * (letter.length > 1 ? 0.42 : 0.55)), background: out ? undefined : look.colour(id) }}
     >
       {/* A computer player (slice 5; the user: "a robot nameplate profile picture"): a robot face in its own colour, never an initial. */}
-      {robot ? <Bot data-bot-face style={{ width: Math.round(size * 0.62), height: Math.round(size * 0.62) }} strokeWidth={2.2} /> : letter}
+      {robot ? <Bot data-bot-face style={{ width: Math.round(size * 0.62), height: Math.round(size * 0.62) }} strokeWidth={2.2} /> : seed ? null : letter}
+      {seed && (
+        // eslint-disable-next-line @next/next/no-img-element -- a face drawn here from its seed (a data URL), nothing fetched
+        <img src={faceUri(seed)} alt="" draggable={false} data-face-art className={`absolute inset-0 size-full ${out ? "opacity-45 grayscale" : ""}`} />
+      )}
       {pic && !out && (
         // eslint-disable-next-line @next/next/no-img-element -- a tiny private picture the browser keeps for good (?v=)
         <img src={pic} alt="" draggable={false} className="absolute inset-0 size-full object-cover" />
+      )}
+    </span>
+  );
+}
+
+/** A person's face filling the box it's in (a Squares square: its size is the board's, not a tile's): their face, picture or initial
+ *  on their colour, a robot for a computer player. Hidden from screen readers: the box says whose it is. */
+export function PersonFill({ id, name }: { id: string; name: string }) {
+  const look = useLook();
+  const robot = isBotSeat(id);
+  const pic = robot ? null : look.picture(id);
+  const seed = robot || pic ? null : look.face(id);
+  return (
+    <span aria-hidden data-person-fill className="type-num absolute inset-0 grid place-items-center overflow-hidden text-[#121018]" style={{ background: look.colour(id) }}>
+      {robot ? (
+        <Bot className="size-[62%]" strokeWidth={2.2} />
+      ) : seed ? (
+        // eslint-disable-next-line @next/next/no-img-element -- a face drawn here from its seed (a data URL), nothing fetched
+        <img src={faceUri(seed)} alt="" draggable={false} className="size-full" />
+      ) : pic ? (
+        // eslint-disable-next-line @next/next/no-img-element -- a tiny private picture the browser keeps for good (?v=)
+        <img src={pic} alt="" draggable={false} className="size-full object-cover" />
+      ) : (
+        look.initial(id, name)
       )}
     </span>
   );

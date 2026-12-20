@@ -3897,3 +3897,27 @@ open ones: https://claude.ai/artifact/Kumqh9wTSP2VmAkBUNtk4y.
    at; one real change was found (Btn and text-sm) and fixed.
 6. **The ratchet is ESLint's own suppressions file** (style-baseline.json), not a custom counter: a file's count up fails, down fails
    until pruned, a new file starts at zero.
+
+## 2026-12-20 · Faces for everyone (BACKLOG 600)
+
+The user asked: "start assigning users random avatars (and allow them to upload their own or pick from the bunch as long as no one else
+on the couch has the same) it makes user's squares more identifiable", and picked Open Peeps (DiceBear's `openPeeps`, Pablo Stanley,
+CC0) from the sample sheet. The story: https://claude.ai/artifact/7whn8ampbC1ZYjUD8kLtyq.
+
+1. **Drawn in the app, only the choice kept:** `user_settings.face` (0485): null for the face the person's id makes (everyone's by
+   default, no backfill), `initial`, or `openPeeps:<seed>` from the bunch (src/lib/faces.ts). The SVG is made in the browser from the
+   seed (src/new/ui/face-art.ts, cached a seed) and laid over the person's colour, so the colour still says who it is.
+2. **Framed on the head:** scale 120, lifted 6, no masks. **longAfro and longCurly are left out** of the heads: at 30 px their hair
+   filled the tile and left no colour (Alex's squares were black blocks). Every other kind of hair stays.
+3. **The bunch is shared** (96 seeds, 23 a page with "More faces"), so a face one person wears can show as taken to the rest of their
+   couches: dimmed with the wearer's name, a tap says whose, and the profile route refuses it (409). Where two on a couch wear one
+   face anyway (picked before they shared a couch), the second in id order shows the face their id makes, as colours do (distinctFaces).
+4. **A tap tries a face on, Wear it saves:** the big face and the sheet's foot show it at 30 and 46 px ("How your couch sees you");
+   Keep mine puts yours back; the toast after has Undo. Choosing a face removes an uploaded picture; the foot says so before Wear it
+   (Undo can't bring a picture back). Upload still shows over any face.
+5. **Where faces draw:** PersonTile, Avatar (and so FaceStack, Faces, the reveal's plates, chat, the couch feed) and a new PersonFill
+   for a box of any size (a Squares square). Outside a page's look, PersonTile now honours a person's own colour and face (it used the
+   id's colour only). **Squares:** each taken square is its holder's face; yours keeps the white rule over it, the live and paid
+   squares ring it. **Kept as letters:** TinyFace (the TV guide's 18 px, streaming's 16 px) and the name plates' angled tag.
+6. **Screenshots:** real-pictures.js no longer uploads persona pictures for the zt people; they wear their default faces
+   (`FACES=initial` for a before frame). faces-shots.js shoots the profile's picker (settings, profile, picker, try, taken).

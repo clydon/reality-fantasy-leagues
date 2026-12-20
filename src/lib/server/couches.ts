@@ -293,6 +293,8 @@ export interface CouchMember {
   /** Their face (step 15 part 1): the colour they chose (null: from their id) and their picture's version (null: none). */
   colour: string | null;
   picture: number | null;
+  /** The face they chose (src/lib/faces.ts; 0485): null for the one their id makes. */
+  face: string | null;
 }
 
 /** Everyone on these couches, by couch, owners first then by when they joined (nobody, for a deleted couch). */
@@ -300,7 +302,7 @@ export async function couchMembers(couchIds: string[]): Promise<Map<string, Couc
   const out = new Map<string, CouchMember[]>(couchIds.map((id) => [id, []]));
   if (!couchIds.length) return out;
   const { rows } = await pool.query(
-    `SELECT cm.couch_id, cm.user_id, left(split_part(COALESCE(NULLIF(trim(u.name), ''), u.username), ' ', 1), 15) AS name, cm.role, cm.joined_at, s.colour,
+    `SELECT cm.couch_id, cm.user_id, left(split_part(COALESCE(NULLIF(trim(u.name), ''), u.username), ' ', 1), 15) AS name, cm.role, cm.joined_at, s.colour, s.face,
             (EXTRACT(EPOCH FROM p.updated_at) * 1000)::bigint AS picture
        FROM couch_members cm JOIN couches c ON c.id = cm.couch_id AND c.deleted_at IS NULL JOIN "user" u ON u.id = cm.user_id
        LEFT JOIN user_settings s ON s.user_id = cm.user_id LEFT JOIN user_pictures p ON p.user_id = cm.user_id
@@ -316,6 +318,7 @@ export async function couchMembers(couchIds: string[]): Promise<Map<string, Couc
       joinedAt: new Date(r.joined_at).toISOString(),
       colour: (r.colour as string | null) ?? null,
       picture: r.picture == null ? null : Number(r.picture),
+      face: (r.face as string | null) ?? null,
     });
   }
   return out;

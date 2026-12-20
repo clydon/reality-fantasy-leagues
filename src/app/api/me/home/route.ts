@@ -105,7 +105,7 @@ async function home(req: Request, session: Awaited<ReturnType<typeof requireAuth
     // whether you've seen the first-time tour (docs/PLAN-first-time-tour.md, 0158). And whether you share Where I am (0137), so
     // your own person sheet says what the couch really sees of you (couch/person-sheet.tsx).
     pool.query(
-      `SELECT s.colour, s.theme, s.tour_seen_at IS NOT NULL AS tour_seen, COALESCE(s.share_where, true) AS share_where, s.hub_couch, s.champ_closed,
+      `SELECT s.colour, s.face, s.theme, s.tour_seen_at IS NOT NULL AS tour_seen, COALESCE(s.share_where, true) AS share_where, s.hub_couch, s.champ_closed,
               (EXTRACT(EPOCH FROM p.updated_at) * 1000)::bigint AS picture
          FROM "user" u LEFT JOIN user_settings s ON s.user_id = u.id LEFT JOIN user_pictures p ON p.user_id = u.id WHERE u.id = $1`,
       [user.id]
@@ -280,6 +280,7 @@ async function home(req: Request, session: Awaited<ReturnType<typeof requireAuth
       name: user.name || (user as { username?: string | null }).username || "",
       colour: (face.rows[0]?.colour as string | null) ?? null,
       picture: face.rows[0]?.picture == null ? null : Number(face.rows[0].picture),
+      face: (face.rows[0]?.face as string | null) ?? null,
       theme,
       // A check's browser says gys_tour=off (scripts/dev-test/browser.js): Home as it is, as if the tour were seen.
       tourSeen: !!face.rows[0]?.tour_seen || /(?:^|;\s*)gys_tour=off(?:;|$)/.test(req.headers.get("cookie") ?? ""),
@@ -300,6 +301,7 @@ async function home(req: Request, session: Awaited<ReturnType<typeof requireAuth
         joinedAt: m.joinedAt,
         colour: m.colour,
         picture: m.picture,
+        face: m.face,
         watching: watching(m.userId),
         at: at(m.userId),
         away: away(m.userId),

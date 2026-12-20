@@ -391,6 +391,11 @@ the result for someone who sees sports scores (lane 6 part 4, sports/game-pushes
 of picks locks: a week's picks open, a pick left, a Call it not yet picked (lane 6 part 5, sports/pick-pushes.ts, the person's Reminders
 switch). Hide starters is now a switch in a game's Settings and Start a game.
 
+**Faces for everyone (BACKLOG 600) is on `redesign`** (2026-12-20): Open Peeps faces drawn in the app on each person's colour, a picker
+in Your profile (taken faces shown, refused on a couch), Squares' squares as faces. **The release migrates production: 0485** adds
+`user_settings.face` (nullable, no backfill): every person without a picture wears a face the moment the release lands. Release notes
+must say so: "Everyone has a face now; pick another in Your profile". The story: https://claude.ai/artifact/7whn8ampbC1ZYjUD8kLtyq.
+
 **Before the redesign ships: the release checklist (must pass).** The user, 2026-12-19 ~11:47 PM (relayed): "As long as the fix is
 included (or we ensure the bug doesn't exist in the redesign)". Each is a reusable check in scripts/dev-test that fails on master's
 behaviour and passes on `redesign`; lane 1 of the game-type plan owns both (docs/PLAN-game-types.md):
@@ -404,6 +409,7 @@ behaviour and passes on `redesign`; lane 1 of the game-type plan owns both (docs
    the first card the moment it's ready, no blank frame; a failure said in place, everything unlocked. Check:
    `scripts/dev-test/check-reveal-wait.js` (a slow filmstrip from the press to the first card; a tap on Watch along during the wait
    does nothing).
+3. **Migration 0485 (faces) rehearsed** on a restored backup (`scripts/rehearse-migrations.js`) with the others the redesign adds.
 
 Status (2026-12-20, lane 1 part 2): **both built and passing on `redesign`.** check-moves-run.js: 22 of its steps fail on the code
 before the fix, all pass after. check-reveal-wait.js `--path=pace` (the user's own-pace reveal): 6 fail before (no motion, nothing kept

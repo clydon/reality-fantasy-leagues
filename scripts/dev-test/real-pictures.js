@@ -7,7 +7,8 @@
 //            (the tape's box scores summed), the rest its roster's
 //   logos    each team's logo as the couch's own team picture, composed as the user's couch got them (couch-team-pictures.js), each
 //            downloaded once into .ui-atlas/real-pictures/ (ignored)
-//   faces    made-up profile pictures for the zt people (DiceBear's illustrated personas: no likeness of anyone), fetched once
+//   faces    the zt people wear the faces everyone gets by default (BACKLOG 600: Open Peeps drawn from their ids, in the app): any
+//            uploaded picture taken out and any chosen face put back (FACES=initial: their initials, for a before frame)
 //   league   the couch's league art: alex's choice of the league's own photo (league-art.ts)
 //   show     the zt Survivor's poster and backdrop, as test-art.js saved Survivor's (~/rfl-art-cache, served from public/test-art/,
 //            both ignored); its cast already wears the mock's real photos (new-fixture.js)
@@ -135,7 +136,6 @@ async function load(pool, couch) {
   const { rows: on } = await pool.query("SELECT c.id FROM couches c WHERE c.id = $1 AND c.name LIKE 'ZT %'", [couch]);
   if (!on.length) throw new Error("real-pictures loads into a zt couch only");
   const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "..", "src"), "@db": path.join(__dirname, "..", "..", "db") } });
-  const sharp = require("sharp");
   const { compose, espnTeams } = require("../couch-team-pictures.js");
   const { setCouchPicture, teamKey } = jiti("../../src/lib/server/couch-pictures.ts");
   const { rows: owner } = await pool.query("SELECT user_id FROM couch_members WHERE couch_id = $1 ORDER BY (role = 'owner') DESC, joined_at LIMIT 1", [couch]);
@@ -153,16 +153,8 @@ async function load(pool, couch) {
     const logo = await fetchOnce(url, path.join(DIR, "logos", `${abbr.toLowerCase()}${path.extname(new URL(url).pathname) || ".png"}`));
     await setCouchPicture(couch, teamKey(FB, standIn), { bytes: await compose(logo, real.color), type: "image/webp" }, owner[0].user_id, "load");
   }
-  // Made-up faces (an illustrated persona a person, by a seed): 256 square WebP, as the browser makes a picture.
-  for (const who of PEOPLE) {
-    const png = await fetchOnce(`https://api.dicebear.com/9.x/personas/png?seed=zt-${who}&size=256&backgroundType=gradientLinear&backgroundColor=b6e3f4,c0aede,d1d4f9,ffd5dc,ffdfbf`, path.join(DIR, "faces", `${who}.png`));
-    const webp = await sharp(png).resize(256, 256).webp({ quality: 85 }).toBuffer();
-    await pool.query(
-      `INSERT INTO user_pictures (user_id, picture, type, updated_at) SELECT id, $2, 'image/webp', now() FROM "user" WHERE username = $1
-       ON CONFLICT (user_id) DO UPDATE SET picture = EXCLUDED.picture, type = EXCLUDED.type, updated_at = now()`,
-      [`zt_nd_${who}`, webp]
-    );
-  }
+  // Everyone's default face (BACKLOG 600), as production draws it for anyone who hasn't chosen: no uploaded picture, no chosen face.
+  await faces(pool, process.env.FACES === "initial" ? "initial" : null);
   // First names, as people's profiles carry them (their seats and chat lines too), before the shots read them.
   const { renameEverywhere } = jiti("../../src/lib/server/profile.ts");
   for (const who of PEOPLE) {
@@ -187,6 +179,13 @@ async function load(pool, couch) {
     `UPDATE user_settings SET league_art = COALESCE(league_art, '{}'::jsonb) || jsonb_build_object($1::text, 'football-night-v1') WHERE user_id = (SELECT id FROM "user" WHERE username = 'zt_nd_alex')`,
     [FB]
   );
+}
+
+/** The zt_nd people's faces: null, the ones their ids make (no picture over them); "initial", their initials as before faces. */
+async function faces(pool, face) {
+  await pool.query(`DELETE FROM user_pictures WHERE user_id IN (SELECT id FROM "user" WHERE username LIKE 'zt\_nd\_%')`);
+  await pool.query(`INSERT INTO user_settings (user_id) SELECT id FROM "user" WHERE username LIKE 'zt\_nd\_%' ON CONFLICT (user_id) DO NOTHING`);
+  await pool.query(`UPDATE user_settings SET face = $1 WHERE user_id IN (SELECT id FROM "user" WHERE username LIKE 'zt\_nd\_%')`, [face]);
 }
 
 async function down(pool) {

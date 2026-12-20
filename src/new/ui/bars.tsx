@@ -4,6 +4,8 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Bot, ChevronDown, ChevronLeft, Settings } from "lucide-react";
 import { isBotSeat } from "./bot-seats";
 import { colourOf, pictureUrl } from "@/lib/people";
+import { faceSeed } from "@/lib/faces";
+import { faceUri } from "./face-art";
 import { usePerson } from "../data";
 import { useLookOrNull } from "../show/people-look";
 import { NavLink, useNav } from "../nav";
@@ -38,16 +40,23 @@ export function Avatar({ id, name, size = 34, colour, bot }: { id: string; name:
       </span>
     );
   const picture = face?.picture != null && face.picture !== broken ? face.picture : null;
+  // Their face (BACKLOG 600): the page's (one each there) else theirs; their initial only where they chose it.
+  const seed = picture != null ? null : look ? look.face(id) : faceSeed(id, face?.face);
   // Two letters where two on the page share the first (the page's look: "Fa", "Fo"), set smaller to fit.
   const letter = look ? look.initial(id, face?.name ?? name) : (face?.name ?? name).slice(0, 1).toUpperCase();
   return (
     <span
       className="type-num relative grid flex-none place-items-center overflow-hidden rounded-[3px] text-[#121018]"
       style={{ width: size, height: size, fontSize: Math.round(size * (letter.length > 1 ? 0.38 : 0.46)), background: colour ?? look?.colour(id) ?? colourOf(id, face?.colour) }}
-      data-face={picture != null ? "picture" : "initial"}
+      data-face={picture != null ? "picture" : seed ? "art" : "initial"}
       aria-hidden
     >
-      {letter}
+      {seed ? (
+        // eslint-disable-next-line @next/next/no-img-element -- a face drawn here from its seed (a data URL), nothing fetched
+        <img src={faceUri(seed)} alt="" draggable={false} className="absolute inset-0 size-full" />
+      ) : (
+        letter
+      )}
       {picture != null && (
         // eslint-disable-next-line @next/next/no-img-element -- a tiny private picture the browser keeps for good (?v=)
         <img src={pictureUrl(id, picture)} alt="" draggable={false} onError={() => setBroken(picture)} className="absolute inset-0 size-full object-cover" />
