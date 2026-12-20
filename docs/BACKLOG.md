@@ -2348,7 +2348,7 @@ in BACKLOG 569's long checks and left alone: nothing in that step touches answer
 (blind.js's E1d check: a kind it answers, Spec.botAnswers). Whether trivia is a kind bots answer (bots.ts runBots), or the check
 expects what bots don't do. Who takes it: the bots/E1 work. [S · bots]
 
-**576. The game-type plan's lane 1: what part 1 left** (the redesign lane, session 19, 2026-12-19; docs/PLAN-game-types.md; the round
+**576. ✅ Done 2026-12-20 (lane 1, parts 1 to 7; what was left moved to L2, L3, Home's 573 and the sports lane: see part 7). The game-type plan's lane 1: what part 1 left** (the redesign lane, session 19, 2026-12-19; docs/PLAN-game-types.md; the round
 docs/design-round/l1-views-intent.md, -pfd.md, -shape.md; the before frames .ui-atlas/stories/game-types/before/<state>-<who>/, all six
 states and the held end, as alex, casey and sam). Built in part 1: the composer (src/lib/game/modules.ts: 48 modules at four sizes,
 `leadOf`, `modulesOf`, `lifeOf`, the words `leadWords` with the fact, `lifeWords`, `heldWords`, `glanceLead`, `glanceLife`), the tools
@@ -2455,6 +2455,17 @@ and BACKLOG 573 (1) and (8) (the glance views' ticked faces and the strip's move
 lighting its line and the row's line swatch (where the graph sits over its rows: `points-race` on Standings), the reveal's Your season
 picture ((m)), RaceChart for a bank (a floor on the sports file). To the sports lane: the type rule on its cards (31 caps card titles at
 six sizes) and RaceChart's caption and step labels to `type-label`.
+**Part 7 (session 25, 2026-12-20, 0296f8b0 to its hand-off): done, and this item closes** (decisions.md "Lane 1, part 7"; lane 1's
+story https://claude.ai/artifact/JUJNoyx3K1xhMgYucjnSLF; the grid republished): (f), (h), (j), 573 (1) and (8) built; the after frames
+on every state as alex, casey and sam (.ui-atlas/stories/game-types/after/); the catalog's letters and FRAMES; the frames' batch (the
+door's "22.0", the finale's "Join from Ep 13", the pool grid's header). check-moves-run (now with `--frames`), check-reveal-wait (pace,
+airing, steps), the unit files and the walker's g and h pass. **Moved:** to L2 (its seed): (i) and (k), the finale's "you win if ..."
+at a glance and the finale push, both waiting on finale scenarios a glance can read; (m) Your season's picture on the reveal; the
+witness world sending real notices so the bell's lines get frames. To L3: the before world's Couch Cup (an Outlast whose start is set
+to Ep 6 after Ep 5 was played) counting the earlier episodes on the watch along's chip ("2nd", "Carter Out Ep 5"): check whether an
+Outlast started late does. To Home's leftovers (573): (l), a watcher's end lines and the champion plate's watcher form (the hub reads
+only your games); the strip's tag naming the first move's episode ("EP 5" over a replacement and an Ep 6 pick). To the sports lane:
+(n), the walker's route l steps 13 and 14 (the live view opens on Watch from; the walker picks no start).
 
 **575. A game's page by type: what piece 6 left** (the redesign lane, sessions 16 and 17, 2026-12-19; docs/design-round/games-intent.md,
 -pfd.md, -shape.md; decisions.md "Piece 6"; built in ba3a016f; the check and its batch in f1d292e3: games-critique.md 20 to 28/40,
@@ -2504,6 +2515,10 @@ walkthrough.js's All games steps ([data-playing]) to the sheet's [data-your-game
 frame (the world's "tomorrow" game drifts with the run's date).
 Lane 1 part 6: (1) and (8) (the glance views' ticked faces and the strip's move grammar) moved to BACKLOG 576's part 7; the rest stay
 with Home.
+Lane 1 part 7: (8) built (the strip names each move's game in one grammar); (1) built where the read carries it (Tonight's opened card:
+who's set, ticked); Home's plate and All set still wait on the home read's per-seat moves. Added from lane 1: (15) a watcher's end
+lines in the bell and the champion plate's watcher form (576 (l): the hub reads only your games); (16) the strip's tag names the first
+move's episode ("EP 5" over Couch Cup's replacement and Pool Party's Ep 6 pick).
 
 **572. The watch along's overview: what's left** (the redesign lane, session 17, 2026-12-19; the user's answer ~8:35 PM: "with sports
 it's very important that the field components are always shown ... a quick reference up (show what our picks were, our lineup,

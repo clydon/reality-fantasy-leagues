@@ -599,8 +599,18 @@ me" and the reveal screen): 5 fail before (its loading frame among them), all pa
   24 to 31/40, PFD 55 to 71, a cold read) and its batch. decisions.md "Lane 1, part 6". check-moves-run, check-reveal-wait (pace,
   airing, steps), the six unit files and sports-race pass; the walker's g, h and l as reported in the hand-off. No long checks:
   nothing scores differently (screens and words).
-  **First, next session: lane 1, part 7** (BACKLOG 576's left for part 7: the after frames on every state, the catalog's letters and
-  FRAMES, the grid republished, lane 1's story), then L2.
+  **Session 25, 2026-12-20: lane 1, part 7, its last** (0296f8b0, da6e73bf, 63b87e20 and the hand-off; BACKLOG 576 closed, its
+  leftovers moved). The leftovers in reach (Tonight's dot for a replacement owed; the strip's one grammar, "Couch Cup: replace Carter ·
+  Pool Party: pick who stays"; who's set, ticked, in Tonight's opened card; a watcher's Join on the card and no finale "Join from
+  Ep 13"; a watcher keeps an ended game until it's archived), the after frames on every state as alex, casey and sam
+  (.ui-atlas/stories/game-types/after/) and their batch (the door's "22.0", the pool grid's header), the catalog's letters and FRAMES,
+  the grid republished (https://claude.ai/artifact/Dmy16PfBUqTyrGPPx4U7bd), lane 1's story
+  (https://claude.ai/artifact/JUJNoyx3K1xhMgYucjnSLF: the watch along's A or B for the user's pick, we lean A; the two open type items).
+  decisions.md "Lane 1, part 7". check-moves-run (now `--frames=<dir>` for a story) and check-reveal-wait (pace, airing, steps) pass,
+  the unit files pass, the walker's g and h pass; route l's 13 and 14 aren't a regression (the sports live view opens on Watch from;
+  to the sports lane). No long checks: nothing scores differently (screens, words and a read's `over`).
+  **First, next session: L2, lineups and head to head** (docs/PLAN-game-types.md's seed, plus the user's player-scoring module and the
+  waiver pages' three questions: the session loop's hand-off carries the whole prompt).
   **The order from here:** the plan's lanes L1 to L6 (they take piece 6's rest, 5a and 5b's person sheet); then 5c-5e; then the small
   homogeneity pass on Start a game; the sports season lineup is lane 6's.
   Noticed and left alone: the unit suite's game-spec round trip fails on a league in this lane's local database with settings fields

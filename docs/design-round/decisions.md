@@ -3203,3 +3203,33 @@ on the story:
    with their owners: the race graph's label placement and its caption's setting (the sports lane: the file is canonical there), the
    board's dot for a due replacement (576 (j)), the waivers' words (L2), the watch along's (572). Kept and named for the user: the
    upright headline beside the italic title (Prime Time's own rule).
+
+## 2026-12-20 · Lane 1, part 7: the leftovers in reach, the after frames, the grid and lane 1's story
+
+Lane 1's last part (BACKLOG 576's part 7). Each leftover through impeccable clarify, then one look at 390; decided in the session loop,
+the user's to overturn on the story (https://claude.ai/artifact/JUJNoyx3K1xhMgYucjnSLF):
+
+1. **A replacement owed lights Tonight's dot** (576 (j)): the card's yellow dot reads the game's own move or a waiver claim it owes
+   you (`show.moves` kind `pickup`), the strip's yellow on the card.
+2. **The strip's one grammar** (573 (8)): a due move as its card says it ("Replace Carter", "Pick who stays"), and when you play more
+   than one game on the show, the game first by its own name ("Couch Cup: replace Carter · Pool Party: pick who stays";
+   pick-words.ts `moveWords`); a line breaks only between moves. The lineup reminder push says "Set your Ep 6 lineup" and "Pick who
+   stays in Ep 6" (the glance size's "Ep 6"), not "Make your episode 6 pick".
+3. **Who's set** (573 (1), where the read carries it): Tonight's opened card says "Ep 6: 3 of 4 set" with each seat's face, ticked
+   once their lineup or pick is in (GameView.progress). Home's plate and All set don't carry it: the home read has no per-seat moves.
+4. **A watcher's Join** (576 (h)): Join, Ask to join or Asked where the place would be on Tonight's watcher card (JoinChip, laid over
+   the card's own button). **At the finale** (part 6's lateFrom, now on the chip): a game of its own teams offers no way in (too late
+   to matter); a shared game says "Join", its sheet offering the catch-up; never "Join from Ep 13".
+5. **A watcher keeps an ended game on Tonight** until it's archived (576 (f)): the couch's games read (`couchOthers`) takes `over`
+   for Tonight's board only ("Alex won", the podium), as a player's board does.
+6. **The after frames caught** (one batch): the watch along's door said "22.0" and "Your lineup · 0.0" (live-cards.tsx's padded
+   decimal, an old round's alignment): one number as every other view says it ("22", "5.5"); the season grid's totals column now fits
+   a long unit ("Streak" ran into the last episode's "13" on Pool Party's end card).
+7. **The catalog's letters** changed only with frames (game-types/after/<state>-<who>/, every state as alex, casey and sam):
+   points-race, streak, lineup, team-roster and pool-pick on the glance views; before-start, draft-card, finale-card, end-card and
+   archived. The bell keeps its letters: the witness world sends no notices, so no frame shows a line.
+8. **Route l's steps 13 and 14** (576 (n)): not a regression. The sports live view opens on its own-clock chooser ("Watch from") and
+   the walker never picks a start, so the Plays and Stats tabs aren't on screen; lane 1 never touched live-view.tsx or
+   watch-from.tsx. The walker's step goes to the sports lane.
+9. **Kept and named for the user:** the upright headline beside the italic title; Tonight's names out of caps; the watch along's A
+   or B (the story's section 3: we lean A).

@@ -16,7 +16,9 @@
 // On today's master the strip opens the moves list and the replacement's row goes to the Waivers page (and an own-pace game of
 // questions to its game page, `?to=move`): steps 1 and 2 fail there.
 //
-//   BASE=http://localhost:3027 node scripts/dev-test/check-moves-run.js [--width=390] [--keep] [--only=run|out]
+//   BASE=http://localhost:3027 node scripts/dev-test/check-moves-run.js [--width=390] [--keep] [--only=run|out] [--frames=<dir>]
+// --frames saves the run's first views for a story: <dir>/run-1.png .. run-3.png (each sheet), run-gap-1.png (between sheets),
+// run-end.png (back on Tonight).
 // Brings the world up (game-types-world.js up --state=mid) and takes it down after (--keep leaves it). It IS new-fixture's zt_nd_
 // couch: never run it beside another check on it. Local database only; zt people only.
 require("dotenv").config({ path: ".env.local", quiet: true });
@@ -30,6 +32,12 @@ const flag = (k) => (process.argv.find((a) => a.startsWith(`--${k}=`)) || "").sp
 const WIDTH = Number(flag("width") || 390);
 const ONLY = flag("only") || null;
 const KEEP = process.argv.includes("--keep");
+const FRAMES = flag("frames") || null;
+const shot = async (p, name) => {
+  if (!FRAMES) return;
+  require("fs").mkdirSync(FRAMES, { recursive: true });
+  await p.screenshot({ path: require("path").join(FRAMES, `${name}.png`) }).catch(() => {});
+};
 
 const failures = [];
 const ok = (cond, what) => {
@@ -133,6 +141,8 @@ async function main() {
         const bar = await runBar(p);
         ok(bar === `${k}/3`, `step ${k}: its sheet's run line says ${k} of 3 (${bar})`);
         ok((await revealReachable(p)).length === 0, `step ${k}: no Reveal reachable under the sheet`);
+        await p.waitForTimeout(400);
+        await shot(p, `run-${k}`);
         const kind = await makeMove(p);
         made.push(kind);
         ok(!!kind, `step ${k}: a move made (${kind})`);
@@ -143,6 +153,7 @@ async function main() {
         ok(landed, `step ${k}: the save lands`);
         const gap = await p.locator("[data-run-gap]").count();
         const said = (await toastText(p)).trim();
+        if (k < 3) await shot(p, `run-gap-${k}`);
         if (k < 3) {
           ok(gap > 0, `step ${k}: between sheets a layer takes the taps`);
           ok(/^Saved · next: /.test(said), `step ${k}: "${said}"`);
@@ -155,6 +166,7 @@ async function main() {
       // 3. The end.
       await p.waitForTimeout(800);
       const end = (await toastText(p)).trim();
+      await shot(p, "run-end");
       ok(!(await sheetUp(p)), "after the last, no sheet");
       ok(/^All set for Ep 6/.test(end), `after the last: "${end}"`);
       ok(onTonight(), "after the last: on Tonight");
