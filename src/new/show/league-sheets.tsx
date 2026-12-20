@@ -24,7 +24,7 @@ export function VersusBody({ g, show, playerId, onTheirs, onCast }: { g: GameVie
   const v = versusOf(gl, g, playerId);
   const you = v.you;
   const them = v.them;
-  if (!you || !them) return <p className="pb-4 text-[15px] text-muted-foreground">They aren&apos;t in this game as far as you&apos;ve seen.</p>;
+  if (!you || !them) return <p className="pb-4 text-row text-muted-foreground">They aren&apos;t in this game as far as you&apos;ve seen.</p>;
   const gap = Math.abs(you.value - them.value);
   const lead = you.value > them.value ? "You lead" : you.value < them.value ? `${them.first} leads` : "Tied";
   const amount = (n: number) => (gl.design.value === "streak" ? num(n) : gl.amount(n));
@@ -44,7 +44,7 @@ export function VersusBody({ g, show, playerId, onTheirs, onCast }: { g: GameVie
         const c = k?.castawayId ? castOf(k.castawayId) : null;
         return (
           <span key={e} className="relative grid justify-items-center">
-            {c ? <Face src={c.photo} name={c.name} className="size-[26px] rounded-[6px] text-[11px]" /> : <span className="text-muted-foreground">–</span>}
+            {c ? <Face src={c.photo} name={c.name} className="size-[26px] rounded-[6px] text-badge" /> : <span className="text-muted-foreground">–</span>}
             {k && k.correct !== null && <i className={`absolute -bottom-1 -right-0.5 grid size-3.5 place-items-center rounded-full text-[9px] font-black not-italic ${k.correct ? "bg-good text-good-foreground" : "bg-live text-white"}`}>{k.correct ? "✓" : "✕"}</i>}
           </span>
         );
@@ -57,24 +57,24 @@ export function VersusBody({ g, show, playerId, onTheirs, onCast }: { g: GameVie
         <span className="grid justify-items-center gap-1">
           <PersonTile id={you.userId ?? you.playerId} name={you.name} size={44} you />
           <b className="type-num text-[30px]">{valueOf(you)}</b>
-          <small className="text-[13px] text-muted-foreground">You</small>
+          <small className="text-detail text-muted-foreground">You</small>
         </span>
         <span className="grid justify-items-center gap-0.5">
-          <b className="text-[16px]">{lead}</b>
-          {gap > 0 && <small className="text-[13px] text-muted-foreground">by {amount(gap)}</small>}
+          <b className="text-body">{lead}</b>
+          {gap > 0 && <small className="text-detail text-muted-foreground">by {amount(gap)}</small>}
         </span>
         <span className="grid justify-items-center gap-1">
           <PersonTile id={them.userId ?? them.playerId} name={them.name} size={44} bot={them.bot} />
           <b className="type-num text-[30px]">{valueOf(them)}</b>
-          <small className="text-[13px] text-muted-foreground">{them.first}</small>
+          <small className="text-detail text-muted-foreground">{them.first}</small>
         </span>
       </div>
       {gl.design.value === "streak" ? (
         <>
           <p className="mb-1.5 mt-2 type-label text-muted-foreground">Every pick, episode by episode</p>
-          <p className="mt-2 flex items-center gap-2 text-[14px] font-bold"><PersonTile id={you.userId ?? you.playerId} name={you.name} size={22} you /> You · best streak {num(you.value)}</p>
+          <p className="mt-2 flex items-center gap-2 text-body-small font-bold"><PersonTile id={you.userId ?? you.playerId} name={you.name} size={22} you /> You · best streak {num(you.value)}</p>
           {pickStrip(you)}
-          <p className="mt-4 flex items-center gap-2 text-[14px] font-bold"><PersonTile id={them.userId ?? them.playerId} name={them.name} size={22} bot={them.bot} /> {them.first} · best streak {num(them.value)}</p>
+          <p className="mt-4 flex items-center gap-2 text-body-small font-bold"><PersonTile id={them.userId ?? them.playerId} name={them.name} size={22} bot={them.bot} /> {them.first} · best streak {num(them.value)}</p>
           {pickStrip(them)}
         </>
       ) : (
@@ -102,7 +102,7 @@ export function VersusBody({ g, show, playerId, onTheirs, onCast }: { g: GameVie
                     {bar(x.a, "a")}
                     {bar(x.b, "b")}
                   </span>
-                  <small className={`absolute -bottom-[17px] text-[11px] ${won === "a" ? "font-extrabold text-chyron-line" : won === "b" ? "font-extrabold text-foreground" : "text-muted-foreground"}`}>{x.ep}</small>
+                  <small className={`absolute -bottom-[17px] text-badge ${won === "a" ? "font-extrabold text-chyron-line" : won === "b" ? "font-extrabold text-foreground" : "text-muted-foreground"}`}>{x.ep}</small>
                 </span>
               );
             })}
@@ -145,8 +145,8 @@ export function VersusBody({ g, show, playerId, onTheirs, onCast }: { g: GameVie
       )}
       <button type="button" data-versus-theirs onClick={onTheirs} className="nd-press mt-4 flex min-h-12 w-full items-center justify-between border-t border-border pt-1 text-left">
         <span>
-          <b className="block text-[15px]">{them.first}&apos;s season</b>
-          <small className="text-[13px] text-muted-foreground">Every episode they&apos;ve played, as far as you&apos;ve seen</small>
+          <b className="block text-row">{them.first}&apos;s season</b>
+          <small className="text-detail text-muted-foreground">Every episode they&apos;ve played, as far as you&apos;ve seen</small>
         </span>
         <ChevronRight className="size-5 text-muted-foreground" aria-hidden />
       </button>
@@ -199,15 +199,15 @@ export function LeagueRulesBody({ g, show, rules, waiverNote }: { g: GameView; s
       )}
       <section className="rounded-[14px] bg-background p-3.5" data-rules-plays>
         <h3 className="text-[17px] font-bold">How this game plays</h3>
-        {g.sentence && <p className="mt-1 text-[15px]">{g.sentence}</p>}
-        <ol className="mt-1 list-decimal pl-[18px] text-[14px] leading-[1.45] text-muted-foreground">
+        {g.sentence && <p className="mt-1 text-row">{g.sentence}</p>}
+        <ol className="mt-1 list-decimal pl-[18px] text-body-small leading-[1.45] text-muted-foreground">
           {rules.map((r) => (
             <li key={r} className="mt-1.5 pl-1">
               {r}
             </li>
           ))}
         </ol>
-        <button type="button" data-rules-show onClick={how.show} className="mt-2 inline-flex min-h-11 items-center gap-0.5 text-[14px] font-bold">
+        <button type="button" data-rules-show onClick={how.show} className="mt-2 inline-flex min-h-11 items-center gap-0.5 text-body-small font-bold">
           How {show.header?.show.name ?? "the show"} works
           <ChevronRight className="size-4" aria-hidden />
         </button>

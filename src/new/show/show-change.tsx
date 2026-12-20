@@ -45,7 +45,7 @@ export function ShowChangeCard({ seasonId, couchId, episode, seasonName }: { sea
   return (
     <section data-show-change={episode} data-status={c.status} className="mt-[26px]">
       <div className="flex gap-3 rounded-[4px] bg-card p-3.5 outline-1 -outline-offset-1 outline-border">
-        <span className={`type-caption h-fit flex-none px-2 py-0.5 text-[11px] ${tone}`}>{tag}</span>
+        <span className={`type-caption h-fit flex-none px-2 py-0.5 text-badge ${tone}`}>{tag}</span>
         <div className="min-w-0 flex-1">
           <Body c={c} episode={episode} seasonName={seasonName} />
           {c.status === "open" && (
@@ -82,8 +82,8 @@ function Body({ c, episode, seasonName }: { c: ShowChange; episode: number; seas
   if (c.status === "added") {
     return (
       <>
-        <b className="block text-[15px] leading-snug">It&apos;s in the rulebook now</b>
-        <small className="mt-0.5 block text-[13px] leading-snug text-muted-foreground">
+        <b className="block text-row leading-snug">It&apos;s in the rulebook now</b>
+        <small className="mt-0.5 block text-detail leading-snug text-muted-foreground">
           {c.added?.summary ? `${plain(c.added.summary)}. ` : ""}From Episode {c.added?.from ?? episode}, for every couch on {seasonName}. A couch with its own rulebook is asked first, in This season&apos;s rules.
         </small>
       </>
@@ -92,16 +92,16 @@ function Body({ c, episode, seasonName }: { c: ShowChange; episode: number; seas
   if (c.status === "checking") {
     return (
       <>
-        <b className="block text-[15px] leading-snug">Adding it to the rulebook</b>
-        <small className="mt-0.5 block text-[13px] leading-snug text-muted-foreground">Couches agree it&apos;s new: our bot is working out where it goes. Nothing changes until it&apos;s in.</small>
+        <b className="block text-row leading-snug">Adding it to the rulebook</b>
+        <small className="mt-0.5 block text-detail leading-snug text-muted-foreground">Couches agree it&apos;s new: our bot is working out where it goes. Nothing changes until it&apos;s in.</small>
       </>
     );
   }
   if (c.status === "desk") {
     return (
       <>
-        <b className="block text-[15px] leading-snug">Our admin is checking it</b>
-        <small className="mt-0.5 block text-[13px] leading-snug text-muted-foreground">Research said: {said} Nothing changes until it&apos;s settled.</small>
+        <b className="block text-row leading-snug">Our admin is checking it</b>
+        <small className="mt-0.5 block text-detail leading-snug text-muted-foreground">Research said: {said} Nothing changes until it&apos;s settled.</small>
       </>
     );
   }
@@ -118,8 +118,8 @@ function Body({ c, episode, seasonName }: { c: ShowChange; episode: number; seas
             : `${c.need} couches saying so adds it for every couch.`;
   return (
     <>
-      <b className="block text-[15px] leading-snug">Something the rulebook doesn&apos;t have</b>
-      <small className="mt-0.5 block text-[13px] leading-snug text-muted-foreground">
+      <b className="block text-row leading-snug">Something the rulebook doesn&apos;t have</b>
+      <small className="mt-0.5 block text-detail leading-snug text-muted-foreground">
         This episode&apos;s research says: {said} {tally}
       </small>
     </>

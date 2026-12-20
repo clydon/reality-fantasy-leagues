@@ -160,7 +160,7 @@ export function SeenItCard({ show, play = false }: { show: ShowData; play?: bool
             </small>
           ))}
         {error && !busy && (
-          <p data-reveal-error role="alert" className="text-[14px] font-semibold leading-snug text-live">
+          <p data-reveal-error role="alert" className="text-body-small font-semibold leading-snug text-live">
             {error}
           </p>
         )}

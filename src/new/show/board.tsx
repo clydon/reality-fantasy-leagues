@@ -64,7 +64,7 @@ export function GameBoard({ show, games, n, open, watcher = false, join }: { sho
       })}
       {rest.length > 0 && (
         <button type="button" data-board-more={rest.length} onClick={() => setAll(true)} className="nd-press flex min-h-14 w-full items-center gap-2.5 border-b border-border py-2 text-left">
-          <span className="min-w-0 flex-1 text-[15px] font-semibold text-muted-foreground">
+          <span className="min-w-0 flex-1 text-row font-semibold text-muted-foreground">
             {rest.length} more · {rest.map((r) => r.name).join(", ")}
           </span>
           <ChevronDown className="size-4 flex-none text-muted-foreground" aria-hidden />
@@ -102,7 +102,7 @@ function CastChipFace({ c }: { c: GameView["cast"][number] | undefined }) {
   );
 }
 
-const pts = (v: number) => <b className={`type-num text-[13px] ${v > 0 ? "" : "text-muted-foreground"}`}>{v > 0 ? `+${num(v)}` : v < 0 ? `−${num(-v)}` : "0"}</b>;
+const pts = (v: number) => <b className={`type-num text-detail ${v > 0 ? "" : "text-muted-foreground"}`}>{v > 0 ? `+${num(v)}` : v < 0 ? `−${num(-v)}` : "0"}</b>;
 
 /** The card's people line, in its own words for the screen reader (the chips are hidden: the label says them). */
 function peopleOf(g: GameView, gl: GlanceM, n: number, life: LifeState, watcher: boolean): { chips: { key: string; node: ReactNode }[]; bench: { key: string; node: ReactNode }[]; label: string } {
@@ -114,14 +114,14 @@ function peopleOf(g: GameView, gl: GlanceM, n: number, life: LifeState, watcher:
   // Over: the podium, ties side by side.
   if (life === "end" || life === "archived") {
     const top = gl.byPlace.filter((p) => p.place <= 3);
-    return { chips: top.map((p) => person(p, <b className="type-num text-[13px]">{ordinal(p.place)}</b>)), bench: [], label: top.map((p) => `${p.you ? "You" : p.first} ${ordinal(p.place)}`).join(", ") };
+    return { chips: top.map((p) => person(p, <b className="type-num text-detail">{ordinal(p.place)}</b>)), bench: [], label: top.map((p) => `${p.you ? "You" : p.first} ${ordinal(p.place)}`).join(", ") };
   }
   // Watching: everyone's night, best first, nobody ringed.
   if (watcher) {
     // A pool's run is a count, never "+5": each one's run, the longest first.
     if (gl.design.value === "streak") {
       const runs = [...gl.field].sort((a, b) => b.value - a.value);
-      return { chips: runs.map((p) => person(p, <b className={`type-num text-[13px] ${p.out ? "text-muted-foreground" : ""}`}>{p.out ? "Out" : num(p.value)}</b>)), bench: [], label: runs.map((p) => `${p.first} ${p.out ? "out" : `${num(p.value)} in a row`}`).join(", ") };
+      return { chips: runs.map((p) => person(p, <b className={`type-num text-detail ${p.out ? "text-muted-foreground" : ""}`}>{p.out ? "Out" : num(p.value)}</b>)), bench: [], label: runs.map((p) => `${p.first} ${p.out ? "out" : `${num(p.value)} in a row`}`).join(", ") };
     }
     const night = [...gl.field].sort((a, b) => (b.week ?? 0) - (a.week ?? 0));
     return { chips: night.map((p) => person(p, pts(p.week ?? 0))), bench: [], label: night.map((p) => `${p.first} ${num(p.week ?? 0)}`).join(", ") };
@@ -136,7 +136,7 @@ function peopleOf(g: GameView, gl: GlanceM, n: number, life: LifeState, watcher:
     const chips = me.plays.map((x) => {
       const c = castOf(x.id);
       const home = pool && pick(x.id)?.correct === false;
-      const second = pool ? (home ? <b className="text-live">Out</b> : <b className="text-[11px] font-bold uppercase tracking-[0.04em]">Your pick</b>) : pts(x.pts);
+      const second = pool ? (home ? <b className="text-live">Out</b> : <b className="text-badge font-bold uppercase tracking-[0.04em]">Your pick</b>) : pts(x.pts);
       return { key: x.id, node: <Who face={<CastChipFace c={c} />} name={firstName(c?.name)} second={second} out={!!c?.left && (c.out ?? 99) <= n} /> };
     });
     // The bench only when someone on it outscored a starter (it tells you something then).
@@ -144,7 +144,7 @@ function peopleOf(g: GameView, gl: GlanceM, n: number, life: LifeState, watcher:
     const better = me.bench.filter((b) => b.pts > 0 && b.pts > low).sort((a, b) => b.pts - a.pts);
     const bench = better.map((b) => {
       const c = castOf(b.id);
-      return { key: b.id, node: <Who bench face={<CastChipFace c={c} />} name={firstName(c?.name)} second={<span className="type-num text-[13px] text-muted-foreground">+{num(b.pts)} bench</span>} /> };
+      return { key: b.id, node: <Who bench face={<CastChipFace c={c} />} name={firstName(c?.name)} second={<span className="type-num text-detail text-muted-foreground">+{num(b.pts)} bench</span>} /> };
     });
     const said = me.plays.map((x) => `${firstName(castOf(x.id)?.name)} ${pool ? (pick(x.id)?.correct === false ? "out" : "your pick") : num(x.pts)}`);
     return { chips, bench, label: `${pool ? "Your pick" : "Your starters"}: ${said.join(", ")}${better.length ? `. On your bench: ${better.map((b) => `${firstName(castOf(b.id)?.name)} ${num(b.pts)}`).join(", ")}` : ""}` };
@@ -258,7 +258,7 @@ function BoardCard({ show, x, n, open, onToggle, openDoor, watcher, join }: { sh
               )}
             </>
           )}
-          <NavLink href={paths.gamePage(show.header?.seasonId ?? "", whole.leagueId)} data-board-open-game={whole.leagueId} className="nd-press mt-3 flex min-h-11 items-center justify-between rounded-[4px] bg-secondary px-3.5 text-[15px] font-bold">
+          <NavLink href={paths.gamePage(show.header?.seasonId ?? "", whole.leagueId)} data-board-open-game={whole.leagueId} className="nd-press mt-3 flex min-h-11 items-center justify-between rounded-[4px] bg-secondary px-3.5 text-row font-bold">
             Open {name}
             <ChevronRight className="size-4" aria-hidden />
           </NavLink>
@@ -289,7 +289,7 @@ function WhoSet({ show, p, you }: { show: ShowData; p: NonNullable<GameView["pro
                 </i>
               )}
             </span>
-            <span className="text-[13px] font-semibold">{nameOf(x)}</span>
+            <span className="text-detail font-semibold">{nameOf(x)}</span>
           </li>
         ))}
       </ul>
@@ -321,17 +321,17 @@ function BoardStandings({ show, g, gl, n, over, openDoor, watcher }: { show: Sho
           >
             <span className={`type-num text-[17px] ${me ? "text-foreground" : "text-muted-foreground"}`}>{ordinal(p.place)}</span>
             <PersonTile id={p.userId ?? p.playerId} name={p.name} size={24} you={me} bot={p.bot} />
-            <span className={`truncate text-[15px] ${me ? "font-extrabold" : ""}`}>{me ? "You" : p.first}</span>
-            <span className={`type-num text-right text-[14px] ${(p.week ?? 0) > 0 && !streak ? "text-good" : "text-muted-foreground"}`}>{over || streak || p.week == null ? "" : p.week > 0 ? `+${num(p.week)}` : num(p.week)}</span>
+            <span className={`truncate text-row ${me ? "font-extrabold" : ""}`}>{me ? "You" : p.first}</span>
+            <span className={`type-num text-right text-body-small ${(p.week ?? 0) > 0 && !streak ? "text-good" : "text-muted-foreground"}`}>{over || streak || p.week == null ? "" : p.week > 0 ? `+${num(p.week)}` : num(p.week)}</span>
             <span className="text-right">
               <b className="type-num text-[17px]">{num(p.value)}</b>
-              {streak && <small className="ml-1 text-[11px] text-muted-foreground">in a row</small>}
+              {streak && <small className="ml-1 text-badge text-muted-foreground">in a row</small>}
             </span>
           </button>
         );
       })}
       {all.length > rows.length && (
-        <button type="button" data-board-all onClick={() => openDoor({ kind: "table", game: g.leagueId })} className="nd-press flex min-h-11 w-full items-center justify-between px-1 text-[14px] font-semibold text-muted-foreground">
+        <button type="button" data-board-all onClick={() => openDoor({ kind: "table", game: g.leagueId })} className="nd-press flex min-h-11 w-full items-center justify-between px-1 text-body-small font-semibold text-muted-foreground">
           All {all.length}
           <ChevronRight className="size-4" aria-hidden />
         </button>
@@ -404,17 +404,17 @@ export function GameCard({ show, g, name, watcher = false, action = null }: { sh
   const chip = watcher ? (
     action
   ) : n.state === "due" ? (
-      <button type="button" data-card-move="due" onClick={() => startRun(show, (stage ?? g).leagueId) || openEditor(show, stage ?? g, gl, nav.push)} className="nd-press inline-flex h-9 flex-none items-center gap-1.5 whitespace-nowrap rounded-full bg-chyron px-3 text-[14px] font-extrabold text-chyron-foreground">
+      <button type="button" data-card-move="due" onClick={() => startRun(show, (stage ?? g).leagueId) || openEditor(show, stage ?? g, gl, nav.push)} className="nd-press inline-flex h-9 flex-none items-center gap-1.5 whitespace-nowrap rounded-full bg-chyron px-3 text-body-small font-extrabold text-chyron-foreground">
         {n.title}
         <ChevronRight className="size-4" aria-hidden />
       </button>
     ) : n.state === "set" || n.state === "locked" ? (
-      <button type="button" data-card-move="set" onClick={() => openEditor(show, stage ?? g, gl, nav.push)} className="nd-press inline-flex h-9 flex-none items-center gap-1.5 whitespace-nowrap rounded-full bg-secondary px-3 text-[14px] font-extrabold text-muted-foreground">
+      <button type="button" data-card-move="set" onClick={() => openEditor(show, stage ?? g, gl, nav.push)} className="nd-press inline-flex h-9 flex-none items-center gap-1.5 whitespace-nowrap rounded-full bg-secondary px-3 text-body-small font-extrabold text-muted-foreground">
         <Check className="size-4 text-good" strokeWidth={3} aria-hidden />
         {n.title}
       </button>
     ) : n.title ? (
-      <span data-card-move="none" className="inline-flex h-9 flex-none items-center whitespace-nowrap rounded-full bg-secondary px-3 text-[14px] font-extrabold text-muted-foreground">
+      <span data-card-move="none" className="inline-flex h-9 flex-none items-center whitespace-nowrap rounded-full bg-secondary px-3 text-body-small font-extrabold text-muted-foreground">
         {n.title}
       </span>
     ) : null;
@@ -431,7 +431,7 @@ export function GameCard({ show, g, name, watcher = false, action = null }: { sh
         <div ref={box} className="mx-0.5 mt-2.5">
           {gl.design.measure === "hearts" && g.coop ? <div className="pt-1"><Hearts left={g.coop.lives} of={g.coop.of} size={32} /></div> : gl.design.measure === "pair" && gl.you && n.opponent ? <Versus gl={gl} show={show} /> : <Track gl={stage ? all : gl} width={w} />}
         </div>
-        <p className="mt-2 text-[15px]" data-card-goal>
+        <p className="mt-2 text-row" data-card-goal>
           {goal}
         </p>
       </NavLink>
@@ -463,7 +463,7 @@ export function JoinChip({ couchId, g, from, onJoin }: { couchId: string; g: Joi
       setBusy(false);
     }
   };
-  const CHIP = "nd-press inline-flex h-9 flex-none items-center gap-1.5 whitespace-nowrap rounded-full bg-secondary px-3 text-[14px] font-extrabold disabled:opacity-60";
+  const CHIP = "nd-press inline-flex h-9 flex-none items-center gap-1.5 whitespace-nowrap rounded-full bg-secondary px-3 text-body-small font-extrabold disabled:opacity-60";
   if (g.you?.playing || g.ended || g.mode === "locked") return null;
   // Down to the finale (JoinGame.lateFrom, lane 1 part 7): no live start can matter, so never "Join from Ep 13". A shared game still
   // takes someone catching up from its start (the sheet offers it); a game of its own teams is too late, so no way in is offered.
@@ -535,7 +535,7 @@ function Versus({ gl, show }: { gl: GlanceM; show: ShowData }) {
       <span className="flex min-w-0 items-center gap-2">
         <PersonTile id={you.userId ?? you.playerId} name={you.name} size={34} you />
         <span className="min-w-0">
-          <b className="block text-[15px]">You</b>
+          <b className="block text-row">You</b>
           <small className="text-[12.5px] text-muted-foreground">
             {rec(you.record)} · {placeWords(you.place, you.tied)}
           </small>
@@ -544,7 +544,7 @@ function Versus({ gl, show }: { gl: GlanceM; show: ShowData }) {
       <span className="type-label text-muted-foreground">{epName(show.words, gl.now.ep, "short")}</span>
       <span className="flex min-w-0 items-center justify-end gap-2 text-right">
         <span className="min-w-0">
-          <b className="block text-[15px]">{firstName(opp.name)}</b>
+          <b className="block text-row">{firstName(opp.name)}</b>
           <small className="text-[12.5px] text-muted-foreground">
             {rec(opp.record)} · {placeWords(opp.place, opp.tied)}
           </small>

@@ -263,7 +263,7 @@ export function Chat({ seasonId, show }: { seasonId: string; show: ShowData }) {
       {messages.length === 0 && (
         <div className="py-14 text-center">
           <p className="type-caption text-[22px]">No messages yet</p>
-          <p className="mt-1.5 text-[15px] text-muted-foreground">Say something to the couch about {showName}.</p>
+          <p className="mt-1.5 text-row text-muted-foreground">Say something to the couch about {showName}.</p>
         </div>
       )}
       {itemsOf(messages, airings, data.fold && !data.fold.byMark ? data.fold.episode : null).map((item) => {
@@ -274,17 +274,17 @@ export function Chat({ seasonId, show }: { seasonId: string; show: ShowData }) {
               {seen.has(item.n) ? (
                 // The episode itself (who left, what happened); a taller link than its chip, for the thumb.
                 <NavLink href={`${paths.show(seasonId, "episodes")}?page=ep${item.n}`} data-ep-door={item.n} className="nd-press -my-2 -mr-1 flex-none py-2">
-                  <span className="type-caption flex h-7 items-center gap-0.5 bg-secondary pl-2.5 pr-3.5 text-[14px] tracking-[0.04em] [clip-path:polygon(0_0,100%_0,calc(100%_-_8px)_100%,0_100%)]">
+                  <span className="type-caption flex h-7 items-center gap-0.5 bg-secondary pl-2.5 pr-3.5 text-body-small tracking-[0.04em] [clip-path:polygon(0_0,100%_0,calc(100%_-_8px)_100%,0_100%)]">
                     {epName(show.words, item.n, "tag")}
                     <ChevronRight className="size-3.5 text-muted-foreground" aria-hidden />
                   </span>
                 </NavLink>
               ) : (
-                <span className="type-caption -mr-1 flex h-7 items-center bg-secondary pl-2.5 pr-3.5 text-[14px] tracking-[0.04em] [clip-path:polygon(0_0,100%_0,calc(100%_-_8px)_100%,0_100%)]">
+                <span className="type-caption -mr-1 flex h-7 items-center bg-secondary pl-2.5 pr-3.5 text-body-small tracking-[0.04em] [clip-path:polygon(0_0,100%_0,calc(100%_-_8px)_100%,0_100%)]">
                   {epName(show.words, item.n, "tag")}
                 </span>
               )}
-              <span className="flex-none text-[13px] text-muted-foreground">
+              <span className="flex-none text-detail text-muted-foreground">
                 aired {item.sameDay ? timeOf(item.at) : `${dayLabel(item.at)} · ${timeOf(item.at)}`}
               </span>
               <i className="h-px flex-1 bg-border" aria-hidden />
@@ -306,7 +306,7 @@ export function Chat({ seasonId, show }: { seasonId: string; show: ShowData }) {
               key={item.key}
               data-day
               role="separator"
-              className="mb-1.5 mt-4 flex items-center gap-2.5 text-[13px] text-muted-foreground before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border"
+              className="mb-1.5 mt-4 flex items-center gap-2.5 text-detail text-muted-foreground before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border"
             >
               {item.label}
             </div>
@@ -360,7 +360,7 @@ export function Line({ item, me, couchId = null, onOpen, onReact, tag, lap }: { 
   return (
     <div data-msg={m.id} className={`${starts ? "mt-2.5" : "mt-1"} ${ends ? "mb-0.5" : ""}`}>
       {/* Your own run's tag sits above it, at your side (your bubbles carry no name line). */}
-      {mine && starts && tag && <div className="mb-1 flex justify-end text-[11px] font-bold text-muted-foreground">{tag}</div>}
+      {mine && starts && tag && <div className="mb-1 flex justify-end text-badge font-bold text-muted-foreground">{tag}</div>}
       <div className={`flex items-end gap-2 ${mine ? "justify-end" : ""}`}>
         {/* Someone's face opens them on the couch: where they're up to, their games (the drill pass, 2026-11-17). */}
         {!mine &&
@@ -379,14 +379,14 @@ export function Line({ item, me, couchId = null, onOpen, onReact, tag, lap }: { 
           type="button"
           onClick={onOpen}
           aria-haspopup="dialog"
-          className={`max-w-[78%] whitespace-pre-wrap break-words rounded-[4px] text-left text-[15px] leading-[1.35] [overflow-wrap:anywhere] ${
+          className={`max-w-[78%] whitespace-pre-wrap break-words rounded-[4px] text-left text-row leading-[1.35] [overflow-wrap:anywhere] ${
             // A GIF of yours shows bare; someone else's keeps a slim card for their name over it.
             // Yours is the lift with the white rule along its top (DESIGN.md: yours is a mark, never a white block).
             lap ? "bg-card p-1.5" : m.gif ? (mine ? "" : "bg-card p-1.5") : `px-[11px] py-2 ${mine ? "chosen" : "bg-card"}`
           }`}
         >
           {!mine && starts && (
-            <small className={`mb-0.5 flex items-baseline gap-1.5 text-[11px] font-bold text-muted-foreground ${m.gif || lap ? "px-1 pt-0.5" : ""}`}>
+            <small className={`mb-0.5 flex items-baseline gap-1.5 text-badge font-bold text-muted-foreground ${m.gif || lap ? "px-1 pt-0.5" : ""}`}>
               <span style={{ color: ink }}>{m.name}</span>
               {tag}
               <time dateTime={m.at} className="font-medium">
@@ -416,10 +416,10 @@ export function Line({ item, me, couchId = null, onOpen, onReact, tag, lap }: { 
                 aria-pressed={yours}
                 aria-label={`${emoji} ${r.count}${yours ? ", including you" : ""}`}
                 onClick={() => onReact(emoji)}
-                className={`inline-flex h-8 items-center gap-1 rounded-[3px] border bg-card px-2 text-[14px] ${yours ? "border-foreground" : "border-border"}`}
+                className={`inline-flex h-8 items-center gap-1 rounded-[3px] border bg-card px-2 text-body-small ${yours ? "border-foreground" : "border-border"}`}
               >
                 <span aria-hidden>{emoji}</span>
-                <span className="type-num text-[14px]" aria-hidden>
+                <span className="type-num text-body-small" aria-hidden>
                   {r.count}
                 </span>
               </button>
@@ -461,11 +461,11 @@ function Fold({
       ? `From ${names(who)}. They unfold as you catch up.`
       : `From ${names(who)}. They unfold when you've seen it.`;
   return (
-    <div data-fold={fold?.episode ?? ""} className="mt-2 rounded-[4px] border border-dashed border-input px-3 py-2.5 text-[13px] text-muted-foreground">
+    <div data-fold={fold?.episode ?? ""} className="mt-2 rounded-[4px] border border-dashed border-input px-3 py-2.5 text-detail text-muted-foreground">
       <div className="flex items-start gap-2">
         <Eye className="mt-px size-4 flex-none" aria-hidden />
         <span>
-          <b className="block text-[14px] font-semibold text-foreground">{title}</b>
+          <b className="block text-body-small font-semibold text-foreground">{title}</b>
           <span className="mt-0.5 block">{sub}</span>
         </span>
       </div>
@@ -475,7 +475,7 @@ function Fold({
           Reveal {epName(W, reveal, "tag")}
         </Btn>
       )}
-      <button type="button" data-fold-show onClick={onShow} className="mt-2 w-full py-1.5 text-center text-[13px] font-semibold text-muted-foreground underline underline-offset-4">
+      <button type="button" data-fold-show onClick={onShow} className="mt-2 w-full py-1.5 text-center text-detail font-semibold text-muted-foreground underline underline-offset-4">
         Show them anyway{fold && !fold.byMark ? ` (may spoil ${epName(W, fold.episode, "short")})` : ""}
       </button>
     </div>
@@ -550,7 +550,7 @@ export function Composer({ placeholder, onSend, onGif, above }: { placeholder: s
         {above}
         <div className="flex items-end gap-2">
         {onGif && (
-          <button type="button" data-chat-gif-button aria-label="Send a GIF" onClick={onGif} className="type-caption grid h-[46px] w-11 flex-none place-items-center rounded-[3px] bg-secondary text-[15px]">
+          <button type="button" data-chat-gif-button aria-label="Send a GIF" onClick={onGif} className="type-caption grid h-[46px] w-11 flex-none place-items-center rounded-[3px] bg-secondary text-row">
             GIF
           </button>
         )}
@@ -610,13 +610,13 @@ export function MessageSheet({ m, chat, onClose, actions }: { m: ChatLine | null
     >
       {shown && isReveal && (
         <>
-          <p className="py-2 text-[15px]">{revealWords(shown.text ?? "")}</p>
+          <p className="py-2 text-row">{revealWords(shown.text ?? "")}</p>
           {chat.you.moderator ? (
             <Btn wide className="mt-2 text-live" onClick={() => (close(), run(actions.remove(shown.id), "Removed"))}>
               Remove
             </Btn>
           ) : (
-            <p className="text-[13px] text-muted-foreground">Says who has caught up, so the couch knows what&apos;s safe to talk about.</p>
+            <p className="text-detail text-muted-foreground">Says who has caught up, so the couch knows what&apos;s safe to talk about.</p>
           )}
         </>
       )}

@@ -88,7 +88,7 @@ export function CastFace({ name, sc, size = 40, mark }: { name: string; sc: Scor
         // eslint-disable-next-line @next/next/no-img-element -- the season's own cast photo
         <img src={photo} alt="" className="size-full object-cover" />
       ) : (
-        <b className="type-caption text-[15px]">{name[0]}</b>
+        <b className="type-caption text-row">{name[0]}</b>
       )}
       {color && <i className="absolute inset-x-0 bottom-0 h-[3px]" style={{ background: color }} />}
       {mark}
@@ -129,7 +129,7 @@ export interface CoverActs {
 }
 
 function Line({ r, sc, fresh, pts, onTap, cover, onAnother }: { r: LiveSeen; sc: ScoreIt; fresh: boolean; pts: number | null; onTap: (r: LiveSeen) => void; cover: CoverActs; onAnother?: (r: LiveSeen) => void }) {
-  const time = <span className="text-[13px] tabular-nums text-muted-foreground">{runtimeText(r.at)}</span>;
+  const time = <span className="text-detail tabular-nums text-muted-foreground">{runtimeText(r.at)}</span>;
   // Covered until you say (W5): "Tap to reveal" naming nothing; tapped, its part and who marked it, then the hold.
   if (r.covered || !r.result) {
     return <CoveredLine r={r} sc={sc} pos={cover.pos} open={cover.open === r.id} onOpen={(o) => cover.onOpen(o ? r.id : null)} ask={cover.ask} reveal={cover.reveal} />;
@@ -145,7 +145,7 @@ function Line({ r, sc, fresh, pts, onTap, cover, onAnother }: { r: LiveSeen; sc:
         <button type="button" onClick={() => onTap(r)} disabled={r.research} className="flex min-w-0 items-center gap-2.5 py-2 text-left">
           {groupWin(x, sc) ? <GroupChip name={groupWin(x, sc)!} sc={sc} /> : x.people[0] ? <CastFace name={x.people[0]} sc={sc} size={30} /> : null}
           <span className="min-w-0 flex-1">
-            <b className="block truncate text-[15px] font-semibold">{who}</b>
+            <b className="block truncate text-row font-semibold">{who}</b>
             <small className="flex min-w-0 items-center gap-1 text-[12.5px] text-muted-foreground">
               {what && <span className="min-w-0 shrink truncate">{what} ·</span>}
               <span className="flex min-w-0 shrink-[0.2] items-center truncate">
@@ -153,7 +153,7 @@ function Line({ r, sc, fresh, pts, onTap, cover, onAnother }: { r: LiveSeen; sc:
               </span>
             </small>
           </span>
-          {pts != null && <b data-pts className={`flex-none text-[14px] tabular-nums ${pts > 0 ? "text-good" : "text-live"}`}>{pts > 0 ? "+" : ""}{Number.isInteger(pts) ? `${pts}.0` : pts}</b>}
+          {pts != null && <b data-pts className={`flex-none text-body-small tabular-nums ${pts > 0 ? "text-good" : "text-live"}`}>{pts > 0 ? "+" : ""}{Number.isInteger(pts) ? `${pts}.0` : pts}</b>}
           {!r.research && <MoreHorizontal className="size-5 flex-none text-muted-foreground" aria-hidden />}
         </button>
       </div>
@@ -176,9 +176,9 @@ function SplitLine({ sides, sc, onSide }: { sides: LiveSeen[]; sc: ScoreIt; onSi
   const ordered = [...sides].sort((a, b) => Number(b.counts) - Number(a.counts));
   return (
     <li data-result-split={sides.length} className="grid min-h-14 grid-cols-[46px_1fr] items-start gap-x-2.5 border-t border-border py-2 first:border-t-0">
-      <span className="pt-0.5 text-[13px] tabular-nums text-muted-foreground">{runtimeText(Math.max(...sides.map((s) => s.at)))}</span>
+      <span className="pt-0.5 text-detail tabular-nums text-muted-foreground">{runtimeText(Math.max(...sides.map((s) => s.at)))}</span>
       <div className="min-w-0">
-        <p className="flex items-baseline justify-between gap-2 text-[14px]">
+        <p className="flex items-baseline justify-between gap-2 text-body-small">
           <span className="truncate">{q}</span>
           <b className="flex-none font-semibold text-muted-foreground">{sides.length} answers</b>
         </p>
@@ -187,7 +187,7 @@ function SplitLine({ sides, sc, onSide }: { sides: LiveSeen[]; sc: ScoreIt; onSi
             <button key={s.id} type="button" data-side={s.id} data-counts={s.counts ? "1" : "0"} onClick={() => onSide(s)} className={`flex min-w-0 flex-1 items-center gap-2 rounded-[3px] bg-secondary p-2 text-left ${s.mine ? "outline-2 -outline-offset-2 outline-foreground" : ""} ${s.counts ? "" : "opacity-60"}`}>
               {s.result?.group ? <GroupChip name={s.result.group} sc={sc} /> : s.result?.people[0] ? <CastFace name={s.result.people[0]} sc={sc} size={30} /> : null}
               <span className="min-w-0">
-                <b className="block truncate text-[15px]">{s.result ? (s.result.group ?? s.result.people.map((n) => firstOf(sc, n)).join(", ")) : ""}</b>
+                <b className="block truncate text-row">{s.result ? (s.result.group ?? s.result.people.map((n) => firstOf(sc, n)).join(", ")) : ""}</b>
                 <small className="block truncate text-[12.5px] text-muted-foreground">
                   {s.counts ? (
                     <span className="inline-flex items-center gap-0.5 font-bold text-good">
@@ -253,7 +253,7 @@ export function ResultFeed({ results, sc, fresh, yours, onTap, cover, onSide, on
         )}
       </ul>
       {rows.length > shown.length && (
-        <button type="button" onClick={() => setAll(true)} className="h-9 text-[13px] text-muted-foreground">
+        <button type="button" onClick={() => setAll(true)} className="h-9 text-detail text-muted-foreground">
           {rows.length - shown.length} earlier
         </button>
       )}
@@ -281,7 +281,7 @@ export function ScorePill({ sc, results, opensAt, onScore, waiting = 0, next: na
     >
       {waiting > 0 && <i data-score-waiting aria-hidden className="absolute -right-1.5 -top-1.5 grid h-[20px] min-w-[20px] place-items-center rounded-full bg-secondary px-1 text-[11.5px] font-extrabold not-italic text-foreground outline-1 -outline-offset-1 outline-edge shadow-[0_0_0_2px_var(--color-background)]">{waiting}</i>}
       <span className="type-caption block text-[19px] leading-[.95]">Score it</span>
-      <small data-score-next className="block truncate text-[11px] font-bold leading-[1.15]">{opensAt ? `opens ${opensAt}` : nextName ? `next: ${nextName}` : "what happened?"}</small>
+      <small data-score-next className="block truncate text-badge font-bold leading-[1.15]">{opensAt ? `opens ${opensAt}` : nextName ? `next: ${nextName}` : "what happened?"}</small>
     </button>
   );
 }
@@ -314,7 +314,7 @@ function Mini({ type, on }: { type: Entry["type"]; on?: boolean }) {
     save: <><rect x={2} y={5} width={12} height={12} rx={2} className={e} /><rect x={16} y={5} width={12} height={12} rx={2} className={f} /><rect x={30} y={5} width={12} height={12} rx={2} className={e} /></>,
     whom: <><rect x={2} y={9} width={12} height={12} rx={2} className={f} /><path d="M17 15h9M23 11l4 4-4 4" className="fill-none stroke-foreground" strokeWidth={2} /><rect x={30} y={9} width={12} height={12} rx={2} className={e} /></>,
     member: <><rect x={4} y={5} width={36} height={20} rx={3} className={e} /><rect x={4} y={5} width={18} height={20} rx={3} className={f} /></>,
-    amount: <text x={22} y={21} textAnchor="middle" className="fill-foreground text-[16px] font-bold">#</text>,
+    amount: <text x={22} y={21} textAnchor="middle" className="fill-foreground text-body font-bold">#</text>,
   };
   return <svg viewBox="0 0 44 30" className="h-[30px] w-11 flex-none" aria-hidden>{inner[type] ?? inner.one}</svg>;
 }
@@ -456,7 +456,7 @@ export function ScoreItSheet({ sc, open, results, onClose, act, top }: { sc: Sco
           {sc.cast.map((c) => (
             <button key={c.name} type="button" aria-pressed={step.who === c.name} onClick={() => setTrail([{ ...step, who: step.who === c.name ? null : c.name }])} className={`flex w-[52px] flex-none flex-col items-center gap-1 rounded-[4px] p-0.5 ${step.who === c.name ? "outline-2 outline-chyron" : ""}`}>
               <CastFace name={c.name} sc={sc} size={44} />
-              <small className="w-full truncate text-center text-[11px]">{c.name.split(" ")[0]}</small>
+              <small className="w-full truncate text-center text-badge">{c.name.split(" ")[0]}</small>
             </button>
           ))}
         </div>
@@ -477,7 +477,7 @@ export function ScoreItSheet({ sc, open, results, onClose, act, top }: { sc: Sco
           {[...(step.who ? [...sc.shapes.segments.flatMap((s) => s.entries.filter(takesOne))] : list)].map((e, i) => (
             <button key={e.key} type="button" data-tile={e.key} data-hot={!step.who && i === 0 ? "1" : undefined} onClick={() => void tap(e)} className={`nd-press flex min-h-[86px] flex-col items-start gap-1.5 rounded-[6px] p-3 text-left ${!step.who && i === 0 ? "bg-foreground text-background" : "bg-secondary"}`}>
               <Mini type={e.type} on={!step.who && i === 0} />
-              <b className="type-caption text-[16px] leading-tight">{e.type === "group" ? `${sc.words.group ? cap(sc.words.group) : "Group"} won` : e.label}</b>
+              <b className="type-caption text-body leading-tight">{e.type === "group" ? `${sc.words.group ? cap(sc.words.group) : "Group"} won` : e.label}</b>
               <small className={`text-[12px] ${!step.who && i === 0 ? "opacity-70" : "text-muted-foreground"}`}>{step.who ? (e.type === "whom" ? "on whom ›" : e.type === "amount" ? "how much ›" : e.type === "member" ? "which one ›" : "saves now") : `${ASKS[e.type]}${e.type === "group" ? ` ${sc.words.group ?? "group"}` : e.type === "exactly" ? ` ${e.count}` : ""} ›`}</small>
             </button>
           ))}
@@ -504,8 +504,8 @@ export function ScoreItSheet({ sc, open, results, onClose, act, top }: { sc: Sco
       <div className={`grid gap-2.5 ${names.length <= 4 ? "grid-cols-2" : names.length <= 9 ? "grid-cols-3" : "grid-cols-4"}`} data-score-faces>
         {names.map((n) => (
           <button key={n} type="button" data-face={n} onClick={() => onPick(n)} className="nd-press flex flex-col items-center gap-1">
-            <CastFace name={n} sc={sc} size={names.length <= 4 ? 96 : names.length <= 9 ? 76 : 62} mark={mark(n) ?? (badge(n) ? <b className="absolute right-0.5 top-0.5 grid h-5 min-w-5 place-items-center rounded-full bg-chyron px-1 text-[11px] font-extrabold text-chyron-foreground">{badge(n)}</b> : null)} />
-            <span className="w-full truncate text-center text-[14px] font-semibold">{firstOf(sc, n)}</span>
+            <CastFace name={n} sc={sc} size={names.length <= 4 ? 96 : names.length <= 9 ? 76 : 62} mark={mark(n) ?? (badge(n) ? <b className="absolute right-0.5 top-0.5 grid h-5 min-w-5 place-items-center rounded-full bg-chyron px-1 text-badge font-extrabold text-chyron-foreground">{badge(n)}</b> : null)} />
+            <span className="w-full truncate text-center text-body-small font-semibold">{firstOf(sc, n)}</span>
           </button>
         ))}
       </div>
@@ -514,7 +514,7 @@ export function ScoreItSheet({ sc, open, results, onClose, act, top }: { sc: Sco
     const friendFoot = editing && !editing.mine ? (
       <div className="flex flex-col items-center gap-1">
         <p className="text-[12.5px] text-muted-foreground">Tap who you saw: it lands beside {editing.names[0]}&apos;s</p>
-        <button type="button" data-hide onClick={async () => { await act.hide(editing.id); close(); }} className="h-10 text-[14px] font-bold underline underline-offset-4">
+        <button type="button" data-hide onClick={async () => { await act.hide(editing.id); close(); }} className="h-10 text-body-small font-bold underline underline-offset-4">
           Hide {editing.names[0]}&apos;s for me
         </button>
       </div>
@@ -570,11 +570,11 @@ export function ScoreItSheet({ sc, open, results, onClose, act, top }: { sc: Sco
         );
         foot = (
           <div className="grid grid-cols-[auto_1fr] gap-2">
-            <button type="button" data-undo-vote disabled={!lastVoted} onClick={() => { if (lastVoted) void vote(lastVoted, -1); setLastVoted(null); }} className="flex h-12 items-center gap-2 rounded-[6px] bg-secondary px-4 text-[15px] font-bold disabled:opacity-40">
+            <button type="button" data-undo-vote disabled={!lastVoted} onClick={() => { if (lastVoted) void vote(lastVoted, -1); setLastVoted(null); }} className="flex h-12 items-center gap-2 rounded-[6px] bg-secondary px-4 text-row font-bold disabled:opacity-40">
               <Undo2 className="size-4" aria-hidden />
               Undo last tap
             </button>
-            <button type="button" data-next-out onClick={() => go({ k: "out", key: e.key })} className="nd-press h-12 rounded-[6px] bg-chyron text-[15px] font-bold text-chyron-foreground">
+            <button type="button" data-next-out onClick={() => go({ k: "out", key: e.key })} className="nd-press h-12 rounded-[6px] bg-chyron text-row font-bold text-chyron-foreground">
               Next: who&apos;s out{total ? ` · ${total}` : ""}
             </button>
           </div>
@@ -583,8 +583,8 @@ export function ScoreItSheet({ sc, open, results, onClose, act, top }: { sc: Sco
         body = <div className="flex flex-col gap-3">{why(because)}{grid(withAnswers(names, list), (n) => { const m = list.find((r) => r.mine && r.result!.people.includes(n)); void (m && e.type === "any" ? act.takeBack(m.id) : act.add({ entry: e.key, moment, people: [n] })); }, (n) => markFor(list, n))}</div>;
         foot = (
           <div className="flex gap-2">
-            {e.type === "tallyWho" && <button type="button" onClick={async () => { if (await act.add({ entry: e.key, moment })) close(); }} className="h-12 flex-1 rounded-[6px] bg-secondary text-[14px] font-bold">No one in particular</button>}
-            <button type="button" onClick={close} className="nd-press h-12 flex-1 rounded-[6px] bg-foreground text-[15px] font-bold text-background">Done</button>
+            {e.type === "tallyWho" && <button type="button" onClick={async () => { if (await act.add({ entry: e.key, moment })) close(); }} className="h-12 flex-1 rounded-[6px] bg-secondary text-body-small font-bold">No one in particular</button>}
+            <button type="button" onClick={close} className="nd-press h-12 flex-1 rounded-[6px] bg-foreground text-row font-bold text-background">Done</button>
           </div>
         );
       } else if (e.type === "exactly") {
@@ -596,7 +596,7 @@ export function ScoreItSheet({ sc, open, results, onClose, act, top }: { sc: Sco
           if (e.type === "order" && step.place + 1 < places.length) setTrail((t) => [...t.slice(0, -1), { ...step, place: step.place + 1 }]);
           else close();
         }, (n) => markFor(list, n))}</div>;
-        if (e.type === "order") foot = <button type="button" onClick={close} className="h-11 w-full text-[14px] font-bold text-muted-foreground">That&apos;s all for now</button>;
+        if (e.type === "order") foot = <button type="button" onClick={close} className="h-11 w-full text-body-small font-bold text-muted-foreground">That&apos;s all for now</button>;
       }
       foot = foot ?? friendFoot;
     } else if (step.k === "out") {
@@ -689,7 +689,7 @@ function ExactlySheet({ sc, e, moment, names, because, mine, act, onBack, onClos
           {names.map((name) => (
             <button key={name} type="button" onClick={() => void tap(name)} className="flex flex-col items-center gap-1">
               <CastFace name={name} sc={sc} size={76} mark={on.includes(name) ? <b className="absolute right-0.5 top-0.5 grid size-5 place-items-center rounded-full bg-chyron text-chyron-foreground"><Check className="size-3.5" strokeWidth={3} aria-hidden /></b> : null} />
-              <span className="w-full truncate text-center text-[13px] font-semibold">{name}</span>
+              <span className="w-full truncate text-center text-detail font-semibold">{name}</span>
             </button>
           ))}
         </div>

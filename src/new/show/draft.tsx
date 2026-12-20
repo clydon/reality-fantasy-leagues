@@ -245,8 +245,8 @@ function ClockCard({ tone, lead, kick, line, sub, end }: { tone: "you" | "away" 
       {lead}
       <div className="min-w-0 flex-1">
         <b className="type-caption block text-[22px] leading-none">{kick}</b>
-        <span className={`mt-1 block text-[14px] font-semibold leading-snug ${tone === "you" ? "text-plate-muted" : "text-muted-foreground"}`}>{line}</span>
-        {sub && <small className={`mt-0.5 block truncate text-[13px] ${tone === "you" ? "text-plate-muted" : "text-muted-foreground"}`}>{sub}</small>}
+        <span className={`mt-1 block text-body-small font-semibold leading-snug ${tone === "you" ? "text-plate-muted" : "text-muted-foreground"}`}>{line}</span>
+        {sub && <small className={`mt-0.5 block truncate text-detail ${tone === "you" ? "text-plate-muted" : "text-muted-foreground"}`}>{sub}</small>}
       </div>
       {end}
     </div>
@@ -265,7 +265,7 @@ function YourSlots({ game, ids, needs, onFace }: { game: DraftGame; ids: string[
     <section data-your-slots className="mx-4 mt-3">
       <div className="flex items-baseline justify-between">
         <b className="type-label text-muted-foreground">Your team</b>
-        <small className="type-num text-[14px] text-muted-foreground">
+        <small className="type-num text-body-small text-muted-foreground">
           {ids.length} of {game.size}
         </small>
       </div>
@@ -275,17 +275,17 @@ function YourSlots({ game, ids, needs, onFace }: { game: DraftGame; ids: string[
           return c ? (
             <button key={k} type="button" className="nd-press min-w-0 text-left" data-slot-filled={c.id} data-door-cast={c.name} aria-label={`${c.name}: their season`} disabled={!onFace} onClick={() => onFace?.(c)}>
               <Face src={c.photo} name={c.name} title={c.name} className="aspect-square w-full rounded-[3px] text-xs" />
-              {!many && <small className="mt-0.5 block truncate text-[11px] text-muted-foreground">{nm.name(c.name)}</small>}
+              {!many && <small className="mt-0.5 block truncate text-badge text-muted-foreground">{nm.name(c.name)}</small>}
             </button>
           ) : (
-            <span key={k} className="type-num grid aspect-square place-items-center rounded-[3px] text-[15px] text-muted-foreground outline-[1.5px] -outline-offset-[1.5px] outline-dashed outline-input">
+            <span key={k} className="type-num grid aspect-square place-items-center rounded-[3px] text-row text-muted-foreground outline-[1.5px] -outline-offset-[1.5px] outline-dashed outline-input">
               {k + 1}
             </span>
           );
         })}
       </div>
       {needs && (
-        <p data-team-needs className="mt-1.5 truncate text-[13px] text-muted-foreground">
+        <p data-team-needs className="mt-1.5 truncate text-detail text-muted-foreground">
           {needs}
         </p>
       )}
@@ -323,7 +323,7 @@ function WallTile({ face, selected, taken, starred, onTap, onStar, disabled }: {
           name={face.name}
           className={`mb-1 aspect-[4/5] w-full rounded-[3px] transition-shadow duration-200 ${taken ? "opacity-45 grayscale" : ""} ${selected ? "shadow-[0_0_0_3px_var(--chyron-line)]" : ""}`}
         />
-        <b className={`type-caption block truncate text-[14px] leading-tight ${taken ? "text-muted-foreground" : ""}`}>{nm.name(face.name)}</b>
+        <b className={`type-caption block truncate text-body-small leading-tight ${taken ? "text-muted-foreground" : ""}`}>{nm.name(face.name)}</b>
         {sub && <small className="block truncate text-[12px] leading-tight text-muted-foreground">{sub}</small>}
       </button>
       {!taken && onStar && (
@@ -361,7 +361,7 @@ function Wall({ list, tribes, render, aside }: { list: DraftFace[]; tribes: bool
             <div className="mb-2 flex min-h-9 items-center gap-2">
               {colour && <i className="size-2.5 rounded-[2px]" style={{ background: colour }} aria-hidden />}
               {name && <b className="type-caption text-[17px] leading-none">{name}</b>}
-              {name && <small className="text-[13px] text-muted-foreground">{faces.length}</small>}
+              {name && <small className="text-detail text-muted-foreground">{faces.length}</small>}
               {i === 0 && aside && <span className="ml-auto">{aside}</span>}
             </div>
           )}
@@ -450,7 +450,7 @@ function DraftList({
                 setPos(p);
                 setShown(PAGE);
               }}
-              className={`h-9 flex-none rounded-[3px] px-3 text-[13px] font-bold ${pos === p ? "bg-foreground text-background" : "text-muted-foreground outline-1 -outline-offset-1 outline-edge"}`}
+              className={`h-9 flex-none rounded-[3px] px-3 text-detail font-bold ${pos === p ? "bg-foreground text-background" : "text-muted-foreground outline-1 -outline-offset-1 outline-edge"}`}
             >
               {p === "all" ? "All" : p}
             </button>
@@ -463,7 +463,7 @@ function DraftList({
         <span className="flex-none">{found.length === list.length ? `${list.length} free` : `${found.length} of ${list.length} free`}</span>
       </p>
       {found.length === 0 && (
-        <div className="py-6 text-center text-[14px] text-muted-foreground">
+        <div className="py-6 text-center text-body-small text-muted-foreground">
           <p>{pos === "all" ? "Nobody free" : `No ${pos} free`} matches “{q.trim()}”.</p>
           {pos !== "all" && (
             <button type="button" onClick={() => setPos("all")} className="mt-2 h-10 px-3 font-bold text-foreground underline underline-offset-2">
@@ -506,7 +506,7 @@ function DraftList({
         })}
       </ul>
       {found.length > shown && (
-        <button type="button" data-show-more onClick={() => setShown((n) => n + PAGE)} className="nd-press mt-3 h-11 w-full rounded-[6px] text-[14px] font-bold outline-1 -outline-offset-1 outline-edge">
+        <button type="button" data-show-more onClick={() => setShown((n) => n + PAGE)} className="nd-press mt-3 h-11 w-full rounded-[6px] text-body-small font-bold outline-1 -outline-offset-1 outline-edge">
           Show {Math.min(PAGE, found.length - shown)} more
         </button>
       )}
@@ -551,7 +551,7 @@ function PicksBoard({ game, onFace }: { game: DraftGame; onFace?: (c: DraftFace)
 function PicksRow({ r, cols, at, game, faces, name, onFace }: { r: number; cols: number; at: (c: number) => number; game: DraftGame; faces: Map<string, DraftFace>; name: (n: string) => string; onFace?: (c: DraftFace) => void }) {
   return (
     <>
-      <span className="type-num self-center text-[13px] text-muted-foreground">R{r + 1}</span>
+      <span className="type-num self-center text-detail text-muted-foreground">R{r + 1}</span>
       {Array.from({ length: cols }, (_, c) => {
         const n = at(c);
         if (n < 0) return <span key={c} />;
@@ -563,10 +563,10 @@ function PicksRow({ r, cols, at, game, faces, name, onFace }: { r: number; cols:
             {face ? (
               <button type="button" data-door-cast={face.name} disabled={!onFace} onClick={() => onFace?.(face)} className="nd-press flex w-full min-w-0 flex-col items-center">
                 <Face src={face.photo} name={face.name} className="size-9 rounded-[3px] text-xs" />
-                <small className="mt-0.5 max-w-full truncate text-[11px]">{name(face.name)}</small>
+                <small className="mt-0.5 max-w-full truncate text-badge">{name(face.name)}</small>
               </button>
             ) : (
-              <span className={`type-num grid size-9 place-items-center text-[13px] ${now ? "text-chyron-line" : "text-muted-foreground/60"}`}>{n + 1}</span>
+              <span className={`type-num grid size-9 place-items-center text-detail ${now ? "text-chyron-line" : "text-muted-foreground/60"}`}>{n + 1}</span>
             )}
           </span>
         );
@@ -602,7 +602,7 @@ function Segments<T extends string>({ value, onChange, items }: { value: T; onCh
           aria-selected={value === k}
           data-seg={k}
           onClick={() => onChange(k)}
-          className={`h-9 flex-1 rounded-[2px] text-[13px] font-bold ${value === k ? "bg-foreground text-background" : "text-muted-foreground"}`}
+          className={`h-9 flex-1 rounded-[2px] text-detail font-bold ${value === k ? "bg-foreground text-background" : "text-muted-foreground"}`}
         >
           {label}
         </button>
@@ -645,7 +645,7 @@ function DraftFaceSheet({ seasonId, show, sport, face, onClose, foot }: { season
 function SheetFoot({ children, line }: { children: ReactNode; line?: ReactNode }) {
   return (
     <div data-draft-sheet-foot className="flex flex-col gap-2 pt-1">
-      {line && <p className="text-[13px] text-muted-foreground">{line}</p>}
+      {line && <p className="text-detail text-muted-foreground">{line}</p>}
       <div className="flex gap-2">{children}</div>
     </div>
   );
@@ -766,7 +766,7 @@ function SnakeRoom({ seasonId, show, game, onSettings, sport }: { seasonId: stri
                     onClick={async () => {
                       if (await write(game.leagueId, { action: "nudge", n: clock.n })) toast(`Nudged ${onClock}: "You're up in the ${game.name} draft"`);
                     }}
-                    className="h-9 rounded-[3px] bg-card px-3 text-[13px] font-bold outline-1 -outline-offset-1 outline-input"
+                    className="h-9 rounded-[3px] bg-card px-3 text-detail font-bold outline-1 -outline-offset-1 outline-input"
                   >
                     Nudge
                   </button>
@@ -779,7 +779,7 @@ function SnakeRoom({ seasonId, show, game, onSettings, sport }: { seasonId: stri
                       setForWho(clock.playerId);
                       setView("board");
                     }}
-                    className="h-9 rounded-[3px] bg-card px-3 text-[13px] font-bold outline-1 -outline-offset-1 outline-input"
+                    className="h-9 rounded-[3px] bg-card px-3 text-detail font-bold outline-1 -outline-offset-1 outline-input"
                   >
                     Pick for {first(onClock)}
                   </button>
@@ -794,7 +794,7 @@ function SnakeRoom({ seasonId, show, game, onSettings, sport }: { seasonId: stri
 
       {/* Whoever runs the game can always pick for someone; it's a button on the clock once their turn drags on. */}
       {live && clock && !mine && game.runs && !slow && !forWho && (
-        <p className="px-4 pt-1.5 text-right text-[13px] text-muted-foreground">
+        <p className="px-4 pt-1.5 text-right text-detail text-muted-foreground">
           Helping {first(onClock)}?{" "}
           <button
             type="button"
@@ -811,7 +811,7 @@ function SnakeRoom({ seasonId, show, game, onSettings, sport }: { seasonId: stri
       )}
 
       {forWho && (
-        <div data-for-bar className="mx-4 mt-2 flex items-center gap-2 rounded-[3px] bg-[rgba(255,197,49,.12)] px-2.5 py-2 text-[13px] outline-1 -outline-offset-1 outline-chyron-line">
+        <div data-for-bar className="mx-4 mt-2 flex items-center gap-2 rounded-[3px] bg-[rgba(255,197,49,.12)] px-2.5 py-2 text-detail outline-1 -outline-offset-1 outline-chyron-line">
           <Hand className="size-4 flex-none text-chyron-line" aria-hidden />
           <span className="flex-1">
             Picking for <b>{onClock}</b> · on the phone with them?
@@ -838,14 +838,14 @@ function SnakeRoom({ seasonId, show, game, onSettings, sport }: { seasonId: stri
         value={view}
         onChange={setView}
         items={[
-          ["board", <>Available <b className="type-num ml-0.5 text-[15px]">{available.length}</b></>],
+          ["board", <>Available <b className="type-num ml-0.5 text-row">{available.length}</b></>],
           ...(live ? [["picks", "Picks"] as ["picks", ReactNode]] : []),
-          ["queue", <>Queue <b className="type-num ml-0.5 text-[15px]">{queue.filter((id) => !ownerOf(id)).length}</b></>],
+          ["queue", <>Queue <b className="type-num ml-0.5 text-row">{queue.filter((id) => !ownerOf(id)).length}</b></>],
         ]}
       />
 
       {view === "board" && live && !acting && game.you && queue.length === 0 && (
-        <p data-queue-hint className="px-4 pt-2.5 text-[13px] text-muted-foreground">
+        <p data-queue-hint className="px-4 pt-2.5 text-detail text-muted-foreground">
           Tap a {sport ? "player" : "face"} to see them; the star queues them for your turn.
         </p>
       )}
@@ -868,7 +868,7 @@ function SnakeRoom({ seasonId, show, game, onSettings, sport }: { seasonId: stri
               render={tile}
               aside={
                 game.made > 0 ? (
-                  <button type="button" data-show-taken aria-pressed={showTaken} onClick={() => setShowTaken((v) => !v)} className="h-9 text-[13px] font-bold text-muted-foreground aria-pressed:text-foreground">
+                  <button type="button" data-show-taken aria-pressed={showTaken} onClick={() => setShowTaken((v) => !v)} className="h-9 text-detail font-bold text-muted-foreground aria-pressed:text-foreground">
                     {showTaken ? "Hide taken" : "Show taken"}
                   </button>
                 ) : null
@@ -913,7 +913,7 @@ function SnakeRoom({ seasonId, show, game, onSettings, sport }: { seasonId: stri
 
       {view === "queue" && (
         <div className="pt-3">
-          <p className="px-4 text-[13px] leading-snug text-muted-foreground">
+          <p className="px-4 text-detail leading-snug text-muted-foreground">
             Star castaways on the board. When you&rsquo;re up, your queue is ready.{" "}
             {game.timer && game.away === "queue" ? "If your time runs out, the first of them still free is drafted for you." : "Nobody auto-picks from it."}
           </p>
@@ -929,7 +929,7 @@ function SnakeRoom({ seasonId, show, game, onSettings, sport }: { seasonId: stri
                     <span className="type-num w-5 text-[20px] text-muted-foreground">{i + 1}</span>
                     <Face src={c.photo} name={c.name} className="size-[42px] rounded-[3px]" />
                     <span className="min-w-0 flex-1">
-                      <b className="block truncate text-[15px]">{c.name}</b>
+                      <b className="block truncate text-row">{c.name}</b>
                       <small className="block text-xs text-muted-foreground">{owner ? `Taken by ${seatName(game, owner)}` : [nm.role(c.name), c.tribe?.name, c.points != null ? pts(c.points) : null].filter(Boolean).join(" · ")}</small>
                     </span>
                   </button>
@@ -941,7 +941,7 @@ function SnakeRoom({ seasonId, show, game, onSettings, sport }: { seasonId: stri
                         setSel({ n: clock!.n, id });
                         setView("board");
                       }}
-                      className="h-9 rounded-[3px] bg-card px-3 text-[13px] font-bold outline-1 -outline-offset-1 outline-input"
+                      className="h-9 rounded-[3px] bg-card px-3 text-detail font-bold outline-1 -outline-offset-1 outline-input"
                     >
                       Draft
                     </button>
@@ -1045,14 +1045,14 @@ function OrderList({ seasonId, show, game }: { seasonId: string; show: ShowData;
               }
               void write(game.leagueId, { action: "order", order }, "Shuffled the order");
             }}
-            className="flex h-9 items-center gap-1.5 text-[13px] font-bold"
+            className="flex h-9 items-center gap-1.5 text-detail font-bold"
           >
             <Shuffle className="size-4" aria-hidden />
             Shuffle
           </button>
         )}
       </div>
-      <p className="mb-2 text-[13px] text-muted-foreground">
+      <p className="mb-2 text-detail text-muted-foreground">
         {/* The snake as this game's seats run it (it said "1, 2, 3, then 3, 2, 1" for four and five seats too: E3's Outlast review). */}
         {game.size} {game.size === 1 ? "pick" : "picks"} each. Picks go down the list, then back up: {game.seats.map((_, i) => i + 1).join(", ")}, then{" "}
         {game.seats.map((_, i) => game.seats.length - i).join(", ")}.
@@ -1062,9 +1062,9 @@ function OrderList({ seasonId, show, game }: { seasonId: string; show: ShowData;
           <li key={s.playerId} data-seat={s.playerId} className="flex min-h-12 items-center gap-3 border-t border-border">
             <span className="type-num w-6 text-center text-[22px] text-muted-foreground">{i + 1}</span>
             <SeatFace game={game} playerId={s.playerId} />
-            <b className="min-w-0 flex-1 truncate text-[15px]">{s.name}</b>
-            {s.you && <span className="type-caption rounded-[2px] bg-secondary px-1.5 py-0.5 text-[11px] tracking-[0.06em]">You</span>}
-            {s.bot && <span className="type-caption rounded-[2px] bg-secondary px-1.5 py-0.5 text-[11px] tracking-[0.06em] text-muted-foreground">Computer</span>}
+            <b className="min-w-0 flex-1 truncate text-row">{s.name}</b>
+            {s.you && <span className="type-caption rounded-[2px] bg-secondary px-1.5 py-0.5 text-badge tracking-[0.06em]">You</span>}
+            {s.bot && <span className="type-caption rounded-[2px] bg-secondary px-1.5 py-0.5 text-badge tracking-[0.06em] text-muted-foreground">Computer</span>}
           </li>
         ))}
       </ol>
@@ -1081,7 +1081,7 @@ function DraftDone({ seasonId, show, game, sport }: { seasonId: string; show: Sh
   return (
     <div data-draft-done className="pb-6">
       <div className="px-4 pb-4 pt-10">
-        <span className="type-caption inline-block bg-chyron py-[5px] pl-[9px] pr-[18px] text-[13px] tracking-[0.06em] text-chyron-foreground [clip-path:polygon(0_0,100%_0,calc(100%-9px)_100%,0_100%)]">
+        <span className="type-caption inline-block bg-chyron py-[5px] pl-[9px] pr-[18px] text-detail tracking-[0.06em] text-chyron-foreground [clip-path:polygon(0_0,100%_0,calc(100%-9px)_100%,0_100%)]">
           Draft complete
         </span>
         <h1 className="type-caption mt-3 text-[52px] leading-[.9]">
@@ -1196,7 +1196,7 @@ function BlindRoom({ seasonId, show, game, onSettings, sport }: { seasonId: stri
         {game.seats.map((s) => {
           const isIn = game.locked.includes(s.playerId);
           return (
-            <span key={s.playerId} data-in={isIn || undefined} className={`flex flex-col items-center gap-1 text-[11px] ${isIn ? "" : "opacity-55"}`}>
+            <span key={s.playerId} data-in={isIn || undefined} className={`flex flex-col items-center gap-1 text-badge ${isIn ? "" : "opacity-55"}`}>
               <Avatar id={s.userId ?? s.playerId} name={s.name} size={30} />
               <b className="max-w-[72px] truncate text-[12px] font-semibold">{s.you ? "You" : first(s.name)}</b>
               <small className={isIn ? "font-bold text-good" : "text-muted-foreground"}>{isIn ? "In" : live ? "Picking" : game.phase === "waiting" ? "Joined" : "Waiting"}</small>
@@ -1206,7 +1206,7 @@ function BlindRoom({ seasonId, show, game, onSettings, sport }: { seasonId: stri
       </div>
 
       {forWho && (
-        <div data-for-bar className="mx-4 mt-2 flex items-center gap-2 rounded-[3px] bg-[rgba(255,197,49,.12)] px-2.5 py-2 text-[13px] outline-1 -outline-offset-1 outline-chyron-line">
+        <div data-for-bar className="mx-4 mt-2 flex items-center gap-2 rounded-[3px] bg-[rgba(255,197,49,.12)] px-2.5 py-2 text-detail outline-1 -outline-offset-1 outline-chyron-line">
           <Hand className="size-4 flex-none text-chyron-line" aria-hidden />
           <span className="flex-1">
             Picking for <b>{forName}</b>. You won&rsquo;t see anything they picked.
@@ -1250,7 +1250,7 @@ function BlindRoom({ seasonId, show, game, onSettings, sport }: { seasonId: stri
         </div>
       )}
 
-      <p className="px-4 pt-3 text-[13px] text-muted-foreground">Shared ownership: the same castaway can be on several teams.</p>
+      <p className="px-4 pt-3 text-detail text-muted-foreground">Shared ownership: the same castaway can be on several teams.</p>
       {sport ? (
         <DraftList league={show.header?.sportsLeague ?? null} scoring={game.scoring} list={game.cast} selected={(c) => shown.includes(c.id)} onTap={setLooking} />
       ) : (
@@ -1284,7 +1284,7 @@ function BlindRoom({ seasonId, show, game, onSettings, sport }: { seasonId: stri
       />
 
       {live && game.runs && waiting.some((s) => !s.you) && !forWho && (
-        <div className="flex flex-wrap items-center gap-1.5 px-4 pb-6 pt-1 text-[13px] text-muted-foreground">
+        <div className="flex flex-wrap items-center gap-1.5 px-4 pb-6 pt-1 text-detail text-muted-foreground">
           <span>Someone away?</span>
           {waiting
             .filter((s) => !s.you)
@@ -1297,7 +1297,7 @@ function BlindRoom({ seasonId, show, game, onSettings, sport }: { seasonId: stri
                   setForWho(s.playerId);
                   setTeam([]);
                 }}
-                className="h-8 rounded-[3px] bg-card px-2.5 text-[13px] font-bold text-foreground outline-1 -outline-offset-1 outline-input"
+                className="h-8 rounded-[3px] bg-card px-2.5 text-detail font-bold text-foreground outline-1 -outline-offset-1 outline-input"
               >
                 Pick for {first(s.name)}
               </button>
@@ -1428,8 +1428,8 @@ function BlindReveal({ seasonId, show, game }: { seasonId: string; show: ShowDat
                       <div className="nd-flip-front flex items-end p-[5px] text-white">
                         <Face src={c?.photo ?? null} name={c?.name} out={c?.left} className="absolute inset-0 -z-10 size-full" />
                         <span className="absolute inset-0 -z-10 bg-[linear-gradient(transparent_50%,rgba(10,8,14,.9))]" aria-hidden />
-                        <b className={`type-caption relative truncate ${teams.length === 1 ? "text-[18px]" : "text-[13px]"}`}>{nm.name(c?.name)}</b>
-                        {n > 1 && <span className="absolute right-1 top-1 rounded-[2px] bg-chyron px-[5px] py-0.5 text-[11px] font-extrabold text-chyron-foreground">×{n}</span>}
+                        <b className={`type-caption relative truncate ${teams.length === 1 ? "text-[18px]" : "text-detail"}`}>{nm.name(c?.name)}</b>
+                        {n > 1 && <span className="absolute right-1 top-1 rounded-[2px] bg-chyron px-[5px] py-0.5 text-badge font-extrabold text-chyron-foreground">×{n}</span>}
                       </div>
                       <div className="nd-flip-back" aria-hidden />
                     </div>
@@ -1451,7 +1451,7 @@ function BlindReveal({ seasonId, show, game }: { seasonId: string; show: ShowDat
           <>
             <BtnLink tone="must" wide href={paths.gamePage(seasonId, game.leagueId)} replace data-draft-next className="h-auto min-h-[52px] flex-col gap-0 py-1.5 leading-tight">
               Set your {epName(show.words, show.upNext.number, "short")} lineup
-              {show.upNext.airAt && <small className="text-[13px] font-semibold opacity-75">It airs {lockTime(Date.parse(show.upNext.airAt))}</small>}
+              {show.upNext.airAt && <small className="text-detail font-semibold opacity-75">It airs {lockTime(Date.parse(show.upNext.airAt))}</small>}
             </BtnLink>
             <BtnLink wide href={paths.show(seasonId)} replace className="mt-2">
               Go to {name}
@@ -1507,7 +1507,7 @@ function DraftSettings({ seasonId, show, game, open, onOpenChange }: { seasonId:
           <>
             {label("Starts")}
             <StartsAt key={game.scheduledAt ?? "none"} initial={local(game.scheduledAt)} onSave={(when) => void write(game.leagueId, { action: "settings", scheduledAt: when }, when ? `The draft starts ${airTime(Date.parse(when))}` : "No start time")} />
-            <small className="mt-1.5 block text-[13px] text-muted-foreground">It opens on its own then. Or start it now, from the draft.</small>
+            <small className="mt-1.5 block text-detail text-muted-foreground">It opens on its own then. Or start it now, from the draft.</small>
           </>
         )}
         {snake && (
@@ -1534,7 +1534,7 @@ function DraftSettings({ seasonId, show, game, open, onOpenChange }: { seasonId:
                 </button>
               ))}
             </div>
-            <small className="mt-1.5 block text-[13px] text-muted-foreground">Off by default. A clock keeps a draft moving; without one, everyone takes the time they need.</small>
+            <small className="mt-1.5 block text-detail text-muted-foreground">Off by default. A clock keeps a draft moving; without one, everyone takes the time they need.</small>
             {game.timer > 0 && (
               <>
                 {label("Someone away")}
@@ -1553,11 +1553,11 @@ function DraftSettings({ seasonId, show, game, open, onOpenChange }: { seasonId:
                     className={`mb-2 flex w-full items-center gap-3 rounded-[3px] p-3 text-left ${game.away === k ? "bg-foreground text-background" : "bg-secondary"}`}
                   >
                     <span className="min-w-0 flex-1">
-                      <b className="block text-[15px]">
+                      <b className="block text-row">
                         {t}
                         {k === "wait" && <Recommended className="ml-2" onFill={game.away === k} />}
                       </b>
-                      <small className={`block text-[13px] ${game.away === k ? "opacity-75" : "text-muted-foreground"}`}>{d}</small>
+                      <small className={`block text-detail ${game.away === k ? "opacity-75" : "text-muted-foreground"}`}>{d}</small>
                     </span>
                     {game.away === k && <Check className="size-5 flex-none" aria-hidden />}
                   </button>
@@ -1607,7 +1607,7 @@ function DraftSettings({ seasonId, show, game, open, onOpenChange }: { seasonId:
             </div>
           </>
         )}
-        <p className="mt-4 text-[13px] leading-snug text-muted-foreground">
+        <p className="mt-4 text-detail leading-snug text-muted-foreground">
           {snake
             ? "Whoever runs the game can always pick for anyone. That's how you help someone over the phone."
             : "Whoever runs the game can lock in for someone who's away. Nobody sees anyone's picks until everyone's in, you included."}

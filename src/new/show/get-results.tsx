@@ -71,7 +71,7 @@ export function Beats({ at }: { at: 0 | 1 | 2 }) {
 }
 
 export const Quiet = ({ children, ...props }: { children: ReactNode; onClick: () => void; "data-get"?: string }) => (
-  <button type="button" {...props} className="nd-press mx-auto mt-1 block min-h-11 px-2 text-[14px] font-bold text-muted-foreground underline decoration-border underline-offset-4 hover:text-foreground">
+  <button type="button" {...props} className="nd-press mx-auto mt-1 block min-h-11 px-2 text-body-small font-bold text-muted-foreground underline decoration-border underline-offset-4 hover:text-foreground">
     {children}
   </button>
 );
@@ -81,8 +81,8 @@ export const Quiet = ({ children, ...props }: { children: ReactNode; onClick: ()
 export function ChatGptPicture({ layer, episode, hold = false, recap = false }: { layer: "who" | "full"; episode: string; hold?: boolean; recap?: boolean }) {
   return (
     <div aria-hidden className="mt-4 rounded-[4px] bg-secondary p-3.5">
-      <span className="block text-[11px] font-bold tracking-[0.06em] text-muted-foreground uppercase">In ChatGPT</span>
-      <div className="mt-2 text-[15px] leading-6">
+      <span className="block text-badge font-bold tracking-[0.06em] text-muted-foreground uppercase">In ChatGPT</span>
+      <div className="mt-2 text-row leading-6">
         <span className="block text-muted-foreground">
           {recap ? <>Found {episode}&rsquo;s recap.</> : <>Found {episode}&rsquo;s {layer === "who" ? "results" : "full results"} with high confidence.</>}
         </span>
@@ -90,7 +90,7 @@ export function ChatGptPicture({ layer, episode, hold = false, recap = false }: 
           Tap here to send the {recap ? "recap" : "results"} back to Game Your Show
         </span>
         {hold ? (
-          <span className="mt-3 ml-1 flex w-fit items-center gap-2 rounded-[3px] bg-background px-3 py-2 text-[14px] font-semibold">
+          <span className="mt-3 ml-1 flex w-fit items-center gap-2 rounded-[3px] bg-background px-3 py-2 text-body-small font-semibold">
             <Copy className="size-4" />
             Copy link address
           </span>
@@ -125,7 +125,7 @@ export function GetResultsSheet(p: GetResultsProps) {
         {p.beat === "before" ? (
           <>
             <Beats at={0} />
-            <ul className="space-y-1.5 text-[16px] leading-6">
+            <ul className="space-y-1.5 text-body leading-6">
               <li>ChatGPT looks it up.</li>
               <li>It&rsquo;s free, and you don&rsquo;t need an account.</li>
               <li>You won&rsquo;t see what happened: its answer comes back as a code.</li>
@@ -151,7 +151,7 @@ export function GetResultsSheet(p: GetResultsProps) {
           <>
             <Beats at={1} />
             <ChatGptPicture layer={p.layer} episode={p.episode} />
-            <p className="mt-5 flex min-h-[52px] items-center justify-center gap-2.5 text-[15px] text-muted-foreground" aria-live="polite">
+            <p className="mt-5 flex min-h-[52px] items-center justify-center gap-2.5 text-row text-muted-foreground" aria-live="polite">
               <i className="size-2.5 animate-pulse rounded-full bg-foreground/70" aria-hidden />
               Waiting for ChatGPT&rsquo;s answer
             </p>
@@ -183,7 +183,7 @@ export function GetResultsSheet(p: GetResultsProps) {
         ) : p.beat === "landed" ? (
           <>
             <Beats at={2} />
-            <p className="flex items-center gap-3 text-[16px]">
+            <p className="flex items-center gap-3 text-body">
               <span className="grid size-9 flex-none place-items-center rounded-full bg-good text-good-foreground">
                 <Check className="size-5" strokeWidth={3} aria-hidden />
               </span>
@@ -210,8 +210,8 @@ export function GetResultsSheet(p: GetResultsProps) {
                 ] as const
               ).map(([id, name, line, go]) => (
                 <button key={id} type="button" data-get={`trouble-${id}`} onClick={go} className="nd-press block w-full px-3.5 py-3 text-left hover:bg-foreground/5">
-                  <b className="block text-[16px]">{name}</b>
-                  <small className="block text-[13px] text-muted-foreground">{line}</small>
+                  <b className="block text-body">{name}</b>
+                  <small className="block text-detail text-muted-foreground">{line}</small>
                 </button>
               ))}
             </div>
@@ -235,7 +235,7 @@ export function ResultsReturn({ state, episode, href }: { state: "in" | "already
     <main data-results-return={state} className="mx-auto flex min-h-dvh max-w-[430px] flex-col justify-center bg-background px-6 text-foreground">
       <h1 className="type-caption text-[40px] leading-none">{title}</h1>
       <p className="mt-3 text-[17px] leading-6 text-muted-foreground">{line}</p>
-      <a href={href} className="nd-press mt-8 flex h-[52px] items-center justify-center rounded-[3px] bg-chyron px-4 text-[15px] font-bold text-chyron-foreground">
+      <a href={href} className="nd-press mt-8 flex h-[52px] items-center justify-center rounded-[3px] bg-chyron px-4 text-row font-bold text-chyron-foreground">
         Back to Game Your Show
       </a>
     </main>

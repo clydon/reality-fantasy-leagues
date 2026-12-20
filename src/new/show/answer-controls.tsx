@@ -100,7 +100,7 @@ function Options({ q, value, onValue }: Props) {
   return (
     <div className="flex flex-wrap gap-2" role="group" aria-label={q.ask}>
       {options.map(([key, label]) => (
-        <Chip key={key} on={value === key} data-answer-option={key} onClick={() => onValue(value === key ? null : key)} className="h-11 px-5 text-[15px]">
+        <Chip key={key} on={value === key} data-answer-option={key} onClick={() => onValue(value === key ? null : key)} className="h-11 px-5 text-row">
           {label.trim()}
         </Chip>
       ))}
@@ -122,11 +122,11 @@ function FaceButton({ f, on, dim, badge, onClick, group, label }: { f: QuestionF
     >
       <Face src={f.photo} name={f.name} className={`aspect-square w-full rounded-[3px] text-[24px] ${dim ? "saturate-[.5]" : ""}`} />
       {badge && (
-        <span className="type-num absolute right-1 top-1 grid size-6 place-items-center rounded-full bg-foreground text-[14px] text-background">
+        <span className="type-num absolute right-1 top-1 grid size-6 place-items-center rounded-full bg-foreground text-body-small text-background">
           {badge === "✓" ? <Check className="size-3.5" strokeWidth={3} aria-hidden /> : badge}
         </span>
       )}
-      <b className="type-caption mt-1 block truncate text-[14px]">{group ? f.name : (label ?? first(f.name))}</b>
+      <b className="type-caption mt-1 block truncate text-body-small">{group ? f.name : (label ?? first(f.name))}</b>
     </button>
   );
 }
@@ -219,14 +219,14 @@ function StatPicker({ q, value, onValue, onPlayer }: Props) {
           />
         </div>
       )}
-      {pick > 1 && <p className="mt-2 text-[13px] text-muted-foreground" data-answer-count>{`${chosen.length} of ${pick} named`}</p>}
+      {pick > 1 && <p className="mt-2 text-detail text-muted-foreground" data-answer-count>{`${chosen.length} of ${pick} named`}</p>}
     </div>
   );
   if (!leaders) return own;
   return (
     <div data-answer-table={s.stat.key}>
       <SportPick league={s.league} cast={cast} points={{ [s.stat.key]: 1 }} likely={GROUP_POSITIONS[s.group] ?? []} picked={chosen} onToggle={tap} poolName={q.ask} fallback={own} />
-      {pick > 1 && <p className="mt-2 text-[13px] text-muted-foreground" data-answer-count>{`${chosen.length} of ${pick} named`}</p>}
+      {pick > 1 && <p className="mt-2 text-detail text-muted-foreground" data-answer-count>{`${chosen.length} of ${pick} named`}</p>}
     </div>
   );
 }
@@ -252,7 +252,7 @@ function Faces({ q, value, onValue, onPlayer }: Props) {
   );
   return (
     <>
-      {q.from === "team" && <p className="mb-2 text-[13px] text-muted-foreground">From your team</p>}
+      {q.from === "team" && <p className="mb-2 text-detail text-muted-foreground">From your team</p>}
       {/* docs/PLAN-player-stats.md: a question naming the show's people gets its number and Pick · Stats (the server's lead). A sport's,
           no stat settling it: the player picker every list of players uses (BACKLOG 350), the sport's headline number. */}
       {q.league && q.answer === "person" ? (
@@ -282,7 +282,7 @@ function Faces({ q, value, onValue, onPlayer }: Props) {
       ) : (
         plates
       )}
-      {pick > 1 && <p className="mt-2 text-[13px] text-muted-foreground" data-answer-count>{`${chosen.length} of ${pick} named`}</p>}
+      {pick > 1 && <p className="mt-2 text-detail text-muted-foreground" data-answer-count>{`${chosen.length} of ${pick} named`}</p>}
     </>
   );
 }
@@ -301,7 +301,7 @@ function GroupPick({ q, chosen, onTap }: { q: QuestionView; chosen: string[]; on
   const through = Math.max(0, ...Object.values(rec).map((r) => r.of));
   return (
     <div data-group-pick>
-      <p className="flex items-baseline justify-between gap-2 pb-2 text-[13px] text-muted-foreground">
+      <p className="flex items-baseline justify-between gap-2 pb-2 text-detail text-muted-foreground">
         <span className="min-w-0">
           <b className="font-bold text-foreground">{col.label}</b>
           {through ? ` · over ${through} ${through === 1 ? "episode" : "episodes"}` : ""}
@@ -389,7 +389,7 @@ function Order({ q, value, onValue }: Props) {
   };
   return (
     <>
-      <p className="mb-2 text-[13px] leading-snug text-muted-foreground" data-answer-order-hint>
+      <p className="mb-2 text-detail leading-snug text-muted-foreground" data-answer-order-hint>
         {q.answer === "confidence" ? `Tap your surest first: it scores the most · ${order.length} of ${most}` : `Tap them in order, first to go first · ${order.length} of ${most}`}
       </p>
       <div className="grid grid-cols-4 gap-2" role="group" aria-label={q.ask}>
@@ -415,13 +415,13 @@ function Chips({ q, value, onValue }: Props) {
   const shortChips = shortNames(q.faces ?? []);
   return (
     <div data-answer-chips>
-      <p className="mb-1 text-[13px] text-muted-foreground" aria-live="polite">{`${total - used} of ${total} chips left`}</p>
+      <p className="mb-1 text-detail text-muted-foreground" aria-live="polite">{`${total - used} of ${total} chips left`}</p>
       {(q.faces ?? []).map((f) => {
         const n = v[f.id] ?? 0;
         return (
           <div key={f.id} className="flex min-h-[52px] items-center gap-3 border-b border-border last:border-b-0">
             <Face src={f.photo} name={f.name} className="size-9 flex-none rounded-[3px] text-sm" />
-            <span className="min-w-0 flex-1 truncate text-[15px] font-semibold">{shortChips(f.name)}</span>
+            <span className="min-w-0 flex-1 truncate text-row font-semibold">{shortChips(f.name)}</span>
             <Step label={`One less on ${f.name}`} disabled={!n} onClick={() => set(f.id, n - 1)} icon="minus" />
             <b className="type-num w-8 text-center text-[24px]">{n}</b>
             <Step label={`One more on ${f.name}`} disabled={used >= total} onClick={() => set(f.id, n + 1)} icon="plus" />
@@ -476,16 +476,16 @@ function Pairs({ q, value, onValue }: Props) {
         <div key={p.key} className="flex min-h-[60px] items-center gap-2 border-b border-border last:border-b-0">
           {p.faces.map((f, i) => (
             <span key={f.id} className="contents">
-              {i === 1 && <span className="flex-none px-1 text-[13px] text-muted-foreground">or</span>}
+              {i === 1 && <span className="flex-none px-1 text-detail text-muted-foreground">or</span>}
               <button type="button" aria-pressed={v[p.key] === f.id} data-answer-pair={`${p.key}:${f.id}`} onClick={() => set(p.key, f.id)} className={`nd-press flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-[3px] px-1.5 ${v[p.key] === f.id ? "bg-foreground text-background" : "bg-secondary"}`}>
                 <Face src={f.photo} name={f.name} className="size-8 flex-none rounded-[2px] text-xs" />
-                <b className="type-caption truncate text-[16px]">{shortPairs(f.name)}</b>
+                <b className="type-caption truncate text-body">{shortPairs(f.name)}</b>
               </button>
             </span>
           ))}
         </div>
       ))}
-      <p className="mt-2 text-[13px] text-muted-foreground">Who lasts longer in each pair</p>
+      <p className="mt-2 text-detail text-muted-foreground">Who lasts longer in each pair</p>
     </div>
   );
 }
@@ -496,7 +496,7 @@ function Sides({ faces, value, onValue, label, disabled }: { faces: QuestionFace
     <div className="flex items-center gap-2" role="group" aria-label={label}>
       {faces.map((f, i) => (
         <span key={f.id} className="contents">
-          {i === 1 && <span className="flex-none text-[13px] text-muted-foreground">at</span>}
+          {i === 1 && <span className="flex-none text-detail text-muted-foreground">at</span>}
           <button type="button" disabled={disabled} aria-pressed={value === f.id} data-answer-side={f.id} onClick={() => onValue(value === f.id ? null : f.id)} className={`nd-press type-caption flex min-h-14 min-w-0 flex-1 items-center justify-center rounded-[3px] px-2 py-2 text-[22px] disabled:opacity-50 ${value === f.id ? "bg-plate text-plate-foreground shadow-plate" : "bg-card outline-1 -outline-offset-1 outline-border"}`}>
             {/* A team's whole name, wrapped (the user's 2026-11-23 screenshot: "WASHINGTON C…"), never cut. */}
             <span className="line-clamp-2 text-balance text-center leading-[0.95] [overflow-wrap:anywhere]">{f.name}</span>
@@ -584,7 +584,7 @@ function EachGame({ q, value, onValue }: Props) {
     <div data-answer-each="game">
       {/* The week's head: how far through it you are, and when the next game locks (its pick with it). */}
       {openCount > 0 && (
-        <p data-each-count className="mb-2 flex flex-wrap items-baseline gap-x-1.5 text-[14px] text-muted-foreground">
+        <p data-each-count className="mb-2 flex flex-wrap items-baseline gap-x-1.5 text-body-small text-muted-foreground">
           <span>
             <b className="type-num text-[17px] font-semibold text-foreground">{pickedCount}</b> of <b className="type-num font-semibold text-foreground">{openCount}</b> picked
           </span>
@@ -604,8 +604,8 @@ function EachGame({ q, value, onValue }: Props) {
         >
           <TrendingUp className="size-5 flex-none" aria-hidden />
           <span className="min-w-0">
-            <b className="block text-[15px] font-semibold">Go with the favorites</b>
-            <small className="block text-[13px] leading-snug text-muted-foreground">
+            <b className="block text-row font-semibold">Go with the favorites</b>
+            <small className="block text-detail leading-snug text-muted-foreground">
               The team the odds favor, in the {leaning.length} {leaning.length === 1 ? "game" : "games"} you haven&rsquo;t picked
             </small>
           </span>
@@ -664,7 +664,7 @@ export function PickedTeams({ q, label }: { q: QuestionView; label: string }) {
       {picks.map((p) => (
         <span key={p.game} aria-hidden className="inline-flex items-center gap-1.5">
           {p.s && <TeamMark abbr={p.s.abbreviation} color={p.s.color} size="xs" team={`team:${p.league}:${p.s.id}`} />}
-          <b className="type-caption text-[16px] leading-none">{p.name}</b>
+          <b className="type-caption text-body leading-none">{p.name}</b>
         </span>
       ))}
     </span>
@@ -720,7 +720,7 @@ function EachGameRow(p: {
   const panel = `matchup-${g.id}`;
   const canOpen = !!league && !g.called && !!away && !!home;
   const timeLine = (
-    <span className="min-w-0 truncate text-[13px] text-muted-foreground">
+    <span className="min-w-0 truncate text-detail text-muted-foreground">
       {status ? (
         <b className="font-semibold text-foreground">{status}</b>
       ) : (
@@ -748,7 +748,7 @@ function EachGameRow(p: {
           className="nd-press flex min-h-11 w-full items-center justify-between gap-2 rounded-[3px] pl-2 pr-1 text-left"
         >
           {timeLine}
-          <span className="inline-flex flex-none items-center gap-1 text-[13px] font-semibold">
+          <span className="inline-flex flex-none items-center gap-1 text-detail font-semibold">
             Matchup
             <ChevronDown className={`size-4 transition-transform duration-200 motion-reduce:transition-none ${p.matchup ? "rotate-180" : ""}`} aria-hidden />
           </span>
@@ -777,7 +777,7 @@ function EachGameRow(p: {
                 {s && <TeamMark abbr={s.abbreviation} color={s.color} size="sm" team={`team:${listed!.league}:${s.id}`} />}
                 <span className="min-w-0 flex-1">
                   {/* A team's name is never cut (the user's 2026-11-23 "WASHINGTON C…"): a long one ("Buccaneers") a size down. */}
-                  <b className={`type-caption block truncate leading-tight ${(s?.short ?? f.name).length > 9 ? "text-[15px]" : "text-[18px]"}`}>{s?.short ?? f.name}</b>
+                  <b className={`type-caption block truncate leading-tight ${(s?.short ?? f.name).length > 9 ? "text-row" : "text-[18px]"}`}>{s?.short ?? f.name}</b>
                   {twoLines && (
                     // The condensed face for the whole line: in the text face "6-5 · Favored by 3.5" was cut at 390, losing the favorite.
                     <small className="type-num block truncate text-[12.5px] leading-tight text-muted-foreground">
@@ -815,7 +815,7 @@ function EachGameRow(p: {
         </div>
       )}
       {p.confidence !== null && pick && (
-        <label className="mt-1.5 flex items-center justify-between gap-2 px-2 text-[13px] text-muted-foreground">
+        <label className="mt-1.5 flex items-center justify-between gap-2 px-2 text-detail text-muted-foreground">
           How sure (higher scores more)
           <select value={p.confidence ?? ""} onChange={(e) => p.onConfidence(Number(e.target.value))} className="h-11 rounded-[4px] bg-secondary px-2 text-foreground outline-1 -outline-offset-1 outline-border">
             {Array.from({ length: p.n }, (_, i) => p.n - i).map((k) => (
@@ -896,17 +896,17 @@ function Bracket({ q, value, onValue }: Props) {
       {rounds.map((r) => (
         <div key={r.k} className="mt-3 first:mt-0">
           <p className="type-label mb-1.5 text-muted-foreground">{name(r.k)}</p>
-          {r.matches.length === 0 && <p className="text-[13px] text-muted-foreground">Pick the round before first</p>}
+          {r.matches.length === 0 && <p className="text-detail text-muted-foreground">Pick the round before first</p>}
           <div className="flex flex-col gap-1.5">
             {r.matches.map((m, i) => (
               <div key={i} className="flex items-center gap-1.5">
                 {m.map((id, j) =>
                   id ? (
-                    <button key={id} type="button" aria-pressed={!!v[r.k]?.includes(id)} data-answer-bracket-pick={`${r.k}:${id}`} onClick={() => pick(r.k, m, id)} className={`nd-press type-caption min-h-11 min-w-0 flex-1 truncate rounded-[3px] px-2 text-[16px] ${v[r.k]?.includes(id) ? "bg-foreground text-background" : "bg-secondary"}`}>
+                    <button key={id} type="button" aria-pressed={!!v[r.k]?.includes(id)} data-answer-bracket-pick={`${r.k}:${id}`} onClick={() => pick(r.k, m, id)} className={`nd-press type-caption min-h-11 min-w-0 flex-1 truncate rounded-[3px] px-2 text-body ${v[r.k]?.includes(id) ? "bg-foreground text-background" : "bg-secondary"}`}>
                       {first(faces.get(id)?.name ?? "?")}
                     </button>
                   ) : (
-                    <span key={`bye-${j}`} className="flex min-h-11 flex-1 items-center justify-center rounded-[3px] border border-dashed border-edge text-[13px] text-muted-foreground">
+                    <span key={`bye-${j}`} className="flex min-h-11 flex-1 items-center justify-center rounded-[3px] border border-dashed border-edge text-detail text-muted-foreground">
                       To pick
                     </span>
                   )
@@ -934,11 +934,11 @@ function Trivia({ q, value, onValue }: Props) {
     <div data-answer-trivia>
       {q.trivia.map((t, i) => (
         <div key={t.id} className="border-b border-border py-2.5 last:border-b-0">
-          <p className="text-[13px] text-muted-foreground">{`${i + 1} of ${q.trivia!.length} · about Episode ${t.episode}${t.played ? " · played" : ""}`}</p>
-          <p className="mb-2 mt-0.5 text-[15px] font-semibold leading-snug">{t.question}</p>
+          <p className="text-detail text-muted-foreground">{`${i + 1} of ${q.trivia!.length} · about Episode ${t.episode}${t.played ? " · played" : ""}`}</p>
+          <p className="mb-2 mt-0.5 text-row font-semibold leading-snug">{t.question}</p>
           <div className="flex flex-wrap gap-2">
             {t.options.map((o) => (
-              <Chip key={o} on={v[t.id] === o} disabled={t.played} onClick={() => set(t.id, o)} className="h-11 px-4 text-[15px]">
+              <Chip key={o} on={v[t.id] === o} disabled={t.played} onClick={() => set(t.id, o)} className="h-11 px-4 text-row">
                 {o}
               </Chip>
             ))}
@@ -964,12 +964,12 @@ function Ticket({ q, value, onValue, others = [] }: Props) {
   const pays = v.legs.length >= t.min ? t.pays[v.legs.length - t.min] : null;
   return (
     <div data-answer-ticket>
-      <p className="mb-1 text-[13px] leading-snug text-muted-foreground">{`Put ${t.min === t.max ? t.min : `${t.min} to ${t.max}`} of tonight's ${q.bonusBets ? "bets" : "answers"} on it: ${t.max === 2 ? "both" : "every leg"} must hit`}</p>
+      <p className="mb-1 text-detail leading-snug text-muted-foreground">{`Put ${t.min === t.max ? t.min : `${t.min} to ${t.max}`} of tonight's ${q.bonusBets ? "bets" : "answers"} on it: ${t.max === 2 ? "both" : "every leg"} must hit`}</p>
       {legs.map((o) => (
         // (A leg that isn't yours to answer yet, playing together and behind, can't go on a ticket: dimmed, never a box that takes a tap.)
         <button key={o.id} type="button" aria-pressed={v.legs.includes(o.id)} data-answer-leg={o.id} disabled={o.status !== "open" && !v.legs.includes(o.id)} onClick={() => tap(o.id)} className="nd-press flex min-h-12 w-full items-center gap-3 border-b border-border text-left last:border-b-0 disabled:opacity-45">
           <span className={`grid size-7 flex-none place-items-center rounded-[3px] ${v.legs.includes(o.id) ? "bg-foreground text-background" : "outline-1 -outline-offset-1 outline-edge"}`}>{v.legs.includes(o.id) && <Check className="size-4" strokeWidth={3} aria-hidden />}</span>
-          <span className="min-w-0 flex-1 text-[15px] leading-snug">{o.ask}</span>
+          <span className="min-w-0 flex-1 text-row leading-snug">{o.ask}</span>
         </button>
       ))}
       <Stake q={q} stake={v.stake ?? 0} disabled={!v.legs.length} onStake={(n) => set({ ...v, stake: n })} pays={pays} />
@@ -1021,7 +1021,7 @@ function Stake({ q, stake, disabled, onStake, pays, split = 0 }: { q: QuestionVi
   // A split with too little left for its least on each: said, never a slider that can't reach it.
   if (sp && most < least && !at)
     return (
-      <p data-answer-stake data-stake-none className="mt-3 text-[14px] leading-snug text-muted-foreground">
+      <p data-answer-stake data-stake-none className="mt-3 text-body-small leading-snug text-muted-foreground">
         A split needs at least {least}: {sp.least} on each.
       </p>
     );
@@ -1030,7 +1030,7 @@ function Stake({ q, stake, disabled, onStake, pays, split = 0 }: { q: QuestionVi
   // line saying where it went, never a slider that can't move and "Pick a stake" (the review of 2026-12-12).
   if (q.bonusBets && !most && !at)
     return (
-      <p data-answer-stake data-stake-none className="mt-3 text-[14px] leading-snug text-muted-foreground">
+      <p data-answer-stake data-stake-none className="mt-3 text-body-small leading-snug text-muted-foreground">
         {q.bankCanAdd ? "Your bonus bets are all on your other bets. Lower one, or add from your bank." : "Tonight's stakes are all on your other bets. Lower one to stake here."}
       </p>
     );
@@ -1064,14 +1064,14 @@ function Stake({ q, stake, disabled, onStake, pays, split = 0 }: { q: QuestionVi
       </div>
       <div className="mt-1 grid gap-2" style={{ gridTemplateColumns: `repeat(${quick.length}, minmax(0, 1fr))` }}>
         {quick.map((n) => (
-          <button key={n} type="button" data-stake-preset={n} disabled={disabled} aria-pressed={at === n} onClick={() => onStake(n)} className={`nd-press type-num h-11 rounded-[8px] text-[16px] ${at === n ? "bg-foreground text-background" : "bg-secondary"}`}>
+          <button key={n} type="button" data-stake-preset={n} disabled={disabled} aria-pressed={at === n} onClick={() => onStake(n)} className={`nd-press type-num h-11 rounded-[8px] text-body ${at === n ? "bg-foreground text-background" : "bg-secondary"}`}>
             {n === 0 ? "None" : n === most ? `All ${n}` : n}
           </button>
         ))}
       </div>
-      <p className="mt-1.5 text-[14px] leading-snug text-muted-foreground">{disabled ? (q.bonusBets ? (q.answer === "ticket" ? `Pick ${q.ticket?.min === 2 && q.ticket.max === 2 ? "two" : "its"} bets first, then stake` : "Pick first, then stake") : "Answer first, then stake") : payoff}</p>
+      <p className="mt-1.5 text-body-small leading-snug text-muted-foreground">{disabled ? (q.bonusBets ? (q.answer === "ticket" ? `Pick ${q.ticket?.min === 2 && q.ticket.max === 2 ? "two" : "its"} bets first, then stake` : "Pick first, then stake") : "Answer first, then stake") : payoff}</p>
       {sp && at && !disabled ? (
-        <p data-stake-each className="text-[13px] leading-snug text-muted-foreground">
+        <p data-stake-each className="text-detail leading-snug text-muted-foreground">
           {at / split} on each
         </p>
       ) : null}
@@ -1122,12 +1122,12 @@ function BetAnswer({ q, value, onValue, others = [], onPlayer }: Props) {
           <div data-answer-picked={one.id} className="flex items-center gap-3">
             <Face src={one.photo} name={one.name} className="size-14 flex-none rounded-[8px] text-[18px]" />
             <b className="min-w-0 flex-1 truncate text-[18px]">{one.name}</b>
-            <button type="button" data-answer-change onClick={() => setChanging(true)} className="nd-press min-h-11 flex-none px-1 text-[14px] font-semibold underline underline-offset-[3px]">
+            <button type="button" data-answer-change onClick={() => setChanging(true)} className="nd-press min-h-11 flex-none px-1 text-body-small font-semibold underline underline-offset-[3px]">
               Change
             </button>
           </div>
           {sp && q.status === "open" && (
-            <button type="button" data-answer-split onClick={() => setSplitting(true)} className="nd-press mt-1 min-h-11 text-left text-[14px] text-muted-foreground">
+            <button type="button" data-answer-split onClick={() => setSplitting(true)} className="nd-press mt-1 min-h-11 text-left text-body-small text-muted-foreground">
               Can&rsquo;t decide? <span className="font-semibold text-foreground underline underline-offset-[3px]">Pick two</span>
             </button>
           )}
@@ -1140,13 +1140,13 @@ function BetAnswer({ q, value, onValue, others = [], onPlayer }: Props) {
             ))}
           </span>
           <b className="min-w-0 flex-1 text-[17px] leading-snug">{two.map((f) => f.name.split(" ")[0]).join(" or ")}</b>
-          <button type="button" data-answer-change onClick={() => setChanging(true)} className="nd-press min-h-11 flex-none px-1 text-[14px] font-semibold underline underline-offset-[3px]">
+          <button type="button" data-answer-change onClick={() => setChanging(true)} className="nd-press min-h-11 flex-none px-1 text-body-small font-semibold underline underline-offset-[3px]">
             Change
           </button>
         </div>
       ) : (
         <>
-          {splitting && <p data-answer-split-hint className="mb-2 text-[14px] text-muted-foreground">Pick a second. Each pays less than one alone.</p>}
+          {splitting && <p data-answer-split-hint className="mb-2 text-body-small text-muted-foreground">Pick a second. Each pays less than one alone.</p>}
           <Control q={inner} value={bet?.answer ?? null} onValue={choose} others={others} onPlayer={onPlayer} />
         </>
       )}
@@ -1171,7 +1171,7 @@ function Riders({ q }: { q: QuestionView }) {
   return (
     <ul className="mt-2.5 flex flex-col gap-1" data-answer-riders>
       {lines.map((l) => (
-        <li key={l} className="rounded-[3px] bg-secondary px-3 py-2 text-[13px] leading-snug text-foreground">
+        <li key={l} className="rounded-[3px] bg-secondary px-3 py-2 text-detail leading-snug text-foreground">
           {l}
         </li>
       ))}

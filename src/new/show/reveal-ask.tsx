@@ -57,11 +57,11 @@ export function RevealAsk({
   useWakeLock(open && busy);
   return (
     <Sheet open={open} onOpenChange={(o) => !busy && onOpenChange(o)} title={title} subtitle={subtitle} busy={busy}>
-      <p {...data} className="text-[15px] leading-normal text-muted-foreground">
+      <p {...data} className="text-row leading-normal text-muted-foreground">
         {line}
       </p>
       {error && !busy && (
-        <p data-reveal-error role="alert" className="mt-3 text-[14px] font-semibold leading-snug text-live">
+        <p data-reveal-error role="alert" className="mt-3 text-body-small font-semibold leading-snug text-live">
           {error}
         </p>
       )}

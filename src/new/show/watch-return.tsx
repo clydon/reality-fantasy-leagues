@@ -164,11 +164,11 @@ function Bar({ v, pathname }: { v: WatchingNow; pathname: string }) {
         >
           <ShowArt seasonId={v.seasonId} artUrl={v.show.artUrl} name={v.show.name} bare className="size-10 flex-none rounded-[3px]" />
           <span className="min-w-0 flex-1">
-            <b className="flex items-center gap-1.5 text-[15px] leading-tight">
+            <b className="flex items-center gap-1.5 text-row leading-tight">
               {running ? <i aria-hidden className="size-[7px] flex-none animate-pulse rounded-full bg-live" /> : null}
               Watching along
             </b>
-            <small className="mt-0.5 block truncate text-[13px] text-muted-foreground">
+            <small className="mt-0.5 block truncate text-detail text-muted-foreground">
               {v.show.name} · {v.tag} · <span className="type-num tabular-nums text-foreground">{runtimeText(at)}</span>
               {state ? ` · ${state}` : ""}
             </small>

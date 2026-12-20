@@ -111,7 +111,7 @@ function BingoSheet({ target, onOpenChange }: { target: BingoTarget | null; onOp
       ) : theirs ? (
         <TheirCard key={`${b.episode}:${b.of?.userId}`} target={target} b={b} name={theirs} />
       ) : b.status === "none" ? (
-        <p className="py-4 text-[15px] leading-snug">No card for this episode yet: its squares are written before it airs.</p>
+        <p className="py-4 text-row leading-snug">No card for this episode yet: its squares are written before it airs.</p>
       ) : (
         <Card key={`${b.episode}`} target={target} b={b} />
       )}
@@ -228,7 +228,7 @@ function Card({ target, b }: { target: BingoTarget; b: EpisodeBingo }) {
         )}
       </div>
       {mates.length > 0 && (
-        <p data-bingo-together className="mt-2.5 flex items-center gap-1.5 text-[13px] font-semibold text-good">
+        <p data-bingo-together className="mt-2.5 flex items-center gap-1.5 text-detail font-semibold text-good">
           <Users className="size-4 flex-none" aria-hidden />
           Watching together · {mates.map((m) => `${m.name} ticked ${m.keys.length}`).join(" · ")}
         </p>
@@ -238,7 +238,7 @@ function Card({ target, b }: { target: BingoTarget; b: EpisodeBingo }) {
         <HowItWent target={target} b={b} me={me.id} />
       ) : (
         <div className="mt-3">
-          <p data-bingo-line className="text-[15px] font-semibold">
+          <p data-bingo-line className="text-row font-semibold">
             {b.status === "ready"
               ? `Ticks open ${until}`
               : lines
@@ -247,7 +247,7 @@ function Card({ target, b }: { target: BingoTarget; b: EpisodeBingo }) {
                   ? `${mine.length} ticked · three in a row makes a line`
                   : "Tap a square when it happens"}
           </p>
-          <small data-bingo-count className="mt-1 block text-[13px] text-muted-foreground">
+          <small data-bingo-count className="mt-1 block text-detail text-muted-foreground">
             {b.status === "ready"
               ? "Three in a row, down, across or corner to corner, makes a line"
               : b.scope === "couch"
@@ -293,14 +293,14 @@ function FlagSquares({ target, b }: { target: BingoTarget; b: EpisodeBingo }) {
   };
   if (!open)
     return (
-      <button type="button" onClick={() => setOpen(true)} className="mt-4 min-h-11 text-[13px] text-muted-foreground underline underline-offset-2" data-bingo-flag-open>
+      <button type="button" onClick={() => setOpen(true)} className="mt-4 min-h-11 text-detail text-muted-foreground underline underline-offset-2" data-bingo-flag-open>
         A square that can&apos;t happen? Flag it
       </button>
     );
   return (
     <div data-bingo-flags className="mt-4 rounded-[4px] border border-border p-3">
-      <p className="text-[15px] font-semibold">This square&apos;s unfair</p>
-      <small className="mt-0.5 block text-[13px] leading-snug text-muted-foreground">
+      <p className="text-row font-semibold">This square&apos;s unfair</p>
+      <small className="mt-0.5 block text-detail leading-snug text-muted-foreground">
         Two flags, or an admin&apos;s, take a square out of new cards. {kept ? "Yours stays on this card: you've ticked it." : "Yours comes off your card now."}
       </small>
       <ul className="mt-2">
@@ -310,7 +310,7 @@ function FlagSquares({ target, b }: { target: BingoTarget; b: EpisodeBingo }) {
             const on = b.flagged.includes(s.key);
             return (
               <li key={s.key} data-flag-square={s.key} className="flex min-h-[48px] items-center gap-3 border-t border-border py-1.5">
-                <span className="min-w-0 flex-1 text-[14px] leading-snug">{s.label}</span>
+                <span className="min-w-0 flex-1 text-body-small leading-snug">{s.label}</span>
                 <Btn className="h-10 px-3" disabled={busy === s.key} onClick={() => void flag(s.key, !on)} data-flag={on ? "on" : "off"}>
                   {on ? "Flagged · Undo" : "Flag"}
                 </Btn>
@@ -326,8 +326,8 @@ function FlagSquares({ target, b }: { target: BingoTarget; b: EpisodeBingo }) {
 function CallPanel({ b, line, busy, onCall, onUndo }: { b: EpisodeBingo; line: number; busy: boolean; onCall: () => void; onUndo: () => void }) {
   return (
     <div data-bingo-call={line} className="mt-3 rounded-[4px] border border-border p-3">
-      <p className="text-[15px] font-semibold">Sure all three happened?</p>
-      <ul className="mt-1.5 flex flex-col gap-0.5 text-[14px]">
+      <p className="text-row font-semibold">Sure all three happened?</p>
+      <ul className="mt-1.5 flex flex-col gap-0.5 text-body-small">
         {lineLabels(b, line).map((l) => (
           <li key={l} className="flex items-center gap-1.5">
             <Check className="size-3.5 flex-none text-good" strokeWidth={3} aria-hidden />
@@ -335,7 +335,7 @@ function CallPanel({ b, line, busy, onCall, onUndo }: { b: EpisodeBingo; line: n
           </li>
         ))}
       </ul>
-      <small className="mt-1.5 block text-[13px] leading-snug text-muted-foreground">
+      <small className="mt-1.5 block text-detail leading-snug text-muted-foreground">
         {b.alone ? "Only a called line counts. Nobody else on the couch watches it: your word settles it." : "Only a called line counts, once two on the couch say its squares happened."}
       </small>
       <div className="mt-3 flex gap-2">
@@ -375,8 +375,8 @@ function NewCard({ target, b }: { target: BingoTarget; b: EpisodeBingo }) {
     );
   return (
     <div data-bingo-sure className="mt-3 rounded-[4px] border border-border p-3">
-      <p className="text-[15px] font-semibold">Sure? You can&apos;t get this card back</p>
-      <small className="mt-0.5 block text-[13px] text-muted-foreground">
+      <p className="text-row font-semibold">Sure? You can&apos;t get this card back</p>
+      <small className="mt-0.5 block text-detail text-muted-foreground">
         {left > 1 ? `${left} new cards left for this episode, until your first tick` : "It's your last new card for this episode"}
       </small>
       <div className="mt-3 flex gap-2">
@@ -439,7 +439,7 @@ function Square({
       aria-pressed={free ? undefined : on}
       disabled={free || !live}
       onClick={onTap}
-      className={`relative grid aspect-square place-items-center overflow-hidden rounded-[3px] p-1.5 text-center text-[13px] font-semibold leading-[1.15] [overflow-wrap:anywhere] transition-[transform,background] duration-200 disabled:opacity-100 ${tone} ${on && !seen ? "nd-stamp" : ""} ${pop ? "nd-line" : ""} ${missed ? "outline-2 -outline-offset-2 outline-dashed outline-good" : called && !free ? "outline-[3px] -outline-offset-[3px] outline-foreground" : ""}`}
+      className={`relative grid aspect-square place-items-center overflow-hidden rounded-[3px] p-1.5 text-center text-detail font-semibold leading-[1.15] [overflow-wrap:anywhere] transition-[transform,background] duration-200 disabled:opacity-100 ${tone} ${on && !seen ? "nd-stamp" : ""} ${pop ? "nd-line" : ""} ${missed ? "outline-2 -outline-offset-2 outline-dashed outline-good" : called && !free ? "outline-[3px] -outline-offset-[3px] outline-foreground" : ""}`}
     >
       {free ? <span className="type-caption text-[18px]">Free</span> : label}
       {mates.length > 0 && (
@@ -468,7 +468,7 @@ function CalledLines({ b }: { b: EpisodeBingo }) {
         const state = lineState(b.squares, c.line, b.truth);
         const no = LINES[c.line].filter((i) => b.truth?.[i] === "no").map((i) => b.squares[i].label);
         return (
-          <div key={c.line} data-called-line={c.line} data-line-state={state} className="flex items-start gap-2.5 border-t border-border py-2 text-[13px]">
+          <div key={c.line} data-called-line={c.line} data-line-state={state} className="flex items-start gap-2.5 border-t border-border py-2 text-detail">
             <span className={`w-[68px] flex-none font-bold ${state === "counts" ? "text-good" : state === "off" ? "text-chyron-line" : "text-muted-foreground"}`}>
               {state === "counts" ? "Counts" : state === "off" ? "Came off" : "Waiting"}
             </span>
@@ -526,11 +526,11 @@ function DidItList({ target, b }: { target: BingoTarget; b: EpisodeBingo }) {
   return (
     <div className="mt-4" data-did-it-list>
       <h3 className="type-caption text-[20px]">Did it happen?</h3>
-      <small className="block text-[13px] text-muted-foreground">In the couch&apos;s called lines, waiting on a second say</small>
+      <small className="block text-detail text-muted-foreground">In the couch&apos;s called lines, waiting on a second say</small>
       {items.map((d) => (
         <div key={d.key} data-did-it={d.key} data-mine={d.mine ?? "none"} className="mt-2 border-t border-border pt-2.5">
-          <b className="block text-[15px] font-semibold">{d.label}</b>
-          <small className="block text-[13px] text-muted-foreground">
+          <b className="block text-row font-semibold">{d.label}</b>
+          <small className="block text-detail text-muted-foreground">
             {d.by.join(" and ")} called it{d.mine ? ` · you said ${d.mine === "yes" ? "it happened" : "it didn't"}` : ""}
           </small>
           <div className="mt-2 flex gap-2">
@@ -564,7 +564,7 @@ function HowItWent({ target, b, me }: { target: BingoTarget; b: EpisodeBingo; me
         </span>
         <div className="mt-2 flex items-end gap-2.5">
           <b className="type-num text-[56px] leading-[.85]">{b.lines.standing}</b>
-          <span className="pb-1 text-[13px] text-plate-muted">
+          <span className="pb-1 text-detail text-plate-muted">
             {b.lines.waiting
               ? `${lineWord(b.lines.waiting)} ${b.calls ? "waiting on the couch" : "still settling"}`
               : b.lines.off
@@ -581,7 +581,7 @@ function HowItWent({ target, b, me }: { target: BingoTarget; b: EpisodeBingo; me
           </span>
         </div>
       </div>
-      <small data-bingo-how className="mt-2 block text-[13px] leading-snug text-muted-foreground">
+      <small data-bingo-how className="mt-2 block text-detail leading-snug text-muted-foreground">
         {b.by === "couch"
           ? b.alone
             ? "Nobody else on the couch watches it: your ticks settle it"
@@ -595,7 +595,7 @@ function HowItWent({ target, b, me }: { target: BingoTarget; b: EpisodeBingo; me
       {b.calls && b.called.length > 0 && <CalledLines b={b} />}
       <DidItList target={target} b={b} />
       {first && (
-        <p data-bingo-first className="mt-3 flex items-center gap-2 text-[15px] font-semibold">
+        <p data-bingo-first className="mt-3 flex items-center gap-2 text-row font-semibold">
           <Avatar id={b.first!.userId} name={b.first!.name} size={26} />
           {first}
         </p>
@@ -611,8 +611,8 @@ function HowItWent({ target, b, me }: { target: BingoTarget; b: EpisodeBingo; me
               className="nd-press flex min-h-[48px] w-full items-center gap-2.5 border-t border-border py-1.5 text-left"
             >
               <Avatar id={p.userId} name={p.name} size={28} />
-              <span className="min-w-0 flex-1 truncate text-[15px] font-semibold">{p.name}</span>
-              <span className="text-[13px] text-muted-foreground">
+              <span className="min-w-0 flex-1 truncate text-row font-semibold">{p.name}</span>
+              <span className="text-detail text-muted-foreground">
                 {lineWord(p.lines)}
                 {p.waiting ? ` · ${p.waiting} ${b.calls ? "waiting" : "settling"}` : ""} · {p.ticked} ticked
               </span>
@@ -621,8 +621,8 @@ function HowItWent({ target, b, me }: { target: BingoTarget; b: EpisodeBingo; me
           ))}
         </div>
       )}
-      {b.scope === "couch" && !others.length && <p className="mt-2 text-[13px] text-muted-foreground">Nobody else on the couch played this one.</p>}
-      {target.solo && <p className="mt-2 text-[13px] text-muted-foreground">Just your card: bingo&apos;s better with a couch.</p>}
+      {b.scope === "couch" && !others.length && <p className="mt-2 text-detail text-muted-foreground">Nobody else on the couch played this one.</p>}
+      {target.solo && <p className="mt-2 text-detail text-muted-foreground">Just your card: bingo&apos;s better with a couch.</p>}
     </div>
   );
 }
@@ -635,7 +635,7 @@ function HowItWent({ target, b, me }: { target: BingoTarget; b: EpisodeBingo; me
 function TheirCard({ target, b, name }: { target: BingoTarget; b: EpisodeBingo; name: string }) {
   if (!b.squares.length) {
     return (
-      <p data-bingo-theirs="behind" className="py-4 text-[15px] leading-snug">
+      <p data-bingo-theirs="behind" className="py-4 text-row leading-snug">
         See {name}&apos;s card once you&apos;ve caught up on Episode {b.episode}: their ticks say what happened.
       </p>
     );
@@ -661,7 +661,7 @@ function TheirCard({ target, b, name }: { target: BingoTarget; b: EpisodeBingo; 
           />
         ))}
       </div>
-      <p data-bingo-line className="mt-3 text-[15px] font-semibold">
+      <p data-bingo-line className="mt-3 text-row font-semibold">
         {b.calls ? (b.called.length ? `${name} called ${lineWord(b.called.length)}` : `${name} hasn't called a line`) : `${name}: ${lineWord(b.lines.called)}`} · {b.ticked.length} ticked
       </p>
       {b.truth ? (
@@ -670,7 +670,7 @@ function TheirCard({ target, b, name }: { target: BingoTarget; b: EpisodeBingo; 
           <DidItList target={target} b={b} />
         </>
       ) : (
-        <small className="mt-1 block text-[13px] text-muted-foreground">You&apos;re watching it together: how it went shows once you&apos;ve seen it.</small>
+        <small className="mt-1 block text-detail text-muted-foreground">You&apos;re watching it together: how it went shows once you&apos;ve seen it.</small>
       )}
     </div>
   );
@@ -711,8 +711,8 @@ export function BingoRow({ target, icon, need = "any", title }: { target: BingoT
     return (
       <div data-bingo-empty className="flex items-center gap-3 py-1">
         <IconBox icon={Grid3x3} />
-        <span className="min-w-0 text-[14px] leading-snug text-muted-foreground">
-          <b className="block text-[15px] text-foreground">Ep {b.episode} bingo card</b>
+        <span className="min-w-0 text-body-small leading-snug text-muted-foreground">
+          <b className="block text-row text-foreground">Ep {b.episode} bingo card</b>
           {b.airAt ? `Comes before it airs, ${new Date(Date.parse(b.airAt)).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })}` : "Comes before it airs"}
         </span>
       </div>
@@ -749,10 +749,10 @@ export function BingoRow({ target, icon, need = "any", title }: { target: BingoT
     >
       {icon && <IconBox icon={Grid3x3} />}
       <span className="min-w-0 flex-1">
-        <b className="block text-[15px] font-semibold">{head}</b>
-        <small className="mt-0.5 block text-[13px] text-muted-foreground">{line}</small>
+        <b className="block text-row font-semibold">{head}</b>
+        <small className="mt-0.5 block text-detail text-muted-foreground">{line}</small>
       </span>
-      {state && <span className="text-[13px] font-semibold text-muted-foreground">{state}</span>}
+      {state && <span className="text-detail font-semibold text-muted-foreground">{state}</span>}
       <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
     </button>
   );
@@ -789,7 +789,7 @@ export function BingoNight({ target, nameOf = (_, n) => n }: { target: BingoTarg
   const inCalled = new Set(b.called.flatMap((c) => LINES[c.line]));
   return (
     <div data-bingo-night="seen">
-      <p data-bingo-first className="flex items-center gap-2 text-[16px] font-bold">
+      <p data-bingo-first className="flex items-center gap-2 text-body font-bold">
         {b.first && <Avatar id={b.first.userId} name={b.first.name} size={26} />}
         {(b.first && b.first.userId !== me ? `${nameOf(b.first.userId, b.first.name)} got a line first` : first) ?? (top ? "Lines, but nobody's first stands" : "Nobody got a line")}
       </p>
@@ -808,7 +808,7 @@ export function BingoNight({ target, nameOf = (_, n) => n }: { target: BingoTarg
           </div>
         </>
       )}
-      {!b.squares.length && <p className="mt-2 text-[14px] text-muted-foreground">You didn&apos;t play a card this episode.</p>}
+      {!b.squares.length && <p className="mt-2 text-body-small text-muted-foreground">You didn&apos;t play a card this episode.</p>}
       {others.length > 0 && (
         <div className="mt-3" data-bingo-people>
           {[...others].sort((x, y) => y.lines - x.lines || y.ticked - x.ticked).map((p) => (
@@ -820,8 +820,8 @@ export function BingoNight({ target, nameOf = (_, n) => n }: { target: BingoTarg
               className="nd-press grid min-h-[48px] w-full grid-cols-[28px_minmax(0,1fr)_auto_16px] items-center gap-2.5 border-t border-border py-1.5 text-left"
             >
               <Avatar id={p.userId} name={p.name} size={28} />
-              <span className="min-w-0 truncate text-[15px] font-semibold">{nameOf(p.userId, p.name)}</span>
-              <span className="text-right text-[13px] text-muted-foreground">
+              <span className="min-w-0 truncate text-row font-semibold">{nameOf(p.userId, p.name)}</span>
+              <span className="text-right text-detail text-muted-foreground">
                 <b className="type-num text-[18px] text-foreground">{p.lines}</b> {p.lines === 1 ? "line" : "lines"} · {p.ticked} ticked{p.waiting ? ` · ${p.waiting} waiting` : ""}
               </span>
               <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
@@ -829,7 +829,7 @@ export function BingoNight({ target, nameOf = (_, n) => n }: { target: BingoTarg
           ))}
         </div>
       )}
-      <small className="mt-2 block text-[13px] text-muted-foreground">Tap someone for their card. A line counts once every square in it happened.</small>
+      <small className="mt-2 block text-detail text-muted-foreground">Tap someone for their card. A line counts once every square in it happened.</small>
     </div>
   );
 }

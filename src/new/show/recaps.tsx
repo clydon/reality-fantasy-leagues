@@ -106,7 +106,7 @@ export function RecapsCard({ seasonId, show, eps }: { seasonId: string; show: Sh
           {busyNow ? "Filling in what happened" : "Fill in what happened"}
         </b>
         <small className="text-[13.5px] leading-snug text-muted-foreground">{line}</small>
-        {!asking && state.data?.message && <small className="text-[13px] font-semibold leading-snug text-live">{state.data.message}</small>}
+        {!asking && state.data?.message && <small className="text-detail font-semibold leading-snug text-live">{state.data.message}</small>}
         {asked.length > 0 && <ResultsProgress asked={asked} now={results?.now ?? null} words={w} />}
         {!busyNow && (
           <div className="mt-1 flex flex-col gap-1.5">
@@ -116,11 +116,11 @@ export function RecapsCard({ seasonId, show, eps }: { seasonId: string; show: Sh
               </Btn>
             )}
             {blank.length > 0 && (
-              <button type="button" data-recaps-paste onClick={() => setPaste(true)} className="self-start py-1.5 text-[13px] font-semibold text-muted-foreground underline underline-offset-2">
+              <button type="button" data-recaps-paste onClick={() => setPaste(true)} className="self-start py-1.5 text-detail font-semibold text-muted-foreground underline underline-offset-2">
                 {state.data?.available === false ? "Our bot's away: copy and paste instead" : "Or copy and paste it yourself"}
               </button>
             )}
-            {!blank.length && state.data?.available === false && <small className="text-[13px] leading-snug text-muted-foreground">{"Our bot's away right now. Try again in a little while."}</small>}
+            {!blank.length && state.data?.available === false && <small className="text-detail leading-snug text-muted-foreground">{"Our bot's away right now. Try again in a little while."}</small>}
           </div>
         )}
       </div>
@@ -182,7 +182,7 @@ function ResultsProgress({ asked, now, words: w }: { asked: AskedEpisode[]; now:
   return (
     <div className="mt-1" data-results-progress>
       <div className="mb-1.5 flex items-baseline justify-between gap-2">
-        <span className="type-caption text-[13px] tracking-[0.04em] text-muted-foreground">Results</span>
+        <span className="type-caption text-detail tracking-[0.04em] text-muted-foreground">Results</span>
         <small className="text-[12.5px] text-muted-foreground" data-results-count>
           <span key={countCue} className={`inline-block ${countCue ? "chat-in" : ""}`} style={RISE}>
             {done.length}
@@ -202,7 +202,7 @@ function ResultsProgress({ asked, now, words: w }: { asked: AskedEpisode[]; now:
               data-result-ep={a.episode}
               data-status={a.status}
               aria-label={`${epName(w, a.episode, "long")}${a.again ? ` (${AGAIN_WORDS[a.again].toLowerCase()})` : ""}: ${STATUS_WORDS[a.status]}${a.status === "done" && a.found != null ? `, ${a.found} results` : ""}`}
-              className={`relative isolate flex h-8 min-w-10 items-center justify-center gap-1 overflow-hidden rounded-[3px] px-2 text-[13px] font-bold tabular-nums ${
+              className={`relative isolate flex h-8 min-w-10 items-center justify-center gap-1 overflow-hidden rounded-[3px] px-2 text-detail font-bold tabular-nums ${
                 a.status === "done"
                   ? "bg-foreground text-background"
                   : a.status === "asking" || starting
@@ -355,7 +355,7 @@ export function PasteSheet({
           onChange={(e) => setAnswer(e.target.value)}
           placeholder="Paste its whole answer here"
           rows={6}
-          className="w-full rounded-[3px] bg-background p-3 text-[15px] outline-2 -outline-offset-2 outline-border focus:outline-chyron-line"
+          className="w-full rounded-[3px] bg-background p-3 text-row outline-2 -outline-offset-2 outline-border focus:outline-chyron-line"
         />
         <Btn tone="must" wide data-paste-save disabled={busy || !answer.trim()} onClick={save}>
           {busy ? "Saving…" : "Save"}

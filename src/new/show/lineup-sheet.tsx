@@ -103,7 +103,7 @@ export function LineupSheet({ g, r, week, onWeek, words, onClose, onFace, openEp
       <div className="flex items-baseline justify-between gap-2">
         <p className="type-label text-muted-foreground">Week by week</p>
         {totals.length > 0 && (
-          <small data-week-avg className="text-[13px] text-muted-foreground">
+          <small data-week-avg className="text-detail text-muted-foreground">
             {fmt(avg)} a week · best {signed(best)} ({epName(words, r.weeks[totals.indexOf(best)].episode, "tag")})
           </small>
         )}
@@ -130,7 +130,7 @@ export function LineupSheet({ g, r, week, onWeek, words, onClose, onFace, openEp
                 onClick={() => pager.current?.go(i)}
                 className="relative flex flex-col items-center py-1.5"
               >
-                <span className={`type-num h-4 text-[15px] leading-4 transition-colors duration-200 ${!it.w ? (set ? "text-good" : "text-muted-foreground") : on ? "" : "text-muted-foreground"}`}>
+                <span className={`type-num h-4 text-row leading-4 transition-colors duration-200 ${!it.w ? (set ? "text-good" : "text-muted-foreground") : on ? "" : "text-muted-foreground"}`}>
                   {it.w ? fmt(it.w.total) : set ? "Set" : !it.w && next && (g.twists?.out ?? []).includes(r.playerId) ? "Out" : "—"}
                 </span>
                 <span className="mt-1 flex w-full items-end justify-center" style={{ height: BAR }}>
@@ -217,8 +217,8 @@ function WeekPane({ g, r, it, next, words, onClose, onFace: face, openEpisode }:
     return (
       <div data-week-pane={it.n}>
         <h3 className="type-caption text-[26px]">{title}</h3>
-        <p className="mt-1 text-[13px] text-muted-foreground">{(outAfter != null ? ["Out", airs] : [set ? "Set" : "Not set yet", airs]).filter(Boolean).join(" · ")}</p>
-        <p className="mt-3.5 text-[15px] leading-snug">{note}</p>
+        <p className="mt-1 text-detail text-muted-foreground">{(outAfter != null ? ["Out", airs] : [set ? "Set" : "Not set yet", airs]).filter(Boolean).join(" · ")}</p>
+        <p className="mt-3.5 text-row leading-snug">{note}</p>
         {faces.length > 0 && outAfter == null && (
           <>
             <p className="type-label mb-2 mt-4 text-muted-foreground">{caption}</p>
@@ -228,7 +228,7 @@ function WeekPane({ g, r, it, next, words, onClose, onFace: face, openEpisode }:
                 return (
                   <span key={id} className="w-[62px]">
                     <Face src={c?.photo ?? null} name={c?.name} draggable={false} out={c?.knocked} className="size-[62px] rounded-[3px] text-2xl" />
-                    <small className="mt-1.5 block truncate text-[13px] font-semibold">{castName(c, g)}</small>
+                    <small className="mt-1.5 block truncate text-detail font-semibold">{castName(c, g)}</small>
                   </span>
                 );
               })}
@@ -272,7 +272,7 @@ function WeekPane({ g, r, it, next, words, onClose, onFace: face, openEpisode }:
           ) : (
             <h3 className="type-caption text-[26px]">{title}</h3>
           )}
-          <p className="mt-1 text-[13px] text-muted-foreground">
+          <p className="mt-1 text-detail text-muted-foreground">
             {placeWords(weekPlace(g, r.playerId, it.n))} of {g.table.length} that week
             {sq?.late && <span data-late-set> · {LATE_SET}</span>}
             {wait && <span data-waiting-line> · Waiting on {wait.playerId === r.playerId && r.you ? "your" : `${wait.name}'s`} lineup</span>}
@@ -292,10 +292,10 @@ function WeekPane({ g, r, it, next, words, onClose, onFace: face, openEpisode }:
             <FaceDoor key={s.id} id={s.id} onFace={onFace} attrs={{ "data-starter": s.id, ...(captain ? { "data-week-captain": "" } : {}) }}>
               <span className="relative block">
                 <Face src={c?.photo ?? null} name={c?.name} draggable={false} className="aspect-square w-full rounded-[3px] text-[30px]" />
-                {captain && <span className="type-caption absolute left-1.5 top-1.5 rounded-[2px] bg-foreground px-1.5 py-0.5 text-[11px] tracking-[0.06em] text-background">Captain ×{cap!.times}</span>}
+                {captain && <span className="type-caption absolute left-1.5 top-1.5 rounded-[2px] bg-foreground px-1.5 py-0.5 text-badge tracking-[0.06em] text-background">Captain ×{cap!.times}</span>}
               </span>
               <div className="mt-[7px] flex items-baseline justify-between gap-1.5">
-                <b className="min-w-0 truncate text-[16px] font-semibold">{castName(c, g)}</b>
+                <b className="min-w-0 truncate text-body font-semibold">{castName(c, g)}</b>
                 <b className="type-num flex-none text-[19px]">{signed(s.points)}</b>
               </div>
               {/* What scored most: a rulebook's labels run long ("Voted with the majority (voted for who went home)"). */}
@@ -306,10 +306,10 @@ function WeekPane({ g, r, it, next, words, onClose, onFace: face, openEpisode }:
       </div>
       {(w.slots ?? []).map((x) => (
           <div key={x.slot} data-week-slot={x.slot} className="mt-3 flex min-h-[52px] items-center gap-3 border-t border-border pt-2">
-            <span className={`type-caption flex-none rounded-[2px] px-1.5 py-0.5 text-[11px] tracking-[0.06em] ${x.status === "held" ? "bg-good text-good-foreground" : "bg-quiet-tag text-quiet-tag-foreground"}`}>Group slot{(w.slots ?? []).length > 1 ? ` ${x.slot + 1}` : ""}</span>
+            <span className={`type-caption flex-none rounded-[2px] px-1.5 py-0.5 text-badge tracking-[0.06em] ${x.status === "held" ? "bg-good text-good-foreground" : "bg-quiet-tag text-quiet-tag-foreground"}`}>Group slot{(w.slots ?? []).length > 1 ? ` ${x.slot + 1}` : ""}</span>
             <span className="min-w-0 flex-1">
-              <b className="block truncate text-[15px] font-semibold">{groupShort(x.group) ?? (x.status === "empty" ? "Nothing in it" : "Its group")}</b>
-              <small className="block truncate text-[13px] text-muted-foreground">
+              <b className="block truncate text-row font-semibold">{groupShort(x.group) ?? (x.status === "empty" ? "Nothing in it" : "Its group")}</b>
+              <small className="block truncate text-detail text-muted-foreground">
                 {x.status === "held" ? (x.members.length > 1 ? `Their mean, ${x.members.length} of them` : "Still together") : x.status === "void" ? `Void${x.why[0] ? `: ${x.why[0].charAt(0).toLowerCase()}${x.why[0].slice(1)}` : ""}` : x.status === "dropped" ? "Dropped: the show re-formed its groups" : x.status === "empty" ? "No group picked" : "Waiting"}
               </small>
             </span>
@@ -322,7 +322,7 @@ function WeekPane({ g, r, it, next, words, onClose, onFace: face, openEpisode }:
             <b className={`type-num w-10 flex-none text-right text-[19px] ${x.status === "held" ? "" : "text-muted-foreground"}`}>{x.status === "held" ? signed(x.points) : "–"}</b>
           </div>
         ))}
-      {w.predictions !== 0 && <p className="mt-3 text-[13px] text-muted-foreground">{signed(w.predictions)} from predictions</p>}
+      {w.predictions !== 0 && <p className="mt-3 text-detail text-muted-foreground">{signed(w.predictions)} from predictions</p>}
       {w.bench.length > 0 && (
         <>
           <div className="mb-1 mt-[22px] flex items-baseline justify-between">
@@ -334,7 +334,7 @@ function WeekPane({ g, r, it, next, words, onClose, onFace: face, openEpisode }:
             return (
               <FaceDoor key={s.id} id={s.id} onFace={onFace} attrs={{ "data-bench": s.id }} className="flex min-h-[52px] w-full items-center gap-3 border-t border-border">
                 <Face src={c?.photo ?? null} name={c?.name} draggable={false} className="size-9 rounded-[3px] opacity-55 grayscale-[0.5]" />
-                <span className="min-w-0 flex-1 truncate text-[15px] font-semibold text-muted-foreground">{c?.name}</span>
+                <span className="min-w-0 flex-1 truncate text-row font-semibold text-muted-foreground">{c?.name}</span>
                 <b className="type-num flex-none text-[20px] text-muted-foreground">{signed(s.points)}</b>
               </FaceDoor>
             );
@@ -380,8 +380,8 @@ function SeasonTeam({ g, r, words, onFace }: { g: GameView; r: TableRow; words: 
         <FaceDoor key={id} id={id} onFace={onFace} attrs={{ "data-team-row": id }} className={`flex min-h-14 w-full items-center gap-3 border-t border-border py-1.5 ${gone ? "opacity-(--nd-dim)" : ""}`}>
           <Face src={c?.photo ?? null} name={c?.name} out={c?.knocked} draggable={false} className="size-10 rounded-[3px]" />
           <span className="min-w-0 flex-1">
-            <b className="block truncate text-[15px] font-semibold">{c?.name}</b>
-            <small className="block text-[13px] text-muted-foreground">{line}</small>
+            <b className="block truncate text-row font-semibold">{c?.name}</b>
+            <small className="block text-detail text-muted-foreground">{line}</small>
           </span>
           <b className="type-num text-[22px]">{earned < 0 ? `−${fmt(-earned)}` : fmt(earned)}</b>
         </FaceDoor>

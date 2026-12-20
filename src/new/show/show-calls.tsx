@@ -58,10 +58,10 @@ function SquareFaces({ people, sc, from = 0 }: { people: string[]; sc: ScoreIt; 
     <span className="flex items-center" aria-hidden>
       {shown.map((p, i) => (
         <span key={p} className={`relative size-[38px] flex-none overflow-hidden rounded-full bg-foreground/[0.08] shadow-[0_0_0_2px_var(--color-secondary)] ${i ? "-ml-2" : ""}`}>
-          <Face src={photo(p)} name={p} loading="lazy" className="size-full object-cover object-[50%_18%] text-[13px]" />
+          <Face src={photo(p)} name={p} loading="lazy" className="size-full object-cover object-[50%_18%] text-detail" />
         </span>
       ))}
-      {people.length > 3 && <span className="pl-1.5 text-[14px] font-extrabold text-muted-foreground">+{people.length - 3}</span>}
+      {people.length > 3 && <span className="pl-1.5 text-body-small font-extrabold text-muted-foreground">+{people.length - 3}</span>}
     </span>
   );
 }
@@ -95,7 +95,7 @@ function Art({ o, sc, people, from = 0 }: { o: Offer; sc: ScoreIt | null; people
         <span className="grid size-[38px] place-items-center rounded-full bg-foreground/[0.08] text-muted-foreground">
           <UserRound className="size-5" />
         </span>
-        <span className="text-[14px] font-bold text-muted-foreground">or</span>
+        <span className="text-body-small font-bold text-muted-foreground">or</span>
         <span className="grid size-[38px] place-items-center rounded-full bg-foreground/[0.08] text-muted-foreground">
           <UserRound className="size-5" />
         </span>
@@ -285,7 +285,7 @@ export function MakeCallSheet({ open, onClose, read, sc, episode, at, onStart, o
                 {(kept["own-ou"] ?? { line: UNIT_LINE.minutes }).line}
                 <ChevronDown className="size-4 text-muted-foreground" aria-hidden />
               </span>
-              <span className="text-[15px] font-bold text-muted-foreground">{UNIT_SHORT[(kept["own-ou"] ?? { unit: "minutes" as Unit }).unit]}</span>
+              <span className="text-row font-bold text-muted-foreground">{UNIT_SHORT[(kept["own-ou"] ?? { unit: "minutes" as Unit }).unit]}</span>
             </>
           ) : undefined
         }
@@ -338,7 +338,7 @@ export function MakeCallSheet({ open, onClose, read, sc, episode, at, onStart, o
                       </span>
                     )}
                   </span>
-                  <span className="w-[92px] flex-none text-right text-[13px] leading-snug text-muted-foreground">{x.usual != null ? upFirst(usualWords(x.usual)) : subOf(x)}</span>
+                  <span className="w-[92px] flex-none text-right text-detail leading-snug text-muted-foreground">{x.usual != null ? upFirst(usualWords(x.usual)) : subOf(x)}</span>
                   <ChevronRight className="size-4 flex-none text-muted-foreground" aria-hidden />
                 </button>
               </li>
@@ -368,7 +368,7 @@ export function MakeCallSheet({ open, onClose, read, sc, episode, at, onStart, o
           {read && at0 !== "now" && list.length > shown.length && (
             <button type="button" data-call-all-open={at0} onClick={() => setListing(true)} className={`nd-press mt-2.5 flex min-h-[52px] w-full items-center gap-3 rounded-[14px] bg-secondary px-3.5 text-left ${FOCUS}`}>
               <span className="type-caption text-[24px] leading-none tabular-nums">{list.length}</span>
-              <span className="flex-1 text-[15px] font-bold">{ALL_WORDS[at0]}</span>
+              <span className="flex-1 text-row font-bold">{ALL_WORDS[at0]}</span>
               <ChevronRight className="size-5 text-muted-foreground" aria-hidden />
             </button>
           )}
@@ -380,13 +380,13 @@ export function MakeCallSheet({ open, onClose, read, sc, episode, at, onStart, o
         </div>
       ) : (
         <div data-call-setup={o.id} className="flex flex-col pt-1">
-          {moved && <p data-call-moved className="mb-3 text-[14px] font-bold text-chyron-line">That&rsquo;s been scored at your point: {moved.question} instead</p>}
+          {moved && <p data-call-moved className="mb-3 text-body-small font-bold text-chyron-line">That&rsquo;s been scored at your point: {moved.question} instead</p>}
           {o.form === "own" && k && (
             <>
               <PartLabel>The question</PartLabel>
               <label className={`flex h-[52px] items-center rounded-[12px] px-3.5 outline-[1.5px] -outline-offset-[1.5px] ${k.question ? "outline-foreground" : "outline-edge/70 focus-within:outline-foreground"}`}>
                 {/* The one thing to fill in: it takes the focus when it's empty (PFD's check). */}
-                <input data-call-question autoFocus={!k.question} value={k.question} maxLength={120} onChange={(e) => set({ question: e.target.value })} placeholder={k.own === "ou" ? "The endurance challenge lasts" : k.own === "people" ? "Who cries first?" : "Does someone cry?"} aria-label="Your question" className="h-full min-w-0 flex-1 bg-transparent text-[16px] outline-none placeholder:text-muted-foreground" />
+                <input data-call-question autoFocus={!k.question} value={k.question} maxLength={120} onChange={(e) => set({ question: e.target.value })} placeholder={k.own === "ou" ? "The endurance challenge lasts" : k.own === "people" ? "Who cries first?" : "Does someone cry?"} aria-label="Your question" className="h-full min-w-0 flex-1 bg-transparent text-body outline-none placeholder:text-muted-foreground" />
               </label>
               {k.said && <span data-call-said className="mt-2 block text-[13.5px] font-medium leading-snug text-muted-foreground">From your words: &ldquo;{k.said}&rdquo;</span>}
               <div className="mt-[22px]">
@@ -470,7 +470,7 @@ export function MakeCallSheet({ open, onClose, read, sc, episode, at, onStart, o
           {k && (
             // More rules (decision 6): what a call plays fine without, its value in its line.
             <Group data="call-more" className="mt-[22px]">
-              <Row data="call-more" label="More rules" value={<span className="text-[14px] font-semibold text-muted-foreground">{k.bots ? `${k.bots} computer ${k.bots === 1 ? "player" : "players"}` : "No computer players"}</span>} open={k.more} onClick={() => set({ more: !k.more })} />
+              <Row data="call-more" label="More rules" value={<span className="text-body-small font-semibold text-muted-foreground">{k.bots ? `${k.bots} computer ${k.bots === 1 ? "player" : "players"}` : "No computer players"}</span>} open={k.more} onClick={() => set({ more: !k.more })} />
               {k.more && (
                 <Row control data="call-bots" label="Computer players" sub="Someone to beat" value={<Stepper data="call-bots" label="Computer players" value={k.bots} step={1} min={0} max={5} onSet={(v) => set({ bots: Math.round(v) })} />} />
               )}
@@ -500,7 +500,7 @@ function PickTwo({ people, sc, pair, onPair }: { people: string[]; sc: ScoreIt |
             aria-pressed={on}
             data-call-pick={p}
             onClick={() => onPair(on ? pair.filter((x) => x !== p) : [...pair, p].slice(-2))}
-            className={`nd-press relative flex flex-col items-center gap-1 rounded-[10px] px-1 py-1.5 text-center text-[13px] font-bold ${FOCUS} ${on ? PICKED : "outline-1 -outline-offset-1 outline-edge"}`}
+            className={`nd-press relative flex flex-col items-center gap-1 rounded-[10px] px-1 py-1.5 text-center text-detail font-bold ${FOCUS} ${on ? PICKED : "outline-1 -outline-offset-1 outline-edge"}`}
           >
             {sc ? <CastFace name={p} sc={sc} size={50} /> : null}
             <span className="w-full truncate">{p.split(" ")[0]}</span>
@@ -556,14 +556,14 @@ function Answers({ options, kind, sc, mine, onPick, who, right, disabled, unitOf
             disabled={disabled}
             aria-label={`${a}${on ? ". Your call. Double tap to take it back" : ""}`}
             onClick={() => onPick?.(a)}
-            className={`nd-press relative flex disabled:opacity-100 ${faces ? "flex-col items-center gap-1 rounded-[10px] px-1 py-1.5 text-center" : "min-h-[52px] items-center gap-2 rounded-[10px] px-3 text-left"} text-[15px] font-bold ${FOCUS} ${
+            className={`nd-press relative flex disabled:opacity-100 ${faces ? "flex-col items-center gap-1 rounded-[10px] px-1 py-1.5 text-center" : "min-h-[52px] items-center gap-2 rounded-[10px] px-3 text-left"} text-row font-bold ${FOCUS} ${
               on ? PICKED : won ? "bg-secondary outline-[1.5px] -outline-offset-[1.5px] outline-good" : joined ? "text-foreground/85" : "outline-1 -outline-offset-1 outline-edge"
             }`}
           >
             {faces ? <CastFace name={a} sc={sc!} size={two ? 64 : 50} /> : kind === "groups" ? <i aria-hidden className="block h-[22px] w-3 flex-none rounded-[3px]" style={{ background: colourOf(sc, a) }} /> : null}
             {/* Faces carry first names, as Score it's do (the full name is the button's label). */}
             {/* Anything else wraps to a second line rather than cutting off ("Orange …"). */}
-            <span className={faces ? "w-full truncate text-[13px]" : "line-clamp-2 min-w-0 flex-1 break-words py-1 leading-tight"}>{faces ? a.split(" ")[0] : label(a)}</span>
+            <span className={faces ? "w-full truncate text-detail" : "line-clamp-2 min-w-0 flex-1 break-words py-1 leading-tight"}>{faces ? a.split(" ")[0] : label(a)}</span>
             {won && <Check className="size-4 flex-none stroke-[3] text-good" aria-label="What happened" />}
             {lost && <Cross className="size-4 flex-none stroke-[3]" aria-label="Not this time" />}
             {by.length > 0 && !won && !lost && (
@@ -661,10 +661,10 @@ export function ShowCallCard({ v, sc, at, acts, busy, fold }: { v: CallView; sc:
         {fold && <FoldButton onFold={fold.onFold} label={v.question} />}
       </div>
       <p className="type-caption text-[20px] leading-tight">{v.question}</p>
-      {v.next && <p className="mt-1 text-[13px] text-muted-foreground">The next one after {clockWords(v.madeAtMs)} · not the one before it</p>}
+      {v.next && <p className="mt-1 text-detail text-muted-foreground">The next one after {clockWords(v.madeAtMs)} · not the one before it</p>}
       <div className="mt-2.5">
         {covered ? (
-          <button type="button" data-call-uncover onClick={() => setUncovered(true)} className="nd-press flex h-14 w-full items-center justify-center gap-2 rounded-[8px] bg-secondary text-[15px] font-extrabold">
+          <button type="button" data-call-uncover onClick={() => setUncovered(true)} className="nd-press flex h-14 w-full items-center justify-center gap-2 rounded-[8px] bg-secondary text-row font-extrabold">
             <Eye className="size-4" aria-hidden />
             Decided · tap to see
           </button>
@@ -682,9 +682,9 @@ export function ShowCallCard({ v, sc, at, acts, busy, fold }: { v: CallView; sc:
           />
         )}
       </div>
-      {decided && d!.split && !d!.corrected && <p className="mt-2 text-[13px] text-muted-foreground">Two answers came in: the most recent counts. Tap the right one to say so.</p>}
+      {decided && d!.split && !d!.corrected && <p className="mt-2 text-detail text-muted-foreground">Two answers came in: the most recent counts. Tap the right one to say so.</p>}
       {(waiting || (open && !says)) && !covered && (
-        <p data-call-hint className="mt-2 flex items-start gap-2 text-[13px] leading-snug text-muted-foreground">
+        <p data-call-hint className="mt-2 flex items-start gap-2 text-detail leading-snug text-muted-foreground">
           <Zap className="mt-px size-3.5 flex-none" aria-hidden />
           {v.sofar != null && v.line != null ? (
             <span data-call-count>
@@ -702,37 +702,37 @@ export function ShowCallCard({ v, sc, at, acts, busy, fold }: { v: CallView; sc:
       {v.canCarry && (
         <div data-call-carry className="mt-2.5 flex flex-wrap items-center gap-2 border-t border-border pt-2.5">
           <p className="min-w-0 flex-[1_1_160px] text-[13.5px] text-muted-foreground">
-            <b className="block text-[15px] text-foreground">Not shown this episode</b>
+            <b className="block text-row text-foreground">Not shown this episode</b>
             Carry it to the next one, everyone&rsquo;s calls kept?
           </p>
-          <button type="button" data-call-letgo disabled={busy} onClick={() => acts.letGo(v)} className="nd-press h-10 rounded-full bg-secondary px-4 text-[14px] font-bold">
+          <button type="button" data-call-letgo disabled={busy} onClick={() => acts.letGo(v)} className="nd-press h-10 rounded-full bg-secondary px-4 text-body-small font-bold">
             Let it go
           </button>
-          <button type="button" data-call-carry-it disabled={busy} onClick={() => acts.carry(v)} className={`nd-press h-10 rounded-full px-4 text-[14px] font-bold ${PICKED}`}>
+          <button type="button" data-call-carry-it disabled={busy} onClick={() => acts.carry(v)} className={`nd-press h-10 rounded-full px-4 text-body-small font-bold ${PICKED}`}>
             Carry it
           </button>
         </div>
       )}
       {ending ? (
         <div data-call-end-ask className="mt-2 flex flex-wrap items-center gap-2">
-          <span className="min-w-0 flex-[1_1_100%] text-[13px] leading-snug">
+          <span className="min-w-0 flex-[1_1_100%] text-detail leading-snug">
             <b>{canDelete ? "End it or delete it?" : "End it?"}</b> {v.count > 1 ? `${v.count - 1} ${v.count === 2 ? "has" : "have"} answered.` : "Nobody else has answered."}
             {canDelete && <span className="text-muted-foreground"> Ending stops new answers and keeps these. Deleting takes it away for everyone.</span>}
           </span>
-          <button type="button" onClick={() => setEnding(false)} className="nd-press ml-auto h-9 rounded-full bg-secondary px-3.5 text-[14px] font-bold">
+          <button type="button" onClick={() => setEnding(false)} className="nd-press ml-auto h-9 rounded-full bg-secondary px-3.5 text-body-small font-bold">
             Keep it
           </button>
-          <button type="button" data-call-end onClick={() => { setEnding(false); acts.end(v); }} className={`nd-press h-9 rounded-full px-3.5 text-[14px] font-bold ${PICKED}`}>
+          <button type="button" data-call-end onClick={() => { setEnding(false); acts.end(v); }} className={`nd-press h-9 rounded-full px-3.5 text-body-small font-bold ${PICKED}`}>
             End it
           </button>
           {canDelete && (
-            <button type="button" data-call-delete onClick={() => { setEnding(false); acts.remove!(v); }} className="nd-press h-9 rounded-full bg-live px-3.5 text-[14px] font-bold text-live-foreground">
+            <button type="button" data-call-delete onClick={() => { setEnding(false); acts.remove!(v); }} className="nd-press h-9 rounded-full bg-live px-3.5 text-body-small font-bold text-live-foreground">
               Delete
             </button>
           )}
         </div>
       ) : (
-        <p data-call-foot aria-live="polite" className={`mt-2 text-[13px] ${decided && !!v.yours && rights.includes(v.yours) ? "font-bold text-good" : "text-muted-foreground"}`}>
+        <p data-call-foot aria-live="polite" className={`mt-2 text-detail ${decided && !!v.yours && rights.includes(v.yours) ? "font-bold text-good" : "text-muted-foreground"}`}>
           {foot}
         </p>
       )}
@@ -746,7 +746,7 @@ export function CallsWaiting({ calls, sc, onScore }: { calls: CallView[]; sc: Sc
   return (
     <div data-calls-waiting className="mb-4">
       <p className="mb-2 type-label text-muted-foreground">
-        Calls waiting <small className="ml-1.5 text-[13px] font-semibold normal-case tracking-normal">tap what happened</small>
+        Calls waiting <small className="ml-1.5 text-detail font-semibold normal-case tracking-normal">tap what happened</small>
       </p>
       <div className="flex flex-col gap-2">
         {calls.map((v) => (
@@ -755,7 +755,7 @@ export function CallsWaiting({ calls, sc, onScore }: { calls: CallView[]; sc: Sc
               <Avatar id={v.maker.userId} name={v.maker.name} size={18} />
               {v.maker.you ? "Your call" : `${v.maker.name}'s call`} · {v.count} in
             </p>
-            <p className="mt-1 text-[16px] font-bold">{v.question}</p>
+            <p className="mt-1 text-body font-bold">{v.question}</p>
             <div className="mt-2">
               <Answers options={v.options} kind={v.answers} sc={sc} mine={null} onPick={(a) => onScore(v, a)} />
             </div>
@@ -858,7 +858,7 @@ export function CallsBeforeSheet({ open, onClose, seasonId, couchId, n, title, b
         {calls.map((v) => (
           <ShowCallCard key={v.id} v={v} sc={before.sc} at={null} acts={acts} busy={busy} />
         ))}
-        <p className="mt-1 text-[14px] leading-snug text-muted-foreground">
+        <p className="mt-1 text-body-small leading-snug text-muted-foreground">
           Answer them now, before you start. Or start watching in the live view and each one meets you at its moment, with the same time
           everyone had. How each went stays covered until you reach it.
         </p>

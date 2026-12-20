@@ -96,7 +96,7 @@ function PotPic({ kind, value, points }: { kind: string; value: string | null; p
             <span className={`type-num grid h-[46px] min-w-[46px] place-items-center rounded-full px-2 text-[19px] ${i === tokens.length - 1 && kind === "rollover" ? "bg-foreground/[0.22] font-extrabold" : "bg-foreground/[0.1]"}`}>{t}</span>
           </span>
         ))}
-        {kind === "share" && <span className="ml-1 text-[15px] font-bold text-muted-foreground">÷ everyone right</span>}
+        {kind === "share" && <span className="ml-1 text-row font-bold text-muted-foreground">÷ everyone right</span>}
       </span>
     </Pic>
   );
@@ -184,7 +184,7 @@ export function WhoIsIn({ show, wg }: { show: ShowData; wg: GameView }) {
           </span>
         ))}
         {notIn.slice(0, 3).map((p) => (
-          <span key={p.userId} data-not-in className="ml-1 grid size-[30px] place-items-center rounded-[7px] text-[13px] font-bold text-muted-foreground outline-dashed outline-[1.5px] -outline-offset-[1.5px] outline-edge" aria-hidden>
+          <span key={p.userId} data-not-in className="ml-1 grid size-[30px] place-items-center rounded-[7px] text-detail font-bold text-muted-foreground outline-dashed outline-[1.5px] -outline-offset-[1.5px] outline-edge" aria-hidden>
             {first(p.name).slice(0, 1).toUpperCase()}
           </span>
         ))}
@@ -192,7 +192,7 @@ export function WhoIsIn({ show, wg }: { show: ShowData; wg: GameView }) {
       <span className="min-w-0 text-[14.5px] leading-[1.3] text-muted-foreground">
         <b className="text-[15.5px] text-foreground">{bold}</b> · {rest}
         {bots.length > 0 && (
-          <span data-bot-names className="mt-0.5 flex items-center gap-1 text-[13px]">
+          <span data-bot-names className="mt-0.5 flex items-center gap-1 text-detail">
             <Bot className="size-3.5 flex-none" aria-hidden />
             {names(bots.map((b) => first(b.name)))} {bots.length === 1 ? "is a computer player" : "are computer players"}
           </span>

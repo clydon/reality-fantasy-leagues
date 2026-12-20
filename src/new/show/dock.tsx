@@ -187,7 +187,7 @@ export function AheadRow({ show, seasonId, game }: { show: ShowData; seasonId: s
   return (
     <>
       <div data-ahead={a.episode} className="mt-2.5 flex items-center gap-3 rounded-[10px] bg-secondary px-3 py-2.5">
-        <p className="min-w-0 flex-1 text-[14px] leading-snug">
+        <p className="min-w-0 flex-1 text-body-small leading-snug">
           <b className="text-foreground">
             {ep} locks{when ? ` ${when}` : " when it airs"}
           </b>
@@ -551,7 +551,7 @@ function MovesBody({
         />
       ) : (
         lateEp != null && (
-          <p data-not-started className="mb-3 text-[13px] leading-snug text-muted-foreground">
+          <p data-not-started className="mb-3 text-detail leading-snug text-muted-foreground">
             Not started Episode {lateEp} · change anything until you do.
           </p>
         )
@@ -568,7 +568,7 @@ function MovesBody({
               aria-selected={seg === t.key}
               data-lit={i === index}
               onClick={() => pager.current?.go(i)}
-              className="relative z-[1] h-9 flex-[1_0_auto] whitespace-nowrap rounded-[2px] px-2.5 text-[13px] font-bold text-muted-foreground transition-colors duration-200 data-[lit=true]:text-background"
+              className="relative z-[1] h-9 flex-[1_0_auto] whitespace-nowrap rounded-[2px] px-2.5 text-detail font-bold text-muted-foreground transition-colors duration-200 data-[lit=true]:text-background"
             >
               {game(t.leagueId) && <i aria-hidden className="mr-1.5 inline-block size-1.5 rounded-full align-middle" style={{ background: gameColour(game(t.leagueId)!.gameName) }} />}
               {t.label}
@@ -611,7 +611,7 @@ function MovesBody({
           })()}
         </Btn>
       )}
-      <p className="mt-2 text-center text-[13px] text-muted-foreground">
+      <p className="mt-2 text-center text-detail text-muted-foreground">
         Saving doesn&rsquo;t lock anything.{" "}
         {(() => {
           // Catching up, an episode locks when you reveal it, not at its airtime (it's aired already).
@@ -664,7 +664,7 @@ function PlaceSave({ play, picks, seconds, saving, onSave }: { play: GameView[];
       data-pick-save
       disabled={saving || short}
       onClick={onSave}
-      className={`nd-press mt-3.5 flex h-[50px] w-full items-center justify-center rounded-[10px] text-[16px] font-extrabold ${short ? "bg-secondary text-muted-foreground" : "bg-chyron text-chyron-foreground"}`}
+      className={`nd-press mt-3.5 flex h-[50px] w-full items-center justify-center rounded-[10px] text-body font-extrabold ${short ? "bg-secondary text-muted-foreground" : "bg-chyron text-chyron-foreground"}`}
     >
       {saving ? "Saving…" : short ? empty : `Pick ${words}`}
     </button>
@@ -680,22 +680,22 @@ function PlaceSave({ play, picks, seconds, saving, onSave }: { play: GameView[];
 function StartedGate({ episode, resultsIn, onResults, onNotYet, onWatching }: { episode: number; resultsIn: boolean; onResults: () => void; onNotYet: () => void; onWatching: () => void }) {
   return (
     <div data-started-gate={episode} className="mb-3 rounded-[4px] bg-background p-3.5 outline-1 -outline-offset-1 outline-border">
-      <b className="block text-[16px] leading-tight">Have you started watching Episode {episode}?</b>
-      <small className="mt-1 block text-[13px] leading-snug text-muted-foreground">Your moves lock when you start, so the couch plays fair.</small>
+      <b className="block text-body leading-tight">Have you started watching Episode {episode}?</b>
+      <small className="mt-1 block text-detail leading-snug text-muted-foreground">Your moves lock when you start, so the couch plays fair.</small>
       <div className="mt-3 grid grid-cols-2 gap-2">
         <Btn data-gate-not-yet onClick={onNotYet} className="h-auto min-h-12 flex-col gap-0 py-1.5 leading-tight">
           Not yet
-          <small className="text-[13px] font-semibold opacity-75">change my moves</small>
+          <small className="text-detail font-semibold opacity-75">change my moves</small>
         </Btn>
         {resultsIn ? (
           <Btn data-gate-watched onClick={onResults} className="h-auto min-h-12 flex-col gap-0 py-1.5 leading-tight">
             Yes
-            <small className="text-[13px] font-semibold opacity-75">see the results</small>
+            <small className="text-detail font-semibold opacity-75">see the results</small>
           </Btn>
         ) : (
           <Btn data-gate-watching onClick={onWatching} className="h-auto min-h-12 flex-col gap-0 py-1.5 leading-tight">
             Yes
-            <small className="text-[13px] font-semibold opacity-75">lock in</small>
+            <small className="text-detail font-semibold opacity-75">lock in</small>
           </Btn>
         )}
       </div>
@@ -843,7 +843,7 @@ function LineupPanel({
                   <div data-person-foot className="flex items-center gap-3">
                     <span className="min-w-0 flex-1">
                       <b className="type-caption block truncate text-[20px]">{on ? `Starting ${first(c!.name)}` : `Start ${first(c!.name)}`}</b>
-                      <span className="block truncate text-[13px] text-muted-foreground">{g.name} · Ep {l.episode}</span>
+                      <span className="block truncate text-detail text-muted-foreground">{g.name} · Ep {l.episode}</span>
                     </span>
                     <button type="button" data-person-start onClick={() => (toggle(c!.id), setOpenedName(null))} className="nd-press type-caption h-12 flex-none rounded-[4px] bg-chyron px-5 text-[20px] text-chyron-foreground">
                       {on ? "Bench" : "Start"}
@@ -880,10 +880,10 @@ function LineupPanel({
     return (
       <>
         {statLead && <LineupSwitch view={view} onView={setView} />}
-        {l.carried && sameSet(starters, l.starters) && <p className={`text-[13px] text-muted-foreground ${statLead ? "mt-3" : ""}`}>Last week&rsquo;s lineup carries over unless you change it.</p>}
+        {l.carried && sameSet(starters, l.starters) && <p className={`text-detail text-muted-foreground ${statLead ? "mt-3" : ""}`}>Last week&rsquo;s lineup carries over unless you change it.</p>}
         {/* BACKLOG 469 (h): filled from the draft and untouched, said once, as the carried lineup is (its head wrapped on a phone). */}
         {l.fromDraft && sameSet(starters, l.starters) && (
-          <p data-from-draft className={`text-[13px] text-muted-foreground ${statLead ? "mt-3" : ""}`}>
+          <p data-from-draft className={`text-detail text-muted-foreground ${statLead ? "mt-3" : ""}`}>
             Set from your draft: your top picks for each spot. Change anyone.
           </p>
         )}
@@ -894,7 +894,7 @@ function LineupPanel({
   return (
     <>
       {statLead && <LineupSwitch view={view} onView={setView} />}
-      <p className={`mb-2.5 text-[13px] text-muted-foreground ${statLead ? "mt-3" : ""}`}>
+      <p className={`mb-2.5 text-detail text-muted-foreground ${statLead ? "mt-3" : ""}`}>
         Start {l.slots} of your {stillIn}{ls ? `: ${ls.summary}` : ""}. Tap to start or bench.
         {l.carried && sameSet(starters, l.starters) ? " Your last lineup carries over unless you change it." : ""}
       </p>
@@ -917,11 +917,11 @@ function LineupPanel({
               >
                 {c.left ? (pickup ? "Out · replace" : "Out") : on && pieces && cap && pieces.captain === c.id ? `Captain ×${cap.times}` : on ? (slotOf(c.id) ?? "Starting") : "Bench"}
               </span>
-              <b className="type-caption text-[15px]">
+              <b className="type-caption text-row">
                 {castName(c, g)}
                 {c.number ? <span className="ml-1 opacity-75">#{c.number}</span> : null}
               </b>
-              <small className={`text-[11px] ${c.left ? "text-chyron-line" : "opacity-85"}`}>
+              <small className={`text-badge ${c.left ? "text-chyron-line" : "opacity-85"}`}>
                 {c.left ? (pickup ? "Tap to replace" : c.out ? `Out · Ep ${c.out}` : "Out") : stuck.has(c.id) ? "Locked · game on" : c.projected != null && !c.points ? `${Math.round(c.projected * 10) / 10} proj` : `${c.points ?? 0} pts`}
               </small>
             </>
@@ -946,8 +946,8 @@ function LineupPanel({
             className="flex aspect-[3/4] flex-col items-center justify-center gap-1 rounded-[3px] text-center text-muted-foreground outline-2 -outline-offset-2 outline-dashed outline-input"
           >
             <Plus className="size-[22px]" aria-hidden />
-            <b className="type-caption text-[15px] text-foreground">{open?.[i] ? `Open · ${open[i]}` : (g.twists?.slots ?? []).length ? "Empty" : "Open slot"}</b>
-            <small className="block text-[11px]">{open?.[i] ? `Start a ${open[i]}` : "Start someone"}</small>
+            <b className="type-caption text-row text-foreground">{open?.[i] ? `Open · ${open[i]}` : (g.twists?.slots ?? []).length ? "Empty" : "Open slot"}</b>
+            <small className="block text-badge">{open?.[i] ? `Start a ${open[i]}` : "Start someone"}</small>
           </div>
         ))}
       </div>
@@ -1011,14 +1011,14 @@ function SportLineup({ g, roster, starters, onStarters, stuck, ls, games }: { g:
         onClick={() => (locked ? toast.quiet(g.lineup?.honour ? `${castName(c, g)}'s game was more than ${honourWords(g.lineup.honour)} ago: he stays where he is` : `${castName(c, g)}'s game has kicked off: he stays where he is`) : setOpen(on ? null : k))}
         className={`nd-press grid min-h-12 w-full grid-cols-[40px_36px_minmax(0,1fr)_auto] items-center gap-x-2.5 border-t border-border py-1 text-left ${on ? "-mx-2 w-[calc(100%+16px)] rounded-[6px] bg-secondary px-2" : ""}`}
       >
-        <span className={`type-caption grid h-6 place-items-center rounded-[3px] text-[13px] tracking-[0.04em] ${slot === "BN" ? "text-muted-foreground" : "bg-secondary text-foreground"}`}>{slot}</span>
-        {c ? <Face src={c.photo} name={c.name} className={`size-9 rounded-[3px] text-[13px] ${l?.bye ? "opacity-60" : ""}`} /> : <span aria-hidden className="size-9 rounded-[3px] bg-secondary" />}
+        <span className={`type-caption grid h-6 place-items-center rounded-[3px] text-detail tracking-[0.04em] ${slot === "BN" ? "text-muted-foreground" : "bg-secondary text-foreground"}`}>{slot}</span>
+        {c ? <Face src={c.photo} name={c.name} className={`size-9 rounded-[3px] text-detail ${l?.bye ? "opacity-60" : ""}`} /> : <span aria-hidden className="size-9 rounded-[3px] bg-secondary" />}
         <span className="min-w-0">
-          <b className={`block truncate text-[15px] leading-tight ${empty ? "font-semibold text-muted-foreground" : "font-semibold"}`}>
+          <b className={`block truncate text-row leading-tight ${empty ? "font-semibold text-muted-foreground" : "font-semibold"}`}>
             {c ? shortName(c.name) : "Empty"}
             {c?.number ? <span className="type-num ml-1.5 font-normal text-muted-foreground">#{c.number}</span> : null}
           </b>
-          <small className="block truncate text-[13px] leading-tight text-muted-foreground">
+          <small className="block truncate text-detail leading-tight text-muted-foreground">
             {c ? (
               <>
                 {l!.who}
@@ -1034,7 +1034,7 @@ function SportLineup({ g, roster, starters, onStarters, stuck, ls, games }: { g:
         {c && c.projected != null ? (
           <span className="flex flex-col items-end leading-none" data-slot-proj={c.projected}>
             <span className="type-num text-[17px] text-foreground/90">{String(Math.round(c.projected * 10) / 10)}</span>
-            <small className="mt-0.5 text-[11px] text-muted-foreground">proj</small>
+            <small className="mt-0.5 text-badge text-muted-foreground">proj</small>
           </span>
         ) : (
           <span className="type-num text-[17px] text-foreground/90">{pts === null || !c ? "" : String(Math.round(pts * 10) / 10)}</span>
@@ -1046,7 +1046,7 @@ function SportLineup({ g, roster, starters, onStarters, stuck, ls, games }: { g:
   const Options = ({ title, items, back, onPick }: { title: string; items: { id: string | null; key: string; slot: string; verb: string; label?: string; of?: string }[]; back?: { label: string; onPick: () => void }; onPick: (id: string | null) => void }) => (
     <div data-swap-list className="-mx-2 mb-2 rounded-b-[6px] bg-secondary/55 px-2 pb-1.5 pt-1">
       <p className="px-0.5 pb-1 pt-0.5 type-label text-muted-foreground">{title}</p>
-      {items.length === 0 && <p className="pb-2 pl-0.5 text-[14px] text-muted-foreground">Nobody on your bench plays it.</p>}
+      {items.length === 0 && <p className="pb-2 pl-0.5 text-body-small text-muted-foreground">Nobody on your bench plays it.</p>}
       {items.map((x) => {
         const c = x.id ? face(x.id) : null;
         const l = x.id ? line(x.id, x.of ?? x.slot) : null;
@@ -1063,12 +1063,12 @@ function SportLineup({ g, roster, starters, onStarters, stuck, ls, games }: { g:
             </span>
             <span className="flex items-center gap-2.5">
               {c && (c.projected != null ? (
-                <span className="type-num text-[15px] text-foreground/90" data-swap-proj={c.projected}>
+                <span className="type-num text-row text-foreground/90" data-swap-proj={c.projected}>
                   {String(Math.round(c.projected * 10) / 10)}
-                  <small className="ml-0.5 text-[11px] font-normal text-muted-foreground">proj</small>
+                  <small className="ml-0.5 text-badge font-normal text-muted-foreground">proj</small>
                 </span>
               ) : (
-                <span className="type-num text-[15px] text-foreground/90">{c.points === null ? "" : String(Math.round(c.points * 10) / 10)}</span>
+                <span className="type-num text-row text-foreground/90">{c.points === null ? "" : String(Math.round(c.points * 10) / 10)}</span>
               ))}
               <span className="inline-flex items-center gap-1 text-[13.5px] font-bold">
                 <ArrowLeftRight className="size-3.5" aria-hidden />
@@ -1079,7 +1079,7 @@ function SportLineup({ g, roster, starters, onStarters, stuck, ls, games }: { g:
         );
       })}
       {back && (
-        <button type="button" data-swap-to="" onClick={back.onPick} className="nd-press flex min-h-11 w-full items-center border-t border-border/70 pl-[50px] text-left text-[14px] font-semibold text-muted-foreground">
+        <button type="button" data-swap-to="" onClick={back.onPick} className="nd-press flex min-h-11 w-full items-center border-t border-border/70 pl-[50px] text-left text-body-small font-semibold text-muted-foreground">
           {back.label}
         </button>
       )}
@@ -1149,7 +1149,7 @@ function BackupRows({ g, order, onOrder }: { g: GameView; order: string[]; onOrd
   return (
     <div data-backups className="mt-4">
       <p className="type-label text-muted-foreground">If someone&rsquo;s gone</p>
-      <p className="mb-1.5 mt-0.5 text-[13px] leading-snug text-muted-foreground">The first here who&rsquo;s still in takes their spot. Tap to make someone first.</p>
+      <p className="mb-1.5 mt-0.5 text-detail leading-snug text-muted-foreground">The first here who&rsquo;s still in takes their spot. Tap to make someone first.</p>
       {order.map((id, i) => {
         const c = faceIn(g, id);
         if (!c) return null;
@@ -1162,8 +1162,8 @@ function BackupRows({ g, order, onOrder }: { g: GameView; order: string[]; onOrd
             onClick={() => i > 0 && onOrder([id, ...order.filter((x) => x !== id)])}
             className="nd-press grid w-full grid-cols-[40px_minmax(0,1fr)_auto] items-center gap-x-2.5 border-t border-border py-2 text-left"
           >
-            <Face src={c.photo} name={c.name} className="size-10 rounded-[8px] text-[15px]" />
-            <b className="block truncate text-[15px]">{c.name}</b>
+            <Face src={c.photo} name={c.name} className="size-10 rounded-[8px] text-row" />
+            <b className="block truncate text-row">{c.name}</b>
             <span className={`rounded-full px-2.5 py-1 text-[12.5px] font-bold ${i === 0 ? "bg-secondary text-foreground" : "text-muted-foreground"}`}>{ord[i] ?? `${i + 1}th`} backup</span>
           </button>
         );
@@ -1191,7 +1191,7 @@ function PickBackupRows({ g, pick, order, onOrder }: { g: GameView; pick: string
   return (
     <div data-pick-backups className="mt-4">
       <p className="type-label text-muted-foreground">If {castName(faceIn(g, pick), g) || "they"}&rsquo;s gone</p>
-      <p className="mb-1.5 mt-0.5 text-[13px] leading-snug text-muted-foreground">The first here who&rsquo;s still in stands instead. Tap to make someone first.</p>
+      <p className="mb-1.5 mt-0.5 text-detail leading-snug text-muted-foreground">The first here who&rsquo;s still in stands instead. Tap to make someone first.</p>
       {shown.map((id, i) => {
         const c = faceIn(g, id);
         if (!c) return null;
@@ -1204,13 +1204,13 @@ function PickBackupRows({ g, pick, order, onOrder }: { g: GameView; pick: string
             onClick={() => i > 0 && onOrder([id, ...order.filter((x) => x !== id)])}
             className="nd-press grid w-full grid-cols-[40px_minmax(0,1fr)_auto] items-center gap-x-2.5 border-t border-border py-2 text-left"
           >
-            <Face src={c.photo} name={c.name} className="size-10 rounded-[8px] text-[15px]" />
-            <b className="block truncate text-[15px]">{c.name}</b>
+            <Face src={c.photo} name={c.name} className="size-10 rounded-[8px] text-row" />
+            <b className="block truncate text-row">{c.name}</b>
             <span className={`rounded-full px-2.5 py-1 text-[12.5px] font-bold ${i === 0 ? "bg-secondary text-foreground" : "text-muted-foreground"}`}>{ord[i]} backup</span>
           </button>
         );
       })}
-      {order.length > 3 && <p className="mt-1.5 text-[13px] text-muted-foreground">Then the other {order.length - 3}, in this order.</p>}
+      {order.length > 3 && <p className="mt-1.5 text-detail text-muted-foreground">Then the other {order.length - 3}, in this order.</p>}
     </div>
   );
 }
@@ -1345,7 +1345,7 @@ function LineupRows({ g, starters, onStarters, toggle, stuck, filled, slotOf, se
             onClick={() => toggle(c.id)}
             className={`nd-press grid grid-cols-[44px_minmax(0,1fr)_auto_28px] items-center gap-x-2.5 border-t border-border py-2 text-left ${c.left ? "opacity-45" : ""} ${on ? "-mx-2 w-[calc(100%+16px)] rounded-[6px] bg-foreground/[0.07] px-2" : "w-full"}`}
           >
-            <Face src={c.photo} name={c.name} className={`size-11 rounded-[8px] text-[16px] ${c.left ? "grayscale" : ""}`} />
+            <Face src={c.photo} name={c.name} className={`size-11 rounded-[8px] text-body ${c.left ? "grayscale" : ""}`} />
             <span className="min-w-0">
               <b className="block truncate text-[15.5px]">{c.name}</b>
               <small className="text-[12.5px] text-muted-foreground">
@@ -1387,9 +1387,9 @@ function CaptainRow({ g, starters, times, captain, onCaptain }: { g: GameView; s
     <div data-captain-row className="mt-3.5 border-t border-border pt-3">
       <div className="flex items-baseline justify-between gap-2">
         <p className="type-label text-muted-foreground">Captain ×{times}</p>
-        <small className="text-[13px] text-muted-foreground">{captain ? `${castName(faceIn(g, captain), g)} scores ${times === 2 ? "double" : `×${times}`}` : starters.length ? "No captain: pick one of your starters" : "Start someone first"}</small>
+        <small className="text-detail text-muted-foreground">{captain ? `${castName(faceIn(g, captain), g)} scores ${times === 2 ? "double" : `×${times}`}` : starters.length ? "No captain: pick one of your starters" : "Start someone first"}</small>
       </div>
-      {captain && <p className="mt-1 text-[13px] text-muted-foreground">Carries to the next one unless you change it or bench them.</p>}
+      {captain && <p className="mt-1 text-detail text-muted-foreground">Carries to the next one unless you change it or bench them.</p>}
       <div className="-mx-4 mt-2 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]" role="radiogroup" aria-label="Captain">
         {starters.map((id) => {
           const c = faceIn(g, id);
@@ -1405,7 +1405,7 @@ function CaptainRow({ g, starters, times, captain, onCaptain }: { g: GameView; s
               className={`nd-press flex min-h-11 flex-none items-center gap-2 rounded-[3px] px-3 text-left ${on ? "bg-foreground text-background" : "bg-background text-foreground outline-1 -outline-offset-1 outline-border"}`}
             >
               {on && <Check className="size-4" strokeWidth={3} aria-hidden />}
-              <b className="type-caption text-[15px]">{first(c?.name ?? "")}</b>
+              <b className="type-caption text-row">{first(c?.name ?? "")}</b>
               <small className={`text-[12px] ${on ? "text-background/70" : "text-muted-foreground"}`}>{c?.points ?? 0} pts</small>
             </button>
           );
@@ -1439,10 +1439,10 @@ function SlotRow({ g, slot, picked, pending, onPick }: { g: GameView; slot: NonN
             : "Empty";
   const head = (
     <>
-      <span className={`type-caption flex-none rounded-[2px] px-1.5 py-0.5 text-[11px] tracking-[0.06em] ${slot.status === "held" || slot.status === "waiting" || chosen ? "bg-good text-good-foreground" : "bg-quiet-tag text-quiet-tag-foreground"}`}>Group slot{many ? ` ${slot.slot + 1}` : ""}</span>
+      <span className={`type-caption flex-none rounded-[2px] px-1.5 py-0.5 text-badge tracking-[0.06em] ${slot.status === "held" || slot.status === "waiting" || chosen ? "bg-good text-good-foreground" : "bg-quiet-tag text-quiet-tag-foreground"}`}>Group slot{many ? ` ${slot.slot + 1}` : ""}</span>
       <span className="min-w-0 flex-1">
-        <b className="type-caption block truncate text-[16px]">{name ?? (canPick ? "Pick a group" : "Nothing in it")}</b>
-        <small className="block text-[13px] leading-snug text-muted-foreground">{state}</small>
+        <b className="type-caption block truncate text-body">{name ?? (canPick ? "Pick a group" : "Nothing in it")}</b>
+        <small className="block text-detail leading-snug text-muted-foreground">{state}</small>
       </span>
       <span className="flex flex-none -space-x-1.5">
         {people.slice(0, 3).map((id) => {
@@ -1505,10 +1505,10 @@ export function GroupRows({ g, picked, taken, onPick, busy }: { g: GameView; pic
                   })}
                 </span>
                 <span className="min-w-0 flex-1">
-                  <b className="block truncate text-[15px] font-semibold">{groupShort(x.name)}</b>
-                  <small className="block text-[13px] text-muted-foreground">{held.length ? `Held by ${held.join(", ")}` : taken.has(x.id) ? "In your other slot" : `${x.size} still in · ${groupPoints(g, x.members ?? [])} so far between them`}</small>
+                  <b className="block truncate text-row font-semibold">{groupShort(x.name)}</b>
+                  <small className="block text-detail text-muted-foreground">{held.length ? `Held by ${held.join(", ")}` : taken.has(x.id) ? "In your other slot" : `${x.size} still in · ${groupPoints(g, x.members ?? [])} so far between them`}</small>
                 </span>
-                {busy === x.id ? <small className="flex-none text-[13px] text-muted-foreground">Saving…</small> : picked === x.id && <Check className="size-4 flex-none" strokeWidth={3} aria-hidden />}
+                {busy === x.id ? <small className="flex-none text-detail text-muted-foreground">Saving…</small> : picked === x.id && <Check className="size-4 flex-none" strokeWidth={3} aria-hidden />}
               </button>
             );
           })}
@@ -1522,8 +1522,8 @@ function ReplaceRow({ pickup, seasonId }: { pickup: Move; seasonId: string }) {
     <NavLink href={paths.showPage(seasonId, "waivers")} className="nd-press mt-2 flex min-h-[60px] w-full items-center gap-3 border-t border-border py-2 text-left">
       <IconBox icon={ArrowLeftRight} />
       <span className="min-w-0 flex-1">
-        <b className="block text-[15px] font-semibold">{pickup.text}</b>
-        <small className="block text-[13px] text-muted-foreground">Waivers{pickup.deadline ? ` · due ${lockTime(Date.parse(pickup.deadline))}` : ""}</small>
+        <b className="block text-row font-semibold">{pickup.text}</b>
+        <small className="block text-detail text-muted-foreground">Waivers{pickup.deadline ? ` · due ${lockTime(Date.parse(pickup.deadline))}` : ""}</small>
       </span>
       <ChevronRight className="size-5 text-muted-foreground" aria-hidden />
     </NavLink>
@@ -1559,7 +1559,7 @@ function PoolPanel({ g, chosen, onPick, pieces, seasonId, couchId, league = null
   return (
     <>
       {parts && (
-        <p data-pool-parts className="mb-2 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[13px] text-muted-foreground">
+        <p data-pool-parts className="mb-2 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-detail text-muted-foreground">
           {parts}
         </p>
       )}
@@ -1575,7 +1575,7 @@ function PoolPanel({ g, chosen, onPick, pieces, seasonId, couchId, league = null
         />
       )}
       {/* On the league page its panel says the rule in a line (league-page.tsx PickEntry); the finale's Who wins? is said here either way. */}
-      {(where === "sheet" || p.finale) && <p className="mb-2.5 text-[13px] text-muted-foreground">
+      {(where === "sheet" || p.finale) && <p className="mb-2.5 text-detail text-muted-foreground">
         {p.each > 1 ? (
           <>
             Pick {p.each} for Episode {p.episode} · {chosen.length} of {p.each} chosen.
@@ -1641,13 +1641,13 @@ function PoolPanel({ g, chosen, onPick, pieces, seasonId, couchId, league = null
             >
               <Face src={c.photo} name={c.name} className="aspect-[4/4.2] w-full text-[28px]" />
               {on && (
-                <span className="type-num absolute right-1 top-1 grid size-6 place-items-center rounded-full bg-good text-[14px] text-good-foreground">
+                <span className="type-num absolute right-1 top-1 grid size-6 place-items-center rounded-full bg-good text-body-small text-good-foreground">
                   {two ? (isSecond ? "2" : "1") : <Check className="size-3.5" strokeWidth={3} aria-hidden />}
                 </span>
               )}
               <span className="block px-1.5 pb-1.5 pt-1">
-                <b className="type-caption block truncate text-[14px]">{castName(c, g)}</b>
-                <small className="block truncate text-[11px] text-plate-muted">{no ? (no.reason === "backToBack" ? `Picked Ep ${no.episode}` : `Used Ep ${no.episode}`) : (c.tribe?.name ?? "Still in")}</small>
+                <b className="type-caption block truncate text-body-small">{castName(c, g)}</b>
+                <small className="block truncate text-badge text-plate-muted">{no ? (no.reason === "backToBack" ? `Picked Ep ${no.episode}` : `Used Ep ${no.episode}`) : (c.tribe?.name ?? "Still in")}</small>
               </span>
             </button>
           );
@@ -1756,8 +1756,8 @@ function PickPlaces({ g, first: one, second, place, onPlace, onClear, always }: 
           <span aria-hidden className="pointer-events-none size-11 flex-none rounded-[3px] outline-2 -outline-offset-2 outline-dashed outline-input" />
         )}
         <span className="pointer-events-none min-w-0 flex-1">
-          <small className="type-caption block text-[11px] tracking-[0.06em] text-muted-foreground">{label}</small>
-          <b className={`block truncate text-[14px] ${c ? "font-semibold" : "font-normal text-muted-foreground"}`}>{c ? castName(c, g) : empty}</b>
+          <small className="type-caption block text-badge tracking-[0.06em] text-muted-foreground">{label}</small>
+          <b className={`block truncate text-body-small ${c ? "font-semibold" : "font-normal text-muted-foreground"}`}>{c ? castName(c, g) : empty}</b>
         </span>
         {key === "second" && second && (
           <button type="button" data-pick-clear onClick={onClear} aria-label="Take the second pick out" className="relative z-[1] -my-2 -mr-2 grid size-11 flex-none place-items-center text-muted-foreground">
@@ -1773,7 +1773,7 @@ function PickPlaces({ g, first: one, second, place, onPlace, onClear, always }: 
         {box("first", one, "Your pick", "Tap someone")}
         {box("second", second, "Second pick", "Tap here to add")}
       </div>
-      <p className="mt-1.5 text-[13px] leading-snug text-muted-foreground">
+      <p className="mt-1.5 text-detail leading-snug text-muted-foreground">
         {place === "second" ? "Tap someone for your second pick. " : "Tap Second pick to add one. "}
         {always ? "It counts every night" : "It counts only on a night two or more go home"}: if they go home then, your streak ends as with a wrong pick, and either way they&rsquo;re used.
       </p>
@@ -1793,8 +1793,8 @@ function PredictPanel({ play, guesses, onGuess }: { play: GameView[]; guesses: R
             const key = guessKey(g, q.betId);
             return (
               <div key={q.betId} className="mb-4 block">
-                <b className="block text-[15px]">{q.label}</b>
-                <small className="mb-2 block text-[13px] text-muted-foreground">
+                <b className="block text-row">{q.label}</b>
+                <small className="mb-2 block text-detail text-muted-foreground">
                   {q.points} {q.points === 1 ? "point" : "points"} · Episode {q.episode}
                   {q.answers === 1 && !q.guess ? " · one more answer and it pays" : ""}
                 </small>
@@ -1802,7 +1802,7 @@ function PredictPanel({ play, guesses, onGuess }: { play: GameView[]; guesses: R
                   // A person or a yes or no (step 12 part 2): one tap, a tap again takes it back. An old guess in words stays a chip.
                   <span className="flex flex-wrap gap-2" role="group" aria-label={q.label}>
                     {[...q.options, ...(guesses[key] && !q.options.includes(guesses[key]) ? [guesses[key]] : [])].map((o) => (
-                      <Chip key={o} on={guesses[key] === o} data-guess-chip={o} data-guess={q.betId} onClick={() => onGuess(key, guesses[key] === o ? "" : o)} className="h-10 px-3.5 text-[15px]">
+                      <Chip key={o} on={guesses[key] === o} data-guess-chip={o} data-guess={q.betId} onClick={() => onGuess(key, guesses[key] === o ? "" : o)} className="h-10 px-3.5 text-row">
                         {q.options!.length > 2 ? first(o) : o}
                       </Chip>
                     ))}
@@ -1832,15 +1832,15 @@ function OutlastPanel({ g, pickup, seasonId }: { g: GameView; pickup: Move | und
   if (!team.length) return <Note>Your team shows here once the draft&rsquo;s done.</Note>;
   return (
     <>
-      <p className="mb-2.5 text-[13px] text-muted-foreground">
+      <p className="mb-2.5 text-detail text-muted-foreground">
         {pickup ? `No lineup in ${g.name || g.gameName}, but one of yours is out: pick who comes in.` : `Nothing to set in ${g.name || g.gameName}. Your ${team.length} just have to last.`}
       </p>
       {team.map((c) => (
         <div key={c.id} className={`flex min-h-14 items-center gap-3 border-t border-border py-1.5 ${c.knocked ? "opacity-(--nd-dim)" : ""}`}>
           <Face src={c.photo} name={c.name} out={c.knocked} className="size-10 rounded-[3px]" />
           <span className="min-w-0 flex-1">
-            <b className="block text-[15px] font-semibold">{c.name}</b>
-            <small className={`block text-[13px] ${c.knocked ? "text-foreground/85" : "text-muted-foreground"}`}>
+            <b className="block text-row font-semibold">{c.name}</b>
+            <small className={`block text-detail ${c.knocked ? "text-foreground/85" : "text-muted-foreground"}`}>
               {c.left ? `Out${c.out ? ` · Episode ${c.out}` : ""}${c.place ? ` · finished ${ordinal(c.place)}` : ""}` : "Still in"}
             </small>
           </span>

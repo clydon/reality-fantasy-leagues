@@ -119,7 +119,7 @@ export function ScoringScreen({ seasonId }: { seasonId: string }) {
         <div aria-busy className="mx-4 mt-6 h-72 animate-pulse rounded-[4px] bg-card" />
       ) : (
         <div className={`px-4 pt-5 ${n ? "pb-40" : "pb-12"}`} data-scoring={page.editable ? "edit" : "read"}>
-          <p className="text-[14px] leading-snug text-muted-foreground" data-scoring-line>
+          <p className="text-body-small leading-snug text-muted-foreground" data-scoring-line>
             {page.editable ? `What each moment is worth. A change counts for every ${show.words.episode.toLowerCase()} at once, the ones already in too.` : page.why}
           </p>
           {page.editable && page.again.length > 0 ? (
@@ -129,18 +129,18 @@ export function ScoringScreen({ seasonId }: { seasonId: string }) {
               className="mt-4 flex min-h-12 items-center gap-3 rounded-[4px] bg-card px-3 py-2.5 outline-1 -outline-offset-1 outline-border"
             >
               <RotateCw className="size-[18px] flex-none" aria-hidden />
-              <span className="min-w-0 flex-1 text-[14px] leading-snug">
+              <span className="min-w-0 flex-1 text-body-small leading-snug">
                 <b className="block">{`Looking up ${episodesLabel(page.again, w.episode, w.episodes)} again`}</b>
-                <small className="block text-[13px] text-muted-foreground">{`How far it's got is on the ${w.episodes} tab. We'll tell you as each one comes in.`}</small>
+                <small className="block text-detail text-muted-foreground">{`How far it's got is on the ${w.episodes} tab. We'll tell you as each one comes in.`}</small>
               </span>
               <ChevronRight className="size-4 flex-none text-muted-foreground" aria-hidden />
             </NavLink>
           ) : null}
           {page.editable && page.behind.length > 0 ? (
             <div data-scoring-again="behind" className="mt-4 flex flex-col gap-2 rounded-[4px] bg-card p-3 outline-1 -outline-offset-1 outline-border">
-              <span className="text-[14px] leading-snug">
+              <span className="text-body-small leading-snug">
                 <b className="block">{`${episodesLabel(page.behind, w.episode, w.episodes)} ${page.behind.length === 1 ? "has" : "have"} no answer to a new question yet`}</b>
-                <small className="block text-[13px] text-muted-foreground">{"They were looked up before it was added. Until they're asked again, it scores nothing in them."}</small>
+                <small className="block text-detail text-muted-foreground">{"They were looked up before it was added. Until they're asked again, it scores nothing in them."}</small>
               </span>
               <Btn wide data-scoring-again-open onClick={() => setAgain(true)}>
                 Look them up again
@@ -149,7 +149,7 @@ export function ScoringScreen({ seasonId }: { seasonId: string }) {
           ) : null}
           {page.groups.map((g) => (
             <section key={g.id} className="mt-6" data-scoring-group={g.id}>
-              <h2 className="type-caption border-b border-border pb-1.5 text-[14px] tracking-[0.04em] text-muted-foreground">{g.label}</h2>
+              <h2 className="type-caption border-b border-border pb-1.5 text-body-small tracking-[0.04em] text-muted-foreground">{g.label}</h2>
               {g.moments.map((m) => {
                 const v = draft[m.id] ?? worthOf(m);
                 const from = m.custom ? (m.uses ? `From: ${page.questions.find((q) => q.key === m.uses)?.words ?? "an answer research gets"}` : "Its own question") : undefined;
@@ -173,8 +173,8 @@ export function ScoringScreen({ seasonId }: { seasonId: string }) {
                 ) : (
                   <div key={m.id} data-scoring-moment={m.id} className="flex min-h-[48px] items-center justify-between gap-3 border-b border-border py-1.5">
                     <span className="min-w-0">
-                      <span className="block text-[15px] font-semibold">{m.label}</span>
-                      {(from || m.shared != null) && <small className="block text-[13px] text-muted-foreground">{[from, sharedLine(worthOf(m))].filter(Boolean).join(" · ")}</small>}
+                      <span className="block text-row font-semibold">{m.label}</span>
+                      {(from || m.shared != null) && <small className="block text-detail text-muted-foreground">{[from, sharedLine(worthOf(m))].filter(Boolean).join(" · ")}</small>}
                     </span>
                     <b className={`type-num flex-none text-[22px] ${m.points < 0 ? "text-muted-foreground" : ""}`}>{pts(m.points)}</b>
                   </div>
@@ -192,8 +192,8 @@ export function ScoringScreen({ seasonId }: { seasonId: string }) {
       )}
       {n > 0 && (
         <div data-scoring-bar className="nd-fixed-x fixed bottom-0 z-30 border-t border-border bg-background/96 px-4 pb-[calc(env(safe-area-inset-bottom,0px)+12px)] pt-3 backdrop-blur-md">
-          <b className="block text-[15px]">{`${n} ${n === 1 ? "moment" : "moments"} changed`}</b>
-          <small className="block text-[13px] text-muted-foreground">{`Every ${show.words.episode.toLowerCase()} is counted again, straight away.`}</small>
+          <b className="block text-row">{`${n} ${n === 1 ? "moment" : "moments"} changed`}</b>
+          <small className="block text-detail text-muted-foreground">{`Every ${show.words.episode.toLowerCase()} is counted again, straight away.`}</small>
           <div className="mt-2 flex gap-2">
             <Btn className="h-12 w-[34%]" onClick={() => setDraft({})}>
               Cancel
@@ -221,7 +221,7 @@ export function ScoringLink({ seasonId, variant }: { seasonId: string; variant: 
       Change the scoring
     </BtnLink>
   ) : (
-    <NavLink href={href} data-scoring-link className="mt-3 flex min-h-11 items-center gap-1 text-[14px] font-semibold text-muted-foreground underline underline-offset-2">
+    <NavLink href={href} data-scoring-link className="mt-3 flex min-h-11 items-center gap-1 text-body-small font-semibold text-muted-foreground underline underline-offset-2">
       Change the scoring
       <ChevronRight className="size-4" aria-hidden />
     </NavLink>
@@ -260,7 +260,7 @@ function AgainSheet({ seasonId, page, words: w, onClose }: { seasonId: string; p
           <span>{busy === "full" ? "Asking…" : "Everything again"}</span>
           <small className="text-[12.5px] font-normal text-muted-foreground">{`2 to 4 minutes each. Each ${w.episode.toLowerCase()} is filled in again, keeping what it had.`}</small>
         </Btn>
-        <button type="button" data-scoring-again-later onClick={onClose} className="min-h-11 text-[14px] font-semibold text-muted-foreground underline underline-offset-2">
+        <button type="button" data-scoring-again-later onClick={onClose} className="min-h-11 text-body-small font-semibold text-muted-foreground underline underline-offset-2">
           Not now
         </button>
       </div>
@@ -306,7 +306,7 @@ function AddSheet({
     <Sheet open onOpenChange={(o) => !o && onClose()} title="Add a moment" subtitle="Something the recaps would say">
       <div data-scoring-add-sheet className="flex flex-col gap-4">
         <label className="flex flex-col gap-1.5">
-          <span className="type-caption text-[13px] tracking-[0.04em] text-muted-foreground">What happens?</span>
+          <span className="type-caption text-detail tracking-[0.04em] text-muted-foreground">What happens?</span>
           <input
             data-scoring-label
             value={label}
@@ -316,7 +316,7 @@ function AddSheet({
           />
         </label>
         <div>
-          <p className="type-caption mb-1.5 text-[13px] tracking-[0.04em] text-muted-foreground">Counted</p>
+          <p className="type-caption mb-1.5 text-detail tracking-[0.04em] text-muted-foreground">Counted</p>
           <div className="grid grid-cols-3 gap-2">
             {COUNTED.map(([k, l]) => (
               <button
@@ -328,7 +328,7 @@ function AddSheet({
                   setCounted(k);
                   setUses(null);
                 }}
-                className={`nd-press min-h-12 rounded-[3px] px-2 text-[14px] font-semibold ${counted === k ? "bg-foreground text-background" : "bg-background"}`}
+                className={`nd-press min-h-12 rounded-[3px] px-2 text-body-small font-semibold ${counted === k ? "bg-foreground text-background" : "bg-background"}`}
               >
                 {l}
               </button>
@@ -336,7 +336,7 @@ function AddSheet({
           </div>
         </div>
         <div>
-          <p className="type-caption mb-1.5 text-[13px] tracking-[0.04em] text-muted-foreground">Scored from</p>
+          <p className="type-caption mb-1.5 text-detail tracking-[0.04em] text-muted-foreground">Scored from</p>
           <div className="grid grid-cols-2 gap-2">
             {(
               [
@@ -351,7 +351,7 @@ function AddSheet({
                 aria-pressed={from === k}
                 disabled={k === "asked" && !fits.length}
                 onClick={() => setFrom(k)}
-                className={`nd-press min-h-12 rounded-[3px] px-2 text-[14px] font-semibold disabled:opacity-40 ${from === k ? "bg-foreground text-background" : "bg-background"}`}
+                className={`nd-press min-h-12 rounded-[3px] px-2 text-body-small font-semibold disabled:opacity-40 ${from === k ? "bg-foreground text-background" : "bg-background"}`}
               >
                 {l}
               </button>
@@ -367,14 +367,14 @@ function AddSheet({
                   aria-checked={uses === q.key}
                   data-scoring-question={q.key}
                   onClick={() => setUses(q.key)}
-                  className={`min-h-12 border-b border-border px-3 py-2 text-left text-[14px] last:border-b-0 ${uses === q.key ? "bg-foreground font-semibold text-background" : ""}`}
+                  className={`min-h-12 border-b border-border px-3 py-2 text-left text-body-small last:border-b-0 ${uses === q.key ? "bg-foreground font-semibold text-background" : ""}`}
                 >
                   {q.words}
                 </button>
               ))}
             </div>
           ) : null}
-          <small className="mt-2 block text-[13px] leading-snug text-muted-foreground">
+          <small className="mt-2 block text-detail leading-snug text-muted-foreground">
             {from === "asked"
               ? "Counted from the answers already in, straight away: nothing to look up again."
               : page.researched.length

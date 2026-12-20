@@ -286,7 +286,7 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
       type="button"
       data-week-change
       onClick={() => openMoves("lineup", wg.leagueId)}
-      className="mt-0.5 inline-flex min-h-11 items-center text-[15px] font-semibold underline decoration-border underline-offset-[4px]"
+      className="mt-0.5 inline-flex min-h-11 items-center text-row font-semibold underline decoration-border underline-offset-[4px]"
     >
       {changeWords}
     </button>
@@ -304,12 +304,12 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
           type="button"
           data-week-change
           onClick={() => wmove && "tab" in wmove.go && openMoves(wmove.go.tab, wg.leagueId)}
-          className="mt-0.5 inline-flex min-h-11 items-center text-[15px] font-semibold underline decoration-border underline-offset-[4px]"
+          className="mt-0.5 inline-flex min-h-11 items-center text-row font-semibold underline decoration-border underline-offset-[4px]"
         >
           {changeWords}
         </button>,
         wg.lineup && wg.twists?.captain ? (
-          <p data-page-captain className="mt-0.5 text-[13px] text-muted-foreground">
+          <p data-page-captain className="mt-0.5 text-detail text-muted-foreground">
             {wg.twists.captain.castawayId ? `Captain: ${(wg.cast.find((c) => c.id === wg.twists.captain!.castawayId)?.name ?? "").split(" ")[0]} ×${wg.twists.captain.times}` : "No captain yet: name one in your lineup"}
           </p>
         ) : null
@@ -383,7 +383,7 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
         <Btn tone={moveDue ? "optional" : sportLeague ? "must" : "ink"} wide disabled={revealing} onClick={showWeek}>
           {revealing ? (sportLeague ? "Showing…" : "Revealing…") : paced ? (sportLeague ? `Show ${epShort}'s results` : `I've watched ${epShort} · Reveal`) : week.tone === "early" ? `Reveal ${epShort}'s early results` : `Reveal ${epShort}`}
         </Btn>
-        {!(sportLeague && paced) && <p className="mt-1.5 text-[13px] text-muted-foreground">{paced ? "Results for this game, at your own pace." : `One reveal for every game you play on ${show.header?.show.name ?? "this show"}.`}</p>}
+        {!(sportLeague && paced) && <p className="mt-1.5 text-detail text-muted-foreground">{paced ? "Results for this game, at your own pace." : `One reveal for every game you play on ${show.header?.show.name ?? "this show"}.`}</p>}
       </div>
     ) : null;
   // Manage this game (settings Round 3a): the bar's gear, for whoever runs it.
@@ -585,7 +585,7 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
       {m.inPlace === "twist" && twist?.next && <TwistChooser leagueId={g.leagueId} t={twist} words={show.words} />}
       {m.inPlace === "slots" && <SlotPicker g={g} seasonId={seasonId} />}
       {stage && g.you && g.from !== null && g.through >= g.from && (
-        <p className="mx-4 mt-4 text-[15px]" data-game-overall>
+        <p className="mx-4 mt-4 text-row" data-game-overall>
           <b className="font-semibold">Overall:</b> {ordinal(g.you.place)} of {g.players} · {totalWords(g, g.you)} <span className="text-muted-foreground">(both stages&apos; points add up)</span>
         </p>
       )}
@@ -616,18 +616,18 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
       <Label>How it plays</Label>
       {/* The game in a line ("All season · Draft 3, start 2 · Only 2 moments count"): what the title card said, the rules' gist. */}
       {m.title.line && !slateQ && !slatePending && (
-        <p className="mx-4 -mt-1 mb-2.5 text-[15px] font-semibold leading-snug" data-game-short>
+        <p className="mx-4 -mt-1 mb-2.5 text-row font-semibold leading-snug" data-game-short>
           {sportLine(m.title.line, show.header?.sportsLeague ?? null, wg.last != null && wg.from === wg.last)}
         </p>
       )}
       {/* A rule that ends with a colon ("No draft, no team. Answer one question:") leads the rules after it in: a line of its own above
           the list, never a numbered item broken mid-sentence (the redesign map's plainly wrong 9). */}
       {ruleLead(m.rules) && (
-        <p className="mx-4 mb-1.5 text-[15px] leading-[1.45] text-foreground/90" data-game-rules-lead>
+        <p className="mx-4 mb-1.5 text-row leading-[1.45] text-foreground/90" data-game-rules-lead>
           <RuleText text={ruleLead(m.rules)!} league={show.header?.sportsLeague ?? null} />
         </p>
       )}
-      <ol className="mx-4 list-decimal pl-[18px] text-[15px] leading-[1.45] text-foreground/90" data-game-rules>
+      <ol className="mx-4 list-decimal pl-[18px] text-row leading-[1.45] text-foreground/90" data-game-rules>
         {m.rules.slice(ruleLead(m.rules) ? 1 : 0, ruleLead(m.rules) ? 4 : 3).map((r) => (
           <li key={r} className="mb-1.5 pl-1">
             <RuleText text={r} league={show.header?.sportsLeague ?? null} />
@@ -635,7 +635,7 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
         ))}
       </ol>
       {m.rules.length > 3 && (
-        <button type="button" data-door-rules onClick={() => drill.open({ kind: "rules" })} className="mx-4 inline-flex min-h-11 items-center gap-0.5 text-[14px] font-semibold">
+        <button type="button" data-door-rules onClick={() => drill.open({ kind: "rules" })} className="mx-4 inline-flex min-h-11 items-center gap-0.5 text-body-small font-semibold">
           All {m.rules.length} rules
           <ChevronRight className="size-4" aria-hidden />
         </button>
@@ -674,8 +674,8 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
               className="nd-press mt-1 flex min-h-[60px] w-full items-center gap-3 border-t border-border py-2 text-left"
             >
               <span className="min-w-0 flex-1">
-                <b className="block text-[15px] font-semibold">Leave this game</b>
-                <small className="mt-0.5 block text-[13px] text-muted-foreground">Your other games here and the couch stay</small>
+                <b className="block text-row font-semibold">Leave this game</b>
+                <small className="mt-0.5 block text-detail text-muted-foreground">Your other games here and the couch stay</small>
               </span>
             </button>
           )}

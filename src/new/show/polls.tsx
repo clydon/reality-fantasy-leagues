@@ -105,11 +105,11 @@ function VoteSheet({ target, onOpenChange }: { target: Extract<PollTarget, { kin
       ) : p.open ? (
         <div data-poll-sheet={p.id} data-poll-state="open">
           <Options p={p} busy={busy} onVote={(k) => act(() => pollsApi.vote(p.id, p.vote === k ? null : k), p.vote === k ? "Vote taken back" : `Voted · results when it airs, ${closes(p)}`)} />
-          <p data-poll-line className="mt-3 text-[13px] text-muted-foreground">
+          <p data-poll-line className="mt-3 text-detail text-muted-foreground">
             {p.vote ? `Your vote is in · ${votes(p.votes)} so far · the couch's votes show when it airs, ${closes(p)}` : `${votes(p.votes)} so far · nobody sees a vote until it airs`}
           </p>
           {p.yours && (
-            <button type="button" disabled={busy} data-poll-remove onClick={() => act(() => pollsApi.remove(p.id), "Poll taken down").then(() => onOpenChange(false))} className="mt-4 text-[15px] font-semibold text-muted-foreground">
+            <button type="button" disabled={busy} data-poll-remove onClick={() => act(() => pollsApi.remove(p.id), "Poll taken down").then(() => onOpenChange(false))} className="mt-4 text-row font-semibold text-muted-foreground">
               Take it down
             </button>
           )}
@@ -118,7 +118,7 @@ function VoteSheet({ target, onOpenChange }: { target: Extract<PollTarget, { kin
         <Results p={p} />
       ) : (
         <div data-poll-sheet={p.id} data-poll-state="waiting">
-          <p className="mt-2 text-[15px] leading-snug">It closed when Episode {p.episode} started. See how the couch voted once you&apos;ve seen it.</p>
+          <p className="mt-2 text-row leading-snug">It closed when Episode {p.episode} started. See how the couch voted once you&apos;ve seen it.</p>
           <Btn wide className="mt-4" onClick={() => onOpenChange(false)}>
             OK
           </Btn>
@@ -152,7 +152,7 @@ function Options({ p, busy, onVote }: { p: Poll; busy: boolean; onVote: (key: st
                   <Check className="size-3" strokeWidth={3} aria-hidden />
                 </span>
               )}
-              <b className="type-caption mt-1 block truncate text-[14px]">{first(o.label)}</b>
+              <b className="type-caption mt-1 block truncate text-body-small">{first(o.label)}</b>
             </button>
           );
         })}
@@ -171,7 +171,7 @@ function Options({ p, busy, onVote }: { p: Poll; busy: boolean; onVote: (key: st
             disabled={busy}
             data-poll-option={o.key}
             onClick={() => onVote(o.key)}
-            className={`nd-press flex min-h-[56px] items-center gap-3 rounded-[3px] bg-secondary px-4 text-left text-[16px] font-bold ${on ? "outline-2 -outline-offset-2 outline-chyron-line" : ""}`}
+            className={`nd-press flex min-h-[56px] items-center gap-3 rounded-[3px] bg-secondary px-4 text-left text-body font-bold ${on ? "outline-2 -outline-offset-2 outline-chyron-line" : ""}`}
           >
             <span className="min-w-0 flex-1">{o.label}</span>
             {on && <Check className="size-5 flex-none" strokeWidth={3} aria-hidden />}
@@ -203,7 +203,7 @@ function Results({ p }: { p: Poll }) {
               <span aria-hidden className="absolute inset-y-0 left-0 -z-[1] bg-chyron-line/25 transition-[width] duration-700 motion-reduce:transition-none" style={{ width: `${share(r.n)}%` }} />
               {p.cast && <Face src={o?.photo ?? null} name={o?.label} className="size-11 flex-none rounded-[3px] text-lg" />}
               <span className="min-w-0 flex-1">
-                <b className="block truncate text-[16px]">{o?.label ?? r.key}</b>
+                <b className="block truncate text-body">{o?.label ?? r.key}</b>
                 {r.people.length > 0 && (
                   <span className="mt-1 flex gap-1">
                     {r.people.slice(0, 8).map((x) => (
@@ -217,7 +217,7 @@ function Results({ p }: { p: Poll }) {
           );
         })}
       </div>
-      <p data-poll-line className="mt-3 text-[13px] text-muted-foreground">
+      <p data-poll-line className="mt-3 text-detail text-muted-foreground">
         {votes(total)}
         {mine && total ? ` · you're with ${share(mine.n)}% of the couch` : p.vote ? "" : " · you didn't vote"}
       </p>
@@ -264,7 +264,7 @@ function StartSheet({ target, onOpenChange }: { target: Extract<PollTarget, { ki
       ) : (
         <div data-poll-start={start.episode}>
           <label className="mt-1 block">
-            <span className="type-caption text-[13px] tracking-[0.04em] text-muted-foreground">Ask the couch</span>
+            <span className="type-caption text-detail tracking-[0.04em] text-muted-foreground">Ask the couch</span>
             <input
               data-poll-question
               value={question}
@@ -274,14 +274,14 @@ function StartSheet({ target, onOpenChange }: { target: Extract<PollTarget, { ki
               className={`mt-1.5 ${input}`}
             />
           </label>
-          <span className="type-caption mt-4 block text-[13px] tracking-[0.04em] text-muted-foreground">The choices</span>
+          <span className="type-caption mt-4 block text-detail tracking-[0.04em] text-muted-foreground">The choices</span>
           <div className="mt-1.5 flex gap-2">
             {start.cast && (
-              <Chip on={useCast} data-poll-kind="cast" onClick={() => setCast(true)} className="h-11 px-4 text-[15px]">
+              <Chip on={useCast} data-poll-kind="cast" onClick={() => setCast(true)} className="h-11 px-4 text-row">
                 The cast still in
               </Chip>
             )}
-            <Chip on={!useCast} data-poll-kind="own" onClick={() => setCast(false)} className="h-11 px-4 text-[15px]">
+            <Chip on={!useCast} data-poll-kind="own" onClick={() => setCast(false)} className="h-11 px-4 text-row">
               {start.cast ? "Our own" : "Write them"}
             </Chip>
           </div>
@@ -300,14 +300,14 @@ function StartSheet({ target, onOpenChange }: { target: Extract<PollTarget, { ki
                 />
               ))}
               {options.length < 4 && (
-                <button type="button" data-poll-add onClick={() => setOptions((x) => [...x, ""])} className="flex h-11 items-center gap-2 text-[15px] font-semibold text-muted-foreground">
+                <button type="button" data-poll-add onClick={() => setOptions((x) => [...x, ""])} className="flex h-11 items-center gap-2 text-row font-semibold text-muted-foreground">
                   <Plus className="size-4" aria-hidden />
                   Add an option
                 </button>
               )}
             </div>
           )}
-          <p className="mt-3 text-[13px] text-muted-foreground">Nobody sees a vote until Episode {start.episode} airs; then whoever&apos;s seen it sees how the couch voted.</p>
+          <p className="mt-3 text-detail text-muted-foreground">Nobody sees a vote until Episode {start.episode} airs; then whoever&apos;s seen it sees how the couch voted.</p>
           <Btn tone="must" wide className="mt-3" disabled={!ready || busy} onClick={go} data-poll-go>
             Start the poll
           </Btn>
@@ -332,10 +332,10 @@ export function PollRow({ p, couchId, icon }: { p: Poll; couchId: string; icon?:
     >
       {icon && <IconBox icon={ChartColumn} />}
       <span className="min-w-0 flex-1">
-        <b className="block text-[15px] font-semibold [overflow-wrap:anywhere]">{w.title}</b>
-        <small className="mt-0.5 block text-[13px] text-muted-foreground">{w.line}</small>
+        <b className="block text-row font-semibold [overflow-wrap:anywhere]">{w.title}</b>
+        <small className="mt-0.5 block text-detail text-muted-foreground">{w.line}</small>
       </span>
-      {w.state && <span className="text-[13px] font-semibold text-muted-foreground">{w.state}</span>}
+      {w.state && <span className="text-detail font-semibold text-muted-foreground">{w.state}</span>}
       <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
     </button>
   );
@@ -355,8 +355,8 @@ export function StartPollRow({ seasonId, couchId, label }: { seasonId: string; c
     >
       <IconBox icon={Plus} />
       <span className="min-w-0 flex-1">
-        <b className="block text-[15px] font-semibold">Start a poll</b>
-        <small className="mt-0.5 block text-[13px] text-muted-foreground">Ask the couch about Episode {start.episode} · open until it airs</small>
+        <b className="block text-row font-semibold">Start a poll</b>
+        <small className="mt-0.5 block text-detail text-muted-foreground">Ask the couch about Episode {start.episode} · open until it airs</small>
       </span>
       <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
     </button>

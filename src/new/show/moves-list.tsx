@@ -131,17 +131,17 @@ export function MovesListSheet({ show }: { show: ShowData }) {
     // A due row starts a moves run at itself (moves-run.tsx): its sheet, then the others due, then back here.
     <button key={r.key} type="button" data-moves-row={r.key} data-due={r.due ? "yes" : "no"} onClick={() => (r.due && startRun(show, r.key) ? closeMovesList() : r.go())} className="nd-press grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-2.5 border-t border-border py-3 text-left first:border-t-0">
       <span className="min-w-0">
-        <b className="block text-[16px]">{r.title}</b>
-        <small className="text-[13px] text-muted-foreground">{r.sub}</small>
+        <b className="block text-body">{r.title}</b>
+        <small className="text-detail text-muted-foreground">{r.sub}</small>
       </span>
       {r.due ? (
         // One yellow: the first thing to do; the rest the quiet pill (round e3r check).
-        <span className={`inline-flex h-9 items-center gap-1 rounded-full px-3.5 text-[14px] font-extrabold ${r === due[0] ? "bg-chyron text-chyron-foreground" : "bg-secondary text-foreground"}`}>
+        <span className={`inline-flex h-9 items-center gap-1 rounded-full px-3.5 text-body-small font-extrabold ${r === due[0] ? "bg-chyron text-chyron-foreground" : "bg-secondary text-foreground"}`}>
           Do it
           <ChevronRight className="size-4" aria-hidden />
         </span>
       ) : (
-        <span className="inline-flex h-9 items-center gap-1.5 rounded-full bg-secondary px-3.5 text-[14px] font-extrabold text-muted-foreground">
+        <span className="inline-flex h-9 items-center gap-1.5 rounded-full bg-secondary px-3.5 text-body-small font-extrabold text-muted-foreground">
           <Check className="size-4 text-good" strokeWidth={3} aria-hidden />
           Set
         </span>
@@ -163,8 +163,8 @@ export function MovesListSheet({ show }: { show: ShowData }) {
             <div>{set.map(row)}</div>
           </>
         )}
-        {!rows.length && <p className="py-3 text-[15px] text-muted-foreground">Nothing to set before {next ? epName(show.words, next, "short") : "the next episode"}.</p>}
-        <button type="button" data-moves-done onClick={closeMovesList} className="nd-press mt-4 flex h-[50px] w-full items-center justify-center rounded-[10px] bg-secondary text-[16px] font-extrabold">
+        {!rows.length && <p className="py-3 text-row text-muted-foreground">Nothing to set before {next ? epName(show.words, next, "short") : "the next episode"}.</p>}
+        <button type="button" data-moves-done onClick={closeMovesList} className="nd-press mt-4 flex h-[50px] w-full items-center justify-center rounded-[10px] bg-secondary text-body font-extrabold">
           Done for now
         </button>
       </div>

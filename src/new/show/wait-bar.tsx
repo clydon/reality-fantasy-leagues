@@ -41,7 +41,7 @@ export function WaitBar({ stuck, onRetry, compact = false }: { stuck: boolean; o
         data-wait-retry
         aria-label="Still loading what’s next. Try again"
         onClick={retry}
-        className="nd-press h-10 w-[104px] flex-none rounded-[3px] bg-foreground/10 text-[13px] font-bold text-foreground underline underline-offset-4"
+        className="nd-press h-10 w-[104px] flex-none rounded-[3px] bg-foreground/10 text-detail font-bold text-foreground underline underline-offset-4"
       >
         Try again
       </button>
@@ -51,7 +51,7 @@ export function WaitBar({ stuck, onRetry, compact = false }: { stuck: boolean; o
       </span>
     );
   return (
-    <div data-wait={shown} role="status" className="relative mt-3 flex h-12 items-center justify-center overflow-hidden rounded-[4px] bg-[rgba(255,255,255,.08)] px-3 text-[15px] font-semibold text-white/85">
+    <div data-wait={shown} role="status" className="relative mt-3 flex h-12 items-center justify-center overflow-hidden rounded-[4px] bg-[rgba(255,255,255,.08)] px-3 text-row font-semibold text-white/85">
       {sweep}
       {shown === 0 && <span className="sr-only">Loading what’s next</span>}
       {shown === 1 && <span className="relative">Loading what’s next…</span>}

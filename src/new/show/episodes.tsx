@@ -177,7 +177,7 @@ export function Episodes({ seasonId, show }: { seasonId: string; show: ShowData 
             </span>
             <span className="flex flex-1 flex-col justify-center gap-[3px] py-[7px] pl-5 pr-2.5">
               <span className="type-caption text-[19px]">{eps.reveal.stage === "early" ? "Early results are in" : "Final results are in"}</span>
-              <span className="text-[13px] text-plate-muted">{eps.reveal.stage === "early" && finalWords ? `Hidden until you reveal · ${midLine(finalWords)}` : "Hidden until you reveal"}</span>
+              <span className="text-detail text-plate-muted">{eps.reveal.stage === "early" && finalWords ? `Hidden until you reveal · ${midLine(finalWords)}` : "Hidden until you reveal"}</span>
             </span>
             <span className="grid place-items-center px-3">
               <ChevronRight className="size-5" aria-hidden />
@@ -222,7 +222,7 @@ export function Episodes({ seasonId, show }: { seasonId: string; show: ShowData 
                   </b>
                   {/* The row is dimmed already: muted on top of it fell under 4.5:1. */}
                   {toAir.to && toAir.to > toAir.from && (
-                    <small className="mt-0.5 block text-[13px] text-foreground/85">
+                    <small className="mt-0.5 block text-detail text-foreground/85">
                       {show.words.names?.[toAir.from] ? `${show.words.names[toAir.from].long}, then ${toAir.to - toAir.from} more` : `${show.words.episodes} ${toAir.from} to ${toAir.to}`}
                     </small>
                   )}
@@ -230,7 +230,7 @@ export function Episodes({ seasonId, show }: { seasonId: string; show: ShowData 
               </div>
             )}
             {marks && ((marks.notStarted.length > 0 && show.latestAired > 0) || marks.quiet.length > 0) && (
-              <div data-ep-elsewhere className="flex flex-col gap-2.5 pt-3.5 text-[13px] text-muted-foreground">
+              <div data-ep-elsewhere className="flex flex-col gap-2.5 pt-3.5 text-detail text-muted-foreground">
                 {/* Before the premiere there's nothing to have started. */}
                 {marks.notStarted.length > 0 && show.latestAired > 0 && (
                   <span data-ep-not-started className="flex min-w-0 items-center gap-2">
@@ -271,7 +271,7 @@ const mineIn = (who?: Mark[]) => !!who?.some((m) => m.you);
 function WhoHere({ who }: { who?: Mark[] }) {
   if (!who?.length) return null;
   return (
-    <span data-ep-who={who.map((m) => (m.you ? "you" : m.name)).join(",")} aria-label={marksLine(who)} className="mt-2 flex min-w-0 items-center gap-2 text-[13px] font-semibold">
+    <span data-ep-who={who.map((m) => (m.you ? "you" : m.name)).join(",")} aria-label={marksLine(who)} className="mt-2 flex min-w-0 items-center gap-2 text-detail font-semibold">
       <Faces marks={who} ground={mineIn(who) ? "var(--secondary)" : "var(--background)"} />
       {mineIn(who) && (
         <span data-ep-who-line className="truncate">
@@ -299,7 +299,7 @@ function GroupLabel({ g, aside }: { g: Group; aside: string | null }) {
     <div data-ep-group={g} className="flex items-baseline justify-between gap-3 pb-2 pt-5">
       <h3 className="type-caption text-[17px] tracking-[0.03em] text-muted-foreground">{GROUP_WORDS[g]}</h3>
       {aside && (
-        <span data-episodes-aside className="text-[13px] text-muted-foreground">
+        <span data-episodes-aside className="text-detail text-muted-foreground">
           {aside}
         </span>
       )}
@@ -326,8 +326,8 @@ function NextRow({ up, show, progress }: { up: NonNullable<ShowData["upNext"]>; 
           {up.live && <i className="size-2 flex-none animate-pulse rounded-full bg-live" aria-hidden />}
           {show.words.names?.[up.number] ? (up.live ? `${show.words.names[up.number].short} · on now` : show.words.names[up.number].short) : up.live ? "On air now" : t != null ? `Airs ${airTime(t)}` : "Up next"}
         </b>
-        {show.words.names?.[up.number] && !up.live && t != null && <small className="mt-0.5 block truncate text-[13px] text-muted-foreground">Airs {airTime(t)}</small>}
-        {progress && <small className="mt-0.5 block truncate text-[13px] text-muted-foreground">{progress}</small>}
+        {show.words.names?.[up.number] && !up.live && t != null && <small className="mt-0.5 block truncate text-detail text-muted-foreground">Airs {airTime(t)}</small>}
+        {progress && <small className="mt-0.5 block truncate text-detail text-muted-foreground">{progress}</small>}
       </span>
     </div>
   );
@@ -350,7 +350,7 @@ function HiddenRow({ e, who, ep, names, at, onReveal }: { e: EpisodeRow; who?: M
       </span>
       <span className="min-w-0 flex-1">
         <b className="block text-base font-semibold">{e.stage === "early" ? "Early results are in" : "Final results are in"}</b>
-        <small className="mt-0.5 block text-[13px] text-muted-foreground">
+        <small className="mt-0.5 block text-detail text-muted-foreground">
           {e.number > at ? `Hidden · after ${epName({ episode: ep, ep, names }, at, "short")}` : e.stage === "early" && finalWords ? `Hidden until you reveal · ${midLine(finalWords)}` : "Hidden until you reveal"}
         </small>
         <WhoHere who={who} />
@@ -370,7 +370,7 @@ function AiredRow({ e, who, streaming, word = "Episode", names, looking, onGif, 
       <EpNum n={e.number} names={names} className={e.watched ? "" : "text-muted-foreground"} />
       <span className="min-w-0 flex-1">
         <b className="block text-base font-semibold">{e.title ?? epName({ episode: word, names }, e.number, "long")}</b>
-        <small className="mt-0.5 block text-[13px] text-muted-foreground">
+        <small className="mt-0.5 block text-detail text-muted-foreground">
           {/* A streaming season's all came out at once: when isn't news. */}
           {e.airAt && !streaming ? `Aired ${airedAt(Date.parse(e.airAt))} · ` : ""}
           {e.watched ? "You've seen it" : "Not seen yet"}
@@ -382,7 +382,7 @@ function AiredRow({ e, who, streaming, word = "Episode", names, looking, onGif, 
         ) : (
           e.watched &&
           looking && (
-            <small data-ep-looking className="mt-1 flex items-center gap-1.5 text-[13px] text-muted-foreground">
+            <small data-ep-looking className="mt-1 flex items-center gap-1.5 text-detail text-muted-foreground">
               <i className="nd-tally size-1.5 rounded-full bg-live" aria-hidden />
               Looking up what happened…
             </small>
@@ -420,13 +420,13 @@ function WaitingRow({ e, who, names }: { e: EpisodeRow; who?: Mark[]; names?: Re
       </span>
       <span className="min-w-0 flex-1">
         <b className="block text-base font-semibold">{names?.[e.number] ? names[e.number].short : "Waiting for results"}</b>
-        <small className="mt-0.5 block text-[13px] text-muted-foreground">
+        <small className="mt-0.5 block text-detail text-muted-foreground">
           {names?.[e.number] ? "Waiting for results · " : ""}
           {e.airAt ? `Aired ${airedAt(Date.parse(e.airAt))}` : "It's out"}
         </small>
         <WhoHere who={who} />
       </span>
-      <span className="flex-none text-[15px] font-bold underline decoration-input underline-offset-4">Get them</span>
+      <span className="flex-none text-row font-bold underline decoration-input underline-offset-4">Get them</span>
     </button>
   );
 }
@@ -451,7 +451,7 @@ function SeenRow({ e, who, ro, word, names }: { e: EpisodeRow; who?: Mark[]; ro:
       )}
       <span className="min-w-0 flex-1">
         <b className="block truncate text-base font-semibold">{out.length ? `${out.map((c) => first(c.name)).join(" and ")} out` : word ? (e.title ?? epName({ episode: word, names }, e.number, "long")) : "No one out"}</b>
-        <small className="mt-0.5 block truncate text-[13px] text-muted-foreground">
+        <small className="mt-0.5 block truncate text-detail text-muted-foreground">
           {rowLine(e, ro)}
           {e.stage === "early" ? " · full scores to come" : ""}
         </small>
@@ -525,14 +525,14 @@ function GameLine({ l, href }: { l: GameNight; href: string }) {
     // A jump to the Games tab: it pushes, so back comes back here.
     <NavLink href={href} data-game-line={l.leagueId} className="nd-press grid grid-cols-[118px_1fr_auto] gap-x-2.5 gap-y-0.5 border-t border-border py-3">
       <span
-        className="type-caption row-span-2 self-center text-[13px] tracking-[0.04em]"
+        className="type-caption row-span-2 self-center text-detail tracking-[0.04em]"
         style={{ color: l.gameType === "predictions" ? "var(--muted-foreground)" : gameInk(l.gameName) }}
       >
         {nameOf(l)}
       </span>
       <b className="text-lg">{l.big}</b>
       <ChevronRight className="row-span-2 size-5 self-center text-muted-foreground" aria-hidden />
-      <small className="block text-[13px] text-muted-foreground">{l.line}</small>
+      <small className="block text-detail text-muted-foreground">{l.line}</small>
     </NavLink>
   );
 }
@@ -542,10 +542,10 @@ export function NoRecap({ n }: { n: number }) {
   return (
     <button type="button" data-no-recap={n} onClick={() => openEpisodeAsk(n)} className="nd-press mb-3 flex min-h-[60px] w-full items-center gap-3 rounded-[4px] bg-card px-3.5 text-left">
       <span className="min-w-0 flex-1">
-        <b className="block text-[16px]">No recap yet</b>
-        <small className="block text-[13px] text-muted-foreground">Anyone here can get one. About a minute.</small>
+        <b className="block text-body">No recap yet</b>
+        <small className="block text-detail text-muted-foreground">Anyone here can get one. About a minute.</small>
       </span>
-      <span className="flex-none text-[15px] font-bold underline decoration-input underline-offset-4">Get it</span>
+      <span className="flex-none text-row font-bold underline decoration-input underline-offset-4">Get it</span>
     </button>
   );
 }
@@ -603,16 +603,16 @@ function EpisodeBody({
             </span>
             <span className="flex flex-1 flex-col justify-center py-2 pl-5 pr-1">
               <b className="type-caption text-[19px]">{c.name}</b>
-              <small className="block text-[13px] text-plate-muted">{[c.method, c.place ? `finished ${ordinal(c.place)}` : null].filter(Boolean).join(" · ")}</small>
+              <small className="block text-detail text-plate-muted">{[c.method, c.place ? `finished ${ordinal(c.place)}` : null].filter(Boolean).join(" · ")}</small>
             </span>
             <ChevronRight className="mr-3 size-4 flex-none self-center text-plate-muted" aria-hidden />
           </button>
         ))}
-        {out.length === 0 && <p className="text-[15px] text-muted-foreground">Nobody went home this episode.</p>}
+        {out.length === 0 && <p className="text-row text-muted-foreground">Nobody went home this episode.</p>}
       </div>
       {/* A runner's fix (settings Round 3a, C30): results settle on their own; whoever runs a game here can still correct one. */}
       {runs && (
-        <NavLink href={`${paths.backstage(seasonId, "results")}?ep=${e.number}`} data-fix-results className="mt-2 inline-flex min-h-11 items-center text-[14px] font-semibold text-muted-foreground underline decoration-border underline-offset-4">
+        <NavLink href={`${paths.backstage(seasonId, "results")}?ep=${e.number}`} data-fix-results className="mt-2 inline-flex min-h-11 items-center text-body-small font-semibold text-muted-foreground underline decoration-border underline-offset-4">
           Something wrong? Fix who went home
         </NavLink>
       )}
@@ -622,12 +622,12 @@ function EpisodeBody({
             <h2 className="type-caption text-[24px]">What happened</h2>
             {/* The whole episode researched over again, from its own page (the user, 2026-12-15): whoever runs a game here, for now. */}
             {runs && canAsk && (
-              <button type="button" data-ep-again onClick={() => openEpisodeAsk(e.number, { again: true })} className="nd-press inline-flex min-h-11 items-center text-[14px] font-semibold text-muted-foreground underline decoration-border underline-offset-4">
+              <button type="button" data-ep-again onClick={() => openEpisodeAsk(e.number, { again: true })} className="nd-press inline-flex min-h-11 items-center text-body-small font-semibold text-muted-foreground underline decoration-border underline-offset-4">
                 Look it up again
               </button>
             )}
           </div>
-          {e.summary ? <p className="mb-3 text-[15px] leading-relaxed text-foreground/90">{e.summary}</p> : canAsk && <NoRecap n={e.number} />}
+          {e.summary ? <p className="mb-3 text-row leading-relaxed text-foreground/90">{e.summary}</p> : canAsk && <NoRecap n={e.number} />}
           {(e.happened ?? []).map((h) => (
             <div key={h.label} className="flex min-h-12 flex-wrap items-center gap-2 border-t border-border py-2">
               <span className="type-label w-[90px] text-muted-foreground">{h.label}</span>
@@ -666,9 +666,9 @@ function EpisodeBody({
               {/* The episode's best scorers are a game's points: under the first game that scores moments, named as its. */}
               {i === e.lines!.findIndex((x) => x.gameType === "active-roster") && (e.scorers?.length ?? 0) > 0 && (
                 <div data-ep-scorers className="mb-2 ml-[128px] flex flex-col">
-                  <small className="pb-1 text-[13px] text-muted-foreground">{nameOf(l)}&rsquo;s best this episode</small>
+                  <small className="pb-1 text-detail text-muted-foreground">{nameOf(l)}&rsquo;s best this episode</small>
                   {e.scorers!.slice(0, 4).map((c) => (
-                    <button key={c.name} type="button" data-door-cast={c.name} onClick={() => open({ kind: "cast", name: c.name, game: l.leagueId, episode: e.number })} className="nd-press flex h-10 w-full items-center gap-2 text-left text-[14px] font-semibold">
+                    <button key={c.name} type="button" data-door-cast={c.name} onClick={() => open({ kind: "cast", name: c.name, game: l.leagueId, episode: e.number })} className="nd-press flex h-10 w-full items-center gap-2 text-left text-body-small font-semibold">
                       <Face src={c.photo} name={c.name} className="size-7 rounded-[3px] text-xs" />
                       <span className="min-w-0 flex-1 truncate">{first(c.name)}</span>
                       <span className="type-num text-[18px]">+{c.points}</span>

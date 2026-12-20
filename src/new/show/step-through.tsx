@@ -57,7 +57,7 @@ function MarkDoor({ show, seen, text }: { show: ShowData; seen: number; text: st
       data-progress-mark
       onClick={() => openWhere(show)}
       aria-label={`${text}. Through ${epName(show.words, seen, "short")}: where you are`}
-      className="nd-press -mx-1 mt-0.5 flex min-h-8 max-w-full items-center gap-0.5 px-1 text-left text-[14px] leading-tight text-white/85"
+      className="nd-press -mx-1 mt-0.5 flex min-h-8 max-w-full items-center gap-0.5 px-1 text-left text-body-small leading-tight text-white/85"
     >
       <span className="truncate" data-fit>
         {text}
@@ -92,10 +92,10 @@ export function StepLine({ show, seen, latest, primary, onYes, onLater }: { show
         <MarkDoor show={show} seen={seen} text={text} />
       </div>
       <span className="flex flex-none gap-1.5">
-        <button type="button" data-ask-yes onClick={onYes} className={`nd-press h-11 rounded-[4px] px-4 text-[15px] font-bold ${onArt(primary ? "primary" : "plate")}`}>
+        <button type="button" data-ask-yes onClick={onYes} className={`nd-press h-11 rounded-[4px] px-4 text-row font-bold ${onArt(primary ? "primary" : "plate")}`}>
           Yes
         </button>
-        <button type="button" data-ask-later onClick={onLater} className={`nd-press h-11 flex-none rounded-[4px] px-3 text-[15px] font-bold ${onArt("outline")}`}>
+        <button type="button" data-ask-later onClick={onLater} className={`nd-press h-11 flex-none rounded-[4px] px-3 text-row font-bold ${onArt("outline")}`}>
           Not yet
         </button>
       </span>
@@ -116,10 +116,10 @@ export function StepLaterLine({ show, seen, play, primary, onYes, onWatch }: { s
         <MarkDoor show={show} seen={seen} text={aired ? `${epName(show.words, next, "short")} aired ${aired}` : `Through ${epName(show.words, seen, "short")}`} />
       </div>
       <span className="flex flex-none gap-1.5">
-        <button type="button" data-step-seen={next} onClick={onYes} className={`nd-press h-11 whitespace-nowrap rounded-[4px] px-2.5 text-[15px] font-bold ${onArt(primary ? "primary" : "plate")}`}>
+        <button type="button" data-step-seen={next} onClick={onYes} className={`nd-press h-11 whitespace-nowrap rounded-[4px] px-2.5 text-row font-bold ${onArt(primary ? "primary" : "plate")}`}>
           {play ? "Reveal" : "Seen"} {epName(show.words, next, "tag")}
         </button>
-        <button type="button" data-ask-watch onClick={onWatch} className={`nd-press h-11 whitespace-nowrap rounded-[4px] px-2.5 text-[15px] font-bold ${onArt("outline")}`}>
+        <button type="button" data-ask-watch onClick={onWatch} className={`nd-press h-11 whitespace-nowrap rounded-[4px] px-2.5 text-row font-bold ${onArt("outline")}`}>
           Watch along
         </button>
       </span>
@@ -264,7 +264,7 @@ export function StepGuard({
       </Btn>
     );
   const failed = error && !busy && (
-    <p data-reveal-error role="alert" className="text-[14px] font-semibold leading-snug text-live">
+    <p data-reveal-error role="alert" className="text-body-small font-semibold leading-snug text-live">
       {error}
     </p>
   );
@@ -293,12 +293,12 @@ export function StepGuard({
             />
           </div>
           {missed.map((m) => (
-            <p key={m} className="text-[15px] leading-normal">
+            <p key={m} className="text-row leading-normal">
               {m}
             </p>
           ))}
           {draft <= seen ? (
-            <p className="flex h-[52px] items-center justify-center text-[15px] text-muted-foreground">Tap the last one you&rsquo;ve seen</p>
+            <p className="flex h-[52px] items-center justify-center text-row text-muted-foreground">Tap the last one you&rsquo;ve seen</p>
           ) : draft === next ? (
             <>
               {failed}
@@ -306,7 +306,7 @@ export function StepGuard({
             </>
           ) : (
             <>
-              <p className="text-[15px] leading-normal text-muted-foreground">
+              <p className="text-row leading-normal text-muted-foreground">
                 {play
                   ? `${runOf(show.words, next, draft)}'s results: one at a time, or straight to ${epName(show.words, draft, "short")}'s. Your games move to ${epName(show.words, draft, "short")} either way.`
                   : `${runOf(show.words, next, draft)}: recap each in turn, or skip to ${epName(show.words, draft, "short")}'s.`}
@@ -316,19 +316,19 @@ export function StepGuard({
               {revealBtn("skip", `Skip to ${epName(show.words, draft, "tag")}`, () => void finish(draft, draft), { "data-step-skip": true })}
             </>
           )}
-          <button type="button" data-step-picker-back disabled={waiting} onClick={() => (picker ? change(false) : setPicking(false))} className="h-11 text-[15px] font-semibold text-muted-foreground disabled:opacity-40">
+          <button type="button" data-step-picker-back disabled={waiting} onClick={() => (picker ? change(false) : setPicking(false))} className="h-11 text-row font-semibold text-muted-foreground disabled:opacity-40">
             {picker ? "I'll watch them here instead" : "Back"}
           </button>
         </div>
       ) : (
         <div data-step-guard={next} className="flex flex-col gap-2">
-          <p className="text-[15px] leading-normal text-muted-foreground">
+          <p className="text-row leading-normal text-muted-foreground">
             {play
               ? `${epName(show.words, next, "short")}'s results play next, every game at once.${more ? ` ${epName(show.words, next + 1, "short")}'s are there after it, when you want them.` : ""}`
               : `${epName(show.words, next, "short")}'s recap plays next: what happened, who left, the couch's GIFs.`}
           </p>
           {missed.map((m) => (
-            <p key={m} className="text-[15px] leading-normal">
+            <p key={m} className="text-row leading-normal">
               {m}
             </p>
           ))}

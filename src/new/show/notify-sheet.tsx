@@ -111,8 +111,8 @@ export function ShowNotifySheet({
                 <BellOff className="size-5" aria-hidden />
               </span>
               <span className="min-w-0 flex-1">
-                <b className="block text-[15px] font-semibold">Muted {muteEnd(muted, now)}</b>
-                <small className="mt-0.5 block text-[13px] leading-snug text-muted-foreground">Reminders before your moves lock still come. Everything else waits in the bell.</small>
+                <b className="block text-row font-semibold">Muted {muteEnd(muted, now)}</b>
+                <small className="mt-0.5 block text-detail leading-snug text-muted-foreground">Reminders before your moves lock still come. Everything else waits in the bell.</small>
               </span>
               <button
                 type="button"
@@ -137,8 +137,8 @@ export function ShowNotifySheet({
                   <BellOff className="size-5" aria-hidden />
                 </span>
                 <span className="min-w-0 flex-1">
-                  <b className="block text-[15px] font-semibold">Mute {show}</b>
-                  <small className="mt-0.5 block text-[13px] leading-snug text-muted-foreground">
+                  <b className="block text-row font-semibold">Mute {show}</b>
+                  <small className="mt-0.5 block text-detail leading-snug text-muted-foreground">
                     Not muted. Muting quiets results, your couch&rsquo;s activity and chat; reminders before your moves lock still come.
                   </small>
                 </span>
@@ -154,7 +154,7 @@ export function ShowNotifySheet({
                       onClick={() => mute(m.id)}
                       className="nd-press flex min-h-[52px] items-center justify-between gap-3 rounded-[3px] bg-card px-3 py-1.5 text-left outline-1 -outline-offset-1 outline-edge"
                     >
-                      <span className="text-[15px] font-semibold">{m.title}</span>
+                      <span className="text-row font-semibold">{m.title}</span>
                       <small className="text-right text-[12.5px] leading-tight text-muted-foreground">{muteWhen(m.id, now, nextAt)}</small>
                     </button>
                   ))}
@@ -168,8 +168,8 @@ export function ShowNotifySheet({
         {((reaches === false && (phone === "off" || phone === "install")) || phone === "blocked") && (
           <div data-show-notify-phone={phone} className="mt-3 flex items-center gap-3 rounded-[3px] bg-secondary p-3">
             <span className="min-w-0 flex-1">
-              <b className="block text-[15px] font-semibold">{phone === "blocked" ? "Blocked on this phone" : "Off on this phone"}</b>
-              <small className="mt-0.5 block text-[13px] leading-snug text-muted-foreground">
+              <b className="block text-row font-semibold">{phone === "blocked" ? "Blocked on this phone" : "Off on this phone"}</b>
+              <small className="mt-0.5 block text-detail leading-snug text-muted-foreground">
                 {phone === "off"
                   ? "None of these reach you until you turn them on."
                   : phone === "install"
@@ -216,8 +216,8 @@ export function ShowNotifySheet({
             );
           })}
         </div>
-        {q.isError && <p className="py-6 text-center text-[14px] text-muted-foreground">Couldn&rsquo;t load them. Try again.</p>}
-        <p className="mt-3 text-[13px] leading-snug text-muted-foreground">
+        {q.isError && <p className="py-6 text-center text-body-small text-muted-foreground">Couldn&rsquo;t load them. Try again.</p>}
+        <p className="mt-3 text-detail leading-snug text-muted-foreground">
           <NavLink href={`${paths.settings}?page=notifications`} className="font-semibold text-foreground underline underline-offset-2" onClick={() => onOpenChange(false)}>
             Your settings for every show
           </NavLink>

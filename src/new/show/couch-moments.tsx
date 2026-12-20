@@ -26,7 +26,7 @@ export function CouchMomentsCard({ seasonId, couchId, episode }: { seasonId: str
     <section data-couch-moments={episode} className="mt-[26px]">
       <div className="mb-3 flex items-baseline justify-between gap-3">
         <h2 className="type-caption text-[24px]">Your couch&apos;s moments</h2>
-        <span className="text-[13px] text-muted-foreground">The couch answers</span>
+        <span className="text-detail text-muted-foreground">The couch answers</span>
       </div>
       {data.moments.map((m) => (
         <div key={m.id} data-couch-moment={m.id} className="flex min-h-[64px] items-center gap-3 border-t border-border py-2">
@@ -34,8 +34,8 @@ export function CouchMomentsCard({ seasonId, couchId, episode }: { seasonId: str
             {m.by ? <Check className="size-[18px]" strokeWidth={3} aria-hidden /> : <Users className="size-[18px]" aria-hidden />}
           </span>
           <span className="min-w-0 flex-1">
-            <b className="block text-[15px] leading-snug">{m.label}</b>
-            <small data-couch-status className="block text-[13px] leading-snug text-muted-foreground">
+            <b className="block text-row leading-snug">{m.label}</b>
+            <small data-couch-status className="block text-detail leading-snug text-muted-foreground">
               {m.by
                 ? `${pickLine(m.settled)}${m.by === "runner" ? " · settled by whoever runs the games" : " · two of you agree"}`
                 : m.waiting.length
@@ -45,7 +45,7 @@ export function CouchMomentsCard({ seasonId, couchId, episode }: { seasonId: str
                     : "Nobody's answered yet"}
             </small>
             {m.yours && (
-              <small className="block text-[13px] text-muted-foreground">
+              <small className="block text-detail text-muted-foreground">
                 You said: {pickLine(m.yours)}
               </small>
             )}
@@ -101,8 +101,8 @@ function AnswerSheet({ seasonId, couchId, episode, m, data, onClose }: { seasonI
               className={`nd-press relative flex flex-col overflow-hidden rounded-[3px] text-left ${n ? "outline-2 -outline-offset-2 outline-good" : "bg-card"}`}
             >
               <Face src={c.photo} name={c.name} className="aspect-square w-full text-xl" />
-              <b className="truncate px-1.5 py-1 text-[13px]">{first(c.name)}</b>
-              {n ? <span className="type-num absolute right-1 top-1 grid min-w-6 place-items-center rounded-[3px] bg-good px-1 text-[14px] text-background">{each ? `×${n}` : "✓"}</span> : null}
+              <b className="truncate px-1.5 py-1 text-detail">{first(c.name)}</b>
+              {n ? <span className="type-num absolute right-1 top-1 grid min-w-6 place-items-center rounded-[3px] bg-good px-1 text-body-small text-background">{each ? `×${n}` : "✓"}</span> : null}
             </button>
           );
         })}
@@ -121,7 +121,7 @@ function AnswerSheet({ seasonId, couchId, episode, m, data, onClose }: { seasonI
           Send
         </Btn>
       </div>
-      <p className="mt-2 text-center text-[13px] text-muted-foreground">{data.runs ? "You run the games here: your answer settles it." : "Two of you agreeing settles it. Only this couch sees it."}</p>
+      <p className="mt-2 text-center text-detail text-muted-foreground">{data.runs ? "You run the games here: your answer settles it." : "Two of you agreeing settles it. Only this couch sees it."}</p>
     </Sheet>
   );
 }

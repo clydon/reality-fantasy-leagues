@@ -67,11 +67,11 @@ export function BeforeLine({ show, wg, onWho }: { show: ShowData; wg: GameView; 
         {shown.map((r) => (
           <PersonTile key={r.playerId} id={r.userId ?? r.playerId} name={r.name} size={26} you={r.playerId === you} bot={r.bot} />
         ))}
-        {people.length > shown.length && <span className="type-num pl-0.5 text-[15px] text-muted-foreground">+{people.length - shown.length}</span>}
+        {people.length > shown.length && <span className="type-num pl-0.5 text-row text-muted-foreground">+{people.length - shown.length}</span>}
       </span>
       <span className="min-w-0 flex-1 leading-[1.3]">
         <b className="block text-[15.5px]">{starts}</b>
-        {at && <span className="block text-[14px] text-muted-foreground">{at}</span>}
+        {at && <span className="block text-body-small text-muted-foreground">{at}</span>}
       </span>
       <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
     </button>
@@ -90,7 +90,7 @@ export function HowItPlaysPictures({ wg }: { wg: GameView }) {
           <span aria-hidden className="flex h-[52px] items-center justify-center gap-[3px] text-foreground">
             <Draw b={b} faces={faces} />
           </span>
-          <span className="mt-1 text-[13px] font-semibold leading-tight [text-wrap:balance]">{b.words}</span>
+          <span className="mt-1 text-detail font-semibold leading-tight [text-wrap:balance]">{b.words}</span>
         </span>
       ))}
     </div>
@@ -114,7 +114,7 @@ export function WhoIsInTab({ show, wg, onPerson }: { show: ShowData; wg: GameVie
               <button type="button" disabled={you || r.bot} onClick={() => onPerson(r.playerId)} className={`nd-press flex min-h-[52px] w-full items-center gap-3 px-3.5 text-left ${you ? "chosen" : ""}`}>
                 <PersonTile id={r.userId ?? r.playerId} name={r.name} size={32} you={you} bot={r.bot} />
                 <span className="min-w-0 flex-1">
-                  <b className={`block truncate text-[16px] ${you ? "font-extrabold" : "font-semibold"}`}>{you ? "You" : r.name}</b>
+                  <b className={`block truncate text-body ${you ? "font-extrabold" : "font-semibold"}`}>{you ? "You" : r.name}</b>
                   {r.bot && <small className="block text-[13.5px] text-muted-foreground">Computer player</small>}
                 </span>
                 {!you && !r.bot && <ChevronRight className="size-4 flex-none text-muted-foreground" aria-hidden />}
@@ -132,7 +132,7 @@ export function WhoIsInTab({ show, wg, onPerson }: { show: ShowData; wg: GameVie
                 <span className="opacity-60">
                   <PersonTile id={p.userId} name={p.name} size={28} />
                 </span>
-                <span className="truncate text-[16px]">{p.name}</span>
+                <span className="truncate text-body">{p.name}</span>
               </li>
             ))}
           </ul>
@@ -188,7 +188,7 @@ export function FinaleCard({ show, wg, gl }: { show: ShowData; wg: GameView; gl:
         Finale · {epName(show.words, last, "long")}
         {times > 1 && <span className="text-muted-foreground"> · counts {times === 2 ? "double" : `×${times}`}</span>}
       </h2>
-      <div data-life-finale className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-2 text-[16px]">
+      <div data-life-finale className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-2 text-body">
         <span>
           {label}
           {shown.length ? ":" : ""}
@@ -196,13 +196,13 @@ export function FinaleCard({ show, wg, gl }: { show: ShowData; wg: GameView; gl:
         {shown.map((c) => (
           <Inline key={c.id} c={c} />
         ))}
-        {faces.length > shown.length && <span className="text-[15px] text-muted-foreground">and {faces.length - shown.length} more</span>}
+        {faces.length > shown.length && <span className="text-row text-muted-foreground">and {faces.length - shown.length} more</span>}
       </div>
       {called && (
-        <div data-life-call className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-border pt-2.5 text-[16px]">
+        <div data-life-call className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-border pt-2.5 text-body">
           <span>Your winner:</span>
           <Inline c={called} />
-          <span className="text-[15px] text-muted-foreground">{called.left ? `out ${epName(show.words, called.out ?? 0, "short")}` : "still in"}</span>
+          <span className="text-row text-muted-foreground">{called.left ? `out ${epName(show.words, called.out ?? 0, "short")}` : "still in"}</span>
         </div>
       )}
     </section>

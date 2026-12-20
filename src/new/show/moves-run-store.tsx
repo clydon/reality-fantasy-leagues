@@ -146,12 +146,12 @@ export function RunBar({ sheet }: { sheet: "moves" | "questions" | "pickup" }) {
           <i key={s.key} className={`h-[3px] w-[22px] rounded-[2px] ${i <= r.at ? "bg-foreground" : "bg-secondary"}`} />
         ))}
       </span>
-      <span className="type-num flex-none text-[13px]">
+      <span className="type-num flex-none text-detail">
         {r.at + 1} of {r.steps.length}
       </span>
-      <span className="min-w-0 flex-1 truncate text-[13px] text-muted-foreground">{next ? `Next: ${next.game}` : "Last one"}</span>
+      <span className="min-w-0 flex-1 truncate text-detail text-muted-foreground">{next ? `Next: ${next.game}` : "Last one"}</span>
       {next && (
-        <button type="button" data-run-skip onClick={skip} className="-mr-2 flex h-11 flex-none items-center px-2 text-[13px] font-bold">
+        <button type="button" data-run-skip onClick={skip} className="-mr-2 flex h-11 flex-none items-center px-2 text-detail font-bold">
           Skip
         </button>
       )}

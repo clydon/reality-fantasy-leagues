@@ -185,7 +185,7 @@ export function PastChapter({ show, n, children }: { show: ShowData; n: number; 
           <span className="block text-[12.5px] font-bold uppercase tracking-[.08em] text-muted-foreground">You last watched</span>
           <span className="type-caption mt-[5px] block text-[30px] leading-none">{epName({ ...show.words, ep: show.words.episode }, n, "tag")}</span>
         </span>
-        {aired && <span className="ml-auto self-end whitespace-nowrap pb-[3px] text-[13px] text-muted-foreground">{aired}</span>}
+        {aired && <span className="ml-auto self-end whitespace-nowrap pb-[3px] text-detail text-muted-foreground">{aired}</span>}
         <ChevronRight className={`size-4 flex-none text-muted-foreground ${aired ? "" : "ml-auto"}`} aria-hidden />
       </NavLink>
       {children}

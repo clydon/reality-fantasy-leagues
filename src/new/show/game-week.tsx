@@ -52,7 +52,7 @@ function Side({ g, s, faces, small, compact = false, proj = null, points = null 
     <div className="flex min-w-0 flex-col items-center text-center" data-week-side={s.playerId}>
       <Avatar id={s.userId ?? s.playerId} name={s.name} size={compact ? 44 : 56} />
       <b className={`type-caption mt-2 max-w-full leading-[.95] [overflow-wrap:anywhere] ${compact ? "text-[22px]" : "text-[26px]"}`}>{s.name}</b>
-      <span className={`type-num mt-1 text-muted-foreground ${compact ? "text-[14px]" : "text-[15px]"}`} data-week-record aria-label={g.categories?.by === "categories" && s.record ? `${s.record.split("–").map((n, i) => `${n} ${["categories won", "lost", "tied"][i]}`).join(", ")}` : undefined}>
+      <span className={`type-num mt-1 text-muted-foreground ${compact ? "text-body-small" : "text-row"}`} data-week-record aria-label={g.categories?.by === "categories" && s.record ? `${s.record.split("–").map((n, i) => `${n} ${["categories won", "lost", "tied"][i]}`).join(", ")}` : undefined}>
         {s.record ?? ""}
         {s.seed !== null && <span className="ml-1.5 tracking-[0.04em]">· Seed {s.seed}</span>}
       </span>
@@ -65,8 +65,8 @@ function Side({ g, s, faces, small, compact = false, proj = null, points = null 
       {/* Lane 6 part 6 (l6-p6-s3-shape.md): the side's projected total in upright plain figures and worded "proj" (lane 6 part 10: the italic score face is for points scored), never a score's size; "of" once the
           week's games are on. "–" for a side whose starters are hidden. */}
       {proj && (
-        <span className="mt-1 text-[13px] leading-none text-muted-foreground" data-week-proj={proj.value ?? "hidden"}>
-          <span className={`tabular-nums text-foreground/90 ${proj.of ? "text-[13px]" : "text-[20px] font-semibold"}`}>{proj.value === null ? "–" : proj1(proj.value)}</span> proj
+        <span className="mt-1 text-detail leading-none text-muted-foreground" data-week-proj={proj.value ?? "hidden"}>
+          <span className={`tabular-nums text-foreground/90 ${proj.of ? "text-detail" : "text-[20px] font-semibold"}`}>{proj.value === null ? "–" : proj1(proj.value)}</span> proj
         </span>
       )}
       {small && faces && <Starters g={g} faces={faces} count={s.name === "You" ? (g.lineup?.slots ?? undefined) : undefined} className="mt-2.5 justify-center" />}
@@ -107,8 +107,8 @@ function Starters({ g, faces, count, className = "" }: { g: GameView; faces: str
         const word = slots.get(id) ?? slotWord(c?.role);
         return (
           <span key={id} className="flex w-[32px] flex-col items-center">
-            <Face src={c?.photo ?? null} name={c?.name} out={c?.knocked} className="size-[30px] rounded-[2px] text-[13px]" />
-            {word && <span className="mt-0.5 whitespace-nowrap text-[11px] font-bold tracking-[0.02em] text-muted-foreground">{word}</span>}
+            <Face src={c?.photo ?? null} name={c?.name} out={c?.knocked} className="size-[30px] rounded-[2px] text-detail" />
+            {word && <span className="mt-0.5 whitespace-nowrap text-badge font-bold tracking-[0.02em] text-muted-foreground">{word}</span>}
           </span>
         );
       })}
@@ -139,15 +139,15 @@ function PairStrip({ g, mine, theirs, live = null, hidden = 0 }: { g: GameView; 
           <span className="held-hatch size-6 flex-none rounded-[2px]" />
         </span>
       ) : (
-        <span className={`text-[13px] text-muted-foreground ${end ? "text-left" : "text-right"}`}>–</span>
+        <span className={`text-detail text-muted-foreground ${end ? "text-left" : "text-right"}`}>–</span>
       );
     const c = faceIn(g, l.id);
-    const face = <Face src={c?.photo ?? null} name={c?.name} out={c?.knocked} className="size-6 flex-none rounded-[2px] text-[11px]" />;
+    const face = <Face src={c?.photo ?? null} name={c?.name} out={c?.knocked} className="size-6 flex-none rounded-[2px] text-badge" />;
     // His number under his surname, in plain figures (the part 9 check: "#17 20.3" read as two scores, "C. MCCAFF…" cut for it).
     const name = (
       <span className={`flex min-w-0 flex-1 flex-col ${end ? "items-start" : "items-end"}`}>
-        <b className="max-w-full truncate text-[15px] font-semibold leading-none">{castName(c, g)}</b>
-        {c?.number && <span className="mt-0.5 text-[11px] leading-none tabular-nums text-muted-foreground">#{c.number}</span>}
+        <b className="max-w-full truncate text-row font-semibold leading-none">{castName(c, g)}</b>
+        {c?.number && <span className="mt-0.5 text-badge leading-none tabular-nums text-muted-foreground">#{c.number}</span>}
       </span>
     );
     // Lane 6 part 9 (the main session's call: the standard fantasy matchup view): in a week counted as it's played, each starter's
@@ -157,22 +157,22 @@ function PairStrip({ g, mine, theirs, live = null, hidden = 0 }: { g: GameView; 
     const num = !st ? null : st.state === "live" || st.state === "final" ? (
       <span className="flex flex-none items-center gap-1" data-week-pair-points={st.state}>
         {st.state === "live" && <i aria-label="playing now" data-week-live-dot className="size-1.5 rounded-full bg-live" />}
-        <b className={`type-num text-[15px] leading-none ${lower ? (settled ? "font-normal text-muted-foreground" : "font-normal") : ""}`}>{proj1(st.points ?? 0)}</b>
+        <b className={`type-num text-row leading-none ${lower ? (settled ? "font-normal text-muted-foreground" : "font-normal") : ""}`}>{proj1(st.points ?? 0)}</b>
       </span>
     ) : st.state === "pre" ? (
       // A projection never reads as a score: upright plain figures in ink and its word (lane 6 part 10: muted is a settled pair's
       // lower alone; the italic score face is for points scored).
-      <span className="flex-none text-[11px] leading-none text-muted-foreground" data-week-pair-points="pre">
+      <span className="flex-none text-badge leading-none text-muted-foreground" data-week-pair-points="pre">
         {pr !== null ? (
           <>
-            <span className="text-[13px] tabular-nums text-foreground/90">{proj1(pr)}</span> proj
+            <span className="text-detail tabular-nums text-foreground/90">{proj1(pr)}</span> proj
           </>
         ) : (
           "–"
         )}
       </span>
     ) : st.state === "bye" ? (
-      <span className="type-caption flex-none text-[11px] tracking-[0.06em] text-muted-foreground" data-week-pair-points="bye">Bye</span>
+      <span className="type-caption flex-none text-badge tracking-[0.06em] text-muted-foreground" data-week-pair-points="bye">Bye</span>
     ) : (
       // The shield's own mark in his points' place (the main session on part 9: a blank row didn't say what Show would show).
       <span className="flex flex-none items-center text-muted-foreground" role="img" aria-label="score hidden" data-week-pair-points="held">
@@ -225,12 +225,12 @@ function NewsPlate({ last, onOpen, words }: { last: NonNullable<WeekCard["last"]
   return (
     <button type="button" data-open-last data-week-news onClick={onOpen} className="nd-press mt-3 block w-full text-left">
       <span className="flex min-h-[52px] overflow-hidden rounded-[3px] bg-plate text-plate-foreground shadow-plate">
-        <span className={`tag-cut type-caption flex flex-none items-center whitespace-nowrap py-1 pl-3 pr-[26px] text-[15px] tracking-[0.04em] ${tone}`}>
+        <span className={`tag-cut type-caption flex flex-none items-center whitespace-nowrap py-1 pl-3 pr-[26px] text-row tracking-[0.04em] ${tone}`}>
           {epName(words, last.episode, "tag")}
         </span>
         <span className="tag-tuck flex min-w-0 flex-1 flex-col justify-center py-2 pl-[26px] pr-3">
           <b className="type-head">{last.line.replace(`${epName(words, last.episode, "tag")} · `, "").replace(/(\d)–(\d)/g, "$1–\u2060$2")}</b>
-          <span className="mt-[3px] text-[13px] leading-[1.3] text-plate-muted">{last.open ? `Not final: ${last.open} can still change theirs` : "See how it went"}</span>
+          <span className="mt-[3px] text-detail leading-[1.3] text-plate-muted">{last.open ? `Not final: ${last.open} can still change theirs` : "See how it went"}</span>
         </span>
         <span className="grid w-11 flex-none place-items-center">
           <ChevronRight className="size-[22px]" aria-hidden />
@@ -273,11 +273,11 @@ export function WeekBlock({ g, w, colour, note, move, reveal, news, onMatchup, o
     <section className="relative px-4 pb-1" data-week-card data-week-tone={w.tone} data-week-kind={w.kind}>
       <p className="flex min-h-7 items-center gap-2.5" data-week-label>
         {tag && (
-          <span className="tag-cut gp-tag-in type-caption flex h-7 flex-none items-center bg-quiet-tag pl-2.5 pr-[22px] text-[15px] tracking-[0.04em] text-quiet-tag-foreground" style={colour ? { background: colour, color: inkOn(colour) } : undefined}>
+          <span className="tag-cut gp-tag-in type-caption flex h-7 flex-none items-center bg-quiet-tag pl-2.5 pr-[22px] text-row tracking-[0.04em] text-quiet-tag-foreground" style={colour ? { background: colour, color: inkOn(colour) } : undefined}>
             {tag}
           </span>
         )}
-        <span className="flex min-w-0 items-center gap-1.5 truncate text-[15px] font-semibold text-foreground/85" data-week-tag-words>
+        <span className="flex min-w-0 items-center gap-1.5 truncate text-row font-semibold text-foreground/85" data-week-tag-words>
           {anyLive && <i className="size-1.5 flex-none rounded-full bg-live" aria-hidden />}
           {rest.join(" · ")}
         </span>
@@ -287,7 +287,7 @@ export function WeekBlock({ g, w, colour, note, move, reveal, news, onMatchup, o
           <Avatar id={champion.userId ?? champion.playerId} name={champion.name} size={56} />
           <span className="min-w-0">
             <b className="type-caption block text-[30px] italic leading-[.95]">{champion.name === "You" ? "You won it" : `${champion.name} won it`}</b>
-            <span className="type-num mt-1 block text-[15px] text-muted-foreground">{champion.record}</span>
+            <span className="type-num mt-1 block text-row text-muted-foreground">{champion.record}</span>
           </span>
         </button>
       ) : w.kind === "matchup" ? (
@@ -305,9 +305,9 @@ export function WeekBlock({ g, w, colour, note, move, reveal, news, onMatchup, o
             <Side g={g} s={w.them} faces={w.theirs} small={small} compact={paired} proj={projOf(pThem)} points={live ? (w.score?.them ?? null) : null} />
           ) : (
             <div className="flex min-w-0 flex-col items-center text-center">
-              <span className="type-caption grid size-14 place-items-center rounded-[3px] border border-dashed border-edge text-[15px] text-muted-foreground">–</span>
+              <span className="type-caption grid size-14 place-items-center rounded-[3px] border border-dashed border-edge text-row text-muted-foreground">–</span>
               <b className="type-caption mt-2 text-[22px] leading-[.95] text-muted-foreground">{w.stand === "median" ? (g.categories ? "The others' middle" : "The middle score") : "A bye"}</b>
-              <span className="mt-1 text-[13px] leading-snug text-muted-foreground">{w.stand === "median" ? (g.categories ? "Odd one out: beat the others' middle in each category" : "Odd one out: beat the others' middle score") : "Nobody to play"}</span>
+              <span className="mt-1 text-detail leading-snug text-muted-foreground">{w.stand === "median" ? (g.categories ? "Odd one out: beat the others' middle in each category" : "Odd one out: beat the others' middle score") : "Nobody to play"}</span>
             </div>
           )}
         </button>
@@ -322,13 +322,13 @@ export function WeekBlock({ g, w, colour, note, move, reveal, news, onMatchup, o
           <PairStrip g={g} mine={w.mine!} theirs={w.theirs} live={live?.players ?? null} hidden={w.theirsHidden ?? 0} />
           {/* The hatches said (the part 9 cold read: unlabelled, they read as loading). */}
           {!!w.theirsHidden && w.them && (
-            <span className="flex items-center gap-1.5 border-t border-border/60 pt-2 text-[13px] text-muted-foreground" data-week-secret={w.theirsHidden}>
+            <span className="flex items-center gap-1.5 border-t border-border/60 pt-2 text-detail text-muted-foreground" data-week-secret={w.theirsHidden}>
               <Lock className="size-3.5 flex-none" aria-hidden />
               {`${w.them.name}'s other ${w.theirsHidden} show as each kicks off`}
             </span>
           )}
           {/* The table opens the sheet, said (the check's P1: it read as static beside last week's chevron). */}
-          <span className="flex min-h-11 items-center justify-between border-t border-border/60 text-[15px] font-semibold" data-week-pairs-door>
+          <span className="flex min-h-11 items-center justify-between border-t border-border/60 text-row font-semibold" data-week-pairs-door>
             {live ? "Each player's points" : projOn ? "Each player's projection" : "Each player's week"}
             <ChevronRight className="size-4 flex-none text-muted-foreground" aria-hidden />
           </span>
@@ -338,15 +338,15 @@ export function WeekBlock({ g, w, colour, note, move, reveal, news, onMatchup, o
         // A sport's lineup: yours by position, theirs under it the same way once the game shows it (lane 6 part 3, the main session:
         // every fantasy app shows your opponent's lineup all week), each row under its owner's name; else theirs in one line.
         <div className="mt-3" data-week-rows>
-          {w.them && Array.isArray(w.theirs) && w.theirs.length > 0 && <p className="mb-1 text-[11px] font-bold uppercase tracking-[0.06em] text-muted-foreground">You</p>}
+          {w.them && Array.isArray(w.theirs) && w.theirs.length > 0 && <p className="mb-1 text-badge font-bold uppercase tracking-[0.06em] text-muted-foreground">You</p>}
           <Starters g={g} faces={w.mine} />
           {w.them && Array.isArray(w.theirs) && w.theirs.length > 0 ? (
             <div data-week-theirs>
-              <p className="mb-1 mt-2.5 text-[11px] font-bold uppercase tracking-[0.06em] text-muted-foreground">{w.them.name}</p>
+              <p className="mb-1 mt-2.5 text-badge font-bold uppercase tracking-[0.06em] text-muted-foreground">{w.them.name}</p>
               <Starters g={g} faces={w.theirs} />
             </div>
           ) : w.them && (
-            <p className="mt-2 flex items-center gap-1.5 text-[13px] text-muted-foreground" data-week-theirs>
+            <p className="mt-2 flex items-center gap-1.5 text-detail text-muted-foreground" data-week-theirs>
               {w.theirs === "hidden" ? <Lock className="size-3.5 flex-none" aria-hidden /> : null}
               {w.theirs === "hidden" ? (w.tone === "behind" && w.episode != null ? `${w.them.name}'s lineup shows with ${epName(words, w.episode, "short")}'s results` : g.lineup?.games ? `${w.them.name}'s starters show as each game kicks off` : `${w.them.name}'s ${g.lineup?.slots ?? ""} show when the week locks`) : Array.isArray(w.theirs) ? `${w.them.name}'s ${w.theirs.length} are locked in · the matchup has them` : null}
             </p>
@@ -354,7 +354,7 @@ export function WeekBlock({ g, w, colour, note, move, reveal, news, onMatchup, o
         </div>
       )}
       {w.state && (
-        <p className={`mt-3 text-[15px] leading-snug text-foreground/90 ${begunHeld && league ? "flex items-center justify-between gap-3" : ""}`} data-week-state>
+        <p className={`mt-3 text-row leading-snug text-foreground/90 ${begunHeld && league ? "flex items-center justify-between gap-3" : ""}`} data-week-state>
           {!small && w.them ? w.state.replace(/ · [^·]*'s (shows when it locks|starters show as each game kicks off)$/, "") : w.state}
           {/* Lane 6 part 6: set, the week ahead as projected ("You're set · projected to win by 14.2"). */}
           {projOn && !w.score && pYou !== null && pThem !== null && /^You're set\b/.test(w.state) && (pYou === pThem ? " · projected even" : ` · projected to ${pYou > pThem ? "win" : "lose"} by ${proj1(Math.abs(pYou - pThem))}`)}
@@ -363,7 +363,7 @@ export function WeekBlock({ g, w, colour, note, move, reveal, news, onMatchup, o
         </p>
       )}
       {note && (
-        <p className="mt-2 text-[15px] leading-snug text-foreground/90" data-week-waivers>
+        <p className="mt-2 text-row leading-snug text-foreground/90" data-week-waivers>
           {note}
         </p>
       )}
@@ -375,8 +375,8 @@ export function WeekBlock({ g, w, colour, note, move, reveal, news, onMatchup, o
         ) : (
           <button type="button" data-open-last onClick={() => onLast(w.last!.episode, w.last!.playerId)} className="nd-press mt-3 flex min-h-11 w-full items-center gap-2.5 border-t border-border pt-2 text-left">
             <ResultSquare r={w.last.result} />
-            <span className="min-w-0 flex-1 text-[15px] font-semibold">{w.last.line.replace(`${epName(words, w.last.episode, "tag")} · `, "")}</span>
-            <span className="text-[13px] text-muted-foreground">
+            <span className="min-w-0 flex-1 text-row font-semibold">{w.last.line.replace(`${epName(words, w.last.episode, "tag")} · `, "")}</span>
+            <span className="text-detail text-muted-foreground">
               {epName(words, w.last.episode, "tag")}
             </span>
             <ChevronRight className="size-4 flex-none text-muted-foreground" aria-hidden />
@@ -391,7 +391,7 @@ export function ResultSquare({ r }: { r: "win" | "loss" | "tie" | "quiet" | "fin
   // A final someone else played (a seat out of it): the title's mark, never a grey F (round e3n's check).
   if (r === "final") return <b aria-label="The final" className="grid size-6 flex-none place-items-center rounded-[2px] bg-input text-foreground"><Trophy className="size-3.5" aria-hidden /></b>;
   const t = r === "win" ? "W" : r === "loss" ? "L" : r === "tie" ? "T" : "–";
-  return <b className={`type-num grid size-6 flex-none place-items-center rounded-[2px] text-[14px] ${r === "win" ? "bg-good text-good-foreground" : r === "quiet" ? "border border-dashed border-edge text-muted-foreground" : "bg-input text-foreground"}`}>{t}</b>;
+  return <b className={`type-num grid size-6 flex-none place-items-center rounded-[2px] text-body-small ${r === "win" ? "bg-good text-good-foreground" : r === "quiet" ? "border border-dashed border-edge text-muted-foreground" : "bg-input text-foreground"}`}>{t}</b>;
 }
 
 /** The waiver week in a line (an exclusive draft's): who you lost and that you're owed one, your claim once it's in, what the
@@ -441,8 +441,8 @@ export function SideBetsRow({ g, words, onOpen, runs }: { g: GameView; words: Sh
         <MessageCircleQuestion className="size-5" aria-hidden />
       </span>
       <span className="min-w-0 flex-1">
-        <b className="block text-[16px] font-semibold">Side bets</b>
-        <small className={`mt-0.5 block text-[13px] ${runs && b.unsettled > 0 ? "font-semibold text-foreground" : "text-muted-foreground"}`}>{detail}</small>
+        <b className="block text-body font-semibold">Side bets</b>
+        <small className={`mt-0.5 block text-detail ${runs && b.unsettled > 0 ? "font-semibold text-foreground" : "text-muted-foreground"}`}>{detail}</small>
       </span>
       <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
     </button>
@@ -460,7 +460,7 @@ export function BetsBody({ g, words, seasonId, runs, onPerson }: { g: GameView; 
   if (!b) return null;
   return (
     <div className="pb-3" data-bets-sheet>
-      {b.bets.length === 0 && <p className="mt-1 text-[15px] text-muted-foreground">No side bets yet. Anyone playing can post one: a question about the next {words.episode.toLowerCase()}, worth a few points to whoever calls it.</p>}
+      {b.bets.length === 0 && <p className="mt-1 text-row text-muted-foreground">No side bets yet. Anyone playing can post one: a question about the next {words.episode.toLowerCase()}, worth a few points to whoever calls it.</p>}
       {[...b.bets]
         .sort((p, q) => (runs ? Number(q.played && !q.settled) - Number(p.played && !p.settled) : 0))
         .map((x) => (
@@ -491,7 +491,7 @@ function BetItem({ g, x, words, runs, onSaved, onPerson }: { g: GameView; x: Sid
   const meta = [`${x.points} ${x.points === 1 ? "pt" : "pts"}`, x.byYou ? "posted by you" : x.by ? `posted by ${first(x.by)}` : null, `${x.calls} called`].filter(Boolean).join(" · ");
   return (
     <article className="border-t border-border py-3.5 first:border-t-0" data-bet={x.betId} data-bet-state={x.open ? "open" : x.settled ? "settled" : x.played ? "to-settle" : "locked"}>
-      <p className="text-[13px] text-muted-foreground">
+      <p className="text-detail text-muted-foreground">
         {epName(words, x.episode, "tag")} · {meta}
       </p>
       <h3 className="mt-1 text-[17px] font-semibold leading-snug">{x.label}</h3>
@@ -500,7 +500,7 @@ function BetItem({ g, x, words, runs, onSaved, onPerson }: { g: GameView; x: Sid
           {x.options ? (
             <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Your call">
               {x.options.map((o) => (
-                <Chip key={o} on={call === o} role="radio" aria-checked={call === o} data-call={o} onClick={() => setCall(call === o ? "" : o)} className="h-11 px-3.5 text-[15px]">
+                <Chip key={o} on={call === o} role="radio" aria-checked={call === o} data-call={o} onClick={() => setCall(call === o ? "" : o)} className="h-11 px-3.5 text-row">
                   {o}
                 </Chip>
               ))}
@@ -508,7 +508,7 @@ function BetItem({ g, x, words, runs, onSaved, onPerson }: { g: GameView; x: Sid
           ) : (
             <input value={call} onChange={(e) => setCall(e.target.value)} placeholder="Your call" aria-label="Your call" className="h-11 w-full rounded-[3px] bg-input/40 px-3 outline-1 -outline-offset-1 outline-input" />
           )}
-          <p className="mt-2 text-[13px] text-muted-foreground">Everyone&apos;s calls show when {epName(words, x.episode, "tag")} starts.{x.calls < 2 ? " It pays once two have called it." : ""}</p>
+          <p className="mt-2 text-detail text-muted-foreground">Everyone&apos;s calls show when {epName(words, x.episode, "tag")} starts.{x.calls < 2 ? " It pays once two have called it." : ""}</p>
           {changed && (
             <Btn tone="ink" wide disabled={busy} onClick={save} className="mt-2.5" data-call-save>
               {busy ? "Saving…" : call.trim() ? `Call it: ${call.trim()}` : "Take back your call"}
@@ -552,7 +552,7 @@ function Calls({ g, x, runs, onSaved, onPerson }: { g: GameView; x: SideBet; run
       toast.quiet(`Not saved: ${(e as Error).message}`);
     }
   };
-  if (!calls.length) return <p className="mt-2 text-[14px] text-muted-foreground">Nobody called it.</p>;
+  if (!calls.length) return <p className="mt-2 text-body-small text-muted-foreground">Nobody called it.</p>;
   const canSettle = runs && x.played;
   return (
     <div className="mt-2">
@@ -562,7 +562,7 @@ function Calls({ g, x, runs, onSaved, onPerson }: { g: GameView; x: SideBet; run
             {/* Who called it opens their sheet in the game (the drill pass, 2026-11-17). */}
             <button type="button" data-door-person={c.playerId} disabled={!onPerson} onClick={() => onPerson?.(c.playerId)} className="nd-press flex min-h-11 min-w-0 flex-1 items-center gap-2.5 text-left disabled:pointer-events-none">
               <Avatar id={g.table.find((r) => r.playerId === c.playerId)?.userId ?? c.playerId} name={c.name} size={26} />
-              <span className="min-w-0 flex-1 text-[15px]">
+              <span className="min-w-0 flex-1 text-row">
                 <b className="font-semibold">{c.you ? "You" : first(c.name)}</b> <span className="text-muted-foreground">·</span> {c.guess}
               </span>
             </button>
@@ -574,31 +574,31 @@ function Calls({ g, x, runs, onSaved, onPerson }: { g: GameView; x: SideBet; run
               ) : (
                 <Mark ok={c.correct} />
               ))}
-            {c.correct === true && x.calls >= 2 && <span className="type-num text-[15px]">+{x.points}</span>}
+            {c.correct === true && x.calls >= 2 && <span className="type-num text-row">+{x.points}</span>}
           </li>
         ))}
       </ul>
-      {!x.played && <p className="mt-1.5 text-[13px] text-muted-foreground">Locked. The AI settles it with the final results.</p>}
+      {!x.played && <p className="mt-1.5 text-detail text-muted-foreground">Locked. The AI settles it with the final results.</p>}
       <Settled x={x} runs={canSettle} />
-      {x.played && x.calls < 2 && <p className="mt-1.5 text-[13px] text-muted-foreground">Fewer than two called it, so it pays nothing.</p>}
+      {x.played && x.calls < 2 && <p className="mt-1.5 text-detail text-muted-foreground">Fewer than two called it, so it pays nothing.</p>}
       {canSettle && !x.settled && (
         <div className="mt-3 rounded-[3px] bg-secondary/60 p-3" data-settle>
-          <p className="text-[14px] font-semibold">What happened?</p>
+          <p className="text-body-small font-semibold">What happened?</p>
           {x.ai && (
-            <p className="mt-1 text-[13px] text-muted-foreground" data-settle-ai>
+            <p className="mt-1 text-detail text-muted-foreground" data-settle-ai>
               {x.ai.answer ? `The AI's answer: ${x.ai.answer}, but it wasn't sure enough to settle it.` : "The AI couldn't find the answer in the episode's sources."}
               {x.ai.answer && x.ai.evidence ? ` ${x.ai.evidence}` : ""}
             </p>
           )}
-          {!x.ai && x.stage === "early" && <p className="mt-1 text-[13px] text-muted-foreground">The AI settles it with the final results, or settle it now.</p>}
+          {!x.ai && x.stage === "early" && <p className="mt-1 text-detail text-muted-foreground">The AI settles it with the final results, or settle it now.</p>}
           <div className="mt-2 flex flex-wrap gap-1.5">
             {answers.map((a) => (
-              <Chip key={a} on={pick === a} data-settle-answer={a} onClick={() => setPick(pick === a ? null : a)} className="h-11 px-3.5 text-[15px]">
+              <Chip key={a} on={pick === a} data-settle-answer={a} onClick={() => setPick(pick === a ? null : a)} className="h-11 px-3.5 text-row">
                 {a}
               </Chip>
             ))}
             {!(x.options && x.options.length === 2 && x.options.every((o) => answers.some((a) => a.toLowerCase() === o.toLowerCase()))) && (
-              <Chip on={pick === ""} data-settle-answer="" onClick={() => setPick(pick === "" ? null : "")} className="h-11 px-3.5 text-[15px]">
+              <Chip on={pick === ""} data-settle-answer="" onClick={() => setPick(pick === "" ? null : "")} className="h-11 px-3.5 text-row">
                 None of these
               </Chip>
             )}
@@ -608,7 +608,7 @@ function Calls({ g, x, runs, onSaved, onPerson }: { g: GameView; x: SideBet; run
               {busy ? "Settling…" : pick ? `Settle: ${pick}` : "Settle: nobody called it"}
             </Btn>
           )}
-          <p className="mt-2 text-[13px] text-muted-foreground">
+          <p className="mt-2 text-detail text-muted-foreground">
             Each call matching it is marked right, the rest wrong. Right calls get +{x.points} in {"that"} week&apos;s total{x.calls >= 2 ? ", so a close matchup that week can change" : ""}. Tap a mark after to change it.
           </p>
         </div>
@@ -635,7 +635,7 @@ function Settled({ x, runs }: { x: SideBet; runs: boolean }) {
   if (!line) return null;
   const tag = d && x.settled ? d.by : x.stage === "early" ? "early" : "waiting";
   return (
-    <p className="mt-1.5 text-[13px] text-muted-foreground" data-settled-by={tag}>
+    <p className="mt-1.5 text-detail text-muted-foreground" data-settled-by={tag}>
       {line.charAt(0).toUpperCase() + line.slice(1)}
     </p>
   );
@@ -666,18 +666,18 @@ function PostBet({ g, episode, words, onSaved }: { g: GameView; episode: number;
   return (
     <section className="mt-2 border-t border-border pt-4" data-post-bet>
       <h3 className="type-head">Post a side bet</h3>
-      <p className="mt-1 text-[13px] text-muted-foreground">
+      <p className="mt-1 text-detail text-muted-foreground">
         On {epName(words, episode, "short")}. Ask it so a call can be right or wrong: &ldquo;Will an idol be played?&rdquo;, &ldquo;Who goes home?&rdquo;
       </p>
       <input value={label} onChange={(e) => setLabel(e.target.value.slice(0, 200))} placeholder="Your question" aria-label="Your question" data-post-label className="mt-2.5 h-11 w-full rounded-[3px] bg-input/40 px-3 outline-1 -outline-offset-1 outline-input" />
       <div className="mt-2.5 flex items-center gap-1.5" role="radiogroup" aria-label="Worth">
-        <span className="mr-1 text-[14px] text-muted-foreground">Worth</span>
+        <span className="mr-1 text-body-small text-muted-foreground">Worth</span>
         {WORTH.map((n) => (
-          <Chip key={n} on={points === n} role="radio" aria-checked={points === n} data-post-worth={n} onClick={() => setPoints(n)} className="h-11 min-w-11 justify-center text-[15px]">
+          <Chip key={n} on={points === n} role="radio" aria-checked={points === n} data-post-worth={n} onClick={() => setPoints(n)} className="h-11 min-w-11 justify-center text-row">
             {n}
           </Chip>
         ))}
-        <span className="ml-1 text-[14px] text-muted-foreground">pts</span>
+        <span className="ml-1 text-body-small text-muted-foreground">pts</span>
       </div>
       <Btn tone="ink" wide disabled={busy || !label.trim()} onClick={post} className="mt-3" data-post-save>
         {busy ? "Posting…" : "Post it"}
@@ -739,14 +739,14 @@ export function YourTeam({ g, words, onFace, onSheet, held = false, league = nul
     <section className="mt-8 px-4" data-your-team data-game-you>
       <div className="mb-1 flex items-baseline justify-between gap-3">
         <h2 className="type-caption text-[24px]">Your team</h2>
-        <button type="button" data-door-you onClick={onSheet} className="inline-flex min-h-11 items-center gap-0.5 text-[14px] font-semibold">
+        <button type="button" data-door-you onClick={onSheet} className="inline-flex min-h-11 items-center gap-0.5 text-body-small font-semibold">
           Week by week
           <ChevronRight className="size-4" aria-hidden />
         </button>
       </div>
-      {spent !== undefined && <p data-team-spent className="-mt-1 mb-0.5 text-[13px] font-semibold">Spent {spent} of {prices!.budget}</p>}
+      {spent !== undefined && <p data-team-spent className="-mt-1 mb-0.5 text-detail font-semibold">Spent {spent} of {prices!.budget}</p>}
       {cap && (
-        <p className="-mt-1 mb-1 text-[13px] text-muted-foreground" data-team-key>
+        <p className="-mt-1 mb-1 text-detail text-muted-foreground" data-team-key>
           {cap.open ? `Your captain scores ${timesSay(cap.times)}×: change it until kickoff.` : `Your captain scores ${timesSay(cap.times)}×.`}
         </p>
       )}
@@ -781,22 +781,22 @@ export function YourTeam({ g, words, onFace, onSheet, held = false, league = nul
           return (
             <li key={id} className="flex items-center gap-2 border-t border-border">
               <button type="button" data-door-cast={id} onClick={() => onFace(id)} className="nd-press flex min-h-14 min-w-0 flex-1 items-center gap-3 py-1.5 text-left">
-                <Face src={c.photo} name={c.name} out={c.knocked || !yours} className="size-10 flex-none rounded-[2px] text-[15px]" />
+                <Face src={c.photo} name={c.name} out={c.knocked || !yours} className="size-10 flex-none rounded-[2px] text-row" />
                 <span className="min-w-0 flex-1">
-                  <b className={`flex min-w-0 items-center gap-1.5 text-[16px] font-semibold ${c.knocked || !yours ? "text-muted-foreground" : ""}`}>
+                  <b className={`flex min-w-0 items-center gap-1.5 text-body font-semibold ${c.knocked || !yours ? "text-muted-foreground" : ""}`}>
                     <span className="truncate">{c.name}</span>
                     {/* An athlete's number beside his name (the cold read: "Chase #1" on the lineup read as Chase Brown here). */}
-                    {league && c.number && <span className="type-num flex-none text-[13px] font-normal text-muted-foreground">#{c.number}</span>}
+                    {league && c.number && <span className="type-num flex-none text-detail font-normal text-muted-foreground">#{c.number}</span>}
                     {isCap && cap && (
-                      <span data-team-captain className="type-caption flex-none rounded-[2px] bg-foreground px-1 text-[11px] leading-[16px] tracking-[0.04em] text-background" aria-label="captain">
+                      <span data-team-captain className="type-caption flex-none rounded-[2px] bg-foreground px-1 text-badge leading-[16px] tracking-[0.04em] text-background" aria-label="captain">
                         C
                       </span>
                     )}
                   </b>
-                  <small className="block text-[13px] text-muted-foreground">{offer && proj !== null ? `${line} · proj ${fmt(proj)}` : line}</small>
+                  <small className="block text-detail text-muted-foreground">{offer && proj !== null ? `${line} · proj ${fmt(proj)}` : line}</small>
                   {/* BACKLOG 471, 10: a sport's player's newest game, what scored (a game being played: so far). */}
                   {!held && yours && league && c.stats?.length ? (
-                    <small className="line-clamp-2 text-[13px] text-foreground/85" data-team-stats={id}>
+                    <small className="line-clamp-2 text-detail text-foreground/85" data-team-stats={id}>
                       {/* Its week named (the part 10 cold read: a week under way mixes this week's lines with last week's). */}
                       {c.statsOf != null && <span className="text-muted-foreground">{`${epName(words, c.statsOf, "short")}: `}</span>}
                       {statWords(c.stats, league)}
@@ -810,19 +810,19 @@ export function YourTeam({ g, words, onFace, onSheet, held = false, league = nul
                     <span className={`type-num text-[22px] leading-none ${held || projWhen === "before" ? "text-muted-foreground" : ""}`} data-team-points={held ? "held" : points}>
                       {held ? "–" : projWhen === "before" ? fmt(proj!) : fmt(points)}
                     </span>
-                    {projWhen === "before" && <small className="mt-1 text-[13px] leading-none text-muted-foreground" data-team-proj={proj}>proj</small>}
-                    {projWhen === "during" && <small className="mt-1 text-[13px] leading-none text-muted-foreground" data-team-proj={proj}>{`of ${fmt(proj!)} proj`}</small>}
+                    {projWhen === "before" && <small className="mt-1 text-detail leading-none text-muted-foreground" data-team-proj={proj}>proj</small>}
+                    {projWhen === "during" && <small className="mt-1 text-detail leading-none text-muted-foreground" data-team-proj={proj}>{`of ${fmt(proj!)} proj`}</small>}
                     {projWhen === "after" && !held && (
-                      <small className={`mt-1 text-[13px] leading-none ${points >= proj! ? "font-semibold text-good" : "text-muted-foreground"}`} data-team-proj={proj}>
+                      <small className={`mt-1 text-detail leading-none ${points >= proj! ? "font-semibold text-good" : "text-muted-foreground"}`} data-team-proj={proj}>
                         {`${points >= proj! ? "+" : "−"}${fmt(Math.abs(Math.round((points - proj!) * 10) / 10))} vs proj`}
                       </small>
                     )}
-                    {isCap && cap && !held && projWhen === null && <small className="mt-1 text-[13px] leading-none text-muted-foreground">{`${timesSay(cap.times)}× as captain`}</small>}
+                    {isCap && cap && !held && projWhen === null && <small className="mt-1 text-detail leading-none text-muted-foreground">{`${timesSay(cap.times)}× as captain`}</small>}
                   </span>
                 )}
                 {benchCol && !offer && !cats && (
                   // What they scored while you sat them: lit when it beat what they scored as a starter (a call that cost you).
-                  <span className={`type-num w-[4.5rem] flex-none text-right text-[15px] leading-none ${bench > points && !held ? "text-foreground" : "text-muted-foreground"}`} data-team-bench={held ? "held" : bench} aria-label={held ? undefined : `${fmt(bench)} on the bench`}>
+                  <span className={`type-num w-[4.5rem] flex-none text-right text-row leading-none ${bench > points && !held ? "text-foreground" : "text-muted-foreground"}`} data-team-bench={held ? "held" : bench} aria-label={held ? undefined : `${fmt(bench)} on the bench`}>
                     {held ? "–" : fmt(bench)}
                   </span>
                 )}
@@ -833,7 +833,7 @@ export function YourTeam({ g, words, onFace, onSheet, held = false, league = nul
                   data-make-captain={id}
                   disabled={!!naming}
                   onClick={() => void nameCaptain(id)}
-                  className="nd-press inline-flex h-11 flex-none items-center rounded-[3px] px-3 text-[14px] font-semibold outline-1 -outline-offset-1 outline-edge disabled:opacity-60"
+                  className="nd-press inline-flex h-11 flex-none items-center rounded-[3px] px-3 text-body-small font-semibold outline-1 -outline-offset-1 outline-edge disabled:opacity-60"
                 >
                   {naming === id ? "Naming…" : "Make captain"}
                 </button>
@@ -843,7 +843,7 @@ export function YourTeam({ g, words, onFace, onSheet, held = false, league = nul
         })}
         {lineup && predictions !== 0 && (
           <li className="flex min-h-12 items-center gap-3 border-t border-border py-1.5" data-team-predictions>
-            <span className="min-w-0 flex-1 text-[16px] font-semibold">Predictions</span>
+            <span className="min-w-0 flex-1 text-body font-semibold">Predictions</span>
             <span className="type-num text-[22px] leading-none" data-team-points={predictions}>
               {fmt(predictions)}
             </span>
@@ -851,7 +851,7 @@ export function YourTeam({ g, words, onFace, onSheet, held = false, league = nul
         )}
         {lineup && !cats && (
           <li className="flex min-h-12 items-center gap-3 border-t-2 border-foreground/40 py-1.5" data-team-total>
-            <span className="min-w-0 flex-1 text-[16px] font-bold">Your total</span>
+            <span className="min-w-0 flex-1 text-body font-bold">Your total</span>
             <span className="type-num text-[22px] leading-none">{fmt(r.total)}</span>
           </li>
         )}
@@ -992,15 +992,15 @@ export function MatchupBody({ g, pid, n, words, sport, league = null, onFace, on
       <Avatar id={r.userId ?? r.playerId} name={r.name} size={44} />
       <b className="type-head mt-1.5 max-w-full truncate">{name(r)}</b>
       {/* A one-game game's record says nothing the score doesn't. */}
-      <span className="type-num mt-1 text-[13px] text-muted-foreground">{oneGame(g) ? "" : (recordWords(r.record) ?? "")}</span>
+      <span className="type-num mt-1 text-detail text-muted-foreground">{oneGame(g) ? "" : (recordWords(r.record) ?? "")}</span>
       {total !== null && <b className="type-num mt-1.5 text-[34px] leading-none">{sport ? proj1(total) : fmt(total)}</b>}
       {total !== null && proj !== null && toCome && (
         <span className="mt-1 text-[12px] leading-none text-muted-foreground" data-matchup-proj={proj}>
-          <span className="text-[13px] tabular-nums text-foreground/90">{proj1(proj)}</span> proj
+          <span className="text-detail tabular-nums text-foreground/90">{proj1(proj)}</span> proj
         </span>
       )}
       {total === null && proj !== null && (
-        <span className="mt-1 text-[13px] leading-none text-muted-foreground" data-matchup-proj={proj}>
+        <span className="mt-1 text-detail leading-none text-muted-foreground" data-matchup-proj={proj}>
           <span className="text-[20px] font-semibold tabular-nums text-foreground/90">{proj1(proj)}</span> proj
         </span>
       )}
@@ -1020,7 +1020,7 @@ export function MatchupBody({ g, pid, n, words, sport, league = null, onFace, on
       <div className="flex min-w-0 flex-col items-center text-center">
         <span className="type-caption grid size-11 place-items-center rounded-[3px] border border-dashed border-edge text-muted-foreground">–</span>
         <b className="type-head mt-1.5 text-muted-foreground">{m.stand === "median" ? middleOf(g) : "A bye"}</b>
-        {total !== null ? <b className="type-num mt-1.5 text-[34px] leading-none">{fmt(total)}</b> : <span className="mt-1 text-[13px] text-muted-foreground">{m.stand === "median" ? "known when results are in" : "nobody to play"}</span>}
+        {total !== null ? <b className="type-num mt-1.5 text-[34px] leading-none">{fmt(total)}</b> : <span className="mt-1 text-detail text-muted-foreground">{m.stand === "median" ? "known when results are in" : "nobody to play"}</span>}
       </div>
     );
   // A bye on the bench is no game to play (lane 6 part 8: "Change your lineup" stayed with every game kicked off and the lineup locked).
@@ -1031,7 +1031,7 @@ export function MatchupBody({ g, pid, n, words, sport, league = null, onFace, on
   // live pair is what the first view is for), and its place says who's on now, a tap scrolling to his pair.
   const begun = !!sport && !!g.lineup?.games && g.lineup.episode === n && Object.values(g.lineup.games).some((x) => x.locked && !x.bye);
   const change = yours && g.lineup ? (
-    <button type="button" onClick={() => openMoves("lineup", g.leagueId)} data-matchup-change={begun ? "under" : "top"} className={`${begun ? "mt-3" : "mt-2"} inline-flex min-h-11 items-center gap-0.5 text-[15px] font-semibold`}>
+    <button type="button" onClick={() => openMoves("lineup", g.leagueId)} data-matchup-change={begun ? "under" : "top"} className={`${begun ? "mt-3" : "mt-2"} inline-flex min-h-11 items-center gap-0.5 text-row font-semibold`}>
       {A.short > 0 ? `${g.lineup.slots - A.short} of ${g.lineup.slots} set · set your lineup` : "Change your lineup"}
       <ChevronRight className="size-4" aria-hidden />
     </button>
@@ -1066,7 +1066,7 @@ export function MatchupBody({ g, pid, n, words, sport, league = null, onFace, on
     <div className="pb-3" data-matchup-sheet={`${pid}:${n}`}>
       <div className="grid grid-cols-[1fr_auto_1fr] items-start gap-2" data-matchup-head>
         {head(m.a, m.sq?.result?.us ?? A.total, projSide(A))}
-        <span className="mt-3 flex justify-center">{res ? <ResultSquare r={res.r === "W" ? "win" : res.r === "L" ? "loss" : "tie"} /> : live && Object.values(live.players).some((x) => x.state === "live") ? <i aria-label="Live" data-matchup-live className="mt-1.5 size-1.5 rounded-full bg-live" /> : <span className="type-caption text-[15px] tracking-[0.06em] text-muted-foreground">and</span>}</span>
+        <span className="mt-3 flex justify-center">{res ? <ResultSquare r={res.r === "W" ? "win" : res.r === "L" ? "loss" : "tie"} /> : live && Object.values(live.players).some((x) => x.state === "live") ? <i aria-label="Live" data-matchup-live className="mt-1.5 size-1.5 rounded-full bg-live" /> : <span className="type-caption text-row tracking-[0.06em] text-muted-foreground">and</span>}</span>
         {head(m.b, m.sq?.result?.them ?? B.total, projSide(B))}
       </div>
       {(!begun || !(pairs && jumpIds.length > 0)) && change}
@@ -1074,7 +1074,7 @@ export function MatchupBody({ g, pid, n, words, sport, league = null, onFace, on
           part 9 check: under the pairs it sat 2400 px down on a Sunday with Jacobs to come). */}
       {begun && pairs && jumpIds.length > 0 && (
         <div className="mt-2 flex items-center justify-between gap-3">
-        <button type="button" onClick={() => jump(jumpIds[0])} data-matchup-jump={liveIds.length ? "live" : "next"} className="inline-flex min-h-11 min-w-0 items-center gap-1.5 text-[15px] font-semibold">
+        <button type="button" onClick={() => jump(jumpIds[0])} data-matchup-jump={liveIds.length ? "live" : "next"} className="inline-flex min-h-11 min-w-0 items-center gap-1.5 text-row font-semibold">
           {liveIds.length ? <i className="size-1.5 flex-none rounded-full bg-live" aria-hidden /> : null}
           <span className="truncate">
             {liveIds.length ? "On now: " : "Next: "}
@@ -1084,7 +1084,7 @@ export function MatchupBody({ g, pid, n, words, sport, league = null, onFace, on
           <ChevronDown className="size-4 flex-none" aria-hidden />
         </button>
         {yours && g.lineup && (
-          <button type="button" onClick={() => openMoves("lineup", g.leagueId)} data-matchup-change="beside" className="inline-flex min-h-11 flex-none items-center gap-0.5 text-[15px] font-semibold text-muted-foreground">
+          <button type="button" onClick={() => openMoves("lineup", g.leagueId)} data-matchup-change="beside" className="inline-flex min-h-11 flex-none items-center gap-0.5 text-row font-semibold text-muted-foreground">
             Lineup
             <ChevronRight className="size-4" aria-hidden />
           </button>
@@ -1112,13 +1112,13 @@ export function MatchupBody({ g, pid, n, words, sport, league = null, onFace, on
       )}
       {/* Lane 6 part 9: a game keeping starters secret shows each of theirs at his kickoff; the rest, said. */}
       {!m.played && m.a?.you && m.b && g.locked?.episode === n && !!g.locked.hidden && (
-        <p className="mt-2 flex items-center gap-1.5 text-[13px] text-muted-foreground" data-matchup-secret={g.locked.hidden}>
+        <p className="mt-2 flex items-center gap-1.5 text-detail text-muted-foreground" data-matchup-secret={g.locked.hidden}>
           <Lock className="size-3.5 flex-none" aria-hidden />
           {`${first(m.b.name)}'s other ${g.locked.hidden} show as each kicks off`}
         </p>
       )}
       {(A.team || B.team) && (
-        <p className="mt-2 flex items-center gap-1.5 text-[13px] text-muted-foreground" data-matchup-hidden>
+        <p className="mt-2 flex items-center gap-1.5 text-detail text-muted-foreground" data-matchup-hidden>
           <Lock className="size-3.5 flex-none" aria-hidden />
           {A.team && B.team ? "Until the lock, everyone on each team." : `Until the lock, everyone on ${name(m.b)}'s team.`}
         </p>
@@ -1130,7 +1130,7 @@ export function MatchupBody({ g, pid, n, words, sport, league = null, onFace, on
         </div>
       )}
       {m.played && !sport && (A.best || B.best) && (
-        <div className="mt-3 grid grid-cols-2 gap-3 border-t border-border pt-2 text-[13px] leading-snug" data-matchup-best>
+        <div className="mt-3 grid grid-cols-2 gap-3 border-t border-border pt-2 text-detail leading-snug" data-matchup-best>
           {[A, B].map((s, i) => (
             <p key={i} className="text-muted-foreground">
               {s.best ? (
@@ -1138,13 +1138,13 @@ export function MatchupBody({ g, pid, n, words, sport, league = null, onFace, on
                   // The swap that would have scored more: the two side by side that week (the drill pass, 2026-11-17).
                   <button type="button" data-best-door={`${s.best.inId}:${s.best.outId}`} onClick={() => onCompare(s.best!.inId!, s.best!.outId!)} className="nd-press -my-1 flex min-h-11 w-full items-center gap-1 py-1 text-left">
                     <span className="min-w-0 flex-1">
-                      Best lineup <b className="type-num text-[15px] text-foreground">{fmt(s.best.best)}</b> (+{fmt(s.best.cost)}): {castName(faceIn(g, s.best.inId), g)} for {castName(faceIn(g, s.best.outId), g)}
+                      Best lineup <b className="type-num text-row text-foreground">{fmt(s.best.best)}</b> (+{fmt(s.best.cost)}): {castName(faceIn(g, s.best.inId), g)} for {castName(faceIn(g, s.best.outId), g)}
                     </span>
                     <ChevronRight className="size-4 flex-none" aria-hidden />
                   </button>
                 ) : s.best.cost > 0 ? (
                   <>
-                    Best lineup <b className="type-num text-[15px] text-foreground">{fmt(s.best.best)}</b> (+{fmt(s.best.cost)})
+                    Best lineup <b className="type-num text-row text-foreground">{fmt(s.best.best)}</b> (+{fmt(s.best.cost)})
                   </>
                 ) : (
                   "Best lineup: as started"
@@ -1155,12 +1155,12 @@ export function MatchupBody({ g, pid, n, words, sport, league = null, onFace, on
         </div>
       )}
       {m.played && !m.wa && (
-        <p className="mt-2 text-[13px] text-muted-foreground" data-matchup-no-lines>
+        <p className="mt-2 text-detail text-muted-foreground" data-matchup-no-lines>
           Each player&apos;s line for this week isn&apos;t in yet, only the totals.
         </p>
       )}
       {m.played && (m.wa?.predictions || m.wb?.predictions) ? (
-        <p className="mt-3 text-[13px] text-muted-foreground">
+        <p className="mt-3 text-detail text-muted-foreground">
           Side bets that {words.episode.toLowerCase()}: {m.a?.you ? "you" : first(m.a?.name ?? "")} {signed(m.wa?.predictions ?? 0)}
           {m.b ? `, ${m.b.you ? "you" : first(m.b.name)} ${signed(m.wb?.predictions ?? 0)}` : ""} (in the totals)
         </p>
@@ -1189,12 +1189,12 @@ function Column({ g, who, total, lines: given, max, neg, played, dim, noBars, la
       )}
       {label && lines && lines !== "hidden" && lines.length > 0 && <p className="type-label mt-1 text-muted-foreground">{label}</p>}
       {lines === "hidden" ? (
-        <p className="flex items-center gap-1.5 text-[13px] text-muted-foreground" data-matchup-hidden>
+        <p className="flex items-center gap-1.5 text-detail text-muted-foreground" data-matchup-hidden>
           <Lock className="size-3.5" aria-hidden />
           Shows when it locks
         </p>
       ) : lines === null ? (
-        <p className="text-[13px] text-muted-foreground">No lineup</p>
+        <p className="text-detail text-muted-foreground">No lineup</p>
       ) : (
         <ul className="flex flex-col">
           {lines.map((l) => {
@@ -1205,9 +1205,9 @@ function Column({ g, who, total, lines: given, max, neg, played, dim, noBars, la
                 <button type="button" data-door-cast={l.id} onClick={() => onFace(l.id)} className={`nd-press flex min-h-11 w-full flex-col justify-center border-t border-border py-1.5 text-left ${dim ? "text-muted-foreground" : ""}`}>
                   <span className="flex w-full items-center gap-1.5">
                     <Face src={c?.photo ?? null} name={c?.name} out={c?.knocked} className="size-7 flex-none rounded-[2px] text-[12px]" />
-                    <span className={`min-w-0 flex-1 truncate ${caps ? `font-semibold ${dim ? "text-[13px]" : "text-[15px]"}` : "text-[14px] font-semibold"}`}>{castName(c, g)}</span>
-                    {(slots.get(l.id) ?? c?.role) && <span className="text-[11px] font-bold tracking-[0.04em] text-muted-foreground">{slots.get(l.id) ?? slotWord(c?.role)}</span>}
-                    {played ? <b className={`type-num text-[17px] ${caps ? (dim ? "font-normal text-muted-foreground" : "") : l.points > 0 ? "text-good" : "text-muted-foreground"}`}>{caps ? proj1(l.points) : signed(l.points)}</b> : lens === "projected" ? <span className={`tabular-nums text-muted-foreground ${dim ? "text-[13px]" : "text-[14px]"}`} data-column-proj>{c?.projected != null ? proj1(c.projected) : "–"}</span> : lens ? <span className="type-num text-[14px] text-muted-foreground">{fmt(c?.points ?? 0)}</span> : null}
+                    <span className={`min-w-0 flex-1 truncate ${caps ? `font-semibold ${dim ? "text-detail" : "text-row"}` : "text-body-small font-semibold"}`}>{castName(c, g)}</span>
+                    {(slots.get(l.id) ?? c?.role) && <span className="text-badge font-bold tracking-[0.04em] text-muted-foreground">{slots.get(l.id) ?? slotWord(c?.role)}</span>}
+                    {played ? <b className={`type-num text-[17px] ${caps ? (dim ? "font-normal text-muted-foreground" : "") : l.points > 0 ? "text-good" : "text-muted-foreground"}`}>{caps ? proj1(l.points) : signed(l.points)}</b> : lens === "projected" ? <span className={`tabular-nums text-muted-foreground ${dim ? "text-detail" : "text-body-small"}`} data-column-proj>{c?.projected != null ? proj1(c.projected) : "–"}</span> : lens ? <span className="type-num text-body-small text-muted-foreground">{fmt(c?.points ?? 0)}</span> : null}
                   </span>
                   {played && !noBars && (
                     <span className="relative mt-1 block h-1.5 w-full" aria-hidden>
@@ -1228,7 +1228,7 @@ function Column({ g, who, total, lines: given, max, neg, played, dim, noBars, la
         </ul>
       )}
       {hidden > 0 && (
-        <button type="button" onClick={() => setAll(true)} className="inline-flex min-h-11 items-center text-[14px] font-semibold" data-matchup-more>
+        <button type="button" onClick={() => setAll(true)} className="inline-flex min-h-11 items-center text-body-small font-semibold" data-matchup-more>
           {hidden} more
         </button>
       )}
@@ -1251,16 +1251,16 @@ export function WeekGames({ g, words, onOpen, behind = false }: { g: GameView; w
       <span className={`flex min-w-0 items-center gap-1.5 ${end ? "flex-row-reverse text-right" : ""}`}>
         <Avatar id={r.userId ?? r.playerId} name={r.name} size={26} />
         <span className="min-w-0">
-          <b className="block truncate text-[15px] font-semibold leading-tight">{first(r.name)}</b>
+          <b className="block truncate text-row font-semibold leading-tight">{first(r.name)}</b>
           {g.categories?.by === "categories" ? (
-            <span className="type-num block text-[13px] text-muted-foreground">{recordWords(r.record, true) ?? ""}</span>
+            <span className="type-num block text-detail text-muted-foreground">{recordWords(r.record, true) ?? ""}</span>
           ) : (
             <span className="block text-[12.5px] leading-tight text-muted-foreground">{r.record ? recordSaid(r.record) : ""}</span>
           )}
         </span>
       </span>
     ) : (
-      <span className={`text-[13px] text-muted-foreground ${end ? "text-right" : ""}`}>{middleOf(g)}</span>
+      <span className={`text-detail text-muted-foreground ${end ? "text-right" : ""}`}>{middleOf(g)}</span>
     );
   const status = (x: (typeof others)[number]) => {
     if (x.locked) return "Locked";
@@ -1275,16 +1275,16 @@ export function WeekGames({ g, words, onOpen, behind = false }: { g: GameView; w
     <section className="mx-4 mt-5" data-week-games>
       <div className="mb-1 flex items-baseline justify-between gap-3">
         <h2 className="type-caption text-[20px]">The other games</h2>
-        <span className="text-[13px] text-muted-foreground">
+        <span className="text-detail text-muted-foreground">
           {epName(words, wk.episode, "tag")}
         </span>
       </div>
       {others.map((x) => (
         <button key={x.a} type="button" data-week-game={x.a} onClick={() => onOpen(x.a, wk.episode)} className="nd-press grid min-h-[56px] w-full grid-cols-[1fr_auto_1fr_auto] items-center gap-2 border-t border-border py-1.5 text-left">
           {side(row(x.a))}
-          <span className="text-[13px] text-muted-foreground">and</span>
+          <span className="text-detail text-muted-foreground">and</span>
           {side(row(x.b), true)}
-          <span className="flex items-center gap-0.5 pl-1 text-[13px] text-muted-foreground">
+          <span className="flex items-center gap-0.5 pl-1 text-detail text-muted-foreground">
             <span className="max-w-[86px] text-right leading-tight">{status(x)}</span>
             <ChevronRight className="size-4 flex-none" aria-hidden />
           </span>
@@ -1316,10 +1316,10 @@ export function EpisodeGames({ g, episode, onOpen, unit = "week" }: { g: GameVie
         <button key={x.a.playerId} type="button" data-episode-game={x.a.playerId} onClick={() => onOpen(x.a.playerId)} className="nd-press grid min-h-12 w-full grid-cols-[1fr_auto_1fr_auto] items-center gap-2 border-t border-border py-1 text-left">
           <span className="flex min-w-0 items-center gap-1.5">
             <ResultSquare r={x.r === "W" ? "win" : x.r === "L" ? "loss" : "tie"} />
-            <b className="truncate text-[15px] font-semibold">{x.a.you ? "You" : first(x.a.name)}</b>
+            <b className="truncate text-row font-semibold">{x.a.you ? "You" : first(x.a.name)}</b>
           </span>
           <span className="type-num text-[17px]">{scoreWords(x.us, x.them)}</span>
-          <b className="truncate text-right text-[15px] font-semibold">{x.b ? (x.b.you ? "You" : first(x.b.name)) : x.median ? middleOf(g) : "A bye"}</b>
+          <b className="truncate text-right text-row font-semibold">{x.b ? (x.b.you ? "You" : first(x.b.name)) : x.median ? middleOf(g) : "A bye"}</b>
           <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
         </button>
       ))}
@@ -1399,10 +1399,10 @@ export function PersonSeason({ g, r, words, sport, at = null, onMatchup, onWeek,
     <section data-person-season className="pb-2">
       <p className="mb-1.5 mt-5 flex items-baseline justify-between gap-2">
         <span className="type-label text-muted-foreground">The season</span>
-        <span className="text-[13px] text-muted-foreground">started · on the bench, dim · <i className="inline-block size-1.5 rounded-full bg-live align-middle" aria-hidden /> went home</span>
+        <span className="text-detail text-muted-foreground">started · on the bench, dim · <i className="inline-block size-1.5 rounded-full bg-live align-middle" aria-hidden /> went home</span>
       </p>
       <div ref={scroller} className="-mx-4 overflow-x-auto px-4 [scrollbar-width:none]" data-lineup-matrix>
-        <table className="border-separate border-spacing-x-[3px] border-spacing-y-0 text-[13px]">
+        <table className="border-separate border-spacing-x-[3px] border-spacing-y-0 text-detail">
           <thead>
             <tr>
               <th className="sticky left-0 z-[1] bg-card" />
@@ -1415,8 +1415,8 @@ export function PersonSeason({ g, r, words, sport, at = null, onMatchup, onWeek,
                       // The week's matchup: its square, who against and the week's name, one door.
                       <button type="button" data-person-week={w.episode} onClick={() => onMatchup(w.episode)} aria-label={`${epName(words, w.episode, "long")}: ${s.result.r === "W" ? "won" : s.result.r === "L" ? "lost" : "tied"} against ${o?.name ?? "the middle score"}, ${scoreWords(s.result.us, s.result.them)}`} className="nd-press flex min-h-11 w-full flex-col items-center justify-end gap-0.5">
                         <ResultSquare r={s.result.r === "W" ? "win" : s.result.r === "L" ? "loss" : "tie"} />
-                        <span className="text-[11px] font-semibold">{o ? (o.you ? "You" : first(o.name)) : "Mid"}</span>
-                        <span className={`type-caption block text-center text-[13px] ${w.episode === at ? "text-foreground" : "text-muted-foreground"}`}>
+                        <span className="text-badge font-semibold">{o ? (o.you ? "You" : first(o.name)) : "Mid"}</span>
+                        <span className={`type-caption block text-center text-detail ${w.episode === at ? "text-foreground" : "text-muted-foreground"}`}>
                           {epName(words, w.episode, "narrow")}
                         </span>
                       </button>
@@ -1431,12 +1431,12 @@ export function PersonSeason({ g, r, words, sport, at = null, onMatchup, onWeek,
                           onWeek(w.episode);
                           ev.currentTarget.closest<HTMLElement>("[data-sheet-player]")?.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
                         }}
-                        className={`nd-press type-caption flex min-h-11 w-full items-end justify-center text-center text-[13px] underline decoration-border decoration-2 underline-offset-[4px] ${w.episode === at ? "text-foreground" : "text-muted-foreground"}`}
+                        className={`nd-press type-caption flex min-h-11 w-full items-end justify-center text-center text-detail underline decoration-border decoration-2 underline-offset-[4px] ${w.episode === at ? "text-foreground" : "text-muted-foreground"}`}
                       >
                         {epName(words, w.episode, "narrow")}
                       </button>
                     ) : (
-                      <span className="type-caption block text-center text-[13px] text-muted-foreground">
+                      <span className="type-caption block text-center text-detail text-muted-foreground">
                         {epName(words, w.episode, "narrow")}
                       </span>
                     )}
@@ -1444,7 +1444,7 @@ export function PersonSeason({ g, r, words, sport, at = null, onMatchup, onWeek,
                 );
               })}
               <th className="sticky right-0 z-[1] bg-card pl-2 text-right align-bottom">
-                <span className="type-caption pb-0.5 text-[13px] font-normal text-muted-foreground">Pts</span>
+                <span className="type-caption pb-0.5 text-detail font-normal text-muted-foreground">Pts</span>
               </th>
             </tr>
           </thead>
@@ -1455,9 +1455,9 @@ export function PersonSeason({ g, r, words, sport, at = null, onMatchup, onWeek,
                 <tr key={id}>
                   <th scope="row" className="sticky left-0 z-[1] bg-card pr-1 text-left font-normal">
                     <button type="button" data-door-cast={id} onClick={() => onFace(id)} className="flex min-h-11 max-w-[104px] items-center gap-1.5">
-                      <Face src={c?.photo ?? null} name={c?.name} out={c?.knocked} className="size-6 flex-none rounded-[2px] text-[11px]" />
-                      <span className={`truncate text-[13px] font-semibold ${c?.knocked ? "text-muted-foreground" : ""}`}>{castName(c, g)}</span>
-                      {c?.role && <span className="text-[11px] font-bold text-muted-foreground">{c.role}</span>}
+                      <Face src={c?.photo ?? null} name={c?.name} out={c?.knocked} className="size-6 flex-none rounded-[2px] text-badge" />
+                      <span className={`truncate text-detail font-semibold ${c?.knocked ? "text-muted-foreground" : ""}`}>{castName(c, g)}</span>
+                      {c?.role && <span className="text-badge font-bold text-muted-foreground">{c.role}</span>}
                     </button>
                   </th>
                   {weeks.map((w) => {
@@ -1466,7 +1466,7 @@ export function PersonSeason({ g, r, words, sport, at = null, onMatchup, onWeek,
                       <td key={w.episode} className={`relative ${COL} h-11 rounded-[2px] border-t border-border p-0 text-center align-middle ${x?.start ? "bg-secondary" : ""}`}>
                         {x ? (
                           // That castaway that week: their sheet, at that episode of their story (the drill pass, 2026-11-17).
-                          <button type="button" data-season-cell={`${id}:${w.episode}`} aria-label={`${castName(c, g)}, ${epName(words, w.episode, "long")}: ${signed(x.p)}${x.start ? "" : " on the bench"}`} onClick={() => onFace(id, w.episode)} className={`nd-press type-num grid h-11 w-full place-items-center text-[14px] ${x.start ? "text-foreground" : "text-muted-foreground"}`}>
+                          <button type="button" data-season-cell={`${id}:${w.episode}`} aria-label={`${castName(c, g)}, ${epName(words, w.episode, "long")}: ${signed(x.p)}${x.start ? "" : " on the bench"}`} onClick={() => onFace(id, w.episode)} className={`nd-press type-num grid h-11 w-full place-items-center text-body-small ${x.start ? "text-foreground" : "text-muted-foreground"}`}>
                             {signed(x.p)}
                           </button>
                         ) : (
@@ -1485,14 +1485,14 @@ export function PersonSeason({ g, r, words, sport, at = null, onMatchup, onWeek,
             {[...new Set(weeks.flatMap((w) => (w.slots ?? []).map((x) => x.slot)))].map((k) => (
                 // Round 5 (B2, V-L2-004): a group slot's points each week, so the table adds up to the total.
                 <tr key={`slot-${k}`} data-person-slot={k}>
-                  <th scope="row" className="sticky left-0 z-[1] bg-card pr-1 text-left text-[13px] font-semibold">
+                  <th scope="row" className="sticky left-0 z-[1] bg-card pr-1 text-left text-detail font-semibold">
                     Group slot{weeks.some((w) => (w.slots ?? []).length > 1) ? ` ${k + 1}` : ""}
                   </th>
                   {weeks.map((w) => {
                     const x = (w.slots ?? []).find((y) => y.slot === k);
                     return (
                       <td key={w.episode} className={`${COL} h-11 rounded-[2px] border-t border-border text-center ${x?.status === "held" ? "bg-secondary" : ""}`}>
-                        <span className={`type-num text-[14px] ${x?.status === "held" ? "" : "text-muted-foreground"}`}>{x?.status === "held" ? signed(x.points) : "–"}</span>
+                        <span className={`type-num text-body-small ${x?.status === "held" ? "" : "text-muted-foreground"}`}>{x?.status === "held" ? signed(x.points) : "–"}</span>
                       </td>
                     );
                   })}
@@ -1503,12 +1503,12 @@ export function PersonSeason({ g, r, words, sport, at = null, onMatchup, onWeek,
               ))}
             {!sport && (
               <tr data-person-bench>
-                <th scope="row" className="sticky left-0 z-[1] bg-card pr-1 text-left text-[13px] font-semibold text-muted-foreground">
+                <th scope="row" className="sticky left-0 z-[1] bg-card pr-1 text-left text-detail font-semibold text-muted-foreground">
                   Bench cost
                 </th>
                 {costs.map((c, i) => (
                   <td key={weeks[i].episode} className={`${COL} h-11 border-t border-border text-center`}>
-                    <span className={`type-num text-[14px] ${c.cost > 0 ? "text-foreground" : "text-muted-foreground"}`}>{c.cost > 0 ? fmt(c.cost) : "0"}</span>
+                    <span className={`type-num text-body-small ${c.cost > 0 ? "text-foreground" : "text-muted-foreground"}`}>{c.cost > 0 ? fmt(c.cost) : "0"}</span>
                   </td>
                 ))}
                 <td className="sticky right-0 z-[1] border-t border-border bg-card pl-2 text-right">
@@ -1520,7 +1520,7 @@ export function PersonSeason({ g, r, words, sport, at = null, onMatchup, onWeek,
         </table>
       </div>
       {!sport && (
-        <p className="mt-1.5 text-[13px] leading-snug text-muted-foreground">
+        <p className="mt-1.5 text-detail leading-snug text-muted-foreground">
           Bench cost: what the best lineup from the same people would have added that {words.episode.toLowerCase()}. {season > 0 ? `${fmt(season)} over the season.` : "None this season."}
         </p>
       )}
@@ -1565,19 +1565,19 @@ export function AthleteChart({ games, words }: { games: Logged[]; words: ShowDat
         const wide = xs.length > 8;
         return (
           <div key={label} className="flex items-end gap-2 border-t border-border py-1.5" data-athlete-stat={label}>
-            <span className="w-[56px] flex-none pb-0.5 text-[13px] font-semibold">{label}</span>
+            <span className="w-[56px] flex-none pb-0.5 text-detail font-semibold">{label}</span>
             <div className={`min-w-0 flex-1 ${wide ? "overflow-x-auto [scrollbar-width:none]" : ""}`}>
               <div className="flex items-end gap-1" style={{ width: wide ? xs.length * 32 : undefined }}>
                 {xs.map((x, i) => (
                   <span key={i} className="flex min-w-[28px] flex-1 flex-col items-center gap-0.5">
-                    <span className="type-num text-[11px] text-muted-foreground">{x ?? "–"}</span>
+                    <span className="type-num text-badge text-muted-foreground">{x ?? "–"}</span>
                     {/* A bar from the zero line: up for a positive, a muted bar under the line for a negative, the line alone for 0. */}
                     <span className="flex h-[40px] w-full flex-col justify-end">
                       {x !== null && x > 0 && <span className="block w-full rounded-[1px]" style={{ height: Math.max(2, (x / max) * 34), background: STACK[li] }} />}
                     </span>
                     <span className="block h-px w-full bg-edge" />
                     <span className="flex h-[10px] w-full flex-col">{x !== null && x < 0 && <span className="block w-full rounded-[1px] bg-muted-foreground/60" style={{ height: Math.max(2, (-x / max) * 10) }} />}</span>
-                    {li === picked.length - 1 && <span className="max-w-full truncate text-[11px] text-muted-foreground">{ordered[i].opponent ?? `${words.ep}${ordered[i].episode}`}</span>}
+                    {li === picked.length - 1 && <span className="max-w-full truncate text-badge text-muted-foreground">{ordered[i].opponent ?? `${words.ep}${ordered[i].episode}`}</span>}
                   </span>
                 ))}
               </div>
@@ -1682,7 +1682,7 @@ function PairRow({ g, p, max, played, onCompare, proj = false, lens = "actual", 
           <span className="held-hatch size-7 flex-none rounded-[2px]" />
         </span>
       ) : (
-        <span className={`self-center text-[13px] text-muted-foreground ${end ? "text-left" : "text-right"}`}>–</span>
+        <span className={`self-center text-detail text-muted-foreground ${end ? "text-left" : "text-right"}`}>–</span>
       );
     const c = faceIn(g, l.id);
     const w = (Math.abs(l.points) / max) * 100;
@@ -1703,17 +1703,17 @@ function PairRow({ g, p, max, played, onCompare, proj = false, lens = "actual", 
         </span>
       ) : lens === "actual" && st?.state === "pre" ? (
         <span className="flex flex-none flex-col items-center leading-none text-muted-foreground" data-pair-kick={st.at ?? ""}>
-          {st.at && <span className="type-caption text-[11px] tracking-[0.06em]">{dayOf(Date.parse(st.at))}</span>}
+          {st.at && <span className="type-caption text-badge tracking-[0.06em]">{dayOf(Date.parse(st.at))}</span>}
           <span className="type-num mt-0.5 text-[12px]">{st.at ? timeOf(Date.parse(st.at)) : "–"}</span>
           {/* His projection under his kickoff, as the page's table has it (the part 10 check: a projection there, a kickoff here). */}
           {pr !== null && (
-            <span className="mt-1 text-[11px]" data-pair-kick-proj={pr}>
+            <span className="mt-1 text-badge" data-pair-kick-proj={pr}>
               <span className="tabular-nums text-foreground/90">{proj1(pr)}</span> proj
             </span>
           )}
         </span>
       ) : lens === "actual" && st?.state === "bye" ? (
-        <span className="type-caption flex-none rounded-[2px] bg-quiet-tag px-1.5 py-0.5 text-[11px] tracking-[0.06em] text-quiet-tag-foreground" data-pair-bye>
+        <span className="type-caption flex-none rounded-[2px] bg-quiet-tag px-1.5 py-0.5 text-badge tracking-[0.06em] text-quiet-tag-foreground" data-pair-bye>
           Bye
         </span>
       ) : numbers ? (
@@ -1721,7 +1721,7 @@ function PairRow({ g, p, max, played, onCompare, proj = false, lens = "actual", 
           <span className="flex items-center gap-1">
             {lens === "actual" && st?.state === "live" && <i aria-label="playing now" data-pair-live className="size-1.5 rounded-full bg-live" />}
             {/* A projection in upright plain figures, a score in the italic score face; the lower muted only once both are settled. */}
-            <b className={lens === "proj" ? `text-[16px] tabular-nums ${strong ? "font-bold" : "font-normal"}` : `type-num text-[17px] ${strong ? "text-foreground" : win && settled ? "font-normal text-muted-foreground" : "font-normal text-foreground"}`}>{v === null ? "–" : lens === "proj" || league ? proj1(v) : signed(r1(v))}</b>
+            <b className={lens === "proj" ? `text-body tabular-nums ${strong ? "font-bold" : "font-normal"}` : `type-num text-[17px] ${strong ? "text-foreground" : win && settled ? "font-normal text-muted-foreground" : "font-normal text-foreground"}`}>{v === null ? "–" : lens === "proj" || league ? proj1(v) : signed(r1(v))}</b>
           </span>
           {lens === "actual" && st?.state === "live" && pr !== null && <span className="mt-0.5 text-[12px] text-muted-foreground"><span className="tabular-nums text-foreground/90">{proj1(pr)}</span> proj</span>}
         </span>
@@ -1733,8 +1733,8 @@ function PairRow({ g, p, max, played, onCompare, proj = false, lens = "actual", 
           {num}
           <span className={`min-w-0 flex-1 ${end ? "text-left" : "text-right"}`}>
             {/* A name in a row is read (the type pass, DESIGN.md's reading layer): normal width, a long surname wrapping, never cut. */}
-            <span className={`block text-[15px] font-semibold leading-tight [overflow-wrap:anywhere] ${win && win !== k && settled && numbers ? "text-muted-foreground" : ""}`}>{castName(c, g)}</span>
-            {p.slot === "Flex" && c?.role && <span className="block text-[11px] font-bold text-muted-foreground">{slotWord(c.role.toUpperCase())}</span>}
+            <span className={`block text-row font-semibold leading-tight [overflow-wrap:anywhere] ${win && win !== k && settled && numbers ? "text-muted-foreground" : ""}`}>{castName(c, g)}</span>
+            {p.slot === "Flex" && c?.role && <span className="block text-badge font-bold text-muted-foreground">{slotWord(c.role.toUpperCase())}</span>}
           </span>
           <Face src={c?.photo ?? null} name={c?.name} out={c?.knocked} className="size-7 flex-none rounded-[2px] text-[12px]" />
         </span>
@@ -1819,7 +1819,7 @@ export function CompareBody({ g, a, b, episode, words, onFace, onEpisode }: { g:
     return hs.length ? hs.map((r) => (r.you ? "Yours" : `${first(r.name)}'s`)).join(", ") : "Free";
   };
   const ca = faceIn(g, a), cb = faceIn(g, b);
-  if (!cw || !ca || !cb) return <p className="pb-3 text-[15px] text-muted-foreground">No weeks counted yet in this game.</p>;
+  if (!cw || !ca || !cb) return <p className="pb-3 text-row text-muted-foreground">No weeks counted yet in this game.</p>;
   const sa = (cw.points[a] ?? cw.episodes.map(() => 0)).map(r1), sb = (cw.points[b] ?? cw.episodes.map(() => 0)).map(r1);
   // The week under way is "so far", never in the season's total or its count of weeks.
   const counted = cw.episodes.length - (wl ? 1 : 0);
@@ -1839,9 +1839,9 @@ export function CompareBody({ g, a, b, episode, words, onFace, onEpisode }: { g:
         <i className="inline-block size-2.5 flex-none rounded-[2px]" style={{ background: colour }} aria-hidden />
         {castName(c, g)}
       </b>
-      <span className="mt-0.5 text-[13px] text-muted-foreground">{[c.role ? slotWord(c.role.toUpperCase()) : null, whose(c.id)].filter(Boolean).join(" · ")}</span>
+      <span className="mt-0.5 text-detail text-muted-foreground">{[c.role ? slotWord(c.role.toUpperCase()) : null, whose(c.id)].filter(Boolean).join(" · ")}</span>
       {wk !== null && <b className="type-num mt-1 text-[26px] leading-none">{signed(wk)}</b>}
-      <span className="mt-0.5 text-[13px] text-muted-foreground">
+      <span className="mt-0.5 text-detail text-muted-foreground">
         {wk !== null ? `${epName(words, episode!, "tag")}${wl && episode === wl.episode ? " so far" : ""} · ` : ""}
         {fmt(total)} over {counted} {counted === 1 ? "week" : "weeks"}
       </span>
@@ -1851,7 +1851,7 @@ export function CompareBody({ g, a, b, episode, words, onFace, onEpisode }: { g:
     <div className="pb-3" data-compare={`${a}:${b}`}>
       <div className="grid grid-cols-[1fr_auto_1fr] items-start gap-2">
         {head(ca, ta, at >= 0 ? sa[at] : null, YOURS)}
-        <span className="mt-5 text-[14px] text-muted-foreground">and</span>
+        <span className="mt-5 text-body-small text-muted-foreground">and</span>
         {head(cb, tb, at >= 0 ? sb[at] : null, THEIRS)}
       </div>
       <p className="type-label mb-1 mt-4 text-muted-foreground">Week by week</p>
@@ -1896,9 +1896,9 @@ export function CompareBody({ g, a, b, episode, words, onFace, onEpisode }: { g:
         </div>
       </div>
       {!labels && (
-        <table className="mt-2 w-full text-[15px]" data-compare-table>
+        <table className="mt-2 w-full text-row" data-compare-table>
           <thead>
-            <tr className="text-[13px] text-muted-foreground">
+            <tr className="text-detail text-muted-foreground">
               <th className="py-1 text-left font-normal">{words.episode}</th>
               <th className="py-1 text-right font-semibold">{castName(ca, g)}</th>
               <th className="py-1 text-right font-semibold">{castName(cb, g)}</th>
@@ -1998,32 +1998,32 @@ export function GameTable({ g, words, onFace, ground = "var(--background)" }: { 
       {big && <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={`Search ${g.cast.length}`} aria-label="Search by name" className="mb-2 h-11 w-full rounded-[3px] bg-input/40 px-3 outline-1 -outline-offset-1 outline-input" />}
       <div className="-mx-4 flex gap-1.5 overflow-x-auto px-4 pb-2 [scrollbar-width:none]" role="radiogroup" aria-label="Who to show">
         {chips.map(([k, label]) => (
-          <Chip key={k} on={filter === k} role="radio" aria-checked={filter === k} data-table-filter={k} onClick={() => setFilter(k)} className="h-11 flex-none px-3.5 text-[15px]">
+          <Chip key={k} on={filter === k} role="radio" aria-checked={filter === k} data-table-filter={k} onClick={() => setFilter(k)} className="h-11 flex-none px-3.5 text-row">
             {label}
           </Chip>
         ))}
       </div>
-      <p className="mb-1 text-[13px] text-muted-foreground">
+      <p className="mb-1 text-detail text-muted-foreground">
         {rows.length} shown · sorted by {sortBy === "total" ? "the total" : `${epName(words, eps[sortBy], "short")}`} (tap a heading to sort by it)
       </p>
       {rows.length === 0 ? (
-        <p className="py-6 text-center text-[15px] text-muted-foreground">Nobody here by that name{filter !== "all" ? " in this filter" : ""}.</p>
+        <p className="py-6 text-center text-row text-muted-foreground">Nobody here by that name{filter !== "all" ? " in this filter" : ""}.</p>
       ) : (
         <div ref={scroller} className="-mx-4 overflow-x-auto px-4 [scrollbar-width:none]" style={{ "--tg": ground } as CSSProperties}>
-          <table className="border-separate border-spacing-0 text-[14px]">
+          <table className="border-separate border-spacing-0 text-body-small">
             <thead>
               <tr>
                 <th className="sticky left-0 z-[1] bg-(--tg)">{gutter("left")}</th>
                 {eps.map((e, i) => (
                   <th key={e} data-week-col className="w-[46px] min-w-[46px] pb-1">
-                    <button type="button" onClick={() => setSortBy(i)} aria-pressed={sortBy === i} className={`type-caption min-h-11 w-full text-center text-[13px] ${sortBy === i ? "text-foreground underline underline-offset-4" : "font-normal text-muted-foreground"}`}>
+                    <button type="button" onClick={() => setSortBy(i)} aria-pressed={sortBy === i} className={`type-caption min-h-11 w-full text-center text-detail ${sortBy === i ? "text-foreground underline underline-offset-4" : "font-normal text-muted-foreground"}`}>
                       {epName(words, e, "narrow")}
                     </button>
                   </th>
                 ))}
                 <th className="sticky right-0 z-[1] bg-(--tg) pb-1 pl-3 text-right">
                   {gutter("right")}
-                  <button type="button" onClick={() => setSortBy("total")} aria-pressed={sortBy === "total"} className={`type-caption min-h-11 text-[13px] ${sortBy === "total" ? "text-foreground underline underline-offset-4" : "font-normal text-muted-foreground"}`}>
+                  <button type="button" onClick={() => setSortBy("total")} aria-pressed={sortBy === "total"} className={`type-caption min-h-11 text-detail ${sortBy === "total" ? "text-foreground underline underline-offset-4" : "font-normal text-muted-foreground"}`}>
                     Total
                   </button>
                 </th>
@@ -2041,7 +2041,7 @@ export function GameTable({ g, words, onFace, ground = "var(--background)" }: { 
                       <button type="button" data-door-cast={c.id} onClick={() => onFace(c.id)} className="flex min-h-12 w-[120px] items-center gap-2 border-t border-border pr-2 text-left">
                         <Face src={c.photo} name={c.name} out={c.left} className="size-7 flex-none rounded-[2px] text-[12px]" />
                         <span className="min-w-0 flex-1">
-                          <b className={`block truncate text-[15px] font-semibold leading-tight ${c.left ? "text-muted-foreground" : ""}`}>{castName(c, g)}</b>
+                          <b className={`block truncate text-row font-semibold leading-tight ${c.left ? "text-muted-foreground" : ""}`}>{castName(c, g)}</b>
                           {whose(c, yours)}
                         </span>
                       </button>
@@ -2052,7 +2052,7 @@ export function GameTable({ g, words, onFace, ground = "var(--background)" }: { 
                           <span className="text-muted-foreground/60">·</span>
                         ) : (
                           // That castaway that week: their sheet, at that episode of their story (the drill pass, 2026-11-17).
-                          <button type="button" data-table-cell={`${c.id}:${e}`} aria-label={`${castName(c, g)}, ${epName(words, e, "short")}: ${signed(pts[i])}`} onClick={() => onFace(c.id, e)} className={`nd-press type-num grid h-12 w-full place-items-center text-[15px] ${pts[i] > 0 ? "text-foreground" : "text-muted-foreground"}`}>
+                          <button type="button" data-table-cell={`${c.id}:${e}`} aria-label={`${castName(c, g)}, ${epName(words, e, "short")}: ${signed(pts[i])}`} onClick={() => onFace(c.id, e)} className={`nd-press type-num grid h-12 w-full place-items-center text-row ${pts[i] > 0 ? "text-foreground" : "text-muted-foreground"}`}>
                             {signed(pts[i])}
                           </button>
                         )}
@@ -2070,7 +2070,7 @@ export function GameTable({ g, words, onFace, ground = "var(--background)" }: { 
         </div>
       )}
       {rows.length > shown && (
-        <button type="button" onClick={() => setShown((n) => n + 40)} className="mt-1 inline-flex min-h-11 items-center text-[15px] font-semibold" data-table-more>
+        <button type="button" onClick={() => setShown((n) => n + 40)} className="mt-1 inline-flex min-h-11 items-center text-row font-semibold" data-table-more>
           Show {Math.min(40, rows.length - shown)} more
         </button>
       )}

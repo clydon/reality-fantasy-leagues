@@ -108,7 +108,7 @@ function Face({ p, sc, n, size, onOpen, lift = false, did = null }: { p: Person;
           {p.out === n ? (
             <b data-cast-ep className="out-wipe text-[10.5px] font-extrabold uppercase tracking-[0.06em] text-live">Out</b>
           ) : out ? (
-            <small data-cast-ep className="text-[11px] font-bold text-muted-foreground">Ep {p.out}</small>
+            <small data-cast-ep className="text-badge font-bold text-muted-foreground">Ep {p.out}</small>
           ) : did ? (
             <small data-cast-did className="-mx-1 block max-w-[58px] truncate rounded-[2px] bg-quiet-tag px-0.5 text-[10px] font-extrabold uppercase leading-[14px] tracking-[0.01em] text-muted-foreground motion-safe:animate-[chat-in_.3s_cubic-bezier(.16,1,.3,1)_both] [--rise:4px]">{did}</small>
           ) : null}
@@ -132,7 +132,7 @@ function Face({ p, sc, n, size, onOpen, lift = false, did = null }: { p: Person;
           <b className={`type-caption grid size-full place-items-center text-muted-foreground ${rail ? "text-[20px]" : "text-[26px]"}`}>{first[0]}</b>
         )}
       </span>
-      <b className={`block truncate leading-tight ${rail ? "text-[12.5px]" : "text-[14px]"} ${out ? "text-muted-foreground" : ""}`}>{first}</b>
+      <b className={`block truncate leading-tight ${rail ? "text-[12.5px]" : "text-body-small"} ${out ? "text-muted-foreground" : ""}`}>{first}</b>
       {rail ? (
         <i aria-hidden className="mx-auto -mt-0.5 block h-[3px] w-6 rounded-full" style={{ background: out ? "var(--border)" : (p.color ?? "var(--border)") }} />
       ) : out ? (
@@ -140,7 +140,7 @@ function Face({ p, sc, n, size, onOpen, lift = false, did = null }: { p: Person;
           Ep {p.out}
         </small>
       ) : did ? (
-        <small className="mx-auto -mt-0.5 block max-w-full truncate rounded-[2px] bg-quiet-tag px-1.5 text-[11px] font-extrabold uppercase leading-[17px] tracking-[0.04em] text-muted-foreground">{did}</small>
+        <small className="mx-auto -mt-0.5 block max-w-full truncate rounded-[2px] bg-quiet-tag px-1.5 text-badge font-extrabold uppercase leading-[17px] tracking-[0.04em] text-muted-foreground">{did}</small>
       ) : null}
     </button>
   );
@@ -284,7 +284,7 @@ export function CastCard({
             {groups.map((g, i) => (
               <div key={g.name ?? "-"} data-cast-group={g.name ?? ""} className={i ? "mt-3" : "mt-1"}>
                 {(groups.length > 1 || g.name) && (
-                  <h3 className="type-caption mb-1.5 flex items-center gap-2 py-1 text-[14px] tracking-[0.06em]">
+                  <h3 className="type-caption mb-1.5 flex items-center gap-2 py-1 text-body-small tracking-[0.06em]">
                     <i aria-hidden className="size-2.5 rounded-[2px]" style={{ background: sc.groups.find((x) => x.name === g.name)?.color ?? "var(--muted-foreground)" }} />
                     <span className="truncate">{g.name ? g.name.toUpperCase() : `NO ${word.toUpperCase()}`}</span>
                     {g.name && groupDid.get(g.name) && (
@@ -318,7 +318,7 @@ export function CastCard({
                 </ul>
               </div>
             )}
-            {!sc.cast.length && !out.length && <p className="pt-2 text-[14px] text-muted-foreground">Nobody&apos;s listed yet.</p>}
+            {!sc.cast.length && !out.length && <p className="pt-2 text-body-small text-muted-foreground">Nobody&apos;s listed yet.</p>}
           </>
         ) : (
           <div className="pt-1">

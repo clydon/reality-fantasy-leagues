@@ -166,7 +166,7 @@ export function UpNext({ seasonId, show, below }: { seasonId: string; show: Show
             type="button"
             data-up-next-ask
             onClick={() => setAsking(true)}
-            className="mt-2.5 flex min-h-[50px] w-full items-center gap-2.5 border-t border-[#e1dfe8] text-left text-[15px] font-semibold"
+            className="mt-2.5 flex min-h-[50px] w-full items-center gap-2.5 border-t border-[#e1dfe8] text-left text-row font-semibold"
           >
             <Users className="size-5 flex-none" aria-hidden />
             <span className="min-w-0 flex-1">{askLabel}</span>
@@ -260,7 +260,7 @@ function AskSheet({ open, onOpenChange, show, seasonId, couchId, n }: { open: bo
               <Avatar id={p.userId} name={p.name} size={36} />
               <span className="min-w-0 flex-1">
                 <b className="block text-base font-semibold">{p.name}</b>
-                <small className="block text-[13px] text-muted-foreground">{p.line}</small>
+                <small className="block text-detail text-muted-foreground">{p.line}</small>
               </span>
               <span className={`grid size-6 flex-none place-items-center rounded-[4px] ${on ? "bg-foreground text-background" : "outline-2 -outline-offset-2 outline-input"}`} aria-hidden>
                 {on && (
@@ -273,7 +273,7 @@ function AskSheet({ open, onOpenChange, show, seasonId, couchId, n }: { open: bo
           );
         })}
       </div>
-      <p className="mt-3 text-[13px] leading-snug text-muted-foreground">
+      <p className="mt-3 text-detail leading-snug text-muted-foreground">
         Start now: {names.length ? namesLine(names.slice(0, 3)) : "they"} get a notification and a line in the couch chat, and the watch along opens with
         you in it.
       </p>

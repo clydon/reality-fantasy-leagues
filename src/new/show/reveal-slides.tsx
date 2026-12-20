@@ -80,7 +80,7 @@ export function GameSlide({ s, n }: { s: RevealSlide; n: number }) {
           {s.lineup.starters.map((x) => (
             <span key={x.name} className="flex w-[64px] flex-col items-center gap-1">
               <Face src={x.photo} name={x.name} className="size-11 rounded-[3px]" />
-              <span className="w-full truncate text-center text-[13px] font-semibold">{first(x.name)}</span>
+              <span className="w-full truncate text-center text-detail font-semibold">{first(x.name)}</span>
               <b className={`type-num text-[17px] leading-none ${x.points > 0 ? "text-foreground" : "text-muted-foreground"}`}>{signed(x.points)}</b>
             </span>
           ))}
@@ -91,8 +91,8 @@ export function GameSlide({ s, n }: { s: RevealSlide; n: number }) {
           {own.faces.slice(0, 6).map((f) => (
             <span key={f.name} className={`flex w-[64px] flex-col items-center gap-1 ${f.fate === "gone" ? "opacity-55" : ""}`}>
               <Face src={f.photo} name={f.name} className={`size-11 rounded-[3px] ${f.fate === "out" || f.fate === "gone" ? "grayscale" : ""}`} />
-              <span className="w-full truncate text-center text-[13px] font-semibold">{first(f.name)}</span>
-              <small className={`text-[11px] font-bold uppercase ${f.fate === "out" ? "text-live" : "text-muted-foreground"}`}>{f.fate === "out" ? "Out" : f.fate === "won" ? "Won" : f.fate === "gone" ? `Out Ep ${f.outEp ?? "?"}` : "In"}</small>
+              <span className="w-full truncate text-center text-detail font-semibold">{first(f.name)}</span>
+              <small className={`text-badge font-bold uppercase ${f.fate === "out" ? "text-live" : "text-muted-foreground"}`}>{f.fate === "out" ? "Out" : f.fate === "won" ? "Won" : f.fate === "gone" ? `Out Ep ${f.outEp ?? "?"}` : "In"}</small>
             </span>
           ))}
         </div>
@@ -129,9 +129,9 @@ function Ladder({ t }: { t: NonNullable<RevealSlide["table"]> }) {
           >
             <span className="type-num w-9 text-[17px]">{placeOf(at.rank, at.place)}</span>
             <Avatar id={x.userId ?? x.playerId} name={x.name} size={24} colour={look.colour(x.userId ?? x.playerId)} />
-            <b className="min-w-0 flex-1 truncate text-[15px] font-semibold">{x.you ? "You" : first(x.name)}</b>
+            <b className="min-w-0 flex-1 truncate text-row font-semibold">{x.you ? "You" : first(x.name)}</b>
             {/* Head to head ranks by record, so the record is its number (points would contradict the order). */}
-            {d !== 0 && !x.record && <small className="type-num text-[13px] text-muted-foreground">{signed(d)}</small>}
+            {d !== 0 && !x.record && <small className="type-num text-detail text-muted-foreground">{signed(d)}</small>}
             <span className={`type-num text-right ${x.record ? "text-[17px]" : "w-10 text-[19px]"}`}>{x.record ?? at.total}</span>
           </div>
         );
@@ -233,7 +233,7 @@ export function WinnerSlide({ p, inCard = false, before = null }: { p: Podium; /
     <div data-reveal-winner={inCard ? undefined : p.leagueId} data-end-podium={inCard ? p.leagueId : undefined}>
       {!inCard && <Kicker id={p.leagueId} name={p.name} tail="Final" />}
       <b className={`type-caption block italic leading-[0.95] [text-wrap:balance] ${size} ${p.you?.place === 1 ? "text-good" : ""}`}>{title}</b>
-      {line && <p className={`mt-2 text-muted-foreground ${inCard ? "text-[15px] leading-snug" : "text-[17px]"}`}>{line}</p>}
+      {line && <p className={`mt-2 text-muted-foreground ${inCard ? "text-row leading-snug" : "text-[17px]"}`}>{line}</p>}
       <div aria-hidden className={`${inCard ? "mt-5" : "mt-8"} flex items-end justify-center gap-4`}>
         {steps.map(({ k, rise, lift }) => (
           <div key={k} className="flex gap-1.5" style={{ marginBottom: lift }}>
@@ -242,8 +242,8 @@ export function WinnerSlide({ p, inCard = false, before = null }: { p: Podium; /
                 <span className={`rounded-[9px] ${x.you ? "shadow-[0_0_0_2px_var(--background),0_0_0_4.5px_var(--foreground)]" : ""}`}>
                   <Avatar id={x.id} name={x.name} size={56} colour={look.colour(x.id)} />
                 </span>
-                <span className="w-full truncate text-center text-[13px] font-semibold">{x.you ? "You" : first(x.name)}</span>
-                <b className="type-num text-[15px] leading-none text-muted-foreground">{ordinal(x.place)}</b>
+                <span className="w-full truncate text-center text-detail font-semibold">{x.you ? "You" : first(x.name)}</span>
+                <b className="type-num text-row leading-none text-muted-foreground">{ordinal(x.place)}</b>
               </span>
             ))}
           </div>
@@ -284,7 +284,7 @@ export function YourSeasonSlide({ podiums, season }: { podiums: Podium[]; season
             <div key={p.leagueId} className="nd-rise flex min-h-14 items-center gap-3 border-t border-border py-2" style={{ animationDelay: `${120 + i * 120}ms` }}>
               <i aria-hidden className="size-2 flex-none rounded-[1px]" style={{ background: gameMark(p.leagueId, p.name).color }} />
               <span className="min-w-0 flex-1">
-                <b className="block truncate text-[16px] font-semibold">{p.name}</b>
+                <b className="block truncate text-body font-semibold">{p.name}</b>
                 <small className="block truncate text-[13.5px] text-muted-foreground">{decisive(p)}</small>
               </span>
               {p.you && <b className={`type-num flex-none text-[22px] leading-none ${won ? "text-good" : ""}`}>{ordinal(p.you.place)}</b>}

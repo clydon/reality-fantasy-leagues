@@ -165,10 +165,10 @@ function WaiverEpisodeRowBody({ seasonId, week, run, many }: { seasonId: string;
         </span>
         <span className="min-w-0 flex-1">
           <span className="flex items-baseline justify-between gap-2">
-            <span className="type-caption truncate text-[13px] tracking-[0.04em]" style={{ color: gameInk(week.gameName) }}>
+            <span className="type-caption truncate text-detail tracking-[0.04em]" style={{ color: gameInk(week.gameName) }}>
               {label} <span className="text-muted-foreground">· after Ep {run.episode}</span>
             </span>
-            <small className="flex-none text-[13px] text-muted-foreground">
+            <small className="flex-none text-detail text-muted-foreground">
               {count} {count === 1 ? "move" : "moves"}
             </small>
           </span>
@@ -177,15 +177,15 @@ function WaiverEpisodeRowBody({ seasonId, week, run, many }: { seasonId: string;
             <span className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2" aria-hidden>
               {lead.moves.slice(0, 4).map((m) => (
                 <span key={`${m.drop?.id}-${m.add!.id}`} className="flex items-center gap-1">
-                  {m.drop && <Face src={m.drop.photo} name={m.drop.name} className="size-[26px] rounded-[2px] text-[11px] opacity-50 grayscale" />}
+                  {m.drop && <Face src={m.drop.photo} name={m.drop.name} className="size-[26px] rounded-[2px] text-badge opacity-50 grayscale" />}
                   {m.drop && <ArrowRight className="size-3 text-muted-foreground" />}
                   <Face src={m.add!.photo} name={m.add!.name} className="size-[30px] rounded-[2px] text-xs" />
                 </span>
               ))}
-              {lead.moves.length > 4 && <span className="text-[13px] font-semibold text-muted-foreground">+{lead.moves.length - 4}</span>}
+              {lead.moves.length > 4 && <span className="text-detail font-semibold text-muted-foreground">+{lead.moves.length - 4}</span>}
             </span>
           )}
-          {rest.length > 0 && <small className="mt-2 line-clamp-2 block text-[13px] leading-snug text-muted-foreground">{rest.map((x) => gotLine(x, nm)).join(" · ")}</small>}
+          {rest.length > 0 && <small className="mt-2 line-clamp-2 block text-detail leading-snug text-muted-foreground">{rest.map((x) => gotLine(x, nm)).join(" · ")}</small>}
         </span>
         <ChevronRight className="mt-0.5 size-5 flex-none text-muted-foreground" aria-hidden />
       </button>
@@ -205,7 +205,7 @@ function WaiverEpisodeRowBody({ seasonId, week, run, many }: { seasonId: string;
         <b className="block text-base font-semibold">
           {label} · after Episode {week.period?.episode}
         </b>
-        <small className="mt-0.5 block text-[13px] text-muted-foreground">
+        <small className="mt-0.5 block text-detail text-muted-foreground">
           Open · {week.replace.length ? `replace ${names(week.replace.map((id) => nm(week.team.find((f) => f.id === id)?.name ?? "someone")))}` : "optional add/drops"}
         </small>
       </span>
@@ -232,10 +232,10 @@ export function SwapWindowRows({ seasonId, show }: { seasonId: string; show: Sho
         <NavLink key={g.leagueId} href={`${paths.showPage(seasonId, "waivers")}?game=${g.leagueId}`} data-waiver-ahead={g.leagueId} className="nd-press mx-4 flex min-h-[64px] items-center gap-3 border-b border-border py-3">
           <IconBox icon={ArrowLeftRight} />
           <span className="min-w-0 flex-1">
-            <b className="block text-[15px] font-bold leading-tight">
+            <b className="block text-row font-bold leading-tight">
               {g.name} · waivers run <span className="whitespace-nowrap">{lockTime(Date.parse(g.closes!))}</span>
             </b>
-            <small className="mt-0.5 block text-[13px] leading-snug text-muted-foreground">
+            <small className="mt-0.5 block text-detail leading-snug text-muted-foreground">
               {[g.soFar ? `${g.soFar === 1 ? "1 spot" : `${g.soFar} spots`} to fill so far` : null, g.window ? `an add/drop window, up to ${g.window.swaps === 1 ? "1 add/drop" : `${g.window.swaps} add/drops`}` : null, `watch Ep ${g.revealFirst} first`].filter(Boolean).join(" · ")}
             </small>
           </span>
@@ -246,8 +246,8 @@ export function SwapWindowRows({ seasonId, show }: { seasonId: string; show: Sho
         <NavLink key={g.leagueId} href={`${paths.showPage(seasonId, "waivers")}?game=${g.leagueId}`} data-swap-window={g.leagueId} className="nd-press mx-4 flex min-h-[64px] items-center gap-3 border-b border-border py-3">
           <IconBox icon={ArrowLeftRight} />
           <span className="min-w-0 flex-1">
-            <b className="block text-[15px] font-bold leading-tight">Add/drop window open · {g.name}</b>
-            <small className="mt-0.5 block text-[13px] leading-snug text-muted-foreground">
+            <b className="block text-row font-bold leading-tight">Add/drop window open · {g.name}</b>
+            <small className="mt-0.5 block text-detail leading-snug text-muted-foreground">
               {g.window!.left === 1 ? "1 add/drop" : `${g.window!.left} add/drops`} you haven&apos;t used · optional · until <b className="whitespace-nowrap font-bold text-foreground">{lockTime(Date.parse(g.closes!))}</b>
             </small>
           </span>
@@ -285,7 +285,7 @@ function WaiversRanPlateBody({ seasonId, show }: { seasonId: string; show: ShowD
         </span>
         <span className="flex flex-1 flex-col justify-center gap-[3px] py-[7px] pl-5 pr-2.5">
           <span className="type-caption text-[19px]">Waivers ran</span>
-          <span className="text-[13px] text-plate-muted">
+          <span className="text-detail text-plate-muted">
             {mine ? "See who you got" : "See who got who"} · {week.name} · after Episode {week.run.episode}
           </span>
         </span>
@@ -440,8 +440,8 @@ function Week({ seasonId, show, week }: { seasonId: string; show: ShowData; week
           <button type="button" data-wv-past onClick={() => ran.showWith({ wv: week.leagueId, run: past?.periodId ?? "" })} className="nd-press flex min-h-[60px] w-full items-center gap-3 border-t border-border py-2 text-left">
             <IconBox icon={Calendar} />
             <span className="min-w-0 flex-1">
-              <b className="block text-[15px] font-semibold">Past waivers</b>
-              <small className="block text-[13px] text-muted-foreground">
+              <b className="block text-row font-semibold">Past waivers</b>
+              <small className="block text-detail text-muted-foreground">
                 After Episode {past?.episode} · {missedRun ? (week.missed ? "no claim from you" : "you didn't use your add/drops") : `${pastMoves} ${pastMoves === 1 ? "move" : "moves"}`}
               </small>
             </span>
@@ -450,8 +450,8 @@ function Week({ seasonId, show, week }: { seasonId: string; show: ShowData; week
           <button type="button" data-wv-replay onClick={() => replay.showWith({ wv: week.leagueId })} className="nd-press flex min-h-[60px] w-full items-center gap-3 border-t border-border py-2 text-left">
             <IconBox icon={Play} />
             <span className="min-w-0 flex-1">
-              <b className="block text-[15px] font-semibold">Watch the run again</b>
-              <small className="block text-[13px] text-muted-foreground">The way it played when it came in</small>
+              <b className="block text-row font-semibold">Watch the run again</b>
+              <small className="block text-detail text-muted-foreground">The way it played when it came in</small>
             </span>
             <ChevronRight className="size-5 text-muted-foreground" aria-hidden />
           </button>
@@ -460,8 +460,8 @@ function Week({ seasonId, show, week }: { seasonId: string; show: ShowData; week
       <button type="button" data-wv-how onClick={() => setHow(true)} className="nd-press flex min-h-[60px] w-full items-center gap-3 border-t border-border py-2 text-left">
         <IconBox icon={CircleHelp} />
         <span className="min-w-0 flex-1">
-          <b className="block text-[15px] font-semibold">How waivers work here</b>
-          <small className="block text-[13px] text-muted-foreground">When moves happen, who picks first</small>
+          <b className="block text-row font-semibold">How waivers work here</b>
+          <small className="block text-detail text-muted-foreground">When moves happen, who picks first</small>
         </span>
         <ChevronRight className="size-5 text-muted-foreground" aria-hidden />
       </button>
@@ -568,7 +568,7 @@ function WindowHead({ week, show }: { week: WaiverWeek; show: ShowData }) {
           <small className="absolute top-[40px] -translate-x-1/2 whitespace-nowrap text-[12.5px] font-semibold text-foreground" style={{ left: `${at * 100}%` }}>Claims run</small>
         </div>
       )}
-      {can.length > 0 && <p className="mt-1 text-[14px] leading-snug text-muted-foreground">{can.join(" · ")}</p>}
+      {can.length > 0 && <p className="mt-1 text-body-small leading-snug text-muted-foreground">{can.join(" · ")}</p>}
     </section>
   );
 }
@@ -603,7 +603,7 @@ function PoolTile({ f, week, taken }: { f: WaiverFace; week: WaiverWeek; taken: 
         <Face src={f.photo} name={f.name} className={`size-14 rounded-[3px] ${taken ? "opacity-55 grayscale" : ""}`} />
         <HolderFaces who={who} />
       </span>
-      <span className={`w-full truncate text-center text-[13px] font-semibold ${taken ? "text-muted-foreground" : ""}`}>{nm(f.name).split(" ")[0]}</span>
+      <span className={`w-full truncate text-center text-detail font-semibold ${taken ? "text-muted-foreground" : ""}`}>{nm(f.name).split(" ")[0]}</span>
       <small className="-mt-1 w-full truncate text-center text-[12px] text-muted-foreground">{taken ? `${first(who[0]?.name ?? "Someone")}'s` : `${Math.round(f.points * 10) / 10} points`}</small>
     </li>
   );
@@ -617,12 +617,12 @@ function FreePool({ week }: { week: WaiverWeek }) {
     <section data-wv-free-pool={week.shared ? "shared" : "exclusive"} className="mt-[22px] px-4">
       <SectionHead title="Who's free" aside={week.shared ? "Anyone can have anyone" : "One team each"} flush />
       <ul className="flex flex-wrap gap-x-1.5 gap-y-3">{week.free.slice(0, MAX).map((f) => tile(f, false))}</ul>
-      {week.free.length > MAX && <p className="mt-2 text-[13px] text-muted-foreground">+{week.free.length - MAX} more free</p>}
+      {week.free.length > MAX && <p className="mt-2 text-detail text-muted-foreground">+{week.free.length - MAX} more free</p>}
       {week.taken.length > 0 && (
         <>
           <p className="type-label mb-2 mt-4 text-muted-foreground">Taken</p>
           <ul className="flex flex-wrap gap-x-1.5 gap-y-3">{week.taken.slice(0, MAX).map((f) => tile(f, true))}</ul>
-          {week.taken.length > MAX && <p className="mt-2 text-[13px] text-muted-foreground">+{week.taken.length - MAX} more taken</p>}
+          {week.taken.length > MAX && <p className="mt-2 text-detail text-muted-foreground">+{week.taken.length - MAX} more taken</p>}
         </>
       )}
     </section>
@@ -686,8 +686,8 @@ function PersonRow({ f, line, bars, action, onOpen }: { f: WaiverFace; line: Rea
         <Face src={f.photo} name={f.name} out={f.out != null} className="size-12 flex-none rounded-[3px]" />
         <span className="min-w-0 flex-1">
           {/* A long name wraps to two lines rather than losing its surname to the bars' column. */}
-          <b className="line-clamp-2 block text-[16px] leading-tight">{f.name}</b>
-          <small className="mt-0.5 block truncate text-[13px] text-muted-foreground">{line}</small>
+          <b className="line-clamp-2 block text-body leading-tight">{f.name}</b>
+          <small className="mt-0.5 block truncate text-detail text-muted-foreground">{line}</small>
         </span>
         {bars}
       </button>
@@ -701,7 +701,7 @@ function MovePlate({ due, tag, title, line, onTap, done }: { due: boolean; tag: 
   const body = (
     <>
       <span
-        className={`type-caption -mr-[13px] flex flex-none items-center gap-1.5 whitespace-nowrap py-0 pl-[11px] pr-[22px] text-[15px] tracking-[0.04em] [clip-path:polygon(0_0,100%_0,calc(100%_-_13px)_100%,0_100%)] ${
+        className={`type-caption -mr-[13px] flex flex-none items-center gap-1.5 whitespace-nowrap py-0 pl-[11px] pr-[22px] text-row tracking-[0.04em] [clip-path:polygon(0_0,100%_0,calc(100%_-_13px)_100%,0_100%)] ${
           due ? "bg-chyron text-chyron-foreground" : "bg-secondary text-foreground"
         }`}
       >
@@ -712,7 +712,7 @@ function MovePlate({ due, tag, title, line, onTap, done }: { due: boolean; tag: 
         <b data-wv-head className="text-[18px] font-bold leading-tight">
           {title}
         </b>
-        <small className={`text-[14px] leading-tight ${due ? "text-plate-muted" : "text-muted-foreground"}`}>{line}</small>
+        <small className={`text-body-small leading-tight ${due ? "text-plate-muted" : "text-muted-foreground"}`}>{line}</small>
       </span>
       {onTap && (
         <span className="grid flex-none place-items-center px-2.5">
@@ -773,13 +773,13 @@ function MissedLine({ week }: { week: WaiverWeek }) {
   return (
     <>
       {week.missed && (
-        <p data-wv-missed={week.missed.episode} className="flex items-start gap-2 px-1 pb-1 text-[14px] leading-snug text-muted-foreground">
+        <p data-wv-missed={week.missed.episode} className="flex items-start gap-2 px-1 pb-1 text-body-small leading-snug text-muted-foreground">
           <Info className="mt-0.5 size-4 flex-none" aria-hidden />
           Ep {week.missed.episode}&apos;s waivers ran without a claim from you: no one came in
         </p>
       )}
       {win && (
-        <p data-wv-missed-window={win.episode} className="flex items-start gap-2 px-1 pb-1 text-[14px] leading-snug text-muted-foreground">
+        <p data-wv-missed-window={win.episode} className="flex items-start gap-2 px-1 pb-1 text-body-small leading-snug text-muted-foreground">
           <Info className="mt-0.5 size-4 flex-none" aria-hidden />
           Ep {win.episode}&apos;s add/drop window closed: you didn&apos;t use your {win.swaps === 1 ? "add/drop" : `${win.swaps} add/drops`} · {week.nextWindow ? `next window after Ep ${week.nextWindow}` : "no more windows on the schedule"}
         </p>
@@ -834,8 +834,8 @@ function SlotRow({ out, add, until, onTap }: { out: WaiverFace; add: WaiverFace 
         {add ? <Face src={add.photo} name={add.name} className="size-full opacity-55" /> : <Plus className="size-5 text-muted-foreground" aria-hidden />}
       </span>
       <span className="min-w-0 flex-1">
-        <b className={`block text-[16px] leading-tight ${add ? "" : "text-muted-foreground"}`}>{add ? `${nm(add.name)}, coming in` : "Open spot"}</b>
-        <small className="mt-0.5 block truncate text-[13px] text-muted-foreground">{add ? `for ${nm(out.name)}${until ? ` · from ${until}` : ""}` : `${nm(out.name)}'s · out Ep ${out.out ?? "?"}`}</small>
+        <b className={`block text-body leading-tight ${add ? "" : "text-muted-foreground"}`}>{add ? `${nm(add.name)}, coming in` : "Open spot"}</b>
+        <small className="mt-0.5 block truncate text-detail text-muted-foreground">{add ? `for ${nm(out.name)}${until ? ` · from ${until}` : ""}` : `${nm(out.name)}'s · out Ep ${out.out ?? "?"}`}</small>
       </span>
     </button>
   );
@@ -894,14 +894,14 @@ function OpenWeek({ seasonId, show, week }: { seasonId: string; show: ShowData; 
           <MovePlate due={false} tag={episode ? `Ep ${episode}` : "Add/drop"} title={`Any add/drops? ${left} this week`} line={until ? `Optional · until ${until}` : "Optional"} />
         )}
         {open.length > 0 && (
-          <p data-wv-fallback className="flex items-start gap-2 px-1 pt-1 text-[14px] leading-snug text-muted-foreground">
+          <p data-wv-fallback className="flex items-start gap-2 px-1 pt-1 text-body-small leading-snug text-muted-foreground">
             {comesIn ? <Face src={comesIn.photo} name={comesIn.name} className="size-6 flex-none rounded-[2px]" /> : <Zap className="mt-0.5 size-4 flex-none" aria-hidden />}
             <span className="self-center">{fallback}</span>
           </p>
         )}
         {/* Owed a replacement in an add/drop window (round e3m): the window is said too, not left to the Drop buttons below. */}
         {week.replace.length > 0 && left > 0 && (
-          <p data-wv-window-too={left} className="flex items-start gap-2 px-1 pt-1 text-[14px] leading-snug text-muted-foreground">
+          <p data-wv-window-too={left} className="flex items-start gap-2 px-1 pt-1 text-body-small leading-snug text-muted-foreground">
             <ArrowLeftRight className="mt-0.5 size-4 flex-none" aria-hidden />
             An add/drop window too: {left === 1 ? "1 add/drop" : `${left} add/drops`} left, optional · Drop one of yours below
           </p>
@@ -944,12 +944,12 @@ function OpenWeek({ seasonId, show, week }: { seasonId: string; show: ShowData; 
                     <button type="button" data-wv-in={f.name} onClick={() => setPicking(f.id)} className="nd-press mb-2 flex w-full items-center gap-2.5 rounded-[3px] bg-card p-2 text-left">
                       <Face src={byId.get(adds[0])?.photo ?? null} name={byId.get(adds[0])?.name} className="size-10 flex-none rounded-[3px]" />
                       <span className="min-w-0 flex-1">
-                        <b className="block text-[15px]">{nm(byId.get(adds[0])?.name ?? "someone")} comes in</b>
-                        <small className="block text-[13px] text-muted-foreground">
+                        <b className="block text-row">{nm(byId.get(adds[0])?.name ?? "someone")} comes in</b>
+                        <small className="block text-detail text-muted-foreground">
                           Optional add/drop{adds.length > 1 ? ` · backup${adds.length > 2 ? "s" : ""}: ${adds.slice(1).map(nameOf).join(", ")}` : ""}
                         </small>
                       </span>
-                      <span className="text-[14px] font-bold">Change</span>
+                      <span className="text-body-small font-bold">Change</span>
                     </button>
                   )}
                 </div>
@@ -1008,14 +1008,14 @@ function Order({ week, due }: { week: WaiverWeek; due: string | null }) {
       <SectionHead title="Picking order" flush />
       <ol className="flex flex-wrap gap-1.5">
         {week.order.map((p, i) => (
-          <li key={p.playerId} data-you={p.you || undefined} className={`flex h-9 items-center gap-1.5 rounded-[3px] pl-1.5 pr-2.5 text-[14px] ${p.you ? "bg-secondary font-bold shadow-[inset_0_2px_0_var(--foreground)]" : "bg-card"}`}>
-            <span className={`type-num w-3.5 text-center text-[14px] ${p.you ? "" : "text-muted-foreground"}`}>{i + 1}</span>
+          <li key={p.playerId} data-you={p.you || undefined} className={`flex h-9 items-center gap-1.5 rounded-[3px] pl-1.5 pr-2.5 text-body-small ${p.you ? "bg-secondary font-bold shadow-[inset_0_2px_0_var(--foreground)]" : "bg-card"}`}>
+            <span className={`type-num w-3.5 text-center text-body-small ${p.you ? "" : "text-muted-foreground"}`}>{i + 1}</span>
             <Avatar id={p.userId ?? p.playerId} name={p.name} size={24} />
             {p.you ? "You" : p.name}
           </li>
         ))}
       </ol>
-      <p className="mt-2 text-[14px] leading-snug text-muted-foreground">
+      <p className="mt-2 text-body-small leading-snug text-muted-foreground">
         {rule} · claims stay private until {due ? airTime(Date.parse(due)) : "they run"}
       </p>
     </section>
@@ -1082,7 +1082,7 @@ function RanWeek({ week, show }: { week: WaiverWeek; show: ShowData }) {
       </section>
       <section className="px-4">
         {missed.map((m, i) => (
-          <p key={i} className="mt-2 text-[15px] leading-snug text-muted-foreground">
+          <p key={i} className="mt-2 text-row leading-snug text-muted-foreground">
             {m.why}.
           </p>
         ))}
@@ -1097,7 +1097,7 @@ function RanWeek({ week, show }: { week: WaiverWeek; show: ShowData }) {
       {week.freeAgency && (
         <section data-wv-fa-now className="mt-[26px] px-4">
           <SectionHead title="Free agency" aside={until ? `Until ${airTime(Date.parse(until))}` : undefined} flush />
-          <p className="-mt-1 text-[14px] leading-snug text-muted-foreground">
+          <p className="-mt-1 text-body-small leading-snug text-muted-foreground">
             {week.free.length} free · first come, first served{can ? "" : " · nothing left to move this week"}
           </p>
           <Btn data-wv-fa wide className="mt-3" onClick={() => { setFaPick(null); setFa(true); }}>
@@ -1136,8 +1136,8 @@ function MovesList({ moves, shared, numbered, open, game }: { moves: WaiverMove[
                 <Face src={m.add.photo} name={m.add.name} className="size-9 flex-none rounded-[3px]" />
               ))}
             <span className="min-w-0 flex-1">
-              <b className="block text-[15px]">{t.title}</b>
-              <small className="block text-[13px] text-muted-foreground">{t.line}</small>
+              <b className="block text-row">{t.title}</b>
+              <small className="block text-detail text-muted-foreground">{t.line}</small>
             </span>
           </li>
         );
@@ -1282,9 +1282,9 @@ function PickSheet({
                     <span className="size-11 flex-none" aria-hidden />
                     <span className="min-w-0 flex-1">
                       {/* The name whole; Your pick and Backup on the line under it (round e3r check: "Aubry B…"). */}
-                      <b className="block truncate text-[15px]">{f.name}</b>
-                      {k === 0 && <span className="type-caption mr-1.5 inline-block rounded-[2px] bg-secondary px-1 text-[11px] text-foreground">Your pick</span>}
-                      {k > 0 && <span className="type-caption mr-1.5 inline-block rounded-[2px] px-1 text-[11px] outline-1 -outline-offset-1 outline-input">Backup</span>}
+                      <b className="block truncate text-row">{f.name}</b>
+                      {k === 0 && <span className="type-caption mr-1.5 inline-block rounded-[2px] bg-secondary px-1 text-badge text-foreground">Your pick</span>}
+                      {k > 0 && <span className="type-caption mr-1.5 inline-block rounded-[2px] px-1 text-badge outline-1 -outline-offset-1 outline-input">Backup</span>}
                       {f.tag ? <small className="line-clamp-2 block text-[12.5px] font-semibold text-good">{f.tag}</small> : <small className="block text-[12.5px] text-muted-foreground">{[role(f.name), f.group?.name].filter(Boolean).join(" · ")}</small>}
                       {stat !== "points" && (
                         <span className="mt-1 block h-1 rounded-[2px] bg-border">
@@ -1295,7 +1295,7 @@ function PickSheet({
                     {stat === "points" && <WeekBars values={weeksOf(f)} max={weekMax} />}
                     <span className="flex-none text-right">
                       <b className="type-num block text-[20px] leading-none">{Math.round(v * 10) / 10}</b>
-                      <small className="text-[11px] text-muted-foreground">{unit || (v === 1 ? "time" : "times")}</small>
+                      <small className="text-badge text-muted-foreground">{unit || (v === 1 ? "time" : "times")}</small>
                     </span>
                   </button>
                   {/* Their photo opens their sheet with the pick at its foot (the drill pass, 2026-11-17: look before claiming); a
@@ -1327,7 +1327,7 @@ function PickSheet({
         {!week.shared && week.taken.length > 0 && (
           <div data-wv-sheet-taken className="mt-3">
             {/* Folded to one line (lane 3 part 5: nine greyed faces outweighed the two you can have); a tap shows whose. */}
-            <button type="button" data-wv-taken-toggle aria-expanded={showTaken} onClick={() => setShowTaken(!showTaken)} className="nd-press flex min-h-11 w-full items-center gap-2 text-left text-[14px] text-muted-foreground">
+            <button type="button" data-wv-taken-toggle aria-expanded={showTaken} onClick={() => setShowTaken(!showTaken)} className="nd-press flex min-h-11 w-full items-center gap-2 text-left text-body-small text-muted-foreground">
               <span className="flex-1">
                 <b className="font-semibold text-foreground">{week.taken.length} taken</b> · one team each
               </span>
@@ -1358,8 +1358,8 @@ function PickSheet({
               <i className={`absolute top-0.5 size-5 rounded-full bg-white transition-transform ${own ? "translate-x-[18px]" : "translate-x-0.5"}`} />
             </span>
             <span>
-              <b className="block text-[15px]">Choose backups</b>
-              <small className="block text-[13px] text-muted-foreground">{own ? "Tap your pick first, then backups in order" : "Off: if your pick's taken, you get the best one left"}</small>
+              <b className="block text-row">Choose backups</b>
+              <small className="block text-detail text-muted-foreground">{own ? "Tap your pick first, then backups in order" : "Off: if your pick's taken, you get the best one left"}</small>
             </span>
           </button>
         )}
@@ -1451,8 +1451,8 @@ function FreeAgencySheet({ open, onOpenChange, week, pick = null }: { open: bool
                 <li key={f.id} className="flex min-h-[56px] items-center gap-2.5 border-t border-border py-1.5 first:border-t-0">
                   <Face src={f.photo} name={f.name} className="size-10 flex-none rounded-[3px]" />
                   <span className="min-w-0 flex-1">
-                    <b className="block text-[15px]">{f.name}</b>
-                    <small className="block text-[13px] text-muted-foreground">
+                    <b className="block text-row">{f.name}</b>
+                    <small className="block text-detail text-muted-foreground">
                       {[role(f.name), f.group?.name, `${f.points} points`].filter(Boolean).join(" · ")}
                     </small>
                   </span>
@@ -1464,7 +1464,7 @@ function FreeAgencySheet({ open, onOpenChange, week, pick = null }: { open: bool
                 </li>
               ))}
             </ul>
-            <p className="mt-3 text-[13px] text-muted-foreground">
+            <p className="mt-3 text-detail text-muted-foreground">
               {can ? (owed.length ? `Replace ${names(owed.map((f) => nm(f.name)))}, or use a swap.` : `${week.swapsLeft} swap${week.swapsLeft === 1 ? "" : "s"} left this week.`) : "Nothing left to move this week."}
             </p>
           </>
@@ -1475,8 +1475,8 @@ function FreeAgencySheet({ open, onOpenChange, week, pick = null }: { open: bool
                 <button type="button" data-fa-drop={f.name} disabled={busy} onClick={() => go(f)} className="nd-press flex min-h-[56px] w-full items-center gap-2.5 border-t border-border py-1.5 text-left">
                   <Face src={f.photo} name={f.name} out={f.out != null} className="size-10 flex-none rounded-[3px]" />
                   <span className="min-w-0 flex-1">
-                    <b className="block text-[15px]">{f.name}</b>
-                    <small className="block text-[13px] text-muted-foreground">{f.out != null ? `Out · Episode ${f.out}` : `${f.points} points`}</small>
+                    <b className="block text-row">{f.name}</b>
+                    <small className="block text-detail text-muted-foreground">{f.out != null ? `Out · Episode ${f.out}` : `${f.points} points`}</small>
                   </span>
                 </button>
               </li>
@@ -1519,11 +1519,11 @@ export function WaiversHowBody({ how }: { how: WaiverWeek["how"] }) {
           ] as const
         ).map(([q, a]) => (
           <div key={q} className="rounded-[3px] bg-background p-3">
-            <b className="block text-[15px]">{q}</b>
-            <span className="text-[14px] leading-snug text-muted-foreground">{a}</span>
+            <b className="block text-row">{q}</b>
+            <span className="text-body-small leading-snug text-muted-foreground">{a}</span>
           </div>
         ))}
-        <p className="type-caption mt-1 text-[15px] tracking-[0.04em]">When moves happen</p>
+        <p className="type-caption mt-1 text-row tracking-[0.04em]">When moves happen</p>
         <div className="flex flex-col gap-1.5" data-wv-lanes>
           {lane("Replace", L.replace)}
           {lane("Add/drop", L.swap)}
@@ -1536,11 +1536,11 @@ export function WaiversHowBody({ how }: { how: WaiverWeek["how"] }) {
             ))}
           </div>
         </div>
-        <p className="flex items-center gap-2 text-[13px] text-muted-foreground">
+        <p className="flex items-center gap-2 text-detail text-muted-foreground">
           <i className="size-3 rounded-[2px] bg-good" aria-hidden />
           Open after that episode&apos;s results, until the next one airs
         </p>
-        <p className="text-[13px] leading-relaxed text-muted-foreground">Picks are private until they run, then free agency until airtime. In between, teams play as they are.</p>
+        <p className="text-detail leading-relaxed text-muted-foreground">Picks are private until they run, then free agency until airtime. In between, teams play as they are.</p>
     </div>
   );
 }
@@ -1613,7 +1613,7 @@ function RunBeats({ week, onSeen, onClose }: { week: WaiverWeek; onSeen: () => v
                     <Face src={m.add!.photo} name={m.add!.name} className="size-24 flex-none rounded-[4px]" />
                     <span>
                       <b className="type-caption block text-[34px] leading-[.95]">{m.add!.name}</b>
-                      <small className="block text-[15px] text-muted-foreground">
+                      <small className="block text-row text-muted-foreground">
                         For {m.drop ? nm(m.drop.name) : "a spot"}
                         {week.shared ? "" : ` · your ${ordinal(m.choice ?? 1)} choice`}
                       </small>
@@ -1676,11 +1676,11 @@ function RunBeats({ week, onSeen, onClose }: { week: WaiverWeek; onSeen: () => v
       <div className="flex h-14 flex-none items-center justify-between px-4 pt-[env(safe-area-inset-top,0px)]">
         <span className="type-label text-muted-foreground">Waivers</span>
         {!last ? (
-          <button type="button" onClick={() => setK(beats.length - 1)} className="h-11 px-2 text-[15px] font-bold">
+          <button type="button" onClick={() => setK(beats.length - 1)} className="h-11 px-2 text-row font-bold">
             Skip
           </button>
         ) : (
-          <button type="button" onClick={done} className="h-11 px-2 text-[15px] font-bold">
+          <button type="button" onClick={done} className="h-11 px-2 text-row font-bold">
             Close
           </button>
         )}
@@ -1718,19 +1718,19 @@ function SwapCard({ m, shared }: { m: WaiverMove; shared: boolean }) {
           <>
             <Face src={m.drop.photo} name={m.drop.name} className="size-10 flex-none rounded-[3px] text-sm opacity-55 grayscale" />
             <span className="min-w-0">
-              <b className="block truncate text-[15px] font-semibold text-muted-foreground">{nm(m.drop.name)}</b>
+              <b className="block truncate text-row font-semibold text-muted-foreground">{nm(m.drop.name)}</b>
               <small className="block text-[12px] text-muted-foreground">{m.drop.out ? `Out Ep ${m.drop.out}` : m.kind === "swap" ? "Swapped out" : "Out"}</small>
             </span>
           </>
         ) : (
-          <small className="text-[13px] text-muted-foreground">An open spot</small>
+          <small className="text-detail text-muted-foreground">An open spot</small>
         )}
       </span>
       <ArrowRight className="size-4 flex-none text-muted-foreground" aria-hidden />
       <span className="flex min-w-0 flex-1 items-center gap-2">
         <Face src={add.photo} name={add.name} className="size-11 flex-none rounded-[3px] text-sm" />
         <span className="min-w-0">
-          <b className="block truncate text-[15px] font-semibold">{nm(add.name)}</b>
+          <b className="block truncate text-row font-semibold">{nm(add.name)}</b>
           <small className={`block text-[12px] leading-tight ${add.out ? "text-muted-foreground" : "text-good"}`}>{add.out ? `Out Ep ${add.out}` : "Still in"}</small>
           {why && <small className="block text-[12px] leading-tight text-muted-foreground">{why}</small>}
         </span>
@@ -1758,10 +1758,10 @@ export function WaiverRunPage({ weeks }: { weeks: WaiverWeek[] | null }) {
     <PushedPage open={page.open && !!run} onClose={page.close} title={run ? `Waivers · after Episode ${run.episode}` : "Waivers"}>
       {week && run && (
         <div data-wv-run-page className="px-4 pb-12 pt-4">
-          <p className="type-caption text-[14px] tracking-[0.04em]" style={{ color: gameInk(week.gameName) }}>
+          <p className="type-caption text-body-small tracking-[0.04em]" style={{ color: gameInk(week.gameName) }}>
             {week.name}
           </p>
-          <p className="mt-1 text-[14px] text-muted-foreground">
+          <p className="mt-1 text-body-small text-muted-foreground">
             Ran {airTime(Date.parse(run.at))} · {count} {count === 1 ? "move" : "moves"}
             {week.shared ? " · castaways can be on several teams, so nobody's pick was taken" : " · picks went through in picking order"}
           </p>
@@ -1769,8 +1769,8 @@ export function WaiverRunPage({ weeks }: { weeks: WaiverWeek[] | null }) {
             <section key={p.playerId} data-wv-player={p.you ? "you" : p.name} className="mt-6">
               <div className="mb-2 flex items-center gap-2.5">
                 <Avatar id={p.userId ?? p.playerId} name={p.name} size={28} />
-                <b className="min-w-0 flex-1 truncate text-[16px]">{p.you ? "You" : p.name}</b>
-                <small className="text-[13px] text-muted-foreground">
+                <b className="min-w-0 flex-1 truncate text-body">{p.you ? "You" : p.name}</b>
+                <small className="text-detail text-muted-foreground">
                   {p.moves.length} {p.moves.length === 1 ? "move" : "moves"}
                 </small>
               </div>
@@ -1781,14 +1781,14 @@ export function WaiverRunPage({ weeks }: { weeks: WaiverWeek[] | null }) {
               </ul>
             </section>
           ))}
-          {players.length === 0 && <p className="mt-6 text-[15px] text-muted-foreground">Nobody moved this week.</p>}
+          {players.length === 0 && <p className="mt-6 text-row text-muted-foreground">Nobody moved this week.</p>}
           {missed.length > 0 && (
-            <p data-wv-missed className="mt-6 border-t border-border pt-3 text-[13px] leading-snug text-muted-foreground">
+            <p data-wv-missed className="mt-6 border-t border-border pt-3 text-detail leading-snug text-muted-foreground">
               No change: {missed.map((m) => `${m.you ? "you" : m.name} (${m.why.toLowerCase()})`).join(", ")}.
             </p>
           )}
           {going && (
-            <p className="mt-4 flex items-center gap-1.5 text-[13px] text-muted-foreground">
+            <p className="mt-4 flex items-center gap-1.5 text-detail text-muted-foreground">
               <RefreshCw className="size-3.5" aria-hidden />
               Then free agency until airtime.
             </p>

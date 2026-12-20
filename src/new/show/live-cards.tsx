@@ -128,11 +128,11 @@ function Card({ game, sc, results, onFace, fold }: { game: Game; sc: ScoreIt | n
           >
             <span className={`type-num text-right text-[20px] ${r.you ? "" : "text-muted-foreground"}`}>{`${r.place}${ord(r.place)}`}</span>
             <Avatar id={r.userId ?? r.playerId} name={r.name} size={24} />
-            <span className={`flex min-w-0 items-center gap-1.5 text-[15px] ${r.you ? "font-extrabold" : ""}`}>
+            <span className={`flex min-w-0 items-center gap-1.5 text-row ${r.you ? "font-extrabold" : ""}`}>
               <span className="truncate">{r.you ? "You" : r.name}</span>
             </span>
             {pic?.kind === "team" ? (
-              <span className={`text-right text-[14px] font-bold ${r.you ? "" : "text-muted-foreground"}`}>{pic.players.find((p) => p.playerId === r.playerId)?.in ?? 0} in</span>
+              <span className={`text-right text-body-small font-bold ${r.you ? "" : "text-muted-foreground"}`}>{pic.players.find((p) => p.playerId === r.playerId)?.in ?? 0} in</span>
             ) : (
             <span className={`h-2 overflow-hidden rounded-full ${r.you ? "bg-foreground/20" : "bg-secondary"}`}>
               <i
@@ -141,7 +141,7 @@ function Card({ game, sc, results, onFace, fold }: { game: Game; sc: ScoreIt | n
               />
             </span>
             )}
-            <span className={`text-right text-[15px] tabular-nums ${r.you ? "font-extrabold" : ""}`}>
+            <span className={`text-right text-row tabular-nums ${r.you ? "font-extrabold" : ""}`}>
               <Count value={r.total} delay={moving ? 900 : 300} />
               {unit && <span className="sr-only">{unit}</span>}
             </span>
@@ -165,7 +165,7 @@ function Card({ game, sc, results, onFace, fold }: { game: Game; sc: ScoreIt | n
                   aria-checked={vs.playerId === r.playerId}
                   data-compare-chip={r.name}
                   onClick={() => setVsId(r.playerId)}
-                  className={`nd-press flex h-11 min-w-0 flex-1 items-center justify-center gap-1.5 px-2.5 text-[13px] ${vs.playerId === r.playerId ? "chosen font-bold" : "text-muted-foreground"}`}
+                  className={`nd-press flex h-11 min-w-0 flex-1 items-center justify-center gap-1.5 px-2.5 text-detail ${vs.playerId === r.playerId ? "chosen font-bold" : "text-muted-foreground"}`}
                 >
                   <Avatar id={r.userId ?? r.playerId} name={r.name} size={24} />
                   <span className="max-w-[64px] truncate">{r.name.split(" ")[0]}</span>
@@ -197,7 +197,7 @@ function Compare({ pic, me, vs, sc, onFace }: { pic: Picture; me: Row; vs: Row; 
       <button type="button" data-compare-face={f.name} onClick={onFace ? () => onFace(f.name) : undefined} className={`nd-press flex min-w-0 items-center gap-2 rounded-[8px] bg-secondary p-2 ${right ? "flex-row-reverse text-right" : "text-left"}`}>
         <CastFace name={f.name} sc={sc} size={34} />
         <span className="min-w-0 flex-1">
-          <b className="block truncate text-[15px]">{firstOf(sc, f.name)}</b>
+          <b className="block truncate text-row">{firstOf(sc, f.name)}</b>
           <small className="block truncate text-[12.5px] text-muted-foreground">{(f.event && segmentOfEvent(sc, f.event)) || f.sub}</small>
         </span>
         <span className="type-num flex-none self-start text-[17px]">{pts(f.points, whole)}</span>
@@ -211,11 +211,11 @@ function Compare({ pic, me, vs, sc, onFace }: { pic: Picture; me: Row; vs: Row; 
     <div data-compare={vs.name} className="mt-3">
       <div className="flex items-baseline justify-between gap-2">
         {/* Two heads, no "vs" (the game-type plan: no codes): "Your lineup · 0" and "Jordan's lineup · 0". */}
-        <span className="flex items-baseline gap-1.5 text-[13px] font-semibold">
-          Your lineup ·<span className="type-num text-[15px]">{fmt(total(mine))}</span>
+        <span className="flex items-baseline gap-1.5 text-detail font-semibold">
+          Your lineup ·<span className="type-num text-row">{fmt(total(mine))}</span>
         </span>
-        <span className="flex min-w-0 items-baseline gap-1.5 text-[13px] font-semibold">
-          <span className="max-w-[120px] truncate">{vs.name}&apos;s lineup</span> ·<span className="type-num text-[15px]">{fmt(total(theirs))}</span>
+        <span className="flex min-w-0 items-baseline gap-1.5 text-detail font-semibold">
+          <span className="max-w-[120px] truncate">{vs.name}&apos;s lineup</span> ·<span className="type-num text-row">{fmt(total(theirs))}</span>
         </span>
       </div>
       <div className="mt-2.5 grid grid-cols-2 gap-1.5">
@@ -270,8 +270,8 @@ function Teams({ teams, rows, sc, results, onFace, name }: { teams: Team[]; rows
             <div className="grid grid-cols-[26px_24px_1fr_auto] items-center gap-2">
               <span className={`type-num text-right text-[20px] ${r.you ? "" : "text-muted-foreground"}`}>{`${r.place}${ord(r.place)}`}</span>
               <Avatar id={r.userId ?? r.playerId} name={r.name} size={24} />
-              <b className={`truncate text-[15px] ${r.you ? "font-extrabold" : "font-semibold"}`}>{r.you ? "You" : r.name}</b>
-              <span className={`text-right text-[15px] tabular-nums ${r.you ? "font-extrabold" : ""}`}>
+              <b className={`truncate text-row ${r.you ? "font-extrabold" : "font-semibold"}`}>{r.you ? "You" : r.name}</b>
+              <span className={`text-right text-row tabular-nums ${r.you ? "font-extrabold" : ""}`}>
                 <Count value={r.total} delay={300} />
               </span>
             </div>
@@ -300,11 +300,11 @@ function Teams({ teams, rows, sc, results, onFace, name }: { teams: Team[]; rows
                       <b className={`block w-full truncate text-center text-[12.5px] leading-tight ${out ? (r.you ? "opacity-60" : "text-muted-foreground") : ""}`}>{first}</b>
                       <span className="flex h-[17px] w-full justify-center">
                         {tonight ? (
-                          <small className="out-wipe block max-w-full truncate rounded-[3px] bg-live px-1 text-[11px] font-bold leading-[17px] text-live-foreground">Out tonight</small>
+                          <small className="out-wipe block max-w-full truncate rounded-[3px] bg-live px-1 text-badge font-bold leading-[17px] text-live-foreground">Out tonight</small>
                         ) : out ? (
                           <small className={`block truncate text-[11.5px] leading-[17px] ${r.you ? "opacity-70" : "text-muted-foreground"}`}>Ep {f.outEp}</small>
                         ) : tag ? (
-                          <small className={`block max-w-full truncate rounded-[3px] px-1 text-[11px] font-bold leading-[17px] animate-in fade-in slide-in-from-bottom-1 duration-300 motion-reduce:animate-none bg-quiet-tag uppercase text-muted-foreground`}>{tag}</small>
+                          <small className={`block max-w-full truncate rounded-[3px] px-1 text-badge font-bold leading-[17px] animate-in fade-in slide-in-from-bottom-1 duration-300 motion-reduce:animate-none bg-quiet-tag uppercase text-muted-foreground`}>{tag}</small>
                         ) : null}
                       </span>
                     </button>
@@ -323,7 +323,7 @@ function Teams({ teams, rows, sc, results, onFace, name }: { teams: Team[]; rows
 function Picks({ picks, rows, sc, onFace }: { picks: Extract<Picture, { kind: "picks" }>["picks"]; rows: Row[]; sc: ScoreIt; onFace?: (name: string) => void }) {
   return (
     <div className="mt-3">
-      <b className="text-[14px] text-muted-foreground">Tonight&apos;s picks</b>
+      <b className="text-body-small text-muted-foreground">Tonight&apos;s picks</b>
       <ul className="mt-2 flex flex-col gap-1.5">
         {picks.map((p) => {
           const r = rows.find((x) => x.playerId === p.playerId);
@@ -331,21 +331,21 @@ function Picks({ picks, rows, sc, onFace }: { picks: Extract<Picture, { kind: "p
           return (
             <li key={p.playerId} data-pick={r.name} data-out={p.out ? "1" : undefined}>
               <button type="button" disabled={!p.castaway || !onFace} onClick={p.castaway && onFace ? () => onFace(p.castaway!) : undefined} className={`nd-press grid w-full grid-cols-[48px_1fr_auto] items-center gap-3 rounded-[8px] p-2 text-left ${r.you ? "chosen" : "bg-secondary"}`}>
-              {p.castaway ? <CastFace name={p.castaway} sc={sc} size={48} /> : <span className="grid size-12 place-items-center rounded-[4px] bg-background/30 text-[13px] font-bold">?</span>}
+              {p.castaway ? <CastFace name={p.castaway} sc={sc} size={48} /> : <span className="grid size-12 place-items-center rounded-[4px] bg-background/30 text-detail font-bold">?</span>}
               <span className="min-w-0">
                 <b className={`type-caption block truncate text-[20px] ${p.out ? "line-through" : ""}`}>{p.castaway ? firstOf(sc, p.castaway) : "No pick"}</b>
-                <small className={`block truncate text-[14px] ${r.you ? "" : "text-muted-foreground"}`}>{p.out ? `out · ${r.you ? "your" : `${r.name}'s`} streak ends` : r.you ? "your pick" : `${r.name}'s pick`}</small>
+                <small className={`block truncate text-body-small ${r.you ? "" : "text-muted-foreground"}`}>{p.out ? `out · ${r.you ? "your" : `${r.name}'s`} streak ends` : r.you ? "your pick" : `${r.name}'s pick`}</small>
               </span>
               <span className={`flex items-center gap-1.5 rounded-full py-1 pl-1 pr-2.5 ${r.you ? "bg-[#121018]/15" : "bg-background/40"}`}>
                 <Avatar id={r.userId ?? r.playerId} name={r.name} size={24} />
-                <b className="text-[16px] tabular-nums">{p.out ? 0 : p.streak}</b>
+                <b className="text-body tabular-nums">{p.out ? 0 : p.streak}</b>
               </span>
               </button>
             </li>
           );
         })}
       </ul>
-      <p className="mt-3 text-[14px] text-muted-foreground">Streaks still going grow by 1 at the end</p>
+      <p className="mt-3 text-body-small text-muted-foreground">Streaks still going grow by 1 at the end</p>
     </div>
   );
 }

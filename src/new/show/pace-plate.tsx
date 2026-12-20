@@ -103,7 +103,7 @@ export function PaceAsk({ show, open, onOpenChange, ep, missing, reach, busy, on
   return (
     <Sheet open={open} onOpenChange={(o) => !busy && onOpenChange(o)} busy={busy} title={sport ? `Seen any of ${name}'s scores?` : `Have you started ${name}?`} subtitle={many ? missing.map((g) => g.name).join(" · ") : undefined}>
       <div data-pace-ask className="flex flex-col gap-2">
-        <p className="text-[15px] leading-normal text-muted-foreground">
+        <p className="text-row leading-normal text-muted-foreground">
           {sport
             ? `Your ${noun} for ${name} ${one ? "is" : "are"} open until you show its results. Show them without ${one ? "one" : "them"} and ${name} counts for nothing for you.`
             : <>
@@ -113,7 +113,7 @@ export function PaceAsk({ show, open, onOpenChange, ep, missing, reach, busy, on
         </p>
         {/* How far its Yes reaches, as the Watched-all-of-it ask says it (playsNextLine: every game the write reveals, the review of the
             three asks: this ask named none, while its Yes revealed a linked game at live pace too). */}
-        <p data-pace-reach className="text-[15px] leading-normal text-muted-foreground">
+        <p data-pace-reach className="text-row leading-normal text-muted-foreground">
           {reach}
         </p>
         <Btn
@@ -130,7 +130,7 @@ export function PaceAsk({ show, open, onOpenChange, ep, missing, reach, busy, on
           Not yet · {not}
         </Btn>
         {error && !busy && (
-          <p data-reveal-error role="alert" className="text-[14px] font-semibold leading-snug text-live">
+          <p data-reveal-error role="alert" className="text-body-small font-semibold leading-snug text-live">
             {error}
           </p>
         )}
@@ -296,7 +296,7 @@ export function OwnPacePlates({ show }: { show: ShowData }) {
 /** "Episode 4" as these plates say it, a team's game by name ("Chiefs at Bills", a tag "KC @ BUF"): show-words.ts epName. */
 const epOf = (names: Record<number, GameLabel> | null | undefined, n: number, form: "short" | "tag" = "short") => epName({ episode: "Episode", ep: "Episode", names }, n, form);
 
-const TAG = "type-caption self-start bg-plate-foreground py-1 pl-[7px] pr-3.5 text-[11px] tracking-[0.06em] text-plate [clip-path:polygon(0_0,100%_0,calc(100%_-_8px)_100%,0_100%)]";
+const TAG = "type-caption self-start bg-plate-foreground py-1 pl-[7px] pr-3.5 text-badge tracking-[0.06em] text-plate [clip-path:polygon(0_0,100%_0,calc(100%_-_8px)_100%,0_100%)]";
 
 /** Exclusive teams at your own pace (sync point 1): before anyone plays, everyone drafts together in the usual draft room, on the
  *  cast as it stood before the start. Whoever runs the game starts it; then it's the draft room for everyone. */
@@ -330,10 +330,10 @@ function DraftPlate({ show, g }: { show: ShowData; g: GameView }) {
         Before {epOf(names, week, "tag")} · {g.name}
       </span>
       <b className="type-caption text-[28px] leading-none">{live ? "The draft's on" : "Draft together"}</b>
-      <p className="text-[14px] leading-snug text-plate-muted">
+      <p className="text-body-small leading-snug text-plate-muted">
         Take turns picking from who was still in before {epOf(names, week)}. Each person on one team. Then everyone plays at their own pace.
       </p>
-      <p className="text-[13px] leading-snug text-plate-muted">
+      <p className="text-detail leading-snug text-plate-muted">
         {namesLine([...people.map((p) => p.name), ...bots.map((b) => `${b} (computer)`)], 5)}
       </p>
       {live || !runs ? (
@@ -345,7 +345,7 @@ function DraftPlate({ show, g }: { show: ShowData; g: GameView }) {
           {busy ? "Starting…" : "Start the draft"}
         </Btn>
       )}
-      {!live && !runs && <small className="text-[13px] text-plate-muted">Whoever started the game starts the draft, once you&rsquo;re all here.</small>}
+      {!live && !runs && <small className="text-detail text-plate-muted">Whoever started the game starts the draft, once you&rsquo;re all here.</small>}
     </div>
   );
 }
@@ -367,7 +367,7 @@ function GatherPlate({ show, g }: { show: ShowData; g: GameView }) {
           After {epOf(show.words.names, gather.episode, "tag")} · {g.name}
         </span>
         <b className="type-caption text-[28px] leading-none">Everyone&rsquo;s here: waivers</b>
-        <p className="text-[14px] leading-snug text-plate-muted">{lost}. Claims settle once everyone owed a replacement has put theirs in.</p>
+        <p className="text-body-small leading-snug text-plate-muted">{lost}. Claims settle once everyone owed a replacement has put theirs in.</p>
         {show.header && (
           <Btn tone="must" wide data-pace-waivers-go onClick={() => nav.push(paths.showPage(show.header!.seasonId, "waivers"))}>
             Go to waivers
@@ -382,20 +382,20 @@ function GatherPlate({ show, g }: { show: ShowData; g: GameView }) {
         After {epOf(show.words.names, gather.episode, "tag")} · {g.name}
       </span>
       <b className="type-caption text-[28px] leading-none">Waivers after {epOf(show.words.names, gather.episode)}</b>
-      <p className="text-[14px] leading-snug text-plate-muted">
+      <p className="text-body-small leading-snug text-plate-muted">
         {lost}. Wait for everyone else before watching more episodes, so the waivers are fair.
       </p>
-      <p className="text-[13px] leading-snug text-plate-muted">
+      <p className="text-detail leading-snug text-plate-muted">
         Waiting on {namesLine(gather.waiting)}.
       </p>
       {waits ? (
-        <small className="text-[13px] text-plate-muted">Thanks: the waivers open once everyone&rsquo;s on {epOf(show.words.names, gather.episode)}.</small>
+        <small className="text-detail text-plate-muted">Thanks: the waivers open once everyone&rsquo;s on {epOf(show.words.names, gather.episode)}.</small>
       ) : (
         <Btn tone="ink" wide data-pace-gather-wait onClick={() => setWaits(true)}>
           OK, I&rsquo;ll wait
         </Btn>
       )}
-      {g.catchUp && <small className="text-[13px] text-plate-muted">Going on anyway? Reveal {epName(show.words, g.catchUp.week, "short")} at the top.</small>}
+      {g.catchUp && <small className="text-detail text-plate-muted">Going on anyway? Reveal {epName(show.words, g.catchUp.week, "short")} at the top.</small>}
     </div>
   );
 }
@@ -411,7 +411,7 @@ function TeamPlate({ g, names }: { g: GameView; names?: Record<number, GameLabel
         Before {epOf(names, week, "tag")} · {g.name}
       </span>
       <b className="type-caption text-[28px] leading-none">Pick your team</b>
-      <p className="text-[14px] leading-snug text-plate-muted">
+      <p className="text-body-small leading-snug text-plate-muted">
         {team.need} from who was still in before {epOf(names, week)}. They&rsquo;re yours for the whole game.
       </p>
       <Btn tone="must" wide data-pace-team-open onClick={() => setOpen(true)}>
@@ -463,7 +463,7 @@ function TeamSheet({ g, open, onOpenChange, names }: { g: GameView; open: boolea
                 </span>
               )}
               <span className="block px-1.5 pb-1.5 pt-1">
-                <b className="type-caption block truncate text-[14px]">{first(c?.name ?? "?")}</b>
+                <b className="type-caption block truncate text-body-small">{first(c?.name ?? "?")}</b>
               </span>
             </button>
           );
@@ -545,7 +545,7 @@ function RevealedSheet({ show, done, onClose }: { show: ShowData; done: { games:
       <div data-pace-revealed={r.episode} className="flex flex-col gap-2.5">
         {games.map((x, i) =>
           x.you ? (
-            <p key={x.leagueId} data-pace-where className={`text-center leading-snug ${x.over ? "type-caption text-[26px]" : "text-[15px] font-semibold"}`}>
+            <p key={x.leagueId} data-pace-where className={`text-center leading-snug ${x.over ? "type-caption text-[26px]" : "text-row font-semibold"}`}>
               {games.length > 1 ? `${x.name} · ` : ""}
               {where(x)}
               <span className="sr-only"> Through {epOf(show.words.names, done!.reveals[i]?.episode ?? r.episode)}.</span>
@@ -577,7 +577,7 @@ function RevealedSheet({ show, done, onClose }: { show: ShowData; done: { games:
                 {owed.text}
               </Btn>
             )}
-            <button type="button" data-pace-later onClick={onClose} className="h-11 text-[15px] font-semibold text-muted-foreground">
+            <button type="button" data-pace-later onClick={onClose} className="h-11 text-row font-semibold text-muted-foreground">
               Done for now
             </button>
           </>
@@ -589,7 +589,7 @@ function RevealedSheet({ show, done, onClose }: { show: ShowData; done: { games:
           // Caught up on a season still airing: you play the next one as it airs, like everyone there. A move due for it first
           // (round e3f: the Tinkerer's eve ended on Done with two replacements owed), as Tonight's strip has it.
           <>
-            <p data-pace-caught-up className="text-center text-[14px] text-muted-foreground">
+            <p data-pace-caught-up className="text-center text-body-small text-muted-foreground">
               {games.some((x) => x.waitingOn)
                 ? // The season's last episode played, someone still to play theirs (never "Ep 14 is next" after a 13-episode season).
                   "Your season’s played; it waits on the rest."
@@ -609,7 +609,7 @@ function RevealedSheet({ show, done, onClose }: { show: ShowData; done: { games:
               </Btn>
             )}
             {dueMove ? (
-              <button type="button" data-pace-done onClick={onClose} className="h-11 text-[15px] font-semibold text-muted-foreground">
+              <button type="button" data-pace-done onClick={onClose} className="h-11 text-row font-semibold text-muted-foreground">
                 Done for now
               </button>
             ) : (
@@ -672,7 +672,7 @@ function FinishPlate({ show, g }: { show: ShowData; g: GameView }) {
       : null;
   return (
     <div data-pace-finish={g.leagueId} data-finish-card className="flex flex-col gap-2 rounded-[4px] bg-plate p-3.5 text-plate-foreground shadow-plate">
-      <span className="type-caption self-start bg-good py-1 pl-[7px] pr-3.5 text-[11px] tracking-[0.06em] text-good-foreground [clip-path:polygon(0_0,100%_0,calc(100%_-_8px)_100%,0_100%)]">
+      <span className="type-caption self-start bg-good py-1 pl-[7px] pr-3.5 text-badge tracking-[0.06em] text-good-foreground [clip-path:polygon(0_0,100%_0,calc(100%_-_8px)_100%,0_100%)]">
         Final · {g.name}
       </span>
       <b data-finish-head className="type-caption text-[34px] leading-none">{head}</b>

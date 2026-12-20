@@ -220,7 +220,7 @@ function Title({ children, tag }: { children: React.ReactNode; tag?: string }) {
   return (
     <>
       {tag && (
-        <span className="type-caption inline-block rounded-[2px] px-[7px] py-[2px] text-[11px] tracking-[0.05em] outline-1 -outline-offset-1 outline-dashed outline-foreground/60">{tag}</span>
+        <span className="type-caption inline-block rounded-[2px] px-[7px] py-[2px] text-badge tracking-[0.05em] outline-1 -outline-offset-1 outline-dashed outline-foreground/60">{tag}</span>
       )}
       <h2 className="type-caption mt-2 text-[38px] leading-[.95]">{children}</h2>
     </>
@@ -228,12 +228,12 @@ function Title({ children, tag }: { children: React.ReactNode; tag?: string }) {
 }
 
 function Lede({ children }: { children: React.ReactNode }) {
-  return <p className="mt-3 text-[16px] leading-snug text-muted-foreground">{children}</p>;
+  return <p className="mt-3 text-body leading-snug text-muted-foreground">{children}</p>;
 }
 
 function Problem({ text }: { text: string | null }) {
   return text ? (
-    <p role="alert" data-make-problem className="mt-3 rounded-[3px] bg-card p-3 text-[14px] leading-snug">
+    <p role="alert" data-make-problem className="mt-3 rounded-[3px] bg-card p-3 text-body-small leading-snug">
       {text}
     </p>
   ) : null;
@@ -254,7 +254,7 @@ function AskButton({ busy, onAsk, line }: { busy: boolean; onAsk: () => void; li
       </span>
       <span className="min-w-0 flex-1">
         <b className="block text-[17px]">{busy ? "Asking…" : "Ask ChatGPT for me"}</b>
-        <small className="block text-[13px] leading-snug text-plate-muted">{line}</small>
+        <small className="block text-detail leading-snug text-plate-muted">{line}</small>
       </span>
       <ChevronRight className="size-5 flex-none text-plate-muted" aria-hidden />
     </button>
@@ -268,8 +268,8 @@ function PasteRow({ onPaste, line = "Any AI chat that searches the web · about 
         <Copy className="size-5" aria-hidden />
       </span>
       <span className="min-w-0 flex-1">
-        <b className="block text-[15px] font-semibold">Copy and paste it yourself</b>
-        <small className="block text-[13px] text-muted-foreground">{line}</small>
+        <b className="block text-row font-semibold">Copy and paste it yourself</b>
+        <small className="block text-detail text-muted-foreground">{line}</small>
       </span>
       <ChevronRight className="size-5 text-muted-foreground" aria-hidden />
     </button>
@@ -286,11 +286,11 @@ function Ask({ m, kind, busy, problem, onAsk, onPaste }: { m: MakeState; kind: s
       {m.bot.available ? (
         <AskButton busy={busy} onAsk={onAsk} line="About two minutes. Free: setting up a show is on us" />
       ) : (
-        <p className="mt-5 rounded-[3px] bg-card p-3 text-[14px] leading-snug text-muted-foreground">Our bot isn&rsquo;t answering right now. Copy and paste works, and it&rsquo;s free too.</p>
+        <p className="mt-5 rounded-[3px] bg-card p-3 text-body-small leading-snug text-muted-foreground">Our bot isn&rsquo;t answering right now. Copy and paste works, and it&rsquo;s free too.</p>
       )}
       <Problem text={problem} />
       <PasteRow onPaste={onPaste} />
-      <p className="mt-4 flex items-start gap-2 text-[13px] leading-snug text-muted-foreground">
+      <p className="mt-4 flex items-start gap-2 text-detail leading-snug text-muted-foreground">
         <ShieldCheck className="mt-px size-4 flex-none" aria-hidden />
         It looks up how the show works and who&rsquo;s in it, never what happened. Nothing past where you are shows here.
       </p>
@@ -303,7 +303,7 @@ function Found({ lines, pending }: { lines: string[]; pending: string | null }) 
   return (
     <ul data-make-found className="mt-5 flex flex-col gap-2.5">
       {lines.map((l) => (
-        <li key={l} className="flex items-center gap-3 text-[16px]">
+        <li key={l} className="flex items-center gap-3 text-body">
           <i className="grid size-6 flex-none place-items-center rounded-full bg-good/20 text-good">
             <Check className="size-3.5" strokeWidth={3} aria-hidden />
           </i>
@@ -311,7 +311,7 @@ function Found({ lines, pending }: { lines: string[]; pending: string | null }) 
         </li>
       ))}
       {pending && (
-        <li className="flex items-center gap-3 text-[16px] text-muted-foreground">
+        <li className="flex items-center gap-3 text-body text-muted-foreground">
           <i className="size-6 flex-none animate-spin rounded-full border-[3px] border-border border-t-foreground motion-reduce:animate-none" aria-hidden />
           {pending}
         </li>
@@ -331,7 +331,7 @@ function Asking({ m, problem, onPaste }: { m: MakeState; problem: string | null;
       <div className="mt-6 h-1 overflow-hidden rounded-[2px] bg-border">
         <i className="nd-asking block h-full w-2/5 bg-foreground" />
       </div>
-      {who && <p className="mt-3 text-[13px] text-muted-foreground">{who} · usually two or three minutes</p>}
+      {who && <p className="mt-3 text-detail text-muted-foreground">{who} · usually two or three minutes</p>}
       <Problem text={problem} />
       {problem && <PasteRow onPaste={onPaste} line="Or ask an AI yourself" />}
     </div>
@@ -359,8 +359,8 @@ function Step({ n, done, title, line, children }: { n: number; done: boolean; ti
         {done ? <Check className="size-4" strokeWidth={3} aria-hidden /> : n}
       </span>
       <div className="min-w-0 flex-1">
-        <b className="block text-[16px]">{title}</b>
-        <small className="block text-[13px] leading-snug text-muted-foreground">{line}</small>
+        <b className="block text-body">{title}</b>
+        <small className="block text-detail leading-snug text-muted-foreground">{line}</small>
         {children}
       </div>
     </div>
@@ -390,7 +390,7 @@ function Paste({ m, seasonId, couchId, onDone, onCheck, onAsk }: { m: MakeState;
               Ask an AI
             </Btn>
           ) : (
-            <p className="mt-1.5 text-[13px] text-good">{s!.found.filter((l) => /^How |things? that score|moments for/.test(l)).join(" · ")}</p>
+            <p className="mt-1.5 text-detail text-good">{s!.found.filter((l) => /^How |things? that score|moments for/.test(l)).join(" · ")}</p>
           )}
         </Step>
         <Step n={2} done={castIn} title="Who's in it" line={castLine ?? "Their names, photos and the groups they start in"}>
@@ -405,7 +405,7 @@ function Paste({ m, seasonId, couchId, onDone, onCheck, onAsk }: { m: MakeState;
         Check what it found
       </Btn>
       {onAsk && (
-        <button type="button" onClick={onAsk} className="mt-3 flex min-h-11 items-center gap-2 text-[14px] font-semibold text-muted-foreground">
+        <button type="button" onClick={onAsk} className="mt-3 flex min-h-11 items-center gap-2 text-body-small font-semibold text-muted-foreground">
           <Zap className="size-4" aria-hidden />
           Or ask ChatGPT for me
         </button>
@@ -483,16 +483,16 @@ function Review({
         </span>
         <span className="min-w-0 flex-1">
           <b className="block text-[18px]">{review.kind.name}</b>
-          {review.kind.tagline && <small className="block text-[14px] leading-snug text-muted-foreground">{review.kind.tagline}</small>}
+          {review.kind.tagline && <small className="block text-body-small leading-snug text-muted-foreground">{review.kind.tagline}</small>}
         </span>
-        <span className="flex-none text-[15px] font-semibold underline underline-offset-4">Change</span>
+        <span className="flex-none text-row font-semibold underline underline-offset-4">Change</span>
       </button>
 
       {/* The cast */}
       <div className="mt-[26px] flex items-baseline justify-between gap-3">
         <h3 className="type-caption text-[24px]">{review.cast.label}</h3>
         {review.cast.count > 0 && (
-          <span className="text-[13px] text-muted-foreground">
+          <span className="text-detail text-muted-foreground">
             {review.cast.count} {review.cast.unit}
           </span>
         )}
@@ -504,24 +504,24 @@ function Review({
               <div key={f.name} className="flex min-h-[64px] items-center gap-2.5 rounded-[3px] bg-card p-2">
                 <Face src={f.photo} name={f.name} className="size-11 flex-none rounded-[3px] object-cover text-lg" />
                 <span className="min-w-0">
-                  <b className="block truncate text-[15px]">{f.name}</b>
+                  <b className="block truncate text-row">{f.name}</b>
                   {f.line && <small className="block truncate text-[12px] text-muted-foreground">{f.line}</small>}
                 </span>
               </div>
             ))}
           </div>
           {review.cast.count > 6 && (
-            <button type="button" onClick={() => setAll(!all)} className="mt-2 min-h-11 text-[14px] font-semibold text-muted-foreground">
+            <button type="button" onClick={() => setAll(!all)} className="mt-2 min-h-11 text-body-small font-semibold text-muted-foreground">
               {all ? "Fewer" : `+${review.cast.count - 6} more`}
             </button>
           )}
         </>
       ) : (
-        <p className="mt-2 text-[14px] leading-snug text-muted-foreground">{talk ? "A new host and guests every show: the games don't need a cast." : "Nobody yet."}</p>
+        <p className="mt-2 text-body-small leading-snug text-muted-foreground">{talk ? "A new host and guests every show: the games don't need a cast." : "Nobody yet."}</p>
       )}
       {review.needsCast && (
         <div data-make-needs-cast className="mt-3 rounded-[4px] bg-card p-3">
-          <p className="text-[14px] leading-snug">Who&rsquo;s in it is still missing, and the games need it.</p>
+          <p className="text-body-small leading-snug">Who&rsquo;s in it is still missing, and the games need it.</p>
           <div className="mt-3 flex gap-2">
             {m.bot.available && (
               <Btn tone="must" className="flex-1" disabled={busy} onClick={() => onAsk("cast")}>
@@ -538,7 +538,7 @@ function Review({
       {/* Each episode */}
       <div className="mt-[26px] flex items-baseline justify-between gap-3">
         <h3 className="type-caption text-[24px]">{how.rundown.label}</h3>
-        <span className="text-[13px] text-muted-foreground">
+        <span className="text-detail text-muted-foreground">
           {how.rundown.segments.length} {how.rundown.segments.length === 1 ? "part" : "parts"}
         </span>
       </div>
@@ -556,12 +556,12 @@ function Review({
       {/* What scores */}
       <div className="mt-[18px] flex items-baseline justify-between gap-3">
         <h3 className="type-caption text-[24px]">{how.points.label}</h3>
-        <span className="text-[13px] text-muted-foreground">{talk ? "For bingo and calls" : "Suggested"}</span>
+        <span className="text-detail text-muted-foreground">{talk ? "For bingo and calls" : "Suggested"}</span>
       </div>
       <div data-make-points className="mt-2">
         {points.map((it) => (
           <div key={it.id} className="flex min-h-11 items-center justify-between gap-3 border-b border-border py-1.5">
-            <span className="text-[15px]">{it.label}</span>
+            <span className="text-row">{it.label}</span>
             {it.points != null && !talk && (
               <b className={`type-num flex-none text-[22px] ${it.points > 0 ? "text-good" : it.points < 0 ? "text-live" : "text-muted-foreground"}`}>
                 {it.points > 0 ? `+${it.points}` : it.points < 0 ? `−${Math.abs(it.points)}` : "0"}
@@ -571,26 +571,26 @@ function Review({
         ))}
       </div>
 
-      <p className="mt-5 flex items-start gap-2 text-[14px] leading-snug">
+      <p className="mt-5 flex items-start gap-2 text-body-small leading-snug">
         <Bell className="mt-0.5 size-4 flex-none" aria-hidden />
         <span>
           <b>Results:</b> {how.results.replace(/\.$/, "")}.
         </span>
       </p>
-      <p data-make-games className="mt-2 flex items-start gap-2 text-[14px] leading-snug">
+      <p data-make-games className="mt-2 flex items-start gap-2 text-body-small leading-snug">
         <Trophy className="mt-0.5 size-4 flex-none" aria-hidden />
         <span>
           <b>You can play:</b> {how.games.map((g) => g.name).join(", ")}.
         </span>
       </p>
       {review.dropped.length > 0 && (
-        <p data-make-dropped className="mt-3 text-[13px] leading-snug text-muted-foreground">
+        <p data-make-dropped className="mt-3 text-detail leading-snug text-muted-foreground">
           Left out because it didn&rsquo;t fit: {review.dropped.join(", ")}.
         </p>
       )}
       {review.problems.length > 0 && (
         <div role="alert" data-make-unusable className="mt-4 rounded-[4px] bg-card p-3">
-          <p className="flex items-start gap-2 text-[14px] leading-snug">
+          <p className="flex items-start gap-2 text-body-small leading-snug">
             <CircleAlert className="mt-0.5 size-4 flex-none text-chyron-line" aria-hidden />
             This answer can&rsquo;t be used: {review.problems[0].replace(/\.$/, "")}.
           </p>
@@ -607,19 +607,19 @@ function Review({
         </div>
       )}
       <Problem text={problem} />
-      <p className="mt-5 flex items-start gap-2 text-[13px] leading-snug text-muted-foreground">
+      <p className="mt-5 flex items-start gap-2 text-detail leading-snug text-muted-foreground">
         <ShieldCheck className="mt-px size-4 flex-none" aria-hidden />
         Every couch can play it once it&rsquo;s set up. It&rsquo;s marked new until someone on another couch checks it.
       </p>
-      <Btn tone="must" wide data-make-ok disabled={!review.approvable || busy} onClick={onConfirm} className="mt-4 h-14 text-[16px]">
+      <Btn tone="must" wide data-make-ok disabled={!review.approvable || busy} onClick={onConfirm} className="mt-4 h-14 text-body">
         {busy ? "Setting it up…" : "Looks right · make it a game"}
       </Btn>
-      <button type="button" data-make-how-link onClick={onHow} className="mt-2 flex min-h-12 w-full items-center justify-center gap-2 text-[15px] font-semibold">
+      <button type="button" data-make-how-link onClick={onHow} className="mt-2 flex min-h-12 w-full items-center justify-center gap-2 text-row font-semibold">
         <BookOpen className="size-[18px]" aria-hidden />
         See how the whole season works
       </button>
       {!review.problems.length && (
-        <button type="button" data-make-restart onClick={onRestart} disabled={busy} className="mx-auto mt-1 flex min-h-11 items-center gap-1.5 text-[13px] font-semibold text-muted-foreground">
+        <button type="button" data-make-restart onClick={onRestart} disabled={busy} className="mx-auto mt-1 flex min-h-11 items-center gap-1.5 text-detail font-semibold text-muted-foreground">
           <RotateCcw className="size-3.5" aria-hidden />
           Start over
         </button>
@@ -662,11 +662,11 @@ function KindSheet({ open, onOpenChange, label, review, onUse }: { open: boolean
                   <Icon className="size-5" aria-hidden />
                 </span>
                 <span className="min-w-0 flex-1">
-                  <b className="block text-[16px]">
+                  <b className="block text-body">
                     {name}
                     {k === guess.key && <span className={on ? "text-plate-muted" : "text-muted-foreground"}> · our guess</span>}
                   </b>
-                  <small className={`block text-[13px] leading-snug ${on ? "text-plate-muted" : "text-muted-foreground"}`}>{blurb}</small>
+                  <small className={`block text-detail leading-snug ${on ? "text-plate-muted" : "text-muted-foreground"}`}>{blurb}</small>
                   <em className={`mt-0.5 block text-[12px] ${on ? "text-plate-muted" : "text-muted-foreground"}`}>Like {KINDS[k as keyof typeof KINDS].like}</em>
                 </span>
               </button>
@@ -680,7 +680,7 @@ function KindSheet({ open, onOpenChange, label, review, onUse }: { open: boolean
                       aria-checked={start === st}
                       data-start={st}
                       onClick={() => setStart(st)}
-                      className={`h-11 rounded-[3px] text-[15px] font-semibold capitalize ${start === st ? "bg-foreground text-background" : "bg-secondary"}`}
+                      className={`h-11 rounded-[3px] text-row font-semibold capitalize ${start === st ? "bg-foreground text-background" : "bg-secondary"}`}
                     >
                       {st}
                     </button>
@@ -690,7 +690,7 @@ function KindSheet({ open, onOpenChange, label, review, onUse }: { open: boolean
             </div>
           );
         })}
-        <p className="mt-1 text-[13px] leading-snug text-muted-foreground">The kind renames the parts and decides which games fit. Nothing ChatGPT found is lost.</p>
+        <p className="mt-1 text-detail leading-snug text-muted-foreground">The kind renames the parts and decides which games fit. Nothing ChatGPT found is lost.</p>
         <Btn
           tone="must"
           wide

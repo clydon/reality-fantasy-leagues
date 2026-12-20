@@ -111,7 +111,7 @@ export function StageChips({ stages, results, next, waiting, twice = [], onPick,
               className={`${tile} ${isNext ? "outline-[1.5px] -outline-offset-[1.5px] outline-chyron-line" : ""}`}
             >
               <b className="text-[13.5px] font-extrabold leading-[1.15]">{s.name}</b>
-              <small className={`text-[11px] font-bold leading-[1.2] ${mark ? "text-good" : isNext ? "text-chyron-line" : "text-muted-foreground"}`}>
+              <small className={`text-badge font-bold leading-[1.2] ${mark ? "text-good" : isNext ? "text-chyron-line" : "text-muted-foreground"}`}>
                 {mark ? (
                   <span className="inline-flex items-center gap-0.5 tabular-nums">
                     <Check className="size-3" strokeWidth={3} aria-label="Seen" />
@@ -136,7 +136,7 @@ export function StageChips({ stages, results, next, waiting, twice = [], onPick,
               className={`${tile} ${t.seen ? "" : "outline-[1.5px] -outline-offset-[1.5px] outline-chyron-line"}`}
             >
               <b className="text-[13.5px] font-extrabold leading-[1.15]">{s.name}</b>
-              <small className={`text-[11px] font-bold leading-[1.2] ${t.seen ? "text-good" : "text-chyron-line"}`}>
+              <small className={`text-badge font-bold leading-[1.2] ${t.seen ? "text-good" : "text-chyron-line"}`}>
                 {t.seen ? (
                   <span className="inline-flex items-center gap-0.5 tabular-nums">
                     {ordinal(t.k)}
@@ -152,11 +152,11 @@ export function StageChips({ stages, results, next, waiting, twice = [], onPick,
         )}
         <button type="button" data-stage="other" onClick={onOther} className={tile}>
           <b className="text-[13.5px] font-extrabold leading-[1.15]">Other</b>
-          <small className="text-[11px] font-bold leading-[1.2] text-muted-foreground">moments</small>
+          <small className="text-badge font-bold leading-[1.2] text-muted-foreground">moments</small>
         </button>
       </div>
       {waiting > 0 && (
-        <button type="button" data-stages-calls onClick={onWaiting} className="mt-1.5 flex h-11 w-full items-center justify-between rounded-[6px] px-2.5 text-[14px] font-bold">
+        <button type="button" data-stages-calls onClick={onWaiting} className="mt-1.5 flex h-11 w-full items-center justify-between rounded-[6px] px-2.5 text-body-small font-bold">
           <span>
             {waiting} {waiting === 1 ? "call" : "calls"} to score
           </span>
@@ -187,8 +187,8 @@ export function Option({ side, big, small, lead = false, on = "sheet", disabled,
   const cut = side === "left" ? "pr-4 [clip-path:polygon(0_0,100%_0,calc(100%-8px)_100%,0_100%)]" : side === "right" ? "pl-4 [clip-path:polygon(8px_0,100%_0,100%_100%,0_100%)]" : "";
   return (
     <button type="button" {...attr} disabled={disabled} onClick={onClick} className={`nd-press flex min-h-[56px] min-w-0 flex-col justify-center rounded-[3px] px-3 py-1.5 text-left leading-tight disabled:opacity-50 ${cut} ${lead ? "bg-chyron text-chyron-foreground" : on === "card" ? "bg-card" : "bg-secondary"}`}>
-      <b className="truncate text-[15px] font-extrabold">{big}</b>
-      {small ? <small className={`truncate text-[13px] font-semibold ${lead ? "" : "text-muted-foreground"}`}>{small}</small> : null}
+      <b className="truncate text-row font-extrabold">{big}</b>
+      {small ? <small className={`truncate text-detail font-semibold ${lead ? "" : "text-muted-foreground"}`}>{small}</small> : null}
     </button>
   );
 }
@@ -216,7 +216,7 @@ function SaveTime({ at, max, marks, onSet }: { at: number; max: number; marks: {
       </div>
       {open && (
         <div data-scrub className="chat-in mt-1.5 grid grid-cols-[58px_1fr_58px] items-start gap-2 [--rise:6px]">
-          <button type="button" data-step="-10" onClick={() => step(-10_000)} disabled={at <= 0} className="nd-press h-10 rounded-[6px] bg-secondary text-[13px] font-extrabold disabled:opacity-40">
+          <button type="button" data-step="-10" onClick={() => step(-10_000)} disabled={at <= 0} className="nd-press h-10 rounded-[6px] bg-secondary text-detail font-extrabold disabled:opacity-40">
             −10 s
           </button>
           <div className="relative pb-5">
@@ -237,14 +237,14 @@ function SaveTime({ at, max, marks, onSet }: { at: number; max: number; marks: {
               const pct = (m.at / Math.max(1, max)) * 100;
               const edge = pct > 85 ? "-translate-x-full text-right" : pct < 15 ? "text-left" : "-translate-x-1/2 text-center";
               return (
-                <span key={m.name} aria-hidden className={`absolute top-[30px] whitespace-nowrap text-[11px] font-bold text-muted-foreground ${edge}`} style={{ left: `${pct}%` }}>
+                <span key={m.name} aria-hidden className={`absolute top-[30px] whitespace-nowrap text-badge font-bold text-muted-foreground ${edge}`} style={{ left: `${pct}%` }}>
                   <i className={`mb-0.5 block h-1.5 w-px bg-muted-foreground ${pct > 85 ? "ml-auto" : pct < 15 ? "" : "mx-auto"}`} />
                   {m.label ? m.name : null}
                 </span>
               );
             })}
           </div>
-          <button type="button" data-step="10" onClick={() => step(10_000)} disabled={at >= max} className="nd-press h-10 rounded-[6px] bg-secondary text-[13px] font-extrabold disabled:opacity-40">
+          <button type="button" data-step="10" onClick={() => step(10_000)} disabled={at >= max} className="nd-press h-10 rounded-[6px] bg-secondary text-detail font-extrabold disabled:opacity-40">
             +10 s
           </button>
         </div>
@@ -264,7 +264,7 @@ function NameTag({ sc, name, line, out }: { sc: ScoreIt; name: string; line: str
         <b className="type-caption truncate text-[28px] leading-[.95]">{firstOf(sc, name)}</b>
         <small className="mt-1 truncate text-[12.5px] font-bold text-plate-muted">{line}</small>
       </span>
-      {out && <span className="type-caption grid flex-none place-items-center bg-live px-2.5 text-[13px] text-live-foreground">Out</span>}
+      {out && <span className="type-caption grid flex-none place-items-center bg-live px-2.5 text-detail text-live-foreground">Out</span>}
     </div>
   );
 }
@@ -296,7 +296,7 @@ function CoveredTag({ out, lifting }: { out: boolean; lifting: boolean }) {
         <i className="block h-3.5 w-[120px] rounded-[3px] bg-[#5d5870]" />
         <i className="block h-[9px] w-[70px] rounded-[3px] bg-[#4b4659]" />
       </span>
-      {out && <span className="type-caption grid flex-none place-items-center bg-live px-2.5 text-[13px] text-live-foreground" aria-hidden>Out</span>}
+      {out && <span className="type-caption grid flex-none place-items-center bg-live px-2.5 text-detail text-live-foreground" aria-hidden>Out</span>}
     </div>
   );
 }
@@ -468,12 +468,12 @@ function OneStage({ on, sc, stage, add, startedAt, results, act, onClose }: { on
   const two = (go: React.ReactNode, no: React.ReactNode) => <div className="grid grid-cols-2 gap-2">{go}{no}</div>;
   const pair = (l: React.ReactNode, r: React.ReactNode) => <div className="grid grid-cols-2 gap-[3px]">{l}{r}</div>;
   const goBtn = (label: string, onClick: () => void, disabled = false, data = "go") => (
-    <button type="button" data-stage-action={data} onClick={onClick} disabled={busy || disabled} className="nd-press h-12 w-full rounded-[3px] bg-chyron text-[15px] font-extrabold text-chyron-foreground disabled:bg-secondary disabled:text-muted-foreground">
+    <button type="button" data-stage-action={data} onClick={onClick} disabled={busy || disabled} className="nd-press h-12 w-full rounded-[3px] bg-chyron text-row font-extrabold text-chyron-foreground disabled:bg-secondary disabled:text-muted-foreground">
       {label}
     </button>
   );
   const noBtn = (label: string, onClick: () => void, data = "no") => (
-    <button type="button" data-stage-action={data} onClick={onClick} disabled={busy} className="nd-press h-12 rounded-[3px] bg-secondary text-[15px] font-extrabold disabled:opacity-50">
+    <button type="button" data-stage-action={data} onClick={onClick} disabled={busy} className="nd-press h-12 rounded-[3px] bg-secondary text-row font-extrabold disabled:opacity-50">
       {label}
     </button>
   );
@@ -518,7 +518,7 @@ function OneStage({ on, sc, stage, add, startedAt, results, act, onClose }: { on
   } else if (read === "failed") {
     body = (
       <div className="flex flex-col gap-3">
-        <p className="text-[14px]">Couldn&apos;t read what&apos;s scored here. Nothing&apos;s shown.</p>
+        <p className="text-body-small">Couldn&apos;t read what&apos;s scored here. Nothing&apos;s shown.</p>
         <button type="button" onClick={() => { setRead(null); void load(); }} className="h-11 rounded-[6px] bg-secondary text-[14.5px] font-bold">Try again</button>
       </div>
     );
@@ -593,7 +593,7 @@ function OneStage({ on, sc, stage, add, startedAt, results, act, onClose }: { on
         {saveTime}
         <CoveredTag out={isVote} lifting={lifting} />
         <div className="grid grid-cols-[1fr_auto] items-center gap-3">
-          <p data-scored-by className="text-[15px] font-extrabold">{who}</p>
+          <p data-scored-by className="text-row font-extrabold">{who}</p>
           <HoldToSee label={`Hold to see ${seenWhat}`} onDone={held} disabled={lifting} />
         </div>
         {hint("Haven't seen it yet? Close this: nothing's shown.")}
@@ -665,14 +665,14 @@ function OtherSheet({ on, sc, startedAt, results, act, onClose }: { on: boolean;
         <ul data-other-moments className="-mx-4 border-t border-border">
           {list.map((x) => (
             <li key={x.key} className="border-b border-border">
-              <button type="button" data-other={x.key} onClick={() => { setKind(x); setPicks([]); }} className="flex min-h-12 w-full items-center justify-between gap-3 px-4 text-left text-[15px]">
+              <button type="button" data-other={x.key} onClick={() => { setKind(x); setPicks([]); }} className="flex min-h-12 w-full items-center justify-between gap-3 px-4 text-left text-row">
                 <span className="min-w-0">{x.label}</span>
                 <ChevronRight className="size-4 flex-none text-muted-foreground" aria-hidden />
               </button>
             </li>
           ))}
           <li>
-            <button type="button" data-other="else" onClick={() => act.full(null)} className="flex min-h-12 w-full items-center justify-between gap-3 px-4 text-left text-[15px]">
+            <button type="button" data-other="else" onClick={() => act.full(null)} className="flex min-h-12 w-full items-center justify-between gap-3 px-4 text-left text-row">
               <span>Something else</span>
               <ChevronRight className="size-4 flex-none text-muted-foreground" aria-hidden />
             </button>
@@ -694,11 +694,11 @@ function OtherSheet({ on, sc, startedAt, results, act, onClose }: { on: boolean;
       foot={
         <div className="flex gap-2">
           {kind.type === "tallyWho" && (
-            <button type="button" onClick={() => void save([])} disabled={busy} className="h-12 flex-1 rounded-[6px] bg-secondary text-[14px] font-bold">
+            <button type="button" onClick={() => void save([])} disabled={busy} className="h-12 flex-1 rounded-[6px] bg-secondary text-body-small font-bold">
               No one in particular
             </button>
           )}
-          <button type="button" data-other-save onClick={() => void save(picks)} disabled={busy || (!noWho && !picks.length)} className="nd-press h-12 flex-1 rounded-[6px] bg-chyron text-[15px] font-extrabold text-chyron-foreground disabled:bg-secondary disabled:text-muted-foreground">
+          <button type="button" data-other-save onClick={() => void save(picks)} disabled={busy || (!noWho && !picks.length)} className="nd-press h-12 flex-1 rounded-[6px] bg-chyron text-row font-extrabold text-chyron-foreground disabled:bg-secondary disabled:text-muted-foreground">
             Save
           </button>
         </div>

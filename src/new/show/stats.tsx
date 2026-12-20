@@ -66,7 +66,7 @@ export function useStatsPage() {
  *  `onCast` is given. The stat's board's own row (cast-sheet.tsx BoardRow), so a ranking looks the same wherever it's shown. */
 export function StatRows({ d, statKey, max = 3, onCast }: { d: SeasonStats; statKey: string; max?: number; onCast?: (name: string) => void }) {
   const rows = statBoard(d, statKey).slice(0, max);
-  if (!rows.length) return <p className="text-[13px] text-muted-foreground">Nothing yet</p>;
+  if (!rows.length) return <p className="text-detail text-muted-foreground">Nothing yet</p>;
   const values = d.cast.map((c) => statValue(c, statKey));
   const top = Math.max(1, ...values);
   const colour = statColour(d, statKey);
@@ -97,12 +97,12 @@ export function StatOfTheWeek({ seasonId, show }: { seasonId: string; show: Show
         <button type="button" data-stat-week={lead.key} onClick={() => page.openAt(lead.key)} className="nd-press flex w-full items-center gap-3 rounded-[4px] bg-plate p-2.5 text-left text-plate-foreground">
           <Face src={top.c.photo} name={top.c.first} className="size-14 flex-none rounded-[3px]" />
           <span className="min-w-0">
-            <span className="type-caption inline-block bg-plate-foreground py-[3px] pl-1.5 pr-3 text-[11px] tracking-[0.06em] text-plate [clip-path:polygon(0_0,100%_0,calc(100%_-_7px)_100%,0_100%)]">
+            <span className="type-caption inline-block bg-plate-foreground py-[3px] pl-1.5 pr-3 text-badge tracking-[0.06em] text-plate [clip-path:polygon(0_0,100%_0,calc(100%_-_7px)_100%,0_100%)]">
               Stat of the week
             </span>
             {/* A step under who left's name (19 px): in Last time the Out plate leads. */}
             <b className="type-caption mt-1 block text-[18px] leading-tight">{lead.name}</b>
-            <small className="block text-[13px] text-plate-muted">
+            <small className="block text-detail text-plate-muted">
               {top.c.first} · {top.n} {unitFor(lead.unit, top.n)}
             </small>
           </span>
@@ -125,7 +125,7 @@ export function StatsCard({ seasonId, show }: { seasonId: string; show: ShowData
         <Mark kind="run" span={d.through > 1 ? `1–${d.through}` : "1"} />
         <span>
           <h2 className="type-caption text-[30px] leading-none">Stats</h2>
-          <small className="mt-[3px] block text-[13px] text-muted-foreground">The season so far · up to {epName({ ...show.words, ep: show.words.episode }, d.through, "tag")}</small>
+          <small className="mt-[3px] block text-detail text-muted-foreground">The season so far · up to {epName({ ...show.words, ep: show.words.episode }, d.through, "tag")}</small>
         </span>
       </div>
       {two.length > 0 && (
@@ -174,7 +174,7 @@ function StatsBody({ d, seasonId, focus, fromHub, onCast }: { d: SeasonStats; se
           See everyone ranked by this
         </NavLink>
       )}
-      <p className="mb-1.5 mt-3 text-[13px] leading-normal text-muted-foreground">
+      <p className="mb-1.5 mt-3 text-detail leading-normal text-muted-foreground">
         Counted from each episode&apos;s results, up to Episode {d.through}. Nothing past where you are.
       </p>
       {order.map((s) => {

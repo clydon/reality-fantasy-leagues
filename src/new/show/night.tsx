@@ -272,7 +272,7 @@ function PickFace({ g, p, size, onOpen, motion, named }: { g: GameView; p: PickO
   const body = (
     <>
       {face}
-      {p.points !== undefined && <small className={`type-num mt-1 block text-center leading-none ${size >= 32 ? "text-[13px]" : "text-[11px]"} ${p.points > 0 ? "" : "text-muted-foreground"}`}>{signed(p.points)}</small>}
+      {p.points !== undefined && <small className={`type-num mt-1 block text-center leading-none ${size >= 32 ? "text-detail" : "text-badge"} ${p.points > 0 ? "" : "text-muted-foreground"}`}>{signed(p.points)}</small>}
       {named && p.points === undefined && <small className="mt-1 block max-w-16 truncate text-center text-[12px] leading-none text-muted-foreground">{first(castName(c, g))}</small>}
     </>
   );
@@ -297,7 +297,7 @@ function Picks({ g, picks, size, max, onOpen, motion, named, points = true }: { 
         <PickFace key={p.id} g={g} p={p} size={size} onOpen={onOpen} motion={motion} named={named} />
       ))}
       {picks.length > max && (
-        <span className="type-num grid flex-none place-items-center text-[13px] text-muted-foreground" style={{ height: size }}>
+        <span className="type-num grid flex-none place-items-center text-detail text-muted-foreground" style={{ height: size }}>
           +{picks.length - max}
         </span>
       )}
@@ -326,7 +326,7 @@ function Everyone({ g, n, open, mineAbove = false, ranked = true, names }: { g: 
     <div data-night-everyone={g.leagueId} className="flex flex-col">
       {rows.map((r, i) =>
         r === "gap" ? (
-          <span key={`gap-${i}`} aria-hidden className="flex h-6 items-center justify-center border-t border-border text-[13px] leading-none tracking-[0.3em] text-muted-foreground">
+          <span key={`gap-${i}`} aria-hidden className="flex h-6 items-center justify-center border-t border-border text-detail leading-none tracking-[0.3em] text-muted-foreground">
             ···
           </span>
         ) : (
@@ -334,7 +334,7 @@ function Everyone({ g, n, open, mineAbove = false, ranked = true, names }: { g: 
         )
       )}
       {g.table.length > 5 && (
-        <button type="button" data-night-all={g.leagueId} onClick={() => open({ kind: "episode", episode: n, game: g.leagueId })} className="nd-press flex min-h-11 items-center gap-1 border-t border-border text-[14px] font-semibold">
+        <button type="button" data-night-all={g.leagueId} onClick={() => open({ kind: "episode", episode: n, game: g.leagueId })} className="nd-press flex min-h-11 items-center gap-1 border-t border-border text-body-small font-semibold">
           See all {g.table.length}
           <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
         </button>
@@ -358,7 +358,7 @@ function EveryoneRow({ g, r, n, top, moved, behind, quiet, bare, ranked, open, n
     >
       {ranked && (
         <>
-          <span className="type-num w-7 flex-none text-right text-[16px] text-muted-foreground">{r.rank}</span>
+          <span className="type-num w-7 flex-none text-right text-body text-muted-foreground">{r.rank}</span>
           <span className="w-6 flex-none">
             <Moved by={moved} small />
           </span>
@@ -366,8 +366,8 @@ function EveryoneRow({ g, r, n, top, moved, behind, quiet, bare, ranked, open, n
       )}
       <Avatar id={r.userId ?? r.playerId} name={r.name} size={26} bot={r.bot} />
       <span className="min-w-0 flex-1">
-        <b className="block truncate text-[15px] font-semibold leading-tight">{r.you ? "You" : r.name}</b>
-        {behind && <small className="mt-0.5 block truncate text-[13px] text-muted-foreground">Hasn&apos;t watched {epName({ episode: "Episode", ep: "Ep", names }, n, "short")} yet</small>}
+        <b className="block truncate text-row font-semibold leading-tight">{r.you ? "You" : r.name}</b>
+        {behind && <small className="mt-0.5 block truncate text-detail text-muted-foreground">Hasn&apos;t watched {epName({ episode: "Episode", ep: "Ep", names }, n, "short")} yet</small>}
       </span>
       {picks.length > 0 && <Picks g={g} picks={picks} size={24} max={3} />}
       {change && <b className={`type-num min-w-12 flex-none whitespace-nowrap text-right text-[17px] ${ink(change.tone)}`}>{change.text}</b>}
@@ -410,7 +410,7 @@ function Row({ attach, data, open, opens, onToggle, name, dot, length, second, r
               </b>
             </span>
             {length && (
-              <small className="flex-none whitespace-nowrap text-[13px] text-muted-foreground" data-night-length>
+              <small className="flex-none whitespace-nowrap text-detail text-muted-foreground" data-night-length>
                 {length}
               </small>
             )}
@@ -432,7 +432,7 @@ function Row({ attach, data, open, opens, onToggle, name, dot, length, second, r
 /** The open well's last row: the game's own page. */
 function GamePageLink({ seasonId, leagueId, name }: { seasonId: string; leagueId: string; name: string }) {
   return (
-    <NavLink href={paths.gamePage(seasonId, leagueId)} data-game={leagueId} className="nd-press flex min-h-11 items-center gap-1 border-t border-border text-[14px] font-semibold">
+    <NavLink href={paths.gamePage(seasonId, leagueId)} data-game={leagueId} className="nd-press flex min-h-11 items-center gap-1 border-t border-border text-body-small font-semibold">
       <span className="min-w-0 truncate">{name}&apos;s page</span>
       <ChevronRight className="size-4 flex-none text-muted-foreground" aria-hidden />
     </NavLink>
@@ -523,7 +523,7 @@ function NightCard({ night, name, show, parent = null, open: openDoor }: { night
       second={
         <>
           {picks.length > 0 && <Picks g={g} picks={picks} size={22} max={4} motion={playing} points={false} />}
-          <small data-night-news-line className={`min-w-0 truncate text-[13px] ${news ? "font-semibold text-foreground" : "text-muted-foreground"}`}>
+          <small data-night-news-line className={`min-w-0 truncate text-detail ${news ? "font-semibold text-foreground" : "text-muted-foreground"}`}>
             {line}
           </small>
         </>
@@ -539,7 +539,7 @@ function NightCard({ night, name, show, parent = null, open: openDoor }: { night
           {/* Your place, small, and how it moved (a co-op game has none: the couch wins or loses together). */}
           {d.place && (
             <span className="flex items-center gap-1 whitespace-nowrap text-[12px] leading-none text-muted-foreground">
-              <b className="type-num text-[14px] font-normal text-foreground" data-night-place>
+              <b className="type-num text-body-small font-normal text-foreground" data-night-place>
                 <PlaceFlip from={from} to={placeOf(whole)} state={motion} />
               </b>
               {!parent && (motion !== "waiting" || !moved) && <Moved by={moved} small motion={playing} />}
@@ -574,7 +574,7 @@ function Winner({ faces, words, you }: { faces: { id: string; name: string; bot?
           ))}
         </span>
       )}
-      <b className={`whitespace-nowrap text-[15px] font-semibold leading-none ${you ? "text-good" : ""}`}>{words}</b>
+      <b className={`whitespace-nowrap text-row font-semibold leading-none ${you ? "text-good" : ""}`}>{words}</b>
     </span>
   );
 }
@@ -603,7 +603,7 @@ function QuickCard({ a, show, n, open: openDoor }: { a: ArchivedGame; show: Show
       name={name}
       dot={gameInk(a.gameName)}
       second={
-        <small className="min-w-0 truncate text-[13px] text-muted-foreground">
+        <small className="min-w-0 truncate text-detail text-muted-foreground">
           {a.you && !a.nobody ? `You ${placeWord(a.you)} of ${a.players} · ${fmt(a.you.total)} ${a.you.total === 1 ? "pt" : "pts"}` : a.you ? `${a.players} played` : "You didn't play"}
         </small>
       }
@@ -651,8 +651,8 @@ export function EpisodeExtras({ show, n }: { show: ShowData; n: number }) {
   return (
     <div data-episode-extras={open ? "open" : "closed"} className="border-t border-border">
       <button type="button" data-episode-extras-toggle onClick={() => setOpen(!open)} aria-expanded={open} className="nd-press flex min-h-12 w-full items-center gap-2 text-left">
-        <b className="flex-none text-[15px] font-semibold">Bingo and trivia</b>
-        <small className="min-w-0 flex-1 truncate text-[13px] text-muted-foreground">{summary}</small>
+        <b className="flex-none text-row font-semibold">Bingo and trivia</b>
+        <small className="min-w-0 flex-1 truncate text-detail text-muted-foreground">{summary}</small>
         <ChevronDown className={`size-4 flex-none text-muted-foreground transition-transform duration-200 ${open ? "rotate-180" : ""}`} aria-hidden />
       </button>
       {open && (
@@ -663,21 +663,21 @@ export function EpisodeExtras({ show, n }: { show: ShowData; n: number }) {
               {hit.length ? (
                 <ul className="flex flex-wrap gap-1.5" aria-label="Moments that hit">
                   {hit.map((h) => (
-                    <li key={h.key} className="rounded-[3px] bg-secondary px-2 py-1 text-[13px] leading-tight">
+                    <li key={h.key} className="rounded-[3px] bg-secondary px-2 py-1 text-detail leading-tight">
                       {h.label}
                     </li>
                   ))}
                 </ul>
               ) : (
-                <p className="text-[14px] text-muted-foreground">No moment settled as happened yet.</p>
+                <p className="text-body-small text-muted-foreground">No moment settled as happened yet.</p>
               )}
-              <p className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[14px]">
+              <p className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-body-small">
                 {lines.length ? (
                   lines.map((p) => (
                     <span key={p.userId} className="flex items-center gap-1.5">
                       <Avatar id={p.userId} name={p.name} size={20} />
                       <b className="font-semibold">{nameOf(p.userId, p.name) === "you" ? "You" : first(p.name)}</b>
-                      <small className="text-[13px] text-muted-foreground">
+                      <small className="text-detail text-muted-foreground">
                         {p.lines ? `${p.lines} ${p.lines === 1 ? "line" : "lines"}` : "a line, settling"}
                         {b?.first?.userId === p.userId ? " · first" : ""}
                       </small>
@@ -687,7 +687,7 @@ export function EpisodeExtras({ show, n }: { show: ShowData; n: number }) {
                   <span className="text-muted-foreground">Nobody got bingo</span>
                 )}
               </p>
-              <button type="button" onClick={() => openBingo({ seasonId, couchId, episode: n, label: showLabel(show), solo: show.solo })} className="nd-press mt-1 flex min-h-11 items-center gap-1 text-[14px] font-semibold">
+              <button type="button" onClick={() => openBingo({ seasonId, couchId, episode: n, label: showLabel(show), solo: show.solo })} className="nd-press mt-1 flex min-h-11 items-center gap-1 text-body-small font-semibold">
                 The couch&apos;s cards
                 <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
               </button>
@@ -704,15 +704,15 @@ export function EpisodeExtras({ show, n }: { show: ShowData; n: number }) {
                     const got = [...(mine ? [{ userId: me.id, name: "You" }] : []), ...theirs.filter((x) => x.right?.includes(q.id))];
                     return (
                       <li key={q.id} data-trivia-question={q.id}>
-                        <p className="text-[14px] leading-snug text-muted-foreground">{q.lead}</p>
+                        <p className="text-body-small leading-snug text-muted-foreground">{q.lead}</p>
                         <p className="mt-1 flex items-center gap-2">
                           {answer?.photo && <Face src={answer.photo} name={answer.label} className="size-7 flex-none rounded-[3px] text-xs" />}
-                          <b className="min-w-0 flex-1 text-[15px] font-semibold leading-tight">{answer?.label ?? "—"}</b>
+                          <b className="min-w-0 flex-1 text-row font-semibold leading-tight">{answer?.label ?? "—"}</b>
                           <span className="flex flex-none items-center gap-1" aria-label={got.length ? `Right: ${got.map((x) => x.name).join(", ")}` : "Nobody got it"}>
                             {got.length ? (
                               got.slice(0, 4).map((x) => <Avatar key={x.userId} id={x.userId} name={x.name} size={20} />)
                             ) : (
-                              <small className="text-[13px] text-muted-foreground">Nobody</small>
+                              <small className="text-detail text-muted-foreground">Nobody</small>
                             )}
                           </span>
                         </p>
@@ -721,7 +721,7 @@ export function EpisodeExtras({ show, n }: { show: ShowData; n: number }) {
                   })}
                 </ol>
               ) : (
-                <button type="button" onClick={() => openTrivia({ seasonId, couchId: show.solo ? null : couchId })} className="nd-press flex min-h-11 items-center gap-1 text-[14px] font-semibold">
+                <button type="button" onClick={() => openTrivia({ seasonId, couchId: show.solo ? null : couchId })} className="nd-press flex min-h-11 items-center gap-1 text-body-small font-semibold">
                   Play this week&apos;s round
                   <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
                 </button>
@@ -796,7 +796,7 @@ export function YourNight({ show, open, inChapter = false }: { show: ShowData; o
             ))}
             {quick.length > quickShown.length && (
               <button type="button" data-night-quick-fold={quick.length} onClick={() => setQuickAll(true)} className="nd-press flex min-h-14 w-full items-center gap-2 border-t border-border text-left">
-                <b className="min-w-0 flex-1 truncate text-[15px] font-semibold">{`${quick.length - quickShown.length} more${firsts ? ` · you won ${firsts} of ${quick.length}` : ""}`}</b>
+                <b className="min-w-0 flex-1 truncate text-row font-semibold">{`${quick.length - quickShown.length} more${firsts ? ` · you won ${firsts} of ${quick.length}` : ""}`}</b>
                 <ChevronDown className="size-4 flex-none text-muted-foreground" aria-hidden />
               </button>
             )}
@@ -902,7 +902,7 @@ export function CouchGames({ show, open }: { show: ShowData; open: (d: Door) => 
             dot={gameInk(g.gameName)}
             length={lengthOf(g, show, n)}
             second={
-              <small className={`min-w-0 truncate text-[13px] ${news ? "font-semibold text-foreground" : "text-muted-foreground"}`}>
+              <small className={`min-w-0 truncate text-detail ${news ? "font-semibold text-foreground" : "text-muted-foreground"}`}>
                 {line}
                 {joinable.has(g.leagueId) && <span className="font-normal text-muted-foreground"> · open to join</span>}
               </small>
@@ -910,7 +910,7 @@ export function CouchGames({ show, open }: { show: ShowData; open: (d: Door) => 
             right={
               lead.length > 0 && (
                 <span className="flex flex-col items-end leading-none">
-                  <b className="whitespace-nowrap text-[16px] font-bold">{lead.length === 1 ? first(lead[0].name) : `${lead.length} tied`}</b>
+                  <b className="whitespace-nowrap text-body font-bold">{lead.length === 1 ? first(lead[0].name) : `${lead.length} tied`}</b>
                   <small className="mt-1 text-[12px] text-muted-foreground">{lead.length === 1 ? "leads" : "for first"}</small>
                 </span>
               )
@@ -956,7 +956,7 @@ export function JoinRows({ show, ep }: { show: ShowData; ep: number }) {
             second={
               <>
                 <People faces={g.faces.map((f) => ({ id: f.userId, name: f.name }))} />
-                <small className="min-w-0 truncate text-[13px] text-muted-foreground">{quickOne ? `${askOf(g)} · before you watch` : startWords(g, show.words.ep, show.words.names)}</small>
+                <small className="min-w-0 truncate text-detail text-muted-foreground">{quickOne ? `${askOf(g)} · before you watch` : startWords(g, show.words.ep, show.words.names)}</small>
               </>
             }
             right={<JoinButton couchId={couchId} g={g} onJoin={setJoining} />}
@@ -964,7 +964,7 @@ export function JoinRows({ show, ep }: { show: ShowData; ep: number }) {
         );
       })}
       {quick.length > 2 && (
-        <NavLink href={paths.show(seasonId, "games")} className="nd-press flex min-h-11 items-center gap-1 border-t border-border text-[14px] font-semibold text-muted-foreground">
+        <NavLink href={paths.show(seasonId, "games")} className="nd-press flex min-h-11 items-center gap-1 border-t border-border text-body-small font-semibold text-muted-foreground">
           {quick.length - 2} more on the Games tab
           <ChevronRight className="size-4" aria-hidden />
         </NavLink>

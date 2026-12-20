@@ -318,7 +318,7 @@ function Level({ level, drill, crumb, plain, ...ctx }: Ctx & { level: Level; dri
   }
   return (
     <Sheet open={level.open} onOpenChange={onOpenChange} crumb={crumb} plain={plain} title="How it plays" subtitle={ownName(g)}>
-      <ol className="list-decimal pb-2 pl-[18px] text-[15px] leading-[1.45]" data-rules-sheet>
+      <ol className="list-decimal pb-2 pl-[18px] text-row leading-[1.45]" data-rules-sheet>
         {gctx.rules.map((x) => (
           <li key={x} className="mb-2 pl-1">
             <RuleText text={x} league={show.header?.sportsLeague ?? null} />
@@ -374,13 +374,13 @@ function CastLevel({ show, seasonId, g, d, sheet, go, onLens, onWeek, onFlag }: 
           <CastSheet d={stats.data} c={c} show={show} seasonId={seasonId} lens={lens} go={go} onFlag={onFlag} from={g?.leagueId ?? null} episode={d.episode ?? null} week={g && d.episode != null ? { g, episode: d.episode, holder: d.holder ?? null } : null} onWeek={onWeek} />
         </div>
       ) : (
-        <p className="mt-3 text-[14px] text-muted-foreground">Nothing recorded for {name} yet.</p>
+        <p className="mt-3 text-body-small text-muted-foreground">Nothing recorded for {name} yet.</p>
       )}
     </Sheet>
   );
 }
 
-const rankAll = "nd-press flex h-12 w-full items-center justify-center rounded-[6px] text-[15px] font-bold outline-1 -outline-offset-1 outline-edge";
+const rankAll = "nd-press flex h-12 w-full items-center justify-center rounded-[6px] text-row font-bold outline-1 -outline-offset-1 outline-edge";
 
 /** A stat's board: everyone ranked on it, with who holds each in the game chosen at its head: any game you play that has teams,
  *  starting at the lens the sheet was counting by, else the game it was opened from. */
@@ -467,7 +467,7 @@ function NightLevel({ show, seasonId, d, sheet, open, onStep }: { show: ShowData
           <EpisodeNight seasonId={seasonId} show={show} e={e} open={open} flush />
         </div>
       ) : (
-        <p className="pb-3 text-[15px] text-muted-foreground">Reveal this {show.words.episode.toLowerCase()} to see it.</p>
+        <p className="pb-3 text-row text-muted-foreground">Reveal this {show.words.episode.toLowerCase()} to see it.</p>
       )}
     </Sheet>
   );
@@ -537,7 +537,7 @@ export function PersonBody({ g, show, seasonId, r, episode, onEpisode, go, onClo
       </>
     );
   const eps = g.plays.episodes;
-  if (g.plays.kind === "staged") return <p className="mt-2 pb-2 text-[15px] leading-snug text-muted-foreground">Each stage is a game of its own with its own season: {r.you ? "your" : `${r.name}'s`} plays are on each stage&apos;s page. Here, {totalWords(g, r)} overall.</p>;
+  if (g.plays.kind === "staged") return <p className="mt-2 pb-2 text-row leading-snug text-muted-foreground">Each stage is a game of its own with its own season: {r.you ? "your" : `${r.name}'s`} plays are on each stage&apos;s page. Here, {totalWords(g, r)} overall.</p>;
   const sel = episode !== null && eps.includes(episode) ? episode : (eps.at(-1) ?? null);
   return (
     <div data-person-sheet={r.playerId} className="pb-2">
@@ -587,7 +587,7 @@ function Strip({ g, r, sel, onPick, words }: { g: GameView; r: TableRow; sel: nu
     <>
       <div className="mt-1 flex items-baseline justify-between gap-2">
         <p className="type-label text-muted-foreground">{k === "pick" ? "Picks, oldest first" : `${words.episode} by ${words.episode.toLowerCase()}`}</p>
-        {right && <small className="text-right text-[13px] text-muted-foreground">{right}</small>}
+        {right && <small className="text-right text-detail text-muted-foreground">{right}</small>}
       </div>
       <div ref={ref} className={`-mx-4 px-4 ${many ? "overflow-x-auto [scrollbar-width:none]" : ""}`}>
         <div className="relative mt-2 grid gap-1" style={{ gridTemplateColumns: many ? `repeat(${cols}, 44px)` : `repeat(${cols}, minmax(0, 1fr))`, width: many ? "max-content" : undefined }} data-strip={k}>
@@ -606,7 +606,7 @@ function Strip({ g, r, sel, onPick, words }: { g: GameView; r: TableRow; sel: nu
           })}
           {next && (
             <span className="flex flex-col items-center py-1.5" data-strip-next={set === true ? "set" : set === false ? "unset" : "unknown"}>
-              <span className={`type-num h-4 text-[15px] leading-4 ${set ? "text-good" : "text-muted-foreground"}`}>{set === true ? "Set" : "—"}</span>
+              <span className={`type-num h-4 text-row leading-4 ${set ? "text-good" : "text-muted-foreground"}`}>{set === true ? "Set" : "—"}</span>
               <span className="mt-1 flex w-full items-end justify-center" style={{ height: k === "pick" || k === "result" ? 40 : BAR }}>
                 <span className="h-[18px] w-6 rounded-t-[2px] border-[1.5px] border-dashed border-muted-foreground/60" />
               </span>
@@ -642,14 +642,14 @@ function StripCell({ g, s, on, max, colour }: { g: GameView; s: Square; on: bool
       return (
         <>
           <b data-waiting className="type-num mt-0.5 grid size-[30px] place-items-center rounded-[3px] border border-dashed border-edge text-[17px] text-muted-foreground">…</b>
-          <span className="type-num mt-1 whitespace-nowrap text-[13px] text-foreground/85">&nbsp;</span>
+          <span className="type-num mt-1 whitespace-nowrap text-detail text-foreground/85">&nbsp;</span>
         </>
       );
     }
     return (
       <>
         <b className={`type-num mt-0.5 grid size-[30px] place-items-center rounded-[3px] text-[17px] ${r?.r === "W" ? "bg-good text-good-foreground" : r ? "bg-secondary text-foreground" : "text-muted-foreground"}`}>{r?.r ?? "–"}</b>
-        <span className="type-num mt-1 whitespace-nowrap text-[13px] text-foreground/85">{r ? `${fmt(r.us)}–${r.them === null ? "·" : fmt(r.them)}` : ""}</span>
+        <span className="type-num mt-1 whitespace-nowrap text-detail text-foreground/85">{r ? `${fmt(r.us)}–${r.them === null ? "·" : fmt(r.them)}` : ""}</span>
       </>
     );
   }
@@ -658,10 +658,10 @@ function StripCell({ g, s, on, max, colour }: { g: GameView; s: Square; on: bool
   const h = Math.max(3, Math.round((Math.abs(k === "race" ? (s.total ?? 0) : v) / Math.max(1, k === "race" ? (g.plays.target ?? max) : max)) * BAR));
   return (
     <>
-      <span className={`type-num h-4 text-[15px] leading-4 ${on ? "" : "text-muted-foreground"}`}>{s.points === null ? "–" : k === "race" ? fmt(s.total ?? 0) : fmt(v)}</span>
+      <span className={`type-num h-4 text-row leading-4 ${on ? "" : "text-muted-foreground"}`}>{s.points === null ? "–" : k === "race" ? fmt(s.total ?? 0) : fmt(v)}</span>
       <span className="relative mt-1 flex w-full items-end justify-center" style={{ height: BAR }}>
         <span className={`w-6 rounded-t-[2px] ${neg ? "bg-[repeating-linear-gradient(135deg,var(--muted-foreground)_0_2px,transparent_2px_5px)]" : on ? "" : "bg-muted-foreground/35"}`} style={{ height: h, background: on && !neg ? colour : undefined }} />
-        {s.won && <span className="type-caption absolute left-1/2 top-0.5 -translate-x-1/2 rounded-[2px] bg-good px-1 text-[11px] tracking-[0.04em] text-good-foreground">Won</span>}
+        {s.won && <span className="type-caption absolute left-1/2 top-0.5 -translate-x-1/2 rounded-[2px] bg-good px-1 text-badge tracking-[0.04em] text-good-foreground">Won</span>}
       </span>
     </>
   );
@@ -691,7 +691,7 @@ function EpisodeBlock({ g, show, seasonId, r, n, go }: { g: GameView; show: Show
           <button type="button" data-door-episode={n} onClick={() => go.open({ kind: "episode", episode: n })} className="type-caption -my-1 py-1 text-left text-[26px] underline decoration-border decoration-2 underline-offset-[5px]">
             {epName(show.words, n, "long")}
           </button>
-          <p className="mt-1 text-[13px] text-muted-foreground">
+          <p className="mt-1 text-detail text-muted-foreground">
             {blockLine(g, r, n, s)}
             {s?.late && <span data-late-set> · {LATE_SET}</span>}
           </p>
@@ -781,7 +781,7 @@ function Block(p: BlockProps) {
 const Caption = ({ children, right }: { children: ReactNode; right?: ReactNode }) => (
   <div className="mb-2 mt-[18px] flex items-baseline justify-between gap-2">
     <p className="type-label text-muted-foreground">{children}</p>
-    {right && <small className="text-right text-[13px] text-muted-foreground">{right}</small>}
+    {right && <small className="text-right text-detail text-muted-foreground">{right}</small>}
   </div>
 );
 
@@ -792,8 +792,8 @@ function CastRow({ g, id, line, end, dim, go, at }: { g: GameView; id: string; l
     <button type="button" data-door-cast={id} onClick={() => go.open({ kind: "cast", id, ...(at ?? {}) })} className={`nd-press flex min-h-14 w-full items-center gap-3 border-t border-border py-1.5 text-left ${dim ? "text-muted-foreground" : ""}`}>
       <Face src={c?.photo ?? null} name={c?.name} out={c?.knocked} className={`size-10 flex-none rounded-[3px] ${dim ? "opacity-55 grayscale-[0.5]" : ""}`} />
       <span className="min-w-0 flex-1">
-        <b className="block truncate text-[15px] font-semibold">{c?.name ?? "Someone"}</b>
-        {line && <small className="block truncate text-[13px] text-muted-foreground">{line}</small>}
+        <b className="block truncate text-row font-semibold">{c?.name ?? "Someone"}</b>
+        {line && <small className="block truncate text-detail text-muted-foreground">{line}</small>}
       </span>
       {end}
     </button>
@@ -822,7 +822,7 @@ function PickBlock({ g, r, n, s, go }: BlockProps) {
         />
       )}
       {fate && (
-        <p data-pick-fate className="mt-2 flex items-start gap-2 border-t border-border pt-2.5 text-[13px] leading-snug text-muted-foreground">
+        <p data-pick-fate className="mt-2 flex items-start gap-2 border-t border-border pt-2.5 text-detail leading-snug text-muted-foreground">
           {fate.icon}
           <span>{fate.text}</span>
         </p>
@@ -890,14 +890,14 @@ function AnswersBlock({ g, seasonId, r, n }: BlockProps) {
         const words = closed ? (me ? answerWords(x, me.answer, cast) : "") : r.you ? answerWords(x, x.mine, cast) : shownNow;
         return (
           <div key={x.id} data-answer={x.id} className="border-t border-border py-2.5">
-            <p className="mb-1.5 flex justify-between gap-2.5 text-[14px] text-foreground/85">
+            <p className="mb-1.5 flex justify-between gap-2.5 text-body-small text-foreground/85">
               <span className="min-w-0">{x.ask}</span>
-              <span className="flex-none text-[13px] text-muted-foreground">{x.points} {x.points === 1 ? "pt" : "pts"}</span>
+              <span className="flex-none text-detail text-muted-foreground">{x.points} {x.points === 1 ? "pt" : "pts"}</span>
             </p>
             <div className="flex items-center gap-2.5">
               <span className="min-w-0 flex-1">
-                <b className="block text-[15px]">{words || (closed ? "No answer" : r.you || x.shown ? "Not answered yet" : "Hidden until it locks")}</b>
-                <small className="mt-0.5 block text-[13px] text-muted-foreground">{closed ? verdictWords(x, d, cast) : "Still open"}</small>
+                <b className="block text-row">{words || (closed ? "No answer" : r.you || x.shown ? "Not answered yet" : "Hidden until it locks")}</b>
+                <small className="mt-0.5 block text-detail text-muted-foreground">{closed ? verdictWords(x, d, cast) : "Still open"}</small>
               </span>
               {closed && me && me.right !== null && <Tick ok={me.right} quiet className="size-5 flex-none" />}
               <b className={`type-num flex-none text-[22px] ${closed && me && me.earned ? "" : "text-muted-foreground"}`}>{closed && me ? (me.right === null ? "–" : signed(me.earned)) : "–"}</b>
@@ -908,7 +908,7 @@ function AnswersBlock({ g, seasonId, r, n }: BlockProps) {
               const same = !!me && said === answerWords(x, me.answer, cast);
               const beat = !!me && me.right === true && (me.earned ?? 0) > 0;
               return (
-                <small data-bot-call className="mt-1.5 flex items-center gap-1.5 text-[13px] text-muted-foreground">
+                <small data-bot-call className="mt-1.5 flex items-center gap-1.5 text-detail text-muted-foreground">
                   <Bot className="size-3.5 flex-none" aria-hidden />
                   {`The bot said ${said}${same ? " too" : ""}${same && me?.right ? ", so it doesn't score" : beat ? `: ${r.you ? "you" : first(r.name)} beat it` : ""}`}
                 </small>
@@ -940,9 +940,9 @@ function CallsBlock({ show, seasonId, r, n }: BlockProps) {
         return (
           <div key={x.key} data-call={x.key} className="flex min-h-14 items-center gap-2.5 border-t border-border py-2">
             <span className="min-w-0 flex-1">
-              <small className="block text-[13px] text-muted-foreground">{[x.lead, x.what].filter(Boolean).join(" ")}</small>
-              <b className="block text-[15px]">{label}</b>
-              {v?.state === "off" && <small className="block text-[13px] text-muted-foreground">{v.why}: it doesn&apos;t count</small>}
+              <small className="block text-detail text-muted-foreground">{[x.lead, x.what].filter(Boolean).join(" ")}</small>
+              <b className="block text-row">{label}</b>
+              {v?.state === "off" && <small className="block text-detail text-muted-foreground">{v.why}: it doesn&apos;t count</small>}
             </span>
             {ok !== null && <Tick ok={ok} quiet className="size-5 flex-none" />}
           </div>
@@ -1030,11 +1030,11 @@ function EpisodeBody({ g, show, episode, go }: GameCtx & { episode: number; go: 
             <button type="button" data-door-person={r.playerId} onClick={() => go.open({ kind: "person", playerId: r.playerId, episode })} className="nd-press flex min-h-11 min-w-0 flex-1 items-center gap-3 text-left">
               <Avatar id={userOfRow(r)} name={r.name} size={28} />
               <span className="min-w-0 flex-1">
-                <b className="flex items-center gap-1.5 text-[15px] font-semibold">
+                <b className="flex items-center gap-1.5 text-row font-semibold">
                   <span className="truncate">{r.name}</span>
-                  {r.you && <span className="type-caption rounded-[2px] bg-foreground px-1.5 py-0.5 text-[11px] tracking-[0.06em] text-background">You</span>}
+                  {r.you && <span className="type-caption rounded-[2px] bg-foreground px-1.5 py-0.5 text-badge tracking-[0.06em] text-background">You</span>}
                 </b>
-                <small className="block truncate text-[13px] text-muted-foreground">
+                <small className="block truncate text-detail text-muted-foreground">
                   {k === "pick" && s?.pick ? `${nightWord(s.pick).word} · ${blockLine(g, r, episode, s)}` : k === "pick" ? (pickId ? `Picked ${face?.name ?? "someone"}${s?.pick?.correct === null ? "" : s?.pick?.correct ? ", who stayed" : ", who went home"}` : s?.pick ? "No pick · missed" : "No pick that counted") : blockLine(g, r, episode, s)}
                 </small>
               </span>
@@ -1052,7 +1052,7 @@ function EpisodeBody({ g, show, episode, go }: GameCtx & { episode: number; go: 
           </div>
         );
       })}
-      <p className="mt-3 text-[13px] text-muted-foreground">The arrows above step through the {show.words.episode.toLowerCase()}s. The next one&apos;s moves stay hidden until they&apos;re decided.</p>
+      <p className="mt-3 text-detail text-muted-foreground">The arrows above step through the {show.words.episode.toLowerCase()}s. The next one&apos;s moves stay hidden until they&apos;re decided.</p>
     </div>
   );
 }

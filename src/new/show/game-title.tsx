@@ -39,7 +39,7 @@ export function GameTitleCard({ kicker, name, sentence, onAway, line, steps }: {
         </p>
       )}
       {sentence && (
-        <p data-game-sentence className="mt-2 text-[15px] leading-snug text-foreground/90">
+        <p data-game-sentence className="mt-2 text-row leading-snug text-foreground/90">
           {sentence}
         </p>
       )}

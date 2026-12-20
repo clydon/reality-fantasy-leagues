@@ -62,7 +62,7 @@ export function SheetCaption({ children, right }: { children: ReactNode; right?:
   return (
     <div className="mb-2 mt-5 flex items-baseline justify-between gap-2">
       <p className="type-label text-muted-foreground">{children}</p>
-      {right && <small className="text-right text-[13px] text-muted-foreground">{right}</small>}
+      {right && <small className="text-right text-detail text-muted-foreground">{right}</small>}
     </div>
   );
 }
@@ -72,7 +72,7 @@ export function SheetCaption({ children, right }: { children: ReactNode; right?:
 /** The chosen plate of a switch that isn't a move (Counted by, Who has them in): raised and outlined in bone, never a fill, so it
  *  never outshines the face or what's due (the check, 2026-11-16). */
 export const plate = (on: boolean) =>
-  `h-11 flex-none whitespace-nowrap rounded-[3px] px-3.5 text-[14px] font-bold outline-1 -outline-offset-1 ${on ? "bg-secondary text-foreground outline-foreground" : "text-muted-foreground outline-edge"}`;
+  `h-11 flex-none whitespace-nowrap rounded-[3px] px-3.5 text-body-small font-bold outline-1 -outline-offset-1 ${on ? "bg-secondary text-foreground outline-foreground" : "text-muted-foreground outline-edge"}`;
 
 /** "Counted by": The show, then each game that counts people week by week, on one row with its label (no yellow: choosing a lens
  *  isn't due). The Cast tab's numbers and the sheet use the same plates. */
@@ -82,7 +82,7 @@ export function LensControl({ games, lens, onLens, own = "The show", label = "Co
   const stack = opts.length > 2;
   return (
     <div className={`mt-4 ${stack ? "" : "flex items-center gap-2.5"}`} {...{ [`data-${data}`]: "" }}>
-      <span className={`text-[13px] leading-tight text-muted-foreground ${stack ? "mb-1.5 block" : "flex-none"}`}>{label}</span>
+      <span className={`text-detail leading-tight text-muted-foreground ${stack ? "mb-1.5 block" : "flex-none"}`}>{label}</span>
       <div className={`flex min-w-0 gap-1.5 overflow-x-auto py-0.5 [scrollbar-width:none] ${stack ? "-mx-4 px-4" : "-mr-4 pl-0.5 pr-4"}`} role="radiogroup" aria-label={label}>
         {opts.map(([k, name]) => (
           <button key={k ?? "show"} type="button" role="radio" aria-checked={lens === k} {...{ [`data-${data}-option`]: k ?? "show" }} onClick={() => onLens(k)} className={plate(lens === k)}>
@@ -214,7 +214,7 @@ function ChartHead({ left, right }: { left: ReactNode; right: ReactNode }) {
   return (
     <p className="mb-1 mt-4 flex items-baseline justify-between gap-2">
       <span className="type-label text-muted-foreground">{left}</span>
-      <span className="text-right text-[13px] text-muted-foreground" data-chart-head>
+      <span className="text-right text-detail text-muted-foreground" data-chart-head>
         {right}
       </span>
     </p>
@@ -225,7 +225,7 @@ function ChartHead({ left, right }: { left: ReactNode; right: ReactNode }) {
 function ChartKey({ items, out, counted, words }: { items: { key: string; name: string; colour: string }[]; out: number | null; counted: "some" | "all" | null; words: Words }) {
   if (!items.length && !out && !counted) return null;
   return (
-    <ul className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-[13px] text-muted-foreground" data-cast-chart-key>
+    <ul className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-detail text-muted-foreground" data-cast-chart-key>
       {items.map((k) => (
         <li key={k.key} className="flex items-center gap-1.5">
           <i className="size-2.5 rounded-[2px]" style={{ background: k.colour }} aria-hidden />
@@ -356,11 +356,11 @@ export function SeasonChart({ d, c, words, onEpisode, span, at = null }: { d: Se
     <section data-cast-chart data-moments-chart data-chart-lens="show">
       <ChartHead left={`Each ${words.episode.toLowerCase()}`} right={`${moments} ${moments === 1 ? "moment" : "moments"} so far`} />
       {!cols.some((x) => x.parts.length) ? (
-        <p className="text-[14px] text-muted-foreground">Nothing recorded for {c.first} yet.</p>
+        <p className="text-body-small text-muted-foreground">Nothing recorded for {c.first} yet.</p>
       ) : (
         <>
           <Columns cols={cols} colour={(k) => bandColour(k as Band)} out={goneHome(c) ? c.out : null} counted={[]} words={words} aria={`What ${c.first} did each ${words.episode.toLowerCase()}, by the show's points: ${said.join("; ")}`} onEpisode={onEpisode} fixedW={fitW(n, span)} cap scale={seasonScale(d, bands)} gap={0} at={at} />
-          <ul className="mt-1.5 flex flex-wrap items-center gap-x-3.5 gap-y-1 text-[13px] text-muted-foreground" data-cast-chart-key data-band-key>
+          <ul className="mt-1.5 flex flex-wrap items-center gap-x-3.5 gap-y-1 text-detail text-muted-foreground" data-cast-chart-key data-band-key>
             {BANDS.map((k) => (
               <li key={k} className="flex items-center gap-1.5">
                 <BandMark k={k} />
@@ -405,9 +405,9 @@ function Figures({ d, c, go, words, span }: { d: SeasonStats; c: CastStat; go: G
             <span className="flex items-center gap-3">
               <span className="min-w-0 flex-1">
                 <b className="type-num block text-[22px] leading-none">{amountWord(v)}</b>
-                <small className="mt-1 line-clamp-2 text-[13px] leading-snug text-muted-foreground">{s.name}</small>
+                <small className="mt-1 line-clamp-2 text-detail leading-snug text-muted-foreground">{s.name}</small>
               </span>
-              <small className="flex-none text-[13px] text-muted-foreground" data-figure-place>
+              <small className="flex-none text-detail text-muted-foreground" data-figure-place>
                 {placeWord(p)} of {d.cast.length}
               </small>
               <ChevronRight className="size-4 flex-none text-muted-foreground" aria-hidden />
@@ -459,7 +459,7 @@ function GameSplit({ g, id, words }: { g: GameView; id: string; words: Words }) 
   const played = (n: number) => n >= (g.from ?? 1) && (out == null || n <= out);
   return (
     <div data-game-split={g.leagueId} className="px-3 pb-2 pt-1">
-      <p className="text-[14px] text-muted-foreground">
+      <p className="text-body-small text-muted-foreground">
         <b className="font-semibold text-good">+{fmt(season.plus)} for</b>
         {season.minus < 0 && (
           <>
@@ -474,7 +474,7 @@ function GameSplit({ g, id, words }: { g: GameView; id: string; words: Words }) 
         {[...weeks].reverse().filter((x) => x.for.length || x.against.length || x.none.length || played(x.episode)).map((x) => (
           <li key={x.episode} data-split-week={x.episode} className="border-t border-border pt-2">
             <span className="flex items-baseline justify-between">
-              <b className="text-[14px] font-semibold">{epName(words, x.episode, "long")}</b>
+              <b className="text-body-small font-semibold">{epName(words, x.episode, "long")}</b>
               <b className={`type-num text-[18px] ${x.total ? "" : "text-muted-foreground"}`}>{x.total ? signed(x.total) : "0"}</b>
             </span>
             {!x.for.length && !x.against.length && !x.none.length && <p className="text-[13.5px] text-muted-foreground">Nothing scored</p>}
@@ -484,7 +484,7 @@ function GameSplit({ g, id, words }: { g: GameView; id: string; words: Words }) 
                 {x.for.map((m) => (
                   <p key={m.label} className="flex justify-between gap-3 text-[13.5px]">
                     <span className="min-w-0">{moment(m)}</span>
-                    <b className="type-num flex-none text-[15px] text-good">+{fmt(m.points)}</b>
+                    <b className="type-num flex-none text-row text-good">+{fmt(m.points)}</b>
                   </p>
                 ))}
               </div>
@@ -501,7 +501,7 @@ function GameSplit({ g, id, words }: { g: GameView; id: string; words: Words }) 
                 {x.against.map((m) => (
                   <p key={m.label} className="flex justify-between gap-3 text-[13.5px]">
                     <span className="min-w-0">{moment(m)}</span>
-                    <b className="type-num flex-none text-[15px] text-chart-1">−{fmt(-m.points)}</b>
+                    <b className="type-num flex-none text-row text-chart-1">−{fmt(-m.points)}</b>
                   </p>
                 ))}
               </div>
@@ -572,7 +572,7 @@ function KindStrip({ c, k, n, band, name, of, span, onBoard, onEpisode, words }:
       )}
       </div>
       {/* Inside the opened row, at the names' indent and in their weight, so it doesn't read as the next row. */}
-      <button type="button" data-stat-door={k} onClick={onBoard} className="nd-press flex h-11 w-full items-center justify-between gap-3 pl-3 text-left text-[14px]">
+      <button type="button" data-stat-door={k} onClick={onBoard} className="nd-press flex h-11 w-full items-center justify-between gap-3 pl-3 text-left text-body-small">
         See all {of}
         <ChevronRight className="size-4 flex-none text-muted-foreground" aria-hidden />
       </button>
@@ -605,17 +605,17 @@ function NumbersRows({ d, c, lens, go, span, onEpisode, words }: { words: Words;
             <button type="button" aria-expanded={on} data-stat-open={s.key} onClick={() => setOpen((o) => (on ? o.filter((x) => x !== s.key) : [...o, s.key]))} className="nd-press flex min-h-14 w-full items-center gap-3 py-2 text-left">
               <span className="grid min-w-0 flex-1 grid-cols-[4px_minmax(0,1fr)] gap-x-2">
                 <BandMark k={k} className="mt-[4px]" />
-                <span className="text-[14px] leading-snug">
+                <span className="text-body-small leading-snug">
                   <span className="sr-only">{BAND_ONE[k][0]}: </span>
                   {s.name}
                 </span>
-                <small className="col-start-2 mt-0.5 text-[13px] leading-tight text-muted-foreground" data-worth>
+                <small className="col-start-2 mt-0.5 text-detail leading-tight text-muted-foreground" data-worth>
                   {worthWords(worth)}
                 </small>
               </span>
               <span className="flex flex-none flex-col items-end">
                 <b className="type-num text-[20px] leading-none">{v}</b>
-                <small className="mt-1 text-[13px] leading-tight text-muted-foreground" data-rank>
+                <small className="mt-1 text-detail leading-tight text-muted-foreground" data-rank>
                   {placeWord({ place, tied: tied > 0 })} of {d.cast.length}
                 </small>
               </span>
@@ -740,7 +740,7 @@ export function GamesRows({ show, seasonId, name, go, from = null, scored = fals
               {scored ? (
                 <span className="min-w-0 flex-1">
                   <span className="flex items-baseline justify-between gap-3">
-                    <b className="min-w-0 truncate text-[15px] font-semibold">{named(g)}</b>
+                    <b className="min-w-0 truncate text-row font-semibold">{named(g)}</b>
                     {points !== null && (
                       <b className="type-num flex-none text-[20px] leading-none" data-game-points>
                         {signed(points)}
@@ -749,9 +749,9 @@ export function GamesRows({ show, seasonId, name, go, from = null, scored = fals
                   </span>
                   <span className="mt-1 flex min-w-0 items-center gap-1.5">
                     {marks.length > 0 && <Faces marks={marks} size={18} max={4} ground="var(--card)" />}
-                    <small className="min-w-0 flex-1 truncate text-[13px] text-muted-foreground">{line}</small>
+                    <small className="min-w-0 flex-1 truncate text-detail text-muted-foreground">{line}</small>
                     {place && (
-                      <small className="flex-none text-[13px] text-muted-foreground" data-game-place>
+                      <small className="flex-none text-detail text-muted-foreground" data-game-place>
                         {place}
                       </small>
                     )}
@@ -759,10 +759,10 @@ export function GamesRows({ show, seasonId, name, go, from = null, scored = fals
                 </span>
               ) : (
                 <span className="min-w-0 flex-1">
-                  <b className="block truncate text-[15px] font-semibold">{gameName(g)}</b>
+                  <b className="block truncate text-row font-semibold">{gameName(g)}</b>
                   <span className="mt-0.5 flex min-w-0 items-center gap-1.5">
                     {marks.length > 0 && <Faces marks={marks} size={18} max={4} ground="var(--card)" />}
-                    <small className="min-w-0 truncate text-[13px] text-muted-foreground">{line}</small>
+                    <small className="min-w-0 truncate text-detail text-muted-foreground">{line}</small>
                   </span>
                 </span>
               )}
@@ -773,13 +773,13 @@ export function GamesRows({ show, seasonId, name, go, from = null, scored = fals
               <div className={`pb-1.5 ${scored ? "" : "pl-3"}`} data-game-holders={g.leagueId}>
                 {scored && <GameWeeks g={g} id={id} n={n} out={out} words={w} name={name} span={span} onEpisode={onEpisode} at={g.leagueId === from ? at : null} />}
                 {scored && <GameSplit g={g} id={id} words={w} />}
-                {rows.length === 0 && <p className={`py-2 text-[13px] text-muted-foreground ${scored ? "pl-3" : ""}`}>Nobody here holds or has picked {first(name)} so far.</p>}
+                {rows.length === 0 && <p className={`py-2 text-detail text-muted-foreground ${scored ? "pl-3" : ""}`}>Nobody here holds or has picked {first(name)} so far.</p>}
                 {rows.map((r) => (
                   <button key={r.playerId} type="button" data-door-person={r.playerId} onClick={() => go.open({ kind: "person", playerId: r.playerId, episode: null, game: g.leagueId })} className={`nd-press flex min-h-[52px] w-full items-center gap-3 border-t border-border py-1.5 text-left ${scored ? "pl-3" : ""}`}>
                     <Avatar id={r.userId} name={r.name} size={28} />
                     <span className="min-w-0 flex-1">
-                      <b className="block truncate text-[15px] font-semibold">{r.name}</b>
-                      <small className="block truncate text-[13px] text-muted-foreground">{r.line}</small>
+                      <b className="block truncate text-row font-semibold">{r.name}</b>
+                      <small className="block truncate text-detail text-muted-foreground">{r.line}</small>
                     </span>
                     {r.points !== null && <b className="type-num flex-none text-[20px]">{signed(r.points)}</b>}
                     <ChevronRight className="size-4 flex-none text-muted-foreground" aria-hidden />
@@ -817,7 +817,7 @@ function Who({ d, c, words, onNight }: { d: SeasonStats; c: CastStat; words: Wor
         : c.out !== null
           ? `Out · ${epName(words, c.out, "tag")}${c.how ? ` · ${cap(c.how.toLowerCase())}` : ""}`
           : "Still in";
-  const statusInk = `text-[15px] font-semibold ${c.finish === "won" ? "text-(--nd-good)" : ""}`;
+  const statusInk = `text-row font-semibold ${c.finish === "won" ? "text-(--nd-good)" : ""}`;
   const what = propsLine(c.props, d.properties) || c.position || null;
   const bio = bioLine(c.bio);
   return (
@@ -826,13 +826,13 @@ function Who({ d, c, words, onNight }: { d: SeasonStats; c: CastStat; words: Wor
         <Face src={c.photo} name={c.first} out={goneHome(c)} className="h-[96px] w-[76px] flex-none rounded-[3px]" />
         <div className="flex min-w-0 flex-1 flex-col justify-center gap-1.5">
           {(what || c.group) && (
-            <p className="flex items-center gap-1.5 text-[14px] text-muted-foreground" data-person-group>
+            <p className="flex items-center gap-1.5 text-body-small text-muted-foreground" data-person-group>
               {c.group && colour && <i className="size-2.5 flex-none rounded-[2px]" style={{ background: colour }} aria-hidden />}
               <span className="min-w-0">{[c.group, what].filter(Boolean).join(" · ")}</span>
             </p>
           )}
           {bio && (
-            <p className="text-[14px] leading-snug text-muted-foreground" data-person-bio>
+            <p className="text-body-small leading-snug text-muted-foreground" data-person-bio>
               {bio}
             </p>
           )}
@@ -849,9 +849,9 @@ function Who({ d, c, words, onNight }: { d: SeasonStats; c: CastStat; words: Wor
                 {status}
               </p>
             ))}
-          {c.start && c.group && c.start !== c.group && <p className="text-[13px] text-muted-foreground">Started on {c.start}</p>}
+          {c.start && c.group && c.start !== c.group && <p className="text-detail text-muted-foreground">Started on {c.start}</p>}
           {d.roles && (
-            <p className="text-[13px] text-muted-foreground" data-role>
+            <p className="text-detail text-muted-foreground" data-role>
               {c.role ? (
                 <>
                   <b className="text-foreground">{c.role}</b>, revealed when they left
@@ -866,7 +866,7 @@ function Who({ d, c, words, onNight }: { d: SeasonStats; c: CastStat; words: Wor
       {!!c.holds?.length && (
         <div className="mt-3 flex flex-col gap-1" data-person-holds>
           {c.holds.map((h) => (
-            <p key={h} className="text-[15px] leading-snug">
+            <p key={h} className="text-row leading-snug">
               {h}
             </p>
           ))}
@@ -882,7 +882,7 @@ function BioLine({ line }: { line: string }) {
   const [all, setAll] = useState(false);
   return (
     <button type="button" aria-expanded={all} onClick={() => setAll((x) => !x)} className="mt-3 block w-full text-left" data-person-line>
-      <span className={`text-[14px] leading-snug text-muted-foreground ${all ? "block" : "line-clamp-2"}`}>{line}</span>
+      <span className={`text-body-small leading-snug text-muted-foreground ${all ? "block" : "line-clamp-2"}`}>{line}</span>
     </button>
   );
 }
@@ -959,7 +959,7 @@ function howCounted(x: NonNullable<ReturnType<typeof weekOf>>, r: NonNullable<No
 /** One row of the week: the moment's band mark (a factor has none), its name and how many, its points in the column under the total. */
 function WeekLine({ row, quiet, rule = false }: { row: WeekRow; quiet: boolean; rule?: boolean }) {
   return (
-    <div data-week-moment={row.factor ? "factor" : row.name} className={`flex min-h-9 items-center gap-2.5 text-[14px] leading-snug ${rule ? "border-t border-dashed border-edge" : ""}`}>
+    <div data-week-moment={row.factor ? "factor" : row.name} className={`flex min-h-9 items-center gap-2.5 text-body-small leading-snug ${rule ? "border-t border-dashed border-edge" : ""}`}>
       {row.band ? <BandMark k={row.band} /> : <i className="w-1 flex-none" aria-hidden />}
       <span className={`min-w-0 flex-1 ${quiet ? "text-muted-foreground" : ""}`}>
         {row.band && <span className="sr-only">{BAND_ONE[row.band][0]}: </span>}
@@ -1004,7 +1004,7 @@ function WeekBlock({ x, c, episode, words, onNight, onWeek }: { x: NonNullable<R
               {epName(words, episode, "long")}
             </button>
           </h3>
-          <p className="mt-1 text-[13px] text-muted-foreground" data-week-line>
+          <p className="mt-1 text-detail text-muted-foreground" data-week-line>
             {countedWords(x)}
           </p>
         </div>
@@ -1014,16 +1014,16 @@ function WeekBlock({ x, c, episode, words, onNight, onWeek }: { x: NonNullable<R
       </div>
       <div key={episode} className={`mt-2 ${swapped ? "motion-safe:animate-[nd-fade-in_160ms_ease-out_both]" : ""}`}>
         {x.out ? (
-          <p className="flex min-h-9 items-center pl-3.5 text-[14px] text-muted-foreground">Already out</p>
+          <p className="flex min-h-9 items-center pl-3.5 text-body-small text-muted-foreground">Already out</p>
         ) : (
           <>
             {/* Nothing at all, as their story says it; or moments this game gives nothing for (named in the line below). */}
-            {x.scoring.length === 0 && <p className="flex min-h-9 items-center pl-3.5 text-[14px] text-muted-foreground" data-week-nothing>{x.nothing ? "Nothing recorded" : "Nothing that scores in this game"}</p>}
+            {x.scoring.length === 0 && <p className="flex min-h-9 items-center pl-3.5 text-body-small text-muted-foreground" data-week-nothing>{x.nothing ? "Nothing recorded" : "Nothing that scores in this game"}</p>}
             {rows.map((row, i) => (
               <WeekLine key={`${row.name}-${i}`} row={row} quiet={quiet} />
             ))}
             {!all && x.scoring.length > FOLD && (
-              <button type="button" data-week-more onClick={() => setAll(true)} className="inline-flex min-h-11 items-center pl-3.5 text-[14px] font-semibold">
+              <button type="button" data-week-more onClick={() => setAll(true)} className="inline-flex min-h-11 items-center pl-3.5 text-body-small font-semibold">
                 {x.scoring.length - FOLD} more
               </button>
             )}
@@ -1031,9 +1031,9 @@ function WeekBlock({ x, c, episode, words, onNight, onWeek }: { x: NonNullable<R
             {x.factors.map((row) => (
               <WeekLine key={row.name} row={row} quiet={quiet} />
             ))}
-            {x.left && <p className={`flex min-h-9 items-center pl-3.5 text-[14px] ${c.finish === "won" ? "text-(--nd-good)" : c.finish ? "" : "text-live"}`} data-week-left>{c.how ?? "Left the game"}</p>}
+            {x.left && <p className={`flex min-h-9 items-center pl-3.5 text-body-small ${c.finish === "won" ? "text-(--nd-good)" : c.finish ? "" : "text-live"}`} data-week-left>{c.how ?? "Left the game"}</p>}
             {x.unscored.length > 0 && (
-              <p className="mt-1 pl-3.5 text-[13px] leading-snug text-muted-foreground" data-week-unscored>
+              <p className="mt-1 pl-3.5 text-detail leading-snug text-muted-foreground" data-week-unscored>
                 {x.scoring.length ? "Also: " : "What they did: "}
                 {x.unscored.join(", ")} (no points in this game)
               </p>
@@ -1044,7 +1044,7 @@ function WeekBlock({ x, c, episode, words, onNight, onWeek }: { x: NonNullable<R
       {onWeek && (prev !== null || next !== null) && (
         <div className="mt-1 flex items-center justify-between" data-week-steps>
           {prev !== null ? (
-            <button type="button" data-week-prev={prev} aria-label={`Previous week: ${epName(words, prev, "long")}`} onClick={() => onWeek(prev)} className="-ml-1 inline-flex min-h-11 items-center gap-0.5 px-1 text-[13px] font-semibold text-muted-foreground">
+            <button type="button" data-week-prev={prev} aria-label={`Previous week: ${epName(words, prev, "long")}`} onClick={() => onWeek(prev)} className="-ml-1 inline-flex min-h-11 items-center gap-0.5 px-1 text-detail font-semibold text-muted-foreground">
               <ChevronLeft className="size-4" aria-hidden />
               {epName(words, prev, "tag")}
             </button>
@@ -1052,7 +1052,7 @@ function WeekBlock({ x, c, episode, words, onNight, onWeek }: { x: NonNullable<R
             <span />
           )}
           {next !== null && (
-            <button type="button" data-week-next={next} aria-label={`Next week: ${epName(words, next, "long")}`} onClick={() => onWeek(next)} className="-mr-1 inline-flex min-h-11 items-center gap-0.5 px-1 text-[13px] font-semibold text-muted-foreground">
+            <button type="button" data-week-next={next} aria-label={`Next week: ${epName(words, next, "long")}`} onClick={() => onWeek(next)} className="-mr-1 inline-flex min-h-11 items-center gap-0.5 px-1 text-detail font-semibold text-muted-foreground">
               {epName(words, next, "tag")}
               <ChevronRight className="size-4" aria-hidden />
             </button>
@@ -1120,7 +1120,7 @@ export function CastSheet({ d, c, show, seasonId, lens, go, onFlag, from = null,
       <StoryBody d={d} c={c} onFlag={onFlag ?? null} onEpisode={(n) => go.open({ kind: "night", episode: n })} group={false} photo={false} points={false} lit={lit} marks={bandColours(d)} />
       {/* Nothing to compare before anything's counted (a draft before the premiere). */}
       {d.through > 0 && (
-        <button type="button" data-compare-with onClick={() => go.open({ kind: "pick", name: c.name, lens: lens?.leagueId ?? null })} className="nd-press mt-4 flex h-12 w-full items-center justify-center rounded-[6px] text-[15px] font-bold outline-1 -outline-offset-1 outline-edge">
+        <button type="button" data-compare-with onClick={() => go.open({ kind: "pick", name: c.name, lens: lens?.leagueId ?? null })} className="nd-press mt-4 flex h-12 w-full items-center justify-center rounded-[6px] text-row font-bold outline-1 -outline-offset-1 outline-edge">
           Compare {c.first} with…
         </button>
       )}
@@ -1135,7 +1135,7 @@ export function CastSheetBody({ seasonId, show, name, go, leagueId = null }: { s
   // Opened from a game (its waivers): read through that game's scoring, as its own page's sheet does (lane 3 part 5).
   const lens = leagueId ? (lensGamesFor(show, name).find((g) => g.leagueId === leagueId) ?? null) : null;
   if (!d) return <div aria-busy className="mt-3 h-40 animate-pulse rounded-[3px] bg-background" />;
-  if (!c) return <p className="mt-3 text-[14px] text-muted-foreground">Nothing recorded for them yet.</p>;
+  if (!c) return <p className="mt-3 text-body-small text-muted-foreground">Nothing recorded for them yet.</p>;
   return <CastSheet d={d} c={c} show={show} seasonId={seasonId} lens={lens} go={go} from={leagueId} />;
 }
 
@@ -1157,8 +1157,8 @@ export function AthleteSheet({ seasonId, show, p, lens, lenses, onLens, go, from
       <div className="mt-2 flex gap-3" data-who>
         <Face src={p.photoUrl} name={p.name} className="h-[96px] w-[76px] flex-none rounded-[3px] bg-card" />
         <div className="flex min-w-0 flex-1 flex-col justify-center gap-1.5">
-          <p className="text-[14px] text-muted-foreground">{[p.team, p.role ? slotWord(p.role.toUpperCase()) : null].filter(Boolean).join(" · ")}</p>
-          {p.line && <p className="text-[15px] font-semibold">{p.line}</p>}
+          <p className="text-body-small text-muted-foreground">{[p.team, p.role ? slotWord(p.role.toUpperCase()) : null].filter(Boolean).join(" · ")}</p>
+          {p.line && <p className="text-row font-semibold">{p.line}</p>}
         </div>
       </div>
       {lenses.length > 0 && <LensControl games={lenses} lens={lens?.leagueId ?? null} onLens={onLens} own="Box scores" />}
@@ -1171,7 +1171,7 @@ export function AthleteSheet({ seasonId, show, p, lens, lenses, onLens, go, from
               <ChartKey items={[]} out={null} counted={countedWord(counted, cols)} words={w} />
             </>
           ) : (
-            <p className="text-[14px] text-muted-foreground">Nothing scored for {p.name} in {gameName(lens)} yet.</p>
+            <p className="text-body-small text-muted-foreground">Nothing scored for {p.name} in {gameName(lens)} yet.</p>
           )}
         </section>
       ) : log.data?.games.length ? (
@@ -1188,14 +1188,14 @@ export function AthleteSheet({ seasonId, show, p, lens, lenses, onLens, go, from
           {log.data.games.map((x) => {
             const body = (
               <>
-                <p className="flex items-baseline justify-between gap-2 text-[14px] font-semibold">
+                <p className="flex items-baseline justify-between gap-2 text-body-small font-semibold">
                   <span className="truncate">
                     {w.ep} {x.episode}
                     {x.opponent ? ` · ${x.opponent}` : ""}
                   </span>
                   {x.at && <small className="flex-none text-[12px] font-normal text-muted-foreground">{new Date(x.at).toLocaleDateString([], { month: "short", day: "numeric" })}</small>}
                 </p>
-                <p className="mt-1 text-[13px] leading-snug text-muted-foreground">{x.items.length ? x.items.map((i) => `${i.value} ${i.label}`).join(" · ") : "Played, no stats in the box score"}</p>
+                <p className="mt-1 text-detail leading-snug text-muted-foreground">{x.items.length ? x.items.map((i) => `${i.value} ${i.label}`).join(" · ") : "Played, no stats in the box score"}</p>
               </>
             );
             const game = x.game;
@@ -1215,7 +1215,7 @@ export function AthleteSheet({ seasonId, show, p, lens, lenses, onLens, go, from
       ) : (
         <p className="text-sm text-muted-foreground">No games of theirs you&apos;ve seen yet.</p>
       )}
-      {log.data?.newer && <p className="mt-2 text-[13px] text-muted-foreground">A later game&rsquo;s line is in: it shows once you&rsquo;ve seen that game.</p>}
+      {log.data?.newer && <p className="mt-2 text-detail text-muted-foreground">A later game&rsquo;s line is in: it shows once you&rsquo;ve seen that game.</p>}
       {!!log.data?.games.length && <PastSeasons seasonId={seasonId} name={p.name} team={p.team || null} />}
     </div>
   );
@@ -1239,14 +1239,14 @@ export function BoardRow({ c, v, place, max, colour, from, holders, onTap, small
   const said = out ? `Out · Ep ${c.out}` : finishWord(c);
   const body = (
     <>
-      {place !== null && <span className={`type-num flex-none text-muted-foreground ${small ? "w-5 text-[15px]" : "w-7 text-[17px]"}`}>{place}</span>}
+      {place !== null && <span className={`type-num flex-none text-muted-foreground ${small ? "w-5 text-row" : "w-7 text-[17px]"}`}>{place}</span>}
       <Face src={c.photo} name={c.first} out={out} className={`flex-none rounded-[3px] ${small ? "size-[30px]" : "size-8"}`} />
       <span className="min-w-0 flex-1">
         <span className="flex min-w-0 items-baseline gap-1.5">
-          <b className={`truncate text-[15px] ${from ? "font-bold" : "font-semibold"} ${out ? "text-muted-foreground" : ""}`}>{c.first}</b>
-          {!small && (said || what || c.position) && <small className="flex-none text-[13px] text-muted-foreground">{said ?? what ?? c.position}</small>}
+          <b className={`truncate text-row ${from ? "font-bold" : "font-semibold"} ${out ? "text-muted-foreground" : ""}`}>{c.first}</b>
+          {!small && (said || what || c.position) && <small className="flex-none text-detail text-muted-foreground">{said ?? what ?? c.position}</small>}
         </span>
-        {small && said && <small className="block text-[11px] text-muted-foreground">{said}</small>}
+        {small && said && <small className="block text-badge text-muted-foreground">{said}</small>}
         {v > 0 && (
           <span className="mt-1 block h-1" aria-hidden>
             <i className="block h-1 rounded-[1px]" style={{ width: `${Math.max(4, (v / Math.max(1, max)) * 100)}%`, background: colour }} />
@@ -1283,7 +1283,7 @@ function HoldersMark({ g, name, free }: { g: GameView; name: string; free: boole
   const hs = g.table.filter((r) => r.team.includes(c.id)).sort((p, q) => Number(q.you) - Number(p.you));
   return (
     <span className="flex w-[60px] flex-none justify-end" data-holders={hs.length}>
-      {hs.length ? <Faces marks={hs.map((r) => ({ userId: r.userId ?? r.playerId, name: r.name, you: r.you }))} size={20} max={3} ground="var(--card)" /> : <small className="text-[13px] text-muted-foreground">{c.left || !free ? "" : "Free"}</small>}
+      {hs.length ? <Faces marks={hs.map((r) => ({ userId: r.userId ?? r.playerId, name: r.name, you: r.you }))} size={20} max={3} ground="var(--card)" /> : <small className="text-detail text-muted-foreground">{c.left || !free ? "" : "Free"}</small>}
     </span>
   );
 }
@@ -1317,9 +1317,9 @@ export function StatBoard({ d, statKey, from, lens, games = [], onLens, onCast, 
     <div ref={mark} className="pb-2" data-stat-board={statKey}>
       {onLens && games.length > 0 && <LensControl games={games} lens={lens?.leagueId ?? null} onLens={onLens} own="Nobody" label="Who has them in" data="holds" />}
       <div className="mt-3">
-        {have.length === 0 && <p className="mt-2 text-[14px] text-muted-foreground">Nobody has this yet, up to here.</p>}
+        {have.length === 0 && <p className="mt-2 text-body-small text-muted-foreground">Nobody has this yet, up to here.</p>}
         {have.map((r) => row(r, placeWord(placeOf(values.filter((x) => x > 0), r.v))))}
-        {none.length > 0 && have.length > 0 && <p className="mb-2 mt-5 text-[13px] text-muted-foreground">{have.length === 1 ? `Nobody else so far` : "None so far"}</p>}
+        {none.length > 0 && have.length > 0 && <p className="mb-2 mt-5 text-detail text-muted-foreground">{have.length === 1 ? `Nobody else so far` : "None so far"}</p>}
         {have.length > 0 && !grid && none.map((r) => row(r, null))}
         {have.length > 0 && grid && (
           <div className="grid grid-cols-6 gap-x-1.5 gap-y-2" data-none-grid>

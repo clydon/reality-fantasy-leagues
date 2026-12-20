@@ -357,7 +357,7 @@ function Broadcast({ show, seasonId, n, replay, onClose }: { show: ShowData; sea
                     Reveal Episode {r.next}
                   </Btn>
                   <WatchedSheet open={nextAsk} onOpenChange={setNextAsk} show={show} seasonId={seasonId} n={r.next} play onReveal={() => askNext(seasonId, r.next!)} />
-                  <button type="button" onClick={backPassing} className="h-11 text-[15px] font-semibold text-muted-foreground">
+                  <button type="button" onClick={backPassing} className="h-11 text-row font-semibold text-muted-foreground">
                     Back to {name}
                   </button>
                 </>
@@ -367,7 +367,7 @@ function Broadcast({ show, seasonId, n, replay, onClose }: { show: ShowData; sea
                     <Btn tone="ink" wide data-step-next={watcherNext.n} onClick={() => askNext(seasonId, watcherNext.n)}>
                       {show.words.ep} {watcherNext.n}&rsquo;s recap
                     </Btn>
-                    <button type="button" onClick={onClose} className="h-11 text-[15px] font-semibold text-muted-foreground">
+                    <button type="button" onClick={onClose} className="h-11 text-row font-semibold text-muted-foreground">
                       Back to {name}
                     </button>
                   </>
@@ -398,7 +398,7 @@ function Broadcast({ show, seasonId, n, replay, onClose }: { show: ShowData; sea
                   </>
                 )
               ) : dueMove ? (
-                <button type="button" onClick={onClose} className="h-11 text-[15px] font-semibold text-muted-foreground">
+                <button type="button" onClick={onClose} className="h-11 text-row font-semibold text-muted-foreground">
                   Back to {name}
                 </button>
               ) : (
@@ -537,16 +537,16 @@ function Beats({
         </span>
       )}
       <div className="flex h-14 flex-none items-center justify-between px-4 pt-[env(safe-area-inset-top,0px)]">
-        <span className={`type-caption text-[15px] tracking-[0.04em] ${opening ? "text-white/90" : "text-muted-foreground"}`}>{name}</span>
+        <span className={`type-caption text-row tracking-[0.04em] ${opening ? "text-white/90" : "text-muted-foreground"}`}>{name}</span>
         {r && !last ? (
-          <button type="button" onClick={() => setK(beats.length - 1)} className="h-11 px-2 text-[15px] font-bold">
+          <button type="button" onClick={() => setK(beats.length - 1)} className="h-11 px-2 text-row font-bold">
             Skip
           </button>
         ) : r && last ? (
           // The end's own way back is its last button (step 4's check: one way out, not Close and Back to the show).
           <span />
         ) : (
-          <button type="button" onClick={onClose} className="h-11 px-2 text-[15px] font-bold">
+          <button type="button" onClick={onClose} className="h-11 px-2 text-row font-bold">
             Close
           </button>
         )}
@@ -750,7 +750,7 @@ function Opener({ r, name, season, replay }: { r: SeasonReveal; name: string; se
   return (
     <div data-reveal-opener className="mt-auto pb-2 [text-shadow:0_2px_18px_rgba(0,0,0,.55)]">
       {/* On the art: white, not the muted kicker (it fell under 4.5:1 on a bright poster). */}
-      <span className="type-caption mb-3 block text-[15px] tracking-[0.06em] text-white/90">
+      <span className="type-caption mb-3 block text-row tracking-[0.06em] text-white/90">
         {season ? `Season ${season} · ` : ""}
         {r.out.some((o) => o.place === 1) ? "The finale" : `Episode ${r.episode}`}
       </span>
@@ -767,11 +767,11 @@ function Opener({ r, name, season, replay }: { r: SeasonReveal; name: string; se
         </h2>
       )}
       {games.length > 0 && (
-        <p data-reveal-covers className="mt-4 text-[16px] font-semibold leading-snug">
+        <p data-reveal-covers className="mt-4 text-body font-semibold leading-snug">
           {games.length === 1 ? games[0] : `Every game: ${games.join(" · ")}`}
         </p>
       )}
-      <p className="mt-2 text-[15px] text-white/80">
+      <p className="mt-2 text-row text-white/80">
         {r.stage === "early" ? `Early results: who went home. ${finalWords ? `${finalWords}.` : `${r.lineup?.gameName ?? "The game"}'s full scores come later.`} ` : ""}Tap anywhere to go on
       </p>
     </div>
@@ -837,7 +837,7 @@ type Fate = "in" | "out" | "gone" | "won";
 function Tag({ children }: { children: ReactNode }) {
   return (
     <span className="nd-wipe inline-flex">
-      <span className="type-caption flex h-7 items-center bg-quiet-tag pl-2.5 pr-5 text-[14px] tracking-[0.04em] text-quiet-tag-foreground [clip-path:polygon(0_0,100%_0,calc(100%_-_10px)_100%,0_100%)]">
+      <span className="type-caption flex h-7 items-center bg-quiet-tag pl-2.5 pr-5 text-body-small tracking-[0.04em] text-quiet-tag-foreground [clip-path:polygon(0_0,100%_0,calc(100%_-_10px)_100%,0_100%)]">
         {children}
       </span>
     </span>
@@ -862,7 +862,7 @@ function PlateTile({ f, i, fate, tag, dense }: { f: Plated; i: number; fate?: Fa
         {tag && <FateTag tone={fate === "out" ? "live" : fate === "won" ? "good" : "quiet"}>{tag}</FateTag>}
       </div>
       <div className={`nd-strip relative flex h-[26px] items-center overflow-hidden rounded-b-[3px] bg-plate text-plate-foreground ${dense ? "pl-1.5 pr-[15px]" : "pl-2 pr-[17px]"}`}>
-        <b className={`type-caption truncate leading-none ${dense ? "text-[13px]" : "text-[15px]"} ${gone ? "text-plate-muted" : ""}`}>{first(f.name)}</b>
+        <b className={`type-caption truncate leading-none ${dense ? "text-detail" : "text-row"} ${gone ? "text-plate-muted" : ""}`}>{first(f.name)}</b>
         <Wedge colour={f.tribe?.colour} />
       </div>
     </div>
@@ -876,7 +876,7 @@ function PlateHero({ f, i }: { f: Plated; i: number }) {
       <Face src={f.photo} name={f.name} className="aspect-[4/5] h-full flex-none rounded-l-[3px] text-[40px]" />
       <div className="nd-strip relative flex min-w-0 flex-1 flex-col justify-center overflow-hidden rounded-r-[3px] bg-plate pl-4 pr-9 text-plate-foreground">
         <b className="type-caption block truncate text-[44px] leading-[.9]">{first(f.name)}</b>
-        {f.tribe && <small className="mt-1.5 block truncate text-[14px] font-semibold text-plate-muted">{f.tribe.name}</small>}
+        {f.tribe && <small className="mt-1.5 block truncate text-body-small font-semibold text-plate-muted">{f.tribe.name}</small>}
         <Wedge colour={f.tribe?.colour} wide />
       </div>
     </div>
@@ -893,10 +893,10 @@ function TribePlate({ name, colour, members, i }: { name: string; colour: string
         {shown.length > 0 && (
           <span className="flex flex-none items-center -space-x-2.5">
             {shown.map((m) => (
-              <Face key={m.name} src={m.photo} name={m.name} className="size-9 rounded-[3px] text-[15px] ring-2 ring-plate" />
+              <Face key={m.name} src={m.photo} name={m.name} className="size-9 rounded-[3px] text-row ring-2 ring-plate" />
             ))}
             {members.length > shown.length && (
-              <span className="type-caption grid size-9 place-items-center rounded-[3px] bg-plate-foreground text-[14px] text-plate ring-2 ring-plate">+{members.length - shown.length}</span>
+              <span className="type-caption grid size-9 place-items-center rounded-[3px] bg-plate-foreground text-body-small text-plate ring-2 ring-plate">+{members.length - shown.length}</span>
             )}
           </span>
         )}
@@ -929,7 +929,7 @@ function Challenges({ r }: { r: SeasonReveal }) {
               <div className="flex items-center justify-between gap-3">
                 <Tag>{h.label}</Tag>
                 {shared && (
-                  <span className="nd-wipe flex min-w-0 items-center gap-1.5 text-[13px] font-semibold text-muted-foreground" data-shared-tribe={shared.name}>
+                  <span className="nd-wipe flex min-w-0 items-center gap-1.5 text-detail font-semibold text-muted-foreground" data-shared-tribe={shared.name}>
                     <i aria-hidden className="h-3 w-4 flex-none [clip-path:polygon(5px_0,100%_0,calc(100%_-_5px)_100%,0_100%)]" style={{ background: shared.colour }} />
                     <span className="truncate">{shared.name}</span>
                   </span>
@@ -982,7 +982,7 @@ function VoteCards({ r }: { r: SeasonReveal }) {
         <div data-out={winner.name} data-out-winner className="nd-vote overflow-hidden rounded-[4px] bg-plate text-plate-foreground shadow-plate">
           <div className="relative">
             <Face src={winner.photo} name={winner.name} className="aspect-[16/10] max-h-[30dvh] w-full text-[64px]" />
-            <span className="type-caption absolute bottom-0 left-0 bg-good py-1.5 pl-3 pr-6 text-[15px] tracking-[0.04em] text-good-foreground [clip-path:polygon(0_0,100%_0,calc(100%_-_12px)_100%,0_100%)]">
+            <span className="type-caption absolute bottom-0 left-0 bg-good py-1.5 pl-3 pr-6 text-row tracking-[0.04em] text-good-foreground [clip-path:polygon(0_0,100%_0,calc(100%_-_12px)_100%,0_100%)]">
               Won{winner.method && !/^won/i.test(winner.method) ? ` · ${winner.method}` : ""}
             </span>
           </div>
@@ -998,12 +998,12 @@ function VoteCards({ r }: { r: SeasonReveal }) {
               <div className="relative">
                 <Face src={c.photo} name={c.name} className={`w-full text-[32px] ${cols === "grid-cols-2" ? "aspect-[4/3]" : "aspect-square"}`} />
                 {/* Reaching the end isn't going home (finish.ts): a finalist's place on the quiet tag, red only for who was knocked out. */}
-                <span className={`type-caption absolute bottom-0 left-0 py-0.5 pl-2 pr-4 text-[11px] tracking-[0.04em] [clip-path:polygon(0_0,100%_0,calc(100%_-_8px)_100%,0_100%)] ${c.knocked ? "bg-live text-live-foreground" : "bg-quiet-tag text-quiet-tag-foreground"}`}>
+                <span className={`type-caption absolute bottom-0 left-0 py-0.5 pl-2 pr-4 text-badge tracking-[0.04em] [clip-path:polygon(0_0,100%_0,calc(100%_-_8px)_100%,0_100%)] ${c.knocked ? "bg-live text-live-foreground" : "bg-quiet-tag text-quiet-tag-foreground"}`}>
                   {c.place ? ordinal(c.place) : "Out"}
                 </span>
               </div>
               <div className="px-2 pb-2 pt-1.5">
-                <b className="type-caption block truncate text-[16px] leading-none">{first(c.name)}</b>
+                <b className="type-caption block truncate text-body leading-none">{first(c.name)}</b>
                 <small className="mt-0.5 block truncate text-[11.5px] text-plate-muted">{c.mine && mixed ? "On your team" : (c.method ?? "Out")}</small>
               </div>
             </div>
@@ -1019,7 +1019,7 @@ function VoteCards({ r }: { r: SeasonReveal }) {
         <div key={c.id} data-out={c.name} className="nd-vote overflow-hidden rounded-[4px] bg-plate text-plate-foreground shadow-plate">
           <div className="relative">
             <Face src={c.photo} name={c.name} className={`w-full ${two ? "aspect-[3/4] text-[48px]" : "aspect-square max-h-[48dvh] text-[80px]"}`} />
-            <span className="type-caption absolute bottom-0 left-0 bg-live py-1.5 pl-3 pr-6 text-[15px] tracking-[0.04em] text-live-foreground [clip-path:polygon(0_0,100%_0,calc(100%_-_12px)_100%,0_100%)]">
+            <span className="type-caption absolute bottom-0 left-0 bg-live py-1.5 pl-3 pr-6 text-row tracking-[0.04em] text-live-foreground [clip-path:polygon(0_0,100%_0,calc(100%_-_12px)_100%,0_100%)]">
               {c.method ?? "Out"}
             </span>
           </div>
@@ -1055,7 +1055,7 @@ function LineupBeat({ r }: { r: SeasonReveal }) {
       <Kicker>{l.gameName}</Kicker>
       <div data-reveal-total className="mb-4 flex items-end gap-3">
         <b className="type-num text-[96px] leading-[0.78]">{signed(l.total)}</b>
-        <small className="pb-1 text-[15px] leading-tight text-muted-foreground">{l.soFar ? "so far · full scores to come" : `in Episode ${r.episode}`}</small>
+        <small className="pb-1 text-row leading-tight text-muted-foreground">{l.soFar ? "so far · full scores to come" : `in Episode ${r.episode}`}</small>
       </div>
       <div className="flex flex-col gap-2">
         {l.starters.map((s, i) => {
@@ -1075,9 +1075,9 @@ function LineupBeat({ r }: { r: SeasonReveal }) {
                 )}
               </span>
               <span className="min-w-0">
-                <b className="block truncate text-[16px]">{first(s.name)}</b>
+                <b className="block truncate text-body">{first(s.name)}</b>
                 {/* The reason whole, on two lines; the biggest thing first (going home leads); a backup who came in says whom for. */}
-                <small className="line-clamp-2 text-[13px] leading-snug text-muted-foreground">
+                <small className="line-clamp-2 text-detail leading-snug text-muted-foreground">
                   {s.cameInFor ? `In for ${first(s.cameInFor.name)}${s.cameInFor.episode ? `, gone Ep ${s.cameInFor.episode}` : ""} · ` : ""}
                   {(() => {
                     const gone = r.out.find((o) => o.name === s.name);
@@ -1106,10 +1106,10 @@ function LineupBeat({ r }: { r: SeasonReveal }) {
             </div>
           );
         })}
-        {!l.starters.length && <p className="text-[15px] text-muted-foreground">Nobody started this episode.</p>}
+        {!l.starters.length && <p className="text-row text-muted-foreground">Nobody started this episode.</p>}
         {/* Set without spoilers, every backup gone too (E3): the spot it left, said. */}
         {(l.empty ?? []).map((e) => (
-          <p key={e.name} data-empty-spot className="rounded-[4px] bg-card px-3 py-2.5 text-[14px] text-muted-foreground">
+          <p key={e.name} data-empty-spot className="rounded-[4px] bg-card px-3 py-2.5 text-body-small text-muted-foreground">
             {first(e.name)} went home{e.episode ? ` in Ep ${e.episode}` : ""}, and no backup was left: an empty spot.
           </p>
         ))}
@@ -1152,7 +1152,7 @@ function NightBeat({ r }: { r: SeasonReveal }) {
             </div>
           );
         })}
-        {nights.length > 5 && <p className="border-t border-border pt-2 text-[15px] text-muted-foreground">and {nights.length - 5} more on the Games tab</p>}
+        {nights.length > 5 && <p className="border-t border-border pt-2 text-row text-muted-foreground">and {nights.length - 5} more on the Games tab</p>}
       </div>
     </div>
   );
@@ -1251,7 +1251,7 @@ function PoolBeat({ g, f }: { g: FacedGame; f: GameFace }) {
         </div>
       )}
       {g.pool && (g.pool.out.length > 0 || g.lives?.out) && (
-        <p data-pool-news className="mt-2 text-[15px] leading-snug text-muted-foreground">
+        <p data-pool-news className="mt-2 text-row leading-snug text-muted-foreground">
           {g.pool.won
             ? `Everyone's out · ${g.pool.out.length ? `you and ${g.pool.out.join(" and ")}` : "you"} went out last`
             : [g.pool.out.length ? `${g.pool.out.join(" and ")} ${g.pool.out.length === 1 ? "is" : "are"} out too` : null, `${g.pool.standing} still standing`].filter(Boolean).join(" · ")}
@@ -1310,7 +1310,7 @@ function TeamBeat({ g }: { g: FacedGame }) {
       {g.others?.length ? (
         <ul className="mt-4 flex flex-col gap-2">
           {g.others.map((o) => (
-            <li key={o.name} className="nd-beat-row flex flex-wrap items-center gap-x-2 gap-y-1 text-[15px]" style={after}>
+            <li key={o.name} className="nd-beat-row flex flex-wrap items-center gap-x-2 gap-y-1 text-row" style={after}>
               <b className="font-semibold">{o.name}</b>
               <span className="text-muted-foreground">lost</span>
               {o.lost.map((l) => (
@@ -1324,7 +1324,7 @@ function TeamBeat({ g }: { g: FacedGame }) {
         </ul>
       ) : (
         g.line && (
-          <p className="nd-beat-row mt-4 text-[15px] text-muted-foreground" style={after}>
+          <p className="nd-beat-row mt-4 text-row text-muted-foreground" style={after}>
             {g.line}
           </p>
         )
@@ -1401,9 +1401,9 @@ function TableBeat({ r, ending = null, toPlay = {}, endings = [] }: { r: SeasonR
             >
               <span className="type-num w-8 text-[22px]">{s.rank}</span>
               <Avatar id={x.userId ?? x.playerId} name={x.name} size={28} colour={look.colour(x.userId ?? x.playerId)} />
-              <b className="min-w-0 flex-1 truncate text-[16px]">{x.name}</b>
+              <b className="min-w-0 flex-1 truncate text-body">{x.name}</b>
               {toPlay[x.playerId] ? (
-                <small data-to-play={toPlay[x.playerId]} className={`flex-none text-[13px] ${x.you ? "text-plate-muted" : "text-muted-foreground"}`}>
+                <small data-to-play={toPlay[x.playerId]} className={`flex-none text-detail ${x.you ? "text-plate-muted" : "text-muted-foreground"}`}>
                   {toPlay[x.playerId]} to play
                 </small>
               ) : null}
@@ -1423,7 +1423,7 @@ function TableBeat({ r, ending = null, toPlay = {}, endings = [] }: { r: SeasonR
           ))}
         </ul>
       ) : (
-        <p className={`mt-4 text-[15px] text-muted-foreground transition-opacity duration-500 ${moved ? "opacity-100" : "opacity-0"}`}>{ending ? <b data-ending className="type-caption block text-[22px] leading-tight tracking-[0.01em] text-foreground">{ending}</b> : standingNote(r)}</p>
+        <p className={`mt-4 text-row text-muted-foreground transition-opacity duration-500 ${moved ? "opacity-100" : "opacity-0"}`}>{ending ? <b data-ending className="type-caption block text-[22px] leading-tight tracking-[0.01em] text-foreground">{ending}</b> : standingNote(r)}</p>
       )}
     </div>
   );
@@ -1483,18 +1483,18 @@ function ShareSheet({ open, onOpenChange, r, show }: { open: boolean; onOpenChan
       <div data-share-card className="relative isolate mt-2 flex aspect-[4/5] max-h-[46dvh] w-full flex-col justify-between overflow-hidden rounded-[4px] p-3">
         {show.header && <ShowArt seasonId={show.header.seasonId} artUrl={show.header.show.artUrl} name={show.header.show.name} className="absolute inset-0 -z-[2] size-full" />}
         <span aria-hidden className="absolute inset-0 -z-[1] bg-[linear-gradient(180deg,rgba(16,14,21,.1),rgba(16,14,21,.55))]" />
-        <span className="type-caption flex items-center text-[15px] text-white">
+        <span className="type-caption flex items-center text-row text-white">
           Game
           <span className="mx-1 bg-white px-1.5 text-[#121018]">Your</span>
           Show
         </span>
         <div className="rounded-[3px] bg-plate p-3 text-plate-foreground shadow-plate">
-          <span className="type-caption inline-block bg-plate-foreground py-[3px] pl-1.5 pr-3 text-[11px] tracking-[0.06em] text-plate [clip-path:polygon(0_0,100%_0,calc(100%_-_7px)_100%,0_100%)]">
+          <span className="type-caption inline-block bg-plate-foreground py-[3px] pl-1.5 pr-3 text-badge tracking-[0.06em] text-plate [clip-path:polygon(0_0,100%_0,calc(100%_-_7px)_100%,0_100%)]">
             {words.tag}
           </span>
           <b className="type-caption mt-1 block text-[34px] leading-none">{words.head}</b>
-          <small className="mt-1 block text-[13px] text-plate-muted">{words.line}</small>
-          {words.out && <small data-share-out className="mt-0.5 block text-[13px] font-semibold text-live">{words.out}</small>}
+          <small className="mt-1 block text-detail text-plate-muted">{words.line}</small>
+          {words.out && <small data-share-out className="mt-0.5 block text-detail font-semibold text-live">{words.out}</small>}
         </div>
       </div>
       <button
@@ -1505,8 +1505,8 @@ function ShareSheet({ open, onOpenChange, r, show }: { open: boolean; onOpenChan
         className="mt-3 flex min-h-[60px] w-full items-center gap-3 border-t border-border py-2 text-left"
       >
         <span className="min-w-0 flex-1">
-          <b className="block text-[15px] font-semibold">Say who went home</b>
-          <small className="block text-[13px] text-muted-foreground">{withOut ? "On: anyone who sees it is spoiled" : "Off, so you don't spoil anyone who hasn't watched"}</small>
+          <b className="block text-row font-semibold">Say who went home</b>
+          <small className="block text-detail text-muted-foreground">{withOut ? "On: anyone who sees it is spoiled" : "Off, so you don't spoil anyone who hasn't watched"}</small>
         </span>
         <span className={`relative h-7 w-12 flex-none rounded-full transition-colors ${withOut ? "bg-good" : "bg-input"}`}>
           <i className={`absolute top-1 size-5 rounded-full bg-white transition-transform ${withOut ? "translate-x-6" : "translate-x-1"}`} />
@@ -1664,7 +1664,7 @@ export function MorningSheet({ show, seasonId }: { show: ShowData; seasonId: str
                 <small className="text-sm text-muted-foreground">{lineup.gameName}, final</small>
               </div>
             ) : (
-              <p className="mt-1 text-[15px] text-muted-foreground">Every game is final for Episode {r.episode}.</p>
+              <p className="mt-1 text-row text-muted-foreground">Every game is final for Episode {r.episode}.</p>
             )}
             {lineup && soFar && (
               <div className="mt-3">
@@ -1675,7 +1675,7 @@ export function MorningSheet({ show, seasonId }: { show: ShowData; seasonId: str
                     <div key={s.name} data-added={s.name} className="flex items-center gap-3 border-t border-border py-2 first:border-t-0">
                       <Face src={s.photo} name={s.name} className="size-10 flex-none rounded-[3px]" />
                       <span className="min-w-0 flex-1">
-                        <b className="block text-[15px]">{first(s.name)}</b>
+                        <b className="block text-row">{first(s.name)}</b>
                         <small className="block truncate text-[12.5px] text-muted-foreground">{s.why || "Nothing scored"}</small>
                       </span>
                       <b className={`type-num text-[22px] ${gain > 0 ? "text-good" : "text-live"}`}>{signed(gain)}</b>
@@ -1700,7 +1700,7 @@ export function MorningSheet({ show, seasonId }: { show: ShowData; seasonId: str
                     >
                       <span className="type-num w-8 text-[20px]">{x.after.rank}</span>
                       <Avatar id={x.userId ?? x.playerId} name={x.name} size={26} colour={look.colour(x.userId ?? x.playerId)} />
-                      <b className="min-w-0 flex-1 truncate text-[15px]">{x.name}</b>
+                      <b className="min-w-0 flex-1 truncate text-row">{x.name}</b>
                       {moved && (
                         <span
                           data-moved={moved}
@@ -1754,7 +1754,7 @@ export function LeftRevealRow({ show }: { show: ShowData }) {
   const word = show.words?.episode ?? "Episode";
   return (
     <div data-left-reveal={n} className="mx-4 mt-3 flex items-center gap-2 rounded-[4px] bg-card py-1.5 pl-3.5 pr-1.5">
-      <p className="min-w-0 flex-1 text-[14px] leading-snug">
+      <p className="min-w-0 flex-1 text-body-small leading-snug">
         <b className="font-semibold">{word} {n}&rsquo;s reveal</b> <span className="text-muted-foreground">· you left it early</span>
       </p>
       <button
@@ -1764,7 +1764,7 @@ export function LeftRevealRow({ show }: { show: ShowData }) {
           forget();
           open(n, { replay: true });
         }}
-        className="nd-press h-11 flex-none rounded-[3px] px-3 text-[14px] font-bold outline-1 -outline-offset-1 outline-edge"
+        className="nd-press h-11 flex-none rounded-[3px] px-3 text-body-small font-bold outline-1 -outline-offset-1 outline-edge"
       >
         Watch it
       </button>

@@ -167,12 +167,12 @@ function BudgetHead({ d, picked, bankOn, onBank, until }: { d: GameQuestions; pi
         {left > 0 ? (
           <p className="min-w-0">
             <b className="type-num text-[44px] leading-[.9]">{n0(left)}</b>
-            <span className="ml-2 text-[16px] text-muted-foreground">bonus {left === 1 ? "bet" : "bets"} left</span>
+            <span className="ml-2 text-body text-muted-foreground">bonus {left === 1 ? "bet" : "bets"} left</span>
           </p>
         ) : (
           <b className="min-w-0 text-[20px] leading-tight">All {n0(each)} bonus bets placed</b>
         )}
-        <span className="type-num flex-none pb-0.5 text-[15px] text-muted-foreground">Bank {n0(b.balance)}</span>
+        <span className="type-num flex-none pb-0.5 text-row text-muted-foreground">Bank {n0(b.balance)}</span>
       </div>
       <div aria-hidden className="mt-3 flex gap-0.5">
         <span className="h-1.5 overflow-hidden rounded-[2px] bg-border" style={{ flexGrow: each, flexBasis: 0 }}>
@@ -184,13 +184,13 @@ function BudgetHead({ d, picked, bankOn, onBank, until }: { d: GameQuestions; pi
           </span>
         )}
       </div>
-      <p data-bank-risk className={`mt-2.5 text-[14px] leading-snug ${fromBank ? "text-foreground" : "text-muted-foreground"}`}>
+      <p data-bank-risk className={`mt-2.5 text-body-small leading-snug ${fromBank ? "text-foreground" : "text-muted-foreground"}`}>
         {risk}
       </p>
       {/* Playing together and behind: which bets are yours now and which wait, said once at the head (the review of 2026-12-12: three
           surfaces gave three answers). */}
       {waits.length > 0 && (
-        <p data-bank-waits className="mt-1 text-[14px] leading-snug text-muted-foreground">
+        <p data-bank-waits className="mt-1 text-body-small leading-snug text-muted-foreground">
           {waits.length === 1 ? "One bet opens" : `${waits.length} bets open`} once you&rsquo;ve seen {epOf(d, waits[0].catchUp!)}. The rest {d.questions.filter((q) => q.status === "open" && q.stakeRoom != null && q.answer !== "ticket").length === 1 ? "is" : "are"} open now.
         </p>
       )}
@@ -204,7 +204,7 @@ function BudgetHead({ d, picked, bankOn, onBank, until }: { d: GameQuestions; pi
           onClick={() => onBank(!bankOn)}
           className="nd-press mt-3 flex min-h-12 w-full items-center gap-3 border-t border-border pt-1 text-left"
         >
-          <span className="min-w-0 flex-1 text-[15px]">
+          <span className="min-w-0 flex-1 text-row">
             {bankOn ? (
               <>
                 From your bank · <b className="type-num">{n0(fromBank)}</b> of {n0(b.room)}
@@ -218,7 +218,7 @@ function BudgetHead({ d, picked, bankOn, onBank, until }: { d: GameQuestions; pi
           </span>
         </button>
       ) : b.balance <= 0 ? (
-        <p data-bank-empty className="mt-3 border-t border-border pt-3 text-[14px] leading-snug text-muted-foreground">
+        <p data-bank-empty className="mt-3 border-t border-border pt-3 text-body-small leading-snug text-muted-foreground">
           Bank empty: your bonus bets still play.
         </p>
       ) : null}
@@ -359,11 +359,11 @@ function worth(q: QuestionView): string {
 function LockLine({ at, closed, byGame = false, untilWatching = false }: { at: string | null; closed: boolean; byGame?: boolean; untilWatching?: boolean }) {
   const t = at ? Date.parse(at) : null;
   const now = useNow(t != null && ticks(t));
-  if (closed) return <span className="text-[13px] font-semibold text-muted-foreground">Locked</span>;
+  if (closed) return <span className="text-detail font-semibold text-muted-foreground">Locked</span>;
   // At your own pace starting the episode locks it, never a clock (E3's Outlast: "Locks Fri 9:12 AM · in 7 days" on a call still open after).
-  if (t == null) return untilWatching ? <span data-sheet-locks className="text-[13px] text-muted-foreground">Until you start watching</span> : null;
+  if (t == null) return untilWatching ? <span data-sheet-locks className="text-detail text-muted-foreground">Until you start watching</span> : null;
   return (
-    <span data-sheet-locks className="text-[13px] tabular-nums text-muted-foreground">
+    <span data-sheet-locks className="text-detail tabular-nums text-muted-foreground">
       {byGame ? `Each locks at its kickoff · the last ${lockTime(t, now)}` : `Locks ${lockTime(t, now)} · ${calm(t, now)}`}
     </span>
   );
@@ -497,7 +497,7 @@ export function QuestionsBody({ target, d, onDone, place = "sheet", onPlayer, ti
           </span>
           <div className="mt-2 flex items-end gap-2.5">
             <b className="type-num text-[56px] leading-[.85]">{mineEarned}</b>
-            <span className="pb-1 text-[13px] text-plate-muted">
+            <span className="pb-1 text-detail text-plate-muted">
               {mineEarned === 1 ? "point" : "points"} · {rightOnes} of {settled.length} right{settled.length < closedOnes.length ? " so far" : ""}
             </span>
           </div>
@@ -522,11 +522,11 @@ export function QuestionsBody({ target, d, onDone, place = "sheet", onPlayer, ti
         <>
           {/* Bonus bets still unplaced once some are (the user, 2026-12-11: use them or lose them): said, never a second "due". */}
           {d.bank?.bonus && stakedNow(d, picked) > 0 && stakedNow(d, picked) < d.bank.bonus.each && (
-            <p data-bonus-leftover className="mt-5 text-[14px] leading-snug text-foreground">
+            <p data-bonus-leftover className="mt-5 text-body-small leading-snug text-foreground">
               {n0(d.bank.bonus.each - stakedNow(d, picked))} bonus bets not placed yet: they&rsquo;re gone when {d.episode ? epOf(d, d.episode) : "this"} locks.
             </p>
           )}
-          <p data-sheet-count className="mt-4 text-[13px] leading-snug text-muted-foreground">
+          <p data-sheet-count className="mt-4 text-detail leading-snug text-muted-foreground">
             {d.bank?.bonus ? (
               // A betting pool's words (the review of 2026-12-12: "answered", "answers" and "questions" for bets).
               `${answered ? `${answered} on the couch ${answered === 1 ? "has" : "have"} bet` : "Nobody on the couch has bet yet"} · nobody sees a bet until it locks.`
@@ -572,11 +572,11 @@ function Question({ q, d, cast, value, onValue, others, onPlayer, titled = false
       <div className={titled ? "sr-only" : "flex items-baseline justify-between gap-3"}>
         <b className="text-[17px] leading-snug">{q.ask}</b>
         {/* Round e3b: a ticket is a way to bet, never a bet owed. */}
-        {q.answer === "ticket" && q.status === "open" && <span data-optional className="flex-none text-[13px] text-muted-foreground">Optional{q.bonusBets && q.ticket?.pays.length ? ` · wins ${q.ticket.pays.length > 1 ? "up to " : ""}${Math.max(...q.ticket.pays)}×` : ""}</span>}
+        {q.answer === "ticket" && q.status === "open" && <span data-optional className="flex-none text-detail text-muted-foreground">Optional{q.bonusBets && q.ticket?.pays.length ? ` · wins ${q.ticket.pays.length > 1 ? "up to " : ""}${Math.max(...q.ticket.pays)}×` : ""}</span>}
         {/* What a right bet wins, times its stake, said once (the review of 2026-12-12: "pays ×3" beside "wins twice" beside "+100" read
             as three figures; a bonus bet's stake isn't won back, so the figure a person can check is the win: 50 wins 100). */}
         {q.bonusBets && q.answer !== "ticket" && q.wager !== null && q.odds !== "pool" && (
-          <span data-pays className="flex-none text-[14px] text-muted-foreground">
+          <span data-pays className="flex-none text-body-small text-muted-foreground">
             {q.split && idsOf((value as { answer?: unknown } | null)?.answer).length > 1 ? (
               <>
                 {/* What the whole split stake wins when either pick is right (the user, 2026-12-12: "each" read as confusing): 40 wins 30. */}
@@ -589,9 +589,9 @@ function Question({ q, d, cast, value, onValue, others, onPlayer, titled = false
             )}
           </span>
         )}
-        {(q.points || (q.wager === null && q.answer !== "ticket")) && <span className="type-num flex-none text-[15px] text-muted-foreground">+{q.points}</span>}
+        {(q.points || (q.wager === null && q.answer !== "ticket")) && <span className="type-num flex-none text-row text-muted-foreground">+{q.points}</span>}
       </div>
-      <small className={`block text-muted-foreground ${titled ? "text-[14.5px] leading-snug" : "mt-0.5 text-[13px]"}`}>
+      <small className={`block text-muted-foreground ${titled ? "text-[14.5px] leading-snug" : "mt-0.5 text-detail"}`}>
         {worth(q)}
         {q.status === "open" && (q.answer === "person" || q.answer === "group") && (q.pick ?? 1) > 1 ? ` · ${idsOf(value).length} of ${q.pick} named` : ""}
       </small>
@@ -662,7 +662,7 @@ function HowItWent({ q, d, cast }: { q: QuestionView; d: GameQuestions; cast: Ma
           ))}
         </div>
       )}
-      <p data-question-answer className="mt-2 text-[15px] font-semibold">
+      <p data-question-answer className="mt-2 text-row font-semibold">
         {verdictWords(q, d, cast)}
       </p>
       <p data-question-mine={me ? (me.right === null ? "waiting" : me.right ? "right" : "wrong") : "none"} className="mt-1 flex items-center gap-1.5 text-sm text-muted-foreground">
@@ -712,10 +712,10 @@ export function SheetRow({ target, move: m, icon }: { target: SheetTarget; move:
     >
       {icon && <IconBox icon={ListChecks} />}
       <span className="min-w-0 flex-1">
-        <b className="block text-[15px] font-semibold">{title}</b>
-        <small className="mt-0.5 block text-[13px] text-muted-foreground">{line}</small>
+        <b className="block text-row font-semibold">{title}</b>
+        <small className="mt-0.5 block text-detail text-muted-foreground">{line}</small>
       </span>
-      {state && <span className="text-[13px] font-semibold text-muted-foreground">{state}</span>}
+      {state && <span className="text-detail font-semibold text-muted-foreground">{state}</span>}
       <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
     </button>
   );
@@ -742,10 +742,10 @@ export function SheetResultRow({ target, heading }: { target: SheetTarget & { ep
       className="nd-press flex min-h-[60px] w-full items-center gap-3 border-t border-border py-2 text-left"
     >
       <span className="min-w-0 flex-1">
-        <b className="block text-[15px] font-semibold">
+        <b className="block text-row font-semibold">
           {mine.length ? (known.length ? `${epOf(d, d.episode!)}: your sheet, ${pts(earned)}` : `Your sheet for ${epOf(d, d.episode!)}`) : `${epOf(d, d.episode!)}: the couch's sheets`}
         </b>
-        <small className="mt-0.5 block text-[13px] text-muted-foreground">{settling ? "Still settling · see the couch's answers" : "See the couch's answers"}</small>
+        <small className="mt-0.5 block text-detail text-muted-foreground">{settling ? "Still settling · see the couch's answers" : "See the couch's answers"}</small>
       </span>
       <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
     </button>

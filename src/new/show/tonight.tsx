@@ -122,14 +122,14 @@ function DropPlate({ show }: { show: ShowData }) {
   return (
     <section className="mt-[18px] px-4">
       <div data-drop-plate className="flex flex-col gap-1 rounded-[4px] bg-plate p-3.5 text-plate-foreground shadow-plate">
-        <span className="type-caption self-start bg-plate-foreground py-1 pl-[7px] pr-3.5 text-[11px] tracking-[0.06em] text-plate [clip-path:polygon(0_0,100%_0,calc(100%_-_8px)_100%,0_100%)]">
+        <span className="type-caption self-start bg-plate-foreground py-1 pl-[7px] pr-3.5 text-badge tracking-[0.06em] text-plate [clip-path:polygon(0_0,100%_0,calc(100%_-_8px)_100%,0_100%)]">
           {n ? `All ${n} episodes at once` : "Every episode at once"}
         </span>
         <b className="type-caption mt-1 text-[30px] leading-none">Drops {airTime(at)}</b>
         <span data-drop-countdown className="type-num text-[34px] leading-none">
           {calm(at, now)}
         </span>
-        <small className="text-[13px] leading-snug text-plate-muted">{line.filter(Boolean).join(" · ")}</small>
+        <small className="text-detail leading-snug text-plate-muted">{line.filter(Boolean).join(" · ")}</small>
       </div>
     </section>
   );
@@ -179,7 +179,7 @@ function Following({ show }: { show: ShowData }) {
   }
   if (!show.watchingPrivately) return null;
   return (
-    <p data-private-line className="mx-4 mt-3 flex items-center gap-1.5 text-[13px] text-muted-foreground">
+    <p data-private-line className="mx-4 mt-3 flex items-center gap-1.5 text-detail text-muted-foreground">
       <EyeOff className="size-4 flex-none" aria-hidden />
       Watching privately: the couch doesn&rsquo;t see this on your list
     </p>
@@ -200,12 +200,12 @@ function StageBar({ episode, stage, airAt, finalAt, words }: { episode: number; 
   const at = steps.findIndex((s) => s[0] === stage);
   return (
     <div data-stage-bar={stage} className="mt-3 rounded-[4px] p-3.5 outline-1 -outline-offset-1 outline-border">
-      <span className="type-caption block text-[13px] tracking-[0.04em] text-muted-foreground">{epName({ ...words, ep: words.episode }, episode, "tag")} results</span>
+      <span className="type-caption block text-detail tracking-[0.04em] text-muted-foreground">{epName({ ...words, ep: words.episode }, episode, "tag")} results</span>
       <div className="mt-2.5 grid grid-cols-3 gap-2">
         {steps.map(([k, title, line], i) => (
           <div key={k} aria-current={i === at ? "step" : undefined}>
             <i className={`block h-1 rounded-[2px] ${i < at ? "bg-foreground/70" : i === at ? "bg-foreground" : "bg-secondary"}`} />
-            <b className={`mt-2 block text-[15px] ${i <= at ? "" : "text-muted-foreground"}`}>{title}</b>
+            <b className={`mt-2 block text-row ${i <= at ? "" : "text-muted-foreground"}`}>{title}</b>
             <small className="block text-xs leading-snug text-muted-foreground">{line}</small>
           </div>
         ))}
@@ -263,7 +263,7 @@ function AfterEpisode({ show }: { show: ShowData }) {
           </span>
           <span className="flex flex-1 flex-col justify-center gap-[3px] py-[7px] pl-5 pr-2.5">
             <span className="text-[17px] font-bold">Final results are in</span>
-            <span className="text-[13px] text-plate-muted">{epName({ ...show.words, ep: show.words.episode }, n, "tag")} · every point counted</span>
+            <span className="text-detail text-plate-muted">{epName({ ...show.words, ep: show.words.episode }, n, "tag")} · every point counted</span>
           </span>
           <span className="grid place-items-center px-3">
             <ChevronRight className="size-5" aria-hidden />
@@ -293,10 +293,10 @@ function FillItIn({ seasonId, show }: { seasonId: string; show: ShowData }) {
     <section className="mt-[26px] px-4">
       <button type="button" data-fill-it={n} onClick={() => setOpen(true)} className="nd-press flex min-h-[64px] w-full items-center gap-3 rounded-[4px] bg-card p-3.5 text-left outline-1 -outline-offset-1 outline-input">
         <span className="min-w-0 flex-1">
-          <b className="block text-[16px]">Full scores need one paste</b>
-          <small className="block text-[13px] text-muted-foreground">{epName({ ...show.words, ep: show.words.episode }, n, "tag")} · anyone on the couch can do it · about 2 minutes</small>
+          <b className="block text-body">Full scores need one paste</b>
+          <small className="block text-detail text-muted-foreground">{epName({ ...show.words, ep: show.words.episode }, n, "tag")} · anyone on the couch can do it · about 2 minutes</small>
         </span>
-        <span className="text-[15px] font-bold">Fill it in</span>
+        <span className="text-row font-bold">Fill it in</span>
       </button>
       <AskAiSheet
         open={open}
@@ -344,7 +344,7 @@ function LastTime({ seasonId, show, open }: { seasonId: string; show: ShowData; 
             </span>
             <span className="flex flex-1 flex-col justify-center py-2 pl-5 pr-1">
               <b className="type-caption text-[19px]">{c.name}</b>
-              <small className="block text-[13px] text-plate-muted">{[c.method, c.place ? `finished ${ordinal(c.place)}` : null].filter(Boolean).join(" · ")}</small>
+              <small className="block text-detail text-plate-muted">{[c.method, c.place ? `finished ${ordinal(c.place)}` : null].filter(Boolean).join(" · ")}</small>
             </span>
             <ChevronRight className="mr-3 size-4 flex-none self-center text-plate-muted" aria-hidden />
           </button>
@@ -363,7 +363,7 @@ function LastTime({ seasonId, show, open }: { seasonId: string; show: ShowData; 
         )}
         {/* No write-up: the way to get one, where it would stand. */}
         {e && !e.summary && !show.readOnly && show.header.show.kind !== "sport" && <NoRecap n={n} />}
-        {show.ready && show.header.show.kind !== "sport" && e && e.out?.length === 0 && <p className="text-[15px] text-muted-foreground">Nobody left in {epName(show.words, n, "short")}.</p>}
+        {show.ready && show.header.show.kind !== "sport" && e && e.out?.length === 0 && <p className="text-row text-muted-foreground">Nobody left in {epName(show.words, n, "short")}.</p>}
         {/* The stat of the week: picked from this episode, so it's part of what happened (stats.tsx; the rest of Stats stays below). */}
         <StatOfTheWeek seasonId={seasonId} show={show} />
         {/* The couch's GIFs for it, your slot first (react.tsx: the same strip ends each recap). */}
@@ -476,7 +476,7 @@ function WriteUp({ text, headline, label, word }: { text: string; headline: stri
   };
   const id = `writeup-${label.replace(/\W+/g, "-")}`;
   const closed = !!cut && !open;
-  const type = "text-[15px] leading-relaxed";
+  const type = "text-row leading-relaxed";
   return (
     <div
       data-last-writeup={open ? "open" : cut ? "cut" : cut === null ? "whole" : "measuring"}
@@ -484,7 +484,7 @@ function WriteUp({ text, headline, label, word }: { text: string; headline: stri
       onClick={closed ? tapText : undefined}
       className={`rounded-[4px] bg-secondary p-3.5 pt-3 ${closed ? "nd-press cursor-pointer" : ""}`}
     >
-      <span className="type-caption inline-block bg-foreground py-[3px] pl-1.5 pr-3 text-[11px] tracking-[0.06em] text-background [clip-path:polygon(0_0,100%_0,calc(100%_-_7px)_100%,0_100%)]">
+      <span className="type-caption inline-block bg-foreground py-[3px] pl-1.5 pr-3 text-badge tracking-[0.06em] text-background [clip-path:polygon(0_0,100%_0,calc(100%_-_7px)_100%,0_100%)]">
         In this {word}
       </span>
       {headline && <b className="type-caption mt-1.5 line-clamp-2 text-[18px] leading-tight [text-wrap:pretty]">{keepCounts(headline)}</b>}
@@ -602,8 +602,8 @@ function NextEpisode({ seasonId, show, sit }: { seasonId: string; show: ShowData
           <button type="button" data-next-watch onClick={() => openWatch(up.number)} className="nd-press flex min-h-[60px] w-full items-center gap-3 border-t border-border py-2 text-left first:border-t-0">
             <Tv className="size-5 flex-none text-muted-foreground" aria-hidden />
             <span className="min-w-0 flex-1">
-              <b className="block text-[15px] font-semibold">Watch along</b>
-              <small className="block text-[13px] text-muted-foreground">
+              <b className="block text-row font-semibold">Watch along</b>
+              <small className="block text-detail text-muted-foreground">
                 {show.header.show.kind === "sport" ? "Opens at kickoff · the plays, your games and the couch’s room" : "Opens at airtime · a clock beside your TV, the couch’s reactions in step"}
               </small>
             </span>
@@ -615,8 +615,8 @@ function NextEpisode({ seasonId, show, sit }: { seasonId: string; show: ShowData
           <button type="button" data-next-together onClick={() => openPlan({ kind: "new", seasonId, couchId: couchId!, episode: up.number })} className="nd-press flex min-h-[60px] w-full items-center gap-3 border-t border-border py-2 text-left">
             <Users className="size-5 flex-none text-muted-foreground" aria-hidden />
             <span className="min-w-0 flex-1">
-              <b className="block text-[15px] font-semibold">Watch it together</b>
-              <small className="block text-[13px] text-muted-foreground">{show.ownPace || show.streaming ? "Pick a time, start at the same moment, anyone can pause" : "Ask the couch for the live airing, or pick a time"}</small>
+              <b className="block text-row font-semibold">Watch it together</b>
+              <small className="block text-detail text-muted-foreground">{show.ownPace || show.streaming ? "Pick a time, start at the same moment, anyone can pause" : "Ask the couch for the live airing, or pick a time"}</small>
             </span>
             <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
           </button>
@@ -649,10 +649,10 @@ function PredictionRow({ title, line }: { title: string; line: string }) {
   return (
     <button type="button" onClick={() => openMoves("predict")} className="nd-press flex min-h-[60px] w-full items-center gap-3 border-t border-border py-2 text-left">
       <span className="min-w-0 flex-1">
-        <b className="block text-[15px] font-semibold">{title}</b>
-        <small className="mt-0.5 block text-[13px] text-muted-foreground">{line}</small>
+        <b className="block text-row font-semibold">{title}</b>
+        <small className="mt-0.5 block text-detail text-muted-foreground">{line}</small>
       </span>
-      <span className="text-[13px] font-semibold text-muted-foreground">Open</span>
+      <span className="text-detail font-semibold text-muted-foreground">Open</span>
       <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
     </button>
   );

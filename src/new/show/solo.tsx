@@ -63,11 +63,11 @@ function SoloCard(props: { kicker: string; title: string; line: string; go: stri
         </span>
       )}
       <span className="min-w-0 flex-1">
-        <span className="type-caption block text-[11px] tracking-[0.06em] text-muted-foreground">{kicker}</span>
+        <span className="type-caption block text-badge tracking-[0.06em] text-muted-foreground">{kicker}</span>
         <b className="type-caption block text-[20px] leading-tight">{title}</b>
-        <small className="mt-0.5 block text-[13px] leading-snug text-muted-foreground">{line}</small>
+        <small className="mt-0.5 block text-detail leading-snug text-muted-foreground">{line}</small>
       </span>
-      <span className="flex h-10 flex-none items-center rounded-[3px] bg-card px-3.5 text-[15px] font-bold outline-1 -outline-offset-1 outline-input">{go}</span>
+      <span className="flex h-10 flex-none items-center rounded-[3px] bg-card px-3.5 text-row font-bold outline-1 -outline-offset-1 outline-input">{go}</span>
     </button>
   );
 }
@@ -103,7 +103,7 @@ export function SoloGames({ show }: { show: ShowData }) {
   if (!poolShown(p)) return null;
   return (
     <Block title="On your own" aside="No couch needed">
-      <p className="mb-3 text-[15px] leading-snug text-muted-foreground" data-solo-lede>
+      <p className="mb-3 text-row leading-snug text-muted-foreground" data-solo-lede>
         Play {name} against everyone on the app. Start a couch any time to play with friends instead.
       </p>
       <div>
@@ -180,16 +180,16 @@ function PoolOut({ show, info }: { show: ShowData; info: PoolInfo }) {
                   <I className="size-5" aria-hidden />
                 </span>
                 <span>
-                  <b className="block text-[15px] font-semibold">{title as string}</b>
-                  <small className="block text-[13px] leading-snug text-muted-foreground">{line as string}</small>
+                  <b className="block text-row font-semibold">{title as string}</b>
+                  <small className="block text-detail leading-snug text-muted-foreground">{line as string}</small>
                 </span>
               </li>
             );
           })}
         </ul>
-        {info.players > 0 && <p className="mt-4 text-[13px] text-muted-foreground">{info.players === 1 ? "1 person is" : `${info.players} people are`} playing.</p>}
+        {info.players > 0 && <p className="mt-4 text-detail text-muted-foreground">{info.players === 1 ? "1 person is" : `${info.players} people are`} playing.</p>}
         {behind && !info.blocked && (
-          <p className="mt-3 rounded-[3px] bg-card p-3 text-[13px] leading-snug text-muted-foreground" data-pool-behind>
+          <p className="mt-3 rounded-[3px] bg-card p-3 text-detail leading-snug text-muted-foreground" data-pool-behind>
             You&apos;re on Episode {show.seenThrough}. The pool picks for the next episode to air, so its picks show who&apos;s still in.
           </p>
         )}
@@ -238,10 +238,10 @@ function PoolIn({ info, game: g }: { info: PoolInfo; game: GameView }) {
       <section className="flex items-center gap-4 px-4 pt-5" data-pool-hero>
         <b className="type-num text-[72px] leading-none">{you?.week ?? 0}</b>
         <div className="min-w-0">
-          <span className="type-caption block text-[15px] tracking-[0.04em]">
+          <span className="type-caption block text-row tracking-[0.04em]">
             Your streak{you && scored(g) ? ` · ${standing(you.place, g.players)}` : ""}
           </span>
-          <p className="mt-1 text-[14px] leading-snug text-muted-foreground">
+          <p className="mt-1 text-body-small leading-snug text-muted-foreground">
             {g.revealFirst
               ? "Results are in that you haven't seen: reveal them, then make this week's pick."
               : pick?.open
@@ -257,10 +257,10 @@ function PoolIn({ info, game: g }: { info: PoolInfo; game: GameView }) {
         <section className="px-4 pt-5">
           <button type="button" onClick={() => setAsking(true)} data-pool-reveal className="nd-press flex min-h-[60px] w-full items-center gap-3 rounded-[4px] bg-card px-3 text-left">
             <span className="min-w-0 flex-1">
-              <b className="block text-[15px] font-semibold">Episode {g.revealFirst} is in</b>
-              <small className="block text-[13px] text-muted-foreground">Reveal it to make this week&apos;s pick and call.</small>
+              <b className="block text-row font-semibold">Episode {g.revealFirst} is in</b>
+              <small className="block text-detail text-muted-foreground">Reveal it to make this week&apos;s pick and call.</small>
             </span>
-            <span className="text-[15px] font-semibold text-chyron-line">Reveal</span>
+            <span className="text-row font-semibold text-chyron-line">Reveal</span>
           </button>
         </section>
       ) : (
@@ -269,7 +269,7 @@ function PoolIn({ info, game: g }: { info: PoolInfo; game: GameView }) {
             <Block title="Your pick" aside={pick.open ? "Closes at airtime" : "Closed"}>
               <Tiles g={g} ids={pick.open ? pick.available : pick.pick ? [pick.pick] : []} chosen={pick.pick} busy={busy} disabled={!pick.open} onTap={(id) => save("pick", id)} data="pick" />
               {pick.open && pick.blocked.length > 0 && (
-                <p className="mt-2 text-[13px] text-muted-foreground">
+                <p className="mt-2 text-detail text-muted-foreground">
                   Not this week: {pick.blocked.map((b) => first(faceIn(g, b.id)?.name ?? "")).join(", ")} (picked already).
                 </p>
               )}
@@ -292,24 +292,24 @@ function PoolIn({ info, game: g }: { info: PoolInfo; game: GameView }) {
               <div className={`flex min-h-14 items-center gap-2.5 border-t ${r.you ? "-mx-2 rounded-[2px] border-transparent bg-secondary px-2" : "border-border"}`} data-board-row={r.name}>
                 <span className="type-num w-[34px] flex-none text-[22px] text-muted-foreground">{r.rank}</span>
                 <Avatar id={r.userId ?? r.playerId} name={r.name} size={28} />
-                <span className="flex min-w-0 flex-1 items-center gap-1.5 text-[15px] font-semibold">
+                <span className="flex min-w-0 flex-1 items-center gap-1.5 text-row font-semibold">
                   <span className="truncate">{r.name}</span>
                   {r.you && <span className="type-caption rounded-[2px] bg-foreground px-1.5 py-0.5 text-[10px] tracking-[0.06em] text-background">You</span>}
                 </span>
-                {r.calls > 0 && <small className="flex-none text-[13px] text-muted-foreground">{r.calls} called</small>}
+                {r.calls > 0 && <small className="flex-none text-detail text-muted-foreground">{r.calls} called</small>}
                 <b className="type-num min-w-[34px] flex-none text-right text-[24px]">{r.total}</b>
               </div>
             </div>
           ))}
         </div>
-        <p className="pt-3 text-[13px] text-muted-foreground">
+        <p className="pt-3 text-detail text-muted-foreground">
           {g.players === 1 ? "1 person" : `${g.players} people`} · ranked by the longest streak, then right picks.{" "}
           {scored(g) ? `Through Episode ${g.through}.` : g.from === null ? "Picks count once it starts." : `Picks count from Episode ${g.from}.`}
         </p>
       </Block>
 
       <section className="px-4 pt-8">
-        <button type="button" onClick={() => setLeaving(true)} className="text-[15px] font-semibold text-muted-foreground" data-pool-leave>
+        <button type="button" onClick={() => setLeaving(true)} className="text-row font-semibold text-muted-foreground" data-pool-leave>
           Leave the pool
         </button>
       </section>
@@ -356,7 +356,7 @@ function Tiles(props: { g: GameView; ids: string[]; chosen: string | null; busy:
                 <Check className="size-3" strokeWidth={3} aria-hidden />
               </span>
             )}
-            <b className="type-caption mt-1 block truncate text-[14px]">{first(c?.name ?? "")}</b>
+            <b className="type-caption mt-1 block truncate text-body-small">{first(c?.name ?? "")}</b>
           </button>
         );
       })}

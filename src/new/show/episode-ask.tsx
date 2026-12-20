@@ -109,8 +109,8 @@ function Has({ ask }: { ask: EpisodeAsk }) {
     <ul data-ask-has className="divide-y divide-border overflow-hidden rounded-[4px] bg-secondary">
       {rows.map(([what, line, is]) => (
         <li key={what} className="flex min-h-12 items-center justify-between gap-3 px-3.5">
-          <b className="text-[16px] font-semibold">{what}</b>
-          <span className={`flex items-center gap-1.5 text-[14px] ${is ? "text-foreground" : "text-muted-foreground"}`}>
+          <b className="text-body font-semibold">{what}</b>
+          <span className={`flex items-center gap-1.5 text-body-small ${is ? "text-foreground" : "text-muted-foreground"}`}>
             {is && <Check className="size-4" strokeWidth={3} aria-hidden />}
             {line}
           </span>
@@ -129,7 +129,7 @@ function Parts({ of, done }: { of: number; done: number }) {
           <i key={i} className={`h-1.5 flex-1 rounded-[2px] ${i < done ? "bg-foreground" : i === done ? "bg-foreground/40" : "bg-secondary"}`} />
         ))}
       </span>
-      <small className="mt-1.5 block text-[13px] text-muted-foreground">{done ? `${done} of ${of} in` : `A big cast: ${of} links, one at a time`}</small>
+      <small className="mt-1.5 block text-detail text-muted-foreground">{done ? `${done} of ${of} in` : `A big cast: ${of} links, one at a time`}</small>
     </div>
   );
 }
@@ -239,7 +239,7 @@ function EpisodeAskSheet({ show, seasonId, a, open, onClose, onCompare }: { show
   const only = gets && !gets.results ? "recap" : "results";
   const parts = ask?.parts ?? null;
   const alert = error && (
-    <p role="alert" className="mt-3 text-[14px] text-live">
+    <p role="alert" className="mt-3 text-body-small text-live">
       {error}
     </p>
   );
@@ -274,7 +274,7 @@ function EpisodeAskSheet({ show, seasonId, a, open, onClose, onCompare }: { show
       <div data-episode-ask={ask ? beat : "loading"} className="min-h-[300px] pb-2" aria-live="polite">
         {!ask ? (
           q.error ? (
-            <p className="text-[15px] text-muted-foreground">{(q.error as Error).message}</p>
+            <p className="text-row text-muted-foreground">{(q.error as Error).message}</p>
           ) : (
             <div aria-busy className="h-[200px] animate-pulse rounded-[4px] bg-secondary" />
           )
@@ -287,7 +287,7 @@ function EpisodeAskSheet({ show, seasonId, a, open, onClose, onCompare }: { show
         ) : beat === "landed" ? (
           <>
             {parts && <Parts of={parts.of} done={parts.in} />}
-            <p className="flex items-center gap-3 text-[16px]">
+            <p className="flex items-center gap-3 text-body">
               <span className="grid size-9 flex-none place-items-center rounded-full bg-good text-good-foreground">
                 <Check className="size-5" strokeWidth={3} aria-hidden />
               </span>
@@ -343,7 +343,7 @@ function EpisodeAskSheet({ show, seasonId, a, open, onClose, onCompare }: { show
         ) : beat === "bot" ? (
           <>
             <Has ask={ask} />
-            <p className="mt-5 flex items-center gap-2.5 text-[15px] text-muted-foreground">
+            <p className="mt-5 flex items-center gap-2.5 text-row text-muted-foreground">
               <i className="size-2.5 flex-none animate-pulse rounded-full bg-foreground/70 motion-reduce:animate-none" aria-hidden />
               {ask.bot.results === "waiting" ? "Waiting its turn, then about 3 minutes." : "Reading the web. About 3 minutes."} You can leave this page.
             </p>
@@ -356,7 +356,7 @@ function EpisodeAskSheet({ show, seasonId, a, open, onClose, onCompare }: { show
             {parts && <Parts of={parts.of} done={parts.in} />}
             {ask.out!.refused ? (
               <>
-                <p role="alert" className="text-[16px] leading-snug">
+                <p role="alert" className="text-body leading-snug">
                   {(REFUSED[ask.out!.refused] ?? REFUSED.part)(ep)}
                 </p>
                 {cut && (
@@ -373,7 +373,7 @@ function EpisodeAskSheet({ show, seasonId, a, open, onClose, onCompare }: { show
               <>
                 {!parts && <Beats at={1} />}
                 <ChatGptPicture layer="who" episode={ep} recap={only === "recap"} />
-                <p className="mt-5 flex min-h-11 items-center justify-center gap-2.5 text-[15px] text-muted-foreground">
+                <p className="mt-5 flex min-h-11 items-center justify-center gap-2.5 text-row text-muted-foreground">
                   <i className="size-2.5 animate-pulse rounded-full bg-foreground/70 motion-reduce:animate-none" aria-hidden />
                   Waiting for ChatGPT&rsquo;s answer
                 </p>
@@ -382,7 +382,7 @@ function EpisodeAskSheet({ show, seasonId, a, open, onClose, onCompare }: { show
                   href={chatLink("chatgpt", `${typeof window === "undefined" ? "" : window.location.origin}/b/${ask.out!.code}`)}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="nd-press mt-1 flex h-[52px] items-center justify-center gap-2 rounded-[3px] bg-card px-4 text-[15px] font-bold outline-1 -outline-offset-1 outline-input"
+                  className="nd-press mt-1 flex h-[52px] items-center justify-center gap-2 rounded-[3px] bg-card px-4 text-row font-bold outline-1 -outline-offset-1 outline-input"
                 >
                   Open ChatGPT again
                   <ExternalLink className="size-4" aria-hidden />
@@ -405,7 +405,7 @@ function EpisodeAskSheet({ show, seasonId, a, open, onClose, onCompare }: { show
           <>
             {parts && <Parts of={parts.of} done={parts.in} />}
             <Has ask={ask} />
-            <p className="mt-3 text-[14px] leading-snug text-muted-foreground">
+            <p className="mt-3 text-body-small leading-snug text-muted-foreground">
               {compares
                 ? "Nothing changes until you save."
                 : ask.gets.again || again
@@ -425,7 +425,7 @@ function EpisodeAskSheet({ show, seasonId, a, open, onClose, onCompare }: { show
               {busy === "link" ? "Getting it ready…" : ask.bot.can ? "Ask ChatGPT yourself" : "Open ChatGPT"}
               {busy !== "link" && <ExternalLink className="size-4" aria-hidden />}
             </Btn>
-            <p className="mt-2 text-center text-[13px] text-muted-foreground">ChatGPT is free and needs no account. If the question just sits there, tap its arrow to send.</p>
+            <p className="mt-2 text-center text-detail text-muted-foreground">ChatGPT is free and needs no account. If the question just sits there, tap its arrow to send.</p>
             {alert}
           </>
         )}

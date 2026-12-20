@@ -74,7 +74,7 @@ export function CoveredLine({ r, sc, pos, open, onOpen, ask, reveal }: {
       live = false;
     };
   }, [open, read, ask, r.id]);
-  const time = <span className="pt-0.5 text-[13px] tabular-nums text-muted-foreground">{runtimeText(r.at)}</span>;
+  const time = <span className="pt-0.5 text-detail tabular-nums text-muted-foreground">{runtimeText(r.at)}</span>;
   if (!open) {
     return (
       <li data-result={r.id} data-covered className="grid min-h-14 grid-cols-[46px_1fr] items-center gap-x-2.5 border-t border-border first:border-t-0">
@@ -100,12 +100,12 @@ export function CoveredLine({ r, sc, pos, open, onOpen, ask, reveal }: {
       <div data-covered-card tabIndex={-1} className="chat-in rounded-[6px] bg-card p-3 outline-[1.5px] -outline-offset-[1.5px] outline-chyron-line [--rise:4px] focus-visible:outline-foreground" role="group" aria-label="A covered result">
         <div className="grid grid-cols-[1fr_auto] items-center gap-3">
           <div className="min-w-0" aria-live="polite">
-            <b data-covered-part className="block text-[15px] font-bold">{failed ? "A result" : title}</b>
-            <p className="mt-0.5 text-[13px] leading-snug text-muted-foreground">
+            <b data-covered-part className="block text-row font-bold">{failed ? "A result" : title}</b>
+            <p className="mt-0.5 text-detail leading-snug text-muted-foreground">
               {failed ? "Couldn't say which part. Hold to see it anyway, or Not yet." : read ? `${question} ${markedBy(read)}` : "…"}
             </p>
             {early && read && (
-              <p data-heads-up className="mt-1.5 text-[13px] font-semibold leading-snug text-live">
+              <p data-heads-up className="mt-1.5 text-detail font-semibold leading-snug text-live">
                 Heads up: {title.replace(/'s result$/, "")} usually ends around {runtimeText(read.usual!)} in this show. You&apos;re at {runtimeText(pos)}.
               </p>
             )}
@@ -136,7 +136,7 @@ export function CoveredDivider({ at, onOpen }: { at: number; onOpen: () => void 
 /** Everything after a covered result, held behind one line until you've seen it: couch and Reddit, whoever timed it. */
 export function ChatHeld({ count }: { count: number }) {
   return (
-    <li data-chat-held={count} className="flex items-center gap-2.5 rounded-[6px] border border-border px-3 py-2.5 text-[13px] text-muted-foreground">
+    <li data-chat-held={count} className="flex items-center gap-2.5 rounded-[6px] border border-border px-3 py-2.5 text-detail text-muted-foreground">
       <EyeOff className="size-4 flex-none" aria-hidden />
       <span>
         <b className="text-foreground">{count ? `${count} ${count === 1 ? "message" : "messages"} after it ${count === 1 ? "is" : "are"} held` : "Anything after it is held"}</b> until you&apos;ve seen it.

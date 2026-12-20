@@ -117,7 +117,7 @@ function EpisodeGifSheet({ target, onOpenChange }: { target: GifTarget | null; o
             <span className="type-caption tag-cut mb-3 inline-block bg-chyron py-1 pl-2 pr-5 text-xs tracking-[0.06em] text-chyron-foreground">You watched Episode {n}</span>
           )}
           {v.data.people.length > 0 && !mine && (
-            <p className="mb-2.5 text-[13px] text-muted-foreground">
+            <p className="mb-2.5 text-detail text-muted-foreground">
               {v.data.people.length} on the couch already did · yours, then theirs
             </p>
           )}
@@ -134,7 +134,7 @@ function EpisodeGifSheet({ target, onOpenChange }: { target: GifTarget | null; o
         <div data-gif-react="posted">
           <GifTile gif={mine!} you wide />
           <div className="flex items-center justify-between">
-            <span className="text-[13px] text-muted-foreground">Posted · change it any time</span>
+            <span className="text-detail text-muted-foreground">Posted · change it any time</span>
             <button type="button" data-gif-again onClick={() => setAgain(true)} className="min-h-11 px-1 text-sm font-semibold text-chyron-line">
               Pick another
             </button>
@@ -154,9 +154,9 @@ function CouchGifs({ people, of }: { people: { userId: string; name: string; gif
   return (
     <div data-couch-gifs className="mt-2">
       <div className="flex items-baseline justify-between">
-        <span className="type-caption text-[15px] tracking-[0.06em] text-muted-foreground">The couch so far</span>
+        <span className="type-caption text-row tracking-[0.06em] text-muted-foreground">The couch so far</span>
         {of > 1 && (
-          <span className="text-[13px] text-muted-foreground">
+          <span className="text-detail text-muted-foreground">
             {people.length + 1} of {of}
           </span>
         )}
@@ -184,7 +184,7 @@ export function GifTile({ gif, name, you, wide }: { gif: Gif; name?: string; you
         {/* eslint-disable-next-line @next/next/no-img-element -- KLIPY's own picture */}
         <img src={gif.url} alt={`${you ? "Your" : `${name}'s`} GIF${gif.title ? `: ${gif.title}` : ""}`} className="absolute inset-0 size-full object-cover" loading="lazy" />
       </div>
-      <span className={`type-caption flex h-6 flex-none items-center truncate px-2 text-[14px] leading-none ${you ? "bg-foreground text-background" : "bg-plate text-plate-foreground"}`}>
+      <span className={`type-caption flex h-6 flex-none items-center truncate px-2 text-body-small leading-none ${you ? "bg-foreground text-background" : "bg-plate text-plate-foreground"}`}>
         <span className="truncate">{you ? "You" : name}</span>
       </span>
     </div>
@@ -221,10 +221,10 @@ export function EpisodeGifStrip({ target, ep, cols = 3 }: { target: GifTarget; e
       >
         <Plus className="size-5 flex-none" aria-hidden />
         <span className="min-w-0 flex-1">
-          <b className="block text-[16px]">
+          <b className="block text-body">
             Add your GIF for {target.name ?? `${ep} ${target.episode}`}
           </b>
-          <small className="block text-[14px] text-muted-foreground">{target.solo ? "How was it? Any GIF you like" : "Nobody on the couch has yet"}</small>
+          <small className="block text-body-small text-muted-foreground">{target.solo ? "How was it? Any GIF you like" : "Nobody on the couch has yet"}</small>
         </span>
       </button>
     );
@@ -243,7 +243,7 @@ export function EpisodeGifStrip({ target, ep, cols = 3 }: { target: GifTarget; e
             className="nd-press flex h-full min-h-[72px] flex-col items-center justify-center gap-0.5 rounded-[4px] border-2 border-dashed border-edge text-center"
           >
             <Plus className="size-5" aria-hidden />
-            <b className="text-[14px] leading-tight">Your GIF</b>
+            <b className="text-body-small leading-tight">Your GIF</b>
           </button>
         )}
         {shown.map((p) => (
@@ -252,7 +252,7 @@ export function EpisodeGifStrip({ target, ep, cols = 3 }: { target: GifTarget; e
           </button>
         ))}
       </div>
-      <p className="mt-2 text-[13px] text-muted-foreground">
+      <p className="mt-2 text-detail text-muted-foreground">
         {target.solo
           ? d.mine
             ? "Your reaction, just for you"
@@ -276,8 +276,8 @@ export function GifRow({ target, line }: { target: GifTarget; line: EpisodeGifLi
     >
       {!line?.urls.length && <span className="type-num grid size-11 flex-none place-items-center rounded-[4px] bg-chyron text-[17px] text-chyron-foreground">GIF</span>}
       <span className="min-w-0 flex-1">
-        <b className="block text-[15px] font-semibold">{line?.mine ? `Your GIF for ${target.name ?? `Episode ${target.episode}`}` : `React to ${target.name ?? `Episode ${target.episode}`}`}</b>
-        <small className="mt-0.5 block text-[13px] text-muted-foreground">
+        <b className="block text-row font-semibold">{line?.mine ? `Your GIF for ${target.name ?? `Episode ${target.episode}`}` : `React to ${target.name ?? `Episode ${target.episode}`}`}</b>
+        <small className="mt-0.5 block text-detail text-muted-foreground">
           {line?.mine
             ? target.solo
               ? "Just for you"
@@ -298,7 +298,7 @@ export function GifRow({ target, line }: { target: GifTarget; line: EpisodeGifLi
           </span>
         )}
       </span>
-      <span className="text-[13px] font-semibold text-muted-foreground">{line?.mine ? "See all" : "React"}</span>
+      <span className="text-detail font-semibold text-muted-foreground">{line?.mine ? "See all" : "React"}</span>
       <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
     </button>
   );
@@ -306,7 +306,7 @@ export function GifRow({ target, line }: { target: GifTarget; line: EpisodeGifLi
 
 /** An episode's GIFs on Episodes: a few stacked (yours first), or React where the row opens React with a GIF. */
 export function GifStack({ line, react }: { line: EpisodeGifLine | undefined; react?: boolean }) {
-  if (!line?.n) return react ? <span className="flex-none text-[15px] font-semibold text-muted-foreground">React</span> : null;
+  if (!line?.n) return react ? <span className="flex-none text-row font-semibold text-muted-foreground">React</span> : null;
   return (
     <span data-gif-stack={line.n} className="flex flex-none items-center gap-1.5">
       <span className="flex pl-3" aria-hidden>
@@ -315,7 +315,7 @@ export function GifStack({ line, react }: { line: EpisodeGifLine | undefined; re
           <img key={u} src={u} alt="" className="-ml-3 size-7 rounded-[4px] border-2 border-background object-cover" loading="lazy" />
         ))}
       </span>
-      <small className="min-w-4 text-right text-[13px] font-semibold text-muted-foreground">
+      <small className="min-w-4 text-right text-detail font-semibold text-muted-foreground">
         {line.mine ? line.n : react ? <span className="text-chyron-line">React</span> : line.n}
       </small>
     </span>
@@ -350,7 +350,7 @@ export function GifsBeat({ target }: { target: GifTarget }) {
         : "Nobody on the couch has yet. Be the first";
   return (
     <div data-gifs-beat={d ? d.people.length : "loading"}>
-      <span className="type-caption mb-3 block text-[15px] tracking-[0.06em] text-muted-foreground">
+      <span className="type-caption mb-3 block text-row tracking-[0.06em] text-muted-foreground">
         {target.label} · Episode {target.episode}
       </span>
       <h2 className="type-caption text-[52px] leading-[.92]">{target.solo ? "Your reaction" : "The couch reacts"}</h2>
@@ -363,7 +363,7 @@ export function GifsBeat({ target }: { target: GifTarget }) {
           ) : (
             <div data-gif-yours-empty className="col-span-2 flex aspect-[3/1] flex-col items-center justify-center gap-1 rounded-[4px] border-2 border-dashed border-input">
               <b className="text-[17px]">Yours goes here</b>
-              <small className="text-[13px] text-muted-foreground">How was it? Any GIF you like</small>
+              <small className="text-detail text-muted-foreground">How was it? Any GIF you like</small>
             </div>
           )}
           {shown.map((p) => (
@@ -371,7 +371,7 @@ export function GifsBeat({ target }: { target: GifTarget }) {
           ))}
         </div>
       )}
-      <p className="mt-2.5 text-[14px] text-muted-foreground">{line ? `${line} · tap anywhere to go on` : "Tap anywhere to go on"}</p>
+      <p className="mt-2.5 text-body-small text-muted-foreground">{line ? `${line} · tap anywhere to go on` : "Tap anywhere to go on"}</p>
     </div>
   );
 }

@@ -87,12 +87,12 @@ function ReadOnlyGames({ show }: { show: ShowData }) {
   if (!show.play) return <div aria-busy className="mx-4 mt-4 h-72 animate-pulse rounded-[4px] bg-card" />;
   // The game open read-only, by its id: were the server to answer as yourself (it was deleted meanwhile, say), not yours.
   const g = show.play.find((x) => x.leagueId === ro.leagueId);
-  if (!g) return <p className="px-4 pt-6 text-[15px] text-muted-foreground">{ro.name} can&apos;t be read right now.</p>;
+  if (!g) return <p className="px-4 pt-6 text-row text-muted-foreground">{ro.name} can&apos;t be read right now.</p>;
   const seats = `${g.players} ${g.players === 1 ? "player" : "players"}${ro.runBy?.length ? ` · run by ${ro.runBy.join(", ")}` : ""}`;
   return (
     <>
       <Standings play={[g]} words={show.words} aired={show.latestAired} scope={null} onPlayer={people.openPerson} onRules={setRules} readOnly />
-      <p data-read-only-foot className="px-4 pt-4 text-[13px] text-muted-foreground">
+      <p data-read-only-foot className="px-4 pt-4 text-detail text-muted-foreground">
         {g.through ? `Through ${epName(show.words, g.through, "long")}, where you are.` : "Nothing counted yet, as far as you've watched."} {seats}.
       </p>
       {people.sheets}
@@ -292,12 +292,12 @@ function LongRow({ show, g, name, move, draft }: { show: ShowData; g: GameView; 
               ))}
               {faces.map((f) => {
                 const c = faceIn(g, f.id);
-                return <Face key={f.id} src={c?.photo ?? null} name={c?.name} className={`size-[22px] rounded-[3px] text-[11px] ${f.out ? "opacity-50 grayscale" : ""}`} />;
+                return <Face key={f.id} src={c?.photo ?? null} name={c?.name} className={`size-[22px] rounded-[3px] text-badge ${f.out ? "opacity-50 grayscale" : ""}`} />;
               })}
               {more > 0 && <small className="type-num ml-0.5 text-[12px] text-muted-foreground">+{more}</small>}
             </span>
           )}
-          <small className={`min-w-0 truncate text-[13px] ${due ? "font-semibold text-foreground" : "text-muted-foreground"}`}>{words}</small>
+          <small className={`min-w-0 truncate text-detail ${due ? "font-semibold text-foreground" : "text-muted-foreground"}`}>{words}</small>
         </>
       }
       right={
@@ -413,7 +413,7 @@ function RowExtras({ g, r }: { g: GameView; r: TableRow }) {
       </>
     );
   }
-  if (g.gameType === "active-roster") return r.week != null ? <span className="text-[13px] text-muted-foreground">{r.week >= 0 ? `+${r.week}` : `−${Math.abs(r.week)}`}</span> : null;
+  if (g.gameType === "active-roster") return r.week != null ? <span className="text-detail text-muted-foreground">{r.week >= 0 ? `+${r.week}` : `−${Math.abs(r.week)}`}</span> : null;
   return (
     <>
       {r.team.map((id) => {
@@ -485,7 +485,7 @@ function Standings({
               ) : (
                 <h2 className="type-caption text-[26px]">{ownName(g)}</h2>
               )}
-              <small className="mt-1 block text-[13px] text-muted-foreground">
+              <small className="mt-1 block text-detail text-muted-foreground">
                 {spanOf(g, words, aired) && (
                   <b data-span={g.leagueId} className="font-semibold text-foreground">
                     {spanOf(g, words, aired)}
@@ -496,7 +496,7 @@ function Standings({
               </small>
               {g.archived && <Archived g={g} scope={scope} />}
             </div>
-            <button type="button" onClick={() => onRules(g)} className="px-1 py-2 text-[15px] font-semibold">
+            <button type="button" onClick={() => onRules(g)} className="px-1 py-2 text-row font-semibold">
               Rules
             </button>
           </div>
@@ -515,7 +515,7 @@ function Standings({
         </section>
       ))}
       {!readOnly && (
-        <p className="px-4 pt-4 text-[13px] text-muted-foreground">
+        <p className="px-4 pt-4 text-detail text-muted-foreground">
           {/* A talk show's games have nothing to reveal: they move as you watch and the couch says what happened (Noticed). */}
           {play.every((g) => g.gameType === "weekly-calls" || g.gameType === "weekly-bingo")
             ? through
@@ -555,11 +555,11 @@ function YourMoveCard({ g, m }: { g: GameView; m: YourMove }) {
         </span>
       )}
       <span className="min-w-0 flex-1">
-        <b className="block text-[15px] font-bold leading-tight">{m.title}</b>
-        <small className="mt-[3px] block text-[13px] leading-snug text-muted-foreground">{m.line}</small>
+        <b className="block text-row font-bold leading-tight">{m.title}</b>
+        <small className="mt-[3px] block text-detail leading-snug text-muted-foreground">{m.line}</small>
       </span>
       <span
-        className={`grid h-10 flex-none place-items-center whitespace-nowrap rounded-[3px] px-3.5 text-[15px] font-extrabold ${
+        className={`grid h-10 flex-none place-items-center whitespace-nowrap rounded-[3px] px-3.5 text-row font-extrabold ${
           m.due ? "bg-chyron text-chyron-foreground" : "bg-background text-foreground outline-[1.5px] -outline-offset-[1.5px] outline-input"
         }`}
       >
@@ -581,7 +581,7 @@ const COLUMNS: Record<string, [string, string]> = { pickem: ["Last picks", "Stre
 
 function Columns({ left, mid, end }: { left?: ReactNode; mid?: ReactNode; end: ReactNode }) {
   return (
-    <div className="flex items-end gap-2.5 pb-1.5 text-[11px] font-semibold uppercase leading-tight tracking-[0.06em] text-muted-foreground">
+    <div className="flex items-end gap-2.5 pb-1.5 text-badge font-semibold uppercase leading-tight tracking-[0.06em] text-muted-foreground">
       <span className="min-w-0 flex-1 truncate">{left}</span>
       {mid && <span className="flex-none text-right">{mid}</span>}
       <span className="min-w-[34px] flex-none text-right">{end}</span>
@@ -602,7 +602,7 @@ function PlayerRow({ g, r, rank, extras, total, below, onClick }: { g: GameView;
       <span className={`flex items-center gap-2.5 ${below ? "" : "min-h-14"}`}>
         <span className="type-num w-[30px] flex-none text-[22px] text-muted-foreground">{rank ?? r.rank}</span>
         <Avatar id={r.userId ?? r.playerId} name={r.name} size={28} />
-        <span className="flex min-w-0 items-center gap-1.5 text-[15px] font-semibold">
+        <span className="flex min-w-0 items-center gap-1.5 text-row font-semibold">
           <span className="truncate">{r.name}</span>
           {r.you && <span className="type-caption rounded-[2px] bg-foreground px-1.5 py-0.5 text-[10px] tracking-[0.06em] text-background">You</span>}
           {r.bot && <span className="type-caption rounded-[2px] bg-secondary px-1.5 py-0.5 text-[10px] tracking-[0.06em] text-muted-foreground">Computer</span>}
@@ -661,14 +661,14 @@ function RulesSheet({ game, play, onGame, waivers }: { game: GameView | null; pl
     <Sheet open={!!game} onOpenChange={(o) => !o && onGame(null)} title={shown?.gameName ?? ""} subtitle={shown ? (shown.gameName === shown.name ? lineOf(shown) : shown.name) : undefined}>
       {shown && (
         <div className="mt-3 pb-2">
-          <ol className="flex list-decimal flex-col gap-2.5 pl-5 text-[15px] leading-normal marker:font-bold marker:text-muted-foreground">
+          <ol className="flex list-decimal flex-col gap-2.5 pl-5 text-row leading-normal marker:font-bold marker:text-muted-foreground">
             {shown.rules.map((r) => (
               <li key={r}>{r}</li>
             ))}
           </ol>
           {wv && (
             <div className="mt-5">
-              <p className="type-caption mb-2 text-[15px] tracking-[0.04em]">Waivers here</p>
+              <p className="type-caption mb-2 text-row tracking-[0.04em]">Waivers here</p>
               <WaiversHowBody how={wv.how} />
             </div>
           )}
@@ -716,10 +716,10 @@ export function PlayIt({ show }: { show: ShowData }) {
   const name = (h?.show.name ?? "This show").replace(/\s*\([^)]*\)\s*$/, "").replace(/^The /, "");
   const label = `${name}${h?.seasonNumber ? ` ${h.seasonNumber}` : ""}`;
   const watchers = (show.people ?? []).filter((p) => p.watching).length;
-  const button = "nd-press mt-3 flex h-[52px] items-center justify-center rounded-[3px] bg-plate-foreground px-4 text-[15px] font-bold text-plate";
+  const button = "nd-press mt-3 flex h-[52px] items-center justify-center rounded-[3px] bg-plate-foreground px-4 text-row font-bold text-plate";
   return (
     <div data-play-it={show.ready ? "play" : "make"} className="mx-4 mt-[26px] rounded-[4px] bg-plate p-4 text-plate-foreground shadow-plate">
-      <span className="type-caption inline-block bg-plate-foreground py-1 pl-[7px] pr-3.5 text-[11px] tracking-[0.06em] text-plate [clip-path:polygon(0_0,100%_0,calc(100%_-_8px)_100%,0_100%)]">
+      <span className="type-caption inline-block bg-plate-foreground py-1 pl-[7px] pr-3.5 text-badge tracking-[0.06em] text-plate [clip-path:polygon(0_0,100%_0,calc(100%_-_8px)_100%,0_100%)]">
         {show.ready ? "Play it" : "Not a game yet"}
       </span>
       <h3 className="type-caption mt-2 text-[28px]">{show.ready ? `${label} with your couch` : `Make ${label} a game`}</h3>
@@ -766,7 +766,7 @@ function StartRow({ show }: { show: ShowData }) {
           <Plus className="size-6 flex-none" aria-hidden />
           <span>
             <b className="block text-base">Start a game · at your own pace</b>
-            <small className="block text-[13px] leading-snug text-muted-foreground">Pick before each episode, reveal after. Anyone on the couch joins from wherever they are.</small>
+            <small className="block text-detail leading-snug text-muted-foreground">Pick before each episode, reveal after. Anyone on the couch joins from wherever they are.</small>
           </span>
         </button>
         {next && (
@@ -779,7 +779,7 @@ function StartRow({ show }: { show: ShowData }) {
             <RotateCcw className="size-6 flex-none" aria-hidden />
             <span>
               <b className="block text-base">Run it back · {next.label}</b>
-              <small className="block text-[13px] leading-snug text-muted-foreground">{finished ? ownName(finished) : "The same game"} again, from its first episode. The couch hears about it.</small>
+              <small className="block text-detail leading-snug text-muted-foreground">{finished ? ownName(finished) : "The same game"} again, from its first episode. The couch hears about it.</small>
             </span>
           </button>
         )}
@@ -799,8 +799,8 @@ function StartRow({ show }: { show: ShowData }) {
           <Plus className="size-5" aria-hidden />
         </span>
         <span className="min-w-0 flex-1">
-          <b className="block text-[15px] font-bold">Start a longer game</b>
-          <small className="mt-0.5 block truncate text-[13px] text-muted-foreground">{`For the season or a run of ${show.words.episode.toLowerCase()}s`}</small>
+          <b className="block text-row font-bold">Start a longer game</b>
+          <small className="mt-0.5 block truncate text-detail text-muted-foreground">{`For the season or a run of ${show.words.episode.toLowerCase()}s`}</small>
         </span>
       </button>
     </section>
@@ -811,8 +811,8 @@ function StartRow({ show }: { show: ShowData }) {
 function Archived({ g, scope: show }: { g: GameView; scope: Scope }) {
   const refresh = useAfterReveal();
   return (
-    <span data-archived={g.leagueId} className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-muted-foreground">
-      <span className="type-caption inline-flex items-center gap-1 rounded-[2px] bg-secondary px-1.5 py-0.5 text-[11px] tracking-[0.06em]">
+    <span data-archived={g.leagueId} className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-detail text-muted-foreground">
+      <span className="type-caption inline-flex items-center gap-1 rounded-[2px] bg-secondary px-1.5 py-0.5 text-badge tracking-[0.06em]">
         <Archive className="size-3" aria-hidden />
         Archived
       </span>

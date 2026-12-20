@@ -147,7 +147,7 @@ export function ScoreTyped({
         </ul>
       ) : (
         <div data-read="none" className="mb-2.5 flex min-h-[52px] items-center gap-3 px-1">
-          <span className="min-w-0 flex-1 text-[14px] text-muted-foreground">Nothing to score in that</span>
+          <span className="min-w-0 flex-1 text-body-small text-muted-foreground">Nothing to score in that</span>
           <button
             type="button"
             data-read-chat
@@ -156,7 +156,7 @@ export function ScoreTyped({
               onText("");
               onClose();
             }}
-            className="nd-press relative h-8 flex-none rounded-[2px] px-2.5 text-[14px] font-bold outline-1 -outline-offset-1 outline-edge after:absolute after:-inset-1.5"
+            className="nd-press relative h-8 flex-none rounded-[2px] px-2.5 text-body-small font-bold outline-1 -outline-offset-1 outline-edge after:absolute after:-inset-1.5"
           >
             Say it in the chat
           </button>
@@ -184,9 +184,9 @@ export function ScoreTyped({
             autoCorrect="off"
             autoCapitalize="off"
             spellCheck={false}
-            className="h-full min-w-0 flex-1 bg-transparent text-[16px] outline-none placeholder:text-muted-foreground"
+            className="h-full min-w-0 flex-1 bg-transparent text-body outline-none placeholder:text-muted-foreground"
           />
-          <span data-score-at className="type-num flex-none text-[15px] text-muted-foreground" aria-label={`Saves at ${runtimeText(at)}`}>
+          <span data-score-at className="type-num flex-none text-row text-muted-foreground" aria-label={`Saves at ${runtimeText(at)}`}>
             {runtimeText(at)}
           </span>
         </span>
@@ -258,7 +258,7 @@ function ReadCard({ r, sc, at, saving, index, lead, vote, stages, results, onSco
   const what = choice ? choice.label : r.kind === "pick" || r.kind === "who" ? (shared ? `${capital(shared.head)}: which?` : "Which was it?") : r.kind === "note" ? capital(r.words) : "";
   const line = r.kind === "note" ? "No game scores this" : r.kind === "who" && !who ? (choice ? "Who? Tap their face" : "") : names;
   const key = (k: string) => `${index}:${k}`;
-  const btn = "nd-press relative h-11 flex-none rounded-[3px] px-3.5 text-[15px] font-extrabold after:absolute after:-inset-1 disabled:opacity-50";
+  const btn = "nd-press relative h-11 flex-none rounded-[3px] px-3.5 text-row font-extrabold after:absolute after:-inset-1 disabled:opacity-50";
   const yellow = "bg-chyron text-chyron-foreground";
   // A Who?'s faces stay once one's picked (tap another to change), with Back to the moments when there were several.
   const faces = choice && r.kind === "who" ? (entryOf(sc, choice.entry) ? whoCan(sc, entryOf(sc, choice.entry)!.who, results).names : sc.cast.map((c) => c.name)) : [];
@@ -280,7 +280,7 @@ function ReadCard({ r, sc, at, saving, index, lead, vote, stages, results, onSco
           <b data-read-what className="type-head block truncate">
             {what}
           </b>
-          <small className="mt-0.5 block truncate text-[13px] text-muted-foreground">
+          <small className="mt-0.5 block truncate text-detail text-muted-foreground">
             {line}
             {line ? " · " : ""}
             <span className="type-num">{runtimeText(at)}</span>
@@ -337,7 +337,7 @@ function ReadCard({ r, sc, at, saving, index, lead, vote, stages, results, onSco
       )}
       {covered && (
         <div data-read-covered className="held-hatch mx-2 mb-2 flex min-h-[56px] items-center gap-3 rounded-[3px] pl-3 pr-1.5">
-          <b className="min-w-0 flex-1 truncate text-[15px] font-extrabold">{covered.by}</b>
+          <b className="min-w-0 flex-1 truncate text-row font-extrabold">{covered.by}</b>
           <HoldToSee
             label={`Hold to see who won ${stage?.name ?? "it"}`}
             disabled={lifting}
@@ -367,7 +367,7 @@ function ReadCard({ r, sc, at, saving, index, lead, vote, stages, results, onSco
               attr={{ "data-read-fix": "" }}
             />
           ) : (
-            <p data-read-yours className="flex min-h-[52px] items-center px-1 text-[13px] text-muted-foreground">
+            <p data-read-yours className="flex min-h-[52px] items-center px-1 text-detail text-muted-foreground">
               {whose} · {runtimeText(af.latest.at)}
             </p>
           )}

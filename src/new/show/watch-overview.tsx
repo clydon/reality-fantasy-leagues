@@ -101,7 +101,7 @@ export function Tag({ id, name, on = false, square = false }: { id: string; name
   const { color } = gameMark(id, name);
   const word = chipWord(name);
   // A long word a step smaller, so six games' words fit whole at 390 (never a cut word: "BLINDSI…" read as nothing).
-  const size = word.length > 8 ? "text-[9.5px]" : word.length > 6 ? "text-[10px]" : "text-[11px]";
+  const size = word.length > 8 ? "text-[9.5px]" : word.length > 6 ? "text-[10px]" : "text-badge";
   return (
     <span aria-hidden className="flex min-w-0 max-w-full items-center justify-center gap-1 px-0.5">
       {square && <i className="size-[7px] flex-none rounded-[1px]" style={{ background: color }} />}
@@ -157,13 +157,13 @@ export function GameChips({ games, calls, chosen, onChoose, fresh, waiting }: { 
     const foot = unseen.has(g.leagueId) && !on ? <i aria-hidden data-wa-unseen className="absolute right-1 top-1 size-1.5 rounded-full bg-good" /> : null;
     const roll = ch ? "motion-safe:animate-[count-roll_.2s_cubic-bezier(.16,1,.3,1)_both]" : "";
     const numeral = form.word ? (
-      <b key={ch?.key ?? "at-rest"} className={`type-caption whitespace-nowrap leading-none ${roll} ${form.tone === "good" ? "text-good" : form.tone === "muted" ? "text-muted-foreground" : ""} text-[15px]`}>
+      <b key={ch?.key ?? "at-rest"} className={`type-caption whitespace-nowrap leading-none ${roll} ${form.tone === "good" ? "text-good" : form.tone === "muted" ? "text-muted-foreground" : ""} text-row`}>
         {form.word}
       </b>
     ) : (
       <b key={ch?.key ?? "at-rest"} className={`flex items-baseline gap-0.5 leading-none ${roll}`}>
         <span className={`type-num ${me ? "" : "text-muted-foreground"} ${wide ? "text-[22px]" : "text-[20px]"}`}>{form.num}</span>
-        {form.unit && <small className="text-[11px] font-bold text-muted-foreground">{form.unit}</small>}
+        {form.unit && <small className="text-badge font-bold text-muted-foreground">{form.unit}</small>}
       </b>
     );
     if (wide)
@@ -180,7 +180,7 @@ export function GameChips({ games, calls, chosen, onChoose, fresh, waiting }: { 
           className={`nd-press relative flex h-12 min-w-0 flex-1 items-center gap-2.5 px-3 text-left ${calls && on ? "chosen" : ""}`}
         >
           <i aria-hidden className="size-[9px] flex-none rounded-[1px]" style={{ background: gameMark(g.leagueId, g.name).color }} />
-          <b className="min-w-0 flex-1 truncate text-[15px] font-semibold">{g.name}</b>
+          <b className="min-w-0 flex-1 truncate text-row font-semibold">{g.name}</b>
           <span className="flex flex-none items-baseline gap-1">{numeral}</span>
           {rise}
           {foot}
@@ -332,7 +332,7 @@ export function YoursRow({ game, calls, sc, n, onFace, onDoor, onAnswer }: { gam
           return (
             <button key={c.id} type="button" data-wa-call={c.id} onClick={() => onAnswer(c.id)} aria-label={`Your call: ${c.yours}`} className={`nd-press flex h-11 flex-none items-center gap-1.5 pr-1 text-left ${tone === "wrong" ? "opacity-55" : ""}`}>
               {group ? (
-                <span aria-hidden className="type-caption grid size-7 place-items-center rounded-[3px] text-[11px] text-chyron-foreground" style={{ background: group.color ?? "var(--secondary)" }}>
+                <span aria-hidden className="type-caption grid size-7 place-items-center rounded-[3px] text-badge text-chyron-foreground" style={{ background: group.color ?? "var(--secondary)" }}>
                   {group.name.slice(0, 2).toUpperCase()}
                 </span>
               ) : null}
@@ -344,7 +344,7 @@ export function YoursRow({ game, calls, sc, n, onFace, onDoor, onAnswer }: { gam
           );
         }),
     ];
-    if (!people.length) people = [<span key="none" className="flex h-11 items-center text-[13px] text-muted-foreground">{calls.length ? "None of yours yet" : "No calls yet"}</span>];
+    if (!people.length) people = [<span key="none" className="flex h-11 items-center text-detail text-muted-foreground">{calls.length ? "None of yours yet" : "No calls yet"}</span>];
   } else if (game) {
     const me = game.rows.find((r) => r.you) ?? null;
     const pic = game.picture;
@@ -362,7 +362,7 @@ export function YoursRow({ game, calls, sc, n, onFace, onDoor, onAnswer }: { gam
           key={f.name}
           name={f.name}
           sc={sc}
-          second={<b className={`type-num text-[13px] font-normal ${f.points ? "" : "text-muted-foreground"}`}>{f.points > 0 ? `+${num(f.points)}` : num(f.points)}</b>}
+          second={<b className={`type-num text-detail font-normal ${f.points ? "" : "text-muted-foreground"}`}>{f.points > 0 ? `+${num(f.points)}` : num(f.points)}</b>}
           onOpen={() => onFace(f.name)}
           label={`${f.name}, your starter, ${num(f.points)} points tonight. Opens their page.`}
         />
@@ -378,7 +378,7 @@ export function YoursRow({ game, calls, sc, n, onFace, onDoor, onAnswer }: { gam
                 name={f.name}
                 sc={sc}
                 tone="gone"
-                second={<b className="type-num text-[13px] font-normal text-muted-foreground">{f.points > 0 ? `+${num(f.points)}` : num(f.points)}</b>}
+                second={<b className="type-num text-detail font-normal text-muted-foreground">{f.points > 0 ? `+${num(f.points)}` : num(f.points)}</b>}
                 onOpen={() => onFace(f.name)}
                 label={`${f.name}, on your bench, ${num(f.points)} points tonight. Opens their page.`}
               />
@@ -440,13 +440,13 @@ export function YoursRow({ game, calls, sc, n, onFace, onDoor, onAnswer }: { gam
               name={mine.castaway}
               sc={sc}
               tone={mine.out ? "out" : "rest"}
-              second={mine.out ? <b className="text-[12px] font-bold text-live">Out</b> : <b className="text-[11px] font-bold uppercase tracking-[0.04em]">Your pick</b>}
+              second={mine.out ? <b className="text-[12px] font-bold text-live">Out</b> : <b className="text-badge font-bold uppercase tracking-[0.04em]">Your pick</b>}
               onOpen={() => onFace(mine.castaway!)}
               label={`${mine.castaway}, your pick${mine.out ? ", out tonight" : ""}. Opens their page.`}
             />,
           ]
         : [
-            <span key="none" className="flex h-11 items-center text-[13px] text-muted-foreground">
+            <span key="none" className="flex h-11 items-center text-detail text-muted-foreground">
               No pick this episode
             </span>,
           ];
@@ -508,7 +508,7 @@ export function MomentCard({ r, sc, when, moved, onTap }: { r: LiveSeen; sc: Sco
           <span aria-hidden className="held-hatch size-9 rounded-[4px]" />
           <span className="min-w-0">
             <span className="type-num block text-[12px] text-muted-foreground">{when}</span>
-            <b className="block truncate text-[15px] font-semibold text-muted-foreground">A result · covered</b>
+            <b className="block truncate text-row font-semibold text-muted-foreground">A result · covered</b>
           </span>
           {onTap && <ChevronRight className="size-4 text-muted-foreground" aria-hidden />}
         </button>
@@ -534,7 +534,7 @@ export function MomentCard({ r, sc, when, moved, onTap }: { r: LiveSeen; sc: Sco
             <span className="type-num text-[12px] font-normal normal-case tracking-normal">{when}</span>
             {(out || s.stage) && <span className={`truncate ${out ? "text-live" : ""}`}>{out ? "Out" : s.stage}</span>}
           </span>
-          <b className="block truncate text-[15px] font-semibold">{s.line}</b>
+          <b className="block truncate text-row font-semibold">{s.line}</b>
           <span className="flex items-center gap-2 text-[12.5px] text-muted-foreground">
             <span className="min-w-0 flex-1 truncate">Scored by {s.by}</span>
             {moved.map((m) => (

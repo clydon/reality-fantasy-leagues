@@ -369,10 +369,10 @@ function PlayerStrip({ show, tab, night }: { show: ShowData; tab?: string; night
       >
         <StripTag s={s} />
         <span className="flex min-w-0 flex-1 flex-col justify-center gap-[3px] py-2 pl-5 pr-1">
-          <b data-strip-title className="text-[16px] font-bold leading-tight">
+          <b data-strip-title className="text-body font-bold leading-tight">
             {s.title}
           </b>
-          {s.line && <small className={`text-[14px] leading-tight ${due ? "text-plate-muted" : "text-muted-foreground"}`}>{s.line}</small>}
+          {s.line && <small className={`text-body-small leading-tight ${due ? "text-plate-muted" : "text-muted-foreground"}`}>{s.line}</small>}
           {faces && <NightFaces groups={faces} plate={due} locks={s.tone !== "locked"} />}
         </span>
         <span className="grid flex-none place-items-center px-2.5">
@@ -388,7 +388,7 @@ function StripTag({ s }: { s: StripState }) {
   const due = s.tone === "due";
   return (
     <span
-      className={`nd-settle-tag type-caption -mr-[13px] flex flex-none items-center gap-1.5 whitespace-nowrap py-0 pl-[11px] pr-[22px] text-[15px] tracking-[0.04em] [clip-path:polygon(0_0,100%_0,calc(100%_-_13px)_100%,0_100%)] ${
+      className={`nd-settle-tag type-caption -mr-[13px] flex flex-none items-center gap-1.5 whitespace-nowrap py-0 pl-[11px] pr-[22px] text-row tracking-[0.04em] [clip-path:polygon(0_0,100%_0,calc(100%_-_13px)_100%,0_100%)] ${
         due ? "bg-chyron text-chyron-foreground" : "bg-secondary text-foreground"
       }`}
     >
@@ -420,7 +420,7 @@ function NightGroupTiles({ g, plate, max = Infinity, locks = true }: { g: NightG
         <i className="size-2 rounded-full" style={{ background: dotColour(g, plate) }} />
       </span>
       {faces.map((f) => (
-        <Face key={f.id} src={f.photo} name={f.name} className={`${TILE} text-[13px] ${g.locked ? "opacity-70 grayscale" : ""}`} />
+        <Face key={f.id} src={f.photo} name={f.name} className={`${TILE} text-detail ${g.locked ? "opacity-70 grayscale" : ""}`} />
       ))}
       {Array.from({ length: gaps }, (_, i) => (
         <span
@@ -454,7 +454,7 @@ function NightFaces({ groups, plate, locks = true }: { groups: NightGroup[]; pla
       {shown.map(({ g, max }) => (
         <NightGroupTiles key={g.key} g={g} plate={plate} max={max} locks={locks} />
       ))}
-      {more > 0 && <span className={`type-num flex-none text-[14px] font-bold ${plate ? "text-plate-muted" : "text-muted-foreground"}`}>+{more}</span>}
+      {more > 0 && <span className={`type-num flex-none text-body-small font-bold ${plate ? "text-plate-muted" : "text-muted-foreground"}`}>+{more}</span>}
     </span>
   );
 }
@@ -494,7 +494,7 @@ function NightRow({ g, plate, onGo }: { g: NightGroup; plate: boolean; onGo: (g:
   return (
     <button type="button" data-plate-row={g.kind} onClick={() => onGo(g)} className={`nd-press block min-h-[60px] w-full border-t px-3 py-2 text-left ${plate ? "border-plate-foreground/10" : "border-border"}`}>
       <span className="flex items-baseline gap-2">
-        <span className={`type-caption min-w-0 flex-1 truncate text-[13px] tracking-[0.05em] ${muted}`}>{g.name}</span>
+        <span className={`type-caption min-w-0 flex-1 truncate text-detail tracking-[0.05em] ${muted}`}>{g.name}</span>
         {/* Where you stand going in (the Start card's plate: the user's pick, 2026-11-28, "Before you watch + places"). */}
         {g.stat && (
           <span data-plate-stat className="flex flex-none items-baseline gap-1">
@@ -505,10 +505,10 @@ function NightRow({ g, plate, onGo }: { g: NightGroup; plate: boolean; onGo: (g:
       </span>
       <span className="mt-1 flex items-center gap-2.5">
         <NightGroupTiles g={g} plate={plate} max={4} />
-        {big && <span className={`type-num -ml-1 flex-none text-[14px] font-bold ${muted}`}>+{g.faces.length + g.open - 4}</span>}
+        {big && <span className={`type-num -ml-1 flex-none text-body-small font-bold ${muted}`}>+{g.faces.length + g.open - 4}</span>}
         {/* Never cut: a long line of names takes a second line (the alert strip's rule: grow, don't truncate). */}
-        <span className="min-w-0 flex-1 text-pretty text-[15px] font-semibold leading-snug">{words}</span>
-        <span className={`flex flex-none items-center gap-0.5 text-[14px] font-bold ${g.locked || g.kind === "none" ? muted : ""}`}>
+        <span className="min-w-0 flex-1 text-pretty text-row font-semibold leading-snug">{words}</span>
+        <span className={`flex flex-none items-center gap-0.5 text-body-small font-bold ${g.locked || g.kind === "none" ? muted : ""}`}>
           {verbOf(g)}
           <ChevronRight className="size-4" aria-hidden />
         </span>
@@ -556,7 +556,7 @@ export function NightPlate({ s, settled, seasonId, lockable = true }: { s: Strip
           <StripTag s={s} />
           <span className="flex min-w-0 flex-1 flex-col justify-center gap-1 py-2 pl-5 pr-2">
             <b className="type-head">Before you watch</b>
-            <small className={`text-[13px] leading-tight ${muted}`}>{unset.length ? `${unset.length} to set` : groups.length && groups.every((g) => g.locked) ? "Locked" : "All set"}</small>
+            <small className={`text-detail leading-tight ${muted}`}>{unset.length ? `${unset.length} to set` : groups.length && groups.every((g) => g.locked) ? "Locked" : "All set"}</small>
           </span>
           {/* "I made my picks, I'm about to watch" (the user): the honour system as one deliberate tap, where the moves are. */}
           {/* Before airtime there's no window to lock yet (the server's lock needs the episode aired). */}
@@ -566,7 +566,7 @@ export function NightPlate({ s, settled, seasonId, lockable = true }: { s: Strip
               type="button"
               data-lock-in={n}
               onClick={() => (unset.length ? setAsk(true) : lockIn())}
-              className={`nd-press flex h-11 items-center gap-1.5 rounded-[4px] px-3 text-[15px] font-bold outline-[1.5px] -outline-offset-[1.5px] ${
+              className={`nd-press flex h-11 items-center gap-1.5 rounded-[4px] px-3 text-row font-bold outline-[1.5px] -outline-offset-[1.5px] ${
                 due ? "text-plate-foreground outline-plate-foreground/50" : "text-foreground outline-foreground/60"
               }`}
             >
@@ -582,16 +582,16 @@ export function NightPlate({ s, settled, seasonId, lockable = true }: { s: Strip
         {folds && !more && (
           // The rest, folded: a face a game (an empty place where one's missing), what they need, and the way to open them here.
           <button type="button" data-night-fold={rest.length} aria-expanded={false} onClick={() => setMore(true)} className={`nd-press block min-h-[60px] w-full border-t px-3 py-2 text-left ${line}`}>
-            <span className={`type-caption block truncate text-[13px] tracking-[0.05em] ${muted}`}>{restGames} more {restGames === 1 ? "game" : "games"}</span>
+            <span className={`type-caption block truncate text-detail tracking-[0.05em] ${muted}`}>{restGames} more {restGames === 1 ? "game" : "games"}</span>
             <span className="mt-1 flex items-center gap-2.5">
               <span className="flex flex-none items-center gap-2">
                 {restTiles.map((g) => (
                   <NightGroupTiles key={g.key} g={g} plate={due} max={1} locks={false} />
                 ))}
-                {rest.length > restTiles.length && <span className={`type-num text-[14px] font-bold ${muted}`}>+{rest.length - restTiles.length}</span>}
+                {rest.length > restTiles.length && <span className={`type-num text-body-small font-bold ${muted}`}>+{rest.length - restTiles.length}</span>}
               </span>
-              <span className="min-w-0 flex-1 text-[15px] font-semibold leading-snug">{restUnset ? `${restUnset} to set` : "All set"}</span>
-              <span className="flex flex-none items-center gap-0.5 text-[14px] font-bold">
+              <span className="min-w-0 flex-1 text-row font-semibold leading-snug">{restUnset ? `${restUnset} to set` : "All set"}</span>
+              <span className="flex flex-none items-center gap-0.5 text-body-small font-bold">
                 Show
                 <ChevronDown className="size-4" aria-hidden />
               </span>
@@ -603,7 +603,7 @@ export function NightPlate({ s, settled, seasonId, lockable = true }: { s: Strip
             {rest.map((g) => (
               <NightRow key={g.key} g={g} plate={due} onGo={go} />
             ))}
-            <button type="button" data-night-fold-less onClick={() => setMore(false)} className={`nd-press flex min-h-11 w-full items-center gap-1 border-t px-3 text-[14px] font-semibold ${line} ${muted}`}>
+            <button type="button" data-night-fold-less onClick={() => setMore(false)} className={`nd-press flex min-h-11 w-full items-center gap-1 border-t px-3 text-body-small font-semibold ${line} ${muted}`}>
               Show less
               <ChevronDown className="size-4 rotate-180" aria-hidden />
             </button>
@@ -612,10 +612,10 @@ export function NightPlate({ s, settled, seasonId, lockable = true }: { s: Strip
       </div>
       <Sheet open={ask} onOpenChange={setAsk} title={`Lock in ${s.tag}?`} subtitle={`${unset.length} not set yet`}>
         <div data-lock-in-ask={n} className="flex flex-col gap-3 pb-1">
-          <p className="text-[15px] leading-snug">Your moves lock as they are, in every game. Still not set:</p>
+          <p className="text-row leading-snug">Your moves lock as they are, in every game. Still not set:</p>
           <ul className="flex flex-col gap-1.5">
             {unset.map((g) => (
-              <li key={g.key} className="flex items-center gap-2 text-[15px] font-semibold">
+              <li key={g.key} className="flex items-center gap-2 text-row font-semibold">
                 <i className="size-2 flex-none rounded-full" style={{ background: g.colour }} aria-hidden />
                 {unsetWords(g)}
               </li>
@@ -643,7 +643,7 @@ export function WatchLockSheet({ show, n, open, onOpenChange, onStart, onChange 
   return (
     <Sheet open={open} onOpenChange={onOpenChange} title={`Start watching ${epName(show.words, n, "short")}?`} subtitle="Watching along locks your moves for it">
       <div data-watch-lock={n} className="flex flex-col gap-3 pb-1">
-        <p className="text-[15px] leading-snug">Your {epName({ ...show.words, ep: show.words.episode }, n, "short")} moves lock in as you start, in every game:</p>
+        <p className="text-row leading-snug">Your {epName({ ...show.words, ep: show.words.episode }, n, "short")} moves lock in as you start, in every game:</p>
         <NightFaces groups={groups} plate={false} />
         <Btn tone="must" wide className="mt-1" data-watch-lock-start onClick={onStart}>
           Start watching

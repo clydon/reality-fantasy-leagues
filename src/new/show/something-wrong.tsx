@@ -47,11 +47,11 @@ export function EpisodeCorrections({ results }: { results: EpisodeResults | unde
       <button type="button" data-corrections-toggle aria-expanded={open} onClick={() => setOpen(!open)} className="nd-press flex min-h-12 w-full items-center gap-3 border-y border-border py-2 text-left">
         <RotateCcw className="size-5 flex-none text-good" aria-hidden />
         <span className="min-w-0 flex-1">
-          <b className="block text-[15px]">
+          <b className="block text-row">
             {n} {n === 1 ? "correction" : "corrections"} to this episode
           </b>
           {rulings > 0 && (
-            <small className="block text-[13px] text-muted-foreground">
+            <small className="block text-detail text-muted-foreground">
               {rulings} {rulings === 1 ? "house ruling" : "house rulings"}
             </small>
           )}
@@ -63,14 +63,14 @@ export function EpisodeCorrections({ results }: { results: EpisodeResults | unde
         <div data-corrections-body className="flex flex-col gap-2.5 pt-3">
           {results!.corrections.map((c) => (
             <div key={c.decisionId} data-corrected={c.decisionId} className="flex gap-3 rounded-[4px] bg-card p-3.5 outline-1 -outline-offset-1 outline-border">
-              <span className="type-caption h-fit flex-none bg-good px-2 py-0.5 text-[11px] text-background">Corrected</span>
+              <span className="type-caption h-fit flex-none bg-good px-2 py-0.5 text-badge text-background">Corrected</span>
               <div className="min-w-0 flex-1">
-                <b className="block text-[15px] leading-snug">{correctionWhat(c)}</b>
-                <small className="mt-0.5 block text-[13px] leading-snug text-muted-foreground">
+                <b className="block text-row leading-snug">{correctionWhat(c)}</b>
+                <small className="mt-0.5 block text-detail leading-snug text-muted-foreground">
                   The shared results changed it for everyone.{yours(c).length ? ` ${yours(c).join(". ")}.` : ""}
                 </small>
                 {c.ruling && (
-                  <p data-house-ruling className="mt-2 flex gap-2 text-[13px] leading-snug">
+                  <p data-house-ruling className="mt-2 flex gap-2 text-detail leading-snug">
                     <KeyRound className="mt-0.5 size-4 flex-none" aria-hidden />
                     <span>
                       <b>House ruling{c.ruling.by ? ` (${c.ruling.by})` : ""}</b> {rulingLine(c)}
@@ -104,7 +104,7 @@ export function SomethingWrong({ seasonId, couchId, episode }: { seasonId: strin
         type="button"
         data-something-wrong
         onClick={() => setOpen(true)}
-        className="nd-press flex min-h-12 w-full items-center justify-center gap-2 rounded-[3px] border border-dashed border-border text-[14px] font-semibold text-muted-foreground"
+        className="nd-press flex min-h-12 w-full items-center justify-center gap-2 rounded-[3px] border border-dashed border-border text-body-small font-semibold text-muted-foreground"
       >
         <CircleQuestionMark className="size-[18px]" aria-hidden />
         Something wrong in this episode?
@@ -177,8 +177,8 @@ export function DisputeSheet({ seasonId, couchId, episode, who: start = null, mi
                 <button key={p.name} type="button" data-dispute-who={p.name} onClick={() => setWho(p.name)} className="nd-press flex flex-col overflow-hidden rounded-[3px] bg-plate text-left text-plate-foreground">
                   <Face src={p.photo} name={p.name} className="aspect-square w-full text-2xl" />
                   <span className="px-1.5 py-1">
-                    <b className="type-caption block truncate text-[13px]">{first(p.name)}</b>
-                    <small className="block text-[11px] text-plate-muted">
+                    <b className="type-caption block truncate text-detail">{first(p.name)}</b>
+                    <small className="block text-badge text-plate-muted">
                       {p.results.length} {p.results.length === 1 ? "result" : "results"}
                     </small>
                   </span>
@@ -191,8 +191,8 @@ export function DisputeSheet({ seasonId, couchId, episode, who: start = null, mi
                 <CircleQuestionMark className="size-5" aria-hidden />
               </span>
               <span className="min-w-0 flex-1">
-                <b className="block text-[15px]">Something else</b>
-                <small className="block text-[13px] text-muted-foreground">Missing from the results, or not about one person</small>
+                <b className="block text-row">Something else</b>
+                <small className="block text-detail text-muted-foreground">Missing from the results, or not about one person</small>
               </span>
               <ChevronRight className="size-5 text-muted-foreground" aria-hidden />
             </button>
@@ -209,8 +209,8 @@ export function DisputeSheet({ seasonId, couchId, episode, who: start = null, mi
                 className="nd-press flex min-h-[60px] items-center gap-3 border-t border-border py-2 text-left first:border-t-0 disabled:opacity-70"
               >
                 <span className="min-w-0 flex-1">
-                  <b className="block text-[15px]">{r.label}</b>
-                  <small className="block text-[13px] text-muted-foreground">
+                  <b className="block text-row">{r.label}</b>
+                  <small className="block text-detail text-muted-foreground">
                     {r.line}
                     {r.yours ? " · you flagged this" : r.flags ? ` · ${r.flags} flagged` : ""}
                   </small>
@@ -223,8 +223,8 @@ export function DisputeSheet({ seasonId, couchId, episode, who: start = null, mi
                 <Plus className="size-5" aria-hidden />
               </span>
               <span className="min-w-0 flex-1">
-                <b className="block text-[15px]">Something&apos;s missing</b>
-                <small className="block text-[13px] text-muted-foreground">It happened, but it isn&apos;t here</small>
+                <b className="block text-row">Something&apos;s missing</b>
+                <small className="block text-detail text-muted-foreground">It happened, but it isn&apos;t here</small>
               </span>
               <ChevronRight className="size-5 text-muted-foreground" aria-hidden />
             </button>
@@ -241,7 +241,7 @@ export function DisputeSheet({ seasonId, couchId, episode, who: start = null, mi
               </div>
             )}
             <label className="flex flex-col gap-1.5">
-              <span className="type-caption text-[13px] text-muted-foreground">{missing ? "What happened?" : "Anything to add? Optional"}</span>
+              <span className="type-caption text-detail text-muted-foreground">{missing ? "What happened?" : "Anything to add? Optional"}</span>
               <textarea
                 data-dispute-note
                 value={note}
@@ -253,7 +253,7 @@ export function DisputeSheet({ seasonId, couchId, episode, who: start = null, mi
               />
             </label>
             <label className="flex flex-col gap-1.5">
-              <span className="type-caption text-[13px] text-muted-foreground">A link that shows it · optional</span>
+              <span className="type-caption text-detail text-muted-foreground">A link that shows it · optional</span>
               <input
                 data-dispute-link
                 type="url"
@@ -272,7 +272,7 @@ export function DisputeSheet({ seasonId, couchId, episode, who: start = null, mi
             <Btn data-dispute-send tone="must" wide disabled={busy || (missing ? !note.trim() : !reason)} onClick={send}>
               Send
             </Btn>
-            <p className="text-center text-[13px] text-muted-foreground">Your scores don&apos;t change until it&apos;s settled.</p>
+            <p className="text-center text-detail text-muted-foreground">Your scores don&apos;t change until it&apos;s settled.</p>
           </div>
         )}
       </div>

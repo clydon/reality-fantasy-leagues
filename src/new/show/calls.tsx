@@ -102,7 +102,7 @@ function CallSheet({ target, onOpenChange }: { target: CallTarget | null; onOpen
         <OpenCalls key={JSON.stringify(d.mine)} target={target} d={d} onDone={() => onOpenChange(false)} />
       ) : d.status === "behind" ? (
         <div data-call-sheet={d.episode} data-call-status="behind" className="pb-2">
-          <p className="mt-2 text-[15px] leading-snug">Episode {d.episode}&apos;s calls say who&apos;s still in, so they wait until you&apos;ve seen Episode {d.catchUp}.</p>
+          <p className="mt-2 text-row leading-snug">Episode {d.episode}&apos;s calls say who&apos;s still in, so they wait until you&apos;ve seen Episode {d.catchUp}.</p>
           <Btn wide className="mt-4" onClick={() => onOpenChange(false)}>
             OK
           </Btn>
@@ -111,7 +111,7 @@ function CallSheet({ target, onOpenChange }: { target: CallTarget | null; onOpen
         <HowItWent target={target} d={d} />
       ) : (
         <div data-call-sheet={d.episode} data-call-status="closed" className="pb-2">
-          <p className="mt-2 text-[15px] leading-snug">
+          <p className="mt-2 text-row leading-snug">
             {Object.keys(d.mine).length
               ? `Episode ${d.episode} has aired. Your calls are in: see how they did once you've seen it.`
               : `Calls for Episode ${d.episode} closed when it started.`}
@@ -153,7 +153,7 @@ function OpenCalls({ target, d, onDone }: { target: CallTarget; d: EpisodeCalls;
     <div data-call-sheet={d.episode} data-call-status="open">
       {d.questions.map((q) => (
         <div key={q.key} data-call-q={q.key} className="mt-3 first:mt-1">
-          <p className="type-caption text-[15px] tracking-[0.04em] text-muted-foreground">{q.lead}</p>
+          <p className="type-caption text-row tracking-[0.04em] text-muted-foreground">{q.lead}</p>
           {q.what && <b className="mt-0.5 block text-[17px] leading-snug">{q.what}</b>}
           <div className="mt-2.5">
             {q.kind === "cast" ? (
@@ -166,7 +166,7 @@ function OpenCalls({ target, d, onDone }: { target: CallTarget; d: EpisodeCalls;
                     on={picked[q.key] === o.key}
                     data-call-option={o.key}
                     onClick={() => setPicked((x) => ({ ...x, [q.key]: x[q.key] === o.key ? "" : o.key }))}
-                    className="h-11 px-5 text-[15px]"
+                    className="h-11 px-5 text-row"
                   >
                     {o.label}
                   </Chip>
@@ -176,7 +176,7 @@ function OpenCalls({ target, d, onDone }: { target: CallTarget; d: EpisodeCalls;
           </div>
         </div>
       ))}
-      <p data-call-count className="mt-4 text-[13px] text-muted-foreground">
+      <p data-call-count className="mt-4 text-detail text-muted-foreground">
         {d.scope === "couch"
           ? d.called
             ? `${d.called} on the couch ${d.called === 1 ? "has" : "have"} called it · nobody sees a call until ${d.paced ? "they've watched it" : "it airs"}`
@@ -213,7 +213,7 @@ function FaceGrid({ options, chosen, onTap }: { options: CallOption[]; chosen: s
                 <Check className="size-3" strokeWidth={3} aria-hidden />
               </span>
             )}
-            <b className="type-caption mt-1 block truncate text-[14px]">{first(o.label)}</b>
+            <b className="type-caption mt-1 block truncate text-body-small">{first(o.label)}</b>
           </button>
         );
       })}
@@ -251,7 +251,7 @@ function HowItWent({ target, d }: { target: CallTarget; d: EpisodeCalls }) {
             <b className="type-num text-[56px] leading-[.85]">
               {mineRight}/{known.length}
             </b>
-            <span className="pb-1 text-[13px] text-plate-muted">{mineRight === known.length ? "You called it" : mineRight ? "Not bad" : "Not this time"}</span>
+            <span className="pb-1 text-detail text-plate-muted">{mineRight === known.length ? "You called it" : mineRight ? "Not bad" : "Not this time"}</span>
           </div>
         </div>
       )}
@@ -262,7 +262,7 @@ function HowItWent({ target, d }: { target: CallTarget; d: EpisodeCalls }) {
         const told = d.says?.[q.key];
         return (
           <div key={q.key} data-call-result={q.key} data-call-state={v?.state ?? "waiting"} className="mt-4 border-t border-border pt-3 first:border-t-0">
-            <p className="type-caption text-[15px] tracking-[0.04em] text-muted-foreground">{q.lead}</p>
+            <p className="type-caption text-row tracking-[0.04em] text-muted-foreground">{q.lead}</p>
             {q.what && <b className="mt-0.5 block text-[17px] leading-snug">{q.what}</b>}
             {q.key === "out" && v?.state === "known" ? (
               <div className="mt-2.5 flex gap-2" data-call-gone>
@@ -273,19 +273,19 @@ function HowItWent({ target, d }: { target: CallTarget; d: EpisodeCalls }) {
                   ))}
               </div>
             ) : null}
-            <p data-call-answer className="mt-2 text-[15px] font-semibold">
+            <p data-call-answer className="mt-2 text-row font-semibold">
               {answerLine(q, v)}
             </p>
             {q.by === "couch" && v?.state !== "known" && (
               <div className="mt-2" data-call-say-row>
                 <div className="flex gap-2">
                   {(["yes", "no"] as const).map((k) => (
-                    <Chip key={k} on={told?.mine === k} disabled={saying} data-call-say={k} onClick={() => void say(q.key, k)} className="h-11 px-5 text-[15px]">
+                    <Chip key={k} on={told?.mine === k} disabled={saying} data-call-say={k} onClick={() => void say(q.key, k)} className="h-11 px-5 text-row">
                       {k === "yes" ? "It happened" : "It didn't"}
                     </Chip>
                   ))}
                 </div>
-                <small className="mt-1.5 block text-[13px] text-muted-foreground">
+                <small className="mt-1.5 block text-detail text-muted-foreground">
                   {d.alone
                     ? "Nobody else on the couch watches it: your say settles it"
                     : told && (told.yes || told.no)
@@ -350,10 +350,10 @@ export function CallRow({ target, icon }: { target: CallTarget; icon?: boolean }
     >
       {icon && <IconBox icon={CircleQuestionMark} />}
       <span className="min-w-0 flex-1">
-        <b className="block text-[15px] font-semibold">{title}</b>
-        <small className="mt-0.5 block text-[13px] text-muted-foreground">{line}</small>
+        <b className="block text-row font-semibold">{title}</b>
+        <small className="mt-0.5 block text-detail text-muted-foreground">{line}</small>
       </span>
-      {state && <span className="text-[13px] font-semibold text-muted-foreground">{state}</span>}
+      {state && <span className="text-detail font-semibold text-muted-foreground">{state}</span>}
       <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
     </button>
   );
@@ -376,10 +376,10 @@ export function CallResultRow({ target, need = "any" }: { target: CallTarget; ne
       className="nd-press flex min-h-[60px] w-full items-center gap-3 border-t border-border py-2 text-left"
     >
       <span className="min-w-0 flex-1">
-        <b className="block text-[15px] font-semibold">
+        <b className="block text-row font-semibold">
           {mine ? (known.length ? `Episode ${d.episode}: you called ${got} of ${known.length}` : `Your calls for Episode ${d.episode}`) : `Episode ${d.episode}: the couch's calls`}
         </b>
-        <small className="mt-0.5 block text-[13px] text-muted-foreground">
+        <small className="mt-0.5 block text-detail text-muted-foreground">
           {settling ? (d.questions.some((q) => q.by === "couch") ? "What happened? Say, and see the couch's calls" : "Still settling · see the couch's calls") : "See the couch's calls"}
         </small>
       </span>

@@ -76,7 +76,7 @@ function TriviaSheet({ target, onOpenChange }: { target: TriviaTarget | null; on
         <p className="py-4 text-sm text-muted-foreground">Couldn&apos;t load it. Try again in a moment.</p>
       ) : !r.questions.length ? (
         <>
-          <p className="py-4 text-[15px] leading-snug" data-trivia-none>
+          <p className="py-4 text-row leading-snug" data-trivia-none>
             Nothing to ask yet. Trivia comes from a season you&apos;ve seen to the end, or the one you&apos;re on once someone&apos;s gone home.
           </p>
           <PastSeasons target={target} r={r} />
@@ -167,7 +167,7 @@ function Round({ target, r }: { target: TriviaTarget; r: TriviaRound }) {
       <p className="text-[20px] font-bold leading-[1.3]" data-trivia-lead>
         {q.lead}
       </p>
-      {q.what && <p className="mt-1 text-[16px] font-semibold text-muted-foreground">{q.what}</p>}
+      {q.what && <p className="mt-1 text-body font-semibold text-muted-foreground">{q.what}</p>}
       <div className="mt-3.5 flex flex-col gap-2">
         {q.options.map((o) => {
           const right = tapped && o.key === q.answer;
@@ -183,7 +183,7 @@ function Round({ target, r }: { target: TriviaTarget; r: TriviaRound }) {
                 right ? "bg-good text-good-foreground" : wrong ? "nd-shake bg-live text-live-foreground" : "bg-secondary"
               }`}
             >
-              {(o.photo || !q.id.startsWith("r:")) && <Face src={o.photo} name={o.label} className="size-10 flex-none rounded-[2px] text-[16px]" />}
+              {(o.photo || !q.id.startsWith("r:")) && <Face src={o.photo} name={o.label} className="size-10 flex-none rounded-[2px] text-body" />}
               {o.label}
             </button>
           );
@@ -191,9 +191,9 @@ function Round({ target, r }: { target: TriviaTarget; r: TriviaRound }) {
       </div>
       {tapped && q.why && (
         <div className="nd-beat mt-3.5" data-trivia-why>
-          <p className="text-[15px] leading-snug">{q.why}</p>
+          <p className="text-row leading-snug">{q.why}</p>
           {q.source && (
-            <a href={q.source} target="_blank" rel="noopener noreferrer" className="mt-1 inline-block text-[13px] text-muted-foreground underline underline-offset-2">
+            <a href={q.source} target="_blank" rel="noopener noreferrer" className="mt-1 inline-block text-detail text-muted-foreground underline underline-offset-2">
               {hostOf(q.source)}
             </a>
           )}
@@ -262,13 +262,13 @@ function PastSeasons({ target, r }: { target: TriviaTarget; r: TriviaRound }) {
   };
   return (
     <section className="mt-6 text-left" data-trivia-past>
-      <b className="block text-[15px] font-semibold">Seen an earlier season?</b>
-      <small className="block text-[13px] leading-snug text-muted-foreground">Mark one you&apos;ve seen to the end and trivia asks about it too. Its stats open up as well.</small>
+      <b className="block text-row font-semibold">Seen an earlier season?</b>
+      <small className="block text-detail leading-snug text-muted-foreground">Mark one you&apos;ve seen to the end and trivia asks about it too. Its stats open up as well.</small>
       {r.past.map((s) => (
         <div key={s.seasonId} data-trivia-past-season={s.label} className="flex min-h-[56px] items-center gap-3 border-t border-border py-2 first-of-type:mt-2">
           <span className="min-w-0 flex-1">
-            <b className="block truncate text-[15px] font-semibold">{s.label}</b>
-            <small className="text-[13px] text-muted-foreground">All {s.episodes} episodes</small>
+            <b className="block truncate text-row font-semibold">{s.label}</b>
+            <small className="text-detail text-muted-foreground">All {s.episodes} episodes</small>
           </span>
           <Btn className="h-10 flex-none px-3.5 text-sm" disabled={busy} data-seen-all={s.seasonId} onClick={() => mark(s.seasonId, s.label)}>
             {sure === s.seasonId ? `Yes, all ${s.episodes}` : "Seen it all"}
@@ -298,10 +298,10 @@ export function TriviaRow({ target, icon }: { target: TriviaTarget; icon?: boole
     >
       {icon && <IconBox icon={CircleQuestionMark} />}
       <span className="min-w-0 flex-1">
-        <b className="block text-[15px] font-semibold">{r.title}</b>
-        <small className="mt-0.5 block text-[13px] text-muted-foreground">{line}</small>
+        <b className="block text-row font-semibold">{r.title}</b>
+        <small className="mt-0.5 block text-detail text-muted-foreground">{line}</small>
       </span>
-      <span className="text-[13px] font-semibold text-muted-foreground">{r.played ? "Played" : "Play"}</span>
+      <span className="text-detail font-semibold text-muted-foreground">{r.played ? "Played" : "Play"}</span>
       <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
     </button>
   );

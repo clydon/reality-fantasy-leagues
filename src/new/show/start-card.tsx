@@ -175,7 +175,7 @@ export function StartCard({ show, sit }: { show: ShowData; sit: StartSit }) {
             </svg>
           </span>
           <span className="type-caption whitespace-nowrap text-[24px]">{go}</span>
-          {sit.kind === "early" && air != null && <small className="ml-auto whitespace-nowrap text-[13px] font-semibold">Score it opens at {hourOf(air).replace(/\s?[AP]M$/, "")}</small>}
+          {sit.kind === "early" && air != null && <small className="ml-auto whitespace-nowrap text-detail font-semibold">Score it opens at {hourOf(air).replace(/\s?[AP]M$/, "")}</small>}
         </button>
         {/* Show calls, behind: the couch's calls from its night on this episode, waiting on you before you start. */}
         {behindCalls && calls.waiting.length > 0 && (
@@ -184,7 +184,7 @@ export function StartCard({ show, sit }: { show: ShowData; sit: StartSit }) {
               <b className="block text-[15.5px] font-bold">
                 {calls.waiting.length} {calls.waiting.length === 1 ? "call" : "calls"} from the couch on {epName(show.words, sit.n, "short")}
               </b>
-              <small className="block text-[13px] leading-snug text-muted-foreground">Answer before you start, or at their moment in the live view</small>
+              <small className="block text-detail leading-snug text-muted-foreground">Answer before you start, or at their moment in the live view</small>
               <span className="mt-1.5 flex flex-wrap gap-1.5">
                 {calls.waiting.slice(0, 3).map((v) => (
                   <span key={v.id} className="rounded-[5px] bg-secondary px-2 py-0.5 text-[12.5px] font-bold">
@@ -206,7 +206,7 @@ export function StartCard({ show, sit }: { show: ShowData; sit: StartSit }) {
             </span>
             <span className="min-w-0 flex-1">
               <b className="block text-[15.5px] font-bold">Make a game on {epName(show.words, sit.n, "short")}</b>
-              <small className="block truncate text-[13px] text-muted-foreground">Call what happens next, with the couch</small>
+              <small className="block truncate text-detail text-muted-foreground">Call what happens next, with the couch</small>
             </span>
           </button>
         )}
@@ -302,13 +302,13 @@ function EpisodeDots({ from, to }: { from: number; to: number }) {
   const n = to - from + 1;
   const shown = Math.min(n, n > 5 ? 4 : 5);
   return (
-    <p data-start-dots className="ml-[59px] mt-2 flex items-center gap-1.5 text-[13px] text-muted-foreground">
+    <p data-start-dots className="ml-[59px] mt-2 flex items-center gap-1.5 text-detail text-muted-foreground">
       {Array.from({ length: shown }, (_, i) => (
-        <b key={i} className={`grid size-7 place-items-center rounded-full text-[13px] ${i ? "bg-secondary text-foreground" : "bg-foreground text-background"}`}>
+        <b key={i} className={`grid size-7 place-items-center rounded-full text-detail ${i ? "bg-secondary text-foreground" : "bg-foreground text-background"}`}>
           {from + i}
         </b>
       ))}
-      {n > shown && <b className="text-[13px] text-foreground">+{n - shown}</b>}
+      {n > shown && <b className="text-detail text-foreground">+{n - shown}</b>}
       <span className="ml-1">{n} to go, at your pace</span>
     </p>
   );

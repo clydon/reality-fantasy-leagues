@@ -151,7 +151,7 @@ function lockScreen(show: ShowData, kinds: string[]) {
 function Notification({ title, body, when, dim }: { title: string; body?: string; when: string; dim?: boolean }) {
   return (
     <div className={`mt-2 flex items-start gap-2.5 rounded-[14px] bg-white/[.14] px-3 py-2.5 backdrop-blur-md ${dim ? "scale-[.97] opacity-70" : ""}`}>
-      <span className="type-caption grid size-[34px] flex-none place-items-center rounded-[8px] bg-[#ffc531] text-[11px] text-[#121018]" aria-hidden>
+      <span className="type-caption grid size-[34px] flex-none place-items-center rounded-[8px] bg-[#ffc531] text-badge text-[#121018]" aria-hidden>
         GYS
       </span>
       <span className="min-w-0 flex-1">
@@ -159,8 +159,8 @@ function Notification({ title, body, when, dim }: { title: string; body?: string
           <span>GAME YOUR SHOW</span>
           <span>{when}</span>
         </span>
-        <b className="block text-[14px] leading-snug text-white">{title}</b>
-        {body && <span className="block text-[13px] leading-snug text-white/85">{body}</span>}
+        <b className="block text-body-small leading-snug text-white">{title}</b>
+        {body && <span className="block text-detail leading-snug text-white/85">{body}</span>}
       </span>
     </div>
   );
@@ -207,7 +207,7 @@ export function RemindSheet({ show }: { show: ShowData }) {
             />
             <ol className="mt-2 grid grid-cols-3 gap-2" aria-hidden>
               {["Tap Share", "Add to Home Screen", "Open it from there"].map((s, i) => (
-                <li key={s} className="flex items-start gap-1.5 text-[14px] font-bold leading-tight">
+                <li key={s} className="flex items-start gap-1.5 text-body-small font-bold leading-tight">
                   <i className="grid size-5 flex-none place-items-center rounded-full bg-foreground text-[12px] not-italic text-background">{i + 1}</i>
                   {s}
                 </li>
@@ -219,7 +219,7 @@ export function RemindSheet({ show }: { show: ShowData }) {
           </>
         ) : (
           <>
-            <p className="mb-4 text-[15px] leading-snug text-muted-foreground">We&rsquo;ll tap your phone before anything locks, so a move is never missed.</p>
+            <p className="mb-4 text-row leading-snug text-muted-foreground">We&rsquo;ll tap your phone before anything locks, so a move is never missed.</p>
             {pic && (
               <div
                 data-remind-picture
@@ -228,7 +228,7 @@ export function RemindSheet({ show }: { show: ShowData }) {
                 className="mb-5 overflow-hidden rounded-[6px] bg-[linear-gradient(160deg,#3a2f5a_0%,#1d1830_55%,#120f1c_100%)] px-3 pb-3.5 pt-4"
               >
                 <div className="text-center text-[64px] font-light leading-none tracking-[-.02em] text-white">{pic.clock}</div>
-                <div className="mb-3.5 mt-0.5 text-center text-[14px] font-semibold text-white/85">{pic.date}</div>
+                <div className="mb-3.5 mt-0.5 text-center text-body-small font-semibold text-white/85">{pic.date}</div>
                 <Notification title={pic.title} body={pic.body} when="now" />
                 <Notification title={pic.before} when="yesterday" dim />
               </div>
@@ -238,10 +238,10 @@ export function RemindSheet({ show }: { show: ShowData }) {
             </Btn>
           </>
         )}
-        <button type="button" data-remind-later onClick={close} className="mt-1 h-11 w-full text-[15px] font-bold text-muted-foreground">
+        <button type="button" data-remind-later onClick={close} className="mt-1 h-11 w-full text-row font-bold text-muted-foreground">
           Not now
         </button>
-        {!install && <p className="mt-1 text-center text-[13px] text-muted-foreground">Change what you hear any time in Your settings.</p>}
+        {!install && <p className="mt-1 text-center text-detail text-muted-foreground">Change what you hear any time in Your settings.</p>}
       </div>
     </Sheet>
   );
@@ -286,8 +286,8 @@ export function RemindRow({ seasonId, show }: { seasonId: string; show: ShowData
     <div data-remind-row={freshSlip ? "slipped" : "ask"} className="mx-4 flex items-center gap-3 border-b border-border py-3.5">
       <IconBox icon={BellRing} />
       <span className="min-w-0 flex-1">
-        <b className="block text-[15px] font-bold leading-tight">{freshSlip ? freshSlip.title : "Get a nudge before it locks?"}</b>
-        <small className="mt-0.5 block text-[13px] leading-snug text-muted-foreground">
+        <b className="block text-row font-bold leading-tight">{freshSlip ? freshSlip.title : "Get a nudge before it locks?"}</b>
+        <small className="mt-0.5 block text-detail leading-snug text-muted-foreground">
           {freshSlip ? (freshSlip.waivers ? "Want a nudge before claims run?" : `Want a nudge before Episode ${up!.number} locks?`) : "The day before, and 2 hours before."}
         </small>
       </span>

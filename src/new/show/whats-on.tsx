@@ -125,13 +125,13 @@ export function ResultRow({ a, seasonId }: { a: ArchivedGame; seasonId: string }
         <WinnerFaces a={a} />
       </span>
       <span className="min-w-0 flex-1">
-        <small className="type-caption block truncate text-[13px] tracking-[0.05em] text-muted-foreground">{a.kind}</small>
-        <b className="mt-0.5 block truncate text-[16px] font-bold leading-tight">{resultWords(a)}</b>
+        <small className="type-caption block truncate text-detail tracking-[0.05em] text-muted-foreground">{a.kind}</small>
+        <b className="mt-0.5 block truncate text-body font-bold leading-tight">{resultWords(a)}</b>
       </span>
       {a.you && !a.nobody && (
         <span className="flex flex-none flex-col items-end">
           <b className={`type-num text-[22px] leading-none ${won ? "text-good" : ""}`}>{placeWords(a.you)}</b>
-          <small className="mt-1 text-[13px] leading-none text-muted-foreground">{pts(a.you.total)}</small>
+          <small className="mt-1 text-detail leading-none text-muted-foreground">{pts(a.you.total)}</small>
         </span>
       )}
     </NavLink>
@@ -166,8 +166,8 @@ export function AgainRow({ show, g }: { show: ShowData; g: GameView }) {
       >
         <RotateCcw className="size-5 flex-none" aria-hidden />
         <span className="min-w-0 flex-1">
-          <b className="block text-[15px] font-bold">{`Again ${oneGame(g) ? "for" : "from"} ${epName(show.words, n, "long")}`}</b>
-          <small className="block text-[13px] text-muted-foreground">{kind}, the same people and rules</small>
+          <b className="block text-row font-bold">{`Again ${oneGame(g) ? "for" : "from"} ${epName(show.words, n, "long")}`}</b>
+          <small className="block text-detail text-muted-foreground">{kind}, the same people and rules</small>
         </span>
       </button>
     </div>
@@ -184,14 +184,14 @@ function AgainLine({ show, games }: { show: ShowData; games: ArchivedGame[] }) {
   const n = nextAfter(show, ready[0].to as number);
   return (
     <div data-again-line className="border-t border-border py-2.5">
-      <p className="flex items-center gap-1.5 text-[15px] font-semibold">
+      <p className="flex items-center gap-1.5 text-row font-semibold">
         <RotateCcw className="size-4 flex-none" aria-hidden />
         {`Again for ${epName(show.words, n!, "long")}`}
       </p>
       <div className="mt-1.5 flex flex-wrap gap-x-2">
         {ready.map((a) => (
           <button key={a.leagueId} type="button" data-again={a.leagueId} onClick={() => openStartGame({ seasonId, couchId: show.couch?.id ?? null, again: a.leagueId })} className="nd-press grid min-h-11 place-items-center">
-            <span className="grid h-9 place-items-center whitespace-nowrap rounded-[3px] px-3 text-[14px] font-bold outline-[1.5px] -outline-offset-[1.5px] outline-input">{quickName(a.kind)}</span>
+            <span className="grid h-9 place-items-center whitespace-nowrap rounded-[3px] px-3 text-body-small font-bold outline-[1.5px] -outline-offset-[1.5px] outline-input">{quickName(a.kind)}</span>
           </button>
         ))}
       </div>
@@ -328,7 +328,7 @@ export function WhatsOn({ show, moves, row, oneNight, start }: { show: ShowData;
   const joinName = (g: JoinGame) => g.name?.trim() || (GAME_NAMES[g.gameName] ?? g.gameName);
   const extrasFold = (
     <div data-night-extras={extras ? "open" : "closed"} className="border-t border-border">
-      <button type="button" aria-expanded={extras} onClick={() => setExtras(!extras)} className="flex min-h-12 w-full items-center gap-1.5 text-left text-[14px] font-semibold text-muted-foreground">
+      <button type="button" aria-expanded={extras} onClick={() => setExtras(!extras)} className="flex min-h-12 w-full items-center gap-1.5 text-left text-body-small font-semibold text-muted-foreground">
         {`Also each ${show.words.episode.toLowerCase()}: bingo, trivia, calls and polls`}
         <ChevronDown className={`size-4 transition-transform duration-200 ${extras ? "rotate-180" : ""}`} aria-hidden />
       </button>
@@ -354,7 +354,7 @@ export function WhatsOn({ show, moves, row, oneNight, start }: { show: ShowData;
               <button type="button" onClick={() => setOpened(new Set([...opened, n]))} className="nd-press flex min-h-14 w-full items-center gap-3 border-y border-border py-2 text-left">
                 <span className="min-w-0 flex-1">
                   <b className="type-caption block text-[17px]">{`For ${epName(show.words, n, "tag")}`}</b>
-                  <small className="mt-0.5 block truncate text-[13px] text-muted-foreground">{`${mine.length} ${mine.length === 1 ? "game" : "games"} · ${done === mine.length ? "answered" : `${done} of ${mine.length} answered`} · ${reveals}`}</small>
+                  <small className="mt-0.5 block truncate text-detail text-muted-foreground">{`${mine.length} ${mine.length === 1 ? "game" : "games"} · ${done === mine.length ? "answered" : `${done} of ${mine.length} answered`} · ${reveals}`}</small>
                 </span>
                 <ChevronDown className="size-4 flex-none text-muted-foreground" aria-hidden />
               </button>
@@ -377,7 +377,7 @@ export function WhatsOn({ show, moves, row, oneNight, start }: { show: ShowData;
                     second={
                       <>
                         <People faces={g.faces.map((f) => ({ id: f.userId, name: f.name }))} />
-                        <small className="min-w-0 truncate text-[13px] text-muted-foreground">{`${askOf(g)} · before you watch`}</small>
+                        <small className="min-w-0 truncate text-detail text-muted-foreground">{`${askOf(g)} · before you watch`}</small>
                       </>
                     }
                     right={<JoinButton couchId={couchId} g={g} onJoin={setJoining} />}
@@ -402,8 +402,8 @@ export function WhatsOn({ show, moves, row, oneNight, start }: { show: ShowData;
             {longFolded.length > 0 && (
               <button type="button" data-games-fold={longFolded.length} onClick={() => setAllLong(true)} className="nd-press flex min-h-14 w-full items-center gap-2.5 border-t border-border py-2 text-left">
                 <span className="min-w-0 flex-1">
-                  <b className="block text-[15px] font-semibold">{`${longFolded.length} more ${longFolded.length === 1 ? "game" : "games"}`}</b>
-                  <small className="mt-0.5 block truncate text-[13px] text-muted-foreground">{["All set", ...longFolded.map(nameOf)].join(" · ")}</small>
+                  <b className="block text-row font-semibold">{`${longFolded.length} more ${longFolded.length === 1 ? "game" : "games"}`}</b>
+                  <small className="mt-0.5 block truncate text-detail text-muted-foreground">{["All set", ...longFolded.map(nameOf)].join(" · ")}</small>
                 </span>
                 <ChevronDown className="size-4 flex-none text-muted-foreground" aria-hidden />
               </button>
@@ -413,14 +413,14 @@ export function WhatsOn({ show, moves, row, oneNight, start }: { show: ShowData;
       )}
       {couchCards.length > 0 && (
         <Block title="The couch's games" aside={`${couchCards.length} ${couchCards.length === 1 ? "game" : "games"}`}>
-          <p className="-mt-1 mb-3 text-[15px] leading-snug text-muted-foreground">You&apos;re watching: the same standings everyone plays to, and a way in from the next episode.</p>
+          <p className="-mt-1 mb-3 text-row leading-snug text-muted-foreground">You&apos;re watching: the same standings everyone plays to, and a way in from the next episode.</p>
           <div data-games-couch className="flex flex-col">
             {couchShown.map(watchCard)}
             {couchShown.length < couchCards.length && (
               <button type="button" data-games-couch-fold={couchCards.length - couchShown.length} onClick={() => setAllJoin(true)} className="nd-press flex min-h-14 w-full items-center gap-2.5 py-2 text-left">
                 <span className="min-w-0 flex-1">
-                  <b className="block text-[15px] font-semibold">{`${couchCards.length - couchShown.length} more`}</b>
-                  <small className="mt-0.5 block truncate text-[13px] text-muted-foreground">{couchCards.slice(couchShown.length).map((v) => v.name).join(" · ")}</small>
+                  <b className="block text-row font-semibold">{`${couchCards.length - couchShown.length} more`}</b>
+                  <small className="mt-0.5 block truncate text-detail text-muted-foreground">{couchCards.slice(couchShown.length).map((v) => v.name).join(" · ")}</small>
                 </span>
                 <ChevronDown className="size-4 flex-none text-muted-foreground" aria-hidden />
               </button>
@@ -443,7 +443,7 @@ export function WhatsOn({ show, moves, row, oneNight, start }: { show: ShowData;
                 second={
                   <>
                     <People faces={g.faces.map((f) => ({ id: f.userId, name: f.name }))} />
-                    <small className="min-w-0 truncate text-[13px] text-muted-foreground">{startWords(g, E, show.words.names)}</small>
+                    <small className="min-w-0 truncate text-detail text-muted-foreground">{startWords(g, E, show.words.names)}</small>
                   </>
                 }
                 right={<JoinButton couchId={couchId} g={g} onJoin={setJoining} />}
@@ -452,8 +452,8 @@ export function WhatsOn({ show, moves, row, oneNight, start }: { show: ShowData;
             {joinShown.length < longTo.length && (
               <button type="button" data-games-join-fold={longTo.length - joinShown.length} onClick={() => setAllJoin(true)} className="nd-press flex min-h-14 w-full items-center gap-2.5 border-t border-border py-2 text-left">
                 <span className="min-w-0 flex-1">
-                  <b className="block text-[15px] font-semibold">{`${longTo.length - joinShown.length} more to join`}</b>
-                  <small className="mt-0.5 block truncate text-[13px] text-muted-foreground">{longTo.slice(joinShown.length).map(joinName).join(" · ")}</small>
+                  <b className="block text-row font-semibold">{`${longTo.length - joinShown.length} more to join`}</b>
+                  <small className="mt-0.5 block truncate text-detail text-muted-foreground">{longTo.slice(joinShown.length).map(joinName).join(" · ")}</small>
                 </span>
                 <ChevronDown className="size-4 flex-none text-muted-foreground" aria-hidden />
               </button>
@@ -469,8 +469,8 @@ export function WhatsOn({ show, moves, row, oneNight, start }: { show: ShowData;
           <button type="button" data-archive-open data-games-record onClick={door.show} className="nd-press flex min-h-16 w-full items-center gap-3 border-y border-border py-2 text-left">
             <b className="type-num w-10 flex-none text-center text-[28px] leading-none">{record.played}</b>
             <span className="min-w-0 flex-1">
-              <b className="block text-[15px] font-bold">{record.played === 1 ? "Finished game" : "Finished games"}</b>
-              <small className={`mt-0.5 block truncate text-[13px] ${record.line.includes("most on the couch") ? "text-good" : "text-muted-foreground"}`}>{record.line}</small>
+              <b className="block text-row font-bold">{record.played === 1 ? "Finished game" : "Finished games"}</b>
+              <small className={`mt-0.5 block truncate text-detail ${record.line.includes("most on the couch") ? "text-good" : "text-muted-foreground"}`}>{record.line}</small>
             </span>
             <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
           </button>
@@ -522,7 +522,7 @@ export function People({ faces: given, you }: { faces: { id: string; name: strin
           </span>
         );
       })}
-      {faces.length > shown.length && <small className="type-num -ml-1.5 grid h-[22px] min-w-[22px] place-items-center rounded-[4px] bg-secondary px-1 text-[11px] font-bold text-muted-foreground ring-2 ring-background">+{faces.length - shown.length}</small>}
+      {faces.length > shown.length && <small className="type-num -ml-1.5 grid h-[22px] min-w-[22px] place-items-center rounded-[4px] bg-secondary px-1 text-badge font-bold text-muted-foreground ring-2 ring-background">+{faces.length - shown.length}</small>}
     </span>
     </LookProvider>
   );
@@ -539,11 +539,11 @@ export function LaunchRow({ data, dot, name, length, href, whole, second, right,
     <span className="flex min-w-0 max-w-full flex-wrap items-baseline gap-x-2 gap-y-1">
       <span className="flex min-w-0 max-w-full items-center gap-2">
         {dot && <i className="size-2 flex-none rounded-full" style={{ background: dot }} aria-hidden />}
-        <b className={`min-w-0 truncate ${kind ? "text-[16px] font-semibold leading-tight" : "type-head"}`} data-launch-name>
+        <b className={`min-w-0 truncate ${kind ? "text-body font-semibold leading-tight" : "type-head"}`} data-launch-name>
           {name}
         </b>
       </span>
-      {length && <small className="flex-none whitespace-nowrap text-[13px] text-muted-foreground">{length}</small>}
+      {length && <small className="flex-none whitespace-nowrap text-detail text-muted-foreground">{length}</small>}
     </span>
   );
   const body = (
@@ -612,7 +612,7 @@ function QuickRow({ show, g, move }: { show: ShowData; g: GameView; move: YourMo
       second={
         <>
           <People faces={seats.map((r) => ({ id: r.userId ?? r.playerId, name: r.you ? "You" : r.name, bot: r.bot }))} you={g.you ? { id: g.you.userId ?? g.you.playerId, in: mineIn } : null} />
-          <small className="min-w-0 truncate text-[13px] text-muted-foreground">
+          <small className="min-w-0 truncate text-detail text-muted-foreground">
             {/* Yours, not one to join: said first (the check: Pick and Join looked the same). */}
             <b className="font-semibold text-foreground">You&apos;re in</b> · {state}
           </small>
@@ -642,8 +642,8 @@ function StartQuick({ show, n, first: alone }: { show: ShowData; n: number; firs
           <Plus className="size-5" aria-hidden />
         </span>
         <span className="min-w-0 flex-1">
-          <b className="block text-[15px] font-bold">Make a game on {epName(show.words, n, "short")}</b>
-          <small className="mt-0.5 block truncate text-[13px] text-muted-foreground">{show.upNext?.live && show.upNext.number === n ? "On now" : "Out now"} · from your point on · anyone on the couch can join</small>
+          <b className="block text-row font-bold">Make a game on {epName(show.words, n, "short")}</b>
+          <small className="mt-0.5 block truncate text-detail text-muted-foreground">{show.upNext?.live && show.upNext.number === n ? "On now" : "Out now"} · from your point on · anyone on the couch can join</small>
         </span>
       </button>
     );
@@ -659,8 +659,8 @@ function StartQuick({ show, n, first: alone }: { show: ShowData; n: number; firs
       </span>
       <span className="min-w-0 flex-1">
         {/* A sport's episode is a game ("a one-game game" says nothing): it names the game instead. */}
-        <b className="block text-[15px] font-bold">{/^game$/i.test(show.words.episode) ? `Start a game on ${epName(show.words, n, "short")} only` : "Start a one-episode game"}</b>
-        <small className="mt-0.5 block truncate text-[13px] text-muted-foreground">{/^game$/i.test(show.words.episode) ? "Anyone on the couch can join" : `For ${epName(show.words, n, "short")} · anyone on the couch can join`}</small>
+        <b className="block text-row font-bold">{/^game$/i.test(show.words.episode) ? `Start a game on ${epName(show.words, n, "short")} only` : "Start a one-episode game"}</b>
+        <small className="mt-0.5 block truncate text-detail text-muted-foreground">{/^game$/i.test(show.words.episode) ? "Anyone on the couch can join" : `For ${epName(show.words, n, "short")} · anyone on the couch can join`}</small>
       </span>
     </button>
   );
@@ -686,11 +686,11 @@ function RecordRow({ p, most }: { p: ReturnType<typeof tally>["people"][number];
   return (
     <div data-record-person={p.name} className="grid min-h-11 grid-cols-[26px_68px_minmax(0,1fr)] items-center gap-2.5 border-t border-border py-1.5">
       <Avatar id={p.id} name={p.name} size={26} bot={p.bot} />
-      <span className="truncate text-[15px] font-semibold">{first(p.name)}</span>
+      <span className="truncate text-row font-semibold">{first(p.name)}</span>
       <span className="flex h-5" style={{ width: `${(n / most) * 100}%` }} aria-label={`You ahead in ${p.above}, level in ${p.level}, ${first(p.name)} ahead in ${p.below}`}>
-        {p.above > 0 && <i className="type-num grid h-full place-items-start pl-1.5 text-[13px] not-italic leading-5 text-background bg-foreground" style={{ flex: `1 1 ${part(p.above)}` }}>{p.above}</i>}
-        {p.level > 0 && <i className="type-num grid h-full place-items-center text-[13px] not-italic leading-5 text-muted-foreground bg-input" style={{ flex: `1 1 ${part(p.level)}` }}>{p.level}</i>}
-        {p.below > 0 && <i className="type-num grid h-full place-items-end pr-1.5 text-[13px] not-italic leading-5 text-foreground bg-edge" style={{ flex: `1 1 ${part(p.below)}` }}>{p.below}</i>}
+        {p.above > 0 && <i className="type-num grid h-full place-items-start pl-1.5 text-detail not-italic leading-5 text-background bg-foreground" style={{ flex: `1 1 ${part(p.above)}` }}>{p.above}</i>}
+        {p.level > 0 && <i className="type-num grid h-full place-items-center text-detail not-italic leading-5 text-muted-foreground bg-input" style={{ flex: `1 1 ${part(p.level)}` }}>{p.level}</i>}
+        {p.below > 0 && <i className="type-num grid h-full place-items-end pr-1.5 text-detail not-italic leading-5 text-foreground bg-edge" style={{ flex: `1 1 ${part(p.below)}` }}>{p.below}</i>}
       </span>
     </div>
   );
@@ -722,11 +722,11 @@ export function ArchivePage({ show, open, onClose }: { show: ShowData; open: boo
   return (
     <PushedPage open={open} onClose={onClose} title="Finished games" back="Games">
       <div data-archive className="pb-16">
-        {label && <p className="px-4 pt-1 text-[13px] text-muted-foreground">{label}, as far as you&apos;ve seen</p>}
+        {label && <p className="px-4 pt-1 text-detail text-muted-foreground">{label}, as far as you&apos;ve seen</p>}
         {q.isError ? (
           <div className="px-4 pt-6" data-archive-error>
-            <p className="text-[15px]">Your finished games didn&apos;t load.</p>
-            <button type="button" onClick={() => q.refetch()} className="nd-press mt-3 grid h-11 place-items-center rounded-[4px] px-4 text-[15px] font-bold outline-[1.5px] -outline-offset-[1.5px] outline-input">
+            <p className="text-row">Your finished games didn&apos;t load.</p>
+            <button type="button" onClick={() => q.refetch()} className="nd-press mt-3 grid h-11 place-items-center rounded-[4px] px-4 text-row font-bold outline-[1.5px] -outline-offset-[1.5px] outline-input">
               Try again
             </button>
           </div>
@@ -738,16 +738,16 @@ export function ArchivePage({ show, open, onClose }: { show: ShowData; open: boo
               <section data-record className="px-4 pt-4">
                 <p className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
                   <b className="type-num text-[44px] leading-none">{t.firsts}</b>
-                  <span className="text-[16px] font-semibold">
+                  <span className="text-body font-semibold">
                     {t.firsts === 1 ? "first" : "firsts"} of {t.played}
                   </span>
-                  <span className="text-[15px] text-muted-foreground">
+                  <span className="text-row text-muted-foreground">
                     {t.alone} alone · {t.shared} shared
                   </span>
                 </p>
                 {t.people.length > 0 && (
                   <div className="mt-3">
-                    <p className="grid grid-cols-[26px_68px_minmax(0,1fr)] gap-2.5 pb-1 text-[11px] font-bold uppercase tracking-[0.06em] text-muted-foreground">
+                    <p className="grid grid-cols-[26px_68px_minmax(0,1fr)] gap-2.5 pb-1 text-badge font-bold uppercase tracking-[0.06em] text-muted-foreground">
                       <span className="col-start-3 flex justify-between">
                         <span>You ahead</span>
                         <span>Level</span>
@@ -759,7 +759,7 @@ export function ArchivePage({ show, open, onClose }: { show: ShowData; open: boo
                       .map((p) => (
                         <RecordRow key={p.key} p={p} most={most} />
                       ))}
-                    <p className="mt-1.5 text-[13px] text-muted-foreground">A game nobody scored in counts for neither side.</p>
+                    <p className="mt-1.5 text-detail text-muted-foreground">A game nobody scored in counts for neither side.</p>
                   </div>
                 )}
               </section>
@@ -767,26 +767,26 @@ export function ArchivePage({ show, open, onClose }: { show: ShowData; open: boo
             {kinds.length > 1 && (
               <div className="flex flex-wrap gap-2 px-4 pt-5" data-archive-kinds>
                 <Chip on={kind === null} onClick={() => setKind(null)} aria-label={allT ? `All: ${allT.firsts} firsts of ${allT.played}` : "All"}>
-                  All <small className="type-num ml-1.5 text-[13px] font-semibold opacity-75">{allT ? `${allT.firsts} of ${allT.played}` : ""}</small>
+                  All <small className="type-num ml-1.5 text-detail font-semibold opacity-75">{allT ? `${allT.firsts} of ${allT.played}` : ""}</small>
                 </Chip>
                 {kinds.map((k) => {
                   const f = byKind.get(k.kind);
                   return (
                     <Chip key={k.kind} on={kind === k.kind} onClick={() => setKind(k.kind)} aria-label={`${k.kind}: ${f?.firsts ?? 0} firsts of ${k.n}`}>
-                      {k.kind} <small className="type-num ml-1.5 text-[13px] font-semibold opacity-75">{`${f?.firsts ?? 0} of ${k.n}`}</small>
+                      {k.kind} <small className="type-num ml-1.5 text-detail font-semibold opacity-75">{`${f?.firsts ?? 0} of ${k.n}`}</small>
                     </Chip>
                   );
                 })}
               </div>
             )}
             {games.length === 0 ? (
-              <p className="px-4 pt-6 text-[15px] text-muted-foreground">Nothing&apos;s finished yet, as far as you&apos;ve seen.</p>
+              <p className="px-4 pt-6 text-row text-muted-foreground">Nothing&apos;s finished yet, as far as you&apos;ve seen.</p>
             ) : (
               [...byEp].map(([n, list]) => (
                 <section key={n} className="mt-6 px-2" data-archive-ep={n}>
                   <h2 className="flex items-baseline gap-2 px-2 pb-2">
-                    <b className="type-caption text-[15px] tracking-[0.04em]">{epName({ ...show.words, ep: E }, n, "tag")}</b>
-                    <small className="text-[13px] text-muted-foreground">{[aired(n), list.length === 1 ? "1 game" : `${list.length} games`].filter(Boolean).join(" · ")}</small>
+                    <b className="type-caption text-row tracking-[0.04em]">{epName({ ...show.words, ep: E }, n, "tag")}</b>
+                    <small className="text-detail text-muted-foreground">{[aired(n), list.length === 1 ? "1 game" : `${list.length} games`].filter(Boolean).join(" · ")}</small>
                   </h2>
                   <div className="rounded-[10px] bg-card px-3.5 py-1">
                     {list.map((a) => (
@@ -798,7 +798,7 @@ export function ArchivePage({ show, open, onClose }: { show: ShowData; open: boo
             )}
             {q.hasNextPage && (
               <div className="px-4 pt-5">
-                <button type="button" data-archive-more disabled={q.isFetchingNextPage} onClick={() => q.fetchNextPage()} className="nd-press grid h-12 w-full place-items-center rounded-[4px] text-[15px] font-bold outline-[1.5px] -outline-offset-[1.5px] outline-input disabled:opacity-60">
+                <button type="button" data-archive-more disabled={q.isFetchingNextPage} onClick={() => q.fetchNextPage()} className="nd-press grid h-12 w-full place-items-center rounded-[4px] text-row font-bold outline-[1.5px] -outline-offset-[1.5px] outline-input disabled:opacity-60">
                   {q.isFetchingNextPage ? "Loading…" : range ? runTag(show.words, range[0], range[1], E) : "Older episodes"}
                 </button>
               </div>
@@ -833,7 +833,7 @@ export function TonightNights({ show, under = true, part = "all" }: { show: Show
     return (
       <div data-tonight-nights="next" className="flex flex-col border-t border-border">
         {held > 0 && (
-          <p className="flex min-h-11 items-center border-t border-border text-[15px] text-muted-foreground" data-tonight-waiting>
+          <p className="flex min-h-11 items-center border-t border-border text-row text-muted-foreground" data-tonight-waiting>
             {`${runTag(show.words, waiting[0], waiting.at(-1)!)} · ${held} ${held === 1 ? "game" : "games"} waiting on your reveal`}
           </p>
         )}
@@ -848,27 +848,27 @@ export function TonightNights({ show, under = true, part = "all" }: { show: Show
     <div data-tonight-nights className={`flex flex-col gap-4 ${under ? "mt-2 border-t border-border pt-3" : ""}`}>
       {last.length > 0 && (
         <div>
-          <p className="type-caption pb-1 text-[15px] tracking-[0.04em] text-muted-foreground">{`${epName(show.words, newest!, "tag")}'s results`}</p>
+          <p className="type-caption pb-1 text-row tracking-[0.04em] text-muted-foreground">{`${epName(show.words, newest!, "tag")}'s results`}</p>
           {last.map((a) => (
             <ResultRow key={a.leagueId} a={a} seasonId={seasonId} />
           ))}
         </div>
       )}
       {held > 0 && (
-        <p className="flex min-h-11 items-center text-[15px] text-muted-foreground" data-tonight-waiting>
+        <p className="flex min-h-11 items-center text-row text-muted-foreground" data-tonight-waiting>
           {`${runTag(show.words, waiting[0], waiting.at(-1)!)} · ${held} ${held === 1 ? "game" : "games"} waiting on your reveal`}
         </p>
       )}
       {here.length > 0 && (
         <div>
-          <p className="type-caption pb-1 text-[15px] tracking-[0.04em] text-muted-foreground">{`For ${epName(show.words, n!, "tag")}`}</p>
+          <p className="type-caption pb-1 text-row tracking-[0.04em] text-muted-foreground">{`For ${epName(show.words, n!, "tag")}`}</p>
           {here.map((g) => {
             const s = g.sheet;
             const state = s && s.of > 0 ? (s.answered === s.of ? "Answered" : `${s.of - s.answered} to answer`) : s?.behind ? `After you reveal ${epName(show.words, s.behind, "short")}` : answeredIn(g) ? "Answered" : "Not open yet";
             return (
               <NavLink key={g.leagueId} href={paths.gamePage(seasonId, g.leagueId)} data-tonight-night={g.leagueId} className="nd-press flex min-h-11 items-center gap-2 border-t border-border first:border-t-0">
-                <b className="min-w-0 flex-1 truncate text-[15px] font-semibold">{kindOf(g.name)}</b>
-                <small className="flex-none text-[13px] text-muted-foreground">{state}</small>
+                <b className="min-w-0 flex-1 truncate text-row font-semibold">{kindOf(g.name)}</b>
+                <small className="flex-none text-detail text-muted-foreground">{state}</small>
                 <ChevronRight className="size-4 flex-none text-muted-foreground" aria-hidden />
               </NavLink>
             );

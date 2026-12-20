@@ -108,7 +108,7 @@ export function Roster({ seasonId, show }: { seasonId: string; show: ShowData })
                 ? `TV listings only list a sport's broadcasters, and ${r.sportsName} doesn't have these games. ChatGPT can find each team's ${people}. Everyone on the show sees them.`
                 : `TV listings only list a sport's broadcasters. ChatGPT can find each team's ${people}. Everyone on the show sees them.`}
           </small>
-          {!asking && r.message && <small className="text-[13px] font-semibold leading-snug text-live">{r.message}</small>}
+          {!asking && r.message && <small className="text-detail font-semibold leading-snug text-live">{r.message}</small>}
           {!asking && (
             <div className="mt-1 flex flex-col gap-1.5">
               {r.available && (
@@ -116,7 +116,7 @@ export function Roster({ seasonId, show }: { seasonId: string; show: ShowData })
                   {busy ? "Asking…" : "Ask ChatGPT for me"}
                 </Btn>
               )}
-              <button type="button" data-roster-paste onClick={() => setPaste(true)} className="self-start py-1.5 text-[13px] font-semibold text-muted-foreground underline underline-offset-2">
+              <button type="button" data-roster-paste onClick={() => setPaste(true)} className="self-start py-1.5 text-detail font-semibold text-muted-foreground underline underline-offset-2">
                 {r.available ? "Or copy and paste it yourself" : "Our bot's away: copy and paste instead"}
               </button>
             </div>
@@ -139,7 +139,7 @@ export function Roster({ seasonId, show }: { seasonId: string; show: ShowData })
   return (
     <div className="pb-6" data-roster>
       {asking && (
-        <p data-roster-finding className="mx-4 mt-5 text-[13px] leading-snug text-muted-foreground">
+        <p data-roster-finding className="mx-4 mt-5 text-detail leading-snug text-muted-foreground">
           Finding their photos on Wikipedia. They show up in a minute.
         </p>
       )}
@@ -158,7 +158,7 @@ export function Roster({ seasonId, show }: { seasonId: string; show: ShowData })
             ) : (
               <h2 className="type-caption text-[22px]">{g.name}</h2>
             )}
-            <span className="text-[13px] text-muted-foreground">{g.people.length}</span>
+            <span className="text-detail text-muted-foreground">{g.people.length}</span>
           </div>
           {numbered ? (
             <ul className="-mx-4 border-t border-border">
@@ -188,7 +188,7 @@ export function Roster({ seasonId, show }: { seasonId: string; show: ShowData })
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={p.photoUrl} alt="" data-roster-photo className="size-11 flex-none rounded-[3px] bg-secondary object-cover object-top" loading="lazy" />
               ) : (
-                <span aria-hidden className="type-caption grid size-11 flex-none place-items-center rounded-[3px] bg-secondary text-[15px]">
+                <span aria-hidden className="type-caption grid size-11 flex-none place-items-center rounded-[3px] bg-secondary text-row">
                   {p.name
                     .split(/\s+/)
                     .map((w) => w[0])
@@ -197,8 +197,8 @@ export function Roster({ seasonId, show }: { seasonId: string; show: ShowData })
                 </span>
               )}
               <span className="min-w-0 flex-1">
-                <b className="block truncate text-[15px] font-semibold">{p.name}</b>
-                {p.role && <small className="block truncate text-[13px] text-muted-foreground">{p.role}</small>}
+                <b className="block truncate text-row font-semibold">{p.name}</b>
+                {p.role && <small className="block truncate text-detail text-muted-foreground">{p.role}</small>}
                 {p.stats?.soFar && r.stats.through != null && (
                   <StatLine data="so-far" label={`Thru ${epName(show.words, r.stats.through, "tag")}`} items={p.stats.soFar} />
                 )}
@@ -210,12 +210,12 @@ export function Roster({ seasonId, show }: { seasonId: string; show: ShowData })
         </section>
       ))}
       {r.held && (
-        <p data-roster-held className="mx-4 mt-5 text-[13px] leading-snug text-muted-foreground">
+        <p data-roster-held className="mx-4 mt-5 text-detail leading-snug text-muted-foreground">
           More {people} show up once you&rsquo;ve seen {epName(show.words, r.held.episode, "long")}.
         </p>
       )}
       {r.waiting.length > 0 && (
-        <p data-roster-waiting className="mx-4 mt-5 text-[13px] leading-snug text-muted-foreground">
+        <p data-roster-waiting className="mx-4 mt-5 text-detail leading-snug text-muted-foreground">
           {listOf(r.waiting)}&rsquo;s {people} show up once {r.waiting.length === 1 ? "it's" : "they've"} played.
         </p>
       )}
@@ -271,11 +271,11 @@ function StatsBar({ show, r }: { show: ShowData; r: RosterData }) {
   return (
     <section className="mt-5 px-4" data-roster-statsbar={asking ? "asking" : "shown"}>
       <div className="flex flex-col gap-1.5 rounded-[4px] bg-card p-3.5 outline-1 -outline-offset-1 outline-border">
-        <b className="flex items-center gap-2 text-[15px] leading-tight">
+        <b className="flex items-center gap-2 text-row leading-tight">
           <BarChart3 className="size-[17px] flex-none" aria-hidden />
           {s.through != null ? `Stats through ${epName(show.words, s.through)}` : any ? "Stats coming in" : asking ? "Getting their stats…" : "No stats yet"}
         </b>
-        <small className="text-[13px] leading-snug text-muted-foreground" data-roster-statsline>
+        <small className="text-detail leading-snug text-muted-foreground" data-roster-statsline>
           {[
             s.comingInLabel ? `Coming in: ${s.comingInLabel}.` : null,
             s.through == null && s.newer == null && any ? `Each ${ep.toLowerCase()}'s stats add up here once you've seen it.` : null,
@@ -285,7 +285,7 @@ function StatsBar({ show, r }: { show: ShowData; r: RosterData }) {
             .filter(Boolean)
             .join(" ")}
         </small>
-        {!asking && !any && s.message && <small className="text-[13px] font-semibold leading-snug text-live">{s.message}</small>}
+        {!asking && !any && s.message && <small className="text-detail font-semibold leading-snug text-live">{s.message}</small>}
       </div>
     </section>
   );

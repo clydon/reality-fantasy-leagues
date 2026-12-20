@@ -241,7 +241,7 @@ function MakeupStrip({ d }: { d: SeasonStats }) {
 /** The Stats side: the stats table as redesigned (stat-table.tsx; docs/design-round/stats-table.md, chosen 2026-12-01) on the show's own
  *  chips, Still in · Everyone, with the span; never a game's points or who has whom (a game's facts live inside the game). */
 function CastStatsTable({ d, rank, onOpen, seasonId, couchId, latest }: { d: SeasonStats; rank: string | null; onOpen: (name: string) => void; seasonId: string; couchId: string | null; latest: number | null }) {
-  if (!d.table.chips.length) return <p className="mt-4 text-[14px] text-muted-foreground">Nothing counted yet. {d.table.through}.</p>;
+  if (!d.table.chips.length) return <p className="mt-4 text-body-small text-muted-foreground">Nothing counted yet. {d.table.through}.</p>;
   return (
     <div className="mt-3" data-cast-stats>
       <StatTable
@@ -262,7 +262,7 @@ function CastStatsTable({ d, rank, onOpen, seasonId, couchId, latest }: { d: Sea
 
 /** "Counted by": the show, or a game you play that counts people week by week. With no such game, a line saying so. */
 function LensRow({ games, lens, onLens, through, own = "The show" }: { games: GameView[]; lens: string; onLens: (k: string) => void; through: number; own?: string }) {
-  if (!games.length) return <p className="mb-3 mt-1.5 text-[13px] text-muted-foreground">Counted from the show, up to Ep {through}</p>;
+  if (!games.length) return <p className="mb-3 mt-1.5 text-detail text-muted-foreground">Counted from the show, up to Ep {through}</p>;
   const opts: [string, string][] = [["show", own], ...games.map((g) => [g.leagueId, gameName(g)] as [string, string])];
   return (
     <div className="mb-3 mt-2.5" data-lens>
@@ -322,7 +322,7 @@ export function EpisodeSlider({ max, range, onChange }: { max: number; range: [n
           />
         ))}
       </div>
-      <div className="flex justify-between text-[11px] text-muted-foreground">
+      <div className="flex justify-between text-badge text-muted-foreground">
         <span>1</span>
         <span>{max}</span>
       </div>
@@ -338,7 +338,7 @@ export function Select({ label, value, options, onChange, main }: { label: strin
     <label
       className={`relative flex min-h-[54px] min-w-0 flex-col items-start justify-center gap-px rounded-[3px] bg-card py-[7px] pl-2.5 pr-7 focus-within:outline-2 focus-within:outline-foreground ${main ? "outline-[1.5px] -outline-offset-1 outline-foreground" : "outline-1 -outline-offset-1 outline-input"}`}
     >
-      <small className="block text-[11px] text-muted-foreground">{label}</small>
+      <small className="block text-badge text-muted-foreground">{label}</small>
       <b className="max-w-full truncate text-sm leading-tight">{on[1]}</b>
       <ChevronDown className="absolute right-2 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden />
       <select value={on[0]} onChange={(e) => onChange(e.target.value)} aria-label={label} className="absolute inset-0 size-full cursor-pointer text-base opacity-0">
@@ -373,7 +373,7 @@ function PropertyChips({ d, chosen, onChoose }: { d: SeasonStats; chosen: { key:
     .filter((r) => r.values.length > 1);
   if (!rows.length) return null;
   const chip = (on: boolean) =>
-    `nd-press inline-flex h-11 flex-none items-center gap-1.5 rounded-[3px] px-3 text-[14px] font-semibold ${on ? "bg-foreground text-background" : "bg-card text-foreground"}`;
+    `nd-press inline-flex h-11 flex-none items-center gap-1.5 rounded-[3px] px-3 text-body-small font-semibold ${on ? "bg-foreground text-background" : "bg-card text-foreground"}`;
   // One choice at a time across them all, so one All; each property's values together, wrapping rather than scrolling sideways.
   return (
     <div data-property-chips role="radiogroup" aria-label="Show only" className="mb-5 flex flex-wrap gap-x-3 gap-y-1.5">
@@ -417,7 +417,7 @@ export function FaceWall({ d, people, onTap, picking, bare }: { d: SeasonStats; 
             <div className="mb-2 flex items-center gap-2">
               {colour && <i className="size-2.5 rounded-[2px]" style={{ background: colour }} aria-hidden />}
               <b className="type-caption text-[19px] leading-none">{name}</b>
-              <small className="text-[13px] text-muted-foreground">{list.length}</small>
+              <small className="text-detail text-muted-foreground">{list.length}</small>
             </div>
             <div className="grid grid-cols-4 gap-x-2 gap-y-2.5">
               {list.map((c) => {
@@ -426,7 +426,7 @@ export function FaceWall({ d, people, onTap, picking, bare }: { d: SeasonStats; 
                 const body = (
                   <>
                     <Face src={c.photo} name={c.first} out={out} className={`mb-1 aspect-[4/5] w-full rounded-[3px] ${out ? "opacity-60" : ""}`} />
-                    <b className={`type-caption block truncate text-[14px] leading-tight ${out ? "text-muted-foreground" : ""}`}>{c.first}</b>
+                    <b className={`type-caption block truncate text-body-small leading-tight ${out ? "text-muted-foreground" : ""}`}>{c.first}</b>
                     {(out || what || c.finish) && <small className="block truncate text-[12px] leading-tight text-muted-foreground" data-cast-line>{[what, out ? `Ep ${c.out}` : finishWord(c)].filter(Boolean).join(" · ")}</small>}
                   </>
                 );
@@ -483,7 +483,7 @@ export function StoryBody({ d, c, names, onFlag, onEpisode, group = true, photo 
           </p>
         )}
         {/* Before anything's counted (a draft before the premiere): say so, not an empty list. */}
-        {d.through === 0 && <p className="text-[14px] text-muted-foreground" data-story-empty>Nothing yet. Their story fills in as you watch.</p>}
+        {d.through === 0 && <p className="text-body-small text-muted-foreground" data-story-empty>Nothing yet. Their story fills in as you watch.</p>}
         {Array.from({ length: d.through }, (_, k) => d.through - k).map((e) => {
           // Newest first (the research sheet's order): what was recorded, each with what it scored when points are shown.
           const ev = c.events.filter(([ep]) => ep === e).map(([, k, p, units]) => ({ key: k, name: names.get(k) ?? k, points: p, units: d.stats.find((s) => s.key === k)?.unit === "" ? units : 1 }));
@@ -509,7 +509,7 @@ export function StoryBody({ d, c, names, onFlag, onEpisode, group = true, photo 
                   <b className="type-label text-muted-foreground">Episode {e}</b>
                 )}
                 {unsure && (
-                  <i data-unsure={unsure} className="whitespace-nowrap rounded-[2px] bg-secondary px-1.5 py-px text-[11px] font-bold not-italic text-muted-foreground">
+                  <i data-unsure={unsure} className="whitespace-nowrap rounded-[2px] bg-secondary px-1.5 py-px text-badge font-bold not-italic text-muted-foreground">
                     {unsure === "disputed" ? "Disputed" : "1 source"}
                   </i>
                 )}
@@ -522,18 +522,18 @@ export function StoryBody({ d, c, names, onFlag, onEpisode, group = true, photo 
                 )}
               </header>
               {ev.map((x, i) => (
-                <div key={`${x.key}-${i}`} data-story-moment={x.key} className={`flex min-h-8 items-center gap-3 text-[14px] leading-snug ${x.points || !points ? "" : "text-muted-foreground"}`}>
+                <div key={`${x.key}-${i}`} data-story-moment={x.key} className={`flex min-h-8 items-center gap-3 text-body-small leading-snug ${x.points || !points ? "" : "text-muted-foreground"}`}>
                   <span className="min-w-0 flex-1">
                     {/* The scored sheet: each moment led by its class's mark, so a chart column's colours are found in the story it opens. */}
                     {marks?.get(x.key) && <i className="mr-2 inline-block h-3 w-1 rounded-[1px] align-[-1px]" style={{ background: marks.get(x.key) }} aria-hidden />}
                     {x.name}
                     {x.units !== 1 && <span className="text-muted-foreground"> · {x.units.toLocaleString()}</span>}
                   </span>
-                  {points && <span className="type-num flex-none text-[15px]">{pts(x.points)}</span>}
+                  {points && <span className="type-num flex-none text-row">{pts(x.points)}</span>}
                 </div>
               ))}
               {moved.map(([, key, value, was]) => (
-                <div key={key} data-story-change={key} className="flex min-h-8 items-center text-[14px] leading-snug">
+                <div key={key} data-story-change={key} className="flex min-h-8 items-center text-body-small leading-snug">
                   <span className="min-w-0 flex-1">
                     {value} from here
                     {was && <span className="text-muted-foreground"> · was {was}</span>}
@@ -541,12 +541,12 @@ export function StoryBody({ d, c, names, onFlag, onEpisode, group = true, photo 
                 </div>
               ))}
               {held.map(([, line], i) => (
-                <div key={`h${i}`} data-story-held className="flex min-h-8 items-center text-[14px] leading-snug">
+                <div key={`h${i}`} data-story-held className="flex min-h-8 items-center text-body-small leading-snug">
                   {line}
                 </div>
               ))}
-              {left && <div data-story-left className={`flex min-h-8 items-center text-[14px] leading-snug ${c.finish === "won" ? "text-(--nd-good)" : c.finish ? "" : "text-live"}`}>{c.how ?? "Left the game"}</div>}
-              {(quiet || gone) && <div className="flex min-h-8 items-center text-[14px] text-muted-foreground">{gone ? "Already out" : "Nothing recorded"}</div>}
+              {left && <div data-story-left className={`flex min-h-8 items-center text-body-small leading-snug ${c.finish === "won" ? "text-(--nd-good)" : c.finish ? "" : "text-live"}`}>{c.how ?? "Left the game"}</div>}
+              {(quiet || gone) && <div className="flex min-h-8 items-center text-body-small text-muted-foreground">{gone ? "Already out" : "Nothing recorded"}</div>}
             </section>
           );
         })}
@@ -601,7 +601,7 @@ export function CompareCounts({ d, a, b, words }: { d: SeasonStats; a: CastStat;
         {stats.map((s) => {
           const [x, y] = [statValue(a, s.key), statValue(b, s.key)];
           return (
-            <div key={s.key} className="grid min-h-10 grid-cols-[44px_1fr_44px] items-center border-b border-border text-center text-[13px] text-muted-foreground">
+            <div key={s.key} className="grid min-h-10 grid-cols-[44px_1fr_44px] items-center border-b border-border text-center text-detail text-muted-foreground">
               <b className={`type-num text-[20px] ${x > y ? "text-foreground" : "text-muted-foreground"}`}>{x || "·"}</b>
               <span className="px-1 leading-snug">{s.name}</span>
               <b className={`type-num text-[20px] ${y > x ? "text-foreground" : "text-muted-foreground"}`}>{y || "·"}</b>
@@ -668,7 +668,7 @@ function SportCast({ seasonId, show }: { seasonId: string; show: ShowData }) {
         {game ? (
           <div data-lens-game={game.leagueId}>
             <LensRow games={games} lens={game.leagueId} onLens={setLens} through={0} own="Box scores" />
-            <p className="mb-1 text-[13px] text-muted-foreground" data-lens-head>
+            <p className="mb-1 text-detail text-muted-foreground" data-lens-head>
               Points as <b className="font-semibold text-foreground">{gameName(game)}</b> counts them, and who holds each
             </p>
             <GameTable g={game} words={w} onFace={(id, n) => drill.openCast(game, id, n)} />
@@ -701,7 +701,7 @@ function SportCast({ seasonId, show }: { seasonId: string; show: ShowData }) {
                       setPos(p);
                       setShown(PAGE);
                     }}
-                    className={`h-9 flex-none rounded-[3px] px-3 text-[13px] font-bold ${pos === p ? "bg-foreground text-background" : "text-muted-foreground outline-1 -outline-offset-1 outline-edge"}`}
+                    className={`h-9 flex-none rounded-[3px] px-3 text-detail font-bold ${pos === p ? "bg-foreground text-background" : "text-muted-foreground outline-1 -outline-offset-1 outline-edge"}`}
                   >
                     {p === "all" ? "All" : p}
                   </button>
@@ -716,12 +716,12 @@ function SportCast({ seasonId, show }: { seasonId: string; show: ShowData }) {
               </span>
               <span className="flex-none">{found.length === people.length ? `${people.length} ${w.people.toLowerCase()}` : `${found.length} of ${people.length}`}</span>
             </p>
-            {found.length === 0 && <p className="py-6 text-center text-[14px] text-muted-foreground">Nobody matches “{q.trim()}”.</p>}
+            {found.length === 0 && <p className="py-6 text-center text-body-small text-muted-foreground">Nobody matches “{q.trim()}”.</p>}
             {teams.map(([team, list], i) => (
               <div key={`${team}-${i}`} data-team={team}>
                 {teamIds.get(team) ? (
                   // The team's own sheet (the drill pass, 2026-11-17).
-                  <button type="button" data-team-door={teamIds.get(team)!.id} onClick={() => openSports({ kind: "team", league: teamIds.get(team)!.league, team: teamIds.get(team)!.id })} className="nd-press type-caption mt-3 flex min-h-11 w-full items-end justify-between gap-2 border-b border-border pb-1.5 text-left text-[15px] tracking-[0.02em] text-muted-foreground">
+                  <button type="button" data-team-door={teamIds.get(team)!.id} onClick={() => openSports({ kind: "team", league: teamIds.get(team)!.league, team: teamIds.get(team)!.id })} className="nd-press type-caption mt-3 flex min-h-11 w-full items-end justify-between gap-2 border-b border-border pb-1.5 text-left text-row tracking-[0.02em] text-muted-foreground">
                     {team}
                     <ChevronRight className="size-4 flex-none" aria-hidden />
                   </button>
@@ -753,7 +753,7 @@ function SportCast({ seasonId, show }: { seasonId: string; show: ShowData }) {
               </div>
             ))}
             {found.length > shown && (
-              <button type="button" data-show-more onClick={() => setShown((n) => n + PAGE)} className="nd-press mt-3 h-11 w-full rounded-[6px] text-[14px] font-bold outline-1 -outline-offset-1 outline-edge">
+              <button type="button" data-show-more onClick={() => setShown((n) => n + PAGE)} className="nd-press mt-3 h-11 w-full rounded-[6px] text-body-small font-bold outline-1 -outline-offset-1 outline-edge">
                 Show {Math.min(PAGE, found.length - shown)} more
               </button>
             )}
@@ -781,7 +781,7 @@ export function PastSeasons({ seasonId, name, team = null }: { seasonId: string;
   if (read.isPending) return <div aria-busy className="mt-5 h-28 animate-pulse rounded-[3px] bg-card" />;
   const seasons = read.data?.seasons ?? [];
   if (!seasons.length) {
-    return read.data?.unavailable ? <p className="mt-5 text-[13px] text-muted-foreground">Past seasons didn&apos;t load. Try again in a bit.</p> : null;
+    return read.data?.unavailable ? <p className="mt-5 text-detail text-muted-foreground">Past seasons didn&apos;t load. Try again in a bit.</p> : null;
   }
   const cats: { key: string; name: string }[] = [];
   for (const s of seasons) for (const l of s.lines) if (!cats.some((c) => c.key === l.category)) cats.push({ key: l.category, name: l.name });
@@ -794,7 +794,7 @@ export function PastSeasons({ seasonId, name, team = null }: { seasonId: string;
         (more ? (
           cats.slice(1).map((c) => <SeasonTable key={c.key} seasons={seasons} cat={c.key} title={c.name} />)
         ) : (
-          <button type="button" data-past-more onClick={() => setMore(true)} className="mt-1 flex min-h-11 items-center gap-1.5 text-left text-[14px] font-semibold text-muted-foreground">
+          <button type="button" data-past-more onClick={() => setMore(true)} className="mt-1 flex min-h-11 items-center gap-1.5 text-left text-body-small font-semibold text-muted-foreground">
             {cats.slice(1).map((c) => c.name).join(", ")}
             <ChevronDown className="size-4 flex-none" aria-hidden />
           </button>
@@ -812,26 +812,26 @@ function SeasonTable({ seasons, cat, title, chart }: { seasons: PastSeason[]; ca
   const top = Math.max(1, ...vals.filter((v) => Number.isFinite(v)));
   return (
     <div className="mt-2" data-season-table={cat}>
-      <p className="mb-1.5 text-[13px] font-semibold">{title}</p>
+      <p className="mb-1.5 text-detail font-semibold">{title}</p>
       {chart && key >= 0 && (
         <div className="mb-3 flex flex-col gap-1.5" aria-label={`${labels[key]} by season`} data-season-bars>
           {rows.map((r, i) => (
             <div key={`${r.s.season}-${r.l.team ?? i}`} className="flex items-center gap-2.5">
-              <span className="type-num w-14 flex-none text-[13px] text-muted-foreground">{r.s.label}</span>
+              <span className="type-num w-14 flex-none text-detail text-muted-foreground">{r.s.label}</span>
               <span className="relative h-3 flex-1" aria-hidden>
                 <i className="absolute inset-y-0 left-0 rounded-[2px] bg-foreground" style={{ width: `${Math.max(2, ((Number.isFinite(vals[i]) ? vals[i] : 0) / top) * 100)}%` }} />
               </span>
-              <b className="type-num w-[72px] flex-none text-right text-[15px]">
-                {r.l.values[key]} <small className="text-[11px] font-normal text-muted-foreground">{labels[key]}</small>
+              <b className="type-num w-[72px] flex-none text-right text-row">
+                {r.l.values[key]} <small className="text-badge font-normal text-muted-foreground">{labels[key]}</small>
               </b>
             </div>
           ))}
         </div>
       )}
       <div className="-mx-4 overflow-x-auto px-4 [scrollbar-width:thin]">
-        <table className="w-max min-w-full border-collapse text-[13px]">
+        <table className="w-max min-w-full border-collapse text-detail">
           <thead>
-            <tr className="text-[11px] uppercase tracking-[0.04em] text-muted-foreground">
+            <tr className="text-badge uppercase tracking-[0.04em] text-muted-foreground">
               <th className="sticky left-0 bg-card pr-3 text-left font-semibold">Season</th>
               {labels.map((x, i) => (
                 <th key={i} className={`px-2 text-right font-semibold ${i === key ? "text-foreground" : ""}`}>

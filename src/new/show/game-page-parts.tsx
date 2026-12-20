@@ -31,12 +31,12 @@ import { NightBadge, PersonBody, totalWords, type DrillState } from "./game-shee
 export function TopBar({ onBack, show, game, onMenu, onManage }: { onBack: () => void; show: string; game?: string; onMenu?: () => void; onManage?: () => void }) {
   return (
     <div className="relative grid h-14 grid-cols-[auto_1fr_auto] items-center gap-1 px-2.5">
-      <button type="button" onClick={onBack} data-game-back className="nd-press flex h-11 items-center gap-0.5 rounded-[3px] pl-1 pr-2 text-[15px] font-semibold">
+      <button type="button" onClick={onBack} data-game-back className="nd-press flex h-11 items-center gap-0.5 rounded-[3px] pl-1 pr-2 text-row font-semibold">
         <ChevronLeft className="size-5" aria-hidden />
         Games
       </button>
       <span className="min-w-0 text-center" data-game-name>
-        {game && <small className="block truncate text-[11px] font-semibold uppercase tracking-[0.06em] text-foreground/70">{show}</small>}
+        {game && <small className="block truncate text-badge font-semibold uppercase tracking-[0.06em] text-foreground/70">{show}</small>}
         {(game ?? show) && <b className="type-bar-title block truncate leading-[1.05]">{game ?? show}</b>}
       </span>
       {onMenu ? (
@@ -97,7 +97,7 @@ export function StagesDone({ games }: { games: GameView[] }) {
   const done = games.filter((x) => x.you);
   if (!done.length) return null;
   return (
-    <p className="relative mx-4 mt-2 text-[13px] text-muted-foreground" data-game-stages-done>
+    <p className="relative mx-4 mt-2 text-detail text-muted-foreground" data-game-stages-done>
       {done
         .map((x) => {
           const champ = x.table.find((r) => r.record?.champion);
@@ -118,7 +118,7 @@ export function Notes({ hero }: { hero: HeroM }) {
           {Array.from({ length: hero.lives.of }, (_, i) => (
             <Heart key={i} className={`size-5 ${i < hero.lives!.left ? "fill-foreground text-foreground" : "text-muted-foreground"}`} aria-hidden />
           ))}
-          <span className="ml-1 text-[13px] text-muted-foreground">{hero.lives.left === 1 ? "1 life left" : hero.lives.left ? `${hero.lives.left} lives left` : "No lives left"}</span>
+          <span className="ml-1 text-detail text-muted-foreground">{hero.lives.left === 1 ? "1 life left" : hero.lives.left ? `${hero.lives.left} lives left` : "No lives left"}</span>
         </div>
       )}
       {hero.notes.map((n) => (
@@ -172,7 +172,7 @@ export function Plate({
   const h = size === "md" ? "min-h-[60px]" : size === "sm" ? "min-h-[52px]" : "min-h-11";
   return (
     <div className={`flex ${h} overflow-hidden rounded-[3px] ${dim ? "bg-card text-muted-foreground" : "bg-plate text-plate-foreground shadow-plate"} ${className}`}>
-      <span className={`tag-cut ${enter ? "gp-tag-in" : ""} type-caption flex flex-none items-center whitespace-nowrap py-1 pl-3 pr-[26px] text-[14px] tracking-[0.04em] ${TONE[tone]}`} style={tagStyle}>
+      <span className={`tag-cut ${enter ? "gp-tag-in" : ""} type-caption flex flex-none items-center whitespace-nowrap py-1 pl-3 pr-[26px] text-body-small tracking-[0.04em] ${TONE[tone]}`} style={tagStyle}>
         {tag}
       </span>
       <span className={`tag-tuck flex min-w-0 flex-1 flex-col justify-center py-2 pl-[26px] pr-3 ${enter ? "gp-plate-in" : ""}`}>
@@ -212,7 +212,7 @@ export function OptionalLine({ strip, g, show }: { strip: StripM; g: GameView; s
   const go = useStripGo(strip, g, show);
   return (
     <div data-game-strip={strip.kind} data-game-due="no">
-      <button type="button" data-week-optional onClick={go} className="mt-1 inline-flex min-h-11 items-center gap-1 text-left text-[15px] font-semibold">
+      <button type="button" data-week-optional onClick={go} className="mt-1 inline-flex min-h-11 items-center gap-1 text-left text-row font-semibold">
         <span>
           {strip.title} <span className="font-normal text-muted-foreground">· {strip.line}</span>
         </span>
@@ -328,22 +328,22 @@ export function InPlaceQuestions({ seasonId, g, onPlayer, inPanel = false, start
           {bets.map((q) => (
             <li key={q.id} data-bet-placed={q.id} className="flex items-center justify-between gap-3 border-b border-border py-2.5">
               <span className="min-w-0">
-                <b className="block truncate text-[16px]">{said(q)}</b>
-                <small className="block truncate text-[13px] text-muted-foreground">{q.ask}</small>
+                <b className="block truncate text-body">{said(q)}</b>
+                <small className="block truncate text-detail text-muted-foreground">{q.ask}</small>
               </span>
               <span className="flex-none text-right text-[13.5px] text-muted-foreground">
                 {/* A split reads like any bet: its whole stake and what the right pick wins (the name says "or"). */}
-                <b className="type-num text-[16px] text-foreground">{stakeOn(q)}</b> to win <b className="type-num text-[16px] text-foreground">+{wins(q)}</b>
+                <b className="type-num text-body text-foreground">{stakeOn(q)}</b> to win <b className="type-num text-body text-foreground">+{wins(q)}</b>
               </span>
             </li>
           ))}
         </ul>
-        <p data-bank-bar data-bonus-left={left} data-from-bank={fromBank} data-bank-balance={bonusBank.balance} className="mt-2.5 text-[14px] leading-snug text-muted-foreground">
+        <p data-bank-bar data-bonus-left={left} data-from-bank={fromBank} data-bank-balance={bonusBank.balance} className="mt-2.5 text-body-small leading-snug text-muted-foreground">
           <span data-bank-risk>
             {left > 0 ? `${left} bonus bets still to place` : `All ${bonusBank.bonus!.each} bonus bets placed`} · {fromBank ? `${fromBank} of your bank at risk` : "nothing at risk"}
           </span>
         </p>
-        <button type="button" data-questions-change onClick={() => setEditing(true)} className="inline-flex min-h-11 items-center text-[14px] font-semibold underline underline-offset-[3px]">
+        <button type="button" data-questions-change onClick={() => setEditing(true)} className="inline-flex min-h-11 items-center text-body-small font-semibold underline underline-offset-[3px]">
           {left > 0 ? "Place the rest" : "Change your bets"}
         </button>
       </section>
@@ -360,14 +360,14 @@ export function InPlaceQuestions({ seasonId, g, onPlayer, inPanel = false, start
             <PickedTeams key={q.id} q={q} label={answerWords(q, q.mine, cast)} />
           ))}
         {open.some((q) => q.each !== "game") && (
-          <p className="text-[15px] font-semibold leading-snug">
+          <p className="text-row font-semibold leading-snug">
             {open
               .filter((q) => q.each !== "game")
               .map((q) => answerWords(q, q.mine, cast))
               .join(" · ")}
           </p>
         )}
-        <button type="button" data-questions-change onClick={() => setEditing(true)} className="inline-flex min-h-11 items-center text-[14px] font-semibold underline underline-offset-[3px]">
+        <button type="button" data-questions-change onClick={() => setEditing(true)} className="inline-flex min-h-11 items-center text-body-small font-semibold underline underline-offset-[3px]">
           {d.bank ? "Change your bets" : "Change your answers"}
         </button>
       </section>
@@ -415,7 +415,7 @@ export function TwistChooser({ leagueId, t, words, inPanel = false, times = 1, o
   if (!editing)
     return (
       <section id="gp-move" className={`${inPanel ? "mt-2" : "mx-4 mt-4"} scroll-mt-4`} data-game-move="twist" data-twist-state="chosen">
-        <button type="button" data-twist-change onClick={() => setEditing(true)} className="inline-flex min-h-11 items-center text-[14px] font-semibold underline underline-offset-[3px]">
+        <button type="button" data-twist-change onClick={() => setEditing(true)} className="inline-flex min-h-11 items-center text-body-small font-semibold underline underline-offset-[3px]">
           Change your twist
         </button>
       </section>
@@ -445,7 +445,7 @@ export function TwistChooser({ leagueId, t, words, inPanel = false, times = 1, o
         )}
       </div>
       {inPanel ? (
-        <button type="button" data-twist-save disabled={saving || !picked || (!changed && !onDone)} onClick={changed ? save : onDone} className={`nd-press mt-3 flex h-[50px] w-full items-center justify-center rounded-[10px] text-[16px] font-extrabold disabled:opacity-100 ${picked && changed ? "bg-chyron text-chyron-foreground" : onDone ? "bg-secondary text-foreground" : "bg-secondary text-muted-foreground"}`}>
+        <button type="button" data-twist-save disabled={saving || !picked || (!changed && !onDone)} onClick={changed ? save : onDone} className={`nd-press mt-3 flex h-[50px] w-full items-center justify-center rounded-[10px] text-body font-extrabold disabled:opacity-100 ${picked && changed ? "bg-chyron text-chyron-foreground" : onDone ? "bg-secondary text-foreground" : "bg-secondary text-muted-foreground"}`}>
           {saving ? "Saving…" : picked && changed ? `Choose ${name}` : picked && onDone ? `Keep ${name}` : "Choose one"}
         </button>
       ) : (
@@ -484,7 +484,7 @@ export function SlotPicker({ g, seasonId }: { g: GameView; seasonId: string }) {
   const s = open[0];
   return (
     <section id="gp-move" className="mx-4 mt-6 scroll-mt-4" data-game-move="slots">
-      <p className="mb-1.5 text-[13px] text-muted-foreground">{`Group slot${(g.twists.slots ?? []).length > 1 ? ` ${s.slot + 1}` : ""}${s.status === "dropped" ? " · its group ended" : ""} · a tap puts a group in it`}</p>
+      <p className="mb-1.5 text-detail text-muted-foreground">{`Group slot${(g.twists.slots ?? []).length > 1 ? ` ${s.slot + 1}` : ""}${s.status === "dropped" ? " · its group ended" : ""} · a tap puts a group in it`}</p>
       <div className="rounded-[3px] bg-card p-1.5">
         <GroupRows g={g} picked={null} taken={taken} busy={saving?.split(":")[1] ?? null} onPick={(id) => pick(s.slot, id, groupShort(offered.groups.find((x) => x.id === id)?.name) ?? "The group")} />
       </div>
@@ -626,7 +626,7 @@ export function SeasonGrid({ g, m, words, due, drill, tiles = false, onPerson, h
       )}
       {/* A sport's race week by week under the heading, over the grid it draws (lane 6 part 3: sports/season-race.tsx). */}
       {chart}
-      {m.couch.teams && <p className="mb-2 text-[13px] text-muted-foreground">{m.couch.teams}</p>}
+      {m.couch.teams && <p className="mb-2 text-detail text-muted-foreground">{m.couch.teams}</p>}
       <div ref={box} className="flex">
         {/* The names, pinned. */}
         {/* Names whole (round e3r §4: "Drive-…", "Forge…" at 390 while the cells had room): the column fits the longest first name. */}
@@ -644,23 +644,23 @@ export function SeasonGrid({ g, m, words, due, drill, tiles = false, onPerson, h
                 className={`nd-press flex ${RH} items-center gap-1.5 ${line} text-left ${s.you && !tiles ? "-ml-2 w-[calc(100%+8px)] rounded-l-[3px] bg-secondary pl-2" : "w-full"}`}
               >
                 <Avatar id={s.userId ?? s.playerId} name={s.name} size={20} colour={look?.colour(s.userId ?? s.playerId)} />
-                <span className={`min-w-0 truncate text-[14px] ${tiles ? "font-bold" : "font-semibold"} ${s.out && p.kind !== "result" ? "text-muted-foreground" : tiles && s.you ? "text-foreground font-extrabold" : ""}`}>{s.you ? "You" : s.name.split(" ")[0]}</span>
+                <span className={`min-w-0 truncate text-body-small ${tiles ? "font-bold" : "font-semibold"} ${s.out && p.kind !== "result" ? "text-muted-foreground" : tiles && s.you ? "text-foreground font-extrabold" : ""}`}>{s.you ? "You" : s.name.split(" ")[0]}</span>
               </button>
             </div>
           ))}
-          {lives && <div className={`flex ${RH} items-center ${line} text-[13px] font-semibold text-muted-foreground`}>Lives</div>}
+          {lives && <div className={`flex ${RH} items-center ${line} text-detail font-semibold text-muted-foreground`}>Lives</div>}
         </div>
         {/* The episodes: the latest seven in view, earlier ones a scroll away. */}
         <div ref={scroller} className={`min-w-0 flex-1 ${many ? "overflow-x-auto [scrollbar-width:none]" : ""}`}>
           <div style={{ width: many ? "max-content" : undefined }}>
             <div className="grid h-[26px]" style={{ gridTemplateColumns: tmpl, columnGap: tiles ? 3 : undefined }}>
               {eps.map((n) => (
-                <button key={n} type="button" data-door-episode={n} aria-label={epName(words, n)} onClick={() => drill.open({ kind: "episode", episode: n })} className={tiles ? `grid h-[26px] place-items-center whitespace-nowrap text-[11px] font-extrabold ${n === latest ? "text-foreground" : "text-muted-foreground"}` : `type-caption grid h-[26px] place-items-center rounded-t-[3px] text-[13px] ${n === latest ? "bg-secondary/60 text-foreground" : "text-muted-foreground"}`}>
+                <button key={n} type="button" data-door-episode={n} aria-label={epName(words, n)} onClick={() => drill.open({ kind: "episode", episode: n })} className={tiles ? `grid h-[26px] place-items-center whitespace-nowrap text-badge font-extrabold ${n === latest ? "text-foreground" : "text-muted-foreground"}` : `type-caption grid h-[26px] place-items-center rounded-t-[3px] text-detail ${n === latest ? "bg-secondary/60 text-foreground" : "text-muted-foreground"}`}>
                   {/* Bare numbers once the row is busy (round e3r check: "Ep 10Ep 11" ran together at 390). */}
                   {epName(words, n, tiles && eps.length < 5 ? "short" : "col")}
                 </button>
               ))}
-              {p.next && <span className={tiles ? "grid h-[26px] place-items-center whitespace-nowrap text-[11px] font-extrabold text-muted-foreground" : "type-caption grid h-[26px] place-items-center text-[13px] text-muted-foreground"}>{epName(words, p.next.episode, tiles ? "short" : "col")}</span>}
+              {p.next && <span className={tiles ? "grid h-[26px] place-items-center whitespace-nowrap text-badge font-extrabold text-muted-foreground" : "type-caption grid h-[26px] place-items-center text-detail text-muted-foreground"}>{epName(words, p.next.episode, tiles ? "short" : "col")}</span>}
             </div>
             {rows.map((s, i) => {
               const sq = p.rows[s.playerId] ?? [];
@@ -682,7 +682,7 @@ export function SeasonGrid({ g, m, words, due, drill, tiles = false, onPerson, h
             {lives && (
               <div className={`grid ${RH} ${line} ${tiles ? "items-center" : ""}`} style={{ gridTemplateColumns: tmpl, columnGap: tiles ? 3 : undefined }} data-game-lives>
                 {eps.map((n) => (
-                  <span key={n} className="type-num grid place-items-center text-[16px] text-muted-foreground">
+                  <span key={n} className="type-num grid place-items-center text-body text-muted-foreground">
                     {lives.after[n] ?? "–"}
                   </span>
                 ))}
@@ -699,15 +699,15 @@ export function SeasonGrid({ g, m, words, due, drill, tiles = false, onPerson, h
               <div data-restack={s.playerId} className={`flex ${RH} flex-col items-end justify-center ${line} ${s.you && !tiles ? "-mr-2 w-[calc(100%+8px)] rounded-r-[3px] bg-secondary pr-2" : ""}`}>
                 {/* Round e3x: a result waiting for you to show it: no total yet, never a 0 that reads as a tie. */}
                 <b className={`type-num ${tiles ? "text-[18px]" : "text-[20px]"} leading-none ${held || projBefore || (s.out && p.kind !== "result") ? "text-muted-foreground" : ""}`}>{held ? "–" : projBefore ? fmtProj(rowOf.get(s.playerId)?.projected) : s.value}</b>
-                {projDuring && rowOf.get(s.playerId)?.projected != null && <span data-row-proj className="mt-1 text-[11px] leading-none text-muted-foreground">{`of ${fmtProj(rowOf.get(s.playerId)?.projected)}`}</span>}
+                {projDuring && rowOf.get(s.playerId)?.projected != null && <span data-row-proj className="mt-1 text-badge leading-none text-muted-foreground">{`of ${fmtProj(rowOf.get(s.playerId)?.projected)}`}</span>}
                 {p.kind === "result" ? (
                   rowOf.get(s.playerId)?.record?.champion ? (
-                    <span className="type-caption mt-1 rounded-[2px] bg-good px-1 text-[11px] tracking-[0.04em] text-good-foreground">Champ</span>
+                    <span className="type-caption mt-1 rounded-[2px] bg-good px-1 text-badge tracking-[0.04em] text-good-foreground">Champ</span>
                   ) : rowOf.get(s.playerId)?.record?.seed ? (
-                    <span className="mt-0.5 text-[11px] font-semibold text-muted-foreground">Seed {rowOf.get(s.playerId)!.record!.seed}</span>
+                    <span className="mt-0.5 text-badge font-semibold text-muted-foreground">Seed {rowOf.get(s.playerId)!.record!.seed}</span>
                   ) : null
                 ) : (
-                  s.out && <span className="type-caption mt-1 rounded-[2px] bg-live px-1 text-[11px] tracking-[0.04em] text-live-foreground">Out</span>
+                  s.out && <span className="type-caption mt-1 rounded-[2px] bg-live px-1 text-badge tracking-[0.04em] text-live-foreground">Out</span>
                 )}
               </div>
             </div>
@@ -720,12 +720,12 @@ export function SeasonGrid({ g, m, words, due, drill, tiles = false, onPerson, h
         </div>
       </div>
       {big && (
-        <button type="button" data-grid-all onClick={() => setOpen((o) => !o)} className="mt-1 inline-flex min-h-11 items-center gap-0.5 text-[14px] font-semibold">
+        <button type="button" data-grid-all onClick={() => setOpen((o) => !o)} className="mt-1 inline-flex min-h-11 items-center gap-0.5 text-body-small font-semibold">
           {open ? "Show fewer" : `All ${all.length}`}
           <ChevronDown className={`size-4 ${open ? "rotate-180" : ""}`} aria-hidden />
         </button>
       )}
-      <p className="mt-2.5 text-[13px] leading-[1.4] text-muted-foreground">
+      <p className="mt-2.5 text-detail leading-[1.4] text-muted-foreground">
         {held ? held : projBefore ? "Projected points: each player's projected stats at this game's scoring." : g.early != null && g.last != null && g.early === g.last ? `Points so far, as the plays come in: the final box score settles them.${projDuring ? " Under each, what they were projected." : ""}` : eps.length || p.kind === "staged" ? null : m.phase === "before" ? `It fills in from the first ${words.episode.toLowerCase()} with results, as far as you've watched.` : "Nothing counted yet, as far as you've watched."}
         {[m.couch.note, m.couch.players > all.length ? `${m.couch.players} playing` : null].filter(Boolean).map((x) => ` ${x}.`)}
         {provisionalKey(g, words) && (
@@ -829,25 +829,25 @@ function Tile({ g, x, lone = true }: { g: GameView; x: Square; lone?: boolean })
 /** One square, by kind: a pick's face (right or wrong), W or L, the points (the week's best bright), a running total, who's left. */
 function Cell({ g, x }: { g: GameView; x: Square }) {
   const k = g.plays.kind;
-  if (k === "pick") return x.pick ? <NightCell g={g} pk={x.pick} /> : <span className="text-[13px] text-muted-foreground">–</span>;
+  if (k === "pick") return x.pick ? <NightCell g={g} pk={x.pick} /> : <span className="text-detail text-muted-foreground">–</span>;
   if (k === "result") {
-    if (!x.result) return <span className="text-[13px] text-muted-foreground">–</span>;
+    if (!x.result) return <span className="text-detail text-muted-foreground">–</span>;
     // Waiting on a late move (someone playing at their own pace): not won or lost yet.
-    if (x.waiting) return <b data-waiting className="type-num grid size-6 place-items-center rounded-[2px] border border-dashed border-edge text-[14px] text-muted-foreground">…</b>;
-    return <b className={`type-num grid size-6 place-items-center rounded-[2px] text-[14px] ${x.result.r === "W" ? "bg-good text-good-foreground" : "bg-input text-foreground"}`}>{x.result.r}</b>;
+    if (x.waiting) return <b data-waiting className="type-num grid size-6 place-items-center rounded-[2px] border border-dashed border-edge text-body-small text-muted-foreground">…</b>;
+    return <b className={`type-num grid size-6 place-items-center rounded-[2px] text-body-small ${x.result.r === "W" ? "bg-good text-good-foreground" : "bg-input text-foreground"}`}>{x.result.r}</b>;
   }
   if (g.plays.blocks.includes("boots") && x.held && x.points !== null) {
     return (
       <span className="relative">
-        <b className={`type-num text-[16px] ${x.best ? "text-foreground" : "text-muted-foreground"}`}>{num(x.points)}</b>
+        <b className={`type-num text-body ${x.best ? "text-foreground" : "text-muted-foreground"}`}>{num(x.points)}</b>
         {!!x.left?.length && <i aria-label="one went home" className="absolute -right-1.5 top-0 size-1.5 rounded-full bg-live" />}
       </span>
     );
   }
-  if (x.points === null) return <span className="text-[13px] text-muted-foreground">–</span>;
+  if (x.points === null) return <span className="text-detail text-muted-foreground">–</span>;
   const v = k === "race" ? (x.total ?? 0) : x.points;
-  if (x.provisional) return <b data-provisional className="type-num rounded-[2px] px-1 text-[16px] text-muted-foreground shadow-[inset_0_0_0_1.5px_var(--edge)]">{num(v)}</b>;
-  return <b className={`type-num text-[16px] ${x.won ? "rounded-[2px] bg-good px-1 text-good-foreground" : x.best ? "text-foreground" : "text-muted-foreground"}`}>{num(v)}</b>;
+  if (x.provisional) return <b data-provisional className="type-num rounded-[2px] px-1 text-body text-muted-foreground shadow-[inset_0_0_0_1.5px_var(--edge)]">{num(v)}</b>;
+  return <b className={`type-num text-body ${x.won ? "rounded-[2px] bg-good px-1 text-good-foreground" : x.best ? "text-foreground" : "text-muted-foreground"}`}>{num(v)}</b>;
 }
 
 /**
@@ -897,7 +897,7 @@ export function AgainstTheBot({ g }: { g: GameView }) {
     <section className="mx-4 mt-6" data-against-bot>
       <div className="mb-1 flex items-baseline justify-between gap-3">
         <h2 className="type-caption text-[24px]">Against the bot</h2>
-        <small className="text-[13px] text-muted-foreground">
+        <small className="text-detail text-muted-foreground">
           The bot: {bot.right} of {bot.called} right
         </small>
       </div>
@@ -907,20 +907,20 @@ export function AgainstTheBot({ g }: { g: GameView }) {
         return (
           <div key={r.playerId} data-bot-person={r.name} className="grid min-h-11 grid-cols-[26px_52px_minmax(0,1fr)] items-center gap-2.5 border-t border-border py-1.5">
             <Avatar id={r.userId ?? r.playerId} name={r.name} size={26} />
-            <span className="truncate text-[15px] font-semibold">{r.you ? "You" : r.name.split(" ")[0]}</span>
+            <span className="truncate text-row font-semibold">{r.you ? "You" : r.name.split(" ")[0]}</span>
             {n ? (
               <span role="img" className="flex h-6 min-w-0 gap-px" style={{ width: `max(${[beat, level, beaten].filter(Boolean).length * 76}px, ${(n / most) * 100}%)` }} aria-label={`${who}: beat the bot on ${beat}, level on ${level}, the bot won on ${beaten}`}>
-                {beat > 0 && <i className="type-num grid h-full place-items-center whitespace-nowrap bg-foreground px-1.5 text-[13px] not-italic leading-6 text-background" style={{ flex: `1 1 ${part(beat, n)}` }}>{`beat it ${beat}`}</i>}
-                {level > 0 && <i className="type-num grid h-full place-items-center whitespace-nowrap bg-secondary px-1.5 text-[13px] not-italic leading-6 text-foreground" style={{ flex: `1 1 ${part(level, n)}` }}>{`level ${level}`}</i>}
-                {beaten > 0 && <i className="type-num grid h-full place-items-center whitespace-nowrap bg-input px-1.5 text-[13px] not-italic leading-6 text-foreground" style={{ flex: `1 1 ${part(beaten, n)}` }}>{`it won ${beaten}`}</i>}
+                {beat > 0 && <i className="type-num grid h-full place-items-center whitespace-nowrap bg-foreground px-1.5 text-detail not-italic leading-6 text-background" style={{ flex: `1 1 ${part(beat, n)}` }}>{`beat it ${beat}`}</i>}
+                {level > 0 && <i className="type-num grid h-full place-items-center whitespace-nowrap bg-secondary px-1.5 text-detail not-italic leading-6 text-foreground" style={{ flex: `1 1 ${part(level, n)}` }}>{`level ${level}`}</i>}
+                {beaten > 0 && <i className="type-num grid h-full place-items-center whitespace-nowrap bg-input px-1.5 text-detail not-italic leading-6 text-foreground" style={{ flex: `1 1 ${part(beaten, n)}` }}>{`it won ${beaten}`}</i>}
               </span>
             ) : (
-              <span className="text-[13px] text-muted-foreground">Even so far</span>
+              <span className="text-detail text-muted-foreground">Even so far</span>
             )}
           </div>
         );
       })}
-      <p className="mt-2 text-[13px] leading-snug text-muted-foreground">Beat it: you were right and the bot wasn&apos;t. Level: you both were, so nobody scored. It won: the bot was right and you weren&apos;t.</p>
+      <p className="mt-2 text-detail leading-snug text-muted-foreground">Beat it: you were right and the bot wasn&apos;t. Level: you both were, so nobody scored. It won: the bot was right and you weren&apos;t.</p>
     </section>
   );
 }
@@ -929,12 +929,12 @@ export function AgainstTheBot({ g }: { g: GameView }) {
 export function NextCell({ set, you, due }: { set: boolean | null | undefined; you: boolean; due: boolean }) {
   if (you && due && !set) return <NextTag due>Due</NextTag>;
   if (set === undefined || set === null) return null;
-  return set ? <NextTag>Set</NextTag> : <span className="text-[13px] text-muted-foreground">–</span>;
+  return set ? <NextTag>Set</NextTag> : <span className="text-detail text-muted-foreground">–</span>;
 }
 
 function NextTag({ due, children }: { due?: boolean; children: ReactNode }) {
   // A solid chip (round e3r §4: dashed boxes read as placeholders): Set on a quiet teal, Due outlined in the ink.
-  return <i className={`type-caption grid size-[26px] place-items-center rounded-[3px] text-[11px] not-italic tracking-[0.01em] ${due ? "text-foreground shadow-[inset_0_0_0_1.5px_var(--foreground)]" : "bg-secondary text-foreground"}`}>{children}</i>;
+  return <i className={`type-caption grid size-[26px] place-items-center rounded-[3px] text-badge not-italic tracking-[0.01em] ${due ? "text-foreground shadow-[inset_0_0_0_1.5px_var(--foreground)]" : "bg-secondary text-foreground"}`}>{children}</i>;
 }
 
 // ---------- You ----------
@@ -951,11 +951,11 @@ export function YouSection({ g, m, show, seasonId, drill }: { g: GameView; m: Pa
         <Avatar id={r.userId ?? r.playerId} name={r.name} size={40} />
         <div className="min-w-0">
           <b className="type-caption block text-[28px] leading-none">You</b>
-          <small className="mt-1 block text-[14px] text-muted-foreground">
+          <small className="mt-1 block text-body-small text-muted-foreground">
             {place} of {g.players} · {totalWords(g, r)}
           </small>
         </div>
-        <button type="button" data-door-you onClick={() => drill.open({ kind: "person", playerId: r.playerId, episode })} className="ml-auto inline-flex min-h-11 flex-none items-center gap-0.5 text-[14px] font-semibold">
+        <button type="button" data-door-you onClick={() => drill.open({ kind: "person", playerId: r.playerId, episode })} className="ml-auto inline-flex min-h-11 flex-none items-center gap-0.5 text-body-small font-semibold">
           Your sheet
           <ChevronRight className="size-4" aria-hidden />
         </button>

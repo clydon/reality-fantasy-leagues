@@ -65,12 +65,12 @@ function UpdateRow({ u }: { u: HowItWorksPage["how"]["updates"]["shown"][number]
   return (
     <div className="flex items-start gap-4 border-t border-border py-3">
       <span className="w-9 flex-none text-center">
-        <small className="type-caption block text-[11px] text-muted-foreground">Ep</small>
+        <small className="type-caption block text-badge text-muted-foreground">Ep</small>
         <b className="type-num text-[26px] leading-none">{u.episode}</b>
       </span>
       <span className="min-w-0 flex-1">
-        <b className="block text-[16px]">{u.title}</b>
-        <small className="block text-[14px] leading-snug text-muted-foreground">{u.detail}</small>
+        <b className="block text-body">{u.title}</b>
+        <small className="block text-body-small leading-snug text-muted-foreground">{u.detail}</small>
       </span>
       {u.tag && <span className="type-caption rounded-[2px] bg-good px-2 py-0.5 text-[12px] tracking-[0.08em] text-good-foreground">{u.tag}</span>}
     </div>
@@ -81,7 +81,7 @@ function Head({ jump, title, aside }: { jump?: string; title: string | null; asi
   return (
     <div data-jump-to={jump} className="mb-3 mt-[26px] flex scroll-mt-16 items-baseline justify-between gap-3 px-2">
       <h2 className="type-caption text-[24px]">{title}</h2>
-      {aside && <span className="text-[13px] text-muted-foreground">{aside}</span>}
+      {aside && <span className="text-detail text-muted-foreground">{aside}</span>}
     </div>
   );
 }
@@ -141,7 +141,7 @@ export function HowItWorksBody({
             <Trophy className="size-4" aria-hidden />
             {how.kind.name}
           </span>
-          {how.tagline && <span className="-ml-2 flex items-center rounded-r-[3px] bg-plate py-1.5 pl-4 pr-3 text-[15px] font-semibold text-plate-foreground">{how.tagline}</span>}
+          {how.tagline && <span className="-ml-2 flex items-center rounded-r-[3px] bg-plate py-1.5 pl-4 pr-3 text-row font-semibold text-plate-foreground">{how.tagline}</span>}
         </span>
       </section>
       {how.premise && <p className="px-2 pt-4 text-[17px] leading-relaxed">{how.premise}</p>}
@@ -152,7 +152,7 @@ export function HowItWorksBody({
             type="button"
             data-try
             onClick={() => jump(j.key)}
-            className="h-10 flex-none rounded-[3px] px-3 text-[15px] font-semibold text-muted-foreground outline-1 -outline-offset-1 outline-input"
+            className="h-10 flex-none rounded-[3px] px-3 text-row font-semibold text-muted-foreground outline-1 -outline-offset-1 outline-input"
           >
             {j.label}
           </button>
@@ -178,9 +178,9 @@ export function HowItWorksBody({
                     </span>
                   )}
                 </div>
-                {seg.summary && <p className="mt-1 text-[15px] leading-snug text-muted-foreground">{seg.summary.replace(/\.$/, "")}</p>}
+                {seg.summary && <p className="mt-1 text-row leading-snug text-muted-foreground">{seg.summary.replace(/\.$/, "")}</p>}
                 {(seg.decided || seg.often) && (
-                  <p className="mt-1.5 flex items-center gap-1.5 text-[13px] font-semibold text-muted-foreground">
+                  <p className="mt-1.5 flex items-center gap-1.5 text-detail font-semibold text-muted-foreground">
                     <Icon className="size-4 flex-none" aria-hidden />
                     {[seg.decided, seg.often].filter(Boolean).join(" · ")}
                   </p>
@@ -206,7 +206,7 @@ export function HowItWorksBody({
                 />
               ))}
             </div>
-            <div className="mt-2 flex justify-between text-[13px] text-muted-foreground">
+            <div className="mt-2 flex justify-between text-detail text-muted-foreground">
               <span>
                 {s.unit} 1
               </span>
@@ -227,7 +227,7 @@ export function HowItWorksBody({
               {i > 0 && <ChevronRight className="mt-1 size-4 flex-none text-muted-foreground" aria-hidden />}
               <div className="min-w-0">
                 <b className={`type-caption block text-[19px] ${p.started ? "" : "text-muted-foreground"}`}>{p.name}</b>
-                <small className="block text-[13px] leading-tight text-muted-foreground">{p.when}</small>
+                <small className="block text-detail leading-tight text-muted-foreground">{p.when}</small>
               </div>
             </div>
           ))}
@@ -246,7 +246,7 @@ export function HowItWorksBody({
             ))}
           </div>
         )}
-        <p className="mt-2.5 text-[15px] leading-snug text-muted-foreground">{[how.who.line, how.who.groups].filter(Boolean).join(" ")}</p>
+        <p className="mt-2.5 text-row leading-snug text-muted-foreground">{[how.who.line, how.who.groups].filter(Boolean).join(" ")}</p>
       </div>
 
       {/* Ways out, twists */}
@@ -255,13 +255,13 @@ export function HowItWorksBody({
           <Head title={how.waysOut.label} />
           <div className="flex flex-wrap gap-2 px-2">
             {how.waysOut.out.map((w) => (
-              <span key={w.id} className="rounded-[3px] bg-card px-3 py-2 text-[15px] font-semibold">
+              <span key={w.id} className="rounded-[3px] bg-card px-3 py-2 text-row font-semibold">
                 {w.name}
               </span>
             ))}
           </div>
           {how.waysOut.end && (
-            <p className="mt-3 flex items-start gap-2 px-2 text-[15px] leading-snug">
+            <p className="mt-3 flex items-start gap-2 px-2 text-row leading-snug">
               <Crown className="mt-0.5 size-[18px] flex-none text-chyron-line" aria-hidden />
               {how.waysOut.end}
             </p>
@@ -276,8 +276,8 @@ export function HowItWorksBody({
               <div key={t.id} className="flex items-start gap-3 border-t border-border py-3">
                 <IconBox icon={Shuffle} />
                 <span className="min-w-0 flex-1">
-                  <b className="block text-[16px]">{t.name}</b>
-                  <small className="block text-[14px] leading-snug text-muted-foreground">{t.line}</small>
+                  <b className="block text-body">{t.name}</b>
+                  <small className="block text-body-small leading-snug text-muted-foreground">{t.line}</small>
                 </span>
               </div>
             ))}
@@ -290,10 +290,10 @@ export function HowItWorksBody({
       <div className="px-2">
         {how.points.groups.map((g) => (
           <div key={g.id} className="mb-2">
-            <p className="type-caption border-b border-border pb-2 pt-3 text-[13px] tracking-[0.04em] text-muted-foreground">{g.label}</p>
+            <p className="type-caption border-b border-border pb-2 pt-3 text-detail tracking-[0.04em] text-muted-foreground">{g.label}</p>
             {g.items.map((it) => (
               <div key={it.id} className="flex min-h-11 items-center justify-between gap-3 border-b border-border py-1.5">
-                <span className="text-[15px]">{it.label}</span>
+                <span className="text-row">{it.label}</span>
                 {it.points != null && (
                   <b className={`type-num flex-none text-[22px] ${it.points > 0 ? "text-good" : it.points < 0 ? "text-live" : "text-muted-foreground"}`}>
                     {it.points > 0 ? `+${it.points}` : it.points < 0 ? `−${Math.abs(it.points)}` : "0"}
@@ -322,12 +322,12 @@ export function HowItWorksBody({
             {how.updates.hidden && (
               <div className="flex items-start gap-4 border-t border-border py-3 text-muted-foreground">
                 <span className="w-9 flex-none text-center">
-                  <small className="type-caption block text-[11px]">Ep</small>
+                  <small className="type-caption block text-badge">Ep</small>
                   <b className="type-num text-[26px] leading-none">{how.updates.hidden.from}</b>
                 </span>
                 <span className="min-w-0 flex-1">
-                  <b className="block text-[16px]">{how.updates.hidden.title}</b>
-                  <small className="block text-[14px] leading-snug">{how.updates.hidden.detail}</small>
+                  <b className="block text-body">{how.updates.hidden.title}</b>
+                  <small className="block text-body-small leading-snug">{how.updates.hidden.detail}</small>
                 </span>
               </div>
             )}
@@ -338,7 +338,7 @@ export function HowItWorksBody({
       )}
 
       {how.lineage && (
-        <p className="mt-6 flex items-start gap-2 px-2 text-[14px] leading-snug text-muted-foreground">
+        <p className="mt-6 flex items-start gap-2 px-2 text-body-small leading-snug text-muted-foreground">
           <BookOpen className="mt-0.5 size-4 flex-none" aria-hidden />
           {how.lineage}
         </p>
@@ -349,17 +349,17 @@ export function HowItWorksBody({
           data-rulebook-check
           disabled={checking}
           onClick={check}
-          className="nd-press mx-2 mt-3 flex min-h-12 w-[calc(100%-16px)] items-center gap-2 rounded-[3px] bg-card px-3 text-left text-[15px] font-semibold disabled:opacity-60"
+          className="nd-press mx-2 mt-3 flex min-h-12 w-[calc(100%-16px)] items-center gap-2 rounded-[3px] bg-card px-3 text-left text-row font-semibold disabled:opacity-60"
         >
           <Check className="size-[18px] text-good" strokeWidth={2.6} aria-hidden />
           <span className="min-w-0 flex-1">
             Looks right to us
-            <small className="block text-[13px] font-normal text-muted-foreground">You&apos;ve watched it: say the rulebook matches the show</small>
+            <small className="block text-detail font-normal text-muted-foreground">You&apos;ve watched it: say the rulebook matches the show</small>
           </span>
         </button>
       )}
       {suggest && page.check === "done" && (
-        <p data-rulebook-checked className="mx-2 mt-3 flex items-center gap-2 text-[14px] text-muted-foreground">
+        <p data-rulebook-checked className="mx-2 mt-3 flex items-center gap-2 text-body-small text-muted-foreground">
           <Check className="size-4 text-good" strokeWidth={2.6} aria-hidden />
           Your couch said it looks right
         </p>
@@ -370,7 +370,7 @@ export function HowItWorksBody({
             type="button"
             data-suggest-fix
             onClick={() => setFixing(true)}
-            className="mx-2 mt-3 flex h-12 w-[calc(100%-16px)] items-center gap-2 rounded-[3px] px-3 text-[15px] font-semibold text-muted-foreground outline-1 -outline-offset-1 outline-input"
+            className="mx-2 mt-3 flex h-12 w-[calc(100%-16px)] items-center gap-2 rounded-[3px] px-3 text-row font-semibold text-muted-foreground outline-1 -outline-offset-1 outline-input"
           >
             <CircleQuestionMark className="size-[18px]" aria-hidden />
             Something off? Suggest a fix
@@ -405,7 +405,7 @@ function SuggestFixSheet({ seasonId, couchId, name, onClose }: { seasonId: strin
           ))}
         </div>
         <label className="mt-4 block">
-          <span className="type-caption block text-[13px] tracking-[0.04em] text-muted-foreground">What&apos;s off?</span>
+          <span className="type-caption block text-detail tracking-[0.04em] text-muted-foreground">What&apos;s off?</span>
           <textarea
             data-suggest-note
             rows={3}
@@ -435,7 +435,7 @@ function SuggestFixSheet({ seasonId, couchId, name, onClose }: { seasonId: strin
         >
           Send
         </Btn>
-        <p className="mt-2 text-center text-[13px] text-muted-foreground">Nothing changes until it&apos;s fixed. When it is, every couch gets it.</p>
+        <p className="mt-2 text-center text-detail text-muted-foreground">Nothing changes until it&apos;s fixed. When it is, every couch gets it.</p>
       </div>
     </Sheet>
   );

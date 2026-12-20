@@ -40,7 +40,7 @@ function Stage({ s, first, late }: { s: ResultsStage; first: boolean; late: bool
   return (
     <li data-stage={s.mark} aria-label={first ? `Aired, ${s.under}` : `${s.label}: ${said(s)}`}>
       <StageBar mark={s.mark} landed={landed} />
-      <b className={`mt-2 block text-[14px] leading-tight ${s.mark === "empty" ? "text-muted-foreground" : ""}`}>{s.label}</b>
+      <b className={`mt-2 block text-body-small leading-tight ${s.mark === "empty" ? "text-muted-foreground" : ""}`}>{s.label}</b>
       <small className="mt-0.5 flex h-[18px] items-center gap-1.5 text-xs text-muted-foreground">
         {s.face ? <Avatar id={s.face.id} name={s.face.name} size={16} /> : null}
         <span className="truncate">{s.under}</span>
@@ -77,7 +77,7 @@ export function ResultsCard({ view, onAction, busy = false }: { view: ResultsVie
             data-results-action={q.id}
             disabled={busy}
             onClick={() => onAction(q.id)}
-            className="nd-press min-h-11 px-1 text-[14px] font-bold text-muted-foreground underline decoration-border underline-offset-4 hover:text-foreground"
+            className="nd-press min-h-11 px-1 text-body-small font-bold text-muted-foreground underline decoration-border underline-offset-4 hover:text-foreground"
           >
             {q.label}
           </button>

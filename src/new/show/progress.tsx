@@ -232,9 +232,9 @@ export function ProgressControl({
         >
           <span className="min-w-0">
             {/* No mark (results show as they come: a sport by default): what's next is the line. */}
-            <b className="block truncate text-[15px] font-bold leading-tight">{words.mark ?? words.next ?? "Where you are"}</b>
+            <b className="block truncate text-row font-bold leading-tight">{words.mark ?? words.next ?? "Where you are"}</b>
             {words.mark && words.next && (
-              <span data-progress-next className="mt-0.5 flex items-center gap-1.5 truncate text-[13px] leading-tight text-muted-foreground">
+              <span data-progress-next className="mt-0.5 flex items-center gap-1.5 truncate text-detail leading-tight text-muted-foreground">
                 {words.live && <i className="size-2 flex-none animate-pulse rounded-full bg-live" aria-hidden />}
                 {words.next}
               </span>
@@ -269,16 +269,16 @@ export function ProgressControl({
           className="nd-press -mx-1 flex min-h-11 min-w-0 items-center gap-1.5 px-1 text-left"
         >
           <span className="min-w-0">
-            {words.mark && <b className="block text-[16px] font-bold leading-tight">{words.mark}</b>}
+            {words.mark && <b className="block text-body font-bold leading-tight">{words.mark}</b>}
             {words.next ? (
-              <span data-progress-next className="mt-0.5 flex items-center gap-1.5 text-[14px] leading-tight text-white/85">
+              <span data-progress-next className="mt-0.5 flex items-center gap-1.5 text-body-small leading-tight text-white/85">
                 {words.live && <i className="size-2 flex-none animate-pulse rounded-full bg-live" aria-hidden />}
                 {words.next}
               </span>
             ) : (
               // What's next comes under your mark once the page is whole, or never (the card says it): its line is held either way, so
               // your mark stands still (BACKLOG 532: it rose 10 px as the line came).
-              words.mark && <span aria-hidden className="mt-0.5 block text-[14px] leading-tight">&nbsp;</span>
+              words.mark && <span aria-hidden className="mt-0.5 block text-body-small leading-tight">&nbsp;</span>
             )}
           </span>
           {words.mark && <ChevronRight className="size-[18px] flex-none self-start text-white/85" aria-hidden />}
@@ -321,7 +321,7 @@ export function ProgressControl({
               <span className="flex flex-col items-center leading-tight">
                 <span className="whitespace-nowrap">{paced.busy ? "Revealing…" : `Reveal ${epName(show.words, action.n, "short")}`}</span>
                 {!paced.busy && (pace.ahead || pace.games.length > 1) && (
-                  <small data-progress-ahead className="text-[13px] font-semibold opacity-75">
+                  <small data-progress-ahead className="text-detail font-semibold opacity-75">
                     {pace.ahead ?? `${pace.games.length} games`}
                   </small>
                 )}
@@ -355,7 +355,7 @@ function SmallButton({ primary, className = "", children, ...props }: React.Comp
     <button
       type="button"
       {...props}
-      className={`nd-press flex h-10 flex-none items-center whitespace-nowrap rounded-[3px] px-3.5 text-[15px] font-bold ${
+      className={`nd-press flex h-10 flex-none items-center whitespace-nowrap rounded-[3px] px-3.5 text-row font-bold ${
         primary ? "bg-chyron text-chyron-foreground" : "text-foreground outline-[1.5px] -outline-offset-[1.5px] outline-foreground/60"
       } ${className}`}
     >
@@ -370,7 +370,7 @@ function PlateButton({ primary, fill, className = "", children, ...props }: Reac
     <button
       type="button"
       {...props}
-      className={`nd-press flex h-12 items-center justify-center gap-2 rounded-[4px] px-3 text-[16px] font-bold ${
+      className={`nd-press flex h-12 items-center justify-center gap-2 rounded-[4px] px-3 text-body font-bold ${
         primary ? "flex-[1.4] bg-chyron text-chyron-foreground" : fill ? "flex-[1.4] bg-plate text-plate-foreground" : "flex-1 bg-[rgba(16,14,21,.55)] text-white outline-[1.5px] -outline-offset-[1.5px] outline-white/70 backdrop-blur-sm"
       } ${className}`}
     >
@@ -537,7 +537,7 @@ function Ruler({
                 <small
                   data-ruler-chip={n === yourEp ? "you" : isLive ? "live" : isNext && n !== upEp ? "airs" : "next"}
                   style={{ transform: `translateX(${shift(n)}px)` }}
-                  className={`type-num relative mt-0.5 block min-w-[19px] rounded-[3px] px-[3px] py-[2px] text-center text-[11px] font-extrabold leading-none ${
+                  className={`type-num relative mt-0.5 block min-w-[19px] rounded-[3px] px-[3px] py-[2px] text-center text-badge font-extrabold leading-none ${
                     n === yourEp ? "bg-white text-[#121018]" : `outline-[1.5px] -outline-offset-[1.5px] ${isLive ? "outline-live" : "outline-white"} text-white`
                   }`}
                 >
@@ -545,7 +545,7 @@ function Ruler({
                   {isNext && nextDay && <span data-ruler-day className="absolute left-1/2 top-[calc(100%+3px)] -translate-x-1/2 whitespace-nowrap text-[10px] font-bold uppercase tracking-[.04em] text-white/85">{nextDay}</span>}
                 </small>
               ) : (
-                <small style={{ transform: `translateX(${shift(n)}px)` }} className={`type-num mt-0.5 block text-center text-[11px] leading-none ${isLive ? "font-bold text-live" : isNext ? "font-bold text-white" : out(n) ? "font-bold text-white" : n <= aired ? "text-white/80" : "text-white/55"}`}>
+                <small style={{ transform: `translateX(${shift(n)}px)` }} className={`type-num mt-0.5 block text-center text-badge leading-none ${isLive ? "font-bold text-live" : isNext ? "font-bold text-white" : out(n) ? "font-bold text-white" : n <= aired ? "text-white/80" : "text-white/55"}`}>
                   {n}
                 </small>
               ))}
@@ -581,7 +581,7 @@ function Ruler({
               </span>
             ))}
             {more > 0 && (
-              <span className="type-num -mb-1.5 grid size-7 place-items-center rounded-[4px] bg-[rgba(16,14,21,.85)] text-[11px] font-bold text-white">+{more}</span>
+              <span className="type-num -mb-1.5 grid size-7 place-items-center rounded-[4px] bg-[rgba(16,14,21,.85)] text-badge font-bold text-white">+{more}</span>
             )}
           </FaceColumn>
         );
@@ -616,7 +616,7 @@ function Ruler({
       <span data-ruler-body className="pointer-events-none relative block">
         {body}
         {/* Its place held on a couch from the first frame; its words come with the couch's faces (BACKLOG 532). */}
-        {(couch || couchRoom) && <span data-ruler-everyone={couch ? "" : "held"} className="mt-1 flex h-5 items-center justify-end gap-1 text-[14px] font-semibold leading-5 text-white/85">{everyone}</span>}
+        {(couch || couchRoom) && <span data-ruler-everyone={couch ? "" : "held"} className="mt-1 flex h-5 items-center justify-end gap-1 text-body-small font-semibold leading-5 text-white/85">{everyone}</span>}
       </span>
       {doors.length > 0 && (
         <span className="pointer-events-none absolute inset-x-[18px] top-0" style={{ height: face + lift + 26 }}>
