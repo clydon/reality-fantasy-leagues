@@ -446,8 +446,9 @@ export function YoursRow({ game, calls, sc, n, onFace, onDoor, onAnswer }: { gam
             />,
           ]
         : [
+            // Locked with none (l4-shape.md A2): what that costs, said once.
             <span key="none" className="flex h-11 items-center text-detail text-muted-foreground">
-              No pick this episode
+              No pick for Ep {n} · counts as a wrong pick
             </span>,
           ];
     } else {

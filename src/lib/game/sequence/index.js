@@ -538,12 +538,18 @@ function poolPick(t, right, points) {
 }
 /**
  * A night's picks (`judged`: [[key, right]], its first pick and a second that counted): its right ones first, then its wrong ones,
- * so a night with a wrong pick ends the streak whichever pick it was. Each key's outcome (poolPick).
+ * so a night with a wrong pick ends the streak whichever pick it was. Each key's outcome (poolPick). Each right pick scores, but a
+ * streak counts nights, not picks (the main session, 2026-12-20: "9 in a row" after 5 episodes read as nonsense): a night survived
+ * adds one however many of its picks were right; a forgiven night keeps it.
  */
 function poolNight(t, judged, points) {
   const outcome = {};
+  const was = { current: t.current, longest: t.longest };
   judged.filter(([, right]) => right).forEach(([k]) => { outcome[k] = poolPick(t, true, points); });
   judged.filter(([, right]) => !right).forEach(([k]) => { outcome[k] = poolPick(t, false, points); });
+  const reached = was.current + (judged.some(([, right]) => right) ? 1 : 0);
+  t.longest = Math.max(was.longest, reached);
+  if (t.current !== 0) t.current = reached;
   return outcome;
 }
 /**

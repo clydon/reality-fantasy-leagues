@@ -1,11 +1,12 @@
 "use client";
 
-import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type JSX, type ReactNode } from "react";
 import { Check, ChevronDown, ChevronRight, Heart } from "lucide-react";
 import { epName } from "@/lib/game/show-words";
 import { boardState, firstName, glanceOf, lineAt, num, playsOf, railLayout, rec, type GlanceM, type GPerson } from "@/lib/game/glance";
 import type { GameView } from "@/lib/game/game-view";
 import { cardWords, glanceLead, glanceLife, ordinal, placeWords, type LifeState } from "@/lib/game/modules";
+import { lockTime } from "../clock";
 import { couches, useAfterCouch, type JoinGame } from "../data";
 import { toast } from "../ui/toast";
 import { NavLink, useNav } from "../nav";
@@ -104,8 +105,36 @@ function CastChipFace({ c }: { c: GameView["cast"][number] | undefined }) {
 
 const pts = (v: number) => <b className={`type-num text-detail ${v > 0 ? "" : "text-muted-foreground"}`}>{v > 0 ? `+${num(v)}` : v < 0 ? `−${num(-v)}` : "0"}</b>;
 
+/** A pool's next pick as a people-line chip (l4-shape.md A2): set, the castaway's face with "Your pick"; due, an empty square on
+ *  Raised (no dashes, no "?") with what the game asks and when it locks. Null when picks are closed with none (nothing to do). */
+function nextPick(g: GameView, gl: GlanceM, castOf: (id: string) => GameView["cast"][number] | undefined): { chip: { key: string; node: JSX.Element }; label: string } | null {
+  const P = g.pick!;
+  const chosen = P.picks.length ? P.picks : P.pick ? [P.pick] : [];
+  if (chosen.length) {
+    const c = castOf(chosen[0]);
+    return { chip: { key: "next", node: <Who face={<CastChipFace c={c} />} name={firstName(c?.name)} second={<b className="text-badge font-bold uppercase tracking-[0.04em] text-foreground">Your pick</b>} /> }, label: gl.now.title };
+  }
+  if (gl.now.state !== "due") return null;
+  const when = gl.now.locks ? `locks ${lockTime(Date.parse(gl.now.locks))}` : "";
+  return {
+    chip: {
+      key: "next",
+      node: (
+        <span data-board-next-pick className="flex h-11 min-w-0 items-center gap-1.5">
+          <i aria-hidden className="size-7 flex-none rounded-[2px] bg-secondary" />
+          <span className="flex min-w-0 flex-col leading-tight">
+            <b className="block truncate text-detail font-semibold text-foreground">{gl.now.title}</b>
+            {when && <span className="block truncate text-detail text-muted-foreground">{when}</span>}
+          </span>
+        </span>
+      ),
+    },
+    label: [gl.now.title, when].filter(Boolean).join(" · "),
+  };
+}
+
 /** The card's people line, in its own words for the screen reader (the chips are hidden: the label says them). */
-function peopleOf(g: GameView, gl: GlanceM, n: number, life: LifeState, watcher: boolean): { chips: { key: string; node: ReactNode }[]; bench: { key: string; node: ReactNode }[]; label: string } {
+function peopleOf(show: ShowData, g: GameView, gl: GlanceM, n: number, life: LifeState, watcher: boolean): { chips: { key: string; node: ReactNode }[]; bench: { key: string; node: ReactNode }[]; label: string } {
   const castOf = (id: string) => g.cast.find((c) => c.id === id);
   const person = (p: GPerson, second: ReactNode) => ({ key: p.playerId, node: <Who face={<PersonTile id={p.userId ?? p.playerId} name={p.name} size={28} you={p.you && !watcher} bot={p.bot} />} name={p.you && !watcher ? "You" : p.first} second={second} /> });
   // Before the start and in the draft: who's in, faces and names, no numbers.
@@ -136,7 +165,9 @@ function peopleOf(g: GameView, gl: GlanceM, n: number, life: LifeState, watcher:
     const chips = me.plays.map((x) => {
       const c = castOf(x.id);
       const home = pool && pick(x.id)?.correct === false;
-      const second = pool ? (home ? <b className="text-live">Out</b> : <b className="text-badge font-bold uppercase tracking-[0.04em]">Your pick</b>) : pts(x.pts);
+      // A decided night's pick says its result (l4-shape.md A2: "Ori · stayed"), never "Your pick"; still to be decided, "Your pick".
+      const decided = pool ? pick(x.id)?.correct : null;
+      const second = pool ? (home ? <b className="text-live">Went home</b> : decided ? <b className="text-good">Stayed</b> : <b className="text-badge font-bold uppercase tracking-[0.04em]">Your pick</b>) : pts(x.pts);
       return { key: x.id, node: <Who face={<CastChipFace c={c} />} name={firstName(c?.name)} second={second} out={!!c?.left && (c.out ?? 99) <= n} /> };
     });
     // The bench only when someone on it outscored a starter (it tells you something then).
@@ -146,8 +177,12 @@ function peopleOf(g: GameView, gl: GlanceM, n: number, life: LifeState, watcher:
       const c = castOf(b.id);
       return { key: b.id, node: <Who bench face={<CastChipFace c={c} />} name={firstName(c?.name)} second={<span className="type-num text-detail text-muted-foreground">+{num(b.pts)} bench</span>} /> };
     });
-    const said = me.plays.map((x) => `${firstName(castOf(x.id)?.name)} ${pool ? (pick(x.id)?.correct === false ? "out" : "your pick") : num(x.pts)}`);
-    return { chips, bench, label: `${pool ? "Your pick" : "Your starters"}: ${said.join(", ")}${better.length ? `. On your bench: ${better.map((b) => `${firstName(castOf(b.id)?.name)} ${num(b.pts)}`).join(", ")}` : ""}` };
+    const said = me.plays.map((x) => `${firstName(castOf(x.id)?.name)} ${pool ? (pick(x.id)?.correct === false ? "went home" : pick(x.id)?.correct ? "stayed" : "your pick") : num(x.pts)}`);
+    // A pool's next pick beside last night's (A2): due, an empty square and what the game asks with its lock; set, the face and
+    // "Your pick" (yours in white caps); closed with none, nothing here (the fact says it).
+    const next = pool && g.pick && g.pick.episode > n ? nextPick(g, gl, castOf) : null;
+    if (next) chips.push(next.chip);
+    return { chips, bench, label: `${pool ? `Your ${epName(show.words, n, "short")} pick` : "Your starters"}: ${said.join(", ")}${next ? `. ${next.label}` : ""}${better.length ? `. On your bench: ${better.map((b) => `${firstName(castOf(b.id)?.name)} ${num(b.pts)}`).join(", ")}` : ""}` };
   }
   // A team that stays (Outlast): who's still in, who went home in place.
   if (you.team.length) {
@@ -183,7 +218,7 @@ function BoardCard({ show, x, n, open, onToggle, openDoor, watcher, join }: { sh
   const due = !watcher && (st.due || show.moves.some((m) => m.kind === "pickup" && m.leagueId === whole.leagueId));
   // Who's set for the next episode (BACKLOG 573 (1)): the game's own read of each seat's move, shown in the opened card.
   const set = !watcher && !over && life.life !== "before" && life.life !== "draft" && g.progress && g.progress.episode > n && g.progress.of > 1 ? g.progress : null;
-  const people = peopleOf(g, gl, n, life.life, watcher);
+  const people = peopleOf(show, g, gl, n, life.life, watcher);
   const shownChips = people.chips.slice(0, 4);
   const more = people.chips.length - shownChips.length;
   const flat = !people.chips.length;

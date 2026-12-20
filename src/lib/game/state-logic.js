@@ -5721,8 +5721,10 @@ class PickEmLogic {
     // C5: a pick that repeats freely (repeat 'any'): anyone still in, every episode.
     const repeat = gameOf(state).get.repeat;
     if(repeat === 'any') return { available: remaining, blocked };
+    // Only the game's own episodes (its span): a pick before the game starts uses nobody (lane 4, l4-shape.md A5: "Used Ep 4" on a
+    // game starting Ep 6).
     const prior = [...state.episodes]
-      .filter(e => e.number < ep.number)
+      .filter(e => e.number < ep.number && inPlay(state, e.number))
       .sort((a,b) => a.number - b.number)
       .flatMap(e => {
         // The pick that stood (made ahead with backups, the first of them still in).

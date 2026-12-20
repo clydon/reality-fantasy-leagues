@@ -7,8 +7,9 @@
 //            (the tape's box scores summed), the rest its roster's
 //   logos    each team's logo as the couch's own team picture, composed as the user's couch got them (couch-team-pictures.js), each
 //            downloaded once into .ui-atlas/real-pictures/ (ignored)
-//   faces    the zt people wear the faces everyone gets by default (BACKLOG 600: Open Peeps drawn from their ids, in the app): any
-//            uploaded picture taken out and any chosen face put back (FACES=initial: their initials, for a before frame)
+//   faces    the zt people wear Open Peeps faces (BACKLOG 600), each one's fixed by first name with a fixed colour (LOOKS), so the
+//            same person looks the same in every world and frame: any uploaded picture taken out (FACES=initial: their initials, for
+//            a before frame)
 //   league   the couch's league art: alex's choice of the league's own photo (league-art.ts)
 //   show     the zt Survivor's poster and backdrop, as test-art.js saved Survivor's (~/rfl-art-cache, served from public/test-art/,
 //            both ignored); its cast already wears the mock's real photos (new-fixture.js)
@@ -181,11 +182,22 @@ async function load(pool, couch) {
   );
 }
 
-/** The zt_nd people's faces: null, the ones their ids make (no picture over them); "initial", their initials as before faces. */
+/**
+ * The same face and colour for each zt person in every world (the main session, 2026-12-20: the worlds make the zt users with new
+ * ids on each `up`, and a face and colour are seeded by id, so alex wore another face in each before and after frame). Keyed by
+ * first name: one of the bunch each (src/lib/faces.ts BUNCH) and one palette colour each (src/lib/people.ts PALETTE).
+ */
+const LOOKS = { alex: ["peep-12", "#8db85e"], riley: ["peep-31", "#5089c9"], jordan: ["peep-47", "#e86f9a"], sam: ["peep-5", "#f2804b"], casey: ["peep-70", "#a76bb0"] };
+
+/** The zt_nd people's faces: each one's fixed face and colour (LOOKS; no picture over them); "initial", their initials as before faces. */
 async function faces(pool, face) {
   await pool.query(`DELETE FROM user_pictures WHERE user_id IN (SELECT id FROM "user" WHERE username LIKE 'zt\_nd\_%')`);
   await pool.query(`INSERT INTO user_settings (user_id) SELECT id FROM "user" WHERE username LIKE 'zt\_nd\_%' ON CONFLICT (user_id) DO NOTHING`);
-  await pool.query(`UPDATE user_settings SET face = $1 WHERE user_id IN (SELECT id FROM "user" WHERE username LIKE 'zt\_nd\_%')`, [face]);
+  const { rows } = await pool.query(`SELECT id, username FROM "user" WHERE username LIKE 'zt\_nd\_%'`);
+  for (const r of rows) {
+    const look = LOOKS[r.username.replace(/^zt_nd_/, "")] ?? null;
+    await pool.query(`UPDATE user_settings SET face = $2, colour = COALESCE($3, colour) WHERE user_id = $1`, [r.id, face ?? (look ? `openPeeps:${look[0]}` : null), look ? look[1] : null]);
+  }
 }
 
 async function down(pool) {

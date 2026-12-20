@@ -4,6 +4,8 @@
 // node. Types in action-items.d.ts.
 // eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS on purpose, see above
 const StateLogic = require("./state-logic.js");
+// eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS on purpose, see above
+const { pickAskOf } = require("./move-words.js");
 
 // Settled once every guess on it has been graded (selectors.ts's isBetSettled, repeated here so this
 // file needs nothing that isn't plain JS).
@@ -289,7 +291,8 @@ function liveItems(state, playerId) {
       !StateLogic.pickEmPickFor(state, ep.id, playerId) &&
       StateLogic.pickEmEligibility(state, ep.id, playerId).available.length > 0
     ) {
-      items.push({ kind: "pick", text: `Make your episode ${ep.number} pick`, href: "/pick", episode: ep.number, deadline: ep.airsAt || null });
+      // The move in the words of what the game asks (l4-shape.md A1: "Pick who stays", "Pick 2"), which every view reads.
+      items.push({ kind: "pick", text: pickAskOf(StateLogic.gameOf(state)), href: "/pick", episode: ep.number, deadline: ep.airsAt || null });
     }
   }
 

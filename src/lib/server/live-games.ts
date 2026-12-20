@@ -54,7 +54,9 @@ export interface LiveGameFace {
 export type LiveGamePicture =
   | { kind: "lineup"; players: { playerId: string; total: number; faces: LiveGameFace[]; bench: LiveGameFace[] }[] }
   | { kind: "team"; players: { playerId: string; in: number; team: (LiveGameFace & { outEp: number | null; counts?: boolean })[]; best?: { of: number; tonight: number } }[] }
-  | { kind: "picks"; picks: { playerId: string; castaway: string | null; streak: number; out: boolean }[] };
+  /** `sealed`: someone else's pick for an episode whose lock hasn't passed by the real clock (l4-shape.md A4: one gate on every view,
+   *  as Picks' "Picked"): picked, but not who. */
+  | { kind: "picks"; picks: { playerId: string; castaway: string | null; streak: number; out: boolean; sealed?: boolean }[] };
 
 export interface LiveGame {
   leagueId: string;
@@ -159,6 +161,9 @@ function pictureOf(draft: LeagueState, n: number, rows: TableRow[]): LiveGamePic
       kind: "picks",
       picks: rows.map((r) => {
         const pick = StateLogic.pickEmPickFor(draft, ep.id, r.playerId);
+        // One sealed gate (A4): another's pick shows once the episode's lock has passed by the real clock (watching on your own clock
+        // before it airs, it's only "Picked").
+        if (pick && !r.you && ep.airsAt && Date.parse(ep.airsAt) > Date.now()) return { playerId: r.playerId, castaway: null, streak: r.week ?? 0, out: false, sealed: true };
         // A pick who went home in the draft of tonight: their streak breaks (Round 2's Survival Pool card).
         const out = !!pick && draft.castaways.find((c) => c.id === pick.castawayId)?.status !== "active";
         return { playerId: r.playerId, castaway: pick ? nameOf(pick.castawayId) : null, streak: r.week ?? 0, out };

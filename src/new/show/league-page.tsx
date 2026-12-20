@@ -1215,7 +1215,8 @@ function PickEntry(p: LeagueProps) {
   const gl = glanceOf(wg, { next: show.upNext?.number ?? null });
   const n = gl.now;
   const P = wg.pick!;
-  const used = P.blocked.length;
+  // The cycle said once under the head (A5, A23): never twice, or everyone back once you've used them all; nothing when nothing's used.
+  const usedLine = !P.blocked.length || P.finale ? null : P.blocked.some((b) => b.reason === "used") ? "Used ones can't be picked again" : P.blocked.some((b) => b.reason === "cycle") ? `${P.available.length} you haven't used · then everyone's back` : null;
   // A game played on a card (objectives, weeks won): the card says what scores (docs/design-round/objectives-page.md).
   const card = wg.card?.next && wg.card.next.episode === P.episode ? wg.card.next : null;
   const rule = gl.main === "ladder" ? `Pick someone who ${wg.page.facts.waysOut ? `won't be ${wg.page.facts.waysOut}` : "stays"}. You can't repeat until you've used everyone: ${P.available.length} left this time round.` : card ? `Pick ${P.each === 1 ? "one" : P.each} for ${epName(show.words, P.episode, "short")}'s card: each objective one of them ticks scores for you, once${gl.design.value === "weeks" ? ", and whoever scores most wins the episode" : ""}.` : `Pick ${P.each === 1 ? "one" : P.each}. They score what they do in ${epName(show.words, P.episode, "short")}.`;
@@ -1233,10 +1234,10 @@ function PickEntry(p: LeagueProps) {
       {/* A seat behind, playing together: the pick open ahead of its locked week, picked without spoilers (E3's pool, 2026-12-09). */}
       {wg.ahead && show.header?.seasonId && <AheadRow show={show} seasonId={show.header.seasonId} game={wg} />}
       {!P.finale && !pool && <p className="mt-1 text-detail text-muted-foreground">{rule}</p>}
+      {usedLine && <p data-used-line className="type-small mt-1 text-muted-foreground">{usedLine}</p>}
       {card && <CardStrip show={show} wg={wg} day={card} />}
       <MovesInPlace show={show} seasonId={show.header?.seasonId ?? ""} game={wg} />
       {/* A pool's used ones are marked on its faces, and its picks so far are Your season's (piece 6): neither said twice. */}
-      {!pool && used > 0 && <p className="mt-2 text-detail text-muted-foreground">{used} used this time round</p>}
       {!pool && gl.design.value === "streak" && you && you.picks.length > 0 && (
         <>
           <p className="mb-1.5 mt-4 type-label text-muted-foreground">Your picks so far</p>
@@ -1418,7 +1419,8 @@ function ResultsTab(p: LeagueProps & { gl: GlanceM; kind: "scores" | "picks" | "
   // sealed until it locks.
   const ahead = p.kind === "picks" && wg.plays.next && !wg.plays.episodes.includes(wg.plays.next.episode) ? wg.plays.next.episode : null;
   const eps = ahead != null ? [...wg.plays.episodes, ahead] : wg.plays.episodes;
-  const [ep, setEp] = useState(gl.through);
+  // While picks are open it opens on the next episode (A3), then on the latest decided one.
+  const [ep, setEp] = useState(ahead != null && (wg.pick ? wg.pick.open : true) ? ahead : gl.through);
   const tp = p.kind === "scores" ? p.twist?.played.find((x) => x.episode === ep && x.twist) : null;
   const chip = tp ? `${tp.name ?? "A twist"} · ${tp.by ? `${tp.by.name}'s twist` : "nobody chose"}` : null;
   if (!eps.length || gl.through < 1)
@@ -1643,12 +1645,15 @@ function PickedBody({ show, wg, gl, drill, ep, compact = false }: PlaysProps) {
 
 /** The next episode's own page in a pool's Picks (piece 6 shape §4): who has picked, in the ladder's order, sealed until it locks. Your
  *  own "Not yet" is a door to My pick (no yellow: the tab's dot carries it). */
-function NextPicks({ wg, gl, ep, onMine }: PlaysProps & { onMine?: () => void }) {
+function NextPicks({ show, wg, gl, ep, onMine }: PlaysProps & { onMine?: () => void }) {
   const set = wg.plays.next?.set ?? {};
+  // Nudge beside someone's "Not yet" (A3: moved here from the ladder, where it cut Nine Lives' lines).
+  const { nudgeable, nudgeChip } = useNudge(show, wg);
   const rows = [...gl.field].sort((a, b) => a.place - b.place);
   return (
     <div data-next-picks={ep} className="nd-nudge-in-r">
-      <p className="mb-1 text-detail text-muted-foreground">Picks show when it locks</p>
+      {/* One gate with the watch along's door (A4): everyone's pick shows at the lock, as the episode plays. */}
+      <p className="mb-1 text-detail text-muted-foreground">{gl.now.state === "locked" || gl.now.state === "none" ? "Locked · picks show as it plays" : "Picks show when it locks"}</p>
       {rows.map((q) => {
         const picked = !!set[q.playerId];
         const body = (
@@ -1656,6 +1661,7 @@ function NextPicks({ wg, gl, ep, onMine }: PlaysProps & { onMine?: () => void })
             <PersonTile id={q.userId ?? q.playerId} name={q.name} size={34} you={q.you} bot={q.bot} />
             <b className="min-w-0 truncate text-body">{q.you ? "You" : q.first}</b>
             <span className={`ml-auto text-body-small ${picked ? "font-semibold text-foreground" : "text-muted-foreground"}`}>{picked ? "Picked" : "Not yet"}</span>
+            {!picked && !q.you && nudgeable(q) && nudgeChip(q)}
           </>
         );
         return q.you && !picked && onMine ? (
@@ -2476,6 +2482,52 @@ function BenchSeason({ show, wg, gl }: { show: ShowData; wg: GameView; gl: Glanc
  *  pips), their total, and a bar on one scale with the last episode lit (no gap figure between rungs: the user, 2026-12-03, "too much information ... you
  *  could just do the math yourself"; yours is the line above); the spec's lines (the cut, the
  *  playoffs). Tap anyone for you and them. */
+/** A friend's Nudge (BACKLOG 321; move-nudge.ts): whom you can nudge (someone whose move isn't in, by the app's own to-do; someone
+ *  behind on results has catching up to do first), for anyone on the couch, playing or watching; the app's reminder with your name,
+ *  once an episode, only they see it. `nudgeChip` is the quiet text action for a row. */
+function useNudge(show: ShowData, wg: GameView) {
+  const asks = !!show.couch && !show.readOnly && !wg.over;
+  const can = useNudgeable(wg.leagueId, asks).data?.players ?? [];
+  const [nudged, setNudged] = useState<Set<string>>(() => new Set());
+  const nudgeable = (x: GPerson) => asks && !x.you && !x.bot && !x.out && can.some((c) => c.playerId === x.playerId);
+  const sendNudge = async (x: GPerson) => {
+    setNudged((s) => new Set(s).add(x.playerId));
+    try {
+      await nudges.send(wg.leagueId, x.playerId);
+      toast(`Nudged ${x.first} · only ${x.first} sees it`);
+    } catch (e) {
+      const err = e as Error & { status?: number };
+      // Their move came in, or you nudged them already: the chip stays done. Anything else, it's yours to try again.
+      if (err.status !== 409)
+        setNudged((s) => {
+          const t = new Set(s);
+          t.delete(x.playerId);
+          return t;
+        });
+      toast.quiet(err.message);
+    }
+  };
+  const nudgeChip = (x: GPerson) => {
+    const done = nudged.has(x.playerId) || !!can.find((c) => c.playerId === x.playerId)?.nudged;
+    const forEp = can.find((c) => c.playerId === x.playerId)?.episode ?? 0;
+    return (
+      <button
+        type="button"
+        data-nudge={x.first}
+        disabled={done}
+        onClick={() => void sendNudge(x)}
+        aria-label={done ? `Nudged ${x.first}` : `Nudge ${x.first}: their ${epName(show.words, forEp, "short")} move isn't in`}
+        // A quiet text action, never louder than the number beside it (games-shape §4, PFD 9): no ring, a 44px target.
+        className="nd-press relative z-[2] inline-flex h-8 flex-none items-center gap-1 px-1 text-detail font-bold text-muted-foreground before:absolute before:-inset-y-1.5 before:inset-x-0 before:content-['']"
+      >
+        {done ? <Check className="size-3.5 text-good" strokeWidth={3} aria-hidden /> : <BellRing className="size-3.5" aria-hidden />}
+        {done ? "Nudged" : "Nudge"}
+      </button>
+    );
+  };
+  return { nudgeable, nudgeChip };
+}
+
 function Ladder({ show, wg, gl, drill }: LeagueProps & { gl: GlanceM }) {
   // Couch teams (lane 2 part 3's critique: "You" 1st and Riley 3rd on the same 28.5): the teams' rows above say the team's place, so
   // everyone's own ladder ranks by their own points.
@@ -2533,30 +2585,9 @@ function Ladder({ show, wg, gl, drill }: LeagueProps & { gl: GlanceM }) {
     });
   const raceFloor = race && banked && !race.h2h ? Math.min(...race.race.lines.flatMap((l) => l.totals)) : 0;
   const toneOf = race ? raceTone(race.race, lit, (id) => look.colour(id)) : null;
-  // A friend's Nudge (BACKLOG 321; move-nudge.ts): on the row of someone whose move isn't in, by the app's own to-do (someone behind
-  // on results has catching up to do first), for anyone on the couch, playing or watching; the app's reminder with your name, once
-  // an episode, only they see it.
-  const asks = !!show.couch && !show.readOnly && !wg.over;
-  const can = useNudgeable(wg.leagueId, asks).data?.players ?? [];
-  const [nudged, setNudged] = useState<Set<string>>(() => new Set());
-  const nudgeable = (x: GPerson) => asks && !x.you && !x.bot && !x.out && can.some((c) => c.playerId === x.playerId);
-  const sendNudge = async (x: GPerson) => {
-    setNudged((s) => new Set(s).add(x.playerId));
-    try {
-      await nudges.send(wg.leagueId, x.playerId);
-      toast(`Nudged ${x.first} · only ${x.first} sees it`);
-    } catch (e) {
-      const err = e as Error & { status?: number };
-      // Their move came in, or you nudged them already: the chip stays done. Anything else, it's yours to try again.
-      if (err.status !== 409)
-        setNudged((s) => {
-          const t = new Set(s);
-          t.delete(x.playerId);
-          return t;
-        });
-      toast.quiet(err.message);
-    }
-  };
+  // A friend's Nudge (BACKLOG 321): a pool's lives on Picks' next episode (lane 4, l4-shape.md A3), off its ladder.
+  const { nudgeable: canNudge, nudgeChip } = useNudge(show, wg);
+  const nudgeable = (x: GPerson) => wg.page.main !== "ladder" && canNudge(x);
   const sub = (x: GPerson): ReactNode => {
     const ps = pool?.by.get(x.playerId);
     // A pool with lives (lane 4, l4-shape.md A8): the latest thing that happened to the seat, in words ("Lost a life Ep 5 · mulligan used
@@ -2575,7 +2606,7 @@ function Ladder({ show, wg, gl, drill }: LeagueProps & { gl: GlanceM }) {
           : bought && (!lost || bought.episode >= lost.episode)
             ? `Bought back in ${ep(bought.episode)} · −${plural(bought.boughtBack ?? 0, "point")}`
             : lost
-              ? [`Lost a life ${ep(lost.episode)}`, mull ? `mulligan used ${ep(mull.episode)}` : null].filter(Boolean).join(" · ")
+              ? [`Lost a life ${ep(lost.episode)}`, mull ? `mulligan ${ep(mull.episode)}` : null].filter(Boolean).join(" · ")
               : mull
                 ? `Mulligan used ${ep(mull.episode)}`
                 : run
@@ -2632,22 +2663,7 @@ function Ladder({ show, wg, gl, drill }: LeagueProps & { gl: GlanceM }) {
     const isLit = !!race && lit === lineId;
     const lw = x.week != null && x.week > 0 && w != null ? Math.min(w, (x.week / span) * 100) : 0;
     const nw = w != null && lo < 0 && x.value < 0 ? (-x.value / span) * 100 : 0;
-    const done = nudged.has(x.playerId) || !!can.find((c) => c.playerId === x.playerId)?.nudged;
-    const forEp = can.find((c) => c.playerId === x.playerId)?.episode ?? 0;
-    const chip = nudgeable(x) ? (
-      <button
-        type="button"
-        data-nudge={x.first}
-        disabled={done}
-        onClick={() => void sendNudge(x)}
-        aria-label={done ? `Nudged ${x.first}` : `Nudge ${x.first}: their ${epName(show.words, forEp, "short")} move isn't in`}
-        // A quiet text action, never louder than the number beside it (games-shape §4, PFD 9): no ring, a 44px target.
-        className="nd-press relative z-[2] inline-flex h-8 flex-none items-center gap-1 px-1 text-detail font-bold text-muted-foreground before:absolute before:-inset-y-1.5 before:inset-x-0 before:content-['']"
-      >
-        {done ? <Check className="size-3.5 text-good" strokeWidth={3} aria-hidden /> : <BellRing className="size-3.5" aria-hidden />}
-        {done ? "Nudged" : "Nudge"}
-      </button>
-    ) : null;
+    const chip = nudgeable(x) ? nudgeChip(x) : null;
     const inner = (
       <>
         <span className={`type-num text-center text-num ${x.you ? "text-foreground" : "text-muted-foreground"}`}>{x.out && !pool ? "–" : x.place}</span>

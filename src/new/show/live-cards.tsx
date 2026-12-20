@@ -331,10 +331,11 @@ function Picks({ picks, rows, sc, onFace }: { picks: Extract<Picture, { kind: "p
           return (
             <li key={p.playerId} data-pick={r.name} data-out={p.out ? "1" : undefined}>
               <button type="button" disabled={!p.castaway || !onFace} onClick={p.castaway && onFace ? () => onFace(p.castaway!) : undefined} className={`nd-press grid w-full grid-cols-[48px_1fr_auto] items-center gap-3 rounded-[8px] p-2 text-left ${r.you ? "chosen" : "bg-secondary"}`}>
-              {p.castaway ? <CastFace name={p.castaway} sc={sc} size={48} /> : <span className="grid size-12 place-items-center rounded-[4px] bg-background/30 text-detail font-bold">?</span>}
+              {/* Sealed (A4) or none: a quiet square, never a "?". */}
+              {p.castaway ? <CastFace name={p.castaway} sc={sc} size={48} /> : <span aria-hidden className="size-12 rounded-[4px] bg-background/30" />}
               <span className="min-w-0">
-                <b className={`type-caption block truncate text-[20px] ${p.out ? "line-through" : ""}`}>{p.castaway ? firstOf(sc, p.castaway) : "No pick"}</b>
-                <small className={`block truncate text-body-small ${r.you ? "" : "text-muted-foreground"}`}>{p.out ? `out · ${r.you ? "your" : `${r.name}'s`} streak ends` : r.you ? "your pick" : `${r.name}'s pick`}</small>
+                <b className={`type-caption block truncate text-[20px] ${p.out ? "line-through" : ""}`}>{p.castaway ? firstOf(sc, p.castaway) : p.sealed ? "Picked" : "No pick"}</b>
+                <small className={`block truncate text-body-small ${r.you ? "" : "text-muted-foreground"}`}>{p.out ? `out · ${r.you ? "your" : `${r.name}'s`} streak ends` : p.sealed ? `${r.name}'s · shows at the lock` : r.you ? "your pick" : `${r.name}'s pick`}</small>
               </span>
               <span className={`flex items-center gap-1.5 rounded-full py-1 pl-1 pr-2.5 ${r.you ? "bg-[#121018]/15" : "bg-background/40"}`}>
                 <Avatar id={r.userId ?? r.playerId} name={r.name} size={24} />

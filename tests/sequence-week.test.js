@@ -51,6 +51,21 @@ test("a pool's night: its right picks first, then its wrong ones, so a wrong pic
   assert.deepEqual([b.total, b.lives], [1, 0]);
 });
 
+test("a pool's streak counts nights, not picks: two right picks score two and add one night", () => {
+  const t = Seq.poolTally(null);
+  Seq.poolNight(t, [["first", true], ["second", true]], 1);
+  assert.deepEqual([t.current, t.longest, t.total], [1, 1, 2], "one night survived, two points");
+  Seq.poolNight(t, [["first", true]], 1);
+  assert.deepEqual([t.current, t.longest, t.total], [2, 2, 3], "a night with one pick adds one as before");
+  // A forgiven night keeps the run where it was; its right second pick still scores.
+  const m = Seq.poolTally({ lives: 3, mulligans: 1 });
+  Seq.poolNight(m, [["first", true]], 1);
+  Seq.poolNight(m, [["first", false]], 1);
+  assert.deepEqual([m.current, m.mulligans], [1, 0], "a forgiven night keeps the run");
+  Seq.poolNight(m, [["first", true], ["second", false]], 1);
+  assert.deepEqual([m.current, m.longest, m.lives, m.total], [0, 2, 2, 2], "a wrong pick ends it after the right one's night counted");
+});
+
 test("a night that empties a seat's lives: bought back while one's left and its deadline hasn't passed, else out", () => {
   const buyback = { times: 1, cost: 2 };
   const t = Seq.poolTally({ lives: 1, mulligans: 0, buyback });

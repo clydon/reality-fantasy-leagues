@@ -384,7 +384,8 @@ test("a second pick: void on a night only one goes, counted on a night two go, i
   assert.ok(e2.available.includes(cid(s, 5)));
   assert.equal(e2.blocked[cid(s, 1)].reason, "backToBack");
   // Episode 2, two go (C1, C2): ann's first right and second wrong (a life, and the streak ends: the night's right picks count
-  // first); bo's both right (two points, the streak up two); cy made no second pick: nothing, never a miss.
+  // first); bo's both right (two points, the streak up one: it counts nights, the main session's call of 2026-12-20); cy made no
+  // second pick: nothing, never a miss.
   picks(s, 2, { ann: [5, 2], bo: [3, 6], cy: [7] });
   gone(s, 2, 1, 2);
   assert.equal(S.PickEmLogic.double(s, ep(s, 2)), true);
@@ -392,7 +393,7 @@ test("a second pick: void on a night only one goes, counted on a night two go, i
   row = h.rows[1];
   assert.deepEqual([row.correct, row.points, row.second.correct, row.second.lifeLost, row.streak, h.lives, h.total], [true, 1, false, true, 0, 1, 2]);
   h = H(s, "bo");
-  assert.deepEqual([h.rows[1].points + h.rows[1].second.points, h.currentStreak, h.total, h.lives], [2, 3, 3, 2]);
+  assert.deepEqual([h.rows[1].points + h.rows[1].second.points, h.currentStreak, h.total, h.lives], [2, 2, 3, 2]);
   h = H(s, "cy");
   assert.deepEqual([h.rows[1].second, h.currentStreak, h.lives], [undefined, 2, 2]);
   // A counted second is in the cycle and back to back: bo's C3 and C6 can't be picked in 3, and nor can C4 (his first in 1).

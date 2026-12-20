@@ -2,6 +2,7 @@ import type { MainBlock } from "./game-page/grammar";
 import type { GamePage } from "./game-page/compile";
 import type { RowPick } from "./game-plays";
 import type { GameView, TableRow } from "./game-view";
+import { pickAsk, pickSet } from "./move-words";
 import { matchOf } from "./match-words";
 
 // Every game's glance, generated (docs/design-round/game-glance.md, round 2; game-compare.md, round 3; the league page,
@@ -500,12 +501,13 @@ function nowOf(g: GameView, design: GlanceDesign, you: GPerson | null, watcher: 
       now.sub = chosen.map(castName).join(", ");
     } else if (chosen.length < P.each) {
       now.state = "due";
-      now.title = P.each > 1 ? `Pick ${P.each}` : g.page.main === "ladder" ? "Pick who stays" : "Make your pick";
+      now.title = pickAsk({ each: P.each, second: !!P.second, stays: g.page.main === "ladder" });
       now.sub = g.page.main === "ladder" ? `${P.available.length} you haven't used` : "";
     } else {
       now.state = "set";
-      now.title = "Picked";
-      now.sub = chosen.map(castName).join(", ");
+      // Set: who, in names (A1: "Your pick: Danny", "Your picks: Danny and Ori").
+      now.title = pickSet(chosen.map(castName));
+      now.sub = "";
     }
     return now;
   }
