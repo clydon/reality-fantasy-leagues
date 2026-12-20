@@ -9,7 +9,7 @@ import { has } from "@/lib/game/game-page/compile";
 import type { GameView } from "@/lib/game/game-view";
 import { awardsOf, bestWords, firstName, glanceOf, num, ord, pickedOf, playsOf, plural, rec, recordWords, signed, tabsOf, type GlanceM, type GPerson, type TabKey } from "@/lib/game/glance";
 import { lockTime } from "../clock";
-import { headerWords, howWonWords, lastedWords, placeWords, poolSeat, standingWords, type PoolSeat } from "@/lib/game/pool-words";
+import { headerWords, howWonWords, lastedWords, livesWords, placeWords, poolSeat, standingWords, type PoolSeat } from "@/lib/game/pool-words";
 import { Tally, type TallyItem } from "../ui/tally";
 import { episodesOf } from "../screens/show-space";
 import { bestLineup, finishLine, slotsOf } from "./season-story";
@@ -381,7 +381,9 @@ function YourLine({ show, wg, gl, week }: LeagueProps & { gl: GlanceM }) {
       // A place only where the order is real: someone out below you.
       const row = wg.table.find((r) => r.playerId === you.playerId);
       const real = pool.seats.some((x) => x.out != null && x.playerId !== you.playerId) && poolMe.out == null;
-      bold = headerWords(poolMe, pool.of, real ? placeWords(row?.rank ?? String(you.place)) : null, alone);
+      // A pool with lives leads with them (lane 4, A8): the hearts, then where they put you, never the run.
+      if (pool.livesOf && !alone) ({ bold, rest } = livesWords(poolMe, pool.seats, row?.rank ?? String(you.place)));
+      else bold = headerWords(poolMe, pool.of, real ? placeWords(row?.rank ?? String(you.place)) : null, alone);
     }
   } else if (gl.design.measure === "hearts" && wg.coop) {
     bold = `${plural(wg.coop.lives, "life", "lives")} left`;
@@ -611,7 +613,7 @@ export function poolOf(wg: GameView, show: ShowData): { seats: PoolSeat[]; by: M
 export function poolTally(x: PoolSeat, livesOf: number | null): TallyItem[] {
   const items: TallyItem[] = [];
   if (x.lives != null && livesOf) items.push({ kind: "lives", have: Math.max(0, x.lives), of: Math.max(livesOf, x.lives) });
-  items.push({ kind: "number", value: String(x.points), unit: x.points === 1 ? "pt" : "pts" });
+  items.push({ kind: "number", value: String(x.points), unit: x.points === 1 ? "point" : "points" });
   if (x.boughtBack != null) items.push({ kind: "buyback", state: "used", at: x.boughtBack });
   return items;
 }
@@ -1431,6 +1433,13 @@ function ResultsTab(p: LeagueProps & { gl: GlanceM; kind: "scores" | "picks" | "
         <EpHead show={show} ep={ep} eps={eps} onStep={setEp} lock={ep === ahead ? lockWords(p) || "Not locked yet" : null} title={ep === ahead ? epName(show.words, ep, "short") : p.kind === "picks" ? `${epName(show.words, ep, "short")}: who picked whom` : p.kind === "answers" ? `${epName(show.words, ep, "short")}: ${wg.page.facts.bank != null ? "answers and stakes" : "who said what"}` : undefined} chip={chip} merge={wg.merge === ep} />
         {ep === ahead ? <NextPicks {...p} ep={ep} onMine={p.onMine} /> : p.kind === "picks" ? <PickedBody {...p} ep={ep} /> : p.kind === "answers" ? <SaidBody {...p} ep={ep} /> : outlastOf(wg) ? <OutlastNight show={show} wg={wg} gl={gl} ep={ep} drill={p.drill} /> : gl.main === "card" && show.header ? <BingoNight key={ep} target={{ seasonId: show.header.seasonId, couchId: show.couch?.id ?? null, episode: ep, label: wg.name, solo: !show.couch }} nameOf={(uid, n) => { const r = wg.table.find((x) => x.userId === uid); return r ? r.name.split(" ")[0] : n; }} /> : <BoxBody {...p} ep={ep} />}
       </section>
+      {/* A pool's every pick, the face grid that was Standings' (lane 4, l4-shape.md A7). */}
+      {p.kind === "picks" && wg.page.main === "ladder" && gl.field.length > 1 && (
+        <section data-every-pick className="rounded-[4px] bg-card p-3.5">
+          <h3 className="type-head mb-2">Every pick</h3>
+          <SeasonGrid g={wg} m={p.wm} words={show.words} due={gl.now.state === "due"} drill={p.drill} tiles onPerson={(pid) => (pid === gl.you?.playerId ? p.drill.open({ kind: "person", playerId: pid, episode: null }) : p.drill.open({ kind: "you-them", playerId: pid }))} />
+        </section>
+      )}
     </div>
   );
 }
@@ -2293,18 +2302,107 @@ function StandingsTab(p: LeagueProps & { gl: GlanceM; /** Inside Final under the
       null}
       {scored && <TeamsStanding wg={wg} gl={gl} />}
       {!outlastOf(wg) && !(lineupGame && (solo || !scored)) && !(pool && (solo || !scored)) && <Ladder {...p} gl={gl} />}
+      {/* A pool's season, a row a person (lane 4, l4-shape.md A7 and A9): the run chart, or each night's lives in a game with lives. */}
+      {wg.page.main === "ladder" && scored && !solo && <PoolRuns show={show} wg={wg} gl={gl} drill={drill} />}
       {/* Bounties (slice 6): right under the ladder (they're in its totals, not the grid's episodes). */}
       <BountyPanel wg={wg} gl={gl} />
       {/* Beat the Bot (slice 5): the bot's season, right under the ladder. */}
       {wg.bot && <BotSeason wg={wg} />}
       {/* Best ball counts each episode's best by itself: nothing is ever left on its bench (lane 3 part 2, W5). */}
       {lineupGame && scored && !solo && !p.atEnd && !has(wg.page, "badge", "counted") && gl.design.value !== "worth" && <BenchSeason show={show} wg={wg} gl={gl} />}
-      {!(gl.design.measure === "hearts") && (
+      {!(gl.design.measure === "hearts") && wg.page.main !== "ladder" && (
         <SeasonGrid g={wg} m={gridM} words={show.words} due={gl.now.state === "due"} drill={drill} tiles onPerson={(pid) => (pid === gl.you?.playerId ? drill.open({ kind: "person", playerId: pid, episode: null }) : drill.open({ kind: "you-them", playerId: pid }))} />
       )}
       {/* The draft board kept (lane 3, l3-shape.md §A): who drafted best, under the season's grid; under Final at the end. */}
       {!solo && <KeptBoard show={show} wg={wg} gl={gl} drill={drill} />}
     </div>
+  );
+}
+
+/** A pool's season, a row a person in the ladder's order (lane 4, l4-shape.md A7 and A9). The run chart: a cell an episode, filled where
+ *  their pick stayed, an empty outlined cell where the run broke (a mulligan's night stays filled: it kept the run), the best run
+ *  underlined; yours in the ink, the others' at 40% with their run now at 75%. In a game with lives, each cell instead a bar of the
+ *  lives left after that night (a step a life). A night a mulligan forgave carries a ring cut into its cell. Nothing past the last night you've seen, nothing after
+ *  someone went out. A cell opens that night's pick (the castaway's sheet at that episode). */
+function PoolRuns({ show, wg, gl, drill }: { show: ShowData; wg: GameView; gl: GlanceM; drill: { open: (d: Door) => void } }) {
+  const pool = poolOf(wg, show);
+  const of = pool?.livesOf ?? null;
+  const from = Math.max(1, wg.from ?? 1);
+  const eps = Array.from({ length: Math.max(0, gl.through - from + 1) }, (_, i) => from + i);
+  if (!eps.length) return null;
+  const rows = [...gl.field].sort((a, b) => a.place - b.place);
+  const cell = 18;
+  return (
+    <section data-pool-runs={of ? "lives" : "run"} className="rounded-[4px] bg-card p-3.5">
+      <h3 className="type-head mb-2.5">{of ? "Lives, episode by episode" : "Every episode"}</h3>
+      <div className="overflow-x-auto">
+        <div className="grid w-max gap-y-1.5" style={{ gridTemplateColumns: `auto repeat(${eps.length}, ${cell}px)`, columnGap: 2 }}>
+          <span />
+          {eps.map((n) => (
+            <span key={n} className="type-label text-center text-muted-foreground">
+              {n}
+            </span>
+          ))}
+          {rows.map((q) => {
+            const r = wg.table.find((x) => x.playerId === q.playerId);
+            const picks = new Map((r?.picks ?? []).map((k) => [k.episode, k]));
+            const out = r?.outAt ?? null;
+            // The runs: consecutive nights kept (a mulligan's night keeps it), the best one marked, the run now lit.
+            const kept = (n: number) => {
+              const k = picks.get(n);
+              return !!k && (k.correct === true || !!k.forgiven || !!k.skipped) && !k.lifeLost;
+            };
+            let best: [number, number] | null = null;
+            let start: number | null = null;
+            for (const n of [...eps, Infinity]) {
+              if (n !== Infinity && kept(n)) start ??= n;
+              else if (start != null) {
+                const end = n === Infinity ? eps[eps.length - 1] : n - 1;
+                if (!best || end - start >= best[1] - best[0]) best = [start, end];
+                start = null;
+              }
+            }
+            let now = eps[eps.length - 1] + 1;
+            while (now - 1 >= from && kept(now - 1)) now--;
+            const ink = q.you ? "var(--foreground)" : "color-mix(in oklab, var(--foreground) 40%, transparent)";
+            const lit = q.you ? "var(--foreground)" : "color-mix(in oklab, var(--foreground) 75%, transparent)";
+            return (
+              <div key={q.playerId} data-run-row={q.you ? "you" : q.first} className="contents">
+                <span className={`mr-1 flex min-w-0 max-w-[92px] items-center gap-1.5 ${q.you ? "font-bold" : ""}`}>
+                  <PersonTile id={q.userId ?? q.playerId} name={q.name} size={20} you={q.you} bot={q.bot} />
+                  <span className="truncate text-detail">{q.you ? "You" : q.first}</span>
+                </span>
+                {eps.map((n) => {
+                  const k = picks.get(n);
+                  if (out != null && n > out) return <span key={n} />;
+                  if (!k || k.correct === null) return <span key={n} className="self-center rounded-[2px]" style={{ height: cell, boxShadow: "inset 0 0 0 1px var(--edge)" }} />;
+                  const c = k.castawayId ? wg.cast.find((x) => x.id === k.castawayId) : null;
+                  const label = `${epName(show.words, n, "short")} · ${q.you ? "you" : q.first} picked ${c ? firstName(c.name) : "nobody"} · ${k.correct ? "stayed" : "went home"}${k.forgiven ? " · mulligan used" : ""}${k.lifeLost ? " · lost a life" : ""}${typeof k.boughtBack === "number" ? " · bought back in" : ""}`;
+                  const open = () => {
+                    if (k.castawayId) drill.open({ kind: "cast", id: k.castawayId, episode: n });
+                  };
+                  if (of) {
+                    const left = Math.max(0, Math.min(of, typeof k.lives === "number" ? k.lives : of));
+                    return (
+                      <button key={n} type="button" aria-label={label} title={label} onClick={open} className="relative flex items-end self-center overflow-hidden rounded-[2px]" style={{ height: cell, boxShadow: `inset 0 0 0 1px ${k.forgiven ? (q.you ? "var(--foreground)" : "var(--muted-foreground)") : "var(--edge)"}` }}>
+                        <i className="block w-full" style={{ height: (left / of) * cell, background: ink, ...(k.forgiven ? { outline: "1.5px solid var(--card)", outlineOffset: -4 } : {}) }} />
+                      </button>
+                    );
+                  }
+                  const on = kept(n);
+                  const inBest = !!best && n >= best[0] && n <= best[1] && best[1] > best[0];
+                  return (
+                    <button key={n} type="button" aria-label={label} title={label} onClick={open} className="relative self-center rounded-[2px]" style={{ height: cell, background: on ? (n >= now ? lit : ink) : "transparent", boxShadow: on ? undefined : "inset 0 0 0 1px var(--edge)", ...(on && k.forgiven ? { outline: "1.5px solid var(--card)", outlineOffset: -4 } : {}) }}>
+                      {inBest && <i className="absolute inset-x-0 -bottom-1 block h-0.5" style={{ background: q.you ? "var(--foreground)" : lit }} />}
+                    </button>
+                  );
+                })}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </section>
   );
 }
 
@@ -2461,10 +2559,29 @@ function Ladder({ show, wg, gl, drill }: LeagueProps & { gl: GlanceM }) {
   };
   const sub = (x: GPerson): ReactNode => {
     const ps = pool?.by.get(x.playerId);
-    // A run that is the best says it once ("7 in a row", not "best streak 7 · 7 in a row").
+    // A pool with lives (lane 4, l4-shape.md A8): the latest thing that happened to the seat, in words ("Lost a life Ep 5 · mulligan used
+    // Ep 2", "Bought back in Ep 5 · −2 points"); the hearts beside say how many; points only to split a tie.
     if (ps) {
+      const ks = wg.table.find((r) => r.playerId === x.playerId)?.picks ?? [];
+      const last = (f: (k: (typeof ks)[number]) => boolean) => [...ks].reverse().find(f) ?? null;
+      const ep = (n: number) => epName(show.words, n, "short");
+      const lost = last((k) => !!k.lifeLost && typeof k.boughtBack !== "number");
+      const bought = last((k) => typeof k.boughtBack === "number");
+      const mull = last((k) => !!k.forgiven);
       const run = ps.out == null && ps.streak ? ps.streak : 0;
-      return [`${ps.points} ${ps.points === 1 ? "pt" : "pts"}`, run ? `${run} in a row` : null, ps.best && ps.best !== run ? `best streak ${ps.best}` : !ps.best ? "no streak yet" : null, ps.boughtBack != null ? `bought back Ep ${ps.boughtBack}` : null].filter(Boolean).join(" · ");
+      const said =
+        ps.out != null
+          ? `Out ${ep(ps.out)}`
+          : bought && (!lost || bought.episode >= lost.episode)
+            ? `Bought back in ${ep(bought.episode)} · −${plural(bought.boughtBack ?? 0, "point")}`
+            : lost
+              ? [`Lost a life ${ep(lost.episode)}`, mull ? `mulligan used ${ep(mull.episode)}` : null].filter(Boolean).join(" · ")
+              : mull
+                ? `Mulligan used ${ep(mull.episode)}`
+                : run
+                  ? `${run} right in a row`
+                  : "No misses yet";
+      return [said, x.tied ? plural(ps.points, "point") : null].filter(Boolean).join(" · ");
     }
     if (v === "streak" || gl.design.goal === "alive") {
       // Only what the number can't say: a run that's ended, or one under way below the best (piece 6: the grid under the ladder

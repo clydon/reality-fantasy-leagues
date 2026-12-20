@@ -907,7 +907,7 @@ export function tableOf(view: LeagueState, me: string, userOf: UserOf, right: (p
 }
 
 /** A pool's history row as the table carries it (Round 5: with its night beyond right or wrong, game-plays.ts PickNight). */
-function rowPick(p: { episode: number; castawayId: string | null; correct: boolean | null; second?: { castawayId: string; correct: boolean | null; void?: boolean; forgiven?: boolean; lifeLost?: boolean }; forgiven?: boolean; lifeLost?: boolean; boughtBack?: number; skipped?: boolean ; leftAnyway?: string }): RowPick {
+function rowPick(p: { episode: number; castawayId: string | null; correct: boolean | null; second?: { castawayId: string; correct: boolean | null; void?: boolean; forgiven?: boolean; lifeLost?: boolean }; forgiven?: boolean; lifeLost?: boolean; boughtBack?: number; skipped?: boolean ; leftAnyway?: string; lives?: number }): RowPick {
   const out: RowPick = { episode: p.episode, castawayId: p.castawayId, correct: p.correct };
   if (p.second) out.second = { id: p.second.castawayId, correct: p.second.void ? null : p.second.correct, void: !!p.second.void };
   if (p.forgiven || p.second?.forgiven) out.forgiven = true;
@@ -915,6 +915,7 @@ function rowPick(p: { episode: number; castawayId: string | null; correct: boole
   if (typeof p.boughtBack === "number") out.boughtBack = p.boughtBack;
   if (p.skipped) out.skipped = true;
   if (p.leftAnyway) out.leftAnyway = p.leftAnyway;
+  if (typeof p.lives === "number") out.lives = p.lives;
   return out;
 }
 

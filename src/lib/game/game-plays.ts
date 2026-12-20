@@ -29,6 +29,8 @@ export interface PickNight {
   forgiven?: boolean;
   boughtBack?: number;
   lifeLost?: boolean;
+  /** A pool with lives: lives left after the night (lane 4, the lives rows). */
+  lives?: number;
   skipped?: boolean;
   /** docs/PLAN-at-risk.md: how a right pick left all the same, a way out the pool doesn't count ("Murdered"). */
   leftAnyway?: string;

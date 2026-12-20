@@ -88,6 +88,20 @@ export function headerWords(s: PoolSeat, of: number, place: string | null, alone
   return [standingWords(s), place, s.best ? `best streak ${s.best}` : null].filter(Boolean).join(" · ");
 }
 
+/** A pool with lives, where you stand by lives (lane 4, l4-shape.md A8): "Tied 1st with Sam" and the gap to the nearest seat by lives,
+ *  "1 life ahead of Riley" (or "1 life behind Sam"); out, "Out Ep 8". `seats` in last-one-standing order, `rank` yours ("T1"). */
+export function livesWords(me: PoolSeat, seats: PoolSeat[], rank: string): { bold: string; rest: string } {
+  if (me.out != null) return { bold: standingWords(me), rest: "" };
+  const tied = seats.filter((x) => x.playerId !== me.playerId && x.out == null && x.lives === me.lives);
+  const place = placeWords(rank);
+  const bold = tied.length && rank.startsWith("T") ? `${place.replace(/^Tied /, "Tied ")} with ${join(tied.map(whoWords))}` : place;
+  const above = seats.find((x) => x.out == null && (x.lives ?? 0) > (me.lives ?? 0));
+  const below = seats.find((x) => x.playerId !== me.playerId && x.out == null && (x.lives ?? 0) < (me.lives ?? 0));
+  const gap = (d: number, word: string, who: PoolSeat) => `${plural(d, "life", "lives")} ${word} ${whoWords(who)}`;
+  const rest = above ? gap((above.lives ?? 0) - (me.lives ?? 0), "behind", above) : below ? gap((me.lives ?? 0) - (below.lives ?? 0), "ahead of", below) : "";
+  return { bold, rest };
+}
+
 /** How the pool was won (Final, the finished card, the reveal's end), from the seats in last-one-standing order: one still standing,
  *  several who lasted the season, or everyone out (the last to go). Null before it's decided. */
 export function howWonWords(seats: PoolSeat[], over: boolean): { winners: PoolSeat[]; line: string } | null {
