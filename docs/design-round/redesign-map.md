@@ -239,6 +239,11 @@ need a small pass on that to make sure the look is homogeneous."):
    W6 and W7 in the world (`--pools`), 575.2's three (Picks' next episode, Castaways' Picks chip, the castaway sheet's pick), the run
    chart and the lives rows under a pool's ladder, the face grid moved to Picks, Nine Lives by hearts. Part 2: A1, A2, A3's rest, A4,
    A5 (every view's move and pick, the sealed gate, used), then A10 to A18, W6 (A19 to A23), W16 (A24 to A27), the check, the story.
+   **Lane 4, part 2** (session 35; 702bf05a, 098aa95c; decisions.md "Lane 4, part 2"): A1 (move-words.js pickAsk, every view), A2
+   (Tonight's card: Stayed or Went home, the next pick due or set), A3's rest (Picks opens on the next episode, Nudge there), A4 (the
+   live read seals another's pick until the lock), A5 (Used Ep N, the cycle line, only the game's own episodes), A10 (Nine Lives' My
+   pick), the main session's three (a pool's streak counts nights; fixed zt faces; the lowercase "jordan" is fixture data). Part 3:
+   A6, A7's rests, A11 to A18, W6, W16, the check, the frames, the story (BACKLOG 608).
    **Lane 2, part 2** (4e2b8471, 7188d3fe; decisions.md "Lane 2, part 2"): head to head on every glance view and the reveal, Your
    season's race, waivers' three questions on the page. Part 3: BACKLOG 577 (d) to (k).
    **Lane 2 (lineups and head to head), part 1** (db54d43f, b8635515; decisions.md "Lane 2, part 1"; BACKLOG 577): the round

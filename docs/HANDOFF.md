@@ -686,6 +686,14 @@ me" and the reveal screen): 5 fail before (its loading frame among them), all pa
   touched files, the unit files (125 of 126: the local database's round trip, as noted before), check-h2h.js and the walker's g and
   h pass. Not run: check-moves-run and check-reveal-wait (Tonight, the strip, the sheets and the reveal untouched). No long checks:
   nothing scores differently (screens, words and read-only views; the engine untouched).
+  **Session 35, 2026-12-20: lane 4, part 2** (702bf05a, 098aa95c and the docs; BACKLOG 608 current). The move in the game's words on
+  every view (move-words.js pickAsk: "Pick who stays", "Pick 2"), your pick on Tonight's card (Stayed, Went home, the next pick due or
+  set), Picks opening on the next episode with the Nudge moved there, one sealed gate (the live read seals another's pick until the
+  lock), "Used Ep N" and the cycle line (eligibility over the game's own episodes only), Nine Lives' My pick (quiet slots, the tribe
+  grid, Your extras), a pool's streak counting nights (Seq.poolNight, the main session's call), fixed zt faces by first name. tsc,
+  eslint on the touched files, the unit files (the local round trip, as before), check-moves-run, check-reveal-wait (pace, airing,
+  steps), check-h2h, check-mini-stages and the walker's g and h pass. No long checks: nothing scores differently (a streak's count
+  isn't a score); they run once at lane 4's end. decisions.md "Lane 4, part 2".
   **Session 34, 2026-12-20: the type scale (BACKLOG 601), then lane 4, part 1** (7e442cba to the hand-off; BACKLOG 601 closed, 607
   added, 608 lane 4's). The user's "take your recommendations on all 12": the scale applied (apply-scale.js; subtitles 14, one small
   line 13, names 15, a sheet's caps italic, kickers one setting, numbers 15/22/26, body 16/1.45), the pixel check (33 frames, all

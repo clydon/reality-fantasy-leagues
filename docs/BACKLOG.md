@@ -919,21 +919,23 @@ everyone starts with the points of those already out. Done when each DN entry is
 
 **608. Lane 4 (pools and survival): what part 1 left** (the redesign lane, session 34, 2026-12-20; docs/PLAN-game-types.md "L4";
 the round docs/design-round/l4-intent.md, -pfd.md, -shape.md; decisions.md "Lane 4, part 1"; before frames
-.ui-atlas/stories/game-types/l4-before/mid-alex/, part 1's l4-wip/mid-alex/). Part 1 built 575.2's three (A3's next-episode page,
+.ui-atlas/stories/game-types/l4-before/mid-alex/, part 1's l4-wip/mid-alex/, part 2's l4p2-wip/ and l4p2-wip2/). **Part 2 (session 35;
+decisions.md "Lane 4, part 2") built A1, A2, A3's rest, A4, A5, A10 and the main session's B (a streak counts nights).** Left from
+part 2: Nine Lives' Games row cuts ("Pick who stays and a second · locks Wed…"); a tap saving a second pick (the "Choose who stays"
+button stays for two-pick pools); Tonight's card isn't itself a door to My pick (one toggle); the castaway sheet's used foot ("Used Ep 4
+· back once you've used everyone"). Part 1 built 575.2's three (A3's next-episode page,
 A6's Picks chip and the sheet's foot), A7's run chart and A9's lives rows (PoolRuns), the face grid moved to Picks, A8's plate and
-ladder for Nine Lives. Left, in the shape's order: A1 the move's words by what the game asks on every view (moveWords); A2 your pick
-on Tonight's card and the watch along's row (due, set, missed, stayed); A3's rest (Picks opens on the next episode while picks are
-open; Nudge moves there from the ladder, which frees the ladder's truncated lines); A4 one sealed gate (the door shows Sam's pick
-while Picks says sealed); A5 "Used Ep 4", the cycle line, no used faces before the start; A6's rest ("Used Ep 3" in Yours, still in
+ladder for Nine Lives. Left, in the shape's order: A6's rest ("Used Ep 3" in Yours, still in
 first, the set and used feet); A7's rest (the ladder's words "Best 4 · Ep 1 to 4 · ended Ep 5", the 44 px cell target, the moved
-grid's tick and cross glyphs); A10 Nine Lives' My pick (two slots, the tribe grid, "Your extras"); A11 extras on glance views only
+grid's tick and cross glyphs); A11 extras on glance views only
 while they can save you; A12 Nine Lives' night line; A13 the chip forms (hearts); A14 the door; A15 the reveal's slides; A16 the bell
 and push lines and the world's notifications; A17 the lifecycle cards; A18 casey and sam; A19 to A23 W6 (double said once, the race on
 Standings, fresh picks on the glance views, one number a castaway, the cycle in words); A24 to A27 W16 Together (the world, the co-op
 read's nights, its page, every glance view). Then the check (Impeccable critique with the detector, PFD evaluate, a cold read) and its
 batch, the after frames on every state as alex, casey and sam, the catalog's letters, witnesses and FRAMES, the grid, lane 4's story.
 Named choices for the user (the story names them): A, three pools at one lock (one combined move, or each game's own with "2 more":
-built as each game's own); B, Nine Lives' run counts picks ("9 right picks in a row") or nights (an engine change). [L4 · redesign]
+built as each game's own); B, decided by the main session (2026-12-20): a streak counts nights, built in part 2 (Seq.poolNight); run
+the long checks once at lane 4's end. [L4 · redesign]
 
 **607. Drop side bets** (the user, 2026-12-20, verbatim: "yes, drop side bets in lane 5"; relayed by the main session; the first item of
 L5's seed). No new side bets from the release: the Side bets section, its sheet, Start a game's and Settings' offer, and the strip's and

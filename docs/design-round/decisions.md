@@ -3967,6 +3967,49 @@ the session loop, the user's to overturn on lane 4's story:
    Ep 5 · mulligan used Ep 2", "Bought back in Ep 5 · −2 points"), points only to split a tie.
 7. **Noticed, left (BACKLOG 608):** the ladder's Nudge truncates Nine Lives' lines (A3 moves Nudge to Picks); Nine Lives' run counts
    picks, so "9 in a row" after 5 episodes (the shape's named choice B); a W6 row on the watch along says only "Tied with Riley" (A21).
+## 2026-12-20 · Lane 4, part 2: the move in the game's words, your pick on every card, one sealed gate, used, Nine Lives' My pick, streaks by nights
+
+Built from l4-shape.md and looked at as alex at mid-season on W2 Pool Party and W7 Nine Lives (.ui-atlas/stories/game-types/l4p2-wip/,
+l4p2-wip2/). Decided in the session loop, the user's to overturn on lane 4's story:
+
+1. **A1, one rule for the move's words:** src/lib/game/move-words.js (`pickAsk`, `pickSet`, `pickAskOf`; CommonJS so the reminder job
+   reads it): "Pick who stays", "Pick who stays and a second", "Pick 2", else "Make your pick". action-items.js writes it as the pick's
+   text, so the Games sheet ("Pick who stays · locks Wed 8:00 PM"), Tonight's cards and strip (moveCard: the ask, then "locks ..."),
+   Home and the push read one rule; glance's due title is the same function and its set title "Your pick: Danny". Left: Nine Lives'
+   row cuts ("Pick who stays and a second · locks Wed…") at 390 (the check's batch).
+2. **A2 on Tonight's card:** last night's pick says its result ("Stayed" in good, "Went home" in live), never "Your pick" on a decided
+   night; the next pick sits beside it: due, a quiet empty square with the ask and the lock; set, the face with "Your pick". The whole
+   card stays one toggle (a button can't hold another), so the row isn't a door to My pick: the strip and the needs-you dot carry the
+   move. The watch along's row with none at the lock: "No pick for Ep 6 · counts as a wrong pick".
+3. **A3's rest:** Picks opens on the next episode while picks are open; the Nudge (a shared `useNudge`) moves to its "Not yet" rows and
+   leaves a pool's ladder, so Nine Lives' lines fit ("Lost a life Ep 5 · mulligan Ep 2"). The shape's "commissioner only" isn't taken:
+   BACKLOG 321 gave the Nudge to anyone on the couch.
+4. **A4, one sealed gate:** the live read (live-games.ts) seals another's pick until the episode's lock passes by the real clock
+   (`sealed`: the door says "Picked · shows at the lock", a quiet square, never "?"); Picks says "Locked · picks show as it plays" once
+   locked. The game read still says only who picked (weekProgress, "never what").
+5. **A5:** every blocked face says "Used Ep N" (back to back's "Picked Ep 5" folded in); under My pick's head one line, "4 you haven't
+   used · then everyone's back" (cycle) or "Used ones can't be picked again" (never twice), W6's "N used this time round" gone; the
+   engine's eligibility walks only the game's own episodes (`inPlay`), so a game starting at Ep 6 has nobody used before it.
+6. **A10, Nine Lives' My pick:** the slots "Your pick" and "Also stays" on Raised, the one a tap fills the chosen lift (no dashes, no
+   green ring); the page's tribe grid (PageFaces, used dimmed in place) instead of the stat-sorted 3 across with "0×"; once both are
+   set, "Jenna and Ori · both must stay, or you lose a life"; the 42-word paragraph, "+1 a right pick" and the hearts row under the
+   faces go; "Your extras" at the foot ("Mulligan · used Ep 4 on Brady", "Buyback · ready · costs 2 points"). Left: the save button
+   ("Choose who stays"): a tap saving a second pick needs the second's write in the page's tap path.
+7. **The main session's B, a streak counts nights** (its call, the user's to overturn): Seq.poolNight adds one a night survived however
+   many of its picks were right (each right pick still scores); a forgiven night keeps the run. Unit cases in sequence-week.test.js,
+   pool-parts' second-pick case updated (bo's two right: streak 2, not 3). Nine Lives' STREAK reads 5 after 5 episodes (was 9). Its
+   screens reviewed (UI-REVIEW-MAP): the ladder, Every pick, the run chart and the plate, alex at mid. Nothing scores differently, so
+   the long checks wait for lane 4's end as the main session asked.
+8. **Fixed zt faces** (the main session): real-pictures.js gives each zt person a fixed Open Peeps face and colour by first name
+   (LOOKS), so a person looks the same in every world and frame.
+9. **"2 points ahead of jordan":** no code lowercases a name (gapWords takes the seat's first word); new-fixture names its seats by key
+   ("jordan") and only real-pictures renames the zt_nd accounts, so a world without it (the Reddit lane's) shows lowercase seats. Left
+   as fixture data.
+
+Checks: tsc, eslint on the touched files, the unit files (the local database's round trip in game-spec fails before and after: not a
+regression), check-moves-run, check-reveal-wait (pace, airing, steps), check-h2h, check-mini-stages, the walker's g and h. No long
+checks (no score changes).
+
 ## 2026-12-20 · Lane R: Reddit in the watch along (the finder, the thread from your mark, spoiler tags, Hide names)
 
 The user's four asks of 2026-12-20 (branch `redesign-reddit`). Shape: docs/design-round/reddit-chat-shape.md; the story:
