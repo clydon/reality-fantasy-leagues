@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
 import type { Home } from "../data";
 import { NavLink } from "../nav";
@@ -8,7 +9,7 @@ import { glancesOf, placeWords, useResults } from "../sports/results";
 import { matchupWords, type SportGlance } from "@/lib/sports/game-glance";
 import { useNow } from "../sports/scores";
 import { useShown } from "../ui/loaded";
-import { SportRowMarks } from "../sports/glance-words";
+import { HeldShow, SportRowMarks } from "../sports/glance-words";
 import { ShowArt } from "../ui/show-bar";
 import { ordinal } from "@/lib/sports/team-season";
 
@@ -46,6 +47,17 @@ export function YourSportGames({ home }: { home: Home }) {
   );
 }
 
+/** A held row (lane 6, BACKLOG 590 (b)): its link and, where its chevron goes, Show (asks first), side by side; else the link alone. */
+function Held({ on, league, ids, children }: { on: boolean; league: string; ids: string[]; children: ReactNode }) {
+  if (!on) return <>{children}</>;
+  return (
+    <div className="flex items-center gap-2 border-t border-border pr-3.5 first:border-t-0">
+      {children}
+      <HeldShow league={league} leagueIds={ids} />
+    </div>
+  );
+}
+
 /** The live dot goes only beside words that say a game is on, never beside a tally (red reads as a loss: the main session). */
 const ON_WORDS = /under way|on now|winning|losing|^tied at/i;
 
@@ -76,12 +88,13 @@ function LeagueRows({ league, art }: { league: string; art: string | null }) {
     const words = xs.map((x) => glance.get(x.r.leagueId)).filter((w): w is SportGlance => !!w);
     // Under a final, a pick still to settle (a stat, a leader) says so, never "to go" (the main session: what's to go after FINAL?).
     const said = g?.final ? matchupWords(words).replace(/ · (\d+) to go$/, " · $1 settling") : matchupWords(words);
-    return { event, title, ids: xs.map((x) => x.r.leagueId), words: said, live: !!g && !g.final && !!g.at && Date.parse(g.at) <= now && !xs[0].held };
+    return { event, title, ids: xs.map((x) => x.r.leagueId), words: said, live: !!g && !g.final && !!g.at && Date.parse(g.at) <= now && !xs[0].held, held: xs.some((x) => x.held) };
   });
   return (
     <section data-your-sport-games={league} aria-label="Your games" className="mx-4 mt-2 overflow-hidden rounded-[4px] bg-card">
       {matchups.map((m) => (
-        <NavLink key={m.event} href={paths.matchup(league, m.event)} data-your-sport-matchup={m.event} className="nd-press flex min-h-14 items-center gap-3 border-t border-border px-3.5 py-2 first:border-t-0">
+        <Held key={m.event} on={m.held} league={league} ids={m.ids}>
+        <NavLink href={paths.matchup(league, m.event)} data-your-sport-matchup={m.event} className={`nd-press flex min-h-14 items-center gap-3 px-3.5 py-2 ${m.held ? "min-w-0 flex-1 pr-0" : "border-t border-border first:border-t-0"}`}>
           {/* The game's two logos, as the Games sheet's row draws the same game (one game, one look: the main session's critique). */}
           <SportRowMarks league={league} leagueIds={m.ids} fallback={<ShowArt seasonId={`home-s-${m.event}`} artUrl={art} name={m.title ?? ""} bare className="size-11 flex-none rounded-[3px]" />} />
           <span className="min-w-0 flex-1">
@@ -91,8 +104,9 @@ function LeagueRows({ league, art }: { league: string; art: string | null }) {
               {m.words}
             </small>
           </span>
-          <ChevronRight className="size-4 flex-none text-muted-foreground" aria-hidden />
+          {!m.held && <ChevronRight className="size-4 flex-none text-muted-foreground" aria-hidden />}
         </NavLink>
+        </Held>
       ))}
       {rows.filter((x) => !grouped.has(x)).map((x) => {
         const gl = glance.get(x.r.leagueId);
@@ -107,11 +121,11 @@ function LeagueRows({ league, art }: { league: string; art: string | null }) {
               : "On now · nothing scored yet";
         const won = gl ? gl.outcome === "right" || (gl.chip === "Won") : !x.held && x.r.over && x.r.winners.some((w) => w.you) && !x.r.level;
         return (
+          <Held key={x.r.leagueId} on={x.held} league={league} ids={[x.r.leagueId]}>
           <NavLink
-            key={x.r.leagueId}
             href={paths.gamePage(x.r.seasonId, x.r.leagueId)}
             data-your-sport-game={x.r.leagueId}
-            className="nd-press flex min-h-14 items-center gap-3 border-t border-border px-3.5 py-2 first:border-t-0"
+            className={`nd-press flex min-h-14 items-center gap-3 px-3.5 py-2 ${x.held ? "min-w-0 flex-1 pr-0" : "border-t border-border first:border-t-0"}`}
           >
             <SportRowMarks league={league} leagueIds={[x.r.leagueId]} fallback={<ShowArt seasonId={`home-s-${x.r.leagueId}`} artUrl={art} name={x.name ?? ""} bare className="size-11 flex-none rounded-[3px]" />} />
             <span className="min-w-0 flex-1">
@@ -121,8 +135,9 @@ function LeagueRows({ league, art }: { league: string; art: string | null }) {
                 {words}
               </small>
             </span>
-            <ChevronRight className="size-4 flex-none text-muted-foreground" aria-hidden />
+            {!x.held && <ChevronRight className="size-4 flex-none text-muted-foreground" aria-hidden />}
           </NavLink>
+          </Held>
         );
       })}
     </section>

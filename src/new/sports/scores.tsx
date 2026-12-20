@@ -61,6 +61,15 @@ export async function showScore(id: string, league?: string, o: { asked?: boolea
   );
 }
 
+/** Several games' scores at once (a held row's Show: a week's hidden results, glance-words.tsx HeldShow), asked once, on the first:
+ *  "no" shows none; "lock" shows them all and counts them watched. */
+export async function showScores(ids: string[], league: string): Promise<void> {
+  if (!ids.length) return;
+  const said = asker ? await asker(ids[0], league).catch(() => "show" as const) : "show";
+  if (said === "no") return;
+  for (const id of ids) await showScore(id, league, { asked: true, lockIn: said === "lock" });
+}
+
 // The games you've shown, from your account (the spoiler shield, BACKLOG 427: GET /api/sports/held), into this visit's: a reveal on
 // another phone, or before today, holds here too. One taken back this visit (Hide again) stays taken back whatever the read said.
 const dropped = new Set<string>();

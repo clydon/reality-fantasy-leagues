@@ -19,7 +19,7 @@ import type { Bug } from "../sports/scorebug";
 import { teamKeyOf } from "@/lib/sports/team-badge";
 import { useNow } from "../sports/scores";
 import { MatchupRows } from "../sports/matchup-row";
-import { SportGlanceChip, SportGlanceLine, SportMatchupLine, SportRowMarks } from "../sports/glance-words";
+import { HeldShow, SportGlanceChip, SportGlanceLine, SportMatchupLine, SportRowMarks } from "../sports/glance-words";
 import { Faces } from "../ui/bars";
 import { joinable } from "./join-game";
 import { playName } from "@/lib/sports/play-name";
@@ -568,17 +568,28 @@ function YourGames({ couchId, games, seasons, now }: { couchId: string; games: J
     const h = glance.get(leagueId);
     return h?.chip ? <PlaceChip form={h.chip} tone={h.won ? "good" : "ink"} /> : null;
   };
-  const row = (key: string, title: string, line: ReactNode, end: ReactNode, onClick: () => void, start?: ReactNode) => (
-    <button key={key} type="button" data-your-game={key} onClick={onClick} className="nd-press flex min-h-[60px] w-full items-center gap-3 border-t border-border py-2 text-left first:border-t-0">
-      {start}
-      <span className="min-w-0 flex-1">
-        <b className="block truncate text-[16px] font-semibold">{title}</b>
-        <span className="mt-0.5 flex items-center gap-1.5 truncate text-[13.5px] text-muted-foreground">{line}</span>
-      </span>
-      {end}
-      <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
-    </button>
-  );
+  const row = (key: string, title: string, line: ReactNode, end: ReactNode, onClick: () => void, start?: ReactNode, held?: { league: string; ids: string[] }) => {
+    const chevron = <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />;
+    const main = (
+      <button key={key} type="button" data-your-game={key} onClick={onClick} className={`nd-press flex min-h-[60px] items-center gap-3 py-2 text-left ${held ? "min-w-0 flex-1" : "w-full border-t border-border first:border-t-0"}`}>
+        {start}
+        <span className="min-w-0 flex-1">
+          <b className="block truncate text-[16px] font-semibold">{title}</b>
+          <span className="mt-0.5 flex items-center gap-1.5 truncate text-[13.5px] text-muted-foreground">{line}</span>
+        </span>
+        {end}
+        {!held && chevron}
+      </button>
+    );
+    if (!held) return main;
+    // A sports row its results are held on: Show where its chevron goes (lane 6, BACKLOG 590 (b)), beside the row, never in it.
+    return (
+      <div key={key} className="flex items-center gap-2 border-t border-border first:border-t-0">
+        {main}
+        <HeldShow league={held.league} leagueIds={held.ids} fallback={<button type="button" tabIndex={-1} aria-hidden onClick={onClick} className="nd-press flex h-[60px] items-center">{chevron}</button>} />
+      </div>
+    );
+  };
   const shown = more ? sports : sports.slice(0, 3);
   return (
     <section data-your-games className="pb-1">
@@ -657,7 +668,9 @@ function YourGames({ couchId, games, seasons, now }: { couchId: string; games: J
                   <SportRowMarks league={leagueOf(r.first)!} leagueIds={r.all ?? [r.first.leagueId]} fallback={<ShowArt seasonId={`yours-s-${r.key}`} artUrl={(r.first.seasonId && seasons.find((x) => x.seasonId === r.first.seasonId)?.artUrl) || null} name={r.title} bare className="size-11 flex-none rounded-[3px]" />} />
                 ) : (
                   <ShowArt seasonId={`yours-s-${r.key}`} artUrl={(r.first.seasonId && seasons.find((x) => x.seasonId === r.first.seasonId)?.artUrl) || null} name={r.title} bare className="size-11 flex-none rounded-[3px]" />
-                )
+                ),
+                // Held: Show where the chevron goes (not while a move is due: the move leads).
+                leagueOf(r.first) && !r.due ? { league: leagueOf(r.first)!, ids: r.all ?? [r.first.leagueId] } : undefined
               )
             )}
             {sports.length > 3 && !more && (

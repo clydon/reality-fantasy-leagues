@@ -24,6 +24,7 @@ import { FinalScore, FinishedRow, Mark, PICKS_KEYS, PicksLine, YourPicksPage, gl
 import { usePushedPage } from "../ui/page";
 import { useLeagueGames, useLeagueWeek } from "./sheets";
 import { SportsLabel, TeamMark } from "./parts";
+import { HeldShow } from "./glance-words";
 import { useTableTeams, useUpcomingGames } from "../screens/league-page";
 
 /** One of your games here. */
@@ -268,7 +269,7 @@ function MatchupHead({ m, league, final }: { m: Matchup; league: string; final?:
 }
 
 /** A row of one of your games: its kind under a matchup's head (or its whole name, a longer game), faces or Just you, its state. */
-function GameRow({ r, name, meId, faces, couch, now, matchup = false, so = null, bots = 0 }: { r: Row; name: string; meId: string; faces: { userId: string; name: string }[] | undefined; couch: boolean; now: number; matchup?: boolean; so?: string | null; bots?: number }) {
+function GameRow({ r, name, meId, faces, couch, now, matchup = false, so = null, bots = 0, league = null }: { r: Row; name: string; meId: string; faces: { userId: string; name: string }[] | undefined; couch: boolean; now: number; matchup?: boolean; so?: string | null; bots?: number; league?: string | null }) {
   const live = !!r.t?.live.length;
   // On a couch, a game nobody else plays says so where the faces go; solo (no couch) every game is yours alone, so nothing's said.
   const alone = couch && !!faces && faces.filter((f) => f.userId !== meId).length === 0;
@@ -283,7 +284,9 @@ function GameRow({ r, name, meId, faces, couch, now, matchup = false, so = null,
       data={{ "data-your-game": r.leagueId, "data-due": r.move ? "yes" : undefined, "data-alone": alone ? "yes" : undefined }}
       name={name}
       href={r.href}
-      whole
+      // A longer game held (`league`: "3 results hidden"): Show where the chevron goes (lane 6, BACKLOG 590 (b)), beside the row's link.
+      whole={!league || !r.href}
+      right={league && r.href ? <HeldShow league={league} leagueIds={[r.leagueId]} fallback={<NavLink href={r.href} tabIndex={-1} aria-hidden className="flex h-16 items-center"><ChevronRight className="size-4 flex-none text-muted-foreground" /></NavLink>} /> : undefined}
       second={
         <>
           {alone ? (
@@ -347,7 +350,7 @@ export function LongerGames({ rows, label = "Longer games", league, lnow }: { ro
       <SportsLabel>{label}</SportsLabel>
       <div className="flex flex-col">
         {rows.map((r) => (
-          <GameRow key={r.leagueId} r={r} name={r.name} meId={meId} faces={couch ? facesOf.get(r.leagueId) : undefined} bots={botsOf.get(r.leagueId) ?? 0} couch={couch} now={now} so={soFar(r.leagueId)} />
+          <GameRow key={r.leagueId} r={r} name={r.name} meId={meId} faces={couch ? facesOf.get(r.leagueId) : undefined} bots={botsOf.get(r.leagueId) ?? 0} couch={couch} now={now} so={soFar(r.leagueId)} league={r.move ? null : (league ?? null)} />
         ))}
       </div>
     </section>

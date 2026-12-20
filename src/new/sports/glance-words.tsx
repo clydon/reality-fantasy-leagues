@@ -1,8 +1,8 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { PlaceChip } from "../ui/place-chip";
-import { useNow } from "./scores";
+import { showScores, useNow } from "./scores";
 import { glancesOf, useResults } from "./results";
 import { matchupWords, type SportGlance } from "@/lib/sports/game-glance";
 import { teamKeyOf } from "@/lib/sports/team-badge";
@@ -48,6 +48,34 @@ export function SportRowMarks({ league, leagueIds, fallback }: { league: string;
         <TeamMark key={s.id} abbr={s.abbreviation ?? s.short.slice(0, 3)} color={s.color} size="xs" team={teamKeyOf(league, s.id)} className={`!absolute ${sides.length === 1 ? "left-[9px] top-[9px]" : i === 0 ? "left-0 top-0" : "bottom-0 right-0"}`} />
       ))}
     </span>
+  );
+}
+
+/**
+ * A held row's Show (lane 6, BACKLOG 590 (b); the spec's "3 results hidden · Show"): every begun game of these games you're holding,
+ * shown at once, asked first as the matchup's Show the score asks (scores.tsx showScores: a game at your own pace it would lock in).
+ * `fallback` when nothing of them is held (the row's chevron, as its own way in). A button of its own, beside the row's link, never
+ * inside it.
+ */
+export function HeldShow({ league, leagueIds, fallback = null }: { league: string; leagueIds: string[]; fallback?: ReactNode }) {
+  const res = useResults(league, null);
+  const [busy, setBusy] = useState(false);
+  if (!res.ready) return <>{fallback}</>;
+  const ids = [...new Set(res.seen.filter((s) => leagueIds.includes(s.r.leagueId)).flatMap((s) => s.r.events))].filter((e) => res.heldOf(e));
+  if (!ids.length) return <>{fallback}</>;
+  return (
+    <button
+      type="button"
+      data-held-show={leagueIds.join(",")}
+      disabled={busy}
+      onClick={() => {
+        setBusy(true);
+        void showScores(ids, league).finally(() => setBusy(false));
+      }}
+      className="nd-press inline-flex h-11 flex-none items-center rounded-[3px] px-3.5 text-[14px] font-bold outline-1 -outline-offset-1 outline-edge disabled:opacity-60"
+    >
+      Show
+    </button>
   );
 }
 
