@@ -10,6 +10,7 @@ import { leadOf, leadWords } from "@/lib/game/modules";
 import { TeamMark } from "./parts";
 import type { Side } from "./live-strip";
 import type { MatchupAsk, MatchupModel } from "./matchup/model";
+import type { MatchupCouchGame } from "../data";
 import type { GameView } from "@/lib/game/game-view";
 
 // The sports twin of the watch along's Yours panel (docs/design-round/wa-overview-shape.md, "The sports twin"; the show's is
@@ -27,7 +28,18 @@ export type Holding = { id: string; name: string; role: string | null; number: s
 
 /** A game of yours on this matchup: the show's shape (the chips read it), your team for a team game, and whether it's held (behind live
  *  on your own clock: its table is the server's live one, so nothing of it is said). */
-type Game = LiveGames["games"][number] & { team: Holding[]; held: boolean };
+type Game = LiveGames["games"][number] & { team: Holding[]; held: boolean; named: Named | null };
+
+/** A game's question naming players a stat settles (Pick a few: lane 6 part 23), as the matchup read carries it (matchup-couch.ts
+ *  `named`), each of your picks with their number, position and side from the game's cast (the draft's chips' anatomy). */
+export type Named = { ask: string; stat: string; points: number; right: string[] | null; mine: { id: string; name: string; photo: string | null; number: string | null; role: string | null; team: string | null }[] };
+
+/** Your picks in a game's named question, read into the game's own cast (holdingsOf's source) for their numbers and sides. */
+export function namedOf(n: MatchupCouchGame["named"], v: GameView | undefined): Named | null {
+  if (!n || !n.mine.length) return null;
+  const cast = new Map((v?.cast ?? []).map((c) => [c.id, c]));
+  return { ask: n.ask, stat: n.stat, points: n.points, right: n.right, mine: n.mine.map((m) => { const c = cast.get(m.id); return { id: m.id, name: c?.name ?? m.name, photo: c?.photo ?? m.photo, number: c?.number ?? null, role: c?.role ?? null, team: c?.tribe?.name ?? null }; }) };
+}
 
 /** Your team in a game whose team scores (a draft, best ball), with each one's points on the matchup's episode: a game on one game
  *  counts the season's (it is that game), a longer one that week's lines (statWeeksOf: who counted, who just missed). */
@@ -62,7 +74,7 @@ export function useYourMatchupGames(model: MatchupModel, held: boolean, poll: bo
     const leadId = v ? leadOf(v.page) : "points-race";
     const words = leadWords({ lead: leadId, seats: (v?.table ?? []).map((r) => ({ name: r.name, place: r.place, value: r.record ? r.record.wins + r.record.ties / 2 : r.total, you: r.you && !held, lives: r.lives ?? null, record: r.record ?? null })) });
     const lead = held ? { module: leadId, line: "", chip: "–", fact: "" } : { module: leadId, line: words.line, chip: words.chip, fact: words.fact };
-    return { leagueId: g.leagueId, name: v?.name ?? g.join.name, measure: "pts", picture: null, rows, lead, life: null, season: [], team: holdingsOf(v, g.episode), held };
+    return { leagueId: g.leagueId, name: v?.name ?? g.join.name, measure: "pts", picture: null, rows, lead, life: null, season: [], team: holdingsOf(v, g.episode), held, named: namedOf(g.named, v) };
   });
 }
 
@@ -92,6 +104,10 @@ export type Answer = {
   aria: string;
   /** What a tap opens: the plays, or the stats (a leader's numbers). */
   opens: "plays" | "stats";
+  /** A person's place among the game's lines at your moment (1: the most), once they've any of it; absent otherwise. */
+  rank?: number;
+  /** A person's surname and number apart (the label has them as one: "Kelce #87"). */
+  person?: { name: string; number: string | null };
 };
 
 const ord = (x: number) => `${x}${x % 100 >= 11 && x % 100 <= 13 ? "th" : (["th", "st", "nd", "rd"][x % 10] ?? "th")}`;
@@ -147,9 +163,16 @@ function partAnswer(key: string, side: Side, a: MatchupAsk, at: AtMoment): Answe
  *  read has it, else the lines at your moment. */
 function leaderAnswer(key: string, value: string, a: MatchupAsk, at: AtMoment): Answer {
   const x = a.answers.find((v) => v.value === value);
-  const name = x?.label ?? "";
-  const label = x?.jersey ? `${name} #${x.jersey}` : name;
-  const stat = a.make.stat;
+  return personAnswer(key, { value, name: x?.label ?? "", jersey: x?.jersey ?? null, photo: x?.photo ?? null }, a.make.stat, a.ask, a.game?.result?.right ?? null, at);
+}
+
+/** A person a stat settles (a leader's call, a Pick a few pick): their surname and number, their number so far at your moment and
+ *  where it ranks among everyone's lines ("88 yds · 1st"); right or wrong once it's over at your moment, by the engine's verdict where
+ *  there is one (`verdict`: who was right), else the lines. Nothing read at your moment: no second line, never "0 yds". */
+function personAnswer(key: string, x: { value: string; name: string; jersey: string | null; photo: string | null }, stat: string, ask: string, verdict: string[] | null, at: AtMoment, who: string | null = null): Answer {
+  const name = x.name;
+  const label = x.jersey ? `${name} #${x.jersey}` : name;
+  const value = x.value;
   const unit = /YDS$/.test(stat) ? "yds" : "";
   const id = value.replace(/^[a-z]+:/, "");
   const v = at.lines[id]?.[stat] ?? 0;
@@ -159,10 +182,10 @@ function leaderAnswer(key: string, value: string, a: MatchupAsk, at: AtMoment): 
   const tied = all.filter((n) => n === v).length > 1;
   // No stat line read at your moment at all (the plays you've reached carry none): unknown, never "0 yds".
   const read = Object.keys(at.lines).length > 0;
-  const second = at.started && read ? [`${v.toLocaleString("en-US")}${unit ? ` ${unit}` : ""}`, v > 0 ? `${tied ? "T" : ""}${tied ? rank : ord(rank)}` : null].filter(Boolean).join(" · ") : null;
-  const verdict = a.game?.result?.right ?? null;
+  // Before it begins, or nothing read at your moment: who they are ("WR · PHI") where that's known, so a face still says who it is.
+  const second = at.started && read ? [`${v.toLocaleString("en-US")}${unit ? ` ${unit}` : ""}`, v > 0 ? `${tied ? "T" : ""}${tied ? rank : ord(rank)}` : null].filter(Boolean).join(" · ") : who;
   const state = !at.over ? null : verdict ? (verdict.length ? (verdict.includes(value) ? "right" : "wrong") : null) : best > 0 ? (v === best ? "right" : "wrong") : null;
-  return { key, label, second, state, mark: { photo: x?.photo ?? null, name }, opens: "stats", aria: `${a.ask.replace(/\?$/, "")}: ${name}${x?.jersey ? `, number ${x.jersey}` : ""}${second ? `, ${second}` : ""}${said(state)}` };
+  return { key, label, second, state, mark: { photo: x.photo, name }, opens: "stats", rank: at.started && read && v > 0 ? rank : undefined, person: { name, number: x.jersey }, aria: `${ask.replace(/\?$/, "")}: ${name}${x.jersey ? `, number ${x.jersey}` : ""}${second ? `, ${second}` : ""}${said(state)}` };
 }
 
 /** Your answers in a game on this matchup: its pick of who wins, where it asks (a week's Pick'em, a pick). */
@@ -192,6 +215,36 @@ export function teamAnswers(g: Game, at: AtMoment): Answer[] {
     });
 }
 const fmtPts = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
+
+/** Your picks in a game asking you to name players a stat settles (Pick a few), a chip each: face, surname and number, their stat so
+ *  far at your moment and its rank among the game's lines ("88 yds · 1st"), ticked once right and faded once not (the leaders' chips:
+ *  personAnswer). Read at your moment, so behind live they're your moment's, never the live game's; before a line's read, who they
+ *  are ("WR · PHI"). */
+export function namedAnswers(g: { leagueId: string; named: Named | null }, at: AtMoment): Answer[] {
+  const n = g.named;
+  if (!n) return [];
+  return n.mine.map((p) => {
+    const short = castName({ name: p.name, role: p.role ?? "P" }, { cast: n.mine.map((x) => ({ name: x.name, role: x.role ?? "P" })) });
+    const side = at.sides.find((x) => x.name === p.team);
+    const who = [p.role, side?.abbr ?? side?.short].filter(Boolean).join(" · ") || null;
+    return personAnswer(`n:${g.leagueId}:${p.id}`, { value: p.id, name: short, jersey: p.number, photo: p.photo }, n.stat, n.ask, n.right, at, who);
+  });
+}
+
+/** How your picks stand at your moment, for the row's kicker and the door's folded line: settled, how many were right ("2 of 3
+ *  right"); else one leading ("Kelce leads"), several ("2 of yours lead"), or the best placed ("Best: Wilson, 2nd"); read but none on
+ *  the board yet, "Your 3 picks · nothing yet". Null before it begins (nothing read at your moment). */
+export function namedWords(answers: Answer[]): string | null {
+  if (!answers.length) return null;
+  if (answers.every((a) => a.state)) return `${answers.filter((a) => a.state === "right").length} of ${answers.length} right`;
+  const placed = answers.filter((a) => a.rank != null).sort((x, y) => x.rank! - y.rank!);
+  if (!placed.length) return answers.some((a) => a.second && /\d/.test(a.second)) ? `Your ${answers.length} picks · nothing yet` : null;
+  const name = (a: Answer) => a.person?.name ?? a.label;
+  const leads = placed.filter((a) => a.rank === 1);
+  if (leads.length === 1) return `${name(leads[0])} leads`;
+  if (leads.length > 1) return `${leads.length} of yours lead`;
+  return `Best: ${name(placed[0])}, ${ord(placed[0].rank!)}`;
+}
 
 /** Your calls on this game: the couch's Call it (or a rivalry's side), then each question on it you answered (the total, a part, a
  *  leader), in the matchup screen's order. */

@@ -240,6 +240,17 @@ function NewsPlate({ last, onOpen, words }: { last: NonNullable<WeekCard["last"]
   );
 }
 
+/** A picked player's surname and, under it in plain figures, their number (athlete-last-name-number: "Kelce" over "#87"; the
+ *  lineup slot's pattern, so a number never reads as a score beside it). */
+function PickName({ name, number }: { name: string; number: string | null }) {
+  return (
+    <span className="flex w-full flex-col items-center">
+      <span className="w-full truncate text-detail font-semibold leading-tight">{name}</span>
+      {number && <span className="text-badge leading-none tabular-nums text-muted-foreground">#{number}</span>}
+    </span>
+  );
+}
+
 /** This week: the matchup over the show's art (or your place and gap), its one state line, the move while it's due, last week. */
 export function WeekBlock({ g, w, colour, note, move, reveal, news, onMatchup, onLast, words, league = null }: { g: GameView; w: WeekCard; colour: string | null; note?: string | null; move: ReactNode; reveal: ReactNode; news?: boolean; onMatchup: (episode: number | null) => void; onLast: (episode: number, playerId?: string) => void; words: ShowData["words"]; league?: string | null }) {
   const small = (g.lineup?.slots ?? 2) <= 4;
@@ -326,7 +337,7 @@ export function WeekBlock({ g, w, colour, note, move, reveal, news, onMatchup, o
             return (
               <li key={id} className="flex w-16 flex-col items-center gap-1 text-center">
                 <Face src={c?.photo ?? null} name={c?.name} className="size-10 rounded-[2px] text-detail" />
-                <span className="w-full truncate text-detail font-semibold">{castName(c, g)}</span>
+                <PickName name={castName(c, g)} number={c?.number ?? null} />
               </li>
             );
           })}
@@ -340,7 +351,7 @@ export function WeekBlock({ g, w, colour, note, move, reveal, news, onMatchup, o
             return (
               <li key={p.id} data-pick-right={p.right === null ? "" : String(p.right)} className={`flex w-16 flex-col items-center gap-1 text-center ${p.right === false ? "opacity-60" : ""}`}>
                 <Face src={c?.photo ?? p.photo} name={c?.name ?? p.name} className="size-10 rounded-[2px] text-detail" />
-                <span className="w-full truncate text-detail font-semibold">{c ? castName(c, g) : p.name}</span>
+                <PickName name={c ? castName(c, g) : p.name} number={c?.number ?? null} />
                 {p.right !== null && <b className={`type-num text-num-row leading-none ${p.right ? "text-good" : "text-muted-foreground"}`}>{p.right ? `+${p.points}` : "–"}</b>}
               </li>
             );

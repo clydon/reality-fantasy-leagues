@@ -139,6 +139,20 @@ export async function pushSportsFinals(opts: { now?: Date; only?: string[]; prov
     const words = new Map<string, PushMessage>();
     for (const { m, got } of read) {
       const { result, events } = got!;
+      // Several people named on one question (Pick a few, lane 6 part 23) is told as a week's picks are, its game named: "Sam won Pick
+      // a few on Bills at Chiefs · 1 of 3 right" (a Call it's "You were right: Kelce" would name one of three).
+      const several = result.picks.filter((p) => p.answer === "person" && p.mine);
+      if (result.events.length <= 1 && several.length > 1 && new Set(several.map((p) => p.q)).size === 1) {
+        const g = gameAt(result.events[0], events);
+        const matchup = g && g.sides.length === 2 ? `${g.sides[0].short} at ${g.sides[1].short}` : "your game";
+        const kind = /^[^·,]+/.exec(String(r.league_name ?? ""))?.[0].trim() || "Your picks";
+        const said = finalPush({ shape: "week", week: `${kind} on ${matchup}`, right: several.filter((p) => p.outcome === "right").length, of: several.length, seats: (result.seats ?? []).map((s) => ({ name: s.name, place: s.place, you: s.you })) });
+        if (!said) continue;
+        const shown = await db.query("SELECT event_id FROM sports_shown WHERE user_id = $1 AND event_id = ANY($2::text[])", [m.user_id, ids]);
+        const sees = (await immediateOn(m.user_id, r.season_id, db)) || shown.rows.length === ids.length;
+        words.set(m.user_id, { ...said.result, next: `/show/${r.season_id}/game/${r.league_id}`, tag: `sportsdone-${r.league_id}-${from}`, key, seasonId: r.season_id, ...(sees ? {} : { safe: { ...said.held, events: ids }, pushSafe: true }) });
+        continue;
+      }
       const shape: FinalPushIn["shape"] = result.events.length <= 1 ? "call" : "week";
       const pick = shape === "call" ? callPick(result) : null;
       const g = shape === "call" ? gameAt(pick?.event ?? result.events[0], events) : null;

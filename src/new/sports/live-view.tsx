@@ -13,7 +13,7 @@ import { estimateNbaClock, nbaSeconds } from "@/lib/sports/nba-clock";
 import { TeamSport, type GameState, type Play, type Stats } from "@/lib/sports/sport";
 import { useCouchGames, useGamesQuestions, profileApi, redditWindow, useAfterProfile, useProfile, useCurrentCouch, useEpisodeGames, useHome, useLeagueRoom, useMySportsGames, useRedditGame, useRedditPick, useRoomActions, useSeasonsGames, useSetRecording, useSportsRecordings, useTeamSchedule } from "../data";
 import type { RedditComment } from "@/lib/server/reddit";
-import type { ThreadInUse } from "../data";
+import type { MatchupCouchGame, ThreadInUse } from "../data";
 import { useNav } from "../nav";
 import { paths } from "../routes";
 import { Layer } from "../ui/live-layer";
@@ -39,7 +39,7 @@ import { LiveTabs, WatchStats } from "./watch-stats";
 import { useMe } from "../session";
 import { GameChips, lensOf, useLens, YoursPanel } from "../show/watch-overview";
 import { useMatchupModel } from "./matchup/model";
-import { callAnswers, gameAnswers, gameKicker, holdingsOf, pickedSides, SportsYoursRow, teamAnswers, useYourMatchupGames, YoursLoading, type AtMoment } from "./watch-yours";
+import { callAnswers, gameAnswers, gameKicker, holdingsOf, namedAnswers, namedOf, namedWords, pickedSides, SportsYoursRow, teamAnswers, useYourMatchupGames, YoursLoading, type Answer, type AtMoment } from "./watch-yours";
 import { statWords } from "@/lib/sports/box-words";
 import { castName } from "../show/moves";
 
@@ -338,7 +338,7 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
   // Your games on this matchup with your place in each (the overview's chips); behind live, their tables wait for your moment.
   const yourGames = useYourMatchupGames(model, clock?.mode === "synced", clock?.mode === "live" && game?.status === "in");
   // The same games for the door's cards (the chips' list: every game of yours this game counts in, the calls aside).
-  const matchupGames = model.games.filter((g) => g.you.playing && g.kind !== "call" && g.kind !== "rivalry").map((g) => ({ leagueId: g.leagueId, seasonId: g.seasonId, episode: g.episode, pick: g.you.pick }));
+  const matchupGames = model.games.filter((g) => g.you.playing && g.kind !== "call" && g.kind !== "rivalry").map((g) => ({ leagueId: g.leagueId, seasonId: g.seasonId, episode: g.episode, pick: g.you.pick, named: g.named }));
   // The score held for you here (hidden, watching it as if live, or a final you haven't seen): Go live and Skip to the end ask first.
   // Its start: ESPN's, else its first play's (a summary without a date still says when it began).
   const startedAt = game?.startsAt ?? game?.plays.map(playMoment).find((x): x is number => x != null) ?? null;
@@ -471,6 +471,17 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
   const sit = clock?.mode === "live" ? game.situation : null;
   // Live, the score is ESPN's scoreboard's (it's a play or so ahead of its list of plays); on your own clock, the plays' up to you.
   const score = sit?.status === "in" ? { ...st.score, ...sit.scores } : st.score;
+  // The game at your moment, as your answers read it (the chips, the door's picks).
+  const at: AtMoment = {
+    sides,
+    score,
+    plays: seenPlays,
+    lines: st.lines,
+    started: started && (clock?.mode === "live" || seenPlays.some((p) => !p.final)),
+    over: atEnd,
+    period: sit?.status === "in" && sit.period != null ? sit.period : (last?.period ?? null),
+    halftime: !!sit?.half,
+  };
   // Behind live, the clock on your screen (running between plays toward the next one); live, the last play's.
   const synced = clock?.mode === "synced" && !!last && !last.half ? (screenClock(league, game.plays, last, m) ?? whenOf(league, last)) : null;
   // At the half on your own clock (the end of the half's last period, its clock at 0:00): Halftime, as live says it.
@@ -582,7 +593,7 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
                 }}
               />
             )}
-            {!atEnd && <YourGames onIt={matchupGames} focus={deep?.focus ?? null} league={league} event={event} sides={sides} on={started && clock.mode === "live"} held={clock.mode === "synced"} couchId={couch?.id ?? null} moment={m} beat={seenPlays.length} stamp={(at) => gameTimeAt(league, game.plays, at)} players={{ game, plays: seenPlays, lines: st.lines, here: started && last ? here : null }} />}
+            {!atEnd && <YourGames onIt={matchupGames} focus={deep?.focus ?? null} league={league} event={event} sides={sides} on={started && clock.mode === "live"} held={clock.mode === "synced"} couchId={couch?.id ?? null} moment={m} at={at} beat={seenPlays.length} stamp={(at) => gameTimeAt(league, game.plays, at)} players={{ game, plays: seenPlays, lines: st.lines, here: started && last ? here : null }} />}
 
             {/* The plays (Round 2m's feed): what changed the score as lines, newest first; every play one tap away. */}
             <section data-sport-feed className="mt-4">
@@ -623,16 +634,6 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
   // yours here with your place, the Calls chip for the couch's calls on it, the chosen one's answers with how each stands at your
   // moment) over the field, never hidden at any stop. Plays · Stats sit under it, a door's look away.
   const overviewOn = !!clock && !away;
-  const at: AtMoment = {
-    sides,
-    score,
-    plays: seenPlays,
-    lines: st.lines,
-    started: started && (clock?.mode === "live" || seenPlays.some((p) => !p.final)),
-    over: atEnd,
-    period: sit?.status === "in" && sit.period != null ? sit.period : (last?.period ?? null),
-    halftime: !!sit?.half,
-  };
   const yourCalls = callAnswers(model, at);
   // A call just made on the game that you're not in yet (YourGames' three minutes, at your moment): the Calls chip's dot, and Answer
   // leads its row.
@@ -691,8 +692,9 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
           ) : chosenGame ? (
             <SportsYoursRow
               id={chosenGame.leagueId}
-              kicker={gameKicker(chosenGame)}
-              answers={[...gameAnswers(model, chosenGame.leagueId, at), ...teamAnswers(chosenGame, at)]}
+              // Pick a few's picks say how they stand at your moment (lane 6 part 23), behind live too: they're your moment's lines.
+              kicker={namedWords(namedAnswers(chosenGame, at)) ?? gameKicker(chosenGame)}
+              answers={[...gameAnswers(model, chosenGame.leagueId, at), ...teamAnswers(chosenGame, at), ...namedAnswers(chosenGame, at)]}
               league={league}
               waiting={null}
               door={`Open ${chosenGame.name}`}
@@ -1429,7 +1431,7 @@ function PlayLine({ league, p, side, scored, line }: { league: string; p: Play; 
  * `held`: you're behind live on your own clock, and the server's tables are live's, so each game's card holds its table and place
  * until you're through; a call's card holds what happened until you're past it, and a call made ahead of you waits.
  */
-function YourGames({ onIt, focus, league, event, sides, on, held, couchId, moment, beat, stamp, players }: { onIt: { leagueId: string; seasonId: string; episode: number; pick: string | null }[]; focus: string | null; league: string; event: string; sides: Side[]; on: boolean; held: boolean; couchId: string | null; moment: number; beat: number; stamp: (at: number) => string | null; players: { game: LiveGame; plays: Play[]; lines: Record<string, Stats>; here: string | null } }) {
+function YourGames({ onIt, focus, league, event, sides, on, held, couchId, moment, at: atMoment, beat, stamp, players }: { onIt: { leagueId: string; seasonId: string; episode: number; pick: string | null; named?: MatchupCouchGame["named"] }[]; focus: string | null; league: string; event: string; sides: Side[]; on: boolean; held: boolean; couchId: string | null; moment: number; at: AtMoment; beat: number; stamp: (at: number) => string | null; players: { game: LiveGame; plays: Play[]; lines: Record<string, Stats>; here: string | null } }) {
   const myGames = useMySportsGames().data;
   // The hub's read keeps one game of yours a matchup (its scores strip); the matchup's own (the chips') has every one: a game-night
   // draft beside a Call it on the same game had no card here (lane 6 part 21).
@@ -1536,10 +1538,14 @@ function YourGames({ onIt, focus, league, event, sides, on, held, couchId, momen
     const ours = ep == null ? [] : holdingsOf(g, ep).filter((h) => h.team && names.has(h.team));
     const ourPts = ours.reduce((n, h) => n + (h.points ?? 0), 0);
     const team = ours.length ? `${ours.length} of yours on it${held ? "" : ` · ${fmt(Math.round(ourPts * 10) / 10)} ${ourPts === 1 ? "point" : "points"}`}` : null;
+    // Pick a few (lane 6 part 23): your picks as the chips read them, at your moment (behind live too: your moment's lines).
+    const named = namedOf(onIt.find((x) => x.leagueId === g.leagueId)?.named ?? null, g);
+    const picksNow = named ? namedAnswers({ leagueId: g.leagueId, named }, atMoment) : [];
+    const picksLine = named ? (namedWords(picksNow) ?? `Your ${named.mine.length} picks`) : null;
     const line: FoldLineProps = {
       mark: <FoldMark color={color}>{letters}</FoldMark>,
       name: g.name,
-      fact: held ? `${pick ? `You picked ${pick.abbr ?? pick.short} · ` : team ? `${team} · ` : ""}its table waits for your moment` : pick ? `You picked ${pick.abbr ?? pick.short}` : (team ?? `${g.players} playing`),
+      fact: picksLine ?? (held ? `${pick ? `You picked ${pick.abbr ?? pick.short} · ` : team ? `${team} · ` : ""}its table waits for your moment` : pick ? `You picked ${pick.abbr ?? pick.short}` : (team ?? `${g.players} playing`)),
       place: g.you && !held ? { big: ordinalOf(g.you.place), small: `of ${g.players}` } : null,
     };
     return (
@@ -1562,7 +1568,8 @@ function YourGames({ onIt, focus, league, event, sides, on, held, couchId, momen
             </div>
             {held ? (
               <p data-sport-card-held className="mt-1 text-detail leading-snug text-muted-foreground">
-                {pick ? `Your call: ${pick.short}. ` : ""}Its table waits until the game&rsquo;s reached you.
+                {pick ? `Your call: ${pick.short}. ` : ""}
+                {named ? "The table waits for your moment." : "Its table waits until the game’s reached you."}
               </p>
             ) : (
               g.you && (
@@ -1583,6 +1590,7 @@ function YourGames({ onIt, focus, league, event, sides, on, held, couchId, momen
               ))}
             </ol>
             <TeamHere g={g} episode={episodeOf(g.leagueId)} sides={sides} league={league} held={held} />
+            {named && <PicksHere ask={named.ask} worth={named.points} answers={picksNow} />}
           </article>
         )}
       </FoldCard>
@@ -1639,6 +1647,34 @@ function TeamHere({ g, episode, sides, league, held }: { g: NonNullable<ReturnTy
               })()}
             </span>
             {!held && <b className="type-num flex-none tabular-nums">{h.points == null ? "–" : fmt(h.points)}</b>}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/** Your picks on this game in Pick a few (lane 6 part 23): each one's face, surname and number, their stat so far at your moment and
+ *  its rank ("88 yds · 1st"), ticked once right and faded once not: the row's chips, a line each, under the question and its worth. */
+function PicksHere({ ask, worth, answers }: { ask: string; worth: number; answers: Answer[] }) {
+  return (
+    <div data-sport-card-picks className="pointer-events-none relative mt-3 border-t border-border pt-2.5">
+      <p className="type-label text-muted-foreground">Your picks</p>
+      <p className="mt-0.5 text-detail leading-snug text-muted-foreground">
+        {ask.replace(/^Pick \w+: /, "").replace(/^./, (c) => c.toUpperCase())} {worth} {worth === 1 ? "point" : "points"} each.
+      </p>
+      <ul className="mt-1">
+        {answers.map((a) => (
+          <li key={a.key} data-pick-here={a.key} data-pick-state={a.state ?? undefined} className={`flex items-center gap-2.5 py-1.5 ${a.state === "wrong" ? "opacity-55" : ""}`}>
+            {a.mark && "photo" in a.mark && <Face src={a.mark.photo} name={a.mark.name} aria-hidden alt="" className="size-8 flex-none rounded-full bg-secondary text-detail" />}
+            <span className="flex min-w-0 flex-1 flex-col leading-tight">
+              <span className="flex min-w-0 items-center gap-1 text-row font-semibold">
+                <span className="truncate">{a.person?.name ?? a.label}</span>
+                {a.person?.number && <span className="type-num text-detail font-normal text-muted-foreground">#{a.person.number}</span>}
+              </span>
+              {a.second && <span className="truncate text-detail tabular-nums text-muted-foreground">{a.second}</span>}
+            </span>
+            {a.state === "right" ? <b className="type-num flex-none text-good">+{worth}</b> : a.state === "wrong" ? <b className="type-num flex-none text-muted-foreground">–</b> : null}
           </li>
         ))}
       </ul>

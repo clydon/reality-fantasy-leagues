@@ -93,6 +93,11 @@ still can't start a sports game.
   team's defense, a blocked field goal's doesn't; interception and fumble returns against the offense don't (fumbles on kicks
   do); safeties don't. When a fantasy rule is in question, do what Yahoo and ESPN do (the user, 2026-12-12); their help pages:
   help.yahoo.com/kb/SLN6442.html, support.espn.com/hc/en-us/articles/115003847231.
+- **A question naming several people at once (Pick a few's three) is an array answer.** Anything that reads one answer (results.ts
+  `named`, a pick's words) takes an array for no answer: lane 6 part 23 found Pick a few counted as "No pick" on the Games sheet and
+  missing from the bell. The results read gives each name its own pick, right when the verdict names them, worth the question's points;
+  the matchup read carries the question and your picks as `named` (matchup-couch.ts) for the watch along's chips, which read the
+  stat at your moment through the leaders' `personAnswer` (watch-yours.tsx), never the server's live table.
 - After any change to a sport's reader, run `node scripts/dev-test/check-sports-tape.js` (every stat of 285 games against the box
   scores). `tests/fixtures/espn/nfl-401873105.json` is one game's whole play log (Bills at Patriots, 2025).
 

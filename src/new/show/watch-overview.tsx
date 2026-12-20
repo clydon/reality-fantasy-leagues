@@ -92,6 +92,8 @@ export const lensOf = (kept: string | null, ids: string[]): string | null => (ke
 
 /** A game's word for its chip: the first word of its name that says something ("Lineup" League, "Pool" Party, "Fire" Tokens Cup). */
 export function chipWord(name: string): string {
+  // A kind whose first word alone is another kind's (lane 6 part 23: Pick a few's "PICK" beside the Pick'em's "PICK'EM"): its whole name.
+  if (/^pick a few\b/i.test(name)) return "Pick a few";
   const words = name.replace(/[^\p{L}\p{N}\s'-]/gu, "").split(/\s+/).filter(Boolean);
   return words.find((w) => !/^(the|a|an|my|our|zt)$/i.test(w)) ?? words[0] ?? name;
 }

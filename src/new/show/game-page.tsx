@@ -391,11 +391,15 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
   useRegisterWeekShow(sportLeague ? wg.leagueId : null, sportLeague && week && (week.tone === "behind" || week.tone === "early") && revealEp !== null ? { episode: revealEp, moveDue, go: showWeek } : null);
   // A sport's week at your own pace (round e3n, carried in from e3b): its results are shown, not watched (a week is a dozen games),
   // and while the lineup is undone it comes first, the reveal plain under it.
+  // One sports reveal (BACKLOG 216) and one yellow (lane 6 part 23, the main session's One Move Rule): while the shield holds a
+  // sport's one-game game, its card's Show the score shows this game's results, so the page draws no second reveal beside it (Bills at
+  // Chiefs' held page had "Reveal Bills at Chiefs" and Watch along yellow at once, over Show the score); held otherwise (your own pace),
+  // the reveal stays but quiet: the card's Watch along is the yellow once it's begun.
   const reveal =
-    week && (week.tone === "behind" || week.tone === "early") && revealEp !== null ? (
+    week && (week.tone === "behind" || week.tone === "early") && revealEp !== null && !(sportOne && liveHeld) ? (
       <div className="mt-3" data-week-reveal>
         {/* Lane 6 part 7 (the main session: no white plates): the reveal's own button, the yellow unless your move comes first. */}
-        <Btn tone={moveDue ? "optional" : sportLeague ? "must" : "ink"} wide disabled={revealing} onClick={showWeek}>
+        <Btn tone={moveDue || (sportOne && begunOne) ? "optional" : sportLeague ? "must" : "ink"} wide disabled={revealing} onClick={showWeek}>
           {revealing ? (sportLeague ? "Showing…" : "Revealing…") : paced ? (sportLeague ? `Show ${epShort}'s results` : `I've watched ${epShort} · Reveal`) : week.tone === "early" ? `Reveal ${epShort}'s early results` : `Reveal ${epShort}`}
         </Btn>
         {!(sportLeague && paced) && <p className="mt-1.5 text-detail text-muted-foreground">{paced ? "Results for this game, at your own pace." : `One reveal for every game you play on ${show.header?.show.name ?? "this show"}.`}</p>}

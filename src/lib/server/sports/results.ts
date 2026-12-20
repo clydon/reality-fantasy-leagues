@@ -242,6 +242,17 @@ export async function sportPart(h: { leagueId: string; state: LeagueState; playe
         }
         continue;
       }
+      // Several people named at once (Pick a few's three: lane 6 part 23): a pick each, each right when the verdict names them, worth
+      // the question's points each (its rule: "3 points for each one"), so a row and the bell can say "1 of 3 right" and whose.
+      if (q.answer === "person" && Array.isArray(a.answer)) {
+        for (const x of a.answer) {
+          const id = named(x);
+          if (!id) continue;
+          const each = !v || v.state === "waiting" ? "waiting" : v.state === "off" ? "off" : v.right.includes(id) ? "right" : "wrong";
+          picks.push({ q: q.id, answer: q.answer, event: null, mine: id, name: cast.get(id) ?? null, line: null, outcome: each, points: each === "right" ? q.points : each === "wrong" ? 0 : null, episode: a.episode });
+        }
+        continue;
+      }
       const it = named(a.answer);
       const outcome = outcomeOf(v, () => Spec.isRight(q, v as Verdict, me, list, w.facts));
       const points = outcome === "right" || outcome === "wrong" ? (earned.get(`${q.id}|${a.episode}`)?.get(h.playerId) ?? 0) : null;

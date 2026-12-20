@@ -3542,6 +3542,27 @@ From [l1-views-shape.md](l1-views-shape.md) §3 to §6; decided in the session l
 - Noticed, left (BACKLOG 590's part 20 note): Home's "All set for Wk 5" for a game with no move (a cross-lane call); the Games row's
   line cut behind Show all; the bench's "contestant"; a stale card's "Reveal Wk 4".
 
+## 2026-12-20 · Lane 6 (sports), part 23: S7 Pick a few on the watch along, the Games sheet, the bell; one yellow; numbers
+
+- **A player is surname and number on the page too** (the main session, 5:40 PM: athlete-last-name-number): the draft's and Pick a few's
+  faces say "Kelce" over "#87" (the lineup slot's pattern: a number beside points read as a score).
+- **One sports reveal, one yellow** (BACKLOG 216; the One Move Rule): while the shield holds a sport's one-game game, its card's Show the
+  score is the reveal, so the page draws no "Reveal Bills at Chiefs" plate beside it; held only at your own pace, that reveal stays,
+  quiet once the game's begun (the card's Watch along is the yellow).
+- **Pick a few on the watch along is a chip a pick**, the leaders' chips' anatomy (personAnswer): face, surname and number, the stat at
+  your moment and its rank ("88 yds · 1st"), ticked or faded once settled. At your moment behind live too: the lines are your
+  moment's, never the live table (the prompt's "no numbers behind live" was for the server's live points; these aren't). The kicker says
+  how they stand ("Kelce leads", "2 of yours lead", "Best: Wilson, 2nd", "Your 3 picks · nothing yet", "2 of 3 right"); the chip's word
+  is "Pick a few" whole ("PICK" read as the Pick'em's).
+- **The door's card lists your picks** under the question and its worth, a line each, "+3" or a dash once settled.
+- **Each pick counts** in a matchup's Games row ("Eagles at Jets · 8 picks", "2 of 4 right"); its own row "Your picks: Kelce, Cook,
+  Shakir", "3 picks · game score hidden", "1 of 3 right · Kelce".
+- **The bell tells it as a result**, as a week's: "You and Alex tied for 1st · Pick a few on Bills at Chiefs · 1 of 3 right"; held
+  "Results ready: Pick a few on Bills at Chiefs · Your result is hidden".
+- Impeccable critique (one check, one batch: the chip's word, the kicker at nothing yet); Intent and PFD as part 21's anatomy (the row
+  says your plays and how they stand at your moment; the face first, the number second). The story
+  https://claude.ai/artifact/RhLFVbywsTyP4qq3gz1toG.
+
 ## 2026-12-20 · Lane 6 (sports), part 22: a draft its kickoff closes; S7 Pick a few on the page
 
 - **Rule 2 for a draft** (the main session's call, 4:45 PM): a sport's game whose every move closes at its start takes no pick after its

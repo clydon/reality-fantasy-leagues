@@ -82,7 +82,8 @@ export function homeMark(seat: { playerId: string | null; marked: number | null;
 // 13: rule 2 for picks (lane 6 part 19): a sport's game never says "Reveal Episode N first" (revealFirst), its picks close at kickoff.
 // 14: a sport's whole team (best ball, a game-night draft) by the engine's count (lane 6 part 20: each week's counted and missed).
 // 15: rule 2 for a draft (lane 6 part 22): a one-game draft its kickoff closed (`draftShut`, never `drafting` after it).
-export const CARDS_FORMAT = 15;
+// 16: several people named on one question (Pick a few, lane 6 part 23): a sport's result's picks one a name, each graded alone.
+export const CARDS_FORMAT = 16;
 
 /** What made the cards and marks this server makes: the build's hash of the code (scripts/cards-engine.js, put in CARDS_ENGINE by
  *  next.config.ts at the build; under `next dev`, when the server started, so an edit to the engine keeps older cards until a restart).
