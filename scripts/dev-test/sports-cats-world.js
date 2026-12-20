@@ -4,6 +4,8 @@
 // way scripts/dev-test/check-sports-explorer.js --case=categories builds its cases, but left up to be looked at and shot:
 //   h2h   the NBA's nine categories head to head (rank.by 'categories': each category won, lost or tied is on the record)
 //   roto  MLB's ten categories, roto (each category ranks everyone, points by rank, summed)
+//   bb    S6: NFL best ball (a 15-man snake draft, each week's best nine count, nothing to set), four games a week
+//   night S6: the game-night draft (the NFL's short game: three each, a snake, every one scores) on one game (--completed=0: to come)
 //
 //   node scripts/dev-test/sports-cats-world.js up [--games=h2h,roto] [--completed=4] [--events=6] [--ann=3] [--shown=bo] [--out=<world.json>]
 //   node scripts/dev-test/sports-cats-world.js down [--out=<world.json>]
@@ -29,6 +31,10 @@ const OUT = arg("out", ".ui-atlas/sports-cats/world.json");
 const GAMES = {
   h2h: { league: "basketball/nba", game: "categories" },
   roto: { league: "baseball/mlb", game: "roto" },
+  // S6 (lane 6 part 20): NFL best ball (a 15-man snake draft, each week's best nine count, no lineup to set) on a slate of four games
+  // a week; and the game-night draft (the league's "short" game: three each, a snake, every one scores) on one game.
+  bb: { league: "football/nfl", game: "bestBall", slate: 4, name: "Best Ball" },
+  night: { league: "football/nfl", game: "short", events: 1, name: "A draft" },
 };
 
 async function up() {
@@ -38,8 +44,9 @@ async function up() {
   for (const id of want) {
     const g = GAMES[id];
     if (!g) throw new Error(`No game ${id}: ${Object.keys(GAMES).join(", ")}`);
-    const events = arg("events", "") ? Number(arg("events")) : undefined;
-    const s = R.open(proof({ ...g, timing: "live-only", completed, ...(events ? { events } : {}), ann: Number(arg("ann", Math.max(0, completed - 1))), seed: 12 }));
+    const events = arg("events", "") ? Number(arg("events")) : g.events;
+    const done = Math.min(completed, events ?? completed);
+    const s = R.open(proof({ ...g, timing: "live-only", completed: done, ...(events ? { events } : {}), ann: Number(arg("ann", Math.max(0, done - 1))), seed: 12 }));
     const doc = s.export().input;
     const snap = s.snapshot();
     const ids = await L.up(snap, doc);
@@ -53,6 +60,8 @@ async function up() {
     // --link=basketball/wnba: on another league of the sport (a league holds one show: a second world at once, another state).
     const link = arg("link", g.league);
     await db.query("UPDATE shows SET sports_league = $1 WHERE id = (SELECT show_id FROM show_seasons WHERE id = $2) AND slug LIKE 'zt-gb-%'", [`espn:${link}`, ids.seasons.sport.id]);
+    // Named as Start a game names it (start-games.ts NAMES), not the bench's kind ("active-roster").
+    if (g.name) await db.query("UPDATE leagues SET name = $1 WHERE id = $2", [g.name, ids.leagues.g]);
     // --shown=bo: these people show sports scores (Hide sports scores off, and every final shown on their account, as Show all does:
     // a fresh final is held as "not seen" otherwise), for a game's shown glances; the rest hold them (the default).
     const shown = arg("shown", "").split(",").filter(Boolean);

@@ -27,7 +27,7 @@ import { useRevealAsk } from "./reveal";
 import { lockedInEpisode, useLockIn, windowEpisode } from "./strip-night";
 import { gameColour } from "../games";
 import { fitsWith, matchSlots } from "@/lib/lineup-slots";
-import { honourWords, shortName, slotWord } from "./slot-words";
+import { shortName, slotWord } from "./slot-words";
 import { Tally } from "../ui/tally";
 import { phaseWord } from "@/components/waivers/waivers-words";
 import { RunBar, runSaved, runStop } from "./moves-run-store";
@@ -75,9 +75,9 @@ export function MovesSheet({ show, seasonId }: { show: ShowData; seasonId: strin
   // A sport's week you're on locks at each kickoff even before its games are listed (a preseason draft's Week 1: BACKLOG 469 f).
   const byGame = (show.play ?? []).some((g) => g.lineup?.eachGame || g.lineup?.sportLock === "kickoff");
   const behind = !byGame && !!up && yours.length > 0 && yours[yours.length - 1] < up.number;
-  // BACKLOG 469 (d): behind on a sport's week, each player locks the honour window's hours after his game (and the week, shown).
-  const honour = (show.play ?? []).map((g) => g.lineup?.honour).find((h): h is number => typeof h === "number") ?? null;
-  const sportBehind = honour ? ` · each player locks ${honourWords(honour)} after his game` : " · change it until you show its results";
+  // A sport's week locks at each kickoff for everyone, behind or not (rule 2, 2026-12-20: byGame above); only a league going back over a
+  // season as a whole shows its weeks' games without their locks (sportLock `results`).
+  const sportBehind = " · change it until you show its results";
   // Nothing to set (knocked out, a team that only shows): no deadline to speak of.
   const settable = sheetTabs(show.play ?? []).length > 0;
   // Episode night (strip-night.ts): in the window your moves for the episode on or aired are open until you watch it, not until its
@@ -408,13 +408,12 @@ function MovesBody({
       const leftWords = left ? (left.kind === "pool" ? "Pick who stays" : "Fill your lineup") : null;
       // At your own pace nothing locks at airtime: the move waits until you start watching (E3, BACKLOG 448).
       const ownAll = play.length > 0 && play.every((g) => g.ownPace);
-      // A sport's week locks each player at his own kickoff, at any pace (round e3n: the toast said "when you start watching").
-      // Catching up at your own pace, the week waits for you to show its results instead (its games shown, not locked).
+      // A sport's week locks each player at his own kickoff, at any pace (round e3n: the toast said "when you start watching"; rule 2,
+      // 2026-12-20: behind on it too). Only a league going back over a season as a whole waits for its results (its games shown, not locked).
       const kicks = (g: GameView) => !!g.lineup?.eachGame || g.lineup?.sportLock === "kickoff";
       const byKickoff = play.some(kicks) && play.filter((g) => g.lineup || g.pick).every(kicks);
       const sportOwn = !byKickoff && ownAll && play.some((g) => g.lineup?.sportLock === "results");
-      const honour = play.map((g) => g.lineup?.honour).find((h): h is number => typeof h === "number") ?? null;
-      toast(byKickoff ? (still ? "Saved. Something's still open." : "Lineup saved · each player locks when his game kicks off") : sportOwn ? (still ? "Saved. Something's still open." : honour ? `Lineup saved · each player locks ${honourWords(honour)} after his game` : "Lineup saved · change it until you show its results") : still ? ((inWindow || ownAll) && leftWords ? `Saved. ${leftWords} before you start watching.` : "Saved. Something's still open.") : inWindow || ownAll ? "All set. It locks when you start watching." : until ? `All set. Change anything until ${until}.` : "All set.");
+      toast(byKickoff ? (still ? "Saved. Something's still open." : "Lineup saved · each player locks when his game kicks off") : sportOwn ? (still ? "Saved. Something's still open." : "Lineup saved · change it until you show its results") : still ? ((inWindow || ownAll) && leftWords ? `Saved. ${leftWords} before you start watching.` : "Saved. Something's still open.") : inWindow || ownAll ? "All set. It locks when you start watching." : until ? `All set. Change anything until ${until}.` : "All set.");
       // The first save is when a reminder makes sense: ask about notifications, once (remind.tsx says when it doesn't).
       askAfterSave([...kinds]);
     } catch (e) {
@@ -809,8 +808,8 @@ function LineupPanel({
   const stillIn = roster.filter((c) => !c.left).length;
   // (Game by game: whoever's game has started stays where they are until the day's over; a tap says so rather than build a save
   // the server refuses.)
-  // BACKLOG 469 (d): behind on a sport's week (no game-by-game lock in your copy), whoever's game is past the honour window.
-  const stuck = new Set(l.eachGame ? l.eachGame.locked : l.honour ? Object.entries(l.games ?? {}).filter(([, x]) => x.locked).map(([id]) => id) : []);
+  // Behind on a sport's week too (rule 2: your copy keeps its kickoffs), as eachGame says.
+  const stuck = new Set(l.eachGame ? l.eachGame.locked : []);
   const toggle = (id: string) => {
     if (stuck.has(id)) return toast.quiet(`${castName(faceIn(g, id), g)}'s game has started: they stay ${starters.includes(id) ? "in" : "out"} until the day's over`);
     if (starters.includes(id)) return onStarters(starters.filter((x) => x !== id));
@@ -1034,7 +1033,7 @@ function SportLineup({ g, roster, starters, onStarters, stuck, ls, games }: { g:
         {...(id ? { "data-starter": id, "aria-pressed": starters.includes(id) } : { "data-open-slot": slot })}
         data-slot={slot}
         aria-expanded={on}
-        onClick={() => (locked ? toast.quiet(g.lineup?.honour ? `${castName(c, g)}'s game was more than ${honourWords(g.lineup.honour)} ago: he stays where he is` : `${castName(c, g)}'s game has kicked off: he stays where he is`) : setOpen(on ? null : k))}
+        onClick={() => (locked ? toast.quiet(`${castName(c, g)}'s game has kicked off: he stays where he is`) : setOpen(on ? null : k))}
         className={`nd-press grid min-h-12 w-full grid-cols-[40px_36px_minmax(0,1fr)_auto] items-center gap-x-2.5 border-t border-border py-1 text-left ${on ? "-mx-2 w-[calc(100%+16px)] rounded-[6px] bg-secondary px-2" : ""}`}
       >
         <span className={`type-caption grid h-6 place-items-center rounded-[3px] text-detail tracking-[0.04em] ${slot === "BN" ? "text-muted-foreground" : "bg-secondary text-foreground"}`}>{slot}</span>

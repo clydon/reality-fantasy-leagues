@@ -1191,3 +1191,25 @@ test("a real-size pool (athletes 'real'): the league's own size and positions in
   try { assert.deepEqual(plain.snapshot().contexts.sport.participants.slice(0, 10).map((p) => p.role), ["QB", "WR", "WR", "RB", "RB", "TE", "RB", "PK", "DEF", "QB"]); } finally { plain.dispose(); }
   assert.throws(() => R.open(D.create({ ...doc, world: { ...doc.world, contexts: [{ ...doc.world.contexts[0], athletes: "most" }] } })), /athletes is 'real'/);
 });
+
+test("a sport's best ball on its page (lane 6 part 20, S6): each week's counted are the engine's best n, the rest just missed", () => {
+  const proof = require(path.join(root, "tests/fixtures/gameplay-explorer/sports-proof.cjs"));
+  const jiti = require("jiti")(__filename, { alias: { "@": path.join(root, "src") } });
+  const { statWeeksOf } = jiti("../src/lib/game/week-view.ts");
+  const s = R.open(proof({ league: "football/nfl", game: "bestBall", slate: 4, completed: 3, events: 4, timing: "live-only", seed: 12 }));
+  try {
+    const st = s.snapshot().games.g.state;
+    const seat = st.players[0].id;
+    const weeks = statWeeksOf(st, seat);
+    assert.equal(weeks.length, 3, "a week each scored");
+    for (const w of weeks) {
+      const ep = st.episodes.find((e) => e.number === w.episode);
+      const sc = S.ActiveRosterLogic.episodeScore(st, ep, seat);
+      assert.equal(w.started.length, 9, "the best nine counted, nobody set a lineup");
+      assert.equal(w.bench.length, sc.lines.length - 9, "everyone else on the team just missed");
+      assert.equal(w.total, S.roundPoints(sc.total));
+      assert.equal(S.roundPoints(w.started.reduce((t, x) => t + x.points, 0)), w.total, "what counted adds up to the week");
+      assert.ok(Math.min(...w.started.map((x) => x.points)) >= Math.max(...w.bench.map((x) => x.points)), "nobody who missed outscored someone who counted");
+    }
+  } finally { s.dispose(); }
+});

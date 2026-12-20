@@ -19,11 +19,6 @@ export function shortName(name: string): string {
 
 /** Starters in their lineup's slot order (the game's own: QB, WR, WR, RB, RB, TE, W/R/T, K, DEF), anyone without a slot after them
  *  as given: one order on the lineup sheet, the game page's faces and the matchup (round e3n's check). */
-/** BACKLOG 469 (d): the honour window's hours as said ("a day", "2 days", "36 hours"). */
-export function honourWords(hours: number): string {
-  return hours === 24 ? "a day" : hours % 24 === 0 ? `${hours / 24} days` : `${hours} hours`;
-}
-
 export function bySlots(starters: string[], ls: { labels: string[]; widths: number[]; fits: Record<string, number[]> } | null | undefined): string[] {
   if (!ls) return starters;
   const placed = matchSlots(starters, ls.fits, ls.widths).filter((id): id is string => !!id);

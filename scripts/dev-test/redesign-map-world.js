@@ -28,13 +28,14 @@
 //   a season     a Season league on the slate (lineups, head to head) when the stand-in can hold one (--season; see the run's notes)
 //   squares      with --squares (lane 6 S5): Squares on Bills at Chiefs (played: every pay paid), Eagles at Jets (on) and Cowboys at
 //                Giants (to come: alex's move), alex's, riley, jordan and sam in, 22 squares each taken before kickoff
+//   late         with --late (lane 6 part 19): jordan in Eagles at Jets' Call it with no pick (joined by its code before kickoff)
 //   casey        on the couch (Joanna's seat: Survivor and Below Deck, no team, no sports game), the hub opening on it
 // The people go by first names (real-pictures.js: user.name, seats and chat lines; their usernames stay zt_nd_alex, ...): never rename them through the profile route, which renames
 // the account's username (the sign-in and the zt key) and every seat and chat line with it.
 // Everything is made before its game starts; finals are played as results-world.js plays them (playFinals: the stand-in's final and
 // box, then kept as the hourly job keeps it). Nothing is written to a game's answers or results by hand.
 //
-//   node scripts/dev-test/redesign-map-world.js up [--out=.ui-atlas/redesign-map/world.json] [--season] [--squares] [--shown=alex,...]
+//   node scripts/dev-test/redesign-map-world.js up [--out=.ui-atlas/redesign-map/world.json] [--season] [--squares] [--late] [--shown=alex,...]
 //        [--phase=today|before|over|tied|archived]   the football week's state (today, the default, is the list above): `before`
 //        nothing of the week begun and alex 3 picks short; `over` every game of the week final (home sides win; Jordan wins the
 //        Pick'em alone, alex 2nd); `tied` alex and Jordan level for 1st; `archived` `over` with the Pick'em and Bills at Chiefs'
@@ -159,6 +160,13 @@ async function up(pool, o = {}) {
     let g = null;
     for (const [who, side] of picks) g = await call(who, event, side);
     games[key] = { leagueId: g.leagueId, seasonId: g.seasonId, name: "Call it", event };
+  }
+  // --late (lane 6 part 19, rule 2 for picks): jordan joins Eagles at Jets' Call it by its code before kickoff and makes no pick, so
+  // once it's on jordan is a seat in it with none, hiding the score (the shield's default): the pick locked at kickoff, as everyone's.
+  if (o.late && games.callEJ) {
+    const { rows } = await pool.query("SELECT join_code FROM leagues WHERE id = $1", [games.callEJ.leagueId]);
+    const j = await (await w.call("jordan")).call("POST", "/api/leagues/join", { code: rows[0].join_code });
+    if (j.status !== 200) notes.push(`jordan didn't join callEJ: ${j.status} ${JSON.stringify(j.body).slice(0, 160)}`);
   }
 
   // The couch's questions on a game (the matchup screen's round 2: docs/design-round/matchup-r2-spec.md), answered before kickoff as
@@ -488,7 +496,7 @@ if (require.main === module) {
       await pool.end();
       return;
     }
-    const w = await up(pool, { season: args.includes("--season"), squares: args.includes("--squares"), shown: arg("shown", "").split(",").filter(Boolean), phase: arg("phase", "today"), quarter: Number(arg("quarter", 0)) || 0 });
+    const w = await up(pool, { season: args.includes("--season"), squares: args.includes("--squares"), late: args.includes("--late"), shown: arg("shown", "").split(",").filter(Boolean), phase: arg("phase", "today"), quarter: Number(arg("quarter", 0)) || 0 });
     const out = arg("out", path.join(".ui-atlas", "redesign-map", "world.json"));
     fs.mkdirSync(path.dirname(out), { recursive: true });
     const info = {

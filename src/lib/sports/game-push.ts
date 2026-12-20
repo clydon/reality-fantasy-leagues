@@ -146,6 +146,8 @@ export interface WeekPushIn {
   tied: boolean;
   /** The glance's line for the game (roto's "3rd · 4 roto points behind Cy", the end's "You won · ..."): said where no matchup is. */
   standing: string | null;
+  /** A points season with no matchup (lane 6 S6): the week's points, and best ball's n (null: the whole team counts). */
+  points?: { points: number; best: number | null } | null;
 }
 
 /** "112.4", "98": a week's points as the page says them. */
@@ -188,7 +190,9 @@ export function weekResultPush(x: WeekPushIn): { result: PushLine; held: PushLin
   if (!x.standing) return null;
   const [head, ...rest] = x.standing.split(" · ");
   const placed = /^(Tied )?\d+(st|nd|rd|th)$/.test(head);
-  return { result: { title: placed ? `${x.week} · You're ${head.replace(/^Tied/, "tied")}` : `${x.week} is in`, body: placed ? body(...rest) : body(x.standing) }, held };
+  // Best ball's week (lane 6 S6): what counted, the catalog's "Your best 9 scored 192.2", before the gap.
+  const scored = x.points ? `${x.points.best ? `your best ${x.points.best}` : "your team"} scored ${pts(x.points.points)}` : null;
+  return { result: { title: placed ? `${x.week} · You're ${head.replace(/^Tied/, "tied")}` : `${x.week} is in`, body: placed ? body(scored, ...rest) : body(scored, x.standing) }, held };
 }
 
 // ---------- Squares (lane 6 part 15, S5: docs/design-round/l6-p15-week-push-shape.md) ----------

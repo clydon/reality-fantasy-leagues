@@ -520,6 +520,8 @@ declare const StateLogic: {
     applyAs(state: LeagueState, playerId: string, seenThrough: number, epId: string, fn: (view: LeagueState) => unknown, opts?: { late?: boolean }): string | null;
     /** A seat whose moves stay open after an episode airs (lateWindow): any in a game that isn't strict, unless it's catching up. */
     playsOwnPace(state: LeagueState, playerId: string | null | undefined): boolean;
+    /** Rule 2 (2026-12-20): a sport's lineup game, whose lineups lock at each player's kickoff for everyone, whatever their pace. */
+    kicksOff(state: LeagueState): boolean;
     /** The Commissioner's switch; a reason on refusal, else null. */
     /** The game's pace (docs/PLAN-own-pace-games.md, "Pace is the game's setting"): at your own pace, live (a move stays open late: the
      *  default), or strict (everything locks at airtime). */
@@ -638,7 +640,7 @@ declare const StateLogic: {
     /** The server's stamp, in place: each final episode's lines (and a card's bouts) by castaway, the cast's position groups, the
      *  episodes whose game is final (part 2c: ep.gameFinal); part 2e, a squares game's final scores (ep.gameScore), each locked
      *  episode's digits (ep.squareDigits) and the sport's regulation periods (state.statPeriods). */
-    stamp(state: LeagueState, o: { lines?: Record<number, Record<string, Record<string, number>>>; bouts?: Record<number, Record<string, import("./sequence/stats").StatBout[]>>; groups?: Record<string, string>; finals?: number[]; defs?: import("./sequence/categories").CategoryDefs; games?: Record<number, Pick<import("./game-spec").SportsGameFacts, "status" | "sides" | "periods">>; digits?: Record<number, import("./sequence/squares").SquaresDigits>; periods?: number | null; byGame?: Record<number, Record<string, Record<string, Record<string, number>>>> }): LeagueState;
+    stamp(state: LeagueState, o: { lines?: Record<number, Record<string, Record<string, number>>>; bouts?: Record<number, Record<string, import("./sequence/stats").StatBout[]>>; groups?: Record<string, string>; finals?: number[]; defs?: import("./sequence/categories").CategoryDefs; games?: Record<number, Pick<import("./game-spec").SportsGameFacts, "status" | "sides" | "periods">>; digits?: Record<number, import("./sequence/squares").SquaresDigits>; periods?: number | null; periodWords?: { word: string; plural: string } | null; byGame?: Record<number, Record<string, Record<string, Record<string, number>>>> }): LeagueState;
     unstamp(state: LeagueState): LeagueState;
     /** The keys a stamp writes (a save leaves them out). */
     stampedKeys(): string[];
@@ -1481,6 +1483,8 @@ declare const StateLogic: {
     lateEpisode(state: LeagueState, mark: number | null, o?: { now?: number; airAtOf?: (episode: number) => string | null; player?: string | null }): number | null;
     /** Whether a seat answers by its own mark: catching up in a game at your own pace (docs/PLAN-own-pace-games.md part 4). */
     ownWeek(state: LeagueState, playerId: string): boolean;
+    /** Whether a game's questions are settled by a sport's games (rule 2's: GhostLogic.kicksOff). */
+    onSports(state: LeagueState): boolean;
     /** earned: each window's ("question|episode") points by player, A9's ways of combining in; worth: a rollover's window's
      *  points with its jackpot. Round e3b: beside a bank with bonus bets, `earned` also has each episode's cover under the
      *  reserved window "$bonus|episode" (Spec.BONUS_LINE: what each seat's bonus bets covered of its losing stakes there). */

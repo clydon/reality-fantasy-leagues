@@ -72,7 +72,8 @@ function LeagueRows({ league, art }: { league: string; art: string | null }) {
     if (x.r.asks ? !glance.has(x.r.leagueId) : x.r.players < 2) return false;
     // A game by place with nothing scored yet (a season league still to draft, held or not): nothing to say of it here; its draft is
     // the Games sheet's move (lane 6 part 2: alex's Home said "On now · nothing scored yet" before the draft).
-    if (!x.r.asks && !x.r.over && !x.r.seats?.length) return false;
+    // Squares you hold are said before a pay too (lane 6 part 19: "5 picks" while holding 22): its matchup's row folds them in.
+    if (!x.r.asks && !x.r.over && !x.r.seats?.length && !(x.r.squares && x.r.squares.mine > 0)) return false;
     const begun = x.games.some((g) => !!g.at && Date.parse(g.at) <= now);
     return begun && (!x.r.over || (!!x.r.at && now - Date.parse(x.r.at) < KEEP_MS));
   });
@@ -80,7 +81,7 @@ function LeagueRows({ league, art }: { league: string; art: string | null }) {
   // A game night's one-game picks (a Call it, the total, a half, a leader) fold into one row a matchup (organize by the game: the
   // user, 2026-12-06), its words matchupWords'; a longer game, or a matchup with one pick, keeps a row of its own.
   const byEvent = new Map<string, typeof rows>();
-  for (const x of rows) if (x.r.asks && x.r.events.length === 1) byEvent.set(x.r.events[0], [...(byEvent.get(x.r.events[0]) ?? []), x]);
+  for (const x of rows) if ((x.r.asks || x.r.squares) && x.r.events.length === 1) byEvent.set(x.r.events[0], [...(byEvent.get(x.r.events[0]) ?? []), x]);
   const grouped = new Set([...byEvent.values()].filter((xs) => xs.length > 1).flat());
   const matchups = [...byEvent.entries()].filter(([, xs]) => xs.length > 1).map(([event, xs]) => {
     const g = res.byId.get(event);

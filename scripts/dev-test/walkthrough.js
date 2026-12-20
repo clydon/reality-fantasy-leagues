@@ -2351,7 +2351,7 @@ async function spoilWorld(pool) {
         await p.locator("[data-show-all-yes]").click({ timeout: 6000 });
       }, wait: 2000, check: async (a, bf, p) => {
         const shield = (await p.locator("[data-shield]").innerText().catch(() => "")).replace(/\s+/g, " ");
-        return { ok: (await cardScores(p, BK)) === 2 && /Nothing held/.test(shield), note: shield };
+        return { ok: (await cardScores(p, BK)) === 2 && /Nothing hidden/.test(shield), note: shield };
       } },
     ]);
     await b.close().catch(() => {});

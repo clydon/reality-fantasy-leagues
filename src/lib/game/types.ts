@@ -1275,6 +1275,8 @@ export interface LeagueState {
   statTeams?: Record<string, string>;
   /** L3 part 2e: a squares game's sport's regulation periods (halftime's), stamped with its scores: never stored. */
   statPeriods?: number;
+  /** Lane 6 part 18: their word ("quarter", "quarters"), stamped with them, for How it plays: never stored. */
+  statPeriodWords?: { word: string; plural: string };
   /** L3 part 2e: a squares game's squares (StateLogic.SquaresLogic): each seat's picks and the episode they count from, a deal's
    *  seats at the first lock, each locked episode's digits as the server drew them. */
   squares?: { picks?: Record<string, { cells: number[]; from: number | null }>; dealt?: { seats: string[] }; digits?: Record<number, import("./sequence/squares").SquaresDigits> };
