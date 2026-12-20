@@ -2371,6 +2371,14 @@ bell after your reveal. Left, in this order:
    grid republished, the story (the watch along's A and B side by side for the user's pick; the reveal's game slide for each witness).
 6. `claims` (waivers) now carries the user's three questions as its cold-read test (the catalog); its glance rows in this lane, its
    pages in L2 and L3. `player-scoring` (the user's ask, 2026-12-19 ~11:30 PM) goes to L2.
+**Part 2 (session 20, 2026-12-20, a3d26108): 1 and 2 done.** Both release checks built, failing on the old code and passing (HANDOFF's
+release checklist; decisions.md "Lane 1, part 2"; l1-release-shape.md): the moves run (moves-run.tsx, a replacement's claim as a sheet)
+and Reveal's wait (the sweep, the blocked ask, the reveal drawn under it, reveal-prefetch.ts, "Seen it, show me" too). Layout B's settle,
+the compare's face group and the rail's chevron done (not yet shot). **Left for part 3, in order:** 3, 4 and 5 above, plus: (a) the
+multi-episode guard (step-through.tsx StepGuard, sam's "Seen Ep 4") still opens the reveal on its loading frame: give it reveal-prefetch's
+wait; (b) the run's sheets and the reveal's wait in the story (the filmstrip frames: .ui-atlas/stories/reveal-wait/<path>/); (c) a run
+in the episode night's window (NightPlate's own taps) and a sport's strip aren't runs yet; (d) the run's "Saved · N still to do" counts
+skipped steps, not a step saved but still short (a lineup saved 2 of 3).
 
 **575. A game's page by type: what piece 6 left** (the redesign lane, sessions 16 and 17, 2026-12-19; docs/design-round/games-intent.md,
 -pfd.md, -shape.md; decisions.md "Piece 6"; built in ba3a016f; the check and its batch in f1d292e3: games-critique.md 20 to 28/40,

@@ -563,7 +563,12 @@ me" and the reveal screen): 5 fail before (its loading frame among them), all pa
   (design-round/l1-views-intent.md, -pfd.md, -shape.md), the watch along's layout A and its door, layout B behind `?wa=swipe` (dev
   only), the held results words and the end line in the bell. The user's five answers, `player-scoring` and the waivers test are in
   the catalog and decisions.md. No long checks: nothing scores differently. The release checklist above is part 2's first job.
-  **First, next session: lane 1, part 2** (BACKLOG 576, in its order), then L2.
+  **Session 20, 2026-12-20: lane 1, part 2** (a3d26108; BACKLOG 576 says what's left). The release checklist's two checks and their
+  fixes, both passing (the checklist above): the moves run (moves-run.tsx: a due move's sheet, "Saved · next: ...", the next one, "All set"
+  on Tonight) and Reveal's wait (the sweep, the blocked ask, the reveal drawn under it before the ask goes; reveal-prefetch.ts). The watch
+  along's layout B settle, the compare's face group, the rail's chevron. The shape: design-round/l1-release-shape.md. check-reveal-asks.js
+  passes; the six unit files pass. No long checks: nothing scores differently (sheets, the reveal's order of drawing, words).
+  **First, next session: lane 1, part 3** (BACKLOG 576's 3 to 5 and part 2's leftovers), then L2.
   **The order from here:** the plan's lanes L1 to L6 (they take piece 6's rest, 5a and 5b's person sheet); then 5c-5e; then the small
   homogeneity pass on Start a game; the sports season lineup is lane 6's.
   Noticed and left alone: the unit suite's game-spec round trip fails on a league in this lane's local database with settings fields
