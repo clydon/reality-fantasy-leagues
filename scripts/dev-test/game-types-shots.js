@@ -3,6 +3,7 @@
 //   home      Home's first view (the plate and the strip)        games     Home's Games sheet (each game's row)
 //   bell      the bell's lines                                    tonight   the show's Tonight (its games' cards), first view and down
 //   open-W1   Tonight's Lineup League card opened (the expander)  page-W1.. each witness's game page (W1 lineup, W2 pool, W3 Outlast)
+//   board     Tonight's game cards closed, scrolled to (a watcher's: the couch's games)
 //   wa        the watch along's overview                          door-W1.. its door for each witness (the game's card)
 //   swipe     the overview's swipe try (?wa=swipe), one card a game, the next peeking
 //   reveal    the reveal (when one is waiting: --held), its first game slides
@@ -28,7 +29,7 @@ const WHO = arg("who", "alex,casey,sam").split(",");
 const W = Number(arg("width", "390"));
 const H = 844;
 const OUT = arg("out", path.join(".ui-atlas", "stories", "game-types"));
-const ALL = ["home", "games", "bell", "tonight", "open-W1", "page-W1", "page-W2", "page-W3", "wa", "door-W1", "door-W2", "door-W3", "swipe", "reveal"];
+const ALL = ["home", "games", "bell", "tonight", "board", "open-W1", "page-W1", "page-W2", "page-W3", "wa", "door-W1", "door-W2", "door-W3", "swipe", "reveal"];
 const VIEWS = arg("views", ALL.join(",")).split(",");
 const NAMES = { W1: "Lineup League", W2: "Pool Party", W3: "Couch Cup" };
 
@@ -109,6 +110,17 @@ const STEPS = {
   games: { go: async (p) => (await goto(p, "/home"), (await tap(p.locator("[data-top-start]").first())) ? settle(p, 2500) : "none") },
   bell: { go: async (p) => (await goto(p, "/home"), (await tap(p.locator("[data-bell]").first())) ? settle(p, 1200) : "none") },
   tonight: { whole: true, go: (p) => goto(p, show) },
+  board: {
+    go: async (p) => {
+      await goto(p, show);
+      const board = p.locator("[data-game-board]").first();
+      if (!(await board.count())) return "none";
+      // Under the sticky "You last watched" bar (about 84px), with the group's label above the first card.
+      await board.evaluate((el) => el.scrollIntoView({ block: "start" }));
+      await p.evaluate(() => scrollBy(0, -130));
+      await settle(p, 600);
+    },
+  },
   "open-W1": {
     go: async (p) => {
       await goto(p, show);
@@ -118,7 +130,7 @@ const STEPS = {
         if (!(await tap(card.locator("[data-board-toggle]:not([disabled])").first()))) return "none";
         await settle(p, 1200);
         await card.evaluate((el) => el.scrollIntoView({ block: "start" }));
-        await p.evaluate(() => scrollBy(0, -60));
+        await p.evaluate(() => scrollBy(0, -100));
       }
     },
   },

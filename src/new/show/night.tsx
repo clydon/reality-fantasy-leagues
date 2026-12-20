@@ -758,7 +758,8 @@ export function YourNight({ show, open, inChapter = false }: { show: ShowData; o
   if (!playing) return null;
   if (!show.play) return <div aria-busy className="mx-4 mt-[26px] h-[150px] animate-pulse rounded-[4px] bg-card" />;
   // Round 3: one-episode games aren't in the running read once over; the archive has them.
-  const games = show.play.filter((g) => !g.stageOf && !oneGame(g) && !(g.over && g.to !== null));
+  // An archived game is history: the Games tab's Archive has it, never Tonight.
+  const games = show.play.filter((g) => !g.stageOf && !g.archived && !oneGame(g) && !(g.over && g.to !== null));
   // Each game by its own name (one name a game: the census's first answer).
   const sportName = (g: GameView) => ownName(g);
   const early = show.episodes?.episodes.find((e) => e.number === n)?.stage === "early";
