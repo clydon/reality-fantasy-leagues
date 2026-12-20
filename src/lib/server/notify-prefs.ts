@@ -321,6 +321,18 @@ export async function readNotes(userId: string): Promise<{ notes: Note[]; readAt
     return at ? Date.parse(at) : null;
   };
   const markOn = (seasonId: string) => seen.get(seasonId) ?? 0;
+  // A draft's turn (push-events.ts notifyDraftTurn, `dturn:<league>:<pick>`): gone once that pick is made (lane 6 part 21: three
+  // "Your turn in the draft" lines sat in New after every one of those turns had passed and one draft was done).
+  const turns = rows.map((r) => /^dturn:([^:]+):(\d+)$/.exec(r.key ?? "")).filter((m): m is RegExpExecArray => !!m && isUuid(m[1]));
+  const made = turns.length
+    ? new Map(
+        (await pool.query<{ id: string; made: number }>("SELECT id, COALESCE((state->>'draftPicksMade')::int, 0) AS made FROM leagues WHERE id = ANY($1::uuid[])", [[...new Set(turns.map((m) => m[1]))]])).rows.map((x) => [x.id, x.made])
+      )
+    : new Map<string, number>();
+  const turnHolds = (key: string | null) => {
+    const m = /^dturn:([^:]+):(\d+)$/.exec(key ?? "");
+    return !m || (made.get(m[1]) ?? 0) < Number(m[2]);
+  };
   // A sports game's held result (lane 6, sports/game-pushes.ts: safe.events): the result once each of its games is shown, or the
   // season's scores aren't held.
   const sportsHeld = rows.filter((r) => Array.isArray((r.safe as { events?: unknown } | null)?.events));
@@ -336,7 +348,7 @@ export async function readNotes(userId: string): Promise<{ notes: Note[]; readAt
   };
   return {
     readAt: readAt ? readAt.toISOString() : null,
-    notes: rows.filter((r) => reminderHolds(r.key, markOn, airedAt)).map((r) => {
+    notes: rows.filter((r) => reminderHolds(r.key, markOn, airedAt) && turnHolds(r.key)).map((r) => {
       const past = (Number.isInteger(r.spoils) && (!r.season_id || (seen.get(r.season_id) ?? 0) < r.spoils)) || heldNow(r);
       const words = past ? ((r.safe as { title: string; body: string } | null) ?? { title: "Results are in", body: "Reveal when you've watched." }) : { title: r.title, body: r.body };
       return {
