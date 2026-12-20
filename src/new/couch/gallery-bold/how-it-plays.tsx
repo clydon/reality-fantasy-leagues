@@ -240,7 +240,7 @@ const TickDot = ({ big = false }: { big?: boolean }) => (
   </i>
 );
 
-function Draw({ b, faces }: { b: Beat; faces: HowPeople }) {
+export function Draw({ b, faces }: { b: Beat; faces: HowPeople }) {
   const n = typeof b.n === "number" ? b.n : null;
   switch (b.pic) {
     case "draft": {

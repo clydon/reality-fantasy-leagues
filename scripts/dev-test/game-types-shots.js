@@ -8,6 +8,8 @@
 //   swipe     the overview's swipe try (?wa=swipe), one card a game, the next peeking
 //   reveal    the reveal (when one is waiting: --held), its first game slides
 //   beats     every beat of that reveal, a frame each (beats-1.png ...): the game slides, a season's winners and your season
+//   life-W1.. the game page's lifecycle card (lane 1 part 5) scrolled to the top: before the start, the finale, the end card; at the
+//             end each of its cards swiped in (life-W1-1.png, -2, -3), and the page's Standings ("Who's in" before the start)
 // Each frame: <out>/<label>/<state>-<who>/<view>.png (the first phone view) and <view>-whole.png for the long ones, plus shots.json
 // (each frame's words in the first view and any words over words). The draft state's views are draft-fixture's couch (zt_dr_).
 //
@@ -136,6 +138,39 @@ const STEPS = {
     },
   },
   ...Object.fromEntries(["W1", "W2", "W3"].map((w) => [`page-${w}`, { whole: true, go: (p) => (league(w) ? goto(p, `${show}/game/${league(w)}`) : Promise.resolve("none")) }])),
+  ...Object.fromEntries(
+    ["W1", "W2", "W3"].map((w) => [
+      `life-${w}`,
+      {
+        go: async (p, dir) => {
+          if (!league(w)) return "none";
+          await goto(p, `${show}/game/${league(w)}`);
+          const card = p.locator("[data-life-card]").first();
+          if (!(await card.count())) return "none";
+          const track = p.locator("[data-end-track]").first();
+          if (await track.count()) {
+            await card.evaluate((el) => el.scrollIntoView({ block: "center" }));
+            const n = await p.locator("[data-end-card]").count();
+            for (let k = 0; k < n; k++) {
+              await track.evaluate((el, i) => el.scrollTo({ left: i * 338, behavior: "instant" }), k);
+              await p.waitForTimeout(500);
+              await p.screenshot({ path: path.join(dir, `life-${w}-${k + 1}.png`) });
+            }
+            await track.evaluate((el) => el.scrollTo({ left: 0, behavior: "instant" }));
+          }
+          // Standings (Who's in before the start), the tab under the card.
+          const tab = p.locator('[data-league-tab-button="standings"]').first();
+          if (await tab.count()) {
+            await tap(tab);
+            await settle(p, 900);
+            await p.screenshot({ path: path.join(dir, `life-${w}-standings.png`), fullPage: true });
+            await goto(p, `${show}/game/${league(w)}`);
+          }
+          await p.evaluate(() => scrollTo(0, 0));
+        },
+      },
+    ])
+  ),
   wa: { go: (p) => watchIn(p) },
   swipe: { go: (p) => watchIn(p, "&wa=swipe") },
   ...Object.fromEntries(

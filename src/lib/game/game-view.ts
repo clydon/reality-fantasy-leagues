@@ -9,6 +9,7 @@ import { castawayPoints, teamOrder } from "./classic-view";
 import { latestScoredEpisode } from "./episode-team-summary";
 import { gameRules, gameWords } from "./game-rules";
 import { compileGame, type GamePage } from "./game-page/compile";
+import * as Explain from "./start-gallery/explain.js";
 import { twistsOf, type GameTwists } from "./game-twists";
 import { playsOf, type GamePlays, type RowPick } from "./game-plays";
 import { lineupStatus } from "./lineup-view";
@@ -391,6 +392,9 @@ export interface GameView extends GameRefIn {
   rules: string[];
   /** U1: the game's own page, compiled from its spec (game-page/compile.ts: what goes where), and its short line (describe.js). */
   page: GamePage;
+  /** How it plays in Start a game's pictures (explain.js beatsOf on the game's spec: how you get them, the move, what scores, how
+   *  you win), for the page's before-start card (lane 1 part 5). Absent on a read kept from before it. */
+  how?: Explain.Beat[];
   short: string;
   /** The game in one plain sentence, the engine's (B1: the game page's title card says it until you've made a move). */
   sentence: string;
@@ -632,6 +636,7 @@ export function gameView(game: GameRefIn, full: LeagueState, playerId: string | 
     players: everyone.length,
     rules: gameRules(view, undefined, game.newMoments),
     page: compileGame(StateLogic.gameOf(view) as unknown as Record<string, unknown>),
+    how: Explain.beatsOf(StateLogic.gameOf(view) as unknown as Parameters<typeof Explain.beatsOf>[0]),
     refill: refillOf(view),
     ...gameWords(view),
     weeksWon: StateLogic.gameOf(view).rank.by === "weeks" ? Object.fromEntries(StateLogic.computeScores(view).map((r) => [r.playerId, r.weeks?.won ?? 0])) : null,

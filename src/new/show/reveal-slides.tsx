@@ -184,11 +184,15 @@ function decisive(p: Podium): string {
 }
 
 /** At a season's end, a game's winner's slide (every kind): "YOU WON", your season in one line, the podium rising 3rd, 2nd, 1st. */
-export function WinnerSlide({ p }: { p: Podium }) {
+export function WinnerSlide({ p, inCard = false, before = null }: { p: Podium; /** The game page's end card (lane 1 part 5): no kicker, 30 px caps, still (nothing plays on a page's first paint). */ inCard?: boolean; /** Said first on the line ("Ended Episode 13"). */ before?: string | null }) {
   const title = titleOf(p);
-  const size = title.length > 14 ? "text-[34px]" : title.length > 9 ? "text-[40px]" : "text-[48px]";
+  const size = inCard ? (title.length > 18 ? "text-[26px]" : "text-[30px]") : title.length > 14 ? "text-[34px]" : title.length > 9 ? "text-[40px]" : "text-[48px]";
   const u = (n: number) => pts(n, p.unit);
-  const line = p.you ? (p.ahead ? `${u(p.you.total)} · ${p.unit === "run" ? `${p.ahead.by} longer than` : `${pts(p.ahead.by)} ahead of`} ${p.ahead.of}` : p.you.place === 1 ? u(p.you.total) : `You were ${placeWords(p.you.place, p.you.tied).toLowerCase()} · ${u(p.you.total)}`) : null;
+  const own = p.you ? (p.ahead ? `${u(p.you.total)} · ${p.unit === "run" ? `${p.ahead.by} longer than` : `${pts(p.ahead.by)} ahead of`} ${p.ahead.of}` : p.you.place === 1 ? u(p.you.total) : `You were ${placeWords(p.you.place, p.you.tied).toLowerCase()} · ${u(p.you.total)}`) : null;
+  // A watcher's (nobody's "you"): the winner's number.
+  const theirs = !p.you && inCard ? (((w) => (w ? u(w.total) : null))(p.top.find((x) => x.place === 1))) : null;
+  const said = own ?? theirs;
+  const line = before ? [before, said ? said.charAt(0).toLowerCase() + said.slice(1) : null].filter(Boolean).join(" · ") : said;
   const look = usePeopleLook(p.top.map((x) => ({ id: x.id, name: x.name })));
   // 2nd left, 1st in the middle and 16 px higher, 3rd right; ties side by side on their step.
   const step = (k: number) => p.top.filter((x) => x.place === k || (k === 3 && x.place > 3));
@@ -198,15 +202,15 @@ export function WinnerSlide({ p }: { p: Podium }) {
     { k: 3, rise: 0, lift: 0 },
   ];
   return (
-    <div data-reveal-winner={p.leagueId}>
-      <Kicker id={p.leagueId} name={p.name} tail="Final" />
-      <b className={`type-caption block leading-[0.95] ${size} ${p.you?.place === 1 ? "text-good" : ""}`}>{title}</b>
-      {line && <p className="mt-2 text-[17px] text-muted-foreground">{line}</p>}
-      <div aria-hidden className="mt-8 flex items-end justify-center gap-4">
+    <div data-reveal-winner={inCard ? undefined : p.leagueId} data-end-podium={inCard ? p.leagueId : undefined}>
+      {!inCard && <Kicker id={p.leagueId} name={p.name} tail="Final" />}
+      <b className={`type-caption block leading-[0.95] [text-wrap:balance] ${size} ${p.you?.place === 1 ? "text-good" : ""}`}>{title}</b>
+      {line && <p className={`mt-2 text-muted-foreground ${inCard ? "text-[15px] leading-snug" : "text-[17px]"}`}>{line}</p>}
+      <div aria-hidden className={`${inCard ? "mt-5" : "mt-8"} flex items-end justify-center gap-4`}>
         {steps.map(({ k, rise, lift }) => (
           <div key={k} className="flex gap-1.5" style={{ marginBottom: lift }}>
             {step(k).map((x) => (
-              <span key={x.id} className="nd-rise flex w-[64px] flex-col items-center gap-1" style={{ animationDelay: `${rise * 120}ms` }}>
+              <span key={x.id} className={`${inCard ? "" : "nd-rise "}flex w-[64px] flex-col items-center gap-1`} style={inCard ? undefined : { animationDelay: `${rise * 120}ms` }}>
                 <span className={`rounded-[9px] ${x.you ? "shadow-[0_0_0_2px_var(--background),0_0_0_4.5px_var(--foreground)]" : ""}`}>
                   <Avatar id={x.id} name={x.name} size={56} colour={look.colour(x.id)} />
                 </span>

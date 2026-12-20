@@ -320,7 +320,7 @@ function StartButton({ data, label, under, must, tag, disabled, onClick }: { dat
  * Ask first: Ask whoever runs it; asked, take it back. `onJoined`: after a join (the sheet closes); `inPlace`: on the game's page,
  * which a live join leaves you on.
  */
-export function JoinStart({ couchId, game, inPlace, onJoined }: { couchId: string; game: JoinGame; inPlace?: boolean; onJoined?: () => void }) {
+export function JoinStart({ couchId, game, inPlace, onJoined, noPlaying = false, lateFrom = null }: { couchId: string; game: JoinGame; inPlace?: boolean; onJoined?: () => void; /** Who's playing is said just above (the game page's before-start card): no row of them here. */ noPlaying?: boolean; /** A start from this episode on can't matter (the season's last, in a game ranked over the season: lane 1 part 5, the main session's catch): no live start offered; catching up from the first, if it's there, is the way in. */ lateFrom?: number | null }) {
   const me = useMe();
   const [start, setStart] = useState<number | null>(null);
   const [team, setTeam] = useState<string[]>([]);
@@ -382,7 +382,7 @@ export function JoinStart({ couchId, game, inPlace, onJoined }: { couchId: strin
   if (!canJoin)
     return (
       <div data-join-ask className="flex flex-col gap-4">
-        <PlayingRow people={people} />
+        {!noPlaying && <PlayingRow people={people} />}
         {game.you?.asked ? (
           <div className="flex items-center gap-3">
             <span data-asked className="flex h-[52px] flex-1 items-center gap-2 rounded-[3px] bg-secondary px-4 text-[15px] font-bold text-muted-foreground">
@@ -502,7 +502,7 @@ export function JoinStart({ couchId, game, inPlace, onJoined }: { couchId: strin
     }
   return (
     <div data-join-start className="flex flex-col gap-4">
-      <PlayingRow people={people} />
+      {!noPlaying && <PlayingRow people={people} />}
       {game.underway && !game.sport && <JoinRuler latest={latest} mark={Math.min(mark, latest)} next={latest + 1} me={me} groups={groups} />}
       <div className="flex flex-col gap-2">
         {!o.starts ? (
@@ -513,8 +513,11 @@ export function JoinStart({ couchId, game, inPlace, onJoined }: { couchId: strin
             disabled={busy}
             onClick={() => join(null, [])}
           />
+        ) : lateFrom !== null && o.starts.live >= lateFrom && o.starts.catchUp === null ? (
+          <p data-join-late className="text-[15px] font-semibold text-muted-foreground">It&apos;s down to the finale: too late to join this one</p>
         ) : (
           <>
+            {!(lateFrom !== null && o.starts.live >= lateFrom) && (
             <StartButton
               data="live"
               label={game.sport ? "Start with the next game" : `Start at ${epShort(game, o.starts.live)}`}
@@ -524,12 +527,13 @@ export function JoinStart({ couchId, game, inPlace, onJoined }: { couchId: strin
               disabled={busy}
               onClick={() => choose(o.starts!.live)}
             />
+            )}
             {o.starts.catchUp !== null && (
               <StartButton
                 data="catchup"
                 label={game.sport ? "Catch up from the first game" : `Catch up from ${epShort(game, o.starts.catchUp)}`}
                 under={game.sport ? "one at a time" : `${epRun(game, o.starts.catchUp, latest)}, one at a time`}
-                must={behind}
+                must={behind || (lateFrom !== null && o.starts.live >= lateFrom)}
                 disabled={busy}
                 onClick={() => choose(o.starts!.catchUp!)}
               />

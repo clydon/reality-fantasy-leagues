@@ -615,8 +615,9 @@ async function archiveFrom(src: ArchiveSource, o: ArchiveAsk): Promise<Archive> 
  */
 export async function couchOthers(user: SessionUser, seasonId: string, couchId: string, opts: { only?: string } = {}): Promise<{ games: GameView[] }> {
   const [list, seen] = await Promise.all([games(user.id, { couchIds: [couchId], seasonId }), seenThrough(user.id, seasonId)]);
-  // `only`: one couch game's page, for a member who plays none of it (show games slice 3, BACKLOG 319): a watcher's read, kept once over.
-  const theirs = list.filter((g) => !g.yourRole && !g.archived && !g.solo && !g.liveCall && (!opts.only || g.leagueId === opts.only));
+  // `only`: one couch game's page, for a member who plays none of it (show games slice 3, BACKLOG 319): a watcher's read, kept once over,
+  // and once archived (lane 1 part 5: the look-in, never Join).
+  const theirs = list.filter((g) => !g.yourRole && (!g.archived || !!opts.only) && !g.solo && !g.liveCall && (!opts.only || g.leagueId === opts.only));
   if (!theirs.length) return { games: [] };
   const ids = theirs.map((g) => g.leagueId);
   const [{ users }, states] = await Promise.all([seatsIn(user.id, ids), leagueStates(ids)]);
