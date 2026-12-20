@@ -131,6 +131,11 @@ const check = (ok, what, detail = "") => {
     check(back[0] === 0 && back.every((x, i) => !i || x === back[i - 1] + 1), `back: from the thread's first comment, in order, none missing (${back.slice(0, 4).join(", ")} … ${back.slice(-3).join(", ")})`);
     const top = await p.locator("ol[data-watch-chat]").first().evaluate((el) => el.scrollHeight - el.scrollTop - el.clientHeight);
     check(top < 60, `back: the newest at the bottom, in view (${Math.round(top)} px from it)`);
+    // Scrolled back to the thread's start (a picture), then down again.
+    await p.locator("ol[data-watch-chat]").first().evaluate((el) => el.scrollTo({ top: 0 }));
+    await p.waitForTimeout(400);
+    await shot("4a-scrolled-to-start");
+    await p.locator("ol[data-watch-chat]").first().evaluate((el) => el.scrollTo({ top: el.scrollHeight }));
     await until(async () => (await last()) >= 43);
     const m = await aired();
     check(Math.max(...m) >= 43 && Math.max(...m) <= 45, `place: at 40:00 of 1:10:00, up to minute 44 or so of the airing (${m.join(", ")})`);
