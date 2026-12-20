@@ -2378,7 +2378,13 @@ at 390 with real pictures (story-build.py; .ui-atlas/stories/lane1-story.json is
 Noticed in part 1 and left: the race swatch reads as a dash before a name at 14 px (the sports lane's canonical part: judge it in the
 check, change it in race-chart.tsx only); `rec()` drops a zero tie ("2–0") where Standings' column head says "Won · lost · tied"; the
 season grid's "PLAYOFFS" rule is dashed (no-dashed-styling: kept unless the user asks); a bank's race on Standings is untested on a
-real bank game. [L · redesign]
+real bank game. **Part 2 (session 27, 2026-12-20, 4e2b8471, 7188d3fe): (a), (b) and (c) done** (decisions.md "Lane 2, part 2": head
+to head on every view from match-words.ts `matchOf`, the chip kept as the place by Impeccable clarify; the reveal's slide, ladder and
+winner slide in records; Your season's race; waivers' head, plate and Who's free). **Left for part 3, in order:** (d) to (h) above,
+plus: (i) the claim sheet shows the holders' faces too (the page does); (j) the main session's two notes for the check: the race
+swatch moved beside the total as a 20 px run of the line (as the sports lane did, e7806f52 on redesign-sports), and the lineup row's
+"Ep 5 0" checked (part 1 says "nothing in Ep 5") with the person's sheet found from the row in the cold read; (k) a playoffs world
+for W4 frames (alex is out of them in the final state; riley in the final shows "Final · Jordan next"). [L · redesign]
 
 **576. ✅ Done 2026-12-20 (lane 1, parts 1 to 7; what was left moved to L2, L3, Home's 573 and the sports lane: see part 7). The game-type plan's lane 1: what part 1 left** (the redesign lane, session 19, 2026-12-19; docs/PLAN-game-types.md; the round
 docs/design-round/l1-views-intent.md, -pfd.md, -shape.md; the before frames .ui-atlas/stories/game-types/before/<state>-<who>/, all six

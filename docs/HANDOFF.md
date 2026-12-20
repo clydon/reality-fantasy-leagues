@@ -618,7 +618,15 @@ me" and the reveal screen): 5 fail before (its loading frame among them), all pa
   and Matchup in words. W4 Rivals in game-types-world.js; game-types-shots.js gains `tabs-W*` and `cast-W*`. decisions.md "Lane 2, part
   1". tsc, the unit files (93), check-h2h.js and the walker's g and h (see the hand-off) pass. No long checks: nothing scores
   differently (screens, words and a read-only schedule on the engine's view).
-  **First, next session: L2, part 2** (BACKLOG 577 (a) to (h); the session loop's hand-off carries the whole prompt).
+  **Session 27, 2026-12-20: lane 2, part 2** (4e2b8471, 7188d3fe and the hand-off; BACKLOG 577 says what's left). Head to head
+  on every view (src/lib/game/match-words.ts `matchOf`: Tonight's card, the Games row through the hub standing's `match`, the plate,
+  the watch along's live read, BACKLOG 572.2; the chip stays the place, the fact "Riley won by 2 · you sit out Ep 6"), the reveal's
+  head-to-head slide, ladder and winner slide in records, Your season's race (RaceChart), and waivers' three questions (the head's
+  window on the way to the next episode, "Carter went home", Who's free with the holders' faces: waiver-view.ts `holders`, `taken`).
+  game-types-shots.js gains `chip-W*` and `waivers-W*`. decisions.md "Lane 2, part 2". tsc, eslint on the touched files, the unit
+  files (94), check-h2h.js, check-reveal-wait.js (pace, airing, steps), check-moves-run.js and the walker's g and h pass. No long
+  checks: nothing scores differently (words, screens and read-only views of the engine).
+  **First, next session: L2, part 3** (BACKLOG 577 (d) to (k); the session loop's hand-off carries the whole prompt).
   **Before that (done): L2, lineups and head to head** (docs/PLAN-game-types.md's seed, plus the user's player-scoring module and the
   waiver pages' three questions: the session loop's hand-off carries the whole prompt).
   **The order from here:** the plan's lanes L1 to L6 (they take piece 6's rest, 5a and 5b's person sheet); then 5c-5e; then the small

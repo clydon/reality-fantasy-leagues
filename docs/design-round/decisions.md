@@ -3267,3 +3267,38 @@ to overturn on lane 2's story:
 9. **Left for part 2** (BACKLOG 577 (a) to (h)): head to head on the glance views and the reveal, the reveal's Your season race, the
    waivers' three questions, the finale's lines and the bell's frames, the marks, W15 and W20, the after frames and the catalog's
    letters (they change only with frames: this part's are work in progress), the check and its batch, lane 2's story.
+
+## 2026-12-20 · Lane 2, part 2: head to head on every view, Your season's race, waivers' three questions
+
+BACKLOG 577 (a) to (c), built and looked at on W4 Rivals, W3 Couch Cup and W1 Lineup League at 390 (mid, final, mid held and end held;
+as alex and riley). Decided in the session loop, the user's to overturn on lane 2's story:
+
+1. **Head to head in names, from the engine's view** (src/lib/game/match-words.ts `matchOf`, from MatchupLogic.view on the seat's
+   copy): who's next, the episode you sit out (a median week is no bye), the playoffs' round ("Semifinal", "Final"), out of them (not
+   seeded once the seeds are known, or beaten in the bracket), and the last game. Every view takes it: Tonight's card and the Games
+   row (the hub standing now carries `match`), the plate, the watch along (the live games read carries the matchup: BACKLOG 572.2),
+   the reveal.
+2. **Impeccable clarify overturns the shape's "Won"/"Lost" chip between episodes:** the chip column asks one question down every
+   row (where do I stand?), so the chip stays your place; the fact says the news in Matchup's own words, then what's next: "Riley won
+   by 2 · you sit out Ep 6", "You beat Riley by 3 · Jordan next". In the playoffs the round says it ("Final · Jordan next": reaching
+   it says you won); out of them the chip is "Out". While the episode plays the chip is "Up 3" / "Down 2" / "Level" and the row's
+   fact "Playing Ada". A playoff tie (the better seed goes through) is "on the tiebreak", never "by 0".
+3. **The reveal's head-to-head slide leads with the game:** "You lost to Riley by 2", then "Down to 5th · 0 wins, 2 losses, 2 ties";
+   its ladder shows each record ("2–0–2"), never points (the order is by record: points contradicted it). Its winner slide and Your
+   season's row speak in records ("You were 5th · 2 wins, 3 losses, 3 ties", "Jordan won the playoffs · you were 5th").
+4. **Your season draws the race** (576 (m)): the first points game you finished (wins first), RaceChart (canonical, never a twin), the
+   lines revealed an episode at a time (a stepped wipe, none under reduced motion).
+5. **"Out of the playoffs" on the plate** with the record in words, for "You missed the playoffs · 2–3–3"; "Finale next" isn't put
+   before a head-to-head fact that already says what's next.
+6. **Waivers answer the user's three questions on the page.** (1) The head: "Open until Tue 8:00 PM" drawn on the way to the next
+   episode (Now, Claims run, "Ep 6 · Wed 8:00 PM"), then "1 to replace · You're 1st in line of 4" / "You may swap 1 player for anyone
+   free"; "Claims ran", "Next window opens after Ep 6"; nothing over the quiet card. (2) The plate: "Carter went home" / "Pick a
+   replacement · in for Ep 6" (the close said once, in the head). (3) Who's free (waiver-view.ts `holders`, `taken`): an exclusive
+   game's free castaways then the taken ones greyed with their team's face and "Riley's" ("One team each"); a shared game's with every
+   holder's face stacked ("Anyone can have anyone"). The glance rows keep "Replace Carter" (the move as a verb, action-items' words).
+   "close" is the deadline, "run" the process. Outlast's "+2 each vote they outlast" for "+2 a boot".
+7. **No white blocks on the waivers page:** the chosen game chip and your place in the picking order are the grey lift with the white
+   rule; points lost in its bars are Ember, never red.
+8. **Left for part 3** (BACKLOG 577 (d) to (h)), plus: the claim sheet doesn't yet show the holders' faces (the page does); the
+   main session's two notes for the check (the race swatch beside the total as a 20 px run of the line, as the sports lane did; the
+   lineup row's "Ep 5 0" words checked and the person's sheet found from the row).
