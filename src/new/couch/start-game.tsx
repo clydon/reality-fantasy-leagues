@@ -19,7 +19,7 @@ import type { Bug } from "../sports/scorebug";
 import { teamKeyOf } from "@/lib/sports/team-badge";
 import { useNow } from "../sports/scores";
 import { MatchupRows } from "../sports/matchup-row";
-import { HeldShow, SportGlanceChip, SportGlanceLine, SportMatchupLine, SportRowMarks } from "../sports/glance-words";
+import { HeldHead, HeldShow, SportGlanceChip, SportGlanceLine, SportMatchupLine, SportRowMarks, useHeldRows } from "../sports/glance-words";
 import { Faces } from "../ui/bars";
 import { joinable } from "./join-game";
 import { playName } from "@/lib/sports/play-name";
@@ -544,6 +544,12 @@ function YourGames({ couchId, games, seasons, now }: { couchId: string; games: J
   const onNow = (g: JoinGame) => !!g.kickoff && Date.parse(g.kickoff) <= now && Date.parse(g.kickoff) > now - 4 * 3_600_000;
   const rank = (r: (typeof sportRows)[number]) => (r.due ? 0 : onNow(r.first) ? 1 : 2);
   const sports = sportRows.map((r, i) => ({ r, i })).sort((a, b) => rank(a.r) - rank(b.r) || a.i - b.i).map((x) => x.r);
+  // Several held rows on one league's games: one Show all over them (part 4's check), the rows their chevrons. Rows of two leagues
+  // (rare) each keep their own.
+  const sportLeagues = [...new Set(sports.map((r) => leagueOf(r.first)).filter((l): l is string => !!l))];
+  const oneLeague = sportLeagues.length === 1 ? sportLeagues[0] : null;
+  const heldRows = useHeldRows(oneLeague, sports.map((r) => (r.due ? [] : (r.all ?? [r.first.leagueId]))));
+  const heldHead = !!oneLeague && heldRows.filter(Boolean).length > 1;
   if (!shows.length && !sports.length) return null;
   const open = (g: JoinGame) => {
     close();
@@ -645,6 +651,7 @@ function YourGames({ couchId, games, seasons, now }: { couchId: string; games: J
         {sports.length > 0 && (
           <div data-your-sports>
             {shows.length > 0 && <SectionHead>Sports</SectionHead>}
+            {heldHead && <HeldHead league={oneLeague!} leagueIds={sports.filter((r) => !r.due).flatMap((r) => r.all ?? [r.first.leagueId])} label={homeRead?.shows.find((s) => s.sportsLeague === oneLeague)?.show.name ?? "Sports"} />}
             {shown.map((r) =>
               row(
                 r.key,
@@ -670,7 +677,7 @@ function YourGames({ couchId, games, seasons, now }: { couchId: string; games: J
                   <ShowArt seasonId={`yours-s-${r.key}`} artUrl={(r.first.seasonId && seasons.find((x) => x.seasonId === r.first.seasonId)?.artUrl) || null} name={r.title} bare className="size-11 flex-none rounded-[3px]" />
                 ),
                 // Held: Show where the chevron goes (not while a move is due: the move leads).
-                leagueOf(r.first) && !r.due ? { league: leagueOf(r.first)!, ids: r.all ?? [r.first.leagueId] } : undefined
+                leagueOf(r.first) && !r.due && !heldHead ? { league: leagueOf(r.first)!, ids: r.all ?? [r.first.leagueId] } : undefined
               )
             )}
             {sports.length > 3 && !more && (

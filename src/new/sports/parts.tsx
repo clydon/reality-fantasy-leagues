@@ -187,7 +187,7 @@ export function WeekRow({ g, onClick, showLeague }: { g: WeekRowGame; onClick: (
         </span>
         {score && <span className="flex-none text-[13px] font-bold tabular-nums">{score}</span>}
       </button>
-      {s.started && !s.open && <ShowScore id={g.id} league={g.league} className="ml-2" />}
+      {s.started && !s.open && <ShowScore id={g.id} league={g.league} name={`${a.short} at ${b.short}`} className="ml-2" />}
     </div>
   );
 }

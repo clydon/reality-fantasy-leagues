@@ -15,7 +15,7 @@
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
-import { Check, ChevronRight, Clock, EyeOff, Eye, Minus, X } from "lucide-react";
+import { Check, ChevronRight, Clock, EyeOff, Minus, X } from "lucide-react";
 import { useSportsResults, type ResultGame, type SportPick, type SportResult } from "../data";
 import { NavLink } from "../nav";
 import { paths } from "../routes";
@@ -26,7 +26,7 @@ import { sportsGameName } from "@/lib/sports/play-name";
 import { sportGlance, type SportGlance } from "@/lib/sports/game-glance";
 import { teamKeyOf } from "@/lib/sports/team-badge";
 import type { LeagueNow } from "@/lib/sports/league-now";
-import { showScore, useGameScores, useHideSports, useHideSportsKnown, useNow } from "./scores";
+import { ShowButton, useGameScores, useHideSports, useHideSportsKnown, useNow } from "./scores";
 import { useLeagueGames } from "./sheets";
 import { SportsLabel, TeamMark } from "./parts";
 import { useTableTeams } from "../screens/league-page";
@@ -278,8 +278,8 @@ export function outcomeOf(s: Seen, sides: Map<string, Side>): { line: ReactNode;
             <span className="truncate">{what}</span>
           </span>
         ),
-        mark: <Mark outcome="held" />,
-        label: `You picked ${what}: hidden`,
+        mark: null,
+        label: `You picked ${what}: result hidden`,
       };
     const tail = p.outcome === "off" ? (p.answer === "overUnder" ? "Push" : "Called off") : p.outcome === "waiting" ? "Settling" : p.outcome === "right" && p.points ? pts(p.points) : null;
     return {
@@ -364,21 +364,9 @@ export function FinalScore({ g, held, league }: { g: ResultGame | null; held: { 
   if (held)
     return (
       <span className="flex flex-none items-center gap-2">
-        <small className="text-[13px] text-muted-foreground">{held.unseen ? "Not seen" : "Hidden"}</small>
-        {g && (
-          <button
-            type="button"
-            data-result-show={g.id}
-            aria-label={`Show the score${held.unseen ? ": a final you haven't seen" : ""}`}
-            onClick={() => showScore(g.id, league)}
-            className="nd-press -my-1.5 -mr-1 inline-flex h-11 items-center px-1 focus-visible:outline-2 focus-visible:outline-foreground"
-          >
-            <span className="inline-flex h-8 items-center gap-1 rounded-[3px] px-2.5 text-[13px] font-semibold outline-1 -outline-offset-1 outline-edge">
-              <Eye className="size-3.5" aria-hidden />
-              Show
-            </span>
-          </button>
-        )}
+        {/* An unseen final says so; a held one, Show alone (one form: scores.tsx ShowButton). */}
+        {(held.unseen || !g) && <small className="text-[13px] text-muted-foreground">{held.unseen ? "Not seen" : "Hidden"}</small>}
+        {g && <ShowButton ids={[g.id]} league={league} name={g.sides.length === 2 ? `${g.sides[0].short} at ${g.sides[1].short}` : null} className="-my-1.5" data={{ "data-result-show": g.id }} />}
       </span>
     );
   const [a, b] = g?.sides ?? [];

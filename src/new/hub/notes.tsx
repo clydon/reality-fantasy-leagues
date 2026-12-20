@@ -9,6 +9,7 @@ import {
   CalendarClock,
   ClipboardList,
   Eye,
+  Flag,
   Grid3x3,
   KeyRound,
   MessageCircle,
@@ -42,6 +43,8 @@ const ICONS: Record<string, typeof Bell> = {
   waiverReminder: ArrowLeftRight,
   episodeResults: Eye,
   finalScores: Trophy,
+  // A sports game's end: a finish flag, never a trophy (it may say you were wrong).
+  sportsFinal: Flag,
   researchDone: Eye,
   resultsChanged: Trophy,
   flagSettled: Eye,

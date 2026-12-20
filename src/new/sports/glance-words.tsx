@@ -1,8 +1,8 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { PlaceChip } from "../ui/place-chip";
-import { showScores, useNow } from "./scores";
+import { ShowButton, useNow } from "./scores";
 import { glancesOf, useResults } from "./results";
 import { matchupWords, type SportGlance } from "@/lib/sports/game-glance";
 import { teamKeyOf } from "@/lib/sports/team-badge";
@@ -51,36 +51,54 @@ export function SportRowMarks({ league, leagueIds, fallback }: { league: string;
   );
 }
 
+/** The begun games of these games held from you (a held row's, a block's), for Show. */
+export function useHeldIds(league: string, leagueIds: string[]): { ids: string[]; ready: boolean; name: string | null } {
+  const res = useResults(league, null);
+  if (!res.ready) return { ids: [], ready: false, name: null };
+  const ids = [...new Set(res.seen.filter((s) => leagueIds.includes(s.r.leagueId)).flatMap((s) => s.r.events))].filter((e) => res.heldOf(e));
+  const g = ids.length === 1 ? res.byId.get(ids[0]) : null;
+  const name = g && g.sides.length === 2 ? `${g.sides.find((s) => !s.home)?.short ?? g.sides[0].short} at ${g.sides.find((s) => s.home)?.short ?? g.sides[1].short}` : null;
+  return { ids, ready: true, name };
+}
+
 /**
- * A held row's Show (lane 6, BACKLOG 590 (b); the spec's "3 results hidden · Show"): every begun game of these games you're holding,
- * shown at once, asked first as the matchup's Show the score asks (scores.tsx showScores: a game at your own pace it would lock in).
- * `fallback`: the row's chevron, as its own way in, after the button or alone when nothing is held. A button of its own, beside the
- * row's link, never inside it.
+ * A held row's Show (lane 6, BACKLOG 590 (b); one form since part 5: scores.tsx ShowButton): every begun game of these games you're
+ * holding, shown at once, asked first, Hide again after. `fallback`: the row's chevron, as its own way in, after the button or alone
+ * when nothing is held. A button of its own, beside the row's link, never inside it. Until the results are in, the button's width is
+ * kept (part 4's check: the chevron swapped for Show reflowed the row).
  */
 export function HeldShow({ league, leagueIds, fallback = null }: { league: string; leagueIds: string[]; fallback?: ReactNode }) {
-  const res = useResults(league, null);
-  const [busy, setBusy] = useState(false);
-  if (!res.ready) return <>{fallback}</>;
-  const ids = [...new Set(res.seen.filter((s) => leagueIds.includes(s.r.leagueId)).flatMap((s) => s.r.events))].filter((e) => res.heldOf(e));
-  if (!ids.length) return <>{fallback}</>;
-  // Says its outcome (part 4's check: a bare "Show" where the chevron was read as "open it"); the row's chevron stays after it.
+  const held = useHeldIds(league, leagueIds);
+  if (!held.ids.length) return <>{fallback}</>;
   return (
     <>
-    <button
-      type="button"
-      data-held-show={leagueIds.join(",")}
-      disabled={busy}
-      onClick={() => {
-        setBusy(true);
-        void showScores(ids, league).finally(() => setBusy(false));
-      }}
-      className="nd-press group inline-flex h-11 flex-none items-center disabled:opacity-60"
-    >
-      {/* A 44 px target, its outline 36 px: a row's small control, so the row's own line keeps its room. */}
-      <span className="inline-flex h-9 items-center whitespace-nowrap rounded-[3px] px-2.5 text-[13.5px] font-bold outline-1 -outline-offset-1 outline-edge">{ids.length === 1 ? "Show score" : "Show results"}</span>
-    </button>
-    {fallback}
+      <ShowButton ids={held.ids} league={league} name={held.name} data={{ "data-held-show": leagueIds.join(",") }} />
+      {fallback}
     </>
+  );
+}
+
+/** Which of these rows (each a list of games) hold a begun game from you: a block with several shows them all from its head. */
+export function useHeldRows(league: string | null, rows: string[][]): boolean[] {
+  const res = useResults(league ?? "", null);
+  if (!league || !res.ready) return rows.map(() => false);
+  return rows.map((ids) => res.seen.some((s) => ids.includes(s.r.leagueId) && s.r.events.some((e) => res.heldOf(e))));
+}
+
+/**
+ * A block's one Show when it holds several rows (part 4's check: Home's card was three Show buttons stacked, the loudest thing on
+ * it): its league and "scores hidden", then Show all N (asked once, Hide again after). Its rows keep their chevrons.
+ */
+export function HeldHead({ league, leagueIds, label, className = "" }: { league: string; leagueIds: string[]; label: string; className?: string }) {
+  const held = useHeldIds(league, leagueIds);
+  if (!held.ids.length) return null;
+  return (
+    <div data-held-head={league} className={`flex min-h-12 items-center gap-2 ${className}`}>
+      <small className="min-w-0 flex-1 truncate text-[13.5px] text-muted-foreground">
+        <b className="font-semibold text-foreground">{label}</b> · {held.ids.length === 1 ? "score hidden" : "scores hidden"}
+      </small>
+      <ShowButton ids={held.ids} league={league} name={held.name} />
+    </div>
   );
 }
 

@@ -3,6 +3,7 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { Eye } from "lucide-react";
 import { useProfile, useSportsHeld, useSportsRecordings } from "../data";
+import { toast } from "../ui/toast";
 import { agedOut } from "@/lib/sports/hold";
 import { FRESH_MS } from "@/lib/sports/strip";
 import { useLeftPlaces, type Left } from "./place";
@@ -63,11 +64,12 @@ export async function showScore(id: string, league?: string, o: { asked?: boolea
 
 /** Several games' scores at once (a held row's Show: a week's hidden results, glance-words.tsx HeldShow), asked once, on the first:
  *  "no" shows none; "lock" shows them all and counts them watched. */
-export async function showScores(ids: string[], league: string): Promise<void> {
-  if (!ids.length) return;
-  const said = asker ? await asker(ids[0], league).catch(() => "show" as const) : "show";
-  if (said === "no") return;
+export async function showScores(ids: string[], league?: string): Promise<boolean> {
+  if (!ids.length) return false;
+  const said = asker && league ? await asker(ids[0], league).catch(() => "show" as const) : "show";
+  if (said === "no") return false;
   for (const id of ids) await showScore(id, league, { asked: true, lockIn: said === "lock" });
+  return true;
 }
 
 // The games you've shown, from your account (the spoiler shield, BACKLOG 427: GET /api/sports/held), into this visit's: a reveal on
@@ -297,19 +299,44 @@ function gameScoreOf(g: GameMoment | null, { hidden, shownSet, seen, places, rec
   return { ...w, ...none };
 }
 
-/** Show the score: the one button that lets a hidden game's score out, for the visit. */
-export function ShowScore({ id, league, className = "" }: { id: string; league?: string; className?: string }) {
+/**
+ * Show (lane 6 part 5: one form everywhere a score is held, l6-p4-critique.md's "one act, four forms"): the eye and its outcome in
+ * words, "Show score" for one game and "Show all 3" for several, a 36 px outline in a 44 px target. Asked first where it would lock
+ * a game of yours in (showScores), then a toast with Hide again (a mis-tap has an easy undo: the user's rule). `name`: the game's,
+ * for the toast ("Bills at Chiefs shown"). The Scores strip's tile draws the same eye in the same outline, its compact form.
+ */
+export function ShowButton({ ids, league, name, className = "", data }: { ids: string[]; league?: string; name?: string | null; className?: string; data?: Record<string, string> }) {
+  const [busy, setBusy] = useState(false);
+  if (!ids.length) return null;
+  const many = ids.length > 1;
   return (
     <button
       type="button"
-      data-show-score={id}
+      {...data}
+      data-show-button={ids.length}
+      disabled={busy}
       onClick={(e) => {
         e.stopPropagation();
-        void showScore(id, league);
+        e.preventDefault();
+        setBusy(true);
+        void showScores(ids, league)
+          .then((shown) => {
+            if (!shown) return;
+            toast(many ? `${ids.length} scores shown` : `${name ?? "Score"} shown`, { undo: () => ids.forEach((id) => unshowScore(id, league)), label: "Hide again" });
+          })
+          .finally(() => setBusy(false));
       }}
-      className={`nd-press inline-flex h-11 items-center gap-1.5 rounded-[3px] px-3 text-detail font-semibold outline-1 -outline-offset-1 outline-edge ${className}`}
+      className={`nd-press group inline-flex h-11 flex-none items-center disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-foreground ${className}`}
     >
-      <Eye className="size-4" aria-hidden /> Show the score
+      <span className="inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-[3px] px-2.5 text-[13.5px] font-bold outline-1 -outline-offset-1 outline-edge">
+        <Eye className="size-4" aria-hidden />
+        {many ? `Show all ${ids.length}` : "Show score"}
+      </span>
     </button>
   );
+}
+
+/** Show the score on a game's own row (the team's schedule, a day's games): the one ShowButton for one game. */
+export function ShowScore({ id, league, name, className = "" }: { id: string; league?: string; name?: string | null; className?: string }) {
+  return <ShowButton ids={[id]} league={league} name={name} className={className} data={{ "data-show-score": id }} />;
 }

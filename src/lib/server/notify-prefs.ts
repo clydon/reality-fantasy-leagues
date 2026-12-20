@@ -346,7 +346,9 @@ export async function readNotes(userId: string): Promise<{ notes: Note[]; readAt
         unread: !readAt || new Date(r.created_at) > readAt,
         seasonId: r.season_id,
         art: r.art_url ?? null,
-        type: r.type,
+        // A sports game's end (game-pushes.ts) says right or wrong: its icon carries no verdict (part 4's check: a trophy on "You were
+        // wrong"), so it reads as its own type here, the push's switch unchanged.
+        type: /^sportsdone:/.test(r.key ?? "") ? "sportsFinal" : r.type,
         needs: NEEDS.has(r.type),
       };
     }),

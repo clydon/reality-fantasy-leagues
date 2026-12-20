@@ -19,7 +19,7 @@ import { sportsGameName } from "@/lib/sports/play-name";
 import { teamKeyOf } from "@/lib/sports/team-badge";
 import type { LeagueNow } from "@/lib/sports/league-now";
 import { ordinal } from "@/lib/sports/team-season";
-import { begun, clockOf, dayOf, useGameScores, useNow } from "./scores";
+import { begun, clockOf, dayOf, useGameScores, useNow, ShowButton } from "./scores";
 import { FinalScore, FinishedRow, Mark, PICKS_KEYS, PicksLine, YourPicksPage, glancesOf, rowName, rowsOn, useResults } from "./results";
 import { usePushedPage } from "../ui/page";
 import { useLeagueGames, useLeagueWeek } from "./sheets";
@@ -241,7 +241,7 @@ export function StakeFoot({ m, couchId, onJoin, watching }: { m: Matchup; couchI
 }
 
 /** A matchup's compact head (the Games tab): both teams' marks, the matchup, and when (Live, or its kickoff). */
-function MatchupHead({ m, league, final }: { m: Matchup; league: string; final?: ReactNode }) {
+function MatchupHead({ m, league, final, held = false }: { m: Matchup; league: string; final?: ReactNode; held?: boolean }) {
   const [away, home] = m.g?.sides ?? [];
   return (
     <div data-matchup-head={m.event} className="mt-3 flex min-h-10 items-center gap-2">
@@ -264,6 +264,8 @@ function MatchupHead({ m, league, final }: { m: Matchup; league: string; final?:
           `${dayOf(m.at)} ${clockOf(m.at)}`
         ) : null}
       </small>}
+      {/* Held while it's on: Show once, on the head (part 4's check: its rows said "game score hidden" each, with no Show). */}
+      {held && !final && m.g && <ShowButton ids={[m.g.id]} league={league} name={m.title} className="-my-1" />}
     </div>
   );
 }
@@ -388,7 +390,7 @@ export function MatchupList({ league, lnow }: { league: string; lnow: LeagueNow 
       .filter((m) => m.mine.length)
       .map((m) => (
         <div key={m.event} data-matchup={m.event} className="flex flex-col">
-          <MatchupHead m={m} league={league} />
+          <MatchupHead m={m} league={league} held={!!m.g && (() => { const s = scores({ id: m.g.id, at: m.g.at, state: m.g.state, final: m.g.final }); return s.started && !s.open; })()} />
           {m.mine.map((r) => (
             // The pick is said in the row's line (game-glance.ts: "Your pick: Eagles"), so the name is the game's alone.
             <GameRow key={r.leagueId} r={r} name={glance.has(r.leagueId) ? r.kind : stakeWords(r, m.g)} meId={meId} faces={couch ? facesOf.get(r.leagueId) : undefined} bots={botsOf.get(r.leagueId) ?? 0} couch={couch} now={now} matchup so={soFar(r)} />
