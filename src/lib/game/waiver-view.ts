@@ -22,6 +22,10 @@ export interface WaiverFace {
   out: number | null;
   /** One quiet positive thing they've done, by the rulebook's words ("Individual immunity win ×2"). */
   tag: string | null;
+  /** A game scored by moments: its own points by episode, its last eight through the latest with results (null once out), so the
+   *  page's bars add up to `points` (lane 3 part 5: the season's stats read the couch's first moments game's table, Jelly 7.5 on
+   *  Best Ball's waivers where its own table and My team said 6). */
+  weeks?: (number | null)[];
 }
 
 export interface WaiverMove {
@@ -90,6 +94,8 @@ export interface WaiverWeek extends GameRefIn {
   swapsLeft: number;
   /** Your team: still in first, then who's out. */
   team: WaiverFace[];
+  /** The episode the faces' `weeks` end at (the latest with results), when they carry the game's own. */
+  weeksThrough: number | null;
   /** Who you may pick: free agents (shared: anyone still in who isn't yours), most points first. */
   free: WaiverFace[];
   /** Lane 2 (the user's third waiver question, "is the player pool shared or exclusive"): who holds each castaway still in that isn't
@@ -156,7 +162,36 @@ function faceOf(view: LeagueState, c: CastFace | undefined, scored: FactsOf | nu
   // Danny "2 points" here where the game's board said 1.5). Else the season's (an Outlast's free castaways all earn alike).
   const pieces = StateLogic.piecesOf(view);
   const own = pieces.hasActiveRoster || pieces.hasBestBall ? c.points : null;
-  return { id: c.id, name: c.name, photo: c.photo, group: c.tribe, points: own ?? f?.points ?? c.points ?? 0, out: c.out, tag: c.left ? null : f ? f.tag : tagOf(view, c.id) };
+  return {
+    id: c.id,
+    name: c.name,
+    photo: c.photo,
+    group: c.tribe,
+    points: own ?? f?.points ?? c.points ?? 0,
+    out: c.out,
+    tag: c.left ? null : f ? f.tag : tagOf(view, c.id),
+    ...(own != null ? { weeks: ownWeeks(view, c.id, c.out) } : {}),
+  };
+}
+
+/** A castaway's points by episode at the game's own scoring (castawayEventStats' count, one episode at a time): the last eight
+ *  through the latest with results, null after the episode they left in. */
+function ownWeeks(view: LeagueState, castawayId: string, out: number | null): (number | null)[] {
+  const latest = StateLogic.SpoilerLogic.latestWithResults(view);
+  const byNumber = new Map(view.episodes.map((e) => [e.number, e]));
+  const weeks: (number | null)[] = [];
+  for (let n = Math.max(1, latest - 7); n <= latest; n++) {
+    const ep = byNumber.get(n);
+    if (out != null && n > out) weeks.push(null);
+    else if (!ep || !StateLogic.inPlay(view, n)) weeks.push(0);
+    else
+      weeks.push(
+        StateLogic.ActiveRosterLogic.episodeEvents(view, ep)
+          .filter((sev) => sev.castawayId === castawayId)
+          .reduce((t: number, sev) => StateLogic.roundPoints(t + StateLogic.ActiveRosterLogic.eventPoints(view, sev, n)), 0)
+      );
+  }
+  return weeks;
 }
 
 /** A run's results as moves, in picking order. */
@@ -378,6 +413,7 @@ export function waiverWeek(game: GameRefIn, full: LeagueState, playerId: string,
     swapsAllowed: live ? W.swapsAllowed(current) : 0,
     swapsLeft: live ? W.swapsLeft(view, current, playerId) : 0,
     team,
+    weeksThrough: team.some((f) => f.weeks) ? StateLogic.SpoilerLogic.latestWithResults(view) : null,
     free,
     holders,
     taken,

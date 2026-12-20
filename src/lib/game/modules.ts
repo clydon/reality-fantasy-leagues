@@ -419,7 +419,9 @@ function leadForms(x: LeadIn): Omit<LeadWords, "fact"> & { fact?: string } {
       const left = (s: Seat) => Math.max(0, to - s.value);
       const watcher = leader ? `${first(leader.name)} is ${pts(left(leader))} from the finish` : leads(null);
       if (!you) return { line: watcher, chip: "", watcher };
-      return { line: `${placeWords(you.place, tiedWith(you).length > 0)} · ${pts(left(you))} to the finish`, chip: `${n1(left(you))} to go`, watcher };
+      // The chip the place, the line the distances (lane 3 part 5: the Games row said "29 to go" over "29 points to the finish").
+      const them = leader && leader !== you && leader.value > you.value ? ` · ${first(leader.name)} needs ${n1(left(leader))}` : "";
+      return { line: `${pts(left(you))} to the finish${them}`, chip: chipPlace(you), watcher };
     }
     case "weeks-won": {
       // Lane 2 part 3 (W15): in the show's word, as the plate says it ("3 episodes won"), the gap a bare count ("1 behind Jordan"); the

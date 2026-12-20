@@ -932,10 +932,13 @@ function WaiverBlockIn({ show, wg, wk, onClaim, onRun, reveal }: { show: ShowDat
   const stillIn = L2 ? L2.roster.filter((id) => !wg.cast.find((c) => c.id === id)?.left).length : null;
   const latest = [...wk.team].filter((f) => f.out != null).sort((a, b) => (b.out ?? 0) - (a.out ?? 0)).slice(0, Math.min(3, owed.length));
   const stays = owed.length > 1 ? "The spots stay empty." : "The spot stays empty.";
+  // Who comes in with no claim, named as the waivers page names them (lane 3 part 5: "the free castaway with the most points" read
+  // oddly in a game counted in dollars): today's free castaway with the most points, the one the fallback would take now.
+  const comesIn = [...wk.free].sort((a, b) => b.points - a.points || a.name.localeCompare(b.name))[0] ?? null;
   const safetyLine = (
     <p className="mt-2.5 text-[13.5px] leading-snug text-muted-foreground">
       {safety}
-      {`${safety ? ". " : ""}No claim by then? ${wk.fallback ? "You get the free castaway with the most points." : stays}`}
+      {`${safety ? ". " : ""}No claim by then? ${wk.fallback ? (comesIn ? `${firstName(comesIn.name)} comes in.` : "You get the free castaway with the most points.") : stays}`}
     </p>
   );
   if (wk.spotsRule)
@@ -1547,7 +1550,6 @@ export function StageLine({ show, g, drafting = null }: { show: ShowData; g: Gam
   const stages = stagesOf(show, g);
   const now = stages.find((x) => !x.over && x.from !== null && x.from <= g.through + 1) ?? stages.find((x) => !x.over) ?? stages[stages.length - 1] ?? null;
   const you = all.you;
-  const end = episodesOf(show);
   return (
     <div data-your-line data-stage-line className="relative mx-4 mt-2 rounded-none bg-card pr-5 shadow-[inset_0_3px_0_var(--foreground)] [clip-path:polygon(0_0,100%_0,calc(100%-14px)_100%,0_100%)] px-3 py-2.5">
       <div className="flex items-center gap-2.5">
@@ -1561,92 +1563,84 @@ export function StageLine({ show, g, drafting = null }: { show: ShowData; g: Gam
           {drafting ? (you ? ` · ${you.tied ? "tied " : ""}${ord(you.place)} overall going in` : "") : all.goal ? ` · ${all.goal}` : ""}
         </span>
       </div>
-      <div className="mt-2.5 grid gap-3 pl-10" style={{ gridTemplateColumns: `repeat(${stages.length}, minmax(0,1fr))` }}>
-        {stages.map((x) => {
-          const from = x.from ?? 0;
-          const len = Math.max(1, (x.to ?? end) - from + 1);
-          const played = x.over ? len : Math.max(0, Math.min(len, x.through - from + 1));
-          const me = x.table.find((r) => r.you);
-          const cur = x === now;
-          return (
-            <span key={x.leagueId} data-stage={stageName(x)} className="min-w-0">
-              <span aria-hidden className="block h-[5px] overflow-hidden rounded-[3px] bg-border">
-                <i className={`block h-full ${x.over ? "bg-edge" : "bg-foreground"}`} style={{ width: `${(played / len) * 100}%` }} />
-              </span>
-              <b className={`mt-1.5 block truncate text-[14px] ${cur ? "text-foreground" : "text-muted-foreground"}`}>{stageName(x)}</b>
-              <small className="block text-[13px] text-muted-foreground">
-                {x.over ? (me ? `${drafting ? "done · " : ""}you ${String(me.rank).startsWith("T") ? "tied " : ""}${ord(me.place)} · ${num(me.total)}` : "done") : cur && drafting ? (drafting.phase === "waiting" ? "its draft is next" : "drafting now") : played > 0 ? `${played} of ${len} played${me ? ` · ${ord(me.place)} so far` : ""}` : `from ${epName(show.words, from, "short")}`}
-              </small>
-            </span>
-          );
-        })}
-      </div>
+      <StageRail show={show} stages={stages} lit={now?.leagueId ?? null} drafting={drafting} className="mt-2.5 pl-10" />
     </div>
   );
 }
 
-/** Standings for a game in stages: the overall, each person's bar split by stage (the earlier quiet, the current bright), each stage's
- *  points in words ("10.5 + 5"). */
+/** A game in stages' rail: each stage filled by the episodes it's played, a stage done saying how you did ("−4 points · 4th": its
+ *  number with its unit, lane 3 part 5), the lit one how far it's gone. The game's header lights the stage you're in; a stage's own
+ *  page lights itself. */
+export function StageRail({ show, stages, lit, drafting = null, className = "" }: { show: ShowData; stages: GameView[]; lit: string | null; drafting?: DraftGame | null; className?: string }) {
+  const end = episodesOf(show);
+  return (
+    <div data-stage-rail className={`grid gap-3 ${className}`} style={{ gridTemplateColumns: `repeat(${stages.length}, minmax(0,1fr))` }}>
+      {stages.map((x) => {
+        const from = x.from ?? 0;
+        const len = Math.max(1, (x.to ?? end) - from + 1);
+        const played = x.over ? len : Math.max(0, Math.min(len, x.through - from + 1));
+        const me = x.table.find((r) => r.you);
+        const cur = x.leagueId === lit;
+        return (
+          <span key={x.leagueId} data-stage={stageName(x)} data-stage-lit={cur || undefined} className="min-w-0">
+            <span aria-hidden className="block h-[5px] overflow-hidden rounded-[3px] bg-border">
+              <i className={`block h-full ${cur ? "bg-foreground" : "bg-edge"}`} style={{ width: `${(played / len) * 100}%` }} />
+            </span>
+            <b className={`mt-1.5 block truncate text-[14px] ${cur ? "text-foreground" : "text-muted-foreground"}`}>{stageName(x)}</b>
+            <small className="block text-[13px] text-muted-foreground">
+              {x.over ? (me ? `${drafting ? "done · " : ""}${num(me.total)} ${Math.abs(me.total) === 1 ? "point" : "points"} · ${String(me.rank).startsWith("T") ? "tied " : ""}${ord(me.place)}` : "done") : cur && drafting ? (drafting.phase === "waiting" ? "its draft is next" : "drafting now") : played > 0 ? `${played} of ${len} played${me ? ` · ${ord(me.place)} so far` : ""}` : `from ${epName(show.words, from, "short")}`}
+            </small>
+          </span>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Standings for a game in stages: the overall, each person's bar their total from a zero line, each stage's points in words
+ *  ("Guillotine −4 · New draft +6"). Lane 3 part 5: a stage's loss drawn as hatched length beside the bar made alex's 2 as long as
+ *  Riley's 4.5; the bar is now the number it stands beside, and the words say where it came from. */
 export function StagedStandings({ show, g, drill }: { show: ShowData; g: GameView; drill: DrillState }) {
   const all = glanceOf(g, { next: show.upNext?.number ?? null });
   const stages = stagesOf(show, g);
   const of = (x: GameView, pid: string) => x.table.find((r) => r.playerId === pid)?.total ?? 0;
-  const pos = (pid: string) => stages.reduce((s2, x) => s2 + Math.max(0, of(x, pid)), 0);
-  const top = Math.max(1, ...all.field.map((p) => pos(p.playerId)));
+  const totals = all.field.map((p) => p.total);
+  const hi = Math.max(0, ...totals);
+  const lo = Math.min(0, ...totals);
+  const span = Math.max(1, hi - lo);
+  const zero = (-lo / span) * 100;
   const leader = all.byPlace[0];
-  const anyLost = all.field.some((p) => stages.some((x) => of(x, p.playerId) < 0));
-  // The earlier stages quieter, the current one bright (round 3: the rail's captions one form).
-  const tone = (i: number) => (i === stages.length - 1 ? "bg-foreground" : i === 0 ? "bg-edge" : "bg-muted-foreground");
   const shortName = (x: GameView) => (stages.every((y) => / leg$/i.test(stageName(y))) ? stageName(x).replace(/ leg$/i, "") : stageName(x));
-  const word = stages.every((y) => / leg$/i.test(stageName(y))) ? "leg" : "stage";
-  // "6 − 1 + 7.5": a stage below zero said with a real minus, never "+ −1".
-  const words = (pid: string) => stages.map((x, i) => { const v = of(x, pid); return i === 0 ? num(v) : v < 0 ? ` − ${num(-v)}` : ` + ${num(v)}`; }).join("");
-  const count = ["", "one", "two", "three", "four", "five"][stages.length] ?? String(stages.length);
+  // A real minus and a plus, never "+ −1"; nothing scored is 0.
+  const signed = (v: number) => (v < 0 ? `−${num(-v)}` : v > 0 ? `+${num(v)}` : "0");
+  const words = (pid: string) => stages.map((x) => `${shortName(x)} ${signed(of(x, pid))}`).join(" · ");
   return (
     <section data-staged-standings>
       <p className="mb-2 text-[16px]">
         Overall{leader ? ` · ${leader.you ? "you lead" : `${leader.first} leads`}` : ""}
       </p>
-      <p className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13.5px] text-muted-foreground">
-        {stages.map((x, i) => (
-          <span key={x.leagueId} className="inline-flex items-center gap-1.5">
-            <i aria-hidden className={`inline-block h-2.5 w-4 rounded-[2px] ${tone(i)}`} />
-            {shortName(x)}
-          </span>
-        ))}
-        {anyLost && (
-          <span className="inline-flex items-center gap-1.5">
-            <i aria-hidden className="inline-block h-2.5 w-4 rounded-[2px] bg-[repeating-linear-gradient(135deg,var(--live)_0_2px,transparent_2px_5px)] shadow-[inset_0_0_0_1.5px_var(--live)]" />
-            Lost
-          </span>
-        )}
-        <span className="ml-auto">Points: {stages.length > 2 ? `each ${word}` : stages.map((x) => stageName(x).toLowerCase()).join(" + ")}</span>
-      </p>
       <div className="rounded-[14px] bg-card py-1">
         {all.byPlace.map((p) => {
-          const posW = (pos(p.playerId) / top) * 100;
-          const neg = stages.reduce((s2, x) => s2 + Math.min(0, of(x, p.playerId)), 0);
+          const v = p.total;
+          const left = v < 0 ? zero - (-v / span) * 100 : zero;
+          const width = (Math.abs(v) / span) * 100;
           return (
-            <button key={p.playerId} type="button" data-rung={p.you ? "you" : p.first} disabled={p.you} onClick={() => drill.open({ kind: "you-them", playerId: p.playerId })} className={`nd-press grid w-full grid-cols-[40px_34px_minmax(0,1fr)_minmax(0,34%)_auto] items-center gap-x-2.5 border-t border-border px-3 py-2 text-left first:border-t-0 ${p.you ? "bg-[linear-gradient(90deg,color-mix(in_srgb,var(--chyron-line)_14%,transparent),transparent_70%)]" : ""}`}>
+            <button key={p.playerId} type="button" data-rung={p.you ? "you" : p.first} disabled={p.you} onClick={() => drill.open({ kind: "you-them", playerId: p.playerId })} className={`nd-press grid w-full grid-cols-[40px_34px_minmax(0,1fr)_auto] items-center gap-x-2.5 border-t border-border px-3 py-2 text-left first:border-t-0 ${p.you ? "bg-[linear-gradient(90deg,color-mix(in_srgb,var(--chyron-line)_14%,transparent),transparent_70%)]" : ""}`}>
               <span className={`type-num text-[22px] ${p.you ? "text-chyron-line" : "text-muted-foreground"}`}>{p.tied ? `T${p.place}` : ord(p.place)}</span>
               <PersonTile id={p.userId ?? p.playerId} name={p.name} size={34} you={p.you} bot={p.bot} />
               <span className="min-w-0">
                 <b className="block truncate text-[16px]">{p.you ? "You" : p.first}</b>
-                <small className="block whitespace-nowrap text-[13px] text-muted-foreground">{words(p.playerId)}</small>
-              </span>
-              <span aria-hidden className="relative flex h-2 gap-[3px]">
-                {stages.map((x, i) => (of(x, p.playerId) > 0 ? <i key={x.leagueId} className={`block h-full rounded-[2px] ${tone(i)}`} style={{ width: `${(of(x, p.playerId) / top) * 100}%` }} /> : null))}
-                {/* A stage below zero cuts back from the bar's end, so the bar's solid length is the total. */}
-                {neg < 0 && <i data-lost className="absolute -bottom-0.5 -top-0.5 rounded-[2px] bg-[repeating-linear-gradient(135deg,var(--live)_0_2px,var(--card)_2px_5px)] shadow-[inset_0_0_0_1.5px_var(--live)]" style={{ left: `${Math.max(0, posW - (-neg / top) * 100)}%`, width: `${(-neg / top) * 100}%` }} />}
+                <small data-stage-words className="block text-[13px] leading-snug text-muted-foreground">{words(p.playerId)}</small>
+                <span aria-hidden className="relative mt-1.5 block h-1.5">
+                  {lo < 0 && <i className="absolute -bottom-1 -top-1 w-px bg-muted-foreground" style={{ left: `${zero}%` }} />}
+                  {v !== 0 && <i data-total-bar className={`absolute inset-y-0 rounded-[2px] ${v < 0 ? "bg-live" : p.you ? "bg-foreground" : "bg-muted-foreground"}`} style={{ left: `${left}%`, width: `${width}%` }} />}
+                </span>
               </span>
               <b className="type-num text-right text-[23px]">{num(p.total)}</b>
             </button>
           );
         })}
       </div>
-      <p className="mt-3 text-[14px] text-muted-foreground">
-        The overall adds the {count} {word}s&apos; points. Each {word} is its own game, with its own draft.
-      </p>
     </section>
   );
 }

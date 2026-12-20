@@ -3485,3 +3485,30 @@ Built and looked at as alex at mid-season (W5, W17, W17r and its two stages, W20
    draft +6"); the Market's rows in dollars; the claim sheet with four or fewer free (two cards, "Claim Mike"); waivers' Back and its
    clipped game chip; the grids' key (boxed cells, red dots); the sparklines' label; the stage page's track; then the after frames,
    the catalog, the grid and the story.
+
+## 2026-12-20 · Lane 3, part 5: the check's batch finished, one number each, the watch along's top, italic headlines
+
+Built and looked at as alex at mid-season behind `--pairwise`. The shape is l3-shape.md "A part 5" (A25 to A33). Decided in the session
+loop, the user's to overturn on lane 3's story:
+
+1. **One number for a castaway (A25):** a game scored by moments says its own table's points on every view, the waivers page and its
+   claim sheet and castaway sheet too (they read the season's stats, counted at the couch's first moments game's table: Jelly 7.5 on
+   Best Ball's waivers where its own table and My team said 6; W20's 7.5 was its own table, not the same one).
+2. **The overall's bar is the total (A26):** from a zero line, the stages in words ("Guillotine −4 · New draft +6"), no legend, hatch or
+   footnote. Chosen over a diverging bar (a stage's gain beside its loss still drew alex's 2 longer than Riley's 4.5).
+3. **A stage's page shows its rail, lit (A27)**, and a stage done says "−4 points · 4th".
+4. **A market in dollars (A28):** "$44 · down $9 in Ep 5" in words (the craft floor: no glyphs for icons; arrows read as decoration),
+   no points spark. **Who comes in with no claim is named** on the game page's waiver card in every game ("Kristin comes in").
+5. **The claim sheet distilled for four or fewer free (A29):** no slider or dropdowns, Taken folded to one line, backups only past two
+   free, "Claim Mike".
+6. **Waivers' frame (A30):** Back names the game; up to four chips wrap, more scroll faded with the chosen in view.
+7. **Keys (A31)** under the season grid's tiles and over My team's sparks ("Last 5 episodes").
+8. **One deadline, one tag (A32):** Tonight's strip tags a claim by its deadline's day ("TUE"), as Home does, two titles only while they
+   fit two lines.
+9. **Words (A33):** the race's chip the place and its line the distances; "a cut every 2 episodes"; "Vote-outs take 2" for "Bounties";
+   best ball's "didn't count" for "on your bench".
+10. **The watch along's top is layout A (the user, 2026-12-20, "I'd take all your recs"):** layout B (the swipe pager, `?wa=swipe`) and
+    its dev switch are taken out (watch-overview.tsx SwipeTrack, useSwipeTry, YoursRow's card form; game-types-shots.js's `swipe`).
+11. **Headlines are italic (the user, 2026-12-20):** "JORDAN WON", "UP TO 2ND", "YOUR SEASON", "NOBODY WENT HOME", "FINAL SCORES ARE
+    IN", "LAST TIME ON" and the champion plate's title, like every other broadcast cap (DESIGN.md Typography, Headline). A name on a
+    picture stays upright.

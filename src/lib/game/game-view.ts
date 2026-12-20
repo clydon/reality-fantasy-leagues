@@ -487,6 +487,9 @@ export interface GameView extends GameRefIn {
    * each castaway went for (`filled`: a place nobody's bids filled, at the lowest price) and what each seat spent. Null otherwise.
    */
   prices?: { budget: number; paid: Record<string, { price: number; filled: boolean }>; spent: Record<string, number> } | null;
+  /** A game ranked by worth (a stock market, part 3c): each castaway's price now and after the episode before, by id, so a row says
+   *  its money ("$38 · ▲$4 Ep 5") where a points game says points (lane 3 part 5). Null for any other game. */
+  market?: { through: number; price: Record<string, { now: number; was: number | null }> } | null;
   /** Lane 3 (docs/design-round/l3-shape.md §A): the draft as it was made, kept once it's done: the seats in draft order and each
    *  pick (the draft's log: its number, a price, a draw; a keeper first in its seat's column; `dropped`, the episode its drafter let
    *  it go). `logged` false: a draft from before the log, each seat's picks in no known order. Null for a game with no draft of its
@@ -688,6 +691,7 @@ export function gameView(game: GameRefIn, full: LeagueState, playerId: string | 
     handicap: StateLogic.HandicapLogic.view(view, seat ? me : null),
     bot: calls?.bot ?? null,
     prices: pricesOf(view),
+    market: marketOf(view),
     board: drafting ? null : boardOf(full),
     merge: [...view.episodes].sort((a, b) => a.number - b.number).find((e) => (e as { postMerge?: boolean }).postMerge && e.number <= through)?.number ?? null,
     bets: reads ? sideBetsOf(view, me, new Map(everyone.map((r) => [r.playerId, r.name])), through, now) : null,
@@ -908,6 +912,18 @@ function boardOf(state: LeagueState): DraftBoard | null {
     };
   const picks = order.flatMap((id) => StateLogic.originalDraftPicks(state, id).filter((c) => !kept.includes(c)).map((c) => ({ n: 0, playerId: id, castawayId: c.id, ...dropped(id, c.id) })));
   return picks.length ? { order, picks: [...keeps, ...picks], logged: false, dealt: get.order === "draw" } : null;
+}
+
+/** A market's prices (GameView.market): each castaway's at the latest results and the episode before; null unless ranked by worth. */
+function marketOf(view: LeagueState): GameView["market"] {
+  if (StateLogic.gameOf(view).rank.by !== "worth") return null;
+  const through = StateLogic.PriceLogic.latest(view);
+  if (!through) return null;
+  const now = StateLogic.PriceLogic.prices(view, through) as Map<string, number>;
+  const was = through > 1 ? (StateLogic.PriceLogic.prices(view, through - 1) as Map<string, number>) : null;
+  const price: Record<string, { now: number; was: number | null }> = {};
+  now.forEach((v, id) => (price[id] = { now: v, was: was?.get(id) ?? null }));
+  return { through, price };
 }
 
 /** An auction's prices (GameView.prices): from the draft's log, once its bids are settled; null for any other game. */

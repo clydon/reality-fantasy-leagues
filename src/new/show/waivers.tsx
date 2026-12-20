@@ -4,7 +4,7 @@ import { createContext, useCallback, useContext, useState, useSyncExternalStore,
 import { createPortal } from "react-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "next/navigation";
-import { ArrowLeftRight, ArrowRight, Calendar, Check, ChevronRight, CircleHelp, Info, Play, Plus, RefreshCw, Zap } from "lucide-react";
+import { ArrowLeftRight, ArrowRight, Calendar, Check, ChevronDown, ChevronRight, CircleHelp, Info, Play, Plus, RefreshCw, Zap } from "lucide-react";
 import { airTime, lockTime } from "../clock";
 import { claimPlays } from "./league-moments";
 import { useSeasonStats, useSeasonWaivers, waivers as write, type SeasonStats, type WaiverFace, type WaiverMove, type WaiverRunView, type WaiverWeek } from "../data";
@@ -358,7 +358,9 @@ function WaiversScreenBody({ seasonId }: { seasonId: string }) {
   const [game, setGame] = useState<string | null>(asked);
   const week = data.data ? pickGame(data.data.games, game) : null;
   const name = show.header?.show.name ?? "Show";
-  const back = { label: name.replace(/^The /, ""), onClick: () => nav.back(paths.show(seasonId), isTabOf(seasonId)) };
+  // Opened from a game (?game=), Back names that game, where it goes (lane 3 part 5: "ZT Survivor" over Best Ball's waivers).
+  const from = asked ? data.data?.games.find((g) => g.leagueId === asked) : null;
+  const back = { label: from ? from.name : name.replace(/^The /, ""), onClick: () => nav.back(paths.show(seasonId), isTabOf(seasonId)) };
 
   return (
     <>
@@ -387,7 +389,14 @@ function WaiversScreenBody({ seasonId }: { seasonId: string }) {
       ) : (
         <>
           {data.data.games.length > 1 && (
-            <div className="flex gap-2 overflow-x-auto px-4 pt-4 [scrollbar-width:none]" role="group" aria-label="Game">
+            // Up to four games wrap, every name whole (lane 3 part 5: "Best Ball Ba" cut at the edge); more scroll, faded at the edge
+            // so the rest reads as more, the chosen one scrolled into view.
+            <div
+              ref={(el) => el?.querySelector<HTMLElement>('[aria-pressed="true"]')?.scrollIntoView({ block: "nearest", inline: "nearest" })}
+              className={`flex gap-2 px-4 pt-4 ${data.data.games.length > 4 ? "overflow-x-auto [scrollbar-width:none] [mask-image:linear-gradient(to_right,#000_calc(100%-28px),transparent)]" : "flex-wrap"}`}
+              role="group"
+              aria-label="Game"
+            >
               {data.data.games.map((g) => (
                 <button
                   key={g.leagueId}
@@ -620,19 +629,23 @@ function FreePool({ week }: { week: WaiverWeek }) {
   );
 }
 
-/** Each person's points by episode, the season's stats read (the picker's), and how far they count. */
-function useEpisodePoints(seasonId: string, couchId: string | null) {
-  const stats = useSeasonStats(seasonId, couchId);
+/** Each person's points by episode and how far they count: a game scored by moments its own (the week's faces carry them: the
+ *  season's stats read the couch's first moments game's table, lane 3 part 5), else the season's stats read (the picker's). */
+function useEpisodePoints(seasonId: string, couchId: string | null, week: WaiverWeek) {
+  const own = week.weeksThrough != null;
+  const stats = useSeasonStats(seasonId, couchId, null, !own);
   const d = stats.data;
   const by = new Map((d?.cast ?? []).map((c) => [c.name, c]));
-  const through = d?.through ?? 0;
+  const faces = new Map([...week.team, ...week.free, ...week.taken].map((f) => [f.name, f]));
+  const through = own ? week.weeksThrough! : (d?.through ?? 0);
   /** Their last eight episodes' points (null once they were out). */
   const weeks = (name: string): (number | null)[] => {
+    if (own) return faces.get(name)?.weeks ?? [];
     const c = by.get(name);
     if (!c || !through) return [];
     return c.perEp.slice(Math.max(0, through - 8), through);
   };
-  return { through, weeks, points: (f: WaiverFace) => by.get(f.name)?.points ?? f.points };
+  return { through, weeks, points: (f: WaiverFace) => (own ? f.points : (by.get(f.name)?.points ?? f.points)) };
 }
 
 /** One person's points by episode as bars, on the scale every row on the page shares, in one column at the same place on every
@@ -721,7 +734,7 @@ function MovePlate({ due, tag, title, line, onTap, done }: { due: boolean; tag: 
 }
 
 /** Their sheet (step 5's person sheet, an athlete's on a sport), with the week's action at its foot. */
-function WaiverFaceSheet({ seasonId, show, face, onClose, foot }: { seasonId: string; show: ShowData; face: WaiverFace | null; onClose: () => void; foot: ReactNode }) {
+function WaiverFaceSheet({ seasonId, show, leagueId, face, onClose, foot }: { seasonId: string; show: ShowData; leagueId: string; face: WaiverFace | null; onClose: () => void; foot: ReactNode }) {
   const role = useContext(CastRoles);
   const [last, setLast] = useState(face);
   if (face && face !== last) setLast(face);
@@ -737,7 +750,7 @@ function WaiverFaceSheet({ seasonId, show, face, onClose, foot }: { seasonId: st
             {sport ? (
               <AthleteSheetBody seasonId={seasonId} show={show} p={{ name: f.name, role: role(f.name), photoUrl: f.photo, team: f.group?.name ?? "", line: null }} go={drill} />
             ) : (
-              <CastSheetBody seasonId={seasonId} show={show} name={f.name} go={drill} />
+              <CastSheetBody seasonId={seasonId} show={show} name={f.name} go={drill} leagueId={leagueId} />
             )}
           </div>
         )}
@@ -834,7 +847,7 @@ function OpenWeek({ seasonId, show, week }: { seasonId: string; show: ShowData; 
   const [picking, setPicking] = useState<string | null>(null);
   const [looking, setLooking] = useState<WaiverFace | null>(null);
   const now = useNow(false);
-  const pts = useEpisodePoints(seasonId, show.couch?.id ?? null);
+  const pts = useEpisodePoints(seasonId, show.couch?.id ?? null, week);
   const spots = new Map(week.spots.map((s) => [s.dropId, s.addIds]));
   const byId = new Map([...week.team, ...week.free].map((f) => [f.id, f]));
   const picked = (id: string) => (spots.get(id)?.length ?? 0) > 0;
@@ -962,6 +975,7 @@ function OpenWeek({ seasonId, show, week }: { seasonId: string; show: ShowData; 
       <WaiverFaceSheet
         seasonId={seasonId}
         show={show}
+        leagueId={week.leagueId}
         face={looking}
         onClose={() => setLooking(null)}
         foot={(() => {
@@ -1163,6 +1177,7 @@ function PickSheet({
   const [stat, setStat] = useState("points");
   const [group, setGroup] = useState("all");
   const [busy, setBusy] = useState(false);
+  const [showTaken, setShowTaken] = useState(false);
   // A row opens their sheet with the pick at its foot (the drill pass, 2026-11-17: look before claiming, the draft's way).
   const [looking, setLooking] = useState<WaiverFace | null>(null);
   const full = useSeasonStats(seasonId, couchId);
@@ -1171,9 +1186,12 @@ function PickSheet({
   const out = drop.out != null;
   const d = (range && ranged.data) || full.data;
   const byName = new Map((d?.cast ?? []).map((c) => [c.name, c]));
+  // A game scored by moments: its own points, as the page and My team count them (lane 3 part 5: the season's stats read another
+  // game's table).
+  const ownPts = week.weeksThrough != null;
   const value = (f: WaiverFace) => {
     const c = byName.get(f.name);
-    return stat === "points" ? (c?.points ?? f.points) : (c?.counts[stat] ?? 0);
+    return stat === "points" ? (ownPts ? f.points : (c?.points ?? f.points)) : (c?.counts[stat] ?? 0);
   };
   const unit = stat === "points" ? "points" : (d?.stats.find((s) => s.key === stat)?.unit ?? "");
   const pool = week.free.filter((f) => !taken.includes(f.id));
@@ -1181,7 +1199,10 @@ function PickSheet({
   const rows = pool.filter((f) => group === "all" || f.group?.name === group).sort((a, b) => value(b) - value(a) || b.points - a.points);
   const max = Math.max(1, ...rows.map(value));
   const through = full.data?.through ?? 0;
+  // Four or fewer free: nothing to rank or filter, so no episodes, Ranked by or Show (lane 3 part 5, Impeccable distill).
+  const few = pool.length <= 4;
   const weeksOf = (f: WaiverFace) => {
+    if (ownPts) return f.weeks ?? [];
     const c = byName.get(f.name);
     return c ? c.perEp.slice(-8) : [];
   };
@@ -1226,7 +1247,7 @@ function PickSheet({
       subtitle={`${out ? `Replaces ${nm(drop.name)}` : `Optional add/drop · ${nm(drop.name)} goes back to free agents`}${due ? ` · due ${due}` : ""}`}
     >
       <div data-wv-picker>
-        {through > 1 && (
+        {through > 1 && !few && (
           <EpisodeSlider
             key={`${through}:${range ?? "all"}`}
             max={through}
@@ -1234,11 +1255,13 @@ function PickSheet({
             onChange={(r) => setRange(r[0] === 1 && r[1] === through ? null : r)}
           />
         )}
+        {!few && (
         <div className="mb-2.5 grid grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] gap-2">
           {/* Each stat as the stats table names it (docs/PLAN-player-stats.md R3: one stat, one name): its short name and its part. */}
           <Select label="Ranked by" value={stat} options={(d?.stats ?? [{ key: "points", name: "Points", unit: "" }]).map((s) => [s.key, statName(d, s.key, s.name)])} onChange={setStat} main />
           <Select label="Show" value={group} options={[["all", "Everyone free"], ...groups.map((g) => [g, g] as [string, string])]} onChange={setGroup} />
         </div>
+        )}
         {rows.length ? (
           <ul className="flex flex-col">
             {rows.map((f, i) => {
@@ -1303,16 +1326,24 @@ function PickSheet({
         {/* An exclusive game's taken castaways at the list's foot, greyed with whose (one team each: lane 2, the user's third question). */}
         {!week.shared && week.taken.length > 0 && (
           <div data-wv-sheet-taken className="mt-3">
-            <p className="type-label mb-2 text-muted-foreground">Taken · one team each</p>
-            <ul className="flex flex-wrap gap-x-1.5 gap-y-3">
-              {week.taken.slice(0, 8).map((f) => (
-                <PoolTile key={f.id} f={f} week={week} taken />
-              ))}
-            </ul>
-            {week.taken.length > 8 && <p className="mt-2 text-[13px] text-muted-foreground">+{week.taken.length - 8} more taken</p>}
+            {/* Folded to one line (lane 3 part 5: nine greyed faces outweighed the two you can have); a tap shows whose. */}
+            <button type="button" data-wv-taken-toggle aria-expanded={showTaken} onClick={() => setShowTaken(!showTaken)} className="nd-press flex min-h-11 w-full items-center gap-2 text-left text-[14px] text-muted-foreground">
+              <span className="flex-1">
+                <b className="font-semibold text-foreground">{week.taken.length} taken</b> · one team each
+              </span>
+              <ChevronDown className={`size-4 flex-none transition-transform ${showTaken ? "rotate-180" : ""}`} aria-hidden />
+            </button>
+            {showTaken && (
+              <ul className="mt-2 flex flex-wrap gap-x-1.5 gap-y-3">
+                {week.taken.map((f) => (
+                  <PoolTile key={f.id} f={f} week={week} taken />
+                ))}
+              </ul>
+            )}
           </div>
         )}
-        {!week.shared && (
+        {/* Backups only when there's a choice past your pick (two free: the other is who you'd get anyway). */}
+        {!week.shared && pool.length > 2 && (
           <button
             type="button"
             data-wv-own
@@ -1339,7 +1370,7 @@ function PickSheet({
               ? "Choose someone"
               : own && list.length > 1
                 ? `Save ${nm(pool.find((f) => f.id === list[0])?.name ?? "")} + ${list.length - 1} backup${list.length > 2 ? "s" : ""}`
-                : `${nm(pool.find((f) => f.id === list[0])?.name ?? "")} comes in`}
+                : `Claim ${nm(pool.find((f) => f.id === list[0])?.name ?? "")}`}
         </Btn>
         {current.length > 0 && (
           <Btn data-wv-clear wide className="mt-2" disabled={busy} onClick={() => save([])}>
@@ -1351,6 +1382,7 @@ function PickSheet({
     <WaiverFaceSheet
       seasonId={seasonId}
       show={show}
+      leagueId={week.leagueId}
       face={looking}
       onClose={() => setLooking(null)}
       foot={

@@ -737,6 +737,24 @@ export function SeasonGrid({ g, m, words, due, drill, tiles = false, onPerson, h
             {nightKey(g)}
           </span>
         )}
+        {/* The tiles' marks said once, under them, only those the grid shows (lane 3 part 5: a boxed square and a red dot went
+            unexplained in the cold read). */}
+        {tiles && (lone.size > 0 || rows.some((s) => p.rows[s.playerId]?.some((x) => x.left?.length))) && (
+          <span data-grid-key className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1">
+            {lone.size > 0 && (
+              <span className="inline-flex items-center gap-1.5">
+                <i aria-hidden className="inline-block size-3.5 rounded-[2px] bg-foreground/15 shadow-[inset_0_0_0_1.5px_var(--foreground)]" />
+                Top that {words.episode.toLowerCase()}
+              </span>
+            )}
+            {rows.some((s) => p.rows[s.playerId]?.some((x) => x.left?.length)) && (
+              <span className="inline-flex items-center gap-1.5">
+                <i aria-hidden className="inline-block size-1.5 rounded-full bg-live" />
+                One of theirs went home
+              </span>
+            )}
+          </span>
+        )}
         {rows.some((s) => p.rows[s.playerId]?.some((x) => x.late)) && (
           <span data-late-key className="mt-1 flex items-center gap-1.5">
             <Clock className="size-3 flex-none" aria-hidden />

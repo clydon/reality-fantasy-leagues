@@ -102,7 +102,7 @@ import { ShowArt } from "../ui/show-bar";
 import { toast } from "../ui/toast";
 import { useWakeLock } from "../ui/keep-awake";
 import { LiveStack } from "./live-cards";
-import { GameChips, lensOf, MomentCard, SwipeTrack, useChipChanges, useLens, useSwipeTry, YoursPanel, YoursRow, type YourCall } from "./watch-overview";
+import { GameChips, lensOf, MomentCard, useChipChanges, useLens, YoursPanel, YoursRow, type YourCall } from "./watch-overview";
 import { CastRail } from "./live-cast-card";
 import { callLine, FoldMark, gameMark } from "../ui/fold";
 import { carriedOn, carryingOn, endWatching, writeWatching } from "./watch-return";
@@ -1683,7 +1683,6 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
   const lensIds = [...gamesShown.map((g) => g.leagueId), ...(yourCalls.length ? ["calls"] : [])];
   const chosen = lensOf(lensKept, lensIds);
   const chosenGame = gamesShown.find((g) => g.leagueId === chosen) ?? null;
-  const swipeTry = useSwipeTry();
   const stopText = sp.stop === "compact" ? "Chat largest" : sp.stop === "reference" ? "Overview" : "Overview open";
 
   return (
@@ -1813,29 +1812,7 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
                 rowRef={rowRef}
                 chips={<GameChips games={gamesShown} calls={yourCalls.length ? { right: callsDecided.filter((c) => c.decision!.answer === c.yours).length, decided: callsDecided.length } : null} chosen={chosen} onChoose={setLens} fresh={chipChanges.fresh} waiting={!!waiting} />}
                 row={
-                  sp.stop === "compact" ? null : swipeTry && lensIds.length > 1 ? (
-                    <SwipeTrack
-                      ids={lensIds}
-                      chosen={chosen}
-                      onChoose={setLens}
-                      card={(id) => {
-                        const g = gamesShown.find((x) => x.leagueId === id) ?? null;
-                        return (
-                          <YoursRow
-                            card
-                            cap={3}
-                            game={id === "calls" ? null : g}
-                            calls={id === "calls" ? yourCalls : null}
-                            sc={sc}
-                            n={n}
-                            onFace={(name) => drill.open({ kind: "cast", name })}
-                            onDoor={() => (id === "calls" ? lookInto("stack", null) : g ? lookInto("stack", `g:${g.leagueId}`) : undefined)}
-                            onAnswer={showCallCard}
-                          />
-                        );
-                      }}
-                    />
-                  ) : (
+                  sp.stop === "compact" ? null : (
                     <YoursRow
                       game={chosen === "calls" ? null : chosenGame}
                       calls={chosen === "calls" ? yourCalls : null}

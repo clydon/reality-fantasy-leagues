@@ -164,3 +164,30 @@ Built in part 4 (decisions.md "Lane 3, part 4"; A19 to A24, the user's to overtu
   chooser drawn whatever the strip leads with); when it has none (after the merge), the row says so: "No tribe · No tribes to pick now
   · it scores nothing", the slot named in the show's word ("Tribe slot"). The castaway's sheet lists every episode they played, a quiet
   one "Nothing scored" (BACKLOG 578.5).
+
+## A part 5 (2026-12-20): the check's batch finished, one number each
+
+Each through Impeccable (distill and clarify for the claim sheet and the words, polish for the rails and grids), phone first at 390:
+- **A castaway's points, one number (A25):** a game scored by moments says its own table's points everywhere it shows a castaway. The
+  waivers page read the season's stats, which count by the couch's first moments game's table (W1's: Jelly 7.5 where W5's own table
+  says 6). Its faces now carry the game's points by episode (waiver-view.ts `weeks`, `weeksThrough`), the claim sheet ranks by them,
+  and the castaway's sheet opened there reads through that game (CastSheetBody `leagueId`).
+- **The overall's bars are the totals (A26):** each person's bar is their total from a zero line, the stages said in words
+  ("Guillotine −4 · New draft +6"); no legend, no hatched loss, no footnote. A stage's loss drawn as length beside the bar made alex's
+  2 as long as Riley's 4.5.
+- **A stage's rail on its own page (A27):** StageRail, the game header's, under "A stage of Cut & Redraft · 4th overall" with this
+  stage lit; a stage done says its number with its unit ("−4 points · 4th").
+- **A market in dollars (A28):** a lineup row in a game ranked by worth says its price and its move ("$44 · down $9 in Ep 5", in
+  words, not arrows), no points spark (GameView.market). The waiver card names who comes in with no claim ("No claim by then? Kristin
+  comes in."), as the waivers page does, in every game.
+- **The claim sheet with four or fewer free (A29):** no episodes slider, no Ranked by or Show (nothing to rank or filter); Taken folded
+  to "9 taken · one team each" (a tap shows whose); backups only when more than two are free; the button "Claim Mike".
+- **Waivers' frame (A30):** Back names the game it came from ("‹ Best Ball Bash"); up to four games' chips wrap, every name whole;
+  more scroll with a fade at the edge and the chosen one in view.
+- **Keys (A31):** under the season grid's tiles, only the marks it shows ("Top that episode" boxed, "One of theirs went home" a red
+  dot); My team's sparks named once in the Starting label's row ("Last 5 episodes").
+- **One deadline, one tag (A32):** Tonight's strip tags a move for an episode already out by its deadline's day ("TUE", as Home's
+  plate does), and holds two titles only while they fit two lines ("Best Ball Bash: replace Carter · 4 more").
+- **Words (A33):** the race's chip is the place and its line the distances ("29 points to the finish · Jordan needs 28": the Games row
+  said "29 to go" over "29 points to the finish"); "a cut every 2 episodes"; a bounty's tag says what it does ("Vote-outs take 2");
+  best ball's Scores says a castaway who didn't make the best 2 "didn't count", never "on your bench".

@@ -1129,12 +1129,14 @@ export function CastSheet({ d, c, show, seasonId, lens, go, onFlag, from = null,
 }
 
 /** The sheet's body by name, its stats read here (the draft room's and waivers' sheets, whose foot carries Draft or Swap). */
-export function CastSheetBody({ seasonId, show, name, go }: { seasonId: string; show: ShowData; name: string; go: Go }) {
+export function CastSheetBody({ seasonId, show, name, go, leagueId = null }: { seasonId: string; show: ShowData; name: string; go: Go; leagueId?: string | null }) {
   const d = useSeasonStats(seasonId, show.couch?.id ?? null).data;
   const c = d?.cast.find((x) => same(x.name, name));
+  // Opened from a game (its waivers): read through that game's scoring, as its own page's sheet does (lane 3 part 5).
+  const lens = leagueId ? (lensGamesFor(show, name).find((g) => g.leagueId === leagueId) ?? null) : null;
   if (!d) return <div aria-busy className="mt-3 h-40 animate-pulse rounded-[3px] bg-background" />;
   if (!c) return <p className="mt-3 text-[14px] text-muted-foreground">Nothing recorded for them yet.</p>;
-  return <CastSheet d={d} c={c} show={show} seasonId={seasonId} lens={null} go={go} />;
+  return <CastSheet d={d} c={c} show={show} seasonId={seasonId} lens={lens} go={go} from={leagueId} />;
 }
 
 // ---------- an athlete ----------

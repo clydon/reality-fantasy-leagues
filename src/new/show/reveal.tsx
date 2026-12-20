@@ -755,13 +755,13 @@ function Opener({ r, name, season, replay }: { r: SeasonReveal; name: string; se
         {r.out.some((o) => o.place === 1) ? "The finale" : `Episode ${r.episode}`}
       </span>
       {r.again && r.stage === "final" && !replay ? (
-        <h2 className="type-caption text-[56px] leading-[.92]">
+        <h2 className="type-caption text-[56px] italic leading-[.92]">
           Final scores
           <br />
           are in
         </h2>
       ) : (
-        <h2 className="type-caption leading-[.92]">
+        <h2 className="type-caption italic leading-[.92]">
           <span className="mb-1.5 block text-[30px] leading-none text-white/85">Last time on</span>
           <span className="block text-[60px] [overflow-wrap:anywhere]">{name}</span>
         </h2>
@@ -965,7 +965,7 @@ function VoteCards({ r }: { r: SeasonReveal }) {
     return (
       <div>
         <Kicker>Episode {r.episode}</Kicker>
-        <h2 className="type-caption text-[48px] leading-[.95]">Nobody went home</h2>
+        <h2 className="type-caption text-[48px] italic leading-[.95]">Nobody went home</h2>
       </div>
     );
   }

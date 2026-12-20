@@ -41,7 +41,7 @@ import { oneGame } from "./this-week";
 import { RulePics, rulePicsOf, WhoIsIn } from "./first-look";
 import { BeforeLine, EndCard, FinaleCard, WhoIsInTab } from "./life-cards";
 import { glanceLife } from "@/lib/game/modules";
-import { CardStrip, OutlastNight, OutlastStandings, outlastOf, BountyPanel, PairSlotPanel, SlotRows, TwistLater, RoleLine, episodeTimes, OneEpLine, BotSeason, botTally, StagedStandings, StageLine, BlindDraftTab, DraftBoardTab, DraftLine, draftOn, DraftRoomLink, SnakeDraftTab, championsOf, ClaimSheet, FinalePanel, FinalLine, FinalTab, finaleAhead, finaleNext, KeptBoard, RunSheet, useFinalePicks, WaiverBlock, X2, SoloSeason, YourSeasonPicks } from "./league-moments";
+import { CardStrip, OutlastNight, OutlastStandings, outlastOf, BountyPanel, PairSlotPanel, SlotRows, TwistLater, RoleLine, episodeTimes, OneEpLine, BotSeason, botTally, StagedStandings, StageLine, StageRail, stagesOf, BlindDraftTab, DraftBoardTab, DraftLine, draftOn, DraftRoomLink, SnakeDraftTab, championsOf, ClaimSheet, FinalePanel, FinalLine, FinalTab, finaleAhead, finaleNext, KeptBoard, RunSheet, useFinalePicks, WaiverBlock, X2, SoloSeason, YourSeasonPicks } from "./league-moments";
 
 // The game page as a fantasy league page, yours first (docs/design-round/game-page-league.md; show-games-build.md, slice 1; the mock's
 // leaguePage2, mineTab, castawaysTab2): the shape Sleeper, ESPN, Yahoo and FPL share. A header with the game's name and its kind in two
@@ -280,6 +280,14 @@ function LeagueHeader(p: LeagueProps & { gl: GlanceM; final: boolean; drafting: 
   );
 }
 
+/** A castaway's price in a market, its move since the episode before: "$38 · up $4 in Ep 5", "$38 · no change in Ep 5", in words, not arrows (lane 3 part 5: a
+ *  game counted in dollars said "6 points · +0 Ep 5" on My team). */
+function marketWords(p: { now: number; was: number | null }, ep: string): string {
+  if (p.was == null) return `$${p.now}`;
+  const d = p.now - p.was;
+  return `$${p.now} · ${d > 0 ? `up $${d}` : d < 0 ? `down $${-d}` : "no change"} in ${ep}`;
+}
+
 /** A stage's own page: the game it's part of and your place overall, a tap back to it (lane 3 part 4's check: a stage's page led with
  *  "1st · 5.5 points ahead of Riley" where the game that decides the winner had you 4th). */
 function OverallLink({ show, g }: { show: ShowData; g: GameView }) {
@@ -287,13 +295,17 @@ function OverallLink({ show, g }: { show: ShowData; g: GameView }) {
   if (!parent) return null;
   const you = glanceOf(parent, { next: show.upNext?.number ?? null, watcher: false }).you;
   return (
-    <NavLink href={paths.gamePage(show.header?.seasonId ?? "", parent.leagueId)} data-stage-overall={parent.leagueId} className="nd-press relative mx-4 mt-1 flex min-h-11 items-center gap-1 text-[14px] text-muted-foreground">
-      <span className="min-w-0 truncate">
-        A stage of <b className="font-semibold text-foreground">{parent.name}</b>
-        {you ? ` · ${ord(you.place)} overall` : ""}
-      </span>
-      <ChevronRight className="size-4 flex-none" aria-hidden />
-    </NavLink>
+    <>
+      <NavLink href={paths.gamePage(show.header?.seasonId ?? "", parent.leagueId)} data-stage-overall={parent.leagueId} className="nd-press relative mx-4 mt-1 flex min-h-11 items-center gap-1 text-[14px] text-muted-foreground">
+        <span className="min-w-0 truncate">
+          A stage of <b className="font-semibold text-foreground">{parent.name}</b>
+          {you ? ` · ${ord(you.place)} overall` : ""}
+        </span>
+        <ChevronRight className="size-4 flex-none" aria-hidden />
+      </NavLink>
+      {/* The game's stages, this one lit (lane 3 part 5: a stage's page had no sense of where it sits in the game). */}
+      <StageRail show={show} stages={stagesOf(show, parent)} lit={g.leagueId} className="relative mx-4 mb-1" />
+    </>
   );
 }
 
@@ -923,10 +935,10 @@ function LineupEntry(p: LeagueProps) {
           {/* Two lines at most, never an ellipsis over the episode's split (the captain's "Captain · 7.5 points · +2 Ep 5" at 390). */}
           <small className="line-clamp-2 block text-[13.5px] text-muted-foreground">
             {wg.twists?.captain?.castawayId === c.id && !c.left && <span className="font-semibold text-foreground">Captain · </span>}
-            {c.left ? `Went home ${epName(show.words, c.out ?? wg.through, "short")}` : !scored ? `Plays ${epName(show.words, L.episode, "short")}` : <SplitLine total={c.points ?? 0} weeks={scoringWeeks(cw, c.id)} words={show.words} />}
+            {c.left ? `Went home ${epName(show.words, c.out ?? wg.through, "short")}` : wg.market?.price[c.id] ? marketWords(wg.market.price[c.id], epName(show.words, wg.market.through, "short")) : !scored ? `Plays ${epName(show.words, L.episode, "short")}` : <SplitLine total={c.points ?? 0} weeks={scoringWeeks(cw, c.id)} words={show.words} />}
           </small>
         </span>
-        {c.left ? <span /> : <ScoreSpark weeks={(scoringWeeks(cw, c.id) ?? []).slice(-5)} label={sparkLabel(scoringWeeks(cw, c.id) ?? [], show.words)} />}
+        {c.left || wg.market ? <span /> : <ScoreSpark weeks={(scoringWeeks(cw, c.id) ?? []).slice(-5)} label={sparkLabel(scoringWeeks(cw, c.id) ?? [], show.words)} />}
         {btn && editable ? (
           <button type="button" data-lineup-act={btn} disabled={busy} aria-label={inPlace ? said1(c.id, btn) : undefined} aria-pressed={inPlace ? lift === c.id : undefined} onClick={() => act(c.id)} className="nd-press grid h-11 w-[76px] place-items-center rounded-[2px] focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-foreground">
             <span className={`grid h-8 w-full place-items-center rounded-[2px] text-[14px] font-bold ${lift && btn !== "Cancel" ? "outline-[1.5px] -outline-offset-[1.5px] outline-foreground" : "outline-1 -outline-offset-1 outline-edge"}`}>{btn}</span>
@@ -983,9 +995,17 @@ function LineupEntry(p: LeagueProps) {
           {chooser} scored most in {epName(show.words, tw.next!.episode - 1, "short")} and chooses for everyone{tw.next!.closesAt ? ` · no choice by ${lockTime(Date.parse(tw.next!.closesAt))}, no twist` : ""}
         </p>
       )}
-      <p className="mb-1.5 mt-1.5 type-label text-muted-foreground">
-        Starting{starters.length < L.slots ? ` · ${starters.length} of ${L.slots}` : ""}
-        {L.carried && editable ? " · your last lineup carries over" : ""}
+      <p className="mb-1.5 mt-1.5 flex items-baseline gap-2 type-label text-muted-foreground">
+        <span className="min-w-0 flex-1">
+          Starting{starters.length < L.slots ? ` · ${starters.length} of ${L.slots}` : ""}
+          {L.carried && editable ? " · your last lineup carries over" : ""}
+        </span>
+        {/* The sparks' column named once (lane 3 part 5: the cold read couldn't say what the little bars were). */}
+        {scored && !wg.market && starters.some((c) => !c.left) && (
+          <span data-spark-head className="flex-none normal-case tracking-normal text-[12px] font-semibold">
+            {((n) => (n === 1 ? `Last ${show.words.episode.toLowerCase()}` : `Last ${n} ${show.words.episode.toLowerCase()}s`))(Math.min(5, (scoringWeeks(cw, starters[0].id) ?? []).length) || 5)}
+          </span>
+        )}
       </p>
       {/* (No sentence on who scores: the header's line says "Start 3 each episode", piece 6's critique.) */}
       {inPlace && (
@@ -1497,7 +1517,7 @@ function BoxBody({ wg, gl, drill, ep, show, compact = false }: PlaysProps) {
                     </p>
                   ))}
                   {/* "Ori +2 on your bench": the cold read asked whether "Bench · Ori +2" counted. */}
-                  {r.bench.some((b) => b.pts !== 0) && <p className="my-0.5">{benchWords(r.bench, (id) => firstName(castOf(id)?.name))} on your bench</p>}
+                  {r.bench.some((b) => b.pts !== 0) && <p className="my-0.5">{benchWords(r.bench, (id) => firstName(castOf(id)?.name))} {wg.page.facts.best != null ? "didn't count" : "on your bench"}</p>}
                 </div>
               )}
             </div>

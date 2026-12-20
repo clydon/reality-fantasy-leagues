@@ -127,7 +127,9 @@ test("head to head in names: a bye, the playoffs, out of them, and the last game
   assert.equal(M.roundName(3, 3), "Final");
   assert.equal(M.roundName(1, 3), "Quarterfinal");
   assert.equal(M.leadWords({ lead: "co-op", seats: [], coop: { lives: 2 } }).line, "The couch has 2 lives left");
-  assert.equal(M.leadWords({ lead: "race", seats: seats([["Alex", 3, 42, true]]), raceTo: 50 }).line, "3rd · 8 points to the finish");
+  // Lane 3 part 5: the chip the place, the line the distances (the Games row said "8 to go" over "8 points to the finish").
+  assert.equal(M.leadWords({ lead: "race", seats: seats([["Alex", 3, 42, true]]), raceTo: 50 }).line, "8 points to the finish");
+  assert.equal(M.leadWords({ lead: "race", seats: seats([["Alex", 3, 42, true]]), raceTo: 50 }).chip, "3rd");
 });
 
 test("the lifecycle's words, and nothing spoils before your reveal", () => {

@@ -98,7 +98,7 @@ export function kindOf(page: Pick<GamePage, "main" | "rank" | "get" | "facts">):
   const r = page.rank;
   const win = f.cut
     ? f.cut.every
-      ? `a cut every ${f.cut.every}`
+      ? `a cut every ${f.cut.every} ${f.cut.every === 1 ? "episode" : "episodes"}`
       : "a cut"
     : f.raceTo
       ? `first to ${num(f.raceTo)}`

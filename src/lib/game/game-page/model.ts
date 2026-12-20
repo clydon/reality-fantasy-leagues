@@ -499,7 +499,8 @@ export function chipsOf(page: GamePage, line: string, twists?: GameView["twists"
   const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
   add(has(page, "event", "times") && !twists?.times, t ? `×${t.times} ${t.finale ? "the finale" : t.episode ? `${(words ?? "Episode").slice(0, 2)} ${t.episode}` : t.phase ? `from ${cap(t.phase)}` : "some episodes"}` : "Points multiply");
   add(!!twists?.times, `×${twists?.times?.times} ${(words ?? "Episode").slice(0, 2)} ${twists?.times?.episode}`);
-  add(has(page, "badge", "bounty"), "Bounties");
+  // What a bounty does, not its name (lane 3 part 5: "Bounties" went unexplained in the cold read).
+  add(has(page, "badge", "bounty"), f.bounty?.points ? `Vote-outs take ${Math.round(f.bounty.points * 10) / 10}` : "Bounties");
   add(has(page, "badge", "role"), "Secret roles");
   add(has(page, "event", "cut"), "The cut");
   add(has(page, "event", "twist"), "Top scorer picks a twist");

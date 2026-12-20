@@ -5,7 +5,6 @@
 //   open-W1   Tonight's Lineup League card opened (the expander)  page-W1.. each witness's game page (W1 lineup, W2 pool, W3 Outlast)
 //   board     Tonight's game cards closed, scrolled to (a watcher's: the couch's games)
 //   wa        the watch along's overview                          door-W1.. its door for each witness (the game's card)
-//   swipe     the overview's swipe try (?wa=swipe), one card a game, the next peeking
 //   waivers-W1.. the witness's waivers page (first view and -whole)
 //   claim-W1.. the waivers page's first claim sheet opened (its swap or slot: who's free, holders' faces, the taken greyed at its foot)
 //   chip-W1.. the overview with that witness's chip opened (its row: the fact, your people), before its door
@@ -37,7 +36,7 @@ const WHO = arg("who", "alex,casey,sam").split(",");
 const W = Number(arg("width", "390"));
 const H = 844;
 const OUT = arg("out", path.join(".ui-atlas", "stories", "game-types"));
-const ALL = ["home", "games", "bell", "tonight", "board", "open-W1", "page-W1", "page-W2", "page-W3", "wa", "door-W1", "door-W2", "door-W3", "swipe", "reveal"];
+const ALL = ["home", "games", "bell", "tonight", "board", "open-W1", "page-W1", "page-W2", "page-W3", "wa", "door-W1", "door-W2", "door-W3", "reveal"];
 const VIEWS = arg("views", ALL.join(",")).split(",");
 const NAMES = { W1: "Lineup League", W2: "Pool Party", W3: "Couch Cup", W4: "Rivals", W5: "Best Ball Bash", W14: "Race to 50", W14b: "Secret Roles", W15: "Weeks Won", W17: "Guillotine", W18: "The Market", W20: "Tribe Lineup", W17r: "Cut & Redraft", W17r1: "Cut & Redraft · Guillotine", W17r2: "Cut & Redraft · New draft" };
 /** Every witness a world can hold (a view of one the world hasn't made says "none"). */
@@ -216,7 +215,6 @@ const STEPS = {
     ])
   ),
   wa: { go: (p) => watchIn(p) },
-  swipe: { go: (p) => watchIn(p, "&wa=swipe") },
   // A witness's waivers page (lane 2's three questions: open until when, who to replace, who's free or taken), first view and whole.
   ...Object.fromEntries(
     WS.map((w) => [

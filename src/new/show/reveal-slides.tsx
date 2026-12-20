@@ -71,7 +71,7 @@ export function GameSlide({ s, n }: { s: RevealSlide; n: number }) {
   return (
     <div data-reveal-slide={s.leagueId}>
       <Kicker id={s.leagueId} name={name} tail={`Episode ${n}`} />
-      <b data-reveal-change className={`type-caption block text-[40px] leading-[0.95] [text-wrap:balance] ${lost ? "text-live" : ""}`}>
+      <b data-reveal-change className={`type-caption block text-[40px] italic leading-[0.95] [text-wrap:balance] ${lost ? "text-live" : ""}`}>
         {big}
       </b>
       {fact && <p className="mt-2 text-[17px] leading-snug text-muted-foreground">{fact}</p>}
@@ -232,7 +232,7 @@ export function WinnerSlide({ p, inCard = false, before = null }: { p: Podium; /
   return (
     <div data-reveal-winner={inCard ? undefined : p.leagueId} data-end-podium={inCard ? p.leagueId : undefined}>
       {!inCard && <Kicker id={p.leagueId} name={p.name} tail="Final" />}
-      <b className={`type-caption block leading-[0.95] [text-wrap:balance] ${size} ${p.you?.place === 1 ? "text-good" : ""}`}>{title}</b>
+      <b className={`type-caption block italic leading-[0.95] [text-wrap:balance] ${size} ${p.you?.place === 1 ? "text-good" : ""}`}>{title}</b>
       {line && <p className={`mt-2 text-muted-foreground ${inCard ? "text-[15px] leading-snug" : "text-[17px]"}`}>{line}</p>}
       <div aria-hidden className={`${inCard ? "mt-5" : "mt-8"} flex items-end justify-center gap-4`}>
         {steps.map(({ k, rise, lift }) => (
@@ -263,7 +263,7 @@ export function YourSeasonSlide({ podiums, season }: { podiums: Podium[]; season
   return (
     <div data-reveal-season>
       <span className="type-kicker mb-3 block text-muted-foreground">{season}</span>
-      <b className="type-caption block text-[40px] leading-[0.95] [text-wrap:balance]">Your season</b>
+      <b className="type-caption block text-[40px] italic leading-[0.95] [text-wrap:balance]">Your season</b>
       {raced?.race && (
         <div data-reveal-race className="mt-4 motion-reduce:![animation:none]" style={{ animation: `out-wipe ${Math.min(2400, 160 * steps)}ms steps(${Math.max(1, steps)}, jump-end) 350ms both` }}>
           <RaceChart
