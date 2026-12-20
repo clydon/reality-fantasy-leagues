@@ -978,6 +978,32 @@ html[data-nav="right"] .nd-dock {
   }
 }
 
+/* A reveal's wait (reveal-ask.tsx, the user 2026-12-19: "there should be animation"; docs/design-round/l1-release-shape.md, part 2): a
+   band of the button's own text colour sweeps across it, a pass every 1.1 s on the house ease-out, for as long as the write takes. Its
+   word ("Revealing…") says it alone under reduced motion. */
+@keyframes nd-sweep {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(260%);
+  }
+}
+.nd-sweep {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 40%;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, currentColor 16%, transparent), transparent);
+  animation: nd-sweep 1.1s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .nd-sweep {
+    animation: none;
+    opacity: 0;
+  }
+}
+
 /* A castaway's sheet (show/cast-sheet.tsx): a tap on a chart's column scrolls to that episode in their story, which takes the
    raised fill for a moment, then lets it go (opacity only). Reduced motion: the scroll alone (the class is never set). */
 @keyframes nd-lit {

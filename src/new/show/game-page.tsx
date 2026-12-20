@@ -325,6 +325,8 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
   const paced = !!wg.catchUp && wg.catchUp.latest >= wg.catchUp.week && wg.revealFirst === null;
   const revealEp = wg.revealFirst ?? (paced ? wg.catchUp!.week : (show.episodes?.reveal?.episode ?? null));
   const [revealing, setRevealing] = useState(false);
+  // What went wrong with the last reveal, said in its ask (l1-release-shape.md, part 2).
+  const [revealError, setRevealError] = useState<string | null>(null);
   // Round e3x: nothing counted for you yet while a result waits for you to show it: the table and your team say so, never a 0 each.
   // BACKLOG 471, 10: its one game under way and not counted for you (its score held: the spoiler shield), never a 0 each: at your
   // own pace its points come with its result, else from Show the score (the game's card, above) on.
@@ -341,20 +343,21 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
   // Not at your own pace: the airing reveal's ask, then the reveal on Tonight (the second review: it opened at once).
   const airAsk = useRevealAsk(show);
   const epShort = revealEp !== null ? epName(show.words, revealEp, "short") : "";
-  const toMove = () => goToMove(wg, seasonId, nav.push);
+  const toMove = () => goToMove(wg, seasonId);
   const inFlight = useRef(false);
   const revealHere = async () => {
     if (inFlight.current) return;
     inFlight.current = true;
     setRevealing(true);
+    setRevealError(null);
     try {
       await couches.catchUp(seasonId, couchId, wg.leagueId, revealEp!);
       await afterCouch();
       setAsking(null);
       toast(sportLeague ? `${epName(show.words, revealEp!, "long")}'s results are in` : `${epName(show.words, revealEp!, "long")} revealed`);
     } catch (e) {
-      setAsking(null);
-      toast.quiet((e as Error).message);
+      // Said in place, in the ask, everything free again (l1-release-shape.md, part 2).
+      setRevealError(`Didn't reveal: ${(e as Error).message}`);
       // An error isn't proof nothing was written (the server's refusal after its write, a team behind; an answer lost on the way): the
       // reads are read again either way, so Tonight and the Games tab never stay an episode back.
       void afterCouch().catch(() => {});
@@ -396,13 +399,14 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
     airAsk.node
   ) : (
     <>
-      <PaceAsk show={show} open={asking === "move"} onOpenChange={(o) => setAsking(o ? "move" : null)} ep={revealEp} missing={[wg]} reach={revealEp !== null ? playsNextLine(wg, epName(show.words, revealEp, "long"), !!sportLeague) : ""} busy={revealing} onReveal={() => void revealHere()} />
+      <PaceAsk show={show} open={asking === "move"} onOpenChange={(o) => (setAsking(o ? "move" : null), setRevealError(null))} ep={revealEp} missing={[wg]} reach={revealEp !== null ? playsNextLine(wg, epName(show.words, revealEp, "long"), !!sportLeague) : ""} busy={revealing} error={revealError} onReveal={() => void revealHere()} />
       {revealEp !== null && (
         <RevealAsk
           open={asking === "watched"}
-          onOpenChange={(o) => setAsking(o ? "watched" : null)}
+          onOpenChange={(o) => (setAsking(o ? "watched" : null), setRevealError(null))}
           title={sportLeague ? `Ready for ${epName(show.words, revealEp, "long")}'s results?` : `Watched all of ${epName(show.words, revealEp, "long")}?`}
           subtitle={wg.name}
+          error={revealError}
           data={{ "data-reveal-ask": revealEp }}
           // How far it reaches: this game and the games of yours its reveal carries (the server's catchUp.along, by the rule that moves
           // them, late-join.ts carriedTo); never every game catching up on the episode (one not linked stays: the second review).

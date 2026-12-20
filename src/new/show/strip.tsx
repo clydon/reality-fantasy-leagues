@@ -24,6 +24,7 @@ import { pickWords } from "./pick-words";
 import { dotColour, lockedInEpisode, nightGroups, nightLabel, useLockIn, windowEpisode, type NightGroup } from "./strip-night";
 import { RunnerLine } from "../manage/jobs";
 import { MomentVoteLine } from "../manage/moments";
+import { startRun } from "./moves-run-store";
 
 // The strip (the design round's step 3: docs/design-round/step3-tonight-spec.md, "Two parts every show tab shares"; Phase 0's
 // decision 2): the show's one statement of what's yours to set, under the show bar in the same place on every tab but Chat. It
@@ -188,8 +189,8 @@ export function stripState(show: ShowData): StripState | null {
     if (own) return { ...own, line: own.line ?? null };
     const lineup = !!g.lineup && !g.pick;
     const more = mine.length + open.length - 1;
-    // A game of questions' move (round e3b, the reveal: its bets or answers, seen since movedIn reads its sheet) goes to its sheet on
-    // the game page, in its own words.
+    // A game of questions' move (round e3b, the reveal: its bets or answers, seen since movedIn reads its sheet), in its own words: its
+    // sheet over the screen you're on, in a moves run (never the game page beside its Reveal: the user, 2026-12-19).
     const w = moveWordOf(g);
     const sheetMove = w === "bets" || w === "answers";
     return {
@@ -198,7 +199,7 @@ export function stripState(show: ShowData): StripState | null {
       title: `${w === "bets" ? "Place your bets" : w === "answers" ? "Answer your questions" : lineup ? "Set your lineup" : "Pick who stays"}${more > 0 ? ` · ${more} more` : ""}`,
       // One lock phrase everywhere (round e3r §8): revealing it is starting to watch it.
       line: "Until you start watching",
-      ...(sheetMove ? { href: `${paths.gamePage(show.header?.seasonId ?? "", g.leagueId)}?to=move` } : { open: { tab: lineup ? "lineup" : "pool", leagueId: g.leagueId } }),
+      ...(sheetMove ? {} : { open: { tab: lineup ? "lineup" : "pool", leagueId: g.leagueId } }),
     };
   }
   const n = open[0]?.episode ?? up?.number ?? null;
@@ -307,6 +308,9 @@ export function useStripGo(show: ShowData): (s: StripState) => void {
     const open = show.moves.filter(isRequired);
     const lead = open[0];
     const href = lead ? (moveCard(lead, seasonId, false).href ?? null) : null;
+    // A due move opens its own sheet, and every other due move follows it, back where you were at the end (moves-run.tsx; the user,
+    // 2026-12-19: saving landed on the game page beside its Reveal). A draft's and an episode night's plates keep their own ways in.
+    if (show.header?.show.kind !== "sport" && s.tone === "due" && !s.night && s.tag !== "Draft" && ((s.open && startRun(show, s.open.leagueId)) || startRun(show))) return;
     // Every move as a sheet (game-glance.md, "The edits"; show-games-build.md, slice 2): the strip opens one sheet, everything due
     // before the next episode and then what's set, each row opening its own editor. An episode night's window, own-pace catch-up (its
     // own episode's move), a draft and a page of its own keep their direct way in.

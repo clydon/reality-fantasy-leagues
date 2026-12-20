@@ -11,6 +11,7 @@ import { Sheet } from "../ui/sheet";
 import { toast } from "../ui/toast";
 import { Face, IconBox } from "./parts";
 import { Answer, ANSWERED_HERE } from "./answer-controls";
+import { RunBar, runClosed, runSaved } from "./moves-run-store";
 
 // A game's questions (docs/PLAN-start-a-game-gpt.md step A4 part 2; the server's answers.ts): a Prediction Sheet's, or a draft's
 // finale predictions, opened from anywhere signed in with openSheet. One sheet, as Call it's (calls.tsx):
@@ -53,7 +54,10 @@ export function openSheet(target: SheetTarget) {
 const close = () => {
   store = { ...store, target: null };
   emit();
+  runClosed("questions");
 };
+/** Close the questions sheet unsaved (a run's Skip: moves-run.tsx). */
+export const closeQuestions = close;
 
 /** The sheet's host, in the signed-in layout. */
 export function QuestionSheets() {
@@ -380,7 +384,7 @@ function QuestionSheet({ target, onOpenChange }: { target: SheetTarget | null; o
   const shownAll = !!d && d.questions.some((q) => q.status === "open") && d.questions.filter((q) => q.status === "open").every((q) => q.shown);
   const subtitle = !target ? undefined : answering ? `${when ? `${when} · ` : ""}${shownAll ? "picks show as they're made" : "private until it locks"}` : when ? `${when} · how it went` : target.game;
   return (
-    <Sheet open={open} onOpenChange={onOpenChange} title={title} subtitle={subtitle}>
+    <Sheet open={open} onOpenChange={onOpenChange} title={title} subtitle={subtitle} bar={<RunBar sheet="questions" />}>
       {r.isPending && open ? (
         <div aria-busy className="h-[300px] animate-pulse rounded-[4px] bg-secondary" />
       ) : !d || !target ? (
@@ -471,9 +475,11 @@ export function QuestionsBody({ target, d, onDone, place = "sheet", onPlayer, ti
     try {
       const body = Object.fromEntries(changed.map((q) => [q.id, isIn(picked[q.id]) ? picked[q.id] : null]));
       after(await answersApi.answer(target.seasonId, target.leagueId, d.episode, body), target.seasonId, target.episode);
+      // In a run (moves-run.tsx) the run says "Saved" and what's next.
+      const ran = place === "sheet" && runSaved();
       onDone();
       // No reminder ask after it (remind.tsx): the reminders are a lineup's and a pick's, not a sheet's.
-      toast(`Saved · change until ${until}`);
+      if (!ran) toast(`Saved · change until ${until}`);
     } catch (e) {
       toast.quiet(`Not saved: ${(e as Error).message}`);
     } finally {

@@ -51,6 +51,7 @@ import { ShowNotifySheet } from "../show/notify-sheet";
 import { ShowSettingsPage, useShowSettings } from "../settings/show-page";
 import { ownPace } from "@/lib/game/streaming";
 import { epName, showWords } from "@/lib/game/show-words";
+import { MovesRun } from "../show/moves-run";
 
 // A show space (/show/[seasonId]/[tab]): the show bar (the show's art, where the next episode is, the ⋯ menu), the
 // five tabs (Tonight · Episodes · Games · Cast · Chat; solo drops Chat; each in src/new/show/), the moves dock above
@@ -375,6 +376,7 @@ export function SpaceFrame({ seasonId, children }: { seasonId: string; children:
         <>
           <MovesSheet show={show} seasonId={seasonId} />
           <MovesListSheet show={show} />
+          <MovesRun show={show} />
           <RemindSheet show={show} />
           <RevealScreen show={show} seasonId={seasonId} />
           <MorningSheet show={show} seasonId={seasonId} />

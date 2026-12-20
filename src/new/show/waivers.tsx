@@ -26,6 +26,7 @@ import { useCastNames } from "../sports/faces";
 import { Face, IconBox } from "./parts";
 import { resultsAsk } from "./seen-it";
 import { useRevealAsk } from "./reveal";
+import { runSaved } from "./moves-run-store";
 
 // Simple waivers, the player's side (the mock's waivers.js "simple", picked 2026-10-23; docs/PLAN-new-design.md step 6a):
 // a page pushed over the show from the moves dock, Tonight and Episodes. "Replace Jenna" (yellow: you need to) and
@@ -316,6 +317,29 @@ function WaiverOverlaysBody({ seasonId, show }: { seasonId: string; show: ShowDa
 }
 
 // ---------- the page ----------
+
+/**
+ * A replacement owed, as a sheet over the screen you're on (a moves run's step, moves-run.tsx): the game's first spot still to claim,
+ * in the claim's own sheet (PickSheet), never the Waivers page. Nothing until the game's waivers are read.
+ */
+export function ReplaceSheet({ show, seasonId, leagueId, bar, onClose }: { show: ShowData; seasonId: string; leagueId: string; bar?: ReactNode; onClose: () => void }) {
+  return (
+    <Names seasonId={seasonId}>
+      <ReplaceSheetBody show={show} seasonId={seasonId} leagueId={leagueId} bar={bar} onClose={onClose} />
+    </Names>
+  );
+}
+function ReplaceSheetBody({ show, seasonId, leagueId, bar, onClose }: { show: ShowData; seasonId: string; leagueId: string; bar?: ReactNode; onClose: () => void }) {
+  const couchId = show.couch?.id ?? null;
+  const data = useSeasonWaivers(seasonId, couchId, true);
+  const week = data.data?.games.find((g) => g.leagueId === leagueId) ?? null;
+  if (!week) return null;
+  const claimed = new Map(week.spots.map((s) => [s.dropId, s.addIds]));
+  const id = week.replace.find((x) => !(claimed.get(x) ?? []).length) ?? week.replace[0];
+  const drop = [...week.team, ...week.free].find((f) => f.id === id);
+  if (!drop) return null;
+  return <PickSheet seasonId={seasonId} show={show} couchId={couchId} week={week} drop={drop} taken={week.spots.filter((s) => s.dropId !== id).map((s) => s.addIds[0])} onClose={onClose} bar={bar} />;
+}
 
 export function WaiversScreen(props: { seasonId: string }) {
   return (
@@ -1010,6 +1034,7 @@ function PickSheet({
   drop,
   taken,
   onClose,
+  bar,
 }: {
   seasonId: string;
   show: ShowData;
@@ -1018,6 +1043,8 @@ function PickSheet({
   drop: WaiverFace;
   taken: string[];
   onClose: () => void;
+  /** A moves run's line (moves-run.tsx). */
+  bar?: ReactNode;
 }) {
   const nm = useContext(CastNames);
   const role = useContext(CastRoles);
@@ -1063,6 +1090,8 @@ function PickSheet({
       await write.pick(week.leagueId, drop.id, adds);
       await after();
       const add = pool.find((f) => f.id === adds[0]);
+      // In a run (moves-run.tsx) the run says "Saved" and opens what's next.
+      if (runSaved()) return onClose();
       toast(
         adds.length
           ? `${nm(add?.name ?? "They")} comes in for ${nm(drop.name)}${week.shared ? "" : `, unless someone ahead of you takes ${nm(add?.name ?? "them")} first`}`
@@ -1085,6 +1114,7 @@ function PickSheet({
       open
       onOpenChange={(o) => !o && onClose()}
       title={`Who comes in for ${nm(drop.name)}?`}
+      bar={bar}
       subtitle={`${out ? `Replaces ${nm(drop.name)}` : `Optional add/drop · ${nm(drop.name)} goes back to free agents`}${due ? ` · due ${due}` : ""}`}
     >
       <div data-wv-picker>

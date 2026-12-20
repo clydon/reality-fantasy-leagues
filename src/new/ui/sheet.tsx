@@ -36,6 +36,8 @@ export function Sheet({
   plain,
   tall,
   low,
+  bar,
+  busy,
   children,
 }: {
   open: boolean;
@@ -53,6 +55,10 @@ export function Sheet({
   tall?: boolean;
   /** At most two thirds of the screen (How it plays, B5b: its glance first, the read scrolled to; PFD's first view). */
   low?: boolean;
+  /** A line under the header, over what scrolls (a moves run's place: moves-run.tsx RunBar). */
+  bar?: ReactNode;
+  /** Something it started is under way (a reveal's write): its close looks and is blocked (the owner ignores the close too). */
+  busy?: boolean;
   children: ReactNode;
 }) {
   const popupRef = useRef<HTMLDivElement>(null);
@@ -132,11 +138,12 @@ export function Sheet({
                   <span aria-hidden className="mx-1 h-5 w-px bg-border" />
                 </>
               )}
-              <Dialog.Close aria-label="Close" className="grid size-11 flex-none place-items-center rounded-[3px] hover:bg-secondary">
+              <Dialog.Close aria-label="Close" disabled={busy} className="grid size-11 flex-none place-items-center rounded-[3px] hover:bg-secondary disabled:pointer-events-none disabled:opacity-30">
                 <X className="size-5" aria-hidden />
               </Dialog.Close>
             </div>
           </div>
+          {bar}
           {/* A tall sheet's body takes the room, so its foot sits at the bottom however short the body (BACKLOG 348 b: Start it rode up
               under a short setup, half the screen empty below it). */}
           <div className={`min-h-0 ${tall ? "flex-1" : ""} overflow-y-auto overscroll-contain px-4 ${foot ? "pb-3" : "pb-[22px]"} ${stepper ? "overflow-x-hidden" : ""}`}>{stepper ? <div ref={body}>{children}</div> : children}</div>

@@ -20,6 +20,7 @@ import { first } from "./moves";
 import { EpisodeGifStrip, GifsAction, GifsBeat, openGif, showLabel, type GifTarget } from "./react";
 import { Face } from "./parts";
 import { lacksResults, openEpisodeAsk } from "./episode-ask";
+import { dropKeptReveal, keptReveal } from "./reveal-prefetch";
 import { WatchedSheet } from "./reveal-ask";
 import { useNav } from "../nav";
 import { paths } from "../routes";
@@ -228,7 +229,8 @@ export function RevealScreen({ show, seasonId }: { show: ShowData; seasonId: str
 }
 
 function Broadcast({ show, seasonId, n, replay, onClose }: { show: ShowData; seasonId: string; n: number; replay: boolean; onClose: () => void }) {
-  const [r, setR] = useState<SeasonReveal | null>(null);
+  // Written already by its ask's Yes (reveal-prefetch.ts): its first card at once, no loading frame (the user, 2026-12-19).
+  const [r, setR] = useState<SeasonReveal | null>(() => (replay ? null : keptReveal(seasonId, n)));
   const [error, setError] = useState<string | null>(null);
   const [sharing, setSharing] = useState(false);
   const after = useAfterReveal();
@@ -277,6 +279,12 @@ function Broadcast({ show, seasonId, n, replay, onClose }: { show: ShowData; sea
     // Once per episode (a second ask would only say "again").
     if (asked.current) return;
     asked.current = true;
+    // Its ask wrote it already: drawn from the first render (the state's start), the reads read again behind it.
+    if (!replay && keptReveal(seasonId, n)) {
+      dropKeptReveal(seasonId, n);
+      after();
+      return;
+    }
     revealEpisode(seasonId, show.couch?.id ?? null, n, { replay })
       .then((res) => {
         setR(res);

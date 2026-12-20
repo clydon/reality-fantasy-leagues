@@ -7,10 +7,14 @@ import { lockTime } from "../clock";
 import { knownMark } from "../couch/where";
 import { type ShowData } from "../screens/show-space";
 import { epName } from "@/lib/game/show-words";
+import { useWakeLock } from "../ui/keep-awake";
 import { Btn } from "../ui/parts";
 import { toast } from "../ui/toast";
 import { paceReveal } from "./pace-plate";
+import { lacksResults } from "./episode-ask";
 import { useOpenReveal } from "./reveal";
+import { BusyYes } from "./reveal-ask";
+import { prefetchReveal } from "./reveal-prefetch";
 import { airedOn, StepGuard } from "./step-through";
 import { stripState } from "./strip";
 import { playsWaivers } from "./waivers";
@@ -53,8 +57,11 @@ export function SeenItCard({ show, play = false }: { show: ShowData; play?: bool
   const seasonId = show.header?.seasonId ?? null;
   const after = useAfterWatching();
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [guard, setGuard] = useState(false);
   const openReveal = useOpenReveal();
+  // Its reveal's wait (l1-release-shape.md, part 2): the screen stays on while the write is under way.
+  useWakeLock(busy && play);
   // A sport's titles are the matchups ("Game 4: Brewers at Rays"); anything else's stays hidden until it's seen.
   const aired = useAiredEpisodes(n != null && (show.following || play) ? seasonId : null);
   // Round e3m: a waiver week open behind an episode you haven't said you've seen has a time everyone may know (the schedule's) and,
@@ -80,8 +87,25 @@ export function SeenItCard({ show, play = false }: { show: ShowData; play?: bool
   const yellow = !play || stripState(show)?.tone !== "due";
   const answer = async (seen: boolean) => {
     if (busy) return;
-    // Playing: Seen it plays the reveal, which moves where you are itself.
-    if (seen && play) return openReveal(n);
+    // Playing: Seen it plays the reveal, which moves where you are. Written here first, the button moving and the page held under a
+    // layer (the user, 2026-12-19: "there should be animation and probably blocking other buttons"), so the reveal opens on its first
+    // card, never a loading frame (reveal-prefetch.ts); a failure is said on the card, everything free again.
+    if (seen && play) {
+      setBusy(true);
+      setError(null);
+      try {
+        await prefetchReveal(seasonId, show.couch?.id ?? null, n);
+      } catch (e) {
+        if (!lacksResults(e)) {
+          setBusy(false);
+          setError(`Didn't reveal: ${(e as Error).message}`);
+          return;
+        }
+      }
+      openReveal(n);
+      setTimeout(() => setBusy(false), 400);
+      return;
+    }
     setBusy(true);
     try {
       await watching.follow(seasonId, seen ? { seenThrough: n } : { notYet: n });
@@ -104,7 +128,9 @@ export function SeenItCard({ show, play = false }: { show: ShowData; play?: bool
       ? `${several} have aired`
       : `${epName(w, n, "long")} just aired`;
   return (
-    <section className="mt-[18px] px-4" data-seen-it={n} data-seen-it-kind={play ? "results" : "live"}>
+    <section className={`mt-[18px] px-4 ${busy && play ? "relative z-[71]" : ""}`} data-seen-it={n} data-seen-it-kind={play ? "results" : "live"}>
+      {/* The page held while the reveal is written: a layer over it takes every tap, the card above it. */}
+      {busy && play && <div data-reveal-block aria-hidden className="fixed inset-0 -z-[1] bg-[var(--scrim)] opacity-60" />}
       <div className="flex flex-col gap-2 rounded-[4px] bg-card p-4 outline-1 -outline-offset-1 outline-border">
         {!play && (
           <span className="type-caption flex items-center gap-1.5 text-[12px] tracking-[0.05em] text-muted-foreground">
@@ -133,10 +159,19 @@ export function SeenItCard({ show, play = false }: { show: ShowData; play?: bool
               {show.upNext?.airAt ? <>, before the finale airs <b className="font-bold text-foreground">{lockTime(Date.parse(show.upNext.airAt))}</b></> : ", before the finale airs"}
             </small>
           ))}
+        {error && !busy && (
+          <p data-reveal-error role="alert" className="text-[14px] font-semibold leading-snug text-live">
+            {error}
+          </p>
+        )}
         <div className="mt-1 flex gap-2">
-          <Btn tone={yellow ? "must" : "ink"} className="flex-1" data-seen-it-yes disabled={busy} onClick={() => (many ? setGuard(true) : answer(true))}>
-            {many ? `Seen ${epName(w, from, "tag")}` : "Seen it, show me"}
-          </Btn>
+          {play && !many ? (
+            <BusyYes tone={yellow ? "must" : "ink"} className="flex-1" data={{ "data-seen-it-yes": true, "data-reveal-yes": true }} busy={busy} label={busy ? "Revealing…" : error ? "Try again" : "Seen it, show me"} onClick={() => void answer(true)} />
+          ) : (
+            <Btn tone={yellow ? "must" : "ink"} className="flex-1" data-seen-it-yes disabled={busy} onClick={() => (many ? setGuard(true) : answer(true))}>
+              {many ? `Seen ${epName(w, from, "tag")}` : "Seen it, show me"}
+            </Btn>
+          )}
           <Btn className="flex-1" data-seen-it-not-yet disabled={busy} onClick={() => answer(false)}>
             Not yet
           </Btn>

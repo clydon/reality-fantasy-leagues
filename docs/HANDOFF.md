@@ -382,7 +382,11 @@ behaviour and passes on `redesign`; lane 1 of the game-type plan owns both (docs
    `scripts/dev-test/check-reveal-wait.js` (a slow filmstrip from the press to the first card; a tap on Watch along during the wait
    does nothing).
 
-Status: see the latest lane-1 session's entry below for which checks and fixes are in.
+Status (2026-12-20, lane 1 part 2): **both built and passing on `redesign`.** check-moves-run.js: 22 of its steps fail on the code
+before the fix, all pass after. check-reveal-wait.js `--path=pace` (the user's own-pace reveal): 6 fail before (no motion, nothing kept
+awake, a failure closing the ask, Tonight bare between the ask and the cards), all pass after; `--path=airing` (Tonight's "Seen it, show
+me" and the reveal screen): 5 fail before (its loading frame among them), all pass after. Run both before a release:
+`BASE=... node scripts/dev-test/check-moves-run.js` and `check-reveal-wait.js --path=pace` then `--path=airing`.
 
 - **The general redesign** (the user's ask of 2026-12-18 11:58 PM; lane `redesign`, branch `redesign`, worktree rfl-redesign, port
   3027, database rfl_redesign). Session 1, the map of today, done 2026-12-19: [design-round/redesign-map.md](design-round/redesign-map.md)

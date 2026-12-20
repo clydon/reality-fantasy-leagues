@@ -4,17 +4,23 @@ import { useState, type ReactNode } from "react";
 import { epName } from "@/lib/game/show-words";
 import { useAfterWatching, watching } from "../data";
 import type { ShowData } from "../screens/show-space";
+import { useWakeLock } from "../ui/keep-awake";
 import { usePushedPage } from "../ui/page";
 import { Btn } from "../ui/parts";
 import { Sheet } from "../ui/sheet";
 import { toast } from "../ui/toast";
+import { lacksResults } from "./episode-ask";
 import { closeGif, showLabel } from "./react";
+import { prefetchReveal } from "./reveal-prefetch";
 
 /**
  * Every Reveal asks first (the user's choice, 2026-12-18, from the Tonight critique: the own-pace Reveal spoiled ten games on one tap):
  * one ask for an airing show's reveal (up-next.tsx WatchedSheet) and a season at your own pace (pace-plate.tsx usePaceReveal). The
  * question is about you ("Watched all of Episode 4?"), the line under it what happens next and how far it reaches ("Its results play
  * next in your 6 games."), and Not yet is always there, writing nothing.
+ * Its wait (the user, 2026-12-19: "there should be animation and probably blocking other buttons from being tapped"; l1-release-shape.md):
+ * Yes keeps its colour and a band sweeps across it; Not yet and the X are blocked and look it; a scrim tap, a swipe and Back do nothing;
+ * the screen stays on. A failure says what went wrong under the line, Yes turns Try again, and everything is free again.
  */
 export function RevealAsk({
   open,
@@ -29,6 +35,7 @@ export function RevealAsk({
   no = "Not yet",
   onNo,
   data,
+  error,
 }: {
   open: boolean;
   onOpenChange: (o: boolean) => void;
@@ -44,15 +51,21 @@ export function RevealAsk({
   onNo?: () => void;
   /** The ask's own mark for checks (data-watched-sheet's episode, or data-reveal-ask's). */
   data?: Record<`data-${string}`, string | number>;
+  /** What went wrong with the last Yes, said in place. */
+  error?: string | null;
 }) {
+  useWakeLock(open && busy);
   return (
-    <Sheet open={open} onOpenChange={(o) => !busy && onOpenChange(o)} title={title} subtitle={subtitle}>
+    <Sheet open={open} onOpenChange={(o) => !busy && onOpenChange(o)} title={title} subtitle={subtitle} busy={busy}>
       <p {...data} className="text-[15px] leading-normal text-muted-foreground">
         {line}
       </p>
-      <Btn tone="ink" wide className="mt-4" data-watched-yes data-reveal-yes disabled={busy} onClick={onYes}>
-        {busy ? busyLabel : yes}
-      </Btn>
+      {error && !busy && (
+        <p data-reveal-error role="alert" className="mt-3 text-[14px] font-semibold leading-snug text-live">
+          {error}
+        </p>
+      )}
+      <BusyYes busy={busy} label={busy ? busyLabel : error ? "Try again" : yes} onClick={onYes} />
       <Btn wide className="mt-2" data-watched-no data-reveal-no disabled={busy} onClick={() => {
           onOpenChange(false);
           onNo?.();
@@ -60,6 +73,16 @@ export function RevealAsk({
         {no}
       </Btn>
     </Sheet>
+  );
+}
+
+/** A reveal's Yes: while its write is under way it keeps its colour, a band sweeps across it (new.css .nd-sweep) and a tap does nothing. */
+export function BusyYes({ busy, label, onClick, tone = "ink", className = "mt-4", data = { "data-watched-yes": true, "data-reveal-yes": true } }: { busy: boolean; label: string; onClick: () => void; tone?: "ink" | "optional" | "must"; className?: string; data?: Record<`data-${string}`, string | boolean> }) {
+  return (
+    <Btn tone={tone} wide={!className.includes("flex-1")} className={`relative overflow-hidden ${className}`} {...data} aria-busy={busy || undefined} aria-disabled={busy || undefined} data-busy={busy || undefined} onClick={() => !busy && onClick()}>
+      {busy && <span aria-hidden data-reveal-sweep className="nd-sweep" />}
+      <span className="relative">{label}</span>
+    </Btn>
   );
 }
 
@@ -106,11 +129,30 @@ export function WatchedSheet({
   const after = useAfterWatching();
   const revealPage = usePushedPage("reveal", ["ep", "watched"]);
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const w = show.words;
   const yes = async () => {
     if (play) {
+      // The reveal is written while the ask waits, moving (l1-release-shape.md, part 2), and the screen draws its first card from it
+      // under the ask; then the ask goes, uncovering it: no loading frame between.
+      if (busy) return;
+      setBusy(true);
+      setError(null);
+      try {
+        await prefetchReveal(seasonId, show.couch?.id ?? null, n);
+      } catch (e) {
+        // Its results never came: the reveal's own way (it asks for them). Anything else is said here, everything free again.
+        if (!lacksResults(e)) {
+          setBusy(false);
+          setError(`Didn't reveal: ${(e as Error).message}`);
+          return;
+        }
+      }
       onReveal();
-      onOpenChange(false);
+      setTimeout(() => {
+        setBusy(false);
+        onOpenChange(false);
+      }, 340);
       return;
     }
     if (busy) return;
@@ -152,7 +194,8 @@ export function WatchedSheet({
       }
       yes={play ? "Yes, show me" : "Yes, I watched it"}
       busy={busy}
-      busyLabel="Saving…"
+      busyLabel={play ? "Revealing…" : "Saving…"}
+      error={error}
       onYes={yes}
       no={notYet?.label}
       onNo={notYet?.run}

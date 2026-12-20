@@ -16,6 +16,7 @@ import { isRequired, moveCard, openMove, openMoves } from "./moves";
 import { catchingUpIn } from "./pace-plate";
 import { openSheet } from "./questions";
 import { showLabel } from "./react";
+import { startRun } from "./moves-run-store";
 
 // Every move as a sheet (docs/design-round/game-glance.md, "The edits"; show-games-build.md, slice 2; the mock's movesSheet, +moves):
 // the strip opens one sheet, everything due before the next episode and then what's set, a row a move; each row opens that move's own
@@ -127,7 +128,8 @@ export function MovesListSheet({ show }: { show: ShowData }) {
   const lockWords = soonest != null && air != null && soonest < air ? `first due ${lockTime(soonest)}` : own ? "nothing locks until you start watching" : until ? `everything locks ${until}` : null;
   const subtitle = due.length ? `${due.length} to do${lockWords ? ` · ${lockWords}` : ""}` : own ? "All set · change anything until you start watching" : until ? `All set · change anything until ${until}` : "All set";
   const row = (r: Row) => (
-    <button key={r.key} type="button" data-moves-row={r.key} data-due={r.due ? "yes" : "no"} onClick={r.go} className="nd-press grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-2.5 border-t border-border py-3 text-left first:border-t-0">
+    // A due row starts a moves run at itself (moves-run.tsx): its sheet, then the others due, then back here.
+    <button key={r.key} type="button" data-moves-row={r.key} data-due={r.due ? "yes" : "no"} onClick={() => (r.due && startRun(show, r.key) ? closeMovesList() : r.go())} className="nd-press grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-2.5 border-t border-border py-3 text-left first:border-t-0">
       <span className="min-w-0">
         <b className="block text-[16px]">{r.title}</b>
         <small className="text-[13px] text-muted-foreground">{r.sub}</small>

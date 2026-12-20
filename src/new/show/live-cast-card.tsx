@@ -146,7 +146,7 @@ function Face({ p, sc, n, size, onOpen, lift = false, did = null }: { p: Person;
   );
 }
 
-/** Folded: the rail. A face opens that person's sheet; the round button at its end opens the card. */
+/** Folded: the rail. A face opens that person's sheet; the chevron at its end opens the card. */
 export function CastRail({ sc, results, n, onOpen, onCard }: { sc: ScoreIt; results: LiveSeen[]; n: number; onOpen: (name: string) => void; onCard: () => void }) {
   const { left, did } = tonightOf(results, sc);
   const { groups, out } = peopleOf(sc, left, n);
@@ -176,9 +176,10 @@ export function CastRail({ sc, results, n, onOpen, onCard }: { sc: ScoreIt; resu
         aria-expanded={false}
         aria-label={`Open the ${sc.words.people} card`}
         onClick={onCard}
-        className="nd-press absolute right-2 top-2 grid h-[46px] w-10 place-items-center rounded-[3px] bg-secondary text-foreground outline-1 -outline-offset-1 outline-edge focus-visible:outline-2 focus-visible:outline-foreground"
+        // A plain chevron over the rail's fade (l1-views-shape.md, layout A's fourth removal: no box, no ring), the rail's height its target.
+        className="nd-press absolute inset-y-0 right-0 grid w-10 place-items-center rounded-r-[4px] text-muted-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground"
       >
-        <ChevronDown className="size-5" aria-hidden />
+        <ChevronDown className="size-4" aria-hidden />
       </button>
     </div>
   );

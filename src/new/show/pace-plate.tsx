@@ -17,12 +17,14 @@ import { faceIn, first, openMoves } from "./moves";
 import { stripState, useStripGo } from "./strip";
 import { endingWords, waitingWords } from "./waiting-words";
 import { PaceRevealScreen } from "./reveal";
-import { playsNextLine, RevealAsk } from "./reveal-ask";
+import { BusyYes, playsNextLine, RevealAsk } from "./reveal-ask";
 import { showLabel } from "./react";
 import { bestLineup, finishLine, howTheyWon, slotsOf } from "./season-story";
 import { lacksResults, openEpisodeAsk } from "./episode-ask";
 import { Face } from "./parts";
 import { failedWords } from "./reveal-failed";
+import { openSheet } from "./questions";
+import { useWakeLock } from "../ui/keep-awake";
 import { finishWords, howWonWords, lastedWords, poolSeatsOf, whoWords } from "@/lib/game/pool-words";
 
 // A game at your own pace on Tonight (docs/PLAN-own-pace-games.md, "The UI, mocked": the user's pick, 2026-11-05). Its weekly loop
@@ -67,9 +69,8 @@ export const moveWordOf = (g: GameView): MoveWord | null => (g.pick ? "pick" : g
 export const moveLabel = (w: MoveWord, ep: string) => (w === "bets" ? `Place your bets for ${ep}` : w === "lineup" ? `Set your lineup for ${ep}` : w === "pick" ? `Make your pick for ${ep}` : `Answer ${ep}'s questions`);
 /** "Your bets for Ep 6 are in", "Your lineup for Ep 6 is set", "Your pick for Ep 6 is in", "Your answers for Ep 6 are in". */
 export const madeLabel = (w: MoveWord, ep: string) => (w === "lineup" ? `Your lineup for ${ep} is set` : w === "pick" ? `Your pick for ${ep} is in` : `Your ${w} for ${ep} are in`);
-/** Go to the move: a lineup or pick in Your moves; a game of questions' sheet on its game page (`?to=move` lands on it; already
- *  there, it scrolls to it). */
-export function goToMove(g: GameView, seasonId: string, push: (href: string) => void) {
+/** Go to the move: a lineup or pick in Your moves; a game of questions' sheet (on its game page, scrolled to). */
+export function goToMove(g: GameView, seasonId: string) {
   const w = moveWordOf(g);
   if (w === "lineup" || w === "pick") return openMoves(w === "lineup" ? "lineup" : "pool", g.leagueId);
   const href = paths.gamePage(seasonId, g.leagueId);
@@ -77,7 +78,8 @@ export function goToMove(g: GameView, seasonId: string, push: (href: string) => 
     document.getElementById("gp-move")?.scrollIntoView({ block: "start", behavior: "smooth" });
     return;
   }
-  push(`${href}?to=move`);
+  // Anywhere else, its sheet over the screen you're on (never the game page beside its Reveal: the user, 2026-12-19).
+  openSheet({ seasonId, leagueId: g.leagueId, episode: null, game: g.name, finale: g.sheet?.finale });
 }
 
 /**
@@ -85,8 +87,9 @@ export function goToMove(g: GameView, seasonId: string, push: (href: string) => 
  * whether you've started the episode, so it asks that, with two right answers. Not yet: your move (open until you start watching).
  * Yes: the reveal, the move left unmade (never a move after you've seen it). A betting pool says what's lost, once.
  */
-export function PaceAsk({ show, open, onOpenChange, ep, missing, reach, busy, onReveal }: { show: ShowData; open: boolean; onOpenChange: (o: boolean) => void; ep: number | null; missing: GameView[]; reach: string; busy: boolean; onReveal: () => void }) {
-  const nav = useNav();
+export function PaceAsk({ show, open, onOpenChange, ep, missing, reach, busy, onReveal, error }: { show: ShowData; open: boolean; onOpenChange: (o: boolean) => void; ep: number | null; missing: GameView[]; reach: string; busy: boolean; onReveal: () => void; error?: string | null }) {
+  // Its reveal's wait, as RevealAsk's (reveal-ask.tsx): the Yes moving, the rest blocked, the screen on, a failure said here.
+  useWakeLock(open && busy);
   const name = ep != null ? epName(show.words, ep, "short") : show.words.ep;
   const words = missing.map(moveWordOf).filter((w): w is MoveWord => !!w);
   const w: MoveWord = words.length && words.every((x) => x === words[0]) ? words[0] : "answers";
@@ -98,7 +101,7 @@ export function PaceAsk({ show, open, onOpenChange, ep, missing, reach, busy, on
   const sport = show.header?.show.kind === "sport" || !!show.header?.sportsLeague;
   const one = noun === "lineup" || noun === "pick";
   return (
-    <Sheet open={open} onOpenChange={onOpenChange} title={sport ? `Seen any of ${name}'s scores?` : `Have you started ${name}?`} subtitle={many ? missing.map((g) => g.name).join(" · ") : undefined}>
+    <Sheet open={open} onOpenChange={(o) => !busy && onOpenChange(o)} busy={busy} title={sport ? `Seen any of ${name}'s scores?` : `Have you started ${name}?`} subtitle={many ? missing.map((g) => g.name).join(" · ") : undefined}>
       <div data-pace-ask className="flex flex-col gap-2">
         <p className="text-[15px] leading-normal text-muted-foreground">
           {sport
@@ -118,16 +121,20 @@ export function PaceAsk({ show, open, onOpenChange, ep, missing, reach, busy, on
           wide
           className="mt-2"
           data-pace-move
+          disabled={busy}
           onClick={() => {
             onOpenChange(false);
-            if (missing[0]) goToMove(missing[0], show.header?.seasonId ?? "", nav.push);
+            if (missing[0]) goToMove(missing[0], show.header?.seasonId ?? "");
           }}
         >
           Not yet · {not}
         </Btn>
-        <Btn wide data-pace-reveal-anyway disabled={busy} onClick={onReveal}>
-          {busy ? (sport ? "Showing…" : "Revealing…") : sport ? `Yes · Show ${name}'s results` : `Yes · Reveal ${name}`}
-        </Btn>
+        {error && !busy && (
+          <p data-reveal-error role="alert" className="text-[14px] font-semibold leading-snug text-live">
+            {error}
+          </p>
+        )}
+        <BusyYes tone="optional" className="" data={{ "data-pace-reveal-anyway": true }} busy={busy} onClick={onReveal} label={busy ? (sport ? "Showing…" : "Revealing…") : error ? "Try again" : sport ? `Yes · Show ${name}'s results` : `Yes · Reveal ${name}`} />
       </div>
     </Sheet>
   );
@@ -177,19 +184,26 @@ export function usePaceReveal(show: ShowData, r: PaceReveal | null) {
   const inFlight = useRef(false);
   const [asking, setAsking] = useState<"move" | "watched" | null>(null);
   const [done, setDone] = useState<{ games: GameView[]; reveals: CatchUpReveal[] } | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const seasonId = show.header?.seasonId ?? "";
   const ep = r ? epName(show.words, r.n, "short") : "";
   const run = async (games: GameView[] | undefined = r?.games) => {
     if (!r || inFlight.current || !games?.length) return;
     inFlight.current = true;
     setBusy(true);
+    setError(null);
     try {
       const { reveals, failed } = await couches.catchUpAll(seasonId, show.couch?.id ?? null, games.map((g) => g.leagueId), r.n);
-      setAsking(null);
-      await after();
       const moved = games.filter((g) => reveals.some((x) => x.leagueId === g.leagueId));
       const left = games.filter((g) => failed.some((x) => x.leagueId === g.leagueId));
-      if (moved.length) setDone({ games: moved, reveals });
+      // No gap (the user, 2026-12-19: "once we are done loading it immediately goes to the reveal cards"): the reveal draws its first
+      // card from the write's own answer, under the ask, which then goes and uncovers it; the reads catch up behind the cards.
+      if (moved.length) {
+        setDone({ games: moved, reveals });
+        await new Promise((go) => setTimeout(go, 340));
+      }
+      setAsking(null);
+      void after().catch(() => {});
       if (left.length) {
         // Each game it didn't move, with why (reveal-failed.ts: "Ep 4 didn't reveal in Pool 6 · Couldn't reveal it"); Try again for what
         // asking again can fix, saying which when it isn't all of them; a reason alone otherwise.
@@ -200,18 +214,24 @@ export function usePaceReveal(show: ShowData, r: PaceReveal | null) {
         else toast.quiet(note.text);
       }
     } catch (e) {
-      setAsking(null);
       // Its results never came: the way to get them, then straight on to this reveal.
-      if (lacksResults(e)) openEpisodeAsk(r.n, { then: { label: `Reveal ${ep}`, go: () => void run() } });
-      else {
+      if (lacksResults(e)) {
+        setAsking(null);
+        openEpisodeAsk(r.n, { then: { label: `Reveal ${ep}`, go: () => void run() } });
+      } else if (!/^(Pick your team|Draft together)/.test((e as Error).message)) {
+        // Anything else is said in place, in the ask, and everything is free again (l1-release-shape.md, part 2). An error isn't proof
+        // nothing was written: the reads are read again either way.
+        setError(`Didn't reveal: ${(e as Error).message}`);
+        void after().catch(() => {});
+      } else {
+        setAsking(null);
         // Refused before anything moved ("Pick your team in Pool 6 first"): what to do, at once (every tap answers at once: the review
         // of the three asks, finding 3, it waited on the read below, "Revealing…" held for seconds on a slow server), and Show me for
         // the plate that does it (Tonight's own-pace plates), scrolled to once the read is in.
         const msg = (e as Error).message;
         const read = after().catch(() => {});
         const plate = () => document.querySelector("[data-pace-team-plate], [data-pace-draft-plate]");
-        if (/^(Pick your team|Draft together)/.test(msg)) toast(msg, { quiet: true, label: "Show me", undo: () => void read.then(() => plate()?.scrollIntoView({ block: "center", behavior: "smooth" })), ms: 8000 });
-        else toast.quiet(msg);
+        toast(msg, { quiet: true, label: "Show me", undo: () => void read.then(() => plate()?.scrollIntoView({ block: "center", behavior: "smooth" })), ms: 8000 });
       }
     } finally {
       inFlight.current = false;
@@ -224,13 +244,14 @@ export function usePaceReveal(show: ShowData, r: PaceReveal | null) {
   const sport = show.header?.show.kind === "sport" || !!show.header?.sportsLeague;
   const node = (
     <>
-      <PaceAsk show={show} open={asking === "move"} onOpenChange={(o) => setAsking(o ? "move" : null)} ep={r?.n ?? null} missing={missing} reach={r ? playsNextLine(r.games, epName(show.words, r.n, "long"), sport) : ""} busy={busy} onReveal={() => void run()} />
+      <PaceAsk show={show} open={asking === "move"} onOpenChange={(o) => (setAsking(o ? "move" : null), setError(null))} ep={r?.n ?? null} missing={missing} reach={r ? playsNextLine(r.games, epName(show.words, r.n, "long"), sport) : ""} busy={busy} error={error} onReveal={() => void run()} />
       {r && (
         <RevealAsk
           open={asking === "watched"}
-          onOpenChange={(o) => setAsking(o ? "watched" : null)}
+          onOpenChange={(o) => (setAsking(o ? "watched" : null), setError(null))}
           title={sport ? `Ready for ${epName(show.words, r.n, "long")}'s results?` : `Watched all of ${epName(show.words, r.n, "long")}?`}
           subtitle={showLabel(show)}
+          error={error}
           data={{ "data-reveal-ask": r.n }}
           // How far its Yes reaches: these games and the games of yours their write carries (catchUp.along: a linked game at live pace
           // too, revealAcrossGroup), hedged where a read couldn't say (the review of the three asks, finding 1).
@@ -537,7 +558,7 @@ function RevealedSheet({ show, done, onClose }: { show: ShowData; done: { games:
               data-pace-next
               onClick={() => {
                 onClose();
-                goToMove(g, show.header?.seasonId ?? "", nav.push);
+                goToMove(g, show.header?.seasonId ?? "");
               }}
             >
               {moveLabel(nextWord, epOf(show.words.names, next))}

@@ -30,6 +30,7 @@ import { fitsWith, matchSlots } from "@/lib/lineup-slots";
 import { honourWords, shortName, slotWord } from "./slot-words";
 import { Tally } from "../ui/tally";
 import { phaseWord } from "@/components/waivers/waivers-words";
+import { RunBar, runSaved, runStop } from "./moves-run-store";
 
 // "Your moves": one sheet with a tab per game you play here (Weekly Lineup, Survival Pool, Outlast's team) and Predictions, which
 // saves through the league routes the classic app uses (lineups, picks, predictions). The games swipe by as a Weekly Lineup
@@ -114,7 +115,8 @@ export function MovesSheet({ show, seasonId }: { show: ShowData; seasonId: strin
   return (
     // Closing it (its X, the phone's back, a tap outside) keeps what you chose: the body saves first when something changed (saving
     // locks nothing), and says so (docs/PLAN-sports-polish.md step 6, BACKLOG 281: a pick vanished on a back).
-    <Sheet open={open} onOpenChange={(o) => !o && (closeRef.current ? closeRef.current() : closeMoves())} title={one ? moveTitle(show, one) : sportOne ? moveTitle(show, sportOne) : "Your moves"} subtitle={one ? moveLine(one, inWindow, lockedIn) : subtitle}>
+    // A way out of a run (its X, a swipe, Back) ends the run here, whatever the close saves (moves-run.tsx).
+    <Sheet open={open} onOpenChange={(o) => !o && (runStop(), closeRef.current ? closeRef.current() : closeMoves())} title={one ? moveTitle(show, one) : sportOne ? moveTitle(show, sportOne) : "Your moves"} subtitle={one ? moveLine(one, inWindow, lockedIn) : subtitle} bar={<RunBar sheet="moves" />}>
       {show.play ? (
         // A fresh body each time it opens, at the tab it was opened for, from what's saved.
         <MovesBody key={`${open}-${tab}-${leagueId}-${only}`} show={show} play={one ? [one] : show.play} only={!!one} initial={tab} initialLeague={leagueId} seasonId={seasonId} until={until} inWindow={inWindow} closeRef={closeRef} />
@@ -364,12 +366,16 @@ function MovesBody({
         });
       }
     }
-    if (!jobs.length) return place === "sheet" ? (onDone ?? closeMoves)() : undefined;
+    // Nothing changed: Save is still a yes in a run (the move as it stands), and the next one opens; a close ends the run before this.
+    if (!jobs.length) return place === "sheet" ? (runSaved(), (onDone ?? closeMoves)()) : undefined;
     setSaving(true);
     try {
       for (const job of jobs) await job();
       await after();
+      // In a run (moves-run.tsx) the run says "Saved" and what's next, and opens it.
+      const ran = place === "sheet" && runSaved();
       if (place === "sheet") (onDone ?? closeMoves)();
+      if (ran) return;
       const still = tabs.some((t) => t.kind !== "predict" && t.kind !== "outlast" && open(t));
       // In the window: what's left, by name, and when it locks (the check: "Something's still open" didn't say what).
       const left = tabs.find((t) => t.kind !== "predict" && t.kind !== "outlast" && open(t));

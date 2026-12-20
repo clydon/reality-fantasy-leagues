@@ -3026,3 +3026,29 @@ five, keep going".
 4. **Head to head's first read, as built:** this week's matchup while it plays, your place between episodes.
 5. **The watch along's top:** the user picks on lane 1's real renders of both (today's chips and row, decluttered, and the swipe
    pager), as the plan says.
+
+## 2026-12-20 · Lane 1, part 2: the redesign's two release checks, and the watch along's three fixes
+
+The user's reports of 2026-12-19 (relayed) and their release gate ("As long as the fix is included (or we ensure the bug doesn't exist
+in the redesign)"); the shape: [l1-release-shape.md](l1-release-shape.md). Decided in the session loop (no way to ask), the user's to
+overturn on the renders:
+
+1. **A due move opened from the show's screens is a run of sheets** (src/new/show/moves-run.tsx, moves-run-store.tsx): the strip, a
+   card's yellow chip or a due row of the moves list opens that move's own sheet (the lineup, the pick, the questions, or a replacement's
+   claim, now a sheet over the screen: waivers.tsx ReplaceSheet), never the moves list, the game page or Waivers. Saving says "Saved ·
+   next: Pool Party" and the next due move rises after 360 ms (120 under reduced motion), a layer over the page taking every tap between;
+   the last says "All set for Ep 6" and the strip settles. The sheet's run line: the beat dots, "1 of 3", "Next: Pool Party", Skip. Any
+   other close (X, swipe, scrim, Back) ends the run where it is; a lineup closed that way still keeps its changes. A Save with nothing
+   changed counts as a yes. The strip's own-pace answers and pace-plate's "Make my moves" no longer push the game page (`?to=move` gone
+   from the strip; goToMove opens the questions sheet). Draft rooms and Call it keep their own ways in; a sport's strip is unchanged.
+2. **A reveal's wait:** the pressed Yes keeps its colour and a band sweeps across it (new.css .nd-sweep, 1.1 s on the house ease-out,
+   none under reduced motion); Not yet and the X disabled and looking it; scrim, swipe and Back ignored; the screen kept awake. The
+   reveal is written behind the ask and drawn under it before the ask goes: own pace from the catch-up's own answer (the reads catch up
+   behind the cards); airing through reveal-prefetch.ts (the ask's Yes, and Tonight's "Seen it, show me" card, which holds the page under
+   a layer while it waits), so the reveal screen never opens on its "Episode N" loading frame. A failure is said in place ("Didn't
+   reveal: ..."), Yes turns "Try again", everything free again; the two failures with their own ways (no results yet; a team to pick
+   first) keep them. Left: the multi-episode step-through's guard (step-through.tsx StepGuard) still opens the reveal unwritten.
+3. **The watch along:** layout B's track measures each card from the first (it read offsets against an outer ancestor and settled on the
+   last card); the door's "Compare with someone: tap their row" is a "COMPARE WITH" face group, preset to the person just above you (1st:
+   the one below), the rows no longer tappable; the cast rail's boxed opener is a plain 16 px chevron over the rail's fade, the rail's
+   height its target.

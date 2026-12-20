@@ -97,7 +97,8 @@ function Card({ game, sc, results, onFace, fold }: { game: Game; sc: ScoreIt | n
   }, [order]);
   const above = me ? rows.filter((r) => r.total > me.total).at(-1) : null;
   const unit = game.measure === "pts" ? "" : ` ${game.measure}`;
-  const vs = near && me ? (rows.find((r) => r.playerId === vsId && !r.you) ?? above ?? rows.find((r) => !r.you) ?? null) : null;
+  const vs = near && me ? (rows.find((r) => r.playerId === vsId && !r.you) ?? above ?? rows.find((r) => !r.you) ?? null) : null;
+
   const picks = pic?.kind === "picks" ? pic.picks : null;
   return (
     <section data-game-card={game.leagueId} className="rounded-[12px] bg-card p-4">
@@ -121,8 +122,7 @@ function Card({ game, sc, results, onFace, fold }: { game: Game; sc: ScoreIt | n
             data-row={r.name}
             data-you={r.you ? "1" : undefined}
             data-vs={vs?.playerId === r.playerId ? "1" : undefined}
-            onClick={near && !r.you ? () => setVsId(r.playerId) : undefined}
-            className={`absolute inset-x-0 grid items-center gap-2 rounded-[6px] px-2 transition-[top] duration-[450ms] ease-[cubic-bezier(.22,1,.36,1)] motion-reduce:transition-none ${pic?.kind === "team" ? "grid-cols-[34px_24px_1fr_48px_40px]" : "grid-cols-[34px_24px_1fr_70px_44px]"} ${r.you ? "z-[1] chosen" : vs?.playerId === r.playerId ? "cursor-pointer outline-2 -outline-offset-2 outline-foreground" : near ? "cursor-pointer border-b border-border" : "border-b border-border"}`}
+            className={`absolute inset-x-0 grid items-center gap-2 rounded-[6px] px-2 transition-[top] duration-[450ms] ease-[cubic-bezier(.22,1,.36,1)] motion-reduce:transition-none ${pic?.kind === "team" ? "grid-cols-[34px_24px_1fr_48px_40px]" : "grid-cols-[34px_24px_1fr_70px_44px]"} ${r.you ? "z-[1] chosen" : "border-b border-border"}`}
             style={{ top: i * ROW, height: ROW - (r.you ? 4 : 0), marginTop: r.you ? 2 : 0 }}
           >
             <span className={`type-num text-right text-[20px] ${r.you ? "" : "text-muted-foreground"}`}>{`${r.place}${ord(r.place)}`}</span>
@@ -148,7 +148,31 @@ function Card({ game, sc, results, onFace, fold }: { game: Game; sc: ScoreIt | n
         ))}
       </ol>
       )}
-      {near && <p className="mt-3 text-[11px] font-extrabold uppercase tracking-[0.08em] text-muted-foreground">Compare with someone: tap their row</p>}
+      {/* Who to compare with, as faces (l1-views-shape.md, the door: never a line saying to tap a row): one connected group, preset to the
+          person just above you (1st: the one below). */}
+      {near && me && vs && (
+        <div data-compare-with className="mt-3">
+          <p className="text-[11px] font-extrabold uppercase tracking-[0.08em] text-muted-foreground">Compare with</p>
+          <div role="radiogroup" aria-label="Compare with" className="mt-1.5 flex overflow-x-auto rounded-[3px] bg-secondary [scrollbar-width:none] [&>*+*]:border-l [&>*+*]:border-border">
+            {shown
+              .filter((r) => !r.you)
+              .map((r) => (
+                <button
+                  key={r.playerId}
+                  type="button"
+                  role="radio"
+                  aria-checked={vs.playerId === r.playerId}
+                  data-compare-chip={r.name}
+                  onClick={() => setVsId(r.playerId)}
+                  className={`nd-press flex h-11 min-w-0 flex-1 items-center justify-center gap-1.5 px-2.5 text-[13px] ${vs.playerId === r.playerId ? "chosen font-bold" : "text-muted-foreground"}`}
+                >
+                  <Avatar id={r.userId ?? r.playerId} name={r.name} size={24} />
+                  <span className="max-w-[64px] truncate">{r.name.split(" ")[0]}</span>
+                </button>
+              ))}
+          </div>
+        </div>
+      )}
       {near && me && vs && sc && pic && <Compare pic={pic} me={me} vs={vs} sc={sc} onFace={onFace} />}
     </section>
   );

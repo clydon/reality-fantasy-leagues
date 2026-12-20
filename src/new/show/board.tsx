@@ -16,6 +16,7 @@ import { NightPlays } from "./league-page";
 import { openEditor } from "./moves-list";
 import { useOnce } from "./night-once";
 import { PersonTile, useLook } from "./people-look";
+import { startRun } from "./moves-run-store";
 
 // Every game's glance at two more distances (docs/design-round/game-glance.md, "Three distances"; show-games-build.md, slice 2; the
 // mock's boardRow, boardRowOpen, gameCard): Tonight's board, one aligned row a game (its name and this episode's state, yellow when
@@ -299,7 +300,7 @@ export function GameCard({ show, g, name, watcher = false, action = null }: { sh
   const chip = watcher ? (
     action
   ) : n.state === "due" ? (
-      <button type="button" data-card-move="due" onClick={() => openEditor(show, stage ?? g, gl, nav.push)} className="nd-press inline-flex h-9 flex-none items-center gap-1.5 whitespace-nowrap rounded-full bg-chyron px-3 text-[14px] font-extrabold text-chyron-foreground">
+      <button type="button" data-card-move="due" onClick={() => startRun(show, (stage ?? g).leagueId) || openEditor(show, stage ?? g, gl, nav.push)} className="nd-press inline-flex h-9 flex-none items-center gap-1.5 whitespace-nowrap rounded-full bg-chyron px-3 text-[14px] font-extrabold text-chyron-foreground">
         {n.title}
         <ChevronRight className="size-4" aria-hidden />
       </button>

@@ -458,6 +458,14 @@ export function useSwipeTry(): boolean {
   return process.env.NODE_ENV !== "production" && on;
 }
 
+// A swipe card's place on its track, from the first card's (the track is positioned, so offsets are its own: measured against an outer
+// ancestor, every card read as nearer the last one and a swipe settled there, lane 1 part 1's finding).
+const cards = (el: HTMLDivElement) => [...el.querySelectorAll<HTMLElement>("[data-wa-swipe-card]")];
+const posOf = (el: HTMLDivElement, k: number) => {
+  const cs = cards(el);
+  return cs[k] ? cs[k].offsetLeft - cs[0].offsetLeft : null;
+};
+
 /**
  * Layout B, the swipe pager (the game-type plan's swipe "try", docs/design-round/l1-views-shape.md; dev-only behind `?wa=swipe` until the
  * user picks): under the chips (its pager), one card a game in the chips' order, Calls last, the next card's first 20 px peeking. A
@@ -470,11 +478,11 @@ export function SwipeTrack({ ids, chosen, onChoose, card }: { ids: string[]; cho
   // A chip tapped: the track goes to its card (instant under reduced motion).
   useEffect(() => {
     const el = box.current;
-    const to = el?.children[at] as HTMLElement | undefined;
-    if (!el || !to || Math.abs(el.scrollLeft - to.offsetLeft) < 4) return;
+    const left = el ? posOf(el, at) : null;
+    if (!el || left == null || Math.abs(el.scrollLeft - left) < 4) return;
     settling.current = true;
     const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    el.scrollTo({ left: to.offsetLeft, behavior: calm ? "auto" : "smooth" });
+    el.scrollTo({ left, behavior: calm ? "auto" : "smooth" });
     const t = window.setTimeout(() => (settling.current = false), calm ? 50 : 400);
     return () => window.clearTimeout(t);
   }, [at]);
@@ -485,14 +493,14 @@ export function SwipeTrack({ ids, chosen, onChoose, card }: { ids: string[]; cho
     window.clearTimeout(Number(el.dataset.t));
     el.dataset.t = String(
       window.setTimeout(() => {
-        const kids = [...el.children] as HTMLElement[];
-        const near = kids.reduce((b, k, i) => (Math.abs(k.offsetLeft - el.scrollLeft) < Math.abs(kids[b].offsetLeft - el.scrollLeft) ? i : b), 0);
+        const cs = cards(el);
+        const near = cs.reduce((b, _, i) => (Math.abs(posOf(el, i)! - el.scrollLeft) < Math.abs(posOf(el, b)! - el.scrollLeft) ? i : b), 0);
         if (ids[near] && ids[near] !== chosen) onChoose(ids[near]);
       }, 120)
     );
   };
   return (
-    <div ref={box} data-wa-swipe={ids.length} role="tabpanel" onScroll={onScroll} className="flex snap-x snap-mandatory gap-2 overflow-x-auto overscroll-x-contain px-1.5 py-1.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+    <div ref={box} data-wa-swipe={ids.length} role="tabpanel" onScroll={onScroll} className="relative flex snap-x snap-mandatory gap-2 overflow-x-auto overscroll-x-contain px-1.5 py-1.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
       {ids.map((id, i) => (
         <div key={id} data-wa-swipe-card={id} inert={i !== at} className="w-[calc(100%-28px)] flex-none snap-start rounded-[3px] bg-secondary">
           {card(id)}
