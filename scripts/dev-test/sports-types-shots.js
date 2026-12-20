@@ -41,8 +41,16 @@ const RUNJ = RUN ? JSON.parse(fs.readFileSync(path.join(".ui-atlas/e2e/play", RU
 const WORLD = RUNJ
   ? { password: "zt-pass-12345", games: { season: { seasonId: RUNJ.season.seasonId, leagueId: RUNJ.leagueId } }, events: {} }
   : JSON.parse(fs.readFileSync(arg("world", ".ui-atlas/redesign-map/world.json"), "utf8"));
-/** A seat's sign-in: a run's seat by its label or username, else the redesign world's zt_nd_<who>. */
-const userOf = (who) => (RUNJ ? (RUNJ.seats.find((x) => x.label === who || x.username === who) || {}).username || who : `zt_nd_${who}`);
+/** A seat's sign-in: a run's seat by its label or username; a world's game's person as <game>:<person> (sports-cats-world.js: each
+ *  game its own people); else the redesign world's zt_nd_<who>. */
+const userOf = (who) => {
+  if (RUNJ) return (RUNJ.seats.find((x) => x.label === who || x.username === who) || {}).username || who;
+  const [g, person] = who.split(":");
+  if (person && WORLD.games[g]?.users) return WORLD.games[g].users[person];
+  return `zt_nd_${who}`;
+};
+/** The game a <game>:<person> viewer is on (page-S4). */
+let CURRENT = null;
 const LEAGUE = arg("league", "football/zt-scf");
 const settle = (p, ms) => p.waitForTimeout(ms);
 
@@ -99,6 +107,11 @@ const STEPS = {
   schedule: { whole: true, go: (p) => goto(p, `/league/${LEAGUE}/schedule`) },
   "page-S1": { whole: true, go: (p) => (page("week") ? goto(p, page("week")) : "none") },
   "page-S3": { whole: true, go: (p) => (page("season") ? goto(p, page("season")) : "none") },
+  // S4 (sports-cats-world.js): the viewer's game's page (--who=h2h:ann,roto:bo), and its Standings tab.
+  "page-S4": { whole: true, go: (p) => (CURRENT && page(CURRENT) ? goto(p, page(CURRENT)) : "none") },
+  // The categories card opened (Every category), scrolled to the top of the view.
+  "page-S4-open": { go: async (p) => (CURRENT && page(CURRENT) ? (await goto(p, page(CURRENT)), (await tap(p.locator("[data-cat-more]").first())) ? (await p.evaluate(() => { document.querySelector("[data-categories]")?.scrollIntoView({ block: "start", behavior: "instant" }); window.scrollBy({ top: -60, behavior: "instant" }); }), settle(p, 800)) : "none") : "none") },
+  "standings-S4": { whole: true, go: async (p) => (CURRENT && page(CURRENT) ? (await goto(p, page(CURRENT)), (await tap(p.getByRole("tab", { name: /Standings/i }).first())) ? settle(p, 1500) : "none") : "none") },
   // The Season league's head to head opened from its page (lane 6 part 6: the lineups side by side), and its Settings (the gear).
   "matchup-S3": { whole: true, sheet: true, go: async (p) => (page("season") ? (await goto(p, page("season")), (await tap(p.locator("[data-open-matchup]").first())) ? settle(p, 2000) : "none") : "none") },
   // Last week's head to head (the page's last-week plate): a played week's sheet, Projected | Actual.
@@ -169,7 +182,8 @@ async function sheetWhole(p, file) {
   const views = arg("views", Object.keys(STEPS).join(",")).split(",");
   const record = {};
   for (const who of WHO) {
-    const dir = path.join(OUT, LABEL, who);
+    CURRENT = who.includes(":") ? who.split(":")[0] : null;
+    const dir = path.join(OUT, LABEL, who.replace(":", "-"));
     fs.mkdirSync(dir, { recursive: true });
     const { page: p, close } = await open({ user: userOf(who), pass: WORLD.password, width: WIDTH, height: 844, headers: WORLD.headers });
     if (RUNJ) await p.addInitScript((c) => localStorage.setItem("gys.couch", c), RUNJ.couchId);

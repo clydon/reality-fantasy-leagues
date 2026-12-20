@@ -406,5 +406,8 @@ function lastLine(g: GameView, l: NonNullable<NonNullable<GameView["matchups"]>[
     return { episode: l.episode, line: `${epName(W, l.episode, "tag")} · ${lead} · ${scoreWords(l.points ?? 0, l.against)}`, result: "quiet", open: who };
   }
   const verb = l.result === "win" ? `Beat ${who}` : l.result === "loss" ? `Lost to ${who}` : `Tied ${who}`;
-  return { episode: l.episode, line: `${epName(W, l.episode, "tag")} · ${verb} · ${scoreWords(l.points ?? 0, l.against)}`, result: l.result };
+  // A categories game's score is the categories each side took (lane 6 S4: "Beat Cy · 8-1" read as a score): "6 of 9 categories".
+  const n = g.categories?.stats.length;
+  const score = n ? `${l.points ?? 0} of ${n} categories` : scoreWords(l.points ?? 0, l.against);
+  return { episode: l.episode, line: `${epName(W, l.episode, "tag")} · ${verb} · ${score}`, result: l.result };
 }

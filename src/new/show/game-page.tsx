@@ -9,6 +9,7 @@ import { useGameArt } from "./game-art";
 import { RuleText, sportLine } from "./rule-text";
 import { useWithRoles } from "../sports/faces";
 import { CallPage } from "../sports/call-page";
+import { CategoriesCard } from "../sports/categories";
 import { sportsTitle } from "@/lib/sports/game-title";
 import { SportGameCard, SportHowItPlays, SportPicks, sportOneQuestion } from "../sports/sport-game-page";
 import { SlatePage, slateQuestion } from "../sports/slate";
@@ -547,6 +548,8 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
         </div>
         )}
       </header>
+      {/* Lane 6 S4: a sport's categories game, how its categories stand (sports/categories.tsx); held, nothing of them. */}
+      {wg.categories && !heldWords && <CategoriesCard g={wg} league={sportLeague ?? ""} />}
       {sportQ && sportLeague && (
         <>
           <SportPicks seasonId={seasonId} leagueId={g.leagueId} league={sportLeague} q={sportQ} refetch={() => void asksQ.refetch()} part={sportQ.verdict?.state === "known" ? "picks" : "all"} />
@@ -579,7 +582,8 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
       {/* One game between two: the card above is the whole of it, so no grid of one column. Round 3: nor a one-episode game once it's
           over (its card says how it ended). */}
       {/* Lane 6: a sport's season race week by week, yours white over the field, inside the season's card (sports/season-race.tsx). */}
-      {!(oneGame(wg) && wg.plays.kind === "result" && wg.players <= 2) && !(oneGame(wg) && wg.over) && <SeasonGrid g={wg} m={wm} words={show.words} due={!!wmove?.due} drill={drill} held={heldWords} chart={sportLeague && !oneGame(wg) ? <SeasonRace wg={wg} /> : null} />}
+      {/* Roto has no weeks: its table is the categories card's (lane 6 S4; the grid drew every week 0). */}
+      {!(oneGame(wg) && wg.plays.kind === "result" && wg.players <= 2) && !(oneGame(wg) && wg.over) && wg.categories?.by !== "roto" && <SeasonGrid g={wg} m={wm} words={show.words} due={!!wmove?.due} drill={drill} held={heldWords} chart={sportLeague && !oneGame(wg) ? <SeasonRace wg={wg} /> : null} />}
       {wg.bot && <AgainstTheBot g={wg} />}
       {(m.hero.lives || m.hero.notes.length > 0) && <Notes hero={m.hero} />}
       {wg.you && wg.you.team.length > 0 ? (

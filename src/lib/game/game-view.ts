@@ -1,4 +1,5 @@
 import { draftSoonOf, type DraftSoon } from "./draft-soon";
+import { categoriesOf, type CategoriesView } from "../sports/categories-view";
 import type { Castaway, LeagueState, ScoreRow } from "./types";
 import StateLogic from "./state-logic.js";
 import * as Spec from "./game-spec/index.js";
@@ -404,6 +405,8 @@ export interface GameView extends GameRefIn {
   waitingOn?: { leaders: string[]; seats: { name: string; from: number; to: number }[] } | null;
   table: TableRow[];
   you: TableRow | null;
+  /** Lane 6 S4: a sport's categories game, each category's values (head to head's weeks, roto's ranks); absent for any other game. */
+  categories?: CategoriesView;
   /** Everyone on the table, when `table` is a public pool's top and you (else table.length). */
   players: number;
   rules: string[];
@@ -653,6 +656,7 @@ export function gameView(game: GameRefIn, full: LeagueState, playerId: string | 
     drafting,
     table,
     you: table.find((r) => r.you) ?? null,
+    ...((c) => (c ? { categories: c } : {}))(categoriesOf(view)),
     players: everyone.length,
     rules: gameRules(view, undefined, game.newMoments),
     page: compileGame(StateLogic.gameOf(view) as unknown as Record<string, unknown>),
