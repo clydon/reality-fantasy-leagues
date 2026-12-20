@@ -895,7 +895,7 @@ function WaiverBlockIn({ show, wg, wk, onClaim, onRun, reveal }: { show: ShowDat
   const claim = wk.spots.find((x) => x.dropId === dropId)?.addIds ?? [];
   const pos = wk.order.findIndex((o) => o.you) + 1;
   const plays = claimPlays(show, wg.leagueId, wk.period?.due);
-  const safety = [wk.period?.due ? `Claims run ${when(wk.period.due)}${plays ? ` · ${plays}` : ""}` : null, !wk.shared && pos > 0 ? `you claim ${ordW(pos)} of ${wk.order.length}` : null].filter(Boolean).join(" · ");
+  const safety = [wk.period?.due ? `Claims close ${when(wk.period.due)}${plays ? ` · ${plays}` : ""}` : null, !wk.shared && pos > 0 ? `you claim ${ordW(pos)} of ${wk.order.length}` : null].filter(Boolean).join(" · ");
   // Every replacement owed, by name (E3: the card named one of three while the sheet named all three).
   const owed = wk.replace.map(faceOf).filter((f): f is NonNullable<typeof f> => !!f);
   // One yellow a screen (round e3r check): a lineup with a spot the bench can fill now leads, so this button is the quiet one then.
@@ -2034,7 +2034,8 @@ export function OutlastStandings({ show, wg, gl, drill }: { show: ShowData; wg: 
                 <button type="button" onClick={() => (p.you ? drill.open({ kind: "person", playerId: p.playerId, episode: null }) : drill.open({ kind: "you-them", playerId: p.playerId }))} className="min-w-0 text-left">
                   <b className="block truncate text-[16px]">{p.you ? "You" : p.first}</b>
                   <small className="block text-[13px] leading-snug text-muted-foreground">
-                    {champ ? `${firstName(champ.name)} won it all` : inn ? `${inn} still in · ${rev ? `${inn} fewer each time someone goes home` : `+${inn} each time someone goes home`}` : "none still in"}
+                    {/* The rule once, under the rows; each row its count (lane 3 part 4's check: the rule four times over read as noise). */}
+                    {champ ? `${firstName(champ.name)} won it all` : inn ? `${inn} still in` : "none still in"}
                     {!rev && inn > 0 ? ` · could reach ${num(outlastReach(wg, p.value, inn))}` : ""}
                   </small>
                 </button>
@@ -2234,13 +2235,14 @@ export function KeptBoard({ show, wg, gl, drill }: { show: ShowData; wg: GameVie
     const p = gl.field.find((x) => x.playerId === id)!;
     return p.you ? "You" : p.first;
   };
+  // Whose picks have earned most, a fact (lane 3 part 4's check: "Sam drafted best" beside 4th place read as a judgement against the
+  // standings, which count only what was started or counted).
+  const whose = (id: string) => (who(id) === "You" ? "Your" : `${who(id)}'s`);
   const verdict = !best
-    ? "Who drafted best shows after the first results"
+    ? "Whose picks earned most shows after the first results"
     : best.ids.length === 1
-      ? auction
-        ? `${who(best.ids[0])} bought best · ${plural(best.points, "point")} for ${money(spent(best.ids[0]))}`
-        : `${who(best.ids[0])} drafted best · ${plural(best.points, "point")} from ${best.ids[0] === gl.you?.playerId ? "your" : "their"} picks`
-      : `${andWords(best.ids.map(who))} ${auction ? "bought" : "drafted"} best · ${plural(best.points, "point")} each`;
+      ? `${whose(best.ids[0])} ${auction ? "buys" : "picks"} earned most · ${plural(best.points, "point")}${auction ? ` for ${money(spent(best.ids[0]))}` : ""}`
+      : `${andWords(best.ids.map(whose))} ${auction ? "buys" : "picks"} earned most · ${plural(best.points, "point")} each`;
   const steal = auction
     ? ([...b.picks].filter((x) => pts(x.castawayId) > 0 && (x.price ?? 0) > 0).sort((x, y) => pts(y.castawayId) / y.price! - pts(x.castawayId) / x.price! || x.price! - y.price!)[0] ?? null)
     : ([...b.picks].filter((x) => pts(x.castawayId) > 0).sort((x, y) => pts(y.castawayId) - pts(x.castawayId) || y.n - x.n)[0] ?? null);
@@ -2272,7 +2274,8 @@ export function KeptBoard({ show, wg, gl, drill }: { show: ShowData; wg: GameVie
           {seats.map((x) => (
             <span key={x.id} data-board-sum={x.person!.you ? "you" : x.person!.first} className={`flex flex-col items-center rounded-b-[10px] pb-2 pt-1.5 ${x.person!.you ? "chosen" : ""}`}>
               <b className="type-num text-[19px] leading-none">{num(sums.get(x.id) ?? 0)}</b>
-              <small className="text-[10.5px] text-muted-foreground">points</small>
+              {/* What its picks earned, whoever started them: not the seat's standing (the check: "7 points" beside a standing of 14). */}
+              <small className="text-[10.5px] text-muted-foreground">from {auction ? "buys" : "picks"}</small>
               {auction && <small data-board-spent className="text-[10.5px] text-muted-foreground">for {money(spent(x.id))}</small>}
             </span>
           ))}

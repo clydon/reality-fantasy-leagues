@@ -275,7 +275,25 @@ function LeagueHeader(p: LeagueProps & { gl: GlanceM; final: boolean; drafting: 
           {p.lifeCard === "before" || p.lifeCard === "end" ? null : p.drafting ? <DraftLine d={p.drafting} /> : p.final ? <FinalLine gl={gl} champs={championsOf(wg, gl)} oneEp={p.oneEp ? epName(show.words, wg.from ?? wg.through, "short") : null} solo={gl.field.length === 1 && wg.gameType === "active-roster" && wg.you ? (((y) => (y ? `${y.pct}% of your best lineup` : null))(bestLineup(wg.you, slotsOf(wg)))) : null} soloLine={gl.field.length === 1 && wg.you && wg.table.some((r) => r.lives !== undefined) ? lastedWords(poolSeat(wg.table[0], Math.max(1, wg.from ?? 1), wg.through), episodesOf(show) || wg.through).replace(/^./, (c) => c.toUpperCase()) : gl.field.length === 1 && gl.you && typeof wg.page.facts.bank === "number" ? `${num(gl.you.value)} from your ${num(wg.page.facts.bank)}` : null} bank={typeof wg.page.facts.bank === "number"} after={typeof wg.page.facts.bank === "number" && wg.you ? <NeverBet show={show} wg={wg} /> : null} /> : wg.waitingOn ? <WaitingLine show={show} wg={wg} /> : p.oneEp && wg.through < (wg.from ?? 0) ? <OneEpLine show={show} wg={wg} /> : p.firstVisit && !wg.over && wg.page.facts.bank == null ? <WhoIsIn show={show} wg={wg} /> : <YourLine {...p} gl={gl} wg={wg} />}
         </>
       )}
+      {g.stageOf && <OverallLink show={show} g={g} />}
     </header>
+  );
+}
+
+/** A stage's own page: the game it's part of and your place overall, a tap back to it (lane 3 part 4's check: a stage's page led with
+ *  "1st · 5.5 points ahead of Riley" where the game that decides the winner had you 4th). */
+function OverallLink({ show, g }: { show: ShowData; g: GameView }) {
+  const parent = (show.play ?? []).find((x) => x.leagueId === g.stageOf);
+  if (!parent) return null;
+  const you = glanceOf(parent, { next: show.upNext?.number ?? null, watcher: false }).you;
+  return (
+    <NavLink href={paths.gamePage(show.header?.seasonId ?? "", parent.leagueId)} data-stage-overall={parent.leagueId} className="nd-press relative mx-4 mt-1 flex min-h-11 items-center gap-1 text-[14px] text-muted-foreground">
+      <span className="min-w-0 truncate">
+        A stage of <b className="font-semibold text-foreground">{parent.name}</b>
+        {you ? ` · ${ord(you.place)} overall` : ""}
+      </span>
+      <ChevronRight className="size-4 flex-none" aria-hidden />
+    </NavLink>
   );
 }
 
@@ -292,6 +310,8 @@ function playsLine(wg: GameView, gl: GlanceM, episode: string): string {
   }
   // How many start: your lineup's, else the game's own (a watcher has no lineup: the cold read's "Lineup · points" for Casey).
   const slots = wg.lineup?.slots ?? (/^lineup\b/i.test(gl.kind) ? f.start : null);
+  // Best ball says how it scores (the check's cold read, lane 3 part 4: "Auction · points" and a tag left it to a guess).
+  if (has(wg.page, "badge", "counted") && f.best && !f.cut && !f.raceTo && /· points$/.test(gl.kind)) return `Your best ${num(f.best)} count ${each} · most points wins`;
   if (slots && !has(wg.page, "badge", "counted") && !f.cut && !f.raceTo) {
     const start = `Start ${num(slots)} ${each}`;
     if (wg.page.rank === "matchups") return `${start} · win your matchups`;
@@ -595,7 +615,10 @@ function MineTab(p: LeagueProps & { gl: GlanceM; second: TabKey; onTab: (t: TabK
   const seasonId = show.header?.seasonId ?? "";
   const n = gl.now;
   // Which of today's strips a state still needs (the draft, waivers, a card, a call, airing): the move this tab doesn't draw itself.
-  const drawn = (n.editor === "lineup" && !!wg.lineup) || (n.editor === "pick" && !!wg.pick) || (n.editor === "answers" && m.inPlace === "questions");
+  // A week of waivers this tab draws (its card says who went home and has the Replace button): the strip over it said the same in a
+  // second yellow (the check's cold read, lane 3 part 4: two yellow asks for one move).
+  const waiversDrawn = p.moveKind === "waivers" && !!p.waivers && (p.waivers.stage === "open" || (p.waivers.stage === "processed" && !!p.waivers.run) || p.waivers.revealFirst !== null);
+  const drawn = (n.editor === "lineup" && !!wg.lineup) || (n.editor === "pick" && !!wg.pick) || (n.editor === "answers" && m.inPlace === "questions") || waiversDrawn;
   const stripNode = drawn || n.state === "out" ? null : strip.due || strip.tag === "Draft" ? <Strip strip={strip} g={wg} show={show} className="mb-3" /> : strip.go && !strip.inPlace ? <OptionalLine strip={strip} g={wg} show={show} /> : null;
   const waiver = waiverLine(p.waivers, wg, when, show.words, p.moveKind === "waivers" && strip.due);
   // The finale next (its season picks lead or follow), whether or not it counts double (lane 3: an Outlast's "Who wins?").

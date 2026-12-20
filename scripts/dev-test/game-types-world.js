@@ -105,6 +105,8 @@ function settleAuction(s, spec, tag) {
   const fav = new Map(s.castaways.map((c) => [c.id, s.players.filter((p) => S.originalDraftPicks(s, p.id).some((x) => x.id === c.id)).length]));
   const statuses = new Map(s.castaways.map((c) => [c.id, { status: c.status, placementOrder: c.placementOrder }]));
   for (const c of s.castaways) Object.assign(c, { ownerIds: [], status: "active" });
+  // No lineups: the copy's were Lineup League's simulated ones (Tonight's card read Eric "+1 bench" off them, someone else's).
+  for (const ep of s.episodes) for (const k of ["lineups", "lineupsLocked", "captains"]) delete ep[k];
   s.draftPicksMade = 0;
   s.draftLog = [];
   if (s.midSeason) s.midSeason.log = [];

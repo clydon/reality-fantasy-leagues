@@ -338,7 +338,9 @@ export function glanceOf(g: GameView, ctx: GlanceCtx = {}): GlanceM {
       // Lane 3 part 3 (W17, the catalog's cut-line: "Safe or not"): at risk or safe in words, never a place that hides it ("2nd" of
       // two left was the one the next cut takes).
       standing = danger ? "At risk" : `${ord(you.place)} · safe`;
-      goal = margin != null ? (danger ? `${amount(margin)} from safe` : `${amount(margin)} above the cut`) : "";
+      // At risk says when the cut lands (lane 3 part 4's check: the plate gave the standing, not the episode it's decided after).
+      const when = danger && l?.label ? l.label.charAt(0).toLowerCase() + l.label.slice(1) : null;
+      goal = [margin != null ? (danger ? `${amount(margin)} from safe` : `${amount(margin)} above the cut`) : null, when].filter(Boolean).join(" · ");
     }
   } else if (design.goal === "alive") {
     standing = you.out ? "Out" : "Still in";
