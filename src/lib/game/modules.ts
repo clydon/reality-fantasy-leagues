@@ -525,7 +525,7 @@ export function cardWords(lead: Pick<LeadWords, "chip" | "fact">, life: { life: 
       ? life.line
       : life.life === "final"
         ? // Head to head's own next (out of the playoffs, the final and whom) says it; "Finale next" would say it twice or wrongly.
-          /^Out of|next/i.test(lead.fact)
+          /^Out of|\bnext\b/i.test(lead.fact)
           ? lead.fact
           : lead.fact
             ? `Finale next · ${lead.fact.split(" · ")[0]}`

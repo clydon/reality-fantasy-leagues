@@ -2348,7 +2348,30 @@ in BACKLOG 569's long checks and left alone: nothing in that step touches answer
 (blind.js's E1d check: a kind it answers, Spec.botAnswers). Whether trivia is a kind bots answer (bots.ts runBots), or the check
 expects what bots don't do. Who takes it: the bots/E1 work. [S · bots]
 
-**577. The game-type plan's lane 2 (lineups and head to head): what part 1 left** (the redesign lane, session 26, 2026-12-20;
+**578. Lane 2's leftovers** (the redesign lane, session 28, 2026-12-20; decisions.md "Lane 2, part 3"; lane 2's story). Each with who
+takes it:
+1. **The finale's scenarios, an engine step** (l2-shape.md §F): "Finale · you win if Jenna wins", "nobody can catch you", "you can't
+   catch Jordan" need what one episode can still score for each seat (its people still in, the rulebook's most a moment can give, a
+   captain's and the finale's multipliers, a pool's one more pick). Nothing bounds it today, so no view says it (first views never
+   guess). The words are ready (modules.ts lifeWords `winIf`, finaleNotice). [engine · after the lanes]
+2. **Objectives' witness:** the fixture's picks score nothing on a card of moments, so W15 is a lineup won by episodes won; objectives'
+   ticks wait for lane 5's witnesses (W8 to W13). [L5]
+3. **A bye on Rivals' My team** still shows "Ep 6 · your lineup · Locked" with three starters and the watch along's chip "Cristian 0 ·
+   Eric 0 · Jelly 0" for an episode that doesn't count for you (the critique's first issue; the plate now says the bye): "You sit out
+   Ep 6 · Next: Ada, Ep 7" in the lineup card's place. [L2 follow-up, or L6 with the Season league's bye]
+4. **A group slot left empty says "All set"** over "No group yet · Choose one above · no group, it scores nothing" (W20): "1 to do",
+   the slot named in the game's word ("Tribe") with its own Pick button. [L3 with the draft board's slots]
+5. **The castaway's sheet lists only the episodes they scored in** (the cold read: Ep 3 and Ep 5 missing, so "+0 Ep 5" can't be
+   checked there): a "nothing" row for each episode they played. [L3 or L4, the person sheet]
+6. **Standings by the game's rule** (the critique's question): head to head and weeks won still show "Left on the bench" in points;
+   head to head's record column ("Won · lost · tied" over "2–0–2", A4) and "points for". Whether Standings is composed from the win
+   rule is the user's (lane 2's story names it). [the user]
+7. **Cards kept before `weeks` and `sidePoints`** read a weeks-won or teams game as before until they're made again (no real game is
+   either; no CARDS_FORMAT bump). [the cards lane, if a real game ever is]
+8. The race swatch beside the total may read as a minus sign ("— 21") for some; kept as the sports lane's canonical part (named in the
+   story for the user). [the user]
+
+**577. ✅ Done 2026-12-20 (lane 2, parts 1 to 3; what was left moved to 578). The game-type plan's lane 2 (lineups and head to head): what part 1 left** (the redesign lane, session 26, 2026-12-20;
 docs/PLAN-game-types.md; the round docs/design-round/l2-intent.md, -pfd.md, -shape.md; decisions.md "Lane 2, part 1"; the before
 frames .ui-atlas/stories/game-types/l2-before/mid-alex/, the part's frames l2-wip/mid-alex/). **Built in part 1** (db54d43f,
 b8635515): the race over Standings' rows (RaceChart with a `floor` for a bank; a row's swatch; a row lighting its line, its face opening
@@ -2384,7 +2407,7 @@ winner slide in records; Your season's race; waivers' head, plate and Who's free
 plus: (i) the claim sheet shows the holders' faces too (the page does); (j) the main session's two notes for the check: the race
 swatch moved beside the total as a 20 px run of the line (as the sports lane did, e7806f52 on redesign-sports), and the lineup row's
 "Ep 5 0" checked (part 1 says "nothing in Ep 5") with the person's sheet found from the row in the cold read; (k) a playoffs world
-for W4 frames (alex is out of them in the final state; riley in the final shows "Final · Jordan next"). [L · redesign]
+for W4 frames (alex is out of them in the final state; riley in the final shows "Final · Jordan next"). **Part 3 (session 28, 2026-12-20, 4def03dc, 5844f643): (d) to (k) done** (decisions.md "Lane 2, part 3"); the check and its batch; lane 2's story; what's left is 578. [L · redesign]
 
 **576. ✅ Done 2026-12-20 (lane 1, parts 1 to 7; what was left moved to L2, L3, Home's 573 and the sports lane: see part 7). The game-type plan's lane 1: what part 1 left** (the redesign lane, session 19, 2026-12-19; docs/PLAN-game-types.md; the round
 docs/design-round/l1-views-intent.md, -pfd.md, -shape.md; the before frames .ui-atlas/stories/game-types/before/<state>-<who>/, all six

@@ -59,7 +59,7 @@ const MODULES = [
     F: 'Standings: the line graph over the whole season (scrub an episode, the bars under it show that moment; at rest "now"), the bars, the season grid; a handicap is a head start on the line; reverse says "fewest wins" in the header',
     grandma: 'Your place and the gap in words; faces with names, no legend.',
     lover: 'Every episode\'s total and change on the line, the bars "now", the grid\'s per-episode points, points for and against.',
-    s: V('B-PPBB', 'B-BBB-', 'B-BB--', 'B-BB--', 'B-BBBB', 'B-BPB-', 'M-PMM-', '--BPB-'),
+    s: V('B-PPBB', 'B-BBB-', 'B-BB--', 'B-BB--', 'B-BBBB', 'B-BPB-', 'M-PBM-', '--BPB-'),
     notes: ["Lane 1 (parts 1 to 7, 2026-12-20): Tonight's card (the place chip, the gap in words, your people), the watch along's chip, row and door, the Games row, Home's plate and champion plate, and the reveal's slide a game, built on every state (frames: game-types/after/<state>-<who>/).", "The season graph is RaceChart (src/new/sports/race-chart.tsx, canonical for shows and sports): the end card's second card and Tonight's opened ended card. Standings during the season still has bars and the grid: L2 draws the race over its rows (a row lighting its line).", "The finale's 'you win if ...' needs finale scenarios at a glance (BACKLOG 576 (i), (k)): the views say 'Finale next · 2 points behind Jordan'. The bell's lines have no frames (the witness world sends none)."],
   },
   {
@@ -98,7 +98,7 @@ const MODULES = [
     F: 'Matchup (this week), Schedule (every week\'s opponent, the result, the record, the playoff line; a bracket after the cut), Standings by record with points for as the tiebreak',
     grandma: '"You\'re playing Riley this week, and you\'re winning."',
     lover: 'Points for and against, the schedule ahead, the playoff picture, each slot\'s duel.',
-    s: V('M-PPPP', 'M-PPP-', 'M-MMM-', 'M-PMM-', 'M-PPPP', 'M-PMM-', 'M-MMM-', '--MMM-'),
+    s: V('M-BBBB', 'M-BBB-', 'M-BBB-', 'M-PMM-', 'M-BPBB', 'M-PPP-', 'M-MBM-', '--BBB-'),
     notes: ['Built: this week\'s opponent, W–L, the Matchup tab (league-page.tsx:869, 1738). Missing: the season schedule, a bracket, the watch along\'s opponent line (BACKLOG 572.2), W/L in the reveal.'],
   },
   {
@@ -124,7 +124,7 @@ const MODULES = [
     F: 'Standings by weeks won, each week\'s winner and margin',
     grandma: 'Crowns you can count.',
     lover: 'Each week\'s points for everyone, the close calls.',
-    s: V('M-PMPP', 'M-PPP-', 'M-MMM-', 'M-PMM-', 'M-PPPP', 'M-MMM-', 'M-MMM-', '--MMM-'),
+    s: V('M-BMPP', 'M-PPP-', 'M-MMM-', 'M-PMM-', 'M-BPPP', 'M-MMM-', 'M-MMM-', '--MMM-'),
   },
   {
     id: 'race', group: 'lead', name: 'Race to a target',
@@ -177,7 +177,7 @@ const MODULES = [
     on: ['twist:teams', 'dial:rank.teams.made=draw', 'dial:rank.teams.made=choose', 'dial:rank.teams.score=sum', 'dial:rank.teams.score=mean', 'dial:rank.teams.unplaced=smallest', 'dial:rank.teams.unplaced=none'],
     G: '"Team Orchid 2nd · you added 6 points"', chip: '"2nd"', watcher: '"Team Lake leads · 4 points ahead"', C: 'Team totals with their members\' faces', E: 'Your team\'s members and what each added', F: 'Team standings, then people within teams',
     grandma: 'Which team you\'re on and where it is.', lover: 'Each member\'s share, the mean or sum rule.',
-    s: V('P-MMMM', 'M-MMM-', 'M-MMM-', 'M-MMM-', 'M-MMMM', 'M-MMM-', 'M-MMM-', '--MMM-'),
+    s: V('P-BMMM', 'M-MMM-', 'M-MMM-', 'M-MMM-', 'M-BMMM', 'M-MMM-', 'M-MMM-', '--MMM-'),
     notes: ['Only a picture before the start (first-look.tsx:64); the game data has teams, nothing draws them.'],
   },
 
@@ -203,7 +203,7 @@ const MODULES = [
     F: 'Scores: everyone\'s bench line under their row; Standings: a season column of points left on the bench, and the best lineup each could have started',
     grandma: 'One line saying who sat out and scored.',
     lover: 'Bench cost for everyone over the season, the optimal lineup a week.',
-    s: V('--DDPM', '--MMM-', '--PPM-', '--MMM-', '--MMMM', '--MMM-', '--MMM-', '--MMM-'),
+    s: V('--BBBP', '--MMM-', '--PPM-', '--MMM-', '--MMMM', '--MMM-', '--MMM-', '--MMM-'),
     notes: ['Yours is on Scores (league-page.tsx:1386); everyone\'s only in sheets (game-week.tsx:805, lineup-sheet.tsx:326); "Bench cost" in the person sheet; the "Left on your bench" award is filtered out (league-page.tsx:1334). BACKLOG 575 designs Scores\' everyone\'s bench.'],
   },
   {
@@ -284,7 +284,7 @@ const MODULES = [
     on: ['dial:score.by=moments', 'dial:score.by=stats'],
     G: 'On the lineup editor’s row: the last episode’s points split, "+4 · −1"', C: 'A mini chart: one bar an episode, scored-for stacked above the line and scored-against below, so a run of minuses shows at a glance', E: 'Each episode’s points as a number, then its moments split three ways: scored for (+, each with its points), neutral (0), scored against (−)', F: 'The person’s sheet in a game that scores them: every episode as E, the season’s for and against totals; the sign of a moment comes from the game’s own scoring table, never from the moment’s name',
     grandma: 'The sign and the number first: green plus, red minus.', lover: 'Every moment and its points, by episode, one tap down; for and against over the season.',
-    s: V('--PPPM', '--MM--', '------', '--MM--', '------', '------', '------', '--MM--'),
+    s: V('--BBBP', '--MM--', '------', '--MM--', '------', '------', '------', '--MM--'),
     notes: ['Today the person sheet lists each episode’s moments as a wall of words with no points ("Points an episode 1.8 · 3 of 16"); the lineup editor’s row shows only a total. Lane 2 builds it.'],
   },
 
@@ -399,7 +399,7 @@ const MODULES = [
     on: ['twist:captain', 'dial:multiply.on=captain'],
     G: '"Captain Jenna · double points"', C: 'A "×2" tag on the captain\'s face, "Captain" under the name', E: '"+9 (×2)" on the points', F: 'Set your captain in My team',
     grandma: 'One face marked double.', lover: 'Captain points over the season.',
-    s: V('--PPPM', '--MM--', '--MM--', '--MM--', '--MM--', '--PP--', '--MM--', '--MM--'),
+    s: V('--BBBM', '--MM--', '--MM--', '--MM--', '--MM--', '--PP--', '--MM--', '--MM--'),
     notes: ['The CAPT badge is a white block (BACKLOG 575.3).'],
   },
   {
@@ -410,7 +410,7 @@ const MODULES = [
       'dial:score.multiply.per=team', 'dial:score.multiply.per=slot', 'dial:score.multiply.then=repeat', 'dial:score.multiply.then=ratio'],
     G: '"Double points tonight"', C: 'A quiet "×2" tag on the episode', E: 'Points shown with their ×2', F: 'The header chip; the episode',
     grandma: 'Double points, said once.', lover: 'What the multiplier added.',
-    s: V('--PPPM', '--MM--', '--MM--', '--MM--', '--MM--', '--MM--', '--MM--', '--MM--'),
+    s: V('--BBBM', '--MM--', '--MM--', '--MM--', '--MM--', '--MM--', '--MM--', '--MM--'),
   },
   {
     id: 'cut-line', group: 'marks', name: 'The cut and the playoffs',
@@ -470,7 +470,7 @@ const MODULES = [
     on: [],
     G: '"You win if Jenna wins"', C: 'What must happen for you to win, in one sentence with the faces it hangs on', E: 'Every scenario for everyone', F: 'The finale panel',
     grandma: 'One sentence: what you need.', lover: 'Every path to the win.',
-    s: V('---B--', '---P--', '---P--', '---P--', '---P--', '---P--', '---M--', '---B--'),
+    s: V('---B--', '---P--', '---P--', '---P--', '---P--', '---P--', '---B--', '---B--'),
     notes: ["The page's finale card says what it hangs on, no guess ('Still in for you: Ori, Sharonda, Mike': decisions.md, Lane 1 part 5). The glance views say 'Finale next · <the gap>'; 'you win if ...' at a glance waits on finale scenarios (BACKLOG 576 (i), (k)). Home's set plate shows only with no move due."],
   },
   {

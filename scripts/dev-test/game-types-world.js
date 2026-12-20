@@ -52,6 +52,41 @@ async function setState(pool, id, edit) {
   await pool.query("UPDATE leagues SET state = $2, updated_at = now() WHERE id = $1", [id, JSON.stringify(state)]);
 }
 
+/** Each game's waiver week on the season's clock, as every app write leaves it (db.ts stamps the air times, WaiverLogic.refresh): the
+ *  fixture writes its states directly, so a week's stored claim time was its opening plus a day, where the app's says the day before
+ *  the next episode (lane 2 part 3: the Games row and the waivers page disagreed). Only the stored week's times change. */
+async function stampWaiverClocks(pool, ids) {
+  const Air = require("../../src/lib/game/air-schedule.js");
+  for (const id of ids) {
+    const { rows } = await pool.query(
+      `SELECT l.state, to_char(ss.premiere_date, 'YYYY-MM-DD') AS premiere_date, to_char(ss.air_time, 'HH24:MI') AS air_time, ss.air_tz, sad.air_dates
+         FROM leagues l JOIN shows s ON s.slug = l.state->'settings'->>'showId'
+         JOIN show_seasons ss ON ss.show_id = s.id AND ss.season_number::text = l.state->'settings'->>'wikiSeason'
+         LEFT JOIN season_air_dates sad ON sad.season_id = ss.id WHERE l.id = $1`,
+      [id]
+    );
+    if (!rows.length) continue;
+    const r = rows[0];
+    const state = S.migrateLeagueState(r.state);
+    if (!S.WaiverLogic.supported(state) || !S.WaiverLogic.current(state)) continue;
+    const season = { premiereDate: r.premiere_date, airTime: r.air_time, airTz: r.air_tz };
+    const stamped = structuredClone(state);
+    for (const ep of stamped.episodes) {
+      const at = Air.episodeAirTime(season, ep.number, r.air_dates || {});
+      if (at) ep.airsAt = at.toISOString();
+    }
+    S.WaiverLogic.refresh(stamped);
+    const was = S.WaiverLogic.current(state);
+    const now = S.WaiverLogic.current(stamped);
+    await setState(pool, id, (s) => {
+      const p = S.WaiverLogic.current(s);
+      if (!p || p.id !== was.id) return;
+      if (p.phase === "open") p.processAt = now.processAt;
+      p.closesAt = now.closesAt;
+    });
+  }
+}
+
 async function up(pool, { state = "mid", held = false, art = false, pairwise = false } = {}) {
   if (!STATES.includes(state)) throw new Error(`--state is one of ${STATES.join(", ")}`);
   await down(pool);
@@ -101,6 +136,7 @@ async function up(pool, { state = "mid", held = false, art = false, pairwise = f
       });
   // Archived (step 10 part 2b): settings.archivedAt in the league's state (leagues.settings is generated from it).
   if (state === "archived") for (const id of Object.values(leagues)) await setState(pool, id, (s) => (s.settings.archivedAt = new Date().toISOString()));
+  await stampWaiverClocks(pool, Object.values(leagues));
   await rp.load(pool, made.couchId);
   // The season's rulebook (as the walker's route w makes it): Score it, the watch along's cast card and its game rows need one.
   await require("../../db/rulebooks.js").ensureSeasonRulebook(pool, made.seasonId);

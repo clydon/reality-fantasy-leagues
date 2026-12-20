@@ -192,3 +192,9 @@ test("couch teams speak of your team, never a teammate as the one to beat; the f
   assert.equal(M.leadWords({ lead: "teams", seats: seats.map(({ side, ...s }) => s) }).line, "Tied 1st · 1 point behind Jordan");
   assert.deepEqual(M.finaleNotice("Lineup League", "2nd · 2 points behind Jordan"), { title: "Finale next in Lineup League", body: "2nd · 2 points behind Jordan" });
 });
+
+test("the finale card keeps head to head's own next ('Final · Jordan next'), never 'Finale next · Final' (lane 2 part 3)", () => {
+  assert.equal(M.cardWords({ chip: "2nd", fact: "Final · Jordan next" }, { life: "final", line: "Finale next" }, { place: 2 }).fact, "Final · Jordan next");
+  assert.equal(M.cardWords({ chip: "Out", fact: "Out of the playoffs" }, { life: "final", line: "Finale next" }, { place: 5 }).fact, "Out of the playoffs");
+  assert.equal(M.cardWords({ chip: "2nd", fact: "2 points behind Jordan" }, { life: "final", line: "Finale next" }, { place: 2 }).fact, "Finale next · 2 points behind Jordan");
+});
