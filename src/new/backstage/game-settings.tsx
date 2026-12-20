@@ -317,9 +317,15 @@ function GameSettingsBody({ seasonId, couchId, show, g, write, line, siblings }:
       )}
       <Label>How it plays</Label>
       <div className="rounded-[10px] bg-card px-3.5">
-        <SettingLine id="pace" icon="clock" label="How moves lock" value={g.pace.mode === "own" ? "At your own pace · moves lock as you each watch" : `Together · ${g.pace.mode === "strict" ? "no late moves" : "late moves on the honor system"}`} fixed={g.pace.mode === "own" ? "Chosen when the game started" : frozen} open={open === "pace"} onToggle={() => toggle("pace")}>
-          <PaceCards seasonId={seasonId} couchId={couchId} g={g} can={can} why={why} word={E} />
-        </SettingLine>
+        {/* Rule 2 (lane 6 parts 18 and 19): a sport's moves, lineups and picks, lock at kickoff for everyone at either pace, so there are
+            no late moves to choose; the pace only says when you see results. */}
+        {sport ? (
+          <SettingLine id="pace" icon="clock" label="How moves lock" value={`At kickoff · ${g.pace.mode === "own" ? "results wait until you've caught up" : "results as the games end"}`} fixed="Every move locks at its game's kickoff" open={false} onToggle={() => {}} />
+        ) : (
+          <SettingLine id="pace" icon="clock" label="How moves lock" value={g.pace.mode === "own" ? "At your own pace · moves lock as you each watch" : `Together · ${g.pace.mode === "strict" ? "no late moves" : "late moves on the honor system"}`} fixed={g.pace.mode === "own" ? "Chosen when the game started" : frozen} open={open === "pace"} onToggle={() => toggle("pace")}>
+            <PaceCards seasonId={seasonId} couchId={couchId} g={g} can={can} why={why} word={E} />
+          </SettingLine>
+        )}
         {L && (
           <SettingLine id="lineup" icon="team" label="Who scores each week" value={`${L.starters} of your ${L.starters + L.bench} · ${L.bench} on the bench${L.fill !== null ? " · fills an empty slot" : ""}`} changed={L.starters !== L.rec.starters} fixed={frozen} open={open === "lineup"} onToggle={() => toggle("lineup")}>
             <LineupControl g={g} can={can} write={write} compact word={E} />

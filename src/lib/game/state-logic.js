@@ -9828,7 +9828,13 @@ class AnswerLogic {
   }
   // Whether a seat answers by its own mark (closed, lateEpisode): one catching up in a game at your own pace, a computer player too
   // (bot-logic.js catchUpAnswers). A late joiner catching up in a live game still answers once they're on the live episode.
-  static ownWeek(state, playerId){ return GhostLogic.ownPace(state) && GhostLogic.isCatchingUp(state, playerId); }
+  // Never in a sport's game (rule 2, GhostLogic.kicksOff): its picks close at kickoff for everyone, so a seat behind answers the game's
+  // week on the game's clock, as a live seat does.
+  static ownWeek(state, playerId){ return GhostLogic.ownPace(state) && GhostLogic.isCatchingUp(state, playerId) && !GhostLogic.kicksOff(state); }
+  // Whether a game's questions are settled by a sport's games (a game's final or a stat in it, or one asked of each game): rule 2's.
+  static onSports(state){
+    return AnswerLogic.questions(state).some(q => !!q && (q.each === 'game' || (!!q.settle && (q.settle.by === 'final' || q.settle.by === 'stat'))));
+  }
   // The episode a question asked each episode is answered for now: this week's (currentEpisodeNumber: the one picks and
   // lineups are for), or null (waiting for its phase, past its end).
   static episodeNow(state){ return currentEpisodeNumber(state); }
@@ -10965,7 +10971,7 @@ class GhostLogic {
   // between an episode airing and its results arriving, when settlePace has it catching up again). Their move runs on a copy where the episode is still open (lateCopy, through applyAs), and the
   // episode remembers it was set late (ep.lateSet), the couch's quiet marker.
   static playsOwnPace(state, playerId){
-    // (A sport's lineup game plays live for its moves whatever the pace: kicksOff, below; lateWindow never opens for it.)
+    // (A sport's game plays live for its moves whatever the pace, its lineups and its picks: kicksOff, below; lateWindow never opens for it.)
     const p = Core.getPlayer(state, playerId);
     return !!p && GhostLogic.pace(state) !== 'strict' && !p.disabled && !p.automated && !isGhost(p) && !GhostLogic.isCatchingUp(state, playerId);
   }
@@ -11026,7 +11032,10 @@ class GhostLogic {
   // Rule 2 (the user, 2026-12-20, BACKLOG 590): a sport's lineup locks at each player's kickoff for everyone, whether or not they've
   // watched. Own pace and the spoiler shield only hide its results: a seat behind's copy keeps its week's locks (rewindTo), a late
   // move gets no window (lateWindow) and nothing reopens the week (lateCopy, applyAs). A show's game keeps its own-pace lineups.
-  static kicksOff(state){ return StatsLogic.on(state); }
+  // Its picks too (the main session, 2026-12-20, lane 6 part 19): a Pick'em, a Call it, Pick a few or Squares closes at its game's
+  // start for everyone, whatever their pace (AnswerLogic.ownWeek steps aside: closed and lateEpisode read the game's clock); a pick
+  // missed at the lock is no pick, as anyone's.
+  static kicksOff(state){ return StatsLogic.on(state) || SquaresLogic.on(state) || AnswerLogic.onSports(state); }
   // The league as it stood going into episode `n`, with `n` still open: what a late move is checked against (its results hidden,
   // as they would be at airtime; who's on whose team as it is, since waivers and trades keep their times).
   static lateCopy(state, n){
