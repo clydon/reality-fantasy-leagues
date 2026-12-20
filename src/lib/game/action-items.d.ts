@@ -1,7 +1,7 @@
 // Types for action-items.js (plain CommonJS so db/reminders.js can require it under bare node).
 import type { Episode, LeagueState } from "./types";
 
-export type ActionKind = "notifications" | "invite" | "lateJoin" | "draftStart" | "draftTurn" | "blindDraft" | "lineup" | "pick" | "prediction" | "results" | "pickup";
+export type ActionKind = "notifications" | "invite" | "lateJoin" | "draftStart" | "draftTurn" | "blindDraft" | "lineup" | "pick" | "prediction" | "results" | "pickup" | "squares";
 
 /** A game's draft as the draft room runs it; null for a game with nothing to draft. */
 export type DraftKindOf = "snake" | "blind" | "draw" | "auction";

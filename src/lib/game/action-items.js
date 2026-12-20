@@ -293,6 +293,17 @@ function liveItems(state, playerId) {
     }
   }
 
+  // Squares (lane 6 part 14, S5): a seat with none while they can still be taken (before the game's first lock, or a seat with none
+  // after it while a game's open), in a game where they're picked (a dealt game deals them).
+  if (StateLogic.SquaresLogic.on(state)) {
+    const p = StateLogic.SquaresLogic.parts(state);
+    const from = StateLogic.SquaresLogic.openFrom(state);
+    const ep = from === null ? null : state.episodes.find((e) => e.number === from);
+    if (p && p.take === "pick" && ep && !StateLogic.SquaresLogic.mine(state, playerId).length && [null, "Take at least one square"].includes(StateLogic.SquaresLogic.takeProblem(state, playerId, []))) {
+      items.push({ kind: "squares", text: "Take your squares", href: "", episode: ep.number, deadline: ep.airsAt || null });
+    }
+  }
+
   // Predictions: open on an episode that hasn't locked (BetLogic.closed: its start, as a lineup), and you haven't guessed.
   // Only where side bets count (betsOn: beside a draft).
   if (StateLogic.betsOn(state)) {

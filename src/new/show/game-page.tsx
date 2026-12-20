@@ -10,6 +10,7 @@ import { RuleText, sportLine } from "./rule-text";
 import { useWithRoles } from "../sports/faces";
 import { CallPage } from "../sports/call-page";
 import { CategoriesCard } from "../sports/categories";
+import { SquaresBoard } from "../sports/squares";
 import { sportsTitle } from "@/lib/sports/game-title";
 import { SportGameCard, SportHowItPlays, SportPicks, sportOneQuestion } from "../sports/sport-game-page";
 import { SlatePage, slateQuestion } from "../sports/slate";
@@ -550,6 +551,9 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
       </header>
       {/* Lane 6 S4: a sport's categories game, how its categories stand (sports/categories.tsx); held, nothing of them. */}
       {wg.categories && !heldWords && <CategoriesCard g={wg} league={sportLeague ?? ""} words={show.words} />}
+      {/* Lane 6 S5: a squares game's board (sports/squares.tsx): take squares, the digits, the pays, who has what. It's the game's
+          standings too, so the season grid and your sheet stay off. */}
+      {wg.squares && sportLeague && <SquaresBoard g={wg} seasonId={seasonId} league={sportLeague} />}
       {sportQ && sportLeague && (
         <>
           <SportPicks seasonId={seasonId} leagueId={g.leagueId} league={sportLeague} q={sportQ} refetch={() => void asksQ.refetch()} part={sportQ.verdict?.state === "known" ? "picks" : "all"} />
@@ -583,7 +587,7 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
           over (its card says how it ended). */}
       {/* Lane 6: a sport's season race week by week, yours white over the field, inside the season's card (sports/season-race.tsx). */}
       {/* Roto has no weeks: its table is the categories card's (lane 6 S4; the grid drew every week 0). */}
-      {!(oneGame(wg) && wg.plays.kind === "result" && wg.players <= 2) && !(oneGame(wg) && wg.over) && wg.categories?.by !== "roto" && <SeasonGrid g={wg} m={wm} words={show.words} due={!!wmove?.due} drill={drill} held={heldWords} chart={sportLeague && !oneGame(wg) ? <SeasonRace wg={wg} /> : null} />}
+      {!(oneGame(wg) && wg.plays.kind === "result" && wg.players <= 2) && !(oneGame(wg) && wg.over) && wg.categories?.by !== "roto" && !wg.squares && <SeasonGrid g={wg} m={wm} words={show.words} due={!!wmove?.due} drill={drill} held={heldWords} chart={sportLeague && !oneGame(wg) ? <SeasonRace wg={wg} /> : null} />}
       {wg.bot && <AgainstTheBot g={wg} />}
       {(m.hero.lives || m.hero.notes.length > 0) && <Notes hero={m.hero} />}
       {wg.you && wg.you.team.length > 0 ? (
@@ -597,7 +601,7 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
         </>
       ) : (
         // A game in stages: you in the stage being played (a pool's picks, a sheet's answers), as any game of its kind shows you.
-        wg.you && wg.plays.kind !== "staged" && <YouSection g={wg} m={wm} show={show} seasonId={seasonId} drill={drill} />
+        wg.you && wg.plays.kind !== "staged" && !wg.squares && <YouSection g={wg} m={wm} show={show} seasonId={seasonId} drill={drill} />
       )}
       </>
       )}

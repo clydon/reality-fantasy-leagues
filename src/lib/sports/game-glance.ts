@@ -37,6 +37,12 @@ export interface GlanceCats {
   records?: { name: string; place: number; wins: number; losses: number; ties: number; you: boolean; champion?: boolean }[];
 }
 
+/** A squares game's facts (lane 6 S5; results.ts): how many squares are yours, and whether the digits are drawn (the lock). */
+export interface GlanceSquares {
+  mine: number;
+  drawn: boolean;
+}
+
 export interface SportGlanceIn {
   /** Its games, in the order they start. */
   events: string[];
@@ -53,6 +59,7 @@ export interface SportGlanceIn {
   /** Whether the viewer holds a game's score (the shield; a game not yet started is never held). */
   held: (event: string) => boolean;
   cats?: GlanceCats;
+  squares?: GlanceSquares;
 }
 
 export interface SportGlance extends LeadWords {
@@ -245,6 +252,11 @@ export function sportGlance(x: SportGlanceIn): SportGlance | null {
   // mark only moves forward, unlike a week's holds that skip around). "Score hidden" only while a game you hold is on and nothing's
   // scored through your mark; nothing to say before anything's scored (a league still to draft).
   const seated = (x.seats ?? []).length > 0;
+  // Squares before a pay (lane 6 S5): your squares and the lock ("6 squares · digits at kickoff"); none yet is the row's move.
+  if (x.squares && !seated && !x.over && x.squares.mine > 0) {
+    const line = `${x.squares.mine} ${x.squares.mine === 1 ? "square" : "squares"} · ${x.squares.drawn ? "digits drawn" : "digits at kickoff"}`;
+    return { shape, line, chip: "", watcher: line, fact: line };
+  }
   if (!seated && x.events.some((e) => x.held(e) && x.games.find((g) => g.id === e && (g.final || g.live)))) return { shape, line: "Score hidden", chip: "Hidden", watcher: "Score hidden", fact: "Score hidden" };
   if (!x.over && !seated) return null;
   if (x.cats && x.cats.by !== "roto") return catsWords(x, x.cats);

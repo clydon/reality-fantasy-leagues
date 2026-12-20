@@ -88,6 +88,15 @@ test("a game by place only: the standing through your mark, held or not; hidden 
   assert.equal(sportGlance({ ...x, seats: [], held: none }), null, "nothing scored, nothing held: the row's own words");
 });
 
+test("squares before a pay: your squares and the lock; none, the row's move; after a pay, the place grammar", () => {
+  const x = { events: ["a"], games: [G("a")], picks: [], asks: false, over: false, players: 4, you: { points: 0, place: null }, seats: [], winners: [], held: none, squares: { mine: 6, drawn: false } };
+  assert.equal(sportGlance(x).line, "6 squares · digits at kickoff");
+  assert.equal(sportGlance({ ...x, squares: { mine: 1, drawn: true } }).line, "1 square · digits drawn");
+  assert.equal(sportGlance({ ...x, squares: { mine: 0, drawn: false } }), null, "none yet: the row's move says it");
+  const paid = { ...x, games: [G("a", { live: true })], seats: [{ name: "Sam", points: 3, place: 1, you: false }, { name: "Alex", points: 1, place: 2, you: true }], you: { points: 1, place: 2 } };
+  assert.equal(sportGlance(paid).line, "2nd · 2 points behind Sam");
+});
+
 test("a game's other questions say their own answer, never the game's winner as theirs", () => {
   const total = (outcome, more = {}) => ({ ...call(finalBK, null, more), picks: [{ q: "total", answer: "overUnder", event: "bk", mine: "over", line: 41.5, outcome }] });
   assert.equal(sportGlance(total("waiting", { games: [BK] })).line, "Your pick: Over 41.5");

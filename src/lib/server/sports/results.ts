@@ -14,7 +14,7 @@ import { gamesHere, markOver, viewWithCalls, type GameHere, type Seat } from "..
 import { games, type Game } from "../show-space";
 import { shortOf } from "@/lib/sports/teams";
 import { latestFor } from "@/lib/sports/categories-view";
-import type { GlanceCats } from "@/lib/sports/game-glance";
+import type { GlanceCats, GlanceSquares } from "@/lib/sports/game-glance";
 import { sportsProviders } from "./index";
 import { stopwatch } from "../timing";
 import type { SportsProvider } from "./types";
@@ -82,6 +82,8 @@ export interface SportResult {
   archived?: boolean;
   /** A categories game (lane 6 S4): its categories, your latest week's and everyone's record in them; absent for any other game. */
   cats?: GlanceCats;
+  /** A squares game (lane 6 S5): your squares and whether the digits are drawn; absent for any other game. */
+  squares?: GlanceSquares;
 }
 
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
@@ -169,6 +171,7 @@ export interface SportPart {
   picks: (SportPick & { episode: number | null })[];
   asks: boolean;
   cats?: GlanceCats;
+  squares?: GlanceSquares;
 }
 
 /** One game's result at the seat and mark `h` reads it at, from its view there (`g`). */
@@ -261,6 +264,7 @@ function partOf(h: { state: LeagueState }, g: GameView, table: GameView["table"]
   const cats = catsOf(g);
   return {
     ...(cats ? { cats } : {}),
+    ...(g.squares ? { squares: { mine: g.squares.mine.length, drawn: !!g.squares.digits } } : {}),
     from: StateLogic.startEpisode(h.state) ?? 1,
     to: StateLogic.endEpisode(h.state) ?? null,
     over: g.over,
@@ -296,6 +300,7 @@ export function resultFrom(p: SportPart, game: { leagueId: string; name: string 
     picks: p.picks.map((x) => ({ q: x.q, answer: x.answer, event: x.episode === null ? x.event : (one ?? events.byEp.get(x.episode)?.[0] ?? null), mine: x.mine, name: x.name, line: x.line, outcome: x.outcome, points: x.points })),
     asks: p.asks,
     ...(p.cats ? { cats: p.cats } : {}),
+    ...(p.squares ? { squares: p.squares } : {}),
   };
 }
 

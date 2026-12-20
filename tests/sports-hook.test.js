@@ -490,6 +490,32 @@ test("squares paid on the 76ers opener: the square of each quarter's end and the
   assert.equal(S.computeScores(next)[0].total, 5);
 });
 
+test("a squares game's page read (lane 6 S5, squares-view.ts): the board and digits for anyone, the pays only through the viewer's mark", () => {
+  const { squaresOf } = jiti("../src/lib/sports/squares-view.ts");
+  const s = squaresLeague();
+  const L = S.SquaresLogic;
+  L.take(s, "ann", [85, 46]);
+  L.take(s, "bo", [59]);
+  // The move: "Take your squares" for a seat with none, until the lock (action-items.js, kind squares).
+  const { actionItems } = require("../src/lib/game/action-items.js");
+  const due = (who) => actionItems(s, who, 99).filter((it) => it.kind === "squares").map((it) => it.text);
+  assert.deepEqual([due("ann"), due("cy")], [[], ["Take your squares"]]);
+  const before = squaresOf(s, s, "cy");
+  assert.deepEqual([before.open, before.digits, before.mine, Object.keys(before.holders).length], [true, null, [], 3], "before the lock: open, everyone's picks the board");
+  ep(s, 1).lineupsLocked = true;
+  S.StatsLogic.stamp(s, { finals: [1], games: { 1: OPENER_SCORE }, periods: 4, digits: { 1: PLAIN } });
+  assert.deepEqual(due("cy"), ["Take your squares"], "locked: a seat with none takes what's left from the next game (Episode 2)");
+  const shown = squaresOf(s, s, "ann");
+  assert.equal(shown.open, false);
+  assert.deepEqual(shown.digits, PLAIN);
+  assert.deepEqual(shown.pays.map((p) => [p.at, p.state, p.seat]), [[1, "paid", "ann"], [2, "paid", "bo"], [3, "empty", null], ["final", "paid", "ann"]]);
+  assert.deepEqual([shown.rows, shown.cols], OPENER_SCORE.sides.map((x) => x.id), "down the side the first side, across the other");
+  // Held (a viewer who hasn't seen it): the same board and digits, every pay waiting, and still locked.
+  const held = squaresOf(S.SpoilerLogic.viewThrough(s, 0), s, "ann");
+  assert.deepEqual([held.open, held.digits, held.mine], [false, PLAIN, [46, 85]]);
+  assert.ok(held.pays.every((p) => p.state === "waiting" && p.cell === null), "no score past the mark");
+});
+
 test("squares dealt at the first lock: evenly from the first game's id, kept at the next write so a later seat moves nobody's", () => {
   const s = squaresLeague({ ...SQUARES, get: { by: "squares", grid: 10, take: "deal" } });
   const L = S.SquaresLogic;
