@@ -314,7 +314,8 @@ export function glanceOf(g: GameView, ctx: GlanceCtx = {}): GlanceM {
       const ties = tiedWith(leader);
       const second = byPlace.find((p) => p !== leader && p.value < leader.value);
       standing = ties.length ? `${leader.first} and ${ties.length === 1 ? ties[0].first : plural(ties.length, "other")} lead` : `${leader.first} leads`;
-      goal = design.value === "record" ? `at ${rec(leader.record)}` : ties.length ? `on ${amount(leader.value)}` : second ? `by ${amount(leader.value - second.value)}` : "";
+      // A streak's bare number reads oddly ("lead · on 5"): it says what it is (piece 6's cold read).
+      goal = design.value === "record" ? `at ${rec(leader.record)}` : design.value === "streak" ? `streak of ${num(leader.value)}` : ties.length ? `on ${amount(leader.value)}` : second ? `by ${amount(leader.value - second.value)}` : "";
     }
   } else if (design.goal === "line") {
     if (you.out) {

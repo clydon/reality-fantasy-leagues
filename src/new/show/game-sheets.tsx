@@ -164,7 +164,10 @@ const Waiting = () => <div aria-busy className="mt-3 h-40 animate-pulse rounded-
 const EpisodeNight = dynamic(() => import("./episodes").then((m) => m.EpisodeNight), { loading: () => <Waiting /> });
 
 function Level({ level, drill, crumb, plain, ...ctx }: Ctx & { level: Level; drill: DrillState; crumb: ReactNode; plain: boolean }) {
-  const d = level.door;
+  // Someone watching a game they don't play has no "you" to compare: "vs you" opens that person's season instead (piece 6's cold
+  // read: Casey's chevron said Sam "isn't in this game").
+  const door = level.door;
+  const d: Door = door.kind === "you-them" && !gameOf(door, ctx)?.table.some((r) => r.you) ? { ...door, kind: "person", episode: null } : door;
   const sport = ctx.show.header?.show.kind === "sport";
   // The game this level reads (a sport's faces carry their positions), and the doors opened from it read it too unless they name
   // another.

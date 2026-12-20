@@ -30,6 +30,8 @@ let seq = 0;
 let roseAt = 0;
 const UNDO_GUARD_MS = 500;
 let hideTimer: ReturnType<typeof setTimeout> | undefined;
+/** While its button has focus (a keyboard or a screen reader reached it), the toast stays; it goes a moment after focus leaves. */
+const HELD_MS = 2000;
 
 /** How long a quiet toast is up. */
 export const QUIET_MS = 4000;
@@ -86,7 +88,7 @@ export function ToastHost() {
     >
       <div
         data-toast={current?.working ? "working" : current?.quiet ? "quiet" : "done"}
-        className={`pointer-events-auto flex w-full max-w-[358px] items-stretch overflow-hidden rounded-[3px] bg-plate text-plate-foreground shadow-[0_12px_30px_rgba(0,0,0,.45)] transition-[transform,visibility] duration-500 ease-[cubic-bezier(.34,1.45,.64,1)] motion-reduce:transition-none ${
+        className={`pointer-events-auto flex w-full max-w-[358px] items-stretch overflow-hidden rounded-[3px] bg-plate text-plate-foreground shadow-[0_12px_30px_rgba(0,0,0,.45)] transition-[transform,visibility] duration-500 ease-[cubic-bezier(.16,1,.3,1)] motion-reduce:transition-none ${
           // Hidden once it's gone down, or its shadow shows at the bottom of a Studio screen (step 15 part 4).
           shown && current ? "visible translate-y-0" : "invisible translate-y-[160%]"
         }`}
@@ -107,7 +109,13 @@ export function ToastHost() {
           {current?.undo && (
             <button
               type="button"
-              className="relative h-7 shrink-0 rounded-[3px] bg-plate-foreground px-2.5 text-[13px] font-extrabold text-plate before:absolute before:-inset-x-1 before:-inset-y-2 before:content-['']"
+              className="relative h-7 shrink-0 rounded-[3px] bg-plate-foreground px-2.5 text-[13px] font-extrabold text-plate before:absolute before:-inset-x-1 before:-inset-y-2 before:content-[''] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-plate-foreground"
+              // Held while focused (piece 6's critique: it left under a screen reader reaching it), then gone a moment after.
+              onFocus={() => clearTimeout(hideTimer)}
+              onBlur={() => {
+                clearTimeout(hideTimer);
+                if (useToasts.getState().current?.id === current.id) hideTimer = setTimeout(dismiss, HELD_MS);
+              }}
               onClick={() => {
                 if (Date.now() - roseAt < UNDO_GUARD_MS) return;
                 current.undo?.();

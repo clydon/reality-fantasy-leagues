@@ -143,9 +143,10 @@ export function FreePlate() {
   return <span data-plate="free" className="type-caption inline-flex h-[18px] flex-none items-center rounded-[2px] px-1.5 text-[11.5px] leading-[18px] tracking-[0.04em] text-foreground shadow-[inset_0_0_0_1px_var(--foreground)]">Free</span>;
 }
 export function MorePlate({ n }: { n: number }) {
+  // "+3 more", never a bare "+3" (on a page of points it read as three points: piece 6's cold read).
   return (
     <span aria-label={`and ${n} more`} className="type-caption inline-flex h-[18px] flex-none items-center rounded-[2px] bg-secondary px-1.5 text-[11.5px] leading-[18px] tracking-[0.04em] text-muted-foreground">
-      +{n}
+      +{n} more
     </span>
   );
 }
@@ -153,13 +154,27 @@ export function MorePlate({ n }: { n: number }) {
 /** A plate's width at the badge scale (condensed caps), for "two when they fit, else the first and +N". */
 export const plateWidth = (name: string, you: boolean) => (you ? 32 : 27 + 6.3 * name.split(" ")[0].length);
 
-/** Who has a castaway, as plates: yours first; two when they fit `room`, else the first and +N; `max` at most. */
-export function Plates({ owners, room = 999, max = 2 }: { owners: { id: string; name: string; you: boolean }[]; room?: number; max?: number }) {
+/** Who has a castaway, as plates: yours first; two when they fit `room`, else the first and +N more; `max` at most. Everyone of `of`
+ *  (a game's players) holding it is one plate, "Everyone". */
+export function Plates({ owners, room = 999, max = 2, of }: { owners: { id: string; name: string; you: boolean }[]; room?: number; max?: number; of?: number }) {
   if (!owners.length) return null;
+  if (of != null && of > 1 && owners.length >= of)
+    return (
+      <span data-plates data-plates-all className="flex min-w-0 gap-1 overflow-hidden">
+        <span className="type-caption inline-flex h-[18px] flex-none items-center rounded-[2px] bg-secondary px-1.5 text-[11.5px] leading-[18px] tracking-[0.04em] text-foreground">Everyone</span>
+      </span>
+    );
   const list = [...owners.filter((p) => p.you), ...owners.filter((p) => !p.you)];
   let show = list.slice(0, list.length > max ? max - 1 : max);
-  const width = (xs: typeof list) => xs.reduce((s, p) => s + plateWidth(p.name, p.you) + 4, 0) + (list.length > xs.length ? 28 : 0);
+  const width = (xs: typeof list) => xs.reduce((s, p) => s + plateWidth(p.name, p.you) + 4, 0) + (list.length > xs.length ? 54 : 0);
   while (show.length > 1 && width(show) > room) show = show.slice(0, -1);
+  // One name and "+2 more" too wide for the room: the count alone ("3 players"), never a plate cut mid-word.
+  if (show.length === 1 && list.length > 1 && !show[0].you && width(show) > room)
+    return (
+      <span data-plates className="flex min-w-0 gap-1 overflow-hidden">
+        <span className="type-caption inline-flex h-[18px] flex-none items-center rounded-[2px] bg-secondary px-1.5 text-[11.5px] leading-[18px] tracking-[0.04em] text-foreground">{list.length} players</span>
+      </span>
+    );
   const more = list.length - show.length;
   return (
     <span data-plates className="flex min-w-0 gap-1 overflow-hidden">

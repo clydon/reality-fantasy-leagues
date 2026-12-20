@@ -25,7 +25,7 @@ export function VersusBody({ g, show, playerId, onTheirs, onCast }: { g: GameVie
   const them = v.them;
   if (!you || !them) return <p className="pb-4 text-[15px] text-muted-foreground">They aren&apos;t in this game as far as you&apos;ve seen.</p>;
   const gap = Math.abs(you.value - them.value);
-  const lead = you.value > them.value ? "You lead" : you.value < them.value ? `${them.first} leads` : "Level";
+  const lead = you.value > them.value ? "You lead" : you.value < them.value ? `${them.first} leads` : "Tied";
   const amount = (n: number) => (gl.design.value === "streak" ? num(n) : gl.amount(n));
   const valueOf = (p: typeof you) => (gl.design.value === "record" ? `${p.record?.wins ?? 0}–${p.record?.losses ?? 0}` : num(p.value));
   const maxAbs = Math.max(1, ...v.series.flatMap((x) => [Math.abs(x.a ?? 0), Math.abs(x.b ?? 0)]));

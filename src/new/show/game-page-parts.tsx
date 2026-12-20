@@ -569,7 +569,8 @@ export function SeasonGrid({ g, m, words, due, drill, tiles = false, onPerson, h
   const shown = Math.min(cols, 6);
   const tileW = room ? (room - 3 * (shown - 1)) / shown : 34;
   const tmpl = many ? `repeat(${cols}, ${tiles ? tileW : 30}px)` : `repeat(${cols}, minmax(0, 1fr))`;
-  const RH = tiles ? "h-[38px]" : ROW;
+  // A pool's tiles carry the pick's first name under its face (faces always with names: piece 6's check), so their rows are taller.
+  const RH = tiles ? (p.kind === "pick" ? "h-[50px]" : "h-[38px]") : ROW;
   const line = tiles ? "" : "border-t border-border";
   const box = useRestack(rows.map((s) => s.playerId));
   // On the league page, everyone in the colour the rest of the page gives them.
@@ -605,6 +606,11 @@ export function SeasonGrid({ g, m, words, due, drill, tiles = false, onPerson, h
   const projDuring = projected && g.early != null;
   const unit = projBefore ? "Proj" : m.couch.unit === "Points" ? "Pts" : p.kind === "result" && g.table.some((r) => r.record?.ties) ? "W-L-T" : m.couch.unit;
   const lives = p.lives;
+  // The night's best is outlined only where it stands out: fewer than half the rows share it (PFD 8: 13 of 20 squares were ringed).
+  const lone = new Set(eps.filter((n) => {
+    const best = all.filter((s) => p.rows[s.playerId]?.some((x) => x.episode === n && x.best)).length;
+    return best > 0 && best * 2 < all.length;
+  }));
   return (
     <section className={tiles ? "rounded-[14px] bg-card px-3.5 pb-3 pt-3" : "mx-2 mt-6 rounded-[14px] bg-card px-4 pb-3.5 pt-4"} data-game-couch={m.couch.unit} data-game-grid={p.kind} data-grid-look={tiles ? "tiles" : "page"}>
       {!tiles && (
@@ -655,8 +661,8 @@ export function SeasonGrid({ g, m, words, due, drill, tiles = false, onPerson, h
                   {cutAt(i) && <CutRow />}
                   <div data-restack={s.playerId} data-row-out={s.out && p.kind !== "result" ? "" : undefined} className={`grid ${RH} ${line} ${s.you && !tiles ? "bg-secondary" : ""} ${tiles ? "items-center" : ""} ${s.out && p.kind !== "result" ? "[&>*]:opacity-55" : ""}`} style={{ gridTemplateColumns: tmpl, columnGap: tiles ? 3 : undefined }}>
                     {sq.map((x) => (
-                      <button key={x.episode} type="button" data-square={`${s.playerId}:${x.episode}`} data-late={x.late ? "" : undefined} aria-label={`${s.name}, ${epName(words, x.episode, "long")}${x.result ? `: ${x.result.r === "W" ? "won" : x.result.r === "L" ? "lost" : "tied"}` : x.points !== null && x.points !== undefined ? `: ${num(x.points)} points` : ""}${x.late ? `. ${LATE_SET}` : ""}`} onClick={() => square(s.playerId, x.episode)} className={`nd-press relative grid place-items-center ${!tiles && x.episode === latest ? (s.you ? "bg-input/45" : "bg-secondary/60") : ""}`}>
-                        {tiles ? <Tile g={g} x={x} /> : <Cell g={g} x={x} />}
+                      <button key={x.episode} type="button" data-square={`${s.playerId}:${x.episode}`} data-late={x.late ? "" : undefined} aria-label={`${s.name}, ${epName(words, x.episode, "long")}${x.result ? `: ${x.result.r === "W" ? "won" : x.result.r === "L" ? "lost" : "tied"}` : x.pick?.id ? `: picked ${g.cast.find((c) => c.id === x.pick!.id)?.name ?? "someone"}${x.pick.correct === true ? ", stayed" : x.pick.correct === false ? ", went home" : ""}` : x.points !== null && x.points !== undefined ? `: ${num(x.points)} points` : ""}${x.late ? `. ${LATE_SET}` : ""}`} onClick={() => square(s.playerId, x.episode)} className={`nd-press relative grid place-items-center ${!tiles && x.episode === latest ? (s.you ? "bg-input/45" : "bg-secondary/60") : ""}`}>
+                        {tiles ? <Tile g={g} x={x} lone={lone.has(x.episode)} /> : <Cell g={g} x={x} />}
                         {x.late && <LateMark className="right-px top-px" />}
                       </button>
                     ))}
@@ -752,11 +758,21 @@ export function CutRow({ label }: { label?: string }) {
 
 /** One square as a tile (the league page's grid, the mock's sgrid .sc): the night's best in bone, a won week in teal, a loss in muted
  *  ink (red is for leaving), a pick's face with its tick or cross, W or L, a running total, who's left; nothing, a quiet dash. */
-function Tile({ g, x }: { g: GameView; x: Square }) {
+function Tile({ g, x, lone = true }: { g: GameView; x: Square; lone?: boolean }) {
   const k = g.plays.kind;
-  const base = "type-num relative grid h-[30px] w-full place-items-center rounded-[6px] text-[12.5px]";
+  const base = `type-num relative grid ${k === "pick" ? "h-[44px]" : "h-[30px]"} w-full place-items-center rounded-[2px] text-[12.5px]`;
   const quiet = <span className={`${base} bg-secondary/45 text-muted-foreground`}>–</span>;
-  if (k === "pick") return x.pick ? <span className={`${base} bg-secondary`}><NightCell g={g} pk={x.pick} tile /></span> : quiet;
+  if (k === "pick") {
+    if (!x.pick) return quiet;
+    // The face, then its first name cut to the square (a 33px column can't hold "Sharonda": games-pfd's named gap).
+    const c = x.pick.id ? g.cast.find((f) => f.id === x.pick!.id) : null;
+    return (
+      <span className={`${base} content-center gap-[3px] bg-secondary px-0.5`}>
+        <NightCell g={g} pk={x.pick} tile />
+        {c && <small className="type-caption block max-w-full truncate text-[9.5px] not-italic tracking-[0.02em] text-muted-foreground">{c.name.split(" ")[0]}</small>}
+      </span>
+    );
+  }
   if (k === "result") {
     if (!x.result) return quiet;
     if (x.waiting) return <b data-waiting className={`${base} border border-dashed border-edge text-muted-foreground`}>…</b>;
@@ -777,7 +793,7 @@ function Tile({ g, x }: { g: GameView; x: Square }) {
   // Round e3f: an episode its seat still has to play: the figure as its lineup stands, in a dashed outline, muted: not settled.
   if (x.provisional) return <b data-provisional className={`${base} ${words.length > 4 ? "text-[11px]" : ""} border border-dashed border-edge text-muted-foreground`}>{words}</b>;
   // The night's best on the grey lift with a bone edge, never a white plate (round e3r check); a long number a step smaller to fit.
-  return <b className={`${base} ${words.length > 4 ? "text-[11px]" : ""} ${x.won ? "bg-good text-good-foreground" : x.best ? "bg-foreground/15 font-black text-foreground shadow-[inset_0_0_0_1.5px_var(--foreground)]" : v < 0 ? "bg-secondary text-muted-foreground" : "bg-secondary text-foreground"}`}>{words}</b>;
+  return <b className={`${base} ${words.length > 4 ? "text-[11px]" : ""} ${x.won ? "bg-good text-good-foreground" : x.best && lone ? "bg-foreground/15 font-black text-foreground shadow-[inset_0_0_0_1.5px_var(--foreground)]" : v < 0 ? "bg-secondary text-muted-foreground" : "bg-secondary text-foreground"}`}>{words}</b>;
 }
 
 /** One square, by kind: a pick's face (right or wrong), W or L, the points (the week's best bright), a running total, who's left. */

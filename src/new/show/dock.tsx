@@ -1592,7 +1592,7 @@ function PoolPanel({ g, chosen, onPick, pieces, seasonId, couchId, league = null
           league={league}
           cast={choices.map((c) => {
             const no = blocked.get(c.id);
-            return { id: c.id, name: c.name, team: c.tribe?.name ?? null, photo: c.photo, out: no ? (no.reason === "backToBack" ? "Last time" : `Used Ep ${no.episode}`) : null };
+            return { id: c.id, name: c.name, team: c.tribe?.name ?? null, photo: c.photo, out: no ? (no.reason === "backToBack" ? `Picked Ep ${no.episode}` : `Used Ep ${no.episode}`) : null };
           })}
           points={g.lead?.of ?? headlinePoints(league)}
           likely={[]}
@@ -1614,7 +1614,7 @@ function PoolPanel({ g, chosen, onPick, pieces, seasonId, couchId, league = null
         pickName={`${g.name} · Ep ${p.episode}`}
         choices={choices.map((c) => {
           const no = blocked.get(c.id);
-          return { id: c.id, name: c.name, photo: c.photo, group: c.tribe ? { name: c.tribe.name, color: c.tribe.colour ?? null } : null, why: no ? (no.reason === "backToBack" ? "Last time" : `Used Ep ${no.episode}`) : null };
+          return { id: c.id, name: c.name, photo: c.photo, group: c.tribe ? { name: c.tribe.name, color: c.tribe.colour ?? null } : null, why: no ? (no.reason === "backToBack" ? `Picked Ep ${no.episode}` : `Used Ep ${no.episode}`) : null };
         })}
         plates={
       <div className="grid grid-cols-4 gap-2 pb-1">
@@ -1641,7 +1641,7 @@ function PoolPanel({ g, chosen, onPick, pieces, seasonId, couchId, league = null
               )}
               <span className="block px-1.5 pb-1.5 pt-1">
                 <b className="type-caption block truncate text-[14px]">{castName(c, g)}</b>
-                <small className="block truncate text-[11px] text-plate-muted">{no ? (no.reason === "backToBack" ? "Last time" : `Used Ep ${no.episode}`) : (c.tribe?.name ?? "Still in")}</small>
+                <small className="block truncate text-[11px] text-plate-muted">{no ? (no.reason === "backToBack" ? `Picked Ep ${no.episode}` : `Used Ep ${no.episode}`) : (c.tribe?.name ?? "Still in")}</small>
               </span>
             </button>
           );
@@ -1684,7 +1684,7 @@ function PageFaces({ g, choices, blocked, chosen, onTap }: { g: GameView; choice
             {grp.cast.map((c) => {
               const no = blocked.get(c.id);
               const on = chosen.includes(c.id);
-              const used = no ? (no.reason === "backToBack" ? "Last time" : `Used Ep ${no.episode}`) : null;
+              const used = no ? (no.reason === "backToBack" ? `Picked Ep ${no.episode}` : `Used Ep ${no.episode}`) : null;
               return (
                 <button
                   key={c.id}
@@ -1696,7 +1696,7 @@ function PageFaces({ g, choices, blocked, chosen, onTap }: { g: GameView; choice
                   onClick={() => onTap(c.id)}
                   aria-pressed={on}
                   aria-label={`${c.name}${on ? ", your pick" : used ? `, ${used.toLowerCase()}` : ""}`}
-                  className={`nd-press grid justify-items-center gap-1 rounded-[3px] px-1 pb-1.5 pt-1.5 text-center ${on ? "chosen" : ""}`}
+                  className={`nd-press grid justify-items-center gap-1 rounded-[3px] px-1 pb-1.5 pt-1.5 text-center focus-visible:outline-2 focus-visible:outline-foreground ${on ? "chosen" : ""}`}
                 >
                   <span className={`relative block w-full overflow-hidden rounded-[2px] ${used ? "opacity-35 grayscale" : ""}`}>
                     <Face src={c.photo} name={c.name} className="aspect-square w-full rounded-[2px] text-[22px]" />
@@ -1704,7 +1704,7 @@ function PageFaces({ g, choices, blocked, chosen, onTap }: { g: GameView; choice
                   </span>
                   <b className={`max-w-full truncate text-[13.5px] font-bold ${used ? "text-muted-foreground" : ""}`}>{castName(c, g)}</b>
                   {(on || used) && (
-                    <small className={`-mt-1 max-w-full truncate text-[11px] font-extrabold uppercase tracking-[0.04em] ${on ? "text-foreground" : "text-muted-foreground"}`}>{on ? "Your pick" : used}</small>
+                    <small className={`type-caption max-w-full truncate text-[12px] tracking-[0.04em] ${on ? "text-foreground" : "text-muted-foreground"}`}>{on ? "Your pick" : used}</small>
                   )}
                 </button>
               );

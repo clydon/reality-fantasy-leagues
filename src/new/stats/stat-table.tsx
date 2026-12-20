@@ -319,6 +319,9 @@ export function StatTable({
   // The names borrow the first column's empty left (its numbers and head sit right, so they never move): up to 40px, leaving it 58.
   const lend = Math.max(0, Math.min(40, colW - 58));
   const grid = `${nameW + lend}px ${colW - lend}px${cols2.length > 1 ? ` repeat(${cols2.length - 1}, ${colW}px)` : ""} ${endW}px`;
+  // The heads don't lend: the first column's head keeps its whole width ("Per episode" was cut to "·pisode" under the names: piece
+  // 6's check); its right edge, where the numbers sit, is the same.
+  const headGrid = `${nameW}px ${colW}px${cols2.length > 1 ? ` repeat(${cols2.length - 1}, ${colW}px)` : ""} ${endW}px`;
   const plateRoom = nameW + lend - pad - 38 - 6;
   const sortBy = (c: Col) => setSort(c.id === col.id ? { col: c.id, flip: !flip } : { col: c.id, flip: !pick && c.better === "lower" && !c.per });
   const calmRow = (x: Row) => {
@@ -331,7 +334,7 @@ export function StatTable({
     const sub = x.out && x.r.left ? (
       <small className="type-caption text-[12px] tracking-[0.04em] text-live">{x.r.left.replace(/^Out /, "")}</small>
     ) : plates && own.length ? (
-      <Plates owners={own} room={plateRoom} />
+      <Plates owners={own} room={plateRoom - (colour ? 16 : 0)} of={game?.table.length} />
     ) : plates && exclusive && x.id && whoId !== "free" ? (
       <FreePlate />
     ) : why ? (
@@ -405,7 +408,7 @@ export function StatTable({
         }}
       />
       <div role="table" aria-label={`${chip.label}, ${col.label}`} className="mt-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" style={{ marginLeft: -pad, marginRight: -pad }}>
-        <div role="row" className="grid min-h-[46px] w-max min-w-full items-end pb-1.5" style={{ gridTemplateColumns: grid }}>
+        <div role="row" className="grid min-h-[46px] w-max min-w-full items-end pb-1.5" style={{ gridTemplateColumns: headGrid }}>
           <span role="columnheader" className="sticky left-0 z-[1] self-stretch pb-0.5 pt-5 text-[12.5px] text-muted-foreground" style={{ background: ground, paddingLeft: pad + 38 }}>
             {word}
           </span>
