@@ -24,7 +24,7 @@ import { Face } from "./parts";
 import { useRevealAsk } from "./reveal";
 import { howWonWords, lastedWords, poolSeat, standingWords } from "@/lib/game/pool-words";
 import { PersonTile, useLook } from "./people-look";
-import { RaceChart, RaceSwatch, raceTone } from "../sports/race-chart";
+import { RaceChart, raceTone } from "../sports/race-chart";
 import { seasonRace, seasonRaceOf } from "@/lib/sports/race";
 import { bestLineup, howTheyWon, ledSince, slotsOf } from "./season-story";
 
@@ -2018,7 +2018,10 @@ export function OutlastStandings({ show, wg, gl, drill }: { show: ShowData; wg: 
             <div key={p.playerId} data-outlast-row={p.you ? "you" : p.first} className={`-mx-3 border-t border-border px-3 py-2.5 first:border-t-0 ${p.you ? "chosen" : ""}`}>
               <div className="grid grid-cols-[30px_30px_minmax(0,1fr)_auto] items-center gap-x-2.5">
                 <span className={`type-num text-center text-[17px] ${p.you ? "text-foreground" : "text-muted-foreground"}`}>{ord(p.place)}</span>
-                <PersonTile id={p.userId ?? p.playerId} name={p.name} size={30} you={p.you} bot={p.bot} />
+                {/* Lit, its face is ringed in its line's colour (no swatch beside the total: the sports lane's settled fix). */}
+                <span className="block rounded-[3px]" style={toneOf && !p.you && lit === (p.userId ?? p.playerId) ? { outline: `2px solid ${toneOf(p.userId ?? p.playerId).stroke}`, outlineOffset: 1 } : undefined}>
+                  <PersonTile id={p.userId ?? p.playerId} name={p.name} size={30} you={p.you} bot={p.bot} />
+                </span>
                 <button type="button" onClick={() => (p.you ? drill.open({ kind: "person", playerId: p.playerId, episode: null }) : drill.open({ kind: "you-them", playerId: p.playerId }))} className="min-w-0 text-left">
                   <b className="block truncate text-[16px]">{p.you ? "You" : p.first}</b>
                   <small className="block text-[13px] leading-snug text-muted-foreground">
@@ -2028,7 +2031,6 @@ export function OutlastStandings({ show, wg, gl, drill }: { show: ShowData; wg: 
                 </button>
                 {toneOf ? (
                   <button type="button" aria-pressed={lit === (p.userId ?? p.playerId)} aria-label={`${p.you ? "Your" : `${p.first}'s`} line on the race`} onClick={() => setLit((l) => (l === (p.userId ?? p.playerId) ? null : (p.userId ?? p.playerId)))} className="inline-flex items-center gap-2">
-                    <RaceSwatch tone={toneOf(p.userId ?? p.playerId)} />
                     <b className="type-num text-right text-[26px]">{num(p.value)}</b>
                   </button>
                 ) : (
@@ -2214,6 +2216,11 @@ export function KeptBoard({ show, wg, gl, drill }: { show: ShowData; wg: GameVie
   const pts = (cid: string) => castOf(wg, cid)?.points ?? 0;
   const sums = new Map(seats.map((x) => [x.id, x.picks.reduce((s, p) => s + pts(p.castawayId), 0)]));
   const best = draftedBest(sums);
+  // An auction (lane 3 part 2, budget F): its rows are no rounds (each column dearest first, as the bids settled), each column's
+  // spend at its foot, the verdict in money, and the best single pick is the best buy (most points a dollar, ties to the cheaper).
+  const auction = b.picks.some((x) => typeof x.price === "number");
+  const spent = (id: string) => wg.prices?.spent[id] ?? b.picks.filter((x) => x.playerId === id).reduce((s, x) => s + (x.price ?? 0), 0);
+  const money = (n: number) => `$${num(n)}`;
   const who = (id: string) => {
     const p = gl.field.find((x) => x.playerId === id)!;
     return p.you ? "You" : p.first;
@@ -2221,23 +2228,28 @@ export function KeptBoard({ show, wg, gl, drill }: { show: ShowData; wg: GameVie
   const verdict = !best
     ? "Who drafted best shows after the first results"
     : best.ids.length === 1
-      ? `${who(best.ids[0])} drafted best · ${plural(best.points, "point")} from ${best.ids[0] === gl.you?.playerId ? "your" : "their"} picks`
-      : `${andWords(best.ids.map(who))} drafted best · ${plural(best.points, "point")} each`;
-  const steal = [...b.picks].filter((x) => pts(x.castawayId) > 0).sort((x, y) => pts(y.castawayId) - pts(x.castawayId) || y.n - x.n)[0] ?? null;
+      ? auction
+        ? `${who(best.ids[0])} bought best · ${plural(best.points, "point")} for ${money(spent(best.ids[0]))}`
+        : `${who(best.ids[0])} drafted best · ${plural(best.points, "point")} from ${best.ids[0] === gl.you?.playerId ? "your" : "their"} picks`
+      : `${andWords(best.ids.map(who))} ${auction ? "bought" : "drafted"} best · ${plural(best.points, "point")} each`;
+  const steal = auction
+    ? ([...b.picks].filter((x) => pts(x.castawayId) > 0 && (x.price ?? 0) > 0).sort((x, y) => pts(y.castawayId) / y.price! - pts(x.castawayId) / x.price! || x.price! - y.price!)[0] ?? null)
+    : ([...b.picks].filter((x) => pts(x.castawayId) > 0).sort((x, y) => pts(y.castawayId) - pts(x.castawayId) || y.n - x.n)[0] ?? null);
+  const rounded = b.logged && !auction;
   const rounds = Math.max(...seats.map((x) => x.picks.length));
   const wide = seats.length > 5;
   const col = wide ? "68px" : `minmax(0,1fr)`;
-  const grid = { gridTemplateColumns: `${b.logged ? "30px " : ""}repeat(${seats.length}, ${col})` };
+  const grid = { gridTemplateColumns: `${rounded ? "30px " : ""}repeat(${seats.length}, ${col})` };
   return (
     <section data-kept-board aria-label="The draft board" className="rounded-[14px] bg-card px-3 py-3">
-      <h3 className="text-[17px] font-bold leading-tight">{b.dealt ? "The draft board · dealt at random" : "The draft board"}</h3>
+      <h3 className="text-[17px] font-bold leading-tight">{auction ? "The auction" : b.dealt ? "The draft board · dealt at random" : "The draft board"}</h3>
       <p data-drafted-best className="mt-0.5 text-[14.5px] leading-snug text-muted-foreground">
         {verdict}
         {!b.logged && " · picks shown in no particular order"}
       </p>
       <div className={`mt-3 ${wide ? "-mx-3 overflow-x-auto px-3 [mask-image:linear-gradient(to_right,black_85%,transparent)]" : ""}`}>
         <div className="grid gap-x-1.5" style={grid}>
-          {b.logged && <span />}
+          {rounded && <span />}
           {seats.map((x) => (
             <span key={x.id} className={`flex flex-col items-center gap-1 rounded-t-[10px] pb-2 pt-1.5 ${x.person!.you ? "chosen border-t-2 border-foreground" : ""}`}>
               <PersonTile id={x.person!.userId ?? x.person!.playerId} name={x.person!.name} size={28} you={x.person!.you} bot={x.person!.bot} />
@@ -2245,13 +2257,14 @@ export function KeptBoard({ show, wg, gl, drill }: { show: ShowData; wg: GameVie
             </span>
           ))}
           {Array.from({ length: rounds }, (_, r) => (
-            <BoardRow key={r} r={r} logged={b.logged} seats={seats} wg={wg} steal={steal} onCast={(id) => drill.open({ kind: "cast", id, episode: gl.through })} words={show.words} />
+            <BoardRow key={r} r={r} logged={rounded} seats={seats} wg={wg} steal={steal} stealWord={auction ? "Best buy" : "Best pick"} onCast={(id) => drill.open({ kind: "cast", id, episode: gl.through })} words={show.words} />
           ))}
-          {b.logged && <span />}
+          {rounded && <span />}
           {seats.map((x) => (
             <span key={x.id} data-board-sum={x.person!.you ? "you" : x.person!.first} className={`flex flex-col items-center rounded-b-[10px] pb-2 pt-1.5 ${x.person!.you ? "chosen" : ""}`}>
               <b className="type-num text-[19px] leading-none">{num(sums.get(x.id) ?? 0)}</b>
               <small className="text-[10.5px] text-muted-foreground">points</small>
+              {auction && <small data-board-spent className="text-[10.5px] text-muted-foreground">for {money(spent(x.id))}</small>}
             </span>
           ))}
         </div>
@@ -2262,7 +2275,7 @@ export function KeptBoard({ show, wg, gl, drill }: { show: ShowData; wg: GameVie
 
 const andWords = (xs: string[]) => (xs.length <= 1 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
 
-function BoardRow({ r, logged, seats, wg, steal, onCast, words }: { r: number; logged: boolean; seats: { id: string; person?: GPerson; picks: NonNullable<GameView["board"]>["picks"] }[]; wg: GameView; steal: { castawayId: string } | null; onCast: (id: string) => void; words: ShowData["words"] }) {
+function BoardRow({ r, logged, seats, wg, steal, stealWord, onCast, words }: { r: number; logged: boolean; seats: { id: string; person?: GPerson; picks: NonNullable<GameView["board"]>["picks"] }[]; wg: GameView; steal: { castawayId: string } | null; stealWord: string; onCast: (id: string) => void; words: ShowData["words"] }) {
   return (
     <>
       {logged && <span className="type-label self-center pb-5 text-muted-foreground">{seats.some((x) => x.picks[r]?.kept) && seats.every((x) => !x.picks[r] || x.picks[r].kept) ? "Kept" : ord(r + 1 - seats[0].picks.filter((p, i) => i < r && p.kept).length)}</span>}
@@ -2275,7 +2288,7 @@ function BoardRow({ r, logged, seats, wg, steal, onCast, words }: { r: number; l
         const note = c.won ? "Won it all" : gone ? `Out ${epName(words, c.out ?? 0, "short")}` : dropped ? `Dropped ${epName(words, pk.dropped!, "short")}` : null;
         const isSteal = steal?.castawayId === c.id;
         return (
-          <button key={x.id} type="button" data-board-pick={c.id} onClick={() => onCast(c.id)} aria-label={`${c.name}, ${num(c.points ?? 0)} points${note ? `, ${note}` : ""}${isSteal ? ", the best pick" : ""}`} className={`nd-press flex min-w-0 flex-col items-center px-0.5 pb-2.5 text-center ${x.person?.you ? "chosen" : ""}`}>
+          <button key={x.id} type="button" data-board-pick={c.id} onClick={() => onCast(c.id)} aria-label={`${c.name}, ${num(c.points ?? 0)} points${typeof pk.price === "number" ? `, bought for $${num(pk.price)}` : ""}${note ? `, ${note}` : ""}${isSteal ? `, ${stealWord.toLowerCase()}` : ""}`} className={`nd-press flex min-w-0 flex-col items-center px-0.5 pb-2.5 text-center ${x.person?.you ? "chosen" : ""}`}>
             <Face src={c.photo} name={c.name} className={`size-11 rounded-[8px] object-cover object-[50%_18%] ${gone || dropped ? "opacity-40 grayscale" : ""}`} />
             <b className={`mt-1 max-w-full truncate text-[11.5px] leading-tight ${gone || dropped ? "font-semibold text-muted-foreground" : ""}`}>{firstName(c.name)}</b>
             <small className="text-[11px] leading-tight text-muted-foreground">
@@ -2284,7 +2297,7 @@ function BoardRow({ r, logged, seats, wg, steal, onCast, words }: { r: number; l
             {typeof pk.price === "number" && <small className="text-[11px] leading-tight text-muted-foreground">${num(pk.price)}</small>}
             {pk.kept && <small className="text-[11px] leading-tight text-muted-foreground">Kept</small>}
             {note && <small className={`text-[11px] leading-tight ${c.won ? "font-bold text-good" : "text-muted-foreground"}`}>{note}</small>}
-            {isSteal && <small data-best-pick className="text-[11px] font-bold leading-tight text-good">Best pick</small>}
+            {isSteal && <small data-best-pick className="text-[11px] font-bold leading-tight text-good">{stealWord}</small>}
           </button>
         );
       })}

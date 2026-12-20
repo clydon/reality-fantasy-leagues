@@ -1035,7 +1035,10 @@ export function castOf(view: LeagueState): CastFace[] {
   const projected = (id: string) => (stats ? StateLogic.StatsLogic.projectedPoints(view, id) : null);
   const episode = new Map(view.episodes.map((e) => [e.id, e.number]));
   const tribes = new Map((view.tribes || []).map((t) => [t.id, t]));
-  const outlast = pieces.hasRoster && !pieces.hasActiveRoster;
+  // Best ball has no lineups but scores by moments, as a lineup does (lane 3 part 2: its cast read each still-in castaway's Outlast
+  // points, "6 points" each on W5's board).
+  const moments = pieces.hasActiveRoster || pieces.hasBestBall;
+  const outlast = pieces.hasRoster && !moments;
   // A crew's job (the season's main cast property, stamped per read: server/cast-props.ts), as a sport's position is.
   const props = (view as { castProps?: Record<string, Record<string, string>>; castPropDefs?: { key: string; main: boolean }[] }).castProps;
   const defs = (view as { castPropDefs?: { key: string; main: boolean }[] }).castPropDefs ?? [];
@@ -1060,7 +1063,7 @@ export function castOf(view: LeagueState): CastFace[] {
       out: left && c.exitEpisodeId ? (episode.get(c.exitEpisodeId) ?? null) : null,
       place: left && c.placementOrder ? view.castaways.length - c.placementOrder + 1 : null,
       // Round e3x: a sport's stats first (a draft where everyone counts read a show's place points: "1" beside each player).
-      points: stats ? (stats.get(c.id) ?? 0) : outlast ? castawayPoints(view, c) : pieces.hasActiveRoster ? castawayEventStats(view, c.id).total : null,
+      points: stats ? (stats.get(c.id) ?? 0) : outlast ? castawayPoints(view, c) : moments ? castawayEventStats(view, c.id).total : null,
       ...(lines?.get(c.id) ? { stats: lines.get(c.id) } : {}),
       ...(projected(c.id) !== null ? { projected: projected(c.id)! } : {}),
     };

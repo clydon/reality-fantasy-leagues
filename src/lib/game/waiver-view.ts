@@ -152,7 +152,11 @@ function tagOf(view: LeagueState, castawayId: string): string | null {
 function faceOf(view: LeagueState, c: CastFace | undefined, scored: FactsOf | null): WaiverFace | null {
   if (!c) return null;
   const f = scored?.(c.name);
-  return { id: c.id, name: c.name, photo: c.photo, group: c.tribe, points: f?.points ?? c.points ?? 0, out: c.out, tag: c.left ? null : f ? f.tag : tagOf(view, c.id) };
+  // A game scored by moments: its own points (lane 3 part 2: one number a fact; the season's facts at the show's default table read
+  // Danny "2 points" here where the game's board said 1.5). Else the season's (an Outlast's free castaways all earn alike).
+  const pieces = StateLogic.piecesOf(view);
+  const own = pieces.hasActiveRoster || pieces.hasBestBall ? c.points : null;
+  return { id: c.id, name: c.name, photo: c.photo, group: c.tribe, points: own ?? f?.points ?? c.points ?? 0, out: c.out, tag: c.left ? null : f ? f.tag : tagOf(view, c.id) };
 }
 
 /** A run's results as moves, in picking order. */

@@ -39,7 +39,9 @@ const H = 844;
 const OUT = arg("out", path.join(".ui-atlas", "stories", "game-types"));
 const ALL = ["home", "games", "bell", "tonight", "board", "open-W1", "page-W1", "page-W2", "page-W3", "wa", "door-W1", "door-W2", "door-W3", "swipe", "reveal"];
 const VIEWS = arg("views", ALL.join(",")).split(",");
-const NAMES = { W1: "Lineup League", W2: "Pool Party", W3: "Couch Cup", W4: "Rivals", W15: "Weeks Won", W20: "Tribe Lineup" };
+const NAMES = { W1: "Lineup League", W2: "Pool Party", W3: "Couch Cup", W4: "Rivals", W5: "Best Ball Bash", W14: "Race to 100", W15: "Weeks Won", W17: "Guillotine", W18: "The Market", W20: "Tribe Lineup" };
+/** Every witness a world can hold (a view of one the world hasn't made says "none"). */
+const WS = Object.keys(NAMES);
 
 const settle = (p, ms = 1200) => p.waitForLoadState("networkidle", { timeout: 4000 }).catch(() => {}).then(() => p.waitForTimeout(ms));
 const draft = WORLD.state === "draft" && WORLD.draft;
@@ -145,7 +147,7 @@ const STEPS = {
   // Every tab of a witness's game page, a whole-page frame each (tabs-W1-standings.png, tabs-W1-scores.png, ...): lane 2's Standings,
   // Scores and Matchup.
   ...Object.fromEntries(
-    ["W1", "W2", "W3", "W4", "W15", "W20"].map((w) => [
+    WS.map((w) => [
       `tabs-${w}`,
       {
         go: async (p, dir) => {
@@ -164,7 +166,7 @@ const STEPS = {
   ),
   // The person's sheet from a lineup row (lane 2's player-scoring: the game's split, For, No points and Against), scrolled to it.
   ...Object.fromEntries(
-    ["W1", "W4"].map((w) => [
+    ["W1", "W4", "W5"].map((w) => [
       `cast-${w}`,
       {
         go: async (p) => {
@@ -179,9 +181,9 @@ const STEPS = {
       },
     ])
   ),
-  ...Object.fromEntries(["W1", "W2", "W3", "W4"].map((w) => [`page-${w}`, { whole: true, go: (p) => (league(w) ? goto(p, `${show}/game/${league(w)}`) : Promise.resolve("none")) }])),
+  ...Object.fromEntries(WS.map((w) => [`page-${w}`, { whole: true, go: (p) => (league(w) ? goto(p, `${show}/game/${league(w)}`) : Promise.resolve("none")) }])),
   ...Object.fromEntries(
-    ["W1", "W2", "W3", "W4"].map((w) => [
+    WS.map((w) => [
       `life-${w}`,
       {
         go: async (p, dir) => {
@@ -217,10 +219,11 @@ const STEPS = {
   swipe: { go: (p) => watchIn(p, "&wa=swipe") },
   // A witness's waivers page (lane 2's three questions: open until when, who to replace, who's free or taken), first view and whole.
   ...Object.fromEntries(
-    ["W1", "W2", "W3", "W4"].map((w) => [
+    WS.map((w) => [
       `waivers-${w}`,
       {
         go: async (p, dir) => {
+          if (!league(w)) return "none";
           await goto(p, `${show}/waivers?game=${league(w)}`);
           await p.screenshot({ path: path.join(dir, `waivers-${w}-whole.png`), fullPage: true });
         },
@@ -229,10 +232,11 @@ const STEPS = {
   ),
   // The waivers page's first claim sheet opened (lane 2 part 3: the holders' faces and, in an exclusive game, the taken at its foot).
   ...Object.fromEntries(
-    ["W1", "W3", "W4"].map((w) => [
+    WS.map((w) => [
       `claim-${w}`,
       {
         go: async (p, dir) => {
+          if (!league(w)) return "none";
           await goto(p, `${show}/waivers?game=${league(w)}`);
           if (!(await tap(p.locator("[data-swap], [data-wv-slot], [data-wv-in]").first()))) return "none";
           await settle(p, 1500);
@@ -250,7 +254,7 @@ const STEPS = {
   ),
   // The overview with one game's chip opened (its row: the fact and your people), before its door.
   ...Object.fromEntries(
-    ["W1", "W2", "W3", "W4"].map((w) => [
+    WS.map((w) => [
       `chip-${w}`,
       {
         go: async (p) => {
@@ -264,7 +268,7 @@ const STEPS = {
     ])
   ),
   ...Object.fromEntries(
-    ["W1", "W2", "W3", "W4"].map((w) => [
+    WS.map((w) => [
       `door-${w}`,
       {
         go: async (p) => {

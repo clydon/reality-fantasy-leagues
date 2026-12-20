@@ -31,7 +31,7 @@ import { answerWords, verdictWords } from "./questions";
 import { Face } from "./parts";
 import { PersonTile, ScoreSpark, Spark, useLook } from "./people-look";
 import { scoringWeeks, splitWords } from "@/lib/game/player-scoring";
-import { RaceChart, RaceSwatch, raceTone } from "../sports/race-chart";
+import { RaceChart, raceTone } from "../sports/race-chart";
 import { seasonRaceOf } from "@/lib/sports/race";
 import type { WeekCard } from "./this-week";
 import { AgainRow, finalLine } from "./whats-on";
@@ -298,7 +298,7 @@ function playsLine(wg: GameView, gl: GlanceM, episode: string): string {
 
 /** A chip the header keeps: a twist that changes what an episode scores. How the game was set up (the draft, waivers, no repeats)
  *  is history or shows where it's owed (games-intent.md §4: "Blind draft · Waivers" meant nothing to a newcomer). */
-const scores = (c: string) => /^(Captain|×|Points multiply|Bounties|The cut|Top scorer|Secret roles|Head starts|Best ones count|Beat the bot|Rollovers|Late joiners)/.test(c);
+const scores = (c: string) => /^(Captain|×|Points multiply|Bounties|The cut|Top scorer|Secret roles|Head starts|Best (ones|\d+) count|Beat the bot|Rollovers|Late joiners)/.test(c);
 
 /** Your line, as ESPN's team header: your place, your total in the game's unit, the nearest goal; head to head your record and who's
  *  next; co-op the couch's lives. Once the game's over (or you're out, or the lineups have locked), the state's own line. */
@@ -2183,7 +2183,8 @@ function StandingsTab(p: LeagueProps & { gl: GlanceM; /** Inside Final under the
       <BountyPanel wg={wg} gl={gl} />
       {/* Beat the Bot (slice 5): the bot's season, right under the ladder. */}
       {wg.bot && <BotSeason wg={wg} />}
-      {lineupGame && scored && !solo && !p.atEnd && <BenchSeason show={show} wg={wg} gl={gl} />}
+      {/* Best ball counts each episode's best by itself: nothing is ever left on its bench (lane 3 part 2, W5). */}
+      {lineupGame && scored && !solo && !p.atEnd && !has(wg.page, "badge", "counted") && <BenchSeason show={show} wg={wg} gl={gl} />}
       {!(gl.design.measure === "hearts") && (
         <SeasonGrid g={wg} m={gridM} words={show.words} due={gl.now.state === "due"} drill={drill} tiles onPerson={(pid) => (pid === gl.you?.playerId ? drill.open({ kind: "person", playerId: pid, episode: null }) : drill.open({ kind: "you-them", playerId: pid }))} />
       )}
@@ -2418,7 +2419,10 @@ function Ladder({ show, wg, gl, drill }: LeagueProps & { gl: GlanceM }) {
         {race && !x.you ? (
           // With the race above, the row lights its line and the face opens you and them (a 44px target round the 34px face).
           <button type="button" data-rung-face={x.first} aria-label={`You and ${x.first}`} onClick={() => drill.open({ kind: "you-them", playerId: x.playerId })} className="nd-press relative z-[2] rounded-[3px] before:absolute before:-inset-[5px] before:content-['']">
-            <PersonTile id={x.userId ?? x.playerId} name={x.name} size={34} out={x.out && !(allOut && x.place === 1)} bot={x.bot} />
+            {/* Lit, its face is ringed in its line's colour (the sports lane's settled fix: no swatch beside the total). */}
+            <span className="block rounded-[3px]" style={isLit && toneOf ? { outline: `2px solid ${toneOf(lineId).stroke}`, outlineOffset: 1 } : undefined}>
+              <PersonTile id={x.userId ?? x.playerId} name={x.name} size={34} out={x.out && !(allOut && x.place === 1)} bot={x.bot} />
+            </span>
           </button>
         ) : (
           <PersonTile id={x.userId ?? x.playerId} name={x.name} size={34} you={x.you} out={x.out && !(allOut && x.place === 1)} bot={x.bot} />
@@ -2440,9 +2444,8 @@ function Ladder({ show, wg, gl, drill }: LeagueProps & { gl: GlanceM }) {
               <Tally items={poolTally(pool.by.get(x.playerId)!, pool.livesOf).filter((it) => it.kind === "lives")} size="md" />
             )
           ) : (
-            // The row's run of its line by its total (lane 2 part 3, as the sports lane's: before the name it read as a dash).
+            // No swatch beside the total (the sports lane's settled fix, decisions.md "Lane 6 (sports), part 10": it read as a minus).
             <span className="inline-flex items-center gap-2">
-              {toneOf && <RaceSwatch tone={toneOf(lineId)} />}
               <b className="type-num block text-[23px] leading-none">{v === "record" ? rec(x.record) : num(x.value)}</b>
             </span>
           )}

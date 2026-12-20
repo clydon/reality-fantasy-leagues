@@ -515,7 +515,7 @@ function chipsOf(page: GamePage, line: string, twists?: GameView["twists"], word
   add(has(page, "badge", "group"), "Group slots");
   add(has(page, "move", "spread"), "One from each group");
   add(has(page, "badge", "times"), "Late joiners ×");
-  add(has(page, "badge", "counted"), "Best ones count");
+  add(has(page, "badge", "counted"), f.best ? `Best ${f.best} count` : "Best ones count");
   add(has(page, "table", "teams") || has(page, "event", "teams"), f.teams ? `${f.teams} teams` : "Teams");
   add(has(page, "table", "handicap"), "Head starts");
   add(has(page, "rider", "rollover") || has(page, "event", "rollover"), "Rollovers");

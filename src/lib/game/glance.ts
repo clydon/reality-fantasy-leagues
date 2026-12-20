@@ -94,7 +94,7 @@ export const recordWords = (r: TableRow["record"]) => {
 export function kindOf(page: Pick<GamePage, "main" | "rank" | "get" | "facts">): string {
   const f = page.facts;
   const get =
-    page.get === "card" ? "bingo" : page.get === "none" ? "questions" : page.get === "pick" ? (page.main === "ladder" ? "pool" : "picks") : f.start ? "lineup" : "draft";
+    page.get === "card" ? "bingo" : page.get === "none" ? "questions" : page.get === "pick" ? (page.main === "ladder" ? "pool" : "picks") : f.start ? "lineup" : f.auction ? "auction" : f.best ? "best ball" : "draft";
   const r = page.rank;
   const win = f.cut
     ? f.cut.every
