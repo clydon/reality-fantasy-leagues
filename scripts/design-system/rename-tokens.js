@@ -10,8 +10,9 @@
 // winning size would change. Such a place is left as it is (not renamed) unless --force; fix it by hand, then rename.
 // The order is Tailwind's own: the real globals.css is compiled with every size candidate and read back.
 //
-//   node scripts/design-system/rename-tokens.js [--dir=src/new/show] [--write] [--hazards] [--json=<file>]
+//   node scripts/design-system/rename-tokens.js [--dir=src/new/show] [--top] [--write] [--hazards] [--verbose] [--json=<file>]
 //     (dry run by default: per-file counts of what would change, the hazards, and what stays hand-typed)
+//   node scripts/design-system/rename-tokens.js --callers=Btn,ShowArt   every call site passing a size to those components
 //   node scripts/design-system/rename-tokens.js --count [--dir=src/new]   hand-typed sizes and named steps in use, by value
 //
 // Reusable for any folder; touches only .ts/.tsx files under --dir (default src/new), never comments' meaning (a size named in a
@@ -26,6 +27,9 @@ const args = process.argv.slice(2);
 const flag = (k) => args.includes(`--${k}`);
 const arg = (k, d) => (args.find((a) => a.startsWith(`--${k}=`)) || "").slice(k.length + 3) || d;
 const DIR = path.resolve(ROOT, arg("dir", "src/new"));
+// The check always reads the whole scope (a caller in one folder passes its class to a component in another); --dir only says
+// which files are written. --top: only the files directly in --dir, not its folders (src/new's own files after its folders).
+const SCOPE = path.resolve(ROOT, arg("scope", "src/new"));
 const CSS = path.join(ROOT, "src", "app", "globals.css");
 
 /** The named text steps in globals.css's @theme: { "13": "detail", ... } by pixel value. */
@@ -315,7 +319,8 @@ function rewrite(file, skipLines) {
 }
 
 (async () => {
-  const list = files(DIR);
+  const inDir = (f) => (flag("top") ? path.dirname(f) === DIR : f.startsWith(DIR + path.sep) || f === DIR);
+  const list = files(SCOPE).filter((f) => !flag("count") || inDir(f));
   if (flag("count")) {
     const by = {};
     const named = {};
@@ -341,16 +346,16 @@ function rewrite(file, skipLines) {
       return seen.has(k) ? false : seen.add(k);
     });
   }
-  const hz = res.flatMap((r) => r.hazards.filter((h) => h.changes));
-  const same = res.flatMap((r) => r.hazards.filter((h) => !h.changes));
+  const hz = res.filter((x) => inDir(x.file)).flatMap((r) => r.hazards.filter((h) => h.changes));
+  const same = res.filter((x) => inDir(x.file)).flatMap((r) => r.hazards.filter((h) => !h.changes));
   let renames = 0;
-  for (const r of res) {
+  for (const r of res.filter((x) => inDir(x.file))) {
     const skip = new Set(flag("force") ? [] : r.hazards.filter((h) => h.changes).map((h) => h.line));
     const n = flag("write") ? rewrite(r.file, skip) : r.renames;
     renames += n;
     if (n && args.includes("--verbose")) console.log(`${String(n).padStart(4)}  ${path.relative(ROOT, r.file)}`);
   }
-  const sizes = res.reduce((a, r) => a + r.sizes, 0);
+  const sizes = res.filter((x) => inDir(x.file)).reduce((a, r) => a + r.sizes, 0);
   console.log(`${flag("write") ? "renamed" : "would rename"} ${renames} of ${sizes} hand-typed sizes in ${path.relative(ROOT, DIR)} (steps: ${Object.entries(STEPS).map(([p, n]) => `${n} ${p}`).join(", ")})`);
   console.log(`two sizes on one element: ${same.length + hz.length} (the winner unchanged by the rename: ${same.length}; changed: ${hz.length}${hz.length && !flag("force") ? ", left hand-typed" : ""})`);
   if (flag("hazards") || hz.length)
